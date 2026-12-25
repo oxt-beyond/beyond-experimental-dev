@@ -1066,7 +1066,7 @@ start using stack "../private/jsoncodec.livecodescript"
 start using stack "../private/beyond-remote-server.livecodescript"
 %s
 remoteApp "../private/%s"
-remoteExpose "signUp,signIn,signOut,checkOnly,triesWait,userId,userInfo,signInAs,storeNameFor,keysFor,keepShared,sharedKeys"
+remoteExpose "signUp,signIn,signOut,checkOnly,triesWait,userId,userIdAsText,manyIds,userInfo,signInAs,storeNameFor,keysFor,keepShared,sharedKeys"
 remoteExpose "removeUser,forgetData,makeOld,backupAll,restoreAll,errorModeNow,setPassword"
 remoteExpose "whoAmI,mine,mineKeys,mineOther,mineOtherKeys,myFile,myFileKeys,forgetMine", "signedIn"
 remoteParams "myFile", "file 1000"
@@ -1161,13 +1161,31 @@ def check_accounts(engine, work, results, repo):
             results.add('accounts: a user is added', False, str(first))
             return
         results.add('accounts: a new user\'s record has an id, which is not told with the rest of it',
-                    re.match(r'^[0-9a-f]{16}$', first.get('id') or '') is not None and isinstance(first.get('info'), dict)
+                    re.match(r'^[a-f][0-9a-f]{15}\Z', str(first.get('id'))) is not None and isinstance(first.get('info'), dict)
                     and 'id' not in first['info'] and 'hash' not in first['info'] and first['info'].get('name') == 'grace',
                     str(first))
         results.add('accounts: remoteUserId gives it, whatever the case of the name, and nothing for no user',
                     value(call('userId', ' GRACE ')) == first['id'] and value(call('userId', 'nobody')) == ''
                     and value(call('userId', 'not a name')) == '' and value(call('userId', ['grace'])) == '',
                     str(value(call('userId', ' GRACE '))))
+
+        # hex digits alone can be a number to JSON (12345678901234e5), and
+        # a client then loses the last of them: a new id begins with a
+        # letter, and one there is already is left as it is
+        ids = str(value(call('manyIds', 40))).split('\n')
+        results.add('accounts: a new user\'s id never reads as a number',
+                    len(set(ids)) == 40 and all(re.match(r'^[a-f][0-9a-f]{15}\Z', i) for i in ids), ' '.join(ids))
+        value(call('signUp', 'edsger', 'semaphore-1930'))
+        record = os.path.join(folder('remote.users'), hashlib.sha1(b'edsger').hexdigest() + '.rec')
+        done = record_set(engine, os.path.join(t.kit, 'private'), record, 'id', '12345678901234e5')
+        edsger = sign_in('edsger', 'semaphore-1930')
+        kept = [value(call('mine', 'e', 'a note', who=edsger)), value(call('mineKeys', who=edsger))] if edsger else None
+        results.add('accounts: a user whose id does, from before, signs in and keeps what is theirs',
+                    done and kept == ['e', 'e'] and os.path.isdir(own('edsger', '12345678901234e5')[0]), '%s %s' % (done, kept))
+        a, b = call('userId', 'edsger'), call('userIdAsText', 'edsger')
+        results.add('accounts: that id is sent as it always was, and as text by a handler that says so',
+                    value(a) == 12345678901234e5 and value(b) == '12345678901234e5', '%s %s' % (value(a), value(b)))
+        value(call('removeUser', 'edsger'))
         grace = sign_in('grace', 'hopper-1906')
         value(call('signUp', 'alan', 'enigma-1912'))
         alan = sign_in('alan', 'enigma-1912')
@@ -7213,7 +7231,7 @@ def check_queue(engine, work, results, repo):
         a = call('order', 'ann')
         first = value(a)
         results.add('queue: a call puts a task in the queue and answers at once, with the task\'s id',
-                    isinstance(first, str) and re.match(r'^[0-9a-f]{24}\Z', first) is not None and letter('ann') == ''
+                    isinstance(first, str) and re.match(r'^[a-f][0-9a-f]{23}\Z', first) is not None and letter('ann') == ''
                     and len(in_part('waiting')) == 1, str(a))
         st = value(call('queueStatus'))
         results.add('queue: the status says one task is due and the queue was never run',
@@ -7494,7 +7512,7 @@ def check_queue(engine, work, results, repo):
         got = letter('after-3')
         parts = got.split('|') if isinstance(got, str) else []
         results.add('queue: a task a signed-in user\'s call runs after its answer runs for nobody, and the answer is the call\'s',
-                    a.status == 200 and re.match(r'^[0-9a-f]{24}\Z', str(value(a))) is not None
+                    a.status == 200 and re.match(r'^[a-f][0-9a-f]{23}\Z', str(value(a))) is not None
                     and len(parts) == 5 and parts[1] == 'ada' and parts[2] == '', '%s %r' % (a, got))
 
         # at most queueMost wait

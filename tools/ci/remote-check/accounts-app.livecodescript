@@ -43,6 +43,24 @@ function userId pName
    return remoteUserId(pName)
 end userId
 
+-- the same, said to be text
+function userIdAsText pName
+   remoteResultShape "string"
+   return remoteUserId(pName)
+end userIdAsText
+
+-- the ids of pCount new users, a line each
+function manyIds pCount
+   local tIds, tIndex
+   repeat with tIndex = 1 to pCount
+      remoteUserAdd "many" & tIndex, "many-passwords-1"
+      if the result is not empty then remoteFail the result, remoteUserProblem(the result)
+      put remoteUserId("many" & tIndex) & return after tIds
+      remoteUserRemove "many" & tIndex
+   end repeat
+   return char 1 to -2 of tIds
+end manyIds
+
 function userInfo pName
    return remoteUserInfo(pName)
 end userInfo

@@ -1,0 +1,1 @@
+- Beyond Remote: a new user's id, and a queued task's, always begins with a letter. About one new user in 850 was given an id such as `12345678901234e5`, which JSON sends as a number, so a web page lost its last digits. Ids there are already stay as they are, and `remoteUserId` in the guide says how to send one of those as text (oxt-beyond/beyond-experimental-dev#3)

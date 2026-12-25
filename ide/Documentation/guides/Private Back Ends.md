@@ -263,6 +263,11 @@ that `remoteUserProblem` turns into a sentence. `remoteUserId(tName)`
 is sixteen letters and digits that no other user has or will have, the
 next one to take the same name included: what to keep in records of
 your own (an order's buyer, a row of a database) in place of a name.
+A new user's begins with a letter. An older one can be digits alone, or
+digits with one `e` among them (`12345678901234e5`), and JSON writes
+that as a number, which a web page then rounds. A handler that returns
+an id sends every one as text when it says
+`remoteResultShape "string"` first.
 
 The wrong passwords tried at one name are counted, from whatever
 addresses they come: after twenty in fifteen minutes the next are

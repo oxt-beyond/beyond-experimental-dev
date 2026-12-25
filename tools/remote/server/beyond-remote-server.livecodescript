@@ -2717,7 +2717,7 @@ command remoteQueueAdd pHandler, pData, pSeconds
    if the number of bytes in tData > kQueueMostBytes then
       throw "remoteQueueAdd: a task's data is at most" && kQueueMostBytes && "bytes"
    end if
-   put char 1 to 24 of brNewToken() into tId
+   put brNewId(24) into tId
    put brQueueTime(the milliseconds + pSeconds * 1000) & "-" & tId into tName
    brStoreWrite tWhere & "/" & tName & ".task", tData, "remoteQueueAdd"
    if sQueueHolding is true then put true into sQueueHeld[tName]
@@ -5282,7 +5282,7 @@ command remoteUserAdd pName, pPassword, pRoles
    -- an id that no user before had and none after will have: what a
    -- user's own stores are named by (remoteStoreFor), so that a name
    -- taken again is another user
-   put char 1 to 16 of brNewToken() into tRecord["id"]
+   put brNewId(16) into tRecord["id"]
    put tHash into tRecord["hash"]
    put pRoles into tRecord["roles"]
    put false into tRecord["disabled"]
@@ -6114,7 +6114,10 @@ end remoteUserInfo
 -- For what an application keeps about a user in records of its own (an
 -- order's buyer, a row of a database), where a name that is taken again
 -- must not be taken for the same person. Empty for no user, and for a
--- user added before records had ids.
+-- user added before records had ids. A new user's begins with a letter.
+-- An older one may be digits alone, or digits with one e among them,
+-- which JSON writes as a number: a handler that returns an id by itself
+-- sends every one as text after remoteResultShape "string".
 function remoteUserId pName
    return brUserId(pName)
 end remoteUserId
@@ -10007,6 +10010,19 @@ private function brNewToken
    get binaryDecode("H*", randomBytes(32), tHex)
    return tHex
 end brNewToken
+
+-- An id of pLength hex digits (64 at most) for an application to keep
+-- and give out. Its first is a letter: digits alone, or digits with one
+-- e among them (12345678901234e5), are text that JSON writes as a
+-- number, and a client is then given a number, with its last digits
+-- lost. One id in some 850 of sixteen digits was such a one.
+private function brNewId pLength
+   local tId
+   repeat until matchText(tId, "^[a-f][0-9a-f]*\z")
+      put char 1 to pLength of brNewToken() into tId
+   end repeat
+   return tId
+end brNewId
 
 -- Compares two texts in a time that does not depend on where they differ.
 private function brSameText pA, pB
