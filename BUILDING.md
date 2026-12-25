@@ -111,14 +111,12 @@ see [Troubleshooting](#8-troubleshooting).
 
 Everything is compiled with Visual Studio 2022's own C++ toolset, `v143`:
 the generated projects name it (`config/win32.gypi`), and the prebuilt
-libraries are built with it. The five projects that compile CEF 156's
-headers are compiled as C++20 (`/std:c++20`), which those headers need:
-revBrowser (`external-revbrowser`), `libbrowser-cef`
-(`libbrowser-cef.dll`), the helpers `libbrowser-cefprocess` and
-`revbrowser-cefprocess`, and CEF's wrapper library
-(`libcef_library_wrapper`). libFoundation is compiled as C++17, and the
-rest as what the compiler takes for granted, C++14. You need these
-components:
+libraries are built with it. Everything is compiled as C++17
+(`/std:c++17`), as on the other platforms, but for the five projects that
+compile CEF 156's headers, which need C++20 (`/std:c++20`): revBrowser
+(`external-revbrowser`), `libbrowser-cef` (`libbrowser-cef.dll`), the
+helpers `libbrowser-cefprocess` and `revbrowser-cefprocess`, and CEF's
+wrapper library (`libcef_library_wrapper`). You need these components:
 
 | Component ID | What it is |
 | --- | --- |
