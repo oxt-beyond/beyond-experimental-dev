@@ -21,7 +21,9 @@ window is counted in two halves and never reaches its limit, so the
 check waits for the next window when too little of this one is left.
 On 2026-12-24 it did not wait long enough on a slow Mac runner: the
 tries were counted in windows of ten minutes and only the five-minute
-ends were kept clear of, with 30 seconds of room.
+ends were kept clear of, with 30 seconds of room. On 2026-12-25 another
+check did not wait at all: the first of five uploads was counted before
+16:20:00 and the other four after it, so three of those were taken.
 
   python3 -m unittest discover -s tools/ci/tests
 """
@@ -77,6 +79,53 @@ class TheChecksUseIt(unittest.TestCase):
         self.assertEqual(guard[0][0], '600')
         self.assertGreaterEqual(int(guard[0][1]), 120)
         self.assertIn('remoteLimit "signIn", 5, 600', source)
+
+    # every run of calls whose last ones a check expects to be refused:
+    # words of its first line, the seconds of the window it is counted
+    # in, and the least room for it (over twice what it took on the
+    # slowest runner)
+    RUNS = (
+        (remote_check.check_accounts, "enumerate(('tess', ' TESS '))", 600, 120),
+        (remote_check.check_accounts, "'wrong-%d' % n, address='198.51.100.%d' % (30 + n))", 900, 60),
+        (remote_check.check_repeat, "calls(*[('limited',)] * 5", 600, 30),
+        (remote_check.check_hooks, "deliver('/limit.lc', order", 600, 30),
+        (remote_check.check_tools, "call('signIn', 'edsger', 'longest path'", 600, 60),
+        (remote_check.check_links, "{'page': 'limited.lc'}", 600, 30),
+        (remote_check.check_uploads, "path='/limited.lc'", 600, 30),
+        (remote_check.check_shop, "'shop-check-limit-%04d'", 600, 30),
+        (remote_check.check_admin, "address='198.51.100.40'", 300, 40),
+        (remote_check.check_keyproxy, "for _ in range(31)", 3600, 30),
+        (remote_check.check_twostep, "eli = sign_in(", 600, 40),
+        (remote_check.check_twostep, "fay = sign_in(", 600, 40),
+        (remote_check.check_mail, "[engine, 'mail.lc']", 3600, 60),
+    )
+
+    def test_a_run_up_to_a_limit_starts_just_after_its_own_guard(self):
+        for check, first, window, room in self.RUNS:
+            with self.subTest(check=check.__name__, first=first):
+                source = inspect.getsource(check)
+                self.assertEqual(source.count(first), 1)
+                before = source[:source.index(first)]
+                guards = list(re.finditer(r'clear_of_window_end\((\d+), (\d+)\)', before))
+                self.assertTrue(guards, 'no guard before it')
+                self.assertEqual(int(guards[-1].group(1)), window)
+                self.assertGreaterEqual(int(guards[-1].group(2)), room)
+                # (the room of a guard at the top of a check is used up by
+                # what comes between)
+                self.assertLessEqual(before[guards[-1].end():].count('\n'), 6)
+
+    def test_a_check_that_sets_a_limit_has_a_guard_for_its_window(self):
+        # (none of what this one sends comes near its limit)
+        never_reached = ('check_memcheck',)
+        found = set()
+        for name, check in inspect.getmembers(remote_check, inspect.isfunction):
+            source = inspect.getsource(check)
+            for window in re.findall(r'"(?:rateLimit|userRateLimit|signInTries)", "[1-9]\d*/(\d+)"', source):
+                # (a check waits for a window of some seconds to begin)
+                if int(window) >= 60 and name not in never_reached:
+                    found.add(name)
+                    self.assertIn('clear_of_window_end(%s, ' % window, source, name)
+        self.assertLessEqual({'check_limits', 'check_uploads', 'check_links', 'check_hooks', 'check_twostep'}, found)
 
 
 if __name__ == '__main__':
