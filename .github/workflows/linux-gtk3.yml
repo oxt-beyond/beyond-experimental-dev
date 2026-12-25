@@ -370,7 +370,8 @@ jobs:
             python3 -m unittest -v tools/ci/tests/test_lcb_extensions_stamp.py \
               tools/ci/tests/test_repo_layout_extensions.py \
               tools/ci/tests/test_home_dictionary_startup.py \
-              tools/ci/tests/test_server_shell_exit.py
+              tools/ci/tests/test_server_shell_exit.py \
+              tools/ci/tests/test_libraries_unload.py
 
       # For the job checks: without the debug symbols and the tools the build
       # makes to build itself, as Build (Linux) packs its own
