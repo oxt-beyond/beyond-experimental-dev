@@ -378,11 +378,20 @@ that `remoteUserProblem` turns into a sentence. `remoteUserId(tName)`
 is sixteen letters and digits that no other user has or will have, the
 next one to take the same name included: what to keep in records of
 your own (an order's buyer, a row of a database) in place of a name.
-A new user's begins with a letter. An older one can be digits alone, or
-digits with one `e` among them (`12345678901234e5`), and JSON writes
-that as a number, which a web page then rounds. A handler that returns
-an id sends every one as text when it says
-`remoteResultShape "string"` first.
+
+A new user's id begins with a letter. One made by an older version of
+the library can be digits alone, or digits with one `e` among them
+(`12345678901234e5`). JSON writes that as a number, and a web page
+rounds it, so a handler that gives such ids to a web page says that
+they are text. When the id is all it returns, that is
+`remoteResultShape "string"`. When the id is one part of an array:
+
+```
+put remoteUserId(tBuyer) into tOrder["buyer"]
+jsonSetKind tShape, "buyer", "string"
+remoteResultShape tShape
+return tOrder
+```
 
 The wrong passwords tried at one name are counted, from whatever
 addresses they come: after twenty in fifteen minutes the next are

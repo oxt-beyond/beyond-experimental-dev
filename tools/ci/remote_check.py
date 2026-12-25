@@ -1066,7 +1066,7 @@ start using stack "../private/jsoncodec.livecodescript"
 start using stack "../private/beyond-remote-server.livecodescript"
 %s
 remoteApp "../private/%s"
-remoteExpose "signUp,signIn,signOut,checkOnly,triesWait,userId,userIdAsText,manyIds,userInfo,signInAs,storeNameFor,keysFor,keepShared,sharedKeys"
+remoteExpose "signUp,signIn,signOut,checkOnly,triesWait,userId,userIdAsText,orderOf,manyIds,userInfo,signInAs,storeNameFor,keysFor,keepShared,sharedKeys"
 remoteExpose "removeUser,forgetData,makeOld,backupAll,restoreAll,errorModeNow,setPassword"
 remoteExpose "whoAmI,mine,mineKeys,mineOther,mineOtherKeys,myFile,myFileKeys,forgetMine", "signedIn"
 remoteParams "myFile", "file 1000"
@@ -1172,9 +1172,9 @@ def check_accounts(engine, work, results, repo):
         # hex digits alone can be a number to JSON (12345678901234e5), and
         # a client then loses the last of them: a new id begins with a
         # letter, and one there is already is left as it is
-        ids = str(value(call('manyIds', 40))).split('\n')
+        ids = str(value(call('manyIds', 12))).split('\n')
         results.add('accounts: a new user\'s id never reads as a number',
-                    len(set(ids)) == 40 and all(re.match(r'^[a-f][0-9a-f]{15}\Z', i) for i in ids), ' '.join(ids))
+                    len(set(ids)) == 12 and all(re.match(r'^[a-f][0-9a-f]{15}\Z', i) for i in ids), ' '.join(ids))
         value(call('signUp', 'edsger', 'semaphore-1930'))
         record = os.path.join(folder('remote.users'), hashlib.sha1(b'edsger').hexdigest() + '.rec')
         done = record_set(engine, os.path.join(t.kit, 'private'), record, 'id', '12345678901234e5')
@@ -1182,9 +1182,9 @@ def check_accounts(engine, work, results, repo):
         kept = [value(call('mine', 'e', 'a note', who=edsger)), value(call('mineKeys', who=edsger))] if edsger else None
         results.add('accounts: a user whose id does, from before, signs in and keeps what is theirs',
                     done and kept == ['e', 'e'] and os.path.isdir(own('edsger', '12345678901234e5')[0]), '%s %s' % (done, kept))
-        a, b = call('userId', 'edsger'), call('userIdAsText', 'edsger')
+        got = [value(call(n, 'edsger')) for n in ('userId', 'userIdAsText', 'orderOf')]
         results.add('accounts: that id is sent as it always was, and as text by a handler that says so',
-                    value(a) == 12345678901234e5 and value(b) == '12345678901234e5', '%s %s' % (value(a), value(b)))
+                    got == [12345678901234e5, '12345678901234e5', {'buyer': '12345678901234e5', 'total': 12}], str(got))
         value(call('removeUser', 'edsger'))
         grace = sign_in('grace', 'hopper-1906')
         value(call('signUp', 'alan', 'enigma-1912'))

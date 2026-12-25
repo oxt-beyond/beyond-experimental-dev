@@ -43,11 +43,20 @@ function userId pName
    return remoteUserId(pName)
 end userId
 
--- the same, said to be text
+-- the same, said to be text: alone, and as one part of an array
 function userIdAsText pName
    remoteResultShape "string"
    return remoteUserId(pName)
 end userIdAsText
+
+function orderOf pBuyer
+   local tOrder, tShape
+   put remoteUserId(pBuyer) into tOrder["buyer"]
+   put 12 into tOrder["total"]
+   jsonSetKind tShape, "buyer", "string"
+   remoteResultShape tShape
+   return tOrder
+end orderOf
 
 -- the ids of pCount new users, a line each
 function manyIds pCount

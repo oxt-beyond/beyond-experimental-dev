@@ -4241,6 +4241,15 @@ class Accounts(unittest.TestCase):
         self.assertIn('put char 1 to pLength of brNewToken() into tId', new)
         self.assertIn('put brNewId(24) into tId', self.body('command remoteQueueAdd'))
 
+    def test_the_readme_and_the_guide_say_how_an_older_id_is_sent_as_text(self):
+        for text in (read('README.md'), repo_read('ide', 'Documentation', 'guides', 'Private Back Ends.md')):
+            self.assertIn('A new user\'s id begins with a letter.', text)
+            self.assertIn('`remoteResultShape "string"`', text)
+            lines = [line.strip() for line in text.split('\n')]
+            at = lines.index('jsonSetKind tShape, "buyer", "string"')
+            self.assertEqual(lines[at - 1:at + 3], ['put remoteUserId(tBuyer) into tOrder["buyer"]', 'jsonSetKind tShape, "buyer", "string"',
+                                                    'remoteResultShape tShape', 'return tOrder'])
+
     def test_a_new_user_has_an_id_and_it_names_what_is_theirs(self):
         add = self.body('command remoteUserAdd')
         self.assertIn('put brNewId(16) into tRecord["id"]', add)

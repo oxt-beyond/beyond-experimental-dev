@@ -6116,8 +6116,8 @@ end remoteUserInfo
 -- must not be taken for the same person. Empty for no user, and for a
 -- user added before records had ids. A new user's begins with a letter.
 -- An older one may be digits alone, or digits with one e among them,
--- which JSON writes as a number: a handler that returns an id by itself
--- sends every one as text after remoteResultShape "string".
+-- which JSON writes as a number: a handler that gives such ids to a web
+-- page says that they are text, with remoteResultShape.
 function remoteUserId pName
    return brUserId(pName)
 end remoteUserId
