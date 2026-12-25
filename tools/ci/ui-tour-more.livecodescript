@@ -1860,12 +1860,15 @@ end tour_more_suspend
 -- that nothing closes ends the session of the IDE
 
 command moreSystemDialog pScript, pFile
-   local tError
+   local tError, tLeast
+   put "200x120" into tLeast
+   -- GTK 2 draws its dialogs as large on a scaled screen as on another
+   if the platform is "Linux" then put round(200 / sMoreScale) & "x" & round(120 / sMoreScale) into tLeast
    get tourSampleStack()
    go stack kSample
    tourMouseAway
    tourUnlockScreen pFile
-   moreHand moreInFront() & "look" & return & "ready" & return & "opened 9000 200x120" & return & "wait 600" & return & "take" && pFile & return & "away"
+   moreHand moreInFront() & "look" & return & "ready" & return & "opened 9000" && tLeast & return & "wait 600" & return & "take" && pFile & return & "away"
    moreHandReady
    try
       do pScript

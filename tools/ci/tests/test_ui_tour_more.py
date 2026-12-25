@@ -601,6 +601,14 @@ class TheHand(unittest.TestCase):
         self.assertEqual([x[0] for x in self.screen.reached], [0, 1, 2])
         self.assertEqual(self.screen.reached[0][1:], (self.MENU, (320, 200)))
 
+    def test_a_dialog_smaller_than_awaited_does_not_stay(self):
+        # it is no picture, but the script waits for the dialog to end
+        self.screen.closes = 'when reached'
+        said = self.hand.do('look\npress 30,8\nopened 900 200x120\ntake g14-page-setup\naway\n')
+        self.assertEqual(said, ['failed opened 900 200x120: nothing opened in 900 ms (only (20, 24, 120, 124) changed)'])
+        self.assertEqual(self.screen.shown, [])
+        self.assertEqual([x[0] for x in self.screen.reached], [0, 1, 2])
+
     def test_what_nothing_closes(self):
         self.screen.closes = False
         said = self.hand.do('look\npress 30,8\nopened 5000\ntake g14-open\naway\n')

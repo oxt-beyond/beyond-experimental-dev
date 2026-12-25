@@ -1043,7 +1043,14 @@ class Hand:
         return self.said
 
     def close(self):
-        """After an act that failed: Escape for whatever is open."""
+        """After an act that failed: what opened all the same (a dialog
+        smaller than the act waited for, say) is closed as after its
+        picture, for a dialog that stays holds the script up; and Escape for
+        whatever else is open."""
+        try:
+            self.act_away('')
+        except Exception:  # noqa: BLE001 (the first failure is the one to tell)
+            pass
         for _ in range(2):
             try:
                 self.system.key('Escape')
