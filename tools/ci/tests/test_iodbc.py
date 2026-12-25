@@ -230,7 +230,7 @@ class Build:
         support = 'osxsupport.cpp' if ON_A_MAC else 'unxsupport.cpp'
         includes = [include] + ['-I' + os.path.join(REPO, *folder) for folder in (
             ('revdb', 'src'), ('libexternal', 'include'), ('libfoundation', 'include'))]
-        scripts = ([libraries.cxx_compiler(), '-O1', '-g', '-w', '-std=c++11'] + platform_flags()
+        scripts = ([libraries.cxx_compiler(), '-O1', '-g', '-w', '-std=c++17'] + platform_flags()
                    + list(flags) + includes + [os.path.join(FIXTURES, 'odbc_scripts.cpp')]
                    + revdb_sources() + [os.path.join(REPO, 'libexternal', 'src', support)])
         subprocess.run(scripts + [archive] + libs + ['-lpthread', '-o', self.program], check=True)
