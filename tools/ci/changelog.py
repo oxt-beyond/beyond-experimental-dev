@@ -36,7 +36,10 @@ check (CI checks, on every pull request and push): changelog/ holds
 only .md files (a folder, as a branch name with a "/" would make, is an
 error, since fold would miss it), every fragment holds at least one line, every line that is not empty starts with "- ", none is
 a heading, each ends with its pull request's number as every line of
-CHANGELOG.md does ("(#168)", or "(#511, #513)" for more than one), no
+CHANGELOG.md does ("(#168)", or "(#511, #513)" for more than one; a
+pull request of the development repository by its full name,
+"(oxt-beyond/beyond-experimental-dev#2)", since the lines are read in the
+public repository, where #2 is another), no
 line of it is in CHANGELOG.md already (a fragment folded
 once and come back, as two did after 0.2.7-rc.6.15's squash), and
 CHANGELOG.md has at most one "## Unreleased" section.
@@ -80,8 +83,11 @@ CHANGELOG = 'CHANGELOG.md'
 FRAGMENTS = 'changelog'
 README = 'README.md'
 UNRELEASED = '## Unreleased'
-# How a line ends: the pull request it came from, or several
-NUMBERED = re.compile(r'\((#\d+(?:, #\d+)*)\)$')
+# How a line ends: the pull request it came from, or several, each with its
+# repository's name in front when that is not the public one
+PULL = r'(?:[A-Za-z0-9-]+/[A-Za-z0-9._-]+)?#\d+'
+REPOSITORY = re.compile(r'(?<=[( ])[A-Za-z0-9-]+/[A-Za-z0-9._-]+#(?=\d+(?:, \S+#\d+)*\)$)')
+NUMBERED = re.compile(r'\((%s(?:, %s)*)\)$' % (PULL, PULL))
 
 
 class ChangelogError(Exception):
@@ -110,10 +116,11 @@ def strays(repo):
 
 
 def pull_requests(line):
-    """The numbers of the pull requests a line names at its end ("(#168)",
-    "(#511, #513)"); empty when it names none there."""
+    """The pull requests a line names at its end: '168' for "(#168)", and
+    'owner/name#2' for one of another repository; empty when it names none
+    there."""
     found = NUMBERED.search(line.rstrip())
-    return found.group(1).replace('#', '').split(', ') if found else []
+    return [pull.lstrip('#') for pull in found.group(1).split(', ')] if found else []
 
 
 def fragment_lines(repo, name):
@@ -235,12 +242,14 @@ def lost(repo, base, head=None):
     here = set(entered)
     for lines in fragments.values():
         here.update(lines)
+    bare = set(REPOSITORY.sub('#', line) for line in here if '#' in ''.join(pull_requests(line)))
     named = set(number for line in here for number in pull_requests(line))
     problems = []
     for name in sorted(before):
         gone, unnamed = [], set()
         for line in before[name]:
-            if line in here:
+            # (its numbers may gain their repository's name)
+            if line in here or line in bare:
                 continue
             numbers = pull_requests(line)
             if numbers:
@@ -248,12 +257,14 @@ def lost(repo, base, head=None):
                 if not missing:
                     continue
                 unnamed.update(missing)
-            elif any(other.startswith(line + ' (#') and pull_requests(other) for other in here):
+            elif any(other.startswith(line + ' (') and pull_requests(other)
+                     and NUMBERED.search(other).start() == len(line) + 1 for other in here):
                 continue
             gone.append(line)
         if not gone:
             continue
-        whose = ('no line is left of ' + ', '.join('#' + number for number in sorted(unnamed, key=int))
+        whose = ('no line is left of ' + ', '.join(number if '#' in number else '#' + number
+                                                       for number in sorted(unnamed, key=lambda n: (len(n), n)))
                  if unnamed else 'it named no pull request, so it may only gain its number')
         problems.append('%s/%s: %d of the lines it has in %s are gone from the fragments and are not '
                         'in %s (%r), and %s. Put them back: a fragment that takes the name of an '

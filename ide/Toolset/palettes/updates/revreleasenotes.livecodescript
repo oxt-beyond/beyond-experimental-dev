@@ -927,7 +927,7 @@ private function rnTagLine pIndex
 end rnTagLine
 
 private function rnReleaseHtml pIndex, pTerm
-   local tHtml, tVersion, tTitle, tLine, tPr, tBody, tBullet
+   local tHtml, tVersion, tTitle, tLine, tPr, tPrRepo, tBody, tBullet
    put sRel[pIndex]["version"] into tVersion
    if sNotes[tVersion]["title"] is not empty then
       put sNotes[tVersion]["title"] into tTitle
@@ -942,13 +942,18 @@ private function rnReleaseHtml pIndex, pTerm
    put rnBulletOpen(0) & numToCodepoint(8226) into tBullet
    repeat for each line tLine in sRel[pIndex]["items"]
       put empty into tPr
-      -- (" (#123)" at the end: a link to the pull request)
+      put kRepoUrl into tPrRepo
+      -- (" (#123)" at the end: a link to the pull request, which
+      -- " (owner/name#123)" has in another repository)
       if matchText(tLine, "^(.*\S)\s*\(#([0-9]+)\)\s*$", tBody, tPr) then
          put tBody into tLine
+      else if matchText(tLine, "^(.*\S)\s*\(([A-Za-z0-9-]+/[A-Za-z0-9._-]+)#([0-9]+)\)\s*$", tBody, tPrRepo, tPr) then
+         put tBody into tLine
+         put "https://github.com/" before tPrRepo
       end if
       put tBullet & tab & rnInline(tLine, "README.md", pTerm) after tHtml
       if tPr is not empty then
-         put "  <a href=" & quote & kRepoUrl & "/pull/" & tPr & quote & ">#" & tPr & "</a>" after tHtml
+         put "  <a href=" & quote & tPrRepo & "/pull/" & tPr & quote & ">#" & tPr & "</a>" after tHtml
       end if
       put "</p>" after tHtml
    end repeat

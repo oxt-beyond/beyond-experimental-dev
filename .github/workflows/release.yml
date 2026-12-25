@@ -623,7 +623,10 @@ jobs:
                 --jq '.[] | select(.draft == false and (.tag_name | startswith("v"))) | "\(.published_at) \(.tag_name)"' |
               awk -v tag="$TAG" '$2 != tag' | sort | tail -n 1 | cut -d' ' -f2)
             start_tag=()
-            if [ -n "$prev_tag" ]; then start_tag=(--notes-start-tag "$prev_tag"); fi
+            # (with no earlier release here, as in the development repository
+            # before its first, there is no list: GitHub's would start at the
+            # latest tag of any kind, a nightly's)
+            if [ -n "$prev_tag" ]; then start_tag=(--generate-notes --notes-start-tag "$prev_tag"); fi
             echo "Generated list of changes since: ${prev_tag:-(no earlier release)}"
             # Our notes first, then GitHub's generated list of changes, as
             # the Windows workflow's release job did
@@ -641,7 +644,6 @@ jobs:
             gh release create "$TAG" --draft --verify-tag \
               --title "$title" \
               --notes-file "$RUNNER_TEMP/release-notes.md" \
-              --generate-notes \
               "${start_tag[@]}" \
               "${prerelease_flag[@]}"
             # The list can lag a moment behind the create

@@ -50,6 +50,7 @@ class Hub:
     def __init__(self, repo):
         self.repo, self.releases, self.runs, self.workflows, self.next = repo, [], [], [], 100
         self.spoil = False
+        self.missing = ()
 
     def pages(self, path, key=None):
         return list(self.workflows if key == 'workflows' else self.releases)
@@ -75,16 +76,19 @@ class Hub:
             self.releases.remove(self.get(path))
         return {}
 
-    def download(self, repo, tag, folder):
+    def download(self, repo, tag, name, folder):
         for a in next(r for r in self.releases if r['tag_name'] == tag)['assets']:
-            with open(os.path.join(folder, a['name']), 'w') as f:
-                f.write('x' * a['size'])
+            if a['name'] == name and name not in self.missing:
+                with open(os.path.join(folder, name), 'w') as f:
+                    f.write('x' * a['size'])
 
-    def upload(self, repo, tag, files):
+    def upload(self, repo, tag, path):
         r = next(r for r in self.releases if r['tag_name'] == tag)
         assert r['draft'], 'uploaded to a published release'
-        r['assets'] = [{'name': os.path.basename(f), 'size': os.path.getsize(f) + self.spoil, 'digest': 'd'}
-                       for f in files]
+        # (a release is near all the room a runner has: one file at a time)
+        assert os.listdir(os.path.dirname(path)) == [os.path.basename(path)], 'more than one file kept'
+        r['assets'].append({'name': os.path.basename(path), 'size': os.path.getsize(path) + self.spoil,
+                            'digest': 'd'})
 
 
 class Publishing(unittest.TestCase):
@@ -206,6 +210,19 @@ class Publishing(unittest.TestCase):
         self.assertEqual(self.published(), ['v1.0.0'])
         self.assertEqual(len(self.pub.releases), 1)
 
+    def test_every_file_is_copied_and_one_that_does_not_download_stops_it(self):
+        self.release('v1.0.0')
+        self.src.releases[-1]['assets'] = [{'name': n, 'size': i + 1, 'digest': 'd'}
+                                           for i, n in enumerate(('a.zip', 'b[1].exe', 'c.dmg'))]
+        self.src.missing = ('b[1].exe',)
+        with self.assertRaises(pp.Refused):
+            self.run_it()
+        self.assertEqual(self.published(), [])
+        self.src.missing = ()
+        self.run_it()
+        self.assertEqual(self.published(), ['v1.0.0'])
+        self.assertEqual(pp.files_of(self.pub.releases[-1]), pp.files_of(self.src.releases[-1]))
+
     def test_a_release_waits_for_its_commit(self):
         self.commit('two', passed=False)
         self.release('v1.0.0')
@@ -284,6 +301,9 @@ class TheWorkflow(unittest.TestCase):
         self.assertLessEqual(set(on['workflow_run']['workflows']), names)
         for path in pp.KEEP + ('.github/workflows/' + pp.CHECKS,):
             self.assertTrue(os.path.isfile(os.path.join(REPO, path)), path)
+
+    def test_the_nightly_s_notes_name_the_same_repositories(self):
+        self.assertEqual(pp.nightly.READ_IN, {pp.SOURCE: pp.PUBLIC})
 
     def test_a_release_is_downloaded_from_the_public_repository(self):
         # The development repository has only the releases made since it

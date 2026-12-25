@@ -3591,9 +3591,13 @@ an error that names it, until it is merged into the development
 repository's `main`. A pull request opened there is brought over by pushing
 its branch to the development repository.
 
-Pull request numbers start again in the development repository, so a
-changelog line or commit message there that means one of the public
-repository's writes it out, as `SethMorrowSoftware/beyond-experimental#154`.
+Pull request numbers start again in the development repository, but its
+commits and changelog are read in the public one, where `#2` is another
+pull request, and where `Fixes #2` in a commit would close it. So a
+changelog line ends with the pull request's full name,
+`(oxt-beyond/beyond-experimental-dev#2)`, and a commit message or pull
+request that closes a public issue writes it out, as
+`Fixes SethMorrowSoftware/beyond-experimental#154`.
 
 ### Nightly builds
 

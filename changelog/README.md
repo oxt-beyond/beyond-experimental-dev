@@ -12,7 +12,9 @@ Before it has one, the name of its branch will do, with any `/` made a
 pull request came from a branch of that name: a fragment that takes the
 name of one main still has writes over that one's lines, as #508's did
 to #502's. Write CHANGELOG.md's own lines, one per change, each ending
-with the pull request's number (two as `(#511, #513)`):
+with the pull request's number (two as `(#511, #513)`; one of the
+development repository by its full name, as
+`(oxt-beyond/beyond-experimental-dev#2)`):
 
 ```
 - Tools palette: long names shrink or wrap instead of being cut off (#168)

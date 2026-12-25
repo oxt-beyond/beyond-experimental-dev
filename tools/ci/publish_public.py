@@ -47,6 +47,7 @@ with --dry-run, the run says what it would do and writes nothing.
 """
 
 import argparse
+import glob
 import json
 import os
 import re
@@ -111,11 +112,11 @@ class GitHub:
                 return found
             page += 1
 
-    def download(self, repo, tag, folder):
-        self.run(['release', 'download', tag, '--repo', repo, '--dir', folder])
+    def download(self, repo, tag, name, folder):
+        self.run(['release', 'download', tag, '--repo', repo, '--dir', folder, '--pattern', glob.escape(name)])
 
-    def upload(self, repo, tag, files):
-        self.run(['release', 'upload', tag, '--repo', repo] + files)
+    def upload(self, repo, tag, path):
+        self.run(['release', 'upload', tag, '--repo', repo, path])
 
 
 class Git:
@@ -231,23 +232,22 @@ def publish_release(source, public, git, args, release, theirs, tags, main):
     log('%s: %d files%s' % (tag, len(release['assets']), ' (dry run)' if args.dry_run else ''))
     if args.dry_run:
         return True
-    with tempfile.TemporaryDirectory() as folder:
-        if release['assets']:
-            source.download(args.source, tag, folder)
-        names = sorted(os.listdir(folder))
-        if names != sorted(files_of(release)):
-            raise Refused('%s: the files downloaded are not the release\'s' % tag)
-        for draft in theirs:
-            # what a run that stopped half-way left
-            if draft['draft'] and draft['tag_name'] == tag:
-                public.write('DELETE', 'repos/%s/releases/%s' % (args.public, draft['id']))
-        if there is None:
-            git.push(tag_id, 'refs/tags/' + tag)
-        made = public.write('POST', 'repos/%s/releases' % args.public, {
-            'tag_name': tag, 'name': release['name'], 'body': release['body'],
-            'draft': True, 'prerelease': release['prerelease']})
-        if names:
-            public.upload(args.public, tag, [os.path.join(folder, n) for n in names])
+    for draft in theirs:
+        # what a run that stopped half-way left
+        if draft['draft'] and draft['tag_name'] == tag:
+            public.write('DELETE', 'repos/%s/releases/%s' % (args.public, draft['id']))
+    if there is None:
+        git.push(tag_id, 'refs/tags/' + tag)
+    made = public.write('POST', 'repos/%s/releases' % args.public, {
+        'tag_name': tag, 'name': release['name'], 'body': release['body'],
+        'draft': True, 'prerelease': release['prerelease']})
+    # One file at a time: a release is 12 GB, near all the room a runner has
+    for name in sorted(files_of(release)):
+        with tempfile.TemporaryDirectory() as folder:
+            source.download(args.source, tag, name, folder)
+            if os.listdir(folder) != [name]:
+                raise Refused('%s: %s did not download' % (tag, name))
+            public.upload(args.public, tag, os.path.join(folder, name))
     path = 'repos/%s/releases/%s' % (args.public, made['id'])
     if files_of(public.get(path)) != files_of(release):
         raise Refused('%s: the files uploaded are not the release\'s; it stays a draft' % tag)
