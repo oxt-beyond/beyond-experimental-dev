@@ -1,0 +1,1 @@
+- CI: the website is built as soon as a release has been copied to the public repository, and the web bundle of a release names the public repository as its source (oxt-beyond/beyond-experimental-dev#8)

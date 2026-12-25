@@ -120,6 +120,7 @@ constant kSecp256k1G = "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f281
 -- BIP-340's test vector 0
 constant kBip340Pub = "f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9"
 constant kBip340Sig = "e907831f80848d1069a5371b402410364bdf1c5f8307b0084c55f1ce2dca821525f66a4a85ea8b71e482a74f382d2ce5ebeee8fdb2172f477df4900d310536c0"
+constant kCoinRepeats = 100
 constant kHoldem = "oxtWebHoldem"
 constant kPlatformer = "oxtWebPlatformer"
 constant kDataChannel = "oxtWebDataChannel"
@@ -818,7 +819,34 @@ on xt_coinxt
    xtExpect "BIP-340 vector 0's signature", xtHex(tSig), kBip340Sig
    xtExpect "it verifies", cxSchnorrVerify(xtBytes(kBip340Pub), xtBytes(xtZeros(32)), tSig), true
    xtExpect "a changed message does not", cxSchnorrVerify(xtBytes(kBip340Pub), xtBytes(xtZeros(31) & "01"), tSig), false
+   xtExpect "wrong libsecp256k1 answers in" && kCoinRepeats && "rounds", xtCoinRepeat(), "none"
 end xt_coinxt
+
+-- The same three libsecp256k1 answers asked for again and again. In the
+-- WebKit that Playwright ships for Linux this library, as WebAssembly, gave a
+-- wrong x-only key, signature or verdict on about one page in nine when each
+-- was asked for 400 times (2026-12-24), and sometimes every key and signature
+-- after the first wrong one. Since xTalk Suite pull request 283 coinxt checks
+-- that work itself and tries again or refuses, so a script never sees a wrong
+-- one: this is the test of that from a page. Answers "none", or which kind
+-- went wrong in which rounds. It stops after 20 seconds whatever it reached,
+-- and a refusal (coinxt throws) fails the step by its own message.
+function xtCoinRepeat
+   local tThree, tZeros, tGoodSig, tPub, tRound, tBad, tStart
+   put xtBytes("0000000000000000000000000000000000000000000000000000000000000003") into tThree
+   put xtBytes(xtZeros(32)) into tZeros
+   put xtBytes(kBip340Sig) into tGoodSig
+   put xtBytes(kBip340Pub) into tPub
+   put the milliseconds into tStart
+   repeat with tRound = 1 to kCoinRepeats
+      if xtHex(cxXOnlyPubkey(tThree)) is not kBip340Pub then put " key" && tRound after tBad
+      if xtHex(cxSchnorrSign(tThree, tZeros, tZeros)) is not kBip340Sig then put " signature" && tRound after tBad
+      if cxSchnorrVerify(tPub, tZeros, tGoodSig) is not true then put " verdict" && tRound after tBad
+      if the milliseconds - tStart > 20000 then exit repeat
+   end repeat
+   if tBad is empty then return "none"
+   return word 1 to -1 of tBad
+end xtCoinRepeat
 
 on xt_xlsx
    local tPath, tBook, tSheet, tBold, tChart, tTable, tReader, tWide

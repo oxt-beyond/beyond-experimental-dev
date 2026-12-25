@@ -101,7 +101,12 @@ REQUIRED_FIELDS = ('id', 'url', 'sha256', 'size', 'kind', 'strip', 'dest',
                    'description', 'licence', 'source')
 KINDS = ('zip',)
 
-ATTEMPTS = 4
+# The seconds between one attempt and the next of a download that failed for
+# the moment. GitHub's file server has answered 503 ("Backend.max_conn
+# reached") to one file after another for more than an hour, each for up to
+# half a minute or longer (2026-12-25)
+DELAYS = (5, 10, 20, 40, 60, 60)
+ATTEMPTS = len(DELAYS) + 1
 TIMEOUT = 60
 USER_AGENT = 'OXT-Beyond-packager (+https://github.com/SethMorrowSoftware/OpenXTalk-Beyond)'
 
@@ -366,7 +371,6 @@ def fetch(asset, cache, offline=False, log=print):
                          % (asset['id'], name, cache))
     os.makedirs(cache, exist_ok=True)
     part = path + '.part'
-    delay = 5
     for attempt in range(1, ATTEMPTS + 1):
         log('asset %s: downloading %s (attempt %d of %d)' % (asset['id'], asset['url'], attempt, ATTEMPTS))
         try:
@@ -375,9 +379,9 @@ def fetch(asset, cache, offline=False, log=print):
             _remove(part)
             if attempt == ATTEMPTS:
                 raise AssetError('asset %s: download failed: %s' % (asset['id'], e))
+            delay = DELAYS[attempt - 1]
             log('  %s; retrying in %d s' % (e, delay))
             time.sleep(delay)
-            delay *= 2
             continue
         except BaseException:
             _remove(part)

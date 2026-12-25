@@ -39,7 +39,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "text.h"
 #include "osspec.h"
 
-//#include "textbuffer.h"
 #include "variable.h"
 #include "exec-interface.h"
 

@@ -95,7 +95,6 @@ extern Boolean MCpointerfocus;
 extern Boolean MCemacskeys;
 extern Boolean MClowrestimers;
 extern Boolean MCraisemenus;
-extern Boolean MCsystemmodals;
 extern Boolean MCactivatepalettes;
 extern Boolean MChidepalettes;
 extern Boolean MCraisepalettes;
@@ -118,7 +117,6 @@ extern int4 MCshellfd;
 
 extern MCCursorRef MCcursors[];
 extern Boolean MCshm;
-extern Boolean MCshmpix ;
 extern Boolean MCvcshm;
 extern Boolean MCmmap;
 extern Boolean MCnoui;
@@ -134,13 +132,11 @@ extern MCColor MCpencolor;
 extern MCStringRef MCpencolorname;
 extern MCColor MCbrushcolor;
 extern MCColor MChilitecolor;
-extern MCColor MCgraycolor;
 extern MCStringRef MCbrushcolorname;
 extern uint4 MCpenpmid;
 extern MCPatternRef MCpenpattern;
 extern uint4 MCbrushpmid;
 extern MCPatternRef MCbrushpattern;
-extern uint4 MCbackdroppmid;
 extern MCPatternRef MCbackdroppattern;
 extern MCImageList *MCpatternlist;
 extern MCColor MCaccentcolor;
@@ -194,7 +190,6 @@ extern MCSemaphore MCwaitdepth;
 extern uint4 MCrecursionlimit;
 
 
-extern Boolean MCownselection;
 extern MCUndolist *MCundos;
 extern MCSellist *MCselected;
 extern MCStacklist *MCstacks;
@@ -257,7 +252,6 @@ extern uint2 MCfocuswidth;
 extern uint2 MCsizewidth;
 extern uint2 MCminsize;
 extern uint2 MCcloneoffset;
-extern uint2 MCtitlebarheight;
 extern uint2 MCdoubledelta;
 extern uint2 MCdoubletime;
 extern uint2 MCdragdelta;
@@ -265,17 +259,11 @@ extern uint2 MCblinkrate;
 extern uint2 MCrepeatrate;
 extern uint2 MCrepeatdelay;
 extern uint2 MCtyperate;
-extern uint2 MCrefreshrate;
 extern uint2 MCsyncrate;
 extern uint2 MCeffectrate;
 extern uint2 MCminstackwidth;
 extern uint2 MCminstackheight;
-extern uint2 MCerrorlimit;
 extern uint2 MCscrollbarwidth;
-extern uint2 MCwmwidth;
-extern uint2 MCwmheight;
-extern uint2 MCcharset;
-extern uint2 MCet;
 extern Boolean MCabortscript;
 extern Boolean MCalarm;
 extern Boolean MCallowinterrupts;
@@ -418,17 +406,10 @@ extern char *MCsslcertificates;
 extern char *MCdefaultnetworkinterface;
 extern uint4 MCstackfileversion;
 extern uint4 MCmajorosversion;
-extern Boolean MCignorevoiceoversensitivity;
 extern uint4 MCqtidlerate;
 
 extern MCStringRef MCcommandname;
 extern MCArrayRef MCcommandarguments;
-
-extern MCArrayRef MCenvironmentvariables;
-
-#ifdef _LINUX_DESKTOP
-extern Window MCgtkthemewindow;
-#endif
 
 #define RTB_ACCURATE_UNICODE_CONVERSIONS (1 << 0)
 #define RTB_ACCURATE_UNICODE_INPUT (1 << 1)
@@ -539,7 +520,6 @@ enum MCHookType
 };
 
 struct MCHook;
-extern MCHook *MChooks;
 
 typedef bool (*MCHookForEachCallback)(void *context, void *descriptor);
 

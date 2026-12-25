@@ -33,8 +33,10 @@ from contextlib import redirect_stderr
 CI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(os.path.dirname(CI))
 sys.path.insert(0, os.path.join(REPO, 'tools', 'pages'))
+sys.path.insert(0, CI)
 
 import kept_build  # noqa: E402
+import nightly  # noqa: E402
 
 IDE = 'OXT-Beyond-0.2.9-web-ide.zip'
 PLAYER = 'OXT-Beyond-0.2.9-web-player.zip'
@@ -181,6 +183,63 @@ class Workflow(Site):
                 self.assertTrue(downloaded)
                 os.remove(os.path.join(self.dir, 'downloaded'))
                 os.remove(os.path.join(self.dir, 'env'))
+
+    def run_with_runs(self, name, repo, **inputs):
+        """A step that takes a run's artifacts, with a gh whose runs all hold
+        both web zips: (the environment it leaves, what gh was asked)."""
+        tools, asked = os.path.join(self.dir, 'bin'), os.path.join(self.dir, 'asked')
+        os.makedirs(tools, exist_ok=True)
+        with open(os.path.join(tools, 'gh'), 'w', encoding='utf-8') as f:
+            f.write('#!/bin/bash\n'
+                    'case "$1 $2" in\n'
+                    '  "release list") echo v0.2.9; exit;;\n'
+                    '  "run list") echo "list of $4" >> "%(asked)s"; echo 77; exit;;\n'
+                    '  "run download") echo "$3 of $5" >> "%(asked)s";;\n'
+                    '  *) echo "gh $*: not expected" >&2; exit 1;;\n'
+                    'esac\n'
+                    'while [ $# -gt 0 ] && [ "$1" != --dir ]; do shift; done\n'
+                    'mkdir -p "$2"; cp "%(dir)s"/*.zip "$2"; cd "$2"; sha256sum *.zip > SHA256SUMS\n'
+                    % {'asked': asked, 'dir': self.dir})
+        os.chmod(os.path.join(tools, 'gh'), 0o755)
+        written = os.path.join(self.dir, 'env')
+        env = dict(os.environ, PATH=tools + os.pathsep + os.environ['PATH'], RUNNER_TEMP=self.dir,
+                   GITHUB_ENV=written, REPO=repo, OWNER='o', NAME='n', EVENT='workflow_dispatch',
+                   TAG='v0.2.9', BUILD_RUN='', IDE_RUN='', RUN='')
+        done = subprocess.run(['bash', '-eo', 'pipefail', '-c', self.steps()[name]], cwd=REPO,
+                              env=dict(env, **inputs), capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        with open(written, encoding='utf-8') as f:
+            values = dict(line.split('=', 1) for line in f.read().splitlines())
+        with open(asked, encoding='utf-8') as f:
+            asked = f.read().splitlines()
+        os.remove(written)
+        os.remove(os.path.join(self.dir, 'asked'))
+        return values, asked
+
+    @unittest.skipIf(os.name == 'nt', 'the step runs on Linux')
+    @unittest.skipIf(sys.platform == 'darwin', 'the step runs on Linux')
+    def test_a_run_is_one_of_the_development_repository(self):
+        # The builds run there, and the site is the public repository's
+        for dev, public in list(nightly.READ_IN.items()) + [('a/fork', 'a/fork')]:
+            with self.subTest(repo=public):
+                values, asked = self.run_with_runs("Download the release's web files", public,
+                                                   BUILD_RUN='12', IDE_RUN='34')
+                self.assertEqual(asked, ['12 of ' + dev, '34 of ' + dev])
+                self.assertEqual((values['TAG'], values['UNRELEASED']), ('run 12 (not released)', '1'))
+                self.assertEqual(sorted(os.listdir(self.to)), [IDE, PLAYER])
+                for name in (IDE, PLAYER):
+                    os.remove(os.path.join(self.to, name))
+                # the fallback for a release with no web IDE: main's newest
+                # run, or the one given
+                values, asked = self.run_with_runs("Fall back to main's web IDE", public)
+                self.assertEqual(asked, ['list of ' + dev, '77 of ' + dev])
+                self.assertEqual(values['IDE_FROM'], 'Web IDE run 77')
+                self.assertEqual(sorted(os.listdir(self.to)), [IDE])
+                os.remove(os.path.join(self.to, IDE))
+                values, asked = self.run_with_runs("Fall back to main's web IDE", public, RUN='34')
+                self.assertEqual(asked, ['34 of ' + dev])
+                self.assertEqual(values['IDE_FROM'], 'Web IDE run 34')
+                os.remove(os.path.join(self.to, IDE))
 
     def test_a_test_build_goes_up_with_its_zips(self):
         build = self.steps()['Build the site']

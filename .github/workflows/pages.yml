@@ -39,6 +39,11 @@
 # over it. With neither, the site has the Stack Player alone, and the summary says
 # so.
 #
+# This site is the public repository's, and the builds run in the
+# development one (BUILDING.md, "The development and the public
+# repository"), so every run asked for here is one of those
+# (publish_public.py --source-of; in a fork, the fork's own).
+#
 # A build that is not released yet (a release dry run, or a Linux build of
 # the commit to be released) goes on the site with the input build-run: its
 # run id. Both zips are then taken from that run's artifacts
@@ -126,16 +131,17 @@ on:
         default: ''
       build-run:
         description: >-
-          A run whose artifacts hold both web zips, to put a build that is
-          not released yet on the site (a release dry run's, or a Linux
-          build's with a Web IDE run's); empty for a release
+          A run in the development repository whose artifacts hold both web
+          zips, to put a build that is not released yet on the site (a
+          release dry run's, or a Linux build's with a Web IDE run's); empty
+          for a release
         type: string
         default: ''
       ide-run:
         description: >-
-          A Web IDE run (web-ide.yml) whose artifact OXT-Beyond-web-ide to
-          use when the release has no web IDE zip, for example a pull
-          request's run; empty for main's newest
+          A Web IDE run (web-ide.yml) there whose artifact
+          OXT-Beyond-web-ide to use when the release has no web IDE zip, for
+          example a pull request's run; empty for main's newest
         type: string
         default: ''
 
@@ -247,11 +253,12 @@ jobs:
           if [ -z "$newest" ]; then echo "::error::no release to put on the site"; exit 1; fi
           echo "NEWEST_RELEASE=$newest" >> "$GITHUB_ENV"
           if [ -n "$BUILD_RUN" ]; then
+            builds=$(python3 tools/ci/publish_public.py --source-of "$REPO")
             for run in $BUILD_RUN $IDE_RUN; do
               if ! [[ "$run" =~ ^[0-9]+$ ]]; then echo "::error::build-run and ide-run are run ids (digits)"; exit 1; fi
               # The artifacts that can hold a web zip; gh fails only when
               # none of them is in the run
-              gh run download "$run" --repo "$REPO" --dir "$RUNNER_TEMP/build-$run" \
+              gh run download "$run" --repo "$builds" --dir "$RUNNER_TEMP/build-$run" \
                 --pattern release-dry-run --pattern OXT-Beyond-linux-x86_64 --pattern OXT-Beyond-web-ide
             done
             for kind in web-player web-ide; do
@@ -303,12 +310,13 @@ jobs:
           fi
           run=$RUN
           if [ -n "$run" ] && ! [[ "$run" =~ ^[0-9]+$ ]]; then echo "::error::ide-run is a run id (digits)"; exit 1; fi
+          builds=$(python3 tools/ci/publish_public.py --source-of "$REPO")
           if [ -z "$run" ]; then
-            run=$(gh run list --repo "$REPO" --workflow web-ide.yml --branch main --event push --status success \
+            run=$(gh run list --repo "$builds" --workflow web-ide.yml --branch main --event push --status success \
                     --limit 1 --json databaseId --jq '.[0].databaseId // empty')
           fi
           if [ -n "$run" ] &&
-             gh run download "$run" --repo "$REPO" --name OXT-Beyond-web-ide --dir "$RUNNER_TEMP/ide-artifact"; then
+             gh run download "$run" --repo "$builds" --name OXT-Beyond-web-ide --dir "$RUNNER_TEMP/ide-artifact"; then
             (cd "$RUNNER_TEMP/ide-artifact" && sha256sum -c SHA256SUMS)
             cp "$RUNNER_TEMP"/ide-artifact/*-web-ide.zip "$RUNNER_TEMP/dist/"
             echo "IDE_FROM=Web IDE run $run" >> "$GITHUB_ENV"

@@ -157,7 +157,6 @@ Boolean MCraisemenus = True;
 #endif
 Boolean MCraisepalettes = True;
 #endif
-Boolean MCsystemmodals;
 Boolean MCactivatepalettes = True;
 
 // MW-2007-07-05: [[ Bug 2288 ]] Default for hidePalettes is not system-standard
@@ -187,7 +186,6 @@ MCCursorRef MCcursors[PI_NCURSORS];
 Boolean MCshm;
 Boolean MCvcshm;
 Boolean MCmmap = True;
-Boolean MCshmpix;
 Boolean MCnoui;
 char *MCdisplayname = NULL;
 Boolean MCshmoff;
@@ -209,7 +207,6 @@ uint4 MCpenpmid = PI_PATTERNS;
 MCPatternRef MCpenpattern;
 uint4 MCbrushpmid = PI_PATTERNS;
 MCPatternRef MCbrushpattern;
-uint4 MCbackdroppmid;
 MCPatternRef MCbackdroppattern;
 MCImageList *MCpatternlist;
 MCColor MCaccentcolor;
@@ -331,7 +328,6 @@ uint2 MCfocuswidth = 2;
 uint2 MCsizewidth = 8;
 uint2 MCminsize = 8;
 uint2 MCcloneoffset = 32;
-uint2 MCtitlebarheight = 26;
 uint2 MCdoubledelta = 4;
 uint2 MCdoubletime = 250;
 uint2 MCblinkrate = 600;
@@ -346,10 +342,6 @@ uint2 MCtooltipdelay = 500;
 uint2 MCtooltime = 5000;
 uint2 MCminstackwidth = 32;
 uint2 MCminstackheight = 32;
-uint2 MCerrorlimit = 1024;
-uint2 MCwmwidth = 20;
-uint2 MCwmheight = 32;
-uint2 MCcharset = 1;
 Boolean MCabortscript;
 Boolean MCalarm;
 Boolean MCallowinterrupts = True;
@@ -470,14 +462,8 @@ Boolean MChidebackdrop = False;
 Boolean MCraisewindows = False;
 
 uint4 MCmajorosversion = 0;
-// PM-2014-12-08: [[ Bug 13659 ]] Toggle the value of ignoreVoiceOverSensitivity property of iOS native controls
-Boolean MCignorevoiceoversensitivity = False;
 
 MCTheme *MCcurtheme = NULL;
-
-#ifdef _LINUX_DESKTOP
-Window MCgtkthemewindow = DNULL;
-#endif
 
 char *MCsslcertificates = NULL;
 char *MCdefaultnetworkinterface = NULL;
@@ -521,13 +507,13 @@ MCLocaleRef kMCSystemLocale = nil;
 
 uint32_t MCactionsrequired = 0;
 
-MCArrayRef MCenvironmentvariables;
+static MCArrayRef MCenvironmentvariables;
 
 // SN-2015-07-17: [[ CommandArguments ]] Add global array for the arguments.
 MCStringRef MCcommandname;
 MCArrayRef MCcommandarguments;
 
-MCHook *MChooks = nil;
+static MCHook *MChooks = nil;
 
 // The main window callback to compute the window to parent root modal dialogs to (if any)
 MCMainWindowCallback MCmainwindowcallback = nullptr;
@@ -566,7 +552,6 @@ void X_clear_globals(void)
 	MCemacskeys = False;
 	MCraisemenus = True;
 	MCraisepalettes = True;
-	MCsystemmodals = True;
     MCactivatepalettes = True;
     MCdontuseQT = True;
     // SN-2014-10-2-: [[ Bug 13684 ]] Bugfix brought in 7.0 initialisation
@@ -593,7 +578,6 @@ void X_clear_globals(void)
 	MCshm = False;
 	MCvcshm = False;
 	MCmmap = True;
-	MCshmpix = False;
 	MCnoui = False;
 	MCdisplayname = NULL;
 	MCshmoff = False;
@@ -611,7 +595,6 @@ void X_clear_globals(void)
 	MCpenpattern = nil;
 	MCbrushpmid = PI_PATTERNS;
 	MCbrushpattern = nil;
-	MCbackdroppmid = 0;
 	MCbackdroppattern = nil;
 	MCpatternlist = nil;
 	memset(&MCaccentcolor, 0, sizeof(MCColor));
@@ -729,7 +712,6 @@ void X_clear_globals(void)
 	MCsizewidth = 8;
 	MCminsize = 8;
 	MCcloneoffset = 32;
-	MCtitlebarheight = 26;
 	MCdoubledelta = 4;
 	MCdoubletime = 250;
 	MCblinkrate = 600;
@@ -744,10 +726,6 @@ void X_clear_globals(void)
 	MCtooltime = 5000;
 	MCminstackwidth = 32;
 	MCminstackheight = 32;
-	MCerrorlimit = 1024;
-	MCwmwidth = 20;
-	MCwmheight = 32;
-	MCcharset = 1;
 	MCabortscript = False;
 	MCalarm = False;
 	MCallowinterrupts = True;
@@ -1115,17 +1093,6 @@ bool X_open(int argc, MCStringRef argv[], MCStringRef envp[])
 	// MM-2014-02-14: [[ LibOpenSSL 1.0.1e ]] Initialise the openlSSL module.
 #ifdef MCSSL
 	InitialiseSSL();
-#endif
-    
-    ////
-    
-#if defined(_MACOSX) && defined(FEATURE_QUICKTIME)
-    // MW-2014-07-21: Make AVFoundation the default on 10.8 and above.
-    if (MCmajorosversion < MCOSVersionMake(10,8,0))
-    {
-        MCdontuseQT = False;
-        MCdontuseQTeffects = False;
-    }
 #endif
     
     ////

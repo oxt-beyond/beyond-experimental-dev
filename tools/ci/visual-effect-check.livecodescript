@@ -14,6 +14,10 @@ script "oxt_visual_effect_check"
 -- played them on a Mac (the forum's report on 0.2.8-dp.3, 2026-11-28: push
 -- went up and down), and tools/ci/visual_effect_check.py checks the way.
 -- Shrink and stretch reached one too (2026-11-20), and play center now.
+-- Then rounds of quick effects between two cards of a larger window, with the
+-- engine's memory after each: an effect goes between two pictures of the
+-- window, and must free them. On a Mac each Core Image one kept the first
+-- (engine/src/stacke.cpp, until 2026-12-25).
 --
 -- It runs as the development engine's home stack: copied to
 -- <folder>/Startup.rev with REV_TOOLS_PATH set to <folder>.
@@ -32,6 +36,10 @@ script "oxt_visual_effect_check"
 --    RECT    left,top,right,bottom  the card's area on the screen, in points
 --    START   effect  from-colour  to-colour  (the effect starts 1500 ms later)
 --    END     effect  milliseconds it took
+--    MEMORY  effect  effects in the round  pixels of the window  top's MEM
+--            (the memory macOS counts as the engine's, also what it has
+--            compressed: "128M")  ps's RSS ("131072K"); the first line of an
+--            effect is where its rounds start from
 --    ERROR   where  text
 --    DONE
 -- Exit code 0 when every effect was played, 2 when OXT_VE_OUT is not set,
@@ -39,6 +47,11 @@ script "oxt_visual_effect_check"
 
 constant kStack = "oxt_visual_effect"
 constant kEffects = "dissolve|wipe right|iris open|push left|barn door open|CIDissolveTransition|wipe|push|reveal|scroll|shrink|stretch"
+-- the effects whose memory is taken: one of Core Image's and one of the
+-- engine's own; the rounds after the first, and the effects in each
+constant kMemoryEffects = "CIDissolveTransition|dissolve"
+constant kRounds = 4
+constant kRoundEffects = 25
 
 local sOut
 local sMarks
@@ -55,7 +68,7 @@ end startup
 
 -- Empty when every effect was played, otherwise the exit code
 command runEffectCheck
-   local tEffects, tRate, tColour, tNext, tStart, tElapsed, tEffect, tSyntax
+   local tEffects, tRate, tColour, tNext, tStart, tElapsed, tEffect
    put $OXT_VE_OUT into sOut
    replace "\" with "/" in sOut
    if the last char of sOut is "/" then delete the last char of sOut
@@ -90,16 +103,18 @@ command runEffectCheck
          -- time for the driver to see the card as it is before the effect
          wait 1500 milliseconds with messages
          put the milliseconds into tStart
-         -- a Core Image transition by its name, as a quoted string
-         put tEffect into tSyntax
-         if tEffect begins with "CI" then put quote & tEffect & quote into tSyntax
-         do "visual effect" && tSyntax && "very slowly"
+         do "visual effect" && effectSyntax(tEffect) && "very slowly"
          go next card of stack kStack
          put the milliseconds - tStart into tElapsed
          addMark "END", tEffect, tElapsed
          -- and as it is after it
          wait 1500 milliseconds with messages
          put tNext into tColour
+      end repeat
+      set the rect of stack kStack to 40,60,940,620
+      set the effectRate to 1
+      repeat for each item tEffect in kMemoryEffects
+         playRounds tEffect
       end repeat
       addMark "DONE"
    catch tError
@@ -140,6 +155,41 @@ private command buildStack pEffects
    -- time for the window to come up and be drawn
    wait 2 seconds with messages
 end buildStack
+
+-- An effect as "visual effect" takes it: a Core Image transition by its
+-- name, as a quoted string
+private function effectSyntax pEffect
+   if pEffect begins with "CI" then return quote & pEffect & quote
+   return pEffect
+end effectSyntax
+
+-- Rounds of an effect as quick as it can be, between the first two cards,
+-- and the engine's memory after each. The round before the first line lets
+-- what the engine and macOS keep for the next effect settle.
+private command playRounds pEffect
+   repeat (kRounds + 1) times
+      repeat kRoundEffects times
+         do "visual effect" && effectSyntax(pEffect) && "very fast"
+         if the number of this card is 1 then
+            go card 2 of stack kStack
+         else
+            go card 1 of stack kStack
+         end if
+      end repeat
+      wait 500 milliseconds with messages
+      addMark "MEMORY", pEffect, kRoundEffects, \
+            (the width of stack kStack) * (the height of stack kStack), topMemory(), residentMemory()
+   end repeat
+end playRounds
+
+-- Empty where top is not macOS'
+private function topMemory
+   return word -1 of shell("top -l 1 -pid" && the processID && "-stats mem 2>/dev/null")
+end topMemory
+
+private function residentMemory
+   return word 1 of shell("ps -o rss= -p" && the processID) & "K"
+end residentMemory
 
 private command addMark
    local tLine, n

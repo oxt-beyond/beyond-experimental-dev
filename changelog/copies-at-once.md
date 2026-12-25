@@ -1,0 +1,1 @@
+- CI: the files of a release are copied to the public repository five at a time, and a copy that stopped half-way is gone on with instead of begun again (oxt-beyond/beyond-experimental-dev#11)

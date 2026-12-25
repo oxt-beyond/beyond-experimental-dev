@@ -36,7 +36,6 @@
 				'../prebuilt/thirdparty.gyp:thirdparty_prebuilt_z',
 
 				'engine-common.gyp:encode_version',
-				'engine-common.gyp:quicktime_stubs',
 			],
 			
 			'include_dirs':

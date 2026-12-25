@@ -17,8 +17,9 @@
 # Copies finished work to the public repository, the one everyone knows:
 # main once its CI checks passed, and each published release and nightly
 # with its files (tools/ci/publish_public.py says how, and what it never
-# does). It runs in the development repository only; in the public one,
-# which receives this file too, its job is left out.
+# does). It runs in the development repositories only, those of the
+# organization oxt-beyond; in the public ones, which receive this file too,
+# its job is left out.
 #
 # The secret PUBLISH_TOKEN is a fine-grained token for the public repository
 # alone (Contents, Workflows and Actions: read and write). Without it a run
@@ -54,13 +55,13 @@ jobs:
   publish:
     name: Publish
     if: >-
-      github.repository == 'oxt-beyond/beyond-experimental-dev' &&
+      github.repository_owner == 'oxt-beyond' &&
       github.ref == 'refs/heads/main' &&
       (github.event_name != 'workflow_run' ||
        (github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.event != 'pull_request'))
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Check out main, with its history
         uses: actions/checkout@v7

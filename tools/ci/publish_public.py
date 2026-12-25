@@ -17,11 +17,13 @@
 
 """Copy finished work from the development repository to the public one.
 
-OXT-Beyond Experimental is developed in SOURCE, whose organization may run
-many macOS jobs at once, and lives for everyone else in PUBLIC: the address
-that installed copies ask for updates and components, that the website and
-the forum link to, and where issues are opened. Nobody should see a
-difference, so each run (.github/workflows/publish-public.yml)
+OXT-Beyond and OXT-Beyond Experimental are each developed in a repository
+of the organization oxt-beyond (SOURCE), which may run many macOS jobs at
+once, and live for everyone else in another (PUBLIC; nightly.READ_IN names
+the pairs): the address that installed copies ask for updates and
+components, that the website and the forum link to, and where issues are
+opened. Nobody should see a difference, so each run
+(.github/workflows/publish-public.yml)
 
   1. switches off every workflow of PUBLIC but those in KEEP, so that a
      commit or tag that arrives there builds nothing a second time, and
@@ -33,11 +35,23 @@ difference, so each run (.github/workflows/publish-public.yml)
      into SOURCE;
   3. copies each published release that PUBLIC does not have, with its
      tag, notes and files. It is a draft until every file there has the
-     size and SHA-256 it has in SOURCE. A release that PUBLIC has
-     published is never changed, and a tag never moved;
+     size and SHA-256 it has in SOURCE, and a run that stops half-way
+     leaves that draft for the next one to go on with. A release that
+     PUBLIC has published is never changed, and a tag never moved. After a
+     release (not a nightly, which the site's own schedule takes) it has
+     PUBLIC's website built with it, as release.yml does where there is a
+     site;
   4. deletes the nightlies PUBLIC no longer needs, as nightly.py does.
 
-  python3 tools/ci/publish_public.py [--dry-run]
+  python3 tools/ci/publish_public.py [--source OWNER/NAME] [--dry-run]
+  python3 tools/ci/publish_public.py --public-of OWNER/NAME
+  python3 tools/ci/publish_public.py --source-of OWNER/NAME
+
+The source is GITHUB_REPOSITORY unless it is given. The other two forms
+only print the other repository of a pair, or the name they were given when
+it has none (a fork): the public one, for what a build says about where its
+source is, and the development one, where the public one's website finds the
+runs whose builds it is asked to show.
 
 GH_TOKEN reads SOURCE. PUBLISH_TOKEN writes PUBLIC: a fine-grained token
 for that repository alone with Contents, Workflows and Actions set to read
@@ -47,6 +61,7 @@ with --dry-run, the run says what it would do and writes nothing.
 """
 
 import argparse
+import concurrent.futures
 import glob
 import json
 import os
@@ -54,22 +69,29 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import nightly  # noqa: E402
 
-SOURCE = 'oxt-beyond/beyond-experimental-dev'
-PUBLIC = 'SethMorrowSoftware/beyond-experimental'
 BRANCH = 'main'
 CHECKS = 'ci-checks.yml'
 # The workflows that go on running in PUBLIC: its web pages, which GitHub
 # lets only a repository's own workflow put up
-KEEP = ('.github/workflows/pages.yml',)
+SITE = '.github/workflows/pages.yml'
+KEEP = (SITE,)
 RELEASE_TAG = re.compile(r'^(v[0-9]|nightly-|runtimes-|web-)[A-Za-z0-9._+-]*$')
 # The states of a workflow that starts nothing
 OFF = ('disabled_manually', 'deleted')
+# How many files of a release are copied at once, as gh itself uploads them.
+# A nightly's 59 files (12 GB) took 18 minutes one at a time and 5 minutes
+# with five at once (2026-12-25)
+COPIES = 5
+# A copy that fails, or a gh that takes longer than LIMIT seconds, is tried
+# again
+TRIES, WAIT, LIMIT = 3, 10, 900
 HELPER = '!f() { test "$1" = get && echo username=x-access-token && echo "password=$PUBLISH_TOKEN"; }; f'
 
 
@@ -78,7 +100,19 @@ class Refused(Exception):
 
 
 def log(text=''):
-    print(text, flush=True)
+    # (in one piece: the copies of a release's files each say when they are
+    # done)
+    print(text + '\n', end='', flush=True)
+
+
+def public_of(repo):
+    """Where a development repository is read; repo itself for any other."""
+    return dict((s.lower(), p) for s, p in nightly.READ_IN.items()).get(repo.lower(), repo)
+
+
+def source_of(repo):
+    """Where a public repository is built; repo itself for any other."""
+    return dict((p.lower(), s) for s, p in nightly.READ_IN.items()).get(repo.lower(), repo)
 
 
 class GitHub:
@@ -88,7 +122,11 @@ class GitHub:
         self.env = dict(os.environ, GH_TOKEN=token or '')
 
     def run(self, args, text=None):
-        out = subprocess.run(['gh'] + args, input=text, env=self.env, capture_output=True, text=True, timeout=1800)
+        try:
+            out = subprocess.run(['gh'] + args, input=text, env=self.env, capture_output=True, text=True,
+                                 timeout=LIMIT)
+        except subprocess.TimeoutExpired:
+            raise Refused('gh %s: not done after %d minutes' % (' '.join(args[:4]), LIMIT // 60))
         if out.returncode != 0:
             raise Refused('gh %s: %s' % (' '.join(args[:4]), (out.stderr or out.stdout).strip()[:400]))
         return out.stdout
@@ -116,7 +154,8 @@ class GitHub:
         self.run(['release', 'download', tag, '--repo', repo, '--dir', folder, '--pattern', glob.escape(name)])
 
     def upload(self, repo, tag, path):
-        self.run(['release', 'upload', tag, '--repo', repo, path])
+        # (--clobber: over what a try before this one left)
+        self.run(['release', 'upload', tag, '--repo', repo, '--clobber', path])
 
 
 class Git:
@@ -219,6 +258,37 @@ def files_of(release):
     return dict((a['name'], (a['size'], a.get('digest'))) for a in release['assets'])
 
 
+def copy_file(source, public, args, tag, name):
+    for tries_left in reversed(range(TRIES)):
+        started = time.monotonic()
+        try:
+            with tempfile.TemporaryDirectory() as folder:
+                source.download(args.source, tag, name, folder)
+                if os.listdir(folder) != [name]:
+                    raise Refused('%s: %s did not download' % (tag, name))
+                size = os.path.getsize(os.path.join(folder, name))
+                public.upload(args.public, tag, os.path.join(folder, name))
+            log('  %s: %.1f MB in %d s' % (name, size / 1e6, time.monotonic() - started))
+            return
+        except Refused as e:
+            if not tries_left:
+                raise
+            log('::warning::%s; trying %s again' % (e, name))
+            time.sleep(WAIT)
+
+
+def copy_files(source, public, args, tag, names):
+    """Copy files of a release into its draft, several at once. When one
+    cannot be copied, those not begun yet are left for the next run."""
+    with concurrent.futures.ThreadPoolExecutor(COPIES) as pool:
+        copies = [pool.submit(copy_file, source, public, args, tag, name) for name in names]
+        try:
+            for copy in concurrent.futures.as_completed(copies):
+                copy.result()
+        finally:
+            pool.shutdown(cancel_futures=True)
+
+
 def publish_release(source, public, git, args, release, theirs, tags, main):
     """Copy one release; False when its commit is not in PUBLIC's main yet."""
     tag = release['tag_name']
@@ -232,27 +302,27 @@ def publish_release(source, public, git, args, release, theirs, tags, main):
     log('%s: %d files%s' % (tag, len(release['assets']), ' (dry run)' if args.dry_run else ''))
     if args.dry_run:
         return True
-    for draft in theirs:
-        # what a run that stopped half-way left
-        if draft['draft'] and draft['tag_name'] == tag:
-            public.write('DELETE', 'repos/%s/releases/%s' % (args.public, draft['id']))
     if there is None:
         git.push(tag_id, 'refs/tags/' + tag)
-    made = public.write('POST', 'repos/%s/releases' % args.public, {
-        'tag_name': tag, 'name': release['name'], 'body': release['body'],
-        'draft': True, 'prerelease': release['prerelease']})
-    # One file at a time: a release is 12 GB, near all the room a runner has
-    for name in sorted(files_of(release)):
-        with tempfile.TemporaryDirectory() as folder:
-            source.download(args.source, tag, name, folder)
-            if os.listdir(folder) != [name]:
-                raise Refused('%s: %s did not download' % (tag, name))
-            public.upload(args.public, tag, os.path.join(folder, name))
+    about = {'name': release['name'], 'body': release['body'], 'prerelease': release['prerelease']}
+    # What a run that stopped half-way left is gone on with
+    drafts = [r for r in theirs if r['draft'] and r['tag_name'] == tag]
+    made = drafts[0] if drafts else public.write('POST', 'repos/%s/releases' % args.public,
+                                                 dict(about, tag_name=tag, draft=True))
+    for draft in drafts[1:]:
+        public.write('DELETE', 'repos/%s/releases/%s' % (args.public, draft['id']))
+    wanted, have = files_of(release), files_of(made)
+    for asset in made['assets']:
+        if have[asset['name']] != wanted.get(asset['name']):
+            public.write('DELETE', 'repos/%s/releases/assets/%s' % (args.public, asset['id']))
+    missing = sorted(name for name in wanted if have.get(name) != wanted[name])
+    if drafts:
+        log('  going on with a draft that has %d of them' % (len(wanted) - len(missing)))
+    copy_files(source, public, args, tag, missing)
     path = 'repos/%s/releases/%s' % (args.public, made['id'])
-    if files_of(public.get(path)) != files_of(release):
+    if files_of(public.get(path)) != wanted:
         raise Refused('%s: the files uploaded are not the release\'s; it stays a draft' % tag)
-    public.write('PATCH', path, {'draft': False, 'prerelease': release['prerelease'],
-                                 'make_latest': 'false' if release['prerelease'] else 'legacy'})
+    public.write('PATCH', path, dict(about, draft=False, make_latest='false' if release['prerelease'] else 'true'))
     if tag.startswith(nightly.DRAFT_PREFIX):
         def api(where):
             return public.get(where)
@@ -268,6 +338,17 @@ def publish_release(source, public, git, args, release, theirs, tags, main):
     return True
 
 
+def build_site(public, repo, tag):
+    """Have PUBLIC's website take the release: a warning when it cannot,
+    as the release is out and the site's schedule takes it in three hours."""
+    try:
+        public.write('POST', 'repos/%s/actions/workflows/%s/dispatches' % (repo, os.path.basename(SITE)),
+                     {'ref': BRANCH, 'inputs': {'tag': tag}})
+        log('started Web pages for %s' % tag)
+    except Refused as e:
+        log('::warning::Web pages did not start for %s: %s' % (tag, e))
+
+
 def publish(source, public, git, args):
     switch_off(public, args.public, args.dry_run)
     head = git.run('rev-parse', 'refs/remotes/origin/' + BRANCH).stdout.strip()
@@ -275,16 +356,31 @@ def publish(source, public, git, args):
     ours = source.pages('repos/%s/releases' % args.source)
     theirs = public.pages('repos/%s/releases' % args.public)
     tags = git.public_refs()
+    newest = None
     for release in to_publish(ours, theirs):
-        publish_release(source, public, git, args, release, theirs, tags, main)
+        copied = publish_release(source, public, git, args, release, theirs, tags, main)
+        if copied and re.match('v[0-9]', release['tag_name']):
+            newest = release['tag_name']
+    if newest and not args.dry_run:
+        build_site(public, args.public, newest)
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('--source', default=SOURCE)
-    ap.add_argument('--public', default=PUBLIC)
+    ap.add_argument('--source', metavar='OWNER/NAME', default=os.environ.get('GITHUB_REPOSITORY'))
+    ap.add_argument('--public-of', metavar='OWNER/NAME')
+    ap.add_argument('--source-of', metavar='OWNER/NAME')
     ap.add_argument('--dry-run', action='store_true')
     args = ap.parse_args(argv)
+    if args.public_of:
+        print(public_of(args.public_of))
+        return 0
+    if args.source_of:
+        print(source_of(args.source_of))
+        return 0
+    args.public = nightly.READ_IN.get(args.source)
+    if not args.public:
+        ap.error('%s is not a development repository; those are %s' % (args.source, ', '.join(sorted(nightly.READ_IN))))
     token = os.environ.get('PUBLISH_TOKEN')
     if not token and not args.dry_run:
         log('::warning::no PUBLISH_TOKEN: this is a dry run')

@@ -478,6 +478,9 @@ jobs:
       # files that are released
       - name: Build the web bundle
         run: |
+          # Where the bundle says its source is: a public repository has
+          # every commit released from its development one
+          source_repository=$(python3 tools/ci/publish_public.py --public-of "$GITHUB_REPOSITORY")
           (cd "$RUNNER_TEMP/artifacts/OXT-Beyond-web-ide" && sha256sum -c SHA256SUMS)
           (cd "$RUNNER_TEMP/artifacts/OXT-Beyond-linux-x86_64" && sha256sum -c SHA256SUMS --ignore-missing)
           python3 -m venv "$RUNNER_TEMP/bundle-venv"
@@ -488,7 +491,7 @@ jobs:
             --ide "$RUNNER_TEMP/artifacts/OXT-Beyond-web-ide/OXT-Beyond-$VERSION-web-ide.zip" \
             --player "$RUNNER_TEMP/artifacts/OXT-Beyond-linux-x86_64/OXT-Beyond-$VERSION-web-player.zip" \
             --version "$VERSION" --out "$out/OXT-Beyond-$VERSION-web-bundle.zip" \
-            --source-url "https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA"
+            --source-url "https://github.com/$source_repository/tree/$GITHUB_SHA"
           (cd "$out" && sha256sum "OXT-Beyond-$VERSION-web-bundle.zip" > SHA256SUMS && cat SHA256SUMS)
 
       # The components that a Core download leaves out
@@ -701,13 +704,16 @@ jobs:
   # the release reuses main's builds, the windows, linux and macos jobs are
   # skipped, and a job whose needs reach a skipped job is skipped too
   # unless its condition has a status function, as publish's has (so
-  # v0.2.7-rc.6.3's run skipped this job).
+  # v0.2.7-rc.6.3's run skipped this job). A development repository has no
+  # site: tools/ci/publish_public.py starts the public one's when it has
+  # copied the release there.
   pages:
     name: Web pages
     needs: [prepare, publish]
     if: >-
       !cancelled() && needs.publish.result == 'success' &&
-      needs.prepare.outputs.dry-run != 'true'
+      needs.prepare.outputs.dry-run != 'true' &&
+      github.repository_owner != 'oxt-beyond'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

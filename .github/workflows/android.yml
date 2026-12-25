@@ -395,6 +395,15 @@ jobs:
           "$PY" tools/ci/android_check.py verify --work "$WORK/java-edge" --sdk "$SDK" --jdk "$JDK" \
             --builds debug --target 36 --adaptive-icon
 
+      # As web.yml's checks keep Linux' files (see there), Android's
+      - name: Restore cached xTalk extension files
+        if: runner.os == 'Linux'
+        uses: actions/cache@v6
+        with:
+          path: prebuilt/fetched-assets/xtalk
+          key: oxt-xtalk-extensions-android-${{ hashFiles('tools/oxt/xtalk-extensions.json') }}
+          restore-keys: oxt-xtalk-extensions-${{ hashFiles('tools/oxt/xtalk-extensions.json') }}
+
       # The xTalk Suite's probe (kXtalkSays in
       # tools/ci/android-check.livecodescript): the suite's extensions as
       # this checkout pins them (tools/oxt/xtalk-extensions.json, with

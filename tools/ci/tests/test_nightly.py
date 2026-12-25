@@ -727,15 +727,16 @@ class TheFiles(unittest.TestCase):
         # a community effort: no bylines (the project's rule)
         self.assertNotIn('Seth', text)
 
-    def test_the_development_repository_s_notes_are_for_the_public_one(self):
-        (dev, public), = nightly.READ_IN.items()
-        text = nightly.notes(HEAD, CUT, '0.2.9', {'windows': '1', 'macos': '2', 'linux': '3'},
-                             'https://github.com', dev)
-        self.assertIn('https://github.com/%s/releases?q=nightly' % public, text)
-        self.assertIn('https://github.com/%s/commit/%s' % (public, HEAD), text)
-        # (the runs are where they ran)
-        self.assertIn('[run 2](https://github.com/%s/actions/runs/2)' % dev, text)
-        self.assertNotIn('%s/releases' % dev, text)
+    def test_a_development_repository_s_notes_are_for_the_public_one(self):
+        self.assertTrue(nightly.READ_IN)
+        for dev, public in nightly.READ_IN.items():
+            text = nightly.notes(HEAD, CUT, '0.2.9', {'windows': '1', 'macos': '2', 'linux': '3'},
+                                 'https://github.com', dev)
+            self.assertIn('https://github.com/%s/releases?q=nightly' % public, text)
+            self.assertIn('https://github.com/%s/commit/%s' % (public, HEAD), text)
+            # (the runs are where they ran)
+            self.assertIn('[run 2](https://github.com/%s/actions/runs/2)' % dev, text)
+            self.assertNotIn('%s/releases' % dev, text)
 
     def test_the_notes_name_each_build_s_commit(self):
         # an IDE finds its nightly by the commit it was built from, which

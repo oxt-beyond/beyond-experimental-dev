@@ -393,7 +393,8 @@ def markdown(engine_map):
     fan = sorted(declared.items(), key=lambda v: (len(v[1]['files']), v[0]))
     listing('Variables nothing else uses',
             'In globals.h, and named in no other file of the engine\'s own '
-            'folders.',
+            'folders. globals.h and globals.cpp are not counted, so look at '
+            'what they do with one before removing it.',
             ['`%s`' % n for n, v in fan if not v['files']])
     listing('Variables one file uses', 'They could move into that file.',
             ['`%s` (%s)' % (n, v['files'][0]) for n, v in fan

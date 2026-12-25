@@ -14,6 +14,10 @@
  You should have received a copy of the GNU General Public License
  along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #ifndef PLAYER_INTERFACE_H
 #define PLAYER_INTERFACE_H
 
@@ -35,20 +39,6 @@ enum
 	PLAYER_MEDIA_TYPE_FLASH_BIT = 4,
 	PLAYER_MEDIA_TYPE_FLASH = 1 << PLAYER_MEDIA_TYPE_FLASH_BIT,
 };
-
-#ifdef FEATURE_QUICKTIME
-enum QTstate {
-    QT_NOT_INITTED,
-    QT_INITTED,
-    QT_FAILED
-};
-
-enum QTVRstate {
-    QTVR_NOT_INITTED,
-    QTVR_INITTED,
-    QTVR_FAILED
-};
-#endif
 
 enum MCInterfacePlayerStatus
 {
