@@ -1454,6 +1454,18 @@ IO_stat MCS_seek_end(IO_handle p_stream, int64_t p_offset)
     return IO_NORMAL;
 }
 
+// OXT-Beyond: how much of a file comes in one value, which has room for less
+// than 4 GB. Of a larger file it is the start, as much of it as the low 32 bits
+// of its size say, as it always was: r_is_part is for the result, which said
+// nothing of it
+static uint32_t MCS_sizetoload(IO_handle p_file, bool& r_is_part)
+{
+	uint64_t t_size;
+	t_size = p_file -> GetFileSize();
+	r_is_part = t_size > UINT32_MAX;
+	return (uint32_t)t_size;
+}
+
 bool MCS_loadtextfile(MCStringRef p_filename, MCStringRef& r_text)
 {
 	if (!MCSecureModeCanAccessDisk())
@@ -1479,7 +1491,8 @@ bool MCS_loadtextfile(MCStringRef p_filename, MCStringRef& r_text)
 	
     bool t_success;
 	uint32_t t_size;
-	t_size = (uint32_t)t_file -> GetFileSize();
+	bool t_is_part;
+	t_size = MCS_sizetoload(t_file, t_is_part);
 	
 	MCAutoNativeCharArray t_buffer;
 	t_success = t_buffer . New(t_size);
@@ -1518,6 +1531,9 @@ bool MCS_loadtextfile(MCStringRef p_filename, MCStringRef& r_text)
 		MCresult -> sets("error reading file");
         return false;
 	}
+
+	if (t_is_part)
+		MCresult -> sets("error reading file");
     
     return true;
 }
@@ -1547,7 +1563,8 @@ bool MCS_loadbinaryfile(MCStringRef p_filename, MCDataRef& r_data)
 	
     bool t_success;
 	uint32_t t_size;
-	t_size = (uint32_t)t_file -> GetFileSize();
+	bool t_is_part;
+	t_size = MCS_sizetoload(t_file, t_is_part);
 	
 	MCAutoByteArray t_buffer;
 	t_success = t_buffer . New(t_size);
@@ -1573,6 +1590,9 @@ bool MCS_loadbinaryfile(MCStringRef p_filename, MCDataRef& r_data)
 		MCresult -> sets("error reading file");
         return false;
 	}
+
+	if (t_is_part)
+		MCresult -> sets("error reading file");
     
     return true;	
 }

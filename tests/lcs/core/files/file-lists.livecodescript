@@ -285,21 +285,23 @@ on TestOrderOfAList
    TestAssertIs "the files", files(sFolder), tShell
 end TestOrderOfAList
 
+-- A file of zeros that takes no time to make, "large" in sFolder
+private function __MakeLargeFile pSize
+   switch the platform
+      case "Linux"
+         return __Shell("truncate -s" && pSize && "large && ls large")
+      case "MacOS"
+         return __Shell("mkfile -n" && pSize && "large && ls large")
+      case "Win32"
+         return __Shell("fsutil file createnew large" && pSize)
+   end switch
+end __MakeLargeFile
+
 on TestVeryLargeFile
    local tPath
    TestSkipIfNot "desktop"
    put sFolder & "/large" into tPath
-   switch the platform
-      case "Linux"
-         get __Shell("truncate -s 5000000000 large && ls large")
-         break
-      case "MacOS"
-         get __Shell("mkfile -n 5000000000 large && ls large")
-         break
-      case "Win32"
-         get __Shell("fsutil file createnew large 5000000000")
-         break
-   end switch
+   get __MakeLargeFile("5000000000")
    if there is no file tPath then
       TestSkip "a very large file", "it could not be made:" && line 1 of it
       exit TestVeryLargeFile
@@ -320,3 +322,43 @@ on TestVeryLargeFile
    TestAssertIs "read near its end, open for read", it, "end!"
    close file tPath
 end TestVeryLargeFile
+
+-- One value has room for less than 4 GB. Of a larger file a script gets the
+-- start, as many bytes as the file has over 4 GB, and the result says that it
+-- is not the whole file
+on TestUrlOfVeryLargeFile
+   local tPath
+   TestSkipIfNot "desktop"
+   put sFolder & "/large" into tPath
+   get __MakeLargeFile("4294967296")
+   if there is no file tPath then
+      TestSkip "a very large file", "it could not be made:" && line 1 of it
+      exit TestUrlOfVeryLargeFile
+   end if
+   open file tPath for binary update
+   write "0123456789abc" to file tPath
+   close file tPath
+   get url ("binfile:" & tPath)
+   TestAssertIs "a file of 4 GB as a binfile URL: the result", the result, "error reading file"
+   TestAssertIs "a file of 4 GB as a binfile URL", it, empty
+   get url ("file:" & tPath)
+   TestAssertIs "a file of 4 GB as a file URL: the result", the result, "error reading file"
+   TestAssertIs "a file of 4 GB as a file URL", it, empty
+   open file tPath for binary append
+   write "the end..." to file tPath
+   close file tPath
+   get url ("binfile:" & tPath)
+   TestAssertIs "a file of ten bytes more as a binfile URL: the result", the result, "error reading file"
+   TestAssertIs "a file of ten bytes more as a binfile URL", it, "0123456789"
+   get url ("file:" & tPath)
+   TestAssertIs "a file of ten bytes more as a file URL: the result", the result, "error reading file"
+   TestAssertIs "a file of ten bytes more as a file URL", it, "0123456789"
+   -- (the result is of the last file, and a small one has none)
+   put "small" into url ("binfile:" & sFolder & "/small")
+   get url ("binfile:" & sFolder & "/small")
+   TestAssertIs "a small file as a binfile URL: the result", the result, empty
+   TestAssertIs "a small file as a binfile URL", it, "small"
+   get url ("file:" & sFolder & "/small")
+   TestAssertIs "a small file as a file URL: the result", the result, empty
+   TestAssertIs "a small file as a file URL", it, "small"
+end TestUrlOfVeryLargeFile

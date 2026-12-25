@@ -40,7 +40,12 @@ accidentally corrupted.
 If you are working with text data (such as text in fields), use the
 <file> <URL scheme> instead.
 
-References: revCopyFile (command), delete URL (command), put (command),
+A <URL> has no room for a <file> of 4 GB or more. Getting one gives only a
+part of the start of the file, and the <result> is "error reading file".
+Use <open file> and <read from file> to read such a file in parts.
+
+References: open file (command), read from file (command),
+result (function), revCopyFile (command), delete URL (command), put (command),
 get (command), platform (glossary), binary file (glossary),
 ASCII (glossary), local file (glossary), absolute file path (glossary),
 URL scheme (glossary), keyword (glossary), relative file path (glossary),

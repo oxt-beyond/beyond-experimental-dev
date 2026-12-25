@@ -46,10 +46,15 @@ OpenXTalk automatically uses the current system's standard
 >*Tip:*  To put data into, or get data from, a <binary file>, use the
 > <binfile> <keyword> instead.
 
+A <URL> has no room for a <file> of 4 GB or more. Getting one gives only a
+part of the start of the file, and the <result> is "error reading file".
+Use <open file> and <read from file> to read such a file in parts.
+
 For technical information about URLs and the <file> <URL> scheme, see
 RFC 1630 at http://www.ietf.org/rfc/rfc1630.txt.
 
-References: close file (command), revCopyFile (command), put (command),
+References: close file (command), open file (command),
+read from file (command), result (function), revCopyFile (command), put (command),
 get (command), binary file (glossary), text file (glossary),
 local file (glossary), absolute file path (glossary),
 URL scheme (glossary), container (glossary), keyword (glossary),

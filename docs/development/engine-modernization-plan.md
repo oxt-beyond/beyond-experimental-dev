@@ -74,9 +74,10 @@ three are what still needs something in their place.
 **Left as they were**, because scripts may count on them: on macOS and Linux
 `delete file` and `rename` of a link act on what it points to; on Linux a saved
 stack is a file that can be run; on macOS a volume is in the files of `/Volumes`,
-not in its folders. And one fault is left: a `file:` or `binfile:` URL of a file
-over 4 GB gives only its start (0.7 GB of one of 5 GB) and says nothing. `open file`
-reads all of it.
+not in its folders. A `file:` or `binfile:` URL of a file over 4 GB still gives
+only its start (0.7 GB of one of 5 GB), since a value has no room for all of it;
+`the result`, which was empty, is "error reading file" now. `open file` reads all
+of it.
 
 ### 2.2 Code that no engine runs
 
