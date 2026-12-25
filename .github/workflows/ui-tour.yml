@@ -16,17 +16,23 @@
 
 # Screenshots of the IDE's own windows (palettes, inspector, editors,
 # dialogs, a tooltip) in a published release, with the system light and
-# dark, on Windows, Linux and both kinds of Mac (and macOS 26): tools/ci/ui_tour.py starts
-# the release's IDE with tools/ci/ui-tour.livecodescript, which opens the
-# windows one by one and snapshots the screen around each. The snapshots
-# are printed into the log (tools/ci/print_images.py puts them back
-# together from a saved log) and uploaded with a page that shows each
-# window light and dark side by side (tools/ci/ui_tour_page.py; the job
-# summary links the download). Run it by hand on a release; it
-# also runs on a pull request that changes the tour itself, where what the
-# release gets wrong (perhaps what the pull request fixes) shows as a
-# warning instead of failing: the pull request's own builds run the tour on
-# their IDE.
+# dark, on Windows, both kinds of Linux and both kinds of Mac (and
+# macOS 26): tools/ci/ui_tour.py starts the release's IDE with
+# tools/ci/ui-tour.livecodescript, which opens the windows one by one and
+# snapshots the screen around each. The snapshots are printed into the log
+# (tools/ci/print_images.py puts them back together from a saved log) and
+# uploaded with a page that shows each window light and dark side by side
+# (tools/ci/ui_tour_page.py; the job summary links the download). Run it by
+# hand on a release, on all the machines or on one ("runner"). With
+# "pictures" at "added" it takes those no build takes instead: the menus,
+# open, the small dialogs, the Script Editor's panes, every section of the
+# Inspector for each kind of object and the system's own dialogs
+# (tools/ci/ui_tour_more.py), and at "all" the tour's windows with them; the
+# log then also says which words of the windows do not fit, lie over others
+# or can hardly be read. It also runs on a pull request that changes
+# the tour itself, where what the release gets wrong (perhaps what the pull
+# request fixes) shows as a warning instead of failing: the pull request's
+# own builds run the tour on their IDE.
 name: IDE screenshots (release)
 
 on:
@@ -44,41 +50,45 @@ on:
         description: The release to look at (for example v0.2.4-rc.1); empty for the latest one
         type: string
         default: ''
+      runner:
+        description: The machine to run on
+        type: choice
+        options: [all, windows-2022, ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, macos-26]
+        default: all
+      pictures:
+        description: "tour: as the builds take, with the everyday tasks; added: the menus, small dialogs and panes that no build photographs; all: the tour's windows and the added ones"
+        type: choice
+        options: [tour, added, all]
+        default: tour
+      only:
+        description: With "added" or "all", some of the steps, commas between them (kMoreSteps in tools/ci/ui-tour-more.livecodescript); empty for all
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: ui-tour-${{ github.ref }}
+  # (the tour and the added pictures, or two machines, are runs of their own)
+  group: ui-tour-${{ github.ref }}-${{ inputs.runner || 'all' }}-${{ inputs.pictures || 'tour' }}
   cancel-in-progress: true
 
 jobs:
   tour:
-    name: ${{ matrix.platform }} (${{ matrix.runner }})
+    name: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: win-x86_64
-            runner: windows-2022
-            asset: win-x86_64-portable.zip
-          - platform: linux-x86_64
-            runner: ubuntu-24.04
-            asset: linux-x86_64.tar.xz
-          - platform: mac-universal
-            runner: macos-15
-            asset: mac-universal.zip
-          - platform: mac-universal
-            runner: macos-15-intel
-            asset: mac-universal.zip
-          - platform: mac-universal
-            runner: macos-26
-            asset: mac-universal.zip
+        runner: ${{ fromJSON((inputs.runner || 'all') == 'all' && '["windows-2022", "ubuntu-24.04", "ubuntu-24.04-arm", "macos-15", "macos-15-intel", "macos-26"]' || format('["{0}"]', inputs.runner)) }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 75
+    # (the tour and the everyday tasks take an hour at most; all the
+    # pictures of an Intel Mac, light and dark, one and a half)
+    timeout-minutes: 120
     defaults:
       run:
         shell: bash
+    env:
+      PLATFORM: ${{ startsWith(matrix.runner, 'windows') && 'win-x86_64' || startsWith(matrix.runner, 'macos') && 'mac-universal' || endsWith(matrix.runner, '-arm') && 'linux-arm64' || 'linux-x86_64' }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -90,8 +100,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: SethMorrowSoftware/beyond-experimental
           TAG: ${{ inputs.tag }}
-          ASSET: ${{ matrix.asset }}
         run: |
+          case $PLATFORM in
+            win-*) ASSET=$PLATFORM-portable.zip ;;
+            mac-*) ASSET=$PLATFORM.zip ;;
+            *) ASSET=$PLATFORM.tar.xz ;;
+          esac
           if [ -z "$TAG" ]; then
             TAG=$(gh release list --repo "$REPO" --limit 30 --json tagName --jq '.[].tagName' | grep -E '^v[0-9]' | head -n 1)
           fi
@@ -105,7 +119,8 @@ jobs:
 
       # The runtime libraries, Xvfb, and the Adwaita GTK 2 themes, light and
       # dark, as a desktop Linux has them; xdotool closes the menu of the
-      # tour's menu-marks step
+      # tour's menu-marks step, and opens and closes those of the added
+      # steps, which ImageMagick's import photographs
       - name: Install Xvfb, the GTK themes and the runtime libraries
         if: runner.os == 'Linux'
         run: |
@@ -113,7 +128,7 @@ jobs:
           # and public name servers too if the runner's own give no answer
           # for the package servers: tools/ci/apt-install.sh)
           bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" --update
-          pkgs=(xvfb xauth gnome-themes-extra gtk2-engines-pixbuf fonts-dejavu-core xdotool)
+          pkgs=(xvfb xauth gnome-themes-extra gtk2-engines-pixbuf fonts-dejavu-core xdotool imagemagick)
           while read -r soname use deb rpm rest; do
             case $soname in ''|'#'*) continue ;; esac
             if apt-cache show --no-all-versions "${deb}t64" > /dev/null 2>&1; then
@@ -131,9 +146,8 @@ jobs:
           echo "LAYOUT=--install=$RUNNER_TEMP/oxt-test" >> "$GITHUB_ENV"
 
       - name: IDE screenshots, light
+        if: ${{ (inputs.pictures || 'tour') == 'tour' }}
         continue-on-error: ${{ github.event_name == 'pull_request' }}
-        env:
-          PLATFORM: ${{ matrix.platform }}
         run: |
           py=python3
           [ "$RUNNER_OS" = Windows ] && py=python
@@ -141,10 +155,8 @@ jobs:
             --appearance light --out "$RUNNER_TEMP/ui-tour/light"
 
       - name: IDE screenshots, dark
-        if: always()
+        if: ${{ always() && (inputs.pictures || 'tour') == 'tour' }}
         continue-on-error: ${{ github.event_name == 'pull_request' }}
-        env:
-          PLATFORM: ${{ matrix.platform }}
         run: |
           py=python3
           [ "$RUNNER_OS" = Windows ] && py=python
@@ -155,10 +167,8 @@ jobs:
       # with the system's mouse and keyboard, each asserted and snapshot
       # (tools/ci/everyday-tasks.livecodescript), light then dark
       - name: Everyday IDE tasks
-        if: always()
+        if: ${{ always() && (inputs.pictures || 'tour') == 'tour' }}
         continue-on-error: ${{ github.event_name == 'pull_request' }}
-        env:
-          PLATFORM: ${{ matrix.platform }}
         run: |
           py=python3
           [ "$RUNNER_OS" = Windows ] && py=python
@@ -173,13 +183,34 @@ jobs:
             exit 1
           fi
 
+      # What neither of them photographs, light then dark, where the page
+      # below looks for the tour's (tools/ci/ui_tour_more.py); with "all"
+      # the tour's own windows before them
+      - name: The added IDE screenshots
+        if: ${{ inputs.pictures == 'added' || inputs.pictures == 'all' }}
+        env:
+          ONLY: ${{ inputs.only }}
+          WITH_TOUR: ${{ inputs.pictures == 'all' && '--with-tour' || '' }}
+        run: |
+          py=python3
+          [ "$RUNNER_OS" = Windows ] && py=python
+          failed=()
+          for appearance in light dark; do
+            "$py" tools/ci/ui_tour_more.py ${LAYOUT:---package=$PACKAGE} --platform "$PLATFORM" $WITH_TOUR \
+              --appearance "$appearance" --only "$ONLY" --out "$RUNNER_TEMP/ui-tour/$appearance" || failed+=("$appearance")
+          done
+          if [ ${#failed[@]} -gt 0 ]; then
+            echo "::error::a step of the added IDE screenshots failed, or a window of the IDE's had a script error, in ${failed[*]}"
+            exit 1
+          fi
+
       # For a person to look through: a page with each window light and
       # dark side by side (tools/ci/ui_tour_page.py), uploaded with the
       # snapshots and linked from the job summary
       - name: Review page
         if: always()
         env:
-          TITLE: ${{ matrix.platform }} (${{ matrix.runner }})
+          TITLE: ${{ env.PLATFORM }} (${{ matrix.runner }})
         run: |
           py=python3
           [ "$RUNNER_OS" = Windows ] && py=python
@@ -190,7 +221,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: ui-tour-${{ matrix.platform }}-${{ matrix.runner }}
+          name: ui-tour-${{ env.PLATFORM }}-${{ matrix.runner }}
           path: ${{ runner.temp }}/ui-tour
           if-no-files-found: ignore
           retention-days: 14
@@ -198,7 +229,7 @@ jobs:
       - name: Link in the summary
         if: always()
         env:
-          TITLE: ${{ matrix.platform }} (${{ matrix.runner }})
+          TITLE: ${{ env.PLATFORM }} (${{ matrix.runner }})
           URL: ${{ steps.upload.outputs.artifact-url }}
         run: |
           py=python3

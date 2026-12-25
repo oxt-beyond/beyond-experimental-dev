@@ -1,0 +1,966 @@
+#!/usr/bin/env python3
+# Copyright (C) 2026 OXT-Beyond contributors.
+#
+# This file is part of OXT-Beyond.
+#
+# OXT-Beyond is free software; you can redistribute it and/or modify it under
+# the terms of the GNU General Public License v3 as published by the Free
+# Software Foundation.
+#
+# OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT ANY
+# WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+# FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more
+# details.
+#
+# You should have received a copy of the GNU General Public License
+# along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
+
+"""Screenshots of what the IDE tour leaves out: the menus, open, the small
+dialogs, the Script Editor's panes, every section of the Inspector for each
+kind of object and the system's own dialogs, light or dark, on Windows,
+Linux and macOS.
+
+  python tools/ci/ui_tour_more.py (--install DIR | --package FILE) --out DIR
+      [--platform P] [--appearance light|dark] [--timeout SECONDS]
+      [--with-tour] [--only NAMES]
+
+No build runs it: it is for a look through all of the IDE's windows, by
+hand (the workflow ui-tour.yml with "pictures" at "added" or "all", or this
+command), with the same picture names each time, so that two builds can be
+compared.
+
+The steps are tools/ci/ui-tour-more.livecodescript's. They use the tour's
+own handlers, so what the IDE runs is the tour's script with these steps
+after it and their names in place of the tour's, or with --with-tour after
+them (compose), and tools/ci/ui_tour.py runs it as it runs the tour.
+
+A menu or a dialog of the system's holds the engine while it is open, so
+the script cannot take its picture or close it. This program does, beside
+the IDE: the script writes what it wants done, a line an act, to a file
+in <out>/hand (moreHand), and the Hand here moves and presses the system's
+mouse, presses keys and looks at the screen, then writes what it did. A
+menu or a dialog is found by what changes on the screen, whatever its
+size and wherever the system puts it: its picture is the largest part
+that did, with a margin, and an act that opened nothing is a step that
+failed, not a picture of nothing.
+
+  Linux    xdotool, and ImageMagick's import for the screen
+  Windows  user32 and gdi32
+  macOS    CGEvent and System Events (osascript), and screencapture
+
+A step that stops the script for good (a dialog nothing closes, a crash)
+fails alone: the IDE is started again for the steps after it.
+
+<out>/shots has the pictures and <out>/tour.txt the script's lines, as
+ui_tour.py leaves them, so tools/ci/ui_tour_page.py makes a page of
+<folder>/light and <folder>/dark. In a workflow the pictures are in its log
+too, for tools/ci/print_images.py.
+
+With each picture the script also measures its window's words, and at the
+end tools/ci/ui_tour_words.py says which do not fit, lie over others or can
+hardly be read: a list to look at, for which nothing fails.
+
+Exit status 0 when every step was done and no window of the IDE's had a
+script error, as for the tour. Only the Python 3 standard library is used
+(3.8 or later).
+"""
+
+import argparse
+import ctypes
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import drawing_diff  # noqa: E402
+import ui_tour  # noqa: E402
+import ui_tour_words  # noqa: E402
+
+STEPS = os.path.join(HERE, 'ui-tour-more.livecodescript')
+log = ui_tour.log
+
+
+class HandError(Exception):
+    """An act that did not do what it is for."""
+
+
+# ---------------------------------------------------------------------------
+# The script
+
+def step_names(text, constant='kMoreSteps'):
+    """The steps of the added steps' script, in order, or with 'kSteps' the
+    tour's."""
+    found = re.findall(r'(?m)^constant %s = "([^"]*)"$' % constant, text)
+    if len(found) != 1:
+        raise ValueError('%s is there %d times' % (constant, len(found)))
+    return found[0].split(',')
+
+
+def all_steps(tour, more, with_tour=False):
+    """The steps to run, in order: the added ones, or with_tour the tour's
+    own before them. The tour's last is last here too: on the Mac it leaves
+    another application in front of the IDE."""
+    own = step_names(tour, 'kSteps') if with_tour else []
+    return own[:-1] + step_names(more) + own[-1:]
+
+
+def compose(tour, more, with_tour=False):
+    """The script the IDE runs: the tour's, with the added steps' handlers
+    after its own and the names of all_steps() in place of the tour's; what
+    makes an added step start from the same state (moreStart) before each
+    step; and, after each picture, what measures its window's words
+    (moreWords)."""
+    text = tour
+    for what, new in ((r'constant kSteps = "[^"]*"',
+                       'constant kSteps = "%s"' % ','.join(all_steps(tour, more, with_tour))),
+                      (r'( +)dispatch tHandler to me', r'\1moreStart tStep\n\g<0>'),
+                      (r'( +)tourRecord "SHOT" && pFile & "\.png" && pRect', r'\g<0>\n\1moreWords pRect, pFile')):
+        text, count = re.subn('(?m)^%s$' % what, new, text)
+        if count != 1:
+            raise ValueError('the tour\'s script has %d lines like %s' % (count, what))
+    return text.rstrip('\n') + '\n\n' + more
+
+
+def steps_left(names, lines):
+    """After a session of the IDE that ended without the script's own DONE:
+    the steps for a new session, and the step it ended in, which is not run
+    again. No step is left when the script never started."""
+    if not any(x.startswith('STARTED') for x in lines):
+        return [], None
+    done = {x.split()[1] for x in lines if x.startswith('STEP ') and len(x.split()) > 2}
+    left = [x for x in names if x not in done]
+    return left[1:], left[0] if left else None
+
+
+# ---------------------------------------------------------------------------
+# Pictures: (width, height, rgba)
+
+def changed(old, new):
+    """The box (left, top, right, bottom) round every pixel that is not
+    the same in two pictures, or None when they are the same."""
+    width, height, a = old
+    if (width, height) != new[:2]:
+        return 0, 0, new[0], new[1]
+    b = new[2]
+    stride = 4 * width
+    top = bottom = None
+    left, right = stride, -1
+    for y in range(height):
+        x, z = a[y * stride:(y + 1) * stride], b[y * stride:(y + 1) * stride]
+        if x == z:
+            continue
+        if top is None:
+            top = y
+        bottom = y
+        # the first and the last byte that differ, by the highest and the
+        # lowest bit of the row's difference
+        d = int.from_bytes(x, 'big') ^ int.from_bytes(z, 'big')
+        left = min(left, stride - (d.bit_length() + 7) // 8)
+        right = max(right, stride - 1 - ((d & -d).bit_length() - 1) // 8)
+    if top is None:
+        return None
+    return left // 4, top, right // 4 + 1, bottom + 1
+
+
+TILE = 16
+
+
+def changed_tiles(old, new):
+    """The same as a set of tiles, 16 by 16 pixels: how much of the screen
+    changed, where a box says only how far apart."""
+    (width, height, a), b = old, new[2]
+    if (width, height) != new[:2]:
+        return {(x, y) for x in range(0, new[0], TILE) for y in range(0, new[1], TILE)}
+    found, stride = set(), 4 * width
+    for y in range(height):
+        row = y * stride
+        if a[row:row + stride] == b[row:row + stride]:
+            continue
+        for x in range(0, width, TILE):
+            at, to = row + 4 * x, row + min(4 * (x + TILE), stride)
+            if a[at:to] != b[at:to]:
+                found.add((x, y - y % TILE))
+    return found
+
+
+def largest_part(old, new):
+    """The box round what opened between two pictures of the screen: the
+    largest part of it that is not the same. What changed elsewhere, such
+    as the system's clock or a button that lit up, is not of it. Tiles with
+    no more than one between them are of one part."""
+    left, best = changed_tiles(old, new), set()
+    if not left or old[:2] != new[:2]:
+        return changed(old, new)
+    while left:
+        edge = [min(left)]
+        left.remove(edge[0])
+        part = set(edge)
+        while edge:
+            x, y = edge.pop()
+            near = left & {(x + i * TILE, y + j * TILE) for i in range(-2, 3) for j in range(-2, 3)}
+            left -= near
+            part |= near
+            edge.extend(near)
+        if len(part) > len(best):
+            best = part
+    xs, ys = [x for x, y in best], [y for x, y in best]
+    box = min(xs), min(ys), max(xs) + TILE, max(ys) + TILE
+    inside = changed(crop(old, box), crop(new, box))
+    return box[0] + inside[0], box[1] + inside[1], box[0] + inside[2], box[1] + inside[3]
+
+
+def crop(picture, box):
+    width, height, rgba = picture
+    left, top = max(0, box[0]), max(0, box[1])
+    right, bottom = min(width, box[2]), min(height, box[3])
+    if right <= left or bottom <= top:
+        raise HandError('nothing of %s is on the screen' % (box,))
+    rows = [rgba[4 * (y * width + left):4 * (y * width + right)] for y in range(top, bottom)]
+    return right - left, bottom - top, b''.join(rows)
+
+
+def grow(box, margin):
+    return box[0] - margin, box[1] - margin, box[2] + margin, box[3] + margin
+
+
+def area(box):
+    return 0 if box is None else max(0, box[2] - box[0]) * max(0, box[3] - box[1])
+
+
+def meet(a, b):
+    """The part two boxes share, or None."""
+    if a is None or b is None:
+        return None
+    box = max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])
+    return box if area(box) else None
+
+
+def from_bgrx(raw):
+    """Windows' pixels (blue, green, red, nothing) as rgba."""
+    out = bytearray(raw)
+    out[0::4], out[2::4] = raw[2::4], raw[0::4]
+    out[3::4] = b'\xff' * (len(raw) // 4)
+    return bytes(out)
+
+
+def read_bmp(data):
+    """(width, height, rgba) of a BMP file's bytes: 24 or 32 bits a pixel,
+    not compressed."""
+    if data[:2] != b'BM' or len(data) < 54:
+        raise ValueError('not a BMP file')
+    start, _, width, height, _, bits, packed = struct.unpack('<IIiiHHI', data[10:34])
+    if bits not in (24, 32) or packed not in (0, 3):
+        raise ValueError('a BMP file of %d bits, compression %d' % (bits, packed))
+    size, order = bits // 8, (2, 1, 0)
+    if packed == 3:
+        # (where red, green and blue are in a pixel's four bytes, as masks)
+        places = {0xFF: 0, 0xFF00: 1, 0xFF0000: 2, 0xFF000000: 3}
+        order = tuple(places.get(x) for x in struct.unpack('<3I', data[54:66]))
+        if None in order:
+            raise ValueError('a BMP file of less than 8 bits a colour')
+    # (each row is filled up to four bytes, and the last is the first, but
+    # for a height below zero)
+    stride, rows = (width * size + 3) // 4 * 4, range(abs(height))
+    if len(data) < start + stride * abs(height):
+        raise ValueError('a BMP file cut short')
+    pixels = b''.join(data[start + y * stride:start + y * stride + width * size]
+                      for y in (rows if height < 0 else reversed(rows)))
+    out = bytearray(b'\xff') * (4 * width * abs(height))
+    for colour, at in enumerate(order):
+        out[colour::4] = pixels[at::size]
+    return width, abs(height), bytes(out)
+
+
+# ---------------------------------------------------------------------------
+# The systems: the mouse, the keyboard and the screen of each. A point is
+# in the units of the system's mouse
+
+class LinuxSystem:
+    """X11, by xdotool and ImageMagick's import: under xvfb-run too, whose
+    display the script's file names (display), since this program is
+    outside it."""
+
+    def __init__(self):
+        self.env = dict(os.environ)
+
+    def display(self, name, authority=''):
+        self.env['DISPLAY'] = name
+        if authority:
+            self.env['XAUTHORITY'] = authority
+
+    def run(self, *command):
+        try:
+            proc = subprocess.run([str(x) for x in command], env=self.env, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, timeout=20)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            raise HandError('%s: %s' % (command[0], e))
+        if proc.returncode != 0:
+            raise HandError('%s: %s' % (' '.join(str(x) for x in command[:2]),
+                                        proc.stderr.decode('utf-8', 'replace').strip()[-300:]))
+        return proc.stdout
+
+    def look(self):
+        width, height = (int(x) for x in self.run('xdotool', 'getdisplaygeometry').split())
+        raw = self.run('import', '-silent', '-window', 'root', '-depth', '8', 'rgba:-')
+        if len(raw) != 4 * width * height:
+            raise HandError('a picture of the screen of %d bytes, not %d by %d' % (len(raw), width, height))
+        return width, height, raw
+
+    def move(self, x, y):
+        self.run('xdotool', 'mousemove', x, y)
+
+    def press(self, x, y, right=False):
+        self.run('xdotool', 'mousemove', x, y, 'click', 3 if right else 1)
+
+    def key(self, name):
+        self.run('xdotool', 'key', name)
+
+    def type(self, words):
+        self.run('xdotool', 'type', '--delay', '90', words)
+
+    def window(self, box):
+        """The window that is most like box: of those shown, the one with
+        the largest part in it for its size, or None."""
+        best, window = 0.5, None
+        for found in self.run('xdotool', 'search', '--onlyvisible', '--name', '').split():
+            try:
+                said = self.run('xdotool', 'getwindowgeometry', '--shell', found.decode()).decode()
+            except HandError:
+                continue  # (gone since)
+            at = {k: int(v) for k, v in re.findall(r'(?m)^(X|Y|WIDTH|HEIGHT)=(-?\d+)$', said)}
+            its = at['X'], at['Y'], at['X'] + at['WIDTH'], at['Y'] + at['HEIGHT']
+            shared = area(meet(its, box))
+            if shared / max(1, area(its) + area(box) - shared) > best:
+                best, window = shared / (area(its) + area(box) - shared), found.decode()
+        return window
+
+    def reach(self, attempt, box, screen):
+        """What closes a window that Escape alone did not: with no window
+        manager the keyboard is still in another window, so the one that
+        opened is given it; and a menu the keyboard is not in goes with a
+        press where nothing is."""
+        if attempt == 2:
+            window = self.window(box)
+            if window:
+                self.run('xdotool', 'windowfocus', window)
+                time.sleep(0.2)
+        elif attempt == 4:
+            self.press(screen[0] - 12, screen[1] - 12)
+
+
+# Windows' virtual keys (WinUser.h), and whether each is of the extended ones
+WIN_KEYS = {'Escape': (0x1B, 0), 'Return': (0x0D, 0), 'Left': (0x25, 1), 'Up': (0x26, 1), 'Right': (0x27, 1),
+            'Down': (0x28, 1)}
+
+
+class WindowsSystem:
+    """user32's mouse and keyboard, and gdi32's copy of the screen."""
+
+    def __init__(self):
+        from ctypes import wintypes as w
+        self.user32 = user32 = ctypes.WinDLL('user32', use_last_error=True)
+        self.gdi32 = gdi32 = ctypes.WinDLL('gdi32', use_last_error=True)
+        # (a handle is a pointer: by default ctypes would cut it to an int)
+        user32.GetDC.argtypes, user32.GetDC.restype = [w.HWND], w.HDC
+        user32.ReleaseDC.argtypes = [w.HWND, w.HDC]
+        user32.SetCursorPos.argtypes = [ctypes.c_int, ctypes.c_int]
+        user32.mouse_event.argtypes = [w.DWORD, w.DWORD, w.DWORD, w.DWORD, ctypes.c_void_p]
+        user32.mouse_event.restype = None
+        user32.keybd_event.argtypes = [w.BYTE, w.BYTE, w.DWORD, ctypes.c_void_p]
+        user32.keybd_event.restype = None
+        user32.VkKeyScanW.argtypes, user32.VkKeyScanW.restype = [w.WCHAR], ctypes.c_short
+        user32.WindowFromPoint.argtypes, user32.WindowFromPoint.restype = [w.POINT], w.HWND
+        user32.GetAncestor.argtypes, user32.GetAncestor.restype = [w.HWND, w.UINT], w.HWND
+        user32.GetClassNameW.argtypes = [w.HWND, w.LPWSTR, ctypes.c_int]
+        user32.PostMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+        gdi32.CreateCompatibleDC.argtypes, gdi32.CreateCompatibleDC.restype = [w.HDC], w.HDC
+        gdi32.CreateDIBSection.argtypes = [w.HDC, ctypes.c_void_p, w.UINT, ctypes.POINTER(ctypes.c_void_p),
+                                           w.HANDLE, w.DWORD]
+        gdi32.CreateDIBSection.restype = w.HBITMAP
+        gdi32.SelectObject.argtypes, gdi32.SelectObject.restype = [w.HDC, w.HGDIOBJ], w.HGDIOBJ
+        gdi32.BitBlt.argtypes = [w.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, w.HDC,
+                                 ctypes.c_int, ctypes.c_int, w.DWORD]
+        gdi32.DeleteObject.argtypes = [w.HGDIOBJ]
+        gdi32.DeleteDC.argtypes = [w.HDC]
+        # the screen's own pixels, on a screen Windows scales too
+        user32.SetProcessDPIAware()
+
+    def look(self):
+        from ctypes import wintypes as w
+
+        class Header(ctypes.Structure):
+            _fields_ = [('biSize', w.DWORD), ('biWidth', w.LONG), ('biHeight', w.LONG), ('biPlanes', w.WORD),
+                        ('biBitCount', w.WORD), ('biCompression', w.DWORD), ('biSizeImage', w.DWORD),
+                        ('biXPelsPerMeter', w.LONG), ('biYPelsPerMeter', w.LONG), ('biClrUsed', w.DWORD),
+                        ('biClrImportant', w.DWORD)]
+
+        width, height = self.user32.GetSystemMetrics(0), self.user32.GetSystemMetrics(1)
+        # (a height below zero: the rows from the top down)
+        header = Header(ctypes.sizeof(Header), width, -height, 1, 32, 0, 0, 0, 0, 0, 0)
+        screen = self.user32.GetDC(None)
+        memory = self.gdi32.CreateCompatibleDC(screen)
+        bits = ctypes.c_void_p()
+        bitmap = self.gdi32.CreateDIBSection(screen, ctypes.byref(header), 0, ctypes.byref(bits), None, 0)
+        try:
+            if not bitmap:
+                raise HandError('no picture of the screen: %s' % ctypes.WinError(ctypes.get_last_error()))
+            before = self.gdi32.SelectObject(memory, bitmap)
+            # SRCCOPY, with CAPTUREBLT for the windows that are layered
+            copied = self.gdi32.BitBlt(memory, 0, 0, width, height, screen, 0, 0, 0x00CC0020 | 0x40000000)
+            error = ctypes.get_last_error()
+            self.gdi32.GdiFlush()
+            raw = ctypes.string_at(bits, 4 * width * height)
+            self.gdi32.SelectObject(memory, before)
+            if not copied:
+                raise HandError('no picture of the screen: %s' % ctypes.WinError(error))
+        finally:
+            if bitmap:
+                self.gdi32.DeleteObject(bitmap)
+            self.gdi32.DeleteDC(memory)
+            self.user32.ReleaseDC(None, screen)
+        return width, height, from_bgrx(raw)
+
+    def move(self, x, y):
+        self.user32.SetCursorPos(x, y)
+
+    def press(self, x, y, right=False):
+        self.move(x, y)
+        time.sleep(0.1)
+        self.user32.mouse_event(8 if right else 2, 0, 0, 0, None)
+        time.sleep(0.08)
+        self.user32.mouse_event(16 if right else 4, 0, 0, 0, None)
+
+    def stroke(self, key, extended=0):
+        self.user32.keybd_event(key, 0, extended, None)
+        time.sleep(0.05)
+        self.user32.keybd_event(key, 0, extended | 2, None)
+        time.sleep(0.05)
+
+    def key(self, name):
+        self.stroke(*WIN_KEYS[name])
+
+    def type(self, words):
+        for char in words:
+            code = self.user32.VkKeyScanW(char)
+            if code == -1:
+                raise HandError('no key types %r' % char)
+            shift = code >> 8 & 1
+            if shift:
+                self.user32.keybd_event(0x10, 0, 0, None)
+            self.stroke(code & 0xFF)
+            if shift:
+                self.user32.keybd_event(0x10, 0, 2, None)
+
+    def reach(self, attempt, box, screen):
+        """What closes a window that Escape alone did not, the keyboard
+        being in another program's: a dialog of the system's (the window
+        class #32770) is asked to close, and a menu goes with a press
+        where nothing is, above the taskbar's end."""
+        if attempt == 2:
+            from ctypes import wintypes as w
+            window = self.user32.WindowFromPoint(w.POINT((box[0] + box[2]) // 2, (box[1] + box[3]) // 2))
+            window = self.user32.GetAncestor(window, 2)  # (GA_ROOT)
+            name = ctypes.create_unicode_buffer(64)
+            self.user32.GetClassNameW(window, name, 64)
+            if name.value == '#32770':
+                self.user32.PostMessageW(window, 0x10, 0, 0)  # (WM_CLOSE)
+        elif attempt == 4:
+            self.press(screen[0] - 12, screen[1] - 72)
+
+
+# The Mac's virtual key codes (HIToolbox/Events.h)
+MAC_KEYS = {'Escape': 53, 'Return': 36, 'Left': 123, 'Right': 124, 'Down': 125, 'Up': 126}
+
+MAC_MOUSE = """ObjC.import('CoreGraphics');
+function run(a) {
+  var x = Number(a[1]), y = Number(a[2]), right = a[0] === 'right' ? 1 : 0;
+  function post(t) {
+    var e = $.CGEventCreateMouseEvent(null, t, {x: x, y: y}, right);
+    if (t !== 5) $.CGEventSetIntegerValueField(e, 1, 1);
+    $.CGEventPost(0, e);
+  }
+  post(5);
+  if (a[0] === 'move') return '';
+  delay(0.1); post(right ? 3 : 1); delay(0.08); post(right ? 4 : 2);
+  return '';
+}"""
+
+MAC_KEY = """ObjC.import('CoreGraphics');
+function run(a) {
+  [true, false].forEach(function (down) {
+    $.CGEventPost(0, $.CGEventCreateKeyboardEvent(null, Number(a[0]), down)); delay(0.1);
+  });
+  return '';
+}"""
+
+# Of the process a[1]: brought to the front, or where the menu a[2] of the
+# menu bar is, or, of that menu, open, the item whose name begins with a[3]
+MAC_MENUS = """function run(a) {
+  var app = Application('System Events').processes.whose({unixId: Number(a[1])})[0];
+  if (a[0] === 'front') { app.frontmost = true; return ''; }
+  var there = app.menuBars[0].menuBarItems.byName(a[2]);
+  if (a[0] === 'item') there = there.menus[0].menuItems.whose({name: {_beginsWith: a[3]}})[0];
+  var at = there.position(), size = there.size();
+  return [at[0], at[1], at[0] + size[0], at[1] + size[1]].join(',');
+}"""
+
+
+class MacSystem:
+    """CGEvent's mouse and keyboard and System Events' menus, by osascript,
+    and screencapture."""
+
+    kinds = ('bmp', read_bmp), ('png', drawing_diff.read_png)
+
+    def script(self, text, *args):
+        try:
+            proc = subprocess.run(['osascript', '-l', 'JavaScript', '-e', text] + [str(x) for x in args],
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            raise HandError('osascript: %s' % e)
+        if proc.returncode != 0:
+            raise HandError('osascript: %s' % proc.stderr.decode('utf-8', 'replace').strip()[-300:])
+        return proc.stdout.decode('utf-8', 'replace').strip()
+
+    def look(self):
+        # a PNG file, which screencapture writes unless it is told, takes
+        # Python a second or two to read on a large screen, and a menu is
+        # looked at ten times: a BMP file takes none, and the PNG file is
+        # for a system that writes no such file, or another kind of it
+        folder = tempfile.mkdtemp(prefix='oxt-look-')
+        try:
+            while True:
+                kind, read = self.kinds[0]
+                path = os.path.join(folder, 'screen.' + kind)
+                try:
+                    subprocess.run(['screencapture', '-x', '-m', '-t', kind, path], stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL, timeout=30)
+                    with open(path, 'rb') as f:
+                        return read(f.read())
+                except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+                    if len(self.kinds) == 1:
+                        raise HandError('no picture of the screen: %s' % e)
+                    log('No %s picture of the screen: %s' % (kind, e))
+                    self.kinds = self.kinds[1:]
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
+    def move(self, x, y):
+        self.script(MAC_MOUSE, 'move', x, y)
+
+    def press(self, x, y, right=False):
+        self.script(MAC_MOUSE, 'right' if right else 'left', x, y)
+
+    def key(self, name):
+        self.script(MAC_KEY, MAC_KEYS[name])
+
+    def type(self, words):
+        self.script("function run(a) { Application('System Events').keystroke(a[0]); return ''; }", words)
+
+    def front(self, process):
+        self.script(MAC_MENUS, 'front', process)
+
+    def place(self, kind, process, menu, item=''):
+        """The middle of a menu's name in the menu bar, or of an item of
+        the open menu."""
+        said = self.script(MAC_MENUS, kind, process, menu, item)
+        try:
+            left, top, right, bottom = (float(x) for x in said.split(','))
+        except ValueError:
+            raise HandError('System Events said %r of where the %s %s is' % (said, kind, item or menu))
+        return round((left + right) / 2), round((top + bottom) / 2)
+
+    def reach(self, attempt, box, screen):
+        """(Escape again is all there is to try)"""
+
+
+def this_system():
+    if sys.platform == 'win32':
+        return WindowsSystem()
+    return MacSystem() if sys.platform == 'darwin' else LinuxSystem()
+
+
+# ---------------------------------------------------------------------------
+# The hand
+
+class Hand:
+    """Does the acts of a file the script writes, a line an act. A point is
+    the engine's; scale is what the system's mouse counts for one of them
+    (more than 1 on a scaled screen of Linux or Windows)."""
+
+    MARGIN = 16
+
+    def __init__(self, system, shots, sleep=time.sleep, clock=time.monotonic):
+        self.system, self.shots, self.sleep, self.clock = system, shots, sleep, clock
+        self.start()
+
+    def start(self):
+        """(as each file begins)"""
+        self.scale = 1.0
+        self.first = self.now = self.box = None
+        self.within = False
+        self.said = []
+
+    # What each act is called in a file, and what it does
+
+    def act_display(self, words):
+        """display NAME [XAUTHORITY]: Linux, the screen the IDE is on"""
+        self.system.display(*words.split())
+
+    def act_scale(self, words):
+        """scale N: the system's pixels to a point of the engine's"""
+        self.scale = float(words)
+
+    def act_wait(self, words):
+        """wait MILLISECONDS"""
+        self.sleep(int(words) / 1000.0)
+
+    def act_look(self, words):
+        """look: the screen as it is now, which opened, onto, take and away
+        compare it with later"""
+        self.first = self.system.look()
+        self.box = None
+
+    def act_front(self, words):
+        """front PROCESS: the Mac, the IDE brought to the front"""
+        self.system.front(words)
+        self.sleep(0.5)
+
+    def point(self, words):
+        x, y = words.split(',')
+        return round(float(x) * self.scale), round(float(y) * self.scale)
+
+    def act_move(self, words):
+        """move X,Y"""
+        self.system.move(*self.point(words))
+
+    def act_press(self, words):
+        """press X,Y: a click of the left button"""
+        self.system.press(*self.point(words))
+
+    def act_rightpress(self, words):
+        """rightpress X,Y: a click of the right button"""
+        self.system.press(*self.point(words), right=True)
+
+    def act_menu(self, words):
+        """menu PROCESS NAME: the Mac, the menu of the menu bar opened"""
+        process, name = words.split(' ', 1)
+        self.system.press(*self.system.place('menu', process, name))
+
+    def act_key(self, words):
+        """key NAME: Escape, Return, Up, Down, Left or Right"""
+        self.system.key(words)
+
+    def act_type(self, words):
+        """type WORDS"""
+        self.system.type(words)
+
+    def act_opened(self, words):
+        """opened MILLISECONDS [WIDTHxHEIGHT]: waits until a part of the
+        screen at least that big (60x36) is not as it was at the look and
+        does not change any more"""
+        words = words.split()
+        least = [round(int(x) * self.scale) for x in (words[1] if len(words) > 1 else '60x36').split('x')]
+        started = self.clock()
+
+        def enough(box):
+            return box[2] - box[0] >= least[0] and box[3] - box[1] >= least[1]
+        if not self.settle(int(words[0]) / 1000.0, enough):
+            raise HandError('nothing opened in %s ms (%s)' % (
+                words[0], 'the screen did not change' if self.box is None else 'only %s changed' % (self.box,)))
+        self.said.append('said open after %d ms, %s' % (1000 * (self.clock() - started), self.box))
+
+    def act_onto(self, words):
+        """onto X,Y: the mouse moved onto an item of the open menu, whose
+        submenu then opens beside it"""
+        x, y = self.point(words)
+        self.system.move(x - 8, y - 2)
+        self.sleep(0.05)
+        self.system.move(x, y)
+        self.submenu()
+
+    def act_item(self, words):
+        """item PROCESS MENU/ITEM: the Mac, the same by the item's name"""
+        process, names = words.split(' ', 1)
+        x, y = self.system.place('item', process, *names.split('/', 1))
+        self.system.move(x - 8, y - 2)
+        self.sleep(0.05)
+        self.system.move(x, y)
+        self.submenu()
+
+    def submenu(self):
+        if self.box is None:
+            raise HandError('no menu was open to go onto an item of')
+        width = self.box[2] - self.box[0]
+        if not self.settle(4.0, lambda box: box[2] - box[0] >= width + 40):
+            raise HandError('no submenu opened beside the item in 4 s')
+        self.within = True
+
+    def settle(self, seconds, enough):
+        """Looks until what opened since the look is enough and is the same
+        twice, but for a caret; False when it is not in time."""
+        until = self.clock() + seconds
+        last = None
+        while True:
+            now = self.system.look()
+            self.now, self.box = now, largest_part(self.first, now)
+            if self.box is not None and enough(self.box):
+                is_now = self.box, crop(now, self.box)
+                if last is not None and (self.clock() > until or
+                                         last[0] == self.box and area(changed(last[1], is_now[1])) <= 900):
+                    return True
+                last = is_now
+            elif self.clock() > until:
+                return False
+            else:
+                last = None
+            self.sleep(0.2)
+
+    def act_take(self, words):
+        """take NAME: a picture of what opened since the look, with a
+        margin"""
+        now = self.system.look()
+        box = largest_part(self.first, now) if self.first else None
+        if box is None:
+            raise HandError('no picture %s: the screen is as it was' % words)
+        width, height, rgba = crop(now, grow(box, round(self.MARGIN * self.scale)))
+        with open(os.path.join(self.shots, words + '.png'), 'wb') as f:
+            f.write(drawing_diff.write_png(width, height, rgba))
+        self.said.append('took %s %d,%d,%d,%d' % ((words,) + box))
+
+    def act_away(self, words):
+        """away: closes what opened, with Escape, until most of what had
+        changed on the screen has changed again"""
+        if self.now is None or self.box is None:
+            return
+        opened, box = self.now, self.box
+        tiles = changed_tiles(self.first, opened)
+        for attempt in range(5):
+            self.system.reach(attempt, box, opened[:2])
+            if attempt != 4:
+                self.system.key('Escape')
+            until = self.clock() + 0.8
+            while self.clock() < until:
+                self.sleep(0.1)
+                if len(tiles & changed_tiles(opened, self.system.look())) >= 0.6 * len(tiles):
+                    if self.within and attempt == 0:
+                        # (a submenu larger than its menu can be most of
+                        # it: once more for the menu)
+                        self.system.key('Escape')
+                    return
+        raise HandError('what opened at %s is still there after Escape' % (box,))
+
+    def do(self, text, ready=None):
+        """The acts of text; what the script is told: a line for each
+        picture and each thing to note, and the act that failed. The act
+        "ready" calls ready(), after which the script goes on."""
+        self.start()
+        for line in text.splitlines():
+            if not line.strip():
+                continue
+            name, _, words = line.strip().partition(' ')
+            try:
+                if name == 'ready':
+                    if ready:
+                        ready()
+                    continue
+                act = getattr(self, 'act_' + name, None)
+                if act is None:
+                    raise HandError('there is no act %s' % name)
+                act(words.strip())
+            except Exception as e:  # noqa: BLE001 (whatever it is, the script waits to be told)
+                self.said.append('failed %s: %s' % (line.strip(), ' '.join(str(e).split()) or type(e).__name__))
+                if name != 'away':
+                    self.close()
+                break
+        return self.said
+
+    def close(self):
+        """After an act that failed: Escape for whatever is open."""
+        for _ in range(2):
+            try:
+                self.system.key('Escape')
+                self.sleep(0.2)
+            except Exception:  # noqa: BLE001 (the first failure is the one to tell)
+                return
+
+
+class Watcher(threading.Thread):
+    """Beside one session of the IDE: does the acts the script asks for in
+    <out>/hand, and ends the session when the script says nothing for quiet
+    seconds (the engine held for good by a dialog, say): the step is
+    recorded as failed and the session as done, which ui_tour.py stops on."""
+
+    def __init__(self, out, system=None, quiet=150):
+        super().__init__(daemon=True)
+        self.folder = os.path.join(out, 'hand')
+        self.lines = os.path.join(out, 'tour.txt')
+        self.hand = Hand(system or this_system(), os.path.join(out, 'shots'))
+        self.quiet = quiet
+        self.stalled = False
+        self.ended = threading.Event()
+        self.did = set()
+        self.heard = (None, time.monotonic())
+
+    def run(self):
+        while not self.ended.wait(0.05):
+            self.serve()
+            self.guard()
+
+    def stop(self):
+        self.ended.set()
+        self.join(60)
+
+    def tell(self, name, text):
+        path = os.path.join(self.folder, name)
+        with open(path + '.part', 'w', encoding='utf-8', newline='\n') as f:
+            f.write(text)
+        os.replace(path + '.part', path)
+
+    def serve(self):
+        try:
+            asked = sorted((x[:-5] for x in os.listdir(self.folder) if x.endswith('.acts')), key=int)
+        except (OSError, ValueError):
+            return
+        for name in asked:
+            if name in self.did:
+                continue
+            self.did.add(name)
+            with open(os.path.join(self.folder, name + '.acts'), encoding='utf-8') as f:
+                text = f.read()
+            said = self.hand.do(text, lambda name=name: self.tell(name + '.ready', 'ready\n'))
+            self.tell(name + '.done', '\n'.join(said) + '\n')
+
+    def guard(self):
+        try:
+            size = os.path.getsize(self.lines)
+        except OSError:
+            return
+        if size != self.heard[0]:
+            self.heard = size, time.monotonic()
+        elif not self.stalled and time.monotonic() - self.heard[1] > self.quiet:
+            lines = ui_tour.read_lines(self.lines)
+            if any(x.startswith('DONE') for x in lines):
+                return
+            self.stalled = True
+            with open(self.lines, 'a', encoding='utf-8', newline='\n') as f:
+                f.write('INFO nothing from the script for %d s: the session is ended\nDONE\n' % self.quiet)
+
+
+# ---------------------------------------------------------------------------
+# The run
+
+def add_session(part, out):
+    """The pictures and the lines of one session into the run's."""
+    shots = os.path.join(part, 'shots')
+    if os.path.isdir(shots):
+        for name in sorted(os.listdir(shots)):
+            os.replace(os.path.join(shots, name), os.path.join(out, 'shots', name))
+    lines = ui_tour.read_lines(os.path.join(part, 'tour.txt'))
+    for name, its in (('tour.txt', lines), ('words.txt', ui_tour.read_lines(os.path.join(part, 'words.txt')))):
+        with open(os.path.join(out, name), 'a', encoding='utf-8', newline='\n') as f:
+            f.writelines(x + '\n' for x in its if not x.startswith('DONE'))
+    return lines
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description='Screenshots of the IDE\'s menus, small dialogs and panes.')
+    ap.add_argument('--install', metavar='DIR', help='installed layout')
+    ap.add_argument('--package', metavar='FILE', help='a package to extract and run like --install')
+    ap.add_argument('--platform', help='the layout (default: this machine\'s)')
+    ap.add_argument('--out', required=True, metavar='DIR', help='folder for the pictures and the lines')
+    ap.add_argument('--appearance', choices=('light', 'dark'), default='light',
+                    help='the system\'s appearance (default: %(default)s)')
+    ap.add_argument('--with-tour', action='store_true', help='the IDE tour\'s own steps too, before the added ones')
+    ap.add_argument('--only', default='', help='comma-separated steps to run (default: all)')
+    ap.add_argument('--gtk-theme', metavar='NAME', help='Linux: as ui_tour.py\'s')
+    ap.add_argument('--timeout', type=int, default=3600,
+                    help='seconds for each session of the IDE (default: %(default)s)')
+    args = ap.parse_args(argv)
+    if bool(args.install) == bool(args.package):
+        ap.error('pass --install or --package')
+
+    with open(ui_tour.SCRIPT, encoding='utf-8') as f:
+        tour = f.read()
+    with open(STEPS, encoding='utf-8') as f:
+        more = f.read()
+    names = all_steps(tour, more, args.with_tour)
+    if args.only:
+        only = args.only.split(',')
+        unknown = [x for x in only if x not in names]
+        if unknown:
+            ap.error('no step %s (kMoreSteps in %s%s)' % (
+                ', '.join(unknown), os.path.basename(STEPS), ', and the tour\'s kSteps' if args.with_tour else ''))
+        names = [x for x in names if x in only]
+
+    out = os.path.abspath(args.out)
+    if os.path.isdir(out):
+        shutil.rmtree(out)
+    os.makedirs(os.path.join(out, 'shots'))
+    script = os.path.join(out, 'ui-tour-with-more.livecodescript')
+    with open(script, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(compose(tour, more, args.with_tour))
+    common = ['--script', script, '--appearance', args.appearance, '--timeout', str(args.timeout)]
+    for option, value in (('--install', args.install), ('--package', args.package), ('--platform', args.platform),
+                          ('--gtk-theme', args.gtk_theme)):
+        if value:
+            common += [option, value]
+
+    # (the pictures are in the folder. A workflow's log has them as well, as
+    # it has the tour's, for who cannot download what it uploads; anywhere
+    # else they would only be in the way)
+    printed = ui_tour.print_image
+    if os.environ.get('GITHUB_ACTIONS') != 'true':
+        ui_tour.print_image = lambda name, path: None
+    left, session, failed, finished = names, 0, False, False
+    try:
+        while left:
+            session += 1
+            part = os.path.join(out, 'session-%d' % session)
+            watcher = Watcher(part)
+            watcher.start()
+            try:
+                failed = bool(ui_tour.main(common + ['--only', ','.join(left), '--out', part])) or failed
+            finally:
+                watcher.stop()
+            lines = add_session(part, out)
+            finished = not watcher.stalled and any(x.startswith('DONE') for x in lines)
+            if finished:
+                break
+            left, stopped = steps_left(left, lines)
+            failed = True
+            if stopped:
+                line = 'STEP %s FAILED the session of the IDE ended in it' % stopped
+                log(line)
+                with open(os.path.join(out, 'tour.txt'), 'a', encoding='utf-8', newline='\n') as f:
+                    f.write(line + '\n')
+                finished = not left
+    finally:
+        ui_tour.print_image = printed
+    words = ui_tour_words.lines(out)
+    log('::group::Words that do not fit, lie over others or can hardly be read (%d)' % len(words))
+    for x in words:
+        log(x)
+    log('::endgroup::')
+    with open(os.path.join(out, 'tour.txt'), 'a', encoding='utf-8', newline='\n') as f:
+        f.writelines(x + '\n' for x in words + (['DONE'] if finished else []))
+    lines = ui_tour.read_lines(os.path.join(out, 'tour.txt'))
+    lost = [x.split()[1] for x in lines if x.startswith('STEP ') and ' FAILED' in x]
+    errors = sum(x.startswith('ERROR ') for x in lines)
+    if lost or errors:
+        failed = True
+    log('The added IDE screenshots (%s): %d pictures, %d session(s) of the IDE, %s%s.' % (
+        args.appearance, len(os.listdir(os.path.join(out, 'shots'))), session,
+        'not done: ' + ', '.join(lost) if lost else 'every step done' if finished else 'not every step done',
+        ', %d script error(s) in the IDE\'s windows' % errors if errors else ''))
+    return 1 if failed else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

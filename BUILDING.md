@@ -2516,9 +2516,9 @@ takes them. The Linux and Windows builds still take them for every pull
 request, the Mac test jobs still run the everyday tasks below, and the
 builds of `main` take everything.
 [`ui-tour.yml`](.github/workflows/ui-tour.yml) runs it on the packages of
-a published release (by hand, for any tag), and on the latest release for
-a pull request that changes the tour, where the release's own problems
-only warn.
+a published release (by hand, for any tag, on all the machines or on one
+of them), and on the latest release for a pull request that changes the
+tour, where the release's own problems only warn.
 
 The same tool runs
 [`tools/ci/everyday-tasks.livecodescript`](tools/ci/everyday-tasks.livecodescript)
@@ -2555,6 +2555,45 @@ and `everyday-dark/`.
 sudo apt-get install xvfb xdotool gnome-themes-extra gtk2-engines-pixbuf
 python3 tools/ci/ui_tour.py --install <folder> --script tools/ci/everyday-tasks.livecodescript \
   --appearance light --timeout 900 --out <folder>
+```
+
+What neither of them photographs,
+[`tools/ci/ui_tour_more.py`](tools/ci/ui_tour_more.py) does, for a look
+through all of the IDE: the menus of the menu bar and of the Script
+Editor, open, with some of their submenus, and the right-click menus; the
+Script Editor's panes and small dialogs; the Message Box's other pages;
+every section of the Inspector for each kind of object; the answer and ask
+dialogs in their other forms; and the file, colour and print dialogs, the
+engine's own and the system's. A menu and a dialog of the system's hold
+the engine while they are open, so the program opens, photographs and
+closes those from outside, with the system's mouse and keyboard, and finds
+them by what changes on the screen. Its steps are in
+[`tools/ci/ui-tour-more.livecodescript`](tools/ci/ui-tour-more.livecodescript),
+which uses the tour's own handlers; `--only` runs some of them. A step
+that ends the IDE fails alone: the IDE is started again for the rest. The
+pictures (about 320, `g01-*.png` to `g17-*.png`) have the same names and
+show the same objects each time, so those of two builds can be compared.
+No build runs it: `ui-tour.yml` does, by hand, with "pictures" at "added",
+all of the steps or those named in "only", and its log has the pictures
+too.
+
+```sh
+sudo apt-get install xvfb xdotool imagemagick gnome-themes-extra gtk2-engines-pixbuf
+python3 tools/ci/ui_tour_more.py --install <folder> --appearance dark --out <folder>
+```
+
+With each picture it measures the buttons and fields of the window in that
+system's fonts, and at the end
+[`tools/ci/ui_tour_words.py`](tools/ci/ui_tour_words.py) lists the words
+that need more room than they have, that lie over others, or that can
+hardly be read against what is behind them (the lines `WORDS ...` of
+`tour.txt` and of the log). It is a list to look through, and nothing
+fails for it. `--with-tour` ("pictures" at "all") runs the tour's own steps
+too, and so looks at the words of all of the IDE's windows. Of two builds,
+only what the first did not have:
+
+```sh
+python3 tools/ci/ui_tour_words.py <new folder> --before <old folder>
 ```
 
 To look through them, each of those jobs uploads the snapshots, with the
