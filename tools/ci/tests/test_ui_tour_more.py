@@ -25,9 +25,10 @@ a made-up screen, mouse and keyboard: which part of the screen has
 changed, a menu and its submenu opened, photographed and closed, what is
 said when nothing opens or nothing closes it, a session of the IDE that
 says nothing any more, a new session for the steps after one that ended
-it, and the pictures in a workflow's log. The workflow that takes the pictures. And each system's own
-part, on that system: the screen can be looked at (Windows, macOS), and
-the scripts for the Mac's mouse, keyboard and menus compile (macOS).
+it, the pictures in a workflow's log, and a screen the system scales. The
+workflow that takes the pictures. And each system's own part, on that
+system: the screen can be looked at (Windows, macOS), and the scripts for
+the Mac's mouse, keyboard and menus compile (macOS).
 
   python3 -m unittest discover -s tools/ci/tests
 """
@@ -709,6 +710,11 @@ class Others(more.System):
     def __init__(self, did):
         self.did = did
 
+    def enlarge(self, percent):
+        self.did.append(percent)
+        if percent == 125:
+            raise more.HandError('there is no 125')
+
     def clear(self):
         self.did.append('clear')
         return ['A console', '']
@@ -758,7 +764,7 @@ class TheRun(unittest.TestCase):
         said = io.StringIO()
         with mock.patch.object(ui_tour, 'main', tour), contextlib.redirect_stdout(said), \
                 mock.patch.object(more, 'this_system', lambda: Others(self.did)), \
-                mock.patch.dict(os.environ, {'GITHUB_ACTIONS': 'true' if self.in_a_workflow else ''}):
+                mock.patch.dict(os.environ, {'GITHUB_ACTIONS': 'true' if self.in_a_workflow else '', 'DISPLAY': ':1'}):
             status = more.main(['--install', 'an-ide', '--out', self.out, '--only', ','.join(self.names)] + list(args))
         self.assertIs(ui_tour.print_image, printed)
         return status, said.getvalue(), read(os.path.join(self.out, 'tour.txt')).splitlines()
@@ -852,6 +858,33 @@ class TheRun(unittest.TestCase):
         self.assertEqual(status, 0, said)
         self.assertEqual(self.ran[0]['--only'], ','.join(self.names))
         self.assertEqual(read(self.ran[0]['--script']), more.compose(tour, read(more.STEPS), with_tour=True))
+
+    def test_a_scaled_screen(self):
+        done = ['STARTED', 'INFO the screen has 1.5 pixels to a point'] + ['STEP {%d} ok' % i for i in range(4)] + ['DONE']
+        status, said, _ = self.run_with([done], '--scale', '150')
+        self.assertEqual(status, 0, said)
+        # before anything else, and put back after the last session
+        self.assertEqual(self.did, [150, 'clear', 'session', 'restore'])
+        self.assertEqual(read(self.ran[0]['--script']),
+                         more.compose(read(ui_tour.SCRIPT), read(more.STEPS), percent=150))
+        # an IDE that was not drawn at that size after all, or did not say
+        for line, was in ('INFO the screen has 1 pixels to a point', '100'), ('INFO nothing of it', 'None'):
+            status, said, _ = self.run_with([[line if x.startswith('INFO') else x for x in done]], '--scale', '150')
+            self.assertEqual(status, 1)
+            self.assertIn('The IDE drew at %s percent, not at 150: these are not pictures of a scaled screen.' % was, said)
+        # and nothing is started when the screen cannot have it
+        self.did.clear()
+        status, said = self.fails('--scale', '125')
+        self.assertEqual((status, self.did), (1, [125, 'restore']))
+        self.assertIn('ui_tour_more.py: there is no 125\n', said)
+
+    def fails(self, *args):
+        """main() that starts no session of the IDE: its status and what
+        it said."""
+        said = io.StringIO()
+        with mock.patch.object(more, 'this_system', lambda: Others(self.did)), contextlib.redirect_stdout(said), \
+                mock.patch.dict(os.environ, {'DISPLAY': ':1'}):
+            return more.main(['--install', 'an-ide', '--out', self.out] + list(args)), said.getvalue()
 
     def test_the_words_that_do_not_fit_are_said(self):
         wide = ('button\t10,10,60,30\t10,10,60,30\t58\t14\t\ticon=false;style=transparent;menuMode=;textAlign=center;'
@@ -992,6 +1025,203 @@ class WindowsOut(unittest.TestCase):
             system.restore()
 
 
+class Display:
+    """user32's main screen, made up: the sizes it can have, and for each
+    the scale Windows recommends and the largest it offers."""
+
+    def __init__(self, sizes, size, percent=100, offers=lambda size: (100, 100 if size[1] < 1000 else 175)):
+        self.sizes, self.size, self.usual, self.offers = sizes, size, size, offers
+        self.did, self.step = [], more.WIN_SCALES.index(percent) - more.WIN_SCALES.index(offers(size)[0])
+
+    def user32(self):
+        user32 = mock.MagicMock()
+        for name in ('EnumDisplaySettingsW', 'ChangeDisplaySettingsW', 'GetDisplayConfigBufferSizes', 'QueryDisplayConfig',
+                     'DisplayConfigGetDeviceInfo', 'DisplayConfigSetDeviceInfo'):
+            setattr(user32, name, mock.Mock(side_effect=getattr(self, name)))
+        return user32
+
+    def percent(self):
+        return more.WIN_SCALES[self.step + more.WIN_SCALES.index(self.offers(self.size)[0])]
+
+    def EnumDisplaySettingsW(self, device, which, mode):
+        # (it is asked for with its size filled in)
+        assert (device, mode._obj.size) == (None, 220)
+        if which != 0xFFFFFFFF and which >= 2 * len(self.sizes):
+            return 0
+        # (each size is there twice, with two numbers of colours)
+        mode._obj.width, mode._obj.height = self.size if which == 0xFFFFFFFF else self.sizes[which // 2]
+        return 1
+
+    def ChangeDisplaySettingsW(self, mode, flags):
+        assert flags == 0
+        if mode is None:
+            size = self.usual
+        else:
+            assert (mode._obj.size, mode._obj.fields) == (220, 0x180000)
+            size = mode._obj.width, mode._obj.height
+        if size not in self.sizes:
+            return -2
+        percent, self.size = self.percent(), size
+        # (the scale stays, or is the largest there)
+        usual, most = (more.WIN_SCALES.index(x) for x in self.offers(size))
+        self.step = min(more.WIN_SCALES.index(percent), most) - usual
+        self.did.append(size)
+        return 0
+
+    def GetDisplayConfigBufferSizes(self, flags, paths, modes):
+        assert flags == 2
+        paths._obj.value, modes._obj.value = 3, 5
+        return 0
+
+    def QueryDisplayConfig(self, flags, paths, path, modes, mode, topology):
+        # a second screen left of the main one, whose number is the same on
+        # another adapter
+        paths._obj.value, modes._obj.value = 2, 4
+        path[:144] = struct.pack('<8s3I52x', b'other   ', 7, 0, 0) + struct.pack('<8s3I52x', b'adapter ', 7, 2, 0)
+        for at, place in (0, (-1920, 0)), (2, (0, 0)):
+            struct.pack_into('<2I8s5i', mode, 64 * at, 1, 7, b'adapter ', self.size[0], self.size[1], 4, *place)
+        struct.pack_into('<2I8s12I', mode, 64, 2, 9, b'adapter ', *[0] * 12)  # (a monitor's, all of it 0)
+        return 0
+
+    def steps(self):
+        usual, most = (more.WIN_SCALES.index(x) for x in self.offers(self.size))
+        return -usual, self.step, most - usual
+
+    def DisplayConfigGetDeviceInfo(self, asked):
+        assert len(asked) == 32 and struct.unpack_from('<iI8sI', asked.raw) == (-3, 32, b'adapter ', 7)
+        struct.pack_into('<3i', asked, 20, *self.steps())
+        return 0
+
+    def DisplayConfigSetDeviceInfo(self, told):
+        assert len(told) == 24
+        kind, size, adapter, number, step = struct.unpack('<iI8sIi', told.raw)
+        assert (kind, size, adapter, number) == (-4, 24, b'adapter ', 7)
+        first, _, last = self.steps()
+        if not first <= step <= last:
+            return 87
+        self.step = step
+        self.did.append(self.percent())
+        return 0
+
+
+class AScaledScreen(unittest.TestCase):
+
+    def windows(self, display):
+        """The system with that display, whose waits take no time."""
+        for patch in (mock.patch.object(more.ctypes, 'WinDLL', lambda name, **kw: display.user32(), create=True),
+                      mock.patch.object(more.ctypes, 'WINFUNCTYPE', more.ctypes.CFUNCTYPE, create=True),
+                      mock.patch.object(more.time, 'sleep'), mock.patch.object(more, 'log', lambda text: None)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        return more.WindowsSystem()
+
+    def test_the_pictures_have_the_screens_pixels(self):
+        tour, steps = read(ui_tour.SCRIPT), read(more.STEPS)
+        text = more.compose(tour, steps, percent=150)
+        self.assertIn('''
+   if pSize is empty then
+      put trunc(1.5 * (item 3 of pRect - item 1 of pRect)) & comma & trunc(1.5 * (item 4 of pRect - item 2 of pRect)) into pSize
+      export snapshot from rect pRect at size pSize to file tFile as PNG
+   else
+      export snapshot from rect pRect at size pSize to file tFile as PNG
+   end if
+''', text)
+        # nothing else is changed, but where xdotool's mouse goes
+        old, new = more.compose(tour, steps).split('\n'), text.split('\n')
+        self.assertEqual(len(new), len(old) + 1)
+        at = [i for i, x in enumerate(new) if x.startswith('      put trunc(1.5 ')][0]
+        del new[at]
+        changed = [(x.strip(), y.strip()) for x, y in zip(old, new) if x != y]
+        self.assertEqual(changed[-1][0], 'export snapshot from rect pRect to file tFile as PNG')
+        self.assertIn(('put "xdotool mousemove" && pX && pY && "click 1" into tCommand',
+                       'put "xdotool mousemove" && round(1.5 * pX) && round(1.5 * pY) && "click 1" into tCommand'), changed)
+        self.assertIn(('get shell("xdotool mousemove 340 240")', 'get shell("xdotool mousemove 510 360")'), changed)
+        self.assertEqual(sum('xdotool mousemove' in x for x, _ in changed), len(changed) - 1)
+        self.assertEqual(sum('xdotool mousemove' in x for x in old), len(changed) - 1)
+
+    def test_a_tour_that_moves_the_mouse_in_another_way_is_told(self):
+        tour, steps = read(ui_tour.SCRIPT), read(more.STEPS)
+        with self.assertRaisesRegex(ValueError, '1 such pictures, and 6 of 7 such moves'):
+            more.compose(tour + 'get shell("xdotool mousemove" && tPlace)\n', steps, percent=200)
+        with self.assertRaisesRegex(ValueError, 'has 0 such pictures'):
+            more.compose(tour.replace('to file tFile as PNG', 'to file tFile as JPEG'), steps, percent=200)
+
+    def test_what_the_script_says_of_it(self):
+        self.assertIn('tourRecord "INFO the screen has" && sMoreScale && "pixels to a point"', read(more.STEPS))
+        for said, percent in ('1', 100), ('1.25', 125), ('2', 200):
+            self.assertEqual(more.drawn_at(['STARTED', 'INFO the screen has %s pixels to a point' % said]), percent)
+        self.assertIsNone(more.drawn_at(['STARTED', 'INFO the screen has no pixels to a point']))
+
+    def test_linux(self):
+        for before in {}, {'GDK_SCALE': '1'}:
+            with mock.patch.dict(os.environ, before):
+                if not before:
+                    os.environ.pop('GDK_SCALE', None)
+                system = more.LinuxSystem()
+                with self.assertRaisesRegex(more.HandError, 'whole numbers'):
+                    system.enlarge(150)
+                system.enlarge(200)
+                self.assertEqual(os.environ['GDK_SCALE'], '2')
+                system.restore()
+                self.assertEqual(os.environ.get('GDK_SCALE'), before.get('GDK_SCALE'))
+
+    @unittest.skipUnless(sys.platform.startswith('linux'), 'Linux only')
+    def test_linux_has_a_larger_screen_for_it(self):
+        ran, args = [], ['--install', 'an-ide', '--out', 'x', '--scale', '200']
+        with mock.patch.dict(os.environ), mock.patch.object(more.shutil, 'which', lambda name: '/usr/bin/' + name), \
+                mock.patch.object(more.subprocess, 'call', lambda command: ran.append(command) or 3):
+            os.environ.pop('DISPLAY', None)
+            self.assertEqual(more.main(args), 3)
+        self.assertEqual(ran, [['xvfb-run', '-a', '-s', '-screen 0 2880x1800x24', sys.executable,
+                                os.path.abspath(more.__file__)] + args])
+
+    def test_the_mac(self):
+        with self.assertRaisesRegex(more.HandError, '--scale is for Windows and Linux'):
+            more.MacSystem().enlarge(200)
+
+    def test_windows_on_a_small_screen(self):
+        # as a build machine's: of the sizes with too little room the largest
+        display = Display([(800, 600), (1920, 1080), (1024, 768), (1080, 1920)], (1024, 768))
+        system = self.windows(display)
+        self.assertEqual(system.modes(), ([(800, 600), (1024, 768), (1080, 1920), (1920, 1080)], (1024, 768)))
+        system.enlarge(150)
+        self.assertEqual((display.did, system.times), ([(1920, 1080), 150], 1.5))
+        # (a press where nothing is, above a taskbar that is larger too)
+        with mock.patch.object(system, 'press') as press:
+            system.reach(4, (0, 0, 9, 9), (1920, 1080))
+        press.assert_called_once_with(1908, 972)
+        display.did.clear()
+        system.restore()
+        self.assertEqual((display.did, system.times), ([(1024, 768), 100], 1.0))
+        system.restore()
+        self.assertEqual(len(display.did), 2)
+
+    def test_windows_on_a_screen_with_room(self):
+        # a person's own: its size stays, and its scale comes back
+        display = Display([(1920, 1080), (2560, 1440), (3840, 2160)], (3840, 2160), 200, lambda size: (300, 350))
+        system = self.windows(display)
+        system.enlarge(150)
+        system.restore()
+        self.assertEqual(display.did, [150, 200])
+        # the smallest size that has the room, when it has not
+        display = Display([(1920, 1080), (2560, 1440), (3840, 2160)], (1920, 1080), 125, lambda size: (100, 200))
+        system = self.windows(display)
+        system.enlarge(125)
+        self.assertEqual((display.did, display.size), ([(2560, 1440), 125], (2560, 1440)))
+
+    def test_windows_that_does_not_offer_it(self):
+        system = self.windows(Display([(1024, 768)], (1024, 768)))
+        with self.assertRaisesRegex(more.HandError, 'nothing at more than 100 percent on this screen of 1024 by 768 pixels'):
+            system.enlarge(150)
+        with self.assertRaisesRegex(more.HandError, 'Windows has these: --scale 100, 125, 150'):
+            system.enlarge(110)
+        # nor says which screens there are, as where nobody is signed in
+        user32 = system.user32
+        user32.QueryDisplayConfig.side_effect = lambda *args: 5
+        with self.assertRaisesRegex(more.HandError, r'which screens there are \(5\)'):
+            system.enlarge(150)
+
+
 class MacLook(unittest.TestCase):
     """screencapture, made up: how the screen's picture is read."""
 
@@ -1114,6 +1344,18 @@ class InCI(unittest.TestCase):
         self.assertIn('--only "$ONLY"', step['run'])
         self.assertNotIn('inputs.', step['run'])
 
+    def test_a_scaled_screen_can_be_asked_for(self):
+        asked = self.workflow[True]['workflow_dispatch']['inputs']['scale']
+        # (words, not numbers: a choice's are)
+        self.assertEqual((asked['type'], asked['default'], asked['options']), ('choice', '100', ['100', '125', '150', '200']))
+        for percent in asked['options']:
+            self.assertIn(int(percent), more.WIN_SCALES)
+        step = self.steps['The added IDE screenshots']
+        self.assertEqual(step['env']['SCALE'], '${{ inputs.scale }}')
+        self.assertIn('--scale "$SCALE"', step['run'])
+        # and one started beside another scale's does not end it
+        self.assertTrue(self.workflow['concurrency']['group'].endswith("-${{ inputs.scale || '100' }}"))
+
     def test_linux_has_what_the_hand_uses(self):
         install = self.steps['Install Xvfb, the GTK themes and the runtime libraries']['run']
         packages = re.search(r'pkgs=\(([^)]*)\)', install).group(1).split()
@@ -1135,6 +1377,15 @@ class Windows(unittest.TestCase):
         self.assertGreater(width * height, 300000)
         self.assertEqual(len(rgba), 4 * width * height)
         self.assertEqual(set(rgba[3::4]), {255})
+
+    def test_the_screens_size_and_scale(self):
+        # (read, not changed: this may be a person's own)
+        system = more.WindowsSystem()
+        sizes, size = system.modes()
+        self.assertIn(size, sizes)
+        self.assertEqual(system.look()[:2], size)
+        first, now, last = system.scale()
+        self.assertTrue(-len(more.WIN_SCALES) < first <= now <= last < len(more.WIN_SCALES), (first, now, last))
 
     def test_a_window_that_is_no_dialog_is_left_alone(self):
         # (the desktop's own, which is under every point)

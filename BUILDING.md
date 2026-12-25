@@ -2575,7 +2575,10 @@ pictures (about 320, `g01-*.png` to `g17-*.png`) have the same names and
 show the same objects each time, so those of two builds can be compared.
 No build runs it: `ui-tour.yml` does, by hand, with "pictures" at "added",
 all of the steps or those named in "only", and its log has the pictures
-too.
+too. With `--scale 150` (Windows; 125 and 200 too, and on Linux 200) the
+system shows everything that much larger, as it does on many laptops, and
+the pictures have the screen's own pixels: a blurred icon or a line of
+uneven width shows there that no build machine's ordinary screen has.
 
 ```sh
 sudo apt-get install xvfb xdotool imagemagick gnome-themes-extra gtk2-engines-pixbuf

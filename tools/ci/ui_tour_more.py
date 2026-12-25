@@ -22,7 +22,7 @@ Linux and macOS.
 
   python tools/ci/ui_tour_more.py (--install DIR | --package FILE) --out DIR
       [--platform P] [--appearance light|dark] [--timeout SECONDS]
-      [--with-tour] [--only NAMES]
+      [--with-tour] [--only NAMES] [--scale PERCENT]
 
 No build runs it: it is for a look through all of the IDE's windows, by
 hand (the workflow ui-tour.yml with "pictures" at "added" or "all", or this
@@ -54,6 +54,13 @@ the system then lets no window of the IDE's in front of it again.
 
 A step that stops the script for good (a dialog nothing closes, a crash)
 fails alone: the IDE is started again for the steps after it.
+
+--scale is for a screen of many small pixels, on which the system shows
+everything larger: Windows at 125, 150 or 200 percent, as many laptops are,
+or Linux at 200. There a blurred icon or a line of uneven width shows that no
+ordinary screen has. Windows is set to it while this runs, with more pixels if
+the screen would have too little room; Linux has it from GDK_SCALE, on a
+larger Xvfb. The pictures then have the screen's own pixels.
 
 <out>/shots has the pictures and <out>/tour.txt the script's lines, as
 ui_tour.py leaves them, so tools/ci/ui_tour_page.py makes a page of
@@ -115,13 +122,13 @@ def all_steps(tour, more, with_tour=False):
     return own[:-1] + step_names(more) + own[-1:]
 
 
-def compose(tour, more, with_tour=False):
+def compose(tour, more, with_tour=False, percent=100):
     """The script the IDE runs: the tour's, with the added steps' handlers
     after its own and the names of all_steps() in place of the tour's; what
     makes an added step start from the same state (moreStart) before each
     step; and, after each picture, what measures its window's words
     (moreWords)."""
-    text = tour
+    text = tour if percent == 100 else enlarged(tour, percent)
     for what, new in ((r'constant kSteps = "[^"]*"',
                        'constant kSteps = "%s"' % ','.join(all_steps(tour, more, with_tour))),
                       (r'( +)dispatch tHandler to me', r'\1moreStart tStep\n\g<0>'),
@@ -130,6 +137,37 @@ def compose(tour, more, with_tour=False):
         if count != 1:
             raise ValueError('the tour\'s script has %d lines like %s' % (count, what))
     return text.rstrip('\n') + '\n\n' + more
+
+
+def enlarged(tour, percent):
+    """The tour's script for a screen on which the system shows everything
+    at percent of its size: the engine's own picture of the screen has a
+    pixel for each point whatever the screen has, unless it is told a size
+    (which it rounds down, as here); and xdotool counts the screen's pixels,
+    not points."""
+    times, mouse = '%g' % (percent / 100.0), 'xdotool mousemove'
+    size = ' & comma & '.join('trunc(%s * (item %d of pRect - item %d of pRect))' % (times, x + 2, x) for x in (1, 2))
+    text, pictures = re.subn(
+        r'(?m)^( +)export snapshot from rect pRect to file (\w+) as PNG$',
+        r'\1put %s into pSize\n\1export snapshot from rect pRect at size pSize to file \2 as PNG' % size, tour)
+    text, points = re.subn(mouse + r' (\d+) (\d+)"', lambda x: '%s %d %d"' % (
+        mouse, int(x.group(1)) * percent // 100, int(x.group(2)) * percent // 100), text)
+    text, clicks = re.subn(mouse + '" && pX && pY && ', '%s" && round(%s * pX) && round(%s * pY) && ' % (
+        mouse, times, times), text)
+    if (pictures, clicks) != (1, 1) or points + clicks != tour.count(mouse):
+        raise ValueError('the tour\'s script has %d such pictures, and %d of %d such moves of the mouse' % (
+            pictures, points + clicks, tour.count(mouse)))
+    return text
+
+
+def drawn_at(lines):
+    """How many percent of their size things had on the IDE's screen, as the
+    script says of it, or None."""
+    for line in lines:
+        found = re.match(r'INFO the screen has ([\d.]+) pixels to a point$', line)
+        if found:
+            return round(100 * float(found.group(1)))
+    return None
 
 
 def steps_left(names, lines):
@@ -320,8 +358,14 @@ class System:
         started; their titles."""
         return []
 
+    def enlarge(self, percent):
+        """Everything at percent of its size in the programs started from
+        now on."""
+        raise HandError('--scale is for Windows and Linux')
+
     def restore(self):
-        """The windows clear() had out of the way as they were."""
+        """The windows clear() had out of the way, and the size of things,
+        as they were."""
 
 
 class LinuxSystem(System):
@@ -331,6 +375,17 @@ class LinuxSystem(System):
 
     def __init__(self):
         self.env = dict(os.environ)
+
+    def enlarge(self, percent):
+        if percent % 100:
+            raise HandError('GTK, and so the IDE on Linux, knows whole numbers only: --scale 200 or 300')
+        # (ui_tour.py starts the IDE with this program's environment)
+        os.environ['GDK_SCALE'] = str(percent // 100)
+
+    def restore(self):
+        os.environ.pop('GDK_SCALE', None)
+        if 'GDK_SCALE' in self.env:
+            os.environ['GDK_SCALE'] = self.env['GDK_SCALE']
 
     def display(self, name, authority=''):
         self.env['DISPLAY'] = name
@@ -402,8 +457,24 @@ WIN_KEYS = {'Escape': (0x1B, 0), 'Return': (0x0D, 0), 'Left': (0x25, 1), 'Up': (
             'Down': (0x28, 1)}
 
 
+# What Windows offers in Settings > System > Display as the scale, in order: it
+# counts them from the one it recommends for the screen
+WIN_SCALES = 100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500
+
+# The room, in points, that the tour's windows want: that of ui_tour.py's Xvfb
+ROOM = 1440, 900
+
+
 class WindowsSystem(System):
     """user32's mouse and keyboard, and gdi32's copy of the screen."""
+
+    class Mode(ctypes.Structure):
+        """The screen's size in pixels: DEVMODEW"""
+        _fields_ = [('name', ctypes.c_uint16 * 32), ('version', ctypes.c_uint16 * 2), ('size', ctypes.c_uint16),
+                    ('extra', ctypes.c_uint16), ('fields', ctypes.c_uint32), ('place', ctypes.c_uint32 * 4),
+                    ('paper', ctypes.c_int16 * 5), ('form', ctypes.c_uint16 * 32), ('inch', ctypes.c_uint16),
+                    ('bits', ctypes.c_uint32), ('width', ctypes.c_uint32), ('height', ctypes.c_uint32),
+                    ('rest', ctypes.c_uint32 * 10)]
 
     def __init__(self):
         from ctypes import wintypes as w
@@ -427,6 +498,8 @@ class WindowsSystem(System):
         user32.GetWindowLongW.argtypes, user32.GetWindowLongW.restype = [w.HWND, ctypes.c_int], w.LONG
         user32.GetWindowTextW.argtypes = [w.HWND, w.LPWSTR, ctypes.c_int]
         user32.ShowWindowAsync.argtypes = [w.HWND, ctypes.c_int]
+        user32.EnumDisplaySettingsW.argtypes = [w.LPCWSTR, w.DWORD, ctypes.c_void_p]
+        user32.ChangeDisplaySettingsW.argtypes = [ctypes.c_void_p, w.DWORD]
         gdi32.CreateCompatibleDC.argtypes, gdi32.CreateCompatibleDC.restype = [w.HDC], w.HDC
         gdi32.CreateDIBSection.argtypes = [w.HDC, ctypes.c_void_p, w.UINT, ctypes.POINTER(ctypes.c_void_p),
                                            w.HANDLE, w.DWORD]
@@ -436,9 +509,14 @@ class WindowsSystem(System):
                                  ctypes.c_int, ctypes.c_int, w.DWORD]
         gdi32.DeleteObject.argtypes = [w.HGDIOBJ]
         gdi32.DeleteDC.argtypes = [w.HDC]
-        # the screen's own pixels, on a screen Windows scales too
-        user32.SetProcessDPIAware()
+        # the screen's own pixels, on a screen Windows scales too, and after
+        # enlarge() (DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, which
+        # Windows has since 2017)
+        aware = getattr(user32, 'SetProcessDpiAwarenessContext', None)
+        if not aware or not aware(ctypes.c_void_p(-4)):
+            user32.SetProcessDPIAware()
         self.minimized = []
+        self.times, self.before, self.resized = 1.0, None, False
 
     def windows(self):
         """The windows that are open and can be minimized, the one in front
@@ -464,11 +542,109 @@ class WindowsSystem(System):
         self.minimized += [window for window, title in done]
         return [title for window, title in done]
 
+    def modes(self):
+        """The sizes in pixels the main screen can have, in the order of
+        their areas, and the one it has."""
+        def mode(which):
+            found = self.Mode(size=ctypes.sizeof(self.Mode))
+            there = self.user32.EnumDisplaySettingsW(None, which, ctypes.byref(found))
+            return (found.width, found.height) if there else None
+        found, which = set(), 0
+        while mode(which) and which < 10000:
+            found.add(mode(which))
+            which += 1
+        # (ENUM_CURRENT_SETTINGS)
+        return sorted(found, key=lambda size: (area((0, 0) + size), size)), mode(0xFFFFFFFF)
+
+    def resize(self, size):
+        """The main screen with so many pixels, until it is told otherwise
+        or the session ends; None: as it was set up."""
+        if size:
+            # (DM_PELSWIDTH and DM_PELSHEIGHT)
+            mode = self.Mode(size=ctypes.sizeof(self.Mode), fields=0x180000, width=size[0], height=size[1])
+        error = self.user32.ChangeDisplaySettingsW(ctypes.byref(mode) if size else None, 0)
+        if error:
+            raise HandError('the screen cannot be set to %s (%d)' % ('%d by %d' % size if size else 'its size', error))
+
+    def main_screen(self):
+        """The main screen, as the display configuration names it: its
+        adapter (8 bytes) and its number there."""
+        paths, modes = ctypes.c_uint32(), ctypes.c_uint32()
+        # (QDC_ONLY_ACTIVE_PATHS; DISPLAYCONFIG_PATH_INFO has 72 bytes, first
+        # the source's adapter, its number and which of the modes is its;
+        # DISPLAYCONFIG_MODE_INFO 64, a source's place on the desktop at 28)
+        error = self.user32.GetDisplayConfigBufferSizes(2, ctypes.byref(paths), ctypes.byref(modes))
+        if not error:
+            path = ctypes.create_string_buffer(72 * max(1, paths.value))
+            mode = ctypes.create_string_buffer(64 * max(1, modes.value))
+            error = self.user32.QueryDisplayConfig(2, ctypes.byref(paths), path, ctypes.byref(modes), mode, None)
+        if error:
+            raise HandError('Windows does not say which screens there are (%d)' % error)
+        for at in range(0, 72 * paths.value, 72):
+            adapter, number, its = struct.unpack_from('<8s2I', path.raw, at)
+            if its < modes.value and struct.unpack_from('<2i', mode.raw, 64 * its + 28) == (0, 0):
+                return adapter, number
+        raise HandError('Windows names no main screen')
+
+    def scale(self, step=None):
+        """The first, the present and the last of the steps in WIN_SCALES
+        that the main screen can have, counted from the one recommended for
+        it; with step, that one is set. (What Settings itself calls: neither
+        has a name in the SDK.)"""
+        adapter, number = self.main_screen()
+        if step is not None:
+            told = ctypes.create_string_buffer(struct.pack('<iI8sIi', -4, 24, adapter, number, step), 24)
+            error = self.user32.DisplayConfigSetDeviceInfo(told)
+            if error:
+                raise HandError('Windows does not take the scale (%d)' % error)
+        asked = ctypes.create_string_buffer(struct.pack('<iI8sI3i', -3, 32, adapter, number, 0, 0, 0), 32)
+        error = self.user32.DisplayConfigGetDeviceInfo(asked)
+        if error:
+            raise HandError('Windows does not say what the scale is (%d)' % error)
+        return struct.unpack_from('<3i', asked.raw, 20)
+
+    def enlarge(self, percent):
+        if percent not in WIN_SCALES:
+            raise HandError('Windows has these: --scale %s' % ', '.join(map(str, WIN_SCALES)))
+        first, now, last = self.scale()
+        sizes, size = self.modes()
+        log('The screen: %d by %d pixels at %d percent; it can have %s' % (
+            size + (WIN_SCALES[now - first], ', '.join('%dx%d' % x for x in sizes))))
+        self.before = now - first
+        room = [x * percent // 100 for x in ROOM]
+        if size[0] < room[0] or size[1] < room[1]:
+            sizes = [x for x in sizes if x[0] >= room[0] and x[1] >= room[1]][:1] or sizes[-1:]
+            if sizes[0] != size:
+                self.resized = True
+                self.resize(sizes[0])
+                time.sleep(2)
+        # (another size can have another step recommended)
+        first, now, last = self.scale()
+        step = WIN_SCALES.index(percent) + first
+        if step > last:
+            raise HandError('Windows shows nothing at more than %d percent on this screen of %d by %d pixels' % (
+                (WIN_SCALES[last - first],) + self.modes()[1]))
+        now = self.scale(step)[1]
+        time.sleep(2)
+        if now != step:
+            raise HandError('Windows left the scale at %d percent' % WIN_SCALES[now - first])
+        self.times = percent / 100.0
+        log('The screen now: %d by %d pixels at %d percent' % (self.modes()[1] + (percent,)))
+
     def restore(self):
         # (SW_RESTORE, the one that was in front last)
         for window in reversed(self.minimized):
             self.user32.ShowWindowAsync(window, 9)
         self.minimized = []
+        try:
+            if self.resized:
+                self.resize(None)
+                time.sleep(1)
+            if self.before is not None:
+                self.scale(self.before + self.scale()[0])
+        except HandError as e:
+            log('The screen is not as it was: %s' % e)
+        self.times, self.before, self.resized = 1.0, None, False
 
     def look(self):
         from ctypes import wintypes as w
@@ -550,7 +726,7 @@ class WindowsSystem(System):
             if name.value == '#32770':
                 self.user32.PostMessageW(window, 0x10, 0, 0)  # (WM_CLOSE)
         elif attempt == 4:
-            self.press(screen[0] - 12, screen[1] - 72)
+            self.press(screen[0] - 12, screen[1] - round(72 * self.times))
 
 
 # The Mac's virtual key codes (HIToolbox/Events.h)
@@ -964,12 +1140,21 @@ def main(argv=None):
                     help='the system\'s appearance (default: %(default)s)')
     ap.add_argument('--with-tour', action='store_true', help='the IDE tour\'s own steps too, before the added ones')
     ap.add_argument('--only', default='', help='comma-separated steps to run (default: all)')
+    ap.add_argument('--scale', type=int, default=100, metavar='PERCENT',
+                    help='Windows and Linux: how large the system shows everything (default: %(default)s)')
     ap.add_argument('--gtk-theme', metavar='NAME', help='Linux: as ui_tour.py\'s')
     ap.add_argument('--timeout', type=int, default=3600,
                     help='seconds for each session of the IDE (default: %(default)s)')
     args = ap.parse_args(argv)
     if bool(args.install) == bool(args.package):
         ap.error('pass --install or --package')
+    if args.scale != 100 and sys.platform.startswith('linux') and not os.environ.get('DISPLAY'):
+        # (the Xvfb that ui_tour.py starts has no room for it)
+        if not shutil.which('xvfb-run'):
+            ap.error('no DISPLAY and no xvfb-run')
+        size = 'x'.join(str(x * args.scale // 100) for x in ROOM)
+        return subprocess.call(['xvfb-run', '-a', '-s', '-screen 0 %sx24' % size, sys.executable,
+                                os.path.abspath(__file__)] + (sys.argv[1:] if argv is None else list(argv)))
 
     with open(ui_tour.SCRIPT, encoding='utf-8') as f:
         tour = f.read()
@@ -990,7 +1175,7 @@ def main(argv=None):
     os.makedirs(os.path.join(out, 'shots'))
     script = os.path.join(out, 'ui-tour-with-more.livecodescript')
     with open(script, 'w', encoding='utf-8', newline='\n') as f:
-        f.write(compose(tour, more, args.with_tour))
+        f.write(compose(tour, more, args.with_tour, args.scale))
     common = ['--script', script, '--appearance', args.appearance, '--timeout', str(args.timeout)]
     for option, value in (('--install', args.install), ('--package', args.package), ('--platform', args.platform),
                           ('--gtk-theme', args.gtk_theme)):
@@ -1006,6 +1191,8 @@ def main(argv=None):
     left, session, failed, finished = names, 0, False, False
     system = this_system()
     try:
+        if args.scale != 100:
+            system.enlarge(args.scale)
         for title in system.clear():
             log('Minimized while the IDE runs: %s' % (title or '(a window with no title)'))
         while left:
@@ -1029,6 +1216,9 @@ def main(argv=None):
                 with open(os.path.join(out, 'tour.txt'), 'a', encoding='utf-8', newline='\n') as f:
                     f.write(line + '\n')
                 finished = not left
+    except HandError as e:
+        log('%s: %s' % (os.path.basename(__file__), e))
+        return 1
     finally:
         ui_tour.print_image = printed
         system.restore()
@@ -1044,6 +1234,10 @@ def main(argv=None):
     errors = sum(x.startswith('ERROR ') for x in lines)
     if lost or errors:
         failed = True
+    if args.scale != 100 and drawn_at(lines) != args.scale:
+        failed = True
+        log('The IDE drew at %s percent, not at %d: these are not pictures of a scaled screen.' % (
+            drawn_at(lines), args.scale))
     log('The added IDE screenshots (%s): %d pictures, %d session(s) of the IDE, %s%s.' % (
         args.appearance, len(os.listdir(os.path.join(out, 'shots'))), session,
         'not done: ' + ', '.join(lost) if lost else 'every step done' if finished else 'not every step done',

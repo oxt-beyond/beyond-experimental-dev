@@ -28,7 +28,7 @@ constant kMoreObjects = "OXT Tour Objects"
 constant kMoreGrid = "OXT Tour Grid"
 constant kMoreStops = "OXT Tour Stops"
 
-local sMoreHand, sMoreDone, sMoreFile, sMoreTimer, sMoreClose, sMoreWant, sMoreVisual
+local sMoreHand, sMoreDone, sMoreFile, sMoreTimer, sMoreClose, sMoreWant, sMoreVisual, sMoreScale
 
 -- Before each step (ui_tour_more.py puts it in tourRun): the same state,
 -- whatever the steps before it did, so that a picture is the same in a run
@@ -42,6 +42,10 @@ local sMoreHand, sMoreDone, sMoreFile, sMoreTimer, sMoreClose, sMoreWant, sMoreV
 -- instead of blinking, and no tooltip opens where the mouse rests
 command moreStart pStep
    local tStack
+   if sMoreScale is empty then
+      put the screenPixelScale into sMoreScale
+      tourRecord "INFO the screen has" && sMoreScale && "pixels to a point"
+   end if
    if not (pStep begins with "more-") then
       -- (a step of the tour's own, which runs as it does there. One of them
       -- takes the sample stack from the steps before it, which have run in
