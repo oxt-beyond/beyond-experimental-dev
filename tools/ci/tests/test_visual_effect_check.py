@@ -17,8 +17,9 @@
 """tools/ci/visual_effect_check.py: how it reads screencapture's PNG files,
 how it judges a picture and an effect's pictures (an effect that plays, the
 card that just changes of the report on 0.2.7 with macOS 15, and the
-flicker of frames drawn by turns with and without the effect), and a whole
-run with a made-up engine and made-up pictures. Also that the engine waits
+flicker of frames drawn by turns with and without the effect), how it tells
+an effect that keeps its pictures in memory, and a whole run with a made-up
+engine and made-up pictures. Also that the engine waits
 for an effect frame's draw before it clears the callback that draws it
 (engine/src/desktop-stack.cpp), the fix the check was written for.
 
@@ -236,6 +237,47 @@ class Marks(unittest.TestCase):
         self.assertEqual(vec.capture_rect((160, 160, 560, 460)), (176, 176, 368, 268))
 
 
+class Memory(unittest.TestCase):
+    MB = 1024 * 1024
+
+    def judge(self, *megabytes):
+        # rounds whose effects start from 48 MB of pictures
+        return vec.judge_memory(48 * self.MB, [m * self.MB for m in megabytes])[0]
+
+    def test_an_effect_that_keeps_its_pictures(self):
+        self.assertEqual(self.judge(150, 198, 246, 294, 342), 'kept')
+        # and with macOS taking some memory back in one round
+        self.assertEqual(self.judge(150, 198, 246, 180, 228), 'kept')
+        # on a Retina screen a picture has four times the pixels
+        self.assertEqual(self.judge(150, 342, 534, 726, 918), 'kept')
+
+    def test_an_effect_that_frees_them(self):
+        self.assertEqual(self.judge(150, 150, 150, 150, 150), 'freed')
+        # macOS keeps more for itself at first
+        self.assertEqual(self.judge(150, 210, 218, 219, 219), 'freed')
+        self.assertEqual(self.judge(150, 140, 160, 155, 158), 'freed')
+
+    def test_too_few_readings(self):
+        self.assertEqual(self.judge(), 'not measured')
+        self.assertEqual(self.judge(150, 198, 246), 'not measured')
+
+    def test_the_figures_of_top_and_ps(self):
+        self.assertEqual(vec.parse_memory('128M'), 128 * self.MB)
+        self.assertEqual(vec.parse_memory('1.5G+'), 1536 * self.MB)
+        self.assertEqual(vec.parse_memory('7473K-'), 7473 * 1024)
+        for none in ('', 'K', 'MEM', '128', 'M128'):
+            self.assertIsNone(vec.parse_memory(none), none)
+
+    def test_reads_the_memory_lines(self):
+        line = ['MEMORY', 'dissolve', '25', '504000']
+        marks = [['END', 'x', '1'], line + ['120M', '90000K'], line + ['130M', '91000K']]
+        self.assertEqual(vec.read_memory(marks), [('dissolve', 50400000, [120 * self.MB, 130 * self.MB])])
+        # with one of top's missing, all are ps's: the two are not compared
+        marks.append(line + ['', '92000K'])
+        self.assertEqual(vec.read_memory(marks), [('dissolve', 50400000, [90000 * 1024, 91000 * 1024, 92000 * 1024])])
+        self.assertEqual(vec.read_memory(marks[:1]), [])
+
+
 class AppEngine(unittest.TestCase):
     def test_the_engine_of_an_app(self):
         tmp = tempfile.mkdtemp()
@@ -253,7 +295,8 @@ class AppEngine(unittest.TestCase):
 
 
 # A stand-in engine: what visual-effect-check.livecodescript writes, an
-# effect at a time; the made-up pictures follow its START and END lines.
+# effect at a time; the made-up pictures follow its START and END lines. Then
+# the memory after rounds of quick effects, READINGS being what top says.
 ENGINE = '''#!/bin/sh
 m="$OXT_VE_OUT/marks.txt"
 printf 'INFO\\tversion\\tmade up\\n' > "$m"
@@ -273,6 +316,10 @@ for e in $OXT_VE_EFFECTS; do
   rm -f "$OXT_VE_OUT/over"
   t=$colour; colour=$next; next=$t
 done
+IFS=' '
+for used in READINGS; do
+  printf 'MEMORY\\tCIDissolveTransition\\t25\\t504000\\t%s\\t90000K\\n' "$used" >> "$m"
+done
 printf 'DONE\\n' >> "$m"
 '''
 
@@ -282,13 +329,16 @@ class Run(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.engine = os.path.join(self.tmp, 'engine')
-        with open(self.engine, 'w') as f:
-            f.write(ENGINE)
-        os.chmod(self.engine, os.stat(self.engine).st_mode | stat.S_IXUSR)
+        self.make_engine('150M 152M 153M 153M 153M')
         self.out = os.path.join(self.tmp, 'out')
 
     def tearDown(self):
         shutil.rmtree(self.tmp)
+
+    def make_engine(self, memory):
+        with open(self.engine, 'w') as f:
+            f.write(ENGINE.replace('READINGS', memory))
+        os.chmod(self.engine, os.stat(self.engine).st_mode | stat.S_IXUSR)
 
     def capture(self, playing):
         """A made-up screencapture: the card shown, from the stand-in's
@@ -329,7 +379,7 @@ class Run(unittest.TestCase):
             return picture('dissolve', progress=min(1.0, t), source=source, target=target)
         code, said = self.run_check(playing)
         self.assertEqual(code, 0, said)
-        self.assertIn('Every effect played.', said)
+        self.assertIn('Every effect played, and freed its pictures.', said)
         self.assertEqual(len(re.findall(r'IMAGE out/(dissolve|wipe-right)\.png 1/', said)), 2, said)
 
     def test_cards_that_just_change(self):
@@ -383,10 +433,34 @@ class Run(unittest.TestCase):
                     vec.read_marks = READ_MARKS
                 self.assertTrue(cut['done'])
                 self.assertEqual(code, 0, said)
-                self.assertIn('Every effect played.', said)
+                self.assertIn('Every effect played, and freed its pictures.', said)
                 self.assertEqual(len(re.findall(r'START dissolve', said)), 1, said)
                 self.assertEqual(len(re.findall(r'START wipe right', said)), 1, said)
                 self.assertNotIn('unseen', said)
+
+    def test_an_effect_that_keeps_its_pictures(self):
+        # each Core Image effect on a Mac, until 2026-12-25
+        def playing(t, source, target):
+            return picture('dissolve', progress=min(1.0, t), source=source, target=target)
+        self.make_engine('150M 198M 246M 294M 342M')
+        code, said = self.run_check(playing, effects='dissolve')
+        self.assertEqual(code, 1, said)
+        self.assertRegex(said, r'CIDissolveTransition +kept +a round added 48\.0 MB')
+        self.assertIn('::error::visual effects that keep their pictures of the window in memory: '
+                      'CIDissolveTransition\n', said)
+        self.assertNotIn('did not play', said)
+        code, said = self.run_check(playing, effects='dissolve', report_only=True)
+        self.assertEqual(code, 0, said)
+        self.assertIn('::warning::visual effects that keep their pictures', said)
+
+    def test_memory_that_could_not_be_read(self):
+        def playing(t, source, target):
+            return picture('dissolve', progress=min(1.0, t), source=source, target=target)
+        for memory, named in (('', 'all'), ('150M 151M', 'CIDissolveTransition')):
+            self.make_engine(memory)
+            code, said = self.run_check(playing, effects='dissolve')
+            self.assertEqual(code, 1, said)
+            self.assertIn('::error::the memory of these visual effects could not be read: %s\n' % named, said)
 
     def test_report_only(self):
         def playing(t, source, target):

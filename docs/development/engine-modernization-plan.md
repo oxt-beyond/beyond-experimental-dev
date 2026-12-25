@@ -27,7 +27,8 @@ describes the steps; it does not start them.
 | iODBC 3.52.16 | A current version of the library that ODBC databases go through on macOS and Linux (it was 3.52.5); on every platform, numbers, dates and long text come whole | Done (#159, #162) |
 | Clocks and timers | `send ... in`, `wait`, `move` and idle go by a clock that a test can replace | Done (#160) |
 | Files and folders | 180 tests of what scripts get, on every platform, and 19 old faults that they showed fixed; Windows' and Linux' code in files of its own; macOS' own calls in place of Carbon's, but where only Carbon gives the old answer: section 2.1 | Done (#169, #171) |
-| **Code that no engine runs** | **The next step: section 2.2** | Not started |
+| Code that no engine runs | About 14,000 lines and 14 global variables fewer: section 2.2 | Done (oxt-beyond/beyond-experimental-dev#6) |
+| **The Windows compiler** | **The next step: section 2.3** | Not started |
 
 Phases 0 and 1 of the work programme (section 6) are nearly done, Phase 2 has
 its first two pieces and Phase 3 its first, and nothing of Phases 4 to 6 has
@@ -81,16 +82,22 @@ of it.
 
 ### 2.2 Code that no engine runs
 
-The map lists 41 files of `engine/src`, about 9,400 lines, that no platform
-compiles and nothing includes (an unfinished text layout, `text-*.cpp`, is most
-of it), and 17 variables of `globals.h` that nothing uses. About 3,000 lines of
-QuickTime player, recorder and visual effects are left out of every build, since
-only a 32-bit Mac engine had them. `srvwindows.cpp` has 950 lines of a system class
-for the Windows server that nothing calls: the server uses the desktop's.
+About 14,000 lines that were in the tree and in no engine are gone, and nothing a
+script sees changed:
 
-They can go in small pull requests that change no product. Another 49 variables
-are used by one file each, and can move into it. This can be done beside any other
-step.
+* 41 files of `engine/src` that no platform compiled and nothing included, an
+  unfinished text layout (`text-*.cpp`) most of them;
+* the QuickTime player, recorder and visual effects, which only a 32-bit Mac
+  engine had. What scripts get without QuickTime has tests now
+  (`quicktime.livecodescript`);
+* a system class for the Windows server, in `srvwindows.cpp`, that was left out of
+  the build: the server uses the desktop's;
+* 14 variables of `globals.h` that were set at most, and never read. The map named
+  17: two of the others are used in `globals.cpp` alone and are its own now, and
+  one, `MCactionsrequired`, is used by functions in `globals.h` itself.
+
+54 more variables are used by one file each, and can move into it: that is where
+Phase 4 begins.
 
 ### 2.3 The Windows compiler
 
@@ -151,23 +158,23 @@ everything on every platform at once.
 
 ## 4. The engine today
 
-As of 24 December 2026. The numbers come from the map
+As of 25 December 2026. The numbers come from the map
 (`python3 tools/ci/tests/engine_map.py report`) and the commands of the appendix;
 they are signals, not quality judgements.
 
-* `engine/src` has about 521,000 lines of C++, headers and Objective-C++ (504,000
-  in September): 483 `.cpp`, 28 `.mm` and 275 `.h` files, nearly all in one
+* `engine/src` has about 508,000 lines of C++, headers and Objective-C++ (504,000
+  in September): 467 `.cpp`, 26 `.mm` and 258 `.h` files, nearly all in one
   folder.
-* `globals.h` declares 328 variables. `MCscreen` is used by 149 files,
-  `MCdefaultstackptr` by 84, `MCdispatcher` by 68. `test_engine_map.py` refuses a
+* `globals.h` declares 312 variables. `MCscreen` is used by 148 files,
+  `MCdefaultstackptr` by 81, `MCdispatcher` by 67. `test_engine_map.py` refuses a
   new one.
-* 28 files that every platform shares include a header of one platform, and four
+* 27 files that every platform shares include a header of one platform, and four
   headers include themselves through others. New ones are refused too.
 * `exec.h` is 4,560 lines. Execution is spread across `exec.cpp`, `exec-*.cpp`,
   commands, functions, expressions, dispatch and object code. File names do not
   make a reliable boundary.
 * The largest files are `module-canvas.cpp` (7,196 lines), `object.cpp` (6,589)
-  and `dskmac.cpp` (6,236).
+  and `dskmac.cpp` (5,965).
 * About 2,000 `UNCHECKED` comments mark calls whose failure is not looked at. They
   do not say which cannot fail and which are ignored.
 * One build graph makes four products (IDE, standalone, server, installer) for
@@ -271,7 +278,7 @@ user interface, and the old entry points only forward.
 
 ### Phase 4: partition runtime state
 
-Sort the 328 variables: constants, services of the process, state of the engine,
+Sort the 312 variables: constants, services of the process, state of the engine,
 of an execution, of the user interface, caches, and what is not needed. Begin with
 what section 2.2 lists, then one group at a time from those the fewest files use.
 Each group gets an owner object, a start, an end, and the thread it belongs to.
@@ -420,7 +427,7 @@ Answered since the plan was written:
 | Which tests hold up a pull request? | The checks of the three build workflows; section 8 |
 | What of old quirks, and of security holes? | A quirk stays. A hole is closed, the old result is kept where it can be, and what differs is listed |
 
-Still open, and not needed before section 2.2:
+Still open. The next step, section 2.3, needs the first:
 
 1. When the Windows compiler moves to v143 (section 2.3).
 2. When a GTK 3 build of Linux is begun (section 2.4).

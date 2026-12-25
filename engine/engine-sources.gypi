@@ -60,7 +60,6 @@
 			'src/surface.cpp',
 			'src/tilecache.cpp',
 			'src/tilecachecg.cpp',
-			'src/tilecachegl.cpp',
 			'src/tilecachegl3.x.cpp',
 			'src/tilecachesw.cpp',
 			
@@ -70,7 +69,6 @@
 			'src/ask.h',
 			'src/chunk.h',
 			'src/cmds.h',
-			'src/constant.h',
 			'src/date.h',
 			'src/executionerrors.h',
 			'src/express.h',
@@ -130,7 +128,6 @@
 			'<(SHARED_INTERMEDIATE_DIR)/include/revbuild.h',
 			'src/capsule.h',
 			'src/clock.h',
-			'src/datastructures.h',
 			'src/debug.h',
 			'src/dllst.h',
 			'src/eventqueue.h',
@@ -248,7 +245,6 @@
 			'src/stackfileformat.h',
 			'src/stacklst.h',
 			'src/styledtext.h',
-			'src/textbuffer.h',
 			'src/tooltip.h',
 			'src/tooltip-placement.h',
 			'src/undolst.h',
@@ -363,7 +359,6 @@
 			# Group "Exec"
 			'src/exec.h',
 			'src/exec-interface.h',
-			'src/exec-context.h',
 			'src/exec-strings.h',
 			'src/exec.cpp',
 			'src/exec-ad.cpp',
@@ -399,7 +394,6 @@
 			'src/exec-interface-vclip.cpp',
 			'src/exec-interface-widget.cpp',
 			'src/exec-keywords.cpp',
-			'src/exec-keywords.h',
 			'src/exec-legacy.cpp',
 			'src/exec-logic.cpp',
 			'src/exec-mail.cpp',
@@ -521,33 +515,7 @@
 			
 			# Group "Text"
 			'src/text.h',
-			#'src/text-api.h',
-			#'src/text-block.h',
-			#'src/text-breakblock.h',
-			#'src/text-breakingengine.h',
-			#'src/text-cell.h',
-			#'src/text-controlblock.h',
-			#'src/text-imageblock.h',
-			#'src/text-line.h',
-			#'src/text-pane.h',
-			#'src/text-paragraph.h',
-			#'src/text-run.h',
-			#'src/text-segment.h',
-			#'src/text-simplebreakingengine.h',
 			'src/text.cpp',
-			#'src/text-api.cpp',
-			#'src/text-block.cpp',
-			#'src/text-breakblock.cpp',
-			#'src/text-breakingengine.cpp',
-			#'src/text-cell.cpp',
-			#'src/text-controlblock.cpp',
-			#'src/text-imageblock.cpp',
-			#'src/text-line.cpp',
-			#'src/text-pane.cpp',
-			#'src/text-paragraph.cpp',
-			#'src/text-run.cpp',
-			#'src/text-segment.cpp',
-			#'src/text-simplebreakingengine.cpp',
 			
 			# Group "Emscripten"
 			'src/jsobject.h',
@@ -555,8 +523,6 @@
 			
 			# Group "Desktop"
 			'src/quicktime.cpp',
-			'src/quicktime.stubs',
-			'<(SHARED_INTERMEDIATE_DIR)/src/quicktimestubs.mac.cpp',
 			
 			# Group "Desktop - Mac"
 			'src/coretextfonts.mm',
@@ -693,8 +659,6 @@
 			'src/mac-menu.mm',
 			'src/mac-pasteboard.mm',
 			'src/mac-printer.mm',
-			'src/mac-qt-player.mm',
-			'src/mac-qt-recorder.mm',
 			'src/mac-scripting.mm',
 			'src/mac-snapshot.mm',
 			'src/mac-sound.mm',
@@ -713,7 +677,6 @@
 			# Group "Desktop - Windows"
 			'src/w32compat.h',
 			'src/w32dc.h',
-			'src/w32defs.h',
 			'src/w32dnd.h',
 			'src/w32-mf-player.h',
 			'src/w32prefix.h',
@@ -1153,7 +1116,6 @@
 					'sources!':
 					[
 						'src/fiber.cpp',
-						'src/tilecachegl.cpp',
 						'src/tilecachegl3.x.cpp',
 						'src/glcontext.cpp',
 						'src/player-legacy.cpp',
@@ -1179,7 +1141,6 @@
 						'src/sysunxdate.cpp',
 						'src/sysunxrandom.cpp',
 						'src/sysunxregion.cpp',
-						'src/tilecachegl.cpp',
 						'src/tilecachegl3.x.cpp',
 						'src/glcontext.cpp',
 					],
@@ -1223,7 +1184,6 @@
 					'sources!':
 					[
 						'src/player-platform.cpp',
-						'src/tilecachegl.cpp',
 						'src/tilecachegl3.x.cpp',
 						'src/glcontext.cpp',
 						
@@ -1247,7 +1207,6 @@
 					[
 						'src/player-platform.cpp',
 						'src/sysunxnetwork.cpp',
-						'src/tilecachegl.cpp',
 
 						'src/desktop.cpp',
 						'src/desktop-ans.cpp',
@@ -1278,7 +1237,6 @@
 					[
 						'src/notify.cpp',
 						'src/player-platform.cpp',
-						'src/tilecachegl.cpp',
 						'src/tilecachegl3.x.cpp',
 						'src/glcontext.cpp',
 						

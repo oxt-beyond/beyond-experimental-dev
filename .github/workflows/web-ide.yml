@@ -1031,6 +1031,14 @@ jobs:
       - name: Fetch the suite's apps and relay library
         run: python3 tools/web-ide/xtalk_web_libraries.py test-files --out "$RUNNER_TEMP/xtalk-files"
 
+      # The same cache as web.yml's checks (see there)
+      - name: Restore cached xTalk extension files
+        uses: actions/cache@v6
+        with:
+          path: prebuilt/fetched-assets/xtalk
+          key: oxt-xtalk-extensions-linux-x86_64-${{ hashFiles('tools/oxt/xtalk-extensions.json') }}
+          restore-keys: oxt-xtalk-extensions-${{ hashFiles('tools/oxt/xtalk-extensions.json') }}
+
       # The suite's extensions as this checkout pins them
       # (tools/oxt/xtalk-extensions.json), built with the release's
       # lc-compile into the install's Extensions in place of the release's

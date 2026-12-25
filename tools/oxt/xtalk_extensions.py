@@ -176,7 +176,6 @@ SYSTEM_DLLS = frozenset((
 ))
 SYSTEM_DLL_PREFIXES = ('api-ms-win-crt-',)
 
-HTTP_ATTEMPTS = 4
 HTTP_TIMEOUT = 60
 
 # The pair of handlers appended to a script library. It follows
@@ -713,8 +712,7 @@ def is_system_dll(name):
 def _http_get(url, log, accept='application/octet-stream'):
     """Bytes at an HTTPS URL; transient errors are retried with backoff."""
     opener = urllib.request.build_opener(fetch_assets._HttpsOnlyRedirects())
-    delay = 5
-    for attempt in range(1, HTTP_ATTEMPTS + 1):
+    for attempt in range(1, fetch_assets.ATTEMPTS + 1):
         request = urllib.request.Request(url, headers={'User-Agent': fetch_assets.USER_AGENT, 'Accept': accept})
         try:
             with opener.open(request, timeout=HTTP_TIMEOUT) as response:
@@ -734,11 +732,11 @@ def _http_get(url, log, accept='application/octet-stream'):
             raise XtalkError(str(e))
         except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
             problem = str(getattr(e, 'reason', e))
-        if attempt == HTTP_ATTEMPTS:
+        if attempt == fetch_assets.ATTEMPTS:
             raise XtalkError('download of %s failed: %s' % (url, problem))
+        delay = fetch_assets.DELAYS[attempt - 1]
         log('  %s: %s; retrying in %d s' % (url, problem, delay))
         time.sleep(delay)
-        delay *= 2
     raise XtalkError('download of %s failed' % url)
 
 

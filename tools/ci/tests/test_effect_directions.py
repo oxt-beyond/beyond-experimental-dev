@@ -431,5 +431,18 @@ class TheSource(unittest.TestCase):
         self.assertIn('direction = VE_UNDEFINED;', text)
 
 
+    def test_every_effect_frees_the_picture_it_starts_from(self):
+        # On a Mac the test for a Core Image effect ended in an else with
+        # nothing of its own, which took the release: each such effect kept a
+        # picture of the window in memory. With the platform's lines in or
+        # out, the release stands alone.
+        text = re.sub(r'//[^\n]*', '', read(STACKE))
+        release = 'MCGImageRelease(t_initial_image);\n\t\t\n\t\t'
+        self.assertEqual(text.count(release), 1)
+        before = [line.strip() for line in text[:text.index(release)].splitlines()
+                  if line.strip() and not line.strip().startswith('#')]
+        self.assertTrue(before[-1].endswith((';', '}')), before[-3:])
+
+
 if __name__ == '__main__':
     unittest.main()

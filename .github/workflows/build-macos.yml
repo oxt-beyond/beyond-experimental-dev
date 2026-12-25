@@ -1535,10 +1535,12 @@ jobs:
       # (tools/ci/visual_effect_check.py). Each effect must show pictures
       # between the two cards: on 0.2.7 with macOS 15 (the forum's report
       # of 2026-11-19) every frame was drawn as the card already was, and
-      # the card just changed (engine/src/desktop-stack.cpp)
+      # the card just changed (engine/src/desktop-stack.cpp). And none may
+      # keep its pictures of the window in memory, as each Core Image effect
+      # did (engine/src/stacke.cpp)
       - name: Visual effect check
         if: ${{ !cancelled() }}
-        timeout-minutes: 8
+        timeout-minutes: 10
         run: |
           python3 tools/ci/visual_effect_check.py --app "$APP" --out "$LOGS/visual-effects"
 

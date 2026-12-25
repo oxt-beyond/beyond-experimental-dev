@@ -50,10 +50,18 @@ halves). An effect plays when, from its start to just after its end:
     (the forum's report on 0.2.8-dp.3, 2026-11-28: "visual effect push"
     went up and down).
 
+An effect goes between two pictures of the window, and must free both when
+it is over. So the script then plays rounds of quick effects, a Core Image
+one and one of the engine's own, and writes the engine's memory after each
+round: when most rounds add half the size of one picture per effect or
+more, the effect keeps them. Until 2026-12-25 each Core Image effect kept
+the picture it started from (engine/src/stacke.cpp, MCStack::effectrect).
+
 Each effect's pictures are printed in a line (F, B, T and the seconds
 since its start) and one from its middle into the log as
 tools/ci/print_images.py reads it. Exit status 0 when every effect
-played, 1 when one did not, 2 when the check itself could not run (the
+played and none kept its pictures, 1 when one did not play or kept them,
+or the memory could not be read, 2 when the check itself could not run (the
 engine did not start the effects, the window was never seen). With
 --report-only, a fault found is reported and the exit status is 0 (a
 release's run, whose fault is known). Only the Python 3 standard library
@@ -63,7 +71,9 @@ is used.
 import argparse
 import base64
 import os
+import re
 import shutil
+import statistics
 import struct
 import subprocess
 import sys
@@ -91,6 +101,13 @@ SIDES = ('left', 'right', 'up', 'down')
 # The effects that go one way, and the way they go given none on a Mac
 ONE_WAY = ('wipe', 'push', 'reveal', 'scroll')
 NO_DIRECTION = 'left'
+
+# How much of a picture of the window, for each effect of a round, the
+# engine's memory must grow by for the effect to keep its pictures. One that
+# does adds a whole picture (four on a Retina screen); one that does not
+# adds what macOS keeps for itself, less in each round
+KEPT = 0.5
+MEGABYTE = 1024.0 * 1024.0
 
 
 def log(text=''):
@@ -271,6 +288,47 @@ def judge_effect(states):
     return 'played', '%d of %d pictures between the two cards' % (states.count(BETWEEN), len(states))
 
 
+# ----------------------------------------------------------------- memory
+
+def parse_memory(text):
+    """The bytes of top's MEM ("128M", "1.2G+") or of ps's RSS with its
+    unit ("131072K"); None for anything else."""
+    found = re.match(r'(\d+(?:\.\d+)?)([BKMG])[+-]?$', text)
+    if not found:
+        return None
+    return float(found.group(1)) * {'B': 1, 'K': 1024, 'M': 1024 ** 2, 'G': 1024 ** 3}[found.group(2)]
+
+
+def read_memory(marks):
+    """[(effect, bytes of its pictures in a round, [bytes the engine had at
+    the start and after each round])] from the MEMORY lines of marks.txt.
+    ps's figures leave out what macOS has compressed, so they count only
+    where one of top's could not be read."""
+    effects = []
+    for fields in marks:
+        if fields[0] != 'MEMORY' or len(fields) < 6:
+            continue
+        if not effects or effects[-1][0] != fields[1]:
+            effects.append((fields[1], int(fields[2]) * int(fields[3]) * 4, [], []))
+        effects[-1][2].append(parse_memory(fields[4]))
+        effects[-1][3].append(parse_memory(fields[5]))
+    return [(name, pictures, [u for u in (ps if None in top else top) if u is not None])
+            for name, pictures, top, ps in effects]
+
+
+def judge_memory(pictures, used):
+    """Whether an effect freed its pictures, from the bytes of those of a
+    round and what the engine had at the start and after each round:
+    ('freed', 'kept' or 'not measured', why). The middle one of the rounds'
+    growths counts: something else may take or give back memory in one."""
+    if len(used) < 4 or pictures <= 0:
+        return 'not measured', '%d of the 4 or more readings it takes' % len(used)
+    growth = statistics.median(after - before for before, after in zip(used, used[1:]))
+    return ('kept' if growth >= KEPT * pictures else 'freed',
+            'a round added %.1f MB, and its effects start from %.1f MB of pictures'
+            % (growth / MEGABYTE, pictures / MEGABYTE))
+
+
 # ------------------------------------------------------------------ marks
 
 def read_marks(path):
@@ -438,12 +496,13 @@ def run(args, capture=screencapture):
 
     log('Engine: %s' % status)
     log('--- marks.txt')
-    for fields in read_marks(marks_path):
+    marks = read_marks(marks_path)
+    for fields in marks:
         log('\t'.join(fields))
     log('--- the engine\'s output (first 3000 bytes)')
     with open(os.path.join(out, 'engine-output.txt'), 'rb') as f:
         log(f.read(3000).decode('utf-8', 'replace'))
-    return report(effects, done, out, args.report_only)
+    return report(effects, done, out, args.report_only, read_memory(marks))
 
 
 def judge_pictures(effect):
@@ -466,8 +525,9 @@ def judge_pictures(effect):
     effect.pictures = judged
 
 
-def report(effects, done, out, report_only=False):
-    """Prints each effect's pictures and verdict: the exit status."""
+def report(effects, done, out, report_only=False, memory=()):
+    """Prints each effect's pictures and verdict, and whether the effects
+    freed them: the exit status."""
     for effect in effects:
         judge_pictures(effect)
     log('--- the effects (F the card it comes from, B between the two, T the card it goes to,'
@@ -498,17 +558,29 @@ def report(effects, done, out, report_only=False):
     if all(v == 'unseen' for v in verdicts):
         log('::error::the visual effect check never saw the window')
         return 2
+    faults = []
     failed = [e.name for e, v in zip(effects, verdicts) if v != 'played']
     if not done:
         failed.append('(the script did not finish)')
     if failed:
-        text = 'visual effects that did not play as they should: %s' % ', '.join(failed)
-        if report_only:
-            log('::warning::%s' % text)
-            return 0
-        log('::error::%s' % text)
-        return 1
-    log('Every effect played.')
+        faults.append('visual effects that did not play as they should: %s' % ', '.join(failed))
+    log('--- the memory of the engine, at the start and after each round of quick effects')
+    kept, unknown = [], []
+    for name, pictures, used in memory:
+        verdict, why = judge_memory(pictures, used)
+        log('%-22s %-12s %s' % (name, verdict, why))
+        log('    %s' % (' '.join('%.0fM' % (u / MEGABYTE) for u in used) or '(no readings)'))
+        if verdict != 'freed':
+            (kept if verdict == 'kept' else unknown).append(name)
+    if kept:
+        faults.append('visual effects that keep their pictures of the window in memory: %s' % ', '.join(kept))
+    if done and (unknown or not memory):
+        faults.append('the memory of these visual effects could not be read: %s' % (', '.join(unknown) or 'all'))
+    for text in faults:
+        log('::%s::%s' % ('warning' if report_only else 'error', text))
+    if faults:
+        return 0 if report_only else 1
+    log('Every effect played, and freed its pictures.')
     return 0
 
 

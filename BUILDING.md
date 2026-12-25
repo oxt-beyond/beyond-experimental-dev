@@ -3581,7 +3581,7 @@ finished from the first to the second with
 CI checks passed (the same commits, never a forced push), and every
 published release and nightly with its tag, notes and files. It switches off
 the public repository's workflows, all but the web pages', so nothing is
-built twice.
+built twice, and starts the web pages' when it has copied a release.
 Workflows that need a released build download it from the public
 repository, which has every release; the development repository has only
 those made since it began.

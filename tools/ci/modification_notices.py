@@ -60,6 +60,7 @@ Python 3 standard library is used.
 """
 
 import argparse
+import difflib
 import os
 import re
 import subprocess
@@ -157,6 +158,21 @@ def tree(repo, rev):
     return out
 
 
+LICENCE = re.compile(r'/\*(?:(?!\*/).)*?GNU General Public License.*?\*/', re.S)
+
+
+def same_beyond_licence(repo, old, new):
+    """Whether two files ("revision:path") are alike in more than the licence
+    they both begin with. To git a short file is mostly that text, so when
+    LiveCode's own short files are deleted it pairs them with files that have
+    nothing else in common with them."""
+    lines = []
+    for name in (old, new):
+        text = LICENCE.sub('', git(repo, 'show', name), count=1)
+        lines.append([l.strip() for l in text.splitlines() if l.strip()])
+    return difflib.SequenceMatcher(None, *lines, autojunk=False).ratio() >= 0.5
+
+
 def renames(repo, upstream, ide_base):
     """{path now: path in the start tree} for files renamed since then."""
     out = {}
@@ -166,8 +182,12 @@ def renames(repo, upstream, ide_base):
         parts = text.split('\0')
         i = 0
         while i + 2 < len(parts):
-            if parts[i].startswith('R'):
-                out.setdefault(parts[i + 2], parts[i + 1])
+            old, new = parts[i + 1], parts[i + 2]
+            if parts[i].startswith('R') and (
+                    parts[i] == 'R100' or not path_in_scope(new)
+                    or same_beyond_licence(repo, base + ':' + old,
+                                           'HEAD:' + new)):
+                out.setdefault(new, old)
             i += 3
     return out
 

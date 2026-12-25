@@ -262,10 +262,10 @@ def summary(text):
 # --- the run ----------------------------------------------------------------
 
 def run(repo, dry_run=False):
-    if repo.lower() == publish_public.PUBLIC.lower():
+    source = publish_public.source_of(repo)
+    if source != repo:
         summary('%s is only published to: a merge made there would stop the publishing. Run this '
-                'from a checkout of %s, with --repo %s.'
-                % (publish_public.PUBLIC, publish_public.SOURCE, publish_public.SOURCE))
+                'from a checkout of %s, with --repo %s.' % (repo, source, source))
         return 2
     git('fetch', '--no-tags', UPSTREAM_URL, '+refs/heads/main:' + UPSTREAM_REF)
     git('fetch', '--no-tags', 'origin', '+refs/heads/%s:refs/remotes/origin/%s' % (BASE_BRANCH, BASE_BRANCH))

@@ -560,6 +560,21 @@ jobs:
             --engine-cache "$RUNNER_TEMP/engine" --work "$RUNNER_TEMP/web-check/nova-rescue" \
             --shots "$RUNNER_TEMP/web-check/nova-rescue/shots" --browser "$BROWSER"
 
+      # The files of the pinned xTalk Suite that Wobble Forts' and Ember
+      # Bricks' extensions are built from: 109, 103 MB, from GitHub's file
+      # server, which has refused some for over an hour at a time (HTTP 503,
+      # 2026-12-25; four tries at each were not enough). The first run at a
+      # pin starts from what the packages' builds have cached and keeps all
+      # of Linux' for the next; each file's SHA-256 is checked before it is
+      # used (tools/oxt/xtalk_extensions.py)
+      - name: Restore cached xTalk extension files
+        if: matrix.browser != 'firefox'
+        uses: actions/cache@v6
+        with:
+          path: prebuilt/fetched-assets/xtalk
+          key: oxt-xtalk-extensions-linux-x86_64-${{ hashFiles('tools/oxt/xtalk-extensions.json') }}
+          restore-keys: oxt-xtalk-extensions-${{ hashFiles('tools/oxt/xtalk-extensions.json') }}
+
       # Wobble Forts (tools/web-player/stacks), the physics game made for
       # phones, played on emulated phones: How to play, the map, a pull and
       # a shot, the frame rate, Pause, a fort cleared and its stars, the

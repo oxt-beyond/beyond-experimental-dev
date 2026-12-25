@@ -160,6 +160,29 @@ class ModificationNotices(unittest.TestCase):
         self.assertEqual(files['engine/src/renamed.cpp'],
                          'engine/src/moved.cpp')
 
+    def test_a_licence_in_common_is_no_rename(self):
+        # Deleting a short file of LiveCode's, git pairs it with a short new
+        # one: nearly all of both is the licence. That is no rename; one with
+        # its code in common still is.
+        licence = '/* Copyright\n\n' + ''.join(
+            'line %d of the licence\n' % n for n in range(12)) \
+            + 'the GNU General Public License.  */\n\n'
+        self.write({'engine/src/old.h': licence + '#include "old.h"\n',
+                    'engine/src/kept.h': licence + ''.join(
+                        'int k%d;\n' % n for n in range(8))})
+        self.upstream = self.commit('LiveCode', 'more', '2021-07-26')
+        run(self.dir, 'git', 'rm', '-q', 'engine/src/old.h')
+        run(self.dir, 'git', 'mv', 'engine/src/kept.h', 'engine/src/there.h')
+        self.append('engine/src/there.h', 'int more;\n')
+        self.write({'engine/src/ours.h': licence + 'void ours(void);\n'})
+        self.commit('Claude', 'ours', '2026-10-01')
+        paired = mn.git(self.dir, 'diff', '-M', '--name-status',
+                        self.upstream, 'HEAD')
+        self.assertRegex(paired, r'R\d+\s+engine/src/old\.h\s+engine/src/ours\.h')
+        self.assertEqual(
+            mn.changed_files(self.dir, self.upstream, self.ide_base),
+            [('engine/src/there.h', 'engine/src/kept.h')])
+
     def test_credits(self):
         self.change_everything()
         self.assertEqual(

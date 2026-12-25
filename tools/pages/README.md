@@ -237,7 +237,9 @@ published (its last job, "Web pages"), and it runs by
 hand (Actions > Web pages > Run workflow, with a release's tag or none for
 the newest). A release that has no web IDE zip takes the web IDE from a Web IDE
 run's artifact instead (the input `ide-run`, or main's newest run); the
-header of the workflow says how.
+header of the workflow says how. The site is the public repository's and
+the builds run in the development one, so both inputs are ids of runs there
+(see [The development and the public repository](../../BUILDING.md#the-development-and-the-public-repository)).
 
 A build that is not released yet, such as a release dry run's, goes on
 the site by hand with the input `build-run` (that run's id): both zips are

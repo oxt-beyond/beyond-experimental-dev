@@ -142,9 +142,13 @@ TAG = 'nightly'
 DRAFT_PREFIX = 'nightly-'
 # where a reader finds the nightly whatever its tag
 NIGHTLY_PAGE = '%s/%s/releases?q=nightly&expanded=true'
-# Where a repository's nightlies are read, when it is not there
-# (publish_public.py copies them, with their notes as they are)
-READ_IN = {'oxt-beyond/beyond-experimental-dev': 'SethMorrowSoftware/beyond-experimental'}
+# Each development repository and the public one its work is copied to
+# (publish_public.py): a nightly's notes are copied as they are, so they
+# are written for the repository they are read in
+READ_IN = {
+    'oxt-beyond/openxtalk-beyond-dev': 'SethMorrowSoftware/OpenXTalk-Beyond',
+    'oxt-beyond/beyond-experimental-dev': 'SethMorrowSoftware/beyond-experimental',
+}
 BRANCH = 'main'
 # The line of a draft's or the nightly's notes that says which commit it is
 MARK = re.compile(r'<!-- nightly: commit=([0-9a-f]{40}) cutoff=(\S+) -->')
