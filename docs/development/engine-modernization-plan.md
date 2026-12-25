@@ -33,9 +33,10 @@ describes the steps; it does not start them.
 | Code that no engine runs | About 14,000 lines and 14 global variables fewer: section 2.2 | Done (oxt-beyond/beyond-experimental-dev#6) |
 | The Windows compiler | The engine, its externals and the libraries in them are built with Visual Studio 2022's compiler (v143), which Microsoft supports until 2032, in place of 2017's: section 2.3 | Done (oxt-beyond/beyond-experimental-dev#16) |
 | Linux with GTK 3 | A second build of the engine beside the GTK 2 one, which stays the default; both go through the same checks, and a script gets the same from both: section 2.4 | Built and checked every night ([#16](https://github.com/oxt-beyond/beyond-experimental-dev/pull/16) of the development repository); not released |
+| C++17 | The engine, its externals and the libraries in them are compiled as C++17 on every platform, as libFoundation was; scripts get the same: section 2.6 | Done ([#20](https://github.com/oxt-beyond/beyond-experimental-dev/pull/20) of the development repository) |
 | **Global variables that one file uses** | **The next step: they move into that file, and Phase 4 begins: section 2.2** | Not started |
 
-Sections 2.2 to 2.4 are steps of their own beside these. Phases 0 and 1 of the
+Sections 2.2 to 2.4 and 2.6 are steps of their own beside these. Phases 0 and 1 of the
 work programme (section 6) are nearly done, Phase 2 has all of its pieces but
 diagnostics and Phase 3 its first three, and nothing of Phases 4 to 6 has begun.
 
@@ -111,7 +112,7 @@ compiler of Visual Studio 2017 (v141), which Microsoft stops supporting on
 [13 April 2027](https://learn.microsoft.com/en-us/lifecycle/faq/visual-c-faq). They
 are built with Visual Studio 2022's (v143) now, supported until 13 January 2032,
 which CEF's part of the build used already. What they call of Windows is still all
-in Windows 7, and the engine's C++ standard is what it was (Phase 7).
+in Windows 7. C++17 came after it, as a step of its own (section 2.6).
 
 What scripts could notice was compared in a build of `main` and one with the new
 compiler, 64-bit and 32-bit:
@@ -292,7 +293,59 @@ Fixed are:
 **Left as they were:** `the long system date` keeps the English order on Linux, and
 `the system time` follows the format that the user has set on Windows.
 
-### 2.6 Dates outside the project
+### 2.6 C++17
+
+The engine, its externals, its tools and the libraries in the repository are compiled
+as C++17, on every platform
+([#20](https://github.com/oxt-beyond/beyond-experimental-dev/pull/20) of the
+development repository). They were C++11 on macOS, Linux, Android and the web, and
+C++14 on Windows, which is what Visual Studio takes when it is not told. CEF's part
+of the build stays C++20, as CEF asks. Each platform's settings (`config/`) name the
+standard once, and `test_cxx_standard.py` reads what every project gets of it, in
+every configuration.
+
+No line of the engine had to change for the compilers to take it. But a newer
+standard also changes what some lines do, without a word from the compiler, and that
+is what was looked for:
+
+* **The order in which a line is worked out.** Since C++17 the right side of an
+  assignment comes before the left, and what a call is made on before what it is
+  given; until then that was the compiler's choice. What each compiler makes of every
+  source was compared in both standards: Clang (macOS, Android and the web) already
+  worked in that order, in all of 149,000 functions; GCC (Linux) in 119,000 functions
+  and Visual C++ in 123,000, for 64-bit and for 32-bit, did some lines the other way
+  round. Each of those was read, and in none does one side change what the other one
+  uses.
+* **Libraries that stay in memory.** GCC marks a class's shared data in a C++17
+  library so that the system never lets go of the library: a database driver was
+  still there after its last connection was closed. `-fno-gnu-unique` keeps that as
+  it was, and `test_libraries_unload.py` holds it.
+* **Another function of the same name.** With Visual C++, C++17's own headers bring
+  the `float` versions of functions such as `floor` and `sqrt` along, which eight
+  lines of the drawing code now use. What those lines work out is the same.
+* **The last digit of a number.** An ARM processor can multiply and add in one step,
+  which rounds once instead of twice, and 32-bit Linux calculates with more digits
+  than a number keeps. Where that happens is up to the compiler, so the instructions
+  that calculate were compared too, in 60,000 functions for each of the two. The
+  engine's are the same in both standards.
+
+What scripts could notice was compared in builds that differ in nothing but the
+standard:
+
+| What | Linux | Windows |
+| --- | --- | --- |
+| The engine tests, and the 388 tests of 2012 | The same results | Not compared yet |
+| Old stacks | The same objects, properties and scripts in 247 stack files | Not compared yet |
+| Drawing | Every pixel and every measurement the same | Not compared yet |
+| Numbers, at their limits | 29,750 results the same, to the last digit | Not compared yet |
+| 368,000 lines of script, right and wrong ones, compiled | The same errors | Not compared yet |
+| 94,700 values of the wrong kind, for properties, functions and commands | The same answers | Not compared yet |
+| How deep handlers can call each other | The same in all 25 ways | Not compared yet |
+| Externals and database drivers of the first OXT-Beyond, and those of either build in the other | Load and work the same | Not compared yet |
+| Standalones, made by either engine from either runtime | Work | Not compared yet |
+| Speed | The same, or a little faster | Not compared yet |
+
+### 2.7 Dates outside the project
 
 | What | When | What it means here |
 | --- | --- | --- |
@@ -479,11 +532,11 @@ After the earlier seams are proven, as several programmes:
 ### Phase 7: build system and compilers
 
 * **Done:** gyp runs on Python 3, and `gyp_compare.py` proves that a change to it
-  changes no project. CEF's code is built as C++20 and libFoundation as C++17;
-  the engine is C++11 on macOS, Linux, Android and the web, and what Visual Studio
-  takes for granted (C++14) on Windows. The Windows compiler is Visual Studio 2022's
-  (section 2.3).
-* **Next:** C++17 for all of the engine, one platform at a time.
+  changes no project. The Windows compiler is Visual Studio 2022's (section 2.3).
+  The engine and its libraries are C++17 on every platform (section 2.6), and CEF's
+  code is C++20.
+* **Not now:** C++20 for the engine. The compiler of the oldest Linux that it is
+  built on, GCC 9, has only a part of it.
 * **Last, if ever:** another build system than gyp. That is a way of delivering, not
   a cleanup of the engine, and never goes with a change of behavior.
 
@@ -593,7 +646,7 @@ Answered since the plan was written:
 Still open:
 
 1. When GTK 3 becomes Linux's default (section 2.4).
-2. What happens to the Intel Mac tests after autumn 2027 (section 2.6).
+2. What happens to the Intel Mac tests after autumn 2027 (section 2.7).
 3. Whether more than one engine in a process is a goal. Phase 4 does not need it.
 
 ## Appendix: the numbers again
