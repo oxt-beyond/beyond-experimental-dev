@@ -36,10 +36,10 @@ local sMoreHand, sMoreDone, sMoreFile, sMoreTimer, sMoreClose, sMoreWant, sMoreV
 -- makes the one it wants anew: some steps change them, and a stack that was
 -- closed has lost the chosen line of its list. The tour's own is closed,
 -- not hidden: the IDE shows the top stack each time its menu bar gets the
--- keyboard, and that one's empty window was under the menus. The mouse is
--- in the screen's corner, the pointer tool is chosen, a caret stays shown
--- for a minute instead of blinking, and no tooltip opens where the mouse
--- rests
+-- keyboard, and that one's empty window was under the menus. A script editor
+-- that a failed step left open is closed too. The mouse is in the screen's
+-- corner, the pointer tool is chosen, a caret stays shown for a minute
+-- instead of blinking, and no tooltip opens where the mouse rests
 command moreStart pStep
    local tStack
    if not (pStep begins with "more-") then
@@ -49,7 +49,9 @@ command moreStart pStep
       if pStep is "standalone-settings" then get tourSampleStack()
       exit moreStart
    end if
-   moreClose "oxt_ui_tour" & return & kSample & return & kMoreObjects & return & kMoreGrid
+   put tourStackNamed("revNewScriptEditor") into tStack
+   if tStack is not empty then close stack tStack
+   moreClose "oxt_ui_tour" & return & kSample & return & kMoreObjects & return & kMoreGrid & return & kMoreStops
    lock messages
    repeat for each item tStack in (kSample & comma & kMoreObjects & comma & kMoreGrid)
       if there is a stack tStack then delete stack tStack
@@ -287,6 +289,20 @@ command moreClose pStacks
    end repeat
    unlock messages
 end moreClose
+
+-- The IDE's window whose name begins with pName, pMilliseconds after it was
+-- asked for. On a busy computer one has opened later than the tour gives it:
+-- it is waited for, and then has as long again to be complete
+function moreWindow pName, pMilliseconds
+   local tTry, tStack
+   repeat with tTry = 1 to 6
+      tourWait pMilliseconds
+      put tourStackNamed(pName) into tStack
+      if tStack is not empty then exit repeat
+   end repeat
+   if tTry > 1 and tStack is not empty then tourWait pMilliseconds
+   return tStack
+end moreWindow
 
 -- The stacks open now that were not in pBefore, shown, the frontmost first
 function moreOpened pBefore
@@ -741,8 +757,7 @@ end morePicture
 command moreScriptEditor @rSE
    choose pointer tool
    revIDEEditScriptOfObject tourSample("Push")
-   tourWait 1800
-   put tourStackNamed("revNewScriptEditor") into rSE
+   put moreWindow("revNewScriptEditor", 1800) into rSE
    if rSE is empty then throw "no script editor opened:" && tourJoin(the openStacks)
    tourOnScreen rSE
 end moreScriptEditor
@@ -1317,8 +1332,7 @@ command moreInspect pObject, pName
    go stack (revIDEStackOfObject(pObject))
    if word 1 of pObject is not among the items of "stack,card" then revIDESelectObjects pObject
    revIDEInspectObjects pObject
-   tourWait 1200
-   put tourStackNamed("revPropertyInspector") into tPI
+   put moreWindow("revPropertyInspector", 1200) into tPI
    if tPI is empty then throw "no inspector opened for" && pName
    -- (each opens in a place of its own, and the lower it is, the less of a
    -- long section fits on the screen: one place, and its height from there)
@@ -1724,8 +1738,7 @@ on tour_more_se_variables
    put the long id of button "Stops" of card 1 of stack kMoreStops into tButton
    choose browse tool
    revIDEEditScriptOfObject tButton
-   tourWait 1800
-   put tourStackNamed("revNewScriptEditor") into tSE
+   put moreWindow("revNewScriptEditor", 1800) into tSE
    if tSE is empty then throw "no script editor opened"
    tourOnScreen tSE
    moreBreakpoint tSE, 6
@@ -1781,8 +1794,7 @@ on moreVariablesNow pSE, pTries
       repeat for each item tPath in "tCount,tList,long"
          if tPath is "long" then put "tList" & tDelimiter & "long" into tPath
          dispatch "actionDoubleClick" to tPane with tPath
-         tourWait 900
-         put tourStackNamed("revVariableVisualizer") into tStack
+         put moreWindow("revVariableVisualizer", 900) into tStack
          if tStack is empty then throw "no window opened for" && tPath
          if tPath is "tCount" and the cValue of stack tStack is not 12 then throw "the value of tCount is shown as" && quote & the cValue of stack tStack & quote
          moreShotStack tStack, "g17-se-variable-" & tourFileName(tPath)

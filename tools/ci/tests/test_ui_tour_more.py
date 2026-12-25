@@ -34,6 +34,7 @@ the scripts for the Mac's mouse, keyboard and menus compile (macOS).
 
 import base64
 import contextlib
+import ctypes
 import io
 import json
 import os
@@ -235,6 +236,12 @@ class TheScript(unittest.TestCase):
         # (such a script does not compile: test_everyday_tasks.py says why)
         self.assertEqual(everyday.EverydayTasksScript.one_line_ifs_before_else(self.more), [])
 
+    def test_a_window_is_waited_for(self):
+        # (moreWindow): one that opened later than it was looked for, once,
+        # on a busy computer, was a step that failed
+        self.assertIn('\nfunction moreWindow pName, pMilliseconds\n', self.more)
+        self.assertEqual(re.findall(r'(?m)^ *tourWait \d+\n *put tourStackNamed\(.*', self.more), [])
+
     def test_a_menus_item_is_one_of_the_ides(self):
         # the submenus' items, and what is picked in a menu
         menus = read(os.path.join(ROOT, 'ide', 'Toolset', 'palettes', 'menubar', 'revmenubar.livecodescript'))
@@ -297,6 +304,29 @@ class ThePictures(unittest.TestCase):
         # and is found at the screen's own edges
         self.assertEqual(more.largest_part(old, with_boxes((200, 60, 240, 120), (0, 0, 9, 9))), (200, 60, 240, 120))
 
+    def test_the_part_beside_the_mouse(self):
+        old = self.picture(240, 176)
+
+        def beside(x, *boxes):
+            points = [(x, y) for box in boxes for x in range(box[0], box[2]) for y in range(box[1], box[3])]
+            return more.part_beside(old, self.with_pixels(old, points, random.Random(3)), x)
+        item, before = (20, 60, 120, 82), (20, 20, 120, 42)
+        self.assertIsNone(beside(70))
+        # an item that lights up, and one that is lit no more
+        self.assertIsNone(beside(70, item))
+        self.assertIsNone(beside(70, item, before))
+        # its submenu, but for the rows of tiles the item is in: below it,
+        # above it, or on the other side
+        self.assertEqual(beside(70, item, (117, 57, 200, 140)), (117, 96, 200, 140))
+        self.assertEqual(beside(70, item, before, (117, 57, 200, 140)), (117, 96, 200, 140))
+        self.assertEqual(beside(150, (100, 100, 200, 122), (20, 3, 102, 124)), (20, 3, 102, 96))
+        # one no higher than its item cannot be told from it
+        self.assertIsNone(beside(70, item, (117, 58, 200, 84)))
+        # what is on both sides of the mouse is not beside it
+        self.assertIsNone(beside(70, (20, 100, 63, 160), (81, 100, 200, 160)))
+        # and all of a screen of another size is where the mouse is
+        self.assertIsNone(more.part_beside(old, self.picture(80, 40), 40))
+
     def test_a_part_of_it(self):
         picture = self.picture(12, 9)
         width, height, rgba = more.crop(picture, (3, 2, 8, 6))
@@ -342,7 +372,9 @@ class Screen:
     """A made-up system: a screen, a mouse and a keyboard, and a clock that
     goes on by itself only when it is looked at. A press at a point of
     opens shows that box after its delay, and the mouse's coming to a
-    point of inside shows one beside it; Escape closes the last one."""
+    point of inside shows one beside it; Escape closes the last one. The
+    row of a menu the mouse is on is lit, and title, when it is a box, is
+    another colour while anything is open."""
 
     WIDTH, HEIGHT = 320, 200
 
@@ -357,6 +389,8 @@ class Screen:
         self.closes = True
         self.caret = False
         self.ticks = None
+        self.lit = None
+        self.title = None
         self.reached = []
 
     def sleep(self, seconds):
@@ -375,6 +409,12 @@ class Screen:
         for shade, (left, top, right, bottom) in enumerate(self.shown, 1):
             for y in range(top, bottom):
                 rows[y][4 * left:4 * right] = bytes([200 - 9 * shade, y % 251, 90, 255]) * (right - left)
+                if shade == 1 and self.lit is not None and abs(y - self.lit) < 11:
+                    rows[y][4 * left:4 * right] = b'\x1e\x3c\xdc\xff' * (right - left)
+        if self.shown and self.title:
+            left, top, right, bottom = self.title
+            for y in range(top, bottom):
+                rows[y][4 * left:4 * right] = b'\x5a\x5a\x5a\xff' * (right - left)
         self.looks += 1
         if self.caret and self.looks % 2:
             for y in range(150, 164):
@@ -387,6 +427,9 @@ class Screen:
 
     def move(self, x, y):
         self.did.append(('move', x, y))
+        if self.shown:
+            left, top, right, bottom = self.shown[0]
+            self.lit = y if left <= x < right and top <= y < bottom else None
         if (x, y) in self.inside:
             delay, box = self.inside[x, y]
             self.coming.append((self.now + delay, box))
@@ -447,7 +490,31 @@ class TheHand(unittest.TestCase):
         self.assertEqual(said[1:], ['took g01-submenu 20,24,230,160'])
         self.assertEqual(self.picture('g01-submenu')[:2], (242, 168))
         # the mouse comes to the item from beside it, and both are closed
-        self.assertIn(('move', 52, 88), self.screen.did)
+        self.assertEqual(self.screen.did[1:3], [('move', 52, 88), ('move', 60, 90)])
+        self.assertEqual(self.screen.shown, [])
+
+    def test_a_submenu_within_what_the_menu_changed(self):
+        # the title of a window behind changes when the menu opens, as on
+        # Windows, and is wider than the menu and its submenu together
+        self.screen.title = 8, 4, 300, 22
+        said = self.hand.do('look\npress 30,8\nopened 5000\nonto 60,90\ntake g01-submenu\naway\n')
+        self.assertRegex(said[0], r', \(8, 4, 300, 124\)\Z')
+        self.assertEqual(said[1:], ['took g01-submenu 8,4,300,160'])
+        # (it was there, not only the menu)
+        width, height, rgba = self.picture('g01-submenu')
+        at = 4 * (150 * width + 200)
+        self.assertEqual(rgba[at:at + 4], bytes([182, 150, 90, 255]))
+        self.assertEqual(self.screen.shown, [])
+        # and what changed with the menu is none, wherever it is
+        self.screen.inside.clear()
+        for self.screen.title in (8, 4, 300, 22), (140, 130, 300, 190):
+            said = self.hand.do('look\npress 30,8\nopened 5000\nonto 60,90\ntake g02-submenu\naway\n')
+            self.assertEqual(said[-1], 'failed onto 60,90: no submenu opened beside the item in 4 s')
+
+    def test_a_submenu_as_high_as_its_item(self):
+        self.screen.inside[60, 90] = 0.5, (118, 80, 230, 100)
+        said = self.hand.do('look\npress 30,8\nopened 5000\nonto 60,90\ntake g01-submenu\naway\n')
+        self.assertEqual(said[1:], ['took g01-submenu 20,24,230,124'])
         self.assertEqual(self.screen.shown, [])
 
     def test_a_submenu_much_larger_than_its_menu(self):
@@ -464,6 +531,12 @@ class TheHand(unittest.TestCase):
         self.assertEqual(said[-1], 'failed onto 60,90: no submenu opened beside the item in 4 s')
         self.assertEqual(os.listdir(self.shots), [])
         self.assertEqual(self.screen.shown, [])
+
+    def test_a_clock_that_ticks_is_no_submenu(self):
+        self.screen.ticks = 240, 0, 310, 18
+        self.screen.inside.clear()
+        said = self.hand.do('look\npress 30,8\nopened 5000\nonto 60,90\ntake g01-submenu\naway\n')
+        self.assertEqual(said[-1], 'failed onto 60,90: no submenu opened beside the item in 4 s')
 
     def test_nothing_opens(self):
         said = self.hand.do('look\npress 99,99\nopened 5000\ntake g01-menu\naway\n')
@@ -630,10 +703,25 @@ class Session(unittest.TestCase):
         self.assertEqual(read(os.path.join(self.out, 'tour.txt')), 'STARTED\nDONE\n')
 
 
+class Others(more.System):
+    """A made-up system on which other programs have windows open."""
+
+    def __init__(self, did):
+        self.did = did
+
+    def clear(self):
+        self.did.append('clear')
+        return ['A console', '']
+
+    def restore(self):
+        self.did.append('restore')
+
+
 class TheRun(unittest.TestCase):
     """The sessions of the IDE, with a made-up tour in their place."""
 
     def setUp(self):
+        self.did = []
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.out = os.path.join(folder.name, 'light')
@@ -649,6 +737,7 @@ class TheRun(unittest.TestCase):
         sessions, measured = iter(sessions), iter(self.measured)
 
         def tour(argv):
+            self.did.append('session')
             args = dict(zip(argv[::2], argv[1::2]))
             self.ran.append(args)
             os.makedirs(os.path.join(args['--out'], 'shots'))
@@ -668,6 +757,7 @@ class TheRun(unittest.TestCase):
         printed = ui_tour.print_image
         said = io.StringIO()
         with mock.patch.object(ui_tour, 'main', tour), contextlib.redirect_stdout(said), \
+                mock.patch.object(more, 'this_system', lambda: Others(self.did)), \
                 mock.patch.dict(os.environ, {'GITHUB_ACTIONS': 'true' if self.in_a_workflow else ''}):
             status = more.main(['--install', 'an-ide', '--out', self.out, '--only', ','.join(self.names)] + list(args))
         self.assertIs(ui_tour.print_image, printed)
@@ -687,6 +777,19 @@ class TheRun(unittest.TestCase):
         self.assertEqual(read(ran['--script']), more.compose(read(ui_tour.SCRIPT), read(more.STEPS)))
         # and the pictures are not in what it prints, which has the lines
         self.assertNotIn('IMAGE ', said)
+
+    def test_the_other_programs_windows_are_out_of_the_way(self):
+        # before the first session and until after the last, however it ends
+        self.run_with([['STARTED', 'STEP {0} ok'], ['STARTED', 'STEP {2} ok', 'STEP {3} ok', 'DONE']])
+        self.assertEqual(self.did, ['clear', 'session', 'session', 'restore'])
+        self.did.clear()
+        with self.assertRaises(StopIteration):  # (there is no second session's)
+            self.run_with([['STARTED', 'STEP {0} ok']])
+        self.assertEqual(self.did, ['clear', 'session', 'session', 'restore'])
+        self.did.clear()
+        _, said, _ = self.run_with([['STARTED', 'DONE']])
+        self.assertIn('Minimized while the IDE runs: A console\nMinimized while the IDE runs: (a window with no title)\n',
+                      said)
 
     def test_a_workflows_log_has_the_pictures(self):
         self.in_a_workflow = True
@@ -851,6 +954,44 @@ class Linux(unittest.TestCase):
         self.assertEqual(self.ran[-1][0], ['xdotool', 'mousemove', '1428', '888', 'click', '1'])
 
 
+class WindowsOut(unittest.TestCase):
+    """user32, made up: which windows are out of the IDE's way."""
+
+    def test_the_programs_windows_are_minimized_and_come_back(self):
+        windows = [(11, 0x14EF0000, 'C:\\agent'),        # a console
+                   (12, 0x04CF0000, 'hidden'),
+                   (13, 0x34CF0000, 'minimized before'),
+                   (14, 0x96000000 - 2 ** 32, ''),         # the taskbar
+                   (15, 0x17CF0000, 'An editor'),
+                   (16, 0x14CF0000, 'A program with more rights'),
+                   (17, 0x94C80000 - 2 ** 32, 'a dialog, which has no such button'),
+                   (18, 0x96000000 - 2 ** 32, 'Program Manager')]
+        told = []
+        user32 = mock.MagicMock()
+        user32.EnumWindows = mock.Mock(side_effect=lambda each, extra: [each(x[0], extra) for x in windows])
+        user32.GetWindowLongW = mock.Mock(side_effect=lambda window, which: {
+            (x[0], -16): x[1] for x in windows}[window, which])
+        user32.GetWindowTextW = mock.Mock(side_effect=lambda window, into, size: setattr(
+            into, 'value', {x[0]: x[2] for x in windows}[window][:size - 1]))
+        user32.ShowWindowAsync = mock.Mock(side_effect=lambda *x: told.append(x) or int(x[0] != 16))
+        with mock.patch.object(more.ctypes, 'WinDLL', lambda name, **kw: user32, create=True), \
+                mock.patch.object(more.ctypes, 'WINFUNCTYPE', more.ctypes.CFUNCTYPE, create=True):
+            system = more.WindowsSystem()
+            self.assertEqual(system.windows(), [(11, 'C:\\agent'), (15, 'An editor'), (16, 'A program with more rights')])
+            self.assertEqual(system.clear(), ['C:\\agent', 'An editor'])
+            self.assertEqual(told, [(11, 7), (15, 7), (16, 7)])
+            # the one that was in front comes last, and once
+            told.clear()
+            system.restore()
+            system.restore()
+            self.assertEqual(told, [(15, 9), (11, 9)])
+
+    def test_the_other_systems_have_nothing_in_the_way(self):
+        for system in more.LinuxSystem(), more.MacSystem():
+            self.assertEqual(system.clear(), [])
+            system.restore()
+
+
 class MacLook(unittest.TestCase):
     """screencapture, made up: how the screen's picture is read."""
 
@@ -998,6 +1139,40 @@ class Windows(unittest.TestCase):
     def test_a_window_that_is_no_dialog_is_left_alone(self):
         # (the desktop's own, which is under every point)
         more.WindowsSystem().reach(2, (0, 0, 2, 2), (1024, 768))
+
+    def test_a_window_is_minimized_and_comes_back(self):
+        # one of its own: whose computer this is keeps theirs as they are
+        from ctypes import wintypes as w
+        user32 = ctypes.WinDLL('user32')
+        user32.CreateWindowExW.argtypes = [w.DWORD, w.LPCWSTR, w.LPCWSTR, w.DWORD] + [ctypes.c_int] * 4 + [
+            w.HWND, w.HMENU, w.HINSTANCE, w.LPVOID]
+        user32.CreateWindowExW.restype = w.HWND
+        user32.DestroyWindow.argtypes = user32.IsIconic.argtypes = [w.HWND]
+        user32.PeekMessageW.argtypes = [ctypes.POINTER(w.MSG), w.HWND, w.UINT, w.UINT, w.UINT]
+        user32.DispatchMessageW.argtypes = [ctypes.POINTER(w.MSG)]
+        # (WS_OVERLAPPEDWINDOW and WS_VISIBLE)
+        window = user32.CreateWindowExW(0, 'STATIC', 'A window of a test', 0x10CF0000, 20, 20, 300, 200,
+                                        None, None, None, None)
+        self.assertTrue(window)
+        self.addCleanup(user32.DestroyWindow, window)
+
+        def iconic(expected):
+            message, until = w.MSG(), time.monotonic() + 10
+            while bool(user32.IsIconic(window)) != expected and time.monotonic() < until:
+                while user32.PeekMessageW(ctypes.byref(message), None, 0, 0, 1):
+                    user32.DispatchMessageW(ctypes.byref(message))
+                time.sleep(0.02)
+            return bool(user32.IsIconic(window))
+        system = more.WindowsSystem()
+        its = window, 'A window of a test'
+        self.assertIn(its, system.windows())
+        with mock.patch.object(system, 'windows', lambda: [its]):
+            self.assertEqual(system.clear(), [its[1]])
+        self.assertTrue(iconic(True))
+        self.assertNotIn(its, system.windows())
+        system.restore()
+        self.assertFalse(iconic(False))
+        self.assertIn(its, system.windows())
 
 
 @unittest.skipUnless(sys.platform == 'darwin', 'macOS only')

@@ -48,6 +48,10 @@ failed, not a picture of nothing.
   Windows  user32 and gdi32
   macOS    CGEvent and System Events (osascript), and screencapture
 
+On Windows the other programs' windows are minimized while it runs. One of
+them comes in front of the IDE's when the IDE is not the program in use, and
+the system then lets no window of the IDE's in front of it again.
+
 A step that stops the script for good (a dialog nothing closes, a crash)
 fails alone: the IDE is started again for the steps after it.
 
@@ -190,14 +194,10 @@ def changed_tiles(old, new):
     return found
 
 
-def largest_part(old, new):
-    """The box round what opened between two pictures of the screen: the
-    largest part of it that is not the same. What changed elsewhere, such
-    as the system's clock or a button that lit up, is not of it. Tiles with
-    no more than one between them are of one part."""
-    left, best = changed_tiles(old, new), set()
-    if not left or old[:2] != new[:2]:
-        return changed(old, new)
+def largest(tiles):
+    """The most of the tiles that are together: those with no more than one
+    between them are."""
+    left, best = set(tiles), set()
     while left:
         edge = [min(left)]
         left.remove(edge[0])
@@ -210,10 +210,40 @@ def largest_part(old, new):
             edge.extend(near)
         if len(part) > len(best):
             best = part
-    xs, ys = [x for x, y in best], [y for x, y in best]
+    return best
+
+
+def round_what_changed(old, new, tiles):
+    """The box round the pixels that are not the same in the tiles, which
+    are some of changed_tiles(old, new)."""
+    xs, ys = [x for x, y in tiles], [y for x, y in tiles]
     box = min(xs), min(ys), max(xs) + TILE, max(ys) + TILE
     inside = changed(crop(old, box), crop(new, box))
     return box[0] + inside[0], box[1] + inside[1], box[0] + inside[2], box[1] + inside[3]
+
+
+def largest_part(old, new):
+    """The box round what opened between two pictures of the screen: the
+    largest part of it that is not the same. What changed elsewhere, such
+    as the system's clock or a button that lit up, is not of it."""
+    tiles = changed_tiles(old, new)
+    if not tiles or old[:2] != new[:2]:
+        return changed(old, new)
+    return round_what_changed(old, new, largest(tiles))
+
+
+def part_beside(old, new, x):
+    """The box round the largest part that changed wholly on one side of x,
+    where the mouse is on an item of a menu, or None: the item's submenu,
+    when it has opened. An item that lights up, or that is lit no more,
+    changes where the mouse is as well, so rows that do are not looked at
+    (and what is left of a submenu that is as high as its item is None)."""
+    tiles, column = changed_tiles(old, new), x - x % TILE
+    lit = {top for left, top in tiles if left == column}
+    part = largest(tile for tile in tiles if tile[1] not in lit)
+    if not part or min(part)[0] < column < max(part)[0]:
+        return None
+    return round_what_changed(old, new, part)
 
 
 def crop(picture, box):
@@ -282,7 +312,19 @@ def read_bmp(data):
 # The systems: the mouse, the keyboard and the screen of each. A point is
 # in the units of the system's mouse
 
-class LinuxSystem:
+class System:
+    """What not every system needs."""
+
+    def clear(self):
+        """The other programs' windows out of the way, before the IDE is
+        started; their titles."""
+        return []
+
+    def restore(self):
+        """The windows clear() had out of the way as they were."""
+
+
+class LinuxSystem(System):
     """X11, by xdotool and ImageMagick's import: under xvfb-run too, whose
     display the script's file names (display), since this program is
     outside it."""
@@ -360,7 +402,7 @@ WIN_KEYS = {'Escape': (0x1B, 0), 'Return': (0x0D, 0), 'Left': (0x25, 1), 'Up': (
             'Down': (0x28, 1)}
 
 
-class WindowsSystem:
+class WindowsSystem(System):
     """user32's mouse and keyboard, and gdi32's copy of the screen."""
 
     def __init__(self):
@@ -380,6 +422,11 @@ class WindowsSystem:
         user32.GetAncestor.argtypes, user32.GetAncestor.restype = [w.HWND, w.UINT], w.HWND
         user32.GetClassNameW.argtypes = [w.HWND, w.LPWSTR, ctypes.c_int]
         user32.PostMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+        self.each_window = ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+        user32.EnumWindows.argtypes = [self.each_window, w.LPARAM]
+        user32.GetWindowLongW.argtypes, user32.GetWindowLongW.restype = [w.HWND, ctypes.c_int], w.LONG
+        user32.GetWindowTextW.argtypes = [w.HWND, w.LPWSTR, ctypes.c_int]
+        user32.ShowWindowAsync.argtypes = [w.HWND, ctypes.c_int]
         gdi32.CreateCompatibleDC.argtypes, gdi32.CreateCompatibleDC.restype = [w.HDC], w.HDC
         gdi32.CreateDIBSection.argtypes = [w.HDC, ctypes.c_void_p, w.UINT, ctypes.POINTER(ctypes.c_void_p),
                                            w.HANDLE, w.DWORD]
@@ -391,6 +438,37 @@ class WindowsSystem:
         gdi32.DeleteDC.argtypes = [w.HDC]
         # the screen's own pixels, on a screen Windows scales too
         user32.SetProcessDPIAware()
+        self.minimized = []
+
+    def windows(self):
+        """The windows that are open and can be minimized, the one in front
+        first, each with its title: programs' own. (The desktop, the
+        taskbar and what Windows keeps ready cannot.)"""
+        found = []
+
+        def one(window, _):
+            style = self.user32.GetWindowLongW(window, -16)  # (GWL_STYLE)
+            # (WS_VISIBLE and WS_MINIMIZEBOX, not WS_MINIMIZE)
+            if style & 0x30020000 == 0x10020000:
+                title = ctypes.create_unicode_buffer(256)
+                self.user32.GetWindowTextW(window, title, 256)
+                found.append((window, title.value))
+            return True
+        self.user32.EnumWindows(self.each_window(one), 0)
+        return found
+
+    def clear(self):
+        # (SW_SHOWMINNOACTIVE. A program with more rights than this one
+        # keeps its window as it is)
+        done = [x for x in self.windows() if self.user32.ShowWindowAsync(x[0], 7)]
+        self.minimized += [window for window, title in done]
+        return [title for window, title in done]
+
+    def restore(self):
+        # (SW_RESTORE, the one that was in front last)
+        for window in reversed(self.minimized):
+            self.user32.ShowWindowAsync(window, 9)
+        self.minimized = []
 
     def look(self):
         from ctypes import wintypes as w
@@ -512,7 +590,7 @@ MAC_MENUS = """function run(a) {
 }"""
 
 
-class MacSystem:
+class MacSystem(System):
     """CGEvent's mouse and keyboard and System Events' menus, by osascript,
     and screencapture."""
 
@@ -679,26 +757,33 @@ class Hand:
     def act_onto(self, words):
         """onto X,Y: the mouse moved onto an item of the open menu, whose
         submenu then opens beside it"""
-        x, y = self.point(words)
-        self.system.move(x - 8, y - 2)
-        self.sleep(0.05)
-        self.system.move(x, y)
-        self.submenu()
+        self.submenu(*self.point(words))
 
     def act_item(self, words):
         """item PROCESS MENU/ITEM: the Mac, the same by the item's name"""
         process, names = words.split(' ', 1)
-        x, y = self.system.place('item', process, *names.split('/', 1))
+        self.submenu(*self.system.place('item', process, *names.split('/', 1)))
+
+    def submenu(self, x, y):
+        """The mouse onto the item at x,y, until its submenu is open: a
+        part beside the mouse that was not there when the menu was, or, for
+        a submenu no higher than the item, more of the screen changed than
+        by the menu. (That alone would not do: when a menu opens, the title
+        of a window behind it may change as well, and what changed is then
+        as wide as that window, with the submenu within it)"""
+        if self.box is None:
+            raise HandError('no menu was open to go onto an item of')
+        menu, width = self.now, self.box[2] - self.box[0]
+        least = round(60 * self.scale), round(20 * self.scale)
+
+        def enough(box):
+            part = part_beside(menu, self.now, x)
+            return box[2] - box[0] >= width + 40 or part is not None and (
+                part[2] - part[0] >= least[0] and part[3] - part[1] >= least[1])
         self.system.move(x - 8, y - 2)
         self.sleep(0.05)
         self.system.move(x, y)
-        self.submenu()
-
-    def submenu(self):
-        if self.box is None:
-            raise HandError('no menu was open to go onto an item of')
-        width = self.box[2] - self.box[0]
-        if not self.settle(4.0, lambda box: box[2] - box[0] >= width + 40):
+        if not self.settle(4.0, enough):
             raise HandError('no submenu opened beside the item in 4 s')
         self.within = True
 
@@ -797,11 +882,11 @@ class Watcher(threading.Thread):
     seconds (the engine held for good by a dialog, say): the step is
     recorded as failed and the session as done, which ui_tour.py stops on."""
 
-    def __init__(self, out, system=None, quiet=150):
+    def __init__(self, out, system, quiet=150):
         super().__init__(daemon=True)
         self.folder = os.path.join(out, 'hand')
         self.lines = os.path.join(out, 'tour.txt')
-        self.hand = Hand(system or this_system(), os.path.join(out, 'shots'))
+        self.hand = Hand(system, os.path.join(out, 'shots'))
         self.quiet = quiet
         self.stalled = False
         self.ended = threading.Event()
@@ -919,11 +1004,14 @@ def main(argv=None):
     if os.environ.get('GITHUB_ACTIONS') != 'true':
         ui_tour.print_image = lambda name, path: None
     left, session, failed, finished = names, 0, False, False
+    system = this_system()
     try:
+        for title in system.clear():
+            log('Minimized while the IDE runs: %s' % (title or '(a window with no title)'))
         while left:
             session += 1
             part = os.path.join(out, 'session-%d' % session)
-            watcher = Watcher(part)
+            watcher = Watcher(part, system)
             watcher.start()
             try:
                 failed = bool(ui_tour.main(common + ['--only', ','.join(left), '--out', part])) or failed
@@ -943,6 +1031,7 @@ def main(argv=None):
                 finished = not left
     finally:
         ui_tour.print_image = printed
+        system.restore()
     words = ui_tour_words.lines(out)
     log('::group::Words that do not fit, lie over others or can hardly be read (%d)' % len(words))
     for x in words:
