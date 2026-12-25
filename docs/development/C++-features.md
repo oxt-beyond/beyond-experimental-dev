@@ -18,9 +18,25 @@ conservative in order to compile and run on the numerous supported platforms.
 The following is a list of major C++ language features (by C++ standard
 revision) and whether they are permitted in the OXT-Beyond codebase or not. If a
 feature is prohibited, a rationale is provided in order that the reason for
-avoiding the feature is understood. The subsequent section details which
-compilers OXT-Beyond is built with and which C++ language features those
-compilers provide.
+avoiding the feature is understood.
+
+Everything is compiled as C++17, on every platform: the engine, the externals,
+the tools and the libraries in the repository. (The code that includes CEF's
+headers is compiled as C++20, which they need.) These compilers build it, and
+each of them has all of the language features listed here:
+
+| Platform | Compiler | Oldest system |
+| --- | --- | --- |
+| Windows | Visual Studio 2022 (v143) | Windows 10 |
+| macOS | Xcode's clang | macOS 11 |
+| Linux, 64-bit | GCC 9.4 (Ubuntu 20.04) | glibc 2.31 (the server engine 2.28) and libstdc++ of GCC 10 |
+| Linux, 32-bit x86 | GCC 10.2 (Debian 11) | the same |
+| Android | the NDK's clang | Android 5.0 |
+| Web | Emscripten's clang | |
+
+The oldest system is what limits the standard *library*: a function that is in
+the system's copy of it, and not in the header alone, must be in the oldest
+one's.
 
 ## Core language features
 
@@ -119,16 +135,8 @@ C++11 (previously named C++0x then C++1x) was the first major revision to the
 C++ standard. It introduced a large number of new features, both as part of the
 core language and in the standard library.
 
-The limitations in this section generally stem from compiler support issues:
-only those features implemented by all compilers used in the OXT-Beyond build
-process may be used outside platform-specific code. (Use within platform-
-specific code of a feature supported by all compilers for that platform is
-permissible but requires careful consideration before use).
-
-If a feature in this list is not supported but will be permitted once supported,
-no special annotation is used. If it would be prohibited even if it were
-supported, this is specifically called out and a rationale for the prohibition
-is supplied.
+All of it may be used, but for what is marked as prohibited below, with the
+reason.
 
 #### RValue references: PERMITTED
 
@@ -137,7 +145,7 @@ position on the right-hand side of an assignment expression, e.g.
 `FooClass foo = getFoo();` calls `foo.FooClass::operator=(foo&&)` with the
 return value from `Foo getFoo()`.
 
-#### Reference qualifiers on member functions: NOT SUPPORTED
+#### Reference qualifiers on member functions: PERMITTED
 
 Overloading member functions based on reference type (lvalue vs rvalue):
 `Foo getFoo() const &; Foo getFoo() &&;` will call the former to copy the Foo in
@@ -145,12 +153,7 @@ most cases but the latter to move the Foo in rvalue context. This is used
 alongside rvalue references to permit copy-vs-move optimisations of certain
 common patterns.
 
-**Requires:**
-> MSVC: 2015
-> GCC: 4.8.1
-> Clang: 2.9
-
-#### Non-static data initialisers: NOT SUPPORTED
+#### Non-static data initialisers: PERMITTED
 
 Avoids repetition of information when defining classes with multiple
 constructors. For example:
@@ -164,12 +167,7 @@ class Foo
 will initialise `m_Bar` to 42 in any constructor that doesn't explicitly
 initialise that member to something else.
 
-**Requires:**
-> MSVC: 2013
-> GCC: 4.7
-> Clang: 3.0
-
-#### Variadic templates: NOT SUPPORTED
+#### Variadic templates: PERMITTED
 
 Allows the definition of templates with a variable number of template
 parameters. For example:
@@ -181,23 +179,13 @@ auto CallFunctionWithArgs(Functor f, Args... args)
 }
 ````
 
-**Requires:**
-> MSVC: 2013
-> GCC: 4.3
-> Clang: 2.9
-
-#### Initialiser lists: NOT SUPPORTED
+#### Initialiser lists: PERMITTED
 
 Used when initialising an aggregate (struct, class) with multiple elements of
 same type. Usually used for initialising arrays with multiple elements:
 ````
 std::vector<int> t_array = { 1, 1, 2, 3, 5, 8, 13, 21, 34, 55 };
 ````
-
-**Requires:**
-> MSVC: 2013
-> GCC: 4.4
-> Clang: 3.1
 
 #### Static assertions: PERMITTED
 
@@ -283,7 +271,7 @@ C++11, preference is now given to the template meaning. Consequently, all uses
 of the right-shift operator in a template parameter list should be parenthesised
 in order to get the operator meaning (`Quux<(42 >> 3)>`).
 
-#### Default template arguments for template functions: NOT SUPPORTED
+#### Default template arguments for template functions: PERMITTED
 
 Previously, template functions could not have default values for the template's
 arguments; this restriction has been lifted in C++11:
@@ -295,12 +283,7 @@ U addOne(T t)
 }
 ````
 
-**Requires:**
-> MSVC: 2013
-> GCC: 4.3
-> Clang: 2.9
-
-#### SFINAE in expressions: NOT SUPPORTED
+#### SFINAE in expressions: PERMITTED
 
 C++ makes available a technique called "SFINAE" (Substitution Failure Is Not An
 Error) whereby errors encountered when substituting template parameters are not
@@ -323,12 +306,7 @@ will, when used as `addIfPossible(Foo(), Foo())`, call the first form when `Foo`
 has an appropriate `operator+` defined and the second form otherwise (as it is
 the only overload that is valid).
 
-**Requires:**
-> MSVC: (Not yet implemented)
-> GCC: 4.4
-> Clang: 2.9
-
-#### Alias templates: NOT SUPPORTED
+#### Alias templates: PERMITTED
 
 There is no way in C++ to make a template typedef so C++11 introduces a template
 using expression, which has the same effect:
@@ -339,11 +317,6 @@ using Foo = Bar<T, Quux, 42>;
 introduces the template `Foo<x>` as an alias for `Bar<x, Quux, 42>`. This can
 also be used in place of a normal typedef (i.e without the template): 
 `using uint = unsigned int;`
-
-**Requires:**
-> MSVC: 2013
-> GCC: 4.7
-> Clang: 3.0
 
 #### Extern templates: PERMITTED
 
@@ -403,12 +376,7 @@ Quux q = Quux::Wibble;
 
 Both features can be combined: `enum class Quux : uint16_t {...};`.
 
-**Note:**
-> MSVC versions before 2012 don't support the `enum class` syntax nor the
-> forward declaration of enums but do support the other enum-related
-> enhancements.
-
-#### Attributes: NOT SUPPORTED
+#### Attributes: PERMITTED
 
 C++ compilers have long supported various syntaxes for applying attributes to
 declarations but the mechanisms have been non-standard. MSVC uses `declspec(x)`
@@ -425,12 +393,7 @@ C++ standard, attributes should be protected by an appropriate check:
 #endif
 ````
 
-**Requires:**
-> MSVC: 2015
-> GCC: 4.8
-> Clang: 3.3
-
-#### `constexpr`: NOT SUPPORTED
+#### `constexpr`: PERMITTED
 
 Certain contexts in C++ require constant expressions (e.g. the size of an array)
 but there is no way to use function calls in those expressions in C++98. C++11
@@ -456,12 +419,7 @@ also be used for constructors that simply perform simple initialisations of an
 object's members using constants or (`constexpr` functions of) the constructor's
 parameters.
 
-**Requires:**
-> MSVC: 2015
-> GCC: 4.8
-> Clang: 3.1
-
-#### Explicit alignment: NOT SUPPORTED
+#### Explicit alignment: PERMITTED
 
 C++11 adds the ability to query and set the alignment of types and values using
 the `alignof(...)` and `alignas(...)` storage specifiers. For example:
@@ -470,12 +428,7 @@ using double_bytes = char[sizeof(double)] alignas(alignof(double));
 ````
 (though `alignas(alignof(type))` can be shortened to `alignas(type)`).
 
-**Requires:**
-> MSVC: 2015
-> GCC: 4.8
-> Clang: 3.3
-
-#### Delegating constructors: NOT SUPPORTED
+#### Delegating constructors: PERMITTED
 
 C++11 allows constructors of a class to call other constructors of that class
 as part of its initialisation:
@@ -490,12 +443,7 @@ class Foo
 };
 ````
 
-**Requires:**
-> MSVC: 2013
-> GCC: 4.7
-> Clang: 3.0
-
-#### Inheriting constructors: NOT SUPPORTED
+#### Inheriting constructors: PERMITTED
 
 Allows the import of (all of) a base class' constructors into the scope of a
 derived class. For example:
@@ -508,12 +456,7 @@ class Augmenter : public T
 };
 ````
 
-**Requires:**
-> MSVC: 2015
-> GCC: 4.8
-> Clang: 3.3
-
-#### `explicit` conversion operators: NOT SUPPORTED
+#### `explicit` conversion operators: PERMITTED
 
 Constructors of classes in C++ have the `explicit` keyword added to prevent them
 from being used in implicit conversions. For example, the `std::string` class
@@ -532,22 +475,12 @@ class can be used in integer expressions as `bool` is an integer type!
 As with conversion constructors, conversion operators should always be
 `explicit` unless there is a particular reason to leave it off.
 
-**Requires:**
-> MSVC: 2013
-> GCC: 4.5
-> Clang: 3.0
-
-#### `char16_t` and `char32_t` types: NOT SUPPORTED
+#### `char16_t` and `char32_t` types: PERMITTED
 
 These types are explicitly defined to be UTF-16 and UTF-32 codeunits,
 respectively, but are otherwise similar to `char`.
 
-**Requires:**
-> MSVC: 2015
-> GCC: 4.4
-> Clang: 2.9
-
-#### Unicode string literals: NOT SUPPORTED
+#### Unicode string literals: PERMITTED
 
 These are string literals with types `const char[]`, `const char16_t[]` and
 `const char32_t[]` where all elements are the appropriate UTF-8, UTF-16 and
@@ -558,12 +491,7 @@ const char16_t* utf16_string = u"Hello!";
 const char32_t* utf32_string = U"Hello!";
 ````
 
-**Requires:**
-> MSVC: 2015
-> GCC: 4.5
-> Clang: 3.0
-
-#### Raw string literals: NOT SUPPORTED
+#### Raw string literals: PERMITTED
 
 These are string literals with user-defined delimiters in which escape
 characters are not interpreted:
@@ -573,24 +501,14 @@ characters are not interpreted:
 const char* regex = R"some_delim(s/"/'/g)some_delim";
 ````
 
-**Requires:**
-> MSVC: 2015
-> GCC: 4.5
-> Clang: 3.0
-
-#### Unicode escapes in literals: NOT SUPPORTED
+#### Unicode escapes in literals: PERMITTED
 
 These are escape sequences allowing the specification of Unicode codepoints
 within UTF-8, UTF-16 and UTF-32 string literals. There are two forms of escape:
 `\uXXXX` for specifying codepoints within the Basic Multilingual Plane (BMP) and
 `\UXXXXXXXX` for specifying codepoints outside the BMP.
 
-**Requires:**
-> MSVC: 2015
-> GCC: 4.5
-> Clang: 3.1
-
-#### User-defined literals: NOT SUPPORTED
+#### User-defined literals: PERMITTED
 
 C++ supports a number of suffixes for literals (for example `3.14f` has type
 `float` and `42ULL` has type `unsigned long long`) but these have previously
@@ -601,12 +519,7 @@ unsigned int operator ""_mysuffix(const char*);
 unsigned int foo = "wibble"_mysuffix;
 ````
 
-**Requires:**
-> MSVC: 2015
-> GCC: 4.7
-> Clang: 3.1
-
-#### Standard-layout types: NOT SUPPORTED
+#### Standard-layout types: PERMITTED
 
 "Plain Old Data" (POD) is a term used in C++ to specify that a type has the
 same layout and meaning as an equivalent type in C. This means that it cannot
@@ -630,12 +543,7 @@ struct Pod11
 };
 ````
 
-**Requires:**:
-> MSVC: 2012
-> GCC: 4.5
-> Clang: 3.0
-
-#### `default`ed/`delete`d functions: NOT SUPPORTED
+#### `default`ed/`delete`d functions: PERMITTED
 
 It is often suggested that one should follow the "rule of six" when designing
 classes in C++: if any of the default constructor, copy constructor, move
@@ -664,11 +572,6 @@ class Bar
 };
 ````
 
-**Requires:**:
-> MSVC: 2013
-> GCC: 4.4
-> Clang: 3.0
-
 #### Extended friend declarations: PERMITTED
 
 This change subtly alters the name lookup rules for `friend` declarations,
@@ -686,7 +589,7 @@ namespace Foo
 }
 ````
 
-#### Extended `sizeof`: NOT SUPPORTED
+#### Extended `sizeof`: PERMITTED
 
 In C++98, `sizeof` cannot be used on non-static data members of a class without
 an object. C++11 removes this restriction:
@@ -701,12 +604,7 @@ int foobar1 = sizeof(foo.m_Bar);    // Valid in both C++98 and C++11
 int foobar2 = sizeof(Foo::m_Bar);   // Only valid in C++11
 ````
 
-**Requires:**:
-> MSVC: 2015
-> GCC: 4.4
-> Clang: 3.1
-
-#### Inline namespaces: NOT SUPPORTED
+#### Inline namespaces: PERMITTED
 
 This feature allows the entirety of a given namespace to be made visible in
 the parent namespace as if they were defined in that namespace. This is subtly
@@ -756,12 +654,7 @@ namespace Foo
 }
 ````
 
-**Requires:**:
-> MSVC: 2015
-> GCC: 4.4
-> Clang: 2.9
-
-#### Unrestricted unions: NOT SUPPORTED
+#### Unrestricted unions: PERMITTED
 
 In C++98, unions cannot contain any types that have non-trivial constructors or
 destructors as the compiler cannot automatically generate an appropriate
@@ -794,11 +687,6 @@ union Quux
 };
 ````
 
-**Requires:**:
-> MSVC: 2015
-> GCC: 4.6
-> Clang: 3.1
-
 #### Local types as template arguments: PERMITTED
 
 In C++98, any types used as template arguments must have class or namespace
@@ -817,7 +705,7 @@ void Foo()
 }
 ````
 
-#### Range-based for loop: NOT SUPPORTED
+#### Range-based for loop: PERMITTED
 
 C++11 adds a new way of iterating over the contents of arrays and objects that
 define iterators:
@@ -845,12 +733,7 @@ void incrementContainer(T& p_container)
 }
 ````
 
-**Requires:**:
-> MSVC: 2012
-> GCC: 4.6
-> Clang: 3.0
-
-#### `override` and `final`: PARTIALLY SUPPORTED
+#### `override` and `final`: PERMITTED
 
 When defining virtual methods, it is really easy to accidentally create a new
 overload rather than overriding the original method. Using the `override`
@@ -885,15 +768,7 @@ class NoDerivedClasses final :
 };
 ````
 
-**Note:**
-> MSVC 2010 supports the `override` keyword but not `final`.
-
-**Requires:**:
-> MSVC: 2012
-> GCC: 4.7
-> Clang: 3.0
-
-#### `noexcept`: NOT SUPPORTED
+#### `noexcept`: PERMITTED
 
 C++ has the (little-used) ability to add exception specifications to functions:
 ````
@@ -926,12 +801,7 @@ template <class T>
 T add(T t1, T t2) noexcept(noexcept(t1 + t2));
 ````
 
-**Requires:**:
-> MSVC: 2015
-> GCC: 4.6
-> Clang: 3.0
-
-#### Thread-local storage: NOT SUPPORTED, PROHIBITED
+#### Thread-local storage: PROHIBITED
 
 Instead of using platform-specific solutions (like the pthreads API for thread-
 local storage), C++11 adds a new storage specifier for variables:
@@ -964,18 +834,112 @@ class Foo
 > all platforms, the use of `thread_local` as a storage specifier is prohibited,
 > even when supported by all compilers.
 
-**Requires:**:
-> MSVC: 2015
-> GCC: 4.8
-> Clang: 3.3
-
 ### C++14
 
-This section is under construction.
+All of it may be used:
 
-### C++1z (C++17)
+- the return type of any function may be `auto`, and is then the type of what
+  it returns;
+- lambda expressions whose parameters are `auto`, and that capture the value of
+  an expression, for example to move something into them:
+  `[t_name = std::move(t_name)](auto& x) { ... }`;
+- `constexpr` functions with local variables, `if`, `switch` and loops;
+- `constexpr` variables that are templates;
+- numbers in binary, and with a mark between their digits: `0b1010`,
+  `1'000'000`;
+- `[[deprecated("use Bar")]]`.
 
-This section is under construction.
+### C++17
+
+All of it may be used. What it adds that this code has the most use for:
+
+#### `if` and `switch` with a declaration of their own: PERMITTED
+
+````
+if (MCObject *t_target = GetTarget(); t_target != nullptr)
+    t_target->redrawall();
+````
+`t_target` ends with the `if` (and its `else`).
+
+#### `if constexpr`: PERMITTED
+
+In a template, only the branch that is taken is compiled:
+````
+template <class T>
+void Release(T& x)
+{
+    if constexpr (std::is_pointer<T>::value)
+        delete x;
+    else
+        x.Release();
+}
+````
+
+#### Inline variables: PERMITTED
+
+A header can define a variable or a constant, without a source file that holds
+it. A `static constexpr` member of a class is one by itself, so it needs no
+definition outside the class any more:
+````
+inline constexpr int kLimit = 32;
+````
+
+**Note:**
+> GCC gives such a variable a mark that would keep an external in memory after
+> it is closed. `config/linux-settings.gypi` turns the mark off, and
+> `tools/ci/tests/test_libraries_unload.py` checks it on each Linux build.
+
+#### Structured bindings: PERMITTED
+
+````
+auto [t_width, t_height] = GetSize();
+````
+
+#### Fold expressions, and class templates that find their own arguments: PERMITTED
+
+````
+template <class... Args>
+bool All(Args... args)
+{
+    return (args && ...);
+}
+
+MCSpan t_span(t_bytes, t_length);     // an MCSpan<byte_t>
+````
+
+#### Attributes: PERMITTED
+
+`[[fallthrough]];` where one `case` runs into the next on purpose,
+`[[nodiscard]]` on a function whose answer must not be ignored, and
+`[[maybe_unused]]`.
+
+#### Nested namespaces in one line: PERMITTED
+
+`namespace Foo::Bar { ... }`
+
+#### The order in which things are worked out
+
+C++17 lays down more of it. In these, `a` is worked out before `b`, with all
+that it changes: `a.b`, `a->b`, `a->*b`, `a[b]`, `a << b`, `a >> b`, and
+`b = a`, `b += a` and the others of that kind: *the right side of an assignment
+comes first*. The arguments of a function are still worked out in any order, but
+one after the other, never mixed.
+
+**Note:**
+> The old standards left all of this to the compiler, and GCC and Visual C++
+> did it another way. Do not write code that depends on it, in the new order
+> either, when a reader would have to know the rule: `t_list[t_count++] =
+> Make(t_count)` is two statements.
+
+#### What C++17 takes away
+
+`register`, `++` on a `bool`, trigraphs, `throw(...)` lists of exceptions
+(`noexcept` replaces `throw()`), and from the library `std::auto_ptr`,
+`std::random_shuffle`, `std::bind1st`, `std::mem_fun` and their like.
+
+**Note:**
+> The headers of GLib and Little CMS that come with this repository still say
+> `register`, so the Linux build does not warn about it.
 
 ## C++ Standard Library
 
@@ -1192,22 +1156,6 @@ All prohibited headers in this section are due to run-time support requirements.
 #### Condition variables (`<condition_variable>`): PROHIBITED
 
 #### Futures (`<future>`): PROHIBITED
-
-## Appendix: supported compiler versions
-
-The OXT-Beyond project supports a number of different operating operating systems
-and therefore a wide range of compilers. The set of compilers used by the
-LiveCode build servers are currently:
-
-- Windows: MSVC 2010
-- Linux: GCC 4.7
-- iOS: Clang (version is kept up-to-date with latest non-Beta Xcode release)
-- OSX: Clang (version is kept up-to-date with latest non-Beta Xcode release)
-- Android: Clang 3.5
-
-Generally speaking, newer versions of compilers can be used to build OXT-Beyond
-but older versions cannot (as they do not implement the set of required C++
-features used by the engine).
 
 ## Appendix: C vs C++
 
