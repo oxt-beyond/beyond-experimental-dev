@@ -57,7 +57,9 @@
 		'COPY_PHASE_STRIP': 'NO',
 		'STRIP_INSTALLED_PRODUCT': 'NO',
 		'CLANG_LINK_OBJC_RUNTIME': 'NO',
-		'CLANG_CXX_LANGUAGE_STANDARD': 'c++11',
+		# The C++ standard of everything that names no other: C++17, as on
+		# every platform (tools/ci/tests/test_cxx_standard.py)
+		'CLANG_CXX_LANGUAGE_STANDARD': 'c++17',
 		'CLANG_CXX_LIBRARY': 'libc++'
 	},
 	
