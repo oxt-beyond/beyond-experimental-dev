@@ -727,6 +727,16 @@ class TheFiles(unittest.TestCase):
         # a community effort: no bylines (the project's rule)
         self.assertNotIn('Seth', text)
 
+    def test_the_development_repository_s_notes_are_for_the_public_one(self):
+        (dev, public), = nightly.READ_IN.items()
+        text = nightly.notes(HEAD, CUT, '0.2.9', {'windows': '1', 'macos': '2', 'linux': '3'},
+                             'https://github.com', dev)
+        self.assertIn('https://github.com/%s/releases?q=nightly' % public, text)
+        self.assertIn('https://github.com/%s/commit/%s' % (public, HEAD), text)
+        # (the runs are where they ran)
+        self.assertIn('[run 2](https://github.com/%s/actions/runs/2)' % dev, text)
+        self.assertNotIn('%s/releases' % dev, text)
+
     def test_the_notes_name_each_build_s_commit(self):
         # an IDE finds its nightly by the commit it was built from, which
         # can be earlier than the night's (find_build)
@@ -922,6 +932,8 @@ class TheWorkflow(unittest.TestCase):
     def test_the_list_of_changes_ends_at_the_night_s_commit(self):
         publish = self.data['jobs']['publish']['steps'][-1]['run']
         self.assertIn('generate-notes" -f tag_name="$DRAFT_TAG"', publish)
+        # with no release here to start GitHub's list at, the changelog's lines
+        self.assertIn("changelog.py fold --dry-run | grep '^- '", publish)
 
     def test_mac_nightly_has_no_schedule_of_its_own(self):
         on = workflow('mac-nightly.yml')

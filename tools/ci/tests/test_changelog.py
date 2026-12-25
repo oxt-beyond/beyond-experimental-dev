@@ -23,6 +23,7 @@ repositories (and the check on this one).
 
 import os
 import shutil
+import re
 import stat
 import subprocess
 import sys
@@ -124,6 +125,26 @@ class ChangelogTest(unittest.TestCase):
                      '- A branch (claude-project-thread-kmsnyl)', '- No hash (168)', '- (#3,#4)',
                      '- A report (issue #518)'):
             self.assertEqual(changelog.pull_requests(none), [], none)
+
+    def test_a_pull_request_of_the_development_repository_has_its_full_name(self):
+        full = '- One (oxt-beyond/beyond-experimental-dev#2)'
+        self.assertEqual(changelog.pull_requests(full), ['oxt-beyond/beyond-experimental-dev#2'])
+        self.assertEqual(changelog.pull_requests('- Two (#5, o/r.x#6)'), ['5', 'o/r.x#6'])
+        for none in ('- (o/r #2)', '- (beyond-experimental-dev#2)', '- (a/b/c#2)', '- (o/r#)'):
+            self.assertEqual(changelog.pull_requests(none), [], none)
+        self.changelog(HEAD + RELEASED)
+        self.fragment('a.md', full + '\n')
+        self.assertEqual(changelog.check(self.repo), [])
+
+    def test_the_release_notes_window_reads_the_same_ends(self):
+        with open(os.path.join(changelog.REPO, 'ide/Toolset/palettes/updates/revreleasenotes.livecodescript'),
+                  encoding='utf-8') as f:
+            patterns = [p for p in re.findall(r'matchText\(tLine, "([^"]*)", tBody', f.read()) if '#' in p]
+        self.assertEqual(len(patterns), 2)
+        found = [re.match(p, '- One (#168)') for p in patterns]
+        self.assertEqual((found[0].groups(), found[1]), (('- One', '168'), None))
+        found = [re.match(p, '- One (oxt-beyond/beyond-experimental-dev#2)') for p in patterns]
+        self.assertEqual((found[0], found[1].groups()), (None, ('- One', 'oxt-beyond/beyond-experimental-dev', '2')))
 
     def test_check_refuses_a_line_without_its_pull_request(self):
         # Every line of CHANGELOG.md ends with its pull request's number,
@@ -364,6 +385,17 @@ class LostLines(unittest.TestCase):
         os.remove(os.path.join(self.repo, changelog.FRAGMENTS, '4.md'))
         problems = changelog.check(self.repo, 'HEAD')
         self.assertEqual([p.split(':')[0] for p in problems], ['changelog/4.md', 'changelog/claude-thread.md'])
+
+    def test_a_number_may_gain_its_repositorys_name(self):
+        self.fragment('5.md', '- Five (#5)\n')
+        self.save('a number of its own')
+        self.fragment('5.md', '- Five (oxt-beyond/beyond-experimental-dev#5)\n')
+        self.assertEqual(changelog.lost(self.repo, 'HEAD'), [])
+        self.fragment('5.md', '- Another (oxt-beyond/beyond-experimental-dev#5)\n')
+        self.assertEqual(len(changelog.lost(self.repo, 'HEAD')), 1)
+        self.save('another repository\'s')
+        os.remove(os.path.join(self.repo, changelog.FRAGMENTS, '5.md'))
+        self.assertIn('no line is left of oxt-beyond/beyond-experimental-dev#5', changelog.lost(self.repo, 'HEAD')[0])
 
     def test_a_line_that_named_no_pull_request_may_only_gain_its_number(self):
         # (lines merged before check asked for the number: main had five

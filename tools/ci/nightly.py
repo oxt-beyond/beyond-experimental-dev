@@ -142,6 +142,9 @@ TAG = 'nightly'
 DRAFT_PREFIX = 'nightly-'
 # where a reader finds the nightly whatever its tag
 NIGHTLY_PAGE = '%s/%s/releases?q=nightly&expanded=true'
+# Where a repository's nightlies are read, when it is not there
+# (publish_public.py copies them, with their notes as they are)
+READ_IN = {'oxt-beyond/beyond-experimental-dev': 'SethMorrowSoftware/beyond-experimental'}
 BRANCH = 'main'
 # The line of a draft's or the nightly's notes that says which commit it is
 MARK = re.compile(r'<!-- nightly: commit=([0-9a-f]{40}) cutoff=(\S+) -->')
@@ -729,13 +732,14 @@ def notes(commit, when, version, runs, server, repo, generated='', sums='', buil
     than the night's commit (find_build), each named in a line of its own
     (built) for the IDEs of the nightly to find it by."""
     url = '%s/%s' % (server, repo)
+    page = READ_IN.get(repo, repo)
     out = [mark(commit, when)]
     for sha in sorted(set((builds or {}).values())):
         out.append(built(sha))
     out += ['',
            '**A nightly build of OXT-Beyond, not a release.** It is main as it stood at the night\'s '
            'cutoff, %s UTC: everything merged by then, up to commit [%s](%s/commit/%s).'
-           % (when.replace('T', ' ').rstrip('Z'), commit[:10], url, commit),
+           % (when.replace('T', ' ').rstrip('Z'), commit[:10], '%s/%s' % (server, page), commit),
            '',
            'Nothing was built for it: these are the packages that main\'s own builds made and tested, '
            'the ones a release would take. '
@@ -751,7 +755,7 @@ def notes(commit, when, version, runs, server, repo, generated='', sums='', buil
            'is for trying fixes before they are released; it has had less testing than a release, and '
            'the IDE\'s update check never offers one. For OXT-Beyond itself, take a release whose tag '
            'begins with v. Each night\'s nightly replaces the one before; the newest is always at '
-           '%s.' % (version, NIGHTLY_PAGE % (server, repo)),
+           '%s.' % (version, NIGHTLY_PAGE % (server, page)),
            '',
            '`%s-remote-kit.zip` is Beyond Remote\'s kit, experimental: the server library, the web '
            'client, the web servers\' settings, a sample and the Deploy to Server window, for a back end '
