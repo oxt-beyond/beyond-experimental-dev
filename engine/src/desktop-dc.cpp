@@ -1062,6 +1062,7 @@ MCImageBitmap *MCScreenDC::snapshot(MCRectangle &p_rect, uint4 p_window, MCStrin
 	MCRedrawCatchUpScreen();
 
 	MCImageBitmap *t_bitmap;
+	t_bitmap = nil;
 	if (p_window == 0)
 	{
 		if (p_rect . width == 0 || p_rect . height == 0)

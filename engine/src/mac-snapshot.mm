@@ -41,8 +41,8 @@ extern bool MCOSXCreateCGContextForBitmap(MCImageBitmap *p_bitmap, CGContextRef 
 
 ////////////////////////////////////////////////////////////////////////////////
 
-static CGPoint s_snapshot_start_point, s_snapshot_end_point;
-static bool s_snapshot_done = false;
+// What Carbon calls kVK_Escape
+static const unsigned short kEscapeKey = 0x35;
 
 static float menu_screen_height(void)
 {
@@ -60,24 +60,6 @@ static float menu_screen_height(void)
 	return NSMaxY([t_screen frame]);
 }
 
-static NSPoint cocoa_point_from_carbon(CGFloat x, CGFloat y)
-{
-	return NSMakePoint(x, menu_screen_height() - y);
-}
-
-static NSRect cocoa_rect_from_carbon(CGRect p_rect)
-{
-	NSPoint t_top_left;
-	t_top_left = cocoa_point_from_carbon(p_rect . origin . x, p_rect . origin . y + p_rect . size . height);
-	return NSMakeRect(t_top_left . x, t_top_left . y, p_rect . size . width, p_rect . size . height);
-}
-
-static CGRect carbon_rect_from_cocoa(NSRect p_rect)
-{
-	return CGRectMake(p_rect.origin.x, menu_screen_height() - (p_rect.origin.y + p_rect.size.height),
-					  p_rect.size.width, p_rect.size.height);
-}
-
 static CGRect carbon_rect_from_mcrect(MCRectangle p_rect)
 {
 	return CGRectMake(p_rect.x, p_rect.y, p_rect.width, p_rect.height);
@@ -89,38 +71,30 @@ static MCRectangle mcrect_from_cocoa(NSRect p_rect)
 						   p_rect.size.width, p_rect.size.height);
 }
 
-static CGPoint carbon_point_from_cocoa(NSPoint p_point)
-{
-	return CGPointMake(p_point . x, menu_screen_height() - p_point . y);
-}
-
-static CGRect cgrect_from_points(CGPoint x, CGPoint y)
-{
-	CGFloat l, t, r, b;
-	l = MCMin(x . x, y . x);
-	r = MCMax(x . x, y . x);
-	t = MCMin(x . y, y . y);
-	b = MCMax(x . y, y . y);
-	return CGRectMake(l, t, r - l, b - t);
-}
-
-static MCRectangle mcrect_from_points(CGPoint x, CGPoint y)
-{
-	CGFloat l, t, r, b;
-	l = MCMin(x . x, y . x);
-	r = MCMax(x . x, y . x);
-	t = MCMin(x . y, y . y);
-	b = MCMax(x . y, y . y);
-	return MCRectangleMake(l, t, r - l, b - t);
-}
-
+// The window over all the screens in which the user draws the area
 @interface MCSnapshotWindow : NSWindow
 {
 	NSBox *m_region;
+
+	// Where the button went down, and where the mouse is now (on the screen, from its bottom)
+	NSPoint m_start;
+	NSPoint m_end;
+
+	bool m_pressed;
+	bool m_done;
+	bool m_cancelled;
 }
 
 - (id)init;
 - (void)dealloc;
+
+- (bool)isDone;
+- (bool)isCancelled;
+// (without its last row and column: a click is an area without a size)
+- (NSRect)area;
+
+- (void)finish;
+- (void)cancel;
 
 - (void)mouseDown: (NSEvent *)event;
 - (void)mouseUp: (NSEvent *)event;
@@ -174,43 +148,78 @@ static MCRectangle mcrect_from_points(CGPoint x, CGPoint y)
 	[super dealloc];
 }
 
-- (void)mouseDown: (NSEvent *)event
+- (bool)isDone
 {
-	// Start the snapshot region.
-	s_snapshot_start_point = carbon_point_from_cocoa([event locationInWindow]); //CGEventGetLocation([event CGEvent]);
-	s_snapshot_end_point = s_snapshot_start_point;
+	return m_done;
 }
 
-- (void)mouseUp: (NSEvent *)event
+- (bool)isCancelled
 {
-	// Finish the snapshot region.
-	s_snapshot_end_point = carbon_point_from_cocoa([event locationInWindow]); //CGEventGetLocation([event CGEvent]);
-	s_snapshot_done = true;
-	
+	return m_cancelled;
+}
+
+- (NSRect)area
+{
+	return NSMakeRect(MCMin(m_start . x, m_end . x), MCMin(m_start . y, m_end . y),
+					  fabs(m_end . x - m_start . x), fabs(m_end . y - m_start . y));
+}
+
+- (void)finish
+{
+	m_done = true;
+
 	// Remove the region from display and force an update to ensure in QD mode, we don't get
 	// partial grayness over the selected area.
 	[m_region setHidden: YES];
 	[[self contentView] setNeedsDisplayInRect: [m_region frame]];
 	[self displayIfNeeded];
-    
+
 	// MW-2014-03-11: [[ Bug 11654 ]] Make sure we force the wait to finish.
 	MCPlatformBreakWait();
 }
 
+- (void)cancel
+{
+	m_cancelled = true;
+	[self finish];
+}
+
+- (void)mouseDown: (NSEvent *)event
+{
+	// Start the snapshot region.
+	m_start = [self convertPointToScreen: [event locationInWindow]];
+	m_end = m_start;
+	m_pressed = true;
+}
+
+- (void)mouseUp: (NSEvent *)event
+{
+	// (one that was down before the window came belongs to a stack)
+	if (!m_pressed)
+		return;
+
+	// Finish the snapshot region.
+	m_end = [self convertPointToScreen: [event locationInWindow]];
+	[self finish];
+}
+
 - (void)mouseDragged: (NSEvent *)event
 {
+	if (!m_pressed)
+		return;
+
 	// Update the snapshot end point
-	s_snapshot_end_point = carbon_point_from_cocoa([event locationInWindow]); //CGEventGetLocation([event CGEvent]);
-	
+	m_end = [self convertPointToScreen: [event locationInWindow]];
+
 	// Get the old and new frames.
 	NSRect t_old_frame, t_new_frame;
 	t_old_frame = [m_region frame];
-	t_new_frame = cocoa_rect_from_carbon(cgrect_from_points(s_snapshot_start_point, s_snapshot_end_point));
-	
+	t_new_frame = [self convertRectFromScreen: [self area]];
+
 	// Update the frames
 	[m_region setFrame: t_new_frame];
 	[m_region setNeedsDisplay: YES];
-	
+
 	// Make sure the contentview is redrawn in the appropriate places.
 	[[self contentView] setNeedsDisplayInRect: t_old_frame];
 	[[self contentView] setNeedsDisplayInRect: t_new_frame];
@@ -301,9 +310,6 @@ static void wait_for_refresh(void)
 
 void MCPlatformScreenSnapshotOfUserArea(MCPoint *p_size, MCImageBitmap*& r_bitmap)
 {
-	// Compute the rectangle to grab in screen co-ords.
-	MCRectangle t_screen_rect;
-
 	// Create a window that covers the whole screen.
 	MCSnapshotWindow *t_window;
 	t_window = [[MCSnapshotWindow alloc] init];
@@ -314,10 +320,28 @@ void MCPlatformScreenSnapshotOfUserArea(MCPoint *p_size, MCImageBitmap*& r_bitma
 	// Set the cursor to cross.
 	[[NSCursor crosshairCursor] push];
 	
+	// The stack keeps the keyboard, so its Escape key is looked at before it gets there
+	id t_monitor;
+	t_monitor = [NSEvent addLocalMonitorForEventsMatchingMask: NSKeyDownMask
+													  handler: ^NSEvent *(NSEvent *event)
+													  {
+														  if ([event keyCode] != kEscapeKey)
+															  return event;
+														  [t_window cancel];
+														  return nil;
+													  }];
+
 	// Wait until the mouse has been released.
-	s_snapshot_done = false;
-	while(!s_snapshot_done)
+	while(![t_window isDone])
 		MCPlatformWaitForEvent(60.0, false);
+
+	[NSEvent removeMonitor: t_monitor];
+
+	// The rectangle to grab, in screen co-ords.
+	bool t_cancelled;
+	t_cancelled = [t_window isCancelled];
+	MCRectangle t_screen_rect;
+	t_screen_rect = mcrect_from_cocoa([t_window area]);
 
 	// Remove the window from display.
 	[t_window orderOut: nil];
@@ -328,9 +352,12 @@ void MCPlatformScreenSnapshotOfUserArea(MCPoint *p_size, MCImageBitmap*& r_bitma
     
     MCMacPlatformUnlockCursor();
     
-	// Compute the selected rectangle.
-	t_screen_rect = mcrect_from_points(s_snapshot_start_point, s_snapshot_end_point);
-	
+	if (t_cancelled)
+	{
+		r_bitmap = nil;
+		return;
+	}
+
 	// AL-2014-05-23: [[ Bug 12443 ]] Import snapshot crashes when no rect is selected.
 	//  6.1 behaviour was to default to snapshot of the whole screen.
 	if (t_screen_rect . width == 0 || t_screen_rect . height == 0)
@@ -366,7 +393,10 @@ void MCPlatformScreenSnapshotOfWindow(uint32_t p_window_id, MCPoint *p_size, MCI
 	t_window = [NSApp windowWithWindowNumber: p_window_id];
 	
 	if (t_window == nil)
+	{
+		r_bitmap = nil;
 		return;
+	}
 	
 	NSRect t_frame_rect = [t_window frame];
 	NSRect t_content_rect = [[t_window contentView] frame];
@@ -383,7 +413,10 @@ void MCPlatformScreenSnapshotOfWindowArea(uint32_t p_window_id, MCRectangle p_ar
 	t_window = [NSApp windowWithWindowNumber: p_window_id];
 	
 	if (t_window == nil)
+	{
+		r_bitmap = nil;
 		return;
+	}
 	
 	NSRect t_frame_rect = [t_window frame];
 	NSRect t_content_rect = [[t_window contentView] frame];
