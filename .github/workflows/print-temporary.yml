@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 env:
   RELEASE: https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/v0.2.10/OXT-Beyond-0.2.10
@@ -57,25 +58,15 @@ jobs:
           install-dir: C:\cygwin64
           add-to-path: 'false'
           packages: flex bison m4 gawk sed grep curl tar bzip2 make
-      - name: Compute the prebuilt libraries cache key
-        id: prebuilt-key
+      # those of main's build of cdc66d58, made from the same sources
+      - name: Prebuilt libraries
         if: steps.built.outputs.cache-hit != 'true'
-        env:
-          SCRIPTS_HASH: ${{ hashFiles('prebuilt/versions/*', 'prebuilt/build-libraries-windows.ps1', 'prebuilt/cef-sha1sums', 'prebuilt/thirdparty.gyp', 'config/*.gypi', 'tools/ci/build-windows.ps1', 'make.cmd', 'gyp/pylib/**/*.py') }}
-        run: |
-          $thirdparty = (git rev-parse HEAD:thirdparty).Substring(0, 12)
-          if ($LASTEXITCODE -ne 0) { throw 'git rev-parse HEAD:thirdparty failed' }
-          $key = "prebuilt-win32-x86_64-v143_static_release-$($env:SCRIPTS_HASH.Substring(0, 16))-$thirdparty"
-          Write-Host "Cache key: $key"
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "key=$key" -Encoding utf8
-      - name: Restore prebuilt libraries
-        id: prebuilt-cache
-        if: steps.built.outputs.cache-hit != 'true'
-        uses: actions/cache/restore@v6
+        uses: actions/download-artifact@v8
         with:
+          name: prebuilt-libraries-win-x86_64
           path: prebuilt/packaged
-          key: ${{ steps.prebuilt-key.outputs.key }}
-          fail-on-cache-miss: true
+          run-id: '51927994743'
+          github-token: ${{ github.token }}
       - name: Fetch prebuilt libraries
         if: steps.built.outputs.cache-hit != 'true'
         timeout-minutes: 30
@@ -168,23 +159,32 @@ jobs:
             fi
           done
           echo "::error::no JDK found on the runner"; exit 1
-      - name: Compute the prebuilt libraries cache key
-        id: prebuilt-key
+      - name: Build OpenSSL and ICU from source
         if: steps.built.outputs.cache-hit != 'true'
+        working-directory: prebuilt
         run: |
-          scripts=$(cat prebuilt/versions/* prebuilt/scripts/*.sh prebuilt/scripts/*.inc \
-                        prebuilt/build-libraries.sh prebuilt/package-libs.sh \
-                        prebuilt/thirdparty.gyp config/*.gypi | shasum -a 256 | cut -c1-16)
-          thirdparty=$(git rev-parse HEAD:thirdparty | cut -c1-12)
-          gyp=$(git rev-parse HEAD:gyp | cut -c1-8)
-          echo "key=prebuilt-mac-${ARCH}-xcode${XCODE_VERSION}-${scripts}-${thirdparty}-gyp${gyp}" >> "$GITHUB_OUTPUT"
-      - name: Restore prebuilt libraries
+          export PREBUILT_MAKE_JOBS="$(sysctl -n hw.ncpu)"
+          PREBUILT_BUILD_LIBS="openssl icu" ./build-libraries.sh mac universal
+          ./package-libs.sh mac universal
+      - name: Build the Thirdparty libraries from thirdparty/
         if: steps.built.outputs.cache-hit != 'true'
-        uses: actions/cache/restore@v6
+        working-directory: prebuilt
+        env:
+          PREBUILT_MAC_LIBS: OpenSSL ICU
+          PREBUILT_SKIP_VERIFY: '1'
+        run: |
+          export PREBUILT_LOCAL_DIR="$PWD/packaged"
+          PREBUILT_BUILD_LIBS=thirdparty ./build-libraries.sh mac universal
+          ./package-libs.sh mac universal
+          ls -la packaged
+      - name: Keep the libraries for another run
+        if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@v7
         with:
-          path: prebuilt/packaged
-          key: ${{ steps.prebuilt-key.outputs.key }}
-          fail-on-cache-miss: true
+          name: print-libraries-mac
+          path: prebuilt/packaged/*.tar.bz2
+          compression-level: 0
+          retention-days: 2
       - name: Fetch prebuilt libraries
         if: steps.built.outputs.cache-hit != 'true'
         run: |

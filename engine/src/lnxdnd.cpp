@@ -248,6 +248,7 @@ MCDragAction MCScreenDC::dodragdrop(Window w, MCDragActionSet p_allowed_actions,
         // If there is still no event, actively wait for one
         if (t_event == NULL)
         {
+            siguser();
             g_main_context_iteration(NULL, TRUE);
             continue;
         }
@@ -305,101 +306,11 @@ MCDragAction MCScreenDC::dodragdrop(Window w, MCDragActionSet p_allowed_actions,
             }
                 
             case GDK_SELECTION_REQUEST:
-            {
-                //fprintf(stderr, "DND: selection request\n");
-                // We are using the dragboard
-                MCLinuxRawClipboard* t_clipboard = static_cast<MCLinuxRawClipboard*> (MCdragboard->GetRawClipboard());
-                
-                // Convert the requestor window XID into a GdkWindow
-                GdkWindow *t_requestor;
-                t_requestor = MCLinuxCopySelectionRequestor(dpy, t_event);
-                if (t_requestor == NULL)
-                    break;
-                
-                // There is a backwards-compatibility issue with the way the
-                // ICCCM deals with selections: older clients can request a
-                // selection but not supply a property name. In that case,
-                // the property set should be equal to the target name.
-                //
-                // The GDK manual does not say whether it works around this
-                // wrinkle so we might as well check ourselves.
-                GdkAtom t_property;
-                if (t_event->selection.property != GDK_NONE)
-                    t_property = t_event->selection.property;
-                else
-                    t_property = t_event->selection.target;
-                
-                // What type should the selection be converted to?
-                static GdkAtom s_targets = gdk_atom_intern_static_string("TARGETS");
-                if (t_event->selection.target == s_targets)
-                {
-                    // Get the list of types we can convert to
-                    MCAutoDataRef t_targets(t_clipboard->CopyTargets());
-                    
-                    if (*t_targets != NULL)
-                    {
-                        // Set a property on the requestor containing the
-                        // list of targets we can convert to.
-                        uindex_t t_target_atom_count = MCDataGetLength(*t_targets)/sizeof(gulong);
-                        gdk_property_change(t_requestor, t_property,
-                                            GDK_SELECTION_TYPE_ATOM,
-                                            32,
-                                            GDK_PROP_MODE_REPLACE,
-                                            (const guchar*)MCDataGetBytePtr(*t_targets),
-                                            t_target_atom_count);
-                        
-                        // Notify the requestor that we have replied
-                        MCLinuxAnswerSelectionRequest(dpy, t_event, t_property);
-                    }
-                    else
-                    {
-                        // We don't actually have anything to supply so
-                        // reject the request without supplying any data
-                        MCLinuxAnswerSelectionRequest(dpy, t_event, GDK_NONE);
-                    }
-                }
-                else
-                {
-                    // Turn the requested selection into a string
-                    MCAutoStringRef t_atom_string(MCLinuxRawClipboard::CopyTypeForAtom(t_event->selection.target));
-                    
-                    // Get the requested representation of the data
-                    const MCRawClipboardItemRep* t_rep = NULL;
-                    MCAutoRefcounted<const MCLinuxRawClipboardItem> t_item = t_clipboard->GetSelectionItem();
-                    if (t_item != NULL)
-                        t_rep = t_item->FetchRepresentationByType(*t_atom_string);
-                    
-                    // Get the data in the requested form
-                    MCAutoDataRef t_data;
-                    if (t_rep != NULL)
-                        t_data.Give(t_rep->CopyData());
-                    
-                    if (*t_data != NULL)
-                    {
-                        // Transfer the data to the requestor via the
-                        // property that it specified
-                        gdk_property_change(t_requestor, t_property,
-                                            t_event->selection.target,
-                                            8,
-                                            GDK_PROP_MODE_REPLACE,
-                                            (const guchar*)MCDataGetBytePtr(*t_data),
-                                            MCDataGetLength(*t_data));
-                        
-                        // Notify the requestor that we have replied
-                        MCLinuxAnswerSelectionRequest(dpy, t_event, t_property);
-                    }
-                    else
-                    {
-                        // Could not convert the data to the format that was
-                        // requested - reject the request.
-                        MCLinuxAnswerSelectionRequest(dpy, t_event, GDK_NONE);
-                    }
-                }
-                
-                // We don't need the requestor window handle any longer
-                g_object_unref(t_requestor);
+                // The window that the drag is over wants the data, or another
+                // program wants what is on the clipboard, which is not what is
+                // being dragged
+                HandleSelectionRequest(t_event);
                 break;
-            }
                 
             case GDK_DRAG_ENTER:
                 // This is a D&D client event

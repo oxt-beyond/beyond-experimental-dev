@@ -35,6 +35,21 @@ in a session without a D-Bus bus, and then
   * the programs it starts are given the variables that it was given itself;
   * it quits with exit status 0.
 
+The GTK 3 build puts a field, a slider and an option menu together from the
+parts of GTK 3's themes, which are not cut as GTK 2's were. So its engine is
+started again in each theme that is in GTK 3 itself, light, dark and of high
+contrast, for a picture of a card whose colour is no theme's:
+
+  * a field, a list, a field of its own colour and a combo box are filled up
+    to the line around them: a strip of the card showed between the two;
+  * a field that is not opaque has the line, and the card inside it;
+  * a slider has its knob, enabled or not: a disabled one had only its track;
+  * the arrow of a disabled option menu is fainter than an enabled one's.
+
+(What the GTK 2 build draws is compared with the newest release, pixel by
+pixel: tools/ci/drawing_diff.py.) With --log, the pictures are written beside
+that file.
+
 Needs Xvfb, and dbus-launch (Debian's and Ubuntu's dbus-x11) for the bus: a
 machine without it can start none. Exit status 0 when every check passed, 1
 otherwise.
@@ -54,6 +69,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, '..', 'oxt'))
+from drawing_diff import read_png  # noqa: E402
 from grab_menu_check import read_lines, start_xvfb, wait_for  # noqa: E402
 import package  # noqa: E402
 
@@ -65,6 +81,10 @@ LIBRARIES = {2: ('libgtk-x11-2.0.so', 'libgdk-x11-2.0.so'), 3: ('libgtk-3.so', '
 KNOWN = ('GtkSpinButton: setting an adjustment with non-zero page size is deprecated',)
 # The variables that the shell sets which runs a command
 SHELLS_OWN = ('_', 'PWD', 'OLDPWD', 'SHLVL')
+# The themes that are in GTK 3 itself: every machine that has it has them
+THEMES = ('Adwaita', 'Adwaita:dark', 'HighContrast')
+# The colour of the card in the pictures (kCardColour of the script)
+CARD = (62, 171, 91)
 
 
 def log(msg=''):
@@ -114,25 +134,155 @@ def stop_bus(files):
                 pass
 
 
+class Picture:
+    """A picture of the card, with the rects of its controls by their names."""
+
+    def __init__(self, width, height, rgba, rects):
+        self.width, self.height, self.rgba, self.rects = width, height, rgba, rects
+
+    def at(self, x, y):
+        p = (y * self.width + x) * 4
+        return tuple(self.rgba[p:p + 3])
+
+    def is_card(self, x, y):
+        return max(abs(a - b) for a, b in zip(self.at(x, y), CARD)) <= 12
+
+    def luminance(self, x, y):
+        red, green, blue = self.at(x, y)
+        return (299 * red + 587 * green + 114 * blue) / 1000.0
+
+
+def read_rects(lines):
+    """The rects of the RECT lines, by the names of the controls."""
+    rects = {}
+    for line in lines:
+        m = re.match(r'RECT "(.*)" (-?\d+),(-?\d+),(-?\d+),(-?\d+)$', line)
+        if m:
+            rects[m.group(1)] = tuple(int(n) for n in m.groups()[1:])
+    return rects
+
+
+def card_inside(picture, name, depth=14):
+    """How many points of the card show inside a field's frame: for each side
+    where there are any, of the first ones from the middle of that side in."""
+    left, top, right, bottom = picture.rects[name]
+    x, y = (left + right) // 2, (top + bottom) // 2
+    sides = {'left': [(left + i, y) for i in range(depth)], 'right': [(right - 1 - i, y) for i in range(depth)],
+             'top': [(x, top + i) for i in range(depth)], 'bottom': [(x, bottom - 1 - i) for i in range(depth)]}
+    inside = {}
+    for side, points in sides.items():
+        card = [picture.is_card(*point) for point in points]
+        # A theme's line need not be at the edge
+        frame = card.index(False) if False in card else 0
+        if True in card[frame:]:
+            inside[side] = card[frame:].count(True)
+    return inside
+
+
+def knob_and_track(picture, name):
+    """How thick a slider is at its thickest, and most of its length."""
+    left, top, right, bottom = picture.rects[name]
+    drawn = [[not picture.is_card(x, y) for y in range(top, bottom)] for x in range(left, right)]
+    if bottom - top > right - left:
+        drawn = zip(*drawn)
+    thick = sorted(sum(line) for line in drawn)
+    return thick[-1], thick[len(thick) // 2]
+
+
+def arrow_contrast(picture, name):
+    """The most that a point of a menu's arrow differs from the button's face,
+    in luminance (0 to 255)."""
+    left, top, right, bottom = picture.rects[name]
+    face = picture.luminance(left + 8, (top + bottom) // 2)
+    return max(abs(picture.luminance(x, y) - face)
+               for x in range(right - 20, right - 4) for y in range(top + 5, bottom - 5))
+
+
+def look_checks(picture):
+    """The checks of a picture of the card, as (ok, what, detail)."""
+    results = []
+    for name, what in (('Field', 'a field'), ('Coloured', 'a field of its own colour'), ('List', 'a list'),
+                       ('Combo', 'a combo box')):
+        inside = card_inside(picture, name)
+        results.append((not inside, '%s is filled up to its frame' % what, 'the card shows inside it, '
+                        + ', '.join('%d points at the %s' % (inside[side], side) for side in sorted(inside))))
+    inside = card_inside(picture, 'Clear')
+    results.append((len(inside) == 4 and min(inside.values()) < 14, 'a field that is not opaque is a frame around the card',
+                    'points of the card inside it: %s' % inside))
+    for name in ('Slider true', 'Slider false', 'Upright true', 'Upright false'):
+        knob, track = knob_and_track(picture, name)
+        what = '%s slider%s has its knob' % ('an enabled' if name.endswith('true') else 'a disabled',
+                                             ' that stands' if name.startswith('Upright') else '')
+        results.append((track > 0 and knob >= track + 8, what, 'it is %d points thick, and its track %d' % (knob, track)))
+    enabled, disabled = arrow_contrast(picture, 'Menu true'), arrow_contrast(picture, 'Menu false')
+    results.append((enabled >= 48 and 16 <= disabled <= 0.75 * enabled,
+                    "the arrow of a disabled option menu is fainter than an enabled one's",
+                    'they differ from the button by %d and %d' % (disabled, enabled)))
+    return results
+
+
+def start_engine(engine, work, procs, more=()):
+    """Starts the engine with the script on a screen of its own, and puts both
+    first in procs: its environment, and the file that its lines go to."""
+    xvfb, display = start_xvfb()
+    procs.insert(0, xvfb)
+    lines_file = os.path.join(work, 'lines.txt')
+    home = os.path.join(work, 'home')
+    runtime = os.path.join(work, 'runtime')
+    os.makedirs(home)
+    os.makedirs(runtime, 0o700)
+    # (not the variables this was started with: they may say where there
+    # is a bus, and what differs is printed)
+    env = dict((name, os.environ[name]) for name in ('PATH', 'LD_LIBRARY_PATH') if name in os.environ)
+    env.update(DISPLAY=display, HOME=home, XDG_RUNTIME_DIR=runtime, LANG='C.UTF-8', OXT_GTK_CHECK_LOG=lines_file)
+    env.update(more)
+    with open(os.path.join(work, 'stderr.txt'), 'wb') as err:
+        procs.insert(0, subprocess.Popen([engine, SCRIPT], env=env, cwd=work, stdout=subprocess.DEVNULL, stderr=err))
+    return env, lines_file
+
+
+def end(procs, work):
+    for proc in procs:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+    shutil.rmtree(work, ignore_errors=True)
+
+
+def run_look(engine, theme, keep=None):
+    """The checks of how the controls look in a theme. keep: the file that the
+    picture is copied to."""
+    work = tempfile.mkdtemp(prefix='oxt-linux-gtk-look-')
+    procs = []
+    results = []
+    try:
+        path = os.path.join(work, 'look.png')
+        _, lines_file = start_engine(engine, work, procs, {'GTK_THEME': theme, 'OXT_GTK_CHECK_PICTURE': path})
+        ready = wait_for(lines_file, 'READY', procs[0]) and os.path.isfile(path)
+        results.append((ready, 'the engine made its picture', 'its lines were %s (exit code %s)'
+                        % (read_lines(lines_file)[:3], procs[0].poll())))
+        if ready:
+            if keep:
+                shutil.copyfile(path, keep)
+            with open(path, 'rb') as f:
+                results.extend(look_checks(Picture(*read_png(f.read()), rects=read_rects(read_lines(lines_file)))))
+        with open(os.path.join(work, 'stderr.txt'), encoding='utf-8', errors='replace') as f:
+            said = warnings(f.read())
+        results.append((not said, 'GTK wrote no warnings', ' | '.join(said)[:2000]))
+    except RuntimeError as e:
+        results.append((False, 'the run', str(e)))
+    finally:
+        end(procs, work)
+    return [(ok, '%s: %s' % (theme, what), detail) for ok, what, detail in results]
+
+
 def run(engine, gtk):
     work = tempfile.mkdtemp(prefix='oxt-linux-gtk-')
     procs = []
     results = []
     try:
-        xvfb, display = start_xvfb()
-        procs.append(xvfb)
-        lines_file = os.path.join(work, 'lines.txt')
-        home = os.path.join(work, 'home')
-        runtime = os.path.join(work, 'runtime')
-        os.makedirs(home)
-        os.makedirs(runtime, 0o700)
-        # (not the variables this was started with: they may say where there
-        # is a bus, and what differs is printed)
-        env = dict((name, os.environ[name]) for name in ('PATH', 'LD_LIBRARY_PATH') if name in os.environ)
-        env.update(DISPLAY=display, HOME=home, XDG_RUNTIME_DIR=runtime, LANG='C.UTF-8', OXT_GTK_CHECK_LOG=lines_file)
-        with open(os.path.join(work, 'stderr.txt'), 'wb') as err:
-            proc = subprocess.Popen([engine, SCRIPT], env=env, cwd=work, stdout=subprocess.DEVNULL, stderr=err)
-        procs.insert(0, proc)
+        env, lines_file = start_engine(engine, work, procs)
+        proc = procs[0]
         ready = wait_for(lines_file, 'READY', proc)
         lines = read_lines(lines_file)
         results.append((ready and 'CONTROLS %d' % CONTROLS in lines, 'the engine showed its window',
@@ -143,25 +293,21 @@ def run(engine, gtk):
             results.append(environment_check(env, lines))
             with open(lines_file + '.quit', 'w'):
                 pass
-            end = time.time() + 15
-            while time.time() < end and proc.poll() is None:
+            deadline = time.time() + 15
+            while time.time() < deadline and proc.poll() is None:
                 time.sleep(0.05)
             results.append((proc.poll() == 0, 'it quits', 'exit code %s' % proc.poll()))
         with open(os.path.join(work, 'stderr.txt'), encoding='utf-8', errors='replace') as f:
             said = warnings(f.read())
         results.append((not said, 'GTK wrote no warnings', ' | '.join(said)[:2000]))
         # dbus-launch writes one of these for each bus it starts for a display
-        buses = glob.glob(os.path.join(home, '.dbus', 'session-bus', '*'))
+        buses = glob.glob(os.path.join(env['HOME'], '.dbus', 'session-bus', '*'))
         results.append((not buses, 'no session bus was started', ', '.join(map(os.path.basename, buses))))
         stop_bus(buses)
     except RuntimeError as e:
         results.append((False, 'the run', str(e)))
     finally:
-        for proc in procs:
-            if proc.poll() is None:
-                proc.kill()
-                proc.wait()
-        shutil.rmtree(work, ignore_errors=True)
+        end(procs, work)
     return results
 
 
@@ -169,7 +315,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--engine', required=True, help='the standalone engine to run')
     ap.add_argument('--gtk', type=int, choices=(2, 3), help='the GTK it must run with (default: what its file names)')
-    ap.add_argument('--log', help='write the results to this file too')
+    ap.add_argument('--log', help='write the results to this file too, and the pictures beside it')
     args = ap.parse_args(argv)
 
     if not sys.platform.startswith('linux'):
@@ -180,7 +326,12 @@ def main(argv=None):
         return 1
     engine = os.path.abspath(args.engine)
     gtk = args.gtk or package.linux_engine_gtk(engine)
+    if args.log:
+        os.makedirs(os.path.dirname(os.path.abspath(args.log)), exist_ok=True)
     results = run(engine, gtk)
+    for theme in THEMES if gtk == 3 else ():
+        keep = '%s-%s.png' % (os.path.splitext(args.log)[0], theme.replace(':', '-')) if args.log else None
+        results += run_look(engine, theme, keep)
     lines = ['GTK %d%s' % (gtk, '' if shutil.which('dbus-launch') else
                            ' (there is no dbus-launch here, so nothing could have started a session bus)')]
     lines += ['%s %s%s' % ('PASS' if ok else 'FAIL', what, (': ' + detail) if detail and not ok else '')
@@ -190,7 +341,6 @@ def main(argv=None):
     text = '\n'.join(lines)
     log(text)
     if args.log:
-        os.makedirs(os.path.dirname(os.path.abspath(args.log)), exist_ok=True)
         with open(args.log, 'w', encoding='utf-8') as f:
             f.write(text + '\n')
     return 1 if failed else 0

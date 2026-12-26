@@ -1296,7 +1296,7 @@ MCEmscriptenSystem::TextConvertToUnicode(uint32_t p_input_encoding,
 			}
 	}
 
-	/* No converter: nothing comes out, as on Linux */
+	/* No converter: nothing comes out */
 	iconv_t t_converter = (iconv_t)-1;
 	if (t_encoding != nullptr)
 		t_converter = em_fetch_converter(t_encoding);
@@ -1324,9 +1324,8 @@ MCEmscriptenSystem::TextConvertToUnicode(uint32_t p_input_encoding,
 		}
 
 		/* A byte the code page has no character for, or a character
-		 * cut off at the end: U+FFFD for it, and on with the next.
-		 * (Linux's engine stops, and its RTF reader then takes what
-		 * the rest of its buffer held.) */
+		 * cut off at the end: U+FFFD for it, and on with the next, as
+		 * in the Linux engine */
 		t_out_bytes[0] = char(0xFD);
 		t_out_bytes[1] = char(0xFF);
 		t_out_bytes += 2;

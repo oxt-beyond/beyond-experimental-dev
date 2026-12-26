@@ -25,6 +25,10 @@ documentation keeps its own. A package that was refused its 15th file kept the
 14 before it, which was then all that the packages after it found, so a package
 keeps the files only when it has them all.
 
+In the evening the server refused one file seven times in a row, and the package
+was not made. A file that it refuses twice is now taken from its repository with
+git, which is on another server.
+
   python3 -m unittest discover -s tools/ci/tests
 """
 
@@ -32,9 +36,14 @@ import glob
 import hashlib
 import io
 import os
+import pathlib
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
+import time
+import types
 import unittest
 import urllib.error
 from unittest import mock
@@ -74,8 +83,11 @@ class Server(object):
         return Answer(BODY)
 
     def __enter__(self):
+        # (the modules' own name for it: subprocess sleeps too)
+        clock = types.SimpleNamespace(time=time.time, sleep=self.waited.append)
         self.patches = [mock.patch('urllib.request.build_opener', lambda *handlers: self),
-                        mock.patch.object(fetch_assets.time, 'sleep', self.waited.append)]
+                        mock.patch.object(fetch_assets, 'time', clock),
+                        mock.patch.object(xtalk_extensions, 'time', clock)]
         for p in self.patches:
             p.start()
         return self
@@ -112,6 +124,105 @@ class Pinned(unittest.TestCase):
             with self.assertRaisesRegex(self.ERROR, '404'):
                 self.download()
         self.assertEqual((server.asked, server.waited), (1, []))
+
+
+@unittest.skipUnless(shutil.which('git'), 'needs git')
+class FromItsRepository(unittest.TestCase):
+    """A file that the file server goes on refusing, taken with git from a
+    repository that is here in place of GitHub's"""
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.cache = os.path.join(tmp.name, 'cache')
+        self.repository = os.path.join(tmp.name, 'repositories', 'owner', 'name.git')
+        os.makedirs(os.path.join(self.repository, 'a folder'))
+        self.git('init', '-q')
+        for name in ('a folder/a+b.txt', 'another.txt'):
+            with open(os.path.join(self.repository, name), 'wb') as f:
+                f.write(BODY if '+' in name else b'another file')
+        self.git('add', '.')
+        self.git('-c', 'user.name=x', '-c', 'user.email=x@example.org', 'commit', '-q', '-m', 'the first')
+        self.commit = self.git('rev-parse', 'HEAD')
+        self.git('-c', 'user.name=x', '-c', 'user.email=x@example.org', 'commit', '-q', '--allow-empty', '-m', 'the second')
+        # (as GitHub's server does)
+        self.git('config', 'uploadpack.allowFilter', 'true')
+        self.git('config', 'uploadpack.allowAnySHA1InWant', 'true')
+        here = pathlib.Path(tmp.name, 'repositories').as_uri() + '/%s.git'
+        for patch in (mock.patch.object(fetch_assets, 'GIT_URL', here),
+                      # (git gets the file itself, later than the commit, only from servers)
+                      mock.patch.dict(os.environ, {'GIT_ALLOW_PROTOCOL': 'file'})):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.log = []
+
+    def git(self, *args):
+        return subprocess.run(('git', '-C', self.repository) + args, check=True, stdout=subprocess.PIPE,
+                              universal_newlines=True).stdout.strip()
+
+    def fetch(self, *statuses, path='a%20folder/a+b.txt', commit=None):
+        asset = {'id': 'a file', 'sha256': hashlib.sha256(BODY).hexdigest(), 'size': len(BODY),
+                 'url': 'https://raw.githubusercontent.com/owner/name/%s/%s' % (commit or self.commit, path)}
+        with Server(*statuses) as self.server:
+            with open(fetch_assets.fetch(asset, self.cache, log=self.log.append), 'rb') as f:
+                return f.read()
+
+    def test_a_file_refused_twice(self):
+        self.assertEqual(self.fetch(503, 503), BODY)
+        self.assertEqual((self.server.asked, self.server.waited), (2, [fetch_assets.DELAYS[0]]))
+        self.assertEqual(os.listdir(self.cache), ['a+b.txt'])
+
+    def test_a_file_refused_once(self):
+        self.assertEqual(self.fetch(503, 200), BODY)
+        self.assertNotIn('with git', '\n'.join(self.log))
+
+    def test_nothing_but_the_one_file_is_taken(self):
+        ran = []
+        run = subprocess.run
+        with mock.patch.object(fetch_assets.subprocess, 'run', side_effect=lambda args, **how: (
+                ran.append(args[3:]), run(args, **how))[1]):
+            self.fetch(503, 503)
+        self.assertIn(['fetch', '-q', '--no-tags', '--depth=1', '--filter=blob:none', 'origin', self.commit], ran)
+        self.assertEqual(ran[-1], ['cat-file', 'blob', self.commit + ':a folder/a+b.txt'])
+
+    def test_git_fails_too(self):
+        # The server is asked again as before, and git once more at the end
+        for what, how in (('no such commit', {'commit': '1' * 40}), ('no such file', {'path': 'b.txt'})):
+            with self.subTest(what):
+                del self.log[:]
+                self.assertEqual(self.fetch(503, 503, 503, 200, **how), BODY)
+                self.assertEqual(self.server.waited, list(fetch_assets.DELAYS[:3]))
+                shutil.rmtree(self.cache)
+                with self.assertRaisesRegex(fetch_assets.AssetError, 'max_conn'):
+                    self.fetch(*[503] * fetch_assets.ATTEMPTS, **how)
+                self.assertEqual(self.server.waited, list(fetch_assets.DELAYS))
+                self.assertEqual(sum('with git' in line for line in self.log), 3)
+                self.assertEqual(os.listdir(self.cache), [])
+
+    def test_without_git(self):
+        with mock.patch.object(fetch_assets.shutil, 'which', return_value=None):
+            self.assertEqual(self.fetch(503, 503, 200), BODY)
+        self.assertEqual(self.server.waited, list(fetch_assets.DELAYS[:2]))
+
+    def test_what_git_brings_is_checked_as_a_download_is(self):
+        with self.assertRaisesRegex(fetch_assets.AssetError, 'does not match the manifest'):
+            self.fetch(503, 503, path='another.txt')
+        self.assertEqual(os.listdir(self.cache), [])
+
+    def test_the_addresses_it_is_for(self):
+        where = fetch_assets._in_repository
+        self.assertEqual(where('https://raw.githubusercontent.com/o-1/n.x/%s/a%%20b/c+d.txt' % self.commit),
+                         ('o-1/n.x', self.commit, 'a b/c+d.txt'))
+        for address in ('https://raw.githubusercontent.com/owner/name/main/a.txt',
+                        'https://raw.githubusercontent.com/owner/name/%s/' % self.commit,
+                        'http://raw.githubusercontent.com/owner/name/%s/a.txt' % self.commit,
+                        'https://example.org/owner/name/%s/a.txt' % self.commit,
+                        'https://github.com/owner/name/releases/download/v1/a.zip'):
+            self.assertIsNone(where(address), address)
+        # and the pinned files have such addresses
+        pinned = xtalk_extensions.load_manifest()['members']
+        addresses = [xtalk_extensions.file_url(m, f) for m in pinned for f in m['files']]
+        self.assertGreater(len(addresses), 100)
+        self.assertEqual([a for a in addresses if where(a) is None], [])
 
 
 class Unpinned(Pinned):

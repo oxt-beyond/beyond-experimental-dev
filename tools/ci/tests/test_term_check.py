@@ -16,7 +16,8 @@
 
 """tools/ci/term_check.py: how it judges the way an engine ended, that its
 stack knows every case's mode, that Build (Linux) runs it, and that the
-engine's own calls of the display are ones a TERM waits for.
+engine answers a TERM where a script can run, in all its loops, and not in
+the signal's handler.
 
   python3 -m unittest discover -s tools/ci/tests
 """
@@ -57,6 +58,14 @@ class JudgeTest(unittest.TestCase):
     def test_an_engine_that_did_not_ask(self):
         self.assertIn('the stack wrote READY, not', tc.judge(['READY'], tc.ONCE, 255, [15]))
 
+    def test_where_many_lines_go_wrong(self):
+        many = ['READY'] + tc.MANY_TIMES
+        self.assertEqual(tc.compare(many, many), '')
+        self.assertEqual(tc.compare(many[:4], many), 'after 4 lines the stack wrote nothing, not ANSWERED 2')
+        self.assertEqual(tc.compare(many[:4] + ['LOST the result'] + many[4:], many),
+                         'after 4 lines the stack wrote LOST the result, not ANSWERED 2')
+        self.assertEqual(tc.compare(many + ['ASKED 101'], many), 'after 201 lines the stack wrote ASKED 101, not nothing')
+
     def test_a_crash_is_not_an_end(self):
         self.assertEqual(tc.judge(['READY'], [], -signal.SIGSEGV, []), 'the engine ended with -11, not 255')
         # ... nor one that the engine sees, which ends with the same code
@@ -92,25 +101,45 @@ class StackTest(unittest.TestCase):
 
 
 class EngineTest(unittest.TestCase):
-    """The event loop's calls of the display's, and the drawing's."""
+    """Where the engine answers a TERM: these fail in one case of many when
+    they are wrong, or in a loop that no check here can start."""
 
-    HOLD = 'MCLinuxTermHold t_hold'
+    def source(self, name):
+        # (without the lines that are only a comment)
+        return re.sub(r'(?m)^\s*//.*\n', '', read('engine', 'src', name))
 
-    def test_the_calls_that_a_term_waits_for(self):
-        for name, start in (('lnxdcs.cpp', 'void MCScreenDC::sync('),
-                            ('lnxdcs.cpp', 'void MCScreenDC::flush('),
-                            ('lnxdclnx.cpp', 'void MCScreenDC::EnqueueGdkEvents('),
-                            ('lnxstack.cpp', 'void MCX11PutImage(')):
-            self.assertIn(self.HOLD, function(read('engine', 'src', name), start), start)
+    def test_the_handler_only_makes_a_note(self):
+        handler = function(self.source('dsklnx.cpp'), 'static void handle_signal(')
+        self.assertRegex(handler, r'case SIGTERM:\s*note_end_signal\(sig\);\s*break;')
+        self.assertNotRegex(handler, r'(?<!_)exit\(')
+        note = function(self.source('dsklnx.cpp'), 'static void note_end_signal(')
+        self.assertEqual(sorted(set(re.findall(r'(\w+)\(', note)) - {'if'}),
+                         ['MCActionsSchedule', 'clock_seconds', 'note_end_signal', 'set_timer'])
 
-    def test_the_event_loop_has_no_other(self):
-        loop = function(read('engine', 'src', 'lnxdce.cpp'), 'Boolean MCScreenDC::wait(')
-        self.assertRegex(loop, r'%s;\s*DoRunloopActions\(\);\s*\}' % self.HOLD)
-        self.assertEqual(re.findall(r'\bg[dt]k_\w+\(', loop), ['gdk_x11_display_get_xdisplay('])
+    def test_both_event_loops_answer_it(self):
+        for name, start in (('lnxdce.cpp', 'Boolean MCScreenDC::wait('), ('uidc.cpp', 'Boolean MCUIDC::wait(')):
+            loop = function(self.source(name), start)
+            self.assertIn('bool t_signalled = siguser();', loop, start)
+            # (its script can have sent a message that is due now)
+            self.assertRegex(loop, r'm_clock->Wait\(donepending \|\| t_dispatched \|\| t_signalled \? 0 : ', start)
 
-    def test_a_term_that_waited_can_end_the_loop(self):
-        loop = function(read('engine', 'src', 'lnxdce.cpp'), 'Boolean MCScreenDC::wait(')
-        self.assertRegex(loop, r'sync\(DNULL\);\s*//[^\n]*\n\s*if \(MCquit\)\s*break;\s*done = m_clock->Wait\(')
+    def test_so_does_every_loop_of_its_own(self):
+        for name in sorted(os.listdir(os.path.join(ROOT, 'engine', 'src'))):
+            if not name.endswith('.cpp'):
+                continue
+            source = self.source(name)
+            for before in re.findall(r'(.*)\n\s*g_main_context_iteration\(NULL, TRUE\)', source):
+                self.assertIn(before.strip(), ('siguser();', 'MCS_answerendsignal();'), name)
+        dialogs = self.source('lnxans.cpp')
+        self.assertIn('MCS_answerendsignal();', function(dialogs, 'static gboolean gtk_idle_callback'))
+        for before in dialogs.split('gtk_dialog_run(')[:-1]:
+            self.assertIn('g_timeout_add(100, gtk_idle_callback, NULL);', before[before.rindex('\n{\n'):])
+
+    def test_a_statement_in_a_browsers_loop_does_not(self):
+        hold = 'MCLinuxTermHold t_hold;'
+        self.assertIn(hold, function(self.source('lnxdclnx.cpp'), 'void MCScreenDC::EnqueueGdkEvents('))
+        self.assertRegex(function(self.source('lnxdce.cpp'), 'Boolean MCScreenDC::wait('),
+                         r'%s\s*DoRunloopActions\(\);\s*\}' % hold)
 
 
 class WorkflowTest(unittest.TestCase):

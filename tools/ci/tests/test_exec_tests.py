@@ -27,6 +27,8 @@ import sys
 import tempfile
 import unittest
 
+import yaml
+
 CI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(os.path.dirname(CI))
 sys.path.insert(0, CI)
@@ -35,6 +37,10 @@ import exec_tests  # noqa: E402
 import run_engine_tests  # noqa: E402
 
 BASELINE = os.path.join(CI, 'exec-tests-baseline.txt')
+# (the runner's names for the failures of one platform, and of one processor)
+FOR_LINUX, FOR_WINDOWS, FOR_WINDOWS_64 = (
+    run_engine_tests.family_baseline(BASELINE, which) for which in ('linux', 'windows', 'windows-x86_64'))
+BASELINES = (BASELINE, FOR_LINUX, FOR_WINDOWS, FOR_WINDOWS_64)
 
 SAMPLE = '''setup " <a> is among the tokens of <b> "
 
@@ -75,8 +81,11 @@ class Convert(unittest.TestCase):
             self.assertIn('   set the defaultStack to "Test"', block)
 
     def test_a_test_line_is_an_assertion_named_by_its_line(self):
-        self.assertIn('   TestAssert "line 5: " & quote & "func" & quote & " is among the tokens of " & quote & '
-                      '"x func(y)" & quote & "", ("func" is among the tokens of "x func(y)")', self.script)
+        self.assertIn('   put ("func" is among the tokens of "x func(y)") into ___temp___\n'
+                      '   put the result into ___result___\n'
+                      '   TestAssert "line 5: " & quote & "func" & quote & " is among the tokens of " & quote & '
+                      '"x func(y)" & quote & "", ___temp___\n'
+                      '   keepResult ___result___\n', self.script)
 
     def test_test_error_checks_the_error_it_caught(self):
         # the framework checked "__error__", a variable it never set, so
@@ -86,6 +95,17 @@ class Convert(unittest.TestCase):
         self.assertIn('TestAssert "line 6: 1 + " & quote & "x" & quote & " throws", ___error___ is not empty', block)
         self.assertIn('TestAssert "line 7: 1 + 2 does not throw", ___error___ is empty', self.script)
         self.assertNotIn('__error__ is', self.script.replace('___error___', ''))
+
+    def test_the_result_is_still_there_for_the_next_check(self):
+        # "test queryRegistry(tKey) is empty", then "test the result is
+        # "bad key"": a TestAssert between the two empties the result
+        self.assertIn('private command keepResult pResult\n   return pResult\nend keepResult\n', self.script)
+        lines = self.script.splitlines()
+        checks = [i for i, line in enumerate(lines) if line.startswith('   TestAssert ')]
+        self.assertEqual(len(checks), 4)
+        for i in checks:
+            self.assertEqual(lines[i - 1], '   put the result into ___result___')
+            self.assertEqual(lines[i + 1], '   keepResult ___result___')
 
     def test_script_lines_are_kept_and_a_description_is_a_diagnostic(self):
         self.assertIn('\nput "a" into tVar\n', self.script)
@@ -137,27 +157,66 @@ class Baseline(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             exec_tests.write_all(out_dir=tmp)
             names = set('exec: ' + t[2] for t in run_engine_tests.lcs_tests(tmp, None, 'exec', tmp))
-        known = run_engine_tests.read_baseline(BASELINE)
-        self.assertTrue(known)
-        for name in known:
-            self.assertIn(name, names)
+        for path in BASELINES:
+            known = run_engine_tests.read_baseline(path)
+            self.assertTrue(known, path)
+            for name in known:
+                self.assertIn(name, names, path)
 
     def test_every_group_says_why(self):
-        groups = read(BASELINE).split('\n\n')[1:]
-        for group in groups:
-            lines = group.strip().splitlines()
-            self.assertTrue(lines[0].startswith('#'), group[:80])
-            self.assertTrue(any(x.startswith(('exec: ', '? exec: ')) for x in lines), group[:80])
+        for path in BASELINES:
+            groups = read(path).split('\n\n')[1:]
+            for group in groups:
+                lines = group.strip().splitlines()
+                self.assertTrue(lines[0].startswith('#'), group[:80])
+                self.assertTrue(any(x.startswith(('exec: ', '? exec: ')) for x in lines), group[:80])
+
+    def test_an_entry_is_in_one_list_of_a_platform(self):
+        shared = set(run_engine_tests.read_baseline(BASELINE))
+        windows = set(run_engine_tests.read_baseline(FOR_WINDOWS))
+        for path in (FOR_LINUX, FOR_WINDOWS, FOR_WINDOWS_64):
+            self.assertEqual(shared & set(run_engine_tests.read_baseline(path)), set(), path)
+        self.assertEqual(windows & set(run_engine_tests.read_baseline(FOR_WINDOWS_64)), set())
+
+    def test_windows_has_what_the_tests_were_written_for(self):
+        """The registry, starting programs and the clipboard work there."""
+        known = [name for path in (BASELINE, FOR_WINDOWS, FOR_WINDOWS_64) for name in run_engine_tests.read_baseline(path)]
+        for name in known:
+            self.assertNotRegex(name, r'Registry|ExecLaunch|ExecOpenProcess|pasteboard/')
+
+
+def steps(workflow, name='Legacy engine tests'):
+    """{job: step} of the workflow's steps of that name."""
+    with open(os.path.join(REPO, '.github', 'workflows', workflow), encoding='utf-8') as f:
+        jobs = yaml.safe_load(f)['jobs']
+    return dict((job, step) for job, what in jobs.items() for step in what.get('steps', ()) if step.get('name') == name)
 
 
 class Workflow(unittest.TestCase):
+    ARGUMENTS = '--suite exec --jobs 4 --baseline tools/ci/exec-tests-baseline.txt --log '
+
     def test_build_linux_runs_them_on_x86_64(self):
-        text = read(os.path.join(REPO, '.github', 'workflows', 'build-linux.yml'))
-        start = text.index('- name: Legacy engine tests\n')
-        step = text[start:text.index('\n\n', start)]
-        self.assertIn("if: matrix.arch == 'x86_64'", step)
-        self.assertIn('--suite exec', step)
-        self.assertIn('--baseline tools/ci/exec-tests-baseline.txt', step)
+        (job, step), = steps('build-linux.yml').items()
+        self.assertEqual(job, 'build')
+        self.assertEqual(step['if'], "matrix.arch == 'x86_64'")
+        self.assertIn(' --bin "linux-$ARCH-bin" ' + self.ARGUMENTS, step['run'])
+
+    def test_both_windows_builds_run_them(self):
+        found = steps('build-windows.yml')
+        self.assertEqual(sorted(found), ['build', 'build-x86'])
+        for job, which in (('build', 'win-x86_64-bin'), ('build-x86', 'win-x86-bin --arch x86')):
+            self.assertIn(' --bin %s %s' % (which, self.ARGUMENTS), found[job]['run'])
+            self.assertNotIn('continue-on-error', found[job])
+            # What it prints and the log are there whatever failed before it
+            self.assertEqual(found[job]['if'], "${{ !cancelled() && steps.upload.outcome == 'success' }}")
+
+    def test_they_disturb_nothing_after_them_on_windows(self):
+        """They act on the desktop: no other check of the 64-bit job comes
+        after them, only what collects and sums up."""
+        with open(os.path.join(REPO, '.github', 'workflows', 'build-windows.yml'), encoding='utf-8') as f:
+            names = [s['name'] for s in yaml.safe_load(f)['jobs']['build']['steps']]
+        self.assertEqual(names[names.index('Legacy engine tests') + 1:],
+                         ['Collect logs', 'Report failure diagnostics', 'Upload logs', 'Write job summary'])
 
     def test_the_desktop_ones_are_intrusive(self):
         for ident in ('exec: files/ExecLaunchApplication: TestBlock1', 'exec: files/EvalSetRegistry: TestBlock1',
@@ -184,3 +243,15 @@ class Serial(unittest.TestCase):
 
     def test_the_other_legacy_tests_still_run_beside_each_other(self):
         self.assertFalse('math/EvalAbs'.startswith(run_engine_tests.SERIAL_FILES))
+
+    def test_the_script_tests_that_act_on_the_desktop_do_too(self):
+        """One that sets the clipboard, or ends every Notepad, would do so
+        under the others."""
+        tests = run_engine_tests.lcs_tests(os.path.join(REPO, 'tests', 'lcs'), None)
+        entries = [x for x in run_engine_tests.INTRUSIVE if x.startswith('^lcs: ')]
+        self.assertTrue(entries)
+        for entry in entries:
+            named = [ident for path, name, ident in tests if re.search(entry, 'lcs: ' + ident)]
+            self.assertTrue(named, 'no script test is ' + entry)
+            for ident in named:
+                self.assertTrue(ident.startswith(run_engine_tests.SERIAL_FILES), ident)

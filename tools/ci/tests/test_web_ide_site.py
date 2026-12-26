@@ -260,10 +260,10 @@ class TheZipsCompression(unittest.TestCase):
         with open(os.path.join(REPO, '.github', 'workflows', 'web-ide.yml'), encoding='utf-8') as f:
             workflow = f.read()
         triggers = workflow.split('\non:\n', 1)[1].split('\n  workflow_dispatch:', 1)[0]
+        # (a pull request's: the night starts main's run by the same list)
         lists = re.findall(r'\n    paths:\n((?:      - .+\n)+)', triggers)
-        self.assertEqual(len(lists), 2)
-        for paths in lists:
-            self.assertIn('      - engine/src/em-*\n      - engine/src/minizip.cpp\n', paths)
+        self.assertEqual(len(lists), 1)
+        self.assertIn('      - engine/src/em-*\n      - engine/src/minizip.cpp\n', lists[0])
         with open(os.path.join(REPO, 'engine', 'src', 'em-standalone.cpp'), encoding='utf-8') as f:
             self.assertIn('MCMiniZipExtractItem(t_zip, p_name,', f.read())
 
@@ -277,12 +277,10 @@ class TheZipsCompression(unittest.TestCase):
             workflow = f.read()
         triggers = workflow.split('\non:\n', 1)[1].split('  workflow_dispatch:', 1)[0]
         lists = re.findall(r'\n    paths:\n((?:      (?:- |# ).+\n)+)', triggers)
-        self.assertEqual(len(lists), 2)
-        self.assertEqual(lists[0], lists[1])
-        for paths in lists:
-            for path in ('engine/src/**', 'engine/include/**', 'libfoundation/**',
-                         'libscript/**', 'libgraphics/**'):
-                self.assertIn('      - %s\n' % path, paths)
+        self.assertEqual(len(lists), 1)
+        for path in ('engine/src/**', 'engine/include/**', 'libfoundation/**',
+                     'libscript/**', 'libgraphics/**'):
+            self.assertIn('      - %s\n' % path, lists[0])
         for folder in ('engine/src', 'engine/include', 'libfoundation', 'libscript', 'libgraphics'):
             self.assertTrue(os.path.isdir(os.path.join(REPO, folder)), folder)
         self.assertTrue(os.path.isfile(os.path.join(REPO, 'engine', 'src', 'handler.cpp')))

@@ -42,6 +42,12 @@ bool MCNotifyDispatch(bool safe);
 // MW-2013-06-14: [[ DesktopPingWait ]] Wake up any currently running 'wait'.
 void MCNotifyPing(bool p_high_priority);
 
+// OXT-Beyond: for a wait that sleeps in select(), as that of Linux does, and that
+// of macOS without windows. It wakes when this can be read (-1 if there is no
+// such thing), and reads it then
+int MCNotifyGetPipe(void);
+void MCNotifyReadPipe(void);
+
 // Returns true if there is a pending notification
 bool MCNotifyPending(void);
 

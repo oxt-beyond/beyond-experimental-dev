@@ -14,6 +14,10 @@
  You should have received a copy of the GNU General Public License
  along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 
 #ifndef RAW_CLIPBOARD_H
 #define RAW_CLIPBOARD_H
@@ -155,6 +159,12 @@ public:
     // This is not needed on some systems and not possible on others but, for
     // those that do implement it, not doing so is a huge user annoyance!
     virtual bool FlushData() = 0;
+    
+    // Makes sure that the contents that PullUpdates() found stay available
+    // while the clipboard is locked, whatever other programs do with the
+    // system's one. A clipboard that asks for the data of a representation only
+    // when it is wanted asks for all of it here.
+    virtual void KeepContents() {}
     
     // Returns the maximum number of items that can be added to the clipboard.
     // This will usually be either 1 or a very large integer (e.g. UINDEX_MAX),

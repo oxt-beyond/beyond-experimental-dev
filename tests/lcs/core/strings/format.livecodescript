@@ -56,3 +56,60 @@ on TestFormatNarrowIntegersUnchanged
    TestAssert "format %c", format("%c", 65) is "A"
    TestAssert "format %hd", format("%hd", 70000) is "4464"
 end TestFormatNarrowIntegersUnchanged
+
+-- OXT-Beyond: "\x" with one hexadecimal digit after it, as in LiveCode 6.
+-- The engine ended with a crash. (The formats are not literals, as an escape
+-- that a literal format has is the compiler's to read.)
+on TestFormatOneHexDigit
+   local tFormat
+   put "a\x4" into tFormat
+   TestAssertIs "one digit at the end", format(tFormat), "a" & numToChar(4)
+   put "a\x4z" into tFormat
+   TestAssertIs "one digit and a letter", format(tFormat), "a" & numToChar(4) & "z"
+   put "a\xfg" into tFormat
+   TestAssertIs "one digit that is a letter", format(tFormat), "a" & numToChar(15) & "g"
+   put "a\x414" into tFormat
+   TestAssertIs "two digits and a digit", format(tFormat), "aA4"
+   put "a\x4" & numToCodepoint(0x0664) into tFormat
+   TestAssertIs "one digit and another script's", format(tFormat), "a" & numToChar(4) & numToCodepoint(0x0664)
+end TestFormatOneHexDigit
+
+-- Leaves other text in the memory that the next short texts are put in.
+private command _WriteOverMemory
+   local tTexts, tIndex
+   repeat with tIndex = 1 to 300
+      put char 1 to 23 of "xyzxyzxyzxyzxyzxyzxyzxyzxyz" into tTexts[tIndex]
+   end repeat
+end _WriteOverMemory
+
+-- OXT-Beyond: a format that ends in "\" or in "\x" was read on past its end,
+-- into whatever was in memory there. What comes out is what came out when
+-- that was nothing: a null character.
+on TestFormatEndsInBackslash
+   local tFormat
+   put "\" into tFormat
+   TestAssertIs "a backslash alone", format(tFormat), null
+   put "abcdefg\" into tFormat
+   _WriteOverMemory
+   TestAssertIs "a backslash at the end", format(tFormat), "abcdefg" & null
+   put "abcdef\x" into tFormat
+   _WriteOverMemory
+   TestAssertIs "a backslash and an x at the end", format(tFormat), "abcdef" & null
+end TestFormatEndsInBackslash
+
+-- OXT-Beyond: flags that are given again and again change nothing. There was
+-- room for some thirty, and the engine ended when there were more.
+on TestFormatManyFlags
+   local tFlags
+   repeat 60 times
+      put "-" after tFlags
+   end repeat
+   TestAssertIs "sixty minus signs", format("%" & tFlags & "5d|", 12), "12   |"
+   TestAssertIs "and for a string", format("%" & tFlags & "5s|", "ab"), "ab   |"
+   put empty into tFlags
+   repeat 5000 times
+      put "+0" after tFlags
+   end repeat
+   TestAssertIs "ten thousand flags", format("%" & tFlags & "5d|", 12), "+0012|"
+   TestAssertIs "a few", format("%-+5d|%05d|%#x", 12, 12, 255), "+12  |00012|0xff"
+end TestFormatManyFlags

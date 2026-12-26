@@ -172,6 +172,11 @@ extern real8 MCS_microseconds(void);
 // on past 19 January 2038 on 32-bit Linux
 extern real8 MCS_unixnow(void);
 extern bool MCS_unixlocaltime(struct tm& r_tm);
+// OXT-Beyond: a signal that tells the engine to end (TERM, say) waits until the
+// engine answers it: in a loop that waits for events, where it is true when a
+// script has answered, or after a statement of a script (dsklnx.cpp)
+extern bool MCS_answerendsignal(void);
+extern void MCS_answerendsignalafterstatement(void);
 #endif
 extern const MCDateTimeLocale *MCS_getdatetimelocale(void);     // REMOVE ME
 extern MCLocaleRef MCS_getsystemlocale();

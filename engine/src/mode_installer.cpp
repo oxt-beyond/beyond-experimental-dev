@@ -1567,14 +1567,11 @@ bool MCModeShouldLoadStacksOnStartup(void)
 	return false;
 }
 
-// In standalone mode, we try to work out what went wrong...
-void MCModeGetStartupErrorMessage(MCStringRef& r_caption, MCStringRef& r_text)
+// In installer mode, we say what went wrong.
+void MCModeGetStartupErrorMessage(MCStringRef p_reason, MCStringRef& r_caption, MCStringRef& r_text)
 {
-	r_caption = MCSTR("Initialization Error");
-	if (MCValueGetTypeCode(MCresult -> getvalueref()) == kMCValueTypeCodeString)
-		r_text = MCValueRetain((MCStringRef)MCresult -> getvalueref());
-	else
-		r_text = MCSTR("unknown reason");
+	r_caption = MCValueRetain(MCSTR("Initialization Error"));
+	r_text = MCValueRetain(p_reason);
 }
 
 // In standalone mode, we can only set an object's script if has non-zero id.

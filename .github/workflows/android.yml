@@ -85,9 +85,12 @@
 name: Android builder
 
 on:
+  # No push: nightly.yml's cutoff starts main's run once a night, when main
+  # has changed any of these files since the last (tools/ci/nightly.py
+  # CHECKS; until 2026-12-25 every such merge did)
   pull_request:
     branches: [ main ]
-    paths: &android-paths
+    paths:
       - .github/workflows/android.yml
       - tools/ci/android_check.py
       - tools/ci/android-check.livecodescript
@@ -100,9 +103,6 @@ on:
       - 'engine/src/java/**'
       - tools/oxt/xtalk-extensions.json
       - tools/oxt/xtalk_extensions.py
-  push:
-    branches: [ main ]
-    paths: *android-paths
   workflow_dispatch:
     inputs:
       tag:

@@ -1,0 +1,28 @@
+# Legacy engine tests (tools/ci/run_engine_tests.py --suite exec) known to
+# fail on Linux x86_64 with -ui that are not in exec-tests-baseline.txt
+# (the failures on every platform), which says what these tests are.
+
+# Windows only: the registry, Notepad and a process given input. The tests
+# were written for LiveCode 5.5 on Windows
+exec: files/EvalDeleteRegistry: TestBlock1
+exec: files/EvalListRegistry: TestBlock1
+exec: files/EvalQueryRegistry: TestBlock1
+exec: files/EvalQueryRegistry: TestBlock2
+exec: files/EvalSetRegistry: TestBlock1
+exec: files/EvalSetRegistry: TestBlock2
+exec: files/ExecLaunchApplication: TestBlock1
+exec: files/ExecLaunchDocument: TestBlock1
+exec: files/ExecLaunchUrl: TestBlock1
+exec: files/ExecOpenProcess: TestBlock1
+
+# "test false" on every platform but Windows, and an "x86_64" processor,
+# which the test's list of 2012 does not have
+exec: engine/EvalMachine: TestBlock1
+exec: engine/EvalProcessor: TestBlock1
+
+# With -ui there is no clipboard on Linux
+exec: pasteboard/ExecCopy: TestBlock1
+exec: pasteboard/ExecCopyObject: TestBlock1
+exec: pasteboard/ExecCut: TestBlock1
+exec: pasteboard/ExecCutObject: TestBlock1
+exec: pasteboard/ExecPaste: TestBlock1

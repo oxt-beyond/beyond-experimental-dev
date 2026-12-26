@@ -59,8 +59,8 @@ The suites, as tests/Makefile names them:
             each .test file a LiveCode Script test in _tests/_exec, which
             runs as those of lcs do, named by its path in
             engine/exec-tests ("exec: math/EvalAdd: TestBlock1").
-            build-linux.yml runs it with its own baseline,
-            tools/ci/exec-tests-baseline.txt.
+            build-linux.yml and build-windows.yml run it with a baseline of
+            its own, tools/ci/exec-tests-baseline.txt with its supplements.
   lcb       (lcb-check) the LiveCode Builder tests of tests/lcb (the
             virtual machine, the standard library and compiled code): each
             "Test..." handler of each module, run on its own by lc-run with
@@ -170,6 +170,7 @@ SERIAL_FILES = (
     'liburl/',              # outside hosts, and their time limits
     'core/engine/clipboard',
     'core/chunks/cut',      # the clipboard
+    'core/execution/deletion-in-messages',  # the clipboard, in TestCutTheSelection
     'core/files/files',     # Notepad or TextEdit, Test.txt on the Desktop, the registry
     'core/files/process-list',  # programs it starts and the list of them
     # exec: the legacy file tests make, rename and delete the same test.tmp
@@ -187,6 +188,8 @@ INTRUSIVE = (
     # set the clipboardData and the fullClipboardData
     r'^lcs: core/engine/clipboard: ',
     r'^lcs: core/chunks/cut: TestCutVar$',
+    # cuts and copies a button
+    r'^lcs: core/execution/deletion-in-messages: TestCutTheSelection$',
     # the legacy engine tests (engine/exec-tests): taskkill /IM notepad.exe
     # and cmd.exe, the registry under HKEY_CURRENT_USER, the clipboard
     r'^exec: files/(ExecLaunch|ExecCloseProcess|ExecOpenProcess|Eval\w*Registry)',

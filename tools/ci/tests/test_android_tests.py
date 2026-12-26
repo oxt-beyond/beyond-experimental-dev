@@ -1123,6 +1123,9 @@ class TestLibrary(unittest.TestCase):
                               ('core/engine/engine', 'TestUngroupAndQuit')):
             text = read('tests', 'lcs', path + '.livecodescript')
             body = re.search(r'(?ms)^on %s\b(.*?)^end %s\b' % (handler, handler), text).group(1)
+            # (this one has it in a handler that it shares with another test)
+            for shared in re.findall(r'(?m)^\s*(_\w+) ', body):
+                body += re.search(r'(?ms)^private command %s\b(.*?)^end %s\b' % (shared, shared), text).group(1)
             self.assertIn('TestRunStack', body, handler)
             self.assertNotIn('shell(', body, handler)
         build = read('tests', 'lcs', 'xtalkassistant', 'build.livecodescript')

@@ -29,16 +29,24 @@ script "oxt_term_check"
 --   later     one message has the engine go to the display, and none comes
 --             after it. The first shutDownRequest is refused and a message is
 --             sent, and the second is passed
+--   work      a script that never waits takes and gives back memory, moves a
+--             button and writes in a field all the time. A hundredth
+--             shutDownRequest is passed, and those before it refused
+--   dialog    as refuse, with a file dialog open
+--   select    as refuse, while a script waits for an area of the screen to be
+--             selected
 --
 -- It writes what happens to $OXT_TERM_CHECK_LOG, a line each.
 
-local sMode, sAsked
+local sMode, sAsked, sCount
 
 on startup
    put $OXT_TERM_CHECK_MODE into sMode
    put 0 into sAsked
    create stack "Shown"
    set the rect of stack "Shown" to 60, 60, 360, 260
+   create button "Moving" in card 1 of stack "Shown"
+   create field "Written" in card 1 of stack "Shown"
    go stack "Shown"
    if sMode is among the items of "frozen,display" then
       send "goAgain" to me in 1 millisecond
@@ -52,10 +60,45 @@ end startup
 
 on ready
    logLine "READY"
-   if sMode is "later" then
-      send "goOnce" to me in 1 second
-   end if
+   switch sMode
+      case "later"
+         send "goOnce" to me in 1 second
+         break
+      case "work"
+         repeat forever
+            work
+         end repeat
+         break
+      case "dialog"
+         answer file "Choose"
+         break
+      case "select"
+         import snapshot
+         break
+   end switch
 end ready
+
+private command work
+   local tArray
+   repeat with i = 1 to 100
+      put "abc" & i & "def" into tArray[i]
+      giveResult
+      -- (the messages that the engine sends for a signal must not change it)
+      if the result is not "kept" then
+         logLine "LOST the result"
+      end if
+   end repeat
+   get the keys of tArray
+   sort lines of it numeric
+   replace return with comma in it
+   add 1 to sCount
+   set the loc of button "Moving" of card 1 of stack "Shown" to 50 + sCount mod 200, 50 + sCount mod 100
+   put it into field "Written" of card 1 of stack "Shown"
+end work
+
+private command giveResult
+   return "kept"
+end giveResult
 
 on goOnce
 end goOnce
@@ -77,7 +120,9 @@ on shutDownRequest
    end if
    add 1 to sAsked
    logLine "ASKED" && sAsked
-   if sMode is "slow" then
+   if sMode is "work" then
+      work
+   else if sMode is "slow" then
       wait 1 second with messages
    else if sMode is "display" then
       wait 100 milliseconds with messages
@@ -86,7 +131,10 @@ on shutDownRequest
       send "doLater" to me in 0 seconds
    end if
    logLine "ANSWERED" && sAsked
-   if sMode is among the items of "refuse,slow,later" and sAsked is 1 then
+   if sMode is among the items of "refuse,slow,later,dialog,select" and sAsked is 1 then
+      exit shutDownRequest
+   end if
+   if sMode is "work" and sAsked < 100 then
       exit shutDownRequest
    end if
    pass shutDownRequest

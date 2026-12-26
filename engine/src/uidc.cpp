@@ -50,6 +50,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "notify.h"
 #include "mode.h"
 #include "eventqueue.h"
+#include "socket_list.h"
 
 #include "graphicscontext.h"
 
@@ -452,9 +453,13 @@ uint2 MCUIDC::getheightmm()
 {
 	return 1;
 }
+// OXT-Beyond: as on the Mac. An engine without windows and a page draw polygons
+// as the others do, and 1 left no room for a polygon's corners: the polySides
+// was always 3, and the tools wrote each corner after the first past the end of
+// their list
 uint2 MCUIDC::getmaxpoints()
 {
-	return 1;
+	return 32767;
 }
 uint2 MCUIDC::getvclass()
 {
@@ -996,14 +1001,14 @@ Boolean MCUIDC::wait(real8 duration, Boolean dispatch, Boolean anyevent)
         donepending = handlepending(curtime, eventtime, dispatch) ||
             (dispatch && MCEventQueueDispatch());
         
-		siguser();
+		bool t_signalled = siguser();
         
 		MCModeQueueEvents();
 
 		// OXT-Beyond: this can post a message (that a socket has been opened,
-		// say), which is not in eventtime yet. Then the wait below must not
-		// sleep until that time: it only looks what has come, and the next pass
-		// sends the message.
+		// say), which is not in eventtime yet, and so can the script that a
+		// signal had run. Then the wait below must not sleep until that time: it
+		// only looks what has come, and the next pass sends the message.
 		bool t_dispatched = false;
 #if defined(FEATURE_NOTIFY)
 		t_dispatched = MCNotifyDispatch(dispatch == True);
@@ -1017,7 +1022,7 @@ Boolean MCUIDC::wait(real8 duration, Boolean dispatch, Boolean anyevent)
         
 		if (curtime < eventtime)
 		{
-			done = m_clock->Wait(donepending || t_dispatched ? 0 : eventtime - curtime, 0);
+			done = m_clock->Wait(donepending || t_dispatched || t_signalled ? 0 : eventtime - curtime, 0);
 			curtime = clocktime();
 		}
 		else
@@ -1033,6 +1038,13 @@ Boolean MCUIDC::wait(real8 duration, Boolean dispatch, Boolean anyevent)
 			// without a user interface (-ui) hung there when a server did
 			// not answer; with a finer clock the two are never equal.
 			curtime = clocktime();
+#if defined(TARGET_PLATFORM_WINDOWS)
+			// OXT-Beyond: and look at the sockets. Nothing else does so on
+			// Windows without windows: a script that only ever waited for no
+			// time at all got no message of a socket there.
+			if (dispatch && MCsockets.GetCount() != 0)
+				done = m_clock->Wait(0, 0);
+#endif
 		}
 	}
 	while (curtime < exittime  && !(anyevent && (done || donepending)));
@@ -1741,18 +1753,26 @@ void MCUIDC::handlemoves(real8 &curtime, real8 &eventtime)
 	}
 }
 
-void MCUIDC::siguser()
+bool MCUIDC::siguser()
 {
+	bool t_sent = false;
 	while (MCsiguser1)
 	{
 		MCsiguser1--;
+		t_sent = true;
 		MCdefaultstackptr->getcurcard()->message_with_valueref_args(MCM_signal, MCSTR("1"));
 	}
 	while (MCsiguser2)
 	{
 		MCsiguser2--;
+		t_sent = true;
 		MCdefaultstackptr->getcurcard()->message_with_valueref_args(MCM_signal, MCSTR("2"));
 	}
+#if defined(_LINUX_DESKTOP) || defined(_LINUX_SERVER)
+	if (MCS_answerendsignal())
+		t_sent = true;
+#endif
+	return t_sent;
 }
 
 #include "rgb.cpp"

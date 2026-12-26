@@ -810,7 +810,8 @@ void MCDialogExecCustomAskDialog(MCExecContext& ctxt, MCNameRef p_stack, MCNameR
 
 void MCDialogGetColorDialogColors(MCExecContext& ctxt, uindex_t& r_count, MCStringRef*& r_color_list)
 {
-    MCColor *t_list;
+    // OXT-Beyond: (nil, as only Windows has these colors and sets it)
+    MCColor *t_list = nil;
     uindex_t t_count;
     MCA_getcolordialogcolors(t_list, t_count);
     
@@ -827,8 +828,12 @@ void MCDialogGetColorDialogColors(MCExecContext& ctxt, uindex_t& r_count, MCStri
 			t_success = MCStringFormat(t_color, "%d,%d,%d", t_list[i] . red, t_list[i] . green, t_list[i] . blue) && t_colors . Push(t_color);
 		}
 		else
-			t_success = t_colors.Push(kMCEmptyString);
+			// OXT-Beyond: each string is released by the caller. Without this
+			//   the empty string was, up to sixteen times, for good.
+			t_success = t_colors.Push(MCValueRetain(kMCEmptyString));
     }
+    
+    MCMemoryDeleteArray(t_list);
     
     t_colors . Take(r_color_list, r_count);
 }
@@ -841,16 +846,19 @@ void MCDialogSetColorDialogColors(MCExecContext& ctxt, uindex_t p_count, MCStrin
     
     for (uindex_t i = 0; t_success && i < 16; i++)
     {
+        // OXT-Beyond: what is no color leaves its place empty, as in LiveCode 6.
+        //   The list ended there, and all sixteen are read from it on Windows.
         MCColor t_color;
-        if (i >= p_count || MCStringIsEmpty(p_color_list[i]))
-        {
+        if (i >= p_count || MCStringIsEmpty(p_color_list[i]) ||
+            !MCscreen -> parsecolor(p_color_list[i], t_color))
 			t_color = MCzerocolor;
-            t_success = t_list . Push(t_color);
-        }
-        else
-        {
-            t_success = MCscreen -> parsecolor(p_color_list[i], t_color) && t_list . Push(t_color);
-        }
+        t_success = t_list . Push(t_color);
+    }
+    
+    if (!t_success)
+    {
+        ctxt . Throw();
+        return;
     }
     
     MCA_setcolordialogcolors(t_list . Ptr(), p_count);

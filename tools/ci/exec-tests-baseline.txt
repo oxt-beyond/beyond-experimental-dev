@@ -1,38 +1,18 @@
 # Legacy engine tests (tools/ci/run_engine_tests.py --suite exec): the
 # blocks of engine/exec-tests, made into tests by tools/ci/exec_tests.py,
-# known to fail on Linux x86_64 with -ui, as build-linux.yml runs them. One
-# "exec: <folder>/<file>: TestBlock<n>" per line; "? " before it: fails only
-# sometimes; text after " #" is a comment. These tests first ran on
-# 2026-12-20, written for LiveCode 5.5 in 2012 and never run since; every
-# entry here failed the same way on 0.2.9, the release before. Remove an
-# entry once it passes (the run lists those).
-
-# Windows only. The tests were written for LiveCode 5.5 on Windows: the
-# registry, Notepad and cmd.exe in the task list, a process given input,
-# VBScript, its font names and languages, and "test false" on every other
-# platform
-exec: engine/EvalMachine: TestBlock1
-exec: files/EvalDeleteRegistry: TestBlock1
-exec: files/EvalListRegistry: TestBlock1
-exec: files/EvalQueryRegistry: TestBlock1
-exec: files/EvalQueryRegistry: TestBlock2
-exec: files/EvalSetRegistry: TestBlock1
-exec: files/EvalSetRegistry: TestBlock2
-exec: files/ExecCloseProcess: TestBlock1
-exec: files/ExecLaunchApplication: TestBlock1
-exec: files/ExecLaunchDocument: TestBlock1
-exec: files/ExecLaunchUrl: TestBlock1
-exec: files/ExecOpenProcess: TestBlock1
-exec: legacy/EvalLicensed: TestBlock1
-exec: scripting/ExecDoAsAlternateLanguage: TestBlock1
-exec: text/EvalFontLanguage: TestBlock1
-exec: text/EvalFontNames: TestBlock1
-exec: text/EvalFontSizes: TestBlock1
-exec: text/EvalFontStyles: TestBlock1
+# known to fail with -ui on every platform that runs them, Linux x86_64
+# (build-linux.yml) and Windows (build-windows.yml). Those that fail on one
+# of them are in exec-tests-baseline-linux.txt, -windows.txt and
+# -windows-x86_64.txt. One "exec: <folder>/<file>: TestBlock<n>" per line;
+# "? " before it: fails only sometimes; text after " #" is a comment. These
+# tests were written for LiveCode 5.5 in 2012, and no build ran them until
+# December 2026. What fails here failed before that too: on Linux in 0.2.9,
+# the release before, and on Windows with the compiler of 2017 as with that
+# of 2022. Remove an entry once it passes (the run lists those).
 
 # Need a screen, a mouse and a keyboard: with -ui there is none (the
-# click, the mouse, the selection, focus, the clipboard, the screen's name
-# and vendor, window coordinates, beep timing)
+# click, the mouse, the selection, focus, the screen's name and vendor,
+# window coordinates, beep timing)
 exec: interface/EvalClickChar: TestBlock1
 exec: interface/EvalClickCharChunk: TestBlock1
 exec: interface/EvalClickChunk: TestBlock1
@@ -62,29 +42,37 @@ exec: interface/ExecClickCmd: TestBlock1
 exec: interface/ExecFocusOn: TestBlock1
 exec: interface/ExecFocusOnNothing: TestBlock1
 exec: legacy/EvalScreenVendor: TestBlock1
-exec: pasteboard/ExecCopy: TestBlock1
-exec: pasteboard/ExecCopyObject: TestBlock1
-exec: pasteboard/ExecCut: TestBlock1
-exec: pasteboard/ExecCutObject: TestBlock1
-exec: pasteboard/ExecPaste: TestBlock1
 
-# On Linux, a process that "close process" closed straight after "open
-# process" opened it is still among the openProcesses, and "there is a
-# process" is still true (to look into)
+# With -ui the engine lists no fonts and has no other script language, and
+# the environment is "command line", which EvalLicensed does not know. (The
+# first five are also "test false" on every platform but Windows)
+exec: scripting/ExecDoAsAlternateLanguage: TestBlock1
+exec: text/EvalFontLanguage: TestBlock1
+exec: text/EvalFontNames: TestBlock1
+exec: text/EvalFontSizes: TestBlock1
+exec: text/EvalFontStyles: TestBlock1
+exec: legacy/EvalLicensed: TestBlock1
+
+# A process that "close process" closed straight after "open process"
+# opened it is still among the openProcesses, and "there is a process" is
+# still true (to look into)
 exec: files/EvalOpenProcesses: TestBlock1
 exec: files/EvalThereIsAProcess: TestBlock1
+
+# Looks for cmd.exe in the list that shell("tasklist /V") gives, which on
+# Windows always has the cmd.exe that shell itself runs, and which no other
+# platform has
+exec: files/ExecCloseProcess: TestBlock1
 
 # What LiveCode has given since these tests were written (LiveCode 6 to 9,
 # and OXT-Beyond, which keeps it): arithmetic on arrays, "NaN", rounding
 # to tens, dates written day first, charToNum of a letter, format's
 # "%*u" and "%08s", a truncated decompress, decimal points and
 # rectangles, empty compared with an empty array, the variableNames'
-# lines, encrypt's ciphers, the processor ("x86_64", which the test's list
-# of 2012 does not have), and the version, which names the engine
+# lines, encrypt's ciphers, and the version, which names the engine
 # ("9.7.1-BeyondEngine") and so has no third whole number
 exec: datetime/EvalIsADate: TestBlock1
 exec: engine/EvalLocalNames: TestBlock1
-exec: engine/EvalProcessor: TestBlock1
 exec: engine/EvalVariableNames: TestBlock1
 exec: engine/EvalVersion: TestBlock1
 exec: filters/EvalDecompress: TestBlock2

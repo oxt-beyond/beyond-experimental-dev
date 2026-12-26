@@ -124,6 +124,9 @@ static bool __MCStringIsBasic(MCStringRef self)
     return (self -> flags & kMCStringFlagIsNotNative) == 0 || (self -> flags & kMCStringFlagIsBasic) != 0;
 }
 
+// Whether the string is known to have native characters only. If this is false
+// it may still have: characters can be taken out of a string, and the flag stays
+// as it was. MCStringCanBeNative() finds out.
 static bool __MCStringCanBeNative(MCStringRef self)
 {
     MCAssert(!__MCStringIsIndirect(self));
@@ -131,47 +134,57 @@ static bool __MCStringCanBeNative(MCStringRef self)
     return (self -> flags & kMCStringFlagIsNotNative) == 0 || (self -> flags & kMCStringFlagCanBeNative) != 0;
 }
 
+// OXT-Beyond: whether a character is one that no native text has, and that
+//   does not become one either when case is folded and combining sequences are
+//   composed. For a character of the blocks named here that is not known (the
+//   Kelvin sign is a k, and an accent may belong to the letter in front of it);
+//   test_string.cpp checks that it is right for all others.
+static bool __MCStringIsNeverNativeChar(unichar_t p_char)
+{
+    // Latin, Greek and the combining marks
+    if (p_char < 0x0400 ||
+        // Latin Extended Additional and Greek Extended
+        (p_char >= 0x1E00 && p_char <= 0x1FFF) ||
+        // Letterlike Symbols
+        (p_char >= 0x2100 && p_char <= 0x214F))
+        return false;
+    
+    char_t t_native;
+    return !MCUnicodeCharMapToNative(p_char, t_native);
+}
+
+// Whether the string is equal to no native one, and need not be looked for in
+// one. That is quick to find out for a short string, so it is asked of the one
+// that is looked for.
+//
+// OXT-Beyond: it was decided from the string's flags alone, which say less than
+//   was read from them. A text was not equal to the same text any more once a
+//   character that is not native had been taken out of it, and an accented
+//   letter in two parts not to the same letter in one part once something had
+//   counted its characters.
 static bool __MCStringCantBeEqualToNative(MCStringRef self, MCStringOptions p_options)
 {
-    // If self can't be native, then we check the comparison options to see if
-    // it could still be native after normalization.
-    if (!__MCStringCanBeNative(self))
-    {
-        // At this point self must contain unicode characters which don't directly
-        // map to native. Thus the only way we could be equal to a native string is
-        // if we contain combining sequences which compose to a native char.
-        switch(p_options)
-        {
-            case kMCStringOptionCompareExact:
-            case kMCStringOptionCompareFolded:
-                // If no normalization is taking place, then no composition can occur
-                // so we can't be equal to native.
-                return true;
-                
-            case kMCStringOptionCompareNonliteral:
-            case kMCStringOptionCompareCaseless:
-                // If the string has been checked then we have more information.
-                if (__MCStringIsChecked(self))
-                {
-                    // If there are no combining chars, then normalization is not
-                    // going to make a difference - there's no way this string
-                    // can be native.
-                    if (__MCStringIsTrivial(self))
-                        return true;
-                
-                    // If the string is not simple, then even though it contains
-                    // combining chars it can't be native.
-                    if (!__MCStringIsBasic(self))
-                        return true;
-                }
-                break;
-            
-            default:
-                MCUnreachableReturn(false);
-        }
-    }
+    if (__MCStringCanBeNative(self))
+        return false;
     
-    return false;
+    switch(p_options)
+    {
+        case kMCStringOptionCompareExact:
+        case kMCStringOptionCompareFolded:
+            // Nothing is composed, so it takes only one character that isn't
+            // native. (Not even the Kelvin sign is taken for a k here.)
+            return !MCStringCanBeNative(self);
+            
+        case kMCStringOptionCompareNonliteral:
+        case kMCStringOptionCompareCaseless:
+            for (uindex_t i = 0; i < self -> char_count; i++)
+                if (__MCStringIsNeverNativeChar(self -> chars[i]))
+                    return true;
+            return false;
+        
+        default:
+            MCUnreachableReturn(false);
+    }
 }
 
 static bool __MCStringCopyChars(unichar_t *p_dst, const unichar_t *p_src, uindex_t p_count, bool p_dst_can_be_native)
@@ -1872,6 +1885,9 @@ bool MCStringCanBeNative(MCStringRef self)
     if (__MCStringIsIndirect(self))
         self = self -> string;
     
+    // OXT-Beyond: looks at the string if it was changed since that was done
+    __MCStringCheck(self);
+    
     return __MCStringCanBeNative(self);
 }
 
@@ -3065,9 +3081,6 @@ bool MCStringIsEqualTo(MCStringRef self, MCStringRef p_other, MCStringOptions p_
     self_native = __MCStringIsNative(self);
     other_native = __MCStringIsNative(p_other);
     
-    if ((self_native && __MCStringCantBeEqualToNative(p_other, p_options)) || (other_native && __MCStringCantBeEqualToNative(self, p_options)))
-        return false;
-    
     if (self_native && other_native)
     {
         return __MCNativeOp_IsEqualTo(self -> native_chars,
@@ -3076,8 +3089,14 @@ bool MCStringIsEqualTo(MCStringRef self, MCStringRef p_other, MCStringOptions p_
                                       p_other -> char_count,
                                       p_options);
     }
-
-    return MCUnicodeCompare(self -> chars, self -> char_count, self_native, p_other -> chars, p_other -> char_count, other_native, (MCUnicodeCompareOption)p_options) == 0;
+    
+    if (MCUnicodeCompare(self -> chars, self -> char_count, self_native, p_other -> chars, p_other -> char_count, other_native, (MCUnicodeCompareOption)p_options) != 0)
+        return false;
+    
+    // OXT-Beyond: comparing them stops at the first difference, so this comes
+    //   last. It makes a difference to few characters, such as the Kelvin sign.
+    return !(self_native && __MCStringCantBeEqualToNative(p_other, p_options)) &&
+            !(other_native && __MCStringCantBeEqualToNative(self, p_options));
 }
 
 MC_DLLEXPORT_DEF
@@ -3694,7 +3713,19 @@ bool MCStringLastIndexOfStringInRange(MCStringRef self, MCStringRef p_needle, MC
             return false;
     }
 
-    return MCUnicodeLastIndexOf(self -> chars + p_range . offset, p_range . length, __MCStringIsNative(self), p_needle -> chars, p_needle -> char_count, __MCStringIsNative(p_needle), (MCUnicodeCompareOption)p_options, r_offset);
+    const void *self_chars;
+    if (__MCStringIsNative(self))
+        self_chars = self -> native_chars + p_range . offset;
+    else
+        self_chars = self -> chars + p_range . offset;
+    
+    if (!MCUnicodeLastIndexOf(self_chars, p_range . length, __MCStringIsNative(self), p_needle -> chars, p_needle -> char_count, __MCStringIsNative(p_needle), (MCUnicodeCompareOption)p_options, r_offset))
+        return false;
+    
+    // OXT-Beyond: Correct the output index, as MCStringFirstIndexOfStringInRange
+    //   does
+    r_offset += p_range . offset;
+    return true;
 }
 
 MC_DLLEXPORT_DEF

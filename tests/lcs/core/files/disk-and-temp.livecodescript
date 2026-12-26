@@ -70,6 +70,27 @@ on TestDiskSpaceFollowsTheDefaultFolder
    TestAssert "is that of the other volume", abs(tThere - __SystemFree()) < 1073741824
 end TestDiskSpaceFollowsTheDefaultFolder
 
+-- The disk is gone, as when a stick was pulled out or a network drive went
+-- away: here a letter for the temporary folder that is taken back. (The answer
+-- was made of what was in memory.)
+on TestDiskSpaceOfADiskThatIsGone
+   local tDrives, tLetter, tFolder, tThere
+   TestSkipIfNot "platform", "Win32"
+   set the hideConsoleWindows to true
+   put the drives into tDrives
+   repeat for each char tLetter in "QRSTUVWXYZ"
+      if tLetter & ":" is not among the lines of tDrives then exit repeat
+   end repeat
+   put specialFolderPath("temporary") into tFolder
+   replace slash with "\" in tFolder
+   get shell("subst" && tLetter & ":" && quote & tFolder & quote)
+   set the defaultFolder to tLetter & ":/"
+   put the defaultFolder into tThere
+   get shell("subst" && tLetter & ": /D")
+   TestAssert "the default folder was on it", tThere begins with (tLetter & ":")
+   TestAssertIs "nothing is free there", the diskSpace, 0
+end TestDiskSpaceOfADiskThatIsGone
+
 on TestDrivesAndVolumes
    local tDrives, tExpected
    put the drives into tDrives

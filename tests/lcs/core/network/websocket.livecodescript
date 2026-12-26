@@ -137,6 +137,29 @@ on TestMessages
    TestAssert "gone when closed", tSocket is not among the lines of the openSockets
 end TestMessages
 
+-- A read with a message gets its data also while a script waits for another read
+on TestReadWithMessageBeforeOneWithout
+   local tSocket
+   put __echoURL() & "|both" into tSocket
+   open socket to tSocket
+   TestAssert "opens", the result is empty
+
+   read from socket tSocket until return with message "wsRead"
+   write "one" & return & "two" & return to socket tSocket
+   read from socket tSocket until return
+   TestAssert "the second read", the result is empty and it is "two" & return
+   TestAssert "the first one's message", __waitFor("read one")
+
+   -- the server closes: the first one gets what there is
+   read from socket tSocket until return with message "wsRead"
+   write "part" to socket tSocket
+   write "please close" to socket tSocket
+   read from socket tSocket until return
+   TestAssert "nothing is left for the second read", the result is "eof" and it is empty
+   TestAssert "socketClosed", __waitFor("closed" && tSocket)
+   TestAssert "after the first one's message", "read part" is among the lines of sEvents
+end TestReadWithMessageBeforeOneWithout
+
 on TestServerGoesAway
    local tSocket
    put __echoURL() & "|drop" into tSocket

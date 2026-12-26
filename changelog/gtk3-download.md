@@ -1,0 +1,6 @@
+- Linux: a second download, whose engine uses GTK 3 in place of GTK 2, for systems that no longer have GTK 2. Its files have `gtk3` in their names and come with every nightly and release, for x86-64 and 64-bit ARM. The GTK 2 download stays the one to take first: an old external that uses GTK 2 itself works only in that one (oxt-beyond/beyond-experimental-dev#22)
+- IDE: Help > Check for Updates names the GTK 3 file of a new release to a copy that uses GTK 3 (oxt-beyond/beyond-experimental-dev#22)
+- Linux: where GTK 2's libraries are missing, the message at the start also names the download that uses GTK 3 (oxt-beyond/beyond-experimental-dev#22)
+- Tests: `tests/lcs/updates` also checks what the window of the update check says and which file it names (oxt-beyond/beyond-experimental-dev#22)
+- CI: the GTK 3 build is no longer made every night by itself. The nightly build starts one for its commit, and a release takes that one or makes its own (oxt-beyond/beyond-experimental-dev#22)
+- CI: a file of an extension that GitHub's file server refuses twice is taken from its repository with git; a package failed when the server went on refusing one for over three minutes. No user-visible change (oxt-beyond/beyond-experimental-dev#22)

@@ -14,8 +14,8 @@
 # You should have received a copy of the GNU General Public License
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
-"""tools/ci/linux_gtk_check.py: how it judges what an engine loaded, said and
-gave to the programs it started, and that both Linux workflows run it.
+"""tools/ci/linux_gtk_check.py: how it judges what an engine loaded, said, gave
+to the programs it started and drew, and that both Linux workflows run it.
 
   python3 -m unittest discover -s tools/ci/tests
 """
@@ -81,8 +81,140 @@ class JudgeTest(unittest.TestCase):
             self.assertIn(told, detail)
 
 
+RECTS = {
+    'Field': (10, 10, 70, 40), 'Coloured': (80, 10, 140, 40), 'List': (150, 10, 210, 40), 'Combo': (220, 10, 280, 40),
+    'Clear': (10, 50, 70, 80), 'Slider true': (80, 50, 160, 76), 'Slider false': (80, 80, 160, 106),
+    'Upright true': (170, 50, 196, 130), 'Upright false': (200, 50, 226, 130),
+    'Menu true': (10, 100, 70, 124), 'Menu false': (10, 130, 70, 154),
+}
+WHITE, GREY, BLACK = (255, 255, 255), (180, 180, 180), (20, 20, 20)
+
+
+class Painter:
+    """Makes a picture of the card, control by control."""
+
+    def __init__(self, width=290, height=160):
+        self.width, self.height = width, height
+        self.rgba = bytearray(bytes(lgc.CARD + (255,)) * (width * height))
+
+    def fill(self, rect, colour, by=0):
+        """The rect, less by points at each side."""
+        left, top, right, bottom = rect
+        for y in range(top + by, bottom - by):
+            start = (y * self.width + left + by) * 4
+            self.rgba[start:start + (right - left - 2 * by) * 4] = bytes(colour + (255,)) * (right - left - 2 * by)
+
+    def field(self, name, inside=WHITE, gap=0):
+        self.fill(RECTS[name], GREY)
+        self.fill(RECTS[name], lgc.CARD, 1)
+        if inside is not None:
+            self.fill(RECTS[name], inside, 1 + gap)
+
+    def slider(self, name, knob=True):
+        left, top, right, bottom = RECTS[name]
+        x, y = (left + right) // 2, (top + bottom) // 2
+        self.fill((left, y - 2, right, y + 2) if right - left > bottom - top else (x - 2, top, x + 2, bottom), GREY)
+        if knob:
+            self.fill((x - 10, y - 10, x + 10, y + 10), WHITE)
+
+    def menu(self, name, arrow=BLACK):
+        left, top, right, bottom = RECTS[name]
+        self.fill(RECTS[name], WHITE)
+        self.fill((right - 16, top + 8, right - 8, bottom - 10), arrow)
+
+    def picture(self):
+        return lgc.Picture(self.width, self.height, bytes(self.rgba), RECTS)
+
+
+def painted(**faults):
+    """A picture with everything as it should be, but for what is given."""
+    p = Painter()
+    for name in ('Field', 'Coloured', 'List', 'Combo'):
+        p.field(name, gap=faults.get('gap', 0) if name == faults.get('field', name) else 0)
+    p.field('Clear', inside=faults.get('clear'))
+    for name in ('Slider true', 'Slider false', 'Upright true', 'Upright false'):
+        p.slider(name, knob=name != faults.get('no_knob'))
+    p.menu('Menu true')
+    p.menu('Menu false', faults.get('disabled_arrow', (150, 150, 150)))
+    return p.picture()
+
+
+class LookTest(unittest.TestCase):
+    """What the check sees in a picture of the card."""
+
+    def test_as_it_should_be(self):
+        self.assertEqual(failed(lgc.look_checks(painted())), [])
+
+    def test_a_strip_of_the_card_in_a_field(self):
+        for name, what in (('Field', 'a field'), ('Coloured', 'a field of its own colour'), ('List', 'a list'),
+                           ('Combo', 'a combo box')):
+            for gap in (1, 2):
+                picture = painted(field=name, gap=gap)
+                self.assertEqual(lgc.card_inside(picture, name), dict.fromkeys(('left', 'top', 'right', 'bottom'), gap))
+                self.assertEqual(failed(lgc.look_checks(picture)), ['%s is filled up to its frame' % what])
+
+    def test_a_strip_at_one_side(self):
+        p = Painter()
+        p.field('Field')
+        left, top, right, bottom = RECTS['Field']
+        p.fill((right - 3, top + 1, right - 1, bottom - 1), lgc.CARD)
+        self.assertEqual(lgc.card_inside(p.picture(), 'Field'), {'right': 2})
+
+    def test_a_line_that_is_not_at_the_edge(self):
+        """Some themes have a field's line a point or two in."""
+        p = Painter()
+        p.fill(RECTS['Field'], GREY, 2)
+        p.fill(RECTS['Field'], WHITE, 3)
+        self.assertEqual(lgc.card_inside(p.picture(), 'Field'), {})
+
+    def test_a_field_that_was_not_drawn(self):
+        self.assertEqual(lgc.card_inside(Painter().picture(), 'Field'),
+                         dict.fromkeys(('left', 'top', 'right', 'bottom'), 14))
+
+    def test_a_field_that_is_not_opaque(self):
+        what = ['a field that is not opaque is a frame around the card']
+        self.assertEqual(failed(lgc.look_checks(painted(clear=WHITE))), what)
+        blank = painted()
+        blank.rects = dict(RECTS, Clear=(230, 60, 285, 90))
+        self.assertEqual(failed(lgc.look_checks(blank)), what)
+
+    def test_a_slider_without_its_knob(self):
+        for name, what in (('Slider true', 'an enabled slider has its knob'),
+                           ('Slider false', 'a disabled slider has its knob'),
+                           ('Upright true', 'an enabled slider that stands has its knob'),
+                           ('Upright false', 'a disabled slider that stands has its knob')):
+            picture = painted(no_knob=name)
+            self.assertEqual(lgc.knob_and_track(picture, name), (4, 4))
+            self.assertEqual(failed(lgc.look_checks(picture)), [what])
+        self.assertEqual(lgc.knob_and_track(painted(), 'Slider false'), (20, 4))
+        self.assertEqual(lgc.knob_and_track(painted(), 'Upright false'), (20, 4))
+
+    def test_the_arrow_of_a_disabled_menu(self):
+        what = ["the arrow of a disabled option menu is fainter than an enabled one's"]
+        for arrow in (BLACK, WHITE):
+            self.assertEqual(failed(lgc.look_checks(painted(disabled_arrow=arrow))), what)
+
+    def test_the_rects(self):
+        self.assertEqual(lgc.read_rects(['CONTROLS 2', 'RECT "Field" 20,20,120,60', 'RECT "Slider true" -1,2,30,4',
+                                         'RECT Field 1,2,3,4', 'READY']),
+                         {'Field': (20, 20, 120, 60), 'Slider true': (-1, 2, 30, 4)})
+
+
 class ScriptTest(unittest.TestCase):
     """The count and the names that the check has in common with its stack."""
+
+    def test_the_stack_has_what_the_picture_is_looked_at_for(self):
+        with open(lgc.SCRIPT, encoding='utf-8') as f:
+            script = f.read()
+        self.assertIn('constant kCardColour = "%d,%d,%d"\n' % lgc.CARD, script)
+        look = script[script.index('private command makeLook'):script.index('end makeLook')]
+        names = set(re.findall(r'^   set the rect of (?:field|scrollbar|button) "([^"]*)" to ', look, re.M))
+        self.assertEqual(names, set(RECTS))
+        with open(lgc.__file__, encoding='utf-8') as f:
+            check = f.read()
+        checks = check[check.index('def look_checks'):check.index('def start_engine')]
+        for name in RECTS:
+            self.assertIn("'%s'" % name, checks)
 
     def test_the_stack_has_the_controls(self):
         with open(lgc.SCRIPT, encoding='utf-8') as f:

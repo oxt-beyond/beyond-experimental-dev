@@ -44,6 +44,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "util.h"
 #include "globals.h"
 //#include "ports.cpp"
+#include "notify.h"
 #include "socket.h"
 //#include "mcssl.h"
 //#include "securemode.h"
@@ -249,116 +250,274 @@ static void print_crash_message(int p_signal)
     fprintf(stderr, "%s exiting on signal %d\n", *t_cmd, p_signal);
 }
 
-static void end_on_term(void)
-{
-    // OXT-Beyond: once. Of two TERMs that come together, as timeout(1) sends
-    // them, the system gives the second to another thread while the first has
-    // this one here already, and exit() on both of them could crash
-    static std::atomic_flag s_ending = ATOMIC_FLAG_INIT;
-    if (s_ending.test_and_set())
-        return;
+// OXT-Beyond: the signals that tell the engine to end: TERM and, for an engine
+// without windows, HUP, INT and QUIT. A TERM asks the stacks first, with
+// shutDownRequest, and the end is exit(), which runs what the engine and its
+// libraries do last. Neither can be done in the signal's handler. That
+// interrupts the engine wherever it is, often in a call that holds a lock: the
+// memory's, the display's, that of a font. The script or exit() then waited for
+// a lock that the interrupted call could no longer give back, and only a KILL
+// ended the engine. It happened with one in ten of the signals that came while
+// a script worked, more or less.
+//
+// So the handler only makes a note of the signal. The engine answers it itself,
+// where a script may run: in the loops that wait for events (MCUIDC::siguser),
+// those of the GTK dialogs too, and between two statements of a script
+// (MCActionsRunAfterStatement, globals.h).
+//
+// Getting there can take long. A statement can, the display can have stopped
+// answering, a library can wait for something else. After a time the signal is
+// answered in a handler after all.
 
-    // A TERM that shutDownRequest does not take ends the engine as
-    // it always has: the heap is whole, so exit() may run
-    MCAutoStringRefAsSysString t_cmd;
-    /* UNCHECKED */ t_cmd.Lock(MCcmd);
-    fprintf(stderr, "%s exiting on signal %d\n", *t_cmd, SIGTERM);
-    MCS_killall();
-    exit(-1);
+// The signal that waits for its answer, or 0, and when it can wait no longer
+static std::atomic<int> s_end_signal(0);
+static real64_t s_end_deadline = 0;
+
+// A script is answering a TERM; the engine is in exit()
+static volatile sig_atomic_t s_term_answering = 0;
+static volatile sig_atomic_t s_ending = 0;
+
+// It is a handler that answers
+static volatile sig_atomic_t s_answering_in_handler = 0;
+
+// In the loop of a browser (MCLinuxTermHold)
+static bool s_term_held = false;
+
+// The seconds between two ALRM signals (Alarm), 0 for none
+static real64_t s_alarm = 0;
+
+// How long, in seconds, a signal waits at most: a TERM, and one that ends the
+// engine without asking
+#define TERM_LIMIT 3.0
+#define END_LIMIT 0.5
+
+// How often, in seconds, an ALRM signal reminds the engine of it. That ends the
+// wait for an event, too, when the signal came just before it began
+#define END_REMINDER 0.1
+
+static real64_t clock_seconds(clockid_t p_clock)
+{
+    struct timespec t_now;
+    clock_gettime(p_clock, &t_now);
+    return t_now.tv_sec + t_now.tv_nsec / 1000000000.0;
 }
 
-// OXT-Beyond: set when a script has answered a TERM, for the next wait (Poll)
-static volatile sig_atomic_t s_term_answered = 0;
+static void set_timer(real64_t p_seconds)
+{
+    struct itimerval t_timer;
+    t_timer.it_interval.tv_sec = (long)p_seconds;
+    t_timer.it_interval.tv_usec = (long)((p_seconds - (long)p_seconds) * 1000000.0);
+    t_timer.it_value = t_timer.it_interval;
+    setitimer(ITIMER_REAL, &t_timer, NULL);
+}
+
+// The timer is the engine's own (Alarm), unless a signal waits for its answer.
+// One can come in the middle of this, so it looks again
+static void update_timer(void)
+{
+    if (s_end_signal == 0)
+        set_timer(s_alarm);
+    if (s_end_signal != 0)
+        set_timer(END_REMINDER);
+}
+
+// Whether the engine has no windows, by its kind or because of -ui
+static bool has_no_windows(void)
+{
+#if defined(_LINUX_SERVER)
+    return true;
+#else
+    return MCnoui;
+#endif
+}
 
 // What a TERM asks for: shutDownRequest, and the engine's end unless a script
-// takes it
-static void answer_term(void)
+// takes it. True when none has
+static bool ask_to_end(void)
 {
-    // OXT-Beyond: a TERM that comes while the engine is already ending
-    // (X_close has started) changes nothing: the engine goes on ending.
-    // The handler used to send shutDownRequest to the default stack
-    // here whatever state the engine was in, and once the stacks were
-    // gone that was a crash inside the handler. The browser check found
-    // it: it ends its standalone with a TERM when it is done, and the
-    // standalone was sometimes still deleting the browser's files as
-    // it quit. A desktop logging out sends a TERM to a program that is
-    // quitting in the same way.
-    if (MCengineclosing)
-        return;
-    // Before there is a default stack (the engine is starting) there
-    // is nothing to ask: the TERM ends the engine, below
-    if (MCdefaultstackptr)
+    // Before there is a default stack (the engine is starting) there is
+    // nothing to ask
+    if (!MCdefaultstackptr)
+        return true;
+
+    switch (MCdefaultstackptr->getcard()->message(MCM_shut_down_request))
     {
-        switch (MCdefaultstackptr->getcard()->message(MCM_shut_down_request))
+    case ES_NORMAL:
+        return false;
+    case ES_NOT_HANDLED:
+        // (whether a handler passed it: the same for every MCHandler)
+        if (MCHandler(HT_MESSAGE).getpass())
         {
-        case ES_NORMAL:
-            s_term_answered = 1;
-            return;
-        case ES_NOT_HANDLED:
-            // (whether a handler passed it: the same for every MCHandler)
-            if (MCHandler(HT_MESSAGE).getpass())
-            {
-                MCdefaultstackptr->getcard()->message(MCM_shut_down);
-                MCquit = True; //set MC quit flag, to invoke quitting
-                s_term_answered = 1;
-                return;
-            }
-        default:
-            break;
+            MCdefaultstackptr->getcard()->message(MCM_shut_down);
+            MCquit = True; //set MC quit flag, to invoke quitting
+            return false;
         }
+    default:
+        return true;
     }
-    end_on_term();
+}
+
+static void end_on_signal(int p_signal)
+{
+    // From here on another signal changes nothing: of two TERMs that come
+    // together, as timeout(1) sends them, the second must not run exit() again
+    s_ending = 1;
+
+    int t_status = 1;
+    if (p_signal == SIGTERM)
+    {
+        t_status = -1;
+        print_crash_message(SIGTERM);
+        MCS_killall();
+    }
+
+    if (s_answering_in_handler)
+        exit_after_crash(t_status);
+    exit(t_status);
+}
+
+static void answer_end_signal(void)
+{
+    int t_signal = s_end_signal.exchange(0);
+    update_timer();
+
+    // (a second TERM, while a script still answers the first, does not wait
+    // for that)
+    if (t_signal != SIGTERM || s_term_answering)
+        end_on_signal(t_signal);
+
+    // Without windows a second one waits for the answer, as it always has
+    sigset_t t_term, t_before;
+    sigemptyset(&t_term);
+    if (has_no_windows())
+        sigaddset(&t_term, SIGTERM);
+    pthread_sigmask(SIG_BLOCK, &t_term, &t_before);
+
+    // The script that goes on when the engine does may look at the result next,
+    // which the engine's own messages clear
+    MCAutoValueRef t_result;
+    MCExecResultMode t_result_mode = MCresultmode;
+    if (MCresult != nullptr)
+        /* UNCHECKED */ MCresult->copyasvalueref(&t_result);
+
+    s_term_answering = 1;
+    if (ask_to_end())
+        end_on_signal(SIGTERM);
+    s_term_answering = 0;
+
+    if (*t_result != nullptr)
+    {
+        /* UNCHECKED */ MCresult->setvalueref(*t_result);
+        MCresultmode = t_result_mode;
+    }
+
+    pthread_sigmask(SIG_SETMASK, &t_before, NULL);
+}
+
+// Called where a script may run. True when one has answered a TERM: it may have
+// sent a message that is due now
+bool MCS_answerendsignal(void)
+{
+    // A TERM that comes while the engine is ending (X_close has started, or it
+    // is about to) changes nothing: the engine goes on ending. The stacks are
+    // gone by then, or about to be: the browser check found it, which ends its
+    // standalone with a TERM when it is done. The standalone was sometimes still
+    // deleting the browser's files as it quit, and crashed. A desktop logging
+    // out sends a TERM to a program that is quitting in the same way.
+    if (s_end_signal == 0 || MCengineclosing || MCquit)
+        return false;
+    answer_end_signal();
+    return true;
+}
+
+// Called between two statements of a script (MCActionsDoRunSome, globals.cpp)
+void MCS_answerendsignalafterstatement(void)
+{
+    // Not in the loop of a browser: the event loop does it as soon as that has
+    // ended. And not while an error is on its way to what handles it: another
+    // script, run now, would lose it
+    if (s_end_signal != 0 && (s_term_held || !MCeerror->isempty()))
+    {
+        MCActionsSchedule(kMCActionsAnswerEndSignal);
+        return;
+    }
+    MCS_answerendsignal();
+}
+
+// (in a handler)
+static void note_end_signal(int p_signal)
+{
+    if (s_ending || MCengineclosing)
+        return;
+
+    // One that ends the engine without asking goes before a TERM that waits
+    int t_waiting = s_end_signal;
+    if (t_waiting == 0 || (t_waiting == SIGTERM && p_signal != SIGTERM))
+    {
+        s_end_deadline = clock_seconds(CLOCK_MONOTONIC) + (p_signal == SIGTERM ? TERM_LIMIT : END_LIMIT);
+        s_end_signal = p_signal;
+    }
+    MCActionsSchedule(kMCActionsAnswerEndSignal);
+    set_timer(END_REMINDER);
+}
+
+// Whether a signal has interrupted code of the engine's own, not a library's,
+// which may hold a lock then
+static bool was_in_own_code(void *p_context)
+{
+    const mcontext_t& t_registers = static_cast<ucontext_t *>(p_context)->uc_mcontext;
+#if defined(__x86_64__)
+    uintptr_t t_address = t_registers.gregs[REG_RIP];
+#elif defined(__i386__)
+    uintptr_t t_address = t_registers.gregs[REG_EIP];
+#elif defined(__aarch64__)
+    uintptr_t t_address = t_registers.pc;
+#elif defined(__arm__)
+    uintptr_t t_address = t_registers.arm_pc;
+#else
+#error The register that has the address of the instruction is not known here
+#endif
+
+    // (the linker's names for where the code of the program starts and ends)
+    extern char __executable_start, etext;
+    return t_address >= uintptr_t(&__executable_start) && t_address < uintptr_t(&etext);
+}
+
+// Called in the handler of an ALRM signal
+static void check_end_signal(void *p_context)
+{
+    if (s_end_signal == 0 || s_ending || MCengineclosing)
+        return;
+
+    // (again: the signal may have come in the middle of a change to the
+    // engine's list of actions)
+    MCActionsSchedule(kMCActionsAnswerEndSignal);
+
+    static real64_t s_used = 0;
+    real64_t t_used = clock_seconds(CLOCK_THREAD_CPUTIME_ID);
+    bool t_is_waiting = t_used - s_used < END_REMINDER / 50;
+    s_used = t_used;
+
+    real64_t t_now = clock_seconds(CLOCK_MONOTONIC);
+    if (t_now < s_end_deadline)
+        return;
+
+    // An engine that is busy is likely to be in its own code at one of the next
+    // ALRM signals. One that waits for something is not, nor is it taking or
+    // giving back memory
+    if (!was_in_own_code(p_context) && !t_is_waiting && t_now < s_end_deadline + TERM_LIMIT)
+        return;
+
+    s_answering_in_handler = 1;
+    answer_end_signal();
+    s_answering_in_handler = 0;
 }
 
 #if defined(_LINUX_DESKTOP)
 
-// OXT-Beyond: a TERM is answered where it interrupts the engine, in a script
-// that never waits too, except inside a call of the display's, whose end it
-// waits for (MCLinuxTermHold, lnxdc.h).
-static volatile sig_atomic_t s_term_held = 0;
-static volatile sig_atomic_t s_term_waiting = 0;
-static volatile sig_atomic_t s_term_answering = 0;
-
-// How long, in seconds, a TERM waits for a call of the display's
-#define TERM_HOLD_LIMIT 3.0
-
 static bool on_main_thread(void)
 {
     return syscall(SYS_gettid) == getpid();
-}
-
-static void answer_waiting_term(void)
-{
-    sig_atomic_t t_was_held = s_term_held;
-    s_term_held = 0;
-    s_term_waiting = 0;
-    s_term_answering = 1;
-
-    // As inside the handler, where the end of a MCLinuxTermHold is not:
-    // another TERM does not interrupt the answer to this one
-    sigset_t t_term, t_before;
-    sigemptyset(&t_term);
-    sigaddset(&t_term, SIGTERM);
-    pthread_sigmask(SIG_BLOCK, &t_term, &t_before);
-    answer_term();
-    pthread_sigmask(SIG_SETMASK, &t_before, NULL);
-
-    s_term_answering = 0;
-    s_term_held = t_was_held;
-}
-
-static void handle_term(void)
-{
-    if (!s_term_held)
-    {
-        answer_waiting_term();
-        return;
-    }
-
-    // (in this order: an alarm that was due already is not the end of the
-    // wait)
-    MCS_alarm(TERM_HOLD_LIMIT);
-    s_term_waiting = 1;
 }
 
 // A signal that the system has given to another thread than the engine's
@@ -367,40 +526,25 @@ static void handle_term(void)
 // or a player starts.
 static void hand_to_main_thread(int sig)
 {
-    // A second TERM, which comes while a script is still answering the first,
-    // ends the engine: this thread can do that, and the first is not to wait
-    if (sig == SIGTERM && s_term_answering && !MCengineclosing)
-        end_on_term();
-
     int t_saved_errno = errno;
     syscall(SYS_tgkill, getpid(), getpid(), sig);
     errno = t_saved_errno;
 }
 
-MCLinuxTermHold::MCLinuxTermHold(bool p_hold)
+MCLinuxTermHold::MCLinuxTermHold(void)
 {
-    m_was_held = s_term_held != 0;
-    if (p_hold)
-        s_term_held = 1;
+    m_was_held = s_term_held;
+    s_term_held = true;
 }
 
 MCLinuxTermHold::~MCLinuxTermHold(void)
 {
     s_term_held = m_was_held;
-    if (s_term_waiting)
-        answer_waiting_term();
-}
-
-#else
-
-static void handle_term(void)
-{
-    answer_term();
 }
 
 #endif
 
-static void handle_signal(int sig)
+static void handle_signal(int sig, siginfo_t *, void *p_context)
 {
 #if defined(_LINUX_DESKTOP)
     // (the others only set a flag, or are a fault of the thread's own)
@@ -420,7 +564,7 @@ static void handle_signal(int sig)
         MCsiguser2++;
         break;
     case SIGTERM:
-        handle_term();
+        note_end_signal(sig);
         break;
     case SIGILL:
     case SIGBUS:
@@ -437,10 +581,11 @@ static void handle_signal(int sig)
         if (MCnoui)
         {
             // An abort is a crash (exit_after_crash); a HUP, INT or QUIT
-            // is a request to end, and ends as it always has
+            // is a request to end
             if (sig == SIGIOT)
                 exit_after_crash(1);
-            exit(1);
+            note_end_signal(sig);
+            break;
         }
         MCabortscript = True;
         break;
@@ -477,11 +622,7 @@ static void handle_signal(int sig)
         break;
     case SIGALRM:
         MCalarm = True;
-#if defined(_LINUX_DESKTOP)
-        // The call of the display's that a TERM waits for does not end
-        if (s_term_waiting && s_term_held)
-            answer_waiting_term();
-#endif
+        check_end_signal(p_context);
 #ifdef NOITIMERS
 
         alarm(1);
@@ -621,8 +762,8 @@ public:
 
         struct sigaction action;
         memset((char *)&action, 0, sizeof(action));
-        action.sa_handler = handle_signal;
-        action.sa_flags = SA_RESTART;
+        action.sa_sigaction = handle_signal;
+        action.sa_flags = SA_RESTART | SA_SIGINFO;
         action.sa_flags |= SA_NOCLDSTOP;
 
         sigaction(SIGCHLD, &action, NULL);
@@ -722,16 +863,10 @@ public:
              alarm(0);
 #else
 
-            static real8 oldsecs;
-            if (p_when != oldsecs)
+            if (p_when != s_alarm)
             {
-                itimerval val;
-                val.it_interval.tv_sec = (long)p_when;
-                val.it_interval.tv_usec
-                    = (long)((p_when - (double)(long)p_when) * 1000000.0);
-                val.it_value = val.it_interval;
-                setitimer(ITIMER_REAL, &val, NULL);
-                oldsecs = p_when;
+                s_alarm = p_when;
+                update_timer();
             }
 #endif
             if (p_when == 0.0)
@@ -817,6 +952,11 @@ public:
 
         if (p_input_encoding >= kMCTextEncodingWindowsNative)
         {
+            // OXT-Beyond: a page that is not here, as RTF can name any
+            // (\ansicpg0), is read as 1252: its ASCII letters are the same.
+            // Without a converter the engine ended.
+            t_encoding = "WINDOWS-1252";
+
             struct { uint4 codepage; const char *encoding; } s_codepage_map[] =
             {
                 {437, "CP437" },
@@ -836,7 +976,8 @@ public:
                 {874, "CP874" },
                 {1250, "WINDOWS-1250" },
                 {1252, "WINDOWS-1252" },
-                {10000, "MACINTOSH" }
+                {10000, "MACINTOSH" },
+                {65001, "UTF-8" }
             };
 
             for(uint4 i = 0; i < sizeof(s_codepage_map) / sizeof(s_codepage_map[0]); ++i)
@@ -850,10 +991,19 @@ public:
         else if (p_input_encoding >= kMCTextEncodingMacNative)
             t_encoding = "MACINTOSH";
 
+        // OXT-Beyond: iconv_open gives -1, not NULL, when it has no converter.
+        // Text that is in no code page (that of a symbol font) has none
+        // either, and nothing comes out for it, as on Windows.
         iconv_t t_converter;
-        t_converter = fetch_converter(t_encoding);
+        t_converter = (iconv_t)-1;
+        if (t_encoding != NULL)
+        {
+            t_converter = fetch_converter(t_encoding);
+            if (t_converter == (iconv_t)-1)
+                t_converter = fetch_converter("WINDOWS-1252");
+        }
 
-        if (t_converter == NULL)
+        if (t_converter == (iconv_t)-1)
         {
             r_used = 0;
             return true;
@@ -869,12 +1019,37 @@ public:
         t_out_bytes = (char *)p_output;
         t_out_bytes_left = p_output_length;
 
-        iconv(t_converter, NULL, NULL, &t_out_bytes, &t_out_bytes_left);
+        iconv(t_converter, NULL, NULL, NULL, NULL);
 
-        if (iconv(t_converter, &t_in_bytes, &t_in_bytes_left, &t_out_bytes, &t_out_bytes_left) == (size_t)-1)
+        while (true)
         {
-            r_used = 4 * p_input_length;
-            return false;
+            bool t_all_read;
+            t_all_read = iconv(t_converter, &t_in_bytes, &t_in_bytes_left, &t_out_bytes, &t_out_bytes_left) != (size_t)-1;
+
+            // OXT-Beyond: a converter can hold the last letter back, for an
+            // accent that may follow (Vietnamese), and is asked for it here.
+            // It came out before the next text to be converted, or not at all.
+            if ((!t_all_read && errno == E2BIG) ||
+                iconv(t_converter, NULL, NULL, &t_out_bytes, &t_out_bytes_left) == (size_t)-1 ||
+                (!t_all_read && t_out_bytes_left < 2))
+            {
+                r_used = 4 * p_input_length;
+                return false;
+            }
+
+            if (t_all_read)
+                break;
+
+            // OXT-Beyond: a byte that the code page has no character for, or
+            // a character that is cut off: U+FFFD for it, and on with the
+            // next, as in the web engine. The text ended there, and what was
+            // in memory came after it.
+            t_out_bytes[0] = (char)0xFD;
+            t_out_bytes[1] = (char)0xFF;
+            t_out_bytes += 2;
+            t_out_bytes_left -= 2;
+            t_in_bytes += 1;
+            t_in_bytes_left -= 1;
         }
 
         r_used = p_output_length - t_out_bytes_left;
@@ -897,7 +1072,8 @@ public:
         if (alarmpending)
             MCS_alarm(0.0);
 
-        extern int g_notify_pipe[2];
+        // What another thread wakes the engine with
+        int t_notify_fd = MCNotifyGetPipe();
 
         fd_set rmaskfd, wmaskfd, emaskfd;
         FD_ZERO(&rmaskfd);
@@ -922,11 +1098,11 @@ public:
                 maxfd = MCinputfd;
         }
 
-        if (g_notify_pipe[0] != -1)
+        if (t_notify_fd != -1)
         {
-            FD_SET(g_notify_pipe[0], &rmaskfd);
-            if (g_notify_pipe[0] > maxfd)
-                maxfd = g_notify_pipe[0];
+            FD_SET(t_notify_fd, &rmaskfd);
+            if (t_notify_fd > maxfd)
+                maxfd = t_notify_fd;
         }
 
         // Prepare GLib for the poll we are about to do
@@ -973,15 +1149,6 @@ public:
         if (t_glib_timeout >= 0 && t_glib_timeout / 1000.0 < p_delay)
             p_delay = t_glib_timeout / 1000.0;
 
-        // OXT-Beyond: and not at all when a script has answered a TERM since
-        // the caller looked how long it may wait. The script may have sent a
-        // message that is due now, or have made the engine quit
-        if (s_term_answered)
-        {
-            s_term_answered = 0;
-            p_delay = 0.0;
-        }
-
         struct timeval timeoutval;
         timeoutval.tv_sec = (long)p_delay;
         timeoutval.tv_usec = (long)((p_delay - floor(p_delay)) * 1000000.0);
@@ -1010,11 +1177,8 @@ public:
         // dispatch these now as that will happen later.
         g_main_context_check(t_glib_main_context, G_MAXINT, t_glib_fds.Ptr(), t_glib_fds.Size());
         
-        if (g_notify_pipe[0] != -1 && FD_ISSET(g_notify_pipe[0], &rmaskfd))
-        {
-            char t_notify_char;
-            read(g_notify_pipe[0], &t_notify_char, 1);
-        }
+        if (t_notify_fd != -1 && FD_ISSET(t_notify_fd, &rmaskfd))
+            MCNotifyReadPipe();
 
         MCModePostSelectHook(rmaskfd, wmaskfd, emaskfd);
 

@@ -850,6 +850,11 @@ void MCEngineExecInsertScriptOfObjectInto(MCExecContext& ctxt, MCObject *p_scrip
 void MCEngineExecRemoveAllScriptsFrom(MCExecContext& ctxt, bool p_in_front)
 {
 	MCObjectList *listptr = p_in_front ? MCfrontscripts : MCbackscripts;
+
+	// There is a list only once a script has been inserted.
+	if (listptr == nullptr)
+		return;
+
 	MCObjectList *lptr = listptr;
 	do
 	{

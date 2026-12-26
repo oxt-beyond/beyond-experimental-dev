@@ -17,18 +17,22 @@
 """The paths-ignore lists of the three build workflows: a change to a file
 that a platform's build uses must start that build.
 
-Each build workflow skips a push or pull request that changes only files of
-its paths-ignore list (what only the other platforms use, and what builds
+Each build workflow skips a pull request that changes only files of its
+paths-ignore list (what only the other platforms use, and what builds
 nothing). This checks every list against what the workflow names: the
 workflow file itself, the workflows of the repository it calls (a job's
 "uses: ./.github/workflows/<file>", such as docs.yml) and those they call,
 every file of tools/ci that any of them names, and every file of tools/ci
 that those name in turn (an import, a script it runs, a baseline it
-reads), none of which may be in the list. It also checks that push and
-pull_request share the list (the macOS build has no push trigger since
-December 2026: mac-nightly.yml starts main's builds), and that every entry
+reads), none of which may be in the list. It also checks that every entry
 of the list matches a file, so that a renamed file does not leave a stale
 entry behind.
+
+A merge starts no build of main since 2026-12-25 (macOS: since earlier in
+December): nightly.py starts them every night. The one push that builds at
+once changes what the libraries and downloads in the Actions cache are made
+from, which pull requests take from main's runs: the push triggers' paths
+are held here to the files that the cache keys are made of.
 
   python3 -m unittest discover -s tools/ci/tests
 """
@@ -44,8 +48,6 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..')
 CI = os.path.join(REPO, 'tools', 'ci')
 WORKFLOWS = os.path.join(REPO, '.github', 'workflows')
 BUILDS = ('build-windows.yml', 'build-linux.yml', 'build-macos.yml')
-# the builds a push to main does not start (mac-nightly.yml starts them)
-NIGHTLY = ('build-macos.yml',)
 
 
 def glob_regex(pattern):
@@ -178,36 +180,105 @@ def used_ci_files(workflow_text):
     return used
 
 
-def paths_ignore(workflow):
-    """(the push trigger's list or None without one, the pull request's)."""
+def triggers(workflow):
     with open(os.path.join(WORKFLOWS, workflow), encoding='utf-8') as f:
-        on = yaml.safe_load(f)[True]   # PyYAML reads the key "on" as True
-    push = on['push']['paths-ignore'] if 'push' in on else None
-    return push, on['pull_request']['paths-ignore']
+        return yaml.safe_load(f)[True]   # PyYAML reads the key "on" as True
+
+
+def paths_ignore(workflow):
+    return triggers(workflow)['pull_request']['paths-ignore']
+
+
+def kept_from(workflow):
+    """The files that the keys of the caches the workflow's runs keep are
+    made of, for the libraries, the compiler's toolset and the downloads:
+    those of its "prebuilt-key" and "vs-key" steps, of hashFiles() in a
+    cache's key, and, in the web runtime's workflow that it calls, of the
+    key of the web libraries and of the Emscripten SDK. (As patterns, where
+    the workflow has patterns; a tree, HEAD:thirdparty, is every file in
+    it.) The other keys are left out on purpose: the packages of the build
+    containers are kept by the month and the runner's image, and the web
+    runtime is made from every source of the engine, which its compiler's
+    cache makes in three minutes."""
+    found = set()
+
+    def take(text):
+        found.update(re.findall(r'(?:prebuilt|config|tools|gyp|Installer)/[\w./*-]+', text))
+        found.update(re.findall(r'\bmake\.cmd\b', text))
+        found.update('%s/any/file' % tree for tree in re.findall(r'HEAD:(\w+)', text))
+    for name in [workflow] + called_workflows(read(os.path.join(WORKFLOWS, workflow))):
+        with open(os.path.join(WORKFLOWS, name), encoding='utf-8') as f:
+            jobs = yaml.safe_load(f)['jobs']
+        for job in jobs.values():
+            for step in job.get('steps', []):
+                if step.get('id') in ('prebuilt-key', 'vs-key'):
+                    take(str(step.get('env', '')) + without_comments(step['run']))
+                if step.get('id') == 'keys':
+                    script = without_comments(step['run'])
+                    # from the libraries' key to the end, and the SDK's line
+                    take(script[script.index('scripts=$('):])
+                    take(script[:script.index('\n')])
+                if str(step.get('uses', '')).startswith('actions/cache'):
+                    take(' '.join(re.findall(r"hashFiles\(([^)]*)\)", str(step['with'].get('key', '')))))
+    return found
 
 
 class BuildPathsTest(unittest.TestCase):
-    def test_push_and_pull_request_share_the_list(self):
+    def test_a_merge_starts_a_build_of_main_only_for_its_caches(self):
         for wf in BUILDS:
-            push, pr = paths_ignore(wf)
-            if wf in NIGHTLY:
-                # no push at all: main's builds are started by hand
-                self.assertIsNone(push, wf)
-                self.assertTrue(pr, wf)
-            else:
-                self.assertEqual(push, pr, wf)
+            on = triggers(wf)
+            with self.subTest(workflow=wf):
+                self.assertTrue(paths_ignore(wf))
+                self.assertIn('workflow_dispatch', on)   # the night's
+                self.assertEqual(set(on['push']), {'branches', 'paths'})
+                self.assertEqual(on['push']['branches'], ['main'])
+                push = on['push']['paths']
+                # a merge of the engine, the IDE, the extensions, the
+                # workflow or the packaging's scripts waits for the night
+                for path in ('engine/src/stack.cpp', 'ide/Toolset/home.livecodescript', 'libfoundation/src/a.cpp',
+                             'extensions/widgets/x.lcb', '.github/workflows/' + wf, 'tools/oxt/package.py',
+                             'docs/guides/a.md', 'README.md'):
+                    self.assertEqual(ignored(push, path), [], path)
+
+    def test_a_change_to_what_main_s_caches_are_made_from_builds_main(self):
+        for wf in BUILDS:
+            push = triggers(wf)['push']['paths']
+            kept = kept_from(wf)
+            with self.subTest(workflow=wf):
+                # the reading found the keys (a renamed step would leave
+                # nothing to compare)
+                for path in ('thirdparty/any/file', 'prebuilt/versions/*', 'config/*.gypi',
+                             'tools/oxt/external-assets.json', 'tools/oxt/xtalk-extensions.json'):
+                    self.assertIn(path, kept)
+                for path in sorted(kept):
+                    if path in ('config/emscripten-version', 'tools/ci/build-web.sh') and wf != 'build-linux.yml':
+                        continue   # the web job's, which the Linux build of the same push keeps
+                    a_file = path.replace('**', 'a/b').replace('*', 'a')
+                    self.assertTrue(ignored(push, a_file), '%s: a change to %s leaves main\'s cache out of date '
+                                                           'until the night' % (wf, path))
+                # and each entry is there for one of them
+                files = repo_files()
+                for pattern in push:
+                    if pattern.split('/')[0] in ('prebuilt', 'thirdparty', 'gyp'):
+                        self.assertTrue(os.path.isdir(os.path.join(REPO, pattern.split('/')[0])), pattern)
+                        continue
+                    self.assertTrue(any(glob_regex(pattern).match(f) for f in files), pattern)
+                    self.assertTrue(any(glob_regex(pattern).match(p.replace('*', 'a')) for p in kept),
+                                    '%s: no cache key reads %s' % (wf, pattern))
+                # (every build calls the web job, whose keys name these)
+                self.assertIn('config/emscripten-version', kept)
 
     def test_every_entry_matches_a_file(self):
         files = repo_files()
         for wf in BUILDS:
-            for pattern in paths_ignore(wf)[1]:
+            for pattern in paths_ignore(wf):
                 rx = glob_regex(pattern)
                 self.assertTrue(any(rx.match(f) for f in files),
                                 '%s: the paths-ignore entry %r matches no file' % (wf, pattern))
 
     def test_a_build_does_not_ignore_what_it_uses(self):
         for wf in BUILDS:
-            patterns = paths_ignore(wf)[1]
+            patterns = paths_ignore(wf)
             self.assertFalse(ignored(patterns, '.github/workflows/' + wf), '%s ignores itself' % wf)
             for called in called_workflows(read(os.path.join(WORKFLOWS, wf))):
                 hits = ignored(patterns, '.github/workflows/' + called)
@@ -229,7 +300,8 @@ class BuildPathsTest(unittest.TestCase):
         # A newer push replaces an older run of the same branch or pull
         # request, but never main's build (2026-11-16: the preview
         # installers and the release come from it, and a merge used to
-        # cancel it half way) and never a tag's; and a build that
+        # cancel it half way; now the nightly does) and never a tag's; and a
+        # build that
         # release.yml calls has a group of its own (the caller's run id),
         # which no push can cancel
         for wf in BUILDS:
