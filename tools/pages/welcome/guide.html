@@ -104,7 +104,7 @@
           <a class="cta primary" href="#try"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Try it in five minutes</a>
           <a class="cta ghost" href="#compare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Where everything stands</a>
         </div>
-        <p class="note">Every fact here names its release, as of 21 November 2026. Where something hasn&rsquo;t been tested, it says so.</p>
+        <p class="note">Every fact here names its release, as of 26 December 2026. Where something hasn&rsquo;t been tested, it says so.</p>
       </div>
       <div class="scene">
         <div class="orbit" aria-hidden="true"></div>
@@ -215,23 +215,23 @@
       <div class="section-head duo reveal">
         <p class="eyebrow">Your libraries</p>
         <h2 id="libraries">Where each <span class="flame">library went</span></h2>
-        <p>What a stack calls by name, and what answers it in OXT-Beyond. <span class="pill ready">Ready <i>0.2.7</i></span> is in the stable release; <span class="pill preview">Preview <i>dp</i></span> is in the 0.2.8 developer previews.</p>
+        <p>What a stack calls by name, and what answers it in OXT-Beyond. <span class="pill ready">Ready <i>0.2.8</i></span> is in the stable release, 0.2.10, and arrived in 0.2.8.</p>
       </div>
       <div class="table-wrap wide reveal">
         <table class="rtable">
           <thead><tr><th scope="col">If your stack uses</th><th scope="col">In OXT-Beyond</th><th scope="col">Status</th></tr></thead>
           <tbody>
-            <tr><td>tsNet<br><span class="muted">tsNetGet, tsNetPost, tsNetGetSync&hellip;</span></td><td data-label="In OXT-Beyond">tsNetCompat answers the same calls by name, with tsNet&rsquo;s parameters and callbacks, over libcurl. A few details differ: <a href="https://github.com/SethMorrowSoftware/xtalk-suite/blob/main/curlxt/docs/tsnet-compat.md">curlxt&rsquo;s notes</a> list them.</td><td data-label="Status"><a class="pill preview" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8-dp.2">Preview <i>dp.2</i></a></td></tr>
+            <tr><td>tsNet<br><span class="muted">tsNetGet, tsNetPost, tsNetGetSync&hellip;</span></td><td data-label="In OXT-Beyond">tsNetCompat answers the same calls by name, with tsNet&rsquo;s parameters and callbacks, over libcurl. A few details differ: <a href="https://github.com/SethMorrowSoftware/xtalk-suite/blob/main/curlxt/docs/tsnet-compat.md">curlxt&rsquo;s notes</a> list them.</td><td data-label="Status"><a class="pill ready" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8">Ready <i>0.2.8</i></a></td></tr>
             <tr><td>mergJSON<br><span class="muted">JSONToArray, ArrayToJSON</span></td><td data-label="In OXT-Beyond">Built from mergJSON&rsquo;s source, so they work as they do in LiveCode.</td><td data-label="Status"><a class="pill ready" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.7">Ready <i>0.2.7</i></a></td></tr>
             <tr><td>LiveCode&rsquo;s JSON library<br><span class="muted">JSONImport, JSONExport</span></td><td data-label="In OXT-Beyond">Comes with it.</td><td data-label="Status"><span class="pill ready">Included</span></td></tr>
-            <tr><td>revDB</td><td data-label="In OXT-Beyond">SQLite, MySQL, PostgreSQL and ODBC drivers, and MySQL over TLS 1.2 and 1.3. MySQL 8.4 and PostgreSQL SCRAM logins are in the preview, and so are SQLite&rsquo;s math functions and REGEXP.</td><td data-label="Status"><div class="pills"><a class="pill ready" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.7">Ready <i>0.2.7</i></a><a class="pill preview" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8-dp.1">8.4, SCRAM <i>dp.1</i></a><a class="pill preview" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8-dp.2.1">SQLite math <i>dp.2.1</i></a></div></td></tr>
-            <tr><td>The browser widget and revBrowser</td><td data-label="In OXT-Beyond">Included. On Windows and Linux x86-64 the preview runs them on Chromium 156, where 0.2.7 has Chromium 74; the Mac&rsquo;s browser is unchanged. The 64-bit ARM Linux package has no revBrowser, and its browser widget uses WebKitGTK from dp.2.</td><td data-label="Status"><div class="pills"><span class="pill ready">Included</span><a class="pill preview" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8-dp.2">Chromium 156 <i>dp.2</i></a></div></td></tr>
+            <tr><td>revDB</td><td data-label="In OXT-Beyond">SQLite, MySQL, PostgreSQL and ODBC drivers, and MySQL over TLS 1.2 and 1.3. MySQL 8.4 and PostgreSQL SCRAM logins work, and SQLite has its math functions and REGEXP.</td><td data-label="Status"><div class="pills"><a class="pill ready" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.7">Ready <i>0.2.7</i></a><a class="pill ready" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8">8.4, SCRAM <i>0.2.8</i></a><a class="pill ready" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8">SQLite math <i>0.2.8</i></a></div></td></tr>
+            <tr><td>The browser widget and revBrowser</td><td data-label="In OXT-Beyond">Included. On Windows and Linux x86-64 they run Chromium 156; the Mac&rsquo;s browser is unchanged. The 64-bit ARM Linux package has no revBrowser, and its browser widget uses WebKitGTK.</td><td data-label="Status"><div class="pills"><span class="pill ready">Included</span><a class="pill ready" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8">Chromium 156 <i>0.2.8</i></a></div></td></tr>
             <tr><td>revXML, revZip</td><td data-label="In OXT-Beyond">Included, built from source on current libxml2, libxslt and libzip.</td><td data-label="Status"><span class="pill ready">Included</span></td></tr>
             <tr><td>The internet library<br><span class="muted">get url, post, put &hellip; into url</span></td><td data-label="In OXT-Beyond">Behaves as before.</td><td data-label="Status"><span class="pill ready">Included</span></td></tr>
             <tr><td>The Data Grid</td><td data-label="In OXT-Beyond">In the IDE, in standalones and in the Stack Player.</td><td data-label="Status"><span class="pill ready">Included</span></td></tr>
-            <tr><td>Sockets in a web standalone</td><td data-label="In OXT-Beyond"><code>open socket to</code> a <code>ws://</code> or <code>wss://</code> address opens a WebSocket that works as a desktop socket does, in HTML5 standalones and the Stack Player.</td><td data-label="Status"><a class="pill preview" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8-dp.1">Preview <i>dp.1</i></a></td></tr>
+            <tr><td>Sockets in a web standalone</td><td data-label="In OXT-Beyond"><code>open socket to</code> a <code>ws://</code> or <code>wss://</code> address opens a WebSocket that works as a desktop socket does, in HTML5 standalones and the Stack Player.</td><td data-label="Status"><a class="pill ready" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8">Ready <i>0.2.8</i></a></td></tr>
             <tr><td>mobile&hellip; calls</td><td data-label="In OXT-Beyond">Work in Android apps, which target API 36 and build as App Bundles for Google Play.</td><td data-label="Status"><a class="pill ready" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.7">Ready <i>0.2.7</i></a></td></tr>
-            <tr><td>Literal arrays<br><span class="muted">LiveCode 10&rsquo;s and 11&rsquo;s syntax</span></td><td data-label="In OXT-Beyond">Work as in LiveCode 10. The preview adds LiveCode 11&rsquo;s kinds of array: <code>[&hellip;]</code> makes a sequence, <code>{&hellip;}</code> a dictionary, and <code>is&nbsp;a&nbsp;sequence</code> tells them apart. LiveCode 9 can&rsquo;t compile any of them, so keep them out of a stack that goes back.</td><td data-label="Status"><div class="pills"><a class="pill ready" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.7">Ready <i>0.2.7</i></a><a class="pill preview" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8-dp.2.1">Kinds of array <i>dp.2.1</i></a></div></td></tr>
+            <tr><td>Literal arrays<br><span class="muted">LiveCode 10&rsquo;s and 11&rsquo;s syntax</span></td><td data-label="In OXT-Beyond">Work as in LiveCode 10, with LiveCode 11&rsquo;s kinds of array: <code>[&hellip;]</code> makes a sequence, <code>{&hellip;}</code> a dictionary, and <code>is&nbsp;a&nbsp;sequence</code> tells them apart. LiveCode 9 can&rsquo;t compile any of them, so keep them out of a stack that goes back.</td><td data-label="Status"><div class="pills"><a class="pill ready" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.7">Ready <i>0.2.7</i></a><a class="pill ready" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8">Kinds of array <i>0.2.8</i></a></div></td></tr>
             <tr><td>iphone&hellip; calls, iOS</td><td data-label="In OXT-Beyond">No iOS build. The calls only matter to a stack that also runs on iOS in LiveCode.</td><td data-label="Status"><span class="pill na">Not available</span></td></tr>
             <tr><td>Other mergExt externals</td><td data-label="In OXT-Beyond">Not shipped (mergJSON aside). Install one yourself if its licence lets you.</td><td data-label="Status"><span class="pill na">Not included</span></td></tr>
             <tr><td>Commercial-only widgets and libraries</td><td data-label="In OXT-Beyond">Not there. A widget that isn&rsquo;t installed opens as a placeholder and keeps its settings.</td><td data-label="Status"><span class="pill na">Not available</span></td></tr>
@@ -252,9 +252,9 @@
         <div class="tile spot reveal"><span class="icon small" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/></svg></span>
           <div><h3>Saving</h3><p>OXT-Beyond saves in the 8.1 format. For an older LiveCode, <code>save stack "Name" with format 7.0</code> writes an older one and drops what it can&rsquo;t hold, as the Dictionary&rsquo;s <code>save</code> entry warns.</p></div></div>
         <div class="tile spot reveal"><span class="icon small teal" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H7a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2h1M16 3h1a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2h-1"/></svg></span>
-          <div><h3>New syntax stays here</h3><p>Literal arrays compile in OXT-Beyond and LiveCode 10, not in LiveCode 9. A stack that has to go back should keep to the older syntax.</p></div></div>
+          <div><h3>New syntax stays here</h3><p>Literal arrays compile in OXT-Beyond and LiveCode 10, not in LiveCode 9. Text of several lines between three quotes, and constants worked out from others, compile in OXT-Beyond alone, since 0.2.10. A stack that has to go back should keep to the older syntax.</p></div></div>
         <div class="tile spot reveal"><span class="icon small slate" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></span>
-          <div><h3>Android stacks keep their engine</h3><p>A stack already set up for Android is built with LiveCode 9.6.3&rsquo;s engine, as before, unless you tick the box for OXT-Beyond&rsquo;s own, which carries its fixes. In the preview, a stack set up for Android for the first time gets OXT-Beyond&rsquo;s.</p></div></div>
+          <div><h3>Android stacks keep their engine</h3><p>A stack already set up for Android is built with LiveCode 9.6.3&rsquo;s engine, as before, unless you tick the box for OXT-Beyond&rsquo;s own, which carries its fixes. Since 0.2.8, a stack set up for Android for the first time gets OXT-Beyond&rsquo;s.</p></div></div>
         <div class="tile spot reveal"><span class="icon small" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg></span>
           <div><h3>It never updates itself</h3><p>Help &gt; Check for Updates asks GitHub for the latest release, shows its notes and opens its page. You install it; nothing downloads by itself.</p></div></div>
         <div class="tile spot reveal"><span class="icon small teal" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z"/></svg></span>
@@ -270,7 +270,7 @@
       <div class="section-head duo reveal">
         <p class="eyebrow">At a glance</p>
         <h2 id="compare">Where <span class="flame">everything stands</span></h2>
-        <p>Each feature with its status and the release it arrived in, so you know what to rely on today. <strong>Ready</strong> means the stable release, 0.2.7. <strong>Preview</strong> means the 0.2.8 developer previews: newer, and less tested.</p>
+        <p>Each feature with its status and the release it arrived in, so you know what to rely on today. <strong>Ready</strong> means the stable release, 0.2.10. <strong>Preview</strong> means the pre-release, OXT-Beyond Experimental: newer, and less tested.</p>
       </div>
       <div class="filters reveal" role="group" aria-label="Show features by status" hidden>
         <button type="button" data-filter="all" aria-pressed="true">All <span class="n"></span></button>
@@ -287,7 +287,7 @@
             <span class="lane-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16 10"/></svg></span>
             <h3 id="lane-ready">Ready today</h3>
             <span class="count" aria-hidden="true"></span>
-            <p>In the stable release, <a href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.7">0.2.7</a>. Use it for your own work.</p>
+            <p>In the stable release, <a href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.10">0.2.10</a>. Use it for your own work.</p>
           </div>
           <ul>
             <li><strong>The desktop IDE</strong><span>Windows 10 or later (64-bit), macOS 11 or later (universal), and Linux on x86-64 and 64-bit ARM.</span></li>
@@ -302,26 +302,41 @@
             <li><strong>Learning</strong><span>74 how-to lessons in Learn, the xTalk Academy course, and a dark appearance.</span></li>
           </ul>
         </article>
+        <article class="lane reveal" data-status="ready" aria-labelledby="lane-later">
+          <div class="lane-head">
+            <span class="lane-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16 10"/></svg></span>
+            <h3 id="lane-later">Ready, and newer</h3>
+            <span class="count" aria-hidden="true"></span>
+            <p>In the stable release too, since the version beside each.</p>
+          </div>
+          <ul>
+            <li><strong>A small download <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.10">0.2.10</a></strong><span>Core is the whole IDE without the parts for other platforms and extensions, which Tools &gt; Components... adds.</span></li>
+            <li><strong>Email, SQL over files, SQL Server and OCR <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.10">0.2.10</a></strong><span>mailxt sends and reads email, duckdbxt queries CSV, Parquet and JSON files, mssqlxt talks to Microsoft SQL Server, and ocrxt reads text from pictures.</span></li>
+            <li><strong>Text of several lines <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.10">0.2.10</a></strong><span>Between three quotes, and constants worked out from other constants.</span></li>
+            <li><strong>3D, from plain script <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8">0.2.8</a></strong><span>box3dxt for physics through Box3D, and render3dxt for textured, lit scenes, each drawn into an ordinary image.</span></li>
+            <li><strong>Sound and game controllers <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8">0.2.8</a></strong><span>audioxt mixes any number of sounds and records the microphone; gamepadxt reads Xbox, PlayStation and Switch pads.</span></li>
+            <li><strong>Excel, WebP and barcodes <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8">0.2.8</a></strong><span>xlsxt writes and reads .xlsx workbooks, webpxt reads and writes WebP pictures, and barcodext reads and makes QR codes and barcodes.</span></li>
+            <li><strong>LiveCode 11&rsquo;s kinds of array <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8">0.2.8</a></strong><span><code>[&hellip;]</code> makes a sequence and <code>{&hellip;}</code> a dictionary, and <code>as</code> converts a value.</span></li>
+            <li><strong>SQLite math and REGEXP <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8">0.2.8</a></strong><span>In every SQLite connection, the web and Android included.</span></li>
+            <li><strong>A current browser widget <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8">0.2.8</a></strong><span>The browser widget and revBrowser on Chromium 156, on Windows and Linux x86-64.</span></li>
+            <li><strong>tsNet&rsquo;s calls <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8">0.2.8</a></strong><span>Answered by name by tsNetCompat, over libcurl.</span></li>
+            <li><strong>MP4 on Windows <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8">0.2.8</a></strong><span>Plays with no codec to install.</span></li>
+            <li><strong>On your own server <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8">0.2.8</a></strong><span>The web bundle puts the IDE and the Player on any web server, and the web host keeps your stacks there, behind a password.</span></li>
+            <li><strong>WebSockets on the web <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8">0.2.8</a></strong><span>In HTML5 standalones and the Stack Player.</span></li>
+            <li><strong>Today&rsquo;s database logins <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8">0.2.8</a></strong><span>MySQL 8.4, and PostgreSQL&rsquo;s SCRAM.</span></li>
+            <li><strong>OXT-Beyond&rsquo;s Android engine <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8">0.2.8</a></strong><span>For a stack set up for Android for the first time. Stacks already set up keep LiveCode 9.6.3&rsquo;s.</span></li>
+          </ul>
+        </article>
         <article class="lane preview reveal" data-status="preview" aria-labelledby="lane-preview">
           <div class="lane-head">
             <span class="lane-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg></span>
             <h3 id="lane-preview">In the preview</h3>
             <span class="count" aria-hidden="true"></span>
-            <p>In the 0.2.8 developer previews. Newer, and less tested: keep copies of your stacks.</p>
+            <p>In OXT-Beyond Experimental, which installs beside OXT-Beyond. Newer, and less tested: keep copies of your stacks.</p>
           </div>
           <ul>
-            <li><strong>3D, from plain script <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8-dp.2.1">dp.2.1</a></strong><span>box3dxt for physics through Box3D, and render3dxt for textured, lit scenes, each drawn into an ordinary image.</span></li>
-            <li><strong>Sound and game controllers <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8-dp.2.1">dp.2.1</a></strong><span>audioxt mixes any number of sounds and records the microphone; gamepadxt reads Xbox, PlayStation and Switch pads.</span></li>
-            <li><strong>Excel, WebP and barcodes <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8-dp.2.1">dp.2.1</a></strong><span>xlsxt writes and reads .xlsx workbooks, webpxt reads and writes WebP pictures, and barcodext reads and makes QR codes and barcodes.</span></li>
-            <li><strong>LiveCode 11&rsquo;s kinds of array <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8-dp.2.1">dp.2.1</a></strong><span><code>[&hellip;]</code> makes a sequence and <code>{&hellip;}</code> a dictionary, and <code>as</code> converts a value.</span></li>
-            <li><strong>SQLite math and REGEXP <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8-dp.2.1">dp.2.1</a></strong><span>In every SQLite connection, the web and Android included.</span></li>
-            <li><strong>A current browser widget <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8-dp.2">dp.2</a></strong><span>The browser widget and revBrowser on Chromium 156, on Windows and Linux x86-64.</span></li>
-            <li><strong>tsNet&rsquo;s calls <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8-dp.2">dp.2</a></strong><span>Answered by name by tsNetCompat, over libcurl.</span></li>
-            <li><strong>MP4 on Windows <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8-dp.2">dp.2</a></strong><span>Plays with no codec to install.</span></li>
-            <li><strong>On your own server <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8-dp.1">dp.1</a></strong><span>The web bundle puts the IDE and the Player on any web server, and the web host keeps your stacks there, behind a password.</span></li>
-            <li><strong>WebSockets on the web <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8-dp.1">dp.1</a></strong><span>In HTML5 standalones and the Stack Player.</span></li>
-            <li><strong>Today&rsquo;s database logins <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8-dp.1">dp.1</a></strong><span>MySQL 8.4, and PostgreSQL&rsquo;s SCRAM.</span></li>
-            <li><strong>OXT-Beyond&rsquo;s Android engine <a class="rel" href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8-dp.1">dp.1</a></strong><span>For a stack set up for Android for the first time. Stacks already set up keep LiveCode 9.6.3&rsquo;s.</span></li>
+            <li><strong>A compiled tier</strong><span>Makes arithmetic in a script faster. Off until a script asks for it, in <a href="https://github.com/SethMorrowSoftware/beyond-experimental/releases/tag/v0.2.8-experimental.6">Experimental 6</a>.</span></li>
+            <li><strong>Newer build tools</strong><span>An engine built with current compilers, and a GTK 3 build for Linux, in <a href="https://sethmorrowsoftware.github.io/OpenXTalk-Beyond/#downloads">the nightly builds</a> as they are made.</span></li>
           </ul>
         </article>
         <article class="lane exp reveal" data-status="exp" aria-labelledby="lane-exp">
@@ -364,7 +379,7 @@
           </ul>
         </article>
       </div>
-      <p class="board-note reveal">Checked on 21 November 2026 against the changelog and the release notes of <a href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.7">0.2.7</a>, <a href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8-dp.1">0.2.8-dp.1</a>, <a href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8-dp.2">0.2.8-dp.2</a> and <a href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8-dp.2.1">0.2.8-dp.2.1</a>. No rankings: just what is where.</p>
+      <p class="board-note reveal">Checked on 26 December 2026 against the changelog and the release notes of <a href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.7">0.2.7</a>, <a href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.8">0.2.8</a>, <a href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.9">0.2.9</a> and <a href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/v0.2.10">0.2.10</a>. No rankings: just what is where.</p>
     </div>
   </section>
 
@@ -378,7 +393,7 @@
       <ol class="formats lineage reveal" aria-label="Where OXT-Beyond comes from, oldest first">
         <li><span class="dot">GPL</span><div class="label"><h4>LiveCode Community</h4><p>LiveCode Ltd&rsquo;s GPLv3 edition of LiveCode. Its repositories have had no changes since July 2021, and are archived.</p></div></li>
         <li><span class="dot">1.15</span><div class="label"><h4>OpenXTalk Lite</h4><p>A debranded LiveCode Community 9.6.3, begun by Terry Little in September 2023 and carried to 1.15 by the OpenXTalk community.</p></div></li>
-        <li class="now"><span class="dot">0.2.7</span><div class="label"><h4>OXT-Beyond</h4><p>The continuation of OpenXTalk Lite 1.15, over LiveCode Community&rsquo;s 9.7 engine tree, built in the open on GitHub.</p></div></li>
+        <li class="now"><span class="dot">0.2.10</span><div class="label"><h4>OXT-Beyond</h4><p>The continuation of OpenXTalk Lite 1.15, over LiveCode Community&rsquo;s 9.7 engine tree, built in the open on GitHub.</p></div></li>
         <li class="later"><span class="dot">next</span><div class="label"><h4>Whoever comes next</h4><p>The GPLv3 lets anyone carry it further, as OXT-Beyond carried on OpenXTalk Lite.</p></div></li>
       </ol>
       <p class="lede reveal" style="margin-top:44px">Thank you to LiveCode Ltd for releasing LiveCode Community under the GPL, and to Terry Little and the OpenXTalk community for OpenXTalk Lite. The README&rsquo;s <a href="https://github.com/SethMorrowSoftware/OpenXTalk-Beyond#where-oxt-beyond-comes-from">&ldquo;Where OXT-Beyond comes from&rdquo;</a> tells the whole story.</p>
