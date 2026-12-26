@@ -42,6 +42,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "variable.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 #include "clipboard.h"
 
 
@@ -394,7 +395,7 @@ Exec_stat MCSellist::group(uint2 line, uint2 pos, MCGroup*& r_group_ptr)
     // Remove dead objects before trying to group them
     Clean();
     
-    MCresult->clear(False);
+    MCScriptResultClear();
 	if (objects != nil && objects->m_ref->gettype() <= CT_LAST_CONTROL
 	        && objects->m_ref->gettype() >= CT_GROUP)
 	{
@@ -495,7 +496,7 @@ bool MCSellist::clipboard(bool p_is_cut)
 		do
 		{
 			if (!t_node -> m_ref -> getstack() -> iskeyed())
-				MCresult -> sets("can't cut object (stack is password protected)");
+				MCScriptResultSet("can't cut object (stack is password protected)");
 			else
 			{
 				MCObject::continuepickling(t_context, t_node -> m_ref, t_node -> m_ref -> getcard() -> getid());
@@ -581,7 +582,7 @@ bool MCSellist::clipboard(bool p_is_cut)
 			}
 		}
 		else
-			MCresult -> sets("can't write to clipboard");
+			MCScriptResultSet("can't write to clipboard");
 
 		return true;
 	}

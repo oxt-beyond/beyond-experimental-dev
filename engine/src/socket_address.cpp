@@ -39,6 +39,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "util.h"
 #include "variable.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "osspec.h"
 
 #include "socket.h"
@@ -126,11 +127,11 @@ bool MCS_aton(MCStringRef p_address, MCStringRef& r_name)
 	}
 	if (t_success)
 	{
-		MCresult->sets("");
+		MCScriptResultSet("");
 	}
 	else
 	{
-		MCresult->sets("invalid host address");
+		MCScriptResultSet("invalid host address");
 		r_name = MCValueRetain(kMCEmptyString);
 		t_success = true;
 	}
@@ -258,11 +259,11 @@ bool MCS_ntoa(MCStringRef p_hostname, MCObject *p_target, MCNameRef p_message, M
 	if (!t_success)
 	{
 		/* RESULT - !t_success doesn't necessarily mean an invalid address here */
-		MCresult->sets("invalid host address");
+		MCScriptResultSet("invalid host address");
 	}
 	else
 	{
-		MCresult->sets("");
+		MCScriptResultSet("");
 	}
 
 	if (t_success)

@@ -33,6 +33,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "util.h"
 #include "param.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "engine-settings.h"
 #include "inputstate.h"
 #include "menustate.h"
@@ -1326,7 +1327,7 @@ bool MCUIDC::addusermessage(MCObject* optr, MCNameRef name, real8 time, MCParame
     // MW-2014-05-28: [[ Bug 12463 ]] Set the result to the pending message id.
 	char buffer[U4L];
 	sprintf(buffer, "%u", messageid);
-	MCresult->copysvalue(buffer);
+	MCScriptResultSet(buffer);
     
     return true;
 }

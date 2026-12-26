@@ -45,6 +45,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "redraw.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 #include "inputstate.h"
 #include "clipboard.h"
 #include "dragdrop.h"
@@ -1801,7 +1802,7 @@ void MCField::cuttext()
 	// lost if another program kept the clipboard to itself.
 	if (!copytext())
 	{
-		MCresult->sets("can't write to clipboard");
+		MCScriptResultSet("can't write to clipboard");
 		return;
 	}
 	

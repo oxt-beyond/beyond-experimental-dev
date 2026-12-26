@@ -35,7 +35,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "util.h"
 #include "MCBlock.h"
 #include "line.h"
-#include "globals.h"
+#include "scriptresult.h"
 #include "text.h"
 #include "osspec.h"
 
@@ -722,7 +722,7 @@ Exec_stat MCField::sethtml(uint4 parid, MCValueRef data)
 {
 	if (state & CS_NO_FILE)
 	{
-		MCresult->sets("can't set HTMLtext while images are loading");
+		MCScriptResultSet("can't set HTMLtext while images are loading");
 		return ES_ERROR;
 	}
 	state |= CS_NO_FILE; // prevent interactions while downloading images

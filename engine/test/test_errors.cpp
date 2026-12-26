@@ -29,6 +29,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "osspec.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 #include "mcerror.h"
 #include "object.h"
 #include "param.h"
@@ -114,13 +115,12 @@ protected:
 #endif
 		m_screen = MCscreen;
 		m_undos = MCundos;
-		m_result = MCresult;
 		m_execution = MCeerror;
 		m_parsing = MCperror;
 		m_has_ui = MCStartupHasUI();
 		m_error_dialog = MCM_error_dialog;
 		MCundos = new MCUndolist;
-		ASSERT_TRUE(MCVariable::createwithname(MCNAME("result"), MCresult));
+		ASSERT_TRUE(MCScriptResultInitialize());
 		MCeerror = new MCError;
 		MCperror = new MCError;
 		MCStartupSetEnginePath(MCSTR("engine"));
@@ -142,11 +142,10 @@ protected:
 		delete MCscreen;
 		delete MCeerror;
 		delete MCperror;
-		delete MCresult;
+		MCScriptResultFinalize();
 		delete MCundos;
 		MCscreen = m_screen;
 		MCundos = m_undos;
-		MCresult = m_result;
 		MCeerror = m_execution;
 		MCperror = m_parsing;
 		MCStartupFinalize();
@@ -178,7 +177,6 @@ protected:
 private:
 	MCUIDC *m_screen;
 	MCUndolist *m_undos;
-	MCVariable *m_result;
 	MCError *m_execution;
 	MCError *m_parsing;
 	bool m_has_ui;

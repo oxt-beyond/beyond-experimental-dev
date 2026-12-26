@@ -42,6 +42,7 @@
 
 #include "exec.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "startup.h"
 #include "system.h"
 #include "osspec.h"
@@ -126,7 +127,7 @@ Boolean wsainit()
 		WORD request = MAKEWORD(1,1);
 		WSADATA wsaData;
 		if (WSAStartup(request, (LPWSADATA)&wsaData))
-			MCresult->sets("can't find a usable winsock.dll");
+			MCScriptResultSet("can't find a usable winsock.dll");
 		else
 		{
 			wsainited = True;
@@ -134,7 +135,7 @@ Boolean wsainit()
 			// OK-2009-02-24: [[Bug 7628]]
 			// (Clear, and not an empty text, which counts as set: the first
 			// "open socket" to a host that no server knows said nothing.)
-			MCresult -> clear();
+			MCScriptResultClear();
 #ifdef _WINDOWS_DESKTOP
 			if (MCStartupHasUI())
 				sockethwnd = CreateWindowA(MC_WIN_CLASS_NAME, "MCsocket", WS_POPUP, 0, 0,
@@ -308,28 +309,28 @@ static void MCS_do_launch(MCStringRef p_document)
 		case SE_ERR_PNF:
 		case SE_ERR_SHARE:
 		case SE_ERR_DLLNOTFOUND:
-			MCresult -> sets("can't open file");
+			MCScriptResultSet("can't open file");
 		break;
 
 		case SE_ERR_ASSOCINCOMPLETE:
 		case SE_ERR_NOASSOC:
-			MCresult -> sets("no association");
+			MCScriptResultSet("no association");
 		break;
 
 		case SE_ERR_DDEBUSY:
 		case SE_ERR_DDEFAIL:
 		case SE_ERR_DDETIMEOUT:
-			MCresult -> sets("request failed");
+			MCScriptResultSet("request failed");
 		break;
 
 		case 0:
 		case SE_ERR_OOM:
-			MCresult -> sets("no memory");
+			MCScriptResultSet("no memory");
 		break;
 		}
 	}
 	else
-		MCresult -> clear();
+		MCScriptResultClear();
 }
 
 //////////////////////////////////////////////////////////////////////////////////
@@ -677,7 +678,7 @@ struct MCWindowsDesktop: public MCWindowsProcesses, public MCWindowsSystemServic
 		MCScriptEnvironment *t_environment;
 		t_environment = MCscreen -> createscriptenvironment(p_language);
 		if (t_environment == NULL)
-			MCresult -> sets("alternate language not found");
+			MCScriptResultSet("alternate language not found");
 		else
 		{
 			MCAutoStringRef t_result;
@@ -686,10 +687,10 @@ struct MCWindowsDesktop: public MCWindowsProcesses, public MCWindowsSystemServic
 
 			if (*t_result != nil)
 			{
-				MCresult -> setvalueref(*t_result);
+				MCScriptResultSetValue(*t_result);
 			}
 			else
-				MCresult -> sets("execution error");
+				MCScriptResultSet("execution error");
 		}
 	}
 

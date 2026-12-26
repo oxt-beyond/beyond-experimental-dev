@@ -34,6 +34,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "debug.h"
 #include "exec.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "handler.h"
 #include "hndlrlst.h"
 #include "mcerror.h"
@@ -126,7 +127,7 @@ protected:
 
 		MCperror = new MCError;
 		MCeerror = new MCError;
-		ASSERT_TRUE(MCVariable::createwithname(MCNAME("result"), MCresult));
+		ASSERT_TRUE(MCScriptResultInitialize());
 		ASSERT_TRUE(MCVariable::ensureglobal(MCN_each, MCeach));
 		ASSERT_TRUE(MCVariable::ensureglobal(MCN_msg, MCmb));
 		MCCallStackInitialize();
@@ -152,10 +153,9 @@ protected:
 		}
 		MCeach = nullptr;
 		MCmb = nullptr;
-		delete MCresult;
+		MCScriptResultFinalize();
 		delete MCeerror;
 		delete MCperror;
-		MCresult = nullptr;
 		MCeerror = nullptr;
 		MCperror = nullptr;
 		MCundos = m_old_undos;

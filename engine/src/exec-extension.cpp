@@ -27,6 +27,7 @@
 #include "mcio.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 #include "scriptpt.h"
 #include "mode.h"
 #include "handler.h"
@@ -107,11 +108,11 @@ bool MCEngineAddExtensionFromModule(MCScriptModuleRef p_module)
         MCAutoErrorRef t_error;
         if (MCErrorCatch(&t_error))
         {
-            MCresult -> setvalueref(MCErrorGetMessage(*t_error));
+            MCScriptResultSetValue(MCErrorGetMessage(*t_error));
         }
         else
         {
-            MCresult -> sets("module is not usable");
+            MCScriptResultSet("module is not usable");
         }
         return false;
     }
@@ -122,7 +123,7 @@ bool MCEngineAddExtensionFromModule(MCScriptModuleRef p_module)
     {
         if (!MCScriptCreateInstanceOfModule(p_module, t_instance))
         {
-            MCresult -> sets("could not instantiate module");
+            MCScriptResultSet("could not instantiate module");
             return false;
         }
     }
@@ -550,7 +551,7 @@ Exec_stat MCEngineHandleLibraryMessage(MCNameRef p_message, MCParameter *p_param
         }
         
         if (t_success)
-            MCresult -> setvalueref(t_result);
+            MCScriptResultSetValue(t_result);
         
         if (t_result != nil)
             MCValueRelease(t_result);

@@ -30,6 +30,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "exec.h"
 #include "scriptpt.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "param.h"
 #include "external.h"
 #include "handler.h"
@@ -1772,7 +1773,7 @@ bool cgi_initialize()
 	}
 
 	if (t_success)
-		t_success = MCresult -> setvalueref(*t_vars);
+		t_success = MCScriptResultSetValue(*t_vars);
 
 	// Construct the GET variables by parsing the QUERY_STRING
 	

@@ -47,6 +47,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "ans.h"
 #include "debug.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "securemode.h"
 #include "redraw.h"
 #include "exec.h"
@@ -449,7 +450,7 @@ MCStack *MCGo::findstack(MCExecContext &ctxt, MCStringRef p_value, Chunk_term et
         sptr = MCInterfaceTryToEvalStackFromString(p_value);
         if (sptr == nullptr)
         {
-            if (MCresult->isclear())
+            if (MCScriptResultIsClear())
                 ctxt . SetTheResultToCString("can't build stack from string");
         }
         return sptr;
@@ -497,7 +498,7 @@ MCStack *MCGo::findstack(MCExecContext &ctxt, MCStringRef p_value, Chunk_term et
 		}
 	}
     else
-		if (MCresult->isclear())
+		if (MCScriptResultIsClear())
             ctxt . SetTheResultToCString("no such card");
 	return sptr;
 }
@@ -704,8 +705,8 @@ MC_NOT_DURING_CALLS bool MCGo::finddestination(MCExecContext &ctxt, MCCard *&r_c
 				sptr = findstack(ctxt, *t_exp, CT_STACK, cptr);
 				if (sptr == nullptr)
 				{
-					if (MCresult->isclear())
-						MCresult->setvalueref(MCSTR("No such a card"));
+					if (MCScriptResultIsClear())
+						MCScriptResultSetValue(MCSTR("No such a card"));
 
 					return false;
 				}

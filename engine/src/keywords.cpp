@@ -41,6 +41,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "param.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 #include "engine-settings.h"
 
 Parse_stat MCGlobal::parse(MCScriptPoint &sp)
@@ -1607,32 +1608,7 @@ void MCComref::exec_ctxt(MCExecContext& ctxt)
         return;
     }
     
-    /* Process the result according to the result mode */
-    
-    if (MCresultmode == kMCExecResultModeReturn)
-    {
-        // Do nothing!
-    }
-    else if (MCresultmode == kMCExecResultModeReturnValue)
-    {
-        // Set 'it' to the result and clear the result
-        MCAutoValueRef t_value;
-        if (!MCresult->eval(ctxt, &t_value))
-        {
-            ctxt.Throw();
-            return;
-        }
-        
-        ctxt.SetItToValue(*t_value);
-        ctxt.SetTheResultToEmpty();
-    }
-    else if (MCresultmode == kMCExecResultModeReturnError)
-    {
-        // Set 'it' to empty
-        ctxt.SetItToEmpty();
-        // Leave the result as is but make sure we reset the 'return mode' to default.
-        MCresultmode = kMCExecResultModeReturn;
-    }
+    MCScriptResultFinishCommand(ctxt);
 }
 
 MCFuncref::MCFuncref(MCNameRef n)
@@ -1671,50 +1647,7 @@ void MCFuncref::eval_ctxt(MCExecContext& ctxt, MCExecValue& r_value)
         return;
     }
     
-    /* Process the result according to the result mode */
-    
-    if (MCresultmode == kMCExecResultModeReturn)
-    {
-        // OXT-Beyond: the compile step's call protocol (OXT_FAST_PATHS). A
-        //   result that holds a number (see MCReturn::exec_ctxt) is the
-        //   function's value as it is, where eval made a number value of it
-        //   (MCNumberCreateWithReal), which is what the caller makes of it
-        //   when it needs a value. Every other result goes through eval.
-        double t_number;
-        if (MCfastpaths && MCresult -> fetchdouble(t_number))
-        {
-            r_value . double_value = t_number;
-            r_value . type = kMCExecValueTypeDouble;
-            return;
-        }
-
-        if (MCresult->eval(ctxt, r_value . valueref_value))
-        {
-            r_value . type = kMCExecValueTypeValueRef;
-            return;
-        }
-    }
-    else if (MCresultmode == kMCExecResultModeReturnValue)
-    {
-        // Our return value is MCresult, and 'the result' gets set to empty.
-        if (MCresult->eval(ctxt, r_value . valueref_value))
-        {
-            r_value . type = kMCExecValueTypeValueRef;
-            ctxt.SetTheResultToEmpty();
-            return;
-        }
-    }
-    else if (MCresultmode == kMCExecResultModeReturnError)
-    {
-        // Our return value is empty, and 'the result' remains as it is.
-        MCExecTypeSetValueRef(r_value, MCValueRetain(kMCEmptyString));
-        
-        // Make sure we reset the 'return mode' to default.
-        MCresultmode = kMCExecResultModeReturn;
-        return;
-    }
-    
-    ctxt . Throw();
+    MCScriptResultFinishFunction(ctxt, r_value);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

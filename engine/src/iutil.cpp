@@ -36,6 +36,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mcio.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 #include "clipboard.h"
 #include "variable.h"
 #include "templateobjects.h"
@@ -301,7 +302,7 @@ void MCImage::cutimage()
 	// OXT-Beyond: what is cut has to be on the clipboard before it goes
 	if (!copyimage())
 	{
-		MCresult->sets("can't write to clipboard");
+		MCScriptResultSet("can't write to clipboard");
 		return;
 	}
 	

@@ -25,6 +25,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "osspec.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 #include "object.h"
 #include "graphics_util.h"
 #include "interface-settings.h"
@@ -168,11 +169,10 @@ protected:
 			MCS_preinit();
 		m_screen = MCscreen;
 		m_undos = MCundos;
-		m_result = MCresult;
 		m_idle = MCM_idle;
 		m_idle_rate = MCInterfaceRateSettings() . idle_rate;
 		MCundos = new MCUndolist;
-		ASSERT_TRUE(MCVariable::createwithname(MCNAME("result"), MCresult));
+		ASSERT_TRUE(MCScriptResultInitialize());
 		MCM_idle = MCNAME("idle");
 		MCInterfaceChangeIdleRate(250);
 		MCDeletedObjectsSetup();
@@ -188,11 +188,10 @@ protected:
 		delete m_object;
 		MCDeletedObjectsTeardown();
 		delete m_dc;
-		delete MCresult;
+		MCScriptResultFinalize();
 		delete MCundos;
 		MCscreen = m_screen;
 		MCundos = m_undos;
-		MCresult = m_result;
 		MCM_idle = m_idle;
 		MCInterfaceChangeIdleRate(m_idle_rate);
 		MCFinalize();
@@ -209,7 +208,7 @@ protected:
 	uint32_t sent_id(void)
 	{
 		// (the result, as the script gets it)
-		MCValueRef t_id = MCresult->getvalueref();
+		MCValueRef t_id = MCScriptResultGet();
 		return MCValueGetTypeCode(t_id) != kMCValueTypeCodeString ? 0 :
 		       uint32_t(atoi(MCStringGetCString(static_cast<MCStringRef>(t_id))));
 	}
@@ -222,7 +221,6 @@ protected:
 private:
 	MCUIDC *m_screen;
 	MCUndolist *m_undos;
-	MCVariable *m_result;
 	MCNameRef m_idle;
 	int m_idle_rate;
 };

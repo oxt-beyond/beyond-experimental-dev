@@ -177,7 +177,7 @@ bool
 MCEmscriptenStandaloneUnpack()
 {
 	/* Note that because this function is called before X_open(), it's
-	 * not possible to store diagnostic information in MCresult on
+	 * not possible to store diagnostic information in the result on
 	 * failure. */
 	bool t_success = true;
 

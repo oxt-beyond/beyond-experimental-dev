@@ -85,8 +85,6 @@ extern MCError *MCperror;
 extern MCError *MCeerror;
 extern MCVariable *MCmb;
 extern MCVariable *MCeach;
-extern MCVariable *MCresult;
-extern MCExecResultMode MCresultmode;
 extern MCVariable *MCglobals;
 extern Boolean MCexitall;
 

@@ -35,6 +35,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "handler.h"
 #include "util.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "network-settings.h"
 
 #include "socket.h"
@@ -432,7 +433,7 @@ bool MCS_name_to_host_and_port(MCStringRef p_name, MCStringRef &r_host, MCNumber
         MCAutoStringRef t_port_string;
         if (!MCStringDivideAtIndex(p_name, t_colon, &t_host, &t_port_string))
         {
-            MCresult->sets("not a valid host:port string");
+            MCScriptResultSet("not a valid host:port string");
             return false;
         }
         
@@ -445,7 +446,7 @@ bool MCS_name_to_host_and_port(MCStringRef p_name, MCStringRef &r_host, MCNumber
                 {
                     if (!MCNumberCreateWithUnsignedInteger(port_table[i].port, &t_port))
                     {
-                        MCresult->sets("can't set port");
+                        MCScriptResultSet("can't set port");
                         return false;
                     }
                     break;
@@ -454,21 +455,21 @@ bool MCS_name_to_host_and_port(MCStringRef p_name, MCStringRef &r_host, MCNumber
             
             if (i == ELEMENTS(port_table))
             {
-                MCresult->sets("not a valid port");
+                MCScriptResultSet("not a valid port");
                 return false;
             }
         }
 
         if (!MCNumberIsInteger(*t_port))
         {
-            MCresult->sets("not a valid port");
+            MCScriptResultSet("not a valid port");
             return false;
         }
 
         integer_t t_port_int = MCNumberFetchAsInteger(*t_port);
         if (t_port_int < 0 || t_port_int > UINT16_MAX)
         {
-            MCresult->sets("not a valid port");
+            MCScriptResultSet("not a valid port");
             return false;
         }
     }
@@ -495,7 +496,7 @@ bool MCS_host_and_port_to_sockaddr(MCStringRef p_host, MCNumberRef p_port, struc
     // says so, as it does for a host name that no server knows.
     if (p_host == nil || p_port == nil)
     {
-        MCresult->sets("can't resolve hostname");
+        MCScriptResultSet("can't resolve hostname");
         return false;
     }
 

@@ -27,6 +27,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "parsedef.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 #include "engine-settings.h"
 #include "mcerror.h"
 #include "variable.h"
@@ -1507,7 +1508,7 @@ bool MCStringsMerge(MCExecContext& ctxt, MCStringRef p_format, MCStringRef& r_st
                     // OXT-Beyond: as text, with no literal arrays (above)
                     ctxt.doscript(t_ctxt, *t_expression, 0, 0, true);
 
-					t_value = MCresult->getvalueref();
+					t_value = MCScriptResultGet();
                     // SN-2014-08-11: [[ Bug 13139 ]] The result must be emptied after a doscript()
                     ctxt . SetTheResultToEmpty();
 				}

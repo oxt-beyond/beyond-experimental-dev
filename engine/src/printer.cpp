@@ -27,6 +27,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "card.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "interface-settings.h"
 
 #include "stack.h"
@@ -187,7 +188,7 @@ bool MCPrinter::ChoosePrinter(bool p_window_modal, MCStringRef &r_result)
 void MCPrinter::SetDeviceName(MCStringRef p_name)
 {
 	if (!DoReset(p_name))
-		MCresult -> sets("unknown printer");
+		MCScriptResultSet("unknown printer");
 }
 
 bool MCPrinter::CopyDeviceName(MCStringRef& r_name)
@@ -201,7 +202,7 @@ void MCPrinter::SetDeviceSettings(MCDataRef p_settings)
 		DoReset(kMCEmptyString);
 	else if (!DoResetSettings(p_settings))
 	{
-		MCresult -> sets("unknown printer");
+		MCScriptResultSet("unknown printer");
 		return;
 	}
 }
@@ -956,15 +957,15 @@ void MCPrinter::SetResult(void)
 	switch (m_loop_status)
 	{
 	case STATUS_READY:
-		MCresult -> clear();
+		MCScriptResultClear();
 	break;
 	
 	case STATUS_CANCELLED:
-		MCresult -> sets(MCcancelstring);
+		MCScriptResultSet(MCcancelstring);
 	break;
 	
 	case STATUS_ERROR:
-		MCresult -> copysvalue(m_loop_error);
+		MCScriptResultSet(m_loop_error);
 	break;
 	
 	default:

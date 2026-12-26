@@ -27,6 +27,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mcio.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 #include "templateobjects.h"
 #include "menustate.h"
 #include "messagepath.h"
@@ -514,7 +515,7 @@ void MCEngineEvalParams(MCExecContext& ctxt, MCStringRef& r_string)
 
 void MCEngineEvalResult(MCExecContext& ctxt, MCValueRef& r_value)
 {
-    if (MCValueCopy(MCresult->getvalueref(), r_value))
+    if (MCValueCopy(MCScriptResultGet(), r_value))
         return;
     
     ctxt.Throw();

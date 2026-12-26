@@ -64,6 +64,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "graphic.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 #include "inputstate.h"
 #include "menustate.h"
 #include "toolstate.h"
@@ -3270,7 +3271,7 @@ Exec_stat MCObject::message(MCNameRef mess, MCParameter *paramptr, Boolean chang
 		return ES_ERROR;
 	}
 	if (!send)
-		MCresult->clear(False);
+		MCScriptResultClear();
 	return stat;
 }
 
@@ -3376,16 +3377,12 @@ void MCObject::sendmessage(Handler_type htype, MCNameRef m, Boolean h)
 	MCStaticAssert(Handler_type(max_htype) == HT_MAX);
     MCmessagemessages = False;
 
-    MCExecContext ctxt(this, nil, nil);
-    MCExecValue t_value;
-	MCresult->eval_ctxt(ctxt, t_value);
+	MCScriptResultKeeper t_result;
 
 	if (h)
 		message_with_valueref_args(MCM_message_handled, MCSTR(htypes[htype]), m);
 	else
 		message_with_valueref_args(MCM_message_not_handled, MCSTR(htypes[htype]), m);
-
-	MCresult->give_value(ctxt, t_value);
 
 	MCmessagemessages = True;
 }
@@ -4026,7 +4023,7 @@ void MCObject::eval(MCExecContext &ctxt, MCStringRef p_script, MCValueRef &r_val
 	}
 	else
 	{
-		MCresult->copyasvalueref(r_value);
+		MCScriptResultCopy(r_value);
 	}
 	MClockerrors = oldlock;
     swap(MCtargetptr, oldtargetptr);

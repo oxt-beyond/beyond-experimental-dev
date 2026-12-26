@@ -27,6 +27,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mcio.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 #include "templateobjects.h"
 #include "player.h"
 #include "osspec.h"
@@ -519,7 +520,7 @@ void MCMultimediaExecRecordResume(MCExecContext& ctxt)
 // SN-2014-06-25: [[ PlatformPlayer ]] Now calling the function from quicktime.cpp
 void MCMultimediaExecAnswerEffect(MCExecContext &ctxt)
 {
-    MCresult -> clear(False);
+    MCScriptResultClear();
     extern Boolean MCQTEffectsDialog(MCStringRef &r_data);
     
     MCAutoStringRef t_value;    
@@ -530,7 +531,7 @@ void MCMultimediaExecAnswerEffect(MCExecContext &ctxt)
 // SN-2014-06-25: [[ PlatformPlayer ]] Now calling the function from quicktime.cpp
 void MCMultimediaExecAnswerRecord(MCExecContext &ctxt)
 {
-    MCresult -> clear(False);
+    MCScriptResultClear();
 
 #ifdef FEATURE_PLATFORM_RECORDER
     
@@ -554,7 +555,7 @@ void MCMultimediaExecAnswerRecord(MCExecContext &ctxt)
         }
 
         if (t_result == kMCPlatformDialogResultCancel)
-            MCresult->sets(MCcancelstring);
+            MCScriptResultSet(MCcancelstring);
     }
 #else
     extern void MCQTRecordDialog();
@@ -729,7 +730,7 @@ void MCMultimediaExecPlayAudioClip(MCExecContext& ctxt, MCStack *p_target, int p
 #ifdef _MOBILE
 		extern bool MCSystemPlaySound(MCStringRef p_string, bool p_looping);
 		if (!MCSystemPlaySound(p_clip, p_looping))
-		MCresult->sets("no sound support");
+		MCScriptResultSet("no sound support");
 #endif
 		return;
 	}
@@ -768,7 +769,7 @@ void MCMultimediaExecPlayAudioClip(MCExecContext& ctxt, MCStack *p_target, int p
 		if (!t_clip->import(p_clip, stream))
 		{
 			MCS_close(stream);
-			MCresult->sets("error reading audioClip");
+			MCScriptResultSet("error reading audioClip");
 			// (which stops it)
 			delete t_clip;
 			ctxt . Throw();
@@ -862,7 +863,7 @@ void MCMultimediaExecPlayVideoClip(MCExecContext& ctxt, MCStack *p_target, int p
 	
 	extern bool MCSystemPlayVideo(MCStringRef p_video);
 	if (!MCSystemPlayVideo(p_clip))
-		MCresult->sets("no video support");
+		MCScriptResultSet("no video support");
 	
 	// Remove our entry from the contexts list
 	MCECptr = oldctxt;
@@ -894,7 +895,7 @@ void MCMultimediaExecPlayVideoOperation(MCExecContext& ctxt, MCStack *p_target, 
 #ifdef _MOBILE
 		extern bool MCSystemStopVideo();
 		if (!MCSystemStopVideo())
-			MCresult->sets("no video support");
+			MCScriptResultSet("no video support");
 		return;
 #endif
 	MCPlayer *tptr = MCMultimediaExecGetClip(ctxt, p_clip, p_chunk_type);

@@ -26,7 +26,7 @@
 #include "filedefs.h"
 #include "objdefs.h"
 #include "parsedef.h"
-#include "globals.h"
+#include "scriptresult.h"
 #include "osspec.h"
 #include "variable.h"
 
@@ -46,18 +46,18 @@ Boolean MCQTEffectsDialog(MCStringRef &r_value)
 
 void MCQTRecordSound(MCStringRef file)
 {
-    MCresult -> sets("not supported");
+    MCScriptResultSet("not supported");
 }
 
 void MCQTGetRecordLoudness(integer_t &r_loudness)
 {
-	MCresult -> sets("not supported");
+	MCScriptResultSet("not supported");
     r_loudness = 0;
 }
 
 void MCQTGetRecordCompressionList(MCStringRef &r_compression_list)
 {
-	MCresult -> sets("not supported");
+	MCScriptResultSet("not supported");
     r_compression_list = MCValueRetain(kMCEmptyString);
 }
 
@@ -73,7 +73,7 @@ MCStringRef MCQTGetRecordFormatLabel(intenum_t p_id)
         
 bool MCQTGetRecordFormatList(MCStringRef &r_format_list)
 {
-    MCresult -> sets("not supported");
+    MCScriptResultSet("not supported");
     r_format_list = MCValueRetain(kMCEmptyString);
     return true;
 }

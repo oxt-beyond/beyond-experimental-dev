@@ -22,7 +22,7 @@
 #include "filedefs.h"
 #include "objdefs.h"
 #include "parsedef.h"
-#include "globals.h"
+#include "scriptresult.h"
 #include "multimedia-settings.h"
 
 #include "player.h"
@@ -182,7 +182,7 @@ void MCPlatformSoundRecorderCreate(MCPlatformSoundRecorderRef& r_recorder)
 {
     // OXT-Beyond: only a 32-bit engine had QuickTime, which the recorder was
     // made with; scripts get the answer they got from a 64-bit one
-    MCresult -> sets("could not initialize quicktime");
+    MCScriptResultSet("could not initialize quicktime");
 }
 
 void MCPlatformSoundRecorderRetain(MCPlatformSoundRecorderRef p_recorder)

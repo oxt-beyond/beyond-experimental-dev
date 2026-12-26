@@ -2415,13 +2415,6 @@ enum Server_keywords
 	SK_HTTPONLY,
 };
 
-enum MCExecResultMode
-{
-    kMCExecResultModeReturn,
-    kMCExecResultModeReturnValue,
-    kMCExecResultModeReturnError,
-};
-
 #include "parseerrors.h"
 #include "executionerrors.h"
 

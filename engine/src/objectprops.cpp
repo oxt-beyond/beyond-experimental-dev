@@ -57,6 +57,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "flst.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 #include "inputstate.h"
 #include "messagepath.h"
 #include "mctheme.h"
@@ -329,7 +330,7 @@ Exec_stat MCObject::sendgetprop(MCExecContext& ctxt, MCNameRef p_set_name, MCNam
 	}
     
     if (t_stat == ES_NORMAL)
-        t_stat = MCresult -> eval(ctxt, r_value) ? ES_NORMAL : ES_ERROR;
+        t_stat = MCScriptResultCopy(r_value) ? ES_NORMAL : ES_ERROR;
     
 	return t_stat;
 }

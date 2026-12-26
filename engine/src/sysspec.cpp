@@ -37,6 +37,7 @@
 #include "osspec.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 #include "startup.h"
 #include "engine-settings.h"
 #include "text.h"
@@ -549,7 +550,7 @@ void MCS_reset_time(void)
 		t_service -> ResetTime();
 	}
 
-//	MCresult -> sets("not supported");
+//	MCScriptResultSet("not supported");
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -851,7 +852,7 @@ void MCS_copyresourcefork(MCStringRef p_source, MCStringRef p_dst)
 		return;
     }
     
-//    MCresult -> sets("not supported");
+//    MCScriptResultSet("not supported");
 }
 
 bool MCS_deleteresource(MCStringRef p_source, MCStringRef p_type, MCStringRef p_name, MCStringRef& r_error)
@@ -905,7 +906,7 @@ void MCS_loadresfile(MCStringRef p_filename, MCStringRef& r_data)
 		return;
     }
     
-    MCresult -> sets("not supported");
+    MCScriptResultSet("not supported");
 }
 
 void MCS_saveresfile(MCStringRef p_path, MCDataRef p_data)
@@ -925,7 +926,7 @@ void MCS_saveresfile(MCStringRef p_path, MCDataRef p_data)
 		return;
     }
     
-    MCresult -> sets("not supported");
+    MCScriptResultSet("not supported");
 }
 
 bool MCS_longfilepath(MCStringRef p_path, MCStringRef& r_long_path)
@@ -1471,7 +1472,7 @@ bool MCS_loadtextfile(MCStringRef p_filename, MCStringRef& r_text)
 {
 	if (!MCSecureModeCanAccessDisk())
 	{
-		MCresult->sets("can't open file");
+		MCScriptResultSet("can't open file");
 		return false;
 	}
     
@@ -1486,7 +1487,7 @@ bool MCS_loadtextfile(MCStringRef p_filename, MCStringRef& r_text)
 	
 	if (t_file == NULL)
 	{
-		MCresult -> sets("can't open file");
+		MCScriptResultSet("can't open file");
 		return false;
 	}
 	
@@ -1522,19 +1523,19 @@ bool MCS_loadtextfile(MCStringRef p_filename, MCStringRef& r_text)
                                                      r_text, 
                                                      nullptr);
         
-        MCresult -> clear();
+        MCScriptResultClear();
     }
 
 	t_file -> Close();
     
 	if (!t_success)
 	{
-		MCresult -> sets("error reading file");
+		MCScriptResultSet("error reading file");
         return false;
 	}
 
 	if (t_is_part)
-		MCresult -> sets("error reading file");
+		MCScriptResultSet("error reading file");
     
     return true;
 }
@@ -1543,7 +1544,7 @@ bool MCS_loadbinaryfile(MCStringRef p_filename, MCDataRef& r_data)
 {
 	if (!MCSecureModeCanAccessDisk())
 	{
-		MCresult->sets("can't open file");
+		MCScriptResultSet("can't open file");
 		return false;
 	}
     
@@ -1558,7 +1559,7 @@ bool MCS_loadbinaryfile(MCStringRef p_filename, MCDataRef& r_data)
 	
 	if (t_file == NULL)
 	{
-		MCresult -> sets("can't open file");
+		MCScriptResultSet("can't open file");
 		return false;
 	}
 	
@@ -1581,19 +1582,19 @@ bool MCS_loadbinaryfile(MCStringRef p_filename, MCDataRef& r_data)
     
     if (t_success)
     {
-        MCresult -> clear();
+        MCScriptResultClear();
     }
     
 	t_file -> Close();
     
 	if (!t_success)
 	{
-		MCresult -> sets("error reading file");
+		MCScriptResultSet("error reading file");
         return false;
 	}
 
 	if (t_is_part)
-		MCresult -> sets("error reading file");
+		MCScriptResultSet("error reading file");
     
     return true;	
 }
@@ -1603,7 +1604,7 @@ bool MCS_savetextfile(MCStringRef p_filename, MCStringRef p_string)
     // AL-2014-10-29: Reinstate secure mode check when trying to save file
     if (!MCSecureModeCanAccessDisk())
 	{
-		MCresult->sets("can't open file");
+		MCScriptResultSet("can't open file");
 		return false;
 	}
     
@@ -1619,7 +1620,7 @@ bool MCS_savetextfile(MCStringRef p_filename, MCStringRef p_string)
 	
 	if (t_file == NULL)
 	{
-		MCresult -> sets("can't open file");
+		MCScriptResultSet("can't open file");
 		return false;
 	}
     
@@ -1641,11 +1642,11 @@ bool MCS_savetextfile(MCStringRef p_filename, MCStringRef p_string)
     
 	if (!t_file -> Write(MCDataGetBytePtr(*t_data), MCDataGetLength(*t_data)) ||
 			MCS_endwriting(t_file) != IO_NORMAL)
-		MCresult -> sets("error writing file");
+		MCScriptResultSet("error writing file");
 	
 	t_file -> Close();
     
-    if (!MCresult -> isclear())
+    if (!MCScriptResultIsClear())
         return false;
     
     return true;
@@ -1656,7 +1657,7 @@ bool MCS_savebinaryfile(MCStringRef p_filename, MCDataRef p_data)
     // AL-2014-10-29: Reinstate secure mode check when trying to save file
     if (!MCSecureModeCanAccessDisk())
 	{
-		MCresult->sets("can't open file");
+		MCScriptResultSet("can't open file");
 		return false;
 	}
     
@@ -1673,14 +1674,14 @@ bool MCS_savebinaryfile(MCStringRef p_filename, MCDataRef p_data)
 	
 	if (t_file == NULL)
 	{
-		MCresult -> sets("can't open file");
+		MCScriptResultSet("can't open file");
 		return false;
 	}
     
 	if (!t_file -> Write(MCDataGetBytePtr(p_data), MCDataGetLength(p_data)) ||
 			MCS_endwriting(t_file) != IO_NORMAL)
 	{
-		MCresult -> sets("error writing file");
+		MCScriptResultSet("error writing file");
 		t_success = false;
 	}
 	
@@ -1805,7 +1806,7 @@ void MCS_send(MCStringRef p_message, MCStringRef p_program, MCStringRef p_eventt
 		return;
 	}
     
-	MCresult->sets("not supported");
+	MCScriptResultSet("not supported");
 }
 
 void MCS_reply(MCStringRef p_message, MCStringRef p_keyword, Boolean p_error)
@@ -1819,7 +1820,7 @@ void MCS_reply(MCStringRef p_message, MCStringRef p_keyword, Boolean p_error)
 		return;
 	}
     
-	MCresult->sets("not supported");
+	MCScriptResultSet("not supported");
 }
 
 void MCS_request_ae(MCStringRef p_message, uint2 p_ae, MCStringRef& r_value)
@@ -1833,7 +1834,7 @@ void MCS_request_ae(MCStringRef p_message, uint2 p_ae, MCStringRef& r_value)
 		return;
 	}
     
-	MCresult->sets("not supported");
+	MCScriptResultSet("not supported");
 }
 
 bool MCS_request_program(MCStringRef p_message, MCStringRef p_program, MCStringRef& r_result)
@@ -1844,7 +1845,7 @@ bool MCS_request_program(MCStringRef p_message, MCStringRef p_program, MCStringR
     if (t_service != nil)
         return t_service -> RequestProgram(p_message, p_program, r_result);
     
-	MCresult->sets("not supported");
+	MCScriptResultSet("not supported");
 	return true;
 }
 
@@ -1860,9 +1861,9 @@ IO_stat MCS_runcmd(MCStringRef p_command, MCStringRef& r_output)
         return IO_ERROR;
 
     if (t_retcode)
-        MCresult -> setnvalue(t_retcode);
+        MCScriptResultSetNumber(t_retcode);
     else
-        MCresult -> clear();
+        MCScriptResultClear();
     
     MCAutoStringRef t_data_string;
     // MW-2013-08-07: [[ Bug 11089 ]] The MCSystem::Shell() call returns binary data,
@@ -2020,7 +2021,7 @@ bool MCS_changeprocesstype(bool p_to_foreground)
     if (t_service != nil)
         return t_service -> ChangeProcessType(p_to_foreground);
     
-    MCresult -> sets("not supported");
+    MCScriptResultSet("not supported");
     return true;
 }
 
@@ -2032,7 +2033,7 @@ bool MCS_processtypeisforeground(void)
     if (t_service != nil)
         return t_service -> ProcessTypeIsForeground();
     
-    MCresult -> sets("not supported");
+    MCScriptResultSet("not supported");
     return true;
 }
 

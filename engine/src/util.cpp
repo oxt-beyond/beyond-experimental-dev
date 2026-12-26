@@ -46,6 +46,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "randomnumbers.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 #include "startup.h"
 #include "inputstate.h"
 #include "menustate.h"
@@ -2211,7 +2212,7 @@ void MCU_geturl(MCExecContext& ctxt, MCStringRef p_url, MCValueRef &r_output)
 		// MM-2014-08-12: [[ Bug 2902 ]] Make sure we set the result accordingly if the URL is invalid.
 		MCAutoStringRef t_err;
 		MCStringFormat(&t_err, "invalid URL: %@", p_url);
-		MCresult -> setvalueref(*t_err);
+		MCScriptResultSetValue(*t_err);
 	}
 
 	if (r_output == nil)
@@ -2281,7 +2282,7 @@ void MCU_puturl(MCExecContext &ctxt, MCStringRef p_url, MCValueRef p_data)
 	{
 		MCAutoStringRef t_err;
 		MCStringFormat(&t_err, "invalid URL: %@", p_url);
-		MCresult -> setvalueref(*t_err);
+		MCScriptResultSetValue(*t_err);
 	}
 }
 

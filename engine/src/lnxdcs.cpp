@@ -40,6 +40,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "sellst.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 #include "inputstate.h"
 #include "exec.h"
 #include "interface-settings.h"
@@ -289,7 +290,7 @@ Boolean MCScreenDC::open()
 	if ((dpy = gdk_display_open(t_display_name)) == NULL)
 	{
 		MCDiagnosticsWriteEngineLine("Can't open display %s", t_display_name);
-		MCresult -> sets("can't open the display");
+		MCScriptResultSet("can't open the display");
 		return False;
 	}
 

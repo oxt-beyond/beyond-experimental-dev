@@ -312,7 +312,7 @@ class OneLibrary(unittest.TestCase):
         cpp = read('engine', 'src', 'em-osspec-network.cpp')
         body = cpp.split('MCS_open_socket(MCNameRef p_name,', 1)[1].split('\n}\n', 1)[0]
         self.assertIn('if (p_datagram || !MCEmscriptenSocketURL(p_name, p_secure, &t_url))\n'
-                      '\t{\n\t\tMCresult->sets("not supported");\n\t\treturn nil;', body)
+                      '\t{\n\t\tMCScriptResultSet("not supported");\n\t\treturn nil;', body)
 
 
 if __name__ == '__main__':

@@ -39,6 +39,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mctheme.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 #include "startup.h"
 
 #include "w32dc.h"
@@ -502,7 +503,7 @@ LRESULT relaunch_receive(const COPYDATASTRUCT *p_data)
 	t_result = 0;
 	if (p_data -> dwData == CWM_RELAUNCH)
 	{
-		MCresult -> clear();
+		MCScriptResultClear();
 
 		MCParameter *t_first_parameter = NULL;
 		MCParameter *t_current_parameter = NULL;
@@ -569,7 +570,7 @@ LRESULT relaunch_receive(const COPYDATASTRUCT *p_data)
 		{
 			MCExecContext ctxt(nil, nil, nil);
 			MCAutoValueRef t_value;
-			/* UNCHECKED */ MCresult -> eval(ctxt, &t_value);
+			/* UNCHECKED */ MCScriptResultCopy(&t_value);
 			MCAutoStringRef t_string;
 			/* UNCHECKED */ ctxt . ConvertToString(*t_value, &t_string);
 
@@ -587,7 +588,7 @@ LRESULT relaunch_receive(const COPYDATASTRUCT *p_data)
 			t_first_parameter = t_next;
 		}
 
-		MCresult -> clear();
+		MCScriptResultClear();
 	}
 
 	return t_result;

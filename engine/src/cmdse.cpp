@@ -55,6 +55,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "hndlrlst.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 
 #include "license.h"
 #include "socket.h"
@@ -607,30 +608,7 @@ void MCLogCmd::exec_ctxt(MCExecContext &ctxt)
     /* The arguments no longer refer to the containers, so release them. */
     MCContainer::destroyarray(t_containers, container_count);
     
-    if (MCresultmode == kMCExecResultModeReturn)
-    {
-        // Do nothing!
-    }
-    else if (MCresultmode == kMCExecResultModeReturnValue)
-    {
-        // Set 'it' to the result and clear the result
-        MCAutoValueRef t_value;
-        if (!MCresult->eval(ctxt, &t_value))
-        {
-            ctxt.Throw();
-            return;
-        }
-        
-        ctxt.SetItToValue(*t_value);
-        ctxt.SetTheResultToEmpty();
-    }
-    else if (MCresultmode == kMCExecResultModeReturnError)
-    {
-        // Set 'it' to empty
-        ctxt.SetItToEmpty();
-        // Leave the result as is but make sure we reset the 'return mode' to default.
-        MCresultmode = kMCExecResultModeReturn;
-    }
+    MCScriptResultFinishCommand(ctxt);
 }
 
 

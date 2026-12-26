@@ -44,6 +44,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "handler.h"
 #include "util.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "startup.h"
 #include "engine-settings.h"
 #include "exec.h"
@@ -402,21 +403,12 @@ static void answer_end_signal(void)
 
     // The script that goes on when the engine does may look at the result next,
     // which the engine's own messages clear
-    MCAutoValueRef t_result;
-    MCExecResultMode t_result_mode = MCresultmode;
-    if (MCresult != nullptr)
-        /* UNCHECKED */ MCresult->copyasvalueref(&t_result);
+    MCScriptResultKeeper t_result;
 
     s_term_answering = 1;
     if (ask_to_end())
         end_on_signal(SIGTERM);
     s_term_answering = 0;
-
-    if (*t_result != nullptr)
-    {
-        /* UNCHECKED */ MCresult->setvalueref(*t_result);
-        MCresultmode = t_result_mode;
-    }
 
     pthread_sigmask(SIG_SETMASK, &t_before, NULL);
 }
@@ -1147,7 +1139,7 @@ public:
     virtual void LaunchDocument(MCStringRef p_document)
     {
 #ifdef _LINUX_SERVER
-        MCresult -> sets("not supported");
+        MCScriptResultSet("not supported");
 #else
         const char * p_mime_type;
         GList * p_args = NULL;
@@ -1170,7 +1162,7 @@ public:
                 }
             }
             else
-                MCresult -> sets("not supported");
+                MCScriptResultSet("not supported");
         }
         else
         {
@@ -1182,7 +1174,7 @@ public:
     virtual void LaunchUrl(MCStringRef p_document)
     {
 #ifdef _LINUX_SERVER
-        MCresult->setvalueref(MCSTR("no association"));
+        MCScriptResultSetValue(MCSTR("no association"));
         return;
 #else
         GError *err = NULL;
@@ -1191,29 +1183,29 @@ public:
             MCAutoStringRefAsSysString t_document_sys;
             /* UNCHECKED */ t_document_sys.Lock(p_document);
             if (!gnome_url_show(*t_document_sys, &err))
-                MCresult -> sets(err->message);
+                MCScriptResultSet(err->message);
         }
         else
         {
             MCAutoStringRefAsSysString t_document_sys;
             if (!t_document_sys.Lock(p_document))
             {
-                MCresult->sets("not supported");
+                MCScriptResultSet("not supported");
                 return;
             }
             // (a bare path that is there comes without %XX, see
             // MCFilesExecLaunchUrl)
             if (MCLinuxOpenWithDesktop(*t_document_sys))
-                MCresult->clear();
+                MCScriptResultClear();
             else
-                MCresult->sets("not supported");
+                MCScriptResultSet("not supported");
         }
 #endif
     }
 
     virtual void DoAlternateLanguage(MCStringRef p_script, MCStringRef p_language)
     {
-        MCresult->sets("alternate language not found");
+        MCScriptResultSet("alternate language not found");
     }
 
     virtual bool AlternateLanguages(MCListRef& r_list)
@@ -1226,11 +1218,11 @@ public:
     {
         MCAutoListRef t_list;
 
-        MCresult->clear();
+        MCScriptResultClear();
         MCdefaultstackptr->domess(MCSTR(DNS_SCRIPT));
 
         return MCListCreateMutable('\n', &t_list) &&
-            MCListAppend(*t_list, MCresult->getvalueref()) &&
+            MCListAppend(*t_list, MCScriptResultGet()) &&
             MCListCopy(*t_list, r_list);
     }
     

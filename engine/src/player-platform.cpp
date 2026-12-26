@@ -38,6 +38,7 @@
 #include "mcerror.h"
 #include "param.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "mctheme.h"
 #include "inputstate.h"
 #include "templateobjects.h"
@@ -1534,7 +1535,7 @@ Boolean MCPlayer::prepare(MCStringRef options)
     // PM-2014-12-17: [[ Bug 14232 ]] Update the result in case a filename is invalid or the file is corrupted
     if (hasinvalidfilename() || !t_path_resolved)
     {
-        MCresult->sets("could not create movie reference");
+        MCScriptResultSet("could not create movie reference");
         return False;
     }
 	
@@ -1568,7 +1569,7 @@ Boolean MCPlayer::prepare(MCStringRef options)
 	
 	setloudness();
 	
-	MCresult -> clear(False);
+	MCScriptResultClear();
 	
 	ok = True;
 	

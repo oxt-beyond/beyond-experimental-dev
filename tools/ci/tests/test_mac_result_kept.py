@@ -65,7 +65,7 @@ class AnUpdateKeepsTheResult(unittest.TestCase):
 
     def test_every_update_of_a_mac_does(self):
         update = between(self.source, '\nvoid MCRedrawDoUpdateScreen(void)\n', '\n}\n')
-        kept = update.index('MCRedrawKeepResult t_keep_result;')
+        kept = update.index('MCScriptResultKeeper t_keep_result;')
         # on the Mac alone, where an update lets messages in
         self.assertEqual(update[:kept].rstrip().splitlines()[-1], '#if defined(_MAC_DESKTOP)')
         # before the first window is updated, for the whole of the update
@@ -76,34 +76,28 @@ class AnUpdateKeepsTheResult(unittest.TestCase):
         self.assertEqual(self.source.count('applyupdates()'), 1)
 
     def test_what_is_kept_comes_back(self):
-        keep = between(self.source, 'class MCRedrawKeepResult', '\n};')
-        start, end = keep.split('~MCRedrawKeepResult(void)')
+        keep = between(read('engine', 'src', 'scriptresult.cpp'), '\nMCScriptResultKeeper::MCScriptResultKeeper(void)\n', '\n////')
+        start, end = keep.split('MCScriptResultKeeper::~MCScriptResultKeeper(void)')
         # what runs in the update starts with no result
-        self.assertRegex(start, r': m_result_mode\(MCresultmode\)\s*\{\s*'
-                                r'MCresult -> exchangevalue\(m_result\);\s*\}')
+        self.assertRegex(start, r': m_mode\(s_mode\)\s*\{\s*m_value \. type = kMCExecValueTypeNone;')
+        self.assertRegex(start, r's_result->exchangevalue\(m_value\);\s*s_mode = kMCExecResultModeReturn;\s*\}')
         # and what it leaves goes, when the script's own is back
-        self.assertRegex(end, r'\{\s*MCresult -> exchangevalue\(m_result\);\s*MCExecTypeRelease\(m_result\);'
-                              r'\s*MCresultmode = m_result_mode;\s*\}')
-        self.assertRegex(end, r'\n\tMCExecValue m_result;\n')
+        self.assertRegex(end, r's_result->exchangevalue\(m_value\);\s*s_mode = static_cast<MCExecResultMode>\(m_mode\);'
+                              r'\s*\}\s*MCExecTypeRelease\(m_value\);\s*\}')
 
     def test_the_result_stays_the_same_variable(self):
         # An external keeps a container on the variable that the result was
-        # when the first external asked for it. (LiveCode's debugger puts
-        # another in its place while it runs, MCB_message, and always has)
+        # when the first external asked for it
         external = read('engine', 'src', 'externalv1.cpp')
         self.assertRegex(external, r'if \(s_external_v1_result == nil\)\s*\{\s*s_external_v1_result_container = '
-                                   r'new \(nothrow\) MCContainer\(MCresult\);')
-        self.assertNotRegex(self.source, r'\bMCresult\s*=[^=]')
-        self.assertNotRegex(self.source, r'\bdelete MCresult\b|\(MCresult\)|, MCresult\)')
-        # and no other file makes the result another variable, but where the
-        # engine starts and stops
-        places = []
-        for name in sorted(os.listdir(os.path.join(REPO, 'engine', 'src'))):
-            if name.endswith(('.cpp', '.mm', '.h')):
-                for line in read('engine', 'src', name).splitlines():
-                    if re.search(r'\bMCresult\s*=[^=]|\bdelete MCresult\b|create\w*\([^;]*\bMCresult\)', line):
-                        places.append(name)
-        self.assertEqual(sorted(set(places)), ['debug.cpp', 'dskmain.cpp', 'em-main.cpp', 'globals.cpp'])
+                                   r'new \(nothrow\) MCContainer\(MCScriptResultGetVariable\(\)\);')
+        self.assertNotIn('MCScriptResultGetVariable', self.source)
+        # and nothing makes the result another variable, but where the engine
+        # starts and stops
+        places = re.findall(r'\n(\w[^\n]*\))\n\{((?:(?!\n\}).)*(?:\bs_result\s*=[^=]|delete s_result|, s_result\))'
+                            r'(?:(?!\n\}).)*)\n\}', read('engine', 'src', 'scriptresult.cpp'), re.S)
+        self.assertEqual([place[0] for place in places],
+                         ['bool MCScriptResultInitialize(void)', 'void MCScriptResultFinalize(void)'])
 
     def test_a_value_is_exchanged_and_not_copied(self):
         body = between(read('engine', 'src', 'variable.cpp'), '\nvoid MCVariable::exchangevalue(MCExecValue& x_value)\n', '\n}\n')
@@ -116,7 +110,7 @@ class AnUpdateKeepsTheResult(unittest.TestCase):
         handler = between(read('engine', 'src', 'handler.cpp'), '\nExec_stat MCHandler::exec(', '\n}\n')
         self.assertLess(handler.index('tspr->exec_ctxt(ctxt);'), handler.index('MCActionsRunAfterStatement();'))
         call = between(read('engine', 'src', 'keywords.cpp'), '\nvoid MCFuncref::eval_ctxt(', '\n}\n')
-        self.assertLess(call.index('function.exec(ctxt'), call.index('MCresult'))
+        self.assertLess(call.index('function.exec(ctxt'), call.index('MCScriptResultFinishFunction('))
 
 
 class TheTourTriesIt(unittest.TestCase):

@@ -36,6 +36,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "card.h"
 #include "param.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "engine-settings.h"
 #include "osspec.h"
 #include "player.h"
@@ -220,7 +221,7 @@ MCPlayer::web_prepare(void)
 	    !MCEmscriptenPlayerSetSource(m_web->id, t_path_u16.Ptr(), t_path_u16.Size()))
 	{
 		web_release();
-		MCresult->sets("could not create movie reference");
+		MCScriptResultSet("could not create movie reference");
 		return False;
 	}
 
@@ -248,7 +249,7 @@ MCPlayer::web_prepare(void)
 		if (m_web == nil || MCEmscriptenPlayerGetState(m_web->id) < 0)
 		{
 			web_release();
-			MCresult->sets("could not create movie reference");
+			MCScriptResultSet("could not create movie reference");
 			return False;
 		}
 	}
@@ -257,7 +258,7 @@ MCPlayer::web_prepare(void)
 		MCEmscriptenPlayerSetTime(m_web->id, web_seconds(lasttime));
 
 	web_fitmovie();
-	MCresult->clear(False);
+	MCScriptResultClear();
 	return True;
 }
 

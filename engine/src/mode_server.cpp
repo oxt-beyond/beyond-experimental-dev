@@ -50,6 +50,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "property.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 #include "license.h"
 #include "mode.h"
 #include "revbuild.h"
@@ -209,7 +210,7 @@ IO_stat MCModeCheckSaveStack(MCStack *sptr, const MCStringRef filename)
 {
 	if (sptr == MCdispatcher -> getstacks())
 	{
-		MCresult->sets("can't save into standalone");
+		MCScriptResultSet("can't save into standalone");
 		return IO_ERROR;
 	}
 

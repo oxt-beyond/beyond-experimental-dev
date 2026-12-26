@@ -29,6 +29,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "mcerror.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "messagepath.h"
 #include "engine-settings.h"
 #include "diagnostics.h"
@@ -144,17 +145,14 @@ void X_get_startup_error(MCStringRef& r_reason, bool& r_is_told)
 	}
 
 	// Whoever failed has put why into the result, or has not
-	if (MCresult != nil)
+	MCExecContext ctxt(nil, nil, nil);
+	MCAutoValueRef t_result;
+	MCAutoStringRef t_reason;
+	if (MCScriptResultCopy(&t_result) && ctxt . ConvertToString(*t_result, &t_reason) &&
+	    !MCStringIsEmpty(*t_reason))
 	{
-		MCExecContext ctxt(nil, nil, nil);
-		MCAutoValueRef t_result;
-		MCAutoStringRef t_reason;
-		MCresult -> eval(ctxt, &t_result);
-		if (ctxt . ConvertToString(*t_result, &t_reason) && !MCStringIsEmpty(*t_reason))
-		{
-			r_reason = MCValueRetain(*t_reason);
-			return;
-		}
+		r_reason = MCValueRetain(*t_reason);
+		return;
 	}
 	r_reason = MCValueRetain(MCSTR("unknown reason"));
 }
@@ -216,7 +214,7 @@ bool X_init(const X_init_options& p_options)
 	// which needs these things.
 	MCperror = new (nothrow) MCError();
 	MCeerror = new (nothrow) MCError();
-	/* UNCHECKED */ MCVariable::create(MCresult);
+	/* UNCHECKED */ MCScriptResultInitialize();
 #endif
 
 #ifdef _WINDOWS_DESKTOP
@@ -238,8 +236,7 @@ bool X_init(const X_init_options& p_options)
 	MCperror = nil;
 	delete MCeerror;
 	MCeerror = nil;
-	delete MCresult;
-	MCresult = nil;
+	MCScriptResultFinalize();
 #endif
 
     // Create the basic locale and the system locale

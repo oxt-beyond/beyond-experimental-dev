@@ -53,6 +53,7 @@ Software Foundation. */
 #include "cmds.h"
 #include "mcerror.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "startup.h"
 #include "inputstate.h"
 #include "messagepath.h"
@@ -255,7 +256,7 @@ Boolean MCRespringDoRespring(void)
     MClockmessages = False;
 
     // Clear the result
-    MCresult->clear();
+    MCScriptResultClear();
 #if defined(_MACOSX) /* OXT-TOM: macOS */
 
     // Re-run the dispatcher's startup sequence.
@@ -336,7 +337,7 @@ Boolean MCRespringDoRespring(void)
     {
         MCExecContext ctxt(nil, nil, nil);
         MCValueRef t_valueref = nil;
-        MCresult -> eval(ctxt, t_valueref);
+        MCScriptResultCopy(t_valueref);
 
         if (!MCValueIsEmpty(t_valueref))
         {

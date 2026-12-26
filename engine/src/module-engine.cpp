@@ -38,6 +38,7 @@
 #include "redraw.h"
 #include "eventqueue.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "inputstate.h"
 #include "hndlrlst.h"
 
@@ -223,12 +224,12 @@ void MCEngineScriptObjectAllowAccess(void)
 MCValueRef
 MCEngineEvalScriptResult (MCExecContext& ctxt)
 {
-	if (MCresult->isclear())
+	if (MCScriptResultIsClear())
 	{
 		return nil;
 	}
 
-	MCAutoValueRef t_result(MCresult->getvalueref());
+	MCAutoValueRef t_result(MCScriptResultGet());
 	if (!MCExtensionConvertFromScriptType(ctxt, kMCAnyTypeInfo,
 	                                      InOut(t_result)))
 	{
@@ -598,7 +599,7 @@ MCValueRef MCEngineDoSendToObjectWithArguments(bool p_is_function, MCStringRef p
     
 	/* Clear any existing value from the result to enable testing
 	 * whether dispatching generated a result. */
-	MCresult->clear();
+	MCScriptResultClear();
 
     Exec_stat t_stat;
     t_stat = p_object -> dispatch(!p_is_function ? HT_MESSAGE : HT_FUNCTION, *t_message_as_name, *t_params);

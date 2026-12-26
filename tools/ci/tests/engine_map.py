@@ -111,7 +111,7 @@ SYSTEM_HEADERS = (
 LANGUAGE = re.compile(
     r'^(scriptpt|hndlrlst|handler|statemnt|keywords|express|operator|literal'
     r'|variable|param|mcerror|uncaughterror|callstack|engine-settings'
-    r'|executionerrors|parseerrors'
+    r'|scriptresult|executionerrors|parseerrors'
     r'|exec-(value|types|context|traits|keywords|logic|math'
     r'|strings|strings-chunk|array|filters|datetime))\.(cpp|h)$|^exec\.cpp$')
 # and what every part of the engine may include

@@ -52,6 +52,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "property.h"
 #include "internal.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "engine-settings.h"
 #include "startup.h"
 #include "templateobjects.h"
@@ -291,13 +292,13 @@ public:
 				/* UNCHECKED */ MCS_loadbinaryfile(*t_payload_file, &t_payload_dataref);
 				if (MCDataGetLength(*t_payload_dataref) == 0)
 				{
-					MCresult -> sets("could not load payload");
+					MCScriptResultSet("could not load payload");
 					return;
 				}
 
 				if (!MCMemoryAllocate(MCDataGetLength(*t_payload_dataref), s_payload_data))
 				{
-					MCresult -> sets("out of memory while loading payload");
+					MCScriptResultSet("out of memory while loading payload");
 					return;
 				}
 
@@ -306,7 +307,7 @@ public:
 				t_payload_data = s_payload_data;
 				t_payload_size = MCDataGetLength(*t_payload_dataref);
 #else
-				MCresult -> sets("could not find payload");
+				MCScriptResultSet("could not find payload");
 				return;
 #endif
 			}
@@ -981,7 +982,7 @@ public:
         if (!ctxt . EvalExprAsStringRef(m_key, EE_INTERNAL_DELETE_BADKEY, &t_string))
             return;
         
-        MCresult -> setvalueref(MCSystemCanDeleteKey(*t_string) == true ? kMCTrue : kMCFalse);
+        MCScriptResultSetValue(MCSystemCanDeleteKey(*t_string) == true ? kMCTrue : kMCFalse);
 
 		return;
 	}
@@ -1020,7 +1021,7 @@ public:
         if (!ctxt . EvalExprAsStringRef(m_file, EE_INTERNAL_DELETE_BADFILENAME, &t_string))
             return;
 
-        MCresult -> setvalueref(MCSystemCanDeleteFile(*t_string) == true ? kMCTrue : kMCFalse);
+        MCScriptResultSetValue(MCSystemCanDeleteFile(*t_string) == true ? kMCTrue : kMCFalse);
         
 		return;
 	}
@@ -1161,7 +1162,7 @@ bool MCStandaloneCapsuleCallback(void *p_self, const uint8_t *p_digest, MCCapsul
 	// If we've already seen the epilogue, we are done.
 	if (self -> done)
 	{
-		MCresult -> sets("unexpected data encountered");
+		MCScriptResultSet("unexpected data encountered");
 		return false;
 	}
 
@@ -1176,7 +1177,7 @@ bool MCStandaloneCapsuleCallback(void *p_self, const uint8_t *p_digest, MCCapsul
 		MCCapsulePrologueSection t_prologue;
 		if (IO_read(&t_prologue, sizeof(t_prologue), p_stream) != IO_NORMAL)
 		{
-			MCresult -> sets("failed to read project prologue");
+			MCScriptResultSet("failed to read project prologue");
 			return false;
 		}
 	}
@@ -1185,7 +1186,7 @@ bool MCStandaloneCapsuleCallback(void *p_self, const uint8_t *p_digest, MCCapsul
 	case kMCCapsuleSectionTypeMainStack:
 		if (MCdispatcher -> readstartupstack(p_stream, self -> stack) != IO_NORMAL)
 		{
-			MCresult -> sets("failed to read project stack");
+			MCScriptResultSet("failed to read project stack");
 			return false;
 		}
             
@@ -1197,7 +1198,7 @@ bool MCStandaloneCapsuleCallback(void *p_self, const uint8_t *p_digest, MCCapsul
     case kMCCapsuleSectionTypeScriptOnlyMainStack:
         if (MCdispatcher -> readscriptonlystartupstack(p_stream, p_length, self -> stack) != IO_NORMAL)
         {
-            MCresult -> sets("failed to read project stack");
+            MCScriptResultSet("failed to read project stack");
             return false;
         }
         
@@ -1210,12 +1211,12 @@ bool MCStandaloneCapsuleCallback(void *p_self, const uint8_t *p_digest, MCCapsul
 		uint8_t t_read_digest[16];
 		if (IO_read(t_read_digest, 16, p_stream) != IO_NORMAL)
 		{
-			MCresult -> sets("failed to read project checksum");
+			MCScriptResultSet("failed to read project checksum");
 			return false;
 		}
 		if (memcmp(t_read_digest, p_digest, 16) != 0)
 		{
-			MCresult -> sets("project checksum mismatch");
+			MCScriptResultSet("project checksum mismatch");
 			return false;
 		}
 		break;
@@ -1226,7 +1227,7 @@ bool MCStandaloneCapsuleCallback(void *p_self, const uint8_t *p_digest, MCCapsul
         t_script = new (nothrow) char[p_length];
         if (IO_read(t_script, p_length, p_stream) != IO_NORMAL)
         {
-            MCresult -> sets("failed to read startup script");
+            MCScriptResultSet("failed to read startup script");
             return false;
         }
             
@@ -1249,7 +1250,7 @@ bool MCStandaloneCapsuleCallback(void *p_self, const uint8_t *p_digest, MCCapsul
                                                  p_stream, nullptr,
                                                  t_aux_stack, t_result) != IO_NORMAL)
         {
-            MCresult -> sets("failed to read auxillary stack");
+            MCScriptResultSet("failed to read auxillary stack");
             return false;
         }
         MCdispatcher -> processstack(kMCEmptyString, t_aux_stack);
@@ -1268,7 +1269,7 @@ bool MCStandaloneCapsuleCallback(void *p_self, const uint8_t *p_digest, MCCapsul
                                                            t_result)
             != IO_NORMAL)
         {
-            MCresult -> sets("failed to read auxillary stack");
+            MCScriptResultSet("failed to read auxillary stack");
             return false;
         }
         MCdispatcher -> processstack(kMCEmptyString, t_aux_stack);
@@ -1283,14 +1284,14 @@ bool MCStandaloneCapsuleCallback(void *p_self, const uint8_t *p_digest, MCCapsul
         if (IO_read(&t_class, 1, p_stream) != IO_NORMAL ||
             (p_length > 1 && IO_read_valueref_new(&t_addons, p_stream) != IO_NORMAL))
 		{
-			MCresult -> sets("failed to read license");
+			MCScriptResultSet("failed to read license");
 			return false;
 		}
 	}
 		break;
 			
 	default:
-		MCresult -> sets("unrecognized section encountered");
+		MCScriptResultSet("unrecognized section encountered");
 		return false;
 	}
 	
@@ -1339,7 +1340,7 @@ IO_stat MCDispatch::startup(void)
 		t_stream = MCS_open(getenv("TEST_STACK"), IO_READ_MODE, False, False, 0);
 		if (MCdispatcher -> readstartupstack(t_stream, t_stack) != IO_NORMAL)
 		{
-			MCresult -> sets("failed to read installer stack");
+			MCScriptResultSet("failed to read installer stack");
 			return IO_ERROR;
 		}
 		MCS_close(t_stream);
@@ -1361,7 +1362,7 @@ IO_stat MCDispatch::startup(void)
 
 		return IO_NORMAL;
 #else
-		MCresult -> sets("installer corrupted");
+		MCScriptResultSet("installer corrupted");
 		return IO_ERROR;
 #endif
 	}
@@ -1513,7 +1514,7 @@ IO_stat MCModeCheckSaveStack(MCStack *sptr, const MCStringRef filename)
 {
 	if (sptr == MCdispatcher -> getstacks())
 	{
-		MCresult->sets("can't save into installer");
+		MCScriptResultSet("can't save into installer");
 		return IO_ERROR;
 	}
 

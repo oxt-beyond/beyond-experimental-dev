@@ -44,6 +44,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "statemnt.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 #include "startup.h"
 #include "callstack.h"
 #include "mode.h"
@@ -211,12 +212,9 @@ Exec_stat MCB_message(MCExecContext &ctxt, MCNameRef mess, MCParameter *p)
 		MCtracewindow = MCtracestackptr->getw();
 	else
 		MCtracewindow = ctxt.GetObject()->getw();
-	MCVariable *oldresult = MCresult;
-	/* UNCHECKED */ MCVariable::createwithname(MCNAME("MCdebugresult"), MCresult);
+	MCScriptResultKeeper t_result;
 	MCtracereturn = False;
 	MCtraceabort = False;
-
-	MCExecResultMode t_oldresultmode = MCresultmode;
 
 	// OK-2008-05-19 : Bug 3915. If the object is disabled, message() will not send messages to it
 	// unless the "send" parameter is specified.
@@ -250,11 +248,8 @@ Exec_stat MCB_message(MCExecContext &ctxt, MCNameRef mess, MCParameter *p)
 				MCtrace = True;
 	}
 	MCtracewindow = NULL;
-	delete MCresult;
-	MCresult = oldresult;
 	MCU_restoreprops(sp);
 	MCexitall = exitall;
-	MCresultmode = t_oldresultmode;
 
 	return t_stat;
 }

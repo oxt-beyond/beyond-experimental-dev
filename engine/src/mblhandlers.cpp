@@ -28,6 +28,7 @@
 #include "mcio.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 #include "stack.h"
 #include "image.h"
 #include "param.h"
@@ -1300,7 +1301,7 @@ Exec_stat MCHandleHeadingCalibrationTimeout(void *p_context, MCParameter *p_para
     
     int t_timeout;
     MCSensorGetLocationCalibrationTimeout(ctxt, t_timeout);
-    MCresult->setnvalue(t_timeout);
+    MCScriptResultSetNumber(t_timeout);
 
 	if (!ctxt . HasError())
 		return ES_NORMAL;
@@ -4233,7 +4234,7 @@ Exec_stat MCHandlePickPhoto(void *p_context, MCParameter *p_parameters)
 		t_photo_source = kMCPhotoSourceTypeFrontCamera;
 	else
 	{
-		MCresult -> sets("unknown source");
+		MCScriptResultSet("unknown source");
 		return ES_NORMAL;
 	}
 	

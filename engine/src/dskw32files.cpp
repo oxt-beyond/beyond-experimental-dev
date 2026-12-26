@@ -40,6 +40,7 @@
 #include "exec.h"
 #include "files-settings.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "startup.h"
 #include "osspec.h"
 #include "util.h"
@@ -671,7 +672,7 @@ Boolean MCWindowsFiles::ResolveAlias(MCStringRef p_target, MCStringRef& r_dest)
     {
         MCS_seterrno(GetLastError());
         //return MCStringCreateWithCString("can't get", r_error);
-		MCresult -> sets("can't get");
+		MCScriptResultSet("can't get");
 		return false;
     }
 }
@@ -1005,7 +1006,7 @@ IO_handle MCWindowsFiles::OpenFile(MCStringRef p_path, intenum_t p_mode, Boolean
 		{
 			MCS_seterrno(GetLastError());
 			CloseHandle(t_file_handle);
-			MCresult->sets("SetCommState error");
+			MCScriptResultSet("SetCommState error");
 			return NULL;
 		}
 		COMMTIMEOUTS timeout;         //set timeout to prevent blocking
@@ -1016,7 +1017,7 @@ IO_handle MCWindowsFiles::OpenFile(MCStringRef p_path, intenum_t p_mode, Boolean
 		{
 			MCS_seterrno(GetLastError());
 			CloseHandle(t_file_handle);
-			MCresult->sets("SetCommTimeouts error");
+			MCScriptResultSet("SetCommTimeouts error");
 			return NULL;
 		}
 		p_map = False;

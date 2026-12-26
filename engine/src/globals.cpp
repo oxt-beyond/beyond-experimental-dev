@@ -65,6 +65,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "font.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 #include "engine-settings.h"
 #include "startup.h"
 #include "templateobjects.h"
@@ -151,8 +152,6 @@ MCVariable *MCglobals;
 MCVariable *MCmb;
 MCVariable *MCeach;
 
-MCVariable *MCresult;
-MCExecResultMode MCresultmode;
 Boolean MCexitall;
 #ifdef FEATURE_PLATFORM_RECORDER
 MCPlatformSoundRecorderRef MCrecorder;
@@ -235,7 +234,6 @@ void X_clear_globals(void)
 	MCmb = nil;
 	MCeach = nil;
 	
-	MCresult = nil;
 	MCexitall = False;
 #ifdef FEATURE_PLATFORM_RECORDER
     MCrecorder = nil;
@@ -484,8 +482,7 @@ bool X_open(int argc, MCStringRef argv[], MCStringRef envp[])
 {
 	MCperror = new (nothrow) MCError();
 	MCeerror = new (nothrow) MCError();
-	/* UNCHECKED */ MCVariable::createwithname(MCNAME("MCresult"), MCresult);
-    MCresultmode = kMCExecResultModeReturn;
+	/* UNCHECKED */ MCScriptResultInitialize();
 
 	MCUrlResultInitialize();
 	
@@ -597,7 +594,7 @@ bool X_open(int argc, MCStringRef argv[], MCStringRef envp[])
     
 	// MW-2009-07-02: Clear the result as a startup failure will be indicated
 	//   there.
-	MCresult -> clear();
+	MCScriptResultClear();
 	if (MCdispatcher->startup() != IO_NORMAL)
 		return false;
 
@@ -706,8 +703,8 @@ int X_close(void)
 	//MCS_close(IO_stdout);
 	//MCS_close(IO_stderr);
 
+	MCScriptResultFinalize();
 	MCPatternsFinalize();
-	delete MCresult;
 	MCUrlResultFinalize();
 	MCHyperCardFinalize();
 

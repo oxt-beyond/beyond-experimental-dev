@@ -50,6 +50,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "printer.h"
 #include "license.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "inputstate.h"
 #include "menustate.h"
 #include "toolstate.h"
@@ -788,7 +789,7 @@ IO_stat MCStack::saveas(const MCStringRef p_fname, uint32_t p_version)
 	//   crashed ("save the templateStack as ...").
 	if (curcard == nil)
 	{
-		MCresult->sets("stack does not have a card");
+		MCScriptResultSet("stack does not have a card");
 		return IO_ERROR;
 	}
 

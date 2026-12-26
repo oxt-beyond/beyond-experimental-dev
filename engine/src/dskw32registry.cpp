@@ -32,6 +32,7 @@
 
 #include "exec.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "osspec.h"
 #include "mcerror.h"
 #include "util.h"
@@ -226,7 +227,7 @@ bool MCWindowsRegistry::QueryRegistry(MCStringRef p_key, MCValueRef& r_value, MC
     
     if (*t_value == nil)
     {
-        /* RESULT */ //MCresult->sets("no key");
+        /* RESULT */ //MCScriptResultSet("no key");
 		r_error = MCSTR("no key");
 		r_value = MCValueRetain(kMCEmptyString);
 		return true;
@@ -246,7 +247,7 @@ bool MCWindowsRegistry::QueryRegistry(MCStringRef p_key, MCValueRef& r_value, MC
 	if (!MCS_registry_root_to_hkey(*t_root, t_hkey, t_access_mode) ||
         (RegOpenKeyExW(t_hkey, *t_key_wstr, 0, t_access_mode, &t_regkey) != ERROR_SUCCESS))
     {
-        /* RESULT */ //MCresult->sets("bad key");
+        /* RESULT */ //MCScriptResultSet("bad key");
 		r_error = MCSTR("bad key");
 		return true;
     }
@@ -372,13 +373,13 @@ bool MCWindowsRegistry::SetRegistry(MCStringRef p_key, MCValueRef p_value, MCSRe
     
     if (!MCS_registry_root_to_hkey(*t_root, t_root_hkey))
     {
-        /* RESULT */ //MCresult->sets("bad key");
+        /* RESULT */ //MCScriptResultSet("bad key");
 		r_error = MCSTR("bad key");
 		return true;
     }
     if (*t_key == nil)
     {
-        /* RESULT */ //MCresult->sets("bad key specified");
+        /* RESULT */ //MCScriptResultSet("bad key specified");
 		r_error = MCSTR("bad key specified");
 		return true;
     }
@@ -393,7 +394,7 @@ bool MCWindowsRegistry::SetRegistry(MCStringRef p_key, MCValueRef p_value, MCSRe
                         KEY_ALL_ACCESS, NULL, &t_regkey, &t_keystate) != ERROR_SUCCESS)
     {
         MCS_seterrno(GetLastError());
-        /* RESULT */ //MCresult->sets("can't create key");
+        /* RESULT */ //MCScriptResultSet("can't create key");
 		r_error = MCSTR("can't create key");
 		return true;
     }
@@ -406,7 +407,7 @@ bool MCWindowsRegistry::SetRegistry(MCStringRef p_key, MCValueRef p_value, MCSRe
         if ((errno = RegDeleteValueW(*t_regkey, *t_value_wstr)) != ERROR_SUCCESS)
         {
             MCS_seterrno(GetLastError());
-            /* RESULT */ //MCresult->sets("can't delete value");
+            /* RESULT */ //MCScriptResultSet("can't delete value");
 			r_error = MCSTR("can't delete value");
         }
         return true;
@@ -494,14 +495,14 @@ bool MCWindowsRegistry::DeleteRegistry(MCStringRef p_key, MCStringRef& r_error)
     
     if (MCStringIsEmpty(*t_key))
     {
-        /* RESULT */ //MCresult->sets("no key");
+        /* RESULT */ //MCScriptResultSet("no key");
 		r_error = MCSTR("no key");
         return true;
     }
     
 	if (!MCS_registry_root_to_hkey(*t_root, hkey))
     {
-        /* RESULT */ //MCresult->sets("bad key");
+        /* RESULT */ //MCScriptResultSet("bad key");
 		r_error = MCSTR("bad key");
 		return true;
     }
@@ -514,13 +515,13 @@ bool MCWindowsRegistry::DeleteRegistry(MCStringRef p_key, MCStringRef& r_error)
 
     if (t_error != ERROR_SUCCESS)
     {
-        /* RESULT */ //MCresult->sets("could not delete key");
+        /* RESULT */ //MCScriptResultSet("could not delete key");
 		r_error = MCSTR("could not delete key");
 		return true;
     }
     else
     {
-        /* RESULT */ MCresult->clear(False);
+        /* RESULT */ MCScriptResultClear();
         r_error = nil;
         return true;
     }

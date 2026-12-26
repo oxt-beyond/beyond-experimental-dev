@@ -32,6 +32,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "variable.h"
 #include "statemnt.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "util.h"
 #include "param.h"
 #include "object.h"
@@ -954,7 +955,7 @@ static bool MCDeploySignWindowsAddTimeStamp(const MCDeploySignParameters& p_para
 			t_data . setnext(&t_url);
 			t_url . setvalueref_argument(p_params . timestamper);
 			if (MCECptr->GetObject() -> message(MCM_post_url, &t_data, False, True) == ES_NORMAL &&
-				MCresult -> isempty())
+				MCScriptResultIsEmpty())
 			{
 				t_failed = false;
 				break;

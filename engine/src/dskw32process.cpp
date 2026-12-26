@@ -34,6 +34,7 @@
 #include "exec.h"
 #include "files-settings.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "startup.h"
 #include "processtable.h"
 #include "osspec.h"
@@ -262,11 +263,11 @@ bool MCWindowsProcesses::StartProcess(MCNameRef p_name, MCStringRef p_doc, inten
     uindex_t index;
     if (!t_started || !MCprocesses.Add(p_name, (Open_mode)p_mode, index))
     {
-        MCresult->sets(t_access_denied ? "access denied" : "not opened");
+        MCScriptResultSet(t_access_denied ? "access denied" : "not opened");
         return false;
     }
 
-    MCresult->clear(False);
+    MCScriptResultClear();
     MCprocesses[index].pid = t_program.id;
     MCprocesses[index].phandle = (MCWinSysHandle)t_program.process.Take();
     if (p_mode == OM_APPEND || p_mode == OM_WRITE || p_mode == OM_UPDATE)

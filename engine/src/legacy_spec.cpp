@@ -24,7 +24,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "filedefs.h"
 #include "osspec.h"
 
-#include "globals.h"
+#include "scriptresult.h"
 #include "variable.h"
 
 #include "exec.h"
@@ -79,7 +79,7 @@ void MCS_getspecialfolder(MCExecPoint &ep)
 	/* UNCHECKED */ ep.copyasnameref(&t_path);
 	if (!MCS_getspecialfolder(*t_path, &t_special_folder_path))
 	{
-		MCresult->sets("folder not found");
+		MCScriptResultSet("folder not found");
 		ep.clear();
 	}
 	/* UNCHECKED */ ep.setvalueref(*t_special_folder_path);

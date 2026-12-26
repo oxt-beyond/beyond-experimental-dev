@@ -54,6 +54,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "osspec.h"
 #include "flst.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "engine-settings.h"
 #include "startup.h"
 #include "inputstate.h"
@@ -502,7 +503,7 @@ IO_stat readheader(IO_handle& stream, uint32_t& r_version)
 		{
 			if (theader[offset - 1] != '\n' || theader[offset - 2] == '\r')
 			{
-				MCresult->sets("stack was corrupted by a non-binary file transfer");
+				MCScriptResultSet("stack was corrupted by a non-binary file transfer");
 				return IO_ERROR;
 			}
 
@@ -973,7 +974,7 @@ void MCDispatch::processstack(MCStringRef p_openpath, MCStack* &x_stack)
 //   to handle font table cleanup).
 IO_stat MCDispatch::doreadfile(MCStringRef p_openpath, MCStringRef p_name, IO_handle &stream, MCStack* &r_stack)
 {
-    MCresult -> clear();
+    MCScriptResultClear();
     
     const char* t_result = nullptr;
     MCStack *t_stack = nullptr;
@@ -981,7 +982,7 @@ IO_stat MCDispatch::doreadfile(MCStringRef p_openpath, MCStringRef p_name, IO_ha
 	if (trytoreadbinarystack(p_openpath, p_name, stream, nullptr,
                              t_stack, t_result) != IO_NORMAL)
     {
-        /* UNCHECKED */ MCresult -> setvalueref(MCSTR(t_result));
+        /* UNCHECKED */ MCScriptResultSetValue(MCSTR(t_result));
         return IO_ERROR;
     }
     
@@ -994,7 +995,7 @@ IO_stat MCDispatch::doreadfile(MCStringRef p_openpath, MCStringRef p_name, IO_ha
         if (trytoreadscriptonlystack(p_openpath, stream, nullptr,
                                      t_stack, t_result) != IO_NORMAL)
         {
-            /* UNCHECKED */ MCresult -> setvalueref(MCSTR(t_result));
+            /* UNCHECKED */ MCScriptResultSetValue(MCSTR(t_result));
             return IO_ERROR;
         }
     }
@@ -1035,7 +1036,7 @@ IO_stat MCDispatch::doreadfile(MCStringRef p_openpath, MCStringRef p_name, IO_ha
         // MW-2008-06-12: [[ Bug 6476 ]] Media won't open HC stacks
         if (!MCdispatcher->cut(True) || hc_import(p_name, stream, t_stack) != IO_NORMAL)
         {
-            MCresult->sets("file is not a stack");
+            MCScriptResultSet("file is not a stack");
             return IO_ERROR;
         }
         r_stack = t_stack;
@@ -1226,18 +1227,18 @@ IO_stat MCDispatch::dosavescriptonlystack(MCStack *sptr, const MCStringRef p_fna
 		linkname = sptr -> getfilename();
     else
     {
-        MCresult->sets("stack does not have a filename");
+        MCScriptResultSet("stack does not have a filename");
         return IO_ERROR;
     }
 
     if (*linkname == NULL)
 	{
-		MCresult->sets("can't open stack script file, bad path");
+		MCScriptResultSet("can't open stack script file, bad path");
 		return IO_ERROR;
 	}
 	if (MCS_noperm(*linkname))
 	{
-		MCresult->sets("can't open stack script file, no permission");
+		MCScriptResultSet("can't open stack script file, no permission");
 		return IO_ERROR;
 	}
     
@@ -1309,7 +1310,7 @@ IO_stat MCDispatch::dosavescriptonlystack(MCStack *sptr, const MCStringRef p_fna
         // (the file is as it was)
         if (t_have_backup)
             MCS_unlink(*t_backup);
-		MCresult->sets("can't open stack script file");
+		MCScriptResultSet("can't open stack script file");
         return IO_ERROR;
     }
 
@@ -1325,7 +1326,7 @@ IO_stat MCDispatch::dosavescriptonlystack(MCStack *sptr, const MCStringRef p_fna
         IO_write(*t_utf8_script, 1, t_utf8_script . Size(), stream) != IO_NORMAL ||
         MCS_flush(stream) != IO_NORMAL)
     {
-        MCresult -> sets("error writing stack script file");
+        MCScriptResultSet("error writing stack script file");
         MCS_close(stream);
         // OXT-Beyond: the file as it was is put back, and its copy deleted;
         // when it cannot be put back, the copy stays
@@ -1360,13 +1361,13 @@ IO_stat MCDispatch::dosavestack(MCStack *sptr, const MCStringRef p_fname, uint32
 		t_linkname = sptr -> getfilename();
 	else
 	{
-		MCresult -> sets("stack does not have a filename");
+		MCScriptResultSet("stack does not have a filename");
 		return IO_ERROR;
 	}
 	
 	if (MCS_noperm(*t_linkname))
 	{
-		MCresult->sets("can't open stack file, no permission");
+		MCScriptResultSet("can't open stack file, no permission");
 		return IO_ERROR;
 	}
 
@@ -1417,7 +1418,7 @@ IO_stat MCDispatch::dosavestack(MCStack *sptr, const MCStringRef p_fname, uint32
 
 		if (!t_moved)
 		{
-			MCresult->sets("can't open stack backup file");
+			MCScriptResultSet("can't open stack backup file");
 			return IO_ERROR;
 		}
 	}
@@ -1428,7 +1429,7 @@ IO_stat MCDispatch::dosavestack(MCStack *sptr, const MCStringRef p_fname, uint32
 
 	if ((stream = MCS_open(*t_path, kMCOpenFileModeWrite, True, False, 0)) == NULL)
 	{
-		MCresult->sets("can't open stack file");
+		MCScriptResultSet("can't open stack file");
 		cleanup(stream, *t_path, t_restore);
 		return IO_ERROR;
 	}
@@ -1443,7 +1444,7 @@ IO_stat MCDispatch::dosavestack(MCStack *sptr, const MCStringRef p_fname, uint32
 	if (IO_write(t_header, sizeof(char), t_header_size, stream) != IO_NORMAL
 	        || IO_write_uint1(CHARSET, stream) != IO_NORMAL)
 	{
-		MCresult->sets(errstring);
+		MCScriptResultSet(errstring);
 		cleanup(stream, *t_path, t_restore);
 		return IO_ERROR;
 	}
@@ -1453,7 +1454,7 @@ IO_stat MCDispatch::dosavestack(MCStack *sptr, const MCStringRef p_fname, uint32
 	if (IO_write_uint1(OT_NOTHOME, stream) != IO_NORMAL
 	        || IO_write_cstring_legacy(NULL, stream, 2) != IO_NORMAL)
 	{ // was stackfiles
-		MCresult->sets(errstring);
+		MCScriptResultSet(errstring);
 		cleanup(stream, *t_path, t_restore);
 		return IO_ERROR;
 	}
@@ -1464,13 +1465,13 @@ IO_stat MCDispatch::dosavestack(MCStack *sptr, const MCStringRef p_fname, uint32
 	// OXT-Beyond: and flush it, so that a write the system had held back and
 	// then could not make is an error too. The end of the file was cut off on
 	// a full disk, while the save said it had worked and deleted the copy
-	MCresult -> clear();
+	MCScriptResultClear();
 	if (sptr->save(stream, 0, false, p_version) != IO_NORMAL
 	        || IO_write_uint1(OT_END, stream) != IO_NORMAL
 	        || MCS_endwriting(stream) != IO_NORMAL)
 	{
-		if (MCresult -> isclear())
-			MCresult->sets(errstring);
+		if (MCScriptResultIsClear())
+			MCScriptResultSet(errstring);
 		cleanup(stream, *t_path, t_restore);
 		return IO_ERROR;
 	}
@@ -2235,7 +2236,7 @@ check:
             MCU_geturl(*ctxt, MCNameGetString(p_name), &t_output);
             // SN-2014-05-09 [[ Bug 12409 ]] Fields in LC 7 fail to display binfile url imagesource
             // isempty is not what we want to use, since it returns false for a cleared result
-			if (MCresult->isclear() || MCresult->isempty())
+			if (MCScriptResultIsClear() || MCScriptResultIsEmpty())
             {
                 MCAutoDataRef t_data;
 

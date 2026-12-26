@@ -179,8 +179,10 @@ call: `MCKeywordsExecCommandOrFunction` (`exec-keywords.cpp`).
 
 ## 7. Result and errors
 
-**The result** is one variable for all scripts, `MCresult` (`globals.h`), and
-`MCresultmode` (`globals.h`) says how a handler has returned:
+**The result** is one for all scripts, and `scriptresult.cpp` keeps it, together with
+how a handler has returned. `MCScriptResultFinishCommand` and
+`MCScriptResultFinishFunction` (`scriptresult.h`) then give the script that called what
+it gets:
 
 | | A command | A function |
 | --- | --- | --- |
@@ -188,7 +190,8 @@ call: `MCKeywordsExecCommandOrFunction` (`exec-keywords.cpp`).
 | `return x for value` | `it` is x, `the result` is empty | its value is x, `the result` is empty |
 | `return x for error` | `the result` is x, `it` is empty | `the result` is x, its value is empty |
 
-The built-in commands set it too.
+The built-in commands set it too, with `MCExecContext::SetTheResultToValue`
+(`scriptresult.cpp`) and those beside it.
 
 **Errors** are a list, `MCeerror` (`globals.h`), of class `MCError` (`mcerror.h`).
 The first line is the cause, and everyone who leaves because of it adds where they
@@ -222,7 +225,6 @@ the same ones, so whoever starts one saves some of them, and puts them back.
 
 | Variable (`globals.h`) | What it is |
 | --- | --- |
-| `MCresult`, `MCresultmode` | `the result`, and how it was returned |
 | `MCeerror`, `MCperror` | what failed while a script ran, and what does not compile |
 | `MCerrorptr` | the object whose script had the error |
 | `MCerrorlock` | counts who wants no errors written down: a property that is only tried |

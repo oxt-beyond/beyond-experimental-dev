@@ -32,6 +32,7 @@
 #include "exec.h"
 #include "files-settings.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "startup.h"
 #include "processtable.h"
 #include "system.h"
@@ -424,7 +425,7 @@ static void MCS_startprocess_launch(MCNameRef name, MCStringRef docname, Open_mo
 	{
 		if (errno != noErr)
 		{
-			MCresult->sets("no such program");
+			MCScriptResultSet("no such program");
 			return;
 		}
         
@@ -438,7 +439,7 @@ static void MCS_startprocess_launch(MCNameRef name, MCStringRef docname, Open_mo
 		{
 			if (MCS_mac_pathtoref(docname, t_doc_fsref) != noErr)
 			{
-				MCresult->sets("no such document");
+				MCScriptResultSet("no such document");
 				return;
 			}
 			inLaunchSpec.numDocs = 1;
@@ -465,7 +466,7 @@ static void MCS_startprocess_launch(MCNameRef name, MCStringRef docname, Open_mo
             FSCatalogInfo t_catalog_info;
             if ((errno = FSGetCatalogInfo(&t_app_fsref, kFSCatInfoFinderInfo, &t_catalog_info, NULL, NULL, NULL)) != noErr)
             {
-                MCresult->sets("no such program");
+                MCScriptResultSet("no such program");
                 return;
             }
             
@@ -518,11 +519,11 @@ static void MCS_startprocess_launch(MCNameRef name, MCStringRef docname, Open_mo
 		{
 			char buffer[7 + I2L];
 			sprintf(buffer, "error %d", errno);
-			MCresult->copysvalue(buffer);
+			MCScriptResultSet(buffer);
 		}
 		else
 		{
-			MCresult->clear(False);
+			MCScriptResultClear();
 			for (i = 0 ; i < MCprocesses.GetCount() ; i++)
 			{
 				Boolean result;
@@ -670,7 +671,7 @@ static void MCS_startprocess_unix(MCNameRef name, Open_mode mode, Boolean elevat
 	uindex_t index;
 	if (!t_started || !MCprocesses.Add(name, mode, index))
 	{
-		MCresult->sets("not opened");
+		MCScriptResultSet("not opened");
 		return;
 	}
 	
@@ -693,9 +694,9 @@ static void MCS_startprocess_unix(MCNameRef name, Open_mode mode, Boolean elevat
 
 	// (A program that has ended by now was opened all the same)
 	if (t_pid == -1 || t_pid == 0)
-		MCresult->sets("not opened");
+		MCScriptResultSet("not opened");
 	else
-		MCresult->clear(False);
+		MCScriptResultClear();
 }
 
 ///////////////////////////////////////////////////////////////////////////////

@@ -57,6 +57,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "osspec.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 #include "startup.h"
 #include "engine-settings.h"
 #include "license.h"
@@ -300,7 +301,7 @@ IO_stat MCDispatch::startup(void)
 	MCStack *sptr;
 	if (loadfile(MCSTR(kMCEmscriptenIDEHomeStack), sptr) != IO_NORMAL)
 	{
-		MCresult -> sets("failed to read the IDE's home stack " kMCEmscriptenIDEHomeStack);
+		MCScriptResultSet("failed to read the IDE's home stack " kMCEmscriptenIDEHomeStack);
 		return IO_ERROR;
 	}
 
@@ -351,7 +352,7 @@ IO_stat MCDispatch::startup(void)
     {
         if (MCdispatcher -> loadfile(MCStartupGetStack(0), sptr) != IO_NORMAL)
         {
-            MCresult -> setvalueref(MCSTR("failed to read stackfile"));
+            MCScriptResultSetValue(MCSTR("failed to read stackfile"));
             return IO_ERROR;
         }
         
@@ -359,7 +360,7 @@ IO_stat MCDispatch::startup(void)
     }
     else if (!MCStartupHasUI())
     {
-        MCresult -> setvalueref(MCSTR("cannot run in command line mode"));
+        MCScriptResultSetValue(MCSTR("cannot run in command line mode"));
         return IO_ERROR;
     }
     else
@@ -380,7 +381,7 @@ IO_stat MCDispatch::startup(void)
             if (MCStartupCountStacks() == 0 ||
                 MCdispatcher -> loadfile(MCStartupGetStack(0), sptr) != IO_NORMAL)
             {
-                MCresult -> sets("failed to read stackfile");
+                MCScriptResultSet("failed to read stackfile");
                 return IO_ERROR;
             }
             
@@ -417,7 +418,7 @@ IO_stat MCDispatch::startup(void)
             t_valueref = nil;
             MCValueRef t_valueref2;
             t_valueref2 = nil;
-            MCresult -> eval(ctxt, t_valueref);
+            MCScriptResultCopy(t_valueref);
             
             if (MCValueIsEmpty(t_valueref))
             {
@@ -425,7 +426,7 @@ IO_stat MCDispatch::startup(void)
                 MCImage::init();
                 
                 X_main_loop();
-                MCresult -> eval(ctxt, t_valueref2);
+                MCScriptResultCopy(t_valueref2);
                 if (MCValueIsEmpty(t_valueref2))
                 {
                     MCValueRelease(t_valueref);
@@ -475,7 +476,7 @@ IO_stat MCDispatch::startup(void)
 		// it now ends with this error, as it does for a file it cannot read.
 		if (sptr == nullptr)
 		{
-			MCresult -> setvalueref(MCSTR("file is not a stack (a script-only stack's first line is script \"name\")"));
+			MCScriptResultSetValue(MCSTR("file is not a stack (a script-only stack's first line is script \"name\")"));
 			return IO_ERROR;
 		}
 
@@ -942,9 +943,9 @@ bool MCModeGetPixelScalingEnabled()
     MCAutoValueRef t_value;
 	MCS_query_registry(MCSTR("HKEY_CURRENT_USER\\Software\\LiveCode\\IDE\\usePixelScaling"), &t_value, &t_type, &t_error);
 
-	if (!MCresult->isempty())
+	if (!MCScriptResultIsEmpty())
 	{
-		MCresult->clear();
+		MCScriptResultClear();
 		return true;
 	}
 

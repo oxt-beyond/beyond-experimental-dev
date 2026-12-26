@@ -35,6 +35,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "socket.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 #include "text.h"
 #include "textlayout.h"
 
@@ -223,7 +224,7 @@ static void url_execute(MCStringRef p_url, MCUrlExecuteCallback p_callback, void
 		curl_easy_setopt(t_url_handle, CURLOPT_ERRORBUFFER, t_error_buffer);
 
 		MCUrlResultClear();
-		MCresult -> clear();
+		MCScriptResultClear();
 		if (curl_easy_perform(t_url_handle) == CURLE_OK)
 		{
 			if (t_is_http)
@@ -235,7 +236,7 @@ static void url_execute(MCStringRef p_url, MCUrlExecuteCallback p_callback, void
 					{
 						static char t_error_str[64];
 						sprintf(t_error_str, "error %ld", t_code);
-						MCresult -> copysvalue(t_error_str);
+						MCScriptResultSet(t_error_str);
 					}
 				}
 				else
@@ -246,7 +247,7 @@ static void url_execute(MCStringRef p_url, MCUrlExecuteCallback p_callback, void
 		{
 			static char t_error_str[CURL_ERROR_SIZE + 64];
 			sprintf(t_error_str, "error %s", t_error_buffer);
-			MCresult -> copysvalue(t_error_str);
+			MCScriptResultSet(t_error_str);
 		}
 	}
 	
@@ -283,7 +284,7 @@ void MCS_geturl(MCObject *p_target, MCStringRef p_url)
 	if (!MCStringIsEmpty(*t_error))
 	{
 		MCUrlResultClear();
-        MCresult -> setvalueref(*t_error);
+        MCScriptResultSetValue(*t_error);
 	}
 }
 
@@ -334,7 +335,7 @@ void MCS_posttourl(MCObject *p_target, MCDataRef p_data, MCStringRef p_url)
 	if (!MCStringIsEmpty(*t_error))
 	{
 		MCUrlResultClear();
-        MCresult -> setvalueref(*t_error);
+        MCScriptResultSetValue(*t_error);
 	}
 }
 
@@ -386,7 +387,7 @@ void MCS_putintourl(MCObject *p_target, MCDataRef p_data, MCStringRef p_url)
 	if (!MCStringIsEmpty(*t_error))
 	{
 		MCUrlResultClear();
-        MCresult -> setvalueref(*t_error);
+        MCScriptResultSetValue(*t_error);
 	}
 }
 
@@ -449,7 +450,7 @@ void MCS_deleteurl(MCObject *p_target, MCStringRef p_url)
 	if (!MCStringIsEmpty(*t_error))
 	{
 		MCUrlResultClear();
-        MCresult -> setvalueref(*t_error);
+        MCScriptResultSetValue(*t_error);
 	}
 }
 

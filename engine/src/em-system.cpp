@@ -37,6 +37,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mcstring.h"
 #include "osspec.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "startup.h"
 #include "variable.h"
 
@@ -1442,13 +1443,13 @@ MCEmscriptenSystem::LaunchDocument(MCStringRef p_document)
 	if (!MCS_resolvepath(p_document, &t_path) || !FileExists(*t_path))
 	{
 		/* As on the Mac */
-		MCresult->sets("can't open file");
+		MCScriptResultSet("can't open file");
 		return;
 	}
 
 	if (!MCEmscriptenShowDocument(*t_path))
 	{
-		MCresult->sets("no association");
+		MCScriptResultSet("no association");
 	}
 }
 
@@ -1475,7 +1476,7 @@ MCEmscriptenSystem::LaunchUrl(MCStringRef p_url)
 		                           MCRangeMakeMinMax(t_start, MCStringGetLength(p_url)),
 		                           &t_path))
 		{
-			MCresult->sets("no association");
+			MCScriptResultSet("no association");
 			return;
 		}
 
@@ -1489,7 +1490,7 @@ MCEmscriptenSystem::LaunchUrl(MCStringRef p_url)
 	{
 		/* javascript: and data: URLs are refused, as is what is not a
 		 * URL */
-		MCresult->sets("no association");
+		MCScriptResultSet("no association");
 	}
 }
 
@@ -1522,7 +1523,7 @@ MCEmscriptenSystem::DoAlternateLanguage(MCStringRef p_script,
 {
 	if (!MCStringIsEqualToCString(p_language, "javascript", kMCStringOptionCompareCaseless))
 	{
-		MCresult -> sets("alternate language not found");
+		MCScriptResultSet("alternate language not found");
 		return;
 	}
 
@@ -1533,7 +1534,7 @@ MCEmscriptenSystem::DoAlternateLanguage(MCStringRef p_script,
 
 	if (!t_success)
 	{
-		MCresult->sets("execution error");
+		MCScriptResultSet("execution error");
 		return;
 	}
 
@@ -1552,10 +1553,10 @@ MCEmscriptenSystem::DoAlternateLanguage(MCStringRef p_script,
 		case kMCValueTypeCodeName:
 		case kMCValueTypeCodeString:
 		case kMCValueTypeCodeData:
-			MCresult->setvalueref(*t_result);
+			MCScriptResultSetValue(*t_result);
 			break;
 		default:
-			MCresult->sets("execution error");
+			MCScriptResultSet("execution error");
 			break;
 	}
 }
@@ -1675,7 +1676,7 @@ MCValueRef MCEmscriptenSystemCallStackHandler(void *p_stack, MCStringRef p_handl
 	if (t_success)
 	{
 		MCObjectPtr t_stack_obj(t_stack, 0);
-		MCresult->clear();
+		MCScriptResultClear();
 		
 		Exec_stat t_stat;
 		// try to dispatch handler as message
@@ -1693,7 +1694,7 @@ MCValueRef MCEmscriptenSystemCallStackHandler(void *p_stack, MCStringRef p_handl
 	// fetch result (as string)
 	MCAutoValueRef t_result;
 	if (t_success)
-		t_success = MCresult->eval(ctxt, &t_result);
+		t_success = MCScriptResultCopy(&t_result);
 	
 	if (!t_success)
 		return nil;

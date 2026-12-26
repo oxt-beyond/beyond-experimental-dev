@@ -26,6 +26,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "param.h"
 #include "object.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "system.h"
 #include "eventqueue.h"
 #include "urlresult.h"
@@ -360,11 +361,11 @@ void MCS_geturl(MCObject *p_target, MCStringRef p_url)
 		}
 
 		/* Save the error (if necessary) */
-		MCresult->clear();
+		MCScriptResultClear();
 		if (t_state.status != kMCSystemUrlStatusFinished &&
 		    t_state.error != nil)
 		{
-			MCresult->setvalueref(t_state.error);
+			MCScriptResultSetValue(t_state.error);
 		}
 	}
 
@@ -526,14 +527,14 @@ void MCS_loadurl(MCObject *p_object, MCStringRef p_url, MCNameRef p_message)
 	}
 	
 	if (t_success)
-		MCresult->clear();
+		MCScriptResultClear();
 	else
 	{
         MCValueRelease(t_state -> data);
         MCValueRelease(t_state -> url);
         MCValueRelease(t_state -> message);
 		MCUrlResultClear();
-		MCresult->sets("error: load URL failed");
+		MCScriptResultSet("error: load URL failed");
         MCMemoryDestroy(t_state);
 	}
 }
@@ -617,14 +618,14 @@ void MCS_posttourl(MCObject *p_target, MCDataRef p_data, MCStringRef p_url)
 	if (t_success)
 	{
 		MCUrlResultClear();
-        MCresult -> clear();
+        MCScriptResultClear();
 		
 		while(t_state . status != kMCSystemUrlStatusFinished && t_state . status != kMCSystemUrlStatusError)
 			MCscreen -> wait(60.0, True, True);
 		
 		if (t_state . status == kMCSystemUrlStatusFinished)
 		{
-			MCresult -> clear();
+			MCScriptResultClear();
             if (t_state . data != nil)
                 MCUrlResultSet(t_state . data);
 		}
@@ -632,7 +633,7 @@ void MCS_posttourl(MCObject *p_target, MCDataRef p_data, MCStringRef p_url)
 		{
 			MCUrlResultClear();
             if (t_state . data != nil)
-                MCresult -> setvalueref(t_state . data);
+                MCScriptResultSetValue(t_state . data);
 		}
 	}
 	
@@ -709,9 +710,9 @@ void MCS_putintourl(MCObject *p_target, MCDataRef p_data, MCStringRef p_url)
 			MCscreen->wait(60.0, True, True);
 		
 		if (t_state.status == kMCSystemUrlStatusUploaded)
-			MCresult->clear();
+			MCScriptResultClear();
 		else
-			MCresult->setvalueref(t_state.error);
+			MCScriptResultSetValue(t_state.error);
 	}
 
 	MCValueRelease(t_state.error);
@@ -738,7 +739,7 @@ static bool MCS_downloadurl_callback(void *p_context, MCSystemUrlStatus p_status
 	context -> status = p_status;
 	
 	if (p_status == kMCSystemUrlStatusError)
-		MCresult -> setvalueref((MCStringRef)p_data);
+		MCScriptResultSetValue((MCStringRef)p_data);
 	else if (p_status == kMCSystemUrlStatusLoading)
 	{
         MCDataRef t_data;
@@ -768,7 +769,7 @@ void MCS_downloadurl(MCObjectHandle p_target, MCStringRef p_url, MCStringRef p_f
 	t_output = MCS_open(p_file, kMCOpenFileModeWrite, False, False, 0);
 	if (t_output == nil)
 	{
-		MCresult -> sets("can't open that file");
+		MCScriptResultSet("can't open that file");
 		return;
 	}
 	
@@ -797,7 +798,7 @@ void MCS_downloadurl(MCObjectHandle p_target, MCStringRef p_url, MCStringRef p_f
 			MCscreen -> wait(60.0, True, True);
 		
 		if (t_state . status == kMCSystemUrlStatusFinished)
-			MCresult -> clear();
+			MCScriptResultClear();
 	}
 
 	if (t_output != nil)
@@ -809,13 +810,13 @@ void MCS_downloadurl(MCObjectHandle p_target, MCStringRef p_url, MCStringRef p_f
 void MCS_deleteurl(MCObject *p_object, MCStringRef p_url)
 {
 	MCUrlResultClear();
-	MCresult -> sets("not implemented");
+	MCScriptResultSet("not implemented");
 }
 
 void MCS_unloadurl(MCObject *p_object, MCStringRef p_url)
 {
 	MCUrlResultClear();
-	MCresult -> sets("not implemented");
+	MCScriptResultSet("not implemented");
 }
 
 //////////

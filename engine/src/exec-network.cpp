@@ -27,6 +27,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mcio.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 #include "socket.h"
 #include "socket_list.h"
 #include "securemode.h"
@@ -137,7 +138,7 @@ void MCNetworkFinalize(void)
 void MCNetworkEvalCachedUrls(MCExecContext& ctxt, MCStringRef& r_string)
 {
 	/* UNCHECKED */ ctxt.GetObject()->message(MCM_get_cached_urls, nil, False, True);
-	if (ctxt.ForceToString(MCresult->getvalueref(), r_string))
+	if (ctxt.ForceToString(MCScriptResultGet(), r_string))
 		return;
 
 	ctxt.Throw();
@@ -148,7 +149,7 @@ void MCNetworkEvalUrlStatus(MCExecContext& ctxt, MCStringRef p_url, MCStringRef&
 	MCParameter t_param;
 	t_param.setvalueref_argument(p_url);
 	/* UNCHECKED */ ctxt.GetObject()->message(MCM_get_url_status, &t_param, False, True);
-	if (ctxt.ForceToString(MCresult->getvalueref(), r_status))
+	if (ctxt.ForceToString(MCScriptResultGet(), r_status))
 		return;
 
 	ctxt.Throw();
@@ -536,7 +537,7 @@ void MCNetworkExecPostToUrl(MCExecContext& ctxt, MCValueRef p_data, MCStringRef 
 	{
 		MCAutoStringRef t_err;
 		MCStringFormat(&t_err, "invalid URL: %@", p_url);
-		MCresult -> setvalueref(*t_err);
+		MCScriptResultSetValue(*t_err);
 	}
 }
 
@@ -601,7 +602,7 @@ void MCNetworkExecDeleteUrl(MCExecContext& ctxt, MCStringRef p_target)
 	{
 		MCAutoStringRef t_err;
 		MCStringFormat(&t_err, "invalid URL: %@", p_target);
-		MCresult -> setvalueref(*t_err);
+		MCScriptResultSetValue(*t_err);
 	}
 }
 
@@ -620,7 +621,7 @@ void MCNetworkExecPerformOpenSocket(MCExecContext& ctxt, MCNameRef p_name, MCNam
 	}
 
 	// MW-2012-10-26: [[ Bug 10062 ]] Make sure we clear the result.
-	MCresult -> clear();
+	MCScriptResultClear();
     
     // MM-2014-06-13: [[ Bug 12567 ]] Added support for specifying an end host name to verify against.
 	MCSocket *s = MCS_open_socket(p_name, p_from_address, p_datagram, ctxt . GetObject(), p_message, p_secure, p_ssl, kMCEmptyString, p_end_hostname);
@@ -662,7 +663,7 @@ void MCNetworkExecCloseSocket(MCExecContext& ctxt, MCNameRef p_socket)
 void MCNetworkExecPerformAcceptConnections(MCExecContext& ctxt, uint2 p_port, MCNameRef p_message, bool p_datagram, bool p_secure, bool p_with_verification)
 {
 	// MW-2005-01-28: Fix bug 2412 - accept doesn't clear the result.
-	MCresult -> clear();
+	MCScriptResultClear();
     ctxt . SetItToValue(kMCEmptyData);
     
 	if (!ctxt . EnsureNetworkAccessIsAllowed())

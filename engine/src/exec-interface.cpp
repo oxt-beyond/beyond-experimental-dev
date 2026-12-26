@@ -29,6 +29,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "sysdefs.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 #include "inputstate.h"
 #include "menustate.h"
 #include "toolstate.h"
@@ -2917,7 +2918,7 @@ void MCInterfaceExecDrawerOrSheetStackByName(MCExecContext& ctxt, MCNameRef p_na
 
 	if (sptr == nil)
 	{
-		if (MCresult -> isclear())
+		if (MCScriptResultIsClear())
 			ctxt. SetTheResultToStaticCString("can't find stack");
 		return;
 	}
@@ -2978,7 +2979,7 @@ void MCInterfaceExecOpenStackByName(MCExecContext& ctxt, MCNameRef p_name, int p
 
 	if (sptr == nil)
 	{
-		if (MCresult->isclear())
+		if (MCScriptResultIsClear())
 			ctxt. SetTheResultToStaticCString("can't find stack");
 		return;
 	}
@@ -3029,7 +3030,7 @@ void MCInterfaceExecPopupStackByName(MCExecContext& ctxt, MCNameRef p_name, MCPo
 
 	if (sptr == nil)
 	{
-		if (MCresult->isclear())
+		if (MCScriptResultIsClear())
 			ctxt. SetTheResultToStaticCString("can't find stack");
 		return;
 	}
@@ -4446,7 +4447,7 @@ void MCInterfaceExecGo(MCExecContext& ctxt, MCCard *p_card, MCStringRef p_window
 	
 	if (p_card == nil)
     {
-        if (MCresult -> isclear())
+        if (MCScriptResultIsClear())
             ctxt . SetTheResultToStaticCString("No such card");
 		return;
     }

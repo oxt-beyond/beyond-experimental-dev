@@ -62,6 +62,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "widget.h"
 
 #include "globals.h"
+#include "scriptresult.h"
 #include "inputstate.h"
 #include "templateobjects.h"
 #include "mctheme.h"
@@ -159,8 +160,8 @@ IO_stat MCStack::load(IO_handle stream, uint32_t version, uint1 type)
 	// Community edition cannot read encrypted stacks
 	if (type != OT_STACK)
 	{
-		if (MCresult->isclear() && type == OT_ENCRYPT_STACK)
-			MCresult->sets("Encrypted stacks cannot be opened in Community Edition");
+		if (MCScriptResultIsClear() && type == OT_ENCRYPT_STACK)
+			MCScriptResultSet("Encrypted stacks cannot be opened in Community Edition");
 		return IO_ERROR;
 	}
 	
@@ -2340,7 +2341,7 @@ void MCStack::find(MCExecContext &ctxt, Find_mode fmode,
 			}
 			if (newfound != nil && opened)
 				newfound->centerfound();
-			MCresult->clear(False);
+			MCScriptResultClear();
 			return;
 		}
 		firstcard = False;
@@ -2357,7 +2358,7 @@ void MCStack::find(MCExecContext &ctxt, Find_mode fmode,
     for (int i = 0 ; i < nstrings ; i++)
         MCValueRelease(strings[i]);
 	MCMemoryDeleteArray(strings);
-	MCresult->sets(MCnotfoundstring);
+	MCScriptResultSet(MCnotfoundstring);
 }
 
 void MCStack::markfind(MCExecContext &ctxt, Find_mode fmode,

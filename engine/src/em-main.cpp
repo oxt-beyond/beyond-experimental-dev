@@ -28,6 +28,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "parsedef.h"
 #include "scriptpt.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "engine-settings.h"
 #include "callstack.h"
 #include "variable.h"
@@ -127,18 +128,13 @@ platform_main(int argc, char *argv[], char *envp[])
     t_options.envp = t_envp;
     t_options.app_code_path = nullptr;
     
-	MCresult = nil;
 	if (!X_init(t_options))
 	{
 		MCStringRef t_string = nil;
-		if (MCresult != nil)
-		{
-			MCExecContext ctxt(nil, nil, nil);
-			MCAutoValueRef t_result;
-
-			MCresult->eval(ctxt, &t_result);
+		MCExecContext ctxt(nil, nil, nil);
+		MCAutoValueRef t_result;
+		if (MCScriptResultCopy(&t_result))
 			ctxt.ConvertToString(*t_result, t_string);
-		}
 
 		MCAutoStringRefAsSysString t_message;
 		if (nil != t_string &&

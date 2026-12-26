@@ -35,6 +35,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mcerror.h"
 #include "osspec.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "object.h"
 #include "mccontrol.h"
 #include "notify.h"
@@ -1031,7 +1032,7 @@ Exec_stat MCExternalV1::Handle(MCObject *p_context, Handler_type p_type, uint32_
 		}
 		else if (t_success)
 		{
-			MCresult -> setvalueref(t_result . GetValueRef());
+			MCScriptResultSetValue(t_result . GetValueRef());
 		}
 		else
 		{
@@ -1214,7 +1215,7 @@ static MCExternalError MCExternalContextQuery(MCExternalContextQueryTag op, MCEx
             // MW-2014-01-22: [[ CompatV1 ]] If the result shim hasn't been made, make it.
             if (s_external_v1_result == nil)
             {
-                s_external_v1_result_container = new (nothrow) MCContainer(MCresult);
+                s_external_v1_result_container = new (nothrow) MCContainer(MCScriptResultGetVariable());
                 s_external_v1_result = new (nothrow) MCReferenceExternalVariable(*s_external_v1_result_container);
             }
             *(MCExternalVariableRef *)result = s_external_v1_result;

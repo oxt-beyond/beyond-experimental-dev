@@ -33,6 +33,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "sysdefs.h"
 #include "osspec.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "network-settings.h"
 #include "util.h"
 #include "variable.h"
@@ -320,14 +321,14 @@ MCS_open_socket(MCNameRef p_name,
 	MCAutoStringRef t_url;
 	if (p_datagram || !MCEmscriptenSocketURL(p_name, p_secure, &t_url))
 	{
-		MCresult->sets("not supported");
+		MCScriptResultSet("not supported");
 		return nil;
 	}
 
 	MCAutoStringRefAsUTF16String t_url_utf16;
 	if (!t_url_utf16.Lock(*t_url))
 	{
-		MCresult->sets("can't connect to host");
+		MCScriptResultSet("can't connect to host");
 		return nil;
 	}
 
@@ -335,7 +336,7 @@ MCS_open_socket(MCNameRef p_name,
 	t_id = MCEmscriptenSocketOpen(t_url_utf16.Ptr(), t_url_utf16.Size());
 	if (t_id == 0)
 	{
-		MCresult->sets("invalid WebSocket URL");
+		MCScriptResultSet("invalid WebSocket URL");
 		return nil;
 	}
 
@@ -344,7 +345,7 @@ MCS_open_socket(MCNameRef p_name,
 	if (s == nil)
 	{
 		MCEmscriptenSocketClose(t_id);
-		MCresult->sets("can't create socket");
+		MCScriptResultSet("can't create socket");
 		return nil;
 	}
 	s->sslverify = p_sslverify;
@@ -372,9 +373,9 @@ MCS_open_socket(MCNameRef p_name,
 		if (!s->connected)
 		{
 			if (s->error != nil)
-				MCresult->copysvalue(MCString(s->error));
+				MCScriptResultSet(MCString(s->error));
 			else
-				MCresult->sets("can't connect to host");
+				MCScriptResultSet("can't connect to host");
 			delete s;
 			return nil;
 		}
@@ -425,7 +426,7 @@ MCS_read_socket(MCSocket *s,
 	t_continue = true;
 	if (MCscreen->wait(0.0, False, True))
 	{
-		MCresult->sets("interrupted");
+		MCScriptResultSet("interrupted");
 		t_continue = false;
 	}
 
@@ -444,22 +445,22 @@ MCS_read_socket(MCSocket *s,
 		}
 		if (s->error != nil)
 		{
-			MCresult->sets(s->error);
+			MCScriptResultSet(s->error);
 			break;
 		}
 		if (s->fd == 0)
 		{
-			MCresult->sets("eof");
+			MCScriptResultSet("eof");
 			break;
 		}
 		if (MCS_time() > eptr->timeout)
 		{
-			MCresult->sets("timeout");
+			MCScriptResultSet("timeout");
 			break;
 		}
 		if (MCscreen->wait(READ_INTERVAL, False, True))
 		{
-			MCresult->sets("interrupted");
+			MCScriptResultSet("interrupted");
 			break;
 		}
 	}
@@ -483,14 +484,14 @@ MCS_write_socket(const MCStringRef p_data,
 	{
 		/* A WebSocket takes the whole message at once */
 		if (!MCEmscriptenSocketSendWrite(s, eptr))
-			MCresult->sets("socket closed");
+			MCScriptResultSet("socket closed");
 		delete eptr;
 		return;
 	}
 
 	if (s->fd == 0)
 	{
-		MCresult->sets(s->error != nil ? s->error : "socket closed");
+		MCScriptResultSet(s->error != nil ? s->error : "socket closed");
 		delete eptr;
 		return;
 	}
@@ -510,22 +511,22 @@ MCS_write_socket(const MCStringRef p_data,
 			break;
 		if (s->error != nil)
 		{
-			MCresult->sets(s->error);
+			MCScriptResultSet(s->error);
 			break;
 		}
 		if (s->fd == 0)
 		{
-			MCresult->sets("socket closed");
+			MCScriptResultSet("socket closed");
 			break;
 		}
 		if (MCS_time() > eptr->timeout)
 		{
-			MCresult->sets("timeout");
+			MCScriptResultSet("timeout");
 			break;
 		}
 		if (MCscreen->wait(READ_INTERVAL, False, True))
 		{
-			MCresult->sets("interrupted");
+			MCScriptResultSet("interrupted");
 			break;
 		}
 	}
@@ -543,7 +544,7 @@ MCS_secure_socket(MCSocket *p_socket,
                   MCNameRef p_end_hostname)
 {
 	/* A wss:// socket is secure from the start; another cannot become so */
-	MCresult->sets("not supported");
+	MCScriptResultSet("not supported");
 }
 
 /* The peer's address: the socket's URL */
@@ -705,7 +706,7 @@ MCSocket::read_done()
 		{
 			revents->size = nread;
 			if (fd == 0)
-				MCresult->sets("eof");
+				MCScriptResultSet("eof");
 			return True;
 		}
 		if (*revents->until != '\004')
@@ -743,7 +744,7 @@ MCSocket::read_done()
 					return False;
 				revents->size = nread;
 				if (fd == 0)
-					MCresult->sets("eof");
+					MCScriptResultSet("eof");
 			}
 			return True;
 		}
@@ -751,7 +752,7 @@ MCSocket::read_done()
 	if (fd == 0 && error == nil)
 	{
 		revents->size = nread;
-		MCresult->sets("eof");
+		MCScriptResultSet("eof");
 		return True;
 	}
 	return False;

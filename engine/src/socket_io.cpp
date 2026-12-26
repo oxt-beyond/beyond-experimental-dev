@@ -40,6 +40,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "util.h"
 #include "variable.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "startup.h"
 #include "osspec.h"
 
@@ -71,7 +72,7 @@ MCDataRef MCS_read_socket(MCSocket *s, MCExecContext &ctxt, uint4 length, const 
 		s->object = ctxt . GetObject();
 	}
 	else if (s->accepting)
-		MCresult->sets("can't read from this socket");
+		MCScriptResultSet("can't read from this socket");
 	else
 	{
 		MCSocketread *eptr = new (nothrow) MCSocketread(length, until != nil ? strdup(until) : nil, ctxt . GetObject(), mptr);
@@ -130,7 +131,7 @@ MCDataRef MCS_read_socket(MCSocket *s, MCExecContext &ctxt, uint4 length, const 
 			MCSocketsUpdateWatch();
 			if (MCscreen->wait(0.0, False, True))
 			{
-				MCresult->sets("interrupted");
+				MCScriptResultSet("interrupted");
 				t_continue = false;
 			}
 
@@ -150,23 +151,23 @@ MCDataRef MCS_read_socket(MCSocket *s, MCExecContext &ctxt, uint4 length, const 
 				}
 				if (s->error != NULL)
 				{
-					MCresult->sets(s->error);
+					MCScriptResultSet(s->error);
 					break;
 				}
 				if (s->fd == 0)
 				{
-					MCresult->sets("eof");
+					MCScriptResultSet("eof");
 					break;
 				}
 				if (curtime > eptr->timeout)
 				{
-					MCresult->sets("timeout");
+					MCScriptResultSet("timeout");
 					break;
 				}
 				MCU_play();
 				if (MCscreen->wait(READ_INTERVAL, False, True))
 				{
-					MCresult->sets("interrupted");
+					MCScriptResultSet("interrupted");
 					break;
 				}
 			}
@@ -195,7 +196,7 @@ void MCS_write_socket(const MCStringRef d, MCSocket *s, MCObject *optr, MCNameRe
         if (s->shared && s->orphaned)
         {
             mptr = NULL;
-            MCresult->sets("error sending datagram");
+            MCScriptResultSet("error sending datagram");
         }
         else if (s->shared)
 		{
@@ -215,13 +216,13 @@ void MCS_write_socket(const MCStringRef d, MCSocket *s, MCObject *optr, MCNameRe
 						  (sockaddr *)&to, sizeof(to)) < 0)
 			{
 				mptr = NULL;
-				MCresult->sets("error sending datagram");
+				MCScriptResultSet("error sending datagram");
 			}
 		}
 		else if (send(s->fd, *temp_d, MCStringGetLength(d), 0) < 0)
 		{
 			mptr = NULL;
-			MCresult->sets("error sending datagram");
+			MCScriptResultSet("error sending datagram");
 		}
 		if (mptr != NULL)
 		{
@@ -245,17 +246,17 @@ void MCS_write_socket(const MCStringRef d, MCSocket *s, MCObject *optr, MCNameRe
 			{
 				if (s->error != NULL)
 				{
-					MCresult->sets(s->error);
+					MCScriptResultSet(s->error);
 					break;
 				}
 				if (s->fd == 0)
 				{
-					MCresult->sets("socket closed");
+					MCScriptResultSet("socket closed");
 					break;
 				}
 				if (curtime > eptr->timeout)
 				{
-					MCresult->sets("timeout");
+					MCScriptResultSet("timeout");
 					break;
 				}
 				if (s->wevents != NULL && eptr == s->wevents
@@ -266,7 +267,7 @@ void MCS_write_socket(const MCStringRef d, MCSocket *s, MCObject *optr, MCNameRe
 				MCSocketsUpdateWatch();
 				if (MCscreen->wait(READ_INTERVAL, False, True))
 				{
-					MCresult->sets("interrupted");
+					MCScriptResultSet("interrupted");
 					break;
 				}
 			}
@@ -439,7 +440,7 @@ Boolean MCSocket::read_done()
 		{
 			revents->size = nread;
 			if (fd == 0)
-				MCresult->sets("eof");
+				MCScriptResultSet("eof");
 			return True;
 		}
 		if (*revents->until != '\004')
@@ -479,7 +480,7 @@ Boolean MCSocket::read_done()
 				{
 					revents->size = nread;
 					if (fd == 0)
-						MCresult->sets("eof");
+						MCScriptResultSet("eof");
 				}
 			}
 			return True;
@@ -488,7 +489,7 @@ Boolean MCSocket::read_done()
 	if (fd == 0 && error == NULL)
 	{
 		revents->size = nread;
-		MCresult->sets("eof");
+		MCScriptResultSet("eof");
 		return True;
 	}
 	return False;

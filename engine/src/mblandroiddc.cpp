@@ -27,6 +27,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "printer.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "engine-settings.h"
 #include "startup.h"
 #include "callstack.h"
@@ -1380,7 +1381,7 @@ static void *mobile_main(void *arg)
     t_options.app_code_path = nullptr;
 	if (!X_init(t_options))
 	{
-		MCLog("X_init failed %@", MCresult->getvalueref());
+		MCLog("X_init failed %@", MCScriptResultGet());
 
 		// IM-2013-05-01: [[ BZ 10586 ]] signal java ui thread to exit
 		// finish LiveCodeActivity

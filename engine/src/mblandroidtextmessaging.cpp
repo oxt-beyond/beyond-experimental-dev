@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #include "prefix.h"
 
 #include "globdefs.h"
@@ -25,6 +29,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "printer.h"
 #include "globals.h"
+#include "scriptresult.h"
 #include "dispatch.h"
 #include "stack.h"
 #include "image.h"
@@ -80,7 +85,7 @@ bool MCSystemComposeTextMessage(MCStringRef p_recipients, MCStringRef p_body)
     while (s_text_status == kMCAndroidTextWaiting)
 		MCscreen->wait(60.0, False, True);
 	
-	MCresult -> sets(s_text_status == kMCAndroidTextSent ? "sent" : "cancel");
+	MCScriptResultSet(s_text_status == kMCAndroidTextSent ? "sent" : "cancel");
 
     return true;
 }
