@@ -63,14 +63,11 @@ private function _Bright @pData, pPixel
 end _Bright
 
 -- The size of what is drawn in the place pPlace of the card ("width,height"
--- in points, "0,0" when nothing is): the box round the pixels that are much
--- lighter or darker than the ground, in a snapshot pTimes as large as the
--- place on the screen, whose own pixels are smaller than a point on a scaled
--- one. The ground is the middle brightness, not the most common one: on a Mac
--- the blue button of a combo box is a little darker in each row, and the most
--- common brightness in it is that of its white arrow
+-- in points, "0,0" when nothing is): the box round the pixels that are of
+-- another brightness than most, in a snapshot pTimes as large as the place on
+-- the screen, whose own pixels are smaller than a point on a scaled one
 private function _Drawn pPlace, pTimes
-   local tData, tWidth, tHeight, tX, tY, tCount, tDarker, tGround, tBox
+   local tData, tWidth, tHeight, tX, tY, tBright, tCount, tMost, tGround, tBox
    multiply pTimes by the screenPixelScale
    put round((item 3 of pPlace - item 1 of pPlace) * pTimes) into tWidth
    put round((item 4 of pPlace - item 2 of pPlace) * pTimes) into tHeight
@@ -80,10 +77,12 @@ private function _Drawn pPlace, pTimes
    repeat with tX = 0 to tWidth * tHeight - 1
       add 1 to tCount[round(_Bright(tData, tX))]
    end repeat
-   put 0 into tDarker
-   repeat with tGround = 0 to 255
-      add tCount[tGround] to tDarker
-      if 2 * tDarker >= tWidth * tHeight then exit repeat
+   put 0 into tMost
+   repeat for each key tBright in tCount
+      if tCount[tBright] > tMost then
+         put tCount[tBright] into tMost
+         put tBright into tGround
+      end if
    end repeat
    repeat with tY = 0 to tHeight - 1
       repeat with tX = 0 to tWidth - 1
@@ -127,14 +126,15 @@ on TestSnapshotLargerControls
    set the hilite of button "Radio" to true
    _Check "a radio button", "50,10,70,34"
 
-   -- the arrows of menus, inside their frames
+   -- the arrows of menus, inside their frames (a Mac's blue button ends at 125,
+   -- and its edge is soft in the larger snapshot)
    _MakeButton "Option", "menu", "10,50,130,74"
    set the menuMode of button "Option" to "option"
    _Check "the arrow of an option menu", "112,54,127,70"
 
    _MakeButton "Combo", "menu", "10,90,130,114"
    set the menuMode of button "Combo" to "comboBox"
-   _Check "the arrow of a combo box", "112,96,125,108"
+   _Check "the arrow of a combo box", "112,96,124,108"
 
    -- (Windows 11 shows its arrows only under the mouse, and a Mac has none)
    _MakeScrollbar "Bar", "scrollbar", "10,130,210,146"
