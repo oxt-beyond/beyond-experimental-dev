@@ -53,6 +53,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "keywords.h"
 
 #include "exec-interface.h"
+#include "exec-logic.h"
 
 #include "globals.h"
 #include "messagepath.h"

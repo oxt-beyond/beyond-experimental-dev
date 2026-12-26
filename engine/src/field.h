@@ -26,7 +26,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #define	FIELD_H
 
 #include "mccontrol.h"
-#include "exec.h"
+#include "exec-interface-types.h"
+#include "exec-property.h"
 #include "exec-interface.h"
 
 #define SCROLL_RATE 100

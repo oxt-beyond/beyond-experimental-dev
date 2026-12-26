@@ -28,6 +28,7 @@
 #include "mcio.h"
 
 #include "param.h"
+#include "exec-files.h"
 #include "mcerror.h"
 
 #include "util.h"

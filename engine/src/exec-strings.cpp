@@ -25,20 +25,16 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "filedefs.h"
 #include "objdefs.h"
 #include "parsedef.h"
-#include "mcio.h"
 
 #include "globals.h"
 #include "engine-settings.h"
 #include "mcerror.h"
-#include "handler.h"
 #include "variable.h"
-#include "hndlrlst.h"
 #include "osspec.h"
 
 #include "scriptpt.h"
 #include "util.h"
 
-#include "exec.h"
 #include "exec-strings.h"
 
 #include "chunk.h"

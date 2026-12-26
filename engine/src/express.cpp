@@ -25,21 +25,12 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "objdefs.h"
 #include "parsedef.h"
 
-#include "uidc.h"
 #include "scriptpt.h"
 
 #include "mcerror.h"
 #include "param.h"
-#include "object.h"
-#include "debug.h"
-#include "util.h"
-#include "handler.h"
-#include "parentscript.h"
-#include "osspec.h"
 
 #include "globals.h"
-
-#include "statemnt.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 

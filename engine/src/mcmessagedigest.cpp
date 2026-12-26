@@ -23,6 +23,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <iterator>
 
 #include "globals.h"
+#include "exec-filters.h"
 #include "md5.h"
 #include "sha1.h"
 #include "sha256.h"

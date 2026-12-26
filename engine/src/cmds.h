@@ -30,6 +30,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "uidc.h"
 #include "variable.h"
 #include "chunk.h"
+#include "exec-interface-functions.h"
 
 // general commands in cmds.cc
 

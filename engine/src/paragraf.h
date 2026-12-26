@@ -26,7 +26,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "dllst.h"
 #include "field.h"
-#include "exec.h"
 
 #ifndef __MC_FONT__
 #include "font.h"

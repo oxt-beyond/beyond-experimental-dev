@@ -438,6 +438,7 @@ void MCStack::view_calculate_viewports(const MCRectangle &p_stack_rect, MCRectan
 
 #if defined(_MOBILE)
 #include "mblsyntax.h"
+#include "exec-mobile.h"
 #endif
 	
 void MCStack::view_update_transform(bool p_ensure_onscreen)

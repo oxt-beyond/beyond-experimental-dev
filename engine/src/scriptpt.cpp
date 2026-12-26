@@ -29,8 +29,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "hndlrlst.h"
 #include "handler.h"
-#include "cmds.h"
-#include "visual.h"
 #include "keywords.h"
 #include "property.h"
 #include "chunk.h"

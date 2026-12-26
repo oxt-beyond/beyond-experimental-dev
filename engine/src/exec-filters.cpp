@@ -25,14 +25,12 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "filedefs.h"
 #include "objdefs.h"
 #include "parsedef.h"
-#include "mcio.h"
 
 #include "globals.h"
 #include "util.h"
-#include "md5.h"
-#include "sha1.h"
 
-#include "exec.h"
+#include "exec-filters.h"
+#include "exec-strings.h"
 
 #include "foundation-filters.h"
 

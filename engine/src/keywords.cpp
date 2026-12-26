@@ -28,8 +28,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "scriptpt.h"
 
-#include "exec.h"
-#include "debug.h"
+#include "exec-keywords.h"
 #include "hndlrlst.h"
 #include "handler.h"
 #include "keywords.h"
@@ -37,7 +36,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "util.h"
 #include "newobj.h"
 #include "cmds.h"
-#include "redraw.h"
 #include "variable.h"
 #include "object.h"
 #include "param.h"

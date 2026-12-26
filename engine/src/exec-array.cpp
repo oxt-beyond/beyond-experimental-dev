@@ -24,15 +24,12 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "filedefs.h"
 #include "objdefs.h"
 #include "parsedef.h"
-#include "mcio.h"
 
-#include "globals.h"
 #include "objectstream.h"
-#include "util.h"
 #include "variable.h"
 #include "mcio.h"
 
-#include "exec.h"
+#include "exec-array.h"
 #include "exec-interface.h"
 
 #include "stackfileformat.h"

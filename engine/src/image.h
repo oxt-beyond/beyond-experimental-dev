@@ -27,7 +27,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mccontrol.h"
 #include "imagebitmap.h"
 #include "graphics.h"
-#include "exec.h"
+#include "exec-property.h"
 
 #define MAG_WIDTH 8
 #define MAX_PLANES 8

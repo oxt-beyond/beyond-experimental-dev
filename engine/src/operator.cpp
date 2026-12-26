@@ -24,21 +24,24 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "globdefs.h"
 #include "parsedef.h"
 #include "filedefs.h"
-#include "mcio.h"
 
-#include "uidc.h"
 #include "scriptpt.h"
 
 #include "chunk.h"
 #include "operator.h"
 #include "mcerror.h"
-#include "util.h"
-#include "date.h"
-#include "securemode.h"
-#include "osspec.h"
 
 #include "globals.h"
-#include "exec.h"
+#include "exec-array.h"
+#include "exec-datetime.h"
+#include "exec-engine.h"
+#include "exec-files.h"
+#include "exec-graphics.h"
+#include "exec-interface-functions.h"
+#include "exec-logic.h"
+#include "exec-math.h"
+#include "exec-pasteboard.h"
+#include "exec-strings.h"
 
 // OXT-Beyond: for the compiled tier (operator.h)
 #include "handler.h"

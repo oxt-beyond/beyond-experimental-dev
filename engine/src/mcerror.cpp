@@ -28,10 +28,9 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "scriptpt.h"
 
 #include "mcerror.h"
-#include "util.h"
 
 #include "globals.h"
-#include "exec.h"
+#include "exec-context.h"
 
 void MCError::add(uint2 id, MCScriptPoint &sp)
 {

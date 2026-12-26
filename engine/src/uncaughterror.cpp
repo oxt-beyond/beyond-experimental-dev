@@ -28,7 +28,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "globals.h"
 #include "startup.h"
 #include "diagnostics.h"
-#include "exec.h"
+#include "exec-context.h"
 #include "mcerror.h"
 #include "object.h"
 #include "uncaughterror.h"

@@ -26,7 +26,10 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #ifndef	OPERATORS_H
 #define	OPERATORS_H
 
-#include "exec.h"
+#include "exec-logic.h"
+#include "exec-math.h"
+#include "exec-strings.h"
+#include "exec-traits.h"
 #include "executionerrors.h"
 
 #include "express.h"

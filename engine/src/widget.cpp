@@ -41,6 +41,7 @@
 #include "scriptpt.h"
 #include "hndlrlst.h"
 #include "debug.h"
+#include "exec-extension.h"
 #include "redraw.h"
 #include "font.h"
 #include "chunk.h"

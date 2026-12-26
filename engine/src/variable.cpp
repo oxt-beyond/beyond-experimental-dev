@@ -28,18 +28,13 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "objdefs.h"
 #include "mcio.h"
 
-#include "stack.h"
-#include "card.h"
-#include "field.h"
 #include "handler.h"
 #include "hndlrlst.h"
 
 #include "scriptpt.h"
 #include "mcerror.h"
-#include "util.h"
 #include "debug.h"
 #include "globals.h"
-#include "objectstream.h"
 #include "parentscript.h"
 #include "osspec.h"
 #include "variable.h"

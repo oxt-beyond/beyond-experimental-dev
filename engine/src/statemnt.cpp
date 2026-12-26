@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #include "prefix.h"
 
 #include "globdefs.h"
@@ -21,23 +25,13 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "objdefs.h"
 #include "parsedef.h"
 
-#include "uidc.h"
-
-#include "hndlrlst.h"
-#include "handler.h"
 #include "scriptpt.h"
 #include "statemnt.h"
-#include "object.h"
 #include "chunk.h"
 #include "param.h"
 #include "mcerror.h"
-#include "debug.h"
-#include "util.h"
-#include "parentscript.h"
 
 #include "globals.h"
-
-#include "redraw.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 

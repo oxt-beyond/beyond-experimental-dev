@@ -25,13 +25,11 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "filedefs.h"
 #include "objdefs.h"
 #include "parsedef.h"
-#include "mcio.h"
 
-#include "globals.h"
 #include "osspec.h"
 #include "date.h"
 
-#include "exec.h"
+#include "exec-datetime.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 

@@ -35,9 +35,10 @@
 #include "param.h"
 #include "mcerror.h"
 #include "debug.h"
+#include "exec-keywords.h"
+#include "exec-strings.h"
 #include "util.h"
 #include "parentscript.h"
-#include "redraw.h"
 #include "uidc.h"
 
 #include "globals.h"

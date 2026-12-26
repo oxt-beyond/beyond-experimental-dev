@@ -27,7 +27,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #define MAX_EXP 7
 
 #ifndef __MC_EXEC__
-#include "exec.h"
+#include "exec-context.h"
+#include "exec-traits.h"
 #endif
 
 // OXT-Beyond: the compiled tier (operator.h)
