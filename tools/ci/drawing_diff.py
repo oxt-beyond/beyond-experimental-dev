@@ -56,20 +56,6 @@ nothing a script can measure, and no pixel, may differ.
       difference. A PDF of a case that has such areas may differ too, but
       not in its text: the letters, their places and the fonts.
 
-  --changed FILE (compare and check)
-      The cases whose printed PDF was changed on purpose, with the reason
-      (tools/ci/drawing-changed-windows.txt says how). Such a PDF may differ,
-      and the old engine may make it another way each time. Everything else
-      of the case is compared as always. An entry can also stand for a page
-      of --printer: printed/<case>, and printed-ideal/<case> with the stack's
-      formatForPrinting set. There the text may differ, and nothing else.
-
-  --printer NAME (check, on Windows)
-      Prints the cards of the cases with this printer too, a page each,
-      which is another way through the engine than a PDF's: with GDI, in
-      the fonts that Windows has for it. It must be one that prints into
-      files, as "Microsoft Print to PDF" does, which every Windows has.
-
 What is compared:
 
   - Everything in metrics.txt, as text, exactly: the formattedWidth and
@@ -88,12 +74,7 @@ What is compared:
     is packed (another zlib packs the same data another way) are no
     difference. The report names what differs first, and --report writes
     the two files. Whether a case could be printed at all is one of its
-    measurements (printed); one that the old engine could not print and the
-    new one can is named, and is no difference. Neither is a line of text
-    that is written in other pieces, each letter where it was: up to 0.2.10
-    OXT-Beyond on Windows cuts one by chance.
-  - Every page that --printer prints: its drawing, with the text as letters
-    in their places, the fonts by their height and slope, and the pictures.
+    measurements (printed).
   - That both runs made the same cases: one that is missing or extra is a
     difference.
 
@@ -110,8 +91,6 @@ Only the Python 3 standard library is used.
 """
 
 import argparse
-import fnmatch
-import hashlib
 import os
 import re
 import select
@@ -120,7 +99,6 @@ import struct
 import subprocess
 import sys
 import tempfile
-import time
 import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -410,232 +388,6 @@ def compare_pdfs(old, new):
     return text
 
 
-# --------------------------------------------------- a line in other pieces
-
-# The words of a page's drawing: a string, what a mark says of itself, a
-# string in hexadecimal digits, the ends of a list, a name, number or operator
-WORD = re.compile(rb'\((?:[^()\\]|\\.)*\)|<<.*?>>|<[0-9A-Fa-f\s]*>|[][]|[^][\s()<>]+', re.DOTALL)
-
-# What sets the colour of a shape and of a line, how a line is drawn, and how
-# both are laid over what is there
-FILL, STROKE = (b'g', b'rg', b'k', b'cs', b'sc', b'scn'), (b'G', b'RG', b'K', b'CS', b'SC', b'SCN')
-LINE, BOTH = (b'w', b'J', b'j', b'M', b'd'), (b'gs', b'i', b'ri')
-
-
-def placed(inner, outer):
-    """The matrix of what is in inner, which is in outer."""
-    a, b, c, d, e, f = inner
-    p, q, r, s, t, u = outer
-    return a * p + b * r, a * q + b * s, c * p + d * r, c * q + d * s, e * p + f * r + t, e * q + f * s + u
-
-
-def letter_widths(objects):
-    """The fonts of a PDF by the names that its drawings use: how many bytes a
-    letter is, the first one that has a width, and the widths, in sizes."""
-    fonts = {}
-    for says, _ in objects.values():
-        for name, number in re.findall(rb'/(f-\d+-\d+) (\d+) 0 R', says):
-            font, size, first = objects[int(number)][0], 1, 0
-            inner = re.search(rb'/DescendantFonts \[ *(\d+) 0 R', font)
-            if inner:
-                size, widths = 2, re.search(rb'/W \[ *0 \[([^]]*)\]', objects[int(inner.group(1))][0])
-            else:
-                first, widths = int(re.search(rb'/FirstChar (\d+)', font).group(1)), re.search(rb'/Widths \[([^]]*)\]', font)
-            matrix = re.search(rb'/FontMatrix \[ *(\S+)', font)
-            unit = float(matrix.group(1)) if matrix else 0.001
-            fonts[name] = size, first, [float(x) * unit for x in widths.group(1).split()]
-    return fonts
-
-
-def string_bytes(word):
-    """The bytes that a string in a drawing stands for."""
-    if word[:1] == b'<':
-        return bytes.fromhex(b''.join(word[1:-1].split()).decode('ascii'))
-
-    def plain(found):
-        x = found.group(1)
-        # (a line that is too long goes on behind a backslash)
-        return bytes([int(x, 8)]) if x.isdigit() else x.strip(b'\r\n')
-    return re.sub(rb'\\([0-7]{3}|\r?\n|.)', plain, word[1:-1], flags=re.DOTALL)
-
-
-def painted(drawing, fonts=None):
-    """What a page's drawing, or a group's, paints, in its order: a list of
-    (what, how, where), a shape or a picture with its place, or one letter,
-    whose where is its matrix and how many are before it in its piece. Where a
-    letter is cut off (the clip) is left out: each piece says it anew. Without
-    fonts, which letter_widths gives, no letters are in it."""
-    out, stack, words, path, clip, text = [], [], [], (), None, False
-    state = {'in': (1, 0, 0, 1, 0, 0), 'clip': ()}
-
-    def paint(what, keys, where=None):
-        out.append((what, tuple(state.get(x) for x in keys), where))
-
-    for word in WORD.findall(drawing):
-        if word[:1] in b'(<[]/+-.0123456789':
-            words.append(word)
-            continue
-        text = word == b'BT' or text and word != b'ET'
-        if text and fonts is None:
-            pass
-        elif word == b'q':
-            stack.append(dict(state))
-        elif word == b'Q':
-            state = stack.pop()
-        elif word == b'cm':
-            state['in'] = placed([float(x) for x in words], state['in'])
-        elif word in (b'm', b'l', b'c', b'v', b'y', b'h', b're'):
-            path += (word,) + tuple(words),
-        elif word in (b'W', b'W*'):
-            clip = word
-        elif word in (b'n', b'f', b'f*', b'B', b'B*', b'b', b'b*', b'S', b's'):
-            if word != b'n':
-                paint((word, path), ('in', 'clip') + BOTH + (() if word in b'Ss' else FILL) +
-                      (() if word in b'f*' else STROKE + LINE))
-            if clip:
-                state['clip'] += (clip, path, state['in']),
-            path, clip = (), None
-        elif word in (b'Do', b'sh'):
-            paint((word, words[0]), ('in', 'clip') + BOTH + FILL)
-        elif word in (b'BDC', b'BMC'):
-            paint((word,) + tuple(words), ())
-        elif word == b'EMC':
-            if out[-1][0][0] in (b'BDC', b'BMC'):
-                out.pop()   # (what it marks is outside of the picture)
-            else:
-                paint((word,), ())
-        elif word in (b'Tm', b'Td'):
-            numbers = [float(x) for x in words]
-            line = placed([1, 0, 0, 1] + numbers, line) if word == b'Td' else numbers
-            at, before = line, 0
-        elif word == b'Tf':
-            font, size = words[0][1:], float(words[1])
-        elif word in (b'Tj', b'TJ'):
-            length, first, widths = fonts[font]
-            for x in words:
-                if x[:1] in b'(<':
-                    x = string_bytes(x)
-                    for letter in (int.from_bytes(x[i:i + length], 'big') for i in range(0, len(x), length)):
-                        paint((b'letter', font, letter), BOTH + FILL, (placed(at, state['in']), before))
-                        at, before = placed((1, 0, 0, 1, widths[letter - first] * size, 0), at), before + 1
-                elif x not in (b'[', b']'):
-                    at = placed((1, 0, 0, 1, -float(x) * size / 1000, 0), at)
-        elif word in FILL + STROKE + LINE + BOTH:
-            for x in FILL if word in FILL[:4] else STROKE if word in STROKE[:4] else ():
-                state.pop(x, None)
-            state[word] = tuple(words)
-        elif word not in (b'BT', b'ET'):
-            raise ValueError('a drawing with %r' % word)
-        words = []
-    return out
-
-
-def in_other_pieces(old, new):
-    """Whether two PDF files that differ do so only in the pieces that a line of
-    text is written in: the same letters, in the same fonts and colours and at
-    the same places, and all else the same. A letter's place follows from where
-    its piece begins and from the widths before it, which the file has in
-    thousandths of the size, cut off. A letter that is less than three
-    thousandths beside it is left there."""
-    try:
-        old, new = read_pdf(old), read_pdf(new)
-        for number in set(old) | set(new):
-            if old.get(number) == new.get(number):
-                continue
-            if old[number][0] != new[number][0] or not pdf_part(old, number).startswith(('the drawing', 'a group')):
-                return False
-            was, now = [painted(x[number][1], letter_widths(x)) for x in (old, new)]
-            if [x[:2] for x in was] != [x[:2] for x in now]:
-                return False
-            for (at, before), (at_now, before_now) in ((x[2], y[2]) for x, y in zip(was, now) if x[2]):
-                size = max(abs(x) for x in at[:4])
-                if max(abs(x - y) for x, y in zip(at, at_now)) > size * (max(before, before_now) + 6) / 1000:
-                    return False
-        return True
-    except (ValueError, LookupError, AttributeError, TypeError, UnboundLocalError):
-        return False   # (what is not understood here is a difference)
-
-
-# ----------------------------------------------------- pages from a printer
-
-# The files that the script prints: with the formatForPrinting as it is, and set
-PRINTED = ('printed', 'printed-ideal')
-
-
-def printed_pages(data):
-    """The pages of a file that a Windows printer has made, in their order: a
-    list of (what the page says of itself, its drawing). In the drawing each
-    picture is named by what is in it, and each font by what it says of its
-    height and slope: which letters it has follows from the other pages."""
-    objects, names, pages = read_pdf(data), {}, []
-
-    def named(number):
-        if number not in names:
-            says, body = objects[number]
-            if b'/Type /Font' in says:
-                says = b' '.join(re.findall(rb'/(?:Ascent|CapHeight|Descent|Flags|ItalicAngle) \S+', says))
-            names[number] = hashlib.sha256(re.sub(rb'\d+ 0 R', b'R', says) + (body or b'')).hexdigest()[:16].encode()
-        return b'/' + names[number]
-
-    def walk(number):
-        says = objects[number][0]
-        kids = re.search(rb'/Kids \[([^]]*)\]', says)
-        if kids:
-            for kid in re.findall(rb'(\d+) 0 R', kids.group(1)):
-                walk(int(kid))
-            return
-        parts = re.search(rb'/Contents (\[[^]]*\]|\d+ 0 R)', says).group(1)
-        drawing = b''.join(objects[int(x)][1] for x in re.findall(rb'(\d+) 0 R', parts))
-        has = dict(re.findall(rb'(/(?:F|Image)\d+) (\d+) 0 R', objects[int(re.search(rb'/Resources (\d+) 0 R', says).group(1))][0]))
-        drawing = re.sub(rb'/(?:F|Image)\d+\b', lambda x: named(int(has[x.group()])), drawing)
-        pages.append((re.sub(rb'\d+ 0 R', b'R', says), drawing))
-
-    walk(next(n for n, (says, _) in objects.items() if b'/Type /Pages' in says and b'/Parent' not in says))
-    return pages
-
-
-def read_printed(folder):
-    """The pages that a printer made of the cases, a dict of '<file>/<case>' to
-    what printed_pages gives. NotARun when they are not all there."""
-    with open(os.path.join(folder, 'log.txt'), encoding='utf-8', errors='replace') as f:
-        lines = [x.rstrip('\r\n') for x in f if x.strip()]
-    said = [x for x in lines if x.startswith('ERROR')] or ([] if lines[-1:] and lines[-1].startswith('DONE') else lines[-1:] or ['nothing'])
-    if said:
-        raise NotARun('%s: the script ended with %s' % (folder, '; '.join(said)[:600]))
-    pages = {}
-    for job in PRINTED:
-        cases = [x.split()[3] for x in lines if x.startswith('PAGE %s ' % job)]
-        try:
-            with open(os.path.join(folder, job + '.pdf'), 'rb') as f:
-                found = printed_pages(f.read())
-        except (OSError, ValueError, LookupError, AttributeError, StopIteration, zlib.error) as e:
-            raise NotARun('%s: %s.pdf could not be read: %s' % (folder, job, e))
-        if len(found) != len(cases) or len(cases) < MIN_CASES:
-            raise NotARun('%s: %s.pdf has %d pages, and the script printed %d' % (folder, job, len(found), len(cases)))
-        pages.update(('%s/%s' % (job, case), page) for case, page in zip(cases, found))
-    return pages
-
-
-def compare_printed(old, new, changed=()):
-    """The differences between the pages of two engines (as read_printed gives
-    them), like compare_runs': kind 'page' or 'cases', and 'changed page' for
-    one that differs in its text alone, where changed has an entry for it."""
-    found = []
-    for case in list(old) + [x for x in new if x not in old]:
-        if case not in old or case not in new:
-            found.append(('cases', case, 'its page is printed by the %s engine only' % ('old' if case in old else 'new')))
-        elif old[case] != new[case]:
-            (was_says, was), (now_says, now) = old[case], new[case]
-            why = why_changed(case, changed)
-            if why and was_says == now_says and painted(was) == painted(now):
-                found.append(('changed page', case, why[1]))
-            else:
-                if was_says != now_says:
-                    was, now = was_says, now_says
-                found.append(('page', case, '`%s` was, `%s` is' % first_difference(was, now)))
-    return found
-
-
 # ------------------------------------------------------------ another theme
 
 def themed_areas(metrics, case):
@@ -680,42 +432,6 @@ def one_colour(picture, area):
     first = (top * width + left) * 4
     row = rgba[first:first + 4] * (right - left)
     return all(rgba[(y * width + left) * 4:(y * width + right) * 4] == row for y in range(top, bottom))
-
-
-# ------------------------------------------------- PDFs changed on purpose
-
-def read_changed(path):
-    """The cases of a --changed file, a list of (pattern, reason)."""
-    changed = []
-    with open(path, encoding='utf-8') as f:
-        for line in f:
-            words = line.split('#')[0].split(None, 1)
-            if words:
-                if len(words) < 2:
-                    raise RuntimeError('%s: %s has no reason' % (path, words[0]))
-                changed.append((words[0], words[1].strip()))
-    return changed
-
-
-def why_changed(case, changed):
-    """The entry of a --changed file that stands for a case, or None."""
-    return next((x for x in changed if fnmatch.fnmatchcase(case, x[0])), None)
-
-
-def not_needed(found, changed, printer=False):
-    """The lines that say which entries of a --changed file nothing needed. An
-    entry for the pages of a printer is left out when none has printed any."""
-    cases = [case for kind, case, _ in found if kind in ('changed pdf', 'printed now', 'changed page')]
-    left = [pattern for pattern, _ in changed if (printer or '/' not in pattern) and
-            not any(fnmatch.fnmatchcase(case, pattern) for case in cases)]
-    return ['Nothing needed these entries of the --changed file any more: %s.' % ', '.join(left)] if left else []
-
-
-def without_changed(run, changed):
-    """A run without what there is of the PDFs that were changed on purpose."""
-    metrics, pictures, info, pdfs = run
-    return ({key: value for key, value in metrics.items() if key[1] != 'printed' or not why_changed(key[0], changed)},
-            pictures, info, {case: path for case, path in pdfs.items() if not why_changed(case, changed)})
 
 
 # -------------------------------------------------------------------- runs
@@ -774,16 +490,13 @@ def read_run(folder):
     return metrics, pictures, [x for x in lines if x.startswith('INFO')], pdfs
 
 
-def compare_runs(old, new, report=None, other_theme=False, changed=()):
+def compare_runs(old, new, report=None, other_theme=False):
     """The differences between two runs (as read_run gives them), a list of
     (kind, case, text): kind 'metric', 'pixels', 'pdf' or 'cases'. With
     report, a folder, the pictures and the PDFs that differ are written there.
-    These kinds are no differences (see failing): 'printed now', a case that
-    only the new engine could print; 'pieces', a PDF whose lines of text are
-    in other pieces; 'changed pdf', one that changed, the entries of a
-    --changed file, stands for; and with other_theme 'theme', a picture that
-    differs only where the desktop's theme draws, and 'theme pdf', a PDF of
-    such a case that has the same text."""
+    With other_theme, a picture that differs only where the desktop's theme
+    draws is of the kind 'theme', and a PDF of such a case that has the same
+    text of the kind 'theme pdf', which are no differences (see failing)."""
     old_metrics, old_pictures, _, old_pdfs = old
     new_metrics, new_pictures, _, new_pdfs = new
     found = []
@@ -791,9 +504,8 @@ def compare_runs(old, new, report=None, other_theme=False, changed=()):
         if key not in new_metrics:
             found.append(('cases', key[0], '%s is measured by the old engine only' % key[1]))
         elif old_metrics[key] != new_metrics[key]:
-            kind = 'printed now' if key[1] == 'printed' and new_metrics[key] == 'yes' else 'metric'
-            found.append((kind, key[0], '%s was %s and is %s' % (key[1], short(old_metrics[key]),
-                                                                 short(new_metrics[key]))))
+            found.append(('metric', key[0], '%s was %s and is %s' % (key[1], short(old_metrics[key]),
+                                                                     short(new_metrics[key]))))
     for key in new_metrics:
         if key not in old_metrics:
             found.append(('cases', key[0], '%s is measured by the new engine only' % key[1]))
@@ -844,14 +556,12 @@ def compare_runs(old, new, report=None, other_theme=False, changed=()):
             if 'mask' in diff:
                 with open(os.path.join(report, case + '.where.png'), 'wb') as f:
                     f.write(write_png(a[0], a[1], diff['mask']))
-    printed_now = [x[1] for x in found if x[0] == 'printed now']
-    for case in sorted((set(old_pdfs) | set(new_pdfs)) - set(printed_now)):
+    for case in sorted(set(old_pdfs) | set(new_pdfs)):
         if case not in new_pdfs or case not in old_pdfs:
             found.append(('cases', case, 'its PDF is made by the %s engine only' % ('old' if case in old_pdfs else 'new')))
             continue
         with open(old_pdfs[case], 'rb') as f, open(new_pdfs[case], 'rb') as g:
             data = f.read(), g.read()
-        kind, why = 'pdf', why_changed(case, changed)
         try:
             text = compare_pdfs(*data)
             if text and other_theme and (case, 'themedAreas') in old_metrics:
@@ -859,15 +569,11 @@ def compare_runs(old, new, report=None, other_theme=False, changed=()):
                     found.append(('theme pdf', case, 'its PDF differs, and not in the text'))
                     continue
                 text = 'the text or its fonts; ' + text
-            elif text and why:
-                kind, text = 'changed pdf', why[1]
-            elif text and in_other_pieces(*data):
-                kind = 'pieces'
         except (ValueError, KeyError, AttributeError, zlib.error) as e:
             text = 'a PDF could not be read: %s' % e
         if not text:
             continue
-        found.append((kind, case, text))
+        found.append(('pdf', case, text))
         if report:
             os.makedirs(report, exist_ok=True)
             shutil.copyfile(old_pdfs[case], os.path.join(report, case + '.old.pdf'))
@@ -891,11 +597,6 @@ def describe(found, old_name='the old engine', new_name='the new engine', printe
     pdfs = [x for x in found if x[0] == 'pdf']
     theme = [x for x in found if x[0] == 'theme']
     theme_pdfs = [x for x in found if x[0] == 'theme pdf']
-    printed_now = [x[1] for x in found if x[0] == 'printed now']
-    pieces = [x[1] for x in found if x[0] == 'pieces']
-    changed = [x for x in found if x[0] == 'changed pdf']
-    pages = [x for x in found if x[0] == 'page']
-    changed_pages = [x for x in found if x[0] == 'changed page']
     if metric:
         lines.append('%d measurement(s) a script can read differ between %s and %s. These stop the work:'
                      % (len(metric), old_name, new_name))
@@ -909,24 +610,9 @@ def describe(found, old_name='the old engine', new_name='the new engine', printe
     if pdfs:
         lines.append('%d printed PDF(s) differ:' % len(pdfs))
         lines += ['  %s: %s' % (case, text) for _, case, text in pdfs]
-    if pages:
-        lines.append('%d page(s) of the printer differ:' % len(pages))
-        lines += ['  %s: %s' % (case, text) for _, case, text in pages]
     if not lines:
-        lines.append('Every %smeasurement and every pixel that the engine draws of %s and %s agree.'
-                     % ('other ' if printed_now else '', old_name, new_name))
-    if printed_now:
-        lines.append('%d case(s) that %s could not print are printed now: %s.'
-                     % (len(printed_now), old_name, ', '.join(printed_now)))
-    if pieces:
-        lines.append('%d printed PDF(s) have a line of text in other pieces, with each letter where it was: %s.'
-                     % (len(pieces), ', '.join(pieces)))
-    if changed:
-        lines.append('%d printed PDF(s) differ, which were changed on purpose:' % len(changed))
-        lines += ['  %s: %s' % (case, text) for _, case, text in changed]
-    for reason in sorted({x[2] for x in changed_pages}):
-        lines.append('%d page(s) of the printer differ in their text, which was changed on purpose: %s'
-                     % (len([x for x in changed_pages if x[2] == reason]), reason))
+        lines.append('Every measurement and every pixel that the engine draws of %s and %s agree.'
+                     % (old_name, new_name))
     if theme:
         lines.append('%d picture(s) differ only where the desktop\'s theme draws, which --other-theme allows.'
                      % len(theme))
@@ -937,8 +623,8 @@ def describe(found, old_name='the old engine', new_name='the new engine', printe
 
 
 def failing(found):
-    """The differences that are ones."""
-    return [x for x in found if x[0] in ('metric', 'cases', 'pixels', 'pdf', 'page')]
+    """The differences that are ones: all but the kinds of the theme."""
+    return [x for x in found if not x[0].startswith('theme')]
 
 
 # ----------------------------------------------------------------- running
@@ -999,10 +685,10 @@ def pdf_library(engine):
     raise RuntimeError('%s cannot print a PDF: there is no %s' % (engine, ' and no '.join(paths)))
 
 
-def run_engine(engine, out, timeout=600, printer=None):
+def run_engine(engine, out, timeout=600):
     """Runs the script in the engine, its results into the folder out
     (emptied first). Returns the engine's exit status, None when it had to
-    be stopped. With the name of a printer it prints the cases with that."""
+    be stopped."""
     engine = os.path.abspath(engine)
     if not os.path.isfile(engine):
         raise RuntimeError('no engine at %s' % engine)
@@ -1013,14 +699,14 @@ def run_engine(engine, out, timeout=600, printer=None):
         with tempfile.TemporaryDirectory() as folder:
             for path in (engine, library):
                 shutil.copy2(path, folder)
-            return run_engine(os.path.join(folder, os.path.basename(engine)), out, timeout, printer)
+            return run_engine(os.path.join(folder, os.path.basename(engine)), out, timeout)
     out = os.path.abspath(out)
     if os.path.isdir(out):
         shutil.rmtree(out)
     os.makedirs(out)
     env = dict(os.environ)
     env.update({'OXT_DRAWING_OUT': lc_path(out), 'OXT_DRAWING_FONTS': font_list(),
-                'OXT_DRAWING_PICTURES': file_list(PICTURES), 'OXT_DRAWING_PRINTER': printer or ''})
+                'OXT_DRAWING_PICTURES': file_list(PICTURES)})
     xvfb = None
     if sys.platform != 'win32':
         xvfb, env['DISPLAY'] = start_xvfb()
@@ -1053,29 +739,6 @@ def run_and_read(engine, out, timeout):
     return run
 
 
-def wait_for_file(path, seconds=120):
-    """Waits until Windows has written the PDF file of a print job, which it
-    does in its own time, after the script has closed the job."""
-    end = time.time() + seconds
-    while time.time() < end:
-        try:
-            with open(path, 'rb') as f:
-                f.seek(-20, os.SEEK_END)
-                if f.read().rstrip().endswith(b'%%EOF'):
-                    return
-        except OSError:
-            pass   # (not there yet, or nobody else may read it yet)
-        time.sleep(0.2)
-
-
-def run_and_read_printed(engine, out, timeout, printer):
-    if run_engine(engine, out, timeout, printer) is None:
-        raise NotARun('%s did not print in %d seconds' % (engine, timeout))
-    for job in PRINTED:
-        wait_for_file(os.path.join(out, job + '.pdf'))
-    return read_printed(out)
-
-
 def summary(title, lines):
     path = os.environ.get('GITHUB_STEP_SUMMARY')
     if path:
@@ -1083,16 +746,14 @@ def summary(title, lines):
             f.write('### %s\n\n```\n%s\n```\n' % (title, '\n'.join(lines)))
 
 
-def finish(found, report, old_name, new_name, title='Drawing diff', printed=False, notes=()):
-    lines = describe(found, old_name, new_name, printed) + list(notes)
+def finish(found, report, old_name, new_name, title='Drawing diff', printed=False):
+    lines = describe(found, old_name, new_name, printed)
     log('\n'.join(lines))
     found = failing(found)
     if found and report:
         log('The pictures that differ are in %s (.old.png, .new.png and .where.png, red where they differ).' % report)
         if printed:
             log('So are the PDFs that do (.old.pdf and .new.pdf).')
-        if any(x[0] == 'page' for x in found):
-            log('The pages of the printer are in the folders old-printer and new-printer beside it.')
     summary(title, lines)
     if found and os.environ.get('GITHUB_ACTIONS') == 'true':
         print('::error title=%s::%d difference(s) between %s and %s' % (title, len(found), old_name, new_name))
@@ -1129,16 +790,13 @@ def main(argv=None):
     p.add_argument('--new', required=True, help='the standalone engine after it')
     p.add_argument('--out', required=True, help='the folder for the runs and the report')
     p.add_argument('--timeout', type=int, default=600, help='seconds each engine may take')
-    p.add_argument('--printer', metavar='NAME', help='a printer of Windows that prints into files, to print with too')
     for p in (sub.choices['compare'], sub.choices['check']):
         p.add_argument('--other-theme', action='store_true',
                        help='the engines draw their controls with two themes (GTK 2 and GTK 3): pixels may '
                             'differ where a theme draws, and nowhere else')
-        p.add_argument('--changed', metavar='FILE', help='the cases whose printed PDF was changed on purpose')
     args = ap.parse_args(argv)
 
     try:
-        changed = read_changed(args.changed) if args.command != 'run' and args.changed else []
         if args.command == 'run':
             if not runs_here():
                 log('The drawing diff runs its engines on Linux and Windows only')
@@ -1147,13 +805,11 @@ def main(argv=None):
             log('%d cases, %d measurements, %d PDFs, in %s' % (len(pictures), len(metrics), len(pdfs), args.out))
             return SAME
         if args.command == 'compare':
-            found = compare_runs(read_run(args.old), read_run(args.new), args.report, args.other_theme, changed)
-            return finish(found, args.report, args.old, args.new, printed=True, notes=not_needed(found, changed))
+            found = compare_runs(read_run(args.old), read_run(args.new), args.report, args.other_theme)
+            return finish(found, args.report, args.old, args.new, printed=True)
         if not runs_here():
             log('The drawing diff runs its engines on Linux and Windows only')
             return BROKEN
-        if args.printer and sys.platform != 'win32':
-            raise RuntimeError('--printer is for Windows')
         report, unstable_report = [os.path.join(args.out, name) for name in ('report', 'unstable')]
         for folder in (report, unstable_report):
             # (what an earlier check left there would be taken for this one's)
@@ -1162,29 +818,13 @@ def main(argv=None):
         old = run_and_read(args.old, os.path.join(args.out, 'old'), args.timeout)
         log('The old engine again, to see that it draws the same way twice:')
         again = run_and_read(args.old, os.path.join(args.out, 'old-again'), args.timeout)
-        unstable = compare_runs(without_changed(old, changed), without_changed(again, changed), unstable_report)
-        unstable = [x for x in unstable if x[0] != 'pieces']
+        unstable = compare_runs(old, again, unstable_report)
         if unstable:
             return unsteady(unstable)
         log('The new engine, %s:' % args.new)
         new = run_and_read(args.new, os.path.join(args.out, 'new'), args.timeout)
-        found = compare_runs(old, new, report, args.other_theme, changed)
-        if args.printer:
-            log('Both engines again, with the printer "%s":' % args.printer)
-            old, new = [run_and_read_printed(engine, os.path.join(args.out, name), args.timeout, args.printer)
-                        for name, engine in (('old-printer', args.old), ('new-printer', args.new))]
-            log('  %d pages' % len(old))
-            pages = compare_printed(old, new, changed)
-            if failing(pages):
-                log('The old engine again, to see that it prints the same way twice:')
-                again = run_and_read_printed(args.old, os.path.join(args.out, 'old-printer-again'), args.timeout,
-                                             args.printer)
-                unstable = failing(compare_printed(old, again, changed))
-                if unstable:
-                    return unsteady(unstable)
-            found += pages
-        return finish(found, report, 'the old engine', 'the new engine', printed=True,
-                      notes=not_needed(found, changed, bool(args.printer)))
+        return finish(compare_runs(old, new, report, args.other_theme), report, 'the old engine', 'the new engine',
+                      printed=True)
     except (NotARun, RuntimeError) as e:
         log('The drawing diff could not be made: %s' % e)
         if os.environ.get('GITHUB_ACTIONS') == 'true':

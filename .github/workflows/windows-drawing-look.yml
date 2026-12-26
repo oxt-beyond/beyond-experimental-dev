@@ -1,0 +1,71 @@
+name: Windows drawing diff (temporary)
+
+# How steady the PDFs of the released engines are on Windows, looked at on a
+# hosted computer. This file and tools/ci/look go again before a pull request.
+on:
+  push:
+    branches: [claude/project-thread-wbsso2]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: windows-printer-look
+  cancel-in-progress: true
+
+jobs:
+  look:
+    name: Drawing diff of ${{ matrix.what }}
+    runs-on: windows-2022
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - what: the 32-bit engine of pull request 27
+            run: 51933286920
+            artifact: OXT-Beyond-win-x86-bin
+            asset: runtime-windows-x86-32
+            engine: Standalone
+          - what: the engine with the changes of text
+            run: 51934548181
+            artifact: windows-text-engine
+            asset: win-x86_64-binaries
+            engine: standalone-community.exe
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            tools/ci
+            engine/rsrc/emscripten-desktop-fonts
+            engine/rsrc/emscripten-standalone-template
+            tests/lcs-input-files/colour
+            tools/examples/assets/kenney
+          persist-credentials: false
+
+      - name: The engine of 0.2.10
+        run: |
+          $f = "$env:RUNNER_TEMP\binaries.zip"
+          curl.exe -sSL --retry 5 -o $f https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/v0.2.10/OXT-Beyond-0.2.10-${{ matrix.asset }}.zip
+          7z e -y "-o$env:RUNNER_TEMP\old" $f -r ${{ matrix.engine }} revpdfprinter.dll | Select-Object -Last 3
+          Get-ChildItem "$env:RUNNER_TEMP\old"
+
+      - name: The new engine
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.artifact }}
+          run-id: ${{ matrix.run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/new
+
+      - name: What they print
+        run: |
+          $new = Get-ChildItem "$env:RUNNER_TEMP\new" -Recurse -Filter standalone-community.exe | Select-Object -First 1
+          $new.FullName
+          Get-ChildItem $new.DirectoryName -Filter revpdfprinter.dll
+          python tools/ci/look/drawing_look.py "$env:RUNNER_TEMP\old\${{ matrix.engine }}" $new.FullName "$env:RUNNER_TEMP\out" tools/ci/look/before.livecodescript tools/ci/look/after.livecodescript
