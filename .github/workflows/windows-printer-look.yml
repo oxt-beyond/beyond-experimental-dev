@@ -1,0 +1,67 @@
+name: Windows printer (temporary)
+
+# What a hosted Windows computer has to print with, for a check of printing in
+# the Windows build. This file and tools/ci/look go again with the check itself.
+on:
+  push:
+    branches: [claude/project-thread-wbsso2]
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    name: Look (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools/ci/look
+          persist-credentials: false
+
+      - name: What there is
+        run: |
+          Get-ComputerInfo -Property WindowsProductName, OsVersion | Format-List
+          Get-Service Spooler | Format-List Name, Status, StartType
+          Get-Printer | Format-Table Name, DriverName, PortName, Type -AutoSize
+          Get-PrinterDriver | Format-Table Name, MajorVersion -AutoSize
+          Get-PrinterPort | Format-Table Name, Description -AutoSize
+          Get-WindowsOptionalFeature -Online -FeatureName Printing-PrintToPDFServices-Features | Format-List FeatureName, State
+          Add-Type -AssemblyName System.Drawing
+          "default: " + (New-Object System.Drawing.Printing.PrinterSettings).PrinterName
+          python --version
+
+      - name: The printer, if it is not there
+        run: |
+          if (-not (Get-Printer | Where-Object Name -eq 'Microsoft Print to PDF')) {
+            Start-Service Spooler
+            try { Add-Printer -Name 'Microsoft Print to PDF' -DriverName 'Microsoft Print To PDF' -PortName 'PORTPROMPT:' }
+            catch { "refused: $_"; Enable-WindowsOptionalFeature -Online -NoRestart -FeatureName Printing-PrintToPDFServices-Features }
+            Get-Printer | Format-Table Name, DriverName, PortName
+          } else { 'It is there' }
+
+      - name: The engine
+        run: |
+          $f = "$env:RUNNER_TEMP\binaries.zip"
+          curl.exe -sSL --retry 5 -o $f https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/v0.2.10/OXT-Beyond-0.2.10-win-x86_64-binaries.zip
+          7z e -y "-o$env:RUNNER_TEMP\engine" $f -r standalone-community.exe | Select-Object -Last 3
+          Get-ChildItem "$env:RUNNER_TEMP\engine"
+
+      - name: Dialogs
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: python tools/ci/look/look.py "$env:RUNNER_TEMP\engine\standalone-community.exe" "$env:RUNNER_TEMP\out" dialogs
+
+      - name: Jobs
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        run: python tools/ci/look/look.py "$env:RUNNER_TEMP\engine\standalone-community.exe" "$env:RUNNER_TEMP\out" jobs
