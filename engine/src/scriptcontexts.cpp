@@ -58,8 +58,8 @@ bool MCScriptCaller::IsScript(void)
 }
 
 MCMessageCaller::MCMessageCaller(MCObject *p_target)
-	: m_target(p_target, nullptr, nullptr),
-	  m_ctxt(MCScriptCaller::Get() != nullptr ? *MCScriptCaller::Get() : m_target),
+	: m_target(MCScriptCaller::Get() == nullptr ? new MCExecContext(p_target, nullptr, nullptr) : nullptr),
+	  m_ctxt(m_target ? **m_target : *MCScriptCaller::Get()),
 	  m_caller(m_ctxt)
 {
 }

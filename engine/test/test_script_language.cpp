@@ -252,6 +252,25 @@ TEST_F(script_language, knows_a_caller_for_every_message)
 	delete t_other;
 }
 
+TEST_F(script_language, keeps_what_goes_wrong_for_others_from_the_script)
+{
+	MCExecContext ctxt(m_object, nullptr, nullptr);
+	{
+		MCExecStatOfOthers t_others(ctxt);
+		ctxt.Throw();
+		EXPECT_TRUE(ctxt.HasError());
+	}
+	EXPECT_FALSE(ctxt.HasError());
+
+	// And an error of the script's own is still there afterwards
+	ctxt.Throw();
+	{
+		MCExecStatOfOthers t_others(ctxt);
+		EXPECT_FALSE(ctxt.HasError());
+	}
+	EXPECT_TRUE(ctxt.HasError());
+}
+
 TEST_F(script_language, notes_which_handlers_wait)
 {
 	MCExecContext t_outer(m_object, nullptr, nullptr), t_inner(m_object, nullptr, nullptr);

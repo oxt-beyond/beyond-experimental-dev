@@ -457,11 +457,11 @@ Exec_stat MCEngineHandleLibraryMessage(MCNameRef p_message, MCParameter *p_param
         t_target = MCdefaultstackptr;
     MCMessageCaller t_caller(t_target);
     
-    // OXT-Beyond: a copy, as what goes wrong here is for whoever has sent the
-    // message. The caller may be a script that only waits, and an error that
-    // "try" had caught ended that one
-    MCExecContext ctxt(t_caller.GetContext());
-    ctxt.SetExecStat(ES_NORMAL);
+    // OXT-Beyond: what goes wrong here is for whoever has sent the message. The
+    // caller may be a script that only waits, and an error that "try" had caught
+    // ended that one
+    MCExecContext& ctxt = t_caller.GetContext();
+    MCExecStatOfOthers t_stat_of_others(ctxt);
     
     MCTypeInfoRef t_signature;
     MCScriptQueryHandlerSignatureOfModule(t_ext -> module, p_message, t_signature);

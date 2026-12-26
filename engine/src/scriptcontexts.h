@@ -141,9 +141,34 @@ private:
 	MCMessageCaller(const MCMessageCaller&);
 	MCMessageCaller& operator = (const MCMessageCaller&);
 
-	MCExecContext m_target;
+	// The object's, made only when no script has called
+	MCAutoPointer<MCExecContext> m_target;
 	MCExecContext& m_ctxt;
 	MCScriptCaller m_caller;
+};
+
+// While there is one of these, what goes wrong with ctxt is no error of the script that has
+// it: that one may only wait, or has a "try" that has seen to it
+class MCExecStatOfOthers
+{
+public:
+	explicit MCExecStatOfOthers(MCExecContext& ctxt)
+		: m_ctxt(ctxt), m_stat(ctxt.GetExecStat())
+	{
+		m_ctxt.SetExecStat(ES_NORMAL);
+	}
+
+	~MCExecStatOfOthers(void)
+	{
+		m_ctxt.SetExecStat(m_stat);
+	}
+
+private:
+	MCExecStatOfOthers(const MCExecStatOfOthers&);
+	MCExecStatOfOthers& operator = (const MCExecStatOfOthers&);
+
+	MCExecContext& m_ctxt;
+	Exec_stat m_stat;
 };
 
 ////////////////////////////////////////////////////////////////////////////////
