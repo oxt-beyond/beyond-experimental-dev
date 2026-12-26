@@ -1,2 +1,2 @@
-- Windows: an app that can't start says why in a message. When a setting of Windows changed while it was open (dark mode, the size of text, a screen), the app ended at once and the message was gone. Now it stays until it is closed (oxt-beyond/beyond-experimental-dev#NNN)
-- CI: the dark switch check also starts the engine without a stack, and sends it Windows' notice while its message is open (`tools/ci/dark_switch_check.py`) (oxt-beyond/beyond-experimental-dev#NNN)
+- Windows: an app that can't start says why in a message. When a setting of Windows changed while it was open (dark mode, the size of text, a screen), the app ended at once and the message was gone. Now it stays until it is closed (oxt-beyond/beyond-experimental-dev#28)
+- CI: the dark switch check also starts the engine without a stack, and sends it Windows' notice while its message is open (`tools/ci/dark_switch_check.py`) (oxt-beyond/beyond-experimental-dev#28)
