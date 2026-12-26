@@ -237,6 +237,40 @@ static hb_font_t *MCHarfbuzzCompatFontCreate(FT_Face p_face)
 
 ////////////////////////////////////////////////////////////////////////////////
 //
+//  The size that text is shaped at
+//
+
+// Sets the face to a size, in pixels, and says what the widths that FreeType
+// gives then have to be multiplied by.
+//
+// That is 1 but for a font of pictures, as the one of the emoji on Android is.
+// It has them in one size or a few, and FreeType sets it to no other. That was
+// taken for the end of the text: from its first emoji on, nothing of it was
+// drawn, measured or printed. The widths are taken at the smallest size that is
+// large enough, which is where Skia takes the pictures from.
+static bool MCHarfbuzzCompatSetSize(FT_Face p_face, unsigned int p_size, double *r_scale)
+{
+	*r_scale = 1.0;
+	if (FT_IS_SCALABLE(p_face) || p_face->num_fixed_sizes == 0)
+		return FT_Set_Char_Size(p_face, (FT_F26Dot6)p_size * 64, 0, 0, 0) == 0;
+
+	const FT_Bitmap_Size *t_sizes = p_face->available_sizes;
+	const FT_Pos t_wanted = (FT_Pos)p_size * 64;
+	int t_best = 0;
+	for (int i = 1; i < p_face->num_fixed_sizes; i++)
+		if (t_sizes[t_best].y_ppem < t_wanted ? t_sizes[i].y_ppem > t_sizes[t_best].y_ppem :
+				t_sizes[i].y_ppem >= t_wanted && t_sizes[i].y_ppem < t_sizes[t_best].y_ppem)
+			t_best = i;
+
+	if (t_sizes[t_best].x_ppem <= 0 || FT_Select_Size(p_face, t_best) != 0)
+		return false;
+
+	*r_scale = (double)t_wanted / t_sizes[t_best].x_ppem;
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+//
 //  The text, as 0.9.28 took it
 //
 

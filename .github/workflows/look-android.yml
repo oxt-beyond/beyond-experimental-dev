@@ -354,7 +354,7 @@ jobs:
         run: |
           for engine in 9.6.3 beyond; do
             filter=()
-            [ "$engine" = 9.6.3 ] && filter=(--filter "core/graphics/label-direction|core/printing/|hypercard-scripts")
+            [ "$engine" = 9.6.3 ] && filter=(--filter "core/graphics/label-direction|core/graphics/text-behind-emoji|core/printing/|hypercard-scripts")
             python3 tools/ci/android_tests.py prepare --work "$WORK/tests-$engine" --ide "$IDE" "${filter[@]}"
             flag=()
             [ "$engine" = beyond ] && flag=(--android-engine beyond)
@@ -396,5 +396,6 @@ jobs:
             grep -h "PDF-\|PIC-" "$WORK/tests-$engine/android-tests-$engine.log" || true
             echo "FAILURES $engine"
             grep -h -v "PDF-DATA\|PIC-" "$WORK/tests-$engine/android-tests-$engine.log" \
-              | awk '/^### /{p = /FAIL/ && /printing|hypercard-scripts|label-direction/} p' | cut -c1-600 | head -700 || true
+              | awk '/^### /{p = /FAIL/ && /printing|hypercard-scripts|label-direction|text-behind-emoji/} p' | cut -c1-600 | head -700 || true
           done
+          "$SDK/platform-tools/adb" -s emulator-5554 shell 'ls -la /system/fonts | grep -i emoji; grep -n -i -B2 -A2 emoji /system/etc/fonts.xml' || true

@@ -44,6 +44,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "foundation-unicode.h"
 #include <unicode/uscript.h>
 
+#include <math.h>
+
 #define HB_SCALE_FACTOR 64
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -200,6 +202,8 @@ struct MCHarfbuzzSkiaFace
 	FT_Face ft_face;
 	FT_Size ft_size;
 	FT_Size ft_old_size;
+	// OXT-Beyond: what its widths are multiplied by while it is locked (MCHarfbuzzCompatSetSize)
+	double scale;
 	bool locked;
 };
 
@@ -253,6 +257,7 @@ MCHarfbuzzSkiaFace *MCHarfbuzzGetFaceForSkiaTypeface(SkTypeface *p_typeface)
 		t_hb_sk_face->ft_face = t_ft_face;
 		t_hb_sk_face->ft_size = t_ft_size;
 		t_hb_sk_face->sk_typeface = p_typeface;
+		t_hb_sk_face->scale = 1.0;
 		t_hb_sk_face->locked = false;
 
 		p_typeface -> ref();
@@ -284,7 +289,7 @@ bool MCHarfbuzzLockFont(MCHarfbuzzSkiaFace *p_face, uint16_t p_size, hb_font_t *
 	if (t_success)
 		t_success = FT_Err_Ok == FT_Activate_Size(p_face->ft_size);
 	if (t_success)
-		t_success = FT_Err_Ok == FT_Set_Char_Size(p_face->ft_face, p_size * HB_SCALE_FACTOR, 0, 0, 0);
+		t_success = MCHarfbuzzCompatSetSize(p_face->ft_face, p_size, &p_face->scale);
 
 	if (t_success)
 	{
@@ -427,6 +432,16 @@ static bool MCHarfbuzzShape(const unichar_t* p_text, uindex_t p_char_count, bool
 		glyph_count = hb_buffer_get_length(buffer);
 		glyph_info = hb_buffer_get_glyph_infos(buffer, 0);
 		glyph_pos = hb_buffer_get_glyph_positions(buffer, 0);
+
+		// OXT-Beyond: the font of the emoji has pictures of one size only
+		if (t_hb_sk_face->scale != 1.0)
+			for (uindex_t i = 0; i < glyph_count; i++)
+			{
+				glyph_pos[i].x_advance = lround(glyph_pos[i].x_advance * t_hb_sk_face->scale);
+				glyph_pos[i].y_advance = lround(glyph_pos[i].y_advance * t_hb_sk_face->scale);
+				glyph_pos[i].x_offset = lround(glyph_pos[i].x_offset * t_hb_sk_face->scale);
+				glyph_pos[i].y_offset = lround(glyph_pos[i].y_offset * t_hb_sk_face->scale);
+			}
 	}
 	
 	if (t_hb_sk_face != nil && t_hb_font != nil)
