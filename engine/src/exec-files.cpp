@@ -31,15 +31,10 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "globals.h"
 #include "startup.h"
 #include "processtable.h"
-#if defined(_MACOSX) /* OXT-TOM: macOS */
 #include "osspec.h"
-
-#ifdef _MACOSX
+#if defined(_MACOSX)
 #include "macicon.h"
 #endif
-#else /* OXT-TOM: Windows */
-#include "osspec.h"
-#endif /* OXT-TOM */
 
 #include "securemode.h"
 #include "exec.h"
