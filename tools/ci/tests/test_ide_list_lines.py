@@ -155,8 +155,8 @@ class TheTour(unittest.TestCase):
         self.assertLess(smallest.index('tourSelectedLineMiddle(kHub'), smallest.index('tourIdxLastLine kHub'))
         # the Tools palette, over the sidebar on a screen 1024 wide, away
         # for the whole of the smallest window and back after, error or not
-        self.assertLess(smallest.index('hide stack "revTools"'), smallest.index('repeat for each item tPlace'))
-        self.assertIn('catch tError\n   end try\n   if tToolsHidden is true then tourToolsBack', places)
+        self.assertLess(smallest.index('tourToolsAway'), smallest.index('repeat for each item tPlace'))
+        self.assertIn('catch tError\n   end try\n   tourToolsBack\n   tourHubClose\n', places)
 
     def test_the_tour_measures_release_notes(self):
         notes = handler(self.tour, 'tour_release_notes')

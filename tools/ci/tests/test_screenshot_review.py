@@ -849,7 +849,10 @@ class TheCardsOwnColour(unittest.TestCase):
 
 class TheToolsPalette(unittest.TestCase):
     """A check that reads a window's pixels off the screen reads that
-    window's, not the Tools palette's over it."""
+    window's, not the Tools palette's over it. The palette is moved off the
+    screen for it: hidden, it came back as soon as a window of the IDE got
+    the keyboard, and on GitHub's Windows machine the check of Home's index
+    read the palette's icons, and passed or failed by where they were."""
 
     def test_aside_and_back(self):
         tour = read(TOUR)
@@ -859,14 +862,43 @@ class TheToolsPalette(unittest.TestCase):
                       aside)
         self.assertIn('if item 1 of pRect < item 3 of tTools and item 3 of pRect > item 1 of tTools', aside)
         self.assertIn('and item 2 of pRect < item 4 of tTools and item 4 of pRect > item 2 of tTools then', aside)
-        self.assertLess(aside.index('hide stack "revTools"'), aside.index('return true'))
+        self.assertLess(aside.index('tourToolsAway'), aside.index('return true'))
+        # and the screen shows it: at most two seconds, as a palette behind
+        # the window changes nothing there
+        self.assertLess(aside.index('export snapshot from rect tOver to tWith as PNG'), aside.index('tourToolsAway'))
+        self.assertLess(aside.index('tourToolsAway'), aside.index('repeat while the milliseconds - tStart < 2000'))
+
+    def test_the_ide_shows_a_hidden_palette_again(self):
+        # what makes hiding it of no use, in the menu bar's script
+        bar = read(('ide', 'Toolset', 'palettes', 'menubar', 'revmenubar.livecodescript'))
+        self.assertRegex(bar, r'constant kMbRestoredStacks = "[^"]*\brevTools\b')
+        self.assertIn('mbMakeStackVisible tStack', handler(bar, 'on', 'mbFixUpRestoreState'))
+        # so no step hides it
+        hides = [line for line in read(TOUR).splitlines()
+                 if re.match(r'\s*(hide stack "revTools"|set the visible of stack "revTools" to false)', line)]
+        self.assertEqual(hides, [])
+
+    def test_right_of_every_screen_and_back_in_its_place(self):
+        tour = read(TOUR)
+        away = handler(tour, 'command', 'tourToolsAway')
         back = handler(tour, 'command', 'tourToolsBack')
-        self.assertIn('show stack "revTools"', back)
+        self.assertIn('repeat for each line tScreen in the screenRects', away)
+        self.assertIn('set the topLeft of stack "revTools" to tRight + 40, item 2 of sToolsPlace', away)
+        # away twice, its place is still the one it had at first
+        self.assertIn('if sToolsPlace is empty then put the topLeft of stack "revTools" into sToolsPlace', away)
+        self.assertIn('set the topLeft of stack "revTools" to sToolsPlace', back)
+        self.assertIn('put empty into sToolsPlace', back)
+        # with messages locked: moveStack keeps a palette's place in the
+        # preferences (revpalettebehavior)
+        for body in (away, back):
+            self.assertLess(body.index('lock messages'), body.index('set the topLeft of stack "revTools"'))
+            self.assertLess(body.index('set the topLeft of stack "revTools"'),
+                            body.index('set the lockMessages to tLocked'))
 
     def test_the_selected_line(self):
         body = handler(read(TOUR), 'function', 'tourSelectedLineInk')
-        # hidden just before the snapshot, shown again just after, even
-        # when the snapshot throws
+        # away just before the snapshot, back just after, even when the
+        # snapshot throws
         self.assertLess(body.index('put tourToolsAside(tRect) into tAside'),
                         body.index('export snapshot from rect tRect to tData as PNG'))
         self.assertLess(body.index('export snapshot from rect tRect to tData as PNG'),

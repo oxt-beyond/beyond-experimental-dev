@@ -12435,7 +12435,7 @@ end tour_home_ways_in
 -- whole as a switch of light and dark draws it, and fits the smallest
 -- window. Closed, Home leaves nothing waiting, and opens again afresh.
 on tour_home_places
-   local tPlace, tCounts, tCount, tPass, tError, tRect, tWant, tPending, tToolsHidden
+   local tPlace, tCounts, tCount, tPass, tError, tRect, tWant, tPending
    if tourHubFile() is empty then
       tourRecord "INFO home-places: this IDE has no Home window"
       exit tour_home_places
@@ -12496,21 +12496,12 @@ on tour_home_places
       -- shown again for each place's picture of its selected line, on
       -- macOS it was still on the screen for the third place's, the
       -- Guides, and its pixels read as text 4 points high, CI on #668)
-      if there is a stack "revTools" and the mode of stack "revTools" is not 0 and the visible of stack "revTools" then
-         hide stack "revTools"
-         put true into tToolsHidden
-         tourWait 800
-      end if
+      tourToolsAway
+      tourWait 800
       repeat for each item tPlace in "home,academy,howto,guides,examples"
          dispatch "lkAction" to stack kHub with "hub" && tPlace
          if tourHubWait(tPlace, 8000) is not tPlace then throw "Home did not go to" && tPlace && "(smallest)"
          tourWait 700
-         -- (on Windows the palette showed again at the Academy)
-         if tToolsHidden is true and the visible of stack "revTools" then
-            tourRecord "INFO home-places: the Tools palette shows again at" && tPlace && "(smallest)"
-            hide stack "revTools"
-            tourWait 800
-         end if
          tourHubFits tPlace
          -- the place's index, longer than the smallest window shows: the
          -- line selected has its words in the middle of the hilite, and
@@ -12533,7 +12524,7 @@ on tour_home_places
       tourWait 500
    catch tError
    end try
-   if tToolsHidden is true then tourToolsBack
+   tourToolsBack
    tourHubClose
    if tError is not empty then throw tError
    -- closed: nothing left waiting for it, and nothing in front
@@ -14400,17 +14391,13 @@ end tourClearOfTools
 -- covers its sidebar. A check that reads the screen's pixels of a window
 -- would read the palette's: the Academy's selected index line read
 -- 88,88,88, the palette's grey, on the Mac's dark appearance (the rc.6.12
--- release pull request, 1 November 2026). tourToolsAside hides the palette
--- while such a check takes its snapshot, when the palette is over pRect
--- (global), and returns true if it did; tourToolsBack shows it again. The
+-- release pull request, 1 November 2026). tourToolsAside puts the palette
+-- away while such a check takes its snapshot, when the palette is over pRect
+-- (global), and returns true if it did; tourToolsBack brings it back. The
 -- snapshots a person looks through are taken as they are, palette and all.
--- A window that is hidden can stay on the screen for a while: on GitHub's
--- Windows machine, with Home's lights moving, the palette was still there
--- 300 ms later, and the check of Home's index read the palette's icons,
--- and passed or failed by where they were. So this waits, at most three
--- seconds, until the screen shows something else where the palette was,
--- and the same twice (a palette that is behind the window, as one can be
--- with no window manager, changes nothing there)
+-- It waits, at most two seconds, until the screen shows something else
+-- where the palette was, and the same twice (a palette that is behind the
+-- window, as one can be with no window manager, changes nothing there)
 function tourToolsAside pRect
    local tTools, tOver, tWith, tNow, tLast, tStart, tHow
    if there is not a stack "revTools" then return false
@@ -14422,11 +14409,11 @@ function tourToolsAside pRect
             min(item 3 of pRect, item 3 of tTools), min(item 4 of pRect, item 4 of tTools) into tOver
       set the caseSensitive to true
       export snapshot from rect tOver to tWith as PNG
-      hide stack "revTools"
+      tourToolsAway
       put the milliseconds into tStart
       put "the screen did not change there in" into tHow
       tourWait 200
-      repeat while the milliseconds - tStart < 3000
+      repeat while the milliseconds - tStart < 2000
          export snapshot from rect tOver to tNow as PNG
          if tNow is not tWith then
             put "gone after" into tHow
@@ -14435,15 +14422,47 @@ function tourToolsAside pRect
          put tNow into tLast
          tourWait 100
       end repeat
-      tourRecord "INFO the Tools palette (" & tTools & ") is over" && pRect & ": hidden while the pixels are read," && \
+      tourRecord "INFO the Tools palette (" & tTools & ") is over" && pRect & ": away while the pixels are read," && \
             tHow && the milliseconds - tStart && "ms"
       return true
    end if
    return false
 end tourToolsAside
 
+-- The Tools palette's place, while tourToolsAway has it away
+local sToolsPlace
+
+-- Moves the Tools palette off the screen. Hidden, it came back at once:
+-- whenever a window of the IDE gets the keyboard, the menu bar shows the
+-- IDE's palettes again (mbFixUpRestoreState), and where the palette had
+-- the keyboard, hiding it hands that to another window. On GitHub's Windows
+-- machine it was on the screen again in every picture of Home's index, and
+-- the check read the palette's icons, and passed or failed by where they
+-- were. With messages locked, the IDE does not keep the new place in its
+-- preferences
+command tourToolsAway
+   local tRight, tScreen, tLocked
+   if there is not a stack "revTools" then exit tourToolsAway
+   if the mode of stack "revTools" is 0 or not the visible of stack "revTools" then exit tourToolsAway
+   if sToolsPlace is empty then put the topLeft of stack "revTools" into sToolsPlace
+   put item 3 of the screenRect into tRight
+   repeat for each line tScreen in the screenRects
+      put max(tRight, item 3 of tScreen) into tRight
+   end repeat
+   put the lockMessages into tLocked
+   lock messages
+   set the topLeft of stack "revTools" to tRight + 40, item 2 of sToolsPlace
+   set the lockMessages to tLocked
+end tourToolsAway
+
 command tourToolsBack
-   if there is a stack "revTools" and the mode of stack "revTools" is not 0 then show stack "revTools"
+   local tLocked
+   if sToolsPlace is empty then exit tourToolsBack
+   put the lockMessages into tLocked
+   lock messages
+   if there is a stack "revTools" then set the topLeft of stack "revTools" to sToolsPlace
+   set the lockMessages to tLocked
+   put empty into sToolsPlace
 end tourToolsBack
 
 -- Snapshot of the screen around pObject (of the stack pStack), big enough
