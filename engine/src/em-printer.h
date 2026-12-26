@@ -27,7 +27,7 @@ MCPrinter *MCEmscriptenPrinterCreate(void);
 /* The printer that open printing to pdf uses: it writes the pages to
  * <p_filename> as a PDF, whose document information has the entries of
  * <p_options>, with the page settings of the printer it replaces
- * (MCprinter) */
+ * (MCPrintingGetPrinter) */
 bool MCEmscriptenPDFPrinterCreate(MCStringRef p_filename, MCArrayRef p_options, MCPrinter *&r_printer);
 
 #endif /* ! __MC_EMSCRIPTEN_PRINTER_H__ */

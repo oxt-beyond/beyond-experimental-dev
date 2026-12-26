@@ -691,20 +691,40 @@ class OnMacOS(unittest.TestCase):
         return [line for line in lines if line]
 
     def test_an_emoji_is_a_picture_in_its_colours(self):
-        """On the pixels that it touches, 300 to the inch."""
-        (emoji, wanted), = [(letter, wanted) for letter, wanted in self.pairs() if ord(wanted['character']) > 0xffff]
-        shown = self.report('emoji', [(emoji, wanted, 'is %s' % emoji)])
-        picture, = emoji['marks']
-        self.assertEqual(('picture', 3), (picture.kind, picture['pixels'].depth), shown)
-        colours, size = picture['pixels'].data, picture['pixels'].size
-        self.assertTrue(any(colours[at] != colours[at + 1] for at in range(0, len(colours), 3)), 'the emoji is grey')
-        # (the box of its size is what the screen has it in, and cairo asks for
-        # the other one)
-        for (left, bottom, width, height), near in ((wanted['box'], 2.5), (wanted['small box'], 0.5)):
+        """As large as on the screen, which depends on the size of the text, on
+        the pixels that it touches, 300 to the inch."""
+        emoji = [(letter, wanted) for letter, wanted in self.pairs() if ord(wanted['character']) > 0xffff]
+        self.assertEqual([32, 12], [wanted['size'] for _, wanted in emoji])
+        for letter, wanted in emoji:
+            shown = self.report('emoji', [(letter, wanted, 'is %s, on the screen in %s (%s with the font of one point)' % (
+                letter['marks'], wanted['box'], wanted['small box']))])
+            picture, = letter['marks']
+            pixels = picture['pixels']
+            self.assertEqual(('picture', 3), (picture.kind, pixels.depth), shown)
+            colours, (across, down) = pixels.data, pixels.size
+            self.assertTrue(any(colours[at] != colours[at + 1] for at in range(0, len(colours), 3)),
+                            'the emoji is grey')
+            left, bottom, width, height = wanted['box']
             for is_at, should in zip(picture.around, (left, bottom, left + width, bottom + height)):
-                self.assertAlmostEqual(should, is_at, delta=near, msg=(picture.around, wanted, shown))
-        for pixels, points in zip(size, (width, height)):
-            self.assertAlmostEqual(300 / 72, pixels / points, delta=0.3, msg=(size, shown))
+                self.assertAlmostEqual(should, is_at, delta=0.3, msg=(picture.around, shown))
+            for count, points in ((across, width), (down, height)):
+                self.assertAlmostEqual(300 / 72, count / points, delta=0.3, msg=(pixels.size, shown))
+            # (it fills that box: what shows of it begins within a tenth of each side)
+            shows = [(x, y) for y in range(down) for x in range(across) if self.shows(pixels.through, x, y)]
+            self.assertTrue(shows, shown)
+            for count, places in ((across, [x for x, _ in shows]), (down, [y for _, y in shows])):
+                self.assertTrue(min(places) < count / 10 and max(places) >= count * 9 / 10,
+                                (min(places), max(places), count, shown))
+
+    @staticmethod
+    def shows(through, x, y):
+        """Whether half or more of a pixel shows. (All do where nothing is said
+        of it, and where none shows in part, eight share a byte.)"""
+        if through is None:
+            return True
+        if through.depth:
+            return through.data[y * through.size[0] + x] > 127
+        return through.data[y * ((through.size[0] + 7) // 8) + x // 8] >> 7 - x % 8 & 1
 
 
 @unittest.skipUnless(CAN_BUILD, WHY_NOT)

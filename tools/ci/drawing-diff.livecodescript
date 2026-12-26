@@ -29,6 +29,15 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 --   log.txt       INFO and ERROR lines, and DONE with the count of cases
 --                 and that of PDFs when every one was made
 --
+-- With the name of a Windows printer that prints into files in
+-- $OXT_DRAWING_PRINTER, it prints the cards of the cases with that instead,
+-- a page each, and makes nothing else of them (drawing_diff_printer.py). It
+-- does so once, for the kind of page that $OXT_DRAWING_PRINTED names:
+--
+--   printed.pdf         the cards
+--   printed-ideal.pdf   the same, with the stack's formatForPrinting set
+--   log.txt             PAGE, the page's number and the case, and DONE
+--
 -- The Python script compares two such folders. This script decides
 -- nothing: it must only make the same cases in the same order whatever
 -- engine runs it, so it uses nothing that came after LiveCode 9.6.3.
@@ -48,6 +57,9 @@ constant kCardHeight = 300
 constant kFieldWidth = 300
 
 local sCases, sPrinted
+
+-- How many pages the printer has, or empty when the cards go to none
+local sPages
 
 -- The cases are made twice where the engine prints PDFs: first each one is
 -- measured and drawn, and when that is done with all of them each is made
@@ -106,6 +118,9 @@ command logLine pText
 end logLine
 
 command metric pCase, pName, pValue
+   if sPages is not empty then
+      exit metric
+   end if
    -- (the second time all is measured already, but for what only a PDF has)
    if sPrinting and pName is not "printed" and not (pCase begins with "pdf-") then
       exit metric
@@ -213,6 +228,18 @@ end clearTheResult
 -- the card on Android, where the stack is the screen's size
 command snapshotCase pCase
    local tFile, tPicture
+   if sPages is not empty then
+      add 1 to sPages
+      if sPages > 1 then
+         print break
+      end if
+      print this card
+      if the result is not empty then
+         throw "no page of" && pCase && "is printed:" && the result
+      end if
+      logLine "PAGE" && sPages && pCase
+      exit snapshotCase
+   end if
    if sPrinting then
       openPDF pCase
       print this card
@@ -481,14 +508,6 @@ command textCase pCase, pSample, pFont, pSize, pStyle, pAlign, pFixedHeight, pBo
       end if
    end if
    themedAreas pCase, tThemed
-   -- (On Windows a line is wider in a PDF than on the screen, where it was
-   -- broken, and its last letter can stand outside of the field. Whether the
-   -- PDF still has it is not a thing to compare either: up to release 0.2.10,
-   -- a line with accents is one piece at one time and two at another, and a
-   -- piece of which nothing shows is left out. So the lines end further in)
-   if sPrinting then
-      set the rightMargin of field "f" to 60
-   end if
    snapshotCase pCase
 end textCase
 
@@ -530,6 +549,10 @@ command textCases
    textCase "text-latin-arimo-fixed20", "latin", "Arimo", 12, "plain", "left", 20
    textCase "text-mixed-droid-right", "mixed", "Droid Sans Combined", 12, "plain", "right", empty
    textCase "text-hebrew-arimo-right", "hebrew", "Arimo", 14, "plain", "right", empty
+   -- The machine's own font bold, and large. Such a font can be many in one
+   -- file (macOS' is), of which these are two others.
+   textCase "text-latin-default-bold", "latin", empty, 12, "bold", "left", empty
+   textCase "text-latin-default-36", "latin", empty, 36, "plain", "left", empty
 end textCases
 
 -- Text whose runs have styles of their own, from htmlText, and a list
@@ -932,6 +955,30 @@ command allCases
    controlCases
 end allCases
 
+-- Prints the cases with $OXT_DRAWING_PRINTER, into a file. (Never with another
+-- printer: the machine may have a real one.)
+command printCases
+   local tFile
+   put "file:" & outFolder() & "/" & $OXT_DRAWING_PRINTED & ".pdf" into tFile
+   set the formatForPrinting of this stack to ($OXT_DRAWING_PRINTED is "printed-ideal")
+   set the printerName to $OXT_DRAWING_PRINTER
+   set the printerOutput to tFile
+   if the printerName is not $OXT_DRAWING_PRINTER or the printerOutput is not tFile then
+      throw "the printer is" && the printerName & ", and its output" && the printerOutput
+   end if
+   set the printTitle to $OXT_DRAWING_PRINTED
+   open printing
+   if the result is not empty then
+      throw "the cards cannot be printed:" && the result
+   end if
+   put 0 into sPages
+   allCases
+   close printing
+   if the result is not empty then
+      throw "the cards are not printed:" && the result
+   end if
+end printCases
+
 on runCases
    put 0 into sCases
    put 0 into sPrinted
@@ -944,11 +991,20 @@ on runCases
       set the backgroundColor of this stack to "235,235,235"
       loadFonts
       put false into sPrinting
-      allCases
-      if canPrint() then
-         put true into sPrinting
+      if $OXT_DRAWING_PRINTER is not empty and not onTheWeb() then
+         printCases
+      else
          allCases
-         pdfCases
+         if canPrint() then
+            -- The library that prints is beside the engine or, on macOS, where
+            -- the engine is in an app, where the Python script found it
+            if $OXT_DRAWING_PDF_LIBRARY is not empty then
+               set the revLibraryMapping["revpdfprinter"] to $OXT_DRAWING_PDF_LIBRARY
+            end if
+            put true into sPrinting
+            allCases
+            pdfCases
+         end if
       end if
       logLine "DONE" && sCases && sPrinted
    catch tError

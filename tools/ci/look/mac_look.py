@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""The changed printing on a hosted Mac, the fifth look (temporary).
+"""The changed printing on a hosted Mac, the sixth look (temporary).
 
   python3 tools/ci/look/mac_look.py seen OUT            what a run of the check has written
   python3 tools/ci/look/mac_look.py released ENGINE OUT the check with the released engine
-  python3 tools/ci/look/mac_look.py more OUT NEW OLD    more tries
+  python3 tools/ci/look/mac_look.py refused OUT NEW OLD settings that were saved without a printer
 """
 import base64
 import glob
@@ -350,85 +350,66 @@ def answer(printer):
     return 'reset printing; set the printerName to "%s"; answer printer' % printer
 
 
-def more(out, new, old):
+def refused(out, new, old):
+    """Settings that an engine saved while there was no printer: which engine takes them, and which
+    call of the system does not."""
     global OUT
     OUT = out
     os.makedirs(out)
+    program = os.path.join(out, 'refused')
+    sh(['clang', '-Wall', '-framework', 'ApplicationServices', os.path.join(HERE, 'refused.c'), '-o', program])
+    paths = {}
+
+    def save(name, engine, sets):
+        folder = run('saved-' + name, ['SAY|saved|%ssaveSettingsAs "%s"' % (sets, name)], engine)
+        paths[name] = os.path.join(folder, name + '.settings')
+        settings(paths[name])
+        with open(paths[name], 'rb') as f:
+            parts = print_check.settings_parts(f.read())
+        for part in (b'OSXS', b'OSXP'):
+            with open(paths[name] + '.' + part.decode(), 'wb') as f:
+                f.write(parts.get(part, b''))
+
+    def calls(name):
+        sh([program] + [paths[name] + '.' + part for part in ('OSXS', 'OSXP')])
+
+    title('saved without a printer')
+    for name, engine in (('old', old), ('new', new)):
+        save(name, engine, '')
+        calls(name)
+        with open(paths[name] + '.OSXP', encoding='utf-8', errors='replace') as f:
+            log(f.read())
+        with open(paths[name] + '.OSXS', encoding='utf-8', errors='replace') as f:
+            log(f.read())
     try:
         mac_print_check.add_printers()
-        title('settings of one engine in the other')
-        setup = ('reset printing; set the printerName to "%s"; set the printCopies to 3; set the printPaperSize to 595,842; '
-                 'set the printPaperOrientation to "landscape"; set the printDuplex to "long edge"; set the printColors to false; '
-                 'set the printRanges to "2-3"; set the printMargins to 40,50,60,70; saveSettingsAs "%s"')
-        paths = {}
-        for name, engine in (('old', old), ('new', new)):
-            folder = run('saved-' + name, ['SAY|saved|' + setup % (ONE, name)], engine)
-            paths[name] = os.path.join(folder, name + '.settings')
-            settings(paths[name])
-        read = 'reset printing; set the printerSettings to URL "binfile:%s"'
-        for name, engine, other in (('new-reads-old', new, 'old'), ('new-reads-new', new, 'new'), ('old-reads-new', old, 'new'),
-                                    ('old-reads-old', old, 'old')):
-            run(name, ['SAY|read|' + read % paths[other]], engine)
-
-        title('colours off, and on again, in one run')
-        for name, engine in (('new', new), ('old', old)):
-            run('colours-' + name, [
-                'JOB|%s off|reset printing; set the printerName to "%s"; set the printColors to false|printCards 1, 1' % (name, TWO),
-                'JOB|%s on|set the printColors to true|printCards 1, 1' % name,
-                'JOB|%s landscape|set the printPaperOrientation to "landscape"; set the printPaperSize to 842,1191|printCards 1, 1' % name],
-                engine)
-        told(os.path.join(out, 'told-1'))
-        sh('sudo cancel -a -x OXT_Two')
-
-        title('Print in Color, switched off and on in the dialog')
-        run('switch', ['DIALOG|off|' + answer(ONE), 'DIALOG|on again|answer printer', 'DIALOG|off once more|answer printer',
-                       'JOB|after it|get empty|printCards 1, 1'],
-            new, 90, [do((471, 287), RETURN), do((471, 287), RETURN), do((471, 287), RETURN)])
-
-        title('printers of the network')
-        servers = []
-        for number, (queue, name, speed) in enumerate((('OXT_Grey', GREY, '10,0'), ('OXT_Colour', COLOUR, '10,10'))):
-            folder = os.path.join(out, queue)
-            os.makedirs(folder)
-            servers.append(subprocess.Popen(
-                ['ippeveprinter', '-v', '-k', '-d', folder, '-f', 'application/pdf', '-2', '-s', speed, '-p', str(8631 + number), '-r', 'off', name],
-                stdout=open(os.path.join(out, queue + '.txt'), 'wb'), stderr=subprocess.STDOUT))
-        time.sleep(3)
-        for number, queue in enumerate(('OXT_Grey', 'OXT_Colour')):
-            sh(['sudo', 'lpadmin', '-p', queue, '-D', (GREY, COLOUR)[number], '-E', '-v', 'ipp://localhost:%d/ipp/print' % (8631 + number),
-                '-m', 'everywhere'])
-            sh('lpoptions -p %s -l' % queue)
-        for name, printer in (('grey', GREY), ('colour', COLOUR)):
-            run('network-' + name, [
-                'DIALOG|plain|' + answer(printer),
-                'DIALOG|colours off|reset printing; set the printerName to "%s"; set the printColors to false; answer printer' % printer,
-                'JOB|%s without colours|get empty|printCards 1, 1' % name,
-                'JOB|%s with colours|set the printColors to true|printCards 1, 1' % name], new, 90, [do(RETURN), do(RETURN)])
-        time.sleep(6)
-        for queue in ('OXT_Grey', 'OXT_Colour'):
-            sh('ls -l "%s"' % os.path.join(out, queue))
-            sh('grep -E -i "color|job-name|create-job|print-job" "%s" | sort | uniq -c | head -40' % os.path.join(out, queue + '.txt'))
-        for server in servers:
-            server.terminate()
-        for queue in ('OXT_Grey', 'OXT_Colour'):
-            sh(['sudo', 'lpadmin', '-x', queue])
-
-        title('preview')
-        for name, engine in (('old', old), ('new', new)):
-            run('preview-' + name, ['JOB|%s preview|reset printing; set the printerName to "%s"; set the printerOutput to "preview"|'
-                                    'printCards 1, 2' % (name, ONE),
-                                    'JOB|%s preview without a page|reset printing; set the printerName to "%s"; '
-                                    'set the printerOutput to "preview"|get empty' % (name, ONE)], engine)
-            time.sleep(6)
-            log(osascript('tell application "System Events" to return name of windows of (application processes whose name is "Preview")'))
-            screen('preview-' + name)
-            sh('killall Preview')
-            time.sleep(1)
+        title('saved with a printer')
+        save('old-with', old, '')
+        save('new-with', new, '')
+        title('what the system says of them')
+        for name in paths:
+            log('--- ' + name)
+            calls(name)
+        title('what the engines do with them')
+        read = 'reset printing; set the printerName to "%s"; set the printerSettings to URL "binfile:%s"'
+        for name in paths:
+            for reader, engine in (('old', old), ('new', new)):
+                run('%s-reads-%s' % (reader, name), ['SAY|read|' + read % (ONE, paths[name])], engine)
     finally:
         mac_print_check.remove_printers()
+
+
+def pictures(out):
+    """The dialogs of a run of the check, and what is on its first pages."""
+    global OUT
+    OUT = out
+    for name in sorted(glob.glob(os.path.join(out, 'printed', '*.pdf')))[:4]:
+        small = name[:-4] + '.png'
+        sh(['sips', '-s', 'format', 'png', '-Z', '700', name, '--out', small], 20, True)
+        picture(small)
 
 
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
     what, args = sys.argv[1], [os.path.abspath(x) for x in sys.argv[2:]]
-    sys.exit({'seen': seen, 'released': released, 'more': more}[what](*args) or 0)
+    sys.exit({'seen': seen, 'released': released, 'refused': refused, 'pictures': pictures}[what](*args) or 0)

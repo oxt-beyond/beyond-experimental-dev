@@ -25,9 +25,10 @@ them.
 
 It is for a machine of the builds: the Mac must have no printer, sudo must need no
 password, and the language must be English. First the engine prints without a printer.
-Then there are two for as long as the check runs, which lead nowhere. ONE is for the
-files and the dialogs. TWO, the default printer, is stopped and keeps what it is given,
-and so the check sees what a printer would get.
+Then there are two for as long as the check runs, which lead nowhere. (They are added
+while an engine runs, whose script then first needs a printer: it finds the default
+one.) ONE is for the files and the dialogs. TWO, the default printer, is stopped and
+keeps what it is given, and so the check sees what a printer would get.
 
   * jobs_into_files (print_check.py), which windows_print_check.py has too: which cards
     are on the pages, in what order and where; the paper and its direction; some of the
@@ -56,8 +57,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from print_check import (  # noqa: E402
-    A4, ALL, TITLE, check, into_file, job, jobs_into_files, judge_job, judge_pages, judge_steps, line_of, log,
-    run_script, said_of_job, saved_settings, settings_parts)
+    A4, ALL, TITLE, asked_when_needed, check, into_file, job, jobs_into_files, judge_job, judge_pages, judge_steps,
+    line_of, log, run_script, said_of_job, saved_settings, settings_parts)
 
 # The two printers: what CUPS calls them, and what a script does. The second has a
 # letter that native text has not
@@ -72,15 +73,14 @@ DEVICE = 'set the printerOutput to "device"'
 FAILED = 'printing failed,printing failed,printing failed'
 
 # What the engine does before there is a printer. The name of the printer is empty then,
-# and all that can be printed is a file. (The settings are for steps().)
+# and all that can be printed is a file.
 WITHOUT = (
     job('a file without a printer', [1],
         has=' portrait|72,72,72,72|1 true|true|all|file:a file without a printer.pdf|'),
     job('no printer', None, DEVICE, results=FAILED, has='|all|device|'),
 )
 WITHOUT_STEPS = (
-    ('its name is empty', '', 'put the printerSettings into URL ("binfile:" & $OXT_PRINT_CHECK_OUT & "/settings"); '
-     'tell "<" & the printerName & ">"', (), '[<>] *|device'),
+    ('its name is empty', '', 'tell "<" & the printerName & ">"', (), '[<>] *|device'),
 )
 
 
@@ -97,7 +97,7 @@ PRINTED = (
             into_file('after a file.pdf') + '; open printing; printCards 1, 1; close printing; ' + DEVICE,
             'printCards 2, 3', {'copies': '1', 'sides': 'one-sided'}, pages=[1]),
     printed('on both sides', [1, 2, 3, 4], DEVICE + '; set the printCopies to 2; set the printDuplex to "long edge"',
-            ALL, {'copies': '2', 'collate': 'True', 'sides': 'two-sided-long-edge'}, has='|2 true|true|all|device|'),
+            ALL, {'copies': '2', 'collate': 'true', 'sides': 'two-sided-long-edge'}, has='|2 true|true|all|device|'),
     printed('on a sheet of A4', [1], DEVICE + '; ' + A4 + 'set the printPaperOrientation to "landscape"',
             told={'media': 'A4'}, has='595,842 landscape|72,72,72,72|1 true|true|all|device|'),
     printed('without colours', [1], DEVICE + '; set the printColors to false', told={'ColorModel': 'Gray'},
@@ -288,6 +288,14 @@ def remove_printers():
         command('sudo', 'lpadmin', '-x', queue, must=False)
 
 
+# What a script does first when there is a printer, while there was none as the engine
+# started. (The settings are for steps().)
+FIRST_STEPS = (
+    asked_when_needed(add_printers, TWO,
+                      'put the printerSettings into URL ("binfile:" & $OXT_PRINT_CHECK_OUT & "/settings"); '),
+)
+
+
 def queued(folder):
     """The jobs that the printers have, one after the other: (what the printer is told,
     by its names in CUPS; the file, which stays in the folder too)."""
@@ -318,23 +326,31 @@ def files_of(folder, jobs):
     return files
 
 
+def saved_in(folder):
+    """The parts of the settings that the script has saved in the folder."""
+    try:
+        with open(os.path.join(folder, 'settings'), 'rb') as f:
+            return settings_parts(f.read())
+    except OSError:
+        return {}
+
+
 def run(engine, out):
-    desk, results, parts = Mac(), [], {}
-    before, folder = (os.path.join(out, x) for x in ('before', 'printed'))
-    os.mkdir(before)
-    os.mkdir(folder)
+    desk, results = Mac(), []
+    before, first, folder = (os.path.join(out, x) for x in ('before', 'first', 'printed'))
+    for x in (before, first, folder):
+        os.mkdir(x)
     failed, lines = run_script(engine, before, WITHOUT, WITHOUT_STEPS, desk)
     results += failed + judge(lines, files_of(before, WITHOUT), WITHOUT, WITHOUT_STEPS)
-    if os.path.isfile(os.path.join(before, 'settings')):
-        with open(os.path.join(before, 'settings'), 'rb') as f:
-            parts = settings_parts(f.read())
     try:
-        add_printers()
-        failed, lines = run_script(engine, folder, JOBS, steps(parts), desk, printer=ONE, more=TWO, queue=TWO)
+        failed, lines = run_script(engine, first, (), FIRST_STEPS, desk, printer=TWO)
+        results += failed + judge_steps(lines, FIRST_STEPS)
+        then = steps(saved_in(first))
+        failed, lines = run_script(engine, folder, JOBS, then, desk, printer=ONE, more=TWO, queue=TWO)
         queue = queued(folder)
     finally:
         remove_printers()
-    return results + failed + judge(lines, files_of(folder, JOBS), JOBS, steps(parts), queue)
+    return results + failed + judge(lines, files_of(folder, JOBS), JOBS, then, queue)
 
 
 def main(argv=None):

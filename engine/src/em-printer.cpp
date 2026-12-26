@@ -1517,15 +1517,16 @@ MCEmscriptenPDFPrinterCreate(MCStringRef p_filename, MCArrayRef p_options, MCPri
 
 	t_printer->Initialize();
 	t_printer->SetDeviceOutput(PRINTER_OUTPUT_FILE, p_filename);
-	t_printer->SetPageSize(MCprinter->GetPageWidth(), MCprinter->GetPageHeight());
-	t_printer->SetPageOrientation(MCprinter->GetPageOrientation());
-	t_printer->SetPageMargins(MCprinter->GetPageLeftMargin(), MCprinter->GetPageTopMargin(),
-	                          MCprinter->GetPageRightMargin(), MCprinter->GetPageBottomMargin());
-	t_printer->SetPageScale(MCprinter->GetPageScale());
-	t_printer->SetLayoutShowBorders(MCprinter->GetLayoutShowBorders());
-	t_printer->SetLayoutSpacing(MCprinter->GetLayoutRowSpacing(), MCprinter->GetLayoutColumnSpacing());
-	t_printer->SetLayoutRowsFirst(MCprinter->GetLayoutRowsFirst());
-	t_printer->SetLayoutScale(MCprinter->GetLayoutScale());
+	MCPrinter *t_current = MCPrintingGetPrinter();
+	t_printer->SetPageSize(t_current->GetPageWidth(), t_current->GetPageHeight());
+	t_printer->SetPageOrientation(t_current->GetPageOrientation());
+	t_printer->SetPageMargins(t_current->GetPageLeftMargin(), t_current->GetPageTopMargin(),
+	                          t_current->GetPageRightMargin(), t_current->GetPageBottomMargin());
+	t_printer->SetPageScale(t_current->GetPageScale());
+	t_printer->SetLayoutShowBorders(t_current->GetLayoutShowBorders());
+	t_printer->SetLayoutSpacing(t_current->GetLayoutRowSpacing(), t_current->GetLayoutColumnSpacing());
+	t_printer->SetLayoutRowsFirst(t_current->GetLayoutRowsFirst());
+	t_printer->SetLayoutScale(t_current->GetLayoutScale());
 	t_printer->SetDeviceRectangle(t_printer->GetPageRectangle());
 
 	r_printer = t_printer;

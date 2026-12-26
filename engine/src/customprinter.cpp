@@ -1318,7 +1318,7 @@ MCPrinterResult MCCustomPrinterDevice::Start(const char *p_title, MCArrayRef p_o
 	// Now begin the document.
 	MCCustomPrinterDocument t_document;
 	t_document . title = p_title;
-	t_document . filename = MCprinter -> GetDeviceOutputLocation();
+	t_document . filename = MCPrintingGetPrinter() -> GetDeviceOutputLocation();
 
 	// Extract the option strings
 	char **t_option_keys, **t_option_values;
@@ -1476,7 +1476,7 @@ MCPrinterResult MCCustomPrinterDevice::Begin(const MCPrinterRectangle& p_src_rec
 
 	// MW-2010-09-27: [[ Bug 8999 ]] Make sure we use the correct rectangle.
 	MCRectangle t_page_rect;
-	t_page_rect = MCprinter -> GetPageRectangle();
+	t_page_rect = MCPrintingGetPrinter() -> GetPageRectangle();
 	m_page_rect . left = t_page_rect . x;
 	m_page_rect . top = t_page_rect . y;
 	m_page_rect . right = t_page_rect . x + t_page_rect . width;
@@ -1597,19 +1597,19 @@ bool MCCustomPrinterDevice::StartPage(void)
 
 	// MW-2010-06-07: [[ Bug 8662 ]] If the page is meant to be landscape, switch
 	//   the width and height appropriately.
-	if (MCprinter -> GetPageOrientation() == PRINTER_ORIENTATION_LANDSCAPE ||
-		MCprinter -> GetPageOrientation() == PRINTER_ORIENTATION_REVERSE_LANDSCAPE)
+	if (MCPrintingGetPrinter() -> GetPageOrientation() == PRINTER_ORIENTATION_LANDSCAPE ||
+		MCPrintingGetPrinter() -> GetPageOrientation() == PRINTER_ORIENTATION_REVERSE_LANDSCAPE)
 	{
-		t_page . width = MCprinter -> GetPageHeight();
-		t_page . height = MCprinter -> GetPageWidth();
+		t_page . width = MCPrintingGetPrinter() -> GetPageHeight();
+		t_page . height = MCPrintingGetPrinter() -> GetPageWidth();
 	}
 	else
 	{
-		t_page . width = MCprinter -> GetPageWidth();
-		t_page . height = MCprinter -> GetPageHeight();
+		t_page . width = MCPrintingGetPrinter() -> GetPageWidth();
+		t_page . height = MCPrintingGetPrinter() -> GetPageHeight();
 	}
 
-	t_page . scale = MCprinter -> GetPageScale();
+	t_page . scale = MCPrintingGetPrinter() -> GetPageScale();
 	
 	if (!m_device -> BeginPage(t_page))
 		return false;
@@ -2215,14 +2215,18 @@ bool MCCustomPrinterCreate(MCStringRef p_destination, MCStringRef p_filename, MC
 	t_printer -> SetDeviceName(p_destination);
 	t_printer -> SetDeviceOutput(PRINTER_OUTPUT_FILE, *t_native_path);
 	t_printer -> SetDeviceOptions(p_options);
-	t_printer -> SetPageSize(MCprinter -> GetPageWidth(), MCprinter -> GetPageHeight());
-	t_printer -> SetPageOrientation(MCprinter -> GetPageOrientation());
-	t_printer -> SetPageMargins(MCprinter -> GetPageLeftMargin(), MCprinter -> GetPageTopMargin(), MCprinter -> GetPageRightMargin(), MCprinter -> GetPageBottomMargin());
-	t_printer -> SetPageScale(MCprinter -> GetPageScale());
-	t_printer -> SetLayoutShowBorders(MCprinter -> GetLayoutShowBorders());
-	t_printer -> SetLayoutSpacing(MCprinter -> GetLayoutRowSpacing(), MCprinter -> GetLayoutColumnSpacing());
-	t_printer -> SetLayoutRowsFirst(MCprinter -> GetLayoutRowsFirst());
-	t_printer -> SetLayoutScale(MCprinter -> GetLayoutScale());
+
+	// (the pages are as they are set for the printer)
+	MCPrinter *t_current;
+	t_current = MCPrintingGetPrinter();
+	t_printer -> SetPageSize(t_current -> GetPageWidth(), t_current -> GetPageHeight());
+	t_printer -> SetPageOrientation(t_current -> GetPageOrientation());
+	t_printer -> SetPageMargins(t_current -> GetPageLeftMargin(), t_current -> GetPageTopMargin(), t_current -> GetPageRightMargin(), t_current -> GetPageBottomMargin());
+	t_printer -> SetPageScale(t_current -> GetPageScale());
+	t_printer -> SetLayoutShowBorders(t_current -> GetLayoutShowBorders());
+	t_printer -> SetLayoutSpacing(t_current -> GetLayoutRowSpacing(), t_current -> GetLayoutColumnSpacing());
+	t_printer -> SetLayoutRowsFirst(t_current -> GetLayoutRowsFirst());
+	t_printer -> SetLayoutScale(t_current -> GetLayoutScale());
 	
 	// MW-2010-09-27: [[ Bug 8999 ]] Make sure the device rectangle reflects the page rectangle.
 	t_printer -> SetDeviceRectangle(t_printer -> GetPageRectangle());

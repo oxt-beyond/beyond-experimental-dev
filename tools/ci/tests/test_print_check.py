@@ -265,6 +265,19 @@ class DialogTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, '^some pages: the dialog "Print" did not close'):
             self.answer(stays=True)
 
+    def test_what_is_done_while_the_script_waits(self):
+        # once, and before the script goes on
+        done = []
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(pc, 'time', Clock()):
+            path, go_on = os.path.join(tmp, 'log.txt'), os.path.join(tmp, 'go on')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('OPEN \n')
+            step = pc.asked_when_needed(lambda: done.append(os.path.exists(go_on)), 'A printer')
+            pc.answer_dialogs(mock.Mock(poll=lambda: 0 if os.path.exists(go_on) else None), path, None, (step,))
+        self.assertEqual(done, [False])
+        self.assertEqual([x[0] for x in pc.judge_steps(['ANSWER [A printer] 612,792 portrait|x|device', 'DONE'], (step,))],
+                         [True, True])
+
     def test_a_script_that_hangs_ends_the_check(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(pc, 'time', Clock()):
             with self.assertRaisesRegex(RuntimeError, 'did not end in 240 seconds'):
@@ -336,6 +349,7 @@ class ScriptTest(unittest.TestCase):
             self.assertIn('$OXT_PRINT_CHECK_' + name, self.script)
         self.assertIn('\ncommand printCards pFirst, pLast\n', self.script)
         self.assertIn('\ncommand tell pWhat\n', self.script)
+        self.assertIn('\ncommand waitForCheck\n   wait until there is a file (sOut & "/go on") ', self.script)
         for word in ('WORD', 'JOB', 'OPEN', 'ANSWER [', 'DONE', 'ERROR'):
             self.assertIn('logLine "%s"' % word, self.script)
         self.assertIn('to %d, %d, %d, %d\n' % pc.BOX, self.script)

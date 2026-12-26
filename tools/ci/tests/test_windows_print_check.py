@@ -217,6 +217,7 @@ class RunTest(unittest.TestCase):
                 if problem == 'Add' and 'Add-Printer ' in command[-1]:
                     raise OSError
             with mock.patch.object(wpc.subprocess, 'run', powershell), \
+                    mock.patch.object(wpc, 'run_with_another_default', lambda *run: done.append('needed') or []), \
                     mock.patch.object(wpc, 'run', side_effect=OSError if problem else (lambda *run: done.append(run[2]) or [])):
                 if problem:
                     self.assertRaises(OSError, self.run_main, '--more-printers')
@@ -230,12 +231,37 @@ class RunTest(unittest.TestCase):
                 "Add-Printer -Name 'OXT print check' -DriverName 'MS Publisher Color Printer' -PortName 'FILE:'"])
             self.assertTrue(done[-1].endswith("; Get-Printer | Where-Object Name -in '\u0141\u00f3d\u017a \u4e2d\u6587', "
                                               "'OXT print check' | Remove-Printer"), done[-1])
-            self.assertEqual(done[1:-1], [] if problem else [wpc.JOBS + wpc.MORE_JOBS])
+            self.assertEqual(done[1:-1], {None: ['needed', wpc.JOBS + wpc.MORE_JOBS], 'run': ['needed'], 'Add': []}[problem])
 
     def test_there_are_none_without_that(self):
-        with mock.patch.object(wpc, 'powershell') as powershell, mock.patch.object(wpc, 'run', return_value=[]) as run:
+        # nor is another printer the default one for a moment
+        with mock.patch.object(wpc, 'powershell') as powershell, mock.patch.object(wpc, 'run', return_value=[]) as run, \
+                mock.patch.object(wpc, 'default_printer') as default_printer:
             self.assertEqual(self.run_main()[0], 0)
-        self.assertEqual((powershell.called, run.call_args[0][2]), (False, wpc.JOBS))
+        self.assertEqual((powershell.called, default_printer.called, run.call_args[0][2]), (False, False, wpc.JOBS))
+
+    def test_the_default_printer_is_the_one_of_before_again(self):
+        # also when the engine does not run
+        for problem in (None, OSError):
+            names = ['A printer']
+
+            def default_printer(name=None):
+                names.extend([name] * (name is not None))
+                return names[-1]
+
+            def run_script(engine, out, jobs, steps, desk, printer):
+                steps[0][3]()
+                if problem:
+                    raise problem
+                return [], ['ANSWER [%s] 612,792 portrait|x|device' % names[-1], 'DONE']
+            with tempfile.TemporaryDirectory() as tmp, mock.patch.object(wpc, 'default_printer', default_printer), \
+                    mock.patch.object(wpc, 'run_script', run_script), mock.patch.object(wpc, 'Windows'):
+                if problem:
+                    self.assertRaises(problem, wpc.run_with_another_default, 'engine', os.path.join(tmp, 'needed'))
+                else:
+                    results = wpc.run_with_another_default('engine', os.path.join(tmp, 'needed'))
+                    self.assertEqual([x[0] for x in results], [True, True])
+            self.assertEqual(names, ['A printer', wpc.SECOND, 'A printer'])
 
     def test_an_engine_that_prints_nothing_fails(self):
         # (Python is one: it can't read the script)

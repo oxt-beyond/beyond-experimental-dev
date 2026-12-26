@@ -14,8 +14,8 @@ You should have received a copy of the GNU General Public License
 along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 /* A PDF with text in macOS' own fonts, made as revpdfprinter makes it there: the
-   font of CoreText, the font of CoreGraphics that it stands for, and cairo's
-   font face of that (revpdfprinter_coretext.mm).
+   font of CoreText at the text's size, and cairo's font face of that
+   (revpdfprinter_coretext.mm).
 
      cairo_quartz FILE.pdf
 
@@ -23,12 +23,12 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
    the widths of those before it, which CoreText says for the font's size, put
    it. It prints what the page has to show, a line of JSON for each letter: the
    character; the font's name and its size; the letter's place, from the top; the
-   box that CoreText says is around it, and that of the font's size of one point,
-   which is what cairo asks for, that many times as large (left, bottom, width,
-   height); how wide the letter is, by both of these and by the font itself; and
-   the outline that CoreText draws at that size, in thousandths of it, null for a
-   letter that is a picture or empty. test_cairo_pdf.py builds it on macOS, with
-   cairo's part for macOS. */
+   box that CoreText says is around it (left, bottom, width, height), and that of
+   the same font at a size of one point, that many times as large; how wide the
+   letter is, by both of these and by the font itself; and the outline that
+   CoreText draws at that size, in thousandths of it, null for a letter that is a
+   picture or empty. test_cairo_pdf.py builds it on macOS, with cairo's part for
+   macOS. */
 
 #include <CoreText/CoreText.h>
 #include <cairo.h>
@@ -54,7 +54,9 @@ static const struct
 } LINES[] =
 {
     {"Helvetica", 24, "Z\xc3\xbcrich 10", 20, 40},
+    /* emoji, which are larger for their size in small text */
     {"Apple Color Emoji", 32, "\xf0\x9f\x98\x80" "1", 20, 90},
+    {"Apple Color Emoji", 12, "\xf0\x9f\x98\x80" "1", 120, 90},
     /* letters that are wider than their place in the line */
     {"Times-Italic", 18, "few waffles of joy", 20, 120},
     /* a font of many cuts in one file, which one depends on the size */
@@ -133,7 +135,7 @@ static int show(cairo_t *cr, const char *name, double size, const char *text, do
     CTFontRef font = CTFontCreateForString(base, string, CFRangeMake(0, length));
     CGFontRef graphics_font = CTFontCopyGraphicsFont(font, NULL);
     CTFontRef small_font = CTFontCreateWithGraphicsFont(graphics_font, 1, NULL, NULL);
-    cairo_font_face_t *face = cairo_quartz_font_face_create_for_cgfont(graphics_font);
+    cairo_font_face_t *face = cairo_quartz_font_face_create_for_ctfont(font);
     UniChar characters[MOST];
     CGGlyph glyphs[MOST];
     CGSize advances[MOST];

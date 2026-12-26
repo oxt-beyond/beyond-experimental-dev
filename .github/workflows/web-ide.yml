@@ -1065,7 +1065,10 @@ jobs:
       # checked in the page (a BIP-340 public key or signature) has come
       # out wrong there now and then, at a different step from run to
       # run, where the next run, Chromium and Firefox had it right. A
-      # pass takes about two minutes, so the step has room for two tries.
+      # pass takes about two minutes (four at the most), so the step has
+      # room for two tries. Each has 15, so that one that hangs is stopped
+      # and the second still runs, as the soak's; the tour itself gives up
+      # after 13 (--timeout), with its record written.
       - name: Web IDE xTalk Suite check
         timeout-minutes: 45
         env:
@@ -1073,10 +1076,10 @@ jobs:
           TRIES: ${{ matrix.browser == 'webkit' && 2 || 1 }}
         run: |
           files="$RUNNER_TEMP/xtalk-files"
-          python3 tools/ci/retry_check.py --tries "$TRIES" --files "$RUNNER_TEMP/web-ide-xtalk" \
-            --what "The web IDE xTalk Suite check in $BROWSER" -- \
+          python3 tools/ci/retry_check.py --tries "$TRIES" --try-minutes 15 \
+            --files "$RUNNER_TEMP/web-ide-xtalk" --what "The web IDE xTalk Suite check in $BROWSER" -- \
             "$RUNNER_TEMP/playwright/bin/python" tools/ci/web_ide_tour.py --site "$RUNNER_TEMP/site" \
-            --out "$RUNNER_TEMP/web-ide-xtalk" --browser "$BROWSER" --timeout 2400 \
+            --out "$RUNNER_TEMP/web-ide-xtalk" --browser "$BROWSER" --timeout 780 \
             --tour tools/ci/web-ide-xtalk.livecodescript --relay \
             --add "$files/holdem.livecodescript" --add "$files/box2dxt-platformer.livecodescript" \
             --add "$files/datachannel-selftest.livecodescript" \

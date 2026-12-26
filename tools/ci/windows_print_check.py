@@ -35,8 +35,9 @@ never with another printer. Then it reads the pages:
 --more-printers adds two printers for as long as the check runs, and prints into
 files with them too: one like that with Polish and Chinese letters in its name, and
 one with another driver of Windows' own, which can print without colours, and the
-copies of a page one after the other. It is for a machine of the builds: only an
-administrator can add one.
+copies of a page one after the other. The first is the default printer for a moment,
+while an engine runs whose script then first needs a printer, and finds it. All this is
+for a machine of the builds: only an administrator can add a printer.
 
 "answer printer" and "answer page setup" open Windows' own dialogs. STEPS has
 what is clicked in each, as somebody would, and what the script has after it, and
@@ -63,8 +64,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from drawing_diff_printer import wait_for_file  # noqa: E402
 from print_check import (  # noqa: E402
-    A4, ALL, TITLE, check, into_file, job, jobs_into_files, judge_job, judge_steps, line_of, log, run_script,
-    saved_settings)
+    A4, ALL, TITLE, asked_when_needed, check, into_file, job, jobs_into_files, judge_job, judge_steps, line_of, log,
+    run_script, saved_settings)
 
 PRINTER = 'Microsoft Print to PDF'
 # With --more-printers: a name with letters that native text has not, and a printer
@@ -268,6 +269,32 @@ def remove_printers():
     powershell(["Get-Printer | Where-Object Name -in %s | Remove-Printer" % ', '.join("'%s'" % x[0] for x in MORE)])
 
 
+def default_printer(name=None):
+    """The name of the default printer. name: which one is to be that from now on."""
+    from ctypes import wintypes
+    spool = ctypes.WinDLL('winspool.drv', use_last_error=True)
+    size = wintypes.DWORD()
+    if name is not None and not spool.SetDefaultPrinterW(ctypes.c_wchar_p(name)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    spool.GetDefaultPrinterW(None, ctypes.byref(size))
+    found = ctypes.create_unicode_buffer(size.value + 1)
+    spool.GetDefaultPrinterW(found, ctypes.byref(size))
+    return found.value
+
+
+def run_with_another_default(engine, out):
+    """The checks of a script that first needs the printer when the default one is
+    another than it was as the engine started. It is the one of before again then."""
+    was, needed = default_printer(), (asked_when_needed(lambda: default_printer(SECOND), SECOND),)
+    os.mkdir(out)
+    try:
+        failed, lines = run_script(engine, out, (), needed, Windows(), printer=SECOND)
+    finally:
+        if was:
+            default_printer(was)
+    return failed + judge_steps(lines, needed)
+
+
 def run(engine, out, jobs=JOBS):
     more = '|'.join(x[0] for x in MORE) if len(jobs) > len(JOBS) else ''
     failed, lines = run_script(engine, out, jobs, STEPS, Windows(), printer=PRINTER, more=more)
@@ -295,10 +322,12 @@ def main(argv=None):
         return 0
 
     def run_all(out):
+        engine, results = os.path.abspath(args.engine), []
         try:
             if args.more_printers:
                 add_printers()
-            return run(os.path.abspath(args.engine), out, JOBS + MORE_JOBS * args.more_printers)
+                results = run_with_another_default(engine, os.path.join(out, 'needed'))
+            return results + run(engine, out, JOBS + MORE_JOBS * args.more_printers)
         finally:
             if args.more_printers:
                 remove_printers()

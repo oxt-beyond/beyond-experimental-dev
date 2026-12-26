@@ -129,6 +129,11 @@ command tell pWhat
    return pWhat
 end tell
 
+-- The check does something meanwhile (a function of print_check.steps_text)
+command waitForCheck
+   wait until there is a file (sOut & "/go on") with messages
+end waitForCheck
+
 private command runJob pName, pSets, pPrints
    local tResults, tSet
    reset printing

@@ -28,16 +28,13 @@ bool MCPDFPrintingDevice::create_cairo_font_from_custom_printer_font(const MCCus
 {
 	bool t_success = true;
 	
-	CGFontRef t_cg_font;
-	t_cg_font = CTFontCopyGraphicsFont((CTFontRef)p_cp_font . handle, NULL);
-	
+	/* OXT-Beyond: of the font as it is on the screen, at its size. What
+	   CoreText draws for a letter depends on that. */
 	cairo_font_face_t *t_font;
-	t_font = cairo_quartz_font_face_create_for_cgfont(t_cg_font);
+	t_font = cairo_quartz_font_face_create_for_ctfont((CTFontRef)p_cp_font . handle);
 	t_success = (m_status = cairo_font_face_status(t_font)) == CAIRO_STATUS_SUCCESS;
 	if (t_success)
 		r_cairo_font = t_font;
-	
-	CGFontRelease(t_cg_font);
 	
 	return t_success;
 }

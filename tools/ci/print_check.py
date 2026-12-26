@@ -114,9 +114,21 @@ def settings_parts(data):
 def steps_text(jobs, steps):
     """The script's steps.txt. steps: what the script does then without printing, one
     after the other: what it is about; the title of the dialog that opens, if one does;
-    the statements; what is done in the dialog; the result, and what is set then."""
+    the statements; what is done in the dialog; the result, and what is set then. Without
+    a dialog a function can stand for what is done in it. The check calls that while the
+    script waits for it (waitForCheck)."""
     return '\n'.join(['JOB|%(name)s|%(sets)s|%(prints)s' % x for x in jobs] +
                      ['DO|%s|%s' % (title, does) for _, title, does, _, _ in steps]) + '\n'
+
+
+def asked_when_needed(change, name, does=''):
+    """The step of a script that first needs the printer after the check has made another
+    one the default printer: it finds that one, whose name this is. change: what makes it
+    that; does: what the script does then, before it says what is set. An engine that asks
+    for the default printer as it starts keeps every app waiting for one of the network
+    that is asleep."""
+    return ('the default printer is asked for when a script first needs it', '',
+            'waitForCheck; %stell the printerName' % does, change, '[%s] *|device' % name)
 
 
 # ---------------------------------------------------------- what is on a page
@@ -153,7 +165,7 @@ def fonts_of(objects, number):
                 letters = {code: bytes([code]).decode('mac_roman') for code in widths}
         else:
             numbers = [float(x) for x in
-                       re.findall(rb'-?[\d.]+', objects[int(re.search(rb'/W (\d+) 0 R', says).group(1))][0])]
+                       re.findall(rb'-?[\d.]+', objects[int(re.search(rb'/W\s+(\d+)\s+0\s+R', says).group(1))][0])]
             widths = {}
             for first, last, width in zip(numbers[::3], numbers[1::3], numbers[2::3]):
                 widths.update((code, width / 1000) for code in range(int(first), int(last) + 1))
@@ -172,17 +184,18 @@ def read_pages(data):
     objects = read_pdf(data)
     title, pages = '', []
     for says, _ in objects.values():
-        found = re.search(rb'/Title \(', says)
+        found = re.search(rb'/Title\s*\(', says)
         if found:
             title, _ = string(says, found.end())
             title = title[2:].decode('utf-16-be') if title[:2] == b'\xfe\xff' else title.decode('latin-1')
     kids = next(says for says, _ in objects.values() if b'/Kids' in says)
-    for number in re.findall(rb'(\d+) 0 R', re.search(rb'/Kids \[([^]]*)\]', kids).group(1)):
+    for number in re.findall(rb'(\d+)\s+0\s+R', re.search(rb'/Kids\s*\[([^]]*)\]', kids).group(1)):
         says = objects[int(number)][0]
-        _, _, width, height = [float(x) for x in re.search(rb'/MediaBox \[([^]]*)\]', says).group(1).split()]
-        fonts = fonts_of(objects, int(re.search(rb'/Resources (\d+) 0 R', says).group(1)))
+        _, _, width, height = [float(x) for x in re.search(rb'/MediaBox\s*\[([^]]*)\]', says).group(1).split()]
+        fonts = fonts_of(objects, int(re.search(rb'/Resources\s+(\d+)\s+0\s+R', says).group(1)))
         page = {'paper': (width, height), 'letters': [], 'boxes': [], 'colours': set()}
-        for part in re.findall(rb'(\d+) 0 R', re.search(rb'/Contents (\[[^]]*\]|\d+ 0 R)', says).group(1)):
+        contents = re.search(rb'/Contents\s*(\[[^]]*\]|\d+\s+0\s+R)', says).group(1)
+        for part in re.findall(rb'(\d+)\s+0\s+R', contents):
             read_drawing(page, objects[int(part)][1], fonts, height)
         pages.append(page)
     return title, pages
@@ -390,6 +403,9 @@ def answer_dialogs(proc, lines_file, desk, steps, seconds=240):
             what, title, _, actions, _ = steps[answered]
             answered += 1
             if not title:
+                if callable(actions):
+                    actions()
+                    open(os.path.join(os.path.dirname(lines_file), 'go on'), 'w').close()
                 continue
             until, dialog = time.time() + 20, None
             while time.time() < until and proc.poll() is None and dialog is None:

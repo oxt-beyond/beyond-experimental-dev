@@ -2,7 +2,7 @@ name: Mac look (temporary)
 
 # The changed printing on a hosted Mac, and the check of it for every build, tried
 # before they are in a pull request. This file and tools/ci/look go again before that.
-# (The fifth look.)
+# (The sixth look.)
 on:
   push:
     branches: [claude/project-thread-wbsso2]
@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: mac-look
@@ -51,52 +52,39 @@ jobs:
             fi
           done
 
-      # A mistake in the changed files shows here, and not after a quarter of an hour
-      - name: The changed files by themselves
-        timeout-minutes: 5
-        run: |
-          status=0
-          for f in osxprinter.cpp mac-printer.mm printer.cpp util.cpp customprinter.cpp coretextlayout.mm metacontext.cpp exec-printing.cpp; do
-            lang=c++; [ "${f##*.}" = mm ] && lang=objective-c++
-            echo "== $f"
-            xcrun clang++ -x $lang -std=c++17 -fsyntax-only -arch arm64 -mmacosx-version-min=11.0 -isysroot "$(xcrun --sdk macosx --show-sdk-path)" \
-              -DTARGET_PLATFORM_MACOS_X -D_MACOSX -D_RELEASE -DNDEBUG -fno-exceptions -fno-rtti -fno-strict-aliasing -fvisibility=hidden \
-              -Iengine/include -Iengine/src -Ilibfoundation/include -Ilibgraphics/include -Ilibscript/include -Ilibbrowser/include -Iprebuilt/include \
-              -Wall -Wextra -Wshadow -Wno-conversion -Wno-shorten-64-to-32 -Wno-unused-parameter -Wno-deprecated-declarations -Wno-multichar -Wno-four-char-constants \
-              -Werror=declaration-after-statement -Werror=delete-non-virtual-dtor -Werror=overloaded-virtual -Werror=uninitialized -Werror=return-type \
-              -Werror=tautological-compare -Werror=logical-not-parentheses -Werror=conversion-null -Werror=missing-declarations -Werror=mismatched-new-delete \
-              -Werror=parentheses -Werror=unused-variable -Werror=constant-logical-operand -Werror=unknown-pragmas -Werror=missing-field-initializers \
-              -Werror=shadow -Werror=unreachable-code -Werror=enum-compare -Werror=switch \
-              engine/src/$f > "$RUNNER_TEMP/said.txt" 2>&1 || { grep -q "file not found" "$RUNNER_TEMP/said.txt" || status=1; }
-            grep -E -A6 "error|osxprinter|mac-printer|/printer\.|util\.cpp" "$RUNNER_TEMP/said.txt" | head -80 || true
-          done
-          exit $status
+      - name: The engine of the fifth look
+        uses: actions/download-artifact@v8
+        with:
+          name: look-standalone-mac-arm64
+          path: ${{ runner.temp }}/fifth
+          run-id: 51962842028
+          github-token: ${{ github.token }}
 
-      - name: Build OpenSSL and ICU from source
-        working-directory: prebuilt
-        run: |
-          export PREBUILT_MAKE_JOBS="$(sysctl -n hw.ncpu)"
-          PREBUILT_BUILD_LIBS="openssl icu" ./build-libraries.sh mac universal > "$RUNNER_TEMP/libs.log" 2>&1 || { tail -80 "$RUNNER_TEMP/libs.log"; exit 1; }
-          ./package-libs.sh mac universal
-          ls -la packaged
-
-      - name: Build the Thirdparty libraries from thirdparty/
-        working-directory: prebuilt
-        env:
-          PREBUILT_MAC_LIBS: OpenSSL ICU
-          PREBUILT_SKIP_VERIFY: '1'
-        run: |
-          export PREBUILT_LOCAL_DIR="$PWD/packaged"
-          PREBUILT_BUILD_LIBS=thirdparty ./build-libraries.sh mac universal > "$RUNNER_TEMP/libs.log" 2>&1 || { tail -80 "$RUNNER_TEMP/libs.log"; exit 1; }
-          ./package-libs.sh mac universal
-          ls -la packaged
-
-      - name: Keep the libraries for the next look
-        uses: actions/upload-artifact@v7
+      - name: Its libraries
+        uses: actions/download-artifact@v8
         with:
           name: look-prebuilt-mac-arm64
           path: prebuilt/packaged
-          retention-days: 3
+          run-id: 51962842028
+          github-token: ${{ github.token }}
+
+      - name: The programs of 0.2.10
+        timeout-minutes: 5
+        run: |
+          mkdir -p "$RUNNER_TEMP/released"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/released.tar.xz" https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/v0.2.10/OXT-Beyond-0.2.10-mac-universal-binaries.tar.xz
+          echo "7f937c220215176626e3e8945fcda8f44bd527cfccaf4f4a8ccffffc5209db51  $RUNNER_TEMP/released.tar.xz" | shasum -a 256 -c
+          tar -xf "$RUNNER_TEMP/released.tar.xz" -C "$RUNNER_TEMP/released" Release/Standalone-Community.app
+          tar -xf "$RUNNER_TEMP/fifth/standalone.tar.xz" -C "$RUNNER_TEMP/fifth"
+          {
+            echo "OLD=$RUNNER_TEMP/released/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community"
+            echo "FIFTH=$RUNNER_TEMP/fifth/Standalone-Community.app/Contents/MacOS/Standalone-Community"
+            echo "NEW=$PWD/_build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community"
+          } >> "$GITHUB_ENV"
+
+      - name: Settings that were saved without a printer
+        timeout-minutes: 5
+        run: python3 tools/ci/look/mac_look.py refused "$RUNNER_TEMP/refused" "$FIFTH" "$OLD"
 
       - name: Fetch prebuilt libraries
         run: |
@@ -127,34 +115,20 @@ jobs:
           retention-days: 3
           compression-level: 0
 
-      - name: The programs of 0.2.10
-        timeout-minutes: 5
-        run: |
-          mkdir -p "$RUNNER_TEMP/released"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/released.tar.xz" https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/v0.2.10/OXT-Beyond-0.2.10-mac-universal-binaries.tar.xz
-          echo "7f937c220215176626e3e8945fcda8f44bd527cfccaf4f4a8ccffffc5209db51  $RUNNER_TEMP/released.tar.xz" | shasum -a 256 -c
-          tar -xf "$RUNNER_TEMP/released.tar.xz" -C "$RUNNER_TEMP/released" Release/Standalone-Community.app
-
       - name: Print and print dialogs
         timeout-minutes: 10
-        run: |
-          python3 tools/ci/mac_print_check.py --engine _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community --out "$RUNNER_TEMP/new"
+        run: python3 tools/ci/mac_print_check.py --engine "$NEW" --out "$RUNNER_TEMP/new"
 
       - name: What the check has seen
         if: ${{ !cancelled() }}
         timeout-minutes: 3
-        run: python3 tools/ci/look/mac_look.py seen "$RUNNER_TEMP/new"
+        run: |
+          python3 tools/ci/look/mac_look.py seen "$RUNNER_TEMP/new"
+          python3 tools/ci/look/mac_look.py pictures "$RUNNER_TEMP/new"
 
       - name: The same with 0.2.10
         if: ${{ !cancelled() }}
         timeout-minutes: 10
         run: |
-          python3 tools/ci/look/mac_look.py released "$RUNNER_TEMP/released/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community" "$RUNNER_TEMP/old" || true
+          python3 tools/ci/look/mac_look.py released "$OLD" "$RUNNER_TEMP/old" || true
           python3 tools/ci/look/mac_look.py seen "$RUNNER_TEMP/old"
-
-      - name: More of it
-        if: ${{ !cancelled() }}
-        timeout-minutes: 15
-        run: |
-          python3 tools/ci/look/mac_look.py more "$RUNNER_TEMP/more" "$PWD/_build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community" \
-            "$RUNNER_TEMP/released/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community"

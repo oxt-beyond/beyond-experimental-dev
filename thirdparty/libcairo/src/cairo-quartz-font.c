@@ -103,12 +103,21 @@ typedef struct _cairo_quartz_scaled_font cairo_quartz_scaled_font_t;
 struct _cairo_quartz_scaled_font {
     cairo_scaled_font_t base;
     CTFontRef ctFont;
+
+    /* OXT-Beyond: the font that says what a glyph looks like, and its size:
+     * @ctFont and 1, but for a face of a CTFont */
+    CTFontRef shownFont;
+    CGFloat shownSize;
 };
 
 struct _cairo_quartz_font_face {
     cairo_font_face_t base;
 
     CGFontRef cgFont;
+
+    /* OXT-Beyond: the font that it was made for, at the size of the text, or
+     * NULL (cairo_quartz_font_face_create_for_ctfont) */
+    CTFontRef ctFont;
 };
 
 /*
@@ -197,6 +206,8 @@ _cairo_quartz_font_face_destroy (void *abstract_face)
     cairo_quartz_font_face_t *font_face = (cairo_quartz_font_face_t*) abstract_face;
 
     CGFontRelease (font_face->cgFont);
+    if (font_face->ctFont)
+	CFRelease (font_face->ctFont);
     return TRUE;
 }
 
@@ -284,6 +295,8 @@ _cairo_quartz_font_face_scaled_font_create (void *abstract_face,
     fs_metrics.max_x_advance = CGRectGetMaxX(bbox);
     fs_metrics.max_y_advance = 0.0;
     font->ctFont = CFRetain (ctFont);
+    font->shownFont = font_face->ctFont ? font_face->ctFont : ctFont;
+    font->shownSize = font_face->ctFont ? CTFontGetSize (font_face->ctFont) : font_scale;
     status = _cairo_scaled_font_set_metrics (&font->base, &fs_metrics);
 #ifdef DEBUG
     {
@@ -357,6 +370,32 @@ cairo_quartz_font_face_create_for_cgfont (CGFontRef font)
     return &font_face->base;
 }
 
+/**
+ * cairo_quartz_font_face_create_for_ctfont:
+ * @font: a #CTFontRef obtained through a method external to cairo.
+ *
+ * OXT-Beyond's: as cairo_quartz_font_face_create_for_cgfont(), for text of the
+ * size that @font has. What Core Text draws for a glyph depends on the font's
+ * size: the letters of the system's own font are wider and further apart in
+ * small text than in large, and an emoji in small text is a quarter larger. A
+ * #CGFontRef has no size, and cairo looks at a font of one point for it.
+ *
+ * Return value: a newly created #cairo_font_face_t. Free with
+ *  cairo_font_face_destroy() when you are done using it.
+ **/
+cairo_font_face_t *
+cairo_quartz_font_face_create_for_ctfont (CTFontRef font)
+{
+    CGFontRef cgFont = CTFontCopyGraphicsFont (font, NULL);
+    cairo_font_face_t *font_face = cairo_quartz_font_face_create_for_cgfont (cgFont);
+
+    CGFontRelease (cgFont);
+    if (cairo_font_face_status (font_face) == CAIRO_STATUS_SUCCESS)
+	((cairo_quartz_font_face_t *) font_face)->ctFont = CFRetain (font);
+
+    return font_face;
+}
+
 /*
  * scaled font backend
  */
@@ -400,7 +439,7 @@ _cairo_quartz_init_glyph_metrics (cairo_quartz_scaled_font_t *font,
 	goto FAIL;
 
     CTFontGetAdvancesForGlyphs (font->ctFont, FONT_ORIENTATION_HORIZONTAL, &glyph, &advance, 1);
-    CTFontGetBoundingRectsForGlyphs (font->ctFont, FONT_ORIENTATION_HORIZONTAL, &glyph, &bbox, 1);
+    CTFontGetBoundingRectsForGlyphs (font->shownFont, FONT_ORIENTATION_HORIZONTAL, &glyph, &bbox, 1);
     /* broken fonts like Al Bayan return incorrect bounds for some null characters,
        see https://bugzilla.mozilla.org/show_bug.cgi?id=534260 */
     if (unlikely (bbox.origin.x == -32767 &&
@@ -416,10 +455,10 @@ _cairo_quartz_init_glyph_metrics (cairo_quartz_scaled_font_t *font,
 	     bbox.origin.x, bbox.origin.y, bbox.size.width, bbox.size.height);
 #endif
 
-    xmin = CGRectGetMinX(bbox);
-    ymin = CGRectGetMinY(bbox);
-    xmax = CGRectGetMaxX(bbox);
-    ymax = CGRectGetMaxY(bbox);
+    xmin = CGRectGetMinX(bbox) / font->shownSize;
+    ymin = CGRectGetMinY(bbox) / font->shownSize;
+    xmax = CGRectGetMaxX(bbox) / font->shownSize;
+    ymax = CGRectGetMaxY(bbox) / font->shownSize;
 
     extents.x_bearing = xmin;
     extents.y_bearing = - ymax;
@@ -530,8 +569,9 @@ _cairo_quartz_init_glyph_path (cairo_quartz_scaled_font_t *font,
 					-font->base.scale.xy,
 					-font->base.scale.yy,
 					0, 0);
+    textMatrix = CGAffineTransformScale (textMatrix, 1 / font->shownSize, 1 / font->shownSize);
 
-    glyphPath = CTFontCreatePathForGlyph (font->ctFont, glyph, &textMatrix);
+    glyphPath = CTFontCreatePathForGlyph (font->shownFont, glyph, &textMatrix);
 
     if (!glyphPath)
 	return CAIRO_INT_STATUS_UNSUPPORTED;
@@ -601,7 +641,8 @@ _cairo_quartz_draw_glyph (cairo_quartz_scaled_font_t *font,
 	CGContextSetAlpha (cgContext, 1.0);
 	CGContextTranslateCTM (cgContext, -rect.origin.x, -rect.origin.y);
 	CGContextConcatCTM (cgContext, textMatrix);
-	CTFontDrawGlyphs (font->ctFont, &glyph, &CGPointZero, 1, cgContext);
+	CGContextScaleCTM (cgContext, 1 / font->shownSize, 1 / font->shownSize);
+	CTFontDrawGlyphs (font->shownFont, &glyph, &CGPointZero, 1, cgContext);
 	CGContextRelease (cgContext);
     }
 
@@ -829,7 +870,8 @@ _cairo_quartz_load_truetype_table (void	            *abstract_font,
  * small and for large text. The tables of the file hold one of them, and what
  * the others change of it. A PDF gets the tables only when the font is that
  * one, and otherwise the outlines that Core Text draws, as with FreeType
- * (_cairo_ft_is_synthetic). */
+ * (_cairo_ft_is_synthetic). A font of emoji is drawn a quarter larger in small
+ * text, its digits as well, which are outlines. */
 static cairo_int_status_t
 _cairo_quartz_is_synthetic (void	 *abstract_font,
 			    cairo_bool_t *is_synthetic)
@@ -839,7 +881,7 @@ _cairo_quartz_is_synthetic (void	 *abstract_font,
     CFArrayRef axes = CGFontCopyVariationAxes (cgFont);
     CFIndex i;
 
-    *is_synthetic = FALSE;
+    *is_synthetic = _cairo_quartz_font_has_color_glyphs (abstract_font);
     for (i = 0; variations && axes && i < CFArrayGetCount (axes); i++) {
 	CFDictionaryRef axis = CFArrayGetValueAtIndex (axes, i);
 	CFStringRef name = CFDictionaryGetValue (axis, kCGFontVariationAxisName);

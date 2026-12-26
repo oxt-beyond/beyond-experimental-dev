@@ -238,8 +238,6 @@ extern MCTooltipHandle MCtooltip;
 extern MCStackHandle MCmbstackptr;
 
 extern MCUIDC *MCscreen;
-extern MCPrinter *MCprinter;
-extern MCPrinter *MCsystemprinter;
 
 extern MCStringRef MCscriptfont;
 extern uint2 MCscriptsize;

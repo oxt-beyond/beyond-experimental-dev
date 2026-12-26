@@ -112,7 +112,7 @@ class JudgeTest(unittest.TestCase):
 
     def test_what_the_printer_is_told(self):
         for name, key, value in (('on both sides', 'copies', '1'), ('on both sides', 'sides', 'one-sided'),
-                                 ('on both sides', 'collate', 'False'), ('on a sheet of A4', 'media', 'Letter'),
+                                 ('on both sides', 'collate', 'false'), ('on a sheet of A4', 'media', 'Letter'),
                                  ('without colours', 'ColorModel', 'RGB'), ('after a file', 'copies', '2')):
             self.setUp()
             at = [x['name'] for x in mpc.PRINTED if x['printed']].index(name)
@@ -142,10 +142,11 @@ class JudgeTest(unittest.TestCase):
         # (as they were before: the default printer for the one that was saved, a dialog
         # that does not start with what is set, and settings that are lost in it)
         said = [i for i, x in enumerate(self.lines) if x.startswith('ANSWER')]
-        for i, answer in ((0, '[Drukarka z\u0142o] 612,792 portrait|72,72,72,72|3 true|true|all|device'),
-                          (2, '[,Drukarka z\u0142o,collate,copies] 612,792 portrait|72,72,72,72|1 true|true|all|device'),
-                          (5, '[] 595,842 landscape|72,72,72,72|3 true|true|all|device'),
-                          (8, '[] 595,842 landscape|72,72,72,72|3 true|true|all|device')):
+        for i, answer in (
+                (0, '[Drukarka z\u0142o] 612,792 portrait|72,72,72,72|3 true|true|all|device'),
+                (2, '[,Drukarka z\u0142o,collate,copies] 612,792 portrait|72,72,72,72|1 true|true|all|device'),
+                (5, '[] 595,842 landscape|72,72,72,72|3 true|true|all|device'),
+                (8, '[] 595,842 landscape|72,72,72,72|3 true|true|all|device')):
             self.setUp()
             self.lines[said[i]] = 'ANSWER ' + answer
             self.assertEqual(list(self.failed()), [STEPS[i][0]])
@@ -166,8 +167,8 @@ class StepsTest(unittest.TestCase):
             self.assertEqual(closes, [False] * (len(actions) - 1) + [True] if title else [], what)
 
     def test_only_its_own_printers_are_used(self):
-        steps = pc.steps_text(mpc.JOBS, STEPS)
-        self.assertEqual(set(re.findall(r'set the printerName to "(.*?)"', steps)), {mpc.ONE, mpc.TWO, 'No such printer'})
+        used = re.findall(r'set the printerName to "(.*?)"', pc.steps_text(mpc.JOBS, STEPS))
+        self.assertEqual(set(used), {mpc.ONE, mpc.TWO, 'No such printer'})
         # what is not for a file is for the printer that keeps it
         for what in mpc.JOBS:
             if '"device"' in what['sets']:
@@ -228,7 +229,7 @@ class MacTest(unittest.TestCase):
     def test_the_printers_are_there_for_the_run_alone(self):
         # also when one can't be added
         for problem in (None, 'cupsdisable'):
-            done = []
+            done, ran = [], []
 
             def command(*words, must=True):
                 done.append(' '.join(words))
@@ -238,22 +239,31 @@ class MacTest(unittest.TestCase):
 
             def run_script(engine, out, jobs, steps, desk, **printers):
                 done.append('run %s' % sorted(printers.items()))
+                for meanwhile in [x[3] for x in steps if callable(x[3])]:
+                    meanwhile()
+                if steps == mpc.FIRST_STEPS:
+                    with open(os.path.join(out, 'settings'), 'wb') as f:
+                        f.write(b64decode(pc.saved_settings(*SAVED.items())[14:-2]))
+                ran.append(steps)
                 return [], []
             with mock.patch.object(mpc, 'command', command), mock.patch.object(mpc, 'run_script', run_script):
                 if problem:
                     self.assertRaises(OSError, self.run_main)
                 else:
                     self.assertEqual(self.run_main()[0], 1)
-            self.assertEqual(done[:2], ['lpstat -v', 'run []'])
-            self.assertEqual(done[2:4], [
+            # the first run is without them, and they are added in the second
+            self.assertEqual(done[:3], ['lpstat -v', 'run []', "run [('printer', 'Drukarka z\u0142o')]"])
+            self.assertEqual(done[3:5], [
                 'sudo lpadmin -p OXT_One -D OXT check one -E -v socket://127.0.0.1:9 -P ' + mpc.PPD,
                 'sudo lpadmin -p OXT_Two -D Drukarka z\u0142o -E -v socket://127.0.0.1:9 -P ' + mpc.PPD])
-            self.assertEqual(done[4:6], ['sudo lpadmin -d OXT_Two', 'sudo cupsdisable OXT_Two'])
+            self.assertEqual(done[5:7], ['sudo lpadmin -d OXT_Two', 'sudo cupsdisable OXT_Two'])
             self.assertEqual(done[-4:], ['sudo cancel -a -x OXT_One', 'sudo lpadmin -x OXT_One',
                                          'sudo cancel -a -x OXT_Two', 'sudo lpadmin -x OXT_Two'])
-            self.assertEqual(done[6:-4], [] if problem else [
+            self.assertEqual(done[7:-4], [] if problem else [
                 "run [('more', 'Drukarka z\u0142o'), ('printer', 'OXT check one'), ('queue', 'Drukarka z\u0142o')]",
                 'lpstat -o'])
+            # what the first of them saves is in the steps of the other
+            self.assertEqual(ran, [mpc.WITHOUT_STEPS] + ([] if problem else [mpc.FIRST_STEPS, STEPS]))
 
     def test_the_mac_builds_run_it(self):
         with open(os.path.join(ROOT, '.github', 'workflows', 'build-macos.yml'), encoding='utf-8') as f:

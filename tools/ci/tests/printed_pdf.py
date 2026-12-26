@@ -131,10 +131,11 @@ def quartz_pdf(pages, title='A title'):
         body = zlib.compress(drawing)
         objects += [b'<< /Filter /FlateDecode /Length %d >>\nstream\n%s\nendstream' % (len(body), body),
                     b'<< /ProcSet [ /PDF /Text ] /ColorSpace << /Cs1 5 0 R >> /Font << /TT1\n3 0 R >> >>']
-        objects.append(b'<< /Type /Page /Parent 2 0 R /Resources %d 0 R /Contents %d 0 R /MediaBox [0 0 %g %g]\n>>' %
+        # (a line ends where the next word would make it longer than 80 letters)
+        objects.append(b'<< /Type /Page /Parent 2 0 R /Resources %d 0 R /Contents %d 0 R /MediaBox\n[0 0 %g %g] >>' %
                        (len(objects), len(objects) - 1, width, height))
         kids.append(b'%d 0 R' % len(objects))
-    objects[1] = b'<< /Type /Pages /MediaBox [0 0 612 792] /Count %d /Kids [ %s ] >>' % (len(kids), b' '.join(kids))
+    objects[1] = b'<< /Type /Pages /MediaBox [0 0 612 792] /Count %d /Kids\n[ %s ] >>' % (len(kids), b'\n'.join(kids))
     title = title.encode('ascii') if title.isascii() else b'\xfe\xff' + title.encode('utf-16-be')
     objects.append(b'<< /Title %s /Producer (macOS Version 15.8.3 \\(Build 24H241\\) Quartz PDFContext)\n'
                    b'/Creator (LiveCode) >>' % in_brackets(title))

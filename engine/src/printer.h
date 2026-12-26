@@ -584,6 +584,12 @@ inline float64_t MCPrinter::GetLayoutScale(void) const
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// The printer that scripts print with and ask about (exec-printing.cpp): the
+// system's, or that of 'open printing to pdf' while such a job is open.
+MCPrinter *MCPrintingGetPrinter(void);
+
+////////////////////////////////////////////////////////////////////////////////
+
 class MCCustomPrintingDevice;
 
 class MCCustomPrinter: public MCPrinter

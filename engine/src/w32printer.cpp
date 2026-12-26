@@ -1573,7 +1573,7 @@ MCPrinterDialogResult MCWindowsPrinter::DoPrinterSetup(bool p_window_modal, Wind
 		
 		MCPrinterPageRangeCount t_count;
 
-		t_count = MCprinter -> GetJobRangeCount();
+		t_count = GetJobRangeCount();
 
 		switch(GetJobRangeCount())
 		{
