@@ -456,6 +456,45 @@ on TestPDFPrinterTextsHaveAnyCharacters
    delete stack tStack
 end TestPDFPrinterTextsHaveAnyCharacters
 
+-- OXT-Beyond: the letters of a PDF have the text that they were printed from
+-- behind them, which is what is copied, searched for and read aloud. An "e"
+-- with an accent of its own is drawn as the one letter that has both, or as
+-- two, and has its own two characters behind it all the same. (cairo writes
+-- those from PDF 1.5 on.) The document's objects are in the open, so scripts
+-- can look for them.
+on TestPDFPrinterTextBehindTheLetters
+   TestSkipIfNot "external", "revpdfprinter"
+
+   local tFile, tStack, tFont, tData, tDrawing
+   put TestGetTestBuildFolder() & slash & "test-behind.pdf" into tFile
+   create stack
+   put it into tStack
+   set the defaultStack to the short name of tStack
+   create field "Words"
+   set the rect of field "Words" to 20, 20, 380, 80
+   -- (in a font that has the accent too, or it comes from another)
+   repeat for each item tFont in "DejaVu Sans,Liberation Sans,Noto Sans,Roboto,Arial"
+      if tFont is among the lines of the fontNames or the platform is "Win32" and tFont is "Arial" then
+         set the textFont of field "Words" to tFont
+         exit repeat
+      end if
+   end repeat
+   set the text of field "Words" to numToCodepoint(0xE9) && "e" & numToCodepoint(0x301)
+   open printing to pdf tFile
+   print card 1 of tStack
+   close printing
+
+   TestAssert "a card with an accent of its own printed to pdf", there is a file tFile
+   put URL ("binfile:" & tFile) into tData
+   put _TestPDFDrawing(tData) into tDrawing
+   TestAssert "the pdf has the two characters behind the letter", \
+         _TestCountOf("/ActualText <feff00650301>", tDrawing) is 1
+   TestAssert "the pdf's objects are in the open", tData begins with "%PDF-1.5" & lf \
+         and tData contains lf & "xref" & lf and not (tData contains "/ObjStm")
+   delete file tFile
+   delete stack tStack
+end TestPDFPrinterTextBehindTheLetters
+
 -- OXT-Beyond: an option is the text of its value: of a number, true or
 -- false that the script computed, and of binary data. An option of these
 -- made the whole print fail until 2026-12, and so did one that is an
@@ -649,6 +688,58 @@ on TestPDFPrinterGroupsInGroups
    delete stack tStack
 end TestPDFPrinterGroupsInGroups
 
+-- OXT-Beyond: beside a graphic of any ink, what is text on the card is text
+-- in the PDF, so that it can be selected and searched for. PDF has no words
+-- for some of the inks: a page with one of these can only go into the file as
+-- a picture, with all its text, unless the PDF printer says it otherwise.
+-- (An opaque graphic of the ink blendSrc takes away what is below it on the
+-- whole page, as it always did in a PDF.)
+on TestPDFPrinterTextBesideInks
+   TestSkipIfNot "external", "revpdfprinter"
+
+   local tFile, tStack, tName, tTop, tInk, tPrinted, tResult
+   put TestGetTestBuildFolder() & slash & "test-inks.pdf" into tFile
+   create stack
+   put it into tStack
+   set the defaultStack to the short name of tStack
+   put 20 into tTop
+   repeat for each item tName in "Under,Over"
+      create field tName
+      set the rect of field tName to 20, tTop, 380, tTop + 40
+      set the text of field tName to tName
+      add 200 to tTop
+      if tName is "Under" then
+         create graphic "Ink"
+         set the style of graphic "Ink" to "rectangle"
+         set the filled of graphic "Ink" to true
+         set the backgroundColor of graphic "Ink" to "red"
+         set the rect of graphic "Ink" to 40, 100, 200, 180
+      end if
+   end repeat
+
+   repeat for each item tInk in "srcCopy,blendClear,blendSrc,blendDst,blendSrcOver,blendDstOut,blendMultiply,blendDodge"
+      set the ink of graphic "Ink" to tInk
+      if there is a file tFile then
+         delete file tFile
+      end if
+      open printing to pdf tFile
+      print card 1 of tStack
+      close printing
+      if the result is not empty then
+         put tInk & ":" && the result & return after tResult
+      end if
+      -- (each text ends so, or with Tj)
+      put tInk && _TestCountOf("TJ" & lf & "ET" & lf, _TestPDFDrawing(URL ("binfile:" & tFile))) & comma after tPrinted
+   end repeat
+
+   TestAssert "a page with a graphic of any ink prints", tResult is empty
+   TestDiagnostic "texts in the pdf:" && tPrinted
+   TestAssert "the text on it is text in the pdf", tPrinted is \
+         "srcCopy 2,blendClear 2,blendSrc 1,blendDst 2,blendSrcOver 2,blendDstOut 2,blendMultiply 2,blendDodge 2,"
+   delete file tFile
+   delete stack tStack
+end TestPDFPrinterTextBesideInks
+
 -- OXT-Beyond: a printed page leaves the fonts as they are. On Linux the
 -- engine reads the height of a font from a face that it shares with the PDF
 -- printer, which had set it to another size: a font first asked for after a
@@ -790,6 +881,31 @@ private function _TestPDFText pText
    end repeat
    return tHex & ">"
 end _TestPDFText
+
+-- What a PDF's streams say, which is how its pages are drawn. Each is packed
+-- as a file of gzip is, but for the header and what comes after it. That is
+-- a checksum, which 'decompress' does not look at, and the length: more than
+-- there is does no harm.
+private function _TestPDFDrawing pData
+   local tAt, tFound, tLength, tStream, tDrawing
+   put 0 into tAt
+   repeat
+      put byteOffset("/Filter /FlateDecode", pData, tAt) into tFound
+      if tFound is 0 then exit repeat
+      add tFound to tAt
+      put byteOffset(">>" & lf & "stream" & lf, pData, tAt) into tFound
+      if tFound is 0 then exit repeat
+      add tFound + 9 to tAt
+      put byteOffset(lf & "endstream", pData, tAt) into tLength
+      if tLength is 0 then exit repeat
+      -- (without zlib's own two bytes before it and four after it)
+      put binaryEncode("H*", "1f8b0800000000000003") & byte tAt + 3 to tAt + tLength - 5 of pData \
+            & binaryEncode("ii", 0, 100000) into tStream
+      put decompress(tStream) after tDrawing
+      add tLength to tAt
+   end repeat
+   return tDrawing
+end _TestPDFDrawing
 
 -- The object of a PDF that has a title, from its number to its end
 private function _TestPDFObjectOf pTitle, pData

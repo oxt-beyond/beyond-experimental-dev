@@ -44,7 +44,9 @@ release as it is, without OXT-Beyond's changes, by
 (which takes oxt-beyond.patch back in a copy). So no change of ours changes
 the PDF of a sound font. A PDF is held without its cross-reference table,
 and without the page's number that the release writes in a comment
-(OXT-Beyond's does not), which moves what comes after it.
+(OXT-Beyond's does not), which moves what comes after it. Those PDFs are of
+version 1.4, and the other tests' of 1.5, as revpdfprinter's: the release
+packs its objects away from 1.5 on, OXT-Beyond's only from 1.6 on.
 
 Damaged holds the changes one by one: for each, a file that made a cairo
 without it read or write outside its memory, take forever, or give up the
@@ -57,6 +59,7 @@ import ast
 import concurrent.futures
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -65,6 +68,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -77,8 +81,11 @@ THIRDPARTY = libraries.THIRDPARTY
 CAIRO = os.path.join(THIRDPARTY, 'libcairo')
 FONTS = os.path.join(FIXTURES, 'fonts')
 sys.path.insert(0, FONTS)
+sys.path.insert(0, os.path.dirname(HERE))
 
 import make_fonts  # noqa: E402
+import pdf_page  # noqa: E402
+
 TINY_CFF = os.path.join(FONTS, 'oxt-tiny-cff.otf.fixture')
 TINY_CID = os.path.join(FONTS, 'oxt-tiny-cid.otf.fixture')
 TINY_TYPE1 = os.path.join(FONTS, 'oxt-tiny.pfb.fixture')
@@ -176,11 +183,15 @@ def build_cairo(work, cairo_root=CAIRO, checks=False):
     defines = ['-D' + define for define in target['defines']] + ['-DNDEBUG']
     includes = ['-I' + os.path.join(cairo_root, folder) for folder in target['include_dirs']]
     includes += freetype_include + zlib_include
-    cairo = archive_of(os.path.join(work, name, 'cairo'), cairo_root, cairo_sources('linux'),
-                       flags + defines + includes)
+    # (pixman, which scales pictures, shifts numbers below zero to the left. C
+    # leaves open what that gives, and each compiler that builds it says what)
+    archives = [archive_of(os.path.join(work, name, folder), cairo_root,
+                           [source for source in cairo_sources('linux') if source.startswith(folder + '/')],
+                           flags + more + defines + includes)
+                for folder, more in (('src', []), ('pixman', ['-fno-sanitize=shift-base'] if checks else []))]
     program = os.path.join(work, name, 'cairo_pdf')
     subprocess.run([libraries.compiler(), '-O1', '-w'] + flags + defines + includes
-                   + [os.path.join(FIXTURES, 'cairo_pdf.c'), cairo, freetype, zlib, '-lm', '-o', program], check=True)
+                   + [os.path.join(FIXTURES, 'cairo_pdf.c')] + archives + [freetype, zlib, '-lm', '-o', program], check=True)
     return program
 
 
@@ -235,7 +246,7 @@ def pdf_digests(program, work):
     def one(job):
         name, path, seed = job
         odd = int(seed) & 1
-        status, pdf, stderr = make_pdf(program, path, texts[odd], TINY_JPEG if odd else '-', seed)
+        status, pdf, stderr = make_pdf(program, path, texts[odd], TINY_JPEG if odd else '-', seed, options=['-4'])
         whole = what_failed(status, stderr) is None and pdf.startswith(b'%PDF')
         return name, seed, hashlib.sha256(held_part(pdf)).hexdigest() if whole else 'fails'
 
@@ -263,6 +274,12 @@ def pin():
 def pdf_objects(pdf):
     """{number: bytes} of the objects of a PDF of cairo's."""
     return {int(m.group(1)): m.group(2) for m in re.finditer(rb'^(\d+) 0 obj\n(.*?)\nendobj$', pdf, re.S | re.M)}
+
+
+def pdf_streams(pdf):
+    """The data of the streams of a PDF of cairo's that are packed, unpacked."""
+    return [zlib.decompress(m.group(1)) for m in re.finditer(rb'/FlateDecode\n(?:(?!endobj).)*?>>\nstream\n(.*?)\nendstream',
+                                                             pdf, re.S)]
 
 
 def pdf_pages(objects):
@@ -372,10 +389,12 @@ class Compiled(unittest.TestCase):
         shutil.rmtree(cls.work, ignore_errors=True)
 
     def pdf(self, font, image='-', seed='3', text=1, options=()):
-        """The PDF, which both programs must make alike."""
+        """The PDF, which both programs must make alike. text: one of the two, or
+        a file."""
         pdfs = []
         for program in (self.built, self.checked):
-            status, pdf, stderr = make_pdf(program, font, self.texts[text], image, seed, options=options)
+            status, pdf, stderr = make_pdf(program, font, self.texts[text] if isinstance(text, int) else text, image,
+                                           seed, options=options)
             self.assertEqual(None, what_failed(status, stderr), os.path.basename(font))
             pdfs.append(pdf)
         self.assertTrue(pdfs[0] == pdfs[1])
@@ -407,6 +426,53 @@ class Compiled(unittest.TestCase):
         self.assertTrue(jpeg in pdf)
         # tiny.jpg has no Adobe segment, so nothing inverts it
         self.assertFalse(b'/Decode [ 1 0 1 0 1 0 1 0 ]' in pdf)
+
+    def test_the_document_is_in_the_open(self):
+        """PDF 1.5, as from cairo 1.15.2, and nothing but data is packed: a
+        script can look for its pages, its links and its title."""
+        pdf = self.pdf(ARIMO, text=0, seed='2', options=['-l'])
+        self.assertTrue(pdf.startswith(b'%PDF-1.5\n'), pdf[:9])
+        self.assertFalse(b'/ObjStm' in pdf or b'/Type /XRef' in pdf)
+        self.assertTrue(re.search(rb'\nxref\n0 \d+\n0000000000 65535 f *\n', pdf))
+        self.assertTrue(b'\ntrailer\n' in pdf)
+
+    def test_the_text_behind_letters_that_several_characters_make(self):
+        """What a reader copies, searches for and reads aloud. (cairo writes
+        it from PDF 1.5 on.)"""
+        pdf = self.pdf(ARIMO, text=0, seed='2', options=['-c'])
+        drawing = b'\n'.join(data for data in pdf_streams(pdf) if b'BT\n' in data)
+        behind = re.findall(rb'/Span << /ActualText <(\w+)> >> BDC\n((?:(?!EMC).)*)EMC', drawing, re.S)
+        # (what is outside the page is not drawn, and has its text so too)
+        self.assertEqual([(b'feff00650301', b'e'), (b'feff0e33', b'ox')],
+                         [(text, b''.join(re.findall(rb'\((.*?)\)', letters))) for text, letters in behind if letters])
+
+    def test_an_emoji_is_where_it_was_drawn_for(self):
+        """A picture of a font, in other sizes than its own: on the pixels that
+        it touches there. (The release had it a pixel too low, and one that
+        begins left of its place a pixel too far to the right.)"""
+        # (one picture is inside its letter's place, the other around it; and with
+        # 23 pixels, none of the edges is between two pixels in another size)
+        sizes, pixels = set(), 23
+        pictures = {'A': (23, 2, 15, 18, 16), '\U0001f600': (25, -1, 17, 21, 21)}
+        font, text = os.path.join(self.work, 'colour.ttf'), os.path.join(self.work, 'colour.txt')
+        with open(font, 'wb') as f:
+            f.write(make_fonts.colour(pictures, pixels))
+        with open(text, 'w', encoding='utf-8', newline='\n') as f:
+            f.write('A\U0001f600A\n' * 12)
+        for page in pdf_page.Shown(self.pdf(font, text=text, seed='2')).pages:
+            letters = pdf_page.letters(page.marks)
+            self.assertEqual(12, len(letters))
+            for letter in letters:
+                size = letter['place'][0]
+                sizes.add(size)
+                picture, = letter['marks']
+                self.assertEqual('picture', picture.kind)
+                _, left, top, width, height = [n * size / pixels for n in pictures[letter['characters']]]
+                wanted = (math.floor(left), math.floor(top - height), math.ceil(left + width), math.ceil(top))
+                for is_at, should_be in zip(picture.around, wanted):
+                    self.assertAlmostEqual(should_be, is_at, 2, (size, letter['characters'], picture.around, wanted))
+                self.assertEqual((wanted[2] - wanted[0], wanted[3] - wanted[1]), picture['pixels'].size)
+        self.assertGreater(len(sizes), 6)
 
     def test_links_are_where_they_were_put(self):
         """On pages of three heights (300, 310 and 320), and not to whole

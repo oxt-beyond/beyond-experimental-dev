@@ -6,6 +6,10 @@
  *     information about the document, on pages of different heights.
  * -f<bytes>: the disk is full after that many bytes.
  * -s<number>: the text is that many times as large.
+ * -c: letters that several characters make, and a character that several
+ *     letters make, at the end of the first page.
+ * -4: the document is PDF 1.4, where the release of cairo has its objects in
+ *     the open too. (revpdfprinter's are PDF 1.5.)
  * An odd seed asks for some glyphs by numbers the font may not have and
  * shows some lines as glyphs alone; "glyphs" is a list of glyph numbers
  * with commas, shown as glyphs alone on the first page.
@@ -79,6 +83,24 @@ static void text_line(cairo_t *cr, FT_Face face, const unsigned char *text, size
     else
         cairo_show_text_glyphs(cr, (const char *)text, (int)len, glyphs, n, clusters, n, (cairo_text_cluster_flags_t)0);
     free(glyphs); free(clusters);
+}
+
+/* "e", an "e" with an accent of its own, "x", and a vowel of Thai that is
+ * drawn as two letters. The second "e" is the letter of the first, so only the
+ * text behind it says what it is; the vowel is no single letter at all. */
+static void clusters_line(cairo_t *cr, FT_Face face)
+{
+    static const char text[] = "e" "e\xcc\x81" "x" "\xe0\xb8\xb3";
+    cairo_glyph_t glyphs[5];
+    cairo_text_cluster_t clusters[4] = { { 1, 1 }, { 3, 1 }, { 1, 1 }, { 3, 2 } };
+    const char *letters = "eexox";
+    int i;
+    for (i = 0; i < 5; i++) {
+        glyphs[i].index = FT_Get_Char_Index(face, letters[i]);
+        glyphs[i].x = 10 + 12 * i; glyphs[i].y = 280;
+    }
+    cairo_set_font_size(cr, 10);
+    cairo_show_text_glyphs(cr, text, (int)strlen(text), glyphs, 5, clusters, 4, (cairo_text_cluster_flags_t)0);
 }
 
 /* An anchor or a link, as a tag around nothing that says where it is, in a
@@ -202,13 +224,16 @@ int main(int argc, char **argv)
     FT_Library lib; FT_Face face;
     cairo_surface_t *surface; cairo_t *cr; cairo_font_face_t *font;
     unsigned char *text, *img = NULL; size_t text_len, img_len = 0, at = 0;
-    int page, odd, status, chapter = 0, links = 0;
+    int page, odd, status, chapter = 0, links = 0, joined = 0;
     double scale = 1;
+    cairo_pdf_version_t version = CAIRO_PDF_VERSION_1_5;
 
     for (; argc > 1 && argv[1][0] == '-'; argc--, argv++) {
         if (argv[1][1] == 'l') links = 1;
         if (argv[1][1] == 'f') s_room = strtol(argv[1] + 2, NULL, 10);
         if (argv[1][1] == 's') scale = strtod(argv[1] + 2, NULL);
+        if (argv[1][1] == 'c') joined = 1;
+        if (argv[1][1] == '4') version = CAIRO_PDF_VERSION_1_4;
     }
     if (argc < 5) return 2;
     s_seed = (uint32_t)strtoul(argv[4], NULL, 10);
@@ -221,7 +246,7 @@ int main(int argc, char **argv)
     own_face(face);
 
     surface = cairo_pdf_surface_create_for_stream(put, NULL, 420, 300);
-    cairo_pdf_surface_restrict_to_version(surface, CAIRO_PDF_VERSION_1_4);
+    cairo_pdf_surface_restrict_to_version(surface, version);
     cr = cairo_create(surface);
     font = cairo_ft_font_face_create_for_ft_face(face, 0);
     cairo_set_font_face(cr, font);
@@ -260,6 +285,7 @@ int main(int argc, char **argv)
             cairo_set_font_size(cr, 10);
             cairo_show_glyphs(cr, glyphs, count);
         }
+        if (page == 0 && joined) clusters_line(cr, face);
         images(cr, page == 1 ? img : NULL, img_len);
         if (links) {
             char place[64];

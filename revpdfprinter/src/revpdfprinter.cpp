@@ -56,7 +56,9 @@ static blend_to_op blend_to_op_lt[] =
 	{kMCCustomPrinterBlendSrcIn,		CAIRO_OPERATOR_IN},
 	{kMCCustomPrinterBlendDstIn,		CAIRO_OPERATOR_DEST_IN},
 	{kMCCustomPrinterBlendSrcOut,		CAIRO_OPERATOR_OUT},
-	{kMCCustomPrinterBlendDstOut,		CAIRO_OPERATOR_DEST_OUT},
+	// (as every LiveCode has printed it. CAIRO_OPERATOR_DEST_OUT would make a picture of the page's
+	// text, and for a graphic that nothing shows through not print what the screen has there either)
+	{kMCCustomPrinterBlendDstOut,		CAIRO_OPERATOR_COLOR_DODGE},
 	{kMCCustomPrinterBlendSrcAtop,		CAIRO_OPERATOR_ATOP},
 	{kMCCustomPrinterBlendDstAtop,		CAIRO_OPERATOR_DEST_ATOP},
 	{kMCCustomPrinterBlendXor,			CAIRO_OPERATOR_XOR},
@@ -466,9 +468,11 @@ bool MCPDFPrintingDevice::BeginDocument(const MCCustomPrinterDocument& p_documen
 
 	if (t_success)
 	{
-		// From version 1.5 on, cairo packs all but the drawing of a PDF away compressed. Scripts
+		// From version 1.6 on, our cairo packs all but the drawing of a PDF away compressed. Scripts
 		// that look into the file (for its pages, or for a link's address) find them in the open.
-		cairo_pdf_surface_restrict_to_version(m_surface, CAIRO_PDF_VERSION_1_4);
+		// Below 1.5 the text behind a letter that several characters make would be lost, and with
+		// it what a reader copies and searches for in Thai or Hindi, and in emoji.
+		cairo_pdf_surface_restrict_to_version(m_surface, CAIRO_PDF_VERSION_1_5);
 
 		for (uint32_t i = 0; i < p_document . option_count && t_success; i++)
 			t_success = set_document_info(p_document . option_keys[i], p_document . option_values[i]);
@@ -575,6 +579,15 @@ bool MCPDFPrintingDevice::EndGroup(void)
 	cairo_pop_group_to_source(m_context);
 
 	cairo_save(m_context);
+	if (t_group -> operation == CAIRO_OPERATOR_SOURCE && t_group -> opacity == 1.0 && m_groups == nil)
+	{
+		// (what this does is to take away all that is on the page and to draw the group. Told so in
+		// two steps cairo writes what the group and the rest of the page have as it is, as it did up
+		// to 1.15.2; in one step it makes a picture of the whole page, with its text)
+		cairo_set_operator(m_context, CAIRO_OPERATOR_CLEAR);
+		cairo_paint(m_context);
+		t_group -> operation = CAIRO_OPERATOR_OVER;
+	}
 	cairo_set_operator(m_context, t_group -> operation);
 	cairo_paint_with_alpha(m_context, t_group -> opacity);
 	cairo_restore(m_context);

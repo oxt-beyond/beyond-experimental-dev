@@ -2292,7 +2292,11 @@ _cairo_pdf_surface_close_group (cairo_pdf_surface_t *surface,
 static cairo_int_status_t
 _cairo_pdf_surface_open_object_stream (cairo_pdf_surface_t *surface)
 {
-    if (surface->debug || surface->pdf_version < CAIRO_PDF_VERSION_1_5) {
+    /* OXT-Beyond: from 1.6 on, and in the release from 1.5 on. A document of
+     * PDF 1.5 has its objects in the open here, as from cairo 1.15.2, so that
+     * scripts can look into it, and the text behind letters that several
+     * characters make (ActualText), which cairo writes from 1.5 on. */
+    if (surface->debug || surface->pdf_version < CAIRO_PDF_VERSION_1_6) {
 	/* Object streams not supported. All objects will be written
 	 * directly to the file. */
 	assert (surface->pdf_stream.active == FALSE);
@@ -2744,7 +2748,8 @@ _cairo_pdf_surface_finish (void *abstract_surface)
     if (unlikely (status))
 	goto CLEANUP;
 
-    if (!surface->debug && surface->pdf_version >= CAIRO_PDF_VERSION_1_5)
+    /* OXT-Beyond: from 1.6 on (see _cairo_pdf_surface_open_object_stream) */
+    if (!surface->debug && surface->pdf_version >= CAIRO_PDF_VERSION_1_6)
     {
 	xref_res = _cairo_pdf_surface_new_object (surface);
 	status = _cairo_pdf_surface_write_xref_stream (surface,
@@ -2794,7 +2799,7 @@ _cairo_pdf_surface_finish (void *abstract_surface)
 	if (status == CAIRO_STATUS_SUCCESS)
 	    status = status2;
     }
-    /* OXT-Beyond: only a stream of its own. Up to PDF 1.4 there is none and
+    /* OXT-Beyond: only a stream of its own. Up to PDF 1.5 there is none and
      * this is the document's output, which is destroyed below. The release
      * destroyed it here too, and an error while the document was being
      * finished (a full disk, for one) freed it twice and ended the program. */
@@ -6897,10 +6902,13 @@ cairo_pdf_surface_emit_color_glyph_image (cairo_pdf_surface_t *surface,
     if (unlikely (status))
 	goto FAIL;
 
-    extents.x = _cairo_fixed_to_double (scaled_glyph->bbox.p1.x);
-    extents.y = _cairo_fixed_to_double (scaled_glyph->bbox.p1.y);
-    extents.width = _cairo_fixed_to_double (scaled_glyph->bbox.p2.x) - extents.x;
-    extents.height = _cairo_fixed_to_double (scaled_glyph->bbox.p2.y) - extents.y;
+    /* OXT-Beyond: the picture is where it was made for. The release took the
+     * glyph's box and cut its fractions off, so that an emoji of another size
+     * than the font's own pictures was one pixel too low. */
+    extents.x = -_cairo_lround (scaled_glyph->color_surface->base.device_transform.x0);
+    extents.y = -_cairo_lround (scaled_glyph->color_surface->base.device_transform.y0);
+    extents.width = scaled_glyph->color_surface->width;
+    extents.height = scaled_glyph->color_surface->height;
 
     image_pattern = cairo_pattern_create_for_surface (&scaled_glyph->color_surface->base);
 

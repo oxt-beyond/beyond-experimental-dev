@@ -56,8 +56,18 @@ revpdfprinter uses those. The changes here keep what the documents had:
 - src/cairo-image-info.c, cairo-image-info-private.h and cairo-pdf-surface.c:
   the colours of a CMYK JPEG that Adobe's programs wrote are inverted, and the
   document says so.
-- src/cairo-pdf-surface.c: "/Type /Page" has nothing after it on its line.
-  Scripts count a document's pages by that.
+- src/cairo-pdf-surface.c:
+  - "/Type /Page" has nothing after it on its line. Scripts count a document's
+    pages by that;
+  - a document of PDF 1.5, which is what revpdfprinter asks for, has its objects
+    and their table in the open, where scripts can look for them, as those of
+    1.15.2 had. The release packs them from PDF 1.5 on, and OXT-Beyond's from 1.6
+    on. PDF 1.4 would do that too, but the release then leaves out the text
+    behind letters that several characters make, so that what is copied from
+    the document, or searched for in it, is wrong;
+  - a picture of a font (an emoji, on Linux and Android) is on the pixels that
+    it was drawn for. The release took them from the letter's box with its
+    fractions cut off, and had most of them a pixel too low.
 - src/cairo-ft-font.c (Linux and Android): an FT_Face that cairo is given
   keeps its owner's size and transform; cairo has a size of its own. The face
   is Pango's on Linux, and the engine reads the height of a font from it: a

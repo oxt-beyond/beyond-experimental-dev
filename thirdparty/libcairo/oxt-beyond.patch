@@ -922,7 +922,20 @@
  cairo_int_status_t
 --- src/cairo-pdf-surface.c
 +++ src/cairo-pdf-surface.c
-@@ -2627,8 +2627,10 @@
+@@ -2292,7 +2292,11 @@
+ static cairo_int_status_t
+ _cairo_pdf_surface_open_object_stream (cairo_pdf_surface_t *surface)
+ {
+-    if (surface->debug || surface->pdf_version < CAIRO_PDF_VERSION_1_5) {
++    /* OXT-Beyond: from 1.6 on, and in the release from 1.5 on. A document of
++     * PDF 1.5 has its objects in the open here, as from cairo 1.15.2, so that
++     * scripts can look into it, and the text behind letters that several
++     * characters make (ActualText), which cairo writes from 1.5 on. */
++    if (surface->debug || surface->pdf_version < CAIRO_PDF_VERSION_1_6) {
+ 	/* Object streams not supported. All objects will be written
+ 	 * directly to the file. */
+ 	assert (surface->pdf_stream.active == FALSE);
+@@ -2627,8 +2631,10 @@
  	if (unlikely (status))
  	    return status;
  
@@ -934,7 +947,7 @@
  				     "   /Parent %d 0 R\n"
  				     "   /MediaBox [ 0 0 %f %f ]\n"
  				     "   /Contents %d 0 R\n"
-@@ -2639,7 +2641,6 @@
+@@ -2639,7 +2645,6 @@
  				     "      /CS /DeviceRGB\n"
  				     "   >>\n"
  				     "   /Resources %d 0 R\n",
@@ -942,12 +955,22 @@
  				     surface->pages_resource.id,
  				     page_info->width,
  				     page_info->height,
-@@ -2793,7 +2794,11 @@
+@@ -2743,7 +2748,8 @@
+     if (unlikely (status))
+ 	goto CLEANUP;
+ 
+-    if (!surface->debug && surface->pdf_version >= CAIRO_PDF_VERSION_1_5)
++    /* OXT-Beyond: from 1.6 on (see _cairo_pdf_surface_open_object_stream) */
++    if (!surface->debug && surface->pdf_version >= CAIRO_PDF_VERSION_1_6)
+     {
+ 	xref_res = _cairo_pdf_surface_new_object (surface);
+ 	status = _cairo_pdf_surface_write_xref_stream (surface,
+@@ -2793,7 +2799,11 @@
  	if (status == CAIRO_STATUS_SUCCESS)
  	    status = status2;
      }
 -    if (surface->object_stream.stream != NULL) {
-+    /* OXT-Beyond: only a stream of its own. Up to PDF 1.4 there is none and
++    /* OXT-Beyond: only a stream of its own. Up to PDF 1.5 there is none and
 +     * this is the document's output, which is destroyed below. The release
 +     * destroyed it here too, and an error while the document was being
 +     * finished (a full disk, for one) freed it twice and ended the program. */
@@ -955,7 +978,7 @@
  	status2 = _cairo_output_stream_destroy (surface->object_stream.stream);
  	if (status == CAIRO_STATUS_SUCCESS)
  	    status = status2;
-@@ -3732,13 +3737,19 @@
+@@ -3732,13 +3742,19 @@
  						 "   /Interpolate %s\n"
  						 "   /BitsPerComponent %d\n"
  						 "%s"
@@ -976,6 +999,24 @@
      }
      if (unlikely (status))
  	return status;
+@@ -6886,10 +6902,13 @@
+     if (unlikely (status))
+ 	goto FAIL;
+ 
+-    extents.x = _cairo_fixed_to_double (scaled_glyph->bbox.p1.x);
+-    extents.y = _cairo_fixed_to_double (scaled_glyph->bbox.p1.y);
+-    extents.width = _cairo_fixed_to_double (scaled_glyph->bbox.p2.x) - extents.x;
+-    extents.height = _cairo_fixed_to_double (scaled_glyph->bbox.p2.y) - extents.y;
++    /* OXT-Beyond: the picture is where it was made for. The release took the
++     * glyph's box and cut its fractions off, so that an emoji of another size
++     * than the font's own pictures was one pixel too low. */
++    extents.x = -_cairo_lround (scaled_glyph->color_surface->base.device_transform.x0);
++    extents.y = -_cairo_lround (scaled_glyph->color_surface->base.device_transform.y0);
++    extents.width = scaled_glyph->color_surface->width;
++    extents.height = scaled_glyph->color_surface->height;
+ 
+     image_pattern = cairo_pattern_create_for_surface (&scaled_glyph->color_surface->base);
+ 
 --- src/cairo-scaled-font-subsets.c
 +++ src/cairo-scaled-font-subsets.c
 @@ -900,11 +900,19 @@
