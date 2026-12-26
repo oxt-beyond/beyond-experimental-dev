@@ -113,6 +113,12 @@ class SettleBaseline(unittest.TestCase):
         with self.assertRaises(sync.Unresolved):
             sync.settle_baseline(self.conflict('lcs: a: T\n', '? lcs: a: T\n'))
 
+    def test_not_run_mark_on_one_side_is_a_persons_choice(self):
+        # (android_tests.py's: prepare --engine leaves the test out)
+        for other in ('lcs: a: T\n', '? lcs: a: T\n'):
+            with self.subTest(other=other), self.assertRaises(sync.Unresolved):
+                sync.settle_baseline(self.conflict(other, '- lcs: a: T\n'))
+
     def test_a_comment_line_is_a_persons_choice(self):
         with self.assertRaises(sync.Unresolved):
             sync.settle_baseline(self.conflict('# a new header\n', THEIRS))
