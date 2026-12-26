@@ -215,7 +215,7 @@ class Gtk3Stubs(unittest.TestCase):
             # (the headers warn of a function newer than the version given as
             # the last allowed, and of the ones GTK 3 only keeps for programs
             # like this one)
-            made = subprocess.run([compiler, '-std=c++11', '-Wdeprecated-declarations',
+            made = subprocess.run([compiler, '-std=c++17', '-Wdeprecated-declarations',
                                    '-DGDK_VERSION_MIN_REQUIRED=GDK_VERSION_3_0',
                                    '-DGDK_VERSION_MAX_ALLOWED=GDK_VERSION_3_20',
                                    '-o', 'signatures', 'signatures.cpp'] + flags,
@@ -244,7 +244,7 @@ class Gtk3Stubs(unittest.TestCase):
         with tempfile.TemporaryDirectory() as work:
             with open(os.path.join(work, 'casts.cpp'), 'w') as f:
                 f.write(CASTS)
-            subprocess.run([compiler, '-std=c++11', '-O0', '-c', 'casts.cpp'] + ['-D' + x for x in defines] + flags,
+            subprocess.run([compiler, '-std=c++17', '-O0', '-c', 'casts.cpp'] + ['-D' + x for x in defines] + flags,
                            cwd=work, check=True)
             asked = subprocess.run(['nm', '-u', 'casts.o'], cwd=work, stdout=subprocess.PIPE, check=True,
                                    universal_newlines=True).stdout

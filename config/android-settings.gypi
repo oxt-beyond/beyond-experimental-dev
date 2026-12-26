@@ -5,7 +5,9 @@
 {
 	'variables':
 	{
-		'c++_std': '<!(echo ${CXX_STD:-c++11})',
+		# The C++ standard of everything that names no other: C++17, as on
+		# every platform (tools/ci/tests/test_cxx_standard.py)
+		'c++_std': '<!(echo ${CXX_STD:-c++17})',
 		'android_lib_path%': '<!(echo ${ANDROID_LIB_PATH:+-L${ANDROID_LIB_PATH}})',
 		# OXT-Beyond: the linker, config/android.gypi's (which config.py
 		# names), again here for this file's target_conditions, which see

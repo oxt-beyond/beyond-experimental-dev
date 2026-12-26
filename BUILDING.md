@@ -111,14 +111,12 @@ see [Troubleshooting](#8-troubleshooting).
 
 Everything is compiled with Visual Studio 2022's own C++ toolset, `v143`:
 the generated projects name it (`config/win32.gypi`), and the prebuilt
-libraries are built with it. The five projects that compile CEF 156's
-headers are compiled as C++20 (`/std:c++20`), which those headers need:
-revBrowser (`external-revbrowser`), `libbrowser-cef`
-(`libbrowser-cef.dll`), the helpers `libbrowser-cefprocess` and
-`revbrowser-cefprocess`, and CEF's wrapper library
-(`libcef_library_wrapper`). libFoundation is compiled as C++17, and the
-rest as what the compiler takes for granted, C++14. You need these
-components:
+libraries are built with it. Everything is compiled as C++17
+(`/std:c++17`), as on the other platforms, but for the five projects that
+compile CEF 156's headers, which need C++20 (`/std:c++20`): revBrowser
+(`external-revbrowser`), `libbrowser-cef` (`libbrowser-cef.dll`), the
+helpers `libbrowser-cefprocess` and `revbrowser-cefprocess`, and CEF's
+wrapper library (`libcef_library_wrapper`). You need these components:
 
 | Component ID | What it is |
 | --- | --- |
@@ -131,7 +129,15 @@ Another Windows 10 or 11 SDK can be selected instead with
 `WINSDK_VERSION` ([section 5](#5-build)), but CI builds only with
 10.0.17763.0. It is the SDK that every release has been built with, and
 the C library in it is linked into the programs, so another one is a
-change to test on its own.
+change to test on its own. It is also one that scripts notice. Where a
+number ends half-way between two texts, the library of SDK 10.0.19041.0
+and later writes the even digit
+([Microsoft's note](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/printf-printf-l-wprintf-wprintf-l)):
+in an engine built with 10.0.26100.0, `format("%.0f", 2.5)` gave 2 and
+`5 / 128` gave 0.039062, where LiveCode 9.6.3 and CI's builds give 3 and
+0.039063. With `legacy_stdio_float_rounding.obj` linked in they gave 3 and
+0.039063 again, but `round(2147483649, 2)` was still 2147483648.999999.
+The engine tests hold both (`tests/lcs/core/strings/format.livecodescript`).
 
 Until December 2026 the engine and the libraries were built with Visual
 Studio 2017's compiler (toolset v141, which Visual Studio 2022 has as an

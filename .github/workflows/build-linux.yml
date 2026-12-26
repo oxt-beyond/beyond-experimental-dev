@@ -681,11 +681,12 @@ jobs:
       # The tests of tools/ci/tests that run their scripts on this build's
       # engine (they skip without one, which ci-checks.yml has not): the
       # xTalk Builder extensions' build step and its stamp, the IDE's
-      # extension folders run from a clone, and the server's shell() (its
+      # extension folders run from a clone, the server's shell() (its
       # exit code, and no kill of the process group beside an open
-      # process). The build itself wrote the stamp, the output
-      # extensions.gyp names for that step (a build system that records
-      # outputs reruns the step when it is missing).
+      # process), and that the externals and the database drivers leave
+      # memory when they are closed. The build itself wrote the stamp, the
+      # output extensions.gyp names for that step (a build system that
+      # records outputs reruns the step when it is missing).
       - name: Tests that run on the build's engine
         run: |
           B="$GITHUB_WORKSPACE/linux-$ARCH-bin"
@@ -695,7 +696,8 @@ jobs:
             python3 -m unittest -v tools/ci/tests/test_lcb_extensions_stamp.py \
               tools/ci/tests/test_repo_layout_extensions.py \
               tools/ci/tests/test_home_dictionary_startup.py \
-              tools/ci/tests/test_server_shell_exit.py
+              tools/ci/tests/test_server_shell_exit.py \
+              tools/ci/tests/test_libraries_unload.py
 
       # The .dbg files, the debug information that
       # tools/extract-debug-symbols.sh splits off every binary (about 160 MB
@@ -1242,6 +1244,13 @@ jobs:
         run: |
           tools/ci/i386-container.sh run 'python3 tools/ci/run_engine_tests.py --bin linux-x86-bin --arch x86 --jobs 4 \
             --log engine-tests.log'
+
+      # As for the other legs ("Tests that run on the build's engine")
+      - name: The externals leave memory when they are closed
+        timeout-minutes: 10
+        run: |
+          tools/ci/i386-container.sh run 'OXT_BUILD_BIN="$PWD/linux-x86-bin" python3 -m unittest -v \
+            tools/ci/tests/test_libraries_unload.py'
 
       # A standalone built from this build's runtime (standalone-community)
       # by its development engine, as the IDE's builder does at its core

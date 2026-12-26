@@ -30,9 +30,6 @@
 			'test/test_typeconvert.cpp',
             'test/test_system-library.cpp',
 		],
-		# test_string.cpp includes ICU's headers, which need it (as
-		# libFoundation itself does, below)
-		'module_test_cxx_standard': 'c++17',
 	},
 
 
@@ -66,31 +63,6 @@
 				'include',
 				'src',
 			],
-
-			# ICU 75 and later need C++17 for their C++ headers
-			# (unicode/unistr.h includes <string_view>), which
-			# foundation-unicode.cpp and foundation-locale.cpp use. The rest of
-			# the engine keeps its older standard. (A later -std wins.)
-			'cflags_cc':
-			[
-				'-std=c++17',
-			],
-
-			'xcode_settings':
-			{
-				'CLANG_CXX_LANGUAGE_STANDARD': 'c++17',
-			},
-
-			'msvs_settings':
-			{
-				'VCCLCompilerTool':
-				{
-					'AdditionalOptions':
-					[
-						'/std:c++17',
-					],
-				},
-			},
 
 			'sources':
 			[
@@ -323,22 +295,6 @@
 						'sources!':
 						[
 							'src/foundation-ffi-js.cpp',
-						],
-					},
-				],
-				[
-					# A web build merges in its build settings, -std among
-					# them, at this late stage for both of its toolsets
-					# (config/emscripten.gypi), after cflags_cc above, and
-					# so does an Android build (config/android.gypi:
-					# android-settings.gypi for the target, linux-settings.gypi
-					# for the host); so C++17 is asked for again here, where
-					# it comes last.
-					'OS in ("emscripten", "android")',
-					{
-						'cflags_cc':
-						[
-							'-std=c++17',
 						],
 					},
 				],
