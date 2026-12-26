@@ -28,11 +28,12 @@ enum
 {
 	// It is not: a frame or a filling, which Windows draws in any size
 	kMCThemePictureNone = -1,
-	// The whole part is one: a check box, a slider's knob, an option menu's
-	// arrow
+	// The whole part is one: a check box, a slider's knob. Windows enlarges it
+	// by itself on some screens
 	kMCThemePictureWhole = 0,
 	// Any other number: it has one inside a frame of so many pixels (at 100
-	// percent), as the button of a combo box
+	// percent), as the button of a combo box has its arrow. Windows never
+	// enlarges that
 };
 
 struct MCThemeDrawInfo

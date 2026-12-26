@@ -29,7 +29,9 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 // and what follows it, for MCThemeDraw). The theme has the check mark, the
 // arrow of a menu or a slider's knob in the size that the screen shows, and
 // leaves it that small in a larger place. A printed page is drawn four times
-// as large as the card, so a check box was a quarter of its size there.
+// as large as the card, so a check box was a quarter of its size there. (On a
+// screen of 125 percent or more Windows enlarges some of them by itself, which
+// MCThemePictureGrows finds out.)
 //
 // Plain C++ with no platform calls, so that the C++ tests (engine/test/
 // test_theme_pixels.cpp) run it on every platform.
@@ -74,13 +76,33 @@ inline bool MCThemePictureNeedsFitting(float p_scale, float p_screen_scale)
 	return p_screen_scale > 0 && p_scale >= p_screen_scale * 1.25f;
 }
 
+// How many pixels long a part of p_points is on a screen of p_screen_scale, to
+// the nearest whole one: a check box, 13 points, is 20 at 150 percent, which is
+// how large Windows' picture for that scale is.
+inline int32_t MCThemePicturePixels(int32_t p_points, float p_screen_scale)
+{
+	int32_t t_pixels = (int32_t)(p_points * p_screen_scale + 0.5f);
+	return t_pixels > 1 ? t_pixels : 1;
+}
+
+// Whether a picture grows with its place, or nearly so: Windows says that it
+// draws it p_usual pixels long in the place that it has on the screen, of p_size
+// pixels, and p_drawn pixels long in one of p_place. (A knob keeps its shape, so
+// it does not always fill its place: at 125 percent it is 22 pixels high in one
+// of 24, and 70 in one of 76.)
+inline bool MCThemePictureGrows(int32_t p_usual, int32_t p_size, int32_t p_drawn, int32_t p_place)
+{
+	return p_usual > 0 && 10 * (int64_t)p_drawn * p_size >= 9 * (int64_t)p_usual * p_place;
+}
+
 // How many pixels at each side of a part, which is p_width by p_height on a
 // screen of p_screen_scale, are its frame and not its picture, when they are
-// p_frame at 100 percent: two in the button of a combo box. None when nothing
-// would be left for the picture; it is fitted with its frame then.
+// p_frame at 100 percent: two in the button of a combo box. (Rounded down, so
+// that no end of an arrow counts as frame.) None when nothing would be left for
+// the picture; it is fitted with its frame then.
 inline int32_t MCThemePictureFrame(int32_t p_width, int32_t p_height, int32_t p_frame, float p_screen_scale)
 {
-	int32_t t_frame = (int32_t)(p_frame * p_screen_scale + 0.5f);
+	int32_t t_frame = (int32_t)(p_frame * p_screen_scale);
 	int32_t t_least = p_width < p_height ? p_width : p_height;
 	return t_frame > 0 && t_least > 2 * t_frame ? t_frame : 0;
 }

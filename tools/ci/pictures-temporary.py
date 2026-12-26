@@ -51,7 +51,8 @@ def grey(p):
 
 def main():
     if sys.argv[4] == 'make':
-        engines = {'released': aware_copy(released_engine(sys.argv[1], sys.argv[2]), 'aware.exe'),
+        base = os.path.abspath(os.path.join('base-engine', os.path.basename(sys.argv[3])))
+        engines = {'released': aware_copy(base, 'aware.exe'),
                    'new': aware_copy(os.path.abspath(sys.argv[3]), 'aware.exe')}
         said = []
         for which, engine in engines.items():

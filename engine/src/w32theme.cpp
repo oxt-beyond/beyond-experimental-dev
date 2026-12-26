@@ -1029,7 +1029,6 @@ static int32_t MCWin32ThemePictureOf(Widget_Type p_type)
 	{
 	case WTHEME_TYPE_CHECKBOX:
 	case WTHEME_TYPE_RADIOBUTTON:
-	case WTHEME_TYPE_OPTIONBUTTONARROW:
 	case WTHEME_TYPE_SLIDER_THUMB_HORIZONTAL:
 	case WTHEME_TYPE_SLIDER_THUMB_VERTICAL:
 	case WTHEME_TYPE_SCROLLBAR_GRIPPER_VERTICAL:
@@ -1043,6 +1042,8 @@ static int32_t MCWin32ThemePictureOf(Widget_Type p_type)
 	case WTHEME_TYPE_SCROLLBAR_BUTTON_DOWN:
 	case WTHEME_TYPE_SCROLLBAR_BUTTON_LEFT:
 	case WTHEME_TYPE_SCROLLBAR_BUTTON_RIGHT:
+	// Its button shows nothing but the arrow
+	case WTHEME_TYPE_OPTIONBUTTONARROW:
 		return 1;
 
 	case WTHEME_TYPE_COMBOBUTTON:
@@ -2309,6 +2310,31 @@ bool MCWin32ThemeDrawBuffered(MCGContextRef p_context, MCThemeDrawType p_type, M
 	return t_success;
 }
 
+extern MCGFloat MCWin32GetLogicalToScreenScale(void);
+
+// OXT-Beyond: whether Windows itself enlarges a part that is a picture as a
+// whole, p_width by p_height pixels on the screen, for p_place. At 100 percent
+// it leaves a check box, a radio button or a knob in its own size. From 125
+// percent on it enlarges them, and draws them sharper than the picture of the
+// screen would be in that size.
+static bool MCThemePictureIsEnlarged(const MCThemeDrawInfo &p_info, uint32_t p_width, uint32_t p_height, const MCRectangle &p_place)
+{
+	HDC t_dc;
+	t_dc = MCWin32GetScreenSourceDC();
+	if (getThemePartSize == NULL || t_dc == NULL)
+		return false;
+
+	RECT t_usual_place, t_place;
+	SetRect(&t_usual_place, 0, 0, p_width, p_height);
+	SetRect(&t_place, 0, 0, p_place.width, p_place.height);
+
+	SIZE t_usual, t_size;
+	return getThemePartSize((HANDLE)p_info.theme, t_dc, p_info.part, p_info.state, &t_usual_place, TS_DRAW, &t_usual) == S_OK &&
+		getThemePartSize((HANDLE)p_info.theme, t_dc, p_info.part, p_info.state, &t_place, TS_DRAW, &t_size) == S_OK &&
+		MCThemePictureGrows(t_usual.cx, p_width, t_size.cx, p_place.width) &&
+		MCThemePictureGrows(t_usual.cy, p_height, t_size.cy, p_place.height);
+}
+
 // OXT-Beyond: draws a part of the theme as the screen has it, p_width by
 // p_height pixels, and fits it into p_dst without the p_frame pixels at each of
 // its sides.
@@ -2371,31 +2397,34 @@ bool MCThemeDraw(MCGContextRef p_context, MCThemeDrawType p_type, MCThemeDrawInf
 	// they were a quarter of their size there, and half of it in a stack whose
 	// scaleFactor is 2. (LiveCode's own code did that.) In a larger place such
 	// a part is drawn as the screen has it, and that is fitted into the place
-	// (theme-pixels.h).
+	// (theme-pixels.h), unless Windows does it.
 	int32_t t_picture;
 	t_picture = kMCThemePictureNone;
 	uint32_t t_picture_width, t_picture_height, t_picture_frame;
 	t_picture_width = t_picture_height = t_picture_frame = 0;
 	MCRectangle t_picture_place;
 	t_picture_place = MCRectangleMake(0, 0, 0, 0);
+	// The scale at which every stack is drawn on the screen, 1.5 at 150 percent.
+	// (MCResGetPixelScale is 1 on Windows, whatever the screen's scale is)
+	MCGFloat t_screen_scale;
+	t_screen_scale = MCWin32GetLogicalToScreenScale();
 	if (MCGAffineTransformIsRectangular(t_transform) && !MCU_empty_rect(p_info_ptr->bounds) &&
-		MCThemePictureNeedsFitting(MCMax(t_transform.a, t_transform.d), MCResGetPixelScale()))
+		MCThemePictureNeedsFitting(MCMax(t_transform.a, t_transform.d), t_screen_scale))
 		t_picture = p_info_ptr->picture;
 	if (t_picture != kMCThemePictureNone)
 	{
-		// its whole pixels on the screen
-		MCGFloat t_screen_scale;
-		t_screen_scale = MCResGetPixelScale();
-		t_picture_width = MCMax(1, (int32_t)floorf(p_info_ptr->bounds.width * t_screen_scale));
-		t_picture_height = MCMax(1, (int32_t)floorf(p_info_ptr->bounds.height * t_screen_scale));
-
+		t_picture_width = MCThemePicturePixels(p_info_ptr->bounds.width, t_screen_scale);
+		t_picture_height = MCThemePicturePixels(p_info_ptr->bounds.height, t_screen_scale);
+		t_picture_place = MCGRectangleGetIntegerRect(MCGRectangleApplyAffineTransform(MCRectangleToMCGRectangle(p_info_ptr->bounds), t_transform));
+		if (t_picture == kMCThemePictureWhole && MCThemePictureIsEnlarged(*p_info_ptr, t_picture_width, t_picture_height, t_picture_place))
+			t_picture = kMCThemePictureNone;
+	}
+	if (t_picture != kMCThemePictureNone)
+	{
 		t_picture_frame = MCThemePictureFrame(t_picture_width, t_picture_height, t_picture, t_screen_scale);
 		if (t_picture_frame == 0)
-		{
-			t_picture_place = MCGRectangleGetIntegerRect(MCGRectangleApplyAffineTransform(MCRectangleToMCGRectangle(p_info_ptr->bounds), t_transform));
 			return MCThemeDrawPicture(p_context, p_type, *p_info_ptr, t_picture_width, t_picture_height, 0,
 				MCGRectangleApplyAffineTransform(MCRectangleToMCGRectangle(t_picture_place), MCGAffineTransformInvert(t_transform)));
-		}
 	}
 
 	// IM-2013-12-13: [[ HiDPI ]] Improve scaled UI appearance by rendering at transformed size.
