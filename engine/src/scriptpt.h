@@ -25,6 +25,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #ifndef	SCRIPTPOINT_H
 #define	SCRIPTPOINT_H
 
+#include "mcerror.h"
+
 typedef struct
 {
 	const char *token;
@@ -176,6 +178,17 @@ public:
 	// the copy constructor the token's name; operator= leaves out escapes
 	// and the tag state). MCNewSyntaxRetry reads a script again from here
 	void restore(const MCScriptPoint &sp);
+
+	// OXT-Beyond: writes down why the script does not compile: at the token that was
+	// read last, or at another place
+	void adderror(uint2 p_error)
+	{
+		MCperror->add(p_error, *this);
+	}
+	void adderror(uint2 p_error, uint2 p_line, uint2 p_pos)
+	{
+		MCperror->add(p_error, p_line, p_pos);
+	}
 
 	void allowescapes(Boolean which)
 	{

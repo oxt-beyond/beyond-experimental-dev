@@ -1635,13 +1635,13 @@ Parse_stat MCVarref::parsearray(MCScriptPoint &sp)
 			;
 		else if (dimensions == 255 || sp.parseexp(False, True, &t_new_dimension) != PS_NORMAL)
 		{
-			MCperror->add(PE_VARIABLE_BADINDEX, sp);
+			sp.adderror(PE_VARIABLE_BADINDEX);
 			return PS_ERROR;
 		}
 
 		if (sp.next(type) != PS_NORMAL || type != ST_RB)
 		{
-			MCperror->add(PE_VARIABLE_NORBRACE, sp);
+			sp.adderror(PE_VARIABLE_NORBRACE);
 			return PS_ERROR;
 		}
 

@@ -529,7 +529,7 @@ public:
 
 		if (sp . parseexp(False, True, &m_item_expr) != PS_NORMAL)
 		{
-			MCperror -> add(PE_PUT_BADEXP, sp);
+			sp.adderror(PE_PUT_BADEXP);
 			return PS_ERROR;
 		}
 
@@ -594,14 +594,14 @@ public:
 
 		if (sp . parseexp(False, True, &m_item_expr) != PS_NORMAL)
 		{
-			MCperror -> add(PE_PUT_BADEXP, sp);
+			sp.adderror(PE_PUT_BADEXP);
 			return PS_ERROR;
 		}
 
 		if (sp . skip_token(SP_FACTOR, TT_TO, PT_TO) == PS_NORMAL &&
 			sp . parseexp(False, True, &m_file_expr) != PS_NORMAL)
 		{
-			MCperror -> add(PE_PUT_BADEXP, sp);
+			sp.adderror(PE_PUT_BADEXP);
 			return PS_ERROR;
 		}
 

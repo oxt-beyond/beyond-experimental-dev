@@ -27,7 +27,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "scriptpt.h"
 
 #include "param.h"
-#include "mcerror.h"
 
 Parse_stat MCParameter::parse(MCScriptPoint &sp)
 {
@@ -35,7 +34,7 @@ Parse_stat MCParameter::parse(MCScriptPoint &sp)
 	pos = sp.getpos();
 	if (sp.parseexp(False, False, &exp) != PS_NORMAL)
 	{
-		MCperror->add(PE_PARAM_BADEXP, line, pos);
+		sp.adderror(PE_PARAM_BADEXP, line, pos);
 		return PS_ERROR;
 	}
 	return PS_NORMAL;

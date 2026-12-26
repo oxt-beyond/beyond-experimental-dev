@@ -206,13 +206,13 @@ static Parse_stat MCServerScriptParseLine(MCScriptPoint& sp, Symbol_type p_type,
 				
 				if (t_statement -> parse(sp) != PS_NORMAL)
 				{
-					MCperror -> add(PE_SCRIPT_BADSTATEMENT, sp);
+					sp.adderror(PE_SCRIPT_BADSTATEMENT);
 					t_stat = PS_ERROR;
 				}
 			}
 			else
 			{
-				MCperror -> add(PE_SCRIPT_NOTSTATEMENT, sp);
+				sp.adderror(PE_SCRIPT_NOTSTATEMENT);
 				t_stat = PS_ERROR;
 			}
 		}
@@ -222,13 +222,13 @@ static Parse_stat MCServerScriptParseLine(MCScriptPoint& sp, Symbol_type p_type,
 			t_statement = new (nothrow) MCComref(sp . gettoken_nameref());
 			if (t_statement -> parse(sp) != PS_NORMAL)
 			{
-				MCperror -> add(PE_SCRIPT_BADCOMMAND, sp);
+				sp.adderror(PE_SCRIPT_BADCOMMAND);
 				t_stat = PS_ERROR;
 			}
 		}
 		else
 		{
-			MCperror -> add(PE_SCRIPT_NOTCOMMAND, sp);
+			sp.adderror(PE_SCRIPT_NOTCOMMAND);
 			t_stat = PS_ERROR;
 		}
 
@@ -319,7 +319,7 @@ Parse_stat MCServerScript::ParseNextStatement(MCScriptPoint& sp, MCStatement*& r
 				t_statement = new (nothrow) MCEcho;
 				if (t_statement != NULL && t_statement -> parse(sp) != PS_NORMAL)
 				{
-					MCperror->add(PE_SCRIPT_BADECHO, sp);
+					sp.adderror(PE_SCRIPT_BADECHO);
 					t_stat = PS_ERROR;
 				}
 			}
@@ -383,13 +383,13 @@ Parse_stat MCServerScript::ParseNextStatement(MCScriptPoint& sp, MCStatement*& r
 						{
 							sp . sethandler(NULL);
 							delete t_new_handler;
-							MCperror -> add(PE_SCRIPT_BADHANDLER, sp);
+							sp.adderror(PE_SCRIPT_BADHANDLER);
 							t_stat = PS_ERROR;
 						}
 					}
 					else
 					{
-						MCperror -> add(PE_SCRIPT_BADHANDLERTYPE, sp);
+						sp.adderror(PE_SCRIPT_BADHANDLERTYPE);
 						t_stat = PS_ERROR;
 					}
 				}
@@ -414,7 +414,7 @@ Parse_stat MCServerScript::ParseNextStatement(MCScriptPoint& sp, MCStatement*& r
 					
 					if (t_statement != NULL && t_statement->parse(sp) != PS_NORMAL)
 					{
-						MCperror->add(PE_SCRIPT_BADVAR, sp);
+						sp.adderror(PE_SCRIPT_BADVAR);
 						t_stat = PS_ERROR;
 					}
 				}
@@ -435,13 +435,13 @@ Parse_stat MCServerScript::ParseNextStatement(MCScriptPoint& sp, MCStatement*& r
 			t_stat = sp . skip_eol();
 			if (t_stat != PS_NORMAL)
 			{
-				MCperror -> add(PE_SCRIPT_BADEOL, sp);
+				sp.adderror(PE_SCRIPT_BADEOL);
 				t_stat = PS_ERROR;
 			}
 		}
 		else
 		{
-			MCperror -> add(PE_SCRIPT_BADCHAR, sp);
+			sp.adderror(PE_SCRIPT_BADCHAR);
 			t_stat = PS_ERROR;
 		}
 	}

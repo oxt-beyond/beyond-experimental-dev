@@ -238,7 +238,7 @@ Parse_stat MCChunk::parse(MCScriptPoint &sp, Boolean doingthe)
 		{
 			if (need_target)
 			{
-				MCperror->add(PE_CHUNK_NOCHUNK, sp);
+				sp.adderror(PE_CHUNK_NOCHUNK);
 				return PS_ERROR;
 			}
 			else
@@ -263,7 +263,7 @@ Parse_stat MCChunk::parse(MCScriptPoint &sp, Boolean doingthe)
 						            || sp.findnewvar(sp.gettoken_nameref(), kMCEmptyName, &destvar) != PS_NORMAL)))
 						{
 							delete newfact;
-							MCperror->add(PE_CHUNK_NOVARIABLE, sp);
+							sp.adderror(PE_CHUNK_NOVARIABLE);
 							return PS_ERROR;
 						}
 						destvar->parsearray(sp);
@@ -277,8 +277,7 @@ Parse_stat MCChunk::parse(MCScriptPoint &sp, Boolean doingthe)
 						sp.backup();
 						if (sp.parseexp(True, False, &source) != PS_NORMAL)
 						{
-							MCperror->add
-							(PE_CHUNK_BADEXP, sp);
+							sp.adderror(PE_CHUNK_BADEXP);
 							return PS_ERROR;
 						}
 						desttype = DT_EXPRESSION;
@@ -300,8 +299,7 @@ Parse_stat MCChunk::parse(MCScriptPoint &sp, Boolean doingthe)
 					sp.backup();
 					if (sp.parseexp(True, False, &source) != PS_NORMAL)
 					{
-						MCperror->add
-						(PE_CHUNK_BADEXP, sp);
+						sp.adderror(PE_CHUNK_BADEXP);
 						return PS_ERROR;
 					}
 					return PS_NORMAL;
@@ -311,8 +309,7 @@ Parse_stat MCChunk::parse(MCScriptPoint &sp, Boolean doingthe)
 			case TT_PREP:
 				if (need_target)
 				{
-					MCperror->add
-					(PE_CHUNK_BADPREP, sp);
+					sp.adderror(PE_CHUNK_BADPREP);
 					return PS_ERROR;
 				}
 				sp.backup();
@@ -322,15 +319,13 @@ Parse_stat MCChunk::parse(MCScriptPoint &sp, Boolean doingthe)
 				{
 					if (curref->etype != CT_EXPRESSION)
 					{
-						MCperror->add
-						(PE_CHUNK_BADRANGE, sp);
+						sp.adderror(PE_CHUNK_BADRANGE);
 						return PS_ERROR;
 					}
 					curref->etype = CT_RANGE;
 					if (sp.parseexp(False, False, &curref->endpos) != PS_NORMAL)
 					{
-						MCperror->add
-						(PE_CHUNK_NOENDEXP, sp);
+						sp.adderror(PE_CHUNK_NOENDEXP);
 						return PS_ERROR;
 					}
 				}
@@ -353,8 +348,7 @@ Parse_stat MCChunk::parse(MCScriptPoint &sp, Boolean doingthe)
 			case TT_CLASS:
 				if (te->which != CT_MARKED)
 				{
-					MCperror->add
-					(PE_CHUNK_NOCHUNK, sp);
+					sp.adderror(PE_CHUNK_NOCHUNK);
 					return PS_ERROR;
 				}
 				marked = True;
@@ -383,7 +377,7 @@ Parse_stat MCChunk::parse(MCScriptPoint &sp, Boolean doingthe)
 					if ((lterm != CT_UNDEFINED && nterm > lterm)
 					    || (nterm == lterm && !MCChunkTermIsNestable(nterm)))
 					{
-						MCperror->add(PE_CHUNK_BADORDER, sp);
+						sp.adderror(PE_CHUNK_BADORDER);
 						return PS_ERROR;
 					}
 					curref = new (nothrow) MCCRef;
@@ -414,7 +408,7 @@ Parse_stat MCChunk::parse(MCScriptPoint &sp, Boolean doingthe)
 						if (sp.parseexp(curref->otype <= CT_LAST_CONTROL, False,
 						                &curref->startpos) != PS_NORMAL)
 						{
-							MCperror->add(PE_CHUNK_NOSTARTEXP, sp);
+							sp.adderror(PE_CHUNK_NOSTARTEXP);
 							delete curref;
 							return PS_ERROR;
 						}
@@ -440,7 +434,7 @@ Parse_stat MCChunk::parse(MCScriptPoint &sp, Boolean doingthe)
 					case CT_STACK:
 						if (oterm > CT_STACK)
 						{
-							MCperror->add(PE_CHUNK_BADSTACKREF, sp);
+							sp.adderror(PE_CHUNK_BADSTACKREF);
 							delete curref;
 							return PS_ERROR;
 						}
@@ -528,7 +522,7 @@ Parse_stat MCChunk::parse(MCScriptPoint &sp, Boolean doingthe)
 					lterm = nterm;
 					break;
 				default: /* chunk class */
-					MCperror->add(PE_CHUNK_BADCHUNK, sp);
+					sp.adderror(PE_CHUNK_BADCHUNK);
 					return PS_ERROR;
 				}
 				doingthe = False;
@@ -570,7 +564,7 @@ Parse_stat MCChunk::parse(MCScriptPoint &sp, Boolean doingthe)
 						sp.backup();
 						if (sp.parseexp(True, False, &source) != PS_NORMAL)
 						{
-							MCperror->add(PE_CHUNK_BADEXP, sp);
+							sp.adderror(PE_CHUNK_BADEXP);
 							return PS_ERROR;
 						}
 						return PS_NORMAL;
@@ -595,13 +589,13 @@ Parse_stat MCChunk::parse(MCScriptPoint &sp, Boolean doingthe)
 					desttype = DT_OWNER;
 					if (sp . skip_token(SP_FACTOR, TT_OF) != PS_NORMAL && !doingthe)
 					{
-						MCperror -> add(PE_PROPERTY_NOTOF, sp);
+						sp.adderror(PE_PROPERTY_NOTOF);
 						return PS_ERROR;
 					}
 					source = new (nothrow) MCChunk(False);
 					if (static_cast<MCChunk *>(source) -> parse(sp, False) != PS_NORMAL)
 					{
-						MCperror->add(PE_PROPERTY_BADCHUNK, sp);
+						sp.adderror(PE_PROPERTY_BADCHUNK);
 						return PS_ERROR;
 					}
 					return PS_NORMAL;
@@ -639,7 +633,7 @@ Parse_stat MCChunk::parse(MCScriptPoint &sp, Boolean doingthe)
 						sp.backup();
 						if (sp.parseexp(True, False, &source) != PS_NORMAL)
 						{
-							MCperror->add(PE_CHUNK_BADEXP, sp);
+							sp.adderror(PE_CHUNK_BADEXP);
 							return PS_ERROR;
 						}
 						// MW-2013-06-20: [[ Bug 10966 ]] Make sure we mark the chunk as being of
@@ -661,8 +655,7 @@ Parse_stat MCChunk::parse(MCScriptPoint &sp, Boolean doingthe)
 				if (sp.skip_token(SP_FACTOR, TT_LPAREN) == PS_NORMAL)
 					if (sp.skip_token(SP_FACTOR, TT_RPAREN) != PS_NORMAL)
 					{
-						MCperror->add
-						(PE_CHUNK_BADEXP, sp);
+						sp.adderror(PE_CHUNK_BADEXP);
 						return PS_ERROR;
 					}
 				return PS_NORMAL;
@@ -671,14 +664,12 @@ Parse_stat MCChunk::parse(MCScriptPoint &sp, Boolean doingthe)
 				{
 					if (!noobjectchunks())
 					{
-						MCperror->add
-						(PE_CHUNK_NOCHUNK, sp);
+						sp.adderror(PE_CHUNK_NOCHUNK);
 						return PS_ERROR;
 					}
 					if (desttype != DT_UNDEFINED)
 					{
-						MCperror->add
-						(PE_CHUNK_BADDEST, sp);
+						sp.adderror(PE_CHUNK_BADDEST);
 						return PS_ERROR;
 					}
 					if (doingthe)
@@ -686,7 +677,7 @@ Parse_stat MCChunk::parse(MCScriptPoint &sp, Boolean doingthe)
 					sp.backup();
 					if (sp.parseexp(True, False, &source) != PS_NORMAL)
 					{
-						MCperror->add(PE_CHUNK_BADEXP, sp);
+						sp.adderror(PE_CHUNK_BADEXP);
 						return PS_ERROR;
 					}
 				}
@@ -701,18 +692,18 @@ Parse_stat MCChunk::parse(MCScriptPoint &sp, Boolean doingthe)
 			{
 				if (!noobjectchunks())
 				{
-					MCperror->add(PE_CHUNK_NOCHUNK, sp);
+					sp.adderror(PE_CHUNK_NOCHUNK);
 					return PS_ERROR;
 				}
 				if (desttype != DT_UNDEFINED)
 				{
-					MCperror->add(PE_CHUNK_BADDEST, sp);
+					sp.adderror(PE_CHUNK_BADDEST);
 					return PS_ERROR;
 				}
 				sp.backup();
 				if (sp.parseexp(True, True, &source) != PS_NORMAL)
 				{
-					MCperror->add(PE_CHUNK_BADEXP, sp);
+					sp.adderror(PE_CHUNK_BADEXP);
 					return PS_ERROR;
 				}
 

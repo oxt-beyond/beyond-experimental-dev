@@ -131,7 +131,7 @@ Parse_stat MCVisualEffect::parse(MCScriptPoint &sp)
 	sp.skip_token(SP_VISUAL, TT_VISUAL, VE_EFFECT);
 	if (sp.next(type) != PS_NORMAL)
 	{
-		MCperror->add(PE_VISUAL_NOTVISUAL, sp);
+		sp.adderror(PE_VISUAL_NOTVISUAL);
 		return PS_ERROR;
 	}
 	if (sp.lookup(SP_VISUAL, te) == PS_NORMAL && te->which != VE_EFFECT)
@@ -139,7 +139,7 @@ Parse_stat MCVisualEffect::parse(MCScriptPoint &sp)
 	sp.backup();
 	if (sp.parseexp(False, True, &nameexp) != PS_NORMAL)
 	{
-		MCperror->add(PE_VISUAL_NOTVISUAL, sp);
+		sp.adderror(PE_VISUAL_NOTVISUAL);
 		return PS_ERROR;
 	}
 	
@@ -162,7 +162,7 @@ Parse_stat MCVisualEffect::parse(MCScriptPoint &sp)
 		//   else it's an error.
 		if (sp.lookup(SP_VISUAL, te) != PS_NORMAL)
 		{
-			MCperror -> add(PE_VISUAL_NOTVISUAL, sp);
+			sp.adderror(PE_VISUAL_NOTVISUAL);
 			return PS_ERROR;
 		}
 			
@@ -188,7 +188,7 @@ Parse_stat MCVisualEffect::parse(MCScriptPoint &sp)
 		case VE_TOP:
 			if (direction != VE_UNDEFINED)
 			{
-				MCperror->add(PE_VISUAL_DUPDIRECTION, sp);
+				sp.adderror(PE_VISUAL_DUPDIRECTION);
 				return PS_ERROR;
 			}
 			direction = (Visual_effects)te->which;
@@ -221,7 +221,7 @@ Parse_stat MCVisualEffect::parse(MCScriptPoint &sp)
 	{
 		if (sp . parseexp(True, False, &soundexp) != PS_NORMAL)
 		{
-			MCperror -> add(PE_VISUAL_NOTVISUAL, sp);
+			sp.adderror(PE_VISUAL_NOTVISUAL);
 			return PS_ERROR;
 		}
 		
@@ -253,7 +253,7 @@ Parse_stat MCVisualEffect::parse(MCScriptPoint &sp)
 		}
 		else
 		{
-			MCperror -> add(PE_VISUAL_BADPARAM, sp);
+			sp.adderror(PE_VISUAL_BADPARAM);
 		}
 	}
 	while(sp . skip_token(SP_FACTOR, TT_BINOP, O_AND) == PS_NORMAL);

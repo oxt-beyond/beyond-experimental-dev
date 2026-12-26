@@ -53,7 +53,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "cmds.h"
 #include "chunk.h"
 #include "param.h"
-#include "mcerror.h"
 #include "property.h"
 #include "object.h"
 #include "button.h"
@@ -132,7 +131,7 @@ public:
 	{
 		if (sp . parseexp(False, True, &m_noun) != PS_NORMAL)
 		{
-			MCperror -> add(PE_PUT_BADEXP, sp);
+			sp.adderror(PE_PUT_BADEXP);
 			return PS_ERROR;
 		}
 
@@ -316,7 +315,7 @@ public:
 	{
 		if (sp . parseexp(False, True, &m_stackfile) != PS_NORMAL)
 		{
-			MCperror -> add(PE_PUT_BADEXP, sp);
+			sp.adderror(PE_PUT_BADEXP);
 			return PS_ERROR;
 		}
 
@@ -637,13 +636,13 @@ public:
 		initpoint(sp);
 		if (sp . skip_token(SP_FACTOR, TT_TO, PT_TO) != PS_NORMAL)
 		{
-			MCperror -> add(PE_OBJECT_NAME, sp);
+			sp.adderror(PE_OBJECT_NAME);
 			return PS_ERROR;
 		}				
 		m_object = new (nothrow) MCChunk(False);
 		if (m_object -> parse(sp, False) != PS_NORMAL)
 		{
-			MCperror -> add(PE_OBJECT_NAME, sp);
+			sp.adderror(PE_OBJECT_NAME);
 			return PS_ERROR;
 		}
 		return PS_NORMAL;		
@@ -734,18 +733,18 @@ public:
 		initpoint(sp);
 		if (sp . skip_token(SP_SUGAR, TT_UNDEFINED, SG_LISTENER) != PS_NORMAL)
 		{
-			MCperror -> add(PE_OBJECT_NAME, sp);
+			sp.adderror(PE_OBJECT_NAME);
 			return PS_ERROR;
 		}
 		if (sp . skip_token(SP_REPEAT, TT_UNDEFINED, RF_FOR) != PS_NORMAL)
 		{
-			MCperror -> add(PE_OBJECT_NAME, sp);
+			sp.adderror(PE_OBJECT_NAME);
 			return PS_ERROR;
 		}
 		m_object = new (nothrow) MCChunk(False);
 		if (m_object -> parse(sp, False) != PS_NORMAL)
 		{
-			MCperror -> add(PE_OBJECT_NAME, sp);
+			sp.adderror(PE_OBJECT_NAME);
 			return PS_ERROR;
 		}
 		return PS_NORMAL;

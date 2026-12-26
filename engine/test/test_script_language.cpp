@@ -387,6 +387,37 @@ TEST_F(script_language, says_what_is_wrong_with_a_script)
 	EXPECT_TRUE(MCperror->isclear());
 }
 
+// Whoever reads a script tells the script point what is wrong with it. That knows the
+// line, the word that was read last, and the column. (That is where the word before it
+// begins, in every engine since LiveCode's.)
+TEST_F(script_language, writes_down_where_a_script_is_wrong)
+{
+	MCScriptPoint sp(m_object, nullptr, MCSTR("get one two\n  put three"));
+	Symbol_type t_type;
+	for (int i = 0; i < 3; i++)
+		ASSERT_EQ(sp.next(t_type), PS_NORMAL);
+	sp.adderror(PE_GET_BADEXP);
+	ASSERT_EQ(sp.next(t_type), PS_EOL);
+	ASSERT_EQ(sp.skip_eol(), PS_NORMAL);
+	ASSERT_EQ(sp.next(t_type), PS_NORMAL);
+	sp.adderror(PE_STATEMENT_NOTSEP);
+	// Or it is told where, for what began before that
+	sp.adderror(PE_PUT_BADEXP, 7, 3);
+	EXPECT_EQ(text_of(*MCperror),
+			  std::to_string(PE_GET_BADEXP) + ",1,5,two\n" +
+			  std::to_string(PE_STATEMENT_NOTSEP) + ",2,1,put\n" +
+			  std::to_string(PE_PUT_BADEXP) + ",7,3");
+	MCperror->clear();
+
+	// What is only tried is not written down
+	MCerrorlock++;
+	sp.adderror(PE_GET_BADEXP);
+	sp.adderror(PE_PUT_BADEXP, 7, 3);
+	MCerrorlock--;
+	EXPECT_TRUE(MCperror->isclear());
+	EXPECT_TRUE(MCeerror->isclear());
+}
+
 TEST_F(script_language, says_where_an_error_came_from)
 {
 	ASSERT_TRUE(m_object->compile(

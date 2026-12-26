@@ -106,8 +106,10 @@ again until it changes.
 - A handler that does not compile is read once more with the words that came later
   into the language, `MCNewSyntaxRetry` (`scriptpt.h`). So an old script that uses
   such a word as a name goes on doing what it did.
-- What is wrong is written into `MCperror` (`mcerror.h`), with the line and the
-  column: first the cause, then what it was a part of.
+- Whoever finds that something is wrong tells the script point,
+  `MCScriptPoint::adderror` (`scriptpt.h`), which knows the line and the column. It
+  writes them into the list of errors, `MCperror` (`mcerror.h`): first the cause, then
+  what it was a part of.
 
 `do`, `value()` and a merge template compile a text while a script runs, inside the
 handler that asks: `MCExecContext::doscript` and `MCExecContext::eval` (`exec.cpp`).

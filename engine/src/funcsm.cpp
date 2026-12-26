@@ -34,7 +34,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "object.h"
 #include "field.h"
 #include "stack.h"
-#include "mcerror.h"
 #include "util.h"
 #include "osspec.h"
 
@@ -153,7 +152,7 @@ Parse_stat MCAnnuity::parse(MCScriptPoint &sp, Boolean the)
 
 	if (get2params(sp, &rate, &periods) != PS_NORMAL)
 	{
-		MCperror->add(PE_ANNUITY_BADPARAM, line, pos);
+		sp.adderror(PE_ANNUITY_BADPARAM, line, pos);
 		return PS_ERROR;
 	}
 	return PS_NORMAL;
@@ -186,7 +185,7 @@ Parse_stat MCAtan2::parse(MCScriptPoint &sp, Boolean the)
 
 	if (get2params(sp, &s1, &s2) != PS_NORMAL)
 	{
-		MCperror->add(PE_ATAN2_BADPARAM, line, pos);
+		sp.adderror(PE_ATAN2_BADPARAM, line, pos);
 		return PS_ERROR;
 	}
 	return PS_NORMAL;
@@ -219,7 +218,7 @@ Parse_stat MCCompound::parse(MCScriptPoint &sp, Boolean the)
 
 	if (get2params(sp, &rate, &periods) != PS_NORMAL)
 	{
-		MCperror->add(PE_COMPOUND_BADPARAM, line, pos);
+		sp.adderror(PE_COMPOUND_BADPARAM, line, pos);
 		return PS_ERROR;
 	}
 	return PS_NORMAL;
@@ -251,7 +250,7 @@ Parse_stat MCMatrixMultiply::parse(MCScriptPoint &sp, Boolean the)
 	initpoint(sp);
 	if (get2params(sp, &dest, &source) != PS_NORMAL)
 	{
-		MCperror->add(PE_MATRIXMULT_BADPARAM, sp);
+		sp.adderror(PE_MATRIXMULT_BADPARAM);
 		return PS_ERROR;
 	}
 	return PS_NORMAL;
@@ -287,7 +286,7 @@ Parse_stat MCRound::parse(MCScriptPoint &sp, Boolean the)
 
 	if (get1or2params(sp, &source, &digit, the) != PS_NORMAL)
 	{
-		MCperror->add(PE_ROUND_BADPARAM, line, pos);
+		sp.adderror(PE_ROUND_BADPARAM, line, pos);
 		return PS_ERROR;
 	}
 	return PS_NORMAL;
@@ -322,7 +321,7 @@ Parse_stat MCStatRound::parse(MCScriptPoint &sp, Boolean the)
 
 	if (get1or2params(sp, &source, &digit, the) != PS_NORMAL)
 	{
-		MCperror->add(PE_ROUND_BADPARAM, line, pos);
+		sp.adderror(PE_ROUND_BADPARAM, line, pos);
 		return PS_ERROR;
 	}
 	return PS_NORMAL;
@@ -357,7 +356,7 @@ Parse_stat MCVectorDotProduct::parse(MCScriptPoint &sp, Boolean the)
     initpoint(sp);
     if (get2params(sp, &first, &second) != PS_NORMAL)
     {
-        MCperror->add(PE_VECTORDOT_BADPARAM, sp);
+        sp.adderror(PE_VECTORDOT_BADPARAM);
         return PS_ERROR;
     }
     return PS_NORMAL;

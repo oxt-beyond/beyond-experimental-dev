@@ -29,7 +29,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "chunk.h"
 #include "operator.h"
-#include "mcerror.h"
 
 #include "exec-array.h"
 #include "exec-datetime.h"
@@ -179,7 +178,7 @@ Parse_stat MCBeginsEndsWith::parse(MCScriptPoint& sp, Boolean the)
 
     if (sp . skip_token(SP_REPEAT, TT_UNDEFINED, RF_WITH) != PS_NORMAL)
     {
-        MCperror -> add(PE_BEGINSENDS_NOWITH, sp);
+        sp.adderror(PE_BEGINSENDS_NOWITH);
         return PS_ERROR;
     }
 
@@ -236,7 +235,7 @@ Parse_stat MCMatches::parse(MCScriptPoint& sp, Boolean the)
     else
     {
         // (MCScriptPoint::parseexp has seen one: MCMatches::isahead)
-        MCperror -> add(PE_EXPRESSION_NOTFACT, sp);
+        sp.adderror(PE_EXPRESSION_NOTFACT);
         return PS_ERROR;
     }
 
@@ -328,7 +327,7 @@ Parse_stat MCAsType::parse(MCScriptPoint& sp, Boolean the)
     if (!MCAsTypeReadKind(sp, m_kind))
     {
         // (MCScriptPoint::parseexp has seen one: MCAsType::isahead)
-        MCperror -> add(PE_EXPRESSION_NOTFACT, sp);
+        sp.adderror(PE_EXPRESSION_NOTFACT);
         return PS_ERROR;
     }
 
@@ -615,7 +614,7 @@ Parse_stat MCIs::parse(MCScriptPoint &sp, Boolean the)
         {
             if (sp.skip_token(SP_VALIDATION, TT_UNDEFINED, TT_UNDEFINED) != PS_NORMAL)
             {
-	            MCperror -> add(PE_ISSTRICTLY_NOAN, sp);
+	            sp.adderror(PE_ISSTRICTLY_NOAN);
                 return PS_ERROR;
             }
             
@@ -626,7 +625,7 @@ Parse_stat MCIs::parse(MCScriptPoint &sp, Boolean the)
             {
                 if (sp.skip_token(SP_SUGAR, TT_UNDEFINED, SG_STRING) != PS_NORMAL)
                 {
-                    MCperror -> add(PE_ISSTRICTLY_NOSTRING, sp);
+                    sp.adderror(PE_ISSTRICTLY_NOSTRING);
                     return PS_ERROR;
                 }
                 
@@ -646,7 +645,7 @@ Parse_stat MCIs::parse(MCScriptPoint &sp, Boolean the)
                 valid = IV_REAL;
             else
             {
-                MCperror -> add(PE_ISSTRICTLY_NOTYPE, sp);
+                sp.adderror(PE_ISSTRICTLY_NOTYPE);
                 return PS_ERROR;
             }
         }
@@ -660,7 +659,7 @@ Parse_stat MCIs::parse(MCScriptPoint &sp, Boolean the)
     }
 	if (sp.next(type) != PS_NORMAL)
 	{
-		MCperror->add(PE_IS_NORIGHT, sp);
+		sp.adderror(PE_IS_NORIGHT);
 		return PS_ERROR;
 	}
 	if (type != ST_ID || sp.lookup(SP_FACTOR, te) != PS_NORMAL)
@@ -681,12 +680,12 @@ Parse_stat MCIs::parse(MCScriptPoint &sp, Boolean the)
 
 			if (sp.next(type) != PS_NORMAL)
 			{
-				MCperror->add(PE_IS_NOVALIDTYPE, sp);
+				sp.adderror(PE_IS_NOVALIDTYPE);
 				return PS_ERROR;
 			}
 			if (type != ST_ID || sp.lookup(SP_VALIDATION, te) != PS_NORMAL)
 			{
-				MCperror->add(PE_IS_BADVALIDTYPE, sp);
+				sp.adderror(PE_IS_BADVALIDTYPE);
 				return PS_ERROR;
 			}
             
@@ -697,7 +696,7 @@ Parse_stat MCIs::parse(MCScriptPoint &sp, Boolean the)
             {
 				if (sp.skip_token(SP_SUGAR, TT_UNDEFINED, SG_STRING) != PS_NORMAL)
                 {
-                	MCperror->add(PE_IS_BADVALIDTYPE, sp);
+                	sp.adderror(PE_IS_BADVALIDTYPE);
                     return PS_ERROR;
                 }
             }
@@ -710,7 +709,7 @@ Parse_stat MCIs::parse(MCScriptPoint &sp, Boolean the)
 				sp.skip_token(SP_FACTOR, TT_THE);
 				if (sp.next(type) != PS_NORMAL)
 				{
-					MCperror->add(PE_IS_NOVALIDTYPE, sp);
+					sp.adderror(PE_IS_NOVALIDTYPE);
 					return PS_ERROR;
 				}
 				if (sp.lookup(SP_FACTOR, te) != PS_NORMAL
@@ -718,7 +717,7 @@ Parse_stat MCIs::parse(MCScriptPoint &sp, Boolean the)
                     || (te->type != TT_CLASS
                         && (te->type != TT_FUNCTION || te->which != F_KEYS)))
 				{
-					MCperror->add(PE_IS_BADAMONGTYPE, sp);
+					sp.adderror(PE_IS_BADAMONGTYPE);
 					return PS_ERROR;
 				}
 				
@@ -812,7 +811,7 @@ Parse_stat MCIs::parse(MCScriptPoint &sp, Boolean the)
 			}
 			else
 			{
-				MCperror->add(PE_IS_NOVALIDTYPE, sp);
+				sp.adderror(PE_IS_NOVALIDTYPE);
 				return PS_ERROR;
 			}
 		return PS_NORMAL;
@@ -1236,7 +1235,7 @@ Parse_stat MCThere::parse(MCScriptPoint &sp, Boolean the)
 	initpoint(sp);
 	if (sp.skip_token(SP_FACTOR, TT_BINOP, O_IS) != PS_NORMAL)
 	{
-		MCperror->add(PE_THERE_NOIS, sp);
+		sp.adderror(PE_THERE_NOIS);
 		return PS_ERROR;
 	}
 	if (sp.skip_token(SP_FACTOR, TT_UNOP, O_NOT) == PS_NORMAL)
@@ -1244,7 +1243,7 @@ Parse_stat MCThere::parse(MCScriptPoint &sp, Boolean the)
 	sp.skip_token(SP_VALIDATION, TT_UNDEFINED, IV_UNDEFINED);
 	if (sp.next(type) != PS_NORMAL)
 	{
-		MCperror->add(PE_THERE_NOOBJECT, sp);
+		sp.adderror(PE_THERE_NOOBJECT);
 		return PS_ERROR;
 	}
 	if (sp.lookup(SP_THERE, te) != PS_NORMAL)
@@ -1253,7 +1252,7 @@ Parse_stat MCThere::parse(MCScriptPoint &sp, Boolean the)
 		object = new (nothrow) MCChunk(False);
 		if (object->parse(sp, False) != PS_NORMAL)
 		{
-			MCperror->add(PE_THERE_NOOBJECT, sp);
+			sp.adderror(PE_THERE_NOOBJECT);
 			return PS_ERROR;
 		}
 		right = new (nothrow) MCExpression(); // satisfy check in scriptpt.parse
@@ -1263,7 +1262,7 @@ Parse_stat MCThere::parse(MCScriptPoint &sp, Boolean the)
 		mode = (There_mode)te->which;
 		if (sp.parseexp(True, False, &right) != PS_NORMAL)
 		{
-			MCperror->add(PE_THERE_BADFILE, sp);
+			sp.adderror(PE_THERE_BADFILE);
 			return PS_ERROR;
 		}
 	}

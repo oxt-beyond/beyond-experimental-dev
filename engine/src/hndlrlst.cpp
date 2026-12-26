@@ -582,7 +582,7 @@ Parse_stat MCHandlerlist::parse(MCObject *objptr, MCDataRef script_utf8)
 								te -> which == HT_GETPROP || te -> which == HT_SETPROP ||
 								te -> which == HT_BEFORE || te -> which == HT_AFTER)
 						{
-							MCperror -> add(PE_HANDLERLIST_BADHANDLER, sp);
+							sp.adderror(PE_HANDLERLIST_BADHANDLER);
 							status = PS_ERROR;
 							break;
 						}
@@ -619,7 +619,7 @@ Parse_stat MCHandlerlist::parse(MCObject *objptr, MCDataRef script_utf8)
 					{
 						sp.sethandler(NULL);
 						delete newhandler;
-						MCperror->add(PE_HANDLERLIST_BADHANDLER, sp);
+						sp.adderror(PE_HANDLERLIST_BADHANDLER);
 						status = PS_ERROR;
 						break;
 					}
@@ -644,7 +644,7 @@ Parse_stat MCHandlerlist::parse(MCObject *objptr, MCDataRef script_utf8)
 							MCGlobal *gptr = new (nothrow) MCGlobal;
 							if (gptr->parse(sp) != PS_NORMAL)
 							{
-								MCperror->add(PE_HANDLER_BADVAR, sp);
+								sp.adderror(PE_HANDLER_BADVAR);
 								status = PS_ERROR;
 							}
 							delete gptr;
@@ -654,7 +654,7 @@ Parse_stat MCHandlerlist::parse(MCObject *objptr, MCDataRef script_utf8)
 						{
 							if (MCHandlerlistParseDeclaration<MCLocalVariable>(sp) != PS_NORMAL)
 							{
-								MCperror->add(PE_HANDLER_BADVAR, sp);
+								sp.adderror(PE_HANDLER_BADVAR);
 								status = PS_ERROR;
 							}
 							break;
@@ -663,7 +663,7 @@ Parse_stat MCHandlerlist::parse(MCObject *objptr, MCDataRef script_utf8)
 						{
 							if (MCHandlerlistParseDeclaration<MCLocalConstant>(sp) != PS_NORMAL)
 							{
-								MCperror->add(PE_HANDLER_BADVAR, sp);
+								sp.adderror(PE_HANDLER_BADVAR);
 								status = PS_ERROR;
 							}
 							break;
@@ -683,12 +683,12 @@ Parse_stat MCHandlerlist::parse(MCObject *objptr, MCDataRef script_utf8)
 		case PS_EOL:
 			if (sp.skip_eol() != PS_NORMAL)
 			{
-				MCperror->add(PE_HANDLERLIST_BADEOL, sp);
+				sp.adderror(PE_HANDLERLIST_BADEOL);
 				status = PS_ERROR;
 			}
 			break;
 		default:
-			MCperror->add(PE_HANDLERLIST_BADCHAR, sp);
+			sp.adderror(PE_HANDLERLIST_BADCHAR);
 			status = PS_ERROR;
 			break;
 		}

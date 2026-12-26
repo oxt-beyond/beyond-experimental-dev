@@ -2388,7 +2388,7 @@ void MCIdeScriptClassify::exec_ctxt(MCExecContext &ctxt)
             if (sp . lookup(SP_COMMAND, t_entry) != PS_NORMAL)
             {
                 if (t_type != ST_ID)
-                    MCperror -> add(PE_HANDLER_NOCOMMAND, sp);
+                    sp.adderror(PE_HANDLER_NOCOMMAND);
                 else
                 {
                     // Now we must search to see what kind of handler (if any)

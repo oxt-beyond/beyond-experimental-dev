@@ -74,7 +74,7 @@ Parse_stat MCInternal::parse(MCScriptPoint& sp)
 
 	if (sp . next(t_type) != PS_NORMAL || t_type != ST_ID)
 	{
-		MCperror -> add(PE_INTERNAL_BADVERB, sp);
+		sp.adderror(PE_INTERNAL_BADVERB);
 		return PS_ERROR;
 	}
 
@@ -137,7 +137,7 @@ Parse_stat MCInternal::parse(MCScriptPoint& sp)
     
 	if (f_statement == nil)
 	{
-		MCperror -> add(PE_INTERNAL_BADVERB, sp);
+		sp.adderror(PE_INTERNAL_BADVERB);
 		return PS_ERROR;
 	}
 
@@ -148,7 +148,7 @@ Parse_stat MCInternal::parse(MCScriptPoint& sp)
 	t_stat = sp . next(t_type);
 	if (t_stat != PS_EOF && t_stat != PS_EOL)
 	{
-		MCperror -> add(PE_INTERNAL_BADEOS, sp);
+		sp.adderror(PE_INTERNAL_BADEOS);
 		return PS_ERROR;
 	}
 
@@ -184,7 +184,7 @@ public:
 	{
 		if (sp . parseexp(False, True, &m_path_string) != PS_NORMAL)
 		{
-			MCperror -> add(PE_PUT_BADEXP, sp);
+			sp.adderror(PE_PUT_BADEXP);
 			return PS_ERROR;
 		}
 

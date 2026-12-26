@@ -542,7 +542,7 @@ Parse_stat MCProperty::parse(MCScriptPoint &sp, Boolean the)
 		effective = True;
 	if (sp.next(type) != PS_NORMAL)
 	{
-		MCperror->add(PE_PROPERTY_NOPROP, sp);
+		sp.adderror(PE_PROPERTY_NOPROP);
 		return PS_ERROR;
 	}
 	// OXT-Beyond: HyperXTalk's "the sql date". "sql" is no keyword (a
@@ -695,7 +695,7 @@ Parse_stat MCProperty::parse(MCScriptPoint &sp, Boolean the)
 				if (sp.parseexp(False, True, &(&customindex)) != PS_NORMAL
 				        || sp.next(type) != PS_NORMAL || type != ST_RB)
 				{
-					MCperror->add(PE_PROPERTY_BADINDEX, sp);
+					sp.adderror(PE_PROPERTY_BADINDEX);
 					return PS_ERROR;
 				}
 			}
@@ -716,7 +716,7 @@ Parse_stat MCProperty::parse(MCScriptPoint &sp, Boolean the)
 				which = t_override;
 			else
 			{
-				MCperror->add(PE_PROPERTY_NOTAPROP, sp);
+				sp.adderror(PE_PROPERTY_NOTAPROP);
 				return PS_ERROR;
 			}
 		}
@@ -730,14 +730,14 @@ Parse_stat MCProperty::parse(MCScriptPoint &sp, Boolean the)
 	{
 		if (sp . next(type) != PS_NORMAL)
 		{
-			MCperror->add(PE_GENERAL_NOMODIFY, sp);
+			sp.adderror(PE_GENERAL_NOMODIFY);
 			return PS_ERROR;
 		}
 
 		if (sp.lookup(SP_FACTOR, te) != PS_NORMAL ||
 			te -> which != P_DIRECTORY)
 		{
-			MCperror->add(PE_GENERAL_CANTMODIFY, sp);
+			sp.adderror(PE_GENERAL_CANTMODIFY);
 			return PS_ERROR;
 		}
 	}
@@ -773,7 +773,7 @@ Parse_stat MCProperty::parse(MCScriptPoint &sp, Boolean the)
 
 		if (sp.next(type) != PS_NORMAL)
 		{
-			MCperror->add(PE_GENERAL_NOMODIFY, sp);
+			sp.adderror(PE_GENERAL_NOMODIFY);
 			return PS_ERROR;
 		}
 
@@ -793,12 +793,12 @@ Parse_stat MCProperty::parse(MCScriptPoint &sp, Boolean the)
 				function = F_MICROSECS;
 				if (which == P_INTERNET)
 				{
-					MCperror->add(PE_FACTOR_BADPARAM, sp);
+					sp.adderror(PE_FACTOR_BADPARAM);
 					return PS_ERROR;
 				}
 				return PS_NORMAL;
 			}
-			MCperror->add(PE_GENERAL_CANTMODIFY, sp);
+			sp.adderror(PE_GENERAL_CANTMODIFY);
 			return PS_ERROR;
 		}
 
@@ -812,7 +812,7 @@ Parse_stat MCProperty::parse(MCScriptPoint &sp, Boolean the)
 			}
 			else
 			{
-				MCperror->add(PE_PROPERTY_CANTMODIFY, sp);
+				sp.adderror(PE_PROPERTY_CANTMODIFY);
 				return PS_ERROR;
 			}
 			break;
@@ -840,7 +840,7 @@ Parse_stat MCProperty::parse(MCScriptPoint &sp, Boolean the)
 				function = (Functions)te->which;
 				if (which == P_INTERNET && function != F_DATE)
 				{
-					MCperror->add(PE_FACTOR_BADPARAM, sp);
+					sp.adderror(PE_FACTOR_BADPARAM);
 					return PS_ERROR;
 				}
 				return PS_NORMAL;
@@ -848,7 +848,7 @@ Parse_stat MCProperty::parse(MCScriptPoint &sp, Boolean the)
 			case F_SCREEN_RECTS:
 				if (which != (1000 + P_WORKING))
 				{
-					MCperror -> add(PE_FACTOR_BADPARAM, sp);
+					sp.adderror(PE_FACTOR_BADPARAM);
 					return PS_ERROR;
 				}
 				
@@ -858,12 +858,12 @@ Parse_stat MCProperty::parse(MCScriptPoint &sp, Boolean the)
 				function = F_SCREEN_RECT;
 				return PS_NORMAL;
 			default:
-				MCperror->add(PE_FUNCTION_CANTMODIFY, sp);
+				sp.adderror(PE_FUNCTION_CANTMODIFY);
 				return PS_ERROR;
 			}
 			break;
 		default:
-			MCperror->add(PE_GENERAL_CANTMODIFY, sp);
+			sp.adderror(PE_GENERAL_CANTMODIFY);
 			return PS_ERROR;
 		}
 	}
@@ -1156,12 +1156,12 @@ Parse_stat MCProperty::parse(MCScriptPoint &sp, Boolean the)
 		}
 		if (sp.parseexp(False, True, &(&customindex)) != PS_NORMAL)
 		{
-			MCperror->add(PE_VARIABLE_BADINDEX, sp);
+			sp.adderror(PE_VARIABLE_BADINDEX);
 			return PS_ERROR;
 		}
 		if (sp.next(type) != PS_NORMAL || type != ST_RB)
 		{
-			MCperror->add(PE_VARIABLE_NORBRACE, sp);
+			sp.adderror(PE_VARIABLE_NORBRACE);
 			return PS_ERROR;
 		}
 		break;
@@ -1170,7 +1170,7 @@ Parse_stat MCProperty::parse(MCScriptPoint &sp, Boolean the)
 		{
 			if (sp.skip_token(SP_FACTOR, TT_RPAREN) != PS_NORMAL)
 			{
-				MCperror->add(PE_FACTOR_NORPAREN, sp);
+				sp.adderror(PE_FACTOR_NORPAREN);
 				return PS_ERROR;
 			}
 			break;
@@ -1236,7 +1236,7 @@ Parse_stat MCProperty::parse(MCScriptPoint &sp, Boolean the)
                 if (sp.parseexp(False, True, &(&customindex)) != PS_NORMAL
                         || sp.next(type) != PS_NORMAL || type != ST_RB)
                 {
-                    MCperror->add(PE_PROPERTY_BADINDEX, sp);
+                    sp.adderror(PE_PROPERTY_BADINDEX);
                     return PS_ERROR;
                 }
             }
@@ -1256,15 +1256,14 @@ Parse_stat MCProperty::parse(MCScriptPoint &sp, Boolean the)
 				//   execution outwith a handler.
 				if (sp . finduqlvar(sp.gettoken_nameref(), &(&destvar)) != PS_NORMAL)
 				{
-					MCperror->add(PE_PROPERTY_NOTOF, sp);
+					sp.adderror(PE_PROPERTY_NOTOF);
 					return PS_ERROR;
 				}
 				return PS_NORMAL;
 			}
 		if (sp.next(type) != PS_NORMAL)
 		{
-			MCperror->add
-			(PE_PROPERTY_MISSINGTARGET, sp);
+			sp.adderror(PE_PROPERTY_MISSINGTARGET);
 			return PS_ERROR;
 		}
 		Boolean doingthe = False;
@@ -1279,8 +1278,7 @@ Parse_stat MCProperty::parse(MCScriptPoint &sp, Boolean the)
 					ptype = (Chunk_term)te->which;
 					if (sp.next(type) != PS_NORMAL)
 					{
-						MCperror->add
-						(PE_PROPERTY_MISSINGTARGET, sp);
+						sp.adderror(PE_PROPERTY_MISSINGTARGET);
 						return PS_ERROR;
 					}
 					if (sp.lookup(SP_FACTOR, te) != PS_NORMAL || te->type != TT_CLASS
@@ -1311,8 +1309,7 @@ Parse_stat MCProperty::parse(MCScriptPoint &sp, Boolean the)
 					}
 					else
 					{
-						MCperror->add
-						(PE_PROPERTY_MISSINGOFORIN, sp);
+						sp.adderror(PE_PROPERTY_MISSINGOFORIN);
 						return PS_ERROR;
 					}
 				}
@@ -1327,8 +1324,7 @@ Parse_stat MCProperty::parse(MCScriptPoint &sp, Boolean the)
 					}
 					else
 					{
-						MCperror->add
-						(PE_PROPERTY_NOTOFORIN, sp);
+						sp.adderror(PE_PROPERTY_NOTOFORIN);
 						return PS_ERROR;
 					}
 				}
@@ -1341,8 +1337,7 @@ Parse_stat MCProperty::parse(MCScriptPoint &sp, Boolean the)
 		/* UNCHECKED */ target.Reset(new (nothrow) MCChunk(False));
 		if (target->parse(sp, doingthe) != PS_NORMAL)
 		{
-			MCperror->add
-			(PE_PROPERTY_BADCHUNK, sp);
+			sp.adderror(PE_PROPERTY_BADCHUNK);
 			return PS_ERROR;
 
 		}

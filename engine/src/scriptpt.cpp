@@ -771,7 +771,7 @@ Parse_stat MCScriptPoint::next(Symbol_type &type)
 	if ((stat = skip_space()) != PS_NORMAL)
 	{
 		if (stat == PS_ERROR)
-			MCperror->add(PE_PARSE_BADCHAR, *this);
+			adderror(PE_PARSE_BADCHAR);
 		token.setstring((const char *)curptr);
 		return stat;
 	}
@@ -835,7 +835,7 @@ Parse_stat MCScriptPoint::next(Symbol_type &type)
                 {
                     if (newtype == ST_EOL || newtype == ST_EOF)
                     {
-                        MCperror->add(PE_PARSE_BADLIT, *this);
+                        adderror(PE_PARSE_BADLIT);
                         return PS_ERROR;
                     }
                     else
@@ -1208,7 +1208,7 @@ Parse_stat MCScriptPoint::readtext(const unichar_t *p_startptr)
 	}
 	if (t_closer == nil)
 	{
-		MCperror -> add(PE_PARSE_BADLIT, t_line, t_pos);
+		adderror(PE_PARSE_BADLIT, t_line, t_pos);
 		MCNewSyntax::TextFailed();
 		return PS_ERROR;
 	}
@@ -1237,7 +1237,7 @@ Parse_stat MCScriptPoint::readtext(const unichar_t *p_startptr)
 				t_char++;
 			if (t_char != t_end)
 			{
-				MCperror -> add(PE_PARSE_BADLIT, t_line, t_pos);
+				adderror(PE_PARSE_BADLIT, t_line, t_pos);
 				MCNewSyntax::TextFailed();
 				return PS_ERROR;
 			}
@@ -1403,7 +1403,7 @@ Parse_stat MCScriptPoint::next(Symbol_type &type)
 	if ((stat = skip_space()) != PS_NORMAL)
 	{
 		if (stat == PS_ERROR)
-			MCperror->add(PE_PARSE_BADCHAR, *this);
+			adderror(PE_PARSE_BADCHAR);
 		token.setstring((const char *)curptr);
 		return stat;
 	}
@@ -1483,7 +1483,7 @@ Parse_stat MCScriptPoint::next(Symbol_type &type)
 			{
 				if (newtype == ST_EOL || newtype == ST_EOF)
 				{
-					MCperror->add(PE_PARSE_BADLIT, *this);
+					adderror(PE_PARSE_BADLIT);
 					return PS_ERROR;
 				}
 				else
@@ -1774,8 +1774,7 @@ MCExpression *MCScriptPoint::insertbinop(MCExpression *nfact,
 	if (cfact == NULL)
 	{
 		delete nfact;
-		MCperror->add
-		(PE_EXPRESSION_NOLFACT, *this);
+		adderror(PE_EXPRESSION_NOLFACT);
 		return NULL;
 	}
 	if (nfact->getrank() > cfact->getrank())
@@ -1829,14 +1828,14 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 		{
 			if (needfact)
 			{
-				MCperror->add(PE_EXPRESSION_NOFACT, *this);
+				adderror(PE_EXPRESSION_NOFACT);
 				return PS_ERROR;
 			}
 			else if (depth == 0)
 					return PS_NORMAL;
 				else
 				{
-					MCperror->add(PE_EXPRESSION_NORPAR, *this);
+					adderror(PE_EXPRESSION_NORPAR);
 					return PS_ERROR;
 				}
 		}
@@ -1885,7 +1884,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 			newfact = new (nothrow) MCAsType;
 			if (newfact == nil)
 			{
-				MCperror->add(PE_OUTOFMEMORY, *this);
+				adderror(PE_OUTOFMEMORY);
 				return PS_ERROR;
 			}
 			if (newfact->parse(*this, doingthe) == PS_ERROR)
@@ -1912,7 +1911,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 			}
 			else
 			{
-				MCperror->add(PE_EXPRESSION_WANTRPAR, *this);
+				adderror(PE_EXPRESSION_WANTRPAR);
 				return PS_ERROR;
 			}
 		}
@@ -1928,7 +1927,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
             real8 nvalue;
             if (!MCTypeConvertStringToReal(gettoken_stringref(), nvalue, false))
 			{
-				MCperror->add(PE_EXPRESSION_NOTLITERAL, *this);
+				adderror(PE_EXPRESSION_NOTLITERAL);
 				return PS_ERROR;
             }
 
@@ -1949,7 +1948,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 			{
 				if (needfact)
 				{
-					MCperror->add(PE_EXPRESSION_DOUBLEBINOP, *this);
+					adderror(PE_EXPRESSION_DOUBLEBINOP);
 					return PS_ERROR;
 				}
 				if ((newfact = insertbinop(new MCItem, curfact, top)) == NULL)
@@ -1976,7 +1975,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 				newfact = new (nothrow) MCArrayLiteral(type == ST_LC);
 				if (newfact == nil)
 				{
-					MCperror->add(PE_OUTOFMEMORY, *this);
+					adderror(PE_OUTOFMEMORY);
 					return PS_ERROR;
 				}
 				if (newfact->parse(*this, doingthe) != PS_NORMAL)
@@ -2011,7 +2010,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 					{
 						if (needfact)
 						{
-							MCperror->add(PE_EXPRESSION_NOFACT, *this);
+							adderror(PE_EXPRESSION_NOFACT);
 							return PS_ERROR;
 						}
 						backup();
@@ -2019,7 +2018,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 					}
 					if (curfact->getright() == NULL)
 					{
-						MCperror->add(PE_EXPRESSION_NOFACT, *this);
+						adderror(PE_EXPRESSION_NOFACT);
 						return PS_ERROR;
 					}
 					while (curfact->getroot() != NULL
@@ -2053,7 +2052,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 						else
 						{
 							delete newfact;
-							MCperror->add(PE_EXPRESSION_NOBINOP, *this);
+							adderror(PE_EXPRESSION_NOBINOP);
 							return PS_ERROR;
 						}
 					curfact = newfact;
@@ -2082,7 +2081,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 				case TT_BINOP:
 					if (needfact)
 					{
-						MCperror->add(PE_EXPRESSION_DOUBLEBINOP, *this);
+						adderror(PE_EXPRESSION_DOUBLEBINOP);
 						return PS_ERROR;
 					}
 					newfact = MCN_new_operator(te->which);
@@ -2106,7 +2105,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 					if (newfact->parse(*this, doingthe) != PS_NORMAL)
 					{
 						delete newfact;
-						MCperror->add(PE_EXPRESSION_BADCHUNK, *this);
+						adderror(PE_EXPRESSION_BADCHUNK);
 						return PS_ERROR;
 					}
 					insertfactor(newfact, curfact, top);
@@ -2117,7 +2116,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
                     // SN-2014-11-25: [[ Bug 14088 ]] MCN_new_function returns NULL in case the function doesn't exist
                     if (newfact == NULL)
                     {
-                        MCperror->add(PE_EXPRESSION_BADFUNCTION, *this);
+                        adderror(PE_EXPRESSION_BADFUNCTION);
                         return PS_ERROR;
                     }
 					thesp = *this;
@@ -2127,7 +2126,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 						delete newfact;
 						if (doingthe || !MCperror->isempty())
 						{
-							MCperror->add(PE_EXPRESSION_BADFUNCTION, *this);
+							adderror(PE_EXPRESSION_BADFUNCTION);
 							return PS_ERROR;
 						}
 						*this = thesp;
@@ -2142,7 +2141,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 						else
 							if (MCEngineScriptSettings() . explicit_variables)
 							{
-								MCperror->add(PE_EXPRESSION_NOTLITERAL, *this);
+								adderror(PE_EXPRESSION_NOTLITERAL);
 								return PS_ERROR;
 							}
 							else
@@ -2164,7 +2163,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 						if (doingthe || MCEngineScriptSettings() . explicit_variables)
 						{
 							MCerrorlock--;
-							MCperror->add(PE_PROPERTY_NOTOF, *this);
+							adderror(PE_PROPERTY_NOTOF);
 							return PS_ERROR;
 						}
 						newfact = new (nothrow) MCLiteral(gettoken_nameref());
@@ -2175,7 +2174,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 					break;
 				default:
 					backup();
-					MCperror->add(PE_EXPRESSION_NOTFACT, *this);
+					adderror(PE_EXPRESSION_NOTFACT);
 					return PS_ERROR;
 				}
 			}
@@ -2216,7 +2215,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 						{
 							if (MCStringIsEmpty(gettoken_stringref()))
 							{
-								MCperror->add(PE_EXPRESSION_NOTFACT, *this);
+								adderror(PE_EXPRESSION_NOTFACT);
 								return PS_ERROR;
 							}
 
@@ -2231,7 +2230,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 				{
 					if (type != ST_ID) 
 					{
-						MCperror->add(PE_EXPRESSION_NOTFACT, *this);
+						adderror(PE_EXPRESSION_NOTFACT);
 						return PS_ERROR;
 					}
 
@@ -2259,7 +2258,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 								//   execution outwith a handler.
 							if (findnewvar(*t_name, kMCEmptyName, &newvar) != PS_NORMAL)
 								{
-									MCperror->add(PE_EXPRESSION_NOTFACT, *this);
+									adderror(PE_EXPRESSION_NOTFACT);
 									return PS_ERROR;
 								}
 								newvar->parsearray(*this);
@@ -2271,7 +2270,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 						{
 							if (MCEngineScriptSettings() . explicit_variables)
 							{
-								MCperror->add(PE_EXPRESSION_NOTLITERAL, *this);
+								adderror(PE_EXPRESSION_NOTLITERAL);
 								return PS_ERROR;
 							}
 							else
@@ -2280,7 +2279,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 								//   execution outwith a handler.
 								if (finduqlvar(*t_name, &newvar) != PS_NORMAL)
 								{
-									MCperror->add(PE_EXPRESSION_NOTFACT, *this);
+									adderror(PE_EXPRESSION_NOTFACT);
 									return PS_ERROR;
 								}
 								newvar->parsearray(*this);
@@ -2293,7 +2292,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 					if (newfact->parse(*this, doingthe) != PS_NORMAL)
 					{
 						delete newfact;
-						MCperror->add(PE_EXPRESSION_NOTFACT, *this);
+						adderror(PE_EXPRESSION_NOTFACT);
 						return PS_ERROR;
 					}
 				}

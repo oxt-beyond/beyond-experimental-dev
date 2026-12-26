@@ -49,7 +49,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "scriptpt.h"
 #include "newobj.h"
 #include "cmds.h"
-#include "mcerror.h"
 #include "globals.h"
 #include "express.h"
 #include "internal.h"
@@ -196,7 +195,7 @@ Parse_stat MCInternalBuildMacARM::parse(MCScriptPoint& sp)
 {
     if (sp.parseexp(False, True, &m_folder_name) != PS_NORMAL)
     {
-        MCperror->add(PE_PUT_BADEXP, sp);
+        sp.adderror(PE_PUT_BADEXP);
         return PS_ERROR;
     }
     return PS_NORMAL;

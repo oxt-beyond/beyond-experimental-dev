@@ -29,7 +29,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "express.h"
 #include "executionerrors.h"
 #include "parseerrors.h"
-#include "mcerror.h"
 
 #include "exec.h"
 #include "param.h"
@@ -111,13 +110,13 @@ public:
     {
         if (sp.is_eol())
         {
-            MCperror -> add(PE_FACTOR_NOOF, sp);
+            sp.adderror(PE_FACTOR_NOOF);
             return PS_ERROR;
         }
 
         if (get1param(sp, &m_expression, the) != PS_NORMAL)
         {
-            MCperror -> add(ParseError, sp);
+            sp.adderror(ParseError);
             return PS_ERROR;
         }
 
@@ -180,7 +179,7 @@ public:
 
         if (getparams(sp, &params) != PS_NORMAL)
         {
-            MCperror->add(ParseError, line, pos);
+            sp.adderror(ParseError, line, pos);
             return PS_ERROR;
         }
         return PS_NORMAL;

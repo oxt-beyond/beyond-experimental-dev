@@ -141,7 +141,7 @@ Parse_stat MCHandler::newparam(MCScriptPoint& sp)
 		if (MCNameIsEqualToCaseless(pinfo[i] . name, t_name))
 		{
 			MCValueRelease(t_name);
-			MCperror -> add(PE_HANDLER_DUPPARAM, sp);
+			sp.adderror(PE_HANDLER_DUPPARAM);
 			return PS_ERROR;
 		}
 	}
@@ -176,7 +176,7 @@ Parse_stat MCHandler::parse(MCScriptPoint &sp, Boolean isprop)
 
 	if (sp.next(t_type) != PS_NORMAL)
 	{
-		MCperror->add(PE_HANDLER_NONAME, sp);
+		sp.adderror(PE_HANDLER_NONAME);
 		return PS_ERROR;
 	}
 
@@ -193,7 +193,7 @@ Parse_stat MCHandler::parse(MCScriptPoint &sp, Boolean isprop)
 			(sp.lookup(SP_FACTOR, te) != PS_NO_MATCH &&
 			te -> type == TT_FUNCTION))
 	{
-		MCperror->add(PE_HANDLER_BADNAME, sp);
+		sp.adderror(PE_HANDLER_BADNAME);
 		return PS_ERROR;
 	}
 	if (prop)
@@ -204,7 +204,7 @@ Parse_stat MCHandler::parse(MCScriptPoint &sp, Boolean isprop)
 			{
 				if (sp.next(t_type) != PS_NORMAL || t_type != ST_ID)
 				{
-					MCperror->add(PE_HANDLER_BADPARAM, sp);
+					sp.adderror(PE_HANDLER_BADPARAM);
 					return PS_ERROR;
 				}
 
@@ -213,7 +213,7 @@ Parse_stat MCHandler::parse(MCScriptPoint &sp, Boolean isprop)
 
 				if (sp.next(t_type) != PS_NORMAL || t_type != ST_RB)
 				{
-					MCperror->add(PE_HANDLER_BADPARAM, sp);
+					sp.adderror(PE_HANDLER_BADPARAM);
 					return PS_ERROR;
 				}
 				array = True;
@@ -238,7 +238,7 @@ Parse_stat MCHandler::parse(MCScriptPoint &sp, Boolean isprop)
 		        || sp.lookupconstant(&newfact) == PS_NORMAL)
 		{
 			delete newfact;
-			MCperror->add(PE_HANDLER_BADPARAM, sp);
+			sp.adderror(PE_HANDLER_BADPARAM);
 			return PS_ERROR;
 		}
 
@@ -263,7 +263,7 @@ Parse_stat MCHandler::parse(MCScriptPoint &sp, Boolean isprop)
     
 	if (sp.skip_eol() != PS_NORMAL)
 	{
-		MCperror->add(PE_HANDLER_BADPARAMEOL, sp);
+		sp.adderror(PE_HANDLER_BADPARAMEOL);
 		return PS_ERROR;
 	}
 	sp.sethandler(this);
@@ -277,7 +277,7 @@ Parse_stat MCHandler::parse(MCScriptPoint &sp, Boolean isprop)
 			{
 				if (sp.skip_eol() != PS_NORMAL)
 				{
-					MCperror->add(PE_HANDLER_BADLINE, sp);
+					sp.adderror(PE_HANDLER_BADLINE);
 					return PS_ERROR;
 				}
 				else
@@ -285,7 +285,7 @@ Parse_stat MCHandler::parse(MCScriptPoint &sp, Boolean isprop)
 			}
 			else
 			{
-				MCperror->add(PE_HANDLER_NOCOMMAND, sp);
+				sp.adderror(PE_HANDLER_NOCOMMAND);
 				return PS_ERROR;
 			}
 		}
@@ -295,7 +295,7 @@ Parse_stat MCHandler::parse(MCScriptPoint &sp, Boolean isprop)
 		{
 			if (t_type != ST_ID)
 			{
-				MCperror->add(PE_HANDLER_NOCOMMAND, sp);
+				sp.adderror(PE_HANDLER_NOCOMMAND);
 				return PS_ERROR;
 			}
 			newstatement = new (nothrow) MCComref(sp.gettoken_nameref());
@@ -310,25 +310,25 @@ Parse_stat MCHandler::parse(MCScriptPoint &sp, Boolean isprop)
 			case TT_END:
 				if ((stat = sp.next(t_type)) != PS_NORMAL)
 				{
-					MCperror->add(PE_HANDLER_NOEND, sp);
+					sp.adderror(PE_HANDLER_NOEND);
 					return PS_ERROR;
 				}
 				if (!MCNameIsEqualToCaseless(name, sp.gettoken_nameref()))
 				{
-					MCperror->add(PE_HANDLER_BADEND, sp);
+					sp.adderror(PE_HANDLER_BADEND);
 					return PS_ERROR;
 				}
 				lastline = sp.getline();
 				sp.skip_eol();
 				return PS_NORMAL;
 			default:
-				MCperror->add(PE_HANDLER_NOTCOMMAND, sp);
+				sp.adderror(PE_HANDLER_NOTCOMMAND);
 				return PS_ERROR;
 			}
 		}
 		if (newstatement->parse(sp) != PS_NORMAL)
 		{
-			MCperror->add(PE_HANDLER_BADCOMMAND, sp);
+			sp.adderror(PE_HANDLER_BADCOMMAND);
 			delete newstatement;
 			return PS_ERROR;
 		}
