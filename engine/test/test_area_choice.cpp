@@ -106,7 +106,7 @@ TEST_F(AreaChoice, FromOneCornerToTheOther)
 	expect_outline(area(100, 50, 81, 41));
 	EXPECT_FALSE(m_choice . IsDone());
 	// (where it comes up counts, also when no move there was told before)
-	m_choice . Release(at(200, 130));
+	EXPECT_TRUE(m_choice . Release(at(200, 130)));
 	expect_done_with(area(100, 50, 101, 81));
 }
 
@@ -155,7 +155,7 @@ TEST_F(AreaChoice, ALineIsNoClick)
 TEST_F(AreaChoice, BeforeAPressNothingBegins)
 {
 	m_choice . Move(at(10, 10));
-	m_choice . Release(at(20, 20));
+	EXPECT_FALSE(m_choice . Release(at(20, 20)));
 	EXPECT_FALSE(m_choice . IsDone());
 	EXPECT_EQ(0, m_choice . drawn);
 	m_choice . Press(at(100, 50));
@@ -197,7 +197,7 @@ TEST_F(AreaChoice, WhatComesAfterTheEndIsTooLate)
 	m_choice . Release(at(200, 130));
 	m_choice . Press(at(10, 10));
 	m_choice . Move(at(20, 20));
-	m_choice . Release(at(30, 30));
+	EXPECT_FALSE(m_choice . Release(at(30, 30)));
 	m_choice . Cancel();
 	expect_done_with(area(100, 50, 101, 81));
 }

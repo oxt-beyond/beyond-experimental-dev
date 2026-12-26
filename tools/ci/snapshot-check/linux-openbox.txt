@@ -128,20 +128,15 @@ a user draws an area with the other button
 
 a user has a button down before
   mouseDown(1) of Main
-  a picture of 1024x768, across 1024 of something else; down 768 of something else
+  a picture of 101x81, across Main 40 to 140; down Main 40 to 120
   done: snapshotCheckTake ""
-  mouseUp(1) of Main
-  mouseDown(1) of Main
   mouseUp(1) of Main
   --
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a button that goes down lets the user draw an area
   mouseDown(1) of Main
-  a picture of 1024x768, across 1024 of something else; down 768 of something else
-  mouseUp(1) of Main
-  mouseDown(1) of Main
-  a picture of 1024x768, across 1024 of something else; down 768 of something else
+  a picture of 101x81, across Main 40 to 140; down Main 40 to 120
   mouseUp(1) of Main
   --
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
@@ -167,7 +162,7 @@ a user draws an area for the data of a file
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a user presses Escape
-  a picture of 1024x768, across 1024 of something else; down 768 of something else
+  an error: 903
   done: snapshotCheckTake ""
   mouseDown(1) of Main
   mouseUp(1) of Main
@@ -175,7 +170,7 @@ a user presses Escape
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a user presses Escape while an area is drawn
-  a picture of 1024x768, across 1024 of something else; down 768 of something else
+  an error: 903
   done: snapshotCheckTake ""
   mouseDown(1) of Main
   mouseUp(1) of Main
@@ -191,3 +186,11 @@ a user presses other keys
 a stack is to be closed while a user draws
   a picture of 101x81, across Main 20 to 120; down Main 20 to 100
   done: snapshotCheckTake ""
+  closeStackRequest of Other
+  suspendStack of Other
+  focusOut of Other
+  closeCard of Other
+  closeStack of Other
+  focusOut of Other
+  resumeStack of Main
+  focusIn of Main

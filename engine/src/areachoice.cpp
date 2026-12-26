@@ -52,17 +52,17 @@ void MCAreaChoice::Move(MCPoint p_place)
 	InvertOutline(m_area);
 }
 
-void MCAreaChoice::Release(MCPoint p_place)
+bool MCAreaChoice::Release(MCPoint p_place)
 {
-	// (a button that was down before this began has nothing to do with it)
 	if (m_state != kDrawing)
-		return;
+		return false;
 
 	InvertOutline(m_area);
 	m_state = kDone;
 	m_area = MCU_compute_rect(m_start . x, m_start . y, p_place . x, p_place . y);
 	if (m_area . width < kSmallest && m_area . height < kSmallest)
 		m_area . width = m_area . height = 0;
+	return true;
 }
 
 void MCAreaChoice::Cancel(void)

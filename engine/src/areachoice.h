@@ -32,7 +32,9 @@ public:
 
 	void Press(MCPoint p_place);
 	void Move(MCPoint p_place);
-	void Release(MCPoint p_place);
+
+	// False when the button was down already before this began: it is not for this then
+	bool Release(MCPoint p_place);
 
 	// The user, or the system, ends it without an area
 	void Cancel(void);

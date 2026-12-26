@@ -34,6 +34,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "image.h"
 #include "util.h"
 #include "osspec.h"
+#include "stack.h"
 
 #include "lnxdc.h"
 #include "graphics_util.h"
@@ -105,14 +106,38 @@ private:
 #endif
 };
 
-// The user draws an area of the screen, in pixels, which x_area is then. It is left as it was
-// when the user wants none. False when the mouse can't be had for it
-bool MCScreenDC::LetUserDrawArea(GdkDisplay *p_display, GdkWindow *p_root, MCRectangle& x_area)
+// Whether that is something the user does with the mouse or the keyboard while drawing. (What
+// has come for another window before is none of that)
+static bool MCLinuxIsForAreaChoice(GdkEvent *p_event, void *p_root)
+{
+    switch (p_event->type)
+    {
+        case GDK_KEY_PRESS:
+        case GDK_KEY_RELEASE:
+            return true;
+
+        case GDK_MOTION_NOTIFY:
+        case GDK_BUTTON_PRESS:
+        case GDK_2BUTTON_PRESS:
+        case GDK_3BUTTON_PRESS:
+        case GDK_BUTTON_RELEASE:
+        case GDK_SCROLL:
+        case GDK_GRAB_BROKEN:
+            return p_event->any.window == p_root;
+
+        default:
+            return false;
+    }
+}
+
+// The area of the screen that a user draws, in pixels. False when the user wants none, or the
+// mouse can't be had for it
+bool MCScreenDC::LetUserDrawArea(GdkDisplay *p_display, GdkWindow *p_root, MCRectangle& r_area)
 {
     // Switch to a box drawing cursor and take control of the pointer
     // MDW bugfix_17257
     GdkCursor *t_cursor;
-    t_cursor = gdk_cursor_new_from_name(dpy, "crosshair");
+    t_cursor = gdk_cursor_new_from_name(p_display, "crosshair");
 
     bool t_grabbed;
     t_grabbed = gdk_pointer_grab(p_root, False,
@@ -123,26 +148,23 @@ bool MCScreenDC::LetUserDrawArea(GdkDisplay *p_display, GdkWindow *p_root, MCRec
     if (!t_grabbed)
         return false;
 
-    // Minature event loop for handling mouse and key events while selecting
+    // (the stack that has the mouse, as far as the engine has heard)
+    GdkWindow *t_stack_window;
+    t_stack_window = NULL;
+    if (MCInputGetMouseStack() != nil && MCInputGetMouseStack()->getwindow() != NULL)
+        t_stack_window = GDK_WINDOW(g_object_ref(MCInputGetMouseStack()->getwindow()));
+
+    // What comes for the stacks meanwhile waits until this is over, but for what is to be
+    // painted
     MCLinuxAreaChoice t_choice(p_display, p_root);
     while (!t_choice.IsDone())
     {
         gdk_display_sync(p_display);
+        MCS_answerendsignal();
+        expose();
 
-        // Place all events onto the pending event queue
-        EnqueueGdkEvents();
-
-        GdkEvent *t_event = NULL;
-        if (pendingevents != NULL)
-        {
-            // Get the next event from the queue
-            t_event = gdk_event_copy(pendingevents->event);
-            MCEventnode *tptr = (MCEventnode *)pendingevents->remove(pendingevents);
-            delete tptr;
-        }
-
-        // If there are no events, actively wait for one
-        if (t_event == NULL)
+        GdkEvent *t_event;
+        if (!GetFilteredEvent(MCLinuxIsForAreaChoice, t_event, p_root, true))
         {
 #ifdef _LINUX_GTK3
             // GDK 3 keeps the last of a row of mouse moves back until the
@@ -152,21 +174,12 @@ bool MCScreenDC::LetUserDrawArea(GdkDisplay *p_display, GdkWindow *p_root, MCRec
             gint t_mouse_x, t_mouse_y;
             gdk_display_get_pointer(p_display, NULL, &t_mouse_x, &t_mouse_y, NULL);
             t_choice.Move(MCPointMake(t_mouse_x, t_mouse_y));
-            gdk_display_flush(p_display);
 #endif
-            MCS_answerendsignal();
-            g_main_context_iteration(NULL, TRUE);
             continue;
         }
 
         switch (t_event->type)
         {
-            case GDK_EXPOSE:
-                // Put the event back on the queue and do an expose
-                gdk_event_put(t_event);
-                MCscreen->expose();
-                break;
-
             case GDK_KEY_PRESS:
                 MCInputSetEventTime(gdk_event_get_time(t_event));
                 if (t_event->key.keyval == GDK_KEY_Escape)
@@ -185,7 +198,16 @@ bool MCScreenDC::LetUserDrawArea(GdkDisplay *p_display, GdkWindow *p_root, MCRec
 
             case GDK_BUTTON_RELEASE:
                 MCInputSetEventTime(gdk_event_get_time(t_event));
-                t_choice.Release(MCPointMake(t_event->button.x, t_event->button.y));
+                if (!t_choice.Release(MCPointMake(t_event->button.x, t_event->button.y)) && t_stack_window != NULL)
+                {
+                    // It went down in a stack before this began, which hears that it
+                    // is up when this is over
+                    GdkEvent *t_release;
+                    t_release = gdk_event_copy(t_event);
+                    g_object_unref(t_release->button.window);
+                    t_release->button.window = GDK_WINDOW(g_object_ref(t_stack_window));
+                    EnqueueEvent(t_release);
+                }
                 break;
 
             case GDK_GRAB_BROKEN:
@@ -193,7 +215,6 @@ bool MCScreenDC::LetUserDrawArea(GdkDisplay *p_display, GdkWindow *p_root, MCRec
                 break;
 
             default:
-                // ignore all other events
                 break;
         }
 
@@ -201,12 +222,16 @@ bool MCScreenDC::LetUserDrawArea(GdkDisplay *p_display, GdkWindow *p_root, MCRec
         gdk_event_free(t_event);
     }
 
+    if (t_stack_window != NULL)
+        g_object_unref(t_stack_window);
+
     // Release the grabs and other resources that were acquired
-    gdk_display_pointer_ungrab(dpy, GDK_CURRENT_TIME);
+    gdk_display_pointer_ungrab(p_display, GDK_CURRENT_TIME);
     gdk_display_flush(p_display);
 
-    if (!t_choice.IsCancelled())
-        x_area = t_choice.GetArea();
+    if (t_choice.IsCancelled())
+        return false;
+    r_area = t_choice.GetArea();
     return true;
 }
 
@@ -354,14 +379,10 @@ MCImageBitmap *MCScreenDC::SnapshotOfDisplay(GdkDisplay *p_display, MCRectangle&
     // given in logical coords: take that area at the screen's pixels.
     if (x_area.x != -32768)
         x_area = logicaltoscreenrect(x_area);
-    else
-    {
-        // (with no window it is the user who draws it, and without that it is the
-        // window at the corner of the screen)
+    else if (p_window != 0)
         x_area = kMCEmptyRectangle;
-        if (p_window == 0 && !LetUserDrawArea(p_display, t_root, x_area))
-            return nil;
-    }
+    else if (!LetUserDrawArea(p_display, t_root, x_area))
+        return nil;
 
     // A window as a whole, the one that the user has clicked on, or an area of one
     if (p_window != 0 || x_area.width == 0 || x_area.height == 0)

@@ -131,34 +131,25 @@ a user draws an area with the other button
 a user has a button down before
   focusIn of Main
   mouseDown(1) of Main
-  a picture of 1024x768, across 1024 of something else; down 768 of something else
+  a picture of 101x81, across Main 40 to 140; down Main 40 to 120
   done: snapshotCheckTake ""
   suspendStack of Main
   focusOut of Main
+  mouseUp(1) of Main
   resumeStack of Main
   focusIn of Main
-  mouseUp(1) of Main
-  mouseDown(1) of Main
-  mouseUp(1) of Main
   --
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a button that goes down lets the user draw an area
   focusIn of Main
   mouseDown(1) of Main
-  a picture of 1024x768, across 1024 of something else; down 768 of something else
+  a picture of 101x81, across Main 40 to 140; down Main 40 to 120
   suspendStack of Main
   focusOut of Main
+  mouseUp(1) of Main
   resumeStack of Main
   focusIn of Main
-  mouseUp(1) of Main
-  mouseDown(1) of Main
-  a picture of 1024x768, across 1024 of something else; down 768 of something else
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
-  mouseUp(1) of Main
   --
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
@@ -193,12 +184,8 @@ a user presses Escape
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a user presses Escape while an area is drawn
-  a picture of 1024x768, across 1024 of something else; down 768 of something else
+  an error: 903
   done: snapshotCheckTake ""
-  focusIn of Main
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
   focusIn of Main
   mouseDown(1) of Main
   mouseUp(1) of Main
