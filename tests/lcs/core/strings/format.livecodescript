@@ -56,3 +56,49 @@ on TestFormatNarrowIntegersUnchanged
    TestAssert "format %c", format("%c", 65) is "A"
    TestAssert "format %hd", format("%hd", 70000) is "4464"
 end TestFormatNarrowIntegersUnchanged
+
+-- OXT-Beyond: where a number ends half-way between two texts, the C library
+-- decides. The one in the Windows engine takes the half away from zero, as in
+-- LiveCode; those of the other platforms go to the even digit. In a newer
+-- Windows SDK it goes to the even digit too, so that an engine built with that
+-- one would give other text for the same numbers (BUILDING.md, section 2.1).
+private function _OnWindowsOrElsewhere pOnWindows, pElsewhere
+   if the platform is "win32" then
+      return pOnWindows
+   end if
+   return pElsewhere
+end _OnWindowsOrElsewhere
+
+on TestFormatHalves
+   TestAssertIs "format %.0f of 0.5", format("%.0f", 0.5), _OnWindowsOrElsewhere("1", "0")
+   TestAssertIs "format %.0f of 1.5", format("%.0f", 1.5), "2"
+   TestAssertIs "format %.0f of 2.5", format("%.0f", 2.5), _OnWindowsOrElsewhere("3", "2")
+   TestAssertIs "format %.0f of -2.5", format("%.0f", -2.5), _OnWindowsOrElsewhere("-3", "-2")
+   TestAssertIs "format %.2f of 0.125", format("%.2f", 0.125), _OnWindowsOrElsewhere("0.13", "0.12")
+   TestAssertIs "format %.2f of 1.005, which is a little less", format("%.2f", 1.005), "1.00"
+   TestAssertIs "format %.2e of 12.25", format("%.2e", 12.25), _OnWindowsOrElsewhere("1.23e+01", "1.22e+01")
+   TestAssertIs "format %.2g of 0.125", format("%.2g", 0.125), _OnWindowsOrElsewhere("0.13", "0.12")
+end TestFormatHalves
+
+on TestHalvesAsText
+   TestAssertIs "text of 3 / 128", (3 / 128) & empty, "0.023438"
+   TestAssertIs "text of 5 / 128", (5 / 128) & empty, _OnWindowsOrElsewhere("0.039063", "0.039062")
+   TestAssertIs "text of -5 / 128", (-5 / 128) & empty, _OnWindowsOrElsewhere("-0.039063", "-0.039062")
+   set the numberFormat to "0.00"
+   TestAssertIs "text of 0.125 with two places", (0.125 + 0) & empty, _OnWindowsOrElsewhere("0.13", "0.12")
+   set the numberFormat to "0"
+   TestAssertIs "text of 2.5 without places", (2.5 + 0) & empty, _OnWindowsOrElsewhere("3", "2")
+   TestAssertIs "text of -2.5 without places", (-2.5 + 0) & empty, _OnWindowsOrElsewhere("-3", "-2")
+end TestHalvesAsText
+
+-- The engine rounds to a number of places with a power of ten, which the C
+-- library of a newer Windows SDK works out differently in its last digit:
+-- round(2147483649, 2) would be 2147483648.999999 there.
+on TestRoundLargeNumberOnWindows
+   if the platform is not "win32" then
+      TestSkip "a large number rounded to two places", "what is held here is the answer of the Windows engine"
+      exit TestRoundLargeNumberOnWindows
+   end if
+   TestAssertIs "round of a large number to two places", round(2147483649, 2), "2147483649"
+   TestAssertIs "statRound of a large number to two places", statRound(2147483649, 2), "2147483649"
+end TestRoundLargeNumberOnWindows
