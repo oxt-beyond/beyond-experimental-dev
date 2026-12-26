@@ -708,6 +708,64 @@ class FakeWindows:
             return None
 
 
+class WithoutAStack(unittest.TestCase):
+    """dark_switch_check.without_a_stack, with a process that only waits in the
+    engine's place, or ends when it is told (a file comes)."""
+
+    BOX = [(1, 'MCWinClass'), (2, dsc.MESSAGE_BOX)]
+    WAITS = 'import time; time.sleep(60)'
+
+    def run_it(self, windows, code=WAITS, timeout=20):
+        """windows: what is there each time it is asked for, the last from then on."""
+        lines, problems, results, started, real = [], [], [], [], dsc.subprocess.Popen
+        work = tempfile.mkdtemp(prefix='oxt-dark-test-')
+        self.addCleanup(shutil.rmtree, work, True)
+        windows = list(windows)
+        w = mock.Mock()
+        w.windows_of.side_effect = lambda pid: windows.pop(0) if len(windows) > 1 else windows[0]
+
+        def tell(pid):
+            self.assertEqual(pid, started[0][1].pid)
+            open(os.path.join(work, 'told'), 'w').close()
+            return [('MCWinClass', False, True), (dsc.MESSAGE_BOX, True, True)]
+
+        def start(args, **how):
+            started.append((args, real([sys.executable, '-c', code], **how)))
+            return started[-1][1]
+        w.tell.side_effect = tell
+        with mock.patch.object(dsc.subprocess, 'Popen', start):
+            dsc.without_a_stack(w, 'the engine', work, timeout, lines, problems,
+                                lambda name, what, ok, detail: results.append((name, ok, detail)))
+        # (started with nothing to run, and stopped again)
+        self.assertEqual([args for args, _ in started], [['the engine']])
+        self.assertIsNotNone(started[0][1].poll())
+        return lines, problems, results
+
+    def test_its_message_box_stays_open(self):
+        lines, problems, results = self.run_it([[], [(1, 'MCWinClass')], self.BOX])
+        self.assertEqual((problems, results), ([], [('no stack', True, 'its message box is open')]))
+        self.assertEqual(lines, ['INFO no stack: Windows\' notice to 2 windows (MCWinClass, ANSI, #32770, wide)'])
+
+    def test_the_notice_ends_it(self):
+        # (as 0.2.10 does)
+        code = 'import os, time\nwhile not os.path.exists("told"): time.sleep(0.01)\nos._exit(29)'
+        with mock.patch.object(dsc, 'NOTICE_WAIT', 20):
+            _, problems, results = self.run_it([self.BOX], code)
+        self.assertEqual((problems, results), ([], [('no stack', False, 'it ended with status 0x0000001D')]))
+
+    def test_the_notice_closes_its_message_box(self):
+        _, problems, results = self.run_it([self.BOX, [(1, 'MCWinClass')]])
+        self.assertEqual((problems, results), ([], [('no stack', False, 'the message box is gone')]))
+
+    def test_it_never_says_anything(self):
+        _, problems, results = self.run_it([[(1, 'MCWinClass')]], timeout=0.2)
+        self.assertEqual(results, [])
+        self.assertEqual(problems, ['no stack: the engine opened no message box within 0 seconds'])
+        _, problems, results = self.run_it([[]], code='raise SystemExit(3)')
+        self.assertEqual(results, [])
+        self.assertEqual(problems, ['no stack: the engine ended with status 0x00000003 and opened no message box'])
+
+
 class Patiently(unittest.TestCase):
     """The stand-in's file sharing on Windows."""
 

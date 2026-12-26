@@ -160,12 +160,19 @@ on TestWordOfTheOtherDirectionInALabel
    _Check "an English word in a Hebrew label", _Letters() && "Lines" && _Letters(), _Letters() && "seniL" && _Letters()
 end TestWordOfTheOtherDirectionInALabel
 
+-- How many columns the label of a button takes, from the first with a dark pixel to
+-- the last
+private function _Width pText
+   return the number of items of _Columns("button", pText)
+end _Width
+
 -- Not that this is how it should be: it was so in LiveCode 9 as well, and there
--- are stacks with such labels
+-- are stacks with such labels. (Two letters beside each other can be moved a little
+-- nearer than with a tab between them, but a tab has room for more than two letters)
 on TestTabInALabelOnWindows
    TestSkipIfNot "platform", "Win32"
    _Make
    set the textAlign of button "Label" to "left"
-   TestAssert "a tab in an English label takes no room", _Columns("button", "HI" & tab & "HI") is _Columns("button", "HIHI")
-   TestAssert "a tab in a Hebrew label takes no room", _Columns("button", _Letters() & tab & _Letters()) is _Columns("button", _Letters() & _Letters())
+   TestAssert "a tab in an English label takes no room", abs(_Width("HI" & tab & "HI") - _Width("HIHI")) <= 2
+   TestAssert "a tab in a Hebrew label takes no room", abs(_Width(_Letters() & tab & _Letters()) - _Width(_Letters() & _Letters())) <= 2
 end TestTabInALabelOnWindows

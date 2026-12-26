@@ -2997,6 +2997,11 @@ bool MCDispatch::recomputefonts(MCFontRef, bool p_force)
     // Call the general recompute function first
     MCObject::recomputefonts(NULL, p_force);
     
+    // OXT-Beyond: there is no stack yet while the engine starts, nor while it
+    // says why it can't. A setting of the system can change even then.
+    if (stacks == NULL)
+        return true;
+
     // Recompute the fonts for all stacks
     MCStack* t_stack = stacks;
     do

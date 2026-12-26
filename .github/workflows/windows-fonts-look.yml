@@ -1,7 +1,7 @@
 name: Windows fonts (temporary)
 
-# Pages printed in more than one order. This file goes again before a pull
-# request.
+# One test of the text layout with two versions of it. This file goes again
+# before a pull request.
 on:
   push:
     branches: [claude/project-thread-wbsso2]
@@ -9,7 +9,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
   group: windows-fonts-look
@@ -17,35 +16,33 @@ concurrency:
 
 jobs:
   look:
-    name: Pages in more than one order
-    runs-on: windows-2022
-    timeout-minutes: 30
-    defaults:
-      run:
-        shell: pwsh
+    name: Text layout, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
     steps:
       - name: Check out
         uses: actions/checkout@v7
         with:
           sparse-checkout: |
-            tools
-            engine/rsrc
-            tests/lcs-input-files
+            tools/ci/look/layout
           persist-credentials: false
 
-      - name: The engine of this branch
-        uses: actions/download-artifact@v8
-        with:
-          name: windows-text-engine
-          run-id: 51940039842
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/new
-
-      - name: The engines of 0.2.10
+      - name: Build and run
+        shell: cmd
         run: |
-          $f = "$env:RUNNER_TEMP\binaries.zip"
-          curl.exe -sSL --retry 5 -o $f https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/v0.2.10/OXT-Beyond-0.2.10-win-x86_64-binaries.zip
-          7z e -y "-o$env:RUNNER_TEMP\old" $f -r standalone-community.exe revpdfprinter.dll | Select-Object -Last 3
-
-      - name: One page after more or less of the others
-        run: python tools/ci/look/state2.py "$env:RUNNER_TEMP\old\standalone-community.exe" (Get-ChildItem "$env:RUNNER_TEMP\new" -Recurse -Filter standalone-community.exe | Select-Object -First 1).FullName "$env:RUNNER_TEMP\state"
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          cd tools\ci\look\layout
+          cl /nologo /std:c++17 /EHsc /O2 /DUNICODE /D_UNICODE /DMINE /I stub-mine test.cpp testmain.cpp sort.cpp w32textlayout-mine.cpp /Femine.exe gdi32.lib usp10.lib advapi32.lib user32.lib || exit /b 1
+          cl /nologo /std:c++17 /EHsc /O2 /DUNICODE /D_UNICODE /I stub-theirs test.cpp testmain.cpp w32textlayout-theirs.cpp /Fetheirs.exe gdi32.lib usp10.lib advapi32.lib user32.lib || exit /b 1
+          echo ==== mine
+          mine.exe
+          echo ==== mine, clusters sorted
+          set SORTED=1
+          mine.exe
+          echo ==== theirs
+          theirs.exe
+          exit /b 0

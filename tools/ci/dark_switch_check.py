@@ -49,6 +49,10 @@ The engine is started twice (RUNS):
                 dark with it; then the notice is sent once more with
                 nothing changed.
 
+A third time it is started without a stack (without_a_stack). Then it can
+only say in a message box that it has nothing to run, and it must go on
+saying so when Windows' notice comes meanwhile.
+
 "With Windows' notice" is how Settings does it: the value is written and
 every top-level window is sent WM_SETTINGCHANGE "ImmersiveColorSet" (here
 the engine's own windows are; the results name each window's class and
@@ -114,7 +118,12 @@ words, a white button with white text (openxtalk.org p=26224), in a window
 whose title bar stayed light, and no systemAppearanceChanged was sent:
 this check, run on 0.2.7 with visual styles on, measured exactly that.
 
-The fault needs visual styles (without them the engine draws the controls
+Up to OXT-Beyond 0.2.10 the notice ended an engine that had no stack: it
+wants the fonts of all stacks made again, and with none that read from
+address 0 (MCDispatch::recomputefonts). Whoever had started it saw the
+message box go by, or nothing at all.
+
+The fault of 0.2.7 needs visual styles (without them the engine draws the controls
 itself, with colours it reads each time), which Windows 10 and 11 have as
 people use them and the Windows Server sessions of the CI runners have only
 when the Themes service is started: the results say whether they are on,
@@ -173,6 +182,9 @@ RUNS = (
 # is read and it is told to measure (it takes the notice at once; its
 # message to the script waits for the script's next wait)
 NOTICE_WAIT = 0.5
+
+# The class of a message box's window
+MESSAGE_BOX = '#32770'
 
 # A face is dark below DARK_FACE and light above LIGHT_FACE (luma, 0-255:
 # the dark appearance's is 32, the light one's 225 to 255), and an ink
@@ -430,12 +442,8 @@ class Windows:
         except (OSError, AttributeError):
             return False
 
-    def tell(self, pid):
-        """Send Windows' notice of a changed appearance to each top-level
-        window of a process, and wait for each to take it. For each window:
-        (its class, whether it takes wide strings, whether it took the
-        notice). Windows hands the notice's name to a window as that window
-        takes its strings: wide, or ANSI."""
+    def windows_of(self, pid):
+        """The top-level windows of a process, a list of (window, class)."""
         windows = []
         proc_type = self.ct.WINFUNCTYPE(self.wt.BOOL, self.wt.HWND, self.wt.LPARAM)
 
@@ -443,18 +451,26 @@ class Windows:
             owner = self.wt.DWORD()
             self.user32.GetWindowThreadProcessId(hwnd, self.ct.byref(owner))
             if owner.value == pid:
-                windows.append(hwnd)
+                name = self.ct.create_unicode_buffer(128)
+                self.user32.GetClassNameW(hwnd, name, 128)
+                windows.append((hwnd, name.value))
             return True
         self.user32.EnumWindows(proc_type(each), 0)
+        return windows
+
+    def tell(self, pid):
+        """Send Windows' notice of a changed appearance to each top-level
+        window of a process, and wait for each to take it. For each window:
+        (its class, whether it takes wide strings, whether it took the
+        notice). Windows hands the notice's name to a window as that window
+        takes its strings: wide, or ANSI."""
         out = []
-        for hwnd in windows:
-            name = self.ct.create_unicode_buffer(128)
-            self.user32.GetClassNameW(hwnd, name, 128)
+        for hwnd, name in self.windows_of(pid):
             wide = bool(self.user32.IsWindowUnicode(hwnd))
             result = self.ct.c_size_t()
             taken = self.user32.SendMessageTimeoutW(hwnd, self.WM_SETTINGCHANGE, 0, 'ImmersiveColorSet',
                                                     self.SMTO_ABORTIFHUNG, 5000, self.ct.byref(result))
-            out.append((name.value, wide, bool(taken)))
+            out.append((name, wide, bool(taken)))
         return out
 
     def forward(self, hwnd):
@@ -511,6 +527,41 @@ def wait_for(log_path, wanted, seconds, proc):
         time.sleep(0.05)
 
 
+def told_windows(windows):
+    """What Windows.tell has given, in words."""
+    return ', '.join('%s, %s%s' % (cls, 'wide' if wide else 'ANSI', '' if taken else ', NOT taken')
+                     for cls, wide, taken in windows)
+
+
+def without_a_stack(w, engine, work, timeout, lines, problems, check):
+    """The engine with no stack to run: Windows' notice comes while its
+    message box is open."""
+    proc = subprocess.Popen([engine], cwd=work, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        end = time.time() + timeout
+        while MESSAGE_BOX not in [cls for _, cls in w.windows_of(proc.pid)]:
+            if proc.poll() is not None or time.time() >= end:
+                problems.append('no stack: the engine %s' % (
+                    'opened no message box within %d seconds' % timeout if proc.poll() is None else
+                    'ended with status 0x%08X and opened no message box' % (proc.poll() & 0xffffffff)))
+                return
+            time.sleep(0.05)
+        windows = w.tell(proc.pid)
+        lines.append('INFO no stack: Windows\' notice to %d windows (%s)' % (len(windows), told_windows(windows)))
+        try:
+            status = proc.wait(timeout=NOTICE_WAIT)
+        except subprocess.TimeoutExpired:
+            status = None
+        stays = status is None and MESSAGE_BOX in [cls for _, cls in w.windows_of(proc.pid)]
+        check('no stack', 'the engine still says that it has none after Windows\' notice', stays,
+              'its message box is open' if stays else 'the message box is gone' if status is None else
+              'it ended with status 0x%08X' % (status & 0xffffffff))
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+
+
 def run_engine(w, engine, work, run, start, steps, timeout, lines, problems, check, need_screen=False):
     """One start of the engine: the appearance it starts in, then the
     steps. Appends to lines and problems. need_screen: a screen that could
@@ -547,9 +598,7 @@ def run_engine(w, engine, work, run, start, steps, timeout, lines, problems, che
                 how = 'with no notice'
                 if told:
                     windows = w.tell(proc.pid)
-                    how = 'with Windows\' notice to %d windows (%s)' % (len(windows), ', '.join(
-                        '%s, %s%s' % (cls, 'wide' if wide else 'ANSI', '' if taken else ', NOT taken')
-                        for cls, wide, taken in windows))
+                    how = 'with Windows\' notice to %d windows (%s)' % (len(windows), told_windows(windows))
                 lines.append('INFO %s: %s %s' % (name, 'switched to %s' % appearance if switched
                                                  else 'still %s,' % appearance, how))
                 if told:
@@ -638,6 +687,7 @@ def main(argv=None):
         for run, start, steps in RUNS:
             run_engine(w, engine, work, run, start, steps, args.timeout, lines, problems, check,
                        args.need_screen)
+        without_a_stack(w, engine, work, args.timeout, lines, problems, check)
     except (rlc.CheckError, OSError) as e:
         problems.append(str(e))
     finally:
