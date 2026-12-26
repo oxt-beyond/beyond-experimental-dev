@@ -65,8 +65,14 @@ class JudgeTest(unittest.TestCase):
                                       'adjustment with non-zero page size is deprecated\n'), [])
         for line in ("(Standalone:17): Gdk-CRITICAL **: 16:29:54.770: gdk_window_get_width: assertion 'GDK_IS_WINDOW'",
                      '(Standalone:17): Gtk-WARNING **: 16:29:54.770: Theme parsing error',
-                     'dbind-WARNING **: 16:29:54.770: AT-SPI: Error retrieving accessibility bus address'):
+                     'dbind-WARNING **: 16:29:54.770: AT-SPI: Error retrieving accessibility bus address',
+                     '(Standalone:17): GLib-GObject-CRITICAL **: 11:28:53.101: Attempting to freeze the notification '
+                     'queue for object GtkButton[0x3ee7e50]'):
             self.assertEqual(lgc.warnings('a line\n' + line + '\n'), [line])
+        # (GTK 2 with a newer GLib, as it ends)
+        self.assertEqual(lgc.warnings(
+            '(Standalone:17): GLib-GObject-CRITICAL **: 11:28:53.101: Attempting to thaw the notification queue for '
+            'object GtkSettings[0x3ee7e50]; Property notification does not work during instance finalization.\n'), [])
 
     def test_the_environment_of_what_it_starts(self):
         given = {'PATH': '/bin', 'HOME': '/home/me'}
@@ -218,6 +224,49 @@ class LookTest(unittest.TestCase):
                          {'Field': (20, 20, 120, 60), 'Slider true': (-1, 2, 30, 4)})
 
 
+SANS, SERIF = 'LOOKS DejaVu Sans|14|%s|0,0,0', 'LOOKS DejaVu Serif|21|%s|0,0,0'
+LIGHT, OTHER = '246,245,244', '253,253,252'
+
+
+class SettingsTest(unittest.TestCase):
+    """What an engine has of a desktop whose settings change"""
+
+    def seen(self, *lines):
+        return [looks[0] if looks else None for looks in (lgc.looks_of([line]) for line in lines)]
+
+    def test_the_looks(self):
+        self.assertEqual(lgc.looks_of(['TIMES 2 7', 'READY', 'LOOKS A Font|13|250,250,250|0,0,0', SERIF % LIGHT]),
+                         [('A Font', 13, ['250,250,250', '0,0,0']), ('DejaVu Serif', 21, [LIGHT, '0,0,0'])])
+        # (an engine that has no font at all)
+        self.assertEqual(lgc.looks_of(['LOOKS |0||']), [('', 0, ['', ''])])
+
+    def test_an_engine_that_follows(self):
+        seen = self.seen(SANS % LIGHT, SERIF % LIGHT, SERIF % OTHER, SANS % LIGHT)
+        for gtk, checks in ((2, 4), (3, 6)):
+            results = lgc.follow_checks(seen, gtk)
+            self.assertEqual((len(results), failed(results)), (checks, []))
+
+    def test_one_that_keeps_what_it_had(self):
+        # the font that it started with, or its colours
+        for lines, gtk, faults in (
+                ((SANS % LIGHT, SANS % LIGHT, SANS % LIGHT, SANS % LIGHT), 3,
+                 ['it has the font DejaVu Serif 16 of the desktop'] * 2 + ['and the colours of the new theme']),
+                ((SANS % LIGHT, SERIF % LIGHT, SERIF % LIGHT, SANS % LIGHT), 3, ['and the colours of the new theme']),
+                ((SANS % LIGHT, SERIF % LIGHT, SERIF % OTHER, SANS % OTHER), 3,
+                 ['and those of the first one when it is back']),
+                # (with GTK 2 its theme may not be there)
+                ((SANS % LIGHT, SERIF % LIGHT, SERIF % LIGHT, SANS % LIGHT), 2, [])):
+            self.assertEqual(failed(lgc.follow_checks(self.seen(*lines), gtk)), faults)
+
+    def test_one_that_said_nothing(self):
+        self.assertEqual(len(failed(lgc.follow_checks([None] * 4, 3))), 4)
+
+    def test_the_times(self):
+        for times, ok in (('2 7', True), ('2 60', True), ('0 30', True), ('2 61', False), ('2 534', False)):
+            self.assertEqual(lgc.times_check(['CONTROLS 1', 'TIMES ' + times])[0], ok, times)
+        self.assertFalse(lgc.times_check(['READY'])[0])
+
+
 class ScriptTest(unittest.TestCase):
     """The count and the names that the check has in common with its stack."""
 
@@ -239,7 +288,7 @@ class ScriptTest(unittest.TestCase):
             script = f.read()
         start = script[script.index('on startup'):script.index('end startup')]
         self.assertEqual(len(re.findall(r'^   (?:aButton|aScrollbar|create field) ', start, re.M)), lgc.CONTROLS)
-        for line in ('CONTROLS', 'ENV', 'READY'):
+        for line in ('CONTROLS', 'ENV', 'READY', 'TIMES', 'LOOKS'):
             self.assertIn('logLine "%s"' % line, script)
 
 

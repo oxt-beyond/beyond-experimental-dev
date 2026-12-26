@@ -22,7 +22,16 @@ for name in sorted(os.listdir(out)):
     if name.endswith('.txt'):
         print(data.decode('utf-8', 'replace'))
         continue
-    lines = data.decode('latin-1').splitlines()
-    for line in lines:
-        if re.search(r'^%%Pages|NumCopies|[Cc]ollate|ColorModel|setrgbcolor|^%%Page:|\d rgb$|^\S+ \S+ \S+ (?:rg|sc|sco)$|^\S+ (?:g|G)$', line):
-            print('   ' + line[:140])
+    if not name.endswith('.prn'):
+        continue
+    shown = 0
+    inside = False
+    for line in data.decode('latin-1').splitlines():
+        # the pages' own drawing, and what the driver says of copies and colours
+        if line.startswith('%%Page:'):
+            inside = True
+        if (inside and len(line) < 200 and shown < 90) or re.search(r'^%%Pages|NumCopies|[Cc]ollate|ColorModel|ProcessColor', line):
+            print('   ' + line[:160])
+            shown += 1
+        if line.startswith(('%%PageTrailer', '%%Trailer')):
+            inside = False

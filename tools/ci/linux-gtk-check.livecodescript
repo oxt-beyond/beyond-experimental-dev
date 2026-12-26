@@ -30,11 +30,25 @@ script "oxt_linux_gtk_check"
 --
 --   RECT name left,top,right,bottom   where a control is in it
 --   READY                             the picture is made
+--
+-- With $OXT_GTK_CHECK_FOLLOW it shows a window of its own and writes
+--
+--   TIMES plain theme   microseconds for four properties of a control that
+--                       no theme has a say in, and for the theme's font and
+--                       colours
+--   READY
+--   LOOKS font|size|colour|...   the theme's, now and each time they change
 
 constant kCardColour = "62,171,91"
 
+local sLooks
+
 on startup
    insert the script of me into back
+   if $OXT_GTK_CHECK_FOLLOW is not empty then
+      makeFollowed
+      exit startup
+   end if
    if $OXT_GTK_CHECK_PICTURE is not empty then
       makeLook
       send "takePicture" to me in 500 milliseconds
@@ -143,6 +157,63 @@ private command aMenu pMenuMode, pName, pEnabled
    set the showName of button pName to false
    set the enabled of button pName to pEnabled
 end aMenu
+
+private command makeFollowed
+   local tPlain, tTheme, tTime
+   create stack "Followed"
+   set the rect of stack "Followed" to 60, 60, 360, 200
+   set the defaultStack to "Followed"
+   create button "Theme"
+   go stack "Followed"
+
+   -- (the least of a few: another program may be at work)
+   repeat 4 times
+      put the long milliseconds into tTime
+      repeat 250 times
+         get looksOfAnyTheme()
+      end repeat
+      put minOf(tPlain, the long milliseconds - tTime) into tPlain
+      put the long milliseconds into tTime
+      repeat 250 times
+         get looksOfTheTheme()
+      end repeat
+      put minOf(tTheme, the long milliseconds - tTime) into tTheme
+   end repeat
+   logLine "TIMES" && round(tPlain * 4) && round(tTheme * 4)
+   logLine "READY"
+   send "followLooks" to me in 50 milliseconds
+end makeFollowed
+
+private function minOf pLeast, pTime
+   if pLeast is empty then
+      return pTime
+   end if
+   return min(pLeast, pTime)
+end minOf
+
+private function looksOfAnyTheme
+   return the short name of button "Theme" & "|" & the style of button "Theme" \
+         & "|" & the rect of button "Theme" & "|" & the visible of button "Theme"
+end looksOfAnyTheme
+
+private function looksOfTheTheme
+   return the effective textFont of button "Theme" & "|" & the effective textSize of button "Theme" \
+         & "|" & the effective backgroundColor of button "Theme" & "|" & the effective foregroundColor of button "Theme"
+end looksOfTheTheme
+
+on followLooks
+   local tLooks
+   set the defaultStack to "Followed"
+   put looksOfTheTheme() into tLooks
+   if tLooks is not sLooks then
+      logLine "LOOKS" && tLooks
+      put tLooks into sLooks
+   end if
+   if there is a file ($OXT_GTK_CHECK_LOG & ".quit") then
+      quit 0
+   end if
+   send "followLooks" to me in 50 milliseconds
+end followLooks
 
 on takePicture
    local i, tCard

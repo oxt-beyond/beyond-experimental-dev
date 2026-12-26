@@ -1,0 +1,74 @@
+name: Windows fonts (temporary)
+
+# Which texts a PDF can be printed with, in the fonts of Windows, with 0.2.10
+# and with the engine of this branch, and what three drivers of Windows are told
+# of colours and copies. This file goes again before a pull request.
+on:
+  push:
+    branches: [claude/project-thread-wbsso2]
+    paths: [.github/workflows/windows-fonts-look.yml]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: windows-fonts-look
+  cancel-in-progress: true
+
+jobs:
+  look:
+    name: Fonts and drivers
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            tools/ci
+          persist-credentials: false
+
+      - name: The engine of this branch
+        uses: actions/download-artifact@v8
+        with:
+          name: windows-text-engine
+          run-id: 51940039842
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/new
+
+      - name: The engines of 0.2.10
+        run: |
+          $f = "$env:RUNNER_TEMP\binaries.zip"
+          curl.exe -sSL --retry 5 -o $f https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/v0.2.10/OXT-Beyond-0.2.10-win-x86_64-binaries.zip
+          7z e -y "-o$env:RUNNER_TEMP\old" $f -r standalone-community.exe LiveCode-Community.exe revpdfprinter.dll | Select-Object -Last 3
+          Get-ChildItem "$env:RUNNER_TEMP\old", "$env:RUNNER_TEMP\new" -Recurse -Filter *.exe | Format-Table FullName, Length -AutoSize | Out-String | Write-Host
+
+      - name: Texts and fonts
+        timeout-minutes: 6
+        run: python tools/ci/look/fonts.py "$env:RUNNER_TEMP\old\standalone-community.exe" (Get-ChildItem "$env:RUNNER_TEMP\new" -Recurse -Filter standalone-community.exe | Select-Object -First 1).FullName "$env:RUNNER_TEMP\fonts"
+
+      - name: Drivers, 0.2.10
+        if: ${{ !cancelled() }}
+        timeout-minutes: 6
+        run: ./tools/ci/look/drivers.ps1 -Engine "$env:RUNNER_TEMP\old\standalone-community.exe" -Out "$env:RUNNER_TEMP\drivers-old"
+
+      - name: Drivers, this branch
+        if: ${{ !cancelled() }}
+        timeout-minutes: 6
+        run: ./tools/ci/look/drivers.ps1 -Engine (Get-ChildItem "$env:RUNNER_TEMP\new" -Recurse -Filter standalone-community.exe | Select-Object -First 1).FullName -Out "$env:RUNNER_TEMP\drivers-new"
+
+      - name: What the development engine of 0.2.10 does with a script on a desktop
+        if: ${{ !cancelled() }}
+        run: |
+          $script = (Resolve-Path tools/ci/look/fonts.livecodescript).Path.Replace('\', '/')
+          foreach ($name in 'LiveCode-Community.exe') {
+            $p = Start-Process "$env:RUNNER_TEMP\old\$name" -ArgumentList $script -PassThru
+            Start-Sleep -Seconds 10
+            $p.Refresh()
+            if ($p.HasExited) { "${name}: ended by itself, exit code $($p.ExitCode)" }
+            else { "${name}: still there after 10 seconds, with the window '$($p.MainWindowTitle)'"; $p.Kill() }
+          }

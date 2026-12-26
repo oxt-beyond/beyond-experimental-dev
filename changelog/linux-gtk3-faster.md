@@ -1,0 +1,1 @@
+- Linux, GTK 3: windows are drawn as fast as with GTK 2. A card with 25 fields took five times as long, and changing the font or the size of a text took much longer still: the desktop's theme was asked for its font and its colours again for each piece of text (oxt-beyond/beyond-experimental-dev#NNN)

@@ -35,6 +35,15 @@ in a session without a D-Bus bus, and then
   * the programs it starts are given the variables that it was given itself;
   * it quits with exit status 0.
 
+It is started once more on a desktop whose settings change while it runs:
+
+  * it has the font of the desktop's settings, then the new one, and with
+    GTK 3 the colours of the new theme (a theme of GTK 2 is in a package that
+    need not be there);
+  * they are there about as fast as any property is: GTK 3 works them out each
+    time, the engine asks for them for each piece of text that it draws, and
+    it drew five times as slowly.
+
 The GTK 3 build puts a field, a slider and an option menu together from the
 parts of GTK 3's themes, which are not cut as GTK 2's were. So its engine is
 started again in each theme that is in GTK 3 itself, light, dark and of high
@@ -52,7 +61,8 @@ contrast, for a picture of a card whose colour is no theme's:
 pixel: tools/ci/drawing_diff.py.) With --log, the pictures are written beside
 that file.
 
-Needs Xvfb, and dbus-launch (Debian's and Ubuntu's dbus-x11) for the bus: a
+Needs Xvfb, xsettingsd for the desktop's settings (without it that part is
+left out), and dbus-launch (Debian's and Ubuntu's dbus-x11) for the bus: a
 machine without it can start none. Exit status 0 when every check passed, 1
 otherwise.
 """
@@ -79,14 +89,24 @@ SCRIPT = os.path.join(HERE, 'linux-gtk-check.livecodescript')
 CONTROLS = 10
 # What only one GTK's process has
 LIBRARIES = {2: ('libgtk-x11-2.0.so', 'libgdk-x11-2.0.so'), 3: ('libgtk-3.so', 'libgdk-3.so')}
-# What every version of the engine has had GTK 2 say, as it draws a spin box
-KNOWN = ('GtkSpinButton: setting an adjustment with non-zero page size is deprecated',)
+# What every version of the engine has had GTK 2 say, as it draws a spin box,
+# and with a newer GLib (Ubuntu 24.04's) as it ends on a desktop with settings
+KNOWN = ('GtkSpinButton: setting an adjustment with non-zero page size is deprecated',
+         'Attempting to freeze the notification queue for object GtkSettings',
+         'Attempting to thaw the notification queue for object GtkSettings')
 # The variables that the shell sets which runs a command
 SHELLS_OWN = ('_', 'PWD', 'OLDPWD', 'SHLVL')
 # The themes that are in GTK 3 itself: every machine that has it has them
 THEMES = ('Adwaita', 'Adwaita:dark', 'HighContrast')
 # The colour of the card in the pictures (kCardColour of the script)
 CARD = (62, 171, 91)
+# What the desktop is set to while an engine runs, one after another: the font,
+# its size, and the theme (of those in GTK 3)
+DESKTOPS = (('DejaVu Sans', 11, 'Adwaita'), ('DejaVu Serif', 16, 'Adwaita'), ('DejaVu Serif', 16, 'HighContrast'),
+            ('DejaVu Sans', 11, 'Adwaita'))
+# How many times as long the theme's font and colours may take as properties
+# that no theme has a say in (it is 3, and was 300)
+SLOWER = 30
 
 
 def log(msg=''):
@@ -239,9 +259,70 @@ def look_checks(picture):
     return results
 
 
-def start_engine(engine, work, procs, more=()):
+def looks_of(lines):
+    """What the LOOKS lines have, in their order: (font, size, [colour, ...])."""
+    looks = [line[6:].split('|') for line in lines if line.startswith('LOOKS ')]
+    return [(font, int(size), colours) for font, size, *colours in looks]
+
+
+def follow_checks(seen, gtk):
+    """The checks of what an engine has seen of the desktop's settings: seen
+    has what looks_of() gave last with each of DESKTOPS."""
+    results = []
+    for (font, points, theme), looks in zip(DESKTOPS, seen):
+        # (GTK's points are 96ths of an inch in the engine)
+        want = (font, points * 96 // 72)
+        results.append((looks is not None and looks[:2] == want, 'it has the font %s %d of the desktop' % (font, points),
+                        'it has %s' % (looks,)))
+    if gtk == 3 and None not in seen:
+        colours = [looks[2] for looks in seen]
+        results.append((colours[0] == colours[1] != colours[2], 'and the colours of the new theme', '%s' % colours))
+        results.append((colours[3] == colours[0], 'and those of the first one when it is back', '%s' % colours))
+    return results
+
+
+def times_check(lines):
+    """The check of the TIMES line."""
+    times = [[int(n) for n in line.split()[1:]] for line in lines if line.startswith('TIMES ')]
+    ok = len(times) == 1 and times[0][1] <= SLOWER * max(times[0][0], 1)
+    return (ok, "the theme's font and colours are there about as fast as any property",
+            'microseconds for four others, and for these: %s' % times)
+
+
+class Desktop:
+    """The settings of a desktop, as GNOME's daemon for them gives them to every
+    program on the screen (XSETTINGS)."""
+
+    def __init__(self, display, work, procs):
+        self.file = os.path.join(work, 'xsettingsd.conf')
+        self.write(*DESKTOPS[0])
+        with open(os.path.join(work, 'xsettingsd.txt'), 'wb') as said:
+            self.proc = subprocess.Popen([shutil.which('xsettingsd'), '-c', self.file], stdout=said, stderr=said,
+                                         env=dict(os.environ, DISPLAY=display))
+        procs.append(self.proc)
+
+    def write(self, font, points, theme):
+        with open(self.file, 'w') as f:
+            f.write('Gtk/FontName "%s %d"\nNet/ThemeName "%s"\n' % (font, points, theme))
+
+    def change(self, *settings):
+        self.write(*settings)
+        self.proc.send_signal(signal.SIGHUP)
+
+
+def wait_until(done, seconds=10):
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        if done():
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def start_engine(engine, work, procs, more=(), before=None):
     """Starts the engine with the script on a screen of its own, and puts both
-    first in procs: its environment, and the file that its lines go to."""
+    first in procs: its environment, and the file that its lines go to. What
+    is to be there before it is started by before(display)."""
     xvfb, display = start_xvfb()
     procs.insert(0, xvfb)
     lines_file = os.path.join(work, 'lines.txt')
@@ -254,6 +335,8 @@ def start_engine(engine, work, procs, more=()):
     env = dict((name, os.environ[name]) for name in ('PATH', 'LD_LIBRARY_PATH') if name in os.environ)
     env.update(DISPLAY=display, HOME=home, XDG_RUNTIME_DIR=runtime, LANG='C.UTF-8', OXT_GTK_CHECK_LOG=lines_file)
     env.update(more)
+    if before:
+        before(display)
     with open(os.path.join(work, 'stderr.txt'), 'wb') as err:
         procs.insert(0, subprocess.Popen([engine, SCRIPT], env=env, cwd=work, stdout=subprocess.DEVNULL, stderr=err))
     return env, lines_file
@@ -292,6 +375,46 @@ def run_look(engine, theme, keep=None):
     finally:
         end(procs, work)
     return [(ok, '%s: %s' % (theme, what), detail) for ok, what, detail in results]
+
+
+def run_follow(engine, gtk):
+    """The checks on a desktop whose settings change."""
+    work = tempfile.mkdtemp(prefix='oxt-linux-gtk-follow-')
+    procs = []
+    results = []
+    desktop = []
+    try:
+        _, lines_file = start_engine(engine, work, procs, {'OXT_GTK_CHECK_FOLLOW': '1'},
+                                     lambda display: desktop.append(Desktop(display, work, procs)))
+        proc = procs[0]
+        ready = wait_for(lines_file, 'READY', proc)
+        results.append((ready, 'the engine showed its window', 'its lines were %s (exit code %s)'
+                        % (read_lines(lines_file)[:3], proc.poll())))
+        if ready:
+            results.append(times_check(read_lines(lines_file)))
+            seen = []
+            for settings in DESKTOPS:
+                if seen:
+                    desktop[0].change(*settings)
+                # (a theme and a font that change together come one by one)
+                known = len(seen) and len(looks_of(read_lines(lines_file)))
+                wait_until(lambda: len(looks_of(read_lines(lines_file))) > known)
+                time.sleep(0.3)
+                looks = looks_of(read_lines(lines_file))
+                seen.append(looks[-1] if looks else None)
+            results.extend(follow_checks(seen, gtk))
+            with open(lines_file + '.quit', 'w'):
+                pass
+            wait_until(lambda: proc.poll() is not None, 15)
+            results.append((proc.poll() == 0, 'it quits', 'exit code %s' % proc.poll()))
+        with open(os.path.join(work, 'stderr.txt'), encoding='utf-8', errors='replace') as f:
+            said = warnings(f.read())
+        results.append((not said, 'GTK wrote no warnings', ' | '.join(said)[:2000]))
+    except RuntimeError as e:
+        results.append((False, 'the run', str(e)))
+    finally:
+        end(procs, work)
+    return [(ok, "the desktop's settings: %s" % what, detail) for ok, what, detail in results]
 
 
 def run(engine, gtk):
@@ -352,6 +475,10 @@ def main(argv=None):
         results += run_look(engine, theme, keep)
     lines = ['GTK %d%s' % (gtk, '' if shutil.which('dbus-launch') else
                            ' (there is no dbus-launch here, so nothing could have started a session bus)')]
+    if shutil.which('xsettingsd'):
+        results += run_follow(engine, gtk)
+    else:
+        lines.append("SKIP the desktop's settings: xsettingsd is not installed")
     lines += ['%s %s%s' % ('PASS' if ok else 'FAIL', what, (': ' + detail) if detail and not ok else '')
               for ok, what, detail in results]
     failed = [r for r in results if not r[0]]
