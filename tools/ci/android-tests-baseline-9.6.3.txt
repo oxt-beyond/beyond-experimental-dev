@@ -286,6 +286,7 @@ lcs: core/files/trash: TestTrashTakesTheDefaultFolder  # 9.6.3 cannot compile th
 lcs: core/filters/filters: TestFiltersConversionWithoutEncoding  # 9.6.3's engine stops the app: a "u" with no encoding in the format of binaryEncode; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/filters/filters: TestFiltersMessageDigestUnknownType
 ? lcs: core/filters/filters: TestFiltersUrldecodeTrailingPercent # 9.6.3's engine reads one byte past the text for a trailing %, so the result changes from run to run (fixed in OXT-Beyond's, #694)
+? lcs: core/graphics/bmp: TestBMPOfOS2  # 9.6.3 crashed in this test in run 51880365706 (the system stopped the app for a write outside of its memory, here or in one of the 18 tests that the app had run before) and passed it in the runs before
 ? lcs: core/graphics/bmp: TestBMPWithARunMissing  # 9.6.3 does not clear the memory of an RLE BMP, so what it held can show in the pixels a delta passes; fixed in #699
 ? lcs: core/graphics/damaged-images: TestBMPOf12BitsAPixelIsBlackPastItsRow  # 9.6.3 reads the pixels past the end of its row from memory; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/damaged-images: TestBMPOf15BitFieldsIsNotTaken  # 9.6.3 crashes on this picture; fixed in OXT-Beyond's engine (December 2026)
