@@ -32,16 +32,21 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #define HAVE_UINT64_T 1
 
 #if defined(__GNUC__)
-/* GCC and Clang: the __atomic functions, 128-bit integers on 64-bit
-   processors */
-#define HAVE_CXX11_ATOMIC_PRIMITIVES 1
+/* GCC and Clang: C11's atomic types (with the older __atomic functions
+   cairo keeps pointers as numbers, and compilers since Clang 15 and GCC 14
+   refuse what cairo-image-source.c does with those), 128-bit integers on
+   64-bit processors */
+#define HAVE_C11_ATOMIC_PRIMITIVES 1
 #if defined(__SIZEOF_INT128__)
 #define HAVE___UINT128_T 1
 #endif
 #define WARN_UNUSED_RESULT __attribute__((__warn_unused_result__))
 #else
-/* Microsoft's compiler: cairo uses Windows' Interlocked functions there */
+/* Microsoft's compiler: cairo uses Windows' Interlocked functions there.
+   It knows C11's word for a variable of each thread's own only when it is
+   asked for C11, which older Windows SDKs do not compile with. */
 #define WARN_UNUSED_RESULT
+#define _Thread_local __declspec(thread)
 #endif
 
 #if !defined(_WIN32)

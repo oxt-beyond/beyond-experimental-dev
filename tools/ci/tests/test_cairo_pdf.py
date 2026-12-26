@@ -130,6 +130,12 @@ def zlib_sources(thirdparty):
     return sorted(set(re.findall(r"'(src/[a-z0-9_]+\.c)'", libraries.read(os.path.join(thirdparty, 'libz', 'libz.gyp')))))
 
 
+# What Clang since version 16 (Android's too) and GCC since 14 refuse to
+# compile, where older ones only warn
+REFUSED = ['-Werror=' + what for what in ('int-conversion', 'incompatible-pointer-types',
+                                          'implicit-function-declaration', 'implicit-int')]
+
+
 def archive_of(objdir, root, sources, flags):
     """lib.a of the sources, compiled several at a time."""
     os.makedirs(objdir, exist_ok=True)
@@ -137,8 +143,10 @@ def archive_of(objdir, root, sources, flags):
     def one(numbered):
         number, source = numbered
         obj = os.path.join(objdir, '%03d.o' % number)
-        subprocess.run([libraries.compiler(), '-c', '-O1', '-w'] + flags + [os.path.join(root, source), '-o', obj],
-                       check=True)
+        done = subprocess.run([libraries.compiler(), '-c', '-O1'] + REFUSED + flags
+                              + [os.path.join(root, source), '-o', obj], stderr=subprocess.PIPE)
+        if done.returncode != 0:
+            raise AssertionError('%s does not compile:\n%s' % (source, done.stderr.decode(errors='replace')))
         return obj
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as pool:
