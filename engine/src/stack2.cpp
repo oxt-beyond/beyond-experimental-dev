@@ -927,6 +927,7 @@ void MCStack::startedit(MCGroup *group)
 	// stack, or start to edit a group itself
 	MCObjectKeeper t_keeper(this);
 	t_keeper.keep(group);
+	stoplooking();
 	if (editing != NULL)
 		stopedit();
 	else
@@ -1027,6 +1028,7 @@ void MCStack::stopedit()
 	// A handler of a message that these send may stop the editing itself, as
 	// deleting the stack or going to another card does
 	MCObjectKeeper t_keeper(this);
+	stoplooking();
 	MCselected->clear(True);
 	if (editing == NULL)
 		return;
@@ -2539,6 +2541,7 @@ Exec_stat MCStack::openrect(const MCRectangle &rel, Window_mode wm, MCStack *par
 	MCstacks->add(this);
 	
 	curcard->open();
+	m_own_card = nil;
 	if (MCLegacyUsesPrivateColors())
 		MCscreen->setcmap(this);
 	

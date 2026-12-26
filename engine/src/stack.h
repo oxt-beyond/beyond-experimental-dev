@@ -176,12 +176,16 @@ protected:
     friend class MCHcstak;
     friend class MCHccard;
     friend class MCHcplte;
+    friend class MCStackCardsWalk;
     
 	Window window;
 	MCCursorRef cursor;
 	MCStack *substacks;
 	MCCard *cards;
 	MCCard *curcard;
+	// OXT-Beyond: the card that the stack is at, while curcard is one that it
+	//   only looks at (MCStackCardsWalk); nil when it is at curcard
+	MCCard *m_own_card;
 	MCControl *controls;
 	MCGroup *editing;
 	MCCard *savecard;
@@ -899,6 +903,13 @@ public:
 	{
 		return controls;
 	}
+	// OXT-Beyond: the card that is open when the stack is, also while the stack
+	//   looks at another one (see m_own_card)
+	MCCard *getowncard(void) const { return m_own_card != nil ? m_own_card : curcard; }
+	// Look at a card as if the stack was at it, without opening it
+	void lookatcard(MCCard *p_card);
+	// Have the stack's own card be the current one again
+	void stoplooking(void);
 	MCCard *getcurcard()
 	{
 		return curcard;

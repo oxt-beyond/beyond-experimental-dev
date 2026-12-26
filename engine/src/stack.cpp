@@ -103,6 +103,7 @@ MCStack::MCStack()
 	cursor = None;
 	substacks = NULL;
 	cards = curcard = savecards = NULL;
+	m_own_card = nil;
 	controls = NULL;
 	editing = NULL;
 	aclips = NULL;
@@ -237,6 +238,7 @@ MCStack::MCStack(const MCStack &sref)
 	cursor = None;
 	substacks = NULL;
 	cards = curcard = savecards = NULL;
+	m_own_card = nil;
 	controls = NULL;
 	editing = NULL;
 	aclips = NULL;
@@ -668,7 +670,7 @@ void MCStack::finishclosing(void)
 	// (A handler of the messages about the focus may delete the stack, too)
 	bool t_was_deleted;
 	t_was_deleted = isdeleted();
-	curcard->close();
+	getowncard()->close();
 	if (isdeleted() != t_was_deleted)
 		return;
 	

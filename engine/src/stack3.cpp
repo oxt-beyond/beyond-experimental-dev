@@ -77,6 +77,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "stackfileformat.h"
 #include "interface-settings.h"
 
+#include <vector>
+
 #define STACK_EXTRA_ORIGININFO (1U << 0)
 
 IO_stat MCStack::load_substacks(IO_handle stream, uint32_t version)
@@ -1112,6 +1114,7 @@ Exec_stat MCStack::setcard(MCCard *card, Boolean recent, Boolean dynamic)
 	if (!opened)
 	{
 		curcard = card;
+		m_own_card = nil;
 		return ES_NORMAL;
 	}
 
@@ -1174,12 +1177,17 @@ Exec_stat MCStack::setcard(MCCard *card, Boolean recent, Boolean dynamic)
 		
 		MCscreen->cancelmessageobject(curcard, MCM_idle);
 		uint2 oldscroll = getscroll();
+		// OXT-Beyond: (the open one, when the stack was only looking at oldcard.
+		// It can be the very card that the stack goes to)
+		MCCard *t_open_card = getowncard();
+		m_own_card = nil;
 		curcard = card;
 
 		// MW-2012-02-01: [[ Bug 9966 ]] Make sure we open the new card *then* close
 		//   the old card. This prevents any shared groups being closed then opened
 		//   again - in particular, players will keep playing.
-		curcard->open();
+		if (t_open_card != card)
+			curcard->open();
 		
         
 		// Commit any in-progress paint edit before closing the old card.
@@ -1191,7 +1199,8 @@ Exec_stat MCStack::setcard(MCCard *card, Boolean recent, Boolean dynamic)
 
 		// MW-2011-11-23: [[ Bug ]] Close the old card here to ensure no players
 		//   linger longer than they should.
-		oldcard -> close();
+		if (t_open_card != card)
+			t_open_card -> close();
 		
 		// (A handler of its last messages may have deleted the stack)
 		if (isdeleted())
@@ -1697,8 +1706,27 @@ void MCStack::appendcard(MCCard *cptr)
 	cptr->message(MCM_new_card);
 }
 
+void MCStack::lookatcard(MCCard *p_card)
+{
+	if (m_own_card == nil)
+		m_own_card = curcard;
+	curcard = p_card;
+	if (curcard == m_own_card)
+		m_own_card = nil;
+}
+
+void MCStack::stoplooking(void)
+{
+	curcard = getowncard();
+	m_own_card = nil;
+}
+
 void MCStack::removecard(MCCard *cptr)
 {
+	// OXT-Beyond: (the card that the stack is at, while it looks at another one)
+	if (m_own_card == cptr)
+		stoplooking();
+
 	if (state & CS_IGNORE_CLOSE)
 	{
 		// The stack is closing, and of its cards only the current one is open
@@ -2130,17 +2158,138 @@ void MCStack::flip(uint2 count)
 	// (openxtalk.org p=25427)
 }
 
+// OXT-Beyond: "sort cards by", "mark cards where" and "find" look at one card
+//   of a stack after the other as if the stack was at it: "this card" is that
+//   card then, and "field 1" its field. What they look for can come from a
+//   function of the script, and that can delete cards or make some, go to
+//   another card, or close or delete the stack. So this goes through the cards
+//   that there were at the beginning, leaves out those that are gone, and has
+//   the stack at its own card again at the end.
+class MCStackCardsWalk
+{
+public:
+	MCStackCardsWalk(MCStack *p_stack, MCCard *p_first)
+		: m_stack(p_stack), m_keeper(p_stack), m_own_card(p_stack -> curcard),
+		  m_is_inner(p_stack -> m_own_card != nil), m_editing(p_stack -> editing),
+		  m_next(0), m_is_finished(false)
+	{
+		if (p_first == nil)
+			return;
+		MCCard *t_card = p_first;
+		do
+		{
+			m_cards . emplace_back(t_card);
+			t_card = t_card -> next();
+		}
+		while (t_card != p_first);
+	}
+
+	~MCStackCardsWalk(void)
+	{
+		Finish();
+	}
+
+	// Look at the next card. False when there is none, or no stack any more.
+	bool Next(void)
+	{
+		while (!m_stack -> isdeleted() && m_next < m_cards . size())
+			if (m_cards[m_next++] . IsValid())
+			{
+				m_stack -> lookatcard(m_cards[m_next - 1] . Get());
+				return true;
+			}
+		return false;
+	}
+
+	// The number of the card that is looked at, and the card with a number: nil
+	// when it is gone.
+	uindex_t GetNumber(void) const
+	{
+		return m_next - 1;
+	}
+
+	MCCard *GetCard(uindex_t p_number) const
+	{
+		if (m_stack -> isdeleted() || !m_cards[p_number] . IsValid())
+			return nil;
+		return m_cards[p_number] . Get();
+	}
+
+	// Whether the stack has another card now than at the beginning.
+	bool IsAway(void) const
+	{
+		return !m_own_card . IsValid() || m_stack -> curcard != m_own_card . Get();
+	}
+
+	// Have the stack at its own card again.
+	void Finish(void);
+
+private:
+	MCStackCardsWalk(const MCStackCardsWalk&);
+	MCStackCardsWalk& operator = (const MCStackCardsWalk&);
+
+	MCStack *m_stack;
+	MCObjectKeeper m_keeper;
+	MCCardHandle m_own_card;
+	bool m_is_inner;
+	MCGroup *m_editing;
+	std::vector<MCCardHandle> m_cards;
+	uindex_t m_next;
+	bool m_is_finished;
+};
+
+void MCStackCardsWalk::Finish(void)
+{
+	if (m_is_finished)
+		return;
+	m_is_finished = true;
+
+	// (A card that is gone, or was put away when a group began to be edited, is
+	// not one to go back to)
+	if (m_stack -> isdeleted())
+		return;
+	if (!m_own_card . IsValid() || m_stack -> editing != m_editing)
+	{
+		m_stack -> stoplooking();
+		return;
+	}
+
+	// The function that began another walk is still looking at this card
+	if (m_is_inner)
+	{
+		m_stack -> lookatcard(m_own_card . Get());
+		return;
+	}
+
+	// When a function went to another card, the stack comes back without a message
+	MCCard *t_open_card = m_stack -> getowncard();
+	m_stack -> curcard = m_own_card . Get();
+	m_stack -> m_own_card = nil;
+	if (!m_stack -> opened || t_open_card == m_stack -> curcard)
+		return;
+	m_stack -> curcard -> open();
+	t_open_card -> close();
+	if (m_stack -> isdeleted())
+		return;
+	m_stack -> updatecardsize();
+	m_stack -> dirtyall();
+	m_stack -> dirtywindowname();
+}
+
 bool MCStack::sort(MCExecContext &ctxt, Sort_type dir, Sort_type form,
                         MCExpression *by, Boolean marked)
 {
 	if (by == NULL)
 		return false;
+	// OXT-Beyond: (the templateStack has no cards, and this never ended)
+	if (cards == NULL)
+		return false;
 	if (editing != NULL)
 		stopedit();
 
-	MCStack *olddefault = MCdefaultstackptr;
+	MCStackHandle t_old_default(MCdefaultstackptr);
 	MCdefaultstackptr = this;
-	MCCard *cptr = curcard;
+	MCStackCardsWalk t_walk(this, curcard);
 	MCAutoArrayZeroedNonPod<MCSortnode> items;
 	uint4 nitems = 0;
 	MCerrorlock++;
@@ -2148,10 +2297,11 @@ bool MCStack::sort(MCExecContext &ctxt, Sort_type dir, Sort_type form,
     extern void MCStringsSortAddItem(MCExecContext &ctxt, MCSortnode *items, uint4 &nitems, int form, MCValueRef p_input, MCExpression *by, MCErrorKeyCapture *p_capture);
     extern void MCStringsSort(MCSortnode *p_items, uint4 nitems, Sort_type p_dir, Sort_type p_form, MCStringOptions p_options);
     
-	do
+	while (t_walk.Next())
 	{
+		// OXT-Beyond: (the number of the card, as it can be deleted meanwhile)
 		items.Extend(nitems + 1);
-		items[nitems].data = (void *)curcard;
+		items[nitems].data = (void *)(uintptr_t)t_walk.GetNumber();
         
         if (!marked || curcard->getmark())
             MCStringsSortAddItem(ctxt, items . Ptr(), nitems, form, nil, by, nil);
@@ -2166,25 +2316,36 @@ bool MCStack::sort(MCExecContext &ctxt, Sort_type dir, Sort_type form,
             // AL-2014-05-20: [[ Bug 12457 ]] Increment items when 'default' item is added
             nitems++;
         }
-		curcard = (MCCard *)curcard->next();
 	}
-	while (curcard != cptr);
 	MCerrorlock--;
+	t_walk.Finish();
+	if (editing != NULL)
+		stopedit();
+	
+	// OXT-Beyond: (a function has deleted the stack, or the one from before)
+	if (!t_old_default.IsBound() || t_old_default.IsValid())
+		MCdefaultstackptr = t_old_default;
+	if (isdeleted())
+		return false;
+	
 	if (nitems > 1)
 		MCStringsSort(items . Ptr(), nitems, dir, form, ctxt . GetStringComparisonType());
 	MCCard *newcards = NULL;
 	uint4 i;
 	for (i = 0 ; i < nitems ; i++)
 	{
-		const MCCard *tcptr = (const MCCard *)items[i].data;
-		cptr = (MCCard *)tcptr;
+		MCCard *cptr = t_walk.GetCard((uindex_t)(uintptr_t)items[i].data);
+		if (cptr == nil)
+			continue;
 		cptr->remove(cards);
 		cptr->appendto(newcards);
 	}
+	// OXT-Beyond: (those that a function has made meanwhile stay behind them)
+	while (cards != NULL)
+		cards->remove(cards)->appendto(newcards);
 	cards = newcards;
 	setcard(cards, True, False);
 	dirtywindowname();
-	MCdefaultstackptr = olddefault;
     
     // SN-2014-03-21: [[ Bug 11953 ]] sort card of stack crashes
     // This function must discard a bad target expression error, since a -MAXREAL8/empty string  is provided in that case
@@ -2262,7 +2423,7 @@ Boolean MCStack::findone(MCExecContext &ctxt, Find_mode fmode,
 		MCerrorlock++;
 		// IM-2016-11-15: [[ Bug 14080 ]] Create new execcontext so errors in getobj don't affect subsequent evaluations
 		MCExecContext t_context(ctxt);
-		if (field->getobj(t_context, optr, parid, True))
+		if (field->getobj(t_context, optr, parid, True) && !isdeleted())
 		{
 			// IM-2016-11-14: [[ Bug 18666 ]] If the resolved object is not on the current card then don't search it.
 			if (parid != 0 && parid != curcard->getid())
@@ -2312,13 +2473,13 @@ void MCStack::find(MCExecContext &ctxt, Find_mode fmode,
 	MCStringRef *strings = NULL;
 	uindex_t nstrings;
 	breakstring(tofind, strings, nstrings, fmode);
-	MCCard *ocard = curcard;
 	MCFieldHandle oldfound(MCField::getfound());
 	Boolean firstcard = oldfound.IsValid();
 	
 	// A handler of the messages about the cards may delete the stack
 	MCObjectKeeper t_keeper(this);
-	do
+	MCStackCardsWalk t_walk(this, curcard);
+	while (t_walk.Next())
 	{
 		if (findone(ctxt, fmode, strings, nstrings, field, firstcard))
 		{
@@ -2328,11 +2489,12 @@ void MCStack::find(MCExecContext &ctxt, Find_mode fmode,
             MCMemoryDeleteArray(strings);
             
 			MCField *newfound = MCField::getfound();
-			if (curcard != ocard)
+			MCCard *newcard = curcard;
+			t_keeper.keep(newcard);
+			if (t_walk.IsAway())
 			{
-				MCCard *newcard = curcard;
-				curcard = ocard;
 				MCFieldHandle t_found = MCField::takefound();
+				t_walk.Finish();
 				setcard(newcard, True, False);
 				
 				// The handlers of the messages about the cards may have deleted the field, or
@@ -2356,12 +2518,11 @@ void MCStack::find(MCExecContext &ctxt, Find_mode fmode,
 		if (oldfound.IsValid())
 			oldfound->clearfound();
 		oldfound = nil;
-		curcard = (MCCard *)curcard->next();
 	}
-	while (curcard != ocard);
-	curcard = ocard;
+	t_walk.Finish();
 	// MW-2011-08-17: [[ Redraw ]] Tell the stack to dirty all of itself.
-	dirtyall();
+	if (!isdeleted())
+		dirtyall();
     for (int i = 0 ; i < nstrings ; i++)
         MCValueRelease(strings[i]);
 	MCMemoryDeleteArray(strings);
@@ -2375,17 +2536,14 @@ void MCStack::markfind(MCExecContext &ctxt, Find_mode fmode,
 	MCStringRef *strings = NULL;
 	uindex_t nstrings;
 	breakstring(tofind, strings, nstrings, fmode);
-	MCCard *ocard = curcard;
-	do
-	{
+	MCStackCardsWalk t_walk(this, curcard);
+	while (t_walk.Next())
 		if (findone(ctxt, fmode, strings, nstrings, field, False))
 		{
 			MCField::forgetfound();
 			curcard->setmark(mark);
 		}
-		curcard = (MCCard *)curcard->next();
-	}
-	while (curcard != ocard);
+	t_walk.Finish();
     for (uint4 i = 0 ; i < nstrings ; i++)
         MCValueRelease(strings[i]);
 	MCMemoryDeleteArray(strings);
@@ -2406,21 +2564,19 @@ void MCStack::mark(MCExecContext& ctxt, MCExpression *p_where, bool p_mark)
 	}
 	else
 	{
-		MCCard *oldcard = curcard;
-		curcard = cards;
+		MCStackCardsWalk t_walk(this, cards);
 		MCerrorlock++;
-		do
+		while (t_walk.Next())
 		{
             MCAutoBooleanRef t_condition;
             if (ctxt . EvalExprAsBooleanRef(p_where, EE_MARK_BADSTRING, &t_condition))
 			{
-                if (*t_condition == kMCTrue)
-					curcard->setmark(p_mark);
+				MCCard *t_card = t_walk.GetCard(t_walk.GetNumber());
+                if (*t_condition == kMCTrue && t_card != nil)
+					t_card->setmark(p_mark);
 			}
-			curcard = (MCCard *)curcard->next();
 		}
-		while (curcard != cards);
-		curcard = oldcard;
+		t_walk.Finish();
 		MCerrorlock--;
 	}
 }
