@@ -16,7 +16,7 @@ git grep -n -I -i -w -E 'FIXME|TODO|HACK' -- . ':!thirdparty' ':!prebuilt/fetche
 | --- | --- |
 | [FIXME](#fixme) | 64 |
 | [HACK](#hack) | 30 |
-| [TODO](#todo) | 413 |
+| [TODO](#todo) | 412 |
 
 ## FIXME
 
@@ -216,13 +216,13 @@ Workarounds their authors were not happy with. 30 notes, by part of the reposito
 
 ## TODO
 
-Work left for later. 413 notes, by part of the repository:
+Work left for later. 412 notes, by part of the repository:
 
-[engine](#todo-engine) (250), [libfoundation](#todo-libfoundation) (46), [revbrowser](#todo-revbrowser) (19), [toolchain](#todo-toolchain) (14), [ide](#todo-ide) (13), [libgraphics](#todo-libgraphics) (12), [libbrowser](#todo-libbrowser) (10), [tests](#todo-tests) (10), [libscript](#todo-libscript) (8), [stack-scripts](#todo-stack-scripts) (8), [builder](#todo-builder) (5), [(top level)](#todo-top-level) (3), [revmobile](#todo-revmobile) (3), [revxml](#todo-revxml) (3), [prebuilt](#todo-prebuilt) (2), [revdb](#todo-revdb) (2), [extensions](#todo-extensions) (1), [lcidlc](#todo-lcidlc) (1), [revspeech](#todo-revspeech) (1), [revvideograbber](#todo-revvideograbber) (1), [tools](#todo-tools) (1)
+[engine](#todo-engine) (249), [libfoundation](#todo-libfoundation) (46), [revbrowser](#todo-revbrowser) (19), [toolchain](#todo-toolchain) (14), [ide](#todo-ide) (13), [libgraphics](#todo-libgraphics) (12), [libbrowser](#todo-libbrowser) (10), [tests](#todo-tests) (10), [libscript](#todo-libscript) (8), [stack-scripts](#todo-stack-scripts) (8), [builder](#todo-builder) (5), [(top level)](#todo-top-level) (3), [revmobile](#todo-revmobile) (3), [revxml](#todo-revxml) (3), [prebuilt](#todo-prebuilt) (2), [revdb](#todo-revdb) (2), [extensions](#todo-extensions) (1), [lcidlc](#todo-lcidlc) (1), [revspeech](#todo-revspeech) (1), [revvideograbber](#todo-revvideograbber) (1), [tools](#todo-tools) (1)
 
 <a id="todo-engine"></a>
 
-### TODO: engine (250)
+### TODO: engine (249)
 
 - [engine/exec-tests/filters/EvalUniDecode.test:35](engine/exec-tests/filters/EvalUniDecode.test#L35) `TODO - add this platform :)`
 - [engine/exec-tests/filters/EvalUniEncode.test:35](engine/exec-tests/filters/EvalUniEncode.test#L35) `TODO - add this platform :)`
@@ -433,7 +433,6 @@ Work left for later. 413 notes, by part of the repository:
 - [engine/src/sysdefs.h:1403](engine/src/sysdefs.h#L1403) `TODO[C++11] constexpr`
 - [engine/src/sysspec.cpp:1854](engine/src/sysspec.cpp#L1854) `TODO Change to MCDataRef or change Shell to MCStringRef`
 - [engine/src/variable.h:231](engine/src/variable.h#L231) `TODO: Make 'freed' a state of the variable.`
-- [engine/src/w32-clipboard.cpp:870](engine/src/w32-clipboard.cpp#L870) `TODO: implement`
 - [engine/src/w32-ds-player.cpp:1543](engine/src/w32-ds-player.cpp#L1543) `TODO - implement offscreen property`
 - [engine/src/w32-ds-player.cpp:1555](engine/src/w32-ds-player.cpp#L1555) `TODO - implement mirror property`
 - [engine/src/w32-ds-player.cpp:1799](engine/src/w32-ds-player.cpp#L1799) `TODO - implement track switching support`
@@ -450,7 +449,7 @@ Work left for later. 413 notes, by part of the repository:
 - [engine/src/w32dcw32.cpp:1506](engine/src/w32dcw32.cpp#L1506) `TODO - look in to this further:`
 - [engine/src/w32printer.cpp:543](engine/src/w32printer.cpp#L543) `TODO - fix half pixels lost when insetting by odd integers`
 - [engine/src/w32stack.cpp:560](engine/src/w32stack.cpp#L560) `TODO - Windows 8 implementation will require getting the appropriate per-window value`
-- [engine/src/w32stack.cpp:1247](engine/src/w32stack.cpp#L1247) `TODO - Windows 8.1 per-monitor DPI-awareness may require the update region be in logical coords`
+- [engine/src/w32stack.cpp:1249](engine/src/w32stack.cpp#L1249) `TODO - Windows 8.1 per-monitor DPI-awareness may require the update region be in logical coords`
 - [engine/src/widget-events.cpp:190](engine/src/widget-events.cpp#L190) `WIDGET-TODO: Reinstate FocusEnter`
 - [engine/src/widget-events.cpp:202](engine/src/widget-events.cpp#L202) `WIDGET-TODO: Reinstate FocusLeave`
 - [engine/src/widget-events.cpp:206](engine/src/widget-events.cpp#L206) `TODO: does the unfocus *always* happen before the next focus?`

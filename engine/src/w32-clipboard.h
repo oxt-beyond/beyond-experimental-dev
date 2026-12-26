@@ -91,8 +91,10 @@ private:
 	bool m_object_is_external;
     IDataObject* m_object;
 
-	// Array caching the representations of this item
+	// Array caching the representations of this item, and whether those of an
+	// external object have been listed
 	mutable MCAutoArray<MCWin32RawClipboardItemRep*> m_reps;
+	mutable bool m_listed;
 
 	// Lifetime is managed entirely by the parent MCWin32RawClipboard
 	friend class MCWin32RawClipboardCommon;
@@ -177,7 +179,6 @@ public:
 	virtual bool PushUpdates();
 	virtual bool PullUpdates();
 	virtual bool FlushData();
-	virtual MCWin32RawClipboardItem* CreateNewItem();
 
 	MCWin32RawClipboard();
 };
@@ -231,12 +232,22 @@ private:
 	MCAutoStringRefArray m_types;
 	MCAutoDataRefArray m_bytes;
 
+	// What others keep in this object. Windows does: the image of what is dragged,
+	// which it shows only if it can put it here, and what became of the drag.
+	// Those who want something of it know what to ask for: it is in no list.
+	struct Kept { FORMATETC format; STGMEDIUM medium; };
+	MCAutoArray<Kept> m_kept;
+
 	// Lifetime is managed through reference counting
 	friend class MCMixinRefcounted<MCWin32DataObject>;
 	~MCWin32DataObject();
 
 	// Utility method that finds the DataRef for the given FORMATETC
 	HRESULT FindDataForFormat(FORMATETC* pformatetcIn, MCDataRef& r_data);
+
+	// Finds what others keep here, and gives it to one who asks for it
+	const Kept* FindKept(const FORMATETC* p_format) const;
+	HRESULT ShareKept(const Kept& p_kept, STGMEDIUM& r_medium);
 
 	// The enumerator needs access to the internals of this class
 	friend class MCWin32DataObjectFormatEnum;

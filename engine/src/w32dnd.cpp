@@ -46,6 +46,40 @@ static inline MCPoint MCPointFromWin32POINT(const POINTL &p_point)
 
 ///////////////////////////////////////////////////////////////////////////////
 //
+//  Actions and Effects
+//
+
+// OXT-Beyond: the effect was compared with the engine's own numbers. COPY is 1
+// there and MOVE is 2, here it is the other way round, so that "the dragAction" was
+// "move" in dragEnd when the other program had copied, and "copy" when it had moved.
+MCDragAction MCWin32DragActionFromEffect(DWORD p_effect)
+{
+	if ((p_effect & DROPEFFECT_COPY) != 0)
+		return DRAG_ACTION_COPY;
+	if ((p_effect & DROPEFFECT_MOVE) != 0)
+		return DRAG_ACTION_MOVE;
+	if ((p_effect & DROPEFFECT_LINK) != 0)
+		return DRAG_ACTION_LINK;
+	return DRAG_ACTION_NONE;
+}
+
+DWORD MCWin32DragEffectFromAction(MCDragAction p_action, DWORD p_allowed_effects)
+{
+	switch (p_action)
+	{
+	case DRAG_ACTION_NONE:
+		return DROPEFFECT_NONE;
+	case DRAG_ACTION_MOVE:
+		return (p_allowed_effects & DROPEFFECT_MOVE) != 0 ? DROPEFFECT_MOVE : DROPEFFECT_COPY;
+	case DRAG_ACTION_LINK:
+		return (p_allowed_effects & DROPEFFECT_LINK) != 0 ? DROPEFFECT_LINK : DROPEFFECT_COPY;
+	default:
+		return DROPEFFECT_COPY;
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////
+//
 //  Drag-Drop Implementation
 //
 
@@ -119,8 +153,20 @@ MCDragAction MCScreenDC::dodragdrop(Window w, MCDragActionSet p_allowed_actions,
 	// Get the IDataObject from the dragboard. Because we need one for the
 	// COM drag-and-drop API, we call the method that forces one to be
 	// created if it does not yet exist.
-	MCRawClipboard* t_dragboard = MCdragboard->GetRawClipboard();
-	IDataObject* t_transfer_data = (static_cast<MCWin32RawClipboardItem*>(t_dragboard->GetItemAtIndex(0)))->GetDataObject();
+	//
+	// It is held here until the drag is over: when it is over a window of ours,
+	// the script there may change what is on the dragboard.
+	IDataObject* t_transfer_data = NULL;
+	{
+		MCAutoRefcounted<MCWin32RawClipboardItem> t_item =
+			static_cast<MCWin32RawClipboardItem*>(MCdragboard->GetRawClipboard()->GetItemAtIndex(0));
+		if (t_item != NULL)
+			t_transfer_data = t_item->GetDataObject();
+		if (t_transfer_data != NULL)
+			t_transfer_data->AddRef();
+		else
+			t_success = false;
+	}
 
 	IDragSourceHelper *t_source_helper;
 	t_source_helper = NULL;
@@ -155,10 +201,9 @@ MCDragAction MCScreenDC::dodragdrop(Window w, MCDragActionSet p_allowed_actions,
 					t_drag_image . hbmpDragImage = t_drag_bitmap;
 					t_drag_image . crColorKey = 0x010101;
 
-					HRESULT t_err;
-					t_err = t_source_helper -> InitializeFromBitmap(&t_drag_image, t_transfer_data);
-
-					DeleteObject(t_drag_bitmap);
+					// The bitmap is the helper's then, unless this fails.
+					if (FAILED(t_source_helper -> InitializeFromBitmap(&t_drag_image, t_transfer_data)))
+						DeleteObject(t_drag_bitmap);
 				}
 			}
 		}
@@ -179,16 +224,9 @@ MCDragAction MCScreenDC::dodragdrop(Window w, MCDragActionSet p_allowed_actions,
 		if ((p_allowed_actions & DRAG_ACTION_LINK) != 0)
 			t_allowed_effects |= DROPEFFECT_LINK;
 
-		DWORD t_effect;
+		DWORD t_effect = DROPEFFECT_NONE;
 		if (DoDragDrop(t_transfer_data, t_drop_source, t_allowed_effects, &t_effect) == DRAGDROP_S_DROP)
-		{
-			if ((t_effect & DRAG_ACTION_COPY) != 0)
-				t_action = DRAG_ACTION_COPY;
-			else if ((t_effect & DRAG_ACTION_MOVE) != 0)
-				t_action = DRAG_ACTION_MOVE;
-			else if ((t_effect & DRAG_ACTION_LINK) != 0)
-				t_action = DRAG_ACTION_LINK;
-		}
+			t_action = MCWin32DragActionFromEffect(t_effect);
 	}
 
 	if (t_source_helper != NULL)
@@ -263,6 +301,13 @@ STDMETHODIMP_(ULONG) CDropTarget::Release(void)
 	return m_refs;
 }
 
+// The window of the stack. There is none when the stack has been closed, which one
+// of its own handlers may do while something is dragged across it.
+Window CDropTarget::getwindow(void) const
+{
+	return dropstack != NULL ? dropstack -> getw() : NULL;
+}
+
 static uint4 keystate_to_modifierstate(DWORD p_key_state)
 {
 	uint4 t_modifier_state;
@@ -281,6 +326,12 @@ static uint4 keystate_to_modifierstate(DWORD p_key_state)
 STDMETHODIMP CDropTarget::DragEnter(LPDATAOBJECT pDataObj, DWORD grfKeyState,
                                     POINTL pt, LPDWORD pdwEffect)
 {
+	if (getwindow() == NULL)
+	{
+		*pdwEffect = DROPEFFECT_NONE;
+		return S_OK;
+	}
+
 	if (!m_helper_created && m_helper == NULL)
 	{
 		if (CoCreateInstance(CLSID_DragDropHelper, NULL, CLSCTX_INPROC_SERVER, IID_IDropTargetHelper, (void **)&m_helper) != S_OK)
@@ -290,7 +341,7 @@ STDMETHODIMP CDropTarget::DragEnter(LPDATAOBJECT pDataObj, DWORD grfKeyState,
 	}
 
 	if (m_helper != NULL)
-		m_helper -> DragEnter((HWND)dropstack -> getw() -> handle . window, pDataObj, (POINT *)&pt, *pdwEffect);
+		m_helper -> DragEnter((HWND)getwindow() -> handle . window, pDataObj, (POINT *)&pt, *pdwEffect);
 
 	// Place the data object onto the dragboard
 	MCWin32RawClipboardCommon* t_raw_clipboard = static_cast<MCWin32RawClipboardCommon*>(MCdragboard->GetRawClipboard());
@@ -301,8 +352,8 @@ STDMETHODIMP CDropTarget::DragEnter(LPDATAOBJECT pDataObj, DWORD grfKeyState,
 
 	MCmodifierstate = keystate_to_modifierstate(grfKeyState);
 
-	MCdispatcher -> wmdragenter(dropstack -> getw());
-	*pdwEffect = 0;
+	MCdispatcher -> wmdragenter(getwindow());
+	*pdwEffect = DROPEFFECT_NONE;
 
 	MCmodifierstate = t_old_modifierstate;
 
@@ -315,42 +366,10 @@ STDMETHODIMP CDropTarget::DragOver(DWORD grfKeyState, POINTL pt,
 	if (m_helper != NULL)
 		m_helper -> DragOver((POINT *)&pt, *pdwEffect);
 
-	ScreenToClient((HWND)dropstack -> getw() -> handle . window, (POINT *)&pt);
-
-	uint4 t_old_modifierstate;
-	t_old_modifierstate = MCmodifierstate;
-
-	MCmodifierstate = keystate_to_modifierstate(grfKeyState);
-
-	// IM-2014-05-06: [[ Bug 12319 ]] Convert screen to logical coords
-	MCPoint t_mouseloc;
-	t_mouseloc = MCscreen->screentologicalpoint(MCPointFromWin32POINT(pt));
-
 	MCDragAction t_action;
-	t_action = MCdispatcher -> wmdragmove(dropstack -> getw(), t_mouseloc . x, t_mouseloc . y);
-	switch(t_action)
-	{
-	case DRAG_ACTION_NONE:
-		*pdwEffect = DROPEFFECT_NONE;
-	break;
-	case DRAG_ACTION_COPY:
-		*pdwEffect = DROPEFFECT_COPY;
-	break;
-	case DRAG_ACTION_MOVE:
-		if ((*pdwEffect & DROPEFFECT_MOVE) != 0)
-			*pdwEffect = DROPEFFECT_MOVE;
-		else
-			*pdwEffect = DROPEFFECT_COPY;
-	break;
-	case DRAG_ACTION_LINK:
-		if ((*pdwEffect & DROPEFFECT_LINK) != 0)
-			*pdwEffect = DROPEFFECT_LINK;
-		else
-			*pdwEffect = DROPEFFECT_COPY;
-	break;
-	}
+	t_action = dragmove(grfKeyState, pt);
 
-	MCmodifierstate = t_old_modifierstate;
+	*pdwEffect = MCWin32DragEffectFromAction(t_action, *pdwEffect);
 
 	return S_OK;
 }
@@ -360,11 +379,7 @@ STDMETHODIMP CDropTarget::DragLeave()
 	if (m_helper != NULL)
 		m_helper -> DragLeave();
 
-	MCdispatcher -> wmdragleave(dropstack -> getw());
-
-	// Remove the data object from the dragboard
-	MCWin32RawClipboardCommon* t_raw_clipboard = static_cast<MCWin32RawClipboardCommon*>(MCdragboard->GetRawClipboard());
-	t_raw_clipboard->SetToIDataObject(NULL);
+	dragleave();
 
 	return S_OK;
 }
@@ -375,39 +390,62 @@ STDMETHODIMP CDropTarget::Drop(LPDATAOBJECT pDataObj, DWORD grfKeyState,
 	if (m_helper != NULL)
 		m_helper -> Drop(pDataObj, (POINT *)&pt, *pdwEffect);
 
-	ScreenToClient((HWND)dropstack -> getw() -> handle . window, (POINT *)&pt);
+	/* UNCHECKED */ dragmove(grfKeyState, pt);
 
-	// IM-2014-05-06: [[ Bug 12319 ]] Convert screen to logical coords
-	MCPoint t_mouseloc;
-	t_mouseloc = MCscreen->screentologicalpoint(MCPointFromWin32POINT(pt));
+	// A stack that is closed by now takes nothing
+	if (getwindow() == NULL)
+	{
+		dragleave();
+		*pdwEffect = DROPEFFECT_NONE;
+		return S_OK;
+	}
 
 	uint4 t_old_modifierstate;
 	t_old_modifierstate = MCmodifierstate;
 
 	MCmodifierstate = keystate_to_modifierstate(grfKeyState);
 
-	MCdispatcher -> wmdragmove(dropstack -> getw(), t_mouseloc . x, t_mouseloc . y);
-	
 	MCDragAction t_action;
-	t_action = MCdispatcher -> wmdragdrop(dropstack -> getw());
-
-	switch(t_action)
-	{
-	case DRAG_ACTION_NONE:
-		*pdwEffect = DROPEFFECT_NONE;
-	break;
-	case DRAG_ACTION_COPY:
-		*pdwEffect = DROPEFFECT_COPY;
-	break;
-	case DRAG_ACTION_MOVE:
-		*pdwEffect = DROPEFFECT_MOVE;
-	break;
-	case DRAG_ACTION_LINK:
-		*pdwEffect = DROPEFFECT_LINK;
-	break;
-	}
+	t_action = MCdispatcher -> wmdragdrop(getwindow());
 
 	MCmodifierstate = t_old_modifierstate;
 
+	*pdwEffect = MCWin32DragEffectFromAction(t_action, *pdwEffect);
+
 	return S_OK;
+}
+
+// What is dragged is here now
+MCDragAction CDropTarget::dragmove(DWORD p_key_state, POINTL p_point)
+{
+	if (getwindow() == NULL)
+		return DRAG_ACTION_NONE;
+
+	ScreenToClient((HWND)getwindow() -> handle . window, (POINT *)&p_point);
+
+	uint4 t_old_modifierstate;
+	t_old_modifierstate = MCmodifierstate;
+
+	MCmodifierstate = keystate_to_modifierstate(p_key_state);
+
+	// IM-2014-05-06: [[ Bug 12319 ]] Convert screen to logical coords
+	MCPoint t_mouseloc;
+	t_mouseloc = MCscreen->screentologicalpoint(MCPointFromWin32POINT(p_point));
+
+	MCDragAction t_action;
+	t_action = MCdispatcher -> wmdragmove(getwindow(), t_mouseloc . x, t_mouseloc . y);
+
+	MCmodifierstate = t_old_modifierstate;
+
+	return t_action;
+}
+
+// It is here no longer
+void CDropTarget::dragleave(void)
+{
+	MCdispatcher -> wmdragleave(getwindow());
+
+	// Remove the data object from the dragboard
+	MCWin32RawClipboardCommon* t_raw_clipboard = static_cast<MCWin32RawClipboardCommon*>(MCdragboard->GetRawClipboard());
+	t_raw_clipboard->SetToIDataObject(NULL);
 }

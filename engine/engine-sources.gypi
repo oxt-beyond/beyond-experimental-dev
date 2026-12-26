@@ -1072,6 +1072,7 @@
 			'test/test_socket_list.cpp',
 			'test/test_socket_watcher.cpp',
 			'test/test_windows_program.cpp',
+			'test/test_w32_clipboard.cpp',
 		],
 	},
 	

@@ -22,6 +22,14 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <shlwapi.h>
 
 ///////////////////////////////////////////////////////////////////////////////
+
+// The engine's name for what a drag did (DROPEFFECT_...), and what the system is
+// told for an action of the engine's. It must be one that the source of the drag
+// allows: "move" and "link" are "copy" where they are not allowed.
+MCDragAction MCWin32DragActionFromEffect(DWORD p_effect);
+DWORD MCWin32DragEffectFromAction(MCDragAction p_action, DWORD p_allowed_effects);
+
+///////////////////////////////////////////////////////////////////////////////
 //
 //  Class:
 //    DropSource
@@ -120,6 +128,12 @@ public:
 	STDMETHOD(Drop)(LPDATAOBJECT pDataObj, DWORD grfKeyState,
 	                POINTL pt, LPDWORD pdwEffect);
 private:
+	// The window of the stack, NULL if it has none (any more)
+	Window getwindow(void) const;
+
+	MCDragAction dragmove(DWORD p_key_state, POINTL p_point);
+	void dragleave(void);
+
 	ULONG m_refs;
 	MCStack *dropstack;
 

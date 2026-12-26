@@ -1108,6 +1108,9 @@ jobs:
         timeout-minutes: 45
         env:
           VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
+          # Nobody has copied anything here that test_w32_clipboard.cpp could
+          # replace
+          OXT_TEST_CLIPBOARD: '1'
         run: |
           $dest = Join-Path $env:RUNNER_TEMP 'build-logs'
           New-Item -ItemType Directory -Force -Path $dest | Out-Null
@@ -1850,6 +1853,9 @@ jobs:
         timeout-minutes: 45
         env:
           VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
+          # Nobody has copied anything here that test_w32_clipboard.cpp could
+          # replace
+          OXT_TEST_CLIPBOARD: '1'
         run: |
           $dest = Join-Path $env:RUNNER_TEMP 'build-logs'
           New-Item -ItemType Directory -Force -Path $dest | Out-Null
