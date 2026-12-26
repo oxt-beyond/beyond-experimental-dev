@@ -20,6 +20,7 @@
 			'test/environment.cpp',
 			'test/test_core.cpp',
             'test/test_array.cpp',
+			'test/test_byte-order.cpp',
             'test/test_foreign.cpp',
 			'test/test_handler.cpp',
 			'test/test_hash.cpp',

@@ -246,6 +246,8 @@ on:
       - 'tools/ci/web-tests.livecodescript'
       - 'tools/ci/web_tests.py'
       - 'tools/ci/win_crashtrace.py'
+      - 'tools/ci/old-externals-check.livecodescript'
+      - 'tools/ci/old_externals_check.py'
       - 'tools/ci/window-frame-check.livecodescript'
       - 'tools/ci/window_frame_check.py'
       - 'tools/ci/dark-switch-check.livecodescript'
@@ -939,17 +941,6 @@ jobs:
           --title "Exported names, the newest release and this build"
           --removed tools/ci/removed-exports.txt --fail-on-missing
 
-      # Externals that were made before this build, loaded into it and used,
-      # as the Windows and Linux builds do with theirs
-      # (tools/ci/old_externals_check.py): revXML, revZip, revSpeech, revDB
-      # and its drivers as OXT-Beyond 0.1.0 had them, the first release with
-      # a Mac build, the old revDB with this build's drivers and this build's
-      # revDB with the old drivers
-      - name: Old externals
-        if: ${{ !cancelled() }}
-        timeout-minutes: 10
-        run: python3 tools/ci/old_externals_check.py --bin _build/mac/Release --out old-externals
-
       - name: Upload the engine tests' log and the drawing diff
         if: failure()
         uses: actions/upload-artifact@v7
@@ -958,7 +949,6 @@ jobs:
           path: |
             engine-tests.log
             drawing-diff/
-            old-externals/
           if-no-files-found: ignore
           retention-days: 14
 

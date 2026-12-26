@@ -213,6 +213,124 @@ on TestAStackComesBackInEveryFormat
    end repeat
 end TestAStackComesBackInEveryFormat
 
+-- A letter from each of a few languages and a smiling face, after native ones
+private function _NotNative
+   return "Za" & numToCodepoint(380) & numToCodepoint(243) & numToCodepoint(322) & numToCodepoint(263) \
+         && numToCodepoint(937) & numToCodepoint(26085) & numToCodepoint(128512)
+end _NotNative
+
+on TestLabelsThatAreNotNativeComeBackInEveryFormat
+   -- The formats before 7.0 keep such text as UTF-16 with the high byte first,
+   -- if the object's font says so. On Windows it was zeros, for a graphic it was
+   -- taken for native text when it was read again (the font said so only when the
+   -- graphic was saved for the second time), and for buttons and groups it was
+   -- native text, with "?" for what that has not.
+   TestSkipIfNot "write"
+
+   local tFormat, tFile, tName, tIs, tWhat, tDefault
+   put the defaultStack into tDefault
+   repeat for each item tFormat in kFormats & ",newest"
+      lock messages
+      create invisible stack "StackFormatsLabels"
+      set the defaultStack to "StackFormatsLabels"
+      create graphic "Graphic"
+      set the label of graphic "Graphic" to _NotNative()
+      create button "Button"
+      set the label of button "Button" to _NotNative()
+      create button "Menu"
+      set the style of button "Menu" to "menu"
+      set the text of button "Menu" to "one" & return & _NotNative() & return & "three"
+      create button "Accelerator"
+      set the acceleratorText of button "Accelerator" to _NotNative()
+      create button "Native"
+      set the label of button "Native" to "caf" & numToCodepoint(233)
+      create button "Inside"
+      group button "Inside"
+      set the name of last group to "Group"
+      set the label of group "Group" to _NotNative()
+      put _TempFile() into tFile
+      if tFormat is "newest" then
+         save stack "StackFormatsLabels" as tFile with newest format
+      else
+         save stack "StackFormatsLabels" as tFile with format tFormat
+      end if
+      set the defaultStack to tDefault
+      delete stack "StackFormatsLabels"
+      unlock messages
+
+      put _OpenStack(tFile) into tName
+      put empty into tIs
+      if tName is not empty then
+         set the defaultStack to tName
+         put the label of graphic "Graphic" into tIs["the label of a graphic"]
+         put the label of button "Button" into tIs["the label of a button"]
+         put line 2 of the text of button "Menu" into tIs["the text of a menu"]
+         put the acceleratorText of button "Accelerator" into tIs["the accelerator of a button"]
+         put the label of group "Group" into tIs["the label of a group"]
+         put (the label of button "Native" is "caf" & numToCodepoint(233)) into tIs["native"]
+         put (the label of button "Inside" of group "Group" is empty) into tIs["inside"]
+         set the defaultStack to tDefault
+         delete stack tName
+      end if
+      repeat for each item tWhat in "the label of a graphic,the label of a button,the text of a menu,the accelerator of a button,the label of a group"
+         TestAssertIs "format" && tFormat & ":" && tWhat, tIs[tWhat], _NotNative()
+      end repeat
+      TestAssert "format" && tFormat & ": the native label beside them", tIs["native"]
+      TestAssert "format" && tFormat & ": a button without one in the group", tIs["inside"]
+   end repeat
+end TestLabelsThatAreNotNativeComeBackInEveryFormat
+
+on TestAGraphicWhoseLabelIsNotNativeKeepsItsFont
+   -- The fonts of a stack are saved in a table, which is made before its objects
+   -- are written. A graphic whose label is not native got there too late: it was
+   -- saved with the last font of the table, another object's, when it was saved for
+   -- the first time after it got its label. (In LiveCode since 7.0, too.)
+   TestSkipIfNot "write"
+
+   local tFormat, tFile, tName, tFont, tLabel, tDefault
+   put the defaultStack into tDefault
+   repeat for each item tFormat in kFormats & ",newest"
+      repeat for each item tLabel in "native,not native"
+         lock messages
+         create invisible stack "StackFormatsFonts"
+         set the defaultStack to "StackFormatsFonts"
+         create graphic "Graphic"
+         if tLabel is "native" then
+            set the label of graphic "Graphic" to "Label"
+         else
+            set the label of graphic "Graphic" to _NotNative()
+         end if
+         set the textFont of graphic "Graphic" to "Courier"
+         set the textSize of graphic "Graphic" to 30
+         set the textStyle of graphic "Graphic" to "bold"
+         create button "Other"
+         set the textFont of button "Other" to "Times"
+         set the textSize of button "Other" to 11
+         set the textStyle of button "Other" to "italic"
+         put _TempFile() into tFile
+         if tFormat is "newest" then
+            save stack "StackFormatsFonts" as tFile with newest format
+         else
+            save stack "StackFormatsFonts" as tFile with format tFormat
+         end if
+         set the defaultStack to tDefault
+         delete stack "StackFormatsFonts"
+         unlock messages
+
+         put _OpenStack(tFile) into tName
+         put empty into tFont
+         if tName is not empty then
+            put the textFont of graphic "Graphic" of card 1 of stack tName & comma \
+                  & the textSize of graphic "Graphic" of card 1 of stack tName & comma \
+                  & the textStyle of graphic "Graphic" of card 1 of stack tName into tFont
+            put comma & the textFont of button "Other" of card 1 of stack tName after tFont
+            delete stack tName
+         end if
+         TestAssertIs "format" && tFormat & ": the fonts, with a label that is" && tLabel, tFont, "Courier,30,bold,Times"
+      end repeat
+   end repeat
+end TestAGraphicWhoseLabelIsNotNativeKeepsItsFont
+
 on TestAStackComesBackFromItsData
    -- From data, a stack is read from memory, whose size the readers know
    -- as they know a file's

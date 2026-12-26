@@ -110,6 +110,10 @@ public:
 	IO_stat save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_t p_version);
 	IO_stat extendedsave(MCObjectOutputStream& p_stream, uint4 p_part, uint32_t p_version);
 
+	// Mark the label as Unicode if it has characters that native text has not.
+	// The formats before 7.0 keep it as what the mark says.
+	void checkunicode(void);
+
 	virtual Boolean kfocusset(MCControl *target);
 	virtual MCControl *clone(Boolean attach, Object_pos p, bool invisible);
 

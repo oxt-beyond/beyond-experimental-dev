@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #include "prefix.h"
 
 #include "globdefs.h"
@@ -103,8 +107,9 @@ static uint32_t MCLogicalFontTableLookupEntry(MCNameRef p_textfont, uint2 p_text
 class MCLogicalFontTableBuildVisitor: public MCObjectVisitor
 {
 public:
-	MCLogicalFontTableBuildVisitor(void)
+	MCLogicalFontTableBuildVisitor(uint32_t p_version)
 	{
+		m_version = p_version;
 		m_current_textfont = nil;
 		m_current_textsize = 0;
 		m_current_textstyle = 0;
@@ -128,6 +133,32 @@ public:
 		}
 
 		return true;
+	}
+
+	// An entry says whether what is written with it is Unicode, so that has to be
+	// known before the object asks for its entry. A graphic noted it only when it
+	// was written, after the table was made: its entry wasn't there then, and it
+	// was saved with the last one of the table, the font of another object.
+	bool OnGraphic(MCGraphic *p_graphic)
+	{
+		p_graphic -> checklabel();
+		return OnObject(p_graphic);
+	}
+
+	// The formats since 7.0 have all text as Unicode. In those before, the text of
+	// a button that is not marked is native, with "?" for what that has not.
+	bool OnButton(MCButton *p_button)
+	{
+		if (m_version < kMCStackFileFormatVersion_7_0)
+			p_button -> checkunicode();
+		return OnObject(p_button);
+	}
+
+	bool OnGroup(MCGroup *p_group)
+	{
+		if (m_version < kMCStackFileFormatVersion_7_0)
+			p_group -> checkunicode();
+		return OnObject(p_group);
 	}
 
 	bool OnField(MCField *p_field)
@@ -170,6 +201,7 @@ public:
 	}
 
 private:
+	uint32_t m_version;
 	MCNameRef m_current_textfont;
 	uint2 m_current_textsize;
 	uint2 m_current_textstyle;
@@ -190,14 +222,14 @@ void MCLogicalFontTableFinalize(void)
 	MCLogicalFontTableFinish();
 }
 
-void MCLogicalFontTableBuild(MCObject *p_object, uint32_t p_part)
+void MCLogicalFontTableBuild(MCObject *p_object, uint32_t p_part, uint32_t p_version)
 {
 	// Clear any existing font table.
 	MCLogicalFontTableFinish();
 
 	// Visit the object in depth last order - this ensures fields are found
 	// before their blocks.
-	MCLogicalFontTableBuildVisitor t_visitor;
+	MCLogicalFontTableBuildVisitor t_visitor(p_version);
 	p_object -> visit(VISIT_STYLE_DEPTH_LAST, p_part, &t_visitor);
 }
 

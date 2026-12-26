@@ -221,6 +221,11 @@ public:
 	// virtual functions from MCControl
 	virtual IO_stat save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_t p_version);
 	virtual IO_stat extendedsave(MCObjectOutputStream& p_stream, uint4 p_part, uint32_t p_version);
+
+	// Mark the texts as Unicode if one of them has characters that native text
+	// has not. The formats before 7.0 keep them as what the mark says.
+	void checkunicode(void);
+
 	virtual IO_stat load(IO_handle stream, uint32_t version);
 	virtual IO_stat extendedload(MCObjectInputStream& p_stream, uint32_t version, uint4 p_length);
 
