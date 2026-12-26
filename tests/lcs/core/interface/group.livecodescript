@@ -103,3 +103,89 @@ on TestGroupUndo_Bug20642
       delete the first group
    end repeat
 end TestGroupUndo_Bug20642
+
+-- A group on a card that is not there. The stack was taken for a group then, so
+-- the engine crashed ("last group of card 99"), or the group of that name on
+-- another card was taken. LiveCode 9.6.3 gives an error, and so it is again.
+function groupTestName
+   return "both"
+end groupTestName
+
+private function _GroupsOfMissingCards
+   local tNames
+   repeat for each item tCard in "card 99,card `NoSuch`,card id 5,card 99 of stack `Test`,card `NoSuch` of this stack"
+      repeat for each item tGroup in "first group,last group,middle group,any group,group 1,group 5," & \
+               "group `both`,group `NoSuch`,group id 5,group (the short id of group `both`)," & \
+               "group groupTestName()"
+         put tGroup && "of" && tCard & return after tNames
+      end repeat
+      put "last button of last group of" && tCard & return after tNames
+      put "group `inner` of group `both` of" && tCard & return after tNames
+      put "last group of group `both` of" && tCard & return after tNames
+   end repeat
+   return tNames
+end _GroupsOfMissingCards
+
+private command _MakeGroups
+   create invisible stack "Test"
+   set the defaultStack to "Test"
+   create group "both"
+   create button "one" in group "both"
+   create group "inner" in group "both"
+   create card
+   go invisible card 1 of stack "Test"
+   set the defaultStack to "Test"
+end _MakeGroups
+
+on TestGroupOfMissingCard
+   local tStatement, tError, tWrong, tFound, tExpected
+
+   _MakeGroups
+   try
+      get the short name of field "one" of card 99
+   catch tError
+   end try
+   put item 1 of line 1 of tError into tExpected
+   TestAssert "a field of a card that is not there is an error", tExpected is a number
+
+   repeat for each line tName in _GroupsOfMissingCards()
+      replace "`" with quote in tName
+      repeat for each item tForm in "get the short name of @,set the visible of @ to false," & \
+               "set the cNote of @ to 1,delete @,hide @"
+         put tForm into tStatement
+         replace "@" with tName in tStatement
+         put empty into tError
+         try
+            do tStatement
+         catch tError
+         end try
+         if item 1 of line 1 of tError is not tExpected then
+            put tStatement & ":" && line 1 of tError & return after tWrong
+         end if
+      end repeat
+      do "put there is a" && tName && "into tFound"
+      if tFound is not false then
+         put "there is a" && tName & return after tWrong
+      end if
+   end repeat
+   repeat for each line tLine in line 1 to 10 of tWrong
+      TestDiagnostic tLine
+   end repeat
+   TestAssert "a group of a card that is not there is the same error", tWrong is empty
+   TestAssert "the groups are as they were", there is a button "one" of group "both" and \
+         there is a group "inner" of group "both" and the visible of group "both"
+
+   delete stack "Test"
+end TestGroupOfMissingCard
+
+-- The same names on a card that is there
+on TestGroupOfCard
+   _MakeGroups
+   TestAssertIs "last group", the short name of last group of card 1, "inner"
+   TestAssertIs "first group", the short name of first group of card 1 of stack "Test", "both"
+   TestAssertIs "a name from a function", the short name of group groupTestName() of card 1, "both"
+   TestAssertIs "a group in a group", the short name of last group of group "both" of card 1, "inner"
+   TestAssertIs "a group in a group by its name", the short name of group "inner" of group "both" of card 1, "inner"
+   TestAssert "a group that is not in it", there is not a group "both" of group "both" of card 1
+   delete stack "Test"
+end TestGroupOfCard

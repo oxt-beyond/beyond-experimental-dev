@@ -3044,10 +3044,24 @@ void MCInterfaceEvalGroupOfCardOrStackById(MCExecContext& ctxt, MCObjectPtr p_ca
     ctxt . LegacyThrow(EE_CHUNK_NOBACKGROUND);
 }
 
+// OXT-Beyond: the group in which another one is looked for. For "last group of
+//   card 99" it is the stack that comes here, when there is no such card. That was
+//   taken for a group, and the engine crashed, or it found a group of another card.
+static MCGroup *MCInterfaceGetParentGroup(MCObjectPtr p_group)
+{
+    if (p_group . object -> gettype() != CT_GROUP)
+        return nil;
+    
+    return static_cast<MCGroup *>(p_group . object);
+}
+
 void MCInterfaceEvalGroupOfGroupByOrdinal(MCExecContext& ctxt, MCObjectPtr p_group, Chunk_term p_ordinal_type, MCObjectPtr& r_group)
 {
+    MCGroup *t_parent;
+    t_parent = MCInterfaceGetParentGroup(p_group);
+    
     MCControl *t_group;
-    t_group = static_cast<MCGroup *>(p_group . object) -> getchildbyordinal(p_ordinal_type, CT_GROUP);
+    t_group = t_parent != nil ? t_parent -> getchildbyordinal(p_ordinal_type, CT_GROUP) : nil;
     
     if (t_group != nil)
     {
@@ -3061,8 +3075,11 @@ void MCInterfaceEvalGroupOfGroupByOrdinal(MCExecContext& ctxt, MCObjectPtr p_gro
 
 void MCInterfaceEvalGroupOfGroupById(MCExecContext& ctxt, MCObjectPtr p_group, uinteger_t p_id, MCObjectPtr& r_group)
 {
+    MCGroup *t_parent;
+    t_parent = MCInterfaceGetParentGroup(p_group);
+    
     MCControl *t_group;
-    t_group = static_cast<MCGroup *>(p_group . object) -> getchildbyid(p_id, CT_GROUP);
+    t_group = t_parent != nil ? t_parent -> getchildbyid(p_id, CT_GROUP) : nil;
     
     if (t_group != nil)
     {
@@ -3076,8 +3093,11 @@ void MCInterfaceEvalGroupOfGroupById(MCExecContext& ctxt, MCObjectPtr p_group, u
 
 void MCInterfaceEvalGroupOfGroupByName(MCExecContext& ctxt, MCObjectPtr p_group, MCNameRef p_name, MCObjectPtr& r_group)
 {
+    MCGroup *t_parent;
+    t_parent = MCInterfaceGetParentGroup(p_group);
+    
     MCControl *t_group;
-    t_group = static_cast<MCGroup *>(p_group.  object) -> getchildbyname(p_name, CT_GROUP);
+    t_group = t_parent != nil ? t_parent -> getchildbyname(p_name, CT_GROUP) : nil;
     
     if (t_group != nil)
     {
