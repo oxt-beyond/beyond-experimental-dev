@@ -1,0 +1,1665 @@
+STARTED
+INFO platform MacOS 15.8.3 x86_64
+INFO version 9.7.1-BeyondEngine 25923
+INFO screenRect 0,0,1920,1080
+INFO openStacks revTools | revMenuBar | oxt_ui_tour
+INFO tools look at start ""
+INFO systemAppearance light
+STEP appearance ok
+SHOT 00-screen-start.png 0,0,1920,1080
+STEP screen ok
+INFO the tour's own window was showing over the IDE's: hidden again
+INFO 01-tools stack revTools rect 13,98,108,640 effective 13,79,108,640 title "Tools"
+SHOT 01-tools.png 13,79,108,640
+STEP tools ok
+INFO tooltip com.livecode.tool.Pointer: Pointer Tool - Select and edit objects
+SHOT 02-tooltip-tools.png 41,95,501,255
+STEP tooltip-tools ok
+INFO hover com.livecode.interface.classic.RectangleGraphic: 0,0,0
+SHOT 02-hover-tools.png 0,412,449,572
+STEP hover-tools ok
+INFO tools-vector classic: Line chose the graphic tool with a line template; the light at 48,376,68,396 and the tile at 48,376,68,396
+INFO tools-vector classic: Polygon chose the graphic tool with a polygon template; the light at 27,376,47,396 and the tile at 27,376,47,396
+INFO tools-vector classic: Curve chose the graphic tool with a curve template; the light at 6,376,26,396 and the tile at 6,376,26,396
+INFO tools-vector classic: Line chose the graphic tool with a line template; the light at 48,376,68,396 and the tile at 48,376,68,396
+INFO the tour's own window was showing over the IDE's: hidden again
+INFO 01b-tools-vector-classic stack revTools rect 13,98,108,640 effective 13,79,108,640 title "Tools"
+SHOT 01b-tools-vector-classic.png 13,79,108,640
+INFO tools-modern rect 10,98,270,987 resizable true
+INFO tools-vector modern: Line chose the graphic tool with a line template; the light at 80,614,111,644 and the tile at 80,614,111,644
+INFO tools-vector modern: Polygon chose the graphic tool with a polygon template; the light at 45,614,76,644 and the tile at 45,614,76,644
+INFO tools-vector modern: Curve chose the graphic tool with a curve template; the light at 10,614,41,644 and the tile at 10,614,41,644
+INFO tools-vector modern: Line chose the graphic tool with a line template; the light at 80,614,111,644 and the tile at 80,614,111,644
+INFO the tour's own window was showing over the IDE's: hidden again
+INFO 01b-tools-vector-modern stack revTools rect 10,98,270,987 effective 10,79,270,987 title "Tools"
+SHOT 01b-tools-vector-modern.png 10,79,270,987
+STEP tools-vector ok
+INFO tools-modern rect 10,98,130,987 resizable true
+INFO the tour's own window was showing over the IDE's: hidden again
+INFO 01-tools-modern stack revTools rect 10,98,130,987 effective 10,79,130,987 title "Tools"
+SHOT 01-tools-modern.png 10,79,130,987
+STEP tools-modern ok
+INFO tools-modern rect 10,98,350,987 resizable true
+INFO the tour's own window was showing over the IDE's: hidden again
+INFO 01-tools-modern-wide stack revTools rect 10,98,350,987 effective 10,79,350,987 title "Tools"
+SHOT 01-tools-modern-wide.png 10,79,350,987
+STEP tools-modern-wide ok
+INFO tools-modern rect 10,98,390,987 resizable true
+INFO the tour's own window was showing over the IDE's: hidden again
+INFO 01-tools-modern-names stack revTools rect 10,98,390,987 effective 10,79,390,987 title "Tools"
+SHOT 01-tools-modern-names.png 10,79,390,987
+INFO 01-tools-modern-names-tools stack revTools rect 10,98,390,987 effective 10,79,390,987 title "Tools"
+SHOT 01-tools-modern-names-tools.png 10,79,390,987
+STEP tools-modern-names ok
+INFO tools-modern rect 10,98,130,987 resizable true
+INFO tools-modern-large true rect 10,98,178,987
+INFO the tour's own window was showing over the IDE's: hidden again
+INFO 01-tools-modern-large stack revTools rect 10,98,178,987 effective 10,79,178,987 title "Tools"
+SHOT 01-tools-modern-large.png 10,79,178,987
+STEP tools-modern-large ok
+INFO tools-modern-check: shapes FivePointStar,OvalGraphic,Arrow,TenPointStar,RectangleGraphic,RegularGraphic,RoundRectGraphic,SpeechBubble; vector tools CurveGraphic,PolygonGraphic,LineGraphic
+INFO tools-modern rect 10,98,130,987 resizable true
+INFO tools-modern-check: 127 checks, 0 failed
+STEP tools-modern-check ok
+INFO tools-modern rect 10,98,130,987 resizable true
+INFO tools-modern-sizes: 43 checks, 0 failed
+STEP tools-modern-sizes ok
+INFO tools-modern rect 10,120,270,987 resizable true
+INFO tools-modern-use: a section shown in 540 ms
+INFO tools-modern-use: 32 checks, 0 failed
+STEP tools-modern-use ok
+INFO tools-modern rect 10,253,270,987 resizable true
+INFO the tour's own window was showing over the IDE's: hidden again
+INFO 01-tools-modern-pictures stack revTools rect 10,253,270,987 effective 10,234,270,987 title "Tools"
+SHOT 01-tools-modern-pictures.png 10,234,270,987
+INFO 01-tools-modern-drawn stack revTools rect 10,253,270,987 effective 10,234,270,987 title "Tools"
+SHOT 01-tools-modern-drawn.png 10,234,270,987
+INFO tools-modern-drawn: 54 checks, 0 failed
+STEP tools-modern-drawn ok
+INFO tools-modern rect 10,253,130,987 resizable true
+INFO tools-modern-switch: 10 checks, 0 failed
+STEP tools-modern-switch ok
+INFO the tour's own window was showing over the IDE's: hidden again
+INFO 01-tools-modern-default stack revTools rect 10,253,210,987 effective 10,234,210,987 title "Tools"
+SHOT 01-tools-modern-default.png 10,234,210,987
+INFO tools-modern-default: 10 checks, 0 failed
+STEP tools-modern-default ok
+INFO tools-modern rect 10,253,130,987 resizable true
+INFO the tour's own window was showing over the IDE's: hidden again
+INFO 01-tools-widget-install stack revTools rect 10,253,130,987 effective 10,234,130,987 title "Tools"
+SHOT 01-tools-widget-install.png 10,234,130,987
+INFO tools-widget-install still running after 20 s; open stacks: revTools | revMenuBar | oxt_ui_tour
+SHOT zz-tools-widget-install-1.png 0,0,1920,1080
+INFO tools-widget-install: 14 checks, 0 failed
+STEP tools-widget-install ok
+INFO tools-modern rect 10,214,130,987 resizable true
+INFO the tour's own window was showing over the IDE's: hidden again
+INFO 01-tools-widget-builder stack revTools rect 10,214,130,987 effective 10,195,130,987 title "Tools"
+SHOT 01-tools-widget-builder.png 10,195,130,987
+INFO tools-widget-builder: 8 checks, 0 failed
+STEP tools-widget-builder ok
+INFO 03-menubar stack revMenuBar rect 0,25,919,72 effective 0,25,919,72 title "OXT-Beyond Experimental 0.2.10-experimental.1"
+SHOT 03-menubar.png 0,25,919,72
+STEP menubar ok
+INFO 03-menubar-modern stack revMenuBar rect 0,25,919,72 effective 0,25,919,72 title "OXT-Beyond Experimental 0.2.10-experimental.1"
+SHOT 03-menubar-modern.png 0,25,919,72
+INFO 03-menubar-modern-on stack revMenuBar rect 0,25,919,72 effective 0,25,919,72 title "OXT-Beyond Experimental 0.2.10-experimental.1"
+SHOT 03-menubar-modern-on.png 0,25,919,72
+INFO 03-menubar-classic stack revMenuBar rect 0,25,919,72 effective 0,25,919,72 title "OXT-Beyond Experimental 0.2.10-experimental.1"
+SHOT 03-menubar-classic.png 0,25,919,72
+INFO menubar-modern: 112 checks, 0 failed
+STEP menubar-modern ok
+INFO menubar-mac: as a window, rect 0,53,919,100, effective rect 0,25,919,100, working screenRect 0,25,1920,995
+INFO 03a-menubar-window stack revMenuBar rect 0,53,919,100 effective 0,25,919,100 title "OXT-Beyond Experimental 0.2.10-experimental.1"
+SHOT 03a-menubar-window.png 0,25,919,100
+STEP menubar-mac ok
+INFO menu-marks: the engine draws its menus' marks so on Linux only
+STEP menu-marks ok
+INFO menu-words: the engine draws its menus' words so on Linux only
+STEP menu-words ok
+INFO menu-armed-words: the engine draws its menus' words so on Linux only
+STEP menu-armed-words ok
+INFO menu-submenu-marks: the engine draws its menus' marks so on Linux only
+STEP menu-submenu-marks ok
+INFO new-stack-sizes without the preference: Default Size/cmd shift N | - | Script Only Stack
+INFO new-stack-sizes with the preference: Default Size/cmd shift N | - | HVGA (320x480) | iPhone 5 viewport (320x568) | iPhone 6 viewport (375x667) | iPhone 6 Plus viewport (414x736) | VGA (640x480) | Letter paper-portrait (612x792) | Legal paper-portrait (612x1008) | WVGA (768x480) | Letter paper-landscape (792x612) | SVGA (800x600) | Legal paper-landscape (1008x612) | WSVGA (1024x600) | XGA Tablet Portrait (768x1024) | XGA (1024x768) | WXGA HDTV 16:9 (1280x720) | SXGA 5:4 (1280x1024) | WXGA HD 16:9 (1366x768) | Three Quarters of the Screen (1440x810) | - | Script Only Stack
+INFO new-stack-sizes: SVGA (800x600) made "Untitled 1" 800x600
+INFO new-stack-sizes: Three Quarters of the Screen (1440x810) made "Untitled 1" 1440x810
+STEP new-stack-sizes ok
+INFO 04-sample-stack stack OXT Tour Sample rect 220,140,700,520 effective 220,112,700,520 title ""
+SHOT 04-sample-stack.png 220,112,700,520
+STEP sample ok
+INFO tools-modern rect 10,214,130,987 resizable true
+INFO appearance-switch: 13 checks, 0 failed
+STEP appearance-switch ok
+INFO 04b-controls stack OXT Tour Controls rect 240,160,700,500 effective 240,132,700,500 title ""
+INFO 04b-controls: the screen was locked
+SHOT 04b-controls.png 240,132,700,500
+INFO controls: the card is 255 (the luminance of its pixels, 0 to 255)
+INFO controls: Slider differs by 135 and is drawn in rows 6,27 of 0 to 29
+INFO controls: SliderOff differs by 29 and is drawn in rows 6,18 of 0 to 29
+INFO controls: the tall standard button is drawn in rows 2,46 of 0 to 49
+INFO controls: a standard button's label differs from its face by 255, a disabled one's by 119
+INFO controls: a hilited standard button's label differs from its face by 239
+INFO controls: the right of the Option button differs from its face (255) by 129
+INFO controls: the right of the Combo button differs from its face (255) by 129
+INFO 04c-controls-window-color stack OXT Tour Controls rect 240,160,700,500 effective 240,132,700,500 title ""
+SHOT 04c-controls-window-color.png 240,132,700,500
+INFO controls: the card with the useSystemWindowColor: 232, without: 255
+INFO 04c-controls-card-color stack OXT Tour Controls rect 240,160,700,500 effective 240,132,700,500 title ""
+SHOT 04c-controls-card-color.png 240,132,700,500
+INFO controls: on a card of 60,170,90, the standard button's face is 255,255,255 (not the card's colour)
+INFO controls: on a card of 60,170,90, the tab panel's inside is 57,163,86 (the card's colour)
+INFO controls: 16 checks, 0 failed
+STEP controls ok
+INFO title-bar oxt_tb_above: rect 40,57,360,257, effective rect 40,29,360,257, working screenRect 0,25,1920,995
+INFO title-bar oxt_tb_script: rect 0,57,320,257, effective rect 0,29,320,257, working screenRect 0,25,1920,995
+INFO title-bar oxt_tb_fine: rect 120,165,440,365, effective rect 120,137,440,365, working screenRect 0,25,1920,995
+INFO title-bar oxt_tb_plain: rect 160,-75,480,125, effective rect 160,-75,480,125, working screenRect 0,25,1920,995
+SHOT 04b-title-bar.png 0,0,1920,1080
+STEP title-bar ok
+INFO card-border opened: white 255 255 255,white 255 255 255
+INFO card-border showBorder true: blue 0 0 255,blue 0 0 255
+INFO card-border threeD true: green 1 255 1,green 1 255 1
+INFO 04c-card-border stack oxt_card_border rect 360,185,680,385 effective 360,157,680,385 title ""
+SHOT 04c-card-border.png 360,157,680,385
+INFO card-border threeD false: blue 0 0 255,blue 0 0 255
+INFO card-border borderWidth 4: blue 0 0 255,white 255 255 255
+INFO card-border showBorder false: white 255 255 255,white 255 255 255
+STEP card-border ok
+INFO field-scroll 2000 lines, border 2 down to 410 by its vScroll: the same as the field drawn whole
+INFO field-scroll 2000 lines, border 2 back at the top by its vScroll: the same as before
+INFO field-scroll 2000 lines, border 2 down to 410 by the system's mouse wheel: the same as the field drawn whole
+INFO field-scroll 2000 lines, border 2 back at the top by the system's mouse wheel: the same as before
+INFO field-scroll 100 lines, border 2 down to 410 by its vScroll: the same as the field drawn whole
+INFO field-scroll 100 lines, border 2 back at the top by its vScroll: the same as before
+INFO field-scroll still running after 20 s; open stacks: oxt_field_scroll | OXT Tour Sample | revTools | revMenuBar | oxt_ui_tour
+SHOT zz-field-scroll-1.png 0,0,1920,1080
+INFO field-scroll 2000 lines, border 0 down to 420 by its vScroll: the same as the field drawn whole
+INFO field-scroll 2000 lines, border 0 back at the top by its vScroll: the same as before
+INFO field-scroll 2000 lines, border 0 across to 50 by its hScroll: the same as the field drawn whole
+INFO field-scroll 2000 lines, border 0 back at the left by its hScroll: the same as before
+INFO field-scroll 2000 lines, border 2 down to 410 by its vScroll: the same as the field drawn whole
+INFO field-scroll 2000 lines, border 2 back at the top by its vScroll: the same as before
+INFO field-scroll 2000 lines, border 2 across to 50 by its hScroll: the same as the field drawn whole
+INFO field-scroll 2000 lines, border 2 back at the left by its hScroll: the same as before
+INFO 04d-field-scroll stack oxt_field_scroll rect 360,145,880,445 effective 360,117,880,445 title ""
+SHOT 04d-field-scroll.png 360,117,880,445
+STEP field-scroll ok
+INFO 04e-image-frames-question stack Answer Dialog rect 760,216,1160,347 effective 760,188,1160,347 title " "
+SHOT 04e-image-frames-question.png 760,188,1160,347
+INFO image-frames Flip Image|Horizontal of animated: asked | Flipping an animated image keeps only the frame it is showing. Its other frames will be lost, and Undo can't bring them back. |  | image "animated": 2 frames
+INFO image-frames Rotate Image|90 of animated: asked | Rotating an animated image keeps only the frame it is showing. Its other frames will be lost, and Undo can't bring them back. |  | image "animated": 2 frames
+INFO image-frames Flip Image|Horizontal of animated: asked | Flipping an animated image keeps only the frame it is showing. Its other frames will be lost, and Undo can't bring them back. |  | image "animated": 2 frames
+INFO image-frames Flip Image|Horizontal of still: 
+INFO image-frames Flip Image|Horizontal of referenced: 
+INFO 04e-image-frames stack oxt_image_frames rect 360,145,680,345 effective 360,117,680,345 title ""
+SHOT 04e-image-frames.png 360,117,680,345
+STEP image-frames ok
+INFO widget-appearance: the segmented control the IDE made: the systemAppearance light, the card 255,255,255, the screen 244,244,244, wanted 244,244,244
+INFO widget-appearance: a segmented control with its backgroundColor set: the systemAppearance light, the card 255,255,255, the screen 200,120,39, wanted 200,120,40
+INFO 04f-widget-appearance stack oxt_widget_appearance rect 360,185,680,385 effective 360,157,680,385 title ""
+SHOT 04f-widget-appearance.png 360,157,680,385
+STEP widget-appearance ok
+INFO icon-picker: the systemAppearance light, the card 255,255,255, black and light grey pixels 7944,8213
+INFO 04g-icon-picker stack oxt_icon_picker rect 360,185,680,385 effective 360,157,680,385 title ""
+SHOT 04g-icon-picker.png 360,157,680,385
+INFO icon-picker chooser: the systemAppearance light, the IDE's dark false, the card 255,255,255, black and light grey pixels 6335,983
+INFO 04h-icon-chooser-picker stack com.livecode.pi.svgiconfilter rect 360,185,660,519 effective 360,166,660,519 title ""
+SHOT 04h-icon-chooser-picker.png 360,166,660,519
+INFO screen-still: the closed icon chooser at 360,185,660,519, still: true after 600 ms, the same a second later: true
+STEP icon-picker ok
+INFO svg-paths the clipboard: <svg xmlns="http://www.w3.org/2000/svg" width="273" height="54" viewBox="9 8 273 54"> | <path d="M10,10 L110,10 L110,60 L10,60 Z" fill="rgb(255,0,0)" stroke="rgb(0,0,255)" stroke-width="2"/> | <path d="M130,10 L180,60 L130,60 Z" fill="none" stroke="rgb(0,128,0)" stroke-width="1"/> | <path d="M200,10 L280,60" fill="none" stroke="rgb(0,0,0)" stroke-width="1"/> | </svg> | 
+INFO 04g-svg-paths stack oxt_svg_paths rect 360,185,680,385 effective 360,157,680,385 title ""
+SHOT 04g-svg-paths.png 360,157,680,385
+STEP svg-paths ok
+INFO svg-curves the clipboard: <svg xmlns="http://www.w3.org/2000/svg" width="222" height="122" viewBox="9 9 222 122"> | <path d="M110,35 C110,21.19 87.61,10 60,10 C32.39,10 10,21.19 10,35 C10,48.81 32.39,60 60,60 C87.61,60 110,48.81 110,35 Z" fill="rgb(255,0,0)" stroke="rgb(0,0,255)" stroke-width="2"/> | <path d="M215,10 C223.28,10 230,16.72 230,25 L230,45 C230,53.28 223.28,60 215,60 L145,60 C136.72,60 130,53.28 130,45 L130,25 C130,16.72 136.72,10 145,10 Z" fill="none" stroke="rgb(0,128,0)" stroke-width="1"/> | <path d="M95.36,87.32 C85.98,82.63 73.26,80 60,80 C32.39,80 10,91.19 10,105 C10,111.63 15.27,117.99 24.64,122.68" fill="none" stroke="rgb(0,0,0)" stroke-width="1"/> | <path d="M205,126.65 C220.47,122.18 230,113.93 230,105 C230,100.61 227.69,96.3 223.3,92.5 L180,105 Z" fill="rgb(255,200,0)" stroke="rgb(0,0,0)" stroke-width="1"/> | </svg> | 
+INFO 04g-svg-curves stack oxt_svg_curves rect 360,185,680,385 effective 360,157,680,385 title ""
+SHOT 04g-svg-curves.png 360,157,680,385
+STEP svg-curves ok
+INFO svg-menu with nothing selected: (Copy Graphics as SVG Paths
+INFO svg-menu with an image selected: (Copy Graphics as SVG Paths
+INFO svg-menu with a field selected: (Copy Graphics as SVG Paths
+INFO svg-menu with an image and a field selected: (Copy Graphics as SVG Paths
+INFO svg-menu with a graphic selected: Copy Graphics as SVG Paths
+INFO svg-menu with a graphic and an image selected: Copy Graphics as SVG Paths
+INFO svg-menu with a field and a graphic selected: Copy Graphics as SVG Paths
+INFO svg-menu the clipboard: <svg xmlns="http://www.w3.org/2000/svg" width="102" height="52" viewBox="9 9 102 52"> | <path d="M10,10 L110,10 L110,60 L10,60 Z" fill="rgb(255,0,0)" stroke="rgb(0,0,255)" stroke-width="2"/> | </svg> | 
+STEP svg-menu ok
+INFO svg-menu with an SVG image selected: Convert SVG Image to Graphics
+INFO svg-menu with a picture selected: (Convert SVG Image to Graphics
+INFO svg-menu with an SVG image and a picture selected: (Convert SVG Image to Graphics
+INFO svg-menu with nothing selected: (Convert SVG Image to Graphics
+INFO 04g2-svg-import stack oxt_svg_import rect 360,185,680,385 effective 360,157,680,385 title ""
+SHOT 04g2-svg-import.png 360,157,680,385
+INFO svg-import Convert to Graphics made 2 groups
+INFO svg-import graphics against image: mean 0.66 far 0.0043
+INFO 04g3-svg-convert stack oxt_svg_import rect 360,185,680,385 effective 360,157,680,385 title ""
+SHOT 04g3-svg-convert.png 360,157,680,385
+INFO svg-import Object > Convert SVG Image to Graphics selected: group id 1015 of card id 1002 of stack "oxt_svg_import"
+STEP svg-import ok
+INFO scrollbar-orientation as made: bar the Inspector shows horizontal, the engine reads horizontal at 40,92,240,108
+INFO scrollbar-orientation set to Vertical: bar the Inspector shows vertical, the engine reads vertical at 132,0,148,200
+INFO 04h-scrollbar-orientation stack oxt_scrollbar_orientation rect 360,185,680,385 effective 360,157,680,385 title ""
+SHOT 04h-scrollbar-orientation.png 360,157,680,385
+INFO scrollbar-orientation set to Vertical again: bar the Inspector shows vertical, the engine reads vertical at 132,0,148,200
+INFO scrollbar-orientation set back to Horizontal: bar the Inspector shows horizontal, the engine reads horizontal at 40,92,240,108
+INFO scrollbar-orientation square, as made: square the Inspector shows vertical, the engine reads vertical at 260,40,300,80
+INFO scrollbar-orientation square, set to Horizontal: square the Inspector shows horizontal, the engine reads horizontal at 260,40,301,80
+STEP scrollbar-orientation ok
+INFO revPropertyInspector 1 header: 9 section tabs
+INFO revPropertyInspector 1 section Basic
+INFO 05-inspector-button-1-basic stack revPropertyInspector 1 rect 125,122,384,493 effective 125,103,384,493 title "button "Push" (id 1003)"
+SHOT 05-inspector-button-1-basic.png 125,103,384,493
+INFO revPropertyInspector 1 section Icons
+INFO 05-inspector-button-2-icons stack revPropertyInspector 1 rect 125,122,384,447 effective 125,103,384,447 title "button "Push" (id 1003)"
+INFO 05-inspector-button-2-icons: the screen was locked
+SHOT 05-inspector-button-2-icons.png 125,103,384,447
+INFO revPropertyInspector 1 section Colors
+INFO 05-inspector-button-3-colors stack revPropertyInspector 1 rect 125,122,456,491 effective 125,103,456,491 title "button "Push" (id 1003)"
+INFO 05-inspector-button-3-colors: the screen was locked
+SHOT 05-inspector-button-3-colors.png 125,103,456,491
+INFO revPropertyInspector 1 section Text
+INFO 05-inspector-button-4-text stack revPropertyInspector 1 rect 125,122,456,295 effective 125,103,456,295 title "button "Push" (id 1003)"
+INFO 05-inspector-button-4-text: the screen was locked
+SHOT 05-inspector-button-4-text.png 125,103,456,295
+INFO inspector inherited textFont: "(Message)" textColor  italic true backgroundColor "" effective 255,255,255
+INFO inspector inherited textSize: "13" textColor 100,100,100 italic true backgroundColor "" effective 255,255,255
+INFO revPropertyInspector 1 section Position
+INFO 05-inspector-button-5-position stack revPropertyInspector 1 rect 125,122,456,443 effective 125,103,456,443 title "button "Push" (id 1003)"
+INFO 05-inspector-button-5-position: the screen was locked
+SHOT 05-inspector-button-5-position.png 125,103,456,443
+INFO revPropertyInspector 1 section Effects
+INFO 05-inspector-button-6-effects stack revPropertyInspector 1 rect 125,122,456,295 effective 125,103,456,295 title "button "Push" (id 1003)"
+INFO 05-inspector-button-6-effects: the screen was locked
+SHOT 05-inspector-button-6-effects.png 125,103,456,295
+INFO revPropertyInspector 1 section Custom
+INFO 05-inspector-button-7-custom stack revPropertyInspector 1 rect 125,122,456,526 effective 125,103,456,526 title "button "Push" (id 1003)"
+INFO 05-inspector-button-7-custom: the screen was locked
+SHOT 05-inspector-button-7-custom.png 125,103,456,526
+INFO revPropertyInspector 1 section Advanced
+INFO 05-inspector-button-8-advanced stack revPropertyInspector 1 rect 125,122,456,266 effective 125,103,456,266 title "button "Push" (id 1003)"
+INFO 05-inspector-button-8-advanced: the screen was locked
+SHOT 05-inspector-button-8-advanced.png 125,103,456,266
+INFO revPropertyInspector 1 section Text
+INFO inspector inherited values on the window colour 40,40,40
+INFO inspector inherited textFont: "(Message)" textColor  italic true backgroundColor "" effective 40,40,40
+INFO inspector inherited textSize: "13" textColor 100,100,100 italic true backgroundColor "" effective 40,40,40
+STEP inspector ok
+INFO click a button: the screen was locked
+INFO revPropertyInspector 1 header: 9 section tabs
+INFO inspector-tabs header 0,0,331,21 of revPropertyInspector 1 at 125,122,456,493; 9 tabs, icons true
+INFO inspector-tabs clicked Custom at 161,134: shows Custom
+INFO inspector-tabs clicked Colors at 182,134: shows Colors
+INFO inspector-tabs clicked Effects at 203,134: shows Effects
+INFO inspector-tabs clicked Icons at 224,134: shows Icons
+INFO 05-inspector-tabs stack revPropertyInspector 1 rect 125,122,456,447 effective 125,103,456,447 title "button "Push" (id 1003)"
+SHOT 05-inspector-tabs.png 125,103,456,447
+STEP inspector-tabs ok
+INFO revPropertyInspector 1 section Text
+INFO 06-inspector-field-text stack revPropertyInspector 1 rect 125,122,456,341 effective 125,103,456,341 title "field "Text" (id 1009)"
+INFO 06-inspector-field-text: the screen was locked
+SHOT 06-inspector-field-text.png 125,103,456,341
+STEP inspector-text ok
+INFO inspector-scrollbar the list field opened with 16 in the look Appearance Manager
+INFO revPropertyInspector 1 section Basic
+INFO inspector-scrollbar menu 12 | Standard
+INFO inspector-scrollbar 12: 12 (shown 12)
+INFO inspector-scrollbar Standard from 12: 16 (shown 16)
+INFO inspector-scrollbar Standard from 16: 16 (shown 16)
+INFO inspector-scrollbar Standard from 20: 16 (shown 16)
+INFO 06b-inspector-field-scrollbar stack revPropertyInspector 1 rect 125,122,456,637 effective 125,103,456,637 title "field "List" (id 1010)"
+SHOT 06b-inspector-field-scrollbar.png 125,103,456,637
+INFO revPropertyInspector 1 section Basic
+INFO inspector-scrollbar 12, no scrollbar: 12 (shown 12)
+INFO inspector-scrollbar Standard, no scrollbar: 16 (shown 16)
+STEP inspector-scrollbar ok
+INFO revPropertyInspector 1 section Basic
+INFO inspector-image-id the row shows "1017" for the image's ID 1017; an icon chooser: false
+INFO 06c-inspector-image-id stack revPropertyInspector 1 rect 125,122,456,599 effective 125,103,456,599 title "image "Picture" (id 1017)"
+SHOT 06c-inspector-image-id.png 125,103,456,599
+STEP inspector-image-id ok
+INFO revPropertyInspector 1 section Icons
+INFO inspector-gravity menu "Default | left | top | right | bottom | topLeft | topRight | bottomLeft | bottomRight | center | resize" showing "Default" for the empty iconGravity
+INFO 06d-inspector-button-gravity stack revPropertyInspector 1 rect 125,122,456,447 effective 125,103,456,447 title "button "Push" (id 1003)"
+INFO 06d-inspector-button-gravity: the screen was locked
+SHOT 06d-inspector-button-gravity.png 125,103,456,447
+INFO inspector-gravity topLeft: iconGravity "topLeft" (shown "topLeft")
+INFO inspector-gravity Default: iconGravity "" (shown "Default")
+INFO revPropertyInspector 1 section Icons
+INFO inspector-gravity two buttons, left and top: showing ""
+STEP inspector-gravity ok
+INFO inspector-hypercard button: card button id 1003 of card id 1002 of stack "OXT Tour HyperCard"
+INFO inspector-hypercard card button id 1003 menu "Edit Script | (Edit Behavior Script | Property Inspector | - | (Cut | (Copy | - | (Send Message | - | Show In Project Browser | - | (Clear"
+INFO inspector-hypercard field: card field id 1004 of card id 1002 of stack "OXT Tour HyperCard"
+INFO inspector-hypercard card field id 1004 menu "Edit Script | (Edit Behavior Script | Property Inspector | - | (Cut | (Copy | (Paste Text | - | !nLock Text | !cCan Receive Keyboard Focus | - | (Send Message"
+INFO inspector-hypercard image: card image id 1005 of card id 1002 of stack "OXT Tour HyperCard"
+INFO inspector-hypercard card image id 1005 menu "Edit Script | (Edit Behavior Script | Property Inspector | - | (Cut | (Copy | - | Launch Editor | !nMagnify | - | !nLock Location | Make Original Size"
+INFO inspector-hypercard image: bkgnd image id 1006 of group id 1008 of card id 1002 of stack "OXT Tour HyperCard"
+INFO inspector-hypercard bkgnd image id 1006 menu "Edit Script | (Edit Behavior Script | Property Inspector | - | (Cut | (Copy | - | Launch Editor | !nMagnify | - | !nLock Location | Make Original Size"
+INFO inspector-hypercard field: bkgnd field id 1007 of group id 1008 of card id 1002 of stack "OXT Tour HyperCard"
+INFO inspector-hypercard bkgnd field id 1007 menu "Edit Script | (Edit Behavior Script | Property Inspector | - | (Cut | (Copy | (Paste Text | - | !nLock Text | !cCan Receive Keyboard Focus | - | (Send Message"
+INFO inspector-hypercard group: group id 1008 of card id 1002 of stack "OXT Tour HyperCard"
+INFO inspector-hypercard card: card id 1002 of stack "OXT Tour HyperCard"
+INFO inspector-hypercard stack: stack "OXT Tour HyperCard"
+INFO revPropertyInspector 1 section Icons
+INFO 06e-inspector-hypercard-button stack revPropertyInspector 1 rect 125,122,456,447 effective 125,103,456,447 title "card button "B" (id 1003)"
+INFO 06e-inspector-hypercard-button: the screen was locked
+SHOT 06e-inspector-hypercard-button.png 125,103,456,447
+STEP inspector-hypercard ok
+INFO 06f-hypercard-disk-image-list stack revHyperCardImageChooser rect 180,120,740,540 effective 180,92,740,540 title "Import a HyperCard Stack"
+SHOT 06f-hypercard-disk-image-list.png 180,92,740,540
+INFO hypercard-disk-image list: mode 5 loc 460,330 screenLoc 960,540 picked line 1 title "Import a HyperCard Stack"
+INFO hypercard-disk-image stacks: Old Disk:Stacks:Synthetic Stack | Old Disk:Stacks:More:Lost Type
+INFO hypercard-disk-image imported "Old Disk:Stacks:Synthetic Stack", result ""
+INFO hypercard-disk-image: the dynamicPaths of the imported stack true
+INFO hypercard-disk-image: the snapshot of the imported stack
+INFO 06g-hypercard-disk-image-stack stack Synthetic Stack rect 125,99,637,441 effective 125,71,637,441 title ""
+INFO 06g-hypercard-disk-image-stack: the screen was locked
+SHOT 06g-hypercard-disk-image-stack.png 125,71,637,441
+INFO hypercard-disk-image: the imported stack deleted
+STEP hypercard-disk-image ok
+INFO edit-image-numbers: not checked on MacOS (an editor that does nothing is Linux's /bin/true here)
+STEP edit-image-numbers ok
+INFO revPropertyInspector 1 section Colors
+INFO 07-inspector-graphic-colors stack revPropertyInspector 1 rect 125,122,456,407 effective 125,103,456,407 title "graphic "Box" (id 1015)"
+INFO 07-inspector-graphic-colors: the screen was locked
+SHOT 07-inspector-graphic-colors.png 125,103,456,407
+STEP inspector-graphic ok
+INFO graphic-line-thin: across 59,99,301,101 -> 59,98,301,100 points 60,99 | 300,99
+INFO graphic-line-thin: down 339,39,341,261 -> 338,39,340,261 points 339,40 | 339,260
+INFO graphic-line-thin: thick, centered 49,189,311,211 -> 49,189,311,211 points 60,200 | 300,200
+INFO graphic-line-thin: button, centered 60,240,200,270 -> 60,255,200,255
+INFO 07-graphic-line-thin stack OXT Tour Lines rect 300,200,700,500 effective 300,172,700,500 title ""
+SHOT 07-graphic-line-thin.png 300,172,700,500
+STEP graphic-line-thin ok
+INFO revPropertyInspector 1 section Colors
+INFO inspector-gradient popup 466,65,797,403 inspector 125,65,461,350 graphic 1670,295,1870,395 screen 0,25,1920,995 room off the graphic: right | below
+SHOT 07-inspector-gradient.png 0,0,1920,1080
+INFO inspector-gradient over the graphic: popup 64,65,395,403 inspector 400,65,736,350 room off the graphic: 
+STEP inspector-gradient ok
+INFO revPropertyInspector 1 section Colors
+INFO inspector-clear-colour the header bar's foregroundColor after Clear: ""
+STEP inspector-clear-colour ok
+INFO revPropertyInspector 1 section Colors
+INFO inspector-reset-colour: the screen was locked
+INFO inspector-reset-colour the button's face before: 255,255,255
+INFO inspector-reset-colour given 0,160,0: backgroundColor "0,160,0" swatch "0,160,0,255" face 0,160,0
+INFO inspector-reset-colour after Reset: backgroundColor "" swatch "" face 255,255,255
+INFO inspector-reset-colour a script set 0,0,200: swatch "0,0,200,255"
+INFO 08-inspector-reset-colour stack revPropertyInspector 1 rect 400,65,846,434 effective 400,46,846,434 title "button "Push" (id 1003)"
+SHOT 08-inspector-reset-colour.png 400,46,846,434
+STEP inspector-reset-colour ok
+INFO revPropertyInspector 1 section Colors
+INFO inspector-clear-button swatch 120,62,144,86 Clear 148,62,188,86 label "Clear" enabled false
+INFO inspector-clear-button: the screen was locked
+INFO inspector-clear-button after a click on Clear: backgroundColor "" swatch "" Clear enabled false
+INFO 08-inspector-clear-button stack revPropertyInspector 1 rect 400,65,846,434 effective 400,46,846,434 title "button "Push" (id 1003)"
+SHOT 08-inspector-clear-button.png 400,46,846,434
+INFO revPropertyInspector 1 section Colors
+INFO inspector-clear-button: the screen was locked
+INFO inspector-clear-button the header bar's foregroundColor after Clear: ""
+STEP inspector-clear-button ok
+INFO revPropertyInspector 1 section Colors
+INFO inspector-clear-pattern a script set pattern 3: backgroundPattern "3" backgroundColor ""
+INFO inspector-clear-pattern Clear enabled with a pattern: true
+INFO inspector-clear-pattern: the screen was locked
+INFO inspector-clear-pattern after a click on Clear: backgroundPattern "" backgroundColor "" Clear enabled false
+INFO 08-inspector-clear-pattern stack revPropertyInspector 1 rect 400,65,846,434 effective 400,46,846,434 title "button "Push" (id 1003)"
+SHOT 08-inspector-clear-pattern.png 400,46,846,434
+STEP inspector-clear-pattern ok
+INFO inspector-button-menu: the screen was locked
+INFO inspector-button-menu a new PopupMenu: style menu menuMode popup kind com.livecode.interface.classic.PopupMenu
+INFO inspector-button-menu the Style row of a PopupMenu: user_visible "true" options standard | transparent | opaque | rectangle | roundRect | shadow | menu | checkbox | radioButton
+INFO inspector-button-menu the section Basic of a PopupMenu: 16 groups
+INFO inspector-button-menu a new PulldownMenu: style menu menuMode pulldown kind com.livecode.interface.classic.PulldownMenu
+INFO inspector-button-menu the Style row of a PulldownMenu: user_visible "true" options standard | transparent | opaque | rectangle | roundRect | shadow | menu | checkbox | radioButton
+INFO inspector-button-menu the section Basic of a PulldownMenu: 18 groups
+INFO inspector-button-menu a new OptionMenu: style menu menuMode option kind com.livecode.interface.classic.OptionMenu
+INFO inspector-button-menu the Style row of a OptionMenu: user_visible "true" options standard | transparent | opaque | rectangle | roundRect | shadow | menu | checkbox | radioButton
+INFO inspector-button-menu the section Basic of a OptionMenu: 18 groups
+INFO inspector-button-menu the Style row of a push button: user_visible "true" options standard | transparent | opaque | rectangle | roundRect | shadow | menu | checkbox | radioButton
+INFO inspector-button-menu the section Basic of a push button: 16 groups
+INFO inspector-button-menu a push button set to menu: style menu kind com.livecode.interface.classic.PopupMenu
+INFO inspector-button-menu the Style row of a push button set to menu: user_visible "true" options standard | transparent | opaque | rectangle | roundRect | shadow | menu | checkbox | radioButton
+INFO inspector-button-menu the section Basic of a push button set to menu: 16 groups
+INFO 08-inspector-button-menu stack revPropertyInspector 1 rect 400,65,846,458 effective 400,46,846,458 title "button "oxtTourStyleMenu" (id 1023)"
+SHOT 08-inspector-button-menu.png 400,46,846,458
+INFO inspector-button-menu set back to standard: style standard kind com.livecode.interface.classic.Button
+STEP inspector-button-menu ok
+INFO inspector-navbar: the screen was locked
+INFO revPropertyInspector 1 section Basic
+INFO inspector-navbar: the systemAppearance light, the IDE's dark false, rows 4, the widget's foregroundColor "0,0,0"
+INFO inspector-navbar: the sheet on the screen 255,255,255, dark expected false
+INFO inspector-navbar: row 1: ink, paper and other pixels of its icon on the screen 548,290,62
+INFO inspector-navbar: row 2: ink, paper and other pixels of its icon on the screen 208,605,87
+INFO inspector-navbar: row 3: ink, paper and other pixels of its icon on the screen 334,496,70
+INFO inspector-navbar: row 4: ink, paper and other pixels of its icon on the screen 344,475,81
+INFO 08-inspector-navbar-items stack revPropertyInspector 1 rect 400,65,990,569 effective 400,46,990,569 title "widget "Navigation Bar" (id 1024)"
+SHOT 08-inspector-navbar-items.png 400,46,990,569
+INFO inspector-navbar: with no colour of the widget's own, as it was (the Inspector's "0,0,0"): row 1 548,290,62
+STEP inspector-navbar ok
+INFO revPropertyInspector 1 section Colors
+INFO 08-inspector-multiple-colors stack revPropertyInspector 1 rect 400,65,990,259 effective 400,46,990,259 title "Multiple objects"
+INFO 08-inspector-multiple-colors: the screen was locked
+SHOT 08-inspector-multiple-colors.png 400,46,990,259
+STEP inspector-multiple ok
+INFO revPropertyInspector 1 section Colors
+INFO tooltip rowlabel: foregroundColor | foregroundPattern
+INFO hover over rowlabel: the screen was locked
+SHOT 09-tooltip-inspector.png 450,64,910,224
+STEP tooltip-inspector ok
+INFO player: the Player tool was turned off as the IDE started: false
+INFO as the IDE started: the screen was locked
+INFO 09b-player-inspector stack revPropertyInspector 1 rect 400,65,990,548 effective 400,46,990,548 title "player id 1003 (id 1003)"
+SHOT 09b-player-inspector.png 400,46,990,548
+INFO after click 2 on the check box: the screen was locked
+INFO player: the screen was locked
+STEP player ok
+INFO 10-script-editor stack revNewScriptEditor 1 rect 576,219,1344,801 effective 576,191,1344,801 title "button "Push" of card id 1002 of stack "OXT Tour Sample" - Script Editor (editing)"
+INFO 10-script-editor: the screen was locked
+SHOT 10-script-editor.png 576,191,1344,801
+INFO script editor: the handler menu's own text colour ""
+STEP script-editor ok
+INFO 10-script-editor-search stack revNewScriptEditor 1 rect 576,219,1344,801 effective 576,191,1344,801 title "button "Push" of card id 1002 of stack "OXT Tour Sample" - Script Editor (editing)"
+INFO 10-script-editor-search: the screen was locked
+SHOT 10-script-editor-search.png 576,191,1344,801
+INFO Search Results: the object in 80,80,80 on 255,255,255 (contrast 8.06)
+INFO Search Results: the line in 16,16,16 on 255,255,255 (contrast 19.03)
+STEP script-editor-search ok
+INFO 10-script-editor-handlers stack revNewScriptEditor 1 rect 576,219,1344,801 effective 576,191,1344,801 title "button "Push" of card id 1002 of stack "OXT Tour Sample" - Script Editor (editing)"
+INFO 10-script-editor-handlers: the screen was locked
+SHOT 10-script-editor-handlers.png 576,191,1344,801
+STEP script-editor-handlers ok
+INFO 10-script-editor-text-size stack revNewScriptEditor 1 rect 576,219,1344,801 effective 576,191,1344,801 title "button "Push" of card id 1002 of stack "OXT Tour Sample" - Script Editor (editing)"
+INFO 10-script-editor-text-size: the screen was locked
+SHOT 10-script-editor-text-size.png 576,191,1344,801
+INFO script editor text size: the Edit menu has 40 lines
+STEP script-editor-text-size ok
+INFO message-box opened with window 270 and has 270 half a second later
+INFO 11-message-box stack Message Box rect 125,753,701,995 effective 125,734,701,995 title "Message Box (Single Line)"
+SHOT 11-message-box.png 125,734,701,995
+INFO message-box after three layouts of its card 1 positionOpenStacksButton waiting
+STEP message-box ok
+INFO 12-project-browser stack revIDEProjectBrowser rect 152,161,638,668 effective 152,133,638,668 title "Project Browser"
+SHOT 12-project-browser.png 152,133,638,668
+INFO the Project Browser's rows 255,255,255 under the ink srcCopy
+INFO a selected Project Browser row's names on 48,160,209: 255,255,255 (contrast 2.97)
+INFO a selected Project Browser row's names on 34,154,206: 255,255,255 (contrast 3.19)
+INFO a selected Project Browser row's names on 212,212,212: 0,0,0 (contrast 14.17)
+INFO 12b-project-browser-selected stack revIDEProjectBrowser rect 152,161,638,668 effective 152,133,638,668 title "Project Browser"
+SHOT 12b-project-browser-selected.png 152,133,638,668
+INFO the sample's button's row, selected: names 255,255,255 on 48,160,209
+INFO the Project Browser's Refresh icon is dark-refresh (dark: false)
+STEP project-browser ok
+INFO 12b-app-browser stack App Browser rect 146,123,800,408 effective 146,104,800,408 title "App Browser"
+SHOT 12b-app-browser.png 146,104,800,408
+INFO the App Browser lists OXT Tour Sample, AudioClips, VideoClips, oxt_ui_tour; its lists in 13 and 13 points; its links 64,64,64
+INFO the App Browser's rows 24 high; a stack's icon 20x20 and a button's 20x20
+INFO the App Browser's links 64,64,64 on its list 255,255,255 (contrast 10.37)
+STEP app-browser ok
+INFO 12c-project-browser-hidden stack revIDEProjectBrowser rect 152,161,638,668 effective 152,133,638,668 title "Project Browser"
+SHOT 12c-project-browser-hidden.png 152,133,638,668
+INFO project-browser-choices true
+STEP project-browser-choices ok
+INFO LiveCode's Dictionary shows the entry try
+INFO LiveCode's Dictionary livecode_script: 5782 entries, 78 libraries (18 widgets)
+INFO LiveCode's Dictionary livecode_builder: 609 entries, 4 libraries (0 widgets)
+INFO LiveCode's Dictionary opened again on try, its History: try (control structure); answer (command)
+INFO dictionary: the screen was locked
+INFO LiveCode's Dictionary as it opened: window 839,125,1849,898 content 0,21,1010,773 widget 0,21,1010,773 visible true lockScreen false url file:///Users/runner/Library/Application%20Support/OXT-Beyond%20Experimental/Documentation%20Cache/9_7_1_BeyondEngine_open-source/api.html; its page's lightness spreads over 255
+INFO 13-dictionary stack revDictionary rect 839,125,1849,898 effective 839,97,1849,898 title "Dictionary"
+SHOT 13-dictionary.png 839,97,1849,898
+STEP dictionary ok
+INFO the guides: 19 guides; Printing shows 11 of its 11 images
+INFO 13-guides stack revDictionary rect 839,125,1849,898 effective 839,97,1849,898 title "Dictionary"
+INFO 13-guides: the screen was locked
+SHOT 13-guides.png 839,97,1849,898
+STEP guides ok
+INFO dictionary entry try control structure.txt
+INFO 13-dictionary-text stack OpenXTalk Lite Dictionary rect 118,117,1013,694 effective 118,89,1013,694 title "OXT-Beyond Dictionary"
+SHOT 13-dictionary-text.png 118,89,1013,694
+STEP text-dictionary ok
+INFO 14-preferences-01-general stack revPreferencesGUI rect 610,290,1310,790 effective 610,262,1310,790 title "Preferences"
+SHOT 14-preferences-01-general.png 610,262,1310,790
+INFO revPreferencesGUI: button Reset Preferences to Defaults needs 206 wide, is 251
+INFO revPreferencesGUI: check box Show Revolution Stacks needs to 423, shows to 444 (margins 4)
+INFO revPreferencesGUI: check box Context menus work on Rev dev stacks needs to 454, shows to 493 (margins 4)
+INFO revPreferencesGUI: check box navigation arrows needs to 415, shows to 449 (margins 4)
+INFO revPreferencesGUI: check box UI edit script needs to 308, shows to 398 (margins 4)
+INFO revPreferencesGUI: check box opt edit script shortcut needs to 503, shows to 545 (margins 4)
+INFO revPreferencesGUI: radio button Language names on properties needs to 618, shows to 687 (margins 4)
+INFO revPreferencesGUI: radio button Descriptions on properties needs to 468, shows to 475 (margins 4)
+INFO revPreferencesGUI: button Image Editor... needs 65 wide, is 82
+INFO revPreferencesGUI: option menu Crash Report Style needs 58 wide, is 143
+INFO revPreferencesGUI: check box StartCenterPref needs to 384, shows to 394 (margins 4)
+INFO revPreferencesGUI: check box ReloadStartCenter needs to 497, shows to 545 (margins 4)
+INFO revPreferencesGUI: check box StartCenterClassicPref needs to 605, shows to 615 (margins 4)
+INFO revPreferencesGUI: check box hAskSuppress needs to 671, shows to 692 (margins 4)
+INFO revPreferencesGUI: button Clear Msg Box History needs 142 wide, is 186
+INFO revPreferencesGUI: field prefloc (preferences are saved in:) has its words from 282 to 639, is from 274 to 697
+INFO revPreferencesGUI: field New Field 7 (Property labels are:) has its words from 190 to 308, is from 182 to 320
+INFO revPreferencesGUI: field New Field 8 (HTTP proxy:) has its words from 217 to 292, is from 204 to 300
+INFO revPreferencesGUI: field New Field 8 (Image editor:) has its words from 212 to 292, is from 207 to 300
+INFO revPreferencesGUI: field XP Crash Report Label (Crash reporting on Windows:) has its words from 235 to 411, is from 199 to 419
+INFO 14-preferences-02-files-memory stack revPreferencesGUI rect 610,290,1310,790 effective 610,262,1310,790 title "Preferences"
+SHOT 14-preferences-02-files-memory.png 610,262,1310,790
+INFO revPreferencesGUI: button Reset Preferences to Defaults needs 206 wide, is 251
+INFO revPreferencesGUI: check box destroyStack needs to 377, shows to 396 (margins 4)
+INFO revPreferencesGUI: radio button Remove from memory needs to 427, shows to 447 (margins 4)
+INFO revPreferencesGUI: radio button Ask needs to 490, shows to 522 (margins 4)
+INFO revPreferencesGUI: radio button Don't remove needs to 319, shows to 327 (margins 4)
+INFO revPreferencesGUI: check box PresetSizes needs to 583, shows to 649 (margins 4)
+INFO revPreferencesGUI: check box closeNoWarn needs to 533, shows to 588 (margins 4)
+INFO revPreferencesGUI: check box promptRename needs to 478, shows to 505 (margins 4)
+INFO revPreferencesGUI: check box safetynet needs to 619, shows to 670 (margins 4)
+INFO revPreferencesGUI: check box add extension needs to 633, shows to 688 (margins 4)
+INFO revPreferencesGUI: radio button alphabetically needs to 493, shows to 521 (margins 4)
+INFO revPreferencesGUI: radio button modification date needs to 344, shows to 360 (margins 4)
+INFO revPreferencesGUI: check box Preserve Stack Creator needs to 372, shows to 390 (margins 4)
+INFO revPreferencesGUI: check box Preserve Stack Version needs to 566, shows to 640 (margins 4)
+INFO revPreferencesGUI: check box absoluteImagePaths needs to 455, shows to 520 (margins 4)
+INFO revPreferencesGUI: radio button incDateStamp needs to 341, shows to 354 (margins 4)
+INFO revPreferencesGUI: radio button incRandChars needs to 511, shows to 577 (margins 4)
+INFO revPreferencesGUI: check box ismac needs to 264, shows to 287 (margins 8)
+INFO revPreferencesGUI: check box developerTools needs to 417, shows to 444 (margins 8)
+INFO revPreferencesGUI: check box customStackIcon needs to 667, shows to 699 (margins 8)
+INFO revPreferencesGUI: check box useGallery needs to 597, shows to 645 (margins 4)
+INFO revPreferencesGUI: field prefloc (preferences are saved in:) has its words from 282 to 639, is from 274 to 697
+INFO revPreferencesGUI: field New Field 4 (If destroyStack is false, when closing last stack in file:) has its words from 190 to 516, is from 182 to 575
+INFO revPreferencesGUI: field New Field 4 (MacOS custom icons on stacks:) has its words from 190 to 383, is from 182 to 535
+INFO revPreferencesGUI: field field id 1406 (Number of recent files to store:) has its words from 193 to 383, is from 185 to 404
+INFO revPreferencesGUI: field Customization Path Label (User Additions:) has its words from 190 to 283, is from 182 to 303
+INFO 14-preferences-03-appearance stack revPreferencesGUI rect 610,290,1310,790 effective 610,262,1310,790 title "Preferences"
+SHOT 14-preferences-03-appearance.png 610,262,1310,790
+INFO revPreferencesGUI: check box MakeRevToolBarDraggable needs to 413, shows to 508 (margins 4)
+INFO revPreferencesGUI: option menu Rulers needs 61 wide, is 113
+INFO revPreferencesGUI: option menu backdrop color needs 70 wide, is 120
+INFO revPreferencesGUI: option menu selectionhandle color needs 49 wide, is 120
+INFO revPreferencesGUI: option menu hypertext color needs 85 wide, is 120
+INFO revPreferencesGUI: option menu toolselector color needs 85 wide, is 120
+INFO revPreferencesGUI: check box gridCheckAtStartup needs to 502, shows to 623 (margins 4)
+INFO revPreferencesGUI: check box revMenubarStandardWD needs to 428, shows to 525 (margins 4)
+INFO revPreferencesGUI: option menu frameSize needs 57 wide, is 159
+INFO revPreferencesGUI: check box middleButtonToggle needs to 625, shows to 640 (margins 4)
+INFO revPreferencesGUI: option menu lookAccent needs 69 wide, is 159
+INFO revPreferencesGUI: option menu dialogTextSize needs 69 wide, is 100
+INFO revPreferencesGUI: check box useSystemWindowColor needs to 633, shows to 664 (margins 4)
+INFO revPreferencesGUI: button Reset Preferences to Defaults needs 206 wide, is 251
+INFO revPreferencesGUI: field middlebtn-text (Toggle between 'Browse' and 'Pointer' tool using:) has its words from 190 to 489, is from 182 to 515
+INFO revPreferencesGUI: field New Field 2 (Grid spacing (pixels):) has its words from 190 to 319, is from 182 to 330
+INFO revPreferencesGUI: field New Field 2 (Ruler units:) has its words from 190 to 259, is from 182 to 269
+INFO revPreferencesGUI: field New Field 3 (Backdrop:) has its words from 190 to 252, is from 182 to 290
+INFO revPreferencesGUI: field field id 1073 (Selection handles:) has its words from 190 to 302, is from 182 to 310
+INFO revPreferencesGUI: field New Field 2 (Documentation Hypertext:) needs 36 high, is 42
+INFO revPreferencesGUI: field Label Field (Display tool tips after:) has its words from 190 to 323, is from 182 to 345
+INFO revPreferencesGUI: field field id 1379 (Tool buttons:) has its words from 190 to 270, is from 182 to 311
+INFO revPreferencesGUI: field Label Field (Browse tool icon to use as default:) has its words from 190 to 398, is from 182 to 500
+INFO revPreferencesGUI: field field id 1465 (Size of header icons used in Palettes:) needs 36 high, is 45
+INFO revPreferencesGUI: field lookAccentLabel (Colour of Home and Learn:) has its words from 493 to 656, is from 485 to 695
+INFO revPreferencesGUI: field dialogTextSizeLabel (Text size of dialogs:) has its words from 438 to 558, is from 430 to 580
+INFO revPreferencesGUI: field prefloc (preferences are saved in:) has its words from 282 to 639, is from 274 to 697
+INFO 14-preferences-04-ui-tweaks stack revPreferencesGUI rect 610,290,1310,790 effective 610,262,1310,790 title "Preferences"
+SHOT 14-preferences-04-ui-tweaks.png 610,262,1310,790
+INFO revPreferencesGUI: button Reset Preferences to Defaults needs 206 wide, is 251
+INFO revPreferencesGUI: option menu labelsections color needs 69 wide, is 120
+INFO revPreferencesGUI: check box labelsections bold needs to 278, shows to 288 (margins 4)
+INFO revPreferencesGUI: option menu labelsections size needs 69 wide, is 120
+INFO revPreferencesGUI: option menu inspectorBkgnd needs 69 wide, is 120
+INFO revPreferencesGUI: field prefloc (preferences are saved in:) has its words from 282 to 639, is from 274 to 697
+INFO revPreferencesGUI: field field id 1514 (Label field colors of inspector:) has its words from 190 to 374, is from 182 to 412
+INFO revPreferencesGUI: field field id 1517 (Label field text size of inspector:) has its words from 190 to 387, is from 182 to 412
+INFO revPreferencesGUI: field field id 1519 (Background color of inspector:) has its words from 190 to 377, is from 182 to 412
+INFO 14-preferences-05-extras stack revPreferencesGUI rect 610,290,1310,790 effective 610,262,1310,790 title "Preferences"
+SHOT 14-preferences-05-extras.png 610,262,1310,790
+INFO revPreferencesGUI: button Reset Preferences to Defaults needs 206 wide, is 251
+INFO revPreferencesGUI: check box useLayoutGuides needs to 481, shows to 520 (margins 4)
+INFO revPreferencesGUI: check box tidyUpStacks needs to 550, shows to 610 (margins 4)
+INFO revPreferencesGUI: check box ScreenSharedMemory needs to 621, shows to 675 (margins 4)
+INFO revPreferencesGUI: field prefloc (preferences are saved in:) has its words from 282 to 639, is from 274 to 697
+INFO 14-preferences-06-object-sizes stack revPreferencesGUI rect 610,290,1310,790 effective 610,262,1310,790 title "Preferences"
+SHOT 14-preferences-06-object-sizes.png 610,262,1310,790
+INFO new stack text size: checked in the Object Sizes pane
+INFO revPreferencesGUI: button Reset Preferences to Defaults needs 206 wide, is 251
+INFO revPreferencesGUI: button Reset Object Sizes needs 42 wide, is 82
+INFO revPreferencesGUI: field prefloc (preferences are saved in:) has its words from 282 to 639, is from 274 to 697
+INFO revPreferencesGUI: field btnfld (Button:) has its words from 190 to 232, is from 182 to 306
+INFO revPreferencesGUI: field New Field 1 (Tabbed button:) has its words from 190 to 276, is from 182 to 306
+INFO revPreferencesGUI: field New Field 1 (Width:) has its words from 348 to 385, is from 340 to 408
+INFO revPreferencesGUI: field New Field 1 (Height:) has its words from 423 to 465, is from 415 to 483
+INFO revPreferencesGUI: field New Field 1 (Menu or menu item:) has its words from 190 to 303, is from 182 to 336
+INFO revPreferencesGUI: field New Field 1 (Field:) has its words from 190 to 221, is from 182 to 306
+INFO revPreferencesGUI: field New Field 1 (Label field:) has its words from 190 to 253, is from 182 to 306
+INFO revPreferencesGUI: field field id 1112 (Scrollbar (MacOS):) has its words from 190 to 298, is from 182 to 400
+INFO revPreferencesGUI: field New Field 1 (Progress bar (MacOS):) has its words from 190 to 319, is from 182 to 400
+INFO revPreferencesGUI: field New Field 1 (Scrollbar (Unix/Windows):) has its words from 190 to 337, is from 182 to 400
+INFO revPreferencesGUI: field New Field 1 (Graphic:) has its words from 190 to 238, is from 182 to 306
+INFO revPreferencesGUI: field New Field 1 (Image:) has its words from 190 to 229, is from 182 to 306
+INFO revPreferencesGUI: field New Field 6 (Use the following sizes when creating a new object:) needs 19 high, is 26
+INFO revPreferencesGUI: field New Field 1 (Scrollbar:) has its words from 190 to 245, is from 182 to 350
+INFO revPreferencesGUI: field New Field 1 (Player:) has its words from 190 to 229, is from 182 to 306
+INFO revPreferencesGUI: field cNewStackTextSizeLabel (Text size of a new stack:) has its words from 478 to 617, is from 470 to 638
+INFO 14-preferences-07-script-editor stack revPreferencesGUI rect 610,290,1310,790 effective 610,262,1310,790 title "Preferences"
+SHOT 14-preferences-07-script-editor.png 610,262,1310,790
+INFO revPreferencesGUI: button Reset Preferences to Defaults needs 206 wide, is 251
+INFO revPreferencesGUI: option menu Font needs 128 wide, is 220
+INFO revPreferencesGUI: option menu Font Size needs 40 wide, is 74
+INFO revPreferencesGUI: check box Auto Format needs to 281, shows to 315 (margins 4)
+INFO revPreferencesGUI: check box Variable Checking needs to 353, shows to 362 (margins 4)
+INFO revPreferencesGUI: check box Variable Preservation needs to 335, shows to 370 (margins 4)
+INFO revPreferencesGUI: radio button -- needs to 399, shows to 448 (margins 4)
+INFO revPreferencesGUI: radio button # needs to 436, shows to 448 (margins 4)
+INFO revPreferencesGUI: radio button // needs to 476, shows to 486 (margins 4)
+INFO revPreferencesGUI: option menu Colorization Scheme needs 189 wide, is 212
+INFO revPreferencesGUI: check box Line Numbers needs to 290, shows to 297 (margins 4)
+INFO revPreferencesGUI: option menu handlerList needs 99 wide, is 186
+INFO revPreferencesGUI: option menu Background Color needs 61 wide, is 113
+INFO revPreferencesGUI: check box Horizontal scroll needs to 441, shows to 452 (margins 4)
+INFO revPreferencesGUI: check box Hide Palettes needs to 287, shows to 322 (margins 4)
+INFO revPreferencesGUI: check box Hide Message Box needs to 454, shows to 490 (margins 4)
+INFO revPreferencesGUI: check box Hide Errors needs to 274, shows to 322 (margins 4)
+INFO revPreferencesGUI: option menu Use Tabs needs 76 wide, is 146
+INFO revPreferencesGUI: check box Interactive find needs to 297, shows to 322 (margins 4)
+INFO revPreferencesGUI: option menu Debug Background Color needs 61 wide, is 113
+INFO revPreferencesGUI: check box Show globals needs to 423, shows to 458 (margins 4)
+INFO revPreferencesGUI: option menu Print Font Size needs 33 wide, is 74
+INFO revPreferencesGUI: option menu Indentation needs 34 wide, is 54
+INFO revPreferencesGUI: check box External script editor needs to 333, shows to 343 (margins 4)
+INFO revPreferencesGUI: field prefloc (preferences are saved in:) has its words from 282 to 639, is from 274 to 697
+INFO revPreferencesGUI: field Label Field (Font:) has its words from 190 to 221, is from 182 to 232
+INFO revPreferencesGUI: field Label Field (Size:) has its words from 190 to 220, is from 182 to 232
+INFO revPreferencesGUI: field Label Field (Script Editor theme:) has its words from 527 to 648, is from 480 to 656
+INFO revPreferencesGUI: field Label Field (Handler List:) has its words from 571 to 648, is from 534 to 656
+INFO revPreferencesGUI: field Label Field (Script Editor background:) has its words from 493 to 648, is from 448 to 656
+INFO revPreferencesGUI: field Label Field (When editing scripts:) has its words from 190 to 319, is from 182 to 345
+INFO revPreferencesGUI: field Label Field (Scripts open in:) has its words from 190 to 285, is from 182 to 313
+INFO revPreferencesGUI: field Label Field (Debug background:) has its words from 528 to 648, is from 500 to 656
+INFO revPreferencesGUI: field Label Field (Print size:) has its words from 349 to 409, is from 330 to 417
+INFO revPreferencesGUI: field Label Field (Indents:) has its words from 533 to 582, is from 483 to 590
+INFO revPreferencesGUI: field Label Field (Comment in scripts using:) has its words from 190 to 348, is from 182 to 384
+INFO 14-preferences-08-property-profiles stack revPreferencesGUI rect 610,290,1310,790 effective 610,262,1310,790 title "Preferences"
+SHOT 14-preferences-08-property-profiles.png 610,262,1310,790
+INFO revPreferencesGUI: button Reset Preferences to Defaults needs 206 wide, is 251
+INFO revPreferencesGUI: check box Create profiles automatically needs to 379, shows to 436 (margins 4)
+INFO revPreferencesGUI: check box Don't save changes needs to 468, shows to 509 (margins 4)
+INFO revPreferencesGUI: field prefloc (preferences are saved in:) has its words from 282 to 639, is from 274 to 697
+INFO revPreferencesGUI: field New Field 8 (Master profile name:) has its words from 190 to 315, is from 182 to 323
+INFO 14-preferences-09-app-browser stack revPreferencesGUI rect 610,290,1310,790 effective 610,262,1310,790 title "Preferences"
+SHOT 14-preferences-09-app-browser.png 610,262,1310,790
+INFO revPreferencesGUI: button Reset Preferences to Defaults needs 206 wide, is 251
+INFO revPreferencesGUI: check box Show audio clips needs to 307, shows to 314 (margins 4)
+INFO revPreferencesGUI: check box Show video clips needs to 307, shows to 313 (margins 4)
+INFO revPreferencesGUI: option menu double-click needs 76 wide, is 178
+INFO revPreferencesGUI: option menu command double-click needs 88 wide, is 178
+INFO revPreferencesGUI: option menu option double-click needs 139 wide, is 178
+INFO revPreferencesGUI: field prefloc (preferences are saved in:) has its words from 282 to 639, is from 274 to 697
+INFO revPreferencesGUI: field field id 1214 (Assign actions to mouse key combinations:) has its words from 190 to 451, is from 182 to 470
+INFO revPreferencesGUI: field field id 1220 (Double-click:) has its words from 377 to 458, is from 338 to 466
+INFO revPreferencesGUI: field field id 1221 (Command double-click:) has its words from 313 to 458, is from 301 to 466
+INFO revPreferencesGUI: field field id 1222 (Option double-click:) has its words from 334 to 458, is from 323 to 466
+INFO preferences still running after 20 s; open stacks: revPreferencesGUI | OXT Tour Sample | revInspector | revTools | revMenuBar | oxt_ui_tour
+SHOT zz-preferences-1.png 0,0,1920,1080
+INFO 14-preferences-10-dictionary stack revPreferencesGUI rect 610,290,1310,790 effective 610,262,1310,790 title "Preferences"
+SHOT 14-preferences-10-dictionary.png 610,262,1310,790
+INFO revPreferencesGUI: button Reset Preferences to Defaults needs 206 wide, is 251
+INFO revPreferencesGUI: check box inExtBrowser needs to 512, shows to 580 (margins 4)
+INFO revPreferencesGUI: check box prePopulateScripts needs to 575, shows to 649 (margins 4)
+INFO revPreferencesGUI: check box useQuickDict needs to 436, shows to 567 (margins 4)
+INFO revPreferencesGUI: field prefloc (preferences are saved in:) has its words from 282 to 639, is from 274 to 697
+INFO revPreferencesGUI: field descr (Turning this option on will skip the dictionary generating routines when the IDE starts up.) needs 32 high, is 37
+INFO 14-preferences-11-mobile-support stack revPreferencesGUI rect 610,290,1310,790 effective 610,262,1310,790 title "Preferences"
+SHOT 14-preferences-11-mobile-support.png 610,262,1310,790
+INFO preferences mobile support: the note for no JDK shows true, "No JDK found. Install JDK 17, or choose one with the ... button.", its words end 26 down a field 36 high
+INFO revPreferencesGUI: button Reset Preferences to Defaults needs 206 wide, is 251
+INFO revPreferencesGUI: button Add entry needs 67 wide, is 102
+INFO revPreferencesGUI: button Remove entry needs 91 wide, is 102
+INFO revPreferencesGUI: button ChooseAndroid needs 19 wide, is 22
+INFO revPreferencesGUI: button ChooseJDK needs 19 wide, is 22
+INFO revPreferencesGUI: field prefloc (preferences are saved in:) has its words from 282 to 639, is from 274 to 697
+INFO revPreferencesGUI: field Simulator List (Available simulators: (none)) has its words from 195 to 362, is from 187 to 549
+INFO revPreferencesGUI: field iOS Instructions (In order to deploy to iOS, the location of your iOS development SDKs needs to be set.) needs 34 high, is 38
+INFO revPreferencesGUI: field SDK List (Available device SDKs: (none)) has its words from 195 to 376, is from 187 to 549
+INFO revPreferencesGUI: field Instructions (In order to deploy to Android, the location of your Android development SDK needs to be set.) needs 70 high, is 86
+INFO revPreferencesGUI: field JDK Path (JDK Path: ) has its words from 195 to 255, is from 187 to 619
+INFO revPreferencesGUI: field fmobtip (No JDK found. Install JDK 17, or choose one with the ... button.) needs 20 high, is 36
+INFO 14-preferences-12-project-browser stack revPreferencesGUI rect 610,290,1310,790 effective 610,262,1310,790 title "Preferences"
+SHOT 14-preferences-12-project-browser.png 610,262,1310,790
+INFO revPreferencesGUI: button Reset Preferences to Defaults needs 206 wide, is 251
+INFO revPreferencesGUI: option menu stackSortOrder needs 89 wide, is 112
+INFO revPreferencesGUI: radio button Icon needs to 359, shows to 395 (margins 4)
+INFO revPreferencesGUI: radio button Text needs to 359, shows to 395 (margins 4)
+INFO revPreferencesGUI: check box Front scripts needs to 410, shows to 495 (margins 4)
+INFO revPreferencesGUI: check box stacks needs to 374, shows to 493 (margins 4)
+INFO revPreferencesGUI: check box Back scripts needs to 408, shows to 505 (margins 4)
+INFO revPreferencesGUI: check box Stacks in use needs to 413, shows to 494 (margins 4)
+INFO revPreferencesGUI: option menu stackSortType needs 61 wide, is 112
+INFO revPreferencesGUI: option menu cardSortType needs 59 wide, is 112
+INFO revPreferencesGUI: option menu cardSortOrder needs 89 wide, is 112
+INFO revPreferencesGUI: option menu controlSortType needs 59 wide, is 112
+INFO revPreferencesGUI: option menu controlSortOrder needs 89 wide, is 112
+INFO revPreferencesGUI: option menu textSize needs 68 wide, is 112
+INFO revPreferencesGUI: field prefloc (preferences are saved in:) has its words from 282 to 639, is from 274 to 697
+INFO revPreferencesGUI: field objectIndicatorLabel (Object type:) needs 15 high, is 26
+INFO revPreferencesGUI: field sectionsLabel (Show sections:) needs 15 high, is 23
+INFO revPreferencesGUI: field sortStacksLabel (Sort stacks by:) needs 15 high, is 23
+INFO revPreferencesGUI: field sortCardsLabel (Sort cards by:) needs 15 high, is 23
+INFO revPreferencesGUI: field sortControlsLabel (Sort controls by:) needs 15 high, is 23
+INFO revPreferencesGUI: field textSizeLabel (Text size:) needs 15 high, is 23
+INFO 14-preferences-13-compatibility stack revPreferencesGUI rect 610,290,1310,790 effective 610,262,1310,790 title "Preferences"
+SHOT 14-preferences-13-compatibility.png 610,262,1310,790
+INFO revPreferencesGUI: button Reset Preferences to Defaults needs 206 wide, is 251
+INFO revPreferencesGUI: check box disPlayerLin needs to 461, shows to 669 (margins 4)
+INFO revPreferencesGUI: check box cMenuBarOffset needs to 625, shows to 690 (margins 4)
+INFO revPreferencesGUI: check box disBrowserWidget needs to 391, shows to 669 (margins 4)
+INFO revPreferencesGUI: check box disDataGrid needs to 575, shows to 669 (margins 4)
+INFO revPreferencesGUI: check box ClickDesktopHide needs to 461, shows to 494 (margins 4)
+INFO revPreferencesGUI: check box tPalWd needs to 635, shows to 700 (margins 4)
+INFO revPreferencesGUI: check box tRaiseWD needs to 626, shows to 700 (margins 4)
+INFO revPreferencesGUI: field prefloc (preferences are saved in:) has its words from 282 to 639, is from 274 to 697
+INFO revPreferencesGUI: field xlabel (X adjustment:) has its words from 190 to 274, is from 182 to 320
+INFO revPreferencesGUI: field ylabel (Y adjustment:) has its words from 366 to 450, is from 358 to 496
+INFO revPreferencesGUI: field field id 1457 (Please note: The following options require a restart of the IDE to take effect:) has its words from 190 to 649, is from 182 to 692
+INFO 14-preferences-14-automatic-updates stack revPreferencesGUI rect 610,290,1310,790 effective 610,262,1310,790 title "Preferences"
+SHOT 14-preferences-14-automatic-updates.png 610,262,1310,790
+INFO revPreferencesGUI: button Reset Preferences to Defaults needs 206 wide, is 251
+INFO revPreferencesGUI: check box useAutomaticUpdates needs to 400, shows to 520 (margins 4)
+INFO revPreferencesGUI: button checknow needs 76 wide, is 120
+INFO revPreferencesGUI: button relNotes needs 94 wide, is 120
+INFO revPreferencesGUI: field prefloc (preferences are saved in:) has its words from 282 to 639, is from 274 to 697
+INFO revPreferencesGUI: field tlastchecked (Last checked for updates:) has its words from 191 to 338, is from 183 to 434
+INFO revPreferencesGUI: field tPrefFootnote (OXT-Beyond Experimental 0.2.10-experimental.1) has its words from 390 to 683, is from 354 to 691
+INFO 14-preferences-15-troubleshooting stack revPreferencesGUI rect 610,290,1310,790 effective 610,262,1310,790 title "Preferences"
+SHOT 14-preferences-15-troubleshooting.png 610,262,1310,790
+INFO revPreferencesGUI: button Reset Preferences to Defaults needs 206 wide, is 251
+INFO revPreferencesGUI: check box MsgboxSysWin needs to 298, shows to 339 (margins 4)
+INFO revPreferencesGUI: check box MsgboxTopLevel needs to 413, shows to 479 (margins 4)
+INFO revPreferencesGUI: check box MsgboxDontMess needs to 619, shows to 640 (margins 4)
+INFO revPreferencesGUI: check box InspectorSysWin needs to 298, shows to 385 (margins 4)
+INFO revPreferencesGUI: check box InspectorTopLevel needs to 459, shows to 585 (margins 4)
+INFO revPreferencesGUI: button Reset needs 42 wide, is 120
+INFO revPreferencesGUI: field prefloc (preferences are saved in:) has its words from 282 to 639, is from 274 to 697
+INFO revPreferencesGUI: field blurb (If you are experiencing strange behaviour with the IDE's palettes, you can try adjusting a few options here:) needs 36 high, is 56
+INFO revPreferencesGUI: field field id 1440 (Message Box:) needs 19 high, is 23
+INFO revPreferencesGUI: field field id 1448 (Inspectors:) needs 19 high, is 23
+INFO revPreferencesGUI: field blurb2 (Please note: if you are using Linux, and have a desktop session that is known have issues with window focus in the IDE, the above behaviours may be modified automatically. The IDE will try to compensate by making adjustments.) needs 70 high, is 70
+INFO 14-preferences-16-debug-properties stack revPreferencesGUI rect 610,290,1310,790 effective 610,262,1310,790 title "Preferences"
+SHOT 14-preferences-16-debug-properties.png 610,262,1310,790
+INFO preferences debug properties: a name in 255,255,255 on 48,160,209 (contrast 2.97)
+INFO revPreferencesGUI: button Reset Preferences to Defaults needs 206 wide, is 251
+INFO revPreferencesGUI: field prefloc (preferences are saved in:) has its words from 282 to 639, is from 274 to 697
+INFO revPreferencesGUI: field Label Field (Search String:) has its words from 190 to 276, is from 184 to 292
+INFO Preferences: the words of Show Revolution Stacks on General (enabled) differ from the window by 255
+INFO Preferences: the words of Context menus work on Rev dev stacks on General (enabled) differ from the window by 255
+INFO Preferences: the words of UI edit script on General (enabled) differ from the window by 253
+INFO Preferences: the words of opt edit script shortcut on General (enabled) differ from the window by 255
+INFO Preferences: the words of Language names on properties on General (enabled) differ from the window by 255
+INFO Preferences: the words of Descriptions on properties on General (enabled) differ from the window by 255
+INFO Preferences: the words of StartCenterPref on General (disabled) differ from the window by 119
+INFO Preferences: the words of ReloadStartCenter on General (disabled) differ from the window by 119
+INFO Preferences: the words of StartCenterClassicPref on General (disabled) differ from the window by 119
+INFO Preferences: the words of destroyStack on Files & Memory (enabled) differ from the window by 255
+INFO Preferences: the words of Remove from memory on Files & Memory (enabled) differ from the window by 255
+INFO Preferences: the words of Ask on Files & Memory (enabled) differ from the window by 255
+INFO Preferences: the words of Don't remove on Files & Memory (enabled) differ from the window by 255
+INFO Preferences: the words of PresetSizes on Files & Memory (enabled) differ from the window by 255
+INFO Preferences: the words of closeNoWarn on Files & Memory (enabled) differ from the window by 255
+INFO Preferences: the words of promptRename on Files & Memory (enabled) differ from the window by 255
+INFO Preferences: the words of safetynet on Files & Memory (enabled) differ from the window by 255
+INFO Preferences: the words of add extension on Files & Memory (enabled) differ from the window by 255
+INFO Preferences: the words of alphabetically on Files & Memory (enabled) differ from the window by 255
+INFO Preferences: the words of modification date on Files & Memory (enabled) differ from the window by 255
+INFO Preferences: the words of Preserve Stack Creator on Files & Memory (enabled) differ from the window by 255
+INFO Preferences: the words of Preserve Stack Version on Files & Memory (enabled) differ from the window by 255
+INFO Preferences: the words of absoluteImagePaths on Files & Memory (enabled) differ from the window by 255
+INFO Preferences: the words of incDateStamp on Files & Memory (enabled) differ from the window by 255
+INFO Preferences: the words of incRandChars on Files & Memory (enabled) differ from the window by 255
+INFO Preferences: the words of customStackIcon on Files & Memory (enabled) differ from the window by 255
+INFO Preferences: the words of useGallery on Files & Memory (enabled) differ from the window by 255
+INFO Preferences: the words of MakeRevToolBarDraggable on Appearance (enabled) differ from the window by 255
+INFO Preferences: the words of gridCheckAtStartup on Appearance (enabled) differ from the window by 255
+INFO Preferences: the words of revMenubarStandardWD on Appearance (enabled) differ from the window by 255
+INFO Preferences: the words of middleButtonToggle on Appearance (enabled) differ from the window by 255
+INFO Preferences: the words of useSystemWindowColor on Appearance (enabled) differ from the window by 255
+INFO Preferences: the words of labelsections bold on UI Tweaks (enabled) differ from the window by 255
+INFO Preferences: the words of useLayoutGuides on Extras (enabled) differ from the window by 255
+INFO Preferences: the words of tidyUpStacks on Extras (enabled) differ from the window by 255
+INFO Preferences: the words of ScreenSharedMemory on Extras (disabled) differ from the window by 119
+INFO Preferences: the words of Auto Format on Script Editor (enabled) differ from the window by 255
+INFO Preferences: the words of Variable Checking on Script Editor (enabled) differ from the window by 255
+INFO Preferences: the words of Variable Preservation on Script Editor (enabled) differ from the window by 255
+INFO Preferences: the words of Line Numbers on Script Editor (enabled) differ from the window by 255
+INFO Preferences: the words of Horizontal scroll on Script Editor (enabled) differ from the window by 255
+INFO Preferences: the words of Hide Palettes on Script Editor (enabled) differ from the window by 255
+INFO Preferences: the words of Hide Message Box on Script Editor (enabled) differ from the window by 255
+INFO Preferences: the words of Hide Errors on Script Editor (enabled) differ from the window by 255
+INFO Preferences: the words of Interactive find on Script Editor (enabled) differ from the window by 255
+INFO Preferences: the words of Show globals on Script Editor (enabled) differ from the window by 255
+INFO Preferences: the words of External script editor on Script Editor (enabled) differ from the window by 255
+INFO Preferences: the words of Create profiles automatically on Property Profiles (enabled) differ from the window by 255
+INFO Preferences: the words of Don't save changes on Property Profiles (enabled) differ from the window by 255
+INFO Preferences: the words of Show audio clips on App Browser (enabled) differ from the window by 255
+INFO Preferences: the words of Show video clips on App Browser (enabled) differ from the window by 255
+INFO Preferences: the words of inExtBrowser on Dictionary (enabled) differ from the window by 255
+INFO Preferences: the words of prePopulateScripts on Dictionary (enabled) differ from the window by 255
+INFO Preferences: the words of useQuickDict on Dictionary (enabled) differ from the window by 255
+INFO Preferences: the words of Icon on Project Browser (enabled) differ from the window by 240
+INFO Preferences: the words of Text on Project Browser (enabled) differ from the window by 255
+INFO Preferences: the words of Front scripts on Project Browser (enabled) differ from the window by 255
+INFO Preferences: the words of stacks on Project Browser (enabled) differ from the window by 255
+INFO Preferences: the words of Back scripts on Project Browser (enabled) differ from the window by 255
+INFO Preferences: the words of Stacks in use on Project Browser (enabled) differ from the window by 255
+INFO Preferences: the words of disPlayerLin on Compatibility (enabled) differ from the window by 255
+INFO Preferences: the words of cMenuBarOffset on Compatibility (enabled) differ from the window by 255
+INFO Preferences: the words of disBrowserWidget on Compatibility (enabled) differ from the window by 255
+INFO Preferences: the words of disDataGrid on Compatibility (enabled) differ from the window by 255
+INFO Preferences: the words of ClickDesktopHide on Compatibility (enabled) differ from the window by 255
+INFO Preferences: the words of tPalWd on Compatibility (enabled) differ from the window by 255
+INFO Preferences: the words of tRaiseWD on Compatibility (enabled) differ from the window by 255
+INFO Preferences: the words of useAutomaticUpdates on Automatic Updates (enabled) differ from the window by 255
+INFO Preferences: the words of MsgboxSysWin on Troubleshooting (enabled) differ from the window by 255
+INFO Preferences: the words of MsgboxTopLevel on Troubleshooting (enabled) differ from the window by 255
+INFO Preferences: the words of MsgboxDontMess on Troubleshooting (enabled) differ from the window by 255
+INFO Preferences: the words of InspectorSysWin on Troubleshooting (enabled) differ from the window by 255
+INFO Preferences: the words of InspectorTopLevel on Troubleshooting (enabled) differ from the window by 255
+INFO Preferences: the median of 69 enabled check boxes' and radio buttons' words 255
+INFO preferences colour scheme menu: width 212, needs 189 (margins and arrow 26)
+INFO preferences path: a long one is shown as /.../a-third-folder/preferences/oxt-beyond7.rev, 279 wide in 423, tooltip /a-folder-with-a-long-name/another-folder-with-a-long-name/a-third-folder/preferences/oxt-beyond7.rev
+STEP preferences ok
+INFO web runtime check true installed true runtime /Users/runner/work/_temp/oxt-test/OXT-Beyond Experimental.app/Contents/Tools/Runtime user runtime /Users/runner/Documents/OXT-Beyond Experimental/Runtime folder true
+INFO 15-standalone-01-general stack revStandaloneSettings rect 538,340,1292,800 effective 538,312,1292,800 title "Standalone Application Settings for OXT Tour Sample - General"
+SHOT 15-standalone-01-general.png 538,312,1292,800
+INFO revStandaloneSettings: radio button remove needs to 296, shows to 382 (margins 4)
+INFO revStandaloneSettings: radio button include needs to 408, shows to 440 (margins 4)
+INFO revStandaloneSettings: radio button selected needs to 534, shows to 556 (margins 4)
+INFO revStandaloneSettings: radio button all needs to 245, shows to 289 (margins 4)
+INFO revStandaloneSettings: radio button set needs to 263, shows to 309 (margins 4)
+INFO revStandaloneSettings: option menu set objects needs 60 wide, is 201
+INFO revStandaloneSettings: check box Automatically build here needs to 179, shows to 244 (margins 4)
+INFO revStandaloneSettings: radio button select needs to 391, shows to 490 (margins 4)
+INFO revStandaloneSettings: radio button search needs to 528, shows to 654 (margins 4)
+INFO revStandaloneSettings: field New Field 4 (Inclusions) has its words from 17 to 78, is from 9 to 130
+INFO revStandaloneSettings: field New Field 4 (Property Profiles) has its words from 17 to 119, is from 9 to 160
+INFO revStandaloneSettings: field Label Field (Default build folder:) has its words from 17 to 137, is from 9 to 182
+INFO revStandaloneSettings: field field id 2884 ((Don't include ".exe" or ".app")) has its words from 425 to 612, is from 417 to 660
+INFO revStandaloneSettings: field File name label (Standalone name:) has its words from 17 to 126, is from 9 to 161
+INFO 15-standalone-02-stacks stack revStandaloneSettings rect 538,340,1292,827 effective 538,312,1292,827 title "Standalone Application Settings for OXT Tour Sample - Stacks"
+SHOT 15-standalone-02-stacks.png 538,312,1292,827
+INFO revStandaloneSettings: check box moveSubstacks needs to 690, shows to 747 (margins 4)
+INFO revStandaloneSettings: check box renameFiles needs to 636, shows to 686 (margins 4)
+INFO revStandaloneSettings: check box Data stacks directory needs to 621, shows to 668 (margins 4)
+INFO revStandaloneSettings: check box encrypt needs to 598, shows to 634 (margins 4)
+INFO revStandaloneSettings: check box destroyStack needs to 659, shows to 729 (margins 4)
+INFO revStandaloneSettings: button Add Stack File... needs 105 wide, is 150
+INFO revStandaloneSettings: button Remove Stack File needs 118 wide, is 150
+INFO revStandaloneSettings: field New Field 1 (Stack files in the application:) has its words from 22 to 196, is from 14 to 268
+INFO revStandaloneSettings: field New Field 1 (For the selected stack file:) has its words from 424 to 585, is from 416 to 646
+INFO revStandaloneSettings: field New Field 1 (Stacks in the selected stack file:) has its words from 424 to 620, is from 416 to 689
+INFO revStandaloneSettings: field New Field 1 (For the selected stack:) has its words from 423 to 562, is from 415 to 583
+INFO revStandaloneSettings: field New Field 4 (Advanced Options) has its words from 424 to 536, is from 416 to 572
+INFO 15-standalone-03-os-x stack revStandaloneSettings rect 538,340,1292,940 effective 538,312,1292,940 title "Standalone Application Settings for OXT Tour Sample - Mac"
+SHOT 15-standalone-03-os-x.png 538,312,1292,940
+INFO revStandaloneSettings: check box MacOSX x86-32 needs to 479, shows to 486 (margins 4)
+INFO revStandaloneSettings: check box MacOSX x86-64 needs to 290, shows to 390 (margins 4)
+INFO revStandaloneSettings: check box MacOS-IntelArmUniversal needs to 310, shows to 486 (margins 4)
+INFO revStandaloneSettings: button Use None1 needs 67 wide, is 100
+INFO revStandaloneSettings: button Choose... needs 65 wide, is 75
+INFO revStandaloneSettings: radio button enter needs to 505, shows to 579 (margins 4)
+INFO revStandaloneSettings: radio button choose needs to 484, shows to 575 (margins 4)
+INFO revStandaloneSettings: button Use None3 needs 67 wide, is 100
+INFO revStandaloneSettings: button Choose...2 needs 65 wide, is 75
+INFO revStandaloneSettings: field Field 1 (Build for:) has its words from 22 to 77, is from 14 to 98
+INFO revStandaloneSettings: field field id 1103 (Application Icon:) has its words from 22 to 124, is from 14 to 164
+INFO revStandaloneSettings: field OSXlongversion (Long Version:) has its words from 421 to 504, is from 373 to 512
+INFO revStandaloneSettings: field OSXinfo ( Get Info String:) has its words from 127 to 223, is from 71 to 231
+INFO revStandaloneSettings: field OSXshortversion (Short Version:) has its words from 136 to 222, is from 85 to 230
+INFO revStandaloneSettings: field OSXsignature (Signature:) has its words from 156 to 218, is from 104 to 226
+INFO revStandaloneSettings: field OSXname (Name:) has its words from 179 to 219, is from 147 to 227
+INFO revStandaloneSettings: field OSXDocExt (Doc Extension:) has its words from 413 to 504, is from 363 to 512
+INFO revStandaloneSettings: field OSXDocTypes (Doc Type:) has its words from 442 to 504, is from 400 to 512
+INFO revStandaloneSettings: field New Field 4 (Copyright Notice:) has its words from 116 to 223, is from 50 to 231
+INFO revStandaloneSettings: field New Field 4 (Version Information) has its words from 117 to 235, is from 48 to 243
+INFO revStandaloneSettings: field New Field 4 (Bundle Identifier:) has its words from 119 to 223, is from 45 to 231
+INFO revStandaloneSettings: field field id 1287 (Document Icon:) has its words from 22 to 118, is from 14 to 150
+INFO revStandaloneSettings: field field id 1303 (Application Icon:) has its words from 56 to 158, is from 4 to 166
+INFO revStandaloneSettings: field field id 1305 (Small Application Icon:) has its words from 369 to 507, is from 315 to 515
+INFO revStandaloneSettings: field field id 1307 (Icons to display on ask and answer dialogs) has its words from 22 to 280, is from 14 to 353
+INFO revStandaloneSettings: field New Field 4 (PLIST) has its words from 85 to 121, is from -2 to 129
+INFO 15-standalone-04-unix stack revStandaloneSettings rect 538,340,1292,640 effective 538,312,1292,640 title "Standalone Application Settings for OXT Tour Sample - Linux"
+SHOT 15-standalone-04-unix.png 538,312,1292,640
+INFO revStandaloneSettings: check box FileSelector needs to 291, shows to 335 (margins 4)
+INFO revStandaloneSettings: check box PageSetup needs to 286, shows to 320 (margins 4)
+INFO revStandaloneSettings: check box PrinterChooser needs to 311, shows to 342 (margins 4)
+INFO revStandaloneSettings: check box ColorChooser needs to 303, shows to 340 (margins 4)
+INFO revStandaloneSettings: check box Linux needs to 211, shows to 255 (margins 4)
+INFO revStandaloneSettings: check box Linux x64 needs to 334, shows to 373 (margins 4)
+INFO revStandaloneSettings: field Field 1 (Include:) has its words from 91 to 139, is from 47 to 147
+INFO revStandaloneSettings: field Label Field (Build for:) has its words from 29 to 84, is from -8 to 92
+INFO 15-standalone-05-copy-files stack revStandaloneSettings rect 538,340,1292,700 effective 538,312,1292,700 title "Standalone Application Settings for OXT Tour Sample - Copy Files"
+SHOT 15-standalone-05-copy-files.png 538,312,1292,700
+INFO revStandaloneSettings: button Add File... needs 68 wide, is 129
+INFO revStandaloneSettings: button Remove Entry needs 91 wide, is 129
+INFO revStandaloneSettings: check box Copy Referenced Files needs to 176, shows to 234 (margins 4)
+INFO revStandaloneSettings: button Add Folder... needs 84 wide, is 129
+INFO revStandaloneSettings: field New Field 1 (Non-stack files in the application:) has its words from 22 to 226, is from 14 to 278
+INFO revStandaloneSettings: field Label Field (Destination Folder:) has its words from 22 to 137, is from 14 to 182
+INFO 15-standalone-06-windows stack revStandaloneSettings rect 538,340,1292,900 effective 538,312,1292,900 title "Standalone Application Settings for OXT Tour Sample - Windows"
+SHOT 15-standalone-06-windows.png 538,312,1292,900
+INFO revStandaloneSettings: button Use None needs 67 wide, is 100
+INFO revStandaloneSettings: button Choose... needs 65 wide, is 90
+INFO revStandaloneSettings: button Use None2 needs 67 wide, is 100
+INFO revStandaloneSettings: button Choose...2 needs 65 wide, is 90
+INFO revStandaloneSettings: option menu UAC Execution Level needs 73 wide, is 153
+INFO revStandaloneSettings: check box usePixelScaling needs to 596, shows to 651 (margins 4)
+INFO revStandaloneSettings: check box Windows needs to 256, shows to 267 (margins 4)
+INFO revStandaloneSettings: check box Windows x86-64 needs to 516, shows to 532 (margins 4)
+INFO revStandaloneSettings: field Field 1 (Build for:) has its words from 22 to 77, is from 14 to 101
+INFO revStandaloneSettings: field field id 1135 (Application Icon:) has its words from 32 to 134, is from -30 to 142
+INFO revStandaloneSettings: field field id 1144 (Document Icon:) has its words from 38 to 134, is from -18 to 142
+INFO revStandaloneSettings: field New Field 4 (Copyright Notice:) has its words from 27 to 134, is from -9 to 142
+INFO revStandaloneSettings: field New Field 4 (File Description:) has its words from 36 to 134, is from -4 to 142
+INFO revStandaloneSettings: field Version Label (Version Information) has its words from 22 to 136, is from 14 to 145
+INFO revStandaloneSettings: field New Field 4 (Comments:) has its words from 64 to 134, is from 15 to 142
+INFO revStandaloneSettings: field New Field 4 (Internal Name:) has its words from 463 to 552, is from 423 to 560
+INFO revStandaloneSettings: field New Field 4 (File Version:) has its words from 478 to 552, is from 454 to 560
+INFO revStandaloneSettings: field New Field 4 (Original Filename:) has its words from 443 to 552, is from 405 to 560
+INFO revStandaloneSettings: field New Field 4 (Legal Trademarks:) has its words from 23 to 134, is from -2 to 142
+INFO revStandaloneSettings: field New Field 4 (Product Name:) has its words from 43 to 134, is from 14 to 142
+INFO revStandaloneSettings: field New Field 4 (Product Version:) has its words from 451 to 552, is from 417 to 560
+INFO revStandaloneSettings: field New Field 4 (Private Build:) has its words from 472 to 552, is from 420 to 560
+INFO revStandaloneSettings: field New Field 4 (Company Name:) has its words from 34 to 134, is from 5 to 142
+INFO revStandaloneSettings: field New Field 4 (Special Build:) has its words from 470 to 552, is from 419 to 560
+INFO revStandaloneSettings: field New Field 1 (.) has its words from 628 to 632, is from 624 to 636
+INFO revStandaloneSettings: field New Field 1 (.) has its words from 591 to 595, is from 587 to 599
+INFO revStandaloneSettings: field New Field 1 (.) has its words from 665 to 669, is from 661 to 673
+INFO revStandaloneSettings: field New Field 1 (.) has its words from 628 to 632, is from 624 to 636
+INFO revStandaloneSettings: field New Field 1 (.) has its words from 591 to 595, is from 587 to 599
+INFO revStandaloneSettings: field New Field 1 (.) has its words from 665 to 669, is from 661 to 673
+INFO revStandaloneSettings: field Icon Label (Icon) has its words from 22 to 46, is from 14 to 145
+INFO revStandaloneSettings: field UAC Label (UAC Execution Level) has its words from 22 to 138, is from 14 to 166
+INFO revStandaloneSettings: field UAC Info (Runs with default UAC access. No manifest is included.) needs 19 high, is 40
+INFO revStandaloneSettings: field HiDPI Label (Hi-DPI support) has its words from 452 to 536, is from 444 to 575
+INFO revStandaloneSettings: field HiDPI Info (If enabled, stacks will scale to match the system display settings.) needs 36 high, is 75
+INFO 15-standalone-07-android stack revStandaloneSettings rect 538,295,1292,995 effective 538,267,1292,995 title "Standalone Application Settings for OXT Tour Sample - Android"
+SHOT 15-standalone-07-android.png 538,267,1292,995
+INFO revStandaloneSettings: button Icon Chooser1 needs 19 wide, is 28
+INFO revStandaloneSettings: button Splash Chooser1 needs 19 wide, is 28
+INFO revStandaloneSettings: option menu Signing needs 127 wide, is 223
+INFO revStandaloneSettings: button Key Chooser needs 19 wide, is 28
+INFO revStandaloneSettings: option menu Install Location needs 153 wide, is 223
+INFO revStandaloneSettings: button Status Bar Icon Chooser needs 19 wide, is 28
+INFO revStandaloneSettings: check box Hardware Accelerated needs to 274, shows to 290 (margins 4)
+INFO revStandaloneSettings: option menu Initial Orientation needs 70 wide, is 182
+INFO revStandaloneSettings: radio button false needs to 183, shows to 190 (margins 4)
+INFO revStandaloneSettings: radio button true needs to 259, shows to 266 (margins 4)
+INFO revStandaloneSettings: option menu Minimum Android Version needs 105 wide, is 150
+INFO revStandaloneSettings: radio button button id 2330 needs to 566, shows to 585 (margins 4)
+INFO revStandaloneSettings: radio button button id 2331 needs to 623, shows to 642 (margins 4)
+INFO revStandaloneSettings: radio button button id 2332 needs to 676, shows to 695 (margins 4)
+INFO revStandaloneSettings: radio button button id 2424 needs to 566, shows to 585 (margins 4)
+INFO revStandaloneSettings: radio button button id 2425 needs to 623, shows to 642 (margins 4)
+INFO revStandaloneSettings: radio button button id 2426 needs to 676, shows to 695 (margins 4)
+INFO revStandaloneSettings: radio button button id 2429 needs to 566, shows to 585 (margins 4)
+INFO revStandaloneSettings: radio button button id 2430 needs to 623, shows to 642 (margins 4)
+INFO revStandaloneSettings: radio button button id 2431 needs to 676, shows to 695 (margins 4)
+INFO revStandaloneSettings: radio button button id 2434 needs to 566, shows to 585 (margins 4)
+INFO revStandaloneSettings: radio button button id 2435 needs to 623, shows to 642 (margins 4)
+INFO revStandaloneSettings: radio button button id 2436 needs to 676, shows to 695 (margins 4)
+INFO revStandaloneSettings: radio button button id 2294 needs to 566, shows to 585 (margins 4)
+INFO revStandaloneSettings: radio button button id 2295 needs to 623, shows to 642 (margins 4)
+INFO revStandaloneSettings: radio button button id 2296 needs to 676, shows to 695 (margins 4)
+INFO revStandaloneSettings: radio button button id 2459 needs to 566, shows to 585 (margins 4)
+INFO revStandaloneSettings: radio button button id 2460 needs to 623, shows to 642 (margins 4)
+INFO revStandaloneSettings: radio button button id 2461 needs to 676, shows to 695 (margins 4)
+INFO revStandaloneSettings: radio button button id 2464 needs to 566, shows to 585 (margins 4)
+INFO revStandaloneSettings: radio button button id 2465 needs to 623, shows to 642 (margins 4)
+INFO revStandaloneSettings: radio button button id 2466 needs to 676, shows to 695 (margins 4)
+INFO revStandaloneSettings: radio button button id 2469 needs to 566, shows to 585 (margins 4)
+INFO revStandaloneSettings: radio button button id 2470 needs to 623, shows to 642 (margins 4)
+INFO revStandaloneSettings: radio button button id 2471 needs to 676, shows to 695 (margins 4)
+INFO revStandaloneSettings: radio button button id 2474 needs to 566, shows to 585 (margins 4)
+INFO revStandaloneSettings: radio button button id 2475 needs to 623, shows to 642 (margins 4)
+INFO revStandaloneSettings: radio button button id 2476 needs to 676, shows to 695 (margins 4)
+INFO revStandaloneSettings: radio button button id 2479 needs to 566, shows to 585 (margins 4)
+INFO revStandaloneSettings: radio button button id 2480 needs to 623, shows to 642 (margins 4)
+INFO revStandaloneSettings: radio button button id 2481 needs to 676, shows to 695 (margins 4)
+INFO revStandaloneSettings: radio button button id 2484 needs to 566, shows to 585 (margins 4)
+INFO revStandaloneSettings: radio button button id 2485 needs to 623, shows to 642 (margins 4)
+INFO revStandaloneSettings: radio button button id 2486 needs to 676, shows to 695 (margins 4)
+INFO revStandaloneSettings: radio button button id 2489 needs to 566, shows to 585 (margins 4)
+INFO revStandaloneSettings: radio button button id 2490 needs to 623, shows to 642 (margins 4)
+INFO revStandaloneSettings: radio button button id 2491 needs to 676, shows to 695 (margins 4)
+INFO revStandaloneSettings: radio button button id 2494 needs to 566, shows to 585 (margins 4)
+INFO revStandaloneSettings: radio button button id 2495 needs to 623, shows to 642 (margins 4)
+INFO revStandaloneSettings: radio button button id 2496 needs to 676, shows to 695 (margins 4)
+INFO revStandaloneSettings: option menu Target Android Version needs 69 wide, is 90
+INFO revStandaloneSettings: check box NFC Tag Reading needs to 543, shows to 570 (margins 4)
+INFO revStandaloneSettings: check box INTERNET needs to 486, shows to 574 (margins 4)
+INFO revStandaloneSettings: check box WRITE_EXTERNAL_STORAGE needs to 574, shows to 587 (margins 4)
+INFO revStandaloneSettings: check box CAMERA needs to 485, shows to 589 (margins 4)
+INFO revStandaloneSettings: check box ACCESS_FINE_LOCATION needs to 690, shows to 713 (margins 4)
+INFO revStandaloneSettings: check box ACCESS_COARSE_LOCATION needs to 708, shows to 713 (margins 4)
+INFO revStandaloneSettings: check box VIBRATE needs to 664, shows to 713 (margins 4)
+INFO revStandaloneSettings: check box WAKE_LOCK needs to 670, shows to 713 (margins 4)
+INFO revStandaloneSettings: check box AD needs to 678, shows to 728 (margins 4)
+INFO revStandaloneSettings: check box READ_CONTACTS needs to 527, shows to 542 (margins 4)
+INFO revStandaloneSettings: check box WRITE_CONTACTS needs to 529, shows to 542 (margins 4)
+INFO revStandaloneSettings: check box POST_NOTIFICATIONS needs to 717, shows to 728 (margins 4)
+INFO revStandaloneSettings: radio button Google needs to 184, shows to 202 (margins 4)
+INFO revStandaloneSettings: radio button Samsung needs to 285, shows to 290 (margins 4)
+INFO revStandaloneSettings: check box In App Purchasing needs to 176, shows to 234 (margins 4)
+INFO revStandaloneSettings: check box Android armv7 needs to 224, shows to 236 (margins 4)
+INFO revStandaloneSettings: check box Android x86_64 needs to 618, shows to 625 (margins 4)
+INFO revStandaloneSettings: check box Android x86 needs to 470, shows to 482 (margins 4)
+INFO revStandaloneSettings: check box Android arm64 needs to 354, shows to 358 (margins 4)
+INFO revStandaloneSettings: check box App Bundle needs to 730, shows to 745 (margins 4)
+INFO revStandaloneSettings: check box Beyond Engine needs to 560, shows to 658 (margins 4)
+INFO revStandaloneSettings: check box Edge To Edge needs to 373, shows to 392 (margins 4)
+INFO revStandaloneSettings: field Field 1 (Build for:) has its words from 20 to 75, is from 12 to 77
+INFO revStandaloneSettings: field Identifier Label (Identifier) has its words from 59 to 113, is from 25 to 121
+INFO revStandaloneSettings: field Label Label (Label) has its words from 80 to 113, is from 29 to 121
+INFO revStandaloneSettings: field Version Name Label (Version Name) has its words from 29 to 113, is from 18 to 121
+INFO revStandaloneSettings: field Icon Label (Icon) has its words from 87 to 113, is from 29 to 121
+INFO revStandaloneSettings: field Icon Label (Basic Application Settings) has its words from 20 to 171, is from 12 to 237
+INFO revStandaloneSettings: field Version Code Label (Version Code) has its words from 202 to 283, is from 191 to 291
+INFO revStandaloneSettings: field Splash Label (Splash) has its words from 72 to 113, is from 29 to 121
+INFO revStandaloneSettings: field Signing Label (Signing) has its words from 67 to 113, is from 29 to 121
+INFO revStandaloneSettings: field Key Label (Key) has its words from 90 to 113, is from 29 to 121
+INFO revStandaloneSettings: field Install Location Label (Install Location) has its words from 21 to 113, is from 13 to 121
+INFO revStandaloneSettings: field Custom Url Scheme Label (Custom URL) has its words from 36 to 112, is from -31 to 120
+INFO revStandaloneSettings: field Push Sender ID Label (Push Sender ID) has its words from 19 to 113, is from -35 to 121
+INFO revStandaloneSettings: field Status Bar Icon Label (Status Bar Icon) has its words from 20 to 113, is from 8 to 121
+INFO revStandaloneSettings: field Icon Label (User Interface Options) has its words from 23 to 152, is from 15 to 240
+INFO revStandaloneSettings: field Initial Orientation Label (Initial Orientation) has its words from 32 to 136, is from 22 to 144
+INFO revStandaloneSettings: field Status Bar Label (Status Bar) has its words from 51 to 114, is from 14 to 122
+INFO revStandaloneSettings: field Icon Label (Requirements and Restrictions) has its words from 410 to 588, is from 402 to 627
+INFO revStandaloneSettings: field Minimum Android Version Label (Minimum) has its words from 390 to 446, is from 382 to 454
+INFO revStandaloneSettings: field Required label (Required) has its words from 533 to 588, is from 528 to 592
+INFO revStandaloneSettings: field Used label (Used) has its words from 603 to 635, is from 581 to 657
+INFO revStandaloneSettings: field n/a label (n/a) has its words from 667 to 686, is from 655 to 698
+INFO revStandaloneSettings: field hardware.camera label (Camera) has its words from 480 to 527, is from 416 to 535
+INFO revStandaloneSettings: field hardware.camera.autofocus label (Camera Autofocus) has its words from 415 to 527, is from 403 to 535
+INFO revStandaloneSettings: field hardware.camera.flash label (Camera Flash) has its words from 444 to 527, is from 416 to 535
+INFO revStandaloneSettings: field hardware.camera.front label (Front Camera) has its words from 444 to 527, is from 416 to 535
+INFO revStandaloneSettings: field hardware.sensor.accelerometer label (Accelerometer) has its words from 438 to 527, is from 416 to 535
+INFO revStandaloneSettings: field hardware.telephony label (Telephony) has its words from 464 to 527, is from 416 to 535
+INFO revStandaloneSettings: field hardware.telephony.cdma label (Telephony CDMA) has its words from 422 to 527, is from 416 to 535
+INFO revStandaloneSettings: field hardware.telephony.gsm label (Telephony GSM) has its words from 432 to 527, is from 416 to 535
+INFO revStandaloneSettings: field hardware.faketouch label (Fake Touch) has its words from 458 to 527, is from 416 to 535
+INFO revStandaloneSettings: field hardware.touchscreen label (Touchscreen) has its words from 449 to 527, is from 416 to 535
+INFO revStandaloneSettings: field hardware.touchscreen.multitouch label (Multitouch) has its words from 462 to 527, is from 416 to 535
+INFO revStandaloneSettings: field hardware.touchscreen.multitouch.distinct label (Multitouch Distinct) has its words from 412 to 527, is from 402 to 535
+INFO revStandaloneSettings: field hardware.touchscreen.multitouch.jazzhand label (Multitouch Jazzhand) has its words from 401 to 527, is from 390 to 535
+INFO revStandaloneSettings: field Target Android Version Label (Target) has its words from 607 to 646, is from 607 to 654
+INFO revStandaloneSettings: field Icon Label (Application Permissions) has its words from 410 to 551, is from 402 to 627
+INFO revStandaloneSettings: field Icon Label (In App Purchasing) has its words from 22 to 128, is from 14 to 239
+INFO revStandaloneSettings: field Label Field (Store) has its words from 80 to 113, is from 65 to 121
+INFO standalone settings: the App Bundle box 640,75,745,95 enabled false ticked false label App Bundle needs 94
+INFO standalone settings: the OXT-Beyond engine box 418,494,658,514 enabled false ticked false label OXT-Beyond engine needs 146
+INFO standalone settings: the targets group covers 51 check boxes, radio buttons and menus of the Android settings, each looked at for its clicks
+INFO standalone settings: the runtimes /Users/runner/work/_temp/oxt-test/OXT-Beyond Experimental.app/Contents/Tools/Runtime/Android carry OXT-Beyond's Android engine: true
+INFO standalone settings: the Edge to edge box 272,562,392,582 enabled false ticked false label Edge to edge needs 105
+INFO standalone settings: the Target menu 656,139,746,161 label Default items 5 needs 69 label field 607,138,654,159 minimum 456,139,606,161
+INFO standalone-settings still running after 20 s; open stacks: revStandaloneSettings | OXT Tour Sample | revInspector | revTools | revMenuBar | oxt_ui_tour
+SHOT zz-standalone-settings-1.png 0,0,1920,1080
+INFO 15-standalone-08-bug-reports stack revStandaloneSettings rect 538,295,1292,666 effective 538,267,1292,666 title "Standalone Application Settings for OXT Tour Sample - Bug Reports"
+SHOT 15-standalone-08-bug-reports.png 538,267,1292,666
+INFO revStandaloneSettings: check box errorDialog needs to 223, shows to 233 (margins 4)
+INFO revStandaloneSettings: check box save needs to 356, shows to 376 (margins 4)
+INFO revStandaloneSettings: check box email1 needs to 323, shows to 342 (margins 4)
+INFO revStandaloneSettings: check box comments needs to 349, shows to 376 (margins 4)
+INFO revStandaloneSettings: field Field 2 (htmlText for dialog:) has its words from 26 to 143, is from -1 to 151
+INFO revStandaloneSettings: field Field 2 (Dialog icon:) has its words from 70 to 142, is from 14 to 150
+INFO revStandaloneSettings: field field id 1185 (Email Address:) has its words from 169 to 259, is from 131 to 267
+INFO 15-standalone-09-emscripten stack revStandaloneSettings rect 538,295,1292,789 effective 538,267,1292,789 title "Standalone Application Settings for OXT Tour Sample - Web"
+SHOT 15-standalone-09-emscripten.png 538,267,1292,789
+INFO revStandaloneSettings: check box Emscripten needs to 227, shows to 330 (margins 8)
+INFO revStandaloneSettings: button emscriptenIconNone needs 67 wide, is 100
+INFO revStandaloneSettings: button emscriptenIconChoose needs 65 wide, is 90
+INFO revStandaloneSettings: button emscriptenSplashNone needs 67 wide, is 100
+INFO revStandaloneSettings: button emscriptenSplashChoose needs 65 wide, is 90
+INFO revStandaloneSettings: button emscriptenColorDefault needs 70 wide, is 100
+INFO revStandaloneSettings: button emscriptenColorChoose needs 65 wide, is 90
+INFO revStandaloneSettings: option menu emscriptenPosition needs 148 wide, is 250
+INFO revStandaloneSettings: option menu emscriptenAppearance needs 60 wide, is 250
+INFO revStandaloneSettings: option menu emscriptenFields needs 65 wide, is 250
+INFO revStandaloneSettings: option menu emscriptenFonts needs 180 wide, is 383
+INFO revStandaloneSettings: field emscriptenDeploymentInfoLabel (Save as Standalone Application writes a folder for a web server: the page (<name>.html), the engine (a .js and a .wasm file) and standalone.zip, with the stacks and the files to copy. Browsers run the page from a web server, not from a file on the disk.) needs 87 high, is 93
+INFO revStandaloneSettings: field Label Field (Build for:) has its words from 22 to 77, is from 14 to 101
+INFO revStandaloneSettings: field emscriptenPageHeading (Web Page) has its words from 22 to 77, is from 14 to 300
+INFO revStandaloneSettings: field emscriptenTitleLabel (Title:) has its words from 103 to 134, is from 2 to 142
+INFO revStandaloneSettings: field emscriptenIconLabel (Icon:) has its words from 104 to 134, is from 2 to 142
+INFO revStandaloneSettings: field emscriptenSplashLabel (Splash:) has its words from 89 to 134, is from 2 to 142
+INFO revStandaloneSettings: field emscriptenColorLabel (Background:) has its words from 57 to 134, is from 2 to 142
+INFO revStandaloneSettings: field emscriptenPositionLabel (Position:) has its words from 81 to 134, is from 2 to 142
+INFO revStandaloneSettings: field emscriptenAppearanceLabel (Appearance:) has its words from 57 to 134, is from 2 to 142
+INFO revStandaloneSettings: field emscriptenFieldsLabel (Fields:) has its words from 94 to 134, is from 2 to 142
+INFO revStandaloneSettings: field emscriptenFontsLabel (Fonts:) has its words from 96 to 134, is from 2 to 142
+INFO revStandaloneSettings: field emscriptenTitleHint ((empty: the stack's title)) has its words from 551 to 699, is from 543 to 740
+INFO 15-standalone-10-inclusions stack revStandaloneSettings rect 538,295,1292,847 effective 538,267,1292,847 title "Standalone Application Settings for OXT Tour Sample - Inclusions"
+SHOT 15-standalone-10-inclusions.png 538,267,1292,847
+INFO revStandaloneSettings: check box Check needs to 730, shows to 729 (margins 4)
+INFO revStandaloneSettings: check box Check needs to 730, shows to 729 (margins 4)
+INFO revStandaloneSettings: check box Check needs to 730, shows to 729 (margins 4)
+INFO revStandaloneSettings: check box Check needs to 730, shows to 729 (margins 4)
+INFO revStandaloneSettings: check box Check needs to 730, shows to 729 (margins 4)
+INFO revStandaloneSettings: check box Check needs to 730, shows to 729 (margins 4)
+INFO revStandaloneSettings: check box Check needs to 730, shows to 729 (margins 4)
+INFO revStandaloneSettings: check box Check needs to 730, shows to 729 (margins 4)
+INFO revStandaloneSettings: check box Check needs to 730, shows to 729 (margins 4)
+INFO revStandaloneSettings: check box Check needs to 730, shows to 729 (margins 4)
+INFO revStandaloneSettings: check box Check needs to 730, shows to 729 (margins 4)
+INFO revStandaloneSettings: check box Check needs to 730, shows to 729 (margins 4)
+INFO revStandaloneSettings: field description (Android Audio Recorder) has its words from 51 to 196, is from 44 to 203
+INFO revStandaloneSettings: field description (Android Background Audio) has its words from 51 to 213, is from 44 to 220
+INFO revStandaloneSettings: field description (Android Documents Library) has its words from 51 to 217, is from 44 to 224
+INFO revStandaloneSettings: field description (Android Native Button) has its words from 51 to 185, is from 44 to 192
+INFO revStandaloneSettings: field description (Android Native Field) has its words from 51 to 174, is from 44 to 181
+INFO revStandaloneSettings: field description (Animation) has its words from 51 to 112, is from 44 to 119
+INFO revStandaloneSettings: field description (Answer Dialog) has its words from 51 to 138, is from 44 to 145
+INFO revStandaloneSettings: field description (Ask Dialog) has its words from 51 to 116, is from 44 to 123
+INFO revStandaloneSettings: field description (Audio for OpenXTalk) has its words from 51 to 176, is from 44 to 183
+INFO revStandaloneSettings: field description (Background Database) has its words from 51 to 185, is from 44 to 192
+INFO revStandaloneSettings: field description (Background Jobs) has its words from 51 to 157, is from 44 to 164
+INFO revStandaloneSettings: field description (Background Workers) has its words from 51 to 177, is from 44 to 184
+INFO Inclusions: icon 1 differs from its row (216) by 216
+INFO Inclusions: icon 2 differs from its row (255) by 255
+INFO Inclusions: icon 3 differs from its row (216) by 216
+INFO Inclusions: icon 4 differs from its row (255) by 255
+INFO Inclusions: icon 5 differs from its row (216) by 216
+INFO Inclusions: icon 6 differs from its row (255) by 255
+INFO Inclusions: icon 7 differs from its row (216) by 216
+INFO Inclusions: icon 8 differs from its row (216) by 216
+INFO Inclusions: icon 9 differs from its row (216) by 216
+INFO Inclusions: icon 10 differs from its row (255) by 255
+INFO Inclusions: icon 11 differs from its row (216) by 216
+INFO Inclusions: icon 12 differs from its row (255) by 255
+INFO Inclusions: first rows Android Audio Recorder | Android Background Audio | Android Documents Library
+INFO Standalone Settings: the words of remove on General (enabled) differ from the window by 255
+INFO Standalone Settings: the words of include on General (enabled) differ from the window by 255
+INFO Standalone Settings: the words of selected on General (disabled) differ from the window by 119
+INFO Standalone Settings: the words of all on General (disabled) differ from the window by 119
+INFO Standalone Settings: the words of set on General (enabled) differ from the window by 255
+INFO Standalone Settings: the words of Automatically build here on General (enabled) differ from the window by 255
+INFO Standalone Settings: the words of select on General (enabled) differ from the window by 255
+INFO Standalone Settings: the words of search on General (enabled) differ from the window by 255
+INFO Standalone Settings: the words of moveSubstacks on Stacks (enabled) differ from the window by 255
+INFO Standalone Settings: the words of renameFiles on Stacks (disabled) differ from the window by 119
+INFO Standalone Settings: the words of Data stacks directory on Stacks (disabled) differ from the window by 119
+INFO Standalone Settings: the words of encrypt on Stacks (disabled) differ from the window by 119
+INFO Standalone Settings: the words of destroyStack on Stacks (enabled) differ from the window by 255
+INFO Standalone Settings: the words of MacOSX x86-32 on OS X (disabled) differ from the window by 119
+INFO Standalone Settings: the words of MacOSX x86-64 on OS X (enabled) differ from the window by 255
+INFO Standalone Settings: the words of MacOS-IntelArmUniversal on OS X (enabled) differ from the window by 255
+INFO Standalone Settings: the words of enter on OS X (enabled) differ from the window by 255
+INFO Standalone Settings: the words of choose on OS X (enabled) differ from the window by 255
+INFO Standalone Settings: the words of FileSelector on UNIX (enabled) differ from the window by 255
+INFO Standalone Settings: the words of PageSetup on UNIX (enabled) differ from the window by 255
+INFO Standalone Settings: the words of PrinterChooser on UNIX (enabled) differ from the window by 255
+INFO Standalone Settings: the words of ColorChooser on UNIX (enabled) differ from the window by 255
+INFO Standalone Settings: the words of Linux on UNIX (enabled) differ from the window by 255
+INFO Standalone Settings: the words of Linux x64 on UNIX (enabled) differ from the window by 255
+INFO Standalone Settings: the words of Copy Referenced Files on Copy Files (enabled) differ from the window by 255
+INFO Standalone Settings: the words of usePixelScaling on Windows (enabled) differ from the window by 255
+INFO Standalone Settings: the words of Windows on Windows (enabled) differ from the window by 255
+INFO Standalone Settings: the words of Windows x86-64 on Windows (enabled) differ from the window by 255
+INFO Standalone Settings: the words of Hardware Accelerated on Android (disabled) differ from the window by 119
+INFO Standalone Settings: the words of false on Android (disabled) differ from the window by 119
+INFO Standalone Settings: the words of true on Android (disabled) differ from the window by 119
+INFO Standalone Settings: the words of NFC Tag Reading on Android (disabled) differ from the window by 120
+INFO Standalone Settings: the words of INTERNET on Android (disabled) differ from the window by 119
+INFO Standalone Settings: the words of WRITE_EXTERNAL_STORAGE on Android (disabled) differ from the window by 119
+INFO Standalone Settings: the words of CAMERA on Android (disabled) differ from the window by 119
+INFO Standalone Settings: the words of ACCESS_FINE_LOCATION on Android (disabled) differ from the window by 119
+INFO Standalone Settings: the words of ACCESS_COARSE_LOCATION on Android (disabled) differ from the window by 119
+INFO Standalone Settings: the words of VIBRATE on Android (disabled) differ from the window by 119
+INFO Standalone Settings: the words of WAKE_LOCK on Android (disabled) differ from the window by 119
+INFO Standalone Settings: the words of AD on Android (disabled) differ from the window by 119
+INFO Standalone Settings: the words of READ_CONTACTS on Android (disabled) differ from the window by 119
+INFO Standalone Settings: the words of WRITE_CONTACTS on Android (disabled) differ from the window by 119
+INFO Standalone Settings: the words of POST_NOTIFICATIONS on Android (disabled) differ from the window by 120
+INFO Standalone Settings: the words of Google on Android (disabled) differ from the window by 119
+INFO Standalone Settings: the words of Samsung on Android (disabled) differ from the window by 119
+INFO Standalone Settings: the words of Android armv7 on Android (enabled) differ from the window by 255
+INFO Standalone Settings: the words of Android x86_64 on Android (enabled) differ from the window by 255
+INFO Standalone Settings: the words of Android x86 on Android (enabled) differ from the window by 255
+INFO Standalone Settings: the words of Android arm64 on Android (enabled) differ from the window by 255
+INFO Standalone Settings: the words of App Bundle on Android (disabled) differ from the window by 119
+INFO Standalone Settings: the words of Beyond Engine on Android (disabled) differ from the window by 119
+INFO Standalone Settings: the words of Edge To Edge on Android (disabled) differ from the window by 119
+INFO Standalone Settings: the words of errorDialog on Bug Reports (enabled) differ from the window by 255
+INFO Standalone Settings: the words of save on Bug Reports (disabled) differ from the window by 119
+INFO Standalone Settings: the words of email1 on Bug Reports (disabled) differ from the window by 119
+INFO Standalone Settings: the words of comments on Bug Reports (disabled) differ from the window by 119
+INFO Standalone Settings: the words of Emscripten on Emscripten (enabled) differ from the window by 255
+INFO Standalone Settings: the median of 28 enabled check boxes' and radio buttons' words 255
+INFO standalone settings: Mac targets (x86-32, x86-64, ARM64) after the cards: false,true,true
+STEP standalone-settings ok
+INFO ext-mergjson /Users/runner/work/_temp/oxt-test/OXT-Beyond Experimental.app/Contents/Tools/Ext/mergJSON/mergJSON.bundle target MacOSX x86-64 files LICENSE-jansson.txt | LICENSE.txt | mergJSONLibrary.livecodescript | .. | mergJSON.bundle
+STEP ext-mergjson ok
+INFO 16-menu-builder stack revMenuManager rect 712,305,1208,776 effective 712,277,1208,776 title "Menu Builder: Menubar 1 (Stack: "OXT Tour Menus")"
+SHOT 16-menu-builder.png 712,277,1208,776
+INFO revMenuManager: check box MacOS Preview needs to 452, shows to 455 (margins 4)
+INFO revMenuManager: button New Main Menu needs 45 wide, is 80
+INFO revMenuManager: button Edit... needs 42 wide, is 80
+INFO revMenuManager: button Delete needs 47 wide, is 80
+INFO revMenuManager: button Edit Menu Bar Script needs 132 wide, is 146
+INFO revMenuManager: button Auto Menu Bar Script needs 136 wide, is 146
+INFO revMenuManager: button New Menu needs 72 wide, is 80
+INFO revMenuManager: button Delete Menu needs 84 wide, is 92
+INFO revMenuManager: check box Disable Menu needs to 86, shows to 94 (margins 4)
+INFO revMenuManager: check box Menu Mnemonic needs to 96, shows to 102 (margins 4)
+INFO revMenuManager: option menu Menu Mnemonic Letter needs 29 wide, is 45
+INFO revMenuManager: button Edit Script needs 70 wide, is 80
+INFO revMenuManager: button Auto Script needs 75 wide, is 80
+INFO revMenuManager: button New Item needs 65 wide, is 80
+INFO revMenuManager: button Delete Item needs 77 wide, is 88
+INFO revMenuManager: option menu Item Style needs 58 wide, is 118
+INFO revMenuManager: check box Item Disable needs to 334, shows to 340 (margins 4)
+INFO revMenuManager: check box Item Mnemonic needs to 344, shows to 351 (margins 4)
+INFO revMenuManager: check box Shortcut Checkbox needs to 334, shows to 346 (margins 4)
+INFO revMenuManager: option menu Item Mnemonic Letter needs 29 wide, is 45
+INFO revMenuManager: check box Option_Alt needs to 462, shows to 471 (margins 4)
+INFO revMenuManager: check box Command needs to 364, shows to 367 (margins 4)
+INFO revMenuManager: check box Control needs to 305, shows to 315 (margins 4)
+INFO revMenuManager: check box Shift needs to 416, shows to 419 (margins 4)
+INFO revMenuManager: check box Item Tagged needs to 333, shows to 340 (margins 4)
+INFO revMenuManager: check box MacOS Menu Bar needs to 314, shows to 319 (margins 4)
+INFO revMenuManager: the list of menus ends at 297, its frame at 451; under them 6 controls
+INFO revMenuManager: the list of items ends at 297, its frame at 451; under them 15 controls
+STEP menu-builder ok
+INFO 17-extension-manager stack revIDEExtensionManager rect 125,99,1194,956 effective 125,71,1194,956 title "Extension Manager"
+SHOT 17-extension-manager.png 125,71,1194,956
+INFO the Extension Manager's first row's name in 0,0,0
+INFO 17-extension-manager-redrawn stack revIDEExtensionManager rect 125,99,1194,956 effective 125,71,1194,956 title "Extension Manager"
+SHOT 17-extension-manager-redrawn.png 125,71,1194,956
+INFO the Extension Manager's selected row is in 226,238,185 (the selection colour 226,238,185)
+INFO the Extension Manager's first row's icon is in 96,87,127 (contrast 5.42 on the selected row)
+STEP extension-manager ok
+INFO extensions-theme-pass hook messages waiting after six changes: 0
+INFO extensions-theme-pass hook messages sent for the batch: 1 (waited 600 ms)
+STEP extensions-theme-pass ok
+INFO 18-extension-builder stack revExtensionBuilder rect 194,126,688,736 effective 194,98,688,736 title "Extension Builder"
+SHOT 18-extension-builder.png 194,98,688,736
+STEP extension-builder ok
+INFO extension-builder-errors: log 8:32 AM: Creating manifest for extension /private/var/folders/kl/lhh6k5f533nfshpqxfwsbm7r0000gn/T/TemporaryItems/oxt_tour_scriptlib_1798273960298/broken/org.openxtalk.tour.brokenlib.livecodescript | 8:32 AM: Error: /private/var/folders/kl/lhh6k5f533nfshpqxfwsbm7r0000gn/T/TemporaryItems/oxt_tour_scriptlib_1798273960298/broken/org.openxtalk.tour.brokenlib.livecodescript, line 10: Expression: missing ')' before factor (near "into"). The library will load with none of its handlers until it compiles.
+INFO 18b-extension-builder-errors stack revExtensionBuilder rect 194,126,688,736 effective 194,98,688,736 title "Extension Builder"
+SHOT 18b-extension-builder-errors.png 194,98,688,736
+INFO extension-builder-errors: log 8:32 AM: Creating manifest for extension /private/var/folders/kl/lhh6k5f533nfshpqxfwsbm7r0000gn/T/TemporaryItems/oxt_tour_scriptlib_1798273960298/noblock/org.openxtalk.tour.noblocklib.livecodescript | 8:32 AM: Error: No library block was found in the docs of /private/var/folders/kl/lhh6k5f533nfshpqxfwsbm7r0000gn/T/TemporaryItems/oxt_tour_scriptlib_1798273960298/noblock/org.openxtalk.tour.noblocklib.livecodescript, so the library has no id. Put a /** */ block before its first handler with a Title: and a Version: line, and no Summary: or Syntax: line. | 8:32 AM: Error: Could not build script library /private/var/folders/kl/lhh6k5f533nfshpqxfwsbm7r0000gn/T/TemporaryItems/oxt_tour_scriptlib_1798273960298/noblock
+STEP extension-builder-errors ok
+INFO 19-message-watcher stack revMessageWatcher rect 457,430,853,680 effective 457,411,853,680 title "Message Watcher"
+SHOT 19-message-watcher.png 457,411,853,680
+STEP message-watcher ok
+INFO the error window's text in 0,0,0 (0,0,0)
+INFO 19b-error-display stack revErrorDisplay rect 704,402,1216,679 effective 704,374,1216,679 title ""
+SHOT 19b-error-display.png 704,374,1216,679
+STEP error-display ok
+INFO 20-search stack revSearch rect 285,154,735,695 effective 285,126,735,695 title "Find and Replace"
+SHOT 20-search.png 285,126,735,695
+INFO revSearch: button Remove from List needs 113 wide, is 128
+INFO revSearch: button Replace needs 74 wide, is 91
+INFO revSearch: option menu Search In needs 87 wide, is 202
+INFO revSearch: button Search needs 33 wide, is 82
+INFO revSearch: check box Name needs to 323, shows to 335 (margins 4)
+INFO revSearch: check box Field Text needs to 420, shows to 428 (margins 4)
+INFO revSearch: check box Button Contents needs to 432, shows to 438 (margins 4)
+INFO revSearch: check box Script needs to 323, shows to 335 (margins 4)
+INFO revSearch: check box Custom Properties needs to 334, shows to 342 (margins 4)
+INFO revSearch: check box All Other Object Properties needs to 416, shows to 421 (margins 4)
+INFO revSearch: check box Obey dontSearch properties needs to 213, shows to 240 (margins 4)
+INFO revSearch: check box Search Marked Cards Only needs to 275, shows to 314 (margins 4)
+INFO revSearch: option menu Marked or Unmarked needs 88 wide, is 97
+INFO revSearch: check box Case sensitive searching needs to 130, shows to 138 (margins 4)
+INFO revSearch: check box Term is a regular expression needs to 138, shows to 147 (margins 4)
+INFO revSearch: field replace label (Replace with:) has its words from 140 to 222, is from 128 to 230
+INFO revSearch: field Label (Stack) has its words from 10 to 45, is from 2 to 52
+INFO revSearch: field field id 1348 (Find) has its words from 14 to 40, is from 6 to 50
+INFO revSearch: field field id 1349 (In) has its words from 14 to 25, is from 6 to 50
+INFO search: Custom was false, clicked true, clicked again false
+STEP search ok
+INFO 21-replicate stack revReplicate rect 264,197,657,464 effective 264,178,657,464 title "Replicate"
+SHOT 21-replicate.png 264,178,657,464
+INFO revReplicate: the label "Replicate" is 255 of 255 from the 255 behind it
+INFO revReplicate: the label "times." is 255 of 255 from the 255 behind it
+INFO revReplicate: the label "Offset by:  h:" is 255 of 255 from the 255 behind it
+INFO revReplicate: the label "v:" is 255 of 255 from the 255 behind it
+INFO revReplicate: the label "v:" is 255 of 255 from the 255 behind it
+INFO revReplicate: the label "Rotate" is 255 of 255 from the 255 behind it
+INFO revReplicate: the label "Scale by:  h:" is 255 of 255 from the 255 behind it
+INFO revReplicate: the label "pixels" is 255 of 255 from the 255 behind it
+INFO revReplicate: the label "pixels" is 255 of 255 from the 255 behind it
+INFO replicate: 9 labels measured
+STEP replicate ok
+INFO 22-object-library stack revImageLibrary rect 108,186,708,690 effective 108,158,708,690 title "Library"
+SHOT 22-object-library.png 108,158,708,690
+STEP object-library ok
+STEP resize-together ok
+INFO 23-navigator stack Card Navigator rect 125,692,891,756 effective 125,673,891,756 title "Card Navigator"
+SHOT 23-navigator.png 125,673,891,756
+INFO navigator: Show All opened green,1798273976499,green | blue,1798273976703,blue | yellow,1798273976901,yellow | red,1798273977076,red
+STEP navigator ok
+INFO 24-about stack revAbout rect 640,270,1280,770 effective 640,242,1280,770 title "About OXT-Beyond Experimental"
+SHOT 24-about.png 640,242,1280,770
+INFO 24-about-redrawn: 24 controls, were 24
+INFO 24-about-redrawn stack revAbout rect 640,270,1280,770 effective 640,242,1280,770 title "About OXT-Beyond Experimental"
+SHOT 24-about-redrawn.png 640,242,1280,770
+STEP about ok
+INFO Help > Dictionary Online opens https://sethmorrowsoftware.github.io/OpenXTalk-Beyond/dictionary/
+STEP dictionary-online ok
+INFO 24b-release-notes stack revReleaseNotes rect 500,200,1420,840 effective 500,172,1420,840 title "Release Notes"
+SHOT 24b-release-notes.png 500,172,1420,840
+INFO Release Notes's selected index line (1): brightest 226,232,240 on the hilite 72,49,139 (contrast 8.16)
+INFO Release Notes's selected index line (1): text in rows 9 to 19 of 28, its middle 0.5 below the middle of the line's 28
+INFO Release Notes: the last line of 78 at the end of the scroll: 555 to 583 in the index's 122 to 586, scroll 1723
+INFO 24b-release-notes-search stack revReleaseNotes rect 500,200,1420,840 effective 500,172,1420,840 title "Release Notes"
+SHOT 24b-release-notes-search.png 500,172,1420,840
+INFO 24b-release-notes-redrawn: 32 controls, were 32
+INFO 24b-release-notes-redrawn stack revReleaseNotes rect 500,200,1420,840 effective 500,172,1420,840 title "Release Notes"
+SHOT 24b-release-notes-redrawn.png 500,172,1420,840
+STEP release-notes ok
+INFO 24a-home stack revHub rect 320,116,1600,916 effective 320,88,1600,916 title "OXT-Beyond Home"
+SHOT 24a-home.png 320,88,1600,916
+INFO 24a-home-resized stack revHub rect 320,116,1520,876 effective 320,88,1520,876 title "OXT-Beyond Home"
+SHOT 24a-home-resized.png 320,88,1520,876
+INFO 24a-home-redrawn: 164 controls, were 164
+INFO 24a-home-redrawn stack revHub rect 320,116,1520,876 effective 320,88,1520,876 title "OXT-Beyond Home"
+SHOT 24a-home-redrawn.png 320,88,1520,876
+STEP home ok
+INFO 24b-home-accent-default stack revHub rect 320,116,1600,916 effective 320,88,1600,916 title "OXT-Beyond Home"
+SHOT 24b-home-accent-default.png 320,88,1600,916
+INFO 24b-preferences-accent stack revPreferencesGUI rect 610,290,1310,790 effective 610,262,1310,790 title "Preferences"
+SHOT 24b-preferences-accent.png 610,262,1310,790
+INFO 24b-home-accent-teal stack revHub rect 320,116,1600,916 effective 320,88,1600,916 title "OXT-Beyond Home"
+SHOT 24b-home-accent-teal.png 320,88,1600,916
+INFO look accent: Home's purple points by default 2392, in Teal 61, by default again 2381
+STEP look-accent ok
+INFO 24c-kit-dialog stack revKitDialog rect 660,255,1260,766 effective 660,227,1260,766 title "OXT-Beyond Updates"
+SHOT 24c-kit-dialog.png 660,227,1260,766
+STEP kit-dialog ok
+INFO 24c2-share-stack stack revShareStack rect 640,177,1280,843 effective 640,149,1280,843 title "Share Stack"
+SHOT 24c2-share-stack.png 640,149,1280,843
+INFO share-stack: too soon: Your name is missing.
+INFO 24c3-share-stack-filled stack revShareStack rect 640,177,1280,843 effective 640,149,1280,843 title "Share Stack"
+SHOT 24c3-share-stack-filled.png 640,149,1280,843
+INFO 24c4-share-stack-packed stack revKitDialog rect 660,269,1260,752 effective 660,241,1260,752 title "Share Stack"
+SHOT 24c4-share-stack-packed.png 660,241,1260,752
+INFO share-stack: package /private/var/folders/kl/lhh6k5f533nfshpqxfwsbm7r0000gn/T/TemporaryItems/oxt_tour_share_1798274009601/tour-beat-box-1.0.zip
+INFO share-stack: listing { |   "title": "Tour Beat Box", |   "author": "A. Tourist", |   "description": "A drum machine with sixteen steps. Click the squares to lay down a beat.", |   "licence": "GPL-3.0-only", |   "main": "Tour Beat Box.oxtstack", |   "screenshot": "screenshot.png", |   "tags": ["music", "sound"] | } | 
+STEP share-stack ok
+INFO deploy-to-server: opened from /Users/runner/work/_temp/oxt-test/OXT-Beyond Experimental.app/Contents/Tools/Toolset/remote-kit/ide/remote-deploy.livecodescript in mode 3
+INFO 24c5-deploy-to-server stack BeyondRemoteDeploy rect 650,280,1270,800 effective 650,252,1270,800 title "Beyond Remote: Deploy to Server"
+SHOT 24c5-deploy-to-server.png 650,252,1270,800
+INFO deploy-to-server: Read the script, clicked with no script: There is no application script at .
+INFO deploy-to-server: Try it here... opened the Try Out window in mode 3
+INFO deploy-to-server: neither window is listed among the user's stacks
+STEP deploy-to-server ok
+INFO community-stacks: SodiumXT loaded true, installed true
+INFO community-stacks: unsigned: The gallery's list is not signed yet, so this window cannot be sure it is the gallery's and does not show it. |  | Nothing is wrong on your side. The gallery signs its list so that this window can tell the real list from a copy somebody changed, and the list at its address has no signature yet. |  | Every stack of the gallery can still be played in your browser: press Open the Gallery.
+INFO community-stacks: sideTitle needs 151 of 190 pixels at size 18
+INFO community-stacks: sideSub needs 189 of 190 pixels at size 11
+INFO 24c5-community-stacks-unsigned stack revCommunityStacks rect 500,200,1420,840 effective 500,172,1420,840 title "Community Stacks"
+SHOT 24c5-community-stacks-unsigned.png 500,172,1420,840
+INFO Community Stacks's selected index line (1): text in rows 9 to 18 of 30, its middle -1 below the middle of the line's 30
+INFO 24c6-community-stacks stack revCommunityStacks rect 500,200,1420,840 effective 500,172,1420,840 title "Community Stacks"
+SHOT 24c6-community-stacks.png 500,172,1420,840
+INFO 24c7-community-stacks-search stack revCommunityStacks rect 500,200,1420,840 effective 500,172,1420,840 title "Community Stacks"
+SHOT 24c7-community-stacks-search.png 500,172,1420,840
+INFO 24c8-community-stacks-ask stack revKitDialog rect 660,307,1260,714 effective 660,279,1260,714 title "Community Stacks"
+SHOT 24c8-community-stacks-ask.png 660,279,1260,714
+INFO 24c9-community-stacks-copy stack revKitDialog rect 660,259,1260,761 effective 660,231,1260,761 title "Community Stacks"
+SHOT 24c9-community-stacks-copy.png 660,231,1260,761
+INFO community-stacks: copy /private/var/folders/kl/lhh6k5f533nfshpqxfwsbm7r0000gn/T/TemporaryItems/oxt_tour_community_1798274018366/copies/tour-weather-1.0/Tour Weather.oxtstack, opened, nothing ran
+INFO community-stacks: the last line of 24 at the end of the scroll: 553 to 583 in the index's 160 to 586, scroll 297
+INFO community-stacks: the last line of 24 with the last stack in front: 553 to 583 in the index's 160 to 586, scroll 297
+INFO Community Stacks's selected index line (24): text in rows 9 to 18 of 30, its middle -1 below the middle of the line's 30
+INFO community-stacks: the last line of a long page at the end of the scroll: 538 to 559 in the page's 110 to 562, scroll 1084, margins 4, 10
+INFO 24c10-community-stacks-long stack revCommunityStacks rect 500,200,1420,840 effective 500,172,1420,840 title "Community Stacks"
+SHOT 24c10-community-stacks-long.png 500,172,1420,840
+INFO community-stacks: changed list: The gallery's list does not match its signature, so it is not shown. |  | Every stack of the gallery can still be played in your browser: press Open the Gallery.
+STEP community-stacks ok
+INFO community-libraries: unsigned: The gallery's list of libraries is not signed yet, so this window cannot be sure it is the gallery's and does not show it. |  | Nothing is wrong on your side. The gallery signs its list so that this window can tell the real list from a copy somebody changed, and the list at its address has no signature yet. |  | Every library of the gallery can still be read on its site: press Open the Gallery.
+INFO community-stacks: modeStacks_label needs 44 of 48 pixels at size 14
+INFO community-stacks: modeLibraries_label needs 56 of 60 pixels at size 14
+INFO Community Stacks's selected index line (1): text in rows 9 to 18 of 30, its middle -1 below the middle of the line's 30
+INFO 24c11-community-libraries stack revCommunityStacks rect 500,200,1420,840 effective 500,172,1420,840 title "Community Stacks"
+SHOT 24c11-community-libraries.png 500,172,1420,840
+INFO 24c12-community-libraries-ask stack revKitDialog rect 660,288,1260,733 effective 660,260,1260,733 title "Community Stacks"
+SHOT 24c12-community-libraries-ask.png 660,260,1260,733
+INFO 24c13-community-libraries-installed stack revKitDialog rect 660,354,1260,666 effective 660,326,1260,666 title "Community Stacks"
+SHOT 24c13-community-libraries-installed.png 660,326,1260,666
+INFO community-libraries: installed, tourTweenPing() is pong
+STEP community-libraries ok
+INFO components: the tour installs linux-arm64 (Linux (ARM 64-bit))
+INFO components: runtimes windows-x86-64	program | windows-x86-32	program | linux-x86-64	program | linux-x86-32	program | linux-arm64	missing | android	program | web	program
+INFO components: page Not added yet. Standalones for Linux (ARM 64-bit) are built on this runtime: once it is added, the Standalone Application Settings offer Linux (ARM 64-bit). |  | What it is | The engine that OXT-Beyond Experimental builds standalones for Linux (ARM 64-bit) on: the folder Runtime/Linux/arm64. |  | Where it comes from | Install downloads it from this version's release (341 bytes), checks it against the size and SHA-256 the release lists, and only then installs it. | Install from File... installs one downloaded before from the release.
+INFO 24c13-components stack revComponents rect 510,220,1410,820 effective 510,192,1410,820 title "Components"
+SHOT 24c13-components.png 510,192,1410,820
+INFO components: installed into /Users/runner/Documents/OXT-Beyond Experimental/Runtime/0.2.10-experimental.1, now added
+INFO 24c14-components-installed stack revComponents rect 510,220,1410,820 effective 510,192,1410,820 title "Components"
+SHOT 24c14-components-installed.png 510,192,1410,820
+INFO components: ticked linux-arm64; 1 selected  ·  341 bytes
+INFO 24c16-components-selected stack revComponents rect 510,220,1410,820 effective 510,192,1410,820 title "Components"
+SHOT 24c16-components-selected.png 510,192,1410,820
+INFO components: Install Selected; Installed Linux (ARM 64-bit).
+INFO 24c17-components-installed-selected stack revComponents rect 510,220,1410,820 effective 510,192,1410,820 title "Components"
+SHOT 24c17-components-installed-selected.png 510,192,1410,820
+INFO components: Install All; Installed Linux (ARM 64-bit) | Installed and ready: Linux (ARM 64-bit). |  | The stack's scripts can call it now.
+INFO 24c18-components-install-all stack revComponentsProgress rect 700,354,1220,622 effective 700,326,1220,622 title "Install All"
+SHOT 24c18-components-install-all.png 700,326,1220,622
+INFO components: extensions The xTalk Suite's extensions are part of this install. There is nothing to add.
+INFO 24c15-components-extensions stack revComponents rect 510,220,1410,820 effective 510,192,1410,820 title "Components"
+SHOT 24c15-components-extensions.png 510,192,1410,820
+INFO components: this install lists no extensions to add; the tour's release lists 40
+INFO components: a tick leaves the list at 819; the next one in front scrolls it to 0
+STEP components ok
+INFO 24d-learn stack revHub rect 320,116,1600,916 effective 320,88,1600,916 title "OXT-Beyond Home"
+SHOT 24d-learn.png 320,88,1600,916
+INFO the How-to's selected index line (1): brightest 226,232,240 on the hilite 72,49,139 (contrast 8.16)
+INFO the How-to's banner: no sparkle on its words
+INFO Learn's Academy button: "New to coding? Try the Academy" rect 701,188,970,226
+INFO 24d-learn-redrawn: 462 controls, were 462
+INFO 24d-learn-redrawn stack revHub rect 320,116,1600,916 effective 320,88,1600,916 title "OXT-Beyond Home"
+SHOT 24d-learn-redrawn.png 320,88,1600,916
+STEP learn ok
+INFO 24f-example stack Animate a Letter rect 120,99,1144,739 effective 120,71,1144,739 title "Animate a Letter"
+SHOT 24f-example.png 120,71,1144,739
+INFO the example's page 241,245,249 ()
+INFO 24f-example-program stack Animate a Letter rect 120,99,1144,739 effective 120,71,1144,739 title "Animate a Letter"
+SHOT 24f-example-program.png 120,71,1144,739
+STEP example ok
+INFO 24e-academy stack revHub rect 320,116,1600,916 effective 320,88,1600,916 title "OXT-Beyond Home"
+SHOT 24e-academy.png 320,88,1600,916
+INFO the Academy's selected index line (1): brightest 226,232,240 on the hilite 72,49,139 (contrast 8.16)
+INFO the Academy's banner: no sparkle on its words
+INFO the Academy's courses: 4
+INFO the Academy's output: "Ran in 1 ms" | Hello, world!
+INFO 24e-academy-lesson stack revHub rect 320,116,1600,916 effective 320,88,1600,916 title "OXT-Beyond Home"
+SHOT 24e-academy-lesson.png 320,88,1600,916
+INFO 24e-academy-redrawn: 246 controls, were 246
+INFO 24e-academy-redrawn stack revHub rect 320,116,1600,916 effective 320,88,1600,916 title "OXT-Beyond Home"
+SHOT 24e-academy-redrawn.png 320,88,1600,916
+INFO academy-text: the text size is 100
+INFO academy-text: p_t1 size 15 lockText true traversalOn true
+INFO academy-text: a drag selected " program is a list of in" in field id 4104 of group id 4102 of group id 4014 of card id 1002 of stack "/Users/runner/work/_temp/oxt-test/OXT-Beyond Experimental.app/Contents/Tools/Toolset/palettes/home/revhub.livecodescript"
+INFO academy-text: after the right arrow the lesson is "Hello, xTalk"
+INFO academy-text: text bigger: 115 size 17 kept 115
+INFO academy-text: after a click on A+: 130 size 20
+INFO 24e-academy-text-larger stack revHub rect 320,116,1600,916 effective 320,88,1600,916 title "OXT-Beyond Home"
+SHOT 24e-academy-text-larger.png 320,88,1600,916
+INFO academy-text: after Ctrl+0: 100 size 15 kept 100
+STEP academy ok
+INFO home-ways-in: help|Welcome to OXT-Beyond|home| -> home
+INFO home-ways-in: help|xTalk Academy|academy| -> academy
+INFO home-ways-in: help|How-to|howto| -> howto
+INFO home-ways-in: help|Guides|guides| -> guides
+INFO home-ways-in: help|Examples|examples| -> examples
+INFO home-ways-in: help|Lessons|howto| -> howto
+INFO home-ways-in: help|Demos|examples| -> examples
+INFO home-ways-in: toolbar|Tutorials|academy| -> academy
+INFO home-ways-in: toolbar|Sample Stacks|examples| -> examples
+INFO home-ways-in: menubar|mbOpenHome|home| -> home
+INFO home-ways-in: menubar|mbOpenAcademy|academy| -> academy
+INFO home-ways-in: menubar|mbOpenNewGuides|howto| -> howto
+INFO home-ways-in: menubar|mbOpenAllGuides|guides| -> guides
+INFO home-ways-in still running after 20 s; open stacks: revErrorDisplay | OXT Tour Sample | revInspector | revTools | revMenuBar | oxt_ui_tour
+SHOT zz-home-ways-in-1.png 0,0,1920,1080
+INFO home-ways-in: menubar|mbOpenDemos|examples| -> examples
+INFO home-ways-in: stack|revLearnShow guides|guides| -> guides
+INFO home-ways-in: stack|revLearnShow examples|examples| -> examples
+INFO home-ways-in: stack|revAcademyShow|academy| -> academy
+INFO home-ways-in: palette|welcome|home| -> home
+INFO home-ways-in: palette|start center|home| -> home
+INFO home-ways-in: ide|revIDEOpenHome academy|academy| -> academy
+INFO home-ways-in: web|revWebIDEShowHome|home| -> home
+INFO home-ways-in: closed and opened again by Learn -> guides
+INFO home-ways-in: closed and opened again by Learn -> academy
+INFO home-ways-in still running after 40 s; open stacks: revHub | revErrorDisplay | OXT Tour Sample | revInspector | revTools | revMenuBar | oxt_ui_tour
+SHOT zz-home-ways-in-2.png 0,0,1920,1080
+STEP home-ways-in ok
+INFO home-places: home 164 controls
+INFO 24g-hub-home stack revHub rect 320,116,1600,916 effective 320,88,1600,916 title "OXT-Beyond Home"
+SHOT 24g-hub-home.png 320,88,1600,916
+INFO home-places: academy 433 controls
+INFO 24g-hub-academy stack revHub rect 320,116,1600,916 effective 320,88,1600,916 title "OXT-Beyond Home"
+SHOT 24g-hub-academy.png 320,88,1600,916
+INFO home-places: howto 462 controls
+INFO 24g-hub-howto stack revHub rect 320,116,1600,916 effective 320,88,1600,916 title "OXT-Beyond Home"
+SHOT 24g-hub-howto.png 320,88,1600,916
+INFO home-places: guides 336 controls
+INFO 24g-hub-guides stack revHub rect 320,116,1600,916 effective 320,88,1600,916 title "OXT-Beyond Home"
+SHOT 24g-hub-guides.png 320,88,1600,916
+INFO home-places: examples 920 controls
+INFO 24g-hub-examples stack revHub rect 320,116,1600,916 effective 320,88,1600,916 title "OXT-Beyond Home"
+SHOT 24g-hub-examples.png 320,88,1600,916
+INFO home-places still running after 20 s; open stacks: revHub | revErrorDisplay | OXT Tour Sample | revInspector | revTools | revMenuBar | oxt_ui_tour
+SHOT zz-home-places-1.png 0,0,1920,1080
+INFO home-places still running after 40 s; open stacks: revHub | revErrorDisplay | OXT Tour Sample | revInspector | revTools | revMenuBar | oxt_ui_tour
+SHOT zz-home-places-2.png 0,0,1920,1080
+INFO 24g-hub-home-redrawn: 164 controls, were 164
+INFO 24g-hub-home-redrawn stack revHub rect 320,116,1600,916 effective 320,88,1600,916 title "OXT-Beyond Home"
+SHOT 24g-hub-home-redrawn.png 320,88,1600,916
+INFO 24g-hub-academy-redrawn: 433 controls, were 433
+INFO 24g-hub-academy-redrawn stack revHub rect 320,116,1600,916 effective 320,88,1600,916 title "OXT-Beyond Home"
+SHOT 24g-hub-academy-redrawn.png 320,88,1600,916
+INFO 24g-hub-howto-redrawn: 462 controls, were 462
+INFO 24g-hub-howto-redrawn stack revHub rect 320,116,1600,916 effective 320,88,1600,916 title "OXT-Beyond Home"
+SHOT 24g-hub-howto-redrawn.png 320,88,1600,916
+INFO 24g-hub-guides-redrawn: 336 controls, were 336
+INFO 24g-hub-guides-redrawn stack revHub rect 320,116,1600,916 effective 320,88,1600,916 title "OXT-Beyond Home"
+SHOT 24g-hub-guides-redrawn.png 320,88,1600,916
+INFO home-places still running after 60 s; open stacks: revHub | revErrorDisplay | OXT Tour Sample | revInspector | revTools | revMenuBar | oxt_ui_tour
+SHOT zz-home-places-3.png 0,0,1920,1080
+INFO 24g-hub-examples-redrawn: 920 controls, were 920
+INFO 24g-hub-examples-redrawn stack revHub rect 320,116,1600,916 effective 320,88,1600,916 title "OXT-Beyond Home"
+SHOT 24g-hub-examples-redrawn.png 320,88,1600,916
+INFO home-places: smallest 1024x640
+INFO 24g-hub-home-smallest stack revHub rect 320,116,1344,756 effective 320,88,1344,756 title "OXT-Beyond Home"
+SHOT 24g-hub-home-smallest.png 320,88,1344,756
+INFO Home at academy's selected index line (1): text in rows 6 to 15 of 24, its middle -1 below the middle of the line's 24
+INFO Home at academy: the last line of 41 at the end of the scroll: 497 to 521 in the index's 404 to 524, scroll 867
+INFO 24g-hub-academy-smallest stack revHub rect 320,116,1344,756 effective 320,88,1344,756 title "OXT-Beyond Home"
+SHOT 24g-hub-academy-smallest.png 320,88,1344,756
+INFO Home at howto's selected index line (1): text in rows 7 to 16 of 26, its middle -1 below the middle of the line's 26
+INFO Home at howto: the last line of 76 at the end of the scroll: 495 to 521 in the index's 308 to 524, scroll 1763
+INFO Home at guides's selected index line (1): text in rows 7 to 16 of 26, its middle -1 below the middle of the line's 26
+INFO Home at guides: the last line of 249 at the end of the scroll: 495 to 521 in the index's 308 to 524, scroll 6261
+INFO Home at examples's selected index line (2): text in rows 7 to 17 of 26, its middle -0.5 below the middle of the line's 26
+INFO Home at examples: the last line of 53 at the end of the scroll: 495 to 521 in the index's 308 to 524, scroll 1165
+INFO home-places still running after 80 s; open stacks: revTools | revErrorDisplay | OXT Tour Sample | revInspector | revMenuBar | oxt_ui_tour
+SHOT zz-home-places-4.png 0,0,1920,1080
+STEP home-places ok
+INFO revXTalkAssistantSettings: field uiMarkGlyph (✦) needs 16 high, is 22
+INFO revXTalkAssistantSettings: field uiTitle (xTalk Assistant Settings) has its words from 52 to 228, is from 46 to 640
+INFO revXTalkAssistantSettings: field Section1 (1  Provider and key) needs 15 high, is 21
+INFO revXTalkAssistantSettings: field Label Provider (Provider) has its words from 104 to 148, is from 16 to 158
+INFO revXTalkAssistantSettings: field Label API key (API key) has its words from 109 to 148, is from 16 to 158
+INFO revXTalkAssistantSettings: field Key Note (Paste your Anthropic API key here. It is kept in memory until you quit OXT-Beyond, and never saved.) needs 22 high, is 31
+INFO revXTalkAssistantSettings: field Label Base URL (Base URL) has its words from 97 to 148, is from 16 to 158
+INFO revXTalkAssistantSettings: field Base URL Note (Empty means https://api.anthropic.com. Local switches to a model on this computer, and Services to another online service.) needs 22 high, is 31
+INFO revXTalkAssistantSettings: field Section2 (2  Model) needs 15 high, is 21
+INFO revXTalkAssistantSettings: field Label Model (Model) has its words from 115 to 148, is from 16 to 158
+INFO revXTalkAssistantSettings: field Label Context length (Context length) has its words from 70 to 148, is from 16 to 158
+INFO revXTalkAssistantSettings: field Context Length Note (tokens of context, for a model in LM Studio (empty: as LM Studio loads it)) has its words from 255 to 611, is from 256 to 624
+INFO revXTalkAssistantSettings: field Section3 (3  Answers) needs 15 high, is 21
+INFO revXTalkAssistantSettings: field Label Longest answer (Longest answer) has its words from 65 to 148, is from 16 to 158
+INFO revXTalkAssistantSettings: field Max Tokens Note (tokens (empty: 16000 for Anthropic; OpenAI's model decides)) has its words from 255 to 554, is from 256 to 624
+INFO revXTalkAssistantSettings: field Label Fix rounds (Fix rounds) has its words from 93 to 148, is from 16 to 158
+INFO revXTalkAssistantSettings: field Fix Rounds Note (0 to 10: tries to correct code that does not compile) has its words from 255 to 501, is from 256 to 624
+INFO revXTalkAssistantSettings: field Label Wait for an answer (Wait for an answer) has its words from 50 to 148, is from 16 to 158
+INFO revXTalkAssistantSettings: field Timeout Note (seconds (10 to 3600; empty: 600, more for a long answer)) has its words from 255 to 537, is from 256 to 624
+INFO revXTalkAssistantSettings: field Section4 (4  What the model may do) needs 15 high, is 21
+INFO 24f-xtalk-assistant-settings stack revXTalkAssistantSettings rect 640,220,1280,860 effective 640,192,1280,860 title "xTalk Assistant Settings"
+SHOT 24f-xtalk-assistant-settings.png 640,192,1280,860
+INFO xTalk Assistant status: Anthropic · no API key yet (More > Settings...) · claude-opus-5-5
+INFO 24f-xtalk-assistant stack revXTalkAssistant rect 680,220,1240,860 effective 680,201,1240,860 title "xTalk Assistant"
+SHOT 24f-xtalk-assistant.png 680,201,1240,860
+INFO revXTalkAssistantMemory: field uiMarkGlyph (✦) needs 16 high, is 22
+INFO revXTalkAssistantMemory: field uiTitle (xTalk Assistant Memory) has its words from 52 to 227, is from 46 to 480
+INFO revXTalkAssistantMemory: field Status (The notes go to the provider with every question. Notes that look like a key or a password are refused.) needs 26 high, is 30
+INFO revXTalkAssistantMemory: field Section1 (1  About you) needs 15 high, is 21
+INFO revXTalkAssistantMemory: field YouLabel (For every stack: one note per line.) needs 11 high, is 17
+INFO revXTalkAssistantMemory: field Section2 (2  About this stack) needs 15 high, is 21
+INFO revXTalkAssistantMemory: field StackLabel (The stack "OXT Tour Sample", kept with its file's path (never in the stack): one note per line.) needs 24 high, is 28
+INFO revXTalkAssistantMemory: field uiFooter (Kept in "xTalk Assistant Memory.txt", in the preferences folder.) needs 12 high, is 18
+INFO 24f-xtalk-assistant-memory stack revXTalkAssistantMemory rect 220,76,700,585 effective 220,48,700,585 title "xTalk Assistant Memory"
+SHOT 24f-xtalk-assistant-memory.png 220,48,700,585
+STEP xtalk-assistant ok
+INFO xTalk Chat: online false; relays ""
+INFO 24g-xtalk-chat stack revXTalkChat rect 400,116,1520,836 effective 400,88,1520,836 title "xTalk Chat"
+SHOT 24g-xtalk-chat.png 400,88,1520,836
+INFO 24g-xtalk-chat-redrawn: 191 controls, were 191
+INFO 24g-xtalk-chat-redrawn stack revXTalkChat rect 400,116,1520,836 effective 400,88,1520,836 title "xTalk Chat"
+SHOT 24g-xtalk-chat-redrawn.png 400,88,1520,836
+STEP xtalk-chat ok
+INFO 25-answer stack Answer Dialog rect 760,216,1160,316 effective 760,188,1160,316 title " "
+SHOT 25-answer.png 760,188,1160,316
+INFO closing Answer Dialog
+STEP answer ok
+INFO 26-ask stack Ask Dialog rect 735,216,1185,329 effective 735,188,1185,329 title " "
+SHOT 26-ask.png 735,188,1185,329
+INFO closing Ask Dialog
+STEP ask ok
+INFO icon-chooser: the words of the Image library menu (Standard Icons) differ from its box by 255
+INFO 27-icon-chooser stack revIconChooser rect 454,408,914,737 effective 454,389,914,737 title "Image Chooser"
+SHOT 27-icon-chooser.png 454,389,914,737
+STEP icon-chooser ok
+INFO appearance-message: 0 failed
+STEP appearance-message ok
+INFO system-switch still running after 20 s; open stacks: revMenuBar | oxt_system_colors | revErrorDisplay | revTools | OXT Tour Sample | revInspector | oxt_ui_tour
+SHOT zz-system-switch-1.png 0,0,1920,1080
+INFO system-switch to dark: systemAppearanceChanged with "dark", the systemAppearance now dark
+INFO system-switch to dark: a card's effective backgroundColor 37,37,37, foregroundColor 255,255,255, on the screen 37,37,37
+INFO widget-appearance: after the switch to dark a segmented control the IDE made: the systemAppearance dark, the card 37,37,37, the screen 64,64,64, wanted 64,64,64
+INFO system-switch to light: systemAppearanceChanged with "light", the systemAppearance now light
+INFO system-switch to light: a card's effective backgroundColor 255,255,255, foregroundColor 0,0,0, on the screen 255,255,255
+INFO widget-appearance: after the switch to light a segmented control the IDE made: the systemAppearance light, the card 255,255,255, the screen 244,244,244, wanted 244,244,244
+STEP system-switch ok
+INFO minimize-restore: hidden and shown again: revTools | revPropertyInspector 1 | OXT Tour Sample
+INFO minimize-restore: a menu item brought the IDE back
+STEP minimize-restore ok
+INFO code-font: as the IDE starts: ten i and ten M in Source Code Pro 78,78, bold 78,78; in the fallback face 29,109
+INFO 98-code-font stack OXT Tour Code Font rect 240,160,640,280 effective 240,132,640,280 title ""
+INFO 98-code-font: the screen was locked
+SHOT 98-code-font.png 240,132,640,280
+INFO code-font: plain Source Code Pro's ink with all fourteen faces loaded 504264, with only the four 504264
+INFO code-font: bold Source Code Pro's ink with all fourteen faces loaded 663804, with only the four 663804
+INFO code-font: round 1, loaded Kenney Future Narrow Regular and GLYPHICONS Halflings Regular
+INFO code-font: round 2, loaded Kenney Future Narrow Regular and GLYPHICONS Halflings Regular
+INFO code-font: round 3, loaded Kenney Future Narrow Regular and GLYPHICONS Halflings Regular
+INFO code-font: after the font files were loaded and unloaded three times: ten i and ten M in Source Code Pro 78,78, bold 78,78; in the fallback face 29,109
+STEP code-font ok
+INFO ide-stacks 200 of the IDE's stacks in memory, 0 listed as the user's
+STEP ide-stacks ok
+SHOT 99-screen-end.png 0,0,1920,1080
+STEP screen-end ok
+INFO background-default: the default button's face with the IDE in front 18,132,255
+INFO background-default: launched the tour's app with no window (/private/var/folders/kl/lhh6k5f533nfshpqxfwsbm7r0000gn/T/TemporaryItems/OXTTourInactive.app)
+INFO background-default: the IDE is in the background after 1000 ms (the face 255,255,255)
+INFO 99b-background-default stack OXT Tour Background rect 240,160,480,280 effective 240,132,480,280 title ""
+SHOT 99b-background-default.png 240,132,480,280
+INFO background-default: on the screen at the stack's mark 255,122,3 (3 from the mark's 255,122,0)
+INFO background-default: the card on the screen 255,255,255
+INFO background-default: a default button 21 points high: the face 255,255,255, the label's colour farthest from it 765 apart; an ordinary button: the face 255,255,255, 765 apart (in its snapshot 255,255,255 at alpha 255; on the screen 255,255,255)
+INFO background-default: a default button 26 points high: the face 255,255,255, the label's colour farthest from it 765 apart; an ordinary button: the face 255,255,255, 765 apart (in its snapshot 255,255,255 at alpha 255; on the screen 255,255,255)
+STEP background-default ok
+INFO openStacks at the end OXT Tour Sample | revMenuBar | revErrorDisplay | revTools | revInspector | oxt_ui_tour
+DONE
