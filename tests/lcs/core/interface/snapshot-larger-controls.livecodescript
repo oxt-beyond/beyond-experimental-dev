@@ -64,11 +64,13 @@ end _Bright
 
 -- The size of what is drawn in the place pPlace of the card ("width,height"
 -- in points, "0,0" when nothing is): the box round the pixels that are of
--- another brightness than most, in a snapshot pTimes as large as the place
+-- another brightness than most, in a snapshot pTimes as large as the place on
+-- the screen, whose own pixels are smaller than a point on a scaled one
 private function _Drawn pPlace, pTimes
    local tData, tWidth, tHeight, tX, tY, tBright, tCount, tMost, tGround, tBox
-   put (item 3 of pPlace - item 1 of pPlace) * pTimes into tWidth
-   put (item 4 of pPlace - item 2 of pPlace) * pTimes into tHeight
+   multiply pTimes by the screenPixelScale
+   put round((item 3 of pPlace - item 1 of pPlace) * pTimes) into tWidth
+   put round((item 4 of pPlace - item 2 of pPlace) * pTimes) into tHeight
    import snapshot from rect pPlace of this card at size tWidth, tHeight
    put the imageData of the last image into tData
    delete the last image

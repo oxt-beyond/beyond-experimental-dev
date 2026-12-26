@@ -20,7 +20,8 @@ dark appearance as in the light one, that the screen stays as it was, and that
 Windows' check marks and arrows are as large on the page as on the screen.
 
   python tools/ci/print_appearance_check.py (--install DIR | --package FILE)
-      [--platform P] [--out DIR] [--log FILE] [--timeout SECONDS]
+      [--platform P] [--scale PERCENT] [--out DIR] [--log FILE]
+      [--timeout SECONDS]
 
 The layout's standalone runtime is copied to a folder of its own
 (media_check.stage_runtime), with the library that writes PDFs beside the
@@ -45,9 +46,18 @@ printer is there, and a Mac's print job). Then:
      but for the time the PDF was made and its ID;
   5. on Windows, what the theme has a picture of (a check box, a radio
      button, the arrows of menus and scrollbars, a slider's knob) is as large
-     on the page as in the snapshot. It is measured in the light appearance,
-     on the page that revpdfprinter wrote, whose pictures can be read; the
-     engine draws them in the same way for the other.
+     on the page as on the screen, which a second snapshot shows in the
+     screen's pixels. It is measured in the light appearance, on the page
+     that revpdfprinter wrote, whose pictures can be read; the engine draws
+     them in the same way for the other;
+  6. and on the screen the arrows of menus are Windows' own, and not such as
+     were made larger or smaller for their place: they are the same in a
+     third snapshot, a fifth larger, for which that is not done yet.
+
+With --scale, on Windows, the main screen is set to that scale for the time
+(windows_screen.py), and the engine draws in its pixels, as the IDE does and a
+standalone built with the Hi-DPI setting. Windows has other pictures there,
+and enlarges some of them for a page by itself.
 
 Up to OXT-Beyond 0.2.10 a card printed on a dark Windows computer came out
 as the screen shows it, a page of 32,32,32 with white words. On a dark Mac
@@ -62,7 +72,8 @@ engine/src/printer.cpp).
 The theme's pictures were a quarter of their size on a page, a check box 3
 points instead of 13: a page is drawn at four times the card's size, and
 Windows leaves them as small as on the screen (MCThemeDraw,
-engine/src/w32theme.cpp, whose code for this came from LiveCode).
+engine/src/w32theme.cpp, whose code for this came from LiveCode). At 125
+percent and more that was so for the arrows alone.
 
 Windows and macOS only (elsewhere it reports that and exits 0: on Linux a
 dark desktop's colours are its GTK theme's, on a page too, as in LiveCode).
@@ -91,6 +102,7 @@ import lessons_check  # noqa: E402
 import media_check  # noqa: E402
 import standalone_check  # noqa: E402
 import ui_tour  # noqa: E402
+import windows_screen  # noqa: E402
 
 SCRIPT = os.path.join(HERE, 'print-appearance-check.livecodescript')
 APPEARANCES = ('dark', 'light')
@@ -121,6 +133,14 @@ INTO = (40, 40)
 # theirs there, or within NEAR points when they are small: the edges of a
 # picture that was made larger are soft
 INK, NEAR = 60, 1.5
+
+# How many times as large as on the screen the card is in the third snapshot
+# (print-appearance-check.livecodescript)
+LARGER = 1.2
+# What Windows draws in one size in every place, at every scale. (It enlarges a
+# check box, a radio button and a knob by itself at 125 percent and more, and
+# chooses a scrollbar's arrows by the size of their button.)
+ARROWS = ('an option menu\'s arrow', 'a combo box\'s arrow', 'a little arrow')
 
 SCREEN = re.compile(r'^SCREEN (before|after) (\S+) (\d+),(\d+),(\d+) (\d+),(\d+),(\d+)$')
 
@@ -326,13 +346,21 @@ def check_run(appearance, log, pdfs, pictures, check):
                   'no PDF' if pdf is None else 'a PDF of %d bytes with %d pieces of text' % (len(pdf), pieces)))
 
 
+def on_card(snapshot, times, place):
+    """The size in pixels of what is drawn in a place of the card (left, top,
+    right, bottom, in points) in a snapshot times as large as the card."""
+    return drawn(snapshot, tuple(round(v * times) for v in place)) if snapshot else (0, 0)
+
+
 def check_parts(log, pdf, snapshot, check):
     """On Windows, in the light appearance: what the theme has a picture of
-    is as large on the page as in the snapshot of the card."""
+    is as large on the page as in the snapshot of the card, which is one in
+    the screen's pixels."""
     places, on_page = parts(log), pictures_on_page(pdf) if pdf else []
+    scale = float(after_word(log, 'SCALE') or 1)
     wrong, said = [], []
     for name, (left, top, right, bottom) in places.items():
-        screen = drawn(snapshot, (left, top, right, bottom)) if snapshot else (0, 0)
+        screen = tuple(v / scale for v in on_card(snapshot, scale, (left, top, right, bottom)))
         # The last picture drawn over the place has all that is under it
         page = None
         for (x0, y0, x1, y1), picture in on_page:
@@ -342,7 +370,7 @@ def check_parts(log, pdf, snapshot, check):
                 size = drawn(picture, tuple(round(v * f) for v, f in zip(at, (across, down, across, down))))
                 page = (size[0] / across, size[1] / down)
         ok = page is not None and all(abs(a - b) <= max(NEAR, b / 4.0) for a, b in zip(page, screen))
-        text = '%s %dx%d points%s' % ((name,) + screen + (
+        text = '%s %.3gx%.3g points%s' % ((name,) + screen + (
             ', and no picture of it on the page' if page is None else '' if ok and screen == (0, 0)
             else ', on the page %.1fx%.1f' % page,))
         said.append(text)
@@ -352,6 +380,24 @@ def check_parts(log, pdf, snapshot, check):
     seen = [x for x in said if ' 0x0 points' not in x]
     check('the light appearance', 'check marks and arrows are as large on the page as on the screen',
           len(seen) >= 3 and not wrong, '; '.join(wrong or said) or 'the script did not say where they are')
+
+
+def check_screen(percent, log, snapshots, check):
+    """On Windows, in the light appearance: the engine draws in the pixels of
+    a screen of that scale, and shows Windows' own arrows on it. The
+    snapshots are the one in these pixels and the one a fifth larger."""
+    scale, places = after_word(log, 'SCALE'), parts(log)
+    check('the light appearance', 'the engine draws in the pixels of a screen of %d percent' % percent,
+          scale == '%g' % (percent / 100.0), 'the screenPixelScale is %s' % (scale or 'not logged'))
+    wrong, said = [], []
+    for name in ARROWS:
+        sizes = [on_card(x, float(scale or 1) * times, places.get(name, (0, 0, 0, 0)))
+                 for x, times in zip(snapshots, (1, LARGER))]
+        said.append('%s %dx%d and %dx%d' % ((name,) + sizes[0] + sizes[1]))
+        if sizes[0] != sizes[1] or 0 in sizes[0]:
+            wrong.append(said[-1])
+    check('the light appearance', 'the screen shows Windows\' own arrows', not wrong,
+          'in pixels, on it and in a snapshot a fifth larger: ' + '; '.join(wrong or said))
 
 
 def check_pages(way, dark, light, check):
@@ -410,10 +456,12 @@ def add_pdf_library(tools, p, engine):
 
 def run_engine(engine, folder, appearance, timeout):
     """Prints the card; (the log, the PDFs, the snapshots before and after
-    it, a problem or None)."""
+    it, those in the screen's pixels and a fifth larger, which only Windows
+    has, a problem or None)."""
     paths = {'OXT_PRINT_' + k: os.path.join(folder, '%s%s' % (appearance, e))
              for k, e in (('LOG', '.log'), ('LIBRARY', '-library.pdf'), ('SYSTEM', '-system.pdf'),
-                          ('BEFORE', '-before.png'), ('AFTER', '-after.png'))}
+                          ('BEFORE', '-before.png'), ('AFTER', '-after.png'), ('SCREEN', '-screen.png'),
+                          ('LARGER', '-larger.png'))}
     for path in paths.values():
         if os.path.exists(path):
             os.remove(path)
@@ -432,7 +480,8 @@ def run_engine(engine, folder, appearance, timeout):
     if problem is None and 'DONE' not in log:
         problem = 'the engine ended before the script did (exit code %s)' % proc.returncode
     return (log, {way: read_bytes(paths['OXT_PRINT_' + way.upper()]) for way in WAYS},
-            (read_picture(paths['OXT_PRINT_BEFORE']), read_picture(paths['OXT_PRINT_AFTER'])), problem)
+            (read_picture(paths['OXT_PRINT_BEFORE']), read_picture(paths['OXT_PRINT_AFTER'])),
+            (read_picture(paths['OXT_PRINT_SCREEN']), read_picture(paths['OXT_PRINT_LARGER'])), problem)
 
 
 def main(argv=None):
@@ -442,6 +491,8 @@ def main(argv=None):
     ap.add_argument('--package', metavar='FILE', help='a package to extract and check like --install')
     ap.add_argument('--platform', choices=list(package.PLATFORMS),
                     help='the layout (default: this machine\'s, %s)' % rlc.default_platform())
+    ap.add_argument('--scale', type=int, metavar='PERCENT', choices=windows_screen.SCALES,
+                    help='on Windows: with the screen at this scale, and an engine that draws in its pixels')
     ap.add_argument('--out', metavar='DIR', help='keep the pages, the snapshots and the logs here')
     ap.add_argument('--log', metavar='FILE', help='write the results here too')
     ap.add_argument('--timeout', type=int, default=90, help='seconds for each run (default: %(default)s)')
@@ -449,11 +500,13 @@ def main(argv=None):
     if bool(args.install) == bool(args.package):
         ap.error('pass --install or --package')
     p = package.PLATFORMS[args.platform or rlc.default_platform()]
+    if args.scale and p.family != 'windows':
+        ap.error('--scale is for Windows')
     if p.family not in PDF_LIBRARY or p.family != check_native_deps.host_family():
         rlc.log('Print appearance check: Windows and macOS only; nothing to check for %s here.' % p.name)
         return 0
 
-    lines, problems, temp_dirs, pdfs, skipped = [], [], [], {}, False
+    lines, problems, temp_dirs, pdfs, skipped, put_back = [], [], [], {}, False, None
 
     def check(name, what, ok, detail):
         line = '%s %s: %s (%s)' % ('PASS' if ok else 'FAIL', name, what, detail)
@@ -473,10 +526,14 @@ def main(argv=None):
         rlc.log('PDFs by : %s' % add_pdf_library(lay.tools, p, engine))
         folder = os.path.abspath(args.out) if args.out else os.path.join(work, 'pages')
         os.makedirs(folder, exist_ok=True)
+        if args.scale:
+            windows_screen.draw_in_pixels(engine)
+            put_back = windows_screen.set_scale(args.scale)
         for appearance in APPEARANCES:
             restore = (ui_tour.set_mac if p.family == 'mac' else ui_tour.set_windows)(appearance)
             try:
-                log, pdfs[appearance], pictures, problem = run_engine(engine, folder, appearance, args.timeout)
+                log, pdfs[appearance], pictures, in_pixels, problem = run_engine(engine, folder, appearance,
+                                                                                 args.timeout)
             finally:
                 restore()
             lines += ['%s (the %s appearance)' % (x, appearance) for x in log if x.startswith(('INFO ', 'NOPRINTER'))]
@@ -484,7 +541,8 @@ def main(argv=None):
                          for x in [y[6:] for y in log if y.startswith('ERROR ')] + [problem] if x]
             check_run(appearance, log, pdfs[appearance], pictures, check)
             if appearance == 'light' and p.family == 'windows':
-                check_parts(log, pdfs[appearance]['library'], pictures[0], check)
+                check_parts(log, pdfs[appearance]['library'], in_pixels[0], check)
+                check_screen(args.scale or 100, log, in_pixels, check)
             skipped = skipped or after_word(log, 'NOPRINTER') is not None
         for way in WAYS:
             if way == 'library' or not skipped:
@@ -492,6 +550,11 @@ def main(argv=None):
     except (rlc.CheckError, OSError) as e:
         problems.append(str(e))
     finally:
+        try:
+            if put_back:
+                put_back()
+        except OSError as e:
+            problems.append(str(e))
         for d in temp_dirs:
             shutil.rmtree(d, ignore_errors=True)
 
@@ -502,8 +565,9 @@ def main(argv=None):
         rlc.log('::error title=Print appearance check::%s' % msg if gha() else 'error: %s' % msg)
     result = 'passed' if not problems else 'FAILED (%d problems)' % len(problems)
     rlc.log('Print appearance check %s.' % result)
-    rlc._append('GITHUB_STEP_SUMMARY', '### Print appearance check (%s)\n\n%s\n\nResult: **%s**\n\n'
-                % (p.name, '\n'.join('- ' + x for x in lines), result))
+    rlc._append('GITHUB_STEP_SUMMARY', '### Print appearance check (%s%s)\n\n%s\n\nResult: **%s**\n\n'
+                % (p.name, ', %d percent' % args.scale if args.scale else '',
+                   '\n'.join('- ' + x for x in lines), result))
     if args.log:
         with open(args.log, 'w', encoding='utf-8', newline='\n') as f:
             f.write('\n'.join(lines + problems + [result]) + '\n')

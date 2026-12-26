@@ -1,21 +1,20 @@
-"""For a trial only: the printed card's check with the released engine or
-with a new one put in its place, told as notices:
-print-temporary.py PACKAGE PLATFORM released|new [ENGINE]"""
+"""For a trial only: the printed card's check with an engine put into the
+released package, and an engine test on a screen of the same scale, told as
+notices: print-temporary.py PACKAGE PLATFORM ENGINE PERCENT|0 EXPECTED-EXIT"""
 import os
-import re
 import shutil
 import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
 TEMP = os.environ.get('RUNNER_TEMP') or '/tmp'
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'oxt'))
 sys.path.insert(0, HERE)
 import package  # noqa: E402
 import run_livecode_check as rlc  # noqa: E402
 import standalone_check  # noqa: E402
-import print_appearance_check as pac  # noqa: E402
-from aware_temporary import aware  # noqa: E402
+import windows_screen  # noqa: E402
 
 
 def notice(title, text, kind='notice'):
@@ -24,42 +23,41 @@ def notice(title, text, kind='notice'):
 
 
 def main():
-    zip_name, platform, name = sys.argv[1:4]
+    zip_name, platform, engine, percent, want = sys.argv[1:6]
+    percent, want = int(percent), int(want)
     p = package.PLATFORMS[platform]
     dest = os.path.join(TEMP, 'unpacked')
-    if not os.path.isdir(dest):
-        os.makedirs(dest)
-        rlc.extract_package(os.path.abspath(zip_name), dest)
-    root = dest if p.family == 'mac' else os.path.join(dest, os.listdir(dest)[0])
+    os.makedirs(dest)
+    rlc.extract_package(os.path.abspath(zip_name), dest)
+    root = os.path.join(dest, os.listdir(dest)[0])
     args = type('A', (), dict(bin_dir=None, install=root, package=None, engine=None))()
     lay = rlc.find_layout(args, p, [])
-    if len(sys.argv) > 4:
-        runtime = os.path.join(lay.tools, *standalone_check.RUNTIMES[standalone_check.own_target(p)].split('/'))
-        program = os.path.join(runtime, *standalone_check.MAC_EXE.split('/')) if p.family == 'mac' else runtime
-        os.remove(program)
-        shutil.copy2(sys.argv[4], program)
-        os.chmod(program, 0o755)
-        if p.family == 'mac':
-            subprocess.run(['codesign', '--force', '--deep', '--sign', '-', runtime], check=True)
-    if p.family == 'windows':
-        aware(os.path.join(lay.tools, *standalone_check.RUNTIMES[standalone_check.own_target(p)].split('/')))
-    log, out = os.path.join(TEMP, name + '.log'), os.path.join(TEMP, name)
+    runtime = os.path.join(lay.tools, *standalone_check.RUNTIMES[standalone_check.own_target(p)].split('/'))
+    os.remove(runtime)
+    shutil.copy2(engine, runtime)
+    log, out = os.path.join(TEMP, 'check.log'), os.path.join(TEMP, 'pages')
     code = subprocess.run([sys.executable, os.path.join(HERE, 'print_appearance_check.py'), '--install', root,
-                           '--platform', platform, '--out', out, '--log', log],
+                           '--platform', platform, '--out', out, '--log', log]
+                          + (['--scale', str(percent)] if percent else []),
                           env=dict(os.environ, GITHUB_ACTIONS='')).returncode
     said = open(log, encoding='utf-8').read() if os.path.exists(log) else 'no log'
-    for way in pac.WAYS:
-        a, b = [pac.read_bytes(os.path.join(out, '%s-%s.pdf' % (x, way))) for x in pac.APPEARANCES]
-        if a and b and pac.page(a) != pac.page(b):
-            a1, b1 = pac.page(a), pac.page(b)
-            at = next((i for i, (x, y) in enumerate(zip(a1, b1)) if x != y), min(len(a1), len(b1)))
-            said += '\n%s: %s operators; first difference at %d of %d and %d: %r / %r' % (
-                way, 'the same' if pac.drawing(a) == pac.drawing(b) else 'other', at, len(a1), len(b1),
-                a1[max(0, at - 60):at + 60], b1[max(0, at - 60):at + 60])
-    notice('%s: exit %d' % (name, code), said)
-    want = 1 if name == 'released' else 0
+    screen = windows_screen.Screen()
+    notice('check: exit %d' % code, said + '\nthe screen afterwards: %dx%d, %d percent' % (screen.size() + screen.scale()[:1]))
+    # an engine test, on such a screen, by an engine that draws in its pixels
+    test = os.path.join(os.path.dirname(os.path.abspath(engine)), 'test-engine.exe')
+    shutil.copy2(engine, test)
+    put_back = None
+    if percent:
+        windows_screen.draw_in_pixels(test)
+        put_back = windows_screen.set_scale(percent)
+    r = subprocess.run([test, '-ui', '_testrunner.livecodescript', 'invoke',
+                        'lcs/core/interface/snapshot-larger-controls.livecodescript', 'TestSnapshotLargerControls'],
+                       cwd=os.path.join(ROOT, 'tests'), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+    if put_back:
+        put_back()
+    notice('engine test: exit %d' % r.returncode, r.stdout.decode('utf-8', 'replace'))
     if code != want:
-        notice(name, 'the check ended with %d, not %d' % (code, want), 'error')
+        notice('check', 'it ended with %d, not %d' % (code, want), 'error')
     return 0 if code == want else 1
 
 

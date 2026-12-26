@@ -32,6 +32,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 --                        a Mac a print job that goes to a file
 --    OXT_PRINT_BEFORE    the PNG files for snapshots of the card, as the
 --    OXT_PRINT_AFTER     screen would show it, before and after it is printed
+--    OXT_PRINT_SCREEN    and for two more on Windows: in the pixels of the
+--    OXT_PRINT_LARGER    screen, whatever its scale is, and a fifth larger
 --
 -- The script logs
 --
@@ -49,6 +51,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 --                   drawn that Windows' theme has a picture of: a check box,
 --                   the arrow of a menu. Its size on the page is measured
 --                   against its size in the snapshot
+--    SCALE <n>      on Windows, the screenPixelScale: 1.5 on a screen of 150
+--                   percent, when the engine draws in its pixels
 --    CHANGED <n>    how many times the stack was sent systemAppearanceChanged
 --    DONE
 --
@@ -206,6 +210,14 @@ private command logParts
    logLine "PART 21,293,189,315 a slider's knob"
 end logParts
 
+-- A snapshot of the card, pTimes as large as the card
+private command keepCard pTimes, pFile
+   local tPicture
+   export snapshot from rect "0,0,400,440" of card 1 of stack kStack at size round(400 * pTimes), round(440 * pTimes) \
+         to tPicture as PNG
+   put tPicture into URL ("binfile:" & pFile)
+end keepCard
+
 private command logScreen pWhen, pFile
    local tPicture
    export snapshot from card 1 of stack kStack to tPicture as PNG
@@ -249,6 +261,11 @@ on printCheck
       wait 500 milliseconds with messages
       logScreen "before", $OXT_PRINT_BEFORE
       logParts
+      if the platform is "Win32" then
+         logLine "SCALE" && the screenPixelScale
+         keepCard the screenPixelScale, $OXT_PRINT_SCREEN
+         keepCard 1.2 * the screenPixelScale, $OXT_PRINT_LARGER
+      end if
 
       printCard "library"
       printCard "system"

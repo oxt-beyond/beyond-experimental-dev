@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [ new, base ]
+        engine: [ new, base, faulty ]
     defaults:
       run:
         shell: pwsh
@@ -42,10 +42,10 @@ jobs:
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Without the change
-        if: matrix.engine == 'base'
+      - name: Without the change, or as it was at first
+        if: matrix.engine != 'new'
         shell: bash
-        run: cp tools/ci/base-temporary/* engine/src/
+        run: cp tools/ci/${{ matrix.engine }}-temporary/* engine/src/
       - name: The engine of an earlier run
         id: built
         uses: actions/cache/restore@v6
@@ -128,16 +128,24 @@ jobs:
           retention-days: 1
 
   check-windows:
-    name: ${{ matrix.what }}, ${{ matrix.runner }}, ${{ matrix.percent }} percent
+    name: ${{ matrix.engine }}, ${{ matrix.runner }}, ${{ matrix.percent }} percent
     needs: windows
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
+        engine: [ new ]
+        want: [ 0 ]
         runner: [ windows-2022, windows-2025 ]
-        what: [ Pages, Pictures ]
-        percent: [ 100, 125, 150, 175 ]
+        percent: [ 0, 100, 125, 150, 175 ]
+        include:
+          - { engine: base, want: 1, runner: windows-2022, percent: 0 }
+          - { engine: base, want: 1, runner: windows-2025, percent: 150 }
+          - { engine: faulty, want: 0, runner: windows-2022, percent: 0 }
+          - { engine: faulty, want: 1, runner: windows-2022, percent: 150 }
+          - { engine: faulty, want: 1, runner: windows-2025, percent: 150 }
+          - { engine: faulty, want: 1, runner: windows-2025, percent: 125 }
     defaults:
       run:
         shell: bash
@@ -149,70 +157,24 @@ jobs:
       - name: The engine
         uses: actions/download-artifact@v8
         with:
-          name: print-engine-new
+          name: print-engine-${{ matrix.engine }}
           path: new-engine
-      - name: The engine without the change
-        uses: actions/download-artifact@v8
-        with:
-          name: print-engine-base
-          path: base-engine
       - name: Visual styles
-        if: runner.os == 'Windows'
         continue-on-error: true
         shell: pwsh
         run: |
           Set-Service -Name Themes -StartupType Automatic
           Start-Service -Name Themes
-      - name: The size of the screen and its scale
-        run: python tools/ci/scale-temporary.py ${{ matrix.percent }}
       - name: Package
-        run: |
-          if [ "$RUNNER_OS" = macOS ]; then
-            F=mac-universal-core.zip; PY=python3; P=mac-universal; E=new-engine/Standalone-Community
-          else
-            F=win-x86_64-core-portable.zip; PY=python; P=win-x86_64; E=new-engine/standalone-community.exe
-          fi
-          { echo "PY=$PY"; echo "P=$P"; echo "E=$E"; } >> "$GITHUB_ENV"
-          curl -sSfL -o "$RUNNER_TEMP/p.zip" "$RELEASE-$F"
-      - name: The released engine
-        if: matrix.what == 'Pages' || matrix.what == 'Print-old'
-        run: $PY tools/ci/print-temporary.py "$RUNNER_TEMP/p.zip" $P released
-      - name: The new engine
-        if: ${{ !cancelled() && (matrix.what == 'Pages' || matrix.what == 'Print-system') }}
-        run: $PY tools/ci/print-temporary.py "$RUNNER_TEMP/p.zip" $P new $E
+        run: curl -sSfL -o "$RUNNER_TEMP/p.zip" "$RELEASE-win-x86_64-core-portable.zip"
+      - name: The check and the engine test
+        run: python tools/ci/print-temporary.py "$RUNNER_TEMP/p.zip" win-x86_64 new-engine/standalone-community.exe ${{ matrix.percent }} ${{ matrix.want }}
       - name: The page
-        if: ${{ !cancelled() && matrix.what == 'Pages' }}
-        run: $PY tools/ci/pack-temporary.py "$RUNNER_TEMP/new/light-library.pdf" 0
+        if: ${{ !cancelled() && matrix.engine == 'new' }}
+        run: python tools/ci/pack-temporary.py "$RUNNER_TEMP/pages/light-library.pdf" 0
       - name: The page, further
-        if: ${{ !cancelled() && matrix.what == 'Pages' }}
-        run: $PY tools/ci/pack-temporary.py "$RUNNER_TEMP/new/light-library.pdf" 10
+        if: ${{ !cancelled() && matrix.engine == 'new' }}
+        run: python tools/ci/pack-temporary.py "$RUNNER_TEMP/pages/light-library.pdf" 10
       - name: The page, to its end
-        if: ${{ !cancelled() && matrix.what == 'Pages' }}
-        run: $PY tools/ci/pack-temporary.py "$RUNNER_TEMP/new/light-library.pdf" 20
-      - name: Snapshots with both engines
-        if: matrix.what == 'Pictures'
-        run: $PY tools/ci/pictures-temporary.py "$RUNNER_TEMP/p.zip" $P $E make
-      - name: The pictures
-        if: ${{ !cancelled() && matrix.what == 'Pictures' }}
-        run: $PY tools/ci/pictures-temporary.py "$RUNNER_TEMP/p.zip" $P $E pack 0
-      - name: The pictures, further
-        if: ${{ !cancelled() && matrix.what == 'Pictures' }}
-        run: $PY tools/ci/pictures-temporary.py "$RUNNER_TEMP/p.zip" $P $E pack 10
-      - name: The pictures, to their end
-        if: ${{ !cancelled() && matrix.what == 'Pictures' }}
-        run: $PY tools/ci/pictures-temporary.py "$RUNNER_TEMP/p.zip" $P $E pack 20
-      - name: The old page or the system's, part 1
-        if: ${{ !cancelled() && startsWith(matrix.what, 'Print-') }}
-        run: $PY tools/ci/pack-temporary.py "$RUNNER_TEMP/${{ matrix.what == 'Print-old' && 'released/light-library.pdf' || 'new/light-system.pdf' }}" 0
-      - name: The old page or the system's, part 2
-        if: ${{ !cancelled() && startsWith(matrix.what, 'Print-') }}
-        run: $PY tools/ci/pack-temporary.py "$RUNNER_TEMP/${{ matrix.what == 'Print-old' && 'released/light-library.pdf' || 'new/light-system.pdf' }}" 10
-      - name: The old page or the system's, part 3
-        if: ${{ !cancelled() && startsWith(matrix.what, 'Print-') }}
-        run: $PY tools/ci/pack-temporary.py "$RUNNER_TEMP/${{ matrix.what == 'Print-old' && 'released/light-library.pdf' || 'new/light-system.pdf' }}" 20
-      - name: The old page or the system's, part 4
-        if: ${{ !cancelled() && startsWith(matrix.what, 'Print-') }}
-        run: $PY tools/ci/pack-temporary.py "$RUNNER_TEMP/${{ matrix.what == 'Print-old' && 'released/light-library.pdf' || 'new/light-system.pdf' }}" 30
-      - name: The old page or the system's, part 5
-        if: ${{ !cancelled() && startsWith(matrix.what, 'Print-') }}
-        run: $PY tools/ci/pack-temporary.py "$RUNNER_TEMP/${{ matrix.what == 'Print-old' && 'released/light-library.pdf' || 'new/light-system.pdf' }}" 40
+        if: ${{ !cancelled() && matrix.engine == 'new' }}
+        run: python tools/ci/pack-temporary.py "$RUNNER_TEMP/pages/light-library.pdf" 20
