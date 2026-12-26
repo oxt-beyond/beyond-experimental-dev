@@ -211,9 +211,9 @@ function revDebuggerContexts
          
          if tStack is "revDebuggerLibrary" or tStack is "com.livecode.library.remotedebugger" then
             # No debugger stack contexts are placed onto the call stack, however we also need to remove
-            # *any* contexts that appear after a trace, traceError or traceBreak (or traceDone although less important).
+            # *any* contexts that appear after a trace, traceError, traceBreak or updateVariable (or traceDone although less important).
             --if item -2 of tContext is among the words of "trace traceError traceBreak traceDone" then
-            if tArray["handler"] is among the words of "trace traceError traceBreak traceDone" then
+            if tArray["handler"] is among the words of "trace traceError traceBreak traceDone updateVariable" then
                exit repeat
             else
                next repeat
@@ -2477,38 +2477,66 @@ end traceError
 #   nothing. Otherwise, opens a script editor for the object (unless one is
 #   already open) and updates it appropriately.
 on traceBreak pHandler, pLine
+   __StopAt pHandler, pLine, line -2 of the executionContexts
+   if the result is false then pass traceBreak
+end traceBreak
+
+# Parameters
+#   pLine : the line number of the statement that gave the variable its value
+#   pVariable : the name of the variable
+# Description
+#   Sent when a watched variable has a new value for which its condition is
+#   true. The debugger stops there as at a breakpoint.
+#   OXT-Beyond: this called traceBreak, which took this handler for the one
+#   that had stopped: the script editor showed the script of the object where
+#   it is its behavior's that runs. And when traceBreak passed, as it does
+#   while a modal stack is open, that was an error in this handler.
+on updateVariable pLine, pVariable
+   __StopAt pVariable, pLine, line -2 of the executionContexts, true
+   if the result is false then pass updateVariable
+end updateVariable
+
+# Parameters
+#   pName : the name of the handler, or that of the watched variable
+#   pLine : the line number
+#   pContext : the line of the executionContexts of the script that has stopped
+#   pIsWatched : true if it has stopped at a watched variable
+# Returns
+#   false if it is not to stop there
+private command __StopAt pName, pLine, pContext, pIsWatched
    if the environment contains "development" and revTestEnvironment() then
-      pass traceBreak
+      return false
    end if
    
    -- shield from same message with breakpoint being repeatedly called
    local tBreakInfo
    put the long id of the target into tBreakInfo["target"]
-   put pHandler into tBreakInfo["handler"]
+   put pName into tBreakInfo["handler"]
    put pLine into tBreakInfo["line"]
+   put pIsWatched into tBreakInfo["watched"]
    if tBreakInfo is sLastBreakInfo then
-      pass traceBreak
+      return false
    else
       put tBreakInfo into sLastBreakInfo
    end if
    
    local tTarget
-   put __ResolveTarget(the long id of the target, line -2 of the executionContexts) into tTarget
+   put __ResolveTarget(the long id of the target, pContext) into tTarget
    
    if not revDebuggerEnabled() then
-      pass traceBreak
+      return false
    end if
    
    if "development" is in the environment and __ModalPresented() then
       __ShowModalWarning
-      pass traceBreak
+      return false
    end if
    
    local tStack
    put __TargetStack(tTarget) into tStack
    if not __StackAllowed(tStack) then
       revDebuggerRun
-      exit traceBreak
+      return true
    end if
    
    if "development" is in the environment then
@@ -2518,24 +2546,18 @@ on traceBreak pHandler, pLine
       local tLine
       repeat for each line tLine in tContexts
          if item -2 of tLine is among the words of kUndebuggableHandlers then
-            pass traceBreak
+            return false
          end if
       end repeat
    end if
    
-   local tContext
-   put tTarget & comma & pHandler & comma & pLine into tContext
-   
-   if __EvaluateCondition(tTarget, pLine, tContext) then
+   -- (the engine has seen to the condition of a watched variable)
+   if pIsWatched is true or __EvaluateCondition(tTarget, pLine, tTarget & comma & pName & comma & pLine) then
       set the traceStack to the short name of __TargetStack(the long id of the target)
-      __UpdateScriptEditor tTarget, pHandler, pLine, "debug"
+      __UpdateScriptEditor tTarget, pName, pLine, "debug"
    else
       delete variable sLastBreakInfo
       set the traceReturn to true
    end if
-end traceBreak
-
-
-on updateVariable pLine, pHandler, pValue
-   traceBreak pHandler, pLine
-end updateVariable
+   return true
+end __StopAt

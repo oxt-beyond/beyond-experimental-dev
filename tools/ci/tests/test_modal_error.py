@@ -64,8 +64,14 @@ class ModalError(unittest.TestCase):
         self.assertLess(trace.index('put __ResolveTarget('), m.start())
 
     def test_a_breakpoint_under_a_modal_stack_is_as_it_was(self):
-        trace = handler(self.text, 'on', 'traceBreak')
-        self.assertRegex(trace, r'__ModalPresented\(\) then\n\s+__ShowModalWarning\n\s+pass traceBreak\n')
+        stop = handler(self.text, 'private command', '__StopAt')
+        self.assertRegex(stop, r'__ModalPresented\(\) then\n\s+__ShowModalWarning\n\s+return false\n')
+        # the engine hears that the script is not to stand still there, and
+        # the same goes for a watched variable
+        for message in ('traceBreak', 'updateVariable'):
+            self.assertRegex(handler(self.text, 'on', message),
+                             r'__StopAt .*, line -2 of the executionContexts.*\n'
+                             r'\s+if the result is false then pass %s\n' % message)
 
 
 if __name__ == '__main__':

@@ -45,7 +45,7 @@ script "oxt_everyday"
 -- <name> ok | FAILED <why>, DONE). OXT_TOUR_ONLY names tasks; the tasks
 -- before a named one that it needs (the stack, its controls) run too.
 
-constant kTasks = "start,new-stack,window-menu,appbrowser-watch,make-button,make-field,make-checkbox,make-radio,make-option-menu,make-scrollbar,make-graphic,make-label,inspector-name,inspector-label,inspector-colour,inspector-text-size,inspector-stack-name,script-type-apply,script-compile-error,script-fix-apply,browse-runs-it,message-box-line,message-box-lines,message-box-shortcut,select-move-undo,undo-twice-redoes,delete-undo,copy-paste,shortcut-copy-paste,duplicate,group,ungroup,align,new-card,project-browser-cards,go-card,delete-card,save-as,appbrowser-still-open,appbrowser-open,appbrowser-names,appbrowser-expand,appbrowser-select,appbrowser-script,appbrowser-collapse,close-reopen,save-again,revert-to-saved,save-as-second-name,se-find-replace,se-gutter-follows,debug-breakpoint,dictionary-search,import-image,image-as-icon,geometry-manager,preferences-change,quick-start-first-lesson,quick-start-dropped-shows,standalone-stopped-build,standalone-mc-stack-file,standalone-built-and-run,standalone-required-extensions,standalone-engine-missing,standalone-server-only,standalone-runtime-pack,tools-palette-shown,import-image-system-dialog,finish"
+constant kTasks = "start,new-stack,window-menu,appbrowser-watch,make-button,make-field,make-checkbox,make-radio,make-option-menu,make-scrollbar,make-graphic,make-label,inspector-name,inspector-label,inspector-colour,inspector-text-size,inspector-stack-name,script-type-apply,script-compile-error,script-fix-apply,browse-runs-it,message-box-line,message-box-lines,message-box-shortcut,select-move-undo,undo-twice-redoes,delete-undo,copy-paste,shortcut-copy-paste,duplicate,group,ungroup,align,new-card,project-browser-cards,go-card,delete-card,save-as,appbrowser-still-open,appbrowser-open,appbrowser-names,appbrowser-expand,appbrowser-select,appbrowser-script,appbrowser-collapse,close-reopen,save-again,revert-to-saved,save-as-second-name,se-find-replace,se-gutter-follows,debug-breakpoint,debug-watch,debug-watch-behavior,debug-watch-modal,dictionary-search,import-image,image-as-icon,geometry-manager,preferences-change,quick-start-first-lesson,quick-start-dropped-shows,standalone-stopped-build,standalone-mc-stack-file,standalone-built-and-run,standalone-required-extensions,standalone-engine-missing,standalone-server-only,standalone-runtime-pack,tools-palette-shown,import-image-system-dialog,finish"
 -- the last task of all, which edRun leaves to messages of its own
 -- (edDebugError), and the name of its stack
 constant kLastTask = "debug-error"
@@ -1831,6 +1831,186 @@ on ed_debug_breakpoint
    if the cResult of tButton is not 6 then throw "the handler did not run to its end after Run (cResult" && the cResult of tButton & ")"
    edCloseScriptEditors
 end ed_debug_breakpoint
+
+-- Debug > Add Variable Watch: a global variable is picked in its dialog,
+-- and a condition typed. In Run mode the Script Editor stops where the
+-- variable gets a value for which the condition is true, not at the one
+-- before, and Run goes on to the end
+on ed_debug_watch
+   local tSE, tButton
+   put edOkay() into tButton
+   set the script of tButton to "on mouseUp" & return & "   global gWatched" & return & "   put 3 into gWatched" & return & \
+         "   put 4 into gWatched" & return & "   set the cResult of me to gWatched" & return & "end mouseUp"
+   put edOpenScript(tButton) into tSE
+   if not edWaitFor("the text of pAx contains " & quote & "put 4 into gWatched" & quote, 5000, edSeField(tSE)) then
+      throw "the Script Editor did not show the button's script:" && edJoin(the text of edSeField(tSE))
+   end if
+   -- (the dialog is modal: this goes on when it has closed)
+   put empty into sDebug["dialog"]
+   send "edWatchDialog 0" to me in 300 milliseconds
+   dispatch "menuPick" to button "Debug" of group "Menubar" of card "Main" of stack tSE with "Add Variable Watch"
+   edRecord "INFO the watched variables:" && edJoin(the watchedVariables)
+   if the watchedVariables is not ",,gWatched,gWatched > 3" then
+      throw "the dialog set no watch on the global variable:" && edJoin(the watchedVariables) & sDebug["dialog"]
+   end if
+   edStopAtWatch "gWatched=4", "put 4 into gWatched", "30-debug-watch-stopped"
+   edCloseScriptEditors
+end ed_debug_watch
+
+-- the dialog: the variable, the condition, and Ok
+on edWatchDialog pTries
+   local tDialog, tMenu, tLine
+   put "revSEEditBreakpoint" into tDialog
+   if there is not a stack tDialog or the mode of stack tDialog is 0 then
+      if pTries < 40 then send "edWatchDialog" && pTries + 1 to me in 250 milliseconds
+      exit edWatchDialog
+   end if
+   put the long id of button "Variable" of group "Watch" of card 1 of stack tDialog into tMenu
+   put lineOffset("gWatched", the text of tMenu) into tLine
+   if tLine > 0 then
+      set the menuHistory of tMenu to tLine
+      set the text of field "Condition" of group "Watch" of card 1 of stack tDialog to "gWatched > 3"
+      edShotStack tDialog, "30-debug-watch"
+      edClickAt tDialog, the loc of button "Ok" of card 1 of stack tDialog
+   else
+      put "; its variables:" && edJoin(the text of tMenu) into sDebug["dialog"]
+   end if
+   if the mode of stack tDialog is not 0 then close stack tDialog
+end edWatchDialog
+
+-- a watch in the script of a behavior: the Script Editor stops at it for the
+-- button that has the behavior, and shows the behavior's script, not the
+-- button's own
+on ed_debug_watch_behavior
+   local tButton, tBehavior, tOldBehavior, tError
+   put edOkay() into tButton
+   set the script of tButton to "-- (the behavior has it)"
+   lock messages
+   create button "Watched Behavior" in card 1 of stack sStack
+   put it into tBehavior
+   put the long id of tBehavior into tBehavior
+   unlock messages
+   set the loc of tBehavior to -200,-200
+   set the script of tBehavior to "on mouseUp" & return & "   local tValue" & return & "   put 3 into tValue" & return & \
+         "   put 4 into tValue" & return & "   set the cResult of me to tValue" & return & "end mouseUp"
+   put the behavior of tButton into tOldBehavior
+   set the behavior of tButton to tBehavior
+   try
+      revDebuggerAddWatch tBehavior, "mouseUp", "tValue", "tValue > 3"
+      revDebuggerActivateWatch tBehavior, "mouseUp", "tValue"
+      edRecord "INFO the watched variables:" && edJoin(the watchedVariables)
+      edStopAtWatch "tValue=4", "put 4 into tValue", "30-debug-watch-behavior"
+      edCloseScriptEditors
+   catch tError
+   end try
+   set the behavior of tButton to tOldBehavior
+   delete tBehavior
+   if tError is not empty then throw tError
+end ed_debug_watch_behavior
+
+-- a watched variable gets a value while a modal stack is open. The debugger
+-- cannot be used then (its windows are behind that one), so the script runs
+-- to its end and does not stand still
+on ed_debug_watch_modal
+   local tStack
+   put "Everyday Modal" into tStack
+   lock messages
+   create invisible stack tStack
+   set the script of stack tStack to "on openStack" & return & "   global gWatched" & return & "   put 1 into gWatched" & return & \
+         "   put 2 into gWatched" & return & "   set the cResult of me to gWatched" & return & "   close me" & return & "end openStack"
+   close stack tStack
+   set the defaultStack to sStack
+   unlock messages
+   revDebuggerAddWatch empty, empty, "gWatched", empty
+   revDebuggerActivateWatch empty, empty, "gWatched"
+   dispatch "revSetTestEnvironment" to stack "Home" with false
+   put empty into sDebug["seen"]
+   send "edWatchStandsStill" to me in 10 seconds
+   modal stack tStack
+   local tMessage
+   repeat for each line tMessage in the pendingMessages
+      if tMessage contains "edWatchStandsStill" then cancel item 1 of tMessage
+   end repeat
+   dispatch "revSetTestEnvironment" to stack "Home" with true
+   set the watchedVariables to empty
+   local tResult
+   put the cResult of stack tStack into tResult
+   delete stack tStack
+   edRecord "INFO a watched variable with a modal stack open: cResult" && tResult && sDebug["seen"]
+   if sDebug["seen"] is not empty then throw "the script" && sDebug["seen"]
+   if tResult is not 2 then throw "the script did not run to its end (cResult" && tResult & ")"
+end ed_debug_watch_modal
+
+on edWatchStandsStill
+   put "stood still, with a modal stack open:" && edJoin(the executionContexts) into sDebug["seen"]
+   set the watchedVariables to empty
+   set the traceReturn to true
+end edWatchStandsStill
+
+-- a click on the button in Run mode, whose handler stops at a watched
+-- variable: the Variables pane is to have pVariable (a name, "=" and the
+-- value) and the script shown pLine at the place where it has stopped
+command edStopAtWatch pVariable, pLine, pShot
+   local tButton, tError
+   put edOkay() into tButton
+   set the cResult of tButton to empty
+   edToolTile "com.livecode.tool.Browse"
+   dispatch "revSetTestEnvironment" to stack "Home" with false
+   put pVariable into sDebug["watched"]
+   put pShot into sDebug["shot"]
+   put false into sDebug["stopped"]
+   put empty into sDebug["variables"]
+   put empty into sDebug["line"]
+   put empty into sDebug["seen"]
+   send "edWatchStopped 0" to me in 300 milliseconds
+   try
+      edClickAt sStack, the loc of tButton
+   catch tError
+   end try
+   dispatch "revSetTestEnvironment" to stack "Home" with true
+   edToolTile "com.livecode.tool.Pointer"
+   set the watchedVariables to empty
+   edRecord "INFO the debugger at a watched variable:" && edJoin(sDebug["seen"])
+   if tError is not empty then throw "the click in Run mode stopped:" && edJoin(tError)
+   if sDebug["stopped"] is not true then throw "the handler did not stop at the watched variable:" && edJoin(sDebug["seen"])
+   if not (sDebug["variables"] contains pVariable) then throw "the Variables pane did not show" && pVariable & ":" && edJoin(sDebug["seen"])
+   if not (sDebug["line"] contains pLine) then throw "the Script Editor did not show" && pLine & ":" && edJoin(sDebug["seen"])
+   set the itemDelimiter to "="
+   if the cResult of tButton is not item 2 of pVariable then
+      throw "the handler did not run to its end after Run (cResult" && the cResult of tButton & ")"
+   end if
+end edStopAtWatch
+
+-- while the handler is stopped: what the Script Editor in front shows, then a
+-- click on Run
+on edWatchStopped pTries
+   local tSE, tStack, tLine
+   repeat for each line tStack in the openStacks
+      if tStack begins with "revNewScriptEditor" then
+         if the enabled of button "Step Over" of group "Toolbar" of card "Main" of stack tStack then
+            put tStack into tSE
+            exit repeat
+         end if
+      end if
+   end repeat
+   if tSE is not empty then
+      put true into sDebug["stopped"]
+      put edSeVariables(tSE) into sDebug["variables"]
+      put the executionContexts into tLine
+      delete char 1 to (offset("mouseUp,", tLine) + 7) of tLine
+      put line (item 1 of line 1 of tLine) of the text of edSeField(tSE) into sDebug["line"]
+   end if
+   if not (sDebug["variables"] contains sDebug["watched"]) and pTries < 40 then
+      send "edWatchStopped" && pTries + 1 to me in 250 milliseconds
+      exit edWatchStopped
+   end if
+   put "stopped" && sDebug["stopped"] & "; variables" && sDebug["variables"] & "; line" && sDebug["line"] & \
+         "; contexts" && edJoin(the executionContexts) into sDebug["seen"]
+   if tSE is not empty then
+      edShotStack tSE, sDebug["shot"]
+      edClickAt tSE, the loc of button "Run" of group "Toolbar" of card "Main" of stack tSE
+   end if
+end edWatchStopped
 
 -- whether the breakpoints pBreakpoints (the breakpoints' lines: an
 -- object's long id, a comma and a line number) hold the line pLine of
