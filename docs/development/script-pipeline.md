@@ -44,8 +44,8 @@ end mouseUp
 4. `MCHandler::exec` (`handler.cpp`) makes the handler's variables and runs its
    statement: `MCPut::exec_ctxt` (`cmds.cpp`).
 5. That works out the expression, `MCChunk::eval_ctxt` (`chunk.cpp`), which has
-   `MCStringsGetTextChunk` (`exec-strings-chunk.cpp`) cut the item out of the text,
-   by the item delimiter of this handler, and puts it into the variable.
+   `MCStringsMarkItemsOfTextByRange` (`exec-strings-chunk.cpp`) find the item in the
+   text, by the item delimiter of this handler, and puts it into the variable.
 6. The handler ends. `the result` is empty, and the click is over.
 
 ## 1. Send
