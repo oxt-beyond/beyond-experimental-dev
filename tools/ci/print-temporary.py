@@ -15,6 +15,7 @@ import package  # noqa: E402
 import run_livecode_check as rlc  # noqa: E402
 import standalone_check  # noqa: E402
 import print_appearance_check as pac  # noqa: E402
+from aware_temporary import aware  # noqa: E402
 
 
 def notice(title, text, kind='notice'):
@@ -40,6 +41,8 @@ def main():
         os.chmod(program, 0o755)
         if p.family == 'mac':
             subprocess.run(['codesign', '--force', '--deep', '--sign', '-', runtime], check=True)
+    if p.family == 'windows':
+        aware(os.path.join(lay.tools, *standalone_check.RUNTIMES[standalone_check.own_target(p)].split('/')))
     log, out = os.path.join(TEMP, name + '.log'), os.path.join(TEMP, name)
     code = subprocess.run([sys.executable, os.path.join(HERE, 'print_appearance_check.py'), '--install', root,
                            '--platform', platform, '--out', out, '--log', log],

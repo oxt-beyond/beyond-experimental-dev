@@ -1,3 +1,4 @@
+# (on screens of 150 and 175 percent)
 # For a trial only: the engine that fits the pictures of Windows' theme into a
 # larger place, built alone and put into the released 0.2.10 package, and the
 # check that prints a card with the released engine and with the new one; and
@@ -128,7 +129,7 @@ jobs:
       matrix:
         runner: [ windows-2022, windows-2025 ]
         what: [ Pages, Pictures ]
-        percent: [ 150, 200 ]
+        percent: [ 150, 175 ]
     defaults:
       run:
         shell: bash

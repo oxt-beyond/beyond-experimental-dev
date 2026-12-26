@@ -16,6 +16,7 @@ import lessons_check  # noqa: E402
 import package  # noqa: E402
 import run_livecode_check as rlc  # noqa: E402
 import standalone_check  # noqa: E402
+from aware_temporary import aware_copy  # noqa: E402
 
 NAMES = ['card', 'card100', 'card120', 'card50', 'card125', 'card150', 'card200', 'card300', 'card400',
          'screen100', 'screen100all', 'screen120all', 'screen200', 'screen200all']
@@ -49,8 +50,9 @@ def grey(p):
 
 
 def main():
-    engines = {'released': released_engine(sys.argv[1], sys.argv[2]), 'new': os.path.abspath(sys.argv[3])}
     if sys.argv[4] == 'make':
+        engines = {'released': aware_copy(released_engine(sys.argv[1], sys.argv[2]), 'aware.exe'),
+                   'new': aware_copy(os.path.abspath(sys.argv[3]), 'aware.exe')}
         said = []
         for which, engine in engines.items():
             folder = os.path.join(TEMP, 'pictures-' + which)
@@ -68,7 +70,10 @@ def main():
                 said.append('%s: %s' % (name, 'missing in ' + ('released' if not a else 'new')))
                 continue
             n = sum(a[2][i:i + 3] != b[2][i:i + 3] for i in range(0, len(a[2]), 3)) if a[:2] == b[:2] else -1
-            said.append('%s: %dx%d, %s' % (name, a[0], a[1], 'the same' if n == 0 else '%d pixels differ' % n))
+            at = [divmod(i // 3, a[0]) for i in range(0, len(a[2]), 3) if a[2][i:i + 3] != b[2][i:i + 3]] if n > 0 else []
+            said.append('%s: %dx%d, %s' % (name, a[0], a[1], 'the same' if n == 0 else '%d pixels differ, in %d,%d,%d,%d' % (
+                n, min(x for _, x in at), min(y for y, _ in at), max(x for _, x in at) + 1, max(y for y, _ in at) + 1)
+                if at else 'another size: %dx%d' % b[:2]))
         notice('pictures', '\n'.join(said))
         # an engine test that is new
         for which, engine in engines.items():
@@ -81,7 +86,7 @@ def main():
     # the pictures that are looked at, in one file of lzma, as pieces
     out = b''
     for which, name in (('released', 'card300'), ('new', 'card300'), ('released', 'screen200all'), ('new', 'screen200all'),
-                        ('new', 'screen100all')):
+                        ('new', 'screen100all'), ('released', 'screen100all')):
         p = picture(which, name)
         if p:
             w, h, g = grey(p)
