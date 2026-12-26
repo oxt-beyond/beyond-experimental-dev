@@ -531,7 +531,9 @@ After the earlier seams are proven, as several programmes:
 * **Done:** PCRE 8.45, the last release of PCRE 1, is replaced by PCRE2 10.49, in a
   mode that gives `matchText`, `matchChunk`, `replaceText` and `filter` the same
   answers (`thirdparty/libpcre2/ORIGIN`).
-* The other old library: libffi, on all but Apple Silicon.
+* **Done:** libffi 3.2.1 of 2014, with which xTalk Builder code calls other
+  libraries, is replaced by 3.8.3, the same on every platform
+  (`thirdparty/libffi/ORIGIN`).
 
 ### Phase 7: build system and compilers
 

@@ -1,0 +1,116 @@
+--- include/ffi.h.in
++++ include/ffi.h
+@@ -1,5 +1,5 @@
+ /* -----------------------------------------------------------------*-C-*-
+-   libffi @VERSION@
++   libffi 3.8.3
+      - Copyright (c) 2011, 2014, 2019, 2021, 2022, 2024, 2025, 2026 Anthony Green
+      - Copyright (c) 1996-2003, 2007, 2008 Red Hat, Inc.
+ 
+@@ -49,9 +49,55 @@
+ extern "C" {
+ #endif
+ 
++/* OXT-Beyond: libffi's configure writes an ffi.h for each platform from
++   ffi.h.in. This is ffi.h.in as one header for all the platforms that the
++   engine is built for, with what configure would fill in told from the
++   compiler's own macros (assembly files see those too). The marks
++   "OXT-Beyond" below are where. */
++
++/* OXT-Beyond: the library is always linked into the program itself */
++#ifndef FFI_STATIC_BUILD
++#define FFI_STATIC_BUILD 1
++#endif
++
++/* OXT-Beyond: @FFI_EXEC_TRAMPOLINE_TABLE@. Macs with Apple Silicon allow no
++   memory that is writable and executable. */
++#if defined(__APPLE__) && defined(__aarch64__)
++#define FFI_EXEC_TRAMPOLINE_TABLE 1
++#endif
++
+ /* Specify which architecture libffi is configured for. */
+-#ifndef @TARGET@
+-#define @TARGET@
++/* OXT-Beyond: @TARGET@ */
++#if defined(__EMSCRIPTEN__)
++#ifndef wasm32
++#define wasm32
++#endif
++#elif defined(__aarch64__)
++#ifndef AARCH64
++#define AARCH64
++#endif
++#elif defined(__arm__)
++#ifndef ARM
++#define ARM
++#endif
++#elif defined(_WIN64)
++#ifndef X86_WIN64
++#define X86_WIN64
++#endif
++#elif defined(_WIN32)
++#ifndef X86_WIN32
++#define X86_WIN32
++#endif
++#elif defined(__x86_64__)
++#ifndef X86_64
++#define X86_64
++#endif
++#elif defined(__i386__)
++#ifndef X86
++#define X86
++#endif
++#else
++#error "thirdparty/libffi has no files for this processor"
+ #endif
+ 
+ /* ---- System configuration information --------------------------------- */
+@@ -61,7 +107,9 @@
+ #define FFI_TYPE_INT        1
+ #define FFI_TYPE_FLOAT      2
+ #define FFI_TYPE_DOUBLE     3
+-#if @HAVE_LONG_DOUBLE@
++/* OXT-Beyond: @HAVE_LONG_DOUBLE@ (Microsoft's compiler, whose long double is
++   a double, has no such macros) */
++#if defined(__SIZEOF_LONG_DOUBLE__) && __SIZEOF_LONG_DOUBLE__ > __SIZEOF_DOUBLE__
+ #define FFI_TYPE_LONGDOUBLE 4
+ #else
+ #define FFI_TYPE_LONGDOUBLE FFI_TYPE_DOUBLE
+@@ -324,8 +372,8 @@
+ 
+ /* ---- Version API ------------------------------------------------------ */
+ 
+-#define FFI_VERSION_STRING "@FFI_VERSION_STRING@"
+-#define FFI_VERSION_NUMBER @FFI_VERSION_NUMBER@
++#define FFI_VERSION_STRING "3.8.3"
++#define FFI_VERSION_NUMBER 30803
+ 
+ #ifndef LIBFFI_ASM
+ /* Return a version string. */
+@@ -348,7 +396,7 @@
+ __declspec(align(8))
+ #endif
+ typedef struct {
+-#if @FFI_EXEC_TRAMPOLINE_TABLE@
++#if FFI_EXEC_TRAMPOLINE_TABLE
+   void *trampoline_table;
+   void *trampoline_table_entry;
+ #else
+@@ -406,7 +454,7 @@
+ # pragma pack 8
+ #endif
+ typedef struct {
+-#if @FFI_EXEC_TRAMPOLINE_TABLE@
++#if FFI_EXEC_TRAMPOLINE_TABLE
+   void *trampoline_table;
+   void *trampoline_table_entry;
+ #else
+@@ -431,7 +479,7 @@
+ } ffi_raw_closure;
+ 
+ typedef struct {
+-#if @FFI_EXEC_TRAMPOLINE_TABLE@
++#if FFI_EXEC_TRAMPOLINE_TABLE
+   void *trampoline_table;
+   void *trampoline_table_entry;
+ #else

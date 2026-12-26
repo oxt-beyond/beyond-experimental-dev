@@ -1,26 +1,48 @@
-Files in this folder are libffi (<https://github.com/libffi/libffi>), as
-LiveCode's livecode-thirdparty carried it: git_master/ holds the newer
-sources the arm64 Mac build uses, from commit ee718066
-(git_master/source.txt); src/ and the include_* folders hold the older
-sources, and each platform's generated headers, that the other builds
-use.
+Files in this folder are based on libffi 3.8.3
 
-Two local changes, each marked "OXT-Beyond" in the source:
+The source is the release's archive, libffi-3.8.3.tar.gz, as Ubuntu keeps
+it (libffi_3.8.3.orig.tar.gz, SHA-256
+06eacd3a1ff757683b29985b2515e313a6aff09946f8ed56e07da77a2153943f;
+<https://github.com/libffi/libffi>). What is here of it are the files for
+the processors that the engine is built for, unchanged: all of src/ but the
+two .asm files, ffi_cfi.h, ffi_common.h and tramp.h in include/, and its
+licence, docs/LICENSE.
 
-- In src/arm/sysv.S, the five loads and stores of several VFP registers
-  (in ffi_call_VFP and ffi_closure_VFP) are written in the unified
-  syntax: vldmiagt, vstmiaeq, vstmdb sp! and vldmia, where they were
-  fldmiadgt, fstmiadeq, fstmfdd sp! and fldmiad. They are the same
-  instructions with the same encodings; GNU as takes either spelling,
-  and Clang's integrated assembler, the only assembler in an Android NDK
-  from r24 on, takes only these. tools/ci/tests/test_android_engine.py
-  assembles every libffi assembly file the Android build compiles.
+It replaced two copies that LiveCode had: libffi 3.2.1 (2014), and for Macs
+with Apple Silicon a later state (commit ee718066).
 
-- In src/x86/ffi.c, the declaration of ffi_call_SYSV gives its first
-  parameter, the function that lays out the arguments, the type that
-  function has (ffi_prep_args and ffi_prep_args_raw return unsigned
-  int), as the declaration of ffi_call_win32 beside it already did; it
-  said void. Clang from 16 on refuses a call that passes one where the
-  other is declared, as the NDK's does for the x86 Android build; the
-  assembly calls it the same either way, so nothing changes in what is
-  built. The same test file compiles ffi.c's calls of it.
+
+What is ours
+------------
+
+libffi's configure writes three headers for the machine that it runs on.
+Here they are written by hand, once for all platforms, and the compiler's own
+macros say which one it is:
+
+- include/ffi.h is the release's include/ffi.h.in. Each change is marked
+  "OXT-Beyond" where it is made, and all are in oxt-beyond.patch (made with
+  diff -u against ffi.h.in).
+- include/ffitarget.h includes the one of the processor.
+- include/fficonfig.h says what configure would find, and why.
+
+
+The Windows assembly
+--------------------
+
+libffi has its Windows code in Microsoft's syntax too, in files that go
+through the C preprocessor before the assembler reads them. MSBuild gives the
+assembler the files as they are, so src/x86/win64.asm and src/x86/win32.asm
+are what the preprocessor makes of src/x86/win64_intel.S and
+src/x86/sysv_intel.S:
+
+  python3 tools/ci/tests/test_libffi.py --write-asm
+
+
+The tests
+---------
+
+tools/ci/tests/test_libffi.py checks all this, builds the library for the
+machine it runs on (Linux, macOS, and Windows with Microsoft's compiler) and
+calls functions and callbacks with arguments and results of random types,
+against the C compiler. tests/lcb/vm has LiveCode Builder's side
+(foreign-invoke.lcb, foreign-aggregate.lcb, native-callback.lcb).

@@ -33,7 +33,9 @@ what they drew before, in the nightly fuzzing workflow's "graphics" job).
 0.2.10 replaced PCRE 8.45 (`libpcre/`), the last release of PCRE 1, by PCRE2
 10.49 (`libpcre2/`), with a mode in which a pattern matches what it matched
 before (see `libpcre2/ORIGIN`; `tools/ci/tests/test_pcre2.py` holds it to what
-PCRE 8.45 gave). `tools/ci/tests/test_thirdparty_libraries.py` compiles SQLite, expat,
+PCRE 8.45 gave), and libffi 3.2.1 by 3.8.3, with one set of headers for all
+platforms (see `libffi/ORIGIN`; `tools/ci/tests/test_libffi.py` makes random calls with
+it, on Linux, macOS and Windows). `tools/ci/tests/test_thirdparty_libraries.py` compiles SQLite, expat,
 FreeType, HarfBuzz, giflib and libzip from this folder and checks what they give
 against answers pinned from the versions before (Linux only, no build of the engine needed).
 

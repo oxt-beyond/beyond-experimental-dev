@@ -26,6 +26,7 @@ android-engine.yml. No NDK, SDK or engine is needed.
   python3 -m unittest discover -s tools/ci/tests
 """
 
+import ast
 import contextlib
 import importlib.util
 import io
@@ -525,51 +526,22 @@ class BuildScript(unittest.TestCase):
 
 # ---------------------------------------------------------------------------
 # The assembly the Android build compiles (libffi's), which an NDK from r24
-# on reads only with Clang's integrated assembler: it has no GNU as, which
-# took the old VFP mnemonics that CI's first ARMv7 build stopped on
+# on reads only with Clang's integrated assembler: it has no GNU as
 
 
 ANDROID_ARCHS = ('armv7', 'arm64', 'x86', 'x86_64')
 
-# A load or store of several VFP registers written in the syntax before the
-# unified one (fldmiad, fstmiadeq, fstmfdd, ...): the integrated assembler
-# knows none of them (vldmia, vstmia, vstmdb, vpush and vpop are the same
-# instructions)
-OLD_VFP_MULTIPLE = re.compile(r'^\s*(?:[\w.$]+:\s*)?(f(?:ld|st)m\w*)\b', re.M | re.I)
 
-# The lines CI's first ARMv7 build stopped on (sysv.S lines 365, 414, 425,
-# 475 and 478), and what they are now
-OLD_VFP_LINES = ('\tfldmiadgt\tip, {d0-d7}', '\tfstmiadeq\tr2, {d0-d3}', '\tfstmfdd\tsp!, {d0-d7}',
-                 '\tfldmiad\tsp, {d0-d1}', '\tfldmiad\tsp, {d0-d3}')
-UAL_VFP_LINES = ('\tvldmiagt\tip, {d0-d7}', '\tvstmiaeq\tr2, {d0-d3}', '\tvstmdb\tsp!, {d0-d7}',
-                 '\tvldmia\tsp, {d0-d1}', '\tvldmia\tsp, {d0-d3}')
-
-
-def strip_asm_comments(text):
-    """An assembly file without its C and @ comments (the preprocessor's
-    and GNU as's ARM ones), so that a mnemonic in prose is not taken for
-    an instruction."""
-    text = re.sub(r'/\*.*?\*/', lambda m: '\n' * m.group(0).count('\n'), text, flags=re.S)
-    return re.sub(r'(?://|@).*', '', text)
-
-
-def libffi_android_sources(arch):
-    """What libffi.gyp compiles for Android on an architecture, from its
-    own conditions (Python expressions, as gyp reads them): the include
-    folder and the assembly files, relative to thirdparty/libffi."""
-    text = read('thirdparty', 'libffi', 'libffi.gyp')
-    found = []
-    for m in re.finditer(r"\[\s*'([^']*)',\s*\{\s*'platform_include_dirs':\s*\[\s*'<@\((\w+)\)',?\s*\],"
-                         r"\s*'sources':\s*\[\s*'<@\((\w+)\)'", text, re.S):
-        if eval(m.group(1), {'__builtins__': {}}, {'toolset_os': 'android', 'toolset_arch': arch}):
-            found.append(m.groups()[1:])
-    assert len(found) == 1, (arch, found)
-    def listed(name):
-        block = re.search(r"'%s':\s*\[(.*?)\]" % name, text, re.S).group(1)
-        return re.findall(r"'([^']+)'", block)
-    include = listed(found[0][0])
-    assert len(include) == 1, include
-    return include[0], [s for s in listed(found[0][1]) if s.endswith('.S')]
+def libffi_android_assembly(arch):
+    """The assembly files that libffi.gyp has for Android on an
+    architecture, relative to thirdparty/libffi, from its own conditions
+    (Python expressions, as gyp reads them)."""
+    target = ast.literal_eval(read('thirdparty', 'libffi', 'libffi.gyp'))['targets'][0]
+    found = list(target['sources'])
+    for condition, then in target['conditions']:
+        if eval(condition, {'__builtins__': {}}, {'toolset_os': 'android', 'toolset_arch': arch}):
+            found += then['sources']
+    return [name for name in found if name.endswith('.S')]
 
 
 def android_clang_flags(arch):
@@ -608,75 +580,24 @@ class AndroidAssembly(unittest.TestCase):
         cls.clang, cls.targets = clang_targets()
 
     def test_the_sources(self):
-        """What the gyp file builds for each architecture: the ARM files
-        among them (so that the checks below have something to look at),
-        and each file there."""
-        self.assertEqual(libffi_android_sources('armv7'), ('./include_android', ['src/arm/sysv.S', 'src/arm/trampoline.S']))
-        self.assertEqual(libffi_android_sources('arm64'), ('./include_linux/arm64', ['src/aarch64/sysv.S']))
-        for arch in ANDROID_ARCHS:
-            include, sources = libffi_android_sources(arch)
-            self.assertTrue(sources, arch)
-            self.assertTrue(os.path.isdir(os.path.join(REPO, 'thirdparty', 'libffi', include)), include)
-            for source in sources:
-                self.assertTrue(os.path.isfile(os.path.join(REPO, 'thirdparty', 'libffi', source)), source)
-
-    def test_the_old_mnemonics_are_found(self):
-        """The check below finds each line CI's ARMv7 build stopped on, and
-        none of what they are now, or of a comment naming them."""
-        for line in OLD_VFP_LINES:
-            self.assertTrue(OLD_VFP_MULTIPLE.search(strip_asm_comments(line + '\n')), line)
-            self.assertTrue(OLD_VFP_MULTIPLE.search(strip_asm_comments('label:' + line + '\n')), line)
-        for line in UAL_VFP_LINES + ('\t@ was fldmiad', '/* fstmfdd */', '\tvpush\t{d8}', '\tfldd\td0, [ip]'):
-            self.assertFalse(OLD_VFP_MULTIPLE.search(strip_asm_comments(line + '\n')), line)
-
-    def test_no_old_vfp_multiple(self):
-        for source in libffi_android_sources('armv7')[1]:
-            text = strip_asm_comments(read('thirdparty', 'libffi', *source.split('/')))
-            self.assertEqual([m.group(1) for m in OLD_VFP_MULTIPLE.finditer(text)], [], source)
-        # what CI's ARMv7 build stopped on is gone, and is written so
-        sysv = read('thirdparty', 'libffi', 'src', 'arm', 'sysv.S')
-        for old, new in zip(OLD_VFP_LINES, UAL_VFP_LINES):
-            self.assertNotIn(old + '\n', sysv)
-            self.assertIn(new + '\n', sysv)
-        # a local change to vendored code, marked and recorded as the others
-        self.assertIn('@ OXT-Beyond:', sysv)
-        self.assertIn('src/arm/sysv.S', read('thirdparty', 'libffi', 'ORIGIN'))
-        self.assertIn('[`thirdparty/libffi/ORIGIN`](thirdparty/libffi/ORIGIN)', read('THIRD-PARTY-NOTICES.md'))
-
-    def assemble(self, arch, text):
-        with tempfile.TemporaryDirectory() as tmp:
-            src = os.path.join(tmp, 'case.S')
-            touch(src, text.encode('ascii'))
-            return subprocess.run([self.clang] + android_clang_flags(arch) +
-                                  ['-c', src, '-o', os.path.join(tmp, 'case.o')], capture_output=True, text=True)
-
-    def test_clang_refuses_the_old_mnemonics(self):
-        """The check below would have caught what CI's ARMv7 build stopped
-        on: the integrated assembler refuses each old line, and takes what
-        it is now, with the VFP directive sysv.S has."""
-        if 'armv7' not in self.targets:
-            self.skipTest('no clang here that assembles for ARMv7')
-        head = '\t.syntax unified\n\t.arm\n\t.fpu\tvfp\n'
-        for old, new in zip(OLD_VFP_LINES, UAL_VFP_LINES):
-            p = self.assemble('armv7', head + old + '\n')
-            self.assertNotEqual(p.returncode, 0, old)
-            self.assertIn('invalid instruction', p.stderr)
-            p = self.assemble('armv7', head + new + '\n')
-            self.assertEqual(p.returncode, 0, p.stderr)
+        """What the gyp file builds for each architecture, and each file
+        there (so that the check below has something to look at)."""
+        self.assertEqual({arch: libffi_android_assembly(arch) for arch in ANDROID_ARCHS},
+                         {'armv7': ['src/arm/sysv.S'], 'arm64': ['src/aarch64/sysv.S'],
+                          'x86': ['src/x86/sysv.S'], 'x86_64': ['src/x86/unix64.S', 'src/x86/win64.S']})
 
     def test_clang_assembles_them(self):
         """Each assembly file of each architecture, as the gyp build
-        compiles it: its include folders and config.py's flags."""
+        compiles it: its include folder and config.py's flags."""
         if not self.targets:
             self.skipTest('no clang here that assembles for Android')
         for arch in self.targets:
-            include, sources = libffi_android_sources(arch)
-            for source in sources:
+            for source in libffi_android_assembly(arch):
                 with self.subTest(arch=arch, source=source), tempfile.TemporaryDirectory() as tmp:
-                    path = os.path.join(REPO, 'thirdparty', 'libffi', *source.split('/'))
                     p = subprocess.run([self.clang] + android_clang_flags(arch) +
-                                       ['-DFFI_BUILDING', '-I', os.path.join(REPO, 'thirdparty', 'libffi', include),
-                                        '-I', os.path.dirname(path), '-c', path, '-o', os.path.join(tmp, 'out.o')],
+                                       ['-I', os.path.join(REPO, 'thirdparty', 'libffi', 'include'),
+                                        '-c', os.path.join(REPO, 'thirdparty', 'libffi', *source.split('/')),
+                                        '-o', os.path.join(tmp, 'out.o')],
                                        capture_output=True, text=True)
                     self.assertEqual(p.returncode, 0, p.stderr)
 
@@ -684,7 +605,7 @@ class AndroidAssembly(unittest.TestCase):
 # ---------------------------------------------------------------------------
 # What a current Clang and the NDK's current headers refuse in the sources
 # the Android build compiles, which NDK r15 took: found with a Clang of the
-# same family on x86 (and, for libffi, in CI's third x86 build)
+# same family on x86
 
 
 def c_functions(text, return_type):
@@ -695,56 +616,6 @@ def c_functions(text, return_type):
 
 
 class NewerCompiler(unittest.TestCase):
-
-    def test_ffi_call_sysv_takes_what_it_is_given(self):
-        """x86's ffi_call_SYSV is declared to take the function its callers
-        pass (ffi_prep_args and ffi_prep_args_raw, which return unsigned
-        int): Clang from 16 on refuses the mismatch with the void it said."""
-        text = read('thirdparty', 'libffi', 'src', 'x86', 'ffi.c')
-        decl = re.search(r'extern void ffi_call_SYSV\(([\w ]+\(\*\)\([^)]*\)),', text)
-        self.assertIsNotNone(decl)
-        param = decl.group(1).replace(' ', '')
-        for name in ('ffi_prep_args', 'ffi_prep_args_raw'):
-            self.assertRegex(text, r'\n(?:static\s+)?unsigned int\s*\n?%s\s*\(char \*stack, extended_cif \*ecif\)' % name)
-            self.assertRegex(text, r'ffi_call_SYSV\(%s,' % name)
-        self.assertEqual(param, 'unsignedint(*)(char*,extended_cif*)')
-        # as ffi_call_win32 has always said
-        self.assertIn('ffi_call_win32(unsigned int (*)(char *, extended_cif *)', text)
-        self.assertIn('/* OXT-Beyond:', text[:decl.start()][-600:])
-        self.assertIn('src/x86/ffi.c', read('thirdparty', 'libffi', 'ORIGIN'))
-
-    def ffi_call_sysv_case(self, declaration):
-        """A C file that calls ffi_call_SYSV as ffi.c does, with ffi.c's
-        declaration of it and of what its callers pass."""
-        return ('typedef struct extended_cif extended_cif;\n'
-                'unsigned int ffi_prep_args(char *stack, extended_cif *ecif);\n'
-                'unsigned int ffi_prep_args_raw(char *stack, extended_cif *ecif);\n' + declaration + '\n'
-                'void call(extended_cif *e, unsigned *r, void (*fn)(void))\n'
-                '{\n\tffi_call_SYSV(ffi_prep_args, e, 0, 0, r, fn);\n'
-                '\tffi_call_SYSV(ffi_prep_args_raw, e, 0, 0, r, fn);\n}\n')
-
-    def test_a_compiler_takes_the_call(self):
-        """What the NDK's Clang refused, compiled: the old declaration is an
-        error where the mismatch is (Clang 16 and later make it one by
-        default), and ffi.c's own is not."""
-        clang = shutil.which('clang')
-        if not clang:
-            self.skipTest('no clang here')
-        text = read('thirdparty', 'libffi', 'src', 'x86', 'ffi.c')
-        declaration = re.search(r'extern void ffi_call_SYSV\(.*?\);', text, re.S).group(0)
-        old = declaration.replace('unsigned int (*)(char *, extended_cif *)', 'void (*)(char *, extended_cif *)')
-        self.assertNotEqual(old, declaration)
-        with tempfile.TemporaryDirectory() as tmp:
-            src = os.path.join(tmp, 'case.c')
-            def compile_it(decl):
-                touch(src, self.ffi_call_sysv_case(decl).encode('ascii'))
-                return subprocess.run([clang, '-fsyntax-only', '-Werror=incompatible-function-pointer-types',
-                                       '-Werror=incompatible-pointer-types', src], capture_output=True, text=True)
-            p = compile_it(old)
-            self.assertNotEqual(p.returncode, 0)
-            self.assertIn('incompatible', p.stderr)
-            p = compile_it(declaration)
-            self.assertEqual(p.returncode, 0, p.stderr)
 
     def test_android_bool_functions_return_bools(self):
         """No Android engine function that returns bool returns nil, which

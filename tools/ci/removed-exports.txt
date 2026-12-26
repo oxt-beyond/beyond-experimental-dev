@@ -11,3 +11,14 @@
 # One name a line, or the name of a file that is no longer made; "*" stands
 # for any characters, "#" starts a comment. An entry can go once the newest
 # release no longer has the name either.
+
+# libffi, in the engine and the xTalk Builder programs on macOS and Linux: the
+# parts of a call that are written in each kind of processor's own assembly.
+# Only libffi's ffi_call and closures go to them, and those were never
+# exported. libffi 3.8.3 hides these too.
+ffi_call_unix64
+ffi_closure_unix64
+ffi_call_SYSV
+ffi_closure_SYSV
+ffi_closure_SYSV_V
+ffi_closure_trampoline_table_page
