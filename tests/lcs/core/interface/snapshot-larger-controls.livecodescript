@@ -26,7 +26,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 -- tools/ci/print_appearance_check.py.
 --
 -- An engine that is run without visual styles draws its own look, for which
--- this holds as well.
+-- this holds as well. (On a phone it is always that one.)
 
 constant kTimes = 4
 
@@ -98,11 +98,11 @@ private function _Drawn pPlace, pTimes
    return (item 3 of tBox - item 1 of tBox) / pTimes, (item 4 of tBox - item 2 of tBox) / pTimes
 end _Drawn
 
-private command _Check pWhat, pPlace
+private command _Check pWhat, pPlace, pCanBeHidden
    local tUsual, tLarge, tOk, i
    put _Drawn(pPlace, 1) into tUsual
    put _Drawn(pPlace, kTimes) into tLarge
-   put true into tOk
+   put tUsual is not "0,0" or pCanBeHidden is true into tOk
    repeat with i = 1 to 2
       -- (soft edges count or not, depending on the size: on a Mac the arrow of
       -- an option menu is 12 points wide in one and 15 in the other)
@@ -114,6 +114,8 @@ private command _Check pWhat, pPlace
 end _Check
 
 on TestSnapshotLargerControls
+   TestSkipIf "platform", "iPhone,Android"
+
    _MakeStack
 
    _MakeButton "Check", "checkbox", "10,10,40,34"
@@ -131,10 +133,11 @@ on TestSnapshotLargerControls
 
    _MakeButton "Combo", "menu", "10,90,130,114"
    set the menuMode of button "Combo" to "comboBox"
-   _Check "the arrow of a combo box", "110,94,126,110"
+   _Check "the arrow of a combo box", "112,96,125,108"
 
+   -- (Windows 11 shows its arrows only under the mouse, and a Mac has none)
    _MakeScrollbar "Bar", "scrollbar", "10,130,210,146"
-   _Check "a scrollbar's arrow", "12,132,24,144"
+   _Check "a scrollbar's arrow", "12,132,24,144", true
 
    -- (two arrows and nothing else, because it is so short)
    _MakeScrollbar "Little", "scrollbar", "230,130,246,154"

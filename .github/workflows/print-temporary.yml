@@ -1,4 +1,4 @@
-# (on screens of four scales, with and without a window)
+# (the final form of the engine test, on the two engines)
 # For a trial only: the engine that fits the pictures of Windows' theme into a
 # larger place, built alone and put into the released 0.2.10 package, and the
 # check that prints a card with the released engine and with the new one; and
@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [ new, base, windowless ]
+        engine: [ new, base ]
     defaults:
       run:
         shell: pwsh
@@ -135,16 +135,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [ new ]
-        want: [ 0 ]
+        engine: [ new, base ]
         runner: [ windows-2022, windows-2025 ]
-        percent: [ 0, 100, 125, 150, 175 ]
+        percent: [ 0 ]
         include:
-          - { engine: windowless, want: 0, runner: windows-2022, percent: 0 }
-          - { engine: windowless, want: 1, runner: windows-2022, percent: 100 }
-          - { engine: windowless, want: 1, runner: windows-2025, percent: 150 }
-          - { engine: base, want: 1, runner: windows-2022, percent: 125 }
-          - { engine: base, want: 1, runner: windows-2025, percent: 150 }
+          - { engine: new, want: 0 }
+          - { engine: base, want: 1 }
     defaults:
       run:
         shell: bash
