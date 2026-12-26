@@ -374,20 +374,27 @@ static void end_on_signal(int p_signal)
 
 static void answer_end_signal(void)
 {
-    int t_signal = s_end_signal.exchange(0);
-    update_timer();
-
-    // (a second TERM, while a script still answers the first, does not wait
-    // for that)
-    if (t_signal != SIGTERM || s_term_answering)
-        end_on_signal(t_signal);
-
-    // Without windows a second one waits for the answer, as it always has
+    // Without windows a second TERM waits for the answer to the first, as it
+    // always has. (Before anything else: one that came right after the first had
+    // been taken was a second one that does not wait.)
     sigset_t t_term, t_before;
     sigemptyset(&t_term);
     if (has_no_windows())
         sigaddset(&t_term, SIGTERM);
     pthread_sigmask(SIG_BLOCK, &t_term, &t_before);
+
+    int t_signal = s_end_signal.exchange(0);
+    update_timer();
+    if (t_signal == 0)
+    {
+        // (a handler has just answered it: check_end_signal)
+        pthread_sigmask(SIG_SETMASK, &t_before, NULL);
+        return;
+    }
+
+    // (with windows it does not wait while a script still answers the first)
+    if (t_signal != SIGTERM || s_term_answering)
+        end_on_signal(t_signal);
 
     // The script that goes on when the engine does may look at the result next,
     // which the engine's own messages clear
@@ -509,8 +516,6 @@ static void check_end_signal(void *p_context)
     s_answering_in_handler = 0;
 }
 
-#if defined(_LINUX_DESKTOP)
-
 static bool on_main_thread(void)
 {
     return syscall(SYS_gettid) == getpid();
@@ -519,13 +524,15 @@ static bool on_main_thread(void)
 // A signal that the system has given to another thread than the engine's
 // first one, where scripts run. The engine's background jobs take none
 // (async-core.cpp), but its other threads do, and those that GTK 3, a browser
-// or a player starts.
+// or a player starts. A server engine has some too: Pango's.
 static void hand_to_main_thread(int sig)
 {
     int t_saved_errno = errno;
     syscall(SYS_tgkill, getpid(), getpid(), sig);
     errno = t_saved_errno;
 }
+
+#if defined(_LINUX_DESKTOP)
 
 MCLinuxTermHold::MCLinuxTermHold(void)
 {
@@ -542,14 +549,12 @@ MCLinuxTermHold::~MCLinuxTermHold(void)
 
 static void handle_signal(int sig, siginfo_t *, void *p_context)
 {
-#if defined(_LINUX_DESKTOP)
     // (the others only set a flag, or are a fault of the thread's own)
     if ((sig == SIGTERM || sig == SIGCHLD || sig == SIGALRM) && !on_main_thread())
     {
         hand_to_main_thread(sig);
         return;
     }
-#endif
 
     switch (sig)
     {
