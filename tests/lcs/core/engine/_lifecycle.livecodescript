@@ -60,6 +60,18 @@ on startUp
       end try
       quit 5
    end if
+   if _once("quit with events waiting") then
+      repeat 3 times
+         create invisible stack "Gone"
+         set the title of stack "Gone" to "One"
+         set the title of stack "Gone" to "Two"
+         -- (which looks for events, and leaves them)
+         get the mouse
+         delete stack "Gone"
+      end repeat
+      get the mouse
+      quit 7
+   end if
    if _once("exit to top in startUp") then
       send "_later" to me in 50 milliseconds
       exit to top
