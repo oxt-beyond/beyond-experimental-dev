@@ -275,6 +275,24 @@ class TheScript(unittest.TestCase):
         for closed in re.findall(r'(?m)^ *moreClose (.*)$', self.code):
             self.assertNotIn('tMW', closed)
 
+    def test_the_script_editor_is_closed_without_a_message_to_come(self):
+        # it brings its panes up to date half a second after the last key; by
+        # then the next step has deleted the stack whose script it showed
+        self.assertRegex(self.more, r'(?m)^command moreCloseEditor pSE\n(?:   .*\n)*'
+                                    r'   send "cancelPendingMessages" to group "Editor" [^\n]*\n   close stack pSE\n')
+        self.assertNotRegex(self.code, r'close stack tSE\b')
+        self.assertRegex(self.more, r'(?m)^command moreStart .*\n(?:   .*\n)*   moreCloseEditor tourStackNamed\("revNewScriptEditor"\)\n')
+
+    def test_the_list_of_completions_is_waited_for_and_put_away(self):
+        # on a slow Mac it came after the picture, and stayed over the next ones
+        step = re.search(r'(?ms)^on tour_more_se_completions$.*?^end tour_more_se_completions$', self.more).group(0)
+        waits, takes = step.index('until moreListOpen()'), step.index('tourShotRect')
+        puts_away, switches_off = step.index('"ideAutocompleteCancelFind"'), step.rindex('"Options|Autocomplete"')
+        self.assertLess(waits, takes)
+        self.assertLess(takes, puts_away)
+        self.assertLess(puts_away, switches_off)
+        self.assertRegex(self.more, r'(?m)^function moreListOpen$')
+
     def test_the_mouse_comes_onto_the_menu_bar_from_elsewhere(self):
         self.assertRegex(self.code, r'(?m)^command moreMenubar .*\n(?:   .*\n)*   tourMouseAway\n(?:   .*\n)*   moreMenuAt ')
 

@@ -53,8 +53,7 @@ command moreStart pStep
       if pStep is "standalone-settings" then get tourSampleStack()
       exit moreStart
    end if
-   put tourStackNamed("revNewScriptEditor") into tStack
-   if tStack is not empty then close stack tStack
+   moreCloseEditor tourStackNamed("revNewScriptEditor")
    moreClose "oxt_ui_tour" & return & kSample & return & kMoreObjects & return & kMoreGrid & return & kMoreStops
    lock messages
    repeat for each item tStack in (kSample & comma & kMoreObjects & comma & kMoreGrid)
@@ -792,6 +791,16 @@ command moreEditScript pObject, @rSE
    tourOnScreen rSE
 end moreEditScript
 
+-- Closes the Script Editor's window without its question about a script that
+-- was changed. It brings its panes up to date half a second after the last
+-- key: closed by hand it takes that message back, but a script that closes
+-- it has to, or the message comes when the next step has deleted the stack
+command moreCloseEditor pSE
+   if pSE is empty or there is not a stack pSE then exit moreCloseEditor
+   send "cancelPendingMessages" to group "Editor" of card "Main" of stack pSE
+   close stack pSE
+end moreCloseEditor
+
 command moreEditorMenu pMenu, pFile
    local tSE, tButton, tError
    moreScriptEditor tSE
@@ -804,7 +813,7 @@ command moreEditorMenu pMenu, pFile
       end if
    catch tError
    end try
-   close stack tSE
+   moreCloseEditor tSE
    if tError is not empty then throw tError
 end moreEditorMenu
 
@@ -842,7 +851,7 @@ on tour_more_se_context
       moreMenuAt moreOnScreen(tSE, the left of tField + 60, the top of tField + 40), "g04-se-context", true
    catch tError
    end try
-   close stack tSE
+   moreCloseEditor tSE
    if tError is not empty then throw tError
 end tour_more_se_context
 
@@ -863,7 +872,7 @@ on tour_more_se_gutter
    catch tError
    end try
    moreNoBreakpoint tourSample("Push"), 2
-   close stack tSE
+   moreCloseEditor tSE
    if tError is not empty then throw tError
 end tour_more_se_gutter
 
@@ -875,7 +884,7 @@ on tour_more_se_tab_menu
       moreMenuAt moreOnScreen(tSE, the left of tTabs + 40, the top of tTabs + 11), "g04-se-tab-menu", true
    catch tError
    end try
-   close stack tSE
+   moreCloseEditor tSE
    if tError is not empty then throw tError
 end tour_more_se_tab_menu
 
@@ -890,7 +899,7 @@ command moreEditorPane pPane, pFile
    catch tError
    end try
    if pPane is "Breakpoints" then moreNoBreakpoint tourSample("Push"), 2
-   close stack tSE
+   moreCloseEditor tSE
    if tError is not empty then throw tError
 end moreEditorPane
 
@@ -938,7 +947,7 @@ command moreEditorModal pCommand, pFile
    catch tError
       tourRecord "INFO" && pFile && pCommand & ":" && tourJoin(tError)
    end try
-   close stack tSE
+   moreCloseEditor tSE
    moreModalEnd
 end moreEditorModal
 
@@ -1749,7 +1758,7 @@ end tour_more_splash
 -- the list of completions, off until Edit > Options > Autocomplete is
 -- ticked, for the first letters of a property typed
 on tour_more_se_completions
-   local tSE, tField, tEdit, tError, tRect
+   local tSE, tField, tEdit, tUntil, tError, tRect
    moreScriptEditor tSE
    put the long id of field "Script" of group "Editor" of card "Main" of stack tSE into tField
    put the long id of button "Edit" of group "Menubar" of card "Main" of stack tSE into tEdit
@@ -1762,6 +1771,11 @@ on tour_more_se_completions
       select after line 1 of tField
       moreHand "key Return" & return & "type set the vis"
       moreHandDone
+      -- (a slow machine looks the words up for longer the first time)
+      put the milliseconds + 15000 into tUntil
+      repeat until moreListOpen() or the milliseconds > tUntil
+         tourWait 250
+      end repeat
       tourWait 1500
       tourRecord "INFO more-se-completions: the line typed is" && tourJoin(line 2 of the text of tField) & "; open" && tourJoin(the openStacks)
       tourShotRect (item 1 of tRect) & "," & (item 2 of tRect) & "," & (item 3 of tRect + 60) & "," & (item 4 of tRect), "g17-se-completions"
@@ -1769,10 +1783,21 @@ on tour_more_se_completions
       moreHandDone
    catch tError
    end try
+   -- (a list that comes late would stay: nothing closes it once it is off)
+   if there is a stack "ideautocompletelibrary" then
+      dispatch "ideAutocompleteCancelFind" to stack "ideautocompletelibrary" with the long id of group "Editor" of card "Main" of stack tSE, true
+   end if
    dispatch "menuPick" to tEdit with "Options|Autocomplete"
-   close stack tSE
+   moreCloseEditor tSE
    if tError is not empty then throw tError
 end tour_more_se_completions
+
+-- Whether the list of completions is to be seen: on Windows it is moved off
+-- the screen in place of being hidden
+function moreListOpen
+   if there is not a stack "ideAutoCompletePopup" then return false
+   return the visible of stack "ideAutoCompletePopup" and the right of stack "ideAutoCompletePopup" > 0
+end moreListOpen
 
 -- a variable's own window, opened from the Variables pane while a script
 -- is stopped at a breakpoint: a value, an array and an item of the array
@@ -1807,7 +1832,7 @@ on tour_more_se_variables
    tourWait 500
    dispatch "revSetTestEnvironment" to stack "Home" with true
    moreNoBreakpoint tButton, 6
-   if there is a stack tSE then close stack tSE
+   moreCloseEditor tSE
    if there is a stack kMoreStops then close stack kMoreStops
    choose pointer tool
    if sMoreVisual is empty then throw "the button's press stopped no script"
