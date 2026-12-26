@@ -1,9 +1,11 @@
 # Android test suite (tools/ci/android_tests.py): LiveCode Script tests known
 # to fail in an Android standalone built with the 9.6.3 engine, run on an
 # Android emulator. One "lcs: <test>" per line; "? " before it: fails only
-# sometimes; text after " #" is a comment. A test that needs what a
-# standalone cannot have (the IDE, the documentation, the LiveCode Builder
-# compiler) skips there, through the test library's requirements
+# sometimes; "- " before it: not run with this engine (it writes past its
+# memory in that test and can go on, and the app then stops in a later one);
+# text after " #" is a comment. A test that needs what a standalone cannot
+# have (the IDE, the documentation, the LiveCode Builder compiler) skips
+# there, through the test library's requirements
 # (tests/_testlib.livecodescript), and is not here.
 
 lcs: core/array/array: TestLegacyEncodeKeepsTheKeys  # 9.6.3 makes the array's own keys "?" in an arrayEncode with a version before 7.0; fixed in OXT-Beyond's engine (December 2026)
@@ -286,13 +288,13 @@ lcs: core/files/trash: TestTrashTakesTheDefaultFolder  # 9.6.3 cannot compile th
 lcs: core/filters/filters: TestFiltersConversionWithoutEncoding  # 9.6.3's engine stops the app: a "u" with no encoding in the format of binaryEncode; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/filters/filters: TestFiltersMessageDigestUnknownType
 ? lcs: core/filters/filters: TestFiltersUrldecodeTrailingPercent # 9.6.3's engine reads one byte past the text for a trailing %, so the result changes from run to run (fixed in OXT-Beyond's, #694)
-? lcs: core/graphics/bmp: TestBMPWithARunMissing  # 9.6.3 does not clear the memory of an RLE BMP, so what it held can show in the pixels a delta passes; fixed in #699
+- lcs: core/graphics/bmp: TestBMPWithARunMissing  # 9.6.3 writes 2 bytes past the memory it keeps this picture in, and the app stops in this test or a later one (TestBMPOfOS2 in run 51870063763); fixed in #699
 ? lcs: core/graphics/damaged-images: TestBMPOf12BitsAPixelIsBlackPastItsRow  # 9.6.3 reads the pixels past the end of its row from memory; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/damaged-images: TestBMPOf15BitFieldsIsNotTaken  # 9.6.3 crashes on this picture; fixed in OXT-Beyond's engine (December 2026)
-? lcs: core/graphics/damaged-images: TestBMPPixelsPastItsColoursAreNone  # 9.6.3 crashes on this picture (the app stopped), though not always: it passed in run 47608214813; fixed in #699
+- lcs: core/graphics/damaged-images: TestBMPPixelsPastItsColoursAreNone  # 9.6.3 writes past the memory it keeps this picture in, as in TestBMPWithARunMissing of core/graphics/bmp; fixed in #699
 lcs: core/graphics/damaged-images: TestBMPWithAVeryLongRowIsNotTaken  # 9.6.3 crashes on this picture (its row is read into a buffer of 4 bytes); fixed in OXT-Beyond's engine (December 2026)
-lcs: core/graphics/damaged-images: TestBMPWithNoRowsHasNoData  # 9.6.3 crashes when it is asked for the text of this picture, or gives what lay in memory; fixed in OXT-Beyond's engine (December 2026)
-lcs: core/graphics/damaged-images: TestBMPWithNoWidthIsAnImageWithNoWidth  # 9.6.3 goes through 2 thousand million rows of this picture, for longer than 60 s; fixed in OXT-Beyond's engine (December 2026)
+? lcs: core/graphics/damaged-images: TestBMPWithNoRowsHasNoData  # 9.6.3 crashes when it is asked for the text of this picture, or gives what lay in memory; fixed in OXT-Beyond's engine (December 2026)
+? lcs: core/graphics/damaged-images: TestBMPWithNoWidthIsAnImageWithNoWidth  # 9.6.3 goes through 2 thousand million rows of this picture, for 20 s or more, and the app stops sometimes; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/damaged-images: TestBMPWithTooManyColoursIsNotTaken  # 9.6.3 did not end on this picture within 60 s; fixed in #699
 lcs: core/graphics/damaged-images: TestBitFieldBMPWithAVeryLongRowIsNotTaken  # 9.6.3 crashes on this picture (its row is read into a buffer of 4 bytes); fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/damaged-images: TestFlippedPictureThatJPEGCannotHoldIsSaved  # 9.6.3 cannot open the stack saved with it; fixed in OXT-Beyond's engine (December 2026)
@@ -309,19 +311,19 @@ lcs: core/graphics/damaged-images: TestStackWithAPictureWithNoPixelsOpensAgain  
 lcs: core/graphics/damaged-images: TestVeryTallBMPIsNotTaken  # 9.6.3 crashes on this picture (the app stopped); fixed in #699
 lcs: core/graphics/damaged-images: TestVeryWideBMPLoads  # 9.6.3 crashes on this picture (the app stopped); fixed in #699
 lcs: core/graphics/damaged-images: TestVeryWidePPMIsNotTaken  # 9.6.3 crashes on this picture (its row is written past a buffer of 4 bytes); fixed in OXT-Beyond's engine (December 2026)
-lcs: core/graphics/damaged-images: TestXBMEndingEarlyIsNotTaken  # 9.6.3 crashes on this picture (the app stopped); fixed in #699
+- lcs: core/graphics/damaged-images: TestXBMEndingEarlyIsNotTaken  # 9.6.3 writes a byte 4 GB past the line it reads: the app stops there, or goes on with that byte changed; fixed in #699
 ? lcs: core/graphics/damaged-images: TestXBMWithALineOf128CharactersLoads  # 9.6.3 reads past the end of its line; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/graphics/damaged-images: TestXBMWithXPMDefinesLoads  # 9.6.3 tells the compiler that these defines cannot be there; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/damaged-images: TestXPMEndingEarlyIsNotTaken  # 9.6.3 crashes on this picture (the app stopped); fixed in #699
 lcs: core/graphics/damaged-images: TestXPMWith2000000000ColoursIsNotTaken  # 9.6.3 asks for 16 GB for the colours of this picture, and is ended by the system; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/damaged-images: TestXPMWith65536CharactersAPixelIsNotTaken  # 9.6.3 crashes on this picture (its pixels are read from far past its line); fixed in OXT-Beyond's engine (December 2026)
-lcs: core/graphics/damaged-images: TestXPMWithNoWidthHasNoData  # 9.6.3 crashes when it is asked for the text of this picture, or gives what lay in memory; fixed in OXT-Beyond's engine (December 2026)
+? lcs: core/graphics/damaged-images: TestXPMWithNoWidthHasNoData  # 9.6.3 crashes when it is asked for the text of this picture, or gives what lay in memory; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/damaged-images: TestXWD65537WideLoads  # 9.6.3 crashes on this picture (it writes the pixels of a row without end); fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/graphics/damaged-images: TestXWDNameWithNoEndIsThatName  # 9.6.3 reads past the end of the name; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/graphics/damaged-images: TestXWDPixelsThatItDoesNotHoldAreBlack  # 9.6.3 reads pixels and colours past the end of the picture's from memory; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/damaged-images: TestXWDWith65537RowsLoads  # 9.6.3 does not end on this picture; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/damaged-images: TestXWDWithLinesOf2GBIsNotTaken  # 9.6.3 crashes on this picture (its lines are read from a buffer of no bytes); fixed in OXT-Beyond's engine (December 2026)
-lcs: core/graphics/damaged-images: TestXWDWithNoRowsHasNoData  # 9.6.3 crashes when it is asked for the text of this picture, or gives what lay in memory; fixed in OXT-Beyond's engine (December 2026)
+? lcs: core/graphics/damaged-images: TestXWDWithNoRowsHasNoData  # 9.6.3 crashes when it is asked for the text of this picture, or gives what lay in memory; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/drawing: TestDrawingClip
 lcs: core/graphics/drawing: TestDrawingClipMalformed
 lcs: core/graphics/drawing: TestDrawingPolygonCounts

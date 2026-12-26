@@ -785,11 +785,14 @@ jobs:
 
       # The tests and what they read, beside the stack file, for each
       # build; the IDE's lc-compile compiles the LiveCode Builder modules of
-      # tests/ (android_tests.py prepare)
+      # tests/ (android_tests.py prepare). A test that makes an engine write
+      # past its memory and go on is left out of that engine's build
+      # (--engine: the lines marked "- " in its baseline), as the app could
+      # then stop in any test after it
       - name: Build the tests' standalone with each engine
         run: |
           for engine in 9.6.3 beyond; do
-            python3 tools/ci/android_tests.py prepare --work "$WORK/tests-$engine" --ide "$IDE"
+            python3 tools/ci/android_tests.py prepare --work "$WORK/tests-$engine" --ide "$IDE" --engine "$engine"
             flag=()
             [ "$engine" = beyond ] && flag=(--android-engine beyond)
             python3 tools/ci/android_check.py ide --install "$IDE" --platform "$PLATFORM" \
