@@ -674,11 +674,10 @@ Parse_stat MCMessage::parse(MCScriptPoint &sp)
 			return PS_ERROR;
 		}
 
-        if (script && sp.skip_eol() != PS_NORMAL)
-        {
-            sp.adderror(PE_SEND_SCRIPTINTIME);
-            return PS_ERROR;
-        }
+        // OXT-Beyond: (what "do" runs, and what is sent, has no end of the line behind its last
+        // statement, often. That was an error here, as if something had come after the target)
+        if (script)
+            sp.skip_eol();
         
         return gettime(sp, &(&in), units);
 	}

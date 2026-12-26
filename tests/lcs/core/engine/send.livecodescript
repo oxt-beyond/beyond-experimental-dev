@@ -139,6 +139,33 @@ on TestSendScript
 		there is not a button 1 of tStack
 end TestSendScript
 
+-- What "do" runs has no end of the line behind its last statement, as a rule. (send script
+-- did not compile there)
+on TestSendScriptAsTheLastStatement
+	local tStack
+	create stack
+	put it into tStack
+	set the script of tStack to "on takes pWhat; set the cTook of me to pWhat; end takes"
+
+	do "send script" && quote & "takes cat" & quote && "to" && tStack
+	TestAssertIs "the only one that do runs", the cTook of tStack, "cat"
+
+	do "get 1" & return & "send script" && quote & "takes dog" & quote && "to" && tStack
+	TestAssertIs "the last line", the cTook of tStack, "dog"
+
+	do "get 1; send script" && quote & "takes cow" & quote && "to" && tStack
+	TestAssertIs "the last one in a line", the cTook of tStack, "cow"
+
+	do "send script" && quote & "takes pig" & quote && "to" && tStack && "-- and a comment"
+	TestAssertIs "with a comment", the cTook of tStack, "pig"
+
+	do "send script" && quote & "takes hen" & quote && "to" && tStack & "; set the cAfter of" && tStack && "to the cTook of" && tStack
+	TestAssertIs "with another one behind it", the cAfter of tStack, "hen"
+
+	send "send script" && quote & "takes fox" & quote && "to me;" to tStack
+	TestAssertIs "in a statement that is sent", the cTook of tStack, "fox"
+end TestSendScriptAsTheLastStatement
+
 on TestSendScriptEvaluation
 	local tVar
 	put "Something" into tVar
