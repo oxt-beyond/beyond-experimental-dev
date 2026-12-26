@@ -215,13 +215,13 @@ Parse_stat MCHandlerlist::findvar(MCNameRef p_name, bool p_ignore_uql, MCVarref 
 
 	if (MCNameIsEqualToCaseless(p_name, MCN_msg))
 	{
-		*dptr = new (nothrow) MCVarref(MCmb);
+		*dptr = new (nothrow) MCVarref(MCGlobalVariablesGetMessageBox());
 		return PS_NORMAL;
 	}
 
 	if (MCNameIsEqualToCaseless(p_name, MCN_each))
 	{
-		*dptr = new (nothrow) MCVarref(MCeach);
+		*dptr = new (nothrow) MCVarref(MCGlobalVariablesGetEach());
 		return PS_NORMAL;
 	}
 
@@ -230,7 +230,7 @@ Parse_stat MCHandlerlist::findvar(MCNameRef p_name, bool p_ignore_uql, MCVarref 
 	// 'code' in 'global' scope).
 	if (MCStringGetNativeCharAtIndex(MCNameGetString(p_name), 0) == '$')
 	{
-		for (tmp = MCglobals ; tmp != NULL ; tmp = tmp->getnext())
+		for (tmp = MCGlobalVariablesGetNewest() ; tmp != NULL ; tmp = tmp->getnext())
 			if (tmp->hasname(p_name))
 			{
 				*dptr = tmp -> newvarref();
@@ -466,7 +466,7 @@ void MCHandlerlist::undeclare(const uint2 p_counts[3])
 		MCValueRelease(cinfo[nconstants] . value);
 	}
 
-	// (Only the references: MCglobals has the globals themselves)
+	// (Only the references: the globals themselves are nobody's, variable.h)
 	if (nglobals > p_counts[2])
 		nglobals = p_counts[2];
 }

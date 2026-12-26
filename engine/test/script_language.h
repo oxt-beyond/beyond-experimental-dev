@@ -125,8 +125,8 @@ protected:
 
 		ASSERT_TRUE(MCErrorsInitialize());
 		ASSERT_TRUE(MCScriptResultInitialize());
-		ASSERT_TRUE(MCVariable::ensureglobal(MCN_each, MCeach));
-		ASSERT_TRUE(MCVariable::ensureglobal(MCN_msg, MCmb));
+		MCGlobalVariablesInitialize();
+		ASSERT_TRUE(MCGlobalVariablesOpen());
 		MCCallStackInitialize();
 		MCscreen = m_screen = new TestScreen;
 
@@ -142,14 +142,7 @@ protected:
 		MCDeletedObjectsTeardown();
 		delete MCundos;
 		delete m_screen;
-		while (MCglobals != nullptr)
-		{
-			MCVariable *t_global = MCglobals;
-			MCglobals = MCglobals->getnext();
-			delete t_global;
-		}
-		MCeach = nullptr;
-		MCmb = nullptr;
+		MCGlobalVariablesFinalize();
 		MCScriptResultFinalize();
 		MCErrorsFinalize();
 		MCundos = m_old_undos;

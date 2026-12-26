@@ -2307,7 +2307,7 @@ void MCStringsSortAddItem(MCExecContext &ctxt, MCSortnode *items, uint4 &nitems,
             p_capture -> Begin();
 		MCerrorlock++;
         if (p_input != nil)
-            MCeach->set(ctxt, p_input);
+            MCGlobalVariablesGetEach()->set(ctxt, p_input);
         t_success = ctxt . EvalExprAsValueRef(by, EE_UNDEFINED, &t_output);
 		MCerrorlock--;
         if (p_capture != nil)
@@ -2754,7 +2754,7 @@ void MCStringsExecSort(MCExecContext& ctxt, Sort_type p_dir, Sort_type p_form, M
         MCerrorlock++;
         for(uindex_t i = 0; i < p_count; i++)
         {
-            MCeach -> set(ctxt, p_items[i]);
+            MCGlobalVariablesGetEach() -> set(ctxt, p_items[i]);
             t_capture . Begin();
             bool t_key_ok;
             t_key_ok = ctxt . EvalExprAsValueRef(p_by, EE_UNDEFINED, t_temp_items[i]);

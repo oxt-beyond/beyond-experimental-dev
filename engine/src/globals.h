@@ -77,9 +77,6 @@ extern MCUIDC *MCscreen;
 
 extern Boolean MCalarm;
 
-extern MCVariable *MCmb;
-extern MCVariable *MCeach;
-extern MCVariable *MCglobals;
 
 // global properties
 

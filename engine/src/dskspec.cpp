@@ -26,6 +26,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "stack.h"
 #include "object.h"
 #include "globals.h"
+#include "variable.h"
 #include "param.h"
 #include "osspec.h"
 
@@ -80,15 +81,15 @@ bool MCS_put(MCExecContext &ctxt, MCSPutKind p_kind, MCStringRef p_string)
     switch (p_kind)
 	{
 	case kMCSPutBeforeMessage:
-        t_success = MCmb -> set(ctxt, p_string, kMCVariableSetBefore);
+        t_success = MCGlobalVariablesGetMessageBox() -> set(ctxt, p_string, kMCVariableSetBefore);
         break;
 	case kMCSPutOutput:
 	case kMCSPutIntoMessage:
-		t_success = MCmb -> set(ctxt, p_string);
+		t_success = MCGlobalVariablesGetMessageBox() -> set(ctxt, p_string);
         break;
     case kMCSPutAfterMessage:
         // SN-2014-04-11 [[ FasterVariable ]] parameter updated to use the new 'set' operation on variables
-        t_success = MCmb -> set(ctxt, p_string, kMCVariableSetAfter);
+        t_success = MCGlobalVariablesGetMessageBox() -> set(ctxt, p_string, kMCVariableSetAfter);
         break;
 	default:
         t_success = false;

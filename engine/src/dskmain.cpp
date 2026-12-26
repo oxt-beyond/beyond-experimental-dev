@@ -343,7 +343,7 @@ bool X_init(const X_init_options& p_options)
 		}
 		
 		if (MCStringIsEqualToCString(argv[i], "-h", kMCCompareExact)
-			&& MCglobals == NULL)
+			&& MCGlobalVariablesGetNewest() == nil)
 		{
 			s_told_startup_error = "";
 			MCDiagnosticsWriteLine("LiveCode %@ Copyright 2003-2015 LiveCode Ltd\n\

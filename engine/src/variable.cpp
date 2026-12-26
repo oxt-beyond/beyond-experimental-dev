@@ -1092,6 +1092,64 @@ bool MCVariable::converttomutabledata(MCExecContext& ctxt)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+static MCVariable *s_globals;
+static MCVariable *s_message_box;
+static MCVariable *s_each;
+
+void MCGlobalVariablesInitialize(void)
+{
+	s_globals = nil;
+	s_message_box = nil;
+	s_each = nil;
+}
+
+void MCGlobalVariablesFinalize(void)
+{
+	MCGlobalVariablesDeleteNewerThan(nil);
+	s_message_box = nil;
+	s_each = nil;
+}
+
+bool MCGlobalVariablesOpen(void)
+{
+	if (!MCVariable::ensureglobal(MCN_msg, s_message_box))
+		return false;
+	s_message_box -> setmsg();
+
+	return MCVariable::ensureglobal(MCN_each, s_each);
+}
+
+MCVariable *MCGlobalVariablesGetNewest(void)
+{
+	return s_globals;
+}
+
+void MCGlobalVariablesAdd(MCVariable *p_variable)
+{
+	p_variable -> setnext(s_globals);
+	s_globals = p_variable;
+}
+
+void MCGlobalVariablesDeleteNewerThan(MCVariable *p_variable)
+{
+	while (s_globals != p_variable && s_globals != nil)
+	{
+		MCVariable *t_global = s_globals;
+		s_globals = t_global -> getnext();
+		delete t_global;
+	}
+}
+
+MCVariable *MCGlobalVariablesGetMessageBox(void)
+{
+	return s_message_box;
+}
+
+MCVariable *MCGlobalVariablesGetEach(void)
+{
+	return s_each;
+}
+
 MCVariable *MCVariable::lookupglobal_cstring(const char *p_name)
 {
     MCAutoStringRef t_string;
@@ -1111,7 +1169,7 @@ MCVariable *MCVariable::lookupglobal_cstring(const char *p_name)
 MCVariable *MCVariable::lookupglobal(MCNameRef p_name)
 {
 	// See if the global already exists.
-	for(MCVariable *t_var = MCglobals; t_var != nil; t_var = t_var -> next)
+	for (MCVariable *t_var = s_globals; t_var != nil; t_var = t_var -> next)
 		if (t_var -> hasname(p_name))
 			return t_var;
 
@@ -1150,8 +1208,7 @@ bool MCVariable::ensureglobal(MCNameRef p_name, MCVariable*& r_var)
 
 	t_new_global -> is_global = true;
 
-	t_new_global -> next = MCglobals;
-	MCglobals = t_new_global;
+	MCGlobalVariablesAdd(t_new_global);
 
 	r_var = t_new_global;
 

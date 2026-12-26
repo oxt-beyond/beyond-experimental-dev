@@ -201,6 +201,41 @@ TEST_F(script_language, knows_whose_handler_has_called)
 	delete t_other;
 }
 
+TEST_F(script_language, has_global_variables)
+{
+	// "msg" and "each" are there without a declaration, in every script. (What "put"
+	// does with "msg" is each platform's own: a server writes it to its page)
+	MCVariable *t_own = MCGlobalVariablesGetNewest();
+	ASSERT_TRUE(MCGlobalVariablesGetMessageBox()->setvalueref(MCNAME("3")));
+	EXPECT_EQ(run("return msg + 1"), "4");
+	EXPECT_EQ(value("msg"), "3");
+	EXPECT_EQ(run("local tList\nput \"b,a,c\" into tList\nsort items of tList by each\nreturn tList"), "a,b,c");
+	EXPECT_EQ(MCGlobalVariablesGetNewest(), t_own);
+
+	// Any other one is there from when a script names it, for all scripts
+	EXPECT_EQ(run("global gFirst, gSecond\nput 7 into gFirst\nput 8 into gSecond\nreturn gFirst"), "7");
+	EXPECT_EQ(run("global gFirst\nreturn gFirst"), "7");
+	MCVariable *t_second = MCGlobalVariablesGetNewest();
+	ASSERT_NE(t_second, nullptr);
+	EXPECT_TRUE(t_second->hasname(MCNAME("gSecond")));
+	ASSERT_NE(t_second->getnext(), nullptr);
+	EXPECT_TRUE(t_second->getnext()->hasname(MCNAME("gFirst")));
+
+	// The engine can add one of its own, and what came last can go again
+	MCVariable *t_engines = nullptr;
+	ASSERT_TRUE(MCVariable::createwithname(MCNAME("$_OWN"), t_engines));
+	ASSERT_TRUE(t_engines->setvalueref(MCNAME("own")));
+	MCGlobalVariablesAdd(t_engines);
+	EXPECT_EQ(MCVariable::lookupglobal(MCNAME("$_OWN")), t_engines);
+	EXPECT_EQ(run("return $_OWN"), "own");
+	// (a script that uses it goes first)
+	ASSERT_TRUE(m_object->compile("on nothing\nend nothing"));
+	MCGlobalVariablesDeleteNewerThan(t_second);
+	EXPECT_EQ(MCGlobalVariablesGetNewest(), t_second);
+	EXPECT_EQ(MCVariable::lookupglobal(MCNAME("$_OWN")), nullptr);
+	EXPECT_EQ(MCVariable::lookupglobal(MCNAME("GFIRST")), t_second->getnext());
+}
+
 TEST_F(script_language, says_what_is_wrong_with_a_script)
 {
 	static const struct { const char *script; const char *first; uint2 line; } s_cases[] =

@@ -352,7 +352,7 @@ bool MCExpressionMatcher::match(MCExecContext& ctxt, MCRange p_source_range)
     if (!MCStringCopySubstring(m_string_source, p_source_range, &t_string))
         return false;
     
-    MCeach->set(ctxt, *t_string);
+    MCGlobalVariablesGetEach()->set(ctxt, *t_string);
     
     MCerrorlock++;
     bool t_match, t_success;
@@ -369,14 +369,14 @@ bool MCExpressionMatcher::match(MCExecContext& ctxt, MCNameRef p_key, bool p_mat
 {
     if (p_match_key)
     {
-        MCeach->set(ctxt, p_key);
+        MCGlobalVariablesGetEach()->set(ctxt, p_key);
     }
     else
     {
         MCValueRef t_element;
         if (!MCArrayFetchValue(m_array_source, m_options == kMCStringOptionCompareCaseless, p_key, t_element))
             return false;
-        MCeach->set(ctxt, t_element);
+        MCGlobalVariablesGetEach()->set(ctxt, t_element);
     }
     
     MCerrorlock++;

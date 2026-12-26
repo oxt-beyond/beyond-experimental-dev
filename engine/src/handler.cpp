@@ -762,7 +762,7 @@ void MCHandler::undeclare(const uint2 p_counts[3])
 		MCValueRelease(cinfo[nconstants] . value);
 	}
 
-	// (Only the references: MCglobals has the globals themselves)
+	// (Only the references: the globals themselves are nobody's, variable.h)
 	if (nglobals > p_counts[2])
 		nglobals = p_counts[2];
 }

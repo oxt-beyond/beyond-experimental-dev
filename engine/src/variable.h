@@ -663,6 +663,35 @@ public:
     }
 };
 
-///////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
+
+// The global variables of scripts (variable.cpp). There is one from when a script first
+// names it (MCVariable::ensureglobal) until the engine ends, so a pointer to it stays good.
+//
+// All of it is on the thread that scripts run on.
+
+// (an engine can start in a process that had one before)
+void MCGlobalVariablesInitialize(void);
+void MCGlobalVariablesFinalize(void);
+
+// Makes "msg" and "each", which every script has without a declaration
+bool MCGlobalVariablesOpen(void);
+
+// The one that came last, or nil. Its getnext() is the one that came before it
+MCVariable *MCGlobalVariablesGetNewest(void);
+
+// Takes in one that the engine has made itself, such as the $_GET of a server's script
+void MCGlobalVariablesAdd(MCVariable *p_variable);
+
+// Deletes those that came after p_variable, which nothing may use then: for a script that
+// is read once more (MCNewSyntaxRetry)
+void MCGlobalVariablesDeleteNewerThan(MCVariable *p_variable);
+
+// "msg", the text of the message box
+MCVariable *MCGlobalVariablesGetMessageBox(void);
+// "each", which has the item that the expression of a sort or a filter is worked out for
+MCVariable *MCGlobalVariablesGetEach(void);
+
+////////////////////////////////////////////////////////////////////////////////
 
 #endif

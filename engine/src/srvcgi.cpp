@@ -30,6 +30,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "exec.h"
 #include "scriptpt.h"
 #include "globals.h"
+#include "variable.h"
 #include "scriptresult.h"
 #include "param.h"
 #include "external.h"
@@ -1672,8 +1673,7 @@ bool cgi_initialize()
 		t_success = MCVariable::createwithname(MCNAME("$_SERVER"), s_cgi_server);
 	if (t_success)
 	{
-		s_cgi_server -> setnext(MCglobals);
-		MCglobals = s_cgi_server;
+		MCGlobalVariablesAdd(s_cgi_server);
 	}
 	
 	MCAutoArrayRef t_vars;
@@ -1781,22 +1781,19 @@ bool cgi_initialize()
 		t_success = MCDeferredVariable::createwithname(MCNAME("$_GET_RAW"), cgi_compute_get_raw_var, nil, s_cgi_get_raw);
 	if (t_success)
 	{
-		s_cgi_get_raw -> setnext(MCglobals);
-		MCglobals = s_cgi_get_raw;
+		MCGlobalVariablesAdd(s_cgi_get_raw);
 	}
 	if (t_success)
 		t_success = MCDeferredVariable::createwithname(MCNAME("$_GET"), cgi_compute_get_var, nil, s_cgi_get);
 	if (t_success)
 	{
-		s_cgi_get -> setnext(MCglobals);
-		MCglobals = s_cgi_get;
+		MCGlobalVariablesAdd(s_cgi_get);
 	}
 	if (t_success)
 		t_success = MCDeferredVariable::createwithname(MCNAME("$_GET_BINARY"), cgi_compute_get_binary_var, nil, s_cgi_get_binary);
 	if (t_success)
 	{
-		s_cgi_get_binary -> setnext(MCglobals);
-		MCglobals = s_cgi_get_binary;
+		MCGlobalVariablesAdd(s_cgi_get_binary);
 	}
 	
 	// Construct the _POST variables by reading stdin.
@@ -1805,22 +1802,19 @@ bool cgi_initialize()
 		t_success = MCDeferredVariable::createwithname(MCNAME("$_POST_RAW"), cgi_compute_post_raw_var, nil, s_cgi_post_raw);
 	if (t_success)
 	{
-		s_cgi_post_raw -> setnext(MCglobals);
-		MCglobals = s_cgi_post_raw;
+		MCGlobalVariablesAdd(s_cgi_post_raw);
 	}
 	if (t_success)
 		t_success = MCDeferredVariable::createwithname(MCNAME("$_POST"), cgi_compute_post_var, nil, s_cgi_post);
 	if (t_success)
 	{
-		s_cgi_post -> setnext(MCglobals);
-		MCglobals = s_cgi_post;
+		MCGlobalVariablesAdd(s_cgi_post);
 	}
 	if (t_success)
 		t_success = MCDeferredVariable::createwithname(MCNAME("$_POST_BINARY"), cgi_compute_post_binary_var, nil, s_cgi_post_binary);
 	if (t_success)
 	{
-		s_cgi_post_binary -> setnext(MCglobals);
-		MCglobals = s_cgi_post_binary;
+		MCGlobalVariablesAdd(s_cgi_post_binary);
 	}
 	
 	// Construct the FILES variable by reading stdin
@@ -1829,8 +1823,7 @@ bool cgi_initialize()
 		t_success = MCDeferredVariable::createwithname(MCNAME("$_FILES"), cgi_compute_files_var, nil, s_cgi_files);
 	if (t_success)
 	{
-		s_cgi_files -> setnext(MCglobals);
-		MCglobals = s_cgi_files;
+		MCGlobalVariablesAdd(s_cgi_files);
 	}
 	
 	// Construct the COOKIES variable by parsing HTTP_COOKIE
@@ -1838,8 +1831,7 @@ bool cgi_initialize()
 		t_success = MCDeferredVariable::createwithname(MCNAME("$_COOKIE"), cgi_compute_cookie_var, nil, s_cgi_cookie);
 	if (t_success)
 	{
-		s_cgi_cookie -> setnext(MCglobals);
-		MCglobals = s_cgi_cookie;
+		MCGlobalVariablesAdd(s_cgi_cookie);
 	}
 	
 	// Create the $_SESSION variable explicitly, to be populated upon calls to "start session"
@@ -1849,8 +1841,7 @@ bool cgi_initialize()
 		t_success = MCVariable::createwithname(MCNAME("$_SESSION"), t_session_var);
 	if (t_success)
 	{
-		t_session_var->setnext(MCglobals);
-		MCglobals = t_session_var;
+		MCGlobalVariablesAdd(t_session_var);
 	}
 
 	return t_success;
@@ -2032,8 +2023,7 @@ bool MCServerStartSession(MCExecContext &ctxt)
 			t_success = MCVariable::createwithname(MCNAME("$_SESSION"), t_session_var);
 			if (t_success)
 			{
-				t_session_var->setnext(MCglobals);
-				MCglobals = t_session_var;
+				MCGlobalVariablesAdd(t_session_var);
 			}
 		}
 	}

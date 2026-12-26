@@ -144,10 +144,6 @@ MCUIDC *MCscreen;
 
 Boolean MCalarm;
 
-MCVariable *MCglobals;
-MCVariable *MCmb;
-MCVariable *MCeach;
-
 #ifdef FEATURE_PLATFORM_RECORDER
 MCPlatformSoundRecorderRef MCrecorder;
 #endif
@@ -217,9 +213,6 @@ void X_clear_globals(void)
 	MCtooltip = nil;
 	MCscreen = nil;
 	MCalarm = False;
-	MCglobals = nil;
-	MCmb = nil;
-	MCeach = nil;
 	
 	MCexitall = False;
 #ifdef FEATURE_PLATFORM_RECORDER
@@ -276,6 +269,7 @@ void X_clear_globals(void)
 	MCEffectsInitialize();
 	MCEngineInitializeSettings();
 	MCFilesInitialize();
+	MCGlobalVariablesInitialize();
 	MCGroup::initializeungrouped();
 	MCHyperCardInitialize();
 	MCImage::initializeinuse();
@@ -496,10 +490,7 @@ bool X_open(int argc, MCStringRef argv[], MCStringRef envp[])
     
 	MCPatternsInitialize();
 
-	/* UNCHECKED */ MCVariable::ensureglobal(MCN_msg, MCmb);
-	MCmb -> setmsg();
-
-	/* UNCHECKED */ MCVariable::ensureglobal(MCN_each, MCeach);
+	/* UNCHECKED */ MCGlobalVariablesOpen();
 
 	/* Environment variables */
 	if (!X_open_environment_variables(envp))
@@ -696,12 +687,7 @@ int X_close(void)
 	MCMessagePathFinalize();
 	MCB_clearwatches();
 	MCB_clearbreaks(nil);
-	while (MCglobals != NULL)
-	{
-		MCVariable *tvar = MCglobals;
-		MCglobals = MCglobals->getnext();
-		delete tvar;
-	}
+	MCGlobalVariablesFinalize();
 
 	// JS-2013-06-21: [[ EnhancedFilter ]] refactored regex caching mechanism
     MCR_clearcache();

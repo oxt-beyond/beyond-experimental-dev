@@ -2422,7 +2422,7 @@ MCNewSyntaxRetry::MCNewSyntaxRetry(MCScriptPoint &sp)
 	m_errors[1] = MCNewSyntaxKeepError(*MCeerror);
 	m_errorlock = MCerrorlock;
 
-	m_globals = MCglobals;
+	m_globals = MCGlobalVariablesGetNewest();
 	m_handler = sp . gethandler();
 	if (m_handler != nil)
 		m_handler -> getdeclarations(m_handler_declarations);
@@ -2501,12 +2501,7 @@ void MCNewSyntaxRetry::Undo(void)
 	// What the readings made is gone, and so can the globals they made be:
 	// the third reading makes the first's again, in the same order
 	// (MCVariable::ensureglobal puts each new global first)
-	while (MCglobals != m_globals && MCglobals != nil)
-	{
-		MCVariable *t_global = MCglobals;
-		MCglobals = t_global -> getnext();
-		delete t_global;
-	}
+	MCGlobalVariablesDeleteNewerThan(m_globals);
 
 	MCNewSyntax::s_read = false;
 	MCNewSyntax::s_text = false;
