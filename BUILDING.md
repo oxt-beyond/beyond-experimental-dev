@@ -2605,7 +2605,7 @@ them by what changes on the screen. Its steps are in
 [`tools/ci/ui-tour-more.livecodescript`](tools/ci/ui-tour-more.livecodescript),
 which uses the tour's own handlers; `--only` runs some of them. A step
 that ends the IDE fails alone: the IDE is started again for the rest. The
-pictures (about 320, `g01-*.png` to `g17-*.png`) have the same names and
+pictures (about 325, `g01-*.png` to `g18-*.png`) have the same names and
 show the same objects each time, so those of two builds can be compared.
 No build runs it: `ui-tour.yml` does, by hand, with "pictures" at "added",
 all of the steps or those named in "only", and its log has the pictures
@@ -2616,7 +2616,10 @@ uneven width shows there that no build machine's ordinary screen has.
 In place of a release's tag, `ui-tour.yml` also takes the number of a
 build's run, of main or of a pull request, and then photographs the
 package that the run has kept. A "runner" with `-gtk3` at its end takes
-the Linux package that is made with GTK 3.
+the Linux package that is made with GTK 3. With a branch or a commit of
+OXT-Beyond in "ide", the release gets the IDE of that
+([`tools/ci/lay_ide.py`](tools/ci/lay_ide.py)): a change to the IDE's own
+scripts and stacks can be looked at on a Mac and on Windows with no build.
 
 ```sh
 sudo apt-get install xvfb xdotool imagemagick gnome-themes-extra gtk2-engines-pixbuf

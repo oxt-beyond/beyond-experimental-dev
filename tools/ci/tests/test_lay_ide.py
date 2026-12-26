@@ -187,6 +187,12 @@ class TheWorkflow(unittest.TestCase):
             'IDE screenshots, light', 'The added IDE screenshots')]
         self.assertEqual(where, sorted(where))
 
+    def test_no_build_starts_for_it(self):
+        for name in ('build-linux.yml', 'build-windows.yml', 'build-macos.yml'):
+            with self.subTest(workflow=name), \
+                    open(os.path.join(ROOT, '.github', 'workflows', name), encoding='utf-8') as f:
+                self.assertIn("      - 'tools/ci/lay_ide.py'\n", f.read())
+
 
 if __name__ == '__main__':
     unittest.main()
