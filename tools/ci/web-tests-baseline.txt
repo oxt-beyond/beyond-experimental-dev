@@ -4,5 +4,7 @@
 # after " #" is a comment. A test that needs what a page cannot have (a
 # socket, another program, the IDE) skips there, through the test
 # library's requirements (tests/_testlib.livecodescript), and is not here.
+lcs: core/graphics/label-direction: TestNumberInALabelFromRightToLeft  # this engine draws a label in one direction, as LiveCode's does: a number in a Hebrew one is back to front
+lcs: core/graphics/label-direction: TestWordOfTheOtherDirectionInALabel  # the same: an English word in a Hebrew label is back to front
 lcs: core/interface/interfaceui: TestBug11799Part1  # a new stack does not get the focus in a page (bug 11799)
 lcs: core/interface/interfaceui: TestBug11799Part2  # a new stack does not get the focus in a page (bug 11799)

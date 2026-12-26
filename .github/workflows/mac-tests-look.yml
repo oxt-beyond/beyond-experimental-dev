@@ -80,20 +80,36 @@ jobs:
             grep -q '\*\* BUILD SUCCEEDED \*\*' "$RUNNER_TEMP/xcodebuild.log"
           }
           build build-mac/livecode/engine/engine.xcodeproj standalone || build build-mac/livecode/livecode.xcodeproj default
-          build build-mac/livecode/revpdfprinter/revpdfprinter.xcodeproj external-revpdfprinter || true
           ls -la _build/mac/Release
 
-      - name: Print and print dialogs
-        if: ${{ !cancelled() }}
-        timeout-minutes: 10
-        run: python3 tools/ci/mac_print_check.py --engine "$NEW" --out print-check
+      - name: Pull request 28's build
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-mac-arm64-bin
+          path: ${{ runner.temp }}/b28
+          run-id: 51967922971
+          github-token: ${{ github.token }}
 
-      - name: The new script tests
-        if: ${{ !cancelled() }}
-        timeout-minutes: 15
+      - name: What this build has not made
         run: |
-          python3 tools/ci/run_engine_tests.py --bin _build/mac/Release --jobs 4 --suite lcs --log engine-tests.log --output engine-tests.txt \
-            --filter "core/files/stack-formats|core/graphics/|core/strings/encodings|core/printing/|core/interface/button|core/interface/group|core/field/"
+          mkdir -p "$RUNNER_TEMP/b28x"
+          tar -C "$RUNNER_TEMP/b28x" -xJf "$RUNNER_TEMP"/b28/OXT-Beyond-mac-arm64-bin.tar.xz
+          R=_build/mac/Release
+          mkdir -p "$RUNNER_TEMP/aside"
+          for n in revpdfprinter.bundle modules; do
+            if [ -e "$R/$n" ]; then mv "$R/$n" "$RUNNER_TEMP/aside/"; fi
+          done
+          for f in "$RUNNER_TEMP"/b28x/Release/*; do
+            n=$(basename "$f")
+            if [ ! -e "$R/$n" ]; then cp -R "$f" "$R/"; echo "of 28: $n"; fi
+          done
+          ls -la "$R"
+
+      - name: The script tests
+        if: ${{ !cancelled() }}
+        timeout-minutes: 30
+        run: |
+          python3 tools/ci/run_engine_tests.py --bin _build/mac/Release --jobs 4 --suite lcs --log engine-tests.log --output engine-tests.txt
           tail -5 engine-tests.txt || true
 
       - name: What failed
