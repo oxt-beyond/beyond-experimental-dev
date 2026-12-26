@@ -1627,7 +1627,9 @@ void MCObject::GetLayer(MCExecContext& ctxt, uint32_t part, MCInterfaceLayer& r_
 
 void MCObject::SetLayer(MCExecContext& ctxt, uint32_t part, const MCInterfaceLayer& p_layer)
 {
-	if (!parent || getcard(part)->relayer((MCControl *)this, p_layer . layer) != ES_NORMAL)
+	// OXT-Beyond: an audio or video clip belongs to a stack and is on no card,
+	//   and to put it into the order of a card's controls ended the engine
+	if (!parent || !MCChunkTermIsControl(gettype()) || getcard(part)->relayer((MCControl *)this, p_layer . layer) != ES_NORMAL)
 		ctxt . LegacyThrow(EE_OBJECT_BADRELAYER);
 }
 
