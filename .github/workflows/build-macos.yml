@@ -177,6 +177,7 @@ on:
       - 'tools/ci/nightly.py'
       - '.github/workflows/publish-public.yml'
       - 'tools/ci/publish_public.py'
+      - 'tools/ci/public_repos.py'
       - 'tools/ci/sync_beyond_main.py'
       - 'tools/ci/ide_screenshots_branch.py'
       - 'tools/ci/release_assets.py'

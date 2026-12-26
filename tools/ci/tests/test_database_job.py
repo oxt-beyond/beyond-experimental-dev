@@ -114,6 +114,9 @@ class DatabasesJob(unittest.TestCase):
         self.assertIn('|| true', release['run'])
         self.assertIn("--pattern '*-linux-x86_64-binaries.tar.xz'", release['run'])
         self.assertIn('--output release-database-tests-output.txt', release['run'])
+        # a test that never ends with the release's driver is stopped in time
+        # for the rest of them
+        self.assertIn('--timeout 60', release['run'])
         # the same tests as this build's
         this = re.search(r"--filter '([^']+)'", self.step('Database tests')).group(1)
         self.assertEqual(re.search(r"--filter '([^']+)'", release['run']).group(1), this)
@@ -149,6 +152,9 @@ class DatabaseTests(unittest.TestCase):
             for test in ('Connect', 'WrongPassword', 'TLS', 'Values', 'Binary', 'Transactions', 'Errors',
                          'CharacterSet', 'NativeText', 'Types', 'NoServer', 'Server'):
                 self.assertIn('\non Test%s%s\n' % (driver, test), script)
+        # What a script saw with Connector/C 6.0, until 0.2.7
+        for test in ('Timeout', 'ServerHangsUp', 'LoadDataLocal', 'SilentServer'):
+            self.assertIn('\non TestMySQL%s\n' % test, script)
 
     def test_library_tests_read_the_settings_the_job_sets(self):
         script = read(LIBRARY_TESTS)

@@ -119,7 +119,10 @@ on:
       # release, runtimes, tagging, checks by hand, the CI checks), and
       # what only the other platforms' builds use. A file that is not
       # listed builds; tools/ci/tests checks that no file a build workflow
-      # names is listed in its own list.
+      # names is listed in its own list. The publisher
+      # (tools/ci/publish_public.py) and its map of the repositories
+      # (public_repos.py) are not listed: the Web Stack Player step asks
+      # it for the public repository's name.
       - '*.md'
       - 'changelog/**'
       - '.github/ISSUE_TEMPLATE/**'
@@ -165,7 +168,6 @@ on:
       - '.github/workflows/nightly.yml'
       - 'tools/ci/nightly.py'
       - '.github/workflows/publish-public.yml'
-      - 'tools/ci/publish_public.py'
       - 'tools/ci/sync_beyond_main.py'
       - 'tools/ci/ide_screenshots_branch.py'
       - 'tools/ci/release_assets.py'
@@ -1489,10 +1491,12 @@ jobs:
           done
           tar -xJf "$RUNNER_TEMP"/release/*-linux-x86_64-binaries.tar.xz -C "$RUNNER_TEMP/release"
           bin=$(dirname "$(find "$RUNNER_TEMP/release" -type f -name standalone-community | head -n 1)")
-          # (its own failures do not fail this job)
+          # (its own failures do not fail this job; a test that never ends
+          # there, as TestMySQLSilentServer with 0.2.8 and 0.2.9, is
+          # stopped after a minute)
           python3 tools/ci/run_engine_tests.py --bin "$bin" --suite lcs --suite ext \
             --filter '^(lcs: core/database/|ext: script-libraries/asyncdatabase/)' \
-            --retries 0 --log release-database-tests.log --output release-database-tests-output.txt || true
+            --retries 0 --timeout 60 --log release-database-tests.log --output release-database-tests-output.txt || true
 
       - name: Compare with the newest release
         if: ${{ !cancelled() && hashFiles('release-database-tests-output.txt') != '' && hashFiles('database-tests-output.txt') != '' }}
@@ -2865,6 +2869,20 @@ jobs:
           python3 tools/ci/drag_drop_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/drag-drop-check.log" --shots "$RUNNER_TEMP/logs/drag-drop-shots"
 
+      # The IDE under Xfce's window manager, which gives the keyboard to a
+      # window that is raised: with the Inspector, the Message Box and the
+      # Script Editor open the IDE is idle and what is typed after a click
+      # into a stack reaches the stack; in 0.2.9 the Tools palette and the
+      # Inspector took the keyboard from each other for ever. And in Ubuntu's
+      # session the palettes stay above the stack that was clicked
+      # (tools/ci/palette_keyboard_check.py)
+      - name: Palette keyboard check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && contains(matrix.checks, ' system ') }}
+        timeout-minutes: 10
+        run: |
+          python3 tools/ci/palette_keyboard_check.py --install "$OXT_ROOT" \
+            --log "$RUNNER_TEMP/logs/palette-keyboard-check.log" --shots "$RUNNER_TEMP/logs/palette-keyboard-shots"
+
       # JPEGs with an embedded colour profile, as an image shows them (a
       # ROMM RGB one as macOS's sips writes, Display P3, sRGB and none),
       # through LittleCMS, which the engine loads when the machine has it.
@@ -2981,7 +2999,9 @@ jobs:
       # stack, the library kept for the next visit) and packs the folder
       # as <root>-web-player.zip, a release file (tools/ci/release_assets.py)
       # added to SHA256SUMS. Its files are the same on any platform, so
-      # the x86_64 leg makes it.
+      # the x86_64 leg makes it. Its licence page names this commit as its
+      # source (a repository that releases through a public one has
+      # tools/ci/publish_public.py, which says the public one's name).
       - name: Web Stack Player
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && contains(matrix.checks, ' web ') }}
         timeout-minutes: 20
@@ -2990,8 +3010,13 @@ jobs:
         run: |
           status=0
           zip="$PACKAGE_ROOT-web-player.zip"
+          source_repository=$GITHUB_REPOSITORY
+          if [ -f tools/ci/publish_public.py ]; then
+            source_repository=$(python3 tools/ci/publish_public.py --public-of "$GITHUB_REPOSITORY")
+          fi
           "$RUNNER_TEMP/playwright/bin/python" tools/web-player/build_player.py --install "$OXT_ROOT" \
             --platform "linux-$ARCH" --work "$RUNNER_TEMP/web-player" --zip "dist/$zip" --check \
+            --source-url "https://github.com/$source_repository/tree/$GITHUB_SHA" \
             2>&1 | tee "$RUNNER_TEMP/web-player-output.txt" || status=$?
           mkdir -p "$RUNNER_TEMP/logs/web-player"
           cp "$RUNNER_TEMP/web-player-output.txt" "$RUNNER_TEMP/logs/web-player/" 2> /dev/null || true

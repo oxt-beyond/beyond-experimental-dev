@@ -1206,6 +1206,13 @@ jobs:
           python3 tools/ci/drag_drop_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/drag-drop-check.log" --shots "$RUNNER_TEMP/logs/drag-drop-shots"
 
+      - name: Palette keyboard check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 10
+        run: |
+          python3 tools/ci/palette_keyboard_check.py --install "$OXT_ROOT" \
+            --log "$RUNNER_TEMP/logs/palette-keyboard-check.log" --shots "$RUNNER_TEMP/logs/palette-keyboard-shots"
+
       - name: JPEG colour check
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
         timeout-minutes: 5

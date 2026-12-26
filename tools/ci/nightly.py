@@ -135,6 +135,7 @@ sys.path.insert(0, HERE)
 import android_runs  # noqa: E402  (gh_api, matches, names)
 import mac_nightly  # noqa: E402  (decide, start, paths_ignore)
 import release_assets  # noqa: E402  (expected, check_artifact, SUMS)
+import public_repos  # noqa: E402  (READ_IN)
 
 # the rolling tag of the first design (2026-12-10), which GitHub would not
 # let the workflow make; retire removes one should it be there
@@ -144,11 +145,9 @@ DRAFT_PREFIX = 'nightly-'
 NIGHTLY_PAGE = '%s/%s/releases?q=nightly&expanded=true'
 # Each development repository and the public one its work is copied to
 # (publish_public.py): a nightly's notes are copied as they are, so they
-# are written for the repository they are read in
-READ_IN = {
-    'oxt-beyond/openxtalk-beyond-dev': 'SethMorrowSoftware/OpenXTalk-Beyond',
-    'oxt-beyond/beyond-experimental-dev': 'SethMorrowSoftware/beyond-experimental',
-}
+# are written for the repository they are read in. The map is
+# public_repos.py's, which the Linux build reads without this script
+READ_IN = public_repos.READ_IN
 BRANCH = 'main'
 # The line of a draft's or the nightly's notes that says which commit it is
 MARK = re.compile(r'<!-- nightly: commit=([0-9a-f]{40}) cutoff=(\S+) -->')

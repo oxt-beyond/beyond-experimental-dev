@@ -55,9 +55,8 @@
   // ---- Facts the report uses, each from OXT-Beyond's own repository ----
 
   var CURRENT = 8100;            // the 8.1 format, the newest it reads and the one it saves
-  var STABLE = '0.2.7';          // the stable release, 2026-11-10
-  var PREVIEW = '0.2.8-dp.2.1';  // the developer preview, 2026-11-21 (both as the front page's downloads)
-  var DP2 = '0.2.8-dp.2';        // the preview Chromium 156 and tsNetCompat came in, 2026-11-20
+  var STABLE = '0.2.10';                  // the stable release (both as the front page's downloads)
+  var PREVIEW = '0.2.8-experimental.6';   // the pre-release, OXT-Beyond Experimental, 2026-12-10
   var REPO = 'https://github.com/SethMorrowSoftware/OpenXTalk-Beyond';
   var TSNET_DIFF = 'https://github.com/SethMorrowSoftware/xtalk-suite/blob/main/curlxt/docs/tsnet-compat.md';
 
@@ -75,7 +74,7 @@
   // The widgets an OXT-Beyond package carries: extensions/extensions.gyp
   // (the ones it builds) and ide/Extensions. [name, note or ''].
   var WIDGETS = {
-    'com.livecode.widget.browser': ['Browser', 'On Windows and Linux x86-64 it runs Chromium 156 from ' + DP2 + ' (preview), Chromium 74 before; the Mac\'s is unchanged. The 64-bit ARM Linux package has no revBrowser, and its browser widget uses WebKitGTK from ' + DP2 + '.'],
+    'com.livecode.widget.browser': ['Browser', 'On Windows and Linux x86-64 it runs Chromium 156 since 0.2.8, Chromium 74 before; the Mac\'s is unchanged. The 64-bit ARM Linux package has no revBrowser, and its browser widget uses WebKitGTK.'],
     'com.livecode.widget.clock': ['Clock', ''],
     'com.livecode.widget.linegraph': ['Line Graph', ''],
     'com.livecode.widget.headerbar': ['Header Bar', ''],
@@ -124,17 +123,17 @@
   // preview release), note (works differently or is missing), info (good
   // to know)
   var CALLS = [
-    ['tsnet', /\btsNet[A-Z][A-Za-z]+/gi, 'preview', 'tsNet calls',
-      'tsNet came only with LiveCode\'s paid editions. From ' + DP2 + ' (preview), OXT-Beyond answers the same calls by name (tsNetCompat, over curlxt), with tsNet\'s parameter orders and callbacks. A few details differ; they are listed in curlxt\'s notes.',
+    ['tsnet', /\btsNet[A-Z][A-Za-z]+/gi, 'note', 'tsNet calls',
+      'tsNet came only with LiveCode\'s paid editions. Since 0.2.8, OXT-Beyond answers the same calls by name (tsNetCompat, over curlxt), with tsNet\'s parameter orders and callbacks. A few details differ; they are listed in curlxt\'s notes.',
       TSNET_DIFF],
     ['mergjson', /\b(?:JSONToArray|ArrayToJSON)\b/gi, 'ok', 'mergJSON (JSONToArray, ArrayToJSON)',
-      'Built from mergJSON\'s source, so these work as they do in LiveCode (from 0.2.7-rc.6.4, in ' + STABLE + ').', ''],
+      'Built from mergJSON\'s source, so these work as they do in LiveCode (since 0.2.7).', ''],
     ['json', /\bJSON(?:Import|Export)\b/gi, 'ok', 'LiveCode\'s JSON library (JSONImport, JSONExport)',
       'Comes with OXT-Beyond (com.livecode.library.json).', ''],
     ['revdb', /\b(?:revOpenDatabase|revdb_connect|revQueryDatabase|revDataFromQuery|revExecuteSQL)\b/gi, 'ok', 'Databases (revDB)',
-      'revDB comes with its SQLite, MySQL, PostgreSQL and ODBC drivers. MySQL connects over TLS 1.2 and 1.3; MySQL 8.4 logins and PostgreSQL\'s SCRAM logins work from 0.2.8-dp.1 (preview).', ''],
+      'revDB comes with its SQLite, MySQL, PostgreSQL and ODBC drivers. MySQL connects over TLS 1.2 and 1.3; MySQL 8.4 logins and PostgreSQL\'s SCRAM logins work since 0.2.8.', ''],
     ['revbrowser', /\brevBrowser[A-Z][A-Za-z]*/gi, 'ok', 'revBrowser',
-      'Included. On Windows and Linux x86-64 it runs Chromium 156 from ' + DP2 + ' (preview), where ' + STABLE + ' has Chromium 74; the Mac\'s is unchanged. The 64-bit ARM Linux package has no browser.', ''],
+      'Included. On Windows and Linux x86-64 it runs Chromium 156 since 0.2.8, Chromium 74 before; the Mac\'s is unchanged. The 64-bit ARM Linux package has no revBrowser.', ''],
     ['revxml', /\brevXML[A-Z][A-Za-z]*|\brevCreateXMLTree[A-Za-z]*/gi, 'ok', 'revXML',
       'Included, on libxml2 2.15.4 and libxslt 1.1.45, built from source.', ''],
     ['revzip', /\brevZip[A-Z][A-Za-z]*/gi, 'ok', 'revZip',

@@ -39,6 +39,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 sys.path.insert(0, os.path.join(REPO, 'tools', 'ci'))
 
 import nightly  # noqa: E402
+import public_repos  # noqa: E402
 import publish_public as pp  # noqa: E402
 
 SRC, PUB = 'dev/x', 'pub/x'
@@ -469,6 +470,25 @@ class TheCommand(unittest.TestCase):
             self.assertEqual((pp.source_of(public.lower()), pp.public_of(source.upper())), (source, public))
         # one public repository for each, or the answer would be a guess
         self.assertEqual(len(set(nightly.READ_IN.values())), len(nightly.READ_IN))
+
+    def test_public_of_needs_none_of_the_nightly_s_scripts(self):
+        # The Linux build's Web Stack Player step runs --public-of (#819),
+        # and a change to the nightly's scripts alone starts no desktop
+        # build (test_mac_nightly.py, test_android_engine.py): so the
+        # answer comes from public_repos.py without them
+        # (test_build_paths.py's ONLY_NAMED)
+        source, public = sorted(nightly.READ_IN.items())[0]
+        run = subprocess.run([sys.executable, '-X', 'importtime',
+                              os.path.join(REPO, 'tools', 'ci', 'publish_public.py'), '--public-of', source],
+                             capture_output=True, text=True, check=True)
+        self.assertEqual(run.stdout, public + '\n')
+        imported = set(line.rsplit('|', 1)[-1].strip() for line in run.stderr.splitlines()
+                       if line.startswith('import time:'))
+        self.assertIn('public_repos', imported)
+        for name in ('nightly', 'android_runs', 'mac_nightly', 'release_assets'):
+            self.assertNotIn(name, imported)
+        # one map, which the nightly's notes and the publisher both read
+        self.assertIs(nightly.READ_IN, public_repos.READ_IN)
 
 
 class TheWorkflow(unittest.TestCase):
