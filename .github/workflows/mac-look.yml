@@ -2,7 +2,7 @@ name: Mac look (temporary)
 
 # What the released engine prints on a hosted Mac, and what the system does with its
 # calls, tried before a check and changes are in a pull request. This file and
-# tools/ci/look go again before that. (The third look.)
+# tools/ci/look go again before that. (The fourth look.)
 on:
   push:
     branches: [claude/project-thread-wbsso2]

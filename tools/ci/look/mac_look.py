@@ -385,6 +385,7 @@ def panel(probe, name, presets, *keys):
         proc.wait()
     said.close()
     log(text())
+    log('  GOT ' + name)
     try:
         with open(xml, 'rb') as f:
             FLAT[name] = flat('', plistlib.loads(f.read()), {})
@@ -406,45 +407,50 @@ def main():
     probe = os.path.join(OUT, 'pm_probe')
     sh(['clang++', '-std=c++17', '-fobjc-arc', '-Wall', '-Wno-deprecated-declarations', os.path.join(HERE, 'pm_probe.mm'), '-o', probe,
         '-framework', 'Cocoa', '-framework', 'Quartz'], 120)
+    title('without a printer')
+    sh([probe, 'destinations', 'none'], 30)
     title('printers')
     sh(['sudo', 'lpadmin', '-p', 'OXT_One', '-D', ONE, '-E', '-v', 'socket://127.0.0.1:9', '-P', PPD])
-    sh('sudo lpadmin -d OXT_One; sudo cupsdisable OXT_One; lpstat -p -d -v')
-    title('page ranges in the settings of a job')
-    sh([probe, 'ranges', ONE], 60)
-    spool()
-    sh('cancel -a -x; sudo cupsenable OXT_One; lpstat -p')
-    colour = (471, 287.5)
+    sh('sudo lpadmin -d OXT_One -p OXT_One -o OptionDuplex=True; sudo lpadmin -d OXT_One; lpoptions -p OXT_One -l | grep -i duplex; lpstat -p -d -v')
+    title('one destination after the other')
+    sh([probe, 'destinations', ONE], 30)
     panel(probe, 'plain', [], RETURN)
-    panel(probe, 'range', ['range=2-3'], RETURN)
-    panel(probe, 'range and first', ['range=2-3', 'first=2-3'], RETURN)
-    panel(probe, 'colour off', [], colour, RETURN)
-    panel(probe, 'space 1', ['space=1'], RETURN)
-    panel(probe, 'model Gray', ['key=ColorModel:Gray'], RETURN)
-    panel(probe, 'duplex', ['duplex', 'key=Duplex:DuplexNoTumble'], RETURN)
+    panel(probe, 'range with options', ['options', 'range=2-3', 'first=2-3'], RETURN)
+    panel(probe, 'duplex', ['duplex'], RETURN)
+    panel(probe, 'duplex key', ['duplex', 'key=Duplex:DuplexNoTumble'], RETURN)
 
     title('dialogs of the engine')
+    ask = os.path.join(OUT, 'job.test')
+    with open(ask, 'w') as f:
+        f.write('{\n NAME "job"\n OPERATION Get-Job-Attributes\n GROUP operation-attributes-tag\n ATTR charset attributes-charset utf-8\n'
+                ' ATTR naturalLanguage attributes-natural-language en\n ATTR uri job-uri $uri\n ATTR name requesting-user-name $user\n}\n')
     everything = 'printCards 1, 4'
     set_first = ('reset printing; set the printerName to "%s"; set the printPaperSize to 595,842; '
                  'set the printPaperOrientation to "landscape"; set the printCopies to 3; set the printRanges to "2-3"; '
                  'set the printDuplex to "long edge"; set the printColors to false; ' % ONE)
     stop, go = 'get shell("sudo cupsdisable OXT_One")', 'get shell("sudo cupsenable OXT_One")'
+    file = 'set the printerOutput to "file:" & $OXT_LOOK_OUT & "/%s.pdf"'
     out = run('dialogs', [
+        'SAY|stop|reset printing; ' + stop,
+        'JOB|into a file|%s|printCards 1, 1' % (file % 'into a file'),
+        'JOB|then to the printer|set the printerOutput to "device"|printCards 2, 3',
+        'SAY|go on|get shell("ls -la " & $OXT_LOOK_OUT & "; lpstat -o; cancel -a"); ' + go,
         'DIALOG|pages 2 to 4|reset printing; answer printer; saveSettingsAs "pages 2 to 4"',
         'JOB|after pages 2 to 4, to the printer|%s; set the printerOutput to "device"|%s' % (stop, everything),
-        "SAY|go on|get shell(\"sleep 1; mkdir -p \" & $OXT_LOOK_OUT & \"/spool; sudo sh -c 'cp /var/spool/cups/c* /var/spool/cups/d* \" & $OXT_LOOK_OUT & \"/spool'; sudo chmod -R a+rwX \" & $OXT_LOOK_OUT & \"/spool; cancel -a -x\"); %s" % go,
-        'DIALOG|no colours|reset printing; answer printer; saveSettingsAs "no colours"',
+        'SAY|go on|get shell("lpstat -o; cancel -a"); ' + go,
+        'DIALOG|print dialog, set before|' + set_first + 'answer printer; saveSettingsAs "set before"',
         'DIALOG|page setup|' + set_first + 'answer page setup; saveSettingsAs "page setup"',
         'DIALOG|page setup cancelled|' + set_first + 'answer page setup; saveSettingsAs "page setup cancelled"',
-        'DIALOG|page setup, half as large|reset printing; answer page setup; saveSettingsAs "half as large"'], 150,
-        [do(TAB, '2', TAB, '4', RETURN), do((471, 286), RETURN), do(RETURN), do(ESCAPE), do('50', RETURN)])
+        'DIALOG|page setup, half as large|reset printing; answer page setup; saveSettingsAs "half as large"'], 100,
+        [do(TAB, '2', TAB, '4', RETURN), do(RETURN), do((616.4, 241)), do(ESCAPE), do('50', (616.4, 241))])
     for path in sorted(glob.glob(os.path.join(out, '*.settings'))):
-        settings(path)
-    for path in sorted(glob.glob(os.path.join(out, 'spool', 'c*'))):
-        with open(path, 'rb') as f:
-            says = [(k, v) for k, v in ipp(f.read()) if k not in ('GROUP', 'attributes-charset', 'attributes-natural-language')]
-        log('JOB %s: %s' % (os.path.basename(path), '; '.join('%s=%s' % x for x in says)[:3500]))
-    for path in sorted(glob.glob(os.path.join(out, 'spool', 'd*'))):
-        sh([PAGES, 'brief', path])
+        if 'pages' not in path:
+            settings(path)
+    pdfs(out)
+    for number in range(1, 9):
+        said = sh(['ipptool', '-tv', 'ipp://localhost/jobs/%d' % number, ask], 20, True)
+        lines = [x.strip() for x in said.splitlines() if re.search('job-name|page-ranges|job-state |sides|copies|ColorModel|print-color|job-media-sheets', x)]
+        log('JOB %d: %s' % (number, '; '.join(lines) or said[-300:]))
     title('the end')
     sh('cancel -a -x; sudo lpadmin -x OXT_One; lpstat -p')
     return 0

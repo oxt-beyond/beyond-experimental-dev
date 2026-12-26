@@ -7,6 +7,7 @@
 
 static std::string s_folder;
 static bool s_keep = false;
+static bool s_options = false;
 
 static PMPrinter printer_named(NSString *name)
 {
@@ -180,6 +181,8 @@ static void panel(PMPrinter printer, int argc, char **argv)
             NSArray *parts = [[said substringFromIndex:4] componentsSeparatedByString:@":"];
             printf("  key: %d\n", (int)PMPrintSettingsSetValue(job.settings, (__bridge CFStringRef)parts[0], (__bridge CFTypeRef)parts[1], false));
         }
+        else if ([said isEqualToString:@"options"])
+            s_options = true;
         else if ([said isEqualToString:@"duplex"])
             printf("  duplex: %d\n", (int)PMSetDuplex(job.settings, kPMDuplexNoTumble));
         else if ([said hasPrefix:@"out="])
@@ -211,7 +214,12 @@ static void panel(PMPrinter printer, int argc, char **argv)
     }];
     [[NSRunLoop currentRunLoop] addTimer:timer forMode:NSModalPanelRunLoopMode];
     fflush(stdout);
-    NSInteger said = [[NSPrintPanel printPanel] runModalWithPrintInfo:info];
+    NSPrintPanel *panel = [NSPrintPanel printPanel];
+    printf("OPTIONS %lu\n", (unsigned long)[panel options]);
+    if (s_options)
+        [panel setOptions:[panel options] | NSPrintPanelShowsCopies | NSPrintPanelShowsPageRange];
+    fflush(stdout);
+    NSInteger said = [panel runModalWithPrintInfo:info];
     PMCopyPrintSettings((PMPrintSettings)[info PMPrintSettings], job.settings);
     printf("ANSWER %ld\n", (long)said);
     say_settings("AFTER", job.settings);
@@ -230,6 +238,21 @@ int main(int argc, char **argv)
         if (argc > 2 && strcmp(argv[1], "panel") == 0)
         {
             panel(printer, argc - 3, argv + 3);
+            return 0;
+        }
+        if (argc > 2 && strcmp(argv[1], "destinations") == 0)
+        {
+            Job job = start(printer);
+            PMPrinter current = NULL;
+            PMSessionGetCurrentPrinter(job.session, &current);
+            printf("current printer: \"%s\", id \"%s\"\n", [(__bridge NSString *)PMPrinterGetName(current) UTF8String],
+                   [(__bridge NSString *)PMPrinterGetID(current) UTF8String]);
+            destination(job, kPMDestinationFile, "/tmp/one.pdf");
+            destination(job, kPMDestinationPrinter, NULL);
+            PMDestinationType got = 99;
+            OSStatus set = PMSessionSetDestination(job.session, job.settings, kPMDestinationPrinter, NULL, NULL);
+            PMSessionGetDestinationType(job.session, job.settings, &got);
+            printf("  without a format: set %d, and then the destination is %d\n", (int)set, (int)got);
             return 0;
         }
         if (argc > 2 && strcmp(argv[1], "ranges") == 0)
