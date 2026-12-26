@@ -41,11 +41,11 @@ describes the steps; it does not start them.
 | PCRE2 10.49, libffi 3.8.3 and cairo 1.18.6 | Current versions of the libraries that match patterns, that call C functions and that print to PDF (they were of 2021, 2014 and 2015), and the old faults that their tests showed fixed: section 6, Phase 6 | Done (oxt-beyond/beyond-experimental-dev#25, oxt-beyond/beyond-experimental-dev#28) |
 | Linux with GTK 3 | A second build of the engine beside the GTK 2 one, which stays the default; both go through the same checks, and a script gets the same from both: section 2.4 | Done ([#16](https://github.com/oxt-beyond/beyond-experimental-dev/pull/16) of the development repository); a second download beside the GTK 2 one after 0.2.9-experimental.1, to be tried in a release |
 | C++17 | The engine, its externals and the libraries in them are compiled as C++17 on every platform, as libFoundation was; scripts get the same: section 2.6 | Done ([#20](https://github.com/oxt-beyond/beyond-experimental-dev/pull/20) of the development repository) |
-| The state that all of the engine shares | 269 of 306 global variables have an owner, are constants or are gone: what scripts set, the mouse and the keys, menus, cursors, dragging, the clipboards, the paint tools, fields, the template objects, the way of every message, the look, the start and the end, and more; the old faults that the tests showed fixed: section 2.7 | Done ([#NNN](https://github.com/oxt-beyond/beyond-experimental-dev/pull/NNN) of the development repository), but for 37 |
+| The state that all of the engine shares | 269 of 306 global variables have an owner, are constants or are gone: what scripts set, the mouse and the keys, menus, cursors, dragging, the clipboards, the paint tools, fields, the template objects, the way of every message, the look, the start and the end, and more; the old faults that the tests showed fixed: section 2.7 | Done ([#NNN](https://github.com/oxt-beyond/beyond-experimental-dev/pull/NNN) of the development repository), but for 37, of which the script language had 16 (section 2.8) |
 
-Sections 2.2 to 2.4 and 2.6 are steps of their own beside these. Phases 0 to 2 of the
-work programme (section 6) are done, Phase 3 has its first three pieces, Phase 4 is
-under way and Phase 6 has its old libraries, and nothing of Phase 5 has begun.
+Sections 2.2 to 2.4 and 2.6 are steps of their own beside these. Of the
+work programme (section 6), Phases 0 to 2 and 5 are done, Phase 3 has its first three
+pieces, Phase 4 is under way, and Phase 6 has its libraries.
 
 ## 2. What comes next, in order
 
@@ -714,8 +714,10 @@ The rest changed nothing that a script gets. Its tests (`look-and-feel`,
 pass on the engine before it as well, but for one: a stack that was deleted after the clip
 that had played for it ended the engine as the next clip began.
 
-**Next** are the 37 that are left: what is selected and undone; then the stacks and the
-last errors; and at the end the dispatcher and the screen, which 70 and 156 files use.
+Of the 37 that were left, the script language had 16, which have owners too now
+(section 2.8), and the printer has one since printing was repaired. **Next** are the
+other 20: what is selected and undone; then the stacks; and at the end the dispatcher
+and the screen, which 74 and 162 files use.
 
 ### 2.8 The script language, apart from the rest of the engine
 
@@ -736,7 +738,7 @@ check holds that each name in it is still where it says.
 | Behaviors | `parentscript.cpp` | A message locks each behavior that it comes to, so that a handler may change or delete what it runs in. |
 | Text functions | `foundation-text.cpp`, `foundation-string.cpp` | A text is held as native characters or as Unicode, and what a function gave depended on it. Comparing and searching read both in the same way now, in one pass. A text remembers how many of its chars have one place each, so that a char is found by its number at once. |
 
-**What the language may include** is on a list in `engine-map-baseline.json`: 48 times
+**What the language may include** is on a list in `engine-map-baseline.json`: 49 times
 a file of the language still includes something else of the engine, such as `stack.h`.
 A pull request may make it shorter, and not longer. No file of the language includes a
 platform's header.
@@ -803,23 +805,24 @@ everything on every platform at once.
 
 ## 4. The engine today
 
-As of 25 December 2026. The numbers come from the map
+As of 26 December 2026. The numbers come from the map
 (`python3 tools/ci/tests/engine_map.py report`) and the commands of the appendix;
 they are signals, not quality judgements.
 
-* `engine/src` has about 512,000 lines of C++, headers and Objective-C++ (504,000
-  in September): 487 `.cpp`, 26 `.mm` and 276 `.h` files, nearly all in one
+* `engine/src` has about 524,000 lines of C++, headers and Objective-C++ (504,000
+  in September): 520 `.cpp`, 29 `.mm` and 344 `.h` files, nearly all in one
   folder.
-* `globals.h` declares 37 variables, 306 before section 2.7. `MCscreen` is used by
-  156 files, `MCdefaultstackptr` by 79, `MCdispatcher` by 70. `test_engine_map.py`
+* `globals.h` declares 20 variables, 306 before section 2.7. `MCscreen` is used by
+  162 files, `MCdefaultstackptr` by 83, `MCdispatcher` by 74. `test_engine_map.py`
   refuses a new one.
-* 27 files that every platform shares include a header of one platform, and four
-  headers include themselves through others. New ones are refused too.
-* `exec.h` is 4,582 lines. Execution is spread across `exec.cpp`, `exec-*.cpp`,
-  commands, functions, expressions, dispatch and object code. File names do not
-  make a reliable boundary.
-* The largest files are `module-canvas.cpp` (7,196 lines), `object.cpp` (6,600)
-  and `dskmac.cpp` (5,068).
+* 26 files that every platform shares include a header of one platform, and four
+  headers include themselves through others. New ones are refused too, and so is
+  what a file of the script language newly includes of the rest of the engine.
+* Execution has one header for each thing that it declares, but is still spread
+  across `exec.cpp`, `exec-*.cpp`, commands, functions, expressions, dispatch and
+  object code. File names do not make a reliable boundary.
+* The largest files are `module-canvas.cpp` (7,196 lines), `object.cpp` (7,106)
+  and `dskmac.cpp` (5,041).
 * About 2,000 `UNCHECKED` comments mark calls whose failure is not looked at. They
   do not say which cannot fail and which are ignored.
 * One build graph makes four products (IDE, standalone, server, installer) for
@@ -932,8 +935,8 @@ user interface, and the old entry points only forward.
 
 ### Phase 4: partition runtime state
 
-Under way: 269 of the 306 variables are done (section 2.7). They are sorted into
-constants, services of the process, state of the engine, of an execution, of the user
+Under way: 286 of the 306 variables are done (sections 2.7 and 2.8). They are sorted
+into constants, services of the process, state of the engine, of an execution, of the user
 interface, caches, and what is not needed, and done one group at a time from those
 the fewest files use. Each group gets an owner object, a start, an end, and the thread
 it belongs to. Old names may forward to it while callers move.
@@ -948,7 +951,7 @@ and the number in `engine-map-baseline.json` only goes down.
   old header including the new ones; the result, the lists of errors, the handlers
   that wait and the debugger have owners, and `MCExecContext` is how the language gets
   to them. Old and new gave the same on the whole test corpus.
-* **Next:** the 48 places where a file of the language includes something else of the
+* **Next:** the 49 places where a file of the language includes something else of the
   engine. Each one is a question that the language asks the host, and should ask by a
   narrow header, as it does with the debugger now.
 
