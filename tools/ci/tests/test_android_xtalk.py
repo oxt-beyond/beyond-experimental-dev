@@ -471,7 +471,7 @@ class Workflow(unittest.TestCase):
         self.assertIn(runs[1], step16)
 
     def test_a_manifest_change_runs_it(self):
-        paths = re.search(r'(?s)paths: &android-paths\n(.*?)\n  push:', self.workflow).group(1)
+        paths = re.search(r'(?s)\n    paths:\n(.*?)\n  workflow_dispatch:', self.workflow).group(1)
         self.assertIn('- tools/oxt/xtalk-extensions.json', paths)
         self.assertIn('- tools/oxt/xtalk_extensions.py', paths)
         self.assertIn('- tools/ci/android-xtalk-tests.livecodescript', paths)

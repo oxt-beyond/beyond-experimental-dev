@@ -1,0 +1,9 @@
+<?lc
+/*
+Run by end-signals.livecodescript in the server engine: does there what
+_endsignals.livecodescript does in an engine with -ui.
+*/
+
+start using stack $OXT_END_SIGNALS_STACK
+workUntilTold
+?>

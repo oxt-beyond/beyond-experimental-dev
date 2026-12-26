@@ -965,3 +965,51 @@ on TestRefusedReadLeavesTheEngineIdle
    put _ProcessorTime() - tBefore into tUsed
    TestAssert "in a second it uses" && tUsed && "hundredths", tUsed < 50
 end TestRefusedReadLeavesTheEngineIdle
+
+-- While a command without a message waited for a socket, a read with a message of
+-- the same socket was not given what came: only when more came, or the other end
+-- closed. If that had happened during the wait too, it was never answered, and
+-- socketTimeout came again and again.
+on TestReadWhileAWriteWaits
+   local tMuch
+   _Connect
+   read from socket _Client() until return with message "skRead"
+   read from socket _Client() until return with message "skRead2"
+   write "one" & return & "two" & return to socket sPeer
+   -- (more than the system takes at once, so this has to wait)
+   put "0123456789abcde" & return into tMuch
+   repeat 18 times
+      put tMuch after tMuch
+   end repeat
+   write tMuch to socket _Client()
+   TestAssertIs "the write: the result", the result, empty
+   _Expect "the reads are answered", "read 127.0.0.1:PORT [one<LF>]" & return & "read2 127.0.0.1:PORT [two<LF>]"
+   read from socket sPeer for the length of tMuch
+   TestAssert "and all that was written comes", it is tMuch
+end TestReadWhileAWriteWaits
+
+-- A read without a message, after one with a message, had to wait until its time
+-- was up: what the first was to get was not given to it.
+on TestReadWhileAReadWaits
+   set the socketTimeoutInterval to 3000
+   _Connect
+   read from socket sPeer until return with message "skRead"
+   write "one" & return & "two" & return to socket _Client()
+   read from socket sPeer until return
+   TestAssertIs "the second line: the result", the result, empty
+   TestAssertIs "the second line", it, "two" & return
+   _Expect "the first one", "read PEER [one<LF>]"
+end TestReadWhileAReadWaits
+
+-- The other end closes while a read without a message waits
+on TestReadWhileAReadWaitsForTheEnd
+   _Connect
+   read from socket sPeer until return with message "skRead"
+   write "tw" to socket _Client()
+   close socket _Client()
+   read from socket sPeer until return
+   TestAssertIs "nothing is left for the second: the result", the result, "eof"
+   TestAssertIs "nothing is left for the second", it, empty
+   _Expect "the first gets a part of a line", "read PEER [tw]" & return & "socketClosed PEER"
+   TestAssert "the socket is gone", _WaitUntilGone(sPeer)
+end TestReadWhileAReadWaitsForTheEnd

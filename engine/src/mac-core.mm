@@ -1015,6 +1015,14 @@ bool MCPlatformWaitForEvent(double p_duration, bool p_blocking)
     
 	s_in_blocking_wait = false;
 
+	// OXT-Beyond: what comes from now on breaks the next wait. Until that one
+	// began MCPlatformBreakWait did nothing, as this one was broken already: a
+	// notification of another thread that came meanwhile, while the engine drew
+	// the screen, say, did not wake it then.
+	[s_callback_lock lock];
+	s_wait_broken = false;
+	[s_callback_lock unlock];
+
 	if (t_event != nil)
 		[NSApp sendEvent: t_event];
 	

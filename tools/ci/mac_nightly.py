@@ -20,24 +20,29 @@
   python3 tools/ci/mac_nightly.py --repo OWNER/NAME [--branch main]
       [--workflow build-macos.yml] [--dry-run] [--summary FILE]
 
-Since December 2026 a push to main starts no macOS build
-(.github/workflows/build-macos.yml). GitHub runs five macOS jobs of the
-account at a time, and main's macOS builds, one merge after another, built
-and tested again what each pull request's own build had passed: about a
-third of the account's macOS time in the 36 hours measured, when pull
-requests waited hours for a Mac. Every night the nightly build's cutoff
+Since December 2026 a merge to main starts no macOS build
+(.github/workflows/build-macos.yml, whose push trigger names the few files
+that still do). GitHub ran five macOS jobs of the account at a time, and
+main's macOS builds, one merge after another, built and tested again what
+each pull request's own build had passed: about a third of the account's
+macOS time in the 36 hours measured, when pull requests waited hours for a
+Mac. Every night the nightly build's cutoff
 (.github/workflows/nightly.yml, through tools/ci/nightly.py) makes this
-decision for each build workflow instead; mac-nightly.yml runs it by hand. It starts the workflow on the branch
-(workflow_dispatch), unless
+decision for each build workflow instead (since 2026-12-25 a merge starts
+no Windows or Linux build either), and for main's other checks
+(nightly.py CHECKS); mac-nightly.yml runs it by hand for the macOS build.
+It starts the workflow on the branch (workflow_dispatch), unless
 
   - the branch's newest commit has a run of the workflow already, started
-    on the branch by a push (before December 2026) or by hand (by this
-    script, by tag-release.yml, or by a person), finished or not, and not
-    cancelled; or
+    on the branch by a push (one that changed what main's caches are made
+    from) or by hand (by this script, by tag-release.yml, or by a person),
+    finished or not, and not cancelled; or
   - every file that changed since the commit of the newest such run is in
     the workflow's paths-ignore list, which keeps a pull request that
     changes only those from starting the build too (the documentation, the
-    changelog, the other platforms' files and so on).
+    changelog, the other platforms' files and so on); or, for a workflow
+    that lists the files it is for (its paths list, as main's other checks
+    do), none of them is in that list.
 
 A question GitHub does not answer in full (the commit or the runs could
 not be read, a comparison that may leave files out) starts the build.
@@ -51,7 +56,6 @@ the run. Standard library only, with the gh command (GH_TOKEN).
 
 import argparse
 import os
-import re
 import subprocess
 import sys
 import time
@@ -60,11 +64,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
-import android_runs  # noqa: E402  (glob_regex, matches, compared, gh_api, names)
+import android_runs  # noqa: E402  (matches, compared, gh_api, names)
+from workflow_paths import paths, paths_ignore  # noqa: E402,F401  (paths: nightly.py's)
 
 WORKFLOW = 'build-macos.yml'
 # the events of a run on the branch that built it as main is built: a push
-# (until December 2026) and a run by hand (this script's, tag-release.yml's)
+# (few start one now) and a run by hand (this script's, tag-release.yml's)
 EVENTS = ('push', 'workflow_dispatch')
 # a run that ended so does not count as a build of its commit
 NOT_BUILT = ('cancelled', 'skipped')
@@ -77,37 +82,16 @@ def log(text=''):
     print(text, flush=True)
 
 
-def paths_ignore(path):
-    """The paths-ignore list of the workflow file at path: the `- '...'`
-    lines after its first `paths-ignore:` that is followed by a list (in
-    the other build workflows the list of the push trigger, given to the
-    pull request's by a YAML anchor), comments skipped, up to the first
-    other line. Empty when the file has none."""
-    patterns, inside = [], False
-    with open(path, encoding='utf-8') as f:
-        for line in f:
-            text = line.strip()
-            if not inside:
-                inside = re.match(r'^paths-ignore:(\s*&[\w-]+)?\s*$', text) is not None
-                continue
-            if not text or text.startswith('#'):
-                continue
-            item = re.match(r'''^-\s+(['"])(.+)\1\s*$''', text)
-            if not item:
-                break
-            patterns.append(item.group(2))
-    return patterns
-
-
 def counts(run):
     """Whether a run of the workflow on the branch built its commit, or is
     building it: started as main's builds are, and not cancelled."""
     return run.get('event') in EVENTS and run.get('conclusion') not in NOT_BUILT
 
 
-def decide(api, repo, branch, workflow, ignore):
+def decide(api, repo, branch, workflow, ignore, only=None):
     """(start, why): whether to start the workflow on the branch, and why,
-    a line each."""
+    a line each. ignore: the files it leaves out; only: the files it is for
+    instead (then ignore is not read)."""
     head = api('repos/%s/commits/%s' % (repo, branch))
     if not isinstance(head, dict) or not head.get('sha'):
         return True, ['%s\'s newest commit could not be read: the build starts' % branch]
@@ -129,7 +113,8 @@ def decide(api, repo, branch, workflow, ignore):
     if changed is None:
         return True, ['the files changed since %s (run %s) could not all be read: the build starts'
                       % (base[:10] or 'the last build', last.get('id'))]
-    uses = sorted(set(p for p in changed if not android_runs.matches(p, ignore)))
+    uses = sorted(set(p for p in changed if (not android_runs.matches(p, ignore) if only is None
+                                             else android_runs.matches(p, only))))
     if not uses:
         return False, ['since %s (run %s), %s changed only files the build leaves out (%s): nothing to build'
                        % (base[:10], last.get('id'), branch, android_runs.names(sorted(set(changed))) or 'none')]

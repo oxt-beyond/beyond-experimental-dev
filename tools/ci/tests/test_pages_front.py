@@ -243,15 +243,15 @@ class TheTemplate(unittest.TestCase):
 
     def test_a_change_to_the_page_is_read_in_a_browser(self):
         # web-ide.yml reads the page in a browser (check_front_page.py): a
-        # pull request or push that changes the page, its logo or the check
-        # runs it. The page was not in its paths, so its own changes, the
+        # pull request that changes the page, its logo or the check runs it,
+        # and the night on main after that. The page was not in its paths, so its own changes, the
         # spinning rims among them, were never read in a browser before
         # they went up
         with open(os.path.join(REPO, '.github', 'workflows', 'web-ide.yml'), encoding='utf-8') as f:
             workflow = f.read()
         self.assertIn('tools/pages/check_front_page.py \\\n            --site "$RUNNER_TEMP/pages"', workflow)
         for path in ('tools/pages/index.html', 'tools/pages/brand/**', 'tools/pages/check_front_page.py'):
-            self.assertEqual(workflow.count('      - %s\n' % path), 2, path)
+            self.assertEqual(workflow.count('      - %s\n' % path), 1, path)
 
     def test_the_web_stacks(self):
         # "Web Games" became "Web Stacks" (SVG Lab is no game); the folder

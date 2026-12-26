@@ -53,6 +53,12 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #define PING_FUNC MCAndroidBreakWait
 #endif
 
+#if defined(USE_PIPE) || defined(USE_PINGORPIPE)
+#include "sysunxpipe.h"
+
+#include <unistd.h>
+#endif
+
 extern Boolean MCnoui;
 
 struct MCNotifySyncEvent
@@ -131,17 +137,29 @@ HANDLE g_notify_wakeup = NULL;
 static CRITICAL_SECTION s_notify_lock;
 static DWORD s_main_thread_id = 0;
 #elif defined(USE_PTHREADS)
-static bool s_notify_sent = false;
+// Whether the main thread has been woken since it last looked what there is to
+// do (MCNotifyDispatch). It need not be woken twice then.
+static std::atomic<bool> s_notify_sent(false);
 static pthread_mutex_t s_notify_lock;
 static pthread_t s_main_thread;
 #if defined(USE_PIPE) || defined(USE_PINGORPIPE)
-int g_notify_pipe[2] = {-1, -1};
+// What the main thread sleeps at: it wakes when there is something to read. An
+// engine that does not sleep reads nothing, so writing must not wait for that:
+// a pipe that is full wakes the main thread as well as another byte.
+static MCUnixPipe s_notify_pipe;
 #endif
 #else
 #error Threading API not specified
 #endif
 
 ////////////////////////////////////////////////////////////////////////////////
+
+#if defined(USE_PIPE) || defined(USE_PINGORPIPE)
+static void MCNotifyWritePipe(void)
+{
+	/* UNCHECKED */ write(s_notify_pipe.GetWriteEnd(), "", 1);
+}
+#endif
 
 static MCNotifySyncEvent *MCNotifySyncEventCreate(void)
 {
@@ -280,6 +298,15 @@ bool MCNotifyIsInitialized(void)
 	return s_ready.load(std::memory_order_acquire);
 }
 
+#if defined(USE_PIPE) || defined(USE_PINGORPIPE)
+static void MCNotifyOpenPipe(void)
+{
+	/* UNCHECKED */ s_notify_pipe.Open() &&
+		MCUnixSetNonBlocking(s_notify_pipe.GetReadEnd()) &&
+		MCUnixSetNonBlocking(s_notify_pipe.GetWriteEnd());
+}
+#endif
+
 bool MCNotifyInitialize(void)
 {
 	if (s_initialized)
@@ -300,11 +327,12 @@ bool MCNotifyInitialize(void)
 #elif defined(USE_PTHREADS)
 	pthread_mutex_init(&s_notify_lock, NULL);
 	s_main_thread = pthread_self();
+	s_notify_sent = false;
 #if defined(USE_PIPE)
-	pipe(g_notify_pipe);
+	MCNotifyOpenPipe();
 #elif defined(USE_PINGORPIPE)
     if (MCnoui)
-        pipe(g_notify_pipe);
+        MCNotifyOpenPipe();
 #endif
 #else
 #error Threading API not specified
@@ -375,15 +403,9 @@ void MCNotifyFinalize(void)
 	DeleteCriticalSection(&s_notify_lock);
 	CloseHandle(g_notify_wakeup);
 #elif defined(USE_PTHREADS)
-#if defined(USE_PIPE)
-	close(g_notify_pipe[0]);
-	close(g_notify_pipe[1]);
-#elif defined(USE_PINGORPIPE)
-    if (MCnoui)
-    {
-        close(g_notify_pipe[0]);
-        close(g_notify_pipe[1]);
-    }
+#if defined(USE_PIPE) || defined(USE_PINGORPIPE)
+	s_notify_pipe.CloseReadEnd();
+	s_notify_pipe.CloseWriteEnd();
 #endif
 	pthread_mutex_destroy(&s_notify_lock);
 #else
@@ -510,10 +532,6 @@ static bool MCNotifyDispatchList(MCNotification*& p_list, MCNotification*& x_las
 			MCNotifyLock();
 #if defined(USE_WINTHREADS)
 			ResetEvent(g_notify_wakeup);
-#elif defined(USE_PTHREADS)
-			s_notify_sent = false;
-#else
-#error Threading API not specified
 #endif
 			t_notify = MCNotifyListPopFront(p_list, x_last);
 			MCNotifyUnlock();
@@ -541,6 +559,13 @@ static bool MCNotifyDispatchList(MCNotification*& p_list, MCNotification*& x_las
 
 bool MCNotifyDispatch(bool p_safe)
 {
+#if defined(USE_PTHREADS)
+	// What comes from now on wakes the main thread again. (This was so only when
+	// there was a notification. An engine that had been woken without one, by an
+	// event that it posted for itself, was not woken by the next one.)
+	s_notify_sent.exchange(false);
+#endif
+
 	bool t_dispatched;
 	t_dispatched = MCNotifyDispatchList(s_notifications, s_notifications_last);
 
@@ -552,46 +577,47 @@ bool MCNotifyDispatch(bool p_safe)
 }
 
 // MW-2013-06-25: [[ DesktopPingWait ]] Wake up the event loop.
-// MM-2015-06-12: [[ Bug ]] Make sure we lock around s_notify_sent.
 void MCNotifyPing(bool p_high_priority)
 {
 #if defined(USE_WINTHREADS)
 	SetEvent(g_notify_wakeup);
 #elif defined(USE_PTHREADS)
-    if (!s_notify_sent)
-    {
-        MCNotifyLock();
-        if (!s_notify_sent)
-        {
-            s_notify_sent = true;
-            MCNotifyUnlock();
+	if (s_notify_sent.exchange(true))
+		return;
 
 #if defined(USE_PING)
-            extern void PING_FUNC(void);
-            PING_FUNC();
+	extern void PING_FUNC(void);
+	PING_FUNC();
 #elif defined(USE_PIPE)
-            char t_notify_char = 1;
-            write(g_notify_pipe[1], &t_notify_char, 1);
+	MCNotifyWritePipe();
 #elif defined(USE_PINGORPIPE)
-            if (!MCnoui)
-            {
-                extern void PING_FUNC(void);
-                PING_FUNC();
-            }
-            else
-            {
-                char t_notify_char = 1;
-                write(g_notify_pipe[1], &t_notify_char, 1);
-            }
+	if (!MCnoui)
+	{
+		extern void PING_FUNC(void);
+		PING_FUNC();
+	}
+	else
+		MCNotifyWritePipe();
 #endif
-        }
-        else
-            MCNotifyUnlock();
-    }
 #else
 #error Threading API not specified
 #endif
 }
+
+#if defined(USE_PIPE) || defined(USE_PINGORPIPE)
+int MCNotifyGetPipe(void)
+{
+	return s_notify_pipe.GetReadEnd();
+}
+
+void MCNotifyReadPipe(void)
+{
+	// (one byte was enough to wake the main thread for all of them)
+	char t_bytes[1024];
+	while (read(s_notify_pipe.GetReadEnd(), t_bytes, sizeof(t_bytes)) == ssize_t(sizeof(t_bytes)))
+		;
+}
+#endif
 
 bool MCNotifyPending(void)
 {

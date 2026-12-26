@@ -608,6 +608,8 @@ void MCField::kfocus()
 			layer_transientchangedandredrawall(t_old_trans);
 			replacecursor(False, False);
 			message(MCM_focus_in);
+			if (isdeleted())
+				return;
 		}
 		else
 		{
@@ -622,6 +624,8 @@ void MCField::kfocus()
 				message(MCM_open_field);
 			else
 				message(MCM_focus_in);
+			if (isdeleted())
+				return;
                 
             // PM-2015-03-05: [[ Bug 14664 ]] Avoid flickering and draw cursor in the correct position after focussing the field
             replacecursor(False, False);
@@ -2568,6 +2572,18 @@ void MCField::draw(MCDC *dc, const MCRectangle& p_dirty, bool p_isolated, bool p
 			if (MCcurtheme  && borderwidth == DEFAULT_BORDER && MCcurtheme->iswidgetsupported(WTHEME_TYPE_TEXTFIELD_FRAME))
 			{
 				MCWidgetInfo winfo;
+				// OXT-Beyond: a frame that is a line with round corners, as
+				// GTK 3's, does not reach the inside, which drawrect fills from
+				// 3 pixels in: the card showed through between them. So all
+				// that is inside the line is filled here first. (The themes
+				// of Windows and macOS have this type too, and no such gap.)
+				if (flags & F_OPAQUE && IsNativeGTK() && MCcurtheme->iswidgetsupported(WTHEME_TYPE_TEXTFIELD_FILL))
+				{
+					winfo.type = WTHEME_TYPE_TEXTFIELD_FILL;
+					getwidgetthemeinfo(winfo);
+					setfillforeground(dc);
+					MCcurtheme->drawwidget(dc, winfo, trect);
+				}
 				winfo.type = WTHEME_TYPE_TEXTFIELD_FRAME;
 				if (MCcurtheme->iswidgetsupported(WTHEME_TYPE_LISTBOX_FRAME)
 				        && flags & F_LIST_BEHAVIOR)

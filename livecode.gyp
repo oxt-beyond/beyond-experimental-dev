@@ -240,7 +240,7 @@
 					'thirdparty/libz/libz.gyp:libz',
 					'thirdparty/libgif/libgif.gyp:libgif',
 					'thirdparty/libjpeg/libjpeg.gyp:libjpeg',
-					'thirdparty/libpcre/libpcre.gyp:libpcre',
+					'thirdparty/libpcre2/libpcre2.gyp:libpcre2',
 
 					'thirdparty/libskia/libskia.gyp:libskia',
 					'thirdparty/libskia/libskia.gyp:libskia_opt_none',

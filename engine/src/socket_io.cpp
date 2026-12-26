@@ -716,48 +716,52 @@ void MCSocket::readsome()
 	}
 }
 
+// Answers the reads with a message that enough has come for. One without a message
+// is that of a command that waits, and always the last: it takes what is there
+// itself, when its turn has come (MCS_read_socket). The others are answered while a
+// command waits too. LiveCode left them for later then, which could be never.
 void MCSocket::processreadqueue()
 {
-	if (!waiting)
-		while (revents != NULL)
+	while (revents != NULL && revents->message != NULL)
+	{
+		if (read_done())
 		{
-			if (read_done())
-			{
-				uint4 size = revents->size;
-				if (size > 1 && revents->until != NULL && *revents->until == '\n'
-				        && !*(revents->until + 1) && rbuffer[size - 1] == '\r')
-					rbuffer[--size] = '\n';
+			uint4 size = revents->size;
+			if (size > 1 && revents->until != NULL && *revents->until == '\n'
+			        && !*(revents->until + 1) && rbuffer[size - 1] == '\r')
+				rbuffer[--size] = '\n';
 
-				MCAutoDataRef t_data;
-				/* UNCHECKED */ MCDataCreateWithBytes((const byte_t *)rbuffer, size, &t_data);
-				
-				nread -= revents->size;
-				// MW-2010-11-19: [[ Bug 9182 ]] This should be a memmove (I think)
-				memmove(rbuffer, rbuffer + revents->size, nread);
-				MCSocketread *e = revents->remove
-				                  (revents);
-                if (e -> optr . IsValid())
-                {
-                    MCParameter *params = new (nothrow) MCParameter;
-                    params->setvalueref_argument(name);
-                    params->setnext(new MCParameter);
-                    params->getnext()->setvalueref_argument(*t_data);
-                    MCscreen->addmessage(e->optr, e->message, curtime, params);
-                }
-				delete e;
-				if (nread == 0 && fd == 0)
-				{
-					// (once: a read after this one, which there is nothing
-					// left for, is not answered)
-					deletereads();
-					if (object . IsValid())
-						MCscreen->delaymessage(object, MCM_socket_closed, MCNameGetString(name));
-				}
-				added = True;
+			MCAutoDataRef t_data;
+			/* UNCHECKED */ MCDataCreateWithBytes((const byte_t *)rbuffer, size, &t_data);
+			
+			nread -= revents->size;
+			// MW-2010-11-19: [[ Bug 9182 ]] This should be a memmove (I think)
+			memmove(rbuffer, rbuffer + revents->size, nread);
+			MCSocketread *e = revents->remove
+			                  (revents);
+			if (e -> optr . IsValid())
+			{
+				MCParameter *params = new (nothrow) MCParameter;
+				params->setvalueref_argument(name);
+				params->setnext(new MCParameter);
+				params->getnext()->setvalueref_argument(*t_data);
+				MCscreen->addmessage(e->optr, e->message, curtime, params);
 			}
-			else
-				break;
+			delete e;
+			if (nread == 0 && fd == 0)
+			{
+				// (once: a read after this one, which there is nothing
+				// left for, is not answered)
+				while (revents != NULL && revents->message != NULL)
+					delete revents->remove(revents);
+				if (object . IsValid())
+					MCscreen->delaymessage(object, MCM_socket_closed, MCNameGetString(name));
+			}
+			added = True;
 		}
+		else
+			break;
+	}
 }
 
 void MCSocket::writesome()

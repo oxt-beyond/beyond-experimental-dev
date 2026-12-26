@@ -22,14 +22,15 @@ script "oxt_drag_drop_check"
 --
 -- Environment: OXT_DND_LOG (the file the lines go to) and OXT_DND_AT (the
 -- left,top on the screen of the first window; the second is 300 pixels to
--- its right). Each window is 260 by 220. The things to drag are the labels
--- Text, Styled and Files, their middles 40, 100 and 160 pixels below the
--- top of the first window and 130 from its left. The places to drop are
--- Takes and Refuses, 60 and 160 pixels below the top of the second.
+-- its right). Each window is 260 by 280. The things to drag are the labels
+-- Text, Styled, Files (two of them) and File (one), their middles 40, 100,
+-- 160 and 220 pixels below the top of the first window and 130 from its left.
+-- The places to drop are Takes and Refuses, 60 and 160 pixels below the top of
+-- the second. With OXT_DND_COPIES the program has copied that text.
 --
 -- The lines, one per message: START thing; ENTER, LEAVE and DROP place;
--- DROP's parts, each on a line of its own (PART place kind value); END
--- thing dragAction.
+-- DROP's parts, each on a line of its own (PART place kind value), and the
+-- text on the clipboard then (CLIPBOARD text); END thing dragAction.
 
 on startup
    insert the script of me into back
@@ -38,20 +39,24 @@ on startup
    put item 2 of $OXT_DND_AT into tTop
 
    create stack "DragFrom"
-   set the rect of stack "DragFrom" to tLeft, tTop, tLeft + 260, tTop + 220
+   set the rect of stack "DragFrom" to tLeft, tTop, tLeft + 260, tTop + 280
    set the defaultStack to "DragFrom"
    dndThing "Text", 40
    dndThing "Styled", 100
    dndThing "Files", 160
+   dndThing "File", 220
 
    create stack "DropOn"
-   set the rect of stack "DropOn" to tLeft + 300, tTop, tLeft + 560, tTop + 220
+   set the rect of stack "DropOn" to tLeft + 300, tTop, tLeft + 560, tTop + 280
    set the defaultStack to "DropOn"
    dndPlace "Takes", 60
    dndPlace "Refuses", 160
 
    go stack "DragFrom"
    go stack "DropOn"
+   if $OXT_DND_COPIES is not empty then
+      set the clipboardData["text"] to $OXT_DND_COPIES
+   end if
    logLine "READY"
 end startup
 
@@ -85,6 +90,9 @@ on dragStart
       case "Files"
          set the dragData["files"] to "/etc/hostname" & return & "/etc/hosts"
          break
+      case "File"
+         set the dragData["files"] to "/etc/hostname"
+         break
    end switch
    logLine "START" && tThing
 end dragStart
@@ -117,6 +125,7 @@ on dragDrop
          logLine "PART" && tPlace && tKind && tPart
       end if
    end repeat
+   logLine "CLIPBOARD" && the clipboardData["text"]
 end dragDrop
 
 on dragEnd

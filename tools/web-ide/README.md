@@ -101,8 +101,8 @@ The release's zip is made by `.github/workflows/web-ide.yml` when
 `.github/workflows/release.yml` calls it: the web IDE's engine built
 from the release's commit, with the IDE of the release's own Linux
 x86_64 package as it is (`build_site.py --zip`). Every other run of
-`web-ide.yml` (a pull request or a push to main that changes the web
-IDE, or a run by hand) makes the same zip, from the newest release's
+`web-ide.yml` (a pull request that changes the web IDE, the night's run
+on main, or a run by hand) makes the same zip, from the newest release's
 IDE with the commit's scripts over it, as the artifact
 `OXT-Beyond-web-ide`, which the run's summary links.
 

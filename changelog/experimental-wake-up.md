@@ -1,0 +1,3 @@
+- Sockets and background jobs: what comes while a script waits is told at once also after an extension used `log`, and on a Mac also when it comes just while the screen is drawn. It could wait for the next event, or for the next message of `send ... in` (oxt-beyond/beyond-experimental-dev#22)
+- Sockets on Linux, and on a Mac without windows: a script that uses only `wait 0 with messages`, and so never sleeps, gets the messages about its sockets for as long as it likes. None came after some 65,000 of them (oxt-beyond/beyond-experimental-dev#22)
+- Sockets on Windows, without windows: a script that uses only `wait 0 with messages` gets the messages about its sockets. None of them came (oxt-beyond/beyond-experimental-dev#22)

@@ -32,6 +32,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "scriptpt.h"
 #include "mcerror.h"
 #include "globals.h"
+#include "diagnostics.h"
 #include "util.h"
 #include "libscript/script.h"
 
@@ -101,23 +102,26 @@ struct InitializeFiberContext
 
 static void DisplayStartupErrorAndExit(void)
 {
+	bool t_is_told;
+	MCAutoStringRef t_reason;
+	X_get_startup_error(&t_reason, t_is_told);
+
 	MCAutoStringRef mcap;
 	MCAutoStringRef mtext;
-	MCModeGetStartupErrorMessage(&mcap, &mtext);
+	MCModeGetStartupErrorMessage(*t_reason, &mcap, &mtext);
 	if (!MCnoui)
 	{
-		MCAutoStringRefAsWString t_cap_wstr, t_text_wstr;
-		/* UNCHECKED */ t_cap_wstr.Lock(*mcap);
-		/* UNCHECKED */ t_text_wstr.Lock(*mtext);
-		MessageBoxW(HWND_DESKTOP, *t_text_wstr, *t_cap_wstr, MB_APPLMODAL | MB_OK);
+		// (Whoever starts an app with a double click sees no terminal)
+		if (!MCStringIsEmpty(*t_reason))
+		{
+			MCAutoStringRefAsWString t_cap_wstr, t_text_wstr;
+			/* UNCHECKED */ t_cap_wstr.Lock(*mcap);
+			/* UNCHECKED */ t_text_wstr.Lock(*mtext);
+			MessageBoxW(HWND_DESKTOP, *t_text_wstr, *t_cap_wstr, MB_APPLMODAL | MB_OK);
+		}
 	}
-	else
-	{
-		MCAutoStringRefAsSysString t_cap_sys, t_text_sys;
-		/* UNCHECKED */ t_cap_sys.Lock(*mcap);
-		/* UNCHECKED */ t_text_sys.Lock(*mtext);
-		fprintf(stderr, "ERROR: %s: %s\n", *t_cap_sys, *t_text_sys);
-	}
+	else if (!t_is_told)
+		MCDiagnosticsWriteLine("ERROR: %@: %@", *mcap, *mtext);
 	exit(-1);
 }
 

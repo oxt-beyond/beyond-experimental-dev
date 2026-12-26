@@ -17,7 +17,7 @@ You should have received a copy of the GNU General Public License
 along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 /*
-The cases of recursion-depth.livecodescript: 25 ways in which handlers
+The cases of recursion-depth.livecodescript: 28 ways in which handlers
 call each other without end. Started as a stack of its own, it runs each
 until the engine stops it at the recursionLimit, and writes a line for
 each to the standard output: the case, how deep it was then, and the
@@ -32,7 +32,7 @@ from the same file:
 
 local sDepth
 
-constant kCases = "command,function,private function,in blocks,in an expression,ref parameters,array elements,send,dispatch,dispatch function,call,library,getProp,setProp,do,value,merge,custom sort,filter where,behavior,try and catch,chunks,each,with,folder walk"
+constant kCases = "command,function,private function,in blocks,in an expression,ref parameters,array elements,send,dispatch,dispatch function,call,library,getProp,setProp,do,value,merge,custom sort,filter where,behavior,try and catch,chunks,each,with,folder walk,if,repeat while,go card"
 
 on startup
    local tLimit, tCase
@@ -45,6 +45,11 @@ on startup
    create button "behaves"
    set the behavior of button "behaves" of stack "oxt_recursion_depth" to \
          the long id of button "behavior" of stack "oxt_recursion_depth"
+   create stack "oxt_recursion_cards"
+   set the defaultStack to "oxt_recursion_cards"
+   create card
+   go stack "oxt_recursion_cards"
+   set the script of stack "oxt_recursion_cards" to cardsScript()
    create stack "oxt_recursion_library"
    set the script of stack "oxt_recursion_library" to libraryScript()
    start using stack "oxt_recursion_library"
@@ -155,6 +160,15 @@ private command runCase pCase
       case "folder walk"
          get byWalk("/top", "one" & return & "two")
          break
+      case "if"
+         get byIf(1)
+         break
+      case "repeat while"
+         get byRepeatWhile(1)
+         break
+      case "go card"
+         go next card of stack "oxt_recursion_cards"
+         break
    end switch
 end runCase
 
@@ -195,6 +209,11 @@ private function callsScript
          "set the oneProp of me to pValue" & return & "end otherProp" & return after tScript
    return tScript
 end callsScript
+
+-- A message that the engine sends for what its handler does
+private function cardsScript
+   return "on openCard" & return & countsLevel() & "go next card" & return & "end openCard"
+end cardsScript
 
 private function behaviorScript
    return "on behaves" & return & countsLevel() & "behaves" & return & "end behaves"
@@ -335,3 +354,19 @@ function byWalk pFolder, pNames
    end repeat
    return tFound
 end byWalk
+
+function byIf pDepth
+   add 1 to sDepth
+   if byIf(pDepth + 1) then
+      return true
+   end if
+   return false
+end byIf
+
+function byRepeatWhile pDepth
+   add 1 to sDepth
+   repeat while byRepeatWhile(pDepth + 1)
+      add 1 to pDepth
+   end repeat
+   return false
+end byRepeatWhile

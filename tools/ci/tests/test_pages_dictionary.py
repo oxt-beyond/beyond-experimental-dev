@@ -507,7 +507,7 @@ class TheIdeOpensIt(unittest.TestCase):
                       workflow)
         for path in ('tools/pages/build_pages.py', 'tools/pages/build_dictionary.py',
                      'tools/pages/check_dictionary.py'):
-            self.assertEqual(workflow.count('      - %s\n' % path), 2, path)
+            self.assertEqual(workflow.count('      - %s\n' % path), 1, path)
 
 
 if __name__ == '__main__':

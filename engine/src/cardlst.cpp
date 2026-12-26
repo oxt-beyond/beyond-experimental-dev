@@ -233,7 +233,9 @@ void MCCardlist::gorel(int2 offset)
 		MCdefaultstackptr->close();
 	sptr->setcard(cards->card, False, False);
 	sptr->openrect(sptr->getrect(), WM_LAST, NULL, WP_DEFAULT, OP_NONE);
-	MCdefaultstackptr = sptr;
+	// (A handler of its messages may have deleted it)
+	if (!sptr->isdeleted())
+		MCdefaultstackptr = sptr;
 }
 
 MCCard *MCCardlist::getrel(int2 offset)
@@ -263,7 +265,9 @@ void MCCardlist::godirect(Boolean start)
 		MCdefaultstackptr->close();
 	sptr->setcard(cards->card, False, False);
 	sptr->openrect(sptr->getrect(), WM_LAST, NULL, WP_DEFAULT, OP_NONE);
-	MCdefaultstackptr = sptr;
+	// (A handler of its messages may have deleted it)
+	if (!sptr->isdeleted())
+		MCdefaultstackptr = sptr;
 }
 
 void MCCardlist::pushcard(MCCard *card)

@@ -50,6 +50,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "printer.h"
 #include "license.h"
 #include "globals.h"
+#include "diagnostics.h"
 #include "mctheme.h"
 #include "mode.h"
 #include "redraw.h"
@@ -81,20 +82,17 @@ void MCStack::setidlefunc(void (*newfunc)())
 Boolean MCStack::setscript_from_commandline(MCStringRef newscript)
 {
 	MCValueAssign(_script, newscript);
-	parsescript(False);
-    MCAutoMallocPointer<char> t_mccmd;
-    /* UNCHECKED */ MCStringConvertToCString(MCcmd, &t_mccmd);
+	parsescript(False, True);
 	if (hlist == NULL)
 	{
 		uint2 line, pos;
 		MCperror->geterrorloc(line, pos);
-		fprintf(stderr, "%s: Script parsing error at line %d, column %d\n",
-		        *t_mccmd, line, pos);
+		MCDiagnosticsWriteEngineLine("Script parsing error at line %d, column %d", line, pos);
 		return False;
 	}
 	if (!hlist->hashandlers())
 	{
-		fprintf(stderr, "%s: Script has no handlers\n", *t_mccmd);
+		MCDiagnosticsWriteEngineLine("Script has no handlers");
 		return False;
 	}
 	return True;
@@ -102,6 +100,10 @@ Boolean MCStack::setscript_from_commandline(MCStringRef newscript)
 
 void MCStack::checkdestroy()
 {
+	// A handler of the messages of its closing may have done it
+	if (isdeleted())
+		return;
+
 	if (MCdispatcher->ismainstack(this))
 	{
 		if (opened == 0 && MCdispatcher->gethome() != this)
@@ -572,6 +574,9 @@ Boolean MCStack::takewindow(MCStack *sptr)
 		sptr -> curcard -> closebackgrounds(NULL) == ES_ERROR ||
 		sptr->curcard->message(MCM_close_stack) == ES_ERROR)
 		return False;
+	// A handler of these has deleted this one
+	if (isdeleted())
+		return False;
 	if (window != NULL)
 	{
 		stop_externals();
@@ -681,6 +686,10 @@ void MCStack::kfocusset(MCControl *target)
 {
 	if (!opened)
 		return;
+
+	// A handler of the messages about the focus may delete the target or the stack
+	MCObjectKeeper t_keeper(this);
+	t_keeper.keep(target);
 	if (MCactivefield && target != NULL && MCactivefield != target)
 	{
 		MCactivefield->unselect(False, True);
@@ -697,6 +706,8 @@ void MCStack::kfocusset(MCControl *target)
             }
 
         }
+		if (isdeleted())
+			return;
 	}
 	if (MCactivefield && target != NULL)
 	{
@@ -852,39 +863,55 @@ void MCStack::clearbackground()
 
 void MCStack::ungroup(MCGroup *source)
 {
+	// A handler of the messages about the selection may go to another card, or
+	// delete the controls, the group, the card or the stack
+	MCObjectKeeper t_keeper(this);
+	t_keeper.keep(source);
+
 	MCselected->clear(True);
-	MCControl *clist = source->getcontrols();
+	if (isdeleted() || source->isdeleted())
+		return;
+
+	// (This saves the layer of the group, for when it gets controls again)
+	source->getcontrols();
 	if (!curcard->removecontrol(source, False, True))
 		return;
-	source->setcontrols(NULL);
-	if (clist != NULL)
+
+	// The controls that wait for their turn stay with the group
+	MCCardHandle t_card = curcard->GetHandle();
+	MCControl *tptr;
+	while (!source->isdeleted() && (tptr = source->takefirstcontrol()) != NULL)
 	{
-		MCControl *tptr = clist;
-		do
+		// MW-2013-06-21: [[ Bug 10976 ]] Make sure we uncache the object from the id
+		//   cache, otherwise its id will get bumped if it has been accessed via
+		//   id before (due to the subsequent check!).
+		uncacheobjectbyid(tptr);
+		if (getcontrolid(tptr->gettype(), tptr->getid()))
 		{
-			// MW-2013-06-21: [[ Bug 10976 ]] Make sure we uncache the object from the id
-			//   cache, otherwise its id will get bumped if it has been accessed via
-			//   id before (due to the subsequent check!).
-			uncacheobjectbyid(tptr);
-			if (getcontrolid(tptr->gettype(), tptr->getid()))
-			{
-				fprintf(stderr, "ERROR: found duplicate id %d\n", tptr->getid());
-				tptr->setid(newid());
-			}
-			curcard->newcontrol(tptr, False);
-			MCselected->add(tptr);
-			tptr = tptr->next();
+			fprintf(stderr, "ERROR: found duplicate id %d\n", tptr->getid());
+			tptr->setid(newid());
 		}
-		while (tptr != clist);
-		MCControl *cptr = controls;
-		while (cptr != source)
-			cptr = cptr->next();
-		clist->appendto(cptr);
+
+		// Among the controls of the stack it comes to the place of the group, and it
+		// does so first: there its card, and a handler, look for it
+		MCControl *t_place = source;
+		tptr->appendto(t_place);
+
+		if (!t_card)
+			t_card = curcard->GetHandle();
+		t_card->newcontrol(tptr, False);
+		MCselected->add(tptr);
+		if (isdeleted())
+			return;
 	}
-	MCControl *cptr = source;
-	cptr->remove(controls);
-	source->insertto(MCsavegroupptr);
-	source->setparent(this);
+
+	if (!source->isdeleted())
+	{
+		MCControl *cptr = source;
+		cptr->remove(controls);
+		source->insertto(MCsavegroupptr);
+		source->setparent(this);
+	}
 
 	// MW-2011-08-17: [[ Redraw ]] Tell the stack to dirty all of itself.
 	dirtyall();
@@ -897,6 +924,11 @@ void MCStack::startedit(MCGroup *group)
 {
 	if (!opened)
 		return;
+
+	// A handler of these messages may delete the group or the stack, close the
+	// stack, or start to edit a group itself
+	MCObjectKeeper t_keeper(this);
+	t_keeper.keep(group);
 	if (editing != NULL)
 		stopedit();
 	else
@@ -904,6 +936,9 @@ void MCStack::startedit(MCGroup *group)
 		MCselected->clear(True);
 		kunfocus();
 	}
+	if (isdeleted() || group->isdeleted() || !opened || editing != NULL)
+		return;
+
 	curcard->close();
 	MCscreen->cancelmessageobject(curcard, NULL);
 	editing = group;
@@ -955,7 +990,14 @@ void MCStack::stopedit()
 {
 	if (editing == NULL)
 		return;
+
+	// A handler of the message may stop the editing itself, as deleting the stack
+	// does
+	MCObjectKeeper t_keeper(this);
 	MCselected->clear(True);
+	if (editing == NULL)
+		return;
+
 	curcard->close();
 	MCObjptr *clist = curcard->getrefs();
 	MCControl *oldcontrols = controls;
@@ -2110,6 +2152,10 @@ Exec_stat MCStack::openrect(const MCRectangle &rel, Window_mode wm, MCStack *par
 	if (state & (CS_IGNORE_CLOSE | CS_NO_FOCUS | CS_DELETE_STACK))
 		return ES_NORMAL;
     
+	// A handler of the messages below may delete the stack: it closes that way,
+	// and there is nothing to open any more. That is no error
+	MCObjectKeeper t_keeper(this);
+
     MCtodestroy -> remove(this);
 	if (wm == WM_LAST)
     {
@@ -2307,8 +2353,10 @@ Exec_stat MCStack::openrect(const MCRectangle &rel, Window_mode wm, MCStack *par
 		MCU_set_rect(t_rect, rel . x + rel . width / 2, rel . y + rel . height / 2, 1, 1);
 		const MCDisplay *t_display;
 		t_display = MCscreen -> getnearestdisplay(t_rect);
+		// OXT-Beyond: an engine without windows (-ui, the server) has no screen
+		//   to keep a menu on, and it ended here and below. There is room then.
 		MCRectangle t_workarea;
-		t_workarea = t_display -> workarea;
+		t_workarea = t_display != nil ? t_display -> workarea : MCRectangleMake(0, 0, INT16_MAX, INT16_MAX);
 		if (rel.y + rel.height + rect.height > t_workarea . y + t_workarea . height - MENU_SPACE
 		        && rel.y - rect.height > t_workarea . y + MENU_SPACE)
 			positionrel(rel, OP_ALIGN_LEFT, OP_TOP);
@@ -2421,6 +2469,12 @@ Exec_stat MCStack::openrect(const MCRectangle &rel, Window_mode wm, MCStack *par
 	        || curcard != startcard)
 		if (curcard == startcard)
 		{
+			if (isdeleted())
+			{
+				MCRedrawUnlockScreen();
+				return ES_ERROR;
+			}
+
 			// MW-2011-08-17: [[ Redraw ]] Now using global screen lock and tell the stack to dirty all of itself.
 			setgeom();
 			state &= ~(CS_LOCK_SCREEN | CS_KFOCUSED | CS_NO_FOCUS);
@@ -2429,6 +2483,27 @@ Exec_stat MCStack::openrect(const MCRectangle &rel, Window_mode wm, MCStack *par
 			openwindow(mode >= WM_PULLDOWN);
 			return ES_ERROR;
 		}
+
+	// What was changed above for the scripts and the stack's messages, as it was
+	auto t_restore = [&](bool p_with_props)
+	{
+		if (p_with_props)
+		{
+			// IM-2014-09-23: [[ Bug 13349 ]] Restore lockscreen with other props.
+			MCU_restoreprops(sp);
+			MCRedrawRestoreLockScreen(t_lock_screen);
+			MCRedrawUnlockScreen();
+		}
+		if (reopening)
+			MClockmessages = oldlock;
+	};
+
+	if (isdeleted())
+	{
+		MCRedrawUnlockScreen();
+		t_restore(mode >= WM_MODELESS);
+		return ES_NORMAL;
+	}
 
 #ifdef FEATURE_PLATFORM_PLAYER
     // PM-2014-10-13: [[ Bug 13569 ]] after any messages are sent, attach all players previously detached
@@ -2455,7 +2530,7 @@ Exec_stat MCStack::openrect(const MCRectangle &rel, Window_mode wm, MCStack *par
 		t_display = MCscreen -> getnearestdisplay(t_nearest);
 
 		MCRectangle t_workarea;
-		t_workarea = t_display->workarea;
+		t_workarea = t_display != nil ? t_display -> workarea : MCRectangleMake(0, 0, INT16_MAX, INT16_MAX);
 		
 		// Make sure that we are not starting our menu off the top of the screen.
 		if (rect . y < t_workarea . y + MENU_SPACE)
@@ -2628,6 +2703,12 @@ Exec_stat MCStack::openrect(const MCRectangle &rel, Window_mode wm, MCStack *par
 				return ES_ERROR;
 			}
 
+		if (isdeleted())
+		{
+			t_restore(mode >= WM_MODELESS);
+			return ES_NORMAL;
+		}
+
 		state &= ~CS_NO_FOCUS;
 		int2 x, y;
 		MCscreen->querymouse(x, y);
@@ -2701,19 +2782,8 @@ Exec_stat MCStack::openrect(const MCRectangle &rel, Window_mode wm, MCStack *par
 
 		t_restore_props = mode >= WM_MODELESS;
 	}
-	if (t_restore_props)
-	{
-		// IM-2014-09-23: [[ Bug 13349 ]] Restore lockscreen with other props.
-		MCU_restoreprops(sp);
-		MCRedrawRestoreLockScreen(t_lock_screen);
-		MCRedrawUnlockScreen();
-	}
-	if (reopening)
-		MClockmessages = oldlock;
-    
+	t_restore(t_restore_props);
 	return t_stat;
-	
-	
 }
 
 

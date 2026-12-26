@@ -994,6 +994,19 @@ bool PopParam(MCValueRef*& x_params, uindex_t& x_count, MCValueRef& r_value)
 	return true;
 }
 
+// OXT-Beyond: the value of a hexadecimal digit, -1 for any other character.
+//   (isxdigit is not for characters above 255.)
+static int MCStringsFormatHexDigit(unichar_t p_char)
+{
+	if (p_char >= '0' && p_char <= '9')
+		return p_char - '0';
+	if (p_char >= 'a' && p_char <= 'f')
+		return p_char - 'a' + 10;
+	if (p_char >= 'A' && p_char <= 'F')
+		return p_char - 'A' + 10;
+	return -1;
+}
+
 void MCStringsEvalFormat(MCExecContext& ctxt, MCStringRef p_format, MCValueRef* p_params, uindex_t p_param_count, MCStringRef& r_result)
 {
 	MCAutoStringRef t_result;
@@ -1062,37 +1075,38 @@ void MCStringsEvalFormat(MCExecContext& ctxt, MCStringRef p_format, MCValueRef* 
 				t_result_char = '"';
 				break;
 			case 'x':
-                if (isxdigit(*++format))
-                {
-                    // The next 2 chars are supposed to be hexadecimal digits
-                    // MCNumberParseUnicodeChars expects a '0xFF' format to recognize a
-                    // hexadecimal input
-                    unichar_t t_hexa_num[5];
-                    t_hexa_num[0] = '0';
-                    t_hexa_num[1] = 'x';
-                    // AL-2014-04-02: [[ Bug 12065 ]] Typo in target array index (t_hexa_num[1]) caused crash.
-                    memcpy(&t_hexa_num[2], format, 2*sizeof(unichar_t));
-                    t_hexa_num[4] = '\0';
-
-                    MCAutoNumberRef t_number;
-                    /* UNCHECKED */ MCNumberParseUnicodeChars(t_hexa_num, 4, &t_number);
-
-                    t_result_char = MCNumberFetchAsUnsignedInteger(*t_number);
-                    format++;
+				{
+					// OXT-Beyond: one hexadecimal digit or two, as in LiveCode
+					//   6. There had to be two: with one the engine ended.
+					int t_digit;
+					t_digit = MCStringsFormatHexDigit(*++format);
+					if (t_digit >= 0)
+					{
+						t_result_char = t_digit;
+						t_digit = MCStringsFormatHexDigit(format[1]);
+						if (t_digit >= 0)
+						{
+							t_result_char = (t_result_char << 4) + t_digit;
+							format++;
+						}
+					}
 				}
 				break;
 			default:
-                if (isdigit(*format))
+                if (*format >= '0' && *format <= '9')
 				{
                     const unichar_t *sptr = format;
-                    while (isdigit(*format) && format - sptr < 3)
+                    while (*format >= '0' && *format <= '9' && format - sptr < 3)
 						t_result_char = (t_result_char << 3) + (*format++ - '0');
 					format--;
 				}
 				break;
 			}
             t_success = MCStringAppendNativeChar(*t_result, t_result_char);
-			format++;
+			// OXT-Beyond: a format can end in "\" or "\x". It was read on past
+			//   its end, into whatever was in memory there.
+			if (*format != '\0')
+				format++;
 			continue;
 		}
 		else if (*format != '%')
@@ -1133,7 +1147,7 @@ void MCStringsEvalFormat(MCExecContext& ctxt, MCStringRef p_format, MCValueRef* 
 						}
             t_cstart = t_native_format;
 
-            char newFormat[40];
+            char newFormat[80];
             char *dptr = newFormat;
 
 			integer_t width = 0;
@@ -1160,7 +1174,12 @@ void MCStringsEvalFormat(MCExecContext& ctxt, MCStringRef p_format, MCValueRef* 
                 if (*t_native_format == '-')
                     t_is_negative = true;
                 
-                *dptr++ = *t_native_format++;
+                // OXT-Beyond: no more flags than there is room for in newFormat
+                //   before a width and a precision. There are five, and one that
+                //   is given again changes nothing.
+                if (dptr - newFormat < 48)
+                    *dptr++ = *t_native_format;
+                t_native_format++;
             }
             if (isdigit((uint1)*t_native_format))
 			{

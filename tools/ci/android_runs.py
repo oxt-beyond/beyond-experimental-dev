@@ -22,6 +22,7 @@ main built from the same engine sources.
 
   python3 tools/ci/android_runs.py gate --event NAME --repo OWNER/NAME
       --sha SHA [--pr N] [--before SHA] [--output FILE] [--summary FILE]
+      [--head-repo OWNER/NAME --branch NAME --run ID --attempt N]
 
 The workflow starts for any change but the documentation's, the
 installers', the changelog's and the other workflows' (its paths), and
@@ -50,6 +51,12 @@ has the same engine sources as this change's: GitHub's comparison of the
 two commits, both ways, names no file of ENGINE_PATHS. If there is none
 (of the newest RUNS_LOOKED_AT runs), the engine is built after all.
 
+A push to a pull request that changes none of these files, or only takes
+in main, builds and runs nothing when the last finished round of the pull
+request tested the same change to them and passed (kept_result.py, whose
+rule this is, and which says what it leaves untested; since 2026-12-25).
+A run started again by hand (--attempt 2 and on) keeps no result.
+
 The decision is written to --output (GitHub's step outputs): engine=true
 or false, tests=true or false, engine_run=<run id> or empty, and said in
 the log and in --summary. GitHub's API is asked through the gh command
@@ -57,16 +64,14 @@ the log and in --summary. GitHub's API is asked through the gh command
 """
 
 import argparse
-import functools
-import json
 import os
-import re
-import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
+
+from workflow_paths import gh_api, glob_regex, matches, names  # noqa: E402
 
 WORKFLOW = 'android-engine.yml'
 
@@ -98,6 +103,8 @@ ENGINE_PATHS = (
 # The scripts the tests job runs, beside the engine's
 TESTS_SCRIPTS = (
     'tools/ci/android_runs.py',
+    'tools/ci/kept_result.py',
+    'tools/ci/workflow_paths.py',
     'tools/ci/android_tests.py',
     'tools/ci/android-tests.livecodescript',
     'tools/ci/android-tests-baseline-*.txt',
@@ -127,41 +134,6 @@ PR_FILES = 3000
 
 def log(text=''):
     print(text, flush=True)
-
-
-@functools.lru_cache(maxsize=None)
-def glob_regex(pattern):
-    """A paths filter's pattern as a regular expression: ** is any
-    characters, / among them; * and ? are any characters and one character
-    but /."""
-    out, i = [], 0
-    while i < len(pattern):
-        if pattern.startswith('**/', i):
-            out.append('(?:.*/)?')
-            i += 3
-        elif pattern.startswith('**', i):
-            out.append('.*')
-            i += 2
-        elif pattern[i] == '*':
-            out.append('[^/]*')
-            i += 1
-        elif pattern[i] == '?':
-            out.append('[^/]')
-            i += 1
-        else:
-            out.append(re.escape(pattern[i]))
-            i += 1
-    return re.compile('^%s$' % ''.join(out))
-
-
-def matches(path, patterns):
-    """Whether a paths filter of these patterns takes the file path."""
-    taken = False
-    for pattern in patterns:
-        leave = pattern.startswith('!')
-        if glob_regex(pattern[1:] if leave else pattern).match(path):
-            taken = not leave
-    return taken
 
 
 def tests_inputs(repo=REPO):
@@ -206,29 +178,6 @@ def decide(changed, repo=REPO):
     else:
         why.append('nothing to build or run: the change touches neither the engine nor what the tests read')
     return bool(engine), bool(engine or tests), why
-
-
-def names(paths, most=5):
-    shown = ', '.join(paths[:most])
-    return shown + (' and %d more' % (len(paths) - most) if len(paths) > most else '')
-
-
-def gh_api(path):
-    """GitHub's answer to GET path (gh api), as JSON; None when it gives
-    none."""
-    try:
-        out = subprocess.run(['gh', 'api', '-H', 'Accept: application/vnd.github+json', path],
-                             capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        log('gh api %s: %s' % (path, e))
-        return None
-    if out.returncode != 0:
-        log('gh api %s: %s' % (path, (out.stderr or out.stdout).strip()[:300]))
-        return None
-    try:
-        return json.loads(out.stdout)
-    except ValueError:
-        return None
 
 
 def changed_files(api, event, repo, sha, pr=None, before=None):
@@ -312,6 +261,32 @@ def engine_run(api, repo, sha):
     return None, 'no run of the newest %d on main has an engine of the same sources to take' % RUNS_LOOKED_AT
 
 
+def write(output, engine, tests, run):
+    lines = ['engine=%s' % str(engine).lower(), 'tests=%s' % str(tests).lower(), 'engine_run=%s' % run]
+    log(' '.join(lines))
+    if output:
+        with open(output, 'a', encoding='utf-8') as f:
+            f.write('\n'.join(lines) + '\n')
+
+
+def last_round_stands(args, api, repo=REPO):
+    """(whether, why not): whether the pull request's last finished round
+    built and tested what it changes now of the engine and of what the
+    tests read, so that its result stands for this run, which then says so
+    on its page."""
+    import kept_result
+    inputs = tests_inputs(repo)
+    try:
+        run, why = kept_result.kept(api, args.repo, WORKFLOW, args.head_repo, args.branch, args.sha, args.run,
+                                    lambda path: matches(path, ENGINE_PATHS)
+                                    or any(glob_regex(x).match(path) for x in inputs))
+    except Exception as e:   # whatever goes wrong there, the change is built
+        run, why = None, 'the last round could not be compared (%r)' % e
+    if run:
+        kept_result.tell(run, why, args.summary)
+    return bool(run), why
+
+
 def gate(args, api=gh_api):
     if args.event == 'workflow_dispatch':
         engine, tests, why = True, True, ['started by hand: the engine is built and everything runs']
@@ -321,6 +296,14 @@ def gate(args, api=gh_api):
             engine, tests, why = True, True, ['the change\'s files could not all be read: the engine is built']
         else:
             engine, tests, why = decide(changed)
+    if args.event == 'pull_request' and args.branch and args.attempt == 1 and tests:
+        stands, said = last_round_stands(args, api)
+        if stands:
+            for line in why:
+                log(line)
+            write(args.output, False, False, '')
+            return 0
+        why.append('no earlier round\'s result is kept: %s' % said)
     run = ''
     if tests and not engine:
         found, said = engine_run(api, args.repo, args.sha)
@@ -332,10 +315,7 @@ def gate(args, api=gh_api):
         why.append(said)
     for line in why:
         log(line)
-    log('engine=%s tests=%s engine_run=%s' % (str(engine).lower(), str(tests).lower(), run))
-    if args.output:
-        with open(args.output, 'a', encoding='utf-8') as f:
-            f.write('engine=%s\ntests=%s\nengine_run=%s\n' % (str(engine).lower(), str(tests).lower(), run))
+    write(args.output, engine, tests, run)
     if args.summary:
         with open(args.summary, 'a', encoding='utf-8') as f:
             f.write('### What this run builds and runs\n\n')
@@ -354,6 +334,10 @@ def main(argv=None):
     g.add_argument('--sha', required=True, help='the commit the run is of (github.sha)')
     g.add_argument('--pr', help='the pull request\'s number')
     g.add_argument('--before', help='a push\'s commit before it')
+    g.add_argument('--head-repo', help='the repository a pull request comes from')
+    g.add_argument('--branch', help='the pull request\'s branch; without it no earlier result is kept')
+    g.add_argument('--run', type=int, help='this run\'s id')
+    g.add_argument('--attempt', type=int, default=1, help='github.run_attempt')
     g.add_argument('--output', help='the step\'s outputs file ($GITHUB_OUTPUT)')
     g.add_argument('--summary', help='the job\'s summary ($GITHUB_STEP_SUMMARY)')
     args = ap.parse_args(argv)

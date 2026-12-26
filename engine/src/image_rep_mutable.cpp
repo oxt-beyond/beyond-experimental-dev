@@ -1587,6 +1587,13 @@ MCRectangle MCImageBitmapGetOpaqueBounds(MCImageBitmap *p_bitmap, uint8_t p_thre
 	if (!MCImageBitmapHasTransparency(p_bitmap))
 		return MCU_make_rect(0, 0, p_bitmap->width, p_bitmap->height);
 
+	// OXT-Beyond: a bitmap in which nothing is opaque has no bounds, and that
+	//   is known when its last row or column has been looked at. The rows went
+	//   past each other when there was an odd number of them, and what followed
+	//   the bitmap in memory was read as 4294967295 rows more.
+	if (p_bitmap->width == 0 || p_bitmap->height == 0)
+		return MCU_make_rect(0, 0, 0, 0);
+
 	uindex_t t_top, t_bottom, t_left, t_right;
 	bool t_have_top, t_have_bottom, t_have_left, t_have_right;
 
@@ -1599,36 +1606,33 @@ MCRectangle MCImageBitmapGetOpaqueBounds(MCImageBitmap *p_bitmap, uint8_t p_thre
 
 	while (!(t_have_top && t_have_bottom && t_have_left && t_have_right))
 	{
-		if (t_top > t_bottom || t_left > t_right)
-			return MCU_make_rect(0, 0, 0, 0);
-
 		// find topmost opaque pixel
 		if (!t_have_top)
 		{
 			t_have_top = opaque_scan_horizontal(p_bitmap, t_left, t_top, t_right - t_left + 1, p_threshold);
-			if (!t_have_top)
-				t_top++;
+			if (!t_have_top && t_top++ == t_bottom)
+				return MCU_make_rect(0, 0, 0, 0);
 		}
 		// find bottommost opaque pixel
 		if (!t_have_bottom)
 		{
 			t_have_bottom = opaque_scan_horizontal(p_bitmap, t_left, t_bottom, t_right - t_left + 1, p_threshold);
-			if (!t_have_bottom)
-				t_bottom--;
+			if (!t_have_bottom && t_bottom-- == t_top)
+				return MCU_make_rect(0, 0, 0, 0);
 		}
 		// find leftmost opaque pixel
 		if (!t_have_left)
 		{
 			t_have_left = opaque_scan_vertical(p_bitmap, t_left, t_top, t_bottom - t_top + 1, p_threshold);
-			if (!t_have_left)
-				t_left++;
+			if (!t_have_left && t_left++ == t_right)
+				return MCU_make_rect(0, 0, 0, 0);
 		}
 		// find rightmost opaque pixel
 		if (!t_have_right)
 		{
 			t_have_right = opaque_scan_vertical(p_bitmap, t_right, t_top, t_bottom - t_top + 1, p_threshold);
-			if (!t_have_right)
-				t_right--;
+			if (!t_have_right && t_right-- == t_left)
+				return MCU_make_rect(0, 0, 0, 0);
 		}
 	}
 

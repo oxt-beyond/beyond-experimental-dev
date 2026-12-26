@@ -124,22 +124,18 @@ void MCLinuxReadDesktopScale(GdkDisplay *p_display);
 void MCLinuxInitGDK(void);
 
 // While one of these is in scope, a TERM signal (a desktop that logs out,
-// kill) waits, and is answered when it goes out of scope (dsklnx.cpp). It goes
-// around a call that talks to the display, or that runs the browsers' loop:
-// Xlib holds the display's lock for as long as such a call lasts, and to
-// answer a TERM takes the display too, in shutDownRequest's script or in
-// exit(). Answered in the middle of the call, the engine waited for itself and
-// never ended. A call that does not end, because the display has stopped
-// answering, has its TERM answered in the middle after a few seconds.
+// kill) is not answered between two statements of a script (dsklnx.cpp). It goes
+// around the browsers' loop, which can have a script run in the middle of a
+// call of its own: the engine is not to end there, but as soon as that loop has
+// done, in the engine's own.
 class MCLinuxTermHold
 {
 public:
-	// (with false, a TERM that comes is answered at once, as without one)
-	explicit MCLinuxTermHold(bool p_hold = true);
+	MCLinuxTermHold(void);
 	~MCLinuxTermHold(void);
 
 private:
-	// Whether a TERM had to wait already: these can be inside one another
+	// (these can be inside one another)
 	bool m_was_held;
 };
 
@@ -403,6 +399,8 @@ public:
     // Searches the event queue for an event that passes the given filter
     typedef bool (*event_filter)(GdkEvent*, void *);
     bool GetFilteredEvent(event_filter, GdkEvent* &r_event, void *, bool p_may_block = false);
+    // The same, for the events that are in the queue already
+    bool TakeFilteredEvent(event_filter, GdkEvent* &r_event, void *);
     
 #ifndef _LINUX_GTK3
     // Utility function - maps an X drawing operation to the GDK equivalent

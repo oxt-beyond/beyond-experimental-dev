@@ -15,6 +15,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
 module com.livecode.char.tests
 
 use com.livecode.char
@@ -307,6 +311,17 @@ end handler
 public handler TestOffsetUnicode()
 	test "offset (native, BMP)" when the index of " " in "\u{2192} right" is 2
 	test "offset (BMP, BMP)" when the index of "\u{2192}" in "\u{2192} right" is 1
+
+	-- OXT-Beyond: the last offset was 0, or wrong, in text that is not native
+	test "last offset (native, BMP)" when the last offset of "x" in "\u{2192}xax." is 4
+	test "last offset (native, BMP, more than one char)" when the last offset of "ab" in "\u{2192}abcabd" is 5
+	test "last offset (BMP, BMP)" when the last offset of "\u{2192}" in "\u{2192} \u{2192}." is 3
+	test "last offset (BMP, native)" when the last offset of "\u{2192}" in "right" is 0
+	test "last offset (missing, BMP)" when the last offset of "ab" in "\u{2192}a.b" is 0
+	test "last offset after (native, BMP)" when the last offset of "x" after 2 in "\u{2192}xaxx." is 5
+	test "last offset after (missing, BMP)" when the last offset of "x" after 5 in "\u{2192}xaxx." is 0
+	test "last offset before (native, BMP)" when the last offset of "x" before 5 in "\u{2192}xaxx." is 4
+	test "offset (Chinese, native)" when the offset of "\u{6162}" in "back" is 0
 end handler
 
 public handler TestOffsetAfter()

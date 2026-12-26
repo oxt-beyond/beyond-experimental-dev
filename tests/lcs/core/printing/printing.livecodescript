@@ -422,3 +422,49 @@ on TestThePrinterSettingsCanBeSetAgain
    set the printRanges to tRanges
    TestAssert "the printerOutput as it was", the printerOutput is tOutput
 end TestThePrinterSettingsCanBeSetAgain
+
+private function _PrintRanges pRanges
+   set the printRanges to pRanges
+   return the printRanges
+end _PrintRanges
+
+-- OXT-Beyond: a list that ends in a page of its own, after a comma. The
+-- engine read that page again for ever ("1,2"), or ended when the list was
+-- that page alone ("5").
+on TestThePrintRangesWithSinglePages
+   TestSkipIfNot "desktop"
+
+   local tRanges
+   put the printRanges into tRanges
+   TestAssertIs "one page", _PrintRanges("5"), "5"
+   TestAssertIs "two pages", _PrintRanges("1,5"), "1,5"
+   TestAssertIs "two pages that follow each other", _PrintRanges("1,2"), "1-2"
+   TestAssertIs "three pages", _PrintRanges("2,4,6"), "2,4,6"
+   TestAssertIs "a range and a page", _PrintRanges("3-4,9"), "3-4,9"
+   TestAssertIs "a page and a range", _PrintRanges("1,3-4"), "1,3-4"
+   TestAssertIs "the dictionary's example", _PrintRanges("1-5,10,12-20"), "1-5,10,12-20"
+   TestAssertIs "spaces", _PrintRanges(" 1 - 3 , 5"), "1-3,5"
+   set the printRanges to "1-2"
+   TestAssertIs "all of them", _PrintRanges("all"), "all"
+   set the printRanges to tRanges
+end TestThePrintRangesWithSinglePages
+
+command _TestPrintRangesThatAreNone pRanges
+   set the printRanges to pRanges
+end _TestPrintRangesThatAreNone
+
+-- OXT-Beyond: "x-1" was taken, with whatever was in memory for the "x".
+on TestThePrintRangesThatAreNone
+   TestSkipIfNot "desktop"
+
+   local tRanges, tBad
+   put the printRanges into tRanges
+   set the printRanges to "3-4"
+   set the itemDelimiter to "|"
+   repeat for each item tBad in "x|1-x|x-1|x-1,2|1,x|1,x-3|1-2-3"
+      TestAssertThrow "an error for" && quote & tBad & quote, \
+            "_TestPrintRangesThatAreNone", the long id of me, "EE_PROPERTY_BADPRINTPROP", tBad
+   end repeat
+   TestAssertIs "the printRanges are as they were", the printRanges, "3-4"
+   set the printRanges to tRanges
+end TestThePrintRangesThatAreNone
