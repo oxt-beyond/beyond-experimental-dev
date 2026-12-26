@@ -392,9 +392,11 @@ on cardScales
    end repeat
    make "scrollbar", "across thin", 8, 240, 200, 10, "style:scale;thumbPos:30000"
    make "scrollbar", "across thick", 8, 262, 200, 44, "style:scale;thumbPos:30000"
+   make "scrollbar", "across thinner", 8, 310, 200, 5, "style:scale;thumbPos:30000"
    make "scrollbar", "across short", 8, 320, 30, 20, "style:scale;thumbPos:30000"
    make "scrollbar", "along thin", 240, 230, 10, 200, "style:scale;thumbPos:30000"
    make "scrollbar", "along thick", 262, 230, 44, 200, "style:scale;thumbPos:30000"
+   make "scrollbar", "along thinner", 314, 230, 5, 200, "style:scale;thumbPos:30000"
    repeat for each item tPart in "20,50,80"
       spot "across-" & tPart, "scrollbar " & quote & "across 1" & quote, tPart, 50
       spot "along-" & tPart, "scrollbar " & quote & "along 1" & quote, 50, tPart
