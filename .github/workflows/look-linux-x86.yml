@@ -1,4 +1,4 @@
-# Temporary: the 32-bit Linux engine, built and tested as "Build linux-x86" of build-linux.yml does it
+# Temporary (with the repair of scroll bars): the 32-bit Linux engine, built and tested as "Build linux-x86" of build-linux.yml does it
 name: "Linux x86 look"
 
 on:
