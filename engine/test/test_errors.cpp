@@ -340,6 +340,33 @@ TEST_F(errors, the_object_goes_with_the_error)
 	EXPECT_FALSE(MCerrorptr.IsValid());
 }
 
+// While the debugger has a script, and while a message that waited is handled, these are
+// put aside. (An object that was deleted meanwhile was put back all the same)
+TEST_F(errors, an_object_that_is_gone_does_not_come_back)
+{
+	MCerrorptr = m_a;
+	MCerrorlockptr = m_b;
+	{
+		MCSaveprops t_props;
+		MCU_saveprops(t_props);
+		MCU_resetprops(False);
+		EXPECT_FALSE(MCerrorlockptr.IsValid());
+		MCU_restoreprops(t_props);
+		EXPECT_TRUE(MCerrorptr == m_a);
+		EXPECT_TRUE(MCerrorlockptr == m_b);
+	}
+
+	MCSaveprops t_props;
+	MCU_saveprops(t_props);
+	delete m_a;
+	m_a = nullptr;
+	delete m_b;
+	m_b = nullptr;
+	MCU_restoreprops(t_props);
+	EXPECT_FALSE(MCerrorptr.IsValid());
+	EXPECT_FALSE(MCerrorlockptr.IsValid());
+}
+
 TEST_F(errors, are_told_to_the_object_that_has_the_script)
 {
 	MCeerror->add(153, 2, 1);

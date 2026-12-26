@@ -37,6 +37,7 @@ a message, and last the handler to run:
                 script go on
    repairStep   the same, and it steps on to the next statement
    wait         it lets the script go on after a while, not at once
+   gone         it deletes the stack "Elsewhere" before it lets the script go on
    watch        it watches a variable
    contexts     it writes who has called whom
 
@@ -220,6 +221,9 @@ on Told pMessage, p1, p2, p3, p4
          set the traceStack to empty
       end if
       if _does("abort") then set the traceAbort to true
+      if _does("gone") and there is a stack "Elsewhere" then
+         delete stack "Elsewhere"
+      end if
       if _does("wait") then
          put true into sStandsStill
          send "_goOn" to me in 100 milliseconds

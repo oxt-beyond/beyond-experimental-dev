@@ -29,6 +29,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "sysdefs.h"
 #include "typedefs.h"
 #include "mcsemaphore.h"
+#include "objecthandle.h"
 
 typedef struct
 {
@@ -42,9 +43,10 @@ typedef struct
 	Boolean lockmenus;
 	bool interrupt;
 	uint2 dragspeed;
-	MCCard *dynamiccard;
-	MCObject *errorptr;
-	MCObject *errorlockptr;
+	// (What runs in between can delete any of these)
+	MCObjectProxy<MCCard>::Handle dynamiccard;
+	MCObjectHandle errorptr;
+	MCObjectHandle errorlockptr;
 	Boolean exitall;
 }
 MCSaveprops;

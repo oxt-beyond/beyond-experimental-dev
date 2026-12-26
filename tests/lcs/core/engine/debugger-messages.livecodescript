@@ -248,3 +248,21 @@ on TestPutRight
          "traceError body 48 1: 153 223 603 353|trace body 50 1|counted|counted|traceDone"
    _AssertBodies "repairStep on body"
 end TestPutRight
+
+on TestWhatAScriptWentToIsGone
+   -- While the debugger has a script, the engine puts the card aside that the
+   -- script went to. That card may be gone when the script goes on. (It was
+   -- taken up again all the same: a use of memory that was no longer the
+   -- card's, which not every engine ends at)
+   local tBody, tExpected
+   put "create invisible stack 'Elsewhere'|" & \
+         "set the dynamicPaths of stack 'Elsewhere' to true|" & \
+         "go invisible stack 'Elsewhere'|" & \
+         "get counted()|" & \
+         "dispatch 'nowhere'|" & \
+         "write 'it goes on|' to stdout" into tBody
+   put "traceBreak body 47 1 info|counted|it goes on|traceDone" into tExpected
+   replace "|" with return in tExpected
+   TestAssertIs "a script goes on when the stack that it went to is gone", \
+         _Debug("break 47 gone body", tBody), tExpected
+end TestWhatAScriptWentToIsGone
