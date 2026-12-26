@@ -1,4 +1,4 @@
-# (the final form of the engine test, on the two engines, corrected)
+# (the final form of the engine test, on the two engines, corrected twice)
 # For a trial only: the engine that fits the pictures of Windows' theme into a
 # larger place, built alone and put into the released 0.2.10 package, and the
 # check that prints a card with the released engine and with the new one; and
@@ -137,7 +137,7 @@ jobs:
       matrix:
         engine: [ new, base ]
         runner: [ windows-2022, windows-2025 ]
-        percent: [ 0 ]
+        percent: [ 0, 150 ]
         include:
           - { engine: new, want: 0 }
           - { engine: base, want: 1 }

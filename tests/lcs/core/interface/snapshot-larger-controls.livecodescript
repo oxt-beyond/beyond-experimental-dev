@@ -63,11 +63,14 @@ private function _Bright @pData, pPixel
 end _Bright
 
 -- The size of what is drawn in the place pPlace of the card ("width,height"
--- in points, "0,0" when nothing is): the box round the pixels that are of
--- another brightness than most, in a snapshot pTimes as large as the place on
--- the screen, whose own pixels are smaller than a point on a scaled one
+-- in points, "0,0" when nothing is): the box round the pixels that are much
+-- lighter or darker than the ground, in a snapshot pTimes as large as the
+-- place on the screen, whose own pixels are smaller than a point on a scaled
+-- one. The ground is the middle brightness, not the most common one: on a Mac
+-- the blue button of a combo box is a little darker in each row, and the most
+-- common brightness in it is that of its white arrow
 private function _Drawn pPlace, pTimes
-   local tData, tWidth, tHeight, tX, tY, tBright, tCount, tMost, tGround, tBox
+   local tData, tWidth, tHeight, tX, tY, tCount, tDarker, tGround, tBox
    multiply pTimes by the screenPixelScale
    put round((item 3 of pPlace - item 1 of pPlace) * pTimes) into tWidth
    put round((item 4 of pPlace - item 2 of pPlace) * pTimes) into tHeight
@@ -77,12 +80,10 @@ private function _Drawn pPlace, pTimes
    repeat with tX = 0 to tWidth * tHeight - 1
       add 1 to tCount[round(_Bright(tData, tX))]
    end repeat
-   put 0 into tMost
-   repeat for each key tBright in tCount
-      if tCount[tBright] > tMost then
-         put tCount[tBright] into tMost
-         put tBright into tGround
-      end if
+   put 0 into tDarker
+   repeat with tGround = 0 to 255
+      add tCount[tGround] to tDarker
+      if 2 * tDarker >= tWidth * tHeight then exit repeat
    end repeat
    repeat with tY = 0 to tHeight - 1
       repeat with tX = 0 to tWidth - 1
@@ -133,8 +134,7 @@ on TestSnapshotLargerControls
 
    _MakeButton "Combo", "menu", "10,90,130,114"
    set the menuMode of button "Combo" to "comboBox"
-   -- (a Mac's button begins two points farther right, and is not of one color)
-   _Check "the arrow of a combo box", "114,96,125,108"
+   _Check "the arrow of a combo box", "112,96,125,108"
 
    -- (Windows 11 shows its arrows only under the mouse, and a Mac has none)
    _MakeScrollbar "Bar", "scrollbar", "10,130,210,146"
