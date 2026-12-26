@@ -294,7 +294,8 @@ Boolean MCScrollbar::mfocus(int2 x, int2 y)
 			if (MCThemeGetCurrent()->iswidgetsupported(winfo.type))
 			{
 				getwidgetthemeinfo(winfo);
-				Widget_Part wpart = MCThemeGetCurrent()->hittest(winfo,mx,my,rect);
+				// OXT-Beyond: where the mouse is now (mx, my is where it was before)
+				Widget_Part wpart = MCThemeGetCurrent()->hittest(winfo,x,y,rect);
 				if (wpart != hover_part)
 				{
 					hover_part = wpart;
