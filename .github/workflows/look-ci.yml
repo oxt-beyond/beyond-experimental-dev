@@ -1,0 +1,46 @@
+name: "Look: CI scripts (temporary)"
+
+# The tests of the CI scripts on Windows and macOS, with the finished branch
+on:
+  push:
+    branches: [claude/project-thread-wbsso2]
+    paths: [.github/workflows/look-ci.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: look-ci
+  cancel-in-progress: true
+
+jobs:
+  scripts:
+    name: CI scripts on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15]
+    steps:
+      - name: Keep LF line endings
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      # (the temporary workflows are no part of the branch)
+      - name: Test the CI scripts
+        run: |
+          python -c "import glob, os; [os.remove(f) for f in glob.glob('.github/workflows/*look*.yml')]"
+          python --version
+          python -m pip install --quiet pyyaml
+          python tools/ci/run_ci_tests.py
