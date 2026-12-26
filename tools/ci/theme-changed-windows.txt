@@ -25,3 +25,10 @@ screen/native-groups-bar-over     the part of a scrollbar below the mouse is the
 screen/native-progress            a progress bar is as full as its thumbPosition says, a standing one from the bottom up
 screen/native-progress-card       a progress bar is as full as its thumbPosition says, a standing one from the bottom up
 native-progress                   a progress bar is as full as its thumbPosition says, a standing one from the bottom up
+
+# engine/src/w32-snapshot.cpp; tools/ci/snapshot-check/windows.txt. (The pictures of the
+# windows are the engine's own, and with each one they lost the front for a moment)
+screen/native-menus-*-open-*      a picture of the window leaves an open menu open
+screen/native-fields-list-away    a picture of the window leaves a list that is pressed as it is
+screen/native-groups-card         a picture of the window leaves the keyboard where it is
+native-groups                     a picture of the window leaves the keyboard where it is

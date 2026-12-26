@@ -3,115 +3,54 @@
 
 an area of the screen
   a picture of 100x80, across Main 20 to 119; down Main 20 to 99
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 an area that goes beyond the window
   a picture of 110x120, across 50 of something else, then Main 0 to 59; down 40 of something else, then Main 370 to 380, then Main 1 to 69
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 an area of two windows
   a picture of 150x100, across Main 100 to 158, then 91 of something else; down Main 50 to 78, then 31 of something else, then Other 0 to 39
-  suspendStack of Other
-  focusOut of Other
-  resumeStack of Other
-  focusIn of Other
 
 an area that goes beyond the screen
   a picture of 260x120, across Main 0 to 259; down Main 0 to 119
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 an area outside the screen
   an error: 903
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 an area without a size
   a picture of 1x1, across 1 of something else; down 1 of something else
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 an area without a size, and the mouse
   a picture of 1x1, across 1 of something else; down 1 of something else
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
   50,60
 
 a window
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 a window that another one covers
   a picture of 300x200, across Main 0 to 158, then 141 of something else; down Main 0 to 199
-  suspendStack of Other
-  focusOut of Other
-  resumeStack of Other
-  focusIn of Other
 
 a window in front of another
   a picture of 320x220, across Other 0 to 319; down Other 0 to 219
-  suspendStack of Other
-  focusOut of Other
-  resumeStack of Other
-  focusIn of Other
 
 an area of a window
   a picture of 100x80, across Main 20 to 119; down Main 20 to 99
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 an area of a window that goes beyond it
   a picture of 140x110, across 20 of something else, then Main 0 to 119; down Main 370 to 380, then Main 1 to 99
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 an area without a size of a window
   a picture of 1x1, across 1 of something else; down 1 of something else
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 a window that is not there
-  a picture of 1024x1, across 1024 of something else; down 1 of something else
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
+  an error: 903
 
 an area of a window that is not there
-  a picture of 100x80, across 100 of something else; down 80 of something else
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
+  an error: 903
 
 a window that is minimized
   ? suspend of another stack
   suspendStack of Main
   focusOut of Main
-  ? resume of another stack
   an error: 903
 
 a window that is hidden
@@ -122,45 +61,21 @@ a window that is hidden
 
 what has just been changed
   a picture of 100x80, across 10 of something else, then Main 0 to 89; down Main 20 to 99
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 what has been changed while the screen is locked
   a picture of 100x80, across Main 20 to 119; down Main 20 to 99
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 a picture of half the size
   a picture of 50x40, across Main 10 to 59; down Main 10 to 49
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 a picture of a window at its size
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 data of an area of the screen
   a picture of 100x80, across Main 20 to 119; down Main 20 to 99
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 data of an area of a window
   a picture of 100x80, across Main 20 to 119; down Main 20 to 99
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 a user draws an area
   ? suspend of another stack
@@ -168,17 +83,10 @@ a user draws an area
   done: snapshotCheckTake ""
   suspendStack of Main
   focusOut of Main
-  ? --
-  ? resume of another stack
-  ? a picture of 300x200, across Main 0 to 299; down Main 0 to 199
-  resumeStack of Main
-  focusIn of Main
-  ? --
-  ? a picture of 300x200, across Main 0 to 299; down Main 0 to 199
-  ? suspendStack of Main
-  ? focusOut of Main
   ? resumeStack of Main
   ? focusIn of Main
+  --
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a user draws an area from its other end
   a picture of 101x81, across Main 20 to 120; down Main 20 to 100
@@ -189,10 +97,6 @@ a user draws an area from its other end
   focusIn of Main
   --
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 a user draws an area that goes beyond the window
   a picture of 111x121, across 50 of something else, then Main 0 to 60; down 40 of something else, then Main 370 to 380, then Main 1 to 70
@@ -203,10 +107,6 @@ a user draws an area that goes beyond the window
   focusIn of Main
   --
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 a user draws an area of a few pixels
   a picture of 4x3, across 4 of something else; down 3 of something else
@@ -217,10 +117,6 @@ a user draws an area of a few pixels
   focusIn of Main
   --
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 a user draws a line
   a picture of 101x1, across Main 20 to 120; down 1 of something else
@@ -231,10 +127,6 @@ a user draws a line
   focusIn of Main
   --
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 a user clicks
   an error: 903
@@ -245,10 +137,6 @@ a user clicks
   focusIn of Main
   --
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 a user clicks beside the window
   an error: 903
@@ -259,10 +147,6 @@ a user clicks beside the window
   focusIn of Main
   --
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 a user draws an area with the other button
   a picture of 101x81, across Main 40 to 140; down Main 40 to 120
@@ -273,29 +157,18 @@ a user draws an area with the other button
   focusIn of Main
   --
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 a user has a button down before
   mouseDown(1) of Main
-  an error: 903
+  a picture of 101x81, across Main 40 to 140; down Main 40 to 120
   done: snapshotCheckTake ""
   suspendStack of Main
   focusOut of Main
   mouseUp(1) of Main
-  mouseDown(1) of Main
-  mouseUp(1) of Main
   resumeStack of Main
   focusIn of Main
-  the user had to press Escape
   --
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 a button that goes down lets the user draw an area
   mouseDown(1) of Main
@@ -307,10 +180,6 @@ a button that goes down lets the user draw an area
   a picture of 101x81, across Main 40 to 140; down Main 40 to 120
   --
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 a user presses the other button while an area is drawn
   a picture of 101x81, across Main 20 to 120; down Main 20 to 100
@@ -323,10 +192,6 @@ a user presses the other button while an area is drawn
   mouseUp(1) of Main
   --
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 a user draws an area, at another size
   a picture of 50x40, across Main 10 to 59; down Main 10 to 49
@@ -337,10 +202,6 @@ a user draws an area, at another size
   focusIn of Main
   --
   a picture of 150x100, across Main 0 to 149; down Main 0 to 99
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 a user draws an area for the data of a file
   a picture of 101x81, across Main 20 to 120; down Main 20 to 100
@@ -351,10 +212,6 @@ a user draws an area for the data of a file
   focusIn of Main
   --
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 a user presses Escape
   an error: 903
@@ -367,10 +224,6 @@ a user presses Escape
   mouseUp(1) of Main
   --
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 a user presses Escape while an area is drawn
   an error: 903
@@ -383,10 +236,6 @@ a user presses Escape while an area is drawn
   mouseUp(1) of Main
   --
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 a user presses other keys
   a picture of 101x81, across Main 40 to 140; down Main 40 to 120
@@ -397,10 +246,6 @@ a user presses other keys
   focusIn of Main
   --
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
-  suspendStack of Main
-  focusOut of Main
-  resumeStack of Main
-  focusIn of Main
 
 a stack is to be closed while a user draws
   closeStackRequest of Other

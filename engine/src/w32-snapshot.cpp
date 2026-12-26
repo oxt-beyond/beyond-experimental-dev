@@ -63,7 +63,7 @@ private:
 };
 
 // The window over the screens that has the mouse and the keyboard while the user draws. What
-// is drawn is what belongs to it
+// is drawn belongs to it
 LRESULT CALLBACK MCSnapshotWindowProc(HWND hwnd, UINT msg, WPARAM wParam,
                                       LPARAM lParam)
 {
@@ -101,12 +101,21 @@ LRESULT CALLBACK MCSnapshotWindowProc(HWND hwnd, UINT msg, WPARAM wParam,
 }
 
 // The area of the screen that a user draws, in pixels. An empty one when there is none
-static MCRectangle MCWin32LetUserDrawArea(HWND p_window, HDC p_screen)
+static MCRectangle MCWin32LetUserDrawArea(HWND p_parent, const MCRectangle& p_screens, HDC p_screen)
 {
-	MCWin32AreaChoice t_choice(p_screen);
-	SetWindowLongPtrW(p_window, GWLP_USERDATA, (LONG_PTR)&t_choice);
+	// A window over all the screens that shows nothing, so that the mouse and the keyboard
+	// are there and not in what lies below. (With a parent it is not in the taskbar)
+	HWND t_window;
+	t_window = CreateWindowExA(WS_EX_TRANSPARENT | WS_EX_TOPMOST, MC_SNAPSHOT_WIN_CLASS_NAME, "", WS_POPUP,
+		p_screens . x, p_screens . y, p_screens . width, p_screens . height, p_parent, NULL, MChInst, NULL);
+	if (t_window == NULL)
+		return kMCEmptyRectangle;
 
-	SetFocus(p_window);
+	MCWin32AreaChoice t_choice(p_screen);
+	SetWindowLongPtrW(t_window, GWLP_USERDATA, (LONG_PTR)&t_choice);
+	SetWindowPos(t_window, HWND_TOPMOST, p_screens . x, p_screens . y, p_screens . width, p_screens . height,
+		SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_DEFERERASE | SWP_NOREDRAW);
+	SetFocus(t_window);
 	MCscreen -> setcursor(nil, MCCursorsGetStandard(PI_CROSS));
 
 	MSG t_message;
@@ -116,21 +125,27 @@ static MCRectangle MCWin32LetUserDrawArea(HWND p_window, HDC p_screen)
 		DispatchMessageW(&t_message);
 	}
 
-	SetWindowLongPtrW(p_window, GWLP_USERDATA, 0);
+	SetWindowLongPtrW(t_window, GWLP_USERDATA, 0);
+	SetWindowPos(t_window, HWND_TOPMOST, p_screens . x, p_screens . y, p_screens . width, p_screens . height,
+		SWP_HIDEWINDOW | SWP_DEFERERASE | SWP_NOREDRAW);
+	DestroyWindow(t_window);
 
 	if (!t_choice . IsDone() || t_choice . IsCancelled())
 		return kMCEmptyRectangle;
 	return t_choice . GetArea();
 }
 
-// What a window shows: where it is on the screen, without its frame
-static MCRectangle MCWin32GetClientArea(HWND p_window)
+// What a window shows: where it is on the screen, without its frame. False when there is no
+// such window
+static bool MCWin32GetClientArea(HWND p_window, MCRectangle& r_area)
 {
 	RECT t_client;
-	GetClientRect(p_window, &t_client);
 	POINT t_corner = {0, 0};
-	ClientToScreen(p_window, &t_corner);
-	return MCRectangleMake(t_corner . x, t_corner . y, t_client . right - t_client . left, t_client . bottom - t_client . top);
+	if (!GetClientRect(p_window, &t_client) || !ClientToScreen(p_window, &t_corner))
+		return false;
+
+	r_area = MCRectangleMake(t_corner . x, t_corner . y, t_client . right - t_client . left, t_client . bottom - t_client . top);
+	return true;
 }
 
 // An image of that size of what is in an area of the screen. Nil when it can't be made
@@ -175,46 +190,37 @@ MCImageBitmap *MCScreenDC::snapshot(MCRectangle &r, uint4 window, MCStringRef di
 {
 	expose();
 
-	bool t_user_draws;
-	t_user_draws = window == 0 && r . x == -32768;
-
-	// IM-2014-04-02: [[ Bug 12109 ]] All the screens, in their pixels, as the areas below are
-	MCRectangle t_screens;
-	t_screens = logicaltoscreenrect(getdisplays() . get_bounds());
-
-	// The window is there to have the mouse and the keyboard, and lies over all the screens.
-	// (The invisible window is its parent, so that it is not in the taskbar)
-	HWND t_window;
-	t_window = CreateWindowExA(WS_EX_TRANSPARENT | WS_EX_TOPMOST | (t_user_draws ? 0 : WS_EX_LAYERED),
-		MC_SNAPSHOT_WIN_CLASS_NAME, "", WS_POPUP, t_screens . x, t_screens . y, t_screens . width, t_screens . height,
-		invisiblehwnd, NULL, MChInst, NULL);
-	SetWindowPos(t_window, HWND_TOPMOST, t_screens . x, t_screens . y, t_screens . width, t_screens . height,
-		SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_DEFERERASE | SWP_NOREDRAW);
-
 	// (Windows puts the desktop together from the windows' own pictures, always
 	// since Windows 8, so it is only the whole screen that has all of them)
 	HDC t_screen;
 	t_screen = GetDC(NULL);
 
-	MCRectangle t_area;
-	if (t_user_draws)
-		t_area = MCWin32LetUserDrawArea(t_window, t_screen);
-	else
-	{
-		// (a window that is taken whole has no place)
-		if (r . x == -32768)
-			r . x = r . y = 0;
-		t_area = logicaltoscreenrect(r);
+	// IM-2014-04-02: [[ Bug 12109 ]] All the screens, in their pixels, as the areas below are
+	MCRectangle t_screens;
+	t_screens = logicaltoscreenrect(getdisplays() . get_bounds());
 
-		if (window != 0)
+	MCRectangle t_area, t_client;
+	t_area = kMCEmptyRectangle;
+	if (window == 0)
+	{
+		if (r . x == -32768)
 		{
-			MCRectangle t_client;
-			t_client = MCWin32GetClientArea((HWND)window);
-			if (r . width == 0 || r . height == 0)
-				t_area = t_client;
-			else
-				t_area = MCRectangleOffset(t_area, t_client . x, t_client . y);
+			// What comes for the stacks meanwhile has just come, and has not waited for its
+			// turn. (So one in which a button is down has the mouse only until it is released)
+			Boolean t_was_live = m_event . live;
+			m_event . live = True;
+			t_area = MCWin32LetUserDrawArea(invisiblehwnd, t_screens, t_screen);
+			m_event . live = t_was_live;
 		}
+		else
+			t_area = logicaltoscreenrect(r);
+	}
+	else if (MCWin32GetClientArea((HWND)window, t_client))
+	{
+		if (r . x == -32768)
+			t_area = t_client;
+		else
+			t_area = MCRectangleOffset(logicaltoscreenrect(r), t_client . x, t_client . y);
 	}
 
 	// IM-2014-04-02: [[ Bug 12109 ]] Convert screen coords back to logical
@@ -232,10 +238,5 @@ MCImageBitmap *MCScreenDC::snapshot(MCRectangle &r, uint4 window, MCStringRef di
 	}
 
 	ReleaseDC(NULL, t_screen);
-
-	SetWindowPos(t_window, HWND_TOPMOST, t_screens . x, t_screens . y, t_screens . width, t_screens . height,
-		SWP_HIDEWINDOW | SWP_DEFERERASE | SWP_NOREDRAW);
-	DestroyWindow(t_window);
-
 	return t_image;
 }
