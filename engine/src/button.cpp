@@ -1051,9 +1051,11 @@ Boolean MCButton::mfocus(int2 x, int2 y)
 					return False;
 				}
 			}
+			// OXT-Beyond: (a press in the text of a combo box is the text's, and
+			// the button doesn't follow the mouse for it)
 			if (MCInputGetButtons() & Button1 && flags & F_AUTO_HILITE
 			        && (menumode != WM_TOP_LEVEL || getstyleint(flags) != F_MENU)
-			        && state & CS_MFOCUSED && !(state & CS_SELECTED))
+			        && state & CS_MFOCUSED && !(state & (CS_SELECTED | CS_FIELD_GRAB)))
 			{
 				if (MCThemeGetLook() == LF_MOTIF || flags & F_SHOW_ICON ||
 					(getstyleint(flags) != F_RADIO &&

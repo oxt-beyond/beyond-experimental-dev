@@ -294,6 +294,20 @@ on TestTheMenuObject
    end repeat
 end TestTheMenuObject
 
+-- A press in the text of a combo box is for the text. The button followed the
+-- mouse for it too: a drag out of the text left it hilited, with its arrow
+-- drawn as if pressed, when the button pressed before had ended without hilite.
+on TestAPressInTheTextOfAComboBox
+   TestSkipIfNot "ui"
+   _MakeMenuButton "comboBox"
+   put empty into gMenuLog
+   drag from 40,40 to 250,150
+   TestAssertIs "a drag out of its text leaves no hilite", the hilite of button "Pop", false
+   drag from 40,40 to 60,40
+   TestAssertIs "a drag in its text leaves no hilite", the hilite of button "Pop", false
+   TestAssertIs "no menu has opened", the menuObject, empty
+end TestAPressInTheTextOfAComboBox
+
 -- A menu can close without a pick and without a mouseRelease. Its button is
 -- forgotten then too: it can be deleted, and the next menu has its own.
 on TestTheMenuObjectAfterAMenuIsLeft
