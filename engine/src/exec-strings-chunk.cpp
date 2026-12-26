@@ -468,15 +468,21 @@ void MCStringsAddChunks(MCExecContext& ctxt, Chunk_term p_chunk_type, uindex_t p
         return;
 
     MCStringRef t_delimiter;
-    MCAutoStringRef t_string;
-    /* UNCHECKED */ MCStringMutableCopyAndRelease((MCStringRef)x_text . text, &t_string);
     t_delimiter = p_chunk_type == CT_LINE ? ctxt . GetLineDelimiter() : ctxt . GetItemDelimiter();
-    uindex_t t_count = p_to_add;
     
-    while (t_count--)
-        /* UNCHECKED */ MCStringInsert(*t_string, x_text . finish, t_delimiter);
+    // OXT-Beyond: all of them go in at once. One after the other, each moves
+    // what is behind it again, and "put 1 into line 1000000 of tText" took ten
+    // seconds.
+    MCAutoStringRef t_string;
+    if (!MCStringMutableCopy((MCStringRef)x_text . text, &t_string) ||
+        !MCStringPad(*t_string, x_text . finish, p_to_add, t_delimiter) ||
+        !t_string . MakeImmutable())
+    {
+        ctxt . Throw();
+        return;
+    }
     
-    /* UNCHECKED */ MCStringCopy(*t_string, (MCStringRef&)x_text . text);
+    MCValueAssign(x_text . text, (MCValueRef)*t_string);
     
     // SN-2014-09-03: [[ Bug 13314 ]] The line delimiter might be more than 1 character-long
     x_text . start += MCStringGetLength(t_delimiter) * p_to_add;

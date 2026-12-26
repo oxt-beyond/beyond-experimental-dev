@@ -5285,22 +5285,80 @@ bool MCStringPad(MCStringRef self, uindex_t p_at, uindex_t p_count, MCStringRef 
 {
 	__MCAssertIsMutableString(self);
 
+    if (p_value != nil && __MCStringIsIndirect(p_value))
+        p_value = p_value -> string;
+    
+    // A text that is padded with itself changes while it is copied from.
+    MCAutoStringRef t_value_copy;
+    if (self == p_value)
+    {
+        if (!MCStringCopy(p_value, &t_value_copy))
+            return false;
+        p_value = *t_value_copy;
+    }
+    
+    MCAutoStringRef t_held;
+    if (p_value != nil)
+        __MCStringHoldIfShared(self, p_value, t_held);
+    
     // Ensure the string is not indirect.
     if (__MCStringIsIndirect(self))
         if (!__MCStringResolveIndirect(self))
             return false;
     
-    if (__MCStringIsIndirect(p_value))
-        p_value = p_value -> string;
+    p_at = MCMin(p_at, self -> char_count);
     
-	if (!__MCStringExpandAt(self, p_at, p_count * (p_value != nil ? p_value -> char_count : 1)))
-		return false;
-
-	if (p_value != nil)
-		for(uindex_t i = 0; i < p_count; i++)
-			MCMemoryCopy(self -> chars + p_at + i * p_value -> char_count, p_value -> chars, p_value -> char_count * sizeof(strchar_t));
-	
-	__MCStringChanged(self);
+    uindex_t t_value_length;
+    t_value_length = p_value != nil ? p_value -> char_count : 1;
+    if (p_count == 0 || t_value_length == 0)
+        return true;
+    if (p_count > INDEX_MAX / t_value_length)
+        return MCErrorThrowOutOfMemory();
+    
+    // A native text stays native if the other one has native characters only,
+    // however that is held. (So it does when the characters are inserted.)
+    MCAutoStringRef t_native_value;
+    if (__MCStringIsNative(self) && p_value != nil && !__MCStringIsNative(p_value))
+    {
+        if (__MCStringHasNativeCharsOnly(p_value))
+        {
+            if (!MCStringNativeCopy(p_value, &t_native_value))
+                return false;
+            p_value = *t_native_value;
+        }
+        else if (!__MCStringUnnativize(self))
+            return false;
+    }
+    
+    if (!__MCStringExpandAt(self, p_at, p_count * t_value_length))
+        return false;
+    
+    if (p_value == nil)
+    {
+        __MCStringChanged(self, false, false, __MCStringIsNative(self));
+        return true;
+    }
+    
+    if (__MCStringIsNative(self))
+    {
+        for(uindex_t i = 0; i < p_count; i++)
+            MCMemoryCopy(self -> native_chars + p_at + i * t_value_length, p_value -> native_chars, t_value_length);
+        __MCStringChanged(self, true, true, true);
+        return true;
+    }
+    
+    bool t_can_be_native;
+    t_can_be_native = __MCStringCanBeNative(self) && __MCStringCanBeNative(p_value);
+    for(uindex_t i = 0; i < p_count; i++)
+    {
+        unichar_t *t_target;
+        t_target = self -> chars + p_at + i * t_value_length;
+        if (__MCStringIsNative(p_value))
+            MCUnicodeCharsMapFromNative(p_value -> native_chars, t_value_length, t_target);
+        else
+            MCMemoryCopy(t_target, p_value -> chars, t_value_length * sizeof(unichar_t));
+    }
+    __MCStringChanged(self, false, false, t_can_be_native);
 	
 	return true;
 }
