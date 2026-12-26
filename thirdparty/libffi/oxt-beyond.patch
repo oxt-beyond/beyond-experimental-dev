@@ -1,0 +1,222 @@
+--- include/ffi.h.in
++++ include/ffi.h
+@@ -1,5 +1,5 @@
+ /* -----------------------------------------------------------------*-C-*-
+-   libffi @VERSION@
++   libffi 3.8.3
+      - Copyright (c) 2011, 2014, 2019, 2021, 2022, 2024, 2025, 2026 Anthony Green
+      - Copyright (c) 1996-2003, 2007, 2008 Red Hat, Inc.
+ 
+@@ -49,9 +49,55 @@
+ extern "C" {
+ #endif
+ 
++/* OXT-Beyond: libffi's configure writes an ffi.h for each platform from
++   ffi.h.in. This is ffi.h.in as one header for all the platforms that the
++   engine is built for, with what configure would fill in told from the
++   compiler's own macros (assembly files see those too). The marks
++   "OXT-Beyond" below are where. */
++
++/* OXT-Beyond: the library is always linked into the program itself */
++#ifndef FFI_STATIC_BUILD
++#define FFI_STATIC_BUILD 1
++#endif
++
++/* OXT-Beyond: @FFI_EXEC_TRAMPOLINE_TABLE@. Macs with Apple Silicon allow no
++   memory that is writable and executable. */
++#if defined(__APPLE__) && defined(__aarch64__)
++#define FFI_EXEC_TRAMPOLINE_TABLE 1
++#endif
++
+ /* Specify which architecture libffi is configured for. */
+-#ifndef @TARGET@
+-#define @TARGET@
++/* OXT-Beyond: @TARGET@ */
++#if defined(__EMSCRIPTEN__)
++#ifndef wasm32
++#define wasm32
++#endif
++#elif defined(__aarch64__)
++#ifndef AARCH64
++#define AARCH64
++#endif
++#elif defined(__arm__)
++#ifndef ARM
++#define ARM
++#endif
++#elif defined(_WIN64)
++#ifndef X86_WIN64
++#define X86_WIN64
++#endif
++#elif defined(_WIN32)
++#ifndef X86_WIN32
++#define X86_WIN32
++#endif
++#elif defined(__x86_64__)
++#ifndef X86_64
++#define X86_64
++#endif
++#elif defined(__i386__)
++#ifndef X86
++#define X86
++#endif
++#else
++#error "thirdparty/libffi has no files for this processor"
+ #endif
+ 
+ /* ---- System configuration information --------------------------------- */
+@@ -61,7 +107,9 @@
+ #define FFI_TYPE_INT        1
+ #define FFI_TYPE_FLOAT      2
+ #define FFI_TYPE_DOUBLE     3
+-#if @HAVE_LONG_DOUBLE@
++/* OXT-Beyond: @HAVE_LONG_DOUBLE@ (Microsoft's compiler, whose long double is
++   a double, has no such macros) */
++#if defined(__SIZEOF_LONG_DOUBLE__) && __SIZEOF_LONG_DOUBLE__ > __SIZEOF_DOUBLE__
+ #define FFI_TYPE_LONGDOUBLE 4
+ #else
+ #define FFI_TYPE_LONGDOUBLE FFI_TYPE_DOUBLE
+@@ -324,8 +372,8 @@
+ 
+ /* ---- Version API ------------------------------------------------------ */
+ 
+-#define FFI_VERSION_STRING "@FFI_VERSION_STRING@"
+-#define FFI_VERSION_NUMBER @FFI_VERSION_NUMBER@
++#define FFI_VERSION_STRING "3.8.3"
++#define FFI_VERSION_NUMBER 30803
+ 
+ #ifndef LIBFFI_ASM
+ /* Return a version string. */
+@@ -348,7 +396,7 @@
+ __declspec(align(8))
+ #endif
+ typedef struct {
+-#if @FFI_EXEC_TRAMPOLINE_TABLE@
++#if FFI_EXEC_TRAMPOLINE_TABLE
+   void *trampoline_table;
+   void *trampoline_table_entry;
+ #else
+@@ -406,7 +454,7 @@
+ # pragma pack 8
+ #endif
+ typedef struct {
+-#if @FFI_EXEC_TRAMPOLINE_TABLE@
++#if FFI_EXEC_TRAMPOLINE_TABLE
+   void *trampoline_table;
+   void *trampoline_table_entry;
+ #else
+@@ -431,7 +479,7 @@
+ } ffi_raw_closure;
+ 
+ typedef struct {
+-#if @FFI_EXEC_TRAMPOLINE_TABLE@
++#if FFI_EXEC_TRAMPOLINE_TABLE
+   void *trampoline_table;
+   void *trampoline_table_entry;
+ #else
+--- src/x86/ffi.c
++++ src/x86/ffi.c
+@@ -394,6 +394,9 @@
+ 	}
+       /* fallthru */
+     case X86_RET_STRUCTPOP:
++      /* OXT-Beyond: pascal and register pass it as the last argument, below.  */
++      if (dir < 0)
++	break;
+       *(void **)argp = rvalue;
+       argp += sizeof(void *);
+       break;
+@@ -470,7 +473,30 @@
+ 	    }
+ 	}
+     }
+-  FFI_ASSERT (dir > 0 || argp == stack);
++
++  /* OXT-Beyond: pascal and register push the arguments from the first to the
++     last, so the last is what the function finds on top of the stack.  Of the
++     space for them, what was not needed (cif->bytes has the arguments that
++     are in registers too, and room to align others) is below it: the
++     function's stack begins at the last argument.  The release calls it with
++     the unused space on top, and every argument on the stack in the wrong
++     place.  A pointer to the place for a structure comes after the last
++     argument that was given, in a register if one is left; the release writes
++     it outside the arguments' space.  */
++  if (dir < 0)
++    {
++      if (flags == X86_RET_STRUCTPOP)
++	{
++	  if (narg_reg < pabi->nregs)
++	    frame->regs[pabi->regs[narg_reg]] = (unsigned)rvalue;
++	  else
++	    {
++	      argp -= sizeof(void *);
++	      *(void **)argp = rvalue;
++	    }
++	}
++      stack = argp;
++    }
+ 
+   ffi_call_i386 (frame, stack);
+ }
+@@ -523,6 +549,7 @@
+   char *argp;
+   void *rvalue;
+   void **avalue;
++  unsigned pushed = 0;	/* OXT-Beyond: see below */
+ 
+   cabi = cif->abi;
+   flags = cif->flags;
+@@ -530,8 +557,42 @@
+   rvalue = frame->rettemp;
+   pabi = &abi_params[cabi];
+   dir = pabi->dir;
+-  argp = (dir < 0 ? stack + STACK_ALIGN (cif->bytes) : stack);
++  argp = stack;
++
++  /* OXT-Beyond: pascal and register have the first argument farthest from the
++     top of the stack.  How far that is, is known from what is not in a
++     register (cif->bytes, which the release goes by, is more than that); and
++     that many bytes are what the callback must remove from the stack, which
++     the release does not do.  See ffi_call_int for a structure's place.  */
++  if (dir < 0)
++    {
++      for (i = 0, n = cif->nargs; i < n; ++i)
++	{
++	  size_t z = cif->arg_types[i]->size;
++	  int t = cif->arg_types[i]->type;
+ 
++	  if (z <= FFI_SIZEOF_ARG && t != FFI_TYPE_STRUCT
++	      && t != FFI_TYPE_COMPLEX && t != FFI_TYPE_FLOAT
++	      && narg_reg < pabi->nregs)
++	    narg_reg++;
++	  else
++	    pushed += FFI_ALIGN (z, FFI_SIZEOF_ARG);
++	}
++      if (flags == X86_RET_STRUCTPOP)
++	{
++	  if (narg_reg < pabi->nregs)
++	    rvalue = (void *)frame->regs[pabi->regs[narg_reg]];
++	  else
++	    {
++	      rvalue = *(void **)stack;
++	      pushed += sizeof(void *);
++	    }
++	  frame->rettemp[0] = (unsigned)rvalue;
++	}
++      narg_reg = 0;
++      argp = stack + pushed;
++    }
++  else
+   switch (flags)
+     {
+     case X86_RET_STRUCTARG:
+@@ -645,6 +706,9 @@
+ 	 the stack.  argp has advanced past exactly the stack-resident
+ 	 arguments (dir == 1 for these ABIs), so use that directly.  */
+       return flags | (((unsigned) (argp - stack)) << X86_RET_POP_SHIFT);
++    case FFI_PASCAL:	/* OXT-Beyond: these two; the release removes nothing */
++    case FFI_REGISTER:
++      return flags | (pushed << X86_RET_POP_SHIFT);
+     default:
+       return flags;
+     }

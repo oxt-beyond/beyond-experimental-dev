@@ -5,6 +5,7 @@ X11 libX11.so.6
 	XServerVendor: (pointer) -> (pointer)
 	XVendorRelease: (pointer) -> (integer)
 	XMaxRequestSize: (pointer) -> (integer)
+	XExtendedMaxRequestSize: (pointer) -> (integer)
 	XGrabServer: (pointer) -> (integer)
 	XUngrabServer: (pointer) -> (integer)
 	XQueryPointer: (pointer, integer, pointer, pointer, pointer, pointer, pointer, pointer, pointer) -> (integer)

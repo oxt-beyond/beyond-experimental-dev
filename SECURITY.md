@@ -153,6 +153,7 @@ Android engines are not (see below):
 | MariaDB Connector/C | 3.4.11 (2026) | Current. The client library of the MySQL database driver since 0.2.8; it connects to MySQL (5.x to 8.4 and later) and MariaDB servers, including MySQL 8's default `caching_sha2_password` login. Earlier releases had MySQL Connector/C 6.0.0 (2009), whose encrypted connections asked for TLS 1.0 only until 0.2.7-rc.6.11 (#290). As before, the driver uses TLS only when the script asks for it and does not check the server's certificate (see [`thirdparty/libmysql/ORIGIN`](thirdparty/libmysql/ORIGIN)). |
 | libpq (PostgreSQL) | 17.12 (November 2026) | Current in the 17 series. The client library of the PostgreSQL database driver since 0.2.8; it logs in with SCRAM-SHA-256, the default of PostgreSQL 14 and later. Earlier releases had 17.11 (up to 0.2.8-dp.3) and libpq from PostgreSQL 9.4.5 (2015). As before, the driver uses TLS when the server offers it unless the script says `sslmode=disable` (see [`thirdparty/libpq/ORIGIN`](thirdparty/libpq/ORIGIN)). |
 | PCRE2 | 10.49 (September 2026) | Current. Matches the regular expressions of `matchText`, `matchChunk`, `replaceText` and `filter`, with changes that keep what a pattern matches as PCRE 8.45 matched it (see [`thirdparty/libpcre2/ORIGIN`](thirdparty/libpcre2/ORIGIN)). Earlier releases had PCRE 8.45 (2021, up to 0.2.9), the last release of PCRE 1, which is no longer maintained, and 8.39 (2016). |
+| cairo, with pixman | 1.18.6 (September 2026), with pixman 0.46.4 (July 2025) | Current. Writes the PDFs of `open printing to pdf` (revPDFPrinter). Earlier releases had cairo 1.15.2, a development snapshot of December 2015. It copies the fonts that a document uses into it, and reads the header of a JPEG; changes of OXT-Beyond's keep it inside the data of a font or JPEG that is damaged (see [`thirdparty/libcairo/ORIGIN`](thirdparty/libcairo/ORIGIN)), and it is fuzzed every night. |
 
 This one is recent, but falls behind Chromium's security fixes until a
 release takes a newer CEF:
@@ -167,8 +168,8 @@ These are still old and have publicly known vulnerabilities:
 | --- | --- | --- |
 | LiveCode 9.6.3's Android engines (`Runtime/Android`) | OpenSSL 1.1.1g (April 2020) in the security library; ICU 58.2, zlib 1.2.8, libpng 1.6.26, libjpeg 9b and expat 2.2.0 in the engine; libxml2 2.9.4 and libxslt 1.1.28 in revXML; SQLite 3.34.0 and MySQL Connector/C 6.0.0 in the database drivers | OpenXTalk Lite 1.15's files, taken unchanged (see [Downloads and signatures](#downloads-and-signatures)), so none of the updates above reach them; the OpenSSL 1.1.1 series reached end of life in September 2023. The builder uses them for every stack whose `android,engine` setting is empty or `9.6.3`, so a stack set up for Android before 0.2.8 keeps them unless its **OXT-Beyond engine** box is ticked. OXT-Beyond's own Android engine (`Runtime/Android/Beyond`), which the Standalone Settings choose for a stack set up for Android from 0.2.8 on, has the versions of the first table. For an Android app that handles input you do not trust, tick **OXT-Beyond engine** on the Standalone Settings' Android card. |
 
-Other libraries in `thirdparty/` (cairo 1.15.2 of 2015 and others) are
-several years old. SQLite was updated
+Skia in `thirdparty/`, which draws everything that the engine shows, is
+several years old too (a revision of 2017). SQLite was updated
 to 3.51.1, to 3.51.3 in 0.2.7-rc.6.18 (the fix for the WAL-reset
 database corruption bug), and to 3.54.1 in 0.2.8-dp.2 (the fixes of
 the 3.53 and 3.54 patch releases, many for problems found with AI tools).
@@ -181,16 +182,14 @@ and CVE-2026-95512. 0.2.8-experimental.5 updated HarfBuzz, which
 shapes that text, from 0.9.28 (2014) to 15.2.0, with the fixes of eleven
 years for fonts made to break it, and changed cairo, which writes "print
 to PDF" files, so that a damaged font or JPEG no longer makes it read or
-write outside its memory (the changes are listed in
-`thirdparty/libcairo/ORIGIN`, and it is fuzzed every night; it is still
-cairo 1.15.2). The same release fixed nine faults in the drawing library
+write outside its memory. The same release fixed nine faults in the drawing library
 (libgraphics and the Skia of 2017 under it) that numbers a script gives
 could cause: a gradient with no stops, a picture narrower than its rows,
 a clip, a blur or an arc with an enormous number; it is fuzzed every
 night too, and Skia is still that revision. LiveCode 9.6.3's Android engines keep expat 2.2.0
 and SQLite 3.34.0 (see the table above).
 
-Upgrading these libraries is planned. Until then, treat the browser
+Upgrading Skia is planned. Until then, treat the browser
 components and any network or file-parsing features as unsafe for
 untrusted input. [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) lists
 every bundled component.

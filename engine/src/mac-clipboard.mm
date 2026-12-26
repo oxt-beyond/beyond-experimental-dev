@@ -14,8 +14,14 @@
  You should have received a copy of the GNU General Public License
  along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 
 #include "mac-clipboard.h"
+
+#include "clipboardformats.h"
 
 #include "foundation-auto.h"
 #include "util.h"
@@ -119,7 +125,8 @@ const MCMacRawClipboardItem* MCMacRawClipboard::GetItemAtIndex(uindex_t p_index)
     if (t_item == nil)
         return NULL;
     
-    return new MCMacRawClipboardItem(t_item);
+    // (The item changes its clipboard only when it is changed itself)
+    return new MCMacRawClipboardItem(const_cast<MCMacRawClipboard*> (this), t_item);
 }
 
 MCMacRawClipboardItem* MCMacRawClipboard::GetItemAtIndex(uindex_t p_index)
@@ -152,7 +159,7 @@ bool MCMacRawClipboard::IsExternalData() const
 
 MCMacRawClipboardItem* MCMacRawClipboard::CreateNewItem()
 {
-    return new MCMacRawClipboardItem;
+    return new MCMacRawClipboardItem(this);
 }
 
 bool MCMacRawClipboard::AddItem(MCRawClipboardItem* p_item)
@@ -186,10 +193,22 @@ bool MCMacRawClipboard::PushUpdates()
     // Take ownership of the clipboard
     m_last_changecount = [m_pasteboard clearContents];
     
-    // Push all of the clipboard items onto the clipboard
+    // Push all of the clipboard items onto the clipboard, as copies: it takes an
+    // item only once, and these can be changed and pushed again
     BOOL t_success = YES;
     if (m_items != nil)
-        t_success = [m_pasteboard writeObjects:m_items];
+    {
+        NSMutableArray* t_copies = [NSMutableArray arrayWithCapacity:[m_items count]];
+        for (NSPasteboardItem* t_item in m_items)
+        {
+            NSPasteboardItem* t_copy = [[NSPasteboardItem alloc] init];
+            for (NSString* t_type in [t_item types])
+                [t_copy setData:[t_item dataForType:t_type] forType:t_type];
+            [t_copies addObject:t_copy];
+            [t_copy release];
+        }
+        t_success = [m_pasteboard writeObjects:t_copies];
+    }
     
     // Update the change count
     m_last_changecount = [m_pasteboard changeCount];
@@ -211,6 +230,9 @@ bool MCMacRawClipboard::PullUpdates()
     [m_items release];
     m_items = [[m_pasteboard pasteboardItems] mutableCopy];
     m_external_data = true;
+    
+    // What has been changed here since is gone with what was here before
+    m_dirty = false;
     return (m_items != NULL);
 }
 
@@ -237,58 +259,17 @@ MCStringRef MCMacRawClipboard::GetKnownTypeString(MCRawClipboardKnownType p_type
 
 MCDataRef MCMacRawClipboard::EncodeFileListForTransfer(MCStringRef p_file_path) const
 {
-    // Encode as UTF-8 and then as a URL
-    MCAutoStringRef t_encoded;
-    MCU_urlencode(p_file_path, true, &t_encoded);
-    
-    // Undo the transformation of slashes to '%2F'
-    MCAutoStringRef t_modified;
-    if (!MCStringMutableCopy(*t_encoded, &t_modified))
-        return NULL;
-    if (!MCStringFindAndReplace(*t_modified, MCSTR("%2F"), MCSTR("/"), kMCStringOptionCompareExact))
-        return NULL;
-    // Undo the transformation of spaces to '+'
-    if (!MCStringFindAndReplace(*t_modified, MCSTR("+"), MCSTR(" "), kMCStringOptionCompareExact))
-        return NULL;
-    // Properly encode spaces
-    if (!MCStringFindAndReplace(*t_modified, MCSTR(" "), MCSTR("%20"), kMCStringOptionCompareExact))
-        return NULL;
-    
-    // Add the required "file://" prefix to the path
-    if (!MCStringPrepend(*t_modified, MCSTR("file://")))
-        return NULL;
-    
-    // Convert the encoded path to bytes
-    MCDataRef t_bytes;
-    if (!MCStringEncode(*t_modified, kMCStringEncodingNative, false, t_bytes))
-        return NULL;
-    return t_bytes;
+    MCDataRef t_url = NULL;
+    return MCClipboardFileToURL(p_file_path, t_url) ? t_url : NULL;
 }
 
 MCStringRef MCMacRawClipboard::DecodeTransferredFileList(MCDataRef p_encoded_path) const
 {
-    // Convert the bytes into its string equivalent
-    MCAutoStringRef t_bytes;
-    if (!MCStringDecode(p_encoded_path, kMCStringEncodingNative, false, &t_bytes))
-        return NULL;
-    
-    // URL-decode and then decode the resulting UTF-8 bytes
-    MCAutoStringRef t_decoded;
-    MCU_urldecode(*t_bytes, true, &t_decoded);
-    
-    // Remove the file prefix, if it exists
+    // (What another program has copied is a path here, which CopyData made of
+    // its URL. OXT-Beyond: it was decoded once more, which made "a+b%20.txt"
+    // "a b .txt".)
     MCStringRef t_path = NULL;
-    if (MCStringBeginsWithCString(*t_decoded, (const char_t*)"file://", kMCStringOptionCompareExact))
-    {
-        MCStringCopySubstring(*t_decoded, MCRangeMake(7, MCStringGetLength(*t_decoded)-7), t_path);
-    }
-    else
-    {
-        t_path = MCValueRetain(*t_decoded);
-    }
-    
-    // All done
-    return t_path;
+    return MCClipboardFileFromURL(p_encoded_path, t_path) ? t_path : NULL;
 }
 
 MCDataRef MCMacRawClipboard::EncodeHTMLFragmentForTransfer(MCDataRef p_html) const
@@ -298,7 +279,13 @@ MCDataRef MCMacRawClipboard::EncodeHTMLFragmentForTransfer(MCDataRef p_html) con
 
 MCDataRef MCMacRawClipboard::DecodeTransferredHTML(MCDataRef p_html) const
 {
-	return MCValueRetain(p_html);
+    MCDataRef t_html = NULL;
+    return MCClipboardHTMLToUTF8(p_html, t_html) ? t_html : NULL;
+}
+
+void MCMacRawClipboard::SetDirty()
+{
+    m_dirty = true;
 }
 
 MCStringRef MCMacRawClipboard::CopyAsUTI(MCStringRef p_key)
@@ -338,8 +325,9 @@ MCStringRef MCMacRawClipboard::CopyAsUTI(MCStringRef p_key)
 }
 
 
-MCMacRawClipboardItem::MCMacRawClipboardItem() :
+MCMacRawClipboardItem::MCMacRawClipboardItem(MCMacRawClipboard* p_clipboard) :
   MCRawClipboardItem(),
+  m_clipboard(p_clipboard),
   m_item([[NSPasteboardItem alloc] init]),
   m_rep_cache()
 {
@@ -347,8 +335,9 @@ MCMacRawClipboardItem::MCMacRawClipboardItem() :
 }
 
 
-MCMacRawClipboardItem::MCMacRawClipboardItem(id p_item) :
+MCMacRawClipboardItem::MCMacRawClipboardItem(MCMacRawClipboard* p_clipboard, id p_item) :
   MCRawClipboardItem(),
+  m_clipboard(p_clipboard),
   m_item(p_item),
   m_rep_cache()
 {
@@ -415,6 +404,9 @@ const MCMacRawClipboardItemRep* MCMacRawClipboardItem::FetchRepresentationAtInde
 
 bool MCMacRawClipboardItem::AddRepresentation(MCStringRef p_type, MCDataRef p_bytes)
 {
+    // Mark the clipboard as dirty
+    m_clipboard->SetDirty();
+    
     // Look for an existing representation with this type
     MCMacRawClipboardItemRep* t_rep = NULL;
     for (uindex_t i = 0; i < GetRepresentationCount(); i++)
@@ -454,7 +446,10 @@ bool MCMacRawClipboardItem::AddRepresentation(MCStringRef p_type, MCDataRef p_by
     }
     
     // Convert the RawClipboardData-style key into a UTI
-    MCAutoStringRef t_uti(MCMacRawClipboard::CopyAsUTI(p_type));
+    MCAutoStringRef t_uti;
+    t_uti.Give(MCMacRawClipboard::CopyAsUTI(p_type));
+    if (!t_uti.IsSet())
+        return false;
     
     // Turn the type string and data into their NS equivalents.
     // Note that the NSData is auto-released when we get it.
@@ -608,12 +603,26 @@ MCDataRef MCMacRawClipboardItemRep::CopyData() const
         return MCValueRetain(*m_data);
     }
     
+    // An arbitrary Objective-C object: there is nothing to be had from it
+    if (![m_item isKindOfClass:[NSPasteboardItem class]])
+    {
+        m_data = kMCEmptyData;
+        return MCValueRetain(*m_data);
+    }
+    
+    // (By the name that the item itself has for it: the one that CopyTypeString
+    // makes of a dynamic type can be another type's as well)
+    NSArray* t_types = [m_item types];
+    if (m_index >= [t_types count])
+        return NULL;
+    NSString* t_type = (NSString*)[t_types objectAtIndex:m_index];
+    NSData* t_bytes = [m_item dataForType:t_type];
+    
     // Objects of type NSURL need special handling when attempting to get their
     // URL so that it is returned as a path rather than an inode number.
-    if (MCStringIsEqualTo(*m_type, MCSTR("public.file-url"), kMCStringOptionCompareExact))
+    if ([t_type isEqualToString:@"public.file-url"])
     {
         // Turn the data into an NSURL object
-        NSData* t_bytes = [m_item dataForType:@"public.file-url"];
         if (t_bytes == nil)
             return NULL;
         NSString* t_url_string = [[NSString alloc] initWithData:t_bytes encoding:NSUTF8StringEncoding];
@@ -641,41 +650,9 @@ MCDataRef MCMacRawClipboardItemRep::CopyData() const
         return MCValueRetain(*m_data);
     }
     
-    // Is this item an NSPasteboardItem or something else?
-    else if ([m_item isKindOfClass:[NSPasteboardItem class]])
-    {
-        // Get the type string for this representation (as lookup is by type)
-        MCAutoStringRef t_type_string;
-        t_type_string.Give(CopyTypeString());
-        if (*t_type_string == NULL)
-            return NULL;
-        
-        // Convert the type string to a UTI
-        MCAutoStringRef t_uti;
-        t_uti.Give(MCMacRawClipboard::CopyAsUTI(*t_type_string));
-        
-        // Convert from a StringRef to a CFString
-        CFStringRef t_type;
-        if (!MCStringConvertToCFStringRef(*t_uti, t_type))
-            return NULL;
-        
-        // Get the data for this type
-        NSData* t_bytes = [m_item dataForType:(NSString*)t_type];
-        CFRelease(t_type);
-        
-        // Convert the data to a DataRef
-        MCDataRef t_data;
-        if (!MCDataCreateWithBytes((const byte_t*)[t_bytes bytes], [t_bytes length], t_data))
-            return NULL;
-        
-        m_data = t_data;
-        return t_data;
-    }
-    else
-    {
-        // The item is an arbitrary Objective-C object so we can't really do
-        // anything with it. Return an empty data ref.
-        m_data = kMCEmptyData;
-        return kMCEmptyData;
-    }
+    // Convert the data to a DataRef
+    if (!MCDataCreateWithBytes((const byte_t*)[t_bytes bytes], [t_bytes length], &m_data))
+        return NULL;
+    
+    return MCValueRetain(*m_data);
 }

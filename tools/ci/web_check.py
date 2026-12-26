@@ -1037,8 +1037,10 @@ PROBE_PRINT_PAGES = (
 # the PDF's points from the page's bottom left, and its document
 # information
 PROBE_PDF = 'probe.pdf'
-PROBE_PDF_URI = 'https://example.com/probe'
-PROBE_PDF_INFO = {'Title': 'Probe PDF', 'Author': 'OXT-Beyond \u00e9'}
+PROBE_PDF_URI = 'https://example.com/probe/%C3%A9'
+PROBE_PDF_ANCHOR = 'Probe \u03a9'
+PROBE_PDF_BOOKMARKS = ('Probe card', 'Second page \U0001f600')
+PROBE_PDF_INFO = {'Title': 'Probe PDF \u03a9', 'Author': 'OXT-Beyond \u00e9', 'Keywords': '5.5'}
 
 # Records what the page asks the browser to print. The frame that prints
 # (em-printer.js) runs this too, as every frame of the page does, and its
@@ -1981,9 +1983,9 @@ def pdf_ref(text, key):
 def check_pdf(data):
     """The problems with the PDF that the probe printed: its two pages, each a
     picture with the colours of PROBE_PRINT_PAGES, the link of each (to
-    PROBE_PDF_URI, and to the anchor "Probe", which a link to "probe"
-    finds), the anchor, the bookmarks (the second a child of the first) and
-    the document information"""
+    PROBE_PDF_URI, and to the anchor "Probe \u03a9", which a link to
+    "probe \u03a9" finds), the anchor, the bookmarks (the second a child of
+    the first) and the document information"""
     problems = []
     objects, trailer = pdf_objects(data)
     catalog = objects[pdf_ref(trailer, b'Root')]
@@ -2014,28 +2016,28 @@ def check_pdf(data):
     # the links: to the URI on the first page, to the anchor on the second
     links = [b'/Rect [72 360 552 720] /Border [0 0 0] /A << /S /URI /URI <%s> >>'
              % PROBE_PDF_URI.encode().hex().upper().encode(),
-             b'/Rect [0 692 100 792] /Border [0 0 0] /A << /S /GoTo /D <%s> >>' % b'Probe'.hex().upper().encode()]
+             b'/Rect [0 692 100 792] /Border [0 0 0] /A << /S /GoTo /D %s >>' % pdf_text(PROBE_PDF_ANCHOR)]
     for number, (page, link) in enumerate(zip(pages, links), 1):
         annotations = re.search(rb'/Annots \[(\d+) 0 R\]', objects[page])
         if not annotations or link not in objects[int(annotations.group(1))]:
             problems.append('page %d does not have the link %r' % (number, link))
     # the anchor, on the first page
-    anchor = b'<%s> [%d 0 R /XYZ 72 720 null]' % (b'Probe'.hex().upper().encode(), pages[0])
+    anchor = b'%s [%d 0 R /XYZ 72 720 null]' % (pdf_text(PROBE_PDF_ANCHOR), pages[0])
     names = re.search(rb'/Names << /Dests (\d+) 0 R >>', catalog)
     if not names or anchor not in objects[int(names.group(1))]:
         problems.append('the PDF does not have the anchor %r' % anchor)
-    # the bookmarks: "Probe card" on the first page, with "Second page" (on
-    # the second) in it
+    # the bookmarks: the first on the first page, with the second (on the
+    # second page) in it
     try:
         outlines = objects[pdf_ref(catalog, b'Outlines')]
         first = objects[pdf_ref(outlines, b'First')]
         child = objects[pdf_ref(first, b'First')]
-        if (b'/Count 2' not in outlines or pdf_text('Probe card') not in first or b'/Count 1' not in first
+        if (b'/Count 2' not in outlines or pdf_text(PROBE_PDF_BOOKMARKS[0]) not in first or b'/Count 1' not in first
                 or (b'/Dest [%d 0 R /XYZ 72 720 null]' % pages[0]) not in first
-                or pdf_text('Second page') not in child
+                or pdf_text(PROBE_PDF_BOOKMARKS[1]) not in child
                 or (b'/Dest [%d 0 R /XYZ 0 792 null]' % pages[1]) not in child):
-            problems.append('the bookmarks are not "Probe card" with "Second page" in it: %r %r %r'
-                            % (outlines, first, child))
+            problems.append('the bookmarks are not %r with %r in it: %r %r %r'
+                            % (PROBE_PDF_BOOKMARKS + (outlines, first, child)))
     except CheckError as e:
         problems.append('the PDF does not have its bookmarks: %s' % e)
     # the document information

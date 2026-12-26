@@ -28,11 +28,10 @@
 # It builds nothing of the engine: a C++ compiler and ICU's headers.
 #
 # And fuzzing the library that writes "print to PDF" files
-# (tools/ci/fuzz_cairo.py): cairo from thirdparty/, which is 1.15.2 with
-# LiveCode's additions and OXT-Beyond's changes, called as revpdfprinter
-# calls it, with the repository's fonts and JPEGs, whole and damaged, and
-# built so that fonts go through the code Windows and macOS send them
-# through, with the compiler's address checks. A C compiler alone.
+# (tools/ci/fuzz_cairo.py): cairo from thirdparty/, which is 1.18.6 with
+# OXT-Beyond's changes, called as revpdfprinter calls it, with the
+# repository's fonts and JPEGs, whole and damaged, and with the compiler's
+# checks of addresses and of undefined behaviour. A C compiler alone.
 #
 # And fuzzing the drawing library (tools/ci/fuzz_graphics.py): libgraphics
 # and the Skia under it, from thirdparty/, which is Skia as LiveCode

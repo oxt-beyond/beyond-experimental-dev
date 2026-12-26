@@ -131,7 +131,7 @@ DARK_SHEET = 'css/oxt-dark.css'
 # and ?entry= is read only when the page opens, so such a link does not
 # send a reader who came by ?entry= back to that word.
 # The viewer draws an entry only when it is not the one it has selected
-# (displayEntryAtIndex), and it keeps that across loads ($.session), so the
+# (displayEntryAtIndex), and it keeps that across loads (session_set), so the
 # script forgets the selection first: else a reader whose last entry was
 # put, or whose word is the list's first, would see no entry at all.
 DEEP_LINK_MARK = 'oxt-deep-link'

@@ -17,11 +17,13 @@
 """tools/ci/drawing_diff.py: what it calls the same and what it calls a
 difference, from two folders as the engine's script writes them; what it
 refuses as not a whole run; how it runs an engine on each system; and that
-the script, the font list and the Python agree.
+the script, the font list and the Python agree. (What it takes for the same
+in PDFs of two versions of cairo is in test_pdf_page.py.)
 
 A gate that cannot see a difference still prints "the same", so every kind
 of difference has a pair of runs here that has it: one measurement, one
-pixel by one level, a picture's size, a case one engine did not make.
+pixel by one level, a picture's size, a letter, a place or a link of a
+printed PDF, a case one engine did not make.
 
   python3 -m unittest discover -s tools/ci/tests
 """
@@ -33,12 +35,15 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 from unittest import mock
 
 CI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, CI)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import drawing_diff  # noqa: E402
+import test_pdf_page as pages  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(CI))
 CASES = drawing_diff.MIN_CASES
@@ -53,6 +58,38 @@ def picture(width=8, height=6, colour=(200, 100, 50, 255), dots=()):
     return drawing_diff.write_png(width, height, bytes(rgba))
 
 
+def pdf(drawing=None, link='https://openxtalk.org/', made='20261226042805Z', level=6, font=b'an outline', extra=(),
+        moved=0):
+    """A PDF file's bytes, as cairo writes them: a page with a drawing, the
+    size of its packed data in an object of its own, a font and a link.
+    level: how zlib packs; extra: more objects; moved: how far the table of
+    the objects is from where they are."""
+    packed = zlib.compress(drawing or PAGE, level)
+    font = zlib.compress(font, level)
+    objects = [b'<< /Type /Pages\n   /Kids [ 5 0 R ]\n   /Count 1\n>>',
+               b'<< /Length 3 0 R\n   /Filter /FlateDecode\n>>\nstream\n' + packed + b'\nendstream',
+               b'   %d' % len(packed),
+               b'<< /Type /Font\n   /BaseFont /AAAAAA+Arimo\n   /FontDescriptor 7 0 R\n>>',
+               b'<< /Type /Page\n   /Parent 1 0 R\n   /Contents 2 0 R\n   /Annots [ 6 0 R ]\n>>',
+               b'<< /Type /Annot\n   /Subtype /Link\n   /A << /S /URI /URI (' + link.encode() + b') >>\n>>',
+               b'<< /Type /FontDescriptor\n   /FontName /AAAAAA+Arimo\n   /FontFile3 8 0 R\n>>',
+               b'<< /Length %d\n   /Filter /FlateDecode\n   /Subtype /Type1C\n>>\nstream\n' % len(font) + font +
+               b'\nendstream',
+               b'<< /Producer (cairo)\n   /CreationDate (' + made.encode() + b')\n>>'] + list(extra)
+    data, places = b'%PDF-1.5\n%\xb5\xed\xae\xfb\n', []
+    for i, says in enumerate(objects):
+        places.append(len(data) + moved)
+        data += b'%d 0 obj\n' % (i + 1) + says + b'\nendobj\n'
+    table = b''.join(b'%010d 00000 n \n' % x for x in places)
+    return (data + b'xref\n0 %d\n0000000000 65535 f \n' % (len(objects) + 1) + table +
+            b'trailer\n<< /Size %d\n   /Root 5 0 R\n>>\nstartxref\n%d\n%%%%EOF\n' % (len(objects) + 1, len(data)))
+
+
+# What its page draws: a field's border and ground, and a line of text
+PAGE = (b'q\n0.62 0.61 0.57 RG 1 w\n82.5 709.5 298 -188 re S\n1 1 1 rg 83 709 298 -188 re f\n'
+        b'0 0 0 rg BT\n12 0 0 12 89 697 Tm\n/f-0-0 1 Tf\n[(f)28(o)-28(x)]TJ\nET\nQ\n')
+
+
 class Folders(unittest.TestCase):
     def setUp(self):
         self.work = tempfile.mkdtemp(prefix='oxt-drawing-diff-test-')
@@ -60,11 +97,12 @@ class Folders(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.work, ignore_errors=True)
 
-    def make(self, name, metrics=None, pictures=None, log=None, cases=CASES):
+    def make(self, name, metrics=None, pictures=None, log=None, cases=CASES, pdfs=None):
         """A run's folder: cases pictures named case-000 onward and two
         measurements of each, then what the arguments change. metrics maps
         (case, property) to a value, or to None to leave it out; pictures
-        maps a case to a file's bytes, or to None to leave it out."""
+        maps a case to a file's bytes, or to None to leave it out; pdfs maps
+        a case to a PDF file's bytes (none is made without it)."""
         folder = os.path.join(self.work, name)
         os.makedirs(folder)
         all_metrics, all_pictures = {}, {}
@@ -83,8 +121,12 @@ class Folders(unittest.TestCase):
         for case, data in all_pictures.items():
             with open(os.path.join(folder, case + '.png'), 'wb') as f:
                 f.write(data)
+        for case, data in (pdfs or {}).items():
+            with open(os.path.join(folder, case + '.pdf'), 'wb') as f:
+                f.write(data)
         if log is None:
-            log = ['INFO platform=Linux version=9.7.1', 'INFO fonts loaded: 7', 'DONE %d' % len(all_pictures)]
+            log = ['INFO platform=Linux version=9.7.1', 'INFO fonts loaded: 7',
+                   'DONE %d %d' % (len(all_pictures), len(pdfs or {}))]
         with open(os.path.join(folder, 'log.txt'), 'w', encoding='utf-8') as f:
             f.write('\n'.join(log) + '\n')
         return folder
@@ -104,7 +146,6 @@ class Runs(Folders):
         # A PNG written with another filter or compression is another file
         # of the same picture
         import struct
-        import zlib
         width, height = 8, 6
         raw = b''.join(b'\x00' + bytes((200, 100, 50)) * width for _ in range(height))
 
@@ -184,6 +225,11 @@ class Runs(Folders):
         self.assertTrue(any(x.startswith('1 picture(s) differ') for x in lines))
         self.assertEqual(drawing_diff.describe([])[0][:8], 'The same')
 
+    def test_the_report_says_that_pdfs_were_compared_only_when_they_were(self):
+        # (the web engine and Android's print none)
+        self.assertNotIn('PDF', drawing_diff.describe([])[0])
+        self.assertIn('every printed PDF', drawing_diff.describe([], printed=True)[0])
+
     # ---------------------------------------------------- not a whole run
 
     def refused(self, folder):
@@ -207,6 +253,19 @@ class Runs(Folders):
         os.remove(os.path.join(folder, 'case-000.png'))
         self.assertIn('%d cases and there are %d pictures' % (CASES, CASES - 1), self.refused(folder))
 
+    def test_a_run_with_a_pdf_missing_is_refused(self):
+        folder = self.make('old', pdfs={'case-000': pdf(), 'case-001': pdf()})
+        self.assertEqual(sorted(drawing_diff.read_run(folder)[3]), ['case-000', 'case-001'])
+        os.remove(os.path.join(folder, 'case-000.pdf'))
+        self.assertIn('printed 2 PDFs and there are 1', self.refused(folder))
+
+    def test_a_run_of_before_pdfs_were_made_has_none(self):
+        # (and so has one of the web engine or of Android's)
+        self.assertEqual(drawing_diff.read_run(self.make('old', log=['DONE %d' % CASES]))[3], {})
+        self.assertEqual(drawing_diff.read_run(self.make('web', log=['DONE %d 0' % CASES]))[3], {})
+        self.assertIn('without a count', self.refused(self.make('new', log=['DONE'])))
+        self.assertIn('without a count', self.refused(self.make('newer', log=['DONE %d x' % CASES])))
+
     def test_a_run_of_too_few_cases_is_refused(self):
         # Two runs that both stopped early agree with each other
         folder = self.make('old', cases=CASES - 1)
@@ -227,6 +286,186 @@ class Runs(Folders):
         with open(os.path.join(folder, 'metrics.txt'), 'a', encoding='utf-8') as f:
             f.write('M case-000 formattedWidth 1\n')
         self.assertIn('measured twice', self.refused(folder))
+
+
+class PrintedPDFs(Folders):
+    def compare(self, old, new, report=None):
+        """How two PDFs of one case differ, or None."""
+        found = drawing_diff.compare_runs(drawing_diff.read_run(self.make('old', pdfs={'case-004': old})),
+                                          drawing_diff.read_run(self.make('new', pdfs={'case-004': new})), report)
+        shutil.rmtree(os.path.join(self.work, 'old'))
+        shutil.rmtree(os.path.join(self.work, 'new'))
+        self.assertLessEqual(len(found), 1)
+        if not found:
+            return None
+        self.assertEqual(found[0][:2], ('pdf', 'case-004'))
+        return found[0][2]
+
+    def test_when_it_was_made_is_no_difference(self):
+        self.assertIsNone(self.compare(pdf(), pdf()))
+        self.assertIsNone(self.compare(pdf(), pdf(made='20270101000000Z')))
+        # and with a date of another length, all else is somewhere else in it
+        self.assertIsNone(self.compare(pdf(), pdf(made="D:20270101000000+01'00")))
+
+    def test_the_same_packed_another_way_is_the_same(self):
+        # (another zlib: the drawing's size, which is an object of its own,
+        # and every place in the file are others)
+        self.assertNotEqual(pdf(), pdf(level=0))
+        self.assertIsNone(self.compare(pdf(), pdf(level=0)))
+
+    def test_every_kind_of_difference(self):
+        for new, text in (
+                (pdf(PAGE.replace(b'(x)', b'(y)')), 'first in the drawing of page 1'),     # a letter
+                (pdf(PAGE.replace(b' 89 697 ', b' 89 698 ')), '89 697 Tm'),                # its place
+                (pdf(PAGE.replace(b'0.57 RG', b'0.58 RG')), '0.58 RG'),                    # a colour
+                (pdf(PAGE.replace(b' re S\n', b' re f\n', 1)), 'the drawing of page 1'),   # a line
+                (pdf(link='https://openxtalk.org/x'), 'first in a link'),
+                (pdf(font=b'an outlime'), 'first in its data')):
+            self.assertIn(text, self.compare(pdf(), new))
+            self.assertIn('1 of its 8 parts differ', self.compare(pdf(), new))
+
+    def test_a_part_more_or_less_is_a_difference(self):
+        more = pdf(extra=[b'<< /Type /Annot >>'])
+        self.assertEqual(self.compare(pdf(), more), '1 of its 9 parts differ (there were 8 and are 9)')
+        self.assertEqual(self.compare(more, pdf()), '1 of its 9 parts differ (there were 9 and are 8)')
+
+    def test_a_pdf_that_cannot_be_read_is_a_difference(self):
+        whole = pdf()
+        for name, data in (('no PDF', b'not a PDF'), ('empty', b''), ('cut', whole[:-40]),
+                           ('its table is wrong', pdf(moved=3)),
+                           ('its data is damaged', whole.replace(b'stream\nx', b'stream\ny', 1))):
+            with self.subTest(name):
+                self.assertIn('could not be read', self.compare(whole, data))
+                self.assertIn('could not be read', self.compare(data, whole))
+                # also when both engines make the same one
+                self.assertIn('could not be read', self.compare(data, data))
+
+    def test_the_two_are_in_the_report(self):
+        report = os.path.join(self.work, 'report')
+        old, new = pdf(), pdf(PAGE.replace(b'(x)', b'(y)'))
+        self.compare(old, new, report)
+        self.assertEqual(sorted(os.listdir(report)), ['case-004.new.pdf', 'case-004.old.pdf'])
+        with open(os.path.join(report, 'case-004.new.pdf'), 'rb') as f:
+            self.assertEqual(f.read(), new)
+
+    def test_a_difference_ends_the_check(self):
+        old = self.make('old', pdfs={'case-004': pdf()})
+        new = self.make('new', pdfs={'case-004': pdf(link='x')})
+        self.assertEqual(drawing_diff.main(['compare', old, new]), drawing_diff.DIFFERENT)
+        lines = drawing_diff.describe(drawing_diff.compare_runs(drawing_diff.read_run(old), drawing_diff.read_run(new)))
+        self.assertEqual(lines[0], '1 printed PDF(s) differ:')
+        self.assertTrue(lines[1].startswith('  case-004: 1 of its 8 parts differ, first in a link: `'), lines[1])
+
+    def test_a_pdf_only_one_engine_made_is_a_difference(self):
+        old = drawing_diff.read_run(self.make('old', pdfs={'case-004': pdf()}))
+        new = drawing_diff.read_run(self.make('new', pdfs={'case-005': pdf()}))
+        self.assertEqual(drawing_diff.compare_runs(old, new),
+                         [('cases', 'case-004', 'its PDF is made by the old engine only'),
+                          ('cases', 'case-005', 'its PDF is made by the new engine only')])
+
+    def test_a_case_that_cannot_be_printed(self):
+        # The script says so in a measurement: the same when neither engine
+        # can (a font of the machine's that nothing can be taken from), and
+        # one that stops the work when only the new one cannot
+        def run(name, says):
+            return drawing_diff.read_run(self.make(name, {('case-004', 'printed'): says},
+                                                   pdfs={'case-004': pdf()} if says == 'yes' else {}))
+        failed = run('old', 'printing failed')
+        self.assertEqual(drawing_diff.compare_runs(failed, run('new', 'printing failed')), [])
+        self.assertEqual(drawing_diff.compare_runs(run('older', 'yes'), failed),
+                         [('metric', 'case-004', 'printed was yes and is printing failed'),
+                          ('cases', 'case-004', 'its PDF is made by the old engine only')])
+
+    def test_a_run_that_printed_almost_nothing_is_no_run(self):
+        # Two engines that cannot print would agree
+        cases = ['case-%03d' % i for i in range(drawing_diff.MIN_PDFS)]
+        for made, whole in ((cases, True), (cases[1:], False)):
+            def run_engine(engine, out, timeout):
+                self.make(os.path.basename(out), pdfs=dict.fromkeys(made, pdf()), cases=drawing_diff.MIN_PDFS)
+                return 0
+            out = os.path.join(self.work, 'whole' if whole else 'cut')
+            with mock.patch.object(drawing_diff, 'run_engine', run_engine), mock.patch.object(drawing_diff, 'log'):
+                if whole:
+                    self.assertEqual(len(drawing_diff.run_and_read('engine', out, 1)[3]), drawing_diff.MIN_PDFS)
+                else:
+                    with self.assertRaisesRegex(drawing_diff.NotARun, 'printed only %d PDFs' % len(made)):
+                        drawing_diff.run_and_read('engine', out, 1)
+
+
+class PDFsOfTwoVersionsOfCairo(Folders):
+    """Where the PDFs of the two runs say that two versions of cairo wrote them,
+    what they show is compared."""
+
+    def compare(self, old, new, metrics=None, report=None, **how):
+        """The kinds and the texts of the differences of one case's PDFs."""
+        runs = [drawing_diff.read_run(self.make('%s-%d' % (name, len(os.listdir(self.work))), metrics,
+                                                pdfs={'case-004': data, 'case-005': other}))
+                for name, data, other in (('old', old, pages.old()), ('new', new, pages.new()))]
+        found = drawing_diff.compare_runs(*runs, report=report, **how)
+        self.assertEqual({x[1] for x in found} - {'case-004'}, set())
+        return [(kind, text) for kind, _, text in found]
+
+    def test_one_page_in_the_words_of_each_is_the_same(self):
+        self.assertIsNotNone(drawing_diff.compare_pdfs(pages.old(), pages.new()))
+        self.assertEqual(self.compare(pages.old(), pages.new()), [])
+
+    def test_what_shows_is_a_difference_and_is_named(self):
+        for changes, says in ((dict(letters='AB'), "the letter 'C'"), (dict(pen=3), 'its width is'), (dict(pixel=0), 'its pixels'),
+                              (dict(to='https://openxtalk.org/x'), 'of its links')):
+            (kind, text), = self.compare(pages.old(), pages.new(**changes))
+            self.assertEqual(kind, 'pdf')
+            self.assertIn(says, text)
+
+    def test_one_version_is_held_to_the_byte(self):
+        """Then what the pages show is not enough."""
+        moved = pages.old(extra='0 200 0 0 re f')
+        for old, new in ((pages.new(), pages.new(widths=(600.586, 620.605, 639.65))), (pages.old(), moved)):
+            self.assertIsNone(pages.pdf_page.compare(old, new) if new is not moved else None)
+            runs = [drawing_diff.read_run(self.make('run-%d' % len(os.listdir(self.work)), pdfs={'case-004': x})) for x in (old, new)]
+            (kind, case, text), = drawing_diff.compare_runs(*runs)
+            self.assertEqual((kind, case), ('pdf', 'case-004'))
+            self.assertIn('parts differ', text)
+
+    def test_a_page_that_cannot_be_read_is_a_difference(self):
+        for new in (pages.new(extra='0 0 5 5 re b'), pages.new()[:-60], b''):
+            (kind, text), = self.compare(pages.old(), new)
+            self.assertEqual(kind, 'pdf')
+            self.assertIn('a PDF could not be read: ', text)
+
+    def test_emoji_in_their_colours_are_known(self):
+        """Up to 0.2.10 they were in one colour, on Linux. They are reported, and
+        are no difference; with anything else beside them they are one."""
+        (kind, text), = known = self.compare(pages.old(), pages.new(coloured=True), report=os.path.join(self.work, 'report'))
+        self.assertEqual((kind, text), ('known pdf', 'its emoji are in their colours, and were in one'))
+        self.assertFalse(os.path.exists(os.path.join(self.work, 'report')))
+        found = [(kind, 'case-004', text)]
+        self.assertEqual(drawing_diff.failing(found), [])
+        said = '\n'.join(drawing_diff.describe(found, printed=True))
+        self.assertIn('Every measurement and every pixel', said)
+        self.assertIn('1 printed PDF(s) show in another way only what is known', said)
+        self.assertIn('  case-004: its emoji are in their colours', said)
+        self.assertEqual(self.compare(pages.old(low=0.2477), pages.new(coloured=True)), known)
+        for changes in (dict(low=0.26), dict(letters='AB'), dict(pen=3), dict(title='x')):
+            (kind, text), = self.compare(pages.old(), pages.new(coloured=True, **changes))
+            self.assertEqual(kind, 'pdf', changes)
+        # the other way round it is not what is known, nor where the old one says what wrote it
+        for old, new in ((pages.old(coloured=True), pages.new()), (pages.old(writer='cairo 1.18.2'), pages.new(coloured=True))):
+            self.assertEqual([kind for kind, _ in self.compare_alone(old, new)], ['pdf'])
+
+    def compare_alone(self, old, new):
+        runs = [drawing_diff.read_run(self.make('alone-%d' % len(os.listdir(self.work)), pdfs={'case-004': x})) for x in (old, new)]
+        return [(kind, text) for kind, _, text in drawing_diff.compare_runs(*runs)]
+
+    def test_with_another_theme_the_text_is_compared(self):
+        areas = {('case-004', 'themedAreas'): '1,1,3,3'}
+        for changes, with_areas, without in (({}, [], []), (dict(box_colour=(0, 0, 0)), ['theme pdf'], ['pdf']),
+                                             (dict(coloured=True, box_colour=(0, 0, 0)), ['known pdf'], ['pdf']),
+                                             (dict(letters='AB'), ['pdf'], ['pdf'])):
+            for metrics, kinds in ((areas, with_areas), (None, without)):
+                found = self.compare(pages.old(), pages.new(**changes), metrics, other_theme=True)
+                self.assertEqual([kind for kind, _ in found], kinds, changes)
+        (kind, text), = self.compare(pages.old(), pages.new(text_size=13, box_colour=(0, 0, 0)), areas, other_theme=True)
+        self.assertIn("the text; page 1: mark 1, the letter 'A' of Tiny at", text)
 
 
 class OtherTheme(Folders):
@@ -286,6 +525,26 @@ class OtherTheme(Folders):
         self.assertEqual(sorted(os.listdir(report)), ['case-010.new.png', 'case-010.old.png'])
         self.assertEqual(drawing_diff.main(['compare', '--other-theme', self.old, new]), drawing_diff.DIFFERENT)
 
+    def test_the_text_of_a_printed_pdf_is_the_same(self):
+        dots = [(5, 0, (9, 9, 9, 255))]
+        old = self.themed('older', dots, pdfs={'case-010': pdf(), 'case-011': pdf()})
+        border = pdf(PAGE.replace(b'0.62 0.61 0.57 RG', b'0.5 0.5 0.5 RG'))
+        found = self.compare(old, self.themed('new', dots, pdfs={'case-010': border, 'case-011': pdf()}))
+        self.assertEqual([x[:2] for x in found], [('theme pdf', 'case-010')])
+        self.assertEqual(drawing_diff.failing(found), [])
+        text = '\n'.join(drawing_diff.describe(found, printed=True))
+        self.assertIn('1 printed PDF(s) of what the theme draws differ, with the same text', text)
+        self.assertNotIn('picture(s) differ', text)
+        # a letter, its place and the font are not the theme's
+        for i, new in enumerate((pdf(PAGE.replace(b'(x)', b'(y)')), pdf(PAGE.replace(b' 89 697 ', b' 89 698 ')),
+                                 pdf(font=b'an outlime'))):
+            found = self.compare(old, self.themed('new%d' % i, dots, pdfs={'case-010': new, 'case-011': pdf()}))
+            self.assertEqual([x[:2] for x in found], [('pdf', 'case-010')])
+            self.assertIn('the text or its fonts', found[0][2])
+        # and a case that has nothing of the theme's prints the same in all
+        found = self.compare(old, self.themed('newer', dots, pdfs={'case-010': pdf(), 'case-011': border}))
+        self.assertEqual([x[:2] for x in found], [('pdf', 'case-011')])
+
     def test_a_measurement_still_stops_the_work(self):
         # and so does an area that is not the same in both
         new = self.themed('new', [(5, 0, (9, 9, 9, 255))], {('case-007', 'formattedWidth'): '108'})
@@ -340,11 +599,27 @@ class Engines(unittest.TestCase):
     def setUp(self):
         self.work = tempfile.mkdtemp(prefix='oxt-drawing-diff-test-')
         self.engine = os.path.join(self.work, 'engine')
-        with open(self.engine, 'wb') as f:
-            f.write(b'an engine')
+        self.put(b'an engine', 'engine')
+        self.libraries('')
 
     def tearDown(self):
         shutil.rmtree(self.work, ignore_errors=True)
+
+    def put(self, data, *path):
+        path = os.path.join(self.work, *path)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'wb') as f:
+            f.write(data)
+
+    def libraries(self, folder):
+        """Puts the libraries that the engines of Linux and Windows print a
+        PDF with into a folder beside the engine, and nowhere else."""
+        for name in ('revpdfprinter.so', 'revpdfprinter.dll'):
+            for old in ('', 'Support'):
+                if os.path.isfile(os.path.join(self.work, old, name)):
+                    os.remove(os.path.join(self.work, old, name))
+            if folder is not None:
+                self.put(name.encode(), folder, name)
 
     def run_on(self, platform, answer=None):
         """Runs an engine as on platform. Returns its status, what was
@@ -354,6 +629,7 @@ class Engines(unittest.TestCase):
 
         def run(args, **kwargs):
             started.append((args, kwargs['env']))
+            self.beside = sorted(os.listdir(os.path.dirname(args[0])))
             if isinstance(answer, Exception):
                 raise answer
             return subprocess.CompletedProcess(args, 0, stdout=b'what it said')
@@ -382,7 +658,30 @@ class Engines(unittest.TestCase):
         self.assertEqual(args, [self.engine, drawing_diff.SCRIPT.replace('\\', '/')])
         self.assertEqual(env['OXT_DRAWING_OUT'], os.path.join(self.work, 'out').replace('\\', '/'))
         self.assertEqual(len(env['OXT_DRAWING_FONTS'].split('\n')), len(drawing_diff.FONTS))
+        self.assertEqual(len(env['OXT_DRAWING_PICTURES'].split('\n')), len(drawing_diff.PICTURES))
         xvfb.assert_not_called()
+
+    def test_a_packages_engine_gets_its_pdf_library_beside_it(self):
+        # An engine loads it from beside itself; in a package it is in
+        # Support, from where a standalone's builder takes it
+        self.libraries('Support')
+        for platform, library in (('linux', 'revpdfprinter.so'), ('win32', 'revpdfprinter.dll')):
+            code, args, env, server, xvfb = self.run_on(platform)
+            self.assertEqual(code, 0)
+            self.assertNotEqual(args[0], self.engine)
+            self.assertEqual(self.beside, ['engine', library])
+            # the copy is gone, and nothing was put into the package
+            self.assertFalse(os.path.exists(os.path.dirname(args[0])))
+            self.assertEqual(sorted(os.listdir(self.work)), ['Support', 'engine', 'out'])
+            self.assertEqual(env['OXT_DRAWING_OUT'].replace('\\', '/'),
+                             os.path.join(self.work, 'out').replace('\\', '/'))
+
+    def test_an_engine_that_can_print_no_pdf_is_not_run(self):
+        self.libraries(None)
+        for platform, name in (('linux', 'revpdfprinter.so'), ('win32', 'revpdfprinter.dll')):
+            with mock.patch.object(drawing_diff.sys, 'platform', platform), \
+                    self.assertRaisesRegex(RuntimeError, 'cannot print a PDF: there is no .*' + re.escape(name)):
+                drawing_diff.run_engine(self.engine, os.path.join(self.work, 'out'))
 
     def test_what_the_engine_said_is_kept(self):
         self.run_on('win32')
@@ -411,6 +710,110 @@ class Engines(unittest.TestCase):
                          {'The drawing diff runs its engines on Linux and Windows only'})
 
 
+class Checks(Folders):
+    """The runs of the two engines that "check" makes, and what it makes of them."""
+
+    def test_a_checks_report_holds_nothing_of_an_earlier_ones(self):
+        out = os.path.join(self.work, 'out')
+        for name in ('report', 'unstable', 'mine'):
+            os.makedirs(os.path.join(out, name))
+        run = {('case-001', 'printed'): 'yes'}, {}, [], {}
+        with mock.patch.object(drawing_diff.sys, 'platform', 'linux'), mock.patch.object(drawing_diff, 'log'), \
+                mock.patch.object(drawing_diff, 'run_and_read', return_value=run):
+            self.assertEqual(drawing_diff.main(['check', '--old', 'a', '--new', 'b', '--out', out]), drawing_diff.SAME)
+        self.assertEqual(os.listdir(out), ['mine'])
+
+    def check_with(self, olds, new, *options):
+        """The status of a check whose old engine makes the first runs, in their
+        order, and whose new one makes the last, and what it said. A run is a
+        dict of cases to a measurement of each, or what read_run gives. Each run
+        must be made, and in a folder of its own."""
+        runs = [x if isinstance(x, tuple) else ({(case, 'lines'): value for case, value in x.items()}, {}, [], {})
+                for x in olds + [new]]
+        waiting, folders = {'old': runs[:-1], 'new': runs[-1:]}, []
+
+        def run_and_read(engine, folder, timeout):
+            folders.append(os.path.relpath(folder, out))
+            return waiting[engine].pop(0)
+
+        out = os.path.join(self.work, 'out')
+        with mock.patch.object(drawing_diff.sys, 'platform', 'linux'), mock.patch.object(drawing_diff, 'log') as log, \
+                mock.patch.object(drawing_diff, 'run_and_read', run_and_read):
+            status = drawing_diff.main(['check', '--old', 'old', '--new', 'new', '--out', out] + list(options))
+        self.assertEqual(waiting, {'old': [], 'new': []})
+        self.assertEqual(folders, (['old', 'old-again', 'new'] + ['old-%d' % n for n in range(3, 9)])[:len(runs)])
+        return status, '\n'.join(str(c.args[0]) for c in log.call_args_list)
+
+    def test_an_old_engine_that_does_not_always_make_a_case_alike(self):
+        """Up to 0.2.10 an engine broke a line of Thai in another place in some of
+        its runs. It must not depend on chance whether a build passes."""
+        right, wrong = {'thai': '1', 'other': '4'}, {'thai': '2', 'other': '4'}
+        self.assertEqual(self.check_with([right, right], right), (drawing_diff.SAME, '\n'.join((
+            'The old engine, old:', 'The old engine again, to see that it draws the same way twice:', 'The new engine, new:',
+            'The same: every measurement, every printed PDF and every pixel of the old engine and the new engine agree.'))))
+        for olds in ([wrong, right], [right, wrong], [wrong, wrong, right], [wrong] * (drawing_diff.MOST_RUNS - 1) + [right]):
+            status, said = self.check_with(olds, right)
+            self.assertEqual(status, drawing_diff.SAME)
+            self.assertIn('The old engine does not always make thai alike. In 1 of its %d runs it is as the new engine '
+                          'makes it.' % len(olds), said)
+            self.assertEqual(said.count('It makes thai in another way than each of these runs. The old engine once more, '
+                                        'to see whether it always makes it so:'), len(olds) - 2)
+        # (two cases, each wrong in another run)
+        status, said = self.check_with([{'thai': '2', 'other': '4'}, {'thai': '1', 'other': '5'}], right)
+        self.assertEqual(status, drawing_diff.SAME)
+
+    def test_what_the_old_engine_never_does_is_a_difference(self):
+        right, wrong = {'thai': '1', 'other': '4'}, {'thai': '2', 'other': '4'}
+        status, said = self.check_with([right] * drawing_diff.MOST_RUNS, wrong)
+        self.assertEqual(status, drawing_diff.DIFFERENT)
+        self.assertIn('thai: lines was 1 and is 2', said)
+        self.assertNotIn('does not always', said)
+        # the run that is compared is one that the engine made twice
+        status, said = self.check_with([wrong] + [right] * (drawing_diff.MOST_RUNS - 1), {'thai': '3', 'other': '5'})
+        self.assertEqual(status, drawing_diff.DIFFERENT)
+        self.assertIn('It makes other and thai in another way', said)
+        self.assertIn('thai: lines was 1 and is 3', said)
+        self.assertIn('other: lines was 4 and is 5', said)
+        # a case that is only in some of the runs
+        status, said = self.check_with([right] * drawing_diff.MOST_RUNS, {'other': '4'})
+        self.assertEqual(status, drawing_diff.DIFFERENT)
+        self.assertIn('thai: lines is measured by the old engine only', said)
+        self.assertEqual(self.check_with([right, {'other': '4'}], {'other': '4'})[0], drawing_diff.SAME)
+
+    def test_what_the_old_engine_makes_in_another_way_each_time_ends_the_check(self):
+        olds = [{'clock': str(n), 'other': '4'} for n in range(drawing_diff.MOST_RUNS)]
+        status, said = self.check_with(olds, {'clock': '9', 'other': '5'})
+        self.assertEqual(status, drawing_diff.BROKEN)
+        self.assertIn('The old engine did not make 1 thing(s) the same way twice', said)
+        self.assertIn('clock: lines was 0 and is 1', said)
+        self.assertNotIn('other: lines', said)
+
+    def test_what_may_differ_is_no_reason_for_another_run(self):
+        """Neither where another theme draws, nor what PDFs are known to show in
+        another way."""
+        areas = {('case-004', 'themedAreas'): '1,1,3,3'}
+        old = [drawing_diff.read_run(self.make('old-%d' % n, areas, pdfs={
+            'case-004': pages.old(), 'case-005': pages.old()})) for n in range(2)]
+        new = drawing_diff.read_run(self.make('new', areas, pdfs={
+            'case-004': pages.new(box_colour=(0, 0, 0)), 'case-005': pages.new(coloured=True)}))
+        status, said = self.check_with(old, new, '--other-theme')
+        self.assertEqual(status, drawing_diff.SAME)
+        self.assertIn('1 printed PDF(s) of what the theme draws differ, with the same text', said)
+        self.assertIn('  case-005: its emoji are in their colours', said)
+
+    def test_the_run_that_is_compared_has_each_case_whole(self):
+        def run(name):
+            return ({(case, what): name for case in ('a', 'b') for what in ('x', 'y')}, {'a': name, 'b': name}, [name],
+                    {'a': name})
+        one, two = run('one'), run('two')
+        del two[0]['b', 'y'], two[1]['b']
+        two[3]['b'] = 'two'
+        self.assertEqual(drawing_diff.with_cases_of(one, {}), one)
+        self.assertEqual(drawing_diff.with_cases_of(one, {'b': two}), (
+            {('a', 'x'): 'one', ('a', 'y'): 'one', ('b', 'x'): 'two'}, {'a': 'one'}, ['one'], {'a': 'one', 'b': 'two'}))
+        self.assertEqual(one, run('one'))
+
+
 class Files(unittest.TestCase):
     def setUp(self):
         with open(drawing_diff.SCRIPT, encoding='utf-8') as f:
@@ -421,9 +824,40 @@ class Files(unittest.TestCase):
             self.assertTrue(os.path.isfile(os.path.join(REPO, *name.split('/'))), name)
         self.assertEqual(len(drawing_diff.font_list().split('\n')), len(drawing_diff.FONTS))
 
+    def test_the_pictures_are_in_the_repository(self):
+        # and are of each kind the engine reads: a JPEG goes into a PDF as
+        # it is, the others as their pixels
+        begins = {'jpg': b'\xff\xd8\xff', 'png': b'\x89PNG', 'gif': b'GIF8'}
+        for name in drawing_diff.PICTURES:
+            with open(os.path.join(REPO, *name.split('/')), 'rb') as f:
+                self.assertTrue(f.read(8).startswith(begins[name[-3:]]), name)
+        self.assertEqual({x[-3:] for x in drawing_diff.PICTURES}, set(begins))
+
+    def test_a_file_that_is_missing_is_named(self):
+        with self.assertRaisesRegex(RuntimeError, 'missing: .*no-such-font.ttf'):
+            drawing_diff.file_list(drawing_diff.FONTS + ('engine/no-such-font.ttf',))
+
     def test_the_script_uses_the_names_the_python_gives(self):
-        for name in ('$OXT_DRAWING_OUT', '$OXT_DRAWING_FONTS', '/metrics.txt', '/log.txt', 'logLine "DONE" && sCases'):
+        for name in ('$OXT_DRAWING_OUT', '$OXT_DRAWING_FONTS', '$OXT_DRAWING_PICTURES', '/metrics.txt', '/log.txt',
+                     '".pdf"', 'logLine "DONE" && sCases && sPrinted'):
             self.assertIn(name, self.script)
+
+    def test_the_script_prints_every_case_and_what_only_a_pdf_has(self):
+        def handler(name):
+            return re.search(r'^command %s\b.*?^end %s$' % (name, name), self.script, re.M | re.S).group(0)
+        self.assertIn('print this card', handler('snapshotCase'))
+        for printed in ('print link to url', 'print link to anchor', 'print anchor', 'print bookmark', 'print break',
+                        'linkText', 'Title', 'into 72, 72, 282, 222', 'printPaperSize', 'printPaperOrientation',
+                        'printScale', 'pageHeights'):
+            self.assertIn(printed, handler('pdfCases'))
+        # nothing there is the theme's: --other-theme compares each whole
+        self.assertNotIn('themed', handler('pdfCases'))
+        self.assertEqual(handler('pdfCases').count('create field'),
+                         handler('pdfCases').count('set the showBorder of field "f" to false'))
+        self.assertEqual(handler('pdfCases').count('openPDF '), handler('pdfCases').count('closePDF '))
+        # With no PDF open, a card would go to the machine's own printer
+        self.assertIn('throw "no PDF of"', handler('openPDF'))
+        self.assertIn('metric pCase, "printed"', handler('closePDF'))
 
     def test_the_script_is_ascii(self):
         # Its samples are lists of codepoints, so that no editor or

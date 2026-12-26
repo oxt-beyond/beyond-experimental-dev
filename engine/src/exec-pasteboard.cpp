@@ -162,7 +162,7 @@ static bool MCPasteboardListKeysLegacy(MCClipboard *p_clipboard, char_t p_delimi
 static void MCPasteboardGetRawClipboardOrDragData(MCExecContext& ctxt, MCNameRef p_index, const MCClipboard* p_clipboard, MCValueRef& r_data);
 static void MCPasteboardSetRawClipboardOrDragData(MCExecContext& ctxt, MCNameRef p_index, MCClipboard* p_clipboard, MCValueRef p_data);
 static void MCPasteboardGetFullClipboardOrDragData(MCExecContext& ctxt, MCNameRef p_index, const MCClipboard* p_clipboard, MCValueRef& r_data);
-static void MCPasteboardSetFullClipboardOrDragData(MCExecContext& ctxt, MCNameRef p_index, MCClipboard* p_clipboard, MCValueRef p_data);
+static void MCPasteboardSetFullClipboardOrDragData(MCExecContext& ctxt, MCNameRef p_index, MCClipboard* p_clipboard, MCValueRef p_data, bool p_keep_styles = false);
 static void MCPasteboardEvalRawClipboardOrDragKeys(MCExecContext& ctxt, const MCClipboard* p_clipboard, MCStringRef& r_keys);
 static void MCPasteboardEvalFullClipboardOrDragKeys(MCExecContext& ctxt, const MCClipboard* p_clipboard, MCStringRef& r_keys);
 static void MCPasteboardEvalIsAmongTheKeysOfTheRawClipboardOrDragData(MCExecContext& ctxt, MCNameRef p_key, const MCClipboard* p_clipboard, bool& r_result);
@@ -436,6 +436,7 @@ bool MCPasteboardListKeysLegacy(MCClipboard *p_clipboard, char_t p_delimiter, MC
     
     // The set of keys for each transfer type is fixed. Get the transfer type
     // and add the appropriate keys.
+    MCClipboard::AutoLock t_lock(p_clipboard);
     bool t_success = true;
     MCTransferType t_clipboard_type = MCPasteboardFindTransferTypeForLegacyClipboard(p_clipboard);
     if (t_clipboard_type == TRANSFER_TYPE_OBJECTS)
@@ -466,6 +467,7 @@ void MCPasteboardEvalIsAmongTheKeysOfLegacy(MCExecContext& ctxt, MCClipboard* p_
     MCTransferType t_type = MCPasteboardTransferTypeFromName(p_key, true);
     
     // Get the type of the data  on the clipboard
+    MCClipboard::AutoLock t_lock(p_clipboard);
     MCTransferType t_clipboard_type = MCPasteboardFindTransferTypeForLegacyClipboard(p_clipboard);
     
     // If either of the types is NULL, then the key isn't present
@@ -501,7 +503,8 @@ void MCPasteboardEvalClipboard(MCExecContext& ctxt, MCNameRef& r_type)
 {
     // We need to ensure that the clipboard contents are consistent while
     // checking for multiple data types
-    if (MCclipboard->Lock())
+    MCClipboard::AutoLock t_lock(MCclipboard);
+    if (t_lock.IsCurrent())
     {
         // Only one data type can be returned by this function. The order of
         // these is fixed and cannot be changed without breaking compatibility.
@@ -510,8 +513,6 @@ void MCPasteboardEvalClipboard(MCExecContext& ctxt, MCNameRef& r_type)
             r_type = MCValueRetain(MCN_empty);
         else
             r_type = MCValueRetain(MCPasteboardTransferTypeToName(t_type, true));
-        
-        MCclipboard->Unlock();
     }
 	else
 	{
@@ -743,7 +744,7 @@ void MCPasteboardEvalFullClipboardOrDragKeys(MCExecContext& ctxt, const MCClipbo
     }
     
     // Lock the clipboard
-    p_clipboard->Lock();
+    MCClipboard::AutoLock t_lock(p_clipboard);
     
     // Check for the auto-converted text types
     bool t_success = true;
@@ -798,9 +799,6 @@ void MCPasteboardEvalFullClipboardOrDragKeys(MCExecContext& ctxt, const MCClipbo
     if (t_success)
         t_success = MCListCopyAsString(*t_list, r_keys);
     
-    // Unlock the clipboard
-    p_clipboard->Unlock();
-    
     // Final check for errors
     if (!t_success)
         ctxt.Throw();
@@ -838,7 +836,7 @@ void MCPasteboardEvalIsAmongTheKeysOfTheFullClipboardOrDragData(MCExecContext& c
         r_result = false;
     
     // Lock the clipboard
-    p_clipboard->Lock();
+    MCClipboard::AutoLock t_lock(p_clipboard);
     
     // Is this transfer type present on the clipboard?
     switch (t_type)
@@ -898,15 +896,18 @@ void MCPasteboardEvalIsAmongTheKeysOfTheFullClipboardOrDragData(MCExecContext& c
             r_result = p_clipboard->HasPrivateData();
             break;
             
+        // OXT-Beyond: this one was missing, so it was never among the keys
+        // although it is one of them
+        case TRANSFER_TYPE_OBJECTS:
+            r_result = p_clipboard->HasLiveCodeObjects();
+            break;
+            
         case TRANSFER_TYPE_NULL:
         case TRANSFER_TYPE_UNICODE_TEXT:    // Legacy only - not supported
         default:
             r_result = false;
             break;
     }
-    
-    // Unlock the clipboard
-    p_clipboard->Unlock();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -962,17 +963,16 @@ void MCPasteboardProcessToClipboard(MCExecContext& ctxt, MCObjectPtr *p_targets,
 		return;
 	}
 
-	bool t_success;
-	t_success = true;
-
 	// Open the clipboard ready for storing data
-    bool t_clipboard_locked = false;
-	if (t_success)
-        t_success = t_clipboard_locked = MCclipboard->Lock();
+	//
+	// OXT-Beyond: what this program had copied before is replaced. It stayed
+	// beside the objects, and other programs could paste that.
+	MCClipboard::AutoLock t_lock(MCclipboard, true);
+	MCclipboard->Clear();
 
 	// Attempt to store the objects onto the clipboard
-	if (t_success)
-        t_success = MCclipboard->AddLiveCodeObjects(*t_pickle);
+	bool t_success;
+	t_success = MCclipboard->AddLiveCodeObjects(*t_pickle);
 
 	// If we've managed to store objects, and we are only copying/cutting one
 	// image object, attempt to copy the image data.
@@ -987,8 +987,8 @@ void MCPasteboardProcessToClipboard(MCExecContext& ctxt, MCObjectPtr *p_targets,
 
 	// Close the clipboard. If this returns false, then it means the
 	// writing was unsuccessful.
-	if (t_clipboard_locked)
-        t_success = MCclipboard->Unlock();
+	if (!t_lock.Unlock())
+		t_success = false;
 
 	// If all is well, delete the original objects.
 	if (t_success)
@@ -1138,12 +1138,10 @@ void MCPasteboardGetClipboardOrDragDataLegacy(MCExecContext& ctxt, MCNameRef p_i
 	else
 		t_clipboard = MCdragboard;
 
-	bool t_success;
-	t_success = true;
-    
     // Lock the clipboard so it doesn't change while we're querying it.
-    bool t_clipboard_locked;
-    t_success = t_clipboard_locked = t_clipboard->Lock();
+    MCClipboard::AutoLock t_lock(t_clipboard);
+	bool t_success;
+	t_success = t_lock.IsCurrent();
 
 	if (t_success)
 	{
@@ -1156,20 +1154,10 @@ void MCPasteboardGetClipboardOrDragDataLegacy(MCExecContext& ctxt, MCNameRef p_i
         
         // Get the requested data from the clipboard
         t_success = MCPasteboardCopyAsTypeForLegacyClipboard(t_clipboard, t_type, r_data);
-        
-        // If the requested data format was not on the clipboard, set the
-        // result to indicate this.
-        if (!t_success)
-		{
-			r_data = MCValueRetain(kMCEmptyData);
-			ctxt . SetTheResultToStaticCString("format not available");
-		}
     }
-	
-    // Unlock the clipboard.
-    if (t_clipboard_locked)
-        t_clipboard->Unlock();
     
+    // If the clipboard could not be had, or the requested data format was not
+    // on it, set the result to indicate this.
 	if (!t_success)
 	{
 		r_data = MCValueRetain(kMCEmptyData);
@@ -1196,12 +1184,10 @@ void MCPasteboardSetClipboardOrDragDataLegacy(MCExecContext& ctxt, MCNameRef p_i
     bool t_success;
     t_success = true;
     
-    // Lock the clipboard so no other changes happen as we modify it.
-    bool t_clipboard_locked;
-    t_success = t_clipboard_locked = t_clipboard->Lock();
-    
-    // Clear the clipboard contents - only one representation can be placed onto
-    // the legacy clipboard.
+    // Lock the clipboard so no other changes happen as we modify it, and clear
+    // its contents - only one representation can be placed onto the legacy
+    // clipboard.
+    MCClipboard::AutoLock t_lock(t_clipboard, true);
     t_clipboard->Clear();
     
     // If we have both a valid transfer type and some data, add it to the
@@ -1341,8 +1327,7 @@ void MCPasteboardSetClipboardOrDragDataLegacy(MCExecContext& ctxt, MCNameRef p_i
 	}
 
     // Unlock the clipboard so the changes are pushed to the OS' clipboard.
-    if (t_clipboard_locked)
-        t_clipboard->Unlock();
+    t_lock.Unlock();
     
     if (!t_success)
         ctxt.Throw();
@@ -1469,7 +1454,7 @@ void MCPasteboardSetRawClipboardOrDragData(MCExecContext& ctxt, MCNameRef p_inde
     if (t_item == NULL)
     {
         t_item = t_raw_clipboard->CreateNewItem();
-        if (!t_raw_clipboard->AddItem(t_item))
+        if (t_item == NULL || !t_raw_clipboard->AddItem(t_item))
         {
             ctxt.LegacyThrow(EE_CLIPBOARD_INSERTFAILED);
             return;
@@ -1520,7 +1505,7 @@ void MCPasteboardGetFullClipboardOrDragData(MCExecContext& ctxt, MCNameRef p_ind
     MCTransferType t_type = MCPasteboardTransferTypeFromName(p_index);
     
     // Lock the clipboard
-    p_clipboard->Lock();
+    MCClipboard::AutoLock t_lock(p_clipboard);
     
     // Try to copy the data from the clipboard, as requested.
     MCAutoValueRef t_data;
@@ -1600,9 +1585,6 @@ void MCPasteboardGetFullClipboardOrDragData(MCExecContext& ctxt, MCNameRef p_ind
             break;
     }
     
-    // Unlock the clipboard
-    p_clipboard->Unlock();
-    
     // Did we manage to get some data?
     if (*t_data == NULL)
         ctxt.LegacyThrow(EE_CLIPBOARD_BADREP);
@@ -1610,10 +1592,10 @@ void MCPasteboardGetFullClipboardOrDragData(MCExecContext& ctxt, MCNameRef p_ind
         r_value = MCValueRetain(*t_data);
 }
 
-void MCPasteboardSetFullClipboardOrDragData(MCExecContext& ctxt, MCNameRef p_index, MCClipboard* p_clipboard, MCValueRef p_value)
+void MCPasteboardSetFullClipboardOrDragData(MCExecContext& ctxt, MCNameRef p_index, MCClipboard* p_clipboard, MCValueRef p_value, bool p_keep_styles)
 {
     // Lock the clipboard
-    p_clipboard->Lock();
+    MCClipboard::AutoLock t_lock(p_clipboard);
     
     // We can't write to the clipboard if it contains external data -- it needs
     // to be cleared first. Do that automatically.
@@ -1632,7 +1614,7 @@ void MCPasteboardSetFullClipboardOrDragData(MCExecContext& ctxt, MCNameRef p_ind
     {
         case TRANSFER_TYPE_TEXT:
             if (ctxt.ConvertToString(p_value, &t_string))
-                t_success = p_clipboard->AddText(*t_string);
+                t_success = p_clipboard->AddText(*t_string, p_keep_styles);
             break;
             
         case TRANSFER_TYPE_HTML_TEXT:
@@ -1720,9 +1702,6 @@ void MCPasteboardSetFullClipboardOrDragData(MCExecContext& ctxt, MCNameRef p_ind
         default:
             break;
     }
-    
-    // Unlock the clipboard
-    p_clipboard->Unlock();
     
     // Did the data get added successfully?
     if (!t_success)
@@ -1843,34 +1822,34 @@ void MCPasteboardSetFullClipboardOrDragTextData(MCExecContext& ctxt, MCClipboard
         return;
     }
     
-    // Lock the clipboard implicitly
-    p_clipboard->Lock();
-    
     // Clear the clipboard. Even if adding one of the items in the array fails,
     // we will guarantee that the old clipboard contents have been removed.
+    //
+    // The changes are confirmed when it is unlocked, at the end.
+    MCClipboard::AutoLock t_lock(p_clipboard, true);
     p_clipboard->Clear();
     
-    // Place each item in the array onto the clipboard
-    if (!MCValueIsEmpty(*t_array))
+    // Place each item in the array onto the clipboard, the text last: others
+    // bring text of their own.
+    //
+    // OXT-Beyond: they stay. When it came last before, as the array's order had
+    // it, the text took away all that was added before it if that had styles.
+    for (bool t_is_text : { false, true })
     {
         uintptr_t t_iterator = 0;
         MCNameRef t_key;
         MCValueRef t_value;
-        while (MCArrayIterate(*t_array, t_iterator, t_key, t_value))
+        while (!ctxt.HasError() && MCArrayIterate(*t_array, t_iterator, t_key, t_value))
         {
             // Attempt to add this item to the clipboard
-            MCPasteboardSetFullClipboardOrDragData(ctxt, t_key, p_clipboard, t_value);
-            if (ctxt.HasError())
-                break;
+            if ((MCPasteboardTransferTypeFromName(t_key) == TRANSFER_TYPE_TEXT) == t_is_text)
+                MCPasteboardSetFullClipboardOrDragData(ctxt, t_key, p_clipboard, t_value, true);
         }
     }
     
     // If an error occurred while writing the clipboard, clear the partial write
     if (ctxt.HasError())
         p_clipboard->Clear();
-    
-    // Unlock the clipboard to confirm the changes
-    p_clipboard->Unlock();
 }
 
 ////////////////////////////////////////////////////////////////////////////////

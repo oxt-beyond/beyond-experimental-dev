@@ -19,6 +19,7 @@ sources, and that the engine is no more tangled than its baseline says.
   python3 -m unittest discover -s tools/ci/tests
 """
 
+import contextlib
 import os
 import subprocess
 import sys
@@ -38,8 +39,10 @@ class TheEngine(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.before = cls.status()
-        cls.map = engine_map.make()
+        with engine_map.alone():
+            before = cls.status()
+            cls.map = engine_map.make()
+            cls.changed = cls.status() != before
 
     @staticmethod
     def status():
@@ -80,7 +83,7 @@ class TheEngine(unittest.TestCase):
         self.assertGreater(len(self.map['globals']['MCscreen']['files']), 50)
 
     def test_it_leaves_the_tree_as_it_was(self):
-        self.assertEqual(self.status(), self.before)
+        self.assertFalse(self.changed)
 
     def test_the_report_names_every_part(self):
         text = engine_map.markdown(self.map)
@@ -166,14 +169,38 @@ class WhereItRuns(unittest.TestCase):
     def test_a_platform_that_fails_leaves_the_tree_as_it_was(self):
         # (gyp writes this file, which is in the repository, for Windows)
         name = os.path.join(engine_map.REPO, 'debug_syms_inputs.txt')
-        with open(name, 'rb') as f:
-            before = f.read()
         platforms = dict(engine_map.PLATFORMS, broken='no-such-platform')
-        with unittest.mock.patch.object(engine_map, 'PLATFORMS', platforms):
-            with self.assertRaisesRegex(RuntimeError, 'failed for broken'):
-                engine_map.compiled(platforms=['windows', 'broken'])
-        with open(name, 'rb') as f:
-            self.assertEqual(f.read(), before)
+        with engine_map.alone():
+            with open(name, 'rb') as f:
+                before = f.read()
+            with unittest.mock.patch.object(engine_map, 'PLATFORMS', platforms):
+                with self.assertRaisesRegex(RuntimeError, 'failed for broken'):
+                    engine_map.compiled(platforms=['windows', 'broken'])
+            with open(name, 'rb') as f:
+                self.assertEqual(f.read(), before)
+
+    @unittest.skipUnless(engine_map.UNIX, 'the map needs Linux or macOS')
+    def test_one_waits_for_the_other(self):
+        # (the tests run several at a time, and two of them run gyp)
+        import fcntl
+        found = []
+
+        def run(command, **_):
+            other = os.open(engine_map.__file__, os.O_RDONLY)
+            try:
+                fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                found.append('it would not have waited')
+            except BlockingIOError:
+                found.append('it waits')
+            finally:
+                os.close(other)
+            return subprocess.CompletedProcess(command, 1, b'')
+
+        with unittest.mock.patch.object(engine_map.subprocess, 'run', run):
+            for held in (contextlib.nullcontext(), engine_map.alone()):
+                with held, self.assertRaisesRegex(RuntimeError, 'failed for windows'):
+                    engine_map.compiled(platforms=['windows'])
+        self.assertEqual(found, ['it waits', 'it waits'])
 
 
 class Ratchet(unittest.TestCase):

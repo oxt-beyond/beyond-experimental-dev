@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #ifndef __MC_PRINTER__
 #define __MC_PRINTER__
 
@@ -101,6 +105,8 @@ public:
 	// If a printer error has occurred, ERROR should be returned.
 	//
 	virtual MCPrinterResult End(MCContext *p_context) = 0;
+
+	// The texts that the three methods below take are UTF-8.
 
 	// Make a an anchor with the given name on the page. The location coords
 	// are in points. If the device does not support anchors, this should be
@@ -276,7 +282,8 @@ public:
 	bool GetJobCollate(void) const;
 	
 	void SetJobName(MCStringRef(p_name));
-	const char *GetJobName(void) const;
+	// The title that was set for the job, or nil if none was.
+	MCStringRef GetJobName(void) const;
 	
 	void SetJobDuplex(MCPrinterDuplexMode p_mode);
 	MCPrinterDuplexMode GetJobDuplex(void) const;
@@ -423,7 +430,7 @@ private:
 	
 	uint32_t m_job_copies;
 	bool m_job_collate;
-	char *m_job_name;
+	MCStringRef m_job_name;
 	MCPrinterDuplexMode m_job_duplex;
 	bool m_job_color;
 	MCPrinterPageRangeCount m_job_range_count;
@@ -520,7 +527,7 @@ inline bool MCPrinter::GetJobCollate(void) const
 	return m_job_collate;
 }
 
-inline const char *MCPrinter::GetJobName(void) const
+inline MCStringRef MCPrinter::GetJobName(void) const
 {
 	return m_job_name;
 }

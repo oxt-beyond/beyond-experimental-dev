@@ -1,0 +1,4 @@
+- Linux: Control-period stops a script while it waits, as on Windows and macOS: in `wait 5 seconds`, in `shell()`, and in a loop with a short `wait` in it. A read from a socket ends, with "interrupted" in `the result`. When `the allowInterrupts` is false, as in a standalone, the script goes on, `the interrupt` is true, and the card gets the key when the script has ended (oxt-beyond/beyond-experimental-dev#27)
+- Linux: `shell()` works in an engine that has more than 1,023 files or connections open. It ended the engine (oxt-beyond/beyond-experimental-dev#27)
+- Server engine: a script that waits (`wait 10 seconds`) no longer keeps a processor busy: on Windows it always did, and on Linux in a service or a cron job, whose input is empty (oxt-beyond/beyond-experimental-dev#27)
+- Sockets on Windows, without windows: a script can have more than 64 connections at once. The others got no messages (oxt-beyond/beyond-experimental-dev#27)

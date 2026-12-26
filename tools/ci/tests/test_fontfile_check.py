@@ -657,7 +657,13 @@ class TheMeasureCache(unittest.TestCase):
     nothing called MCGCacheTableCompact, which counted every bucket it
     passed, empty or not, as one fewer in use: the count wrapped, and the
     next width put in the table looked for ever for a pair to discard. The
-    web IDE hung as it opened, on the first font file it loaded."""
+    web IDE hung as it opened, on the first font file it loaded.
+
+    And a text that has no width, such as a mark above a Thai letter, must
+    keep that: the table took a width of 0 for an empty bucket, and put there
+    the width of the next text whose place it was, under the key of the first.
+    One run in two of the drawing diff (tools/ci/drawing_diff.py) with 0.2.10
+    broke a line of Thai where it should not, or cut its end off."""
 
     # What cachetable.cpp takes from libfoundation, as plain C; its own
     # declarations come from graphics-internal.h, so the test follows them
@@ -711,13 +717,24 @@ int main(void)
 	if (!put(t, 7, 3.25f)) { puts("width lost after emptying a full table"); return 1; }
 	unsigned m = 8;
 	if (MCGCacheTableGet(t, &m, sizeof m) != NULL) { puts("width kept after emptying a full table"); return 1; }
+	// Texts with no width, then as many others as there is room for: many of
+	// these come upon the bucket of one of those
+	MCGCacheTableCompact(t);
+	for (unsigned n = 1; n <= 8000; n++)
+		put(t, n, n <= 500 ? 0 : n);
+	for (unsigned n = 1; n <= 8000; n++)
+	{
+		float *got = (float *) MCGCacheTableGet(t, &n, sizeof n), wanted = n <= 500 ? 0 : n;
+		if (got == NULL) { printf("width %u, %g, not kept beside the others\n", n, wanted); return 1; }
+		if (*got != wanted) { printf("width %u was %g and is another's, %g\n", n, wanted, *got); return 1; }
+	}
 	MCGCacheTableDestroy(t);
 	puts("OK");
 	return 0;
 }
 '''
 
-    def test_emptied_it_takes_new_widths(self):
+    def test_widths_are_what_was_put_there(self):
         import shutil
         import subprocess
         import tempfile
@@ -740,7 +757,7 @@ int main(void)
             with open(os.path.join(work, 'harness.cpp'), 'w') as f:
                 f.write(self.HARNESS)
             exe = os.path.join(work, 'harness.exe' if os.name == 'nt' else 'harness')
-            built = subprocess.run([cxx, '-std=c++11', '-O1', '-w', '-I', work, '-o', exe,
+            built = subprocess.run([cxx, '-std=c++17', '-O1', '-w', '-I', work, '-o', exe,
                                     os.path.join(work, 'cachetable.cpp'), os.path.join(work, 'harness.cpp')],
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             self.assertEqual(built.returncode, 0, built.stdout.decode('utf-8', 'replace'))

@@ -28,6 +28,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 CI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, CI)
@@ -65,7 +66,7 @@ class Console(unittest.TestCase):
             lines.append('DRAWING M %s formattedText two words' % case)
             lines.append('DRAWING PNG %s %s' % (case, base64.b64encode(picture()).decode('ascii')))
         if done:
-            lines.append('DRAWING LOG DONE %d' % cases)
+            lines.append('DRAWING LOG DONE %d 0' % cases)
         if change:
             change(lines)
         collected = drawing_diff_web.Collected()
@@ -81,12 +82,14 @@ class Console(unittest.TestCase):
     def test_a_whole_run_is_a_run_the_comparison_reads(self):
         collected = self.said()
         self.assertTrue(collected.finished())
-        metrics, pictures, info = drawing_diff.read_run(self.folder(collected))
+        metrics, pictures, info, pdfs = drawing_diff.read_run(self.folder(collected))
         self.assertEqual(len(pictures), CASES)
         self.assertEqual(metrics[('case-003', 'formattedWidth')], '103')
         # a value keeps its spaces
         self.assertEqual(metrics[('case-003', 'formattedText')], 'two words')
         self.assertEqual(info[0], 'INFO platform=HTML5 version=9.7.1')
+        # (the page makes the PDFs there, not the engine)
+        self.assertEqual(pdfs, {})
         with open(pictures['case-000'], 'rb') as f:
             self.assertEqual(f.read(), picture())
 
@@ -172,6 +175,41 @@ class Console(unittest.TestCase):
         collected = drawing_diff_web.Collected()
         collected.line('DRAWING LOG ERROR 348,10,2')
         self.assertTrue(collected.finished())
+
+
+class TheCommands(unittest.TestCase):
+    """What "run" and "check" do with the runs of the runtimes. (How two are
+    compared, and how often the old one runs, is in test_drawing_diff.py.)"""
+
+    def main(self, command, *values, **runtimes):
+        """The status, the runs that were made as (runtime, folder), and what was
+        said. A run is the value that one case has in it."""
+        waiting = [({('case-001', 'lines'): value}, {}, [], {}) for value in values]
+        options = [x for name, runtime in runtimes.items() for x in ('--' + name, runtime)]
+        with mock.patch.object(drawing_diff_web, 'run_and_read', side_effect=waiting) as made, \
+                mock.patch.object(drawing_diff_web, 'log') as log, mock.patch.object(drawing_diff, 'log', log), \
+                mock.patch.object(drawing_diff, 'summary'):
+            status = drawing_diff_web.main([command, '--engine', 'IDE', '--out', os.path.join('no', 'out')] + options)
+        self.assertEqual({(c.args[1], os.path.dirname(c.args[2]), c.args[3]) for c in made.call_args_list},
+                         {('IDE', os.path.abspath(os.path.join('no', 'out')), os.path.abspath(os.path.join('no', 'out', 'work')))})
+        return (status, [(c.args[0], os.path.basename(c.args[2])) for c in made.call_args_list],
+                '\n'.join(str(c.args[0]) for c in log.call_args_list))
+
+    def test_run_counts_what_it_made(self):
+        status, made, said = self.main('run', '2', runtime='js')
+        self.assertEqual((status, made), (drawing_diff.SAME, [('js', 'run')]))
+        self.assertIn('0 cases, 1 measurements, in ', said)
+
+    def test_check_runs_the_old_twice_and_the_new_once(self):
+        runs = [('js-old', 'old'), ('js-old', 'old-again'), ('js-new', 'new')]
+        status, made, said = self.main('check', '2', '2', '2', old='js-old', new='js-new')
+        self.assertEqual((status, made), (drawing_diff.SAME, runs))
+        self.assertIn('The old web runtime, js-old:', said)
+        self.assertIn('every pixel of the old web runtime and the new web runtime agree', said)
+        more = [('js-old', 'old-%d' % (n + 1)) for n in range(2, drawing_diff.MOST_RUNS)]
+        status, made, said = self.main('check', '2', '2', '3', *['2'] * len(more), old='js-old', new='js-new')
+        self.assertEqual((status, made), (drawing_diff.DIFFERENT, runs + more))
+        self.assertIn('case-001: lines was 2 and is 3', said)
 
 
 class Files(unittest.TestCase):

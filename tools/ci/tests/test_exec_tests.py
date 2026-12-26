@@ -41,6 +41,7 @@ BASELINE = os.path.join(CI, 'exec-tests-baseline.txt')
 FOR_LINUX, FOR_WINDOWS, FOR_WINDOWS_64 = (
     run_engine_tests.family_baseline(BASELINE, which) for which in ('linux', 'windows', 'windows-x86_64'))
 BASELINES = (BASELINE, FOR_LINUX, FOR_WINDOWS, FOR_WINDOWS_64)
+ON_THE_DESKTOP = run_engine_tests.INTRUSIVE + run_engine_tests.CLIPBOARD
 
 SAMPLE = '''setup " <a> is among the tokens of <b> "
 
@@ -199,7 +200,9 @@ class Workflow(unittest.TestCase):
         (job, step), = steps('build-linux.yml').items()
         self.assertEqual(job, 'build')
         self.assertEqual(step['if'], "matrix.arch == 'x86_64'")
-        self.assertIn(' --bin "linux-$ARCH-bin" ' + self.ARGUMENTS, step['run'])
+        # (on Linux those that need windows have a screen)
+        self.assertIn(' --bin "linux-$ARCH-bin" ' + self.ARGUMENTS.replace(' --baseline', ' --xvfb --baseline'),
+                      step['run'])
 
     def test_both_windows_builds_run_them(self):
         found = steps('build-windows.yml')
@@ -221,8 +224,8 @@ class Workflow(unittest.TestCase):
     def test_the_desktop_ones_are_intrusive(self):
         for ident in ('exec: files/ExecLaunchApplication: TestBlock1', 'exec: files/EvalSetRegistry: TestBlock1',
                       'exec: pasteboard/ExecCopy: TestBlock1'):
-            self.assertTrue(any(re.search(x, ident) for x in run_engine_tests.INTRUSIVE), ident)
-        self.assertFalse(any(re.search(x, 'exec: math/EvalAbsAsReal: TestBlock1') for x in run_engine_tests.INTRUSIVE))
+            self.assertTrue(any(re.search(x, ident) for x in ON_THE_DESKTOP), ident)
+        self.assertFalse(any(re.search(x, 'exec: math/EvalAbsAsReal: TestBlock1') for x in ON_THE_DESKTOP))
 
 
 if __name__ == '__main__':
@@ -248,10 +251,32 @@ class Serial(unittest.TestCase):
         """One that sets the clipboard, or ends every Notepad, would do so
         under the others."""
         tests = run_engine_tests.lcs_tests(os.path.join(REPO, 'tests', 'lcs'), None)
-        entries = [x for x in run_engine_tests.INTRUSIVE if x.startswith('^lcs: ')]
+        entries = [x for x in ON_THE_DESKTOP if x.startswith('^lcs: ')]
         self.assertTrue(entries)
         for entry in entries:
             named = [ident for path, name, ident in tests if re.search(entry, 'lcs: ' + ident)]
             self.assertTrue(named, 'no script test is ' + entry)
             for ident in named:
                 self.assertTrue(ident.startswith(run_engine_tests.SERIAL_FILES), ident)
+
+    def test_the_legacy_tests_that_act_on_the_desktop_do_too(self):
+        """The legacy clipboard tests cut, copy and paste through the one
+        system clipboard. Beside each other, one replaced what another had
+        put there before it pasted: pasteboard/ExecCutObject failed twice on
+        win-x86, and ExecCutText and ExecPaste once each, in one run."""
+        root = os.path.join(REPO, 'engine', 'exec-tests')
+        names = []
+        for folder, dirs, files in os.walk(root):
+            for n in files:
+                if n.endswith('.test'):
+                    path = os.path.relpath(os.path.join(folder, n), root)
+                    names.append(path.replace('\\', '/')[:-len('.test')])
+        self.assertIn('pasteboard/ExecCutObject', names)
+        entries = [x for x in run_engine_tests.INTRUSIVE if x.startswith('^exec: ')]
+        self.assertTrue(entries)
+        for entry in entries:
+            # named as the runner names them: "exec: <path>: <handler>"
+            named = [n for n in names if re.search(entry, 'exec: %s: TestBlock1' % n)]
+            self.assertTrue(named, 'no legacy test is ' + entry)
+            for name in named:
+                self.assertTrue(name.startswith(run_engine_tests.SERIAL_FILES), name)

@@ -422,6 +422,16 @@ class CoreArchive(unittest.TestCase):
                          ROOT + '-linux-arm64.tar.xz')
 
 
+def licence_files():
+    """The licence files at the root of a full package, {rel: (data, mode)}"""
+    return {name: (('the text of %s\n' % name).encode('ascii'), 0o644) for name in package.ALL_LICENCE_FILES}
+
+
+def licences_in(folder):
+    """Their names in the runtime pack of folder, in the pack's order"""
+    return ['%s/Licenses/%s' % (folder, name) for name in sorted(package.ALL_LICENCE_FILES)]
+
+
 def contextlib_quiet():
     import contextlib
     return contextlib.redirect_stderr(io.StringIO())
@@ -490,6 +500,7 @@ class Packs(unittest.TestCase):
         arm = {'Runtime/Linux/arm64/Standalone': (b'arm-engine', 0o755)}
         for files in (win, linux, arm):
             files['.commit'] = ((COMMIT + '\n').encode('ascii'), 0o644)
+            files.update(licence_files())
         self.arm = arm
         self.linux = linux
         for plat in components.SOURCES:
@@ -554,7 +565,8 @@ class Packs(unittest.TestCase):
     def test_a_runtime_pack(self):
         with zipfile.ZipFile(os.path.join(self.out, ROOT + '-runtime-linux-x86-64.zip')) as z:
             names = z.namelist()
-            self.assertEqual(names, ['PACK.txt', 'Linux/x86-64/Externals/revxml.so', 'Linux/x86-64/Standalone'])
+            self.assertEqual(names, ['PACK.txt', 'Linux/x86-64/Externals/revxml.so'] + licences_in('Linux/x86-64') +
+                             ['Linux/x86-64/Standalone'])
             self.assertEqual(z.read('Linux/x86-64/Standalone'), b'lin64-engine')
             pack = z.read('PACK.txt').decode('utf-8').split('\n')
             self.assertEqual(pack, ['format\t1', 'version\t' + VERSION, 'kind\truntime', 'id\tlinux-x86-64',
@@ -562,14 +574,41 @@ class Packs(unittest.TestCase):
             self.assertEqual((z.getinfo('Linux/x86-64/Standalone').external_attr >> 16) & 0o777, 0o755)
             self.assertFalse(any(n.endswith('/') for n in names))
         with zipfile.ZipFile(os.path.join(self.out, ROOT + '-runtime-windows-x86-32.zip')) as z:
-            self.assertEqual(z.namelist(), ['PACK.txt', 'Windows/x86-32/Standalone',
-                                            'Windows/x86-32/Support/Sample Icons/genericapp.ico'])
+            self.assertEqual(z.namelist(), ['PACK.txt'] + licences_in('Windows/x86-32') +
+                             ['Windows/x86-32/Standalone', 'Windows/x86-32/Support/Sample Icons/genericapp.ico'])
             self.assertNotIn('mode\t', z.read('PACK.txt').decode('utf-8'))
         # a hard link's bytes are read
         with zipfile.ZipFile(os.path.join(self.out, ROOT + '-runtime-linux-x86-32.zip')) as z:
             self.assertEqual(z.read('Linux/x86-32/Externals/revxml.so'), b'xml-so')
         with zipfile.ZipFile(os.path.join(self.out, ROOT + '-runtime-web.zip')) as z:
-            self.assertEqual(z.namelist(), ['PACK.txt', 'Emscripten/js/standalone-community-9.js'])
+            self.assertEqual(z.namelist(), ['PACK.txt'] + licences_in('Emscripten/js') +
+                             ['Emscripten/js/standalone-community-9.js'])
+
+    def test_every_runtime_pack_has_the_licence_files(self):
+        # A pack is a download of its own: the GPL and the libraries'
+        # licences ask that their text goes with the engine in it. They are
+        # in the runtime's folder, as an IDE unpacks nothing else
+        for pack_id, _, _, folder in components.RUNTIME_PACKS:
+            with zipfile.ZipFile(os.path.join(self.out, components.runtime_pack_name(VERSION, pack_id))) as z:
+                for name in package.ALL_LICENCE_FILES:
+                    self.assertEqual(z.read('%s/%s/%s' % (folder, components.LICENCE_DIR, name)).decode('ascii'),
+                                     'the text of %s\n' % name, (pack_id, name))
+                self.assertTrue(all(n == 'PACK.txt' or n.startswith(folder + '/') for n in z.namelist()), pack_id)
+
+    def test_a_package_without_a_licence_file_is_refused(self):
+        del self.arm['Open Source Licenses.txt']
+        tar_package(os.path.join(self.artifacts, 'OXT-Beyond-linux-arm64', ROOT + '-linux-arm64.tar.xz'), self.arm)
+        with self.assertRaises(components.ComponentError) as e:
+            components.write_packs(VERSION, self.artifacts, os.path.join(self.tmp, 'x'), groups(), log=lambda *a: None)
+        self.assertIn('has no Open Source Licenses.txt', str(e.exception))
+
+    def test_a_runtime_with_a_licenses_folder_is_refused(self):
+        # nothing of a runtime may be taken for, or lost under, the pack's own
+        self.arm['Runtime/Linux/arm64/licenses/LICENSE'] = (b'x', 0o644)
+        tar_package(os.path.join(self.artifacts, 'OXT-Beyond-linux-arm64', ROOT + '-linux-arm64.tar.xz'), self.arm)
+        with self.assertRaises(components.ComponentError) as e:
+            components.write_packs(VERSION, self.artifacts, os.path.join(self.tmp, 'x'), groups(), log=lambda *a: None)
+        self.assertIn('has a Licenses folder', str(e.exception))
 
     def test_an_extension_pack_holds_an_lce_an_extension(self):
         with zipfile.ZipFile(os.path.join(self.out, ROOT + '-extension-alphaxt.zip')) as z:
@@ -698,11 +737,12 @@ class TarballReads(unittest.TestCase):
         # case alike (libbrowser-cefprocess first); and the runtime's
         # revxml.so, the same bytes as the IDE's own, is a hard link to
         # it, far before the runtime
-        tar_package(path, {'Externals/revxml.so': (b'xml-so', 0o644),
-                           'Runtime/Linux/x86-64/Externals/revxml.so': (b'xml-so', 0o644),
-                           'Runtime/Linux/x86-64/Standalone': (b'engine', 0o755),
-                           'Runtime/Linux/x86-64/Support/revpdfprinter.so': (b'pdf', 0o644),
-                           'Runtime/Linux/x86-64/libbrowser-cefprocess': (b'cef-process', 0o755)})
+        tar_package(path, dict(licence_files(), **{
+            'Externals/revxml.so': (b'xml-so', 0o644),
+            'Runtime/Linux/x86-64/Externals/revxml.so': (b'xml-so', 0o644),
+            'Runtime/Linux/x86-64/Standalone': (b'engine', 0o755),
+            'Runtime/Linux/x86-64/Support/revpdfprinter.so': (b'pdf', 0o644),
+            'Runtime/Linux/x86-64/libbrowser-cefprocess': (b'cef-process', 0o755)}))
         self.pkg = components.Package(path)
         self.log = SeekLog(self.pkg._tar.fileobj)
         self.pkg._tar.fileobj = self.log
@@ -713,9 +753,10 @@ class TarballReads(unittest.TestCase):
 
     def test_the_package_is_as_a_release_s(self):
         names = [ti.name[len(ROOT) + 1:] for ti in self.pkg._tar.getmembers()]
-        self.assertEqual(names, ['Externals/revxml.so', 'Runtime/Linux/x86-64/Externals/revxml.so',
+        self.assertEqual(names, ['ADDITIONAL-TERMS.md', 'Externals/revxml.so', 'LICENSE', 'LICENSE-EXCEPTION.md',
+                                 'Open Source Licenses.txt', 'Runtime/Linux/x86-64/Externals/revxml.so',
                                  'Runtime/Linux/x86-64/libbrowser-cefprocess', 'Runtime/Linux/x86-64/Standalone',
-                                 'Runtime/Linux/x86-64/Support/revpdfprinter.so'])
+                                 'Runtime/Linux/x86-64/Support/revpdfprinter.so', 'THIRD-PARTY-NOTICES.md'])
         self.assertTrue(self.pkg.entries['Runtime/Linux/x86-64/Externals/revxml.so'][1].islnk())
 
     def test_a_runtime_pack_reads_the_package_forward(self):
@@ -724,10 +765,12 @@ class TarballReads(unittest.TestCase):
         self.assertTrue(self.log.to)
         self.assertEqual(self.log.to, sorted(self.log.to))
         with zipfile.ZipFile(out) as z:
-            self.assertEqual(z.namelist(), ['PACK.txt', 'Linux/x86-64/Externals/revxml.so', 'Linux/x86-64/Standalone',
-                                            'Linux/x86-64/Support/revpdfprinter.so',
-                                            'Linux/x86-64/libbrowser-cefprocess'])
-            self.assertEqual([z.read(n) for n in z.namelist()[1:]], [b'xml-so', b'engine', b'pdf', b'cef-process'])
+            self.assertEqual(z.namelist(), ['PACK.txt', 'Linux/x86-64/Externals/revxml.so'] +
+                             licences_in('Linux/x86-64') +
+                             ['Linux/x86-64/Standalone', 'Linux/x86-64/Support/revpdfprinter.so',
+                              'Linux/x86-64/libbrowser-cefprocess'])
+            self.assertEqual([z.read(n) for n in z.namelist()[1:] if '/Licenses/' not in n],
+                             [b'xml-so', b'engine', b'pdf', b'cef-process'])
 
     def test_read_all_keeps_the_order_it_is_given(self):
         e = self.pkg.entries

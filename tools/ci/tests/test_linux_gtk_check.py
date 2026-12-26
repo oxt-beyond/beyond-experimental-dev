@@ -85,6 +85,7 @@ RECTS = {
     'Field': (10, 10, 70, 40), 'Coloured': (80, 10, 140, 40), 'List': (150, 10, 210, 40), 'Combo': (220, 10, 280, 40),
     'Clear': (10, 50, 70, 80), 'Slider true': (80, 50, 160, 76), 'Slider false': (80, 80, 160, 106),
     'Upright true': (170, 50, 196, 130), 'Upright false': (200, 50, 226, 130),
+    'Low': (80, 110, 160, 130), 'Lower': (80, 134, 160, 150), 'Narrow': (240, 50, 256, 130),
     'Menu true': (10, 100, 70, 124), 'Menu false': (10, 130, 70, 154),
 }
 WHITE, GREY, BLACK = (255, 255, 255), (180, 180, 180), (20, 20, 20)
@@ -110,12 +111,16 @@ class Painter:
         if inside is not None:
             self.fill(RECTS[name], inside, 1 + gap)
 
-    def slider(self, name, knob=True):
+    def slider(self, name, knob=True, across=None):
+        """In the middle of the slider, or of the first across points of it."""
         left, top, right, bottom = RECTS[name]
-        x, y = (left + right) // 2, (top + bottom) // 2
-        self.fill((left, y - 2, right, y + 2) if right - left > bottom - top else (x - 2, top, x + 2, bottom), GREY)
+        lies = right - left > bottom - top
+        across = across or (bottom - top if lies else right - left)
+        x, y = ((left + right) // 2, top + across // 2) if lies else (left + across // 2, (top + bottom) // 2)
+        self.fill((left, y - 2, right, y + 2) if lies else (x - 2, top, x + 2, bottom), GREY)
         if knob:
-            self.fill((x - 10, y - 10, x + 10, y + 10), WHITE)
+            half = min(20, across) // 2
+            self.fill((x - half, y - half, x + half, y + half), WHITE)
 
     def menu(self, name, arrow=BLACK):
         left, top, right, bottom = RECTS[name]
@@ -134,6 +139,8 @@ def painted(**faults):
     p.field('Clear', inside=faults.get('clear'))
     for name in ('Slider true', 'Slider false', 'Upright true', 'Upright false'):
         p.slider(name, knob=name != faults.get('no_knob'))
+    for name in ('Low', 'Lower', 'Narrow'):
+        p.slider(name, across=26 if name == faults.get('cut_off') else None)
     p.menu('Menu true')
     p.menu('Menu false', faults.get('disabled_arrow', (150, 150, 150)))
     return p.picture()
@@ -188,6 +195,17 @@ class LookTest(unittest.TestCase):
             self.assertEqual(failed(lgc.look_checks(picture)), [what])
         self.assertEqual(lgc.knob_and_track(painted(), 'Slider false'), (20, 4))
         self.assertEqual(lgc.knob_and_track(painted(), 'Upright false'), (20, 4))
+
+    def test_a_low_slider_whose_knob_is_cut_off(self):
+        for name, what, off in (('Low', 'a low slider has all of its knob', [3, 6]),
+                                ('Lower', 'a lower slider has all of its knob', [3, 10]),
+                                ('Narrow', 'a narrow slider that stands has all of its knob', [3, 10])):
+            self.assertEqual(lgc.off_center(painted(), name), [0, 0])
+            picture = painted(cut_off=name)
+            self.assertEqual(lgc.off_center(picture, name), off)
+            self.assertEqual(failed(lgc.look_checks(picture)), [what])
+        self.assertEqual(lgc.off_center(Painter().picture(), 'Low'), [])
+        self.assertIn('a low slider has all of its knob', failed(lgc.look_checks(Painter().picture())))
 
     def test_the_arrow_of_a_disabled_menu(self):
         what = ["the arrow of a disabled option menu is fainter than an enabled one's"]

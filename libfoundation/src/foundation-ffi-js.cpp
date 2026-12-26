@@ -122,6 +122,16 @@ EM_JS(void, __MCFfiCallJS, (void *p_fn,
 extern "C" ffi_status
 ffi_prep_cif_machdep(ffi_cif *cif)
 {
+	cif->nfixedargs = cif->nargs;
+	return FFI_OK;
+}
+
+extern "C" ffi_status
+ffi_prep_cif_machdep_var(ffi_cif *cif,
+                         unsigned int nfixedargs,
+                         unsigned int ntotalargs)
+{
+	cif->nfixedargs = nfixedargs;
 	return FFI_OK;
 }
 
@@ -152,14 +162,5 @@ ffi_call(ffi_cif *p_cif,
 }
 
 /* A libffi closure needs code made at run time, which WebAssembly cannot
- * do, so making one fails. A handler's function pointer (a callback) is a
+ * do, so there are none. A handler's function pointer (a callback) is a
  * JavaScript function in the function table instead (foundation-handler.cpp). */
-extern "C" ffi_status
-ffi_prep_closure_loc(ffi_closure *p_closure,
-                     ffi_cif *p_cif,
-                     void (*p_fun)(ffi_cif *, void *, void **, void *),
-                     void *p_user_data,
-                     void *p_codeloc)
-{
-	return FFI_BAD_ABI;
-}

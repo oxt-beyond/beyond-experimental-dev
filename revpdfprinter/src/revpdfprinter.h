@@ -77,8 +77,8 @@ private:
 	bool create_surface_from_image(const MCCustomPrinterImage &p_image, cairo_surface_t* &r_surface, bool p_exclude_alpha = true, bool p_premultiply = true);
 	bool create_mask_surface_from_image(const MCCustomPrinterImage &p_image, cairo_surface_t* &r_surface);
 	bool create_cairo_font_from_custom_printer_font(const MCCustomPrinterFont &p_cp_font, cairo_font_face_t* &r_cairo_font);
-	bool set_cairo_pdf_datetime_to_now(cairo_pdf_datetime_t &r_datetime);
-	bool get_filename(const char* p_utf8_path, char *& r_system_path);
+	bool add_tag(const char *p_tag, const class MCPDFTagAttributes &p_attributes);
+	bool set_document_info(const char *p_key, const char *p_value);
 
 private:
 	struct FontCache
@@ -88,34 +88,48 @@ private:
 		cairo_font_face_t *cairo_font;
 	};
 
+	// The groups that have begun and not ended, the innermost first
+	struct GroupState
+	{
+		GroupState *next;
+		cairo_operator_t operation;
+		double opacity;
+	};
+
+	// The names of the anchors that the document has or links to
 	struct DestCache
 	{
 		DestCache *next;
 		char *name;
-		bool is_referenced;
-		bool is_defined;
-		bool is_url;
 	};
 
-	bool get_cached_destination(DestCache *p_head, const char *p_name, DestCache *&r_dest);
-	bool new_cached_destination(DestCache *&x_head, const char *p_name, DestCache *&r_dest);
+	bool get_destination_name(const char *p_name, const char *&r_name);
 	
 	cairo_surface_t *	m_surface;
 	cairo_t *			m_context;
 	cairo_status_t		m_status;
+	// The file's path, in UTF-8
 	char *				m_filename;
 	// True once cairo has created the PDF file, until the document ends
 	bool				m_file_created;
 	
+	// The number of the page being printed, from 1
+	uint32_t			m_page_number;
+
 	FontCache *m_fonts;
+
+	GroupState *m_groups;
 
 	DestCache *m_destinations;
 
-	uint32_t			m_option_count;
-	char **		m_option_keys;
-	char **		m_option_values;
-
+	// The level of the last bookmark (0 when there is none yet), and what cairo calls the last one
+	// of each level down to that
 	uint32_t m_bookmark_depth;
+	int *m_bookmark_ids;
+	uindex_t m_bookmark_id_count;
 };
+
+// Deletes the file at a path in UTF-8. (Each platform's file has its own.)
+void MCPDFPrinterDeleteFile(const char *p_utf8_path);
 
 #endif

@@ -110,6 +110,28 @@ on TestShellWaits
    TestAssert "one that does not is not (" & tTook & ")", it is "a" and tTook < 3000
 end TestShellWaits
 
+-- An engine with more than 1,023 files open ended in the wait for the command: that
+-- had room for so many only.
+on TestShellWithManyFilesOpen
+   local tChild, tEngine, tFolder, tOptions, tOutput
+   TestSkipIfNot "platform", "MacOS,Linux"
+   TestSkipIfNot "shell"
+   TestSkipIf "standalone"
+   put the effective filename of me into tChild
+   set the itemDelimiter to slash
+   put "_shell-with-many-files.livecodescript" into item -1 of tChild
+   set the itemDelimiter to ":"
+   -- (the address is <host>:<engine path>)
+   put item 2 to -1 of the address into tEngine
+   if the environment contains "command line" then put "-ui" into tOptions
+   put the tempName into tFolder
+   create folder tFolder
+   put shell(format("ulimit -n 2048; OXT_MANY_FILES='%s' exec \"%s\" %s \"%s\" 2>&1", \
+         tFolder, tEngine, tOptions, tChild)) into tOutput
+   get shell("rm -rf '" & tFolder & "'")
+   TestAssertIs "what it says", tOutput, "1100 files are open" & LF & "[the output]" & LF
+end TestShellWithManyFilesOpen
+
 on TestShellCommandThatRunsOn
    -- One that the engine ends has no code of its own: -1, always. (Now and then
    -- its result was empty.) The server engine waits for 20 milliseconds only: see

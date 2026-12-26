@@ -827,8 +827,7 @@ jobs:
       # desktop and the web, made on this emulator by OXT-Beyond's own
       # Android engine ("android,engine" "beyond") as the newest release
       # has it and as this build has it, and held as strictly: nothing a
-      # script can measure and no pixel may differ, and the release's
-      # engine must first draw the same way twice. That engine carries its
+      # script can measure and no pixel may differ. That engine carries its
       # own FreeType, HarfBuzz and Skia, so a change to one of them shows
       # here. The release is OXT-Beyond's own (DRAWING_BASE_REPO), whatever
       # repository builds, as for the desktop's drawing diff; its IDE gets

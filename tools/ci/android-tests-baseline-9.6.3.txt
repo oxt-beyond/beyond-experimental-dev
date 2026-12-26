@@ -140,6 +140,7 @@ lcs: core/engine-lcb/async-native: TestManyThreadsSignal  # 9.6.3 has no MCAsync
 lcs: core/engine-lcb/async-native: TestSignalsBecomeOneMessage  # 9.6.3 has no MCAsyncNative* to bind to (the native-thread helpers, #649); the beyond engine passes it
 lcs: core/engine-lcb/async-native: TestWakeFromAnotherThread  # 9.6.3 has no MCAsyncNative* to bind to (the native-thread helpers, #649); the beyond engine passes it
 lcs: core/engine-lcb/async-native: TestWakeOfADeletedObject  # 9.6.3 has no MCAsyncNative* to bind to (the native-thread helpers, #649); the beyond engine passes it
+lcs: core/engine-lcb/callbacks: TestHandlerReturnsAComparison  # 9.6.3 gives C code false for a comparison that a handler returns; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/engine/android-permissions: TestAPermissionInNoGroupExists  # the runtimes asset's Java layer (0.2.8-dp.2's, which a 9.6.3 build uses) finds a permission only in a permission group, and Android 10 and newer list INTERNET in none
 lcs: core/engine/android-permissions: TestAPermissionInNoGroupIsHeld  # the runtimes asset's Java layer (0.2.8-dp.2's, which a 9.6.3 build uses) finds a permission only in a permission group, and Android 10 and newer list INTERNET in none
 lcs: core/engine/android-permissions: TestAskingForAPermissionInNoGroup  # the runtimes asset's Java layer (0.2.8-dp.2's, which a 9.6.3 build uses) finds a permission only in a permission group, and Android 10 and newer list INTERNET in none
@@ -325,6 +326,7 @@ lcs: core/filters/binary-encodings: TestBinaryEncodeEncodings  # 9.6.3's engine 
 lcs: core/filters/filters: TestFiltersConversionWithoutEncoding  # 9.6.3's engine stops the app: a "u" with no encoding in the format of binaryEncode; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/filters/filters: TestFiltersMessageDigestUnknownType
 ? lcs: core/filters/filters: TestFiltersUrldecodeTrailingPercent # 9.6.3's engine reads one byte past the text for a trailing %, so the result changes from run to run (fixed in OXT-Beyond's, #694)
+? lcs: core/graphics/bmp: TestBMPOfOS2  # 9.6.3 crashed in this test in run 51880365706 (the system stopped the app for a write outside of its memory, here or in one of the 18 tests that the app had run before) and passed it in the runs before
 ? lcs: core/graphics/bmp: TestBMPWithARunMissing  # 9.6.3 does not clear the memory of an RLE BMP, so what it held can show in the pixels a delta passes; fixed in #699
 ? lcs: core/graphics/damaged-images: TestBMPOf12BitsAPixelIsBlackPastItsRow  # 9.6.3 reads the pixels past the end of its row from memory; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/damaged-images: TestBMPOf15BitFieldsIsNotTaken  # 9.6.3 crashes on this picture; fixed in OXT-Beyond's engine (December 2026)

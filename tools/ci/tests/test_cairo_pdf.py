@@ -19,51 +19,47 @@
 (revpdfprinter): the PDFs it makes must not change, and a damaged font
 or JPEG must not make it read or write outside its memory.
 
-cairo here is 1.15.2 with LiveCode's additions and OXT-Beyond's changes
-(thirdparty/libcairo/ORIGIN). It reads two things a stack can bring:
+cairo here is the release that thirdparty/libcairo/ORIGIN names, with
+OXT-Beyond's changes (oxt-beyond.patch, beside it). It reads two things a
+stack can bring:
 
-- a JPEG, whose header it reads to say what the PDF's image is, on every
-  platform;
-- a font, on Windows and macOS, where it copies the font's own tables
-  into the PDF (the TrueType, CFF and Type 1 "subsetters"). On Linux and
-  Android it cannot reach a font's tables, so it draws each glyph's
-  outline into the PDF instead and reads nothing of the font itself.
+- a JPEG, whose header it reads to say what the PDF's image is;
+- a font, whose tables or Type 1 data it copies into the PDF, but for the
+  glyphs that the document does not use (the TrueType, CFF and Type 1
+  "subsetters").
 
-thirdparty/cairo_pdf.c makes a PDF as revpdfprinter does. It is built
-here twice with the sources the build compiles, FreeType and zlib from
-thirdparty/ too:
-
-- "as built": the settings of the Linux and Android builds;
-- "with tables": with cairo's FreeType backend allowed to hand over a
-  font's tables and Type 1 data, which sends fonts through the same
-  subsetters that Windows and macOS send them through, and with the
-  compiler's address checks in all of it.
+thirdparty/cairo_pdf.c makes a PDF as revpdfprinter does on Linux and
+Android, which is where FreeType reads the fonts. It is built here twice
+with the sources and the settings of the build, FreeType and zlib from
+thirdparty/ too: once "as built", and once "with checks", the compiler's of
+addresses in all of it and of undefined behaviour in cairo.
 
 Compiled.test_the_pdfs_are_the_same holds every PDF of both to
 thirdparty/cairo.expected: SHA-256 of the PDFs of every font file of the
-repository and of the two fonts of thirdparty/fonts/, written from the
-cairo of main before OXT-Beyond's changes by
+repository and of the three fonts of thirdparty/fonts/, made with the
+release as it is, without OXT-Beyond's changes, by
 
-  python3 tools/ci/tests/test_cairo_pdf.py --pin <thirdparty>
+  python3 tools/ci/tests/test_cairo_pdf.py --pin
 
-(<thirdparty>: that thirdparty/ folder, from git archive). Where that
-cairo did not finish (it wrote past an array for a TrueType font whose
-glyphs are all used, and read past one for a Type 1 font), the entry is
-"fails", and the PDF is held to thirdparty/cairo.fixed instead, written
-from this cairo by
+(which takes oxt-beyond.patch back in a copy). So no change of ours changes
+the PDF of a sound font. A PDF is held without its cross-reference table,
+and without the page's number that the release writes in a comment
+(OXT-Beyond's does not), which moves what comes after it. Those PDFs are of
+version 1.4, and the other tests' of 1.5, as revpdfprinter's: the release
+packs its objects away from 1.5 on, OXT-Beyond's only from 1.6 on.
 
-  python3 tools/ci/tests/test_cairo_pdf.py --pin-fixed
-
-Damaged holds the changes one by one: for each, a file that made the
-cairo of before read or write outside its memory (seen with the address
-checks, with --pin's folder), which must now end cleanly. Linux with a C
-compiler; skipped elsewhere. The checks of the sources run everywhere.
+Damaged holds the changes one by one: for each, a file that made a cairo
+without it read or write outside its memory, take forever, or give up the
+whole document for a font that it could have drawn in another way. The
+file must now end cleanly, with a whole PDF. Linux with a C compiler;
+skipped elsewhere. The checks of the sources run everywhere.
 """
 
 import ast
 import concurrent.futures
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -72,6 +68,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -84,17 +81,16 @@ THIRDPARTY = libraries.THIRDPARTY
 CAIRO = os.path.join(THIRDPARTY, 'libcairo')
 FONTS = os.path.join(FIXTURES, 'fonts')
 sys.path.insert(0, FONTS)
+sys.path.insert(0, os.path.dirname(HERE))
 
 import make_fonts  # noqa: E402
+import pdf_page  # noqa: E402
+
 TINY_CFF = os.path.join(FONTS, 'oxt-tiny-cff.otf.fixture')
+TINY_CID = os.path.join(FONTS, 'oxt-tiny-cid.otf.fixture')
 TINY_TYPE1 = os.path.join(FONTS, 'oxt-tiny.pfb.fixture')
 TINY_JPEG = os.path.join(REPO, 'tests', 'lcs-input-files', 'tiny.jpg')
 ARIMO = os.path.join(REPO, 'engine', 'rsrc', 'emscripten-desktop-fonts', 'Arimo-Regular.ttf')
-
-# The files with OXT-Beyond's changes, each marked "OXT-Beyond" where it
-# was changed and named in ORIGIN
-CHANGED = ('cairo-cff-subset.c', 'cairo-image-info.c', 'cairo-pdf-surface.c',
-           'cairo-truetype-subset.c', 'cairo-type1-subset.c')
 
 # Text for the PDFs: Latin with and without accents, other scripts, and
 # characters few fonts have (each font shows what it has of them, and its
@@ -114,40 +110,37 @@ SEEDS = ('2', '3')
 # Type 1 charstring operators, for the damaged fonts made here
 T1_CALLSUBR, T1_RETURN, T1_ESCAPE = b'\x0a', b'\x0b', b'\x0c'
 T1_CALLOTHERSUBR, T1_POP = T1_ESCAPE + b'\x10', T1_ESCAPE + b'\x11'
+# and Type 2's, for the CFF ones
+T2_CALLSUBR, T2_RETURN, T2_ENDCHAR, T2_CALLGSUBR = b'\x0a', b'\x0b', b'\x0e', b'\x1d'
 
 CAN_BUILD = libraries.CAN_COMPILE
 WHY_NOT = libraries.WHY_NOT
 
 
-def cairo_target(thirdparty):
+def cairo_target():
     """The settings of libcairo.gyp for a build of the library itself."""
-    data = ast.literal_eval(libraries.read(os.path.join(thirdparty, 'libcairo', 'libcairo.gyp')))
+    data = ast.literal_eval(libraries.read(os.path.join(CAIRO, 'libcairo.gyp')))
     return data['targets'][0]['conditions'][0][1]
 
 
-def cairo_sources(thirdparty):
-    """The .c files the Android build compiles (the Linux build's too),
-    by the rules of libcairo.gyp."""
-    target = cairo_target(thirdparty)
-    rules = list(target['sources/'])
+def cairo_sources(system):
+    """The .c files that the build for a system compiles, by libcairo.gyp."""
+    target = cairo_target()
+    sources = list(target['sources'])
     for condition, settings in target['conditions']:
-        if condition in ('OS == "android"', 'OS != "mac" or target_arch == "arm64"'):
-            rules += settings['sources/']
-    sources = []
-    for source in target['sources']:
-        if not source.endswith('.c') or source in target['sources!']:
-            continue
-        kept = True
-        for action, pattern in rules:
-            if re.search(pattern, source):
-                kept = action == 'include'
-        if kept:
-            sources.append(source)
-    return sources
+        if '"%s"' % system in condition:
+            sources += settings.get('sources', [])
+    return [source for source in sources if source.endswith('.c')]
 
 
 def zlib_sources(thirdparty):
     return sorted(set(re.findall(r"'(src/[a-z0-9_]+\.c)'", libraries.read(os.path.join(thirdparty, 'libz', 'libz.gyp')))))
+
+
+# What Clang since version 16 (Android's too) and GCC since 14 refuse to
+# compile, where older ones only warn
+REFUSED = ['-Werror=' + what for what in ('int-conversion', 'incompatible-pointer-types',
+                                          'implicit-function-declaration', 'implicit-int')]
 
 
 def archive_of(objdir, root, sources, flags):
@@ -157,8 +150,10 @@ def archive_of(objdir, root, sources, flags):
     def one(numbered):
         number, source = numbered
         obj = os.path.join(objdir, '%03d.o' % number)
-        subprocess.run([libraries.compiler(), '-c', '-O1', '-w'] + flags + [os.path.join(root, source), '-o', obj],
-                       check=True)
+        done = subprocess.run([libraries.compiler(), '-c', '-O1'] + REFUSED + flags
+                              + [os.path.join(root, source), '-o', obj], stderr=subprocess.PIPE)
+        if done.returncode != 0:
+            raise AssertionError('%s does not compile:\n%s' % (source, done.stderr.decode(errors='replace')))
         return obj
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as pool:
@@ -168,32 +163,35 @@ def archive_of(objdir, root, sources, flags):
     return archive
 
 
-def build_cairo(work, thirdparty, tables=False):
-    """cairo_pdf, built with the cairo, FreeType and zlib of a thirdparty/
-    folder. tables: "with tables", else "as built" (see the top)."""
-    name = 'cairo-tables' if tables else 'cairo-built'
-    checks = ['-g', '-fsanitize=address', '-fno-omit-frame-pointer'] if tables else []
-    freetype_root = os.path.join(thirdparty, 'libfreetype')
-    zlib_root = os.path.join(thirdparty, 'libz')
-    cairo_root = os.path.join(thirdparty, 'libcairo')
+def build_cairo(work, cairo_root=CAIRO, checks=False):
+    """cairo_pdf, built with a cairo's sources and thirdparty/'s FreeType
+    and zlib. checks: "with checks", else "as built" (see the top)."""
+    name = 'cairo-checks' if checks else 'cairo-built'
+    addresses = ['-g', '-fsanitize=address', '-fno-omit-frame-pointer'] if checks else []
+    # (undefined behaviour ends the program too)
+    flags = addresses + (['-fsanitize=undefined', '-fno-sanitize-recover=undefined'] if checks else [])
+    freetype_root = os.path.join(THIRDPARTY, 'libfreetype')
+    zlib_root = os.path.join(THIRDPARTY, 'libz')
     zlib_include = ['-I' + os.path.join(zlib_root, 'include'), '-I' + os.path.join(zlib_root, 'src')]
     freetype_include = ['-I' + os.path.join(freetype_root, 'include')]
-    zlib = archive_of(os.path.join(work, name, 'z'), zlib_root, zlib_sources(thirdparty), checks + zlib_include)
+    zlib = archive_of(os.path.join(work, name, 'z'), zlib_root, zlib_sources(THIRDPARTY), addresses + zlib_include)
     freetype = archive_of(os.path.join(work, name, 'freetype'), freetype_root,
                           libraries.gyp_c_sources(os.path.join(freetype_root, 'libfreetype.gyp')),
-                          checks + ['-DFT2_BUILD_LIBRARY', '-I' + os.path.join(freetype_root, 'src')]
+                          addresses + ['-DFT2_BUILD_LIBRARY', '-I' + os.path.join(freetype_root, 'src')]
                           + freetype_include + zlib_include)
-    # (the Android build's defines; the Linux build's differ in asking
-    # fontconfig for fonts, which nothing here does)
-    defines = ['-DTARGET_SUBPLATFORM_ANDROID', '-DNDEBUG']
-    if tables:
-        defines += ['-DHAVE_FT_LOAD_SFNT_TABLE=1', '-DHAVE_FT_GET_X11_FONT_FORMAT=1']
-    includes = ['-I' + os.path.join(cairo_root, 'src')] + freetype_include + zlib_include
-    cairo = archive_of(os.path.join(work, name, 'cairo'), cairo_root, cairo_sources(thirdparty),
-                       checks + defines + includes)
+    target = cairo_target()
+    defines = ['-D' + define for define in target['defines']] + ['-DNDEBUG']
+    includes = ['-I' + os.path.join(cairo_root, folder) for folder in target['include_dirs']]
+    includes += freetype_include + zlib_include
+    # (pixman, which scales pictures, shifts numbers below zero to the left. C
+    # leaves open what that gives, and each compiler that builds it says what)
+    archives = [archive_of(os.path.join(work, name, folder), cairo_root,
+                           [source for source in cairo_sources('linux') if source.startswith(folder + '/')],
+                           flags + more + defines + includes)
+                for folder, more in (('src', []), ('pixman', ['-fno-sanitize=shift-base'] if checks else []))]
     program = os.path.join(work, name, 'cairo_pdf')
-    subprocess.run([libraries.compiler(), '-O1', '-w'] + checks + defines + includes
-                   + [os.path.join(FIXTURES, 'cairo_pdf.c'), cairo, freetype, zlib, '-lm', '-o', program], check=True)
+    subprocess.run([libraries.compiler(), '-O1', '-w'] + flags + defines + includes
+                   + [os.path.join(FIXTURES, 'cairo_pdf.c')] + archives + [freetype, zlib, '-lm', '-o', program], check=True)
     return program
 
 
@@ -207,37 +205,50 @@ def write_texts(work):
     return paths
 
 
-def make_pdf(program, font, text, image='-', seed='2', glyphs=None, timeout=120):
-    """(exit status, the PDF, what the program wrote to stderr)"""
+def make_pdf(program, font, text, image='-', seed='2', glyphs=None, timeout=120, options=()):
+    """(exit status, the PDF, what the program wrote to stderr); options:
+    cairo_pdf.c's."""
     env = dict(os.environ, ASAN_OPTIONS='detect_leaks=0:allocator_may_return_null=1')
-    result = subprocess.run([program, font, text, image, seed] + ([glyphs] if glyphs else []),
+    result = subprocess.run([program] + list(options) + [font, text, image, seed] + ([glyphs] if glyphs else []),
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, timeout=timeout)
     return result.returncode, result.stdout, result.stderr.decode('utf-8', 'replace')
 
 
-def what_failed(stderr):
-    lines = [line for line in stderr.split('\n') if line.startswith('SUMMARY: ')]
-    return lines[0] if lines else stderr.strip().split('\n')[-1]
+def what_failed(status, stderr):
+    """None, if the program ended cleanly and cairo made the whole PDF, or
+    FreeType did not take the font (there is no PDF then); else what went
+    wrong, in a line."""
+    lines = stderr.strip().split('\n')
+    if status == 0 and lines[-1] in ('status 0 no error has occurred', ''):
+        return None
+    found = [line for line in lines if line.startswith('SUMMARY: ') or ': runtime error: ' in line]
+    return (found or lines)[0] or 'exit status %d' % status
 
 
 def pinned_fonts():
     """(name in the answers, path) of every font whose PDFs are held."""
     fonts = [(font, os.path.join(REPO, font)) for font in libraries.font_files()]
-    fonts += [(os.path.basename(path), path) for path in (TINY_CFF, TINY_TYPE1)]
+    fonts += [(os.path.basename(path), path) for path in (TINY_CFF, TINY_CID, TINY_TYPE1)]
     return sorted(fonts)
 
 
+def held_part(pdf):
+    """What cairo.expected holds of a PDF (see the top)."""
+    return re.sub(rb'(<< /Type /Page) % \d+\n', rb'\1\n', pdf[:pdf.rindex(b'\nxref\n')])
+
+
 def pdf_digests(program, work):
-    """{font: {seed: SHA-256 of the PDF, or 'fails'}}; a seed's text and
-    image are fixed by the seed."""
+    """{font: {seed: SHA-256 of the PDF's held part, or 'fails'}}; a seed's
+    text and image are fixed by the seed."""
     texts = write_texts(work)
     jobs = [(name, path, seed) for name, path in pinned_fonts() for seed in SEEDS]
 
     def one(job):
         name, path, seed = job
         odd = int(seed) & 1
-        status, pdf, _ = make_pdf(program, path, texts[odd], TINY_JPEG if odd else '-', seed)
-        return name, seed, hashlib.sha256(pdf).hexdigest() if status == 0 and pdf.startswith(b'%PDF') else 'fails'
+        status, pdf, stderr = make_pdf(program, path, texts[odd], TINY_JPEG if odd else '-', seed, options=['-4'])
+        whole = what_failed(status, stderr) is None and pdf.startswith(b'%PDF')
+        return name, seed, hashlib.sha256(held_part(pdf)).hexdigest() if whole else 'fails'
 
     digests = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as pool:
@@ -246,38 +257,35 @@ def pdf_digests(program, work):
     return digests
 
 
-def all_digests(work, thirdparty):
-    return {'as built': pdf_digests(build_cairo(work, thirdparty), work),
-            'with tables': pdf_digests(build_cairo(work, thirdparty, tables=True), work)}
-
-
-def fixed_only(expected, actual):
-    """What this cairo makes where the cairo of before failed."""
-    fixed = {}
-    for build in sorted(expected):
-        for font in sorted(expected[build]):
-            for seed in sorted(expected[build][font]):
-                if expected[build][font][seed] == 'fails':
-                    fixed.setdefault(build, {}).setdefault(font, {})[seed] = actual[build][font][seed]
-    return fixed
-
-
-def pin(thirdparty):
+def pin():
+    """Writes cairo.expected with the release: our cairo, with our changes
+    taken back."""
     work = tempfile.mkdtemp()
     try:
-        libraries.write_json(os.path.join(FIXTURES, 'cairo.expected'), all_digests(work, thirdparty))
+        release = os.path.join(work, 'release')
+        shutil.copytree(CAIRO, release)
+        with open(os.path.join(release, 'oxt-beyond.patch'), 'rb') as f:
+            subprocess.run(['patch', '-R', '-p0', '-s'], stdin=f, cwd=release, check=True)
+        libraries.write_json(os.path.join(FIXTURES, 'cairo.expected'), pdf_digests(build_cairo(work, release), work))
     finally:
         shutil.rmtree(work)
 
 
-def pin_fixed():
-    work = tempfile.mkdtemp()
-    try:
-        expected = json.loads(libraries.read(os.path.join(FIXTURES, 'cairo.expected')))
-        libraries.write_json(os.path.join(FIXTURES, 'cairo.fixed'),
-                             fixed_only(expected, all_digests(work, THIRDPARTY)))
-    finally:
-        shutil.rmtree(work)
+def pdf_objects(pdf):
+    """{number: bytes} of the objects of a PDF of cairo's."""
+    return {int(m.group(1)): m.group(2) for m in re.finditer(rb'^(\d+) 0 obj\n(.*?)\nendobj$', pdf, re.S | re.M)}
+
+
+def pdf_streams(pdf):
+    """The data of the streams of a PDF of cairo's that are packed, unpacked."""
+    return [zlib.decompress(m.group(1)) for m in re.finditer(rb'/FlateDecode\n(?:(?!endobj).)*?>>\nstream\n(.*?)\nendstream',
+                                                             pdf, re.S)]
+
+
+def pdf_pages(objects):
+    """The numbers of the pages' objects, in order."""
+    kids = [data for data in objects.values() if b'/Type /Pages' in data][0]
+    return [int(n) for n in re.findall(rb'(\d+) 0 R', re.search(rb'/Kids \[(.*?)\]', kids, re.S).group(1))]
 
 
 def sfnt_tables(data):
@@ -303,74 +311,62 @@ def jpeg_frame(data):
 class Sources(unittest.TestCase):
     """What can be read without compiling."""
 
-    def test_every_changed_file_says_so_and_origin_names_it(self):
+    def test_changes_are_marked_and_in_the_patch(self):
+        """Every file of the library that OXT-Beyond changed says so where it
+        does, the patch holds those files and no others, and what the patch
+        adds is in them: the next update finds every change."""
+        marked = set()
+        for top, _, names in os.walk(CAIRO):
+            for name in names:
+                path = os.path.join(top, name)
+                if top != CAIRO and 'OXT-Beyond' in libraries.read_bytes_as_text(path):
+                    marked.add(os.path.relpath(path, CAIRO).replace(os.sep, '/'))
+        # (these are ours: the build of a release makes its own)
+        marked -= {'src/config.h', 'include/cairo-features.h', 'pixman/pixman-config.h'}
+        patch = libraries.read(os.path.join(CAIRO, 'oxt-beyond.patch'))
+        self.assertEqual(marked, set(re.findall(r'^\+\+\+ (\S+)', patch, re.M)))
+        added = {}
+        for line in patch.split('\n'):
+            if line.startswith('+++ '):
+                name = line.split()[1]
+                lines = libraries.read(os.path.join(CAIRO, name)).split('\n')
+            elif line.startswith('+') and line[1:].strip():
+                self.assertIn(line[1:], lines, name)
+                added[name] = added.get(name, 0) + 1
+        self.assertEqual(set(added), marked)
+
+    def test_origin_says_which_cairo_and_which_pixman_this_is(self):
         origin = libraries.read(os.path.join(CAIRO, 'ORIGIN'))
-        for name in CHANGED:
-            source = libraries.read_bytes_as_text(os.path.join(CAIRO, 'src', name))
-            self.assertTrue('OXT-Beyond' in source, name)
-            self.assertTrue('src/' + name in origin, name)
+        for name, header, macro in (('cairo', 'include/cairo-version.h', 'CAIRO_VERSION'),
+                                    ('pixman', 'pixman/pixman-version.h', 'PIXMAN_VERSION')):
+            text = libraries.read(os.path.join(CAIRO, header))
+            numbers = [re.search(r'#define %s_%s (\d+)' % (macro, part), text).group(1)
+                       for part in ('MAJOR', 'MINOR', 'MICRO')]
+            self.assertTrue('%s %s' % (name, '.'.join(numbers)) in origin, name)
 
-    def test_no_other_file_is_marked(self):
-        marked = []
-        for name in sorted(os.listdir(os.path.join(CAIRO, 'src'))):
-            path = os.path.join(CAIRO, 'src', name)
-            if os.path.isfile(path) and 'OXT-Beyond' in libraries.read_bytes_as_text(path):
-                marked.append(name)
-        self.assertEqual(sorted(CHANGED), marked)
-
-    def test_origin_says_which_cairo_this_is(self):
-        origin = libraries.read(os.path.join(CAIRO, 'ORIGIN'))
-        version = libraries.read(os.path.join(CAIRO, 'cairo-version.h'))
-        numbers = [re.search(r'#define CAIRO_VERSION_%s (\d+)' % part, version).group(1)
-                   for part in ('MAJOR', 'MINOR', 'MICRO')]
-        self.assertTrue('cairo ' + '.'.join(numbers) in origin)
-
-    def test_the_build_still_cannot_reach_font_tables_through_freetype(self):
-        # "as built" stands for the Linux and Android builds only while
-        # nothing defines these for them; a build that does must have the
-        # subsetters' tests run for it as "with tables" is
-        for top, dirs, files in os.walk(REPO):
-            dirs[:] = [d for d in dirs if d not in ('.git', 'tools', 'libcairo', 'node_modules')]
-            for name in files:
-                if name.endswith(('.gyp', '.gypi')):
-                    text = libraries.read_bytes_as_text(os.path.join(top, name))
-                    self.assertFalse('HAVE_FT_LOAD_SFNT_TABLE' in text, name)
-                    self.assertFalse('HAVE_FT_GET_X11_FONT_FORMAT' in text, name)
-
-    def test_the_sources_are_the_builds(self):
-        sources = cairo_sources(THIRDPARTY)
-        self.assertTrue('src/cairo-ft-font.c' in sources)
-        self.assertTrue('src/cairo-pdf-surface.c' in sources)
-        self.assertTrue('src/cairo-pdf-ext.c' in sources)
-        self.assertFalse('src/cairo-png.c' in sources)
-        self.assertFalse('src/cairo-win32-font.c' in sources)
-        self.assertFalse('src/pixman-region.c' in sources)
-        self.assertFalse('src/pixman-sse2.c' in sources)
-        for source in sources:
-            self.assertTrue(os.path.isfile(os.path.join(CAIRO, source)), source)
+    def test_every_source_is_built_somewhere(self):
+        built = set()
+        for system in ('linux', 'android', 'mac', 'win'):
+            sources = cairo_sources(system)
+            self.assertEqual(sorted(set(sources)), sorted(sources), system)
+            built.update(sources)
+        there = set()
+        for folder in ('src', 'src/win32', 'pixman'):
+            there.update(folder + '/' + name for name in os.listdir(os.path.join(CAIRO, folder)) if name.endswith('.c'))
+        # (pixman-region.c is a part of three of the others)
+        self.assertEqual(there - {'pixman/pixman-region.c'}, built)
+        self.assertEqual(cairo_sources('linux'), cairo_sources('android'))
 
     def test_the_answers_are_whole(self):
         expected = json.loads(libraries.read(os.path.join(FIXTURES, 'cairo.expected')))
-        fixed = json.loads(libraries.read(os.path.join(FIXTURES, 'cairo.fixed')))
-        self.assertEqual(['as built', 'with tables'], sorted(expected))
-        names = [name for name, _ in pinned_fonts()]
-        for build in expected:
-            self.assertEqual(names, sorted(expected[build]), build)
-            for font in expected[build]:
-                self.assertEqual(sorted(SEEDS), sorted(expected[build][font]), font)
-        # the Linux and Android builds made every one of these PDFs before
-        self.assertFalse('as built' in fixed)
-        # cairo.fixed holds an answer for each PDF the cairo of before
-        # did not make, and for no other
-        failed = [(b, f, s) for b in expected for f in expected[b] for s in expected[b][f]
-                  if expected[b][f][s] == 'fails']
-        held = [(b, f, s) for b in fixed for f in fixed[b] for s in fixed[b][f]]
-        self.assertEqual(sorted(failed), sorted(held))
-        for build, font, seed in held:
-            self.assertTrue(re.fullmatch('[0-9a-f]{64}', fixed[build][font][seed]), (build, font, seed))
+        self.assertEqual([name for name, _ in pinned_fonts()], sorted(expected))
+        for font in expected:
+            self.assertEqual(sorted(SEEDS), sorted(expected[font]), font)
+            for seed in SEEDS:
+                self.assertTrue(re.fullmatch('[0-9a-f]{64}', expected[font][seed]), (font, seed))
 
     def test_the_tiny_fonts_are_there(self):
-        for path, start in ((TINY_CFF, b'OTTO'), (TINY_TYPE1, b'\x80\x01')):
+        for path, start in ((TINY_CFF, b'OTTO'), (TINY_CID, b'OTTO'), (TINY_TYPE1, b'\x80\x01')):
             with open(path, 'rb') as f:
                 self.assertEqual(start, f.read(len(start)), path)
         for font in libraries.font_files():
@@ -384,75 +380,191 @@ class Compiled(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.work = tempfile.mkdtemp(prefix='oxt-cairo-test-')
-        cls.built = build_cairo(cls.work, THIRDPARTY)
-        cls.tables = build_cairo(cls.work, THIRDPARTY, tables=True)
+        cls.built = build_cairo(cls.work)
+        cls.checked = build_cairo(cls.work, checks=True)
         cls.texts = write_texts(cls.work)
 
     @classmethod
     def tearDownClass(cls):
         shutil.rmtree(cls.work, ignore_errors=True)
 
-    def damaged(self, name, data):
-        path = os.path.join(self.work, name)
-        with open(path, 'wb') as f:
-            f.write(data)
-        return path
-
-    def assertClean(self, program, font, image='-', seed='3', glyphs=None, text=1):
-        status, pdf, stderr = make_pdf(program, font, self.texts[text], image, seed, glyphs)
-        self.assertTrue(status == 0, '%s: %s' % (os.path.basename(font), what_failed(stderr)))
-        return pdf
+    def pdf(self, font, image='-', seed='3', text=1, options=()):
+        """The PDF, which both programs must make alike. text: one of the two, or
+        a file."""
+        pdfs = []
+        for program in (self.built, self.checked):
+            status, pdf, stderr = make_pdf(program, font, self.texts[text] if isinstance(text, int) else text, image,
+                                           seed, options=options)
+            self.assertEqual(None, what_failed(status, stderr), os.path.basename(font))
+            pdfs.append(pdf)
+        self.assertTrue(pdfs[0] == pdfs[1])
+        return pdfs[0]
 
     def test_the_pdfs_are_the_same(self):
         expected = json.loads(libraries.read(os.path.join(FIXTURES, 'cairo.expected')))
-        fixed = json.loads(libraries.read(os.path.join(FIXTURES, 'cairo.fixed')))
-        for build, program in (('as built', self.built), ('with tables', self.tables)):
+        for program in (self.built, self.checked):
             actual = pdf_digests(program, self.work)
-            wrong = []
-            for font in sorted(actual):
-                for seed in sorted(actual[font]):
-                    held = expected[build][font][seed]
-                    if held == 'fails':
-                        held = fixed[build][font][seed]
-                    if actual[font][seed] != held:
-                        wrong.append('%s (seed %s)' % (font, seed))
-            self.assertEqual([], wrong, build)
+            wrong = ['%s (seed %s)' % (font, seed) for font in sorted(actual) for seed in sorted(actual[font])
+                     if actual[font][seed] != expected[font][seed]]
+            self.assertEqual([], wrong, program)
 
-    def test_the_tiny_fonts_go_through_the_subsetters(self):
+    def test_a_font_goes_into_the_pdf_as_what_it_is(self):
         # (or the tests of damage below would test nothing)
-        for font, built_as, tables_as in ((TINY_CFF, b'/FontFile3', b'/FontFile3'),
-                                          (TINY_TYPE1, b'/FontFile3', b'/FontFile '),
-                                          (ARIMO, b'/FontFile3', b'/FontFile2')):
-            self.assertTrue(built_as in self.assertClean(self.built, font, text=0), font)
-            self.assertTrue(tables_as in self.assertClean(self.tables, font, text=0), font)
-        # a font copied into the PDF is smaller there than its outlines
-        self.assertTrue(len(self.assertClean(self.tables, TINY_CFF, text=0))
-                        != len(self.assertClean(self.built, TINY_CFF, text=0)))
+        for font, kinds in ((TINY_CFF, (b'/FontFile3', b'/Subtype /Type1C')),
+                            (TINY_CID, (b'/FontFile3', b'/Subtype /CIDFontType0C')),
+                            (TINY_TYPE1, (b'/FontFile ', b'/Subtype /Type1\n')),
+                            (ARIMO, (b'/FontFile2', b'/Subtype /TrueType'))):
+            pdf = self.pdf(font, text=0, seed='2')
+            for kind in kinds:
+                self.assertTrue(kind in pdf, (os.path.basename(font), kind))
 
     def test_a_jpeg_goes_into_the_pdf_as_it_is(self):
         with open(TINY_JPEG, 'rb') as f:
             jpeg = f.read()
-        pdf = self.assertClean(self.built, ARIMO, TINY_JPEG)
+        pdf = self.pdf(ARIMO, TINY_JPEG)
         self.assertTrue(b'/Filter /DCTDecode' in pdf)
         self.assertTrue(jpeg in pdf)
         # tiny.jpg has no Adobe segment, so nothing inverts it
         self.assertFalse(b'/Decode [ 1 0 1 0 1 0 1 0 ]' in pdf)
 
+    def test_the_document_is_in_the_open(self):
+        """PDF 1.5, as from cairo 1.15.2, and nothing but data is packed: a
+        script can look for its pages, its links and its title."""
+        pdf = self.pdf(ARIMO, text=0, seed='2', options=['-l'])
+        self.assertTrue(pdf.startswith(b'%PDF-1.5\n'), pdf[:9])
+        self.assertFalse(b'/ObjStm' in pdf or b'/Type /XRef' in pdf)
+        self.assertTrue(re.search(rb'\nxref\n0 \d+\n0000000000 65535 f *\n', pdf))
+        self.assertTrue(b'\ntrailer\n' in pdf)
+
+    def test_the_text_behind_letters_that_several_characters_make(self):
+        """What a reader copies, searches for and reads aloud. (cairo writes
+        it from PDF 1.5 on.)"""
+        pdf = self.pdf(ARIMO, text=0, seed='2', options=['-c'])
+        drawing = b'\n'.join(data for data in pdf_streams(pdf) if b'BT\n' in data)
+        behind = re.findall(rb'/Span << /ActualText <(\w+)> >> BDC\n((?:(?!EMC).)*)EMC', drawing, re.S)
+        # (what is outside the page is not drawn, and has its text so too)
+        self.assertEqual([(b'feff00650301', b'e'), (b'feff0e33', b'ox')],
+                         [(text, b''.join(re.findall(rb'\((.*?)\)', letters))) for text, letters in behind if letters])
+
+    def test_an_emoji_is_where_it_was_drawn_for(self):
+        """A picture of a font, in other sizes than its own: on the pixels that
+        it touches there. (The release had it a pixel too low, and one that
+        begins left of its place a pixel too far to the right.)"""
+        # (one picture is inside its letter's place, the other around it; and with
+        # 23 pixels, none of the edges is between two pixels in another size)
+        sizes, pixels = set(), 23
+        pictures = {'A': (23, 2, 15, 18, 16), '\U0001f600': (25, -1, 17, 21, 21)}
+        font, text = os.path.join(self.work, 'colour.ttf'), os.path.join(self.work, 'colour.txt')
+        with open(font, 'wb') as f:
+            f.write(make_fonts.colour(pictures, pixels))
+        with open(text, 'w', encoding='utf-8', newline='\n') as f:
+            f.write('A\U0001f600A\n' * 12)
+        for page in pdf_page.Shown(self.pdf(font, text=text, seed='2')).pages:
+            letters = pdf_page.letters(page.marks)
+            self.assertEqual(12, len(letters))
+            for letter in letters:
+                size = letter['place'][0]
+                sizes.add(size)
+                picture, = letter['marks']
+                self.assertEqual('picture', picture.kind)
+                _, left, top, width, height = [n * size / pixels for n in pictures[letter['characters']]]
+                wanted = (math.floor(left), math.floor(top - height), math.ceil(left + width), math.ceil(top))
+                for is_at, should_be in zip(picture.around, wanted):
+                    self.assertAlmostEqual(should_be, is_at, 2, (size, letter['characters'], picture.around, wanted))
+                self.assertEqual((wanted[2] - wanted[0], wanted[3] - wanted[1]), picture['pixels'].size)
+        self.assertGreater(len(sizes), 6)
+
+    def test_links_are_where_they_were_put(self):
+        """On pages of three heights (300, 310 and 320), and not to whole
+        points; with the border of no width in both the ways that readers
+        know."""
+        pdf = self.pdf(ARIMO, text=0, seed='2', options=['-l'])
+        objects = pdf_objects(pdf)
+        pages = pdf_pages(objects)
+        self.assertEqual(3, len(pages))
+        # (as from cairo 1.15.2: scripts count the pages by this line)
+        self.assertEqual(3, pdf.count(b'/Type /Page\n'))
+        for number, page in enumerate(pages):
+            height = 300 + 10 * number
+            annotations = re.search(rb'/Annots \[(.*?)\]', objects[page]).group(1)
+            links = [objects[int(n)] for n in re.findall(rb'(\d+) 0 R', annotations)]
+            self.assertEqual(3, len(links))
+            for link, (top, tall, where) in zip(links, (
+                    (10.25, 20, b'/Dest (first)'), (40, 20.5, b'/Dest (second)' if number else b'/Dest ['),
+                    (70, 20, b'/URI (http://example.com/a\\(b\\))'))):
+                box = [float(n) for n in re.search(rb'/Rect \[ (.*?) \]', link).group(1).split()]
+                self.assertEqual([10, height - top - tall, 110, height - top], box)
+                self.assertTrue(where in link, (where, link))
+                self.assertTrue(b'/Border [ 0 0 0 ]' in link and b'/BS << /W 0 >>' in link)
+
+    def test_an_anchor_given_twice_is_where_it_was_given_last(self):
+        pdf = self.pdf(ARIMO, text=0, seed='2', options=['-l'])
+        objects = pdf_objects(pdf)
+        pages = pdf_pages(objects)
+        names = [data for data in objects.values() if data.startswith(b'<< /Names [')]
+        self.assertEqual([b'<< /Names [\n   (first) [%d 0 R /XYZ 10 279.5 0]\n   (second) [%d 0 R /XYZ 10 299.5 0]\n  ]\n>>'
+                          % (pages[0], pages[2])], names)
+
+    def test_the_bookmarks_that_are_shown_are_counted(self):
+        # ("Start" is open, and shows the two in it)
+        objects = pdf_objects(self.pdf(ARIMO, text=0, seed='2', options=['-l'])).values()
+        outlines = [data for data in objects if b'/Type /Outlines' in data]
+        self.assertEqual(1, len(outlines))
+        self.assertTrue(outlines[0].endswith(b'/Count 3\n>>'), outlines[0])
+        for title, count in ((b'Start', b'/Count 2\n'), (b'Chapter', None), (b'Last', None)):
+            entry = [data for data in objects if data.startswith(b'<< /Title (%s)' % title)]
+            self.assertEqual(1, len(entry), title)
+            self.assertTrue(count in entry[0] if count else b'/Count' not in entry[0], entry[0])
+
+    def test_the_information_about_the_document(self):
+        information = [data for data in pdf_objects(self.pdf(ARIMO, text=0, seed='2', options=['-l'])).values()
+                       if b'/Producer' in data]
+        self.assertEqual([b'<<\n   /Title (A title \\(with brackets\\) \\\\ and more)\n'
+                          b'   /Author <FEFF03A900200061006E00640020D83DDE00>\n'
+                          b'   /CreationDate (20260102030405Z)\n   /Producer (cairo_pdf.c)\n>>'], information)
+
+    def test_a_face_is_given_back_as_it_was(self):
+        """The FT_Face that the font was made from: Pango's, on Linux, which
+        the engine reads the height of a font from. (The release leaves it at
+        the size and the transform that it needed last.)"""
+        for font in (ARIMO, TINY_CFF, TINY_CID, TINY_TYPE1):
+            _, _, stderr = make_pdf(self.built, font, self.texts[1], '-', '3')
+            self.assertEqual('status 0 no error has occurred\n', stderr)
+
+    def test_letters_of_any_size(self):
+        """A letter larger than 32767 pixels, the most that FreeType makes a
+        picture of: none is made. (The release made one of every letter, at
+        its size, and used none of them; that lost this document, and took
+        gigabytes for the text of a large poster.)"""
+        for font in (ARIMO, TINY_CFF, TINY_CID, TINY_TYPE1):
+            self.pdf(font, text=0, seed='2', options=['-s1500'])
+
+    def test_a_disk_that_is_full(self):
+        """Wherever it happens: the document ends with that error, and the
+        program does not. (While the document was being finished, it did.)"""
+        whole = len(self.pdf(ARIMO, text=0, seed='2', options=['-l']))
+        for room in list(range(0, whole, 401)) + [whole - 1]:
+            status, _, stderr = make_pdf(self.checked, ARIMO, self.texts[0], '-', '2', options=['-l', '-f%d' % room])
+            self.assertEqual((0, 'status 11 error while writing to output stream'),
+                             (status, what_failed(status, stderr)), room)
+
 
 @unittest.skipUnless(CAN_BUILD, WHY_NOT)
 class Damaged(unittest.TestCase):
-    """Files that made the cairo of before read or write outside its
-    memory, each named for the change that stops it."""
+    """Files that made a cairo without our changes read or write outside its
+    memory, or lose the document, each named for the change that stops it."""
 
     @classmethod
     def setUpClass(cls):
         cls.work = tempfile.mkdtemp(prefix='oxt-cairo-test-')
-        cls.program = build_cairo(cls.work, THIRDPARTY, tables=True)
+        cls.program = build_cairo(cls.work, checks=True)
         cls.texts = write_texts(cls.work)
         with open(ARIMO, 'rb') as f:
             cls.arimo = f.read()
         with open(TINY_CFF, 'rb') as f:
             cls.cff = f.read()
+        with open(TINY_CID, 'rb') as f:
+            cls.cid = f.read()
         with open(TINY_TYPE1, 'rb') as f:
             cls.type1 = f.read()
         with open(TINY_JPEG, 'rb') as f:
@@ -472,7 +584,7 @@ class Damaged(unittest.TestCase):
         for seed in seeds:
             status, pdf, stderr = make_pdf(self.program, ARIMO if image else path, self.texts[1],
                                            path if image else '-', seed, glyphs, timeout)
-            self.assertTrue(status == 0, '%s, seed %s: %s' % (name, seed, what_failed(stderr)))
+            self.assertEqual(None, what_failed(status, stderr), '%s, seed %s' % (name, seed))
             pdfs.append(pdf)
         return pdfs
 
@@ -495,7 +607,8 @@ class Damaged(unittest.TestCase):
                 status, _, stderr = make_pdf(self.program, path, self.texts[1], '-', '3')
             finally:
                 os.remove(path)
-            return None if status == 0 else 'byte %d as %d: %s' % (at, value, what_failed(stderr))
+            wrong = what_failed(status, stderr)
+            return wrong and 'byte %d as %d: %s' % (at, value, wrong)
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as pool:
             return [wrong for wrong in pool.map(one, jobs) if wrong]
@@ -525,9 +638,24 @@ class Damaged(unittest.TestCase):
             f.write(cmyk)
         for _ in range(3):
             status, pdf, stderr = make_pdf(self.program, ARIMO, self.texts[0], path, '3')
-            self.assertTrue(status == 0, what_failed(stderr))
+            self.assertEqual(None, what_failed(status, stderr))
             self.assertTrue(b'/DeviceCMYK' in pdf)
             self.assertFalse(b'/Decode [ 1 0 1 0 1 0 1 0 ]' in pdf)
+
+    def test_a_cmyk_jpeg_with_an_adobe_segment_is_inverted(self):
+        # (Adobe's programs write the colours so, and a reader must be told;
+        # a segment of another program's of the same number says nothing)
+        frame = jpeg_frame(self.jpeg)
+        cmyk = self.changed(self.jpeg, frame + 9, 4)
+        for word, inverted in ((b'Adobe', True), (b'Other', False)):
+            segment = b'\xff\xee\x00\x0e' + word + b'\x00\x64\x00\x00\x00\x00\x02'
+            for pdf in self.clean('cmyk-%s.jpg' % word.decode(), cmyk[:frame] + segment + cmyk[frame:], image=True):
+                self.assertEqual(inverted, b'/DeviceCMYK\n' in pdf and b'/Decode [ 1 0 1 0 1 0 1 0 ]' in pdf, word)
+
+    def test_a_jpeg_with_no_frame(self):
+        # (its size and colours were whatever was in memory)
+        for end in (b'', b'\xff\xd9', b'\xff\xff', b'\x00\x00\x00'):
+            self.clean('empty-%d.jpg' % len(end), self.jpeg[:2] + end, image=True)
 
     # TrueType
 
@@ -550,6 +678,15 @@ class Damaged(unittest.TestCase):
         font = bytearray(self.arimo)
         struct.pack_into('>HH', font, offset + 2, 0xFFFF, 0xFFFF)
         self.clean('name-count.ttf', bytes(font))
+        # a table with no room for a record, or for its own header (the
+        # length is in the font's directory)
+        for size in (0, 1, 5, 6, 17):
+            font = bytearray(self.arimo)
+            for i in range(struct.unpack('>H', font[4:6])[0]):
+                if font[12 + 16 * i:16 + 16 * i] == b'name':
+                    struct.pack_into('>I', font, 24 + 16 * i, size)
+            for pdf in self.clean('name-size-%d.ttf' % size, bytes(font)):
+                self.assertTrue(b'/FontFile2' in pdf, size)
 
     def test_a_cmap_subtable_shorter_than_its_header(self):
         offset, _ = sfnt_tables(self.arimo)[b'cmap']
@@ -577,15 +714,140 @@ class Damaged(unittest.TestCase):
                            lambda byte: (0, 1, 0x7F, 0x80, 0xFF, (byte + 1) % 256, (byte - 1) % 256, byte ^ 0x10))
         self.assertEqual([], wrong[:10])
 
+    def test_every_byte_of_a_cid_keyed_font_changed(self):
+        offset, length = sfnt_tables(self.cid)[b'CFF ']
+        wrong = self.sweep('cid.otf', self.cid, range(offset, offset + length),
+                           lambda byte: (0, 0x7F, 0xFF, (byte + 1) % 256, byte ^ 0x10))
+        self.assertEqual([], wrong[:10])
+
     def test_a_cff_font_cut_short(self):
-        offset, length = sfnt_tables(self.cff)[b'CFF ']
-        for cut in range(4, length, 7):
-            font = bytearray(self.cff)
-            # (the table's length in the font's directory)
-            for i in range(struct.unpack('>H', font[4:6])[0]):
-                if font[12 + 16 * i:16 + 16 * i] == b'CFF ':
-                    struct.pack_into('>I', font, 24 + 16 * i, cut)
-            self.clean('cut-%d.otf' % cut, bytes(font[:offset + cut]) + bytes(font[offset + length:]), seeds=('3',))
+        for name, whole in (('cff', self.cff), ('cid', self.cid)):
+            offset, length = sfnt_tables(whole)[b'CFF ']
+            for cut in range(4, length, 7):
+                font = make_fonts.opentype(whole, whole[offset:offset + cut])
+                self.clean('cut-%d-%s.otf' % (cut, name), font, seeds=('3',))
+
+    def cff_fonts(self, name, subset, **changes):
+        """Every kind of CFF font with these changes (make_fonts.cff), which
+        must end cleanly: an OpenType font and CFF data by itself, each with
+        its glyphs named and CID-keyed. subset: whether the data by itself is
+        copied into the PDF; if not, cairo draws its glyphs there. (It must
+        understand all of a glyph of such a font, for its width. For an
+        OpenType font whose glyph it does not understand it copies all of
+        the subroutines.) None: either, for both. Its glyphs are shown by
+        number too: CID-keyed data by itself does not say which character
+        each one is."""
+        glyphs = ','.join(str(number) for number in range(len(make_fonts.GLYPHS)))
+        for cid in (False, True):
+            table = make_fonts.cff(cid=cid, **changes)
+            kind = 'cid' if cid else 'cff'
+            for font, data, copied in (('%s-%s.otf' % (name, kind), make_fonts.opentype(self.cff, table), True),
+                                       ('%s-%s.cff' % (name, kind), table, subset)):
+                for pdf in self.clean(font, data, glyphs=glyphs, timeout=30):
+                    if subset is not None:
+                        # (the fonts that cairo makes of what it draws have another name)
+                        self.assertEqual(copied, b'+OxtTiny' in pdf, font)
+
+    def test_the_cff_fonts_made_here_are_subset(self):
+        # (or the tests below would test nothing)
+        self.assertEqual(self.cid, make_fonts.opentype(self.cff, make_fonts.cff(cid=True)))
+        self.cff_fonts('box', True)
+
+    def test_a_cff_font_with_no_name(self):
+        # (read from address zero, for one that is not in an OpenType font)
+        table = make_fonts.cff(names=())
+        self.clean('nameless.cff', table)
+        self.clean('nameless.otf', make_fonts.opentype(self.cff, table))
+
+    def test_a_cff_font_that_lacks_what_its_top_dictionary_should_have(self):
+        for number, operator in enumerate((make_fonts.CFF_CHARSET, make_fonts.CFF_CHARSTRINGS, make_fonts.CFF_PRIVATE,
+                                           make_fonts.CFF_FDARRAY, make_fonts.CFF_FDSELECT, make_fonts.CFF_ROS)):
+            self.cff_fonts('without-%d' % number, None, without=(operator,))
+
+    def test_a_real_number_longer_than_cairos_buffer(self):
+        # (defaultWidthX, whose 60 bytes are four characters each)
+        for byte in (b'\xcc', b'\x11', b'\xc1', b'\x1c'):
+            self.cff_fonts('real-%x' % byte[0], None, private_entries=b'\x1e' + byte * 60 + b'\xff\x14')
+
+    def test_an_operator_with_no_operands(self):
+        # (it was said to be out of memory, and lost the document)
+        for operator in (0, 1, 2, 3, 4, 5, 13, 14):
+            self.cff_fonts('bare-%d' % operator, None, top_entries=bytes([operator]))
+        for operator in (6, 7, 10, 11, 20, 21):
+            self.cff_fonts('bare-private-%d' % operator, None, private_entries=bytes([operator]))
+
+    def test_a_string_the_cff_font_does_not_have(self):
+        for number in (393, 5000, 65000, 2147483647, -1):
+            self.cff_fonts('string-%d' % number, None, top_entries=make_fonts.cff_entry(b'\x02', number))
+
+    def test_a_cid_keyed_font_whose_glyph_has_no_font_dictionary(self):
+        # (its number was a place in arrays with an entry for each)
+        count = len(make_fonts.GLYPHS)
+        for fdselect in (b'\x00' + b'\xff' * count, b'\x00' + b'\x02' * count, b'\x07',
+                         b'\x03\x00\x01\x00\x00\x40' + struct.pack('>H', count),
+                         b'\x03\x00\x01\x00\x00\x00\xff\xff', b'\x03\xff\xff'):
+            table = make_fonts.cff(cid=True, fdselect=fdselect)
+            self.clean('fdselect-%s.otf' % fdselect[:3].hex(), make_fonts.opentype(self.cff, table))
+            self.clean('fdselect-%s.cff' % fdselect[:3].hex(), table)
+        self.clean('no-fontdict.cff', make_fonts.cff(cid=True, fontdicts=0))
+
+    def cff_glyph(self, tail, width=True):
+        """{'A': a charstring with tail after its end}: it ends in the first
+        global subroutine (T2_ENDCHAR, which the font must have there).
+        FreeType draws no further than that, and cairo goes on behind the
+        call, so the tail reaches cairo alone. width: whether it says how
+        wide the glyph is; without, cairo reads every call of a subroutine
+        and not only the first."""
+        n = make_fonts.type2_number
+        _, advance, box = [glyph for glyph in make_fonts.GLYPHS if glyph[0] == 'A'][0]
+        whole = make_fonts.type2_charstring(advance, box)
+        self.assertEqual(T2_ENDCHAR, whole[-1:])
+        return {'A': whole[0 if width else len(n(advance)):-1] + n(-107) + T2_CALLGSUBR + tail}
+
+    def test_a_cff_charstring_that_ends_in_a_number(self):
+        for tail in (b'', b'\x1c', b'\x1c\x00', b'\xff', b'\xff\x00\x01\x02', b'\xf7', b'\xfb'):
+            self.cff_fonts('number-%s' % tail.hex(), True, global_subrs=[T2_ENDCHAR],
+                           charstrings=self.cff_glyph(tail))
+
+    def test_a_cff_subroutine_number_the_font_does_not_have(self):
+        # (one below zero, once the format's 107 is added, was a place before
+        # the array of those used, and was written)
+        n = make_fonts.type2_number
+        for call in (T2_CALLSUBR, T2_CALLGSUBR):
+            for number in (-32768, -1131, -108, -106, 1000, 32767):
+                self.cff_fonts('subr-%d%d' % (call[0], number), False, global_subrs=[T2_ENDCHAR],
+                               charstrings=self.cff_glyph(n(number) + call))
+
+    def test_cff_subroutines_that_each_call_the_next_many_times(self):
+        # (20 ** 9 calls, which took forever)
+        n = make_fonts.type2_number
+        for call in (T2_CALLSUBR, T2_CALLGSUBR):
+            first = 1 if call == T2_CALLGSUBR else 0
+            subrs = [(n(first + i + 1 - 107) + call) * 20 + T2_RETURN for i in range(8)] + [T2_RETURN]
+            kinds = {'global_subrs': [T2_ENDCHAR] + subrs} if first else {'global_subrs': [T2_ENDCHAR], 'subrs': subrs}
+            for width in (True, False):
+                self.cff_fonts('many-%d' % call[0], None, charstrings=self.cff_glyph(n(first - 107) + call, width),
+                               **kinds)
+            for pdf in self.clean('many-%d.cff' % call[0], make_fonts.cff(
+                    charstrings=self.cff_glyph(n(first - 107) + call, False), **kinds), glyphs='2'):
+                self.assertFalse(b'+OxtTiny' in pdf)
+
+    def test_cff_subroutines_nested_ten_deep_are_still_subset(self):
+        n = make_fonts.type2_number
+        for depth, subset in ((2, True), (10, True), (11, False)):
+            subrs = [n(i + 1 - 107) + T2_CALLSUBR + T2_RETURN for i in range(depth - 1)] + [T2_RETURN]
+            self.cff_fonts('deep-%d' % depth, subset, subrs=subrs, global_subrs=[T2_ENDCHAR],
+                           charstrings=self.cff_glyph(n(-107) + T2_CALLSUBR))
+
+    # Glyphs of every kind
+
+    def test_a_font_whose_missing_glyph_cannot_be_drawn(self):
+        # (the glyph's picture, which nothing uses, was asked for, and
+        # without it the document was lost)
+        notdef = {'.notdef': b'\x0a' * 4}
+        for name, font in (('notdef.otf', make_fonts.opentype(self.cff, make_fonts.cff(charstrings=notdef))),
+                           ('notdef.pfb', make_fonts.type1(charstrings=notdef))):
+            self.clean(name, font)
 
     # Type 1
 
@@ -626,6 +888,45 @@ class Damaged(unittest.TestCase):
         # read from past the charstring)
         self.clean('escape.pfb', self.type1_with(T1_ESCAPE))
 
+    def test_a_type1_subroutine_and_a_glyph_of_no_bytes(self):
+        # (each was said to be out of memory, and lost the document)
+        for lenIV, made in ((4, make_fonts.encrypt), (-1, lambda code, key: code)):
+            entry = b'/lenIV %d def\n' % lenIV
+            for empty in (T1_RETURN, b''):
+                def encrypted(code, key):
+                    return b'' if code == b'\x0b' and not empty else made(code, key)
+                font = make_fonts.type1(private_entries=entry, encrypted=encrypted)
+                self.clean('no-bytes-%d-%d.pfb' % (lenIV, len(empty)), font)
+
+    def test_a_type1_font_with_more_random_bytes_than_its_charstrings_have(self):
+        for number in (5, 100, 65535, 2147483647, 2147483648, 4294967295, -2, -2147483648):
+            self.clean('leniv-%d.pfb' % number, make_fonts.type1(private_entries=b'/lenIV %d def\n' % number))
+
+    def test_a_type1_glyph_name_longer_than_cairos_buffer(self):
+        # (what followed the buffer was written into the document)
+        for length, subset in ((127, True), (200, True), (255, False), (300, False), (5000, False)):
+            for pdf in self.clean('name-%d.pfb' % length, make_fonts.type1(names={'A': 'A' * length}), glyphs='0,1,2,3'):
+                # (the glyph is in a font of its own, with others that are no letters)
+                self.assertEqual(subset, b'+CairoFont-' not in pdf, length)
+
+    def test_a_type1_font_in_hexadecimal(self):
+        # (.pfa; one with an odd number of digits had a byte from past its
+        # end)
+        segments, at = [], 0
+        while self.type1[at:at + 2] != b'\x80\x03':
+            size = struct.unpack('<I', self.type1[at + 2:at + 6])[0]
+            segments.append(self.type1[at + 6:at + 6 + size])
+            at += 6 + size
+        text = segments[1].hex().encode()
+        for name, digits in (('whole', text), ('odd', text[:-1]), ('short', text[:301]), ('three', text[:3]), ('none', b'')):
+            for tail in (b'\n' + segments[2], b''):
+                self.clean('%s-%d.pfa' % (name, len(tail)), segments[0] + digits + tail)
+        for size in (len(text) - 1, 9, 5, 1, 0):
+            font = b''.join(b'\x80\x01' + struct.pack('<I', len(part)) + part
+                            for part in (segments[0], text[:size], segments[2]))
+            self.clean('ascii-segment-%d.pfb' % size, font + b'\x80\x03')
+            self.clean('ascii-last-%d.pfb' % size, font[:12 + len(segments[0]) + size])
+
     def test_a_type1_pop_onto_a_full_stack(self):
         # (it wrote the othersubr's argument over the stack's count, and
         # the next number went wherever that count said)
@@ -658,9 +959,7 @@ class Damaged(unittest.TestCase):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) == 3 and sys.argv[1] == '--pin':
-        pin(sys.argv[2])
-    elif sys.argv[1:] == ['--pin-fixed']:
-        pin_fixed()
+    if sys.argv[1:] == ['--pin']:
+        pin()
     else:
         unittest.main()

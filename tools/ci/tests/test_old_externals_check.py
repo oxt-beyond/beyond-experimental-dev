@@ -14,9 +14,10 @@
 # You should have received a copy of the GNU General Public License
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
-"""tools/ci/old_externals_check.py: externals of 2021 in a new Windows
-engine. The engine and the old externals run in build-windows.yml; these
-tests hold what is around them, with an engine that only prints.
+"""tools/ci/old_externals_check.py: externals of 2021 in a new engine, on
+Windows and on Linux. The engine and the old externals run in
+build-windows.yml, build-linux.yml and linux-gtk3.yml; these tests hold what
+is around them, with an engine that only prints.
 
   python3 -m unittest discover -s tools/ci/tests
 """
@@ -26,19 +27,26 @@ import io
 import os
 import re
 import sys
+import tarfile
 import tempfile
 import unittest
 import zipfile
 from unittest import mock
 
+import yaml
+
 CI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(os.path.dirname(CI))
+WORKFLOWS = os.path.join(REPO, '.github', 'workflows')
 sys.path.insert(0, CI)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import old_externals_check as check  # noqa: E402
+from old_externals_check import LINUX, WINDOWS  # noqa: E402
 from test_binary_compare import make_pe  # noqa: E402
+from test_binfmt import make_elf  # noqa: E402
 
+MAKE = {WINDOWS: make_pe, LINUX: make_elf}
 GOOD = 'INFO version=1\nPASS one: [1]\nPASS two: [2]\nSUMMARY passed=2 failed=0\n'
 
 
@@ -94,48 +102,129 @@ class Files(unittest.TestCase):
         return os.path.join(self.temp, *parts)
 
     def test_the_packages_have_a_fixed_hash(self):
-        for arch, package in check.PACKAGES.items():
+        for (system, arch), package in check.PACKAGES.items():
             self.assertRegex(package['sha256'], r'^[0-9a-f]{64}$')
             self.assertGreater(package['size'], 1000000)
-            self.assertTrue(package['url'].startswith('https://github.com/'), arch)
+            self.assertTrue(package['url'].startswith('https://github.com/'), (system.name, arch))
+
+    def test_each_system_has_the_last_of_livecode_and_the_first_of_ours(self):
+        self.assertEqual(set(check.PACKAGES), {(system, arch) for system in (WINDOWS, LINUX) for arch in ('x86', 'x86_64')})
+        for system in (WINDOWS, LINUX):
+            old, first = check.PACKAGES[system, 'x86'], check.PACKAGES[system, 'x86_64']
+            self.assertEqual(old['sha256'], check.LIVECODE['sha256'])
+            self.assertIn('/%s/x86-32/' % system.name, old['externals'])
+            self.assertIn('/OXT-Beyond-', first['url'])
 
     def test_the_drivers_are_found_beside_the_externals_or_in_their_folder(self):
-        write(self.path('Externals', 'revdb.dll'), make_pe())
-        write(self.path('Externals', 'Database Drivers', 'dbsqlite.dll'), make_pe())
-        write(self.path('Database Drivers', 'dbmysql.dll'), make_pe())
-        write(self.path('Externals', 'dbodbc.dll'), make_pe())
-        found = check.find(self.path('Externals'), check.DRIVERS)
-        self.assertEqual(sorted(found), ['dbmysql', 'dbodbc', 'dbsqlite'])
-        self.assertEqual(sorted(check.find(self.path('Externals'), check.EXTERNALS)), ['revdb'])
+        for system, make in MAKE.items():
+            top, end = system.name, system.suffix
+            write(self.path(top, 'Externals', 'revdb' + end), make())
+            write(self.path(top, 'Externals', 'Database Drivers', 'dbsqlite' + end), make())
+            write(self.path(top, 'Database Drivers', 'dbmysql' + end), make())
+            write(self.path(top, 'Externals', 'dbodbc' + end), make())
+            found = check.find(self.path(top, 'Externals'), check.DRIVERS, end)
+            self.assertEqual(sorted(found), ['dbmysql', 'dbodbc', 'dbsqlite'])
+            self.assertEqual(sorted(check.find(self.path(top, 'Externals'), system.externals, end)), ['revdb'])
+
+    def gather(self, system, arch='x86_64'):
+        """(the names, what was printed) of the externals of the folder old."""
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            names = check.gather(self.path('old'), system.externals, self.path('copy'), system, arch, 'old')
+        return names, out.getvalue()
 
     def test_they_are_copied_to_a_folder_of_their_own_and_described(self):
         write(self.path('old', 'revzip.dll'), make_pe(linker=(14, 10), timestamp=1627562735))
         write(self.path('old', 'other.dll'), make_pe())
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            names = check.gather(self.path('old'), check.EXTERNALS, self.path('copy'), 'x86_64', 'old')
+        names, printed = self.gather(WINDOWS)
         self.assertEqual(names, ['revzip'])
         self.assertEqual(os.listdir(self.path('copy')), ['revzip.dll'])
-        self.assertIn('linker 14.10, 2021-07-29', out.getvalue())
+        self.assertIn('linker 14.10, 2021-07-29', printed)
+
+    def test_a_linux_library_says_its_compiler(self):
+        write(self.path('old', 'revzip.so'), make_elf(comments=('GCC: (Debian 4.9.2-10+deb8u1) 4.9.2',)))
+        write(self.path('old', 'revxml.so'), make_elf(comments=()))
+        write(self.path('old', 'other.so'), make_elf())
+        names, printed = self.gather(LINUX)
+        self.assertEqual(names, ['revxml', 'revzip'])
+        self.assertEqual(sorted(os.listdir(self.path('copy'))), ['revxml.so', 'revzip.so'])
+        self.assertRegex(printed, r'revzip +old +GCC 4\.9\.2\n')
+        self.assertRegex(printed, r'revxml +old +its compiler is not known\n')
 
     def test_the_wrong_processor_is_refused(self):
-        write(self.path('old', 'revzip.dll'), make_pe(wide=False))
-        with self.assertRaisesRegex(check.CheckError, 'is for x86; the engine is x86_64'):
-            check.gather(self.path('old'), check.EXTERNALS, self.path('copy'), 'x86_64', 'old')
+        for system, make in MAKE.items():
+            write(self.path('old', 'revzip' + system.suffix), make(wide=False))
+            with self.assertRaisesRegex(check.CheckError, 'is for x86; the engine is x86_64'):
+                self.gather(system)
+
+    def test_a_file_of_the_other_system_is_refused(self):
+        write(self.path('old', 'revzip.so'), make_pe())
+        with self.assertRaisesRegex(check.CheckError, 'revzip.so is for x86_64; the engine is x86_64'):
+            self.gather(LINUX)
+        write(self.path('old', 'revzip.so'), b'<html>Not Found</html>')
+        with self.assertRaisesRegex(check.CheckError, 'revzip.so is for no processor'):
+            self.gather(LINUX)
+
+    def pack(self, system, arch, but=()):
+        """A package like that of a system and a processor, but for some of
+        its files, with others beside them."""
+        package = check.PACKAGES[system, arch]
+        files = {package['externals'] + name + system.suffix: name for name in system.externals if name not in but}
+        files.update({package['drivers'] + name + system.suffix: name for name in check.DRIVERS})
+        files[package['externals'] + 'revbrowser' + system.suffix] = 'not this one'
+        path = self.path(package['url'].split('/')[-1])
+        if path.endswith('.zip'):
+            with zipfile.ZipFile(path, 'w') as z:
+                for name, text in files.items():
+                    z.writestr(name, text)
+        else:
+            with tarfile.open(path, 'w:xz') as t:
+                for name, text in files.items():
+                    info = tarfile.TarInfo(name)
+                    info.size = len(text)
+                    t.addfile(info, io.BytesIO(text.encode('ascii')))
+        return package, path
 
     def test_the_package_gives_its_externals_and_drivers_only(self):
-        package = check.PACKAGES['x86']
-        with zipfile.ZipFile(self.path('package.zip'), 'w') as z:
-            for name in check.EXTERNALS:
-                z.writestr(package['externals'] + name + '.dll', name)
-            for name in check.DRIVERS:
-                z.writestr(package['drivers'] + name + '.dll', name)
-            z.writestr(package['externals'] + 'revbrowser.dll', 'not this one')
-        with mock.patch.object(check.fetch_assets, 'fetch', return_value=self.path('package.zip')) as fetch:
-            check.fetch('x86', self.path('out'), self.path('cache'))
-        self.assertIs(fetch.call_args[0][0], package)
-        self.assertEqual(sorted(os.listdir(self.path('out'))),
-                         sorted(n + '.dll' for n in check.EXTERNALS + check.DRIVERS))
+        for (system, arch) in check.PACKAGES:
+            package, path = self.pack(system, arch)
+            out = self.path(system.name, arch)
+            with mock.patch.object(check.fetch_assets, 'fetch', return_value=path) as fetch:
+                check.fetch(system, arch, out, self.path('cache'))
+            self.assertIs(fetch.call_args[0][0], package)
+            wanted = system.externals + check.DRIVERS
+            self.assertEqual(sorted(os.listdir(out)), sorted(n + system.suffix for n in wanted))
+            for name in wanted:
+                with open(os.path.join(out, name + system.suffix), encoding='ascii') as f:
+                    self.assertEqual(f.read(), name)
+
+    def test_livecodes_engine_comes_from_the_same_package(self):
+        self.assertEqual({key for key, package in check.PACKAGES.items() if 'engine' in package},
+                         {key for key, package in check.PACKAGES.items() if package['url'] == check.LIVECODE['url']})
+        for system in (WINDOWS, LINUX):
+            package, path = self.pack(system, 'x86')
+            with zipfile.ZipFile(path, 'a') as z:
+                z.writestr(package['engine'], 'the engine for ' + system.name)
+            with mock.patch.object(check.fetch_assets, 'fetch', return_value=path) as fetch:
+                engine = check.fetch_livecode(system, 'x86', self.path(system.name), self.path('cache'))
+            self.assertEqual(fetch.call_args[0], (package, self.path('cache')))
+            # under the name that is_engine and binfmt look for, and to be run
+            self.assertEqual(engine, self.path(system.name, system.engine))
+            self.assertTrue(os.access(engine, os.X_OK))
+            with open(engine, encoding='ascii') as f:
+                self.assertEqual(f.read(), 'the engine for ' + system.name)
+
+    def test_livecodes_engine_where_there_is_none(self):
+        for system, arch in ((LINUX, 'x86_64'), (LINUX, 'arm64'), (WINDOWS, 'x86_64')):
+            with self.assertRaisesRegex(check.CheckError, 'no engine of LiveCode here for %s on %s' % (system.name, arch)):
+                check.fetch_livecode(system, arch, self.path('out'), self.path('cache'))
+
+    def test_a_package_without_one_of_them_is_an_error(self):
+        for (system, arch) in check.PACKAGES:
+            _, path = self.pack(system, arch, but=('revdb',))
+            with mock.patch.object(check.fetch_assets, 'fetch', return_value=path):
+                with self.assertRaisesRegex(check.CheckError, r'has no \S+/revdb\%s$' % system.suffix):
+                    check.fetch(system, arch, self.path('out'), self.path('cache'))
 
 
 class Plan(unittest.TestCase):
@@ -156,30 +245,32 @@ class Plan(unittest.TestCase):
         self.assertEqual([r['name'] for r in runs], ['own', 'old'])
 
     def test_the_scripts_environment(self):
-        env = check.environment(check.plan(self.OWN, self.OLD)[2], 'work')
+        env = check.environment(check.plan(self.OWN, self.OLD)[2], 'work', '.so')
         self.assertEqual(env['OXT_EXTERNALS'], 'revdb')
         self.assertEqual(env['OXT_DRIVERS'], 'dbsqlite,dbmysql,dbodbc,dbpostgresql')
         self.assertTrue(env['OXT_EXTERNALS_DIR'].endswith('/new/externals'))
         self.assertTrue(env['OXT_DRIVERS_DIR'].endswith('/old/drivers'))
         self.assertNotIn('\\', env['OXT_WORK_DIR'])
+        self.assertEqual(env['OXT_EXTERNAL_SUFFIX'], '.so')
 
 
 class Whole(unittest.TestCase):
     """check(), with an engine that prints what it is told to."""
 
-    def run_check(self, answers):
+    def run_check(self, answers, system=WINDOWS):
         """The exit status, what was printed and the files written; answers
         has (status, output) for each run, in order."""
         asked = []
 
         def engine(path, env, timeout):
+            self.assertEqual(os.path.basename(path), system.engine)
             asked.append(env)
             return answers[len(asked) - 1]
         with tempfile.TemporaryDirectory() as temp:
             for side in ('bin', 'old'):
-                for name in check.EXTERNALS + check.DRIVERS:
-                    write(os.path.join(temp, side, name + '.dll'), make_pe())
-            write(os.path.join(temp, 'bin', 'LiveCode-Community.exe'), make_pe())
+                for name in system.externals + check.DRIVERS:
+                    write(os.path.join(temp, side, name + system.suffix), MAKE[system]())
+            write(os.path.join(temp, 'bin', system.engine), MAKE[system]())
             out = os.path.join(temp, 'out')
             printed = io.StringIO()
             summary = os.path.join(temp, 'summary.md')
@@ -192,6 +283,7 @@ class Whole(unittest.TestCase):
                     files[name] = f.read()
             with open(summary, encoding='utf-8') as f:
                 files['summary'] = f.read()
+        self.assertEqual([env['OXT_EXTERNAL_SUFFIX'] for env in asked], [system.suffix] * len(asked))
         return code, printed.getvalue(), files, asked
 
     def test_every_run_passes(self):
@@ -204,6 +296,14 @@ class Whole(unittest.TestCase):
         self.assertEqual([env['OXT_EXTERNALS'] for env in asked],
                          ['revxml,revzip,revdb,revspeech', 'revxml,revzip,revdb,revspeech', 'revdb', 'revdb'])
         self.assertEqual(files['summary'].count('all pass'), 4)
+
+    def test_every_run_passes_on_linux(self):
+        code, printed, files, asked = self.run_check([(0, GOOD)] * 4, LINUX)
+        self.assertEqual(code, 0, printed)
+        self.assertEqual(sorted(files), ['old drivers.txt', 'old revdb.txt', 'old.txt', 'own.txt', 'summary'])
+        # (Linux never had revSpeech)
+        self.assertEqual([env['OXT_EXTERNALS'] for env in asked],
+                         ['revxml,revzip,revdb', 'revxml,revzip,revdb', 'revdb', 'revdb'])
 
     def test_one_failure_fails_and_the_others_still_run(self):
         bad = (1, 'PASS one: [1]\nFAIL two: [3]\nSUMMARY passed=1 failed=1\n')
@@ -222,6 +322,40 @@ class Whole(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             with self.assertRaisesRegex(check.CheckError, 'no development engine'):
                 check.check(temp, temp, None, temp, 60)
+            # (a name is not enough)
+            write(os.path.join(temp, 'LiveCode-Community'), b'#!/bin/sh')
+            with self.assertRaisesRegex(check.CheckError, 'no development engine'):
+                check.check(temp, temp, None, temp, 60)
+
+    def test_a_processor_without_old_externals(self):
+        with tempfile.TemporaryDirectory() as temp:
+            arm = bytearray(make_elf())
+            arm[18] = 183
+            write(os.path.join(temp, 'LiveCode-Community'), bytes(arm))
+            with self.assertRaisesRegex(check.CheckError, 'is for arm64, and this knows no old externals for that'):
+                check.check(temp, None, None, os.path.join(temp, 'out'), 60)
+
+    def test_it_runs_where_the_engine_does(self):
+        for system in (WINDOWS, LINUX):
+            with tempfile.TemporaryDirectory() as temp:
+                write(os.path.join(temp, system.engine), MAKE[system]())
+                for here, ran in (('win32', system is WINDOWS), ('linux', system is LINUX), ('darwin', False)):
+                    printed = io.StringIO()
+                    with mock.patch.object(check.sys, 'platform', here), contextlib.redirect_stdout(printed), \
+                            mock.patch.object(check, 'check', return_value=0) as made:
+                        code = check.main(['--bin', temp])
+                    self.assertEqual((code, made.called), (0, True) if ran else (2, False), (system.name, here))
+                    if not ran:
+                        self.assertIn('are for %s: run this there' % system.name, printed.getvalue())
+
+    def test_nothing_stays_behind(self):
+        with tempfile.TemporaryDirectory() as temp:
+            with mock.patch.object(tempfile, 'tempdir', temp):
+                with self.assertRaises(ZeroDivisionError):
+                    with check.temporary_folder() as folder:
+                        write(os.path.join(folder, 'a', 'b'), b'c')
+                        1 / 0
+            self.assertEqual(os.listdir(temp), [])
 
 
 class TheScript(unittest.TestCase):
@@ -232,7 +366,7 @@ class TheScript(unittest.TestCase):
             self.script = f.read()
 
     def test_it_reads_what_the_check_sets(self):
-        env = check.environment(check.plan(Plan.OWN, Plan.OLD)[0], 'work')
+        env = check.environment(check.plan(Plan.OWN, Plan.OLD)[0], 'work', '.dll')
         read = set(re.findall(r'\$(OXT_\w+)', self.script))
         self.assertEqual(read, set(k for k in env if k.startswith('OXT_') and k in read))
         self.assertEqual(read, {'OXT_EXTERNALS', 'OXT_EXTERNALS_DIR', 'OXT_DRIVERS', 'OXT_DRIVERS_DIR',
@@ -248,6 +382,27 @@ class TheScript(unittest.TestCase):
         opened = re.findall(r'^(?:private )?(?:command|function|on) (\w+)', self.script, re.M)
         closed = re.findall(r'^end (\w+)', self.script, re.M)
         self.assertEqual(opened, closed)
+
+
+class Builds(unittest.TestCase):
+    """The Linux builds check it (test_windows_comparisons.py holds the two
+    Windows builds to it, and test_linux_gtk3_workflow.py the GTK 3 build to
+    the GTK 2 one)."""
+
+    def test_the_linux_builds(self):
+        with open(os.path.join(WORKFLOWS, 'build-linux.yml'), encoding='utf-8') as f:
+            jobs = yaml.safe_load(f)['jobs']
+        for job, command, only in (
+                ('build', 'python3 tools/ci/old_externals_check.py --bin "linux-$ARCH-bin" --out old-externals',
+                 "matrix.arch == 'x86_64'"),
+                ('build-x86', "tools/ci/i386-container.sh run 'python3 tools/ci/old_externals_check.py "
+                              "--bin linux-x86-bin --out old-externals --cache \"$RUNNER_TEMP/livecode\"'", None)):
+            steps = {step['name']: step for step in jobs[job]['steps']}
+            self.assertEqual(' '.join(steps['Old externals']['run'].replace('\\\n', ' ').split()), command)
+            self.assertEqual(steps['Old externals'].get('if'), only)
+            self.assertNotIn('continue-on-error', steps['Old externals'])
+            # what each run gave is there to be looked at when one fails
+            self.assertIn('old-externals/', steps['Upload build logs']['with']['path'].split('\n'))
 
 
 if __name__ == '__main__':

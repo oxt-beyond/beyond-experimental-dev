@@ -16,7 +16,7 @@
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
 """Check on Linux that messages come at once while a script waits, in an
-engine with windows.
+engine with windows, and that Control-period stops a script that waits.
 
   python tools/ci/wait_check.py --engine FILE [--log FILE]
 
@@ -31,6 +31,13 @@ the second this script presses the mouse on the window with the system's
 mouse (xdotool), holds it, and lets go. A check passes when a message comes
 within SOON of what it follows. (tests/lcs/core/network/socket.livecodescript
 has the same for an engine without windows.)
+
+Then the script waits in each way of KINDS, and this one presses Control-period.
+That stopped a script on Windows and macOS always, but on Linux up to 0.2.9 not
+while it waited "without messages", and never one that waited again and again. A
+read from a socket ends, and the script goes on with "interrupted" in the result.
+A script that must not be stopped goes on too, and finds it in the interrupt. It is
+a key like any other then, so the stack gets it when the script has ended.
 
 Needs Xvfb and xdotool. Exit status 0 when every check passed, 1 otherwise.
 """
@@ -54,6 +61,10 @@ SCRIPT = os.path.join(HERE, 'wait-check.livecodescript')
 SOON = 1500
 HOLD = 2500
 WAIT = 5000
+# What Control-period stops, as the script calls it
+KINDS = (('wait', 'Control-period stops a wait'),
+         ('loop', 'and a script that waits for a short time again and again'),
+         ('shell', 'and one that waits for a shell command'))
 
 
 def verdicts(lines):
@@ -86,6 +97,21 @@ def verdicts(lines):
         waited = times.get('WAITED', 0)
         results.append((WAIT <= waited <= WAIT + SOON, 'the %s wait is as long as it was' % name,
                         'it was %d milliseconds' % waited))
+
+    for kind, what in KINDS:
+        stopped = clicks.get('STOPPED ' + kind)
+        results.append((stopped is not None and stopped < WAIT, what,
+                        'it went on' if stopped is None else 'after %d milliseconds' % stopped))
+    read = [(name, when) for name, when in clicks.items() if name.startswith('ENDED read')]
+    results.append((len(read) == 1 and read[0][0].endswith(' interrupted') and read[0][1] < WAIT,
+                    'it ends a read from a socket, which says so in the result',
+                    ', '.join('%s after %d milliseconds' % e for e in read) or 'it did not go on'))
+    ended = [(name, when) for name, when in clicks.items() if name.startswith('ENDED protected')]
+    results.append((len(ended) == 1 and ended[0][0].endswith(' true') and ended[0][1] >= WAIT,
+                    'one that must not be stopped goes on, and finds it in the interrupt',
+                    ', '.join('%s after %d milliseconds' % e for e in ended) or 'it did not go on'))
+    results.append(soon('and the stack gets the key when it has ended', 'KEY .', clicks,
+                        ended[0][0] if ended else None))
     return results
 
 
@@ -99,16 +125,25 @@ def run(engine_path):
         engine = subprocess.Popen([engine_path, SCRIPT], env=env, cwd=work,
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-        def ready():
-            return any(line.endswith(' READY') for line in read_lines(log_path))
-        end = time.time() + 60
-        while time.time() < end and engine.poll() is None and not ready():
-            time.sleep(0.1)
-        if not ready():
+        def wait_for(what, seconds=60):
+            end = time.time() + seconds
+            while time.time() < end:
+                if any(line.endswith(' ' + what) for line in read_lines(log_path)):
+                    return True
+                if engine.poll() is not None:
+                    break
+                time.sleep(0.1)
+            return False
+        if not wait_for('READY'):
             return [(False, 'the stack opened', 'no READY line (engine exit code %s)' % engine.poll())]
         # (moved first: a window that opens under the mouse gets no click)
         x(['xdotool', 'mousemove', '200', '200', 'mousemove', '250', '250', 'sleep', '0.5',
            'mousedown', '1', 'sleep', str(HOLD / 1000), 'mouseup', '1'], env)
+        for kind in [kind for kind, _ in KINDS] + ['read', 'protected']:
+            if wait_for('BEGIN ' + kind, 20):
+                # (no window manager gives the window the keyboard)
+                x(['xdotool', 'search', '--name', '^WaitCheck', 'windowfocus', 'sleep', '0.5', 'key', 'ctrl+period'],
+                  env)
         try:
             engine.wait(30)
         except subprocess.TimeoutExpired:

@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #include "osxprefix.h"
 
 #include "globdefs.h"
@@ -908,8 +912,10 @@ void MCMacOSXPrinter::GetProperties(bool p_include_output)
 	
     MCAutoStringRef t_document_name_str;
     // SN-2014-11-25: [[ Bug 14006 ]] GetJobName might return NULL, in which case we get an empty string, not an error
-    if (GetJobName() == NULL || !MCStringCreateWithCString(GetJobName(), &t_document_name_str))
+    if (GetJobName() == nil || MCStringIsEmpty(GetJobName()))
         t_document_name_str = MCdefaultstackptr -> gettitletext();
+    else
+        t_document_name_str = GetJobName();
 	
 	CFStringRef t_cf_document;
 	if (MCStringConvertToCFStringRef(*t_document_name_str, t_cf_document))

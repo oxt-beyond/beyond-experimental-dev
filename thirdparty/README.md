@@ -23,17 +23,23 @@ from 2.2.0 to 2.10.0 and FreeType from 2.10.4 to 2.14.3 (see their `ORIGIN`
 files). 0.2.8-dp.4 updated giflib from 5.2.2 to 6.1.3, libzip
 from 1.12 to 1.12.1 and libpq from PostgreSQL 17.11 to 17.12.
 0.2.8-experimental.5 updated HarfBuzz from 0.9.28 to 15.2.0, with changes
-that keep text shaped as 0.9.28 shaped it (see `libharfbuzz/ORIGIN`), and
-changed cairo 1.15.2 so that damaged fonts and JPEGs cannot make it read or
-write outside its memory (see `libcairo/ORIGIN`; `tools/ci/tests/test_cairo_pdf.py`
-holds its PDFs to those of before), and changed Skia's clip so that a rectangle
+that keep text shaped as 0.9.28 shaped it (see `libharfbuzz/ORIGIN`), changed
+cairo 1.15.2 so that damaged fonts and JPEGs cannot make it read or write
+outside its memory, and changed Skia's clip so that a rectangle
 wider than an int can count is cut (see `libskia/ORIGIN`;
 `tools/ci/tests/test_graphics_ops.py` holds what libgraphics and Skia draw to
 what they drew before, in the nightly fuzzing workflow's "graphics" job).
 0.2.10 replaced PCRE 8.45 (`libpcre/`), the last release of PCRE 1, by PCRE2
 10.49 (`libpcre2/`), with a mode in which a pattern matches what it matched
 before (see `libpcre2/ORIGIN`; `tools/ci/tests/test_pcre2.py` holds it to what
-PCRE 8.45 gave). `tools/ci/tests/test_thirdparty_libraries.py` compiles SQLite, expat,
+PCRE 8.45 gave), and libffi 3.2.1 by 3.8.3, with one set of headers for all
+platforms (see `libffi/ORIGIN`; `tools/ci/tests/test_libffi.py` makes random calls with
+it, on Linux, macOS and Windows). It also replaced cairo 1.15.2 with LiveCode's
+additions, and the pixman in it, by cairo 1.18.6 and pixman 0.46.4, with changes that
+keep links, bookmarks and what a PDF says about itself as they were, and that keep it
+inside the data of a damaged font or JPEG (see `libcairo/ORIGIN`;
+`tools/ci/tests/test_cairo_pdf.py` holds its PDFs to those of the release as it is).
+`tools/ci/tests/test_thirdparty_libraries.py` compiles SQLite, expat,
 FreeType, HarfBuzz, giflib and libzip from this folder and checks what they give
 against answers pinned from the versions before (Linux only, no build of the engine needed).
 

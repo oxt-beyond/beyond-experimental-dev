@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #include "prefix.h"
 
 #include "globdefs.h"
@@ -622,13 +626,18 @@ void MCMetaContext::drawlink(MCStringRef p_link, const MCRectangle& p_region)
 	if (t_mark != NULL)
 	{
 		t_mark -> link . region = p_region;
-		t_mark -> link . text = new_array<char>(MCStringGetLength(p_link) + 1);
+		t_mark -> link . text = NULL;
+
+		// OXT-Beyond: the text is copied, as UTF-8, into the context's own
+		//   memory. (It was a C string of native text that nothing freed.)
+		MCAutoStringRefAsUTF8String t_link;
+		if (t_link . Lock(p_link))
+			t_mark -> link . text = new_array<char>(t_link . Size() + 1);
 		if (t_mark -> link . text != NULL)
-        {
-            char *t_link;
-            /* UNCHECKED */ MCStringConvertToCString(p_link, t_link);
-			t_mark -> link . text = t_link;
-        }
+		{
+			memcpy(t_mark -> link . text, *t_link, t_link . Size());
+			t_mark -> link . text[t_link . Size()] = '\0';
+		}
 	}
 }
 

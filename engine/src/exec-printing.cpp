@@ -642,20 +642,58 @@ void MCPrintingExecPrintCardIntoRect(MCExecContext& ctxt, MCCard *p_card, MCRect
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// OXT-Beyond: a printer takes its options as texts. A value that a script
+// computed (a number, true or false, binary data) becomes the text that the
+// script would see, and an array, which has none, an empty one. (An option of
+// these kinds made the printing fail.)
+struct MCPrintingOptionsContext
+{
+	MCExecContext *context;
+	MCArrayRef texts;
+};
+
+static bool MCPrintingConvertOption(void *p_context, MCArrayRef p_options, MCNameRef p_key, MCValueRef p_value)
+{
+	MCPrintingOptionsContext *t_context;
+	t_context = static_cast<MCPrintingOptionsContext *>(p_context);
+
+	MCAutoStringRef t_text;
+	return t_context -> context -> ConvertToString(p_value, &t_text) &&
+			MCArrayStoreValue(t_context -> texts, true, p_key, *t_text);
+}
+
 void MCPrintingExecOpenPrintingToDestination(MCExecContext& ctxt, MCStringRef p_destination, MCStringRef p_filename, MCArrayRef p_options)
 {
+	MCAutoArrayRef t_options;
+	if (p_options != nil)
+	{
+		MCPrintingOptionsContext t_context;
+		t_context . context = &ctxt;
+		if (!MCArrayCreateMutable(&t_options))
+		{
+			ctxt . Throw();
+			return;
+		}
+		t_context . texts = *t_options;
+		if (!MCArrayApply(p_options, MCPrintingConvertOption, &t_context))
+		{
+			ctxt . Throw();
+			return;
+		}
+	}
+
 #if defined(__EMSCRIPTEN__)
 	// OXT-Beyond: a web standalone has no revpdfprinter library to load: its
 	// own printer writes the PDF (em-printer.cpp)
 	if (MCStringIsEqualToCString(p_destination, "pdf", kMCCompareCaseless) &&
-		MCEmscriptenPDFPrinterCreate(p_filename, p_options, MCprinter))
+		MCEmscriptenPDFPrinterCreate(p_filename, *t_options, MCprinter))
 	{
 		MCPrintingExecOpenPrinting(ctxt);
 		return;
 	}
 #endif
 
-	if (MCCustomPrinterCreate(p_destination, p_filename, p_options, (MCCustomPrinter*&)MCprinter))
+	if (MCCustomPrinterCreate(p_destination, p_filename, *t_options, (MCCustomPrinter*&)MCprinter))
     {
 		MCPrintingExecOpenPrinting(ctxt);
         return;
@@ -882,8 +920,9 @@ void MCPrintingGetPrintPageRectangle(MCExecContext& ctxt, MCRectangle &r_value)
 
 void MCPrintingGetPrintJobName(MCExecContext& ctxt, MCStringRef &r_value)
 {
-	if (!MCStringCreateWithCString(MCprinter -> GetJobName(), r_value))
-		ctxt . Throw();
+	MCStringRef t_name;
+	t_name = MCprinter -> GetJobName();
+	r_value = MCValueRetain(t_name != nil ? t_name : kMCEmptyString);
 }
 
 void MCPrintingSetPrintJobName(MCExecContext& ctxt, MCStringRef p_value)

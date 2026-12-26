@@ -214,6 +214,33 @@ on TestHyperCardImportButtons
    _Close tStack
 end TestHyperCardImportButtons
 
+on TestHyperCardImportedButtonsAreSaved
+   -- The text of a button, the items of a pop-up menu, the one that is chosen
+   -- and the width of its title were there after the import, and gone when the
+   -- stack had been saved and was opened again
+   local tStack, tFile, tFormat
+   repeat for each item tFormat in "2.4,2.7,5.5,7.0,8.1"
+      put _Import("TestButtonProperties") into tStack
+      put the tempName into tFile
+      lock messages
+      save stack tStack as tFile with format tFormat
+      unlock messages
+      TestAssert "in format" && tFormat & ": saved", the result is empty and there is a file tFile
+      _Close tStack
+      lock messages
+      TestAssert "in format" && tFormat & ": opened again", the short name of stack tFile is tStack
+      unlock messages
+      TestAssert "in format" && tFormat & ": a button's text", the text of _BgButton(tFile, 1, 13) is "some button content"
+      TestAssert "in format" && tFormat & ": a button without text has none", the text of _BgButton(tFile, 1, 12) is empty
+      TestAssert "in format" && tFormat & ": a pop-up menu's items", \
+         the text of _BgButton(tFile, 2, 1) is replaceText("1,2,3,4,5", comma, return)
+      TestAssert "in format" && tFormat & ": and the chosen one", the menuHistory of _BgButton(tFile, 2, 1) is 4
+      TestAssert "in format" && tFormat & ": the width of its title", the labelWidth of _BgButton(tFile, 2, 2) is 23
+      _Close tFile
+      delete file tFile
+   end repeat
+end TestHyperCardImportedButtonsAreSaved
+
 on TestHyperCardImportFields
    local tStack, tStyles
    put _Import("TestFieldProperties") into tStack

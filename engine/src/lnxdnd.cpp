@@ -164,7 +164,8 @@ MCDragAction MCScreenDC::dodragdrop(Window w, MCDragActionSet p_allowed_actions,
     
     // Get the list of supported targets
     MCLinuxRawClipboard* t_dragboard = static_cast<MCLinuxRawClipboard*> (MCdragboard->GetRawClipboard());
-    MCAutoDataRef t_targets(t_dragboard->CopyTargets());
+    MCAutoDataRef t_targets;
+    t_targets.Give(t_dragboard->CopyTargets());
     if (*t_targets == NULL)
         return DRAG_ACTION_NONE;
     
@@ -310,6 +311,12 @@ MCDragAction MCScreenDC::dodragdrop(Window w, MCDragActionSet p_allowed_actions,
                 // program wants what is on the clipboard, which is not what is
                 // being dragged
                 HandleSelectionRequest(t_event);
+                break;
+                
+            case GDK_PROPERTY_NOTIFY:
+            case GDK_DESTROY:
+                // One of them has taken a piece of something large
+                HandleSelectionTransfer(t_event);
                 break;
                 
             case GDK_DRAG_ENTER:

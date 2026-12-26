@@ -9,8 +9,10 @@ The Stack Player's page (tools/web-player). The player's home, its
 library, its menu bar and the About window are HTML; the stack the user
 opens is drawn by the web engine in the canvas, as in the engine's own
 page (engine/rsrc/emscripten-html-template.html). build_player.py puts
-the engine's file name in place of @ENGINE_JS@ and the site's stamp in
-place of @STAMP@, and copies assets/ beside the page.
+the engine's file name in place of @ENGINE_JS@, the site's stamp in
+place of @STAMP@ and the address of the source code in place of
+@SOURCE_URL@, and copies assets/ beside the page. The licences of the
+engine and of everything in it are beside it too, in licenses/.
 
 The look is OXT-Beyond's own, as the site's front page and web stacks
 gallery wear it: the logo's night sky over the top and behind a stack,
@@ -484,6 +486,7 @@ dialog.answer .actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:
     <div class="inner">
       <p>OXT-Beyond Stack Player <span id="version"></span>. Everything runs on this device; your stacks are not uploaded.</p>
       <p><button id="footer-about">About, and what works on the web</button></p>
+      <p><a href="licenses/" target="_blank" rel="noopener">Licenses and source code</a></p>
     </div>
   </footer>
 </main>
@@ -560,7 +563,7 @@ dialog.answer .actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:
           <li><span class="mark"></span><div><b>Take your changes with you</b><span class="t">Download copy saves the stack as it is now, with whatever it or you changed, as a file that OpenXTalk and other compatible engines open.</span></div></li>
         </ul>
         <p class="intro" style="margin-top:1rem">It is a beta. Most modern stacks work; a few things no browser allows, and a few are not done yet. The other pages say which, in plain English.</p>
-        <dl class="facts"><dt>Engine</dt><dd id="about-version">Loading...</dd><dt>Made with</dt><dd>OXT-Beyond's web export (an HTML5 standalone)</dd><dt>License</dt><dd>GNU GPL v3</dd></dl>
+        <dl class="facts"><dt>Engine</dt><dd id="about-version">Loading...</dd><dt>Made with</dt><dd>OXT-Beyond's web export (an HTML5 standalone)</dd><dt>License</dt><dd><a href="licenses/" target="_blank" rel="noopener">GNU GPL v3, and the licenses of the parts inside it</a></dd><dt>Source code</dt><dd><a href="@SOURCE_URL@" target="_blank" rel="noopener">The code this player was built from</a></dd></dl>
       </section>
       <section id="pane-works" data-tone="2" hidden>
         <h2>What works</h2>
