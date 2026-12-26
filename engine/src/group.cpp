@@ -2621,10 +2621,9 @@ IO_stat MCGroup::extendedload(MCObjectInputStream& p_stream, uint32_t p_version,
 	return t_stat;
 }
 
-void MCGroup::checkunicode(void)
+bool MCGroup::hasnativetexts(void) const
 {
-	if (!MCStringIsNative(label))
-		m_font_flags |= FF_HAS_UNICODE;
+	return MCStringIsNative(label);
 }
 
 IO_stat MCGroup::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_t p_version)

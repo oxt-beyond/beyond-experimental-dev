@@ -38,6 +38,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "stackfileformat.h"
 
+#include <vector>
+
 ////////////////////////////////////////////////////////////////////////////////
 
 struct MCLogicalFontTableEntry
@@ -57,6 +59,9 @@ inline bool operator== (const MCLogicalFontTableEntry& a, const MCLogicalFontTab
 static uint32_t s_logical_font_table_size = 0;
 static uint32_t s_logical_font_table_capacity = 0;
 static MCLogicalFontTableEntry *s_logical_font_table = nil;
+
+// The objects that are marked as Unicode only for as long as the table is there.
+static std::vector<MCObjectHandle> s_marked_objects;
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -145,19 +150,17 @@ public:
 		return OnObject(p_graphic);
 	}
 
-	// The formats since 7.0 have all text as Unicode. In those before, the text of
-	// a button that is not marked is native, with "?" for what that has not.
 	bool OnButton(MCButton *p_button)
 	{
-		if (m_version < kMCStackFileFormatVersion_7_0)
-			p_button -> checkunicode();
+		if (!p_button -> hasnativetexts())
+			MarkForLegacyFormats(p_button);
 		return OnObject(p_button);
 	}
 
 	bool OnGroup(MCGroup *p_group)
 	{
-		if (m_version < kMCStackFileFormatVersion_7_0)
-			p_group -> checkunicode();
+		if (!p_group -> hasnativetexts())
+			MarkForLegacyFormats(p_group);
 		return OnObject(p_group);
 	}
 
@@ -201,6 +204,18 @@ public:
 	}
 
 private:
+	// The formats since 7.0 have all text as Unicode. In those before, the text of
+	// an object that is not marked is native, with "?" for what that has not.
+	// MCLogicalFontTableFinish takes the mark away again.
+	void MarkForLegacyFormats(MCObject *p_object)
+	{
+		if (m_version >= kMCStackFileFormatVersion_7_0 || p_object -> hasunicode())
+			return;
+
+		p_object -> sethasunicode(true);
+		s_marked_objects . push_back(p_object -> GetHandle());
+	}
+
 	uint32_t m_version;
 	MCNameRef m_current_textfont;
 	uint2 m_current_textsize;
@@ -249,6 +264,11 @@ void MCLogicalFontTableFinish(void)
 	s_logical_font_table_size = 0;
 	s_logical_font_table_capacity = 0;
 	s_logical_font_table = nil;
+
+	for (const MCObjectHandle& t_object : s_marked_objects)
+		if (t_object . IsValid())
+			t_object -> sethasunicode(false);
+	s_marked_objects . clear();
 }
 
 IO_stat MCLogicalFontTableLoad(IO_handle p_stream, uint32_t p_version)

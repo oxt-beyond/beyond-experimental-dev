@@ -280,6 +280,44 @@ on TestLabelsThatAreNotNativeComeBackInEveryFormat
    end repeat
 end TestLabelsThatAreNotNativeComeBackInEveryFormat
 
+on TestALegacySaveLeavesTheLabelsAsTheyWere
+   -- A save in a format before 7.0 marks buttons and groups with such labels as
+   -- Unicode, but only while it writes them. A mark that stays shows in their
+   -- encoding and in the file of the next save.
+   TestSkipIfNot "write"
+
+   local tFormat, tFile, tDefault, tBefore, tAfter
+   put the defaultStack into tDefault
+   lock messages
+   create invisible stack "StackFormatsMarks"
+   set the defaultStack to "StackFormatsMarks"
+   create button "Button"
+   set the label of button "Button" to _NotNative()
+   create button "Menu"
+   set the style of button "Menu" to "menu"
+   set the text of button "Menu" to _NotNative()
+   create button "Inside"
+   group button "Inside"
+   set the name of last group to "Group"
+   set the label of group "Group" to _NotNative()
+   repeat for each item tFormat in "2.7,5.5"
+      put _TempFile() into tFile
+      save stack "StackFormatsMarks" as tFile with newest format
+      put the encoding of button "Button" && the encoding of button "Menu" && the encoding of group "Group" into tBefore["encodings"]
+      put URL ("binfile:" & tFile) into tBefore["file"]
+      save stack "StackFormatsMarks" as tFile with format tFormat
+      save stack "StackFormatsMarks" as tFile with newest format
+      put the encoding of button "Button" && the encoding of button "Menu" && the encoding of group "Group" into tAfter["encodings"]
+      put URL ("binfile:" & tFile) into tAfter["file"]
+      TestAssertIs "format" && tFormat & ": the encodings after it", tAfter["encodings"], tBefore["encodings"]
+      TestAssert "format" && tFormat & ": the newest format's file after it is the same as before", \
+            tBefore["file"] is not empty and tAfter["file"] is tBefore["file"]
+   end repeat
+   set the defaultStack to tDefault
+   delete stack "StackFormatsMarks"
+   unlock messages
+end TestALegacySaveLeavesTheLabelsAsTheyWere
+
 on TestAGraphicWhoseLabelIsNotNativeKeepsItsFont
    -- The fonts of a stack are saved in a table, which is made before its objects
    -- are written. A graphic whose label is not native got there too late: it was

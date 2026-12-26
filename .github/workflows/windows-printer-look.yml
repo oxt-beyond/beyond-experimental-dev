@@ -10,6 +10,7 @@ on:
     paths: [.github/workflows/windows-printer-look.yml]
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
@@ -53,14 +54,15 @@ jobs:
           add-to-path: 'false'
           packages: flex bison m4 gawk sed grep curl tar bzip2 make
 
-      # main's libraries, but for those of thirdparty/, which this branch changes
-      - name: Restore prebuilt libraries
-        id: prebuilt-cache
-        uses: actions/cache/restore@v6
+      # The libraries that pull request 27's build made, but for those of
+      # thirdparty/, which this branch changes
+      - name: Download prebuilt libraries
+        uses: actions/download-artifact@v8
         with:
+          name: prebuilt-libraries-win-x86_64
+          run-id: 51950151327
+          github-token: ${{ github.token }}
           path: prebuilt/packaged
-          key: prebuilt-win32-x86_64-v143_static_release-none
-          restore-keys: prebuilt-win32-x86_64-v143_static_release-
 
       - name: Build the Thirdparty libraries from thirdparty/
         timeout-minutes: 90

@@ -3573,10 +3573,9 @@ void MCButton::trytochangetonative(void)
 	switchunicode(false);
 }
 
-void MCButton::checkunicode(void)
+bool MCButton::hasnativetexts(void) const
 {
-	if (!MCStringIsNative(label) || !MCStringIsNative(menustring) || !MCStringIsNative(acceltext))
-		switchunicode(true);
+	return MCStringIsNative(label) && MCStringIsNative(menustring) && MCStringIsNative(acceltext);
 }
 
 ///////////////////////////////////////////////////////////////////////////////
