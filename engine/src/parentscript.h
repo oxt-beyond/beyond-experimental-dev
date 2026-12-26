@@ -169,9 +169,6 @@ public:
 	// if one exists and if not, will create one.
 	static MCParentScriptUse *Acquire(MCObject *p_referrer, uint32_t p_id, MCNameRef p_stack);
 	
-	// Attempt to locate an existing parent script based on the given object.
-	static MCParentScript *Lookup(MCObject *p_object);
-
 	// Flush the reference to the given object since it is no longer valid.
 	static void FlushObject(MCObject *p_object);
 
@@ -209,10 +206,12 @@ public:
 	// cloned or when a parent script object is acquired.
 	void Attach(MCParentScriptUse *p_use);
 	
-	// MW-2013-05-30: [[ InheritedPscripts ]] Rework the super-use chains of each use.
-	bool Reinherit(void);
-	
-	// 
+	// MW-2013-05-30: [[ InheritedPscripts ]] Rework the super-use chains of each use
+	// of the given object.
+	static bool Reinherit(MCObject *p_object);
+
+	// Make a list of the long ids of what uses the given object.
+	static bool CopyUses(MCObject *p_object, MCArrayRef& r_uses);
 
 	// Return the id of the parent script's control
 	uint32_t GetObjectId(void) const;
@@ -226,12 +225,16 @@ public:
 
 	// Return whether the parent script is blocked from resolution.
 	bool IsBlocked(void) const;
-    
-    bool CopyUses(MCArrayRef& r_use);
 
 private:
 	MCParentScript(void);
 	~MCParentScript(void);
+
+	// OXT-Beyond: Call the given function with each parent script that is resolved to
+	// the given object, until it returns false. There is more than one when the object
+	// got another id: what had it as its behavior before keeps it with the old id until
+	// the stack is opened again. (The engine crashed, since it minded only one of them)
+	template<typename T> static bool ForEach(MCObject *p_object, T p_call);
 
 	// Remove this parent script from the table.
 	void Remove(void);

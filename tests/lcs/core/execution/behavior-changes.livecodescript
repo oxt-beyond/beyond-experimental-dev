@@ -278,3 +278,140 @@ on TestBehaviorsInACircle
    TestAssertIs "with no circle all is as it was", \
          _Asked("a", "who") & comma & _Asked("b", "who"), "the behavior,the behavior"
 end TestBehaviorsInACircle
+
+private function _Listed
+   -- What has the behavior, as the Script Editor asks for it
+   local tUses, tKey, tList
+   put the revBehaviorUses of _Behavior("behavior") into tUses
+   repeat for each key tKey in tUses
+      put the short name of tUses[tKey] & return after tList
+   end repeat
+   sort lines of tList
+   delete the last char of tList
+   replace return with comma in tList
+   return tList
+end _Listed
+
+private command _SetScriptOf pCount
+   local tNames, tPuts, tAt
+   repeat with tAt = 1 to pCount
+      put ", sV" & tAt after tNames
+      put "if pName is 'sV" & tAt & "' then put pValue into sV" & tAt & "|" after tPuts
+   end repeat
+   delete char 1 to 2 of tNames
+   _SetScript "behavior", "local" && tNames & "|on putIn pName, pValue|" & tPuts & "end putIn|" & \
+         "function kept|return sV1 & slash & sV" & pCount & "|end kept|"
+end _SetScriptOf
+
+private function _KeptInBoth
+   return _Asked("a", "kept") & comma & _Asked("b", "kept")
+end _KeptInBoth
+
+private command _KeepInBoth pCount, pA, pB
+   dispatch "putIn" to _Button("a") with "sV1", item 1 of pA
+   dispatch "putIn" to _Button("a") with "sV" & pCount, item 2 of pA
+   dispatch "putIn" to _Button("b") with "sV1", item 1 of pB
+   dispatch "putIn" to _Button("b") with "sV" & pCount, item 2 of pB
+end _KeepInBoth
+
+on TestBehaviorGetsAnotherId
+   -- What has the behavior by its old id keeps it as long as the stack is open
+   local tOld
+   _SetScriptOf 2
+   put the behavior of _Button("a") into tOld
+   set the id of _Behavior("behavior") to 5000
+   TestAssertIs "the object tells the old id", the behavior of _Button("a"), tOld
+   set the behavior of _Button("b") to _Behavior("behavior")
+   TestAssertIs "another one tells the new id", the behavior of _Button("b"), \
+         "button id 5000 of stack" && quote & "library" & quote
+   TestAssertIs "both are listed", _Listed(), "a,b"
+   _KeepInBoth 2, "1,2", "3,4"
+   TestAssertIs "each has its own variables", _KeptInBoth(), "1/2,3/4"
+
+   _SetScriptOf 200
+   TestAssertIs "with another script they are empty", _KeptInBoth(), "/,/"
+   _KeepInBoth 200, "5,6", "7,8"
+   TestAssertIs "   and can be set", _KeptInBoth(), "5/6,7/8"
+
+   set the preserveVariables to true
+   _SetScriptOf 300
+   set the preserveVariables to false
+   TestAssertIs "with the preserveVariables they stay", _KeptInBoth(), "5/,7/"
+   _KeepInBoth 300, "9,10", "11,12"
+   TestAssertIs "   and can be set", _KeptInBoth(), "9/10,11/12"
+end TestBehaviorGetsAnotherId
+
+on TestBehaviorOfAChangedIdIsDeleted
+   _SetScriptOf 2
+   set the id of _Behavior("behavior") to 5000
+   set the behavior of _Button("b") to _Behavior("behavior")
+   _KeepInBoth 2, "1,2", "3,4"
+   delete button "behavior" of stack "library"
+   TestAssertIs "no object finds it", _KeptInBoth(), "unhandled,unhandled"
+end TestBehaviorOfAChangedIdIsDeleted
+
+on TestBehaviorOfAChangedIdIsUsedAndDeleted
+   _SetScriptOf 2
+   set the id of _Behavior("behavior") to 5000
+   set the behavior of _Button("b") to _Behavior("behavior")
+   _KeepInBoth 2, "1,2", "3,4"
+   set the behavior of _Button("b") to empty
+   TestAssertIs "the other one still has it", _KeptInBoth(), "1/2,unhandled"
+   delete button "behavior" of stack "library"
+   TestAssertIs "no object finds it", _KeptInBoth(), "unhandled,unhandled"
+end TestBehaviorOfAChangedIdIsUsedAndDeleted
+
+on TestBehaviorOfAChangedIdGetsABehavior
+   _SetScriptOf 1
+   _SetScript "another", "function who|return 'another'|end who|"
+   set the id of _Behavior("behavior") to 5000
+   set the behavior of _Button("b") to _Behavior("behavior")
+   set the behavior of _Behavior("behavior") to _Behavior("another")
+   TestAssertIs "both find its behavior", _Asked("a", "who") & comma & _Asked("b", "who"), "another,another"
+end TestBehaviorOfAChangedIdGetsABehavior
+
+on TestAnotherButtonGetsTheOldId
+   -- It is the behavior of what tells that id, as soon as it is the behavior of one more
+   local tOld
+   _SetScriptOf 200
+   put the id of _Behavior("behavior") into tOld
+   dispatch "putIn" to _Button("a") with "sV200", 1
+   set the id of _Behavior("behavior") to 5000
+   set the id of _Behavior("another") to tOld
+   TestAssertIs "it still has the first one", _Asked("a", "kept"), "/1"
+   _SetScript "another", "local sOne = 'another'|function kept|return sOne|end kept|"
+   set the behavior of _Button("b") to _Behavior("another")
+   TestAssertIs "both have the other one", _KeptInBoth(), "another,another"
+end TestAnotherButtonGetsTheOldId
+
+on TestManyBehaviors
+   -- More than the engine's table of them has places at first
+   constant kCount = 1200
+   local tAt, tWrong
+   lock messages
+   create invisible stack "other"
+   set the defaultStack to "other"
+   set the uFunction of stack "other" to "function kept" & return & "return the short name of this me" & return & "end kept"
+   repeat with tAt = 1 to kCount
+      create button ("b" & tAt)
+      set the script of it to the uFunction of stack "other"
+      create button ("o" & tAt)
+      set the behavior of it to the long id of button ("b" & tAt) of stack "other"
+   end repeat
+   unlock messages
+   repeat with tAt = kCount down to 1
+      dispatch function "kept" to button ("o" & tAt) of stack "other"
+      if the result is not ("b" & tAt) then add 1 to tWrong
+      if tAt mod 3 is 0 then
+         set the behavior of button ("o" & tAt) of stack "other" to empty
+      else if tAt mod 3 is 1 then
+         delete button ("b" & tAt) of stack "other"
+      end if
+   end repeat
+   TestAssertIs "each has its own", tWrong, empty
+   repeat with tAt = 1 to kCount
+      dispatch function "kept" to button ("o" & tAt) of stack "other"
+      if it is not item (tAt mod 3 + 1) of "unhandled,unhandled,handled" then add 1 to tWrong
+   end repeat
+   TestAssertIs "and those that are left too", tWrong, empty
+end TestManyBehaviors

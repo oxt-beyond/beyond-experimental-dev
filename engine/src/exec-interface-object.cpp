@@ -1931,13 +1931,8 @@ void MCObject::SetParentScript(MCExecContext& ctxt, MCStringRef new_parent_scrip
 	//   uses of this object if it is being used as a parentScript. This
 	//   is because the inheritence hierarchy has been updated and so the
 	//   super_use chains need to be remade.
-	MCParentScript *t_this_parent;
-	if (getisparentscript())
-	{
-		t_this_parent = MCParentScript::Lookup(this);
-		if (t_success && t_this_parent != nil)
-			t_success = t_this_parent -> Reinherit();
-	}
+	if (t_success && getisparentscript())
+		t_success = MCParentScript::Reinherit(this);
 
 	if (t_success)
 		return;
@@ -5018,16 +5013,7 @@ void MCObject::GetEffectiveRevScriptDescription(MCExecContext& ctxt, MCValueRef&
 
 void MCObject::GetRevBehaviorUses(MCExecContext& ctxt, MCArrayRef& r_objects)
 {
-    MCParentScript *t_parent;
-    t_parent = MCParentScript::Lookup(this);
-    
-    if (t_parent == nullptr)
-    {
-        r_objects = MCValueRetain(kMCEmptyArray);
-        return;
-    }
-    
-    if (!t_parent->CopyUses(r_objects))
+    if (!MCParentScript::CopyUses(this, r_objects))
     {
         ctxt.Throw();
         return;

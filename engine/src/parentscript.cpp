@@ -466,20 +466,37 @@ void MCParentScript::Flush(void)
 		t_use -> LeaveVars();
 }
 
-bool MCParentScript::CopyUses(MCArrayRef& r_use)
+template<typename T> bool MCParentScript::ForEach(MCObject *p_object, T p_call)
+{
+	for(uint32_t t_index = 0; t_index < s_table_capacity; ++t_index)
+	{
+		for(MCParentScript *t_script = s_table[t_index]; t_script != NULL; t_script = t_script -> m_chain)
+			if (t_script -> m_object == p_object && !p_call(t_script))
+				return false;
+	}
+
+	return true;
+}
+
+bool MCParentScript::CopyUses(MCObject *p_object, MCArrayRef& r_use)
 {
     MCAutoArrayRef t_use_list;
     if (!MCArrayCreateMutable(&t_use_list))
         return false;
     
     index_t t_index = 1;
-    for(MCParentScriptUse *t_use = m_first_use; t_use != NULL; t_use = t_use -> m_next_use)
-    {
-        MCAutoValueRef t_object_id;
-        if (!(t_use -> GetReferrer() -> names(P_LONG_ID, &t_object_id)) ||
-            !MCArrayStoreValueAtIndex(*t_use_list, t_index++, *t_object_id))
-            return false;
-    }
+    if (!ForEach(p_object, [&](MCParentScript *p_script)
+        {
+            for(MCParentScriptUse *t_use = p_script -> m_first_use; t_use != NULL; t_use = t_use -> m_next_use)
+            {
+                MCAutoValueRef t_object_id;
+                if (!(t_use -> GetReferrer() -> names(P_LONG_ID, &t_object_id)) ||
+                    !MCArrayStoreValueAtIndex(*t_use_list, t_index++, *t_object_id))
+                    return false;
+            }
+            return true;
+        }))
+        return false;
     
     if (!t_use_list.MakeImmutable())
     {
@@ -493,13 +510,19 @@ bool MCParentScript::CopyUses(MCArrayRef& r_use)
 
 // MW-2013-05-30: [[ InheritedPscripts ]] Loop through all uses of this parentScript
 //   and ensure the super-use chains are correct.
-bool MCParentScript::Reinherit(void)
+bool MCParentScript::Reinherit(MCObject *p_object)
 {
+	// (The table can shrink while the chains are made anew)
+	MCAutoArray<MCParentScript *> t_scripts;
+	if (!ForEach(p_object, [&](MCParentScript *p_script) { return t_scripts . Push(p_script); }))
+		return false;
+
 	// Iterate through all the uses, calling inherit on each one to make sure that
 	// the super-use chain is updated appropriately.
-	for(MCParentScriptUse *t_use = m_first_use; t_use != NULL; t_use = t_use -> m_next_use)
-		if (!t_use -> Inherit())
-			return false;
+	for(uindex_t i = 0; i < t_scripts . Size(); i++)
+		for(MCParentScriptUse *t_use = t_scripts[i] -> m_first_use; t_use != NULL; t_use = t_use -> m_next_use)
+			if (!t_use -> Inherit())
+				return false;
 			
 	return true;
 }
@@ -611,49 +634,30 @@ MCParentScriptUse *MCParentScript::Acquire(MCObject *p_referrer, uint32_t p_id, 
 	return t_use;
 }
 
-MCParentScript *MCParentScript::Lookup(MCObject *p_object)
-{
-	for(uint32_t t_index = 0; t_index < s_table_capacity; ++t_index)
-	{
-		for(MCParentScript *t_script = s_table[t_index]; t_script != NULL; t_script = t_script -> m_chain)
-			if (t_script -> m_object == p_object)
-				return t_script;
-	}
-	
-	return nil;
-}
-
 void MCParentScript::PreserveVars(MCObject *p_object, uint32_t *p_map, MCVariable *p_new_vars, MCValueRef *p_new_var_inits, uint32_t p_new_var_count)
 {
-	MCParentScript *t_script;
-	t_script = Lookup(p_object);
-	if (t_script == nil)
-		return;
-
-	for(MCParentScriptUse *t_use = t_script -> m_first_use; t_use != NULL; t_use = t_use -> m_next_use)
-		t_use -> PreserveVars(p_map, p_new_vars, p_new_var_inits, p_new_var_count);
+	ForEach(p_object, [&](MCParentScript *p_script)
+	{
+		for(MCParentScriptUse *t_use = p_script -> m_first_use; t_use != NULL; t_use = t_use -> m_next_use)
+			t_use -> PreserveVars(p_map, p_new_vars, p_new_var_inits, p_new_var_count);
+		return true;
+	});
 }
 
 void MCParentScript::ClearVars(MCObject *p_object)
 {
-	MCParentScript *t_script;
-	t_script = Lookup(p_object);
-	if (t_script == nil)
-		return;
-
-	for(MCParentScriptUse *t_use = t_script -> m_first_use; t_use != NULL; t_use = t_use -> m_next_use)
-		t_use -> ClearVars();
+	ForEach(p_object, [](MCParentScript *p_script)
+	{
+		for(MCParentScriptUse *t_use = p_script -> m_first_use; t_use != NULL; t_use = t_use -> m_next_use)
+			t_use -> ClearVars();
+		return true;
+	});
 }
 
 // Remove all references to the given object
 void MCParentScript::FlushObject(MCObject *p_object)
 {
-	MCParentScript *t_script;
-	t_script = Lookup(p_object);
-	if (t_script == nil)
-		return;
-
-	t_script -> Flush();
+	ForEach(p_object, [](MCParentScript *p_script) { p_script -> Flush(); return true; });
 }
 
 // Remove all references to the given object
@@ -709,8 +713,8 @@ void MCParentScript::Detach(MCParentScriptUse *p_use)
 
 		// MW-2009-01-28: [[ Inherited parentScripts ]]
 		// Unset the object's IS_PARENTSCRIPT state as it is no longer being used as
-		// one.
-		if (m_object != NULL)
+		// one (unless there is another parent script for it).
+		if (m_object != NULL && ForEach(m_object, [](MCParentScript *) { return false; }))
 			m_object -> setisparentscript(false);
 
 		// Now delete our state
