@@ -27,6 +27,9 @@ tools/ci/clipboard-exchange-check.livecodescript, which does the lines of
 script that this one writes, on an Xvfb screen of its own. Each of CHECKS says
 what it is about.
 
+windows_exchange_check.py does the same on Windows. clipboard_exchange.py has what
+both are made of.
+
 Up to 0.2.9 the last form that another program offered was not there, more than
 256 KB came in as 8 bytes, 20 MB did not get out, a form that was refused had the
 data of the one before it, every form was asked for each time (DELETE among
@@ -37,29 +40,20 @@ Needs Xvfb, xdotool and python3-xlib. Exit status 0 when every check passed, 1
 otherwise.
 """
 
-import argparse
 import contextlib
-import hashlib
 import os
 import shutil
-import struct
-import subprocess
 import sys
-import tempfile
 import time
-import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from grab_menu_check import log, start_xvfb, x  # noqa: E402
+from clipboard_exchange import (  # noqa: E402
+    BUTTON, FIELD, TEXT, WINDOW, Test, Wrong, about, arguments, checks_of, log, png, report, run, same)
+from grab_menu_check import start_xvfb, x  # noqa: E402
 
-SCRIPT = os.path.join(HERE, 'clipboard-exchange-check.livecodescript')
 PEER = os.path.join(HERE, 'x11_peer.py')
-# Of the script's window, and in it
-WINDOW = 'Exchange'
-FIELD = '100,50'
-BUTTON = '300,50'
 # What a program that never answers may cost, and what it must not, in seconds
 SLOW = 7.0
 AT_ONCE = 0.6
@@ -67,41 +61,7 @@ AT_ONCE = 0.6
 CHECKS = []
 
 
-def check(what):
-    def add(function):
-        CHECKS.append((what, function))
-        return function
-    return add
-
-
-class Wrong(Exception):
-    pass
-
-
-def same(got, wanted, what='it'):
-    if got != wanted:
-        raise Wrong('%s is %s, not %s' % (what, short(got), short(wanted)))
-
-
-def short(value):
-    text = value.decode('latin-1') if isinstance(value, bytes) else str(value)
-    return repr(text if len(text) <= 120 else text[:120] + '...')
-
-
-def about(data):
-    """As the script's: how much it is and which bytes, or a short one itself"""
-    return data if len(data) <= 40 else b'%d %s' % (len(data), hashlib.md5(data).hexdigest().encode())
-
-
-def png(width, height, colour, rest=0):
-    """A picture of one colour, with that many more bytes of text in it"""
-    def chunk(kind, data):
-        return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
-    rows = (b'\0' + bytes(colour) * width) * height
-    text = chunk(b'tEXt', b'Comment\0' + b'x' * rest) if rest else b''
-    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0)) + text +
-            chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b''))
-
+check = checks_of(CHECKS)
 
 WORDS = 'Grüße, 10 €'.encode()
 DATA = {'words': WORDS,
@@ -113,121 +73,21 @@ DATA = {'words': WORDS,
         'files': b'file:///tmp/one%20file.txt\r\nfile:///tmp/a+b.txt\r\n'}
 
 
-class Other:
-    """The other program, while it runs"""
-    def __init__(self, test, args):
-        test.others += 1
-        self.out = test.path('other%d' % test.others)
-        with open(self.out, 'wb') as out:
-            self.proc = subprocess.Popen([sys.executable, PEER] + args, stdin=subprocess.PIPE,
-                                         stdout=out, stderr=subprocess.STDOUT)
-
-    def lines(self):
-        with open(self.out, encoding='utf-8', errors='replace') as f:
-            return f.read().splitlines()
-
-    def asked(self):
-        return [line[6:] for line in self.lines() if line.startswith('ASKED ')]
-
-    def wait_for(self, word, seconds=20):
-        """The first line that begins so"""
-        end = time.time() + seconds
-        while time.time() < end:
-            for line in self.lines():
-                if line.split(' ')[0] == word:
-                    return line
-            if self.proc.poll() is not None and not self.lines():
-                break
-            time.sleep(0.02)
-        raise Wrong('the other program never said %s but %s' % (word, short('; '.join(self.lines()))))
-
-    def end(self):
-        self.proc.stdin.close()
-        try:
-            self.proc.wait(20)
-        except subprocess.TimeoutExpired:
-            self.proc.kill()
-            self.proc.wait()
-
-
-class Test:
-    """An engine on a screen, and the other program beside it"""
+class X11Test(Test):
+    """An engine on an Xvfb screen, and x11_peer.py beside it"""
     def __init__(self, engine):
-        self.work = tempfile.mkdtemp(prefix='oxt-exchange-')
-        self.engine_path = engine
-        self.engine = None
-        self.others = 0
-        for name, data in DATA.items():
-            self.write(name, data)
+        super().__init__(engine, DATA)
+
+    def open_screen(self):
         self.xvfb, self.display = start_xvfb()
-        self.env = dict(os.environ, DISPLAY=self.display)
+        self.env['DISPLAY'] = self.display
 
-    def path(self, name):
-        return os.path.join(self.work, name)
+    def close_screen(self):
+        self.xvfb.kill()
+        self.xvfb.wait()
 
-    def write(self, name, data):
-        with open(self.path(name) + '.new', 'wb') as f:
-            f.write(data)
-        os.rename(self.path(name) + '.new', self.path(name))
-
-    def read(self, name):
-        with open(self.path(name), 'rb') as f:
-            return f.read()
-
-    # The engine
-
-    def do(self, script, seconds=60):
-        """What a script says that runs in the engine, as bytes"""
-        if self.engine is None or self.engine.poll() is not None:
-            self.steps = 0
-            self.folder = tempfile.mkdtemp(prefix='engine', dir=self.work)
-            self.engine = subprocess.Popen([self.engine_path, SCRIPT], cwd=self.work,
-                                           env=dict(self.env, OXT_EXCHANGE=self.folder),
-                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        self.steps += 1
-        step = os.path.join(self.folder, 'step%d' % self.steps)
-        said = os.path.join(self.folder, 'said%d' % self.steps)
-        self.write(step, script.encode('latin-1'))
-        end = time.time() + seconds
-        while not os.path.exists(said):
-            if self.engine.poll() is not None:
-                raise Wrong('the engine ended with %s' % self.engine.poll())
-            if time.time() > end:
-                self.stop_engine()
-                raise Wrong('the script did not end')
-            time.sleep(0.01)
-        with open(said, 'rb') as f:
-            text = f.read()
-        if text.startswith(b'ERROR'):
-            raise Wrong('a script error: %s' % short(text))
-        return text[:-1] if text.endswith(b'\n') else text
-
-    def stop_engine(self):
-        if self.engine is not None and self.engine.poll() is None:
-            self.engine.kill()
-            self.engine.wait()
-
-    def memory(self):
-        """How much the engine uses, in MB"""
-        with open('/proc/%d/status' % self.engine.pid) as f:
-            for line in f:
-                if line.startswith('VmRSS'):
-                    return int(line.split()[1]) // 1024
-        return 0
-
-    # The other program
-
-    def forms(self, forms):
-        """FORM=NAME[:HOW] with the files that are meant"""
-        return [f.partition('=')[0] + '=' + self.path(f.partition('=')[2]) for f in forms]
-
-    @contextlib.contextmanager
-    def other(self, *args):
-        other = Other(self, list(args))
-        try:
-            yield other
-        finally:
-            other.end()
+    def other_command(self):
+        return [sys.executable, PEER]
 
     @contextlib.contextmanager
     def offers(self, *forms, selection='CLIPBOARD'):
@@ -262,21 +122,8 @@ class Test:
                'mousemove', '650', '200', 'sleep', '0.1', 'mousemove', '700', '210', 'sleep', '0.2',
                'mousemove', '701', '211', 'sleep', '0.2', 'mouseup', '1'], self.env)
             said = other.wait_for('GOT')
-            ended = self.do('repeat 100 times\n'
-                            'if the uEnded of stack "Exchange" is not empty then exit repeat\n'
-                            'wait 20 milliseconds with messages\n'
-                            'end repeat\n'
-                            'say the uEnded of stack "Exchange"')
+            ended = self.ended()
         return said, self.read('got'), ended
-
-    def close(self):
-        self.stop_engine()
-        self.xvfb.kill()
-        self.xvfb.wait()
-        shutil.rmtree(self.work, ignore_errors=True)
-
-
-TEXT = 'say about(textEncode(the clipboardData["text"], "UTF-8"))\n'
 
 
 def raw(form):
@@ -474,9 +321,9 @@ def memory(t):
     copies = ('repeat with tN = 1 to %d\nset the clipboardData["text"] to tN && URL "binfile:' + t.path('long') +
               '"\nwait 0 milliseconds with messages\nend repeat')
     t.do(copies % 5)
-    before = t.memory()
+    before = t.engine.memory()
     t.do(copies % 40)
-    grown = t.memory() - before
+    grown = t.engine.memory() - before
     if grown > 60:
         raise Wrong('40 texts of 1 MB made the engine %d MB larger' % grown)
 
@@ -510,7 +357,7 @@ def dragged_across(t):
 @check('a text that is dragged to another program arrives')
 def drags_text(t):
     said, got, ended = t.is_dragged('text', 'latin', 'UTF8_STRING')
-    same((said, got, ended), ('GOT 5 in 0', b'words', b'copy'))
+    same((said, got, ended), ('GOT 5 in 0', b'words', 'copy'))
 
 
 @check('and a picture of 20 MB')
@@ -518,42 +365,11 @@ def drags_large(t):
     data = png(20, 20, (0, 255, 0), 20000000)
     t.write('huge', data)
     said, got, ended = t.is_dragged('image', 'huge', 'image/png')
-    same((about(got), ended), (about(data), b'copy'))
-
-
-def run(engine, only=None):
-    """Each check's line as soon as it is over: whether it passed, and the line"""
-    def result(ok, what, detail):
-        return ok, '%s %s%s' % ('PASS' if ok else 'FAIL', what, '' if ok else ': ' + detail)
-
-    test = Test(engine)
-    try:
-        for what, function in CHECKS:
-            if only and only not in what and only not in function.__name__:
-                continue
-            try:
-                function(test)
-                yield result(True, what, '')
-            except Wrong as e:
-                yield result(False, what, str(e))
-        try:
-            test.do('quit')
-        except Wrong:
-            pass
-        code = test.engine.wait(20) if test.engine is not None else 0
-        yield result(code == 0, 'the engine quits', 'exit code %s' % code)
-    except (RuntimeError, OSError, subprocess.SubprocessError) as e:
-        yield result(False, 'the run', str(e))
-    finally:
-        test.close()
+    same((about(got), ended), (about(data), 'copy'))
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    ap.add_argument('--engine', required=True, help='the standalone engine to run')
-    ap.add_argument('--log', help='write the results to this file too')
-    ap.add_argument('--only', help='only the checks with these words in what they are about')
-    args = ap.parse_args(argv)
+    args = arguments(__doc__.split('\n\n')[0]).parse_args(argv)
 
     if not sys.platform.startswith('linux'):
         log('The clipboard exchange check is for Linux only')
@@ -563,19 +379,7 @@ def main(argv=None):
         log('FAIL missing: %s' % ', '.join(missing))
         return 1
 
-    out = []
-    passed = 0
-    for ok, line in run(os.path.abspath(args.engine), args.only):
-        log(line)
-        out.append(line)
-        passed += ok
-    out.append('%d of %d checks passed' % (passed, len(out)))
-    log(out[-1])
-    if args.log:
-        os.makedirs(os.path.dirname(os.path.abspath(args.log)), exist_ok=True)
-        with open(args.log, 'w', encoding='utf-8') as f:
-            f.write('\n'.join(out) + '\n')
-    return 0 if passed == len(out) - 1 else 1
+    return report(run(X11Test(os.path.abspath(args.engine)), CHECKS, args.only), args.log)
 
 
 if __name__ == '__main__':

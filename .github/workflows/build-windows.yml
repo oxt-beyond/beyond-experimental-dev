@@ -166,6 +166,8 @@ on:
       - 'tools/ci/grab_menu_check.py'
       - 'tools/ci/line-selection-check.livecodescript'
       - 'tools/ci/line_selection_check.py'
+      - 'tools/ci/clipboard_exchange_check.py'
+      - 'tools/ci/x11_peer.py'
       - 'tools/ci/wait-check.livecodescript'
       - 'tools/ci/wait_check.py'
       - 'tools/ci/check_elf_floor.py'
@@ -1228,6 +1230,18 @@ jobs:
         timeout-minutes: 15
         run: python tools/ci/old_externals_check.py --bin win-x86_64-bin --out "$env:RUNNER_TEMP\build-logs\old-externals"
 
+      # What goes between a standalone and another program (of this check's
+      # own, built here) through the clipboard and through drag and drop:
+      # texts, web pages, pictures, files and controls, copied while the
+      # other program has the clipboard open too, dragged with the mouse, and
+      # from one engine to another (tools/ci/windows_exchange_check.py)
+      - name: Clipboard exchange check
+        if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
+        timeout-minutes: 10
+        env:
+          VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
+        run: python tools/ci/windows_exchange_check.py --engine win-x86_64-bin\standalone-community.exe --log "$env:RUNNER_TEMP\build-logs\clipboard-exchange-check.log"
+
       # The IDE's own windows, as a user sees them with Windows light and
       # dark: tools/ci/ui_tour.py starts the staged IDE with
       # tools/ci/ui-tour.livecodescript, which opens the palettes, the
@@ -1888,6 +1902,15 @@ jobs:
         if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
         timeout-minutes: 15
         run: python tools/ci/old_externals_check.py --bin win-x86-bin --out "$env:RUNNER_TEMP\build-logs\old-externals"
+
+      # Copying, pasting and dragging between a standalone and another
+      # program, as the win-x86_64 job does (tools/ci/windows_exchange_check.py)
+      - name: Clipboard exchange check
+        if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
+        timeout-minutes: 10
+        env:
+          VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
+        run: python tools/ci/windows_exchange_check.py --engine win-x86-bin\standalone-community.exe --log "$env:RUNNER_TEMP\build-logs\clipboard-exchange-check.log"
 
       # What this build's programs export, as the win-x86_64 job compares
       # it: here with the runtime for standalones that the newest release

@@ -196,6 +196,8 @@ on:
       - 'tools/ci/merge_universal.py'
       - 'tools/ci/sign_mac_app.py'
       - 'tools/ci/win_crashtrace.py'
+      - 'tools/ci/windows_exchange_check.py'
+      - 'tools/ci/windows_peer.cpp'
       - 'tools/ci/window-frame-check.livecodescript'
       - 'tools/ci/window_frame_check.py'
       - 'tools/ci/dark-switch-check.livecodescript'
@@ -2641,6 +2643,19 @@ jobs:
           case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
           /usr/bin/python3 tools/ci/clipboard_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/clipboard-check.log"
+
+      # What goes between a standalone and another program (of this check's
+      # own, which does what GTK's and Qt's programs do) through the clipboard
+      # and through drag and drop: small and large texts, pictures, files, in
+      # one piece and in parts, and what a drag that ends elsewhere leaves
+      # (tools/ci/clipboard_exchange_check.py)
+      - name: Clipboard exchange check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && contains(matrix.checks, ' system ') }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          /usr/bin/python3 tools/ci/clipboard_exchange_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/clipboard-exchange-check.log"
 
       # The systemAppearance follows the desktop's light or dark setting
       # (GNOME's color-scheme) only while a script has set the
