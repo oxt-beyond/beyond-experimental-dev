@@ -215,11 +215,6 @@ int4 MCNativeTheme::getmetric(Widget_Metric wmetric)
 	}
 }
 
-int4 MCNativeTheme::getwidgetmetric(const MCWidgetInfo &winfo, Widget_Metric wmetric)
-{
-	return 0;
-}
-
 Boolean MCNativeTheme::getthemepropbool(Widget_ThemeProps themeprop)
 {
 	if (themeprop == WTHEME_PROP_DRAWTABPANEFIRST)
@@ -331,9 +326,6 @@ Boolean MCNativeTheme::drawwidget(MCDC *dc, const MCWidgetInfo &winfo, const MCR
 	case WTHEME_TYPE_PULLDOWN:
 		drawthemebutton(dc, winfo, drect);
 		break;
-	case WTHEME_TYPE_COMBOFRAME:
-		break;
-
 	case WTHEME_TYPE_TABPANE:
 	case WTHEME_TYPE_TAB:
 		drawthemetabs(dc, winfo, drect);

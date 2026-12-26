@@ -1886,8 +1886,6 @@ void MCStack::createmenu(MCControl *nc, uint2 width, uint2 height)
 				curcard->setsprop(P_3D, MCSTR(MCfalsestring));
 		}
 	
-	MCWidgetInfo wmenu;
-	wmenu.type = WTHEME_TYPE_MENU;
 	if ( nc->gettype() != CT_FIELD && (MCThemeGetCurrent() && MCThemeGetCurrent()->getthemeid() == LF_NATIVEWIN))
 	{
 		uint2 i;
@@ -1896,25 +1894,25 @@ void MCStack::createmenu(MCControl *nc, uint2 width, uint2 height)
 		if  (!tparent->getcindex(DI_BACK, i) && !tparent->getpindex(DI_BACK,i))
         {
             MCAutoStringRef colorbuf;
-            MCThemeGetCurrent()->getthemecolor(wmenu, WCOLOR_BACK, &colorbuf);
+            MCThemeGetCurrent()->getmenucolor(WCOLOR_BACK, &colorbuf);
 			setsprop(P_BACK_COLOR, *colorbuf);
         }
 		if  (!tparent->getcindex(DI_BORDER, i) && !tparent->getpindex(DI_BORDER,i))
         {
             MCAutoStringRef colorbuf;
-            MCThemeGetCurrent()->getthemecolor(wmenu, WCOLOR_BORDER, &colorbuf);
+            MCThemeGetCurrent()->getmenucolor(WCOLOR_BORDER, &colorbuf);
 			setsprop(P_BORDER_COLOR, *colorbuf);
         }
 		if  (!tparent->getcindex(DI_FORE, i) && !tparent->getpindex(DI_FORE,i))
         {
             MCAutoStringRef colorbuf;
-            MCThemeGetCurrent()->getthemecolor(wmenu, WCOLOR_TEXT, &colorbuf);
+            MCThemeGetCurrent()->getmenucolor(WCOLOR_TEXT, &colorbuf);
 			setsprop(P_FORE_COLOR, *colorbuf);
         }
 		if  (!tparent->getcindex( DI_HILITE, i) && !tparent->getpindex( DI_HILITE,i))
         {
             MCAutoStringRef colorbuf;
-            MCThemeGetCurrent()->getthemecolor(wmenu, WCOLOR_HILIGHT, &colorbuf);
+            MCThemeGetCurrent()->getmenucolor(WCOLOR_HILIGHT, &colorbuf);
 			setsprop(P_HILITE_COLOR, *colorbuf);
         }
 	}

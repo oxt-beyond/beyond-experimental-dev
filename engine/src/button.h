@@ -265,6 +265,11 @@ public:
 	{
 		return menucontrol;
 	}
+	// MENUCONTROL_ITEM or MENUCONTROL_SEPARATOR, in a menu that the engine draws
+	void setmenucontrol(uint1 p_control)
+	{
+		menucontrol = p_control;
+	}
 
 	MCField *getentry()
 	{

@@ -108,7 +108,6 @@ public:
 	uint2 getthemefamilyid();
 	Boolean iswidgetsupported(Widget_Type wtype);
 	virtual int4 getmetric(Widget_Metric wmetric);
-	int4 getwidgetmetric(const MCWidgetInfo &winfo,Widget_Metric wmetric);
 	virtual void getwidgetrect(const MCWidgetInfo &winfo, Widget_Metric wmetric, const MCRectangle &srect,
 	                           MCRectangle &drect);
 	Boolean getthemepropbool(Widget_ThemeProps themeprop);

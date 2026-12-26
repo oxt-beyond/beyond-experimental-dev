@@ -38,18 +38,12 @@ enum Widget_Type {
     WTHEME_TYPE_COMBO,
     WTHEME_TYPE_COMBOBUTTON,
     WTHEME_TYPE_COMBOTEXT,
-    WTHEME_TYPE_COMBOFRAME,
     WTHEME_TYPE_PULLDOWN,
     WTHEME_TYPE_TABPANE,
     WTHEME_TYPE_TAB,
-    WTHEME_TYPE_TEXTFIELD,
     WTHEME_TYPE_TEXTFIELD_FRAME,
     WTHEME_TYPE_TEXTFIELD_FILL,
     WTHEME_TYPE_SMALLSCROLLBAR,
-    WTHEME_TYPE_SMALLSCROLLBAR_BUTTON_UP,
-    WTHEME_TYPE_SMALLSCROLLBAR_BUTTON_DOWN,
-    WTHEME_TYPE_SMALLSCROLLBAR_BUTTON_LEFT,
-    WTHEME_TYPE_SMALLSCROLLBAR_BUTTON_RIGHT,
     WTHEME_TYPE_SCROLLBAR,
     WTHEME_TYPE_SCROLLBAR_TRACK_VERTICAL,
     WTHEME_TYPE_SCROLLBAR_TRACK_HORIZONTAL,
@@ -61,15 +55,7 @@ enum Widget_Type {
     WTHEME_TYPE_SCROLLBAR_THUMB_HORIZONTAL,
     WTHEME_TYPE_SCROLLBAR_GRIPPER_VERTICAL,
     WTHEME_TYPE_SCROLLBAR_GRIPPER_HORIZONTAL,
-    WTHEME_TYPE_TREEVIEW_HEADER_CELL,
-    WTHEME_TYPE_TREEVIEW_HEADER_SORTARROW,
-    WTHEME_TYPE_LISTBOX,
-    WTHEME_TYPE_LISTBOX_LISTITEM,
-    WTHEME_TYPE_LISTBOX_FILL,
     WTHEME_TYPE_LISTBOX_FRAME,
-    WTHEME_TYPE_TREEVIEW,
-    WTHEME_TYPE_TREEVIEW_TWISTY_OPEN,
-    WTHEME_TYPE_TREEVIEW_TREEITEM,
     WTHEME_TYPE_PROGRESSBAR,
     WTHEME_TYPE_PROGRESSBAR_HORIZONTAL,
     WTHEME_TYPE_PROGRESSBAR_VERTICAL,
@@ -144,9 +130,6 @@ enum Widget_Part {
     // COMBO
     WTHEME_PART_COMBOBUTTON,
     WTHEME_PART_COMBOTEXT,
-	// OPTION
-	WTHEME_PART_OPTIONBUTTONARROW,
-	WTHEME_PART_OPTIONBUTTONTEXT,
 	// SPIN
 	WTHEME_PART_SPIN_ARROW_UP,
 	WTHEME_PART_SPIN_ARROW_DOWN,
@@ -156,7 +139,6 @@ enum Widget_Part {
 
 enum Widget_ThemeProps {
     WTHEME_PROP_SUPPORTHOVERING,
-    WTHEME_PROP_ALWAYSBUFFER,
     WTHEME_PROP_TABSELECTONMOUSEUP,
     WTHEME_PROP_DRAWTABPANEFIRST,
     WTHEME_PROP_TABBUTTONSOVERLAPPANE,
@@ -241,12 +223,10 @@ public:
 	virtual uint2 getthemefamilyid();
 	virtual int4 getmetric(Widget_Metric wmetric);
 	virtual Boolean iswidgetsupported(Widget_Type wtype);
-	virtual int4 getwidgetmetric(const MCWidgetInfo &winfo,Widget_Metric wmetric);
 	virtual void getwidgetrect(const MCWidgetInfo &winfo, Widget_Metric wmetric, const MCRectangle &srect, MCRectangle &drect);
 	virtual Boolean drawwidget(MCDC *dc, const MCWidgetInfo &winfo, const MCRectangle &d);
 	virtual Widget_Part hittest(const MCWidgetInfo &winfo, int2 mx, int2 my, const MCRectangle &drect);
 	virtual Boolean getthemepropbool(Widget_ThemeProps themeprop);
-	virtual void getthemecolor(const MCWidgetInfo &winfo,Widget_Color ctype, MCStringRef &r_colortheme);
 
 	// MW-2011-09-14: [[ Bug 9719 ]] The MCThemeDrawInfo structure is opaque, but
 	//   the metacontext needs to know its size.
@@ -261,6 +241,8 @@ public:
 	virtual bool drawmenubarbackground(MCContext *context, const MCRectangle& dirty, const MCRectangle& rect, bool is_active);
 	virtual bool drawmenuheaderbackground(MCContext *context, const MCRectangle& dirty, MCButton *button);
 	virtual bool drawmenuitembackground(MCContext *context, const MCRectangle& dirty, MCButton *button);
+	// Of a menu, as text. It is empty where the theme says nothing of it
+	virtual void getmenucolor(Widget_Color p_which, MCStringRef& r_color);
 
 	virtual bool drawfocusborder(MCContext *context, const MCRectangle& dirty, const MCRectangle& rect);
 	virtual bool drawmetalbackground(MCContext *context, const MCRectangle& dirty, const MCRectangle& rect, MCObject *object);
