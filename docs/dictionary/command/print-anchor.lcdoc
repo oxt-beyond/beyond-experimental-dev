@@ -35,7 +35,9 @@ a PDF file created using the <open printing to pdf> command.
 
 The name parameter is a label used to identify the anchor in related 
 <print link> commands, and <anchorPoint> is the location on the current 
-page to which any such link should jump.
+page to which any such link should jump. The name can have characters of
+any alphabet. If the same name is given to several places, links jump to
+the last of them.
 
 References: print link (command), print bookmark (command),
 open printing to pdf (command), cancel printing (command)

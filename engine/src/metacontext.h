@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #ifndef __META_CONTEXT_H
 #define __META_CONTEXT_H
 
@@ -411,6 +415,7 @@ struct MCMarkFill
 
 struct MCMarkLink
 {
+	// As UTF-8, or NULL if there was no memory for it.
 	char *text;
 	MCRectangle region;
 };

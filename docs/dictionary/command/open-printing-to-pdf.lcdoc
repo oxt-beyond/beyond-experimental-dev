@@ -62,7 +62,11 @@ variable:
 
 The following keys are supported:
 Title, Author, Subject, Keywords, Creator, Producer
-Their values can be any string.
+Their values can be any text, with characters of any alphabet. A value
+that is not a text, such as a number, is taken as the text that a script
+would see. Any other key is written into the document too, and readers that
+show such entries show it by its name. The CreationDate is always the time
+at which the document is made.
 
 >*Important:* The implementation of pdf printing resides in a dynamic
 > library called revpdfprinter. The standalone builder will

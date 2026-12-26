@@ -580,7 +580,8 @@ void MCCustomMetaContext::dolinkmark(MCMark *p_mark)
 {
 	MCCustomPrinterRectangle t_region;
 	compute_clip(p_mark -> link . region, t_region);
-	if (!m_device -> MakeLink(t_region, p_mark -> link . text, kMCCustomPrinterLinkUnspecified))
+	if (p_mark -> link . text == NULL ||
+		!m_device -> MakeLink(t_region, p_mark -> link . text, kMCCustomPrinterLinkUnspecified))
 		m_execute_error = true;
 }
 
@@ -1217,22 +1218,22 @@ static bool convert_options_array(void *p_context, MCArrayRef p_array, MCNameRef
 	convert_options_array_t *ctxt;
 	ctxt = (convert_options_array_t *)p_context;
 
-	if (!MCStringConvertToCString(MCNameGetString(p_key), ctxt -> option_keys[ctxt -> index]))
+	// OXT-Beyond: the texts are UTF-8. (They were native text, so that a title
+	//   or an author in another alphabet became question marks.) The values are
+	//   strings or names (MCPrintingExecOpenPrintingToDestination).
+	if (!MCStringConvertToUTF8String(MCNameGetString(p_key), ctxt -> option_keys[ctxt -> index]))
 		return false;
     
     // SN-2014-08-11: [[ Bug 13146 ]] Also allow NameRef to be passed as options.
-	MCAutoStringRef t_value;
+	MCStringRef t_value;
     if (MCValueGetTypeCode(p_value) == kMCValueTypeCodeName)
         t_value = MCNameGetString((MCNameRef)p_value);
     else if (MCValueGetTypeCode(p_value) == kMCValueTypeCodeString)
         t_value = (MCStringRef)p_value;
     else
-    {
-        ctxt -> option_values[ctxt -> index] = NULL;
         return false;
-    }
 	
-	if (!MCStringConvertToCString(*t_value, ctxt -> option_values[ctxt -> index]))
+	if (!MCStringConvertToUTF8String(t_value, ctxt -> option_values[ctxt -> index]))
 		return false;
 	
 	ctxt -> index += 1;
@@ -1290,11 +1291,15 @@ MCPrinterResult MCCustomPrinterDevice::Start(const char *p_title, MCArrayRef p_o
 			t_result = PRINTER_RESULT_ERROR;
 	}
 
-	if (t_option_values != nil)
-		for(uint32_t i = 0; i < t_document . option_count; i++)
+	// OXT-Beyond: the strings are made with malloc, so they are freed with
+	//   MCMemoryDeallocate, and whether or not the document could begin. (They
+	//   were freed with delete, and not at all if an option's value could not
+	//   be converted.)
+	if (t_option_keys != nil && t_option_values != nil)
+		for(uint32_t i = 0; i < t_option_count; i++)
 		{
-			delete(t_option_keys[i]);
-			delete(t_option_values[i]);
+			MCMemoryDeallocate(t_option_keys[i]);
+			MCMemoryDeallocate(t_option_values[i]);
 		}
 
 	MCMemoryDeleteArray(t_option_values);
@@ -1639,8 +1644,8 @@ MCPrinterResult MCCustomPrinter::DoBeginPrint(MCStringRef p_document, MCPrinterD
 	
 	if (t_result == PRINTER_RESULT_SUCCESS)
     {
-        MCAutoMallocPointer<char> t_doc;
-        /* UNCHECKED */ MCStringConvertToCString(p_document, &t_doc);
+        MCAutoStringRefAsUTF8String t_doc;
+        /* UNCHECKED */ t_doc . Lock(p_document);
         t_result = t_printer_device -> Start(*t_doc, m_device_options);
     }
 

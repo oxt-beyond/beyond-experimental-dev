@@ -108,10 +108,10 @@ public:
 	 * <p_height> pixels, on paper <p_width_pt> by <p_height_pt> points */
 	bool AddPage(const uint8_t *p_rgba, uint32_t p_width, uint32_t p_height, double p_width_pt, double p_height_pt);
 
-	/* These go on the page that AddPage() adds next. A link goes to a URI,
-	 * or to the anchor of its name; anchors' names are compared without
-	 * case, as by the desktop's PDF printer. <p_depth> 0 puts a bookmark
-	 * at the level of the one before it. */
+	/* These go on the page that AddPage() adds next. Their texts are
+	 * UTF-8. A link goes to a URI, or to the anchor of its name; anchors'
+	 * names are compared without case, as by the desktop's PDF printer.
+	 * <p_depth> 0 puts a bookmark at the level of the one before it. */
 	void AddAnchor(const char *p_name, double p_x, double p_y);
 	void AddLink(const char *p_destination, bool p_is_uri, double p_left, double p_bottom, double p_right, double p_top);
 	void AddBookmark(const char *p_title, double p_x, double p_y, uint32_t p_depth, bool p_closed);
@@ -161,7 +161,7 @@ private:
 	void Appendf(const char *p_format, ...);
 	void AppendNumber(double p_number);
 	void AppendHex(const void *p_bytes, size_t p_length);
-	void AppendTextString(const char *p_native);
+	void AppendTextString(const char *p_utf8);
 	void AppendTextString(MCStringRef p_string);
 	void AppendName(const char *p_name);
 	void AppendDestination(const Destination &p_destination);
@@ -170,7 +170,7 @@ private:
 	void BeginObject(uint32_t p_object);
 	void EndObject(void);
 
-	const std::string &DestinationName(const char *p_name);
+	std::string DestinationName(const char *p_name);
 	int32_t CountBookmarks(int32_t p_first);
 
 	static bool AppendInfo(void *p_context, MCArrayRef p_array, MCNameRef p_key, MCValueRef p_value);
@@ -276,38 +276,50 @@ MCEmscriptenPDFWriter::AppendHex(const void *p_bytes, size_t p_length)
 	m_data.push_back('>');
 }
 
-/* A text string, for people to read: UTF-16BE after its byte order mark.
- * The printer's text is the engine's native text, ISO-8859-1 on the web,
- * whose characters are the first 256 of Unicode. */
-void
-MCEmscriptenPDFWriter::AppendTextString(const char *p_native)
+/* The bytes of a text string, for people to read: UTF-16BE after its byte
+ * order mark. False if there is no memory for it. */
+static bool
+MCEmscriptenPDFText(MCStringRef p_string, std::string &r_bytes)
 {
-	std::string t_utf16("\xFE\xFF", 2);
-	for (const uint8_t *t_char = reinterpret_cast<const uint8_t *>(p_native); *t_char != 0; t_char++)
+	r_bytes.clear();
+	MCAutoStringRefAsUTF16String t_chars;
+	if (!t_chars.Lock(p_string))
 	{
-		t_utf16.push_back('\0');
-		t_utf16.push_back(char(*t_char));
+		return false;
 	}
-	AppendHex(t_utf16.data(), t_utf16.size());
+	r_bytes.assign("\xFE\xFF", 2);
+	for (uindex_t i = 0; i < t_chars.Size(); i++)
+	{
+		r_bytes.push_back(char(t_chars.Ptr()[i] >> 8));
+		r_bytes.push_back(char(t_chars.Ptr()[i] & 0xFF));
+	}
+	return true;
+}
+
+static bool
+MCEmscriptenPDFText(const char *p_utf8, std::string &r_bytes)
+{
+	r_bytes.clear();
+	MCAutoStringRef t_string;
+	return MCStringCreateWithBytes(reinterpret_cast<const byte_t *>(p_utf8), strlen(p_utf8),
+	                               kMCStringEncodingUTF8, false, &t_string) &&
+		MCEmscriptenPDFText(*t_string, r_bytes);
+}
+
+void
+MCEmscriptenPDFWriter::AppendTextString(const char *p_utf8)
+{
+	std::string t_bytes;
+	m_failed = !MCEmscriptenPDFText(p_utf8, t_bytes) || m_failed;
+	AppendHex(t_bytes.data(), t_bytes.size());
 }
 
 void
 MCEmscriptenPDFWriter::AppendTextString(MCStringRef p_string)
 {
-	MCAutoStringRefAsUTF16String t_chars;
-	if (!t_chars.Lock(p_string))
-	{
-		m_failed = true;
-		AppendHex("", 0);
-		return;
-	}
-	std::string t_utf16("\xFE\xFF", 2);
-	for (uindex_t i = 0; i < t_chars.Size(); i++)
-	{
-		t_utf16.push_back(char(t_chars.Ptr()[i] >> 8));
-		t_utf16.push_back(char(t_chars.Ptr()[i] & 0xFF));
-	}
-	AppendHex(t_utf16.data(), t_utf16.size());
+	std::string t_bytes;
+	m_failed = !MCEmscriptenPDFText(p_string, t_bytes) || m_failed;
+	AppendHex(t_bytes.data(), t_bytes.size());
 }
 
 /* A name: a byte that is not a regular character is #<hex> */
@@ -359,20 +371,27 @@ MCEmscriptenPDFWriter::EndObject(void)
 	Append("endobj\n");
 }
 
-/* The name of an anchor: the first spelling given, of those that differ
- * only in case */
-const std::string &
+/* The bytes of an anchor's name: the first spelling given, of those that
+ * differ only in case. A name that is not ASCII is a text string, for the
+ * readers that list the anchors. */
+std::string
 MCEmscriptenPDFWriter::DestinationName(const char *p_name)
 {
-	for (const std::string &t_name : m_destination_names)
+	auto t_name = std::find_if(m_destination_names.begin(), m_destination_names.end(), [=](const std::string &p_other) {
+		return strcasecmp(p_other.c_str(), p_name) == 0;
+	});
+	if (t_name == m_destination_names.end())
 	{
-		if (strcasecmp(t_name.c_str(), p_name) == 0)
-		{
-			return t_name;
-		}
+		t_name = m_destination_names.insert(t_name, p_name);
 	}
-	m_destination_names.push_back(p_name);
-	return m_destination_names.back();
+
+	if (std::all_of(t_name->begin(), t_name->end(), [](char p_char) { return uint8_t(p_char) < 128; }))
+	{
+		return *t_name;
+	}
+	std::string t_bytes;
+	m_failed = !MCEmscriptenPDFText(t_name->c_str(), t_bytes) || m_failed;
+	return t_bytes;
 }
 
 bool
@@ -525,11 +544,34 @@ MCEmscriptenPDFWriter::AddAnchor(const char *p_name, double p_x, double p_y)
 	m_anchors.push_back(t_anchor);
 }
 
+/* A URI is ASCII: of the characters that are not, each byte is %<hex>, as
+ * in a browser's address bar */
+static std::string
+MCEmscriptenPDFURI(const char *p_utf8)
+{
+	static const char s_digits[] = "0123456789ABCDEF";
+	std::string t_uri;
+	for (const uint8_t *t_char = reinterpret_cast<const uint8_t *>(p_utf8); *t_char != 0; t_char++)
+	{
+		if (*t_char >= ' ' && *t_char < 127)
+		{
+			t_uri.push_back(char(*t_char));
+		}
+		else
+		{
+			t_uri.push_back('%');
+			t_uri.push_back(s_digits[*t_char >> 4]);
+			t_uri.push_back(s_digits[*t_char & 15]);
+		}
+	}
+	return t_uri;
+}
+
 void
 MCEmscriptenPDFWriter::AddLink(const char *p_destination, bool p_is_uri, double p_left, double p_bottom, double p_right, double p_top)
 {
 	Link t_link;
-	t_link.destination = p_is_uri ? std::string(p_destination) : DestinationName(p_destination);
+	t_link.destination = p_is_uri ? MCEmscriptenPDFURI(p_destination) : DestinationName(p_destination);
 	t_link.is_uri = p_is_uri;
 	t_link.rect[0] = p_left;
 	t_link.rect[1] = p_bottom;
@@ -647,7 +689,7 @@ MCEmscriptenPDFWriter::AppendInfo(void *p_context, MCArrayRef p_array, MCNameRef
 	}
 
 	char *t_key = nullptr;
-	if (!MCStringConvertToCString(MCNameGetString(p_key), t_key))
+	if (!MCStringConvertToUTF8String(MCNameGetString(p_key), t_key))
 	{
 		self->m_failed = true;
 		return true;

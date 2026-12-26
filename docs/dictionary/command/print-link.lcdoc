@@ -32,7 +32,9 @@ loop.
 
 If the url adjective is specified, then *linkName* is interpreted as a URL
 and an external URL launching link is created in the PDF document. The
-given rectangle jumps to that URL when it is clicked.
+given rectangle jumps to that URL when it is clicked. Letters with accents
+and those of other alphabets are written in the document as a browser
+writes them (`%C3%A9` for an e with an acute accent).
 
 If the anchor adjective is specified, then *linkName* is interpreted as an
 internal anchor name, as specified by the print anchor command, and an
