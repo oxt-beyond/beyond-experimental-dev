@@ -52,6 +52,8 @@ on themeCheckStart pFolder
    -- (what is pressed does it once, however long that takes, and no two clicks are one)
    set the repeatDelay to 60000
    set the doubleClickInterval to 0
+   -- (the place where words go in is there in every picture, or in none)
+   set the blinkRate to 65535
    themeCheckLog "INFO platform=" & the platform & " version=" & the version & " screen=" & the pixelScale
 end themeCheckStart
 
