@@ -1,0 +1,7 @@
+- Linux, macOS: Escape ends an `import snapshot` or `export snapshot` that waits for the user to draw the area. There is no picture, and the script gets an error, as on Windows. On Linux the picture was of the whole screen, and on macOS the key did nothing (oxt-beyond/beyond-experimental-dev#NNN)
+- Linux, Windows: the user can draw the area of a snapshot also when a mouse button is still down from before, such as in a `mouseDown` handler. On Linux the picture was of the whole screen at once, and on Windows the program could stand still until Escape (oxt-beyond/beyond-experimental-dev#NNN)
+- Linux: what comes for the stacks while the user draws the area of a snapshot, such as the click that closes one, comes after it. It was lost (oxt-beyond/beyond-experimental-dev#NNN)
+- Windows: a snapshot of the screen no longer takes the keyboard from the stack for a moment. A `suspendStack`, `focusOut`, `resumeStack` and `focusIn` came with each one (oxt-beyond/beyond-experimental-dev#NNN)
+- Windows, macOS: a snapshot of a window that is not there gives an error. On Windows it was a picture of another part of the screen, and on macOS the program could end (oxt-beyond/beyond-experimental-dev#NNN)
+- macOS: the snapshot is of the area that the user has drawn, also with a screen to the left of the main one or below it. It was of another place (oxt-beyond/beyond-experimental-dev#NNN)
+- Linux, Windows: no outline stays on the screen when another mouse button is pressed while the area of a snapshot is drawn (oxt-beyond/beyond-experimental-dev#NNN)

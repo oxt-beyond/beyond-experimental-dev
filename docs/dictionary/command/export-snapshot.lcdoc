@@ -104,6 +104,8 @@ are not on the current card or in stacks that are not open.
 If you don't specify a <rectangle>, OpenXTalk displays a crosshairs
 <cursor>. Click at one corner of the rectangle to be imported and drag
 to the opposite corner to <select> the area.
+If you press the Escape key instead, no snapshot is taken and the command
+causes an execution error.
 
 If you specify a <windowID>, the rectangle's coordinates are relative to
 the top left corner of the window you specify. However, if the window is

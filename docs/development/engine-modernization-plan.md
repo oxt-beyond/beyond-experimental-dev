@@ -552,6 +552,34 @@ and states (`test_linux_theme.cpp`, `test_w32_theme.cpp`), and what the Mac draw
 * A tabbed button without a chosen tab has no box in a system's look.
 * A tab on Linux is drawn one pixel lower than its picture.
 
+**The pictures that scripts take of the screen** are done ([#NNN](https://github.com/oxt-beyond/beyond-experimental-dev/pull/NNN) of the development repository): `import snapshot` and `export snapshot` of an area, of a window, and of what a user draws. (Those of a control or a stack are drawn by the engine itself, and are another matter.)
+
+| Part | Where | What was done |
+| --- | --- | --- |
+| Drawing an area | `areachoice.cpp` | What the button, the mouse and Escape do to the area is written once for Linux and Windows, and knows nothing of either. |
+| Linux | `lnx-snapshot.cpp` | Moved out of `lnxdcs.cpp`, and taken apart: the user's area, a window's, the image of either. |
+| Windows | `w32-snapshot.cpp` | Moved out of `w32dcs.cpp`, and taken apart in the same way. The six variables of the file are gone. |
+| macOS | `mac-snapshot.mm` | It had a file of its own. The window in which the user draws knows itself what has been drawn, in place of variables of the file. |
+
+**The tests** (`tools/ci/snapshot_check.py`, 40 kinds of pictures) paint two stacks so
+that every pixel tells which one it is, and look for each pixel of the picture. The
+second program of the windows draws the areas, presses Escape, and closes a stack
+meanwhile. What comes is in `tools/ci/snapshot-check`, and the released 0.2.10 wrote it
+first. C++ tests have the drawing (`test_area_choice.cpp`). Every picture that a script
+takes without asking the user is what it was. Fixed are:
+
+* Linux: Escape gave a picture of the whole screen; so did a button that was still down;
+  and what came for the stacks while the user drew was thrown away.
+* Windows: each picture took the keyboard from the stack for a moment; a button that was
+  still down could keep the program waiting for good; and a window that is not there gave
+  a picture of another part of the screen.
+* macOS: Escape did nothing; the area was another one when a screen lay left of the main
+  one or below it; and a window that is not there left the picture undefined.
+
+**Left as they were**, because scripts may count on them: a click without a drag gives a
+picture of the whole main screen on macOS and of the window there on Linux, and an error
+on Windows; and the picture of a hidden window is of what is to be seen in its place.
+
 **Randomness, the environment and the locale** are done ([#16](https://github.com/oxt-beyond/beyond-experimental-dev/pull/16) of the development repository), and Windows' registry with them.
 
 | Part | Where | What was done |
@@ -893,10 +921,11 @@ registry out of `dskw32.cpp` (section 2.5). Sockets were in a file of their own,
 which is taken apart, and what wakes the engine up has files of its own (section
 2.5). So has what the clipboard and drag and drop make of files, pages and
 pictures, and so have events and input, the windows of stacks, the computer's
-screens and the controls that the system draws. Graphics and printing are next. In
-every platform, in this order: paths; files and folders; processes, environment and
-shell (and Windows' registry); sockets and wake-up; events, input and clipboard;
-windows, scaling, theme, graphics and printing.
+screens, the controls that the system draws and the pictures that scripts take of
+the screen. The rest of graphics, and printing, are next. In every platform, in this
+order: paths; files and folders; processes, environment and shell (and Windows'
+registry); sockets and wake-up; events, input and clipboard; windows, scaling,
+theme, graphics and printing.
 
 * An extraction moves code before it changes it. The old entry points stay and
   call the new ones.
