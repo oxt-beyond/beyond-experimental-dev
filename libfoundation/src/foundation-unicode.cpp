@@ -680,6 +680,9 @@ bool MCUnicodeNormaliseNFKD(const unichar_t *p_in, uindex_t p_in_length,
                             unichar_t *&r_out, uindex_t &r_out_length)
 {
     // Get the instance of the NFC normaliser
+    // OXT-Beyond: NFC is a slip, and stays. This form has given what NFC gives
+    // in every release since LiveCode 7, for every text, so a script that keeps
+    // or writes down what it gets has composed letters there.
     UErrorCode t_error;
     const icu::Normalizer2 *t_normaliser;
     t_error = U_ZERO_ERROR;

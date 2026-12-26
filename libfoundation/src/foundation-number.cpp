@@ -20,6 +20,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include <foundation.h>
 #include <foundation-stdlib.h>
+#include <foundation-auto.h>
 
 #include <errno.h>
 
@@ -341,15 +342,25 @@ static bool __MCNumberParseOffset(MCStringRef p_string, uindex_t offset, uindex_
     if (!MCStringIsNative(p_string))
         return __MCNumberParseUnicodeChars(MCStringGetCharPtr(p_string) + offset, char_count, p_integer_only, r_number);
     
-    bool t_success;
-    t_success = false;
+    const char *t_chars;
+    t_chars = (const char*)MCStringGetNativeCharPtr(p_string) + offset;
+    
+    // OXT-Beyond: the C library's functions read on for as long as there is
+    // something of a number, so what comes after the range must not be there
+    // for them: the first two characters of "123" were no number.
+    MCAutoArray<char> t_range;
+    if (char_count < length - offset)
+    {
+        if (!t_range . New(char_count + 1))
+            return false;
+        MCMemoryCopy(t_range . Ptr(), t_chars, char_count);
+        t_chars = t_range . Ptr();
+    }
     
     uindex_t t_length_used;
     t_length_used = 0;
     
-    t_success = __MCNumberParseNativeString((const char*)MCStringGetNativeCharPtr(p_string) + offset, char_count, true, p_integer_only, t_length_used, r_number);
-    
-    return t_success;
+    return __MCNumberParseNativeString(t_chars, char_count, true, p_integer_only, t_length_used, r_number);
 }
 
 static bool __MCNumberParseUnicodeChars(const unichar_t *p_chars, uindex_t p_char_count, bool p_integer_only, MCNumberRef& r_number)

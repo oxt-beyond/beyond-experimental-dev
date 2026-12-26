@@ -304,6 +304,10 @@ public handler TestOffset()
 	test "last offset (empty)" when the last offset of "" in "x" is 0
 	test "offset (empty, empty)" when the offset of "" in "" is 0
 
+	-- OXT-Beyond: more than one char was not found where the string ends
+	test "last offset (single, at the end)" when the last offset of "x" in ".x.x" is 4
+	test "last offset (more than one char, at the end)" when the last offset of "ab" in "ab.ab" is 4
+
 	-- For chars, "index" is synonymous with "offset"
 	test "index" when the index of "x" in ".xx." is 2
 end handler

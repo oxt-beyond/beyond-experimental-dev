@@ -30,6 +30,7 @@
             'test/test_name.cpp',
 			'test/test_proper-list.cpp',
 			'test/test_string.cpp',
+			'test/test_string_forms.cpp',
 			'test/test_text_reader.cpp',
 			'test/test_graphemes.cpp',
 			'test/test_typeconvert.cpp',

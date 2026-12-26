@@ -629,13 +629,13 @@ struct __MCNativeStr_Reverse
         if (p_needle_length == 0)
             return 0;
         
-        p_haystack_length -= p_needle_length;
-        
         size_t t_count;
         t_count = 0;
         
+        // The offset is that of the char after the first one of a possible
+        // occurrence, so that 0 is the end of the search.
         size_t t_char_offset;
-        t_char_offset = p_haystack_length;
+        t_char_offset = p_haystack_length - p_needle_length + 1;
         
         size_t t_offset = 0;
         while(t_char_offset > 0)
@@ -649,6 +649,9 @@ struct __MCNativeStr_Reverse
                 t_count += 1;
                 
                 if (t_count == p_max_count)
+                    break;
+                
+                if (t_char_offset <= p_needle_length)
                     break;
                 
                 t_char_offset -= p_needle_length;
