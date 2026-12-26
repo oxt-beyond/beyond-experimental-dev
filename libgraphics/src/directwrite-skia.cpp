@@ -1298,7 +1298,6 @@ void MCGContextDrawPlatformText(MCGContextRef self, const unichar_t *p_text, uin
 	if (SUCCEEDED(s_DWFactory->CreateTextLayout(p_text, p_length / sizeof(unichar_t), t_format, INFINITY, INFINITY, &t_layout)))
 	{
 		MCGFloat t_advance = 0.0f;
-		MCGFloat t_advance_direction = 1.0f;
 
 		// If the text is RTL, the advance starts from the end and decreases
 		if (p_rtl)
@@ -1306,7 +1305,12 @@ void MCGContextDrawPlatformText(MCGContextRef self, const unichar_t *p_text, uin
 			DWRITE_TEXT_METRICS t_metrics;
 			t_layout->GetMetrics(&t_metrics);
 			t_advance = t_metrics.width;
-			t_advance_direction = -1.0f;
+
+			// OXT-Beyond: DirectWrite has to know that too. It decides which
+			// way a number, a space or a bracket in the text goes, and where.
+			t_layout->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+			t_layout->SetMaxWidth(t_metrics.width);
+			t_layout->SetReadingDirection(DWRITE_READING_DIRECTION_RIGHT_TO_LEFT);
 		}
 		
         // Setup the paint
@@ -1329,28 +1333,62 @@ void MCGContextDrawPlatformText(MCGContextRef self, const unichar_t *p_text, uin
                 // Text will be specified by glyph index, not codepoint/codeunit
                 t_paint.setTextEncoding(SkPaint::kGlyphID_TextEncoding);
 
+                // OXT-Beyond: each run goes in a direction of its own, which can
+                // be the other one: a number in a text from right to left does,
+                // or a Hebrew word in an English text. All runs went in the
+                // text's direction, and such a one was drawn back to front.
+                bool t_run_rtl = (p_run->bidiLevel & 1) != 0;
+                MCGFloat t_run_direction = t_run_rtl ? -1.0f : 1.0f;
+
+                // It starts at p_x, the end from which it goes. That is where
+                // the last one has ended (but for the rounding) as long as both
+                // go the same way.
+                if (fabsf(p_x - t_advance) > 0.01f)
+                    t_advance = p_x;
+
+                // OXT-Beyond: a glyph that goes to the left has its right end where
+                // the run has come to, by its width in the font. A mark can have
+                // one, though it takes no room in the text.
+                MCAutoArray<DWRITE_GLYPH_METRICS> t_widths;
+                DWRITE_FONT_METRICS t_font_metrics;
+                if (t_run_rtl)
+                {
+                    p_run->fontFace->GetMetrics(&t_font_metrics);
+                    if (t_widths.New(p_run->glyphCount) &&
+                        FAILED(p_run->fontFace->GetDesignGlyphMetrics(p_run->glyphIndices, p_run->glyphCount, t_widths.Ptr(), p_run->isSideways)))
+                        t_widths.Delete();
+                }
+
                 // Loop over the glyphs in the run
                 for (UINT32 i = 0; i < p_run->glyphCount; i++)
                 {
-                    if (p_rtl)
+                    MCGFloat t_beyond_advance = 0.0f;
+                    if (t_run_rtl)
                     {
                         // Advance the position for the next glyph
-                        t_advance += t_advance_direction * p_run->glyphAdvances[i];
+                        t_advance += t_run_direction * p_run->glyphAdvances[i];
+
+                        if (i < t_widths.Size())
+                            t_beyond_advance = t_widths[i].advanceWidth * p_run->fontEmSize / t_font_metrics.designUnitsPerEm - p_run->glyphAdvances[i];
+                        if (fabsf(t_beyond_advance) <= 0.01f)
+                            t_beyond_advance = 0.0f;
                     }
                     
                     // Position for this glyph
-                    MCGFloat t_x = p_location.x + t_advance;
+                    MCGFloat t_x = p_location.x + t_advance - t_beyond_advance;
                     MCGFloat t_y = p_location.y;
                     if (p_run->glyphOffsets)
                     {
-                        t_x += t_advance_direction * p_run->glyphOffsets[i].advanceOffset;
-                        t_y += p_run->glyphOffsets[i].ascenderOffset;
+                        // OXT-Beyond: upwards, which is to a smaller y. A mark
+                        // above or below its letter was moved the other way.
+                        t_x += t_run_direction * p_run->glyphOffsets[i].advanceOffset;
+                        t_y -= p_run->glyphOffsets[i].ascenderOffset;
                     }
 
-                    if (!p_rtl)
+                    if (!t_run_rtl)
                     {
                         // Advance the position for the next glyph
-                        t_advance += t_advance_direction * p_run->glyphAdvances[i];
+                        t_advance += t_run_direction * p_run->glyphAdvances[i];
                     }
 
                     // Render this glyph to the canvas

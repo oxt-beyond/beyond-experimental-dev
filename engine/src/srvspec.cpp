@@ -573,7 +573,7 @@ void MCTextLayoutFinalize(void)
 {
 }
 
-bool MCTextLayout(const unichar_t *p_chars, uint32_t p_char_count, MCFontStruct *p_font, MCTextLayoutCallback p_callback, void *p_context)
+bool MCTextLayout(const unichar_t *p_chars, uint32_t p_char_count, MCFontStruct *p_font, bool p_right_to_left, MCTextLayoutCallback p_callback, void *p_context)
 {	
 	return false;
 }

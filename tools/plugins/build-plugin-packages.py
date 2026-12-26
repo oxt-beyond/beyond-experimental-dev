@@ -34,6 +34,9 @@ one copy of their code; nothing of them is kept twice. A package adds only:
   - the version: the package's manifest says OXT-Beyond's version
     (ide/.version), so that each release's packages install over the
     last's. The manifests in ide/Extensions keep theirs.
+  - LICENSE and ADDITIONAL-TERMS.md: a package is a download of its own,
+    and the GPL asks for its text with every copy. In OXT-Beyond they are
+    in the program's folder.
 
 A package is checked as the Extension Manager checks it before it installs
 it (extensionValidateLCEPackage and extensionFetchSourceFromFolder of
@@ -113,6 +116,9 @@ PLUGINS = [
     },
 ]
 
+# The licence, from the root of the repository to the root of each package
+LICENCES = ('LICENSE', 'ADDITIONAL-TERMS.md')
+
 # What a package never takes from a plugin's folder
 SKIPPED = {'.DS_Store', 'Thumbs.db'}
 
@@ -191,6 +197,12 @@ def build(plugin, version, out_dir, file_name=None):
                 raise SystemExit('%s: %s is missing' % (plugin['name'], path))
             with open(path, 'rb') as f:
                 entries[sub + '/' + name] = f.read()
+
+    for name in LICENCES:
+        if name in entries:
+            raise SystemExit('%s: %s is taken from the repository, not kept in the plugin' % (plugin['name'], name))
+        with open(os.path.join(REPO, name), 'rb') as f:
+            entries[name] = f.read()
 
     # manifest.xml first: the Extension Manager refuses a zip whose first
     # entry is a folder, and reads the manifest by name

@@ -111,14 +111,12 @@ see [Troubleshooting](#8-troubleshooting).
 
 Everything is compiled with Visual Studio 2022's own C++ toolset, `v143`:
 the generated projects name it (`config/win32.gypi`), and the prebuilt
-libraries are built with it. The five projects that compile CEF 156's
-headers are compiled as C++20 (`/std:c++20`), which those headers need:
-revBrowser (`external-revbrowser`), `libbrowser-cef`
-(`libbrowser-cef.dll`), the helpers `libbrowser-cefprocess` and
-`revbrowser-cefprocess`, and CEF's wrapper library
-(`libcef_library_wrapper`). libFoundation is compiled as C++17, and the
-rest as what the compiler takes for granted, C++14. You need these
-components:
+libraries are built with it. Everything is compiled as C++17
+(`/std:c++17`), as on the other platforms, but for the five projects that
+compile CEF 156's headers, which need C++20 (`/std:c++20`): revBrowser
+(`external-revbrowser`), `libbrowser-cef` (`libbrowser-cef.dll`), the
+helpers `libbrowser-cefprocess` and `revbrowser-cefprocess`, and CEF's
+wrapper library (`libcef_library_wrapper`). You need these components:
 
 | Component ID | What it is |
 | --- | --- |
@@ -131,7 +129,15 @@ Another Windows 10 or 11 SDK can be selected instead with
 `WINSDK_VERSION` ([section 5](#5-build)), but CI builds only with
 10.0.17763.0. It is the SDK that every release has been built with, and
 the C library in it is linked into the programs, so another one is a
-change to test on its own.
+change to test on its own. It is also one that scripts notice. Where a
+number ends half-way between two texts, the library of SDK 10.0.19041.0
+and later writes the even digit
+([Microsoft's note](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/printf-printf-l-wprintf-wprintf-l)):
+in an engine built with 10.0.26100.0, `format("%.0f", 2.5)` gave 2 and
+`5 / 128` gave 0.039062, where LiveCode 9.6.3 and CI's builds give 3 and
+0.039063. With `legacy_stdio_float_rounding.obj` linked in they gave 3 and
+0.039063 again, but `round(2147483649, 2)` was still 2147483648.999999.
+The engine tests hold both (`tests/lcs/core/strings/format.livecodescript`).
 
 Until December 2026 the engine and the libraries were built with Visual
 Studio 2017's compiler (toolset v141, which Visual Studio 2022 has as an
@@ -745,8 +751,8 @@ writes to `dist\` (`<ver>` is the content of `ide/.version`, for example
 | File | Contents |
 | --- | --- |
 | `OXT-Beyond-<ver>-win-x86_64-portable.zip` | The staged program folder, under one top folder `OXT-Beyond-<ver>\`. |
-| `OXT-Beyond-<ver>-win-x86_64-binaries.zip` | `win-x86_64-bin` without `.pdb` files, plus `LICENSE`, `LICENSE-EXCEPTION.md` and `THIRD-PARTY-NOTICES.md`. Extracting it into the root of a source checkout gives the same layout as a build. |
-| `OXT-Beyond-<ver>-win-x86_64-symbols.zip` | The `.pdb` debug symbols, under `win-x86_64-bin\`. |
+| `OXT-Beyond-<ver>-win-x86_64-binaries.zip` | `win-x86_64-bin` without `.pdb` files, plus the licence files (`LICENSE`, `LICENSE-EXCEPTION.md`, `ADDITIONAL-TERMS.md`, `THIRD-PARTY-NOTICES.md` and `Open Source Licenses.txt`). Extracting it into the root of a source checkout gives the same layout as a build. |
+| `OXT-Beyond-<ver>-win-x86_64-symbols.zip` | The `.pdb` debug symbols, under `win-x86_64-bin\`, plus the licence files. |
 | `OXT-Beyond-<ver>-xtalk-sources.zip` | Only with `-XtalkSourcesZip` (CI sets it for release builds): every file the [xTalk Suite extensions](#xtalk-suite-extensions) pin, as packaging took them, with the manifest. |
 | `SHA256SUMS` | Checksums of the zips. [`build-installer.ps1`](#installer) rewrites it when it adds the installer. |
 
@@ -898,7 +904,7 @@ python3 tools/oxt/package_dist.py --summary /tmp/stage.json \
 This writes `OXT-Beyond-<ver>-linux-x86_64.tar.xz` (the program folder
 `OXT-Beyond-<ver>`), `-binaries.tar.xz` (`linux-x86_64-bin` without the
 `.dbg` files, plus the licence files), `-symbols.tar.xz` (the `.dbg`
-files) and `SHA256SUMS`. Besides the engine (`OXT-Beyond`) and the IDE,
+files, plus the licence files) and `SHA256SUMS`. Besides the engine (`OXT-Beyond`) and the IDE,
 the folder has the launcher `oxt-beyond`, `install.sh`, `uninstall.sh`
 and `linux/` (desktop entry, MIME types, icons and the library list the
 launcher checks), from
@@ -1057,7 +1063,7 @@ asset is one zip archive with a fixed URL, size and SHA-256:
 | `android_engine` | Optional, the runtimes asset only: the folder of OXT-Beyond's own Android engine (`Runtime/Android/Beyond`) when the asset carries it, built from the commit `source` names (see [Building the Android engine](#15-building-the-android-engine)). |
 | `description`, `licence`, `source` | Text for people and reports. |
 
-Today there is one asset, `oxt-runtimes-0.2.9`: the Windows (x86-64
+Today there is one asset, `oxt-runtimes-0.2.10`: the Windows (x86-64
 and x86) and Linux (x86-64 and x86) runtimes and the time zone library's
 code for them and its zoneinfo data, made from this repository's CI
 builds, the Android runtime's Java layer (`Runtime/Android/Classes`)
@@ -1066,11 +1072,11 @@ built from the same commit, and OXT-Beyond's own Android engine
 the rest of the Android runtime and its
 time zone library code carried over unchanged from the earlier asset
 `oxt-runtimes-1.15` (OpenXTalk Lite 1.15's files). Its `PROVENANCE.md` (installed as
-`PROVENANCE-oxt-runtimes-0.2.9.md`) names the commit and the CI
+`PROVENANCE-oxt-runtimes-0.2.10.md`) names the commit and the CI
 runs and lists every file; the 1.15 asset's provenance comes with it as
 `PROVENANCE-oxt-runtimes-1.15.md`. It is published as the file
-`oxt-runtimes-0.2.9.zip` of this repository's release
-`runtimes-0.2.9`. Each package leaves out the part its own build
+`oxt-runtimes-0.2.10.zip` of this repository's release
+`runtimes-0.2.10`. Each package leaves out the part its own build
 makes (the entry's `exclude`). The manifest names that release in this
 repository, so a fork downloads it from here too. To package
 without the external assets, for example while a new asset is not
@@ -1539,8 +1545,8 @@ interface:
   baseline,
   [`tools/ci/exec-tests-baseline.txt`](tools/ci/exec-tests-baseline.txt)
   and its supplements for each platform, which say why each known failure
-  fails (most need a screen, or check what the engine has done
-  differently since 5.5; on Linux some were written for Windows).
+  fails (most check what the engine has done differently since 5.5; on
+  Linux some were written for Windows).
 
 `--suite` runs some of them; `--filter` takes a regular expression that
 the name `<suite>: <test>` must match, for example
@@ -1581,6 +1587,15 @@ to the Desktop, or set the system clipboard. They run in CI (where `CI`
 is `true`) and are skipped elsewhere unless you pass `--desktop-tests`.
 On Windows the tests run with `the hideConsoleWindows` set, so the
 commands they run open no console windows.
+
+About 70 tests need windows, a mouse, a keyboard or (on Linux) the
+clipboard, which an engine with `-ui` does not have, and skip themselves
+(`TestSkipIfNot "ui"`). On Linux, `--xvfb` then runs each of them once
+more without `-ui`, on a screen of its own: an X server (`Xvfb`) that
+starts for that one test, so that it shares no mouse and no clipboard
+with other tests or with you. It needs `Xvfb` and the libraries that the
+engine draws with, GTK 2 or GTK 3. The Linux x86-64 and arm64 builds pass
+it; the lines of these tests end with `(on a screen)`.
 
 The tests that reach the internet (they look up livecode.com and
 google.com and connect to them, or ask web servers for files) are skipped
@@ -2868,8 +2883,8 @@ build again.
 `cmd /c ..\make.cmd` rather than `..\make.cmd`.
 
 **Packaging fails to download the runtimes asset**
-(`oxt-runtimes-0.2.9.zip`). The download comes from this
-repository's `runtimes-0.2.9` release (also in a fork, which needs
+(`oxt-runtimes-0.2.10.zip`). The download comes from this
+repository's `runtimes-0.2.10` release (also in a fork, which needs
 no copy of its own), so a failure is usually the network:
 a proxy or firewall, or no access to `github.com` and its download
 servers. Copy the file into the cache folder, where it is used without
@@ -3329,10 +3344,10 @@ it.
    `ide/.codename` holds the release name ("Frankenstein" for 0.2.1 to
    0.2.7-rc.5, "Bug Hunt" for 0.2.7-rc.6 to 0.2.7-rc.6.19, "Make It So"
    for 0.2.7 and kept for 0.2.8-dp.1, 0.2.8-dp.2, 0.2.8-dp.2.1,
-   0.2.8-dp.3, 0.2.8-dp.4, 0.2.8-rc.1, 0.2.8-rc.2, 0.2.8 and 0.2.9),
-   which the About window shows and the GitHub release's title carries;
-   change it for a release with a new name, together with its artwork
-   (`Installer/oxt-beyond/branding/README.md`).
+   0.2.8-dp.3, 0.2.8-dp.4, 0.2.8-rc.1, 0.2.8-rc.2, 0.2.8, 0.2.9 and
+   0.2.10), which the About window shows and the GitHub release's title
+   carries; change it for a release with a new name, together with its
+   artwork (`Installer/oxt-beyond/branding/README.md`).
    Fold the pull requests' changelog fragments into the "Unreleased"
    section of [CHANGELOG.md](CHANGELOG.md) with
    `python3 tools/ci/changelog.py fold`, which deletes them
@@ -3440,12 +3455,13 @@ it.
 
    | Platform | Files (`OXT-Beyond-<version>-...`) |
    | --- | --- |
-   | Windows x86-64 | `win-x86_64-setup.exe`, `win-x86_64-portable.zip`, `win-x86_64-binaries.zip`, `win-x86_64-symbols.zip`, `win-x86_64-server.zip` |
-   | macOS universal | `mac-universal.dmg`, `mac-universal.zip`, `mac-universal-binaries.tar.xz`, `mac-universal-symbols.zip`, `mac-universal-server.zip` |
-   | Linux x86-64 | `linux-x86_64.tar.xz`, `linux-x86_64-binaries.tar.xz`, `linux-x86_64-symbols.tar.xz`, `linux-x86_64-server.zip`, `linux-x86_64.AppImage` (and the same for `linux-arm64`) |
+   | Windows x86-64 | `win-x86_64-setup.exe`, `win-x86_64-portable.zip`, `win-x86_64-core-setup.exe`, `win-x86_64-core-portable.zip`, `win-x86_64-binaries.zip`, `win-x86_64-symbols.zip`, `win-x86_64-server.zip` |
+   | macOS universal | `mac-universal.dmg`, `mac-universal.zip`, `mac-universal-core.dmg`, `mac-universal-core.zip`, `mac-universal-binaries.tar.xz`, `mac-universal-symbols.zip`, `mac-universal-server.zip` |
+   | Linux x86-64 | `linux-x86_64.tar.xz`, `linux-x86_64-core.tar.xz`, `linux-x86_64-binaries.tar.xz`, `linux-x86_64-symbols.tar.xz`, `linux-x86_64-server.zip`, `linux-x86_64.AppImage` (and the same for `linux-arm64`) |
    | Linux x86-64 with GTK 3 | `linux-x86_64-gtk3.tar.xz`, `linux-x86_64-gtk3-core.tar.xz`, `linux-x86_64-gtk3-binaries.tar.xz`, `linux-x86_64-gtk3-symbols.tar.xz`, `linux-x86_64-gtk3.AppImage` (and the same for `linux-arm64`; the server engine has no GTK, so there is no server zip) |
    | Other xTalks' IDEs | `xtalk-assistant-plugin.lce`, `mcp-bridge-plugin.lce` (built by the publish job, `tools/plugins`) |
    | Web | `web-player.zip` (the Stack Player, made by the Linux x86-64 package job), `web-ide.zip` (the web IDE, made by the Web IDE job), `web-bundle.zip` (both, with their compressed copies and web server settings, to put on a web host; built by the publish job, `tools/web-host`) |
+   | Components | `components.txt`, `runtime-<id>.zip` and `extension-<member>.zip`: what the Core downloads leave out (`tools/oxt/components.py`) |
    | All | `xtalk-sources.zip`, and `SHA256SUMS` |
 
    Edit the notes afterwards if needed: say what changed and repeat the
@@ -3943,9 +3959,14 @@ theme that has them. They can still differ from the GTK 2 build's in two
 places: on a desktop that names no theme, where GTK 2 takes its plain look
 (Raleigh) and GTK 3 takes Adwaita, and under a theme that gave GTK 2 sizes
 of its own. A slider's knob is drawn as large as the theme has it, in the
-middle of what GTK 2 gave it. An external that uses GTK 2 itself does not
-work in the GTK 3 engine, because one process cannot have both. The
-browsers run in processes of their own, and work in either.
+middle of what GTK 2 gave it, and smaller in a slider that is lower than
+that, where GTK 2's engine cuts its bottom off. An external that uses GTK 2
+itself does not work in the GTK 3 engine, because one process cannot have
+both: the first widget it made would stop the engine for good. So the engine
+does not take a library that needs GTK 2 (`MCLinuxLibraryUnfit` in
+[`lnxmisc.cpp`](engine/src/lnxmisc.cpp)), and says so: on stderr, and in the
+error of an extension that is bound to one. The browsers run in processes
+of their own, and work in either.
 
 **Checks.** The workflow runs on this build what
 [`build-linux.yml`](.github/workflows/build-linux.yml) runs on the GTK 2
@@ -3971,9 +3992,9 @@ other comes with it; of the GTK 3 build it also looks at how fields, sliders
 and menus come out in the themes that GTK 3 has built in. The second drags
 text and files inside a program and between two, here one of each build. The
 third sends the engine the signal of a logout while it is busy with other
-things. The last compares what the two draw and measure: with
-`--other-theme` the pixels may differ where the theme draws, and nowhere
-else. They need Xvfb, xdotool and ImageMagick.
+things. The last compares what the two draw, print to a PDF and measure:
+with `--other-theme` a picture and a PDF may differ where the theme draws,
+and nowhere else. They need Xvfb, xdotool and ImageMagick.
 
 ## 13. Building on macOS
 

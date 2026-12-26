@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #ifndef __MC_TEXT_LAYOUT__
 #define __MC_TEXT_LAYOUT__
 
@@ -54,7 +58,18 @@ bool MCTextLayoutInitialize(void);
 void MCTextLayoutFinalize(void);
 
 typedef bool (*MCTextLayoutCallback)(void *context, const MCTextLayoutSpan *span);
-bool MCTextLayout(const unichar_t *chars, uint32_t char_count, MCFontStruct *p_font, MCTextLayoutCallback callback, void *context);
+// OXT-Beyond: right_to_left is the direction that the text as a whole goes in,
+// which is that of a space, a bracket or a number at either end of it. Windows
+// has to be told. (Pango and CoreText find it out from the text.)
+bool MCTextLayout(const unichar_t *chars, uint32_t char_count, MCFontStruct *p_font, bool right_to_left, MCTextLayoutCallback callback, void *context);
+
+// OXT-Beyond: makes the clusters of a span go from one end of its glyphs to the
+// other, with none left out: up from 0 when the text's first glyph is the first
+// one, down to 0 when it is the last one (right to left). What draws a text
+// with its characters (cairo, for a PDF) takes no others. Characters whose
+// glyphs are mixed up become one cluster. Clusters that go so already stay as
+// they are.
+void MCTextLayoutSortClusters(uint16_t *x_clusters, uint32_t p_char_count);
 
 ////////////////////////////////////////////////////////////////////////////////
 

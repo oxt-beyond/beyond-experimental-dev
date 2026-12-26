@@ -266,6 +266,8 @@ NSWindow *MCMacPlatformApplicationPseudoModalFor(void);
     bool m_use_input_method : 1;
     
 	NSDragOperation m_allowed_drag_operations;
+	// What was done with what was dragged from here last
+	NSDragOperation m_drag_operation;
 }
 
 - (id)initWithPlatformWindow:(MCMacPlatformWindow *)window;
@@ -690,6 +692,8 @@ void MCMacPlatformUnlockCursor(void);
 ////////////////////////////////////////////////////////////////////////////////
 
 NSDragOperation MCMacPlatformMapDragOperationToNSDragOperation(MCPlatformDragOperation);
+// The same for the program that drags something here, which allows only these
+NSDragOperation MCMacPlatformDragOperationForSource(MCPlatformDragOperation operation, NSDragOperation allowed);
 MCPlatformDragOperation MCMacPlatformMapNSDragOperationToDragOperation(NSDragOperation);
 
 void MCMacPlatformPasteboardCreate(NSPasteboard *pasteboard, MCPlatformPasteboardRef& r_pasteboard);

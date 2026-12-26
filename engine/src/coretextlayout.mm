@@ -101,7 +101,7 @@ static CTFontRef ctfont_from_ctfont(CTFontRef p_ct_font)
 	return t_handle;
 }
 
-bool MCTextLayout(const unichar_t *p_chars, uint32_t p_char_count, MCFontStruct *p_font_struct, MCTextLayoutCallback p_callback, void *p_context)
+bool MCTextLayout(const unichar_t *p_chars, uint32_t p_char_count, MCFontStruct *p_font_struct, bool p_right_to_left, MCTextLayoutCallback p_callback, void *p_context)
 {
 	bool t_success;
 	t_success = true;

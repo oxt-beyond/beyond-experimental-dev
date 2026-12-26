@@ -1,0 +1,26 @@
+# Cards of the drawing diff that were changed on purpose on Windows since the
+# newest release (tools/ci/drawing_diff.py --changed; the step "Drawing diff with
+# the newest release" of .github/workflows/build-windows.yml).
+#
+# A card's name is about the PDF that it is printed to. Nothing holds that PDF to
+# the release's: it may differ in any way, and the release may make it another way
+# each time. With "printed/" before it, it is about the card's page from Windows'
+# own printer, and "printed-ideal/" about that with the formatForPrinting: such a
+# page may differ in its text alone. All that a script can measure of the card and
+# every pixel of its picture are compared as always. So a card only goes into this
+# list when its owner has seen how it changes, and with the reason.
+#
+# One card a line, then why it changed; "*" stands for any characters, "#" starts
+# a comment. An entry can go once the newest release has the change too: the check
+# then says that nothing needed it.
+
+# engine/src/w32textlayout.cpp; engine/test/test_textlayout.cpp compares the
+# text of a PDF with the one that Windows draws
+text-arabic-*    letters that run from right to left stand as on the screen
+text-hebrew-*    letters that run from right to left stand as on the screen
+text-thai-*      the marks above and below letters stand as on the screen
+text-emoji-*     what another font has the letters of stands as on the screen
+
+# engine/src/w32printer.cpp; tools/ci/windows_print_check.py compares the text of a
+# page with the field's
+printed/*        text is as large and as wide as on the screen

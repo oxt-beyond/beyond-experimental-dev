@@ -20,11 +20,11 @@
 
 
 #include "w32-clipboard.h"
+#include "clipboardformats.h"
 #include "osspec.h"
 
 #include "globdefs.h"
 #include "filedefs.h"
-#include "mcio.h"
 #include "imagebitmap.h"
 #include "image.h"
 
@@ -82,6 +82,44 @@ MCWin32RawClipboardCommon::format_mapping MCWin32RawClipboardCommon::s_formats[]
 };
 
 #define kFormatMappingTableLength (sizeof(MCWin32RawClipboardCommon::s_formats) / sizeof(MCWin32RawClipboardCommon::s_formats[0]))
+
+
+// Answers what other programs send to this thread, for so many milliseconds
+static void MCWin32AnswerSentMessages(DWORD p_milliseconds)
+{
+	DWORD t_start = GetTickCount();
+	for (DWORD t_gone = 0; t_gone < p_milliseconds; t_gone = GetTickCount() - t_start)
+	{
+		if (MsgWaitForMultipleObjects(0, NULL, FALSE, p_milliseconds - t_gone, QS_SENDMESSAGE) != WAIT_OBJECT_0)
+			break;
+
+		// They are answered inside of this. No other message is looked at.
+		MSG t_message;
+		PeekMessageW(&t_message, NULL, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE);
+	}
+}
+
+// Does what needs the clipboard, for up to a second as long as another program
+// has it open. Many a program reads it as soon as something is copied, and so does
+// Windows for its history of the clipboard; most are done in some milliseconds.
+//
+// OXT-Beyond: it was tried once, so that "copy" and "paste" did nothing now and
+// then. What is sent here is answered meanwhile: the other program may be waiting
+// for something that was copied here.
+template <typename Function>
+static HRESULT MCWin32WithClipboard(Function p_function)
+{
+	static const DWORD kDelays[] = { 5, 10, 20, 40, 80, 100, 100, 100, 100, 100, 100, 100 };
+
+	HRESULT t_result = p_function();
+	for (uindex_t i = 0; t_result == CLIPBRD_E_CANT_OPEN && i < sizeof(kDelays) / sizeof(kDelays[0]); i++)
+	{
+		MCWin32AnswerSentMessages(kDelays[i]);
+		t_result = p_function();
+	}
+
+	return t_result;
+}
 
 
 MCRawClipboard* MCRawClipboard::CreateSystemClipboard()
@@ -175,6 +213,8 @@ MCWin32RawClipboardItem* MCWin32RawClipboardCommon::CreateNewItem()
 
 	// Create a new data item
 	m_item = new (nothrow) MCWin32RawClipboardItem(this);
+	if (m_item == NULL)
+		return NULL;
 	m_item->Retain();
 	
 	return m_item;
@@ -210,368 +250,60 @@ MCStringRef MCWin32RawClipboardCommon::GetKnownTypeString(MCRawClipboardKnownTyp
 
 MCDataRef MCWin32RawClipboardCommon::EncodeFileListForTransfer(MCStringRef p_list) const
 {
-	// The list holds LiveCode paths, and the clipboard native ones, which
-	// DecodeTransferredFileList converts back. Without converting them here,
-	// a path set by a script reached other programs with forward slashes and
-	// came back with its slashes swapped ("/a/b" became "\a\b"). Only the
-	// slashes become backslashes: MCS_pathtonative would also prefix a string
-	// of MAX_PATH chars or more with \\?\ (on the whole list, the first path
-	// only, once the list was that long), and would turn the backslashes of
-	// a path that a script made native already into slashes.
-	MCAutoStringRef t_copy;
-	if (!MCStringMutableCopy(p_list, &t_copy) ||
-		!MCStringFindAndReplaceChar(*t_copy, '/', '\\', kMCStringOptionCompareExact))
-		return NULL;
-
-	// Replace all newlines with NULs
-	if (!MCStringFindAndReplaceChar(*t_copy, '\n', '\0', kMCStringOptionCompareExact))
-		return NULL;
-
-	// Ensure that the string is double-NUL terminated (adding extras here
-	// isn't harmful so we just do it unconditionally).
-	if (!MCStringAppendChar(*t_copy, 0) || !MCStringAppendChar(*t_copy, 0))
-		return NULL;
-
-	// Encode the string as UTF-16 data (we can never safely use the 'native'
-	// encoding because it might not be Codepage 1252).
-	MCDataRef t_encoded_paths;
-	if (!MCStringEncode(*t_copy, kMCStringEncodingUTF16, false, t_encoded_paths))
-		return NULL;
-
-	// We need to be able to modify the encoded data
-	MCAutoDataRef t_data;
-	if (!MCDataMutableCopyAndRelease(t_encoded_paths, &t_data))
-	{
-		MCValueRelease(t_encoded_paths);
-		return NULL;
-	}
-
-	// Generate the DROPFILES structure
-	DROPFILES t_header;
-	memset(&t_header, 0, sizeof(DROPFILES));
-	t_header.pFiles = sizeof(DROPFILES);		// Offset to the path list
-	t_header.fWide = true;						// We're using UTF-16
-
-	// Prepend this header to the encoded data
-	if (!MCDataPrependBytes(*t_data, (const byte_t*)&t_header, sizeof(DROPFILES)))
-		return NULL;
-
-	// File list has been encoded
-	return MCValueRetain(*t_data);
+	MCDataRef t_drop_files = NULL;
+	return MCClipboardFilesToDropFiles(p_list, t_drop_files) ? t_drop_files : NULL;
 }
 
 MCStringRef MCWin32RawClipboardCommon::DecodeTransferredFileList(MCDataRef p_data) const
 {
-	// The encoded data begins with a DROPFILES structure
-	const DROPFILES* t_dropfiles = reinterpret_cast<const DROPFILES*> (MCDataGetBytePtr(p_data));
+	MCAutoStringRef t_native_files;
+	MCAutoArrayRef t_native_paths;
+	MCAutoListRef t_files;
+	if (!MCClipboardFilesFromDropFiles(p_data, &t_native_files)
+		|| !MCStringSplit(*t_native_files, MCSTR("\n"), NULL, kMCStringOptionCompareExact, &t_native_paths)
+		|| !MCListCreateMutable('\n', &t_files))
+		return NULL;
 
-	// Get a pointer to the path data
-	byte_t* t_bytes = reinterpret_cast<byte_t*> (uintptr_t(MCDataGetBytePtr(p_data)) + t_dropfiles->pFiles);
-
-	// Calculate the length of the paths.
-	uindex_t t_path_char_count = 0;
-	bool t_done = false;
-	bool t_between_strings = true;
-	const byte_t* t_cursor_ansi = t_bytes;
-	const unichar_t* t_cursor_wide = reinterpret_cast<const unichar_t*> (t_bytes);
-	while (!t_done)
+	// Scripts have paths with slashes
+	for (uindex_t i = 1; i <= MCArrayGetCount(*t_native_paths); i++)
 	{
-		// UTF-16 encoded or ANSI encoded?
-		if (t_dropfiles->fWide && *t_cursor_wide == '\0')
-		{
-			// If we are between strings, this is the terminator
-			if (t_between_strings)
-			{
-				t_done = true;
-				break;
-			}
-
-			// We are now between strings
-			t_between_strings = true;
-		}
-		else if (!t_dropfiles->fWide && *t_cursor_ansi == '\0')
-		{
-			// If we are between strings, this is the terminator
-			if (t_between_strings)
-			{
-				t_done = true;
-				break;
-			}
-
-			// We are now between strings
-			t_between_strings = true;
-		}
-		else
-		{
-			// No longer between strings
-			t_between_strings = false;
-		}
-
-		// Next character
-		t_cursor_ansi++;
-		t_cursor_wide++;
-		t_path_char_count++;
+		MCValueRef t_native_path;
+		MCAutoStringRef t_path;
+		if (!MCArrayFetchValueAtIndex(*t_native_paths, i, t_native_path)
+			|| !MCS_pathfromnative((MCStringRef)t_native_path, &t_path)
+			|| !MCListAppend(*t_files, *t_path))
+			return NULL;
 	}
 
-	// Decode the paths into a StringRef
-	MCAutoStringRef t_decoded;
-	if (t_dropfiles->fWide)
-		MCStringCreateWithBytes(t_bytes, t_path_char_count*2, kMCStringEncodingUTF16, false, &t_decoded);
-	else 
-		MCStringCreateWithBytes(t_bytes, t_path_char_count*1, kMCStringEncodingNative, false, &t_decoded);
-    
-    if (*t_decoded == nullptr)
-        return nullptr;
-    
-    // Create a mutable list ref.
-    MCAutoListRef t_output;
-    if (!MCListCreateMutable('\n', &t_output))
-        return nullptr;
-    
-    // Split the file name list into individual paths
-    MCAutoArrayRef t_native_paths;
-    if (!MCStringSplit(*t_decoded, kMCNulString, NULL, kMCStringOptionCompareExact, &t_native_paths))
-        return nullptr;
-    
-    uindex_t npaths = MCArrayGetCount(*t_native_paths);
-    
-    for (uindex_t i = 0; i < npaths; i++)
-    {
-        MCValueRef t_native_path_val = nil;
-        if (!MCArrayFetchValueAtIndex(*t_native_paths, i + 1, t_native_path_val))
-            return nullptr;
-        MCStringRef t_native_path = (MCStringRef)t_native_path_val;
-        if (!MCStringIsEmpty(t_native_path))
-        {
-            MCAutoStringRef t_path;
-            if(!MCS_pathfromnative(t_native_path, &t_path) || !MCListAppend(*t_output, *t_path))
-                return nullptr;
-        }
-    }
-    
-    MCAutoStringRef t_result;
-    if (!MCListCopyAsString(*t_output, &t_result))
-        return nullptr;
-
-	// Done
-    return t_result.Take();
+	MCStringRef t_result = NULL;
+	return MCListCopyAsString(*t_files, t_result) ? t_result : NULL;
 }
 
 MCDataRef MCWin32RawClipboardCommon::EncodeHTMLFragmentForTransfer(MCDataRef p_html) const
 {
-	const char *t_header_template = "Version:0.9\r\nStartHTML:%010d\r\nEndHTML:%010d\r\nStartFragment:%010d\r\nEndFragment:%010d\r\n";
-	const char *t_doc_prefix = "<html><body><!--StartFragment -->";
-	const char *t_doc_suffix = "<!--EndFragment --></body></html>";
-
-	uindex_t t_starthtml, t_endhtml, t_startfragment, t_endfragment;
-	// length of header will be length of template + difference between placeholder length and inserted string length
-	// numbers are padded to 10 digits using '0's
-	t_starthtml = strlen(t_header_template) + 4 * (10 - 5);
-	t_startfragment = t_starthtml + strlen(t_doc_prefix);
-	t_endfragment = t_startfragment + MCDataGetLength(p_html);
-	t_endhtml = t_endfragment + strlen(t_doc_suffix);
-
-	MCAutoStringRef t_header;
-	MCAutoStringRef t_start_string;
-	MCAutoStringRef t_end_string;
-
-	if (!MCStringFormat(&t_header, t_header_template, t_starthtml, t_endhtml, t_startfragment, t_endfragment))
-		return nil;
-
-	MCAutoDataRef t_header_data;
-	if (!MCStringEncode(*t_header, kMCStringEncodingUTF8, false, &t_header_data))
-		return nil;
-
-	MCAutoDataRef t_data;
-	if (!MCDataMutableCopy(*t_header_data, &t_data))
-		return nil;
-
-	if (!MCDataAppendBytes(*t_data, (const byte_t*)t_doc_prefix, strlen(t_doc_prefix)))
-		return nil;
-
-	if (!MCDataAppend(*t_data, p_html))
-		return nil;
-
-	if (!MCDataAppendBytes(*t_data, (const byte_t*)t_doc_suffix, strlen(t_doc_suffix)))
-		return nil;
-
-	return t_data.Take();
+	MCDataRef t_data = NULL;
+	return MCClipboardHTMLToWindows(p_html, t_data) ? t_data : NULL;
 }
 
-bool MCWin32RawClipboardGetHTMLDataHeader(MCDataRef p_data, uindex_t &x_index, MCStringRef &r_key, MCStringRef &r_value)
+MCDataRef MCWin32RawClipboardCommon::DecodeTransferredHTML(MCDataRef p_data) const
 {
-	MCAutoStringRef t_key;
-	MCAutoStringRef t_value;
-
-	uindex_t t_length;
-	t_length = MCDataGetLength(p_data);
-
-	const byte_t *t_data_ptr;
-	t_data_ptr = MCDataGetBytePtr(p_data);
-
-	uindex_t t_index = x_index;
-
-	for (uint32_t i = t_index; i < t_length; i++)
-	{
-		if (char(t_data_ptr[i]) == ':')
-		{
-			if (!MCStringCreateWithBytes(t_data_ptr + t_index, i - t_index, kMCStringEncodingUTF8, false, &t_key))
-				return false;
-			t_index = i + 1;
-			break;
-		}
-
-		// end of line with no ':' char - not a header
-		if (char(t_data_ptr[i]) == '\r' || char(t_data_ptr[i]) == '\n')
-			return false;
-
-		// start of html data - no header
-		if (char(t_data_ptr[i]) == '<')
-			return false;
-	}
-
-	// reached end without finding key
-	if (*t_key == nil)
-		return false;
-
-	// look for end of line - may be cr, lf, or crlf
-	for (uindex_t i = t_index; i < t_length; i++)
-	{
-		// end of line
-		if (char(t_data_ptr[i]) == '\r' || char(t_data_ptr[i]) == '\n')
-		{
-			if (!MCStringCreateWithBytes(t_data_ptr + t_index, i - t_index, kMCStringEncodingUTF8, false, &t_value))
-				return false;
-			t_index = i + 1;
-			// check for crlf
-			if (char(t_data_ptr[i]) == '\r' && t_index < t_length && char(t_data_ptr[t_index]) == '\n')
-				t_index++;
-
-			break;
-		}
-	}
-
-	// reached end without finding line ending
-	if (*t_value == nil)
-		return false;
-
-	r_key = t_key.Take();
-	r_value = t_value.Take();
-
-	x_index = t_index;
-
-	return true;
-}
-
-MCDataRef MCWin32RawClipboardCommon::DecodeTransferredHTML(MCDataRef p_data) const 
-{
-	bool t_success = true;
-
-	uindex_t t_index = 0;
-
-	index_t t_starthtml = -1;
-	index_t t_endhtml = -1;
-	index_t t_startfragment = -1;
-	index_t t_endfragment = -1;
-	index_t t_startselection = -1;
-	index_t t_endselection = -1;
-
-	MCStringRef t_headerkey = nil;
-	MCStringRef t_headervalue = nil;
-
-	while (MCWin32RawClipboardGetHTMLDataHeader(p_data, t_index, t_headerkey, t_headervalue))
-	{
-		MCAutoNumberRef t_number;
-		if (MCStringIsEqualToCString(t_headerkey, "starthtml", kMCStringOptionCompareCaseless))
-		{
-			if (MCNumberParse(t_headervalue, &t_number))
-				t_starthtml = MCNumberFetchAsInteger(*t_number);
-		}
-		else if (MCStringIsEqualToCString(t_headerkey, "endhtml", kMCStringOptionCompareCaseless))
-		{
-			if (MCNumberParse(t_headervalue, &t_number))
-				t_endhtml = MCNumberFetchAsInteger(*t_number);
-		}
-		else if (MCStringIsEqualToCString(t_headerkey, "startfragment", kMCStringOptionCompareCaseless))
-		{
-			if (MCNumberParse(t_headervalue, &t_number))
-				t_startfragment = MCNumberFetchAsInteger(*t_number);
-		}
-		else if (MCStringIsEqualToCString(t_headerkey, "endfragment", kMCStringOptionCompareCaseless))
-		{
-			if (MCNumberParse(t_headervalue, &t_number))
-				t_endfragment = MCNumberFetchAsInteger(*t_number);
-		}
-		else if (MCStringIsEqualToCString(t_headerkey, "startselection", kMCStringOptionCompareCaseless))
-		{
-			if (MCNumberParse(t_headervalue, &t_number))
-				t_startselection = MCNumberFetchAsInteger(*t_number);
-		}
-		else if (MCStringIsEqualToCString(t_headerkey, "endselection", kMCStringOptionCompareCaseless))
-		{
-			if (MCNumberParse(t_headervalue, &t_number))
-				t_endselection = MCNumberFetchAsInteger(*t_number);
-		}
-
-		MCValueRelease(t_headerkey);
-		MCValueRelease(t_headervalue);
-		t_headerkey = nil;
-		t_headervalue = nil;
-	}
-
-	uindex_t t_start = -1;
-	uindex_t t_end = -1;
-
-	// Strip off the HTML fragment headers but leave the context elements intact;
-	// the legacy clipboard round-trips through a field object so these will get
-	// removed then while they will be retained for the fullClipboardData.
-	if (t_starthtml != -1 && t_endhtml != -1)
-	{
-		t_start = t_starthtml;
-		t_end = t_endhtml;
-	}
-
-	t_end = MCClamp(t_end, 0, MCDataGetLength(p_data));
-	t_start = MCClamp(t_start, 0, t_end);
-
-	MCDataRef t_decoded;
-	if (MCDataCopyRange(p_data, MCRangeMakeMinMax(t_start, t_end), t_decoded))
-		return t_decoded;
-
-	return nil;
+	// (With what is around the part that was copied: the legacy clipboard
+	// round-trips through a field object, which removes it, and it is retained
+	// for the fullClipboardData)
+	MCDataRef t_html = NULL;
+	return MCClipboardHTMLFromWindows(p_data, t_html) ? t_html : NULL;
 }
 
 MCDataRef MCWin32RawClipboardCommon::EncodeBMPForTransfer(MCDataRef p_bmp) const
 {
-	// Strip the BITMAPFILEHEADER structure from the BMP and pass the BMP in its in-memory form
-	MCAutoDataRef t_data;
-	size_t t_offset = sizeof(BITMAPFILEHEADER);
-	if (!MCDataCopyRange(p_bmp, MCRangeMakeMinMax(t_offset, MCDataGetLength(p_bmp)), &t_data))
-		return nil;
-	return *t_data;
+	MCDataRef t_bitmap = NULL;
+	return MCClipboardBitmapFromBMP(p_bmp, t_bitmap) ? t_bitmap : NULL;
 }
 
 MCDataRef MCWin32RawClipboardCommon::DecodeTransferredBMP(MCDataRef p_bmp) const
 {
-	// Add a BITMAPFILEHEADER structure to the front of the in-memory form
-	BITMAPFILEHEADER t_header = { 0 };
-	t_header.bfType = 'MB';
-	t_header.bfSize = sizeof(BITMAPFILEHEADER) + MCDataGetLength(p_bmp);
-	t_header.bfOffBits = sizeof(BITMAPFILEHEADER) + sizeof(BITMAPV5HEADER);
-
-	MCAutoDataRef t_bmp;
-	if (!MCDataCreateMutable(0, &t_bmp))
-		return nil;
-
-	// Add the header
-	if (!MCDataAppendBytes(*t_bmp, (const byte_t*)&t_header, sizeof(BITMAPFILEHEADER)))
-		return nil;
-
-	// Add the bitmap data
-	if (!MCDataAppend(*t_bmp, p_bmp))
-		return nil;
-
-	return t_bmp.Take();
+	MCDataRef t_bmp = NULL;
+	return MCClipboardBitmapToBMP(p_bmp, t_bmp) ? t_bmp : NULL;
 }
 
 void MCWin32RawClipboardCommon::SetDirty()
@@ -592,10 +324,14 @@ bool MCWin32RawClipboardCommon::SetToIDataObject(IDataObject* p_object)
 	// Clear the clipboard
 	Clear();
 
+	// Without an object there is nothing on it
+	if (p_object == NULL)
+		return true;
+
 	// Create a wrapper for this object
 	m_external_data = true;
 	m_item = new (nothrow) MCWin32RawClipboardItem(this, p_object);
-	return true;
+	return m_item != NULL;
 }
 
 UINT MCWin32RawClipboardCommon::CopyAtomForType(MCStringRef p_type)
@@ -720,14 +456,16 @@ bool MCWin32RawClipboard::PushUpdates()
 	if (!m_dirty)
 		return true;
 
-	// Get the IDataObject that we are placing onto the clipboard
+	// Get the IDataObject that we are placing onto the clipboard. An item of ours
+	// has one here even if it holds nothing (what is private to this engine is not
+	// in it): it tells later whether another program has copied something since.
 	IDataObject* t_data_object = NULL;
 	if (m_item != NULL)
-		t_data_object = m_item->GetIDataObject();
+		t_data_object = m_external_data ? m_item->GetIDataObject() : m_item->GetDataObject();
 
 	// Push the item onto the clipboard. If it is NULL, the clipboard will be
 	// cleared (which is what we want).
-	HRESULT t_result = OleSetClipboard(t_data_object);
+	HRESULT t_result = MCWin32WithClipboard([&]() { return OleSetClipboard(t_data_object); });
 
 	// Clipboard is now clean
 	if (t_result == S_OK)
@@ -748,10 +486,14 @@ bool MCWin32RawClipboard::PullUpdates()
 	if (m_item)
 		m_item->Release();
 	m_item = NULL;
+	m_external_data = false;
+
+	// What has been changed here since is gone with them
+	m_dirty = false;
 
 	// Fetch the current clipboard IDataObject
-	IDataObject* t_contents;
-	HRESULT t_result = OleGetClipboard(&t_contents);
+	IDataObject* t_contents = NULL;
+	HRESULT t_result = MCWin32WithClipboard([&]() { return OleGetClipboard(&t_contents); });
 	if (t_result != S_OK)
 		return false;
 
@@ -768,22 +510,7 @@ bool MCWin32RawClipboard::PullUpdates()
 bool MCWin32RawClipboard::FlushData()
 {
 	// Flush the clipboard
-	return OleFlushClipboard() == S_OK;
-}
-
-MCWin32RawClipboardItem* MCWin32RawClipboard::CreateNewItem()
-{
-	MCWin32RawClipboardItem *t_item;
-	t_item = MCWin32RawClipboardCommon::CreateNewItem();
-
-	if (t_item == NULL)
-		return NULL;
-
-	// fetch data object and push it to the clipboard
-	IDataObject * t_contents = t_item->GetDataObject();
-	OleSetClipboard(t_contents);
-
-	return t_item;
+	return MCWin32WithClipboard([]() { return OleFlushClipboard(); }) == S_OK;
 }
 
 bool MCWin32RawClipboardNull::IsOwned() const
@@ -815,7 +542,8 @@ MCWin32RawClipboardItem::MCWin32RawClipboardItem(MCWin32RawClipboardCommon* p_cl
   m_clipboard(p_clipboard),
   m_object_is_external(true),
   m_object(p_object),
-  m_reps()
+  m_reps(),
+  m_listed(false)
 {
 	if (m_object != nil)
 		m_object->AddRef();
@@ -826,7 +554,8 @@ MCWin32RawClipboardItem::MCWin32RawClipboardItem(MCWin32RawClipboardCommon* p_cl
 	m_clipboard(p_clipboard),
 	m_object_is_external(false),
 	m_object(nullptr),
-	m_reps()
+	m_reps(),
+	m_listed(false)
 {
 }
 
@@ -893,18 +622,18 @@ bool MCWin32RawClipboardItem::AddRepresentation(MCStringRef p_type, MCDataRef p_
 	// If there wasn't an existing representation, create one now
 	if (t_rep == NULL)
 	{
-		// Extend the representation array to hold this new representation
-		uindex_t t_index = m_reps.Size();
-		if (!m_reps.Extend(t_index + 1))
+		// Allocate a new representation object.
+		t_rep = new (nothrow) MCWin32RawClipboardItemRep(this, p_type, p_bytes);
+		if (t_rep == NULL)
 			return false;
 
-		// Allocate a new representation object.
-		m_reps[t_index] = t_rep = new (nothrow) MCWin32RawClipboardItemRep(this, p_type, p_bytes);
+		// Extend the representation array to hold this new representation
+		if (!m_reps.Push(t_rep))
+		{
+			delete t_rep;
+			return false;
+		}
 	}
-
-	// If we still have no rep, something went wrong
-	if (t_rep == NULL)
-		return false;
 
 	// Ensure that the IDataObject is up-to-date too
 	if (!t_object->AddRepresentation(p_type, p_bytes))
@@ -945,81 +674,22 @@ bool MCWin32RawClipboardItem::AddRepresentation(MCStringRef p_type, MCDataRef p_
 
     // If we are adding a PNG, JPG or GIF image, then make sure we add a DIB
     // too. Windows automatically synthesizes DIB from DIBV5.
-    if (MCWin32RawClipboardCommon::CopyAtomForType(p_type) == MCWin32RawClipboardCommon::CopyAtomForType(MCSTR("PNG")) ||
-        MCWin32RawClipboardCommon::CopyAtomForType(p_type) == MCWin32RawClipboardCommon::CopyAtomForType(MCSTR("GIF")) ||
-        MCWin32RawClipboardCommon::CopyAtomForType(p_type) == MCWin32RawClipboardCommon::CopyAtomForType(MCSTR("JFIF")))
+    UINT t_atom = MCWin32RawClipboardCommon::CopyAtomForType(p_type);
+    if (t_atom == MCWin32RawClipboardCommon::CopyAtomForType(MCSTR("PNG")) ||
+        t_atom == MCWin32RawClipboardCommon::CopyAtomForType(MCSTR("GIF")) ||
+        t_atom == MCWin32RawClipboardCommon::CopyAtomForType(MCSTR("JFIF")))
     {
-        MCAutoDataRef t_data;
-
-	    IO_handle t_stream = 
-                MCS_fakeopen((const char *)MCDataGetBytePtr(p_bytes), MCDataGetLength(p_bytes));
-        if (t_stream == nullptr)
-        {
-            return false;
-        }
-
         MCBitmapFrame *t_frames = nullptr;
         uindex_t t_frame_count = 0;
-        if (!MCImageDecode(t_stream, t_frames, t_frame_count))
-        {
-            MCS_close(t_stream);
+        if (!MCImageDecode(MCDataGetBytePtr(p_bytes), MCDataGetLength(p_bytes), t_frames, t_frame_count))
             return false;
-        }
 
-        MCS_close(t_stream);
-
-        MCImageBitmap *t_bitmap = t_frames[0].image;
-        size_t t_stride = t_bitmap->width * 4;
-
-        size_t t_dib_size = sizeof(BITMAPV5HEADER) + t_bitmap->height * t_stride;
-        void *t_dib = malloc(t_dib_size);
-        if (t_dib == nullptr)
-        {
-            MCImageFreeFrames(t_frames, t_frame_count);
-            return false;
-        }
-            
-	    BITMAPV5HEADER *t_header = (BITMAPV5HEADER*)t_dib;
-	    MCMemoryClear(t_header, sizeof(BITMAPV5HEADER));
-	    t_header -> bV5Size = sizeof(BITMAPV5HEADER);
-	    t_header -> bV5Width = t_bitmap->width;
-	    t_header -> bV5Height = t_bitmap->height;
-	    t_header -> bV5Planes = 1;
-	    t_header -> bV5BitCount = 32;
-	    t_header -> bV5Compression = BI_RGB;
-	    t_header -> bV5SizeImage = 0;
-	    t_header -> bV5XPelsPerMeter = 0;
-	    t_header -> bV5YPelsPerMeter = 0;
-	    t_header -> bV5ClrUsed = 0;
-	    t_header -> bV5ClrImportant = 0;
-	    t_header -> bV5AlphaMask = 0xFF000000;
-	    t_header -> bV5RedMask =   0x00FF0000;
-	    t_header -> bV5GreenMask = 0x0000FF00;
-	    t_header -> bV5BlueMask =  0x000000FF;
-	    t_header -> bV5CSType = LCS_WINDOWS_COLOR_SPACE;
-            
-	    uint8_t *t_dst_ptr = (uint8_t*)t_dib + sizeof(BITMAPV5HEADER);
-	    uint8_t *t_src_ptr = (uint8_t*)t_bitmap->data + (t_bitmap->height - 1) * t_bitmap->stride;
-
-	    for (uindex_t y = 0; y < t_bitmap->height; y++)
-	    {
-		    MCMemoryCopy(t_dst_ptr, t_src_ptr, t_stride);
-		    t_dst_ptr += t_stride;
-		    t_src_ptr -= t_bitmap->stride;
-	    }
-            
+        MCAutoDataRef t_bitmap;
+        bool t_success = t_frame_count > 0 && MCClipboardBitmapFromImage(t_frames[0].image, &t_bitmap);
         MCImageFreeFrames(t_frames, t_frame_count);
 
-        if (!MCDataCreateWithBytesAndRelease(static_cast<byte_t *>(t_dib), t_dib_size, &t_data))
-        {
-            free(t_dib);
+        if (!t_success || !AddRepresentation(MCSTR("CF_DIBV5"), *t_bitmap))
             return false;
-        }
-
-        if (!AddRepresentation(MCSTR("CF_DIBV5"), *t_data))
-        {
-            return false;
-        }
     }
 
     return true;
@@ -1055,28 +725,31 @@ void MCWin32RawClipboardItem::GenerateRepresentations() const
 		return;
 
 	// Do nothing if this has already been done
-	if (m_reps.Size() > 0)
+	if (m_listed)
 		return;
+	m_listed = true;
 
-	// Request an enumerator for the data object
-	IEnumFORMATETC* t_enum;
-	if (m_object->EnumFormatEtc(DATADIR_GET, &t_enum) != S_OK)
-	{
-		// Failed to enumerate... pretend the clipboard is empty
-		m_clipboard->Clear();
+	// Request an enumerator for the data object. If there is none, the object is
+	// taken to hold nothing.
+	IEnumFORMATETC* t_enum = NULL;
+	if (m_object->EnumFormatEtc(DATADIR_GET, &t_enum) != S_OK || t_enum == NULL)
 		return;
-	}
 
 	FORMATETC t_format;
 	while (t_enum->Next(1, &t_format, NULL) == S_OK)
 	{
-		// Extend the representation array
-		uindex_t t_index = m_reps.Size();
-		if (!m_reps.Extend(t_index + 1))
+		// Create a new representation object
+		MCWin32RawClipboardItemRep* t_rep =
+			new (nothrow) MCWin32RawClipboardItemRep(const_cast<MCWin32RawClipboardItem*> (this), t_format);
+		if (t_rep == NULL)
 			break;
 
-		// Create a new representation object
-		m_reps[t_index] = new (nothrow) MCWin32RawClipboardItemRep(const_cast<MCWin32RawClipboardItem*> (this), t_format);
+		// Extend the representation array
+		if (!m_reps.Push(t_rep))
+		{
+			delete t_rep;
+			break;
+		}
 	}
 
 	// Release the enumerator object
@@ -1125,6 +798,75 @@ MCStringRef MCWin32RawClipboardItemRep::CopyTypeString() const
 	return MCWin32RawClipboardCommon::CopyTypeForAtom(m_format.cfFormat);
 }
 
+// The bytes of a block of memory
+static bool MCWin32CopyMemory(HGLOBAL p_handle, MCDataRef& r_data)
+{
+	void* t_memory = GlobalLock(p_handle);
+	if (t_memory == NULL)
+		return false;
+
+	bool t_success = MCDataCreateWithBytes((const byte_t*)t_memory, GlobalSize(p_handle), r_data);
+	GlobalUnlock(p_handle);
+	return t_success;
+}
+
+// All that is in a stream
+static bool MCWin32CopyStream(IStream* p_stream, MCDataRef& r_data)
+{
+	// It may have been read before. One that can't go back is read from where it is.
+	LARGE_INTEGER t_start = { 0 };
+	p_stream->Seek(t_start, STREAM_SEEK_SET, NULL);
+
+	// How much there is; not every stream knows. (One byte more, so that its end
+	// is found without room for twice as much.)
+	STATSTG t_about = { 0 };
+	uindex_t t_room = 65536;
+	if (p_stream->Stat(&t_about, STATFLAG_NONAME) == S_OK && t_about.cbSize.QuadPart > 0)
+	{
+		if (t_about.cbSize.QuadPart >= UINDEX_MAX)
+			return false;
+		t_room = uindex_t(t_about.cbSize.QuadPart) + 1;
+	}
+
+	// A stream may give less than it is asked for, and still have more. Only when
+	// it gives nothing is it at its end.
+	MCAutoByteArray t_bytes;
+	uindex_t t_length = 0;
+	for (;;)
+	{
+		if (t_length == t_bytes.ByteCount())
+		{
+			if (t_length > UINDEX_MAX - t_room || !t_bytes.Resize(t_length + t_room))
+				return false;
+			t_room = t_bytes.ByteCount() <= UINDEX_MAX / 2 ? t_bytes.ByteCount() : 65536;
+		}
+
+		ULONG t_read = 0;
+		if (FAILED(p_stream->Read(t_bytes.Bytes() + t_length, t_bytes.ByteCount() - t_length, &t_read)))
+			return false;
+		if (t_read == 0)
+			break;
+		t_length += t_read;
+	}
+
+	t_bytes.Shrink(t_length);
+	return t_bytes.CreateDataAndRelease(r_data);
+}
+
+// A text is ended by a NUL there, which GetData adds to what is copied here
+static bool MCWin32RemoveEndOfText(MCDataRef p_text, uindex_t p_size, MCDataRef& r_text)
+{
+	uindex_t t_length = MCDataGetLength(p_text);
+	if (t_length < p_size)
+		return MCDataCopy(p_text, r_text);
+
+	for (uindex_t i = t_length - p_size; i < t_length; i++)
+		if (MCDataGetByteAtIndex(p_text, i) != 0)
+			return MCDataCopy(p_text, r_text);
+
+	return MCDataCopyRange(p_text, MCRangeMake(0, t_length - p_size), r_text);
+}
+
 MCDataRef MCWin32RawClipboardItemRep::CopyData() const
 {
 	// If we've already fetched the data, just return it
@@ -1136,159 +878,57 @@ MCDataRef MCWin32RawClipboardItemRep::CopyData() const
 	if (t_object == NULL)
 		return NULL;
 
-	// Get information on how to retrieve the data from the object
-	STGMEDIUM p_medium;
-	if (t_object->GetData(const_cast<FORMATETC*>(&m_format), &p_medium) != S_OK)
+	// Fetch it. An index of -1 stands for all of it. LiveCode's engines, and ours
+	// up to 0.2.9, say 0 there when they are asked what they have, and refuse that
+	// when they are asked for it.
+	FORMATETC t_format = m_format;
+	STGMEDIUM t_medium = { 0 };
+	HRESULT t_result = t_object->GetData(&t_format, &t_medium);
+	if (t_result != S_OK && t_format.lindex == 0)
+	{
+		t_format.lindex = -1;
+		t_result = t_object->GetData(&t_format, &t_medium);
+	}
+	if (t_result != S_OK)
 		return NULL;
 
-	// What kind of storage medium is being used?
-	MCDataRef t_data = NULL;
-	switch (p_medium.tymed)
-	{
-		case TYMED_HGLOBAL:
-		{
-			// The data is passed via an HGLOBAL handle
-			HGLOBAL t_handle = p_medium.hGlobal;
-
-			// Lock the memory buffer
-			void* t_memory = GlobalLock(t_handle);
-			if (t_memory != NULL)
-			{
-				// Copy the data out of the buffer and release it
-				MCDataCreateWithBytes((const byte_t*)t_memory, GlobalSize(t_handle), t_data);
-				GlobalUnlock(t_handle);
-			}
-
-			break;
-		}
-
-		case TYMED_ISTREAM:
-		{
-			// The data is available via an IStream interface
-			IStream* t_stream = p_medium.pstm;
-
-			HRESULT t_stream_hresult = S_OK;
-			if (SUCCEEDED(t_stream_hresult))
-			{
-				// Reset stream cursor to the beginning of the stream
-				LARGE_INTEGER t_seek_position = { 0 };
-				t_stream_hresult = t_stream->Seek(t_seek_position, STREAM_SEEK_SET, NULL);
-			}
-
-			// Find the size of the data represented by the stream
-			STATSTG t_statstg;
-			if (SUCCEEDED(t_stream_hresult))
-				t_stream_hresult = t_stream->Stat(&t_statstg, STATFLAG_NONAME);
-
-			if (SUCCEEDED(t_stream_hresult))
-			{
-				uindex_t t_bytes_read = 0;
-				// Allocate memory for the data
-				MCAutoArray<byte_t> t_bytes;
-				if (t_statstg.cbSize.QuadPart <= UINDEX_MAX && t_bytes.Extend(t_statstg.cbSize.QuadPart))
-				{
-					// Loop until all the data has been read
-					while (t_bytes_read < t_bytes.Size())
-					{
-						// Read the next block of data
-						ULONG t_read = 0;
-						HRESULT t_result = t_stream->Read(t_bytes.Ptr() + t_bytes_read, t_bytes.Size() - t_bytes_read, &t_read);
-
-						// If the result is S_OK, then all data was sucessfully
-						// read. If it was S_FALSE, we only had a partial read.
-						// Otherwise, an error occurred.
-						if (t_result == S_OK)
-						{
-							t_bytes_read += t_read;
-							break;
-						}
-						else if (t_result == S_FALSE)
-							t_bytes_read += t_read;
-						else
-							break;
-					}
-				}
-
-				// If all data was read successfully, turn the bytes into a
-				// DataRef.
-				if (t_bytes_read == t_statstg.cbSize.QuadPart)
-				{
-					// Take the storage from the autoarray and hand it directly
-					// to the dataref to save a reallocation of (what is likely
-					// to be) a large chunk of memory.
-					byte_t* t_pointer;
-					uindex_t t_length;
-					t_bytes.Take(t_pointer, t_length);
-					if (!MCDataCreateWithBytesAndRelease(t_pointer, t_length, t_data))
-						MCMemoryDelete(t_pointer);
-				}
-			}
-			
-			break;
-		}
-
-		case TYMED_FILE:
-		case TYMED_ISTORAGE:
-		{
-			// TODO: implement
-			break;
-		}
-
-		case TYMED_GDI:
-		case TYMED_MFPICT:
-		case TYMED_ENHMF:
-		case TYMED_NULL:
-		{
-			// None of these types are currently supported
-			break;
-		}
-
-		default:
-		{
-			// Unknown storage type; can't do anything with it
-			break;
-		}
-	}
+	// What kind of storage medium is being used? (The others, such as metafiles,
+	// files and storages, are not supported.)
+	MCAutoDataRef t_data;
+	if (t_medium.tymed == TYMED_HGLOBAL)
+		/* UNCHECKED */ MCWin32CopyMemory(t_medium.hGlobal, &t_data);
+	else if (t_medium.tymed == TYMED_ISTREAM)
+		/* UNCHECKED */ MCWin32CopyStream(t_medium.pstm, &t_data);
 
 	// Release the data associated with the storage medium
-	ReleaseStgMedium(&p_medium);
+	ReleaseStgMedium(&t_medium);
 
-    // If the type was one of CF_TEXT, CF_OEMTEXT or CF_UNICODETEXT, it has
-    // probably been NUL-terminated. Because we automatically add this on the
-    // outgoing side, we should also remove it on the incoming side.
-    if (m_format.cfFormat == CF_TEXT || m_format.cfFormat == CF_OEMTEXT || m_format.cfFormat == CF_UNICODETEXT)
-    {
-        // Make the data mutable
-        MCDataMutableCopyAndRelease(t_data, t_data);
-        
-        // Trim the terminating NULL, if it exists
-        uindex_t t_length = MCDataGetLength(t_data);
-        if (m_format.cfFormat == CF_UNICODETEXT)
-        {
-            // 16-bit NUL
-            if (MCDataGetByteAtIndex(t_data, t_length-1) == 0
-                && MCDataGetByteAtIndex(t_data, t_length-2) == 0)
-            {
-                MCDataRemove(t_data, MCRangeMake(t_length-2, 2));
-            }
-        }
-        else
-        {
-            // 8-bit NUL
-            if (MCDataGetByteAtIndex(t_data, t_length-1) == 0)
-            {
-                MCDataRemove(t_data, MCRangeMake(t_length-1, 1));
-            }
-        }
-        
-        // Make the data immutable again
-        MCDataCopyAndRelease(t_data, t_data);
-    }
-    
-	// Update the data cache and return it
-	if (t_data != nil)
-		m_bytes = t_data;
-	return t_data;
+	if (!t_data.IsSet())
+		return NULL;
+
+	// Texts are probably NUL-terminated. Because we automatically add this on
+	// the outgoing side, we should also remove it on the incoming side.
+	bool t_success = true;
+	if (m_format.cfFormat == CF_TEXT || m_format.cfFormat == CF_OEMTEXT)
+		t_success = MCWin32RemoveEndOfText(*t_data, 1, &m_bytes);
+	else if (m_format.cfFormat == CF_UNICODETEXT)
+		t_success = MCWin32RemoveEndOfText(*t_data, 2, &m_bytes);
+	else
+		m_bytes = *t_data;
+
+	return t_success ? MCValueRetain(*m_bytes) : NULL;
+}
+
+
+// One more that has it: ReleaseStgMedium is what undoes this
+static void MCWin32RetainMedium(const STGMEDIUM& p_medium)
+{
+	if (p_medium.tymed == TYMED_ISTREAM)
+		p_medium.pstm->AddRef();
+	else if (p_medium.tymed == TYMED_ISTORAGE)
+		p_medium.pstg->AddRef();
+	if (p_medium.pUnkForRelease != NULL)
+		p_medium.pUnkForRelease->AddRef();
 }
 
 
@@ -1296,14 +936,16 @@ MCWin32DataObject::MCWin32DataObject() :
   IDataObject(),
   MCMixinRefcounted(),
   m_types(),
-  m_bytes()
+  m_bytes(),
+  m_kept()
 {
 	;
 }
 
 MCWin32DataObject::~MCWin32DataObject()
 {
-	;
+	for (uindex_t i = 0; i < m_kept.Size(); i++)
+		ReleaseStgMedium(&m_kept[i].medium);
 }
 
 
@@ -1383,6 +1025,9 @@ HRESULT MCWin32DataObject::EnumDAdvise(IEnumSTATDATA** ppenumAdvise)
 
 HRESULT MCWin32DataObject::EnumFormatEtc(DWORD dwDirection, IEnumFORMATETC** ppenumFormatEtc)
 {
+	if (ppenumFormatEtc == NULL)
+		return E_INVALIDARG;
+
 	// Only the 'get' direction is supported
 	if (dwDirection != DATADIR_GET)
 	{
@@ -1392,7 +1037,7 @@ HRESULT MCWin32DataObject::EnumFormatEtc(DWORD dwDirection, IEnumFORMATETC** ppe
 
 	// Create a new enumerator object
 	*ppenumFormatEtc = new (nothrow) MCWin32DataObjectFormatEnum(this, 0);
-	return S_OK;
+	return *ppenumFormatEtc != NULL ? S_OK : E_OUTOFMEMORY;
 }
 
 HRESULT MCWin32DataObject::GetCanonicalFormatEtc(FORMATETC* pformatetcIn, FORMATETC* pformatetcOut)
@@ -1405,11 +1050,14 @@ HRESULT MCWin32DataObject::GetCanonicalFormatEtc(FORMATETC* pformatetcIn, FORMAT
 
 HRESULT MCWin32DataObject::GetData(FORMATETC* pformatetcIn, STGMEDIUM* pmedium)
 {
-	// Find the data ref for this format
+	// Find the data ref for this format, or what Windows keeps here
 	MCDataRef t_bytes;
 	HRESULT t_result = FindDataForFormat(pformatetcIn, t_bytes);
 	if (t_result != S_OK)
-		return t_result;
+	{
+		const Kept* t_kept = FindKept(pformatetcIn);
+		return t_kept != NULL ? ShareKept(*t_kept, *pmedium) : t_result;
+	}
 
 	// Automatically add NUL-termination to text properties
 	// (as required by the formats)
@@ -1459,13 +1107,92 @@ HRESULT MCWin32DataObject::QueryGetData(FORMATETC* pformatetcIn)
 {
 	// Can we find some data for this format?
 	MCDataRef t_ignored;
-	return FindDataForFormat(pformatetcIn, t_ignored);
+	HRESULT t_result = FindDataForFormat(pformatetcIn, t_ignored);
+	if (t_result != S_OK && FindKept(pformatetcIn) != NULL)
+		return S_OK;
+	return t_result;
 }
 
 HRESULT MCWin32DataObject::SetData(FORMATETC* pformatetcIn, STGMEDIUM* pmedium, BOOL fRelease)
 {
-	// Not supported
-	return E_NOTIMPL;
+	if (pformatetcIn == NULL || pmedium == NULL)
+		return E_INVALIDARG;
+
+	Kept t_new;
+	t_new.format = *pformatetcIn;
+	t_new.format.ptd = NULL;
+	t_new.format.tymed = pmedium->tymed;
+	t_new.medium = *pmedium;
+
+	// Without fRelease the medium stays the caller's
+	if (!fRelease)
+	{
+		if (pmedium->pUnkForRelease == NULL && pmedium->tymed == TYMED_HGLOBAL)
+		{
+			t_new.medium.hGlobal = OleDuplicateData(pmedium->hGlobal, pformatetcIn->cfFormat, GMEM_MOVEABLE);
+			if (t_new.medium.hGlobal == NULL)
+				return E_OUTOFMEMORY;
+		}
+		else if (pmedium->pUnkForRelease == NULL && pmedium->tymed != TYMED_ISTREAM && pmedium->tymed != TYMED_ISTORAGE)
+			return DV_E_TYMED;
+		else
+			MCWin32RetainMedium(t_new.medium);
+	}
+
+	// There is one of each
+	uindex_t t_index = 0;
+	while (t_index < m_kept.Size()
+		   && (m_kept[t_index].format.cfFormat != t_new.format.cfFormat
+			   || m_kept[t_index].format.dwAspect != t_new.format.dwAspect
+			   || m_kept[t_index].format.lindex != t_new.format.lindex))
+		t_index++;
+	if (t_index < m_kept.Size())
+	{
+		ReleaseStgMedium(&m_kept[t_index].medium);
+		m_kept[t_index] = t_new;
+	}
+	else if (!m_kept.Push(t_new))
+	{
+		if (!fRelease)
+			ReleaseStgMedium(&t_new.medium);
+		return E_OUTOFMEMORY;
+	}
+
+	// What came from here holds on to this object, which would keep it for ever
+	IUnknown* t_owner = m_kept[t_index].medium.pUnkForRelease;
+	if (t_owner == static_cast<IDataObject*>(this))
+	{
+		m_kept[t_index].medium.pUnkForRelease = NULL;
+		t_owner->Release();
+	}
+
+	return S_OK;
+}
+
+const MCWin32DataObject::Kept* MCWin32DataObject::FindKept(const FORMATETC* p_format) const
+{
+	if (p_format == NULL)
+		return NULL;
+
+	for (uindex_t i = 0; i < m_kept.Size(); i++)
+		if (m_kept[i].format.cfFormat == p_format->cfFormat
+			&& m_kept[i].format.dwAspect == p_format->dwAspect
+			&& m_kept[i].format.lindex == p_format->lindex
+			&& (m_kept[i].format.tymed & p_format->tymed) != 0)
+			return &m_kept[i];
+
+	return NULL;
+}
+
+HRESULT MCWin32DataObject::ShareKept(const Kept& p_kept, STGMEDIUM& r_medium)
+{
+	// It stays here for as long as the other needs it: this object is what is
+	// released when that is done. (A stream or storage counts by itself.)
+	r_medium = p_kept.medium;
+	if (r_medium.pUnkForRelease == NULL && r_medium.tymed != TYMED_ISTREAM && r_medium.tymed != TYMED_ISTORAGE)
+		r_medium.pUnkForRelease = static_cast<IDataObject*>(this);
+	MCWin32RetainMedium(r_medium);
+	return S_OK;
 }
 
 HRESULT MCWin32DataObject::FindDataForFormat(FORMATETC* pformatetcIn, MCDataRef& r_data)
@@ -1483,7 +1210,8 @@ HRESULT MCWin32DataObject::FindDataForFormat(FORMATETC* pformatetcIn, MCDataRef&
 		return DV_E_LINDEX;
 
 	// Turn the requested clipboard format into a type string
-	MCAutoStringRef t_type(MCWin32RawClipboardCommon::CopyTypeForAtom(pformatetcIn->cfFormat));
+	MCAutoStringRef t_type;
+	t_type.Give(MCWin32RawClipboardCommon::CopyTypeForAtom(pformatetcIn->cfFormat));
 	if (*t_type == NULL)
 		return DV_E_FORMATETC;
 
@@ -1558,44 +1286,39 @@ HRESULT MCWin32DataObjectFormatEnum::Clone(IEnumFORMATETC** ppenum)
 
 	// Create a copy of this object
 	*ppenum = new (nothrow) MCWin32DataObjectFormatEnum(m_object, m_index);
-	return S_OK;
+	return *ppenum != NULL ? S_OK : E_OUTOFMEMORY;
 }
 
 HRESULT MCWin32DataObjectFormatEnum::Next(ULONG celt, FORMATETC* rgelt, ULONG* pceltFetched)
 {
+	if (pceltFetched != NULL)
+		*pceltFetched = 0;
+
 	// Check the parameters for validity
-	if (rgelt == NULL || (celt > 1 && pceltFetched == NULL))
-		return S_FALSE;
+	if (rgelt == NULL || (celt != 1 && pceltFetched == NULL))
+		return E_INVALIDARG;
 
-	// Have we run out of items?
-	if (m_index >= m_object->m_types.Count())
-		return S_FALSE;
-
-	// How many items can we actually copy?
-	uindex_t t_remaining = m_object->m_types.Count() - m_index;
-	if (t_remaining < celt)
-		celt = t_remaining;
-
-	// Copy the items
-	for (uindex_t i = 0; i < celt; i++)
+	// Copy the items, as many as there are
+	ULONG t_fetched = 0;
+	while (t_fetched < celt && m_index < m_object->m_types.Count())
 	{
-		// Synthesize the FORMATETC structure for this representation
-		FORMATETC* t_entry = &rgelt[i];
+		// Synthesize the FORMATETC structure for this representation. (An index
+		// of -1 stands for all of it. This is what FindDataForFormat wants, and
+		// many a program asks for just what it finds here.)
+		FORMATETC* t_entry = &rgelt[t_fetched++];
 		memset(t_entry, 0, sizeof(FORMATETC));
-		t_entry->cfFormat = MCWin32RawClipboardCommon::CopyAtomForType(m_object->m_types[i + m_index]);
+		t_entry->cfFormat = MCWin32RawClipboardCommon::CopyAtomForType(m_object->m_types[m_index++]);
 		t_entry->dwAspect = DVASPECT_CONTENT;
+		t_entry->lindex = -1;
 		t_entry->tymed = TYMED_HGLOBAL;
 	}
 
 	// Say how many entries we copied
 	if (pceltFetched != NULL)
-		*pceltFetched = celt;
+		*pceltFetched = t_fetched;
 
-	// Update the index
-	m_index += celt;
-
-	// Done
-	return S_OK;
+	// Done. (It has to say so when it copied fewer than asked for.)
+	return t_fetched == celt ? S_OK : S_FALSE;
 }
 
 HRESULT MCWin32DataObjectFormatEnum::Reset()
@@ -1608,8 +1331,12 @@ HRESULT MCWin32DataObjectFormatEnum::Reset()
 HRESULT MCWin32DataObjectFormatEnum::Skip(ULONG celt)
 {
 	// Check how many items remain
-	if (celt > m_object->m_types.Count() - m_index)
+	uindex_t t_remaining = m_object->m_types.Count() - m_index;
+	if (celt > t_remaining)
+	{
+		m_index += t_remaining;
 		return S_FALSE;
+	}
 
 	// Update the index
 	m_index += celt;

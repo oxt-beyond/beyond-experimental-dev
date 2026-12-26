@@ -167,6 +167,20 @@ static MCTextLayoutFont *MCTextLayoutFontFind(const LOGFONTA& p_info)
 	return nil;
 }
 
+// OXT-Beyond: MCTextLayoutFontFind compares every byte of a LOGFONT, so those
+// behind the end of the face's name must always be the same. GetObjectA leaves
+// them as they were, which was whatever the stack held: a font that was there
+// already was not found and was made again, and a line of text was printed to a
+// PDF in one run at one time and in two at another.
+static void MCTextLayoutSetFace(LOGFONTA& x_info, const char *p_face)
+{
+	char t_face[LF_FACESIZE];
+	MCMemoryClear(t_face, sizeof(t_face));
+	for(uint32_t i = 0; i < LF_FACESIZE - 1 && p_face[i] != '\0'; i++)
+		t_face[i] = p_face[i];
+	MCMemoryCopy(x_info . lfFaceName, t_face, sizeof(t_face));
+}
+
 static bool MCTextLayoutFontFromHFONT(void *p_font, MCTextLayoutFont*& r_font)
 {
 	bool t_success;
@@ -179,7 +193,10 @@ static bool MCTextLayoutFontFromHFONT(void *p_font, MCTextLayoutFont*& r_font)
 			t_success = false;
 
 	if (t_success)
+	{
 		t_logfont . lfHeight = -256;
+		MCTextLayoutSetFace(t_logfont, t_logfont . lfFaceName);
+	}
 
 	// Now use this to search for an existing layout font
 	MCTextLayoutFont *self;
@@ -230,7 +247,7 @@ static bool MCTextLayoutFontWithLink(MCTextLayoutFont *p_base, MCTextLayoutLinke
 {
 	LOGFONTA t_logfont;
 	t_logfont = p_base -> info;
-	MCMemoryCopy(&t_logfont . lfFaceName, p_link -> face, MCMax(MCCStringLength(p_link -> face) + 1, sizeof(t_logfont . lfFaceName)));
+	MCTextLayoutSetFace(t_logfont, p_link -> face);
 
 	MCTextLayoutFont *t_font;
 	t_font = MCTextLayoutFontFind(t_logfont);
@@ -478,6 +495,30 @@ static bool MCTextLayoutPlaceItem(MCTextLayoutState& self, SCRIPT_ANALYSIS p_ana
 			MCMemoryReallocate(t_run -> goffsets, (t_run -> glyph_count + p_glyph_count) * sizeof(GOFFSET), t_run -> goffsets) &&
 			MCMemoryReallocate(t_run -> advances, (t_run -> glyph_count + p_glyph_count) * sizeof(int), t_run -> advances);
 
+	// The item's glyphs go behind those the run has already. OXT-Beyond: when
+	// things are going Right to Left they go in front of them, as the glyphs
+	// are kept in visual order. They went behind them there too: the run's
+	// clusters then went down and up again, which cairo refuses, and nothing
+	// of the whole document was printed.
+	bool t_right_to_left;
+	t_right_to_left = (p_analysis . s . uBidiLevel & 1) != 0;
+
+	uint32_t t_glyph_start;
+	t_glyph_start = 0;
+	if (t_success)
+	{
+		if (!t_right_to_left)
+			t_glyph_start = t_run -> glyph_count;
+		else
+		{
+			MCMemoryMove(t_run -> glyphs + p_glyph_count, t_run -> glyphs, t_run -> glyph_count * sizeof(uint16_t));
+			MCMemoryMove(t_run -> goffsets + p_glyph_count, t_run -> goffsets, t_run -> glyph_count * sizeof(GOFFSET));
+			MCMemoryMove(t_run -> advances + p_glyph_count, t_run -> advances, t_run -> glyph_count * sizeof(int));
+			for(uint32_t i = 0; i < t_run -> char_count; i++)
+				t_run -> clusters[i] += p_glyph_count;
+		}
+	}
+
 	// Run the script placement method
 	if (t_success)
 	{
@@ -489,8 +530,8 @@ static bool MCTextLayoutPlaceItem(MCTextLayoutState& self, SCRIPT_ANALYSIS p_ana
 				p_glyph_count,
 				p_attrs,
 				&p_analysis,
-				t_run -> advances + t_run -> glyph_count,
-				t_run -> goffsets + t_run -> glyph_count,
+				t_run -> advances + t_glyph_start,
+				t_run -> goffsets + t_glyph_start,
 				nil) != S_OK)
 			t_success = false;
 	}
@@ -500,32 +541,41 @@ static bool MCTextLayoutPlaceItem(MCTextLayoutState& self, SCRIPT_ANALYSIS p_ana
 	{
 		MCMemoryCopy(t_run -> chars + t_run -> char_count, p_chars, sizeof(unichar_t) * p_char_count);
 
-		if ((p_analysis . s . uBidiLevel & 1) == 0)
+		if (!t_right_to_left)
 		{
-			MCMemoryCopy(t_run -> glyphs + t_run -> glyph_count, p_glyphs, sizeof(uint16_t) * p_glyph_count);
-			MCMemoryCopy(t_run -> clusters + t_run -> char_count, p_clusters, sizeof(uint16_t) * p_char_count);
+			MCMemoryCopy(t_run -> glyphs + t_glyph_start, p_glyphs, sizeof(uint16_t) * p_glyph_count);
+
+			// As we might have elided a span, we need to shift all the cluster offsets up by the current
+			// glyph count.
+			for(uint32_t i = 0; i < p_char_count; i++)
+				t_run -> clusters[i + t_run -> char_count] = p_clusters[i] + t_glyph_start;
 		}
 		else
 		{
 			// In this case things are going Right to Left, so remap into visual order.
 
-			for(uint32_t i = 0; i < p_char_count; i++)
-				t_run -> clusters[i + t_run -> char_count] = p_glyph_count - p_clusters[i] - 1;
+			// OXT-Beyond: a cluster's first glyph is its last one here, the one
+			// in front of the next cluster's. The index of its first was turned
+			// round instead, which is the same only for clusters of one glyph:
+			// a text that ended in a letter with a mark was refused.
+			uint32_t t_next_cluster;
+			t_next_cluster = p_glyph_count;
+			for(uint32_t i = p_char_count; i > 0; i--)
+			{
+				if (i < p_char_count && p_clusters[i] != p_clusters[i - 1])
+					t_next_cluster = p_clusters[i];
+				t_run -> clusters[i - 1 + t_run -> char_count] = p_glyph_count - t_next_cluster;
+			}
 
 			for(uint32_t i = 0; i < p_glyph_count; i++)
-				t_run -> glyphs[i + t_run -> glyph_count] = p_glyphs[p_glyph_count - i - 1];
+				t_run -> glyphs[i] = p_glyphs[p_glyph_count - i - 1];
 
 			for(uint32_t i = 0; i < p_glyph_count / 2; i++)
 			{
-				MCSwap(t_run -> advances[i + t_run -> glyph_count], t_run -> advances[t_run -> glyph_count + (p_glyph_count - i - 1)]);
-				MCSwap(t_run -> goffsets[i + t_run -> glyph_count], t_run -> goffsets[t_run -> glyph_count + (p_glyph_count - i - 1)]);
+				MCSwap(t_run -> advances[i], t_run -> advances[p_glyph_count - i - 1]);
+				MCSwap(t_run -> goffsets[i], t_run -> goffsets[p_glyph_count - i - 1]);
 			}
 		}
-
-		// As we might have elided a span, we need to shift all the cluster offsets up by the current
-		// glyph count.
-		for(uint32_t i = 0; i < p_char_count; i++)
-			t_run -> clusters[i + t_run -> char_count] += t_run -> glyph_count;
 
 		t_run -> char_count += p_char_count;
 		t_run -> glyph_count += p_glyph_count;
@@ -752,56 +802,36 @@ static bool MCTextLayoutLinkItem(MCTextLayoutState& self, SCRIPT_ANALYSIS p_anal
 
 //////////
 
+// One piece of an item's text, as an ExtTextOut record of the metafile has it.
+
+struct MCTextLayoutPiece
+{
+	MCTextLayoutFont *font;
+	int32_t x;
+	unichar_t *chars;
+	uint32_t char_count;
+};
+
 struct MCTextLayoutStyleItemContext
 {
-	MCTextLayoutState *state;
-
-	const unichar_t *chars;
-	uint32_t char_count;
-	SCRIPT_ANALYSIS analysis;
-
 	MCTextLayoutFont *primary_font;
 	MCTextLayoutFont *current_font;
 
-	// The last item processed - held in pending until we know it isn't a 
-	// 'phantom' run.
-	int32_t pending_x;
-	uint32_t pending_char_count;
-	unichar_t *pending_chars;
-	MCTextLayoutFont *pending_font;
+	MCTextLayoutPiece *pieces;
+	uint32_t piece_count;
 };
 
 static int CALLBACK MCTextLayoutStyleItemCallback(HDC p_dc, HANDLETABLE *p_handles, const ENHMETARECORD *p_record, int p_object_count, LPARAM p_context)
 {
-	// This method assumes that the order of the TextOut records is in logical
-	// order - i.e. no reversing for right-to-left text. This should be a valid
-	// assumption to make since each SCRIPT_ITEM is rendered individually and
-	// each such item is either all LTR or all RTL.
-	
-	// Additionally, it assumes that all printable chars (i.e. non-control) in
+	// This method assumes that all printable chars (i.e. non-control) in
 	// the analysed string will be part of some ExtTextOut record, even if the
 	// suggested font (with linking) doesn't contain the characters.
-
-	// Finally, it assumes that errant records which should not be rendered cause
-	// a reference point advance of 0.
 
 	MCTextLayoutStyleItemContext *context;
 	context = (MCTextLayoutStyleItemContext *)p_context;
 
 	bool t_success;
 	t_success = true;
-
-	bool t_flush;
-	t_flush = false;
-
-	int32_t t_new_pending_x;
-	uint32_t t_new_pending_char_count;
-	unichar_t *t_new_pending_chars;
-	MCTextLayoutFont *t_new_pending_font;
-	t_new_pending_x = 0;
-	t_new_pending_char_count = 0;
-	t_new_pending_chars = nil;
-	t_new_pending_font = nil;
 
 	switch(p_record -> iType)
 	{
@@ -845,49 +875,97 @@ static int CALLBACK MCTextLayoutStyleItemCallback(HDC p_dc, HANDLETABLE *p_handl
 			EMREXTTEXTOUTW *t_record;
 			t_record = (EMREXTTEXTOUTW *)p_record;
 
-			unichar_t *t_run_chars;
-			uint32_t t_run_char_count;
-			t_run_chars = (unichar_t *)((char *)p_record + t_record -> emrtext . offString);
-			t_run_char_count = t_record -> emrtext . nChars;
+			uint32_t t_char_count;
+			t_char_count = t_record -> emrtext . nChars;
+			if (t_char_count == 0)
+				break;
 
-			if (t_run_char_count > 0)
+			unichar_t *t_chars;
+			t_chars = nil;
+			t_success =
+				MCMemoryNewArray(t_char_count, t_chars) &&
+				MCMemoryResizeArray(context -> piece_count + 1, context -> pieces, context -> piece_count);
+			if (t_success)
 			{
-				if (MCMemoryNewArray(t_run_char_count, t_new_pending_chars))
-				{
-					t_flush = true;
-					t_new_pending_x = t_record -> emrtext . ptlReference . x;
-					t_new_pending_font = context -> current_font;
-					t_new_pending_char_count = t_run_char_count;
-					MCMemoryCopy(t_new_pending_chars, t_run_chars, t_new_pending_char_count * sizeof(uint16_t));
-				}
-				else
-					t_success = false;
+				MCMemoryCopy(t_chars, (char *)p_record + t_record -> emrtext . offString, t_char_count * sizeof(unichar_t));
+
+				MCTextLayoutPiece *t_piece;
+				t_piece = &context -> pieces[context -> piece_count - 1];
+				t_piece -> font = context -> current_font;
+				t_piece -> x = t_record -> emrtext . ptlReference . x;
+				t_piece -> chars = t_chars;
+				t_piece -> char_count = t_char_count;
 			}
+			else
+				MCMemoryDeleteArray(t_chars);
 		}
 		break;
-	case EMR_EOF:
-		t_new_pending_x = MAXINT4;
-		t_flush = true;
-		break;
 	}
-
-	if (t_success && t_flush)
-	{
-		if (context -> pending_chars != nil && t_new_pending_x != context -> pending_x)
-			t_success = MCTextLayoutLinkItem(*(context -> state), context -> analysis, context -> pending_chars, context -> pending_char_count, context -> pending_font);
-		
-		MCMemoryDeleteArray(context -> pending_chars);
-
-		context -> pending_chars = t_new_pending_chars;
-		context -> pending_char_count = t_new_pending_char_count;
-		context -> pending_font = t_new_pending_font;
-		context -> pending_x = t_new_pending_x;
-	}
-
-	if (!t_success)
-		MCMemoryDeleteArray(context -> pending_chars);
 
 	return t_success;
+}
+
+// OXT-Beyond: puts the pieces of an item in the order of its text. Windows
+// writes them so, one behind the other, as long as they are all in one font.
+// Where some have to be in another font, they come first, and a space at the
+// start of the text can come last. In front of them all is always a space at 0
+// that the text does not have. All of it was taken to be the text, in the order
+// it came in, and the PDF had a space too many in one place and none in another.
+//
+// r_first is the first piece that is of the text. Returns false, and leaves the
+// pieces as they are, when they do not make up the text.
+static bool MCTextLayoutOrderPieces(MCTextLayoutStyleItemContext& x_context, const unichar_t *p_chars, uint32_t p_char_count, bool p_right_to_left, uint32_t& r_first)
+{
+	uint32_t t_total;
+	t_total = 0;
+	for(uint32_t i = 0; i < x_context . piece_count; i++)
+		t_total += x_context . pieces[i] . char_count;
+
+	uint32_t t_first;
+	t_first = 0;
+	if (t_total == p_char_count + 1 && x_context . pieces[0] . char_count == 1 && x_context . pieces[0] . chars[0] == ' ')
+		t_first = 1;
+	else if (t_total != p_char_count)
+		return false;
+
+	MCTextLayoutPiece *t_ordered;
+	if (!MCMemoryNewArray(x_context . piece_count, t_ordered))
+		return false;
+	MCMemoryCopy(t_ordered, x_context . pieces, x_context . piece_count * sizeof(MCTextLayoutPiece));
+
+	// Look for the piece that the text goes on with, time and again. Two can
+	// have the same characters: the nearer one is next.
+	uint32_t t_offset;
+	t_offset = 0;
+	for(uint32_t i = t_first; i < x_context . piece_count; i++)
+	{
+		uint32_t t_next;
+		t_next = x_context . piece_count;
+		for(uint32_t j = i; j < x_context . piece_count; j++)
+			if (t_ordered[j] . char_count <= p_char_count - t_offset &&
+				MCMemoryEqual(t_ordered[j] . chars, p_chars + t_offset, t_ordered[j] . char_count * sizeof(unichar_t)) &&
+				(t_next == x_context . piece_count ||
+				 (p_right_to_left ? t_ordered[j] . x > t_ordered[t_next] . x : t_ordered[j] . x < t_ordered[t_next] . x)))
+				t_next = j;
+
+		if (t_next == x_context . piece_count)
+		{
+			MCMemoryDeleteArray(t_ordered);
+			return false;
+		}
+
+		MCTextLayoutPiece t_piece;
+		t_piece = t_ordered[t_next];
+		MCMemoryMove(&t_ordered[i + 1], &t_ordered[i], (t_next - i) * sizeof(MCTextLayoutPiece));
+		t_ordered[i] = t_piece;
+		t_offset += t_piece . char_count;
+	}
+
+	MCMemoryCopy(x_context . pieces, t_ordered, x_context . piece_count * sizeof(MCTextLayoutPiece));
+	MCMemoryDeleteArray(t_ordered);
+
+	r_first = t_first;
+	return true;
 }
 
 static bool MCTextLayoutStyleItem(MCTextLayoutState& self, SCRIPT_ANALYSIS p_analysis, const unichar_t *p_chars, uint32_t p_char_count, MCTextLayoutFont *p_primary_font)
@@ -909,6 +987,9 @@ static bool MCTextLayoutStyleItem(MCTextLayoutState& self, SCRIPT_ANALYSIS p_ana
 
 	bool t_success;
 	t_success = true;
+
+	bool t_right_to_left;
+	t_right_to_left = (p_analysis . s . uBidiLevel & 1) != 0;
 
 	// Create a metafile dc into which we render the text
 	HDC t_metafile_dc;
@@ -933,6 +1014,12 @@ static bool MCTextLayoutStyleItem(MCTextLayoutState& self, SCRIPT_ANALYSIS p_ana
 		SCRIPT_CONTROL t_script_control;
 		MCMemoryClear(&t_script_state, sizeof(SCRIPT_STATE));
 		MCMemoryClear(&t_script_control, sizeof(SCRIPT_CONTROL));
+
+		// OXT-Beyond: a space at either end of an item that goes from right
+		// to left does so too.
+		if (t_right_to_left)
+			t_script_state . uBidiLevel = 1;
+
 		if (ScriptStringAnalyse(t_metafile_dc, p_chars, p_char_count, 0, -1, SSA_METAFILE | SSA_FALLBACK | SSA_GLYPHS | SSA_LINK, 0, &t_script_control, &t_script_state, nil, nil, nil, &t_ssa) != S_OK)
 			t_success = false;
 	}
@@ -941,6 +1028,9 @@ static bool MCTextLayoutStyleItem(MCTextLayoutState& self, SCRIPT_ANALYSIS p_ana
 	if (t_success)
 		if (ScriptStringOut(t_ssa, 0, 0, 0, nil, 0, 0, FALSE) != S_OK)
 			t_success = false;
+
+	if (t_ssa != nil)
+		ScriptStringFree(&t_ssa);
 
 	// Fetch the metafile (we are done with the DC now)
 	HENHMETAFILE t_metafile;
@@ -954,22 +1044,45 @@ static bool MCTextLayoutStyleItem(MCTextLayoutState& self, SCRIPT_ANALYSIS p_ana
 
 	// Now process the metafile to get the subranges of text styled to the
 	// appropriate fallback font.
+	MCTextLayoutStyleItemContext t_context;
+	t_context . primary_font = p_primary_font;
+	t_context . current_font = p_primary_font;
+	t_context . pieces = nil;
+	t_context . piece_count = 0;
 	if (t_success)
-	{
-		MCTextLayoutStyleItemContext t_context;
-		t_context . state = &self;
-		t_context . chars = p_chars;
-		t_context . char_count = p_char_count;
-		t_context . analysis = p_analysis;
-		t_context . primary_font = p_primary_font;
-		t_context . current_font = p_primary_font;
-		t_context . pending_x = 0;
-		t_context . pending_font = nil;
-		t_context . pending_chars = nil;
-		t_context . pending_char_count = 0;
 		if (!EnumEnhMetaFile(nil, t_metafile, MCTextLayoutStyleItemCallback, &t_context, nil))
 			t_success = false;
+
+	if (t_success && t_context . piece_count > 0)
+	{
+		uint32_t t_first;
+		t_first = 0;
+
+		bool t_ordered;
+		t_ordered = MCTextLayoutOrderPieces(t_context, p_chars, p_char_count, t_right_to_left, t_first);
+
+		// Errant records which should not be rendered cause a reference point
+		// advance of 0, so a piece that has the place of the next one is not
+		// part of the text. (The next one to the right: when things are going
+		// Right to Left that is the one before.)
+		for(uint32_t i = t_first; i < t_context . piece_count && t_success; i++)
+		{
+			const MCTextLayoutPiece& t_piece = t_context . pieces[i];
+			if (t_ordered && t_right_to_left)
+			{
+				if (i > t_first && t_piece . x == t_context . pieces[i - 1] . x)
+					continue;
+			}
+			else if (i + 1 < t_context . piece_count && t_piece . x == t_context . pieces[i + 1] . x)
+				continue;
+
+			t_success = MCTextLayoutLinkItem(self, p_analysis, t_piece . chars, t_piece . char_count, t_piece . font);
+		}
 	}
+
+	for(uint32_t i = 0; i < t_context . piece_count; i++)
+		MCMemoryDeleteArray(t_context . pieces[i] . chars);
+	MCMemoryDeleteArray(t_context . pieces);
 
 	// Free the metafile
 	if (t_metafile != nil)
@@ -978,7 +1091,7 @@ static bool MCTextLayoutStyleItem(MCTextLayoutState& self, SCRIPT_ANALYSIS p_ana
 	return t_success;
 }
 
-bool MCTextLayout(const unichar_t *p_chars, uint32_t p_char_count, MCFontStruct *p_font, MCTextLayoutCallback p_callback, void *p_context)
+bool MCTextLayout(const unichar_t *p_chars, uint32_t p_char_count, MCFontStruct *p_font, bool p_right_to_left, MCTextLayoutCallback p_callback, void *p_context)
 {
 	bool t_success;
 	t_success = true;
@@ -987,6 +1100,24 @@ bool MCTextLayout(const unichar_t *p_chars, uint32_t p_char_count, MCFontStruct 
 	// for processing.
 	MCTextLayoutState self;
 	MCMemoryClear(&self, sizeof(MCTextLayoutState));
+
+	// OXT-Beyond: leave out a NUL. The screen shows nothing for one, and the
+	// PDF would have the box of a character that the font does not have.
+	unichar_t *t_chars;
+	uint32_t t_char_count;
+	t_chars = nil;
+	t_char_count = 0;
+	if (t_success)
+		t_success = MCMemoryNewArray(p_char_count, t_chars);
+	for(uint32_t i = 0; i < p_char_count && t_success; i++)
+		if (p_chars[i] != 0)
+			t_chars[t_char_count++] = p_chars[i];
+
+	if (t_success && t_char_count == 0)
+	{
+		MCMemoryDeleteArray(t_chars);
+		return true;
+	}
 
 	if (t_success)
 	{
@@ -1018,6 +1149,10 @@ bool MCTextLayout(const unichar_t *p_chars, uint32_t p_char_count, MCFontStruct 
 	t_item_count = 0;
 	MCMemoryClear(&t_script_state, sizeof(SCRIPT_STATE));
 	MCMemoryClear(&t_script_control, sizeof(SCRIPT_CONTROL));
+	// OXT-Beyond: the order of the items, and the direction of a space, a
+	// bracket or a number at either end of the text, go by that of the whole.
+	if (p_right_to_left)
+		t_script_state . uBidiLevel = 1;
 	while(t_success)
 	{
 		// Increase the item array by 32 each time
@@ -1025,10 +1160,12 @@ bool MCTextLayout(const unichar_t *p_chars, uint32_t p_char_count, MCFontStruct 
 			t_success = MCMemoryResizeArray(t_item_limit + 32, t_items, t_item_limit);
 		
 		// Attempt to itemize
+		// (OXT-Beyond: it adds an item for the end to those it is allowed, and
+		// a text of 32 items had no room for that one.)
 		HRESULT t_result;
 		if (t_success)
 		{
-			t_result = ScriptItemize(p_chars, p_char_count, t_item_limit, &t_script_control, &t_script_state, t_items, (int *)&t_item_count);
+			t_result = ScriptItemize(t_chars, t_char_count, t_item_limit - 1, &t_script_control, &t_script_state, t_items, (int *)&t_item_count);
 			if (t_result != S_OK && t_result != E_OUTOFMEMORY)
 				t_success = false;
 		}
@@ -1044,7 +1181,7 @@ bool MCTextLayout(const unichar_t *p_chars, uint32_t p_char_count, MCFontStruct 
 		t_success = MCTextLayoutStyleItem(
 						self,
 						t_items[i] . a,
-						p_chars + t_items[i] . iCharPos,
+						t_chars + t_items[i] . iCharPos,
 						t_items[i + 1] . iCharPos - t_items[i] . iCharPos,
 						self . primary_font);
 
@@ -1088,14 +1225,21 @@ bool MCTextLayout(const unichar_t *p_chars, uint32_t p_char_count, MCFontStruct 
 
 			if (t_success)
 			{
+				// OXT-Beyond: an offset (of a mark above or below its letter)
+				// is in the direction of the text, so to the left when things
+				// are going Right to Left, and it is upwards. It was taken to
+				// the right and downwards.
+				int t_direction;
+				t_direction = (t_run -> embedding_level & 1) != 0 ? -1 : 1;
+
 				// Compute the position for each glyph, keeping a running
 				// total of the advance width.
 				for(uint32_t i = 0; i < t_run -> glyph_count; i++)
 				{
 					// MW-2013-11-07: [[ Bug 10508 ]] We lay out in 256px units, so scale.
 					t_glyphs[i] . index = t_run -> glyphs[i];
-					t_glyphs[i] . x = (t_x + t_run -> goffsets[i] . du) * p_font -> size / 256.0;
-					t_glyphs[i] . y = (t_run -> goffsets[i] . dv) * p_font -> size / 256.0;
+					t_glyphs[i] . x = (t_x + t_direction * t_run -> goffsets[i] . du) * p_font -> size / 256.0;
+					t_glyphs[i] . y = (-t_run -> goffsets[i] . dv) * p_font -> size / 256.0;
 					t_x += t_run -> advances[i];
 				}
 
@@ -1131,6 +1275,7 @@ bool MCTextLayout(const unichar_t *p_chars, uint32_t p_char_count, MCFontStruct 
 	MCMemoryDeleteArray(self . runs);
 	
 	MCMemoryDeleteArray(t_items);
+	MCMemoryDeleteArray(t_chars);
 
 	// self.dc is the pooled s_layout_dc; do not delete it here.
 

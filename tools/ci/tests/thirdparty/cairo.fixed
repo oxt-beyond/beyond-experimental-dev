@@ -1,5 +1,71 @@
 {
  "with tables": {
+  "engine/rsrc/emscripten-desktop-fonts/Arimo-Bold.ttf": {
+   "3": "6c5ee033dfaf5a95d0fadbe18c901e462af02e3cf9d4afbcd981ac4caa555e44"
+  },
+  "engine/rsrc/emscripten-desktop-fonts/Arimo-BoldItalic.ttf": {
+   "3": "1c3692191371b11e0ab0df47ba3f589fe7e60c598ad7fc29530c3a23292242b7"
+  },
+  "engine/rsrc/emscripten-desktop-fonts/Arimo-Italic.ttf": {
+   "3": "d06cbba8ed938ac380c0470506b17d45e6f70ba9120a78be2dfe8bd0062d956f"
+  },
+  "engine/rsrc/emscripten-desktop-fonts/Arimo-Regular.ttf": {
+   "3": "6cc32a289a5c449a2d80009ce913db39b12d4e5511e9ddd04752c2678181d444"
+  },
+  "engine/rsrc/emscripten-desktop-fonts/Cousine-Bold.ttf": {
+   "3": "ea892ef6ae9986adfd365cb4b9880aee872d761ca9811561a431eb9806929100"
+  },
+  "engine/rsrc/emscripten-desktop-fonts/Cousine-BoldItalic.ttf": {
+   "3": "ae53a635a7472ccaf3e9e4edff821538f3cc899c163176e805c173fe64c57b84"
+  },
+  "engine/rsrc/emscripten-desktop-fonts/Cousine-Italic.ttf": {
+   "3": "38903836879ef29cccfad9822831cb8de664e5bdd8713781fabc884241450bf8"
+  },
+  "engine/rsrc/emscripten-desktop-fonts/Cousine-Regular.ttf": {
+   "3": "bcd4d89d1bf68931f9c25a40514d565bd6d7ac1246fcee72827b985fcf34f0b9"
+  },
+  "engine/rsrc/emscripten-desktop-fonts/Tinos-Bold.ttf": {
+   "3": "dd8607c74981300b7504d4b050ed8d67a4e6ab541b93a5a6321ecc3d6b550388"
+  },
+  "engine/rsrc/emscripten-desktop-fonts/Tinos-BoldItalic.ttf": {
+   "3": "9576f39b5128f65c3b5539c607843a384c0d174fffb0597cbac9130730083ef9"
+  },
+  "engine/rsrc/emscripten-desktop-fonts/Tinos-Italic.ttf": {
+   "3": "4fbec926318ae44560d27af0e96761390f9062dbeb2933c4d01fe93b7b0e36c0"
+  },
+  "engine/rsrc/emscripten-desktop-fonts/Tinos-Regular.ttf": {
+   "3": "51ddf3102dee1173cffe3e3044c1b9f21f6804d477df40b4058a9c949e931d2f"
+  },
+  "engine/rsrc/emscripten-standalone-template/boot/standalone/DroidSansCombined-Bold.ttf": {
+   "3": "9d355bb212bcd190ffefd636d1743ceca0a0f1edcb28e37a129f88e37efdfb2e"
+  },
+  "engine/rsrc/emscripten-standalone-template/boot/standalone/DroidSansCombined.ttf": {
+   "3": "cf9b218df1e78e0976303fe3f54de9ce0863d59323a8cb880bdb844a9fa645cb"
+  },
+  "ide/Documentation/html_viewer/resources/data/api/DroidSansMono.ttf": {
+   "3": "3a719a1bc98488b4e577c878c968f2fcfb8e70cf8a56b373f46cf4a2757cbf16"
+  },
+  "ide/Toolset/resources/supporting_files/fonts/SourceCodePro-Black.ttf": {
+   "3": "98d012514459dfe947bc54939038e05f74b0a7a2930a3535bd3bd62061137460"
+  },
+  "ide/Toolset/resources/supporting_files/fonts/SourceCodePro-Bold.ttf": {
+   "3": "b934a32fdb534abaecdb536f944d0dab4a3ac90993ac63b141047effc220bb75"
+  },
+  "ide/Toolset/resources/supporting_files/fonts/SourceCodePro-ExtraLight.ttf": {
+   "3": "8ffe93cd62b552fc688e40541f73f5ce2fab4d8ec46b2e5faec2cd3ef0cf40dd"
+  },
+  "ide/Toolset/resources/supporting_files/fonts/SourceCodePro-Light.ttf": {
+   "3": "652eb6821a42a0ff24949473ffb84562601b6eb684ba5431bd73469b3aa789cc"
+  },
+  "ide/Toolset/resources/supporting_files/fonts/SourceCodePro-Medium.ttf": {
+   "3": "31f13a2a93ebc676ec97905d8aa257845d401caa7d58f184c3e8133f43e33b1d"
+  },
+  "ide/Toolset/resources/supporting_files/fonts/SourceCodePro-Regular.ttf": {
+   "3": "b9a98ee1bb8f902bc34119eba1181be16861a244f6f45a6778fdc1097588d0eb"
+  },
+  "ide/Toolset/resources/supporting_files/fonts/SourceCodePro-Semibold.ttf": {
+   "3": "75f80fe8218552c5ec011a7d459f4f367f081cdb0c23dae96fdbf8ba1c4250a6"
+  },
   "oxt-tiny.pfb.fixture": {
    "2": "eeaf246027b1154ef4d78a56344c4bf097fdd8ac8eff359306e96b6699d2895d",
    "3": "cd687773da63f6c92eecc846517140ed83feb75469819b4c7228772472dfccff"

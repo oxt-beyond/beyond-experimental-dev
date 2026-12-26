@@ -453,6 +453,7 @@ void MCMetaContext::drawtext_substring(coord_t x, int2 y, MCStringRef p_string, 
 		t_mark -> text . font = p_font;
 		t_mark -> text . position . x = x;
 		t_mark -> text . position . y = y;
+		t_mark -> text . right_to_left = p_direction == kMCDrawTextDirectionRTL;
 		if (image && f_fill_background != NULL)
 		{
 			t_mark -> text . background = f_fill_background;

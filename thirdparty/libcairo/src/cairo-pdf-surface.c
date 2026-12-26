@@ -4841,8 +4841,16 @@ _cairo_pdf_surface_emit_unicode_for_glyph (cairo_pdf_surface_t	*surface,
 
     if (utf8 && *utf8) {
 	status = _cairo_utf8_to_utf16 (utf8, -1, &utf16, &utf16_len);
-	if (unlikely (status))
+	/* OXT-Beyond: no reason to fail the whole PDF (cairo 1.18). A font's
+	 * character map ends with an entry that gives the noncharacter U+FFFF
+	 * to its ".notdef", which is what a glyph of no text (that of a NUL)
+	 * is looked up as. */
+	if (unlikely (status == CAIRO_INT_STATUS_INVALID_STRING)) {
+	    utf16 = NULL;
+	    utf16_len = 0;
+	} else if (unlikely (status)) {
 	    return status;
+	}
     }
 
     _cairo_output_stream_printf (surface->output, "<");

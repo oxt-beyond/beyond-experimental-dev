@@ -1519,23 +1519,30 @@ void MCStack::appendcontrol(MCControl *optr)
 	optr->appendto(controls);
 }
 
+// While a group is edited, the stack shows its controls, and the cards and what is on
+// them wait in the saved lists
+
 void MCStack::removecontrol(MCControl *optr)
 {
-	optr->remove(controls);
+	if (editing != NULL && optr == savecontrols)
+		optr->remove(savecontrols);
+	else
+		optr->remove(controls);
 }
 
 void MCStack::removefromcards(MCGroup *p_group)
 {
-	if (cards == NULL)
+	MCCard *t_cards = editing != NULL ? savecards : cards;
+	if (t_cards == NULL)
 		return;
-	MCCard *cptr = cards;
+	MCCard *cptr = t_cards;
 	do
 	{
 		if (cptr != p_group->getparent())
 			cptr->removeid(p_group->getid());
 		cptr = cptr->next();
 	}
-	while (cptr != cards);
+	while (cptr != t_cards);
 }
 
 void MCStack::appendcard(MCCard *cptr)

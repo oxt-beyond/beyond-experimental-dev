@@ -301,6 +301,9 @@ bool MCCrypt_rsa_op(bool p_encrypt, RSA_KEYTYPE p_key_type, const char *p_messag
         MCCStringClone("error: ssl library initialization failed", r_result);
         return false;
     }
+
+    // OXT-Beyond: what is there is not the error of this (it was told as if it were)
+    ERR_clear_error();
     
     bool t_success = true;
 	RSA *t_rsa = NULL;
@@ -416,6 +419,9 @@ bool MCCrypt_rsa_op(bool p_encrypt, bool p_is_public, MCStringRef p_message_in, 
 	// the others took what the call before had left here for theirs
 	uint4 t_outlen = 0;
 	char *t_ssl_encode;
+
+	// (nor is an error of OpenSSL's that is there already one of this)
+	ERR_clear_error();
 
     MCAutoMallocPointer<char>t_data, t_key, t_salt, t_iv, t_cipher;
     /* UNCHECKED */ MCStringConvertToCString(MCNameGetString(p_cipher), &t_cipher);
@@ -722,7 +728,7 @@ void shutdown()
 // IM-2014-07-28: [[ Bug 12822 ]] Common certificate loading code refactored from opensslsocket.cpp
 
 #ifdef MCSSL
-bool load_ssl_ctx_certs_from_folder(SSL_CTX *p_ssl_ctx, const char *p_path);
+bool load_ssl_ctx_certs_from_folder(SSL_CTX *p_ssl_ctx, MCStringRef p_folder);
 bool load_ssl_ctx_certs_from_file(SSL_CTX *p_ssl_ctx, const char *p_path);
 bool ssl_set_default_certificates(SSL_CTX *p_ssl_ctx);
 #endif
@@ -758,7 +764,7 @@ bool MCSSLContextLoadCertificates(SSL_CTX *p_ssl_ctx, MCStringRef *r_error)
                 
                 if (t_success)
                     t_success = (MCS_exists(*t_certpath, True) && load_ssl_ctx_certs_from_file(p_ssl_ctx, *t_certpath_utf8)) ||
-                    (MCS_exists(*t_certpath, False) && load_ssl_ctx_certs_from_folder(p_ssl_ctx, *t_certpath_utf8));
+                    (MCS_exists(*t_certpath, False) && load_ssl_ctx_certs_from_folder(p_ssl_ctx, *t_certpath));
 				
 				if (!t_success)
 				{
@@ -775,7 +781,7 @@ bool MCSSLContextLoadCertificates(SSL_CTX *p_ssl_ctx, MCStringRef *r_error)
 		if (!ssl_set_default_certificates(p_ssl_ctx))
 		{
 			if (r_error != nil)
-				*r_error = MCSTR("Error loading default CAs");
+				*r_error = MCValueRetain(MCSTR("Error loading default CAs"));
 			
 			t_success = false;
 		}
@@ -791,11 +797,11 @@ bool MCSSLContextLoadCertificates(SSL_CTX *p_ssl_ctx, MCStringRef *r_error)
 #ifdef MCSSL
 struct cert_folder_load_context_t
 {
-	const char *path;
+	MCStringRef folder;
 	SSL_CTX *ssl_context;
 };
 
-bool cert_dir_list_callback(void *context, const MCSystemFolderEntry *p_entry)
+static bool cert_dir_list_callback(void *context, const MCSystemFolderEntry *p_entry)
 {
 	bool t_success = true;
 	cert_folder_load_context_t *t_context = (cert_folder_load_context_t*)context;
@@ -803,30 +809,36 @@ bool cert_dir_list_callback(void *context, const MCSystemFolderEntry *p_entry)
 	if (!p_entry -> is_folder && MCStringEndsWith(p_entry -> name, MCSTR(".pem"), kMCCompareCaseless))
 	{
 		MCAutoStringRef t_file_path;
-		t_success = MCStringFormat(&t_file_path, "%s/%@", t_context->path, p_entry -> name);
+		t_success = MCStringFormat(&t_file_path, "%@/%@", t_context->folder, p_entry -> name);
         
         MCAutoStringRefAsUTF8String t_certpath_utf8;
         if (t_success)
             t_success = t_certpath_utf8.Lock(*t_file_path);
         
+		// One that holds no certificate (a key has such a name too) is passed over
 		if (t_success)
-			t_success = load_ssl_ctx_certs_from_file(t_context->ssl_context, *t_certpath_utf8);
+			load_ssl_ctx_certs_from_file(t_context->ssl_context, *t_certpath_utf8);
 	}
 	return t_success;
 }
 
-bool load_ssl_ctx_certs_from_folder(SSL_CTX *p_ssl_ctx, const char *p_path)
+// Loads the certificates of the files in p_folder whose names end with ".pem".
+//
+// OXT-Beyond: in LiveCode this went through the files of the current folder, and
+// looked for them in p_folder, so a folder in the sslCertificates gave nothing.
+// That was no error, so one that cannot be read is none now.
+bool load_ssl_ctx_certs_from_folder(SSL_CTX *p_ssl_ctx, MCStringRef p_folder)
 {
-	bool t_success = true;
-	
 	cert_folder_load_context_t t_context;
-	t_context.path = p_path;
-	
+	t_context.folder = p_folder;
 	t_context.ssl_context = p_ssl_ctx;
-	
-	t_success = MCsystem -> ListFolderEntries(nil, (MCSystemListFolderEntriesCallback)cert_dir_list_callback, &t_context);
-	
-	return t_success;
+
+	MCAutoStringRef t_native_folder;
+	if (!MCS_pathtonative(p_folder, &t_native_folder))
+		return false;
+
+	MCsystem -> ListFolderEntries(*t_native_folder, cert_dir_list_callback, &t_context);
+	return true;
 }
 
 bool load_ssl_ctx_certs_from_file(SSL_CTX *p_ssl_ctx, const char *p_path)
@@ -952,7 +964,7 @@ bool ssl_set_default_certificates(SSL_CTX *p_ssl_ctx)
 	{
 		if (MCS_exists(MCSTR(s_ssl_hash_dir_paths[i]), false))
 		{
-			t_success = load_ssl_ctx_certs_from_folder(p_ssl_ctx, s_ssl_bundle_paths[i]);
+			t_success = load_ssl_ctx_certs_from_folder(p_ssl_ctx, MCSTR(s_ssl_hash_dir_paths[i]));
 			if (t_success)
 				t_found = true;
 		}

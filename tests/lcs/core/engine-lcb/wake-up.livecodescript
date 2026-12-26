@@ -129,9 +129,7 @@ end TestASocketAfterALog
 -- lost makes the answer late, by a tenth of a second or two.
 on TestASocketWhileTheScreenIsDrawn
    local tTime, tLongest, tLate, tRound, i
-   if the environment is "command line" then
-      throw "SKIP test needs windows, which the engine has not with -ui"
-   end if
+   TestSkipIfNot "ui"
    create stack "drawn"
    set the defaultStack to "drawn"
    set the rect of stack "drawn" to 100, 100, 900, 700

@@ -98,6 +98,17 @@ of before made whole has changed by a byte
     subroutines and FreeType draws no glyph past sixteen, so no font
     that can be drawn is refused.
 
+And of after 0.2.10-experimental.1:
+
+- In src/cairo-pdf-surface.c, a glyph whose character is none, U+FFFF for
+  one, gets no text in the PDF, as in cairo 1.18, and the document goes on.
+  It ended there, with "input string not valid UTF-8". A font's list of
+  characters ends with U+FFFF, which it gives to its "missing" glyph, and
+  that glyph is looked up there when it comes without a text or with a NUL.
+  So on Windows and macOS no PDF with a NUL in it was printed. No PDF that
+  the cairo of before made whole has changed by a byte. (Of those that
+  tools/ci/tests/test_cairo_pdf.py pins, 22 had ended early so.)
+
 Not changed: the readers of JPEG 2000, JBIG2 and PNG headers in
 src/cairo-image-info.c (revpdfprinter hands cairo JPEGs only), and
 everything of cairo that revpdfprinter does not call.

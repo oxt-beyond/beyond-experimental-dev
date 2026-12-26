@@ -107,11 +107,18 @@ private command makeLook
       aSlider "Upright" && tEnabled, tEnabled
       aMenu "option", "Menu" && tEnabled, tEnabled
    end repeat
+   -- (as low as the Tools palette makes one, and as the Property Inspector has them)
+   aSlider "Low", true
+   aSlider "Lower", true
+   aSlider "Narrow", true
    aMenu "comboBox", "Combo", true
    set the rect of scrollbar "Slider true" to 20, 110, 180, 136
    set the rect of scrollbar "Slider false" to 20, 140, 180, 166
    set the rect of scrollbar "Upright true" to 200, 110, 226, 210
    set the rect of scrollbar "Upright false" to 230, 110, 256, 210
+   set the rect of scrollbar "Low" to 190, 214, 350, 234
+   set the rect of scrollbar "Lower" to 20, 214, 180, 230
+   set the rect of scrollbar "Narrow" to 280, 140, 296, 208
    set the rect of button "Menu true" to 20, 180, 100, 204
    set the rect of button "Menu false" to 110, 180, 190, 204
    set the rect of button "Combo" to 270, 110, 350, 134

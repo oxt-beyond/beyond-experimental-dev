@@ -204,8 +204,12 @@ static DEVMODEW *WindowsGetPrinterInfo(MCStringRef p_printer_name, DEVMODEW *p_i
 		// NOTE: the memory required for the DEVMODE buffer can be bigger than
 		// the DEVMODE structure as the printer driver may append extra data
 		t_devmode = (DEVMODEW*)malloc(t_devmode_size);
-		if (DocumentPropertiesW(NULL, t_printer, NULL, t_devmode, p_indevmode, (p_indevmode != NULL ? DM_IN_BUFFER : 0) | DM_OUT_BUFFER) < 0)
-			t_success = false;
+		if (t_devmode == NULL || DocumentPropertiesW(NULL, t_printer, NULL, t_devmode, p_indevmode, (p_indevmode != NULL ? DM_IN_BUFFER : 0) | DM_OUT_BUFFER) < 0)
+		{
+			// OXT-Beyond: nothing was written into it
+			free(t_devmode);
+			t_devmode = NULL;
+		}
 		else
 		{
 			if ((t_devmode -> dmFields & DM_PAPERSIZE) == 0)
@@ -222,18 +226,20 @@ static DEVMODEW *WindowsGetPrinterInfo(MCStringRef p_printer_name, DEVMODEW *p_i
 	return t_devmode;
 }
 
+// OXT-Beyond: DeviceCapabilities answers -1 for what a driver doesn't know. That was
+// taken for a large count: four billion paper sizes, and every feature there is.
 bool WindowsGetPrinterPaperSize(MCStringRef p_name, DEVMODEW *p_devmode, POINT& r_point)
 {
 	MCAutoStringRefAsWString t_name_wstr;
 	/* UNCHECKED */ t_name_wstr.Lock(p_name);
 	
-	DWORD t_papers_size;
+	int t_papers_size;
 	t_papers_size = DeviceCapabilitiesW(*t_name_wstr, L"", DC_PAPERS, NULL, p_devmode);
 
-	DWORD t_papersizes_size;
+	int t_papersizes_size;
 	t_papersizes_size = DeviceCapabilitiesW(*t_name_wstr, NULL, DC_PAPERNAMES, NULL, p_devmode);
 
-	if (t_papers_size < 0 || t_papersizes_size < 0)
+	if (t_papers_size <= 0 || t_papersizes_size <= 0)
 		return false;
 
 	WORD *t_papers;
@@ -242,17 +248,17 @@ bool WindowsGetPrinterPaperSize(MCStringRef p_name, DEVMODEW *p_devmode, POINT& 
 	POINT *t_papersizes;
 	t_papersizes = new (nothrow) POINT[t_papersizes_size];
 
-	DWORD t_papers_count;
+	int t_papers_count;
 	t_papers_count = DeviceCapabilitiesW(*t_name_wstr, NULL, DC_PAPERS, (LPWSTR)t_papers, p_devmode);
 
-	DWORD t_papersizes_count;
+	int t_papersizes_count;
 	t_papersizes_count = DeviceCapabilitiesW(*t_name_wstr, NULL, DC_PAPERSIZE, (LPWSTR)t_papersizes, p_devmode);
 
 	bool t_success;
 	t_success = false;
 	if (t_papers_count >= 0 && t_papersizes_count >= 0)
 	{
-		for(unsigned int i = 0; i < t_papers_count; ++i)
+		for(int i = 0; i < t_papers_count && i < t_papersizes_count; ++i)
 			if (p_devmode -> dmPaperSize == t_papers[i])
 			{
 				r_point = t_papersizes[i];
@@ -261,8 +267,8 @@ bool WindowsGetPrinterPaperSize(MCStringRef p_name, DEVMODEW *p_devmode, POINT& 
 			}
 	}
 
-	delete t_papers;
-	delete t_papersizes;
+	delete[] t_papers;
+	delete[] t_papersizes;
 
 	return t_success;
 }
@@ -272,13 +278,13 @@ bool WindowsGetPrinterPaperIndex(MCStringRef p_name, DEVMODEW *p_devmode, uint32
 	MCAutoStringRefAsWString t_name_wstr;
 	/* UNCHECKED */ t_name_wstr.Lock(p_name);
 	
-	DWORD t_papers_size;
+	int t_papers_size;
 	t_papers_size = DeviceCapabilitiesW(*t_name_wstr, NULL, DC_PAPERS, NULL, p_devmode);
 
-	DWORD t_papersizes_size;
+	int t_papersizes_size;
 	t_papersizes_size = DeviceCapabilitiesW(*t_name_wstr, NULL, DC_PAPERNAMES, NULL, p_devmode);
 
-	if (t_papers_size < 0 || t_papersizes_size < 0)
+	if (t_papers_size <= 0 || t_papersizes_size <= 0)
 		return false;
 
 	WORD *t_papers;
@@ -287,17 +293,17 @@ bool WindowsGetPrinterPaperIndex(MCStringRef p_name, DEVMODEW *p_devmode, uint32
 	POINT *t_papersizes;
 	t_papersizes = new (nothrow) POINT[t_papersizes_size];
 
-	DWORD t_papers_count;
+	int t_papers_count;
 	t_papers_count = DeviceCapabilitiesW(*t_name_wstr, NULL, DC_PAPERS, (LPWSTR)t_papers, p_devmode);
 
-	DWORD t_papersizes_count;
+	int t_papersizes_count;
 	t_papersizes_count = DeviceCapabilitiesW(*t_name_wstr, NULL, DC_PAPERSIZE, (LPWSTR)t_papersizes, p_devmode);
 
 	bool t_success;
 	t_success = false;
 	if (t_papers_count >= 0 && t_papersizes_count >= 0)
 	{
-		for(unsigned int i = 0; i < t_papers_count; ++i)
+		for(int i = 0; i < t_papers_count && i < t_papersizes_count; ++i)
 			if (TenthMillimetresToPoints(t_papersizes[i] . x) == p_width_pts && TenthMillimetresToPoints(t_papersizes[i] . y) == p_height_pts)
 			{
 				r_index = t_papers[i];
@@ -306,8 +312,8 @@ bool WindowsGetPrinterPaperIndex(MCStringRef p_name, DEVMODEW *p_devmode, uint32
 			}
 	}
 
-	delete t_papers;
-	delete t_papersizes;
+	delete[] t_papers;
+	delete[] t_papersizes;
 
 	return t_success;
 }
@@ -320,24 +326,24 @@ MCPrinterFeatureSet WindowsGetPrinterFeatures(MCStringRef p_name, DEVMODEW *p_de
 	MCPrinterFeatureSet t_features;
 	t_features = 0;
 
-	DWORD t_copies;
+	int t_copies;
 	t_copies = DeviceCapabilitiesW(*t_name_wstr, NULL, DC_COPIES, NULL, p_devmode);
 	if (t_copies > 1)
 		t_features |= PRINTER_FEATURE_COPIES;
 
-	DWORD t_collate;
+	int t_collate;
 	t_collate = DeviceCapabilitiesW(*t_name_wstr, NULL, DC_COLLATE, NULL, p_devmode);
-	if (t_collate != 0)
+	if (t_collate > 0)
 		t_features |= PRINTER_FEATURE_COLLATE;
 
-	DWORD t_duplex;
+	int t_duplex;
 	t_duplex = DeviceCapabilitiesW(*t_name_wstr, NULL, DC_DUPLEX, NULL, p_devmode);
-	if (t_duplex != 0)
+	if (t_duplex > 0)
 		t_features |= PRINTER_FEATURE_DUPLEX;
 
-	DWORD t_color;
+	int t_color;
 	t_color = DeviceCapabilitiesW(*t_name_wstr, NULL, DC_COLORDEVICE, NULL, p_devmode);
-	if (t_color != 0)
+	if (t_color > 0)
 		t_features |= PRINTER_FEATURE_COLOR;
 
 	return t_features;
@@ -393,6 +399,15 @@ MCRectangle WindowsGetPrinterRectangle(MCStringRef p_name, DEVMODEW *p_devmode)
 		MCU_set_rect(t_rect, 0, 0, 0, 0);
 
 	return t_rect;
+}
+
+// OXT-Beyond: what FetchDialogData has made for a dialog that was cancelled
+static void WindowsFreeDialogData(HGLOBAL p_devmode_handle, HGLOBAL p_devnames_handle)
+{
+	if (p_devmode_handle != NULL)
+		GlobalFree(p_devmode_handle);
+	if (p_devnames_handle != NULL)
+		GlobalFree(p_devnames_handle);
 }
 
 // SN-2014-08-07: [[ Bug 13084 ]] Update the Windows structures to the Unicode ones
@@ -548,37 +563,46 @@ inline MCRectangle MCGDIInsetRectangle(const MCRectangle &p_rect, uint32_t p_ins
 }
 
 
-// OXT-Beyond: the font, made from the one selected into p_dc, that draws the
-//   mark's text at the width the layout measured it at, for a face whose width
-//   a LOGFONT cannot hold (MCGFontGetPlatformFaceStretch); nil for every
-//   other font, and whenever the widths cannot be found or already agree.
-static MCSysFontHandle MCGDIFontAtMeasuredWidth(HDC p_dc, MCFontStruct *p_font_struct, MCMark *p_mark)
+// OXT-Beyond: the text of a mark is printed in units this many times smaller
+// than those of everything else. GDI takes a whole number of them for the width
+// of a font.
+#define TEXT_SCALE 16
+
+// OXT-Beyond: the font to print a text in, that is as wide as the layout has
+// measured it. DirectWrite, which measures all text and draws it on the screen,
+// takes the textSize for the size of the letters. The font that the screen has
+// a handle of (w32flst.cpp) is made for the height of a line, which is another
+// size, and text that was printed in it was up to 12% too wide: the pieces of a
+// line ran into each other. Only a stack whose formatForPrinting is true had it
+// printed at the right size, in whole points, and has it so still (p_scale 1).
+static HFONT MCGDICreateTextFont(MCFontStruct *p_font, int p_scale)
 {
-	if (MCGFontGetPlatformFaceStretch(p_font_struct -> fid) == 5)
+	LOGFONTW t_logfont;
+	if (GetObjectW((HFONT)p_font -> fid, sizeof(LOGFONTW), &t_logfont) == 0)
 		return nil;
 
-	MCAutoStringRef t_text;
-	if (p_mark -> text . unicode_override)
-	{
-		if (!MCStringCreateWithChars((const unichar_t *)p_mark -> text . data, p_mark -> text . length, &t_text))
-			return nil;
-	}
-	else if (!MCStringCreateWithNativeChars((const char_t *)p_mark -> text . data, p_mark -> text . length, &t_text))
+	t_logfont . lfHeight = -(int32_t)p_font -> size * p_scale;
+	return CreateFontIndirectW(&t_logfont);
+}
+
+// OXT-Beyond: the font, made from the one selected into p_dc, that draws the
+//   text at the width the layout measured it at, for a face whose width
+//   a LOGFONT cannot hold (MCGFontGetPlatformFaceStretch): GDI knows a
+//   condensed or expanded face only by its family, and draws the family's
+//   normal width. nil for every other font, and whenever the widths cannot be
+//   found or already agree.
+static HFONT MCGDIFontAtMeasuredWidth(HDC p_dc, MCFontRef p_font, int p_scale, MCStringRef p_text, const unichar_t *p_chars, uindex_t p_char_count)
+{
+	if (MCGFontGetPlatformFaceStretch(MCFontGetFontStruct(p_font) -> fid) == 5)
 		return nil;
 
 	MCGFloat t_measured;
-	t_measured = MCFontMeasureTextFloat(p_mark -> text . font, *t_text, MCGAffineTransformMakeIdentity());
+	t_measured = MCFontMeasureTextFloat(p_font, p_text, MCGAffineTransformMakeIdentity()) * p_scale;
 
 	SIZE t_extent;
-	BOOL t_measured_by_gdi;
-	if (p_mark -> text . unicode_override)
-		t_measured_by_gdi = GetTextExtentPoint32W(p_dc, (LPCWSTR)p_mark -> text . data, p_mark -> text . length, &t_extent);
-	else
-		t_measured_by_gdi = GetTextExtentPoint32A(p_dc, (LPCSTR)p_mark -> text . data, p_mark -> text . length, &t_extent);
-
 	TEXTMETRICW t_metrics;
 	LOGFONTW t_logfont;
-	if (!t_measured_by_gdi || t_extent . cx <= 0 || t_measured <= 0 ||
+	if (!GetTextExtentPoint32W(p_dc, p_chars, p_char_count, &t_extent) || t_extent . cx <= 0 || t_measured <= 0 ||
 		!GetTextMetricsW(p_dc, &t_metrics) || t_metrics . tmAveCharWidth <= 0 ||
 		GetObjectW(GetCurrentObject(p_dc, OBJ_FONT), sizeof(LOGFONTW), &t_logfont) == 0)
 		return nil;
@@ -589,7 +613,66 @@ static MCSysFontHandle MCGDIFontAtMeasuredWidth(HDC p_dc, MCFontStruct *p_font_s
 		return nil;
 
 	t_logfont . lfWidth = t_width;
-	return (MCSysFontHandle)CreateFontIndirectW(&t_logfont);
+	return CreateFontIndirectW(&t_logfont);
+}
+
+static void MCGDIDrawText(HDC p_dc, MCMark *p_mark)
+{
+	MCFontStruct *f;
+	f = MCFontGetFontStruct(p_mark -> text . font);
+
+	MCAutoStringRef t_text;
+	if (p_mark -> text . unicode_override)
+		/* UNCHECKED */ MCStringCreateWithChars((const unichar_t *)p_mark -> text . data, p_mark -> text . length, &t_text);
+	else
+		/* UNCHECKED */ MCStringCreateWithNativeChars((const char_t *)p_mark -> text . data, p_mark -> text . length, &t_text);
+
+	int t_scale;
+	t_scale = f -> printer ? 1 : TEXT_SCALE;
+
+	MCAutoStringRefAsWString t_chars;
+	HFONT t_font;
+	t_font = MCGDICreateTextFont(f, t_scale);
+	if (t_font == nil || *t_text == nil || !t_chars . Lock(*t_text))
+	{
+		if (t_font != nil)
+			DeleteObject(t_font);
+		return;
+	}
+
+	POINT t_origin;
+	SIZE t_extent;
+	GetWindowOrgEx(p_dc, &t_origin);
+	GetWindowExtEx(p_dc, &t_extent);
+	SetWindowOrgEx(p_dc, t_origin . x * t_scale, t_origin . y * t_scale, NULL);
+	SetWindowExtEx(p_dc, t_extent . cx * t_scale, t_extent . cy * t_scale, NULL);
+
+	HGDIOBJ t_old_font;
+	t_old_font = SelectObject(p_dc, t_font);
+
+	HFONT t_width_font;
+	t_width_font = MCGDIFontAtMeasuredWidth(p_dc, p_mark -> text . font, t_scale, *t_text, *t_chars, t_chars . Size());
+	if (t_width_font != nil)
+		SelectObject(p_dc, t_width_font);
+
+	int t_x, t_y;
+	t_x = p_mark -> text . position . x * t_scale;
+	t_y = p_mark -> text . position . y * t_scale;
+
+	// The characters of a font of symbols go by their numbers in the font, and
+	// GDI gets there from the bytes only.
+	if (!p_mark -> text . unicode_override && GetTextCharset(p_dc) == SYMBOL_CHARSET)
+		TextOutA(p_dc, t_x, t_y, (LPCSTR)p_mark -> text . data, p_mark -> text . length);
+	else
+		ExtTextOutW(p_dc, t_x, t_y, p_mark -> text . right_to_left ? ETO_RTLREADING : 0, NULL, *t_chars, t_chars . Size(), NULL);
+
+	SelectObject(p_dc, t_old_font);
+	DeleteObject(t_font);
+	if (t_width_font != nil)
+		DeleteObject(t_width_font);
+
+	SetWindowOrgEx(p_dc, t_origin . x, t_origin . y, NULL);
+	SetWindowExtEx(p_dc, t_extent . cx, t_extent . cy, NULL);
 }
 
 void MCGDIMetaContext::domark(MCMark *p_mark)
@@ -839,39 +922,6 @@ void MCGDIMetaContext::domark(MCMark *p_mark)
 		break;
 
 		case MARK_TYPE_TEXT:
-		{
-			MCFontStruct *f;
-			f = MCFontGetFontStruct(p_mark->text.font);
-
-			// MW-2013-11-07: [[ Bug 11393 ]] If using 'ideal' metrics, then make the font
-			//   at -size (using the screen font causes size / placement issues).
-			MCSysFontHandle t_new_font;
-			if (f -> printer)
-			{
-				LOGFONTA t_font;
-				GetObjectA(f -> fid, sizeof(LOGFONTA), &t_font);
-				t_font . lfHeight = -f -> size;
-
-				t_new_font = (MCSysFontHandle)CreateFontIndirectA(&t_font);
-			}
-			else
-				t_new_font = f -> fid;
-
-			HGDIOBJ t_old_font;
-			t_old_font = SelectObject(t_dc, t_new_font);
-
-			// OXT-Beyond: a condensed or expanded face that GDI knows only by
-			//   its family (MCGFontGetPlatformFaceStretch) is laid out at its
-			//   own width by DirectWrite, but GDI draws the family's normal
-			//   width, which ran past the text's measured bounds. Such a font
-			//   is drawn at the width the layout measured, by scaling the
-			//   LOGFONT's average character width. Every other font draws as
-			//   before.
-			MCSysFontHandle t_width_font;
-			t_width_font = MCGDIFontAtMeasuredWidth(t_dc, f, p_mark);
-			if (t_width_font != nil)
-				SelectObject(t_dc, t_width_font);
-
 			SetTextColor(t_dc, colour_to_pixel(p_mark -> fill -> colour));
 			if (p_mark -> text . background != NULL)
 			{
@@ -880,20 +930,7 @@ void MCGDIMetaContext::domark(MCMark *p_mark)
 			}
 			else
 				SetBkMode(t_dc, TRANSPARENT);
-			if (p_mark -> text . unicode_override)
-				// SN-2014-10-31: [[ Bug 13866 ]] The length is in characters, so fits the number of wchars
-				TextOutW(t_dc, p_mark -> text . position . x, p_mark -> text . position . y, (LPCWSTR)p_mark -> text . data, p_mark -> text . length);
-			else
-				TextOutA(t_dc, p_mark -> text . position . x, p_mark -> text . position . y, (LPCSTR)p_mark -> text . data, p_mark -> text . length);
-
-			SelectObject(t_dc, t_old_font);
-			if (t_width_font != nil)
-				DeleteObject(t_width_font);
-
-			// MW-2013-11-07: [[ Bug 11393 ]] Delete the font if we had to create a new one.
-			if (t_new_font != f -> fid)
-				DeleteObject(t_new_font);
-		}
+			MCGDIDrawText(t_dc, p_mark);
 		break;
 
 		case MARK_TYPE_RECTANGLE:
@@ -1411,7 +1448,8 @@ void MCWindowsPrinter::DoFinalize(void)
 	// SN-2015-03-18: [[ Win shutdown crash ]] Do not over-release m_name
 	m_name = NULL;
 
-	delete m_devmode;
+	free(m_devmode);
+	m_devmode = NULL;
 	m_valid = false;
 }
 
@@ -1463,7 +1501,7 @@ bool MCWindowsPrinter::DoResetSettings(MCDataRef p_settings)
 	// Reset the printer properties based on the name and devmode
 	// Ownership of these pointers passes to 'Reset'.
 	//
-	Reset(*t_name, t_devmode);
+	Reset(*t_name, t_devmode, true);
 
 	return true;
 }
@@ -1506,8 +1544,12 @@ MCPrinterDialogResult MCWindowsPrinter::DoPrinterSetup(bool p_window_modal, Wind
 	int t_range_count;
 	t_range_count = MCU_max(0, GetJobRangeCount());
 
+	// OXT-Beyond: room for all that the script has set, which can be more than 64
+	int t_max_range_count;
+	t_max_range_count = MCU_max(64, t_range_count);
+
 	PRINTPAGERANGE *t_ranges;
-	t_ranges = new (nothrow) PRINTPAGERANGE[64];
+	t_ranges = new (nothrow) PRINTPAGERANGE[t_max_range_count];
 	for(int i = 0; i < t_range_count; ++i)
 	{
 		t_ranges[i] . nFromPage = GetJobRanges()[i] . from;
@@ -1552,14 +1594,19 @@ MCPrinterDialogResult MCWindowsPrinter::DoPrinterSetup(bool p_window_modal, Wind
 		break;
 		}
 
+		// OXT-Beyond: "Print to file" is as the script has it
+		if (GetDeviceOutputType() == PRINTER_OUTPUT_FILE)
+			t_dlg . Flags |= PD_PRINTTOFILE;
+
 		t_dlg . nPageRanges = t_range_count;
-		t_dlg . nMaxPageRanges = 64;
+		t_dlg . nMaxPageRanges = t_max_range_count;
 		t_dlg . lpPageRanges = t_ranges;
 		
 		t_dlg . nMinPage = 0;
 		t_dlg . nMaxPage = 65535;
 	
 		HRESULT t_dialog_result;
+		t_dialog_result = E_FAIL;
 		if (!MCModeMakeLocalWindows())
 		{
 			char *t_databuffer = NULL;
@@ -1599,19 +1646,23 @@ MCPrinterDialogResult MCWindowsPrinter::DoPrinterSetup(bool p_window_modal, Wind
 				t_result = PRINTER_DIALOG_RESULT_OKAY;
 				t_apply = true;
 			break;
+			default:
+				t_result = PRINTER_DIALOG_RESULT_CANCEL;
+			break;
 			}
 		}
 		else
 			t_result = PRINTER_DIALOG_RESULT_ERROR;
 
-		if ((t_dlg . Flags & PD_ALLPAGES) != 0)
-			t_range_count = PRINTER_PAGE_RANGE_ALL;
-		else if ((t_dlg . Flags & PD_SELECTION) != 0)
+		if ((t_dlg . Flags & PD_SELECTION) != 0)
 			t_range_count = PRINTER_PAGE_RANGE_SELECTION;
 		else if ((t_dlg . Flags & PD_CURRENTPAGE) != 0)
 			t_range_count = PRINTER_PAGE_RANGE_CURRENT;
 		else if ((t_dlg . Flags & PD_PAGENUMS) != 0)
 			t_range_count = t_dlg . nPageRanges;
+		else
+			// OXT-Beyond: PD_ALLPAGES has no bit of its own, it is 0
+			t_range_count = PRINTER_PAGE_RANGE_ALL;
 
 		t_devmode_handle = t_dlg . hDevMode;
 		t_devnames_handle = t_dlg . hDevNames;
@@ -1660,9 +1711,7 @@ MCPrinterDialogResult MCWindowsPrinter::DoPrinterSetup(bool p_window_modal, Wind
 		else
 			t_result = PRINTER_DIALOG_RESULT_ERROR;
 
-		if ((t_dlg . Flags & PD_ALLPAGES) != 0)
-			t_range_count = PRINTER_PAGE_RANGE_ALL;
-		else if ((t_dlg . Flags & PD_SELECTION) != 0)
+		if ((t_dlg . Flags & PD_SELECTION) != 0)
 			t_range_count = PRINTER_PAGE_RANGE_SELECTION;
 		else if ((t_dlg . Flags & PD_PAGENUMS) != 0)
 		{
@@ -1670,6 +1719,9 @@ MCPrinterDialogResult MCWindowsPrinter::DoPrinterSetup(bool p_window_modal, Wind
 			t_ranges[0] . nFromPage = t_dlg . nFromPage;
 			t_ranges[0] . nToPage = t_dlg . nToPage;
 		}
+		else
+			// OXT-Beyond: PD_ALLPAGES has no bit of its own, it is 0
+			t_range_count = PRINTER_PAGE_RANGE_ALL;
 
 		t_devmode_handle = t_dlg . hDevMode;
 		t_devnames_handle = t_dlg . hDevNames;
@@ -1690,13 +1742,17 @@ MCPrinterDialogResult MCWindowsPrinter::DoPrinterSetup(bool p_window_modal, Wind
 			MCU_disjointrangeinclude(t_page_ranges, t_page_range_count, t_ranges[i] . nFromPage, t_ranges[i] . nToPage);
 		}
 		// MW-2010-10-18: [[ Bug 9102 ]] Wrong count passed to the method.
-		SetJobRanges(t_page_range_count, t_page_ranges);
+		// OXT-Beyond: the selection and the current page are counts too, below 0,
+		// and became all pages here.
+		SetJobRanges(t_range_count < 0 ? t_range_count : t_page_range_count, t_page_ranges);
 		StoreDialogData(t_devmode_handle, t_devnames_handle);
 
-		delete t_page_ranges;
+		free(t_page_ranges);
 	}
+	else
+		WindowsFreeDialogData(t_devmode_handle, t_devnames_handle);
 
-	delete t_ranges;
+	delete[] t_ranges;
 
 	return t_result;
 }
@@ -1768,6 +1824,8 @@ MCPrinterDialogResult MCWindowsPrinter::DoPageSetup(bool p_window_modal, Window 
 		SetPageMargins(ThousandthsInchToPoints(t_dlg . rtMargin . left), ThousandthsInchToPoints(t_dlg . rtMargin . top), ThousandthsInchToPoints(t_dlg . rtMargin . right), ThousandthsInchToPoints(t_dlg . rtMargin . bottom));
 		StoreDialogData(t_devmode_handle, t_devnames_handle);
 	}
+	else
+		WindowsFreeDialogData(t_devmode_handle, t_devnames_handle);
 
 	return t_result;
 }
@@ -1800,8 +1858,13 @@ MCPrinterResult MCWindowsPrinter::DoBeginPrint(MCStringRef p_document_name, MCPr
 	}
 	else
 		t_output_file . Lock(kMCEmptyString);
+
+	// OXT-Beyond: "Print to file" in the print dialog names no file, and Windows
+	// asks for one with this name. Without it, the printer printed the pages.
+	bool t_ask_for_file;
+	t_ask_for_file = GetDeviceOutputType() == PRINTER_OUTPUT_FILE && MCStringIsEmpty(*t_output_file_stringref);
     
-	t_result = t_device -> Start(t_dc, *t_doc_name, *t_output_file);
+	t_result = t_device -> Start(t_dc, *t_doc_name, t_ask_for_file ? L"FILE:" : *t_output_file);
 
 	r_device = t_device;
 
@@ -1827,7 +1890,10 @@ MCPrinterResult MCWindowsPrinter::DoEndPrint(MCPrinterDevice *p_device)
 //
 // Ownership of p_name and p_devmode pass to this routine.
 //
-void MCWindowsPrinter::Reset(MCStringRef p_name, DEVMODEW *p_devmode)
+// OXT-Beyond: p_chosen says that p_devmode has what a script or the user has
+// chosen, and is not what the printer starts with.
+//
+void MCWindowsPrinter::Reset(MCStringRef p_name, DEVMODEW *p_devmode, bool p_chosen)
 {
 	// MW-2008-10-15: [[ Bug ]] Changed routine to *not* modify the DEVMODEA structure.
 	//   Doing this caused Windows to completely ignore settings on certain printers
@@ -1857,8 +1923,9 @@ void MCWindowsPrinter::Reset(MCStringRef p_name, DEVMODEW *p_devmode)
 	//
 	if (t_paper_width == 0 && t_paper_height == 0)
 	{
-		t_paper_width = PointsToTenthMillimetres(PRINTER_DEFAULT_PAGE_WIDTH);
-		t_paper_height = PointsToTenthMillimetres(PRINTER_DEFAULT_PAGE_HEIGHT);
+		// OXT-Beyond: in points, as all of them are here
+		t_paper_width = PRINTER_DEFAULT_PAGE_WIDTH;
+		t_paper_height = PRINTER_DEFAULT_PAGE_HEIGHT;
 	}
 
 	MCPrinterOrientation t_orientation;
@@ -1891,8 +1958,11 @@ void MCWindowsPrinter::Reset(MCStringRef p_name, DEVMODEW *p_devmode)
 	else
 		t_duplex = p_devmode -> dmDuplex == DMDUP_SIMPLEX ? PRINTER_DUPLEX_MODE_SIMPLEX : (p_devmode -> dmDuplex == DMDUP_HORIZONTAL ? PRINTER_DUPLEX_MODE_SHORT_EDGE : PRINTER_DUPLEX_MODE_LONG_EDGE);
 
+	// OXT-Beyond: a printer that can collate does, whatever it starts with. Without
+	// p_chosen this was all there was, and "Collate" in the print dialog and in the
+	// printerSettings counted for nothing.
 	bool t_collate;
-	if ((p_devmode -> dmFields & DM_COLLATE) != 0)
+	if ((p_devmode -> dmFields & DM_COLLATE) != 0 && !p_chosen)
 		t_collate = true;
 	else
 		t_collate = p_devmode -> dmCollate == DMCOLLATE_TRUE;
@@ -1909,8 +1979,7 @@ void MCWindowsPrinter::Reset(MCStringRef p_name, DEVMODEW *p_devmode)
 
 	MCValueAssign(m_name, p_name);
 
-	if (m_devmode != NULL)
-		delete m_devmode;
+	free(m_devmode);
 
 	m_devmode = p_devmode;
 
@@ -1949,8 +2018,10 @@ void MCWindowsPrinter::Synchronize(void)
 	else
 		m_devmode -> dmOrientation = DMORIENT_LANDSCAPE;
 
+	// OXT-Beyond: the nearest. 1.15 became 114, since it is a little less than 115
+	// times a hundredth.
 	m_devmode -> dmFields |= DM_SCALE;
-	m_devmode -> dmScale = (int32_t)floor(GetPageScale() * 100.0);
+	m_devmode -> dmScale = (int32_t)floor(GetPageScale() * 100.0 + 0.5);
 
 	m_devmode -> dmFields |= DM_COPIES;
 	m_devmode -> dmCopies = GetJobCopies();
@@ -1961,11 +2032,19 @@ void MCWindowsPrinter::Synchronize(void)
 	m_devmode -> dmFields |= DM_COLLATE;
 	m_devmode -> dmCollate = GetJobCollate() ? DMCOLLATE_TRUE : DMCOLLATE_FALSE;
 
+	// OXT-Beyond: the printColors, which had no effect. What the printer has stays
+	// as it is unless the script or the user has chosen the other one.
+	if (GetJobColor() != ((m_devmode -> dmFields & DM_COLOR) == 0 || m_devmode -> dmColor == DMCOLOR_COLOR))
+	{
+		m_devmode -> dmFields |= DM_COLOR;
+		m_devmode -> dmColor = GetJobColor() ? DMCOLOR_COLOR : DMCOLOR_MONOCHROME;
+	}
+
 	DEVMODEW *t_devmode;
 	t_devmode = WindowsGetPrinterInfo(m_name, m_devmode);
 	if (t_devmode != NULL)
 	{
-		delete m_devmode;
+		free(m_devmode);
 		m_devmode = t_devmode;
 
 		SetDeviceFeatures(WindowsGetPrinterFeatures(m_name, t_devmode));
@@ -2085,8 +2164,14 @@ void MCWindowsPrinter::StoreDialogData(HGLOBAL p_devmode_handle, HGLOBAL p_devna
 			t_chars = (wchar_t *)t_devnames + t_devnames -> wDeviceOffset;
 			/* UNCHECKED */ MCStringCreateWithChars(t_chars, lstrlenW(t_chars), &t_printer_name);
  
+			// OXT-Beyond: the file that the script has named is still the one
 			if (lstrcmpW((wchar_t *)t_devnames + t_devnames -> wOutputOffset, L"FILE:") == 0)
-				/* UNCHECKED */ t_output_file = kMCEmptyString;
+			{
+				const char *t_location;
+				t_location = GetDeviceOutputType() == PRINTER_OUTPUT_FILE ? GetDeviceOutputLocation() : NULL;
+				if (t_location == NULL || !MCStringCreateWithBytes((const byte_t *)t_location, strlen(t_location), kMCStringEncodingUTF8, false, &t_output_file))
+					t_output_file = kMCEmptyString;
+			}
 
 			GlobalUnlock(p_devnames_handle);
 			GlobalFree(p_devnames_handle);
@@ -2121,18 +2206,64 @@ void MCWindowsPrinter::StoreDialogData(HGLOBAL p_devmode_handle, HGLOBAL p_devna
 	{
 		if ((t_devmode -> dmFields & DM_SCALE) == 0)
 		{
-			t_devmode -> dmScale = (int32_t)floor(GetPageScale() * 100.0);
+			t_devmode -> dmScale = (int32_t)floor(GetPageScale() * 100.0 + 0.5);
 			t_devmode -> dmFields |= DM_SCALE;
 		}
 
-		Reset(*t_printer_name, t_devmode);
+		Reset(*t_printer_name, t_devmode, true);
 		if (*t_output_file != NULL)
 			SetDeviceOutput(PRINTER_OUTPUT_FILE, *t_output_file);
 	}
 	else
 	{
-		delete t_devmode;
+		free(t_devmode);
 	}
+}
+
+// OXT-Beyond: the DEVMODE that is kept in the printerSettings, or NULL when that is none.
+// Up to LiveCode 6 it was the one with a byte for each letter of its two names. It was
+// taken for the other one, whose settings are at other places.
+static DEVMODEW *WindowsCopyDevModeOfSettings(const MCString& p_settings)
+{
+	const char *t_bytes;
+	t_bytes = p_settings . getstring();
+	uint32_t t_length;
+	t_length = p_settings . getlength();
+
+	// (they may be anywhere in a script's string)
+	DEVMODEW t_wide;
+	memset(&t_wide, 0, sizeof(DEVMODEW));
+	memcpy(&t_wide, t_bytes, MCU_min(t_length, (uint32_t)sizeof(DEVMODEW)));
+	if (t_wide . dmSize >= offsetof(DEVMODEW, dmFields) + sizeof(DWORD) && t_wide . dmSize + t_wide . dmDriverExtra <= t_length)
+		return (DEVMODEW *)memdup(t_bytes, t_wide . dmSize + t_wide . dmDriverExtra);
+
+	DEVMODEA t_narrow;
+	memset(&t_narrow, 0, sizeof(DEVMODEA));
+	memcpy(&t_narrow, t_bytes, MCU_min(t_length, (uint32_t)sizeof(DEVMODEA)));
+	if (t_narrow . dmSize < offsetof(DEVMODEA, dmFields) + sizeof(DWORD) || t_narrow . dmSize + t_narrow . dmDriverExtra > t_length)
+		return NULL;
+
+	// (in a shorter one, of an older Windows, what the driver has added comes sooner)
+	uint32_t t_narrow_size;
+	t_narrow_size = MCU_min((uint32_t)t_narrow . dmSize, (uint32_t)sizeof(DEVMODEA));
+	memset((char *)&t_narrow + t_narrow_size, 0, sizeof(DEVMODEA) - t_narrow_size);
+
+	DEVMODEW *t_devmode;
+	t_devmode = (DEVMODEW *)calloc(1, sizeof(DEVMODEW) + t_narrow . dmDriverExtra);
+	if (t_devmode == NULL)
+		return NULL;
+
+	MultiByteToWideChar(CP_ACP, 0, (const char *)t_narrow . dmDeviceName, CCHDEVICENAME, t_devmode -> dmDeviceName, CCHDEVICENAME);
+	t_devmode -> dmSpecVersion = t_narrow . dmSpecVersion;
+	t_devmode -> dmDriverVersion = t_narrow . dmDriverVersion;
+	t_devmode -> dmSize = sizeof(DEVMODEW);
+	t_devmode -> dmDriverExtra = t_narrow . dmDriverExtra;
+	memcpy(&t_devmode -> dmFields, &t_narrow . dmFields, offsetof(DEVMODEA, dmFormName) - offsetof(DEVMODEA, dmFields));
+	MultiByteToWideChar(CP_ACP, 0, (const char *)t_narrow . dmFormName, CCHFORMNAME, t_devmode -> dmFormName, CCHFORMNAME);
+	memcpy(&t_devmode -> dmLogPixels, &t_narrow . dmLogPixels, sizeof(DEVMODEA) - offsetof(DEVMODEA, dmLogPixels));
+	memcpy(t_devmode + 1, t_bytes + t_narrow . dmSize, t_narrow . dmDriverExtra);
+
+	return t_devmode;
 }
 
 bool MCWindowsPrinter::DecodeSettings(MCDataRef p_settings, MCStringRef &r_name, DEVMODEW* &r_devmode)
@@ -2152,8 +2283,14 @@ bool MCWindowsPrinter::DecodeSettings(MCDataRef p_settings, MCStringRef &r_name,
 	if (!t_dictionary . Get('W32A', t_devmode))
 		return false;
 
+	DEVMODEW *t_saved_devmode;
+	t_saved_devmode = WindowsCopyDevModeOfSettings(t_devmode);
+	if (t_saved_devmode == NULL)
+		return false;
+
 	DEVMODEW *t_validated_devmode;
-	t_validated_devmode = WindowsGetPrinterInfo(*t_name, (DEVMODEW *)t_devmode . getstring());
+	t_validated_devmode = WindowsGetPrinterInfo(*t_name, t_saved_devmode);
+	free(t_saved_devmode);
 	if (t_validated_devmode == NULL)
 		return false;
 

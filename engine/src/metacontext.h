@@ -363,6 +363,8 @@ struct MCMarkText
 	void *data;
 	uint2 length;
 	bool unicode_override;
+	// OXT-Beyond: the direction that drawtext was given, which was dropped
+	bool right_to_left;
 };
 
 struct MCMarkTheme

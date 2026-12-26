@@ -1585,7 +1585,10 @@ void MCParagraph::draw(MCDC *dc, int2 x, int2 y, uint2 fixeda,
 						t_string = (const char *)L"\u25AA";
 						break;
 					}
-					t_string_length = 2;
+					// OXT-Beyond: one character. This was 2, its bytes, from
+					// when drawtext took bytes: the zero that ends the string
+					// was drawn too, and Windows could not print a PDF of it.
+					t_string_length = 1;
 					t_is_unicode = true;
 				}
 				else

@@ -988,14 +988,80 @@ struct dotextmark_callback_state
 	double font_size;
 };
 
+// OXT-Beyond: cairo prints nothing at all of a document in which a text has
+// half of a surrogate pair or a noncharacter (U+FFFF, say). The text of a PDF
+// is there to be copied and searched, and says U+FFFD in such a place, the
+// "replacement character"; what is drawn is the glyphs. Both halves of a pair
+// become one each, so that every character keeps its place in the text.
+static void dotextmark_replace_invalid(unichar_t *x_chars, uint32_t p_count)
+{
+	for(uint32_t i = 0; i < p_count; i++)
+	{
+		uint32_t t_codepoint, t_length;
+		t_codepoint = x_chars[i];
+		t_length = 1;
+		if (i + 1 < p_count && t_codepoint >= 0xD800 && t_codepoint < 0xDC00 &&
+			x_chars[i + 1] >= 0xDC00 && x_chars[i + 1] < 0xE000)
+		{
+			t_codepoint = 0x10000 + ((t_codepoint - 0xD800) << 10) + (x_chars[i + 1] - 0xDC00);
+			t_length = 2;
+		}
+
+		if ((t_codepoint >= 0xD800 && t_codepoint < 0xE000) ||
+			(t_codepoint >= 0xFDD0 && t_codepoint < 0xFDF0) ||
+			(t_codepoint & 0xFFFE) == 0xFFFE)
+			for(uint32_t j = 0; j < t_length; j++)
+				x_chars[i + j] = 0xFFFD;
+
+		i += t_length - 1;
+	}
+}
+
+// OXT-Beyond: a layout can give a glyph in front of that of the character
+// before (some vowels of Hindi are drawn in front of the consonant that they
+// are written behind), or more than one for the first character of a text, and
+// cairo prints nothing at all of a document with such clusters.
+void MCTextLayoutSortClusters(uint16_t *x_clusters, uint32_t p_char_count)
+{
+	if (p_char_count == 0)
+		return;
+
+	// A cluster starts no later than any of those that have to come behind it
+	if (x_clusters[p_char_count - 1] >= x_clusters[0])
+	{
+		for(uint32_t i = p_char_count - 1; i > 0; i--)
+			x_clusters[i - 1] = MCMin(x_clusters[i - 1], x_clusters[i]);
+		for(uint32_t i = p_char_count; i > 0; i--)
+			if (x_clusters[i - 1] == x_clusters[0])
+				x_clusters[i - 1] = 0;
+	}
+	else
+	{
+		for(uint32_t i = 1; i < p_char_count; i++)
+			x_clusters[i] = MCMin(x_clusters[i], x_clusters[i - 1]);
+		for(uint32_t i = 0; i < p_char_count; i++)
+			if (x_clusters[i] == x_clusters[p_char_count - 1])
+				x_clusters[i] = 0;
+	}
+}
+
 static bool dotextmark_callback(void *p_context, const MCTextLayoutSpan *p_span)
 {
 	dotextmark_callback_state *context;
 	context = (dotextmark_callback_state *)p_context;
 	
+	MCAutoArray<unichar_t> t_chars;
+	MCAutoArray<uint16_t> t_char_clusters;
+	if (!t_chars . New(p_span -> char_count) || !t_char_clusters . New(p_span -> char_count))
+		return false;
+	MCMemoryCopy(t_chars . Ptr(), p_span -> chars, p_span -> char_count * sizeof(unichar_t));
+	MCMemoryCopy(t_char_clusters . Ptr(), p_span -> clusters, p_span -> char_count * sizeof(uint16_t));
+	dotextmark_replace_invalid(t_chars . Ptr(), p_span -> char_count);
+	MCTextLayoutSortClusters(t_char_clusters . Ptr(), p_span -> char_count);
+
 	MCAutoStringRef t_string;
     // SN-2014-06-17 [[ Bug 12595 ]] Not properly causing the bug, but it never hurts to get to use the right encoding
-    MCStringCreateWithBytes((byte_t*)p_span->chars, p_span->char_count * 2, kMCStringEncodingUTF16, false, &t_string);
+    MCStringCreateWithBytes((byte_t*)t_chars . Ptr(), p_span->char_count * 2, kMCStringEncodingUTF16, false, &t_string);
     
 	byte_t *t_bytes;
 	uindex_t t_byte_count;
@@ -1038,7 +1104,7 @@ static bool dotextmark_callback(void *p_context, const MCTextLayoutSpan *p_span)
 			}
 		}
 		
-		t_clusters[i] = p_span -> clusters[t_char_index];
+		t_clusters[i] = t_char_clusters[t_char_index];
 	}
 	
 	double t_font_size;
@@ -1120,7 +1186,7 @@ void MCCustomMetaContext::dotextmark(MCMark *p_mark)
 
 	compute_clip(p_mark -> clip, t_state . clip);
 
-	if (!MCTextLayout(t_chars, t_char_count, f, dotextmark_callback, &t_state))
+	if (!MCTextLayout(t_chars, t_char_count, f, p_mark -> text . right_to_left, dotextmark_callback, &t_state))
 		m_execute_error = true;
 }
 

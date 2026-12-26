@@ -93,7 +93,7 @@ protected:
 
 private:
 	void Synchronize(void);
-	void Reset(MCStringRef p_name, DEVMODEW *p_devmode);
+	void Reset(MCStringRef p_name, DEVMODEW *p_devmode, bool p_chosen = false);
 	
 	bool FetchDialogData(HGLOBAL& r_devmode_handle, HGLOBAL& r_devnames_handle);
 	void StoreDialogData(HGLOBAL p_devmode_handle, HGLOBAL p_devnames_handle);

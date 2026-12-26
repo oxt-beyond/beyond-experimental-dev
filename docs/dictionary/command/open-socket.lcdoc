@@ -112,6 +112,11 @@ established. (To pause the handler that contains the open socket command
 until the callbackMessage is received, use the wait for messages form of
 the wait command.)
 
+>*Note:* On macOS and Linux the callbackMessage is sent for a connection
+that the other system refuses too. A <socketError> or <socketClosed>
+message for the socket follows it. On Windows only a <socketError>
+message is sent for one.
+
 <UDP>/<datagram> sockets are not supported by SSL.  When connecting to a
 remote peer, the client verifies the servers certificate during the
 handshake process and verifies it against a list of certificates. You
@@ -200,5 +205,5 @@ TCP (glossary), UDP (glossary), command (glossary), socket (glossary),
 Standalone Application Settings (glossary), command (glossary),
 OpenXTalk custom library (glossary), SSL & Encryption library (library),
 socketTimeout (message), defaultNetworkInterface (property), datagram (glossary),
-socketError (message), sslCertificates (property)
+socketError (message), socketClosed (message), sslCertificates (property)
 

@@ -1939,7 +1939,11 @@ void MCChunk::eval_ctxt(MCExecContext &ctxt, MCExecValue &r_text)
                 return;
             }
 
-            MCEngineEvalOwner(ctxt, t_object, (MCStringRef&)&t_valueref);
+            // OXT-Beyond: (the reference first, here and below, as in
+            // getsetcustomprop: this function is on the stack while a
+            // function runs whose result it takes a part of)
+            MCStringRef& t_owner = (MCStringRef&)&t_valueref;
+            MCEngineEvalOwner(ctxt, t_object, t_owner);
         }
     }
     else if (destvar != NULL)
@@ -2021,7 +2025,8 @@ void MCChunk::eval_ctxt(MCExecContext &ctxt, MCExecValue &r_text)
                 default:
                     MCMarkedText t_mark;
                     MCInterfaceMarkContainer(ctxt, t_object, false, t_mark);
-                    MCStringsEvalTextChunk(ctxt, t_mark, (MCStringRef&)&t_valueref);
+                    MCStringRef& t_contents = (MCStringRef&)&t_valueref;
+                    MCStringsEvalTextChunk(ctxt, t_mark, t_contents);
                     MCValueRelease(t_mark . text);
                     break;
             }
@@ -2182,7 +2187,11 @@ bool MCChunk::set(MCExecContext &ctxt, Preposition_type p_type, MCValueRef p_val
                 MCValueRelease(t_obj_chunk . mark . text);
                 return false;
             }
-            MCInterfaceExecPutUnicodeIntoField(ctxt, *t_data, p_type, t_obj_chunk);
+            // OXT-Beyond: (the data and the text first, here and below, as in
+            // getsetcustomprop: a function in the chunk may run from here)
+            MCDataRef t_unicode;
+            t_unicode = *t_data;
+            MCInterfaceExecPutUnicodeIntoField(ctxt, t_unicode, p_type, t_obj_chunk);
         }
         else
         {
@@ -2194,8 +2203,10 @@ bool MCChunk::set(MCExecContext &ctxt, Preposition_type p_type, MCValueRef p_val
                 return false;
             }
 
+            MCStringRef t_text;
+            t_text = *t_string;
             if (t_obj_chunk . object -> gettype() == CT_FIELD)
-                MCInterfaceExecPutIntoField(ctxt, *t_string, p_type, t_obj_chunk);
+                MCInterfaceExecPutIntoField(ctxt, t_text, p_type, t_obj_chunk);
             else
             {
                 // AL-2014-08-04: [[ Bug 13081 ]] 'put into <chunk>' is valid for any container type
@@ -2205,7 +2216,7 @@ bool MCChunk::set(MCExecContext &ctxt, Preposition_type p_type, MCValueRef p_val
                     case CT_IMAGE:
                     case CT_AUDIO_CLIP:
                     case CT_VIDEO_CLIP:
-                        MCInterfaceExecPutIntoObject(ctxt, *t_string, p_type, t_obj_chunk);
+                        MCInterfaceExecPutIntoObject(ctxt, t_text, p_type, t_obj_chunk);
                         break;
                     default:
                         ctxt . LegacyThrow(EE_CHUNK_SETNOTACONTAINER);
@@ -2266,7 +2277,10 @@ bool MCChunk::set(MCExecContext &ctxt, Preposition_type p_type, MCExecValue p_va
         if (!evalurlchunk(ctxt, false, true, p_type, t_url_chunk))
             return false;
         
-        MCNetworkExecPutIntoUrl(ctxt, *t_valueref, p_type, t_url_chunk);
+        // OXT-Beyond: (the value first, as above)
+        MCValueRef t_value;
+        t_value = *t_valueref;
+        MCNetworkExecPutIntoUrl(ctxt, t_value, p_type, t_url_chunk);
         
         MCValueRelease(t_url_chunk . url);
         MCValueRelease(t_url_chunk . mark . text);
@@ -2294,7 +2308,9 @@ bool MCChunk::set(MCExecContext &ctxt, Preposition_type p_type, MCExecValue p_va
                 MCValueRelease(t_obj_chunk . mark . text);
                 return false;
             }
-            MCInterfaceExecPutUnicodeIntoField(ctxt, *t_data, p_type, t_obj_chunk);
+            MCDataRef t_unicode;
+            t_unicode = *t_data;
+            MCInterfaceExecPutUnicodeIntoField(ctxt, t_unicode, p_type, t_obj_chunk);
         }
         else if (t_obj_chunk . object -> gettype() == CT_FIELD)
         {
@@ -2307,7 +2323,9 @@ bool MCChunk::set(MCExecContext &ctxt, Preposition_type p_type, MCExecValue p_va
                 return false;
             }            
             
-            MCInterfaceExecPutIntoField(ctxt, *t_string, p_type, t_obj_chunk);
+            MCStringRef t_text;
+            t_text = *t_string;
+            MCInterfaceExecPutIntoField(ctxt, t_text, p_type, t_obj_chunk);
         }
         else
         {
@@ -2624,10 +2642,17 @@ bool MCChunk::getsetcustomprop(MCExecContext &ctxt, MCNameRef p_prop_name, MCNam
     {
         if (p_index_name == nil)
         {
+            // OXT-Beyond: the name first. A call that is given a value and
+            // works out another argument with a call of its own keeps a copy
+            // of the value on the stack, and here that is there once for each
+            // getProp or setProp handler that calls the next
+            // (recursion-depth.livecodescript)
+            MCNameRef t_set_name;
+            t_set_name = t_object -> getdefaultpropsetname();
             if (p_is_get_operation)
-                t_success = t_object -> getcustomprop(ctxt, t_object -> getdefaultpropsetname(), p_prop_name, *t_path, r_value);
+                t_success = t_object -> getcustomprop(ctxt, t_set_name, p_prop_name, *t_path, r_value);
             else
-                t_success = t_object -> setcustomprop(ctxt, t_object -> getdefaultpropsetname(), p_prop_name, *t_path, r_value);
+                t_success = t_object -> setcustomprop(ctxt, t_set_name, p_prop_name, *t_path, r_value);
         }
         else
         {
@@ -2668,6 +2693,88 @@ bool MCChunk::getsetcustomprop(MCExecContext &ctxt, MCNameRef p_prop_name, MCNam
 //   htmlText of a chunk does, and sends no message. A field that holds a
 //   custom property "markdownText" keeps it, and a chunk of it stops as
 //   before.
+//
+//   What is done once no handler has taken the property, and what is done for
+//   a chunk, are functions of their own: getsetmarkdowntext is on the stack
+//   while a handler runs (MC_NOT_DURING_CALLS).
+
+static MC_NOT_DURING_CALLS bool MCChunkGetMarkdownTextOfField(MCExecContext& ctxt, MCField *p_field, uint32_t p_part_id, MCExecValue& r_value)
+{
+    MCAutoStringRef t_text;
+    // (nil if the handler deleted it)
+    if (p_field != nil)
+    {
+        p_field -> GetMarkdownText(ctxt, p_part_id, &t_text);
+        if (ctxt . HasError())
+            return false;
+    }
+    r_value . stringref_value = *t_text != nil ? t_text . Take() : MCValueRetain(kMCEmptyString);
+    r_value . type = kMCExecValueTypeStringRef;
+    return true;
+}
+
+static MC_NOT_DURING_CALLS bool MCChunkSetMarkdownTextOfField(MCExecContext& ctxt, MCField *p_field, uint32_t p_part_id, MCValueRef p_value)
+{
+    // As the field's htmlText takes its value
+    MCExecValue t_copy;
+    t_copy . valueref_value = MCValueRetain(p_value);
+    t_copy . type = kMCExecValueTypeValueRef;
+    MCAutoStringRef t_text;
+    MCExecTypeConvertAndReleaseAlways(ctxt, t_copy . type, &t_copy, kMCExecValueTypeStringRef, &(&t_text));
+    if (ctxt . HasError())
+        return false;
+
+    p_field -> SetMarkdownText(ctxt, p_part_id, *t_text);
+    if (ctxt . HasError())
+        return false;
+
+    p_field -> signallisteners(P_TEXT);
+    return true;
+}
+
+// A chunk of the field, as MCChunk::getsetprop finds it for a text property (a
+// set forces the chunk's delimiters, as it does there)
+static MC_NOT_DURING_CALLS bool MCChunkGetSetMarkdownTextOfChunk(MCExecContext& ctxt, MCChunk *p_chunk, const MCObjectPtr& p_target, bool p_is_get_operation, MCExecValue& x_value)
+{
+    MCField *t_field = static_cast<MCField *>(p_target . object);
+
+    MCAutoStringRef t_text;
+    if (!p_is_get_operation)
+    {
+        MCExecTypeConvertAndReleaseAlways(ctxt, x_value . type, &x_value, kMCExecValueTypeStringRef, &(&t_text));
+        if (ctxt . HasError())
+            return false;
+    }
+
+    MCObjectChunkPtr t_chunk;
+    if (!p_chunk -> evalobjectchunkof(ctxt, p_target, false, !p_is_get_operation, t_chunk))
+        return false;
+
+    int32_t t_start, t_finish;
+    t_start = 0;
+    t_finish = INT32_MAX;
+    MCExecResolveCharsOfField(ctxt, t_field, t_chunk . part_id, t_chunk . mark, t_start, t_finish);
+    MCValueRelease(t_chunk . mark . text);
+
+    if (p_is_get_operation)
+    {
+        MCAutoStringRef t_markdown;
+        t_field -> GetMarkdownTextOfCharChunk(ctxt, t_chunk . part_id, t_start, t_finish, &t_markdown);
+        if (ctxt . HasError())
+            return false;
+        x_value . stringref_value = *t_markdown != nil ? t_markdown . Take() : MCValueRetain(kMCEmptyString);
+        x_value . type = kMCExecValueTypeStringRef;
+        return true;
+    }
+
+    t_field -> SetMarkdownTextOfCharChunk(ctxt, t_chunk . part_id, t_start, t_finish, *t_text);
+    if (ctxt . HasError())
+        return false;
+
+    t_field -> signallisteners(P_TEXT);
+    return true;
+}
+
 bool MCChunk::getsetmarkdowntext(MCExecContext& ctxt, MCNameRef p_prop_name, bool p_is_get_operation, MCExecValue& x_value)
 {
     MCObjectPtr t_target;
@@ -2703,11 +2810,15 @@ bool MCChunk::getsetmarkdowntext(MCExecContext& ctxt, MCNameRef p_prop_name, boo
             return false;
         }
 
+        // (the name first, as in getsetcustomprop)
+        MCNameRef t_set_name;
+        t_set_name = t_object -> getdefaultpropsetname();
+
         bool t_success;
         if (p_is_get_operation)
-            t_success = t_object -> getcustomprop(ctxt, t_object -> getdefaultpropsetname(), p_prop_name, nil, x_value);
+            t_success = t_object -> getcustomprop(ctxt, t_set_name, p_prop_name, nil, x_value);
         else
-            t_success = t_object -> setcustomprop(ctxt, t_object -> getdefaultpropsetname(), p_prop_name, nil, x_value);
+            t_success = t_object -> setcustomprop(ctxt, t_set_name, p_prop_name, nil, x_value);
 
         if (t_success && !p_is_get_operation)
             t_object -> signallisteners(P_CUSTOM);
@@ -2715,109 +2826,47 @@ bool MCChunk::getsetmarkdowntext(MCExecContext& ctxt, MCNameRef p_prop_name, boo
         return t_success;
     }
 
+    if (!t_whole)
+        return MCChunkGetSetMarkdownTextOfChunk(ctxt, this, t_target, p_is_get_operation, x_value);
+
     MCField *t_field = static_cast<MCField *>(t_object);
 
-    if (t_whole)
+    // The handler may delete the field
+    MCObjectHandle t_handle(t_object);
+
+    Exec_stat t_stat;
+    if (p_is_get_operation)
     {
-        // The handler may delete the field
-        MCObjectHandle t_handle(t_object);
-
-        if (p_is_get_operation)
-        {
-            Exec_stat t_stat;
-            t_stat = t_object -> sendgetprop(ctxt, kMCEmptyName, p_prop_name, x_value . valueref_value);
-            if (t_stat == ES_NORMAL)
-            {
-                x_value . type = kMCExecValueTypeValueRef;
-                return true;
-            }
-            if (t_stat != ES_NOT_HANDLED && t_stat != ES_PASS)
-                return false;
-
-            MCAutoStringRef t_text;
-            if (t_handle . IsValid())
-            {
-                t_field -> GetMarkdownText(ctxt, t_target . part_id, &t_text);
-                if (ctxt . HasError())
-                    return false;
-            }
-            x_value . stringref_value = *t_text != nil ? t_text . Take() : MCValueRetain(kMCEmptyString);
-            x_value . type = kMCExecValueTypeStringRef;
-            return true;
-        }
-
-        MCAutoValueRef t_value;
-        MCExecTypeConvertAndReleaseAlways(ctxt, x_value . type, &x_value, kMCExecValueTypeValueRef, &(&t_value));
-        if (ctxt . HasError())
-            return false;
-
-        Exec_stat t_stat;
-        t_stat = t_object -> sendsetprop(ctxt, kMCEmptyName, p_prop_name, *t_value);
+        t_stat = t_object -> sendgetprop(ctxt, kMCEmptyName, p_prop_name, x_value . valueref_value);
         if (t_stat == ES_NORMAL)
         {
-            if (t_handle . IsValid())
-                t_object -> signallisteners(P_CUSTOM);
+            x_value . type = kMCExecValueTypeValueRef;
             return true;
         }
         if (t_stat != ES_NOT_HANDLED && t_stat != ES_PASS)
             return false;
-        if (!t_handle . IsValid())
-            return true;
 
-        // As the field's htmlText takes its value
-        MCExecValue t_copy;
-        t_copy . valueref_value = MCValueRetain(*t_value);
-        t_copy . type = kMCExecValueTypeValueRef;
-        MCAutoStringRef t_text;
-        MCExecTypeConvertAndReleaseAlways(ctxt, t_copy . type, &t_copy, kMCExecValueTypeStringRef, &(&t_text));
-        if (ctxt . HasError())
-            return false;
-
-        t_field -> SetMarkdownText(ctxt, t_target . part_id, *t_text);
-        if (ctxt . HasError())
-            return false;
-
-        t_field -> signallisteners(P_TEXT);
-        return true;
+        return MCChunkGetMarkdownTextOfField(ctxt, t_handle . IsValid() ? t_field : nil, t_target . part_id, x_value);
     }
 
-    // A chunk of the field, as MCChunk::getsetprop finds it for a text
-    // property (a set forces the chunk's delimiters, as it does there)
-    MCAutoStringRef t_text;
-    if (!p_is_get_operation)
-    {
-        MCExecTypeConvertAndReleaseAlways(ctxt, x_value . type, &x_value, kMCExecValueTypeStringRef, &(&t_text));
-        if (ctxt . HasError())
-            return false;
-    }
-
-    MCObjectChunkPtr t_chunk;
-    if (!evalobjectchunkof(ctxt, t_target, false, !p_is_get_operation, t_chunk))
-        return false;
-
-    int32_t t_start, t_finish;
-    t_start = 0;
-    t_finish = INT32_MAX;
-    MCExecResolveCharsOfField(ctxt, t_field, t_chunk . part_id, t_chunk . mark, t_start, t_finish);
-    MCValueRelease(t_chunk . mark . text);
-
-    if (p_is_get_operation)
-    {
-        MCAutoStringRef t_markdown;
-        t_field -> GetMarkdownTextOfCharChunk(ctxt, t_chunk . part_id, t_start, t_finish, &t_markdown);
-        if (ctxt . HasError())
-            return false;
-        x_value . stringref_value = *t_markdown != nil ? t_markdown . Take() : MCValueRetain(kMCEmptyString);
-        x_value . type = kMCExecValueTypeStringRef;
-        return true;
-    }
-
-    t_field -> SetMarkdownTextOfCharChunk(ctxt, t_chunk . part_id, t_start, t_finish, *t_text);
+    MCAutoValueRef t_value;
+    MCExecTypeConvertAndReleaseAlways(ctxt, x_value . type, &x_value, kMCExecValueTypeValueRef, &(&t_value));
     if (ctxt . HasError())
         return false;
 
-    t_field -> signallisteners(P_TEXT);
-    return true;
+    t_stat = t_object -> sendsetprop(ctxt, kMCEmptyName, p_prop_name, *t_value);
+    if (t_stat == ES_NORMAL)
+    {
+        if (t_handle . IsValid())
+            t_object -> signallisteners(P_CUSTOM);
+        return true;
+    }
+    if (t_stat != ES_NOT_HANDLED && t_stat != ES_PASS)
+        return false;
+    if (!t_handle . IsValid())
+        return true;
+
+    return MCChunkSetMarkdownTextOfField(ctxt, t_field, t_target . part_id, *t_value);
 }
 
 // OXT-Beyond: the formattedBaseline of a field or of a chunk of one: the y,

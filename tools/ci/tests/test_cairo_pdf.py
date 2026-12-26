@@ -48,9 +48,10 @@ cairo of main before OXT-Beyond's changes by
 
 (<thirdparty>: that thirdparty/ folder, from git archive). Where that
 cairo did not finish (it wrote past an array for a TrueType font whose
-glyphs are all used, and read past one for a Type 1 font), the entry is
-"fails", and the PDF is held to thirdparty/cairo.fixed instead, written
-from this cairo by
+glyphs are all used, read past one for a Type 1 font, and gave up with an
+error at a glyph that stands for no character), the entry is "fails", and
+the PDF is held to thirdparty/cairo.fixed instead, written from this cairo
+by
 
   python3 tools/ci/tests/test_cairo_pdf.py --pin-fixed
 
@@ -215,6 +216,12 @@ def make_pdf(program, font, text, image='-', seed='2', glyphs=None, timeout=120)
     return result.returncode, result.stdout, result.stderr.decode('utf-8', 'replace')
 
 
+def is_whole(status, pdf, stderr):
+    """Whether the document came out, and to its end: cairo's status, which the
+    program says last, is the one that revpdfprinter goes by."""
+    return status == 0 and pdf.startswith(b'%PDF') and 'status 0 ' in stderr
+
+
 def what_failed(stderr):
     lines = [line for line in stderr.split('\n') if line.startswith('SUMMARY: ')]
     return lines[0] if lines else stderr.strip().split('\n')[-1]
@@ -236,8 +243,8 @@ def pdf_digests(program, work):
     def one(job):
         name, path, seed = job
         odd = int(seed) & 1
-        status, pdf, _ = make_pdf(program, path, texts[odd], TINY_JPEG if odd else '-', seed)
-        return name, seed, hashlib.sha256(pdf).hexdigest() if status == 0 and pdf.startswith(b'%PDF') else 'fails'
+        made = make_pdf(program, path, texts[odd], TINY_JPEG if odd else '-', seed)
+        return name, seed, hashlib.sha256(made[1]).hexdigest() if is_whole(*made) else 'fails'
 
     digests = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as pool:
@@ -428,6 +435,20 @@ class Compiled(unittest.TestCase):
         # a font copied into the PDF is smaller there than its outlines
         self.assertTrue(len(self.assertClean(self.tables, TINY_CFF, text=0))
                         != len(self.assertClean(self.built, TINY_CFF, text=0)))
+
+    def test_a_glyph_that_stands_for_no_character(self):
+        # A font's list of characters ends with U+FFFF, no character, which it
+        # gives to its "missing" glyph. A glyph that comes without its text (or
+        # with a NUL) is looked up there, and that was the end of the whole PDF
+        for program in (self.built, self.tables):
+            made = make_pdf(program, ARIMO, self.texts[0], '-', '2', '0,36,0')
+            self.assertTrue(is_whole(*made), what_failed(made[2]))
+        text = os.path.join(self.work, 'nul.txt')
+        with open(text, 'wb') as f:
+            f.write(b'A bullet \xe2\x80\xa2\0 and a NUL\n')
+        for program in (self.built, self.tables):
+            made = make_pdf(program, ARIMO, text)
+            self.assertTrue(is_whole(*made), what_failed(made[2]))
 
     def test_a_jpeg_goes_into_the_pdf_as_it_is(self):
         with open(TINY_JPEG, 'rb') as f:

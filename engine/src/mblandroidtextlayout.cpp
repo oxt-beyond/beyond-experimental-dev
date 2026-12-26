@@ -188,7 +188,7 @@ static bool _layout_callback(void *p_context, const MCGFont &p_font, const MCGGl
 	return t_success && t_continue;
 }
 
-bool MCTextLayout(const unichar_t *p_chars, uint32_t p_char_count, MCFontStruct *p_font, MCTextLayoutCallback p_callback, void *p_context)
+bool MCTextLayout(const unichar_t *p_chars, uint32_t p_char_count, MCFontStruct *p_font, bool p_right_to_left, MCTextLayoutCallback p_callback, void *p_context)
 {
 	_layout_context_t t_context;
 	t_context.callback = p_callback;
