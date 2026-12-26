@@ -32,6 +32,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from unittest import mock
 
 CI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, CI)
@@ -253,6 +254,41 @@ class Running(unittest.TestCase):
     def test_a_package_that_is_not_there_is_said(self):
         with self.assertRaises(RuntimeError):
             dda.run_package(StandIn([('', 0)]), os.path.join(self.work, 'none.apk'), self.out)
+
+
+class TheCommands(unittest.TestCase):
+    """What "run" and "check" do with the runs of the packages. (How two are
+    compared, and how often the old one runs, is in test_drawing_diff.py.)"""
+
+    def main(self, command, *values, **packages):
+        """The status, the runs that were made as (package, folder), and what was
+        said. A run is the value that one case has in it."""
+        waiting = [({('case-001', 'lines'): value}, {}, [], {}) for value in values]
+        options = [x for name, package in packages.items() for x in ('--' + name, package)]
+        with mock.patch.object(dda, 'run_and_read', side_effect=waiting) as made, \
+                mock.patch.object(dda, 'adb_path', return_value='adb'), \
+                mock.patch.object(dda, 'log') as log, mock.patch.object(drawing_diff, 'log', log), \
+                mock.patch.object(drawing_diff, 'summary'):
+            status = dda.main([command, '--serial', 'emulator-5554', '--sdk', 'SDK', '--out', os.path.join('no', 'out')] + options)
+        self.assertEqual({os.path.dirname(c.args[2]) for c in made.call_args_list}, {os.path.abspath(os.path.join('no', 'out'))})
+        return (status, [(c.args[1], os.path.basename(c.args[2])) for c in made.call_args_list],
+                '\n'.join(str(c.args[0]) for c in log.call_args_list))
+
+    def test_run_counts_what_it_made(self):
+        status, made, said = self.main('run', '2', apk='debug.apk')
+        self.assertEqual((status, made), (drawing_diff.SAME, [('debug.apk', 'run')]))
+        self.assertIn('0 cases, 1 measurements, in ', said)
+
+    def test_check_runs_the_old_twice_and_the_new_once(self):
+        runs = [('old.apk', 'old'), ('old.apk', 'old-again'), ('new.apk', 'new')]
+        status, made, said = self.main('check', '2', '2', '2', old='old.apk', new='new.apk')
+        self.assertEqual((status, made), (drawing_diff.SAME, runs))
+        self.assertIn('The old Android engine, old.apk:', said)
+        self.assertIn('every pixel of the old Android engine and the new Android engine agree', said)
+        more = [('old.apk', 'old-%d' % (n + 1)) for n in range(2, drawing_diff.MOST_RUNS)]
+        status, made, said = self.main('check', '2', '2', '3', *['2'] * len(more), old='old.apk', new='new.apk')
+        self.assertEqual((status, made), (drawing_diff.DIFFERENT, runs + more))
+        self.assertIn('case-001: lines was 2 and is 3', said)
 
 
 class Files(unittest.TestCase):

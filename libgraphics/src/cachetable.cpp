@@ -78,7 +78,16 @@ static uindex_t MCGCacheTableLookup(MCGCacheTableRef self, void *p_key, uint32_t
 			__MCGCacheTableEntry *t_pair;
 			t_pair = &self -> pairs[t_probe];
 			
-			if (t_pair -> value == NULL || (t_pair -> hash == p_hash && t_pair -> key_length == p_key_length && MCMemoryEqual(p_key, t_pair -> key, p_key_length)))
+			// OXT-Beyond: it is the key that says whether a bucket is in use. This
+			// asked for the value, and that of a text which has no width (a mark
+			// above a Thai letter, say) is all zeros, as an empty bucket's is. So
+			// the next key that came upon such a bucket had its width put there,
+			// under the key of the text with none, which from then on was as wide
+			// as the other: a line broke, or ended, where it should not. Since the
+			// keys have addresses in them, that was so in some runs and not in
+			// others.
+			// tools/ci/tests/test_fontfile_check.py (TheMeasureCache) runs it.
+			if (t_pair -> key == NULL || (t_pair -> hash == p_hash && t_pair -> key_length == p_key_length && MCMemoryEqual(p_key, t_pair -> key, p_key_length)))
 				return t_probe;
 			
 			t_probe++;
@@ -283,9 +292,9 @@ void *MCGCacheTableGet(MCGCacheTableRef self, void *p_key, uint32_t p_key_length
 	}
 	else
 	{
-		if (self -> pairs[t_target_bucket] . value == NULL)
+		if (self -> pairs[t_target_bucket] . key == NULL)
 		{
-			//MCLog("MCGCacheTableGet: No value found for key. Value empty", NULL);
+			//MCLog("MCGCacheTableGet: No value found for key. Bucket empty", NULL);
 			return NULL;
 		}
 		else

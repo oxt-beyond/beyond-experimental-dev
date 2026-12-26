@@ -136,7 +136,7 @@ typedef std::vector<unichar_t> Characters;
 // Which of the fonts below have all characters of a text
 enum Fonts
 {
-	kEveryFont,		// but Verdana, that is
+	kEveryFont,		// but the last three, that is
 	kSomeFonts,
 	kNoFont,
 };
@@ -206,6 +206,14 @@ Characters text_characters(const Text& p_text)
 	return t_characters;
 }
 
+#if defined(_WINDOWS_DESKTOP)
+// A letter of Hebrew or Arabic, or a mark of one
+bool is_right_to_left(unichar_t p_character)
+{
+	return p_character >= 0x0590 && p_character < 0x0800;
+}
+#endif
+
 // What a layout gave
 struct Layout
 {
@@ -214,6 +222,8 @@ struct Layout
 	bool fits_once_sorted;
 	std::string spans;
 #if defined(_WINDOWS_DESKTOP)
+	// What is seen of it, from left to right
+	Characters seen;
 	// The font that was asked for, and whether another one had to help out
 	std::string font;
 	bool other_font;
@@ -244,6 +254,14 @@ bool collect_span(void *p_context, const MCTextLayoutSpan *p_span)
 		t_layout -> spans += " " + std::to_string(t_clusters[i]);
 
 #if defined(_WINDOWS_DESKTOP)
+	// The clusters go down where the letters go from right to left. Where there
+	// is only one, the letters say it
+	Characters t_seen(t_layout -> pieces . back());
+	if (!t_seen . empty() && (t_clusters . front() > t_clusters . back() ||
+		(t_clusters . front() == t_clusters . back() && is_right_to_left(t_seen[0]))))
+		std::reverse(t_seen . begin(), t_seen . end());
+	t_layout -> seen . insert(t_layout -> seen . end(), t_seen . begin(), t_seen . end());
+
 	LOGFONTA t_font;
 	if (GetObjectA((HFONT)p_span -> font, sizeof(t_font), &t_font))
 	{
@@ -376,6 +394,18 @@ private:
 	HGDIOBJ m_old_bitmap;
 };
 
+std::string describe(const Characters& p_characters)
+{
+	std::string t_text;
+	for(unichar_t t_character : p_characters)
+	{
+		char t_number[8];
+		snprintf(t_number, sizeof(t_number), " %X", (unsigned)t_character);
+		t_text += t_number;
+	}
+	return t_text;
+}
+
 std::string describe(const RECT& p_rect)
 {
 	char t_text[64];
@@ -405,14 +435,21 @@ std::string difference(const Picture& p_expected, const Picture& p_actual)
 
 TEST(textlayout, lays_out_what_windows_draws)
 {
-	// Fonts of every Windows. Verdana has no letters of Arabic, Hebrew, Hindi,
-	// Thai, Chinese or Korean: these come from the fonts that Windows takes then
-	const char *k_fonts[] = { "Segoe UI", "Arial", "Times New Roman", "Tahoma", "Microsoft Sans Serif", "Courier New", "Verdana" };
+	// Fonts of every Windows. The last three have no letters of Arabic, Hebrew,
+	// Hindi, Thai, Chinese or Korean: these come from the fonts that Windows
+	// takes then
+	const char *k_fonts[] = { "Segoe UI", "Arial", "Times New Roman", "Tahoma", "Microsoft Sans Serif", "Courier New", "Verdana", "Trebuchet MS", "Georgia" };
 
 	ASSERT_TRUE(MCTextLayoutInitialize());
 
+	// What is seen of each text in the first of the fonts
+	std::vector<std::string> t_seen_at_first;
+
 	for(const char *t_name : k_fonts)
 	{
+		bool t_has_every_script;
+		t_has_every_script = strcmp(t_name, "Verdana") != 0 && strcmp(t_name, "Trebuchet MS") != 0 && strcmp(t_name, "Georgia") != 0;
+
 		LOGFONTA t_info;
 		memset(&t_info, 0, sizeof(t_info));
 		t_info . lfHeight = -k_size;
@@ -474,7 +511,18 @@ TEST(textlayout, lays_out_what_windows_draws)
 			EXPECT_TRUE(t_layout . fits) << t_layout . spans;
 			EXPECT_TRUE(make_up_the_text(t_layout . pieces, t_shown)) << t_layout . spans;
 
-			if (t_text . fonts == kEveryFont && strcmp(t_name, "Verdana") != 0)
+			// A letter that comes from another font is in the same place among
+			// the others as if it did not. (Windows draws the pieces of a text
+			// in an order of its own then.)
+			if (t_seen_at_first . size() == i)
+				t_seen_at_first . push_back(describe(t_layout . seen));
+			EXPECT_EQ(describe(t_layout . seen), t_seen_at_first[i]) << t_layout . spans;
+			if (!t_right_to_left && std::none_of(t_shown . begin(), t_shown . end(), is_right_to_left))
+			{
+				EXPECT_EQ(describe(t_layout . seen), describe(t_shown)) << t_layout . spans;
+			}
+
+			if (t_text . fonts == kEveryFont && t_has_every_script)
 			{
 				EXPECT_FALSE(t_layout . other_font) << t_layout . spans;
 			}

@@ -417,6 +417,7 @@ struct MCMarkFill
 
 struct MCMarkLink
 {
+	// As UTF-8, or NULL if there was no memory for it.
 	char *text;
 	MCRectangle region;
 };

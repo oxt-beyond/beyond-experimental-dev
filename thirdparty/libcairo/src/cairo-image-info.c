@@ -67,13 +67,12 @@
 #define SOF14 0xce
 #define SOF15 0xcf
 
-/* begin revpdfprinter additions */
-#define APP0 0xe0
-/* end revpdfprinter additions */
+/* OXT-Beyond (from LiveCode): the segment that Adobe's programs write. */
+#define APP14 0xee
 
-/* OXT-Beyond: a segment's length is trusted only as far as the data
- * goes. One that says it runs past the end stops the reading at the end,
- * as it always did; the pointer no longer leaves the data to do so. */
+/* OXT-Beyond: a segment's length is believed only as far as the data goes.
+ * One that says that it is longer ends the reading, as it always has, but
+ * the pointer no longer leaves the data for that. */
 static const unsigned char *
 _jpeg_skip_segment (const unsigned char *p, const unsigned char *end)
 {
@@ -100,15 +99,13 @@ _jpeg_extract_info (cairo_image_info_t *info, const unsigned char *p)
 cairo_int_status_t
 _cairo_image_info_get_jpeg_info (cairo_image_info_t	*info,
 				 const unsigned char	*data,
-				 long			 length)
+				 unsigned long		 length)
 {
     const unsigned char *p = data;
 
-    /* OXT-Beyond: is_adobe was set only by a file with an Adobe segment
-     * and read for every file, so a CMYK JPEG without one was inverted
-     * or not as the stack's memory happened to say. Not Adobe is now
-     * the answer until a segment says otherwise, and a file with no
-     * frame in it has no components rather than whatever was there. */
+    /* OXT-Beyond: a JPEG with no frame in it has no size and no colours,
+     * where it had whatever was in the caller's memory, and it is not
+     * Adobe's until a segment says so. */
     memset (info, 0, sizeof (cairo_image_info_t));
 
     while (p + 1 < data + length) {
@@ -142,32 +139,22 @@ _cairo_image_info_get_jpeg_info (cairo_image_info_t	*info,
 	case SOF14:
 	case SOF15:
 	    /* Start of frame found. Extract the image parameters. */
-	    /* OXT-Beyond: the frame's fields end nine bytes on, not eight
-	     * (the number of components was read from the byte after the
-	     * data when a file was cut there). */
+	    /* OXT-Beyond: the last of them, the number of components, is the
+	     * ninth byte. The release asks for eight. */
 	    if (p + 9 > data + length)
 		return CAIRO_INT_STATUS_UNSUPPORTED;
 
 	    _jpeg_extract_info (info, p);
 	    return CAIRO_STATUS_SUCCESS;
-		
-	/* begin revpdfprinter additions */
-			
-	/* If the image is from adobe mark it as such as CMYK images
-	   need inverting in that case */
-	case APP0 + 14:
-		if (p + 12 > data + length)
-			return CAIRO_INT_STATUS_UNSUPPORTED;
-		
-		if (strncmp(p + 3, "Adobe", 5) == 0)
-			info -> is_adobe = 1;
-		else
-			info -> is_adobe = 0;
-		
-		p = _jpeg_skip_segment(p, data + length);
-		break;
-			
-	/* end revpdfprinter additions */
+
+	case APP14:
+	    /* OXT-Beyond (from LiveCode): see is_adobe. */
+	    if (p + 12 > data + length)
+		return CAIRO_INT_STATUS_UNSUPPORTED;
+
+	    info->is_adobe = memcmp (p + 3, "Adobe", 5) == 0;
+	    p = _jpeg_skip_segment (p, data + length);
+	    break;
 
 	default:
 	    if (*p >= RST_begin && *p <= RST_end) {
@@ -175,8 +162,6 @@ _cairo_image_info_get_jpeg_info (cairo_image_info_t	*info,
 		break;
 	    }
 
-	    /* OXT-Beyond: a segment's length is the two bytes after its
-	     * marker, so three bytes must be there (cairo 1.18 has this). */
 	    if (p + 3 > data + length)
 		return CAIRO_INT_STATUS_UNSUPPORTED;
 
@@ -202,9 +187,15 @@ static const unsigned char _jpx_signature[] = {
 };
 
 static const unsigned char *
-_jpx_next_box (const unsigned char *p)
+_jpx_next_box (const unsigned char *p, const unsigned char *end)
 {
-    return p + get_unaligned_be32 (p);
+    if (p + 4 < end) {
+	uint32_t length = get_unaligned_be32 (p);
+	if (p + length < end)
+	    return p + length;
+    }
+
+    return end;
 }
 
 static const unsigned char *
@@ -233,19 +224,25 @@ _jpx_find_box (const unsigned char *p, const unsigned char *end, uint32_t type)
     while (p < end) {
 	if (_jpx_match_box (p, end, type))
 	    return p;
-	p = _jpx_next_box (p);
+	p = _jpx_next_box (p, end);
     }
 
     return NULL;
 }
 
-static void
-_jpx_extract_info (const unsigned char *p, cairo_image_info_t *info)
+static cairo_int_status_t
+_jpx_extract_info (const unsigned char *p, cairo_image_info_t *info, const unsigned char *end)
 {
+    if (p + 11 >= end) {
+	return CAIRO_INT_STATUS_UNSUPPORTED;
+    }
+
     info->height = get_unaligned_be32 (p);
     info->width = get_unaligned_be32 (p + 4);
     info->num_components = (p[8] << 8) + p[9];
     info->bits_per_component = p[10];
+
+    return CAIRO_STATUS_SUCCESS;
 }
 
 cairo_int_status_t
@@ -267,7 +264,7 @@ _cairo_image_info_get_jpx_info (cairo_image_info_t	*info,
     if (! _jpx_match_box (p, end, JPX_FILETYPE))
 	return CAIRO_INT_STATUS_UNSUPPORTED;
 
-    p = _jpx_next_box (p);
+    p = _jpx_next_box (p, end);
 
     /* Locate the JP2 header box. */
     p = _jpx_find_box (p, end, JPX_JP2_HEADER);
@@ -282,9 +279,7 @@ _cairo_image_info_get_jpx_info (cairo_image_info_t	*info,
 
     /* Get the image info */
     p = _jpx_get_box_contents (p);
-    _jpx_extract_info (p, info);
-
-    return CAIRO_STATUS_SUCCESS;
+    return _jpx_extract_info (p, info, end);
 }
 
 /* PNG (image/png)
@@ -388,6 +383,8 @@ _jbig2_get_next_segment (const unsigned char  *p,
 
     num_segs = p[0] >> 5;
     if (num_segs == 7) {
+	if (p + 4 >= end)
+	    return NULL;
 	num_segs = get_unaligned_be32 (p) & 0x1fffffff;
 	ref_seg_bytes = 4 + ((num_segs + 1)/8);
     } else {

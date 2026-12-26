@@ -901,11 +901,11 @@ void MCMacOSXPrinter::GetProperties(bool p_include_output)
 	}
 	
     MCAutoStringRef t_document_name_str;
-    // SN-2014-11-25: [[ Bug 14006 ]] GetJobName might return nil, when no script has set one
-    if (GetJobName() != nil)
-        t_document_name_str = GetJobName();
-    else
+    // SN-2014-11-25: [[ Bug 14006 ]] GetJobName might return NULL, in which case we get an empty string, not an error
+    if (GetJobName() == nil || MCStringIsEmpty(GetJobName()))
         t_document_name_str = MCdefaultstackptr -> gettitletext();
+    else
+        t_document_name_str = GetJobName();
 	
 	CFStringRef t_cf_document;
 	if (MCStringConvertToCFStringRef(*t_document_name_str, t_cf_document))

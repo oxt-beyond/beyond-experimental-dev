@@ -41,7 +41,9 @@
 #if CAIRO_HAS_FONT_SUBSET
 
 /* Magic constants for the type1 eexec encryption */
-#define CAIRO_TYPE1_ENCRYPT_C1		((unsigned short) 52845)
+/* OXT-Beyond: C1 is unsigned, where the release has an unsigned short: what is
+ * multiplied by it was an int then, and the product is more than an int holds. */
+#define CAIRO_TYPE1_ENCRYPT_C1		52845u
 #define CAIRO_TYPE1_ENCRYPT_C2		((unsigned short) 22719)
 #define CAIRO_TYPE1_PRIVATE_DICT_KEY	((unsigned short) 55665)
 #define CAIRO_TYPE1_CHARSTRING_KEY	((unsigned short) 4330)

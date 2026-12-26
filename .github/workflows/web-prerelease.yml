@@ -26,8 +26,8 @@
 # release of the desktop programs.
 #
 # What it publishes, unchanged, from the packages that build-linux.yml made
-# and tested for the commit main points at (its push to main, or a run by
-# hand on main):
+# and tested for the commit main points at (the night's run, or one by hand
+# on main: a merge starts none):
 #
 #   OXT-Beyond-<ver>-web-player.zip                the Stack Player
 #   OXT-Beyond-<ver>-linux-x86_64-binaries.tar.xz  the engine, for reading
@@ -100,7 +100,7 @@ jobs:
           echo "build-linux.yml on main for $GITHUB_SHA:"
           echo "${runs:-none}"
           id=$(awk '$2 == "completed" && $3 == "success" { print $1; exit }' <<< "$runs")
-          [ -n "$id" ] || fail "no passed run of build-linux.yml on main for $GITHUB_SHA: wait for it, or run it by hand on main, and start this again"
+          [ -n "$id" ] || fail "no passed run of build-linux.yml on main for $GITHUB_SHA (main is built every night, not after every merge): run it by hand on main (Actions > Build (Linux) > Run workflow), or wait for a run that has not finished, and start this again"
           echo "run=$id" >> "$GITHUB_OUTPUT"
 
       - name: Download that build's packages

@@ -35,16 +35,9 @@
 				'src/revpdfprinter.h',
 				'src/revpdfprinter.cpp',
 				'src/revpdfprinter_lnx.cpp',
-				'src/revpdfprinter_osx.cpp',
 				'src/revpdfprinter_w32.cpp',
 				'src/revpdfprinter_coretext.mm',
 				'src/revpdfprinter_android.cpp',
-			],
-			
-			# Even on OSX, we don't use the non-coretext method any more
-			'sources!':
-			[
-				'src/revpdfprinter_osx.cpp',
 			],
 			
 			'conditions':

@@ -50,8 +50,8 @@ and uninstalls the app. The device's log is not used: it can drop lines,
 and a picture is not a line.
 
 check runs the old package twice and the new package once, and compares,
-as drawing_diff.py's "check" does: the old engine's two runs must agree
-first (status 2 when they do not), then old against new.
+as drawing_diff.py's "check" does, which says when the old package runs
+more often than that.
 
 Only the engine a stack asks for with "android,engine" "beyond" is
 compared. The other, LiveCode 9.6.3's, is carried as it was built and no
@@ -326,22 +326,12 @@ def main(argv=None):
         device = Device(adb_path(os.path.abspath(args.sdk)), args.serial)
         out = os.path.abspath(args.out)
         if args.command == 'run':
-            metrics, pictures, _ = run_and_read(device, args.apk, os.path.join(out, 'run'), args.timeout)
+            metrics, pictures = run_and_read(device, args.apk, os.path.join(out, 'run'), args.timeout)[:2]
             log('%d cases, %d measurements, in %s' % (len(pictures), len(metrics), os.path.join(out, 'run')))
             return SAME
-        log('The old Android engine, %s:' % args.old)
-        old = run_and_read(device, args.old, os.path.join(out, 'old'), args.timeout)
-        log('The old Android engine again, to see that it draws the same way twice:')
-        again = run_and_read(device, args.old, os.path.join(out, 'old-again'), args.timeout)
-        unstable = drawing_diff.compare_runs(old, again, os.path.join(out, 'unstable'))
-        if unstable:
-            return drawing_diff.unsteady(unstable, 'The old Android engine')
-        log('The new Android engine, %s:' % args.new)
-        new = run_and_read(device, args.new, os.path.join(out, 'new'), args.timeout)
-        report = os.path.join(out, 'report')
-        return drawing_diff.finish(drawing_diff.compare_runs(old, new, report), report,
-                                   'the old Android engine', 'the new Android engine',
-                                   title='Drawing diff (Android)')
+        return drawing_diff.check_engines(
+            lambda apk, folder: run_and_read(device, apk, folder, args.timeout), args.old, args.new, out,
+            'the old Android engine', 'the new Android engine', 'Drawing diff (Android)')
     except (NotARun, RuntimeError) as e:
         log('The drawing diff could not be made: %s' % e)
         if os.environ.get('GITHUB_ACTIONS') == 'true':

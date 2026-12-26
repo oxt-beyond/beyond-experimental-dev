@@ -34,7 +34,9 @@
 # own by one of these tests (tools/ci/tests/test_async_core.py, with
 # tools/ci/async_core_check.py), and unixthread.h, with which it starts them.
 # Its Windows and macOS halves are checked here, with the sanitizers on
-# macOS, before any build has them.
+# macOS, before any build has them. So is coretextlayout.mm, which lays out
+# the text of a PDF that is printed on macOS (tests/test_text_layout.py), and
+# textlayout.h, which it includes.
 name: CI checks (Windows, macOS)
 
 on:
@@ -47,6 +49,8 @@ on:
       - '.github/actions/**'
       - 'engine/src/async-core.*'
       - 'engine/src/unixthread.h'
+      - 'engine/src/coretextlayout.mm'
+      - 'engine/src/textlayout.h'
   pull_request:
     branches: [ main ]
     paths: *script-paths

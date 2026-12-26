@@ -98,16 +98,33 @@
 name: Build (macOS)
 
 on:
-  # No tags here: release.yml builds them (see the header). No pushes to
-  # main either, since December 2026: mac-nightly.yml starts this workflow
-  # on main every night (workflow_dispatch) when main has changed since
-  # its last macOS build in a file this build uses (one that paths-ignore
-  # below does not list), tag-release.yml starts it for the commit it tags
-  # when that has none, and anyone may start it by hand. GitHub runs five
-  # macOS jobs of the account at a time, and a build of each merge tested
-  # again what the pull request's own build had passed while pull requests
-  # waited hours for a Mac (tools/ci/mac_nightly.py).
+  # No tags here: release.yml builds them (see the header).
   #
+  # MAIN (December 2026). A merge starts no build: it built and tested
+  # again what the pull request's own build had passed, while pull requests
+  # waited hours for a Mac. Main's newest commit is built once a night
+  # instead, started by nightly.yml's cutoff (tools/ci/nightly.py) when
+  # main has changed a file this build uses since its last build there (one
+  # that paths-ignore below does not list); tag-release.yml builds the
+  # commit it tags when that has none, and anyone may start one by hand on
+  # main.
+  #
+  # The one push that still builds at once (since 2026-12-25) changes what
+  # the libraries and the downloads in the Actions cache are made from. A
+  # pull request's run is given main's cache entries and its own, never
+  # another pull request's, so until main's build has made the new ones
+  # each pull request would build the libraries again, 20 minutes on an
+  # Intel Mac. tools/ci/tests/test_build_paths.py holds this list to the
+  # cache keys.
+  push:
+    branches: [ main ]
+    paths:
+      - 'prebuilt/**'
+      - 'thirdparty/**'
+      - 'gyp/**'
+      - 'config/*.gypi'
+      - 'tools/oxt/external-assets.json'
+      - 'tools/oxt/xtalk-extensions.json'
   # DRAFT PULL REQUESTS (2026-11-06). A draft runs none of this workflow's
   # jobs but the first, `gate`, which asks GitHub whether the pull request
   # is a draft now; every other job needs it and its `if:` ends in
@@ -116,8 +133,8 @@ on:
   # draft is work in progress whose commits land minutes apart, and each
   # one used to start this full build only for the next to cancel it (26
   # of 52 builds on 2026-11-06 00:38-02:15 UTC). CI checks still run on
-  # every draft commit. A dispatch and a call from release.yml have no
-  # pull request, so the gate says build there without asking.
+  # every draft commit. A push, a dispatch and a call from release.yml
+  # have no pull request, so the gate says build there without asking.
   # tools/ci/tests/test_draft_builds.py holds every job to it.
   pull_request:
     branches: [ main ]
@@ -271,9 +288,9 @@ concurrency:
   # main with no finished build for an hour or more. Now the running main
   # build finishes, and GitHub keeps only the NEWEST waiting one behind it
   # (a third push replaces the second while it waits), so a burst still
-  # costs at most two builds. Tag builds always run to completion. (Since
-  # December 2026 a push to main starts no macOS build: mac-nightly.yml
-  # and tag-release.yml start them, by hand, and the same holds for those.)
+  # costs at most two builds. Tag builds always run to completion. (Few
+  # pushes to main build now, see "MAIN" above; the night's run is one by
+  # hand, and the same holds for it.)
   # tools/ci/tests/test_build_paths.py holds it.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
 
@@ -291,10 +308,10 @@ jobs:
     # only; otherwise, and for every fork, GitHub's ubuntu-24.04
     # (BUILDING.md, "Continuous integration"; test_pc_runners.py holds it)
     runs-on: ${{ (vars.PC_RUNNERS_LINUX == 'on' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","Linux","X64","seth-pc"]')) || 'ubuntu-24.04' }}
-    timeout-minutes: 5
+    timeout-minutes: 10
     continue-on-error: true
     outputs:
-      build: ${{ steps.ask.outputs.build }}
+      build: ${{ steps.kept.outputs.build || steps.ask.outputs.build }}
     steps:
       - name: Ask whether the pull request is a draft now
         id: ask
@@ -321,7 +338,7 @@ jobs:
                 echo "::notice::Pull request #$PR_NUMBER is a draft: this run builds nothing. Marking it ready for review starts the builds."
                 ;;
               false)
-                echo "Pull request #$PR_NUMBER is ready for review: this run builds."
+                echo "Pull request #$PR_NUMBER is ready for review."
                 ;;
               *)
                 echo "::warning::GitHub did not say whether pull request #$PR_NUMBER is a draft, so this run builds."
@@ -331,6 +348,40 @@ jobs:
             echo "No pull request ($EVENT_NAME): this run builds."
           fi
           echo "build=$build" >> "$GITHUB_OUTPUT"
+      # The last round's result is kept when the change is the same (see
+      # "KEPT RESULTS" in build-windows.yml)
+      - name: Get the script that compares it with the last round
+        id: script
+        if: ${{ github.event_name == 'pull_request' && steps.ask.outputs.build != 'false' && github.run_attempt == 1 }}
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          path: kept-result
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/workflows/
+            /tools/ci/kept_result.py
+            /tools/ci/workflow_paths.py
+      - name: Ask whether the last round tested the same change
+        id: kept
+        if: ${{ steps.script.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 4
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WORKFLOW: ${{ github.workflow_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          MERGE: ${{ github.sha }}
+          RUN: ${{ github.run_id }}
+        run: |
+          python3 kept-result/tools/ci/kept_result.py --repo "$REPO" --workflow "$WORKFLOW" \
+            --head-repo "$HEAD_REPO" --branch "$BRANCH" --merge "$MERGE" --run "$RUN" \
+            --output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
 
   # Whether a pull request changes the IDE or how macOS draws it
   # (December 2026). The test jobs' IDE screenshots, light and dark, are

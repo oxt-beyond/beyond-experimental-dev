@@ -67,8 +67,8 @@ Code its authors knew to be wrong or incomplete. 64 notes, by part of the reposi
 ### FIXME: libfoundation (10)
 
 - [libfoundation/include/system-commandline.h:81](libfoundation/include/system-commandline.h#L81) `FIXME support for getting the command filename isn't implemented`
-- [libfoundation/src/foundation-handler.cpp:656](libfoundation/src/foundation-handler.cpp#L656) `FIXME Should include information about arguments and return`
-- [libfoundation/src/foundation-private.h:726](libfoundation/src/foundation-private.h#L726) `define __MCAssertIsLocale(x)   MCAssert(nil != (x)) /* FIXME`
+- [libfoundation/src/foundation-handler.cpp:684](libfoundation/src/foundation-handler.cpp#L684) `FIXME Should include information about arguments and return`
+- [libfoundation/src/foundation-private.h:728](libfoundation/src/foundation-private.h#L728) `define __MCAssertIsLocale(x)   MCAssert(nil != (x)) /* FIXME`
 - [libfoundation/src/system-commandline.cpp:284](libfoundation/src/system-commandline.cpp#L284) `return false; /* FIXME proper error`
 - [libfoundation/src/system-file-w32.cpp:290](libfoundation/src/system-file-w32.cpp#L290) `FIXME Remaining weaknesses:`
 - [libfoundation/src/system-file-w32.cpp:488](libfoundation/src/system-file-w32.cpp#L488) `FIXME[2017-04-20] there should be a "basename" function`
@@ -200,7 +200,7 @@ Workarounds their authors were not happy with. 30 notes, by part of the reposito
 ### HACK: tests (2)
 
 - [tests/_testrunner.lcb:211](tests/_testrunner.lcb#L211) `FIXME HACK HACK HACK`
-- [tests/lcb/vm/native-callback.lcb:81](tests/lcb/vm/native-callback.lcb#L81) `handler values. We 'hack' this at the moment by massaging the types of`
+- [tests/lcb/vm/native-callback.lcb:156](tests/lcb/vm/native-callback.lcb#L156) `handler values. We 'hack' this at the moment by massaging the types of`
 
 <a id="hack-extensions"></a>
 
@@ -243,7 +243,7 @@ Work left for later. 412 notes, by part of the repository:
 - [engine/src/clipboard.cpp:50](engine/src/clipboard.cpp#L50) `TODO: atomic operations`
 - [engine/src/clipboard.cpp:65](engine/src/clipboard.cpp#L65) `TODO: atomic operations`
 - [engine/src/customprinter.cpp:366](engine/src/customprinter.cpp#L366) `TODO - fix half pixels lost when insetting by odd integers`
-- [engine/src/customprinter.cpp:595](engine/src/customprinter.cpp#L595) `TODO: Make the rasterization scale depend in some way on current scaling,`
+- [engine/src/customprinter.cpp:596](engine/src/customprinter.cpp#L596) `TODO: Make the rasterization scale depend in some way on current scaling,`
 - [engine/src/desktop-dc.cpp:146](engine/src/desktop-dc.cpp#L146) `COCOA-TODO: Is this still needed?`
 - [engine/src/desktop-dc.cpp:271](engine/src/desktop-dc.cpp#L271) `COCOA-TODO: This is Mac specific`
 - [engine/src/desktop-dc.cpp:275](engine/src/desktop-dc.cpp#L275) `COCOA-TODO: These values should be queryable (once we figure out what`
@@ -506,7 +506,7 @@ Work left for later. 412 notes, by part of the repository:
 - [libfoundation/src/foundation-pickle.cpp:294](libfoundation/src/foundation-pickle.cpp#L294) `r_value = MCValueRetain(kMCMinusOne); // TODO - this needs to be real minus one`
 - [libfoundation/src/foundation-pickle.cpp:626](libfoundation/src/foundation-pickle.cpp#L626) `TODO: Write out record typeinfo.`
 - [libfoundation/src/foundation-pickle.cpp:642](libfoundation/src/foundation-pickle.cpp#L642) `TODO: Write out error typeinfo.`
-- [libfoundation/src/foundation-private.h:743](libfoundation/src/foundation-private.h#L743) `TODO[C++11] Obsolete this macro by using std::reverse from`
+- [libfoundation/src/foundation-private.h:745](libfoundation/src/foundation-private.h#L745) `TODO[C++11] Obsolete this macro by using std::reverse from`
 - [libfoundation/src/foundation-string.cpp:1553](libfoundation/src/foundation-string.cpp#L1553) `TODO[2017-03-29] This could be optimised by _not_ copying the`
 - [libfoundation/src/foundation-string.cpp:3795](libfoundation/src/foundation-string.cpp#L3795) `TODO: Implement properly, based on properties of the needle string.`
 - [libfoundation/src/foundation-string.cpp:6249](libfoundation/src/foundation-string.cpp#L6249) `TODO: Shrink the buffer if its too big.`

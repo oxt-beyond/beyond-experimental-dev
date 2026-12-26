@@ -258,3 +258,25 @@ class Serial(unittest.TestCase):
             self.assertTrue(named, 'no script test is ' + entry)
             for ident in named:
                 self.assertTrue(ident.startswith(run_engine_tests.SERIAL_FILES), ident)
+
+    def test_the_legacy_tests_that_act_on_the_desktop_do_too(self):
+        """The legacy clipboard tests cut, copy and paste through the one
+        system clipboard. Beside each other, one replaced what another had
+        put there before it pasted: pasteboard/ExecCutObject failed twice on
+        win-x86, and ExecCutText and ExecPaste once each, in one run."""
+        root = os.path.join(REPO, 'engine', 'exec-tests')
+        names = []
+        for folder, dirs, files in os.walk(root):
+            for n in files:
+                if n.endswith('.test'):
+                    path = os.path.relpath(os.path.join(folder, n), root)
+                    names.append(path.replace('\\', '/')[:-len('.test')])
+        self.assertIn('pasteboard/ExecCutObject', names)
+        entries = [x for x in run_engine_tests.INTRUSIVE if x.startswith('^exec: ')]
+        self.assertTrue(entries)
+        for entry in entries:
+            # named as the runner names them: "exec: <path>: <handler>"
+            named = [n for n in names if re.search(entry, 'exec: %s: TestBlock1' % n)]
+            self.assertTrue(named, 'no legacy test is ' + entry)
+            for name in named:
+                self.assertTrue(name.startswith(run_engine_tests.SERIAL_FILES), name)

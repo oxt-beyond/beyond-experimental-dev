@@ -102,10 +102,10 @@ void MCPrinter::Finalize(void)
 {
 	DoFinalize();
 
-	// OXT-Beyond: the four strings are C strings that MCStringConvertTo...
+	// OXT-Beyond: these strings are C strings that MCStringConvertTo...
 	//   made with malloc, so they are freed with MCMemoryDeallocate (free),
 	//   and the page ranges are an array that new[] made, so delete[]. (All
-	//   five were freed with delete.)
+	//   were freed with delete.)
 	MCMemoryDeallocate(m_device_output_location);
 	m_device_output_location = NULL;
 	
@@ -329,8 +329,8 @@ void MCPrinter::SetJobCollate(bool p_collate)
 
 void MCPrinter::SetJobName(MCStringRef p_name)
 {
-	// OXT-Beyond: with every character. (It was kept as native text, where
-	//   those of other languages are question marks.)
+	// OXT-Beyond: kept as the string that it is. (It was kept as native text,
+	//   so that a title in another alphabet became question marks.)
 	MCValueAssign(m_job_name, p_name);
 }
 
@@ -424,10 +424,10 @@ void MCPrinter::Open(bool p_cancelled)
 			if (m_loop_status == STATUS_READY)
 			{
 				MCAutoStringRef t_job_name;
-				if (m_job_name == nil)
+				if (GetJobName() == nil || MCStringIsEmpty(GetJobName()))
 					t_job_name = MCdefaultstackptr -> gettitletext();
 				else
-					t_job_name = m_job_name;
+					t_job_name = GetJobName();
 
 				SetStatusFromResult(DoBeginPrint(*t_job_name, m_device));
 			}
@@ -768,8 +768,8 @@ void MCPrinter::DoMakeAnchor(MCStringRef p_name, int2 x, int2 y)
 {
 	if (m_loop_nesting > 0 && m_loop_status == STATUS_READY && (m_job_range_count <= 0 || MCU_disjointrangecontains(m_job_ranges, m_job_range_count, m_loop_page)))
     {
-        MCAutoMallocPointer<char> t_name;
-        /* UNCHECKED */ MCStringConvertToCString(p_name, &t_name);
+        MCAutoStringRefAsUTF8String t_name;
+        /* UNCHECKED */ t_name . Lock(p_name);
 		SetStatusFromResult(m_device -> Anchor(*t_name, x, y));
     }
 }
@@ -783,8 +783,8 @@ void MCPrinter::DoMakeLink(MCStringRef p_dest, const MCRectangle& p_area, MCPrin
 		t_print_area . top = p_area . y;
 		t_print_area . right = p_area . x + p_area . width;
 		t_print_area . bottom = p_area . y + p_area . height;
-        MCAutoMallocPointer<char> t_dest;
-        /* UNCHECKED */ MCStringConvertToCString(p_dest, &t_dest);
+        MCAutoStringRefAsUTF8String t_dest;
+        /* UNCHECKED */ t_dest . Lock(p_dest);
 		SetStatusFromResult(m_device -> Link(*t_dest, t_print_area, p_type));
 	}
 }
@@ -793,8 +793,8 @@ void MCPrinter::DoMakeBookmark(MCStringRef p_title, int2 x, int2 y, uint32_t lev
 {
 	if (m_loop_nesting > 0 && m_loop_status == STATUS_READY && (m_job_range_count <= 0 || MCU_disjointrangecontains(m_job_ranges, m_job_range_count, m_loop_page)))
 	{
-        MCAutoMallocPointer<char> t_title;
-        /* UNCHECKED */ MCStringConvertToCString(p_title, &t_title);
+        MCAutoStringRefAsUTF8String t_title;
+        /* UNCHECKED */ t_title . Lock(p_title);
 		SetStatusFromResult(m_device -> Bookmark(*t_title, x, y, level, closed));
 	}
 }

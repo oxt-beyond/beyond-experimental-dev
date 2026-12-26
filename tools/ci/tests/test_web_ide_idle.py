@@ -298,7 +298,7 @@ class IdleTour(unittest.TestCase):
     def test_the_workflow_runs_it(self):
         workflow = read(WORKFLOW)
         self.assertIn('--tour tools/ci/web-ide-idle.livecodescript', workflow)
-        self.assertEqual(workflow.count('      - tools/ci/web-ide-idle.livecodescript\n'), 2)
+        self.assertEqual(workflow.count('      - tools/ci/web-ide-idle.livecodescript\n'), 1)
 
 
 if __name__ == '__main__':

@@ -14,19 +14,19 @@
 # You should have received a copy of the GNU General Public License
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
-# main's macOS build, once a night (December 2026). A push to main starts
-# no macOS build: GitHub runs five macOS jobs of the account at a time, and
+# main's macOS build, once a night (December 2026). A merge to main starts
+# no macOS build (build-macos.yml, "MAIN", names the few files that do):
 # main's macOS builds, one merge after another, built and tested again what
 # each pull request's build had passed, while pull requests waited hours
 # for a Mac. Every night tools/ci/mac_nightly.py starts build-macos.yml on
 # main (a run by hand, workflow_dispatch) when main has changed since its
 # last macOS build in a file that build uses. Since the nightly build
-# (December 2026) the night's start is nightly.yml's cutoff job, which runs
+# (December 2026) the night's start is nightly.yml's cutoff job, which makes
 # the same decision for all three builds; this workflow no longer has a
-# schedule of its own, so that the two never start the macOS build twice. Pull requests still build
-# and test on macOS, and a release does not wait for a night:
-# tag-release.yml starts the macOS build of the commit it tags when it has
-# none.
+# schedule of its own, so that the two never start the macOS build twice.
+# Pull requests still build and test on macOS, and a release does not wait
+# for a night: tag-release.yml starts the macOS build of the commit it tags
+# when it has none.
 #
 #   - by hand (Run workflow, on main); every night it is nightly.yml that
 #     starts the build;
@@ -48,6 +48,7 @@ on:
       - .github/workflows/mac-nightly.yml
       - tools/ci/mac_nightly.py
       - tools/ci/android_runs.py
+      - tools/ci/workflow_paths.py
 
 permissions:
   contents: read

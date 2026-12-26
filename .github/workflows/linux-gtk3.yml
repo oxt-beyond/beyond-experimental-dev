@@ -119,7 +119,10 @@ defaults:
 
 jobs:
   # A draft pull request builds nothing (see build-linux.yml, whose job this
-  # is; tools/ci/tests/test_draft_builds.py holds every job to it)
+  # is; tools/ci/tests/test_draft_builds.py holds every job to it). Build
+  # (Linux) also keeps a round's result when the next push leaves the pull
+  # request's change to its files as it was. This job does not: the paths
+  # above are the files that start this build, and it uses many more.
   gate:
     name: Draft check
     # Seth's Linux PC takes this short job while the repository variable

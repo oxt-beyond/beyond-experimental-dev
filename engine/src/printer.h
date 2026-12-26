@@ -106,6 +106,8 @@ public:
 	//
 	virtual MCPrinterResult End(MCContext *p_context) = 0;
 
+	// The texts that the three methods below take are UTF-8.
+
 	// Make a an anchor with the given name on the page. The location coords
 	// are in points. If the device does not support anchors, this should be
 	// a no-op.
@@ -279,8 +281,8 @@ public:
 	void SetJobCollate(bool p_collate);
 	bool GetJobCollate(void) const;
 	
-	// (nil as long as a script has set none)
-	void SetJobName(MCStringRef p_name);
+	void SetJobName(MCStringRef(p_name));
+	// The title that was set for the job, or nil if none was.
 	MCStringRef GetJobName(void) const;
 	
 	void SetJobDuplex(MCPrinterDuplexMode p_mode);

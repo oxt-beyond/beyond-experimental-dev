@@ -16,42 +16,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  old:
-    name: Print check with 0.2.10
-    runs-on: windows-2022
-    timeout-minutes: 20
-    defaults:
-      run:
-        shell: pwsh
-    steps:
-      - name: Check out
-        uses: actions/checkout@v7
-        with:
-          sparse-checkout: |
-            tools/ci
-          persist-credentials: false
-
-      - name: The engine of 0.2.10
-        run: |
-          $f = "$env:RUNNER_TEMP\binaries.zip"
-          curl.exe -sSL --retry 5 -o $f https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/v0.2.10/OXT-Beyond-0.2.10-win-x86_64-binaries.zip
-          7z e -y "-o$env:RUNNER_TEMP\old" $f -r standalone-community.exe revpdfprinter.dll | Select-Object -Last 3
-          Get-ChildItem "$env:RUNNER_TEMP\old"
-
-      - name: Print and print dialogs
-        timeout-minutes: 10
-        run: python tools/ci/look/print_check_old.py --old --second-printer --engine "$env:RUNNER_TEMP\old\standalone-community.exe" --out "$env:RUNNER_TEMP\out"
-
-      - name: Pictures
-        if: ${{ !cancelled() }}
-        timeout-minutes: 5
-        run: python tools/ci/look/pictures.py "$env:RUNNER_TEMP\old\standalone-community.exe" "$env:RUNNER_TEMP\pictures\before"
-
-      - name: Printers that have colours and collating to turn off
-        if: ${{ !cancelled() }}
-        timeout-minutes: 8
-        run: ./tools/ci/look/drivers.ps1 -Engine "$env:RUNNER_TEMP\old\standalone-community.exe" -Out "$env:RUNNER_TEMP\drivers"
-
   new:
     name: Build and check
     runs-on: windows-2022
@@ -151,36 +115,47 @@ jobs:
       - name: Print and print dialogs
         if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         timeout-minutes: 10
-        run: python tools/ci/look/print_check_old.py --second-printer --engine win-x86_64-bin\standalone-community.exe --out "$env:RUNNER_TEMP\print-check"
+        run: python tools/ci/windows_print_check.py --engine win-x86_64-bin\standalone-community.exe --more-printers --out "$env:RUNNER_TEMP\print-check"
 
       - name: The engine of 0.2.10
+        id: old
         if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         run: |
           $f = "$env:RUNNER_TEMP\binaries.zip"
           curl.exe -sSL --retry 5 -o $f https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/v0.2.10/OXT-Beyond-0.2.10-win-x86_64-binaries.zip
           7z e -y "-o$env:RUNNER_TEMP\old" $f -r standalone-community.exe revpdfprinter.dll | Select-Object -Last 3
           Get-ChildItem "$env:RUNNER_TEMP\old"
+          "release=$env:RUNNER_TEMP\old\standalone-community.exe" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Drawing diff with 0.2.10
-        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.old.outputs.release != '' }}
         timeout-minutes: 20
         run: |
-          python tools/ci/drawing_diff.py check --old "$env:RUNNER_TEMP\old\standalone-community.exe" --new win-x86_64-bin\standalone-community.exe --changed tools/ci/drawing-changed-windows.txt --printer "Microsoft Print to PDF" --out "$env:RUNNER_TEMP\drawing-diff"
+          python tools/ci/drawing_diff.py check --old "$env:RUNNER_TEMP\old\standalone-community.exe" --new win-x86_64-bin\standalone-community.exe --changed tools/ci/drawing-changed-windows.txt --out "$env:RUNNER_TEMP\drawing-diff"
           $status = $LASTEXITCODE
           # (the pictures that differ, to be looked at: artifacts can't be)
           Get-ChildItem "$env:RUNNER_TEMP\drawing-diff\report" -Filter *.png -ErrorAction SilentlyContinue | Where-Object Length -lt 60000 | Select-Object -First 60 | ForEach-Object {
             "PICTURE $($_.Name) $([Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)))" }
           exit $status
 
-      - name: Pictures
-        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
-        timeout-minutes: 5
-        run: python tools/ci/look/pictures.py win-x86_64-bin\standalone-community.exe "$env:RUNNER_TEMP\pictures\after"
+      - name: Printed cards, 0.2.10 and this build
+        if: ${{ !cancelled() && steps.old.outputs.release != '' }}
+        timeout-minutes: 15
+        env:
+          RELEASE: ${{ steps.old.outputs.release }}
+        run: python tools/ci/drawing_diff_printer.py check --old "$env:RELEASE" --new win-x86_64-bin\standalone-community.exe --changed tools/ci/drawing-changed-windows.txt --out "$env:RUNNER_TEMP\printed-cards"
 
-      - name: Printers that have colours and collating to turn off
-        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
-        timeout-minutes: 8
-        run: ./tools/ci/look/drivers.ps1 -Engine win-x86_64-bin\standalone-community.exe -Out "$env:RUNNER_TEMP\drivers"
+      - name: An engine without a stack
+        if: ${{ !cancelled() && steps.old.outputs.release != '' }}
+        timeout-minutes: 5
+        run: |
+          Write-Host '0.2.10, which ends:'
+          python tools/ci/look/no_stack.py "$env:RUNNER_TEMP\old\standalone-community.exe"
+          $old = $LASTEXITCODE
+          Write-Host 'This build, which goes on:'
+          python tools/ci/look/no_stack.py win-x86_64-bin\standalone-community.exe
+          $new = $LASTEXITCODE
+          if ($old -eq 0 -or $new -ne 0) { throw "0.2.10 gives $old and this build $new" }
 
       - name: Engine tests
         if: ${{ !cancelled() && steps.compile.outcome == 'success' }}

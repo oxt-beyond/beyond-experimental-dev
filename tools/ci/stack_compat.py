@@ -119,7 +119,7 @@ ENGINES = {
 }
 
 # How far it has got is said after each so many stacks, and an engine that got
-# done with none of so many first ones is not tried with the others
+# to the end with none of so many first ones is not tried with the others
 SAY_EVERY = 20
 GIVE_UP_AFTER = 8
 
@@ -428,9 +428,9 @@ def compare_stack(before_engine, after_engine, stack, work, timeout, formats=(),
 
 def compare_all(stacks, compare, jobs, names=RELEASE):
     """What compare(stack) has of each stack, several at a time. When one of
-    the engines gets done with none of the first stacks in its time, it waits
-    for something (someone to close a window, say), and would take that time
-    for each of the others: they are left out."""
+    the engines runs out of time or crashes with each of the first stacks, it
+    is not the stacks (it may be waiting for someone to close a window, say),
+    and the others, which could take hours, are left out."""
     results = []
     started = time.monotonic()
     first, others = stacks[:GIVE_UP_AFTER], stacks[GIVE_UP_AFTER:]
@@ -440,10 +440,10 @@ def compare_all(stacks, compare, jobs, names=RELEASE):
                 results.append(result)
                 if len(results) % SAY_EVERY == 0:
                     say('%d of %d stacks, %d seconds' % (len(results), len(stacks), time.monotonic() - started))
-            stuck = [names[side] for side in SIDES if all(r[side] == 'timed out' for r in results)]
+            stuck = [side for side in SIDES if all(r[side] not in ('ok', 'refused') for r in results)]
             if some is first and others and stuck:
-                say('%s got done with none of the first %d stacks in the time that it has for each: the others '
-                    'are not tried' % (stuck[0], len(first)))
+                say('%s got to the end with none of the first %d stacks (%s): the others are not tried'
+                    % (names[stuck[0]], len(first), results[-1][stuck[0]]))
                 break
     return results
 

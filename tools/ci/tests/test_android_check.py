@@ -5496,7 +5496,7 @@ class OneSystem(unittest.TestCase):
 
     def test_workflow_runs_on_a_change_to_the_builder(self):
         workflow = read('.github', 'workflows', 'android.yml')
-        paths = re.search(r'(?s)paths: &android-paths\n(.*?)\n  push:', workflow).group(1)
+        paths = re.search(r'(?s)\n    paths:\n(.*?)\n  workflow_dispatch:', workflow).group(1)
         for rel in ac.OVERLAY + ('tools/ci/android_check.py', 'tools/ci/android-check.livecodescript',
                                  '.github/workflows/android.yml'):
             self.assertIn(rel, paths)

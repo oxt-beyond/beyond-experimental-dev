@@ -857,7 +857,7 @@
 			{
 				'include_dirs':
 				[
-					'../thirdparty/libcairo/src',
+					'../thirdparty/libcairo/include',
 				],
 			},
 
@@ -932,6 +932,7 @@
 								'-lgdi32',
 								'-luser32',
 								'-lmsimg32',
+								'-lole32',
 								'-llibcairo',
 							],
 						},
@@ -1268,176 +1269,15 @@
 				},
 			},
 
-			'variables':
-			{
-				'conditions':
-				[
-					[
-						'_toolset == "host"',
-						{
-							'toolset_os': '<(host_os)',
-							'toolset_arch': '<(host_arch)',
-						},
-						{
-							'toolset_os': '<(OS)',
-							'toolset_arch': '<(target_arch)',
-						},
-					],
-				],
-
-				'libffi_public_headers_darwin_osx_dir':
-				[
-					'../thirdparty/libffi/include_darwin'
-				],
-				
-				'libffi_public_headers_darwin_ios_dir':
-				[
-					'../thirdparty/libffi/git_master/darwin_ios/include',
-					'../thirdparty/libffi/git_master/darwin_common/include',
-				],
-				
-				'libffi_public_headers_win32_dir':
-				[
-					'../thirdparty/libffi/include_win32',
-				],
-
-				'libffi_public_headers_win64_dir':
-				[
-					'../thirdparty/libffi/include_win64',
-				],
-				
-				'libffi_public_headers_linux_x86_dir':
-				[
-					'../thirdparty/libffi/include_linux/x86',
-				],
-				
-				'libffi_public_headers_linux_x86_64_dir':
-				[
-					'../thirdparty/libffi/include_linux/x86_64',
-				],
-
-				'libffi_public_headers_linux_arm64_dir':
-				[
-					'../thirdparty/libffi/include_linux/arm64',
-				],
-				
-				'libffi_public_headers_android_dir':
-				[
-					'../thirdparty/libffi/include_android',
-				],
-			},
-
 			'direct_dependent_settings':
 			{
+				# (one set of headers for every platform: see
+				# thirdparty/libffi/ORIGIN)
 				'include_dirs':
 				[
-					'<@(_platform_include_dirs)',
+					'../thirdparty/libffi/include',
 				],
 			},
-
-			'conditions':
-			[
-				[
-					'toolset_os == "mac" and toolset_arch != "arm64"',
-					{
-						'platform_include_dirs':
-						[
-							'<@(libffi_public_headers_darwin_osx_dir)',
-						],
-					},
-				],
-				[
-					# Apple Silicon links the newer libffi in git_master (see
-					# thirdparty/libffi/libffi.gyp), so use its headers
-					'toolset_os == "mac" and toolset_arch == "arm64"',
-					{
-						'platform_include_dirs':
-						[
-							'<@(libffi_public_headers_darwin_ios_dir)',
-						],
-					},
-				],
-				[
-					# (Upstream also gives x86 Linux the Darwin headers, first
-					# in the list; they do not describe arm64, which uses only
-					# the include_linux/arm64 headers below)
-					'toolset_os == "linux" and toolset_arch != "arm64"',
-					{
-						'platform_include_dirs':
-						[
-							'<@(libffi_public_headers_darwin_osx_dir)',
-						],
-					},
-				],
-				[
-					'toolset_os == "win"',
-					{							
-						'conditions':
-						[
-							[
-								'toolset_arch == "x86"',
-								{
-									'platform_include_dirs':
-									[
-										'<@(libffi_public_headers_win32_dir)',
-									],
-								},
-								{
-									'platform_include_dirs':
-									[
-										'<@(libffi_public_headers_win64_dir)',
-									],
-								},
-							],
-						],
-					},
-				],
-				[
-					'(toolset_os == "linux" or toolset_os == "android") and toolset_arch == "x86"',
-					{
-						'platform_include_dirs':
-						[
-							'<@(libffi_public_headers_linux_x86_dir)',
-						],
-					},
-				],
-				[
-					'(toolset_os == "linux" or toolset_os == "android") and toolset_arch == "x86_64"',
-					{
-						'platform_include_dirs':
-						[
-							'<@(libffi_public_headers_linux_x86_64_dir)',
-						],
-					},
-				],
-				[
-					'toolset_os in ("linux", "android") and toolset_arch in ("armv6", "armv6hf", "armv7")',
-					{
-						'platform_include_dirs':
-						[
-							'<@(libffi_public_headers_android_dir)',
-						],
-					},
-				],
-				[
-					'toolset_os in ("linux", "android") and toolset_arch == "arm64"',
-					{
-						'platform_include_dirs':
-						[
-							'<@(libffi_public_headers_linux_arm64_dir)',
-						],
-					},
-				],
-				[
-					'toolset_os == "emscripten"',
-					{
-						'platform_include_dirs':
-						[
-							'<@(libffi_public_headers_linux_x86_dir)',
-						],
-					},
-				],
-			],
 
 			'link_settings':
 			{

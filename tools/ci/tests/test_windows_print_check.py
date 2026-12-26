@@ -251,9 +251,9 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual(self.changed('A4', title='The title of A4 ' + chr(ord('\u0142') % 256)), {})
 
     def test_words_of_another_size_fail(self):
-        # (as Windows has printed them: up to 12% wider)
+        # (as they were printed: from 16% too small to 13% too large)
         what = 'each word is where the field has it, and as large'
-        for larger in (0.9, 1.02, 1.12):
+        for larger in (0.84, 0.9, 1.02, 1.13):
             found = self.changed('one card', larger=larger)
             self.assertEqual(list(found), [what])
             self.assertIn('%d of %d are not' % (len(WORDS), len(WORDS)), found[what])

@@ -573,9 +573,10 @@ inline MCRectangle MCGDIInsetRectangle(const MCRectangle &p_rect, uint32_t p_ins
 // measured it. DirectWrite, which measures all text and draws it on the screen,
 // takes the textSize for the size of the letters. The font that the screen has
 // a handle of (w32flst.cpp) is made for the height of a line, which is another
-// size, and text that was printed in it was up to 12% too wide: the pieces of a
-// line ran into each other. Only a stack whose formatForPrinting is true had it
-// printed at the right size, in whole points, and has it so still (p_scale 1).
+// size, and text that was printed in it was up to 13% too large or 16% too small:
+// the pieces of a line ran into each other or stood apart. Only a stack whose
+// formatForPrinting is true had it printed at the right size, in whole points,
+// and has it so still (p_scale 1).
 static HFONT MCGDICreateTextFont(MCFontStruct *p_font, int p_scale)
 {
 	LOGFONTW t_logfont;

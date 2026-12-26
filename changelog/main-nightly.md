@@ -1,0 +1,1 @@
+- CI: a merge to main no longer builds main; the nightly's cutoff starts main's Windows, Linux, macOS, web IDE and Android runs once a night, and only a change to the bundled libraries or downloads still builds at once (oxt-beyond/beyond-experimental-dev#18)

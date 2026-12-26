@@ -32,8 +32,8 @@ the same way and as strictly.
 
   python3 tools/ci/drawing_diff_web.py check --old DIR --new DIR --engine FILE --out DIR
       Runs the old runtime twice and the new runtime once, and compares,
-      as drawing_diff.py's "check" does: the old runtime's two runs must
-      agree first (status 2 when they do not), then old against new.
+      as drawing_diff.py's "check" does, which says when the old runtime
+      runs more often than that.
 
 The web engine draws with its own copies of the drawing libraries (it does
 not use the machine's fonts or the browser's canvas text), and the pictures
@@ -248,22 +248,13 @@ def main(argv=None):
 
     try:
         if args.command == 'run':
-            metrics, pictures, _ = run_and_read(args.runtime, args.engine, os.path.join(out, 'run'),
-                                                work, args.timeout)
+            metrics, pictures = run_and_read(args.runtime, args.engine, os.path.join(out, 'run'),
+                                             work, args.timeout)[:2]
             log('%d cases, %d measurements, in %s' % (len(pictures), len(metrics), os.path.join(out, 'run')))
             return SAME
-        log('The old web runtime, %s:' % args.old)
-        old = run_and_read(args.old, args.engine, os.path.join(out, 'old'), work, args.timeout)
-        log('The old web runtime again, to see that it draws the same way twice:')
-        again = run_and_read(args.old, args.engine, os.path.join(out, 'old-again'), work, args.timeout)
-        unstable = drawing_diff.compare_runs(old, again, os.path.join(out, 'unstable'))
-        if unstable:
-            return drawing_diff.unsteady(unstable, 'The old web runtime')
-        log('The new web runtime, %s:' % args.new)
-        new = run_and_read(args.new, args.engine, os.path.join(out, 'new'), work, args.timeout)
-        report = os.path.join(out, 'report')
-        return drawing_diff.finish(drawing_diff.compare_runs(old, new, report), report,
-                                   'the old web runtime', 'the new web runtime', title='Drawing diff (web)')
+        return drawing_diff.check_engines(
+            lambda runtime, folder: run_and_read(runtime, args.engine, folder, work, args.timeout), args.old, args.new,
+            out, 'the old web runtime', 'the new web runtime', 'Drawing diff (web)')
     except (NotARun, RuntimeError) as e:
         log('The drawing diff could not be made: %s' % e)
         if os.environ.get('GITHUB_ACTIONS') == 'true':

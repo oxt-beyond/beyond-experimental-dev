@@ -436,15 +436,17 @@ class Outcomes(unittest.TestCase):
         self.assertEqual(tried, list(range(45)))
         self.assertRegex(said, r'\A20 of 45 stacks, \d+ seconds\n40 of 45 stacks, \d+ seconds\n\Z')
 
-    def test_an_engine_that_only_waits_is_not_tried_with_every_stack(self):
+    def test_an_engine_that_fails_with_each_is_not_tried_with_all(self):
         for side, name in (('before', 'the release'), ('after', 'this build')):
-            tried, said = self.compare_all(lambda stack: {side: 'timed out'})
-            self.assertEqual(tried, list(range(8)))
-            self.assertRegex(said, r'\A%s got done with none of the first 8 stacks .*\n\Z' % name)
-        # one that it gets done with, or that the other does not, and the rest
-        # are tried
-        for good in (0, 7):
-            tried, _ = self.compare_all(lambda stack: {'after': 'ok' if stack == good else 'timed out'})
+            for how in ('timed out', 'crashed (0xC000041D)', 'exit 1'):
+                tried, said = self.compare_all(lambda stack: {side: how})
+                self.assertEqual(tried, list(range(8)))
+                self.assertEqual(said, '%s got to the end with none of the first 8 stacks (%s): the others are '
+                                 'not tried\n' % (name, how))
+        # one that it gets to the end with, or that the other does not, and
+        # the rest are tried
+        for good, how in ((0, 'ok'), (7, 'ok'), (3, 'refused')):
+            tried, _ = self.compare_all(lambda stack: {'after': how if stack == good else 'timed out'})
             self.assertEqual(len(tried), 45)
         tried, _ = self.compare_all(lambda stack: {('before', 'after')[stack % 2]: 'timed out'})
         self.assertEqual(len(tried), 45)

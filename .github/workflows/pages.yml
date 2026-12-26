@@ -312,8 +312,11 @@ jobs:
           if [ -n "$run" ] && ! [[ "$run" =~ ^[0-9]+$ ]]; then echo "::error::ide-run is a run id (digits)"; exit 1; fi
           builds=$(python3 tools/ci/publish_public.py --source-of "$REPO")
           if [ -z "$run" ]; then
-            run=$(gh run list --repo "$builds" --workflow web-ide.yml --branch main --event push --status success \
-                    --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            # (started every night, by hand as GitHub counts it, or before
+            # 2026-12-25 by a push; not a pull request from a branch called main)
+            run=$(gh run list --repo "$builds" --workflow web-ide.yml --branch main --status success --limit 50 \
+                    --json databaseId,event \
+                    --jq '[.[] | select(.event == "push" or .event == "workflow_dispatch")][0].databaseId // empty')
           fi
           if [ -n "$run" ] &&
              gh run download "$run" --repo "$builds" --name OXT-Beyond-web-ide --dir "$RUNNER_TEMP/ide-artifact"; then

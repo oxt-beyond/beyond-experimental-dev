@@ -21,6 +21,7 @@
 			'test/test_core.cpp',
             'test/test_array.cpp',
             'test/test_foreign.cpp',
+			'test/test_handler.cpp',
 			'test/test_hash.cpp',
             'test/test_memory.cpp',
             'test/test_name.cpp',

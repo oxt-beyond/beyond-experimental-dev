@@ -13,8 +13,8 @@
 #   macos     and build-macos.yml, called as reusable workflows with that
 #             build number and the input release (build as for a release),
 #             for each platform that has no build of main to take; each
-#             builds, packages and tests its platform exactly as on main, and
-#             uploads its packages as an artifact of this run:
+#             builds, packages and tests its platform exactly as main's own
+#             builds do, and uploads its packages as an artifact of this run:
 #               OXT-Beyond-win-x86_64     installer, portable, binaries and
 #                                         symbols zips, xTalk sources zip
 #               OXT-Beyond-mac-universal  disk image, app zip, binaries
@@ -65,13 +65,13 @@
 # 0.1.0-beta.1), which is also how the IDE's update check orders versions
 # and decides whom to offer pre-releases.
 #
-# Builds of main: a push to main builds, packages and tests Windows and
-# Linux, and a run by hand on main macOS and Linux with GTK 3 (every night,
-# nightly.yml, and for the commit "Tag a release" tags), just as this
-# workflow would (the same workflows, the same build number, every external
-# asset and extension, and the Windows job writes the xTalk sources zip
-# there too), and "Tag a release" tags only a commit whose four builds
-# passed. So, for each platform, prepare looks for a run of its build
+# Builds of main: main is built, packaged and tested on every platform, on
+# Linux with GTK 2 and with GTK 3, once a night (nightly.yml, since December
+# 2026; a merge starts none of it), and for the commit "Tag a release" tags,
+# just as this workflow would (the same workflows, the same build number,
+# every external asset and extension, and the Windows job writes the xTalk
+# sources zip there too), and "Tag a release" tags only a commit whose four
+# builds passed. So, for each platform, prepare looks for a run of its build
 # workflow on main for this very commit (a push, or a run by hand there)
 # that passed, left nothing out (no "left out" warning of the Package step)
 # and still has its packages (artifacts are kept for 30 days); while one is
@@ -334,7 +334,7 @@ jobs:
             row macOS "$macos"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # The four builds, as on a push to main, with this run's build number;
+  # The four builds, as main's own are made, with this run's build number;
   # release: true makes them build as for a release in a dry run as well.
   # Each needs only prepare, so they run side by side, and each is skipped
   # when publish takes main's build of the platform instead.

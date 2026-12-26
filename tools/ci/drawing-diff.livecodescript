@@ -31,11 +31,12 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 --
 -- With the name of a Windows printer that prints into files in
 -- $OXT_DRAWING_PRINTER, it prints the cards of the cases with that instead,
--- and makes nothing else of them:
+-- a page each, and makes nothing else of them (drawing_diff_printer.py). It
+-- does so once, for the kind of page that $OXT_DRAWING_PRINTED names:
 --
---   printed.pdf         the cards, a page each
+--   printed.pdf         the cards
 --   printed-ideal.pdf   the same, with the stack's formatForPrinting set
---   log.txt             PAGE, which of the two, the page's number and the case
+--   log.txt             PAGE, the page's number and the case, and DONE
 --
 -- The Python script compares two such folders. This script decides
 -- nothing: it must only make the same cases in the same order whatever
@@ -56,8 +57,16 @@ constant kCardHeight = 300
 constant kFieldWidth = 300
 
 local sCases, sPrinted
--- The file that a printer prints into now, and how many pages it has
-local sJob, sPages
+
+-- How many pages the printer has, or empty when the cards go to none
+local sPages
+
+-- The cases are made twice where the engine prints PDFs: first each one is
+-- measured and drawn, and when that is done with all of them each is made
+-- again and printed. Up to 0.2.10 a font of Linux that was used for the
+-- first time after something had been printed had the height of another, so
+-- what is measured must not come after what is printed.
+local sPrinting
 
 -- In the web engine there is no folder to write into that anything outside
 -- the page can read, so there every line and every picture goes to stdout
@@ -109,7 +118,11 @@ command logLine pText
 end logLine
 
 command metric pCase, pName, pValue
-   if sJob is not empty then
+   if sPages is not empty then
+      exit metric
+   end if
+   -- (the second time all is measured already, but for what only a PDF has)
+   if sPrinting and pName is not "printed" and not (pCase begins with "pdf-") then
       exit metric
    end if
    replace return with "|" in pValue
@@ -215,7 +228,7 @@ end clearTheResult
 -- the card on Android, where the stack is the screen's size
 command snapshotCase pCase
    local tFile, tPicture
-   if sJob is not empty then
+   if sPages is not empty then
       add 1 to sPages
       if sPages > 1 then
          print break
@@ -224,7 +237,13 @@ command snapshotCase pCase
       if the result is not empty then
          throw "no page of" && pCase && "is printed:" && the result
       end if
-      logLine "PAGE" && sJob && sPages && pCase
+      logLine "PAGE" && sPages && pCase
+      exit snapshotCase
+   end if
+   if sPrinting then
+      openPDF pCase
+      print this card
+      closePDF pCase
       exit snapshotCase
    end if
    if onTheWeb() then
@@ -245,11 +264,6 @@ command snapshotCase pCase
       end if
    end if
    add 1 to sCases
-   if canPrint() then
-      openPDF pCase
-      print this card
-      closePDF pCase
-   end if
 end snapshotCase
 
 -- Whether the engine prints PDFs here: not the web engine, where the page
@@ -889,7 +903,7 @@ on openStack
    send "runCases" to me in 200 milliseconds
 end openStack
 
-command everyCase
+command allCases
    local tInk, tStyle
    textCases
    styledCases
@@ -935,29 +949,29 @@ command everyCase
    imageCase "image-down-best", 40, 24, 0, "best"
    imageCase "image-turned", 64, 64, 30, "good"
    controlCases
-end everyCase
+end allCases
 
--- Prints every case with $OXT_DRAWING_PRINTER, into a file of this name. (Never
--- with another printer: the machine may have a real one.)
-command printCases pJob, pIdeal
-   set the formatForPrinting of this stack to pIdeal
+-- Prints the cases with $OXT_DRAWING_PRINTER, into a file. (Never with another
+-- printer: the machine may have a real one.)
+command printCases
+   local tFile
+   put "file:" & outFolder() & "/" & $OXT_DRAWING_PRINTED & ".pdf" into tFile
+   set the formatForPrinting of this stack to ($OXT_DRAWING_PRINTED is "printed-ideal")
    set the printerName to $OXT_DRAWING_PRINTER
-   set the printerOutput to "file:" & outFolder() & "/" & pJob & ".pdf"
-   if the printerName is not $OXT_DRAWING_PRINTER or the printerOutput is not ("file:" & outFolder() & "/" & pJob & ".pdf") then
+   set the printerOutput to tFile
+   if the printerName is not $OXT_DRAWING_PRINTER or the printerOutput is not tFile then
       throw "the printer is" && the printerName & ", and its output" && the printerOutput
    end if
-   set the printTitle to pJob
+   set the printTitle to $OXT_DRAWING_PRINTED
    open printing
    if the result is not empty then
-      throw pJob && "cannot be printed:" && the result
+      throw "the cards cannot be printed:" && the result
    end if
-   put pJob into sJob
    put 0 into sPages
-   everyCase
-   put empty into sJob
+   allCases
    close printing
    if the result is not empty then
-      throw pJob && "is not printed:" && the result
+      throw "the cards are not printed:" && the result
    end if
 end printCases
 
@@ -972,12 +986,14 @@ on runCases
       set the rect of this stack to 100, 100, 100 + kCardWidth, 100 + kCardHeight
       set the backgroundColor of this stack to "235,235,235"
       loadFonts
+      put false into sPrinting
       if $OXT_DRAWING_PRINTER is not empty and not onTheWeb() then
-         printCases "printed", false
-         printCases "printed-ideal", true
+         printCases
       else
-         everyCase
+         allCases
          if canPrint() then
+            put true into sPrinting
+            allCases
             pdfCases
          end if
       end if

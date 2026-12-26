@@ -181,6 +181,28 @@ class Deciding(unittest.TestCase):
         # and none in a workflow without one
         self.assertEqual(mn.paths_ignore(os.path.join(WORKFLOWS, 'mac-nightly.yml')), [])
 
+    def test_the_paths_list_as_yaml_reads_it(self):
+        # quoted or not, with a space, with "!" patterns and comments
+        # between them
+        for name in ('web-ide.yml', 'android-engine.yml', 'android.yml', 'mac-nightly.yml'):
+            with self.subTest(workflow=name):
+                self.assertEqual(mn.paths(os.path.join(WORKFLOWS, name)), triggers(name)['pull_request']['paths'])
+        # and none in a workflow without one
+        self.assertEqual(mn.paths(MAC), [])
+
+    def test_a_workflow_for_some_files_only(self):
+        # (nightly.py CHECKS): started for a file of its list, and not for
+        # one that is not in it
+        only = ['engine/src/**', '!engine/src/java/**', 'config/emscripten-version']
+        for files, wanted in ((['engine/src/stack.cpp', 'README.md'], True), (['README.md'], False),
+                              (['engine/src/java/com/x.java'], False), (['config/emscripten-version'], True)):
+            with self.subTest(files=files):
+                api = FakeGitHub(runs=[run(5, BASE)], compare={'%s...%s' % (BASE, SHA): files})
+                go, why = mn.decide(api, 'o/r', 'main', 'build-macos.yml', (), only)
+                self.assertEqual(go, wanted)
+                if wanted:
+                    self.assertNotIn('README.md', why[0])
+
 
 class Starting(unittest.TestCase):
 
@@ -261,16 +283,16 @@ class Running(unittest.TestCase):
 
 class TheWorkflows(unittest.TestCase):
 
-    def test_a_push_to_main_starts_no_macos_build(self):
+    def test_a_merge_starts_no_macos_build(self):
         on = triggers('build-macos.yml')
-        self.assertNotIn('push', on)
         # pull requests, runs by hand (the nightly ones among them) and
-        # releases still do
-        self.assertEqual(set(on), {'pull_request', 'workflow_dispatch', 'workflow_call'})
-        # and the other two platforms build every push to main, as before
-        for name in ('build-windows.yml', 'build-linux.yml'):
-            with self.subTest(workflow=name):
-                self.assertEqual(triggers(name)['push']['branches'], ['main'])
+        # releases do, and of the pushes to main only one that changes what
+        # its caches are made from (test_build_paths.py)
+        self.assertEqual(set(on), {'push', 'pull_request', 'workflow_dispatch', 'workflow_call'})
+        self.assertEqual(on['push']['branches'], ['main'])
+        for path in ('engine/src/stack.cpp', 'ide/Toolset/home.livecodescript', '.github/workflows/build-macos.yml',
+                     'tools/oxt/package.py'):
+            self.assertFalse(android_runs.matches(path, on['push']['paths']), path)
 
     def test_the_nightly_job(self):
         data = workflow('mac-nightly.yml')
@@ -288,7 +310,8 @@ class TheWorkflows(unittest.TestCase):
         # a pull request that changes it tries it, as a dry run
         self.assertEqual(set(on['pull_request']['paths']), {'.github/workflows/mac-nightly.yml',
                                                             'tools/ci/mac_nightly.py',
-                                                            'tools/ci/android_runs.py'})
+                                                            'tools/ci/android_runs.py',
+                                                            'tools/ci/workflow_paths.py'})
         self.assertEqual(data['permissions'], {'contents': 'read'})
         job = data['jobs']['start']
         self.assertEqual(job['permissions'], {'contents': 'read', 'actions': 'write'})
@@ -317,7 +340,7 @@ class TheWorkflows(unittest.TestCase):
         tag = '\n'.join(s.get('run', '') for s in workflow('tag-release.yml')['jobs']['tag']['steps'])
         self.assertIn(either, tag)
         self.assertIn('gh workflow run "$wf" --ref main', tag)
-        self.assertIn("the macOS build and Linux's GTK 3 one run every night", tag)
+        self.assertIn('main is built every night, not after every merge', tag)
         release = '\n'.join(s.get('run', '') for job in workflow('release.yml')['jobs'].values()
                             for s in job.get('steps', []))
         self.assertIn(either, release)

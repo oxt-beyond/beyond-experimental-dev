@@ -29,8 +29,8 @@ never with another printer. Then it reads the pages:
   * JOBS: which cards are on them, in what order and where; the paper and its
     direction; two copies, some of the pages, the title;
   * each word of a card is on the paper where the field has it, and as large as
-    the textSize says, in seven fonts and three sizes. It was up to 12% wider or
-    narrower than on the screen, so that the parts of a line ran into each other.
+    the textSize says, in seven fonts and three sizes. It was up to 13% too large or
+    16% too small, so that the parts of a line ran into each other or stood apart.
 
 --more-printers adds two printers for as long as the check runs, and prints into
 files with them too: one like that with Polish and Chinese letters in its name, and
@@ -44,8 +44,8 @@ settings that were saved, by LiveCode 6 too.
 
 The engine runs tools/ci/windows-print-check.livecodescript, which says what it
 writes; all of it is left in --out (a folder that must be empty or not there), or
-is gone afterwards without it. The dialogs need a desktop. drawing_diff.py's
---printer compares what two engines print.
+is gone afterwards without it. The dialogs need a desktop. drawing_diff_printer.py
+compares what two engines print.
 
 Exit status 0 when every check passed, 1 otherwise.
 """
@@ -65,7 +65,9 @@ import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from drawing_diff import WORD, lc_path, placed, read_pdf, string_bytes, wait_for_file  # noqa: E402
+from drawing_diff import lc_path, read_pdf  # noqa: E402
+from drawing_diff_printer import wait_for_file  # noqa: E402
+from pdf_page import Word, string, times, values  # noqa: E402
 
 SCRIPT = os.path.join(HERE, 'windows-print-check.livecodescript')
 PRINTER = 'Microsoft Print to PDF'
@@ -215,7 +217,7 @@ def fonts_of(objects, number):
         widths = {}
         for first, last, width in zip(numbers[::3], numbers[1::3], numbers[2::3]):
             widths.update((glyph, width / 1000) for glyph in range(int(first), int(last) + 1))
-        fonts[name] = letters, widths
+        fonts[name.decode()] = letters, widths
     return fonts
 
 
@@ -228,9 +230,9 @@ def read_pages(data):
     objects = read_pdf(data)
     title, pages = '', []
     for says, _ in objects.values():
-        found = re.search(rb'/Title \(((?:[^()\\]|\\.)*)\)', says, re.DOTALL)
+        found = re.search(rb'/Title \(', says)
         if found:
-            title = string_bytes(b'(' + found.group(1) + b')')
+            title, _ = string(says, found.end())
             title = title[2:].decode('utf-16-be') if title[:2] == b'\xfe\xff' else title.decode('latin-1')
     kids = next(says for says, _ in objects.values() if b'/Kids' in says)
     for number in re.findall(rb'(\d+) 0 R', re.search(rb'/Kids \[([^]]*)\]', kids).group(1)):
@@ -247,44 +249,42 @@ def read_pages(data):
 def read_drawing(page, drawing, fonts, height):
     """Adds what a page's drawing paints to the page (read_pages)."""
     state, stack, words, corners = {'in': (1, 0, 0, 1, 0, 0), 'rg': (0, 0, 0)}, [], [], []
-    for word in WORD.findall(drawing):
-        if word[:1] in b'(<[]/+-.0123456789':
+    for word, _ in values(drawing):
+        if not isinstance(word, Word):
             words.append(word)
             continue
-        numbers = [float(x) for x in words if x[:1] not in b'(<[]/'] if word not in (b'TJ', b'Tj') else []
-        if word == b'q':
+        if word == 'q':
             stack.append(dict(state))
-        elif word == b'Q':
+        elif word == 'Q':
             state = stack.pop()
-        elif word == b'cm':
-            state['in'] = placed(numbers, state['in'])
-        elif word in (b'rg', b'RG'):
-            page['colours'].add(tuple(numbers))
-            state[word.decode()] = tuple(numbers)
-        elif word in (b'm', b'l', b'c'):
-            corners += [placed((1, 0, 0, 1, x, y), state['in'])[4:] for x, y in zip(numbers[::2], numbers[1::2])]
-        elif word in (b'f', b'f*', b'n', b'S'):
-            if word[:1] == b'f' and corners:
+        elif word == 'cm':
+            state['in'] = times(words, state['in'])
+        elif word in ('rg', 'RG'):
+            page['colours'].add(tuple(words))
+            state[word] = tuple(words)
+        elif word in ('m', 'l', 'c'):
+            corners += [times((1, 0, 0, 1, x, y), state['in'])[4:] for x, y in zip(words[::2], words[1::2])]
+        elif word in ('f', 'f*', 'n', 'S'):
+            if word in ('f', 'f*') and corners:
                 across, down = [x for x, _ in corners], [height - y for _, y in corners]
                 page['boxes'].append((state['rg'], min(across), min(down), max(across), max(down)))
             corners = []
-        elif word == b'BT':
+        elif word == 'BT':
             at = line = (1, 0, 0, 1, 0, 0)
-        elif word in (b'Tm', b'TD', b'Td'):
-            at = line = tuple(numbers) if word == b'Tm' else placed([1, 0, 0, 1] + numbers, line)
-        elif word == b'Tf':
-            (letters, widths), size = fonts[words[0][1:]], numbers[-1]
-        elif word in (b'TJ', b'Tj'):
-            for x in words:
-                if x[:1] in b'(<':
-                    x = string_bytes(x)
+        elif word in ('Tm', 'TD', 'Td'):
+            at = line = words if word == 'Tm' else times([1, 0, 0, 1] + words, line)
+        elif word == 'Tf':
+            (letters, widths), size = fonts[words[0]], words[1]
+        elif word in ('TJ', 'Tj'):
+            for x in words[0] if word == 'TJ' else words:
+                if isinstance(x, bytes):
                     for glyph in (int.from_bytes(x[i:i + 2], 'big') for i in range(0, len(x), 2)):
-                        left = placed(at, state['in'])
-                        at = placed((1, 0, 0, 1, widths[glyph] * size, 0), at)
-                        page['letters'].append((letters.get(glyph, '?'), left[4], placed(at, state['in'])[4],
+                        left = times(at, state['in'])
+                        at = times((1, 0, 0, 1, widths[glyph] * size, 0), at)
+                        page['letters'].append((letters.get(glyph, '?'), left[4], times(at, state['in'])[4],
                                                 height - left[5], abs(left[3]) * size))
-                elif x[:1] not in b'[]':
-                    at = placed((1, 0, 0, 1, -float(x) * size / 1000, 0), at)
+                else:
+                    at = times((1, 0, 0, 1, -x * size / 1000, 0), at)
         words = []
 
 

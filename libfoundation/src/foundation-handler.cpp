@@ -184,6 +184,56 @@ const MCHandlerCallbacks *MCHandlerGetCallbacks(MCHandlerRef self)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+/* OXT-Beyond: puts the value that a handler returned where its C caller gets a
+ * result of the type <p_type>. The handler hands its value back as it is: it is
+ * foreign itself when it comes from a C function, as a comparison's does (a
+ * CBool), or has no other form (a Pointer). Such a value was exported as if it
+ * was one of the bridging type: a comparison was false whatever it was, a
+ * number was read from the wrong place in memory, and a Pointer, which has no
+ * bridging type, ended the engine. */
+static bool __exec_closure_return(const MCResolvedTypeInfo& p_type, MCValueRef& x_value, void *ret)
+{
+    const MCForeignTypeDescriptor *t_to_desc = nil;
+    if (MCTypeInfoIsForeign(p_type . type))
+        t_to_desc = MCForeignTypeInfoGetDescriptor(p_type . type);
+
+    MCResolvedTypeInfo t_value_type;
+    if (!MCTypeInfoResolve(MCValueGetTypeInfo(x_value), t_value_type))
+        return MCErrorThrowUnboundType(MCValueGetTypeInfo(x_value));
+
+    if (MCTypeInfoIsForeign(t_value_type . type))
+    {
+        const MCForeignTypeDescriptor *t_from_desc;
+        t_from_desc = MCForeignTypeInfoGetDescriptor(t_value_type . type);
+
+        if (t_from_desc == t_to_desc)
+            return t_to_desc -> copy(t_to_desc, MCForeignValueGetContentsPtr(x_value), ret);
+
+        if (t_from_desc -> doimport != nil)
+        {
+            MCValueRef t_bridged_value;
+            if (!t_from_desc -> doimport(t_from_desc, MCForeignValueGetContentsPtr(x_value), false, t_bridged_value))
+                return false;
+            MCValueRelease(x_value);
+            x_value = t_bridged_value;
+        }
+    }
+
+    if (t_to_desc == nil)
+    {
+        *(MCValueRef *)ret = x_value;
+        x_value = nil;
+        return true;
+    }
+
+    // (Nothing, for an optional type: zero, which is what is there, if the type
+    // has no nothing of its own)
+    if (x_value == kMCNull)
+        return t_to_desc -> initialize == nil || t_to_desc -> initialize(ret);
+
+    return t_to_desc -> doexport(t_to_desc, x_value, false, ret);
+}
+
 static void __exec_closure(ffi_cif *cif, void *ret, void **args, void *user_data)
 {
     MCHandlerRef t_handler;
@@ -279,18 +329,8 @@ static void __exec_closure(ffi_cif *cif, void *ret, void **args, void *user_data
     // appropriately.
     if (t_resolved_return_type . named_type != kMCNullTypeInfo)
     {
-        if (MCTypeInfoIsForeign(t_resolved_return_type . type))
-        {
-            const MCForeignTypeDescriptor *t_descriptor;
-            t_descriptor = MCForeignTypeInfoGetDescriptor(t_resolved_return_type . type);
-            if (!t_descriptor -> doexport(t_descriptor, t_value_result, false, ret))
-                goto cleanup;
-        }
-        else
-        {
-            *(MCValueRef *)ret = t_value_result;
-            t_value_result = nil;
-        }
+        if (!__exec_closure_return(t_resolved_return_type, t_value_result, ret))
+            goto cleanup;
     }
     
 cleanup:
@@ -298,6 +338,66 @@ cleanup:
         MCValueRelease(t_value_result);
     for(uindex_t i = 0; i < t_arg_index; i++)
         MCValueRelease(t_value_args[i]);
+}
+
+/* OXT-Beyond: what a handler's function pointer runs when it is called.
+ * __exec_closure writes the bytes that the result's type has; an integer
+ * smaller than a word has to be handed on in a whole word (ffi_arg), as the
+ * caller may use all of the register that it comes in. On 32-bit ARM the rest
+ * of the word was whatever the stack had: a handler's false could be true to
+ * the function that called it. The result is zero if the handler fails. */
+static void __exec_closure_in_word(ffi_cif *cif, void *ret, void **args, void *user_data)
+{
+    if (cif->rtype->type == FFI_TYPE_VOID ||
+        cif->rtype->type == FFI_TYPE_STRUCT)
+    {
+        if (cif->rtype->type == FFI_TYPE_STRUCT)
+            MCMemoryClear(ret, cif->rtype->size);
+        __exec_closure(cif, ret, args, user_data);
+        return;
+    }
+
+    union
+    {
+        uint8_t u8;
+        int8_t s8;
+        uint16_t u16;
+        int16_t s16;
+        uint32_t u32;
+        int32_t s32;
+        uint64_t u64;
+        double real;
+        void *pointer;
+    } t_value;
+    t_value.u64 = 0;
+    MCAssert(cif->rtype->size <= sizeof(t_value));
+
+    __exec_closure(cif, &t_value, args, user_data);
+
+    switch (cif->rtype->type)
+    {
+        case FFI_TYPE_UINT8:
+            *(ffi_arg *)ret = t_value.u8;
+            break;
+        case FFI_TYPE_SINT8:
+            *(ffi_sarg *)ret = t_value.s8;
+            break;
+        case FFI_TYPE_UINT16:
+            *(ffi_arg *)ret = t_value.u16;
+            break;
+        case FFI_TYPE_SINT16:
+            *(ffi_sarg *)ret = t_value.s16;
+            break;
+        case FFI_TYPE_UINT32:
+            *(ffi_arg *)ret = t_value.u32;
+            break;
+        case FFI_TYPE_SINT32:
+            *(ffi_sarg *)ret = t_value.s32;
+            break;
+        default:
+            MCMemoryCopy(ret, &t_value, cif->rtype->size);
+            break;
+    }
 }
 
 #if defined(__EMSCRIPTEN__)
@@ -384,41 +484,11 @@ static bool __MCHandlerEmscriptenTypeCode(ffi_type *p_type, bool p_is_return, ch
 }
 
 /* Runs the handler <p_handler> with the arguments <p_args>, as a libffi
- * closure does, putting its result in <x_ret>: an integer smaller than a word
- * is returned in a whole word */
+ * closure does, putting its result in <x_ret> */
 extern "C" EMSCRIPTEN_KEEPALIVE
 void MCHandlerEmscriptenInvoke(ffi_cif *p_cif, void *x_ret, void **p_args, void *p_handler)
 {
-    union
-    {
-        uint64_t word;
-        double real;
-        void *pointer;
-    } t_value;
-    t_value.word = 0;
-
-    __exec_closure(p_cif, &t_value, p_args, p_handler);
-
-    switch (p_cif->rtype->type)
-    {
-        case FFI_TYPE_VOID:
-            break;
-        case FFI_TYPE_UINT8:
-            *(uint32_t *)x_ret = *(uint8_t *)&t_value;
-            break;
-        case FFI_TYPE_SINT8:
-            *(int32_t *)x_ret = *(int8_t *)&t_value;
-            break;
-        case FFI_TYPE_UINT16:
-            *(uint32_t *)x_ret = *(uint16_t *)&t_value;
-            break;
-        case FFI_TYPE_SINT16:
-            *(int32_t *)x_ret = *(int16_t *)&t_value;
-            break;
-        default:
-            MCMemoryCopy(x_ret, &t_value, MCMin(p_cif->rtype->size, sizeof(t_value)));
-            break;
-    }
+    __exec_closure_in_word(p_cif, x_ret, p_args, p_handler);
 }
 
 /* The function pointer of the handler <self>, whose layout is <p_cif> */
@@ -439,40 +509,6 @@ static bool __MCHandlerEmscriptenFunctionPtr(MCHandlerRef self, ffi_cif *p_cif, 
     r_function_ptr = __MCHandlerEmscriptenCreateFunction(t_signature, p_cif, self);
     if (r_function_ptr == nil)
         return MCErrorThrowOutOfMemory();
-    return true;
-}
-
-#endif
-
-#if defined(__ANDROID__)
-
-/* For some reason the current version / config of libffi on newer versions of
- * android fails to generate closure trampolines in memory with the exec bit
- * set. To work-around this we set the exec bit of the memory page containing
- * the function ptr directly. */
-
-#include <sys/mman.h>
-
-static bool ensure_block_is_executable(void *p_block, size_t p_size)
-{
-    /* Round the start of the block pointer down to the nearest page. */
-    byte_t *t_start_page = (byte_t *)(((uintptr_t)p_block) & ~4095);
-    
-    /* Round the end of the block pointer up to the nearest page. */
-    byte_t *t_finish_page = (byte_t *)((((uintptr_t)p_block + p_size) + 4095) & ~4095);
-    
-    /* Change the protection flags of the page range to read/write/exec. */
-    return mprotect(t_start_page,
-                    t_finish_page - t_start_page,
-                    PROT_READ|PROT_EXEC|PROT_WRITE) == 0;
-}
-
-#else
-
-/* Other platforms do not need any explicit action as libffi works correctly. */
-
-static bool ensure_block_is_executable(void *p_block, size_t p_size)
-{
     return true;
 }
 
@@ -552,25 +588,16 @@ bool MCHandlerGetFunctionPtrWithAbi(MCHandlerRef self, MCHandlerAbiKind p_abi_ki
 		return false;
 	r_function_ptr = self->function_ptr;
 	return true;
-#endif
-
+#else
 	void *t_closure, *t_function_ptr;
 	t_closure = ffi_closure_alloc(sizeof(ffi_closure), &t_function_ptr);
 	if (t_closure == nil)
 		return MCErrorThrowOutOfMemory();
 
-	if (ffi_prep_closure_loc((ffi_closure *)t_closure, t_cif, __exec_closure, self, t_function_ptr) != FFI_OK)
+	if (ffi_prep_closure_loc((ffi_closure *)t_closure, t_cif, __exec_closure_in_word, self, t_function_ptr) != FFI_OK)
 	{
 		ffi_closure_free(t_closure);
 		return MCErrorThrowGeneric(MCSTR("unexpected libffi failure"));
-	}
-
-	/* Change the protection flags of the page range to read/write/exec. */
-	if (!ensure_block_is_executable(t_closure,
-									sizeof(ffi_closure)))
-	{
-		ffi_closure_free(t_closure);
-		return MCErrorThrowGeneric(MCSTR("unable to generate executable closure trampoline"));
 	}
 
 	/* We now have a closure and function ptr, if it is of default ABI we store
@@ -604,6 +631,7 @@ bool MCHandlerGetFunctionPtrWithAbi(MCHandlerRef self, MCHandlerAbiKind p_abi_ki
 	 * requested one. */
 	r_function_ptr = t_function_ptr;
 	return true;
+#endif
 }
 
 MC_DLLEXPORT_DEF

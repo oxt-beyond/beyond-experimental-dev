@@ -108,10 +108,49 @@
 name: Build (Linux)
 
 on:
-  # No tags here: release.yml builds them (see the header)
+  # No tags here: release.yml builds them (see the header).
+  #
+  # MAIN (2026-12-25). A merge starts no build: it built and tested again
+  # what the pull request's own build had passed, about five machine hours
+  # a merge here. Main's newest commit is built once a night instead,
+  # started by nightly.yml's cutoff (tools/ci/nightly.py), as main's macOS
+  # build has been since earlier in December; tag-release.yml builds the
+  # commit it tags when that has none, and anyone may start one by hand on
+  # main.
+  #
+  # The one push that still builds at once changes what the libraries and
+  # the downloads in the Actions cache are made from. A pull request's run
+  # is given main's cache entries and its own, never another pull
+  # request's, so until main's build has made the new ones every pull
+  # request would build the libraries and download the files again.
+  # tools/ci/tests/test_build_paths.py holds this list to the cache keys.
   push:
     branches: [ main ]
-    paths-ignore: &build-paths-ignore
+    paths:
+      - 'prebuilt/**'
+      - 'thirdparty/**'
+      - 'gyp/**'
+      - 'config/*.gypi'
+      - 'config/emscripten-version'
+      - 'tools/ci/i386-container.sh'
+      - 'tools/ci/build-web.sh'
+      - 'tools/oxt/external-assets.json'
+      - 'tools/oxt/xtalk-extensions.json'
+  # DRAFT PULL REQUESTS (2026-11-06). A draft runs none of this workflow's
+  # jobs but the first, `gate`, which asks GitHub whether the pull request
+  # is a draft now; every other job needs it and its `if:` ends in
+  # `needs.gate.outputs.build != 'false'`. Marking the pull request ready
+  # (ready_for_review, below) starts the whole run on its newest commit. A
+  # draft is work in progress whose commits land minutes apart, and each
+  # one used to start this full build only for the next to cancel it (26
+  # of 52 builds on 2026-11-06 00:38-02:15 UTC). CI checks still run on
+  # every draft commit. A push, a dispatch and a call from release.yml
+  # have no pull request, so the gate says build there without asking.
+  # tools/ci/tests/test_draft_builds.py holds every job to it.
+  pull_request:
+    branches: [ main ]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
       # Nothing that goes into this platform's build, packages or checks:
       # the Markdown files at the top of the repository, the changelog
       # fragments (changelog), GitHub's issue and pull request forms,
@@ -206,21 +245,6 @@ on:
       - 'tools/ci/window_frame_check.py'
       - 'tools/ci/dark-switch-check.livecodescript'
       - 'tools/ci/dark_switch_check.py'
-  # DRAFT PULL REQUESTS (2026-11-06). A draft runs none of this workflow's
-  # jobs but the first, `gate`, which asks GitHub whether the pull request
-  # is a draft now; every other job needs it and its `if:` ends in
-  # `needs.gate.outputs.build != 'false'`. Marking the pull request ready
-  # (ready_for_review, below) starts the whole run on its newest commit. A
-  # draft is work in progress whose commits land minutes apart, and each
-  # one used to start this full build only for the next to cancel it (26
-  # of 52 builds on 2026-11-06 00:38-02:15 UTC). CI checks still run on
-  # every draft commit. A push, a dispatch and a call from release.yml
-  # have no pull request, so the gate says build there without asking.
-  # tools/ci/tests/test_draft_builds.py holds every job to it.
-  pull_request:
-    branches: [ main ]
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths-ignore: *build-paths-ignore
   workflow_dispatch:
     inputs:
       no_external_assets:
@@ -271,7 +295,9 @@ concurrency:
   # main with no finished build for an hour or more. Now the running main
   # build finishes, and GitHub keeps only the NEWEST waiting one behind it
   # (a third push replaces the second while it waits), so a burst still
-  # costs at most two builds. Tag builds always run to completion.
+  # costs at most two builds. Tag builds always run to completion. (Few
+  # pushes to main build now, see "MAIN" above; the night's run is one by
+  # hand, and the same holds for it.)
   # tools/ci/tests/test_build_paths.py holds it.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
 
@@ -289,10 +315,10 @@ jobs:
     # only; otherwise, and for every fork, GitHub's ubuntu-24.04
     # (BUILDING.md, "Continuous integration"; test_pc_runners.py holds it)
     runs-on: ${{ (vars.PC_RUNNERS_LINUX == 'on' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","Linux","X64","seth-pc"]')) || 'ubuntu-24.04' }}
-    timeout-minutes: 5
+    timeout-minutes: 10
     continue-on-error: true
     outputs:
-      build: ${{ steps.ask.outputs.build }}
+      build: ${{ steps.kept.outputs.build || steps.ask.outputs.build }}
     steps:
       - name: Ask whether the pull request is a draft now
         id: ask
@@ -319,7 +345,7 @@ jobs:
                 echo "::notice::Pull request #$PR_NUMBER is a draft: this run builds nothing. Marking it ready for review starts the builds."
                 ;;
               false)
-                echo "Pull request #$PR_NUMBER is ready for review: this run builds."
+                echo "Pull request #$PR_NUMBER is ready for review."
                 ;;
               *)
                 echo "::warning::GitHub did not say whether pull request #$PR_NUMBER is a draft, so this run builds."
@@ -329,6 +355,40 @@ jobs:
             echo "No pull request ($EVENT_NAME): this run builds."
           fi
           echo "build=$build" >> "$GITHUB_OUTPUT"
+      # The last round's result is kept when the change is the same (see
+      # "KEPT RESULTS" in build-windows.yml)
+      - name: Get the script that compares it with the last round
+        id: script
+        if: ${{ github.event_name == 'pull_request' && steps.ask.outputs.build != 'false' && github.run_attempt == 1 }}
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          path: kept-result
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/workflows/
+            /tools/ci/kept_result.py
+            /tools/ci/workflow_paths.py
+      - name: Ask whether the last round tested the same change
+        id: kept
+        if: ${{ steps.script.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 4
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WORKFLOW: ${{ github.workflow_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          MERGE: ${{ github.sha }}
+          RUN: ${{ github.run_id }}
+        run: |
+          python3 kept-result/tools/ci/kept_result.py --repo "$REPO" --workflow "$WORKFLOW" \
+            --head-repo "$HEAD_REPO" --branch "$BRANCH" --merge "$MERGE" --run "$RUN" \
+            --output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
 
   build:
     name: Build linux-${{ matrix.arch }}
@@ -2745,9 +2805,10 @@ jobs:
       # through: a difference fails the job, and its pictures and PDFs are
       # in the logs to be looked at. The release is OXT-Beyond's own
       # (DRAWING_BASE_REPO), whatever repository builds, so that a fork is
-      # held to what users have. The old engine runs twice first: a case it
-      # does not draw the same way twice ends the check as broken instead of
-      # being called a difference.
+      # held to what users have. The old engine runs twice, and up to five
+      # times where the new one differs from it, because an engine does not
+      # always do the same (up to 0.2.10 some lines of Thai were broken in one
+      # place in one run and in another in the next).
       - name: Drawing diff with the newest release
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && contains(matrix.checks, ' system ') }}
         timeout-minutes: 10
@@ -3166,8 +3227,7 @@ jobs:
       # the same cases as the desktop's above, made by this build's web
       # runtime and by the newest release's in the same headless Chromium,
       # and held as strictly: nothing a script can measure and no pixel may
-      # differ, and the release's runtime must first draw the same way
-      # twice. The web engine has its own copies of the drawing libraries
+      # differ. The web engine has its own copies of the drawing libraries
       # (FreeType, HarfBuzz and Skia built into it), so a change to one of
       # them shows here and nowhere on the desktop. The release's runtime
       # is the Runtime/Emscripten/js of its Linux package, the only asset
@@ -3372,7 +3432,7 @@ jobs:
       # For a person to look through: a page with each window light and
       # dark side by side (tools/ci/ui_tour_page.py), uploaded with the
       # snapshots and the tour's lines as an artifact of their own, which
-      # the job summary links; after a push to main, ide-screenshots.yml
+      # the job summary links; after a build of main, ide-screenshots.yml
       # puts the newest of each platform on the branch ide-screenshots
       - name: IDE screenshots, review page
         if: ${{ !cancelled() && env.OXT_ROOT != '' && contains(matrix.checks, ' ide ') }}

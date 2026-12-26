@@ -22,8 +22,8 @@
 #     "OXT-Beyond <version>") on the commit main points at, after checking
 #     that the tag does not exist yet (tags are never moved) and that the
 #     four build workflows (Linux has two, with GTK 2 and with GTK 3) passed
-#     on that commit on main (its push, or a run by hand on main, which this
-#     starts when the push built nothing);
+#     on that commit on main (a push of it, the night's run, or one by hand
+#     on main; this starts those it has none of);
 #   - starts release.yml on the new tag without "dry-run", which publishes
 #     the release as a pushed tag would. (A tag pushed with this run's token
 #     starts no workflow by itself, so it is started here; there is never a
@@ -87,12 +87,12 @@ jobs:
           # engine's source, and pinned (BUILDING.md section 10, step 1)
           python3 tools/ci/runtimes_provenance.py --fail-on-stale ||
             fail "The runtimes asset in tools/oxt/external-assets.json is older than the engine's source (the list is above and in the summary). Run the \"Runtimes asset\" workflow on main's latest green builds with publish, pin its entry in a pull request, merge it and run this again (BUILDING.md section 10, step 1)."
-          # The newest run of each build on main for this commit: its push,
-          # or a run by hand on main. A push that changed nothing the build
-          # uses, such as documentation alone, starts no build, and since
-          # December 2026 a push starts no macOS build at all, and none of
-          # Linux with GTK 3 (main's run every night, nightly.yml), so one is
-          # started here, and this workflow is run again once it passed
+          # The newest run of each build on main for this commit, started by
+          # its push or by hand (the night's are). Since December 2026 a
+          # merge starts none (build-linux.yml, "MAIN"): main is built
+          # every night (nightly.yml), so the builds a commit has none of
+          # are started here, all at once, and this workflow is run again
+          # once they passed
           started=()
           for wf in build-windows.yml build-linux.yml linux-gtk3.yml build-macos.yml; do
             conclusion=$(gh api "repos/$GH_REPO/actions/workflows/$wf/runs?head_sha=$GITHUB_SHA&branch=main&per_page=30" \
@@ -106,7 +106,7 @@ jobs:
               fail "$wf on main for $GITHUB_SHA: $conclusion. Tag only a commit whose builds passed (run this again once they have)."
           done
           if [ "${#started[@]}" -gt 0 ]; then
-            fail "Nothing built $GITHUB_SHA on main yet with ${started[*]} (the macOS build and Linux's GTK 3 one run every night, and a change a build does not use starts none), so this started them on main; run this again once they have passed."
+            fail "Nothing built $GITHUB_SHA on main yet with ${started[*]} (main is built every night, not after every merge), so this started them on main; run this again once they have passed."
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"

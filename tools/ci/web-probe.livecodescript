@@ -877,8 +877,9 @@ end probeSpeech
 -- Printing that is cancelled prints nothing. open printing to pdf writes a
 -- PDF, which goes to the user as a download, being in /downloads:
 -- web_check.py reads its pages, link, anchor, bookmarks and document
--- information. With the printerOutput set to a file, printing writes a PDF
--- there.
+-- information, whose texts have Greek letters and a smiley, and one of which
+-- is a number that the script computed. With the printerOutput set to a file,
+-- printing writes a PDF there.
 command probePrint
    local tSettings, tAnswer, tStart, tPrinted, tCancelled, tOptions, tPdf, tFile, tFileResult, tData
    put the printerName & "|" & the printPaperSize & "|" & the printRectangle & "|" & \
@@ -907,16 +908,17 @@ command probePrint
    put the result into tCancelled
 
    put the milliseconds into tStart
-   put "Probe PDF" into tOptions["title"]
+   put "Probe PDF" && numToCodepoint(937) into tOptions["title"]
    put "OXT-Beyond" && numToCodepoint(233) into tOptions["Author"]
+   put 5 + 0.5 into tOptions["keywords"]
    open printing to pdf specialFolderPath("downloads") & "/probe.pdf" with options tOptions
-   print anchor "Probe" at 72,72
-   print link to url "https://example.com/probe" with rect 72,72,552,432
+   print anchor ("Probe" && numToCodepoint(937)) at 72,72
+   print link to url ("https://example.com/probe/" & numToCodepoint(233)) with rect 72,72,552,432
    print bookmark "Probe card" at 72,72
    print this card
    print break
-   print link to anchor "probe" with rect 0,0,100,100
-   print bookmark "Second page" with level 2
+   print link to anchor ("probe" && numToCodepoint(937)) with rect 0,0,100,100
+   print bookmark ("Second page" && numToCodepoint(128512)) with level 2
    print this card into 0,0,240,180
    close printing
    put the result into tPdf

@@ -15,9 +15,8 @@
 # You should have received a copy of the GNU General Public License
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
-
 """Small PDF files in the form that Windows' printer "Microsoft Print to PDF" gives
-them, for the tests of what reads them (drawing_diff.py's --printer and
+them, for the tests of what reads them (drawing_diff_printer.py and
 windows_print_check.py). Every place and size is in points, from the paper's top
 left, as a script has them.
 """

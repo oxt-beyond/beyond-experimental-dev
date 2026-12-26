@@ -94,9 +94,9 @@ the text of every one that asks for it.
 
 | Component | Version | Used by | Licence | Licence text |
 | --- | --- | --- | --- | --- |
-| cairo (including pixman) | 1.15.2, with LiveCode's additions for revPDFPrinter and OXT-Beyond's changes (see [`thirdparty/libcairo/ORIGIN`](thirdparty/libcairo/ORIGIN)) | revPDFPrinter (on Windows the server engine does not link it) | LGPL 2.1 or MPL 1.1, at your choice (pixman: MIT-style) | [`thirdparty/libcairo/docs/`](thirdparty/libcairo/docs/) (`COPYING`, `COPYING-LGPL-2.1`, `COPYING-MPL-1.1`); pixman terms are in the headers of `thirdparty/libcairo/src/pixman*` |
+| cairo (including pixman) | 1.18.6, and pixman 0.46.4, with OXT-Beyond's changes (see [`thirdparty/libcairo/ORIGIN`](thirdparty/libcairo/ORIGIN)) | revPDFPrinter (on Windows the server engine does not link it) | LGPL 2.1 or MPL 1.1, at your choice (pixman: MIT) | [`thirdparty/libcairo/docs/`](thirdparty/libcairo/docs/) (`COPYING`, `COPYING-LGPL-2.1`, `COPYING-MPL-1.1`; pixman's is `COPYING-pixman`, also in `ide/Open Source Licenses.txt`) |
 | CEF C++ wrapper and headers | 156.0.26 (`thirdparty/libcef/include/cef_version.h`) | browser widget, revBrowser | BSD 3-clause | [`thirdparty/libcef/LICENSE.txt`](thirdparty/libcef/LICENSE.txt) |
-| libffi | git commit `ee718066`, with two changes (see [`thirdparty/libffi/ORIGIN`](thirdparty/libffi/ORIGIN)) | LiveCode Builder runtime, `lc-compile`, `lc-run` | MIT | file headers in `thirdparty/libffi/`, [upstream](https://github.com/libffi/libffi/blob/master/LICENSE) |
+| libffi | 3.8.3, with its headers written for all platforms (see [`thirdparty/libffi/ORIGIN`](thirdparty/libffi/ORIGIN)) | LiveCode Builder runtime, `lc-compile`, `lc-run` | MIT | [`thirdparty/libffi/docs/LICENSE`](thirdparty/libffi/docs/LICENSE), also in `ide/Open Source Licenses.txt` |
 | giflib | 6.1.3 | engines, libgraphics | MIT | [`thirdparty/libgif/docs/COPYING`](thirdparty/libgif/docs/COPYING) |
 | libjpeg (IJG) | 9f | engines, libgraphics | IJG licence | "LEGAL ISSUES" in [`thirdparty/libjpeg/docs/README`](thirdparty/libjpeg/docs/README) |
 | libpng | 1.6.59 | engines, libgraphics | libpng licence | [`thirdparty/libpng/docs/LICENSE`](thirdparty/libpng/docs/LICENSE) |
