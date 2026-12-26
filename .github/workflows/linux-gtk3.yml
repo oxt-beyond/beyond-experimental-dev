@@ -101,6 +101,8 @@ on:
       - engine/src/sysdefs.h
       - tools/ci/linux_gtk_check.py
       - tools/ci/linux-gtk-check.livecodescript
+      - tools/ci/linux_print_check.py
+      - tools/ci/linux-print-check.livecodescript
       - tools/ci/tests/test_linux_gtk3.py
       - util/weak_stub_maker.pl
 
@@ -1256,6 +1258,14 @@ jobs:
           case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
           python3 tools/ci/grab_menu_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/grab-menu-check.log" --shots "$RUNNER_TEMP/logs/grab-menu-shots"
+
+      - name: Print check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/linux_print_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/linux-print-check.log"
 
       - name: Line selection check
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}

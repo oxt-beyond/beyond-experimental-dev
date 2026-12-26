@@ -28,6 +28,9 @@ Use the <printRectangle> property to determine the printable region of
 the physical page as returned by the printer. This rectangle will always
 be contained within the printPaperRectangle.
 
+On Linux, the margins of the printer are not known, and the
+<printRectangle> is the whole page.
+
 The <printRectangle> property is read-only and cannot be set.
 
 References: print (command), answer printer (command),

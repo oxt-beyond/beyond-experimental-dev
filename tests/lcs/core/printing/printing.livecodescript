@@ -1100,6 +1100,32 @@ on TestOpenPrintingBadDest
       EE_PRINT_UNKNOWNDST
 end TestOpenPrintingBadDest
 
+private command _TestResult pResult
+   return pResult
+end _TestResult
+
+private command _TestEndNothing pWhen
+   _TestResult "one"
+   close printing
+   TestAssertIs "close printing" && pWhen && "leaves the result", the result, "one"
+   _TestResult "two"
+   cancel printing
+   TestAssertIs "cancel printing" && pWhen && "leaves the result", the result, "two"
+   reset printing
+   TestAssertIs "reset printing" && pWhen && "empties the result", the result, empty
+end _TestEndNothing
+
+-- OXT-Beyond: to end what was never begun is no printing. The engine doesn't
+-- ask for the printer then (the IDE closes the printing before it shows a
+-- script's error), and the result is as it is with one.
+on TestEndingWhatNeverBegan
+   TestSkipIfNot "desktop"
+
+   _TestEndNothing "without a printer"
+   get the printPaperSize
+   _TestEndNothing "with one"
+end TestEndingWhatNeverBegan
+
 -- OXT-Beyond: the printTitle keeps any characters. It was kept as native
 -- text, so those of another alphabet became question marks.
 on TestThePrintTitleHasAnyCharacters

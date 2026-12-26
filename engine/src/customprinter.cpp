@@ -1227,7 +1227,7 @@ public:
 
 	const char *Error(void) const;
 
-	MCPrinterResult Start(const char *p_title, MCArrayRef p_options);
+	MCPrinterResult Start(const char *p_title, const char *p_filename, MCArrayRef p_options);
 	MCPrinterResult Finish(void);
 
 	MCPrinterResult Cancel(void);
@@ -1306,7 +1306,7 @@ static bool convert_options_array(void *p_context, MCArrayRef p_array, MCNameRef
 	return true;
 }
 
-MCPrinterResult MCCustomPrinterDevice::Start(const char *p_title, MCArrayRef p_options)
+MCPrinterResult MCCustomPrinterDevice::Start(const char *p_title, const char *p_filename, MCArrayRef p_options)
 {
 	MCPrinterResult t_result;
 	t_result = PRINTER_RESULT_SUCCESS;
@@ -1318,7 +1318,7 @@ MCPrinterResult MCCustomPrinterDevice::Start(const char *p_title, MCArrayRef p_o
 	// Now begin the document.
 	MCCustomPrinterDocument t_document;
 	t_document . title = p_title;
-	t_document . filename = MCPrintingGetPrinter() -> GetDeviceOutputLocation();
+	t_document . filename = p_filename;
 
 	// Extract the option strings
 	char **t_option_keys, **t_option_values;
@@ -1710,7 +1710,9 @@ MCPrinterResult MCCustomPrinter::DoBeginPrint(MCStringRef p_document, MCPrinterD
     {
         MCAutoStringRefAsUTF8String t_doc;
         /* UNCHECKED */ t_doc . Lock(p_document);
-        t_result = t_printer_device -> Start(*t_doc, m_device_options);
+        // OXT-Beyond: the file is this printer's own. (It was that of the script's
+        //   printer, which is another when Linux's has its pages made by this one)
+        t_result = t_printer_device -> Start(*t_doc, GetDeviceOutputLocation(), m_device_options);
     }
 
 	if (t_result == PRINTER_RESULT_SUCCESS)

@@ -232,6 +232,16 @@ class Runs(Folders):
         self.assertNotIn('PDF', drawing_diff.describe([])[0])
         self.assertIn('every printed PDF', drawing_diff.describe([], printed=True)[0])
 
+    def test_the_report_has_every_letter(self):
+        # What a program prints on Windows is in the code page of that computer,
+        # which seldom has a "\u0159": the check ended there, in the middle of its report
+        old, new = [self.make(name, metrics={('case-007', 'lines'): text}) for name, text in (('old', 'p\u0159'), ('new', 'x'))]
+        env = {key: value for key, value in os.environ.items() if not key.startswith('GITHUB_')}
+        done = subprocess.run([sys.executable, os.path.join(CI, 'drawing_diff.py'), 'compare', old, new], stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, env=dict(env, PYTHONIOENCODING='cp1252'), timeout=60)
+        self.assertIn('  case-007: lines was p\u0159 and is x', done.stdout.decode('utf-8'))
+        self.assertEqual(done.returncode, drawing_diff.DIFFERENT)
+
     # ---------------------------------------------------- not a whole run
 
     def refused(self, folder):
@@ -1084,6 +1094,17 @@ class Files(unittest.TestCase):
                                              'put the rect of button "b" into tThemed')]
         self.assertEqual(places, sorted(places))
         self.assertEqual(handler.count('of button "b" to 10'), 1)
+
+    def test_a_fields_lines_end_inside_it_when_they_are_printed(self):
+        # On Windows a line is up to a tenth wider in a PDF than on the
+        # screen, and a release up to 0.2.10 leaves out what stands outside
+        # of the field in some of its runs only. The field is printed with
+        # room for that. What is measured of it, and its picture, are of
+        # the field as it was
+        handler = re.search(r'^command textCase\b.*?^end textCase$', self.script, re.M | re.S).group(0)
+        self.assertRegex(handler, r'if sPrinting then\n\s+set the rightMargin of field "f" to 60\n\s+end if\n'
+                                  r'\s+snapshotCase pCase\nend textCase$')
+        self.assertEqual(handler.count('Margin'), 1)
 
     def test_the_linux_build_runs_it_against_the_newest_release(self):
         with open(os.path.join(REPO, '.github', 'workflows', 'build-linux.yml'), encoding='utf-8') as f:

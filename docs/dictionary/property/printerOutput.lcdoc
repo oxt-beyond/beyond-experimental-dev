@@ -31,7 +31,7 @@ The <printerOutput> can be one of the following values. The default value
 depends on the printer driver
 
   	- Windows Vista uses XPS format.
-  	- UNIX uses PostScript format.
+  	- Linux uses PDF format.
   	- Mac OS X uses PDF format.
   	- Older Windows versions use a system-specific format.
 

@@ -4019,12 +4019,13 @@ one. [`test_linux_gtk3_workflow.py`](tools/ci/tests/test_linux_gtk3_workflow.py)
 holds the two together: a check that is added to one, or changed, must be
 in the other as well, or the test must say why it is not.
 [`test_linux_gtk3.py`](tools/ci/tests/test_linux_gtk3.py) checks what each
-build is made of. These four look at what depends on the GTK; both
+build is made of. These five look at what depends on the GTK; both
 workflows run them, and each takes the `standalone-community` of either
 build:
 
 ```sh
 python3 tools/ci/linux_gtk_check.py --engine linux-x86_64-gtk3-bin/standalone-community --gtk 3
+python3 tools/ci/linux_print_check.py --engine linux-x86_64-gtk3-bin/standalone-community
 python3 tools/ci/drag_drop_check.py --engine linux-x86_64-gtk3-bin/standalone-community \
   --other linux-x86_64-bin/standalone-community
 python3 tools/ci/term_check.py --engine linux-x86_64-gtk3-bin/standalone-community
@@ -4033,13 +4034,15 @@ python3 tools/ci/drawing_diff.py check --other-theme --old linux-x86_64-bin/stan
 ```
 
 The first looks at which GTK the engine loads, and that nothing of the
-other comes with it; of the GTK 3 build it also looks at how fields, sliders
-and menus come out in the themes that GTK 3 has built in. The second drags
-text and files inside a program and between two, here one of each build. The
-third sends the engine the signal of a logout while it is busy with other
-things. The last compares what the two draw, print to a PDF and measure:
-with `--other-theme` a picture and a PDF may differ where the theme draws,
-and nowhere else. They need Xvfb, xdotool and ImageMagick.
+other comes with it; of the GTK 3 build it also looks at how fields,
+sliders and menus come out in the themes that GTK 3 has built in. The
+second prints, with stand-ins for `lp` and `lpstat`, and answers GTK's two
+print dialogs with the keyboard. The third drags text and files inside a
+program and between two, here one of each build. The fourth sends the
+engine the signal of a logout while it is busy with other things. The last
+compares what the two draw, print to a PDF and measure: with
+`--other-theme` a picture and a PDF may differ where the theme draws, and
+nowhere else. They need Xvfb, xdotool, openbox and ImageMagick.
 
 ## 13. Building on macOS
 

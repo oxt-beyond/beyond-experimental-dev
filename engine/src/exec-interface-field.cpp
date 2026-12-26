@@ -1130,7 +1130,13 @@ void MCField::SetFlaggedRanges(MCExecContext& ctxt, uint32_t p_part, const MCInt
         
         // MW-2012-03-23: [[ Bug 10118 ]] Both range_start and range_end are already
         //   offset from the start of the field.
-        SetFlaggedOfCharChunk(ctxt, p_part, MCU_max(si, t_range_start), MCU_min(ei, t_range_end), true);
+        t_range_start = MCU_max(si, t_range_start);
+        t_range_end = MCU_min(ei, t_range_end);
+
+        // OXT-Beyond: a range that ends before it starts ("5,2") has no chars. It
+        //   crashed the engine.
+        if (t_range_start < t_range_end)
+            SetFlaggedOfCharChunk(ctxt, p_part, t_range_start, t_range_end, true);
     }
 }
 

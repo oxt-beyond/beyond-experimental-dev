@@ -1094,4 +1094,6 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
+    # (its report can have the text of a card, in letters that Windows' code page has not)
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
     sys.exit(main())

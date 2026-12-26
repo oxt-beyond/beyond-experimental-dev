@@ -508,6 +508,14 @@ command textCase pCase, pSample, pFont, pSize, pStyle, pAlign, pFixedHeight, pBo
       end if
    end if
    themedAreas pCase, tThemed
+   -- (On Windows a line is wider in a PDF than on the screen, where it was
+   -- broken, and its last letter can stand outside of the field. Whether the
+   -- PDF still has it is not a thing to compare either: up to release 0.2.10,
+   -- a line with accents is one piece at one time and two at another, and a
+   -- piece of which nothing shows is left out. So the lines end further in)
+   if sPrinting then
+      set the rightMargin of field "f" to 60
+   end if
    snapshotCase pCase
 end textCase
 

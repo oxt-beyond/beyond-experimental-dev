@@ -586,6 +586,24 @@ gtk_print_dialog libgtk-x11-2.0.so.0
 	gtk_print_settings_get_page_ranges: (pointer, pointer) -> (pointer)
 	gtk_print_unix_dialog_set_manual_capabilities:(pointer,integer)->()
 
+	gtk_print_settings_foreach: (pointer, pointer, pointer) -> ()
+	gtk_print_settings_get_print_pages: (pointer) -> (integer)
+	gtk_print_settings_set_page_ranges: (pointer, pointer, integer) -> ()
+	gtk_print_settings_set_print_pages: (pointer, integer) -> ()
+	gtk_print_settings_set_printer: (pointer, pointer) -> ()
+	gtk_print_unix_dialog_set_page_setup: (pointer, pointer) -> ()
+
+	gtk_page_setup_get_paper_size: (pointer) -> (pointer)
+	gtk_page_setup_new: () -> (pointer)
+	gtk_page_setup_set_orientation: (pointer, integer) -> ()
+	gtk_page_setup_set_paper_size_and_default_margins: (pointer, pointer) -> ()
+	gtk_page_setup_unix_dialog_set_page_setup: (pointer, pointer) -> ()
+	gtk_paper_size_free: (pointer) -> ()
+	gtk_paper_size_get_height: (pointer, integer) -> (double)
+	gtk_paper_size_get_paper_sizes: (integer) -> (pointer)
+	gtk_paper_size_get_width: (pointer, integer) -> (double)
+	gtk_paper_size_new_custom: (pointer, pointer, double, double, integer) -> (pointer)
+
 gtk_file_dialog libgtk-x11-2.0.so.0
 	gtk_file_filter_new: () -> (pointer)
 	gtk_file_filter_set_name: (pointer, pointer) -> ()
@@ -679,6 +697,7 @@ glib libglib-2.0.so.0
 	g_source_destroy: (pointer) -> ()
 	g_slist_free: (pointer) -> ()
 	g_get_user_special_dir: (integer) -> (pointer)
+	g_filename_from_uri: (pointer, pointer, pointer) -> (pointer)
 
 # OXT-Beyond: the desktop's light or dark setting, for the
 # useDesktopAppearance (lnxgtktheme.cpp)

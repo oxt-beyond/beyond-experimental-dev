@@ -238,8 +238,10 @@ void MCPrinter::SetDeviceCommand(MCStringRef p_command)
 		m_device_command = NULL;
 	else
     {
+        // OXT-Beyond: as UTF-8, as the output's file is. (A character that is
+        //   not in the native text became a question mark.)
         char *t_command;
-        /* UNCHECKED */ MCStringConvertToCString(p_command, t_command);
+        /* UNCHECKED */ MCStringConvertToUTF8String(p_command, t_command);
 		m_device_command = t_command;
     }
 }
@@ -424,6 +426,7 @@ void MCPrinter::Open(bool p_cancelled)
 			if (m_loop_status == STATUS_READY)
 			{
 				MCAutoStringRef t_job_name;
+				// OXT-Beyond: also when a script has emptied the printTitle
 				if (GetJobName() == nil || MCStringIsEmpty(GetJobName()))
 					t_job_name = MCdefaultstackptr -> gettitletext();
 				else

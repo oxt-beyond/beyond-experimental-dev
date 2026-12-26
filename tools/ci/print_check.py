@@ -140,9 +140,11 @@ def asked_when_needed(change, name, does=''):
     one the default printer: it finds that one, whose name this is. change: what makes it
     that; does: what the script does then, before it says what is set. An engine that asks
     for the default printer as it starts keeps every app waiting for one of the network
-    that is asleep."""
+    that is asleep. To end what was never begun needs none either: the IDE closes the
+    printing before it shows a script's error."""
     return ('the default printer is asked for when a script first needs it', '',
-            'waitForCheck; %stell the printerName' % does, change, '[%s] *|device' % name)
+            'close printing; cancel printing; reset printing; waitForCheck; %stell the printerName' % does,
+            change, '[%s] *|device' % name)
 
 
 # ---------------------------------------------------------- what is on a page

@@ -3057,6 +3057,19 @@ jobs:
           python3 tools/ci/grab_menu_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/grab-menu-check.log" --shots "$RUNNER_TEMP/logs/grab-menu-shots"
 
+      # Printing to a printer, with stand-ins for lp and lpstat (the engine's
+      # own tests of it need a screen), and "answer printer" and "answer page
+      # setup", answered with the keyboard: GTK's dialogs start with what the
+      # script has set, what is chosen in them is what the script has then, and
+      # Cancel changes nothing (tools/ci/linux_print_check.py)
+      - name: Print check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && contains(matrix.checks, ' system ') }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/linux_print_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/linux-print-check.log"
+
       # What a user selects with a triple-click, or a drag from one, and then
       # extends with Shift is what Copy copies, made with the system's mouse
       # and keyboard: up to 0.2.9 the clicked line was copied empty or

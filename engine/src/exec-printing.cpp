@@ -438,6 +438,14 @@ MCPrinter *MCPrintingGetPrinter(void)
 	return s_system_printer;
 }
 
+// Whether a script has needed one yet. Before that nothing is open and nothing is
+// set, so to close, cancel or reset the printing is no reason to ask for it: the
+// IDE closes the printing before it shows a script's error.
+static bool MCPrintingHasPrinter(void)
+{
+	return s_job_printer != nil || s_system_printer != nil;
+}
+
 static void MCPrintingDropJobPrinter(void)
 {
 	delete s_job_printer;
@@ -465,6 +473,9 @@ void MCPrintingFinalize(void)
 
 void MCPrintingExecCancelPrinting(MCExecContext& ctxt) 
 {
+	if (!MCPrintingHasPrinter())
+		return;
+
 	MCPrintingGetPrinter() -> Cancel();
 	MCPrintingDropJobPrinter();
 }
@@ -473,6 +484,13 @@ void MCPrintingExecCancelPrinting(MCExecContext& ctxt)
 
 void MCPrintingExecResetPrinting(MCExecContext& ctxt)
 {
+	if (!MCPrintingHasPrinter())
+	{
+		// (the printer has its own settings when it is made)
+		ctxt . SetTheResultToEmpty();
+		return;
+	}
+
 	MCPrintingGetPrinter() -> Reset();
 	MCPrintingDropJobPrinter();
 }
@@ -776,6 +794,9 @@ void MCPrintingExecOpenPrintingWithDialog(MCExecContext& ctxt, bool p_as_sheet)
 
 void MCPrintingExecClosePrinting(MCExecContext& ctxt)
 {
+	if (!MCPrintingHasPrinter())
+		return;
+
 	MCPrintingGetPrinter() -> Close();
 	// OXT-Beyond: 'open printing' nests (MCPrinter counts the opens), so the
 	// 'close printing' that answers an inner 'open printing' only steps the
@@ -1138,7 +1159,7 @@ void MCPrintingGetPrintCommand(MCExecContext& ctxt, MCStringRef &r_command)
 {	
 	if (MCPrintingGetPrinter() -> GetDeviceCommand() == NULL)
 		r_command = (MCStringRef)MCValueRetain(kMCEmptyString);
-	else if (!MCStringCreateWithCString(MCPrintingGetPrinter() -> GetDeviceCommand(), r_command))
+	else if (!MCStringCreateWithBytes((const byte_t *)MCPrintingGetPrinter() -> GetDeviceCommand(), strlen(MCPrintingGetPrinter() -> GetDeviceCommand()), kMCStringEncodingUTF8, false, r_command))
 		ctxt . Throw();
 }
 

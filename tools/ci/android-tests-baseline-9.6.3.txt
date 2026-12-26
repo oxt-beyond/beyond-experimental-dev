@@ -218,6 +218,7 @@ lcs: core/field/bidi-order: TestTextAfterAClosedEmbedding
 lcs: core/field/bidi-order: TestTextAfterAClosedIsolate
 lcs: core/field/bidi-order: TestZWNJInAWord
 lcs: core/field/effective-textFont-of-chunk: TestEffectiveTextFontOfChunkOwnFont  # 9.6.3 answers the field's font for every chunk (LiveCode bug 22103); fixed in OXT-Beyond's engine (#740)
+? lcs: core/field/flagged-range-backwards: TestARangeThatEndsBeforeItStarts  # 9.6.3 gives a piece of the field's text a length below 0, which can crash it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/flaggedRanges-of-chunks: TestFlaggedRangesOfCharacters  # 9.6.3 counts the flaggedRanges of a part of a field from the wrong character; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/flaggedRanges-of-chunks: TestFlaggedRangesOfLines  # 9.6.3 counts the flaggedRanges of a part of a field from the wrong character; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/flaggedRanges-of-chunks: TestFlaggedRangesOfNothing  # 9.6.3's engine hangs: the flaggedRanges of a line without text; fixed in OXT-Beyond's engine (December 2026)
@@ -295,9 +296,11 @@ lcs: core/files/process-list: TestEndedProcessLeavesWhenSet  # 9.6.3 cannot comp
 lcs: core/files/process-list: TestEndedProcessStaysByDefault  # 9.6.3 cannot compile the script: the closeEndedProcesses, new in 0.2.8-dp.3
 lcs: core/files/process-list: TestEndedWriteProcessLeaves  # 9.6.3 cannot compile the script: the closeEndedProcesses, new in 0.2.8-dp.3
 lcs: core/files/process-list: TestRunningProcessStaysWhenSet  # 9.6.3 cannot compile the script: the closeEndedProcesses, new in 0.2.8-dp.3
+lcs: core/files/stack-formats: TestAGraphicWhoseLabelIsNotNativeKeepsItsFont  # 9.6.3 saves such a graphic with another object's font; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/files/stack-formats: TestALegacySaveLeavesTheStackAsItWas  # 9.6.3 makes the stack's and the script's keys "?" when it saves in the 2.7 or 5.5 format; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/files/stack-formats: TestALegacySaveOfAnyTextOpens  # 9.6.3 saves a stack it cannot open; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/files/stack-formats: TestEmptyCompactFieldTextIsEmpty  # 9.6.3's strtok goes on from a string already freed, which can crash it; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/files/stack-formats: TestLabelsThatAreNotNativeComeBackInEveryFormat  # 9.6.3 saves labels that are not native as native text in the formats before 7.0, or reads them as such; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/files/text-line-endings: TestBinaryAndReadingAsBefore  # 9.6.3 cannot compile the script: the textLineEndings, new after 0.2.8 (#714)
 lcs: core/files/text-line-endings: TestCRLFWritesCRLF  # 9.6.3 cannot compile the script: the textLineEndings, new after 0.2.8 (#714)
 lcs: core/files/text-line-endings: TestCRWritesCR  # 9.6.3 cannot compile the script: the textLineEndings, new after 0.2.8 (#714)

@@ -195,6 +195,8 @@ on:
       - 'tools/ci/drag_drop_check.py'
       - 'tools/ci/grab-menu-check.livecodescript'
       - 'tools/ci/grab_menu_check.py'
+      - 'tools/ci/linux-print-check.livecodescript'
+      - 'tools/ci/linux_print_check.py'
       - 'tools/ci/line-selection-check.livecodescript'
       - 'tools/ci/line_selection_check.py'
       - 'tools/ci/clipboard_exchange_check.py'
