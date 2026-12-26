@@ -48,6 +48,14 @@ extern HANDLE g_socket_wakeup;
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// While a secure connection waits for the other end's part of the handshake, there
+// is nothing to write to it. (In LiveCode it was written to all the same, again and
+// again, which kept a processor busy for as long as it took.)
+bool MCSocket::awaitsanswer() const
+{
+	return connected && (sslstate & SSTATE_AWAITANSWER) != 0;
+}
+
 uint32_t MCSocket::eventswanted() const
 {
 	if (fd == 0 || resolve_state == kMCSocketStateResolving || resolve_state == kMCSocketStateError)
@@ -70,9 +78,9 @@ uint32_t MCSocket::eventswanted() const
 		return 0;
 
 	uint32_t t_events = 0;
-	if (accepting || (connected && !closing))
+	if (accepting || (connected && !closing) || awaitsanswer())
 		t_events |= kMCSocketEventRead;
-	if (!accepting && (!connected || wevents != NULL))
+	if (!accepting && (!connected || wevents != NULL) && !awaitsanswer())
 		t_events |= kMCSocketEventWrite;
 	// (a command that waits for this socket does not hear of it: handleevents)
 	if (!waiting)
@@ -121,6 +129,8 @@ void MCSocket::setselect()
 			bioselectstate |= BIONB_TESTREAD;
 		if (!connected || wevents != NULL)
 			bioselectstate |= BIONB_TESTWRITE;
+		if (awaitsanswer())
+			bioselectstate = BIONB_TESTREAD;
 		setselect(bioselectstate);
 	}
 }
@@ -289,7 +299,8 @@ bool MCSocketsHandleAsked(void)
 {
 	for (uindex_t i = 0; i < MCsockets.GetCount(); i++)
 	{
-		if (MCsockets[i]->doread)
+		// (A secure one is asked when it is connected: that starts the handshake.)
+		if (MCsockets[i]->doread && (MCsockets[i]->connected || !MCsockets[i]->secure))
 		{
 			MCsockets[i]->readsome();
 			i = 0;

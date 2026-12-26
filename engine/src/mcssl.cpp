@@ -301,6 +301,9 @@ bool MCCrypt_rsa_op(bool p_encrypt, RSA_KEYTYPE p_key_type, const char *p_messag
         MCCStringClone("error: ssl library initialization failed", r_result);
         return false;
     }
+
+    // OXT-Beyond: what is there is not the error of this (it was told as if it were)
+    ERR_clear_error();
     
     bool t_success = true;
 	RSA *t_rsa = NULL;
@@ -416,6 +419,9 @@ bool MCCrypt_rsa_op(bool p_encrypt, bool p_is_public, MCStringRef p_message_in, 
 	// the others took what the call before had left here for theirs
 	uint4 t_outlen = 0;
 	char *t_ssl_encode;
+
+	// (nor is an error of OpenSSL's that is there already one of this)
+	ERR_clear_error();
 
     MCAutoMallocPointer<char>t_data, t_key, t_salt, t_iv, t_cipher;
     /* UNCHECKED */ MCStringConvertToCString(MCNameGetString(p_cipher), &t_cipher);
