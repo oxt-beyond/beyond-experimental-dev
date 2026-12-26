@@ -1398,7 +1398,7 @@ MCVariable *MCVarref::fetchvar(MCExecContext& ctxt)
 		return handler -> getvar(index, isparam);
 	}
 	
-	return t_parentscript -> GetVariable(index);
+	return t_parentscript -> GetVariable(ctxt . GetParentScriptObject(), index);
 }
 
 MCContainer *MCVarref::fetchcontainer(MCExecContext& ctxt)

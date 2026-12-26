@@ -338,7 +338,7 @@ void MCDebuggingGetExecutionContexts(MCExecContext& ctxt, MCStringRef& r_value)
                 if (t_success && t_waiting -> GetParentScript() != NULL)
                 {
                     MCAutoValueRef t_parent;
-                    t_success = t_waiting -> GetParentScript() -> GetParent() -> GetObject() -> names(P_LONG_ID, &t_parent) &&
+                    t_success = t_waiting -> GetParentScriptObject() -> names(P_LONG_ID, &t_parent) &&
                                 MCListAppend(*t_context, *t_parent);
                 }
             }

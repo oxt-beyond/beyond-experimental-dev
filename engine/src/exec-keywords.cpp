@@ -111,14 +111,11 @@ void MCKeywordsExecResolveCommandOrFunction(MCExecContext& ctxt, MCNameRef p_nam
     // If we are in parentScript context, then the object we search for
     // private handlers in is the parentScript's object, rather than the
     // ep's.
-    MCParentScriptUse *t_parentscript;
-    t_parentscript = ctxt . GetParentScript();
-    
     MCObject *t_object;
-    if (t_parentscript == NULL)
+    if (ctxt . GetParentScript() == NULL)
         t_object = ctxt . GetObject();
     else
-        t_object = t_parentscript -> GetParent() -> GetObject();
+        t_object = ctxt . GetParentScriptObject();
     
     // MW-2008-10-28: [[ ParentScripts ]] Private handlers are resolved
     //   relative to the object containing the handler we are executing.
@@ -229,7 +226,7 @@ void MCKeywordsExecCommandOrFunction(MCExecContext& ctxt, MCHandler *handler, MC
         if (ctxt . GetParentScript() == nil)
             stat = p -> exechandler(handler, params);
         else
-            stat = p -> execparenthandler(handler, params, ctxt . GetParentScript());
+            stat = p -> execparenthandler(handler, params, ctxt . GetParentScript(), ctxt . GetParentScriptObject());
         
         switch(stat)
         {

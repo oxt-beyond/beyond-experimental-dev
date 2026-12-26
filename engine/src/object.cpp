@@ -1070,7 +1070,7 @@ Exec_stat MCObject::exechandler(MCHandler *hptr, MCParameter *params)
 	return stat;
 }
 
-Exec_stat MCObject::execparenthandler(MCHandler *hptr, MCParameter *params, MCParentScriptUse *parentscript)
+Exec_stat MCObject::execparenthandler(MCHandler *hptr, MCParameter *params, MCParentScriptUse *parentscript, MCObject *p_parentscript_object)
 {
 	Exec_stat stat;
 	if (MCHandlersAreTooDeep((char *)&stat))
@@ -1083,18 +1083,17 @@ Exec_stat MCObject::execparenthandler(MCHandler *hptr, MCParameter *params, MCPa
 	if (MCMessageWatcher::IsTold())
 		MCObjectReportHandler(this, hptr, params);
 
-	MCObject *t_parentscript_object = parentscript->GetParent()->GetObject();
-	t_parentscript_object->lockforexecution();
+	p_parentscript_object->lockforexecution();
 
-    MCExecContext ctxt(this, t_parentscript_object -> hlist, hptr);
-	ctxt.SetParentScript(parentscript);
+    MCExecContext ctxt(this, p_parentscript_object -> hlist, hptr);
+	ctxt.SetParentScript(parentscript, p_parentscript_object);
 	if (MCDebugger::HasTraceStack())
 		stat = MCDebugger::Run(hptr, ctxt, params);
 	else
 		stat = hptr->exec(ctxt, params);
 	if (stat == ES_ERROR)
-		MCObjectAddOwnerToError(this, parentscript -> GetParent() -> GetObject());
-	t_parentscript_object->unlockforexecution();
+		MCObjectAddOwnerToError(this, p_parentscript_object);
+	p_parentscript_object->unlockforexecution();
 
 	return stat;
 }
@@ -1107,22 +1106,18 @@ Exec_stat MCObject::handleparent(Handler_type p_handler_type, MCNameRef p_messag
 	Exec_stat t_stat;
 	t_stat = ES_NOT_HANDLED;
 
-	// Fetch the first parentScript (Use).
-	MCParentScriptUse *t_parentscript;
-	t_parentscript = parent_script;
-
-	// Loop until the chain is exhausted. (Note that this is the chain of
-	// parentScript USES - it lies parallel the chain of parentScript
-	// properties).
-	while(t_parentscript != NULL)
+	// Start with the first parentScript (Use), and loop until the chain is
+	// exhausted. (Note that this is the chain of parentScript USES - it lies
+	// parallel the chain of parentScript properties). If the parent object
+	// hasn't been resolved, we are done.
+	//
+	// OXT-Beyond: The handlers may change the chain. The message goes on its
+	//   way as it was
+	for(MCParentScriptPath t_path(parent_script); t_path . GetObject() != NULL; t_path . Next())
 	{
 		// Fetch the object containing the script of this parentScript
 		MCObject *t_parent_object;
-		t_parent_object = t_parentscript -> GetParent() -> GetObject();
-
-		// If the parent object hasn't been resolved, we are done.
-		if (t_parent_object == NULL)
-			break;
+		t_parent_object = t_path . GetObject();
 
 		// Make sure the parent object's script is compiled.
 		t_parent_object -> parsescript(True);
@@ -1139,7 +1134,7 @@ Exec_stat MCObject::handleparent(Handler_type p_handler_type, MCNameRef p_messag
 				if (!t_parent_handler -> isprivate())
 				{
 					// Execute the handler we have found in parent context
-					t_stat = execparenthandler(t_parent_handler, p_parameters, t_parentscript);
+					t_stat = execparenthandler(t_parent_handler, p_parameters, t_path . GetUse(), t_parent_object);
 
 					// If the execution didn't fall through due to passing.
 					if (t_stat != ES_PASS && t_stat != ES_NOT_HANDLED)
@@ -1147,11 +1142,6 @@ Exec_stat MCObject::handleparent(Handler_type p_handler_type, MCNameRef p_messag
 				}
 			}
 		}
-
-		// MW-2013-05-30: [[ InheritedPscripts] Move to the next parentScript in
-		//   the chain (making sure we use the parallel 'use' chain for this
-		//   instance).
-		t_parentscript = t_parentscript -> GetSuper();
 	}
 
 	return t_stat;
@@ -5245,7 +5235,12 @@ bool MCObject::resolveparentscript(void)
 	if (t_object != NULL &&
         t_object != this)
 	{
-		t_script -> Resolve(t_object);
+		// OXT-Beyond: (It is none if it has this one for its behavior itself)
+		if (!t_script -> Resolve(t_object))
+		{
+			t_script -> Block();
+			return true;
+		}
 
 		// MW-2015-05-30: [[ InheritedPscripts ]] Next we must ensure the
 		//   existence of the inheritence hierarchy, so resolve the parentScript's

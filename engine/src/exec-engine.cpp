@@ -670,7 +670,7 @@ void MCEngineEvalValueWithObject(MCExecContext& ctxt, MCStringRef p_script, MCOb
 	MCExecContext t_ctxt(ctxt);
 
 	t_ctxt.SetObject(p_object . object);
-	t_ctxt.SetParentScript(nil);
+	t_ctxt.SetParentScript(nil, nil);
 
 	p_object . object -> eval(t_ctxt, p_script, r_value);
 	if (t_ctxt.HasError())

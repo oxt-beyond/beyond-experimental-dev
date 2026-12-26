@@ -115,12 +115,12 @@ public:
 	
 	Exec_stat GetExecStat(void)
 	{
-		return m_stat;
+		return static_cast<Exec_stat>(m_stat);
 	}
 
     void SetExecStat(Exec_stat p_stat)
     {
-        m_stat = p_stat;
+        m_stat = static_cast<uint8_t>(p_stat);
     }
     
 	///////////
@@ -513,14 +513,22 @@ public:
         m_pos = p_pos;
     }
     
-	void SetParentScript(MCParentScriptUse *p_parentscript)
+	void SetParentScript(MCParentScriptUse *p_parentscript, MCObject *p_parentscript_object)
 	{
         m_parentscript = p_parentscript;
+        m_parentscript_object = p_parentscript_object;
 	}
 
     MCParentScriptUse *GetParentScript(void) const
 	{
         return m_parentscript;
+	}
+
+    // OXT-Beyond: the object whose script runs, in parentScript context. (The use may
+    //   have lost it since the handler began: its stack has another name now)
+    MCObject *GetParentScriptObject(void) const
+	{
+        return m_parentscript_object;
 	}
     
     // OXT-Beyond: the object whose handler has called what runs now. For a command
@@ -611,7 +619,19 @@ public:
     bool EvalExprAsStrictInt(MCExpression *p_expr, Exec_errors p_error, integer_t& r_value);
     
 private:
-	Exec_stat m_stat;
+	// The small ones are kept small, and stand together: the engine's stack has a context
+	// for each handler that runs (MC_NOT_DURING_CALLS, above).
+
+	// (an Exec_stat)
+	uint8_t m_stat;
+
+    bool m_convertoctals : 1;
+    bool m_wholematches : 1;
+    bool m_usesystemdate : 1;
+    bool m_useunicode : 1;
+    // OXT-Beyond: false, as every handler starts (the constructors clear
+    // the context)
+    bool m_sequencesaslists : 1;
 
     MCObjectPtr m_object;
 
@@ -620,6 +640,7 @@ private:
     // so we can retrieve the correct script locals. If this is NULL, then we
     // are not in parentScript context.
     MCParentScriptUse *m_parentscript;
+    MCObject *m_parentscript_object;
 
     MCHandlerlist *m_hlist;
     MCHandler *m_curhandler;
@@ -637,14 +658,6 @@ private:
     uint2 m_pos;
     
     MCStringOptions m_string_options;
-    
-    bool m_convertoctals : 1;
-    bool m_wholematches : 1;
-    bool m_usesystemdate : 1;
-    bool m_useunicode : 1;
-    // OXT-Beyond: false, as every handler starts (the constructors clear
-    // the context)
-    bool m_sequencesaslists : 1;
 };
 
 ////////////////////////////////////////////////////////////////////////////////

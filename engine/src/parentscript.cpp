@@ -90,8 +90,14 @@ MCParentScriptUse::MCParentScriptUse(MCParentScript *p_parent, MCObject *p_refer
 
 	// Locals variables will be created on first use of the parent script at which
 	// point the parent script's object's variable list will be copied.
-	m_local_count = 0;
-	m_locals = NULL;
+	m_locals.object = NULL;
+	m_locals.variables = NULL;
+	m_locals.count = 0;
+	m_locals.next = NULL;
+	m_left_locals = NULL;
+
+	m_lock_count = 0;
+	m_is_released = false;
 }
 
 MCParentScriptUse::~MCParentScriptUse(void)
@@ -104,16 +110,12 @@ MCParentScriptUse::~MCParentScriptUse(void)
 		m_super_use -> Release();
 }
 
-MCVariable *MCParentScriptUse::GetVariable(uint32_t i)
+// Make the variables that the object's script has now
+void MCParentScriptUse::Locals::Create(MCObject *p_object)
 {
-	// If locals have already been allocated for this use, return the approp-
-	// riate variable object.
-	if (m_locals != NULL)
-		return m_locals[i];
-
 	// Fetch the handler list of our parentScript
 	MCHandlerlist *t_handlers;
-	t_handlers = GetParent() -> GetObject() -> gethandlers();
+	t_handlers = p_object -> gethandlers();
 
 	// Fetch the initializers for our parentScript
 	MCValueRef *t_vinits;
@@ -124,19 +126,53 @@ MCVariable *MCParentScriptUse::GetVariable(uint32_t i)
 	t_vars = t_handlers -> getvars();
 
 	// Allocate the array of variables needed
-	m_local_count = t_handlers -> getnvars();
-	m_locals = new (nothrow) MCVariable *[m_local_count];
+	object = p_object;
+	count = t_handlers -> getnvars();
+	variables = new (nothrow) MCVariable *[count];
 
 	// Loop through initializing the variables as appropriate
-	for(uint32_t j = 0; j < m_local_count; ++j, t_vars = t_vars -> getnext())
+	for(uint32_t j = 0; j < count; ++j, t_vars = t_vars -> getnext())
 	{
 		// AL-2013-02-04: [[ Bug 9981 ]] Make sure the variable is created with its name so
 		//   it can be watched.
-		/* UNCHECKED */ MCVariable::createwithname(t_vars -> getname(), m_locals[j]);
-		m_locals[j] -> setvalueref(t_vinits[j] != nil ? t_vinits[j] : kMCNull);
+		/* UNCHECKED */ MCVariable::createwithname(t_vars -> getname(), variables[j]);
+		variables[j] -> setvalueref(t_vinits[j] != nil ? t_vinits[j] : kMCNull);
+	}
+}
+
+void MCParentScriptUse::Locals::Clear(void)
+{
+	// Now delete all the associated locals
+	for(uint32_t i = 0; i < count; ++i)
+		delete variables[i];
+
+	// Finally delete the locals array
+	delete[] variables; /* Allocated with new[] */
+
+	object = NULL;
+	variables = NULL;
+	count = 0;
+}
+
+MCVariable **MCParentScriptUse::EnsureVariables(MCObject *p_object)
+{
+	if (m_parent != NULL && m_parent -> GetObject() == p_object)
+	{
+		m_locals . Create(p_object);
+		return m_locals . variables;
 	}
 
-	return m_locals[i];
+	// The object is not the parent script's any more
+	for(Locals *t_left = m_left_locals; t_left != NULL; t_left = t_left -> next)
+		if (t_left -> object == p_object)
+			return t_left -> variables;
+
+	Locals *t_new_left;
+	t_new_left = new (nothrow) Locals;
+	t_new_left -> Create(p_object);
+	t_new_left -> next = m_left_locals;
+	m_left_locals = t_new_left;
+	return t_new_left -> variables;
 }
 
 ////
@@ -145,29 +181,58 @@ void MCParentScriptUse::Release(void)
 {
 	// First release us from the parent.
 	m_parent -> Detach(this);
+	m_parent = NULL;
 
-	// Now delete this object.
-	delete this;
+	// Now delete this object, unless a message is on its way through it.
+	if (m_lock_count != 0)
+		m_is_released = true;
+	else
+		delete this;
+}
+
+void MCParentScriptUse::LetGo(void)
+{
+	while(m_left_locals != NULL)
+	{
+		Locals *t_left;
+		t_left = m_left_locals;
+		m_left_locals = t_left -> next;
+		t_left -> Clear();
+		delete t_left;
+	}
+
+	if (m_is_released)
+		delete this;
 }
 
 void MCParentScriptUse::ClearVars(void)
 {
-	// Now delete all the associated locals
-	for(uint32_t i = 0; i < m_local_count; ++i)
-		delete m_locals[i];
+	m_locals . Clear();
+}
 
-	// Finally delete the locals array
-	delete[] m_locals; /* Allocated with new[] */
-	
-	m_locals = NULL;
-	m_local_count = 0;
+void MCParentScriptUse::LeaveVars(void)
+{
+	if (m_lock_count == 0 || m_locals . object == NULL)
+	{
+		ClearVars();
+		return;
+	}
+
+	Locals *t_left;
+	t_left = new (nothrow) Locals(m_locals);
+	t_left -> next = m_left_locals;
+	m_left_locals = t_left;
+
+	m_locals . object = NULL;
+	m_locals . variables = NULL;
+	m_locals . count = 0;
 }
 
 void MCParentScriptUse::PreserveVars(uint32_t *p_map, MCVariable *p_new_vars, MCValueRef *p_new_var_inits, uint32_t p_new_var_count)
 {
 	// If we don't have any vars then do nothing, since they will be initialized
 	// correctly on first use.
-	if (m_local_count == 0)
+	if (m_locals . count == 0)
 		return;
 
 	// We have some vars so we need to do some remapping. First allocate a new array
@@ -178,20 +243,20 @@ void MCParentScriptUse::PreserveVars(uint32_t *p_map, MCVariable *p_new_vars, MC
 	memset(t_new_locals, 0, sizeof(MCVariable *) * p_new_var_count);
 
 	// Now use the map to move across the old variables
-	for(uint32_t i = 0; i < m_local_count; ++i)
+	for(uint32_t i = 0; i < m_locals . count; ++i)
 	{
 		if (p_map[i] != 0xffffffff)
 		{
-			t_new_locals[p_map[i]] = m_locals[i];
-			m_locals[i] = NULL;
+			t_new_locals[p_map[i]] = m_locals . variables[i];
+			m_locals . variables[i] = NULL;
 		}
 	}
 
 	// Delete the old locals
-	for(uint32_t i = 0; i < m_local_count; ++i)
-		if (m_locals[i] != NULL)
-			delete m_locals[i];
-	delete[] m_locals;
+	for(uint32_t i = 0; i < m_locals . count; ++i)
+		if (m_locals . variables[i] != NULL)
+			delete m_locals . variables[i];
+	delete[] m_locals . variables;
 
 	// Now copy across any new/initialized vars from p_new_vars.
 	MCVariable *t_new_var = p_new_vars;
@@ -209,8 +274,8 @@ void MCParentScriptUse::PreserveVars(uint32_t *p_map, MCVariable *p_new_vars, MC
 		t_new_locals[i] -> setvalueref(p_new_var_inits[i] != nil ? p_new_var_inits[i] : kMCNull);
 	}
 
-	m_locals = t_new_locals;
-	m_local_count = p_new_var_count;
+	m_locals . variables = t_new_locals;
+	m_locals . count = p_new_var_count;
 }
 
 MCParentScriptUse *MCParentScriptUse::Clone(MCObject *p_new_referrer)
@@ -299,21 +364,9 @@ bool MCParentScriptUse::Inherit(void)
 	return true;
 }
 
-MCParentScript *MCParentScriptUse::GetParent(void) const
-{
-	return m_parent;
-}
-
 MCObject *MCParentScriptUse::GetReferrer(void) const
 {
 	return m_referrer;
-}
-
-// MW-2013-05-30: [[ InheritedPscripts ]] This method returns the super-use
-//   (if any).
-MCParentScriptUse *MCParentScriptUse::GetSuper(void) const
-{
-	return m_super_use;
 }
 
 ////////
@@ -349,22 +402,30 @@ MCNameRef MCParentScript::GetObjectStack(void) const
 	return m_object_stack;
 }
 
-MCObject *MCParentScript::GetObject(void) const
-{
-	return m_object;
-}
-
 bool MCParentScript::IsBlocked(void) const
 {
 	return m_blocked;
 }
 
-void MCParentScript::Resolve(MCObject *p_object)
+bool MCParentScript::Resolve(MCObject *p_object)
 {
 	// MW-2009-01-28: [[ Inherited parentScripts ]]
 	// If we've already resolved it to the given object, then don't do anything
 	if (m_object == p_object)
-		return;
+		return true;
+
+	for(MCObject *t_object = p_object; t_object != NULL; )
+	{
+		MCParentScript *t_behavior;
+		t_behavior = t_object -> getparentscript();
+		if (t_behavior == this)
+			return false;
+		t_object = t_behavior != NULL ? t_behavior -> GetObject() : NULL;
+	}
+
+	// (Another object with the same name was it)
+	if (m_object != NULL)
+		Flush();
 
 	// Assign the reference to the object
 	m_object = p_object;
@@ -386,6 +447,8 @@ void MCParentScript::Resolve(MCObject *p_object)
 		if (!MCdispatcher -> ismainstack(t_stack))
 			static_cast<MCStack *>(t_stack -> getparent()) -> setextendedstate(true, ECS_HAS_PARENTSCRIPTS);
 	}
+
+	return true;
 }
 
 void MCParentScript::Block(void)
@@ -400,7 +463,7 @@ void MCParentScript::Flush(void)
 
 	// Iterate through all the uses, clearing out variables
 	for(MCParentScriptUse *t_use = m_first_use; t_use != NULL; t_use = t_use -> m_next_use)
-		t_use -> ClearVars();
+		t_use -> LeaveVars();
 }
 
 bool MCParentScript::CopyUses(MCArrayRef& r_use)

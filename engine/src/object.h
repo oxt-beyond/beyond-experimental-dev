@@ -859,7 +859,7 @@ public:
 	//   in 'parent' execution context.
 	// MW-2009-01-28: [[ Inherited parentScripts ]] The context parameter indicates
 	//   which parentScript we are currently executing inside.
-	Exec_stat execparenthandler(MCHandler *p_handler, MCParameter *p_params, MCParentScriptUse *p_parentscript);
+	Exec_stat execparenthandler(MCHandler *p_handler, MCParameter *p_params, MCParentScriptUse *p_parentscript, MCObject *p_parentscript_object);
 
 	// MW-2009-01-29: [[ Bug ]] Cards and stack parentScripts don't work.
 	// This method attempts to handle the given message in this object, invoking

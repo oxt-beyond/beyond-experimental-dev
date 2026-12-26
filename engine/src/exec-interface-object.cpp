@@ -1904,8 +1904,14 @@ void MCObject::SetParentScript(MCExecContext& ctxt, MCStringRef new_parent_scrip
 
 	// MW-2013-05-30: [[ InheritedPscripts ]] Make sure we resolve the the
 	//   parent script as pointing to the object (so Inherit works correctly).
-	if (t_success)
-		t_use -> GetParent() -> Resolve(t_object);
+	// OXT-Beyond: one of the object's own behaviors can have it for its behavior by
+	//   its name alone so far
+	if (t_success && !t_use -> GetParent() -> Resolve(t_object))
+	{
+		t_use -> Release();
+		ctxt . LegacyThrow(EE_PARENTSCRIPT_CYCLICOBJECT);
+		return;
+	}
 	
 	// MW-2013-05-30: [[ InheritedPscripts ]] Next we have to ensure the
 	//   inheritence hierarchy is in place (The inherit call will create

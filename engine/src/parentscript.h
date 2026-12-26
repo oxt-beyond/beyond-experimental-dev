@@ -33,8 +33,23 @@ class MCParentScriptUse
 public:
 	// Release the reference to the parent script, this will have the side-
 	// effect of deleting the underlying parent script object if there are no
-	// other references.
+	// other references. (A use that is locked is deleted when it is unlocked)
 	void Release(void);
+
+	// OXT-Beyond: While a message is on its way through this use, it stays. A
+	// handler can give the object another behavior, and a behavior is lost when
+	// its stack gets another name; the handler that runs goes on with its variables
+	// all the same, and the message can be passed on. (The engine crashed)
+	void Lock(void)
+	{
+		m_lock_count += 1;
+	}
+	void Unlock(void)
+	{
+		m_lock_count -= 1;
+		if (m_lock_count == 0 && (m_left_locals != NULL || m_is_released))
+			LetGo();
+	}
 
 	// Clone the use of the parent script - this is used when a control is
 	// duplicated.
@@ -47,19 +62,30 @@ public:
 	bool Inherit(void);
 
 	// MW-2013-05-30: [[ InheritedPscripts ]] Return the super-use (if any).
-	MCParentScriptUse *GetSuper(void) const;
+	MCParentScriptUse *GetSuper(void) const { return m_super_use; }
 
 	// Return the parent script
-	MCParentScript *GetParent(void) const;
+	MCParentScript *GetParent(void) const { return m_parent; }
 
 	// Get the referring control this use refers to
 	MCObject *GetReferrer(void) const;
 
-	// Ensure variables are allocated and return the variable at the given index
-	MCVariable *GetVariable(uint32_t i);
+	// Ensure variables are allocated and return the variable at the given index.
+	// OXT-Beyond: p_object is the object whose script runs. That is the parent
+	// script's, or was when the handler began
+	MCVariable *GetVariable(MCObject *p_object, uint32_t i)
+	{
+		if (m_locals.object == p_object)
+			return m_locals.variables[i];
+		return EnsureVariables(p_object)[i];
+	}
 
 	// Clear all the existing variables.
 	void ClearVars(void);
+
+	// Clear them because the parent script has another object now, or none. The
+	// handlers that run keep them
+	void LeaveVars(void);
 
 	// Remap all the existing variables. The new ones are named as those of
 	// the list p_new_vars are.
@@ -83,9 +109,32 @@ private:
 	// The object using the parent script.
 	MCObject *m_referrer;
 
-	// The list and count of script locals for this reference
-	uint32_t m_local_count;
-	MCVariable **m_locals;
+	// The list and count of script locals for this reference. (There is no object
+	// while there is no list)
+	struct Locals
+	{
+		MCObject *object;
+		MCVariable **variables;
+		uint32_t count;
+		Locals *next;
+
+		void Create(MCObject *object);
+		void Clear(void);
+	};
+	Locals m_locals;
+
+	// OXT-Beyond: Those of the handlers that run, if their object is not the parent
+	// script's any more
+	Locals *m_left_locals;
+
+	MCVariable **EnsureVariables(MCObject *p_object);
+
+	// How many messages are on their way through it, and whether the object still has it
+	uint32_t m_lock_count;
+	bool m_is_released;
+
+	// Delete what stayed for the messages only, now that there is none
+	void LetGo(void);
 
 	friend class MCParentScript;
 };
@@ -139,8 +188,10 @@ public:
 	// Cleanup the parentscript stuff (called on exit)
 	static void Cleanup(void);
 
-	// Assign the given control as the parent-scripts object.
-	void Resolve(MCObject *p_object);
+	// Assign the given control as the parent-scripts object. OXT-Beyond: if that has
+	// itself this parent script as its behavior, or over others, nothing is assigned
+	// and it returns false. (Behaviors in a circle crashed the engine)
+	bool Resolve(MCObject *p_object);
 
 	// Mark the parent script is unresolvable (for now). The block is lifted
 	// if 'Resolve' is later called as a result of setting the parentScript
@@ -171,7 +222,7 @@ public:
 
 	// Return the resolved object reference (will be NULL if the reference
 	// is unresolved).
-	MCObject *GetObject(void) const;
+	MCObject *GetObject(void) const { return m_object; }
 
 	// Return whether the parent script is blocked from resolution.
 	bool IsBlocked(void) const;
@@ -227,6 +278,57 @@ private:
 	static MCParentScript **s_table;
 	static uint32_t s_table_occupancy;
 	static uint32_t s_table_capacity;
+};
+
+// OXT-Beyond: The way of a message through the behavior of an object, the behavior of
+// that behavior, and so on. It stays as it was when the message came to each. (Every
+// message to an object goes this way, so all of it is here)
+class MCParentScriptPath
+{
+public:
+	explicit MCParentScriptPath(MCParentScriptUse *p_first)
+	{
+		Enter(p_first);
+	}
+
+	~MCParentScriptPath(void)
+	{
+		if (m_use != NULL)
+			m_use -> Unlock();
+	}
+
+	// Where the message is, and whose script that has; no object at the end
+	MCParentScriptUse *GetUse(void) const { return m_use; }
+	MCObject *GetObject(void) const { return m_object; }
+
+	// Go on to the behavior of the behavior
+	void Next(void)
+	{
+		// (The next one can go with this one)
+		MCParentScriptUse *t_done;
+		t_done = m_use;
+		Enter(t_done -> GetSuper());
+		t_done -> Unlock();
+	}
+
+private:
+	MCParentScriptPath(const MCParentScriptPath&);
+	MCParentScriptPath& operator = (const MCParentScriptPath&);
+
+	void Enter(MCParentScriptUse *p_use)
+	{
+		m_use = p_use;
+		if (m_use != NULL)
+		{
+			m_use -> Lock();
+			m_object = m_use -> GetParent() -> GetObject();
+		}
+		else
+			m_object = NULL;
+	}
+
+	MCParentScriptUse *m_use;
+	MCObject *m_object;
 };
 
 #endif

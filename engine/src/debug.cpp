@@ -402,10 +402,9 @@ void MCB_trace(MCExecContext &ctxt, uint2 line, uint2 pos)
 		for (size_t i = 0 ; i < s_breakpoints.size() ; i++)
 			if (s_breakpoints[i].line == line)
 			{
-				MCParentScriptUse *t_parentscript;
-				t_parentscript = ctxt . GetParentScript();
-				if ((t_parentscript == NULL && s_breakpoints[i].object == ctxt.GetObject()) ||
-					(t_parentscript != NULL && s_breakpoints[i].object == t_parentscript -> GetParent() -> GetObject()))
+				bool t_is_parentscript;
+				t_is_parentscript = ctxt . GetParentScript() != NULL;
+				if (s_breakpoints[i].object == (t_is_parentscript ? ctxt.GetParentScriptObject() : ctxt.GetObject()))
                     MCB_prepmessage(ctxt, MCM_trace_break, line, pos, 0, *s_breakpoints[i].info);
 			}
 	}
@@ -771,9 +770,8 @@ static bool MCB_iswatched(const WatchedVariable& p_watched, MCExecContext& ctxt,
 		return false;
 
 	// The script is that of the object, or of its behavior
-	MCParentScriptUse *t_behavior = ctxt.GetParentScript();
 	if (!p_watched.object.IsBoundTo(ctxt.GetObject())
-		&& !(t_behavior != nil && p_watched.object.IsBoundTo(t_behavior->GetParent()->GetObject())))
+		&& !(ctxt.GetParentScript() != nil && p_watched.object.IsBoundTo(ctxt.GetParentScriptObject())))
 		return false;
 
 	return !p_watched.handlername.IsSet()
