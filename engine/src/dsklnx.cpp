@@ -263,7 +263,7 @@ static void print_crash_message(int p_signal)
 // So the handler only makes a note of the signal. The engine answers it itself,
 // where a script may run: in the loops that wait for events (MCUIDC::siguser),
 // those of the GTK dialogs too, and between two statements of a script
-// (MCActionsRunAfterStatement, globals.h).
+// (MCActionsRunAfterStatement, actions.h).
 //
 // Getting there can take long. A statement can, the display can have stopped
 // answering, a library can wait for something else. After a time the signal is
