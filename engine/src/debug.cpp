@@ -54,25 +54,128 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "exec.h"
 #include "system.h"
 
+#include <vector>
+
 ////////////////////////////////////////////////////////////////////////////////
 
-MCStackHandle MCtracestackptr;
-Window MCtracewindow;
-Boolean MCtrace;
-Boolean MCtraceabort;
-MCObjectHandle MCtracedobject;
-Boolean MCtracereturn = True;
-uint4 MCtraceuntil = MAXUINT2;
-uint2 MCtracedelay = 500;
+namespace
+{
 
-Breakpoint *MCbreakpoints = nil;
-uint2 MCnbreakpoints = 0;
+// MW-2009-11-03: Add an 'info' field to the breakpoints
+// "button 1, 3, some info"
+struct Breakpoint
+{
+	// (none if that object has been deleted)
+	MCObjectHandle object;
+	uint4 line = 0;
+	MCAutoStringRef info;
+};
 
-Watchvar *MCwatchedvars = nil;
-uint2 MCnwatchedvars = 0;
+// "button 1, somehandler, somevar, someexp"
+struct WatchedVariable
+{
+	MCObjectHandle object;
+	MCNewAutoNameRef handlername;
+	MCNewAutoNameRef varname;
+	MCAutoStringRef expression;
+};
 
-Boolean MCmessagemessages = False;
-MCNameRef MClogmessage;
+std::vector<Breakpoint> s_breakpoints;
+std::vector<WatchedVariable> s_watched_variables;
+
+bool s_trace_abort = false;
+uint4 s_trace_until = MAXUINT2;
+
+// The object whose script has stood still last. It hears that it is over when nothing runs
+MCObjectHandle s_stopped_object;
+
+// While the debugger is told of an error: one in its own scripts is not told to it
+bool s_in_trace_error = false;
+
+} // namespace
+
+bool MCScriptDebugger::s_is_stepping = false;
+uindex_t MCScriptDebugger::s_breakpoint_count = 0;
+uindex_t MCScriptDebugger::s_watch_count = 0;
+
+MCStackHandle MCDebugger::s_trace_stack;
+bool MCDebugger::s_trace_return = true;
+Window MCDebugger::s_window = nil;
+
+void MCDebugger::Initialize(void)
+{
+	Finalize();
+	s_is_stepping = false;
+	s_trace_return = true;
+	s_trace_abort = false;
+	s_trace_until = MAXUINT2;
+	s_window = nil;
+	s_in_trace_error = false;
+}
+
+void MCDebugger::Finalize(void)
+{
+	s_watched_variables.clear();
+	s_watch_count = 0;
+	s_breakpoints.clear();
+	s_breakpoint_count = 0;
+	s_trace_stack = nil;
+	s_stopped_object = nil;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+MCStack *MCDebugger::GetTraceStack(void)
+{
+	return s_trace_stack.IsValid() ? s_trace_stack.Get() : nil;
+}
+
+void MCDebugger::SetTraceStack(MCStack *p_stack)
+{
+	s_trace_stack = p_stack;
+}
+
+bool MCDebugger::GetTraceAbort(void)
+{
+	return s_trace_abort;
+}
+
+void MCDebugger::SetTraceAbort(bool p_abort)
+{
+	s_trace_abort = p_abort;
+}
+
+uint4 MCDebugger::GetTraceUntil(void)
+{
+	return s_trace_until;
+}
+
+void MCDebugger::SetTraceUntil(uint4 p_until)
+{
+	s_trace_until = p_until;
+}
+
+void MCDebugger::LetGo(void)
+{
+	s_trace_stack = nil;
+	s_trace_abort = true;
+	s_trace_return = true;
+}
+
+void MCDebugger::NoneRuns(void)
+{
+	if (!s_stopped_object)
+		return;
+
+	s_stopped_object->message(MCM_trace_done);
+	s_stopped_object = nil;
+}
+
+void MCDebugger::ForgetWindow(Window p_window)
+{
+	if (s_window == p_window)
+		s_window = nil;
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -107,29 +210,13 @@ bool MCB_error(MCExecContext &ctxt, uint2 line, uint2 pos, uint2 id)
 	return true;
 }
 
-void MCB_done(MCExecContext &ctxt)
+static void MCB_done(MCExecContext &ctxt)
 {
 }
 
-void MCB_setvar(MCExecContext &ctxt, MCValueRef p_value, MCNameRef name)
+static void MCB_setvalue(MCExecContext &ctxt, const MCExecValue& p_value, MCNameRef name)
 {
 	MCServerDebugVariableChanged(ctxt, name);
-}
-
-
-
-void MCB_setvalue(MCExecContext &ctxt, MCExecValue p_value, MCNameRef name)
-{
-    if (!MCExecTypeIsValueRef(p_value . type))
-    {
-        MCAutoValueRef t_value;
-        MCExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kMCExecValueTypeValueRef, &(&t_value));
-        MCB_setvar(ctxt, *t_value, name);
-    }
-    else
-    {
-        MCB_setvar(ctxt, p_value . valueref_value, name);
-    }
 }
 
 #else
@@ -194,6 +281,8 @@ void MCB_setmsg(MCExecContext &ctxt, MCStringRef p_string)
     
 }
 
+// Sends the debugger a message about the script of ctxt. If it has a handler for it, the
+// script stands still until the debugger lets it go.
 Exec_stat MCB_message(MCExecContext &ctxt, MCNameRef mess, MCParameter *p)
 {
 	Exec_stat t_stat = ES_NOT_HANDLED;
@@ -203,14 +292,14 @@ Exec_stat MCB_message(MCExecContext &ctxt, MCNameRef mess, MCParameter *p)
 	MCU_saveprops(sp);
 	MCU_resetprops(True);
 
-	MCtrace = False;
-	if (MCtracestackptr)
-		MCtracewindow = MCtracestackptr->getw();
+	MCDebugger::SetIsStepping(false);
+	if (MCDebugger::GetTraceStack() != nil)
+		MCDebugger::s_window = MCDebugger::GetTraceStack()->getw();
 	else
-		MCtracewindow = ctxt.GetObject()->getw();
+		MCDebugger::s_window = ctxt.GetObject()->getw();
 	MCScriptResultKeeper t_result;
-	MCtracereturn = False;
-	MCtraceabort = False;
+	MCDebugger::SetTraceReturn(false);
+	s_trace_abort = false;
 
 	// OK-2008-05-19 : Bug 3915. If the object is disabled, message() will not send messages to it
 	// unless the "send" parameter is specified.
@@ -225,32 +314,32 @@ Exec_stat MCB_message(MCExecContext &ctxt, MCNameRef mess, MCParameter *p)
 	}
 	if (t_stat == ES_NORMAL)
 	{
-		while (!MCtracereturn)
+		while (!MCDebugger::GetTraceReturn())
 		{
 			MCU_resetprops(True);
 			MCscreen->wait(REFRESH_INTERVAL, True, True);
 		}
 		
-		if (!MCtracedobject)
-			MCtracedobject = ctxt.GetObject();
+		if (!s_stopped_object)
+			s_stopped_object = ctxt.GetObject();
 
-		if (MCtraceabort)
+		if (s_trace_abort)
 		{
-			MCtraceabort = False;
+			s_trace_abort = false;
 			exitall = True;
 		}
 		else
-			if (MCtracestackptr)
-				MCtrace = True;
+			if (MCDebugger::GetTraceStack() != nil)
+				MCDebugger::SetIsStepping(true);
 	}
-	MCtracewindow = NULL;
+	MCDebugger::s_window = nil;
 	MCU_restoreprops(sp);
 	MCexitall = exitall;
 
 	return t_stat;
 }
 
-Exec_stat MCB_prepmessage(MCExecContext &ctxt, MCNameRef mess, uint2 line, uint2 pos, uint2 id, MCStringRef p_info)
+static Exec_stat MCB_prepmessage(MCExecContext &ctxt, MCNameRef mess, uint2 line, uint2 pos, uint2 id, MCStringRef p_info = kMCEmptyString)
 {
 	Exec_stat t_stat = ES_NOT_HANDLED;
 
@@ -292,16 +381,14 @@ Exec_stat MCB_prepmessage(MCExecContext &ctxt, MCNameRef mess, uint2 line, uint2
 
 void MCB_trace(MCExecContext &ctxt, uint2 line, uint2 pos)
 {
-	uint2 i;
-    
     // MW-2015-03-03: [[ Bug 13110 ]] If this is an internal handler as a result of do
     //   then *don't* debug it.
     if (ctxt . GetHandler() -> getname() == MCM_message)
         return;
 	
-    if (MCtrace && (MCtraceuntil == MAXUINT2 || MCScriptContexts::GetCount() == MCtraceuntil))
+    if (MCDebugger::IsStepping() && (s_trace_until == MAXUINT2 || MCScriptContexts::GetCount() == s_trace_until))
 	{
-		MCtraceuntil = MAXUINT2;
+		s_trace_until = MAXUINT2;
 		MCB_prepmessage(ctxt, MCM_trace, line, pos, 0);
 	}
 	else
@@ -309,14 +396,15 @@ void MCB_trace(MCExecContext &ctxt, uint2 line, uint2 pos)
 		// MW-2009-01-28: [[ Inherited parentScripts ]]
 		// If in parentScript context, we check against the parentScript's object
 		// rather than the ep's object.
-		for (i = 0 ; i < MCnbreakpoints ; i++)
-			if (MCbreakpoints[i].line == line)
+		// (The debugger can set other ones while the script stands still)
+		for (size_t i = 0 ; i < s_breakpoints.size() ; i++)
+			if (s_breakpoints[i].line == line)
 			{
 				MCParentScriptUse *t_parentscript;
 				t_parentscript = ctxt . GetParentScript();
-				if ((t_parentscript == NULL && MCbreakpoints[i].object == ctxt.GetObject()) ||
-					(t_parentscript != NULL && MCbreakpoints[i].object == t_parentscript -> GetParent() -> GetObject()))
-                    MCB_prepmessage(ctxt, MCM_trace_break, line, pos, 0, *MCbreakpoints[i].info);
+				if ((t_parentscript == NULL && s_breakpoints[i].object == ctxt.GetObject()) ||
+					(t_parentscript != NULL && s_breakpoints[i].object == t_parentscript -> GetParent() -> GetObject()))
+                    MCB_prepmessage(ctxt, MCM_trace_break, line, pos, 0, *s_breakpoints[i].info);
 			}
 	}
 }
@@ -328,8 +416,6 @@ void MCB_break(MCExecContext &ctxt, uint2 line, uint2 pos)
     
     MCB_prepmessage(ctxt, MCM_trace_break, line, pos, 0);
 }
-
-bool s_in_trace_error = false;
 
 bool MCB_error(MCExecContext &ctxt, uint2 line, uint2 pos, uint2 id)
 {
@@ -352,25 +438,12 @@ bool MCB_error(MCExecContext &ctxt, uint2 line, uint2 pos, uint2 id)
 	return t_handled;
 }
 
-void MCB_done(MCExecContext &ctxt)
+static void MCB_done(MCExecContext &ctxt)
 {
 	MCB_message(ctxt, MCM_trace_done, NULL);
 }
 
-void MCB_setvar(MCExecContext &ctxt, MCValueRef p_value, MCNameRef name)
-{
-	MCScriptContextsEntry t_entry(ctxt);
-
-	MCParameter p1, p2, p3;
-    p1.setn_argument(ctxt . GetLine());
-	p1.setnext(&p2);
-	p2.setvalueref_argument(name);
-	p2.setnext(&p3);
-	p3.setvalueref_argument(p_value);
-	MCB_message(ctxt, MCM_update_var, &p1);
-}
-
-void MCB_setvalue(MCExecContext &ctxt, MCExecValue p_value, MCNameRef name)
+static void MCB_setvalue(MCExecContext &ctxt, const MCExecValue& p_value, MCNameRef name)
 {
 	MCScriptContextsEntry t_entry(ctxt);
     
@@ -391,7 +464,7 @@ void MCB_setvalue(MCExecContext &ctxt, MCExecValue p_value, MCNameRef name)
 
 bool MCB_wantserror(uint2 p_own_try)
 {
-	return (MCtrace || MCnbreakpoints != 0) &&
+	return MCScriptDebugger::IsFollowing() &&
 		int(MCtrylock) == p_own_try && !MClockerrors && !MCexitall;
 }
 
@@ -404,8 +477,8 @@ bool MCB_retry(MCExecContext &ctxt, uint2 line, uint2 pos, uint2 id, uint2 p_own
 	// this context: in a state of error, not even the first of them would.
 	ctxt . IgnoreLastError();
 
-	// MCtrace is what the debugger has left it at: true if it steps on
-	return MCB_error(ctxt, line, pos, id) && MCtrace;
+	// (Whether it steps on from there is up to the debugger)
+	return MCB_error(ctxt, line, pos, id) && MCDebugger::IsStepping();
 }
 
 Exec_stat MCB_retrystatement(MCExecContext &ctxt, MCStatement *p_statement, uint2 id, uint2 p_own_try)
@@ -425,78 +498,72 @@ Exec_stat MCB_retrystatement(MCExecContext &ctxt, MCStatement *p_statement, uint
 	return t_stat;
 }
 
+Exec_stat MCDebugger::Run(MCHandler *p_handler, MCExecContext& ctxt, MCParameter *p_parameters)
+{
+	// (The stack of the object that has the message, wherever its behavior is)
+	bool t_was_stepping = s_is_stepping;
+	if (s_trace_stack == ctxt.GetObject()->getstack())
+		s_is_stepping = true;
+
+	Exec_stat t_stat = p_handler->exec(ctxt, p_parameters);
+
+	if (s_is_stepping && !t_was_stepping)
+	{
+		MCB_done(ctxt);
+		s_is_stepping = false;
+	}
+	return t_stat;
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 
-void MCB_clearbreaks(MCObject *p_for_object)
+void MCDebugger::ForgetObject(MCObject *p_object)
 {
-	for(size_t n = 0; n < MCnbreakpoints; ++n)
-    {
-		if (p_for_object == nil || !MCbreakpoints[n].object || MCbreakpoints[n].object == p_for_object)
-		{
-			MCbreakpoints[n].Clear();
-		}
-    }
-	
-	if (p_for_object == nil && MCbreakpoints != nil)
+	// (They stay in the list, with no object: as long as there is one there, the debugger
+	// hears of what fails)
+	for (Breakpoint& t_breakpoint : s_breakpoints)
 	{
-		MCnbreakpoints = 0;
-		MCMemoryDestroy(MCbreakpoints);
-		MCbreakpoints = nil;
+		if (!t_breakpoint.object || t_breakpoint.object == p_object)
+		{
+			t_breakpoint.object = nil;
+			t_breakpoint.line = 0;
+			t_breakpoint.info.Reset();
+		}
 	}
 }
 
-bool MCB_unparsebreaks(MCStringRef& r_value)
+bool MCDebugger::CopyBreakpoints(MCStringRef& r_text)
 {
-	bool t_success;
-	t_success = true;
+	MCAutoListRef t_list;
+	if (!MCListCreateMutable('\n', &t_list))
+		return false;
 
-	MCAutoListRef t_breakpoint_list;
-	if (t_success)
-		t_success = MCListCreateMutable('\n', &t_breakpoint_list);
-
-	if (t_success)
+	for (const Breakpoint& t_breakpoint : s_breakpoints)
 	{
 		// MW-2005-06-26: Fix breakpoint crash issue - ignore any breakpoints with NULL object
-		for (uint32_t i = 0 ; i < MCnbreakpoints ; i++)
-		{
-			if (MCbreakpoints[i].object)
-			{
-				MCAutoListRef t_breakpoint;
-				t_success = MCListCreateMutable(',', &t_breakpoint);
-				
-				if (t_success)
-				{
-					MCAutoValueRef t_breakpoint_id;
-					t_success = MCbreakpoints[i] . object -> names(P_LONG_ID, &t_breakpoint_id) &&
-								MCListAppend(*t_breakpoint, *t_breakpoint_id);
-				}
-							
-				if (t_success)
-				{
-					MCAutoStringRef t_line;
-					t_success = MCStringFormat(&t_line, "%d", MCbreakpoints[i] . line) &&
-								MCListAppend(*t_breakpoint, *t_line);
-				}
-				
-				if (t_success && !MCStringIsEmpty(*MCbreakpoints[i].info))
-				{
-					t_success = MCListAppend(*t_breakpoint, *MCbreakpoints[i].info);
-				}
+		if (!t_breakpoint.object)
+			continue;
 
-				if (t_success)
-					t_success = MCListAppend(*t_breakpoint_list, *t_breakpoint);
-			}
-		}
+		MCAutoListRef t_items;
+		MCAutoValueRef t_id;
+		MCAutoStringRef t_line;
+		if (!MCListCreateMutable(',', &t_items) ||
+			!t_breakpoint.object->names(P_LONG_ID, &t_id) ||
+			!MCListAppend(*t_items, *t_id) ||
+			!MCStringFormat(&t_line, "%d", t_breakpoint.line) ||
+			!MCListAppend(*t_items, *t_line) ||
+			(!MCStringIsEmpty(*t_breakpoint.info) && !MCListAppend(*t_items, *t_breakpoint.info)) ||
+			!MCListAppend(*t_list, *t_items))
+			return false;
 	}
-	if (t_success)
-		t_success = MCListCopyAsString(*t_breakpoint_list, r_value);
 
-	return t_success;
+	return MCListCopyAsString(*t_list, r_text);
 }
 
-void MCB_parsebreaks(MCExecContext& ctxt, MCStringRef p_input)
+void MCDebugger::SetBreakpoints(MCExecContext& ctxt, MCStringRef p_input)
 {
-	MCB_clearbreaks(NULL);
+	s_breakpoints.clear();
+	s_breakpoint_count = 0;
 
 	uindex_t t_return_offset = 0;
 	uindex_t t_last_offset = 0;
@@ -569,13 +636,12 @@ void MCB_parsebreaks(MCExecContext& ctxt, MCStringRef p_input)
             
             if (t_valid_break)
 			{
-				Breakpoint *t_new_breakpoints;
-                if (!MCMemoryReallocate(MCbreakpoints, sizeof(Breakpoint) * (MCnbreakpoints + 1), t_new_breakpoints))
-                    break;
-                
-                MCbreakpoints = t_new_breakpoints;
-                new (&MCbreakpoints[MCnbreakpoints]) Breakpoint(t_object.object->GetHandle(), t_line, *t_info);
-                MCnbreakpoints++;
+				Breakpoint t_breakpoint;
+				t_breakpoint.object = t_object.object;
+				t_breakpoint.line = t_line;
+				t_breakpoint.info.Reset(*t_info);
+				s_breakpoints.push_back(t_breakpoint);
+				s_breakpoint_count = s_breakpoints.size();
 			}
 		}
 		t_last_offset = t_return_offset + 1;
@@ -584,24 +650,10 @@ void MCB_parsebreaks(MCExecContext& ctxt, MCStringRef p_input)
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void MCB_clearwatches(void)
+void MCDebugger::SetWatchedVariables(MCExecContext& ctxt, MCStringRef p_input)
 {
-	for (size_t i = 0; i < MCnwatchedvars; i++)
-	{
-		MCwatchedvars[i].Clear();
-	}
-
-    if (MCwatchedvars != nil)
-    {
-        MCnwatchedvars = 0;
-        MCMemoryDestroy(MCwatchedvars);
-        MCwatchedvars = nil;
-    }
-}
-
-void MCB_parsewatches(MCExecContext& ctxt, MCStringRef p_input)
-{
-	MCB_clearwatches();
+	s_watched_variables.clear();
+	s_watch_count = 0;
 
 	uindex_t t_return_offset = 0;
 	uindex_t t_last_offset = 0;
@@ -664,84 +716,77 @@ void MCB_parsewatches(MCExecContext& ctxt, MCStringRef p_input)
 			if ((MCStringIsEmpty(*t_obj) && MCStringIsEmpty(*t_hname)) ||
 				t_object . object != nil)
 			{
-				Watchvar *t_new_watches;
-                if (!MCMemoryReallocate(MCwatchedvars, sizeof(Watchvar) * (MCnwatchedvars + 1), t_new_watches))
-                {
-                    t_success = false;
-                    break;
-                }
-                
-                MCObjectHandle t_objecthandle;
-                MCNewAutoNameRef t_handlername;
-                MCNewAutoNameRef t_varname;
-                
-                if (t_resolved_object)
-                    t_objecthandle = t_object.object;
-                
-                /* UNCHECKED */ MCNameCreate(*t_hname, &t_handlername);
-                /* UNCHECKED */ MCNameCreate(*t_vname, &t_varname);
-                
-                MCwatchedvars = t_new_watches;
-                new (&MCwatchedvars[MCnwatchedvars]) Watchvar(t_objecthandle, *t_handlername, *t_varname, *t_express);
-                MCnwatchedvars++;
+				WatchedVariable t_watched;
+				if (t_resolved_object)
+					t_watched.object = t_object.object;
+				/* UNCHECKED */ MCNameCreate(*t_hname, &t_watched.handlername);
+				/* UNCHECKED */ MCNameCreate(*t_vname, &t_watched.varname);
+				t_watched.expression.Reset(*t_express);
+				s_watched_variables.push_back(t_watched);
+				s_watch_count = s_watched_variables.size();
 			}
 		}
 		t_last_offset = t_return_offset + 1;
 	}
 }
 
-bool MCB_unparsewatches(MCStringRef &r_watches)
+bool MCDebugger::CopyWatchedVariables(MCStringRef& r_text)
 {
-	bool t_success;
-	t_success = true;
+	MCAutoListRef t_list;
+	if (!MCListCreateMutable('\n', &t_list))
+		return false;
 
-	MCAutoListRef t_watches_list;
-	if (t_success)
-		t_success = MCListCreateMutable('\n', &t_watches_list);
-
-	if (t_success)
+	for (const WatchedVariable& t_watched : s_watched_variables)
 	{
-		for (uint32_t i = 0 ; i < MCnwatchedvars ; i++)
-		{		
-			MCAutoListRef t_watched_var;
-			t_success = MCListCreateMutable(',', &t_watched_var);
-			
-			if (t_success)
-			{
-				if (MCwatchedvars[i].object)
-				{
-					MCAutoValueRef t_var_id;
-					t_success = MCwatchedvars[i] . object -> names(P_LONG_ID, &t_var_id) &&
-							MCListAppend(*t_watched_var, *t_var_id);
-				}
-				else
-					t_success = MCListAppend(*t_watched_var, kMCEmptyString);
-			}
-						
-			if (t_success)
-			{
-				if (!MCwatchedvars[i].handlername.IsSet())
-					t_success = MCListAppend(*t_watched_var, kMCEmptyString);
-				else
-					t_success = MCListAppend(*t_watched_var, *MCwatchedvars[i].handlername);
-			}
-			
-			if (t_success)
-				t_success = MCListAppend(*t_watched_var, *MCwatchedvars[i].varname);
-
+		MCAutoListRef t_items;
+		MCAutoValueRef t_id;
+		if (!MCListCreateMutable(',', &t_items) ||
+			(t_watched.object && !t_watched.object->names(P_LONG_ID, &t_id)) ||
+			!MCListAppend(*t_items, t_id.IsSet() ? *t_id : kMCEmptyString) ||
+			!MCListAppend(*t_items, t_watched.handlername.IsSet() ? *t_watched.handlername : kMCEmptyName) ||
+			!MCListAppend(*t_items, *t_watched.varname) ||
 			// SN-2014-09-18: [[ Bug 13453 ]] A watched variable's expression is never nil
-			if (t_success)
-				t_success = MCListAppend(*t_watched_var, *MCwatchedvars[i].expression);
-
-			if (t_success)
-				t_success = MCListAppend(*t_watches_list, *t_watched_var);
-		}
+			!MCListAppend(*t_items, *t_watched.expression) ||
+			!MCListAppend(*t_list, *t_items))
+			return false;
 	}
 
-	if (t_success)
-		t_success = MCListCopyAsString(*t_watches_list, r_watches);
-
-	return t_success;
-	
+	return MCListCopyAsString(*t_list, r_text);
 }
 
+void MCB_variablechanged(MCExecContext &ctxt, MCNameRef p_name, bool p_is_global, const MCExecValue& p_value)
+{
+	// (The debugger can watch other ones while the script stands still, and so can what a
+	// condition calls)
+	for (size_t i = 0 ; i < s_watched_variables.size() ; i++)
+	{
+		const WatchedVariable& t_watched = s_watched_variables[i];
+		if ((!t_watched.object.IsValid() || t_watched.object == ctxt.GetObject())
+			&& (!t_watched.handlername.IsSet()
+				|| (ctxt.GetHandler() != nil && ctxt.GetHandler()->hasname(*t_watched.handlername)))
+			&& MCNameIsEqualToCaseless(p_name, *t_watched.varname))
+		{
+			// If this is a global watch (object == handlername == nil) then
+			// check that this var is a global - if not carry on the search.
+			if (!t_watched.object.IsBound() && !t_watched.handlername.IsSet() && !p_is_global)
+				continue;
+
+			if (!MCStringIsEmpty(*t_watched.expression))
+			{
+				MCAutoStringRef t_condition;
+				t_condition.Reset(*t_watched.expression);
+
+				MCAutoValueRef t_val;
+				ctxt.eval(ctxt, *t_condition, &t_val);
+
+				MCAutoBooleanRef t_bool;
+				if (!ctxt.HasError() && ctxt.ConvertToBoolean(*t_val, &t_bool) && *t_bool == kMCTrue)
+					MCB_setvalue(ctxt, p_value, p_name);
+			}
+			else
+				MCB_setvalue(ctxt, p_value, p_name);
+
+			break;
+		}
+	}
+}

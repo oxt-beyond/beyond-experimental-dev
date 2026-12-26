@@ -62,7 +62,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "osspec.h"
 #include "variable.h"
 
-#include "debug.h"
 #include "card.h"
 #include "cardlst.h"
 

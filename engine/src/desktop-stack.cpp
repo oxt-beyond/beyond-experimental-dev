@@ -36,7 +36,6 @@
 #include "util.h"
 #include "stack.h"
 #include "card.h"
-#include "debug.h"
 #include "resolution.h"
 #include "player.h"
 #include "dispatch.h"

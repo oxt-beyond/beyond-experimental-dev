@@ -26,7 +26,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "parsedef.h"
 #include "mcio.h"
 
-#include "debug.h"
 #include "handler.h"
 
 #include "mblsyntax.h"

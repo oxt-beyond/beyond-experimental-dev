@@ -149,9 +149,9 @@ bool MCScreenDC::HandleSetCursor(const MSG& p_message)
 	}
 	if (MCInputGetMouseStack() != omousestack)
 	{
-		if (omousestack != NULL && omousestack != MCtracestackptr)
+		if (omousestack != NULL && omousestack != MCDebugger::GetTraceStack())
 			omousestack->munfocus();
-		if (MCInputGetMouseStack() && MCInputGetMouseStack() != MCtracestackptr)
+		if (MCInputGetMouseStack() && MCInputGetMouseStack() != MCDebugger::GetTraceStack())
 			MCInputGetMouseStack()->enter();
 	}
 	return true;
@@ -267,7 +267,7 @@ void MCScreenDC::HandleLeaveCheck(void)
 		        || !MCU_point_in_rect(t_rect,
 		                              (int2)p.x, (int2)p.y))
 		{
-			if (MCInputGetMouseStack() != MCtracestackptr)
+			if (MCInputGetMouseStack() != MCDebugger::GetTraceStack())
 				MCInputGetMouseStack()->munfocus();
 		}
 		else

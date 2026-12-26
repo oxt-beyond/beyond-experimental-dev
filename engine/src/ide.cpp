@@ -41,7 +41,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "stack.h"
 #include "dispatch.h"
 #include "util.h"
-#include "debug.h"
 #include "paragraf.h"
 #include "variable.h"
 #include "ide.h"

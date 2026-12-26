@@ -190,11 +190,7 @@ bool X_main_loop_iteration(void)
 	// MW-2011-08-26: [[ Redraw ]] Make sure we flush any updates.
 	MCRedrawUpdateScreen();
 	MCEngineEndAbort();
-	if (MCtracedobject)
-	{
-		MCtracedobject->message(MCM_trace_done);
-		MCtracedobject = nil;
-	}
+	MCDebugger::NoneRuns();
 	if (!MCtodestroy -> isempty())
     {
         MCtooltip -> cleartip();

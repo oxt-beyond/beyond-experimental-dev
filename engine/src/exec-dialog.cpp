@@ -472,8 +472,7 @@ void MCDialogExecCustomAnswerDialog(MCExecContext &ctxt, MCNameRef p_stack, MCNa
 	if (t_success)
 		t_stack = ctxt.GetObject()->getstack()->findstackname(p_stack);
 	
-	Boolean t_old_trace = MCtrace;
-	MCtrace = False;
+	MCDebuggerPause t_pause;
 
 	if (t_success && t_stack != nil)
 	{
@@ -489,7 +488,7 @@ void MCDialogExecCustomAnswerDialog(MCExecContext &ctxt, MCNameRef p_stack, MCNa
 		t_success = ES_NORMAL == t_stack->openrect(t_parent_stack->getrect(), p_sheet ? WM_SHEET : WM_MODAL, p_sheet ? t_parent_stack : nil, WP_DEFAULT, OP_NONE);
 	}
 
-	MCtrace = t_old_trace;
+	t_pause.End();
 
 	if (t_success)
 	{
@@ -769,8 +768,7 @@ void MCDialogExecCustomAskDialog(MCExecContext& ctxt, MCNameRef p_stack, MCNameR
 	if (t_success)
 		t_stack = ctxt.GetObject()->getstack()->findstackname(p_stack);
 	
-	Boolean t_old_trace = MCtrace;
-	MCtrace = False;
+	MCDebuggerPause t_pause;
 	
 	if (t_success && t_stack != nil)
 	{
@@ -786,7 +784,7 @@ void MCDialogExecCustomAskDialog(MCExecContext& ctxt, MCNameRef p_stack, MCNameR
 		t_success = ES_NORMAL == t_stack->openrect(t_parent_stack->getrect(), p_as_sheet ? WM_SHEET : WM_MODAL, p_as_sheet ? t_parent_stack : nil, WP_DEFAULT, OP_NONE);
 	}
 	
-	MCtrace = t_old_trace;
+	t_pause.End();
 	
 	if (t_success)
 	{

@@ -41,7 +41,6 @@
 #include "util.h"
 #include "stack.h"
 #include "card.h"
-#include "debug.h"
 #include "scrolbar.h"
 #include "button.h"
 #include "graphics_util.h"

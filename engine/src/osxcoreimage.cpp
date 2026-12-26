@@ -34,7 +34,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "util.h"
 #include "param.h"
 
-#include "debug.h"
 #include "globals.h"
 #include "visual.h"
 #include "image.h"

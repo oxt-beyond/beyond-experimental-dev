@@ -37,7 +37,28 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "chunk.h"
 #include "scriptpt.h"
 #include "scriptcontexts.h"
+#include "messagepath.h"
 #include "osspec.h"
+
+////////////////////////////////////////////////////////////////////////////////
+
+// "the traceDelay": how long the debugger is to wait from one statement to the next, in
+// milliseconds. The engine only keeps it
+static uint2 s_trace_delay;
+
+// "the logMessage": the command that "log" stands for
+static MCNewAutoNameRef s_log_message;
+
+void MCDebuggingInitialize(void)
+{
+	s_trace_delay = 500;
+	s_log_message.Reset(MCNAME("log"));
+}
+
+void MCDebuggingFinalize(void)
+{
+	s_log_message.Reset();
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -75,44 +96,45 @@ void MCDebuggingExecBreakpoint(MCExecContext& ctxt, uinteger_t p_line, uinteger_
 
 void MCDebuggingGetTraceAbort(MCExecContext& ctxtm, bool& r_value)
 {
-	r_value = MCtraceabort == True;
+	r_value = MCDebugger::GetTraceAbort();
 }
 
 void MCDebuggingSetTraceAbort(MCExecContext& ctxtm, bool p_value)
 {
-	MCtraceabort = p_value ? True : False;
+	MCDebugger::SetTraceAbort(p_value);
 }
 
 void MCDebuggingGetTraceDelay(MCExecContext& ctxt, uinteger_t& r_value)
 {
-	r_value = MCtracedelay;
+	r_value = s_trace_delay;
 }
 
 void MCDebuggingSetTraceDelay(MCExecContext& ctxt, uinteger_t p_value)
 {
-	MCtracedelay = p_value;
+	s_trace_delay = p_value;
 }
 
 void MCDebuggingGetTraceReturn(MCExecContext& ctxtm, bool& r_value)
 {
-	r_value = MCtracereturn == True;
+	r_value = MCDebugger::GetTraceReturn();
 }
 
 void MCDebuggingSetTraceReturn(MCExecContext& ctxtm, bool p_value)
 {
-	MCtracereturn = p_value ? True : False;
+	MCDebugger::SetTraceReturn(p_value);
 }
 
 void MCDebuggingGetTraceStack(MCExecContext& ctxt, MCStringRef& r_value)
 {
-	if (!MCtracestackptr)
+	MCStack *t_stack = MCDebugger::GetTraceStack();
+	if (t_stack == nil)
 	{
 		r_value = (MCStringRef)MCValueRetain(kMCEmptyString);
 		return;
 	}
 
 	MCAutoValueRef t_value;
-	if (MCtracestackptr -> names(P_NAME, &t_value))
+	if (t_stack -> names(P_NAME, &t_value))
 		if (ctxt.ConvertToString(*t_value, r_value))
 		return;
 
@@ -123,7 +145,7 @@ void MCDebuggingSetTraceStack(MCExecContext& ctxt, MCStringRef p_value)
 {
 	if (MCStringGetLength(p_value) == 0)
 	{
-		MCtracestackptr = nil;
+		MCDebugger::SetTraceStack(nil);
 		return;
 	}
 
@@ -136,32 +158,32 @@ void MCDebuggingSetTraceStack(MCExecContext& ctxt, MCStringRef p_value)
 		return;
 	}
 
-	MCtracestackptr = sptr;
+	MCDebugger::SetTraceStack(sptr);
 }
 
 void MCDebuggingGetTraceUntil(MCExecContext& ctxt, uinteger_t& r_value)
 {
-	r_value = MCtraceuntil;
+	r_value = MCDebugger::GetTraceUntil();
 }
 
 void MCDebuggingSetTraceUntil(MCExecContext& ctxt, uinteger_t p_value)
 {
-	MCtraceuntil = p_value;
+	MCDebugger::SetTraceUntil(p_value);
 }
 
 void MCDebuggingGetMessageMessages(MCExecContext& ctxtm, bool& r_value)
 {
-	r_value = MCmessagemessages == True;
+	r_value = MCMessageWatcher::IsTold();
 }
 
 void MCDebuggingSetMessageMessages(MCExecContext& ctxtm, bool p_value)
 {
-	MCmessagemessages = p_value ? True : False;
+	MCMessageWatcher::SetIsTold(p_value);
 }
 
 void MCDebuggingGetBreakpoints(MCExecContext& ctxt, MCStringRef& r_value)
 {
-	if (MCB_unparsebreaks(r_value))
+	if (MCDebugger::CopyBreakpoints(r_value))
 		return;
 
 	r_value = MCValueRetain(kMCEmptyString);
@@ -169,7 +191,7 @@ void MCDebuggingGetBreakpoints(MCExecContext& ctxt, MCStringRef& r_value)
 
 void MCDebuggingSetBreakpoints(MCExecContext& ctxt, MCStringRef p_value)
 {
-	MCB_parsebreaks(ctxt, p_value);
+	MCDebugger::SetBreakpoints(ctxt, p_value);
 }
 
 void MCDebuggingGetDebugContext(MCExecContext& ctxt, MCStringRef& r_value)
@@ -348,7 +370,7 @@ void MCDebuggingGetExecutionContexts(MCExecContext& ctxt, MCStringRef& r_value)
 
 void MCDebuggingGetWatchedVariables(MCExecContext& ctxt, MCStringRef& r_value)
 {
-	if (MCB_unparsewatches(r_value))
+	if (MCDebugger::CopyWatchedVariables(r_value))
 		return;
 
 	r_value = MCValueRetain(kMCEmptyString);
@@ -356,14 +378,14 @@ void MCDebuggingGetWatchedVariables(MCExecContext& ctxt, MCStringRef& r_value)
 
 void MCDebuggingSetWatchedVariables(MCExecContext& ctxt, MCStringRef p_value)
 {
-	MCB_parsewatches(ctxt, p_value);
+	MCDebugger::SetWatchedVariables(ctxt, p_value);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 
 void MCDebuggingGetLogMessage(MCExecContext& ctxt, MCStringRef& r_value)
 {
-    r_value = MCValueRetain(MCNameGetString(MClogmessage));
+    r_value = MCValueRetain(MCNameGetString(*s_log_message));
 }
 
 void MCDebuggingSetLogMessage(MCExecContext& ctxt, MCStringRef p_value)
@@ -375,7 +397,12 @@ void MCDebuggingSetLogMessage(MCExecContext& ctxt, MCStringRef p_value)
         return;
     }
     
-    MCValueAssign(MClogmessage, *t_logmessage);
+    s_log_message.Reset(*t_logmessage);
+}
+
+MCNameRef MCDebuggingGetLogMessageName(void)
+{
+	return *s_log_message;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

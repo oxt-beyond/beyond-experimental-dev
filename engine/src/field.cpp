@@ -39,7 +39,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mcerror.h"
 #include "util.h"
 #include "undolst.h"
-#include "debug.h"
 #include "mctheme.h"
 #include "stacklst.h"
 #include "dispatch.h"

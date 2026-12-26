@@ -34,7 +34,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "osspec.h"
 #include "uidc.h"
 #include "license.h"
-#include "debug.h"
 #include "field.h"
 #include "stack.h"
 #include "card.h"

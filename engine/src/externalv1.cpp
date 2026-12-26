@@ -44,7 +44,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "stack.h"
 #include "card.h"
 #include "eventqueue.h"
-#include "debug.h"
 
 #include "external.h"
 #include "externalv1.h"

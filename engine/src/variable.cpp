@@ -33,7 +33,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "scriptpt.h"
 #include "mcerror.h"
-#include "debug.h"
+#include "scriptdebugger.h"
 #include "globals.h"
 #include "parentscript.h"
 #include "osspec.h"
@@ -1224,7 +1224,7 @@ void MCVariable::dosynchronize(MCExecContext& ctxt, bool p_notify)
     // Nearly every variable is neither an environment variable nor the
     // message box, and is not being watched by the debugger, so there is
     // nothing to bring up to date.
-    if (!is_env && !is_msg && !(p_notify && MCnwatchedvars != 0))
+    if (!is_env && !is_msg && !(p_notify && MCScriptDebugger::IsWatching()))
         return;
     
     MCExecValue t_value;
@@ -1252,41 +1252,8 @@ void MCVariable::dosynchronize(MCExecContext& ctxt, bool p_notify)
             MCB_setmsg(ctxt, *t_stringref_value);
 	}
     
-	if (p_notify && MCnwatchedvars)
-	{
-		uint2 i;
-		for (i = 0 ; i < MCnwatchedvars ; i++)
-		{
-			if ((!MCwatchedvars[i].object.IsValid() || MCwatchedvars[i].object == ctxt.GetObject())
-				&& (!MCwatchedvars[i].handlername.IsSet() 
-					|| (ctxt.GetHandler() != nil && ctxt.GetHandler()->hasname(*MCwatchedvars[i].handlername)))
-				&& hasname(*MCwatchedvars[i].varname))
-			{
-				// If this is a global watch (object == handlername == nil) then
-				// check that this var is a global - if not carry on the search.
-				if (!MCwatchedvars[i].object.IsBound() &&
-					!MCwatchedvars[i].handlername.IsSet() &&
-					!is_global)
-					continue;
-
-				if (MCwatchedvars[i].expression.IsSet() && !MCStringIsEmpty(*MCwatchedvars[i].expression))
-				{
-                    MCAutoValueRef t_val;
-                    ctxt.eval(ctxt, *MCwatchedvars[i].expression, &t_val);
-                    
-					MCAutoBooleanRef t_bool;
-					if (!ctxt.HasError() && ctxt.ConvertToBoolean(*t_val, &t_bool) && *t_bool == kMCTrue)
-						MCB_setvalue(ctxt, value, *name);
-				}
-				else
-                {
-                    MCB_setvalue(ctxt, value, *name);
-                }
-                
-				break;
-			}
-		}
-	}
+	if (p_notify && MCScriptDebugger::IsWatching())
+		MCB_variablechanged(ctxt, *name, is_global, value);
 }
 
 MCVarref *MCVariable::newvarref(void)

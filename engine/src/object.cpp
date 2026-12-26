@@ -896,7 +896,7 @@ void MCObject::removereferences()
     MCMessagePathForgetObject(this);
     
     // MW-2009-11-03: Clear all current breakpoints for this object
-    MCB_clearbreaks(this);
+    MCDebugger::ForgetObject(this);
     
     // If the object is marked as being used as a parentScript, flush the parentScript
     // table so we don't get any dangling pointers.
@@ -1046,23 +1046,13 @@ Exec_stat MCObject::exechandler(MCHandler *hptr, MCParameter *params)
 		return ES_ERROR;
 	}
 
-	if (MCmessagemessages)
+	if (MCMessageWatcher::IsTold())
 		MCObjectReportHandler(this, hptr, params);
 	
 	lockforexecution();
     MCExecContext ctxt(this, hlist, hptr);
-	if (MCtracestackptr && MCtracereturn)
-	{
-		Boolean oldtrace = MCtrace;
-		if (MCtracestackptr == getstack())
-			MCtrace = True;
-		stat = hptr->exec(ctxt, params);
-		if (MCtrace && !oldtrace)
-		{
-			MCB_done(ctxt);
-			MCtrace = False;
-		}
-	}
+	if (MCDebugger::HasTraceStack())
+		stat = MCDebugger::Run(hptr, ctxt, params);
 	else
 		stat = hptr->exec(ctxt, params);
 	if (stat == ES_ERROR)
@@ -1090,7 +1080,7 @@ Exec_stat MCObject::execparenthandler(MCHandler *hptr, MCParameter *params, MCPa
 		return ES_ERROR;
 	}
 
-	if (MCmessagemessages)
+	if (MCMessageWatcher::IsTold())
 		MCObjectReportHandler(this, hptr, params);
 
 	MCObject *t_parentscript_object = parentscript->GetParent()->GetObject();
@@ -1098,18 +1088,8 @@ Exec_stat MCObject::execparenthandler(MCHandler *hptr, MCParameter *params, MCPa
 
     MCExecContext ctxt(this, t_parentscript_object -> hlist, hptr);
 	ctxt.SetParentScript(parentscript);
-	if (MCtracestackptr && MCtracereturn)
-	{
-		Boolean oldtrace = MCtrace;
-		if (MCtracestackptr == getstack())
-			MCtrace = True;
-		stat = hptr->exec(ctxt, params);
-		if (MCtrace && !oldtrace)
-		{
-			MCB_done(ctxt);
-			MCtrace = False;
-		}
-	}
+	if (MCDebugger::HasTraceStack())
+		stat = MCDebugger::Run(hptr, ctxt, params);
 	else
 		stat = hptr->exec(ctxt, params);
 	if (stat == ES_ERROR)
@@ -3231,10 +3211,9 @@ Exec_stat MCObject::message(MCNameRef mess, MCParameter *paramptr, Boolean chang
 		
 		if (t_stack.IsValid())
 		{
-			Window mywindow = t_stack->getw();
 			if ((stat == ES_NOT_HANDLED || stat == ES_PASS)
-					&& (MCtracewindow == NULL
-						|| memcmp(&mywindow, &MCtracewindow, sizeof(Window))))
+					&& (MCDebugger::GetWindow() == nil
+						|| t_stack->getw() != MCDebugger::GetWindow()))
 			{
                 /* If the object was deleted in the frontscript,
                  * prevent normal message dispatch as if the
@@ -3373,7 +3352,9 @@ void MCObject::sendmessage(Handler_type htype, MCNameRef m, Boolean h)
     
 	MCAssert(htype <= Handler_type(max_htype));
 	MCStaticAssert(Handler_type(max_htype) == HT_MAX);
-    MCmessagemessages = False;
+
+	// (What this leads to is not told)
+	MCMessageWatcher::SetIsTold(false);
 
 	MCScriptResultKeeper t_result;
 
@@ -3382,7 +3363,7 @@ void MCObject::sendmessage(Handler_type htype, MCNameRef m, Boolean h)
 	else
 		message_with_valueref_args(MCM_message_not_handled, MCSTR(htypes[htype]), m);
 
-	MCmessagemessages = True;
+	MCMessageWatcher::SetIsTold(true);
 }
 
 bool MCObject::getnameproperty(Properties which, uint32_t p_part_id, MCValueRef& r_name_val)

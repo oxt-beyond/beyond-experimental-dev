@@ -144,9 +144,7 @@ void MCEngineQuitAndExitHandlers(void)
 {
 	MCEngineQuit();
 	MCexitall = True;
-	MCtracestackptr = nil;
-	MCtraceabort = True;
-	MCtracereturn = True;
+	MCDebugger::LetGo();
 }
 
 bool MCEngineIsQuitting(void)

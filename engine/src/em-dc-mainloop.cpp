@@ -273,11 +273,7 @@ X_main_loop_iteration()
 	 * web IDE's debugger never heard that there was nothing left to
 	 * debug: the Script Editor stayed in its debugging mode after the last
 	 * line, with step buttons that did nothing. */
-	if (MCtracedobject)
-	{
-		MCtracedobject->message(MCM_trace_done);
-		MCtracedobject = nil;
-	}
+	MCDebugger::NoneRuns();
 
 	MCMessagePathClean();
 

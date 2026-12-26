@@ -45,7 +45,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "param.h"
 #include "font.h"
 #include "util.h"
-#include "debug.h"
 #include "aclip.h"
 #include "vclip.h"
 #include "field.h"

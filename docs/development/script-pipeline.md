@@ -139,12 +139,12 @@ code that says how the last statement ended (`Exec_stat`, `parsedef.h`):
 `repeat`, `switch` and `try` run in the same way: `MCKeywordsExecuteStatements`,
 `MCKeywordsExecTry` (`exec-keywords.cpp`). Between two statements
 
-- the debugger is asked, when there is a breakpoint or the script is traced:
-  `MCB_trace` (`debug.cpp`)
+- the debugger is asked, when there is a breakpoint or the script is stepped
+  through: `MCScriptDebugger::IsFollowing`, `MCB_trace` (`scriptdebugger.h`)
 - what could not be done in the middle of a statement is done:
   `MCActionsRunAfterStatement` (`actions.h`), which deletes objects, for one
 - a statement that failed can run again, when the debugger has stopped at it and the
-  user goes on: `MCB_retrystatement` (`debug.cpp`)
+  user goes on: `MCB_retrystatement` (`scriptdebugger.h`)
 
 ## 5. Work out
 
@@ -239,7 +239,7 @@ the same ones, so whoever starts one saves some of them, and puts them back.
 | `MCexitall` (`exec-keywords.h`) | everything ends now |
 | `MCScriptContexts` (`scriptcontexts.h`) | the handlers that wait, and the one that the debugger looks at |
 | `MCScriptCaller` (`scriptcontexts.h`) | whose script has called what runs now |
-| `MCtrace`, `MCnbreakpoints` (`debug.h`) | the debugger |
+| `MCScriptDebugger` (`scriptdebugger.h`) | whether a debugger follows the scripts, and what they tell it. The rest of the engine uses `MCDebugger` (`debug.h`), which has the breakpoints and the stack that is stepped through |
 | `MCtargetptr`, `MCdefaultstackptr` (`globals.h`) | `the target`, `the defaultStack` |
 | `MCMessagePathGetDynamicCard`, `MCMessagePathIsDynamic` (`messagepath.h`) | a handler that has gone to another card sends its messages there |
 

@@ -693,7 +693,10 @@ MCStack::~MCStack()
 
     // Make sure we destroy the window
     if (window != nullptr)
+    {
+        MCDebugger::ForgetWindow(window);
         MCscreen->destroywindow(window);
+    }
 }
 
 Chunk_term MCStack::gettype() const

@@ -28,7 +28,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "globals.h"
 #include "templateobjects.h"
-#include "debug.h"
 #include "handler.h"
 #include "image.h"
 #include "stack.h"

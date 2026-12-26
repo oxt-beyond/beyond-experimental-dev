@@ -28,9 +28,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <new>
 #endif
 
-// OXT-Beyond: the number of variables the debugger watches (debug.h), read
-// by MCVariable::synchronize below.
-extern uint2 MCnwatchedvars;
+#include "scriptdebugger.h"
 
 // OXT-Beyond: whether the compile step gives common statements their fast
 // paths, which reach the result today's code gives by a shorter road, and
@@ -307,7 +305,7 @@ public:
     // body makes the same test and does the same work as before.
     void synchronize(MCExecContext& ctxt, bool p_notify = false)
     {
-        if (is_env || is_msg || (p_notify && MCnwatchedvars != 0))
+        if (is_env || is_msg || (p_notify && MCScriptDebugger::IsWatching()))
             dosynchronize(ctxt, p_notify);
     }
 

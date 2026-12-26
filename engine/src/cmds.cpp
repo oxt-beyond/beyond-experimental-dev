@@ -56,7 +56,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "util.h"
 #include "date.h"
 #include "printer.h"
-#include "debug.h"
 #include "cmds.h"
 #include "mode.h"
 #include "osspec.h"

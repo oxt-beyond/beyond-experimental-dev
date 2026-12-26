@@ -307,7 +307,7 @@ class ThePieces(unittest.TestCase):
 
     def test_the_engine_says_that_debugging_ended(self):
         # as the desktop's and the mobile engines' main loops do
-        said = 'MCtracedobject->message(MCM_trace_done);'
+        said = 'MCDebugger::NoneRuns();'
         for name in ('dskmain.cpp', 'mblmain.cpp', 'em-dc-mainloop.cpp'):
             loop = read('engine', 'src', name).split('X_main_loop_iteration(', 1)[1]
             self.assertIn(said, loop, name)

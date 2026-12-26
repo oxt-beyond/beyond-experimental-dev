@@ -45,7 +45,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "param.h"
 #include "util.h"
 #include "date.h"
-#include "debug.h"
 #include "printer.h"
 #include "variable.h"
 #include "securemode.h"
@@ -572,7 +571,7 @@ Parse_stat MCLogCmd::parse(MCScriptPoint& sp)
 void MCLogCmd::exec_ctxt(MCExecContext &ctxt)
 {
     // no-op if logMessage is empty
-    if (MCNameIsEmpty(MClogmessage))
+    if (MCNameIsEmpty(MCDebuggingGetLogMessageName()))
     {
         return;
     }
@@ -597,8 +596,10 @@ void MCLogCmd::exec_ctxt(MCExecContext &ctxt)
         {
             ctxt.SetLineAndPos(line, pos);
             MCHandler * t_handler = nullptr;
-            MCKeywordsExecResolveCommandOrFunction(ctxt, MClogmessage, false, t_handler);
-            MCKeywordsExecCommandOrFunction(ctxt, t_handler, params, MClogmessage, line, pos, false, false);
+            // (What it calls may set another one)
+            MCNewAutoNameRef t_message(MCDebuggingGetLogMessageName());
+            MCKeywordsExecResolveCommandOrFunction(ctxt, *t_message, false, t_handler);
+            MCKeywordsExecCommandOrFunction(ctxt, t_handler, params, *t_message, line, pos, false, false);
         }
     }
     

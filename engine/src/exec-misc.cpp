@@ -28,7 +28,6 @@
 
 #include "mcerror.h"
 #include "globals.h"
-#include "debug.h"
 #include "handler.h"
 #include "eventqueue.h"
 #include "globals.h"

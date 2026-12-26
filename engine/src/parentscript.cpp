@@ -35,7 +35,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "scriptpt.h"
 #include "mcerror.h"
 #include "util.h"
-#include "debug.h"
 #include "globals.h"
 #include "objectstream.h"
 #include "parentscript.h"

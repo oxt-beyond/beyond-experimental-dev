@@ -29,6 +29,13 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// (an engine can start in a process that had one before)
+void MCDebuggingInitialize(void);
+void MCDebuggingFinalize(void);
+
+// The command that "log" stands for: "the logMessage"
+MCNameRef MCDebuggingGetLogMessageName(void);
+
 void MCDebuggingExecBreakpoint(MCExecContext& ctxt, uinteger_t p_line, uinteger_t p_pos);
 void MCDebuggingExecDebugDo(MCExecContext& ctxt, MCStringRef p_script, uinteger_t p_line, uinteger_t p_pos);
 void MCDebuggingExecAssert(MCExecContext& ctxt, int type, bool p_eval_success, bool p_result);

@@ -40,7 +40,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "hc.h"
 #include "util.h"
 #include "param.h"
-#include "debug.h"
 #include "statemnt.h"
 #include "funcs.h"
 #include "magnify.h"

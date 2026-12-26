@@ -21,125 +21,119 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #ifndef __MC_DEBUG_H__
 #define __MC_DEBUG_H__
 
-#include "object.h"
-#include "stack.h"
+#include "objecthandle.h"
+#include "scriptdebugger.h"
+#include "sysdefs.h"
 
-//
-// script debugger functions
-//
+class MCHandler;
+class MCParameter;
 
-// MW-2009-11-03: Add an 'info' field to the breakpoints
-struct Breakpoint
+// What the debugger has to do with the rest of the engine: with its properties, with the
+// commands that it does not follow, with the windows, and with the end of the engine. What the
+// script language tells it is in scriptdebugger.h, which says too what the debugger is.
+//
+// All of it is on the thread that scripts run on.
+
+class MCDebugger : public MCScriptDebugger
 {
-	Breakpoint(MCObjectHandle p_object, uint32_t p_line, MCStringRef p_info) :
-      object(p_object),
-      line(p_line),
-      info(p_info)
-    {
-    }
-    
-    void Clear()
-    {
-        object = nil;
-        line = 0;
-        info.Reset();
-    }
-    
-    MCObjectHandle object;
-	uint4 line;
-	MCAutoStringRef info;
+public:
+	// (an engine can start in a process that had one before)
+	static void Initialize(void);
+	static void Finalize(void);
+
+	// Whether it is told of the next statement, whichever handler that is in. (For what sends
+	// the debugger its messages: debug.cpp, and srvdebug.cpp on a server)
+	static bool IsStepping(void) { return s_is_stepping; }
+	static void SetIsStepping(bool p_is_stepping) { s_is_stepping = p_is_stepping; }
+
+	// "the traceStack": the handlers of this stack are gone through step by step, from their
+	// first statement on, and so is what they call. nil if there is none
+	static MCStack *GetTraceStack(void);
+	static void SetTraceStack(MCStack *p_stack);
+
+	// Whether there is one now. If so, a handler that a message has found runs with Run, and
+	// not by itself
+	static bool HasTraceStack(void) { return s_trace_stack.IsValid() && s_trace_return; }
+	static Exec_stat Run(MCHandler *p_handler, MCExecContext& ctxt, MCParameter *p_parameters);
+
+	// "the traceReturn": false while a script stands still. The debugger sets it to true, and
+	// the script goes on
+	static bool GetTraceReturn(void) { return s_trace_return; }
+	static void SetTraceReturn(bool p_return) { s_trace_return = p_return; }
+
+	// "the traceAbort": true if a script that stands still is to end when it goes on
+	static bool GetTraceAbort(void);
+	static void SetTraceAbort(bool p_abort);
+
+	// "the traceUntil": it hears of the next statement only when so many handlers wait again
+	// (MCScriptContexts), which is how it steps over a call and out of a handler. 65535 if it
+	// hears of the next one in any case
+	static uint4 GetTraceUntil(void);
+	static void SetTraceUntil(uint4 p_until);
+
+	// "the breakpoints" and "the watchedVariables", as text
+	static bool CopyBreakpoints(MCStringRef& r_text);
+	static void SetBreakpoints(MCExecContext& ctxt, MCStringRef p_text);
+	static bool CopyWatchedVariables(MCStringRef& r_text);
+	static void SetWatchedVariables(MCExecContext& ctxt, MCStringRef p_text);
+
+	// p_object is being deleted, and with its script the breakpoints in there
+	static void ForgetObject(MCObject *p_object);
+
+	// The window of the script that stands still, or nil. It gets no clicks and no keys until
+	// the script goes on, and what is in it gets none of the engine's messages
+	static Window GetWindow(void) { return s_window; }
+	// This window is there no longer
+	static void ForgetWindow(Window p_window);
+
+	// The engine is to end. A script that stands still does not wait for the debugger any
+	// longer, and ends
+	static void LetGo(void);
+
+	// The main loop says so each time that no handler runs any more. If a script has stood
+	// still since the last time, the debugger hears that it is over (traceDone)
+	static void NoneRuns(void);
+
+private:
+	static MCObjectProxy<MCStack>::Handle s_trace_stack;
+	static bool s_trace_return;
+	static Window s_window;
+
+	friend Exec_stat MCB_message(MCExecContext &ctxt, MCNameRef message, MCParameter *p);
 };
 
-// set the breakpoints to "button 1, 3"
-
-struct Watchvar
+// While there is one of these, the debugger does not step: what a statement sets off by itself,
+// such as the messages of a stack that it opens, just runs. (There can be a breakpoint in it all
+// the same.) After that, the debugger is where it was.
+class MCDebuggerPause
 {
-	Watchvar(MCObjectHandle p_object, MCNameRef p_handlername, MCNameRef p_varname, MCStringRef p_expression) :
-      object(p_object),
-      handlername(p_handlername),
-      varname(p_varname),
-      expression(p_expression)
-    {
-    }
-    
-    void Clear()
-    {
-        object = nil;
-        handlername.Reset();
-        varname.Reset();
-        expression.Reset();
-    }
-    
-    MCObjectHandle object;
-	MCNewAutoNameRef handlername;
-	MCNewAutoNameRef varname;
-	MCAutoStringRef expression;
+public:
+	MCDebuggerPause(void)
+		: m_was_stepping(MCDebugger::IsStepping())
+	{
+		MCDebugger::SetIsStepping(false);
+	}
+
+	~MCDebuggerPause(void)
+	{
+		if (!m_is_over)
+			End();
+	}
+
+	void End(void)
+	{
+		MCDebugger::SetIsStepping(m_was_stepping);
+		m_is_over = true;
+	}
+
+private:
+	MCDebuggerPause(const MCDebuggerPause&) = delete;
+	MCDebuggerPause& operator = (const MCDebuggerPause&) = delete;
+
+	bool m_was_stepping;
+	bool m_is_over = false;
 };
 
-// set the watchedvariables to "button 1, somehandler, somevar, someexp"
-
-extern MCStackHandle MCtracestackptr;
-extern Window MCtracewindow;
-extern Boolean MCtrace;
-extern Boolean MCtraceabort;
-extern Boolean MCtracereturn;
-extern MCObjectHandle MCtracedobject;
-extern uint2 MCtracedelay;
-extern uint4 MCtraceuntil;
-
-// MW-2009-11-03: Make the breakpoints array dynamic
-extern uint2 MCnbreakpoints;
-extern Breakpoint *MCbreakpoints;
-
-extern uint2 MCnwatchedvars;
-extern Watchvar *MCwatchedvars;
-
-extern Boolean MCmessagemessages;
-extern MCNameRef MClogmessage;
-
-struct MCExecValue;
-
-extern void MCB_setmsg(MCExecContext &ctxt, MCStringRef p_string);
-extern Exec_stat MCB_message(MCExecContext &ctxt, MCNameRef message, MCParameter *p);
-extern Exec_stat MCB_prepmessage(MCExecContext &ctxt, MCNameRef message, uint2 line, uint2 pos, uint2 id, MCStringRef p_info = kMCEmptyString);
-extern void MCB_break(MCExecContext &ctxt, uint2 line, uint2 pos);
-extern void MCB_trace(MCExecContext &ctxt, uint2 line, uint2 pos);
-extern bool MCB_error(MCExecContext &ctxt, uint2 line, uint2 pos, uint2 id);
-extern void MCB_done(MCExecContext &ctxt);
-
-// What fails in a script comes to the debugger first, if there is one: as soon
-// as there is a breakpoint anywhere (the IDE has one from the start). It has
-// traceError then, and the script stands still until the debugger lets it go.
-//
-// These say whether it is told of an error, and tell it. It is not told of what
-// a try will catch, nor of what is to be kept quiet, nor of what only fails
-// because the script has ended: after an "exit to top" in a function, a
-// statement goes on without the function's value. p_own_try is 1 for what is in
-// the catch or finally part of a try, which that try does not catch.
-//
-// What has failed is run again only when the debugger goes on from there step
-// by step, for then it may have put right what was wrong. When it lets the
-// script go on, ends it or has nothing to do with the error, nothing runs
-// twice: what comes before the error in a statement (the handler of a function,
-// say) has been done.
-extern bool MCB_wantserror(uint2 p_own_try = 0);
-
-// True if it is to be tried once more
-extern bool MCB_retry(MCExecContext &ctxt, uint2 line, uint2 pos, uint2 id, uint2 p_own_try = 0);
-
-// The same for a statement that has failed, and runs it once more. Returns what
-// it came to in the end.
-extern Exec_stat MCB_retrystatement(MCExecContext &ctxt, MCStatement *p_statement, uint2 id, uint2 p_own_try = 0);
-
-extern void MCB_setvar(MCExecContext &ctxt, MCValueRef p_value, MCNameRef name);
-extern void MCB_setvalue(MCExecContext &ctxt, MCExecValue p_value, MCNameRef name);
-
-extern void MCB_parsebreaks(MCExecContext& ctxt, MCStringRef p_input);
-extern bool MCB_unparsebreaks(MCStringRef& r_value);
-extern void MCB_clearbreaks(MCObject *object);
-
-extern void MCB_parsewatches(MCExecContext& ctxt, MCStringRef p_input);
-extern bool MCB_unparsewatches(MCStringRef &r_watches);
-extern void MCB_clearwatches(void);
+////////////////////////////////////////////////////////////////////////////////
 
 #endif

@@ -39,7 +39,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mcerror.h"
 #include "param.h"
 #include "util.h"
-#include "debug.h"
 #include "player.h"
 #include "visual.h"
 #include "tilecache.h"

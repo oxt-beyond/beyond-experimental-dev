@@ -35,7 +35,7 @@
 #include "param.h"
 #include "mcerror.h"
 #include "scriptcontexts.h"
-#include "debug.h"
+#include "scriptdebugger.h"
 #include "exec-keywords.h"
 #include "exec-strings.h"
 #include "util.h"
@@ -59,7 +59,7 @@ static Exec_stat MCKeywordsExecuteStatements(MCExecContext& ctxt, MCStatement *p
     MCStatement *tspr = p_statements;
     while (tspr != NULL)
     {
-        if (MCtrace || MCnbreakpoints)
+        if (MCScriptDebugger::IsFollowing())
         {
             MCB_trace(ctxt, tspr->getline(), tspr->getpos());
             if (MCexitall)
@@ -436,7 +436,7 @@ void MCKeywordsExecuteRepeatStatements(MCExecContext& ctxt, MCStatement *stateme
         ctxt . LegacyThrow(EE_REPEAT_ABORT);
         return;
     }
-    if (MCtrace || MCnbreakpoints)
+    if (MCScriptDebugger::IsFollowing())
     {
         MCB_trace(ctxt, line, pos);
         if (MCexitall)
@@ -820,7 +820,7 @@ void MCKeywordsExecRepeatWith(MCExecContext& ctxt, MCStatement *statements, MCEx
         if (!done)
         {
             t_loop_var . double_value = t_cur_value + stepval;
-            if (t_counter != nullptr && MCnwatchedvars == 0 && t_counter -> isplain())
+            if (t_counter != nullptr && !MCScriptDebugger::IsWatching() && t_counter -> isplain())
                 t_counter -> replacedouble(ctxt, t_loop_var . double_value);
             else if (!ctxt . TryToSetVariable(loopvar, line, pos, EE_REPEAT_BADWITHVAR, t_loop_var))
                 return;
@@ -938,7 +938,7 @@ void MCKeywordsExecTry(MCExecContext& ctxt, MCStatement *trystatements, MCStatem
 	}
 	while (tspr != NULL)
 	{
-		if (MCtrace || MCnbreakpoints)
+		if (MCScriptDebugger::IsFollowing())
 		{
 			MCB_trace(ctxt, tspr->getline(), tspr->getpos());
 			if (MCexitall)

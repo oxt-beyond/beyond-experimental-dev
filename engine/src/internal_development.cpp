@@ -77,7 +77,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "hndlrlst.h"
 #include "osspec.h"
 
-#include "debug.h"
 
 #include "globals.h"
 #include "engine-settings.h"

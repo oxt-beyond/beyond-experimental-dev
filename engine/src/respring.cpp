@@ -250,8 +250,8 @@ Boolean MCRespringDoRespring(void)
     // Reset quit/exit flags so the engine doesn't shut down
     MCEngineCancelQuit();
     MCexitall = False;
-    MCtraceabort = False;
-    MCtracereturn = False;
+    MCDebugger::SetTraceAbort(false);
+    MCDebugger::SetTraceReturn(false);
 
     // Unlock messages before startup (scripts need to run)
     MClockmessages = False;

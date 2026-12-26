@@ -35,7 +35,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "card.h"
 #include "param.h"
 #include "ans.h"
-#include "debug.h"
 #include "dispatch.h"
 #include "securemode.h"
 

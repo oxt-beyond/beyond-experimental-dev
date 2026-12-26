@@ -53,7 +53,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mcerror.h"
 #include "express.h"
 
-#include "debug.h"
 #include "internal.h"
 
 ////////////////////////////////////////////////////////////////////////////////

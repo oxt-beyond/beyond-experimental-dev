@@ -1584,15 +1584,10 @@ void MCInterfaceExecPopToLast(MCExecContext& ctxt)
 	}
 	MCStack *sptr = cptr->getstack();
 	MCdefaultstackptr = sptr;
-	Boolean oldtrace = MCtrace;
-	MCtrace = False;
+	MCDebuggerPause t_pause;
 	if (sptr->setcard(cptr, True, False) == ES_NORMAL
 		        && sptr->openrect(sptr->getrect(), WM_LAST, NULL, WP_DEFAULT, OP_NONE) == ES_NORMAL)
-	{
-		MCtrace = oldtrace;
 		return;
-	}
-	MCtrace = oldtrace;
 	ctxt . Throw();
 }
 
@@ -2842,8 +2837,7 @@ void MCInterfaceExecSubwindow(MCExecContext& ctxt, MCStack *p_target, MCStack *p
 	// MW-2007-05-01: Reverting this as it causes problems :o(
 	//stackptr -> setflag(True, F_VISIBLE);
     MCStackHandle t_old_defaultstack = MCdefaultstackptr;
-    Boolean oldtrace = MCtrace;
-	MCtrace = False;
+	MCDebuggerPause t_pause;
 	if (p_mode >= WM_MODELESS)
 		MCRedrawForceUnlockScreen();
     
@@ -2862,7 +2856,7 @@ void MCInterfaceExecSubwindow(MCExecContext& ctxt, MCStack *p_target, MCStack *p
 			MCInputGetMouseStack()->resetcursor(True);
 	}
     
-	MCtrace = oldtrace;
+	t_pause.End();
     
 	if (p_mode > WM_TOP_LEVEL && t_old_defaultstack.IsValid())
 		MCdefaultstackptr = t_old_defaultstack;
@@ -4563,8 +4557,7 @@ void MCInterfaceExecGo(MCExecContext& ctxt, MCCard *p_card, MCStringRef p_window
         return;
     }
 
-	Boolean oldtrace = MCtrace;
-	MCtrace = False;
+	MCDebuggerPause t_pause;
 
 	// MW-2007-02-11: [[ Bug 4029 ]] - 'go invisible' fails to close stack window if window already open
 	if (p_visibility_type != kMCInterfaceExecGoVisibilityImplicit)
@@ -4598,7 +4591,7 @@ void MCInterfaceExecGo(MCExecContext& ctxt, MCCard *p_card, MCStringRef p_window
 	if (t_stack->setcard(p_card, True, True) == ES_ERROR
 	        || t_stack->openrect(rel, wm, parentptr, WP_DEFAULT, OP_NONE) == ES_ERROR)
 	{
-		MCtrace = oldtrace;
+		t_pause.End();
 		stat = ES_ERROR;
 	}
 	
@@ -4641,7 +4634,7 @@ void MCInterfaceExecGo(MCExecContext& ctxt, MCCard *p_card, MCStringRef p_window
 	}
 #endif	
 	
-	MCtrace = oldtrace;
+	t_pause.End();
 	if (!t_stack->isdeleted() &&
 	        (t_stack->getmode() == WM_TOP_LEVEL || t_stack->getmode() == WM_TOP_LEVEL_LOCKED))
 		MCdefaultstackptr = t_stack;

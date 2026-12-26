@@ -48,7 +48,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "osspec.h"
 
-#include "debug.h"
+#include "scriptdebugger.h"
 #include "param.h"
 
 #include "statemnt.h"

@@ -51,6 +51,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "license.h"
 #include "globals.h"
 #include "messagepath.h"
+#include "debug.h"
 #include "scriptresult.h"
 #include "inputstate.h"
 #include "menustate.h"
@@ -666,6 +667,7 @@ void MCStack::destroywindow()
 	
 	OnDetach();
 	
+	MCDebugger::ForgetWindow(window);
 	MCscreen->destroywindow(window);
 }
 

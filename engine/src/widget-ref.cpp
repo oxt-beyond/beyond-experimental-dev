@@ -35,7 +35,6 @@
 #include "cmds.h"
 #include "scriptpt.h"
 #include "hndlrlst.h"
-#include "debug.h"
 #include "redraw.h"
 #include "font.h"
 #include "chunk.h"

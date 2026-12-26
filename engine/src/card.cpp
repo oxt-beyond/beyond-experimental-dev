@@ -48,7 +48,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "hndlrlst.h"
 #include "handler.h"
 #include "mcerror.h"
-#include "debug.h"
 #include "dispatch.h"
 #include "field.h"
 #include "scrolbar.h"

@@ -259,6 +259,8 @@ void X_clear_globals(void)
 	
 	MCDateTimeInitialize();
 	MCDateTimeInitializeSettings();
+	MCDebugger::Initialize();
+	MCDebuggingInitialize();
 	
 	MCAudioClip::initializeplaying();
 	MCClipboard::InitializeSystemClipboards();
@@ -286,8 +288,6 @@ void X_clear_globals(void)
 	MCRedrawInitialize();
 	MCSecurityInitialize();
 	MCToolsInitialize();
-    
-    MClogmessage = MCNAME("log");
 }
 
 /* ---------------------------------------------------------------- */
@@ -685,8 +685,7 @@ int X_close(void)
 	MCHyperCardFinalize();
 
 	MCMessagePathFinalize();
-	MCB_clearwatches();
-	MCB_clearbreaks(nil);
+	MCDebugger::Finalize();
 	MCGlobalVariablesFinalize();
 
 	// JS-2013-06-21: [[ EnhancedFilter ]] refactored regex caching mechanism
@@ -782,7 +781,7 @@ int X_close(void)
     
     MCStartupFinalize();
     
-    MCValueRelease(MClogmessage);
+    MCDebuggingFinalize();
     
 	return MCEngineGetExitStatus();
 }

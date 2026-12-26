@@ -1253,7 +1253,7 @@ static OSStatus OSX_PMSessionBeginCGDocument(PMPrintSession p_session, PMPrintSe
 #ifdef __64_BIT__
     return PMSessionBeginCGDocumentNoDialog(p_session, p_settings, p_format);
 #else
-    if (MCtrace || MCnbreakpoints)
+    if (MCScriptDebugger::IsFollowing())
         return PMSessionBeginCGDocumentNoDialog(p_session, p_settings, p_format);
     else
         return PMSessionBeginCGDocument(p_session, p_settings, p_format);

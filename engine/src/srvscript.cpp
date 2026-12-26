@@ -660,7 +660,7 @@ bool MCServerScript::Include(MCExecContext& ctxt, MCStringRef p_filename, bool p
 		t_statement = t_statements;
 		while(t_stat == PS_NORMAL && !MCexitall && t_statement != nil)
 		{
-			if (MCtrace || MCnbreakpoints)
+			if (MCScriptDebugger::IsFollowing())
 				MCB_trace(*m_ctxt, t_statement -> getline(), t_statement -> getpos());
 			
 			if (!MCexitall)

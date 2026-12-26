@@ -33,7 +33,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "player.h"
 #include "param.h"
 #include "eventqueue.h"
-#include "debug.h"
 
 #include "mblandroid.h"
 #include "mblandroidutil.h"

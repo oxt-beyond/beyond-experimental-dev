@@ -96,6 +96,21 @@ private:
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// "the messageMessages": as long as it is true, the object that a message is for is told of
+// each handler that runs for it (messageHandled), and that a message has found none
+// (messageNotHandled). The IDE's Message Watcher shows them.
+class MCMessageWatcher
+{
+public:
+	static bool IsTold(void) { return s_is_told; }
+	static void SetIsTold(bool p_is_told) { s_is_told = p_is_told; }
+
+private:
+	static bool s_is_told;
+};
+
+////////////////////////////////////////////////////////////////////////////////
+
 // p_object is being deleted, so its script is in nobody's path any more. (A stack ends
 // its own use as well.)
 void MCMessagePathForgetObject(MCObject *p_object);

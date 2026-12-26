@@ -42,6 +42,8 @@ static uindex_t s_used;
 static MCCardHandle s_dynamic_card;
 static bool s_is_dynamic;
 
+bool MCMessageWatcher::s_is_told = false;
+
 void MCMessagePathInitialize(void)
 {
 	s_front_scripts = nil;
@@ -50,6 +52,7 @@ void MCMessagePathInitialize(void)
 	s_used = 0;
 	s_dynamic_card = nil;
 	s_is_dynamic = false;
+	MCMessageWatcher::SetIsTold(false);
 }
 
 void MCMessagePathFinalize(void)

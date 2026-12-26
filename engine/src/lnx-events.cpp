@@ -323,7 +323,7 @@ void MCScreenDC::HandleFocusIn(const GdkEventFocus& p_event)
         MCstacks->hidepalettes(false);
     }
     
-    if (p_event.window != MCtracewindow)
+    if (p_event.window != MCDebugger::GetWindow())
         MCdispatcher->wkfocus(p_event.window);
     
     // OXT-Beyond: under labwc the palettes follow the stack that was clicked
@@ -344,7 +344,7 @@ void MCScreenDC::HandleFocusIn(const GdkEventFocus& p_event)
         if (t_target != nil)
         {
             setinputfocus(t_target);
-            if (t_target != MCtracewindow)
+            if (t_target != MCDebugger::GetWindow())
                 MCdispatcher->wkfocus(t_target);
         }
     }
@@ -371,7 +371,7 @@ void MCScreenDC::HandleFocusOut(const GdkEventFocus& p_event)
         }
     }
     
-    if (p_event.window != MCtracewindow)
+    if (p_event.window != MCDebugger::GetWindow())
         MCdispatcher->wkunfocus(p_event.window);
 }
 
@@ -395,7 +395,7 @@ void MCScreenDC::HandleKey(GdkEventKey& p_event, Boolean& x_abort)
         }
     }
     
-    if (p_event.window == MCtracewindow)
+    if (p_event.window == MCDebugger::GetWindow())
         return;
     
     // Let the IME have the key event first. No further processing of the event if
@@ -440,7 +440,7 @@ void MCScreenDC::HandleCrossing(const GdkEventCrossing& p_event)
     {
         // The mouse is not within any of our stacks
         MCInputSetMouseStack(nil);
-        if (p_event.window != MCtracewindow)
+        if (p_event.window != MCDebugger::GetWindow())
             MCdispatcher->wmunfocus(p_event.window);
         return;
     }
@@ -451,7 +451,7 @@ void MCScreenDC::HandleCrossing(const GdkEventCrossing& p_event)
         return;
     
     MCInputGetMouseStack()->resetcursor(True);
-    if (p_event.window == MCtracewindow)
+    if (p_event.window == MCDebugger::GetWindow())
         return;
     
     // Send a window focus event
@@ -531,7 +531,7 @@ void MCScreenDC::HandleMotion(GdkEvent *&x_event)
         }
     }
     
-    if (t_event.window != MCtracewindow)
+    if (t_event.window != MCDebugger::GetWindow())
     {
         MCInputSetEventTime(t_event.time);
         MCdispatcher->wmfocus(t_event.window, t_mouseloc.x, t_mouseloc.y);
@@ -552,7 +552,7 @@ void MCScreenDC::HandleScroll(const GdkEventScroll& p_event)
     MCscreen->setmouseloc(MCdispatcher->findstackd(p_event.window), t_clickloc);
     MCscreen->setclickloc(MCInputGetMouseStack(), t_clickloc);
     
-    if (p_event.window == MCtracewindow)
+    if (p_event.window == MCDebugger::GetWindow())
         return;
     
     MCInputSetEventTime(p_event.time);
@@ -615,7 +615,7 @@ void MCScreenDC::HandleButtonPress(const GdkEventButton& p_event)
     // IM-2013-10-09: [[ FullscreenMode ]] Update clicklock with MCscreen getters & setters
     MCscreen->setclickloc(MCInputGetMouseStack(), t_clickloc);
     
-    if (p_event.window == MCtracewindow)
+    if (p_event.window == MCDebugger::GetWindow())
         return;
     
     MCInputSetEventTime(p_event.time);
@@ -673,7 +673,7 @@ void MCScreenDC::HandleButtonRelease(const GdkEventButton& p_event)
         // Don't send mouse events to the backdrop
         MCdefaultstackptr->getcard()->message_with_args(MCM_mouse_up_in_backdrop, p_event.button);
     }
-    else if (p_event.window != MCtracewindow)
+    else if (p_event.window != MCDebugger::GetWindow())
     {
         MCInputSetEventTime(p_event.time);
         if (is_double_click(m_clicks.GetCountOf(p_event.button)))

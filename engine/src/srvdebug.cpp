@@ -150,7 +150,7 @@ bool MCServerDebugConnect(MCStringRef p_site, MCStringRef p_url)
 	if (s_debugging)
 	{
 		MCservererrormode = kMCSErrorModeDebugger;
-		MCtrace = True;
+		MCDebugger::SetIsStepping(true);
 	}
 #endif
 	
@@ -172,7 +172,7 @@ void MCServerDebugInterrupt(void)
 		return;
 	
 	// If we get an 'interrupt' it means that the debugger needs to be serviced before
-	// doing anything further. Therefore, we make sure MCtrace is true, and set a flag
+	// doing anything further. Therefore, we make sure that it steps, and set a flag
 	// to ensure we do so.
 	s_interrupts += 1;
 #endif
@@ -192,7 +192,7 @@ void MCServerDebugTrace(MCExecContext &ctxt, uint2 p_row, uint2 p_col)
 	{
 		s_action = kMCDebugActionNone;
 		MCexitall = True;
-		MCtrace = false;
+		MCDebugger::SetIsStepping(false);
 		return;
 	}
 		
@@ -288,7 +288,7 @@ void MCServerDebugTrace(MCExecContext &ctxt, uint2 p_row, uint2 p_col)
 	if (s_action == kMCDebugActionStop && s_debugging || !s_debugging)
 	{
 		s_action = kMCDebugActionNone;
-		MCtrace = False;
+		MCDebugger::SetIsStepping(false);
 		MCexitall = True;
 	}
 #endif
@@ -321,7 +321,7 @@ void MCServerDebugBreak(MCExecContext &ctxt, uint2 p_row, uint2 p_col)
 	if (s_action == kMCDebugActionStop && s_debugging || !s_debugging)
 	{
 		s_action = kMCDebugActionNone;
-		MCtrace = False;
+		MCDebugger::SetIsStepping(false);
 		MCexitall = True;
 	}
 #endif
@@ -348,7 +348,7 @@ void MCServerDebugError(MCExecContext& ctxt, uint2 p_row, uint2 p_col, uint2 p_i
 	
 	// Exit all
 	s_action = kMCDebugActionNone;
-	MCtrace = False;
+	MCDebugger::SetIsStepping(false);
 	MCexitall = True;
 #endif
 }

@@ -44,7 +44,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "hc.h"
 #include "util.h"
 #include "param.h"
-#include "debug.h"
 #include "statemnt.h"
 #include "funcs.h"
 #include "magnify.h"
@@ -298,7 +297,7 @@ Exec_stat MCDispatch::handle(Handler_type htype, MCNameRef mess, MCParameter *pa
         }
     }
     
-	if (MCmessagemessages && stat != ES_PASS && MCtargetptr)
+	if (MCMessageWatcher::IsTold() && stat != ES_PASS && MCtargetptr)
 		MCtargetptr -> sendmessage(htype, mess, False);
 		
 	if (t_has_passed)

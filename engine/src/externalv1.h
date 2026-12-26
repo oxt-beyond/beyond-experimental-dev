@@ -40,7 +40,6 @@
 #include "stack.h"
 #include "card.h"
 #include "eventqueue.h"
-#include "debug.h"
 
 #include "external.h"
 

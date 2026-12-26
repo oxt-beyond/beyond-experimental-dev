@@ -45,7 +45,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "cardlst.h"
 #include "util.h"
 #include "ans.h"
-#include "debug.h"
 #include "globals.h"
 #include "scriptresult.h"
 #include "securemode.h"

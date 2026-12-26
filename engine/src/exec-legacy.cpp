@@ -36,7 +36,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "uidc.h"
 #include "stack.h"
 #include "param.h"
-#include "debug.h"
 #include "card.h"
 #include "group.h"
 

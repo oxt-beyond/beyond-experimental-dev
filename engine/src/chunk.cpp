@@ -51,7 +51,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "chunk.h"
 #include "mcerror.h"
 #include "util.h"
-#include "debug.h"
 #include "variable.h"
 
 #include "globals.h"

@@ -335,7 +335,8 @@ static void MCWin32SystemAppearanceChanged(void)
 // (w32-events.h)
 bool MCWindowsIsTraceWindow(HWND p_window)
 {
-	return MCtracewindow != DNULL && p_window == (HWND)MCtracewindow->handle.window;
+	Window t_window = MCDebugger::GetWindow();
+	return t_window != DNULL && p_window == (HWND)t_window->handle.window;
 }
 
 // What Windows does itself with a message

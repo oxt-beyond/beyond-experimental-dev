@@ -29,7 +29,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "scriptpt.h"
 
-#include "debug.h"
+#include "scriptdebugger.h"
 #include "hndlrlst.h"
 #include "handler.h"
 #include "param.h"
@@ -465,7 +465,7 @@ Exec_stat MCHandler::exec(MCExecContext& ctxt, MCParameter *plist)
 	Exec_stat stat = ES_NORMAL;
 	MCStatement *tspr = statements;
     
-	if ((MCtrace || MCnbreakpoints) && tspr != NULL)
+	if (MCScriptDebugger::IsFollowing() && tspr != NULL)
 	{
 		MCB_trace(ctxt, firstline, 0);
         
@@ -475,7 +475,7 @@ Exec_stat MCHandler::exec(MCExecContext& ctxt, MCParameter *plist)
 	}
 	while (tspr != NULL)
 	{
-		if (MCtrace || MCnbreakpoints)
+		if (MCScriptDebugger::IsFollowing())
 		{
 			MCB_trace(ctxt, tspr->getline(), tspr->getpos());
 			if (MCexitall)
@@ -531,7 +531,7 @@ Exec_stat MCHandler::exec(MCExecContext& ctxt, MCParameter *plist)
 	if (stat == ES_RETURN_HANDLER)
 		stat = ES_NORMAL;
     
-	if (!MCexitall && (MCtrace || MCnbreakpoints))
+	if (!MCexitall && MCScriptDebugger::IsFollowing())
 		MCB_trace(ctxt, lastline, 0);
     
 	executing--;
