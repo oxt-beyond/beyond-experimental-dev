@@ -1,0 +1,487 @@
+acceleratedrendering	stack	stack
+acceleratorkey	button	button
+acceleratormodifiers	button	button
+acceleratortext	button	button
+accelkey	button	button
+accelmods	button	button
+acceltext	button	button
+alphadata	image	image
+altid	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+alwaysbuffer	stack,image,player	stack,image,player
+angle	graphic,image	graphic,image
+antialiased	graphic	graphic
+arcangle	graphic	graphic
+arm	button	button
+armborder	button	button
+armed	button	button
+armedicon	button	button
+armfill	button	button
+arrowsize	graphic	graphic
+audiopan	player	player
+autoarm	button,field	button,field
+autohilight	button,field	button,field
+autohilite	button,field	button,field
+autoselect	field	field
+autotab	field	field
+backcolor	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line
+backgroundbehavior	group	group
+backgroundcolor	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line
+backgroundids	stack,card	
+backgroundnames	stack,card	
+backgroundpattern	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+backgroundpixel	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+backlist	stack	
+backpattern	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+backpixel	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+backsize	group	group
+behavior	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+bgbehavior	group	group
+blendlevel	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+bordercolor	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line
+borderpattern	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+borderwidth	card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,char,line	card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,char,line
+botleft	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+botright	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+bottom	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+bottomcolor	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+bottomleft	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+bottommargin	group,button,field,graphic,image,scrollbar,player,eps	group,button,field,graphic,image,scrollbar,player,eps
+bottompattern	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+bottompixel	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+bottomright	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+boundingbox	group	group
+boundingrect	group	group
+brushcolor	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+brushpattern	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip
+callbacks	player	player
+cantabort	stack	stack
+cantdelete	stack,card,group	stack,card,group
+cantmodify	stack	stack
+cantselect	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+capstyle	graphic	graphic
+cardids	stack,group	
+cardnames	stack,group	
+centerrect	image	image
+centerrectangle	image	image
+charindex	char,line	
+charset	stack	
+childcontrolids	card,group	
+childcontrolnames	card,group	
+clipstorect	group	group
+closebox	stack	stack
+collapsebox	stack	stack
+coloroverlay	group,button,field,graphic,image,scrollbar,player,eps,widget	group,button,field,graphic,image,scrollbar,player,eps,widget
+coloroverlay[]	group,button,field,graphic,image,scrollbar,player,eps,widget	group,button,field,graphic,image,scrollbar,player,eps,widget
+colors	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+compositorcachelimit	stack	stack
+compositortilesize	stack	stack
+compositortype	stack	stack
+constantmask	image	image
+constraints	player	
+controlids	card,group	
+controlnames	card,group	
+currentcard	stack	stack
+currentframe	image	image
+currentnode	player	player
+currenttime	player	player
+cursorMovement	field	field
+customkeys	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip
+customkeys[]	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+customproperties	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+customproperties[]	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+custompropertyset	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+custompropertysets	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+dashes	graphic	graphic
+decorations	stack	stack
+default	button	button
+defaultbutton	card	
+deferscreenupdates	stack	stack
+destroystack	stack	stack
+destroywindow	stack	stack
+disabled	group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+disabledicon	button	button
+documentfilename	stack	stack
+dontdither	image	image
+dontrefresh	player,videoClip	player,videoClip
+dontresize	graphic	graphic
+dontsearch	card,group,field	card,group,field
+dontuseqt	player	player
+dontwrap	field,char,line	field,char,line
+draggable	stack	stack
+dropshadow	group,button,field,graphic,image,scrollbar,player,eps,widget	group,button,field,graphic,image,scrollbar,player,eps,widget
+dropshadow[]	group,button,field,graphic,image,scrollbar,player,eps,widget	group,button,field,graphic,image,scrollbar,player,eps,widget
+duration	player	
+dynamicpaths	stack	stack
+editbackground	stack	stack
+editbg	stack	stack
+editbkgnd	stack	stack
+editmenus	stack	stack
+editmode	graphic	graphic
+eighthcolor	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+eighthpixel	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+enabled	group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+enabledtracks	player	player
+encoding	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,char,line	
+endarrow	graphic	graphic
+endtime	player	player
+endvalue	scrollbar	scrollbar
+externalcommands	stack	
+externalfunctions	stack	
+externalpackages	stack	
+externals	stack	stack
+family	button	button
+fifthcolor	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+fifthpixel	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+filename	stack,image,player	stack,image,player
+filled	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip
+fillfore	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+fillgradient	graphic	graphic
+fillgradient[]	graphic	graphic
+fillpat	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip
+fillrule	graphic	graphic
+firstcolor	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line
+firstindent	field,char,line	field,char,line
+firstpixel	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+fixedlineheight	field	field
+flagged	char,line	char,line
+flaggedranges	field,char,line	field,char,line
+focuscolor	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+focuspattern	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+focuspixel	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+forecolor	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line
+foregroundcolor	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line
+foregroundpattern	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+foregroundpixel	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+forepattern	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+forepixel	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+formatforprinting	stack	stack
+formattedheight	card,group,button,field,image,player,char,line	
+formattedleft	card,group,char,line	
+formattedrect	card,group,char,line	
+formattedstyledtext	field,char,line	
+formattedtext	field,char,line	field
+formattedtop	card,group,char,line	
+formattedwidth	card,group,button,field,image,player,char,line	
+fourthcolor	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line
+fourthpixel	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+framecount	image	
+framedurations	image	image
+framerate	videoClip	videoClip
+freesize	stack	
+fullscreen	stack	stack
+fullscreenmode	stack	stack
+groupids	card	
+groupnames	card	
+hcaddressing	stack	stack
+hcstack	stack	
+height	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+hgrid	field,char,line	field,char,line
+hidden	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line
+highlight	button	button
+highlighted	button	button
+highlite	button	button
+highlited	button	button
+hilight	button	button
+hilighted	button	button
+hilite	button	button
+hiliteborder	button	button
+hilitecolor	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+hilited	button	button
+hilitedbutton	group	group
+hilitedbuttonid	group	group
+hilitedbuttonname	group	group
+hilitedicon	button	button
+hilitedline	field	field
+hilitedlines	field	field
+hilitefill	button	button
+hiliteicon	button	button
+hilitepattern	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+hilitepixel	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+hotspot	image	image
+hotspots	player	
+hovericon	button	button
+hscroll	group,field	group,field
+hscrollbar	group,field	group,field
+htmltext	field,char,line	field,char,line
+hypertalkcompatible	stack	stack
+icon	stack,button	stack,button
+icongravity	button	button
+iconic	stack	stack
+id	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+ignoremouseevents	stack	stack
+imagedata	image	image
+imagepixmapid	image	image
+imagesource	char,line	char,line
+ink	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+innerglow	group,button,field,graphic,image,scrollbar,player,eps,widget	group,button,field,graphic,image,scrollbar,player,eps,widget
+innerglow[]	group,button,field,graphic,image,scrollbar,player,eps,widget	group,button,field,graphic,image,scrollbar,player,eps,widget
+innershadow	group,button,field,graphic,image,scrollbar,player,eps,widget	group,button,field,graphic,image,scrollbar,player,eps,widget
+innershadow[]	group,button,field,graphic,image,scrollbar,player,eps,widget	group,button,field,graphic,image,scrollbar,player,eps,widget
+inv	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line
+invisible	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line
+joinstyle	graphic	graphic
+keyboardtype	field	field
+kind	widget	
+label	stack,group,button,field,graphic	stack,group,button,field,graphic
+labelwidth	button	button
+layer	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+layercliprect	group,button,field,graphic,image,scrollbar,player,eps,widget	group,button,field,graphic,image,scrollbar,player,eps,widget
+layermode	group,button,field,graphic,image,scrollbar,player,eps,widget	group,button,field,graphic,image,scrollbar,player,eps,widget
+left	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+leftbalance	player	player
+leftindent	char,line	char,line
+leftmargin	group,button,field,graphic,image,scrollbar,player,eps	group,button,field,graphic,image,scrollbar,player,eps
+lineinc	scrollbar	scrollbar
+lineincrement	scrollbar	scrollbar
+lineindex	char,line	
+linesize	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip
+linkcolor	stack	stack
+linkhilitecolor	stack	stack
+linktext	char,line	char,line
+linkvisitedcolor	stack	stack
+listbehavior	field	field
+listdepth	char,line	char,line
+listindent	char,line	char,line
+listindex	char,line	char,line
+liststyle	char,line	char,line
+liveresizing	stack	stack
+loadedtime	player	
+loc	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+location	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+locked	group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+lockloc	group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+locklocation	group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+lockscreen	stack	stack
+locktext	field	field
+lockupdates	group	group
+looping	player	player
+magnify	image	image
+mainstack	stack	stack
+margins	group,button,field,graphic,image,scrollbar,player,eps	group,button,field,graphic,image,scrollbar,player,eps
+mark	card	card
+markercolor	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+markerdrawn	graphic	graphic
+markerfillcolor	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line
+markerfilled	graphic	graphic
+markerlinesize	graphic	graphic
+markerpattern	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+markerpoints	graphic	graphic
+maskdata	image	image
+maskpixmapid	image	image
+maxheight	stack	stack
+maximizebox	stack	stack
+maxwidth	stack	stack
+mediatypes	player	
+menubar	stack	stack
+menuhistory	button	button
+menulines	button	button
+menumode	button	button
+menumousebutton	button	button
+menuname	button	button
+metadata	image,char,line	char,line
+metadata[]	image	
+metal	stack	stack
+minheight	stack	stack
+minimizebox	stack	stack
+minstackfileversion	stack	
+minwidth	stack	stack
+miterlimit	graphic	graphic
+mnemonic	button	button
+mode	stack	
+modifiedmark	stack	stack
+moviecontrollerid	player	player
+multiplehilites	field	field
+multiplelines	field	field
+name	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+nodes	player	
+noncontiguoushilites	field	field
+num	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	card
+number	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	card
+numberformat	scrollbar	scrollbar
+opaque	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip
+orientation	scrollbar	
+outerglow	group,button,field,graphic,image,scrollbar,player,eps,widget	group,button,field,graphic,image,scrollbar,player,eps,widget
+outerglow[]	group,button,field,graphic,image,scrollbar,player,eps,widget	group,button,field,graphic,image,scrollbar,player,eps,widget
+padding	char,line	char,line
+pageheights	field	
+pageinc	scrollbar	scrollbar
+pageincrement	scrollbar	scrollbar
+pageranges	field	
+paintcompression	image	
+palindromeframes	image	image
+pan	player	player
+parentscript	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+partnumber	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+passkey	stack	stack
+password	stack	stack
+pattern	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip
+patterns	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+paused	player	player
+pencolor	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+penfore	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+penheight	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip
+penpat	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip
+penpattern	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip
+penwidth	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip
+pixmapid	stack	
+plaintext	field,char,line	
+playdestination	audioClip	audioClip
+playloudness	player,audioClip	player,audioClip
+playrate	image,player	image,player
+playselection	player	player
+points	graphic	graphic
+polysides	graphic	graphic
+properties	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip
+radiobehavior	group	group
+recentcards	stack	
+recentnames	stack	
+rect	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+rectangle	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+relativepoints	graphic	graphic
+repeatcount	image	image
+resizable	stack	stack
+resizequality	image	image
+returnkeytype	field	field
+revavailablehandlers	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	
+revavailablevariables	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	
+revavailablevariables[]	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	
+revbehavioruses	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip	
+revscriptdescription	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip	
+right	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+rightbalance	player	player
+rightindent	char,line	char,line
+rightmargin	group,button,field,graphic,image,scrollbar,player,eps	group,button,field,graphic,image,scrollbar,player,eps
+roundends	graphic	graphic
+roundheight	graphic	graphic
+roundradius	graphic	graphic
+roundwidth	graphic	graphic
+rtftext	field,char,line	field,char,line
+savecompressed	stack	stack
+scale	videoClip	videoClip
+scalefactor	stack	stack
+screen	stack	
+script	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+scriptonly	stack	stack
+scriptstatus	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip	
+scroll	stack,group,field	group,field
+scrollbarwidth	group,field	group,field
+secondcolor	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line
+secondpixel	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+selected	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+selectgroupedcontrols	group	group
+seventhcolor	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+seventhpixel	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+shadow	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip
+shadowcolor	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+shadowoffset	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip
+shadowpattern	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+shadowpixel	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+sharedbehavior	group	group
+sharedgroupids	stack,card	
+sharedgroupnames	stack,card	
+sharedhilite	button	button
+sharedtext	field	field
+showbadge	player	player
+showborder	card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip	card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip
+showcontroller	player	player
+showfill	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip
+showfocusborder	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip
+showgroups	stack	stack
+showhilite	button	button
+showicon	button	button
+showinvisibles	stack	stack
+showlines	field	field
+showname	group,button,graphic	group,button,graphic
+showpen	card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip	card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip
+showpict	card,group	card,group
+showselection	player	player
+showvalue	scrollbar	scrollbar
+sixthcolor	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+sixthpixel	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+size	stack,image,audioClip,videoClip	
+spaceabove	char,line	char,line
+spacebelow	char,line	char,line
+stackfiles	stack	stack
+startangle	graphic	graphic
+startarrow	graphic	graphic
+starttime	player	player
+startupiconic	stack	stack
+startvalue	scrollbar	scrollbar
+strokegradient	graphic	graphic
+strokegradient[]	graphic	graphic
+style	stack,button,field,graphic,scrollbar	stack,button,field,graphic,scrollbar
+styledtext	field,char,line	field,char,line
+substacks	stack	stack
+systemwindow	stack	stack
+tabalign	field,char,line	field,char,line
+tabgroupbehavior	group	group
+tabstops	field,char,line	field,char,line
+tabwidths	field,char,line	field,char,line
+text	button,field,graphic,image,videoClip,char,line	button,field,graphic,image,videoClip,char,line
+textalign	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,char,line	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,char,line
+textcolor	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line
+textdata	button,field,graphic,image,videoClip,char,line	button,field,graphic,image,videoClip,char,line
+textdirection	field	field
+textfont	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line
+textheight	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip
+textpattern	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+textshift	char,line	char,line
+textsize	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line
+textstyle	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line
+textstyle[]	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line
+theme	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip
+themeclass	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+thirdcolor	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+thirdpixel	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+threed	card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip	card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip
+threedhilite	field	field
+thumbcolor	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line
+thumbpattern	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+thumbpos	scrollbar	scrollbar
+thumbposition	scrollbar	scrollbar
+thumbsize	scrollbar	scrollbar
+tilt	player	player
+timescale	player	
+title	stack,group,button,field,graphic	stack,group,button,field,graphic
+titlewidth	button	button
+togglehilites	field	field
+tooltip	group,button,field,graphic,image,scrollbar,player,eps,widget	group,button,field,graphic,image,scrollbar,player,eps,widget
+top	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+topcolor	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+topleft	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+topmargin	group,button,field,graphic,image,scrollbar,player,eps	group,button,field,graphic,image,scrollbar,player,eps
+toppattern	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+toppixel	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+topright	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+trackcount	player	
+tracks	player	
+traversalon	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+unboundedhscroll	group	group
+unboundedvscroll	group	group
+underlinelinks	stack	stack
+unicodeacceleratortext	button	
+unicodeformattedtext	field,char,line	field
+unicodelabel	stack,group,button,graphic	stack,group,button,graphic
+unicodeplaintext	field,char,line	
+unicodetext	button,field,graphic,char,line	button,field,graphic,char,line
+unicodetitle	stack,group,button,graphic	stack,group,button,graphic
+unicodetooltip	group,button,field,graphic,image,scrollbar,player,eps,widget	group,button,field,graphic,image,scrollbar,player,eps,widget
+userproperties	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+userproperties[]	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+vgrid	field,char,line	field,char,line
+vis	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line
+visible	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget,char,line
+visited	button,char,line	button,char,line
+visitedicon	button	button
+vscroll	stack,group,field	group,field
+vscrollbar	group,field	group,field
+widemargins	field	field
+width	stack,card,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget	stack,group,button,field,graphic,image,scrollbar,player,eps,audioClip,videoClip,widget
+windowid	stack	
+windowmanagerplace	stack	stack
+windowshape	stack	stack
+wmplace	stack	stack
+xhot	image	image
+yhot	image	image
+zoom	player	player
+zoombox	stack	stack
