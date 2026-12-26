@@ -240,8 +240,8 @@ Work left for later. 412 notes, by part of the repository:
 - [engine/src/canvas.lcb:2343](engine/src/canvas.lcb#L2343) `TODO - how to specify resize quality?`
 - [engine/src/canvas.lcb:2344](engine/src/canvas.lcb#L2344) `TODO - add resize operation? "resize <image> to <width>,<height>"`
 - [engine/src/canvas.lcb:2345](engine/src/canvas.lcb#L2345) `TODO - implement image operations`
-- [engine/src/clipboard.cpp:46](engine/src/clipboard.cpp#L46) `TODO: atomic operations`
-- [engine/src/clipboard.cpp:61](engine/src/clipboard.cpp#L61) `TODO: atomic operations`
+- [engine/src/clipboard.cpp:50](engine/src/clipboard.cpp#L50) `TODO: atomic operations`
+- [engine/src/clipboard.cpp:65](engine/src/clipboard.cpp#L65) `TODO: atomic operations`
 - [engine/src/customprinter.cpp:366](engine/src/customprinter.cpp#L366) `TODO - fix half pixels lost when insetting by odd integers`
 - [engine/src/customprinter.cpp:595](engine/src/customprinter.cpp#L595) `TODO: Make the rasterization scale depend in some way on current scaling,`
 - [engine/src/desktop-dc.cpp:146](engine/src/desktop-dc.cpp#L146) `COCOA-TODO: Is this still needed?`
