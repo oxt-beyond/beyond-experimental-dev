@@ -71,7 +71,22 @@ def runs(out, n, engines):
             print('METRIC %s %s' % (' '.join(key), values))
 
 
-if sys.argv[1] == 'logs':
+def every(folder):
+    """All PDFs of a run, as one packed file."""
+    import io
+    import tarfile
+    data = io.BytesIO()
+    with tarfile.open(fileobj=data, mode='w:xz') as tar:
+        for name in sorted(os.listdir(folder)):
+            if name.endswith('.pdf') or name.endswith('.txt'):
+                tar.add(os.path.join(folder, name), name)
+    print('FILE %s.tar.xz %d %s' % (os.path.basename(folder), len(data.getvalue()), base64.b64encode(data.getvalue()).decode()))
+
+
+if sys.argv[1] == 'every':
+    for folder in sys.argv[2:]:
+        every(folder)
+elif sys.argv[1] == 'logs':
     logs(sys.argv[2], sys.argv[3])
 else:
     runs(sys.argv[2], int(sys.argv[3]), sys.argv[4:6])

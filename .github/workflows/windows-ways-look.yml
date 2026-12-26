@@ -1,7 +1,7 @@
 name: Windows ways (temporary)
 
 # In how many ways an engine prints a card to a PDF. This file goes again
-# before a pull request. (The first look.)
+# before a pull request. (The second look.)
 on:
   push:
     branches: [claude/project-thread-wbsso2]
@@ -16,29 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  logs:
-    name: What the failed comparison left
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - name: Check out
-        uses: actions/checkout@v7
-        with:
-          sparse-checkout: tools
-          persist-credentials: false
-      - name: The logs of the failed run
-        uses: actions/download-artifact@v8
-        with:
-          name: build-logs-win-x86_64
-          run-id: 51950151327
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/logs
-      - run: |
-          ls "$RUNNER_TEMP/logs/drawing-diff"
-          python3 tools/ci/look/ways.py logs "$RUNNER_TEMP/logs/drawing-diff" text-accents-droid-12
-
   runs:
-    name: Both engines, eight times each
+    name: Both engines, three times each
     runs-on: windows-2022
     timeout-minutes: 40
     defaults:
@@ -68,5 +47,9 @@ jobs:
           $f = "$env:RUNNER_TEMP\binaries.zip"
           curl.exe -sSL --retry 5 -o $f https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/v0.2.10/OXT-Beyond-0.2.10-win-x86_64-binaries.zip
           7z e -y "-o$env:RUNNER_TEMP\old" $f -r standalone-community.exe revpdfprinter.dll | Select-Object -Last 3
-      - name: Eight runs each
-        run: python tools/ci/look/ways.py runs "$env:RUNNER_TEMP\ways" 8 "$env:RUNNER_TEMP\old\standalone-community.exe" "$env:RUNNER_TEMP\new\standalone-community.exe"
+      - name: Three runs each
+        run: python tools/ci/look/ways.py runs "$env:RUNNER_TEMP\ways" 3 "$env:RUNNER_TEMP\old\standalone-community.exe" "$env:RUNNER_TEMP\new\standalone-community.exe"
+      - name: Every PDF of a run of each
+        run: python tools/ci/look/ways.py every "$env:RUNNER_TEMP\ways\old-1" "$env:RUNNER_TEMP\ways\new-1"
+      - name: The check itself
+        run: python tools/ci/drawing_diff.py check --old "$env:RUNNER_TEMP\old\standalone-community.exe" --new "$env:RUNNER_TEMP\new\standalone-community.exe" --out "$env:RUNNER_TEMP\check"
