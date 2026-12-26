@@ -1,0 +1,65 @@
+name: Windows start (temporary)
+
+# What the development engine does on Windows when its IDE is not there: the
+# 32-bit one of pull request 27 ends with 0xC000041D. This file goes again
+# before a pull request.
+on:
+  push:
+    branches: [claude/project-thread-wbsso2]
+    paths: [.github/workflows/windows-start-look.yml]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: windows-start-look
+  cancel-in-progress: true
+
+jobs:
+  look:
+    name: The development engine without its IDE
+    runs-on: windows-2022
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            tools/ci
+          persist-credentials: false
+
+      - name: The 32-bit build of pull request 27
+        uses: actions/download-artifact@v8
+        with:
+          pattern: OXT-Beyond-win-x86-*
+          run-id: 51933286920
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/new
+
+      - name: 0.2.10
+        run: |
+          foreach ($what in 'binaries', 'symbols') {
+            $f = "$env:RUNNER_TEMP\$what.zip"
+            curl.exe -sSL --retry 5 -o $f "https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/v0.2.10/OXT-Beyond-0.2.10-win-x86_64-$what.zip"
+            7z x -y "-o$env:RUNNER_TEMP\old\$what" $f | Select-Object -Last 3 }
+          Get-ChildItem "$env:RUNNER_TEMP\new" -Recurse -Filter *.zip | ForEach-Object {
+            7z x -y "-o$($_.DirectoryName)" $_.FullName | Select-Object -Last 3 }
+          Get-ChildItem "$env:RUNNER_TEMP\old", "$env:RUNNER_TEMP\new" -Recurse -Include LiveCode-Community.exe, LiveCode-Community*.pdb | Format-Table FullName, Length -AutoSize | Out-String -Width 200 | Write-Host
+
+      - name: Start it
+        run: |
+          $script = (Resolve-Path tools/ci/look/fonts.livecodescript).Path.Replace('\', '/')
+          foreach ($which in 'new', 'old') {
+            $exe = (Get-ChildItem "$env:RUNNER_TEMP\$which" -Recurse -Filter LiveCode-Community.exe | Select-Object -First 1).FullName
+            $symbols = (Get-ChildItem "$env:RUNNER_TEMP\$which" -Recurse -Filter LiveCode-Community*.pdb | Select-Object -First 1).DirectoryName
+            foreach ($arguments in @($script), @()) {
+              Write-Host "=== $which, $exe $arguments"
+              python tools/ci/win_crashtrace.py --symbols "$symbols" --timeout 12 --hang-trace -- $exe @arguments 2>&1 | Out-String -Width 220 | Write-Host
+              Write-Host "exit status $LASTEXITCODE"
+            }
+          }
+          exit 0
