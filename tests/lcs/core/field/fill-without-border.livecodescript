@@ -24,8 +24,9 @@ Community's rule, which the stacks made with it are drawn by.
     without a border.
   - One with none is filled with the theme's field colour (white in the
     light appearance) while its border shows, whatever it is on.
-  - Without its border, or disabled, it is filled with the colour of the
-    first group, card or stack above it that has one.
+  - Without its border it is filled with the colour of the first group,
+    card or stack above it that has one. Disabled, with its border, it is
+    with a group's or a card's, but not with a stack's.
   - In the look "Motif", the one that Android and iOS have, it is so with
     its border too.
 
@@ -141,14 +142,19 @@ on TestFieldFillOfItsOwn
 end TestFieldFillOfItsOwn
 
 on TestFieldFillDisabled
-   local tBorder
+   local tBorder, tFieldColour
    _MakeStack
-   set the backgroundColor of this card to kOwnerColour
    _MakeField
    set the disabled of field "Fill" to true
+   put _Fill() into tFieldColour
+   set the backgroundColor of this card to kOwnerColour
    repeat for each item tBorder in "true,false"
       set the showBorder of field "Fill" to tBorder
       _AssertColour "a disabled field on a card with a colour, its showBorder" && tBorder, _Fill(), kOwnerColour
    end repeat
+
+   set the backgroundColor of this card to empty
+   set the backgroundColor of stack "FieldFill" to kOwnerColour
+   _CheckInherited "disabled, on a stack with a colour", tFieldColour
    delete stack "FieldFill"
 end TestFieldFillDisabled

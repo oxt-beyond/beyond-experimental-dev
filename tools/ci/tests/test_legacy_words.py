@@ -209,12 +209,14 @@ class TheEngine(unittest.TestCase):
         self.source = read('engine', 'src', 'object.cpp')
         self.legacy = c_function(self.source, 'MCObject::getlegacywords')
         self.back = c_function(self.source, 'MCObject::getwordsbackcolor')
+        self.behind = c_function(self.source, 'MCObject::getbehindcolor')
         self.fore = c_function(self.source, 'MCObject::getforecolor')
 
     def test_declared_on_the_object(self):
         header = read('engine', 'src', 'object.h')
         self.assertIn('void getlegacywords(uint2 p_di, MCContextType p_type, MCColor &x_words);', header)
-        self.assertIn('bool getwordsbackcolor(MCContextType p_type, MCColor &r_back);', header)
+        self.assertIn('bool getwordsbackcolor(MCContextType p_type, MCColor &r_back, bool *r_from_owner = nil);', header)
+        self.assertIn('bool getbehindcolor(MCContextType p_type, MCColor &r_back, bool *r_from_owner = nil);', header)
 
     def test_light_by_the_wcag_contrast(self):
         light = c_function(self.source, 'MCObjectColorIsLight')
@@ -242,8 +244,11 @@ class TheEngine(unittest.TestCase):
         self.assertLess(told, back)
         self.assertLess(max(light_words, back, dark), black)
         self.assertIn('MCscreen -> getsystemappearance(t_appearance);', body)
-        # nothing else is written
-        self.assertEqual(body.count('x_words ='), 1)
+        # nothing else is written, but on a Mac in a window that takes a
+        # colour from the stack that owns its own (test_inherited_stack_colours)
+        self.assertEqual(body.count('x_words ='), 2)
+        self.assertIn('if (getreadablewords(p_di, p_type, &x_words, t_readable_words))\n\t{\n'
+                      '\t\tx_words = t_readable_words;\n\t\treturn;\n\t}', body)
 
     def test_a_stack_with_no_background_colour_keeps_the_theme_words(self):
         # nothing from the control up to its stack has a background colour
@@ -438,10 +443,13 @@ class TheEngine(unittest.TestCase):
         self.assertIn('return getforecolor(DI_BACK, False, t_fill_hilite, r_back, t_pattern, t_x, t_y, p_type, this) '
                       '&& t_pattern == nil;', self.back)
         # a pattern cannot be told, wherever it is
-        self.assertEqual(self.back.count('&& t_pattern == nil;'), 4)
+        self.assertEqual(self.back.count('&& t_pattern == nil;'), 2)
+        self.assertEqual(self.behind.count('&& t_pattern == nil;'), 2)
 
     def test_a_transparent_control_is_on_its_group_or_card(self):
-        loop = self.back[self.back.index('for (MCObject *t_object = parent;'):]
+        # (it is asked once the control has said that it fills nothing)
+        self.assertTrue(self.back.endswith('\t\treturn false;\n\t}\n\n\treturn getbehindcolor(p_type, r_back, r_from_owner);\n}'))
+        loop = self.behind[self.behind.index('for (MCObject *t_object = parent;'):]
         # a menu bar's group is the theme's
         self.assertIn('t_object -> hasname(t_object -> getstack() -> getmenubar()))\n\t\t\t\treturn false;', loop)
         # a group that fills nothing is passed over, and so is one whose

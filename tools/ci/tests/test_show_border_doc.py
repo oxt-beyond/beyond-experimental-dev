@@ -86,9 +86,10 @@ class ShowBorderDoc(unittest.TestCase):
 
     def test_the_background_color_entry(self):
         entry = words('backgroundColor')
-        self.assertIn("This applies while the field's showBorder is true and the field is enabled: "
-                      "without its border, or disabled, it inherits its owner's color as other "
-                      'objects do.', entry)
+        self.assertIn("This applies while the field's showBorder is true and the field is enabled. "
+                      "Without its border, it inherits its owner's color as other objects do. With its "
+                      'border but disabled, it takes the color of the group or card it is on, but not the '
+                      'one of its stack.', entry)
         self.assertIn('To keep a field white without a border, set its backgroundColor to white.', entry)
 
 
