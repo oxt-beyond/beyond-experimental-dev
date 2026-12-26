@@ -166,12 +166,20 @@ class TheWorkflow(unittest.TestCase):
         # (in a folder of its own, so that the tools stay this checkout's)
         self.assertEqual((step['path'], step['ref'], step['persist-credentials']),
                          ('other-ide', '${{ inputs.ide }}', False))
+        # (what lay_ide.py reads of it, and no more: other folders have names
+        # that are too long for Windows there)
+        self.assertEqual(step['sparse-checkout'].split(), ['ide', 'ide-support'])
         step = self.steps["Lay it over the release's"]
         self.assertIn('tools/ci/lay_ide.py ${LAYOUT:---package=$PACKAGE}', step['run'])
         self.assertIn('--ide other-ide', step['run'])
         self.assertIn('--github-env "$GITHUB_ENV"', step['run'])
         # what a person typed is not put into the script's text
         self.assertNotIn('inputs.', step['run'])
+
+    def test_a_release_of_either_repository(self):
+        run = self.steps['Download the release']['run']
+        self.assertRegex(run, r'gh release download "\$TAG" --repo "\$REPO" [^\n]* \|\|\n'
+                              r' *gh release download "\$TAG" --repo SethMorrowSoftware/OpenXTalk-Beyond ')
 
     def test_before_the_pictures_and_after_the_package(self):
         where = [self.names.index(x) for x in (

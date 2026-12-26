@@ -60,7 +60,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: The release to look at (for example v0.2.4-rc.1); empty for the latest one. Also the number of a build's run, for the package it made, and for the web IDE a commit of main, or main
+        description: The release to look at, OXT-Beyond's or Experimental's (for example v0.2.10); empty for Experimental's latest one. Also the number of a build's run, for the package it made, and for the web IDE a commit of main, or main
         type: string
         default: ''
       runner:
@@ -146,7 +146,9 @@ jobs:
           else
             echo "Release: $TAG"
             echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
-            gh release download "$TAG" --repo "$REPO" --pattern "*-$ASSET" --dir "$RUNNER_TEMP/dist"
+            # (OXT-Beyond's own, v0.2.10 say, are in the other repository)
+            gh release download "$TAG" --repo "$REPO" --pattern "*-$ASSET" --dir "$RUNNER_TEMP/dist" ||
+              gh release download "$TAG" --repo SethMorrowSoftware/OpenXTalk-Beyond --pattern "*-$ASSET" --dir "$RUNNER_TEMP/dist"
           fi
           ls -l "$RUNNER_TEMP/dist"
           cd "$RUNNER_TEMP/dist"
@@ -234,7 +236,8 @@ jobs:
           echo "LAYOUT=--install=$RUNNER_TEMP/oxt-test" >> "$GITHUB_ENV"
 
       # (nothing of the other IDE is run here but in the release's own
-      # engine, as the release's would be: the tools are this checkout's)
+      # engine, as the release's would be: the tools are this checkout's.
+      # Only its two folders: Windows refuses the long names of others)
       - name: Check out the other IDE
         if: ${{ inputs.ide != '' && matrix.runner != 'web' }}
         uses: actions/checkout@v7
@@ -243,6 +246,9 @@ jobs:
           ref: ${{ inputs.ide }}
           path: other-ide
           persist-credentials: false
+          sparse-checkout: |
+            ide
+            ide-support
 
       - name: Lay it over the release's
         if: ${{ inputs.ide != '' && matrix.runner != 'web' }}
