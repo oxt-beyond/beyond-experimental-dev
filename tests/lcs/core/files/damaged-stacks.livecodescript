@@ -105,6 +105,76 @@ on TestNamedSetFirstOpens
    delete stack tName
 end TestNamedSetFirstOpens
 
+on TestPatternThatIsNotThere
+   -- the flags of the same stack's card say that it has a focusPattern,
+   -- and no pattern follows. Getting it, or the card's properties, read it
+   -- from the list of patterns, which there was none of. The card does not
+   -- have it
+   local tName, tProperties
+   put _Open("named-set-first.rev") into tName
+   if tName is not "Printer Chooser" then
+      TestAssert "a card's pattern that is not in the file: the stack opens", false
+      exit TestPatternThatIsNotThere
+   end if
+   TestAssert "a card's pattern that is not in the file: it has none", \
+         the focusPattern of card 1 of stack tName is empty
+   put the properties of card 1 of stack tName into tProperties
+   TestAssert "nor among its properties", tProperties is an array and tProperties["focusPattern"] is empty
+   delete stack tName
+end TestPatternThatIsNotThere
+
+-- The colors and patterns of the button of the test below, a line for each
+private function _ColorsAndPatterns pName
+   local tProperty, tThey
+   repeat for each item tProperty in "foreColor,backColor,hiliteColor,borderColor,topColor,bottomColor,shadowColor,focusColor," & \
+         "forePattern,backPattern,hilitePattern,borderPattern,topPattern,bottomPattern,shadowPattern,focusPattern"
+      put tProperty & ":" && the tProperty of button 1 of stack pName & return after tThey
+   end repeat
+   return tThey
+end _ColorsAndPatterns
+
+on TestColorsAndPatternsThatAreNotThere
+   -- a stack with a button that has two colors and a pattern, in whose file
+   -- its flags then say that it has all of them: it has those that are there,
+   -- and the flags go to them in their order
+   TestSkipIfNot "write"
+   local tFile, tFormat, tBytes, tColors, tAt, tName, tThey
+   put the tempName into tFile
+   repeat for each item tFormat in "2.7,5.5,7.0,8.1"
+      create invisible stack "Damaged"
+      create button "Colored" in stack "Damaged"
+      set the foreColor of button 1 of stack "Damaged" to "1,2,3"
+      set the backColor of button 1 of stack "Damaged" to "4,5,6"
+      set the forePattern of button 1 of stack "Damaged" to 7
+      save stack "Damaged" as tFile with format tFormat
+      delete stack "Damaged"
+
+      -- the flags are the two bytes before the number of colors, 2, and the
+      -- first color follows
+      put URL ("binfile:" & tFile) into tBytes
+      put binaryEncode("n*", 2, 257, 514, 771) into tColors
+      put byteOffset(tColors, tBytes) into tAt
+      TestAssert "a button's colors are in the file of the format" && tFormat, tAt > 2
+      if tAt > 2 then
+         TestAssert "and its flags are before them", byte tAt - 2 to tAt - 1 of tBytes is binaryEncode("n", 259)
+         put binaryEncode("n", 65535) into byte tAt - 2 to tAt - 1 of tBytes
+         put tBytes into URL ("binfile:" & tFile)
+         put _OpenFile(tFile) into tName
+         TestAssert "flags for colors that are not there: the stack opens", tName is "Damaged"
+         if tName is "Damaged" then
+            put _ColorsAndPatterns(tName) into tThey
+            TestAssertIs "the button has the colors that are there", line 1 to 2 of tThey, \
+                  "foreColor: 1,2,3" & return & "backColor: 4,5,6"
+            TestAssertIs "and the pattern", line 9 of tThey, "forePattern: 7"
+            filter lines of tThey with "*: ?*"
+            TestAssertIs "and no other", the number of lines of tThey, 3
+            delete stack tName
+         end if
+      end if
+   end repeat
+   delete file tFile
+end TestColorsAndPatternsThatAreNotThere
+
 on TestCardIdWithTheCompactBitOpens
    -- the top bit of a field's text's card id marks the compact text of
    -- old stack files: the empty text of a field on a card whose id had

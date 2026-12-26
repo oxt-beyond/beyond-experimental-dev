@@ -1,0 +1,133 @@
+# Temporary: the 32-bit Linux engine and stacks that are saved again and again
+name: "Linux x86, stacks saved again"
+
+on:
+  push:
+    branches: [claude/project-thread-wbsso2]
+    paths: [.github/workflows/look-linux-x86-again.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: look-linux-x86-again-${{ github.sha }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build-x86:
+    name: Build linux-x86
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      ARCH: x86
+      MODE: release
+      BUILDTYPE: Release
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Pull the i386 image
+        timeout-minutes: 10
+        run: |
+          image=mirror.gcr.io/library/debian:bullseye
+          for i in 1 2 3; do
+            if docker pull --platform linux/386 "$image"; then break; fi
+            if [ "$i" = 3 ]; then echo "::error::could not pull $image"; exit 1; fi
+            sleep 20
+          done
+          docker tag "$image" debian:bullseye
+
+      - name: Start the i386 container
+        timeout-minutes: 20
+        run: tools/ci/i386-container.sh start
+
+      - name: Compute the prebuilt libraries cache key
+        id: prebuilt-key
+        run: |
+          scripts=$(cat prebuilt/versions/* prebuilt/scripts/*.sh prebuilt/scripts/*.inc \
+                        prebuilt/build-libraries.sh prebuilt/package-libs.sh \
+                        prebuilt/thirdparty.gyp config/*.gypi tools/ci/i386-container.sh | sha256sum | cut -c1-16)
+          thirdparty=$(git rev-parse HEAD:thirdparty | cut -c1-12)
+          gyp=$(git rev-parse HEAD:gyp | cut -c1-8)
+          echo "key=prebuilt-linux-${ARCH}-bullseye-${scripts}-${thirdparty}-gyp${gyp}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore prebuilt libraries
+        id: prebuilt-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: prebuilt/packaged
+          key: ${{ steps.prebuilt-key.outputs.key }}
+          restore-keys: |
+            prebuilt-linux-x86-bullseye-c04f626493c131ed-517e44d84888-gyp97cc78c8
+
+      - name: What the cache had
+        run: |
+          echo "matched: ${{ steps.prebuilt-cache.outputs.cache-matched-key }}"
+          ls -la prebuilt/packaged || true
+
+      - name: Build OpenSSL, Curl and ICU from source
+        if: steps.prebuilt-cache.outputs.cache-matched-key == ''
+        run: |
+          tools/ci/i386-container.sh run 'cd prebuilt && export PREBUILT_MAKE_JOBS="$(nproc)" &&
+            PREBUILT_BUILD_LIBS="openssl curl icu" ./build-libraries.sh linux x86 &&
+            ./package-libs.sh linux x86 && ls -la packaged'
+
+      - name: Build the Thirdparty libraries from thirdparty/
+        if: steps.prebuilt-cache.outputs.cache-hit != 'true'
+        env:
+          PREBUILT_LINUX_LIBS: OpenSSL Curl ICU
+          PREBUILT_SKIP_VERIFY: '1'
+        run: |
+          rm -rf prebuilt/packaged/Thirdparty*
+          tools/ci/i386-container.sh run 'cd prebuilt && export PREBUILT_LOCAL_DIR="$PWD/packaged" PREBUILT_MAKE_JOBS="$(nproc)" &&
+            PREBUILT_BUILD_LIBS=thirdparty ./build-libraries.sh linux x86 &&
+            ./package-libs.sh linux x86 && ls -la packaged && (cd packaged && sha256sum *.tar.bz2)'
+
+      - name: Save prebuilt libraries to the cache
+        if: steps.prebuilt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: prebuilt/packaged
+          key: ${{ steps.prebuilt-key.outputs.key }}
+
+      - name: Fetch prebuilt libraries
+        run: |
+          echo "PREBUILT_LOCAL_DIR=$PWD/prebuilt/packaged" >> "$GITHUB_ENV"
+          echo "PREBUILT_SKIP_VERIFY=1" >> "$GITHUB_ENV"
+          tools/ci/i386-container.sh run 'cd prebuilt && PREBUILT_LOCAL_DIR="$PWD/packaged" PREBUILT_SKIP_VERIFY=1 ./fetch-libraries.sh linux x86'
+
+      - name: Configure
+        run: tools/ci/i386-container.sh run 'make config-linux-x86'
+
+      - name: Build
+        run: |
+          tools/ci/i386-container.sh run 'make -C build-linux-x86/livecode LiveCode-all debug-symbols BUILDTYPE=Release -j"$(nproc)" &&
+            make -C build-linux-x86/livecode default BUILDTYPE=Release -j"$(nproc)"'
+
+      - name: The tests of stacks and scroll bars
+        timeout-minutes: 15
+        run: |
+          tools/ci/i386-container.sh run 'python3 tools/ci/run_engine_tests.py --bin linux-x86-bin --arch x86 --jobs 4 \
+            --suite lcs --filter "core/files/" --log stack-tests.log --output stack-tests.txt'
+
+      - name: What the failed tests say
+        if: ${{ !cancelled() }}
+        run: grep -n -A12 "^not ok" stack-tests.log stack-tests.txt | head -300 || true
+
+      - name: Every stack, saved three times
+        if: ${{ !cancelled() }}
+        timeout-minutes: 30
+        run: |
+          tools/ci/i386-container.sh run 'python3 tools/ci/look-second/second_save.py "$PWD" linux-x86-bin "$RUNNER_TEMP/second" 4' \
+            > second.txt 2>&1 || true
+          tail -1 second.txt
+          grep -v "said:" second.txt | head -300
+
+      - name: Stop the i386 container
+        if: always()
+        run: tools/ci/i386-container.sh stop
