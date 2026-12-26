@@ -276,9 +276,11 @@ end TestDebugContextOfNobody
 -- The handler has ended meanwhile, and what it had is no longer there
 on TestDebugContextHasEnded
    global gContexts
-   _MakeDebugged "set the debugContext to the number of lines of the executionContexts"
+   _MakeDebugged "set the debugContext to the number of lines of the executionContexts - 1;" \
+         && "put the debugContext into line 1 of gContexts"
    get _Go()
-   TestAssertIs "none is looked at when the handler has ended", the debugContext, empty
+   TestAssertIs "it is the handler that waits", _Known(line 1 of gContexts), "caller,doIt,3"
+   TestAssertIs "none is looked at when that has ended", the debugContext, empty
    local tMine
    put 1 into tMine
    debugDo "put 2 into tMine"
