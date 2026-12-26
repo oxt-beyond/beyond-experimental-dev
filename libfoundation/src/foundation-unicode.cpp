@@ -713,6 +713,14 @@ bool MCUnicodeNormaliseNFKD(const unichar_t *p_in, uindex_t p_in_length,
 
 ////////////////////////////////////////////////////////////////////////////////
 
+bool MCUnicodeCodepointIsNormalisedNFC(codepoint_t p_codepoint)
+{
+    // The first character that NFC changes or puts together with another one is
+    // the combining grave accent.
+    return p_codepoint < 0x300 ||
+           u_getIntPropertyValue(p_codepoint, UCHAR_NFC_QUICK_CHECK) == UNORM_YES;
+}
+
 bool MCUnicodeIsNormalisedNFC(const unichar_t *p_string, uindex_t p_length)
 {
     // Get the instance of the NFC normaliser
@@ -917,30 +925,27 @@ int32_t MCUnicodeCompare(const void *p_first, uindex_t p_first_length, bool p_fi
                          const void *p_second, uindex_t p_second_length, bool p_second_native,
                          MCUnicodeCompareOption p_option)
 {
-    // Create the filters
-	MCAutoPointer<MCTextFilter> t_first_filter =
-			MCTextFilterCreate(p_first, p_first_length, p_first_native ? kMCStringEncodingNative : kMCStringEncodingUTF16, p_option);
-	
-    MCAutoPointer<MCTextFilter> t_second_filter =
-			MCTextFilterCreate(p_second, p_second_length, p_second_native ? kMCStringEncodingNative : kMCStringEncodingUTF16, p_option);
+    MCTextReader t_first(p_first, p_first_length, p_first_native, p_option);
+    MCTextReader t_second(p_second, p_second_length, p_second_native, p_option);
+    MCTextReader::SkipSame(t_first, t_second);
     
-    while (t_first_filter->HasData() && t_second_filter->HasData())
+    while (t_first . HasData() && t_second . HasData())
     {
         // NOTE: this is a simple codepoint compare and produces a binary
         // ordering rather than a lexical ordering.
         int32_t t_diff;
-        t_diff = t_first_filter->GetNextCodepoint() - t_second_filter->GetNextCodepoint();
+        t_diff = t_first . Peek() - t_second . Peek();
         if (t_diff != 0)
         {
             return t_diff;
         }
         
-        t_first_filter->AdvanceCursor();
-        t_second_filter->AdvanceCursor();
+        t_first . Advance();
+        t_second . Advance();
     }
     
-    bool t_first_longer = t_first_filter->HasData();
-    bool t_second_longer = t_second_filter->HasData();
+    bool t_first_longer = t_first . HasData();
+    bool t_second_longer = t_second . HasData();
     
     if (t_first_longer)
         return 1;
@@ -954,13 +959,22 @@ bool MCUnicodeBeginsWith(const void *p_first, uindex_t p_first_length, bool p_fi
                          const void *p_second, uindex_t p_second_length, bool p_second_native,
                          MCUnicodeCompareOption p_option, uindex_t *r_first_match_length)
 {
-    // Check for a shared prefix
-    uindex_t t_first_match_length, t_second_match_length;
-    MCUnicodeSharedPrefix(p_first, p_first_length, p_first_native, p_second, p_second_length, p_second_native, p_option, t_first_match_length, t_second_match_length);
-    if (t_second_match_length != p_second_length)
-        return false;
+    MCTextReader t_first(p_first, p_first_length, p_first_native, p_option);
+    MCTextReader t_second(p_second, p_second_length, p_second_native, p_option);
+    MCTextReader::SkipSame(t_first, t_second);
+    
+    // Keep looping until the strings no longer match
+    while (t_second . HasData())
+    {
+        if (!t_first . HasData() || t_first . Peek() != t_second . Peek())
+            return false;
+        
+        t_first . Advance();
+        t_second . Advance();
+    }
+    
     if (r_first_match_length != nil)
-        *r_first_match_length = t_first_match_length;
+        *r_first_match_length = t_first . GetReadLength();
     return true;
 }
 
@@ -968,13 +982,21 @@ bool MCUnicodeEndsWith(const void *p_first, uindex_t p_first_length, bool p_firs
                        const void *p_second, uindex_t p_second_length, bool p_second_native,
                          MCUnicodeCompareOption p_option, uindex_t *r_first_match_length)
 {
-    // Check for a shared suffix
-    uindex_t t_first_match_length, t_second_match_length;
-    MCUnicodeSharedSuffix(p_first, p_first_length, p_first_native, p_second, p_second_length, p_second_native, p_option, t_first_match_length, t_second_match_length);
-    if (t_second_match_length != p_second_length)
-        return false;
+    MCTextReader t_first(p_first, p_first_length, p_first_native, p_option, true);
+    MCTextReader t_second(p_second, p_second_length, p_second_native, p_option, true);
+    
+    // Keep looping until the strings no longer match
+    while (t_second . HasData())
+    {
+        if (!t_first . HasData() || t_first . Peek() != t_second . Peek())
+            return false;
+        
+        t_first . Advance();
+        t_second . Advance();
+    }
+    
     if (r_first_match_length != nil)
-        *r_first_match_length = t_first_match_length;
+        *r_first_match_length = t_first . GetReadLength();
     return true;
 }
 
@@ -1026,35 +1048,31 @@ bool MCUnicodeFirstIndexOf(const void *p_string, uindex_t p_string_length, bool 
 		}
 	}
     
-    // Create filter chains for the strings being searched
-	MCAutoPointer<MCTextFilter> t_string_filter =
-			MCTextFilterCreate(p_string, p_string_length, p_string_native ? kMCStringEncodingNative : kMCStringEncodingUTF16, p_option);
-	
-	MCAutoPointer<MCTextFilter> t_needle_filter =
-			MCTextFilterCreate(p_needle, p_needle_length, p_needle_native ? kMCStringEncodingNative : kMCStringEncodingUTF16, p_option);
+    MCTextReader t_string(p_string, p_string_length, p_string_native, p_option);
+    MCTextReader t_needle(p_needle, p_needle_length, p_needle_native, p_option);
 
     // We only want the first codepoint of the needle (for now)
-    codepoint_t t_needle_start = t_needle_filter->GetNextCodepoint();
+    codepoint_t t_needle_start = t_needle . Peek();
     
     // Search for the beginning of the needle
-    while (t_string_filter->HasData())
+    for (;;)
     {
-        codepoint_t t_cp = t_string_filter->GetNextCodepoint();
-        if (t_cp == t_needle_start)
+        t_string . SkipTo(t_needle_start);
+        if (!t_string . HasData())
+            break;
+        
+        if (t_string . Peek() == t_needle_start)
         {
             // Do a fresh string comparison at this point
-            t_string_filter->MarkText();
-            uindex_t t_offset = t_string_filter->GetMarkedLength() - 1;
-            uindex_t t_string_matched_len, t_needle_matched_len;
-            MCUnicodeSharedPrefix((const char *)p_string + (p_string_native ? t_offset : (t_offset * 2)), p_string_length - t_offset, p_string_native, p_needle, p_needle_length, p_needle_native, p_option, t_string_matched_len, t_needle_matched_len);
-            if (t_needle_matched_len == p_needle_length)
+            uindex_t t_offset = t_string . GetPosition();
+            if (MCUnicodeBeginsWith((const char *)p_string + (p_string_native ? t_offset : (t_offset * 2)), p_string_length - t_offset, p_string_native, p_needle, p_needle_length, p_needle_native, p_option, nil))
             {
                 r_index = t_offset;
                 return true;
             }
         }
         
-        t_string_filter->AdvanceCursor();
+        t_string . Advance();
     }
     
     // No match was found
@@ -1069,50 +1087,29 @@ bool MCUnicodeLastIndexOf(const void *p_string, uindex_t p_string_length, bool p
     if (p_string_length == 0 || p_needle_length == 0)
         return false;
     
-    // Shortcut for native char - for which we are sure to have only one char to compare, and no composing characters
-    // OXT-Beyond: only for a string that is not native, as above.
-    if (p_needle_length == 1 && !p_string_native)
-    {
-        codepoint_t t_needle;
-        if (p_needle_native)
-            t_needle = *reinterpret_cast<const char_t *>(p_needle);
-        else
-            t_needle = *reinterpret_cast<const unichar_t *>(p_needle);
-        
-        if (t_needle < 0x10)
-            return MCUnicodeLastIndexOfChar((const unichar_t *)p_string, p_string_length, t_needle, p_option, r_index);
-    }
-    
-    // Create filter chains for the strings being searched
-	MCAutoPointer<MCTextFilter> t_string_filter =
-			MCTextFilterCreate(p_string, p_string_length, p_string_native ? kMCStringEncodingNative : kMCStringEncodingUTF16, p_option, true);
-	
-	MCAutoPointer<MCTextFilter> t_needle_filter =
-			MCTextFilterCreate(p_needle, p_needle_length, p_needle_native ? kMCStringEncodingNative : kMCStringEncodingUTF16, p_option, true);
+    MCTextReader t_string(p_string, p_string_length, p_string_native, p_option, true);
+    MCTextReader t_needle(p_needle, p_needle_length, p_needle_native, p_option, true);
     
     // We only want the last codepoint of the needle (for now)
-    codepoint_t t_needle_end = t_needle_filter->GetNextCodepoint();
+    codepoint_t t_needle_end = t_needle . Peek();
     
     // Search for the end of the needle
-    while (t_string_filter->HasData())
+    while (t_string . HasData())
     {
-        codepoint_t t_cp = t_string_filter->GetNextCodepoint();
-        if (t_cp == t_needle_end)
+        if (t_string . Peek() == t_needle_end)
         {
             // Do a fresh string comparison at this point
-            t_string_filter->MarkText();
             // OXT-Beyond: up to the end of this codepoint, not to its beginning
-            uindex_t t_offset = p_string_length - (t_string_filter->GetMarkedLength() - 1);
-            uindex_t t_string_matched_len, t_needle_matched_len;
-            MCUnicodeSharedSuffix(p_string, t_offset, p_string_native, p_needle, p_needle_length, p_needle_native, p_option, t_string_matched_len, t_needle_matched_len);
-            if (t_needle_matched_len == p_needle_length)
+            uindex_t t_offset = p_string_length - t_string . GetPosition();
+            uindex_t t_string_matched_len;
+            if (MCUnicodeEndsWith(p_string, t_offset, p_string_native, p_needle, p_needle_length, p_needle_native, p_option, &t_string_matched_len))
             {
                 r_index = t_offset - t_string_matched_len;
                 return true;
             }
         }
         
-        t_string_filter->AdvanceCursor();
+        t_string . Advance();
     }
     
     // No match was found
@@ -1123,9 +1120,7 @@ bool MCUnicodeFirstIndexOfChar(const unichar_t *p_string, uindex_t p_string_leng
                                codepoint_t p_needle, MCUnicodeCompareOption p_option,
                                uindex_t &r_index)
 {
-    // Create filter chain for the string being searched
-	MCAutoPointer<MCTextFilter> t_string_filter =
-			MCTextFilterCreate(p_string, p_string_length, kMCStringEncodingUTF16, p_option);
+    MCTextReader t_string(p_string, p_string_length, false, p_option);
 	
 	// Process the needle codepoint according to the string options.
 	// We use NFC for normalization, so all single char unicode strings
@@ -1138,17 +1133,19 @@ bool MCUnicodeFirstIndexOfChar(const unichar_t *p_string, uindex_t p_string_leng
 		t_processed_needle = p_needle;
 		
     // Loop until we find the character
-    while (t_string_filter->HasData())
+    for (;;)
     {
-        codepoint_t t_cp = t_string_filter->GetNextCodepoint();
-        if (t_cp == t_processed_needle)
+        t_string . SkipTo(t_processed_needle);
+        if (!t_string . HasData())
+            break;
+        
+        if (t_string . Peek() == t_processed_needle)
         {
-            t_string_filter->MarkText();
-            r_index = t_string_filter->GetMarkedLength() - 1;
+            r_index = t_string . GetPosition();
             return true;
         }
         
-        t_string_filter->AdvanceCursor();
+        t_string . Advance();
     }
     
     // Could not find the character
@@ -1159,123 +1156,11 @@ bool MCUnicodeLastIndexOfChar(const unichar_t *p_string, uindex_t p_string_lengt
                                codepoint_t p_needle, MCUnicodeCompareOption p_option,
                                uindex_t &r_index)
 {
-    // Create filter chain for the string being searched
-	MCAutoPointer<MCTextFilter> t_string_filter =
-			MCTextFilterCreate(p_string, p_string_length, kMCStringEncodingUTF16, p_option, true);
+    unichar_t t_needle[2];
+    uindex_t t_needle_length;
+    t_needle_length = MCStringCodepointToSurrogates(p_needle, t_needle);
     
-    // Loop until we find the character
-    while (t_string_filter->HasData())
-    {
-        codepoint_t t_cp = t_string_filter->GetNextCodepoint();
-        if (t_cp == p_needle)
-        {
-            t_string_filter->MarkText();
-            r_index = p_string_length - t_string_filter->GetMarkedLength();
-            return true;
-        }
-        
-        t_string_filter->AdvanceCursor();
-    }
-    
-    // Could not find the character
-    return false;
-}
-
-void MCUnicodeSharedPrefix(const void *p_string, uindex_t p_string_length, bool p_string_native,
-                           const void *p_prefix, uindex_t p_prefix_length, bool p_prefix_native,
-                           MCUnicodeCompareOption p_option, uindex_t &r_len_in_string, uindex_t &r_len_in_prefix)
-{
-    // Avoid degenerate cases
-    if (p_string_length == 0 || p_prefix_length == 0)
-    {
-        r_len_in_string = r_len_in_prefix = 0;
-        return;
-    }
-    
-    // Set up the filter chains for the strings
-	MCAutoPointer<MCTextFilter> t_string_filter =
-			MCTextFilterCreate(p_string, p_string_length, p_string_native ? kMCStringEncodingNative : kMCStringEncodingUTF16, p_option);
-	
-	MCAutoPointer<MCTextFilter> t_prefix_filter =
-			MCTextFilterCreate(p_prefix, p_prefix_length, p_prefix_native ? kMCStringEncodingNative : kMCStringEncodingUTF16, p_option);
-    
-    // Keep looping until the strings no longer match
-    while (t_string_filter->GetNextCodepoint() == t_prefix_filter->GetNextCodepoint())
-    {
-        t_string_filter->MarkText();
-        t_prefix_filter->MarkText();
-        
-        t_string_filter->AdvanceCursor();
-        t_prefix_filter->AdvanceCursor();
-        
-        if (!t_string_filter->HasData() || !t_prefix_filter->HasData())
-        {
-            // We need to read the next codepoint to update the cursor position - and place it at the end of the last matching character
-            t_string_filter -> GetNextCodepoint();
-            t_prefix_filter -> GetNextCodepoint();
-            break;
-        }
-    }
-    
-    // GetNextCodepoint reads the next codepoint, but doesn't update the read index.
-    // We need to get the actual last matching index, we need to mark the last character as being the same - indeed
-    // And we'll get the length minus 1, since GetMarkedLength returns the marked position + 1 - which is not the actual
-    // position in a string when the last character compared is more than a byte long.
-    t_string_filter->MarkText();
-    t_prefix_filter->MarkText();
-    
-    // Return the lengths in each. Note we don't accept here to avoid matching
-    // subsequences of normalised runs of combining chars.
-    r_len_in_string = t_string_filter->GetMarkedLength() - 1;
-    r_len_in_prefix = t_prefix_filter->GetMarkedLength() - 1;
-}
-
-void MCUnicodeSharedSuffix(const void *p_string, uindex_t p_string_length, bool p_string_native,
-                           const void *p_suffix, uindex_t p_suffix_length, bool p_suffix_native,
-                           MCUnicodeCompareOption p_option, uindex_t &r_len_in_string, uindex_t &r_len_in_suffix)
-{
-    // Avoid degenerate cases
-    if (p_string_length == 0 || p_suffix_length == 0)
-    {
-        r_len_in_string = r_len_in_suffix = 0;
-        return;
-    }
-    
-    // Set up the filter chains for the strings
-	MCAutoPointer<MCTextFilter> t_string_filter =
-			MCTextFilterCreate(p_string, p_string_length, p_string_native ? kMCStringEncodingNative : kMCStringEncodingUTF16, p_option, true);
-	MCAutoPointer<MCTextFilter> t_suffix_filter =
-			MCTextFilterCreate(p_suffix, p_suffix_length, p_suffix_native ? kMCStringEncodingNative : kMCStringEncodingUTF16, p_option, true);
-    
-    // Keep looping until the strings no longer match
-    while (t_string_filter->GetNextCodepoint() == t_suffix_filter->GetNextCodepoint())
-    {
-        t_string_filter->MarkText();
-        t_suffix_filter->MarkText();
-        
-        t_string_filter->AdvanceCursor();
-        t_suffix_filter->AdvanceCursor();
-        
-        if (!t_string_filter->HasData() || !t_suffix_filter->HasData())
-        {
-            // We need to read the next codepoint to update the cursor position - and place it at the end of the last matching character
-            t_string_filter -> GetNextCodepoint();
-            t_suffix_filter -> GetNextCodepoint();
-            break;
-        }
-    }
-    
-    // GetNextCodepoint reads the next codepoint, but doesn't update the read index.
-    // We need to get the actual last matching index, we need to mark the last character as being the same - indeed
-    // And we'll get the length minus 1, since GetMarkedLength returns the marked position + 1 - which is not the actual
-    // position in a string when the last character compared is more than a byte long.
-    t_string_filter->MarkText();
-    t_suffix_filter->MarkText();
-    
-    // Return the lengths in each. Note we don't accept here to avoid matching
-    // subsequences of normalised runs of combining chars.
-    r_len_in_string = t_string_filter->GetMarkedLength() - 1;
-    r_len_in_suffix = t_suffix_filter->GetMarkedLength() - 1;
+    return MCUnicodeLastIndexOf(p_string, p_string_length, false, t_needle, t_needle_length, false, p_option, r_index);
 }
 
 bool MCUnicodeFind(const void *p_string, uindex_t p_string_length, bool p_string_native,
@@ -1286,17 +1171,32 @@ bool MCUnicodeFind(const void *p_string, uindex_t p_string_length, bool p_string
     if (p_string_length == 0 || p_needle_length == 0)
         return false;
     
+    MCTextReader t_string(p_string, p_string_length, p_string_native, p_option);
+    MCTextReader t_needle(p_needle, p_needle_length, p_needle_native, p_option);
+    codepoint_t t_needle_start = t_needle . Peek();
+    
     // Attempt a match at each position within the string
-    uindex_t t_offset = 0;
-    while (t_offset < p_string_length)
+    uindex_t t_offset;
+    t_offset = 0;
+    for (;;)
     {
-        // Calculate the prefix length - if this is equal to the length of the
-        // needle then a match has occurred.
-        uindex_t t_matched_length_string, t_matched_length_needle;
-        MCUnicodeSharedPrefix((const char *)p_string + (p_string_native ? t_offset : (t_offset * 2)), p_string_length - t_offset, p_string_native, p_needle, p_needle_length, p_needle_native, p_option, t_matched_length_string, t_matched_length_needle);
-        if (t_matched_length_needle == p_needle_length)
+        // There is none where another codepoint is.
+        t_string . MoveTo(t_offset);
+        t_string . SkipTo(t_needle_start);
+        if (!t_string . HasData())
+            break;
+        
+        t_offset = t_string . GetPosition();
+        if (t_string . Peek() != t_needle_start)
         {
-            r_matched_range = MCRangeMake(t_offset, t_matched_length_string);
+            t_offset++;
+            continue;
+        }
+        
+        uindex_t t_matched_length;
+        if (MCUnicodeBeginsWith((const char *)p_string + (p_string_native ? t_offset : (t_offset * 2)), p_string_length - t_offset, p_string_native, p_needle, p_needle_length, p_needle_native, p_option, &t_matched_length))
+        {
+            r_matched_range = MCRangeMake(t_offset, t_matched_length);
             return true;
         }
         
@@ -1309,15 +1209,13 @@ bool MCUnicodeFind(const void *p_string, uindex_t p_string_length, bool p_string
 
 hash_t MCUnicodeHash(const unichar_t *p_string, uindex_t p_string_length, MCUnicodeCompareOption p_option)
 {
-    // Create a filter for the string
-    MCAutoPointer<MCTextFilter> t_filter =
-			MCTextFilterCreate(p_string, p_string_length, kMCStringEncodingUTF16, p_option);
+    MCTextReader t_string(p_string, p_string_length, false, p_option);
 
     MCHashCharsContext t_context;
-    while (t_filter->HasData())
+    while (t_string . HasData())
     {
-        t_context.consume(t_filter->GetNextCodepoint());
-        t_filter->AdvanceCursor();
+        t_context.consume(t_string . Peek());
+        t_string . Advance();
     }
     return t_context;
 }
@@ -2217,194 +2115,155 @@ bool MCUnicodeCanBreakWordBetween(uinteger_t xc, uinteger_t x, uinteger_t y, uin
 
 ////////////////////////////////////////////////////////////////////////////////
 
-bool MCUnicodeWildcardMatch(const void *source_chars, uindex_t source_length, bool p_source_native, const void *pattern_chars, uindex_t pattern_length, bool p_pattern_native, MCUnicodeCompareOption p_option)
+// Whether the codepoint is one of those in the brackets that the cursor of the pattern
+// is at. If it is, the cursor is behind the brackets then.
+static bool __MCUnicodeWildcardMatchBrackets(MCTextReader& x_pattern, codepoint_t p_source_cp)
 {
-    // Set up the filter chains for the strings
-    MCAutoPointer<MCTextFilter> t_source_filter =
-        MCTextFilterCreate(source_chars, source_length, p_source_native ? kMCStringEncodingNative : kMCStringEncodingUTF16, p_option);
-	
-    MCAutoPointer<MCTextFilter> t_pattern_filter =
-        MCTextFilterCreate(pattern_chars, pattern_length, p_pattern_native ? kMCStringEncodingNative : kMCStringEncodingUTF16, p_option);
+    // Records whether we currently have a match for this bracket.
+    bool ok = false;
+    // Records whether we have yet seen anything to match within these brackets.
+    bool t_character_found = false;
+    // Store the 'lower limit' if we have a range.
+    codepoint_t t_lower_limit = 0;
     
-    codepoint_t t_source_cp, t_pattern_cp;
+    x_pattern . Advance();
     
-    while (t_source_filter -> HasData() && t_pattern_filter -> HasData())
+    bool notflag = x_pattern . Peek() == '!';
+    if (notflag)
+        x_pattern . Advance();
+    
+    while (x_pattern . HasData())
     {
-        t_source_cp = t_source_filter -> GetNextCodepoint();
-        t_pattern_cp = t_pattern_filter -> GetNextCodepoint();
-        switch (t_pattern_cp)
+        codepoint_t t_pattern_cp = x_pattern . Peek();
+        x_pattern . Advance();
+        
+        if (t_pattern_cp == ']' && t_character_found)
+            return ok;
+        
+        if (t_pattern_cp == '-' && t_character_found && x_pattern . Peek() != ']')
         {
-            case '[':
+            // We have a char range (eg [a-z]), so skip past the '-',
+            // find the current pattern grapheme range and compare.
+            t_pattern_cp = x_pattern . Peek();
+            
+            if (notflag)
             {
-                // Records whether we currently have a match for this bracket.
-				bool ok = false;
-                // Records whether we have yet seen anything to match within these brackets.
-                bool t_character_found = false;
-                // Store the 'lower limit' if we have a range.
-                codepoint_t t_lower_limit = 0;
-                
-				int notflag = 0;
-                t_pattern_filter -> AdvanceCursor();
-                t_pattern_cp = t_pattern_filter -> GetNextCodepoint();
-				if (t_pattern_cp == '!' )
-				{
-					notflag = 1;
-                    t_pattern_filter -> AdvanceCursor();
-                    t_pattern_cp = t_pattern_filter -> GetNextCodepoint();
-				}
-				while (t_pattern_filter -> HasData())
-				{
-                    t_pattern_filter -> MarkText();
-					if (t_pattern_cp == ']' && t_character_found)
-                    {
-                        // if the bracket was close with no match found then return false;
-                        if (!ok)
-                            return false;
-                        
-                        // otherwise, recurse.
-                        uindex_t t_sindex, t_pindex;
-                        // update the read position.
-                        t_source_filter -> AdvanceCursor();
-                        t_source_filter -> GetNextCodepoint();
-                        t_source_filter -> MarkText();
-                        
-                        t_pattern_filter -> AdvanceCursor();
-                        t_pattern_filter -> GetNextCodepoint();
-                        t_pattern_filter -> MarkText();
-                        
-                        t_sindex = t_source_filter -> GetMarkedLength() - 1;
-                        t_pindex = t_pattern_filter -> GetMarkedLength() - 1;
-                        
-						return MCUnicodeWildcardMatch((const char *)source_chars + (p_source_native ? t_sindex : (t_sindex * 2)), source_length - t_sindex, p_source_native, (const char *)pattern_chars + (p_pattern_native ? t_pindex : (t_pindex * 2)), pattern_length - t_pindex, p_pattern_native, p_option);
-                    }
-					else
-                    {
-                        t_pattern_filter -> AdvanceCursor();
-						if (t_pattern_cp == '-' && t_character_found && t_pattern_filter -> GetNextCodepoint() != ']')
-                        {
-                            // We have a char range (eg [a-z]), so skip past the '-',
-                            // find the current pattern grapheme range and compare.
-                            t_pattern_cp = t_pattern_filter -> GetNextCodepoint();
-                            
-							if (notflag)
-							{
-                                // wer're still ok if the current source grapheme falls outwith the appropriate range. Otherwise, we fail.
-								if (t_source_cp < t_lower_limit || t_source_cp > t_pattern_cp)
-									ok = true;
-								else
-									return false;
-							}
-							else
-							{
-                                // we're still ok if the current source grapheme falls within the appropriate range.
-                                // If not, there may be other options within this pair of brackets
-								if (t_source_cp >= t_lower_limit && t_source_cp <= t_pattern_cp)
-									ok = true;
-							}
-						}
-						else
-						{
-                            // This could be one of a choice of characters (eg [abc]).
-							if (notflag)
-							{
-								if (t_source_cp != t_pattern_cp)
-                                    ok = true;
-								else
-									return false;
-							}
-							else
-                                if (t_source_cp == t_pattern_cp)
-									ok = true;
-                            
-                            // record the codepoint in case it is the first character of a range.
-                            t_lower_limit = t_pattern_cp;
-                            t_character_found = true;
-						}
-                    }
-                    t_pattern_cp = t_pattern_filter -> GetNextCodepoint();
-				}
-            }
-                return false;
-            case '?':
-            {
-                // Matches any character, so increment the pattern index.
-                
-                break;
-            }
-            case '*':
-            {
-                // consume any more * characters.
-                while (t_pattern_filter -> HasData())
-                {
-                    if ((t_pattern_cp = t_pattern_filter -> GetNextCodepoint()) != '*')
-                        break;
-                    t_pattern_filter -> AdvanceCursor();
-                }
-                if (!t_pattern_filter -> HasData())
-                    return true;
-                
-                // try and match the rest of the source string recursively.
-                while (t_source_filter -> HasData())
-                {
-                    uindex_t t_sindex, t_pindex;
-                    // if this is a candidate for a match, recurse.
-                    if (t_source_cp == t_pattern_cp)
-                    {
-                        // AL-2014-06-24: [[ Bug 12644 ]] Can't advance the cursors here because then
-                        //  we're eating the pattern codepoint for free resulting in false positives.
-                        //  Just have to re-match in the recursive call.
-                        
-                        t_source_filter -> MarkText();
-                        t_pattern_filter -> MarkText();
-                        
-                        t_sindex = t_source_filter -> GetMarkedLength() - 1;
-                        t_pindex = t_pattern_filter -> GetMarkedLength() - 1;
-
-                        if (MCUnicodeWildcardMatch((const char *)source_chars + (p_source_native ? t_sindex : (t_sindex * 2)), source_length - t_sindex, p_source_native, (const char *)pattern_chars + (p_pattern_native ? t_pindex : (t_pindex * 2)), pattern_length - t_pindex, p_pattern_native, p_option))
-                            return true;
-                    }
-                    else if (t_pattern_cp == '?' || t_pattern_cp == '[')
-                    {
-                        t_source_filter -> MarkText();
-                        t_pattern_filter -> MarkText();
-                        
-                        t_sindex = t_source_filter -> GetMarkedLength() - 1;
-                        t_pindex = t_pattern_filter -> GetMarkedLength() - 1;
-                        
-                        if (MCUnicodeWildcardMatch((const char *)source_chars + (p_source_native ? t_sindex : (t_sindex * 2)), source_length - t_sindex, p_source_native, (const char *)pattern_chars + (p_pattern_native ? t_pindex : (t_pindex * 2)), pattern_length - t_pindex, p_pattern_native, p_option))
-                            return true;
-                    }
-                    
-                    // if we don't find a match, eat the source codepoint and continue.
-                    t_source_filter -> AdvanceCursor();
-                    t_source_cp = t_source_filter -> GetNextCodepoint();
-                }
-            }
-                return false;
-            case 0:
-                return t_source_cp == 0;
-            default:
-                // default - just compare chars
-                if (t_source_cp != t_pattern_cp)
+                // we're still ok if the current source grapheme falls outwith the appropriate range. Otherwise, we fail.
+                if (p_source_cp < t_lower_limit || p_source_cp > t_pattern_cp)
+                    ok = true;
+                else
                     return false;
-                
-                break;
-		}
-        t_source_filter -> AdvanceCursor();
-        t_pattern_filter -> AdvanceCursor();
-	}
-    // Eat any remaining '*'s
-    while (t_pattern_filter -> HasData())
-    {
-        if ((t_pattern_cp = t_pattern_filter -> GetNextCodepoint()) != '*')
-            return false;
-        t_pattern_filter -> AdvanceCursor();
+            }
+            else
+            {
+                // we're still ok if the current source grapheme falls within the appropriate range.
+                // If not, there may be other options within this pair of brackets
+                if (p_source_cp >= t_lower_limit && p_source_cp <= t_pattern_cp)
+                    ok = true;
+            }
+        }
+        else
+        {
+            // This could be one of a choice of characters (eg [abc]).
+            if (notflag)
+            {
+                if (p_source_cp != t_pattern_cp)
+                    ok = true;
+                else
+                    return false;
+            }
+            else if (p_source_cp == t_pattern_cp)
+                ok = true;
+            
+            // record the codepoint in case it is the first character of a range.
+            t_lower_limit = t_pattern_cp;
+            t_character_found = true;
+        }
     }
     
-    if (t_source_filter -> HasData())
-        return false;
+    // There is no ']'.
+    return false;
+}
+
+bool MCUnicodeWildcardMatch(const void *source_chars, uindex_t source_length, bool p_source_native, const void *pattern_chars, uindex_t pattern_length, bool p_pattern_native, MCUnicodeCompareOption p_option)
+{
+    MCTextReader t_source(source_chars, source_length, p_source_native, p_option);
+    MCTextReader t_pattern(pattern_chars, pattern_length, p_pattern_native, p_option);
     
-    return true;
+    // OXT-Beyond: this called itself wherever the rest of the pattern could match
+    //   behind a '*', which took longer with each '*' more. The last one can take
+    //   what one before it did not, so it is enough to go back to that one.
+    MCTextReader::Place t_source_place, t_pattern_place;
+    bool t_has_star = false;
+    
+    // The codepoint that the rest of the pattern begins with, if it is one.
+    codepoint_t t_next_cp = 0;
+    bool t_has_next_cp = false;
+    
+    for (;;)
+    {
+        bool t_matches = false;
+        if (!t_pattern . HasData())
+        {
+            if (!t_source . HasData())
+                return true;
+        }
+        else if (t_pattern . Peek() == '*')
+        {
+            // consume any more * characters.
+            do
+                t_pattern . Advance();
+            while (t_pattern . HasData() && t_pattern . Peek() == '*');
+            
+            if (!t_pattern . HasData())
+                return true;
+            
+            t_next_cp = t_pattern . Peek();
+            t_has_next_cp = t_next_cp != '?' && t_next_cp != '[';
+            if (t_has_next_cp)
+                t_source . SkipTo(t_next_cp);
+            
+            t_has_star = true;
+            t_source_place = t_source . GetPlace();
+            t_pattern_place = t_pattern . GetPlace();
+            continue;
+        }
+        else if (!t_source . HasData())
+            return false;
+        else
+        {
+            codepoint_t t_source_cp = t_source . Peek();
+            codepoint_t t_pattern_cp = t_pattern . Peek();
+            if (t_pattern_cp == '[')
+                t_matches = __MCUnicodeWildcardMatchBrackets(t_pattern, t_source_cp);
+            else if (t_pattern_cp == 0)
+            {
+                // The pattern ends with it.
+                if (t_source_cp == 0)
+                    return true;
+            }
+            else if (t_pattern_cp == '?' || t_pattern_cp == t_source_cp)
+            {
+                t_matches = true;
+                t_pattern . Advance();
+            }
+        }
+        
+        if (t_matches)
+            t_source . Advance();
+        else if (t_has_star)
+        {
+            // The '*' takes one more codepoint, and tries again.
+            t_pattern . ReturnTo(t_pattern_place);
+            t_source . ReturnTo(t_source_place);
+            t_source . Advance();
+            if (t_has_next_cp)
+                t_source . SkipTo(t_next_cp);
+            t_source_place = t_source . GetPlace();
+        }
+        else
+            return false;
+    }
 }
 
 ////////////////////////////////////////////////////////////////////////////////

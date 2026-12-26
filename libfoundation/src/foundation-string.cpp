@@ -3380,16 +3380,13 @@ bool MCStringSharedPrefix(MCStringRef self, MCRange p_range, MCStringRef p_prefi
             return false;
     }
 
-    uindex_t t_prefix_share;
-    
     const void *self_chars;
     if (self_native)
         self_chars = self -> native_chars + p_range . offset;
     else
         self_chars = self -> chars + p_range . offset;
-    MCUnicodeSharedPrefix(self_chars, p_range . length, self_native, p_prefix -> chars, p_prefix -> char_count, MCStringIsNative(p_prefix), (MCUnicodeCompareOption)p_options, r_self_match_length, t_prefix_share);
 
-    return t_prefix_share == __MCStringGetLength(p_prefix);
+    return MCUnicodeBeginsWith(self_chars, p_range . length, self_native, p_prefix -> chars, p_prefix -> char_count, MCStringIsNative(p_prefix), (MCUnicodeCompareOption)p_options, &r_self_match_length);
 }
 
 MC_DLLEXPORT_DEF
@@ -3483,16 +3480,13 @@ bool MCStringSharedSuffix(MCStringRef self, MCRange p_range, MCStringRef p_suffi
             return false;
     }
 
-    uindex_t t_suffix_share;
-    
     const void *self_chars;
     if (self_native)
         self_chars = self -> native_chars + p_range . offset;
     else
         self_chars = self -> chars + p_range . offset;
-    MCUnicodeSharedSuffix(self_chars, p_range . length, self_native, p_suffix -> chars, p_suffix -> char_count, __MCStringIsNative(p_suffix), (MCUnicodeCompareOption)p_options, r_self_match_length, t_suffix_share);
-    
-    return t_suffix_share == MCStringGetLength(p_suffix);
+
+    return MCUnicodeEndsWith(self_chars, p_range . length, self_native, p_suffix -> chars, p_suffix -> char_count, __MCStringIsNative(p_suffix), (MCUnicodeCompareOption)p_options, &r_self_match_length);
 }
 
 MC_DLLEXPORT_DEF

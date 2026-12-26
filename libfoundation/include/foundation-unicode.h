@@ -330,6 +330,9 @@ bool    MCUnicodeIsNormalisedNFKC(const unichar_t *p_string, uindex_t p_length);
 bool    MCUnicodeIsNormalisedNFD(const unichar_t *p_string, uindex_t p_length);
 bool    MCUnicodeIsNormalisedNFKD(const unichar_t *p_string, uindex_t p_length);
 
+// Whether NFC leaves this codepoint as it is, whatever is before it.
+bool    MCUnicodeCodepointIsNormalisedNFC(codepoint_t p_codepoint);
+
 
 ////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////
@@ -403,16 +406,6 @@ bool MCUnicodeFirstIndexOfChar(const unichar_t *p_string, uindex_t p_string_leng
 // Returns the index of the last occurence of the codepoint in the given string
 bool MCUnicodeLastIndexOfChar(const unichar_t *p_string, uindex_t p_string_length,
                               codepoint_t p_needle, MCUnicodeCompareOption, uindex_t &r_index);
-
-// Returns the length in both sequences of a matching prefix
-void MCUnicodeSharedPrefix(const void *p_string, uindex_t p_string_length, bool p_string_native,
-                           const void *p_needle, uindex_t p_needle_length, bool p_needle_native,
-                           MCUnicodeCompareOption p_option, uindex_t &r_len_in_string, uindex_t &r_len_in_prefix);
-
-// Returns the length in both sequences of a matching suffix
-void MCUnicodeSharedSuffix(const void *p_string, uindex_t p_string_length, bool p_string_native,
-                           const void *p_needle, uindex_t p_needle_length, bool p_needle_native,
-                           MCUnicodeCompareOption p_option, uindex_t &r_len_in_string, uindex_t &r_len_in_suffix);
 
 // Searches a string for a given substring and returns the range that was equal
 // to the substring (note that this may be a different length to the substring!)

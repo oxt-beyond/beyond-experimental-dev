@@ -20,212 +20,118 @@
 
 #include "foundation.h"
 #include "foundation-unicode.h"
-#include "foundation-locale.h"
 
 
-class MCTextFilter
+// OXT-Beyond: this was a chain of filters on the heap, each of which asked the one
+//   before it for the next codepoint.
+//
+// Reads a text codepoint by codepoint, as comparing it with another one takes it:
+// with the case folded and with the characters that join put together (NFC), as
+// the options say. It reads forwards, or backwards from the end.
+//
+// Characters join within a run only: a character, and those after it that it may
+// join with, as accents. Most runs are one character that stays what it is, and
+// these are read from the text as they are.
+class MCTextReader
 {
 public:
     
-    // Returns the next codepoint
-    virtual codepoint_t GetNextCodepoint() = 0;
+    // (The text has to stay where it is for as long as it is read.)
+    MCTextReader(const void *p_chars, uindex_t p_length, bool p_native, MCUnicodeCompareOption p_option, bool p_from_end = false);
+    ~MCTextReader();
     
-    // Advances the read cursor or returns false if no more data remains
-    virtual bool AdvanceCursor() = 0;
+    // Whether there is a codepoint at the cursor.
+    bool HasData() const
+    {
+        return m_position < m_length;
+    }
     
-    // Returns true if there is still data to be read
-    virtual bool HasData() const = 0;
+    // Returns the codepoint at the cursor, or zero when the text has ended.
+    codepoint_t Peek()
+    {
+        if (m_peeked_length == 0)
+            Load();
+        return m_peeked;
+    }
     
-    // Marks the codepoints read up to this point as being accepted (this is
-    // used by comparisons to find the range of indices that match). Filters
-    // that have multiple codepoints of state should only mark on boundaries.
-    virtual void MarkText();
+    // Moves the cursor behind the codepoint that it is at.
+    void Advance();
     
-    // Returns the index into the underlying data that has been accepted
-    virtual uindex_t GetMarkedLength() const;
+    // Returns how much of the text is before the character that the codepoint at the
+    // cursor comes from, or behind it when going backwards. (For the first codepoint
+    // of a run that is where the run begins.)
+    uindex_t GetPosition() const;
     
-    // Destructor also destroys all connected filters (i.e the entire chain is
-    // destroyed at one) - this is to simplify filter chain management.
-    virtual ~MCTextFilter();
+    // Returns how much of the text it takes to have all that has been read. That is a
+    // whole character when only a part of it has been read, since NFC makes two
+    // codepoints or more of some, such as a Hebrew shin with its dot.
+    uindex_t GetReadLength() const;
     
-    // Filter chaining. Not all filters stack fully: encoding filters can't
-    // have anything added after them and decoding filters can't have anything
-    // added before them.
-    virtual bool PlaceBefore(MCTextFilter* p_filter);
-    virtual bool PlaceAfter(MCTextFilter* p_filter);
+    // Moves the cursor to somewhere else in the text.
+    void MoveTo(uindex_t p_position);
     
-    // Chain information
-    MCTextFilter *NextFilter() const;
-    MCTextFilter *PrevFilter() const;
-
-protected:
+    // Where the cursor is, which can be within a run that was put together, and back
+    // to there.
+    struct Place
+    {
+        uindex_t position;
+        uindex_t run_read;
+    };
     
-    MCTextFilter();
+    Place GetPlace() const;
+    void ReturnTo(const Place& p_place);
     
-private:
+    // Moves the cursor over what is quickly seen not to be the given codepoint. Where
+    // it stops can be that codepoint, something that has to be looked at more
+    // closely, or the end of the text. (Going backwards it stays where it is.)
+    void SkipTo(codepoint_t p_codepoint);
     
-    // Filter chain
-    MCTextFilter *m_Next, *m_Prev;
-};
-
-
-class MCTextFilter_Encoder : public MCTextFilter
-{
-public:
-
-    // Must always come last so always fails
-    virtual bool PlaceBefore(MCTextFilter* p_filter);
-};
-
-
-class MCTextFilter_Decoder : public MCTextFilter
-{
-public:
-    
-    // Must always come first so always fails
-    virtual bool PlaceAfter(MCTextFilter* p_filter);
-};
-
-
-class MCTextFilter_Breaker : public MCTextFilter
-{
-private:
-    
-    // Break iterator being used
-    MCBreakIteratorRef m_BreakIterator;
-};
-
-
-class MCTextFilter_DecodeUTF16 : public MCTextFilter_Decoder
-{
-public:
-    
-    // Inherited from MCTextFilter
-    virtual codepoint_t GetNextCodepoint();
-    virtual bool AdvanceCursor();
-    virtual bool HasData() const;
-    virtual void MarkText();
-    virtual uindex_t GetMarkedLength() const;
-    
-    MCTextFilter_DecodeUTF16(const unichar_t*, uindex_t, bool);
-    ~MCTextFilter_DecodeUTF16();
+    // Moves the cursors of two texts over what is the same in both, as far as that
+    // is quickly seen. Both have to be at the start, and to be read alike.
+    static void SkipSame(MCTextReader& x_first, MCTextReader& x_second);
     
 private:
     
-    // Flag to indicate whether we need to advance 2 codeunits
-    bool m_surrogate;
+    const void *m_chars;
+    uindex_t m_length;
+    bool m_native : 1;
+    bool m_fold : 1;
+    bool m_compose : 1;
+    bool m_from_end : 1;
     
-    // Accepted and reading indices into the code units
-    uindex_t m_AcceptedIndex, m_ReadIndex;
+    // How much of the text is before the cursor, or before the run that it is in.
+    uindex_t m_position;
     
-    // Text storage
-    const unichar_t *m_Data;
-    uindex_t m_DataLength;
+    // The codepoint at the cursor, and how many units it takes. That is zero when
+    // it has not been looked at yet.
+    codepoint_t m_peeked;
+    uindex_t m_peeked_length;
     
-    // Going backwards, for things like shared suffix
-    bool m_Reverse;
+    // The run that the cursor is in, if it had to be put together, how much of it
+    // has been read (from its end when going backwards) and how much it takes in
+    // the text.
+    unichar_t *m_run;
+    uindex_t m_run_length;
+    uindex_t m_run_read;
+    uindex_t m_run_length_in_text;
+    
+    // Reads a codepoint of the text that is p_position after its start, or before
+    // its end. Returns how many units it takes.
+    uindex_t Decode(uindex_t p_position, codepoint_t& r_codepoint, uint8_t& r_info) const;
+    
+    // Whether a run begins that many units after the start, or the text ends there
+    // (if this is quickly seen).
+    bool IsRunAt(uindex_t p_position) const;
+    
+    void Load();
+    void LoadFromRun();
+    void ComposeRun();
+    
+    // Finds the characters of the text that a part of the run comes from.
+    bool FindInText(uindex_t p_run_start, uindex_t p_run_finish, uindex_t& r_start, uindex_t& r_finish) const;
+    
+    MCTextReader(const MCTextReader&);
+    MCTextReader& operator = (const MCTextReader&);
 };
-
-class MCTextFilter_DecodeNative : public MCTextFilter_Decoder
-{
-public:
-    
-    // Inherited from MCTextFilter
-    virtual codepoint_t GetNextCodepoint();
-    virtual bool AdvanceCursor();
-    virtual bool HasData() const;
-    virtual void MarkText();
-    virtual uindex_t GetMarkedLength() const;
-    
-    MCTextFilter_DecodeNative(const char_t*, uindex_t, bool);
-    ~MCTextFilter_DecodeNative();
-    
-private:
-
-    // Text storage
-    const char_t *m_Data;
-    uindex_t m_DataLength;
-    
-    // Accepted and reading indices into the code units
-    uindex_t m_AcceptedIndex, m_ReadIndex;
-    
-    // Going backwards, for things like shared suffix
-    bool m_Reverse;
-};
-
-class MCTextFilter_EncodeUTF16 : public MCTextFilter_Encoder
-{
-private:
-    
-    // Non-zero value is trailing surrogate to emit next
-    unichar_t m_TrailSurrogate;
-};
-
-
-class MCTextFilter_SimpleCaseFold : public MCTextFilter
-{
-public:
-    
-    // Inherited from MCTextFilter
-    virtual codepoint_t GetNextCodepoint();
-    virtual bool AdvanceCursor();
-    virtual bool HasData() const;
-    
-    MCTextFilter_SimpleCaseFold();
-    ~MCTextFilter_SimpleCaseFold();
-    
-private:
-    
-    // This class uses the "simple" case folding rules where each character
-    // folds to exactly one character (so no sharp-s -> SS -> ss). As such, it
-    // doesn't need to maintain any state.
-};
-
-
-class MCTextFilter_NormalizeNFC : public MCTextFilter
-{
-public:
-    
-    // Inherited from MCTextFilter
-    virtual codepoint_t GetNextCodepoint();
-    virtual bool AdvanceCursor();
-    virtual bool HasData() const;
-    virtual void MarkText();
-    virtual uindex_t GetMarkedLength() const;
-    
-    MCTextFilter_NormalizeNFC(bool);
-    ~MCTextFilter_NormalizeNFC();
-    
-private:
-    
-    // The amount of context neaded for normalisation is potentially unbounded.
-    // To avoid problems with this, we implement the same fudge as libICU:
-    // arbitrarily limit the length of normalisable sequences to 256 codepoints.
-    enum { kMCTextFilterMaxNormLength = 256 };
-    unichar_t m_State[kMCTextFilterMaxNormLength];
-    
-    // The length of state currently stored
-    uindex_t m_StateLength;
-    
-    // Cursor
-    uindex_t m_ReadIndex;
-    
-    // Marked length
-    uindex_t m_MarkedLength;
-    uindex_t m_MarkPoint;
-    
-    bool m_surrogate;
-    
-    // Going backwards, for things like shared suffix
-    bool m_Reverse;
-    codepoint_t GetNextCodepointReverse();
-};
-
-
-// Utility functions for creating filter chains - the returned objects should
-// be released by calling 'delete'.
-MCTextFilter *MCTextFilterCreate(MCStringRef, MCStringOptions);
-MCTextFilter *MCTextFilterCreate(MCDataRef, MCStringEncoding, MCStringOptions);
-MCTextFilter *MCTextFilterCreate(const void *, uindex_t, MCStringEncoding, MCStringOptions, bool from_end = false);
 
 #endif
