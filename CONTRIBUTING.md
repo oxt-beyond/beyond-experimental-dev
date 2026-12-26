@@ -86,13 +86,14 @@ format.
   diff: `python3 tools/ci/drawing_diff.py check --old <the release's
   standalone> --new <yours> --out <folder>` makes the same text and
   shapes in both engines on your machine and compares every measurement
-  a script can read and every pixel. "Package checks linux-x86_64
-  (system)" and "Build win-x86_64" run it against the newest release on
-  every pull request. A measurement that
-  differs stops the work; a pixel that differs is shown to the owner as
-  before-and-after pictures (the check writes them) and is never
-  accepted silently. The web engine has its own copies of the drawing
-  libraries, so it has the same check: `python3
+  a script can read, every pixel, and everything in the PDFs that it
+  prints the same cards to. "Package checks linux-x86_64 (system)" and
+  "Build win-x86_64" run it against the newest release on every pull
+  request. A measurement that differs stops the work; a pixel or a PDF
+  that differs is shown to the owner as before-and-after pictures (the
+  check writes them, and the two PDFs) and is never accepted silently.
+  The web engine has its own copies of the drawing libraries, so it has
+  the same check: `python3
   tools/ci/drawing_diff_web.py check --old <the release's
   Runtime/Emscripten/js> --new <yours> --engine <a desktop development
   engine> --out <folder>` (it needs Playwright's Chromium), which
@@ -100,14 +101,19 @@ format.
   and `tools/ci/drawing_diff_android.py` makes the same check on the
   emulator of "Script tests on the emulator", between the newest
   release's engine and the build's. The desktop check runs on Linux and
-  Windows; none of them yet covers printed PDFs.
+  Windows; the web's and Android's print no PDFs.
 - Old stack files are read by the newest release and by every Linux
   x86_64 and Windows x86_64 build in CI, and compared object by object
-  (`tools/ci/stack_compat.py`; the job's summary lists what differs). A
-  stack that the release reads and the build cannot fails the build.
-  Run it yourself on any folder of old stacks with
+  (`tools/ci/stack_compat.py`; the job's summary lists what differs).
+  Each engine then saves them in every format, and the files are
+  compared byte for byte, so that a stack saved by a new version opens
+  in the older ones as it did. A stack that the release reads or saves
+  and the build does not fails the build. The 32-bit builds do the same
+  with LiveCode Community 9.6.3 in the release's place. Run it yourself
+  on any folder of old stacks with
   `python3 tools/ci/stack_compat.py --before <release's linux-x86_64-bin>
-  --after <your build's> --corpus <folder>`.
+  --after <your build's> --corpus <folder>`, or with `--before-livecode`
+  and a 32-bit build.
 - xTalk Builder extensions find the engine's functions by their exported
   names, and the engine finds those of externals and database drivers in
   the same way. So a name that the newest release's programs and

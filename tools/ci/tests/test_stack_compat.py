@@ -14,8 +14,8 @@
 # You should have received a copy of the GNU General Public License
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
-"""tools/ci/stack_compat.py: old stacks read by the newest release and by a
-new build, compared. These tests use dumps written by hand in the form
+"""tools/ci/stack_compat.py: old stacks read and saved by the newest release and
+by a new build, compared. These tests use dumps written by hand in the form
 tools/oxt/ide-stack-dump.livecodescript and tools/ci/stack-compat.livecodescript
 write; the real engines run in build-linux.yml.
 
@@ -34,7 +34,9 @@ CI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(os.path.dirname(CI))
 sys.path.insert(0, CI)
 
+import old_externals_check  # noqa: E402
 import stack_compat  # noqa: E402
+from stack_compat import Read  # noqa: E402
 
 DUMP = '''== stack "Old"
 prop name: Old
@@ -76,26 +78,76 @@ class Parse(unittest.TestCase):
 class ReadStack(unittest.TestCase):
     """What an engine's exit says of the stack it was given."""
 
-    def read(self, code, dump=''):
-        def engine(command, env, **_):
+    def read(self, code, dump='', words=b'some words', formats=(), screen=False):
+        """code: the exit status, or None for an engine that never ends"""
+        def engine(command, env, timeout, **_):
+            self.command, self.env = command, env
             if dump:
                 with open(env['OXT_COMPAT_OUT'], 'w', encoding='utf-8') as f:
                     f.write(dump)
-            return subprocess.CompletedProcess(command, code, b'some words')
+            if code is None:
+                raise subprocess.TimeoutExpired(command, timeout)
+            return subprocess.CompletedProcess(command, code, words)
         with tempfile.TemporaryDirectory() as temp, mock.patch.object(subprocess, 'run', engine):
-            return stack_compat.read_stack('engine', 'a.rev', os.path.join(temp, 'out.txt'), 10)
+            return stack_compat.read_stack(stack_compat.command('engine', screen), 'a.rev',
+                                           os.path.join(temp, 'out.txt'), 10, os.path.join(temp, 'saved'), formats)
 
     def test_read_and_refused(self):
-        self.assertEqual(self.read(0, DUMP), ('ok', DUMP))
-        self.assertEqual(self.read(2, 'FATAL stack is corrupted\n'), ('refused', 'stack is corrupted'))
+        self.assertEqual(self.read(0, DUMP), Read('ok', DUMP, {}))
+        self.assertEqual(self.read(2, 'FATAL stack is corrupted\n'), Read('refused', 'stack is corrupted', {}))
 
     def test_a_crash_is_named_as_the_system_names_it(self):
-        self.assertEqual(self.read(-11), ('crashed (signal 11)', ''))
-        self.assertEqual(self.read(139), ('crashed (signal 11)', ''))
-        self.assertEqual(self.read(3221225477), ('crashed (0xC0000005)', ''))
+        self.assertEqual(self.read(-11), Read('crashed (signal 11)', '', {}))
+        self.assertEqual(self.read(139), Read('crashed (signal 11)', '', {}))
+        self.assertEqual(self.read(3221225477), Read('crashed (0xC0000005)', '', {}))
+        # (the engine's own handler of a crash, on Linux: it ends with exit(-1))
+        self.assertEqual(self.read(255, words=b'/a/LiveCode-Community exiting on signal 11\n'),
+                         Read('crashed (signal 11)', '', {}))
 
     def test_another_exit(self):
-        self.assertEqual(self.read(3), ('exit 3', 'some words'))
+        self.assertEqual(self.read(3), Read('exit 3', 'some words', {}))
+        self.assertEqual(self.read(255), Read('exit 255', 'some words', {}))
+        self.assertEqual(self.read(1, words=b'double free\n\nGot SIGIOT\n'), Read('exit 1', 'double free Got SIGIOT', {}))
+        self.assertEqual(self.read(None), Read('timed out', '', {}))
+
+    def test_it_runs_without_windows_unless_told_otherwise(self):
+        probe = stack_compat.PROBE.replace('\\', '/')
+        with mock.patch.dict(os.environ, {'DISPLAY': ':1'}):
+            self.read(0, DUMP)
+            self.assertEqual(self.command, ['engine', '-ui', probe])
+            self.assertNotIn('DISPLAY', self.env)
+            self.read(0, DUMP, screen=True)
+            self.assertEqual(self.command, ['engine', probe])
+            self.assertEqual(self.env['DISPLAY'], ':1')
+
+    def test_it_is_not_asked_to_save_when_no_format_is_wanted(self):
+        self.read(0, DUMP)
+        self.assertNotIn('OXT_COMPAT_SAVE_IN', self.env)
+        self.read(0, DUMP, formats=['2.7', '8.1'])
+        self.assertTrue(self.env['OXT_COMPAT_SAVE_IN'].endswith('/saved'))
+        self.assertEqual(self.env['OXT_COMPAT_FORMATS'], '2.7,8.1')
+
+    def test_how_saving_went(self):
+        read = self.read(0, DUMP + '== save\n2.7: saved\n8.1: error 1,2,3\n', formats=['2.7', '8.1'])
+        self.assertEqual(read.status, 'ok')
+        self.assertEqual(stack_compat.parse(read.text), stack_compat.parse(DUMP))
+        self.assertEqual(read.saved, {'2.7': 'saved', '8.1': 'error 1,2,3'})
+
+    def test_an_engine_that_ends_while_it_saves_has_read_the_stack(self):
+        begun = DUMP + '== save\n2.7: saved\n'
+        formats = ['2.7', '7.0', '8.1']
+        self.assertEqual(self.read(-11, begun, formats=formats)[::2],
+                         ('ok', {'2.7': 'saved', '7.0': 'crashed (signal 11)'}))
+        self.assertEqual(self.read(None, begun, formats=formats)[::2], ('ok', {'2.7': 'saved', '7.0': 'timed out'}))
+        # and one that has saved everything, and then crashes, crashes
+        self.assertEqual(self.read(-11, begun + '7.0: saved\n8.1: saved\n', formats=formats).status,
+                         'crashed (signal 11)')
+
+    def test_a_script_line_does_not_end_the_text(self):
+        dump = DUMP.replace('|    put 1 into x', '| == save')
+        read = self.read(0, dump + '== save\n8.1: saved\n', formats=['8.1'])
+        self.assertEqual(stack_compat.parse(read.text), stack_compat.parse(dump))
+        self.assertEqual(read.saved, {'8.1': 'saved'})
 
 
 class Compare(unittest.TestCase):
@@ -113,6 +165,12 @@ class Compare(unittest.TestCase):
     def test_a_property_only_the_new_build_has_is_counted_not_a_difference(self):
         self.assertEqual(self.diff(DUMP.replace('prop textSize: 12', 'prop textSize: 12\nprop newThing: x')),
                          ([], 1))
+
+    def test_a_property_only_one_of_two_files_has_is_a_difference_for_one_engine(self):
+        more = DUMP.replace('prop textSize: 12', 'prop textSize: 12\ncustom {}[x]: y')
+        differences, added = stack_compat.compare(stack_compat.parse(DUMP), stack_compat.parse(more), one_engine=True)
+        self.assertEqual((differences, added), ([('stack "Old" > card (id 1002) > button "Go" (id 1003)',
+                                                  'custom {}[x]', None, 'y')], 0))
 
     def test_a_property_the_new_build_lost(self):
         differences, _ = self.diff(DUMP.replace('prop textFont: Geneva\n', ''))
@@ -138,19 +196,121 @@ class Compare(unittest.TestCase):
         self.assertEqual(differences[0][2:], (None, 'present'))
 
 
+class Saves(unittest.TestCase):
+    """The files that two engines save, with engines that are made up: what one
+    writes is in files (by format), and it reads in a file what is in that."""
+
+    FORMATS = ('2.7', '7.0', '8.1')
+
+    def compare(self, before, after, reads=None):
+        """before, after: {format: the file's text, or None when it says "no"}.
+        reads: {(engine, the file's text): Read} for what is not read as it is"""
+        self.read = []
+
+        def fake_read(engine, stack, out_file, timeout, save_in=None, formats=()):
+            if stack != 'a.rev':
+                with open(stack, encoding='utf-8') as f:
+                    text = f.read()
+                self.read.append((engine, text))
+                return (reads or {}).get((engine, text), Read('ok', DUMP.replace('Geneva', text), {}))
+            saved = {}
+            os.makedirs(save_in)
+            for form in formats:
+                text = {'old': before, 'new': after}[engine][form]
+                saved[form] = 'saved' if text else 'no'
+                if text:
+                    with open(os.path.join(save_in, form + '.livecode'), 'w', encoding='utf-8') as f:
+                        f.write(text)
+            return Read('ok', DUMP, saved)
+        with tempfile.TemporaryDirectory() as work, mock.patch.object(stack_compat, 'read_stack', fake_read):
+            result = stack_compat.compare_stack('old', 'new', 'a.rev', work, 10, self.FORMATS)
+            self.assertEqual(os.listdir(work), [], 'what was saved is deleted')
+        self.text = stack_compat.report([result], 'Title')
+        return result
+
+    def files(self, **changed):
+        return dict({form: 'as saved in ' + form for form in self.FORMATS},
+                    **{form.replace('_', '.').strip('v'): text for form, text in changed.items()})
+
+    def test_the_same_files(self):
+        result = self.compare(self.files(), self.files())
+        self.assertEqual((result['same'], result['saves'], result['unsaved']), (3, [], []))
+        self.assertFalse(stack_compat.differs(result))
+        self.assertEqual(self.read, [], 'the same file needs no reading')
+        self.assertIn('Saved by both engines in every format: 3 files, all the same, byte for byte.', self.text)
+        self.assertIn('Every stack is the same in both engines.', self.text)
+
+    def test_files_that_differ_are_read_by_both_engines(self):
+        result = self.compare(self.files(), self.files(v7_0='as saved elsewhere'))
+        self.assertEqual(result['same'], 2)
+        self.assertEqual([save.format for save in result['saves']], ['7.0'])
+        self.assertTrue(stack_compat.differs(result))
+        self.assertEqual(stack_compat.regression(result), '')
+        self.assertEqual(self.read, [('old', 'as saved in 7.0'), ('old', 'as saved elsewhere'),
+                                     ('new', 'as saved in 7.0'), ('new', 'as saved elsewhere')])
+        self.assertIn('3 files, 1 of them not alike.', self.text)
+        self.assertIn('- saved in format 7.0: the files differ, from byte 10 on (15 and 18 bytes)', self.text)
+        self.assertIn('  - what the release reads in the file of this build, in place of that of the release:\n'
+                      '    - stack "Old": `prop textFont`: `as saved in 7.0` -> `as saved elsewhere`', self.text)
+
+    def test_files_that_differ_and_are_read_alike(self):
+        alike = {(engine, 'other bytes'): Read('ok', DUMP.replace('Geneva', 'as saved in 8.1'), {})
+                 for engine in ('old', 'new')}
+        result = self.compare(self.files(), self.files(v8_1='other bytes'), alike)
+        self.assertEqual(result['saves'][0].differences, {})
+        self.assertTrue(stack_compat.differs(result))
+        self.assertIn('saved in format 8.1: the files differ, from byte 1 on (15 and 11 bytes)', self.text)
+        self.assertNotIn('reads in the file', self.text)
+
+    def test_what_formats_have_in_common_is_told_once(self):
+        reads = {}
+        for engine in ('old', 'new'):
+            reads[engine, 'bytes'] = Read('ok', DUMP.replace('Geneva', 'X'), {})
+            for text in self.files().values():
+                reads[engine, text] = Read('ok', DUMP, {})
+        self.compare(self.files(), dict.fromkeys(self.FORMATS, 'bytes'), reads)
+        self.assertEqual(self.text.count('`Geneva` -> `X`'), 2, 'once for each engine')
+        self.assertEqual(self.text.count('  - read as in format 2.7\n'), 2)
+
+    def test_a_file_that_the_release_cannot_read_is_a_regression(self):
+        reads = {('old', 'new bytes'): Read('refused', 'corrupted', {})}
+        result = self.compare(self.files(), self.files(v8_1='new bytes'), reads)
+        self.assertEqual(stack_compat.regression(result), 'saving it in format 8.1')
+        self.assertIn('(REGRESSION: saving it in format 8.1)', self.text)
+        self.assertIn('the release reads the first (ok) and not the second (refused) as it should', self.text)
+
+    def test_a_stack_that_this_build_does_not_save_is_a_regression(self):
+        result = self.compare(self.files(), self.files(v2_7=None))
+        self.assertEqual(stack_compat.regression(result), 'saving it in format 2.7')
+        self.assertIn('- saved in format 2.7: the release: saved; this build: no', self.text)
+        # the other way round it is a difference
+        result = self.compare(self.files(v2_7=None), self.files())
+        self.assertTrue(stack_compat.differs(result))
+        self.assertEqual(stack_compat.regression(result), '')
+
+    def test_what_neither_saves_is_told_and_no_difference(self):
+        result = self.compare(self.files(v2_7=None), self.files(v2_7=None))
+        self.assertFalse(stack_compat.differs(result))
+        self.assertIn('Not saved by either engine, alike: `a.rev` in 2.7 (no).', self.text)
+
+
 class Outcomes(unittest.TestCase):
     """compare_stack and main, with the engines' answers made up"""
 
     def run_with(self, answers, *flags):
-        """answers: {engine: (status, text)} for every stack"""
-        def fake_read(engine, stack, out_file, timeout):
-            return answers[engine]
+        """answers: {engine: Read} for every stack"""
+        self.asked = []
+
+        def fake_read(engine, stack, out_file, timeout, save_in=None, formats=()):
+            self.asked.append((os.path.relpath(stack, REPO), list(formats)))
+            self.options = engine[1:]
+            return answers[engine]._replace(saved=dict.fromkeys(formats, 'no'))
         with tempfile.TemporaryDirectory() as tmp:
             for side in ('before', 'after'):
                 os.makedirs(os.path.join(tmp, side))
                 open(os.path.join(tmp, side, 'LiveCode-Community'), 'w').close()
             with mock.patch.object(stack_compat, 'read_stack', fake_read), \
-                    mock.patch.object(stack_compat, 'repo_stacks', lambda: ['a.rev']), \
+                    mock.patch.object(stack_compat, 'repo_stacks', lambda: ['a.rev', 'b/c.rev', 'b/d.rev', 'bb/e.rev']), \
                     mock.patch('sys.stdout') as out, \
                     mock.patch.dict(os.environ, {'GITHUB_STEP_SUMMARY': ''}):
                 status = stack_compat.main(['--before', os.path.join(tmp, 'before'),
@@ -164,19 +324,22 @@ class Outcomes(unittest.TestCase):
         # by the folder name, which run_with creates
         class Answers(dict):
             def __getitem__(self, engine):
-                return before if os.sep + 'before' + os.sep in engine else after
+                return Read(*(before if os.sep + 'before' + os.sep in engine[0] else after), saved={})
         return Answers()
 
     def test_the_same_passes(self):
         status, text = self.run_with(self.answers(('ok', DUMP), ('ok', DUMP)), '--fail-on-regression')
         self.assertEqual(status, 0)
-        self.assertIn('Every stack reads the same in both engines.', text)
+        self.assertTrue(text.startswith('### Old stacks: the newest release, then this build\n'), text[:80])
+        self.assertIn('Every stack is the same in both engines.', text)
+        self.assertIn('4 stack files: 4 read by both engines (12 objects, 8 scripts), all alike.', text)
 
     def test_a_difference_is_reported_and_fails_only_when_asked(self):
         after = DUMP.replace('prop textSize: 12', 'prop textSize: 13')
         status, text = self.run_with(self.answers(('ok', DUMP), ('ok', after)), '--fail-on-regression')
         self.assertEqual(status, 0)
         self.assertIn('`prop textSize`: `12` -> `13`', text)
+        self.assertIn('(12 objects, 8 scripts), 4 of them not alike.', text)
         status, _ = self.run_with(self.answers(('ok', DUMP), ('ok', after)), '--fail-on-difference')
         self.assertEqual(status, 1)
 
@@ -186,20 +349,112 @@ class Outcomes(unittest.TestCase):
             status, text = self.run_with(self.answers(('ok', DUMP), after), '--fail-on-regression')
             self.assertEqual(status, 2, after)
             self.assertIn('REGRESSION', text)
+            self.assertIn('- the release: ok; this build: ' + after[0], text)
+
+    def result(self, stack, before='ok', after='ok', **more):
+        return dict({'stack': stack, 'before': before, 'after': after, 'differences': [], 'added': 0, 'objects': 3,
+                     'scripts': 2, 'detail': '', 'same': 0, 'saves': [], 'unsaved': []}, **more)
 
     def test_a_regression_among_good_stacks_fails(self):
-        results = [{'stack': 'a', 'before': 'ok', 'after': 'ok', 'differences': [], 'added': 0,
-                    'objects': 3, 'scripts': 2, 'detail': ''},
-                   {'stack': 'b', 'before': 'ok', 'after': 'crashed (signal 11)', 'differences': [],
-                    'added': 0, 'objects': 0, 'scripts': 0, 'detail': 'release: ok; this build: crashed'}]
-        self.assertTrue(stack_compat.regressed(results[1]))
-        self.assertFalse(stack_compat.regressed(results[0]))
-        self.assertIn('(REGRESSION: this build cannot read it)', stack_compat.report(results, 't'))
+        results = [self.result('a.rev'), self.result('b.rev', after='crashed (signal 11)'),
+                   self.result('c.rev', saves=[stack_compat.Save('7.0', 'differs', True, {})])]
+        self.assertEqual([stack_compat.regression(r) for r in results],
+                         ['', 'this build cannot read it', 'saving it in format 7.0'])
+        self.assertIn('#### `b.rev` (REGRESSION: this build cannot read it)', stack_compat.report(results, 't'))
+        for bad in results[1:]:
+            found = {'a.rev': results[0], 'b/c.rev': bad}
+            with mock.patch.object(stack_compat, 'compare_stack',
+                                   lambda before, after, stack, *_: found.get(os.path.relpath(stack, REPO), results[0])):
+                for flags, status in (((), 0), (('--fail-on-regression',), 1), (('--fail-on-difference',), 1)):
+                    self.assertEqual(self.run_with({}, *flags)[0], status, (bad['stack'], flags))
 
     def test_a_stack_neither_engine_reads_alike_is_no_difference(self):
         status, text = self.run_with(self.answers(('refused', 'x'), ('refused', 'x')))
         self.assertEqual(status, 2)  # nothing compared
         self.assertIn('read by neither engine, alike', text)
+
+    def test_stacks_that_only_this_build_reads_take_one_line(self):
+        results = [self.result('a.rev', before='crashed (signal 11)'), self.result('b.rev', before='refused')]
+        text = stack_compat.report(results, 't')
+        self.assertIn('2 read by this build and not by the release: `a.rev` (crashed (signal 11)), `b.rev` (refused).',
+                      text)
+        self.assertIn('2 stack files: 0 read by both engines', text)
+        self.assertNotIn('not alike', text)
+        self.assertNotIn('####', text)
+        self.assertEqual([stack_compat.regression(r) for r in results], ['', ''])
+        self.assertTrue(stack_compat.differs(results[0]))
+
+    def test_every_format_is_saved_unless_told_otherwise(self):
+        same = self.answers(('ok', DUMP), ('ok', DUMP))
+        self.run_with(same)
+        self.assertEqual(self.asked[0], ('a.rev', ['default', '2.4', '2.7', '5.5', '7.0', '8.0', '8.1']))
+        self.run_with(same, '--formats', '7.0,8.1')
+        self.assertEqual(self.asked[0], ('a.rev', ['7.0', '8.1']))
+        self.run_with(same, '--formats', '')
+        self.assertEqual(self.asked[0], ('a.rev', []))
+
+    def test_the_engines_run_without_windows_unless_told_otherwise(self):
+        same = self.answers(('ok', DUMP), ('ok', DUMP))
+        self.run_with(same)
+        self.assertEqual(self.options, ['-ui'])
+        self.run_with(same, '--screen')
+        self.assertEqual(self.options, [])
+
+    def test_stacks_that_are_left_out(self):
+        self.run_with(self.answers(('ok', DUMP), ('ok', DUMP)), '--leave-out', 'b', '--leave-out', 'a.rev')
+        self.assertEqual({stack.replace(os.sep, '/') for stack, _ in self.asked}, {'bb/e.rev'})
+
+    def test_a_value_is_cut_to_where_it_differs(self):
+        start = 'x' * 150
+        self.assertEqual(stack_compat.short_pair('12', '13'), ('12', '13'))
+        self.assertEqual(stack_compat.short_pair(start + '1', start + '2' * 200),
+                         ('...' + 'x' * 20 + '1', '...' + 'x' * 20 + '2' * 80 + '...'))
+        self.assertEqual(stack_compat.short_pair(None, start), ('(none)', 'x' * 100 + '...'))
+
+
+class AgainstLiveCode(unittest.TestCase):
+    """LiveCode 9.6.3's engine in the release's place"""
+
+    def test_the_engine_is_that_of_the_builds_system_and_processor(self):
+        for kind, arch, system in (('elf', 'x86', old_externals_check.LINUX), ('pe', 'x86', old_externals_check.WINDOWS)):
+            with mock.patch.object(old_externals_check.binfmt, 'arch_of', lambda path: (kind, [arch])), \
+                    mock.patch.object(old_externals_check, 'fetch_livecode', return_value='the engine') as fetch:
+                self.assertEqual(stack_compat.livecode_engine('new', 'work', None), 'the engine')
+            self.assertEqual(fetch.call_args.args, (system, arch, os.path.join('work', 'livecode'),
+                                                    os.path.join('work', 'cache')))
+        for kind, arch in (('macho', 'arm64'), ('elf', 'x86_64')):
+            with mock.patch.object(old_externals_check.binfmt, 'arch_of', lambda path: (kind, [arch])), \
+                    self.assertRaisesRegex(SystemExit, 'engine of LiveCode'):
+                stack_compat.livecode_engine('new', 'work', None)
+
+    def run_main(self, *flags):
+        """main()'s report, with one stack that only LiveCode reads"""
+        def compare(before, after, stack, work, timeout, formats, names):
+            self.engines = before, after
+            return {'stack': stack, 'before': 'ok', 'after': 'refused', 'differences': [], 'added': 0, 'objects': 0,
+                    'scripts': 0, 'detail': '', 'same': 0, 'saves': [], 'unsaved': []}
+        with tempfile.NamedTemporaryFile() as engine, mock.patch('sys.stdout') as out, \
+                mock.patch.object(stack_compat, 'livecode_engine', return_value='old') as livecode, \
+                mock.patch.object(stack_compat, 'repo_stacks', lambda: ['a.rev']), \
+                mock.patch.object(stack_compat, 'compare_stack', compare), \
+                mock.patch.dict(os.environ, {'GITHUB_STEP_SUMMARY': ''}):
+            stack_compat.main(['--before-livecode', '--after', engine.name] + list(flags))
+        self.new = os.path.abspath(engine.name)
+        self.cache = livecode.call_args.args[2]
+        return ''.join(c.args[0] for c in out.write.call_args_list)
+
+    def test_on_windows_it_runs_as_on_a_desktop(self):
+        # (without windows it saves random characters for the default font)
+        for windows, options in ((False, ['-ui']), (True, [])):
+            with mock.patch.object(stack_compat, 'WINDOWS', windows):
+                self.run_main()
+            self.assertEqual(self.engines, (['old'] + options, [self.new] + options))
+
+    def test_the_report_names_it(self):
+        text = self.run_main('--cache', 'kept')
+        self.assertEqual(self.cache, 'kept')
+        self.assertTrue(text.startswith('### Old stacks: LiveCode 9.6.3, then this build\n'), text[:80])
+        self.assertIn('- LiveCode 9.6.3: ok; this build: refused', text)
 
 
 class Corpus(unittest.TestCase):
@@ -269,8 +524,14 @@ class Probe(unittest.TestCase):
     def test_the_probe_never_runs_a_stacks_handlers(self):
         probe = read(stack_compat.PROBE)
         self.assertIn('set the lockMessages to true', probe)
-        for word in ('go stack', 'open stack', 'save stack', 'send ', 'dispatch '):
+        for word in ('go stack', 'open stack', 'send ', 'dispatch '):
             self.assertNotIn(word, probe.lower())
+
+    def test_it_never_saves_over_the_stacks_file(self):
+        code = [line.strip() for line in read(stack_compat.PROBE).splitlines() if not line.strip().startswith('--')]
+        saves = [line for line in code if 'save stack' in line]
+        self.assertEqual(saves, ['save stack pName as tFile', 'save stack pName as tFile with format tFormat'])
+        self.assertIn('put pFolder & "/" & tFormat & ".livecode" into tFile', code)
 
     def test_it_uses_the_dump_the_patch_tool_uses(self):
         self.assertTrue(os.path.isfile(stack_compat.DUMPER))

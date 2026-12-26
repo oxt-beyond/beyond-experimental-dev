@@ -3959,10 +3959,11 @@ theme that has them. They can still differ from the GTK 2 build's in two
 places: on a desktop that names no theme, where GTK 2 takes its plain look
 (Raleigh) and GTK 3 takes Adwaita, and under a theme that gave GTK 2 sizes
 of its own. A slider's knob is drawn as large as the theme has it, in the
-middle of what GTK 2 gave it. An external that uses GTK 2 itself does not
-work in the GTK 3 engine, because one process cannot have both: the first
-widget it made would stop the engine for good. So the engine does not take a
-library that needs GTK 2 (`MCLinuxLibraryUnfit` in
+middle of what GTK 2 gave it, and smaller in a slider that is lower than
+that, where GTK 2's engine cuts its bottom off. An external that uses GTK 2
+itself does not work in the GTK 3 engine, because one process cannot have
+both: the first widget it made would stop the engine for good. So the engine
+does not take a library that needs GTK 2 (`MCLinuxLibraryUnfit` in
 [`lnxmisc.cpp`](engine/src/lnxmisc.cpp)), and says so: on stderr, and in the
 error of an extension that is bound to one. The browsers run in processes
 of their own, and work in either.
@@ -3991,9 +3992,9 @@ other comes with it; of the GTK 3 build it also looks at how fields, sliders
 and menus come out in the themes that GTK 3 has built in. The second drags
 text and files inside a program and between two, here one of each build. The
 third sends the engine the signal of a logout while it is busy with other
-things. The last compares what the two draw and measure: with
-`--other-theme` the pixels may differ where the theme draws, and nowhere
-else. They need Xvfb, xdotool and ImageMagick.
+things. The last compares what the two draw, print to a PDF and measure:
+with `--other-theme` a picture and a PDF may differ where the theme draws,
+and nowhere else. They need Xvfb, xdotool and ImageMagick.
 
 ## 13. Building on macOS
 

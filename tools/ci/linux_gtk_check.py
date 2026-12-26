@@ -44,6 +44,8 @@ contrast, for a picture of a card whose colour is no theme's:
     to the line around them: a strip of the card showed between the two;
   * a field that is not opaque has the line, and the card inside it;
   * a slider has its knob, enabled or not: a disabled one had only its track;
+  * a slider that is lower than the theme's has all of its knob, in its middle:
+    the bottom was cut off;
   * the arrow of a disabled option menu is fainter than an enabled one's.
 
 (What the GTK 2 build draws is compared with the newest release, pixel by
@@ -189,6 +191,17 @@ def knob_and_track(picture, name):
     return thick[-1], thick[len(thick) // 2]
 
 
+def off_center(picture, name):
+    """How far a slider's knob is from the middle of it, and its track: how much more
+    of the card shows on one side of each than on the other."""
+    left, top, right, bottom = picture.rects[name]
+    drawn = [[not picture.is_card(x, y) for y in range(top, bottom)] for x in range(left, right)]
+    if bottom - top > right - left:
+        drawn = zip(*drawn)
+    lines = sorted((list(line) for line in drawn if True in line), key=sum)
+    return [abs(line.index(True) - line[::-1].index(True)) for line in (lines[-1], lines[len(lines) // 2])] if lines else []
+
+
 def arrow_contrast(picture, name):
     """The most that a point of a menu's arrow differs from the button's face,
     in luminance (0 to 255)."""
@@ -214,6 +227,11 @@ def look_checks(picture):
         what = '%s slider%s has its knob' % ('an enabled' if name.endswith('true') else 'a disabled',
                                              ' that stands' if name.startswith('Upright') else '')
         results.append((track > 0 and knob >= track + 8, what, 'it is %d points thick, and its track %d' % (knob, track)))
+    for name, what in (('Low', 'a low slider'), ('Lower', 'a lower slider'), ('Narrow', 'a narrow slider that stands')):
+        knob, track = knob_and_track(picture, name)
+        off = off_center(picture, name)
+        results.append((track > 0 and knob >= track + 8 and max(off) <= 1, '%s has all of its knob' % what,
+                        'it is %d points thick, and its track %d; from the middle: %s' % (knob, track, off)))
     enabled, disabled = arrow_contrast(picture, 'Menu true'), arrow_contrast(picture, 'Menu false')
     results.append((enabled >= 48 and 16 <= disabled <= 0.75 * enabled,
                     "the arrow of a disabled option menu is fainter than an enabled one's",

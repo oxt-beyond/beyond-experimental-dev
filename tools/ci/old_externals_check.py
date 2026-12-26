@@ -107,10 +107,13 @@ LIVECODE = {
 }
 
 # Where the old ones come from, for each system and processor, and the
-# folders in it. (There was no 64-bit ARM before OXT-Beyond.)
+# folders in it. (There was no 64-bit ARM before OXT-Beyond.) LiveCode's
+# package has its engine for standalones too, which tools/ci/stack_compat.py
+# compares old stacks with.
 PACKAGES = {
     (WINDOWS, 'x86'): dict(
         LIVECODE,
+        engine='oxt-runtimes-1.15/Runtime/Windows/x86-32/Standalone',
         externals='oxt-runtimes-1.15/Runtime/Windows/x86-32/Externals/',
         drivers='oxt-runtimes-1.15/Runtime/Windows/x86-32/Externals/Database Drivers/'),
     (WINDOWS, 'x86_64'): {
@@ -124,6 +127,7 @@ PACKAGES = {
     },
     (LINUX, 'x86'): dict(
         LIVECODE,
+        engine='oxt-runtimes-1.15/Runtime/Linux/x86-32/Standalone',
         externals='oxt-runtimes-1.15/Runtime/Linux/x86-32/Externals/',
         drivers='oxt-runtimes-1.15/Runtime/Linux/x86-32/Externals/Database Drivers/'),
     (LINUX, 'x86_64'): {
@@ -177,18 +181,37 @@ def unpack(path, wanted):
         raise CheckError('%s has no %s' % (path, ', '.join(sorted(left))))
 
 
+def download(package, cache):
+    try:
+        return fetch_assets.fetch(package, cache, log=log)
+    except fetch_assets.AssetError as e:
+        raise CheckError(str(e))
+
+
 def fetch(system, arch, out, cache):
     """The old externals and drivers for a system and a processor, in out."""
     package = PACKAGES[system, arch]
-    try:
-        path = fetch_assets.fetch(package, cache, log=log)
-    except fetch_assets.AssetError as e:
-        raise CheckError(str(e))
+    path = download(package, cache)
     os.makedirs(out, exist_ok=True)
     unpack(path, {folder + name + system.suffix: os.path.join(out, name + system.suffix)
                   for names, folder in ((system.externals, package['externals']), (DRIVERS, package['drivers']))
                   for name in names})
     return out
+
+
+def fetch_livecode(system, arch, out, cache):
+    """LiveCode 9.6.3's engine for a system and a processor, in out: its path.
+    It is the one for standalones, which runs a script file as the development
+    engine does when it is started with -ui."""
+    package = PACKAGES.get((system, arch), {})
+    if 'engine' not in package:
+        raise CheckError('there is no engine of LiveCode here for %s on %s' % (system.name, arch))
+    path = download(package, cache)
+    os.makedirs(out, exist_ok=True)
+    engine = os.path.join(out, system.engine)
+    unpack(path, {package['engine']: engine})
+    os.chmod(engine, 0o755)
+    return engine
 
 
 def find(folder, names, suffix):

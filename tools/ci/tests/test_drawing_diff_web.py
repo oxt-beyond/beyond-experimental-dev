@@ -65,7 +65,7 @@ class Console(unittest.TestCase):
             lines.append('DRAWING M %s formattedText two words' % case)
             lines.append('DRAWING PNG %s %s' % (case, base64.b64encode(picture()).decode('ascii')))
         if done:
-            lines.append('DRAWING LOG DONE %d' % cases)
+            lines.append('DRAWING LOG DONE %d 0' % cases)
         if change:
             change(lines)
         collected = drawing_diff_web.Collected()
@@ -81,12 +81,14 @@ class Console(unittest.TestCase):
     def test_a_whole_run_is_a_run_the_comparison_reads(self):
         collected = self.said()
         self.assertTrue(collected.finished())
-        metrics, pictures, info = drawing_diff.read_run(self.folder(collected))
+        metrics, pictures, info, pdfs = drawing_diff.read_run(self.folder(collected))
         self.assertEqual(len(pictures), CASES)
         self.assertEqual(metrics[('case-003', 'formattedWidth')], '103')
         # a value keeps its spaces
         self.assertEqual(metrics[('case-003', 'formattedText')], 'two words')
         self.assertEqual(info[0], 'INFO platform=HTML5 version=9.7.1')
+        # (the page makes the PDFs there, not the engine)
+        self.assertEqual(pdfs, {})
         with open(pictures['case-000'], 'rb') as f:
             self.assertEqual(f.read(), picture())
 

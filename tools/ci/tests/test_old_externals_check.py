@@ -198,6 +198,27 @@ class Files(unittest.TestCase):
                 with open(os.path.join(out, name + system.suffix), encoding='ascii') as f:
                     self.assertEqual(f.read(), name)
 
+    def test_livecodes_engine_comes_from_the_same_package(self):
+        self.assertEqual({key for key, package in check.PACKAGES.items() if 'engine' in package},
+                         {key for key, package in check.PACKAGES.items() if package['url'] == check.LIVECODE['url']})
+        for system in (WINDOWS, LINUX):
+            package, path = self.pack(system, 'x86')
+            with zipfile.ZipFile(path, 'a') as z:
+                z.writestr(package['engine'], 'the engine for ' + system.name)
+            with mock.patch.object(check.fetch_assets, 'fetch', return_value=path) as fetch:
+                engine = check.fetch_livecode(system, 'x86', self.path(system.name), self.path('cache'))
+            self.assertEqual(fetch.call_args[0], (package, self.path('cache')))
+            # under the name that is_engine and binfmt look for, and to be run
+            self.assertEqual(engine, self.path(system.name, system.engine))
+            self.assertTrue(os.access(engine, os.X_OK))
+            with open(engine, encoding='ascii') as f:
+                self.assertEqual(f.read(), 'the engine for ' + system.name)
+
+    def test_livecodes_engine_where_there_is_none(self):
+        for system, arch in ((LINUX, 'x86_64'), (LINUX, 'arm64'), (WINDOWS, 'x86_64')):
+            with self.assertRaisesRegex(check.CheckError, 'no engine of LiveCode here for %s on %s' % (system.name, arch)):
+                check.fetch_livecode(system, arch, self.path('out'), self.path('cache'))
+
     def test_a_package_without_one_of_them_is_an_error(self):
         for (system, arch) in check.PACKAGES:
             _, path = self.pack(system, arch, but=('revdb',))
@@ -375,9 +396,9 @@ class Builds(unittest.TestCase):
                 ('build', 'python3 tools/ci/old_externals_check.py --bin "linux-$ARCH-bin" --out old-externals',
                  "matrix.arch == 'x86_64'"),
                 ('build-x86', "tools/ci/i386-container.sh run 'python3 tools/ci/old_externals_check.py "
-                              "--bin linux-x86-bin --out old-externals'", None)):
+                              "--bin linux-x86-bin --out old-externals --cache \"$RUNNER_TEMP/livecode\"'", None)):
             steps = {step['name']: step for step in jobs[job]['steps']}
-            self.assertEqual(steps['Old externals']['run'], command)
+            self.assertEqual(' '.join(steps['Old externals']['run'].replace('\\\n', ' ').split()), command)
             self.assertEqual(steps['Old externals'].get('if'), only)
             self.assertNotIn('continue-on-error', steps['Old externals'])
             # what each run gave is there to be looked at when one fails

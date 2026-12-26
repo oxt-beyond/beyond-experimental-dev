@@ -1100,9 +1100,10 @@ jobs:
 
       # The release draws its controls with GTK 2 and its theme, so pixels may
       # differ where a theme draws, and nowhere else (--other-theme): not in
-      # the text, a shape, an effect or a picture, and in no measurement. It
-      # is in the ide part because the release needs GTK 2 to start, which
-      # the system part does without
+      # the text, a shape, an effect or a picture, in no measurement, and in
+      # a printed PDF only in what the theme draws. It is in the ide part
+      # because the release needs GTK 2 to start, which the system part does
+      # without
       - name: Drawing diff with the newest release
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && matrix.part == 'ide' }}
         timeout-minutes: 10
