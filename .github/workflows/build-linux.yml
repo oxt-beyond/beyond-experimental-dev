@@ -256,6 +256,8 @@ on:
       - 'tools/ci/window-check/mac.txt'
       - 'tools/ci/screen-check/windows.txt'
       - 'tools/ci/screen-check/mac.txt'
+      - 'tools/ci/snapshot-check/windows.txt'
+      - 'tools/ci/snapshot-check/mac.txt'
       - 'tools/ci/window-frame-check.livecodescript'
       - 'tools/ci/window_frame_check.py'
       - 'tools/ci/dark-switch-check.livecodescript'
@@ -2824,6 +2826,18 @@ jobs:
           case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
           /usr/bin/python3 tools/ci/screen_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/screen-check.log"
+
+      # The pictures that scripts take of the screen, also those where the user
+      # draws the area: which part of which stack each shows, and that nothing
+      # stays behind on the screen (tools/ci/snapshot_check.py,
+      # tools/ci/snapshot-check)
+      - name: Snapshot check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && contains(matrix.checks, ' system ') }}
+        timeout-minutes: 10
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          /usr/bin/python3 tools/ci/snapshot_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/snapshot-check.log"
 
       # The systemAppearance follows the desktop's light or dark setting
       # (GNOME's color-scheme) only while a script has set the

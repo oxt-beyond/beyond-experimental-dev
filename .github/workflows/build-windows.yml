@@ -218,6 +218,8 @@ on:
       - 'tools/ci/window-check/mac.txt'
       - 'tools/ci/screen-check/linux-*.txt'
       - 'tools/ci/screen-check/mac.txt'
+      - 'tools/ci/snapshot-check/linux-*.txt'
+      - 'tools/ci/snapshot-check/mac.txt'
       - 'tools/ci/wait-check.livecodescript'
       - 'tools/ci/tls-errors-check.livecodescript'
       - 'tools/ci/tls_errors_check.py'
@@ -1405,6 +1407,17 @@ jobs:
           VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
         run: python tools/ci/screen_check.py --engine win-x86_64-bin\standalone-community.exe --log "$env:RUNNER_TEMP\build-logs\screen-check.log"
 
+      # The pictures that scripts take of the screen, also those where the
+      # user draws the area: which part of which stack each shows, and that
+      # nothing stays behind on the screen (tools/ci/snapshot_check.py,
+      # tools/ci/snapshot-check)
+      - name: Snapshot check
+        if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
+        timeout-minutes: 10
+        env:
+          VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
+        run: python tools/ci/snapshot_check.py --engine win-x86_64-bin\standalone-community.exe --log "$env:RUNNER_TEMP\build-logs\snapshot-check.log"
+
       # The controls that Windows draws, in every state that a script and the
       # mouse can put them in, by the newest release and by this build
       # (tools/ci/theme_check.py; see the Linux package check's step of that
@@ -2143,6 +2156,14 @@ jobs:
         env:
           VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
         run: python tools/ci/screen_check.py --engine win-x86-bin\standalone-community.exe --log "$env:RUNNER_TEMP\build-logs\screen-check.log"
+
+      # The pictures that scripts take of the screen, as in the win-x86_64 job
+      - name: Snapshot check
+        if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
+        timeout-minutes: 10
+        env:
+          VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
+        run: python tools/ci/snapshot_check.py --engine win-x86-bin\standalone-community.exe --log "$env:RUNNER_TEMP\build-logs\snapshot-check.log"
 
       # What this build's programs export, as the win-x86_64 job compares
       # it: here with the runtime for standalones that the newest release

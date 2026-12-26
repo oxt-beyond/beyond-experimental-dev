@@ -247,6 +247,8 @@ on:
       - 'tools/ci/window-check/windows.txt'
       - 'tools/ci/screen-check/linux-*.txt'
       - 'tools/ci/screen-check/windows.txt'
+      - 'tools/ci/snapshot-check/linux-*.txt'
+      - 'tools/ci/snapshot-check/windows.txt'
       - 'tools/ci/wait-check.livecodescript'
       - 'tools/ci/tls-errors-check.livecodescript'
       - 'tools/ci/tls_errors_check.py'
@@ -962,6 +964,14 @@ jobs:
         if: ${{ !cancelled() && matrix.arch == 'arm64' }}
         timeout-minutes: 10
         run: python3 tools/ci/screen_check.py --engine
+          _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
+
+      # The pictures that scripts take of the screen, also those where the user
+      # draws the area (tools/ci/snapshot_check.py)
+      - name: Snapshot check
+        if: ${{ !cancelled() && matrix.arch == 'arm64' }}
+        timeout-minutes: 10
+        run: python3 tools/ci/snapshot_check.py --engine
           _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
 
       # The engine test suites of tests/ (tools/ci/run_engine_tests.py): the

@@ -57,6 +57,7 @@ ABOUT = {
     FOLDER: '# What scripts get for keys and the mouse (tools/ci/input_check.py, which also\n',
     'window-check': '# What is seen of the windows of stacks (tools/ci/window_check.py, which also\n',
     'screen-check': '# What is seen of the screens, and on them (tools/ci/screen_check.py, which also\n',
+    'snapshot-check': '# What the pictures of the screen show (tools/ci/snapshot_check.py, which also\n',
 }
 
 # Actions: "key K" (or "key MODIFIER+K"), "down K", "up K", "hold K" (one that is down
