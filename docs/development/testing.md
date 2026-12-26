@@ -296,7 +296,7 @@ A use of freed memory, or a read or write past a buffer, need not crash, so the 
 
 - **valgrind's memcheck** runs a list of tests in the Linux build (`tools/ci/memcheck_tests.py`, the "Memory check (valgrind)" step of `.github/workflows/build-linux.yml`).
 - **AddressSanitizer**: every night, `.github/workflows/asan.yml` builds the standalone engine and the revdb, dbsqlite, revxml, revzip and revpdfprinter externals with ASan and runs the LiveCode Script and extension tests on them, those that need a screen too. A report ends the engine, so its test fails, and `tools/ci/asan_reports.py` lists the reports by kind. ASan also checks that memory is freed with the function that made it (`free` for `malloc`, `delete[]` for `new[]`).
-- **Fuzzing**: every night, `tools/ci/fuzz_import.py` opens damaged HyperCard stacks and pictures (`.github/workflows/fuzz.yml`).
+- **Fuzzing**: every night, `tools/ci/fuzz_import.py` opens damaged HyperCard stacks and pictures (`.github/workflows/fuzz.yml`), and `tools/ci/fuzz_script.py` gives the script compiler damaged scripts, in the engine with ASan (`.github/workflows/asan.yml`).
 
 To run the tests on an ASan engine on Linux, configure as for any build, then build the standalone engine and those externals with ASan, from the checkout:
 
@@ -310,6 +310,10 @@ Copy `standalone-community`, `revdb.so`, `dbsqlite.so`, `revxml.so`, `revzip.so`
     ASAN_OPTIONS=detect_leaks=0:detect_stack_use_after_return=0:allocator_may_return_null=1:verify_asan_link_order=0:log_path=/tmp/asan/asan \
       python3 tools/ci/run_engine_tests.py --bin linux-x86_64-bin --suite lcs --suite ext --xvfb --timeout 900
     python3 tools/ci/asan_reports.py /tmp/asan
+
+For the damaged scripts, build `test-kernel-standalone` in the same way too, and then:
+
+    python3 tools/ci/fuzz_script.py build-linux-x86_64/livecode/out/Release/test-kernel-standalone --minutes 5 --jobs 4
 
 What each option is for:
 

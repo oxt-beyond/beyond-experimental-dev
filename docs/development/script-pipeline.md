@@ -256,14 +256,21 @@ test.
 - A word that is no variable and no constant is its own text, unless
   `the explicitVariables` is true.
 - `param(0)` is the handler's name, and a parameter that was not given is empty.
+- An array's key that is wrong, such as `x[ ]`, and a text or a comment without an
+  end are errors, but the script compiles. `set the script` tells of it in
+  `the result`, the IDE shows it, and the handlers run.
 
 ## A script with nothing around it
 
 `engine/test/test_script_language.cpp` compiles and runs scripts in a program that
 has no window, no stack and no event loop, and in which the engine has not started.
-Its `SetUp` is the whole list of what the language needs to work something out. If
-a change to the language makes that list longer, look for another way: what pure
-language needs should get less.
+`SetUp` in `engine/test/script_language.h` is the whole list of what the language
+needs to work something out. If a change to the language makes that list longer, look
+for another way: what pure language needs should get less.
+
+`engine/test/test_damaged_scripts.cpp` gives the compiler scripts that are damaged at
+random, in the same way. It has to compile each or to say what is wrong with it, and
+may not crash. Every night it gets millions (`tools/ci/fuzz_script.py`).
 
 ## What its files may include
 

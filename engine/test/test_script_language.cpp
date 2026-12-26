@@ -14,187 +14,25 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
-// OXT-Beyond: the script language with nothing around it. There is no window, no
-// stack and no event loop here, and the engine has not started: SetUp makes all that a
-// script needs to be compiled and to run, as long as it only works something out. What
-// the language gives a script is in tests/lcs; what is held here is that it needs no
-// more than this (docs/development/script-pipeline.md).
+// OXT-Beyond: the script language with nothing around it (script_language.h). What the
+// language gives a script is in tests/lcs; what is held here is that it needs no more
+// than this (docs/development/script-pipeline.md).
 
-#include "gtest/gtest.h"
+#include "script_language.h"
 
-#include "prefix.h"
-
-#include "globdefs.h"
-#include "filedefs.h"
-#include "objdefs.h"
-#include "parsedef.h"
-#include "osspec.h"
-
-#include "callstack.h"
 #include "debug.h"
-#include "exec.h"
 #include "exec-keywords.h"
-#include "globals.h"
-#include "scriptresult.h"
 #include "handler.h"
-#include "hndlrlst.h"
-#include "mcerror.h"
-#include "mcstring.h"
-#include "object.h"
 #include "param.h"
 #include "scriptpt.h"
-#include "system.h"
-#include "uidc.h"
-#include "undolst.h"
-#include "util.h"
-#include "variable.h"
-
-#include <ctype.h>
 
 #include <algorithm>
-#include <string>
 
 namespace
 {
 
-std::string text_of(MCStringRef p_string)
+class script_language : public ScriptLanguage
 {
-	MCAutoStringRefAsUTF8String t_text;
-	EXPECT_TRUE(t_text.Lock(p_string));
-	return *t_text;
-}
-
-std::string text_of(MCError& p_error)
-{
-	MCAutoStringRef t_text;
-	EXPECT_TRUE(p_error.copyasstringref(&t_text));
-	return text_of(*t_text);
-}
-
-// An object that has a script, and is in no stack
-class Script : public MCObject
-{
-public:
-	bool compile(const char *p_script)
-	{
-		if (hlist == nullptr)
-			hlist = new MCHandlerlist;
-		return hlist->parse(this, MCSTR(p_script)) == PS_NORMAL;
-	}
-
-	bool visit_self(MCObjectVisitor *) override
-	{
-		return true;
-	}
-};
-
-// All that a script asks of the screen: whether the user has stopped it, which is
-// after so many questions here
-class Screen : public MCUIDC
-{
-public:
-	Boolean abortkey() override
-	{
-		return questions_left-- == 0;
-	}
-
-	int questions_left = -1;
-};
-
-class script_language : public ::testing::Test
-{
-protected:
-	void SetUp() override
-	{
-		ASSERT_TRUE(MCInitialize());
-		X_initialize_names();
-		if (MCsystem == nil)
-			MCS_preinit();
-#if defined(TARGET_PLATFORM_MACOS_X)
-		// (an engine on a Mac makes these when it starts)
-		static uint1 s_upper[256], s_lower[256];
-		for (int i = 0; i < 256; i++)
-		{
-			s_upper[i] = uint1(toupper(i));
-			s_lower[i] = uint1(tolower(i));
-		}
-		if (MCuppercasingtable == nullptr)
-			MCuppercasingtable = s_upper;
-		if (MClowercasingtable == nullptr)
-			MClowercasingtable = s_lower;
-#endif
-		m_old_screen = MCscreen;
-		m_old_undos = MCundos;
-
-		ASSERT_TRUE(MCErrorsInitialize());
-		ASSERT_TRUE(MCScriptResultInitialize());
-		ASSERT_TRUE(MCVariable::ensureglobal(MCN_each, MCeach));
-		ASSERT_TRUE(MCVariable::ensureglobal(MCN_msg, MCmb));
-		MCCallStackInitialize();
-		MCscreen = m_screen = new Screen;
-
-		// (an object takes itself out of these when it is deleted)
-		MCundos = new MCUndolist;
-		MCDeletedObjectsSetup();
-		m_object = new Script;
-	}
-
-	void TearDown() override
-	{
-		delete m_object;
-		MCDeletedObjectsTeardown();
-		delete MCundos;
-		delete m_screen;
-		while (MCglobals != nullptr)
-		{
-			MCVariable *t_global = MCglobals;
-			MCglobals = MCglobals->getnext();
-			delete t_global;
-		}
-		MCeach = nullptr;
-		MCmb = nullptr;
-		MCScriptResultFinalize();
-		MCErrorsFinalize();
-		MCundos = m_old_undos;
-		MCscreen = m_old_screen;
-		MCFinalize();
-	}
-
-	// What the script of the object gives for an expression, or its error
-	std::string value(const char *p_expression)
-	{
-		char t_here;
-		MCCallStackBegin(&t_here);
-		MCExecContext ctxt(m_object, m_object->gethandlers(), nullptr);
-		MCAutoValueRef t_value;
-		MCAutoStringRef t_text;
-		ctxt.eval(ctxt, MCSTR(p_expression), &t_value);
-		if (ctxt.HasError())
-		{
-			std::string t_error = "error " + text_of(*MCeerror);
-			MCeerror->clear();
-			MCperror->clear();
-			return t_error;
-		}
-		EXPECT_TRUE(ctxt.ConvertToString(*t_value, &t_text));
-		return text_of(*t_text);
-	}
-
-	// The same for a function's statements
-	std::string run(const char *p_statements)
-	{
-		std::string t_script = std::string("function test\n") + p_statements + "\nend test";
-		if (!m_object->compile(t_script.c_str()))
-			return "does not compile: " + text_of(*MCperror);
-		return value("test()");
-	}
-
-	Script *m_object;
-	Screen *m_screen;
-
-private:
-	MCUIDC *m_old_screen;
-	MCUndolist *m_old_undos;
 };
 
 } // namespace
@@ -351,7 +189,7 @@ TEST_F(script_language, leaves_the_result_as_the_last_command_left_it)
 
 TEST_F(script_language, knows_whose_handler_has_called)
 {
-	Script *t_other = new Script;
+	TestScript *t_other = new TestScript;
 	MCExecContext t_context(m_object, nullptr, nullptr), t_caller(t_other, nullptr, nullptr);
 	MCExecContext *t_old_caller = MCECptr;
 	MCECptr = &t_caller;
@@ -385,6 +223,26 @@ TEST_F(script_language, says_what_is_wrong_with_a_script)
 	// The next one is not blamed for it
 	EXPECT_TRUE(m_object->compile("on a\nend a"));
 	EXPECT_TRUE(MCperror->isclear());
+}
+
+// The key of an array that is wrong, and a text or a comment that has no end, are errors:
+// "set the script" says so, and the IDE shows them. But the script compiles, and runs
+TEST_F(script_language, notes_an_error_and_compiles)
+{
+	static const struct { const char *script; Parse_errors error; } s_cases[] =
+	{
+		{ "function test\n   get tList[ ]\n   return 5\nend test", PE_VARIABLE_BADINDEX },
+		{ "function test\n   get tList[\"a\"\n   return 5\nend test", PE_VARIABLE_NORBRACE },
+		{ "function test\"\n   return 5\nend test", PE_PARSE_BADLIT },
+		{ "function test/* more\n   return 5\nend test", PE_PARSE_BADCHAR },
+	};
+	for (const auto& t_case : s_cases)
+	{
+		EXPECT_TRUE(m_object->compile(t_case.script)) << t_case.script;
+		EXPECT_NE(text_of(*MCperror).find(std::to_string(t_case.error)), std::string::npos) << t_case.script << "\n" << text_of(*MCperror);
+		MCperror->clear();
+		EXPECT_EQ(value("test()"), "5") << t_case.script;
+	}
 }
 
 // Whoever reads a script tells the script point what is wrong with it. That knows the

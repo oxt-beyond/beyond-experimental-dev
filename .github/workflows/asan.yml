@@ -28,6 +28,14 @@
 # (Linux) checks a list of tests; this checks them all, those that need a
 # screen too.
 #
+# Then the script compiler of that engine gets scripts that are damaged at
+# random, made of all the scripts of this repository
+# (tools/ci/fuzz_script.py): a script that is half written, or that comes
+# with a damaged stack, may be anything. A script that ends the program is
+# kept in the artifact fuzz-script-findings, with ASan's report. In
+# December 2026 the first ones found that "private constant x" in a script
+# ended the engine.
+#
 # It builds the standalone engine, the server engine that some of the tests
 # start (with the prebuilt libraries built here, not the Linux builds', which
 # are built in Ubuntu 20.04), the externals whose tests free what the engine
@@ -45,8 +53,9 @@
 #     (nightly.yml), and what was merged since may have tests that need an
 #     external or an extension that came with them;
 #   - by hand (Run workflow), on the branch's newest commit;
-#   - on a pull request that changes this file or tools/ci/asan_reports.py,
-#     to show that it still builds and runs.
+#   - on a pull request that changes this file, tools/ci/asan_reports.py,
+#     tools/ci/fuzz_script.py or the test that this starts, to show that it
+#     still builds and runs (with damaged scripts for two minutes, not 15).
 #
 # The build and the run need these, each for a reason the engine gives:
 #
@@ -85,6 +94,9 @@ on:
     paths:
       - .github/workflows/asan.yml
       - tools/ci/asan_reports.py
+      - tools/ci/fuzz_script.py
+      - engine/test/script_language.h
+      - engine/test/test_damaged_scripts.cpp
 
 permissions:
   contents: read
@@ -231,6 +243,11 @@ jobs:
           done
           exit "$missing"
 
+      # What the damaged scripts are given to is one of the C++ tests, and these
+      # need googletest, a submodule that the checkout leaves out
+      - name: Check out googletest
+        run: git submodule update --init libcpptest/googletest
+
       - name: Configure
         run: make config-linux-"$ARCH"
 
@@ -238,15 +255,17 @@ jobs:
       # in the build may be older. The build runs tools it has just built with
       # ASan (lc-compile among them), hence ASAN_OPTIONS here too
       - name: Build the engines with ASan
+        id: build
         env:
           ASAN_OPTIONS: detect_leaks=0
         run: |
-          make -C build-linux-"$ARCH"/livecode standalone server $ASAN_EXTERNALS BUILDTYPE=Release -j"$(nproc)" \
+          make -C build-linux-"$ARCH"/livecode standalone server $ASAN_EXTERNALS test-kernel-standalone \
+            BUILDTYPE=Release -j"$(nproc)" \
             CFLAGS="$SANITIZE" CXXFLAGS="$SANITIZE" \
             LDFLAGS=-fsanitize=address LDFLAGS.host=-fsanitize=address
           # (grep -c, which reads all of nm's output: grep -q would close the
           # pipe early, and pipefail would fail the step on nm's SIGPIPE)
-          for engine in standalone-community server-community; do
+          for engine in standalone-community server-community test-kernel-standalone; do
             if [ "$(nm build-linux-"$ARCH"/livecode/out/Release/"$engine" | grep -c __asan_init)" = 0 ]; then
               echo "::error::$engine has no AddressSanitizer in it"
               exit 1
@@ -280,6 +299,24 @@ jobs:
         run: |
           python3 tools/ci/run_engine_tests.py --bin linux-"$ARCH"-bin --suite lcs --suite ext \
             --jobs 4 --timeout 900 --xvfb --log asan-engine-tests.log
+
+      - name: Damaged scripts for the script compiler
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 30
+        env:
+          MINUTES: ${{ github.event_name == 'pull_request' && '2' || '15' }}
+        run: |
+          python3 tools/ci/fuzz_script.py build-linux-"$ARCH"/livecode/out/Release/test-kernel-standalone \
+            --minutes "$MINUTES" --jobs 4 --out "$RUNNER_TEMP/fuzz-findings"
+
+      - name: Upload the damaged scripts that were found
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-script-findings
+          path: ${{ runner.temp }}/fuzz-findings
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Sum up the ASan reports
         if: ${{ !cancelled() }}

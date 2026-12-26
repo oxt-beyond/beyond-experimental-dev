@@ -191,7 +191,9 @@ class Workflow(unittest.TestCase):
         self.assertTrue(self.on['schedule'][0]['cron'])
         self.assertIn('workflow_dispatch', self.on)
         self.assertEqual(sorted(self.on['pull_request']['paths']),
-                         ['.github/workflows/asan.yml', 'tools/ci/asan_reports.py'])
+                         ['.github/workflows/asan.yml', 'engine/test/script_language.h',
+                          'engine/test/test_damaged_scripts.cpp', 'tools/ci/asan_reports.py',
+                          'tools/ci/fuzz_script.py'])
 
     def test_it_may_read_other_runs_and_nothing_more(self):
         self.assertEqual(self.workflow['permissions'], {'contents': 'read'})
@@ -246,6 +248,29 @@ class Workflow(unittest.TestCase):
         # a missing file, or one without ASan, fails the step
         self.assertIn('the build made no $file', copy)
         self.assertIn('nm -D "$out/$file" | grep -c __asan_init', copy)
+
+    def test_the_script_compiler_gets_damaged_scripts(self):
+        build = self.steps[BUILD]
+        self.assertIn('$ASAN_EXTERNALS test-kernel-standalone ', build['run'])
+        self.assertIn(' test-kernel-standalone; do', build['run'])
+        # (the C++ tests need googletest before the build is configured)
+        names = [s['name'] for s in self.job['steps']]
+        self.assertLess(names.index('Check out googletest'), names.index('Configure'))
+        step = self.steps['Damaged scripts for the script compiler']
+        self.assertIn('tools/ci/fuzz_script.py', step['run'])
+        self.assertIn('out/Release/test-kernel-standalone', step['run'])
+        # Whatever the tests before it did, as long as there is a program
+        self.assertEqual(step['if'], "${{ !cancelled() && steps.%s.outcome == 'success' }}" % build['id'])
+        upload = self.steps['Upload the damaged scripts that were found']
+        self.assertEqual(upload['if'], '${{ !cancelled() }}')
+        self.assertEqual(upload['with']['path'], '${{ runner.temp }}/fuzz-findings')
+        self.assertIn('--out "$RUNNER_TEMP/fuzz-findings"', step['run'])
+        # The test that it starts is there, and is one of the engine's
+        import fuzz_script
+        with open(os.path.join(ROOT, 'engine', 'test', 'test_damaged_scripts.cpp'), encoding='utf-8') as f:
+            self.assertIn('TEST_F(%s, %s)' % tuple(fuzz_script.TEST.split('.')), f.read())
+        with open(os.path.join(ROOT, 'engine', 'engine-sources.gypi'), encoding='utf-8') as f:
+            self.assertIn("'test/test_damaged_scripts.cpp'", f.read())
 
     def test_every_option_says_why_at_the_top(self):
         for word in ('asan-instrument-allocas=0', 'detect_stack_use_after_return=0',
