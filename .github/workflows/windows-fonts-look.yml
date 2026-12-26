@@ -1,6 +1,6 @@
 name: Windows fonts (temporary)
 
-# One test of the text layout with two versions of it. This file goes again
+# The test of the text layout by itself. This file goes again
 # before a pull request.
 on:
   push:
@@ -28,21 +28,14 @@ jobs:
         uses: actions/checkout@v7
         with:
           sparse-checkout: |
-            tools/ci/look/layout
+            tools/ci/look/own
           persist-credentials: false
 
       - name: Build and run
         shell: cmd
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
-          cd tools\ci\look\layout
-          cl /nologo /std:c++17 /EHsc /O2 /DUNICODE /D_UNICODE /DMINE /I stub-mine test.cpp testmain.cpp sort.cpp w32textlayout-mine.cpp /Femine.exe gdi32.lib usp10.lib advapi32.lib user32.lib || exit /b 1
-          cl /nologo /std:c++17 /EHsc /O2 /DUNICODE /D_UNICODE /I stub-theirs test.cpp testmain.cpp w32textlayout-theirs.cpp /Fetheirs.exe gdi32.lib usp10.lib advapi32.lib user32.lib || exit /b 1
-          echo ==== mine
-          mine.exe
-          echo ==== mine, clusters sorted
-          set SORTED=1
-          mine.exe
-          echo ==== theirs
-          theirs.exe
-          exit /b 0
+          cd tools\ci\look\own
+          cl /nologo /std:c++17 /EHsc /O2 /DUNICODE /D_UNICODE /D_WINDOWS_DESKTOP /I . own.cpp testmain.cpp sort.cpp w32textlayout.cpp /Feown.exe gdi32.lib usp10.lib advapi32.lib user32.lib || exit /b 1
+          own.exe
+          exit /b %ERRORLEVEL%
