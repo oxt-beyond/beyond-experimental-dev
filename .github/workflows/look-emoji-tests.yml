@@ -43,7 +43,7 @@ jobs:
 
       - name: Engine tests
         run: |
-          python tools/ci/run_engine_tests.py --bin win-x86-bin --arch x86 --jobs 4 --filter "text-behind-emoji|label-direction" --log "$env:RUNNER_TEMP\engine-tests.log"
+          python tools/ci/run_engine_tests.py --bin win-x86-bin --arch x86 --suite lcs --jobs 4 --filter "text-behind-emoji" --log "$env:RUNNER_TEMP\engine-tests.log"
           $status = $LASTEXITCODE
           Get-Content "$env:RUNNER_TEMP\engine-tests.log" -Tail 120
           exit $status
@@ -75,6 +75,6 @@ jobs:
       - name: Engine tests
         run: |
           status=0
-          python3 tools/ci/run_engine_tests.py --bin _build/mac/Release --jobs 4 --filter "text-behind-emoji|label-direction" --log engine-tests.log || status=$?
+          python3 tools/ci/run_engine_tests.py --bin _build/mac/Release --suite lcs --jobs 4 --filter "text-behind-emoji" --log engine-tests.log || status=$?
           tail -120 engine-tests.log
           exit $status

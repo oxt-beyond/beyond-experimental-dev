@@ -90,8 +90,6 @@ private function _HasYellow pPicture
 end _HasYellow
 
 on TestAnEmojiIsDrawn
-   TestSkipIfNot "ui"
-
    local tKind, tPicture
    _Make
    repeat for each item tKind in "graphic,button,field,group"
@@ -104,8 +102,6 @@ on TestAnEmojiIsDrawn
 end TestAnEmojiIsDrawn
 
 on TestTextBehindAnEmojiIsDrawn
-   TestSkipIfNot "ui"
-
    local tKind
    _Make
    repeat for each item tKind in "graphic,button,field,group"
@@ -115,8 +111,6 @@ on TestTextBehindAnEmojiIsDrawn
 end TestTextBehindAnEmojiIsDrawn
 
 on TestTextBehindAnEmojiIsMeasured
-   TestSkipIfNot "ui"
-
    local tKind, tNone, tWords, tAll
    _Make
    repeat for each item tKind in "button,field"
