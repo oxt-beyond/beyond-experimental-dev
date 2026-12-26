@@ -67,6 +67,7 @@ WORDS = 'Grüße, 10 €'.encode()
 DATA = {'words': WORDS,
         'latin': b'words',
         'html': b'<b>bold</b>',
+        'page': '<meta http-equiv="content-type" content="text/html; charset=utf-8"><i>Grüße</i>'.encode(),
         'long': b''.join(b'%07d ' % n for n in range(125000)),
         'picture': png(20, 20, (255, 0, 0)),
         'large': png(20, 20, (0, 0, 255), 1000000),
@@ -180,6 +181,12 @@ def no_side_effects(t):
                     'say tForm & ":" & the rawClipboardData[tForm]\nend repeat\nunlock the clipboard')
         same([e for e in other.asked() if e in effects], [], 'what is asked for')
     same(said, b'UTF8_STRING:' + WORDS + b''.join(b'\n%s:' % e.encode() for e in effects) + b'\nSTRING:words')
+
+
+@check('a part of a web page, as Firefox gives it')
+def web_page(t):
+    with t.offers('text/html=page', 'UTF8_STRING=words'):
+        same(t.do('say the clipboardData["html"]'), b'<p><i>Gr&uuml;&szlig;e</i></p>')
 
 
 @check('a form that is refused is empty')

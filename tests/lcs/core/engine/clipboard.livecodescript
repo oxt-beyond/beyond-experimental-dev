@@ -336,6 +336,28 @@ on TestClipboardSetToAnArray
    set the fullDragData to empty
 end TestClipboardSetToAnArray
 
+-- The browsers put a <meta> tag with their charset in front of what they copy. The
+-- text is no longer in that encoding when the engine has it. (It was decoded once
+-- more, so a text with "ü" in it lost that, unless there was one like "€" too.)
+on TestClipboardPageWithACharset
+   local tText, tMore
+   put "Gr" & numToCodepoint(252) & numToCodepoint(223) & "e" into tText
+   put ", 10" && numToCodepoint(8364) into tMore
+
+   lock the clipboard
+   repeat for each line tTag in "<meta charset='utf-8'>" & return & \
+         "<meta http-equiv=" & quote & "content-type" & quote && \
+         "content=" & quote & "text/html; charset=utf-8" & quote & ">"
+      set the fullClipboardData to empty
+      set the fullClipboardData["html"] to tTag & "<i>" & tText & "</i>"
+      TestAssertIs "accents after" && tTag, the clipboardData["html"], "<p><i>Gr&uuml;&szlig;e</i></p>"
+      set the fullClipboardData["html"] to tTag & "<i>" & tText & tMore & "</i>"
+      TestAssertIs "with a euro sign", the clipboardData["html"], "<p><i>Gr&uuml;&szlig;e, 10 &euro;</i></p>"
+   end repeat
+   set the fullClipboardData to empty
+   unlock the clipboard
+end TestClipboardPageWithACharset
+
 -- What is copied replaces what was there, and is all that other programs get. (The
 -- text that this program had copied before was still there for them.)
 on TestClipboardCopyReplaces

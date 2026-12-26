@@ -980,8 +980,10 @@ bool MCClipboard::CopyAsLiveCodeStyledText(MCDataRef& r_pickled_text) const
     MCAutoStringRef t_html;
     if (CopyAsHTML(&t_html))
     {
-		// Convert to LiveCode styled text
-		MCDataRef t_pickled_text = ConvertHTMLToStyledText(*t_html);
+		// Convert to LiveCode styled text. The browsers put a <meta> tag with their
+		// charset in front of what they copy. (In LiveCode a page with one was
+		// decoded twice, and so lost its accents.)
+		MCDataRef t_pickled_text = ConvertHTMLToStyledText(*t_html, true);
 		if (t_pickled_text != NULL)
 		{
 			r_pickled_text = t_pickled_text;
@@ -1386,10 +1388,10 @@ MCDataRef MCClipboard::ConvertRTFToStyledText(MCDataRef p_rtf_data)
     return t_pickled_text;
 }
 
-MCDataRef MCClipboard::ConvertHTMLToStyledText(MCStringRef p_html_string)
+MCDataRef MCClipboard::ConvertHTMLToStyledText(MCStringRef p_html_string, bool p_is_decoded)
 {
     // Turn the HTML into paragraphs
-    MCParagraph *t_paragraphs = MCtemplatefield->importhtmltext(p_html_string);
+    MCParagraph *t_paragraphs = MCtemplatefield->importhtmltext(p_html_string, p_is_decoded);
     if (t_paragraphs == NULL)
         return NULL;
     

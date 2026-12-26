@@ -256,7 +256,7 @@ private:
     static MCStringRef ConvertStyledTextToHTML(MCDataRef p_pickled_text);
     static MCArrayRef ConvertStyledTextToStyledTextArray(MCDataRef p_pickled_text);
     static MCDataRef ConvertRTFToStyledText(MCDataRef p_rtf_data);
-    static MCDataRef ConvertHTMLToStyledText(MCStringRef p_html_string);
+    static MCDataRef ConvertHTMLToStyledText(MCStringRef p_html_string, bool p_is_decoded = false);
     static MCDataRef ConvertStyledTextArrayToStyledText(MCArrayRef p_styles);
     static MCDataRef ConvertTextToStyledText(MCStringRef p_text);
     
