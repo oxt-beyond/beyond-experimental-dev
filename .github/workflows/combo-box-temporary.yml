@@ -1,0 +1,38 @@
+# For one run only: how a Mac draws a combo box (tools/ci/combo-temporary.m),
+# told in the run's annotations. Not to be merged.
+name: Combo box on a Mac (temporary)
+
+on:
+  push:
+    branches: [ claude/project-thread-thzvv6 ]
+    paths: [ .github/workflows/combo-box-temporary.yml ]
+
+permissions:
+  contents: read
+
+jobs:
+  combo:
+    name: Combo box on ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ macos-15, macos-26 ]
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/ci/combo-temporary.m
+          sparse-checkout-cone-mode: false
+      - name: Draw
+        run: |
+          clang -fobjc-arc -mmacosx-version-min=11.0 -framework AppKit -o native tools/ci/combo-temporary.m
+          # as the engine says it was built, with the SDK of macOS 11
+          vtool -set-build-version macos 11.0 11.0 -replace -output engine-like native
+          codesign -f -s - engine-like
+          ./engine-like > out.txt
+          while read -r kind name rest; do
+            if [ "$kind" = PNG ]; then echo "::notice title=$name::$rest"; else echo "::notice title=text::$name $rest"; fi
+          done < out.txt
