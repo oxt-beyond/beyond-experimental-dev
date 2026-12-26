@@ -60,7 +60,7 @@ while True:
     if 'crash' in lines:
         os._exit(9)
     said = os.path.join(folder, 'said%d' % n)
-    with open(said + '.new', 'w') as f:
+    with open(said + '.new', 'w', newline=chr(10)) as f:
         f.write(''.join(line[4:] + chr(10) for line in lines if line.startswith('say ')))
     os.rename(said + '.new', said)
     n += 1

@@ -35,7 +35,6 @@ without one (the build workflows give it).
 """
 
 import os
-import resource
 import subprocess
 import sys
 import tempfile
@@ -45,6 +44,8 @@ ENGINE = os.environ.get('OXT_SERVER_ENGINE', '')
 
 
 def processor_seconds():
+    # (Windows has no such module, and skips these tests)
+    import resource
     used = resource.getrusage(resource.RUSAGE_CHILDREN)
     return used.ru_utime + used.ru_stime
 
