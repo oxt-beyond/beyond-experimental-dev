@@ -129,7 +129,12 @@ static MCThemeStretch MCThemePlaceThumb(const MCThemeStretch& p_track, const MCW
 	if (t_thumb . length < p_shortest)
 	{
 		// It is longer than it should be, so it goes less far
-		t_thumb . start -= (int32_t)((p_shortest - t_thumb . length) * (p_values . thumbpos + p_values . thumbsize - p_values . startvalue) / t_range);
+		double t_gone;
+		if (p_values . endvalue > p_values . startvalue)
+			t_gone = p_values . thumbpos + p_values . thumbsize - p_values . startvalue;
+		else
+			t_gone = p_values . startvalue + p_values . thumbsize - p_values . thumbpos;
+		t_thumb . start -= (int32_t)((p_shortest - t_thumb . length) * t_gone / t_range);
 		t_thumb . start = MCMax(t_thumb . start, p_track . start);
 		t_thumb . length = p_shortest;
 	}
@@ -289,7 +294,7 @@ MCThemeScrollbarParts MCThemeWindowsScrollbarGetParts(const MCRectangle& p_rect,
 	t_range = p_values . endvalue - p_values . startvalue;
 	if (!p_off && t_range != 0)
 	{
-		t_thumb_length = (int32_t)ceil(t_track * p_values . thumbsize / t_range);
+		t_thumb_length = (int32_t)ceil(t_track * p_values . thumbsize / fabs(t_range));
 		if (t_thumb_length < p_shortest_thumb || !p_proportional)
 		{
 			t_thumb_length = p_shortest_thumb;

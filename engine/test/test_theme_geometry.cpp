@@ -95,9 +95,12 @@ TEST(theme_geometry, gtk_scrollbar)
 }
 
 TEST(theme_geometry, gtk_thumb_is_as_long_as_the_bar_is_thick)
+// From high to low it went as much too far as it is longer than what it stands for
 {
 	EXPECT_EQ("26,22,18,14", Text(MCThemeGtkScrollbarGetParts(kLying, false, kGtkScrollbar, Values(0, 100, 1, 0), true) . thumb));
 	EXPECT_EQ("175,22,18,14", Text(MCThemeGtkScrollbarGetParts(kLying, false, kGtkScrollbar, Values(0, 100, 1, 99), true) . thumb));
+	EXPECT_EQ("26,22,18,14", Text(MCThemeGtkScrollbarGetParts(kLying, false, kGtkScrollbar, Values(100, 0, 1, 100), true) . thumb));
+	EXPECT_EQ("175,22,18,14", Text(MCThemeGtkScrollbarGetParts(kLying, false, kGtkScrollbar, Values(100, 0, 1, 1), true) . thumb));
 }
 
 TEST(theme_geometry, gtk_thumb_that_has_nowhere_to_go)
@@ -148,6 +151,11 @@ TEST(theme_geometry, gtk_slider)
 	EXPECT_EQ("44,1,16,14", Text(MCThemeGtkSliderGetParts(t_rect, false, kGtkSlider, Values(0, 100, 0, 50)) . thumb));
 	EXPECT_EQ("87,1,16,14", Text(MCThemeGtkSliderGetParts(t_rect, false, kGtkSlider, Values(0, 100, 0, 100)) . thumb));
 
+	// From high to low it went past the end
+	EXPECT_EQ("1,1,16,14", Text(MCThemeGtkSliderGetParts(t_rect, false, kGtkSlider, Values(100, 0, 0, 100)) . thumb));
+	EXPECT_EQ("44,1,16,14", Text(MCThemeGtkSliderGetParts(t_rect, false, kGtkSlider, Values(100, 0, 0, 50)) . thumb));
+	EXPECT_EQ("87,1,16,14", Text(MCThemeGtkSliderGetParts(t_rect, false, kGtkSlider, Values(100, 0, 0, 0)) . thumb));
+
 	// That of one that stands went as far down as if it stood for one value: here past the
 	// end, by a tenth of the slider
 	EXPECT_EQ("1,87,14,16", Text(MCThemeGtkSliderGetParts(Turned(t_rect), true, kGtkSlider, Values(0, 10, 0, 10)) . thumb));
@@ -196,6 +204,12 @@ TEST(theme_geometry, windows_scrollbar)
 		Text(MCThemeWindowsScrollbarGetParts(t_rect, false, Values(0, 100, 25, 30), 8, false, true)));
 	EXPECT_EQ("10,20,17,17 27,20,124,17 151,20,42,17 193,20,0,17 193,20,17,17",
 		Text(MCThemeWindowsScrollbarGetParts(t_rect, false, Values(0, 100, 25, 75), 8, false, true)));
+
+	// From high to low it was as short as it can be
+	EXPECT_EQ("10,20,17,17 27,20,49,17 76,20,42,17 118,20,75,17 193,20,17,17",
+		Text(MCThemeWindowsScrollbarGetParts(t_rect, false, Values(100, 0, 25, 70), 8, false, true)));
+	EXPECT_EQ("10,20,17,17 27,20,124,17 151,20,42,17 193,20,0,17 193,20,17,17",
+		Text(MCThemeWindowsScrollbarGetParts(t_rect, false, Values(100, 0, 25, 25), 8, false, true)));
 }
 
 TEST(theme_geometry, windows_thumb_is_as_long_as_the_theme_says_at_least)
@@ -207,10 +221,7 @@ TEST(theme_geometry, windows_thumb_is_as_long_as_the_theme_says_at_least)
 	// All of them have that length where they are not to show how much there is
 	EXPECT_EQ("27,20,8,17", Text(MCThemeWindowsScrollbarGetParts(t_rect, false, Values(0, 100, 25, 0), 8, false, false) . thumb));
 	EXPECT_EQ("185,20,8,17", Text(MCThemeWindowsScrollbarGetParts(t_rect, false, Values(0, 100, 25, 75), 8, false, false) . thumb));
-
-	// (From high to low they always have)
-	EXPECT_EQ("27,20,8,17", Text(MCThemeWindowsScrollbarGetParts(t_rect, false, Values(100, 0, 25, 100), 8, false, true) . thumb));
-	EXPECT_EQ("185,20,8,17", Text(MCThemeWindowsScrollbarGetParts(t_rect, false, Values(100, 0, 25, 25), 8, false, true) . thumb));
+	EXPECT_EQ("185,20,8,17", Text(MCThemeWindowsScrollbarGetParts(t_rect, false, Values(100, 0, 25, 25), 8, false, false) . thumb));
 }
 
 TEST(theme_geometry, windows_scrollbar_without_a_thumb)
@@ -266,6 +277,7 @@ TEST(theme_geometry, scrollbar_that_the_engine_draws)
 	// It is no shorter than that, or fills all of the track
 	EXPECT_EQ("18,2,8,16", Text(MCThemeLookScrollbarGetThumb(t_rect, false, Values(0, 100, 1, 0), 8, true)));
 	EXPECT_EQ("174,2,8,16", Text(MCThemeLookScrollbarGetThumb(t_rect, false, Values(0, 100, 1, 99), 8, true)));
+	EXPECT_EQ("174,2,8,16", Text(MCThemeLookScrollbarGetThumb(t_rect, false, Values(100, 0, 1, 1), 8, true)));
 	EXPECT_EQ("18,2,164,16", Text(MCThemeLookScrollbarGetThumb(t_rect, false, Values(0, 25, 25, 0), 8, true)));
 
 	// All are as long
