@@ -1726,13 +1726,15 @@ Exec_stat MCStack::handle(Handler_type htype, MCNameRef message, MCParameter *pa
 	t_dynamic_after = false;
 	t_dynamic_card = false;
 	MCCardHandle t_static_card;
-	if (!MCdynamicpath || MCdynamiccard->getparent() == this)
+	// (A handler on the way can have deleted the card that was gone to. Then there is
+	// no dynamic path any more)
+	if (!MCdynamicpath || !MCdynamiccard.IsValid() || MCdynamiccard->getparent() == this)
 	{
 		// OXT-Beyond: a message on its way up from a card of this stack, or
 		//   sent to the stack itself, goes on to the card of this stack that
 		//   a handler went to (below). The card it came up from, if it came
 		//   from one, is the card the message has already been through.
-		if (MCdynamicpath && ishypertalkcompatible() &&
+		if (MCdynamicpath && MCdynamiccard.IsValid() && ishypertalkcompatible() &&
 			(passing_object == this ||
 			 (passing_object != nil && passing_object -> gettype() == CT_CARD)))
 		{
