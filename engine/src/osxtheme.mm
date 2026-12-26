@@ -37,8 +37,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "graphics_util.h"
 
-#define CGFloat float
-
 //-- tperry 18th October 2025
 // Import modern AppKit controls to replace deprecated HITheme
 #import <AppKit/NSAppearance.h>
