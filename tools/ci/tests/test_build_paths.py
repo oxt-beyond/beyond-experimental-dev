@@ -135,6 +135,12 @@ ONLY_NAMED = {
         'only named in the header of the baseline it writes',
     ('run_engine_tests.py', 'win_crashtrace.py'):
         'run on Windows only (family == "windows")',
+    # (a build runs the publisher only as --public-of, which reads
+    # public_repos.py alone: test_a_build_asks_the_publisher_only_for_a_name
+    # here, test_public_of_needs_none_of_the_nightly_s_scripts in
+    # test_publish_public.py)
+    ('publish_public.py', 'nightly.py'):
+        'imported only where a release is published, which no build does',
 }
 
 
@@ -215,6 +221,27 @@ class BuildPathsTest(unittest.TestCase):
             for name in sorted(used_ci_files(read(os.path.join(WORKFLOWS, wf)))):
                 hits = ignored(patterns, 'tools/ci/' + name)
                 self.assertFalse(hits, '%s uses tools/ci/%s but its paths-ignore has %s' % (wf, name, hits))
+
+    def test_a_build_asks_the_publisher_only_for_a_name(self):
+        # The Web Stack Player step of build-linux.yml (#819). Anything
+        # more would run nightly.py, which ONLY_NAMED leaves out
+        runs = []
+        for wf in BUILDS:
+            text = without_comments(without_paths_ignore(read(os.path.join(WORKFLOWS, wf))))
+            for args in re.findall(r'python3?\s+\S*publish_public\.py\b([^\n;|&)]*)', text):
+                runs.append(wf)
+                self.assertIn('--public-of', args.split(), '%s runs publish_public.py%s' % (wf, args))
+        self.assertIn('build-linux.yml', runs)
+
+    def test_every_exception_is_still_named(self):
+        # An exception for a name the file no longer has would let a
+        # later use of that file through it go unseen
+        names = ci_files()
+        for (name, other), why in ONLY_NAMED.items():
+            self.assertIn(name, names, 'ONLY_NAMED: tools/ci/%s is gone' % name)
+            self.assertIn(other, named(code_of(name), names),
+                          'ONLY_NAMED: tools/ci/%s no longer names %s' % (name, other))
+            self.assertTrue(why.strip(), (name, other))
 
     def test_every_build_generates_the_docs(self):
         # (which packaging needs, and which makes the docs scripts used

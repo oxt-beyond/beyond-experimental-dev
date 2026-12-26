@@ -119,7 +119,10 @@ on:
       # release, runtimes, tagging, checks by hand, the CI checks), and
       # what only the other platforms' builds use. A file that is not
       # listed builds; tools/ci/tests checks that no file a build workflow
-      # names is listed in its own list.
+      # names is listed in its own list. The publisher
+      # (tools/ci/publish_public.py) and its map of the repositories
+      # (public_repos.py) are not listed: the Web Stack Player step asks
+      # it for the public repository's name.
       - '*.md'
       - 'changelog/**'
       - '.github/ISSUE_TEMPLATE/**'
@@ -165,7 +168,6 @@ on:
       - '.github/workflows/nightly.yml'
       - 'tools/ci/nightly.py'
       - '.github/workflows/publish-public.yml'
-      - 'tools/ci/publish_public.py'
       - 'tools/ci/sync_beyond_main.py'
       - 'tools/ci/ide_screenshots_branch.py'
       - 'tools/ci/release_assets.py'
