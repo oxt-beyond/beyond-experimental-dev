@@ -1604,7 +1604,7 @@ class MCAdd : public MCStatement
 	MCExpression *source;
 	MCChunk *dest;
 	MCVarref *destvar;
-	// OXT-Beyond: the compile step's choice (parse; globals.h,
+	// OXT-Beyond: the compile step's choice (parse; variable.h,
 	// MCfastpaths): destvar is a whole local of the handler.
 	bool m_fast_dest;
 public:
@@ -1625,7 +1625,7 @@ class MCDivide : public MCStatement
 	MCExpression *source;
 	MCChunk *dest;
 	MCVarref *destvar;
-	// OXT-Beyond: the compile step's choice (parse; globals.h,
+	// OXT-Beyond: the compile step's choice (parse; variable.h,
 	// MCfastpaths): destvar is a whole local of the handler.
 	bool m_fast_dest;
 public:
@@ -1646,7 +1646,7 @@ class MCMultiply : public MCStatement
 	MCExpression *source;
 	MCChunk *dest;
 	MCVarref *destvar;
-	// OXT-Beyond: the compile step's choice (parse; globals.h,
+	// OXT-Beyond: the compile step's choice (parse; variable.h,
 	// MCfastpaths): destvar is a whole local of the handler.
 	bool m_fast_dest;
 public:
@@ -1667,7 +1667,7 @@ class MCSubtract : public MCStatement
 	MCExpression *source;
 	MCChunk *dest;
 	MCVarref *destvar;
-	// OXT-Beyond: the compile step's choice (parse; globals.h,
+	// OXT-Beyond: the compile step's choice (parse; variable.h,
 	// MCfastpaths): destvar is a whole local of the handler.
 	bool m_fast_dest;
 public:

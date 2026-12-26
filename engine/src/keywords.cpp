@@ -838,7 +838,7 @@ Parse_stat MCRepeat::parse(MCScriptPoint &sp)
 						(PE_REPEAT_BADWITHVAR, sp);
 						return PS_ERROR;
 					}
-					// OXT-Beyond: the compile step (globals.h, MCfastpaths): a
+					// OXT-Beyond: the compile step (variable.h, MCfastpaths): a
 					// counter that is a whole local of the handler is read and
 					// written directly while the loop runs
 					// (MCKeywordsExecRepeatWith).

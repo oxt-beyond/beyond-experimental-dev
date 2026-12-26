@@ -83,7 +83,7 @@ Parse_stat MCAdd::parse(MCScriptPoint &sp)
 	if (dest != NULL && dest -> isvarchunk())
 		destvar = dest -> getrootvarref();
 
-	// OXT-Beyond: the compile step (globals.h, MCfastpaths): a destination
+	// OXT-Beyond: the compile step (variable.h, MCfastpaths): a destination
 	// that is a whole local of the handler is read and given its result
 	// directly while it holds a number (exec_ctxt).
 	m_fast_dest = MCfastpaths && destvar != NULL && destvar -> islocal();
@@ -103,7 +103,7 @@ void MCAdd::exec_ctxt(MCExecContext &ctxt)
 		ctxt.LegacyThrow(EE_ADD_BADSOURCE);
         return;
     }
-    // OXT-Beyond: the compile step's fast path (m_fast_dest; globals.h,
+    // OXT-Beyond: the compile step's fast path (m_fast_dest; variable.h,
     // MCfastpaths). A number added to a whole local of the handler that holds
     // a number: the same function as below works out the sum, and the
     // same variable is given it and synchronized, as below, without the
@@ -237,7 +237,7 @@ Parse_stat MCDivide::parse(MCScriptPoint &sp)
 	if (dest != NULL && dest -> isvarchunk())
 		destvar = dest -> getrootvarref();
 
-	// OXT-Beyond: the compile step (globals.h, MCfastpaths): a destination
+	// OXT-Beyond: the compile step (variable.h, MCfastpaths): a destination
 	// that is a whole local of the handler is read and given its result
 	// directly while it holds a number (exec_ctxt).
 	m_fast_dest = MCfastpaths && destvar != NULL && destvar -> islocal();
@@ -388,7 +388,7 @@ Parse_stat MCMultiply::parse(MCScriptPoint &sp)
 	if (dest != NULL && dest -> isvarchunk())
 		destvar = dest -> getrootvarref();
 
-	// OXT-Beyond: the compile step (globals.h, MCfastpaths): a destination
+	// OXT-Beyond: the compile step (variable.h, MCfastpaths): a destination
 	// that is a whole local of the handler is read and given its result
 	// directly while it holds a number (exec_ctxt).
 	m_fast_dest = MCfastpaths && destvar != NULL && destvar -> islocal();
@@ -539,7 +539,7 @@ Parse_stat MCSubtract::parse(MCScriptPoint &sp)
 	if (dest != NULL && dest -> isvarchunk())
 		destvar = dest -> getrootvarref();
 
-	// OXT-Beyond: the compile step (globals.h, MCfastpaths): a destination
+	// OXT-Beyond: the compile step (variable.h, MCfastpaths): a destination
 	// that is a whole local of the handler is read and given its result
 	// directly while it holds a number (exec_ctxt).
 	m_fast_dest = MCfastpaths && destvar != NULL && destvar -> islocal();

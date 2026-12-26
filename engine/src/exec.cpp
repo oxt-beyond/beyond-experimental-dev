@@ -1188,7 +1188,7 @@ bool MCExecContext::EvalExprAsNonStrictBool(MCExpression *p_expr, Exec_errors p_
 {
     MCAssert(p_expr != nil);
 
-    // OXT-Beyond: the compile step's fast paths (globals.h, MCfastpaths).
+    // OXT-Beyond: the compile step's fast paths (variable.h, MCfastpaths).
     //   The code below asks for the expression as text, which is
     //   eval_ctxt and then MCExecTypeConvertAndReleaseAlways (eval_typed),
     //   and compares the text with "true". This does the same two steps,

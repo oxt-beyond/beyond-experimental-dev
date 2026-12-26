@@ -32,6 +32,17 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 // by MCVariable::synchronize below.
 extern uint2 MCnwatchedvars;
 
+// OXT-Beyond: whether the compile step gives common statements their fast
+// paths, which reach the result today's code gives by a shorter road, and
+// only while the guards they check as they run hold (cmdsm.cpp,
+// exec-keywords.cpp, keywords.cpp, variable.cpp). True unless the
+// environment variable OXT_FAST_PATHS is 0 when the engine starts, so that
+// any script can be run both ways and the results compared.
+extern bool MCfastpaths;
+
+// Turn the fast paths on or off, as the engine starts
+void MCFastPathsInitialize(void);
+
 #define kMCEncodedValueTypeUndefined 1
 #define kMCEncodedValueTypeEmpty 2
 #define kMCEncodedValueTypeString 3
@@ -336,7 +347,7 @@ public:
 	// Returns true if the var doesn't need synching.
 	bool isplain(void) { return !is_msg && !is_env; }
 
-	// OXT-Beyond: for the compile step's fast paths (globals.h,
+	// OXT-Beyond: for the compile step's fast paths (variable.h,
 	// MCfastpaths). If the variable holds a number, held as a double as
 	// the engine holds every number it computes, set r_value to it and
 	// return true; otherwise return false and leave r_value alone. It reads
@@ -584,7 +595,7 @@ public:
 	// and parsearray sets dimensions). Such a varref always means the
 	// variable handler -> getvar(index, False) returns, the one of the
 	// handler's current call, which the compile step's fast paths read and
-	// write directly (globals.h, MCfastpaths).
+	// write directly (variable.h, MCfastpaths).
 	bool islocal(void) const
 	{
 		return handler != nullptr && !isparam && dimensions == 0;

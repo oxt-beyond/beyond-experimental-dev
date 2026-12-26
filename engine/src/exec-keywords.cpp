@@ -791,7 +791,7 @@ void MCKeywordsExecRepeatWith(MCExecContext& ctxt, MCStatement *statements, MCEx
     while (!done)
     {
         // OXT-Beyond: the compile step's fast path for a counter that is a
-        // whole local of the handler (p_fast_counter; globals.h,
+        // whole local of the handler (p_fast_counter; variable.h,
         // MCfastpaths). While it holds a number it is read directly, which is
         // what TryToEvaluateExpressionAsDouble gets from it, through the same
         // variable, with no conversion and nothing that can fail. Its next

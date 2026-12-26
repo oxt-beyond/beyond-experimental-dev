@@ -161,7 +161,6 @@ MCPlatformSoundRecorderRef MCrecorder;
 MCSemaphore MCtrylock;
 MCSemaphore MCerrorlock;
 Boolean MClockerrors;
-bool MCfastpaths = true;
 Boolean MClockmessages;
 MCString MCtruemcstring;
 MCString MCfalsemcstring;
@@ -246,12 +245,7 @@ void X_clear_globals(void)
     MCtrylock = MCSemaphore("try");
     MCerrorlock = MCSemaphore("error");
 	MClockerrors = False;
-	// OXT-Beyond: the compile step's fast paths (globals.h), read once, as
-	// the engine starts, so that every script of a run is compiled alike.
-	{
-		const char *t_fast_paths = getenv("OXT_FAST_PATHS");
-		MCfastpaths = t_fast_paths == nullptr || strcmp(t_fast_paths, "0") != 0;
-	}
+	MCFastPathsInitialize();
 	MClockmessages = False;
 	MCThemeClear();
 

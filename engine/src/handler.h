@@ -95,7 +95,7 @@ public:
     Exec_stat exec(MCExecContext &, MCParameter *);
 	
     // OXT-Beyond: defined here, so that it costs no call: the fast paths of
-    // the compile step (globals.h, MCfastpaths) reach a local of the
+    // the compile step (variable.h, MCfastpaths) reach a local of the
     // handler's current call through it every time a statement runs.
     MCVariable *getvar(uint2 index, Boolean isparam)
     {

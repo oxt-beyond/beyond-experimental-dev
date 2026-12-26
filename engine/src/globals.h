@@ -97,13 +97,6 @@ extern MCSemaphore MCerrorlock;
 extern Boolean MClockerrors;
 extern Boolean MClockmessages;
 
-// OXT-Beyond: whether the compile step gives common statements their fast
-// paths, which reach the result today's code gives by a shorter road, and
-// only while the guards they check as they run hold (cmdsm.cpp,
-// exec-keywords.cpp, keywords.cpp, variable.cpp). True unless the
-// environment variable OXT_FAST_PATHS is 0 when the engine starts, so that
-// any script can be run both ways and the results compared.
-extern bool MCfastpaths;
 
 // Locales
 extern MCLocaleRef kMCBasicLocale;

@@ -44,6 +44,18 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
+bool MCfastpaths = true;
+
+// The environment is read once, as the engine starts, so that every script of
+// a run is compiled alike
+void MCFastPathsInitialize(void)
+{
+    const char *t_fast_paths = getenv("OXT_FAST_PATHS");
+    MCfastpaths = t_fast_paths == nullptr || strcmp(t_fast_paths, "0") != 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
 // The frame allocator keeps one free list per block size, for each thread.
 // Sizes are rounded up to a multiple of kMCFrameBlockGranularity; anything
 // over kMCFrameBlockMaxSize goes straight to the heap, as does a block freed
@@ -1421,7 +1433,7 @@ MCVariable *MCVarref::fetchwholevar(MCExecContext& ctxt)
 void MCVarref::eval_ctxt(MCExecContext &ctxt, MCExecValue &r_value)
 {
     // OXT-Beyond: the compile step's fast path for a whole local of the
-    // handler (globals.h, MCfastpaths). fetchwholevar would find the same
+    // handler (variable.h, MCfastpaths). fetchwholevar would find the same
     // variable through fetchvar (no keys, no parameter, no deferred or
     // script-local variable), and MCVariable::eval_ctxt copies its value
     // with nothing else to do for a whole variable, so the result is the

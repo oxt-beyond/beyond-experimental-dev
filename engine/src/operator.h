@@ -42,7 +42,7 @@ extern bool MCS_isnan(double p_value);
 // short program that a run takes in place of the expression's tree while
 // every value it meets is a number (the compiled tier, below). Off unless the
 // environment variable OXT_COMPILE is set, and not to 0, when the engine
-// starts, and never on without the fast paths (globals.h, MCfastpaths).
+// starts, and never on without the fast paths (variable.h, MCfastpaths).
 extern bool MCcompiledexpressions;
 
 // Turn the compiled tier on or off, as the engine starts

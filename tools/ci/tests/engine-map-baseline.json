@@ -17,7 +17,6 @@
   "MCerrorlockptr",
   "MCerrorptr",
   "MCexitall",
-  "MCfastpaths",
   "MCfocusedstackptr",
   "MCglobals",
   "MClockerrors",
