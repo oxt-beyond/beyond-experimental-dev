@@ -4322,13 +4322,16 @@ IO_stat MCObject::load(IO_handle stream, uint32_t version)
 	// MW-2013-11-19: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
 	if (flags & F_SCRIPT)
 	{
-		if ((stat = IO_read_stringref_new(_script, stream, version >= kMCStackFileFormatVersion_7_0)) != IO_NORMAL)
+		MCAutoStringRef t_script;
+		if ((stat = IO_read_stringref_new(&t_script, stream, version >= kMCStackFileFormatVersion_7_0)) != IO_NORMAL)
 			return checkloadstat(stat);
         
         // SN-2014-11-07: [[ Bug 13957 ]] It's possible to get a NULL script but having the
         //  F_SCRIPT flag. Unset the flag in case it's needed
-        if (_script == NULL)
+        if (*t_script == nil)
             flags &= ~F_SCRIPT;
+        else
+            setscript(*t_script);
 		getstack() -> securescript(this);
 	}
 
@@ -4550,8 +4553,8 @@ IO_stat MCObject::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_
 		t_extended = true;
 
 	// MW-2008-10-28: [[ ParentScripts ]] Make sure we mark this as extended if there
-	//   is a non-NULL parent_script
-	if (parent_script != NULL)
+	//   is a non-NULL parentScript
+	if (getparentscript() != NULL)
 		t_extended = true;
 
 	// MW-2009-08-24: [[ Bitmap Effects ]] If we are a control and we have bitmap effects
@@ -4588,7 +4591,7 @@ IO_stat MCObject::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_
 	if ((stat = IO_write_nameref_new(getname(), stream, p_version >= kMCStackFileFormatVersion_7_0)) != IO_NORMAL)
 		return stat;
 
-	if (!MCStringIsEmpty(_script))
+	if (!MCStringIsEmpty(_getscript()))
 		flags |= F_SCRIPT;
 	
 	uint32_t t_old_flags;
@@ -4606,7 +4609,7 @@ IO_stat MCObject::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_
 	//   long scripts, and put extended data after it.
 	if (p_version < kMCStackFileFormatVersion_7_0)
 	{
-		if ((flags & F_SCRIPT && MCStringGetLength(_script) >= MAXUINT2) || t_extended)
+		if ((flags & F_SCRIPT && MCStringGetLength(_getscript()) >= MAXUINT2) || t_extended)
 		{
 			addflags |= AF_LONG_SCRIPT;
 			flags &= ~F_SCRIPT;
@@ -4617,7 +4620,7 @@ IO_stat MCObject::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_
 	
 	if (p_version < kMCStackFileFormatVersion_7_0)
 	{
-		if (addflags & AF_LONG_SCRIPT && !MCStringIsEmpty(_script))
+		if (addflags & AF_LONG_SCRIPT && !MCStringIsEmpty(_getscript()))
 			flags |= F_SCRIPT;
 	}
 	
@@ -4641,7 +4644,7 @@ IO_stat MCObject::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_
 	if (flags & F_SCRIPT && !(addflags & AF_LONG_SCRIPT))
 	{
         getstack() -> unsecurescript(this);
-        stat = IO_write_stringref_new(_script, stream, p_version >= kMCStackFileFormatVersion_7_0);
+        stat = IO_write_stringref_new(_getscript(), stream, p_version >= kMCStackFileFormatVersion_7_0);
 		getstack() -> securescript(this);
 		if (stat != IO_NORMAL)
 			return stat;
@@ -4771,7 +4774,7 @@ IO_stat MCObject::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_
 				MCObjectOutputStream *t_stream = nil;
 				/* UNCHECKED */ MCStackSecurityCreateObjectOutputStream(stream, t_stream);
 				getstack() -> unsecurescript(this);
-				stat = t_stream -> WriteStringRefNew(_script, false);
+				stat = t_stream -> WriteStringRefNew(_getscript(), false);
 				getstack() -> securescript(this);
 				if (stat == IO_NORMAL)
 					stat = extendedsave(*t_stream, p_part, p_version);
@@ -4800,7 +4803,7 @@ IO_stat MCObject::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_
 		{
 			// MW-2013-11-19: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
 			getstack() -> unsecurescript(this);
-			stat = IO_write_stringref_new(_script, stream, p_version >= kMCStackFileFormatVersion_7_0, 4);
+			stat = IO_write_stringref_new(_getscript(), stream, p_version >= kMCStackFileFormatVersion_7_0, 4);
 			getstack() -> securescript(this);
 			if (stat != IO_NORMAL)
 				return stat;
@@ -4925,7 +4928,7 @@ IO_stat MCObject::extendedsave(MCObjectOutputStream& p_stream, uint4 p_part, uin
 		t_size += t_prop_size + 4;
 	}
 
-	if (parent_script != NULL)
+	if (getparentscript() != NULL)
 	{
 		t_flags |= OBJECT_EXTRA_PARENTSCRIPT;
 		
@@ -4944,7 +4947,7 @@ IO_stat MCObject::extendedsave(MCObjectOutputStream& p_stream, uint4 p_part, uin
         // here from the char count of the string.
         // SN-2014-10-27: [[ Bug 13554 ]] String length calculation refactored
         t_size += 1 + 1 + 4
-                + p_stream . MeasureStringRefNew(MCNameGetString(parent_script -> GetParent() -> GetObjectStack()), p_version >= kMCStackFileFormatVersion_7_0)
+                + p_stream . MeasureStringRefNew(MCNameGetString(getparentscript() -> GetObjectStack()), p_version >= kMCStackFileFormatVersion_7_0)
                 + p_stream . MeasureStringRefNew(kMCEmptyString, p_version >= kMCStackFileFormatVersion_7_0);
 	}
 
@@ -5017,10 +5020,10 @@ IO_stat MCObject::extendedsave(MCObjectOutputStream& p_stream, uint4 p_part, uin
 		if (t_stat == IO_NORMAL)
 			t_stat = p_stream . WriteU8(128 + 0);
 		if (t_stat == IO_NORMAL)
-			t_stat = p_stream . WriteU32(parent_script -> GetParent() -> GetObjectId());
+			t_stat = p_stream . WriteU32(getparentscript() -> GetObjectId());
 		// MW-2013-12-05: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
 		if (t_stat == IO_NORMAL)
-			t_stat = p_stream . WriteNameRefNew(parent_script -> GetParent() -> GetObjectStack(), p_version >= kMCStackFileFormatVersion_7_0);
+			t_stat = p_stream . WriteNameRefNew(getparentscript() -> GetObjectStack(), p_version >= kMCStackFileFormatVersion_7_0);
 		// MW-2013-12-05: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
 		if (t_stat == IO_NORMAL)
 			t_stat = p_stream . WriteStringRefNew(kMCEmptyString, p_version >= kMCStackFileFormatVersion_7_0); // was mainstack reference
