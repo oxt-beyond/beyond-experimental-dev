@@ -33,7 +33,6 @@ import contextlib
 import io
 import os
 import re
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -44,6 +43,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 
 import print_images  # noqa: E402
 import test_everyday_tasks as everyday  # noqa: E402
+import test_ui_tour_more as desktop  # noqa: E402
 import ui_tour  # noqa: E402
 import ui_tour_more as more  # noqa: E402
 import ui_tour_more_web as web  # noqa: E402
@@ -549,18 +549,13 @@ class InCI(unittest.TestCase):
         cls.steps = {x.get('name'): x for x in cls.job['steps']}
 
     def test_what_runs_for_it_and_what_does_not(self):
-        # GitHub's expressions, as Python's
         def value(text, runner, pictures='all'):
-            text = re.sub(r'^\${{ *| *}}$', '', text)
-            for theirs, ours in (('matrix.runner', repr(runner)), ('inputs.pictures', repr(pictures)), ('&&', 'and'),
-                                 ('||', 'or'), ('always()', 'True'), ('runner.os', "'Linux'")):
-                text = text.replace(theirs, ours)
-            return eval(text, {'startsWith': str.startswith, 'endsWith': str.endswith})
+            return desktop.value(text, matrix_runner=runner, inputs_pictures=pictures, runner_os='Linux')
         for runner, machine, platform in (('web', 'ubuntu-24.04', 'web'), ('ubuntu-24.04', 'ubuntu-24.04', 'linux-x86_64'),
                                           ('macos-26', 'macos-26', 'mac-universal')):
             self.assertEqual(value(self.job['runs-on'], runner), machine)
             self.assertEqual(value(self.job['env']['PLATFORM'], runner), platform)
-        runs = {pictures: [name for name, x in self.steps.items() if value(x.get('if', 'True'), 'web', pictures)]
+        runs = {pictures: [name for name, x in self.steps.items() if value(x.get('if', 'always()'), 'web', pictures)]
                 for pictures in ('tour', 'added', 'all')}
         self.assertEqual(runs['all'], ['Check out', 'Download the web IDE', 'Install Playwright and Chromium',
                                        'The added IDE screenshots in the web IDE', 'Review page', 'Upload the screenshots',
@@ -568,7 +563,7 @@ class InCI(unittest.TestCase):
         self.assertEqual(runs['tour'], runs['all'])
         self.assertEqual(runs['added'], runs['all'])
         # and nothing of it for a machine
-        self.assertEqual([x for x in runs['all'] if not value(self.steps[x].get('if', 'True'), 'windows-2022')],
+        self.assertEqual([x for x in runs['all'] if not value(self.steps[x].get('if', 'always()'), 'windows-2022')],
                          ['Download the web IDE', 'Install Playwright and Chromium',
                           'The added IDE screenshots in the web IDE'])
         with_tour = self.steps['The added IDE screenshots in the web IDE']['env']['WITH_TOUR']
@@ -600,7 +595,8 @@ class InCI(unittest.TestCase):
     @unittest.skipIf(sys.platform == 'win32', 'the step runs in bash')
     def test_which_web_ide_it_finds(self):
         """The step, with a gh that has a release v1 with a web IDE, a
-        nightly without one, and two runs of main."""
+        nightly without one, and two runs of main; and a run that is
+        named."""
         made = '''#!/bin/bash
 echo "gh $*" >> "$GH_SAID"
 case "$*" in
@@ -616,21 +612,16 @@ case "$*" in
     cd "$RUNNER_TEMP/dist" && echo zip > OXT-Beyond-2-web-ide.zip && sha256sum *.zip > SHA256SUMS ;;
 esac
 '''
-        run = self.steps['Download the web IDE']['run']
         for tag, fetched in (('', None), ('v1', None), ('nightly-9', '102 --repo oxt-beyond/beyond-experimental-dev'),
-                             ('nightly-8', '11 --repo SethMorrowSoftware/beyond-experimental'), ('nightly-7', '')):
+                             ('nightly-8', '11 --repo SethMorrowSoftware/beyond-experimental'), ('nightly-7', ''),
+                             ('51909163704', '51909163704 --repo builds/one')):
             with self.subTest(tag), tempfile.TemporaryDirectory() as folder:
-                with open(os.path.join(folder, 'gh'), 'w', newline='\n') as f:
-                    f.write(made)
-                os.chmod(os.path.join(folder, 'gh'), 0o755)
-                env = dict(os.environ, PATH=folder + os.pathsep + os.environ['PATH'], RUNNER_TEMP=folder, TAG=tag,
-                           REPO='SethMorrowSoftware/beyond-experimental', GITHUB_ENV=os.path.join(folder, 'env'),
-                           GH_SAID=os.path.join(folder, 'said'))
-                proc = subprocess.run(['bash', '--noprofile', '--norc', '-eo', 'pipefail', '-c', run], cwd=ROOT, env=env,
-                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
-                self.assertEqual(proc.returncode != 0, fetched == '', proc.stdout)
-                said = web.read(env['GH_SAID'])
-                told = web.read(env['GITHUB_ENV'])
+                status, printed = desktop.run_step(
+                    self.steps['Download the web IDE'], folder, {'gh': made}, TAG=tag, GITHUB_REPOSITORY='builds/one',
+                    REPO='SethMorrowSoftware/beyond-experimental', GH_SAID=os.path.join(folder, 'said'))
+                self.assertEqual(status != 0, fetched == '', printed)
+                said = web.read(os.path.join(folder, 'said'))
+                told = web.read(os.path.join(folder, 'env'))
                 self.assertIn('RELEASE_TAG=%s\n' % (tag or 'v1'), told)
                 if fetched == '':
                     # (no such build: the step fails, and says nothing of a file)

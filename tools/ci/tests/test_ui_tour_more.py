@@ -69,6 +69,39 @@ def read(path):
         return f.read()
 
 
+class Object(dict):
+    """One of GitHub's objects: what it does not have is null."""
+
+    def __missing__(self, name):
+        return None
+
+
+def value(expression, **known):
+    """What an expression of a workflow is, by Python's rules, which are
+    GitHub's for those of ui-tour.yml. known: matrix_runner for
+    matrix.runner, and so on."""
+    text = re.sub(r'^\${{ *| *}}$', '', expression).replace('&&', 'and').replace('||', 'or')
+    text = re.sub(r'\b(matrix|inputs|runner)\.(\w+)', r'\1_\2', text)
+    return eval(text, dict(known, startsWith=str.startswith, endsWith=str.endswith, contains=str.__contains__,
+                           fromJSON=lambda x: json.loads(x, object_hook=Object), always=lambda: True))
+
+
+def run_step(step, folder, programs, cwd=ROOT, **env):
+    """A step of a workflow, in bash as GitHub starts it, with programs
+    ({name: its script}) in front of the system's: (its exit status, what
+    it printed)."""
+    for name, script in programs.items():
+        path = os.path.join(folder, name)
+        with open(path, 'w', newline='\n') as f:
+            f.write(script)
+        os.chmod(path, 0o755)
+    ran = subprocess.run(['bash', '--noprofile', '--norc', '-eo', 'pipefail', '-c', step['run']], cwd=cwd,
+                         env=dict(os.environ, PATH=folder + os.pathsep + os.environ['PATH'], RUNNER_TEMP=folder,
+                                  GITHUB_ENV=os.path.join(folder, 'env'), **env),
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
+    return ran.returncode, ran.stdout.decode()
+
+
 def bmp_file(picture, bits, down=False, order=None, masks=None):
     """A BMP file of a picture, its rows from the top down or from the
     bottom up as most are; order: masks for the places of red, green and
@@ -1512,45 +1545,86 @@ class InCI(unittest.TestCase):
     def test_one_machine_can_be_asked_for(self):
         asked = self.workflow[True]['workflow_dispatch']['inputs']['runner']
         self.assertEqual((asked['type'], asked['default']), ('choice', 'all'))
-        # (the web IDE is not one of "all": test_ui_tour_more_web.py)
-        self.assertEqual(asked['options'], ['all'] + self.machines() + ['web'])
+        # (two are not among "all": the web IDE, test_ui_tour_more_web.py,
+        # and the second download for Linux, which older releases do not have)
+        gtk3 = [x for x in asked['options'] if x.endswith('-gtk3')]
+        self.assertEqual(gtk3, [x + '-gtk3' for x in self.machines() if x.startswith('ubuntu')])
+        self.assertEqual([x for x in asked['options'] if x not in gtk3], ['all'] + self.machines() + ['web'])
         # (a pull request asks for none: all of them)
         self.assertIn("(inputs.runner || 'all') == 'all' && '[", self.job['strategy']['matrix']['runner'])
         # and one started beside another's does not end it
         self.assertIn("inputs.runner || 'all'", self.workflow['concurrency']['group'])
 
+    def test_each_choice_has_its_machine(self):
+        for asked in self.machines():
+            self.assertEqual(value(self.job['runs-on'], matrix_runner=asked), asked)
+        self.assertEqual(value(self.job['runs-on'], matrix_runner='ubuntu-24.04-gtk3'), 'ubuntu-24.04')
+        self.assertEqual(value(self.job['runs-on'], matrix_runner='ubuntu-24.04-arm-gtk3'), 'ubuntu-24.04-arm')
+
     @unittest.skipIf(sys.platform == 'win32', 'the step runs in bash')
     def test_each_machine_has_the_package_of_its_system(self):
-        # GitHub's expression, as Python's
-        platform = self.job['env']['PLATFORM'].strip('${} ').replace('&&', 'and').replace('||', 'or')
-        platform = platform.replace('matrix.runner ==', 'runner ==')
-        for call, method in (('startsWith', 'startswith'), ('endsWith', 'endswith')):
-            platform = re.sub(call + r"\(matrix\.runner, ('[^']*')\)", r'runner.%s(\1)' % method, platform)
-        choose = re.search(r'case .*?esac\n', self.steps['Download the release']['run'], re.S).group(0)
-        found = {}
-        for runner in self.machines():
-            name = eval(platform, {'runner': runner})
-            found[runner] = subprocess.run(['bash', '-c', choose + 'echo "$ASSET"'], env={'PLATFORM': name},
-                                           stdout=subprocess.PIPE, timeout=20).stdout.decode().strip()
-        self.assertEqual(found, {
-            'windows-2022': 'win-x86_64-portable.zip', 'ubuntu-24.04': 'linux-x86_64.tar.xz',
-            'ubuntu-24.04-arm': 'linux-arm64.tar.xz', 'macos-15': 'mac-universal.zip',
-            'macos-15-intel': 'mac-universal.zip', 'macos-26': 'mac-universal.zip'})
+        """Of the newest release, of one that is named, and of a build: the
+        step, with a gh that has all of them."""
+        made = '''#!/bin/bash
+echo "gh $*" >> "$RUNNER_TEMP/said"
+[ "$1 $2" = 'release list' ] && { printf 'nightly-9\\nv2\\nv1\\n'; exit; }
+kind="$1 $2" what=$3
+while [ $# -gt 0 ]; do
+  case $1 in --dir) dir=$2 ;; --pattern) pattern=$2 ;; --name) name=$2 ;; esac
+  shift
+done
+cd "$dir" || exit 1
+while read -r kept file; do
+  file=OXT-Beyond-$what-$file
+  case $kind in
+    'release download') [[ $file == $pattern ]] && : > "$file" ;;
+    'run download') [ "$kept" = "$name" ] && : > "$file" ;;
+  esac
+done <<'FILES'
+OXT-Beyond-win-x86_64 win-x86_64.exe
+OXT-Beyond-win-x86_64 win-x86_64-portable.zip
+OXT-Beyond-win-x86_64 win-x86_64-core-portable.zip
+OXT-Beyond-mac-universal mac-universal.dmg
+OXT-Beyond-mac-universal mac-universal.zip
+OXT-Beyond-linux-x86_64 linux-x86_64.tar.xz
+OXT-Beyond-linux-x86_64 linux-x86_64-core.tar.xz
+OXT-Beyond-linux-x86_64-gtk3 linux-x86_64-gtk3.tar.xz
+OXT-Beyond-linux-x86_64-gtk3 linux-x86_64-gtk3-core.tar.xz
+OXT-Beyond-linux-arm64 linux-arm64.tar.xz
+OXT-Beyond-linux-arm64-gtk3 linux-arm64-gtk3.tar.xz
+FILES
+exit 0
+'''
+        step = self.steps['Download the release']
+        for runner, asset in {
+                'windows-2022': 'win-x86_64-portable.zip', 'ubuntu-24.04': 'linux-x86_64.tar.xz',
+                'ubuntu-24.04-gtk3': 'linux-x86_64-gtk3.tar.xz', 'ubuntu-24.04-arm': 'linux-arm64.tar.xz',
+                'ubuntu-24.04-arm-gtk3': 'linux-arm64-gtk3.tar.xz', 'macos-15': 'mac-universal.zip',
+                'macos-15-intel': 'mac-universal.zip', 'macos-26': 'mac-universal.zip'}.items():
+            for tag, what, title in (('', 'v2', 'v2'), ('v1', 'v1', 'v1'), ('51901019642', '51901019642', 'run 51901019642')):
+                with self.subTest(runner=runner, tag=tag), tempfile.TemporaryDirectory() as folder:
+                    status, printed = run_step(
+                        step, folder, {'gh': made}, TAG=tag, REPO='public/one', GITHUB_REPOSITORY='builds/one',
+                        PLATFORM=value(self.job['env']['PLATFORM'], matrix_runner=runner),
+                        GTK3=value(step['env']['GTK3'], matrix_runner=runner))
+                    self.assertEqual(status, 0, printed)
+                    self.assertEqual(read(os.path.join(folder, 'env')).splitlines(), [
+                        'RELEASE_TAG=%s' % title,
+                        'PACKAGE=%s' % os.path.join(folder, 'dist', 'OXT-Beyond-%s-%s' % (what, asset))])
+                    asked = read(os.path.join(folder, 'said')).splitlines()[-1]
+                    self.assertIn(' download %s --repo %s ' % (what, 'builds/one' if title[:3] == 'run' else 'public/one'), asked)
 
     def test_what_each_choice_runs(self):
-        # GitHub's expressions, as Python's: a pull request chooses nothing
-        def value(text, pictures):
-            text = re.sub(r'^\${{ *| *}}$', '', text).replace('always()', 'True').replace('matrix.runner', "'macos-15'")
-            return eval(text.replace('inputs.pictures', repr(pictures)).replace('&&', 'and').replace('||', 'or'))
-
+        # (a pull request chooses nothing)
         theirs = 'IDE screenshots, light', 'IDE screenshots, dark', 'Everyday IDE tasks'
         added = self.steps['The added IDE screenshots']
         for pictures, own, more_too, with_tour in (('', True, False, ''), ('tour', True, False, ''),
                                                    ('added', False, True, ''), ('all', False, True, '--with-tour')):
             with self.subTest(pictures):
-                self.assertEqual([value(self.steps[x]['if'], pictures) for x in theirs], [own] * 3)
-                self.assertEqual(value(added['if'], pictures), more_too)
-                self.assertEqual(value(added['env']['WITH_TOUR'], pictures), with_tour)
+                asked = {'inputs_pictures': pictures, 'matrix_runner': 'macos-15'}
+                self.assertEqual([value(self.steps[x]['if'], **asked) for x in theirs], [own] * 3)
+                self.assertEqual(value(added['if'], **asked), more_too)
+                self.assertEqual(value(added['env']['WITH_TOUR'], **asked), with_tour)
         self.assertIn(' --platform "$PLATFORM" $WITH_TOUR ', added['run'])
 
     def test_light_and_dark_where_the_page_looks_for_them(self):
@@ -1588,6 +1662,34 @@ class InCI(unittest.TestCase):
         packages = re.search(r'pkgs=\(([^)]*)\)', install).group(1).split()
         for package in ('xvfb', 'xdotool', 'imagemagick'):
             self.assertIn(package, packages)
+
+    @unittest.skipUnless(sys.platform.startswith('linux'), 'the step is for Linux')
+    def test_linux_has_the_libraries_of_the_packages_own_list(self):
+        """GTK 3's for the download that is made with it; and those of the
+        repository's list for a release that is older than the list."""
+        step = self.steps['Install Xvfb, the GTK themes and the runtime libraries']
+        programs = {'tools/ci/apt-install.sh': 'echo "$*" >> "$RUNNER_TEMP/installed"\n',
+                    'apt-cache': '#!/bin/bash\n[ "${@: -1}" = libgtk-3-0t64 ]\n'}
+        for has_list, expected in ((True, 'libx11-6 libgtk-3-0t64'), (False, 'libone')):
+            with self.subTest(has_list), tempfile.TemporaryDirectory() as folder:
+                package = os.path.join(folder, 'package')
+                for path, text in ((os.path.join(package, 'OXT-Beyond-1', 'OXT-Beyond'), 'an engine\n'),
+                                   (os.path.join(package, 'OXT-Beyond-1', 'linux', 'libraries.txt'),
+                                    '# soname use deb rpm\nlibX11.so.6 gui libx11-6 libX11\nlibgdk-3.so.0 gui libgtk-3-0 gtk3\n'
+                                    'libgtk-3.so.0 gui libgtk-3-0 gtk3\n') if has_list else (None, None),
+                                   (os.path.join(folder, 'Installer', 'linux', 'libraries.txt'), 'libone.so.1 core libone one\n')):
+                    if path:
+                        os.makedirs(os.path.dirname(path), exist_ok=True)
+                        with open(path, 'w') as f:
+                            f.write(text)
+                subprocess.run(['tar', '-cJf', 'one.tar.xz', '-C', 'package', 'OXT-Beyond-1'], cwd=folder, check=True, timeout=60)
+                os.makedirs(os.path.join(folder, 'tools', 'ci'))
+                status, printed = run_step(step, folder, programs, cwd=folder, GITHUB_WORKSPACE=folder,
+                                           PACKAGE=os.path.join(folder, 'one.tar.xz'))
+                self.assertEqual(status, 0, printed)
+                first, second = read(os.path.join(folder, 'installed')).splitlines()
+                self.assertEqual(first, '--update')
+                self.assertTrue(second.startswith('xvfb ') and second.endswith(' imagemagick ' + expected), second)
 
     def test_no_build_starts_for_them(self):
         for name in ('build-linux.yml', 'build-windows.yml', 'build-macos.yml'):

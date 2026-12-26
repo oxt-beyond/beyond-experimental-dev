@@ -2587,6 +2587,10 @@ too. With `--scale 150` (Windows; 125 and 200 too, and on Linux 200) the
 system shows everything that much larger, as it does on many laptops, and
 the pictures have the screen's own pixels: a blurred icon or a line of
 uneven width shows there that no build machine's ordinary screen has.
+In place of a release's tag, `ui-tour.yml` also takes the number of a
+build's run, of main or of a pull request, and then photographs the
+package that the run has kept. A "runner" with `-gtk3` at its end takes
+the Linux package that is made with GTK 3.
 
 ```sh
 sudo apt-get install xvfb xdotool imagemagick gnome-themes-extra gtk2-engines-pixbuf

@@ -31,13 +31,18 @@
 # log then also says which words of the windows do not fit, lie over others
 # or can hardly be read. With "scale" these are of a screen on which
 # everything is larger, as it is on many laptops: Windows at 125, 150 or
-# 200 percent, Linux at 200. With "runner" at "web" they are of the web
-# IDE, in Chromium (tools/ci/ui_tour_more_web.py): the release's, or of a
-# nightly or another commit of main the one that main's Web IDE run has
-# kept, for as long as GitHub keeps it. It also runs on a pull request that
-# changes the tour itself, where what the release gets wrong (perhaps what
-# the pull request fixes) shows as a warning instead of failing: the pull
-# request's own builds run the tour on their IDE.
+# 200 percent, Linux at 200. "runner" has the machines, and three more: with
+# "-gtk3" at its end a Linux machine takes the second download for Linux,
+# the one with GTK 3, and "web" is the web IDE, in Chromium
+# (tools/ci/ui_tour_more_web.py): the release's, or of a nightly or another
+# commit of main the one that main's Web IDE run has kept, for as long as
+# GitHub keeps it. In place of a release "tag" can also be the number of a
+# build's run, of main or of a pull request: then it is the package that the
+# run has kept (Build (Windows), (macOS) and (Linux), GTK 3 build (Linux),
+# Web IDE screenshots). It also runs on a pull request that changes the tour
+# itself, where what the release gets wrong (perhaps what the pull request
+# fixes) shows as a warning instead of failing: the pull request's own
+# builds run the tour on their IDE.
 name: IDE screenshots (release)
 
 on:
@@ -52,13 +57,13 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: The release to look at (for example v0.2.4-rc.1); empty for the latest one. For the web IDE also a commit of main, or main
+        description: The release to look at (for example v0.2.4-rc.1); empty for the latest one. Also the number of a build's run, for the package it made, and for the web IDE a commit of main, or main
         type: string
         default: ''
       runner:
-        description: "The machine to run on (all: every one); web: the web IDE in a browser, with \"added\" or \"all\""
+        description: "The machine to run on (all: every one, with the first download for Linux); gtk3: the second download, with GTK 3; web: the web IDE in a browser, with \"added\" or \"all\""
         type: choice
-        options: [all, windows-2022, ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, macos-26, web]
+        options: [all, windows-2022, ubuntu-24.04, ubuntu-24.04-gtk3, ubuntu-24.04-arm, ubuntu-24.04-arm-gtk3, macos-15, macos-15-intel, macos-26, web]
         default: all
       pictures:
         description: "tour: as the builds take, with the everyday tasks; added: the menus, small dialogs and panes that no build photographs; all: the tour's windows and the added ones"
@@ -77,7 +82,7 @@ on:
 
 permissions:
   contents: read
-  # (the web IDE of a build of main is a file of that run's)
+  # (what a build made is a file of its run's)
   actions: read
 
 concurrency:
@@ -93,7 +98,7 @@ jobs:
       fail-fast: false
       matrix:
         runner: ${{ fromJSON((inputs.runner || 'all') == 'all' && '["windows-2022", "ubuntu-24.04", "ubuntu-24.04-arm", "macos-15", "macos-15-intel", "macos-26"]' || format('["{0}"]', inputs.runner)) }}
-    runs-on: ${{ matrix.runner == 'web' && 'ubuntu-24.04' || matrix.runner }}
+    runs-on: ${{ fromJSON('{"web":"ubuntu-24.04","ubuntu-24.04-gtk3":"ubuntu-24.04","ubuntu-24.04-arm-gtk3":"ubuntu-24.04-arm"}')[matrix.runner] || matrix.runner }}
     # (the tour and the everyday tasks take an hour at most; all the
     # pictures of an Intel Mac, light and dark, one and a half)
     timeout-minutes: 120
@@ -101,32 +106,41 @@ jobs:
       run:
         shell: bash
     env:
-      PLATFORM: ${{ matrix.runner == 'web' && 'web' || startsWith(matrix.runner, 'windows') && 'win-x86_64' || startsWith(matrix.runner, 'macos') && 'mac-universal' || endsWith(matrix.runner, '-arm') && 'linux-arm64' || 'linux-x86_64' }}
+      PLATFORM: ${{ matrix.runner == 'web' && 'web' || startsWith(matrix.runner, 'windows') && 'win-x86_64' || startsWith(matrix.runner, 'macos') && 'mac-universal' || contains(matrix.runner, '-arm') && 'linux-arm64' || 'linux-x86_64' }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
+      # (a build keeps the packages of a platform together, under a name that
+      # has the platform's in it, and "-gtk3" as theirs do)
       - name: Download the release
         if: matrix.runner != 'web'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: SethMorrowSoftware/beyond-experimental
           TAG: ${{ inputs.tag }}
+          GTK3: ${{ endsWith(matrix.runner, '-gtk3') && '-gtk3' || '' }}
         run: |
           case $PLATFORM in
             win-*) ASSET=$PLATFORM-portable.zip ;;
             mac-*) ASSET=$PLATFORM.zip ;;
-            *) ASSET=$PLATFORM.tar.xz ;;
+            *) ASSET=$PLATFORM$GTK3.tar.xz ;;
           esac
           if [ -z "$TAG" ]; then
             TAG=$(gh release list --repo "$REPO" --limit 30 --json tagName --jq '.[].tagName' | grep -E '^v[0-9]' | head -n 1)
           fi
-          echo "Release: $TAG"
-          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/dist"
-          gh release download "$TAG" --repo "$REPO" --pattern "*-$ASSET" --dir "$RUNNER_TEMP/dist"
+          if [[ $TAG =~ ^[0-9]{11,20}$ ]]; then
+            echo "The build of run $TAG"
+            echo "RELEASE_TAG=run $TAG" >> "$GITHUB_ENV"
+            gh run download "$TAG" --repo "$GITHUB_REPOSITORY" --name "OXT-Beyond-$PLATFORM$GTK3" --dir "$RUNNER_TEMP/dist"
+          else
+            echo "Release: $TAG"
+            echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+            gh release download "$TAG" --repo "$REPO" --pattern "*-$ASSET" --dir "$RUNNER_TEMP/dist"
+          fi
           ls -l "$RUNNER_TEMP/dist"
           cd "$RUNNER_TEMP/dist"
           echo "PACKAGE=$(pwd -W 2>/dev/null || pwd)/$(ls *-"$ASSET")" >> "$GITHUB_ENV"
@@ -135,7 +149,8 @@ jobs:
       # commit, it is what the newest Web IDE run of main kept that was of
       # the commit or of one before it (web-ide.yml runs for each commit that
       # changes what the web IDE is made of), in the repository that builds
-      # main or, for older ones, the public one
+      # main or, for older ones, the public one. (The number of a run has
+      # eleven digits: a commit's first few could be digits only as well)
       - name: Download the web IDE
         if: matrix.runner == 'web'
         env:
@@ -149,7 +164,9 @@ jobs:
           fi
           echo "Release: $TAG"
           echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
-          if ! gh release download "$TAG" --repo "$REPO" --pattern '*-web-ide.zip' --dir "$RUNNER_TEMP/dist"; then
+          if [[ $TAG =~ ^[0-9]{11,20}$ ]]; then
+            gh run download "$TAG" --repo "$GITHUB_REPOSITORY" --name OXT-Beyond-web-ide --dir "$RUNNER_TEMP/dist"
+          elif ! gh release download "$TAG" --repo "$REPO" --pattern '*-web-ide.zip' --dir "$RUNNER_TEMP/dist"; then
             for repo in "$(python3 tools/ci/publish_public.py --source-of "$REPO")" "$REPO"; do
               commits=$(gh api "repos/$repo/commits?sha=$TAG&per_page=100" --jq '.[].sha') || continue
               runs=$(gh api "repos/$repo/actions/workflows/web-ide.yml/runs?branch=main&status=success&per_page=100" \
@@ -178,9 +195,9 @@ jobs:
           bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" --playwright "$RUNNER_TEMP/playwright/bin/python" chromium
 
       # The runtime libraries, Xvfb, and the Adwaita GTK 2 themes, light and
-      # dark, as a desktop Linux has them; xdotool closes the menu of the
-      # tour's menu-marks step, and opens and closes those of the added
-      # steps, which ImageMagick's import photographs
+      # dark, as a desktop Linux has them (GTK 3 has its own); xdotool closes
+      # the menu of the tour's menu-marks step, and opens and closes those of
+      # the added steps, which ImageMagick's import photographs
       - name: Install Xvfb, the GTK themes and the runtime libraries
         if: runner.os == 'Linux' && matrix.runner != 'web'
         run: |
@@ -189,13 +206,17 @@ jobs:
           # for the package servers: tools/ci/apt-install.sh)
           bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" --update
           pkgs=(xvfb xauth gnome-themes-extra gtk2-engines-pixbuf fonts-dejavu-core xdotool imagemagick)
+          # (the package's own list, which has GTK 2 or GTK 3 as its engine
+          # does; an old release has none)
+          tar -xJOf "$PACKAGE" --wildcards --occurrence=1 '*/linux/libraries.txt' > "$RUNNER_TEMP/libraries.txt" ||
+            cp Installer/linux/libraries.txt "$RUNNER_TEMP/libraries.txt"
           while read -r soname use deb rpm rest; do
             case $soname in ''|'#'*) continue ;; esac
             if apt-cache show --no-all-versions "${deb}t64" > /dev/null 2>&1; then
               deb="${deb}t64"
             fi
             case " ${pkgs[*]} " in *" $deb "*) ;; *) pkgs+=("$deb") ;; esac
-          done < Installer/linux/libraries.txt
+          done < "$RUNNER_TEMP/libraries.txt"
           bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" "${pkgs[@]}"
 
       - name: Extract the app
