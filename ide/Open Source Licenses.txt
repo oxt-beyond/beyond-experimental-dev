@@ -20,7 +20,7 @@ The parts of this file, in order:
   AppImage runtime License
   Bitstream Vera and DejaVu Fonts License
   bsdiff License
-  cairo License (cairo 1.15.2, with pixman 0.33.6)
+  cairo License (cairo 1.18.6, with pixman 0.46.4)
   Chromium Embedded Framework (CEF) License
   Chromium License
   curl License (curl 8.22.0)
@@ -522,11 +522,10 @@ bsdiff License
 
 -------------------------------------------------------------------------
 
-cairo License (cairo 1.15.2, with pixman 0.33.6)
+cairo License (cairo 1.18.6, with pixman 0.46.4)
 
-In the PDF printer (revpdfprinter). OXT-Beyond's copy has LiveCode's
-additions and OXT-Beyond's changes; its source is in thirdparty/libcairo,
-whose ORIGIN file lists them.
+In the PDF printer (revpdfprinter). OXT-Beyond's copy has changes of its own;
+its source is in thirdparty/libcairo, whose ORIGIN file lists them.
 
 cairo is Copyright (C) 2002 University of Southern California, 2005 Red Hat, Inc.
 and others; each of its source files names its holders. Its notice is:
@@ -558,7 +557,46 @@ OXT-Beyond uses it under the GNU Lesser General Public License, version 2.1,
 given in full below; the text of the MPL is in
 thirdparty/libcairo/docs/COPYING-MPL-1.1 and at http://www.mozilla.org/MPL/.
 
-pixman, and some files of cairo, are under these licenses:
+pixman's notice is:
+
+Copyright 1987, 1988, 1989, 1998  The Open Group
+Copyright 1987, 1988, 1989 Digital Equipment Corporation
+Copyright 1999, 2004, 2008 Keith Packard
+Copyright 2000 SuSE, Inc.
+Copyright 2000 Keith Packard, member of The XFree86 Project, Inc.
+Copyright 2004, 2005, 2007, 2008, 2009, 2010 Red Hat, Inc.
+Copyright 2004 Nicholas Miell
+Copyright 2005 Lars Knoll & Zack Rusin, Trolltech
+Copyright 2005 Trolltech AS
+Copyright 2007 Luca Barbato
+Copyright 2008 Aaron Plattner, NVIDIA Corporation
+Copyright 2008 Rodrigo Kumpera
+Copyright 2008 André Tupinambá
+Copyright 2008 Mozilla Corporation
+Copyright 2008 Frederic Plourde
+Copyright 2009, Oracle and/or its affiliates. All rights reserved.
+Copyright 2009, 2010 Nokia Corporation
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice (including the next
+paragraph) shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+Files of pixman, and some of cairo, are under these licenses:
 
 Copyright © 2000 SuSE, Inc.
 Copyright © 2007 Red Hat, Inc.
@@ -620,6 +658,7 @@ Copyright © 2000 SuSE, Inc.
 Copyright © 2007, 2009 Red Hat, Inc.
 Copyright © 2008 André Tupinambá <andrelrt@gmail.com>
 Copyright © 2007 Red Hat, Inc.
+Copyright © 2024 Filip Wasil, Samsung Electronics
 
 Permission to use, copy, modify, distribute, and sell this software and its
 documentation for any purpose is hereby granted without fee, provided that
@@ -642,8 +681,6 @@ SOFTWARE.
 
 * * *
 
-Copyright © 2010 Nokia Corporation
-Copyright © 2009 Nokia Corporation
 Copyright © 2010, 2012 Soren Sandmann Pedersen
 Copyright © 2010, 2012 Red Hat, Inc.
 Copyright 2012, Red Hat, Inc.
@@ -651,8 +688,7 @@ Copyright 2012, Soren Sandmann
 Copyright 2010, 2012, Soren Sandmann <sandmann@cs.au.dk>
 Copyright 2010, 2011, 2012, Red Hat, Inc
 Copyright © 2011 Red Hat, Inc.
-Copyright © 2013 Soren Sandmann Pedersen
-Copyright © 2013 Red Hat, Inc.
+Copyright © 2024 Filip Wasil, Samsung Electronics
 
 Permission is hereby granted, free of charge, to any person obtaining a
 copy of this software and associated documentation files (the "Software"),
@@ -678,8 +714,6 @@ DEALINGS IN THE SOFTWARE.
 Copyright © 2006 Joonas Pihlaja
 Copyright © 2010 Joonas Pihlaja
 Copyright (C) 2011 Andrea Canciani
-Copyright © 2012 Raspberry Pi Foundation
-Copyright © 2012 RISC OS Open Ltd
 Copyright © 2008 Keith Packard
 
 Permission to use, copy, modify, distribute, and sell this software and its
@@ -736,11 +770,6 @@ Copyright © 2007 Red Hat, Inc.
 Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
 Copyright 2005 Lars Knoll & Zack Rusin, Trolltech
 Copyright 2008 Aaron Plattner, NVIDIA Corporation
-Copyright © 2004, 2005 Red Hat, Inc.
-Copyright © 2004 Nicholas Miell
-Copyright © 2005 Trolltech AS
-Copyright © 2008 Rodrigo Kumpera
-Copyright © 2008 André Tupinambá
 
 Permission to use, copy, modify, distribute, and sell this software and its
 documentation for any purpose is hereby granted without fee, provided that
@@ -751,30 +780,6 @@ publicity pertaining to distribution of the software without specific,
 written prior permission.  Red Hat makes no representations about the
 suitability of this software for any purpose.  It is provided "as is"
 without express or implied warranty.
-
-THE COPYRIGHT HOLDERS DISCLAIM ALL WARRANTIES WITH REGARD TO THIS
-SOFTWARE, INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
-FITNESS, IN NO EVENT SHALL THE COPYRIGHT HOLDERS BE LIABLE FOR ANY
-SPECIAL, INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN
-AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING
-OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
-SOFTWARE.
-
-* * *
-
-Copyright © 2008 Mozilla Corporation
-Copyright © 2010 Nokia Corporation
-
-Permission to use, copy, modify, distribute, and sell this software and its
-documentation for any purpose is hereby granted without fee, provided that
-the above copyright notice appear in all copies and that both that
-copyright notice and this permission notice appear in supporting
-documentation, and that the name of Mozilla Corporation not be used in
-advertising or publicity pertaining to distribution of the software without
-specific, written prior permission.  Mozilla Corporation makes no
-representations about the suitability of this software for any purpose.  It
-is provided "as is" without express or implied warranty.
 
 THE COPYRIGHT HOLDERS DISCLAIM ALL WARRANTIES WITH REGARD TO THIS
 SOFTWARE, INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
@@ -903,29 +908,6 @@ INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER
 RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION
 OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
 IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-
-* * *
-
-Copyright © 2009 ARM Ltd, Movial Creative Technologies Oy
-
-Permission to use, copy, modify, distribute, and sell this software and its
-documentation for any purpose is hereby granted without fee, provided that
-the above copyright notice appear in all copies and that both that
-copyright notice and this permission notice appear in supporting
-documentation, and that the name of ARM Ltd not be used in
-advertising or publicity pertaining to distribution of the software without
-specific, written prior permission.  ARM Ltd makes no
-representations about the suitability of this software for any purpose.  It
-is provided "as is" without express or implied warranty.
-
-THE COPYRIGHT HOLDERS DISCLAIM ALL WARRANTIES WITH REGARD TO THIS
-SOFTWARE, INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
-FITNESS, IN NO EVENT SHALL THE COPYRIGHT HOLDERS BE LIABLE FOR ANY
-SPECIAL, INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN
-AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING
-OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
-SOFTWARE.
 
 * * *
 
@@ -4235,7 +4217,7 @@ libffi License
 
 In the engines, lc-compile and lc-run.
 
-libffi - Copyright (c) 1996-2014  Anthony Green, Red Hat, Inc and others.
+libffi - Copyright (c) 1996-2026  Anthony Green, Red Hat, Inc and others.
 See source files for details.
 
 Permission is hereby granted, free of charge, to any person obtaining
