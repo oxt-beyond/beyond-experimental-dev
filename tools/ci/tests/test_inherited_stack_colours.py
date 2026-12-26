@@ -122,8 +122,10 @@ class TheWordsOnAMac(unittest.TestCase):
 
     def test_a_window_whose_colours_are_its_own_is_never_touched(self):
         # its two colours are looked for, and nothing else is asked or
-        # changed before that is known
-        gate = 'if (!t_words_from_owner && !t_fill_from_owner)\n\t\treturn false;\n'
+        # changed before that is known (but for the grey name of a disabled
+        # button, test_a_disabled_buttons_name)
+        gate = ('if (!t_words_from_owner && !t_fill_from_owner && !(t_disabled && gettype() == CT_BUTTON))\n'
+                '\t\treturn false;\n')
         before, after = self.readable.split(gate)
         self.assertIn('getcolorsource(DI_FORE, t_words_from_owner);', before)
         self.assertIn('getstack() -> getcolorsource(DI_BACK, t_fill_from_owner);', before)
@@ -132,7 +134,7 @@ class TheWordsOnAMac(unittest.TestCase):
             self.assertIn(later, after)
         # and what the words are on is either the Mac's or one of two
         # colours that were not chosen together
-        self.assertIn('if (!t_words_from_owner && !t_back_from_owner)\n\t\t\treturn false;\n', after)
+        self.assertIn('if (!t_words_from_owner && !t_back_from_owner && !t_disabled)\n\t\t\treturn false;\n', after)
         self.assertIn('if (t_words_from_owner == t_back_from_owner)\n\t\t\treturn false;\n', after)
 
     def test_whose_colour_it_is(self):
@@ -184,7 +186,7 @@ class TheWordsOnAMac(unittest.TestCase):
     def test_disabled_words(self):
         # grey, whatever colour the control has or inherits, so it is only
         # the colour under them that can be the owner's
-        gate = self.readable.index('if (!t_words_from_owner && !t_fill_from_owner)')
+        gate = self.readable.index('if (!t_words_from_owner && !t_fill_from_owner && ')
         self.assertLess(self.readable.index('if (t_disabled)\n\t\tt_words_from_owner = false;\n'), gate)
         # a grey between that and black or white, once it is known that the
         # usual one can hardly be told from it
@@ -202,6 +204,19 @@ class TheWordsOnAMac(unittest.TestCase):
         self.assertIn('if (!getreadablewords(DI_PSEUDO_BUTTON_TEXT, dc->gettype(), &t_gray, t_words))\n'
                       '\t\t\t\t\tt_words = t_gray;\n'
                       '\t\t\t\tdc->setforeground(t_words);\n', button)
+
+    def test_a_disabled_buttons_name(self):
+        # on a face that the Mac draws it is looked at in every window: it
+        # is that face, clear when disabled, that a stack's own colour shows
+        # through. On what a stack fills itself, a disabled button's words
+        # are the grey they always were: neither colour is the owner's
+        asked = self.readable.index('if (gettype() == CT_BUTTON && static_cast<MCButton *>(this) -> '
+                                    'getmacface(p_type, t_back, t_back_from_owner))\n')
+        own = self.readable.index('if (!t_words_from_owner && !t_back_from_owner && !t_disabled)\n')
+        filled = self.readable.index('if (t_words_from_owner == t_back_from_owner)\n\t\t\treturn false;\n')
+        self.assertLess(asked, own)
+        self.assertLess(own, filled)
+        self.assertEqual(self.readable[own:filled].count('\n\telse\n'), 1)
 
     def test_selected_words(self):
         # on a Mac they are drawn as the ones that are not selected, so
@@ -395,11 +410,17 @@ class TheChecks(unittest.TestCase):
         # not read on the appearance's window
         self.assertIn('tourWcProgram "answer", "255,255,255", kWcProgram', step)
         on_a_mac = step[step.index('if the platform is "MacOS" then'):]
-        self.assertRegex(on_a_mac, r'tourWcProgram "answer-dark-fill", empty, "14,17,32"')
-        self.assertRegex(on_a_mac, r'tourWcProgram "answer-light-fill", empty, "235,222,190"')
+        self.assertIn('\nconstant kWcLight = "235,222,190"\nconstant kWcDark = "14,17,32"\n', tour)
+        self.assertIn('tourWcProgram "answer-dark-fill", empty, kWcDark\n', on_a_mac)
+        self.assertIn('tourWcProgram "answer-light-fill", empty, kWcLight\n', on_a_mac)
+        # and a main stack with each of them as a colour of its own
+        self.assertRegex(on_a_mac, r'tourWcFaces "own-light", [^\n]*, kWcLight\n')
+        self.assertRegex(on_a_mac, r'tourWcFaces "own-dark", [^\n]*, kWcDark\n')
         self.assertRegex(on_a_mac, r'put "255,255,255" into tOne\n +if the systemAppearance is "dark" then '
                                    r'put "0,0,0" into tOne\n +tourWcProgram "answer-words", tOne, empty\n')
-        self.assertEqual(step.count('tourWcProgram '), step.count('put the result & return after tFails') - 1)
+        # what each says is heard, and the download window's
+        self.assertEqual(step.count('tourWcProgram ') + step.count('tourWcFaces ') + 1,
+                         step.count('put the result & return after tFails'))
         # an answer dialog while the first stack has those colours, and then
         # has none again
         program = handler(tour, 'command', 'tourWcProgram')
@@ -414,14 +435,20 @@ class TheChecks(unittest.TestCase):
         faces = handler(tour, 'command', 'tourWcFaces')
         for what in ('option', 'pulldown', 'comboBox', 'tabbed'):
             self.assertIn('to "%s"' % what, faces)
-        self.assertIn('put "Push,Bevel,Option,Pulldown,Combo,Check,Tabs,List,Off,Frame push,Frame label,Light label,'
-                      'Dark push" into tWhats\n', faces)
+        self.assertIn('put "Push,Bevel,Option,Pulldown,Combo,Tabs,List,Off,Frame push,Light push,Dark push" '
+                      'into tWhats\n', faces)
         self.assertIn('\n   repeat for each item tWhat in tWhats\n', faces)
-        # what is not looked at is what a Mac drew so before, and what
-        # every system does
-        for which, what in (('light', 'Light push'), ('dark', 'Dark label')):
-            self.assertIn('if the foregroundColor of stack "Home" is not empty or the systemAppearance is "%s" then '
-                          'put ",%s" after tWhats\n' % (which, what), faces)
+        self.assertIn('if pOwnBack is not empty then set the backgroundColor of stack tName to pOwnBack\n', faces)
+        # words that are on the window or a panel itself are not looked at
+        # where every system draws them as LiveCode Community did
+        self.assertIn('   if pOwnBack is empty then\n'
+                      '      put ",Check,No border,Frame label,Light label" after tWhats\n'
+                      '      if the foregroundColor of stack "Home" is not empty or the systemAppearance is "dark" then\n'
+                      '         put ",Dark label" after tWhats\n'
+                      '      end if\n'
+                      '   else if pOwnBack is kWcLight or the systemAppearance is "dark" then\n'
+                      '      put ",Check,No border,Frame label" after tWhats\n'
+                      '   end if\n', faces)
         self.assertIn('set the disabled of button "Off" to true', faces)
         self.assertLess(faces.index('go stack tName'), faces.index('set the hilitedLine of field "List"'))
         self.assertIn('if tInk < kWcWordsInk and (tWhat is not "Off" or tInk < kWcOffInk) then', faces)
@@ -456,6 +483,11 @@ class TheDictionary(unittest.TestCase):
                       "disabled field or button is drawn in a darker or lighter gray. A foregroundColor "
                       "of the field's or the button's own is always used, and the effective foregroundColor still "
                       "reports one that is inherited. A stack with both colors of its own is not affected.", entry)
+        # and the names on what shows through a Mac's buttons, in any stack
+        self.assertIn('On Mac OS, what is behind a push button, an option menu or a pulldown menu shows through it in '
+                      'the dark appearance, and through a disabled one in the light appearance too. Where the name '
+                      'of one has no foregroundColor and could hardly be read on that, it is drawn in black, and the '
+                      'gray name of a disabled one in a darker or lighter gray.', entry)
 
     def test_the_dialogs_entries(self):
         self.assertIn('A dialog box with no colours of its own has those of the first main stack, which in a '

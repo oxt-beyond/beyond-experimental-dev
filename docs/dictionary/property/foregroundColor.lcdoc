@@ -73,6 +73,13 @@ of the field's text reports the color the text is drawn in.
 > own is not affected. On other systems such text is drawn in the color it
 > has.
 
+>*Cross-platform note:* On <Mac OS>, what is behind a push button, an
+> option menu or a pulldown menu shows through it in the dark appearance,
+> and through a disabled one in the light appearance too. Where the name of
+> one has no <foregroundColor> and could hardly be read on that, it is drawn
+> in black, and the gray name of a disabled one in a darker or lighter gray.
+> In OXT-Beyond up to version 0.2.10 such names stayed white or gray.
+
 The setting of the <foregroundColor> <property> has different effects,
 depending on the <object type>:
 

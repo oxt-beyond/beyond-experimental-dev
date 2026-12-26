@@ -1951,8 +1951,9 @@ bool MCObject::getwordsbackcolor(MCContextType p_type, MCColor &r_back, bool *r_
  *
  * So they can still be read where a Mac did not give the window that colour
  * before (up to 0.2.10). Every other window, a program's own main stack
- * first, is drawn as it always was, and so is a control with a colour of its
- * own.
+ * first, is drawn as it always was, but for the grey name of a disabled
+ * button (below) and for white names in the dark appearance (getlegacywords),
+ * and so is a control with a colour of its own.
  *
  * The words' colour is the one they inherit, which gives way where it cannot
  * be read at all (a contrast under 1.5, as in getmenulistcolors); or with
@@ -1966,7 +1967,9 @@ bool MCObject::getwordsbackcolor(MCContextType p_type, MCColor &r_back, bool *r_
  * words, which are grey whatever colour it has or inherits (that grey, or
  * the theme's, is p_theme_words), give way to a grey between black or white
  * and the owner's colour where they can hardly be told from it (under 2: the
- * dark appearance's own are 2.1 on its opaque buttons).
+ * dark appearance's own are 2.1 on its opaque buttons). On a face that the
+ * Mac draws they do in every window: in the light appearance that is a half
+ * of a stack's dark colour, where the grey was 1.0 on 14,17,32.
  *
  * Words on a picture, or on anything else whose colour cannot be told
  * (getbehindcolor), are left as they are, and so are a menu's items and
@@ -1994,7 +1997,7 @@ bool MCObject::getreadablewords(uint2 p_di, MCContextType p_type, const MCColor 
 	bool t_disabled = (flags & F_DISABLED) != 0;
 	if (t_disabled)
 		t_words_from_owner = false;
-	if (!t_words_from_owner && !t_fill_from_owner)
+	if (!t_words_from_owner && !t_fill_from_owner && !(t_disabled && gettype() == CT_BUTTON))
 		return false;
 
 	MCColor t_words;
@@ -2012,7 +2015,7 @@ bool MCObject::getreadablewords(uint2 p_di, MCContextType p_type, const MCColor 
 	bool t_back_from_owner = false;
 	if (gettype() == CT_BUTTON && static_cast<MCButton *>(this) -> getmacface(p_type, t_back, t_back_from_owner))
 	{
-		if (!t_words_from_owner && !t_back_from_owner)
+		if (!t_words_from_owner && !t_back_from_owner && !t_disabled)
 			return false;
 	}
 	else
@@ -2093,7 +2096,20 @@ bool MCObject::getreadablewords(uint2 p_di, MCContextType p_type, const MCColor 
  * (their colours are found before the theme's), and for a menu (an option
  * menu, a pulldown, a combo box, a tab panel, a menu's item and the list a
  * menu shows: getmenulistcolors), which the theme draws in colours of its
- * own. A control with no background colour or pattern from itself up to
+ * own.
+ *
+ * On a Mac what a name is on is known (MCButton::getmacface): in the dark
+ * appearance the face of a push button, an option menu or a pulldown is a
+ * little white over what is behind it, so on a light colour it is lighter
+ * still, and up to 0.2.10 the name was white on that. A pulldown with no
+ * face, as one with no border, has its name on what is behind it. There the
+ * name is black where white is hard to read: under the 3 that the WCAG asks
+ * of large words, which for a face is from about the colour of a stack on
+ * that its labels are black too. What is behind is the panel that the
+ * button is on, if it is on one, and a name stays white where that is a
+ * picture (getbehindcolor).
+ *
+ * A control with no background colour or pattern from itself up to
  * its stack, and none under its words, keeps them before any theme is
  * asked, so a stack that sets no colour at all is drawn in the dark
  * appearance's colours, as before, whatever the theme's own backgrounds
@@ -2117,6 +2133,8 @@ void MCObject::getlegacywords(uint2 p_di, MCContextType p_type, MCColor &x_words
 		return;
 	}
 
+	MCButton *t_button = nil;
+	bool t_menu = false;
 	if (gettype() == CT_FIELD)
 	{
 		if (getstate(CS_MENUFIELD) || !parent.IsValid() || parent -> gettype() == CT_BUTTON)
@@ -2124,7 +2142,12 @@ void MCObject::getlegacywords(uint2 p_di, MCContextType p_type, MCColor &x_words
 	}
 	else if (gettype() == CT_BUTTON)
 	{
-		if (getstyleint(flags) == F_MENU || static_cast<MCButton *>(this) -> getmenucontrol() != MENUCONTROL_NONE)
+		t_button = static_cast<MCButton *>(this);
+		if (t_button -> getmenucontrol() != MENUCONTROL_NONE)
+			return;
+		// (what a menu's name is on is known on a Mac only)
+		t_menu = getstyleint(flags) == F_MENU;
+		if (t_menu && !IsMacLFAM())
 			return;
 	}
 	else
@@ -2136,14 +2159,28 @@ void MCObject::getlegacywords(uint2 p_di, MCContextType p_type, MCColor &x_words
 		return;
 
 	// What the words are on: a paragraph's or a text run's own colour while
-	// those words are drawn or read (MCField::getwordsback), else what the
-	// control, the group under it or its card fills (getwordsbackcolor)
+	// those words are drawn or read (MCField::getwordsback), or the face that
+	// a Mac draws under a button's name (getmacface), else what the control,
+	// the group under it or its card fills (getwordsbackcolor)
 	MCColor t_back;
+	bool t_face_from_owner;
 	const MCColor *t_words_back = nil;
 	if (gettype() == CT_FIELD)
 		t_words_back = static_cast<MCField *>(this) -> getwordsback();
 	if (t_words_back != nil)
 		t_back = *t_words_back;
+	else if (t_button != nil &&
+	         (t_button -> getmacface(p_type, t_back, t_face_from_owner) ||
+	          (t_menu && t_button -> getmenumode() == WM_PULLDOWN && getwordsbackcolor(p_type, t_back, nil, true))))
+	{
+		// (the name of a disabled one is grey, and a combo box's is in its
+		// field)
+		if ((flags & F_DISABLED) || (t_menu && t_button -> getmenumode() == WM_COMBO) ||
+		    MCObjectColorContrast(x_words, t_back) >= 3.0)
+			return;
+	}
+	else if (t_menu)
+		return;
 	else
 	{
 		// A stack that sets no background colour or pattern from the

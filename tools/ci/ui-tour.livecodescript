@@ -3678,7 +3678,10 @@ end tourFfSame
 -- are black or white (engine/src/object.cpp, getreadablewords), so that no
 -- window lost the words it had: for a program of each kind, those of the
 -- dialog and its buttons, and of a window with each face that a Mac draws,
--- must be seen
+-- must be seen. So must the names on those faces in a main stack with a
+-- colour of its own: up to 0.2.10 they were white in the dark appearance on
+-- a light one, and a disabled button's could not be told from its face in
+-- the light one on a dark one (getlegacywords)
 --
 -- One window of the IDE is such a substack, the one that shows a resource
 -- of the Resource Center being downloaded, and the Resource Center is
@@ -3687,6 +3690,8 @@ end tourFfSame
 -- tools/oxt/ide-stack-patches/resource-center-download-window-mac.txt);
 -- elsewhere it has always been white
 constant kWcProgram = "30,50,110"
+constant kWcLight = "235,222,190"
+constant kWcDark = "14,17,32"
 constant kWcWordsInk = 96
 -- (a disabled button's are grey)
 constant kWcOffInk = 40
@@ -3758,14 +3763,19 @@ on tour_window_colours
    tourWcProgram "answer", "255,255,255", kWcProgram
    if the result is not empty then put the result & return after tFails
    if the platform is "MacOS" then
-      tourWcProgram "answer-dark-fill", empty, "14,17,32"
+      tourWcProgram "answer-dark-fill", empty, kWcDark
       if the result is not empty then put the result & return after tFails
-      tourWcProgram "answer-light-fill", empty, "235,222,190"
+      tourWcProgram "answer-light-fill", empty, kWcLight
       if the result is not empty then put the result & return after tFails
       -- words that can't be read on the appearance's own window
       put "255,255,255" into tOne
       if the systemAppearance is "dark" then put "0,0,0" into tOne
       tourWcProgram "answer-words", tOne, empty
+      if the result is not empty then put the result & return after tFails
+      -- and a main stack with a light or a dark colour of its own
+      tourWcFaces "own-light", "a stack filled" && kWcLight, kWcLight
+      if the result is not empty then put the result & return after tFails
+      tourWcFaces "own-dark", "a stack filled" && kWcDark, kWcDark
       if the result is not empty then put the result & return after tFails
    end if
    if tFails is not empty then throw "failed:" && tourJoin(line 1 to -1 of tFails)
@@ -3814,13 +3824,15 @@ command tourWcProgram pShot, pFore, pBack
    return line 1 to -1 of tWrong
 end tourWcProgram
 
--- A window with no colours of its own and each button and menu whose face a
--- Mac draws (engine/src/buttondraw.cpp, getmacface), a combo box, whose
--- field is the appearance's, a check box, whose words are on the window, a
--- list with a selected line, a disabled button, and a button and a label in
--- a frame, on a light panel and on a dark one (getbehindcolor), in the
--- program that Home is made to be: returns those whose words can't be seen
-command tourWcFaces pShot, pProgram
+-- A window with each button and menu whose face a Mac draws
+-- (engine/src/buttondraw.cpp, getmacface), a combo box, whose field is the
+-- appearance's, a check box and a pulldown with no border, whose words are
+-- on the window, a list with a selected line, a disabled button, and a
+-- button and a label in a frame, on a light panel and on a dark one
+-- (getbehindcolor). It is filled with pOwnBack, or has no colours of its
+-- own in the program that Home is made to be: returns those whose words
+-- can't be seen
+command tourWcFaces pShot, pProgram, pOwnBack
    local tName, tArea, tDefault, tTop, tWhats, tWhat, tRect, tWords, tInk, tWrong
    put "oxt_window_colours" into tName
    put line 1 of the working screenRects into tArea
@@ -3829,6 +3841,7 @@ command tourWcFaces pShot, pProgram
    if there is a stack tName then delete stack tName
    create stack tName
    set the title of stack tName to "Another main stack"
+   if pOwnBack is not empty then set the backgroundColor of stack tName to pOwnBack
    set the rect of stack tName to item 1 of tArea + 360, item 2 of tArea + 120, item 1 of tArea + 640, item 2 of tArea + 468
    set the defaultStack to tName
    create button "Push"
@@ -3863,6 +3876,13 @@ command tourWcFaces pShot, pProgram
    set the text of button "Tabs" to "One" & return & "Not selected"
    set the menuHistory of button "Tabs" to 1
    set the rect of button "Tabs" to 10, 120, 270, 180
+   -- (on the pane of the tabs, which what is behind them shows through)
+   create button "No border"
+   set the style of button "No border" to "menu"
+   set the menuMode of button "No border" to "pulldown"
+   set the showBorder of button "No border" to false
+   set the text of button "No border" to "One" & return & "Two"
+   set the rect of button "No border" to 20, 148, 140, 172
    create field "List"
    set the rect of field "List" to 10, 190, 130, 230
    set the listBehavior of field "List" to true
@@ -3894,12 +3914,19 @@ command tourWcFaces pShot, pProgram
    tourMouseAway
    tourInFront tName
    tourShotStack tName, "04d-window-colours-" & pShot & "-buttons"
-   put "Push,Bevel,Option,Pulldown,Combo,Check,Tabs,List,Off,Frame push,Frame label,Light label,Dark push" into tWhats
-   -- (where the program sets no colour for words, a button's are white in
-   -- the dark on a light panel too, as they were up to 0.2.10, and a
-   -- label's black in the light on a dark one, as everywhere)
-   if the foregroundColor of stack "Home" is not empty or the systemAppearance is "light" then put ",Light push" after tWhats
-   if the foregroundColor of stack "Home" is not empty or the systemAppearance is "dark" then put ",Dark label" after tWhats
+   put "Push,Bevel,Option,Pulldown,Combo,Tabs,List,Off,Frame push,Light push,Dark push" into tWhats
+   -- and the words that are on the window or on a panel. (In a stack with a
+   -- colour of its own these are as everywhere: black in the light on a dark
+   -- one, and on a panel what they are on the stack. Where the program sets
+   -- no colour for words, a label's are black in the light on a dark panel)
+   if pOwnBack is empty then
+      put ",Check,No border,Frame label,Light label" after tWhats
+      if the foregroundColor of stack "Home" is not empty or the systemAppearance is "dark" then
+         put ",Dark label" after tWhats
+      end if
+   else if pOwnBack is kWcLight or the systemAppearance is "dark" then
+      put ",Check,No border,Frame label" after tWhats
+   end if
    repeat for each item tWhat in tWhats
       -- the middle of its face, clear of its edges, of a menu's arrows and
       -- of the box to check; of the tabs, the second one's name; of the
