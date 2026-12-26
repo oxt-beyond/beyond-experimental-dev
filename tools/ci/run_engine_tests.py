@@ -1053,9 +1053,11 @@ def run_runner_suite(suite, tools, repo, args):
             current = result
         log('%-5s %s: %s' % (outcome.upper(), suite, name))
     # The runner exits with 1 when a test failed; anything else, or no
-    # results at all, is the runner itself failing; so is an ide run that
-    # never printed its summary (it quits with 0 either way)
-    if status not in (0, 1) or not results or (suite == 'ide' and not SUMMARY_LINE.search(ANSI.sub('', out))):
+    # results at all, is the runner itself failing. So is a run that never
+    # printed its summary: an ide run quits with 0 either way, and the others
+    # stop with 1 at a test that they cannot read (a word after "%" that they
+    # do not know, two tests of one name), so that no test after it runs
+    if status not in (0, 1) or not results or not SUMMARY_LINE.search(ANSI.sub('', out)):
         details = ['the %s test runner %s with %d result(s)' % (suite, describe_status(status), len(results))]
         details += ['    ' + x for x in (out + err).splitlines() if x.strip()][-40:]
         results.append(Result(suite, '(the test runner)', 'fail', details=details))
