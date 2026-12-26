@@ -2704,7 +2704,7 @@ bool MCChunk::getsetcustomprop(MCExecContext &ctxt, MCNameRef p_prop_name, MCNam
         }
     }
     
-    if (t_success && !p_is_get_operation)
+    if (t_success && !p_is_get_operation && t_there . IsValid())
     {
         // MM-2012-09-05: [[ Property Listener ]] Make sure setting a custom property sends propertyChanged message to listeners.
         t_object -> signallisteners(P_CUSTOM);
@@ -2855,13 +2855,15 @@ bool MCChunk::getsetmarkdowntext(MCExecContext& ctxt, MCNameRef p_prop_name, boo
         MCNameRef t_set_name;
         t_set_name = t_object -> getdefaultpropsetname();
 
+        // (a setProp handler can delete the object)
+        MCObjectHandle t_there(t_object);
         bool t_success;
         if (p_is_get_operation)
             t_success = t_object -> getcustomprop(ctxt, t_set_name, p_prop_name, nil, x_value);
         else
             t_success = t_object -> setcustomprop(ctxt, t_set_name, p_prop_name, nil, x_value);
 
-        if (t_success && !p_is_get_operation)
+        if (t_success && !p_is_get_operation && t_there . IsValid())
             t_object -> signallisteners(P_CUSTOM);
 
         return t_success;
@@ -2884,7 +2886,7 @@ bool MCChunk::getsetmarkdowntext(MCExecContext& ctxt, MCNameRef p_prop_name, boo
             x_value . type = kMCExecValueTypeValueRef;
             return true;
         }
-        if (t_stat != ES_NOT_HANDLED && t_stat != ES_PASS)
+        if (t_stat != ES_NOT_HANDLED && t_stat != ES_PASS && t_stat != ES_NOT_FOUND)
             return false;
 
         return MCChunkGetMarkdownTextOfField(ctxt, t_handle . IsValid() ? t_field : nil, t_target . part_id, x_value);
@@ -2902,10 +2904,10 @@ bool MCChunk::getsetmarkdowntext(MCExecContext& ctxt, MCNameRef p_prop_name, boo
             t_object -> signallisteners(P_CUSTOM);
         return true;
     }
+    if (t_stat == ES_NOT_FOUND)
+        return true;
     if (t_stat != ES_NOT_HANDLED && t_stat != ES_PASS)
         return false;
-    if (!t_handle . IsValid())
-        return true;
 
     return MCChunkSetMarkdownTextOfField(ctxt, t_field, t_target . part_id, *t_value);
 }
@@ -2969,7 +2971,7 @@ bool MCChunk::getformattedbaseline(MCExecContext& ctxt, MCNameRef p_prop_name, M
             r_value . type = kMCExecValueTypeValueRef;
             return true;
         }
-        if (t_stat != ES_NOT_HANDLED && t_stat != ES_PASS)
+        if (t_stat != ES_NOT_HANDLED && t_stat != ES_PASS && t_stat != ES_NOT_FOUND)
             return false;
 
         if (t_handle . IsValid())

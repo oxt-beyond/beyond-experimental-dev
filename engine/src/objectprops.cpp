@@ -320,6 +320,11 @@ Exec_stat MCObject::sendgetprop(MCExecContext& ctxt, MCNameRef p_set_name, MCNam
             MCdefaultstackptr = t_old_defaultstack;
 
         swap(MCtargetptr, oldtargetptr);
+
+        // OXT-Beyond: a handler can delete the object and pass the message on:
+        //   then there is no property of it to go on with
+        if (!oldtargetptr && (t_stat == ES_PASS || t_stat == ES_NOT_HANDLED))
+            t_stat = ES_NOT_FOUND;
 	}
     
     if (t_stat == ES_NORMAL)
@@ -338,6 +343,12 @@ bool MCObject::getcustomprop(MCExecContext& ctxt, MCNameRef p_set_name, MCNameRe
     
 	Exec_stat t_stat;
 	t_stat = sendgetprop(ctxt, p_set_name, p_prop_name, r_value . valueref_value);
+	if (t_stat == ES_NOT_FOUND)
+	{
+		r_value . stringref_value = MCValueRetain(kMCEmptyString);
+		r_value . type = kMCExecValueTypeStringRef;
+		return true;
+	}
 	if (t_stat == ES_NOT_HANDLED || t_stat == ES_PASS)
 	{
         MCValueRef t_value;
@@ -418,6 +429,11 @@ Exec_stat MCObject::sendsetprop(MCExecContext& ctxt, MCNameRef p_set_name, MCNam
             MCdefaultstackptr = t_old_defaultstack;
 
         swap(MCtargetptr, oldtargetptr);
+
+        // OXT-Beyond: a handler can delete the object and pass the message on:
+        //   then there is no property of it to go on with
+        if (!oldtargetptr && (t_stat == ES_PASS || t_stat == ES_NOT_HANDLED))
+            t_stat = ES_NOT_FOUND;
 	}
     
 	return t_stat;
@@ -442,7 +458,7 @@ bool MCObject::setcustomprop(MCExecContext& ctxt, MCNameRef p_set_name, MCNameRe
 			return false;
 		return true;
 	}
-	return t_stat == ES_NORMAL;
+	return t_stat == ES_NORMAL || t_stat == ES_NOT_FOUND;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

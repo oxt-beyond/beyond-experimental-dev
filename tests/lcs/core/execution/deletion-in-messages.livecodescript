@@ -798,6 +798,54 @@ on AddWhatIsSelected
    put the number of this card of stack "test" & space after sSelected
 end AddWhatIsSelected
 
+-- A getProp or setProp handler behind the object of the property, or in front of it,
+-- can delete that object and pass the message on. There is no property to read or set
+-- then.
+on TestDeleteInAPropertyHandler
+   local tObject, tKey, tPlace, tHandlers, tError, tValue, tDone, tGone
+   repeat for each item tObject in "button 'b',button 'in own',group 'own',card 'three',stack 'other'"
+      replace "'" with quote in tObject
+      repeat for each item tKey in "uFoo,uFoo['key'],markdownText"
+         replace "'" with quote in tKey
+         repeat for each item tPlace in "back,front"
+            put "getProp uFoo|delete the target|pass uFoo|end uFoo|" & \
+                  "setProp uFoo pValue|delete the target|pass uFoo|end uFoo" into tHandlers
+            if tKey is "markdownText" then replace "uFoo" with "markdownText" in tHandlers
+            repeat for each item tDone in "get,set"
+               TestTeardown
+               _MakeStack
+               lock messages
+               create invisible stack "other"
+               create invisible stack "back"
+               set the defaultStack to "test"
+               do "set the uFoo of" && tObject && "to 5"
+               set the script of stack "back" to _Script(tHandlers)
+               if tPlace is "back" then
+                  insert the script of stack "back" into back
+               else
+                  insert the script of stack "back" into front
+               end if
+               unlock messages
+               put empty into tError
+               put "nothing" into tValue
+               try
+                  if tDone is "get" then
+                     do "put the" && tKey && "of" && tObject && "into tValue"
+                  else
+                     do "set the" && tKey && "of" && tObject && "to 6"
+                  end if
+               catch tError
+               end try
+               do "put there is no" && tObject && "into tGone"
+               if tDone is "set" and tValue is "nothing" then put empty into tValue
+               TestAssertIs (tDone && "the" && tKey && "of" && tObject & ", deleted in" && tPlace), \
+                     tError & tValue & comma & tGone, ",true"
+            end repeat
+         end repeat
+      end repeat
+   end repeat
+end TestDeleteInAPropertyHandler
+
 on TestTheSelectionOfACardThatCloses
    local tCloser, tWhat, tExpected
    repeat for each line tCloser in "go card 'two' of stack 'test'|2" & return & \

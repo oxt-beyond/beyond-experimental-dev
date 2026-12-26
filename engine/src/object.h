@@ -490,6 +490,7 @@ public:
 	MCFontRef getfontref(void) const { return m_font; }
 
     
+    // (ES_NOT_FOUND: a handler deleted the object and passed the message)
     Exec_stat sendgetprop(MCExecContext& ctxt, MCNameRef p_set_name, MCNameRef p_prop_name, MCValueRef& r_value);
     Exec_stat sendsetprop(MCExecContext& ctxt, MCNameRef set_name, MCNameRef prop_name, MCValueRef p_value);
     
