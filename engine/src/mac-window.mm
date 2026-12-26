@@ -1421,6 +1421,7 @@ static void map_key_event(NSEvent *event, MCPlatformKeyCode& r_key_code, codepoi
 
 - (void)draggedImage:(NSImage *)image endedAt:(NSPoint)point operation:(NSDragOperation)operation
 {
+	m_drag_operation = operation;
 }
 
 - (NSDragOperation)dragImage:(NSImage *)image offset:(NSSize)offset allowing:(NSDragOperation)operations pasteboard:(NSPasteboard *)pboard
@@ -1438,7 +1439,9 @@ static void map_key_event(NSEvent *event, MCPlatformKeyCode& r_key_code, codepoi
 	t_image_loc . y = [t_mouse_event locationInWindow] . y - ([image size] . height - offset . height);
 	
 	m_allowed_drag_operations = operations;
+	m_drag_operation = NSDragOperationNone;
 	
+	// (This comes back when the drag is over)
 	[self dragImage: image
 				at: t_image_loc 
 				offset: NSZeroSize 
@@ -1447,7 +1450,9 @@ static void map_key_event(NSEvent *event, MCPlatformKeyCode& r_key_code, codepoi
 				source: self
 				slideBack: YES];
 				
-	return NSDragOperationNone;
+	// OXT-Beyond: the dragAction in dragEnd was "none" after every drag to
+	// another program
+	return m_drag_operation;
 }
 
 //////////
@@ -1484,7 +1489,7 @@ static void map_key_event(NSEvent *event, MCPlatformKeyCode& r_key_code, codepoi
 	{
 		MCPlatformDragOperation t_operation;
 		t_window -> HandleDragEnter(t_dragboard, t_operation);
-		t_ns_operation = MCMacPlatformMapDragOperationToNSDragOperation(t_operation);
+		t_ns_operation = MCMacPlatformDragOperationForSource(t_operation, [sender draggingSourceOperationMask]);
 	}
 	else
 		t_ns_operation = NSDragOperationNone;
@@ -1522,7 +1527,7 @@ static void map_key_event(NSEvent *event, MCPlatformKeyCode& r_key_code, codepoi
 	t_window -> HandleDragMove(t_location, t_operation);
 	
 	NSDragOperation t_ns_operation;
-	t_ns_operation = MCMacPlatformMapDragOperationToNSDragOperation(t_operation);
+	t_ns_operation = MCMacPlatformDragOperationForSource(t_operation, [sender draggingSourceOperationMask]);
 	
 	[self updateDraggingCursor: t_ns_operation];
 	

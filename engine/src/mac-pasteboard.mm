@@ -129,6 +129,7 @@ bool MCMacPasteboardConvertTIFFToPNG(MCDataRef p_in_data, MCDataRef& r_out_data)
 	
 	NSData *t_out_data;
 	t_out_data = [t_rep representationUsingType: NSPNGFileType properties: nil];
+	[t_rep release];
 
     bool t_success = true;
     
@@ -161,22 +162,31 @@ NSDragOperation MCMacPlatformMapDragOperationToNSDragOperation(MCPlatformDragOpe
 	return NSDragOperationNone;
 }
 
+NSDragOperation MCMacPlatformDragOperationForSource(MCPlatformDragOperation p_operation, NSDragOperation p_allowed)
+{
+	NSDragOperation t_operation;
+	t_operation = MCMacPlatformMapDragOperationToNSDragOperation(p_operation);
+	
+	// What it only lets be copied is copied, whatever the script calls it: told
+	// that it was moved, it could delete what it has
+	if (t_operation != NSDragOperationNone && (p_allowed & t_operation) == 0 && (p_allowed & NSDragOperationCopy) != 0)
+		return NSDragOperationCopy;
+	
+	return t_operation;
+}
+
 MCPlatformDragOperation MCMacPlatformMapNSDragOperationToDragOperation(NSDragOperation p_operation)
 {
-	switch(p_operation)
-	{
-		case NSDragOperationNone:
-			return kMCPlatformDragOperationNone;
-		case NSDragOperationCopy:
-			return kMCPlatformDragOperationCopy;
-		case NSDragOperationMove:
-			return kMCPlatformDragOperationMove;
-		case NSDragOperationLink:
-			return kMCPlatformDragOperationLink;
-		default:
-			assert(false);
-			break;
-	}
+	// The program that something was dropped on can say anything here, more than
+	// one of them too. What it says about its own ways is taken for a copy.
+	if ((p_operation & NSDragOperationCopy) != 0)
+		return kMCPlatformDragOperationCopy;
+	if ((p_operation & NSDragOperationMove) != 0)
+		return kMCPlatformDragOperationMove;
+	if ((p_operation & NSDragOperationLink) != 0)
+		return kMCPlatformDragOperationLink;
+	if ((p_operation & (NSDragOperationGeneric | NSDragOperationPrivate)) != 0)
+		return kMCPlatformDragOperationCopy;
 	
 	return kMCPlatformDragOperationNone;
 }

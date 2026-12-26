@@ -275,7 +275,8 @@ MCDataRef MCMacRawClipboard::EncodeHTMLFragmentForTransfer(MCDataRef p_html) con
 
 MCDataRef MCMacRawClipboard::DecodeTransferredHTML(MCDataRef p_html) const
 {
-	return MCValueRetain(p_html);
+    MCDataRef t_html = NULL;
+    return MCClipboardHTMLToUTF8(p_html, t_html) ? t_html : NULL;
 }
 
 void MCMacRawClipboard::SetDirty()
@@ -441,7 +442,10 @@ bool MCMacRawClipboardItem::AddRepresentation(MCStringRef p_type, MCDataRef p_by
     }
     
     // Convert the RawClipboardData-style key into a UTI
-    MCAutoStringRef t_uti(MCMacRawClipboard::CopyAsUTI(p_type));
+    MCAutoStringRef t_uti;
+    t_uti.Give(MCMacRawClipboard::CopyAsUTI(p_type));
+    if (!t_uti.IsSet())
+        return false;
     
     // Turn the type string and data into their NS equivalents.
     // Note that the NSData is auto-released when we get it.
@@ -595,12 +599,26 @@ MCDataRef MCMacRawClipboardItemRep::CopyData() const
         return MCValueRetain(*m_data);
     }
     
+    // An arbitrary Objective-C object: there is nothing to be had from it
+    if (![m_item isKindOfClass:[NSPasteboardItem class]])
+    {
+        m_data = kMCEmptyData;
+        return MCValueRetain(*m_data);
+    }
+    
+    // (By the name that the item itself has for it: the one that CopyTypeString
+    // makes of a dynamic type can be another type's as well)
+    NSArray* t_types = [m_item types];
+    if (m_index >= [t_types count])
+        return NULL;
+    NSString* t_type = (NSString*)[t_types objectAtIndex:m_index];
+    NSData* t_bytes = [m_item dataForType:t_type];
+    
     // Objects of type NSURL need special handling when attempting to get their
     // URL so that it is returned as a path rather than an inode number.
-    if (MCStringIsEqualTo(*m_type, MCSTR("public.file-url"), kMCStringOptionCompareExact))
+    if ([t_type isEqualToString:@"public.file-url"])
     {
         // Turn the data into an NSURL object
-        NSData* t_bytes = [m_item dataForType:@"public.file-url"];
         if (t_bytes == nil)
             return NULL;
         NSString* t_url_string = [[NSString alloc] initWithData:t_bytes encoding:NSUTF8StringEncoding];
@@ -628,41 +646,9 @@ MCDataRef MCMacRawClipboardItemRep::CopyData() const
         return MCValueRetain(*m_data);
     }
     
-    // Is this item an NSPasteboardItem or something else?
-    else if ([m_item isKindOfClass:[NSPasteboardItem class]])
-    {
-        // Get the type string for this representation (as lookup is by type)
-        MCAutoStringRef t_type_string;
-        t_type_string.Give(CopyTypeString());
-        if (*t_type_string == NULL)
-            return NULL;
-        
-        // Convert the type string to a UTI
-        MCAutoStringRef t_uti;
-        t_uti.Give(MCMacRawClipboard::CopyAsUTI(*t_type_string));
-        
-        // Convert from a StringRef to a CFString
-        CFStringRef t_type;
-        if (!MCStringConvertToCFStringRef(*t_uti, t_type))
-            return NULL;
-        
-        // Get the data for this type
-        NSData* t_bytes = [m_item dataForType:(NSString*)t_type];
-        CFRelease(t_type);
-        
-        // Convert the data to a DataRef
-        MCDataRef t_data;
-        if (!MCDataCreateWithBytes((const byte_t*)[t_bytes bytes], [t_bytes length], t_data))
-            return NULL;
-        
-        m_data = t_data;
-        return t_data;
-    }
-    else
-    {
-        // The item is an arbitrary Objective-C object so we can't really do
-        // anything with it. Return an empty data ref.
-        m_data = kMCEmptyData;
-        return kMCEmptyData;
-    }
+    // Convert the data to a DataRef
+    if (!MCDataCreateWithBytes((const byte_t*)[t_bytes bytes], [t_bytes length], &m_data))
+        return NULL;
+    
+    return MCValueRetain(*m_data);
 }

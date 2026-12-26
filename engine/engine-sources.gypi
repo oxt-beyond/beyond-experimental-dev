@@ -1073,6 +1073,7 @@
 			'test/test_socket_watcher.cpp',
 			'test/test_windows_program.cpp',
 			'test/test_w32_clipboard.cpp',
+			'test/test_mac_clipboard.mm',
 		],
 	},
 	
