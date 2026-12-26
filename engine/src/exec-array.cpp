@@ -421,6 +421,15 @@ void MCArraysExecSplitByColumn(MCExecContext& ctxt, MCStringRef p_string, MCArra
     uindex_t t_row_index;
     t_row_index = 0;
     
+    // OXT-Beyond: where the next column delimiter is, if there is one. It is looked for
+    // again when it has been passed. That was done for each cell, so where few rows have
+    // one, each row read all of the text up to the next.
+    bool t_column_known, t_column_exists;
+    t_column_known = false;
+    t_column_exists = false;
+    MCRange t_column_found;
+    t_column_found = MCRangeMake(0, 0);
+    
     while (t_success && t_offset < t_length)
     {
         // Find the end of this row
@@ -438,8 +447,15 @@ void MCArraysExecSplitByColumn(MCExecContext& ctxt, MCStringRef p_string, MCArra
         while (t_success && t_cell_offset <= t_row_found . offset)
         {
             // Find the end of this cell
+            if (!t_column_known || (t_column_exists && t_column_found . offset < t_cell_offset))
+            {
+                t_column_exists = MCStringFind(p_string, MCRangeMake(t_cell_offset, UINDEX_MAX), t_column_delim, ctxt . GetStringComparisonType(), &t_column_found);
+                t_column_known = true;
+            }
+            
             MCRange t_cell_found;
-            if (!MCStringFind(p_string, MCRangeMake(t_cell_offset, UINDEX_MAX), t_column_delim, ctxt . GetStringComparisonType(), &t_cell_found) || t_cell_found . offset > t_row_found . offset)
+            t_cell_found = t_column_found;
+            if (!t_column_exists || t_cell_found . offset > t_row_found . offset)
             {
                 t_cell_found . offset = t_row_found . offset;
                 // AL-2014-08-04: [[ Bug 13090 ]] Make sure cell offset is incremented eventually when the delimiter is not found

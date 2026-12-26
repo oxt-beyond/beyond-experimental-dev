@@ -261,3 +261,62 @@ on TestBug22962
 	split tVar by return and ": "
 	TestAssert "unicode split by unfound multi-char delimiter", the keys of tVar is "foo" & numToCodePoint(0x2192)
 end TestBug22962
+
+-- OXT-Beyond: each row read the text up to the next column delimiter, however far away
+-- that was, and all of what was left if there was none: with ten times as many rows it
+-- took a hundred times as long, in LiveCode 9.6.3 too
+on TestSplitByColumnWhereFewRowsHaveATab
+   local tKind, tWhere, tText, tRow, tTime, tColumns, tFirst, tSecond
+   repeat for each item tKind in "plain,Greek"
+      repeat for each item tWhere in "nowhere,in the last row,in each thousandth row"
+         put empty into tText
+         put empty into tSecond
+         repeat with tRow = 1 to 100000
+            put "row" && tRow after tText
+            if tKind is "Greek" and tRow is 7 then
+               put numToCodepoint(0x3B1) after tText
+            end if
+            if (tWhere is "in the last row" and tRow is 100000) or (tWhere is "in each thousandth row" and tRow mod 1000 is 0) then
+               put tab & "value" && tRow after tText
+               put "value" && tRow after tSecond
+            end if
+            put return after tText
+            put return after tSecond
+         end repeat
+         delete the last char of tText
+         delete the last char of tSecond
+         put tText into tColumns
+         put the milliseconds into tTime
+         split tColumns by column
+         put the milliseconds - tTime into tTime
+         TestAssert merge("it takes no minutes, [[tKind]], [[tWhere]]"), tTime < 10000
+
+         put tText into tFirst
+         set the itemDelimiter to tab
+         TestAssert merge("line 1000 of the first column, [[tKind]], [[tWhere]]"), line 1000 of tColumns[1] is item 1 of line 1000 of tText
+         TestAssert merge("the last line of it, [[tKind]], [[tWhere]]"), the last line of tColumns[1] is item 1 of the last line of tText
+         TestAssert merge("as many lines, [[tKind]], [[tWhere]]"), the number of lines of tColumns[1] is 100000
+         if tWhere is "nowhere" then
+            TestAssert merge("one column, [[tKind]]"), the number of elements of tColumns is 1 and tColumns[1] is tText
+         else
+            TestAssert merge("two columns, [[tKind]], [[tWhere]]"), the number of elements of tColumns is 2 and tColumns[2] is tSecond
+         end if
+         set the itemDelimiter to comma
+      end repeat
+   end repeat
+end TestSplitByColumnWhereFewRowsHaveATab
+
+-- OXT-Beyond: delimiters of several characters that begin in one another
+on TestSplitByColumnWithDelimitersThatOverlap
+   local tColumns
+   set the rowDelimiter to ";;"
+   set the columnDelimiter to ";"
+   put "a;b;;c;;;d;;" into tColumns
+   split tColumns by column
+   TestAssert "a row delimiter that begins with the column's", tColumns[1] is "a;;c;;" and tColumns[2] is "b;;;;d"
+   set the rowDelimiter to ";,"
+   set the columnDelimiter to ",a"
+   put "1,a2;,a3,a4;,5" into tColumns
+   split tColumns by column
+   TestAssert "a column delimiter that begins in the row's", tColumns[1] is "1;,a3;,5" and tColumns[2] is "2;,4;,"
+end TestSplitByColumnWithDelimitersThatOverlap

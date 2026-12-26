@@ -36,6 +36,33 @@ TestAssert "test", "0,abc,0" is not a color
 TestAssert "test", "red,green,blue" is not a color
 
 end TestGraphicsColors
+
+-- OXT-Beyond: the spaces of a name do not count. Each of them moved all that was
+-- behind it, and a text of some million characters took minutes to be no color.
+on TestColorNamesWithSpaces
+   local tText, tTime
+   TestAssert "spaces in a name", "light  sea   green" is a color
+   TestAssert "spaces, tabs and lines around it", (space & tab & "Light" & return & "SeaGreen" & space & space) is a color
+   TestAssert "spaces only", (space & space & tab) is not a color
+   TestAssert "another letter behind it", "light sea green x" is not a color
+   create invisible stack "ColorNamesWithSpaces"
+   create button "name" in card 1 of stack "ColorNamesWithSpaces"
+   create button "numbers" in card 1 of stack "ColorNamesWithSpaces"
+   set the backColor of button "name" of card 1 of stack "ColorNamesWithSpaces" to "light  sea   green"
+   set the backColor of button "numbers" of card 1 of stack "ColorNamesWithSpaces" to "32,178,170"
+   TestAssert "it is the color", the backPixel of button "name" of card 1 of stack "ColorNamesWithSpaces" is \
+         the backPixel of button "numbers" of card 1 of stack "ColorNamesWithSpaces"
+   delete stack "ColorNamesWithSpaces"
+
+   repeat 400000
+      put "a b c d e " after tText
+   end repeat
+   put the milliseconds into tTime
+   TestAssert "a long text is no color", tText is not a color
+   put the milliseconds - tTime into tTime
+   TestAssert "it takes no minutes", tTime < 10000
+end TestColorNamesWithSpaces
+
 on TestGraphicsPoints
 
 

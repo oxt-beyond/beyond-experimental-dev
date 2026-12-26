@@ -1751,12 +1751,13 @@ Boolean MCUIDC::lookupcolor(MCStringRef s, MCColor *color)
 		}
 		return True;
 	}
+	// OXT-Beyond: the spaces are taken out in one pass. (Each of them moved all that
+	// was behind it, so a long text took minutes to be no color.)
 	char *tptr = sptr;
-	while (*tptr)
-		if (isspace((uint1)*tptr))
-            memmove(tptr, tptr + 1, strlen(tptr));
-		else
-			tptr++;
+	for (const char *t_from = sptr; *t_from != '\0'; t_from++)
+		if (!isspace((uint1)*t_from))
+			*tptr++ = *t_from;
+	*tptr = '\0';
 	uint2 high = ELEMENTS(color_table);
 	uint2 low = 0;
 	int2 cond;
