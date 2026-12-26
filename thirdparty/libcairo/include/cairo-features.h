@@ -33,6 +33,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #define CAIRO_HAS_WIN32_FONT 1
 #elif defined(__APPLE__)
 #define CAIRO_HAS_QUARTZ_SURFACE 1
+#define CAIRO_HAS_QUARTZ_IMAGE_SURFACE 1
 #define CAIRO_HAS_QUARTZ_FONT 1
 #else
 /* Linux and Android: the FreeType font that Pango or the engine has open.

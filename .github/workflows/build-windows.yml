@@ -2003,7 +2003,8 @@ jobs:
       # its engine is in the package that the step above downloads. Both are
       # the engines of standalones, and run as on a desktop. Left out are the
       # damaged stacks, which this build refuses or repairs on purpose, and
-      # those of HyperCard, on which LiveCode's engine crashes
+      # those of HyperCard, on which LiveCode's engine crashes. About 2
+      # minutes
       - name: Old stacks, LiveCode 9.6.3 and this build
         if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
         timeout-minutes: 15

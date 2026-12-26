@@ -259,6 +259,7 @@
 									'sources':
 									[
 										'src/cairo-quartz-font.c',
+										'src/cairo-quartz-image-surface.c',
 										'src/cairo-quartz-surface.c',
 									],
 									

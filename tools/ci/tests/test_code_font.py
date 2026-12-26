@@ -247,10 +247,14 @@ class TheWindowsFaceWidth(unittest.TestCase):
         self.dw = read('libgraphics', 'src', 'directwrite-skia.cpp')
         self.flst = read('engine', 'src', 'w32flst.cpp')
         self.printer = read('engine', 'src', 'w32printer.cpp')
-        start = self.printer.index('static MCSysFontHandle MCGDIFontAtMeasuredWidth(')
-        self.helper = self.printer[start:self.printer.index('\n}\n', start)]
+        self.helper = self.function('static HFONT MCGDIFontAtMeasuredWidth(')
+        self.text = self.function('static void MCGDIDrawText(')
         start = self.printer.index('case MARK_TYPE_TEXT:')
-        self.text = self.printer[start:self.printer.index('case MARK_TYPE_RECTANGLE:', start)]
+        self.case = self.printer[start:self.printer.index('case MARK_TYPE_RECTANGLE:', start)]
+
+    def function(self, start):
+        start = self.printer.index(start)
+        return self.printer[start:self.printer.index('\n}\n', start)]
 
     def test_the_engine_records_and_forgets_the_width(self):
         self.assertIn('MCGFontSetPlatformFaceStretch(newfont, t_face_stretch);', self.flst)
@@ -267,14 +271,18 @@ class TheWindowsFaceWidth(unittest.TestCase):
 
     def test_printing_draws_at_the_measured_width(self):
         # only for a font with a width of its own: every other font as before
-        self.assertIn('if (MCGFontGetPlatformFaceStretch(p_font_struct -> fid) == 5)\n\t\treturn nil;', self.helper)
+        self.assertIn('if (MCGFontGetPlatformFaceStretch(MCFontGetFontStruct(p_font) -> fid) == 5)\n\t\treturn nil;',
+                      self.helper)
         # the width the layout measured, over the width GDI would draw
-        self.assertIn('MCFontMeasureTextFloat(p_mark -> text . font', self.helper)
+        self.assertIn('MCFontMeasureTextFloat(p_font, p_text', self.helper)
         self.assertIn('GetTextExtentPoint32W(p_dc', self.helper)
         self.assertIn('t_logfont . lfWidth = t_width;', self.helper)
         # chosen before the text is drawn, and deleted after
-        self.assertLess(self.text.index('MCGDIFontAtMeasuredWidth(t_dc, f, p_mark)'), self.text.index('TextOutW('))
+        self.assertLess(self.text.index('MCGDIFontAtMeasuredWidth(p_dc'), self.text.index('TextOutW('))
         self.assertLess(self.text.index('TextOutA('), self.text.index('DeleteObject(t_width_font)'))
+        # and every text of a page is drawn there
+        self.assertIn('MCGDIDrawText(t_dc, p_mark);', self.case)
+        self.assertNotIn('TextOut', self.case)
 
 
 class TheTourWeightCheck(unittest.TestCase):

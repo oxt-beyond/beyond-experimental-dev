@@ -662,7 +662,8 @@ on TestEditAGroup
 end TestEditAGroup
 
 -- The card closes when the editing starts, and the one that stands for the group when
--- it stops. Both get focusOut then
+-- it stops. Both get focusOut then. (So does a card that is left, before it is, by a
+-- handler of its focusOut, too)
 constant kEdit = "start editing group 'own' of card 'one'|"
 
 on TestEditAGroupWhenTheCardLosesTheFocus
@@ -670,7 +671,7 @@ on TestEditAGroupWhenTheCardLosesTheFocus
    repeat for each item tAction in "stop editing,lock messages|start editing group 'own' of card 'one'|unlock messages|stop editing"
       if tAction is "stop editing" then put kEdit before tAction
       _Check "goes to another card:" && tAction, "stack 'test'", \
-            "on focusOut|if the short name of this card of stack 'test' is not 'two' then go card 'two' of stack 'test'|WAIT|end focusOut", \
+            "local sIsGoing|on focusOut|if sIsGoing then exit focusOut|put true into sIsGoing|go card 'two' of stack 'test'|WAIT|end focusOut", \
             tAction, \
             "one+own+shared two+shared three+shared four at two"
       _Check "deletes the group:" && tAction, "stack 'test'", \

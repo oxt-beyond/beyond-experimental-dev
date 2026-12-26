@@ -53,6 +53,9 @@ without it read or write outside its memory, take forever, or give up the
 whole document for a font that it could have drawn in another way. The
 file must now end cleanly, with a whole PDF. Linux with a C compiler;
 skipped elsewhere. The checks of the sources run everywhere.
+
+OnMacOS builds what cairo has for macOS, which reads macOS' own fonts, and
+prints a page with it (thirdparty/cairo_quartz.c). macOS only.
 """
 
 import ast
@@ -357,6 +360,13 @@ class Sources(unittest.TestCase):
         self.assertEqual(there - {'pixman/pixman-region.c'}, built)
         self.assertEqual(cairo_sources('linux'), cairo_sources('android'))
 
+    def test_a_mac_checks_it_when_it_changes(self):
+        import yaml
+        workflow = yaml.safe_load(libraries.read(os.path.join(REPO, '.github', 'workflows', 'ci-checks-other-os.yml')))
+        triggers = workflow[True] if True in workflow else workflow['on']
+        for event in ('push', 'pull_request'):
+            self.assertIn('thirdparty/libcairo/**', triggers[event]['paths'])
+
     def test_the_answers_are_whole(self):
         expected = json.loads(libraries.read(os.path.join(FIXTURES, 'cairo.expected')))
         self.assertEqual([name for name, _ in pinned_fonts()], sorted(expected))
@@ -547,6 +557,50 @@ class Compiled(unittest.TestCase):
             status, _, stderr = make_pdf(self.checked, ARIMO, self.texts[0], '-', '2', options=['-l', '-f%d' % room])
             self.assertEqual((0, 'status 11 error while writing to output stream'),
                              (status, what_failed(status, stderr)), room)
+
+
+@unittest.skipUnless(sys.platform == 'darwin' and libraries.compiler(), 'builds with macOS\' own fonts: macOS only')
+class OnMacOS(unittest.TestCase):
+    """cairo's part for macOS, which no other system can build. (The engine's
+    build does, but not before a change is ready, and an hour passes before it
+    prints anything.)"""
+
+    def test_text_in_two_of_its_fonts(self):
+        work = tempfile.mkdtemp(prefix='oxt-cairo-test-')
+        self.addCleanup(shutil.rmtree, work, True)
+        target = cairo_target()
+        settings, = [settings for condition, settings in target['conditions'] if '"mac"' in condition]
+        frameworks = re.findall(r'/(\w+)\.framework', ' '.join(settings['link_settings']['libraries']))
+        self.assertIn('CoreText', frameworks)
+        zlib_root = os.path.join(THIRDPARTY, 'libz')
+        zlib_include = ['-I' + os.path.join(zlib_root, 'include'), '-I' + os.path.join(zlib_root, 'src')]
+        flags = ['-mmacosx-version-min=11.0'] + ['-D' + define for define in target['defines']] + ['-DNDEBUG']
+        flags += ['-I' + os.path.join(CAIRO, folder) for folder in target['include_dirs']] + zlib_include
+        archives = [archive_of(os.path.join(work, 'z'), zlib_root, zlib_sources(THIRDPARTY), flags[:1] + zlib_include),
+                    archive_of(os.path.join(work, 'cairo'), CAIRO, cairo_sources('mac'), flags)]
+        program, path = os.path.join(work, 'cairo_quartz'), os.path.join(work, 'text.pdf')
+        subprocess.run([libraries.compiler(), '-O1', '-w'] + flags + [os.path.join(FIXTURES, 'cairo_quartz.c')]
+                       + archives[::-1] + ['-lm'] + sum((['-framework', name] for name in frameworks + ['CoreFoundation']), [])
+                       + ['-o', program], check=True)
+        done = subprocess.run([program, path], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
+        self.assertEqual((0, b''), (done.returncode, done.stderr))
+        left, bottom, width, height = [float(n) for n in done.stdout.split(b'\n')[1].split()]
+
+        with open(path, 'rb') as f:
+            page, = pdf_page.Shown(f.read()).pages
+        *words, emoji = pdf_page.letters(page.marks)
+        self.assertEqual('Z\xfcrich 10', ''.join(letter['characters'] for letter in words))
+        self.assertEqual({'Helvetica'}, {letter['font'] for letter in words})
+        self.assertEqual([24, 0, 0, 24, 20, 160], [round(n, 2) for n in words[0]['place']])
+        # an emoji is a picture in its colours, on the pixels that it touches
+        self.assertEqual('\U0001f600', emoji['characters'])
+        picture, = emoji['marks']
+        self.assertEqual('picture', picture.kind)
+        self.assertEqual(3, picture['pixels'].depth)
+        colours = picture['pixels'].data
+        self.assertTrue(any(colours[at] != colours[at + 1] for at in range(0, len(colours), 3)), 'the emoji is grey')
+        for is_at, wanted in zip(picture.around, (left, bottom, left + width, bottom + height)):
+            self.assertAlmostEqual(wanted, is_at, delta=2.5, msg=(picture.around, done.stdout))
 
 
 @unittest.skipUnless(CAN_BUILD, WHY_NOT)

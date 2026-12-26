@@ -627,8 +627,13 @@ while True:
     while not os.path.exists(path) and time.time() < end:
         changed += notices_taken()
         time.sleep(0.01)
-    time.sleep(0.05)
-    label = open(path).read().split()[0] if os.path.exists(path) else 'quit'
+    # (the file is made, then written: its word may come a moment later)
+    label, end = [], time.time() + 20
+    while not label and os.path.exists(path) and time.time() < end:
+        time.sleep(0.01)
+        with open(path) as f:
+            label = f.read().split()
+    label = label[0] if label else 'quit'
     if label == 'quit':
         break
     changed += notices_taken()
@@ -875,6 +880,18 @@ class TheSteps(unittest.TestCase):
         self.assertEqual(whats.count(self.NOTHING), 1)
         # the window was put above the others once for each start of the engine
         self.assertEqual(self.windows.forwarded, [1234] * len(dsc.RUNS))
+
+    def test_a_step_whose_word_comes_a_moment_after_its_file_is_waited_for(self):
+        # (dark_switch_check makes the file, then writes it: a Windows runner
+        # on 26 December 2026 was slow enough in between for the stand-in to
+        # read no word, and to end)
+        def slowly(path, *args, **how):
+            f = open(path, *args, **how)
+            if os.path.basename(path).startswith('go-'):
+                time.sleep(0.2)
+            return f
+        with mock.patch.object(dsc, 'open', slowly, create=True):
+            self.assertEqual(self.failures('good'), {})
 
     def test_0_2_7_fails_as_it_was_measured(self):
         # (Windows Server 2025 with visual styles, 10 November 2026: light

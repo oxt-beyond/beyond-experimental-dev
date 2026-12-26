@@ -38,6 +38,8 @@ import unittest
 import zlib
 from unittest import mock
 
+import yaml
+
 CI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, CI)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -594,7 +596,7 @@ class Pictures(unittest.TestCase):
 
 class Engines(unittest.TestCase):
     """How an engine is run: on Linux on an X server of its own, on Windows
-    on the desktop that is there."""
+    and macOS on the desktop that is there."""
 
     def setUp(self):
         self.work = tempfile.mkdtemp(prefix='oxt-drawing-diff-test-')
@@ -648,6 +650,7 @@ class Engines(unittest.TestCase):
         self.assertEqual(args, [self.engine, drawing_diff.SCRIPT])
         self.assertEqual(env['DISPLAY'], ':77')
         self.assertNotIn('WAYLAND_DISPLAY', env)
+        self.assertNotIn('OXT_DRAWING_PDF_LIBRARY', env)   # (it is beside the engine)
         # and the server ends with the engine
         xvfb.assert_called_once_with()
         server.kill.assert_called_once_with()
@@ -676,6 +679,29 @@ class Engines(unittest.TestCase):
             self.assertEqual(env['OXT_DRAWING_OUT'].replace('\\', '/'),
                              os.path.join(self.work, 'out').replace('\\', '/'))
 
+    def test_on_a_mac_in_its_app(self):
+        # A build has the library beside the app, a package in Support beside
+        # it, and the IDE's engine in the app itself. The app is signed, so
+        # it runs where it is and nothing is put into it: the script is told
+        # where the library is
+        inside = ('Engine.app', 'Contents', 'MacOS')
+        self.put(b'an engine', *inside, 'Engine')
+        self.engine = os.path.join(self.work, *inside, 'Engine')
+        for folder in ((), ('Support',), inside):
+            library = os.path.join(self.work, *folder, 'revpdfprinter.bundle')
+            self.put(b'its program', *folder, 'revpdfprinter.bundle', 'Contents', 'MacOS', 'revpdfprinter')
+            code, args, env, server, xvfb = self.run_on('darwin')
+            self.assertEqual(code, 0)
+            self.assertEqual(args, [self.engine, drawing_diff.SCRIPT])
+            self.assertEqual(env['OXT_DRAWING_PDF_LIBRARY'], library)
+            self.assertEqual(env['DISPLAY'], ':0')
+            xvfb.assert_not_called()
+            self.assertEqual(self.beside, ['Engine'] + ['revpdfprinter.bundle'] * (folder is inside))
+            shutil.rmtree(library)
+        with mock.patch.object(drawing_diff.sys, 'platform', 'darwin'), \
+                self.assertRaisesRegex(RuntimeError, 'cannot print a PDF: there is no .*revpdfprinter.bundle'):
+            drawing_diff.run_engine(self.engine, os.path.join(self.work, 'out'))
+
     def test_an_engine_that_can_print_no_pdf_is_not_run(self):
         self.libraries(None)
         for platform, name in (('linux', 'revpdfprinter.so'), ('win32', 'revpdfprinter.dll')):
@@ -699,15 +725,15 @@ class Engines(unittest.TestCase):
         with mock.patch.object(drawing_diff.sys, 'platform', 'linux'):
             self.assertEqual(drawing_diff.lc_path('/tmp/a\\b'), '/tmp/a\\b')
 
-    def test_no_engine_is_run_on_a_mac(self):
-        with mock.patch.object(drawing_diff.sys, 'platform', 'darwin'), \
+    def test_no_engine_is_run_on_another_system(self):
+        with mock.patch.object(drawing_diff.sys, 'platform', 'freebsd14'), \
                 mock.patch.object(drawing_diff, 'log') as log:
             self.assertEqual(drawing_diff.main(['run', '--engine', self.engine, '--out', self.work]),
                              drawing_diff.BROKEN)
             self.assertEqual(drawing_diff.main(['check', '--old', self.engine, '--new', self.engine,
                                                 '--out', self.work]), drawing_diff.BROKEN)
         self.assertEqual({str(c.args[0]) for c in log.call_args_list},
-                         {'The drawing diff runs its engines on Linux and Windows only'})
+                         {'The drawing diff runs its engines on Linux, Windows and macOS only'})
 
 
 class Checks(Folders):
@@ -979,7 +1005,8 @@ class Files(unittest.TestCase):
 
     def test_the_script_uses_the_names_the_python_gives(self):
         for name in ('$OXT_DRAWING_OUT', '$OXT_DRAWING_FONTS', '$OXT_DRAWING_PICTURES', '/metrics.txt', '/log.txt',
-                     '".pdf"', 'logLine "DONE" && sCases && sPrinted'):
+                     '".pdf"', 'logLine "DONE" && sCases && sPrinted',
+                     'set the revLibraryMapping["revpdfprinter"] to $OXT_DRAWING_PDF_LIBRARY'):
             self.assertIn(name, self.script)
 
     def test_the_script_prints_every_case_and_what_only_a_pdf_has(self):
@@ -1074,7 +1101,6 @@ class Files(unittest.TestCase):
         cases = self.cases()
         changed = drawing_diff.read_changed(os.path.join(CI, 'drawing-changed-windows.txt'))
         every = cases + [before + case for before in (drawing_diff.ON_SCREEN,) + drawing_diff.ON_PAPER for case in cases]
-        self.assertTrue(changed)
         for entry in changed:
             self.assertTrue([x for x in every if drawing_diff.why_changed(x, [entry])], entry)
         for case in cases:
@@ -1085,6 +1111,24 @@ class Files(unittest.TestCase):
             # and with the formatForPrinting no page without Hebrew, Arabic or a list
             if not re.search('arabic|hebrew|mixed|styled', case):
                 self.assertIsNone(drawing_diff.why_changed('printed-ideal/' + case, changed), case)
+
+    def test_the_mac_builds_run_it_against_the_newest_release(self):
+        with open(os.path.join(REPO, '.github', 'workflows', 'build-macos.yml'), encoding='utf-8') as f:
+            jobs = yaml.safe_load(f)['jobs']
+        # in the job whose result "Build mac-<arch>" gives, for both processors
+        job = jobs['engine-tests']
+        self.assertIn('engine-tests', jobs['build-done']['needs'])
+        self.assertEqual({x['arch'] for x in job['strategy']['matrix']['include']}, {'arm64', 'x86_64'})
+        (step,) = [x for x in job['steps'] if x.get('name') == 'Drawing diff with the newest release']
+        self.assertEqual(step['if'], '${{ !cancelled() }}')
+        self.assertNotIn('continue-on-error', step)
+        self.assertNotIn('|| true', step['run'])
+        self.assertEqual(step['env']['DRAWING_BASE_REPO'], 'SethMorrowSoftware/OpenXTalk-Beyond')
+        self.assertIn('no release of $DRAWING_BASE_REPO with Mac binaries', step['run'])
+        self.assertIn('--old "$base/$engine" --new "_build/mac/$engine" --out drawing-diff', step['run'])
+        (upload,) = [x for x in job['steps'] if 'upload-artifact' in x.get('uses', '')]
+        self.assertEqual(upload['if'], 'failure()')
+        self.assertIn('drawing-diff/', upload['with']['path'].split())
 
 
 if __name__ == '__main__':

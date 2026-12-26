@@ -992,6 +992,11 @@ on runCases
       else
          allCases
          if canPrint() then
+            -- The library that prints is beside the engine or, on macOS, where
+            -- the engine is in an app, where the Python script found it
+            if $OXT_DRAWING_PDF_LIBRARY is not empty then
+               set the revLibraryMapping["revpdfprinter"] to $OXT_DRAWING_PDF_LIBRARY
+            end if
             put true into sPrinting
             allCases
             pdfCases

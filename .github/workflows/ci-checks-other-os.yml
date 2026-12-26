@@ -36,7 +36,8 @@
 # Its Windows and macOS halves are checked here, with the sanitizers on
 # macOS, before any build has them. So is coretextlayout.mm, which lays out
 # the text of a PDF that is printed on macOS (tests/test_text_layout.py), and
-# textlayout.h, which it includes.
+# textlayout.h, which it includes. And thirdparty/libcairo, which writes that
+# PDF, and whose part for macOS only a Mac can build (tests/test_cairo_pdf.py).
 name: CI checks (Windows, macOS)
 
 on:
@@ -51,6 +52,7 @@ on:
       - 'engine/src/unixthread.h'
       - 'engine/src/coretextlayout.mm'
       - 'engine/src/textlayout.h'
+      - 'thirdparty/libcairo/**'
   pull_request:
     branches: [ main ]
     paths: *script-paths

@@ -246,8 +246,6 @@ on:
       - 'tools/ci/web-tests.livecodescript'
       - 'tools/ci/web_tests.py'
       - 'tools/ci/win_crashtrace.py'
-      - 'tools/ci/old-externals-check.livecodescript'
-      - 'tools/ci/old_externals_check.py'
       - 'tools/ci/window-frame-check.livecodescript'
       - 'tools/ci/window_frame_check.py'
       - 'tools/ci/dark-switch-check.livecodescript'
@@ -860,6 +858,35 @@ jobs:
         run: python3 tools/ci/mac_exchange_check.py --engine
           _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
 
+      # The same text and shapes, made by the newest release and by this
+      # build (tools/ci/drawing_diff.py; see the Linux package check's step
+      # of that name, and there why the release is OXT-Beyond's own):
+      # nothing a script can measure, no pixel and nothing that a printed
+      # PDF shows may differ. CoreText lays out the text here and macOS
+      # draws the controls, so no other system's check says anything about
+      # this one. The pictures and PDFs of a difference are uploaded below
+      - name: Drawing diff with the newest release
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAWING_BASE_REPO: SethMorrowSoftware/OpenXTalk-Beyond
+        run: |
+          base="$RUNNER_TEMP/drawing-base"
+          mkdir -p "$base"
+          tag=
+          for t in $(gh release list --repo "$DRAWING_BASE_REPO" --exclude-drafts --limit 30 --json tagName --jq '.[].tagName' | grep -E '^v[0-9]'); do
+            if gh release download "$t" --repo "$DRAWING_BASE_REPO" --pattern '*-mac-universal-binaries.tar.xz' --dir "$base"; then
+              tag=$t
+              break
+            fi
+          done
+          [ -n "$tag" ] || { echo "::error::no release of $DRAWING_BASE_REPO with Mac binaries to compare the drawing with"; exit 1; }
+          echo "The release compared with: $tag of $DRAWING_BASE_REPO"
+          tar -xJf "$base"/*-mac-universal-binaries.tar.xz -C "$base"
+          engine=Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
+          python3 tools/ci/drawing_diff.py check --old "$base/$engine" --new "_build/mac/$engine" --out drawing-diff
+
       # The engine test suites of tests/ (tools/ci/run_engine_tests.py): the
       # LiveCode Script tests of tests/lcs, each run on its own by the
       # standalone engine of the build (Standalone-Community.app), with -ui
@@ -912,12 +939,26 @@ jobs:
           --title "Exported names, the newest release and this build"
           --removed tools/ci/removed-exports.txt --fail-on-missing
 
-      - name: Upload the engine tests' log
+      # Externals that were made before this build, loaded into it and used,
+      # as the Windows and Linux builds do with theirs
+      # (tools/ci/old_externals_check.py): revXML, revZip, revSpeech, revDB
+      # and its drivers as OXT-Beyond 0.1.0 had them, the first release with
+      # a Mac build, the old revDB with this build's drivers and this build's
+      # revDB with the old drivers
+      - name: Old externals
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: python3 tools/ci/old_externals_check.py --bin _build/mac/Release --out old-externals
+
+      - name: Upload the engine tests' log and the drawing diff
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: engine-tests-log-mac-${{ matrix.arch }}
-          path: engine-tests.log
+          path: |
+            engine-tests.log
+            drawing-diff/
+            old-externals/
           if-no-files-found: ignore
           retention-days: 14
 

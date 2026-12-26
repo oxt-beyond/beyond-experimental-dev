@@ -23,9 +23,11 @@ tools/ci/exec_tests.py. Until then nothing ran them.
 
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import yaml
 
@@ -228,10 +230,6 @@ class Workflow(unittest.TestCase):
         self.assertFalse(any(re.search(x, 'exec: math/EvalAbsAsReal: TestBlock1') for x in ON_THE_DESKTOP))
 
 
-if __name__ == '__main__':
-    unittest.main()
-
-
 class Serial(unittest.TestCase):
     """The legacy file tests make, rename and delete the same test.tmp and
     folders in the one working folder the tests share: with --jobs they run
@@ -280,3 +278,39 @@ class Serial(unittest.TestCase):
             self.assertTrue(named, 'no legacy test is ' + entry)
             for name in named:
                 self.assertTrue(name.startswith(run_engine_tests.SERIAL_FILES), name)
+
+
+class WhatTheyPrint(unittest.TestCase):
+    """What an engine prints is in files that come with it and go with it.
+    files/EvalFiles goes through the files of the temporary folder, and
+    failed once on win-x86: two of them were gone before it came to them,
+    because an engine that ran beside it had ended."""
+
+    def test_it_is_not_in_the_folder_that_a_test_goes_through(self):
+        show = 'import os, sys; print([n for n in os.listdir(sys.argv[1]) if os.path.isfile(os.path.join(sys.argv[1], n))])'
+        with tempfile.TemporaryDirectory() as folder:
+            run_engine_tests.output_folder.cache_clear()
+            try:
+                # (files with a name, as Windows has them: elsewhere a
+                # temporary file has none, and nothing sees it)
+                with mock.patch.object(tempfile, 'tempdir', folder), \
+                     mock.patch.object(tempfile, 'TemporaryFile', tempfile.NamedTemporaryFile):
+                    status, out, err = run_engine_tests.run_process(
+                        [sys.executable, '-c', show, folder], None, dict(os.environ), 60)
+                    of_the_run = run_engine_tests.output_folder()
+                    self.assertEqual(run_engine_tests.output_folder(), of_the_run)
+            finally:
+                run_engine_tests.output_folder.cache_clear()
+            self.assertEqual((status, out.strip(), err), (0, '[]', ''))
+            self.assertEqual(os.path.dirname(of_the_run), folder)
+            self.assertEqual(os.listdir(of_the_run), [])
+
+    def test_the_folder_goes_with_the_run(self):
+        folder = subprocess.run([sys.executable, '-c', 'import run_engine_tests; print(run_engine_tests.output_folder())'],
+                                cwd=CI, stdout=subprocess.PIPE, check=True).stdout.decode().strip()
+        self.assertIn('engine-tests-', folder)
+        self.assertFalse(os.path.exists(folder))
+
+
+if __name__ == '__main__':
+    unittest.main()

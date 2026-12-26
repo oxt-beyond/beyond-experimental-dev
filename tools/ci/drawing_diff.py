@@ -25,13 +25,14 @@ nothing a script can measure, and no pixel, may differ.
 
   python3 tools/ci/drawing_diff.py run --engine FILE --out DIR
       Runs tools/ci/drawing-diff.livecodescript in a standalone engine
-      (the runtime's Standalone, standalone-community in a build's output):
-      on Linux on an X server of its own (Xvfb), on Windows on the desktop
-      of whoever runs it. The engine's PDF library, revpdfprinter, must be
-      beside it or, as in a package, in Support. The script writes
-      metrics.txt, one <case>.png per case, the same card printed as
-      <case>.pdf and log.txt into DIR. Exit status 0 when it made every
-      case, 2 when it did not.
+      (the runtime's Standalone, standalone-community in a build's output,
+      on macOS the program in Standalone-Community.app): on Linux on an X
+      server of its own (Xvfb), on Windows and macOS on the desktop of
+      whoever runs it. The engine's PDF library, revpdfprinter, must be
+      beside it (on macOS beside its app or in it) or, as in a package, in
+      Support. The script writes metrics.txt, one <case>.png per case, the
+      same card printed as <case>.pdf and log.txt into DIR. Exit status 0
+      when it made every case, 2 when it did not.
 
   python3 tools/ci/drawing_diff.py compare OLD NEW [--report DIR]
       Compares two such folders. Exit status 0 when they are the same, 1
@@ -62,12 +63,12 @@ nothing a script can measure, and no pixel, may differ.
       not in its text: the letters, their places and the fonts.
 
   --changed FILE (compare and check)
-      The cases that were changed on purpose, with the reason for each
-      (tools/ci/drawing-changed-windows.txt says how). An entry stands for the
-      PDF of a case, which may then differ, and the old engine may make it
-      another way each time. Or, as screen/<case>, for its picture, whose
-      pixels may differ then. Everything else of the case is compared as
-      always.
+      The cases that were changed on purpose, one a line, with the reason
+      behind each ("*" stands for any characters, "#" starts a comment). An
+      entry stands for the PDF of a case, which may then differ, and the old
+      engine may make it another way each time. Or, as screen/<case>, for its
+      picture, whose pixels may differ then. Everything else of the case is
+      compared as always.
 
 What is compared:
 
@@ -103,11 +104,10 @@ The web engine has the same check in tools/ci/drawing_diff_web.py and
 OXT-Beyond's own Android engine in tools/ci/drawing_diff_android.py, which
 run the same script there and use this file's comparison; they print no
 PDF. tools/ci/drawing_diff_printer.py compares what a printer of Windows
-makes of the same cards. What none of them covers yet, and so says nothing
-about, is macOS (the plan's later step). The fonts are the repository's
-(FONTS), loaded by the script, so the outlines are the same on every
-machine; the cases in the engine's default font use the machine's, which is
-why both engines must run on the same machine.
+makes of the same cards. The fonts are the repository's (FONTS), loaded by
+the script, so the outlines are the same on every machine; the cases in the
+engine's default font use the machine's, which is why both engines must run
+on the same machine.
 
 Only the Python 3 standard library is used.
 """
@@ -854,17 +854,22 @@ def font_list(repo=REPO):
 
 
 def runs_here():
-    """Whether this system's engines can be run: Linux's and Windows'."""
-    return sys.platform.startswith('linux') or sys.platform == 'win32'
+    """Whether this system's engines can be run: Linux's, Windows' and macOS'."""
+    return sys.platform.startswith('linux') or sys.platform in ('win32', 'darwin')
 
 
 def pdf_library(engine):
     """The library an engine prints a PDF with: beside it in a build's
-    output, in Support in a package."""
-    name = 'revpdfprinter' + ('.dll' if sys.platform == 'win32' else '.so')
-    paths = [os.path.join(os.path.dirname(engine), *x) for x in ((name,), ('Support', name))]
+    output, in Support in a package. A Mac's engine is <app>/Contents/MacOS/
+    <engine>, and its library is beside the app or, in some apps, in it."""
+    name = 'revpdfprinter' + {'win32': '.dll', 'darwin': '.bundle'}.get(sys.platform, '.so')
+    folder = os.path.dirname(engine)
+    folders = [folder]
+    if sys.platform == 'darwin':
+        folders.append(os.path.normpath(os.path.join(folder, '..', '..', '..')))
+    paths = [os.path.join(x, *y) for x in folders for y in ((name,), ('Support', name))]
     for path in paths:
-        if os.path.isfile(path):
+        if os.path.exists(path):
             return path
     raise RuntimeError('%s cannot print a PDF: there is no %s' % (engine, ' and no '.join(paths)))
 
@@ -877,7 +882,7 @@ def run_engine(engine, out, timeout=600, more=None):
     if not os.path.isfile(engine):
         raise RuntimeError('no engine at %s' % engine)
     library = pdf_library(engine)
-    if os.path.dirname(library) != os.path.dirname(engine):
+    if sys.platform != 'darwin' and os.path.dirname(library) != os.path.dirname(engine):
         # An engine looks for it beside itself, which is where a standalone
         # has it: a copy of the two, for as long as the script runs
         with tempfile.TemporaryDirectory() as folder:
@@ -891,8 +896,12 @@ def run_engine(engine, out, timeout=600, more=None):
     env = dict(os.environ)
     env.update({'OXT_DRAWING_OUT': lc_path(out), 'OXT_DRAWING_FONTS': font_list(),
                 'OXT_DRAWING_PICTURES': file_list(PICTURES)}, **(more or {}))
+    if sys.platform == 'darwin':
+        # (an app is signed, so nothing is put into it: the script says where
+        # the library is)
+        env['OXT_DRAWING_PDF_LIBRARY'] = library
     xvfb = None
-    if sys.platform != 'win32':
+    if sys.platform not in ('win32', 'darwin'):
         xvfb, env['DISPLAY'] = start_xvfb()
         env.pop('WAYLAND_DISPLAY', None)
     try:
@@ -1039,7 +1048,7 @@ def main(argv=None):
         changed = read_changed(args.changed) if getattr(args, 'changed', None) else ()
         if args.command == 'run':
             if not runs_here():
-                log('The drawing diff runs its engines on Linux and Windows only')
+                log('The drawing diff runs its engines on Linux, Windows and macOS only')
                 return BROKEN
             metrics, pictures, _, pdfs = run_and_read(args.engine, args.out, args.timeout)
             log('%d cases, %d measurements, %d PDFs, in %s' % (len(pictures), len(metrics), len(pdfs), args.out))
@@ -1048,7 +1057,7 @@ def main(argv=None):
             found = compare_runs(read_run(args.old), read_run(args.new), args.report, args.other_theme, changed)
             return finish(found, args.report, args.old, args.new, printed=True, changed=changed)
         if not runs_here():
-            log('The drawing diff runs its engines on Linux and Windows only')
+            log('The drawing diff runs its engines on Linux, Windows and macOS only')
             return BROKEN
         return check_engines(lambda engine, out: run_and_read(engine, out, args.timeout), args.old, args.new, args.out,
                              other_theme=args.other_theme, printed=True, changed=changed)

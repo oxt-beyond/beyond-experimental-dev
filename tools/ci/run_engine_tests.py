@@ -145,7 +145,9 @@ annotations and the job summary. Exit status: 0 when no test failed that is not 
 """
 
 import argparse
+import atexit
 import concurrent.futures
+import functools
 import os
 import platform
 import re
@@ -361,6 +363,17 @@ def kill_tree(proc):
         pass
 
 
+@functools.lru_cache(maxsize=None)
+def output_folder():
+    """The folder for what the programs print: one for the whole run, in the
+    temporary folder. In the temporary folder itself those files would come
+    and go, on Windows, while a test that runs beside others goes through the
+    files there (files/EvalFiles of the legacy engine tests)."""
+    folder = tempfile.mkdtemp(prefix='engine-tests-')
+    atexit.register(shutil.rmtree, folder, ignore_errors=True)
+    return folder
+
+
 def run_process(cmd, cwd, env, timeout):
     """(exit status or None after a timeout, stdout text, stderr text).
 
@@ -372,7 +385,8 @@ def run_process(cmd, cwd, env, timeout):
         kwargs['creationflags'] = subprocess.CREATE_NEW_PROCESS_GROUP
     else:
         kwargs['start_new_session'] = True
-    with tempfile.TemporaryFile() as out_file, tempfile.TemporaryFile() as err_file:
+    folder = output_folder()
+    with tempfile.TemporaryFile(dir=folder) as out_file, tempfile.TemporaryFile(dir=folder) as err_file:
         try:
             proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
                                     stdout=out_file, stderr=err_file, **kwargs)
