@@ -318,6 +318,22 @@ bool MCStringSubstringIsEqualToCString(MCStringRef p_string, MCRange p_range, co
     return MCStringSubstringIsEqualToNativeChars(p_string, p_range, (const char_t *)p_cstring, strlen(p_cstring), p_options);
 }
 
+// The unit of UTF-32 at p_offset. If there are not enough bytes for it, those that it
+// lacks are zero.
+static codepoint_t __MCStringGetUTF32Unit(const byte_t *p_bytes, uindex_t p_byte_count, uindex_t p_offset)
+{
+	if (p_byte_count - p_offset < sizeof(codepoint_t))
+	{
+		codepoint_t t_last = 0;
+		MCMemoryCopy(&t_last, p_bytes + p_offset, p_byte_count - p_offset);
+		return t_last;
+	}
+	
+	codepoint_t t_unit;
+	MCMemoryCopy(&t_unit, p_bytes + p_offset, sizeof(t_unit));
+	return t_unit;
+}
+
 // Create an immutable string from the given bytes, interpreting them using
 // the specified encoding.
 MC_DLLEXPORT_DEF
@@ -383,21 +399,22 @@ bool MCStringCreateWithBytes(const byte_t *p_bytes, uindex_t p_byte_count, MCStr
         case kMCStringEncodingUTF32LE:
         case kMCStringEncodingUTF32BE:
 		{
-			// Round the byte count to a multiple of UTF-32 units
-			p_byte_count = ((p_byte_count + sizeof(uint32_t) - 1) & ~(sizeof(uint32_t) - 1));
+			// One to three bytes at the end count as a unit too
+			uindex_t t_unit_count;
+			t_unit_count = p_byte_count / sizeof(uint32_t) +
+			               (p_byte_count % sizeof(uint32_t) != 0 ? 1 : 0);
 			
             // Convert the string to UTF-16 first.
 			MCAutoArray<unichar_t> t_buffer;
-			if (!t_buffer.Extend(p_byte_count / sizeof(uint32_t)))
+			if (!t_buffer.Extend(t_unit_count))
                 return false;
             
-			uindex_t t_in_offset;
 			uindex_t t_out_offset = 0;
-			for (t_in_offset = 0; t_in_offset < p_byte_count; t_in_offset += sizeof(uint32_t))
+			for (uindex_t t_unit = 0; t_unit < t_unit_count; t_unit++)
 			{
 				// BMP characters are output unchanged, non-BMP requires surrogate pairs
 				codepoint_t t_codepoint;
-				t_codepoint = *(uint32_t*)&p_bytes[t_in_offset];
+				t_codepoint = __MCStringGetUTF32Unit(p_bytes, p_byte_count, t_unit * sizeof(uint32_t));
                 
                 if (p_encoding == kMCStringEncodingUTF32BE)
                     t_codepoint = MCSwapInt32BigToHost(t_codepoint);
@@ -2959,92 +2976,58 @@ bool MCStringConvertToUTF32(MCStringRef self, uint32_t *&r_codepoints, uinteger_
 {
 	__MCAssertIsString(self);
 
-    if (MCStringIsNative(self))
+    if (__MCStringIsIndirect(self))
+        self = self -> string;
+    
+    // There are never more codepoints than codeunits. (One more is for the zero
+    // after the last one.)
+    MCAutoArray<uint32_t> t_codepoints;
+    if (!t_codepoints . New(self -> char_count + 1))
+        return false;
+    
+    uindex_t t_codepoint_count;
+    t_codepoint_count = 0;
+    if (__MCStringIsNative(self))
     {
-        // Shortcut for native string - no surrogate pair checking
-        uindex_t t_char_count;
-        const char_t* t_chars;
-        uint32_t *t_codepoints;
-        
-        t_chars = MCStringGetNativeCharPtrAndLength(self, t_char_count);
-        
-        // SN-2015-07-03: [[ Bug 15571 ]] Allocate the right size
-        if (!MCMemoryAllocate((t_char_count + 1) * sizeof(uint32_t), t_codepoints))
-            return false;
-        
-        for (uindex_t i = 0 ; i < t_char_count; ++i)
-            t_codepoints[i] = (uint32_t)t_chars[i];
-        
-        r_codepoints = t_codepoints;
-        r_char_count = t_char_count;
-        return true;
+        // A native character is always one codepoint.
+        for (uindex_t i = 0; i < self -> char_count; ++i)
+        {
+            char_t t_char;
+            t_char = self -> native_chars[i];
+            t_codepoints[i] = t_char < 0x80 ? t_char : MCUnicodeCharMapFromNative(t_char);
+        }
+        t_codepoint_count = self -> char_count;
     }
     else
     {
-        uindex_t t_char_count;
-        uindex_t t_codepoint_count;
-        const unichar_t *t_unichars;
-        MCAutoArray<uint32_t> t_codepoints;
-        bool t_invalid_char;
-        
-        t_unichars = MCStringGetCharPtr(self);
-        t_char_count = MCStringGetLength(self);
-        t_codepoint_count = 0;
-        t_invalid_char = false; 
-        
-        if (!t_codepoints . New(t_char_count + 1))
-            return false;
-        
-        // Loop up to the penultimate char, to avoid the checking of the index each
-        // time a trail surrogate must be found - a pair may be broken if imported for instance
-        uindex_t i = 0;
-        for (; i < t_char_count - 1 && !t_invalid_char; ++i)
+        for (uindex_t i = 0; i < self -> char_count; ++i)
         {
-            if (t_unichars[i] > 0xD7FF && t_unichars[i] < 0xDC00)
+            codepoint_t t_codepoint;
+            t_codepoint = self -> chars[i];
+            
+            // The two halves of a surrogate pair are one codepoint. A first half
+            // that another character follows is an error, as a pair may have been
+            // broken; as the last character of the text it stays as it is.
+            if (t_codepoint >= 0xD800 && t_codepoint < 0xDC00 &&
+                i + 1 < self -> char_count)
             {
-                // Surrogate lead found
-                if (t_unichars[i+1] > 0xDBFF && t_unichars[i+1] < 0xE000)
-                {
-                    // SN-2015-07-03: [[ Bug 15571 ]] Codepoint and UTF-16 index will not
-                    //  remain the same if any surrogate pair appears.
-                    // Surogate trail found: valid surrogate pair
-                    t_codepoints[t_codepoint_count] = MCUnicodeSurrogatesToCodepoint(t_unichars[i], t_unichars[i+1]);
-                    ++i;
-                }
-                else
-                    t_invalid_char = true;
-            }
-            else
-            {
-                // SN-2015-07-03: [[ Bug 15571 ]] Codepoint and UTF-16 index will not
-                //  remain the same if any surrogate pair appears.
-                t_codepoints[t_codepoint_count] = (uint32_t)t_unichars[i];
+                if (self -> chars[i + 1] < 0xDC00 || self -> chars[i + 1] >= 0xE000)
+                    return false;
+                
+                t_codepoint = MCUnicodeSurrogatesToCodepoint(self -> chars[i], self -> chars[i + 1]);
+                ++i;
             }
             
-            ++t_codepoint_count;
+            t_codepoints[t_codepoint_count++] = t_codepoint;
         }
-        
-        if (t_invalid_char)
-            return false;
-        
-        // Add the last codeunit
-        if (i < t_char_count)
-        {
-            // SN-2015-07-03: [[ Bug 15571 ]] Codepoint and UTF-16 index will not
-            //  remain the same if any surrogate pair appears.
-            t_codepoints[t_codepoint_count] = (uint32_t)t_unichars[i];
-            ++t_codepoint_count;
-        }
-        
-        t_codepoints . Shrink(t_codepoint_count + 1);
-        t_codepoints . Take(r_codepoints, r_char_count);
-        // SN-2015-07-03: [[ Bug 15571 ]] The NULL codepoint is not amongst the
-        //  char count.
-        r_char_count = t_codepoint_count;
-        return true;
     }
     
-    return false;
+    // SN-2015-07-03: [[ Bug 15571 ]] The NULL codepoint is not amongst the
+    //  char count.
+    t_codepoints . Shrink(t_codepoint_count + 1);
+    t_codepoints . Take(r_codepoints, r_char_count);
+    r_char_count = t_codepoint_count;
+    return true;
 }
 
 #ifdef __WINDOWS__
