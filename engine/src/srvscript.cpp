@@ -362,7 +362,7 @@ Parse_stat MCServerScript::ParseNextStatement(MCScriptPoint& sp, MCStatement*& r
 							// (One whose name is taken fails, as below, so is
 							// read as before too)
 							if (t_retry . Failed(t_parsed) ||
-								hlist -> hashandler((Handler_type)t_symbol -> which, t_new_handler -> getname()))
+								gethandlers() -> hashandler((Handler_type)t_symbol -> which, t_new_handler -> getname()))
 							{
 								sp . sethandler(NULL);
 								delete t_new_handler;
@@ -374,10 +374,10 @@ Parse_stat MCServerScript::ParseNextStatement(MCScriptPoint& sp, MCStatement*& r
 							}
 						}
 
-						if (t_parsed == PS_NORMAL && !hlist -> hashandler((Handler_type)t_symbol -> which, t_new_handler -> getname()))
+						if (t_parsed == PS_NORMAL && !gethandlers() -> hashandler((Handler_type)t_symbol -> which, t_new_handler -> getname()))
 						{
 							sp . sethandler(NULL);
-							hlist -> addhandler((Handler_type)t_symbol -> which, t_new_handler);
+							gethandlers() -> addhandler((Handler_type)t_symbol -> which, t_new_handler);
 						}
 						else
 						{
@@ -463,16 +463,14 @@ bool MCServerScript::Include(MCExecContext& ctxt, MCStringRef p_filename, bool p
 		return false;
 	}
 
-	if (hlist == NULL)
-	{
-		hlist = new (nothrow) MCHandlerlist;
-	}
+	MCHandlerlist *t_handlers;
+	t_handlers = m_script . EnsureHandlers();
 	
 	if (m_ctxt == NULL)
 	{
-		m_ctxt = new (nothrow) MCExecContext(this, hlist, NULL);
+		m_ctxt = new (nothrow) MCExecContext(this, t_handlers, NULL);
 		// MW-2013-11-08: [[ RefactorIt ]] Make sure we have an 'it' var in global context.
-		/* UNCHECKED */ hlist -> newvar(MCN_it, nil, &m_it, False);
+		/* UNCHECKED */ t_handlers -> newvar(MCN_it, nil, &m_it, False);
 	}
 
 	// Save the old default folder
@@ -601,7 +599,7 @@ bool MCServerScript::Include(MCExecContext& ctxt, MCStringRef p_filename, bool p
     
     MCAutoStringRef t_file_script;
     /* UNCHECKED */ MCStringCreateWithBytes((const byte_t *)t_file -> script, strlen(t_file -> script), t_encoding, false, &t_file_script);
-	MCScriptPoint sp(this, hlist, *t_file_script);
+	MCScriptPoint sp(this, t_handlers, *t_file_script);
 
     if (!t_is_script_file)
         sp . allowtags(True);

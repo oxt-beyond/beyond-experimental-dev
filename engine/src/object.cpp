@@ -113,17 +113,6 @@ uint2 MCObject::s_last_font_index = 0;
 
 bool MCObject::s_loaded_parent_script_reference = false;
 
-// OXT-Beyond: an object's handler list that a script replaced while it ran
-//   (MCObject::retirehandlers)
-struct MCRetiredHandlers
-{
-	MCObject *object;
-	MCHandlerlist *handlers;
-	MCRetiredHandlers *next;
-};
-
-MCRetiredHandlers *MCObject::s_retired_handlers = nullptr;
-
 MCColor MCObject::maccolors[MAC_NCOLORS] = {
             { 0x7070, 0x7070, 0x7070 },
             { 0xCCCC, 0xCCCC, 0xFFFF },
@@ -135,7 +124,7 @@ MCColor MCObject::maccolors[MAC_NCOLORS] = {
         };
 
 MCObject::MCObject()
-    : _name(kMCEmptyName)
+    : _name(kMCEmptyName), m_script(this)
 {
 	parent = nil;
 	obj_id = 0;
@@ -149,9 +138,6 @@ MCObject::MCObject()
 	npatterns = 0;
 	patterns = NULL;
 	opened = 0;
-	_script = MCValueRetain(kMCEmptyString);
-	hlist = NULL;
-	scriptdepth = 0;
 	state = CS_CLEAR;
 	borderwidth = DEFAULT_BORDER;
 	shadowoffset = DEFAULT_SHADOW;
@@ -160,15 +146,11 @@ MCObject::MCObject()
 	altid = 0;
 	ink = GXcopy;
 	extraflags = 0;
-	hashandlers = 0;
 
 	blendlevel = 100;
 
 	// MW-2004-11-26: Initialise rect (VG)
 	rect . x = rect . y = rect . width = rect . height = 0;
-
-	// MW-2008-10-25: Initialize the parent script link to NULL
-	parent_script = NULL;
 
 	// Generate a weak proxy object
 	m_weak_proxy = new MCObjectProxyBase(this);
@@ -189,12 +171,6 @@ MCObject::MCObject()
 	// MW-2012-10-10: [[ IdCache ]]
 	m_in_id_cache = false;
     
-	// IM-2013-04-16: Initialize to false;
-	m_script_encrypted = false;
-    
-    // Object's do not begin in the parentScript table.
-    m_is_parent_script = false;
-    
     // Objects inherit the theme by default
     m_theme = kMCInterfaceThemeEmpty;
     m_theme_type = kMCPlatformControlTypeGeneric;
@@ -208,7 +184,8 @@ MCObject::MCObject()
 
 MCObject::MCObject(const MCObject &oref)
     : MCDLlist(oref),
-      _name(oref._name)
+      _name(oref._name),
+      m_script(this)
 {
 	if (!oref.parent)
 		parent = MCdefaultstackptr;
@@ -253,10 +230,6 @@ MCObject::MCObject(const MCObject &oref)
 		patterns = NULL;
 	}
 	opened = 0;
-	_script = MCValueRetain(oref._script);
-	m_script_encrypted = oref.m_script_encrypted;
-	hlist = NULL;
-	scriptdepth = 0;
 	state = oref.state & ~CS_SELECTED;
 	borderwidth = oref.borderwidth;
 	shadowoffset = oref.shadowoffset;
@@ -265,16 +238,10 @@ MCObject::MCObject(const MCObject &oref)
 	altid = oref.altid;
 	ink = oref.ink;
 	extraflags = oref.extraflags;
-	hashandlers = 0;
 
 	blendlevel = oref . blendlevel;
 
-	// MW-2008-10-25: Initialize the parent script link to a clone of the source
-	//   object (if any).
-	if (oref . parent_script != NULL)
-		parent_script = oref . parent_script -> Clone(this);
-	else
-		parent_script = NULL;
+	m_script . CopyFrom(oref . m_script);
 
 	// Generate a weak proxy object
 	m_weak_proxy = new MCObjectProxyBase(this);
@@ -295,10 +262,6 @@ MCObject::MCObject(const MCObject &oref)
 	
 	// MW-2012-10-10: [[ IdCache ]]
 	m_in_id_cache = false;
-    
-    // Cloned objects have a different identifier so are not in the parentScript
-    // table at the start.
-    m_is_parent_script = false;
     
     // Duplicate the theming state
     m_theme = oref.m_theme;
@@ -321,9 +284,7 @@ MCObject::~MCObject()
 	// MW-2012-02-16: [[ LogFonts ]] Delete the font attrs (if any).
 	clearfontattrs();
 
-	// MW-2008-10-25: Release the parent script use
-	if (parent_script != NULL)
-		parent_script -> Release();
+	m_script . SetBehavior(nil);
 
 	if (!MCerrorptr.IsValid() || MCerrorptr == this)
 		MCerrorptr = nil;
@@ -331,11 +292,7 @@ MCObject::~MCObject()
 		MCselected->remove(this);
 	IO_freeobject(this);
 	MCundos->freeobject(this);
-	delete hlist;
-	// OXT-Beyond: and any of its handler lists kept while they ran
-	//   (retirehandlers), which no longer do
-	if (s_retired_handlers != nullptr)
-		freeretiredhandlers();
+	m_script . DeleteAllHandlers();
 	delete[] colors; /* Allocated with new[] */
 	if (colornames != nil)
 	{
@@ -345,13 +302,12 @@ MCObject::~MCObject()
 		delete[] colornames; /* Allocated with new[] */
 	}
 
-	MCValueRelease(_script);
 	MCMemoryDeleteArray(patterns);
 	deletepropsets();
 	MCValueRelease(tooltip);
     
     // If this object is a parent-script make sure we flush it from the table.
-	if (m_is_parent_script)
+	if (m_script . IsBehavior())
 		MCParentScript::FlushObject(this);
 	
 	delete m_native_layer;
@@ -395,11 +351,6 @@ void MCObject::setname_cstring(const char *p_new_name)
 	setname(*t_name);
 }
 
-void MCObject::setscript(MCStringRef p_script)
-{
-	MCValueAssign(_script, p_script);
-}
-
 void MCObject::open()
 {
 	if (opened++ != 0)
@@ -440,11 +391,7 @@ void MCObject::close()
     //      Causes crash on drag drop if target object no longer exists.
 	MCDragDropForgetObject(this, false);
 	
-	if (scriptdepth == 0 && hlist != NULL && !hlist->hasvars())
-	{
-		delete hlist;
-		hlist = NULL;
-	}
+	m_script . DeleteHandlersAfterClose();
 }
 
 void MCObject::kfocus()
@@ -820,7 +767,7 @@ void MCObject::timer(MCNameRef mptr, MCParameter *params)
 
 	if (MCNameIsEqualToCaseless(mptr, MCM_idle))
 	{
-		if (opened && hashandlers & HH_IDLE
+		if (opened && hasownhandler(HH_IDLE)
 		        && getstack()->gettool(this) == T_BROWSE)
 		{
 			if (message(mptr, params, True, True) == ES_ERROR)
@@ -900,10 +847,10 @@ void MCObject::removereferences()
     
     // If the object is marked as being used as a parentScript, flush the parentScript
     // table so we don't get any dangling pointers.
-    if (m_is_parent_script)
+    if (m_script . IsBehavior())
     {
         MCParentScript::FlushObject(this);
-        m_is_parent_script = false;
+        m_script . SetIsBehavior(false);
     }
     
     // This object is in the process of being deleted; invalidate any weak refs
@@ -914,7 +861,7 @@ void MCObject::removereferences()
 
 bool MCObject::isdeletable(bool p_check_flag)
 {
-    if (!parent || scriptdepth != 0 || MCdispatcher -> getmenu() == this || MCMenusGetMenuObject() == this)
+    if (!parent || getscriptdepth() != 0 || MCdispatcher -> getmenu() == this || MCMenusGetMenuObject() == this)
     {
         MCAutoValueRef t_long_name;
         getnameproperty(P_LONG_NAME, 0, &t_long_name);
@@ -949,43 +896,6 @@ MCStackHandle MCObject::getstack()
 	if (!parent)
 		return MCStackHandle(MCdefaultstackptr);
 	return parent->getstack();
-}
-
-// OXT-Beyond: the handler list of this object's script goes from the
-//   object to the list of those kept while they run, which
-//   unlockforexecution empties of the object's once none of its handlers
-//   runs: the handlers that run go on in it, while a new script is compiled
-//   into a new one
-bool MCObject::retirehandlers(void)
-{
-	if (hlist == nullptr)
-		return true;
-	MCRetiredHandlers *t_retired = new (nothrow) MCRetiredHandlers;
-	if (t_retired == nullptr)
-		return false;
-	t_retired -> object = this;
-	t_retired -> handlers = hlist;
-	t_retired -> next = s_retired_handlers;
-	s_retired_handlers = t_retired;
-	hlist = nullptr;
-	return true;
-}
-
-void MCObject::freeretiredhandlers(void)
-{
-	MCRetiredHandlers **t_link = &s_retired_handlers;
-	while (*t_link != nullptr)
-	{
-		MCRetiredHandlers *t_retired = *t_link;
-		if (t_retired -> object == this)
-		{
-			*t_link = t_retired -> next;
-			delete t_retired -> handlers;
-			delete t_retired;
-		}
-		else
-			t_link = &t_retired -> next;
-	}
 }
 
 // OXT-Beyond: what an error is told on its way out of a handler: the object
@@ -1052,7 +962,7 @@ MC_NOT_DURING_CALLS Exec_stat MCObject::exechandler(MCHandler *hptr, MCParameter
 		MCObjectReportHandler(this, hptr, params);
 	
 	lockforexecution();
-    MCExecContext ctxt(this, hlist, hptr);
+    MCExecContext ctxt(this, m_script . GetHandlers(), hptr);
 	if (MCDebugger::HasTraceStack())
 		stat = MCDebugger::Run(hptr, ctxt, params);
 	else
@@ -1087,7 +997,7 @@ Exec_stat MCObject::execparenthandler(MCHandler *hptr, MCParameter *params, MCPa
 
 	p_parentscript_object->lockforexecution();
 
-    MCExecContext ctxt(this, p_parentscript_object -> hlist, hptr);
+    MCExecContext ctxt(this, p_parentscript_object -> gethandlers(), hptr);
 	ctxt.SetParentScript(parentscript, p_parentscript_object);
 	if (MCDebugger::HasTraceStack())
 		stat = MCDebugger::Run(hptr, ctxt, params);
@@ -1115,7 +1025,7 @@ Exec_stat MCObject::handleparent(Handler_type p_handler_type, MCNameRef p_messag
 	//
 	// OXT-Beyond: The handlers may change the chain. The message goes on its
 	//   way as it was
-	for(MCParentScriptPath t_path(parent_script); t_path . GetObject() != NULL; t_path . Next())
+	for(MCParentScriptPath t_path(m_script . GetBehavior()); t_path . GetObject() != NULL; t_path . Next())
 	{
 		// Fetch the object containing the script of this parentScript
 		MCObject *t_parent_object;
@@ -1126,11 +1036,11 @@ Exec_stat MCObject::handleparent(Handler_type p_handler_type, MCNameRef p_messag
 
 		// If it has handlers, we have something to search, otherwise
 		// continue to the next parentScript.
-		if (t_parent_object -> hlist != NULL)
+		if (t_parent_object -> gethandlers() != NULL)
 		{
 			// Search for the handler in the parent object's handler list.
 			MCHandler *t_parent_handler;
-			if (t_parent_object -> hlist -> findhandler(p_handler_type, p_message, t_parent_handler) == ES_NORMAL)
+			if (t_parent_object -> gethandlers() -> findhandler(p_handler_type, p_message, t_parent_handler) == ES_NORMAL)
 			{
 				// If the handler is not private then execute it.
 				if (!t_parent_handler -> isprivate())
@@ -1169,7 +1079,7 @@ Exec_stat MCObject::handleself(Handler_type p_handler_type, MCNameRef p_message,
 
 	// MW-2012-08-08: [[ BeforeAfter ]] If we have a parentScript then see if there
 	//   is a before handler to execute.
-	if (p_handler_type == HT_MESSAGE && parent_script != nil)
+	if (p_handler_type == HT_MESSAGE && m_script . GetBehavior() != nil)
 	{
 		// Try to invoke a before handler.
 		t_stat = handleparent(HT_BEFORE, p_message, p_parameters);
@@ -1183,11 +1093,11 @@ Exec_stat MCObject::handleself(Handler_type p_handler_type, MCNameRef p_message,
 	// first.
 	Exec_stat t_main_stat;
 	t_main_stat = ES_NOT_HANDLED;
-	if (hlist != NULL)
+	if (m_script . GetHandlers() != NULL)
 	{
 		// Search for the handler in this object's handler list.
 		MCHandler *t_handler;
-		if (hlist -> findhandler(p_handler_type, p_message, t_handler) == ES_NORMAL)
+		if (m_script . GetHandlers() -> findhandler(p_handler_type, p_message, t_handler) == ES_NORMAL)
 		{
 			// If the handler is not private, then execute it
 			if (!t_handler -> isprivate())
@@ -1204,7 +1114,7 @@ Exec_stat MCObject::handleself(Handler_type p_handler_type, MCNameRef p_message,
 	
 	// If the object has a parent script and the object's handler passed (or wasn't
 	// handled) then try the parenscript.
-	if (parent_script != nil && (t_main_stat == ES_PASS || t_main_stat == ES_NOT_HANDLED))
+	if (m_script . GetBehavior() != nil && (t_main_stat == ES_PASS || t_main_stat == ES_NOT_HANDLED))
 	{
 		t_main_stat = handleparent(p_handler_type, p_message, p_parameters);
 		if (t_main_stat == ES_ERROR)
@@ -1213,7 +1123,7 @@ Exec_stat MCObject::handleself(Handler_type p_handler_type, MCNameRef p_message,
 	
 	// MW-2012-08-08: [[ BeforeAfter ]] If we have a parentScript then see if there
 	//   is an after handler to execute.
-	if (p_handler_type == HT_MESSAGE && parent_script != nil)
+	if (p_handler_type == HT_MESSAGE && m_script . GetBehavior() != nil)
 	{
 		// Try to invoke after handler.
 		t_stat = handleparent(HT_AFTER, p_message, p_parameters);
@@ -1485,7 +1395,7 @@ Window MCObject::getw()
 
 MCParentScript *MCObject::getparentscript(void) const
 {
-	return parent_script != NULL ? parent_script -> GetParent() : NULL;
+	return m_script . GetBehavior() != NULL ? m_script . GetBehavior() -> GetParent() : NULL;
 }
 
 bool MCObject::isvisible(bool p_effective)
@@ -3071,22 +2981,12 @@ bool MCObject::hashandler(uint32_t p_flag)
 {
 	// MW-2013-08-06: [[ Bug 11084 ]] Restructured to loop through object and
 	//   its behavior chain.
-	MCObject *t_object;
-	t_object = this;
-	while(t_object != nil)
+	for (MCObject *t_object = this; t_object != nil; t_object = t_object -> m_script . GetBehaviorObject())
 	{
 		// Make sure the script is parsed.
-		t_object -> parsescript(True);
-	
-		// If the current object has the relevant handler we are done.
-		if ((t_object -> hashandlers & p_flag) != 0)
+		t_object -> parsescript(true);
+		if (t_object -> hasownhandler(p_flag))
 			return true;
-		
-		// If the object has a parent script, skip to its parent script (if any).
-		if (t_object -> parent_script != nil)
-			t_object = t_object -> parent_script -> GetParent() -> GetObject();
-		else
-			t_object = nil;
 	}
 
 	return false;
@@ -3469,146 +3369,13 @@ bool MCObject::names(Properties which, MCValueRef& r_name_val)
     return getnameproperty(which, 0, r_name_val);
 }
 
-// MW-2012-10-17: [[ Bug 10476 ]] Returns true if message should be fired.
-static bool should_send_message(MCHandlerlist *p_hlist, MCNameRef p_message)
-{
-	MCHandler *hptr;
-
-	if (p_hlist -> findhandler(HT_MESSAGE, p_message, hptr) == ES_NORMAL && !hptr -> isprivate())
-		return true;
-		
-	if (p_hlist -> findhandler(HT_BEFORE, p_message, hptr) == ES_NORMAL)
-		return true;
-		
-	if (p_hlist -> findhandler(HT_AFTER, p_message, hptr) == ES_NORMAL)
-		return true;
-		
-	return false;
-}
-
-// report - send scriptParsingError on parse failure
-// force - reparse the script into the existing hlist object
-//   (or create one if there isn't one there already). What is wrong with it
-//   stays in MCperror, unless it was reported.
-Boolean MCObject::parsescript(Boolean report, Boolean force)
-{
-	if (!force && hashandlers & HH_DEAD_SCRIPT)
-		return False;
-	if (MCStringIsEmpty(_script) || !parent)
-		hashandlers = 0;
-	else
-		if (force || hlist == NULL)
-		{
-			MCscreen->cancelmessageobject(this, MCM_idle);
-			hashandlers = 0;
-			if (hlist == NULL)
-				hlist = new (nothrow) MCHandlerlist;
-            
-            Parse_stat t_stat;
-            if (_getscript() != nullptr)
-            {
-                MCDataRef t_utf8_script;
-                getstack()->startparsingscript(this, t_utf8_script);
-                
-                t_stat = hlist->parse(this, t_utf8_script);
-            
-                getstack()->stopparsingscript(this, t_utf8_script);
-            }
-            else
-            {
-                t_stat = hlist->parse(this, kMCEmptyString);
-            }
-            
-			if (t_stat != PS_NORMAL)
-			{
-				hashandlers |= HH_DEAD_SCRIPT;
-				if (report && parent)
-                {
-                    MCExecContext ctxt(this, nil, nil);
-                    MCAutoStringRef t_id;
-					getstringprop(ctxt, 0, P_LONG_ID, False, &t_id);
-                    MCperror->add(PE_OBJECT_NAME, 0, 0, *t_id);
-					MCAutoStringRef t_string;
-					/* UNCHECKED */ MCperror->copyasstringref(&t_string);
-					uint2 t_line, t_column;
-					MCperror->geterrorloc(t_line, t_column);
-					Exec_stat t_told = message_with_valueref_args(MCM_script_error, *t_string);
-					if (t_told == ES_NOT_HANDLED || t_told == ES_PASS || t_told == ES_ERROR)
-						MCUncaughtErrorOfScript(this, t_line, t_column);
-					MCperror->clear();
-				}
-				else if (!force)
-				{
-					// Nobody asks what is wrong with it, and it is no part of the
-					// next error, which another object can have
-					MCperror->clear();
-				}
-				delete hlist;
-				hlist = NULL;
-				return False;
-			}
-			else
-			{
-				if (should_send_message(hlist, MCM_idle))
-				{
-					hashandlers |= HH_IDLE;
-					if (opened)
-						MCscreen->addtimer(this, MCM_idle, MCInterfaceRateSettings() . idle_rate);
-				}
-				if (should_send_message(hlist, MCM_mouse_within))
-					hashandlers |= HH_MOUSE_WITHIN;
-				if (should_send_message(hlist, MCM_mouse_still_down))
-					hashandlers |= HH_MOUSE_STILL_DOWN;
-				if (should_send_message(hlist, MCM_preopen_control))
-					hashandlers |= HH_PREOPEN_CONTROL;
-				if (should_send_message(hlist, MCM_open_control))
-					hashandlers |= HH_OPEN_CONTROL;
-				if (should_send_message(hlist, MCM_close_control))
-					hashandlers |= HH_CLOSE_CONTROL;
-				if (should_send_message(hlist, MCM_resize_control))
-					hashandlers |= HH_RESIZE_CONTROL;
-			}
-		}
-	return True;
-}
-
 bool MCObject::handlesmessage(MCNameRef p_message)
 {
-	MCObject *t_object;
-	t_object = this;
-	while(t_object != nil)
-	{
-		// Make sure the handler list has been constructed from the parsed script
-		if (t_object->hlist == nil)
-			t_object->parsescript(False, False);
-		if (t_object -> hlist != nil && should_send_message(t_object -> hlist, p_message))
-            return true;
-		
-		// If the object has a parent script, skip to its parent script (if any).
-		if (t_object -> parent_script != nil)
-			t_object = t_object -> parent_script -> GetParent() -> GetObject();
-		else
-			t_object = nil;
-	}
-    
+	for (MCObject *t_object = this; t_object != nil; t_object = t_object -> m_script . GetBehaviorObject())
+		if (t_object -> m_script . Hears(p_message))
+			return true;
+
 	return false;
-}
-
-Bool MCObject::hashandler(Handler_type p_type, MCNameRef p_message)
-{
-	return findhandler(p_type, p_message) != NULL;
-}
-
-MCHandler *MCObject::findhandler(Handler_type p_type, MCNameRef p_message)
-{
-	if (hlist != NULL || (parsescript(False, False) && hlist != NULL))
-	{
-		MCHandler *t_handler;
-		if (hlist -> findhandler(p_type, p_message, t_handler) == ES_NORMAL)
-			return t_handler;
-	}
-
-	return NULL;
 }
 
 void MCObject::drawshadow(MCDC *dc, const MCRectangle &drect, int2 soffset)
@@ -5191,8 +4958,8 @@ IO_stat MCObject::extendedload(MCObjectInputStream& p_stream, uint32_t version, 
 
 bool MCObject::setparentscript_onload(uint32_t p_id, MCNameRef p_stack)
 {
-    parent_script = MCParentScript::Acquire(this, p_id, p_stack);
-    if (parent_script == NULL)
+    m_script . SetBehavior(MCParentScript::Acquire(this, p_id, p_stack));
+    if (m_script . GetBehavior() == NULL)
     {
         return false;
     }
@@ -5209,12 +4976,12 @@ bool MCObject::setparentscript_onload(uint32_t p_id, MCNameRef p_stack)
 bool MCObject::resolveparentscript(void)
 {
 	// If there is no parent script, just return.
-	if (parent_script == NULL)
+	if (m_script . GetBehavior() == NULL)
 		return true;
 
 	// Get the underlying parent script object.
 	MCParentScript *t_script;
-	t_script = parent_script -> GetParent();
+	t_script = m_script . GetBehavior() -> GetParent();
 
 	// If the parent script is blocked, just return
 	if (t_script -> IsBlocked())
@@ -5255,7 +5022,7 @@ bool MCObject::resolveparentscript(void)
 
 		// MW-2015-05-30: [[ InheritedPscripts ]] And then make sure it creates its
 		//   super-use chain.
-		if (!parent_script -> Inherit())
+		if (!m_script . GetBehavior() -> Inherit())
 			return false;
 	}
 	else

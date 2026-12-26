@@ -83,9 +83,11 @@ stack whose `hyperTalkCompatible` is true, the way is HyperCard's in a few place
 
 ## 3. Compile
 
-A script is compiled when the first message comes to its object, or when it is set:
-`MCObject::parsescript` (`object.cpp`). One that does not compile is not tried
-again until it changes.
+Each object has an `MCObjectScript` (`objectscript.h`): the text of its script, the
+handlers that come out of it, and the behavior that goes with it. The script is
+compiled when the first message comes to the object, `MCObjectScript::Compile`
+(`objectscript.cpp`), or when it is set, `MCObjectScript::Recompile`
+(`objectscript.cpp`). One that does not compile is not tried again until it changes.
 
 - `MCScriptPoint` (`scriptpt.h`) is a place in the text. `MCScriptPoint::next`
   (`scriptpt.cpp`) reads the next word, number, quoted text or sign, and

@@ -85,23 +85,23 @@ void MCStack::external_idle()
 void MCStack::setidlefunc(void (*newfunc)())
 {
 	idlefunc = newfunc;
-	hashandlers |= HH_IDLE;
+	m_script . SetIsKnownToHear(HH_IDLE);
 	MCscreen->addtimer(this, MCM_idle, MCInterfaceRateSettings() . idle_rate);
 }
 
 // MW-2014-10-24: [[ Bug 13796 ]] Separate script setting from commandline from other cases.
 Boolean MCStack::setscript_from_commandline(MCStringRef newscript)
 {
-	MCValueAssign(_script, newscript);
-	parsescript(False, True);
-	if (hlist == NULL)
+	setscript(newscript);
+	m_script . Recompile();
+	if (gethandlers() == NULL)
 	{
 		uint2 line, pos;
 		MCperror->geterrorloc(line, pos);
 		MCDiagnosticsWriteEngineLine("Script parsing error at line %d, column %d", line, pos);
 		return False;
 	}
-	if (!hlist->hashandlers())
+	if (!gethandlers()->hashandlers())
 	{
 		MCDiagnosticsWriteEngineLine("Script has no handlers");
 		return False;

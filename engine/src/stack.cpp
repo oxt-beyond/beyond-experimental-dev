@@ -910,9 +910,9 @@ void MCStack::kfocus()
 		if (gettool(this) == T_BROWSE)
 			curcard->kfocus();
 		updatemenubar();
-		if (hashandlers & HH_IDLE)
+		if (hasownhandler(HH_IDLE))
 			MCscreen->addtimer(this, MCM_idle, MCInterfaceRateSettings() . idle_rate);
-		if (curcard->gethashandlers() & HH_IDLE)
+		if (curcard->hasownhandler(HH_IDLE))
 			MCscreen->addtimer(curcard, MCM_idle, MCInterfaceRateSettings() . idle_rate);
 	}
 }
@@ -1289,7 +1289,7 @@ void MCStack::timer(MCNameRef mptr, MCParameter *params)
 	}
 	else if (MCNameIsEqualToCaseless(mptr, MCM_idle))
 		{
-			if (opened && hashandlers & HH_IDLE && state & CS_KFOCUSED
+			if (opened && hasownhandler(HH_IDLE) && state & CS_KFOCUSED
 			        && getstack()->gettool(this) == T_BROWSE)
 			{
 				external_idle();
@@ -1378,7 +1378,7 @@ bool MCStack::isdeletable(bool p_check_flag)
 {
     // MW-2012-10-26: [[ Bug 9918 ]] If 'cantDelete' is set, then don't delete the stack. Also
     //   make sure we throw an error.
-    if (!parent || scriptdepth != 0 ||
+    if (!parent || getscriptdepth() != 0 ||
         (p_check_flag && getflag(F_S_CANT_DELETE)) ||
         MCdispatcher->gethome() == this || this -> isediting() ||
         MCdispatcher->getmenu() == this || MCMenusGetMenuObject() == this)

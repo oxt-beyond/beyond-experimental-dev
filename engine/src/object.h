@@ -35,11 +35,9 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "native-layer.h"
 #include "objecthandle.h"
+#include "objectscript.h"
 
 #include <utility>
-
-// OXT-Beyond: a handler list kept while it runs (MCObject::retirehandlers)
-struct MCRetiredHandlers;
 
 enum {
     MAC_SHADOW,
@@ -286,18 +284,14 @@ protected:
 	MCRectangle rect;
 	MCColor *colors;
 	MCStringRef *colornames;
-	MCStringRef _script;
 	MCPatternInfo *patterns;
-	MCHandlerlist *hlist;
 	MCObjectPropertySet *props;
 	uint4 state;
-	uint4 scriptdepth;
 	uint2 fontheight;
 	uint2 dflags;
 	uint2 ncolors;
 	uint2 npatterns;
 	uint2 altid;
-	uint1 hashandlers;
 	uint1 borderwidth;
 	int1 shadowoffset;
 	uint1 ink;
@@ -318,12 +312,6 @@ protected:
 	// MW-2012-10-10: [[ IdCache ]]
 	bool m_in_id_cache : 1;
 	
-	// IM-2013-04-16: [[ BZ 10848 ]] // flag to record encrypted state of object script
-	bool m_script_encrypted : 1;
-    
-    // If this is true, then this object is in the parentScript resolution table.
-    bool m_is_parent_script : 1;
-	
 	// If this is true, then the object is currently suspended from deletion.
 	bool m_deletion_is_suspended : 1;
 	
@@ -335,8 +323,7 @@ protected:
 	
 	MCStringRef tooltip;
 	
-	// MW-2008-10-20: Pointer to the parent script's weak object reference.
-	MCParentScriptUse *parent_script;
+	MCObjectScript m_script;
 
 	// Pointer to the object's weak reference (if any).
 	// [[ C++11 ]] The various compilers we support disagree about what this friend declaration should look like
@@ -378,11 +365,6 @@ protected:
 	//   at some point since it was last unset an object has been loaded that
 	//   requires parentScript resolution.
 	static bool s_loaded_parent_script_reference;
-
-	// OXT-Beyond: the handler lists of scripts that a HyperCard stack set
-	//   while they ran, each kept until no handler of its object runs
-	//   (retirehandlers)
-	static MCRetiredHandlers *s_retired_handlers;
 
 	static MCPropertyInfo kProperties[];
 	static MCObjectPropertyTable kPropertyTable;
@@ -602,10 +584,6 @@ public:
 	{
 		return opened;
 	}
-	uint1 gethashandlers() const
-	{
-		return hashandlers;
-	}
 	bool getflag(uint4 flag) const
 	{
 		return (flags & flag) != 0;
@@ -620,11 +598,11 @@ public:
 	}
 	MCStringRef _getscript(void)
 	{
-		return _script;
+		return m_script . GetText();
 	}
 	MCHandlerlist *gethandlers(void)
 	{
-		return hlist;
+		return m_script . GetHandlers();
 	}
 
 	uint32_t getopacity(void) { return blendlevel * 255 / 100; }
@@ -670,30 +648,18 @@ public:
 	
 	uint4 getscriptdepth() const
 	{
-		return scriptdepth;
+		return m_script . GetRunning();
 	}
 	
 	void lockforexecution(void)
 	{
-		scriptdepth += 1;
+		m_script . Lock();
 	}
 	
 	void unlockforexecution(void)
 	{
-		scriptdepth -= 1;
-		// OXT-Beyond: once no handler of this object runs, the handlers of
-		//   a script set while they ran can go (retirehandlers)
-		if (scriptdepth == 0 && s_retired_handlers != nullptr)
-			freeretiredhandlers();
+		m_script . Unlock();
 	}
-
-	// OXT-Beyond: keeps this object's handlers, which run, apart from it
-	//   until none of them runs, so that a new script can be compiled into
-	//   new ones (SetScript, in a HyperCard stack). Returns false when they
-	//   cannot be kept
-	bool retirehandlers(void);
-	// The handlers retirehandlers kept for this object, deleted
-	void freeretiredhandlers(void);
 	
 	void setparent(MCObject *newparent)
 	{
@@ -800,6 +766,11 @@ public:
 	// True if the script of this object has the handler (HH_CLOSE_CONTROL, say),
 	// or that of its behavior or of one of the behavior's
 	bool hashandler(uint32_t p_flag);
+	// The same for its own script alone, as far as that has been compiled
+	bool hasownhandler(uint32_t p_flag) const
+	{
+		return m_script . IsKnownToHear(p_flag);
+	}
 	// Sends p_message if it has. ES_NORMAL if not
 	Exec_stat conditionalmessage(uint32_t p_flag, MCNameRef p_message);
 	
@@ -827,7 +798,12 @@ public:
 	bool names(Properties which, MCValueRef& r_name);
     bool getnameproperty(Properties which, uint32_t p_part_id, MCValueRef& r_name_val);
     
-	Boolean parsescript(Boolean report, Boolean force = False);
+	// Compiles the script of this object if that was not done yet. False if there is
+	// a mistake in it, which report tells (MCObjectScript::Compile)
+	bool parsescript(bool report)
+	{
+		return m_script . Compile(report);
+	}
 	void drawshadow(MCDC *dc, const MCRectangle &drect, int2 soffset);
 	void draw3d(MCDC *dc, const MCRectangle &drect,
 	            Etch style, uint2 bwidth);
@@ -850,8 +826,14 @@ public:
 	void alloccolors();
 
     bool handlesmessage(MCNameRef p_message);
-	Bool hashandler(Handler_type p_type, MCNameRef name);
-	MCHandler *findhandler(Handler_type p_type, MCNameRef name);
+	bool hashandler(Handler_type p_type, MCNameRef name)
+	{
+		return findhandler(p_type, name) != nullptr;
+	}
+	MCHandler *findhandler(Handler_type p_type, MCNameRef name)
+	{
+		return m_script . Find(p_type, name);
+	}
 
 	Exec_stat exechandler(MCHandler *p_handler, MCParameter *p_params);
 
@@ -986,12 +968,12 @@ public:
     
     void setisparentscript(bool p_value)
     {
-        m_is_parent_script = p_value;
+        m_script . SetIsBehavior(p_value);
     }
     
     bool getisparentscript(void)
     {
-        return m_is_parent_script;
+        return m_script . IsBehavior();
     }
     
     MCRectangle measuretext(MCStringRef p_text, bool p_is_unicode);
@@ -1375,7 +1357,10 @@ protected:
 	//   font attrs after the font table loads.
 	void loadfontattrs(uint2 index);
 	
-	void setscript(MCStringRef);
+	void setscript(MCStringRef p_script)
+	{
+		m_script . SetText(p_script);
+	}
 	void setscript_cstring(const char *script)
 	{
 		MCAutoStringRef t_script;

@@ -1549,7 +1549,7 @@ void *MCWidgetEnter(MCScriptInstanceRef p_instance, void *p_host_ptr)
     
     auto t_widget = static_cast<MCWidgetRef>(p_host_ptr);
     
-	// Make sure the host object's 'scriptdepth' is incremented and
+	// Make sure the host object's script depth is incremented and
 	// decremented appropriately. This prevents script from deleting
 	// a widget which has its LCB code on the stack (just as it would if
 	// it had its LCS code on the stack).

@@ -1087,7 +1087,7 @@ void MCGroup::removereferences()
 
 bool MCGroup::isdeletable(bool p_check_flag)
 {
-    if (!parent || scriptdepth != 0 ||
+    if (!parent || getscriptdepth() != 0 ||
         (p_check_flag && getflag(F_G_CANT_DELETE)))
     {
         MCAutoValueRef t_long_name;

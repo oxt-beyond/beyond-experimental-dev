@@ -1101,7 +1101,7 @@ void MCCard::timer(MCNameRef mptr, MCParameter *params)
 						again = True;
 				}
 			}
-			if (hashandlers & HH_IDLE)
+			if (hasownhandler(HH_IDLE))
 			{
 				if (tool == T_BROWSE)
 				{
@@ -1121,7 +1121,7 @@ void MCCard::timer(MCNameRef mptr, MCParameter *params)
 
 bool MCCard::isdeletable(bool p_check_flag)
 {
-    if (!parent || scriptdepth != 0 ||
+    if (!parent || getscriptdepth() != 0 ||
        (p_check_flag && getflag(F_C_CANT_DELETE)) ||
        getstack() -> isediting())
     {

@@ -423,7 +423,7 @@ void MCControl::timer(MCNameRef mptr, MCParameter *params)
 				else
 					again = True;
 			}
-			if (hashandlers & HH_IDLE)
+			if (hasownhandler(HH_IDLE))
 			{
 				if (message(MCM_idle) == ES_ERROR)
 					MCUncaughtErrorOfRepeatedMessage(this);
@@ -1585,7 +1585,7 @@ void MCControl::enter()
     {
         return;
     }
-    if (handlesmessage(MCM_mouse_within) && !(hashandlers & HH_IDLE))
+    if (handlesmessage(MCM_mouse_within) && !hasownhandler(HH_IDLE))
 		MCscreen->addtimer(this, MCM_idle, MCInterfaceRateSettings() . idle_rate);
 	if (getstack()->gettool(this) == T_BROWSE)
 		MCtooltip->settip(tooltip);

@@ -1646,7 +1646,7 @@ void MCObject::GetScript(MCExecContext& ctxt, MCStringRef& r_script)
 	}
 
 	getstack() -> unsecurescript(this);
-	r_script = MCValueRetain(_script);
+	r_script = MCValueRetain(_getscript());
 	getstack() -> securescript(this);
 }
 
@@ -1669,24 +1669,13 @@ void MCObject::SetScript(MCExecContext& ctxt, MCStringRef new_script)
 	//   HyperCard stack (MCExecContext::IsHyperTalkCompatible) such an
 	//   object takes the new script at once, for every message after, while
 	//   the handlers that run go on in the old one, which the object keeps
-	//   until none of them runs (retirehandlers). A behavior's script is
-	//   refused as before, since the objects that use it keep their script
-	//   locals by its handlers, and so is every such script that a script
-	//   of any other stack sets. So is the script of an object with script
-	//   locals while the preserveVariables is true, which carries them into
-	//   the new script (MCHandlerlist::parse) only where it is compiled
-	//   into the object's own list: retirehandlers keeps that list for the
-	//   handlers that run, and the new script, compiled into a new one,
-	//   would start without them. HyperCard had neither
-	if (scriptdepth != 0)
+	//   until none of them runs (MCObjectScript::LeaveHandlers, which says
+	//   where that cannot be). Every such script that a script of any other
+	//   stack sets is refused as before
+	if (getscriptdepth() != 0 && !(ctxt . IsHyperTalkCompatible() && m_script . LeaveHandlers()))
 	{
-		if (!ctxt . IsHyperTalkCompatible() || m_is_parent_script
-		        || (MCEngineScriptSettings() . preserve_variables && hlist != nullptr && hlist -> getnvars() != 0)
-		        || !retirehandlers())
-		{
-			ctxt . LegacyThrow(EE_OBJECT_SCRIPTEXECUTING);
-			return;
-		}
+		ctxt . LegacyThrow(EE_OBJECT_SCRIPTEXECUTING);
+		return;
 	}
 
 	bool t_success;
@@ -1696,13 +1685,7 @@ void MCObject::SetScript(MCExecContext& ctxt, MCStringRef new_script)
 	length = MCStringGetLength(new_script);
 
 	if (MCStringIsEmpty(new_script))
-	{
-		delete hlist;
-		hlist = NULL;
-		MCValueRelease(_script);
-		_script = MCValueRetain(kMCEmptyString);
-		hashandlers = 0;
-	}
+		m_script . Clear();
 	else
 	{
 		MCAutoStringRef t_new_script;
@@ -1719,18 +1702,14 @@ void MCObject::SetScript(MCExecContext& ctxt, MCStringRef new_script)
 		else
 			t_new_script = new_script;
 		
-		MCValueAssign(_script, *t_new_script);
-
-        // IM-2013-05-29: [[ BZ 10916 ]] flag new script as unencrypted
-		m_script_encrypted = false;
+		setscript(*t_new_script);
 		getstack() -> securescript(this);
 		
 		if (t_success)
 		{
 			if (MCModeCanSetObjectScript(obj_id))
 			{ // not template object
-				hashandlers = 0;
-				parsescript(False, True);
+				m_script . Recompile();
 				if (!MCperror->isempty())
 				{
                     MCAutoStringRef t_error;
@@ -1755,11 +1734,10 @@ void MCObject::GetParentScript(MCExecContext& ctxt, MCStringRef& r_parent_script
 {
 	// MW-2008-10-25: Handle the parentScript property when getting
 	// If there is a parent script we return a reference string
-	if (parent_script != nil)
+	MCParentScript *t_parent;
+	t_parent = getparentscript();
+	if (t_parent != nil)
 	{
-		MCParentScript *t_parent;
-		t_parent = parent_script -> GetParent();
-		
         if (t_parent -> GetObjectId() != 0)
         {
             if (MCStringFormat(r_parent_script, "button id %d of stack \"%@\"", t_parent -> GetObjectId(),
@@ -1781,11 +1759,7 @@ void MCObject::GetParentScript(MCExecContext& ctxt, MCStringRef& r_parent_script
 
 void MCObject::SetParentScript(MCExecContext& ctxt, MCStringRef new_parent_script)
 {
-    MCObject *t_current_parent = nil;
-    if (parent_script != nil)
-    {
-        t_current_parent = parent_script -> GetParent() -> GetObject();
-    }
+    MCObject *t_current_parent = m_script . GetBehaviorObject();
     
     // MW-2008-10-25: Add the setting logic for parent scripts. This code is a
 	//   modified version of what goes on in MCChunk::getobj when the final
@@ -1805,9 +1779,7 @@ void MCObject::SetParentScript(MCExecContext& ctxt, MCStringRef new_parent_scrip
             return;
         }
         
-		if (parent_script != NULL)
-			parent_script -> Release();
-		parent_script = NULL;
+		m_script . SetBehavior(nil);
 		return;
 	}
 
@@ -1922,10 +1894,7 @@ void MCObject::SetParentScript(MCExecContext& ctxt, MCStringRef new_parent_scrip
 	// We have succeeded in creating a new use of an object as a parent
 	// script, so now release the old parent script this object points
 	// to (if any) and install the new one.
-	if (parent_script != NULL)
-		parent_script -> Release();
-
-	parent_script = t_use;
+	m_script . SetBehavior(t_use);
 
 	// MW-2013-05-30: [[ InheritedPscripts ]] Make sure we update all the
 	//   uses of this object if it is being used as a parentScript. This
@@ -4541,9 +4510,9 @@ void MCObject::GetEffectiveThemeControlType(MCExecContext& ctxt, intenum_t& r_th
 
 void MCObject::GetScriptStatus(MCExecContext& ctxt, intenum_t& r_status)
 {
-    if (hashandlers & HH_DEAD_SCRIPT)
+    if (m_script . HasMistake())
         r_status = kMCInterfaceScriptStatusError;
-    else if (hlist == nil && flags & F_SCRIPT)
+    else if (gethandlers() == nil && flags & F_SCRIPT)
         r_status = kMCInterfaceScriptStatusUncompiled;
     else
         r_status = kMCInterfaceScriptStatusCompiled;
@@ -4670,13 +4639,13 @@ void MCObject::GetRevAvailableHandlers(MCExecContext& ctxt, uindex_t& r_count, M
     //   case. Instead we just use parsescript in non-reporting mode.
     
     parsescript(False);
-    if (hlist == nil)
+    if (gethandlers() == nil)
     {
         r_count = 0;
         return;
     }
     
-    hlist -> enumerate(ctxt, true, true, r_count, r_handlers);
+    gethandlers() -> enumerate(ctxt, true, true, r_count, r_handlers);
 }
 
 static bool get_message_path_object_list_for_object(MCObject* p_object, MCObjectList*& r_object_list)
@@ -4746,7 +4715,7 @@ void MCObject::GetEffectiveRevAvailableHandlers(MCExecContext& ctxt, uindex_t& r
             MCHandlerlist *t_handler_list;
             
             if (!t_object_ref -> getremoved() && t_object_ref -> getobject() -> getstack() -> iskeyed())
-                t_handler_list = t_object_ref -> getobject() -> hlist;
+                t_handler_list = t_object_ref -> getobject() -> gethandlers();
             else
                 t_handler_list = NULL;
             
@@ -4782,7 +4751,7 @@ void MCObject::GetRevAvailableVariablesNonArray(MCExecContext& ctxt, MCStringRef
 void MCObject::GetRevAvailableVariables(MCExecContext& ctxt, MCNameRef p_key, MCStringRef& r_variables)
 {
     // OK-2008-04-23 : Added for script editor
-    if (hlist == NULL)
+    if (gethandlers() == NULL)
     {
         r_variables = MCValueRetain(kMCEmptyString);
         return;
@@ -4805,14 +4774,14 @@ void MCObject::GetRevAvailableVariables(MCExecContext& ctxt, MCNameRef p_key, MC
         
         MCAutoListRef t_global_list, t_local_list;
         
-        if (!(hlist->getlocalnames(&t_local_list) &&
+        if (!(gethandlers()->getlocalnames(&t_local_list) &&
               MCListAppend(*t_list, *t_local_list)))
         {
             ctxt . Throw();
             return;
         }
         
-        if (!(hlist->getglobalnames(&t_global_list) &&
+        if (!(gethandlers()->getglobalnames(&t_global_list) &&
                 MCListAppend(*t_list, *t_global_list)))
         {
             ctxt . Throw();
@@ -4879,7 +4848,7 @@ void MCObject::GetRevAvailableVariables(MCExecContext& ctxt, MCNameRef p_key, MC
     MCNameCreate(*t_handler_name, &t_name);
     // The handler list class allows us to locate the handler, just return empty if it can't be found.
     MCHandler *t_handler;
-    t_status = hlist -> findhandler(t_handler_type, *t_name, t_handler);
+    t_status = gethandlers() -> findhandler(t_handler_type, *t_name, t_handler);
 
     if (t_status == ES_NORMAL)
     {

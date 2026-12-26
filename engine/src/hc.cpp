@@ -3909,11 +3909,7 @@ MCStack *MCHcstak::build()
 		if (hc_string(script, &t_script))
 			sptr->setscript(*t_script);
 		delete[] script;
-		if (sptr->hlist != NULL)
-		{
-			delete sptr->hlist;
-			sptr->hlist = NULL;
-		}
+		sptr->m_script.DeleteHandlers();
 	}
 	name = script = NULL;
 	sptr->rect = rect;

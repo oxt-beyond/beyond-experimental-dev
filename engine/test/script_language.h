@@ -69,9 +69,7 @@ class TestScript : public MCObject
 public:
 	bool compile(MCStringRef p_script)
 	{
-		if (hlist == nullptr)
-			hlist = new MCHandlerlist;
-		return hlist->parse(this, p_script) == PS_NORMAL;
+		return m_script.EnsureHandlers()->parse(this, p_script) == PS_NORMAL;
 	}
 
 	bool compile(const char *p_script)

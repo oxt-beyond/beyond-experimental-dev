@@ -39,9 +39,7 @@ class TestStack : public MCStack
 public:
 	bool compile(const char *p_script)
 	{
-		if (hlist == nullptr)
-			hlist = new MCHandlerlist;
-		return hlist->parse(this, MCSTR(p_script)) == PS_NORMAL;
+		return m_script.EnsureHandlers()->parse(this, MCSTR(p_script)) == PS_NORMAL;
 	}
 
 	void take_window(Window p_window)

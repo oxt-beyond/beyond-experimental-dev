@@ -525,11 +525,10 @@ const uint2 MCcloneoffset = 32;
 #define HH_IDLE                 (1UL << 0)
 #define HH_MOUSE_WITHIN         (1UL << 1)
 #define HH_MOUSE_STILL_DOWN     (1UL << 2)
-#define HH_DEAD_SCRIPT          (1UL << 3)
-#define HH_OPEN_CONTROL			(1UL << 4)
-#define HH_PREOPEN_CONTROL		(1UL << 5)
-#define HH_RESIZE_CONTROL		(1UL << 6)
-#define HH_CLOSE_CONTROL		(1UL << 7)
+#define HH_OPEN_CONTROL			(1UL << 3)
+#define HH_PREOPEN_CONTROL		(1UL << 4)
+#define HH_RESIZE_CONTROL		(1UL << 5)
+#define HH_CLOSE_CONTROL		(1UL << 6)
 
 // MCParagraph state
 #define PS_FRONT                (1UL << 0)
