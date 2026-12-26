@@ -18,15 +18,15 @@ env:
   RELEASE: https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/v0.2.10/OXT-Beyond-0.2.10
 
 jobs:
-  # the page of the released engine, for a picture of before and after
-  released:
-    name: Page of 0.2.10, ${{ matrix.runner }}
+  # how large the theme's parts are on paper
+  theme:
+    name: Theme parts, ${{ matrix.runner }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 25
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        runner: [ windows-2022, macos-15 ]
+        runner: [ windows-2022, windows-2025 ]
     defaults:
       run:
         shell: bash
@@ -36,26 +36,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Visual styles
-        if: runner.os == 'Windows'
         continue-on-error: true
         shell: pwsh
         run: |
           Set-Service -Name Themes -StartupType Automatic
           Start-Service -Name Themes
-      - name: Package
-        run: |
-          if [ "$RUNNER_OS" = macOS ]; then
-            F=mac-universal-core.zip; PY=python3; P=mac-universal
-          else
-            F=win-x86_64-core-portable.zip; PY=python; P=win-x86_64
-          fi
-          { echo "PY=$PY"; echo "P=$P"; } >> "$GITHUB_ENV"
-          curl -sSfL -o "$RUNNER_TEMP/p.zip" "$RELEASE-$F"
-      - name: The released engine
-        run: $PY tools/ci/print-temporary.py "$RUNNER_TEMP/p.zip" $P released
-      - name: The page
-        if: ${{ !cancelled() }}
-        run: $PY tools/ci/pack-temporary.py "$RUNNER_TEMP/released/dark-library.pdf" 0
-      - name: The page, further
-        if: ${{ !cancelled() }}
-        run: $PY tools/ci/pack-temporary.py "$RUNNER_TEMP/released/dark-library.pdf" 10
+      - name: Theme parts
+        run: python tools/ci/theme-temporary.py
