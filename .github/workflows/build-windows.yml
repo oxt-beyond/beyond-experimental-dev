@@ -1181,10 +1181,11 @@ jobs:
           --title "Exported names, the newest release and this build"
           --removed tools/ci/removed-exports.txt --fail-on-missing
 
-      # Every stack file in the repository, read by both
+      # Every stack file in the repository, read and saved by both
       # (tools/ci/stack_compat.py; see the Linux build job's step of that
-      # name). A stack that the release reads and this build cannot fails
-      # the step; the summary lists what else differs. About a minute
+      # name). A stack that the release reads or saves and this build does
+      # not fails the step; the summary lists what else differs. A minute or
+      # two
       - name: Old stacks, the newest release and this build
         if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         timeout-minutes: 15
@@ -1903,7 +1904,17 @@ jobs:
       - name: Old externals
         if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
         timeout-minutes: 15
-        run: python tools/ci/old_externals_check.py --bin win-x86-bin --out "$env:RUNNER_TEMP\build-logs\old-externals"
+        run: python tools/ci/old_externals_check.py --bin win-x86-bin --out "$env:RUNNER_TEMP\build-logs\old-externals" --cache "$env:RUNNER_TEMP\livecode"
+
+      # Old stacks, as the win-x86_64 job compares them with the newest
+      # release (tools/ci/stack_compat.py), here with LiveCode 9.6.3 itself:
+      # its engine is in the package that the step above downloads. Left out
+      # are the damaged stacks, which this build refuses or repairs on
+      # purpose, and those of HyperCard, on which LiveCode's engine crashes
+      - name: Old stacks, LiveCode 9.6.3 and this build
+        if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
+        timeout-minutes: 15
+        run: python tools/ci/stack_compat.py --before-livecode --cache "$env:RUNNER_TEMP\livecode" --after win-x86-bin --jobs 4 --timeout 60 --leave-out tests/lcs-input-files/damaged-stacks --leave-out tests/lcs-input-files/hypercard --fail-on-regression
 
       # Copying, pasting and dragging between a standalone and another
       # program, as the win-x86_64 job does (tools/ci/windows_exchange_check.py)

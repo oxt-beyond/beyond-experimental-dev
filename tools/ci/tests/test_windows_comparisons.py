@@ -47,6 +47,7 @@ COMPARED = {
 }
 DRAWING = 'Drawing diff with the newest release'
 EXTERNALS = 'Old externals'
+LIVECODE = 'Old stacks, LiveCode 9.6.3 and this build'
 
 
 def jobs(workflow):
@@ -125,11 +126,42 @@ class OldExternals(unittest.TestCase):
         for job, folder in (('build', 'win-x86_64-bin'), ('build-x86', 'win-x86-bin')):
             found = steps(job)
             step = found[EXTERNALS]
-            self.assertEqual(step['run'], 'python tools/ci/old_externals_check.py --bin %s '
-                                          '--out "$env:RUNNER_TEMP\\build-logs\\old-externals"' % folder)
+            command, _, cache = step['run'].partition(' --cache ')
+            self.assertEqual(command, 'python tools/ci/old_externals_check.py --bin %s '
+                                      '--out "$env:RUNNER_TEMP\\build-logs\\old-externals"' % folder)
+            # (the package with LiveCode's is for the step after it too)
+            self.assertEqual(cache, '"$env:RUNNER_TEMP\\livecode"' if job == 'build-x86' else '')
             self.assertEqual(step['if'], "${{ !cancelled() && steps.upload.outcome == 'success' }}")
             self.assertNotIn('continue-on-error', step)
             self.assertIn('upload', [s.get('id') for s in found.values()])
+
+
+class WithLiveCode(unittest.TestCase):
+    """The 32-bit builds, compared with LiveCode 9.6.3: there is no other
+    engine of it here (tools/ci/old_externals_check.py)."""
+
+    def test_the_32_bit_builds_read_and_save_old_stacks_as_it_does(self):
+        linux = {s.get('name'): s for s in jobs('build-linux.yml')['build-x86']['steps']}
+        windows = steps('build-x86')
+        for found, build, cache in ((linux, 'linux-x86-bin', '$RUNNER_TEMP/livecode'),
+                                    (windows, 'win-x86-bin', '$env:RUNNER_TEMP\\livecode')):
+            step = found[LIVECODE]
+            command = ' '.join(step['run'].replace('\\\n', ' ').split())
+            self.assertIn('tools/ci/stack_compat.py --before-livecode --cache "%s" --after %s ' % (cache, build), command)
+            self.assertIn(' --fail-on-regression', command)
+            self.assertNotIn('continue-on-error', step)
+            # every format, and all but the stacks that LiveCode cannot be
+            # compared on
+            self.assertNotIn('--formats', command)
+            left_out = re.findall(r'--leave-out (\S+)', command)
+            self.assertEqual(left_out, ['tests/lcs-input-files/damaged-stacks', 'tests/lcs-input-files/hypercard'])
+            for folder in left_out:
+                self.assertTrue(os.path.isdir(os.path.join(REPO, folder)), folder)
+            # the package is downloaded once
+            self.assertIn('--cache "%s"' % cache, found[EXTERNALS]['run'])
+            order = list(found)
+            self.assertLess(order.index(EXTERNALS), order.index(LIVECODE))
+        self.assertEqual(windows[LIVECODE]['if'], "${{ !cancelled() && steps.upload.outcome == 'success' }}")
 
 
 class RemovedExports(unittest.TestCase):

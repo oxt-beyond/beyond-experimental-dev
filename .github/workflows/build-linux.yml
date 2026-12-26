@@ -893,15 +893,17 @@ jobs:
         timeout-minutes: 15
         run: python3 tools/ci/old_externals_check.py --bin "linux-$ARCH-bin" --out old-externals
 
-      # Old stacks, read by the newest release and by this build
+      # Old stacks, read and saved by the newest release and by this build
       # (tools/ci/stack_compat.py): every stack file in the repository
       # (Revolution 2.7 and 5.5, MetaCard, HyperCard, LiveCode 7 to 9 and
       # OXT-Beyond, 235 that both read), loaded with messages locked by each
       # development engine, every object written as text with its
-      # properties and script, and each script compiled. The job's summary
-      # lists what differs (a difference that stays goes in the pull request
-      # and the release notes); a stack that the release reads and this
-      # build cannot fails the step. About 15 s.
+      # properties and script, each script compiled, and the stack saved in
+      # every format that the engine writes. The job's summary lists what
+      # differs, in what was read or in the files byte for byte (a difference
+      # that stays goes in the pull request and the release notes); a stack
+      # that the release reads or saves and this build does not, or a file of
+      # this build's that the release cannot read, fails the step. About 25 s.
       - name: Old stacks, the newest release and this build
         if: matrix.arch == 'x86_64' && env.RELEASE_BIN != ''
         timeout-minutes: 15
@@ -1267,7 +1269,22 @@ jobs:
       # LiveCode 9.6.3, from 2021, the last ones it released for Linux
       - name: Old externals
         timeout-minutes: 15
-        run: tools/ci/i386-container.sh run 'python3 tools/ci/old_externals_check.py --bin linux-x86-bin --out old-externals'
+        run: |
+          tools/ci/i386-container.sh run 'python3 tools/ci/old_externals_check.py --bin linux-x86-bin --out old-externals \
+            --cache "$RUNNER_TEMP/livecode"'
+
+      # Old stacks, as the x86_64 leg compares them with the newest release
+      # (tools/ci/stack_compat.py), here with LiveCode 9.6.3 itself: its
+      # engine is in the package that the step above downloads. Left out are
+      # the damaged stacks, which this build refuses or repairs on purpose,
+      # and those of HyperCard, on which LiveCode's engine crashes. About a
+      # minute
+      - name: Old stacks, LiveCode 9.6.3 and this build
+        timeout-minutes: 15
+        run: |
+          tools/ci/i386-container.sh run 'python3 tools/ci/stack_compat.py --before-livecode --cache "$RUNNER_TEMP/livecode" \
+            --after linux-x86-bin --jobs 4 --leave-out tests/lcs-input-files/damaged-stacks \
+            --leave-out tests/lcs-input-files/hypercard --fail-on-regression'
 
       # A standalone built from this build's runtime (standalone-community)
       # by its development engine, as the IDE's builder does at its core

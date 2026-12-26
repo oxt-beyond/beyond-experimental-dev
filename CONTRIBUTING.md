@@ -103,11 +103,16 @@ format.
   Windows; none of them yet covers printed PDFs.
 - Old stack files are read by the newest release and by every Linux
   x86_64 and Windows x86_64 build in CI, and compared object by object
-  (`tools/ci/stack_compat.py`; the job's summary lists what differs). A
-  stack that the release reads and the build cannot fails the build.
-  Run it yourself on any folder of old stacks with
+  (`tools/ci/stack_compat.py`; the job's summary lists what differs).
+  Each engine then saves them in every format, and the files are
+  compared byte for byte, so that a stack saved by a new version opens
+  in the older ones as it did. A stack that the release reads or saves
+  and the build does not fails the build. The 32-bit builds do the same
+  with LiveCode Community 9.6.3 in the release's place. Run it yourself
+  on any folder of old stacks with
   `python3 tools/ci/stack_compat.py --before <release's linux-x86_64-bin>
-  --after <your build's> --corpus <folder>`.
+  --after <your build's> --corpus <folder>`, or with `--before-livecode`
+  and a 32-bit build.
 - xTalk Builder extensions find the engine's functions by their exported
   names, and the engine finds those of externals and database drivers in
   the same way. So a name that the newest release's programs and
