@@ -277,9 +277,8 @@ Parse_stat MCHandlerlist::newvar(MCNameRef p_name, MCValueRef p_init, MCVarref *
 			t_new_variable -> setnext(NULL);
 			s_old_variables[t_index] = NULL;
 
-			// MW-2008-10-28: [[ ParentScripts ]] If there is a variable map to fill in, do so.
-			if (s_old_variable_map != NULL)
-				s_old_variable_map[t_index] = nvars;
+			// MW-2008-10-28: [[ ParentScripts ]] Fill in the variable map.
+			s_old_variable_map[t_index] = nvars;
 		}
 	}
 	else
@@ -430,6 +429,25 @@ void MCHandlerlist::getdeclarations(uint2 r_counts[3])
 	r_counts[2] = nglobals;
 }
 
+// If newvar took this variable from the old ones, which keep their values, it is one of
+// them again: the declaration that is read once more will take it once more
+bool MCHandlerlist::returnoldvariable(MCVariable *p_variable, uint32_t p_new_index)
+{
+	if (s_old_variables == NULL)
+		return false;
+
+	for(uint32_t i = 0; i < s_old_variable_count; ++i)
+		if (s_old_variable_map[i] == p_new_index)
+		{
+			p_variable -> setnext(nil);
+			s_old_variables[i] = p_variable;
+			s_old_variable_map[i] = 0xffffffff;
+			return true;
+		}
+
+	return false;
+}
+
 void MCHandlerlist::undeclare(const uint2 p_counts[3])
 {
 	if (nvars > p_counts[0])
@@ -446,10 +464,11 @@ void MCHandlerlist::undeclare(const uint2 p_counts[3])
 			t_last -> setnext(nil);
 		else
 			vars = nil;
-		while (t_var != nil)
+		for(uint32_t i = p_counts[0]; t_var != nil; i++)
 		{
 			MCVariable *t_next = t_var -> getnext();
-			delete t_var;
+			if (!returnoldvariable(t_var, i))
+				delete t_var;
 			t_var = t_next;
 		}
 
@@ -536,16 +555,13 @@ Parse_stat MCHandlerlist::parse(MCObject *objptr, MCDataRef script_utf8)
 		for(uint32_t i = 0; vars != NULL; vars = vars -> getnext(), i++)
 			s_old_variables[i] = vars;
 		
-		// MW-2008-10-28: [[ ParentScripts ]] Allocate an array for the var remapping
-		//   but only if this object is used as a parentscript.
-		if (t_is_parent_script)
-		{
-			s_old_variable_map = new (nothrow) uint32_t[nvars];
+		// MW-2008-10-28: [[ ParentScripts ]] Allocate an array for the var remapping.
+		//   (OXT-Beyond: also if this object is no parentscript, for undeclare)
+		s_old_variable_map = new (nothrow) uint32_t[nvars];
 
-			// We initialize the map to all 0xffffffff's - this indicates that the existing
-			// value should not be brought forward.
-			memset(s_old_variable_map, 255, sizeof(uint32_t) * nvars);
-		}
+		// We initialize the map to all 0xffffffff's - this indicates that the existing
+		// value should not be brought forward.
+		memset(s_old_variable_map, 255, sizeof(uint32_t) * nvars);
 	}
 	else
 		s_old_variables = NULL;
@@ -722,10 +738,10 @@ Parse_stat MCHandlerlist::parse(MCObject *objptr, MCDataRef script_utf8)
 			MCParentScript::PreserveVars(objptr, s_old_variable_map, vars, vinits, nvars);
 		else
 			MCParentScript::ClearVars(objptr);
-
-		delete[] s_old_variable_map;
-		s_old_variable_map = NULL;
 	}
+
+	delete[] s_old_variable_map;
+	s_old_variable_map = NULL;
 
 	return status;
 }

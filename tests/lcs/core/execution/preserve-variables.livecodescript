@@ -174,3 +174,25 @@ on TestNewVariableOfABehaviorIsSet
    set the watchedVariables to empty
    TestAssertIs "in an object that has used it before", _Kept("a"), "3/4"
 end TestNewVariableOfABehaviorIsSet
+
+on TestBesideMultiLineText
+   -- What is declared in the same line as a text of several lines. (The compiler reads
+   -- such a line twice, and the values were gone after the first time)
+   local tScript
+   put "local sOne, sText = '''|a line|another|''', sTwo|" & _Handlers() & \
+         "function longText|return sText|end longText|" into tScript
+   _Apply "a", tScript
+   TestAssertIs "the text", _Kept("a", "longText()"), "a line" & return & "another"
+   _Keep "a", 1, 2
+   _Apply "a", tScript
+   TestAssertIs "an object's own script", _Kept("a"), "1/2"
+   TestAssertIs "   with the text", _Kept("a", "longText()"), "a line" & return & "another"
+
+   set the behavior of _Button("b") to _Button("behavior")
+   _Apply "behavior", tScript
+   _Keep "b", 3, 4
+   _Keep "behavior", 5, 6
+   _Apply "behavior", "local sNew|" & tScript
+   TestAssertIs "a behavior", _Kept("b") && _Kept("behavior"), "3/4 5/6"
+   TestAssertIs "   with the text", _Kept("b", "longText()"), "a line" & return & "another"
+end TestBesideMultiLineText

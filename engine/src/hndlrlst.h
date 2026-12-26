@@ -112,8 +112,10 @@ class MCHandlerlist
 	// MW-2008-10-28: [[ ParentScripts ]] This is used when re-parsing if
 	//   preserveVariables is set. It is used to rework the list of variables
 	//   on a per-use basis of a parentscript. It is a mapping of old var
-	//   index to new var index.
+	//   index to new var index. OXT-Beyond: there is one for each script, so that
+	//   returnoldvariable finds which of the old ones a variable was.
 	static uint32_t *s_old_variable_map;
+	static bool returnoldvariable(MCVariable *p_variable, uint32_t p_new_index);
 
 public:
 	MCHandlerlist();
