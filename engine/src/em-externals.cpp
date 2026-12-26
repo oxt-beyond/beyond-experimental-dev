@@ -95,7 +95,8 @@ static const MCSLibraryStaticExport kMCEmscriptenDBSQLiteExports[] =
  * libraries make and read Data with them, the tree view widget decodes
  * text with MCStringDecode, the Background Jobs library starts its jobs
  * with the MCAsyncJobs functions, and an extension with native code has the
- * MCAsyncNative functions (async.cpp). Each address is taken as the
+ * MCAsyncNative functions (async.cpp). The tests of callbacks have
+ * MCProperListApply call a handler. Each address is taken as the
  * function's own type, so that it is the function the definition is (an
  * overload or a template of the same name is not). */
 static const MCSLibraryStaticExport kMCEmscriptenEngineExports[] =
@@ -109,6 +110,7 @@ static const MCSLibraryStaticExport kMCEmscriptenEngineExports[] =
 	{ "MCStringDecode", reinterpret_cast<void *>(MCStringDecode) },
 	{ "MCStringEncode", reinterpret_cast<void *>(MCStringEncode) },
 	{ "MCHandlerGetFunctionPtr", reinterpret_cast<void *>(MCHandlerGetFunctionPtr) },
+	{ "MCProperListApply", reinterpret_cast<void *>(MCProperListApply) },
 	{ "MCAsyncJobsReadFile", reinterpret_cast<void *>(MCAsyncJobsReadFile) },
 	{ "MCAsyncJobsWriteFile", reinterpret_cast<void *>(MCAsyncJobsWriteFile) },
 	{ "MCAsyncJobsCopyFile", reinterpret_cast<void *>(MCAsyncJobsCopyFile) },

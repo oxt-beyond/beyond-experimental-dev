@@ -184,6 +184,56 @@ const MCHandlerCallbacks *MCHandlerGetCallbacks(MCHandlerRef self)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+/* OXT-Beyond: puts the value that a handler returned where its C caller gets a
+ * result of the type <p_type>. The handler hands its value back as it is: it is
+ * foreign itself when it comes from a C function, as a comparison's does (a
+ * CBool), or has no other form (a Pointer). Such a value was exported as if it
+ * was one of the bridging type: a comparison was false whatever it was, a
+ * number was read from the wrong place in memory, and a Pointer, which has no
+ * bridging type, ended the engine. */
+static bool __exec_closure_return(const MCResolvedTypeInfo& p_type, MCValueRef& x_value, void *ret)
+{
+    const MCForeignTypeDescriptor *t_to_desc = nil;
+    if (MCTypeInfoIsForeign(p_type . type))
+        t_to_desc = MCForeignTypeInfoGetDescriptor(p_type . type);
+
+    MCResolvedTypeInfo t_value_type;
+    if (!MCTypeInfoResolve(MCValueGetTypeInfo(x_value), t_value_type))
+        return MCErrorThrowUnboundType(MCValueGetTypeInfo(x_value));
+
+    if (MCTypeInfoIsForeign(t_value_type . type))
+    {
+        const MCForeignTypeDescriptor *t_from_desc;
+        t_from_desc = MCForeignTypeInfoGetDescriptor(t_value_type . type);
+
+        if (t_from_desc == t_to_desc)
+            return t_to_desc -> copy(t_to_desc, MCForeignValueGetContentsPtr(x_value), ret);
+
+        if (t_from_desc -> doimport != nil)
+        {
+            MCValueRef t_bridged_value;
+            if (!t_from_desc -> doimport(t_from_desc, MCForeignValueGetContentsPtr(x_value), false, t_bridged_value))
+                return false;
+            MCValueRelease(x_value);
+            x_value = t_bridged_value;
+        }
+    }
+
+    if (t_to_desc == nil)
+    {
+        *(MCValueRef *)ret = x_value;
+        x_value = nil;
+        return true;
+    }
+
+    // (Nothing, for an optional type: zero, which is what is there, if the type
+    // has no nothing of its own)
+    if (x_value == kMCNull)
+        return t_to_desc -> initialize == nil || t_to_desc -> initialize(ret);
+
+    return t_to_desc -> doexport(t_to_desc, x_value, false, ret);
+}
+
 static void __exec_closure(ffi_cif *cif, void *ret, void **args, void *user_data)
 {
     MCHandlerRef t_handler;
@@ -279,18 +329,8 @@ static void __exec_closure(ffi_cif *cif, void *ret, void **args, void *user_data
     // appropriately.
     if (t_resolved_return_type . named_type != kMCNullTypeInfo)
     {
-        if (MCTypeInfoIsForeign(t_resolved_return_type . type))
-        {
-            const MCForeignTypeDescriptor *t_descriptor;
-            t_descriptor = MCForeignTypeInfoGetDescriptor(t_resolved_return_type . type);
-            if (!t_descriptor -> doexport(t_descriptor, t_value_result, false, ret))
-                goto cleanup;
-        }
-        else
-        {
-            *(MCValueRef *)ret = t_value_result;
-            t_value_result = nil;
-        }
+        if (!__exec_closure_return(t_resolved_return_type, t_value_result, ret))
+            goto cleanup;
     }
     
 cleanup:
@@ -311,6 +351,8 @@ static void __exec_closure_in_word(ffi_cif *cif, void *ret, void **args, void *u
     if (cif->rtype->type == FFI_TYPE_VOID ||
         cif->rtype->type == FFI_TYPE_STRUCT)
     {
+        if (cif->rtype->type == FFI_TYPE_STRUCT)
+            MCMemoryClear(ret, cif->rtype->size);
         __exec_closure(cif, ret, args, user_data);
         return;
     }

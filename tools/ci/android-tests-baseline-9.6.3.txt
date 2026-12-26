@@ -140,6 +140,7 @@ lcs: core/engine-lcb/async-native: TestManyThreadsSignal  # 9.6.3 has no MCAsync
 lcs: core/engine-lcb/async-native: TestSignalsBecomeOneMessage  # 9.6.3 has no MCAsyncNative* to bind to (the native-thread helpers, #649); the beyond engine passes it
 lcs: core/engine-lcb/async-native: TestWakeFromAnotherThread  # 9.6.3 has no MCAsyncNative* to bind to (the native-thread helpers, #649); the beyond engine passes it
 lcs: core/engine-lcb/async-native: TestWakeOfADeletedObject  # 9.6.3 has no MCAsyncNative* to bind to (the native-thread helpers, #649); the beyond engine passes it
+lcs: core/engine-lcb/callbacks: TestHandlerReturnsAComparison  # 9.6.3 gives C code false for a comparison that a handler returns; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/engine/android-permissions: TestAPermissionInNoGroupExists  # the runtimes asset's Java layer (0.2.8-dp.2's, which a 9.6.3 build uses) finds a permission only in a permission group, and Android 10 and newer list INTERNET in none
 lcs: core/engine/android-permissions: TestAPermissionInNoGroupIsHeld  # the runtimes asset's Java layer (0.2.8-dp.2's, which a 9.6.3 build uses) finds a permission only in a permission group, and Android 10 and newer list INTERNET in none
 lcs: core/engine/android-permissions: TestAskingForAPermissionInNoGroup  # the runtimes asset's Java layer (0.2.8-dp.2's, which a 9.6.3 build uses) finds a permission only in a permission group, and Android 10 and newer list INTERNET in none

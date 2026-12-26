@@ -83,7 +83,9 @@ struct MCHandlerTypeLayout
 {
     MCHandlerTypeLayout *next;
     int abi;
-    char cif[1];
+    // OXT-Beyond: libffi's ffi_cif begins here. It has pointers in it, so it
+    // begins where a pointer may (on 64-bit processors it did not).
+    alignas(void *) char cif[1];
 };
 
 struct __MCTypeInfo: public __MCValue
