@@ -21,7 +21,9 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 -- of each kind that sets no colour of its own, and a field with a white
 -- background of its own. It runs
 --
---    <standalone engine> tools/ci/print-appearance-check.livecodescript
+--    <standalone engine> [-ui] tools/ci/print-appearance-check.livecodescript
+--
+-- (with -ui, so without a window, it prints with revpdfprinter alone).
 --
 -- Environment:
 --    OXT_PRINT_LOG       the file to append lines to (below)
@@ -268,7 +270,9 @@ on printCheck
       end if
 
       printCard "library"
-      printCard "system"
+      if the environment is not "command line" then
+         printCard "system"
+      end if
 
       wait 500 milliseconds with messages
       logScreen "after", $OXT_PRINT_AFTER

@@ -1,4 +1,4 @@
-# (on screens of 100, 125, 150 and 175 percent, beside the same engine without it)
+# (on screens of four scales, with and without a window)
 # For a trial only: the engine that fits the pictures of Windows' theme into a
 # larger place, built alone and put into the released 0.2.10 package, and the
 # check that prints a card with the released engine and with the new one; and
@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [ new, base, faulty ]
+        engine: [ new, base, windowless ]
     defaults:
       run:
         shell: pwsh
@@ -140,12 +140,11 @@ jobs:
         runner: [ windows-2022, windows-2025 ]
         percent: [ 0, 100, 125, 150, 175 ]
         include:
-          - { engine: base, want: 1, runner: windows-2022, percent: 0 }
+          - { engine: windowless, want: 0, runner: windows-2022, percent: 0 }
+          - { engine: windowless, want: 1, runner: windows-2022, percent: 100 }
+          - { engine: windowless, want: 1, runner: windows-2025, percent: 150 }
+          - { engine: base, want: 1, runner: windows-2022, percent: 125 }
           - { engine: base, want: 1, runner: windows-2025, percent: 150 }
-          - { engine: faulty, want: 0, runner: windows-2022, percent: 0 }
-          - { engine: faulty, want: 1, runner: windows-2022, percent: 150 }
-          - { engine: faulty, want: 1, runner: windows-2025, percent: 150 }
-          - { engine: faulty, want: 1, runner: windows-2025, percent: 125 }
     defaults:
       run:
         shell: bash
@@ -168,7 +167,7 @@ jobs:
       - name: Package
         run: curl -sSfL -o "$RUNNER_TEMP/p.zip" "$RELEASE-win-x86_64-core-portable.zip"
       - name: The check and the engine test
-        run: python tools/ci/print-temporary.py "$RUNNER_TEMP/p.zip" win-x86_64 new-engine/standalone-community.exe ${{ matrix.percent }} ${{ matrix.want }}
+        run: python tools/ci/print-temporary.py "$RUNNER_TEMP/p.zip" win-x86_64 new-engine/standalone-community.exe ${{ matrix.percent }} ${{ matrix.want }} ${{ matrix.engine == 'base' && 40 || 6 }}
       - name: The page
         if: ${{ !cancelled() && matrix.engine == 'new' }}
         run: python tools/ci/pack-temporary.py "$RUNNER_TEMP/pages/light-library.pdf" 0

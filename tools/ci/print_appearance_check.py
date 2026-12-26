@@ -52,7 +52,9 @@ printer is there, and a Mac's print job). Then:
      them in the same way for the other;
   6. and on the screen the arrows of menus are Windows' own, and not such as
      were made larger or smaller for their place: they are the same in a
-     third snapshot, a fifth larger, for which that is not done yet.
+     third snapshot, a fifth larger, for which that is not done yet;
+  7. and all of them are as large on the page of an engine that has no window
+     (-ui): on Windows the script is run a third time for it.
 
 With --scale, on Windows, the main screen is set to that scale for the time
 (windows_screen.py), and the engine draws in its pixels, as the IDE does and a
@@ -352,14 +354,14 @@ def on_card(snapshot, times, place):
     return drawn(snapshot, tuple(round(v * times) for v in place)) if snapshot else (0, 0)
 
 
-def check_parts(log, pdf, snapshot, check):
-    """On Windows, in the light appearance: what the theme has a picture of
-    is as large on the page as in the snapshot of the card, which is one in
-    the screen's pixels."""
+def check_parts(name, log, pdf, snapshot, check):
+    """On Windows: what the theme has a picture of is as large on a page as in
+    the snapshot of the card in the light appearance, which is one in the
+    screen's pixels. The log is that snapshot's."""
     places, on_page = parts(log), pictures_on_page(pdf) if pdf else []
     scale = float(after_word(log, 'SCALE') or 1)
     wrong, said = [], []
-    for name, (left, top, right, bottom) in places.items():
+    for part, (left, top, right, bottom) in places.items():
         screen = tuple(v / scale for v in on_card(snapshot, scale, (left, top, right, bottom)))
         # The last picture drawn over the place has all that is under it
         page = None
@@ -370,7 +372,7 @@ def check_parts(log, pdf, snapshot, check):
                 size = drawn(picture, tuple(round(v * f) for v, f in zip(at, (across, down, across, down))))
                 page = (size[0] / across, size[1] / down)
         ok = page is not None and all(abs(a - b) <= max(NEAR, b / 4.0) for a, b in zip(page, screen))
-        text = '%s %.3gx%.3g points%s' % ((name,) + screen + (
+        text = '%s %.3gx%.3g points%s' % ((part,) + screen + (
             ', and no picture of it on the page' if page is None else '' if ok and screen == (0, 0)
             else ', on the page %.1fx%.1f' % page,))
         said.append(text)
@@ -378,7 +380,7 @@ def check_parts(log, pdf, snapshot, check):
             wrong.append(text)
     # (the arrows of Windows 11's scrollbars show only under the mouse)
     seen = [x for x in said if ' 0x0 points' not in x]
-    check('the light appearance', 'check marks and arrows are as large on the page as on the screen',
+    check(name, 'check marks and arrows are as large on the page as on the screen',
           len(seen) >= 3 and not wrong, '; '.join(wrong or said) or 'the script did not say where they are')
 
 
@@ -454,11 +456,12 @@ def add_pdf_library(tools, p, engine):
     return dest
 
 
-def run_engine(engine, folder, appearance, timeout):
-    """Prints the card; (the log, the PDFs, the snapshots before and after
-    it, those in the screen's pixels and a fifth larger, which only Windows
-    has, a problem or None)."""
-    paths = {'OXT_PRINT_' + k: os.path.join(folder, '%s%s' % (appearance, e))
+def run_engine(engine, folder, name, timeout, window=True):
+    """Prints the card, into files with that name, with an engine that has a
+    window or one that has none; (the log, the PDFs, the snapshots before and
+    after it, those in the screen's pixels and a fifth larger, which only
+    Windows has, a problem or None)."""
+    paths = {'OXT_PRINT_' + k: os.path.join(folder, '%s%s' % (name, e))
              for k, e in (('LOG', '.log'), ('LIBRARY', '-library.pdf'), ('SYSTEM', '-system.pdf'),
                           ('BEFORE', '-before.png'), ('AFTER', '-after.png'), ('SCREEN', '-screen.png'),
                           ('LARGER', '-larger.png'))}
@@ -468,7 +471,7 @@ def run_engine(engine, folder, appearance, timeout):
     env = dict(os.environ)
     env.update({k: v.replace('\\', '/') for k, v in paths.items()})
     problem = None
-    proc = subprocess.Popen([engine, SCRIPT], cwd=folder, env=env,
+    proc = subprocess.Popen([engine] + ([] if window else ['-ui']) + [SCRIPT], cwd=folder, env=env,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         proc.wait(timeout=timeout)
@@ -514,6 +517,10 @@ def main(argv=None):
         if not ok:
             problems.append(line[5:])
 
+    def went_wrong(name, log, problem):
+        errors = [x[6:] for x in log if x.startswith('ERROR ')]
+        problems.extend('%s: %s' % (name, x) for x in errors + ([problem] if problem else []))
+
     try:
         base = os.environ.get('RUNNER_TEMP') or tempfile.gettempdir()
         work = tempfile.mkdtemp(prefix='oxt-print-', dir=base)
@@ -537,12 +544,16 @@ def main(argv=None):
             finally:
                 restore()
             lines += ['%s (the %s appearance)' % (x, appearance) for x in log if x.startswith(('INFO ', 'NOPRINTER'))]
-            problems += ['the %s appearance: %s' % (appearance, x)
-                         for x in [y[6:] for y in log if y.startswith('ERROR ')] + [problem] if x]
+            went_wrong('the %s appearance' % appearance, log, problem)
             check_run(appearance, log, pdfs[appearance], pictures, check)
             if appearance == 'light' and p.family == 'windows':
-                check_parts(log, pdfs[appearance]['library'], in_pixels[0], check)
+                check_parts('the light appearance', log, pdfs[appearance]['library'], in_pixels[0], check)
                 check_screen(args.scale or 100, log, in_pixels, check)
+                # (it is light without a window, whatever the system is)
+                name = 'an engine without a window'
+                said, pages, _, _, problem = run_engine(engine, folder, 'windowless', args.timeout, window=False)
+                went_wrong(name, said, problem)
+                check_parts(name, log, pages['library'], in_pixels[0], check)
             skipped = skipped or after_word(log, 'NOPRINTER') is not None
         for way in WAYS:
             if way == 'library' or not skipped:

@@ -618,6 +618,16 @@ Widget_Part MCNativeTheme::hittestscrollcontrols(const MCWidgetInfo &winfo, int2
 	return wpart;
 }
 
+// OXT-Beyond: the dots per inch that the theme's sizes and pictures are for:
+// 144 at 150 percent, when the engine draws in the pixels of the screen. When
+// it doesn't, Windows enlarges what the engine has drawn, and they are those
+// of 96. (A DC is asked, and not MCscreen, which is a plain MCUIDC without a
+// user interface: w32dc.h.)
+static int32_t MCThemeGetScreenDPI(HDC p_dc)
+{
+	return MCResGetUsePixelScaling() ? GetDeviceCaps(p_dc, LOGPIXELSX) : 96;
+}
+
 
 void MCNativeTheme::getwidgetrect(const MCWidgetInfo &winfo, Widget_Metric wmetric, const MCRectangle &srect,
                                   MCRectangle &drect)
@@ -727,7 +737,7 @@ void MCNativeTheme::getwidgetrect(const MCWidgetInfo &winfo, Widget_Metric wmetr
 				// taken for points: at 150 percent a slider's knob was half
 				// as large again, and its tip was cut off (theme-pixels.h)
 				int32_t t_dpi;
-				t_dpi = MCResGetUsePixelScaling() ? GetDeviceCaps(tdc, LOGPIXELSX) : 96;
+				t_dpi = MCThemeGetScreenDPI(tdc);
 				drect.width = (uint2)MCThemePointsForPixels(tsize.cx, t_dpi);
 				drect.height = (uint2)MCThemePointsForPixels(tsize.cy, t_dpi);
 				return;
@@ -2310,8 +2320,6 @@ bool MCWin32ThemeDrawBuffered(MCGContextRef p_context, MCThemeDrawType p_type, M
 	return t_success;
 }
 
-extern MCGFloat MCWin32GetLogicalToScreenScale(void);
-
 // OXT-Beyond: whether Windows itself enlarges a part that is a picture as a
 // whole, p_width by p_height pixels on the screen, for p_place. At 100 percent
 // it leaves a check box, a radio button or a knob in its own size. From 125
@@ -2407,7 +2415,7 @@ bool MCThemeDraw(MCGContextRef p_context, MCThemeDrawType p_type, MCThemeDrawInf
 	// The scale at which every stack is drawn on the screen, 1.5 at 150 percent.
 	// (MCResGetPixelScale is 1 on Windows, whatever the screen's scale is)
 	MCGFloat t_screen_scale;
-	t_screen_scale = MCWin32GetLogicalToScreenScale();
+	t_screen_scale = MCThemeGetScreenDPI(MCWin32GetScreenSourceDC()) / 96.0f;
 	if (MCGAffineTransformIsRectangular(t_transform) && !MCU_empty_rect(p_info_ptr->bounds) &&
 		MCThemePictureNeedsFitting(MCMax(t_transform.a, t_transform.d), t_screen_scale))
 		t_picture = p_info_ptr->picture;

@@ -1,6 +1,8 @@
 """For a trial only: the printed card's check with an engine put into the
 released package, and an engine test on a screen of the same scale, told as
-notices: print-temporary.py PACKAGE PLATFORM ENGINE PERCENT|0 EXPECTED-EXIT"""
+notices: print-temporary.py PACKAGE PLATFORM ENGINE PERCENT|0 EXPECTED-EXIT
+TIMES, the engine test that many times"""
+import collections
 import os
 import shutil
 import subprocess
@@ -23,7 +25,7 @@ def notice(title, text, kind='notice'):
 
 
 def main():
-    zip_name, platform, engine, percent, want = sys.argv[1:6]
+    zip_name, platform, engine, percent, want, times = sys.argv[1:7]
     percent, want = int(percent), int(want)
     p = package.PLATFORMS[platform]
     dest = os.path.join(TEMP, 'unpacked')
@@ -50,12 +52,19 @@ def main():
     if percent:
         windows_screen.draw_in_pixels(test)
         put_back = windows_screen.set_scale(percent)
-    r = subprocess.run([test, '-ui', '_testrunner.livecodescript', 'invoke',
-                        'lcs/core/interface/snapshot-larger-controls.livecodescript', 'TestSnapshotLargerControls'],
-                       cwd=os.path.join(ROOT, 'tests'), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+    ends, said = collections.Counter(), {}
+    for _ in range(int(times)):
+        r = subprocess.run([test, '-ui', '_testrunner.livecodescript', 'invoke',
+                            'lcs/core/interface/snapshot-larger-controls.livecodescript', 'TestSnapshotLargerControls'],
+                           cwd=os.path.join(ROOT, 'tests'), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+        ends[r.returncode] += 1
+        said.setdefault((r.returncode, r.stdout), 0)
+        said[r.returncode, r.stdout] += 1
     if put_back:
         put_back()
-    notice('engine test: exit %d' % r.returncode, r.stdout.decode('utf-8', 'replace'))
+    notice('engine test: ' + ', '.join('%d times exit %d' % (n, x) for x, n in ends.items()),
+           '\n'.join('(%d times exit %d)\n%s' % (n, code_, out.decode('utf-8', 'replace'))
+                     for (code_, out), n in said.items()))
     if code != want:
         notice('check', 'it ended with %d, not %d' % (code, want), 'error')
     return 0 if code == want else 1
