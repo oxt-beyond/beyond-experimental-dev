@@ -52,19 +52,24 @@ def main():
     if percent:
         windows_screen.draw_in_pixels(test)
         put_back = windows_screen.set_scale(percent)
-    ends, said = collections.Counter(), {}
-    for _ in range(int(times)):
-        r = subprocess.run([test, '-ui', '_testrunner.livecodescript', 'invoke',
-                            'lcs/core/interface/snapshot-larger-controls.livecodescript', 'TestSnapshotLargerControls'],
-                           cwd=os.path.join(ROOT, 'tests'), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
-        ends[r.returncode] += 1
-        said.setdefault((r.returncode, r.stdout), 0)
-        said[r.returncode, r.stdout] += 1
+    told = []
+    for how in (['-ui'], []):
+        ends, said = collections.Counter(), {}
+        for _ in range(int(times)):
+            r = subprocess.run([test] + how + ['_testrunner.livecodescript', 'invoke',
+                                'lcs/core/interface/snapshot-larger-controls.livecodescript', 'TestSnapshotLargerControls'],
+                               cwd=os.path.join(ROOT, 'tests'), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+            ends[r.returncode] += 1
+            said.setdefault((r.returncode, r.stdout), 0)
+            said[r.returncode, r.stdout] += 1
+        told.append(('engine test %s: ' % ('without a window' if how else 'with a window')
+                     + ', '.join('%d times exit %d' % (n, x) for x, n in ends.items()),
+                     '\n'.join('(%d times exit %d)\n%s' % (n, code_, out.decode('utf-8', 'replace'))
+                               for (code_, out), n in said.items())))
     if put_back:
         put_back()
-    notice('engine test: ' + ', '.join('%d times exit %d' % (n, x) for x, n in ends.items()),
-           '\n'.join('(%d times exit %d)\n%s' % (n, code_, out.decode('utf-8', 'replace'))
-                     for (code_, out), n in said.items()))
+    for title, text in told:
+        notice(title, text)
     if code != want:
         notice('check', 'it ended with %d, not %d' % (code, want), 'error')
     return 0 if code == want else 1

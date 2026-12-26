@@ -27,6 +27,11 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 --
 -- An engine that is run without visual styles draws its own look, for which
 -- this holds as well. (On a phone it is always that one.)
+--
+-- (An engine that draws in the pixels of the screen, but has no window, doesn't
+-- know how small they are. On a Windows screen of 125 percent or more, arrows
+-- are too large in its snapshot of the usual size, so run this test with a
+-- window there. standalone-community.exe doesn't draw in these pixels.)
 
 constant kTimes = 4
 
