@@ -667,6 +667,7 @@
 			'src/lnxprefix.h',
 			'src/lnxpsprinter.h',
 			'src/lnxtheme.h',
+			'src/lnx-selection.cpp',
 			'src/lnxans.cpp',
 			'src/lnxaudio.cpp',
 			'src/lnxcolor.cpp',
