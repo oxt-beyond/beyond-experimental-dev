@@ -1499,8 +1499,11 @@ void MCStack::appendaclip(MCAudioClip *aptr)
 void MCStack::removeaclip(MCAudioClip *aptr)
 {
     // AL-2014-11-27: [[ NewIdeMEssages ]] Send deleteAudioclip message
-    aptr->message(MCM_delete_audioclip);
-	aptr->remove(aclips);
+    if (MCObjectDeletion::sends(aptr, MCM_delete_audioclip))
+        aptr->message(MCM_delete_audioclip);
+    // OXT-Beyond: (a handler of it may have deleted the clip)
+    if (!aptr->isdeleted())
+        aptr->remove(aclips);
 }
 
 void MCStack::appendvclip(MCVideoClip *vptr)
@@ -1516,8 +1519,11 @@ void MCStack::appendvclip(MCVideoClip *vptr)
 void MCStack::removevclip(MCVideoClip *vptr)
 {
     // AL-2014-11-27: [[ NewIdeMEssages ]] Send deleteVideoclip message
-    vptr->message(MCM_delete_videoclip);
-	vptr->remove(vclips);
+    if (MCObjectDeletion::sends(vptr, MCM_delete_videoclip))
+        vptr->message(MCM_delete_videoclip);
+    // OXT-Beyond: (a handler of it may have deleted the clip)
+    if (!vptr->isdeleted())
+        vptr->remove(vclips);
 }
 
 void MCStack::appendcontrol(MCControl *optr)

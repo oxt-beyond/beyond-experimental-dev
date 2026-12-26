@@ -271,7 +271,23 @@ Boolean MCAudioClip::del(bool p_check_flag)
     if (!isdeletable(p_check_flag))
         return False;
     
+    // OXT-Beyond: a handler of the message about it may delete it, or its stack
+    MCObjectKeeper t_keeper(this);
+    MCObjectDeletion t_deletion(this);
+    
     getstack()->removeaclip(this);
+    if (isdeleted())
+        return False;
+    
+    // OXT-Beyond: nothing may lead to it any more, such as the scripts in front,
+    // which crashed at the next message. (Its sound ends with it, as before: when
+    // it is let go of, it is the playing one no longer.)
+    if (getplaying() == this)
+    {
+        stop(True);
+        setplaying(nil);
+    }
+    removereferences();
     
     // MCObject now does things on del(), so we must make sure we finish by
     // calling its implementation.

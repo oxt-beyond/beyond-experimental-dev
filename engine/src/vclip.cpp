@@ -89,7 +89,16 @@ Boolean MCVideoClip::del(bool p_check_flag)
     if (!isdeletable(p_check_flag))
         return False;
     
+    // OXT-Beyond: a handler of the message about it may delete it, or its stack
+    MCObjectKeeper t_keeper(this);
+    MCObjectDeletion t_deletion(this);
+    
     getstack()->removevclip(this);
+    if (isdeleted())
+        return False;
+    
+    // OXT-Beyond: nothing may lead to it any more (MCAudioClip::del)
+    removereferences();
     
     // MCObject now does things on del(), so we must make sure we finish by
     // calling its implementation.

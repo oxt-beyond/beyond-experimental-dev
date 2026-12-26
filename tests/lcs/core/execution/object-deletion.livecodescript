@@ -43,6 +43,105 @@ on TestDeleteBackScripts
    TestAssert "Delete back scripts", tID is not among the lines of the backScripts
 end TestDeleteBackScripts
 
+-- A clip stayed in the list when it was deleted, and the next message crashed
+-- the engine (in LiveCode 9.6.3 too)
+on TestDeleteClipsInFrontAndBack
+   local tFile, tKind, tWhere, tID, tCount
+   put the temporary folder & "/oxt-deleted-clip-test.wav" into tFile
+   put binaryEncode("a4Ia4a4IssIIssa4Is", "RIFF", 38, "WAVE", "fmt ", \
+         16, 1, 1, 8000, 16000, 2, 16, "data", 2, 0) into url ("binfile:" & tFile)
+   set the defaultStack to "test"
+   repeat for each item tKind in "audioClip,videoClip"
+      repeat for each item tWhere in "front,back"
+         do "import" && tKind && "from file tFile"
+         do "put the long id of last" && tKind && "into tID"
+         set the script of tID to "on _ClipMessage" & return & "end _ClipMessage"
+         do "insert the script of tID into" && tWhere
+         do "put the number of lines of the" && tWhere & "Scripts into tCount"
+         TestAssert tKind && "in" && tWhere, tID is among the lines of the frontScripts or tID is among the lines of the backScripts
+         delete tID
+         TestAssert tKind && "in" && tWhere & ": is gone", there is not a tID
+         TestAssert tKind && "in" && tWhere & ": its script too", \
+               tID is not among the lines of the frontScripts and tID is not among the lines of the backScripts
+         -- (this goes along all that is in front and back)
+         send "_ClipMessage" to this card of stack "test" in 0 milliseconds
+         wait 10 milliseconds with messages
+         do "put tCount - the number of lines of the" && tWhere & "Scripts into tCount"
+         TestAssert tKind && "in" && tWhere & ": the others are still there", tCount is 1
+      end repeat
+   end repeat
+   delete file tFile
+end TestDeleteClipsInFrontAndBack
+
+private function _ClipsOf pStack, pKind
+   local tNames, tCount
+   if there is not a stack pStack then return "no stack"
+   do "put the number of" && pKind & "s of stack pStack into tCount"
+   repeat with tClip = 1 to tCount
+      do "put the short name of" && pKind && tClip && "of stack pStack & space after tNames"
+   end repeat
+   return char 1 to -2 of tNames
+end _ClipsOf
+
+-- Does pAction, with a handler of pMessage that does pScript, and says how often that
+-- came and which clips are left. There are two in the stack "clips", and none in "other"
+private command _CheckClips pKind, pMessage, pScript, pAction, pExpected
+   local tFile, tName
+   global gClipMessages
+   put the temporary folder & "/oxt-deleted-clip-test.wav" into tFile
+   put binaryEncode("a4Ia4a4IssIIssa4Is", "RIFF", 38, "WAVE", "fmt ", \
+         16, 1, 1, 8000, 16000, 2, 16, "data", 2, 0) into url ("binfile:" & tFile)
+   repeat for each item tName in "clips,other,handlers"
+      if there is a stack tName then delete stack tName
+      create invisible stack tName
+   end repeat
+   set the defaultStack to "clips"
+   repeat for each item tName in "one,two"
+      do "import" && pKind && "from file tFile"
+      do "set the name of last" && pKind && "to tName"
+   end repeat
+   delete file tFile
+
+   put 0 into gClipMessages
+   set the script of stack "handlers" to "on" && pMessage & pKind & return & \
+         "global gClipMessages" & return & "add 1 to gClipMessages" & return & \
+         pScript & return & "end" && pMessage & pKind
+   insert the script of stack "handlers" into back
+   try
+      do pAction
+   catch tError
+      TestDiagnostic pAction & ":" && line 1 of tError
+   end try
+   remove the script of stack "handlers" from back
+   wait 0 with messages
+   TestAssertIs pAction & ", on" && pMessage & pKind & ":" && pScript, \
+         gClipMessages & ":" && _ClipsOf("clips", pKind) & "/" & _ClipsOf("other", pKind), pExpected
+
+   repeat for each item tName in "clips,other,handlers"
+      if there is a stack tName then delete stack tName
+   end repeat
+end _CheckClips
+
+-- A handler may delete the clip that its message is about, too (it then got the message
+-- again, up to the recursionLimit), or one of the stacks
+on TestDeleteClipsInHandlers
+   local tKind, tClip, tToOther
+   repeat for each item tKind in "audioClip,videoClip"
+      put tKind && quote & "one" & quote && "of stack" && quote & "clips" & quote into tClip
+      put "to stack" && quote & "other" & quote into tToOther
+      _CheckClips tKind, "delete", "delete the target", "delete" && tClip, "1: two/"
+      _CheckClips tKind, "delete", "delete the owner of the target", "delete" && tClip, "1: no stack/"
+      _CheckClips tKind, "delete", "delete the target", "cut" && tClip && tToOther, "2: two/"
+      _CheckClips tKind, "delete", "delete the owner of the target", "cut" && tClip && tToOther, "1: no stack/"
+      _CheckClips tKind, "delete", "delete stack" && quote & "other" & quote, "cut" && tClip && tToOther, "1: two/no stack"
+      _CheckClips tKind, "new", "delete the target", "cut" && tClip && tToOther, "1: two/"
+      _CheckClips tKind, "new", "delete the target", "copy" && tClip && tToOther, "1: one two/"
+      _CheckClips tKind, "new", "delete" && tClip, "copy" && tClip && tToOther, "1: two/one"
+      _CheckClips tKind, "new", "delete the owner of the target", \
+            "copy" && tClip && "and last" && tKind && "of stack" && quote & "clips" & quote && tToOther, "1: one two/no stack"
+   end repeat
+end TestDeleteClipsInHandlers
+
 on TestDeleteObjectWithPendingMessage
    local tID
    put the long id of stack "test" into tID
