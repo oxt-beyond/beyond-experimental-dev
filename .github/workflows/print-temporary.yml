@@ -1,0 +1,86 @@
+# For one run only: what a card without colours of its own looks like
+# printed to a PDF, by the released 0.2.10, on a Mac and a Windows computer
+# in the dark and in the light appearance, told in the runs' annotations.
+# Not to be merged.
+name: A printed card (temporary)
+
+on:
+  push:
+    branches: [ claude/project-thread-thzvv6 ]
+    paths: [ .github/workflows/print-temporary.yml ]
+
+permissions:
+  contents: read
+
+env:
+  RELEASE: https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/v0.2.10/OXT-Beyond-0.2.10
+
+jobs:
+  print:
+    name: ${{ matrix.runner }} ${{ matrix.appearance }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ macos-15, windows-2022 ]
+        appearance: [ dark, light ]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/ci/print-temporary.livecodescript
+            tools/ci/pack-temporary.py
+          sparse-checkout-cone-mode: false
+      - name: Visual styles
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Set-Service -Name Themes -StartupType Automatic
+          Start-Service -Name Themes
+      - name: The engine and the appearance
+        run: |
+          mkdir engine && cd engine
+          if [ "$RUNNER_OS" = macOS ]; then
+            curl -sSfL -o e.tar.xz "$RELEASE-mac-universal-binaries.tar.xz"
+            tar -xJf e.tar.xz Release/Standalone-Community.app Release/revpdfprinter.bundle
+            cp -R Release/revpdfprinter.bundle Release/Standalone-Community.app/Contents/MacOS/
+            echo "ENGINE=$PWD/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community" >> "$GITHUB_ENV"
+            echo "HERE=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+            if [ "${{ matrix.appearance }}" = dark ]; then
+              defaults write -g AppleInterfaceStyle Dark
+            else
+              defaults delete -g AppleInterfaceStyle || true
+            fi
+          else
+            curl -sSfL -o e.zip "$RELEASE-win-x86_64-binaries.zip"
+            unzip -q e.zip 'win-x86_64-bin/standalone-community.exe' 'win-x86_64-bin/revpdfprinter.dll'
+            echo "ENGINE=$(pwd -W)/win-x86_64-bin/standalone-community.exe" >> "$GITHUB_ENV"
+            echo "HERE=$(cd "$GITHUB_WORKSPACE" && pwd -W)" >> "$GITHUB_ENV"
+            light=1
+            if [ "${{ matrix.appearance }}" = dark ]; then light=0; fi
+            MSYS2_ARG_CONV_EXCL='*' reg add 'HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' /v AppsUseLightTheme /t REG_DWORD /d $light /f
+          fi
+      - name: Print
+        run: |
+          export OXT_OUT="$HERE/out"
+          python3 - <<'E'
+          import os, subprocess
+          subprocess.run([os.environ['ENGINE'], os.environ['HERE'] + '/tools/ci/print-temporary.livecodescript'], timeout=90)
+          E
+          ls -la out*
+          printf '::notice title=text::'
+          sed -e 's/%/%25/g' -e 's/$/%0A/' out.txt | tr -d '\r\n'
+          echo
+      - name: The page
+        run: python3 tools/ci/pack-temporary.py out.pdf 0
+      - name: The page, further
+        run: python3 tools/ci/pack-temporary.py out.pdf 10
+      - name: The page, to its end
+        run: python3 tools/ci/pack-temporary.py out.pdf 20
