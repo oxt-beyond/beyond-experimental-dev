@@ -253,6 +253,18 @@ bool MCS_sockaddr_to_string(struct sockaddr *p_addr, int p_addrlen, bool p_looku
 // (MCSocket::eventswanted). False when nothing can be heard of any socket.
 bool MCSocketsUpdateWatch(void);
 
+#if defined(_WINDOWS_DESKTOP) || defined(_WINDOWS_SERVER)
+// For an engine without windows on Windows, which asks its sockets itself
+// (dskw32wait.cpp).
+//
+// Reads what a script has asked for since, and says whether a socket has sent a
+// message since
+bool MCSocketsHandleAsked(void);
+// Whether something can be done with a socket now, and does it
+bool MCSocketsAnyReady(void);
+bool MCSocketsHandleReady(void);
+#endif
+
 // Adds a socket to MCsockets, or takes one out and deletes it, or all of them
 // when the engine quits
 void MCSocketsAppendToSocketList(MCSocket *s);

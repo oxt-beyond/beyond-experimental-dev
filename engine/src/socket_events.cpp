@@ -16,9 +16,9 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 // How the engine hears that something can be done with a socket, and what it does
 // then. A thread waits for it on Linux, macOS and Android (sysunxsocketwatch.h).
-// Windows sends a message, or MCWindowsDesktop::Poll asks for it in an engine
-// that has no windows (dskw32.cpp). The server engines of Linux and macOS never
-// ask, as in LiveCode.
+// Windows sends a message, or sets an event for an engine that has no windows,
+// which then asks for it (dskw32wait.cpp). The server engines never ask, as in
+// LiveCode.
 
 #include "prefix.h"
 
@@ -199,6 +199,115 @@ bool MCSocketsUpdateWatch(void)
 bool MCSocketsUpdateWatch(void)
 {
 	return true;
+}
+
+#endif
+
+////////////////////////////////////////////////////////////////////////////////
+
+#if defined(_WINDOWS_DESKTOP) || defined(_WINDOWS_SERVER)
+
+struct ReadySocket
+{
+	uint64_t number;
+	uint32_t events;
+};
+
+// Asks about the sockets from p_first on, as many as select() takes at once, and
+// adds those that something can be done with
+static void ask_sockets(uindex_t p_first, MCAutoArray<ReadySocket>& x_ready)
+{
+	uindex_t t_last = MCMin(p_first + FD_SETSIZE, MCsockets.GetCount());
+	fd_set t_read, t_write, t_exception;
+	FD_ZERO(&t_read);
+	FD_ZERO(&t_write);
+	FD_ZERO(&t_exception);
+	for (uindex_t i = p_first; i < t_last; i++)
+	{
+		uint32_t t_events = MCsockets[i]->eventswanted();
+		if (t_events & kMCSocketEventRead)
+			FD_SET(MCsockets[i]->fd, &t_read);
+		if (t_events & kMCSocketEventWrite)
+			FD_SET(MCsockets[i]->fd, &t_write);
+		if (t_events & kMCSocketEventException)
+			FD_SET(MCsockets[i]->fd, &t_exception);
+	}
+
+	// (it fails when it is asked about none)
+	struct timeval t_no_time = {0, 0};
+	if (t_read.fd_count + t_write.fd_count + t_exception.fd_count == 0 ||
+	    select(0, &t_read, &t_write, &t_exception, &t_no_time) <= 0)
+		return;
+
+	for (uindex_t i = p_first; i < t_last; i++)
+	{
+		ReadySocket t_socket;
+		t_socket.number = MCsockets[i]->number;
+		t_socket.events = 0;
+		if (FD_ISSET(MCsockets[i]->fd, &t_read))
+			t_socket.events |= kMCSocketEventRead;
+		if (FD_ISSET(MCsockets[i]->fd, &t_write))
+			t_socket.events |= kMCSocketEventWrite;
+		if (FD_ISSET(MCsockets[i]->fd, &t_exception))
+			t_socket.events |= kMCSocketEventException;
+		// (a sender that a listener has heard has the listener's descriptor)
+		if ((t_socket.events & MCsockets[i]->eventswanted()) != 0)
+			/* UNCHECKED */ x_ready.Push(t_socket);
+	}
+}
+
+static void ask_all_sockets(MCAutoArray<ReadySocket>& r_ready)
+{
+#if !defined(_WINDOWS_SERVER)
+	for (uindex_t i = 0; i < MCsockets.GetCount(); i += FD_SETSIZE)
+		ask_sockets(i, r_ready);
+#endif
+}
+
+bool MCSocketsAnyReady(void)
+{
+	MCAutoArray<ReadySocket> t_ready;
+	ask_all_sockets(t_ready);
+	return t_ready.Size() != 0;
+}
+
+bool MCSocketsHandleReady(void)
+{
+	MCAutoArray<ReadySocket> t_ready;
+	ask_all_sockets(t_ready);
+	for (uindex_t i = 0; i < t_ready.Size(); i++)
+	{
+		// (it can be gone, or go because of the one before it)
+		uindex_t t_index;
+		if (MCsockets.FindNumber(t_ready[i].number, t_index))
+			MCsockets[t_index]->handleevents(t_ready[i].events);
+	}
+	return t_ready.Size() != 0;
+}
+
+bool MCSocketsHandleAsked(void)
+{
+	for (uindex_t i = 0; i < MCsockets.GetCount(); i++)
+	{
+		if (MCsockets[i]->doread)
+		{
+			MCsockets[i]->readsome();
+			i = 0;
+		}
+	}
+
+	bool t_any = false;
+	for (uindex_t i = 0; i < MCsockets.GetCount(); i++)
+	{
+		MCSocket *t_socket = MCsockets[i];
+		if (t_socket->added && t_socket->fd != 0 && t_socket->resolve_state != kMCSocketStateResolving
+		    && t_socket->resolve_state != kMCSocketStateError)
+		{
+			t_socket->added = False;
+			t_any = true;
+		}
+	}
+	return t_any;
 }
 
 #endif

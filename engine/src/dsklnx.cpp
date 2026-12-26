@@ -32,6 +32,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "dsklnxfiles.h"
 #include "dsklnxprocess.h"
 #include "dskunxprocesstable.h"
+#include "dskunxwait.h"
 #include "foundation.h"
 
 #include "object.h"
@@ -44,7 +45,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "util.h"
 #include "globals.h"
 //#include "ports.cpp"
-#include "notify.h"
 #include "socket.h"
 //#include "mcssl.h"
 //#include "securemode.h"
@@ -60,7 +60,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <atomic>
 
 #include <sys/utsname.h>
-#include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <sys/dir.h>
 #include <sys/wait.h>
@@ -73,9 +72,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <locale.h>
 #include <pwd.h>
 #include <fcntl.h>
-
-// SN-2014-12-17: [[ Bug 14220 ]] Server should not wait put rather poll
-#include <poll.h>
 
 #include <libgnome/gnome-url.h>
 #include <libgnome/gnome-program.h>
@@ -731,6 +727,52 @@ static bool MCLinuxOpenWithDesktop(const char *p_document)
 }
 #endif
 
+// Sleeps for p_seconds at most, for what the engine waits for (MCUnixWait) and
+// what comes from p_descriptor, and for all that GLib, and so GTK, waits for: the
+// display, a timer, something to read. Whether anything came.
+static bool wait_with_glib(double p_seconds, int p_descriptor)
+{
+    GMainContext *t_context = g_main_context_default();
+    gint t_priority;
+    bool t_ready = g_main_context_prepare(t_context, &t_priority);
+
+    // The first is not GLib's. Its own GPollFD is a struct pollfd: GLib calls poll()
+    // with them. (Another thread can have added one meanwhile.)
+    MCAutoArray<struct pollfd> t_descriptors;
+    GPollFD *t_glib_descriptors;
+    gint t_glib_deadline, t_count = 0, t_room;
+    do
+    {
+        t_room = t_count;
+        if (!t_descriptors.Resize(t_room + 1))
+            return false;
+        t_glib_descriptors = reinterpret_cast<GPollFD *>(t_descriptors.Ptr() + 1);
+        t_count = g_main_context_query(t_context, G_MAXINT, &t_glib_deadline, t_glib_descriptors, t_room);
+    }
+    while (t_count > t_room);
+    t_descriptors[0].fd = p_descriptor;
+    t_descriptors[0].events = POLLIN;
+
+    // OXT-Beyond: wake no later than GLib's own deadline (-1 when it has none).
+    // Without this a GLib timer source (the GTK frame clock, a queued redraw, a
+    // menu's or popover's animation, WebKit's timers, every g_timeout_add)
+    // fired only when an unrelated X event happened to end the wait, as
+    // p_seconds can be the whole of a wait with no engine message due.
+    // From HyperXTalk (Emily-Elizabeth Howard).
+    if (t_ready)
+        p_seconds = 0.0;
+    else if (t_glib_deadline >= 0)
+        p_seconds = MCMin(p_seconds, t_glib_deadline / 1000.0);
+
+    if (MCUnixWait(p_seconds, t_descriptors.Ptr(), size_t(t_count) + 1))
+        t_ready = true;
+
+    // GLib learns what came, and deals with it when the engine next looks for
+    // events (MCScreenDC::EnqueueGdkEvents)
+    g_main_context_check(t_context, G_MAXINT, t_glib_descriptors, t_count);
+    return t_ready;
+}
+
 class MCLinuxDesktop: public MCLinuxProcesses
 {
 public:
@@ -1064,140 +1106,19 @@ public:
 
     virtual Boolean Poll(real8 p_delay, int p_fd)
     {
-        Boolean readinput = False;
-        int4 n;
-        uint2 i;
-        Boolean wasalarm = alarmpending;
-        Boolean handled = False;
-        if (alarmpending)
+        // The alarm that has a script look for Control-period now and then
+        // (MCScreenDC::abortkey) would only end the sleep. (It went on after that
+        // only when something had ended it: once the time of a "wait" had passed,
+        // Control-period did not stop the script any more.)
+        Boolean t_had_alarm = alarmpending;
+        if (t_had_alarm)
             MCS_alarm(0.0);
 
-        // What another thread wakes the engine with
-        int t_notify_fd = MCNotifyGetPipe();
+        Boolean t_something = wait_with_glib(p_delay, p_fd);
 
-        fd_set rmaskfd, wmaskfd, emaskfd;
-        FD_ZERO(&rmaskfd);
-        FD_ZERO(&wmaskfd);
-        FD_ZERO(&emaskfd);
-        int4 maxfd = 0;
-        if (!MCnoui)
-        {
-            FD_SET(p_fd, &rmaskfd);
-            maxfd = p_fd;
-        }
-        if (MCshellfd != -1)
-        {
-            FD_SET(MCshellfd, &rmaskfd);
-            if (MCshellfd > maxfd)
-                maxfd = MCshellfd;
-        }
-        if (MCinputfd != -1)
-        {
-            FD_SET(MCinputfd, &rmaskfd);
-            if (MCinputfd > maxfd)
-                maxfd = MCinputfd;
-        }
-
-        if (t_notify_fd != -1)
-        {
-            FD_SET(t_notify_fd, &rmaskfd);
-            if (t_notify_fd > maxfd)
-                maxfd = t_notify_fd;
-        }
-
-        // Prepare GLib for the poll we are about to do
-        gint t_glib_ready_priority;
-        if (g_main_context_prepare(NULL, &t_glib_ready_priority))
-            handled = true;
-        
-        // If things are already ready, ensure the timeout is zero
-        if (handled)
-            p_delay = 0.0;
-            
-        // Get the list of file descriptors that the GLib main loop needs to
-        // add to the poll operation.
-        GMainContext* t_glib_main_context = g_main_context_default();
-        MCAutoArray<GPollFD> t_glib_fds;
-        gint t_glib_timeout;
-        t_glib_fds.Extend(g_main_context_query(t_glib_main_context, G_MAXINT, &t_glib_timeout, NULL, 0));
-        g_main_context_query(t_glib_main_context, G_MAXINT, &t_glib_timeout, t_glib_fds.Ptr(), t_glib_fds.Size());
-        
-        // Add the GLib descriptors to the list
-        for (uindex_t i = 0; i < t_glib_fds.Size(); i++)
-        {
-            // Are we polling this FD for reading?
-            if (t_glib_fds[i].events & (G_IO_IN|G_IO_PRI))
-                FD_SET(t_glib_fds[i].fd, &rmaskfd);
-            if (t_glib_fds[i].events & (G_IO_OUT))
-                FD_SET(t_glib_fds[i].fd, &wmaskfd);
-            if (t_glib_fds[i].events & (G_IO_ERR|G_IO_HUP))
-                FD_SET(t_glib_fds[i].fd, &emaskfd);
-            
-            if (t_glib_fds[i].events != 0 && t_glib_fds[i].fd > maxfd)
-                maxfd = t_glib_fds[i].fd;
-        }
-        
-        MCModePreSelectHook(maxfd, rmaskfd, wmaskfd, emaskfd);
-
-        // OXT-Beyond: wake no later than GLib's own deadline, from
-        // g_main_context_query above (-1 when it has none). Without this a
-        // GLib timer source (the GTK frame clock, a queued redraw, a menu's
-        // or popover's animation, WebKit's timers, every g_timeout_add) fired
-        // only when an unrelated X event happened to end the wait, as
-        // p_delay can be the whole of a wait with no engine message due.
-        // From HyperXTalk (Emily-Elizabeth Howard).
-        if (t_glib_timeout >= 0 && t_glib_timeout / 1000.0 < p_delay)
-            p_delay = t_glib_timeout / 1000.0;
-
-        struct timeval timeoutval;
-        timeoutval.tv_sec = (long)p_delay;
-        timeoutval.tv_usec = (long)((p_delay - floor(p_delay)) * 1000000.0);
-
-        n = select(maxfd + 1, &rmaskfd, &wmaskfd, &emaskfd, &timeoutval);
-        
-        if (n <= 0)
-            return handled;
-        if (MCshellfd != -1 && FD_ISSET(MCshellfd, &rmaskfd))
-            return True;
-        if (MCinputfd != -1 && FD_ISSET(MCinputfd, &rmaskfd))
-            readinput = True;
-
-        // Check whether any of the GLib file descriptors were signalled
-        for (uindex_t i = 0; i < t_glib_fds.Size(); i++)
-        {
-            if (FD_ISSET(t_glib_fds[i].fd, &rmaskfd))
-                t_glib_fds[i].revents |= G_IO_IN;
-            if (FD_ISSET(t_glib_fds[i].fd, &wmaskfd))
-                t_glib_fds[i].revents |= G_IO_OUT;
-            if (FD_ISSET(t_glib_fds[i].fd, &emaskfd))
-                t_glib_fds[i].revents |= G_IO_ERR;
-        }
-        
-        // Let GLib know which file descriptors were signalled. We don't
-        // dispatch these now as that will happen later.
-        g_main_context_check(t_glib_main_context, G_MAXINT, t_glib_fds.Ptr(), t_glib_fds.Size());
-        
-        if (t_notify_fd != -1 && FD_ISSET(t_notify_fd, &rmaskfd))
-            MCNotifyReadPipe();
-
-        MCModePostSelectHook(rmaskfd, wmaskfd, emaskfd);
-
-        if (readinput)
-        {
-            int commandsize;
-            ioctl(MCinputfd, FIONREAD, (char *)&commandsize);
-            MCAutoArray<char> t_commands;
-            MCAutoStringRef t_cmd_string;
-
-            t_commands.New(commandsize + 1);
-            read(MCinputfd, t_commands.Ptr(), commandsize);
-            t_commands.Ptr()[commandsize] = '\0';
-            /* UNCHECKED */ MCStringCreateWithSysString(t_commands.Ptr(), &t_cmd_string);
-            MCdefaultstackptr->getcurcard()->domess(*t_cmd_string);
-        }
-        if (wasalarm)
-            Alarm(CHECK_INTERVAL);
-        return True;
+        if (t_had_alarm)
+            MCS_alarm(CHECK_INTERVAL);
+        return t_something;
     }
 
     virtual Boolean IsInteractiveConsole(int p_fd)

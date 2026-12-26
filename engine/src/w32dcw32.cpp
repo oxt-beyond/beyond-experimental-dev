@@ -46,6 +46,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "globals.h"
 
 #include "w32dc.h"
+#include "dskw32wait.h"
 #include "player.h"
 #include "mode.h"
 #include "socket.h"
@@ -283,7 +284,6 @@ bool MCScreenDC::getkeysdown(MCListRef& r_list)
 	return MCListCopy(*t_list, r_list);
 }
 
-extern HANDLE g_notify_wakeup;
 Boolean MCScreenDC::handle(real8 sleep, Boolean dispatch, Boolean anyevent,
                            Boolean &abort, Boolean &reset)
 {
@@ -298,10 +298,11 @@ Boolean MCScreenDC::handle(real8 sleep, Boolean dispatch, Boolean anyevent,
 	curinfo->keymove = KM_NO_KEY_MOVE;
 	if (mousewheel == 0)
 		mousewheel = RegisterWindowMessageW(MSH_MOUSEWHEEL);
+	HANDLE t_wake_up = MCWindowsGetWakeUpEvent();
 	if (dispatch && pendingevents != NULL
 	        || PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)
 	        || sleep != 0
-	        && MsgWaitForMultipleObjects(1, &g_notify_wakeup, False,
+	        && MsgWaitForMultipleObjects(1, &t_wake_up, False,
 	                                     (DWORD)(sleep * 1000.0), QS_ALLINPUT)
 	        != WAIT_TIMEOUT && PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE))
 	{

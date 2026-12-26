@@ -151,6 +151,7 @@
 			'src/mode.h',
 			'src/async.h',
 			'src/async-core.h',
+			'src/notificationqueue.h',
 			'src/notify.h',
 			'src/osspec.h',
 			'src/parsedef.h',
@@ -169,6 +170,7 @@
 			'src/unicode.h',
 			'src/util.h',
 			'src/uuid.h',
+			'src/wakeup.h',
 			'src/capsule.cpp',
 			'src/clock.cpp',
 			'src/debug.cpp',
@@ -186,6 +188,7 @@
 			'src/md5.cpp',
 			'src/async.cpp',
 			'src/async-core.cpp',
+			'src/notificationqueue.cpp',
 			'src/notify.cpp',
 			'src/opensslsocket.cpp',
 			'src/ports.cpp',
@@ -372,6 +375,8 @@
 			'src/dskunxprocess.h',
 			'src/dskunxprocesstable.cpp',
 			'src/dskunxprocesstable.h',
+			'src/dskunxwait.cpp',
+			'src/dskunxwait.h',
 			'src/dskw32.cpp',
 			'src/dskw32files.cpp',
 			'src/dskw32files.h',
@@ -383,6 +388,8 @@
 			'src/dskw32program.h',
 			'src/dskw32registry.cpp',
 			'src/dskw32registry.h',
+			'src/dskw32wait.cpp',
+			'src/dskw32wait.h',
 			
 			# Group "Exec"
 			'src/exec.h',
@@ -1046,11 +1053,13 @@
 			'test/test_tooltip_placement.cpp',
 			'test/test_property_lookup.cpp',
 			'test/test_pending_messages.cpp',
+			'test/test_notification_queue.cpp',
 			'test/test_notify.cpp',
 			'test/test_windows_paths.cpp',
 			'test/test_mac_files.cpp',
 			'test/test_unix_date_locale.cpp',
 			'test/test_unix_process.cpp',
+			'test/test_unix_wait.cpp',
 			'test/test_process_table.cpp',
 			'test/test_random_numbers.cpp',
 			'test/test_socket_io.cpp',
@@ -1307,6 +1316,7 @@
 				{
 					'sources!':
 					[
+						'src/notificationqueue.cpp',
 						'src/notify.cpp',
 						'src/player-platform.cpp',
 						'src/socket_address.cpp',
