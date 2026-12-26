@@ -1366,7 +1366,6 @@ int X_close(void)
 	delete MCtemplateimage;
 	delete MCtemplatefield;
     delete MCtodestroy;
-	delete MCstacks;
     
     MCModeFinalize();
     
@@ -1376,8 +1375,11 @@ int X_close(void)
     // objects pool, as they are used in stack destructors
     delete MCcstack;
     delete MCrecent;
-    // So must this: what was selected takes itself out of it
+    // So must these: what was selected takes itself out of the one, and the items
+    // of a menu their shortcuts out of the other
     delete MCselected;
+    delete MCstacks;
+    MCstacks = nil;
     
 	// Temporary workaround for a crash
     //MCS_close(IO_stdin);

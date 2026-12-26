@@ -72,6 +72,16 @@ on startUp
       get the mouse
       quit 7
    end if
+   if _once("quit with a menu") then
+      create invisible stack "Menu"
+      set the defaultStack to "Menu"
+      create button "Menu"
+      set the style of button "Menu" to "menu"
+      set the menuMode of button "Menu" to "pulldown"
+      set the text of button "Menu" to "One/O" & return & "Two/T"
+      go invisible stack "Menu"
+      quit 7
+   end if
    if _once("exit to top in startUp") then
       send "_later" to me in 50 milliseconds
       exit to top

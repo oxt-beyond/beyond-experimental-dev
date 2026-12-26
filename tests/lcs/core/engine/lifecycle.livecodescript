@@ -160,6 +160,14 @@ on TestQuitWithEventsWaiting
    TestAssertIs "the status is quit's", tRan["status"], 7
 end TestQuitWithEventsWaiting
 
+-- The items of a menu go as the engine ends, and take their shortcuts off its list of
+-- them. That was gone already, and the memory of it was used
+on TestQuitWithAMenu
+   local tRan
+   put _Run("quit with a menu") into tRan
+   TestAssertIs "the status is quit's", tRan["status"], 7
+end TestQuitWithAMenu
+
 -- Leaves the stack open, but none of the messages of opening it are sent
 on TestExitToTopInStartUp
    local tRan

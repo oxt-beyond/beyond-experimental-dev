@@ -1,0 +1,1 @@
+- Linux and Windows: an app with a menu that has shortcuts could crash at its very end. It used memory that it had given back already each time it quit (oxt-beyond/beyond-experimental-dev#NNN)
