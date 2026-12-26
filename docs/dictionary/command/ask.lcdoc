@@ -110,7 +110,7 @@ The ability to specify an <iconType> was added in version 2.0. In
 previous versions, no icon was displayed.
 
 The dialogTextSize of stack "Ask Dialog" and the text size of dialogs in
-the IDE's Preferences were added in OXT-Beyond after 0.2.9. From then on
+the IDE's Preferences were added in OXT-Beyond 0.2.10. From then on
 an ask dialog box that would open partly outside the screen is moved onto
 it, as an answer dialog box is.
 

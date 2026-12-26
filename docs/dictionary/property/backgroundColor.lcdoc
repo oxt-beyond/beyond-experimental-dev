@@ -113,7 +113,11 @@ the color specified by <backgroundColor>. The setting of the
 If a field's <backgroundColor> is empty and the <lookAndFeel> <property>
 is set to "Macintosh", "Appearance Manager", or "Windows 95", the
 <field(keyword)> background is white, instead of inheriting its
-<owner(glossary)|owner's> color.
+<owner(glossary)|owner's> color. This applies while the field's
+<showBorder> is true and the field is enabled: without its border, or
+disabled, it inherits its <owner(glossary)|owner's> color as other
+<object|objects> do. To keep a <field(keyword)> white without a border,
+set its <backgroundColor> to white.
 
 * The <backgroundColor> of a <scrollbar> fills the arrow boxes at the
   ends of the <scrollbar>.
@@ -170,6 +174,7 @@ listStyle (property), style (property), rightIndent (property),
 listDepth (property), hgrid (property), foregroundColor (property),
 linkHiliteColor (property), hScrollbar (property), owner (property),
 lookAndFeel (property), borderColor (property), formattedWidth (property),
+showBorder (property)
 
 Tags: ui
 

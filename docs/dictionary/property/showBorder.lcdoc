@@ -21,6 +21,11 @@ Platforms: desktop, server, mobile
 Example:
 set the showborder of group "Status" to true
 
+Example:
+-- A white field with no border, on a card of any color
+set the backgroundColor of field "Notes" to "white"
+set the showBorder of field "Notes" to false
+
 Value (bool):
 The <showBorder> of an <object(glossary)> is true or false.
 
@@ -41,19 +46,30 @@ If the object's <showBorder> <property> is set to false, and its
 <backgroundColor> is empty, its interior is drawn with the
 <backgroundColor> or <backgroundPattern> of its <owner>.
 
+>*Tip:* This shows most in a <field(keyword)>. While it has a border, a
+> <field(keyword)> whose <backgroundColor> is empty is white (dark in a
+> dark system appearance), whatever the color of its <owner>. When its
+> <showBorder> is set to false on a <card> that has a color, it takes the
+> card's color, so its own seems to be lost. To keep a
+> <field(keyword)> filled without a border, set its <backgroundColor>,
+> which is the Background fill in the Colors section of the
+> <property inspector>. On Android and iOS, whose <lookAndFeel> is
+> "Motif", a <field(keyword)> takes its owner's color with a border too.
+
 The borders of controls and groups follow the object's rectangle
 <property>. The border of a <card> is an outline just inside the
 boundary of the <stack window>. You can set the <showBorder> of a
 <stack>, but the setting has no effect.
 
 References: object (glossary), property (glossary),
-object type (glossary), stack window (glossary), card (keyword),
+object type (glossary), stack window (glossary),
+property inspector (glossary), card (keyword), field (keyword),
 stack (object), bottomColor (property), borderPattern (property),
 bottomPattern (property), properties (property), showHilite (property),
 topPattern (property), backgroundPattern (property),
 borderWidth (property), printCardBorders (property),
 backgroundColor (property), owner (property), topColor (property),
-borderColor (property)
+borderColor (property), lookAndFeel (property)
 
 Tags: ui
 

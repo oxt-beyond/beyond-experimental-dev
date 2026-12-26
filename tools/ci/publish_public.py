@@ -19,7 +19,7 @@
 
 OXT-Beyond and OXT-Beyond Experimental are each developed in a repository
 of the organization oxt-beyond (SOURCE), which may run many macOS jobs at
-once, and live for everyone else in another (PUBLIC; nightly.READ_IN names
+once, and live for everyone else in another (PUBLIC; public_repos.READ_IN names
 the pairs): the address that installed copies ask for updates and
 components, that the website and the forum link to, and where issues are
 opened. Nobody should see a difference, so each run
@@ -74,7 +74,11 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-import nightly  # noqa: E402
+# (nightly.py is imported only where a release is published: the Linux
+# build's Web Stack Player step runs --public-of, which reads the map
+# alone, and a change to the nightly's scripts starts no desktop build;
+# tools/ci/tests/test_build_paths.py)
+import public_repos  # noqa: E402
 
 BRANCH = 'main'
 CHECKS = 'ci-checks.yml'
@@ -107,12 +111,12 @@ def log(text=''):
 
 def public_of(repo):
     """Where a development repository is read; repo itself for any other."""
-    return dict((s.lower(), p) for s, p in nightly.READ_IN.items()).get(repo.lower(), repo)
+    return dict((s.lower(), p) for s, p in public_repos.READ_IN.items()).get(repo.lower(), repo)
 
 
 def source_of(repo):
     """Where a public repository is built; repo itself for any other."""
-    return dict((p.lower(), s) for s, p in nightly.READ_IN.items()).get(repo.lower(), repo)
+    return dict((p.lower(), s) for s, p in public_repos.READ_IN.items()).get(repo.lower(), repo)
 
 
 class GitHub:
@@ -247,6 +251,7 @@ def publish_main(git, commit, dry_run):
 def to_publish(ours, theirs):
     """The releases of SOURCE that PUBLIC lacks, oldest first. A nightly
     older than PUBLIC's newest was there and was deleted."""
+    import nightly
     have = set(r['tag_name'] for r in theirs if not r['draft'])
     newest = max([t for t in have if t.startswith(nightly.DRAFT_PREFIX)] or [''])
     found = [r for r in ours if not r['draft'] and RELEASE_TAG.match(r['tag_name']) and r['tag_name'] not in have
@@ -291,6 +296,7 @@ def copy_files(source, public, args, tag, names):
 
 def publish_release(source, public, git, args, release, theirs, tags, main):
     """Copy one release; False when its commit is not in PUBLIC's main yet."""
+    import nightly
     tag = release['tag_name']
     tag_id, commit = git.fetch_tag(tag)
     if not git.contains(commit, main):
@@ -378,9 +384,9 @@ def main(argv=None):
     if args.source_of:
         print(source_of(args.source_of))
         return 0
-    args.public = nightly.READ_IN.get(args.source)
+    args.public = public_repos.READ_IN.get(args.source)
     if not args.public:
-        ap.error('%s is not a development repository; those are %s' % (args.source, ', '.join(sorted(nightly.READ_IN))))
+        ap.error('%s is not a development repository; those are %s' % (args.source, ', '.join(sorted(public_repos.READ_IN))))
     token = os.environ.get('PUBLISH_TOKEN')
     if not token and not args.dry_run:
         log('::warning::no PUBLISH_TOKEN: this is a dry run')

@@ -4702,7 +4702,13 @@ on mbSwitchedBack
    mbIDEWindows "show"
 end mbSwitchedBack
 
-on mbFixUpRestoreState  --tp 24-11, ensure these stacks restore properly
+-- OXT-Beyond: the windows mbFixUpRestoreState shows, when it last did, and
+-- how often in a row one of them got the keyboard just after that
+constant kMbRestoredStacks = "revNewScriptEditor 1,revPropertyInspector 1,revTools"
+local sMbRaisedAt, sMbRaisedInARow
+
+-- pStack: the short name of the stack that has got the keyboard, or empty
+on mbFixUpRestoreState pStack  --tp 24-11, ensure these stacks restore properly
    if the pendingmessages contains "mbFixUpRestoreState" then exit mbFixUpRestoreState
    -- OXT-Beyond: not while the menu bar is minimized. Every resumeStack
    -- (revFrontScriptLibrary) calls this, and a window manager that hands
@@ -4715,10 +4721,41 @@ on mbFixUpRestoreState  --tp 24-11, ensure these stacks restore properly
    -- (each used to send, a millisecond later, what a function that shows
    -- the stack returned: the function ran at once and returned empty, so
    -- the stacks were always shown here and now, and nothing was sent)
-   mbMakeStackVisible "revNewScriptEditor 1"
-   mbMakeStackVisible "revPropertyInspector 1"
-   mbMakeStackVisible "revTools"
+   mbNoticeRaiseCircle pStack
+   local tStack
+   repeat for each item tStack in kMbRestoredStacks
+      if there is a stack tStack and revIDERaisedWindowTakesKeyboard() then
+         if the visible of stack tStack then next repeat
+      end if
+      mbMakeStackVisible tStack
+   end repeat
+   put the milliseconds into sMbRaisedAt
 end mbFixUpRestoreState
+
+-- OXT-Beyond: on Linux, setting the visible of a stack that shows already
+-- raises its window. That keeps the Tools palette, the Inspector and the
+-- Script Editor above the stack that is clicked where the IDE's palettes
+-- are modeless windows (Ubuntu). But Xfce's window manager gives a window
+-- that is raised the keyboard too, unless it was the last one raised: the
+-- stack that was clicked lost the keyboard to the Tools palette, and with
+-- the Inspector or the Script Editor open as well each took it from the
+-- other, each time with a resumeStack that raised both again. The IDE was
+-- busy with that for ever and answered no click.
+--
+-- So in a session of Xfce a window that shows is left where it is
+-- (revIDERaisedWindowTakesKeyboard). In case another window manager is like
+-- Xfce's, or a session does not say that it is Xfce, this notices it: when
+-- these windows alone get the keyboard eight times in a row, each time
+-- within half a second of being raised here, no hand did that.
+private command mbNoticeRaiseCircle pStack
+   if sMbRaisedAt is empty or the milliseconds - sMbRaisedAt > 500 \
+         or pStack is empty or pStack is not among the items of kMbRestoredStacks then
+      put 0 into sMbRaisedInARow
+      exit mbNoticeRaiseCircle
+   end if
+   add 1 to sMbRaisedInARow
+   if sMbRaisedInARow is 8 then revIDESetRaisedWindowTakesKeyboard true
+end mbNoticeRaiseCircle
 
 command mbMakeStackVisible pStack
    if there is a stack pStack then set the visible of stack (pStack) to true

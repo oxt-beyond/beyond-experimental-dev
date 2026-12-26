@@ -39,7 +39,7 @@ emoji and its skin tone, a flag. These are Unicode's extended grapheme
 clusters, as browsers and other systems count them.
 
 Two kinds of emoji were counted differently by older engines, and by
-OXT-Beyond until December 2026:
+OXT-Beyond up to 0.2.9:
 
 - An emoji sequence joined by zero width joiners (U+200D), such as a
   family, a rainbow flag or a woman technologist, was several
@@ -63,7 +63,7 @@ The <legacyCharBreaks> is not saved anywhere: a <stack> that wants it
 sets it each time it runs.
 
 Changes:
-Added in OXT-Beyond after 0.2.9 (the nightly builds from 13 December 2026).
+Added in OXT-Beyond 0.2.10 (and the nightly builds from 13 December 2026).
 
 References: character (keyword), characters (keyword), codepoint (keyword),
 codeunit (keyword), byte (keyword), number (function), offset (function),

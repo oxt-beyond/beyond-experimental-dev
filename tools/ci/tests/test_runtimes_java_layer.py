@@ -445,6 +445,37 @@ class Builds(BuildsBase):
         self.assertEqual([a['id'] for a in assets], ['oxt-runtimes-x'])
         self.assertEqual(runtimes_provenance.java_layer(manifest), 'Runtime/Android/Classes')
 
+    def test_the_licence_files_go_with_it(self):
+        out = os.path.dirname(self.path('out', 'x'))
+        code, log = self.run_tool(out)
+        self.assertEqual(code, 0, log)
+        m = self.members(out)
+        for name in package.ALL_LICENCE_FILES:
+            path = os.path.join(REPO, name)
+            if not os.path.isfile(path):
+                path = os.path.join(REPO, 'ide', name)
+            data, when, mode = m['oxt-runtimes-x/Licenses/' + name]
+            with open(path, 'rb') as f:
+                self.assertTrue(data == f.read(), name)
+            self.assertEqual(when, m['oxt-runtimes-x/PROVENANCE.md'][1], name)
+            self.assertEqual(mode & 0o777, 0o644, name)
+        self.assertIn('The licence files of everything here are in `Licenses`.',
+                      m['oxt-runtimes-x/PROVENANCE.md'][0].decode('utf-8'))
+        # no package installs them from it: each has the same files itself
+        with open(os.path.join(out, 'oxt-runtimes-x.manifest.json'), encoding='utf-8') as f:
+            entry = json.load(f)
+        fetch_assets.validate_asset(entry)
+        for platform in package.PLATFORMS:
+            stats = {}
+            files, folders = fetch_assets.plan_members(entry, os.path.join(out, 'oxt-runtimes-x.zip'), platform, stats)
+            self.assertFalse([x for x in [t for t, _ in files] + folders if x.startswith('Licenses')], platform)
+            self.assertNotIn('Licenses/**', stats['unused'], platform)
+
+    def test_no_archive_without_them(self):
+        with self.assertRaises(SystemExit) as cm:
+            mra.licence_files(self.tmp)
+        self.assertIn('error: no LICENSE in ', str(cm.exception))
+
     def test_only_with_builds(self):
         with self.assertRaises(SystemExit) as cm, contextlib.redirect_stderr(io.StringIO()) as err:
             mra.main([self.tmp, '--out', self.tmp, '--android-classes', 'Classes'])

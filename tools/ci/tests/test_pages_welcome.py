@@ -340,6 +340,37 @@ class TheChecker(unittest.TestCase):
             self.assertTrue(offered, block)
             self.assertEqual(said.group(1), offered.group(1), name)
 
+    def test_they_offer_a_current_stable_release(self):
+        # The newest one, or the one before it: the pages are changed when
+        # a release is out and its files have their sizes, so the change
+        # that makes the next version finds them one behind at most
+        with open(os.path.join(REPO, 'CHANGELOG.md'), encoding='utf-8') as f:
+            stable = re.findall(r'(?m)^## (\d+(?:\.\d+)+) \(', f.read())
+        with open(os.path.join(WELCOME, 'index.html'), encoding='utf-8') as f:
+            offered = re.search(r'id="downloads-stable".*?<span class="release">v([^<]+)</span>', f.read(), re.S)
+        self.assertIn(offered.group(1), stable[:2])
+
+
+class TheBoard(unittest.TestCase):
+    """Where everything stands, on the guide."""
+
+    def setUp(self):
+        with open(os.path.join(WELCOME, 'guide.html'), encoding='utf-8') as f:
+            self.page = f.read()
+
+    def test_every_kind_has_its_button(self):
+        kinds = set(re.findall(r'<article class="lane[^"]*"[^>]* data-status="([a-z]+)"', self.page))
+        buttons = re.findall(r'data-filter="([a-z]+)"', self.page)
+        self.assertEqual(sorted(buttons), sorted(kinds | {'all'}))
+
+    def test_what_is_ready_came_in_a_stable_release(self):
+        lanes = re.findall(r'<article class="lane[^"]*"[^>]* data-status="ready".*?</article>', self.page, re.S)
+        self.assertTrue(lanes)
+        for lane in lanes:
+            for tag, said in re.findall(r'<a class="rel" href="[^"]*/releases/tag/v([^"]+)">([^<]+)</a>', lane):
+                self.assertEqual(tag, said)
+                self.assertRegex(tag, r'^\d+(\.\d+)+$')
+
 
 if __name__ == '__main__':
     unittest.main()
