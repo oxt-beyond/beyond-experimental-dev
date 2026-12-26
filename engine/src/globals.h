@@ -70,8 +70,6 @@ extern MCStackHandle MCdefaultstackptr;
 extern MCStackHandle MCstaticdefaultstackptr;
 extern MCStackHandle MCfocusedstackptr;
 extern MCObjectPartHandle MCtargetptr;
-extern MCCardHandle MCdynamiccard;
-extern Boolean MCdynamicpath;
 
 extern MCTooltipHandle MCtooltip;
 

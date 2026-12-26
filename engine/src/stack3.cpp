@@ -62,6 +62,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "widget.h"
 
 #include "globals.h"
+#include "messagepath.h"
 #include "scriptresult.h"
 #include "inputstate.h"
 #include "templateobjects.h"
@@ -1169,7 +1170,7 @@ Exec_stat MCStack::setcard(MCCard *card, Boolean recent, Boolean dynamic)
 		}
 
 		if (dynamic && flags & F_DYNAMIC_PATHS)
-			MCdynamiccard = card;
+			MCMessagePathSetDynamicCard(card);
 		
 		MCscreen->cancelmessageobject(curcard, MCM_idle);
 		uint2 oldscroll = getscroll();

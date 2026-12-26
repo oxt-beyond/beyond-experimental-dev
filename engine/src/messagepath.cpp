@@ -39,12 +39,17 @@ static MCObjectList *s_back_scripts;
 static std::vector<MCStackHandle> s_stacks;
 static uindex_t s_used;
 
+static MCCardHandle s_dynamic_card;
+static bool s_is_dynamic;
+
 void MCMessagePathInitialize(void)
 {
 	s_front_scripts = nil;
 	s_back_scripts = nil;
 	s_stacks . clear();
 	s_used = 0;
+	s_dynamic_card = nil;
+	s_is_dynamic = false;
 }
 
 void MCMessagePathFinalize(void)
@@ -52,6 +57,8 @@ void MCMessagePathFinalize(void)
 	MCMessagePathForgetScripts();
 	s_stacks . clear();
 	s_used = 0;
+	s_dynamic_card = nil;
+	s_is_dynamic = false;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -195,6 +202,39 @@ void MCMessagePathForgetObject(MCObject *p_object)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+MCCard *MCMessagePathGetDynamicCard(void)
+{
+	return s_dynamic_card . IsValid() ? s_dynamic_card . Get() : nil;
+}
+
+void MCMessagePathSetDynamicCard(MCCard *p_card)
+{
+	s_dynamic_card = p_card;
+}
+
+bool MCMessagePathIsDynamic(void)
+{
+	return s_is_dynamic && s_dynamic_card . IsValid();
+}
+
+void MCMessagePathEndDynamic(void)
+{
+	s_is_dynamic = false;
+}
+
+MCMessagePathStart::MCMessagePathStart(bool p_to_dynamic_card)
+	: m_before(s_is_dynamic)
+{
+	s_is_dynamic = p_to_dynamic_card && s_dynamic_card . IsValid();
+}
+
+MCMessagePathStart::~MCMessagePathStart(void)
+{
+	s_is_dynamic = m_before;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
 Exec_stat MCMessagePathHandleInFront(Handler_type p_type, MCNameRef p_message, MCParameter *p_params)
 {
 	Exec_stat stat = ES_NOT_HANDLED;
@@ -206,15 +246,11 @@ Exec_stat MCMessagePathHandleInFront(Handler_type p_type, MCNameRef p_message, M
 		{
 			if (!t_script -> getremoved())
 			{
-				// MW-2011-01-05: Make sure dynamicpath global is sensible.
-				Boolean olddynamic = MCdynamicpath;
-				MCdynamicpath = MCdynamiccard . IsValid();
+				MCMessagePathStart t_start(true);
 
 				// PASS STATE FIX
 				Exec_stat oldstat = stat;
 				stat = t_script -> getobject() -> handle(p_type, p_message, p_params, nil);
-
-				MCdynamicpath = olddynamic;
 
 				if (stat != ES_NOT_HANDLED && stat != ES_PASS)
 					break;

@@ -62,6 +62,40 @@ MCStack *MCMessagePathGetStackInUse(uindex_t p_index);
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// The dynamic path, from HyperCard. A handler in a stack whose dynamicPaths is true can go
+// to another card, and what it calls or dispatches from then on goes to that card too, in
+// place of the stack that it has come up to (MCStack::handle).
+//
+// The card that was gone to last, or nil. It is forgotten when no script runs
+// (MCU_resetprops).
+MCCard *MCMessagePathGetDynamicCard(void);
+void MCMessagePathSetDynamicCard(MCCard *p_card);
+
+// Whether the message that is on its way has yet to go to that card. It has not if the
+// card has been deleted meanwhile
+bool MCMessagePathIsDynamic(void);
+// It goes there now
+void MCMessagePathEndDynamic(void);
+
+// For as long as one of these is there, a message is on its way. What a script calls or
+// dispatches goes to that card, if there is one. What the engine sends does not, nor does
+// what a script sends. After that, the message that was on its way before goes on as it
+// did.
+class MCMessagePathStart
+{
+public:
+	explicit MCMessagePathStart(bool p_to_dynamic_card);
+	~MCMessagePathStart(void);
+
+private:
+	bool m_before;
+
+	MCMessagePathStart(const MCMessagePathStart&) = delete;
+	MCMessagePathStart& operator = (const MCMessagePathStart&) = delete;
+};
+
+////////////////////////////////////////////////////////////////////////////////
+
 // p_object is being deleted, so its script is in nobody's path any more. (A stack ends
 // its own use as well.)
 void MCMessagePathForgetObject(MCObject *p_object);

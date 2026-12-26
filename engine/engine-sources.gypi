@@ -1171,6 +1171,7 @@
 			'test/test_system_clipboards.cpp',
 			'test/test_cursors.cpp',
 			'test/test_dragdrop.cpp',
+			'test/test_dynamic_path.cpp',
 			'test/test_effects.cpp',
 			'test/test_script_language.cpp',
 			'test/test_script_result.cpp',

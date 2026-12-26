@@ -50,6 +50,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "printer.h"
 #include "license.h"
 #include "globals.h"
+#include "messagepath.h"
 #include "scriptresult.h"
 #include "inputstate.h"
 #include "menustate.h"
@@ -2331,7 +2332,7 @@ Exec_stat MCStack::openrect(const MCRectangle &rel, Window_mode wm, MCStack *par
 			if (!t_topped)
 				MCstacks->top(this);
 			if (flags & F_DYNAMIC_PATHS)
-				MCdynamiccard = curcard;
+				MCMessagePathSetDynamicCard(curcard);
 			return ES_NORMAL;
 		}
 		else
@@ -2577,7 +2578,7 @@ Exec_stat MCStack::openrect(const MCRectangle &rel, Window_mode wm, MCStack *par
 	
 	state |= CS_NO_FOCUS;
 	if (flags & F_DYNAMIC_PATHS)
-		MCdynamiccard = curcard;
+		MCMessagePathSetDynamicCard(curcard);
     
 #ifdef FEATURE_PLATFORM_PLAYER
     // PM-2014-10-13: [[ Bug 13569 ]] Detach all players before any messages are sent

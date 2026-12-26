@@ -48,6 +48,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "uncaughterror.h"
 #include "exec-keywords.h"
 #include "globals.h"
+#include "messagepath.h"
 #include "scriptresult.h"
 #include "startup.h"
 #include "inputstate.h"
@@ -198,8 +199,8 @@ void MCU_resetprops(Boolean update)
 	MCerrorlockptr = nil;
 	MCEngineSetIsInterrupted(false);
 	MCInterfaceChangeDragSpeed(0);
-	MCdynamiccard = nil;
-	MCdynamicpath = False;
+	MCMessagePathSetDynamicCard(nil);
+	MCMessagePathEndDynamic();
 	MCexitall = False;
     
     // The clipboard lock is counted and needs to be balanced
@@ -220,7 +221,7 @@ void MCU_saveprops(MCSaveprops &sp)
 	sp.lockrecent = MCRecentCardsIsLocked();
 	sp.interrupt = MCEngineIsInterrupted();
 	sp.dragspeed = MCInterfaceRateSettings() . drag_speed;
-	sp.dynamiccard = MCdynamiccard;
+	sp.dynamiccard = MCMessagePathGetDynamicCard();
 	sp.errorptr = MCerrorptr;
 	sp.exitall = MCexitall;
 }
@@ -242,7 +243,7 @@ void MCU_restoreprops(MCSaveprops &sp)
 	MCRecentCardsSetLocked(sp.lockrecent);
 	MCEngineSetIsInterrupted(sp.interrupt);
 	MCInterfaceChangeDragSpeed(sp.dragspeed);
-	MCdynamiccard = sp.dynamiccard;
+	MCMessagePathSetDynamicCard(sp.dynamiccard.IsValid() ? sp.dynamiccard.Get() : nil);
 	MCerrorptr = sp.errorptr;
 	MCexitall = sp.exitall;
 }

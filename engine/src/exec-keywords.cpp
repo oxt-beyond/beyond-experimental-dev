@@ -257,8 +257,7 @@ void MCKeywordsExecCommandOrFunction(MCExecContext& ctxt, MCHandler *handler, MC
 	else
 	{
 		stat = MCMessagePathHandleInFront(is_function ? HT_FUNCTION : HT_MESSAGE, name, params);
-		Boolean olddynamic = MCdynamicpath;
-		MCdynamicpath = MCdynamiccard.IsValid();
+		MCMessagePathStart t_start(true);
 		if (stat == ES_PASS || stat == ES_NOT_HANDLED)
         {
             if (is_function)
@@ -333,8 +332,6 @@ void MCKeywordsExecCommandOrFunction(MCExecContext& ctxt, MCHandler *handler, MC
 #endif
             }
         }
-		
-		MCdynamicpath = olddynamic;
 	}
 	MCECptr = oldctxt;
 	if (added)

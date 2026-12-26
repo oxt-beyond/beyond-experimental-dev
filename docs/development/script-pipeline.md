@@ -236,7 +236,7 @@ the same ones, so whoever starts one saves some of them, and puts them back.
 | `MCexecutioncontexts`, `MCECptr` (`debug.h`) | who has called whom, and who calls now |
 | `MCtrace`, `MCnbreakpoints`, `MCdebugcontext` (`debug.h`) | the debugger |
 | `MCtargetptr`, `MCdefaultstackptr` (`globals.h`) | `the target`, `the defaultStack` |
-| `MCdynamicpath`, `MCdynamiccard` (`globals.h`) | a handler that has gone to another card sends its messages there |
+| `MCMessagePathGetDynamicCard`, `MCMessagePathIsDynamic` (`messagepath.h`) | a handler that has gone to another card sends its messages there |
 
 ## Old habits that stay
 

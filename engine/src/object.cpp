@@ -3147,8 +3147,7 @@ Exec_stat MCObject::dispatch(Handler_type p_type, MCNameRef p_message, MCParamet
 	// Dispatch the message
 	Exec_stat t_stat;
 	t_stat = MCMessagePathHandleInFront(p_type, p_message, p_params);
-	Boolean olddynamic = MCdynamicpath;
-	MCdynamicpath = MCdynamiccard.IsValid();
+	MCMessagePathStart t_start(true);
 	if (t_stat == ES_PASS || t_stat == ES_NOT_HANDLED)
     {
         /* If the target object was deleted in the frontscript, prevent
@@ -3177,7 +3176,6 @@ Exec_stat MCObject::dispatch(Handler_type p_type, MCNameRef p_message, MCParamet
 	
 	// Reset target pointer
     swap(MCtargetptr, t_old_target);
-	MCdynamicpath = olddynamic;
 	
 	return t_stat;
 }
@@ -3213,8 +3211,7 @@ Exec_stat MCObject::message(MCNameRef mess, MCParameter *paramptr, Boolean chang
 		MCdefaultstackptr = t_stack;
         MCtargetptr = MCObjectPartHandle(this);
 	}
-	Boolean olddynamic = MCdynamicpath;
-	MCdynamicpath = False;
+	MCMessagePathStart t_start(false);
 	Exec_stat stat = ES_NOT_HANDLED;
 	if (MCscreen->abortkey())
 	{
@@ -3262,7 +3259,6 @@ Exec_stat MCObject::message(MCNameRef mess, MCParameter *paramptr, Boolean chang
 		MCdefaultstackptr = t_old_defaultstack;
 
     swap(MCtargetptr, oldtargetptr);
-	MCdynamicpath = olddynamic;
 	
 	MCDeletedObjectsOnObjectResumeDeletion(this, t_deletion_cookie);
 	

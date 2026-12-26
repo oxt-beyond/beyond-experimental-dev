@@ -1160,8 +1160,7 @@ Exec_stat _MCEngineExecDoDispatch(MCExecContext &ctxt, int p_handler_type, MCNam
 
 	// Dispatch the message
 	t_stat = MCMessagePathHandleInFront((Handler_type)p_handler_type, p_message, p_parameters);
-	Boolean olddynamic = MCdynamicpath;
-	MCdynamicpath = MCdynamiccard.IsValid();
+	MCMessagePathStart t_start(true);
 	if (t_stat == ES_PASS || t_stat == ES_NOT_HANDLED)
     {
         switch(t_stat = t_object -> handle((Handler_type)p_handler_type, p_message, p_parameters, t_object.Get()))
@@ -1182,7 +1181,6 @@ Exec_stat _MCEngineExecDoDispatch(MCExecContext &ctxt, int p_handler_type, MCNam
 
 	// Reset target pointer
     swap(MCtargetptr, t_old_target);
-	MCdynamicpath = olddynamic;
 	
 	// MW-2012-10-30: [[ Bug 10478 ]] Restore lockMessages.
 	MClockmessages = t_old_lock;

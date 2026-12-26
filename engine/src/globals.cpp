@@ -136,8 +136,6 @@ MCStackHandle MCtopstackptr;
 MCStackHandle MCdefaultstackptr;
 MCStackHandle MCstaticdefaultstackptr;
 MCStackHandle MCfocusedstackptr;
-MCCardHandle MCdynamiccard;
-Boolean MCdynamicpath;
 MCObjectPartHandle MCtargetptr;
 
 MCTooltipHandle MCtooltip;
@@ -213,8 +211,6 @@ void X_clear_globals(void)
 	MCdefaultstackptr = nil;
 	MCstaticdefaultstackptr = nil;
 	MCfocusedstackptr = nil;
-	MCdynamiccard = nil;
-	MCdynamicpath = False;
 	MCerrorlockptr = nil;
 	MCtargetptr = nullptr;
 	MCTemplatesInitialize();

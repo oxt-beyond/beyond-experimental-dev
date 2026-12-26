@@ -1690,7 +1690,7 @@ MCStackHandle MCStack::getstack()
  * one passes its messages to (its mainstack, the home stack). */
 static bool MCStackIsOnDynamicPath(MCStack *p_stack)
 {
-	MCObject *t_object = MCdynamiccard -> getparent();
+	MCObject *t_object = MCMessagePathGetDynamicCard() -> getparent();
 	while (t_object != nil && t_object -> gettype() == CT_STACK)
 	{
 		if (t_object == p_stack)
@@ -1726,15 +1726,13 @@ Exec_stat MCStack::handle(Handler_type htype, MCNameRef message, MCParameter *pa
 	t_dynamic_after = false;
 	t_dynamic_card = false;
 	MCCardHandle t_static_card;
-	// (A handler on the way can have deleted the card that was gone to. Then there is
-	// no dynamic path any more)
-	if (!MCdynamicpath || !MCdynamiccard.IsValid() || MCdynamiccard->getparent() == this)
+	if (!MCMessagePathIsDynamic() || MCMessagePathGetDynamicCard()->getparent() == this)
 	{
 		// OXT-Beyond: a message on its way up from a card of this stack, or
 		//   sent to the stack itself, goes on to the card of this stack that
 		//   a handler went to (below). The card it came up from, if it came
 		//   from one, is the card the message has already been through.
-		if (MCdynamicpath && MCdynamiccard.IsValid() && ishypertalkcompatible() &&
+		if (MCMessagePathIsDynamic() && ishypertalkcompatible() &&
 			(passing_object == this ||
 			 (passing_object != nil && passing_object -> gettype() == CT_CARD)))
 		{
@@ -1763,8 +1761,8 @@ Exec_stat MCStack::handle(Handler_type htype, MCNameRef message, MCParameter *pa
 		// MW-2011-06-20:  If dynamic path is enabled, and this stack is not the parent
 		//   of the dynamic card then instead of passing through this stack, we pass
 		//   through the dynamic card (which will then pass through this stack).
-		MCdynamicpath = False;
-		stat = MCdynamiccard->handle(htype, message, params, this);
+		MCMessagePathEndDynamic();
+		stat = MCMessagePathGetDynamicCard()->handle(htype, message, params, this);
 		return stat;
 	}
 
@@ -1792,11 +1790,11 @@ Exec_stat MCStack::handle(Handler_type htype, MCNameRef message, MCParameter *pa
 	//   card, the message goes on from this stack, with no dynamic path.
 	if (t_dynamic_after && (stat == ES_PASS || stat == ES_NOT_HANDLED))
 	{
-		MCdynamicpath = False;
-		if (MCdynamiccard.IsValid())
+		MCMessagePathEndDynamic();
+		if (MCCard *t_dynamic = MCMessagePathGetDynamicCard())
 		{
 			Exec_stat oldstat = stat;
-			stat = MCdynamiccard->handle(htype, message, params, this);
+			stat = t_dynamic->handle(htype, message, params, this);
 			if (oldstat == ES_PASS && stat == ES_NOT_HANDLED)
 				stat = ES_PASS;
 			if (stat == ES_ERROR)
@@ -1817,12 +1815,12 @@ Exec_stat MCStack::handle(Handler_type htype, MCNameRef message, MCParameter *pa
 	//   without one (in a standalone), it never reaches that card at all.
 	if (t_dynamic_card && (stat == ES_PASS || stat == ES_NOT_HANDLED))
 	{
-		MCdynamicpath = False;
-		if (MCdynamiccard.IsValid())
+		MCMessagePathEndDynamic();
+		if (MCCard *t_dynamic = MCMessagePathGetDynamicCard())
 		{
 			Exec_stat oldstat = stat;
-			stat = MCdynamiccard->handledynamic(htype, message, params,
-			                                    t_static_card.IsValid() ? t_static_card.Get() : nil);
+			stat = t_dynamic->handledynamic(htype, message, params,
+			                                t_static_card.IsValid() ? t_static_card.Get() : nil);
 			if (oldstat == ES_PASS && stat == ES_NOT_HANDLED)
 				stat = ES_PASS;
 		}
