@@ -286,12 +286,10 @@ lcs: core/field/undo-typed-return: TestUndoReturnTypedFirst
 lcs: core/field/undo-typed-return: TestUndoReturnTypedInALine
 lcs: core/field/undo-typed-return: TestUndoTextThenReturn
 ? lcs: core/files/damaged-stacks: TestCardIdWithTheCompactBitOpens  # 9.6.3's strtok goes on from a string already freed, which can crash it; fixed in OXT-Beyond's engine (December 2026)
-? lcs: core/files/damaged-stacks: TestColorsAndPatternsThatAreNotThere  # 9.6.3 takes a color that is not there from past the end of the others, which can crash it; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/files/damaged-stacks: TestEPSOf4GiBIsRefused  # 9.6.3 reads the rest of the file past an empty block, which can crash it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/files/damaged-stacks: TestEffectsOnAStackAreRefused  # 9.6.3 crashes on this stack; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/files/damaged-stacks: TestNamedSetFirstOpens  # 9.6.3 crashes on this stack; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/files/damaged-stacks: TestNoCardOpens  # 9.6.3 crashes counting the controls of a stack with no card; fixed in OXT-Beyond's engine (December 2026)
-lcs: core/files/damaged-stacks: TestPatternThatIsNotThere  # 9.6.3 crashes on this stack; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/files/damaged-stacks: TestSetIndexPastTheEndIsRefused  # 9.6.3 makes property sets until it has no memory, then crashes; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/files/damaged-stacks: TestSetThatIsNotAnArrayIsRefused  # 9.6.3 crashes on this stack; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/files/damaged-stacks: TestTextPastItsParagraphIsCut  # 9.6.3 reads the style past the field's text; fixed in OXT-Beyond's engine (December 2026)
@@ -329,8 +327,6 @@ lcs: core/files/stack-objects: TestFormat7_0  # 9.6.3 crashes on the properties 
 lcs: core/files/stack-objects: TestFormat8_0  # 9.6.3 crashes on the properties of an EPS object, and loses the font of a graphic whose label is not native text and an image's own patterns; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/files/stack-objects: TestFormat8_1  # 9.6.3 crashes on the properties of an EPS object, and loses the font of a graphic whose label is not native text and an image's own patterns; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/files/stack-objects: TestMetadata  # 9.6.3 saves a stack it cannot open: text with metadata, in format 5.5; fixed in OXT-Beyond's engine (December 2026)
-lcs: core/files/stack-objects: TestScrollbarsAfterManySaves  # 9.6.3 makes the numbers of a scrollbar less each time that its stack is saved; fixed in OXT-Beyond's engine (December 2026)
-lcs: core/files/stack-objects: TestScrollbarsAtTheirEnd  # 9.6.3 saves some scrollbars that are at their end as a little before it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/files/text-line-endings: TestBinaryAndReadingAsBefore  # 9.6.3 cannot compile the script: the textLineEndings, new after 0.2.8 (#714)
 lcs: core/files/text-line-endings: TestCRLFWritesCRLF  # 9.6.3 cannot compile the script: the textLineEndings, new after 0.2.8 (#714)
 lcs: core/files/text-line-endings: TestCRWritesCR  # 9.6.3 cannot compile the script: the textLineEndings, new after 0.2.8 (#714)

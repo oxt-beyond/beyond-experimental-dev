@@ -56,7 +56,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #endif
 
 #include <algorithm>
-#include <cfloat>
 #include <cmath>
 
 // MDW-2014-07-06: [[ oval_points ]]
@@ -346,15 +345,9 @@ real8 MCU_i4tor8(int4 in)
 	return (real8)in / 65535.0;
 }
 
-// OXT-Beyond: What a real8 is rounded by is put back before the rest is cut off.
-// A number that came from a file (MCU_i4tor8) is a whole one again here, but a
-// processor that calculates with more digits than a real8 has, as the 32-bit
-// Linux engine's does, can make it a little less. An EPS object's scale was then
-// one part lower in the file each time that its stack was opened and saved.
 int4 MCU_r8toi4(real8 in)
 {
-	real8 t_parts = in * 65535.0;
-	return (int4)(t_parts + t_parts * (4 * DBL_EPSILON));
+	return (int4)(in * 65535.0);
 }
 
 // custom strtok that only skips single delimiters

@@ -4268,29 +4268,6 @@ bool MCObject::isselectable(bool p_only_object) const
 //  SAVING AND LOADING
 //
 
-// OXT-Beyond: An object's flags say which of the eight colors and the eight
-// patterns it has, and its file how many of them follow. In a damaged file these
-// can be fewer than the flags say, and one that was not there was then taken from
-// past the end of the others, or from none (signal 11, getting the object's
-// focusPattern). The object does not have it: its flag goes. P_FIRST is the flag
-// of the first color or pattern.
-static uint2 MCObjectFlagsOfWhatIsThere(uint2 p_flags, uint2 p_first, uint2 p_count)
-{
-	uint2 t_flag = p_first;
-	for (uindex_t i = 0; i < 8; i++)
-	{
-		if ((p_flags & t_flag) != 0)
-		{
-			if (p_count > 0)
-				p_count--;
-			else
-				p_flags &= ~t_flag;
-		}
-		t_flag <<= 1;
-	}
-	return p_flags;
-}
-
 IO_stat MCObject::load(IO_handle stream, uint32_t version)
 {
 	IO_stat stat;
@@ -4410,8 +4387,6 @@ IO_stat MCObject::load(IO_handle stream, uint32_t version)
 			if ((stat = IO_read_uint4(&patterns[i].id, stream)) != IO_NORMAL)
 				return checkloadstat(stat);
 	}
-	dflags = MCObjectFlagsOfWhatIsThere(dflags, DF_FORE_COLOR, ncolors);
-	dflags = MCObjectFlagsOfWhatIsThere(dflags, DF_FORE_PATTERN, npatterns);
 	if ((stat = IO_read_int2(&rect.x, stream)) != IO_NORMAL)
 		return checkloadstat(stat);
 	if ((stat = IO_read_int2(&rect.y, stream)) != IO_NORMAL)

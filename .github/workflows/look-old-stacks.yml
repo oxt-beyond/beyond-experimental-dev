@@ -1,0 +1,50 @@
+# Temporary: old stacks on 32-bit Windows, LiveCode 9.6.3 and the build of pull request 28's round
+name: "Old stacks on 32-bit Windows"
+
+on:
+  push:
+    branches: [claude/project-thread-wbsso2]
+    paths: [.github/workflows/look-old-stacks.yml]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: look-old-stacks
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: Old stacks
+    runs-on: windows-2022
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: The build of the round
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-win-x86-bin
+          run-id: 52002883130
+          github-token: ${{ github.token }}
+          path: got
+
+      - name: Unpack it
+        run: |
+          Get-ChildItem -Recurse got | Format-Table FullName, Length -AutoSize | Out-String -Width 200 | Write-Host
+          $zip = Get-ChildItem -Recurse got -Filter '*.zip' | Select-Object -First 1
+          & "$env:ProgramFiles\7-Zip\7z.exe" x -y $zip.FullName | Select-Object -Last 5 | Write-Host
+          Get-ChildItem win-x86-bin | Select-Object -First 60 | Format-Table Name, Length -AutoSize | Out-String | Write-Host
+
+      - name: Old stacks, LiveCode 9.6.3 and this build
+        timeout-minutes: 15
+        run: python tools/ci/stack_compat.py --before-livecode --cache "$env:RUNNER_TEMP\livecode" --after win-x86-bin --jobs 4 --timeout 60 --leave-out tests/lcs-input-files/damaged-stacks --leave-out tests/lcs-input-files/hypercard --fail-on-regression
