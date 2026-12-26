@@ -30,6 +30,8 @@ a message, and last the handler to run:
    step         it goes from statement to statement, from the breakpoint in the
                 first line of the handler "steps" on
    over         it stays in the handler that it stepped into first
+   leaves       it lets the script go at its end too: a script that is stepped
+                through stands still there as well
    abort        it ends the script
    pass         it has nothing to do with an error, and passes traceError on
    read <name>  it reads a variable of the handler that runs
@@ -38,8 +40,14 @@ a message, and last the handler to run:
    repairStep   the same, and it steps on to the next statement
    wait         it lets the script go on after a while, not at once
    gone         it deletes the stack "Elsewhere" before it lets the script go on
-   watch        it watches a variable
+   quit         it quits, and does not let the script go on
+   watch        it watches the variable tValue of the handler "steps"
+   watched <a>  it watches this ("a" at the start is the button), and has no
+                breakpoint
    contexts     it writes who has called whom
+   behavior     (the handler is in the behavior of the button)
+   opens        (there is a stack "Opened", which writes when it opens and, if
+                it is a modal one, closes itself)
 
 The next argument, if there is one, is what the handler "body" does, with a bar
 where a line ends. There can be several of them, with a semicolon between them:
@@ -49,7 +57,7 @@ then each is run in its turn, after a line with "= " and its number.
 -- A debugger that is told more than this is told for ever
 constant kTooMany = 40
 
-local sWords, sBodies, sBody, sButton, sStandsStill, sMessages
+local sWords, sBodies, sBody, sButton, sScripted, sStandsStill, sMessages
 
 private command _say pWhat
    write pWhat & return to stdout
@@ -77,23 +85,49 @@ on startUp
    create button "a"
    unlock messages
    put the long id of button "a" into sButton
+   put sButton into sScripted
+   if _does("behavior") then
+      lock messages
+      create button "b"
+      unlock messages
+      put the long id of button "b" into sScripted
+      set the behavior of sButton to sScripted
+   end if
+   if _does("opens") then
+      _createOpened "Opened"
+      -- (what "answer file" opens when it is not the system's)
+      _createOpened "File Selector"
+   end if
    set the script of stack "Debugged" to _ScriptOfTheStack()
    if the result is not empty then _say "the stack's script:" && the result
    _next
 end startUp
+
+private command _createOpened pName
+   lock messages
+   create invisible stack pName
+   set the script of stack pName to \
+         "on openStack" & return & \
+         "write the short name of me & " & quote & " opened" & quote & " & return to stdout" & return & \
+         "if the mode of me is 5 then close me" & return & \
+         "end openStack"
+   close stack pName
+   set the defaultStack to "Debugged"
+   unlock messages
+end _createOpened
 
 -- Runs the handler, for the next body if there is one
 private command _next
    add 1 to sBody
    put 0 into sMessages
    set the itemDelimiter to ";"
-   set the script of sButton to _ScriptOfTheButton(item sBody of sBodies)
+   set the script of sScripted to _ScriptOfTheButton(item sBody of sBodies)
    if the result is not empty then _say "the button's script:" && the result
    if the number of items of sBodies > 1 then _say "=" && sBody
 
    if _does("on") then set the breakpoints to sButton & ",5000"
    if _does("break") then
-      set the breakpoints to sButton & comma & word 2 of sWords & ",info"
+      set the breakpoints to sScripted & comma & word 2 of sWords & ",info"
    end if
    if _does("step") then
       set the breakpoints to sButton & ",5000"
@@ -102,6 +136,12 @@ private command _next
    if _does("watch") then
       set the breakpoints to sButton & ",5000"
       set the watchedVariables to sButton & ",steps,tValue,"
+   end if
+   if _does("watched") then
+      local tWatched
+      put word (wordOffset("watched", sWords) + 1) of sWords into tWatched
+      if char 1 of tWatched is "a" then put sButton into char 1 of tWatched
+      set the watchedVariables to tWatched
    end if
    send the last word of sWords to sButton in 0 seconds
    send "_done" to me in 20 milliseconds
@@ -203,6 +243,7 @@ on Told pMessage, p1, p2, p3, p4
       _say word 1 to -1 of (pMessage && p1 && p2 && p3 && p4)
    end if
 
+   if pMessage is "traceDone" and _does("leaves") then set the traceReturn to true
    if pMessage is among the words of "trace traceBreak traceError updateVariable" then
       if _does("contexts") then _sayContexts
       if _does("read") then _sayVariable word (wordOffset("read", sWords) + 1) of sWords
@@ -224,7 +265,9 @@ on Told pMessage, p1, p2, p3, p4
       if _does("gone") and there is a stack "Elsewhere" then
          delete stack "Elsewhere"
       end if
-      if _does("wait") then
+      if _does("quit") and not _does("wait") then
+         quit
+      else if _does("wait") then
          put true into sStandsStill
          send "_goOn" to me in 100 milliseconds
       else
@@ -255,6 +298,10 @@ end _sayVariable
 
 on _goOn
    _say "after a while"
+   if _does("quit") then
+      quit
+      exit _goOn
+   end if
    put false into sStandsStill
    set the traceReturn to true
 end _goOn

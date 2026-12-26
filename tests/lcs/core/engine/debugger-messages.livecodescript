@@ -91,6 +91,8 @@ on TestBreakpoint
    _AssertDebug "the script stands still until the debugger lets it go", "break 30 wait steps", \
          "traceBreak steps 30 1 info|after a while|steps goes on|traceDone"
    _AssertDebug "or ends it", "break 30 abort steps", "traceBreak steps 30 1 info|traceDone"
+   _AssertDebug "in the script of a behavior", "break 34 behavior steps", \
+         "traceBreak more 34 1 info|steps goes on|traceDone"
 end TestBreakpoint
 
 on TestStep
@@ -102,12 +104,66 @@ on TestStep
    _AssertDebug "of one handler (the traceUntil)", "step over steps", \
          "trace steps 27 0|trace steps 28 1|trace steps 29 1|trace steps 30 1|" & \
          "trace steps 31 1|steps goes on|trace steps 32 0|traceDone"
+   _AssertDebug "of a behavior", "step behavior steps", \
+         "trace steps 27 0|trace steps 28 1|trace steps 29 1|trace steps 30 1|" & \
+         "trace more 33 0|trace more 34 1|trace more 35 0|" & \
+         "trace steps 31 1|steps goes on|trace steps 32 0|traceDone"
 end TestStep
+
+on TestStepOverWhatOpens
+   -- What a stack does when a statement opens it is not gone through step by
+   -- step, and the debugger is still there at the next statement
+   put empty into sBodies
+   put empty into sExpected
+   local tDone
+   -- (Told once by the script, which waits there, and once more when nothing
+   -- runs. This debugger has its handlers in the stack that it steps through)
+   put "|traceDone|trace traceDone 10 0|trace traceDone 11 1|traceDone" into tDone
+   _Body "go invisible stack 'Opened'|close stack 'Opened'", \
+         "trace body 43 0|trace body 44 1|Opened opened|trace body 45 1|trace body 46 0" & tDone
+   _Body "palette 'Opened'|close stack 'Opened'", \
+         "trace body 43 0|trace body 44 1|Opened opened|trace body 45 1|trace body 46 0" & tDone
+   _Body "modal 'Opened'|get 1", \
+         "trace body 43 0|trace body 44 1|Opened opened|trace body 45 1|trace body 46 0" & tDone
+   _Body "push card 1 of stack 'Opened'|pop card|close stack 'Opened'", \
+         "trace body 43 0|trace body 44 1|trace body 45 1|Opened opened|trace body 46 1|" & \
+         "trace body 47 0" & tDone
+   _Body "set the systemFileSelector to false|answer file 'Which?'|get 1", \
+         "trace body 43 0|trace body 44 1|trace body 45 1|File Selector opened|" & \
+         "trace body 46 1|trace body 47 0" & tDone
+   _AssertBodies "step leaves opens body"
+end TestStepOverWhatOpens
 
 on TestWatchedVariable
    _AssertDebug "each value that it is given", "watch steps", \
          "updateVariable 29 tValue 1|updateVariable 30 tValue 2|steps goes on|traceDone"
+
+   -- <object>,<handler>,<name>,<condition>
+   local tBody
+   put "local tValue|put 1 into tValue|put 5 into tValue|repeat with tValue = 1 to 2|end repeat" into tBody
+   -- (A loop begins one step before its first value)
+   _AssertWatched "a loop's variable too", "a,body,tValue,", tBody, \
+         "updateVariable 45 tValue 1|updateVariable 46 tValue 5|updateVariable 47 tValue 0|" & \
+         "updateVariable 47 tValue 1|updateVariable 47 tValue 2|traceDone"
+   _AssertWatched "as soon as its condition is true", "a,body,tValue,tValue>3", tBody, \
+         "updateVariable 46 tValue 5|traceDone"
+   _AssertWatched "the first that there is for it counts", \
+         "a,body,tValue,tValue>3" & return & "a,body,tValue,", tBody, "updateVariable 46 tValue 5|traceDone"
+   _AssertWatched "not one of another handler", "a,steps,tValue,", tBody, empty
 end TestWatchedVariable
+
+private command _AssertWatched pDescription, pWatched, pBody, pExpected
+   replace "|" with return in pExpected
+   TestAssertIs pDescription, _Debug("watched" && pWatched && "body", pBody), pExpected
+end _AssertWatched
+
+on TestQuit
+   -- The script that stands still ends with the engine
+   _AssertDebug "at a breakpoint", "break 30 quit steps", "traceBreak steps 30 1 info|traceDone|"
+   _AssertDebug "after a while", "break 30 wait quit steps", \
+         "traceBreak steps 30 1 info|after a while|traceDone|"
+   _AssertDebug "at an error", "on quit fails", "traceError divided 7 1: 153 511 241 353|traceDone|"
+end TestQuit
 
 on TestError
    _AssertDebug "with no debugger the object is told", "none fails", \
