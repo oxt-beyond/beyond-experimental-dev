@@ -243,6 +243,17 @@ class TheScript(unittest.TestCase):
         self.assertIn('\nfunction moreWindow pName, pMilliseconds\n', self.more)
         self.assertEqual(re.findall(r'(?m)^ *tourWait \d+\n *put tourStackNamed\(.*', self.more), [])
 
+    def test_a_menus_place_is_worked_out_by_the_engine(self):
+        # the left and the top of a window and a place on its card do not
+        # make a place on the screen: on the Mac the card of a window with
+        # menus is scrolled up by their height, and a press lands below
+        calls = [x.strip() for x in self.code.splitlines() if x.strip().startswith('moreMenuAt ')]
+        self.assertGreater(len(calls), 4)
+        for call in calls:
+            self.assertRegex(call, r'\AmoreMenuAt moreOnScreen\(')
+        self.assertRegex(self.code, r'(?m)^function moreOnScreen pStack, pX, pY\n(?:   .*\n)*   set the defaultStack to pStack\n'
+                                    r'   put globalLoc\(')
+
     def test_a_menus_item_is_one_of_the_ides(self):
         # the submenus' items, and what is picked in a menu
         menus = read(os.path.join(ROOT, 'ide', 'Toolset', 'palettes', 'menubar', 'revmenubar.livecodescript'))
@@ -530,7 +541,7 @@ class TheHand(unittest.TestCase):
         self.screen.inside.clear()
         said = self.hand.do('look\npress 30,8\nopened 5000\nonto 60,90\ntake g01-submenu\naway\n')
         self.assertEqual(said[-1], 'failed onto 60,90: no submenu opened beside the item in 4 s')
-        self.assertEqual(os.listdir(self.shots), [])
+        self.assertEqual(os.listdir(self.shots), ['g01-submenu-failed.png'])
         self.assertEqual(self.screen.shown, [])
 
     def test_a_clock_that_ticks_is_no_submenu(self):
@@ -541,10 +552,23 @@ class TheHand(unittest.TestCase):
 
     def test_nothing_opens(self):
         said = self.hand.do('look\npress 99,99\nopened 5000\ntake g01-menu\naway\n')
-        self.assertEqual(said, ['failed opened 5000: nothing opened in 5000 ms (the screen did not change)'])
-        self.assertEqual(os.listdir(self.shots), [])
+        self.assertEqual(said, ['took g01-menu-failed 0,0,320,200',
+                                'failed opened 5000: nothing opened in 5000 ms (the screen did not change)'])
+        # what the screen was like then is a picture, by another name
+        self.assertEqual(os.listdir(self.shots), ['g01-menu-failed.png'])
+        self.assertEqual(self.picture('g01-menu-failed'), self.screen.look())
         # whatever is open all the same is closed for the next step
         self.assertEqual(self.screen.did[-2:], [('key', 'Escape')] * 2)
+
+    def test_a_failure_is_told_when_there_is_no_picture_of_it(self):
+        look = self.screen.look
+        self.screen.look = lambda: look() if self.screen.now < 3 else 1 / 0
+        with contextlib.redirect_stdout(io.StringIO()) as told:
+            said = self.hand.do('look\npress 99,99\nwait 4000\npress 1\ntake g01-menu\naway\n')
+        self.assertEqual(len(said), 1)
+        self.assertTrue(said[0].startswith('failed press 1: '), said)
+        self.assertIn('No picture of the screen of g01-menu: division by zero', told.getvalue())
+        self.assertEqual(os.listdir(self.shots), [])
 
     def test_a_button_that_lights_up_is_not_a_menu(self):
         self.screen.opens[30, 8] = 0.1, (20, 0, 60, 20)
@@ -605,8 +629,12 @@ class TheHand(unittest.TestCase):
         # it is no picture, but the script waits for the dialog to end
         self.screen.closes = 'when reached'
         said = self.hand.do('look\npress 30,8\nopened 900 200x120\ntake g14-page-setup\naway\n')
-        self.assertEqual(said, ['failed opened 900 200x120: nothing opened in 900 ms (only (20, 24, 120, 124) changed)'])
+        self.assertEqual(said, ['took g14-page-setup-failed 0,0,320,200',
+                                'failed opened 900 200x120: nothing opened in 900 ms (only (20, 24, 120, 124) changed)'])
         self.assertEqual(self.screen.shown, [])
+        # (it is in the picture of the failure, which is taken first)
+        blank = Screen().look()
+        self.assertEqual(more.largest_part(blank, self.picture('g14-page-setup-failed')), self.MENU)
         self.assertEqual([x[0] for x in self.screen.reached], [0, 1, 2])
 
     def test_what_nothing_closes(self):
@@ -621,7 +649,7 @@ class TheHand(unittest.TestCase):
 
     def test_a_picture_of_nothing(self):
         said = self.hand.do('look\ntake g01-menu\n')
-        self.assertEqual(said, ['failed take g01-menu: no picture g01-menu: the screen is as it was'])
+        self.assertEqual(said[1:], ['failed take g01-menu: no picture g01-menu: the screen is as it was'])
 
     def test_every_act_the_script_writes_is_one(self):
         # the first word of each line it puts together for moreHand: at the

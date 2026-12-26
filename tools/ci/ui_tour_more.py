@@ -41,8 +41,9 @@ in <out>/hand (moreHand), and the Hand here moves and presses the system's
 mouse, presses keys and looks at the screen, then writes what it did. A
 menu or a dialog is found by what changes on the screen, whatever its
 size and wherever the system puts it: its picture is the largest part
-that did, with a margin, and an act that opened nothing is a step that
-failed, not a picture of nothing.
+that did, with a margin. An act that opened nothing is a step that
+failed, and in place of its picture is one of the whole screen, with
+-failed after its name.
 
   Linux    xdotool, and ImageMagick's import for the screen
   Windows  user32 and gdi32
@@ -1036,11 +1037,30 @@ class Hand:
                     raise HandError('there is no act %s' % name)
                 act(words.strip())
             except Exception as e:  # noqa: BLE001 (whatever it is, the script waits to be told)
-                self.said.append('failed %s: %s' % (line.strip(), ' '.join(str(e).split()) or type(e).__name__))
+                failed = 'failed %s: %s' % (line.strip(), ' '.join(str(e).split()) or type(e).__name__)
                 if name != 'away':
+                    self.witness(text)
                     self.close()
+                self.said.append(failed)
                 break
         return self.said
+
+    def witness(self, text):
+        """After an act that failed: a picture of the whole screen as it is
+        then, under the name of the one the acts were to take and with
+        -failed after it. (Nobody sits at a build machine, and why a menu
+        did not open is not to be told from what is said)"""
+        names = [x.split()[1] for x in text.splitlines() if x.split()[:1] == ['take'] and len(x.split()) > 1]
+        if not names:
+            return
+        try:
+            width, height, rgba = self.system.look()
+            with open(os.path.join(self.shots, names[0] + '-failed.png'), 'wb') as f:
+                f.write(drawing_diff.write_png(width, height, rgba))
+        except Exception as e:  # noqa: BLE001 (the first failure is the one to tell)
+            log('No picture of the screen of %s: %s' % (names[0], e))
+            return
+        self.said.append('took %s-failed 0,0,%d,%d' % (names[0], width, height))
 
     def close(self):
         """After an act that failed: what opened all the same (a dialog

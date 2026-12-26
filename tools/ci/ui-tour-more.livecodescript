@@ -151,21 +151,35 @@ function moreInFront
    return empty
 end moreInFront
 
--- Opens a menu with a press of the system's mouse at the point pX,pY of
+-- The point pX,pY of the card of the stack pStack, on the screen. (That is
+-- not always so far from the window's left and top: on the Mac the card of
+-- a window with menus is scrolled up by their height)
+function moreOnScreen pStack, pX, pY
+   local tDefault, tPoint
+   put the defaultStack into tDefault
+   set the defaultStack to pStack
+   put globalLoc(pX & "," & pY) into tPoint
+   set the defaultStack to tDefault
+   return tPoint
+end moreOnScreen
+
+-- Opens a menu with a press of the system's mouse at the point pPoint of
 -- the screen, takes its picture as pFile and closes it. pRight true: with
 -- the right button. pOnto, a point: with the submenu of the item there.
 -- (As a person does it: the mouse comes onto the menu's name first, for
 -- which the IDE builds its menus, and presses a moment later. What the
 -- mouse's coming changes is not of the menu: the look is after it)
-command moreMenuAt pX, pY, pFile, pRight, pOnto
-   local tActs
+command moreMenuAt pPoint, pFile, pRight, pOnto
+   local tActs, tX, tY
+   put item 1 of pPoint into tX
+   put item 2 of pPoint into tY
    tourUnlockScreen pFile
-   put moreInFront() & "move" && pX - 6 & "," & pY & return & "move" && pX - 3 & "," & pY & return & \
+   put moreInFront() & "move" && tX - 6 & "," & tY & return & "move" && tX - 3 & "," & tY & return & \
          "wait 500" & return & "look" & return into tActs
    if pRight is true then
-      put "rightpress" && pX & "," & pY & return after tActs
+      put "rightpress" && tX & "," & tY & return after tActs
    else
-      put "press" && pX & "," & pY & return after tActs
+      put "press" && tX & "," & tY & return after tActs
    end if
    put "opened 5000" & return after tActs
    if pOnto is not empty then put "onto" && pOnto & return after tActs
@@ -447,8 +461,7 @@ command moreMenubar pMenu, pFile, pItem
    end if
    if pItem is not empty then put moreItemPoint(pMenu, pItem) into tOnto
    put the long id of button pMenu of group "revMenuBar" of stack "revMenuBar" into tButton
-   moreMenuAt the left of stack "revMenuBar" + item 1 of the loc of tButton, the top of stack "revMenuBar" + item 2 of the loc of tButton, \
-         pFile, false, tOnto
+   moreMenuAt moreOnScreen("revMenuBar", item 1 of the loc of tButton, item 2 of the loc of tButton), pFile, false, tOnto
 end moreMenubar
 
 -- The point of the screen on the item pItem of the menu bar's menu pMenu
@@ -579,10 +592,15 @@ end moreSelectTwo
 -- stack pStack's card, opened as the IDE opens it for a right click. (A
 -- press of the system's right button opens it too, but the IDE's handler
 -- of the press ends with exit to top, which ended the tour's handlers
--- under it)
+-- under it. It opens where the mouse is, whatever it is of: a menu there
+-- is no room for below the mouse is moved up on Windows and Linux, but the
+-- Mac cuts it off and scrolls it, so there the mouse is high enough)
 command moreContextAt pStack, pX, pY, pFile, pTargets
+   local tPoint
    tourUnlockScreen pFile
-   tourMoveMouse (the left of stack pStack + pX) & "," & (the top of stack pStack + pY)
+   put moreOnScreen(pStack, pX, pY) into tPoint
+   if the platform is "MacOS" then put min(item 2 of tPoint, item 4 of the working screenRect - 440) into item 2 of tPoint
+   tourMoveMouse tPoint
    tourWait 300
    moreHand "look" & return & "ready" & return & "opened 6000" & return & "take" && pFile & return & "away"
    moreHandReady
@@ -774,7 +792,7 @@ command moreEditorMenu pMenu, pFile
          moreMacMenu pMenu, pFile
       else
          put the long id of button pMenu of group "Menubar" of card "Main" of stack tSE into tButton
-         moreMenuAt the left of stack tSE + item 1 of the loc of tButton, the top of stack tSE + item 2 of the loc of tButton, pFile
+         moreMenuAt moreOnScreen(tSE, item 1 of the loc of tButton, item 2 of the loc of tButton), pFile
       end if
    catch tError
    end try
@@ -813,7 +831,7 @@ on tour_more_se_context
    moreScriptEditor tSE
    put the long id of field "Script" of group "Editor" of card "Main" of stack tSE into tField
    try
-      moreMenuAt the left of stack tSE + the left of tField + 60, the top of stack tSE + the top of tField + 40, "g04-se-context", true
+      moreMenuAt moreOnScreen(tSE, the left of tField + 60, the top of tField + 40), "g04-se-context", true
    catch tError
    end try
    close stack tSE
@@ -833,7 +851,7 @@ on tour_more_se_gutter
    end repeat
    try
       if tMark is empty then throw "the gutter shows no breakpoint"
-      moreMenuAt the left of stack tSE + item 1 of the loc of tMark, the top of stack tSE + item 2 of the loc of tMark, "g04-se-gutter-menu", true
+      moreMenuAt moreOnScreen(tSE, item 1 of the loc of tMark, item 2 of the loc of tMark), "g04-se-gutter-menu", true
    catch tError
    end try
    moreNoBreakpoint tourSample("Push"), 2
@@ -846,7 +864,7 @@ on tour_more_se_tab_menu
    moreScriptEditor tSE
    put the long id of group "Script Tabs" of card "Main" of stack tSE into tTabs
    try
-      moreMenuAt the left of stack tSE + the left of tTabs + 40, the top of stack tSE + the top of tTabs + 11, "g04-se-tab-menu", true
+      moreMenuAt moreOnScreen(tSE, the left of tTabs + 40, the top of tTabs + 11), "g04-se-tab-menu", true
    catch tError
    end try
    close stack tSE
@@ -1047,7 +1065,7 @@ on tour_more_prefs_colours
    try
       tourOnScreen tStack
       put the long id of button "Colorization Scheme" of card "Script Editor" of stack tStack into tMenu
-      moreMenuAt the left of stack tStack + item 1 of the loc of tMenu, the top of stack tStack + item 2 of the loc of tMenu, "g07-script-colours-menu"
+      moreMenuAt moreOnScreen(tStack, item 1 of the loc of tMenu, item 2 of the loc of tMenu), "g07-script-colours-menu"
       -- its last item, Custom, opens a window, which colours its sample a
       -- moment later, when it is idle: once it has the keyboard, that is
       send "menuPick" && quote & "Custom" & quote to tMenu in 0 milliseconds
@@ -1272,6 +1290,8 @@ on tour_more_tools_options
    set the isViewing of stack tFile to false
 end tour_more_tools_options
 
+-- (the palette has its paint tools at first, as in the tour's pictures:
+-- this is the one without them)
 on tour_more_tools_paint
    local tError
    choose pointer tool
@@ -1571,8 +1591,13 @@ end tour_more_ask_long
 -- g13: the engine's own file, colour and print dialogs, which a stack
 -- gets with the system's turned off (pSelector: the property that does)
 
+-- (A dialog that has a script error as it opens stays open and is not
+-- modal, as the print dialog on a computer without a printer: its picture
+-- is taken and it is closed all the same, or it would be in front of the
+-- windows of every step after it; and the error is the step's)
 command moreOwnDialog pSelector, pScript, pFile
-   local tWas, tError
+   local tWas, tBefore, tError
+   put the openStacks into tBefore
    do "put the" && pSelector && "into tWas"
    do "set the" && pSelector && "to false"
    moreModalNext pFile, 1800
@@ -1582,7 +1607,16 @@ command moreOwnDialog pSelector, pScript, pFile
       tourRecord "INFO" && pFile && tourJoin(tError)
    end try
    do "set the" && pSelector && "to tWas"
+   if tError is not empty then
+      put line 1 of moreOpened(tBefore) into sMoreWant
+      repeat 40 times
+         if sMoreDone is not empty or sMoreWant is empty then exit repeat
+         tourWait 100
+      end repeat
+      put empty into sMoreWant
+   end if
    moreModalEnd
+   if tError is not empty then throw "the dialog had a script error as it opened:" && line 1 of tError
 end moreOwnDialog
 
 on tour_more_own_file
