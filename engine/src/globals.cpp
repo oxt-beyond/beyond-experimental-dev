@@ -181,7 +181,6 @@ int2 MCmousex;
 int2 MCmousey;
 uint2 MCsiguser1;
 uint2 MCsiguser2;
-int4 MCinputfd = -1;
 int4 MCshellfd = -1;
 
 MCCursorRef MCcursors[PI_NCURSORS];
@@ -570,7 +569,6 @@ void X_clear_globals(void)
 	MCmousey = 0;
 	MCsiguser1 = 0;
 	MCsiguser2 = 0;
-	MCinputfd = -1;
 	MCshellfd = -1;
 	MCshm = False;
 	MCvcshm = False;
