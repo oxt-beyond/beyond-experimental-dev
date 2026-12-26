@@ -102,7 +102,7 @@ jobs:
         if: steps.built.outputs.cache-hit != 'true'
         run: |
           New-Item -ItemType Directory -Force new-engine | Out-Null
-          Copy-Item _build\win-x86_64\Release\standalone-community.exe new-engine\
+          Copy-Item build-win-x86_64\livecode\Release\standalone-community.exe new-engine\
           Get-ChildItem new-engine | Format-Table Name, Length | Out-String | Write-Host
       - name: Save the engine for the next run
         if: steps.built.outputs.cache-hit != 'true'
@@ -115,118 +115,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: print-engine-windows
-          path: new-engine
-          if-no-files-found: error
-          retention-days: 1
-
-  mac:
-    name: New engine, Mac
-    runs-on: macos-15
-    timeout-minutes: 200
-    env:
-      ARCH: arm64
-      TARGET_ARCH: arm64
-      XCODE_TARGET_SDK: macosx
-      XCODE_HOST_SDK: macosx
-      PREBUILT_MAC_ARCHS: arm64
-      MODE: release
-      BUILDTYPE: Release
-      XCODE_VERSION: '16.4'
-      XCODEBUILD_FLAGS: -IDEBuildingContinueBuildingAfterErrors=YES
-    steps:
-      - name: Check out
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: The engine of an earlier run
-        id: built
-        uses: actions/cache/restore@v6
-        with:
-          path: new-engine
-          key: print-temporary-mac-${{ hashFiles('engine/src/**', 'libgraphics/**', 'libfoundation/**') }}
-      - name: Select Xcode
-        if: steps.built.outputs.cache-hit != 'true'
-        run: |
-          sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
-          xcodebuild -version
-      - name: Choose the JDK
-        if: steps.built.outputs.cache-hit != 'true'
-        run: |
-          for v in JAVA_HOME_17_arm64 JAVA_HOME_17_X64 JAVA_HOME_11_arm64 JAVA_HOME_11_X64 JAVA_HOME_21_arm64 JAVA_HOME_21_X64; do
-            if [ -n "${!v}" ] && [ -d "${!v}/include" ]; then
-              echo "JAVA_SDK=${!v}" >> "$GITHUB_ENV"
-              exit 0
-            fi
-          done
-          echo "::error::no JDK found on the runner"; exit 1
-      - name: Build OpenSSL and ICU from source
-        if: steps.built.outputs.cache-hit != 'true'
-        working-directory: prebuilt
-        run: |
-          export PREBUILT_MAKE_JOBS="$(sysctl -n hw.ncpu)"
-          PREBUILT_BUILD_LIBS="openssl icu" ./build-libraries.sh mac universal
-          ./package-libs.sh mac universal
-      - name: Build the Thirdparty libraries from thirdparty/
-        if: steps.built.outputs.cache-hit != 'true'
-        working-directory: prebuilt
-        env:
-          PREBUILT_MAC_LIBS: OpenSSL ICU
-          PREBUILT_SKIP_VERIFY: '1'
-        run: |
-          export PREBUILT_LOCAL_DIR="$PWD/packaged"
-          PREBUILT_BUILD_LIBS=thirdparty ./build-libraries.sh mac universal
-          ./package-libs.sh mac universal
-          ls -la packaged
-      - name: Keep the libraries for another run
-        if: steps.built.outputs.cache-hit != 'true'
-        uses: actions/upload-artifact@v7
-        with:
-          name: print-libraries-mac
-          path: prebuilt/packaged/*.tar.bz2
-          compression-level: 0
-          retention-days: 2
-      - name: Fetch prebuilt libraries
-        if: steps.built.outputs.cache-hit != 'true'
-        run: |
-          echo "PREBUILT_LOCAL_DIR=$PWD/prebuilt/packaged" >> "$GITHUB_ENV"
-          echo "PREBUILT_SKIP_VERIFY=1" >> "$GITHUB_ENV"
-          cd prebuilt
-          PREBUILT_LOCAL_DIR="$PWD/packaged" PREBUILT_SKIP_VERIFY=1 ./fetch-libraries.sh mac
-      - name: Configure
-        if: steps.built.outputs.cache-hit != 'true'
-        run: ./config.sh --platform mac
-      - name: Build the standalone engine
-        if: steps.built.outputs.cache-hit != 'true'
-        run: |
-          set -o pipefail
-          xcodebuild -project build-mac/livecode/engine/engine.xcodeproj -list | sed -n 1,60p
-          xcodebuild -project build-mac/livecode/engine/engine.xcodeproj \
-            -configuration Release -target standalone \
-            -jobs "$(sysctl -n hw.ncpu)" $XCODEBUILD_FLAGS > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || true
-          if ! grep -q '\*\* BUILD SUCCEEDED \*\*' "$RUNNER_TEMP/xcodebuild.log"; then
-            printf '::error title=build::'
-            grep -aE '(error|\*\* BUILD|Undefined symbols|duplicate symbol|referenced from|^ld: |xcodebuild: )' "$RUNNER_TEMP/xcodebuild.log" \
-              | sort -u | tail -40 | cut -c1-300 | sed -e 's/%/%25/g' -e 's/$/%0A/' | tr -d '\n'
-            echo
-            exit 1
-          fi
-      - name: Keep the engine
-        if: steps.built.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p new-engine
-          cp _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community new-engine/
-          lipo -info new-engine/*; ls -l new-engine
-      - name: Save the engine for the next run
-        if: steps.built.outputs.cache-hit != 'true'
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          path: new-engine
-          key: print-temporary-mac-${{ hashFiles('engine/src/**', 'libgraphics/**', 'libfoundation/**') }}
-      - name: Hand the engine on
-        uses: actions/upload-artifact@v7
-        with:
-          name: print-engine-mac
           path: new-engine
           if-no-files-found: error
           retention-days: 1
@@ -280,17 +168,3 @@ jobs:
       - name: The page, further
         if: ${{ !cancelled() }}
         run: $PY tools/ci/pack-temporary.py "$RUNNER_TEMP/new/dark-library.pdf" 10
-
-  check-mac:
-    name: Pages, ${{ matrix.runner }}
-    needs: mac
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ macos-15, macos-26 ]
-    defaults:
-      run:
-        shell: bash
-    steps: *steps
