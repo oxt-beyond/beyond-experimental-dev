@@ -206,8 +206,6 @@ on:
       - 'tools/ci/grab_menu_check.py'
       - 'tools/ci/line-selection-check.livecodescript'
       - 'tools/ci/line_selection_check.py'
-      - 'tools/ci/clipboard-exchange-check.livecodescript'
-      - 'tools/ci/clipboard_exchange.py'
       - 'tools/ci/clipboard_exchange_check.py'
       - 'tools/ci/x11_peer.py'
       - 'tools/ci/windows_exchange_check.py'
@@ -797,6 +795,18 @@ jobs:
           tar -C _build/mac -xJf "$RUNNER_TEMP/ci-build/OXT-Beyond-mac-$ARCH-bin.tar.xz"
           ls _build/mac/Release
           echo "Machine: $(uname -m), processors: $(sysctl -n hw.ncpu)"
+
+      # What goes between a standalone and another program (of this check's
+      # own, built here) through the clipboard and through drag and drop:
+      # texts, web pages, pictures, files and controls, dragged with the
+      # mouse, and from one engine to another
+      # (tools/ci/mac_exchange_check.py). It has the screen to itself here:
+      # what macOS asks about a program of the tests below stays on it
+      - name: Clipboard exchange check
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: python3 tools/ci/mac_exchange_check.py --engine
+          _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
 
       # The engine test suites of tests/ (tools/ci/run_engine_tests.py): the
       # LiveCode Script tests of tests/lcs, each run on its own by the

@@ -198,6 +198,8 @@ on:
       - 'tools/ci/win_crashtrace.py'
       - 'tools/ci/windows_exchange_check.py'
       - 'tools/ci/windows_peer.cpp'
+      - 'tools/ci/mac_exchange_check.py'
+      - 'tools/ci/mac_peer.mm'
       - 'tools/ci/window-frame-check.livecodescript'
       - 'tools/ci/window_frame_check.py'
       - 'tools/ci/dark-switch-check.livecodescript'

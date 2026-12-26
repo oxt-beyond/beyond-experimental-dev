@@ -14,10 +14,11 @@
 # You should have received a copy of the GNU General Public License
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
-"""tools/ci/clipboard_exchange_check.py and windows_exchange_check.py, without an
-engine: how they find what is wrong, with a stand-in for the engine, and the
-forms that they make. The checks themselves copy, paste and drag between a built
-engine and another program in build-linux.yml and build-windows.yml.
+"""tools/ci/clipboard_exchange_check.py, windows_exchange_check.py and
+mac_exchange_check.py, without an engine: how they find what is wrong, with a
+stand-in for the engine, and the forms that they make. The checks themselves copy,
+paste and drag between a built engine and another program in build-linux.yml,
+build-windows.yml and build-macos.yml.
 
   python3 -m unittest discover -s tools/ci/tests
 """
@@ -37,6 +38,7 @@ sys.path.insert(0, CI)
 
 import clipboard_exchange as ce  # noqa: E402
 import clipboard_exchange_check as cec  # noqa: E402
+import mac_exchange_check as mec  # noqa: E402
 import windows_exchange_check as wec  # noqa: E402
 
 WORKFLOWS = os.path.join(REPO, '.github', 'workflows')
@@ -182,9 +184,22 @@ class Forms(unittest.TestCase):
         self.assertEqual(data[40:], (bytes((3, 2, 1)) * 3 + b'\0\0\0') * 2)
 
 
+    def test_a_tiff(self):
+        data = mec.tiff(3, 2, (1, 2, 3))
+        self.assertEqual(struct.unpack('<2sHIH', data[:10]), (b'II', 42, 8, 10))
+        tags = {}
+        for n in range(10):
+            tag, kind, count, value = struct.unpack('<HHII', data[10 + 12 * n:22 + 12 * n])
+            tags[tag] = value
+        self.assertEqual((tags[256], tags[257], tags[277]), (3, 2, 3))
+        self.assertEqual(data[tags[258]:tags[258] + 6], struct.pack('<HHH', 8, 8, 8))
+        self.assertEqual(data[tags[273]:], bytes((1, 2, 3)) * 6)
+        self.assertEqual(tags[279], 18)
+
+
 class Files(unittest.TestCase):
     def test_every_check_says_what_it_is_about(self):
-        for checks in (cec.CHECKS, wec.CHECKS):
+        for checks in (cec.CHECKS, wec.CHECKS, mec.CHECKS):
             names = [what for what, _ in checks]
             self.assertGreater(len(names), 20)
             self.assertEqual(len(set(names)), len(names))
@@ -192,13 +207,14 @@ class Files(unittest.TestCase):
 
     def test_the_script_has_what_the_checks_set(self):
         script = read(ce.SCRIPT)
-        for text in (read(ce.__file__), read(cec.__file__), read(wec.__file__)):
+        for text in (read(module.__file__) for module in (ce, cec, wec, mec)):
             for name in re.findall(r'the (u[A-Z]\w+) of stack "Exchange"', text):
                 self.assertIn('the %s of stack "Exchange"' % name, script)
         self.assertIn('"%s"' % ce.WINDOW, script)
 
     def test_the_other_program_knows_what_it_is_asked(self):
-        for module, command_line in ((cec, "'%s'"), (wec, 't_command == L"%s"')):
+        for module, command_line in ((cec, "'%s'"), (wec, 't_command == L"%s"'),
+                                     (mec, '[t_command isEqualToString:@"%s"]')):
             peer = read(module.PEER)
             text = read(module.__file__)
             commands = set(re.findall(r"(?:ask|other|drags)\('([\w-]+)'", text))
@@ -214,6 +230,8 @@ class Files(unittest.TestCase):
         windows = read(os.path.join(WORKFLOWS, 'build-windows.yml'))
         for folder in ('win-x86_64-bin', 'win-x86-bin'):
             self.assertIn('python tools/ci/windows_exchange_check.py --engine %s\\standalone-community.exe' % folder, windows)
+        mac = read(os.path.join(WORKFLOWS, 'build-macos.yml'))
+        self.assertIn('python3 tools/ci/mac_exchange_check.py --engine', mac)
 
 
 if __name__ == '__main__':

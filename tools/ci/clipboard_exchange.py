@@ -16,7 +16,8 @@
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
 """What the checks of the clipboard and of drag and drop share:
-clipboard_exchange_check.py for Linux and windows_exchange_check.py.
+clipboard_exchange_check.py for Linux, windows_exchange_check.py and
+mac_exchange_check.py.
 
 A test has an engine, which runs tools/ci/clipboard-exchange-check.livecodescript
 and does the lines of script that a check writes, and another program beside it,
@@ -44,6 +45,11 @@ BUTTON = '300,50'
 
 # Says the text that is on the clipboard
 TEXT = 'say about(textEncode(the clipboardData["text"], "UTF-8"))\n'
+# What a picture is: its size, and the colour of its first pixel
+PICTURE = ('create image "Seen"\nset the text of image "Seen" to %s\n'
+           'local tA, tR, tG, tB\nget binaryDecode("CCCC", the imageData of image "Seen", tA, tR, tG, tB)\n'
+           'say the width of image "Seen" && the height of image "Seen" && tR && tG && tB\n'
+           'delete image "Seen"\n')
 
 
 def log(msg=''):
@@ -187,11 +193,7 @@ class Engine:
 
     def memory(self):
         """How much it uses, in MB"""
-        with open('/proc/%d/status' % self.proc.pid) as f:
-            for line in f:
-                if line.startswith('VmRSS'):
-                    return int(line.split()[1]) // 1024
-        return 0
+        return int(subprocess.check_output(['ps', '-o', 'rss=', '-p', str(self.proc.pid)])) // 1024
 
 
 class Test:

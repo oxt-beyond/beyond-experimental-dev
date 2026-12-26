@@ -168,6 +168,8 @@ on:
       - 'tools/ci/line_selection_check.py'
       - 'tools/ci/clipboard_exchange_check.py'
       - 'tools/ci/x11_peer.py'
+      - 'tools/ci/mac_exchange_check.py'
+      - 'tools/ci/mac_peer.mm'
       - 'tools/ci/wait-check.livecodescript'
       - 'tools/ci/wait_check.py'
       - 'tools/ci/check_elf_floor.py'

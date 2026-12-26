@@ -48,7 +48,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 from clipboard_exchange import (  # noqa: E402
-    BUTTON, FIELD, TEXT, WINDOW, Engine, Test, Wrong, about, arguments, checks_of, log, png, report, run, same)
+    BUTTON, FIELD, PICTURE, TEXT, WINDOW, Engine, Test, Wrong, about, arguments, checks_of, log, png, report, run, same)
 
 IS_WINDOWS = sys.platform == 'win32'
 PEER = os.path.join(HERE, 'windows_peer.cpp')
@@ -212,13 +212,6 @@ class WindowsTest(Test):
 
 
 RAW = 'lock the clipboard\nsay about(the rawClipboardData["%s"])\nunlock the clipboard\n'
-
-# What a picture is: its size, and the colour of its first pixel
-PICTURE = ('create image "Seen"\nset the text of image "Seen" to %s\n'
-           'local tA, tR, tG, tB\nget binaryDecode("CCCC", the imageData of image "Seen", tA, tR, tG, tB)\n'
-           'say the width of image "Seen" && the height of image "Seen" && tR && tG && tB\n'
-           'delete image "Seen"\n')
-
 
 # What another program has copied
 
