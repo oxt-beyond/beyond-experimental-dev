@@ -460,7 +460,9 @@ void MCEdit::exec_ctxt(MCExecContext& ctxt)
 
     // MERG 2013-9-13: [[ EditScriptChunk ]] Added at expression that's passed through as a second parameter to editScript
     MCAutoStringRef t_at;
-    if (!ctxt . EvalOptionalExprAsNullableStringRef(m_at, EE_EDIT_BADAT, &t_at))
+    MCObjectHandle t_there(optr);
+    if (!ctxt . EvalOptionalExprAsNullableStringRef(m_at, EE_EDIT_BADAT, &t_at) ||
+        !ctxt . EnsureObjectIsThere(t_there, EE_EDIT_BADTARGET))
         return;
 
     MCIdeExecEditScriptOfObject(ctxt, optr, *t_at);
@@ -1553,10 +1555,12 @@ void MCResolveImage::exec_ctxt(MCExecContext &ctxt)
             return;
     }
 
+    MCObjectHandle t_there(t_relative_object);
     if (m_is_id)
     {
         uinteger_t t_id;
-        if (!ctxt . EvalExprAsUInt(m_id_or_name, EE_RESOLVE_IMG_BADEXP, t_id))
+        if (!ctxt . EvalExprAsUInt(m_id_or_name, EE_RESOLVE_IMG_BADEXP, t_id) ||
+            !ctxt . EnsureObjectIsThere(t_there, EE_CHUNK_CANTFINDOBJECT))
         return;
 
         MCInterfaceExecResolveImageById(ctxt, t_relative_object, t_id);
@@ -1565,7 +1569,8 @@ void MCResolveImage::exec_ctxt(MCExecContext &ctxt)
     {
         MCAutoStringRef t_name;
 
-        if (!ctxt . EvalExprAsStringRef(m_id_or_name, EE_RESOLVE_IMG_BADEXP, &t_name))
+        if (!ctxt . EvalExprAsStringRef(m_id_or_name, EE_RESOLVE_IMG_BADEXP, &t_name) ||
+            !ctxt . EnsureObjectIsThere(t_there, EE_CHUNK_CANTFINDOBJECT))
         return;
 
         MCInterfaceExecResolveImageByName(ctxt, t_relative_object, *t_name);

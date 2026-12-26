@@ -1275,17 +1275,38 @@ static void MCEngineSplitScriptIntoMessageAndParameters(MCExecContext& ctxt, MCS
 	r_params = params;
 }
 
+// OXT-Beyond: the same, for the object that gets the message. A function in the
+//   text ("send "tell nextWord()" to button 1") can delete it: then nothing is
+//   sent, and there is an error as when the object is not found.
+// (A function of its own: MC_NOT_DURING_CALLS)
+static MC_NOT_DURING_CALLS bool MCEngineSplitScriptIntoMessageAndParametersFor(MCExecContext& ctxt, MCObject *p_object, MCStringRef p_script, MCNameRef& r_message, MCParameter*& r_params)
+{
+	MCObjectHandle t_there(p_object);
+	MCEngineSplitScriptIntoMessageAndParameters(ctxt, p_script, r_message, r_params);
+	if (ctxt . EnsureObjectIsThere(t_there, EE_SEND_BADTARGET))
+		return true;
+
+	while (r_params != NULL)
+	{
+		MCParameter *t_param = r_params;
+		r_params = r_params -> getnext();
+		delete t_param;
+	}
+	return false;
+}
+
 static void MCEngineSendOrCall(MCExecContext& ctxt, MCStringRef p_script, MCObjectPtr *p_target, bool p_is_send)
 {
-	MCNewAutoNameRef t_message;
-	MCParameter *t_params;
-	MCEngineSplitScriptIntoMessageAndParameters(ctxt, p_script, &t_message, t_params);
-	
 	MCObject *optr;
 	if (p_target == nil)
 		optr = ctxt . GetObject();
 	else
 		optr = p_target -> object;
+	
+	MCNewAutoNameRef t_message;
+	MCParameter *t_params;
+	if (!MCEngineSplitScriptIntoMessageAndParametersFor(ctxt, optr, p_script, &t_message, t_params))
+		return;
 	
 	Boolean oldlock = MClockmessages;
 	MClockmessages = False;
@@ -1396,7 +1417,8 @@ void MCEngineExecSendInTime(MCExecContext& ctxt, MCStringRef p_script, MCObjectP
 {
 	MCNewAutoNameRef t_message;
 	MCParameter *t_params;
-	MCEngineSplitScriptIntoMessageAndParameters(ctxt, p_script, &t_message, t_params);
+	if (!MCEngineSplitScriptIntoMessageAndParametersFor(ctxt, p_target . object, p_script, &t_message, t_params))
+		return;
 
 	switch (p_units)
 	{

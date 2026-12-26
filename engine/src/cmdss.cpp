@@ -485,12 +485,24 @@ MCStack *MCGo::findstack(MCExecContext &ctxt, MCStringRef p_value, Chunk_term et
 	return sptr;
 }
 
+// OXT-Beyond: whether what a go has found so far is still there. A function that
+// says the next part of the place to go to ("go to card nextOne() of stack 2")
+// can delete it: then there is no such card, which a go says in the result.
+static bool MCGoEnsureIsThere(MCExecContext& ctxt, const MCObjectHandle& p_place)
+{
+	if (!p_place . IsBound() || p_place . IsValid())
+		return true;
+
+	ctxt . SetTheResultToCString("no such card");
+	return false;
+}
+
 // Finds what to go to: the card, or how many of the recent cards back or
-// forward. False when there is nothing (more) to do: it has gone in a widget,
-// or found nothing, and has said so.
+// forward, and the window to show it in. False when there is nothing (more) to
+// do: it has gone in a widget, or found nothing, and has said so.
 // (A function of its own, as the going runs the handlers of openCard and the
 // like, and these may go to a card as well: MC_NOT_DURING_CALLS)
-MC_NOT_DURING_CALLS bool MCGo::finddestination(MCExecContext &ctxt, MCCard *&r_card, bool &r_is_home, bool &r_is_recent, real8 &r_count)
+MC_NOT_DURING_CALLS bool MCGo::finddestination(MCExecContext &ctxt, MCCard *&r_card, bool &r_is_home, bool &r_is_recent, real8 &r_count, MCStringRef &r_window)
 {
 	MCStack *sptr = MCdefaultstackptr;
 	MCControl *bptr = NULL;
@@ -561,12 +573,14 @@ MC_NOT_DURING_CALLS bool MCGo::finddestination(MCExecContext &ctxt, MCCard *&r_c
 
 			if (sptr != nullptr && stack->next != NULL)
 			{
+				MCObjectHandle t_there(sptr);
 				switch (stack->next->etype)
 				{
 				case CT_ID:
                 {
                     uinteger_t t_stack_id;
-                    if (!ctxt . EvalExprAsStrictUInt(stack -> next -> startpos, EE_CHUNK_BADSTACKEXP, t_stack_id))
+                    if (!ctxt . EvalExprAsStrictUInt(stack -> next -> startpos, EE_CHUNK_BADSTACKEXP, t_stack_id) ||
+                        !MCGoEnsureIsThere(ctxt, t_there))
                         return false;
 
                     sptr = sptr -> findsubstackid(t_stack_id);
@@ -575,7 +589,8 @@ MC_NOT_DURING_CALLS bool MCGo::finddestination(MCExecContext &ctxt, MCCard *&r_c
 				case CT_EXPRESSION:
                 {
                     MCNewAutoNameRef t_name;
-                    if (!ctxt . EvalExprAsNameRef(stack -> next -> startpos, EE_CHUNK_BADSTACKEXP, &t_name))
+                    if (!ctxt . EvalExprAsNameRef(stack -> next -> startpos, EE_CHUNK_BADSTACKEXP, &t_name) ||
+                        !MCGoEnsureIsThere(ctxt, t_there))
                         return false;
 
                     sptr = sptr -> findsubstackname(*t_name);
@@ -598,6 +613,7 @@ MC_NOT_DURING_CALLS bool MCGo::finddestination(MCExecContext &ctxt, MCCard *&r_c
     if (sptr != nil)
         sptr -> stopedit();
 	
+	MCObjectHandle t_there(sptr);
 	if (background != NULL && sptr != nil)
 	{
 		switch (ct_class(background->etype))
@@ -609,7 +625,8 @@ MC_NOT_DURING_CALLS bool MCGo::finddestination(MCExecContext &ctxt, MCCard *&r_c
 		case CT_EXPRESSION:
         {
             MCAutoStringRef t_string;
-            if (!ctxt . EvalExprAsStringRef(background -> startpos, EE_GO_BADBACKGROUNDEXP, &t_string))
+            if (!ctxt . EvalExprAsStringRef(background -> startpos, EE_GO_BADBACKGROUNDEXP, &t_string) ||
+                !MCGoEnsureIsThere(ctxt, t_there))
                 return false;
 
             bptr = sptr->getbackground(background->etype, *t_string, CT_GROUP);
@@ -660,7 +677,10 @@ MC_NOT_DURING_CALLS bool MCGo::finddestination(MCExecContext &ctxt, MCCard *&r_c
 		case CT_EXPRESSION:
 		{
             MCAutoStringRef t_exp;
-            if (!ctxt . EvalExprAsStringRef(card -> startpos, EE_GO_BADCARDEXP, &t_exp))
+            bool t_has_exp = ctxt . EvalExprAsStringRef(card -> startpos, EE_GO_BADCARDEXP, &t_exp);
+            if (!MCGoEnsureIsThere(ctxt, t_there))
+                return false;
+            if (!t_has_exp)
             {
                 sptr -> clearbackground();
                 return false;
@@ -702,8 +722,13 @@ MC_NOT_DURING_CALLS bool MCGo::finddestination(MCExecContext &ctxt, MCCard *&r_c
             ctxt . Throw();
             return false;
 		}
-        sptr -> clearbackground();
-        sptr -> clearmark();
+        // (Going back or forward by as many cards as a function says does not
+        // need the stack that it may have deleted)
+        if (t_there . IsValid())
+        {
+            sptr -> clearbackground();
+            sptr -> clearmark();
+        }
 	}
 	else
         if (cptr == nil && sptr != nil)
@@ -716,7 +741,13 @@ MC_NOT_DURING_CALLS bool MCGo::finddestination(MCExecContext &ctxt, MCCard *&r_c
             sptr -> clearbackground();
         }
 
-	return true;
+	if (thisstack)
+		return true;
+
+	// (What says the window can delete the card)
+	MCObjectHandle t_card_there(cptr);
+	return ctxt . EvalOptionalExprAsNullableStringRef(window, EE_GO_BADWINDOWEXP, r_window) &&
+		MCGoEnsureIsThere(ctxt, t_card_there);
 }
 
 void MCGo::exec_ctxt(MCExecContext &ctxt)
@@ -724,15 +755,9 @@ void MCGo::exec_ctxt(MCExecContext &ctxt)
 	MCCard *cptr;
 	bool t_is_home, t_is_recent;
 	real8 n;
-	if (!finddestination(ctxt, cptr, t_is_home, t_is_recent, n))
-		return;
-
 	MCAutoStringRef t_window;
-    if (!thisstack)
-    {
-        if (!ctxt . EvalOptionalExprAsNullableStringRef(window, EE_GO_BADWINDOWEXP, &t_window))
-            return;
-	}
+	if (!finddestination(ctxt, cptr, t_is_home, t_is_recent, n, &t_window))
+		return;
 
     ctxt . SetLineAndPos(line, pos);
 	if (t_is_home)
@@ -1196,6 +1221,7 @@ void MCSave::exec_ctxt(MCExecContext &ctxt)
 	}
 
 	MCStack *t_stack = static_cast<MCStack *>(optr);
+	MCObjectHandle t_there(optr);
 
 	MCAutoStringRef t_filename;
 	if (filename != NULL)
@@ -1210,6 +1236,9 @@ void MCSave::exec_ctxt(MCExecContext &ctxt)
 		if (!ctxt.EvalExprAsStringRef(format, EE_SAVE_BADNOFORMATEXP, &t_format))
 			return;
 	}
+
+	if (!ctxt . EnsureObjectIsThere(t_there, EE_SAVE_NOTARGET))
+		return;
 
 	if (NULL != filename)
 	{
@@ -1421,7 +1450,9 @@ void MCShow::exec_ctxt(MCExecContext &ctxt)
 		}
 		MCPoint t_location;
         MCPoint *t_location_ptr = &t_location;
-        if (!ctxt . EvalOptionalExprAsPoint(location, nil, EE_SHOW_NOLOCATION, t_location_ptr))
+        MCObjectHandle t_there(t_target . object);
+        if (!ctxt . EvalOptionalExprAsPoint(location, nil, EE_SHOW_NOLOCATION, t_location_ptr) ||
+            !ctxt . EnsureObjectIsThere(t_there, EE_SHOW_NOOBJ))
             return;
 
 		if (effect != NULL)
@@ -1575,6 +1606,10 @@ void MCSubwindow::exec_ctxt(MCExecContext &ctxt)
 	else
 		MCerrorlock--;
 
+	// OXT-Beyond: (a function that says where, or in which stack, can delete the
+	// button or the stack)
+	MCObjectHandle t_there(optr);
+
 	if (optr != nil && optr -> gettype() == CT_BUTTON)
 	{
 		if (mode != WM_POPUP)
@@ -1585,7 +1620,8 @@ void MCSubwindow::exec_ctxt(MCExecContext &ctxt)
 
 		MCPoint t_location;
         MCPoint *t_location_ptr = &t_location;
-        if (!ctxt . EvalOptionalExprAsPoint(at, nil, EE_SUBWINDOW_BADEXP, t_location_ptr))
+        if (!ctxt . EvalOptionalExprAsPoint(at, nil, EE_SUBWINDOW_BADEXP, t_location_ptr) ||
+            !ctxt . EnsureObjectIsThere(t_there, EE_SUBWINDOW_BADEXP))
             return;
 
 		MCInterfaceExecPopupButton(ctxt, (MCButton *)optr, t_location_ptr);
@@ -1607,7 +1643,8 @@ void MCSubwindow::exec_ctxt(MCExecContext &ctxt)
 		case WM_DRAWER:
 			{
 				MCNewAutoNameRef t_parent_name;
-                if (!ctxt . EvalOptionalExprAsNullableNameRef(parent, EE_SUBWINDOW_BADEXP, &t_parent_name))
+                if (!ctxt . EvalOptionalExprAsNullableNameRef(parent, EE_SUBWINDOW_BADEXP, &t_parent_name) ||
+                    !ctxt . EnsureObjectIsThere(t_there, EE_SUBWINDOW_BADEXP))
                     return;
 
 				if (mode == WM_SHEET)
@@ -1670,6 +1707,8 @@ void MCSubwindow::exec_ctxt(MCExecContext &ctxt)
 								t_align = OP_CENTER;
 						}
 					}
+					if (!ctxt . EnsureObjectIsThere(t_there, EE_SUBWINDOW_BADEXP))
+						return;
 					if (optr == nil)
 						MCInterfaceExecDrawerStackByName(ctxt, *optr_name, *t_parent_name, thisstack == True, t_pos, t_align);
 					else
@@ -1683,7 +1722,8 @@ void MCSubwindow::exec_ctxt(MCExecContext &ctxt)
 		{
 			MCPoint t_location;
             MCPoint *t_location_ptr = &t_location;
-            if (!ctxt . EvalOptionalExprAsPoint(at, nil, EE_SUBWINDOW_BADEXP, t_location_ptr))
+            if (!ctxt . EvalOptionalExprAsPoint(at, nil, EE_SUBWINDOW_BADEXP, t_location_ptr) ||
+                !ctxt . EnsureObjectIsThere(t_there, EE_SUBWINDOW_BADEXP))
                 return;
 
 			if (optr == nil)

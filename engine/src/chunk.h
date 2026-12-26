@@ -105,7 +105,7 @@ public:
     bool evalobjectchunk(MCExecContext& ctxt, bool p_whole_chunk, bool p_force, MCObjectChunkPtr& r_chunk);
     bool evalvarchunk(MCExecContext& ctxt, bool whole_chunk, bool force, MCVariableChunkPtr& r_chunk);
     bool evalurlchunk(MCExecContext& ctxt, bool p_whole_chunk, bool p_force, int p_preposition, MCUrlChunkPtr& r_chunk);
-	bool evalelementchunk(MCExecContext& ctxt, MCProperListRef& r_elements);
+	bool evalelementchunk(MCExecContext& ctxt, MCObject *p_object, MCProperListRef& r_elements);
     
 	void take_components(MCChunk *tchunk);
 

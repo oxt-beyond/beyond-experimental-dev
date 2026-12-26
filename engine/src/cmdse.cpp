@@ -510,7 +510,9 @@ void MCDispatchCmd::exec_ctxt(MCExecContext &ctxt)
         return;
     }
     
-	/* If the argument list is successfully evaluated, then do the dispatch. */
+	/* If the argument list is successfully evaluated, then do the dispatch,
+	 * unless a function in the list has deleted the target. */
+	MCObjectHandle t_there(t_target . object);
 	if (MCKeywordsExecSetupCommandOrFunction(ctxt,
                                              params,
                                              t_containers,
@@ -518,7 +520,7 @@ void MCDispatchCmd::exec_ctxt(MCExecContext &ctxt)
                                              pos,
                                              is_function))
     {
-        if (!ctxt.HasError())
+        if (!ctxt.HasError() && ctxt . EnsureObjectIsThere(t_there, EE_DISPATCH_BADTARGET))
         {
             ctxt.SetLineAndPos(line, pos);
             MCEngineExecDispatch(ctxt,
@@ -683,6 +685,15 @@ Parse_stat MCMessage::parse(MCScriptPoint &sp)
 	return PS_NORMAL;
 }
 
+// OXT-Beyond: when a message is to be sent. (A function that says it can delete
+//   the target.)
+static MC_NOT_DURING_CALLS bool MCMessageEvalDelay(MCExecContext& ctxt, MCExpression *p_in, const MCObjectPtr& p_target, double& r_delay)
+{
+    MCObjectHandle t_there(p_target . object);
+    return ctxt . EvalExprAsDouble(p_in, EE_SEND_BADINEXP, r_delay) &&
+        ctxt . EnsureObjectIsThere(t_there, EE_SEND_BADTARGET);
+}
+
 void MCMessage::exec_ctxt(MCExecContext &ctxt)
 {
 		
@@ -725,8 +736,7 @@ void MCMessage::exec_ctxt(MCExecContext &ctxt)
 		if (*in != nil)
 		{
             double t_delay;
-
-            if (!ctxt . EvalExprAsDouble(*in, EE_SEND_BADINEXP, t_delay))
+            if (!MCMessageEvalDelay(ctxt, *in, t_target, t_delay))
                 return;
 
             MCEngineExecSendInTime(ctxt, *t_message, t_target, t_delay, units);
@@ -863,6 +873,7 @@ void MCMove::exec_ctxt(MCExecContext &ctxt)
         return;
 	}
 
+    MCObjectHandle t_there(optr);
     real8 duration;
     if (!ctxt . EvalOptionalExprAsDouble(durationexp, 0.0, EE_MOVE_BADDURATION, duration))
         return;
@@ -874,7 +885,8 @@ void MCMove::exec_ctxt(MCExecContext &ctxt)
         if (!ctxt . EvalExprAsPoint(endloc, EE_MOVE_BADENDLOC, t_to))
             return;
 
-        if (!ctxt . EvalExprAsPoint(startloc, EE_MOVE_BADSTARTLOC, t_from))
+        if (!ctxt . EvalExprAsPoint(startloc, EE_MOVE_BADSTARTLOC, t_from) ||
+            !ctxt . EnsureObjectIsThere(t_there, EE_MOVE_BADOBJECT))
             return;
 
 		MCInterfaceExecMoveObjectBetween(ctxt, optr, t_from, t_to, duration, units, waiting == True, messages == True);
@@ -883,7 +895,8 @@ void MCMove::exec_ctxt(MCExecContext &ctxt)
 	{	
 		MCAutoArray<MCPoint> t_points;
 		MCAutoStringRef t_motion;
-        if (!ctxt . EvalExprAsStringRef(endloc, EE_MOVE_BADENDLOC, &t_motion))
+        if (!ctxt . EvalExprAsStringRef(endloc, EE_MOVE_BADENDLOC, &t_motion) ||
+            !ctxt . EnsureObjectIsThere(t_there, EE_MOVE_BADOBJECT))
             return;
 
 		if (!MCU_parsepoints(t_points.PtrRef(), t_points.SizeRef(), *t_motion))
@@ -1205,7 +1218,9 @@ void MCMM::exec_ctxt(MCExecContext &ctxt)
 		if (hcclip != NULL && ctxt . IsHyperTalkCompatible())
 			t_clip = hcclip;
 		MCAutoStringRef t_clip_name;
-        if (!ctxt . EvalExprAsStringRef(t_clip, EE_PLAY_BADCLIP, &t_clip_name))
+		MCObjectHandle t_there(optr);
+        if (!ctxt . EvalExprAsStringRef(t_clip, EE_PLAY_BADCLIP, &t_clip_name) ||
+            !ctxt . EnsureObjectIsThere(t_there, EE_PLAY_BADCLIP))
             return;
 
 		if (player)
@@ -1244,7 +1259,8 @@ void MCMM::exec_ctxt(MCExecContext &ctxt)
                     return;
 
 				MCAutoStringRef t_options;
-                if (!ctxt . EvalOptionalExprAsNullableStringRef(options, EE_PLAY_BADOPTIONS, &t_options))
+                if (!ctxt . EvalOptionalExprAsNullableStringRef(options, EE_PLAY_BADOPTIONS, &t_options) ||
+                    !ctxt . EnsureObjectIsThere(t_there, EE_PLAY_BADCLIP))
                     return;
 
 				if (!prepare)
@@ -1264,7 +1280,8 @@ void MCMM::exec_ctxt(MCExecContext &ctxt)
 			{
 				if (!ctxt . EvalExprAsStringRef(loc, EE_PLAY_BADLOC, &t_notes))
 					return;
-				if (!ctxt . EvalOptionalExprAsDouble(tempo, 0.0, EE_PLAY_BADLOC, t_tempo))
+				if (!ctxt . EvalOptionalExprAsDouble(tempo, 0.0, EE_PLAY_BADLOC, t_tempo) ||
+					!ctxt . EnsureObjectIsThere(t_there, EE_PLAY_BADCLIP))
 					return;
 			}
 			MCMultimediaExecPlayAudioClip(ctxt, (MCStack *)optr, etype, *t_clip_name, looping == True, *t_notes, t_tempo);

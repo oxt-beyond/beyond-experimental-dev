@@ -795,6 +795,7 @@ void MCExport::exec_ctxt(MCExecContext &ctxt)
             return;
         }
 	}
+	MCObjectHandle t_there(optr);
 
 	// OXT-Beyond: an audioClip or videoClip named after its own word
 	if ((sformat == EX_AUDIO_CLIP || sformat == EX_VIDEO_CLIP) && optr != NULL)
@@ -863,7 +864,7 @@ void MCExport::exec_ctxt(MCExecContext &ctxt)
     }
 
     // AL-2014-10-27: [[ Bug 13804 ]] Make sure execution stops here if there was an error creating palette settings
-    if (ctxt . HasError())
+    if (ctxt . HasError() || !ctxt . EnsureObjectIsThere(t_there, EE_EXPORT_NOSELECTED))
         return;
     
     bool t_success;
@@ -883,7 +884,8 @@ void MCExport::exec_ctxt(MCExecContext &ctxt)
         t_size_ptr = &t_size;
         
         if (t_success)
-            t_success = ctxt . EvalOptionalExprAsPoint(size, nil, EE_EXPORT_NOSELECTED, t_size_ptr);
+            t_success = ctxt . EvalOptionalExprAsPoint(size, nil, EE_EXPORT_NOSELECTED, t_size_ptr) &&
+                ctxt . EnsureObjectIsThere(t_there, EE_EXPORT_NOSELECTED);
        
         if (t_success)
         {
@@ -1549,7 +1551,9 @@ void MCImport::exec_ctxt(MCExecContext &ctxt)
 				}
 				MCAutoStringRef t_mask_filename;
 
-                if (!ctxt . EvalOptionalExprAsNullableStringRef(mname, EE_IMPORT_BADNAME, &t_mask_filename))
+                MCObjectHandle t_there(parent);
+                if (!ctxt . EvalOptionalExprAsNullableStringRef(mname, EE_IMPORT_BADNAME, &t_mask_filename) ||
+                    !ctxt . EnsureObjectIsThere(t_there, EE_CREATE_BADBGORCARD))
                     return;
 
 				MCInterfaceExecImportImage(ctxt, *t_filename, *t_mask_filename, parent);

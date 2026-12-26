@@ -32,6 +32,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "exec-types.h"
 #include "exec-value.h"
 
+#include <vector>
+
 ////////////////////////////////////////////////////////////////////////////////
 
 // OXT-Beyond: marks a function that is done before or after a handler runs
@@ -150,6 +152,15 @@ public:
 	void LegacyThrow(Exec_errors error, MCValueRef hint = nil);
 	void LegacyThrow(Exec_errors error, uint32_t hint);
 	void UserThrow(MCStringRef string);
+
+	// OXT-Beyond: whether an object that a command has found is still there now
+	// that the command has its other values, too. Any of these can come from a
+	// function, which can delete the object ("move button 1 to nextPlace()").
+	// There is nothing to do the command to then, and p_error is thrown, as if
+	// the object had not been found. (A handle to no object at all is that of a
+	// command that does without one.)
+	bool EnsureObjectIsThere(const MCObjectHandle& p_object, Exec_errors p_error);
+	bool EnsureObjectsAreThere(const std::vector<MCObjectHandle>& p_objects, Exec_errors p_error);
 
 	void Unimplemented(void)
 	{

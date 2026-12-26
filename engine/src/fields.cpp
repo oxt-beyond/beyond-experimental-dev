@@ -50,6 +50,9 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "clipboard.h"
 #include "dragdrop.h"
 
+#include <algorithm>
+#include <vector>
+
 const char * const MCliststylestrings[] =
 {
 	"",
@@ -79,6 +82,9 @@ Exec_stat MCField::sort(MCExecContext &ctxt, uint4 parid, Chunk_term type,
 
     // SN-2014-09-17: [[ Bug 13461 ]] CT_LINE and CT_PARAGRAPH are equivalent in
     // the way they don't modify the content of the paragraphs
+	// OXT-Beyond: (a function that says what to sort by can delete the field)
+	MCObjectHandle t_there(this);
+	
 	if (type != CT_PARAGRAPH && type != CT_LINE)
 	{
         
@@ -86,7 +92,8 @@ Exec_stat MCField::sort(MCExecContext &ctxt, uint4 parid, Chunk_term type,
 		// MW-2012-02-21: [[ FieldExport ]] Use the new text export method.
         MCAutoStringRef t_text_string, t_sorted;
 		exportastext(parid, 0, INT32_MAX, &t_text_string);
-        if (!MCInterfaceExecSortContainer(ctxt, *t_text_string, type, dir, form, by, &t_sorted))
+        if (!MCInterfaceExecSortContainer(ctxt, *t_text_string, type, dir, form, by, &t_sorted) ||
+            !t_there.IsValid())
             return ES_ERROR;
         
         settext(parid, *t_sorted, False);
@@ -95,46 +102,73 @@ Exec_stat MCField::sort(MCExecContext &ctxt, uint4 parid, Chunk_term type,
 
     MCAutoArrayZeroedNonPod<MCSortnode> items;
 	uint4 nitems = 0;
-	MCParagraph *pgptr;
-    
-    if (opened && parid == 0)
-        pgptr = paragraphs;
-    else
-        pgptr = getcarddata(fdata, parid, True)->getparagraphs();
+    auto t_get_lines = [this, parid](void) -> MCParagraph * {
+        if (opened && parid == 0)
+            return paragraphs;
+        return getcarddata(fdata, parid, True)->getparagraphs();
+    };
+	MCParagraph *pgptr = t_get_lines();
+	std::vector<MCParagraph *> t_lines;
     
     // MW-2008-02-29: [[ Bug 5763 ]] The crash report seems to suggest a problem with
     //   a NULL-pointer access on a paragraph - this is the only place I can see this
     //   happening, so we will guard against it.
     if (pgptr != NULL)
     {
+        // OXT-Beyond: all of the lines before the first is asked about, as a
+        //   function that says what to sort by can change the text of the field
         MCParagraph *tpgptr = pgptr;
         do
         {
-            nitems++;
+            t_lines.push_back(tpgptr);
             tpgptr = tpgptr->next();
         }
         while (tpgptr != pgptr);
-        items.Extend(nitems);
-        nitems = 0;
+        MCAutoStringRefArray t_strings;
+        /* UNCHECKED */ t_strings.New(t_lines.size());
+        for (size_t i = 0; i < t_lines.size(); i++)
+            /* UNCHECKED */ MCStringCopy(t_lines[i]->GetInternalStringRef(), t_strings[i]);
+        items.Extend(t_lines.size());
         
         extern void MCStringsSortAddItem(MCExecContext &ctxt, MCSortnode *items, uint4 &nitems, int form, MCValueRef p_input, MCExpression *by, MCErrorKeyCapture *p_capture);
         
         // QC 24321: when the sort ends in an error, the first failing
         // key's lines are added to it (mcerror.h)
         MCErrorKeyCapture t_capture;
-        do
+        for (size_t i = 0; i < t_lines.size(); i++)
         {
-            if (tpgptr->next() != pgptr || !tpgptr->IsEmpty())
-            {
-                MCAutoStringRef t_string;
-                /* UNCHECKED */ MCStringCopy(tpgptr->GetInternalStringRef(), &t_string);
-                MCStringsSortAddItem(ctxt, items.Ptr(), nitems, form, *t_string, by, by != nil ? &t_capture : nil);
-                items[nitems - 1].data = (void *)tpgptr;
-            }
-            tpgptr = tpgptr->next();
+            // (an empty line at the end stays there)
+            if (i + 1 == t_lines.size() && MCStringIsEmpty(t_strings[i]))
+                break;
+            MCStringsSortAddItem(ctxt, items.Ptr(), nitems, form, t_strings[i], by, by != nil ? &t_capture : nil);
+            items[nitems - 1].data = (void *)t_lines[i];
         }
-        while (tpgptr != pgptr);
         t_capture . Finish(ctxt);
+    }
+    
+    // OXT-Beyond: when a function has changed which lines there are, those that
+    //   are gone are left out, and those that are new stay behind the others
+    if (!t_there.IsValid())
+        return ES_ERROR;
+    if (by != NULL && pgptr != NULL)
+    {
+        std::vector<MCParagraph *> t_lines_now;
+        pgptr = t_get_lines();
+        MCParagraph *tpgptr = pgptr;
+        if (tpgptr != NULL)
+            do
+            {
+                t_lines_now.push_back(tpgptr);
+                tpgptr = tpgptr->next();
+            }
+            while (tpgptr != pgptr);
+        if (t_lines_now != t_lines)
+        {
+            std::sort(t_lines_now.begin(), t_lines_now.end());
+            for (uint4 i = 0; i < nitems; i++)
+                if (!std::binary_search(t_lines_now.begin(), t_lines_now.end(), (MCParagraph *)items[i].data))
+                    items[i].data = NULL;
+        }
     }
     
     extern void MCStringsSort(MCSortnode *p_items, uint4 nitems, Sort_type p_dir, Sort_type p_form, MCStringOptions p_options);
@@ -148,12 +182,14 @@ Exec_stat MCField::sort(MCExecContext &ctxt, uint4 parid, Chunk_term type,
 		for (i = 0 ; i < nitems ; i++)
 		{
 			MCParagraph *tpgptr = (MCParagraph *)items[i].data;
+			if (tpgptr == NULL)
+				continue;
 			tpgptr->remove(pgptr);
 			tpgptr->appendto(newparagraphs);
 
 		}
-		if (pgptr != NULL)
-			pgptr->appendto(newparagraphs);
+		while (pgptr != NULL)
+			pgptr->remove(pgptr)->appendto(newparagraphs);
 		getcarddata(fdata, parid, True)->setparagraphs(newparagraphs);
 		if (opened && (parid == 0 || parid == getcard()->getid()))
 		{

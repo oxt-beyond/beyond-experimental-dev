@@ -1822,7 +1822,7 @@ public:
     virtual void exec_ctxt(MCExecContext &ctxt);
     MCStack *findstack(MCExecContext &ctxt, MCStringRef p_value, Chunk_term etype, MCCard *&cptr);
 private:
-	bool finddestination(MCExecContext &ctxt, MCCard *&r_card, bool &r_is_home, bool &r_is_recent, real8 &r_count);
+	bool finddestination(MCExecContext &ctxt, MCCard *&r_card, bool &r_is_home, bool &r_is_recent, real8 &r_count, MCStringRef &r_window);
 };
 
 class MCHide : public MCStatement

@@ -830,19 +830,32 @@ Parse_stat MCIntersect::parse(MCScriptPoint &sp, Boolean the)
 void MCIntersect::eval_ctxt(MCExecContext &ctxt, MCExecValue &r_value)
 {
 	MCObjectPtr t_object_a, t_object_b;
+	std::vector<MCObjectHandle> t_there;
 
-	if (!o1->getobj(ctxt, t_object_a, True)	|| !o2->getobj(ctxt, t_object_b, True))
+	bool t_found = o1->getobj(ctxt, t_object_a, True);
+	if (t_found)
+	{
+		t_there . emplace_back(t_object_a . object);
+		t_found = o2->getobj(ctxt, t_object_b, True);
+	}
+	if (!t_found)
 	{
 		ctxt . LegacyThrow(EE_INTERSECT_NOOBJECT);
 		return;
 	}
+	t_there . emplace_back(t_object_b . object);
 	
     MCAutoStringRef t_threshold;
+    if (threshold != nil &&
+        !ctxt . EvalExprAsStringRef(threshold, EE_INTERSECT_BADTHRESHOLD, &t_threshold))
+        return;
+    
+	// OXT-Beyond: (what says the second object, or the threshold, can delete one)
+	if (!ctxt . EnsureObjectsAreThere(t_there, EE_INTERSECT_NOOBJECT))
+		return;
     
 	if (threshold != nil)
 	{
-        if (!ctxt . EvalExprAsStringRef(threshold, EE_INTERSECT_BADTHRESHOLD, &t_threshold))
-            return;
 		
 		MCInterfaceEvalIntersectWithThreshold(ctxt, t_object_a, t_object_b, *t_threshold, r_value . bool_value);
         r_value . type = kMCExecValueTypeBool;
@@ -1865,7 +1878,9 @@ void MCWithin::eval_ctxt(MCExecContext &ctxt, MCExecValue &r_value)
 	}
 
 	MCPoint t_point;
-    if (!ctxt . EvalExprAsPoint(point, EE_WITHIN_NAP, t_point))
+    MCObjectHandle t_there(t_object . object);
+    if (!ctxt . EvalExprAsPoint(point, EE_WITHIN_NAP, t_point) ||
+        !ctxt . EnsureObjectIsThere(t_there, EE_WITHIN_NOCONTROL))
         return;
 
     MCInterfaceEvalWithin(ctxt, t_object, t_point, t_result);
@@ -2526,13 +2541,15 @@ void MCMeasureText::eval_ctxt(MCExecContext &ctxt, MCExecValue &r_value)
         return;
 	}
     
+    MCObjectHandle t_there(t_object_ptr);
     MCAutoStringRef t_text;
     if (!ctxt . EvalExprAsStringRef(m_text, EE_CHUNK_BADTEXT, &t_text))
         return;
     
     MCAutoStringRef t_result;
     MCAutoStringRef t_mode;
-    if (!ctxt . EvalOptionalExprAsNullableStringRef(m_mode, EE_CHUNK_BADTEXT, &t_mode))
+    if (!ctxt . EvalOptionalExprAsNullableStringRef(m_mode, EE_CHUNK_BADTEXT, &t_mode) ||
+        !ctxt . EnsureObjectIsThere(t_there, EE_MEASURE_TEXT_NOOBJECT))
         return;
 
     MCTextEvalMeasureText(ctxt, t_object_ptr, *t_text, *t_mode, m_is_unicode, &t_result);

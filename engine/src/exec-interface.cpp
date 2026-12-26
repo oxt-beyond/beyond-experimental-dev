@@ -2638,12 +2638,16 @@ void MCInterfaceExecHideObjectWithEffect(MCExecContext& ctxt, MCObjectPtr p_targ
 		MCInterfaceExecHideObject(ctxt, p_target);
 	else
 	{
+        // OXT-Beyond: (a function that says which effect can delete the object)
+        MCObjectHandle t_there(p_target . object);
         p_effect->exec_ctxt(ctxt);
 		if (ctxt . GetExecStat() != ES_NORMAL)
 		{
 			ctxt . LegacyThrow(EE_HIDE_BADEFFECT);
 			return;
 		}
+		if (!ctxt . EnsureObjectIsThere(t_there, EE_HIDE_NOOBJ))
+			return;
 		// MW-2010-04-26: [[ Bug 8661 ]] Make sure we use the effective rect for
 		//   effectarea computation.
 		MCRectangle t_rect;
@@ -2748,12 +2752,15 @@ void MCInterfaceExecShowObjectWithEffect(MCExecContext& ctxt, MCObjectPtr p_targ
 	if (ctxt.HasError())
 		return;
 
+    MCObjectHandle t_there(p_target . object);
     p_effect->exec_ctxt(ctxt);
 	if (ctxt . GetExecStat() != ES_NORMAL)
 	{
 		ctxt . LegacyThrow(EE_SHOW_BADEFFECT);
 		return;
 	}
+	if (!ctxt . EnsureObjectIsThere(t_there, EE_SHOW_NOOBJ))
+		return;
 
 	// MW-2010-04-26: [[ Bug 8661 ]] Make sure we use the effective rect for
 	//   effectarea computation.

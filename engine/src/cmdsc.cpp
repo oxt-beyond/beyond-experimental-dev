@@ -113,7 +113,9 @@ void MCClone::exec_ctxt(MCExecContext& ctxt)
     }
     
     MCAutoStringRef t_new_name;    
-    if (!ctxt . EvalOptionalExprAsNullableStringRef(newname, EE_CLONE_BADNAME, &t_new_name))
+    MCObjectHandle t_there(optr);
+    if (!ctxt . EvalOptionalExprAsNullableStringRef(newname, EE_CLONE_BADNAME, &t_new_name) ||
+        !ctxt . EnsureObjectIsThere(t_there, EE_CLONE_NOTARGET))
         return;
 
 	MCInterfaceExecClone(ctxt, optr, *t_new_name, visible == False);
@@ -207,6 +209,7 @@ void MCClipboardCmd::exec_ctxt(MCExecContext& ctxt)
             MCChunk *chunkptr = targets;
             MCObjectPtr t_object;
             MCAutoArray<MCObjectPtr> t_objects;
+            std::vector<MCObjectHandle> t_there;
             
             while (chunkptr != NULL)
             {
@@ -222,6 +225,7 @@ void MCClipboardCmd::exec_ctxt(MCExecContext& ctxt)
                     return;
                 }
                 
+                t_there . emplace_back(t_object . object);
                 if (!t_objects . Push(t_object))
                 {
                     ctxt . LegacyThrow(EE_NO_MEMORY);
@@ -241,6 +245,10 @@ void MCClipboardCmd::exec_ctxt(MCExecContext& ctxt)
                     return;
                 }
             }
+            
+            // OXT-Beyond: (finding one, or the destination, can delete another)
+            if (!ctxt . EnsureObjectsAreThere(t_there, EE_CLIPBOARD_BADOBJ))
+                return;
             
             if (t_objects . Size() > 0)
             {
@@ -826,6 +834,7 @@ void MCDelete::exec_ctxt(MCExecContext& ctxt)
         if (targets -> istextchunk())
         {
             MCAutoArray<MCObjectChunkPtr> t_chunks;
+            std::vector<MCObjectHandle> t_there;
             bool t_return;
             t_return = false;
             for(MCChunk *t_chunk = targets; t_chunk != nil && !t_return; t_chunk = t_chunk -> next)
@@ -844,6 +853,7 @@ void MCDelete::exec_ctxt(MCExecContext& ctxt)
                     break;
                 }
                 
+                t_there . emplace_back(t_obj_chunk . object);
                 if (!t_chunks . Push(t_obj_chunk))
                 {
                     ctxt . LegacyThrow(EE_NO_MEMORY);
@@ -852,7 +862,8 @@ void MCDelete::exec_ctxt(MCExecContext& ctxt)
                 }
             }
             
-            if (!t_return)
+            // OXT-Beyond: (finding one can delete the object of another)
+            if (!t_return && ctxt . EnsureObjectsAreThere(t_there, EE_CHUNK_CANTFINDOBJECT))
                 MCInterfaceExecDeleteObjectChunks(ctxt, t_chunks . Ptr(), t_chunks . Size());
             
             for (uindex_t i = 0; i < t_chunks . Size(); ++i)
@@ -861,18 +872,23 @@ void MCDelete::exec_ctxt(MCExecContext& ctxt)
         else
         {
             MCAutoArray<MCObjectPtr> t_objects;
+            std::vector<MCObjectHandle> t_there;
             for(MCChunk *t_chunk = targets; t_chunk != nil; t_chunk = t_chunk -> next)
             {
                 MCObjectPtr t_object;
                 if (!t_chunk -> getobj(ctxt, t_object, True))
                     return;
                 
+                t_there . emplace_back(t_object . object);
                 if (!t_objects . Push(t_object))
                 {
                     ctxt . LegacyThrow(EE_NO_MEMORY);
                     break;
                 }
             }
+            
+            if (!ctxt . EnsureObjectsAreThere(t_there, EE_CHUNK_CANTFINDOBJECT))
+                return;
             
             MCInterfaceExecDeleteObjects(ctxt, t_objects . Ptr(), t_objects . Size());
         }
@@ -1406,6 +1422,7 @@ void MCMakeGroup::exec_ctxt(MCExecContext& ctxt)
     if (targets != NULL)
 	{
 		MCAutoArray<MCObjectPtr> t_objects;
+		std::vector<MCObjectHandle> t_there;
 		for(MCChunk *t_chunk = targets; t_chunk != nil; t_chunk = t_chunk -> next)
 		{
 			MCObjectPtr t_object;
@@ -1416,12 +1433,16 @@ void MCMakeGroup::exec_ctxt(MCExecContext& ctxt)
 				return;
             }
             
+			t_there . emplace_back(t_object . object);
 			if (!t_objects . Push(t_object))
 			{
                 ctxt . LegacyThrow(EE_NO_MEMORY);
 				break;
 			}
 		}
+		// OXT-Beyond: (finding one can delete another)
+		if (!ctxt . EnsureObjectsAreThere(t_there, EE_CHUNK_CANTFINDOBJECT))
+			return;
 		MCInterfaceExecGroupControls(ctxt, t_objects . Ptr(), t_objects . Size());
 	}
     else
@@ -1488,12 +1509,15 @@ void MCPlace::exec_ctxt(MCExecContext& ctxt)
 	}
     MCObject *optr;
 	
+	MCObjectHandle t_there(gptr);
     if (!card->getobj(ctxt, optr, parid, True))
     {
         ctxt . LegacyThrow(EE_PLACE_NOCARD);
         return;
     }
     
+	if (!ctxt . EnsureObjectIsThere(t_there, EE_PLACE_NOBACKGROUND))
+		return;
     
 	if (optr->gettype() != CT_CARD)
 	{
@@ -1647,11 +1671,14 @@ void MCRemove::exec_ctxt(MCExecContext& ctxt)
 			}
             
 			MCObject *cptr;
+			MCObjectHandle t_there(optr . object);
 			if (!card->getobj(ctxt, cptr, parid, True))
             {
                 ctxt . LegacyThrow(EE_REMOVE_NOOBJECT);
                 return;
             }
+			if (!ctxt . EnsureObjectIsThere(t_there, EE_REMOVE_NOOBJECT))
+				return;
             
 			if (cptr->gettype() != CT_CARD)
 			{
@@ -1911,7 +1938,9 @@ void MCRotate::exec_ctxt(MCExecContext& ctxt)
 	}
     
     integer_t t_angle;
-    if (!ctxt . EvalExprAsInt(angle, EE_ROTATE_BADANGLE, t_angle))
+    MCObjectHandle t_there(iptr);
+    if (!ctxt . EvalExprAsInt(angle, EE_ROTATE_BADANGLE, t_angle) ||
+        !ctxt . EnsureObjectIsThere(t_there, EE_ROTATE_NOTIMAGE))
         return;
     
 	if (iptr != NULL)
@@ -1966,7 +1995,9 @@ void MCCrop::exec_ctxt(MCExecContext& ctxt)
 			return;
 		}
 		iptr = (MCImage *)optr;
-        if (!ctxt . EvalExprAsRectangle(newrect, EE_CROP_CANTGETRECT, t_rect))
+        MCObjectHandle t_there(optr);
+        if (!ctxt . EvalExprAsRectangle(newrect, EE_CROP_CANTGETRECT, t_rect) ||
+            !ctxt . EnsureObjectIsThere(t_there, EE_CROP_NOTIMAGE))
             return;
     }
     else
@@ -2080,6 +2111,7 @@ void MCSelect::exec_ctxt(MCExecContext& ctxt)
 		MCChunk *chunkptr = targets;
 		MCObjectPtr t_object;
 		MCAutoArray<MCObjectPtr> t_objects;
+		std::vector<MCObjectHandle> t_there;
         
 		while (chunkptr != NULL)
 		{
@@ -2089,6 +2121,7 @@ void MCSelect::exec_ctxt(MCExecContext& ctxt)
                 return;
             }
 			
+			t_there . emplace_back(t_object . object);
 			if (!t_objects . Push(t_object))
 			{
                 ctxt .LegacyThrow(EE_NO_MEMORY);
@@ -2097,6 +2130,9 @@ void MCSelect::exec_ctxt(MCExecContext& ctxt)
             
 			chunkptr = chunkptr->next;
 		}
+		// OXT-Beyond: (finding one can delete another)
+		if (!ctxt . EnsureObjectsAreThere(t_there, EE_SELECT_BADTARGET))
+			return;
 		MCInterfaceExecSelectObjects(ctxt, t_objects . Ptr(), t_objects . Size());
 	}
 }
@@ -2243,11 +2279,13 @@ void MCRelayer::exec_ctxt(MCExecContext& ctxt)
         return;
 	}
 
+	MCObjectHandle t_there(t_source . object);
 	switch(form)
 	{
         case kMCRelayerFormRelativeToLayer:
             uint4 t_layer;
-            if (!ctxt . EvalExprAsUInt(layer, EE_RELAYER_BADLAYER, t_layer))
+            if (!ctxt . EvalExprAsUInt(layer, EE_RELAYER_BADLAYER, t_layer) ||
+                !ctxt . EnsureObjectIsThere(t_there, EE_RELAYER_NOSOURCE))
                 return;
             
             MCInterfaceExecRelayer(ctxt, relation, t_source, t_layer);
@@ -2260,6 +2298,8 @@ void MCRelayer::exec_ctxt(MCExecContext& ctxt)
                 ctxt . LegacyThrow(EE_RELAYER_NOTARGET);
                 return;
             }
+            if (!ctxt . EnsureObjectIsThere(t_there, EE_RELAYER_NOSOURCE))
+                return;
             MCInterfaceExecRelayerRelativeToControl(ctxt, relation, t_source, t_target);
         }
             break;

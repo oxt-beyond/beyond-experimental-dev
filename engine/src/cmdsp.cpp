@@ -416,9 +416,12 @@ void MCPrint::exec_ctxt(MCExecContext &ctxt)
 		}
 
 		MCPoint t_area_from, t_area_to;
+		MCObjectHandle t_there(t_stack);
 		if (from != nil &&
                 !evaluate_src_rect(ctxt, t_area_from, t_area_to))
             return;
+		if (!ctxt . EnsureObjectIsThere(t_there, EE_PRINT_NOTARGET))
+			return;
 
 		if (from == nil)
 			MCPrintingExecPrintAllCards(ctxt, t_stack, mode == PM_MARKED);
@@ -446,9 +449,12 @@ void MCPrint::exec_ctxt(MCExecContext &ctxt)
 			t_object = MCdefaultstackptr -> getcurcard();
 
 		MCPoint t_from, t_to;
+		MCObjectHandle t_there(t_object);
 		if (from != nil &&
                 !evaluate_src_rect(ctxt, t_from, t_to))
             return;
+		if (!ctxt . EnsureObjectIsThere(t_there, EE_PRINT_NOTARGET))
+			return;
 
 		if (t_object -> gettype() == CT_STACK)
 		{
@@ -467,7 +473,8 @@ void MCPrint::exec_ctxt(MCExecContext &ctxt)
 		else
 		{
             MCRectangle t_dst_area;
-            if (!ctxt . EvalExprAsRectangle(rect, EE_PRINT_CANTGETRECT, t_dst_area))
+            if (!ctxt . EvalExprAsRectangle(rect, EE_PRINT_CANTGETRECT, t_dst_area) ||
+                !ctxt . EnsureObjectIsThere(t_there, EE_PRINT_NOTARGET))
                 return;
 
 			if (from == nil)
