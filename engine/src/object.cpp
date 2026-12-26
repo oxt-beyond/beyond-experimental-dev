@@ -1036,7 +1036,9 @@ static ATTRIBUTE_NOINLINE void MCObjectReportHandler(MCObject *p_object, MCHandl
 	MCExecTypeRelease(t_value);
 }
 
-Exec_stat MCObject::exechandler(MCHandler *hptr, MCParameter *params)
+// OXT-Beyond: (not a part of handleself either: that one is on the stack while
+// a behavior's handler runs too)
+MC_NOT_DURING_CALLS Exec_stat MCObject::exechandler(MCHandler *hptr, MCParameter *params)
 {
 	Exec_stat stat;
 	if (MCHandlersAreTooDeep((char *)&stat))

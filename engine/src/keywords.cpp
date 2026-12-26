@@ -1548,6 +1548,8 @@ void MCComref::exec_ctxt(MCExecContext& ctxt)
 {
     /* Execute the command */
     
+    // OXT-Beyond: a part of this function, as one takes less of the stack than two
+    MC_PART_OF_CALLS
     command.exec(ctxt, line, pos, false);
     
     /* If an error occurred, then we are done */
@@ -1587,6 +1589,8 @@ void MCFuncref::eval_ctxt(MCExecContext& ctxt, MCExecValue& r_value)
 {
     /* Execute the function */
     
+    // OXT-Beyond: a part of this function (MCComref::exec_ctxt)
+    MC_PART_OF_CALLS
     function.exec(ctxt, line, pos, true);
     
     /* If an error occurred, then we are done */
