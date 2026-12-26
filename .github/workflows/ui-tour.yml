@@ -39,7 +39,10 @@
 # GitHub keeps it. In place of a release "tag" can also be the number of a
 # build's run, of main or of a pull request: then it is the package that the
 # run has kept (Build (Windows), (macOS) and (Linux), GTK 3 build (Linux),
-# Web IDE screenshots). It also runs on a pull request that changes the tour
+# Web IDE screenshots). With "ide", a branch or a commit of OXT-Beyond, the
+# release has the IDE of that: a change to the IDE's own scripts and stacks
+# can be seen on a Mac and on Windows with no build (tools/ci/lay_ide.py).
+# It also runs on a pull request that changes the tour
 # itself, where what the release gets wrong (perhaps what the pull request
 # fixes) shows as a warning instead of failing: the pull request's own
 # builds run the tour on their IDE.
@@ -79,6 +82,10 @@ on:
         type: choice
         options: ['100', '125', '150', '200']
         default: '100'
+      ide:
+        description: A branch, tag or commit of OpenXTalk-Beyond whose IDE is laid over the release's, to see a change to the IDE's own files with no build; empty for the release as it is
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -86,9 +93,9 @@ permissions:
   actions: read
 
 concurrency:
-  # (the tour and the added pictures, two machines or two scales are runs of
-  # their own)
-  group: ui-tour-${{ github.ref }}-${{ inputs.runner || 'all' }}-${{ inputs.pictures || 'tour' }}-${{ inputs.scale || '100' }}
+  # (the tour and the added pictures, two machines, two IDEs or two scales
+  # are runs of their own)
+  group: ui-tour-${{ github.ref }}-${{ inputs.runner || 'all' }}-${{ inputs.ide }}-${{ inputs.pictures || 'tour' }}-${{ inputs.scale || '100' }}
   cancel-in-progress: true
 
 jobs:
@@ -225,6 +232,27 @@ jobs:
           mkdir -p "$RUNNER_TEMP/oxt-test"
           ditto -x -k "$PACKAGE" "$RUNNER_TEMP/oxt-test"
           echo "LAYOUT=--install=$RUNNER_TEMP/oxt-test" >> "$GITHUB_ENV"
+
+      # (nothing of the other IDE is run here but in the release's own
+      # engine, as the release's would be: the tools are this checkout's)
+      - name: Check out the other IDE
+        if: ${{ inputs.ide != '' && matrix.runner != 'web' }}
+        uses: actions/checkout@v7
+        with:
+          repository: SethMorrowSoftware/OpenXTalk-Beyond
+          ref: ${{ inputs.ide }}
+          path: other-ide
+          persist-credentials: false
+
+      - name: Lay it over the release's
+        if: ${{ inputs.ide != '' && matrix.runner != 'web' }}
+        env:
+          IDE: ${{ inputs.ide }}
+        run: |
+          py=python3
+          [ "$RUNNER_OS" = Windows ] && py=python
+          "$py" tools/ci/lay_ide.py ${LAYOUT:---package=$PACKAGE} --platform "$PLATFORM" --ide other-ide --github-env "$GITHUB_ENV"
+          echo "RELEASE_TAG=$RELEASE_TAG with the IDE of $IDE" >> "$GITHUB_ENV"
 
       - name: IDE screenshots, light
         if: ${{ matrix.runner != 'web' && (inputs.pictures || 'tour') == 'tour' }}

@@ -550,7 +550,7 @@ class InCI(unittest.TestCase):
 
     def test_what_runs_for_it_and_what_does_not(self):
         def value(text, runner, pictures='all'):
-            return desktop.value(text, matrix_runner=runner, inputs_pictures=pictures, runner_os='Linux')
+            return desktop.value(text, matrix_runner=runner, inputs_pictures=pictures, inputs_ide='', runner_os='Linux')
         for runner, machine, platform in (('web', 'ubuntu-24.04', 'web'), ('ubuntu-24.04', 'ubuntu-24.04', 'linux-x86_64'),
                                           ('macos-26', 'macos-26', 'mac-universal')):
             self.assertEqual(value(self.job['runs-on'], runner), machine)
