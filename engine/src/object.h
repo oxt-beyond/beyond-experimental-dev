@@ -1645,6 +1645,11 @@ public:
 	// Sends the object a message, unless a deletion that this one is in has.
 	void message(MCNameRef p_message);
 
+	// Whether it is this deletion that takes the object from where it is. (A control
+	// that is selected, or has the focus, gets one more message while it is taken away.
+	// When its handler deletes the control, too, that comes too late.)
+	bool takes(void);
+
 	// The same question for what goes to others, like the messages to the groups
 	// of a card. Always true for an object that is not being deleted.
 	static bool sends(MCObject *p_object, MCNameRef p_message);
@@ -1660,6 +1665,7 @@ private:
 	MCObject *m_object;
 	MCNameRef m_sent[kMaxMessages];
 	uindex_t m_count;
+	bool m_takes;
 	MCObjectDeletion *m_outer;
 	static MCObjectDeletion *s_innermost;
 };

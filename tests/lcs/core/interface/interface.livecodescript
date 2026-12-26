@@ -639,6 +639,32 @@ on TestCopyToStack
 end TestCopyToStack
 
 
+-- A control goes to the card that the stack is at, and what comes after it to the
+-- stack. (A card that came after a control ended the engine)
+on TestCopyAControlAndOthersToStack
+   create invisible stack "TestTo"
+   create invisible stack "TestFrom"
+   set the defaultStack to "TestFrom"
+   copy the templateAudioClip to stack "TestFrom"
+   set the name of it to "test clip"
+   create button "test button"
+   create card "test card"
+   create field "test field"
+
+   copy button "test button" of card 1 and card "test card" and audioClip "test clip" \
+         and field "test field" to stack "TestTo"
+
+   TestAssert "button copied to the card", there is a button "test button" of card 1 of stack "TestTo"
+   TestAssert "field copied to the same card", there is a field "test field" of card 1 of stack "TestTo"
+   TestAssertIs "number of cards", the number of cards of stack "TestTo", 2
+   TestAssertIs "card copied to the stack", the short name of card 2 of stack "TestTo", "test card"
+   TestAssertIs "controls of the copied card", the number of controls of card 2 of stack "TestTo", 1
+   TestAssertIs "clip copied to the stack", the short name of audioClip 1 of stack "TestTo", "test clip"
+   delete stack "TestFrom"
+   delete stack "TestTo"
+end TestCopyAControlAndOthersToStack
+
+
 on TestCreateCard
    create card "test"
    

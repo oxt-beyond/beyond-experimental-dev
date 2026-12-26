@@ -1002,6 +1002,11 @@ void MCPasteboardProcessToClipboard(MCExecContext& ctxt, MCObjectPtr *p_targets,
 	{
 		if (p_cut)
 		{
+			// OXT-Beyond: the messages about one of them can take the others away
+			MCObjectKeeper t_keeper(nullptr);
+			for(uindex_t i = 0; i < p_object_count; ++i)
+				t_keeper . keep(p_targets[i] . object, MCObjectKeeper::kIsFreed);
+
 			for(uint4 i = 0; i < p_object_count; ++i)
 			{
                 if (p_targets[i] . object -> del(true))

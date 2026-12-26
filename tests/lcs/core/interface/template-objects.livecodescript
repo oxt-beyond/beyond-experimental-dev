@@ -411,3 +411,22 @@ on TestTheTemplateClips
    reset the templateAudioClip
    TestAssertIs "playLoudness after the reset", the playLoudness of the templateAudioClip, 100
 end TestTheTemplateClips
+
+-- A copy of the template goes into the stack. (The template itself went, and stayed the
+-- template: so it was deleted twice, and that ended the engine)
+on TestCutTheTemplateClips
+   local tType
+   create invisible stack "TemplateObjectsMore"
+   repeat for each item tType in "AudioClip,VideoClip"
+      __Mark tType, "before"
+      do "cut the template" & tType && "to stack" && quote & "TemplateObjectsMore" & quote
+      TestAssertIs tType && "in the stack", the uMark of it, "before"
+      set the uMark of it to "changed"
+      TestAssertIs tType && "of the engine", __MarkOf(tType), "before"
+      do "reset the template" & tType
+      TestAssertIs tType && "after the reset", the uMark of it, "changed"
+   end repeat
+   delete stack "TemplateObjectsMore"
+   do "copy the templateAudioClip to stack" && quote & "TemplateObjectsTest" & quote
+   TestAssertIs "the next copy has no mark", the uMark of it, empty
+end TestCutTheTemplateClips

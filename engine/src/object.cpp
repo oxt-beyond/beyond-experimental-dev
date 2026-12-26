@@ -6784,7 +6784,7 @@ void MCDeletedObjectsOnObjectResumeDeletion(MCObject *p_object, void *p_deletion
 MCObjectDeletion *MCObjectDeletion::s_innermost = nullptr;
 
 MCObjectDeletion::MCObjectDeletion(MCObject *p_object)
-	: m_object(p_object), m_count(0), m_outer(s_innermost)
+	: m_object(p_object), m_count(0), m_takes(false), m_outer(s_innermost)
 {
 	s_innermost = this;
 }
@@ -6826,6 +6826,19 @@ void MCObjectDeletion::message(MCNameRef p_message)
 {
 	if (sends(m_object, p_message))
 		m_object->message(p_message);
+}
+
+bool MCObjectDeletion::takes(void)
+{
+	if (m_object->isdeleted())
+		return false;
+
+	for (const MCObjectDeletion *t_outer = m_outer; t_outer != nullptr; t_outer = t_outer->m_outer)
+		if (t_outer->m_object == m_object && t_outer->m_takes)
+			return false;
+
+	m_takes = true;
+	return true;
 }
 
 void MCObjectKeeper::keep(MCObject *p_object, Deleted p_deleted)

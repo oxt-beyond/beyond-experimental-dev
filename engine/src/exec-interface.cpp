@@ -1926,6 +1926,18 @@ void MCInterfaceExecGroupSelection(MCExecContext& ctxt)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// OXT-Beyond: a handler of the message about a clip that is cut may have deleted it, or
+// the stack that it is to go to: then the clip goes, too.
+static bool MCInterfaceClipIsToMove(MCObject *p_clip, MCObject *p_destination)
+{
+	if (!p_clip -> isdeleted() && p_destination -> isdeleted())
+	{
+		p_clip -> removereferences();
+		p_clip -> scheduledelete();
+	}
+	return !p_clip -> isdeleted();
+}
+
 void MCInterfaceProcessToContainer(MCExecContext& ctxt, MCObjectPtr *p_objects, uindex_t p_object_count, MCObjectPtr p_dst, bool p_cut)
 {
 	// Check destination compatibility
@@ -1943,25 +1955,53 @@ void MCInterfaceProcessToContainer(MCExecContext& ctxt, MCObjectPtr *p_objects, 
 			return;
 		}
 	}
+
+	// OXT-Beyond: a handler of the messages about one of them may delete the others, or
+	// what they are on
+	MCObjectKeeper t_keeper(p_dst . object, MCObjectKeeper::kIsFreed);
+	for(uindex_t i = 0; i < p_object_count; ++i)
+		t_keeper . keep(p_objects[i] . object, MCObjectKeeper::kIsFreed);
+
+	// Where the controls among them go: the first finds which card a stack is at
+	MCObject *t_place = nil;
+
 	MCObject *t_new_object = NULL;
 	for(uindex_t i = 0; i < p_object_count; ++i)
 	{
 		MCObject *t_object;
 		t_object = p_objects[i] . object;
+		if (t_object -> isdeleted())
+		{
+			ctxt . LegacyThrow(EE_CLIPBOARD_BADOBJ);
+			return;
+		}
+		if (p_dst . object -> isdeleted())
+		{
+			ctxt . LegacyThrow(EE_CLIPBOARD_BADDEST);
+			return;
+		}
 		if (!t_object -> getstack() -> iskeyed())
 		{
 			ctxt . SetTheResultToStaticCString("can't cut object (stack is password protected)");
 			continue;
 		}
+
+		// OXT-Beyond: a copy of a template clip goes. (It went itself, and stayed the
+		// template: so it was deleted twice when the engine ended)
+		bool t_moves;
+		t_moves = p_cut && t_object -> getparent() != nil;
+
 		switch(t_object -> gettype())
 		{
 		case CT_AUDIO_CLIP:
 		{
 			MCAudioClip *t_aclip;
-			if (p_cut)
+			if (t_moves)
 			{
 				t_aclip = static_cast<MCAudioClip *>(t_object);
 				t_object -> getstack() -> removeaclip(t_aclip);
+				if (!MCInterfaceClipIsToMove(t_aclip, p_dst . object))
+					break;
 			}
 			else
 				t_aclip = new (nothrow) MCAudioClip(*static_cast<MCAudioClip *>(t_object));
@@ -1974,10 +2014,12 @@ void MCInterfaceProcessToContainer(MCExecContext& ctxt, MCObjectPtr *p_objects, 
 		case CT_VIDEO_CLIP:
 		{
 			MCVideoClip *t_aclip;
-			if (p_cut)
+			if (t_moves)
 			{
 				t_aclip = static_cast<MCVideoClip *>(t_object);
 				t_object -> getstack() -> removevclip(t_aclip);
+				if (!MCInterfaceClipIsToMove(t_aclip, p_dst . object))
+					break;
 			}
 			else
 				t_aclip = new (nothrow) MCVideoClip(*static_cast<MCVideoClip *>(t_object));
@@ -2018,11 +2060,18 @@ void MCInterfaceProcessToContainer(MCExecContext& ctxt, MCObjectPtr *p_objects, 
 		case CT_FIELD:
         case CT_WIDGET:
 		{
-			if (p_dst . object -> gettype() == CT_STACK)
-				p_dst . object = static_cast<MCStack *>(p_dst . object) -> getcurcard();
+			// OXT-Beyond: (this was the destination of the others, too: a card that came
+			// after a control ended the engine)
+			if (t_place == nil)
+			{
+				t_place = p_dst . object;
+				if (t_place -> gettype() == CT_STACK)
+					t_place = static_cast<MCStack *>(t_place) -> getcurcard();
+				t_keeper . keep(t_place, MCObjectKeeper::kIsFreed);
+			}
 
 			// The templateStack can be without a card
-			if (p_dst . object == nil)
+			if (t_place == nil || t_place -> isdeleted())
 			{
 				ctxt . LegacyThrow(EE_CLIPBOARD_BADDEST);
 				return;
@@ -2031,40 +2080,47 @@ void MCInterfaceProcessToContainer(MCExecContext& ctxt, MCObjectPtr *p_objects, 
 			if (!p_cut)
 			{
 				// A group cannot hold itself
-				for (MCObject *t_holder = p_dst . object; t_holder != nil; t_holder = t_holder -> getparent())
+				for (MCObject *t_holder = t_place; t_holder != nil; t_holder = t_holder -> getparent())
 					if (t_holder == t_object)
 					{
 						ctxt . LegacyThrow(EE_CLIPBOARD_BADDEST);
 						return;
 					}
 
-				MCObject *t_old_parent;
-				t_old_parent = t_object -> getparent();
-				t_object -> setparent(p_dst . object);
-
 				MCControl *t_control;
 				t_control = static_cast<MCControl *>(t_object);
+
+				// (A template object is on none; then this is the default stack)
+				MCStackHandle t_old_stack;
+				t_old_stack = t_object -> getstack();
+				bool t_changes_stack;
+				t_changes_stack = t_object -> getparent() == NULL || t_old_stack != t_place -> getstack();
 
 				// MW-2011-08-18: [[ Redraw ]] Move to use redraw lock/unlock.
 				MCRedrawLockScreen();
 				
-				t_new_object = t_control -> clone(True, OP_NONE, false);
-
-                // SN-2014-12-08: [[ Bug 12726 ]] Avoid to dereference a nil pointer (and fall back
-                //  to the default stack pointer if needed).
+				// OXT-Beyond: the control itself stays where it is. (While the messages
+				// about the copy were sent, it was on the destination, too: a handler
+				// that deleted it got an error, or damaged its card)
 				MCControl *t_new_control;
-				t_new_control = static_cast<MCControl *>(t_new_object);
-				if (t_old_parent == NULL)
-                    t_new_control -> resetfontindex(MCdefaultstackptr);
-                else if (p_dst . object -> getstack() != t_old_parent -> getstack())
-					t_new_control -> resetfontindex(t_old_parent -> getstack());
+				t_new_control = t_control -> clone(False, OP_NONE, false);
+				t_new_object = t_new_control;
+				t_new_control -> setparent(t_place);
+				if (t_new_control -> gettype() == CT_GROUP)
+					static_cast<MCGroup *>(t_new_control) -> attachnew(OP_NONE, false);
+				else
+					t_new_control -> attach(OP_NONE, false);
 
-				// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.
-				t_new_control -> layer_redrawall();
+				if (!t_new_control -> isdeleted())
+				{
+					if (t_changes_stack)
+						t_new_control -> resetfontindex(t_old_stack . IsValid() ? t_old_stack . Get() : MCdefaultstackptr . Get());
+
+					// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.
+					t_new_control -> layer_redrawall();
+				}
 
 				MCRedrawUnlockScreen();
-
-				t_object -> setparent(t_old_parent);
 			}
 		}
 		break;
@@ -2110,6 +2166,11 @@ void MCInterfaceExecDelete(MCExecContext& ctxt)
 
 void MCInterfaceExecDeleteObjects(MCExecContext& ctxt, MCObjectPtr *p_objects, uindex_t p_object_count)
 {
+	// OXT-Beyond: the messages about one of them can take the others away
+	MCObjectKeeper t_keeper(nullptr);
+	for(uindex_t i = 0; i < p_object_count; i++)
+		t_keeper . keep(p_objects[i] . object, MCObjectKeeper::kIsFreed);
+
 	for(uindex_t i = 0; i < p_object_count; i++)
 	{
 		bool t_was_there;
@@ -2379,8 +2440,15 @@ static void MCInterfaceExecSelectObject(MCExecContext& ctxt, MCObjectPtr p_objec
 
 void MCInterfaceExecSelectObjects(MCExecContext& ctxt, MCObjectPtr *p_objects, uindex_t p_object_count)
 {
+	// OXT-Beyond: a handler of selectedObjectChanged can delete those that come
+	// after the one that it is about. A deleted object is not open.
+	std::vector<MCObjectHandle> t_there;
 	for(uindex_t i = 0; i < p_object_count; i++)
-		MCInterfaceExecSelectObject(ctxt, p_objects[i], i == 0);
+		t_there . emplace_back(p_objects[i] . object);
+
+	for(uindex_t i = 0; i < p_object_count; i++)
+		if (ctxt . EnsureObjectIsThere(t_there[i], EE_CHUNK_NOTOPEN))
+			MCInterfaceExecSelectObject(ctxt, p_objects[i], i == 0);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -3047,14 +3115,22 @@ void MCInterfaceExecCreateStack(MCExecContext& ctxt, MCObject *p_object, MCStrin
 	if (p_force_invisible)
 		MCTemplatesGetStack()->setflag(!p_force_invisible, F_VISIBLE);
 
+	// A handler of newStack, or of what comes when it opens, may delete the group
+	MCObjectKeeper t_keeper(p_object, MCObjectKeeper::kIsFreed);
+
 	MCStack *t_stack = MCTemplatesGetStack()->clone();
 	if (!t_stack->isdeleted())
 		MCdefaultstackptr = t_stack;
 	t_stack->open();
 
-	// (A handler of newStack, or of what comes when it opens, may delete it)
+	bool t_has_what_it_needs;
+	t_has_what_it_needs = true;
+
+	// (The stack may be deleted by then, too)
 	if (t_stack->isdeleted())
 		p_new_name = nil;
+	else if (p_with_group && p_object->isdeleted())
+		t_has_what_it_needs = false;
 	else if (p_with_group)
 	{
 		MCGroup *t_group = (MCGroup *)p_object;
@@ -3067,13 +3143,15 @@ void MCInterfaceExecCreateStack(MCExecContext& ctxt, MCObject *p_object, MCStrin
 	else if (p_object != nil)
 	{
 		t_stack->setvariantprop(ctxt, 0, P_MAIN_STACK, False, *t_object_name);
-		if (ctxt . HasError())
-		{
-			MCTemplatesGetStack()->setflag(wasvisible, F_VISIBLE);
-			delete t_stack;
-			ctxt . LegacyThrow(EE_CREATE_BADBGORCARD);
-			return;
-		}
+		t_has_what_it_needs = !ctxt . HasError();
+	}
+
+	if (!t_has_what_it_needs)
+	{
+		MCTemplatesGetStack()->setflag(wasvisible, F_VISIBLE);
+		delete t_stack;
+		ctxt . LegacyThrow(EE_CREATE_BADBGORCARD);
+		return;
 	}
 
 	MCTemplatesGetStack()->setflag(wasvisible, F_VISIBLE);

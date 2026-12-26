@@ -553,8 +553,6 @@ MCControl *MCWidget::clone(Boolean p_attach, Object_pos p_position, bool invisib
 {
 	MCWidget *t_new_widget;
 	t_new_widget = new (nothrow) MCWidget(*this);
-	if (p_attach)
-		t_new_widget -> attach(p_position, invisible);
     
     MCAutoValueRef t_rep;
     // AL-2015-09-08: [[ Bug 15897 ]] Ensure m_widget is not nil before fetching save state
@@ -564,6 +562,11 @@ MCControl *MCWidget::clone(Boolean p_attach, Object_pos p_position, bool invisib
         t_rep = kMCNull;
     
     t_new_widget -> bind(m_kind, *t_rep);
+
+	// OXT-Beyond: it has its kind and its state when its message comes, as one that is
+	// created has. (A handler of newWidget that asked for any of it crashed)
+	if (p_attach)
+		t_new_widget -> attach(p_position, invisible);
     
 	return t_new_widget;
 }

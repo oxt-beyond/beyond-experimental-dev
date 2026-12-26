@@ -2485,15 +2485,24 @@ bool MCDispatch::dopaste(MCObject*& r_objptr, bool p_explicit)
 			{
 				MCObject *t_object;
 				t_object = t_objects -> remove(t_objects);
-				t_object -> paste();
+
+				// OXT-Beyond: a handler of the messages about it may delete it, or
+				// its card. Then it goes as all that is deleted does.
+				bool t_is_deleted;
+				{
+					MCObjectKeeper t_keeper(t_object);
+					t_object -> paste();
+					t_is_deleted = t_object -> isdeleted();
+				}
 
 				// OK-2009-04-02: [[Bug 7881]] - Parentscripts broken by cut and pasting object
-				t_object -> resolveparentscript();
+				if (!t_is_deleted)
+					t_object -> resolveparentscript();
 
-				if (t_object -> getparent() == NULL)
-					delete t_object;
-				else
+				if (t_object -> getparent() != NULL)
 					r_objptr = t_object;
+				else if (!t_is_deleted)
+					delete t_object;
 			}
 
 			MCselected -> unlockclear();

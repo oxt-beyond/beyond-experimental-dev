@@ -374,6 +374,228 @@ on TestDeleteANewStack
    TestAssert "opened", there is not a stack "other"
 end TestDeleteANewStack
 
+-- What is copied has these messages, too. A handler may delete the copy, what it is a
+-- copy of, or the card that one of them is on. (While they were sent, the engine
+-- had put the original onto the card of the copy: nothing could delete it then)
+on TestDeleteWhatIsCopied
+   constant kCopy = "copy button 'b' of card 'one' of stack 'test' to"
+   _Check "newButton: the copy", "stack 'test'", \
+         "on newButton|delete the target|WAIT|end newButton", \
+         kCopy && "card 'two' of stack 'test'", \
+         "one+own+shared two+shared three+shared four at one"
+   TestAssert "the copy is gone", there is not a button "b" of card "two" of stack "test"
+   TestAssert "the original is still there", there is a button "b" of card "one" of stack "test"
+
+   _Check "newButton: the original", "stack 'test'", \
+         "on newButton|delete button 'b' of card 'one'|WAIT|end newButton", \
+         kCopy && "card 'two' of stack 'test'", \
+         "one+own+shared two+shared three+shared four at one"
+   TestAssert "the original is gone", there is not a button "b" of card "one" of stack "test"
+   TestAssert "the copy is there", there is a button "b" of card "two" of stack "test"
+
+   _Check "newButton: the original, when the copy goes into a group", "stack 'test'", \
+         "on newButton|delete last button of card 'one'|WAIT|end newButton", \
+         kCopy && "group 'own' of card 'one' of stack 'test'", \
+         "one+own+shared two+shared three+shared four at one"
+   TestAssertIs "one of the two is gone", the number of buttons of card "one" of stack "test", 3
+   TestAssertIs "the copy is there", the short name of the owner of button "b" of card "one" of stack "test", "own"
+
+   _Check "newButton: the card of the original", "stack 'test'", \
+         "on newButton|delete card 'one'|WAIT|end newButton", \
+         kCopy && "card 'two' of stack 'test'", \
+         "two+shared three+shared four at two"
+   TestAssert "the copy is on the other", there is a button "b" of card "two" of stack "test"
+
+   _Check "newButton: the card of the copy", "stack 'test'", \
+         "on newButton|delete card 'two'|WAIT|end newButton", \
+         kCopy && "card 'two' of stack 'test'", \
+         "one+own+shared three+shared four at one"
+
+   -- (newBackground goes to the group, and then to the card that is open)
+   _Check "newGroup, newBackground: the copy, and the card", "stack 'test'", \
+         "on newGroup|delete the target|WAIT|end newGroup|on newBackground|delete the target|WAIT|end newBackground", \
+         "copy group 'own' of card 'one' of stack 'test' to card 'two' of stack 'test'", \
+         "two+shared three+shared four at two"
+   _Check "newGroup, newBackground: a shared group", "stack 'test'", \
+         "on newGroup|delete the target|WAIT|end newGroup|on newBackground|delete the target|WAIT|end newBackground", \
+         "copy group 'shared' of card 'one' of stack 'test' to card 'four' of stack 'test'", \
+         "two+shared three+shared four at two"
+end TestDeleteWhatIsCopied
+
+on TestWhereTheOriginalOfACopyIs
+   _Check "newButton", "stack 'test'", \
+         "on newButton|set the name of the target to the short name of the owner of button 'b' of card 'one' && 'and' && the short name of the owner of the target|end newButton", \
+         "copy button 'b' of card 'one' of stack 'test' to card 'two' of stack 'test'", \
+         "one+own+shared two+shared three+shared four at one"
+   TestAssert "the original is on its own card, and the copy on the other", \
+         there is a button "one and two" of card "two" of stack "test"
+end TestWhereTheOriginalOfACopyIs
+
+-- When one is gone before its turn, or what they were to go to, the others are not copied
+on TestDeleteMoreOfWhatIsCopied
+   local tCopy
+   put "create button 'c' in card 'one'|put 'none' into tError|try|" & \
+         "copy button 'b' of card 'one' and button 'c' of card 'one' to card 'two'|" & \
+         "catch tError|end try|if tError is 'none' then throw 'no error'" into tCopy
+   _Check "newButton: the one that is next", "stack 'test'", \
+         "on newButton|if there is a button 'b' of card 'two' then delete button 'c' of card 'one'|WAIT|end newButton", \
+         tCopy, "one+own+shared two+shared three+shared four at one"
+   TestAssert "the first was copied", there is a button "b" of card "two" of stack "test"
+   TestAssert "the second was not", there is not a button "c" of card "two" of stack "test"
+   _Check "newButton: the card", "stack 'test'", \
+         "on newButton|if there is a button 'b' of card 'two' then delete card 'two'|WAIT|end newButton", \
+         tCopy, "one+own+shared three+shared four at one"
+   TestAssertIs "none went to another card", the number of buttons of card "one" of stack "test", 4
+end TestDeleteMoreOfWhatIsCopied
+
+on TestDeleteWhatIsCloned
+   _Check "newGroup: the card", "stack 'test'", \
+         "on newGroup|delete the owner of the target|WAIT|end newGroup", \
+         "clone group 'own' of card 'one' of stack 'test'", \
+         "two+shared three+shared four at two"
+   _Check "newGroup, newBackground: the clone, and the card", "stack 'test'", \
+         "on newGroup|delete the target|WAIT|end newGroup|on newBackground|delete the target|WAIT|end newBackground", \
+         "clone group 'own' of card 'one' of stack 'test'", \
+         "two+shared three+shared four at two"
+   _Check "newGroup, newBackground: a new one, and the card", "stack 'test'", \
+         "on newGroup|delete the target|WAIT|end newGroup|on newBackground|delete the target|WAIT|end newBackground", \
+         "create group", \
+         "two+shared three+shared four at two"
+end TestDeleteWhatIsCloned
+
+-- (The clone had neither its kind nor its state when its message came. To ask it for them
+-- was the end of the engine)
+on TestDeleteAClonedWidget
+   constant kWidget = "lock messages|create widget 'w' as 'com.livecode.widget.clock' in card 'one'|set the timeZone of widget 'w' to 7200|unlock messages|"
+   TestSkipIfNot "lcb"
+   TestLoadExtension "com.livecode.library.widgetutils"
+   TestLoadExtension "com.livecode.widget.clock"
+   _Check "newWidget: the clone", "stack 'test'", \
+         "on newWidget|delete the target|WAIT|end newWidget", \
+         kWidget & "clone widget 'w' of card 'one'", \
+         "one+own+shared two+shared three+shared four at one"
+   TestAssertIs "one is left", the number of widgets of card "one" of stack "test", 1
+   _Check "newWidget: the card", "stack 'test'", \
+         "on newWidget|delete the owner of the target|WAIT|end newWidget", \
+         kWidget & "clone widget 'w' of card 'one'", \
+         "two+shared three+shared four at two"
+   _Check "newWidget: the original", "stack 'test'", \
+         "on newWidget|delete widget 'w' of card 'one'|WAIT|end newWidget", \
+         kWidget & "copy widget 'w' of card 'one' to card 'two'", \
+         "one+own+shared two+shared three+shared four at one"
+   TestAssert "the original is gone", there is not a widget "w" of card "one" of stack "test"
+   TestAssertIs "the state of the copy", the timeZone of widget "w" of card "two" of stack "test", 7200
+
+   repeat for each item tAction in "clone widget 'w' of card 'one',copy widget 'w' of card 'one' to card 'two'"
+      _Check "newWidget:" && word 1 of tAction, "stack 'test'", \
+            "on newWidget|set the name of the target to the kind of the target && the timeZone of the target|end newWidget", \
+            kWidget & tAction, \
+            "one+own+shared two+shared three+shared four at one"
+      TestAssert "what is known of it in the handler", \
+            there is a widget "com.livecode.widget.clock 7200" of card char 2 to -2 of last word of tAction of stack "test"
+   end repeat
+end TestDeleteAClonedWidget
+
+on TestDeleteWhatIsPasted
+   _MakeStack
+   copy button "b" of card "one" of stack "test"
+   if the clipboardData["objects"] is empty then
+      throw "SKIP test needs a clipboard"
+   end if
+   _Check "newButton: the button", "stack 'test'", \
+         "on newButton|delete the target|WAIT|end newButton", \
+         "paste", \
+         "one+own+shared two+shared three+shared four at one"
+   _Check "newButton: the card", "stack 'test'", \
+         "on newButton|delete the owner of the target|WAIT|end newButton", \
+         "paste", \
+         "two+shared three+shared four at two"
+end TestDeleteWhatIsPasted
+
+-- (The group goes into the new stack after the messages about that)
+on TestDeleteTheGroupOfANewStack
+   local tWhat, tCreate
+   put "put 'none' into tError|try|" & \
+         "create invisible stack 'other' with group 'own' of card 'one' of stack 'test'|" & \
+         "catch tError|end try|if tError is 'none' then throw 'no error'|" & \
+         "if there is a stack 'other' then throw 'there is a stack'" into tCreate
+   _Check "newStack: the group", "back", \
+         "on newStack|if there is a group 'own' of stack 'test' then delete group 'own' of stack 'test'|WAIT|end newStack", \
+         tCreate, "one+shared two+shared three+shared four at one"
+   _Check "newStack: its card", "back", \
+         "on newStack|if there is a card 'one' of stack 'test' then delete card 'one' of stack 'test'|WAIT|end newStack", \
+         tCreate, "two+shared three+shared four at two"
+   _Check "newStack: its stack", "back", \
+         "on newStack|if there is a stack 'test' then delete stack 'test'|WAIT|end newStack", \
+         tCreate, "no stack"
+end TestDeleteTheGroupOfANewStack
+
+-- With two objects in one command, the first can take the other along
+constant kNext = "if there is a button 'c' of card 'one' then delete button 'c' of card 'one'"
+constant kCard = "if there is a card 'one' of stack 'test' then delete card 'one' of stack 'test'"
+
+on TestDeleteTwoThings
+   local tFirst, tDelete, tLeft
+   repeat for each item tFirst in "button 'b',group 'own'"
+      put "create button 'c' in card 'one'|put 'none' into tError|try|" & \
+            "delete" && tFirst && "of card 'one' and button 'c' of card 'one'|" & \
+            "catch tError|end try|if tError is 'none' then throw 'no error'" into tDelete
+      put "two+shared three+shared four at" into tLeft
+      if tFirst begins with "button" then
+         put "one+own+shared" && tLeft into tLeft
+      else
+         put "one+shared" && tLeft into tLeft
+      end if
+      _Check "delete" && tFirst & ": and the next", "stack 'test'", \
+            "on deleteButton|" & kNext & "|WAIT|end deleteButton|on deleteGroup|" & kNext & "|WAIT|end deleteGroup", \
+            tDelete, tLeft && "one"
+      TestAssert "delete" && tFirst & ": the next is gone", there is not a button "c" of card "one" of stack "test"
+      _Check "delete" && tFirst & ": and the card", "back", \
+            "on deleteButton|" & kCard & "|WAIT|end deleteButton|on deleteGroup|" & kCard & "|WAIT|end deleteGroup", \
+            tDelete, "two+shared three+shared four at two"
+   end repeat
+   -- (With no handler, too)
+   _Check "delete a card, and what is on it", "stack 'test'", "", \
+         "try|delete card 'one' and button 'b' of card 'one'|catch tError|end try", \
+         "two+shared three+shared four at two"
+   _Check "delete a button twice", "stack 'test'", "", \
+         "try|delete button 'b' of card 'one' and button 'b' of card 'one'|catch tError|end try", \
+         "one+own+shared two+shared three+shared four at one"
+end TestDeleteTwoThings
+
+on TestCutTwoThings
+   local tCut
+   _MakeStack
+   copy button "b" of card "one" of stack "test"
+   if the clipboardData["objects"] is empty then
+      throw "SKIP test needs a clipboard"
+   end if
+   put "create button 'c' in card 'one'|try|" & \
+         "cut button 'b' of card 'one' and button 'c' of card 'one'|catch tError|end try" into tCut
+   _Check "cut: and the next", "stack 'test'", \
+         "on deleteButton|" & kNext & "|WAIT|end deleteButton", \
+         tCut, "one+own+shared two+shared three+shared four at one"
+   TestAssert "cut: the first is gone", there is not a button "b" of card "one" of stack "test"
+   TestAssert "cut: the next is gone", there is not a button "c" of card "one" of stack "test"
+   _Check "cut: and the card", "back", \
+         "on deleteButton|" & kCard & "|WAIT|end deleteButton", \
+         tCut, "two+shared three+shared four at two"
+end TestCutTwoThings
+
+-- What is selected is told that it is not any more while it is taken from its card, or
+-- from its group. It can't be deleted once more then
+on TestDeleteWhatWasSelected
+   local tWhere
+   repeat for each item tWhere in "card 'one',group 'own' of card 'one'"
+      _Check "selected, on" && tWhere, "stack 'test'", \
+            "on selectedObjectChanged|try|delete the target|catch tError|end try|WAIT|end selectedObjectChanged", \
+            "lock messages|create button 's' in" && tWhere & "|choose pointer tool|select button 's' of card 'one'|" & \
+            "unlock messages|delete button 's' of card 'one'|choose browse tool", \
+            "one+own+shared two+shared three+shared four at one"
+      TestAssert "it is gone from" && tWhere, there is not a button "s" of card "one" of stack "test"
+   end repeat
+end TestDeleteWhatWasSelected
+
 -- The script of the stack itself can't delete it, but another one can
 on TestDeleteTheStackWhenItCloses
    local tMessage, tAction
@@ -384,6 +606,11 @@ on TestDeleteTheStackWhenItCloses
                tAction && "stack 'test'", "no stack"
       end repeat
    end repeat
+   -- (Its card loses the focus in between)
+   _Check "closeStack and focusOut", "back", \
+         "on closeStack|if there is a stack 'test' then delete stack 'test'|WAIT|end closeStack|" & \
+         "on focusOut|if there is a stack 'test' then delete stack 'test'|WAIT|end focusOut", \
+         "create button 'f' in card 'one'|focus on button 'f' of card 'one'|delete stack 'test'", "no stack"
 end TestDeleteTheStackWhenItCloses
 
 on TestDeleteTheStackWhenItOpens
@@ -533,6 +760,30 @@ on TestDeleteWhenTheSelectionChanges
             "lock messages|" & kSelect & "unlock messages|delete|undo|choose browse tool", tExpected
    end repeat
 end TestDeleteWhenTheSelectionChanges
+
+-- The next object that a select names is deleted when the first is selected. (It is
+-- not open then, which is an error, and the one after it is selected)
+on TestDeleteTheNextToSelect
+   local tName, tError, tObject, tSelected
+   _MakeStack
+   repeat for each item tName in "c,d"
+      create button tName in card "one" of stack "test"
+   end repeat
+   set the script of button "b" of card "one" of stack "test" to _Script( \
+         "on selectedObjectChanged|delete button 'c' of card 'one' of stack 'test'|" & \
+         "get the milliseconds|end selectedObjectChanged")
+   choose pointer tool
+   try
+      select button "b" of card "one" of stack "test" and button "c" of card "one" of stack "test" and button "d" of card "one" of stack "test"
+   catch tError
+   end try
+   repeat for each line tObject in the selectedObjects
+      put the short name of tObject & comma after tSelected
+   end repeat
+   choose browse tool
+   TestAssert "select an object that is deleted", TestErrorMatches(tError, "EE_CHUNK_NOTOPEN")
+   TestAssertIs "the others are selected", tSelected, "b,d,"
+end TestDeleteTheNextToSelect
 
 -- What is selected on a card that closes is deselected one after the other, from
 -- the lowest layer up. Each has its message then, and a handler sees that the ones

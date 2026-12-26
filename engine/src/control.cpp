@@ -477,7 +477,7 @@ Boolean MCControl::del(bool p_check_flag)
 		break;
 	}
 
-	if (isdeleted())
+	if (!t_deletion.takes())
 		return False;
 
 	// A shared group is on more cards than its parent, and that need not be the

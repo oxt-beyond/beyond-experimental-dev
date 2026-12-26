@@ -218,8 +218,8 @@ CLIPBOARD = (
     # copy and paste objects and cards
     r'^lcs: core/engine/clipboard-objects: ',
     r'^lcs: core/chunks/cut: TestCutVar$',
-    # cuts and copies a button
-    r'^lcs: core/execution/deletion-in-messages: TestCutTheSelection$',
+    # cut, copy and paste a button
+    r'^lcs: core/execution/deletion-in-messages: Test(CutTheSelection|CutTwoThings|DeleteWhatIsPasted)$',
     r'^lcs: core/network/socket-of-deleted-object: TestCut$',
     r'^exec: pasteboard/',
 )

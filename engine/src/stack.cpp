@@ -1323,9 +1323,14 @@ Boolean MCStack::dodel()
     if (isdeleted())
         return False;
     
-    // When the handler returns to close(), it can't do this any more
+    // When the handler returns to close(), it can't do this any more. (One of the
+    // messages about the focus that this sends may do the same once more)
     if (t_is_closing && opened)
+    {
         finishclosing();
+        if (isdeleted())
+            return False;
+    }
     
     // Nor can the card that setcard() is just leaving close itself, when this
     // happens in the last messages about its focus
