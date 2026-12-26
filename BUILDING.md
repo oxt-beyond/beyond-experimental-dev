@@ -2947,7 +2947,10 @@ products that compile it (as gyp works them out), what it includes, and
 which files use each variable of `globals.h`. The job's summary shows it.
 `test_engine_map.py` fails when a pull request makes the engine harder to
 take apart: a new variable in `globals.h`, a file all platforms share that
-includes one platform's own header, a header that includes itself through
+includes one platform's own header, a file of the script language that
+includes another part of the engine
+([`docs/development/script-pipeline.md`](docs/development/script-pipeline.md)),
+a header that includes itself through
 others, a source no build compiles, or a listed file that is not there.
 What there was of each in December 2026 is in `engine-map-baseline.json`.
 Locally it takes about eight seconds, on Linux or a Mac (gyp runs Unix

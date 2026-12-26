@@ -25,7 +25,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #ifndef	ERROR_H
 #define	ERROR_H
 
-#include "object.h"
+#include "objecthandle.h"
 
 class MCScriptPoint;
 

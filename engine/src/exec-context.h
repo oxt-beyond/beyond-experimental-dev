@@ -27,7 +27,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 // delimiters and formats that the script has set, and how the last statement
 // ended. Every function of the script language gets one.
 
-#include "object.h"
+#include "objecthandle.h"
+#include "parsedef.h"
 #include "exec-types.h"
 #include "exec-value.h"
 

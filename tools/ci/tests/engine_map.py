@@ -37,6 +37,8 @@ check     fails on what makes the engine harder to take apart, if it is not
             platform        a file every platform shares that includes one
                             platform's own header
             cycles          a header that includes itself through others
+            language        a file of the script language that includes one of
+                            the rest of the engine
             globals         a variable declared in globals.h
           Something in the baseline that is gone is good news: it is named,
           and does not fail.
@@ -102,6 +104,20 @@ SYSTEM_HEADERS = (
     ('android', re.compile(r'^(android/|jni\.h$)')),
     ('web', re.compile(r'^emscripten(/|\.h$)')),
 )
+
+# The script language: what makes a result of the text of a script
+# (docs/development/script-pipeline.md). exec.h only includes the headers of
+# all commands and functions, so it is not one of them
+LANGUAGE = re.compile(
+    r'^(scriptpt|hndlrlst|handler|statemnt|keywords|express|operator|literal'
+    r'|variable|param|mcerror|uncaughterror|callstack|engine-settings'
+    r'|executionerrors|parseerrors'
+    r'|exec-(value|types|context|traits|keywords|logic|math'
+    r'|strings|strings-chunk|array|filters|datetime))\.(cpp|h)$|^exec\.cpp$')
+# and what every part of the engine may include
+SHARED = re.compile(r'^(prefix|globdefs|filedefs|objdefs|parsedef|typedefs'
+                    r'|sysdefs|util|mcutility|osspec|mcio|diagnostics'
+                    r'|securemode|objecthandle)\.h$')
 
 INCLUDE = re.compile(r'^[ \t]*#[ \t]*(?:include|import)[ \t]*[<"]([^>"]+)[>"]',
                      re.M)
@@ -348,6 +364,12 @@ def make(root=REPO, built=None):
             if owner:
                 platform.append('%s: %s' % (name, os.path.basename(include)
                                 if include in files else include))
+    language = ['%s: %s' % (name, os.path.basename(include))
+                for name, entry in files.items()
+                if LANGUAGE.match(os.path.basename(name))
+                for include in entry['includes']
+                if not LANGUAGE.match(os.path.basename(include))
+                and not SHARED.match(os.path.basename(include))]
     headers = dict((n, e['includes']) for n, e in files.items()
                    if n.endswith('.h'))
     for variable in declared.values():
@@ -357,6 +379,7 @@ def make(root=REPO, built=None):
         'missing': sorted(missing),
         'unbuilt': sorted(set(files) - reached),
         'platform': sorted(platform),
+        'language': sorted(language),
         'cycles': cycles(headers),
     }
 
@@ -367,6 +390,7 @@ def ratchet(engine_map):
         'missing': engine_map['missing'],
         'unbuilt': engine_map['unbuilt'],
         'platform': engine_map['platform'],
+        'language': engine_map['language'],
         # by header, so that a cycle that shrinks or splits is no new one
         'cycles': sorted(set(n for c in engine_map['cycles'] for n in c)),
         'globals': sorted(engine_map['globals']),
@@ -380,6 +404,9 @@ WHY = {
     'platform': "a file every platform shares includes one platform's own "
                 'header: put the difference behind a function of that '
                 "platform's file instead",
+    'language': 'the script language does without this part of the engine: ask '
+                'for what it needs through a function of that part, declared '
+                'in a header of its own',
     'cycles': 'this header now includes itself through others: declare what '
               'it needs (class X;) instead of including it',
     'globals': 'a new variable in globals.h: give it to the class or file '
@@ -440,6 +467,10 @@ def markdown(engine_map):
             ['`%s`: %d files' % (n, len(v['files'])) for n, v in fan[:-26:-1]])
     listing('Shared files that include a platform\'s header', '',
             ['`%s`' % i for i in engine_map['platform']])
+    listing('What the script language includes of the rest of the engine',
+            'A file on the left is part of the language '
+            '(docs/development/script-pipeline.md). The list can only become '
+            'shorter.', ['`%s`' % i for i in engine_map['language']])
     listing('Include cycles', '', ['%d headers: %s' % (len(c), ', '.join(c))
                                    for c in engine_map['cycles']])
     listing('Files no build uses', '',

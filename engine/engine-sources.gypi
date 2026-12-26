@@ -267,6 +267,7 @@
 			'src/menuparse.h',
 			'src/objdefs.h',
 			'src/object.h',
+			'src/objecthandle.h',
 			'src/objectstream.h',
 			'src/objptr.h',
 			'src/paragraf.h',

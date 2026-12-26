@@ -260,3 +260,16 @@ has no window, no stack and no event loop, and in which the engine has not start
 Its `SetUp` is the whole list of what the language needs to work something out. If
 a change to the language makes that list longer, look for another way: what pure
 language needs should get less.
+
+## What its files may include
+
+`LANGUAGE` in `tools/ci/tests/engine_map.py` names the files of the language: the
+script compiler, handlers and their variables, commands and expressions, values,
+errors, and the functions for numbers, text, arrays, lists and dates. They may
+include each other, and what every part of the engine may include (`SHARED`, there
+too). Each time that one of them includes something else, such as `stack.h`, stands in
+`tools/ci/tests/engine-map-baseline.json` under `language`. That list can become
+shorter; a pull request that makes it longer does not pass.
+
+A file that only has to remember an object, and to know whether it is still there,
+includes `objecthandle.h`, not `object.h`: it does not have to know what a button is.

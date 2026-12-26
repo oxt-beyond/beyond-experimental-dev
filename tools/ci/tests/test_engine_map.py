@@ -131,6 +131,21 @@ class SmallTree(unittest.TestCase):
         self.assertEqual(found['platform'],
                          ['src/a.cpp: w32dc.h', 'src/a.cpp: windows.h'])
 
+    def test_the_script_language_includes_the_rest(self):
+        found = self.make(
+            {'src/exec-math.cpp': '#include "util.h"\n#include "exec-math.h"\n'
+                                  '#include "field.h"\n',
+             'src/exec-math.h': '#include "exec-context.h"\n',
+             'src/exec-context.h': '#include "stack.h"\n',
+             # the rest includes what it likes
+             'src/exec.h': '#include "field.h"\n#include "exec-math.h"\n',
+             'src/exec-text.cpp': '#include "field.h"\n',
+             'src/field.h': '', 'src/stack.h': '', 'src/util.h': ''},
+            ['src/exec-math.cpp', 'src/exec-text.cpp'])
+        self.assertEqual(found['language'],
+                         ['src/exec-context.h: stack.h',
+                          'src/exec-math.cpp: field.h'])
+
     def test_a_cycle(self):
         found = self.make({'src/a.h': '#include "b.h"\n',
                            'src/b.h': '#include "c.h"\n',
