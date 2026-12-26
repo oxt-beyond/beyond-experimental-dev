@@ -29,7 +29,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "exec.h"
 #include "scriptpt.h"
-#include "globals.h"
 #include "variable.h"
 #include "scriptresult.h"
 #include "param.h"

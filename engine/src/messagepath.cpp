@@ -20,8 +20,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "filedefs.h"
 #include "objdefs.h"
 #include "parsedef.h"
+#include "card.h"
 
-#include "globals.h"
 #include "messagepath.h"
 #include "object.h"
 #include "stack.h"

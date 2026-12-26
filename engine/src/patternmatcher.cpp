@@ -27,7 +27,6 @@
 #include "mcio.h"
 
 #include "mcerror.h"
-#include "globals.h"
 #include "handler.h"
 #include "variable.h"
 #include "hndlrlst.h"

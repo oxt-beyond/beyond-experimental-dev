@@ -40,7 +40,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "util.h"
 #include "variable.h"
 
-#include "globals.h"
 #include "engine-settings.h"
 
 #define LOWERED_PAD 64

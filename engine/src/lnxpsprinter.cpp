@@ -27,13 +27,11 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mcio.h"
 
 #include "mcstring.h"
-#include "globals.h"
 #include "templateobjects.h"
 #include "mctheme.h"
 #include "util.h"
 #include "object.h"
 #include "context.h"
-#include "globals.h"
 
 #include "stack.h"
 #include "region.h"

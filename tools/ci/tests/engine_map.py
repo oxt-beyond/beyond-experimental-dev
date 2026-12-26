@@ -107,13 +107,15 @@ SYSTEM_HEADERS = (
 
 # The script language: what makes a result of the text of a script
 # (docs/development/script-pipeline.md). exec.h only includes the headers of
-# all commands and functions, so it is not one of them
+# all commands and functions, so it is not one of them. newobj.cpp has the
+# classes of them all, and newobj.h how the compiler asks for one
 LANGUAGE = re.compile(
     r'^(scriptpt|hndlrlst|handler|statemnt|keywords|express|operator|literal'
     r'|variable|param|mcerror|uncaughterror|callstack|engine-settings'
     r'|scriptresult|scriptcontexts|scriptdebugger|executionerrors|parseerrors'
     r'|exec-(value|types|context|traits|keywords|logic|math'
-    r'|strings|strings-chunk|array|filters|datetime))\.(cpp|h)$|^exec\.cpp$')
+    r'|strings|strings-chunk|array|filters|datetime))\.(cpp|h)$|^exec\.cpp$'
+    r'|^newobj\.h$')
 # and what every part of the engine may include
 SHARED = re.compile(r'^(prefix|globdefs|filedefs|objdefs|parsedef|typedefs'
                     r'|sysdefs|util|mcutility|osspec|mcio|mcstring|mcsemaphore'

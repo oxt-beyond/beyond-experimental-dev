@@ -34,7 +34,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "scriptpt.h"
 #include "mcerror.h"
 #include "scriptdebugger.h"
-#include "globals.h"
+#include "mcstring.h"
 #include "parentscript.h"
 #include "osspec.h"
 #include "variable.h"

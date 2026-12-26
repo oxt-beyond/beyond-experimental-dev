@@ -736,7 +736,7 @@ check holds that each name in it is still where it says.
 | Behaviors | `parentscript.cpp` | A message locks each behavior that it comes to, so that a handler may change or delete what it runs in. |
 | Text functions | `foundation-text.cpp` | A text is held as native characters or as Unicode, and what a function gave depended on it. Comparing and searching read both in the same way now, in one pass. |
 
-**What the language may include** is on a list in `engine-map-baseline.json`: 55 times
+**What the language may include** is on a list in `engine-map-baseline.json`: 48 times
 a file of the language still includes something else of the engine, such as `stack.h`.
 A pull request may make it shorter, and not longer. No file of the language includes a
 platform's header.
@@ -948,7 +948,7 @@ and the number in `engine-map-baseline.json` only goes down.
   old header including the new ones; the result, the lists of errors, the handlers
   that wait and the debugger have owners, and `MCExecContext` is how the language gets
   to them. Old and new gave the same on the whole test corpus.
-* **Next:** the 55 places where a file of the language includes something else of the
+* **Next:** the 48 places where a file of the language includes something else of the
   engine. Each one is a question that the language asks the host, and should ask by a
   narrow header, as it does with the debugger now.
 

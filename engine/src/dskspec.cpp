@@ -25,7 +25,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "exec.h"
 #include "stack.h"
 #include "object.h"
-#include "globals.h"
 #include "variable.h"
 #include "param.h"
 #include "osspec.h"
