@@ -1,4 +1,4 @@
-# (its final form) For a trial only: a new engine test with the released Mac engine. Told in
+# (its final form, corrected for Macs, and a picture) For a trial only: a new engine test with the released Mac engine. Told in
 # the runs' annotations. Not to be merged.
 name: An engine test on a Mac (temporary)
 
@@ -37,3 +37,11 @@ jobs:
             printf '::notice title=engine test %s::' "$how"
             head -c 3800 "$RUNNER_TEMP/log" | sed -e 's/%/%25/g' -e 's/$/%0A/' | tr -d '\r\n'; echo
           done
+      - name: A picture of the combo box
+        if: ${{ !cancelled() }}
+        run: |
+          E="$RUNNER_TEMP/p/$(cd "$RUNNER_TEMP/p" && find out -name 'Standalone-Community' -type f | head -1)"
+          mkdir "$RUNNER_TEMP/pictures"; export OXT_PICTURES="$RUNNER_TEMP/pictures"
+          "$E" tools/ci/pictures-temporary.livecodescript &
+          P=$!; for i in $(seq 60); do kill -0 $P 2>/dev/null || break; sleep 1; done; kill -9 $P 2>/dev/null || true
+          python3 tools/ci/mac-crop-temporary.py "$OXT_PICTURES"

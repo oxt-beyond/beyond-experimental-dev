@@ -133,7 +133,8 @@ on TestSnapshotLargerControls
 
    _MakeButton "Combo", "menu", "10,90,130,114"
    set the menuMode of button "Combo" to "comboBox"
-   _Check "the arrow of a combo box", "112,96,125,108"
+   -- (a Mac's button begins two points farther right, and is not of one color)
+   _Check "the arrow of a combo box", "114,96,125,108"
 
    -- (Windows 11 shows its arrows only under the mouse, and a Mac has none)
    _MakeScrollbar "Bar", "scrollbar", "10,130,210,146"
