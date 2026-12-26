@@ -17,7 +17,7 @@
 """Writes a C program that calls functions through libffi, and through the
 callbacks that libffi makes, with random types and values.
 
-  python3 tools/ci/tests/thirdparty/ffi_calls.py SEED COUNT [win32] > calls.c
+  python3 tools/ci/tests/thirdparty/ffi_calls.py SEED COUNT [win32] [scalars] > calls.c
 
 For each of COUNT functions the program has
 
@@ -34,7 +34,9 @@ of them, makes more, and calls each.
 
 The types are what the engine can pass (integers of every size, float,
 double, pointers and structures of these, nested ones too), with up to 16
-arguments. "win32" adds the calling conventions of 32-bit Windows.
+arguments. "scalars" leaves the structures out. "win32" adds the calling
+conventions of 32-bit Windows that Microsoft's C compiler has (all of them are
+in ffi_conventions.c, beside this file).
 
 The program prints a line for each mistake (the function's number, what was
 wrong and its declaration), then "<n> functions, <m> mistakes", and ends with
@@ -212,9 +214,10 @@ def same(t, a, b):
 
 class Program:
 
-    def __init__(self, seed, conventions):
+    def __init__(self, seed, conventions, structures=True):
         self.random = random.Random(seed)
         self.conventions = conventions
+        self.structures = structures
         self.structs = []
         self.lines = []
 
@@ -265,11 +268,11 @@ class Program:
     def function(self):
         """(convention, answer's type, arguments' types)"""
         r = self.random
-        structs = r.choice([0, 0.15, 0.5])
+        structs = r.choice([0, 0.15, 0.5]) if self.structures else 0
         count = r.choice([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16])
         arguments = [self.struct() if r.random() < structs else r.choice(SCALARS) for _ in range(count)]
         kind = r.random()
-        answer = None if kind < 0.08 else self.struct() if kind < 0.45 else r.choice(SCALARS)
+        answer = None if kind < 0.08 else self.struct() if kind < 0.45 and self.structures else r.choice(SCALARS)
         return r.choice(self.conventions), answer, arguments
 
     def variadic_function(self):
@@ -350,6 +353,9 @@ class Program:
                    '  void *code = NULL;',
                    '  if (ffi_prep_cif(&cif, %s, %d, %s, types) != FFI_OK)' % (abi, len(arguments), ffi_type(answer)),
                    '    { mistake(%d, "ffi_prep_cif", "%s"); return; }' % (n, text))
+        if keyword == '__fastcall' and isinstance(answer, Struct):
+            # (see "What it does not do" in thirdparty/libffi/ORIGIN)
+            self.write('  if (sizeof(answer_%d) > 8 || (sizeof(answer_%d) & (sizeof(answer_%d) - 1)) != 0) return;' % (n, n, n))
         for s in {t.name: t for t in arguments + [answer] if isinstance(t, Struct)}:
             self.write('  if (ffi_%s.size != sizeof(%s)) mistake(%d, "size of %s", "%s");' % (s, s, n, s, text))
         self.write_forget(n, arguments)
@@ -391,8 +397,8 @@ class Program:
         self.write('}')
 
 
-def program(seed, count, conventions=(DEFAULT,)):
-    p = Program(seed, list(conventions))
+def program(seed, count, conventions=(DEFAULT,), structures=True):
+    p = Program(seed, list(conventions), structures)
     functions = [p.function() for _ in range(count)]
     p.write(HEAD)
     p.write_structs()
@@ -401,7 +407,8 @@ def program(seed, count, conventions=(DEFAULT,)):
     total = count + count // 5
     for n in range(count, total):
         p.write_variadic_function(n, *p.variadic_function())
-    p.write(MANY, 'int main(void)', '{')
+    # (what is printed before a crash is there)
+    p.write(MANY, 'int main(void)', '{', '  setvbuf(stdout, NULL, _IONBF, 0);')
     p.write(*['  test_%d();' % n for n in range(total)])
     p.write('  test_many();', '  printf("%d functions, %%d mistakes\\n", mistakes);' % total,
             '  return mistakes != 0;', '}', '')
@@ -410,4 +417,4 @@ def program(seed, count, conventions=(DEFAULT,)):
 
 if __name__ == '__main__':
     sys.stdout.write(program(int(sys.argv[1]), int(sys.argv[2]),
-                             WIN32 if sys.argv[3:] == ['win32'] else [DEFAULT]))
+                             WIN32 if 'win32' in sys.argv[3:] else [DEFAULT], 'scalars' not in sys.argv[3:]))

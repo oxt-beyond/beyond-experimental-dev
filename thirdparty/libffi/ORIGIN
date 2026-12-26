@@ -4,9 +4,9 @@ The source is the release's archive, libffi-3.8.3.tar.gz, as Ubuntu keeps
 it (libffi_3.8.3.orig.tar.gz, SHA-256
 06eacd3a1ff757683b29985b2515e313a6aff09946f8ed56e07da77a2153943f;
 <https://github.com/libffi/libffi>). What is here of it are the files for
-the processors that the engine is built for, unchanged: all of src/ but the
-two .asm files, ffi_cfi.h, ffi_common.h and tramp.h in include/, and its
-licence, docs/LICENSE.
+the processors that the engine is built for: all of src/ but the two .asm
+files, ffi_cfi.h, ffi_common.h and tramp.h in include/, and its licence,
+docs/LICENSE. One of them is changed, src/x86/ffi.c.
 
 It replaced two copies that LiveCode had: libffi 3.2.1 (2014), and for Macs
 with Apple Silicon a later state (commit ee718066).
@@ -15,15 +15,41 @@ with Apple Silicon a later state (commit ee718066).
 What is ours
 ------------
 
+Every change to a file of the release is marked "OXT-Beyond" where it is
+made, and all are in oxt-beyond.patch (made with diff -u; patch -p0 in this
+folder takes them back with -R).
+
 libffi's configure writes three headers for the machine that it runs on.
 Here they are written by hand, once for all platforms, and the compiler's own
 macros say which one it is:
 
-- include/ffi.h is the release's include/ffi.h.in. Each change is marked
-  "OXT-Beyond" where it is made, and all are in oxt-beyond.patch (made with
-  diff -u against ffi.h.in).
+- include/ffi.h is the release's include/ffi.h.in, changed.
 - include/ffitarget.h includes the one of the processor.
 - include/fficonfig.h says what configure would find, and why.
+
+src/x86/ffi.c is changed for pascal and register, two calling conventions
+that a foreign handler can name on 32-bit Windows (Delphi's libraries have
+them). They work as in 3.2.1 again:
+
+- the last argument on the stack is where the function looks for it. The
+  release leaves unused space there when an argument is in a register, or when
+  it left room to align one;
+- the function is given the pointer to the place for the structure that it
+  returns: as its last argument, in a register if one is left;
+- a callback finds its arguments, and takes them from the stack. (In 3.2.1 it
+  took too little when one was smaller than 32 bits, and a register callback
+  looked for the pointer to a structure's place before the other arguments.)
+
+
+What it does not do
+-------------------
+
+On 32-bit Windows, a fastcall or thiscall function that returns a structure
+which does not fit in registers (one of more than 8 bytes, or of 3, 5, 6 or 7)
+is given the pointer to the place for it in ECX. That is how GCC's functions
+have it, and what 3.2.1 did. Microsoft's compiler expects it on the stack, so
+such a function of a library that was made with it ends the program, as it
+always has. Nothing says which compiler made a library.
 
 
 The Windows assembly
@@ -44,5 +70,6 @@ The tests
 tools/ci/tests/test_libffi.py checks all this, builds the library for the
 machine it runs on (Linux, macOS, and Windows with Microsoft's compiler) and
 calls functions and callbacks with arguments and results of random types,
-against the C compiler. tests/lcb/vm has LiveCode Builder's side
+against the C compiler. For 32-bit Windows it also looks where each argument
+is, for every calling convention. tests/lcb/vm has LiveCode Builder's side
 (foreign-invoke.lcb, foreign-aggregate.lcb, native-callback.lcb).

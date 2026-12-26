@@ -51,6 +51,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 LIBFFI = os.path.join(REPO, 'thirdparty', 'libffi')
 CALLS = os.path.join(HERE, 'thirdparty', 'ffi_calls.py')
+CONVENTIONS_C = os.path.join(HERE, 'thirdparty', 'ffi_conventions.c')
 
 SEEDS = range(1, 5)
 FUNCTIONS = 250     # for each seed, and a fifth more with "..."
@@ -92,6 +93,48 @@ CONFIGURED = {
               {'HAVE_AS_CFI_PSEUDO_OP', 'HAVE_INT128', 'HAVE_LONG_DOUBLE'}),
     'armv7': (['__arm__', '__SIZEOF_LONG_DOUBLE__=8'], set()),
 }
+
+
+# The calling conventions of 32-bit Windows, which a foreign handler names in
+# its binding ("c:lib>function!pascal"): the registers that take the first
+# arguments of at most 32 bits that are no structure and no float; whether the
+# last argument is on top of the stack, not the first; and whether the function
+# takes them from the stack, not its caller.
+CONVENTIONS = {
+    'sysv': ([], False, False),
+    'stdcall': ([], False, True),
+    'thiscall': (['ecx'], False, True),
+    'fastcall': (['ecx', 'edx'], False, True),
+    'cdecl': ([], False, False),
+    'pascal': ([], True, True),
+    'register': (['eax', 'edx', 'ecx'], True, True),
+}
+
+
+def places(convention, answer, arguments):
+    """Where the arguments of a call are, {name: [the place of each word]}, and
+    how many bytes the function takes from the stack. A place is a register or
+    the number of a word of the stack, whose top is 0. "R" is the pointer to
+    the place for a structure that is too large for registers: it is the first
+    argument, or the last where that is on top of the stack."""
+    registers, last_on_top, taken = CONVENTIONS[convention]
+    registers = list(registers)
+    given = [('a%d' % i, a) for i, a in enumerate(arguments)]
+    in_memory = answer in ('{3}', '{16}', '{20}')
+    if in_memory:
+        given.insert(len(given) if last_on_top else 0, ('R', 'ptr'))
+    found, on_stack = {}, []
+    for name, a in given:
+        size = {'i64': 8, 'double': 8}.get(a) or (int(a[1:-1]) if a[0] == '{' else 4)
+        if size <= 4 and a[0] != '{' and a != 'float' and registers:
+            found[name] = [registers.pop(0)]
+        else:
+            on_stack.append((name, (size + 3) // 4))
+    top = 0
+    for name, words in reversed(on_stack) if last_on_top else on_stack:
+        found[name] = list(range(top, top + words))
+        top += words
+    return found, 4 * top if taken else 4 if convention == 'sysv' and in_memory else 0
 
 
 def read(*path):
@@ -147,23 +190,47 @@ class Sources(unittest.TestCase):
             self.assertTrue(read(LIBFFI, 'src', 'x86', name).startswith("; libffi %s's " % version), name)
 
     def test_what_is_ours_is_in_the_patch(self):
-        """include/ffi.h is the release's ffi.h.in with changes, each marked
-        where it is made; the patch has them for the next update."""
+        """include/ffi.h is the release's ffi.h.in with changes, and
+        src/x86/ffi.c has some too, each marked where it is made; the patch
+        has them for the next update."""
+        changed = {}
+        for line in read(LIBFFI, 'oxt-beyond.patch').split('\n'):
+            if line.startswith('+++ '):
+                added = changed.setdefault(line.split()[1], [])
+            elif line.startswith('+'):
+                added.append(line[1:])
+        self.assertEqual(sorted(changed), ['include/ffi.h', 'src/x86/ffi.c'])
+        for name, added in changed.items():
+            lines = read(LIBFFI, name).split('\n')
+            self.assertGreater(len(added), 50, name)
+            for line in added:
+                self.assertIn(line, lines, name)
+            self.assertEqual(sum('OXT-Beyond' in line for line in added),
+                             sum('OXT-Beyond' in line for line in lines), name)
         header = read(LIBFFI, 'include', 'ffi.h').split('\n')
-        patch = read(LIBFFI, 'oxt-beyond.patch').split('\n')
-        self.assertEqual([line.split()[1] for line in patch if line.startswith('+++ ')], ['include/ffi.h'])
-        added = [line[1:] for line in patch if line.startswith('+') and not line.startswith('+++ ')]
-        self.assertGreater(len(added), 50)
-        for line in added:
-            self.assertIn(line, header)
-        self.assertEqual(sum('OXT-Beyond' in line for line in added),
-                         sum('OXT-Beyond' in line for line in header))
         # no other file of the release is changed
         for folder, _, names in os.walk(os.path.join(LIBFFI, 'src')):
             for name in names:
-                self.assertNotIn('OXT-Beyond', read(folder, name), name)
+                path = os.path.relpath(os.path.join(folder, name), LIBFFI).replace(os.sep, '/')
+                if path not in changed:
+                    self.assertNotIn('OXT-Beyond', read(folder, name), name)
         # and nothing that configure fills in is left as it was
         self.assertEqual(re.findall(r'^(?!.*OXT-Beyond).*@\w+@', '\n'.join(header), re.M), [])
+
+    def test_the_conventions_have_the_engines_numbers(self):
+        """The engine gives libffi the number of the name that a binding has
+        in its own list (32-bit Windows only)."""
+        text = read(REPO, 'libscript', 'src', 'script-instance.cpp')
+        names = re.search(r's_callconvs\[\] =\s*\{(.*?)nil', text, re.S).group(1)
+        names = re.findall(r'"(\w+)"', names)
+        self.assertEqual(sorted(names[1:]), sorted(CONVENTIONS))
+        text = read(LIBFFI, 'src', 'x86', 'ffitarget.h')
+        numbers = re.search(r'defined\(X86_WIN32\)\n  FFI_FIRST_ABI(.*?)#else', text, re.S).group(1)
+        numbers = dict(re.findall(r'FFI_(\w+)\s*= (\w+)', numbers))
+        self.assertEqual({'cdecl' if name == 'MS_CDECL' else name.lower(): int(number)
+                          for name, number in numbers.items() if number.isdigit()},
+                         {name: names.index(name) for name in names[1:]})
+        self.assertEqual(numbers['DEFAULT_ABI'], 'FFI_MS_CDECL')
 
     def test_every_source_is_built_somewhere(self):
         built = set()
@@ -352,16 +419,20 @@ class Compiled(unittest.TestCase):
                 lambda n, c=chain, f=folder: c.compile(os.path.join(LIBFFI, *n.split('/')),
                                                        os.path.join(f, re.sub(r'\W', '_', n))), names))
 
-    def answer(self, chain, seed, count, name, change=lambda text: text):
+    def answer(self, chain, seed, count, name, change=lambda text: text, options=()):
         """(what the program for the seed says, its exit status)"""
-        text = subprocess.run([sys.executable, CALLS, str(seed), str(count)] + chain.conventions,
+        text = subprocess.run([sys.executable, CALLS, str(seed), str(count)] + chain.conventions + list(options),
                               stdout=subprocess.PIPE, check=True).stdout.decode()
         path = os.path.join(self.work, chain.toolset_arch, '%s_%d' % (name, seed))
         with open(path + '.c', 'w') as f:
             f.write(change(text))
-        program = chain.link([chain.compile(path + '.c', path)] + self.libraries[chain], path)
+        return self.run_program(chain, path + '.c', path)
+
+    def run_program(self, chain, source, path):
+        """(what the program says, its exit status)"""
+        program = chain.link([chain.compile(source, path)] + self.libraries[chain], path)
         done = subprocess.run([program], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        return done.stdout.decode(errors='replace').split('\n'), done.returncode
+        return done.stdout.decode(errors='replace').replace('\r\n', '\n').split('\n'), done.returncode
 
     def test_every_argument_and_answer_arrives(self):
         for chain in self.toolchains:
@@ -373,13 +444,45 @@ class Compiled(unittest.TestCase):
 
     def test_the_program_sees_a_mistake(self):
         """Told that every float is a whole number, libffi puts them where the
-        function does not look, and the program says so."""
+        function does not look, and the program says so. (Only numbers and
+        pointers: a structure can be passed as its address, and one that is
+        looked for in the wrong place would end the program.)"""
         for chain in self.toolchains:
             with self.subTest(os=chain.toolset_os, arch=chain.toolset_arch):
                 lines, status = self.answer(chain, 1, 60, 'mistakes',
-                                            lambda text: text.replace('&ffi_type_float', '&ffi_type_sint32'))
+                                            lambda text: text.replace('&ffi_type_float', '&ffi_type_sint32'),
+                                            ['scalars'])
                 self.assertNotEqual(status, 0)
                 self.assertRegex('\n'.join(lines), r'(?m)^\d+\t(call|callback), (arguments|answer)\t.*\bfloat\b')
+
+    def test_every_convention_of_32_bit_windows(self):
+        """thirdparty/ffi_conventions.c says where the arguments of its calls
+        and callbacks were; places() here, where they should be."""
+        chains = [chain for chain in self.toolchains if chain.conventions]
+        if not chains:
+            self.skipTest('only 32-bit Windows has more than one convention')
+        for chain in chains:
+            path = os.path.join(self.work, chain.toolset_arch, 'conventions')
+            lines, status = self.run_program(chain, CONVENTIONS_C, path)
+            tried = dict.fromkeys(CONVENTIONS, 0)
+            for line in lines[:-1]:
+                self.assertEqual(line.count('|'), 4, line)
+                declaration, registers, stack, callback, popped = line.split('|')
+                convention, answer, arguments = re.fullmatch(r'(\w+) (\S+)\((.*)\)', declaration).groups()
+                found, taken = places(convention, answer, arguments.split(',') if arguments else [])
+                registers = dict(place.split('=') for place in registers.split(' '))
+                stack = stack.split(' ')
+                for name, where in found.items():
+                    seen = [registers[place] if isinstance(place, str) else stack[place] for place in where]
+                    self.assertEqual(seen, ['%s.%d' % (name, i) for i in range(len(where))]
+                                     if len(where) > 1 else [name], line)
+                self.assertEqual(dict(place.split('=') for place in callback.split(' ') if place),
+                                 {name: '+'.join(place if isinstance(place, str) else 's%d' % place for place in where)
+                                  for name, where in found.items()}, line)
+                self.assertEqual(int(popped), taken, line)
+                tried[convention] += 1
+            # (CASES in the program)
+            self.assertEqual((tried, status), (dict.fromkeys(CONVENTIONS, 400), 0), lines[-1])
 
 
 def write_windows_assembly():

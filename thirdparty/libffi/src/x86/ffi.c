@@ -394,6 +394,9 @@ ffi_call_int (ffi_cif *cif, void (*fn)(void), void *rvalue,
 	}
       /* fallthru */
     case X86_RET_STRUCTPOP:
+      /* OXT-Beyond: pascal and register pass it as the last argument, below.  */
+      if (dir < 0)
+	break;
       *(void **)argp = rvalue;
       argp += sizeof(void *);
       break;
@@ -470,7 +473,30 @@ ffi_call_int (ffi_cif *cif, void (*fn)(void), void *rvalue,
 	    }
 	}
     }
-  FFI_ASSERT (dir > 0 || argp == stack);
+
+  /* OXT-Beyond: pascal and register push the arguments from the first to the
+     last, so the last is what the function finds on top of the stack.  Of the
+     space for them, what was not needed (cif->bytes has the arguments that
+     are in registers too, and room to align others) is below it: the
+     function's stack begins at the last argument.  The release calls it with
+     the unused space on top, and every argument on the stack in the wrong
+     place.  A pointer to the place for a structure comes after the last
+     argument that was given, in a register if one is left; the release writes
+     it outside the arguments' space.  */
+  if (dir < 0)
+    {
+      if (flags == X86_RET_STRUCTPOP)
+	{
+	  if (narg_reg < pabi->nregs)
+	    frame->regs[pabi->regs[narg_reg]] = (unsigned)rvalue;
+	  else
+	    {
+	      argp -= sizeof(void *);
+	      *(void **)argp = rvalue;
+	    }
+	}
+      stack = argp;
+    }
 
   ffi_call_i386 (frame, stack);
 }
@@ -523,6 +549,7 @@ ffi_closure_inner (struct closure_frame *frame, char *stack)
   char *argp;
   void *rvalue;
   void **avalue;
+  unsigned pushed = 0;	/* OXT-Beyond: see below */
 
   cabi = cif->abi;
   flags = cif->flags;
@@ -530,8 +557,42 @@ ffi_closure_inner (struct closure_frame *frame, char *stack)
   rvalue = frame->rettemp;
   pabi = &abi_params[cabi];
   dir = pabi->dir;
-  argp = (dir < 0 ? stack + STACK_ALIGN (cif->bytes) : stack);
+  argp = stack;
 
+  /* OXT-Beyond: pascal and register have the first argument farthest from the
+     top of the stack.  How far that is, is known from what is not in a
+     register (cif->bytes, which the release goes by, is more than that); and
+     that many bytes are what the callback must remove from the stack, which
+     the release does not do.  See ffi_call_int for a structure's place.  */
+  if (dir < 0)
+    {
+      for (i = 0, n = cif->nargs; i < n; ++i)
+	{
+	  size_t z = cif->arg_types[i]->size;
+	  int t = cif->arg_types[i]->type;
+
+	  if (z <= FFI_SIZEOF_ARG && t != FFI_TYPE_STRUCT
+	      && t != FFI_TYPE_COMPLEX && t != FFI_TYPE_FLOAT
+	      && narg_reg < pabi->nregs)
+	    narg_reg++;
+	  else
+	    pushed += FFI_ALIGN (z, FFI_SIZEOF_ARG);
+	}
+      if (flags == X86_RET_STRUCTPOP)
+	{
+	  if (narg_reg < pabi->nregs)
+	    rvalue = (void *)frame->regs[pabi->regs[narg_reg]];
+	  else
+	    {
+	      rvalue = *(void **)stack;
+	      pushed += sizeof(void *);
+	    }
+	  frame->rettemp[0] = (unsigned)rvalue;
+	}
+      narg_reg = 0;
+      argp = stack + pushed;
+    }
+  else
   switch (flags)
     {
     case X86_RET_STRUCTARG:
@@ -645,6 +706,9 @@ ffi_closure_inner (struct closure_frame *frame, char *stack)
 	 the stack.  argp has advanced past exactly the stack-resident
 	 arguments (dir == 1 for these ABIs), so use that directly.  */
       return flags | (((unsigned) (argp - stack)) << X86_RET_POP_SHIFT);
+    case FFI_PASCAL:	/* OXT-Beyond: these two; the release removes nothing */
+    case FFI_REGISTER:
+      return flags | (pushed << X86_RET_POP_SHIFT);
     default:
       return flags;
     }
