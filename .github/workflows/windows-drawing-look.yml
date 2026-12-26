@@ -31,11 +31,6 @@ jobs:
             artifact: OXT-Beyond-win-x86-bin
             asset: runtime-windows-x86-32
             engine: Standalone
-          - what: the engine with the changes of text
-            run: 51934548181
-            artifact: windows-text-engine
-            asset: win-x86_64-binaries
-            engine: standalone-community.exe
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -65,7 +60,16 @@ jobs:
 
       - name: What they print
         run: |
+          Get-ChildItem "$env:RUNNER_TEMP\new" -Filter *.zip | ForEach-Object {
+            7z x -y "-o$env:RUNNER_TEMP\new" $_.FullName | Select-Object -Last 3 }
           $new = Get-ChildItem "$env:RUNNER_TEMP\new" -Recurse -Filter standalone-community.exe | Select-Object -First 1
           $new.FullName
           Get-ChildItem $new.DirectoryName -Filter revpdfprinter.dll
           python tools/ci/look/drawing_look.py "$env:RUNNER_TEMP\old\${{ matrix.engine }}" $new.FullName "$env:RUNNER_TEMP\out" tools/ci/look/before.livecodescript tools/ci/look/after.livecodescript
+
+      - name: The check itself, with the changed script
+        if: ${{ !cancelled() }}
+        run: |
+          Copy-Item tools/ci/look/after.livecodescript tools/ci/drawing-diff.livecodescript
+          $new = Get-ChildItem "$env:RUNNER_TEMP\new" -Recurse -Filter standalone-community.exe | Select-Object -First 1
+          python tools/ci/drawing_diff.py check --old "$env:RUNNER_TEMP\old\${{ matrix.engine }}" --new $new.FullName --out "$env:RUNNER_TEMP\check"
