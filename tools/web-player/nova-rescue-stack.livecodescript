@@ -226,13 +226,33 @@ private command nrLoadFont
    if tData is empty then
       exit nrLoadFont
    end if
-   put specialFolderPath("temporary") & "/nova-rescue-kenvector-future.ttf" into tFile
    try
-      put tData into url ("binfile:" & tFile)
+      put nrFontFile("nova-rescue-kenvector-future.ttf", tData) into tFile
       start using font file tFile
       put the result is empty into sFontLoaded
    end try
 end nrLoadFont
+
+-- The file of a font, for "start using font file". A copy of the game that
+-- is running may read the font from it as it draws, so a file that has the
+-- font is left as it is: writing it again could end that copy (on Linux).
+-- For the same reason a new one gets its name once it is whole
+function nrFontFile pName, pData
+   local tFile, tNew
+   put specialFolderPath("temporary") & slash & pName into tFile
+   if url ("binfile:" & tFile) is pData then
+      return tFile
+   end if
+   put tFile & "." & the processID into tNew
+   put pData into url ("binfile:" & tNew)
+   rename file tNew to tFile
+   if the result is not empty then
+      -- (Windows gives no file the name of another)
+      delete file tNew
+      put pData into url ("binfile:" & tFile)
+   end if
+   return tFile
+end nrFontFile
 
 ----------------------------------------------------------------------
 -- Kept between visits. In a browser, the documents folder is the page's
