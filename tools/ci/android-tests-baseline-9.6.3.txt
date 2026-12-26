@@ -385,6 +385,9 @@ lcs: core/graphics/new-gradients: TestNewGradientWithABadPoint  # 9.6.3's engine
 lcs: core/graphics/owner-patterns: TestColoursFromFurtherUp  # 9.6.3's engine stops the app: the lookAndFeel set to "Appearance Manager" where there is no native theme (fixed in OXT-Beyond's)
 lcs: core/graphics/owner-patterns: TestComboBoxUnderAPattern  # 9.6.3's engine stops the app: the lookAndFeel set to "Appearance Manager" where there is no native theme (fixed in OXT-Beyond's)
 lcs: core/graphics/owner-patterns: TestFieldUnderAPattern  # 9.6.3's engine stops the app: the lookAndFeel set to "Appearance Manager" where there is no native theme (fixed in OXT-Beyond's)
+lcs: core/graphics/text-behind-emoji: TestAnEmojiIsDrawn  # 9.6.3 draws nothing for an emoji, and nothing of what comes behind it; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/graphics/text-behind-emoji: TestTextBehindAnEmojiIsDrawn  # 9.6.3 draws nothing for an emoji, and nothing of what comes behind it; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/graphics/text-behind-emoji: TestTextBehindAnEmojiIsMeasured  # 9.6.3 draws nothing for an emoji, and nothing of what comes behind it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/xpm-header: TestXPMNegativeColoursAreNotTaken  # 9.6.3 crashes on this picture (the app stopped): a negative number of colours taken as a huge one; fixed in #766
 lcs: core/graphics/xpm-header: TestXPMNegativeHeightIsNotTaken  # 9.6.3 crashes on this picture (the app stopped): a negative height taken as a huge one; fixed in #766
 lcs: core/interface/animated-gif: TestBadFrameDurations

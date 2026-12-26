@@ -17,11 +17,12 @@ You should have received a copy of the GNU General Public License
 along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 /*
-What comes behind an emoji is there. On Android a text ended at its first
-emoji, up to OXT-Beyond 0.2.10: nothing more of it was drawn, and none of it
-counted for its width. The font of the emoji there is pictures of one size, and
-that it takes no other was taken for the end of the text
-(MCHarfbuzzCompatSetSize, libgraphics/src/harfbuzz-compat.h).
+Emoji are shown, and what comes behind them is there. On Android a text ended
+at its first emoji, up to OXT-Beyond 0.2.10: nothing more of it was drawn, and
+none of it counted for its width. The font of the emoji there is pictures of
+one size, and that it takes no other was taken for the end of the text
+(MCHarfbuzzCompatSetSize, libgraphics/src/harfbuzz-compat.h). The pictures are
+PNG, which the engine's own FreeType could not read (libfreetype.gyp).
 */
 
 constant kWords = "WWWW"
@@ -69,6 +70,38 @@ private function _Width pKind, pText
    do "return the formattedWidth of" && pKind && quote & "Text" & quote
    return the result
 end _Width
+
+-- Whether there is something as yellow as a face in a picture
+private function _HasYellow pPicture
+   local tData, i, tHasYellow
+   create image "Picture"
+   set the text of image "Picture" to pPicture
+   put the imageData of image "Picture" into tData
+   delete image "Picture"
+   put false into tHasYellow
+   repeat with i = 1 to the number of bytes of tData - 3 step 4
+      if byteToNum(byte i + 1 of tData) > 200 and byteToNum(byte i + 2 of tData) > 150 and \
+            byteToNum(byte i + 3 of tData) < 100 then
+         put true into tHasYellow
+         exit repeat
+      end if
+   end repeat
+   return tHasYellow
+end _HasYellow
+
+on TestAnEmojiIsDrawn
+   TestSkipIfNot "ui"
+
+   local tKind, tPicture
+   _Make
+   repeat for each item tKind in "graphic,button,field,group"
+      put _Picture(tKind, numToCodepoint(0x1F600)) into tPicture
+      TestAssert "an emoji shows in a" && tKind, tPicture is not _Picture(tKind, space)
+      if the platform is "android" then
+         TestAssert "it is in colour in a" && tKind, _HasYellow(tPicture)
+      end if
+   end repeat
+end TestAnEmojiIsDrawn
 
 on TestTextBehindAnEmojiIsDrawn
    TestSkipIfNot "ui"

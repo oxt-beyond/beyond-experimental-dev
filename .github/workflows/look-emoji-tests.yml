@@ -1,0 +1,80 @@
+# Temporary: the new script tests of emoji, on Windows and on a Mac with the engines that pull request 28 built
+name: "Look: emoji tests"
+
+on:
+  push:
+    branches: [claude/project-thread-wbsso2]
+    paths: [.github/workflows/look-emoji-tests.yml]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: look-emoji-tests
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows
+    runs-on: windows-2022
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: The engine
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-win-x86-bin
+          run-id: 51981505153
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/bin
+
+      - name: Unpack it
+        run: |
+          7z x -y "$env:RUNNER_TEMP\bin\OXT-Beyond-win-x86-bin.zip" | Select-Object -Last 3
+          Get-ChildItem win-x86-bin | Select-Object -First 5
+
+      - name: Engine tests
+        run: |
+          python tools/ci/run_engine_tests.py --bin win-x86-bin --arch x86 --jobs 4 --filter "text-behind-emoji|label-direction" --log "$env:RUNNER_TEMP\engine-tests.log"
+          $status = $LASTEXITCODE
+          Get-Content "$env:RUNNER_TEMP\engine-tests.log" -Tail 120
+          exit $status
+
+  mac:
+    name: Mac
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: The engine
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-mac-arm64-bin
+          run-id: 51981505122
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/ci-build
+
+      - name: Unpack it
+        run: |
+          mkdir -p _build/mac
+          tar -C _build/mac -xJf "$RUNNER_TEMP/ci-build/OXT-Beyond-mac-arm64-bin.tar.xz"
+          ls _build/mac/Release
+
+      - name: Engine tests
+        run: |
+          status=0
+          python3 tools/ci/run_engine_tests.py --bin _build/mac/Release --jobs 4 --filter "text-behind-emoji|label-direction" --log engine-tests.log || status=$?
+          tail -120 engine-tests.log
+          exit $status

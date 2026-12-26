@@ -1,0 +1,54 @@
+# Temporary: what the drawing diff of pull request 28's Windows build found, and could not write
+name: "Look: drawing"
+
+on:
+  push:
+    branches: [claude/project-thread-wbsso2]
+    paths: [.github/workflows/look-drawing.yml]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: look-drawing
+  cancel-in-progress: true
+
+jobs:
+  look:
+    name: Compare the two runs again
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out pull request 28
+        uses: actions/checkout@v7
+        with:
+          ref: 3dd50b34307cb1807d41c9c447e23200a9081514
+          persist-credentials: false
+
+      - name: The logs of its Windows build
+        uses: actions/download-artifact@v8
+        with:
+          name: build-logs-win-x86_64
+          run-id: 51981505153
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/logs
+
+      - name: Compare
+        run: |
+          d=$(find "$RUNNER_TEMP/logs" -type d -name drawing-diff | head -1)
+          ls -la "$d" "$d"/report 2>/dev/null | head -60
+          for old in "$d"/old*; do
+            [ -d "$old" ] || continue
+            echo "=== $old"
+            python3 tools/ci/drawing_diff.py compare "$old" "$d/new" --report "$RUNNER_TEMP/report" || true
+          done
+
+      - name: The files of what differs
+        if: ${{ !cancelled() }}
+        run: |
+          d=$(find "$RUNNER_TEMP/logs" -type d -name drawing-diff | head -1)
+          cd "$d"
+          for f in $(find . -name '*text-nofont-default-12*' -o -name '*text-nofont-droid-12*' | sort); do
+            [ -f "$f" ] && echo "FILE $f $(base64 -w0 "$f")"
+          done

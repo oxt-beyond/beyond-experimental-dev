@@ -294,7 +294,7 @@ For more information on writing C++ tests with Google Test, please consult the [
 A use of freed memory, or a read or write past a buffer, need not crash, so the test that reaches it can pass while the engine is wrong. Three checks look for such errors:
 
 - **valgrind's memcheck** runs a list of tests in the Linux build (`tools/ci/memcheck_tests.py`, the "Memory check (valgrind)" step of `.github/workflows/build-linux.yml`).
-- **AddressSanitizer**: every night, `.github/workflows/asan.yml` builds the standalone engine and the revdb, dbsqlite, revxml and revzip externals with ASan and runs the LiveCode Script and extension tests on them. A report ends the engine, so its test fails, and `tools/ci/asan_reports.py` lists the reports by kind. ASan also checks that memory is freed with the function that made it (`free` for `malloc`, `delete[]` for `new[]`).
+- **AddressSanitizer**: every night, `.github/workflows/asan.yml` builds the standalone engine and the revdb, dbsqlite, revxml, revzip and revpdfprinter externals with ASan and runs the LiveCode Script and extension tests on them, those that need a screen too. A report ends the engine, so its test fails, and `tools/ci/asan_reports.py` lists the reports by kind. ASan also checks that memory is freed with the function that made it (`free` for `malloc`, `delete[]` for `new[]`).
 - **Fuzzing**: every night, `tools/ci/fuzz_import.py` opens damaged HyperCard stacks and pictures (`.github/workflows/fuzz.yml`).
 
 To run the tests on an ASan engine on Linux, configure as for any build, then build the standalone engine and those externals with ASan, from the checkout:
@@ -302,12 +302,12 @@ To run the tests on an ASan engine on Linux, configure as for any build, then bu
     F="-fsanitize=address -fno-omit-frame-pointer --param asan-instrument-allocas=0"
     ASAN_OPTIONS=detect_leaks=0 \
       make -C build-linux-x86_64/livecode standalone external-revdb dbsqlite external-revxml external-revzip \
-      BUILDTYPE=Release CFLAGS="$F" CXXFLAGS="$F" LDFLAGS=-fsanitize=address LDFLAGS.host=-fsanitize=address
+      external-revpdfprinter BUILDTYPE=Release CFLAGS="$F" CXXFLAGS="$F" LDFLAGS=-fsanitize=address LDFLAGS.host=-fsanitize=address
 
-Copy `standalone-community`, `revdb.so`, `dbsqlite.so`, `revxml.so` and `revzip.so` from `build-linux-x86_64/livecode/out/Release` into the bin folder of a build (`linux-x86_64-bin`). Copy them, rather than link them: the engine looks for its externals and extensions beside its own file. Then run the tests:
+Copy `standalone-community`, `revdb.so`, `dbsqlite.so`, `revxml.so`, `revzip.so` and `revpdfprinter.so` from `build-linux-x86_64/livecode/out/Release` into the bin folder of a build (`linux-x86_64-bin`). Copy them, rather than link them: the engine looks for its externals and extensions beside its own file. Then run the tests:
 
     ASAN_OPTIONS=detect_leaks=0:detect_stack_use_after_return=0:allocator_may_return_null=1:verify_asan_link_order=0:log_path=/tmp/asan/asan \
-      python3 tools/ci/run_engine_tests.py --bin linux-x86_64-bin --suite lcs --suite ext --timeout 900
+      python3 tools/ci/run_engine_tests.py --bin linux-x86_64-bin --suite lcs --suite ext --xvfb --timeout 900
     python3 tools/ci/asan_reports.py /tmp/asan
 
 What each option is for:

@@ -22,20 +22,24 @@
 # In December 2026 such a run found replacing text in a field reading the
 # blocks the replacement had freed, and the Linux engine looking characters
 # up past the end of its 256-character table (a URL starting with an
-# accented letter ended the engine there), both in #699. valgrind's memcheck
-# step in Build (Linux) checks a list of tests; this checks them all.
+# accented letter ended the engine there), both in #699, and the first run
+# with the PDF printer found printing on Linux writing past the end of an
+# array for half of a surrogate pair. valgrind's memcheck step in Build
+# (Linux) checks a list of tests; this checks them all, those that need a
+# screen too.
 #
 # It builds the standalone engine, the server engine that some of the tests
 # start (with the prebuilt libraries built here, not the Linux builds', which
-# are built in Ubuntu 20.04) and the externals whose tests free what the
-# engine or libexternal made, or the other way round (revdb, dbsqlite, revxml
-# and revzip), and takes the other externals and the extensions beside them
-# from the newest Build (Linux) run on main, as the fuzzing does (fuzz.yml),
-# and the browser's (CEF) files its build links against and copies from that
-# run too. ASan checks that memory is freed with the function that made it,
-# and main's externals would not have a pull request's fixes. The engines and
-# the externals are copied into that bin folder, not linked: an engine looks
-# for its extensions beside its own file.
+# are built in Ubuntu 20.04), the externals whose tests free what the engine
+# or libexternal made, or the other way round (revdb, dbsqlite, revxml and
+# revzip), and the one that prints to a PDF (revpdfprinter), which reads the
+# engine's text, fonts and pictures. It takes the other externals and the
+# extensions beside them from the newest Build (Linux) run on main, as the
+# fuzzing does (fuzz.yml), and the browser's (CEF) files its build links
+# against and copies from that run too. ASan checks that memory is freed with
+# the function that made it, and main's externals would not have a pull
+# request's fixes. The engines and the externals are copied into that bin
+# folder, not linked: an engine looks for its extensions beside its own file.
 #
 #   - every night, on the commit that run built: main is built once a night
 #     (nightly.yml), and what was merged since may have tests that need an
@@ -108,7 +112,7 @@ jobs:
       PREBUILT_LINUX_LIBS: Thirdparty OpenSSL Curl ICU
       SANITIZE: -fsanitize=address -fno-omit-frame-pointer --param asan-instrument-allocas=0
       # The externals built with ASan, each <target>.so but for "external-"
-      ASAN_EXTERNALS: external-revdb dbsqlite external-revxml external-revzip
+      ASAN_EXTERNALS: external-revdb dbsqlite external-revxml external-revzip external-revpdfprinter
     steps:
       # First, for its commit
       - name: Find the build
@@ -145,7 +149,7 @@ jobs:
             bison flex gawk pkg-config \
             libx11-dev libxext-dev libxrender-dev libxft-dev libxinerama-dev \
             libxv-dev libxcursor-dev libfreetype6-dev libfontconfig1-dev \
-            libexpat1-dev libgtk2.0-dev libpopt-dev liblcms2-dev
+            libexpat1-dev libgtk2.0-dev libpopt-dev liblcms2-dev xvfb
           gcc --version | sed -n 1p
 
       # The lane's own key: these libraries are built on Ubuntu 24.04, and
@@ -267,14 +271,15 @@ jobs:
           done
           mkdir -p "$RUNNER_TEMP/asan"
 
-      # --timeout 900: an ASan engine is two or three times slower
+      # --timeout 900: an ASan engine is two or three times slower. --xvfb: the
+      # tests that need a screen get one
       - name: Engine tests under ASan
         timeout-minutes: 90
         env:
           ASAN_OPTIONS: detect_leaks=0:detect_stack_use_after_return=0:allocator_may_return_null=1:verify_asan_link_order=0:exitcode=86:log_path=${{ runner.temp }}/asan/asan
         run: |
           python3 tools/ci/run_engine_tests.py --bin linux-"$ARCH"-bin --suite lcs --suite ext \
-            --jobs 4 --timeout 900 --log asan-engine-tests.log
+            --jobs 4 --timeout 900 --xvfb --log asan-engine-tests.log
 
       - name: Sum up the ASan reports
         if: ${{ !cancelled() }}

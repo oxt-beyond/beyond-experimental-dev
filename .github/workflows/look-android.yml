@@ -1,5 +1,5 @@
 # Temporary: my new script tests and the drawing diff on the Android emulator
-name: "Look: Android, emoji"
+name: "Look: Android, the last of the emoji"
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: look-android-pictures
+  group: look-android
   cancel-in-progress: true
 
 defaults:
@@ -353,8 +353,7 @@ jobs:
       - name: Build the tests' standalone with each engine
         run: |
           for engine in 9.6.3 beyond; do
-            filter=()
-            [ "$engine" = 9.6.3 ] && filter=(--filter "core/graphics/label-direction|core/graphics/text-behind-emoji|core/printing/|hypercard-scripts")
+            filter=(--filter "core/graphics/label-direction|core/graphics/text-behind-emoji|core/printing/|core/graphics/drawing")
             python3 tools/ci/android_tests.py prepare --work "$WORK/tests-$engine" --ide "$IDE" "${filter[@]}"
             flag=()
             [ "$engine" = beyond ] && flag=(--android-engine beyond)

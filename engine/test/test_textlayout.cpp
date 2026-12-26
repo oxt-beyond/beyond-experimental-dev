@@ -19,6 +19,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "prefix.h"
 
 #include "globdefs.h"
+#include "globals.h"
 
 #include "textlayout.h"
 
@@ -34,6 +35,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <usp10.h>
 #elif defined(_MAC_DESKTOP)
 #include <CoreText/CoreText.h>
+#elif defined(_LINUX_DESKTOP)
+#include "lnxflst.h"
 #endif
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -126,7 +129,7 @@ TEST(textlayout, sorted_clusters_always_fit)
 // (The engine of a server prints nothing, and lays out no text)
 #if !defined(MODE_SERVER)
 
-#if defined(_WINDOWS_DESKTOP) || defined(_MAC_DESKTOP)
+#if defined(_WINDOWS_DESKTOP) || defined(_MAC_DESKTOP) || defined(_LINUX_DESKTOP)
 
 namespace
 {
@@ -575,6 +578,72 @@ TEST(textlayout, clusters_of_every_script_fit)
 
 	MCTextLayoutFinalize();
 	CFRelease(t_font);
+}
+
+#endif
+
+////////////////////////////////////////////////////////////////////////////////
+
+#if defined(_LINUX_DESKTOP)
+
+extern "C" int initialise_weak_link_glib();
+extern "C" int initialise_weak_link_gobject();
+extern void MCU_finalize_names();
+
+TEST(textlayout, clusters_of_every_script_fit)
+{
+	ASSERT_TRUE(MCInitialize());
+	ASSERT_TRUE(MCSInitialize());
+	X_initialize_names();
+
+	// (Pango is loaded with the list of fonts)
+	ASSERT_TRUE(initialise_weak_link_glib() != 0 && initialise_weak_link_gobject() != 0);
+
+	MCFontlist *t_fontlist;
+	t_fontlist = MCFontlistCreateNew();
+	uint2 t_size;
+	t_size = 24;
+	MCFontStruct *t_font;
+	t_font = t_fontlist -> getfont(MCNAME("Sans"), t_size, 0, False);
+	ASSERT_TRUE(t_font != nullptr);
+
+	for(const Text& t_text : k_texts)
+	{
+		SCOPED_TRACE(t_text . name);
+
+		Characters t_characters;
+		t_characters = text_characters(t_text);
+
+		Layout t_layout;
+		t_layout . fits = t_layout . fits_once_sorted = true;
+		EXPECT_TRUE(t_fontlist -> ctxt_layouttext(&t_characters[0], (uint32_t)t_characters . size(), t_font, collect_span, &t_layout));
+		EXPECT_TRUE(t_layout . fits_once_sorted) << t_layout . spans;
+
+		// The pieces are all of the text, in the order in which they are drawn.
+		// A NUL ends it for Pango, which shows three characters for half of a
+		// surrogate pair.
+		Characters t_expected, t_actual;
+		for(size_t i = 0; i < t_characters . size() && t_characters[i] != 0; i++)
+			if (t_characters[i] < 0xD800 || t_characters[i] >= 0xE000)
+				t_expected . push_back(t_characters[i]);
+			else if (t_characters[i] < 0xDC00 && i + 1 < t_characters . size() && t_characters[i + 1] >= 0xDC00 && t_characters[i + 1] < 0xE000)
+			{
+				t_expected . push_back(t_characters[i]);
+				t_expected . push_back(t_characters[++i]);
+			}
+			else
+				t_expected . insert(t_expected . end(), 3, 0xFFFD);
+		for(const Characters& t_piece : t_layout . pieces)
+			t_actual . insert(t_actual . end(), t_piece . begin(), t_piece . end());
+		std::sort(t_expected . begin(), t_expected . end());
+		std::sort(t_actual . begin(), t_actual . end());
+		EXPECT_EQ(t_actual, t_expected) << t_layout . spans;
+	}
+
+	t_fontlist -> destroy();
+	MCU_finalize_names();
+	MCSFinalize();
+	MCFinalize();
 }
 
 #endif
