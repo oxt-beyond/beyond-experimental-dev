@@ -1,0 +1,311 @@
+# Temporary: the end of the 64-bit Windows job, with the build of pull request 28's round
+name: "End of the Windows job"
+
+on:
+  push:
+    branches: [claude/project-thread-wbsso2]
+    paths: [.github/workflows/look-win64-end.yml]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: look-win64-end
+  cancel-in-progress: true
+
+env:
+  ROUND: 52002883130
+
+jobs:
+  compare:
+    name: Comparisons
+    runs-on: windows-2022
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Wait for the build
+        timeout-minutes: 45
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          while ($true) {
+            $n = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:ROUND/artifacts?name=OXT-Beyond-win-x86_64" --jq .total_count
+            if ([int]$n -ge 1) { break }
+            Start-Sleep -Seconds 15
+          }
+          Get-Date
+
+      - name: The build of the round
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-win-x86_64
+          run-id: ${{ env.ROUND }}
+          github-token: ${{ github.token }}
+          path: dist
+
+      - name: The version
+        id: product
+        run: |
+          $version = (Get-Content -LiteralPath ide/.version -Raw).Trim()
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Get-ChildItem dist | Format-Table Name, Length -AutoSize | Out-String -Width 200 | Write-Host
+
+      - name: Unpack it
+        id: unpack
+        run: |
+          $7z = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+          $zip = Get-ChildItem dist -Filter '*-win-x86_64-binaries.zip' | Select-Object -First 1
+          & $7z x -y -obin $zip.FullName | Select-Object -Last 5 | Write-Host
+          if ($LASTEXITCODE -ne 0) { throw '7z failed' }
+          $engine = Get-ChildItem -LiteralPath bin -Recurse -File -Filter LiveCode-Community.exe | Select-Object -First 1
+          Move-Item -LiteralPath $engine.DirectoryName -Destination win-x86_64-bin
+          Get-ChildItem win-x86_64-bin | Select-Object -First 80 | Format-Table Name, Length -AutoSize | Out-String | Write-Host
+
+      - name: Visual Studio
+        id: vs
+        run: |
+          $path = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          "install-path=$path" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: The newest release
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        id: release
+        timeout-minutes: 15
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: SethMorrowSoftware/beyond-experimental
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'newest-release'
+          $found = python tools/ci/fetch_newest_release.py --repo $env:REPO --suffix=-win-x86_64-binaries.zip --dir $dir
+          if ($LASTEXITCODE -ne 0) { throw "fetch_newest_release.py failed with exit code $LASTEXITCODE" }
+          if (-not $found) { throw "no release of $env:REPO with Windows binaries to compare with" }
+          $tag, $zip = $found -split ' ', 2
+          Write-Host "The release compared with: $tag of $env:REPO"
+          & (Join-Path $env:ProgramFiles '7-Zip\7z.exe') x -y "-o$dir" $zip | Select-Object -Last 8 | Write-Host
+          if ($LASTEXITCODE -ne 0) { throw "7z exited with code $LASTEXITCODE" }
+          $engine = Get-ChildItem -LiteralPath $dir -Recurse -File -Filter LiveCode-Community.exe | Select-Object -First 1
+          if (-not $engine) { throw "$tag's binaries hold no LiveCode-Community.exe" }
+          "bin=$($engine.DirectoryName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Exported names, the newest release and this build
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        timeout-minutes: 5
+        env:
+          RELEASE_BIN: ${{ steps.release.outputs.bin }}
+        run: python tools/ci/binary_compare.py --before "$env:RELEASE_BIN" --after win-x86_64-bin
+          --title "Exported names, the newest release and this build"
+          --removed tools/ci/removed-exports.txt --fail-on-missing
+
+      - name: Old stacks, the newest release and this build
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        timeout-minutes: 15
+        env:
+          PYTHONIOENCODING: utf-8
+          RELEASE_BIN: ${{ steps.release.outputs.bin }}
+        run: python tools/ci/stack_compat.py --before "$env:RELEASE_BIN" --after win-x86_64-bin --jobs 4 --fail-on-regression
+
+      - name: Drawing diff with the newest release
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        id: drawing
+        timeout-minutes: 15
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAWING_BASE_REPO: SethMorrowSoftware/OpenXTalk-Beyond
+        run: |
+          $base = Join-Path $env:RUNNER_TEMP 'drawing-base'
+          $tags = gh release list --repo $env:DRAWING_BASE_REPO --exclude-drafts --limit 30 --json tagName --jq '.[].tagName'
+          $tag = $null
+          foreach ($t in $tags -match '^v[0-9]') {
+            gh release download $t --repo $env:DRAWING_BASE_REPO --pattern '*-win-x86_64-binaries.zip' --dir $base
+            if ($LASTEXITCODE -eq 0) { $tag = $t; break }
+          }
+          if (-not $tag) { throw "no release of $env:DRAWING_BASE_REPO with Windows binaries to compare the drawing with" }
+          Write-Host "The release compared with: $tag of $env:DRAWING_BASE_REPO"
+          & (Join-Path $env:ProgramFiles '7-Zip\7z.exe') x -y "-o$base" "$base\*-win-x86_64-binaries.zip" | Select-Object -Last 8 | Write-Host
+          if ($LASTEXITCODE -ne 0) { throw "7z exited with code $LASTEXITCODE" }
+          $old = Get-ChildItem -LiteralPath $base -Recurse -File -Filter standalone-community.exe | Select-Object -First 1
+          if (-not $old) { throw "$tag's binaries hold no standalone-community.exe" }
+          "release=$($old.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          python tools/ci/drawing_diff.py check --old $old.FullName --new win-x86_64-bin\standalone-community.exe --changed tools/ci/drawing-changed-windows.txt --out "$env:RUNNER_TEMP\build-logs\drawing-diff"
+          exit $LASTEXITCODE
+
+      - name: Printed cards, the newest release and this build
+        if: ${{ !cancelled() && steps.drawing.outputs.release != '' }}
+        timeout-minutes: 15
+        env:
+          RELEASE: ${{ steps.drawing.outputs.release }}
+        run: python tools/ci/drawing_diff_printer.py check --old "$env:RELEASE" --new win-x86_64-bin\standalone-community.exe --changed tools/ci/drawing-changed-windows.txt --out "$env:RUNNER_TEMP\build-logs\printed-cards"
+
+      - name: Print and print dialogs
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        timeout-minutes: 10
+        run: python tools/ci/windows_print_check.py --engine win-x86_64-bin\standalone-community.exe --more-printers --out "$env:RUNNER_TEMP\build-logs\print-check"
+
+      - name: Old externals
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        timeout-minutes: 15
+        run: python tools/ci/old_externals_check.py --bin win-x86_64-bin --out "$env:RUNNER_TEMP\build-logs\old-externals"
+
+      - name: Clipboard exchange check
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        timeout-minutes: 10
+        env:
+          VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
+        run: python tools/ci/windows_exchange_check.py --engine win-x86_64-bin\standalone-community.exe --log "$env:RUNNER_TEMP\build-logs\clipboard-exchange-check.log"
+
+      - name: Legacy engine tests
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        timeout-minutes: 15
+        run: python tools/ci/run_engine_tests.py --bin win-x86_64-bin --suite exec --jobs 4
+          --baseline tools/ci/exec-tests-baseline.txt --log "$env:RUNNER_TEMP\build-logs\exec-tests.log"
+
+  ide:
+    name: IDE
+    runs-on: windows-2022
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Wait for the build
+        timeout-minutes: 45
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          while ($true) {
+            $n = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:ROUND/artifacts?name=OXT-Beyond-win-x86_64" --jq .total_count
+            if ([int]$n -ge 1) { break }
+            Start-Sleep -Seconds 15
+          }
+          Get-Date
+
+      - name: The build of the round
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-win-x86_64
+          run-id: ${{ env.ROUND }}
+          github-token: ${{ github.token }}
+          path: dist
+
+      - name: The version
+        id: product
+        run: |
+          $version = (Get-Content -LiteralPath ide/.version -Raw).Trim()
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Get-ChildItem dist | Format-Table Name, Length -AutoSize | Out-String -Width 200 | Write-Host
+
+      - name: Unpack it
+        id: unpack
+        env:
+          VERSION: ${{ steps.product.outputs.version }}
+        run: |
+          $7z = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+          $zip = "dist/OXT-Beyond-$env:VERSION-win-x86_64-portable.zip"
+          & $7z x -y -odist/unpacked $zip | Select-Object -Last 5 | Write-Host
+          if ($LASTEXITCODE -ne 0) { throw '7z failed' }
+          $exe = Get-ChildItem -LiteralPath dist/unpacked -Recurse -File -Filter OXT-Beyond.exe | Select-Object -First 1
+          New-Item -ItemType Directory -Force -Path dist/stage | Out-Null
+          Move-Item -LiteralPath $exe.DirectoryName -Destination "dist/stage/OXT-Beyond-$env:VERSION"
+          Get-ChildItem "dist/stage/OXT-Beyond-$env:VERSION" | Format-Table Name -AutoSize | Out-String | Write-Host
+
+      - name: IDE screenshots, light
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        id: ui_tour_light
+        timeout-minutes: 25
+        env:
+          VERSION: ${{ steps.product.outputs.version }}
+        run: python tools/ci/ui_tour.py --install "dist/stage/OXT-Beyond-$env:VERSION" --platform win-x86_64 --appearance light --out "$env:RUNNER_TEMP\build-logs\ui-tour\light"
+
+      - name: IDE screenshots, dark
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        id: ui_tour_dark
+        timeout-minutes: 25
+        env:
+          VERSION: ${{ steps.product.outputs.version }}
+        run: python tools/ci/ui_tour.py --install "dist/stage/OXT-Beyond-$env:VERSION" --platform win-x86_64 --appearance dark --out "$env:RUNNER_TEMP\build-logs\ui-tour\dark"
+
+      - name: Everyday IDE tasks, light
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        id: everyday_light
+        timeout-minutes: 20
+        env:
+          VERSION: ${{ steps.product.outputs.version }}
+        run: python tools/ci/ui_tour.py --install "dist/stage/OXT-Beyond-$env:VERSION" --platform win-x86_64 --script tools/ci/everyday-tasks.livecodescript --timeout 900 --appearance light --out "$env:RUNNER_TEMP\build-logs\ui-tour\everyday-light"
+
+      - name: Everyday IDE tasks, dark
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        timeout-minutes: 20
+        env:
+          VERSION: ${{ steps.product.outputs.version }}
+        run: python tools/ci/ui_tour.py --install "dist/stage/OXT-Beyond-$env:VERSION" --platform win-x86_64 --script tools/ci/everyday-tasks.livecodescript --timeout 900 --appearance dark --out "$env:RUNNER_TEMP\build-logs\ui-tour\everyday-dark"
+
+      - name: Start the IDE
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        timeout-minutes: 5
+        env:
+          VERSION: ${{ steps.product.outputs.version }}
+        run: |
+          $log = "$env:RUNNER_TEMP\build-logs\ide-start\startup-windows.txt"
+          New-Item -ItemType Directory -Force -Path (Split-Path $log) | Out-Null
+          $exe = Join-Path (Resolve-Path "dist/stage/OXT-Beyond-$env:VERSION") 'OXT-Beyond.exe'
+          python tools/ci/startup_windows.py --seconds 60 --log $log --launch $exe
+          $status = $LASTEXITCODE
+          if ($status -eq 1) {
+            $ghosts = (Select-String -Path $log -Pattern '^GHOST ' | ForEach-Object { $_.Line.Substring(6) }) -join '; '
+            Write-Output "::error title=IDE start::Windows came and went while the IDE started: $ghosts"
+          } elseif ($status -eq 2) {
+            Write-Output "::error title=IDE start::The IDE ended by itself within 60 seconds of starting"
+          } elseif ($status -ne 0) {
+            Write-Output "::error title=IDE start::The window watcher (tools/ci/startup_windows.py) ended with exit status $status"
+          }
+          exit $status
+
+      - name: Web standalone check
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        id: web_check
+        timeout-minutes: 20
+        env:
+          VERSION: ${{ steps.product.outputs.version }}
+          PLAYWRIGHT_VERSION: 1.56.0
+        run: |
+          $venv = Join-Path $env:RUNNER_TEMP 'playwright'
+          $work = Join-Path $env:RUNNER_TEMP 'web-check'
+          $logs = Join-Path $env:RUNNER_TEMP 'build-logs\web-check'
+          python -m venv $venv
+          if ($LASTEXITCODE -ne 0) { throw 'python -m venv failed' }
+          $python = Join-Path $venv 'Scripts\python.exe'
+          & $python -m pip install --quiet "playwright==$env:PLAYWRIGHT_VERSION"
+          if ($LASTEXITCODE -ne 0) { throw 'pip install playwright failed' }
+          # The browser comes from Playwright's download host, which a
+          # runner could not reach on 2026-12-13 (the night's macOS build
+          # failed on it): four tries, a minute apart.
+          foreach ($i in 1..4) {
+            & $python -m playwright install chromium
+            if ($LASTEXITCODE -eq 0) { break }
+            if ($i -eq 4) { throw 'playwright install chromium failed 4 times (see above)' }
+            Start-Sleep -Seconds 60
+          }
+          try {
+            & $python tools/ci/web_check.py --install "dist/stage/OXT-Beyond-$env:VERSION" --platform win-x86_64 --work $work
+            $code = $LASTEXITCODE
+          }
+          finally {
+            New-Item -ItemType Directory -Force -Path $logs | Out-Null
+            Get-ChildItem -LiteralPath $work -File -ErrorAction SilentlyContinue |
+              Where-Object { $_.Extension -in '.png', '.txt' } |
+              Copy-Item -Destination $logs -Force
+          }
+          if ($code -ne 0) { throw "web_check.py failed with exit code $code" }
