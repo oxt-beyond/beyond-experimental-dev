@@ -35,14 +35,16 @@ Written to --out, where <root> is OXT-Beyond-<version>:
                                      an entry for every empty folder
     <root>-win-x86_64-binaries.zip   win-x86_64-bin/ without *.pdb, and the
                                      staged licence files at the top
-    <root>-win-x86_64-symbols.zip    the *.pdb files under win-x86_64-bin/
+    <root>-win-x86_64-symbols.zip    the *.pdb files under win-x86_64-bin/,
+                                     and the licence files at the top
   linux-<arch>
     <root>-linux-<arch>.tar.xz           the staged folder as <root>/
     <root>-linux-<arch>-binaries.tar.xz  linux-<arch>-bin/ without *.dbg and
                                          the build's own tools (see below),
                                          and the licence files at the top
     <root>-linux-<arch>-symbols.tar.xz   the *.dbg files under linux-<arch>-bin/
-                                         (not the build tools')
+                                         (not the build tools'), and the
+                                         licence files at the top
   linux-<arch>, a layout whose engine is the GTK 3 build's: the same, with
   "-gtk3" after the platform, <root>-linux-<arch>-gtk3.tar.xz and so on; the
   staged folder is <root>-gtk3/ there, and the build linux-<arch>-gtk3-bin/
@@ -63,7 +65,8 @@ Written to --out, where <root> is OXT-Beyond-<version>:
                                          own tools (see below), and the
                                          licence files at the top
     <root>-mac-<arch>-symbols.zip        the *.dSYM bundles under Release/
-                                         (not the build tools')
+                                         (not the build tools'), and the
+                                         licence files at the top
   --flavor core (a Core layout, tools/oxt/components.py core): the package
   alone (and on macOS the disk image), with "-core" after the platform:
     <root>-win-x86_64-core-portable.zip, <root>-linux-<arch>-core.tar.xz,
@@ -845,9 +848,10 @@ def write_dmg(p, stage, out, version, log, attempts=4, flavor='full', fast=False
 
 
 def licence_entries(p, stage):
-    """The staged licence files: [(file, name at the archive's top)]."""
+    """The staged licence files (package.ALL_LICENCE_FILES): [(file, name at
+    the archive's top)]."""
     out = []
-    for name in package.LICENCE_FILES:
+    for name in package.ALL_LICENCE_FILES:
         path = os.path.join(stage, *(p.tools + name).split('/'))
         if not os.path.isfile(path):
             raise DistError('%s is missing from the staged folder' % (p.tools + name))
@@ -902,13 +906,14 @@ class _Router(object):
             target.add_member(m, name, src, linkname)
 
     def finish(self, licences):
-        """Write what is left and return (binaries entries, symbols
-        entries)."""
+        """Write what is left, with the licence files in both archives, and
+        return (binaries entries, symbols entries)."""
         if self.p.family == 'windows':
             return (write_zip_windows(self.bin_out, self.bins + licences, [], self.level),
-                    write_zip_windows(self.sym_out, self.syms, [], self.level))
+                    write_zip_windows(self.sym_out, self.syms + licences, [], self.level))
         for path, name in licences:
             self.bin.add_path(path, name)
+            self.sym.add_path(path, name)
         self.bin.close()
         self.sym.close()
         return self.bin.count, self.sym.count
@@ -1038,7 +1043,8 @@ def write_binaries(p, bin_dir, bin_tar, bin_out, sym_out, licences, levels, log,
         log('Left out of the binaries and symbols archives: %d entries of the build\'s own tools (%s), see '
             'THIRD-PARTY-NOTICES.md "GENTLE"' % (sum(left_out.values()), ', '.join(sorted(left_out))))
     if not r.counts['symbols']:
-        log('WARNING: the build output has no debug symbols; %s is empty' % os.path.basename(sym_out))
+        log('WARNING: the build output has no debug symbols; %s holds only the licence files'
+            % os.path.basename(sym_out))
     return counts
 
 

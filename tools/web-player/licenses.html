@@ -1,0 +1,63 @@
+<!doctype html>
+<!--
+Copyright (C) 2026 OXT-Beyond contributors.
+
+This file is part of OXT-Beyond, licensed under the GNU General Public
+License v3; see LICENSE in the repository.
+
+The Stack Player's page of licences, licenses/index.html in the player's
+folder. build_player.py (put_licences) writes it from this file, beside
+the licence files that it lists, and puts in the address of the source
+code and a line for each xTalk Suite member whose extensions the player
+has.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Licenses and source code · Stack Player</title>
+<link rel="license" href="LICENSE.txt">
+<style>
+:root{color-scheme:light dark;--fg:#1b2430;--bg:#fbfaf7;--link:#b03a00;--muted:#5a6675}
+@media (prefers-color-scheme:dark){:root{--fg:#e8edf4;--bg:#101722;--link:#ff9a4d;--muted:#9aa8ba}}
+body{margin:0;background:var(--bg);color:var(--fg);font:1.05rem/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,sans-serif}
+main{max-width:44rem;margin:0 auto;padding:2rem 1.2rem 3rem}
+h1{font-size:1.7rem;line-height:1.2;margin:0 0 1rem}
+h2{font-size:1.15rem;margin:2rem 0 .4rem}
+a{color:var(--link)}
+ul{padding-left:1.2rem;margin:.4rem 0}
+li{margin:.3rem 0}
+.muted{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<h1>Licenses and source code</h1>
+<p>The Stack Player is part of OXT-Beyond, which is free software. You may use it, share it and change it under the <a href="LICENSE.txt">GNU General Public License, version 3</a>. It comes with no warranty.</p>
+<p>The source code of this player and its engine is at <a href="@SOURCE_URL@">@SOURCE_URL@</a>.</p>
+
+<h2>OXT-Beyond</h2>
+<ul>
+<li><a href="LICENSE.txt">GNU General Public License, version 3</a></li>
+<li><a href="LICENSE-EXCEPTION.txt">Additional permission</a>, to combine parts of it with OpenSSL and with Microsoft's ATL</li>
+<li><a href="ADDITIONAL-TERMS.txt">Additional terms</a>: the notices and the credit that every copy keeps</li>
+</ul>
+
+<h2>The libraries and fonts inside it</h2>
+<ul>
+<li><a href="Open%20Source%20Licenses.txt">The license of each one</a>, in full</li>
+<li><a href="THIRD-PARTY-NOTICES.txt">What each one is</a>, which version, and where it is used</li>
+</ul>
+<p class="muted">Both cover all of OXT-Beyond, so they also name parts that only its desktop program has.</p>
+
+<h2>The xTalk Suite extensions inside it</h2>
+<ul>
+@EXTENSIONS@
+</ul>
+
+<h2>The stacks you play</h2>
+<p>The sample stacks come with OXT-Beyond. Any other stack you open belongs to the people who made it, and has its own license.</p>
+</main>
+</body>
+</html>

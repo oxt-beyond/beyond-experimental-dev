@@ -751,8 +751,8 @@ writes to `dist\` (`<ver>` is the content of `ide/.version`, for example
 | File | Contents |
 | --- | --- |
 | `OXT-Beyond-<ver>-win-x86_64-portable.zip` | The staged program folder, under one top folder `OXT-Beyond-<ver>\`. |
-| `OXT-Beyond-<ver>-win-x86_64-binaries.zip` | `win-x86_64-bin` without `.pdb` files, plus `LICENSE`, `LICENSE-EXCEPTION.md` and `THIRD-PARTY-NOTICES.md`. Extracting it into the root of a source checkout gives the same layout as a build. |
-| `OXT-Beyond-<ver>-win-x86_64-symbols.zip` | The `.pdb` debug symbols, under `win-x86_64-bin\`. |
+| `OXT-Beyond-<ver>-win-x86_64-binaries.zip` | `win-x86_64-bin` without `.pdb` files, plus the licence files (`LICENSE`, `LICENSE-EXCEPTION.md`, `ADDITIONAL-TERMS.md`, `THIRD-PARTY-NOTICES.md` and `Open Source Licenses.txt`). Extracting it into the root of a source checkout gives the same layout as a build. |
+| `OXT-Beyond-<ver>-win-x86_64-symbols.zip` | The `.pdb` debug symbols, under `win-x86_64-bin\`, plus the licence files. |
 | `OXT-Beyond-<ver>-xtalk-sources.zip` | Only with `-XtalkSourcesZip` (CI sets it for release builds): every file the [xTalk Suite extensions](#xtalk-suite-extensions) pin, as packaging took them, with the manifest. |
 | `SHA256SUMS` | Checksums of the zips. [`build-installer.ps1`](#installer) rewrites it when it adds the installer. |
 
@@ -904,7 +904,7 @@ python3 tools/oxt/package_dist.py --summary /tmp/stage.json \
 This writes `OXT-Beyond-<ver>-linux-x86_64.tar.xz` (the program folder
 `OXT-Beyond-<ver>`), `-binaries.tar.xz` (`linux-x86_64-bin` without the
 `.dbg` files, plus the licence files), `-symbols.tar.xz` (the `.dbg`
-files) and `SHA256SUMS`. Besides the engine (`OXT-Beyond`) and the IDE,
+files, plus the licence files) and `SHA256SUMS`. Besides the engine (`OXT-Beyond`) and the IDE,
 the folder has the launcher `oxt-beyond`, `install.sh`, `uninstall.sh`
 and `linux/` (desktop entry, MIME types, icons and the library list the
 launcher checks), from
@@ -1063,7 +1063,7 @@ asset is one zip archive with a fixed URL, size and SHA-256:
 | `android_engine` | Optional, the runtimes asset only: the folder of OXT-Beyond's own Android engine (`Runtime/Android/Beyond`) when the asset carries it, built from the commit `source` names (see [Building the Android engine](#15-building-the-android-engine)). |
 | `description`, `licence`, `source` | Text for people and reports. |
 
-Today there is one asset, `oxt-runtimes-0.2.9`: the Windows (x86-64
+Today there is one asset, `oxt-runtimes-0.2.10`: the Windows (x86-64
 and x86) and Linux (x86-64 and x86) runtimes and the time zone library's
 code for them and its zoneinfo data, made from this repository's CI
 builds, the Android runtime's Java layer (`Runtime/Android/Classes`)
@@ -1072,11 +1072,11 @@ built from the same commit, and OXT-Beyond's own Android engine
 the rest of the Android runtime and its
 time zone library code carried over unchanged from the earlier asset
 `oxt-runtimes-1.15` (OpenXTalk Lite 1.15's files). Its `PROVENANCE.md` (installed as
-`PROVENANCE-oxt-runtimes-0.2.9.md`) names the commit and the CI
+`PROVENANCE-oxt-runtimes-0.2.10.md`) names the commit and the CI
 runs and lists every file; the 1.15 asset's provenance comes with it as
 `PROVENANCE-oxt-runtimes-1.15.md`. It is published as the file
-`oxt-runtimes-0.2.9.zip` of this repository's release
-`runtimes-0.2.9`. Each package leaves out the part its own build
+`oxt-runtimes-0.2.10.zip` of this repository's release
+`runtimes-0.2.10`. Each package leaves out the part its own build
 makes (the entry's `exclude`). The manifest names that release in this
 repository, so a fork downloads it from here too. To package
 without the external assets, for example while a new asset is not
@@ -2883,8 +2883,8 @@ build again.
 `cmd /c ..\make.cmd` rather than `..\make.cmd`.
 
 **Packaging fails to download the runtimes asset**
-(`oxt-runtimes-0.2.9.zip`). The download comes from this
-repository's `runtimes-0.2.9` release (also in a fork, which needs
+(`oxt-runtimes-0.2.10.zip`). The download comes from this
+repository's `runtimes-0.2.10` release (also in a fork, which needs
 no copy of its own), so a failure is usually the network:
 a proxy or firewall, or no access to `github.com` and its download
 servers. Copy the file into the cache folder, where it is used without
@@ -3344,10 +3344,10 @@ it.
    `ide/.codename` holds the release name ("Frankenstein" for 0.2.1 to
    0.2.7-rc.5, "Bug Hunt" for 0.2.7-rc.6 to 0.2.7-rc.6.19, "Make It So"
    for 0.2.7 and kept for 0.2.8-dp.1, 0.2.8-dp.2, 0.2.8-dp.2.1,
-   0.2.8-dp.3, 0.2.8-dp.4, 0.2.8-rc.1, 0.2.8-rc.2, 0.2.8 and 0.2.9),
-   which the About window shows and the GitHub release's title carries;
-   change it for a release with a new name, together with its artwork
-   (`Installer/oxt-beyond/branding/README.md`).
+   0.2.8-dp.3, 0.2.8-dp.4, 0.2.8-rc.1, 0.2.8-rc.2, 0.2.8, 0.2.9 and
+   0.2.10), which the About window shows and the GitHub release's title
+   carries; change it for a release with a new name, together with its
+   artwork (`Installer/oxt-beyond/branding/README.md`).
    Fold the pull requests' changelog fragments into the "Unreleased"
    section of [CHANGELOG.md](CHANGELOG.md) with
    `python3 tools/ci/changelog.py fold`, which deletes them
@@ -3455,12 +3455,13 @@ it.
 
    | Platform | Files (`OXT-Beyond-<version>-...`) |
    | --- | --- |
-   | Windows x86-64 | `win-x86_64-setup.exe`, `win-x86_64-portable.zip`, `win-x86_64-binaries.zip`, `win-x86_64-symbols.zip`, `win-x86_64-server.zip` |
-   | macOS universal | `mac-universal.dmg`, `mac-universal.zip`, `mac-universal-binaries.tar.xz`, `mac-universal-symbols.zip`, `mac-universal-server.zip` |
-   | Linux x86-64 | `linux-x86_64.tar.xz`, `linux-x86_64-binaries.tar.xz`, `linux-x86_64-symbols.tar.xz`, `linux-x86_64-server.zip`, `linux-x86_64.AppImage` (and the same for `linux-arm64`) |
+   | Windows x86-64 | `win-x86_64-setup.exe`, `win-x86_64-portable.zip`, `win-x86_64-core-setup.exe`, `win-x86_64-core-portable.zip`, `win-x86_64-binaries.zip`, `win-x86_64-symbols.zip`, `win-x86_64-server.zip` |
+   | macOS universal | `mac-universal.dmg`, `mac-universal.zip`, `mac-universal-core.dmg`, `mac-universal-core.zip`, `mac-universal-binaries.tar.xz`, `mac-universal-symbols.zip`, `mac-universal-server.zip` |
+   | Linux x86-64 | `linux-x86_64.tar.xz`, `linux-x86_64-core.tar.xz`, `linux-x86_64-binaries.tar.xz`, `linux-x86_64-symbols.tar.xz`, `linux-x86_64-server.zip`, `linux-x86_64.AppImage` (and the same for `linux-arm64`) |
    | Linux x86-64 with GTK 3 | `linux-x86_64-gtk3.tar.xz`, `linux-x86_64-gtk3-core.tar.xz`, `linux-x86_64-gtk3-binaries.tar.xz`, `linux-x86_64-gtk3-symbols.tar.xz`, `linux-x86_64-gtk3.AppImage` (and the same for `linux-arm64`; the server engine has no GTK, so there is no server zip) |
    | Other xTalks' IDEs | `xtalk-assistant-plugin.lce`, `mcp-bridge-plugin.lce` (built by the publish job, `tools/plugins`) |
    | Web | `web-player.zip` (the Stack Player, made by the Linux x86-64 package job), `web-ide.zip` (the web IDE, made by the Web IDE job), `web-bundle.zip` (both, with their compressed copies and web server settings, to put on a web host; built by the publish job, `tools/web-host`) |
+   | Components | `components.txt`, `runtime-<id>.zip` and `extension-<member>.zip`: what the Core downloads leave out (`tools/oxt/components.py`) |
    | All | `xtalk-sources.zip`, and `SHA256SUMS` |
 
    Edit the notes afterwards if needed: say what changed and repeat the

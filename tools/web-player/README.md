@@ -140,6 +140,16 @@ message order and its scripts fixed as the import fixes them now
 (`revHyperCardFixScripts`), only in memory; the file in the library is not
 changed. A stack that plays without such an error is never changed.
 
+Its licences go with it, in `licenses/`: the GPL, the text of every
+library's and font's licence (`Open Source Licenses.txt` of the IDE that
+built it), the notices, and those of the xTalk Suite extensions it has,
+with a page (`licenses/index.html`) that lists them and says where the
+source is. The GPL and most of the libraries' licences ask for that
+wherever a copy of the engine goes, so keep the folder when you put the
+player on a server. The home page and About link to it, and the bare
+player's Open card; nothing is added to a page that shows a stack.
+`--source-url` says where the source is: CI gives the commit it builds.
+
 **A stack is a program.** In the player it can do what the page can:
 run JavaScript, read and write what other stacks saved for that site, and
 make requests with that site's cookies. Host the player on a site of its
@@ -207,6 +217,7 @@ answering no.
 | `build-player.livecodescript` | run by the IDE: makes the player stack (and the sample stacks) and builds it with `revSaveAsEmscriptenStandalone` |
 | `play.html` | the bare player (above), written as `play/index.html` |
 | `index.html` | the page: the home, library, About panel and bar in HTML, and the engine's canvas for the stack; it writes the files it is given into the engine's `/uploads` and calls the player stack's `playerFromPage` |
+| `licenses.html` | the page of licences (above), written as `licenses/index.html` |
 | `stacks/` | the three stacks the home page features and the small samples with a picture, each with a picture of its first card (`.webp`, 960 wide at most); each one before the Phone Starter carries the colourized Script Viewer as a substack |
 | `phone-starter.livecodescript`, `phone-starter-stack.livecodescript` | build `stacks/Phone Starter.oxtstack` (see below) |
 | `responsive-starter.livecodescript`, `responsive-starter-stack.livecodescript` | build `stacks/Responsive Starter.oxtstack` (see below) |

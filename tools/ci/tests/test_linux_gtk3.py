@@ -550,7 +550,7 @@ class TheNames(unittest.TestCase):
         for path, data in [(os.path.join(stage, 'OXT-Beyond'), self.ENGINES[gtk]),
                            (os.path.join(build, 'LiveCode-Community'), self.ENGINES[gtk]),
                            (os.path.join(build, 'LiveCode-Community.dbg'), b'\x7fELF symbols')] + \
-                [(os.path.join(stage, name), b'words') for name in package.LICENCE_FILES]:
+                [(os.path.join(stage, name), b'words') for name in package.ALL_LICENCE_FILES]:
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, 'wb') as f:
                 f.write(data)
@@ -584,7 +584,7 @@ class TheNames(unittest.TestCase):
             for end, folder in folders.items():
                 with tarfile.open(os.path.join(out, base + end)) as t:
                     tops = set(name.split('/')[0] for name in t.getnames())
-                self.assertEqual(tops - set(package.LICENCE_FILES), {folder}, end)
+                self.assertEqual(tops - set(package.ALL_LICENCE_FILES), {folder}, end)
             with open(os.path.join(out, 'SHA256SUMS'), encoding='utf-8') as f:
                 sums = dict(reversed(line.split('  ')) for line in f.read().splitlines())
             for end in folders:

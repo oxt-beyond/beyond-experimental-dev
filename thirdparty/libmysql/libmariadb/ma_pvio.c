@@ -114,9 +114,20 @@ MARIADB_PVIO *ma_pvio_init(MA_PVIO_CINFO *cinfo)
    * correct values for read and write */
   if (pvio->methods->set_timeout)
   {
-    pvio->methods->set_timeout(pvio, PVIO_CONNECT_TIMEOUT, cinfo->mysql->options.connect_timeout);
-    pvio->methods->set_timeout(pvio, PVIO_READ_TIMEOUT, cinfo->mysql->options.connect_timeout);
-    pvio->methods->set_timeout(pvio, PVIO_WRITE_TIMEOUT, cinfo->mysql->options.connect_timeout);
+    /*
+      OXT-Beyond: with no connect timeout, the read and write timeouts hold for
+      the login as well, as in MySQL Connector/C 6.0. Without this a server
+      that takes the connection and never says anything (another service on
+      that port, say) keeps the caller waiting for ever.
+    */
+    const struct st_mysql_options *options= &cinfo->mysql->options;
+    pvio->methods->set_timeout(pvio, PVIO_CONNECT_TIMEOUT, options->connect_timeout);
+    pvio->methods->set_timeout(pvio, PVIO_READ_TIMEOUT,
+                               options->connect_timeout ? options->connect_timeout
+                                                        : options->read_timeout);
+    pvio->methods->set_timeout(pvio, PVIO_WRITE_TIMEOUT,
+                               options->connect_timeout ? options->connect_timeout
+                                                        : options->write_timeout);
   }
 
   if (!(pvio->cache= calloc(1, PVIO_READ_AHEAD_CACHE_SIZE)))
