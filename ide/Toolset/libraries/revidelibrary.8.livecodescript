@@ -10605,6 +10605,59 @@ function revIDEModelessPaletteSession pPlatform, pSessionWM, pSession
 end revIDEModelessPaletteSession
 
 /**
+Whether a session is one of Xfce's
+
+pPlatform: The platform, as the platform gives it
+pDesktop: The value of $XDG_CURRENT_DESKTOP
+pSession: The value of $DESKTOP_SESSION
+
+Returns: True on Linux when pDesktop names Xfce ("XFCE") or pSession is
+one of its sessions ("xfce", "xubuntu"); otherwise false.
+**/
+function revIDEXfceSession pPlatform, pDesktop, pSession
+   if pPlatform is not "Linux" then return false
+   return pDesktop contains "xfce" or pSession contains "xfce" or pSession is "xubuntu"
+end revIDEXfceSession
+
+local sRaisedWindowTakesKeyboard
+
+/**
+Whether a window that the IDE raises gets the keyboard too on this desktop
+
+Returns: True in a session of Xfce (<revIDEXfceSession>), and anywhere else
+once <revIDESetRaisedWindowTakesKeyboard> has said so; otherwise false.
+
+Description:
+Xfce's window manager (xfwm4) gives the keyboard to a window that its
+program raises, unless that window was the last one raised. Each time one of
+the IDE's stacks gets the keyboard, the menu bar raises the Script Editor,
+the Inspector and the Tools palette (mbFixUpRestoreState), and the Inspector
+raises itself as it follows the selection. Where this is true both leave a
+window that shows already where it is: the stack that was clicked lost the
+keyboard to it.
+**/
+function revIDERaisedWindowTakesKeyboard
+   if sRaisedWindowTakesKeyboard is empty then
+      put revIDEXfceSession(the platform, $XDG_CURRENT_DESKTOP, $DESKTOP_SESSION) \
+            into sRaisedWindowTakesKeyboard
+   end if
+   return sRaisedWindowTakesKeyboard
+end revIDERaisedWindowTakesKeyboard
+
+/**
+Says whether a window that the IDE raises gets the keyboard too
+
+pTakesKeyboard: True or false, or empty to go by the session again
+
+Description:
+The menu bar's mbNoticeRaiseCircle calls this when it sees that this desktop
+does what <revIDERaisedWindowTakesKeyboard> is about.
+**/
+command revIDESetRaisedWindowTakesKeyboard pTakesKeyboard
+   put pTakesKeyboard into sRaisedWindowTakesKeyboard
+end revIDESetRaisedWindowTakesKeyboard
+
+/**
 Shows the Tools palette when the IDE has started
 
 pStackName: The name of the Tools palette's stack, hidden

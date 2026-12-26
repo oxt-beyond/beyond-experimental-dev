@@ -8,7 +8,9 @@ binaries zip; on macOS the disk image, the app zip and the binaries
 tar.xz; on Linux the program tar.xz and the binaries tar.xz) also
 contain software and content written by other people under other terms.
 This file lists them, with their licence and where the licence text can
-be found.
+be found. The texts themselves travel with every download, in
+[`ide/Open Source Licenses.txt`](ide/Open%20Source%20Licenses.txt) (see
+[The IDE's own notice file](#the-ides-own-notice-file)).
 
 It covers the Windows x86-64 packages, the macOS universal packages
 (what differs from Windows is in [The macOS app](#the-macos-app)), the
@@ -57,18 +59,18 @@ publishes for each file (pinned in `prebuilt/cef-sha1sums`). Until
 only), mirrored in the
 [`prebuilts-v1` release](https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/tag/prebuilts-v1);
 the packages had CEF 74 until 0.2.8-dp.2 brought CEF 156.
-The licence texts of OpenSSL, curl and ICU are in the IDE's notice file
+All their licence texts are in the IDE's notice file
 (see [The IDE's own notice file](#the-ides-own-notice-file)), which the
 packages install.
 
 | Component | Version | Where it ends up | Licence | Licence text |
 | --- | --- | --- | --- | --- |
-| Chromium Embedded Framework (CEF) | 156.0.26+g8ea0c73 | `Externals/CEF/libcef.dll` and resources; used by the browser widget and revBrowser | BSD 3-clause | [`thirdparty/libcef/LICENSE.txt`](thirdparty/libcef/LICENSE.txt), [upstream](https://github.com/chromiumembedded/cef/blob/master/LICENSE.txt) |
-| Chromium (inside CEF, including V8 and `chrome_elf.dll`) | 156.0.8078.88 | `Externals/CEF/` (`libcef.dll`, `*.pak`, `icudtl.dat`, `v8_context_snapshot.bin`) | BSD 3-clause for Chromium's own code; Chromium includes many other components under their own licences (see `third_party/` in the Chromium source for that version) | [Chromium LICENSE](https://github.com/chromium/chromium/blob/156.0.8078.88/LICENSE) |
-| ANGLE | as built into Chromium 156 | inside `Externals/CEF/libcef.dll` | BSD 3-clause | [upstream](https://github.com/google/angle/blob/main/LICENSE) |
-| SwiftShader | as bundled with Chromium 156 | `Externals/CEF/vk_swiftshader.dll`, `vk_swiftshader_icd.json` | Apache License 2.0 | [upstream](https://github.com/google/swiftshader/blob/master/LICENSE.txt) |
-| Vulkan loader | as bundled with Chromium 156 | `Externals/CEF/vulkan-1.dll` | Apache License 2.0 | [upstream](https://github.com/KhronosGroup/Vulkan-Loader/blob/main/LICENSE.txt) |
-| DirectX Shader Compiler (`dxcompiler.dll`) | as shipped in the CEF binary distribution | `Externals/CEF/` (64-bit Windows; CEF's 32-bit distribution has none, so `Runtime/Windows/x86-32` has none) | University of Illinois/NCSA Open Source License | [upstream](https://github.com/microsoft/DirectXShaderCompiler/blob/main/LICENSE.TXT) |
+| Chromium Embedded Framework (CEF) | 156.0.26+g8ea0c73 | `Externals/CEF/libcef.dll` and resources; used by the browser widget and revBrowser | BSD 3-clause | [`thirdparty/libcef/LICENSE.txt`](thirdparty/libcef/LICENSE.txt), also in `ide/Open Source Licenses.txt`; [upstream](https://github.com/chromiumembedded/cef/blob/master/LICENSE.txt) |
+| Chromium (inside CEF, including V8 and `chrome_elf.dll`) | 156.0.8078.88 | `Externals/CEF/` (`libcef.dll`, `*.pak`, `icudtl.dat`, `v8_context_snapshot.bin`) | BSD 3-clause for Chromium's own code; Chromium includes many other components under their own licences (see `third_party/` in the Chromium source for that version), FFmpeg under the GNU LGPL 2.1 among them | in `ide/Open Source Licenses.txt`; the other components' notices are inside `resources.pak`, and a browser widget shows them at `chrome://credits`; [Chromium LICENSE](https://github.com/chromium/chromium/blob/156.0.8078.88/LICENSE) |
+| ANGLE | as built into Chromium 156 | inside `Externals/CEF/libcef.dll` | BSD 3-clause | in `ide/Open Source Licenses.txt`; [upstream](https://github.com/google/angle/blob/main/LICENSE) |
+| SwiftShader | as bundled with Chromium 156 | `Externals/CEF/vk_swiftshader.dll`, `vk_swiftshader_icd.json` | Apache License 2.0 | in `ide/Open Source Licenses.txt`; [upstream](https://github.com/google/swiftshader/blob/master/LICENSE.txt) |
+| Vulkan loader | as bundled with Chromium 156 | `Externals/CEF/vulkan-1.dll` | Apache License 2.0 | in `ide/Open Source Licenses.txt`; [upstream](https://github.com/KhronosGroup/Vulkan-Loader/blob/main/LICENSE.txt) |
+| DirectX Shader Compiler (`dxcompiler.dll`) | as shipped in the CEF binary distribution | `Externals/CEF/` (64-bit Windows; CEF's 32-bit distribution has none, so `Runtime/Windows/x86-32` has none) | University of Illinois/NCSA Open Source License | in `ide/Open Source Licenses.txt`; [upstream](https://github.com/microsoft/DirectXShaderCompiler/blob/main/LICENSE.TXT) |
 | Direct3D shader compiler (`d3dcompiler_47.dll`) | as shipped in the CEF binary distribution | `Externals/CEF/` | Microsoft redistributable file, not open source; Microsoft's terms apply | not in this repository |
 | OpenSSL | 3.5.9 | statically linked into `revsecurity` (which the engines and database drivers use for SSL and encryption), into the server engine and into the web engine (without the parts that it does not use: `prebuilt/scripts/build-openssl.sh`) | Apache License 2.0 | in [`ide/Open Source Licenses.txt`](ide/Open%20Source%20Licenses.txt); [upstream](https://github.com/openssl/openssl/blob/openssl-3.5.9/LICENSE.txt) |
 | libcurl | 8.22.0 (headers in `thirdparty/libcurl/include`) | statically linked into the server engine on Windows and Linux (`server-community`, in the binaries archives, and `oxt-beyond-server` and `livecode-community-server`, the same file, in the server zips) | curl licence (MIT/X style) | [`thirdparty/libcurl/COPYING`](thirdparty/libcurl/COPYING), also in `ide/Open Source Licenses.txt` |
@@ -87,7 +89,8 @@ repository; on Windows from 0.2.1-rc.3 on, before which it was LiveCode
 Ltd's archive of the same sources). A few pieces, such as the CEF C++
 wrapper, are compiled from `thirdparty/` during the normal build
 instead. Either way the source and, where upstream provided it, the
-licence text are in `thirdparty/`.
+licence text are in `thirdparty/`, and `ide/Open Source Licenses.txt` has
+the text of every one that asks for it.
 
 | Component | Version | Used by | Licence | Licence text |
 | --- | --- | --- | --- | --- |
@@ -105,7 +108,7 @@ licence text are in `thirdparty/`.
 | libxslt | 1.1.45, with local changes (see [`thirdparty/libxslt/ORIGIN`](thirdparty/libxslt/ORIGIN)) | revXML, web engine | MIT-style | [`thirdparty/libxslt/docs/COPYING`](thirdparty/libxslt/docs/COPYING) |
 | SQLite | 3.54.1 (with the change described in `thirdparty/libsqlite/ORIGIN`), and its regexp extension (`ext/misc/regexp.c`) | `dbsqlite.dll`, web engine | Public domain | header of `thirdparty/libsqlite/include/sqlite3.h`, [sqlite.org/copyright.html](https://www.sqlite.org/copyright.html) |
 | sqlitedataset | 0.1.0 | `dbsqlite.dll`, web engine | MIT | [`thirdparty/libsqlite/docs/LICENSE`](thirdparty/libsqlite/docs/LICENSE) |
-| MariaDB Connector/C | 3.4.11, with local changes (see [`thirdparty/libmysql/ORIGIN`](thirdparty/libmysql/ORIGIN)) | `dbmysql.dll` | GNU LGPL version 2.1 or later | [`thirdparty/libmysql/COPYING.LIB`](thirdparty/libmysql/COPYING.LIB) |
+| MariaDB Connector/C | 3.4.11, with local changes (see [`thirdparty/libmysql/ORIGIN`](thirdparty/libmysql/ORIGIN)) | `dbmysql.dll` | GNU Library General Public License version 2 or later (its `COPYING.LIB` is the GNU LGPL 2.1, under which OXT-Beyond uses it), but for `ma_dtoa.c`, which came under version 2 alone and is used under the GPLv3, as section 3 of that licence allows; a few of its files have permissive notices of their own (David M. Gay's `dtoa`, the dynamic columns, code from PHP) | [`thirdparty/libmysql/COPYING.LIB`](thirdparty/libmysql/COPYING.LIB); the notices are in `ide/Open Source Licenses.txt` |
 | libpq (from PostgreSQL) | 17.12, with local changes (see [`thirdparty/libpq/ORIGIN`](thirdparty/libpq/ORIGIN)) | `dbpostgresql.dll` | PostgreSQL licence | [`thirdparty/libpq/COPYRIGHT`](thirdparty/libpq/COPYRIGHT) |
 
 Not used by the Windows build, although present in `thirdparty/`:
@@ -120,7 +123,7 @@ iODBC 3.52.16 (with local changes, see
 ODBC driver uses the system `odbc32.dll`). Their
 licences are in `thirdparty/libfreetype/docs/`,
 `thirdparty/libharfbuzz/COPYING`, `thirdparty/libexpat/NOTICE` and
-`thirdparty/libiodbc/docs/`.
+`thirdparty/libiodbc/docs/`, and in `ide/Open Source Licenses.txt`.
 
 ## Third-party code inside LiveCode's own sources
 
@@ -130,6 +133,8 @@ licences are in `thirdparty/libfreetype/docs/`,
 | SHA-2 and SHA-3 code from RHash (Aleksey Kravchenko) | `engine/src/sha256.cpp`, `sha512.cpp`, `sha3.cpp` (compiled into the engines) | Permissive (MIT-style) licence, in the file headers |
 | GENTLE 97 runtime and parser code generated by GENTLE | compiled into `lc-compile` and `lc-compile-ffi-java` (`lc-compile.exe` and `lc-compile-ffi-java.exe` on Windows; installed in `Toolchain/`, in the app under `Contents/Tools/Toolchain/`) | GENTLE's licence for generated software; see [below](#gentle) |
 | IANA time zone code and data | `extensions/libraries/timezone/tz/` (timezone library) | Public domain; some files BSD 3-clause; see [`tz/LICENSE`](extensions/libraries/timezone/tz/LICENSE) |
+| The drawing of controls as the GTK theme does (Mozilla, Brian Ryner) | `engine/src/lnxgtkthemedrawing.cpp` and `.h` (the Linux engines) | MPL 1.1, GPL 2 or later, or LGPL 2.1 or later, at your choice, in the file headers |
+| Google Play billing and the video view (Google, the Android Open Source Project) | `engine/src/java/com/runrev/android/billing/google/` and `engine/src/java/com/android/vending/billing/`, and `nativecontrol/ExtVideoView.java` (the Android runtime's Java classes) | Apache License 2.0, in the file headers |
 | inih (Ben Hoyt) | `extensions/libraries/ini/inih/` (INI library) | BSD 3-clause, [`inih/LICENSE.txt`](extensions/libraries/ini/inih/LICENSE.txt) |
 | QR code generator (John Craig) | `extensions/script-libraries/qr/` | Public domain, stated in the file |
 | HyperCardPreview (Pierre Lorenzi) | its HyperCard test stacks, in `tests/lcs-input-files/hypercard/` (engine tests only; not installed); the HyperCard importer's bitmap decoding in `engine/src/hc.cpp` follows its `BitmapLoading.swift` | MIT, [`hypercard/LICENSE.txt`](tests/lcs-input-files/hypercard/LICENSE.txt) |
@@ -287,8 +292,8 @@ in `Extensions/` and are listed in their own
 | Extension | Author | Terms |
 | --- | --- | --- |
 | `community.openxtalk.plugin.oxtlite` (OXT Lite Custom Functions, `OXTLiteFunctions.livecodescript`, version 0.0.1, February 2024) | Tom Perry (manifest author "OpenXTalk") | Tom Perry's own notice, with a condition; quoted in full [below](#tom-perrys-notice-for-communityopenxtalkpluginoxtlite). |
-| `community.ferruslogic.plugin.devguides` (DevGuides, manifest version 1.0.2, header version 1.0.6, August 2021): alignment guides while dragging objects | FerrusLogic Team ("( c ) FerrusLogic Team" in the header); changed by Tom Perry to be a preference | No licence text is included; only the copyright line and the manifest's "community" element. See [Still to review](#still-to-review). |
-| `org.openxtalk.library.macosnativeapptools` (Openxtalk.org macOS Native Tools, version 1.0.2), with the sample stack `samples/MacOS-Native-Tools-Tester.oxtstack`; macOS only | Paul McClernan | MIT, according to the library's documentation comment ("This library is MIT licensed"). The MIT licence text itself is not included. |
+| `community.ferruslogic.plugin.devguides` (DevGuides, manifest version 1.0.2, header version 1.0.6, August 2021): alignment guides while dragging objects | FerrusLogic Team ("( c ) FerrusLogic Team" in the header); changed by Tom Perry to be a preference | MIT, from FerrusLogic's own repository, https://github.com/Ferruslogic/DevGuides (this copy is its tag `v1.0.6`, commit `249a8ee`, with a few lines changed). The text is in `ide/Open Source Licenses.txt`. |
+| `org.openxtalk.library.macosnativeapptools` (Openxtalk.org macOS Native Tools, version 1.0.2), with the sample stack `samples/MacOS-Native-Tools-Tester.oxtstack`; macOS only | Paul McClernan | MIT, according to the library's documentation comment ("This library is MIT licensed"). The text, with Paul McClernan's name, is in `ide/Open Source Licenses.txt`. |
 | `com.livecode.widget.calendar` (Calendar, 1.0.0) and `com.livecode.widget.piechart` (Pie Chart, 1.0.0), sources `calendar.lcb`, `calendar-support.lcb` and `pieChart.lcb` with compiled modules | Manifest author "LiveCode"; added to OpenXTalk Lite by Terry Little (Pie Chart in .9, both widgets in 1.11) | The sources have no copyright or licence header, and where they were obtained is not recorded. They are not part of LiveCode Community's `extensions/` tree. See [Still to review](#still-to-review). |
 
 #### Tom Perry's notice for `community.openxtalk.plugin.oxtlite`
@@ -352,6 +357,7 @@ These are in `ide/Plugins/` and are installed in `Plugins/`.
 | Puzzle Almanac's pictures, sounds, font and words | `tools/web-player/puzzle-almanac/` (`art/`, `sounds/`, `fonts/`, `data/words.txt`), inside `tools/web-player/stacks/Puzzle Almanac.oxtstack`, which the Stack Player, the web IDE and an installed IDE (`Resources/Examples/Showcase/`) carry; some of the pictures and the font are also on the game's page of the web site, `tools/pages/games/puzzle-almanac/` | The pictures and sounds are Kenney's (https://kenney.nl), CC0 1.0 (public domain), from the packs Letter Tiles, Puzzle Pack 2, Animal Pack Redux, RPG Audio and Voiceover Pack. The font is Atkinson Hyperlegible (below). The words a try may be are ENABLE2K's (the Enhanced North American Benchmark Lexicon, compiled by Alan Beale), which its README places in the public domain: `data/words.txt` keeps its words of 4, 5 and 6 letters. Each licence is in `licenses/` beside them and `SOURCES.md` names the file each comes from; `make_assets.py` there made the pictures larger and the sounds WAV files. The game itself (its builder and script, its puzzles, made by `make_puzzles.py`, and its hidden words and what they mean, `data/answers.txt`) is under the GPLv3, as the rest. |
 | Ember Bricks' sounds, font and levels | `tools/web-player/ember-bricks/` (`sounds/`, `fonts/`, `levels.txt`), inside `tools/web-player/stacks/Ember Bricks.oxtstack`, which the Stack Player, the web IDE and an installed IDE (`Resources/Examples/Showcase/`) carry | The sounds were made for the game by `make_assets.py` there, from sine, square and triangle waves and noise: nothing is recorded and nothing is anyone else's. The game has no pictures: everything it shows is a graphic its builder makes. The levels were drawn for it. So the game (its builder and script), its sounds and its levels are OXT-Beyond's own, under the GPLv3, as the rest. The font is Atkinson Hyperlegible (below), the same two files as Puzzle Almanac's; `SOURCES.md` names each file. Its Online Duel links two players with DataChannelXT (the xTalk Suite's, below), and asks a public STUN server, `stun.l.google.com:19302`, for each player's address on the internet; no part of a match goes through it. Its lobby finds the players for each other through NostrXT (the xTalk Suite's, below) on three public Nostr relays, `wss://nos.lol`, `wss://relay.damus.io` and `wss://nostr.mom`, which are other people's services and the ones xTalk Chat uses: a player who chooses to go online sends them a name and small signed messages of the ephemeral kinds, which relays pass on to the other players and are not meant to keep (some hold them a few minutes), and they see the player's internet address. Nothing is sent to them before that choice, and no part of a match goes through them. |
 | The Box2Dxt platformer | inside `tools/web-player/stacks/Box2Dxt Platformer.oxtstack`, which the Stack Player carries (built by `tools/web-player/box2dxt-platformer.livecodescript` from the files `box2dxt-platformer/pin.json` pins; its picture, `Box2Dxt Platformer.webp`, is of its first level) | The game and the b2k Game Kit in its script are the xTalk Suite's (`box2dxt/examples/box2dxt-platformer.livecodescript`), MIT, © 2026 Seth Morrow and Box2Dxt contributors. Its pictures are Kenney's (https://kenney.nl), CC0 1.0 (public domain), from the suite's `box2dxt/Spritesheets`; its sounds are made by its script. |
+| Live Weather's and Quake Map's data | shown by `tools/web-player/stacks/Live Weather.oxtstack` and `Quake Map.oxtstack`, which the Stack Player, the web IDE and an installed IDE (`Resources/Examples/Showcase/`) carry; it is fetched when the stack runs, and only Quake Map's coastlines are in the stack | The forecasts are Open-Meteo's (https://open-meteo.com) and their place names GeoNames' (https://www.geonames.org), both under Creative Commons Attribution 4.0: Live Weather shows the credit under its title, with links to both and to the licence, and a stack made from it has to keep them. The earthquakes are the U.S. Geological Survey's (https://earthquake.usgs.gov), and the coastlines are Natural Earth's; both are in the public domain. |
 | `oxt-respring.zip` | `ide/Resources/MacOs/` | Tom Perry's macOS helper application (an AppleScript applet) that restarts the IDE after an update on macOS. Not used on Windows. |
 | `Default Preferences/livecode7.rev` | `ide/Resources/` | A preferences template from OpenXTalk Lite's installer. |
 | The rest of `ide/Resources/` (object library, sample icons) | | LiveCode Community's (GPLv3). |
@@ -361,10 +367,10 @@ These are in `ide/Plugins/` and are installed in `Plugins/`.
 | Font | Where | Licence |
 | --- | --- | --- |
 | Adobe Source Code Pro (14 `SourceCodePro-*.ttf` files) | `ide/Toolset/resources/supporting_files/fonts/` | SIL Open Font License 1.1, [`LICENSE.txt`](ide/Toolset/resources/supporting_files/fonts/LICENSE.txt) in the same folder |
-| `fontawesome.ttf` (an icon font named "fontawesome", generated by IcoMoon) | `ide/Toolset/resources/supporting_files/fonts/` | not recorded; see [Still to review](#still-to-review) |
-| `lcideicons.ttf` (icon font generated with Fontello) | `ide/Toolset/resources/supporting_files/fonts/` | not recorded; see [Still to review](#still-to-review) |
+| `fontawesome.ttf` (an icon font named "fontawesome", generated by IcoMoon) | `ide/Toolset/resources/supporting_files/fonts/` | SIL Open Font License 1.1: its icons are Font Awesome 4.1's, by Dave Gandy ([fontawesome.io](http://fontawesome.io)), found by comparing their outlines with that font's. All but ten: nine for lining up and spacing out objects (U+E600 to U+E608) and a dashed square (U+E60B), which match none of the icon sets compared (see [Still to review](#still-to-review)) |
+| `lcideicons.ttf` (icon font generated with Fontello) | `ide/Toolset/resources/supporting_files/fonts/` | Its icons, by comparing their outlines with those of Fontello's sets: 21 from Font Awesome 4 (Dave Gandy), 7 from Entypo (Daniel Bruce) and 1 from Modern Pictograms (John Caserta), all under the SIL Open Font License 1.1; 1 from Maki (MapBox, BSD 3-clause); and `sliders`, which matches none of the sets compared (see [Still to review](#still-to-review)) |
 | ChicagoFLF 2.0 (`ChicagoFLF.ttf`, Robin Casady; a look-alike of the Macintosh font Chicago, loaded only for imported HyperCard stacks) | `ide/Toolset/resources/supporting_files/fonts/hypercard/` | Public domain, by the designer's statement of 2014-01-30 and the font's own licence field; [`README.txt`](ide/Toolset/resources/supporting_files/fonts/hypercard/README.txt) in the same folder quotes it. Taken from the npm package chicago.css 1.0.3. |
-| Droid Sans Mono (`DroidSansMono.ttf`, "Digitized data copyright 2007, Google Corporation", made by Ascender Corporation) | `ide/Documentation/html_viewer/resources/data/api/` (used by the dictionary) | Apache License 2.0, according to the font's own licence field ([licence text](https://www.apache.org/licenses/LICENSE-2.0)). "Droid" is a trademark of Google. |
+| Droid Sans Mono (`DroidSansMono.ttf`, "Digitized data copyright 2007, Google Corporation", made by Ascender Corporation) | `ide/Documentation/html_viewer/resources/data/api/` (used by the dictionary) | Apache License 2.0, according to the font's own licence field (its text is in `ide/Open Source Licenses.txt`; [online](https://www.apache.org/licenses/LICENSE-2.0)). "Droid" is a trademark of Google. |
 | KenVector Future (`kenvector_future.ttf`, Kenney) | `tools/web-player/nova-rescue/fonts/`, inside Nova Rescue's stack, and `tools/pages/games/nova-rescue/` | CC0 1.0 (public domain), with Kenney's UI Pack: Space Expansion (above, "Nova Rescue's pictures, sounds and font") |
 | Kenney Future Narrow (`kenney_future_narrow.ttf`, Kenney) | `tools/web-player/wobble-forts/fonts/`, inside Wobble Forts' stack, and `tools/pages/games/wobble-forts/` | CC0 1.0 (public domain), with Kenney's Font Package (above, "Wobble Forts' pictures, sounds and font") |
 | Atkinson Hyperlegible (`AtkinsonHyperlegible-Regular.ttf` and `AtkinsonHyperlegible-Bold.ttf`, "Copyright 2020 Braille Institute of America, Inc.") | `tools/web-player/puzzle-almanac/fonts/`, inside Puzzle Almanac's stack, and `tools/pages/games/puzzle-almanac/`; the same two files in `tools/web-player/ember-bricks/fonts/`, inside Ember Bricks' stack | SIL Open Font License 1.1, [`atkinson-hyperlegible-OFL.txt`](tools/web-player/puzzle-almanac/licenses/atkinson-hyperlegible-OFL.txt); from Google Fonts, modified by `tools/web-player/puzzle-almanac/make_assets.py`, which adds Macintosh name records that say what the font's own Windows ones do (the web engine's font loader reads those), and nothing else. The licence names no Reserved Font Name, so the modified font keeps its name. |
@@ -372,6 +378,12 @@ These are in `ide/Plugins/` and are installed in `Plugins/`.
 | Bricolage Grotesque (`bricolage-grotesque.woff2`, "Copyright 2022 The Bricolage Grotesque Project Authors") | `tools/pages/welcome/assets/fonts/`, the welcome pages of the web site | SIL Open Font License 1.1, [`bricolage-grotesque-OFL.txt`](tools/pages/welcome/assets/fonts/bricolage-grotesque-OFL.txt) in the same folder; the Latin subset of the variable font in Fontsource's `@fontsource-variable/bricolage-grotesque` 5.3.0, unchanged |
 | Inter (`inter.woff2`, "Copyright 2016 The Inter Project Authors") | `tools/pages/welcome/assets/fonts/`, the welcome pages of the web site | SIL Open Font License 1.1, [`inter-OFL.txt`](tools/pages/welcome/assets/fonts/inter-OFL.txt) in the same folder; the Latin subset of the variable font in Fontsource's `@fontsource-variable/inter` 5.3.0, unchanged |
 | JetBrains Mono (`jetbrains-mono.woff2`, "Copyright 2020 The JetBrains Mono Project Authors") | `tools/pages/welcome/assets/fonts/`, the welcome pages of the web site | SIL Open Font License 1.1, [`jetbrains-mono-OFL.txt`](tools/pages/welcome/assets/fonts/jetbrains-mono-OFL.txt) in the same folder; the Latin subset of the variable font in Fontsource's `@fontsource-variable/jetbrains-mono` 5.3.0, unchanged |
+
+The icon library (`com.livecode.library.iconSVG`,
+`extensions/libraries/iconsvg/`) draws no font: it has the outlines of
+Font Awesome 4's icons as SVG paths, under the same SIL Open Font License
+1.1 as the font. The notices and the text of the licence, for all the
+fonts above, are in `ide/Open Source Licenses.txt`.
 
 KenVector Future and Kenney Future Narrow were first published by Kenney
 on FontStruct, and their own name tables still say "Creative Commons
@@ -387,12 +399,21 @@ includes these web libraries:
 
 | Component | Version | Licence |
 | --- | --- | --- |
-| Bootstrap (with the Glyphicons Halflings font) | 3.3.7 | MIT, stated in the file header |
+| Bootstrap (with the Glyphicons Halflings font, and normalize.css 3.0.3) | 3.3.7 | MIT, stated in the file header |
 | jQuery | 1.11.1 | MIT ([jquery.org/license](https://jquery.org/license)) |
 | jQuery Cookie | 1.4.1 | MIT, stated in the file header |
 | jQuery Mousewheel | 3.1.13 | MIT, stated in the file header |
 | marked | as bundled | MIT, stated in the file header |
 | remarkable | 1.4.1 | MIT, stated in the file header |
+| highlight.js (`js/highlight.pack.js`) | between 8.4 and 8.5, by comparing its code with theirs (the file has no header) | BSD 3-clause, Copyright (c) 2006, Ivan Sagalaev |
+| `css/userguide.css` | from Bootstrap Docs, changed | Creative Commons Attribution 3.0, stated in the file header |
+| `css/stackedit.css` | from [StackEdit](https://github.com/benweet/stackedit) (Benoit Schweblin) | Apache License 2.0 |
+
+Their notices and texts are in `ide/Open Source Licenses.txt`, "Documentation
+viewer License". jQuery Session Plugin (`js/jquery.session.js`) was here
+until 0.2.9; it stated no licence, and the viewer now has a few lines of its
+own in its place (`session_get` and `session_set` in
+`js/dictionary_functions.js`).
 
 ### The codebase map
 
@@ -407,17 +428,38 @@ and checks its SHA-256.
 
 ### The IDE's own notice file
 
-The IDE ships the notice file it inherited from LiveCode Community,
-[`ide/Open Source Licenses.txt`](ide/Open%20Source%20Licenses.txt)
-(installed at the root of the program folder). It covers bsdiff, curl
-(8.22.0's licence), FreeType, giflib, cairo (MPL), ICU (78.3's licence,
-with the notices of its data), iODBC, libjpeg, bzip2, libpng, libxml2,
-libzip, OpenSSL (3.5.9's licence, the Apache License 2.0), PCRE2,
-PostgreSQL, Skia, sqlitedataset, zlib, WebKit and the merg externals. It
-does not cover CEF/Chromium, ANGLE, SwiftShader, libffi, libxslt, MariaDB
-Connector/C or the components listed in this section; those are listed
-in this file. Its PostgreSQL notice is libpq 17.12's
-([`thirdparty/libpq/COPYRIGHT`](thirdparty/libpq/COPYRIGHT)).
+[`ide/Open Source Licenses.txt`](ide/Open%20Source%20Licenses.txt),
+installed at the root of the program folder, began as the notice file of
+LiveCode Community. It has the text of every licence in this file that
+asks to go with a copy of the program, under a heading for each part and a
+list of them at the top: the libraries of [Prebuilt libraries](#prebuilt-libraries),
+of `thirdparty/` and of [the web runtime](#the-web-runtime), the
+[code inside LiveCode's own sources](#third-party-code-inside-livecodes-own-sources),
+the fonts, the documentation viewer, GENTLE and the AppImages' runtime. For
+what is under the GNU LGPL it has that licence too, and says where the
+source is. (The xTalk Suite's extensions and mergJSON have their texts in
+folders of their own: `Extensions/<extension>/licenses/` and
+`Ext/mergJSON/`.) `tools/ci/tests/test_licence_texts.py` holds it to the
+tables here and to the licence files of `thirdparty/`: a library that is
+added or updated fails that test until its text is in the file.
+
+It goes, with [LICENSE](LICENSE), [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md),
+[ADDITIONAL-TERMS.md](ADDITIONAL-TERMS.md) and this file, wherever the
+programs go:
+
+| Download | Where they are |
+| --- | --- |
+| the packages, the installer, the disk image and the AppImages | the root of the program folder (in the macOS app, `Contents/Tools/`) |
+| the binaries and symbols archives | the top of the archive |
+| a runtime pack (`-runtime-<platform>.zip`), and the runtime the IDE makes of it | `Licenses/` in the runtime's folder |
+| the server zips | the folder beside the server |
+| the runtimes archive that the packages are made with (`oxt-runtimes-<version>.zip`) | `Licenses/`, from the first one made after 0.2.9 |
+| the xTalk Assistant's and the xTalk MCP Bridge's own packages (`-plugin.lce`) | the root of the package: `LICENSE` and `ADDITIONAL-TERMS.md` |
+| the web IDE | the root of `ide.zip`, which the page unpacks |
+| the Stack Player (`-web-player.zip`, the web bundle's `player/`, the web site's `player/`) | `licenses/`, with those of the xTalk Suite extensions it has, and a page that lists them and says where the source is |
+
+A standalone that you build and give to others has the engine and some of
+these libraries in it too: put the same files with it.
 
 ### The OXT-Beyond icon
 
@@ -858,7 +900,7 @@ from the build output. Everything in it is built from this repository:
 | `externals/revdb`, `revxml`, `revzip` | revDB, revXML and revZip, the build's `server-*` libraries (on Windows, where the build makes no server copy of one, its desktop DLL) | GPLv3; revXML links libxml2 and libxslt, revZip libzip and zlib (see [Libraries built from `thirdparty/`](#libraries-built-from-thirdparty)) |
 | `drivers/dbsqlite`, `dbmysql`, `dbpostgresql`, `dbodbc` | revDB's database drivers, the same way | GPLv3; with SQLite (public domain), MariaDB Connector/C 3.4.11 (LGPL 2.1 or later), libpq 17.12 (PostgreSQL licence) and, on macOS and Linux, iODBC (LGPL 2 or BSD; the Windows driver uses the system's `odbc32.dll`), as listed in the sections above |
 | `README.txt` | how to set it up, from [`tools/oxt/server-readme.txt`](tools/oxt/server-readme.txt) | part of OXT-Beyond (GPLv3) |
-| `LICENSE`, `LICENSE-EXCEPTION.md`, `THIRD-PARTY-NOTICES.md`, `Open Source Licenses.txt` | the licence files and the third-party licence texts (`ide/Open Source Licenses.txt`) | as they say |
+| `LICENSE`, `LICENSE-EXCEPTION.md`, `ADDITIONAL-TERMS.md`, `THIRD-PARTY-NOTICES.md`, `Open Source Licenses.txt` | the licence files and the third-party licence texts (`ide/Open Source Licenses.txt`) | as they say |
 
 The scripts a server runs with it are not covered by the GPL: running a
 program on a web server is not distributing it.
@@ -874,7 +916,7 @@ of their own, and in front of it the AppImage runtime:
 
 | What | What it is | Licence |
 | --- | --- | --- |
-| The first part of the file, before the image | The AppImage project's type 2 runtime (`runtime-x86_64` or `runtime-aarch64`), the release pinned in [`tools/oxt/appimage/type2-runtime.json`](tools/oxt/appimage/type2-runtime.json), used as released (its signature is checked against the project's key, [`tools/oxt/appimage/type2-runtime-signing-key.asc`](tools/oxt/appimage/type2-runtime-signing-key.asc)). Source: <https://github.com/AppImage/type2-runtime> at the pinned commit. It is linked statically with musl libc, libfuse 3, squashfuse, zstd, zlib and mimalloc | The runtime: MIT. Inside it: musl (MIT), libfuse 3 (its library: GNU LGPL 2.1), squashfuse (BSD 2-clause), zstd (BSD 3-clause), zlib (zlib licence), mimalloc (MIT); their sources are those the pinned commit's build scripts name |
+| The first part of the file, before the image | The AppImage project's type 2 runtime (`runtime-x86_64` or `runtime-aarch64`), the release pinned in [`tools/oxt/appimage/type2-runtime.json`](tools/oxt/appimage/type2-runtime.json), used as released (its signature is checked against the project's key, [`tools/oxt/appimage/type2-runtime-signing-key.asc`](tools/oxt/appimage/type2-runtime-signing-key.asc)). Source: <https://github.com/AppImage/type2-runtime> at the pinned commit. It is linked statically with musl libc, libfuse 3, squashfuse, zstd, zlib and mimalloc | The runtime: MIT. Inside it: musl (MIT), libfuse 3 (its library: GNU LGPL 2.1), squashfuse (BSD 2-clause), zstd (BSD 3-clause), zlib (zlib licence), mimalloc (MIT); their sources are those the pinned commit's build scripts name. The texts are in `ide/Open Source Licenses.txt`, "AppImage runtime License" |
 | `AppRun`, `oxt-beyond.desktop`, `oxt-beyond.png`, `.DirIcon`, `usr/share/` | The AppImage's own files: the script that starts the program folder's launcher, and the package's desktop entry, icons and MIME types (`Installer/linux/`) | GPLv3; the icon as in [The OXT-Beyond icon](#the-oxt-beyond-icon) |
 
 The AppImages bundle no system library: they need what the tar.xz
@@ -949,7 +991,8 @@ has been in the LiveCode Community tree since upstream. Its licence,
   runtime to be distributed as part of software distributed under the
   GNU General Public License, and it puts software generated with
   GENTLE under the GNU General Public License version 2 text that
-  follows in the same file.
+  follows in the same file. Both are in `ide/Open Source Licenses.txt`,
+  which goes with the compiler.
 
 ## Build-time tools (not shipped)
 
@@ -974,22 +1017,15 @@ has been in the LiveCode Community tree since upstream. Its licence,
   (quoted [above](#tom-perrys-notice-for-communityopenxtalkpluginoxtlite))
   is a restriction that the GPLv3 does not contain. How it fits with
   distributing the plugin inside a GPLv3 program has not been reviewed.
-- **FerrusLogic's DevGuides** has a copyright line but no licence text.
-  Its terms should be confirmed with FerrusLogic.
 - **`community.openxtalk.plugin.oxtlite` was started from DevGuides'
   template.** Its script-local and constant declarations (lines 13-14 of
   `OXTLiteFunctions.livecodescript`) are identical to lines 12-13 of
   `DevGuides.livecodescript`, and its `extensionInitialize` /
   `extensionFinalize` skeleton follows the same pattern, so Tom Perry's
-  "No copyright" notice sits over a few lines that come from FerrusLogic.
-  This depends on the FerrusLogic question above.
+  "No copyright" notice sits over a few lines that come from FerrusLogic,
+  whose licence for them is the MIT licence.
 - **The Calendar and Pie Chart widgets** have no copyright or licence
   header, and their origin is not recorded.
-- **Paul McClernan's macOS Native Tools** states "MIT" but does not
-  include the MIT licence text and copyright notice that the MIT licence
-  asks for.
-- **Droid Sans Mono** is under the Apache License 2.0, but the licence
-  text is not shipped next to the font.
 - **`neville-segments.mp4`**, the examples whose authors are not
   recorded (and their remasters), and **`Documentation/linked_files/`**
   (the sample stacks and zip archives from LiveCode's lessons and
@@ -1004,27 +1040,16 @@ has been in the LiveCode Community tree since upstream. Its licence,
   (from 0.2.8, a stack set up for Android for the first time); the
   question remains for the 1.15 engines, which the builder still uses
   for every other stack.
-- `extensions/libraries/iconsvg/` contains SVG path data for Font Awesome
-  icons (its default "fontawesome" icon family). The Font Awesome version
-  and the licence notice that should go with it are not recorded in the
-  repository.
-- `ide/Documentation/html_viewer/js/highlight.pack.js` (highlight.js) and
-  `jquery.session.js` have no licence header, and their versions are not
-  recorded.
-- `ide/Toolset/resources/supporting_files/fonts/fontawesome.ttf` is an
-  IcoMoon-generated icon font named "fontawesome" (presumably Font
-  Awesome icons), and `lcideicons.ttf` a
-  Fontello-generated icon font ("Copyright (C) 2014 by original authors
-  @ fontello.com"). Which icons they contain, and the licence notices
-  that should go with them, are not recorded in the repository. The
-  folder's `LICENSE.txt` covers only Source Code Pro.
+- **Eleven icons of the IDE's icon fonts**, `sliders` in `lcideicons.ttf`
+  and the ten of `fontawesome.ttf` that [Fonts](#fonts) names, match none
+  of the icon sets that the other icons of those fonts come from.
+  `lcideicons.ttf` says "Copyright (C) 2014 by original authors @
+  fontello.com"; `fontawesome.ttf` names nobody.
 - How GENTLE's terms for generated software (the GPL version 2 text and
   the non-commercial condition) fit with distributing `lc-compile.exe`
   under the GPLv3 has not been reviewed. Nor has the fact that this
   repository, like LiveCode Community before it, contains GENTLE's own
   source in `toolchain/gentle/`.
-- Chromium 156 bundles many components with their own notices. This file
-  does not reproduce them.
 - **The xTalk Suite extensions.** The Visual C++ runtime DLLs shipped
   with enetxt and Box2Dxt are there because those two members build with
   the dynamic runtime (`/MD`). A notice next to them

@@ -15,14 +15,17 @@
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
 """tools/ci/retry_check.py, which runs the web checks again in WebKit when
-they fail, on a made-up check.
+they fail, on a made-up check; and the time limits that the workflows'
+steps give it.
 
   python3 -m unittest discover -s tools/ci/tests
 """
 
 import contextlib
+import glob
 import io
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -32,9 +35,13 @@ import time
 import unittest
 from unittest import mock
 
+import yaml
+
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 
 import retry_check  # noqa: E402
+
+WORKFLOWS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', '.github', 'workflows')
 
 # The made-up check: each run counts itself in the file COUNT, writes its
 # number to run.txt in the folder FILES (unless FILES is -), and exits with
@@ -42,7 +49,9 @@ import retry_check  # noqa: E402
 # that ends in n writes no files; "term" is ended by SIGTERM. "hang" never
 # ends: it starts a child that never ends either, as the web IDE soak's
 # browser is, writes the child's process id to child-<run>.pid beside
-# COUNT, and waits; "stubborn" hangs and ignores SIGTERM too.
+# COUNT, and waits; "stubborn" hangs and ignores SIGTERM too; the child of
+# "busy" is in an endless loop, in a process group of its own, as a page
+# of Playwright's browser is.
 CHECK = r'''
 import os, signal, subprocess, sys, time
 count, files, statuses = sys.argv[1], sys.argv[2], sys.argv[3].split(',')
@@ -59,10 +68,11 @@ if files != '-' and not status.endswith('n'):
         f.write(str(n))
 if status == 'term':
     os.kill(os.getpid(), signal.SIGTERM)
-if status in ('hang', 'stubborn'):
+if status in ('hang', 'stubborn', 'busy'):
     if status == 'stubborn':
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
-    child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(600)'])
+    child = subprocess.Popen([sys.executable, '-c', 'while True: pass' if status == 'busy' else
+                              'import time; time.sleep(600)'], start_new_session=status == 'busy')
     # It has its name once it is whole: a test ends this script as soon as
     # the file is there, and found it empty (25 December 2026)
     pid_file = os.path.join(os.path.dirname(count), 'child-%d.pid' % n)
@@ -328,6 +338,42 @@ class RetryCheckTest(unittest.TestCase):
                                             'will be in try-1 of web-check'), lines[0])
         self.assertIn('passed on try 2 of 2 after failing (exit status 124)', lines[1])
 
+    @unittest.skipUnless(os.path.exists('/proc/uptime'), "Linux's /proc")
+    def test_what_a_hung_try_was_running_is_listed(self):
+        # Mobile Web and Wobble Forts hung in WebKit (25 and 26 December
+        # 2026), and nothing told whether the page was in an endless loop
+        # or waited for something
+        status, out = self.retry('busy,0', minutes=0.05)
+        child = self.child(1)
+        self.addCleanup(lambda: alive(child) and os.kill(child, signal.SIGKILL))
+        self.assertEqual((status, self.runs()), (0, 2))
+        lines = out.splitlines()
+        self.assertEqual(lines.count('Out of time. Running (state, processor time, name):'), 1, out)
+        at = lines.index('Out of time. Running (state, processor time, name):')
+        self.assertRegex(lines[at + 1], r'^  S  \d+ s of \d+ s  \S+ \(\d+\)$')
+        self.assertRegex(lines[at + 2], r'^  R  \d+ s of \d+ s  \S+ \(%d\)$' % child)
+        self.assertTrue(lines[at + 3].startswith('the check did not finish in 0.05 minutes'), out)
+
+    @unittest.skipUnless(os.path.exists('/proc/uptime'), "Linux's /proc")
+    def test_the_list_takes_any_name(self):
+        script = os.path.join(self.tmp, 'web) R 1 (page')
+        with open(script, 'w') as f:
+            f.write('#!/bin/sh\nread line\n')
+        os.chmod(script, 0o755)
+        with subprocess.Popen([script], stdin=subprocess.PIPE) as process:
+            listed = retry_check.processes(process.pid)
+            process.stdin.close()
+        self.assertEqual(len(listed), 1, listed)
+        self.assertRegex(listed[0], r'^  \w  \d+ s of \d+ s  web\) R 1 \(page \(%d\)$' % process.pid)
+        # and one that has ended has no line
+        self.assertEqual(retry_check.processes(process.pid), [])
+
+    def test_a_list_that_cannot_be_made_stops_the_try_all_the_same(self):
+        with mock.patch.object(retry_check.glob, 'glob', side_effect=OSError('no /proc')):
+            status, out = self.retry('hang,0', minutes=0.03)
+        self.assertEqual((status, self.runs()), (0, 2))
+        self.assertNotIn('Out of time', out)
+
     def test_a_last_try_that_hangs_fails_with_124(self):
         status, out = self.retry('hang', tries=1, minutes=0.03)
         self.assertEqual((status, self.runs()), (retry_check.TIMED_OUT, 1))
@@ -405,6 +451,67 @@ class RetryCheckTest(unittest.TestCase):
                                                '--', 'x']), 0)
         self.assertEqual(self.runs(), 3)
         self.assertEqual(self.kept('try-1', 'run.txt'), '1')
+
+
+def number(value, browser):
+    """What a step's or a job's number is in a browser: a number, or one
+    for the browser named and another for the rest."""
+    either = re.fullmatch(r"\$\{\{ matrix\.browser == '(\w+)' && (\d+) \|\| (\d+) \}\}", str(value))
+    return float(either.group(2 if either.group(1) == browser else 3) if either else value)
+
+
+class TheWorkflowsTest(unittest.TestCase):
+    """A step that runs its check through retry_check.py gives each try a
+    time limit, and all of its tries fit in the step's time, so that a try
+    that hangs is stopped and the next one runs. web.yml's steps had no
+    limit until 26 December 2026: Mobile Web and Wobble Forts hung in
+    WebKit for the step's whole 20 minutes, and neither was tried again."""
+
+    def steps(self):
+        """(where it is, its job, the step, its command's options) for
+        every such step."""
+        found = []
+        for path in sorted(glob.glob(os.path.join(WORKFLOWS, '*.yml'))):
+            with open(path, encoding='utf-8') as f:
+                jobs = yaml.safe_load(f)['jobs']
+            for job in jobs.values():
+                for step in job.get('steps', []):
+                    options = re.search(r'retry_check\.py (.*?) -- ', step.get('run', '').replace('\\\n', ' '))
+                    if options:
+                        found.append(('%s, %s' % (os.path.basename(path), step['name']), job, step,
+                                      options.group(1)))
+        return found
+
+    def test_each_try_has_a_time_limit_and_all_fit_in_the_step(self):
+        steps = self.steps()
+        self.assertEqual({where.split(',')[0] for where, *_ in steps}, {'web.yml', 'web-ide.yml'})
+        for where, job, step, options in steps:
+            limit = re.search(r'--try-minutes (\d+) ', options)
+            self.assertIsNotNone(limit, '%s: no time limit for a try' % where)
+            tries = re.search(r'--tries (\d+|"\$TRIES") ', options).group(1)
+            for browser in job['strategy']['matrix']['browser']:
+                with self.subTest(step=where, browser=browser):
+                    count = number(step['env']['TRIES'] if tries == '"$TRIES"' else tries, browser)
+                    step_minutes = number(step['timeout-minutes'], browser)
+                    # (a minute for each to be stopped in)
+                    self.assertLess(count * (int(limit.group(1)) + 1), step_minutes)
+                    # and one that hangs leaves the job time for the rest
+                    self.assertLess(step_minutes, number(job['timeout-minutes'], browser))
+
+    def test_the_web_ides_tour_gives_up_before_it_is_stopped(self):
+        # (with its report and its pictures, which one that is stopped does
+        # not write)
+        step, = [s for where, _, s, _ in self.steps() if where == 'web-ide.yml, Web IDE xTalk Suite check']
+        limit = int(re.search(r'--try-minutes (\d+) ', step['run']).group(1))
+        tour = int(re.search(r'web_ide_tour\.py .*--timeout (\d+) ', step['run'], re.S).group(1))
+        self.assertLessEqual(tour + 60, limit * 60)
+
+    def test_number(self):
+        self.assertEqual(number(20, 'webkit'), 20)
+        self.assertEqual(number("${{ matrix.browser == 'webkit' && 25 || 15 }}", 'webkit'), 25)
+        self.assertEqual(number("${{ matrix.browser == 'webkit' && 25 || 15 }}", 'firefox'), 15)
+        with self.assertRaises(ValueError):
+            number("${{ matrix.browser != 'webkit' && 25 || 15 }}", 'webkit')
 
 
 if __name__ == '__main__':

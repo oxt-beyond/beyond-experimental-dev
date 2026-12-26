@@ -121,8 +121,26 @@ Bool DBConnection_MYSQL::connect(char **args, int numargs)
 	int t_read_write_timeout;
 	if(numargs < 7 || args[6] == NULL || strlen(args[6]) == 0 || sscanf(args[6], "%d", &t_read_write_timeout) == 0 || t_read_write_timeout < 0)
 		t_read_write_timeout = 20;
-	if (mysql_options(getMySQL(), MYSQL_OPT_READ_TIMEOUT, &t_read_write_timeout) ||
-		mysql_options(getMySQL(), MYSQL_OPT_WRITE_TIMEOUT, &t_read_write_timeout))
+
+	// MariaDB Connector/C waits once, for as long as it is told. MySQL
+	// Connector/C 6.0 (until 0.2.8) tried three times everywhere but on
+	// Windows, as the note above says, so there the driver asks for three
+	// times the value: a query that took up to a minute with the timeout of
+	// 20 seconds still may. The library keeps milliseconds in an int, so a
+	// very long wait is cut to the 24 days that fit.
+#if defined(_WIN32)
+	const int k_tries = 1;
+#else
+	const int k_tries = 3;
+#endif
+	const int k_max_seconds = 2147483;
+	int t_total_timeout;
+	if (t_read_write_timeout > k_max_seconds / k_tries)
+		t_total_timeout = k_max_seconds;
+	else
+		t_total_timeout = t_read_write_timeout * k_tries;
+	if (mysql_options(getMySQL(), MYSQL_OPT_READ_TIMEOUT, &t_total_timeout) ||
+		mysql_options(getMySQL(), MYSQL_OPT_WRITE_TIMEOUT, &t_total_timeout))
 		return false;
 	
 	// MM-2011-09-09: Allow the user to specify the auto-reconnect option.  If connection to the server has been lost,
@@ -130,10 +148,24 @@ Bool DBConnection_MYSQL::connect(char **args, int numargs)
 	bool t_auto_reconnect;
 	t_auto_reconnect = (numargs >= 8 && args[7] != NULL && strlen(args[7]) != 0 && strcasecmp(args[7], "true") == 0);
 	if (t_auto_reconnect)
+	{
+		int t_connect_timeout;
+		t_connect_timeout = t_read_write_timeout > k_max_seconds ? k_max_seconds : t_read_write_timeout;
 		if (mysql_options(getMySQL(), MYSQL_OPT_RECONNECT, &t_auto_reconnect) ||
-			mysql_options(getMySQL(), MYSQL_OPT_CONNECT_TIMEOUT, &t_read_write_timeout))
+			mysql_options(getMySQL(), MYSQL_OPT_CONNECT_TIMEOUT, &t_connect_timeout))
 			return false;	
+	}
 	
+	// LOAD DATA LOCAL INFILE, which sends a file of this computer to the
+	// server, works on Windows only, as with MySQL Connector/C 6.0. (On, it
+	// also lets a server that is not what it seems ask for a file.)
+#if !defined(_WIN32)
+	unsigned int t_local_infile;
+	t_local_infile = 0;
+	if (mysql_options(getMySQL(), MYSQL_OPT_LOCAL_INFILE, &t_local_infile))
+		return false;
+#endif
+
 	// TLS when the script asks for it, without checking the server's
 	// certificate, as MySQL Connector/C 6.0 did: if the server does not
 	// offer TLS the connection is made without it. Connector/C 3.4 would

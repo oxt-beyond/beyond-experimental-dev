@@ -126,6 +126,37 @@ class IdeFiles(unittest.TestCase):
                 self.assertIn(rel, files)
 
 
+class WhereTheSourceIs(unittest.TestCase):
+    """The page and the zip's README say where the source of the site is,
+    as the GPL's section 6 has a download do."""
+
+    ADDRESS = 'https://github.com/someone/somewhere/tree/0123abcd'
+
+    def test_the_zips_readme_and_the_page(self):
+        with tempfile.TemporaryDirectory(prefix='test-web-ide-source-') as work:
+            site = os.path.join(work, 'site')
+            os.mkdir(site)
+            with open(os.path.join(site, 'index.html'), 'w', encoding='utf-8') as f:
+                f.write('page')
+            path = os.path.join(work, 'x-web-ide.zip')
+            build_site.write_download_zip(path, site, '1.2.3', self.ADDRESS)
+            with zipfile.ZipFile(path) as z:
+                self.assertIn(self.ADDRESS, z.read('x-web-ide/README.txt').decode('utf-8'))
+        with open(build_site.PAGE, encoding='utf-8') as f:
+            self.assertIn('<a href="@SOURCE_URL@"', f.read())
+
+    def test_the_workflow_names_its_commit_in_the_public_repository(self):
+        # Experimental releases through a public repository, and its zip
+        # named OXT-Beyond's as its source
+        with open(os.path.join(REPO, '.github', 'workflows', 'web-ide.yml'), encoding='utf-8') as f:
+            text = f.read()
+        step = text[text.index('- name: Build the site and its zip\n'):]
+        step = step[:step.index('\n      - name: ')]
+        self.assertIn('source_repository=$GITHUB_REPOSITORY\n', step)
+        self.assertIn('source_repository=$(python3 tools/ci/publish_public.py --public-of "$GITHUB_REPOSITORY")\n', step)
+        self.assertIn('--source-url "https://github.com/$source_repository/tree/$GITHUB_SHA"', step)
+
+
 class TheCheckoutsExtensionScripts(unittest.TestCase):
     """A site built with --repo takes the checkout's ide/Extensions
     scripts where the installed IDE has the same file, as it takes its

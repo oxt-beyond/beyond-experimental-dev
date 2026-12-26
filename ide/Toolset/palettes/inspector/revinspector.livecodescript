@@ -63,7 +63,9 @@ private on deleteInspector pInspectorNumber
 end deleteInspector
 
 local sInspectedObjectsA
-on ideInspectObjects pObjects
+-- pFollowing: true when an open Inspector only follows the selection, empty
+-- when it was asked for
+on ideInspectObjects pObjects, pFollowing
    local tTempInspectors, tListofInspectors, tFilterWithout
    # Get the selected objects
    local tSelectedObjects
@@ -121,7 +123,17 @@ on ideInspectObjects pObjects
    if the mode of stack tTargetInspector is 0 then
       inspectorPositionPalette tIndex, tSelectedObjects
    end if
-   palette stack tTargetInspector
+   -- OXT-Beyond: this raises an Inspector that is open already, at every
+   -- change of the selection and each time a stack gets the keyboard. Where
+   -- the raised window gets the keyboard too (Xfce), what was typed next
+   -- went into the Inspector, into the Name of the stack that had been
+   -- clicked. There one that only follows the selection stays where it is
+   if pFollowing is not true or the mode of stack tTargetInspector is 0 \
+         or not the visible of stack tTargetInspector \
+         or the iconic of stack tTargetInspector \
+         or not revIDERaisedWindowTakesKeyboard() then
+      palette stack tTargetInspector
+   end if
    unlock messages
    set the cSelectedObjects of stack tTargetInspector to tSelectedObjects
    set the blendlevel of this stack to 0
@@ -272,7 +284,7 @@ on ideSelectedObjectChanged
    repeat for each key tKey in inspectorList()
       put kPropertyInspectorPrefix && tKey into tStackName
       if the cLocked of stack tStackName is false and the mode of stack tStackName is not 0 then
-         ideInspectObjects tObjects
+         ideInspectObjects tObjects, true
          -- tperry 15-1-24
          -- ignore this, I found a better way to stop race condition
          /*

@@ -18,14 +18,33 @@
 		edition: ""
 	};
 
-	if ($.session.get("selected_api_id")) {
-		tState.selected_api_id = $.session.get("selected_api_id");
+	// What the page keeps until its window is closed: the library and the entry
+	// that were last looked at. A value is kept as text. Where the browser keeps
+	// nothing for the page, session_get returns null and session_set does nothing.
+	function session_get(pKey)
+	{
+		try {
+			return window.sessionStorage.getItem(pKey);
+		} catch (e) {
+			return null;
+		}
+	}
+
+	function session_set(pKey, pValue)
+	{
+		try {
+			window.sessionStorage.setItem(pKey, pValue);
+		} catch (e) {}
+	}
+
+	if (session_get("selected_api_id")) {
+		tState.selected_api_id = session_get("selected_api_id");
 	} else {
 		tState.selected_api_id = 0;
 	}
 
-	if ($.session.get("selected_entry_index")) {
-		var tIndexArray = $.session.get("selected_entry_index");
+	if (session_get("selected_entry_index")) {
+		var tIndexArray = session_get("selected_entry_index");
 		tState.selected_entry_index[tState.selected_api_id] = tIndexArray[tState.selected_api_id];
 	} else {
 		tState.selected_entry_index[tState.selected_api_id] = 0;
@@ -765,7 +784,7 @@
 			return 1;
 		}
 		tState.selected_entry_index[tState.selected_api_id] = pIndex;
-		$.session.set("selected_entry_index", tState.selected_entry_index);
+		session_set("selected_entry_index", tState.selected_entry_index);
 
 		breadcrumb_draw();
 		history_report();
@@ -1756,7 +1775,7 @@
 			if (tState.selected_api_id != pLibraryID)
 			{
 				tState.selected_api_id = pLibraryID;
-				$.session.set("selected_api_id", pLibraryID);
+				session_set("selected_api_id", pLibraryID);
 				var tIndex = 0;
 				if (tState.selected_entry_index.hasOwnProperty(pLibraryID))
 				{

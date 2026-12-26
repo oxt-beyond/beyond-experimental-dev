@@ -58,6 +58,10 @@ downloaded into the assets cache (prebuilt/fetched-assets, or
 be the one recorded here (CARRY_ASSET). Its PROVENANCE.md goes into the
 new archive as PROVENANCE-oxt-runtimes-1.15.md.
 
+The archive is a download of its own, so the licence files go with it, as
+this source tree has them (package.ALL_LICENCE_FILES), in Licenses/. No
+package installs that folder: each has the same files itself.
+
 --android-classes JAR puts the Android runtime's Java layer built from this
 repository (tools/ci/android_java.py build, from engine/src/java at the
 builds' commit) in place of the carried one, Runtime/Android/Classes,
@@ -671,6 +675,11 @@ OWN_PARTS = collections.OrderedDict([
     ('mac-*', [TZ + 'resources/**']),
 ])
 
+# The archive's folder for the licence files, which the GPL and most of the
+# libraries' licences ask to go with every copy of the programs. The entry's
+# "exclude" leaves it out of every package, as each has the files of its own
+LICENCE_DIR = 'Licenses'
+
 # Names of files that must be binaries of their build's architecture
 BINARY_NAMES = re.compile(r'(\.exe|\.dll|\.so|\.lcext|/Standalone|-cefprocess)$')
 ZIP_EPOCH = 315532800  # zip dates start in 1980
@@ -700,6 +709,22 @@ def engine_version(repo):
             if m:
                 return m.group(1)
     raise SystemExit('error: no BUILD_SHORT_VERSION in %s' % os.path.join(repo, 'version'))
+
+
+def licence_files(repo):
+    """[(name in the archive, bytes)] of the licence files, as the source
+    tree has them."""
+    out = []
+    for name in package.ALL_LICENCE_FILES:
+        for folder in (repo, os.path.join(repo, 'ide')):
+            path = os.path.join(folder, name)
+            if os.path.isfile(path):
+                with open(path, 'rb') as f:
+                    out.append(('%s/%s' % (LICENCE_DIR, name), f.read()))
+                break
+        else:
+            raise SystemExit('error: no %s in %s' % (name, repo))
+    return out
 
 
 def digest(path):
@@ -1039,6 +1064,9 @@ def builds_provenance(name, version, commit, runs, sources, infos, replaced=None
     for plat, globs in OWN_PARTS.items():
         add('- `%s`: %s' % (plat, ', '.join('`%s`' % g for g in globs)))
     add('')
+    add('The licence files of everything here are in `%s`. No package installs them' % LICENCE_DIR)
+    add('from here, as each has the same files of its own.')
+    add('')
     add('## Built from OXT-Beyond\'s source')
     add('')
     add('The Windows and Linux runtimes (engines, support libraries, externals, database')
@@ -1162,6 +1190,7 @@ def builds_provenance(name, version, commit, runs, sources, infos, replaced=None
     add('  libraries compiled into them (OpenSSL, curl, ICU, SQLite, the database client')
     add('  libraries and others) are listed with their licences in THIRD-PARTY-NOTICES.md')
     add('  of the repository and of every package; BUILDING.md says how they are built.')
+    add('  The texts of the licences are in `%s/Open Source Licenses.txt`.' % LICENCE_DIR)
     add('- `Externals/CEF` of the Windows runtimes and of `Runtime/Linux/x86-64`: the')
     add('  Chromium Embedded Framework binary distribution that `prebuilt/versions/cef`')
     add('  names, as built and published by Spotify (https://cef-builds.spotifycdn.com;')
@@ -1234,11 +1263,13 @@ def builds_manifest_entry(name, label, sha, size, commit, java_layer=False, andr
         ('strip', 1),
         ('dest', ''),
         ('rename', collections.OrderedDict([('PROVENANCE.md', 'PROVENANCE-%s.md' % name)])),
-        ('exclude', collections.OrderedDict((k, list(v)) for k, v in OWN_PARTS.items())),
+        ('exclude', collections.OrderedDict([(k, list(v)) for k, v in OWN_PARTS.items()] +
+                                            [('*', [LICENCE_DIR + '/**'])])),
         ('exclude_note', 'What each package\'s own build makes: Windows x86-64 its runtime and the timezone '
                          'library\'s code for it; Linux x86-64 the same and the zoneinfo data (tz.gyp target '
                          'tzdata, which the Windows builds do not make); Linux arm64 and macOS the zoneinfo '
-                         'data (their own runtimes are not in this asset).'),
+                         'data (their own runtimes are not in this asset). And, on every platform, the '
+                         'archive\'s licence files: each package has the same files of its own.'),
         ('description', 'Standalone runtimes for the platforms other than the package\'s own, built from this '
                         'repository (%s): Windows x86-32 and x86-64 and Linux x86-32 and x86-64 engines with '
                         'their externals, the timezone library\'s code for them and its zoneinfo data%s. See '
@@ -1390,7 +1421,8 @@ def builds_main(args, p):
         zip_path = os.path.join(args.out, name + '.zip')
         write_builds_zip(zip_path, name, infos, carry_path,
                          [('PROVENANCE.md', text.encode('utf-8'), newest),
-                          ('PROVENANCE-%s.md' % CARRY_ASSET['id'], carried_provenance, newest)])
+                          ('PROVENANCE-%s.md' % CARRY_ASSET['id'], carried_provenance, newest)] +
+                         [(licence, data, newest) for licence, data in licence_files(repo)])
     finally:
         shutil.rmtree(work, ignore_errors=True)
     with open(os.path.join(args.out, 'PROVENANCE.md'), 'w', encoding='utf-8', newline='\n') as f:

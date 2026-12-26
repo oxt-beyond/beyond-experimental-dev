@@ -61,13 +61,15 @@ Subcommands:
       Visual C++ runtime: EXTENSIONS_FROM) and the index the Components
       window reads, <root>-components.txt (INDEX). Each pack is the
       bytes of a full package's files: a component installed is what a
-      full download installs. With --commit (a nightly's), every full
-      package must say it was built from that commit (its .commit,
-      package.py build_commit), as the nightly's IDE finds the nightly
-      by it; given as P=C (P a platform of SOURCES), the package of P
-      must, and each one's must be given: a nightly can take a
-      platform's build of an earlier commit (tools/ci/nightly.py
-      find_build).
+      full download installs, with the licence files beside it, as the
+      pack is a download of its own (a runtime's in its Licenses folder;
+      an extension has its own in licenses/). With --commit (a
+      nightly's), every full package must say it was built from that
+      commit (its .commit, package.py build_commit), as the nightly's
+      IDE finds the nightly by it; given as P=C (P a platform of
+      SOURCES), the package of P must, and each one's must be given: a
+      nightly can take a platform's build of an earlier commit
+      (tools/ci/nightly.py find_build).
 
   names --version V
       Prints the names of the files packs writes, one a line (what
@@ -111,7 +113,8 @@ Every pack holds PACK.txt (the same format: "format", "version", "kind",
 <TAB><path>" for each file that is executable, which the IDE sets again
 on macOS and Linux, as revZip keeps no modes; for an extension pack
 "lce<TAB><file>.lce<TAB><extension id>", in install order) and its files:
-a runtime pack the runtime folder's files under that folder, an extension
+a runtime pack the runtime folder's files under that folder and, in
+<folder>/Licenses/, the package's licence files (LICENCE_DIR), an extension
 pack its .lce files. A pack holds no folder entries and no links (a link
 in a runtime folder is refused), and its entries are sorted, so that it
 is the same bytes from the same packages. An .lce holds the extension
@@ -176,6 +179,14 @@ RUNTIME_PACKS = (
     ('android', 'Android', 'linux-x86_64', 'Android'),
     ('web', 'Web (HTML5)', 'linux-x86_64', 'Emscripten/js'),
 )
+# The folder of a runtime pack's own that holds the licence files of the
+# package it is taken from (package.ALL_LICENCE_FILES): a pack is a download
+# of its own, and the GPL and most of the libraries' licences ask that their
+# text goes with every copy. It is inside the runtime's folder, not beside
+# it, because an IDE unpacks nothing else (oxtcomponents.livecodescript
+# cpUnpackRuntime); the standalone builders look only for the files they
+# know.
+LICENCE_DIR = 'Licenses'
 # The package the extension packs are taken from: every package carries
 # every platform's libraries of the xTalk Suite extensions, and only the
 # Windows one adds the Visual C++ runtime DLLs that enetxt and box2dxt
@@ -838,11 +849,20 @@ def pack_txt(version, kind, pack_id, lines):
 
 
 def write_runtime_pack(pkg, version, pack_id, folder, out):
-    """The runtime pack of folder (under the package's Runtime folder).
-    Returns the number of files."""
+    """The runtime pack of folder (under the package's Runtime folder), with
+    the package's licence files in its LICENCE_DIR. Returns the number of
+    files."""
     files = pkg.under('Runtime/' + folder)
     if not files:
         raise ComponentError('%s has no Runtime/%s' % (pkg.path, folder))
+    if [rel for rel, _ in files if rel.split('/')[0].lower() == LICENCE_DIR.lower()]:
+        raise ComponentError('%s: Runtime/%s has a %s folder, where a pack puts the licence files'
+                             % (pkg.path, folder, LICENCE_DIR))
+    for name in package.ALL_LICENCE_FILES:
+        if name not in pkg.entries:
+            raise ComponentError('%s has no %s, which every runtime pack carries' % (pkg.path, name))
+        files.append((LICENCE_DIR + '/' + name, pkg.entries[name]))
+    files.sort(key=lambda x: x[0])
     modes = []
     for rel, entry in files:
         if pkg.mode(entry) & 0o111:
