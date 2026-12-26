@@ -1,0 +1,47 @@
+# Temporary: what a test's own log of pull request 28's round says
+name: "Read a log"
+
+on:
+  push:
+    branches: [claude/project-thread-wbsso2]
+    paths: [.github/workflows/look-log.yml]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  read:
+    name: Read it
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: engine-tests-log-mac-arm64
+          run-id: 52002883101
+          github-token: ${{ github.token }}
+          path: got
+      - name: What is in it
+        run: |
+          find got -type f | head -50
+          find got -type f -size +0 | xargs ls -la | head -50
+      - name: The tests that failed
+        run: |
+          grep -rn "^not ok" got | cut -c1-300 | head -60
+      - name: TestFormat8_1 of stack-objects
+        run: |
+          for f in $(grep -rl "TestFormat8_1" got); do
+            echo "== $f"
+            grep -n "TestFormat8_1" "$f" | head
+          done
+      - name: Around each failure
+        run: |
+          for f in $(grep -rl "it comes back from the file" got); do
+            echo "== $f"
+            grep -n "it comes back from the file" "$f" | cut -c1-300 | head -40
+            for n in $(grep -n "^not ok.*it comes back from the file" "$f" | cut -d: -f1 | tail -2); do
+              echo "---- from line $((n - 60))"
+              sed -n "$((n > 60 ? n - 60 : 1)),$((n + 60))p" "$f" | cut -c1-600
+            done
+          done
