@@ -143,9 +143,13 @@ class TheTourStep(unittest.TestCase):
                 text = f.read()
             # each job: the text from one "runs-on:" to the next
             for job in re.split(r'\n    runs-on:', text)[1:]:
-                if 'tools/ci/ui_tour.py' not in job or 'sparse-checkout: |' not in job:
+                # (another repository's checkout, beside this one's, is not
+                # where the tour is run from: ui-tour.yml's "ide")
+                sparse = [step for step in job.split('\n      - ')
+                          if 'sparse-checkout: |' in step and '\n          repository: ' not in step]
+                if 'tools/ci/ui_tour.py' not in job or not sparse:
                     continue
-                block = job.split('sparse-checkout: |', 1)[1].split('\n\n', 1)[0]
+                block = sparse[0].split('sparse-checkout: |', 1)[1].split('\n\n', 1)[0]
                 entries = [line.strip() for line in block.splitlines() if line.strip()]
                 for rel in files:
                     self.assertTrue(any(rel == e or rel.startswith(e.rstrip('/') + '/') for e in entries),
