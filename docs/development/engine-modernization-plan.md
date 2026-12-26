@@ -154,6 +154,12 @@ The comparisons that can stay did, so the next move has them: every Windows buil
 compared with the newest release (what it exports, with `binary_compare.py`; old
 stacks; drawing), and loads the old externals (`old_externals_check.py`).
 
+The Windows SDK stayed the one that every release was built with, 10.0.17763.0. It is
+a step of its own as well, because the C library comes with it: the newer ones round
+a half to the even digit, so that `format("%.0f", 2.5)` would give 2 instead of 3,
+and `5 / 128` 0.039062 instead of 0.039063 (BUILDING.md, section 2.1). The engine
+tests hold what scripts get now.
+
 ### 2.4 Linux and GTK 3
 
 The Linux engine is a GTK 2 program. RHEL, SUSE, openSUSE 16 and Arch no longer
@@ -337,20 +343,24 @@ is what was looked for:
   before. `recursion-depth.livecodescript` holds 39 of those ways, where it had 25.
 
 What scripts could notice was compared in builds that differ in nothing but the
-standard:
+standard, on Windows in 64-bit and in 32-bit:
 
 | What | Linux | Windows |
 | --- | --- | --- |
-| The engine tests, and the 388 tests of 2012 | The same results | Not compared yet |
-| Old stacks | The same objects, properties and scripts in 247 stack files | Not compared yet |
-| Drawing | Every pixel and every measurement the same | Not compared yet |
-| Numbers, at their limits | 29,750 results the same, to the last digit | Not compared yet |
-| 368,000 lines of script, right and wrong ones, compiled | The same errors | Not compared yet |
-| 94,700 values of the wrong kind, for properties, functions and commands | The same answers | Not compared yet |
-| How deep handlers can call each other | The same in all 25 ways | Not compared yet |
-| Externals and database drivers of the first OXT-Beyond, and those of either build in the other | Load and work the same | Not compared yet |
-| Standalones, made by either engine from either runtime | Work | Not compared yet |
-| Speed | The same, or a little faster | Not compared yet |
+| The engine tests, and the tests of 2012 | The same results, in all 388 of those | The same results, in 188 of those |
+| Old stacks | The same objects, properties and scripts in 235 stack files | The same |
+| Drawing | Every pixel and every measurement the same | The same |
+| Numbers, at their limits | 29,750 results the same, to the last digit | The same |
+| 368,000 lines of script, right and wrong ones, compiled | The same errors | The same errors |
+| 94,700 values of the wrong kind, for properties, functions and commands | The same answers | The same answers |
+| How deep handlers can call each other | The same, or a little deeper | **Less deep in 32-bit**; fixed |
+| Externals and database drivers, old ones and those of either build in the other | Load and work the same | Load and work the same |
+| Standalones, made by either engine from either runtime | Work | Work |
+| What the programs and libraries export | None of about 65,000 names is gone | None of about 10,400 names is gone |
+| Speed | The same, or a little faster | The same |
+
+A dozen of the wrong values get another answer from one run to the next, in both
+builds.
 
 ### 2.7 Dates outside the project
 
