@@ -23,7 +23,8 @@ emulator, compared in the same way and as strictly.
   python3 tools/ci/android_check.py ide --install IDE --work DIR --sdk SDK --jdk JDK \\
       --no-units --builds debug --probe tests --android-engine beyond
   python3 tools/ci/drawing_diff_android.py run --apk FILE --serial SERIAL --sdk SDK --out DIR
-  python3 tools/ci/drawing_diff_android.py check --old FILE --new FILE --serial SERIAL --sdk SDK --out DIR
+  python3 tools/ci/drawing_diff_android.py check --old FILE --new FILE --serial SERIAL --sdk SDK --out DIR \\
+      [--changed FILE]
 
 prepare puts into --work what android_check.py's "tests" probe builds its
 standalone from (the stack's script and its copy files, beside the stack
@@ -51,7 +52,8 @@ and a picture is not a line.
 
 check runs the old package twice and the new package once, and compares,
 as drawing_diff.py's "check" does, which says when the old package runs
-more often than that.
+more often than that, and what --changed is: here, the cases whose pictures
+were changed on purpose.
 
 Only the engine a stack asks for with "android,engine" "beyond" is
 compared. The other, LiveCode 9.6.3's, is carried as it was built and no
@@ -311,6 +313,7 @@ def main(argv=None):
     c = sub.add_parser('check', help='run two packages and compare them')
     c.add_argument('--old', required=True, help='the package built with the engine before the change')
     c.add_argument('--new', required=True, help='the package built with the engine after it')
+    c.add_argument('--changed', metavar='FILE', help='the cases that were changed on purpose, and why')
     for p in (r, c):
         p.add_argument('--serial', required=True, help='the device (adb devices)')
         p.add_argument('--sdk', required=True, help='the Android SDK, for its adb')
@@ -331,7 +334,8 @@ def main(argv=None):
             return SAME
         return drawing_diff.check_engines(
             lambda apk, folder: run_and_read(device, apk, folder, args.timeout), args.old, args.new, out,
-            'the old Android engine', 'the new Android engine', 'Drawing diff (Android)')
+            'the old Android engine', 'the new Android engine', 'Drawing diff (Android)',
+            changed=drawing_diff.read_changed(args.changed) if args.changed else ())
     except (NotARun, RuntimeError) as e:
         log('The drawing diff could not be made: %s' % e)
         if os.environ.get('GITHUB_ACTIONS') == 'true':

@@ -1,0 +1,116 @@
+name: Web look (temporary)
+
+# The web engine with the branch's changes: all script tests in it, and the drawing
+# diff with the newest release, before the pull request opens
+on:
+  push:
+    branches: [claude/project-thread-wbsso2]
+    paths: [.github/workflows/look-web.yml]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: web-look
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Web
+    uses: ./.github/workflows/web.yml
+    with:
+      artifact: look-web-runtime
+
+  tests:
+    name: Script tests and drawing in a browser
+    needs: web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download the runtime
+        uses: actions/download-artifact@v8
+        with:
+          name: look-web-runtime
+          path: ${{ runner.temp }}/web-runtime
+
+      - name: Pull request 28's build
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-linux-x86_64-bin
+          path: ${{ runner.temp }}/ci-build
+          run-id: 51967922944
+          github-token: ${{ github.token }}
+
+      - name: Install Xvfb and the runtime libraries
+        run: |
+          # (apt's lists, tried again if a package server is out for a while,
+          # and public name servers too if the runner's own give no answer
+          # for the package servers: tools/ci/apt-install.sh)
+          bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" --update
+          pkgs=(xvfb xauth fonts-dejavu-core)
+          while read -r soname use deb rpm rest; do
+            case $soname in ''|'#'*) continue ;; esac
+            if apt-cache show --no-all-versions "${deb}t64" > /dev/null 2>&1; then
+              deb="${deb}t64"
+            fi
+            case " ${pkgs[*]} " in *" $deb "*) ;; *) pkgs+=("$deb") ;; esac
+          done < Installer/linux/libraries.txt
+          bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" "${pkgs[@]}"
+
+      - name: Install Playwright and Chromium
+        timeout-minutes: 20
+        env:
+          PLAYWRIGHT_VERSION: 1.56.0
+        run: |
+          python3 -m venv "$RUNNER_TEMP/playwright"
+          "$RUNNER_TEMP/playwright/bin/python" -m pip install --quiet "playwright==$PLAYWRIGHT_VERSION"
+          bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" --playwright "$RUNNER_TEMP/playwright/bin/python" chromium
+
+      - name: Web engine tests
+        timeout-minutes: 25
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xJf "$RUNNER_TEMP"/ci-build/OXT-Beyond-linux-x86_64-bin.tar.xz -C "$RUNNER_TEMP/bin"
+          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" "$RUNNER_TEMP/playwright/bin/python" tools/ci/web_tests.py \
+            --runtime "$RUNNER_TEMP/web-runtime" --bin "$RUNNER_TEMP/bin/linux-x86_64-bin" --work "$RUNNER_TEMP/web-tests" \
+            --log "$RUNNER_TEMP/web-tests.log"
+
+      - name: What failed
+        if: ${{ failure() }}
+        run: tail -c 60000 "$RUNNER_TEMP/web-tests.log"
+
+      - name: The label tests
+        if: ${{ !cancelled() }}
+        run: grep -n -A 14 "label-direction" "$RUNNER_TEMP/web-tests.log" | head -80 || true
+
+      - name: Drawing diff of the web engine with the newest release
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base="$RUNNER_TEMP/drawing-base-web"
+          mkdir -p "$base"
+          gh release download v0.2.10 --repo SethMorrowSoftware/OpenXTalk-Beyond --pattern '*-linux-x86_64.tar.xz' --output - \
+            | tar -xJ -C "$base" --wildcards '*/Runtime/Emscripten/js/*'
+          old=$(find "$base" -type d -path '*/Runtime/Emscripten/js' | head -n 1)
+          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" "$RUNNER_TEMP/playwright/bin/python" tools/ci/drawing_diff_web.py check \
+            --old "$old" --new "$RUNNER_TEMP/web-runtime" --engine "$RUNNER_TEMP/bin/linux-x86_64-bin/LiveCode-Community" \
+            --out "$RUNNER_TEMP/drawing-diff-web" --changed tools/ci/drawing-changed-web.txt
+
+      - name: Pictures
+        if: ${{ !cancelled() }}
+        run: |
+          cd "$RUNNER_TEMP/drawing-diff-web"
+          ls report | head -60
+          tar -czf - $(ls -d old/text-hebrew-arimo-*.png new/text-hebrew-arimo-*.png old/text-mixed-default-*.png new/text-mixed-default-*.png old/text-arabic-default-*.png new/text-arabic-default-*.png | head -16) \
+            | base64 -w 200 | sed 's/^/PIC /'

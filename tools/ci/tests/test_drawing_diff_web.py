@@ -211,6 +211,16 @@ class TheCommands(unittest.TestCase):
         self.assertEqual((status, made), (drawing_diff.DIFFERENT, runs + more))
         self.assertIn('case-001: lines was 2 and is 3', said)
 
+    def test_the_cases_that_were_changed_on_purpose(self):
+        listed = os.path.join(CI, 'drawing-changed-web.txt')
+        for options, changed in ([], ()), (['--changed', listed], drawing_diff.read_changed(listed)):
+            with mock.patch.object(drawing_diff, 'check_engines', return_value=drawing_diff.SAME) as check:
+                self.assertEqual(drawing_diff_web.main(['check', '--old', 'js-old', '--new', 'js-new', '--engine', 'IDE',
+                                                        '--out', 'out'] + options),
+                                 drawing_diff.SAME)
+            self.assertEqual(check.call_args.kwargs['changed'], changed)
+        self.assertTrue(changed)
+
 
 class Files(unittest.TestCase):
     def setUp(self):
@@ -252,7 +262,7 @@ class Files(unittest.TestCase):
         self.assertNotIn('|| true', step)
         self.assertIn('no release of $DRAWING_BASE_REPO with a Linux package', step)
         self.assertIn("matrix.arch == 'x86_64'", step)
-        self.assertIn('--out "$RUNNER_TEMP/logs/drawing-diff-web"', step)
+        self.assertIn('--out "$RUNNER_TEMP/logs/drawing-diff-web" --changed tools/ci/drawing-changed-web.txt', step)
         # after the step that installs Playwright's Chromium
         self.assertLess(workflow.index('--playwright "$RUNNER_TEMP/playwright/bin/python" chromium'),
                         workflow.index('- name: Drawing diff of the web engine with the newest release'))

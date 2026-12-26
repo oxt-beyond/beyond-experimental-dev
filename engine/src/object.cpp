@@ -3453,52 +3453,21 @@ void MCObject::drawmarquee(MCContext *p_context, const MCRectangle& p_rect)
 void MCObject::drawdirectionaltext(MCDC *dc, int2 sx, int2 sy, MCStringRef p_string, MCFontRef font)
 {
     
-#if defined(TARGET_SUBPLATFORM_ANDROID)
+#if defined(TARGET_SUBPLATFORM_ANDROID) || defined(__EMSCRIPTEN__)
     // AL-2014-06-24: [[ Bug 12343 ]] Restore splitting of object text into differing directional sections
     //  when drawing on android; HarfBuzz needs all the directions resolved to display in the correct order.
-    MCAutoArray<uint8_t> t_levels;
+    // OXT-Beyond: a browser's text is drawn by HarfBuzz as well, and there a number in a Hebrew label was
+    //  back to front. The sections are in the order in which a field has them: a number that a Hebrew label
+    //  starts with was at its left end, and in an English label the Hebrew words around a number had changed
+    //  places.
+    MCAutoArray<MCBidiRun> t_runs;
+    /* UNCHECKED */ MCBidiGetVisualRuns(p_string, MCBidiFirstStrongIsolate(p_string, 0), t_runs . PtrRef(), t_runs . SizeRef());
     
-    /* UNCHECKED */ MCBidiResolveTextDirection(p_string, MCBidiFirstStrongIsolate(p_string, 0), t_levels . PtrRef(), t_levels . SizeRef());
-    
-    MCRange t_block_range;
-
-    bool t_initially_ltr;
-    t_initially_ltr = (t_levels[0] & 1) == 0;
-    
-    uindex_t t_length = t_levels . Size();
-    
-    for (uindex_t i = 0; i < t_length; ++i)
+    for (uindex_t i = 0; i < t_runs . Size(); i++)
     {
-        uint8_t t_cur_level;
-        // Check the range of this text direction
-        if (t_initially_ltr)
-        {
-            t_cur_level = t_levels[i];
-            
-            t_block_range . offset = i;
-            while (i + 1 < t_levels . Size() && t_cur_level == t_levels[i + 1])
-                ++i;
-            
-            t_block_range . length = i + 1 - t_block_range . offset;
-        }
-        else
-        {
-            // If the resolved text direction is rtl, we need to traverse the runs backwards
-            //  for the correct display order.
-            t_cur_level = t_levels[t_length - (i + 1)];
-            
-            uindex_t t_range_end = t_length - i;
-            t_block_range . length = i;
-            while (i + 1 < t_length && t_cur_level == t_levels[t_length - (i + 2)])
-                ++i;
-            
-            t_block_range . offset = t_length - (i + 1);
-            t_block_range . length = t_range_end - t_block_range . offset;
-        }
-        
         // RTL when the level is odd
-        dc -> drawtext_substring(sx, sy, p_string, t_block_range, font, false, kMCDrawTextNoBreak, (t_cur_level & 1) ? kMCDrawTextDirectionRTL : kMCDrawTextDirectionLTR);
-        sx += MCFontMeasureTextSubstring(font, p_string, t_block_range, getstack() -> getdevicetransform());
+        dc -> drawtext_substring(sx, sy, p_string, t_runs[i] . range, font, false, kMCDrawTextNoBreak, (t_runs[i] . level & 1) ? kMCDrawTextDirectionRTL : kMCDrawTextDirectionLTR);
+        sx += MCFontMeasureTextSubstring(font, p_string, t_runs[i] . range, getstack() -> getdevicetransform());
     }
 #else
     bool t_is_rtl;

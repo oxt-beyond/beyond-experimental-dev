@@ -1,0 +1,2 @@
+- Web apps: in the label of a button or a graphic, and in a tooltip, a number beside Hebrew or Arabic text is in its order (123 was shown as 321), and so is an English word in such a label, or a Hebrew or Arabic word in an English one (oxt-beyond/beyond-experimental-dev#NNN)
+- Android: a number that a Hebrew or Arabic label starts with is at its right end, where it is read first, and the words before and after a number that is inside a Hebrew or Arabic part of an English label are not in each other's places (oxt-beyond/beyond-experimental-dev#NNN)

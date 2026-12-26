@@ -23,10 +23,12 @@ piece on its own, and the label of a button or of a graphic is drawn whole.
 On Windows such a label had the pieces of the other direction back to front,
 up to OXT-Beyond 0.2.10 (MCGContextDrawPlatformText,
 libgraphics/src/directwrite-skia.cpp): 123 beside a Hebrew word was 321, and a
-Hebrew word in an English label was turned round.
+Hebrew word in an English label was turned round. In a browser it was the same
+(MCObject::drawdirectionaltext, engine/src/object.cpp).
 
 The tests compare pictures: a label must look more like a field with the same
-text than like a field where that piece is turned round.
+text than like a field where that piece is turned round, or stands where it
+should not.
 */
 
 private function _Letters
@@ -159,6 +161,17 @@ on TestWordOfTheOtherDirectionInALabel
    _Check "a Hebrew word in an English label", "Save" && _Letters() && "now", "Save" && _Reversed(_Letters()) && "now"
    _Check "an English word in a Hebrew label", _Letters() && "Lines" && _Letters(), _Letters() && "seniL" && _Letters()
 end TestWordOfTheOtherDirectionInALabel
+
+-- The pieces themselves can be right and stand in each other's places: the number that a
+-- Hebrew label starts with at its left end, or in an English label the Hebrew words before
+-- and after a number. On Android they did, up to OXT-Beyond 0.2.10
+on TestPlacesOfTheWordsInALabel
+   local tWord
+   put numToCodepoint(1488) & numToCodepoint(1493) into tWord
+   _Make
+   _Check "a number that a Hebrew label starts with", "1748" && _Letters(), _Letters() && "1748"
+   _Check "a number between Hebrew words of an English label", "Save" && _Letters() && "123" && tWord && "now", "Save" && tWord && "123" && _Letters() && "now"
+end TestPlacesOfTheWordsInALabel
 
 -- How many columns the label of a button takes, from the first with a dark pixel to
 -- the last

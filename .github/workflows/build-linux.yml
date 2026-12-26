@@ -3244,12 +3244,14 @@ jobs:
       # the same cases as the desktop's above, made by this build's web
       # runtime and by the newest release's in the same headless Chromium,
       # and held as strictly: nothing a script can measure and no pixel may
-      # differ. The web engine has its own copies of the drawing libraries
-      # (FreeType, HarfBuzz and Skia built into it), so a change to one of
-      # them shows here and nowhere on the desktop. The release's runtime
-      # is the Runtime/Emscripten/js of its Linux package, the only asset
-      # that has it whole (the engine, the standalone template with its
-      # fonts and the startup template); only that folder is unpacked.
+      # differ, but for the pictures that tools/ci/drawing-changed-web.txt
+      # names, with the reason. The web engine has its own copies of the
+      # drawing libraries (FreeType, HarfBuzz and Skia built into it), so a
+      # change to one of them shows here and nowhere on the desktop. The
+      # release's runtime is the Runtime/Emscripten/js of its Linux package,
+      # the only asset that has it whole (the engine, the standalone template
+      # with its fonts and the startup template); only that folder is
+      # unpacked.
       - name: Drawing diff of the web engine with the newest release
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && contains(matrix.checks, ' web ') }}
         timeout-minutes: 15
@@ -3281,7 +3283,7 @@ jobs:
           tar -xJf "$BIN_TAR" -C "$bin_dir"
           "$RUNNER_TEMP/playwright/bin/python" tools/ci/drawing_diff_web.py check --old "$old" \
             --new "$RUNNER_TEMP/web-runtime" --engine "$bin_dir/linux-$ARCH-bin/LiveCode-Community" \
-            --out "$RUNNER_TEMP/logs/drawing-diff-web"
+            --out "$RUNNER_TEMP/logs/drawing-diff-web" --changed tools/ci/drawing-changed-web.txt
 
       # Wobble Forts' tests of play (tests/lcs/webplayer/wobble-forts.livecodescript),
       # which the engine tests above skip: the game is on Box2D, and a

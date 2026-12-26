@@ -1,0 +1,9 @@
+# Cards of the drawing diff whose pictures were changed on purpose on Android
+# since the newest release (--changed of tools/ci/drawing_diff_android.py, in the
+# step "Drawing diff with the newest release" of
+# .github/workflows/android-engine.yml). tools/ci/drawing-changed-windows.txt says
+# what such an entry stands for, and when it can go.
+
+# engine/src/object.cpp (MCObject::drawdirectionaltext);
+# tests/lcs/core/graphics/label-direction.livecodescript compares a label with a field
+screen/text-mixed-*     an Arabic word and the number after it are not in each other's places in a label

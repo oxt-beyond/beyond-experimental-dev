@@ -30,10 +30,11 @@ the same way and as strictly.
       desktop run does: metrics.txt, one <case>.png per case, log.txt.
       Such a folder is one drawing_diff.py's "compare" reads.
 
-  python3 tools/ci/drawing_diff_web.py check --old DIR --new DIR --engine FILE --out DIR
+  python3 tools/ci/drawing_diff_web.py check --old DIR --new DIR --engine FILE --out DIR [--changed FILE]
       Runs the old runtime twice and the new runtime once, and compares,
       as drawing_diff.py's "check" does, which says when the old runtime
-      runs more often than that.
+      runs more often than that, and what --changed is: here, the cases
+      whose pictures were changed on purpose.
 
 The web engine draws with its own copies of the drawing libraries (it does
 not use the machine's fonts or the browser's canvas text), and the pictures
@@ -237,6 +238,7 @@ def main(argv=None):
     p = sub.add_parser('check', help='run two web runtimes and compare them')
     p.add_argument('--old', required=True, help='the web runtime folder before the change')
     p.add_argument('--new', required=True, help='the web runtime folder after it')
+    p.add_argument('--changed', metavar='FILE', help='the cases that were changed on purpose, and why')
     for p in sub.choices.values():
         p.add_argument('--engine', required=True, help='the desktop development engine to deploy with')
         p.add_argument('--out', required=True, help='the folder for the results')
@@ -254,7 +256,8 @@ def main(argv=None):
             return SAME
         return drawing_diff.check_engines(
             lambda runtime, folder: run_and_read(runtime, args.engine, folder, work, args.timeout), args.old, args.new,
-            out, 'the old web runtime', 'the new web runtime', 'Drawing diff (web)')
+            out, 'the old web runtime', 'the new web runtime', 'Drawing diff (web)',
+            changed=drawing_diff.read_changed(args.changed) if args.changed else ())
     except (NotARun, RuntimeError) as e:
         log('The drawing diff could not be made: %s' % e)
         if os.environ.get('GITHUB_ACTIONS') == 'true':
