@@ -125,8 +125,9 @@ class ReturnEntry(unittest.TestCase):
             engine = f.read()
         for handler in ('TestReturn', 'TestReturnValue', 'TestReturnError'):
             self.assertRegex(engine, r'(?m)^on %s$' % handler)
+        # (In a function and in a command, at least)
         for form in ('return pValue for value', 'return pValue for error'):
-            self.assertEqual(engine.count(form), 2, form)
+            self.assertGreaterEqual(engine.count(form), 2, form)
 
 
 class SectionsParser(unittest.TestCase):

@@ -1,4 +1,8 @@
 script "CoreEngineReturn"
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
 /*
 Copyright (C) 2016 LiveCode Ltd.
 
@@ -229,6 +233,110 @@ on TestReturnNested
                   the result is "ReturnValue" and \
                   it is "TheIt"
 end TestReturnNested
+
+-------- Test what 'return for' does where a handler is reached by a message.
+
+-- 'dispatch', 'send' and 'call' leave the value in the result, however it was
+-- returned. But how it was returned stays known: a handler that has such a
+-- command as its last one returns to its own caller in the same way, as nothing
+-- has set the result since.
+
+on ReturnValueByMessage pValue
+   return pValue for value
+end ReturnValueByMessage
+
+on ReturnErrorByMessage pValue
+   return pValue for error
+end ReturnErrorByMessage
+
+on DispatchLast pMessage, pValue
+   dispatch pMessage to me with pValue
+end DispatchLast
+
+on SendLast pMessage, pValue
+   send pMessage && quote & pValue & quote to me
+end SendLast
+
+on CallLast pMessage, pValue
+   call pMessage && quote & pValue & quote of me
+end CallLast
+
+on DispatchAndSetAfterwards pMessage, pValue
+   dispatch pMessage to me with pValue
+   set the itemDelimiter to tab
+end DispatchAndSetAfterwards
+
+function DispatchLastInFunction pMessage, pValue
+   dispatch pMessage to me with pValue
+end DispatchLastInFunction
+
+on TestReturnByMessage
+   SetTheResultTo "TheResult"
+   get "TheIt"
+   dispatch "ReturnValueByMessage" to me with "NewValue"
+   TestAssert "dispatch to a return value handler has the value in the result", \
+                  the result is "NewValue" and \
+                  it is "handled"
+
+   SetTheResultTo "TheResult"
+   get "TheIt"
+   send "ReturnValueByMessage NewValue" to me
+   TestAssert "send to a return value handler leaves it and has the value in the result", \
+                  the result is "NewValue" and \
+                  it is "TheIt"
+
+   SetTheResultTo "TheResult"
+   get "TheIt"
+   call "ReturnValueByMessage NewValue" of me
+   TestAssert "call of a return value handler leaves it and has the value in the result", \
+                  the result is "NewValue" and \
+                  it is "TheIt"
+
+   SetTheResultTo "TheResult"
+   get "TheIt"
+   do "ReturnValueByMessage NewValue"
+   TestAssert "do of a return value handler sets it and clears the result", \
+                  the result is empty and \
+                  it is "NewValue"
+
+   local tHow
+   repeat for each item tHow in "DispatchLast,SendLast,CallLast"
+      SetTheResultTo "TheResult"
+      get "TheIt"
+      do tHow && quote & "ReturnValueByMessage" & quote & "," && quote & "NewValue" & quote
+      TestAssert tHow && "to a return value handler sets the caller's it and clears the result", \
+                     the result is empty and \
+                     it is "NewValue"
+
+      SetTheResultTo "TheResult"
+      get "TheIt"
+      do tHow && quote & "ReturnErrorByMessage" & quote & "," && quote & "NewResult" & quote
+      TestAssert tHow && "to a return error handler clears the caller's it and sets the result", \
+                     the result is "NewResult" and \
+                     it is empty
+   end repeat
+
+   SetTheResultTo "TheResult"
+   get "TheIt"
+   DispatchAndSetAfterwards "ReturnValueByMessage", "NewValue"
+   TestAssert "a command after the dispatch makes it an ordinary end", \
+                  the result is empty and \
+                  it is "TheIt"
+
+   SetTheResultTo "TheResult"
+   get "TheIt"
+   TestAssert "a function that ends with a dispatch to a return value handler returns the value", \
+                  DispatchLastInFunction("ReturnValueByMessage", "NewValue") is "NewValue" and \
+                  the result is empty and \
+                  it is "TheIt"
+
+   SetTheResultTo "TheResult"
+   get "TheIt"
+   TestAssert "a function that ends with a dispatch to a return error handler returns empty", \
+                  DispatchLastInFunction("ReturnErrorByMessage", "NewResult") is empty and \
+                  the result is "NewResult" and \
+                  it is "TheIt"
+end TestReturnByMessage
 
 on TestMessageMessagesResultMode
    local tPath
