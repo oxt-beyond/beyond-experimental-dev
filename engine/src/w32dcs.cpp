@@ -905,31 +905,47 @@ static bool s_system_colors_updating = false;
 // (true from the moment CWM_APPEARANCE_CHANGED is posted until the colours
 // are next updated)
 static bool s_system_appearance_pending = false;
+// (true while a page is printed: MCScreenDC::forcelightappearance)
+static bool s_light_appearance_forced = false;
 
-static void MCWin32SetSystemColors(bool p_is_dark)
+// OXT-Beyond: the kept colours that things are drawn in: the background, and
+// the grey of frames and of what is disabled. They are the light ones while a
+// page is printed, whichever appearance the colours were set for
+static void MCWin32SetDrawingColors(bool p_is_dark)
 {
 	MCScreenDC *t_screen = (MCScreenDC *)MCscreen;
 	
-	if (p_is_dark)
+	if (p_is_dark && !s_light_appearance_forced)
 	{
-		// Dark mode: background = RGB(32,32,32), foreground = white
+		// Dark mode: background = RGB(32,32,32)
 		t_screen->background_pixel.red = t_screen->background_pixel.green = t_screen->background_pixel.blue = 0x2020;
-		MCzerocolor = MCbrushcolor = t_screen->background_pixel;
-		MCselectioncolor = MCpencolor = t_screen->white_pixel;
 		
 		//-- tperry 11th November 2025: Set gray_pixel for disabled items (RGB 137,137,137)
 		t_screen->gray_pixel.red = t_screen->gray_pixel.green = t_screen->gray_pixel.blue = 0x8989;
 	}
 	else
 	{
-		// Light mode: background = RGB(240,240,240), foreground = black
+		// Light mode: background = RGB(240,240,240)
 		t_screen->background_pixel.red = t_screen->background_pixel.green = t_screen->background_pixel.blue = 0xF0F0;
-		MCzerocolor = MCbrushcolor = t_screen->background_pixel;
-		MCselectioncolor = MCpencolor = t_screen->black_pixel;
 		
 		//-- tperry 11th November 2025: Set gray_pixel for light mode (used by opaque buttons)
 		t_screen->gray_pixel.red = t_screen->gray_pixel.green = t_screen->gray_pixel.blue = 0x8080;
 	}
+	MCzerocolor = t_screen->background_pixel;
+}
+
+static void MCWin32SetSystemColors(bool p_is_dark)
+{
+	MCScreenDC *t_screen = (MCScreenDC *)MCscreen;
+	
+	MCWin32SetDrawingColors(p_is_dark);
+	
+	// And those that are a script's to change (the brushColor, the penColor
+	// and the selectionHandleColor), which a page leaves as they are: the
+	// background again, and a foreground that is white in dark mode, black
+	// in light mode
+	MCbrushcolor.red = MCbrushcolor.green = MCbrushcolor.blue = p_is_dark ? 0x2020 : 0xF0F0;
+	MCselectioncolor = MCpencolor = p_is_dark ? t_screen->white_pixel : t_screen->black_pixel;
 	
 	s_system_colors_set = true;
 	s_system_colors_dark = p_is_dark;
@@ -945,6 +961,32 @@ void MCWin32UpdateSystemColors(void)
 	
 	MCWin32SetSystemColors(t_appearance == kMCSystemAppearanceDark);
 	s_system_appearance_pending = false;
+}
+
+// OXT-Beyond: a page that is printed is drawn in the light appearance
+// (MCPrinter::DoPrint). Whoever asks for the appearance is told it is light
+// (getsystemappearance), and the kept colours are the light ones; what was
+// kept for the screen comes back with them. Nothing here is a change of
+// Windows' appearance: no window is drawn again and no message is sent
+bool MCScreenDC::forcelightappearance(bool p_force)
+{
+	bool t_was_forced;
+	t_was_forced = s_light_appearance_forced;
+	if (p_force != t_was_forced)
+	{
+		s_light_appearance_forced = p_force;
+		if (s_system_colors_set)
+			MCWin32SetDrawingColors(s_system_colors_dark);
+	}
+	return t_was_forced;
+}
+
+// OXT-Beyond: whether getsystemappearance is to say light whatever Windows
+// has. Not to the two functions here that keep the colours in step with
+// Windows, which are to have what it has
+bool MCWin32LightAppearanceIsForced(void)
+{
+	return s_light_appearance_forced && !s_system_colors_updating;
 }
 
 // OXT-Beyond: called with the appearance Windows has now, by whoever has

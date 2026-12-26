@@ -1475,6 +1475,16 @@ COLORS_FIELDS_LIKE_CARD = '200x100:240,240,240:240,240,240'
 CHECKS_LIGHT = '200x100:255,255,255:255,255,255:0,0,0'
 CHECKS_DARK = '200x100:32,32,32:32,32,32:255,255,255'
 
+# Where the probe's stack of default colours is read on the page that it
+# prints (probeReport("page"): its card at its own size in the top left of a
+# page), in points: in its field and on its card, as COLORS_AS_BUILT has
+# them. The page is the light appearance's whatever the screen shows, as the
+# desktop engines print it (MCPrinter::DoPrint, engine/src/printer.cpp). Up
+# to 0.2.10 a page that follows a dark browser printed the card and the field
+# in the dark face, with white words
+PAGE_POINTS = ((100, 30), (100, 80))
+PAGE_COLORS = COLORS_AS_BUILT.split(':', 1)[1]
+
 # The colours of the controls of a card with a colour of its own, 120,170,230
 # (probeCardColors in web-probe.livecodescript): the snapshot's size, then a
 # push button, a default button, a rectangle button, one with a colour of its
@@ -1511,6 +1521,45 @@ def card_colors_problem(where, seen, want):
     card = 'rgb(120,170,230)'
     return ('on the page %s, on a card coloured %s: %s (a push button and a tab panel take the theme\'s face '
             'as on the desktop, not the card\'s colour)' % (where, card, '; '.join(wrong)))
+
+
+def printed_page(report):
+    """The PDF of probeReport("page"), or CheckError with what the probe
+    said instead"""
+    try:
+        data = base64.b64decode(report, validate=True)
+    except (ValueError, TypeError):
+        data = b''
+    if not data.startswith(b'%PDF'):
+        raise CheckError('the probe printed no page: %r' % (report if report is None else report[:200]))
+    return data
+
+
+def printed_page_problem(name, data, light):
+    """What is wrong with the page that the probe printed from its stack of
+    default colours on the page <name> (a PDF), against the one of the page
+    as built, which is light (None when there is none), or None"""
+    try:
+        objects, trailer = pdf_objects(data)
+        pages = pdf_pages(objects, trailer)
+        if len(pages) != 1:
+            return 'on the page %s, the card was printed on %d pages' % (name, len(pages))
+        width, height, pixels = pdf_picture(objects, pages[0])
+        if (width, height) != PROBE_PRINT_PIXELS or len(pixels) != width * height * 3:
+            raise CheckError('its picture is %dx%d with %d bytes' % (width, height, len(pixels)))
+    except (CheckError, AttributeError, KeyError, ValueError, zlib.error) as e:
+        return 'on the page %s, the printed card could not be read: %s' % (name, e)
+    seen = ':'.join('%d,%d,%d' % picture_colour(width, height, pixels, point) for point in PAGE_POINTS)
+    if seen != PAGE_COLORS:
+        return ('the page %s prints a field and a card that set no colour as %r (field:card), expected %r: a page '
+                'is printed in the light appearance' % (name, seen, PAGE_COLORS))
+
+    def undated(pdf):
+        return re.sub(rb'/CreationDate \(D:[^)]*\)', b'', pdf)
+    if light is not None and undated(data) != undated(light):
+        return ('the page %s prints the check boxes and the field of a card without colours otherwise than the '
+                'page as built, which is light' % name)
+    return None
 
 
 def write_fields_page(page):
@@ -1978,6 +2027,32 @@ def pdf_ref(text, key):
     return int(found.group(1))
 
 
+def pdf_pages(objects, trailer):
+    """The numbers of a PDF's page objects, in their order"""
+    catalog = objects[pdf_ref(trailer, b'Root')]
+    kids = re.search(rb'/Kids \[([^\]]*)\]', objects[pdf_ref(catalog, b'Pages')]).group(1)
+    return [int(n) for n in re.findall(rb'(\d+) 0 R', kids)]
+
+
+def pdf_picture(objects, page):
+    """(width, height, RGB bytes) of the picture that a page object of the
+    web engine's PDF is"""
+    image = objects[pdf_ref(objects[page], b'Im0')]
+    width = int(re.search(rb'/Width (\d+)', image).group(1))
+    height = int(re.search(rb'/Height (\d+)', image).group(1))
+    length = int(objects[pdf_ref(image, b'Length')].split(b'\n')[1])
+    start = image.index(b'>>\nstream\n') + len(b'>>\nstream\n')
+    return width, height, zlib.decompress(image[start:start + length])
+
+
+def picture_colour(width, height, pixels, point):
+    """The colour of a page's picture at a point (x, y), in points from the
+    page's top left"""
+    x, y = point
+    at = (int(y * height / PROBE_PRINT_SIZE[1]) * width + int(x * width / PROBE_PRINT_SIZE[0])) * 3
+    return tuple(pixels[at:at + 3])
+
+
 def check_pdf(data):
     """The problems with the PDF that the probe printed: its two pages, each a
     picture with the colours of PROBE_PRINT_PAGES, the link of each (to
@@ -1987,30 +2062,23 @@ def check_pdf(data):
     problems = []
     objects, trailer = pdf_objects(data)
     catalog = objects[pdf_ref(trailer, b'Root')]
-    kids = re.search(rb'/Kids \[([^\]]*)\]', objects[pdf_ref(catalog, b'Pages')]).group(1)
-    pages = [int(n) for n in re.findall(rb'(\d+) 0 R', kids)]
+    pages = pdf_pages(objects, trailer)
     if len(pages) != len(PROBE_PRINT_PAGES):
         return ['it has %d pages, expected %d' % (len(pages), len(PROBE_PRINT_PAGES))]
     media_box = b'/MediaBox [0 0 %d %d]' % PROBE_PRINT_SIZE
     for number, (page, points) in enumerate(zip(pages, PROBE_PRINT_PAGES), 1):
         if media_box not in objects[page]:
             problems.append('page %d is not %r: %r' % (number, media_box, objects[page][:200]))
-        image = objects[pdf_ref(objects[page], b'Im0')]
-        width = int(re.search(rb'/Width (\d+)', image).group(1))
-        height = int(re.search(rb'/Height (\d+)', image).group(1))
-        length = int(objects[pdf_ref(image, b'Length')].split(b'\n')[1])
-        start = image.index(b'>>\nstream\n') + len(b'>>\nstream\n')
-        pixels = zlib.decompress(image[start:start + length])
+        width, height, pixels = pdf_picture(objects, page)
         if (width, height) != PROBE_PRINT_PIXELS or len(pixels) != width * height * 3:
             problems.append('page %d\'s picture is %dx%d with %d bytes, expected %dx%d in RGB'
                             % ((number, width, height, len(pixels)) + PROBE_PRINT_PIXELS))
             continue
-        for name, (x, y), want in points:
-            at = (int(y * height / PROBE_PRINT_SIZE[1]) * width + int(x * width / PROBE_PRINT_SIZE[0])) * 3
-            got = tuple(pixels[at:at + 3])
+        for name, point, want in points:
+            got = picture_colour(width, height, pixels, point)
             if any(abs(a - b) > 8 for a, b in zip(got, want)):
                 problems.append('page %d of the PDF has the %s at %s in %s, expected %s'
-                                % (number, name, (x, y), got, want))
+                                % (number, name, point, got, want))
     # the links: to the URI on the first page, to the anchor on the second
     links = [b'/Rect [72 360 552 720] /Border [0 0 0] /A << /S /URI /URI <%s> >>'
              % PROBE_PDF_URI.encode().hex().upper().encode(),
@@ -3306,7 +3374,9 @@ def run_browser(url, version, work, timeout, url_path=None, browser_widget=None,
             # the browser's scheme turns light. On each page, the boxes of
             # check boxes that set no colour: white with a black tick on
             # the page as built, dark with a white tick on the page that
-            # follows the browser. With ?tab=, the probe runs no checks.
+            # follows the browser; and the page that a card without colours
+            # prints, which is light on both. With ?tab=, the probe runs no
+            # checks.
             try:
                 browser_waiting[0] = 'the systemAppearance'
                 del extra_events[:]
@@ -3315,6 +3385,7 @@ def run_browser(url, version, work, timeout, url_path=None, browser_widget=None,
                 checks_js = "document.liveCode.findStackWithName('%s').probeReport('checks')" % STACK_NAME
                 seen = {}
                 boxes = {}
+                pages_printed = {}
                 for name, page_url in (('as built', url),
                                        ('following the browser',
                                         urllib.parse.urljoin(url, appearance_page_name()))):
@@ -3338,6 +3409,23 @@ def run_browser(url, version, work, timeout, url_path=None, browser_widget=None,
                                             % (name, boxes[name], want_boxes,
                                                '; a white box on a dark card looks ticked'
                                                if want_boxes == CHECKS_DARK else ''))
+                        # the same stack printed: a light page from both,
+                        # and what the screen shows stays as it was
+                        try:
+                            pages_printed[name] = printed_page(tab.evaluate(checks_js.replace("'checks'", "'page'")))
+                            problem = printed_page_problem(name, pages_printed[name], pages_printed.get('as built'))
+                        except CheckError as e:
+                            problem = 'on the page %s, %s' % (name, e)
+                        after = (tab.evaluate(checks_js), tab.evaluate(report_js))
+                        if problem is None and after != (boxes[name], seen[name]):
+                            problem = ('on the page %s, printing a card changed what the screen shows: its check '
+                                       'boxes and the systemAppearance were %r and are %r'
+                                       % (name, (boxes[name], seen[name]), after))
+                        if problem:
+                            problems.append(problem)
+                        elif name == 'following the browser':
+                            lines.append('a card without colours prints a light page in a browser set to dark, on the '
+                                         'page that follows it as on the page as built')
                         tab.evaluate(checks_js.replace("'checks'", "'colors-close'"))
                     # the controls of a card with a colour of its own: a
                     # push button and a tab panel in the theme's face, as on

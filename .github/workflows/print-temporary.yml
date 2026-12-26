@@ -1,7 +1,8 @@
-# For two runs only: what a card without colours of its own looks like
-# printed to a PDF, by the released 0.2.10, on a Mac and a Windows computer
-# in the dark and in the light appearance, told in the runs' annotations.
-# Not to be merged.
+# For a trial only: the engine with the change that prints a page in the
+# light appearance, built alone on Windows and on a Mac and put into the
+# released 0.2.10 package, and the check that prints a card with the
+# released engine and with the new one; and the web engine with its check.
+# Told in the runs' annotations. Not to be merged.
 name: A printed card (temporary)
 
 on:
@@ -16,15 +17,20 @@ env:
   RELEASE: https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/v0.2.10/OXT-Beyond-0.2.10
 
 jobs:
-  print:
-    name: ${{ matrix.runner }} ${{ matrix.appearance }}
+  web:
+    uses: ./.github/workflows/web.yml
+    with:
+      artifact: print-web
+      check: true
+
+  released:
+    name: Released engine, ${{ matrix.runner }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 12
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        runner: [ macos-15, windows-2022 ]
-        appearance: [ dark, light ]
+        runner: [ macos-15, windows-2022, windows-2025 ]
     defaults:
       run:
         shell: bash
@@ -33,10 +39,6 @@ jobs:
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-          sparse-checkout: |
-            tools/ci/print-temporary.livecodescript
-            tools/ci/pack-temporary.py
-          sparse-checkout-cone-mode: false
       - name: Visual styles
         if: runner.os == 'Windows'
         continue-on-error: true
@@ -44,48 +46,246 @@ jobs:
         run: |
           Set-Service -Name Themes -StartupType Automatic
           Start-Service -Name Themes
-      - name: The engine and the appearance
+          Get-Printer | Format-Table -AutoSize | Out-String | Write-Host
+      - name: Package
         run: |
-          mkdir engine && cd engine
-          if [ "$RUNNER_OS" = macOS ]; then
-            curl -sSfL -o e.tar.xz "$RELEASE-mac-universal-binaries.tar.xz"
-            tar -xJf e.tar.xz Release/Standalone-Community.app Release/revpdfprinter.bundle
-            cp -R Release/revpdfprinter.bundle Release/Standalone-Community.app/Contents/MacOS/
-            echo "ENGINE=$PWD/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community" >> "$GITHUB_ENV"
-            echo "HERE=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
-            if [ "${{ matrix.appearance }}" = dark ]; then
-              defaults write -g AppleInterfaceStyle Dark
-            else
-              defaults delete -g AppleInterfaceStyle || true
-            fi
-          else
-            curl -sSfL -o e.zip "$RELEASE-win-x86_64-binaries.zip"
-            APPEARANCE="${{ matrix.appearance }}" python - <<'E'
-          import os, winreg, zipfile
-          z = zipfile.ZipFile('e.zip')
-          for n in ('win-x86_64-bin/standalone-community.exe', 'win-x86_64-bin/revpdfprinter.dll'):
-              z.extract(n)
-          k = winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize', 0, winreg.KEY_SET_VALUE)
-          winreg.SetValueEx(k, 'AppsUseLightTheme', 0, winreg.REG_DWORD, 0 if os.environ['APPEARANCE'] == 'dark' else 1)
-          E
-            echo "ENGINE=$(pwd -W)/win-x86_64-bin/standalone-community.exe" >> "$GITHUB_ENV"
-            echo "HERE=$(cd "$GITHUB_WORKSPACE" && pwd -W)" >> "$GITHUB_ENV"
-          fi
-      - name: Print
+          if [ "$RUNNER_OS" = macOS ]; then F=mac-universal-core.zip; else F=win-x86_64-core-portable.zip; fi
+          curl -sSfL -o "$RUNNER_TEMP/p.zip" "$RELEASE-$F"
+          ls -l "$RUNNER_TEMP/p.zip"
+      - name: Check
         run: |
-          export OXT_OUT="$HERE/out"
-          PY=python3; if [ "$RUNNER_OS" = Windows ]; then PY=python; fi
-          $PY - <<'E'
-          import os, subprocess
-          subprocess.run([os.environ['ENGINE'], os.environ['HERE'] + '/tools/ci/print-temporary.livecodescript'], timeout=90)
-          E
-          ls -la out*
-          printf '::notice title=text::'
-          sed -e 's/%/%25/g' -e 's/$/%0A/' out.txt | tr -d '\r\n'
+          if [ "$RUNNER_OS" = macOS ]; then PY=python3; P=mac-universal; else PY=python; P=win-x86_64; fi
+          $PY tools/ci/print-temporary.py "$RUNNER_TEMP/p.zip" $P
+      - name: The light page
+        if: ${{ !cancelled() }}
+        run: ${{ runner.os == 'macOS' && 'python3' || 'python' }} tools/ci/pack-temporary.py "$RUNNER_TEMP/released/light.pdf" 0
+
+  windows:
+    name: New engine, Windows
+    runs-on: windows-2022
+    timeout-minutes: 200
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      BUILDTYPE: Release
+      BUILD_PLATFORM: win-x86_64
+      WINSDK_VERSION: 10.0.17763.0
+      WINSDK_COMPONENT: Microsoft.VisualStudio.Component.Windows10SDK.17763
+      CYGPATH: C:\cygwin64
+      PREBUILT_WIN32_SUBPLATFORMS: v143_static_release
+      PREBUILT_STRICT: '1'
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: The engine of an earlier run
+        id: built
+        uses: actions/cache/restore@v6
+        with:
+          path: new-engine
+          key: print-temporary-windows-${{ hashFiles('engine/src/**', 'libgraphics/**', 'libfoundation/**') }}
+      - name: Check Visual Studio 2022
+        id: vs
+        if: steps.built.outputs.cache-hit != 'true'
+        timeout-minutes: 45
+        run: ./tools/ci/install-vs-components.ps1 -WindowsSdkVersion $env:WINSDK_VERSION -WindowsSdkComponent $env:WINSDK_COMPONENT -LogDir "$env:RUNNER_TEMP\build-logs\vs-installer"
+      - name: Install Cygwin
+        if: steps.built.outputs.cache-hit != 'true'
+        timeout-minutes: 20
+        uses: cygwin/cygwin-install-action@v7
+        with:
+          platform: x86_64
+          install-dir: C:\cygwin64
+          add-to-path: 'false'
+          packages: flex bison m4 gawk sed grep curl tar bzip2 make
+      - name: Compute the prebuilt libraries cache key
+        id: prebuilt-key
+        if: steps.built.outputs.cache-hit != 'true'
+        env:
+          SCRIPTS_HASH: ${{ hashFiles('prebuilt/versions/*', 'prebuilt/build-libraries-windows.ps1', 'prebuilt/cef-sha1sums', 'prebuilt/thirdparty.gyp', 'config/*.gypi', 'tools/ci/build-windows.ps1', 'make.cmd', 'gyp/pylib/**/*.py') }}
+        run: |
+          $thirdparty = (git rev-parse HEAD:thirdparty).Substring(0, 12)
+          if ($LASTEXITCODE -ne 0) { throw 'git rev-parse HEAD:thirdparty failed' }
+          $key = "prebuilt-win32-x86_64-v143_static_release-$($env:SCRIPTS_HASH.Substring(0, 16))-$thirdparty"
+          Write-Host "Cache key: $key"
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "key=$key" -Encoding utf8
+      - name: Restore prebuilt libraries
+        id: prebuilt-cache
+        if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: prebuilt/packaged
+          key: ${{ steps.prebuilt-key.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Fetch prebuilt libraries
+        if: steps.built.outputs.cache-hit != 'true'
+        timeout-minutes: 30
+        shell: C:\cygwin64\bin\bash.exe --login -o igncr '{0}'
+        run: |
+          set -eo pipefail
+          cd "$(cygpath -u "$GITHUB_WORKSPACE")/prebuilt"
+          export PREBUILT_LOCAL_DIR="$PWD/packaged"
+          echo "PREBUILT_LOCAL_DIR=$(cygpath -w "$PREBUILT_LOCAL_DIR")" >> "$GITHUB_ENV"
+          ./fetch-libraries.sh win32 x86_64
+      - name: Configure (config.py and gyp)
+        if: steps.built.outputs.cache-hit != 'true'
+        timeout-minutes: 20
+        run: ./tools/ci/build-windows.ps1 -Stage configure
+      - name: Build the standalone engine
+        if: steps.built.outputs.cache-hit != 'true'
+        timeout-minutes: 150
+        env:
+          VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
+        run: |
+          Select-String -Path build-win-x86_64\livecode\livecode.sln -Pattern '"standalone"' | ForEach-Object { Write-Host $_.Line }
+          ./tools/ci/build-windows.ps1 -Stage build -Target '_engine_\standalone'
+      - name: What went wrong in the build
+        if: failure()
+        shell: bash
+        run: |
+          L=build-win-x86_64/msbuild.log
+          [ -f "$L" ] || exit 0
+          printf '::error title=build::'
+          grep -aE 'error|MSB[0-9]+' "$L" | sort -u | tail -40 | cut -c1-300 | sed -e 's/%/%25/g' -e 's/$/%0A/' | tr -d '\r\n'
           echo
+      - name: Keep the engine
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          New-Item -ItemType Directory -Force new-engine | Out-Null
+          Copy-Item _build\win-x86_64\Release\standalone-community.exe new-engine\
+          Get-ChildItem new-engine | Format-Table Name, Length | Out-String | Write-Host
+      - name: Save the engine for the next run
+        if: steps.built.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: new-engine
+          key: print-temporary-windows-${{ hashFiles('engine/src/**', 'libgraphics/**', 'libfoundation/**') }}
+      - name: Visual styles
+        continue-on-error: true
+        run: |
+          Set-Service -Name Themes -StartupType Automatic
+          Start-Service -Name Themes
+      - name: Check
+        shell: bash
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/p.zip" "$RELEASE-win-x86_64-core-portable.zip"
+          python tools/ci/print-temporary.py "$RUNNER_TEMP/p.zip" win-x86_64 new-engine/standalone-community.exe
       - name: The page
-        run: python${{ runner.os == 'macOS' && '3' || '' }} tools/ci/pack-temporary.py out.pdf 0
-      - name: The page, further
-        run: python${{ runner.os == 'macOS' && '3' || '' }} tools/ci/pack-temporary.py out.pdf 10
-      - name: The page, to its end
-        run: python${{ runner.os == 'macOS' && '3' || '' }} tools/ci/pack-temporary.py out.pdf 20
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: python tools/ci/pack-temporary.py "$RUNNER_TEMP/new/dark.pdf" 0
+      - name: The page of the system's own printer
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: bash
+        run: python tools/ci/pack-temporary.py "$RUNNER_TEMP/new-own-printer/dark.pdf" 0
+
+  mac:
+    name: New engine, Mac
+    runs-on: macos-15
+    timeout-minutes: 200
+    env:
+      ARCH: arm64
+      TARGET_ARCH: arm64
+      XCODE_TARGET_SDK: macosx
+      XCODE_HOST_SDK: macosx
+      PREBUILT_MAC_ARCHS: arm64
+      MODE: release
+      BUILDTYPE: Release
+      XCODE_VERSION: '16.4'
+      XCODEBUILD_FLAGS: -IDEBuildingContinueBuildingAfterErrors=YES
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: The engine of an earlier run
+        id: built
+        uses: actions/cache/restore@v6
+        with:
+          path: new-engine
+          key: print-temporary-mac-${{ hashFiles('engine/src/**', 'libgraphics/**', 'libfoundation/**') }}
+      - name: Select Xcode
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+          xcodebuild -version
+      - name: Choose the JDK
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          for v in JAVA_HOME_17_arm64 JAVA_HOME_17_X64 JAVA_HOME_11_arm64 JAVA_HOME_11_X64 JAVA_HOME_21_arm64 JAVA_HOME_21_X64; do
+            if [ -n "${!v}" ] && [ -d "${!v}/include" ]; then
+              echo "JAVA_SDK=${!v}" >> "$GITHUB_ENV"
+              exit 0
+            fi
+          done
+          echo "::error::no JDK found on the runner"; exit 1
+      - name: Compute the prebuilt libraries cache key
+        id: prebuilt-key
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          scripts=$(cat prebuilt/versions/* prebuilt/scripts/*.sh prebuilt/scripts/*.inc \
+                        prebuilt/build-libraries.sh prebuilt/package-libs.sh \
+                        prebuilt/thirdparty.gyp config/*.gypi | shasum -a 256 | cut -c1-16)
+          thirdparty=$(git rev-parse HEAD:thirdparty | cut -c1-12)
+          gyp=$(git rev-parse HEAD:gyp | cut -c1-8)
+          echo "key=prebuilt-mac-${ARCH}-xcode${XCODE_VERSION}-${scripts}-${thirdparty}-gyp${gyp}" >> "$GITHUB_OUTPUT"
+      - name: Restore prebuilt libraries
+        if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: prebuilt/packaged
+          key: ${{ steps.prebuilt-key.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Fetch prebuilt libraries
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          echo "PREBUILT_LOCAL_DIR=$PWD/prebuilt/packaged" >> "$GITHUB_ENV"
+          echo "PREBUILT_SKIP_VERIFY=1" >> "$GITHUB_ENV"
+          cd prebuilt
+          PREBUILT_LOCAL_DIR="$PWD/packaged" PREBUILT_SKIP_VERIFY=1 ./fetch-libraries.sh mac
+      - name: Configure
+        if: steps.built.outputs.cache-hit != 'true'
+        run: ./config.sh --platform mac
+      - name: Build the standalone engine
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail
+          xcodebuild -project build-mac/livecode/engine/engine.xcodeproj -list | sed -n 1,60p
+          xcodebuild -project build-mac/livecode/engine/engine.xcodeproj \
+            -configuration Release -target standalone \
+            -jobs "$(sysctl -n hw.ncpu)" $XCODEBUILD_FLAGS > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || true
+          if ! grep -q '\*\* BUILD SUCCEEDED \*\*' "$RUNNER_TEMP/xcodebuild.log"; then
+            printf '::error title=build::'
+            grep -aE '(error|\*\* BUILD|Undefined symbols|duplicate symbol|referenced from|^ld: |xcodebuild: )' "$RUNNER_TEMP/xcodebuild.log" \
+              | sort -u | tail -40 | cut -c1-300 | sed -e 's/%/%25/g' -e 's/$/%0A/' | tr -d '\n'
+            echo
+            exit 1
+          fi
+      - name: Keep the engine
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p new-engine
+          cp _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community new-engine/
+          lipo -info new-engine/*; ls -l new-engine
+      - name: Save the engine for the next run
+        if: steps.built.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: new-engine
+          key: print-temporary-mac-${{ hashFiles('engine/src/**', 'libgraphics/**', 'libfoundation/**') }}
+      - name: Check
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/p.zip" "$RELEASE-mac-universal-core.zip"
+          python3 tools/ci/print-temporary.py "$RUNNER_TEMP/p.zip" mac-universal new-engine/Standalone-Community
+      - name: The page
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/pack-temporary.py "$RUNNER_TEMP/new/dark.pdf" 0
+      - name: The page of the system's own printing
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: python3 tools/ci/pack-temporary.py "$RUNNER_TEMP/new-own-printer/dark.pdf" 0

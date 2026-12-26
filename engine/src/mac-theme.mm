@@ -203,6 +203,11 @@ static bool MCPlatformGetSystemAppearanceIsDark(void)
 {
     return false;
 }
+// (nor does it draw a page in another appearance: platform.h)
+bool MCPlatformLightAppearanceIsForced(void)
+{
+    return false;
+}
 #else
 extern bool MCPlatformGetSystemAppearanceIsDark(void);
 #endif
@@ -244,6 +249,13 @@ static NSColor *MCMacThemeResolveColor(NSColor *p_color, bool p_light)
 
 bool MCPlatformGetControlThemePropColor(MCPlatformControlType p_type, MCPlatformControlPart p_part, MCPlatformControlState p_state, MCPlatformThemeProperty p_which, MCColor& r_color)
 {
+    // OXT-Beyond: every colour on a page that is printed is the light
+    // appearance's (MCPlatformForceLightAppearance, mac-core.mm). Only a
+    // stack's and a card's were: words were white on them in the dark
+    // appearance, and fields nearly black
+    if (MCPlatformLightAppearanceIsForced())
+        p_state |= kMCPlatformControlStateLightAppearance;
+    
     bool t_found;
     t_found = false;
     

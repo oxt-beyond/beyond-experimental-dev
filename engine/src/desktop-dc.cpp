@@ -959,6 +959,12 @@ void MCScreenDC::getsystemappearance(MCSystemAppearance &r_appearance)
 	MCPlatformGetSystemProperty(kMCPlatformSystemPropertySystemAppearance, kMCPlatformPropertyTypeInt32, &r_appearance);
 }
 
+// OXT-Beyond: the light appearance for a page that is printed (mac-core.mm)
+bool MCScreenDC::forcelightappearance(bool p_force)
+{
+	return MCPlatformForceLightAppearance(p_force);
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 
 extern bool MCListSystemPrinters(MCStringRef &);

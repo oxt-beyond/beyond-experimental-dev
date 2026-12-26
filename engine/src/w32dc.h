@@ -260,6 +260,9 @@ public:
 	// --tperry 11th October 2025: Dark mode detection
 	virtual void getsystemappearance(MCSystemAppearance &r_appearance);
 
+	// OXT-Beyond: the light appearance for a page that is printed (w32dcs.cpp)
+	virtual bool forcelightappearance(bool p_force);
+
 	virtual void setgraphicsexposures(Boolean on, MCStack *sptr);
 	virtual void copyarea(Drawable source, Drawable dest, int2 depth,
 	                      int2 sx, int2 sy, uint2 sw, uint2 sh,

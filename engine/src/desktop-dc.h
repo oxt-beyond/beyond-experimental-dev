@@ -152,6 +152,10 @@ public:
     virtual int32_t getcursorextentbelowhotspot(void);
 	
 	virtual void getsystemappearance(MCSystemAppearance &r_appearance);
+
+	// OXT-Beyond: the light appearance for a page that is printed
+	// (mac-core.mm)
+	virtual bool forcelightappearance(bool p_force);
 	
 	//////////
 	
