@@ -757,6 +757,21 @@
 				'thirdparty_prebuilt_z',
 			],
 
+			'conditions':
+			[
+				# OXT-Beyond: FreeType reads the pictures of Android's emoji
+				# with it
+				[
+					'OS == "android"',
+					{
+						'dependencies':
+						[
+							'thirdparty_prebuilt_png',
+						],
+					},
+				],
+			],
+
 			'direct_dependent_settings':
 			{
 				'include_dirs':

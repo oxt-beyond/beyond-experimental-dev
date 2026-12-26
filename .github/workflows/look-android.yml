@@ -1,5 +1,5 @@
 # Temporary: my new script tests and the drawing diff on the Android emulator
-name: "Look: Android"
+name: "Look: Android, emoji"
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: look-android
+  group: look-android-pictures
   cancel-in-progress: true
 
 defaults:
