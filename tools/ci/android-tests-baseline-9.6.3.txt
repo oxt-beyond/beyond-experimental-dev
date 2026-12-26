@@ -296,11 +296,9 @@ lcs: core/files/process-list: TestEndedProcessLeavesWhenSet  # 9.6.3 cannot comp
 lcs: core/files/process-list: TestEndedProcessStaysByDefault  # 9.6.3 cannot compile the script: the closeEndedProcesses, new in 0.2.8-dp.3
 lcs: core/files/process-list: TestEndedWriteProcessLeaves  # 9.6.3 cannot compile the script: the closeEndedProcesses, new in 0.2.8-dp.3
 lcs: core/files/process-list: TestRunningProcessStaysWhenSet  # 9.6.3 cannot compile the script: the closeEndedProcesses, new in 0.2.8-dp.3
-lcs: core/files/stack-formats: TestAGraphicWhoseLabelIsNotNativeKeepsItsFont  # 9.6.3 saves such a graphic with another object's font; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/files/stack-formats: TestALegacySaveLeavesTheStackAsItWas  # 9.6.3 makes the stack's and the script's keys "?" when it saves in the 2.7 or 5.5 format; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/files/stack-formats: TestALegacySaveOfAnyTextOpens  # 9.6.3 saves a stack it cannot open; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/files/stack-formats: TestEmptyCompactFieldTextIsEmpty  # 9.6.3's strtok goes on from a string already freed, which can crash it; fixed in OXT-Beyond's engine (December 2026)
-lcs: core/files/stack-formats: TestLabelsThatAreNotNativeComeBackInEveryFormat  # 9.6.3 saves labels that are not native as native text in the formats before 7.0, or reads them as such; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/files/text-line-endings: TestBinaryAndReadingAsBefore  # 9.6.3 cannot compile the script: the textLineEndings, new after 0.2.8 (#714)
 lcs: core/files/text-line-endings: TestCRLFWritesCRLF  # 9.6.3 cannot compile the script: the textLineEndings, new after 0.2.8 (#714)
 lcs: core/files/text-line-endings: TestCRWritesCR  # 9.6.3 cannot compile the script: the textLineEndings, new after 0.2.8 (#714)

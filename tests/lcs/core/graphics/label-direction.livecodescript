@@ -24,7 +24,7 @@ On Windows such a label had the pieces of the other direction back to front,
 up to OXT-Beyond 0.2.10 (MCGContextDrawPlatformText,
 libgraphics/src/directwrite-skia.cpp): 123 beside a Hebrew word was 321, and a
 Hebrew word in an English label was turned round. In a browser it was the same
-(MCObject::drawdirectionaltext, engine/src/object.cpp).
+(MCFontDrawTextSubstring, engine/src/font.cpp).
 
 The tests compare pictures: a label must look more like a field with the same
 text than like a field where that piece is turned round, or stands where it
@@ -72,8 +72,9 @@ private command _Make
 end _Make
 
 -- How many dark pixels each column of a control's picture has, from the first
--- column that has one to the last
-private function _Columns pKind, pText
+-- column that has one to the last. (Of a tab it is what is inside it: pWidth is how
+-- many columns the text has)
+private function _Columns pKind, pText, pWidth
    local tData, tPixels, tAlpha, tWidth, tHeight, tX, tY, tCount, tColumns, tOffset
    switch pKind
       case "graphic"
@@ -87,6 +88,14 @@ private function _Columns pKind, pText
       case "field"
          put pText into field "Label"
          export snapshot from field "Label" to tData as PNG
+         break
+      case "group"
+         set the label of group "Label" to pText
+         export snapshot from group "Label" to tData as PNG
+         break
+      case "tab"
+         set the text of button "Tabs" to pText
+         export snapshot from rect 16, 105, 23 + pWidth, 128 of this card to tData as PNG
          break
    end switch
    set the text of image "Picture" to tData
@@ -128,16 +137,17 @@ private function _Unlike pOne, pOther
    return tLeast
 end _Unlike
 
-private command _Check pWhat, pText, pTurned
+private command _Check pWhat, pText, pTurned, pKinds
    local tKind, tLabel, tRight, tWrong
+   if pKinds is empty then put "graphic,button" into pKinds
    put _Columns("field", pText) into tRight
    put _Columns("field", pTurned) into tWrong
    if tRight is tWrong then
       TestSkip pWhat, "no font here has letters to tell them by"
       exit _Check
    end if
-   repeat for each item tKind in "graphic,button"
-      put _Columns(tKind, pText) into tLabel
+   repeat for each item tKind in pKinds
+      put _Columns(tKind, pText, the number of items of tRight) into tLabel
       TestDiagnostic pWhat && "in a" && tKind & ":" && _Unlike(tLabel, tRight) && "from the field's," && _Unlike(tLabel, tWrong) && "from it turned round"
       TestAssert pWhat && "in the label of a" && tKind, _Unlike(tLabel, tRight) < _Unlike(tLabel, tWrong)
    end repeat
@@ -172,6 +182,38 @@ on TestPlacesOfTheWordsInALabel
    _Check "a number that a Hebrew label starts with", "1748" && _Letters(), _Letters() && "1748"
    _Check "a number between Hebrew words of an English label", "Save" && _Letters() && "123" && tWord && "now", "Save" && tWord && "123" && _Letters() && "now"
 end TestPlacesOfTheWordsInALabel
+
+-- The labels of groups and of tabs are drawn from left to right, as in every
+-- LiveCode, with what is Hebrew in them from right to left. On Android and in a
+-- browser that was from left to right as well, up to OXT-Beyond 0.2.10
+on TestLabelsOfGroupsAndTabs
+   local tKind, tLetters
+   put _Letters() into tLetters
+   _Make
+   create group "Label"
+   set the lockLocation of group "Label" to true
+   set the showBorder of group "Label" to false
+   set the showName of group "Label" to true
+   set the rect of group "Label" to 10, 10, 390, 70
+   set the textSize of group "Label" to 24
+   set the foregroundColor of group "Label" to "black"
+   -- (a desktop's theme says where the text of a tab is, and what is around it)
+   if the platform is among the items of "HTML5,android" then
+      create button "Tabs"
+      set the style of button "Tabs" to "menu"
+      set the menuMode of button "Tabs" to "tabbed"
+      set the showName of button "Tabs" to false
+      set the rect of button "Tabs" to 10, 100, 390, 180
+      set the textSize of button "Tabs" to 24
+      set the foregroundColor of button "Tabs" to "black"
+   end if
+   repeat for each item tKind in "group,tab"
+      if tKind is "tab" and there is no button "Tabs" then next repeat
+      _Check "a Hebrew word", tLetters, _Reversed(tLetters), tKind
+      _Check "a Hebrew word and a number", tLetters && "123", "123" && _Reversed(tLetters), tKind
+      _Check "a Hebrew word between English words", "Save" && tLetters && "now", "Save" && _Reversed(tLetters) && "now", tKind
+   end repeat
+end TestLabelsOfGroupsAndTabs
 
 -- How many columns the label of a button takes, from the first with a dark pixel to
 -- the last

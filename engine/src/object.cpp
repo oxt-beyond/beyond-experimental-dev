@@ -3453,13 +3453,13 @@ void MCObject::drawmarquee(MCContext *p_context, const MCRectangle& p_rect)
 void MCObject::drawdirectionaltext(MCDC *dc, int2 sx, int2 sy, MCStringRef p_string, MCFontRef font)
 {
     
-#if defined(TARGET_SUBPLATFORM_ANDROID) || defined(__EMSCRIPTEN__)
+#if defined(TARGET_SUBPLATFORM_ANDROID)
     // AL-2014-06-24: [[ Bug 12343 ]] Restore splitting of object text into differing directional sections
     //  when drawing on android; HarfBuzz needs all the directions resolved to display in the correct order.
-    // OXT-Beyond: a browser's text is drawn by HarfBuzz as well, and there a number in a Hebrew label was
-    //  back to front. The sections are in the order in which a field has them: a number that a Hebrew label
-    //  starts with was at its left end, and in an English label the Hebrew words around a number had changed
-    //  places.
+    // OXT-Beyond: MCFontDrawTextSubstring does so for whatever is drawn on a screen, a browser's too. This is
+    //  for what is printed to a PDF. The sections are in the order in which a field has them: a number that a
+    //  Hebrew label starts with was at its left end, and in an English label the Hebrew words around a number
+    //  had changed places.
     MCAutoArray<MCBidiRun> t_runs;
     /* UNCHECKED */ MCBidiGetVisualRuns(p_string, MCBidiFirstStrongIsolate(p_string, 0), t_runs . PtrRef(), t_runs . SizeRef());
     

@@ -354,7 +354,7 @@ jobs:
         run: |
           for engine in 9.6.3 beyond; do
             python3 tools/ci/android_tests.py prepare --work "$WORK/tests-$engine" --ide "$IDE" \
-              --filter "core/files/stack-formats|core/graphics/label-direction|core/strings/encodings|core/printing/|core/graphics/graphic|core/interface/button"
+              --filter "core/graphics/label-direction|core/field/list-bullets|core/graphics/graphic|core/interface/button"
             flag=()
             [ "$engine" = beyond ] && flag=(--android-engine beyond)
             python3 tools/ci/android_check.py ide --install "$IDE" --platform "$PLATFORM" \
@@ -441,4 +441,4 @@ jobs:
         run: |
           python3 tools/ci/drawing_diff_android.py check --old "$WORK/drawing-old/out/debug.apk" \
             --new "$WORK/drawing-new/out/debug.apk" --serial emulator-5554 --sdk "$SDK" \
-            --out "$WORK/drawing-diff"
+            --out "$WORK/drawing-diff" --changed tools/ci/drawing-changed-android.txt

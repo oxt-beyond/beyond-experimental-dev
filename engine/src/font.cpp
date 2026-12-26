@@ -609,6 +609,28 @@ void MCFontDrawTextSubstring(MCGContextRef p_gcontext, coord_t x, coord_t y, MCS
         MCFontBreakText(p_font, p_text, p_range, (MCFontBreakTextCallback)MCFontDrawTextCallback, &ctxt, p_rtl);
     else
     {
+#if defined(TARGET_SUBPLATFORM_ANDROID) || defined(__EMSCRIPTEN__)
+        // OXT-Beyond: HarfBuzz draws a text in the one direction that it is told, where the libraries of the
+        //  desktops put a text of two in order themselves. A field's text comes here in pieces of one direction
+        //  each, and can break. What can't is all of a control's label, or of what a widget draws, which was
+        //  back to front as far as it goes from right to left: the labels of groups and tabs, and in a browser
+        //  a number in any Hebrew label. It is drawn in such pieces too. (Native text has nothing of the kind.)
+        if (p_rtl || !MCStringIsNative(p_text))
+        {
+            MCAutoStringRef t_text;
+            MCAutoArray<MCBidiRun> t_runs;
+            if (MCStringMutableCopySubstring(p_text, p_range, &t_text) &&
+                MCBidiGetVisualRuns(*t_text, p_rtl ? kMCTextDirectionRTL : kMCTextDirectionLTR, t_runs . PtrRef(), t_runs . SizeRef()))
+            {
+                for (uindex_t i = 0; i < t_runs . Size(); i++)
+                {
+                    ctxt . rtl = (t_runs[i] . level & 1) != 0;
+                    MCFontDrawTextCallback(p_font, *t_text, t_runs[i] . range, &ctxt);
+                }
+                return;
+            }
+        }
+#endif
         // AL-2014-08-20: [[ Bug 13186 ]] Ensure strings which skip go through the breaking algorithm
         //  don't get permanently converted to UTF-16 when drawn
         MCAutoStringRef t_temp;

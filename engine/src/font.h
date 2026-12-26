@@ -14,10 +14,6 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
-/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
-   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
-   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
-
 //
 // font style handling routines
 //
@@ -96,9 +92,8 @@ void MCLogicalFontTableFinalize(void);
 
 // Build the logical font table for object's starting at 'root'. This method
 // recurses down the object hierarchy, creating entries for each font required
-// by all the objects. It replaces any existing font table. 'version' is the format
-// that the table is for.
-void MCLogicalFontTableBuild(MCObject *root, uint32_t part, uint32_t version);
+// by all the objects. It replaces any existing font table.
+void MCLogicalFontTableBuild(MCObject *root, uint32_t part);
 
 // Read the logical font table from a stream. It replaces any existing font table.
 IO_stat MCLogicalFontTableLoad(IO_handle stream, uint32_t version);

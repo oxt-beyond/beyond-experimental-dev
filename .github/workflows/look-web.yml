@@ -1,7 +1,8 @@
 name: Web look (temporary)
 
 # The web engine with the branch's changes: all script tests in it, and the drawing
-# diff with the newest release, before the pull request opens
+# diff with the newest release, before the pull request opens (second look: the labels
+# of groups and tabs, and lists)
 on:
   push:
     branches: [claude/project-thread-wbsso2]
@@ -110,7 +111,11 @@ jobs:
       - name: Pictures
         if: ${{ !cancelled() }}
         run: |
-          cd "$RUNNER_TEMP/drawing-diff-web"
-          ls report | head -60
-          tar -czf - $(ls -d old/text-hebrew-arimo-*.png new/text-hebrew-arimo-*.png old/text-mixed-default-*.png new/text-mixed-default-*.png old/text-arabic-default-*.png new/text-arabic-default-*.png | head -16) \
-            | base64 -w 200 | sed 's/^/PIC /'
+          mkdir -p engine/rsrc/tmpfont
+          cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf engine/rsrc/tmpfont/
+          cp tmp-look/tmp-look.livecodescript tests/lcs/core/graphics/tmp-look.livecodescript
+          # (its tests fail on purpose, so that what they say is in the log)
+          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" "$RUNNER_TEMP/playwright/bin/python" tools/ci/web_tests.py \
+            --runtime "$RUNNER_TEMP/web-runtime" --bin "$RUNNER_TEMP/bin/linux-x86_64-bin" --work "$RUNNER_TEMP/web-tests-look" \
+            --log "$RUNNER_TEMP/web-look.log" --filter tmp-look --retries 0 || true
+          grep "PIC-" "$RUNNER_TEMP/web-look.log"
