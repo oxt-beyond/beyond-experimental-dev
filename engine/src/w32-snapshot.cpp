@@ -29,6 +29,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "parsedef.h"
 
 #include "globals.h"
+#include "areachoice.h"
 #include "image.h"
 #include "util.h"
 #include "cursors.h"
@@ -36,230 +37,205 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "w32dc.h"
 #include "graphics_util.h"
 
+#include <windowsx.h>
+
 ////////////////////////////////////////////////////////////////////////////////
 
-static Boolean snapdone;
-static Boolean snapcancelled;
-static Boolean rubbering;
-static HDC snaphdc;
-static HDC snapdesthdc;
-static MCRectangle snaprect;
-static int32_t snapoffsetx, snapoffsety;
-
-MCImageBitmap *MCScreenDC::snapshot(MCRectangle &r, uint4 window, MCStringRef displayname, MCPoint *size)
+// The outline of what the user draws, on the screen itself
+class MCWin32AreaChoice: public MCAreaChoice
 {
-	expose();
-	//make the parent window to be the invisible window, so that the snapshot window icon
-	//does not show up in the desktop taskbar.
-	
-	MCRectangle t_virtual_viewport;
-	t_virtual_viewport = getdisplays() . get_bounds();
-
-	// IM-2014-04-02: [[ Bug 12109 ]] Convert screenrect to screen coords
-	MCRectangle t_device_viewport;
-	t_device_viewport = logicaltoscreenrect(t_virtual_viewport);
-
-	DWORD t_ex_options = WS_EX_TRANSPARENT | WS_EX_TOPMOST;
-	// use layered if we don't need to select the snapshot area via cursor
-	if (window != 0 || r.x != -32768)
+public:
+	MCWin32AreaChoice(HDC p_screen)
+		: m_screen(p_screen)
 	{
-		t_ex_options |= WS_EX_LAYERED;
+		SetROP2(m_screen, R2_NOT);
+		SelectObject(m_screen, GetStockObject(HOLLOW_BRUSH));
 	}
 
-	HWND hwndsnap = CreateWindowExA(t_ex_options,
-	                               MC_SNAPSHOT_WIN_CLASS_NAME,"", WS_POPUP, t_device_viewport . x, t_device_viewport . y,
-	                               t_device_viewport . width, t_device_viewport . height, invisiblehwnd,
-	                               NULL, MChInst, NULL);
-	SetWindowPos(hwndsnap, HWND_TOPMOST,
-	             t_device_viewport . x, t_device_viewport . y, t_device_viewport . width, t_device_viewport . height, SWP_NOACTIVATE | SWP_SHOWWINDOW
-	             | SWP_DEFERERASE | SWP_NOREDRAW);
-
-	// (Windows puts the desktop together from the windows' own pictures, always
-	// since Windows 8, so it is only the whole screen that has all of them)
-	snaphdc = GetDC(NULL);
-	snapoffsetx = t_device_viewport . x;
-	snapoffsety = t_device_viewport . y;
-
-	// IM-2014-04-02: [[ Bug 12109 ]] Calculate snapshot rect in screen coords
-	MCRectangle t_device_snaprect;
-
-	snapdone = False;
-	snapcancelled = False;
-	snapdesthdc = f_dst_dc;
-	if (window == 0 && r.x == -32768)
+protected:
+	virtual void InvertOutline(const MCRectangle& p_area)
 	{
-		snapdone = False;
-		rubbering = False;
-		SetFocus(hwndsnap);
-		setcursor(nil, MCCursorsGetStandard(PI_CROSS));
-		SetROP2(snaphdc, R2_NOT);
-		SelectObject(snaphdc, GetStockObject(HOLLOW_BRUSH));
-		MSG msg;
-		while (!snapdone && GetMessageW(&msg, NULL, 0, 0))
-		{
-			TranslateMessage(&msg);
-			DispatchMessageW(&msg);
-		}
-		t_device_snaprect = snaprect;
-	}
-	else
-	{
-		if (r.x == -32768)
-			r.x = r.y = 0;
-
-		// IM-2014-04-02: [[ Bug 12109 ]] Convert snapshot rect to screen coords
-		t_device_snaprect = logicaltoscreenrect(r);
-
-		if (window != 0 || r.width == 0 || r.height == 0)
-		{
-			HWND w;
-			if (window == 0)
-			{
-				POINT p;
-				p.x = t_device_snaprect.x;
-				p.y = t_device_snaprect.y;
-
-				ShowWindow(hwndsnap, SW_HIDE);
-				if ((w = WindowFromPoint(p)) == NULL)
-				{
-					ReleaseDC(NULL, snaphdc);
-					DestroyWindow(hwndsnap);
-					return NULL;
-				}
-				ShowWindow(hwndsnap, SW_SHOWNA);
-			}
-			else
-				w = (HWND)window;
-			RECT cr;
-			GetClientRect(w, &cr);
-			POINT p;
-			p.x = p.y = 0;
-			ClientToScreen(w, &p);
-			if (r.width == 0 || r.height == 0)
-				t_device_snaprect = MCRectangleMake(p.x, p.y, cr.right - cr.left, cr.bottom - cr.top);
-			else
-				t_device_snaprect = MCRectangleOffset(t_device_snaprect, p.x, p.y);
-		}
-	}
-	
-	int t_width, t_height;
-	HBITMAP newimage = NULL;
-	void *t_bits = nil;
-	if (!snapcancelled)
-	{
-		t_device_snaprect = MCU_intersect_rect(t_device_snaprect, t_device_viewport);
-		
-		// IM-2014-04-02: [[ Bug 12109 ]] Convert screen coords back to logical
-		r = screentologicalrect(t_device_snaprect);
-
-		if (size != nil)
-		{
-			t_width = size -> x;
-			t_height = size -> y;
-		}
-		else
-		{
-			t_width = r . width;
-			t_height = r . height;
-		}
-		
-		if (r.width != 0 && r.height != 0)
-		{
-			if (create_temporary_dib(snapdesthdc, t_width, t_height, newimage, t_bits))
-			{
-				HBITMAP obm = (HBITMAP)SelectObject(snapdesthdc, newimage);
-				
-				// MW-2012-09-19: [[ Bug 4173 ]] Add the 'CAPTUREBLT' flag to make sure
-				//   layered windows are included.
-				StretchBlt(snapdesthdc, 0, 0, t_width, t_height,
-							snaphdc, t_device_snaprect . x, t_device_snaprect . y, t_device_snaprect . width, t_device_snaprect . height, CAPTUREBLT | SRCCOPY);
-				SelectObject(snapdesthdc, obm);
-			}
-		}
+		Rectangle(m_screen, p_area . x, p_area . y, p_area . x + p_area . width, p_area . y + p_area . height);
 	}
 
-	MCRectangle t_screenrect;
-	t_screenrect = MCRectangleMake(0, 0, getwidth(), getheight());
+private:
+	HDC m_screen;
+};
 
-	// IM-2014-01-28: [[ HiDPI ]] Convert logical to screen coords
-	t_screenrect = logicaltoscreenrect(t_screenrect);
-
-	SetWindowPos(hwndsnap, HWND_TOPMOST,
-		t_screenrect.x, t_screenrect.y, t_screenrect.width, t_screenrect.height,
-		SWP_HIDEWINDOW | SWP_DEFERERASE | SWP_NOREDRAW);
-	ReleaseDC(NULL, snaphdc);
-	DestroyWindow(hwndsnap);
-
-	MCImageBitmap *t_bitmap = nil;
-	if (newimage != NULL)
-	{
-		/* UNCHECKED */ MCImageBitmapCreate(t_width, t_height, t_bitmap);
-		BITMAPINFOHEADER t_out_fmt;
-		MCMemoryClear(&t_out_fmt, sizeof(BITMAPINFOHEADER));
-		t_out_fmt.biSize = sizeof(BITMAPINFOHEADER);
-		t_out_fmt.biWidth = t_width;
-		t_out_fmt.biHeight = -(int32_t)t_height;
-		t_out_fmt.biPlanes = 1;
-		t_out_fmt.biBitCount = 32;
-		t_out_fmt.biCompression = BI_RGB;
-		GetDIBits(snapdesthdc, newimage, 0, t_height, t_bitmap->data, (BITMAPINFO*)&t_out_fmt, DIB_RGB_COLORS);
-		DeleteObject(newimage);
-		MCImageBitmapSetAlphaValue(t_bitmap, 0xFF);
-	}
-	return t_bitmap;
-}
-
+// The window over the screens that has the mouse and the keyboard while the user draws. What
+// is drawn is what belongs to it
 LRESULT CALLBACK MCSnapshotWindowProc(HWND hwnd, UINT msg, WPARAM wParam,
                                       LPARAM lParam)
 {
-	static int2 sx, sy;
+	MCWin32AreaChoice *t_choice;
+	t_choice = (MCWin32AreaChoice *)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
+
+	if (t_choice != nil && (msg == WM_LBUTTONDOWN || msg == WM_MOUSEMOVE || msg == WM_LBUTTONUP))
+	{
+		POINT t_point = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+		ClientToScreen(hwnd, &t_point);
+
+		MCPoint t_place;
+		t_place = MCPointMake(t_point . x, t_point . y);
+		if (msg == WM_LBUTTONDOWN)
+			t_choice -> Press(t_place);
+		else if (msg == WM_LBUTTONUP)
+			t_choice -> Release(t_place);
+		else
+			t_choice -> Move(t_place);
+		return 0;
+	}
 
 	switch (msg)
 	{
 	case WM_KEYDOWN:
-		if (wParam == VK_ESCAPE)
-		{
-			if (rubbering)
-				Rectangle(snaphdc, snaprect.x, snaprect.y,
-				          snaprect.x + snaprect.width, snaprect.y + snaprect.height);
-			snapdone = True;
-			snapcancelled = True;
-		}
-		break;
-	case WM_MOUSEMOVE:
-		if (rubbering)
-		{
-			Rectangle(snaphdc, snaprect.x, snaprect.y,
-			          snaprect.x + snaprect.width, snaprect.y + snaprect.height);
-			snaprect = MCU_compute_rect(sx, sy, LOWORD(lParam) + snapoffsetx, HIWORD(lParam) + snapoffsety);
-			Rectangle(snaphdc, snaprect.x, snaprect.y,
-			          snaprect.x + snaprect.width, snaprect.y + snaprect.height);
-		}
-		break;
-	case WM_LBUTTONDOWN:
-		sx = LOWORD(lParam) + snapoffsetx;
-		sy = HIWORD(lParam) + snapoffsety;
-		snaprect = MCU_compute_rect(sx, sy, sx, sy);
-		Rectangle(snaphdc, snaprect.x, snaprect.y,
-		          snaprect.x + snaprect.width, snaprect.y + snaprect.height);
-		rubbering = True;
-		break;
-	case WM_LBUTTONUP:
-		if (rubbering)
-		{
-			Rectangle(snaphdc, snaprect.x, snaprect.y,
-			          snaprect.x + snaprect.width, snaprect.y + snaprect.height);
-			snaprect = MCU_compute_rect(sx, sy, LOWORD(lParam) + snapoffsetx, HIWORD(lParam) + snapoffsety);
-			if (snaprect.width < 4 && snaprect.height < 4)
-				snaprect.width = snaprect.height = 0;
-			snapdone = True;
-		}
-		break;
+		if (t_choice != nil && wParam == VK_ESCAPE)
+			t_choice -> Cancel();
+		return 0;
 	case WM_SETCURSOR:
 		MCscreen -> setcursor(nil, MCCursorsGetStandard(PI_CROSS));
 		return 0;
 	default:
 		return DefWindowProcA(hwnd, msg, wParam, lParam);
 	}
-	return 0;
+}
+
+// The area of the screen that a user draws, in pixels. An empty one when there is none
+static MCRectangle MCWin32LetUserDrawArea(HWND p_window, HDC p_screen)
+{
+	MCWin32AreaChoice t_choice(p_screen);
+	SetWindowLongPtrW(p_window, GWLP_USERDATA, (LONG_PTR)&t_choice);
+
+	SetFocus(p_window);
+	MCscreen -> setcursor(nil, MCCursorsGetStandard(PI_CROSS));
+
+	MSG t_message;
+	while (!t_choice . IsDone() && GetMessageW(&t_message, NULL, 0, 0))
+	{
+		TranslateMessage(&t_message);
+		DispatchMessageW(&t_message);
+	}
+
+	SetWindowLongPtrW(p_window, GWLP_USERDATA, 0);
+
+	if (!t_choice . IsDone() || t_choice . IsCancelled())
+		return kMCEmptyRectangle;
+	return t_choice . GetArea();
+}
+
+// What a window shows: where it is on the screen, without its frame
+static MCRectangle MCWin32GetClientArea(HWND p_window)
+{
+	RECT t_client;
+	GetClientRect(p_window, &t_client);
+	POINT t_corner = {0, 0};
+	ClientToScreen(p_window, &t_corner);
+	return MCRectangleMake(t_corner . x, t_corner . y, t_client . right - t_client . left, t_client . bottom - t_client . top);
+}
+
+// An image of that size of what is in an area of the screen. Nil when it can't be made
+static MCImageBitmap *MCWin32GetImageOfScreen(HDC p_screen, const MCRectangle& p_area, int32_t p_width, int32_t p_height)
+{
+	HDC t_dc;
+	t_dc = MCWin32GetScreenDestinationDC();
+
+	HBITMAP t_picture;
+	void *t_bits;
+	if (!create_temporary_dib(t_dc, p_width, p_height, t_picture, t_bits))
+		return nil;
+
+	// MW-2012-09-19: [[ Bug 4173 ]] Add the 'CAPTUREBLT' flag to make sure
+	//   layered windows are included.
+	HGDIOBJ t_old_picture;
+	t_old_picture = SelectObject(t_dc, t_picture);
+	StretchBlt(t_dc, 0, 0, p_width, p_height, p_screen, p_area . x, p_area . y, p_area . width, p_area . height, CAPTUREBLT | SRCCOPY);
+	SelectObject(t_dc, t_old_picture);
+
+	MCImageBitmap *t_image;
+	t_image = nil;
+	if (MCImageBitmapCreate(p_width, p_height, t_image))
+	{
+		BITMAPINFOHEADER t_format;
+		MCMemoryClear(&t_format, sizeof(BITMAPINFOHEADER));
+		t_format . biSize = sizeof(BITMAPINFOHEADER);
+		t_format . biWidth = p_width;
+		t_format . biHeight = -p_height;
+		t_format . biPlanes = 1;
+		t_format . biBitCount = 32;
+		t_format . biCompression = BI_RGB;
+		GetDIBits(t_dc, t_picture, 0, p_height, t_image -> data, (BITMAPINFO *)&t_format, DIB_RGB_COLORS);
+		MCImageBitmapSetAlphaValue(t_image, 0xFF);
+	}
+
+	DeleteObject(t_picture);
+	return t_image;
+}
+
+MCImageBitmap *MCScreenDC::snapshot(MCRectangle &r, uint4 window, MCStringRef displayname, MCPoint *size)
+{
+	expose();
+
+	bool t_user_draws;
+	t_user_draws = window == 0 && r . x == -32768;
+
+	// IM-2014-04-02: [[ Bug 12109 ]] All the screens, in their pixels, as the areas below are
+	MCRectangle t_screens;
+	t_screens = logicaltoscreenrect(getdisplays() . get_bounds());
+
+	// The window is there to have the mouse and the keyboard, and lies over all the screens.
+	// (The invisible window is its parent, so that it is not in the taskbar)
+	HWND t_window;
+	t_window = CreateWindowExA(WS_EX_TRANSPARENT | WS_EX_TOPMOST | (t_user_draws ? 0 : WS_EX_LAYERED),
+		MC_SNAPSHOT_WIN_CLASS_NAME, "", WS_POPUP, t_screens . x, t_screens . y, t_screens . width, t_screens . height,
+		invisiblehwnd, NULL, MChInst, NULL);
+	SetWindowPos(t_window, HWND_TOPMOST, t_screens . x, t_screens . y, t_screens . width, t_screens . height,
+		SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_DEFERERASE | SWP_NOREDRAW);
+
+	// (Windows puts the desktop together from the windows' own pictures, always
+	// since Windows 8, so it is only the whole screen that has all of them)
+	HDC t_screen;
+	t_screen = GetDC(NULL);
+
+	MCRectangle t_area;
+	if (t_user_draws)
+		t_area = MCWin32LetUserDrawArea(t_window, t_screen);
+	else
+	{
+		// (a window that is taken whole has no place)
+		if (r . x == -32768)
+			r . x = r . y = 0;
+		t_area = logicaltoscreenrect(r);
+
+		if (window != 0)
+		{
+			MCRectangle t_client;
+			t_client = MCWin32GetClientArea((HWND)window);
+			if (r . width == 0 || r . height == 0)
+				t_area = t_client;
+			else
+				t_area = MCRectangleOffset(t_area, t_client . x, t_client . y);
+		}
+	}
+
+	// IM-2014-04-02: [[ Bug 12109 ]] Convert screen coords back to logical
+	t_area = MCU_intersect_rect(t_area, t_screens);
+	r = screentologicalrect(t_area);
+
+	MCImageBitmap *t_image;
+	t_image = nil;
+	if (r . width != 0 && r . height != 0)
+	{
+		if (size != nil)
+			t_image = MCWin32GetImageOfScreen(t_screen, t_area, size -> x, size -> y);
+		else
+			t_image = MCWin32GetImageOfScreen(t_screen, t_area, r . width, r . height);
+	}
+
+	ReleaseDC(NULL, t_screen);
+
+	SetWindowPos(t_window, HWND_TOPMOST, t_screens . x, t_screens . y, t_screens . width, t_screens . height,
+		SWP_HIDEWINDOW | SWP_DEFERERASE | SWP_NOREDRAW);
+	DestroyWindow(t_window);
+
+	return t_image;
 }

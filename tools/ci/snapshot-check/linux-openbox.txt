@@ -147,12 +147,12 @@ a button that goes down lets the user draw an area
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a user presses the other button while an area is drawn
-  a picture of 51x41, across Main 70 to 120; down Main 60 to 100; and 1 pixels are not what is there
+  a picture of 51x41, across Main 70 to 120; down Main 60 to 100
   done: snapshotCheckTake ""
   mouseDown(1) of Main
   mouseUp(1) of Main
   --
-  a picture of 300x200, across Main 0 to 299; down Main 0 to 199; and 180 pixels are not what is there
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a user draws an area, at another size
   a picture of 50x40, across Main 10 to 59; down Main 10 to 49

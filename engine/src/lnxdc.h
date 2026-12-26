@@ -443,7 +443,12 @@ public:
     virtual bool unloadfont(MCStringRef p_path, bool p_globally, void *r_loaded_font_handle);
 
 private:
-    
+
+    // The picture of a screen of that display, and the area that a user draws for one
+    // (lnx-snapshot.cpp)
+    MCImageBitmap *SnapshotOfDisplay(GdkDisplay *p_display, MCRectangle& x_area, uint32_t p_window);
+    bool LetUserDrawArea(GdkDisplay *p_display, GdkWindow *p_root, MCRectangle& x_area);
+
     // What is done with an event (lnx-events.cpp), and whether it is one that a wait
     // for messages ends with. It can be replaced by a newer one of its kind
     bool HandleEvent(GdkEvent*& x_event, Boolean& x_abort);

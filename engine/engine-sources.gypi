@@ -625,6 +625,7 @@
 			'src/socket_open.cpp',
 			'src/socket_resolve.cpp',
 
+			'src/areachoice.h',
 			'src/clickcounter.h',
 			'src/clipboard.h',
 			'src/clipboardformats.h',
@@ -634,6 +635,7 @@
 			'src/mblandroid-clipboard.h',
 			'src/raw-clipboard.h',
 			'src/w32-clipboard.h',
+			'src/areachoice.cpp',
 			'src/clickcounter.cpp',
 			'src/clipboard.cpp',
 			'src/clipboardformats.cpp',
@@ -1130,6 +1132,7 @@
 			'test/test_pending_messages.cpp',
 			'test/test_notification_queue.cpp',
 			'test/test_notify.cpp',
+			'test/test_area_choice.cpp',
 			'test/test_click_counter.cpp',
 			'test/test_clipboard.cpp',
 			'test/test_clipboard_formats.cpp',
