@@ -510,6 +510,48 @@ are:
 as the dictionary says, and so does a stack on a screen that is taken away, where the
 system does not move it.
 
+**The controls that the system draws** are done ([#NNN](https://github.com/oxt-beyond/beyond-experimental-dev/pull/NNN) of the development repository): the themes, which have GTK, Windows' visual style and AppKit draw buttons, fields, scrollbars, tabs and menus.
+
+| Part | Where | What was done |
+| --- | --- | --- |
+| What all looks share | `theme-geometry.cpp` | Where the arrows, the track and the thumb of a scrollbar or a slider are, and how much of a progress bar is done, is written once, for both directions. GTK's theme, that of Windows and the looks that the engine draws itself each had it twice. |
+| Linux | `lnx-theme-widgets.cpp`, `lnx-theme-draw.cpp`, `lnx-theme-pictures.h`, `lnx-appearance.cpp` | Moved out of `lnxgtktheme.cpp`: what GTK is asked for, the drawing, the pictures that are kept, and whether the desktop is light or dark. |
+| Windows | `w32-theme-classes.cpp`, `w32-theme-parts.cpp`, `w32-theme-dark.cpp`, `w32-theme-menus.cpp` | Moved out of `w32theme.cpp`: the classes of the visual style, their parts and states, the dark appearance, and menus. The names of the parts are those of Windows' own header. |
+| macOS | `mac-theme-draw.mm` | Moved out of `osxtheme.mm`. All that AppKit draws goes through one function, and what is drawn is one plain record in place of HITheme's own for each kind of control. |
+
+`w32theme.cpp`, `lnxgtktheme.cpp` and `osxtheme.mm` still say which controls the theme has
+and how large their parts are.
+
+**The tests** compare two engines (`tools/ci/theme_check.py`), because what a system draws
+is another thing on each computer. It shows twelve cards with every kind of control in
+every state, in each `lookAndFeel` and with several themes of GTK, moves the mouse over
+them, presses them and gives them the keyboard. It compares the pictures pixel by pixel,
+what is printed, the sizes and colors that a script reads, and what a click does at each
+place of a scrollbar. C++ tests have the geometry (`test_theme_geometry.cpp`), the parts
+and states (`test_linux_theme.cpp`, `test_w32_theme.cpp`), and what the Mac draws
+(`test_mac_theme.cpp`). Fixed are:
+
+* All: a progress bar that does not begin at 0, or goes from high to low, was full too
+  early or never; the thumb of a scrollbar from high to low was past its end, too short
+  or missing; and the part of a scrollbar that was lit was not always the one under the
+  mouse.
+* Linux: the thumb of a slider with a small range was as long as the slider; that of a
+  standing scrollbar was gone while `the proportionalThumbs` was false; and the gap below
+  the chosen tab could stay below another one.
+* macOS: one wrong line made a zero of each length that AppKit was given. So every thumb
+  was as short as can be, groups had no frame, and the field with the focus had no ring.
+  LiveCode 9.6.3 had all three, drawn by HITheme.
+* The engine's own looks: a standing progress bar was full as soon as there was anything
+  to show.
+
+**Left as they were**, because scripts may count on them, or because they do no harm:
+
+* On macOS each progress bar and each default button has a timer that ends a `wait for
+  messages`, 30 and 12 times a second. It was for controls that moved before OS X 10.10.
+  Nothing is drawn for it any more.
+* A tabbed button without a chosen tab has no box in a system's look.
+* A tab on Linux is drawn one pixel lower than its picture.
+
 **Randomness, the environment and the locale** are done ([#16](https://github.com/oxt-beyond/beyond-experimental-dev/pull/16) of the development repository), and Windows' registry with them.
 
 | Part | Where | What was done |
@@ -850,10 +892,11 @@ processes, shell commands and the environment are out of all three, and the
 registry out of `dskw32.cpp` (section 2.5). Sockets were in a file of their own,
 which is taken apart, and what wakes the engine up has files of its own (section
 2.5). So has what the clipboard and drag and drop make of files, pages and
-pictures, and so have events and input, the windows of stacks and the computer's
-screens. The themes are next. In every platform, in this order: paths; files and folders;
-processes, environment and shell (and Windows' registry); sockets and wake-up;
-events, input and clipboard; windows, scaling, theme, graphics and printing.
+pictures, and so have events and input, the windows of stacks, the computer's
+screens and the controls that the system draws. Graphics and printing are next. In
+every platform, in this order: paths; files and folders; processes, environment and
+shell (and Windows' registry); sockets and wake-up; events, input and clipboard;
+windows, scaling, theme, graphics and printing.
 
 * An extraction moves code before it changes it. The old entry points stay and
   call the new ones.
