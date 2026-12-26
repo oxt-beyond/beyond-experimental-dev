@@ -1,4 +1,8 @@
 script "CoreFileIO"
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
 /*
 Copyright (C) 2016 LiveCode Ltd.
 
@@ -45,3 +49,30 @@ on TestImportEPS
    
    TestAssert "eps object created", there is an eps 1
  end TestImportEPS 
+
+-- Open, read, write, export, encrypt, decrypt and go empty the result before they
+-- work out their parameters. Scripts put it into a variable first, or get nothing
+on TestTheResultIsEmptyInAParameter
+   local tFile, tResult, tWritten
+   put tempName() into tFile
+   open file tFile for write
+   _Return "x"
+   write "<" & the result & ">" to file tFile
+   put the result into tResult
+   close file tFile
+   put url ("file:" & tFile) into tWritten
+   TestAssertIs "write", tWritten, "<>"
+   TestAssertIs "the result of write", tResult, empty
+
+   open file tFile for read
+   _Return tFile
+   read from file (the result) until eof
+   put the result into tResult
+   close file tFile
+   delete file tFile
+   TestAssertIs "read", tResult, "file is not open for read"
+end TestTheResultIsEmptyInAParameter
+
+private command _Return pWhat
+   return pWhat
+end _Return
