@@ -1,4 +1,4 @@
-# Temporary (with the repair of scroll bars): the 32-bit Linux engine, built and tested as "Build linux-x86" of build-linux.yml does it
+# Temporary (all three repairs): the 32-bit Linux engine, built and tested as "Build linux-x86" of build-linux.yml does it
 name: "Linux x86 look"
 
 on:
@@ -113,10 +113,10 @@ jobs:
         timeout-minutes: 15
         run: |
           tools/ci/i386-container.sh run 'python3 tools/ci/run_engine_tests.py --bin linux-x86-bin --arch x86 --jobs 4 \
-            --suite lcs --filter "core/files/stack" --log stack-tests.log --output stack-tests.txt' || true
-          grep -n -B1 -A12 "^not ok\|^#.*stack-objects.*FAIL" stack-tests.log stack-tests.txt | head -300 || true
+            --suite lcs --filter "core/files/" --log stack-tests.log --output stack-tests.txt'
 
       - name: Engine tests
+        if: ${{ !cancelled() }}
         timeout-minutes: 45
         run: |
           tools/ci/i386-container.sh run 'python3 tools/ci/run_engine_tests.py --bin linux-x86-bin --arch x86 --jobs 4 \

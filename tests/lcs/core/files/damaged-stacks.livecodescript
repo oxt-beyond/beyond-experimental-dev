@@ -135,28 +135,28 @@ end _ColorsAndPatterns
 
 on TestColorsAndPatternsThatAreNotThere
    -- a stack with a button that has two colors and a pattern, in whose file
-   -- its flags then say that it has all of them: it has those that are there,
-   -- and the flags go to them in their order
+   -- its flags then say that it has all eight of both. It has as many as are
+   -- there, the first ones
    TestSkipIfNot "write"
    local tFile, tFormat, tBytes, tColors, tAt, tName, tThey
    put the tempName into tFile
    repeat for each item tFormat in "2.7,5.5,7.0,8.1"
       create invisible stack "Damaged"
-      create button "Colored" in stack "Damaged"
+      create button "Colored" in card 1 of stack "Damaged"
       set the foreColor of button 1 of stack "Damaged" to "1,2,3"
       set the backColor of button 1 of stack "Damaged" to "4,5,6"
-      set the forePattern of button 1 of stack "Damaged" to 7
+      set the borderPattern of button 1 of stack "Damaged" to 7
       save stack "Damaged" as tFile with format tFormat
       delete stack "Damaged"
 
       -- the flags are the two bytes before the number of colors, 2, and the
       -- first color follows
       put URL ("binfile:" & tFile) into tBytes
-      put binaryEncode("n*", 2, 257, 514, 771) into tColors
+      put binaryEncode("nnnn", 2, 257, 514, 771) into tColors
       put byteOffset(tColors, tBytes) into tAt
       TestAssert "a button's colors are in the file of the format" && tFormat, tAt > 2
       if tAt > 2 then
-         TestAssert "and its flags are before them", byte tAt - 2 to tAt - 1 of tBytes is binaryEncode("n", 259)
+         TestAssert "and its flags are before them", byte tAt - 2 to tAt - 1 of tBytes is binaryEncode("n", 2051)
          put binaryEncode("n", 65535) into byte tAt - 2 to tAt - 1 of tBytes
          put tBytes into URL ("binfile:" & tFile)
          put _OpenFile(tFile) into tName
@@ -165,7 +165,7 @@ on TestColorsAndPatternsThatAreNotThere
             put _ColorsAndPatterns(tName) into tThey
             TestAssertIs "the button has the colors that are there", line 1 to 2 of tThey, \
                   "foreColor: 1,2,3" & return & "backColor: 4,5,6"
-            TestAssertIs "and the pattern", line 9 of tThey, "forePattern: 7"
+            TestAssertIs "and the pattern, as the first one", line 9 of tThey, "forePattern: 7"
             filter lines of tThey with "*: ?*"
             TestAssertIs "and no other", the number of lines of tThey, 3
             delete stack tName
