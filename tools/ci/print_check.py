@@ -31,7 +31,6 @@ import subprocess
 import tempfile
 import time
 import unicodedata
-import zlib
 from base64 import b64encode
 
 from drawing_diff import lc_path, read_pdf
@@ -93,11 +92,26 @@ def jobs_into_files(copies):
     )
 
 
+def checksum(data):
+    """What an engine puts before the settings that it writes (MCDictionary::Checksum).
+    That is an Adler-32, but for more than some thousand bytes: the second sum goes
+    round at 32 bits then."""
+    a, b = 1, 0
+    for byte in data:
+        a += byte
+        b = (b + a) & 0xFFFFFFFF
+        if a > 0xFFFFFF00:
+            a %= 65521
+        if b > 0xFFFFFF00:
+            b %= 65521
+    return b % 65521 << 16 | a % 65521
+
+
 def saved_settings(*parts):
     """The printerSettings that hold these parts, (name of four letters, bytes) each,
     as an engine writes them (MCDictionary::Pickle), as a part of a script."""
     data = b''.join(name + struct.pack('>I', len(value)) + value + bytes(-len(value) % 4) for name, value in parts)
-    data = b'QDCT' + struct.pack('>II', 12 + len(data), zlib.adler32(data)) + data
+    data = b'QDCT' + struct.pack('>II', 12 + len(data), checksum(data)) + data
     return 'base64Decode("%s")' % b64encode(data).decode()
 
 

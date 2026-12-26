@@ -120,9 +120,10 @@ def steps(parts):
     """parts: those of settings that the engine has saved (settings_parts)."""
     start = 'reset printing; set the printerName to "%s"; ' % ONE
     rest = [(name, parts.get(name, b'')) for name in (b'OSXS', b'OSXP')]
-    # (older versions saved the name with a null character at its end)
-    old, gone, broken = [saved_settings((b'NMEA', name), *more) for name, more in (
-        (ONE.encode() + b'\0', rest), (b'No such printer', rest), (b'No such printer', ()))]
+    # (older versions saved the name with a null character at its end, and a space as the
+    # name when there was no printer)
+    old, none, gone, broken = [saved_settings((b'NMEA', name), *more) for name, more in (
+        (ONE.encode() + b'\0', rest), (b' \0', rest), (b'No such printer', rest), (b'No such printer', ()))]
     return (
         ('settings that were saved find their printer', '',
          start + 'set the printCopies to 3; set the printColors to false; get the printerSettings; '
@@ -131,6 +132,9 @@ def steps(parts):
         ('and so do those of older versions', '',
          'reset printing; set the printerSettings to %s; tell the printerName' % old, (),
          '[%s] *|1 true|true|all|device' % ONE),
+        ('those that older versions saved without a printer have the default one', '',
+         start + 'set the printerSettings to %s; tell the result & "," & the printerName' % none, (),
+         '[,%s] *|1 true|true|all|device' % TWO),
         ('the default printer takes the place of one that is not there', '',
          start + 'set the printerName to "No such printer"; '
          'tell the result & "," & the printerName & "," & the printerFeatures', (),

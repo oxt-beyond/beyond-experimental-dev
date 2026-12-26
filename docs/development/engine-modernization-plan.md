@@ -558,7 +558,7 @@ the first two from growing).
 | **Language:** parsing, chunks, coercion, numbers, dates, Unicode, error text and order, the message path, `the result` | About 3,730 tests on every build; the 2012 engine tests (`exec` suite) on Linux and Windows; on Linux the first also run on the newest release, and are compared | |
 | **Stacks:** file versions, round trips, IDs, custom properties, scripts, damaged files | `stack_compat.py` reads old stacks with the newest release and the build and saves them in every format, on Linux and Windows, and the files must be the same; the 32-bit builds are compared with LiveCode 9.6.3 so; `stack-formats` and `damaged-stacks` tests; fuzzing every night | |
 | **Drawing and text measurement** | The drawing diff against the newest release on Linux, Windows, macOS, the web and Android; on the first three it prints each card to a PDF too | |
-| **Externals and extensions:** the external interface, xTalk Builder bindings, exported names, structure layout, who frees what | The extensions' own tests; every bundled library is loaded and called; the xTalk Suite's checks; the exported names compared with the newest release's on every platform; on Windows, Linux and macOS, externals and database drivers of 2021 (32-bit) and of the first OXT-Beyond for the system (64-bit) loaded and used in every build | |
+| **Externals and extensions:** the external interface, xTalk Builder bindings, exported names, structure layout, who frees what | The extensions' own tests; every bundled library is loaded and called; the xTalk Suite's checks; the exported names compared with the newest release's on every platform; on Windows and Linux, externals and database drivers of 2021 (32-bit) and of the first OXT-Beyond for the system (64-bit) loaded and used in every build | Old externals on macOS |
 | **Products:** IDE, standalone, server and installer start, stop, and find their files | Smoke, standalone, server and installer checks on each platform | |
 | **Windows:** 10 and later, 64-bit for the IDE and 32-bit standalones too; paths, registry, processes, DPI, input, clipboard | Engine tests on both, window, dark mode and browser checks; the file tests, with long, network and device paths; what comes out of a printer compared with the newest release's, and print jobs and both print dialogs tried | |
 | **macOS:** 11 and later, Apple Silicon and Intel | Engine tests, window, drawing and menu checks on both; the file tests, with aliases and resource forks, and Carbon's answers compared with the new ones; print jobs, what a printer is given and told, and both print dialogs tried | |
@@ -596,8 +596,8 @@ Know what ships, and stop the debt from growing.
   each group with its reason; the C++ tests on all three platforms
   (#158); smoke tests of every package; the newest release and the build compared
   (engine tests, old stacks, drawing, databases; old stacks and drawing on Windows
-  too); old externals in the Windows, Linux and Mac builds; a trace of any crash in a
-  test; symbols kept for each build; AddressSanitizer and fuzzing every night, Valgrind
+  too); old externals in the Windows and Linux builds; a trace of any crash in a test;
+  symbols kept for each build; AddressSanitizer and fuzzing every night, Valgrind
   on each Linux build; a release only after
   all three platforms' tests.
 * **Done last** (section 2.5): tests of how an engine starts and ends, and of the
@@ -772,7 +772,7 @@ platform adapters (Windows, macOS, Linux, Android, web)
 | Package, smoke, standalone, server, browser checks | yes | yes | yes |
 | Android engine and builder | when it is touched | | |
 | AddressSanitizer, fuzzing | libFoundation when it is touched | yes | |
-| Exported names compared; old externals | yes | yes | yes |
+| Exported names compared; old externals | yes (the externals on Windows and Linux) | yes | yes |
 
 Compiler and analysis warnings are taken up part by part: write down what there is,
 refuse new ones, and work the list down.

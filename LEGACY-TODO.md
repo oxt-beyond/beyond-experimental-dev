@@ -56,7 +56,7 @@ Code its authors knew to be wrong or incomplete. 64 notes, by part of the reposi
 - [engine/src/funcs.h:1195](engine/src/funcs.h#L1195) `EE_NUMTOCHAR_BADSOURCE, PE_NUMTOCHAR_BADPARAM> // FIXME`
 - [engine/src/funcs.h:1204](engine/src/funcs.h#L1204) `EE_NUMTOCHAR_BADSOURCE, PE_NUMTOCHAR_BADPARAM> // FIXME`
 - [engine/src/funcs.h:1652](engine/src/funcs.h#L1652) `EE_CHARTONUM_BADSOURCE, PE_CHARTONUM_BADPARAM> // FIXME`
-- [engine/src/globals.cpp:975](engine/src/globals.cpp#L975) `FIXME use MCProperListRef`
+- [engine/src/globals.cpp:979](engine/src/globals.cpp#L979) `FIXME use MCProperListRef`
 - [engine/src/mcsemaphore.h:61](engine/src/mcsemaphore.h#L61) `FIXME mark as explicit`
 - [engine/src/sysspec-url.cpp:345](engine/src/sysspec-url.cpp#L345) `FIXME if wait() returns non-zero, cancel the URL`
 - [engine/src/widget.lcb:922](engine/src/widget.lcb#L922) `FIXME not actually implemented`
@@ -389,13 +389,13 @@ Work left for later. 412 notes, by part of the repository:
 - [engine/src/module-engine.cpp:536](engine/src/module-engine.cpp#L536) `TODO[C++11] This should be "static" but MSVC2010 doesn't support`
 - [engine/src/object.cpp:684](engine/src/object.cpp#L684) `TODO: filter out the C1 control codes too`
 - [engine/src/object.cpp:1155](engine/src/object.cpp#L1155) `TODO[19681]: This can be removed when all engine messages are sent with`
-- [engine/src/object.h:1806](engine/src/object.h#L1806) `TODO[C++11] uint32_t m_part_id = 0;`
-- [engine/src/object.h:1809](engine/src/object.h#L1809) `TODO[2017-04-27] These constructors should be constexpr`
-- [engine/src/object.h:1810](engine/src/object.h#L1810) `TODO[C++11] constexpr MCObjectPartHandle() = default;`
-- [engine/src/object.h:1815](engine/src/object.h#L1815) `TODO[C++11] MCObjectPartHandle(const MCObjectPartHandle&) = default;`
-- [engine/src/object.h:1818](engine/src/object.h#L1818) `TODO[C++11] MCObjectPartHandle(MCObjectPartHandle&& other) = deafult;`
-- [engine/src/object.h:1829](engine/src/object.h#L1829) `TODO[C++11] MCObjectPartHandle& operator=(const MCObjectPartHandle&) = default;`
-- [engine/src/object.h:1836](engine/src/object.h#L1836) `TODO[C++11] MCObjectPartHandle& operator=(MCObjectPartHandle&&) = default;`
+- [engine/src/object.h:1798](engine/src/object.h#L1798) `TODO[C++11] uint32_t m_part_id = 0;`
+- [engine/src/object.h:1801](engine/src/object.h#L1801) `TODO[2017-04-27] These constructors should be constexpr`
+- [engine/src/object.h:1802](engine/src/object.h#L1802) `TODO[C++11] constexpr MCObjectPartHandle() = default;`
+- [engine/src/object.h:1807](engine/src/object.h#L1807) `TODO[C++11] MCObjectPartHandle(const MCObjectPartHandle&) = default;`
+- [engine/src/object.h:1810](engine/src/object.h#L1810) `TODO[C++11] MCObjectPartHandle(MCObjectPartHandle&& other) = deafult;`
+- [engine/src/object.h:1821](engine/src/object.h#L1821) `TODO[C++11] MCObjectPartHandle& operator=(const MCObjectPartHandle&) = default;`
+- [engine/src/object.h:1828](engine/src/object.h#L1828) `TODO[C++11] MCObjectPartHandle& operator=(MCObjectPartHandle&&) = default;`
 - [engine/src/paragraf.cpp:174](engine/src/paragraf.cpp#L174) `TODO: trunctation`
 - [engine/src/paragraf.cpp:2305](engine/src/paragraf.cpp#L2305) `TODO: truncation if the paragraph would be too long`
 - [engine/src/paragraf.cpp:2468](engine/src/paragraf.cpp#L2468) `TODO: find out if ICU break iterator makes this redundant`

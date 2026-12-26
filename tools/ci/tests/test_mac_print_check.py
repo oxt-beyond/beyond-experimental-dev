@@ -144,9 +144,9 @@ class JudgeTest(unittest.TestCase):
         said = [i for i, x in enumerate(self.lines) if x.startswith('ANSWER')]
         for i, answer in (
                 (0, '[Drukarka z\u0142o] 612,792 portrait|72,72,72,72|3 true|true|all|device'),
-                (2, '[,Drukarka z\u0142o,collate,copies] 612,792 portrait|72,72,72,72|1 true|true|all|device'),
-                (5, '[] 595,842 landscape|72,72,72,72|3 true|true|all|device'),
-                (8, '[] 595,842 landscape|72,72,72,72|3 true|true|all|device')):
+                (3, '[,Drukarka z\u0142o,collate,copies] 612,792 portrait|72,72,72,72|1 true|true|all|device'),
+                (6, '[] 595,842 landscape|72,72,72,72|3 true|true|all|device'),
+                (9, '[] 595,842 landscape|72,72,72,72|3 true|true|all|device')):
             self.setUp()
             self.lines[said[i]] = 'ANSWER ' + answer
             self.assertEqual(list(self.failed()), [STEPS[i][0]])
@@ -155,11 +155,11 @@ class JudgeTest(unittest.TestCase):
 class StepsTest(unittest.TestCase):
     def test_the_older_form_of_settings_ends_a_name_with_a_null(self):
         self.assertEqual([x[b'NMEA'] for x in saved_in(STEPS)],
-                         [b'OXT check one\0', b'No such printer', b'No such printer'])
+                         [b'OXT check one\0', b' \0', b'No such printer', b'No such printer'])
 
-    def test_what_the_engine_has_saved_is_in_two_of_them(self):
+    def test_what_the_engine_has_saved_is_in_three_of_them(self):
         rest = [{name: x[name] for name in x if name != b'NMEA'} for x in saved_in(STEPS)]
-        self.assertEqual(rest, [{name: SAVED[name] for name in (b'OSXS', b'OSXP')}] * 2 + [{}])
+        self.assertEqual(rest, [{name: SAVED[name] for name in (b'OSXS', b'OSXP')}] * 3 + [{}])
 
     def test_a_dialog_is_closed_once_and_last(self):
         for what, title, _, actions, _ in STEPS:

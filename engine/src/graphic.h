@@ -114,10 +114,6 @@ public:
 	IO_stat save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_t p_version);
 	IO_stat extendedsave(MCObjectOutputStream& p_stream, uint4 p_part, uint32_t p_version);
 
-	// Note whether there is a label to save, and mark it as Unicode if it has
-	// characters that native text has not.
-	void checklabel(void);
-
 	virtual MCControl *clone(Boolean attach, Object_pos p, bool invisible);
 
 	// MW-2011-09-06: [[ Redraw ]] Added 'sprite' option - if true, ink and opacity are not set.

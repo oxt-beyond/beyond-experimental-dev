@@ -336,7 +336,9 @@ bool MCMacOSXPrinter::Reset(MCStringRef p_name, PMPrintSettings p_settings, PMPa
 	//
 	CFStringRef t_name;
 	t_name = NULL;
-	if (t_success && !MCStringIsEmpty(p_name))
+	// OXT-Beyond: (a space was the name when there was no printer, and settings that
+	//   were saved then have it)
+	if (t_success && !MCStringIsEmpty(p_name) && !MCStringIsEqualToCString(p_name, " ", kMCStringOptionCompareExact))
 		t_success = MCStringConvertToCFStringRef(p_name, t_name);
 
 	// Fetch the list of available PMPrinters on the current system.

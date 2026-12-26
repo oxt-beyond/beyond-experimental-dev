@@ -2621,11 +2621,6 @@ IO_stat MCGroup::extendedload(MCObjectInputStream& p_stream, uint32_t p_version,
 	return t_stat;
 }
 
-bool MCGroup::hasnativetexts(void) const
-{
-	return MCStringIsNative(label);
-}
-
 IO_stat MCGroup::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_t p_version)
 {
 	IO_stat stat;

@@ -26,7 +26,9 @@ import contextlib
 import io
 import os
 import re
+import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -39,6 +41,8 @@ sys.path[:0] = [os.path.join(HERE, '..'), HERE]
 import print_check as pc  # noqa: E402
 from print_cards import WORDS, card, lines_of, paper_of, settings_of  # noqa: E402
 from printed_pdf import box, printed_pdf, quartz, quartz_pdf, text  # noqa: E402
+
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 
 LETTER = (612, 792)
 
@@ -164,10 +168,40 @@ class SavedSettingsTest(unittest.TestCase):
         self.assertRegex(said, r'^base64Decode\("[A-Za-z0-9+/=]+"\)$')
         data = b64decode(said.split('"')[1])
         size, checksum = struct.unpack('>II', data[4:12])
-        self.assertEqual((data[:4], size, checksum), (b'QDCT', len(data), zlib.adler32(data[12:])))
+        self.assertEqual((data[:4], size, checksum), (b'QDCT', len(data), pc.checksum(data[12:])))
         self.assertEqual(data[12:], b'NMEA' + struct.pack('>I', 10) + b'A printer\0\0\0' +
                          b'W32A' + struct.pack('>I', 5) + b'abcde\0\0\0')
         self.assertEqual(pc.settings_parts(data), {b'NMEA': b'A printer\0', b'W32A': b'abcde'})
+
+    def test_the_checksum_is_the_engines_own(self):
+        # (macOS has 10,000 bytes of settings, for which it is no Adler-32)
+        cxx = shutil.which('c++') or shutil.which('g++') or shutil.which('clang++')
+        if not cxx:
+            self.skipTest('no C++ compiler')
+        with open(os.path.join(ROOT, 'engine', 'src', 'util.cpp'), encoding='utf-8') as f:
+            function = re.search(r'^uint32_t MCDictionary::Checksum\(.*?^}$', f.read(), re.MULTILINE | re.DOTALL).group(0)
+        sizes = (0, 1, 5000, 10000, 100000)
+        with tempfile.TemporaryDirectory() as tmp:
+            source, program = (os.path.join(tmp, x) for x in ('checksum.cpp', 'checksum.exe'))
+            with open(source, 'w', encoding='utf-8') as f:
+                f.write('#include <cstdint>\n#include <cstdio>\n#include <initializer_list>\nstatic uint8_t data[1 << 17];\n'
+                        'struct MCDictionary { static uint32_t Checksum(const void *, uint32_t); };\n' + function + '''
+int main(void)
+{
+	for (uint32_t i = 0; i < sizeof(data); i++)
+		data[i] = (uint8_t)(i * 7 + i / 251);
+	for (uint32_t size : {%s})
+		printf("%%u\\n", (unsigned)MCDictionary::Checksum(data, size));
+	return 0;
+}
+''' % ', '.join('%du' % x for x in sizes))
+            built = subprocess.run([cxx, '-std=c++17', '-w', '-o', program, source], stdout=subprocess.PIPE,
+                                   stderr=subprocess.STDOUT)
+            self.assertEqual(built.returncode, 0, built.stdout.decode('utf-8', 'replace'))
+            said = [int(x) for x in subprocess.run([program], stdout=subprocess.PIPE, check=True).stdout.split()]
+        data = bytes((i * 7 + i // 251) & 0xFF for i in range(max(sizes)))
+        self.assertEqual(said, [pc.checksum(data[:x]) for x in sizes])
+        self.assertEqual([x == zlib.adler32(data[:size]) for x, size in zip(said, sizes)], [True] * 3 + [False] * 2)
 
 
 class StepsTest(unittest.TestCase):

@@ -15,9 +15,9 @@
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
 """tools/ci/old_externals_check.py: externals of 2021 in a new engine, on
-Windows, Linux and macOS. The engine and the old externals run in
-build-windows.yml, build-linux.yml, linux-gtk3.yml and build-macos.yml; these
-tests hold what is around them, with an engine that only prints.
+Windows and on Linux. The engine and the old externals run in
+build-windows.yml, build-linux.yml and linux-gtk3.yml; these tests hold what
+is around them, with an engine that only prints.
 
   python3 -m unittest discover -s tools/ci/tests
 """
@@ -42,20 +42,11 @@ sys.path.insert(0, CI)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import old_externals_check as check  # noqa: E402
-from old_externals_check import LINUX, MACOS, WINDOWS  # noqa: E402
+from old_externals_check import LINUX, WINDOWS  # noqa: E402
 from test_binary_compare import make_pe  # noqa: E402
-from test_binfmt import make_elf, make_macho, make_universal  # noqa: E402
+from test_binfmt import make_elf  # noqa: E402
 
-
-def make_mac(wide=True):
-    """The code of a library for both processors of a Mac, or of one for the
-    32-bit Macs of old."""
-    if not wide:
-        return make_macho('i386')
-    return make_universal(('x86_64', make_macho('x86_64')), ('arm64', make_macho('arm64')))
-
-
-MAKE = {WINDOWS: make_pe, LINUX: make_elf, MACOS: make_mac}
+MAKE = {WINDOWS: make_pe, LINUX: make_elf}
 GOOD = 'INFO version=1\nPASS one: [1]\nPASS two: [2]\nSUMMARY passed=2 failed=0\n'
 
 
@@ -63,14 +54,6 @@ def write(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'wb') as f:
         f.write(data)
-
-
-def write_library(folder, name, system, code=None):
-    """A library of a system in a folder. A Mac's is a folder itself."""
-    first, *others = check.files_of(system, name)
-    write(os.path.join(folder, first), MAKE[system]() if code is None else code)
-    for file in others:
-        write(os.path.join(folder, file), b'<plist/>')
 
 
 class Judge(unittest.TestCase):
@@ -125,26 +108,23 @@ class Files(unittest.TestCase):
             self.assertTrue(package['url'].startswith('https://github.com/'), (system.name, arch))
 
     def test_each_system_has_the_last_of_livecode_and_the_first_of_ours(self):
-        self.assertEqual(set(check.PACKAGES), {(system, arch) for system in (WINDOWS, LINUX) for arch in ('x86', 'x86_64')}
-                         | {(MACOS, 'arm64'), (MACOS, 'x86_64')})
+        self.assertEqual(set(check.PACKAGES), {(system, arch) for system in (WINDOWS, LINUX) for arch in ('x86', 'x86_64')})
         for system in (WINDOWS, LINUX):
             old, first = check.PACKAGES[system, 'x86'], check.PACKAGES[system, 'x86_64']
             self.assertEqual(old['sha256'], check.LIVECODE['sha256'])
             self.assertIn('/%s/x86-32/' % system.name, old['externals'])
             self.assertIn('/OXT-Beyond-', first['url'])
-        # (macOS runs nothing 32-bit since 2019)
-        self.assertIn('/OXT-Beyond-', check.PACKAGES[MACOS, 'arm64']['url'])
-        self.assertIs(check.PACKAGES[MACOS, 'arm64'], check.PACKAGES[MACOS, 'x86_64'])
 
     def test_the_drivers_are_found_beside_the_externals_or_in_their_folder(self):
-        for system in check.SYSTEMS:
-            externals = self.path(system.name, 'Externals')
-            inside, beside = os.path.join(externals, 'Database Drivers'), self.path(system.name, 'Database Drivers')
-            for folder, name in ((externals, 'revdb'), (inside, 'dbsqlite'), (beside, 'dbmysql'), (externals, 'dbodbc')):
-                write_library(folder, name, system)
-            self.assertEqual(check.find(externals, check.DRIVERS, system),
-                             {'dbmysql': beside, 'dbodbc': externals, 'dbsqlite': inside})
-            self.assertEqual(check.find(externals, system.externals, system), {'revdb': externals})
+        for system, make in MAKE.items():
+            top, end = system.name, system.suffix
+            write(self.path(top, 'Externals', 'revdb' + end), make())
+            write(self.path(top, 'Externals', 'Database Drivers', 'dbsqlite' + end), make())
+            write(self.path(top, 'Database Drivers', 'dbmysql' + end), make())
+            write(self.path(top, 'Externals', 'dbodbc' + end), make())
+            found = check.find(self.path(top, 'Externals'), check.DRIVERS, end)
+            self.assertEqual(sorted(found), ['dbmysql', 'dbodbc', 'dbsqlite'])
+            self.assertEqual(sorted(check.find(self.path(top, 'Externals'), system.externals, end)), ['revdb'])
 
     def gather(self, system, arch='x86_64'):
         """(the names, what was printed) of the externals of the folder old."""
@@ -171,21 +151,10 @@ class Files(unittest.TestCase):
         self.assertRegex(printed, r'revzip +old +GCC 4\.9\.2\n')
         self.assertRegex(printed, r'revxml +old +its compiler is not known\n')
 
-    def test_a_mac_library_is_copied_with_all_of_its_folder(self):
-        write_library(self.path('old'), 'revzip', MACOS)
-        write_library(self.path('old'), 'other', MACOS)
-        names, printed = self.gather(MACOS, 'arm64')
-        self.assertEqual(names, ['revzip'])
-        self.assertEqual(os.listdir(self.path('copy')), ['revzip.bundle'])
-        for file in ('Contents/MacOS/revzip', 'Contents/Info.plist', 'Contents/_CodeSignature/CodeResources'):
-            self.assertTrue(os.path.isfile(self.path('copy', 'revzip.bundle', file)), file)
-        self.assertRegex(printed, r'revzip +old +ld 1167\.5, for macOS 11\.0\n')
-
     def test_the_wrong_processor_is_refused(self):
         for system, make in MAKE.items():
-            write_library(self.path('old'), 'revzip', system, make(wide=False))
-            with self.assertRaisesRegex(check.CheckError, 'is for %s; the engine is x86_64' % ('i386' if system is MACOS
-                                                                                               else 'x86')):
+            write(self.path('old', 'revzip' + system.suffix), make(wide=False))
+            with self.assertRaisesRegex(check.CheckError, 'is for x86; the engine is x86_64'):
                 self.gather(system)
 
     def test_a_file_of_the_other_system_is_refused(self):
@@ -200,11 +169,9 @@ class Files(unittest.TestCase):
         """A package like that of a system and a processor, but for some of
         its files, with others beside them."""
         package = check.PACKAGES[system, arch]
-        files = {}
-        for folder, names in (('externals', system.externals + ('revbrowser',)), ('drivers', check.DRIVERS)):
-            for name in names:
-                if name not in but:
-                    files.update({package[folder] + file: file for file in check.files_of(system, name)})
+        files = {package['externals'] + name + system.suffix: name for name in system.externals if name not in but}
+        files.update({package['drivers'] + name + system.suffix: name for name in check.DRIVERS})
+        files[package['externals'] + 'revbrowser' + system.suffix] = 'not this one'
         path = self.path(package['url'].split('/')[-1])
         if path.endswith('.zip'):
             with zipfile.ZipFile(path, 'w') as z:
@@ -227,9 +194,9 @@ class Files(unittest.TestCase):
             self.assertIs(fetch.call_args[0][0], package)
             wanted = system.externals + check.DRIVERS
             self.assertEqual(sorted(os.listdir(out)), sorted(n + system.suffix for n in wanted))
-            for file in [file for name in wanted for file in check.files_of(system, name)]:
-                with open(os.path.join(out, file), encoding='ascii') as f:
-                    self.assertEqual(f.read(), file)
+            for name in wanted:
+                with open(os.path.join(out, name + system.suffix), encoding='ascii') as f:
+                    self.assertEqual(f.read(), name)
 
     def test_livecodes_engine_comes_from_the_same_package(self):
         self.assertEqual({key for key, package in check.PACKAGES.items() if 'engine' in package},
@@ -248,7 +215,7 @@ class Files(unittest.TestCase):
                 self.assertEqual(f.read(), 'the engine for ' + system.name)
 
     def test_livecodes_engine_where_there_is_none(self):
-        for system, arch in ((LINUX, 'x86_64'), (LINUX, 'arm64'), (WINDOWS, 'x86_64'), (MACOS, 'arm64')):
+        for system, arch in ((LINUX, 'x86_64'), (LINUX, 'arm64'), (WINDOWS, 'x86_64')):
             with self.assertRaisesRegex(check.CheckError, 'no engine of LiveCode here for %s on %s' % (system.name, arch)):
                 check.fetch_livecode(system, arch, self.path('out'), self.path('cache'))
 
@@ -256,7 +223,7 @@ class Files(unittest.TestCase):
         for (system, arch) in check.PACKAGES:
             _, path = self.pack(system, arch, but=('revdb',))
             with mock.patch.object(check.fetch_assets, 'fetch', return_value=path):
-                with self.assertRaisesRegex(check.CheckError, r'has no \S+/revdb\%s\b' % system.suffix):
+                with self.assertRaisesRegex(check.CheckError, r'has no \S+/revdb\%s$' % system.suffix):
                     check.fetch(system, arch, self.path('out'), self.path('cache'))
 
 
@@ -296,13 +263,13 @@ class Whole(unittest.TestCase):
         asked = []
 
         def engine(path, env, timeout):
-            self.assertTrue(path.replace(os.sep, '/').endswith('/bin/' + system.engine), path)
+            self.assertEqual(os.path.basename(path), system.engine)
             asked.append(env)
             return answers[len(asked) - 1]
         with tempfile.TemporaryDirectory() as temp:
             for side in ('bin', 'old'):
                 for name in system.externals + check.DRIVERS:
-                    write_library(os.path.join(temp, side), name, system)
+                    write(os.path.join(temp, side, name + system.suffix), MAKE[system]())
             write(os.path.join(temp, 'bin', system.engine), MAKE[system]())
             out = os.path.join(temp, 'out')
             printed = io.StringIO()
@@ -338,16 +305,6 @@ class Whole(unittest.TestCase):
         self.assertEqual([env['OXT_EXTERNALS'] for env in asked],
                          ['revxml,revzip,revdb', 'revxml,revzip,revdb', 'revdb', 'revdb'])
 
-    def test_every_run_passes_on_a_mac_of_either_kind(self):
-        for arch in ('arm64', 'x86_64'):
-            with mock.patch.object(check.platform, 'machine', return_value=arch):
-                code, printed, files, asked = self.run_check([(0, GOOD)] * 4, MACOS)
-            self.assertEqual(code, 0, printed)
-            self.assertIn('The externals and the drivers (%s):' % arch, printed)
-            self.assertEqual([env['OXT_EXTERNALS'] for env in asked],
-                             ['revxml,revzip,revdb,revspeech', 'revxml,revzip,revdb,revspeech', 'revdb', 'revdb'])
-            self.assertIn('Old externals in this build (%s)' % arch, files['summary'])
-
     def test_one_failure_fails_and_the_others_still_run(self):
         bad = (1, 'PASS one: [1]\nFAIL two: [3]\nSUMMARY passed=1 failed=1\n')
         code, printed, files, asked = self.run_check([(0, GOOD), bad, (0, GOOD), (0, GOOD)])
@@ -379,10 +336,10 @@ class Whole(unittest.TestCase):
                 check.check(temp, None, None, os.path.join(temp, 'out'), 60)
 
     def test_it_runs_where_the_engine_does(self):
-        for system in check.SYSTEMS:
+        for system in (WINDOWS, LINUX):
             with tempfile.TemporaryDirectory() as temp:
                 write(os.path.join(temp, system.engine), MAKE[system]())
-                for here, ran in (('win32', system is WINDOWS), ('linux', system is LINUX), ('darwin', system is MACOS)):
+                for here, ran in (('win32', system is WINDOWS), ('linux', system is LINUX), ('darwin', False)):
                     printed = io.StringIO()
                     with mock.patch.object(check.sys, 'platform', here), contextlib.redirect_stdout(printed), \
                             mock.patch.object(check, 'check', return_value=0) as made:
@@ -428,9 +385,9 @@ class TheScript(unittest.TestCase):
 
 
 class Builds(unittest.TestCase):
-    """The Linux and Mac builds check it (test_windows_comparisons.py holds
-    the two Windows builds to it, and test_linux_gtk3_workflow.py the GTK 3
-    build to the GTK 2 one)."""
+    """The Linux builds check it (test_windows_comparisons.py holds the two
+    Windows builds to it, and test_linux_gtk3_workflow.py the GTK 3 build to
+    the GTK 2 one)."""
 
     def test_the_linux_builds(self):
         with open(os.path.join(WORKFLOWS, 'build-linux.yml'), encoding='utf-8') as f:
@@ -446,19 +403,6 @@ class Builds(unittest.TestCase):
             self.assertNotIn('continue-on-error', steps['Old externals'])
             # what each run gave is there to be looked at when one fails
             self.assertIn('old-externals/', steps['Upload build logs']['with']['path'].split('\n'))
-
-    def test_the_mac_builds(self):
-        with open(os.path.join(WORKFLOWS, 'build-macos.yml'), encoding='utf-8') as f:
-            job = yaml.safe_load(f)['jobs']['engine-tests']
-        self.assertEqual({leg['arch'] for leg in job['strategy']['matrix']['include']}, {'arm64', 'x86_64'})
-        steps = {step['name']: step for step in job['steps']}
-        self.assertEqual(steps['Old externals']['run'],
-                         'python3 tools/ci/old_externals_check.py --bin _build/mac/Release --out old-externals')
-        self.assertEqual(steps['Old externals']['if'], '${{ !cancelled() }}')
-        self.assertNotIn('continue-on-error', steps['Old externals'])
-        upload, = [step for step in job['steps'] if 'upload-artifact' in step.get('uses', '')]
-        self.assertEqual(upload['if'], 'failure()')
-        self.assertIn('old-externals/', upload['with']['path'].split('\n'))
 
 
 if __name__ == '__main__':

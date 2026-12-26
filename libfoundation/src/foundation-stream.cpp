@@ -14,10 +14,6 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
-/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
-   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
-   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
-
 #include <foundation.h>
 #include <foundation-auto.h>
 
@@ -613,7 +609,7 @@ MC_DLLEXPORT_DEF
 bool MCStreamWriteInt32(MCStreamRef self, int32_t p_value)
 {
     uint32_t t_swapped_value;
-    t_swapped_value = MCSwapInt32NetworkToHost((uint32_t)p_value);
+    t_swapped_value = MCSwapInt16NetworkToHost((uint32_t)p_value);
 	return MCStreamWrite(self, &t_swapped_value, sizeof(uint32_t));
 }
 
@@ -621,7 +617,7 @@ MC_DLLEXPORT_DEF
 bool MCStreamWriteInt64(MCStreamRef self, int64_t p_value)
 {
     uint64_t t_swapped_value;
-    t_swapped_value = MCSwapInt64NetworkToHost((uint64_t)p_value);
+    t_swapped_value = MCSwapInt16NetworkToHost((uint64_t)p_value);
 	return MCStreamWrite(self, &t_swapped_value, sizeof(uint64_t));
 }
 
