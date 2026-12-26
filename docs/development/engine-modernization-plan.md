@@ -147,7 +147,7 @@ brought them:
   `merge` in 64-bit. What a call does not need while it runs is in functions of its
   own now, so that each call takes less, on every platform but the web, where the
   page's own stack is what ends most of them. Handlers go 4 to 45% deeper than
-  before the move, and at least as deep as in LiveCode 9.6.3 in all 25 ways that
+  before the move, and at least as deep as in LiveCode 9.6.3 in all the ways that
   `recursion-depth.livecodescript` holds to it.
 
 The comparisons that can stay did, so the next move has them: every Windows build is
@@ -328,6 +328,13 @@ is what was looked for:
   than a number keeps. Where that happens is up to the compiler, so the instructions
   that calculate were compared too, in 60,000 functions for each of the two. The
   engine's are the same in both standards.
+* **How much of the stack a function takes,** which is what the `recursionLimit`
+  counts. Where a call is given a structure by value and works out another argument
+  with a call of its own, C++17's order has Visual C++ keep a copy of the structure in
+  the calling function. In 32-bit engines for Windows, handlers that call each other
+  without end stopped 1 to 7% sooner in 20 of 74 ways to do so. The functions that are
+  on the stack there now work such an argument out first, and handlers go as deep as
+  before. `recursion-depth.livecodescript` holds 39 of those ways, where it had 25.
 
 What scripts could notice was compared in builds that differ in nothing but the
 standard:
