@@ -155,14 +155,26 @@ TEST(theme_geometry, gtk_slider)
 }
 
 TEST(theme_geometry, gtk_thumbs_that_are_all_as_long)
+// They go from one arrow to the other. That of one that stood went up instead of down, and
+// where the bar was thinner than the arrow is long, the track before it was what the mouse met
 {
-	EXPECT_EQ("28,22,17,14", Text(MCThemeGtkScrollbarGetParts(kLying, false, kGtkScrollbar, Values(0, 100, 25, 0), false) . thumb));
-	EXPECT_EQ("175,22,17,14", Text(MCThemeGtkScrollbarGetParts(kLying, false, kGtkScrollbar, Values(0, 100, 25, 75), false) . thumb));
-	EXPECT_EQ("175,22,17,14", Text(MCThemeGtkScrollbarGetParts(kLying, false, kGtkScrollbar, Values(100, 0, 25, 25), false) . thumb));
+	EXPECT_EQ("26,22,17,14", Text(MCThemeGtkScrollbarGetParts(kLying, false, kGtkScrollbar, Values(0, 100, 25, 0), false) . thumb));
+	EXPECT_EQ("177,22,17,14", Text(MCThemeGtkScrollbarGetParts(kLying, false, kGtkScrollbar, Values(0, 100, 25, 75), false) . thumb));
+	EXPECT_EQ("177,22,17,14", Text(MCThemeGtkScrollbarGetParts(kLying, false, kGtkScrollbar, Values(100, 0, 25, 25), false) . thumb));
+	EXPECT_EQ("22,26,14,17", Text(MCThemeGtkScrollbarGetParts(Turned(kLying), true, kGtkScrollbar, Values(0, 100, 25, 0), false) . thumb));
+	EXPECT_EQ("22,177,14,17", Text(MCThemeGtkScrollbarGetParts(Turned(kLying), true, kGtkScrollbar, Values(0, 100, 25, 75), false) . thumb));
 
-	// (That of one that stands goes up instead of down)
-	EXPECT_EQ("22,28,14,17", Text(MCThemeGtkScrollbarGetParts(Turned(kLying), true, kGtkScrollbar, Values(0, 100, 25, 0), false) . thumb));
-	EXPECT_EQ("22,-25,14,17", Text(MCThemeGtkScrollbarGetParts(Turned(kLying), true, kGtkScrollbar, Values(0, 100, 25, 75), false) . thumb));
+	const MCRectangle t_thin = { 10, 20, 200, 12 };
+	MCThemeScrollbarParts t_parts;
+	t_parts = MCThemeGtkScrollbarGetParts(t_thin, false, kGtkScrollbar, Values(0, 100, 25, 0), false);
+	EXPECT_EQ("26,20,0,18", Text(t_parts . before));
+	EXPECT_EQ(WTHEME_PART_THUMB, MCThemeScrollbarPartAt(t_parts, 26, 26));
+	EXPECT_EQ(WTHEME_PART_THUMB, MCThemeScrollbarPartAt(t_parts, 42, 26));
+	EXPECT_EQ(WTHEME_PART_TRACK_INC, MCThemeScrollbarPartAt(t_parts, 43, 26));
+
+	// One for which there is no place stays where it is
+	const MCRectangle t_small = { 0, 0, 40, 12 };
+	EXPECT_EQ("16,2,17,14", Text(MCThemeGtkScrollbarGetParts(t_small, false, kGtkScrollbar, Values(0, 100, 25, 75), false) . thumb));
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -251,6 +263,10 @@ TEST(theme_geometry, scrollbar_that_the_engine_draws)
 	// All are as long
 	EXPECT_EQ("18,2,17,16", Text(MCThemeLookScrollbarGetThumb(t_rect, false, Values(0, 100, 25, 0), 8, false)));
 	EXPECT_EQ("165,2,17,16", Text(MCThemeLookScrollbarGetThumb(t_rect, false, Values(0, 100, 25, 75), 8, false)));
+
+	// (Where there is no place for it, it stays at the start)
+	const MCRectangle t_small = { 0, 0, 22, 5 };
+	EXPECT_EQ("5,0,17,5", Text(MCThemeLookScrollbarGetThumb(t_small, false, Values(0, 100, 25, 75), 8, false)));
 }
 
 TEST(theme_geometry, scale_that_the_engine_draws)
@@ -309,10 +325,8 @@ TEST(theme_geometry, one_that_stands_is_as_one_that_lies)
 					EXPECT_EQ(Text(MCThemeLookScaleGetThumb(t_rect, false, t_values, 11, 21)),
 						Text(Turned(MCThemeLookScaleGetThumb(Turned(t_rect), true, t_values, 11, 21))));
 
-					// (Not yet so where all of GTK's thumbs are as long)
-					if (t_proportional)
-						EXPECT_EQ(Text(MCThemeGtkScrollbarGetParts(t_rect, false, kGtkScrollbar, t_values, true)),
-							Text(Turned(MCThemeGtkScrollbarGetParts(Turned(t_rect), true, kGtkScrollbar, t_values, true))));
+					EXPECT_EQ(Text(MCThemeGtkScrollbarGetParts(t_rect, false, kGtkScrollbar, t_values, t_proportional)),
+						Text(Turned(MCThemeGtkScrollbarGetParts(Turned(t_rect), true, kGtkScrollbar, t_values, t_proportional))));
 				}
 }
 

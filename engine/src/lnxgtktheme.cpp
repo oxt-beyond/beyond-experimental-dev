@@ -699,16 +699,7 @@ Widget_Part MCNativeTheme::hittestspinbutton(const MCWidgetInfo &winfo,
 Widget_Part MCNativeTheme::hittestscrollcontrols(const MCWidgetInfo &winfo,
         int2 mx, int2 my, const MCRectangle &drect)
 {
-	MCThemeScrollbarParts t_parts;
-	t_parts = getscrollbarparts(winfo, drect);
-
-	Widget_Part t_part;
-	t_part = MCThemeScrollbarPartAt(t_parts, mx, my);
-
-	// (Where the thumb is over the track before it, it is the track that is there)
-	if (t_part == WTHEME_PART_THUMB && MCU_point_in_rect(t_parts . before, mx, my))
-		return WTHEME_PART_TRACK_DEC;
-	return t_part;
+	return MCThemeScrollbarPartAt(getscrollbarparts(winfo, drect), mx, my);
 }
 
 

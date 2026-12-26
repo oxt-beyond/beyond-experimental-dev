@@ -136,7 +136,8 @@ static MCThemeThumbPlace MCThemePlaceThumb(int32_t p_from, int32_t p_track, cons
 	return t_thumb;
 }
 
-// One that is always as long, and goes so far from there
+// One that is always as long, and goes so far from there. (Where there is no place for it,
+// it stays there)
 static MCThemeThumbPlace MCThemePlaceFixedThumb(int32_t p_from, int32_t p_way, const MCWidgetScrollBarInfo& p_values)
 {
 	MCThemeThumbPlace t_thumb;
@@ -146,7 +147,7 @@ static MCThemeThumbPlace MCThemePlaceFixedThumb(int32_t p_from, int32_t p_way, c
 	double t_range;
 	t_range = p_values . endvalue - p_values . startvalue;
 	t_range -= t_range < 0 ? -p_values . thumbsize : p_values . thumbsize;
-	if (t_range != 0.0)
+	if (t_range != 0.0 && p_way > 0)
 		t_thumb . start += (int32_t)(p_way * (p_values . thumbpos - p_values . startvalue) / t_range);
 	return t_thumb;
 }
@@ -185,8 +186,7 @@ static MCThemeScrollbarParts MCThemeGtkGetParts(const Bar& p_bar, const MCThemeG
 	if (p_proportional)
 		t_thumb = MCThemePlaceThumb(t_from, t_to - t_from, p_values, p_size, p_bar . thickness);
 	else
-		// (The way of one that stands is wrong)
-		t_thumb = MCThemePlaceFixedThumb(p_bar . start + p_bar . thickness, (p_bar . vertical ? 0 : p_bar . length) - 2 * p_bar . thickness - kMCThemeFixedThumbLength, p_values);
+		t_thumb = MCThemePlaceFixedThumb(t_from, t_to - t_from - kMCThemeFixedThumbLength, p_values);
 
 	// The track is as thick as the arrows and what is around them
 	int32_t t_end, t_track_thickness;
