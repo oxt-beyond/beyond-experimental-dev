@@ -185,6 +185,10 @@ SERIAL_FILES = (
     # exec: the legacy file tests make, rename and delete the same test.tmp
     # and folders in the one working folder all the tests share
     'files/',
+    # exec: the legacy clipboard tests cut, copy and paste through the one
+    # system clipboard; beside each other, one replaced what another had
+    # put there before that one pasted it back
+    'pasteboard/',
 )
 
 # Tests that act on the desktop of the computer they run on (see the
