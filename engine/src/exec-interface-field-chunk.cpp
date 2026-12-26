@@ -1650,13 +1650,27 @@ void MCField::GetLineIndexOfCharChunk(MCExecContext& ctxt, uint32_t p_part_id, i
     r_value = t_value;
 }
 
+// OXT-Beyond: the paragraph in which a chunk begins, for the place that it has
+//   on the card. nil if it has none: the field is not open, or it has a text of
+//   its own on each card and this one is of a card that is not shown. Only the
+//   shown one is laid out in lines. What a script gets is the same for both.
+static MCParagraph *MCFieldParagraphWithLines(MCField *p_field, uint32_t p_part_id, int32_t& x_si, int32_t& x_ei)
+{
+    if (p_field -> getopened() == 0)
+        return nil;
+    MCParagraph *t_paragraph;
+    t_paragraph = p_field -> indextoparagraph(p_field -> resolveparagraphs(p_part_id), x_si, x_ei, nil);
+    if (t_paragraph -> getlines() == nil)
+        return nil;
+    return t_paragraph;
+}
+
 void MCField::GetFormattedTopOfCharChunk(MCExecContext& ctxt, uint32_t p_part_id, int32_t si, int32_t ei, integer_t& r_value)
 {
-    if (opened)
+    MCParagraph *sptr = MCFieldParagraphWithLines(this, p_part_id, si, ei);
+    if (sptr != nil)
     {
         coord_t x, y;
-        MCParagraph *pgptr = resolveparagraphs(p_part_id);
-        MCParagraph *sptr = indextoparagraph(pgptr, si, ei, nil);
         sptr -> indextoloc(si, fixedheight, x, y);
         r_value = getcontenty() + paragraphtoy(sptr) + y;
     }
@@ -1672,10 +1686,9 @@ void MCField::GetFormattedTopOfCharChunk(MCExecContext& ctxt, uint32_t p_part_id
 //   open, as the formattedTop gives.
 void MCField::GetFormattedBaselineOfCharChunk(MCExecContext& ctxt, uint32_t p_part_id, int32_t si, int32_t ei, integer_t& r_value)
 {
-    if (opened)
+    MCParagraph *sptr = MCFieldParagraphWithLines(this, p_part_id, si, ei);
+    if (sptr != nil)
     {
-        MCParagraph *pgptr = resolveparagraphs(p_part_id);
-        MCParagraph *sptr = indextoparagraph(pgptr, si, ei, nil);
         coord_t t_baseline;
         t_baseline = sptr -> indextobaseline(si, fixedheight, fixeda);
         r_value = (integer_t)ceilf(getcontenty() + paragraphtoy(sptr) + t_baseline);
@@ -1755,11 +1768,11 @@ void MCField::GetFormattedWidthOfCharChunk(MCExecContext& ctxt, uint32_t p_part_
 void MCField::GetFormattedHeightOfCharChunk(MCExecContext& ctxt, uint32_t p_part_id, int32_t si, int32_t ei, integer_t& r_value)
 {
     // MW-2005-07-16: [[Bug 2938]] We must check to see if the field is open, if not we cannot do this.
-    if (opened)
+    MCParagraph *sptr = MCFieldParagraphWithLines(this, p_part_id, si, ei);
+    if (sptr != nil)
     {
         coord_t x, y;
         MCParagraph *pgptr = resolveparagraphs(p_part_id);
-        MCParagraph *sptr = indextoparagraph(resolveparagraphs(p_part_id), si, ei, nil);
         sptr->indextoloc(si, fixedheight, x, y);
         int4 maxy = 0;
         do
@@ -1782,11 +1795,11 @@ void MCField::GetFormattedHeightOfCharChunk(MCExecContext& ctxt, uint32_t p_part
 void MCField::GetFormattedRectOfCharChunk(MCExecContext& ctxt, uint32_t p_part_id, int32_t si, int32_t ei, MCRectangle32& r_value)
 {
     // MW-2005-07-16: [[Bug 2938]] We must check to see if the field is open, if not we cannot do this.
-    if (opened)
+    MCParagraph *sptr = MCFieldParagraphWithLines(this, p_part_id, si, ei);
+    if (sptr != nil)
     {
         coord_t x, y;
         MCParagraph *pgptr = resolveparagraphs(p_part_id);
-        MCParagraph *sptr = indextoparagraph(resolveparagraphs(p_part_id), si, ei, nil);
         sptr->indextoloc(si, fixedheight, x, y);
         // MW-2012-01-25: [[ FieldMetrics ]] Compute the yoffset in card-coords.
         coord_t yoffset = getcontenty() + paragraphtoy(sptr);
