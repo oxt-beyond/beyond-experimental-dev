@@ -48,4 +48,4 @@ jobs:
           7z e -y "-o$env:RUNNER_TEMP\old" $f -r standalone-community.exe revpdfprinter.dll | Select-Object -Last 3
 
       - name: One page after more or less of the others
-        run: python tools/ci/look/state.py "$env:RUNNER_TEMP\old\standalone-community.exe" (Get-ChildItem "$env:RUNNER_TEMP\new" -Recurse -Filter standalone-community.exe | Select-Object -First 1).FullName "$env:RUNNER_TEMP\state"
+        run: python tools/ci/look/state2.py "$env:RUNNER_TEMP\old\standalone-community.exe" (Get-ChildItem "$env:RUNNER_TEMP\new" -Recurse -Filter standalone-community.exe | Select-Object -First 1).FullName "$env:RUNNER_TEMP\state"
