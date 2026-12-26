@@ -3610,7 +3610,7 @@ _cairo_cff_fallback_init (cairo_cff_subset_t          *cff_subset,
     }
 
     for (i = 0; i < font->scaled_font_subset->num_glyphs; i++)
-        cff_subset->widths[i] = (double)type2_subset.widths[i]/1000;
+        cff_subset->widths[i] = type2_subset.widths[i]/1000;
 
     cff_subset->x_min = (double)type2_subset.x_min/1000;
     cff_subset->y_min = (double)type2_subset.y_min/1000;

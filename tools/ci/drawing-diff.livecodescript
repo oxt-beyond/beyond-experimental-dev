@@ -549,6 +549,10 @@ command textCases
    textCase "text-latin-arimo-fixed20", "latin", "Arimo", 12, "plain", "left", 20
    textCase "text-mixed-droid-right", "mixed", "Droid Sans Combined", 12, "plain", "right", empty
    textCase "text-hebrew-arimo-right", "hebrew", "Arimo", 14, "plain", "right", empty
+   -- The machine's own font bold, and large. Such a font can be many in one
+   -- file (macOS' is), of which these are two others.
+   textCase "text-latin-default-bold", "latin", empty, 12, "bold", "left", empty
+   textCase "text-latin-default-36", "latin", empty, 36, "plain", "left", empty
 end textCases
 
 -- Text whose runs have styles of their own, from htmlText, and a list

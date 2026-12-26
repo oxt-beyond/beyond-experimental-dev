@@ -624,4 +624,13 @@ bool MCCustomPrinterCreate(MCStringRef p_destination, MCStringRef p_filename, MC
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// OXT-Beyond: the name of a printer in the data that the printerSettings are, on
+//   Windows and on macOS. 'NMEA' has it as native text, as every engine reads
+//   it. When it has characters that native text has not, it is there with all of
+//   them too, as UTF-8 in 'NMEU', which an older engine leaves out.
+bool MCPrinterSettingsSetName(MCDictionary& x_settings, MCStringRef p_name);
+bool MCPrinterSettingsCopyName(MCDictionary& p_settings, MCStringRef& r_name);
+
+////////////////////////////////////////////////////////////////////////////////
+
 #endif

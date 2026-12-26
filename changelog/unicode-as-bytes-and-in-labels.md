@@ -1,3 +1,0 @@
-- Windows: `textEncode(..., "UTF-16BE")`, and what is written to a file that was opened for "UTF-16BE", are the bytes of the text. They were all zeros, as in LiveCode 9 (oxt-beyond/beyond-experimental-dev#NNN)
-- Saving a stack: a graphic whose label has a letter that native text has not ("ż", "日", an emoji) keeps its font. When it was saved for the first time with that label, it got the font of another object of the stack, in every format, as in LiveCode since 7.0 (oxt-beyond/beyond-experimental-dev#NNN)
-- Saving a stack in a format before 7.0: labels, menus and accelerators with such letters are kept as Unicode, which LiveCode 5.5 reads. A graphic's label came back as gibberish, a button's or a group's with question marks (oxt-beyond/beyond-experimental-dev#NNN)

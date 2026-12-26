@@ -8,6 +8,8 @@
  * -s<number>: the text is that many times as large.
  * -c: letters that several characters make, and a character that several
  *     letters make, at the end of the first page.
+ * -o: the letters are slanted by cairo, so that they go into the document as
+ *     outlines and not as the font's tables.
  * -4: the document is PDF 1.4, where the release of cairo has its objects in
  *     the open too. (revpdfprinter's are PDF 1.5.)
  * An odd seed asks for some glyphs by numbers the font may not have and
@@ -224,7 +226,7 @@ int main(int argc, char **argv)
     FT_Library lib; FT_Face face;
     cairo_surface_t *surface; cairo_t *cr; cairo_font_face_t *font;
     unsigned char *text, *img = NULL; size_t text_len, img_len = 0, at = 0;
-    int page, odd, status, chapter = 0, links = 0, joined = 0;
+    int page, odd, status, chapter = 0, links = 0, joined = 0, slanted = 0;
     double scale = 1;
     cairo_pdf_version_t version = CAIRO_PDF_VERSION_1_5;
 
@@ -233,6 +235,7 @@ int main(int argc, char **argv)
         if (argv[1][1] == 'f') s_room = strtol(argv[1] + 2, NULL, 10);
         if (argv[1][1] == 's') scale = strtod(argv[1] + 2, NULL);
         if (argv[1][1] == 'c') joined = 1;
+        if (argv[1][1] == 'o') slanted = 1;
         if (argv[1][1] == '4') version = CAIRO_PDF_VERSION_1_4;
     }
     if (argc < 5) return 2;
@@ -249,6 +252,7 @@ int main(int argc, char **argv)
     cairo_pdf_surface_restrict_to_version(surface, version);
     cr = cairo_create(surface);
     font = cairo_ft_font_face_create_for_ft_face(face, 0);
+    if (slanted) cairo_ft_font_face_set_synthesize(font, CAIRO_FT_SYNTHESIZE_OBLIQUE);
     cairo_set_font_face(cr, font);
 
     cairo_pdf_surface_set_metadata(surface, CAIRO_PDF_METADATA_TITLE, "A title (with brackets) \\ and more");

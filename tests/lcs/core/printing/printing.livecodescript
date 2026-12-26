@@ -998,13 +998,16 @@ end _TestPDFFonts
 -- The text of a PDF: in brackets if it is ASCII (with none to escape), or
 -- else UTF-16 in hexadecimal
 private function _TestPDFText pText
-   local tHex, tByte
+   local tHex, tBytes
    if the number of bytes of textEncode(pText, "UTF-8") is the number of chars of pText then
       return "(" & pText & ")"
    end if
    put "<FEFF" into tHex
-   repeat for each byte tByte in textEncode(pText, "UTF-16BE")
-      put format("%02X", byteToNum(tByte)) after tHex
+   -- (each two bytes are turned round here, as "UTF-16BE" is all zeros on
+   -- Windows)
+   put textEncode(pText, "UTF-16LE") into tBytes
+   repeat with i = 1 to the number of bytes of tBytes - 1 step 2
+      put format("%02X%02X", byteToNum(byte i + 1 of tBytes), byteToNum(byte i of tBytes)) after tHex
    end repeat
    return tHex & ">"
 end _TestPDFText

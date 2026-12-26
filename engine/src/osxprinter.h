@@ -57,6 +57,7 @@ private:
 	PMPageFormat m_page_format;
 	char *m_error;
 	bool m_page_started;
+	bool m_has_pages;
 	bool m_color;
 
 	MCPrinterRectangle m_src_rect, m_dst_rect;
@@ -89,8 +90,10 @@ private:
 
 	void ResetSession(void);
 
-	void GetProperties(bool p_include_output = false);
-	void SetProperties(bool p_include_output = false);
+	// (false when the output that is set can't be used)
+	bool GetProperties(bool p_include_output = false);
+	// (p_include_job: the page ranges and the colours too)
+	void SetProperties(bool p_include_output = false, bool p_include_job = true);
 
 	// This call updates the device rect and device features props.
 	void SetDerivedProperties(void);
@@ -100,6 +103,8 @@ private:
 	//
 
 	bool m_valid;
+	// The printer has no colours to choose
+	bool m_only_gray;
 	PMPrinter m_printer;
 	PMPaper m_paper;
 	PMPrintSettings m_settings;

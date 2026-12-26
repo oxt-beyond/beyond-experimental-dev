@@ -121,6 +121,11 @@ format.
   and answers the dialogs as somebody would. "Build win-x86_64" runs it.
   It opens the dialogs on your screen for some seconds, and nothing goes
   to any other printer.
+  `python3 tools/ci/mac_print_check.py --engine <your standalone>` does
+  the same on a Mac, and also looks at what a printer is given and told.
+  The Mac builds run it on both processors. It adds two printers that
+  lead nowhere and takes them away again, so it needs a Mac that has no
+  printer, and `sudo`.
 - Old stack files are read by the newest release and by every Linux
   x86_64 and Windows x86_64 build in CI, and compared object by object
   (`tools/ci/stack_compat.py`; the job's summary lists what differs).

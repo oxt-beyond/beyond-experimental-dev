@@ -2272,18 +2272,8 @@ bool MCWindowsPrinter::DecodeSettings(MCDataRef p_settings, MCStringRef &r_name,
 	if (!t_dictionary . Unpickle(MCDataGetBytePtr(p_settings), MCDataGetLength(p_settings)))
 		return false;
 
-	// (EncodeSettings says when the name is there twice)
-	MCString t_name_old, t_name_utf8;
 	MCAutoStringRef t_name;
-	if (!t_dictionary . Get('NMEA', t_name_old))
-		return false;
-	if (t_dictionary . Get('NMEU', t_name_utf8))
-	{
-		if (!MCStringCreateWithBytes((const byte_t *)t_name_utf8 . getstring(), t_name_utf8 . getlength(), kMCStringEncodingUTF8, false, &t_name))
-			return false;
-	}
-	// (LiveCode 6 saved the null character at its end too)
-	else if (!MCStringCreateWithNativeChars((const char_t *)t_name_old . getstring(), strnlen(t_name_old . getstring(), t_name_old . getlength()), &t_name))
+	if (!MCPrinterSettingsCopyName(t_dictionary, &t_name))
 		return false;
 
 	MCString t_devmode;
@@ -2319,20 +2309,7 @@ void MCWindowsPrinter::EncodeSettings(MCStringRef p_name, DEVMODEW* p_devmode, M
 
 	void *t_temp;
 	uint4 t_len;
-    MCAutoStringRefAsCString t_name;
-    /* UNCHECKED */ t_name.Lock(p_name);
-    t_dictionary . Set('NMEA', *t_name);
-
-	// OXT-Beyond: a name that has characters which native text has not is there
-	// with all of them too. An older engine leaves that out, and gives what it
-	// gave: no printer has the name with question marks.
-	MCAutoStringRef t_native_name;
-	MCAutoStringRefAsUTF8String t_full_name;
-	if (MCStringCreateWithCString(*t_name, &t_native_name) &&
-	    !MCStringIsEqualTo(*t_native_name, p_name, kMCStringOptionCompareExact) &&
-	    t_full_name . Lock(p_name))
-		t_dictionary . Set('NMEU', MCString(*t_full_name, t_full_name . Size()));
-
+	/* UNCHECKED */ MCPrinterSettingsSetName(t_dictionary, p_name);
 	t_dictionary . Set('W32A', MCString((char *)p_devmode, p_devmode -> dmSize + p_devmode -> dmDriverExtra));
 	t_dictionary . Pickle(t_temp, t_len);
 

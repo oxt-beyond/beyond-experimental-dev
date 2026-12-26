@@ -2738,7 +2738,7 @@ MCDictionary::~MCDictionary(void)
 	{
 		Node *t_next;
 		t_next = m_nodes -> next;
-		delete (char *)(m_nodes -> buffer);
+		free(m_nodes -> buffer);
 		delete m_nodes;
 		m_nodes = t_next;
 	}
@@ -2780,8 +2780,11 @@ void MCDictionary::Pickle(void*& r_buffer, uint4& r_length)
 	for(Node *t_node = m_nodes; t_node != NULL; t_node = t_node -> next)
 		t_size += ((t_node -> length + 3) & ~3) + 8;
 
+	// OXT-Beyond: made with calloc, since free is what takes it away
+	//   (MCDataCreateWithBytesAndRelease), and so that the bytes that fill an entry
+	//   up are the same each time.
 	char *t_buffer;
-	t_buffer = new (nothrow) char[t_size];
+	t_buffer = (char *)calloc(1, t_size);
 	
 	char *t_buffer_ptr;
 	t_buffer_ptr = t_buffer;
@@ -2835,6 +2838,10 @@ bool MCDictionary::Unpickle(const void* p_buffer, uint4 p_length)
 
 	while(t_size != 0)
 	{
+		// OXT-Beyond: (data that ends in the middle of an entry)
+		if (t_size < 8)
+			return false;
+
 		uint4 t_node_key;
 		t_node_key = MCSwapInt32NetworkToHost(((uint4 *)t_buffer)[0]);
 
@@ -2844,7 +2851,7 @@ bool MCDictionary::Unpickle(const void* p_buffer, uint4 p_length)
 		t_buffer += 8;
 		t_size -= 8;
 
-		if (t_size < t_node_size)
+		if (t_size < t_node_size || t_size < ((t_node_size + 3) & ~3))
 			return false;
 		
 		Set(t_node_key, MCString(t_buffer, t_node_size));

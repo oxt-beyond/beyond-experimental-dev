@@ -40,7 +40,7 @@ describes the steps; it does not start them.
 
 Sections 2.2 to 2.4 and 2.6 are steps of their own beside these. Phases 0 to 2 of the
 work programme (section 6) are done, Phase 3 has its first three pieces and Phase 6
-its old libraries but Skia, and nothing of Phases 4 and 5 has begun.
+its old libraries, and nothing of Phases 4 and 5 has begun.
 
 ## 2. What comes next, in order
 
@@ -561,7 +561,7 @@ the first two from growing).
 | **Externals and extensions:** the external interface, xTalk Builder bindings, exported names, structure layout, who frees what | The extensions' own tests; every bundled library is loaded and called; the xTalk Suite's checks; the exported names compared with the newest release's on every platform; on Windows and Linux, externals and database drivers of 2021 (32-bit) and of the first OXT-Beyond for the system (64-bit) loaded and used in every build | Old externals on macOS |
 | **Products:** IDE, standalone, server and installer start, stop, and find their files | Smoke, standalone, server and installer checks on each platform | |
 | **Windows:** 10 and later, 64-bit for the IDE and 32-bit standalones too; paths, registry, processes, DPI, input, clipboard | Engine tests on both, window, dark mode and browser checks; the file tests, with long, network and device paths; what comes out of a printer compared with the newest release's, and print jobs and both print dialogs tried | |
-| **macOS:** 11 and later, Apple Silicon and Intel | Engine tests, window, drawing and menu checks on both; the file tests, with aliases and resource forks, and Carbon's answers compared with the new ones | Printing |
+| **macOS:** 11 and later, Apple Silicon and Intel | Engine tests, window, drawing and menu checks on both; the file tests, with aliases and resource forks, and Carbon's answers compared with the new ones; print jobs, what a printer is given and told, and both print dialogs tried | |
 | **Linux:** glibc 2.31 and later, x86-64 and arm64, 32-bit standalones too | Engine tests on all three, desktop and browser checks; all of them on the GTK 3 build too | A release that both downloads were tried in (section 2.4) |
 | **Web and Android** | The script tests in Chromium and on an Android emulator; a runtime check in Chromium, Firefox and WebKit | |
 | **Data and networks:** encodings, line endings, time zones, databases, TLS | Tests against MySQL, MariaDB and PostgreSQL servers, SQLite and ODBC; TLS checks | |
@@ -679,8 +679,24 @@ After the earlier seams are proven, as several programmes:
 
 * Object identity, saving, properties, scripts, layout and painting are interwoven
   in the object classes. Separate saving first; it has the best tests.
-* Drawing goes through libgraphics already. Skia under it is years old. It can be
-  replaced only with the drawing diff on every platform.
+* Drawing goes through libgraphics already. The Skia under it is of December 2016
+  (about milestone 57), and **stays**. Milestone 147, of early 2026, was tried on
+  Linux with a port of libgraphics:
+  * Layout: all 1,541 measurements of the drawing diff are the same. On Android and
+    the web, where Skia measures the text too, that was not tried.
+  * Look: 177 of its 191 cards have other pixels, text by 1 of 255, smooth edges
+    mostly by 3 to 40 and gradients by 1 to 5. Nobody sees that without magnifying
+    it, but every snapshot would differ.
+  * Speed, in milliseconds a card, ours against the new one made with clang and with
+    GCC 13: text 3.5, 3.9 and 4.6; smooth ovals 12.7, 13.6 and 15.2; rectangles 17.9,
+    19.3 and 31.3; linear gradients 4.1, 16.5 and 54.7. The engine is as large as before.
+  * Compilers: it needs C++20, and is only fast with clang, which would be a second
+    compiler on Windows and for the oldest Linux.
+
+  So it would cost the exact look and the speed of gradients, and give nothing that a
+  stack shows. Ours is fuzzed every night, and repaired here. A new one is worth
+  another look when it brings something that stacks need (another kind of colour font,
+  drawing on the graphics card), behind a switch of its own.
 * **Done:** PCRE 8.45, the last release of PCRE 1, is replaced by PCRE2 10.49, in a
   mode that gives `matchText`, `matchChunk`, `replaceText` and `filter` the same
   answers (`thirdparty/libpcre2/ORIGIN`).

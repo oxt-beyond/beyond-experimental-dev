@@ -221,10 +221,6 @@ public:
 	// virtual functions from MCControl
 	virtual IO_stat save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_t p_version);
 	virtual IO_stat extendedsave(MCObjectOutputStream& p_stream, uint4 p_part, uint32_t p_version);
-
-	// Whether native text has all characters of the texts that are saved.
-	bool hasnativetexts(void) const;
-
 	virtual IO_stat load(IO_handle stream, uint32_t version);
 	virtual IO_stat extendedload(MCObjectInputStream& p_stream, uint32_t version, uint4 p_length);
 

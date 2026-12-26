@@ -65,9 +65,29 @@ revpdfprinter uses those. The changes here keep what the documents had:
     on. PDF 1.4 would do that too, but the release then leaves out the text
     behind letters that several characters make, so that what is copied from
     the document, or searched for in it, is wrong;
-  - a picture of a font (an emoji, on Linux and Android) is on the pixels that
-    it was drawn for. The release took them from the letter's box with its
-    fractions cut off, and had most of them a pixel too low.
+  - a picture of a font (an emoji) is on the pixels that it was drawn for. The
+    release took them from the letter's box with its fractions cut off, and had
+    most of them a pixel too low. And it has as many of them as anything else
+    that cairo draws for a page, 300 to the inch (640 for the font's size at
+    most). The release has 72: 12 by 12 for an emoji in text of 12 points.
+- src/cairo-quartz-font.c (macOS):
+  - an emoji is text. The release says of every glyph of a font with colours
+    that it is drawn in the colour of the text, and a PDF has those beside the
+    text, as pictures;
+  - a letter is as wide as its font says, which is what a PDF says too. The
+    release takes the width that Core Text has for it at a size of one point,
+    or that of its ink where this is wider, and works out from that where the
+    letters after it are: in the system's own font at 12 points, each letter
+    put those after it half a point further left. (1.15.2 took the font's
+    width, too);
+  - a font that is another one of those in its file than the one that the
+    file's tables hold (the system's own is thin and bold, for small and for
+    large text, in one) goes into the document as the outlines that are on the
+    screen, and not as the tables.
+- src/cairo-type1-fallback.c, cairo-scaled-font-subsets-private.h and
+  cairo-cff-subset.c: the letters of a font that goes into the document as
+  outlines keep the fractions of their widths. The release cuts them off, and
+  the letters drift to the left.
 - src/cairo-ft-font.c (Linux and Android): an FT_Face that cairo is given
   keeps its owner's size and transform; cairo has a size of its own. The face
   is Pango's on Linux, and the engine reads the height of a font from it: a

@@ -575,7 +575,7 @@ cairo_private void
 _cairo_type1_fallback_fini (cairo_type1_subset_t *subset);
 
 typedef struct _cairo_type2_charstrings {
-    int *widths;
+    double *widths; /* OXT-Beyond: with their fractions (cairo-type1-fallback.c) */
     long x_min, y_min, x_max, y_max;
     long ascent, descent;
     cairo_array_t charstrings;

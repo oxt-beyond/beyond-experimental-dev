@@ -53,7 +53,7 @@ typedef enum {
 } cairo_charstring_type_t;
 
 typedef struct _cairo_type1_font {
-    int *widths;
+    double *widths; /* OXT-Beyond: with their fractions (see below) */
 
     cairo_scaled_font_subset_t *scaled_font_subset;
     cairo_scaled_font_t        *type1_scaled_font;
@@ -92,7 +92,7 @@ cairo_type1_font_create (cairo_scaled_font_subset_t  *scaled_font_subset,
     if (unlikely (font == NULL))
 	return _cairo_error (CAIRO_STATUS_NO_MEMORY);
 
-    font->widths = _cairo_calloc_ab (scaled_font_subset->num_glyphs, sizeof (int));
+    font->widths = _cairo_calloc_ab (scaled_font_subset->num_glyphs, sizeof (double));
     if (unlikely (font->widths == NULL)) {
 	free (font);
 	return _cairo_error (CAIRO_STATUS_NO_MEMORY);
@@ -388,6 +388,10 @@ cairo_type1_font_create_charstring (cairo_type1_font_t      *font,
         if (metrics->y_bearing + metrics->height > font->y_max)
             font->y_max = metrics->y_bearing + metrics->height;
     }
+    /* OXT-Beyond: with its fraction, as cairo takes each letter's place in a
+     * line of a PDF to be where the whole widths of those before it put it.
+     * Without the fractions they stand further left, the more, the longer the
+     * line is. */
     font->widths[subset_index] = metrics->x_advance;
 
     status = _cairo_array_grow_by (data, 30);
@@ -754,7 +758,7 @@ _cairo_type1_fallback_init_internal (cairo_type1_subset_t	*type1_subset,
         goto fail2;
     }
     for (i = 0; i < font->scaled_font_subset->num_glyphs; i++)
-	type1_subset->widths[i] = (double)font->widths[i]/1000;
+	type1_subset->widths[i] = font->widths[i]/1000;
 
     type1_subset->x_min   = (double)font->x_min/1000;
     type1_subset->y_min   = (double)font->y_min/1000;
@@ -842,7 +846,7 @@ _cairo_type2_charstrings_init (cairo_type2_charstrings_t *type2_subset,
 
     _cairo_array_init (&type2_subset->charstrings, sizeof (cairo_array_t));
 
-    type2_subset->widths = _cairo_calloc_ab (font->scaled_font_subset->num_glyphs, sizeof (int));
+    type2_subset->widths = _cairo_calloc_ab (font->scaled_font_subset->num_glyphs, sizeof (double));
     if (unlikely (type2_subset->widths == NULL)) {
         status = _cairo_error (CAIRO_STATUS_NO_MEMORY);
         goto fail1;

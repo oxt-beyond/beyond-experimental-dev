@@ -1075,6 +1075,7 @@
 			'test/test_w32_clipboard.cpp',
 			'test/test_mac_clipboard.mm',
 			'test/test_textlayout.cpp',
+			'test/test_printer_settings.cpp',
 		],
 	},
 	

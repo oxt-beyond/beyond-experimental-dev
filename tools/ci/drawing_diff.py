@@ -115,6 +115,7 @@ Only the Python 3 standard library is used.
 import argparse
 import copy
 import fnmatch
+import math
 import os
 import re
 import select
@@ -429,8 +430,10 @@ def pdf_writers(pdfs):
 
 def in_its_colours(old, new):
     """Whether two marks of a page are one emoji, printed in one colour and then
-    in its own: the letter is the same in all but its picture, and that has the
-    same size, is as good as at the same place, and shows wherever the other did."""
+    in its own: the letter is the same in all but its picture, and that is as
+    good as at the same place, and shows wherever the other did. It may have more
+    pixels than the other, and is at the same place then to within one of the
+    other's: its edges are where the emoji's are, and not on the next of them."""
     if not all(x.kind == 'letter' and [m.kind for m in x.get('marks', ())] == ['picture'] for x in (old, new)):
         return False
     (was,), (now,) = old['marks'], new['marks']
@@ -438,13 +441,35 @@ def in_its_colours(old, new):
     for letter in letters:
         del letter['marks']
     a, b = was['pixels'], now['pixels']
-    if ('colour' not in was or 'colour' in now or not b.through or a.size != b.size or
-            not pdf_page.near(was['place'], now['place'], 0.05) or pdf_page.mark_difference(*letters)):
+    if 'colour' not in was or 'colour' in now or not b.through or pdf_page.mark_difference(*letters):
         return False
-    width, height = a.size
-    row = (width + 7) // 8
-    return all(b.through.data[y * width + x] >= 128 for y in range(height) for x in range(width)
-               if (a.data[y * row + x // 8] >> (7 - x % 8) & 1) == was['shows'])
+    (width, height), (across, down) = a.size, b.size
+    left, bottom, right, top = was.around
+    wide, high = (right - left) / width, (top - bottom) / height
+    if a.size == b.size:
+        if not pdf_page.near(was['place'], now['place'], 0.05):
+            return False
+    elif (across < width or down < height or any(x['place'][1:3] != (0, 0) for x in (was, now)) or
+            any(abs(x - y) > by for x, y, by in zip(was.around, now.around, (wide, high) * 2))):
+        return False
+    # how much of each of the other's pixels it covers, on average
+    shown, count = [0] * (width * height), [0] * (width * height)
+    if a.size == b.size:
+        shown, count = list(b.through.data), [1] * (width * height)
+    else:
+        begin, _, end, up = now.around
+        columns = [math.floor((begin + (x + 0.5) * (end - begin) / across - left) / wide) for x in range(across)]
+        rows = [math.floor((top - up + (y + 0.5) * (up - now.around[1]) / down) / high) for y in range(down)]
+        for y, row in enumerate(rows):
+            for x, column in enumerate(columns):
+                if 0 <= row < height and 0 <= column < width:
+                    shown[row * width + column] += b.through.data[y * across + x]
+                    count[row * width + column] += 1
+    line = (width + 7) // 8
+    # (half of one is the least that the other showed, and more pixels say it more exactly)
+    least = 128 if a.size == b.size else 96
+    return all(shown[y * width + x] >= least * max(1, count[y * width + x]) for y in range(height) for x in range(width)
+               if (a.data[y * line + x // 8] >> (7 - x % 8) & 1) == was['shows'])
 
 
 # What PDFs show in another way than those of 0.2.10 and before, which say of no
@@ -709,7 +734,7 @@ def compare_runs(old, new, report=None, other_theme=False, changed=()):
         else:
             why = why_changed(case, changed)
             if differs and differs[0] == 'pdf' and why:
-                differs = 'changed pdf', why
+                differs = 'changed pdf', '%s (%s)' % (why, differs[1])
         if not differs:
             continue
         found.append((differs[0], case, differs[1]))

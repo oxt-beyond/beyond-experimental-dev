@@ -957,3 +957,36 @@ void MCPrinter::SetResult(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+
+bool MCPrinterSettingsSetName(MCDictionary& x_settings, MCStringRef p_name)
+{
+	MCAutoStringRefAsCString t_native;
+	MCAutoStringRef t_native_name;
+	if (!t_native . Lock(p_name) ||
+	    !MCStringCreateWithCString(*t_native, &t_native_name))
+		return false;
+
+	x_settings . Set('NMEA', *t_native);
+	if (MCStringIsEqualTo(*t_native_name, p_name, kMCStringOptionCompareExact))
+		return true;
+
+	MCAutoStringRefAsUTF8String t_full_name;
+	if (!t_full_name . Lock(p_name))
+		return false;
+
+	x_settings . Set('NMEU', MCString(*t_full_name, t_full_name . Size()));
+	return true;
+}
+
+bool MCPrinterSettingsCopyName(MCDictionary& p_settings, MCStringRef& r_name)
+{
+	MCString t_native, t_full_name;
+	if (!p_settings . Get('NMEA', t_native))
+		return false;
+
+	if (p_settings . Get('NMEU', t_full_name))
+		return MCStringCreateWithBytes((const byte_t *)t_full_name . getstring(), t_full_name . getlength(), kMCStringEncodingUTF8, false, r_name);
+
+	// (LiveCode, and older versions on macOS, saved the null at its end too)
+	return MCStringCreateWithNativeChars((const char_t *)t_native . getstring(), strnlen(t_native . getstring(), t_native . getlength()), r_name);
+}

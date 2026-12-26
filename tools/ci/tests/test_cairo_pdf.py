@@ -456,10 +456,30 @@ class Compiled(unittest.TestCase):
         self.assertEqual([(b'feff00650301', b'e'), (b'feff0e33', b'ox')],
                          [(text, b''.join(re.findall(rb'\((.*?)\)', letters))) for text, letters in behind if letters])
 
+    def test_letters_that_are_outlines_are_in_their_places(self):
+        """cairo works out where a letter is from how wide those before it are.
+        For a font that goes into the document as outlines the release writes
+        the widths without their fractions, and the letters of a long line end
+        up to the left of where they were put. (Arimo has 2048 units, so that
+        few of its letters are as wide as a whole number of thousandths.)"""
+        pdf = self.pdf(ARIMO, text=0, seed='2', options=['-o'])
+        self.assertFalse(b'/FontFile2' in pdf)
+        lines = {}
+        for number, page in enumerate(pdf_page.Shown(pdf).pages):
+            for letter in pdf_page.letters(page.marks):
+                # (with whole widths, the letter says where it is in another way)
+                size, (x, y) = (letter.get('place') or letter['in line'])[0], letter.at
+                lines.setdefault((number, y, size), []).append(x)
+        self.assertGreater(max(map(len, lines.values())), 24)
+        for (_, _, size), places in lines.items():
+            for i, x in enumerate(places):
+                self.assertAlmostEqual(10 + 0.6 * size * i, x, delta=0.0035 * size, msg=(size, i))
+
     def test_an_emoji_is_where_it_was_drawn_for(self):
         """A picture of a font, in other sizes than its own: on the pixels that
-        it touches there. (The release had it a pixel too low, and one that
-        begins left of its place a pixel too far to the right.)"""
+        it touches there, of which each point of the page has 300 / 72. (The
+        release had it a pixel too low, and one that begins left of its place a
+        pixel too far to the right; and a pixel was a point.)"""
         # (one picture is inside its letter's place, the other around it; and with
         # 23 pixels, none of the edges is between two pixels in another size)
         sizes, pixels = set(), 23
@@ -477,12 +497,28 @@ class Compiled(unittest.TestCase):
                 sizes.add(size)
                 picture, = letter['marks']
                 self.assertEqual('picture', picture.kind)
-                _, left, top, width, height = [n * size / pixels for n in pictures[letter['characters']]]
+                in_a_point = 300 / 72
+                _, left, top, width, height = [n * size * in_a_point / pixels for n in pictures[letter['characters']]]
                 wanted = (math.floor(left), math.floor(top - height), math.ceil(left + width), math.ceil(top))
                 for is_at, should_be in zip(picture.around, wanted):
-                    self.assertAlmostEqual(should_be, is_at, 2, (size, letter['characters'], picture.around, wanted))
+                    self.assertAlmostEqual(should_be / in_a_point, is_at, 2,
+                                           (size, letter['characters'], picture.around, wanted))
                 self.assertEqual((wanted[2] - wanted[0], wanted[3] - wanted[1]), picture['pixels'].size)
         self.assertGreater(len(sizes), 6)
+
+    def test_a_very_large_emoji(self):
+        """It has no more pixels than are of use: 640 for the font's size, or
+        one for each point of the page."""
+        font, text = os.path.join(self.work, 'large.ttf'), os.path.join(self.work, 'large.txt')
+        with open(font, 'wb') as f:
+            f.write(make_fonts.colour({'A': (23, 0, 23, 23, 23)}, 23))
+        with open(text, 'w', encoding='utf-8', newline='\n') as f:
+            f.write('A\n')
+        for times, wanted in ((1, lambda size: size * 300 / 72), (10, lambda size: 640), (30, lambda size: size)):
+            page = pdf_page.Shown(self.pdf(font, text=text, seed='2', options=['-s%d' % times])).pages[0]
+            letter = pdf_page.letters(page.marks)[0]
+            pixels = math.ceil(wanted(letter['place'][0]) - 0.001)
+            self.assertEqual((pixels, pixels), letter['marks'][0]['pixels'].size, letter['place'])
 
     def test_links_are_where_they_were_put(self):
         """On pages of three heights (300, 310 and 320), and not to whole
@@ -565,13 +601,13 @@ class OnMacOS(unittest.TestCase):
     build does, but not before a change is ready, and an hour passes before it
     prints anything.)"""
 
-    def test_text_in_two_of_its_fonts(self):
+    @classmethod
+    def setUpClass(cls):
         work = tempfile.mkdtemp(prefix='oxt-cairo-test-')
-        self.addCleanup(shutil.rmtree, work, True)
+        cls.addClassCleanup(shutil.rmtree, work, True)
         target = cairo_target()
         settings, = [settings for condition, settings in target['conditions'] if '"mac"' in condition]
         frameworks = re.findall(r'/(\w+)\.framework', ' '.join(settings['link_settings']['libraries']))
-        self.assertIn('CoreText', frameworks)
         zlib_root = os.path.join(THIRDPARTY, 'libz')
         zlib_include = ['-I' + os.path.join(zlib_root, 'include'), '-I' + os.path.join(zlib_root, 'src')]
         flags = ['-mmacosx-version-min=11.0'] + ['-D' + define for define in target['defines']] + ['-DNDEBUG']
@@ -583,24 +619,92 @@ class OnMacOS(unittest.TestCase):
                        + archives[::-1] + ['-lm'] + sum((['-framework', name] for name in frameworks + ['CoreFoundation']), [])
                        + ['-o', program], check=True)
         done = subprocess.run([program, path], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
-        self.assertEqual((0, b''), (done.returncode, done.stderr))
-        left, bottom, width, height = [float(n) for n in done.stdout.split(b'\n')[1].split()]
-
+        if done.returncode or done.stderr:
+            raise AssertionError('it ended with %d: %s' % (done.returncode, done.stderr.decode('utf-8', 'replace')))
+        cls.wanted = [json.loads(line) for line in done.stdout.decode('utf-8').splitlines()]
         with open(path, 'rb') as f:
-            page, = pdf_page.Shown(f.read()).pages
-        *words, emoji = pdf_page.letters(page.marks)
-        self.assertEqual('Z\xfcrich 10', ''.join(letter['characters'] for letter in words))
-        self.assertEqual({'Helvetica'}, {letter['font'] for letter in words})
-        self.assertEqual([24, 0, 0, 24, 20, 160], [round(n, 2) for n in words[0]['place']])
-        # an emoji is a picture in its colours, on the pixels that it touches
-        self.assertEqual('\U0001f600', emoji['characters'])
+            cls.page, = pdf_page.Shown(f.read()).pages
+        cls.letters = pdf_page.letters(cls.page.marks)
+
+    def report(self, about, found):
+        """What is wrong with letters, and what there is to know of those, as
+        nobody here can look for more on a Mac."""
+        lines = ['%d %s' % (len(found), about)]
+        for letter, wanted, wrong in found[:40]:
+            lines.append('%r of %s, %g: %s; at %s, wide %s' % (
+                wanted['character'], wanted['font'], wanted['size'], wrong, wanted['place'], wanted['wide']))
+        lines.append('The page:')
+        lines += ['%s %s %s' % (mark.kind, [round(n, 2) for n in mark.around],
+                                [mark[name] for name in ('characters', 'font', 'wide') if mark.kind == 'letter'])
+                  for mark in self.page.marks]
+        return '\n'.join(lines)
+
+    def pairs(self):
+        """The letters of the page, each with what CoreText says of it."""
+        self.assertEqual(''.join(wanted['character'] for wanted in self.wanted),
+                         ''.join(letter['characters'] for letter in self.letters), self.report('letters', []))
+        return zip(self.letters, self.wanted)
+
+    def test_the_text_is_where_coretext_has_it(self):
+        """cairo works out where a letter is from how wide those before it are,
+        and leaves out what is less than three thousandths of the size. The
+        release takes another width than the PDF says (CoreText's for a size of
+        one point, or the ink's), so that letters stood too far left."""
+        wrong = []
+        for letter, wanted in self.pairs():
+            x, y = wanted['place']
+            dx, dy = letter['place'][4] - x, letter['place'][5] - (250 - y)
+            if abs(dx) > 0.0035 * wanted['size'] + 0.01 or abs(dy) > 0.01:
+                wrong.append((letter, wanted, 'is %.2f to the right and %.2f higher' % (dx, dy)))
+        if wrong:
+            self.fail(self.report('letters are not in their places', wrong))
+
+    def test_the_letters_have_the_shapes_that_the_screen_has(self):
+        """A font of the system is many in one file, thin and bold, for small
+        and for large text, and only one of them is what its tables hold."""
+        wrong = []
+        for letter, wanted in self.pairs():
+            if 'marks' in letter:
+                continue
+            is_so, screen = letter['shape'], pdf_page.measure(self.outline(wanted['outline'] or []))
+            if not pdf_page.same_shape(is_so, screen):
+                wrong.append((letter, wanted, 'its shape measures %s, on the screen %s' % (
+                    pdf_page.said(is_so), pdf_page.said(screen))))
+        if wrong:
+            self.fail(self.report('letters have another shape', wrong))
+
+    @staticmethod
+    def outline(parts):
+        """An outline as pdf_page has it, from CoreGraphics' parts of a path."""
+        lines, at = [], None
+        for name, *numbers in parts:
+            points = list(zip(numbers[::2], numbers[1::2]))
+            if name == 'M':
+                lines.append([])
+                start = at = points[0]
+            elif name != 'Z':
+                lines[-1].append((at,) + tuple(points))
+                at = points[-1]
+            elif at != start:
+                lines[-1].append((at, start))
+                at = start
+        return [line for line in lines if line]
+
+    def test_an_emoji_is_a_picture_in_its_colours(self):
+        """On the pixels that it touches, 300 to the inch."""
+        (emoji, wanted), = [(letter, wanted) for letter, wanted in self.pairs() if ord(wanted['character']) > 0xffff]
+        shown = self.report('emoji', [(emoji, wanted, 'is %s' % emoji)])
         picture, = emoji['marks']
-        self.assertEqual('picture', picture.kind)
-        self.assertEqual(3, picture['pixels'].depth)
-        colours = picture['pixels'].data
+        self.assertEqual(('picture', 3), (picture.kind, picture['pixels'].depth), shown)
+        colours, size = picture['pixels'].data, picture['pixels'].size
         self.assertTrue(any(colours[at] != colours[at + 1] for at in range(0, len(colours), 3)), 'the emoji is grey')
-        for is_at, wanted in zip(picture.around, (left, bottom, left + width, bottom + height)):
-            self.assertAlmostEqual(wanted, is_at, delta=2.5, msg=(picture.around, done.stdout))
+        # (the box of its size is what the screen has it in, and cairo asks for
+        # the other one)
+        for (left, bottom, width, height), near in ((wanted['box'], 2.5), (wanted['small box'], 0.5)):
+            for is_at, should in zip(picture.around, (left, bottom, left + width, bottom + height)):
+                self.assertAlmostEqual(should, is_at, delta=near, msg=(picture.around, wanted, shown))
+        for pixels, points in zip(size, (width, height)):
+            self.assertAlmostEqual(300 / 72, pixels / points, delta=0.3, msg=(size, shown))
 
 
 @unittest.skipUnless(CAN_BUILD, WHY_NOT)

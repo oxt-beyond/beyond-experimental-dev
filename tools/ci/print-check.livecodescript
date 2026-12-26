@@ -1,4 +1,4 @@
-script "oxt_windows_print_check"
+script "oxt_print_check"
 -- Copyright (C) 2026 OXT-Beyond contributors.
 --
 -- This file is part of OXT-Beyond.
@@ -15,11 +15,13 @@ script "oxt_windows_print_check"
 -- You should have received a copy of the GNU General Public License
 -- along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
--- The stack of tools/ci/windows_print_check.py. It prints into files in
--- $OXT_PRINT_CHECK_OUT, and opens the print dialogs, all with the printer
--- $OXT_PRINT_CHECK_PRINTER, or with one of $OXT_PRINT_CHECK_MORE (names with a "|"
--- between them) when a step says so: never with another one, which may be real. What
--- it does is in steps.txt there, a line each, its parts with a "|" between them:
+-- The stack of tools/ci/windows_print_check.py and mac_print_check.py. It prints
+-- into files in $OXT_PRINT_CHECK_OUT, and opens the print dialogs, all with the
+-- printer $OXT_PRINT_CHECK_PRINTER, or with one of $OXT_PRINT_CHECK_MORE (names with
+-- a "|" between them) when a step says so: never with another one, which may be real.
+-- Only $OXT_PRINT_CHECK_QUEUE, if there is one, is given pages to print, or no printer
+-- when there is none at all. What the script does is in steps.txt there, a line each,
+-- its parts with a "|" between them:
 --
 --   JOB|name|what is set before it|what is printed     into <name>.pdf, if not set
 --   DO|title|what opens the dialog of this title, or, without a title, no dialog
@@ -31,13 +33,14 @@ script "oxt_windows_print_check"
 --   OPEN title                              it opens now
 --   ANSWER [result] what is set             it was closed
 --   DONE or ERROR what
-local sOut, sPrinter, sMore
+local sOut, sPrinter, sMore, sQueue
 
 on startup
    insert the script of me into back
    put $OXT_PRINT_CHECK_OUT into sOut
    put $OXT_PRINT_CHECK_PRINTER into sPrinter
    put $OXT_PRINT_CHECK_MORE into sMore
+   put $OXT_PRINT_CHECK_QUEUE into sQueue
    try
       makeCards
    catch tError
@@ -68,7 +71,7 @@ end runSteps
 -- Four cards, each with its number, a red box and a line in each of a few fonts
 -- and sizes, some of whose words are in another style. They fit on every paper.
 private command makeCards
-   local i, tFont, tSize, tLine, tWord
+   local i, tFonts, tFont, tSize, tLine, tWord
    create invisible stack "Pages"
    set the rect of stack "Pages" to 60, 60, 500, 500
    set the defaultStack to "Pages"
@@ -81,7 +84,9 @@ private command makeCards
    set the textFont of line 1 of field "Words" to "Arial"
    set the textSize of line 1 of field "Words" to 24
    put 1 into tLine
-   repeat for each item tFont in "Arial,Times New Roman,Courier New,Segoe UI,Verdana,Georgia,Trebuchet MS"
+   put "Arial,Times New Roman,Courier New,Segoe UI,Verdana,Georgia,Trebuchet MS" into tFonts
+   if the platform is "MacOS" then replace "Segoe UI" with "Helvetica Neue" in tFonts
+   repeat for each item tFont in tFonts
       if tFont is not among the lines of the fontNames then next repeat
       repeat for each item tSize in "9,12,18"
          add 1 to tLine
@@ -119,6 +124,11 @@ command printCards pFirst, pLast
    end repeat
 end printCards
 
+-- What it wants to know of something, as the result
+command tell pWhat
+   return pWhat
+end tell
+
 private command runJob pName, pSets, pPrints
    local tResults, tSet
    reset printing
@@ -128,7 +138,10 @@ private command runJob pName, pSets, pPrints
    set the printTitle to "The title of" && pName && numToCodepoint(322)
    do pSets
    checkPrinter
-   if not (the printerOutput begins with ("file:" & sOut & "/")) then throw "the output is" && the printerOutput
+   if not (the printerOutput begins with ("file:" & sOut & "/")) then
+      if the printerOutput is not "device" or the printerName is not sQueue then throw "the output is" && the printerOutput
+      if sQueue is empty and the availablePrinters is not empty then throw "there is a printer"
+   end if
    put whatIsSet() & "|" & the printerName into tSet
    open printing
    put the result into tResults

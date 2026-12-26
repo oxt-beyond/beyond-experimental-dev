@@ -450,6 +450,13 @@ class PDFsOfTwoVersionsOfCairo(Folders):
         for changes in (dict(low=0.26), dict(letters='AB'), dict(pen=3), dict(title='x')):
             (kind, text), = self.compare(pages.old(), pages.new(coloured=True, **changes))
             self.assertEqual(kind, 'pdf', changes)
+        # with more pixels it is at its place to within one of the old ones, which are 1.875 by 7.5 points here
+        for finer, low in ((4, 0.25), (3, 0.35), (3, 0.15)):
+            self.assertEqual(self.compare(pages.old(), pages.new(coloured=True, finer=finer, low=low)), known, (finer, low))
+        # (the first of these does not show where the old one did)
+        for finer, low in ((3, 0.75), (2, 0.9), (2, -0.4)):
+            (kind, text), = self.compare(pages.old(), pages.new(coloured=True, finer=finer, low=low))
+            self.assertEqual(kind, 'pdf', (finer, low))
         # the other way round it is not what is known, nor where the old one says what wrote it
         for old, new in ((pages.old(coloured=True), pages.new()), (pages.old(writer='cairo 1.18.2'), pages.new(coloured=True))):
             self.assertEqual([kind for kind, _ in self.compare_alone(old, new)], ['pdf'])
@@ -899,10 +906,10 @@ class ChangedOnPurpose(Folders):
         report = os.path.join(self.work, 'report')
         status, said = self.compare(old, new, '--changed', self.changed, '--report', report)
         self.assertEqual(status, drawing_diff.SAME)
-        self.assertEqual(said.split('\n'), [
+        self.assertEqual(re.sub(r' \(1 of its 8 parts differ, first in the drawing .*\)', ' (...)', said).split('\n'), [
             'Every measurement and every pixel that the engine draws of %s and %s agree.' % (old, new),
             '1 printed PDF(s) differ, which were changed on purpose:',
-            '  case-004: its letters were one behind the other',
+            '  case-004: its letters were one behind the other (...)',
             # what the file still has and nothing needs is named, so that it can go
             'Nothing needed these entries of the --changed file any more: case-09*.'])
         self.assertEqual(sorted(os.listdir(report)), ['case-004.new.pdf', 'case-004.old.pdf'])
@@ -1126,6 +1133,10 @@ class Files(unittest.TestCase):
         self.assertEqual(step['env']['DRAWING_BASE_REPO'], 'SethMorrowSoftware/OpenXTalk-Beyond')
         self.assertIn('no release of $DRAWING_BASE_REPO with Mac binaries', step['run'])
         self.assertIn('--old "$base/$engine" --new "_build/mac/$engine" --out drawing-diff', step['run'])
+        # (with what was changed on purpose there, each with its reason)
+        self.assertIn('--changed tools/ci/drawing-changed-macos.txt', step['run'])
+        self.assertIsInstance(drawing_diff.read_changed(
+            os.path.join(REPO, 'tools', 'ci', 'drawing-changed-macos.txt')), list)
         (upload,) = [x for x in job['steps'] if 'upload-artifact' in x.get('uses', '')]
         self.assertEqual(upload['if'], 'failure()')
         self.assertIn('drawing-diff/', upload['with']['path'].split())

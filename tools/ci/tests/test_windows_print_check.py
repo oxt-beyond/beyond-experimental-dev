@@ -16,9 +16,9 @@
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
 
-"""tools/ci/windows_print_check.py: how it reads what Windows' own printer has made,
-what it makes of the pages and of what the script had set, that it answers each
-dialog, and that the Windows build runs it.
+"""tools/ci/windows_print_check.py: what it makes of the pages and of what the script
+had set, which printers it uses, and that the Windows build runs it. (What it has
+from print_check.py is in test_print_check.py.)
 
   python3 -m unittest discover -s tools/ci/tests
 """
@@ -31,103 +31,18 @@ import struct
 import sys
 import tempfile
 import unittest
-import zlib
 from base64 import b64decode
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, '..'), HERE]
+import print_check as pc  # noqa: E402
 import windows_print_check as wpc  # noqa: E402
+from print_cards import WORDS, lines_of, pages_of  # noqa: E402
 from printed_pdf import box, printed_pdf, text  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 LETTER = (612, 792)
-
-
-def page(drawing, size=LETTER):
-    return wpc.read_pages(printed_pdf([size + (drawing,)]))[1][0]
-
-
-class ReadingTest(unittest.TestCase):
-    """read_pages: what is on the paper, and where, in points."""
-
-    def near(self, found, expected):
-        self.assertEqual(len(found), len(expected), found)
-        for a, b in zip(found, expected):
-            self.assertAlmostEqual(a, b, places=3)
-
-    def test_letters_have_their_places_and_size(self):
-        letters = page(text(100, 90, 12, 'A\u00e9'))['letters']
-        self.assertEqual([x[0] for x in letters], ['A', '\u00e9'])
-        self.near(letters[0][1:], (100, 106, 90, 12))
-        self.near(letters[1][1:], (106, 112, 90, 12))
-
-    def test_a_gap_in_a_line_moves_the_rest(self):
-        self.near(page(text(100, 90, 10, 'abc', gaps={2: 3.5}))['letters'][2][1:3], (113.5, 118.5))
-
-    def test_text_with_marks_is_placed_another_way(self):
-        # (as the printer writes a text whose letters each have a place of their own)
-        letters = page(b'q\n0 0 0 rg\nq\nQ\n1 0 0 -1 40 80 cm\nBT\n0 Tr\n/F1 16 Tf\n0 0 TD\n<0041> Tj\n12 4 TD\n<0042> Tj\nET\nQ\n')
-        self.near(letters['letters'][0][1:], (30, 36, 60, 12))
-        self.near(letters['letters'][1][1:], (39, 45, 57, 12))
-
-    def test_shapes_and_colours(self):
-        found = page(box(10, 20, 30, 45) + box(1, 2, 3, 4, '0.5 0.5 0.5'))
-        self.assertEqual([x[0] for x in found['boxes']], [(1, 0, 0), (0.5, 0.5, 0.5)])
-        self.near(found['boxes'][0][1:], (10, 20, 30, 45))
-        self.assertEqual(found['colours'], {(1, 0, 0), (0.5, 0.5, 0.5)})
-
-    def test_what_is_set_ends_with_its_part_of_the_drawing(self):
-        found = page(b'q\n2 0 0 2 0 0 cm\n1 0 0 rg\nQ\n' + box(10, 20, 30, 40, '0 0 1'))
-        self.near(found['boxes'][0][1:], (10, 20, 30, 40))
-
-    def test_the_title_and_the_order_of_the_pages(self):
-        title, pages = wpc.read_pages(printed_pdf([(612, 792, text(1, 9, 9, x)) for x in 'abc'], title='A (b) \\ \u0142'))
-        self.assertEqual(title, 'A (b) \\ \u0142')
-        self.assertEqual([x['letters'][0][0] for x in pages], ['a', 'b', 'c'])
-        self.assertEqual(pages[0]['paper'], LETTER)
-
-
-# The words of the first card: in three fonts, each in three sizes, seven words. A
-# letter is half as wide as the size
-WORDS, LINE = [], 40
-for _ in range(3):
-    for SIZE in (9, 12, 18):
-        LINE += SIZE + 4
-        LEFT = 8
-        for WORD in 'Quick Arias %d waving over 0123456789 fi'.replace('%d', str(SIZE)).split():
-            RIGHT = LEFT + len(WORD) * SIZE / 2
-            WORDS.append((SIZE, (round(LEFT), LINE - SIZE, round(RIGHT), LINE + 3), WORD, LEFT))
-            LEFT = RIGHT + SIZE / 2
-
-
-def card(number, at=wpc.AT, colours=True, words=(), larger=1, along=0):
-    """What a card of the script draws on a page. larger: how much larger its words
-    are than they should be; along: how far they are to the right."""
-    left, top, scale = at
-    a, b, c, d = wpc.BOX
-    red, blue = ('1.0 0.0 0.0', '0.0 0.0 1.0') if colours else ('0.3 0.3 0.3', '0.1 0.1 0.1')
-    drawing = text(left + 8 * scale, top + 30 * scale, 24 * scale, 'Page %d' % number)
-    for size, (_, _, _, bottom), word, x in words:
-        drawing += text(left + (x + along) * scale, top + (bottom - 3) * scale, size * scale * larger, word,
-                        colour=blue if word == 'over' else '0.0 0.0 0.0')
-    return drawing + box(left + a * scale, top + b * scale, left + c * scale, top + d * scale, red)
-
-
-def printer(what):
-    """What the script has set for a job, as a printer keeps it: from the statements
-    of the job alone, not from what the check expects."""
-    is_set = {'printPaperSize': '612,792', 'printPaperOrientation': 'portrait', 'printMargins': '72,72,72,72',
-              'printCopies': '1', 'printCollate': 'true', 'printColors': 'true', 'printRanges': 'all'}
-    for name, value in re.findall(r'set the (\w+) to ([^;]*)', what['sets']):
-        if name in is_set:
-            is_set[name] = value.strip(' "').replace(', ', ',')
-    return is_set
-
-
-def said(is_set, output):
-    return ('%(printPaperSize)s %(printPaperOrientation)s|%(printMargins)s|%(printCopies)s %(printCollate)s|'
-            '%(printColors)s|%(printRanges)s|' % is_set) + output
 
 
 def postscript(pages, copies=1, colours=True):
@@ -147,36 +62,21 @@ def postscript(pages, copies=1, colours=True):
 
 
 def printed(what, **changes):
-    """The file of a job as it should be, or with changes: 'cards', 'paper', 'title',
-    'at', 'colours', and those of a card's words."""
-    if what['kind'] == '.ps':
-        return postscript(**dict({'pages': len(what['pages']), 'copies': what['copies'], 'colours': what['colours']}, **changes))
-    is_set = printer(what)
-    width, height = (int(x) for x in is_set['printPaperSize'].split(','))
-    paper = (width, height) if 'portrait' in is_set['printPaperOrientation'] else (height, width)
-    more = dict({'at': what['at'], 'colours': True, 'words': WORDS}, **changes)
-    cards, paper = more.pop('cards', what['pages']), more.pop('paper', paper)
-    title = more.pop('title', wpc.TITLE % what['name'])
-    return printed_pdf([paper + (card(x, **more),) for x in cards], title=title)
+    """The file of a job as it should be, or with changes (print_cards.pages_of)."""
+    if what.get('kind') == '.ps':
+        plain = {'pages': len(what['pages']), 'copies': what['copies'], 'colours': what['colours']}
+        return postscript(**dict(plain, **changes))
+    pages, title = pages_of(what, lambda height: (text, box), **changes)
+    return printed_pdf(pages, title=title)
 
 
 def job(name):
     return next(x for x in wpc.JOBS + wpc.MORE_JOBS if x['name'] == name)
 
 
-def printer_of(what):
-    return re.findall('set the printerName to "(.*?)"', what['sets'] + '; set the printerName to "%s"' % wpc.PRINTER)[0]
-
-
 def lines_and_files(jobs=wpc.JOBS):
     """What the script writes, and the printer, when all is well."""
-    lines = ['WORD %d|%d,%d,%d,%d|%s' % ((x[0],) + x[1] + (x[2],)) for x in WORDS]
-    for what in jobs:
-        output = 'none/x.pdf' if what['name'] == 'no such folder' else what['name'] + what['kind']
-        lines.append('JOB %s|%s|%s|%s' % (what['name'], what['results'], said(printer(what), 'file:' + output), printer_of(what)))
-    for _, title, _, _, expected in wpc.STEPS:
-        lines += ['OPEN ' + title, 'ANSWER ' + expected.replace('*', '72,72,72,72|1 true' if '|*|1' in expected else '1 false')]
-    return lines + ['DONE'], {x['name']: printed(x) for x in jobs if x['pages']}
+    return lines_of(jobs, wpc.STEPS, wpc.PRINTER), {x['name']: printed(x) for x in jobs if x['pages']}
 
 
 class JudgeTest(unittest.TestCase):
@@ -297,106 +197,6 @@ class JudgeTest(unittest.TestCase):
         self.lines = []
         self.assertEqual(len(self.failed()), len(wpc.JOBS) + len(wpc.STEPS) + 1)
 
-    def test_only_a_star_stands_for_any_text(self):
-        self.assertTrue(wpc.matches('[] 1,2|x|y', '[] 1,2|*|y'))
-        self.assertFalse(wpc.matches('[] 1,2|x|yz', '[] 1,2|*|y'))
-        self.assertFalse(wpc.matches('[] 1.2|x|y', '[] 1,2|*|y'))
-
-
-class Desk:
-    """Stands in for the engine and for the desktop with its dialogs: each opens when
-    the one before was closed. missing: a control that no dialog has."""
-    pid = 7
-
-    def __init__(self, path, missing=None, opens=True):
-        self.path, self.missing, self.opens, self.used, self.at = path, missing, opens, [], -1
-        self.go_on()
-
-    def go_on(self):
-        """The script goes on to the next dialog, or to its end."""
-        with open(self.path, 'a', encoding='utf-8') as f:
-            if self.at >= 0:
-                f.write('ANSWER\n')
-            self.at += 1
-            while self.at < len(wpc.STEPS) and not wpc.STEPS[self.at][1]:
-                f.write('OPEN \nANSWER\n')
-                self.at += 1
-            if self.at < len(wpc.STEPS):
-                f.write('OPEN %s\n' % wpc.STEPS[self.at][1])
-
-    def poll(self):
-        return 0 if self.at == len(wpc.STEPS) else None
-
-    def dialog(self, process, title):
-        return title if self.opens and process == self.pid and title == wpc.STEPS[self.at][1] else None
-
-    def use(self, dialog, action):
-        if action == self.missing:
-            return False
-        self.used.append((self.at, action))
-        if action in (1, 2):
-            self.go_on()
-        return True
-
-
-class Clock:
-    """Time that passes only when somebody waits."""
-    now = 0
-
-    def time(self):
-        return self.now
-
-    def sleep(self, seconds):
-        self.now += seconds
-
-
-class DialogTest(unittest.TestCase):
-    def answer(self, **desk):
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(wpc, 'time', Clock()):
-            path = os.path.join(tmp, 'log.txt')
-            desk = Desk(path, **desk)
-            wpc.answer_dialogs(desk, path, desk)
-        return desk
-
-    def test_each_dialog_gets_its_answer(self):
-        expected = [(i, action) for i, step in enumerate(wpc.STEPS) for action in step[3]]
-        self.assertEqual(self.answer().used, expected)
-
-    def test_a_dialog_that_does_not_open_ends_the_check(self):
-        with self.assertRaisesRegex(RuntimeError, 'no dialog "Print" opened'):
-            self.answer(opens=False)
-
-    def test_a_control_that_is_missing_ends_the_check(self):
-        with self.assertRaisesRegex(RuntimeError, '^some pages in it: the dialog has no 1059 to use'):
-            self.answer(missing=1059)
-
-    def test_a_script_that_hangs_ends_the_check(self):
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(wpc, 'time', Clock()):
-            with self.assertRaisesRegex(RuntimeError, 'did not end in 240 seconds'):
-                wpc.answer_dialogs(mock.Mock(poll=lambda: None), os.path.join(tmp, 'none.txt'), None)
-
-    def test_a_dialog_is_closed_once_and_last(self):
-        for what, title, _, actions, _ in wpc.STEPS:
-            self.assertEqual([x in (1, 2) for x in actions], [False] * (len(actions) - 1) + [True] if title else [], what)
-
-
-class SavedSettingsTest(unittest.TestCase):
-    def test_they_are_those_that_the_engine_reads(self):
-        data = b64decode(re.search(r'"(.*)"', wpc.saved_settings(b'abcde')).group(1))
-        size, checksum = struct.unpack('>II', data[4:12])
-        self.assertEqual((data[:4], size, checksum), (b'QDCT', len(data), zlib.adler32(data[12:])))
-        self.assertEqual(data[12:44], b'NMEA' + struct.pack('>I', 23) + b'Microsoft Print to PDF\0\0')
-        self.assertEqual(data[44:], b'W32A' + struct.pack('>I', 5) + b'abcde\0\0\0')
-
-    def test_those_of_livecode_6_have_a_byte_for_each_letter(self):
-        # DEVMODEA: its size, how it is turned, the copies, the colours, whether they
-        # are put together, and the name of the paper
-        mode = wpc.OLD_MODE
-        self.assertEqual(len(mode), 156)
-        self.assertEqual([struct.unpack_from('<h', mode, at)[0] for at in (36, 38, 44, 46, 54, 60, 68)], [156, 0, 2, 9, 3, 1, 0])
-        self.assertEqual((mode[:22], mode[70:73]), (b'Microsoft Print to PDF', b'A4\0'))
-
-
 class RunTest(unittest.TestCase):
     def run_main(self, *args, platform='win32'):
         with mock.patch.object(sys, 'platform', platform), mock.patch.object(wpc, 'Windows', mock.Mock()), \
@@ -454,51 +254,30 @@ class RunTest(unittest.TestCase):
         self.assertEqual((status, out), (1, 'FAIL %s is not empty\n' % os.path.abspath(tmp)))
 
 
-class ScriptTest(unittest.TestCase):
-    """The script and the lists belong together."""
-
-    @classmethod
-    def setUpClass(cls):
-        with open(wpc.SCRIPT, encoding='ascii') as f:
-            cls.script = f.read()
-
-    def test_the_steps_are_a_line_each(self):
-        steps = wpc.steps().split('\n')
-        self.assertEqual(len(steps), len(wpc.JOBS) + len(wpc.STEPS) + 1)
-        for line in steps[:-1]:
-            self.assertEqual(line.count('|'), 3 if line.startswith('JOB|') else 2, line)
-        self.assertEqual(len({x['name'] for x in wpc.JOBS}), len(wpc.JOBS))
-
+class ListsTest(unittest.TestCase):
     def test_nothing_is_printed_with_another_printer(self):
         self.assertEqual(wpc.PRINTER, 'Microsoft Print to PDF')
-        self.assertEqual(set(re.findall(r'set the printerName to (.*)', self.script)), {'sPrinter'})
-        self.assertEqual(set(re.findall(r'set the printerName to ([^;\n]*)', wpc.steps())), {'"%s"' % wpc.PRINTER})
-        self.assertEqual({x for what in wpc.MORE_JOBS for x in re.findall(r'set the printerName to ([^;\n]*)', what['sets'])},
-                         {'"%s"' % name for name, _, _ in wpc.MORE})
-        for handler, first in (('runJob', '   do pSets\n   checkPrinter\n'), ('runStatements', '   put the result into tResult\n   checkPrinter\n')):
-            body = re.search(r'\n(?:private )?command %s\b.*?\nend %s\n' % (handler, handler), self.script, re.DOTALL).group()
-            self.assertIn(first, body)
+        for jobs, steps, names in ((wpc.JOBS, wpc.STEPS, [wpc.PRINTER]),
+                                   (wpc.MORE_JOBS, (), [x for x, _, _ in wpc.MORE])):
+            named = re.findall(r'set the printerName to ([^;\n]*)', pc.steps_text(jobs, steps))
+            self.assertEqual(set(named), {'"%s"' % x for x in names})
 
-    def test_the_script_knows_what_it_is_told(self):
-        for name in ('OXT_PRINT_CHECK_OUT', 'OXT_PRINT_CHECK_PRINTER', 'OXT_PRINT_CHECK_MORE'):
-            self.assertIn('$' + name, self.script)
-        self.assertIn('\ncommand printCards pFirst, pLast\n', self.script)
-        for word in ('WORD', 'JOB', 'OPEN', 'ANSWER [', 'DONE', 'ERROR'):
-            self.assertIn('logLine "%s"' % word, self.script)
-        self.assertIn('to %d, %d, %d, %d\n' % wpc.BOX, self.script)
-        self.assertIn('stack "Pages" to 60, 60, 500, 500', self.script)
+    def test_a_dialog_is_closed_once_and_last(self):
+        for what, title, _, actions, _ in wpc.STEPS:
+            closes = [x in (1, 2) for x in actions]
+            self.assertEqual(closes, [False] * (len(actions) - 1) + [True] if title else [], what)
 
-    def test_a_card_fits_on_every_paper_that_is_used(self):
-        # (it is 440 points wide and high)
-        for what in wpc.JOBS:
-            if what['pages']:
-                is_set, (left, top, scale) = printer(what), what['at']
-                paper = [int(x) for x in is_set['printPaperSize'].split(',')]
-                margins = [int(x) for x in is_set['printMargins'].split(',')]
-                if 'portrait' not in is_set['printPaperOrientation']:
-                    paper.reverse()
-                self.assertLessEqual(left + 440 * scale, paper[0] - margins[2], what['name'])
-                self.assertLessEqual(top + 440 * scale, paper[1] - margins[3], what['name'])
+    def test_saved_settings_are_those_of_an_older_engine(self):
+        data = b64decode(wpc.settings_with(b'abcde').split('"')[1])
+        self.assertEqual(pc.settings_parts(data), {b'NMEA': b'Microsoft Print to PDF\0', b'W32A': b'abcde'})
+        # those of LiveCode 6 have a byte for each letter. DEVMODEA: its size, how it is
+        # turned, the paper, the copies, the colours, whether they are put together, and
+        # the name of the paper
+        mode = wpc.OLD_MODE
+        self.assertEqual(len(mode), 156)
+        self.assertEqual([struct.unpack_from('<h', mode, at)[0] for at in (36, 38, 44, 46, 54, 60, 68)],
+                         [156, 0, 2, 9, 3, 1, 0])
+        self.assertEqual((mode[:22], mode[70:73]), (b'Microsoft Print to PDF', b'A4\0'))
 
     def test_the_windows_build_runs_it(self):
         with open(os.path.join(HERE, '..', '..', '..', '.github', 'workflows', 'build-windows.yml'), encoding='utf-8') as f:

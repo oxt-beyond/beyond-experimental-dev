@@ -6878,6 +6878,51 @@ cairo_pdf_surface_emit_color_glyph (cairo_pdf_surface_t *surface,
     return status;
 }
 
+/* OXT-Beyond: the picture that the font has of a glyph, and the font's pixels
+ * that it is on. */
+static cairo_int_status_t
+_cairo_pdf_surface_get_color_glyph_image (cairo_scaled_font_t   *scaled_font,
+					  unsigned long		 glyph_index,
+					  cairo_pattern_t      **image_pattern,
+					  cairo_rectangle_int_t *extents)
+{
+    cairo_scaled_glyph_t *scaled_glyph;
+    cairo_int_status_t status, status2;
+    cairo_matrix_t mat;
+
+    _cairo_scaled_font_freeze_cache (scaled_font);
+    status = _cairo_scaled_glyph_lookup (scaled_font,
+					 glyph_index,
+					 CAIRO_SCALED_GLYPH_INFO_COLOR_SURFACE,
+					 NULL, /* foreground color */
+					 &scaled_glyph);
+    if (likely (status == CAIRO_INT_STATUS_SUCCESS)) {
+	/* The picture is where it was made for. The release took the glyph's
+	 * box and cut its fractions off, so that an emoji of another size than
+	 * the font's own pictures was one pixel too low. */
+	extents->x = -_cairo_lround (scaled_glyph->color_surface->base.device_transform.x0);
+	extents->y = -_cairo_lround (scaled_glyph->color_surface->base.device_transform.y0);
+	extents->width = scaled_glyph->color_surface->width;
+	extents->height = scaled_glyph->color_surface->height;
+
+	*image_pattern = cairo_pattern_create_for_surface (&scaled_glyph->color_surface->base);
+
+	cairo_matrix_init_translate (&mat, extents->x, extents->y);
+	cairo_matrix_multiply (&mat, &mat, &scaled_font->scale_inverse);
+	status2 = cairo_matrix_invert (&mat);
+	assert (status2 == CAIRO_INT_STATUS_SUCCESS);
+	cairo_pattern_set_matrix (*image_pattern, &mat);
+    }
+    _cairo_scaled_font_thaw_cache (scaled_font);
+
+    return status;
+}
+
+/* OXT-Beyond: the most pixels that a font's size gets in the picture of a
+ * colour glyph, unless the page has more points there. (The pictures in the
+ * fonts have 160 at most; but a font may draw them.) */
+#define COLOR_GLYPH_PIXELS 640
+
 static cairo_int_status_t
 cairo_pdf_surface_emit_color_glyph_image (cairo_pdf_surface_t *surface,
 					  cairo_scaled_font_t *scaled_font,
@@ -6888,34 +6933,49 @@ cairo_pdf_surface_emit_color_glyph_image (cairo_pdf_surface_t *surface,
     cairo_rectangle_int_t extents;
     cairo_pattern_t *image_pattern;
     cairo_scaled_glyph_t *scaled_glyph;
-    cairo_matrix_t mat;
     cairo_int_status_t status, status2;
-    double x_advance, y_advance;
+    double x_advance, y_advance, scale;
     cairo_matrix_t font_matrix_inverse;
+
+    /* OXT-Beyond: as many pixels as anything else gets that has to become a
+     * picture (cairo_surface_set_fallback_resolution). The release has one for
+     * each point of the page: 12 by 12 for an emoji in text of 12 points. */
+    status = CAIRO_INT_STATUS_UNSUPPORTED;
+    scale = MIN (surface->base.x_fallback_resolution / surface->base.x_resolution,
+		 surface->base.y_fallback_resolution / surface->base.y_resolution);
+    scale = MIN (scale, COLOR_GLYPH_PIXELS / scaled_font->max_scale);
+    if (scale > 1) {
+	cairo_scaled_font_t *finer_font;
+	cairo_matrix_t font_matrix, ctm;
+	cairo_font_options_t font_options;
+
+	cairo_scaled_font_get_font_matrix (scaled_font, &font_matrix);
+	cairo_scaled_font_get_ctm (scaled_font, &ctm);
+	cairo_matrix_scale (&ctm, scale, scale);
+	_cairo_font_options_init_default (&font_options);
+	cairo_scaled_font_get_font_options (scaled_font, &font_options);
+	finer_font = cairo_scaled_font_create (cairo_scaled_font_get_font_face (scaled_font),
+					       &font_matrix, &ctm, &font_options);
+	_cairo_font_options_fini (&font_options);
+	if (likely (finer_font->status == CAIRO_STATUS_SUCCESS))
+	    status = _cairo_pdf_surface_get_color_glyph_image (finer_font, glyph_index,
+							       &image_pattern, &extents);
+	cairo_scaled_font_destroy (finer_font);
+    }
+    if (status)
+	status = _cairo_pdf_surface_get_color_glyph_image (scaled_font, glyph_index,
+							   &image_pattern, &extents);
+    if (unlikely (status))
+	return status;
 
     _cairo_scaled_font_freeze_cache (scaled_font);
     status = _cairo_scaled_glyph_lookup (scaled_font,
 					 glyph_index,
-					 CAIRO_SCALED_GLYPH_INFO_COLOR_SURFACE,
+					 CAIRO_SCALED_GLYPH_INFO_METRICS,
 					 NULL, /* foreground color */
 					 &scaled_glyph);
     if (unlikely (status))
 	goto FAIL;
-
-    /* OXT-Beyond: the picture is where it was made for. The release took the
-     * glyph's box and cut its fractions off, so that an emoji of another size
-     * than the font's own pictures was one pixel too low. */
-    extents.x = -_cairo_lround (scaled_glyph->color_surface->base.device_transform.x0);
-    extents.y = -_cairo_lround (scaled_glyph->color_surface->base.device_transform.y0);
-    extents.width = scaled_glyph->color_surface->width;
-    extents.height = scaled_glyph->color_surface->height;
-
-    image_pattern = cairo_pattern_create_for_surface (&scaled_glyph->color_surface->base);
-
-    cairo_matrix_init_translate (&mat, extents.x, extents.y);
-    cairo_matrix_multiply (&mat, &mat, &scaled_font->scale_inverse);
-    status2 = cairo_matrix_invert (&mat);
-    cairo_pattern_set_matrix (image_pattern, &mat);
 
     x_advance = scaled_glyph->metrics.x_advance;
     y_advance = scaled_glyph->metrics.y_advance;
@@ -6946,8 +7006,8 @@ cairo_pdf_surface_emit_color_glyph_image (cairo_pdf_surface_t *surface,
 					      1.0, /* alpha */
 					      NULL, /* smask_res */
 					      FALSE); /* mask */
-    cairo_pattern_destroy (image_pattern);
   FAIL:
+    cairo_pattern_destroy (image_pattern);
     _cairo_scaled_font_thaw_cache (scaled_font);
 
     return status;

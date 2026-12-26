@@ -505,6 +505,15 @@
      font->data = _cairo_malloc (data_length);
      if (unlikely (font->data == NULL))
          return _cairo_error (CAIRO_STATUS_NO_MEMORY);
+@@ -3478,7 +3610,7 @@
+     }
+ 
+     for (i = 0; i < font->scaled_font_subset->num_glyphs; i++)
+-        cff_subset->widths[i] = (double)type2_subset.widths[i]/1000;
++        cff_subset->widths[i] = type2_subset.widths[i]/1000;
+ 
+     cff_subset->x_min = (double)type2_subset.x_min/1000;
+     cff_subset->y_min = (double)type2_subset.y_min/1000;
 --- src/cairo-ft-font.c
 +++ src/cairo-ft-font.c
 @@ -62,6 +62,7 @@
@@ -999,24 +1008,418 @@
      }
      if (unlikely (status))
  	return status;
-@@ -6886,10 +6902,13 @@
+@@ -6862,20 +6878,17 @@
+     return status;
+ }
+ 
+-static cairo_int_status_t
+-cairo_pdf_surface_emit_color_glyph_image (cairo_pdf_surface_t *surface,
+-					  cairo_scaled_font_t *scaled_font,
+-					  unsigned long	       glyph_index,
+-					  cairo_box_t         *bbox,
+-					  double              *width)
+-{
+-    cairo_rectangle_int_t extents;
+-    cairo_pattern_t *image_pattern;
++/* OXT-Beyond: the picture that the font has of a glyph, and the font's pixels
++ * that it is on. */
++static cairo_int_status_t
++_cairo_pdf_surface_get_color_glyph_image (cairo_scaled_font_t   *scaled_font,
++					  unsigned long		 glyph_index,
++					  cairo_pattern_t      **image_pattern,
++					  cairo_rectangle_int_t *extents)
++{
+     cairo_scaled_glyph_t *scaled_glyph;
++    cairo_int_status_t status, status2;
+     cairo_matrix_t mat;
+-    cairo_int_status_t status, status2;
+-    double x_advance, y_advance;
+-    cairo_matrix_t font_matrix_inverse;
+ 
+     _cairo_scaled_font_freeze_cache (scaled_font);
+     status = _cairo_scaled_glyph_lookup (scaled_font,
+@@ -6883,20 +6896,86 @@
+ 					 CAIRO_SCALED_GLYPH_INFO_COLOR_SURFACE,
+ 					 NULL, /* foreground color */
+ 					 &scaled_glyph);
++    if (likely (status == CAIRO_INT_STATUS_SUCCESS)) {
++	/* The picture is where it was made for. The release took the glyph's
++	 * box and cut its fractions off, so that an emoji of another size than
++	 * the font's own pictures was one pixel too low. */
++	extents->x = -_cairo_lround (scaled_glyph->color_surface->base.device_transform.x0);
++	extents->y = -_cairo_lround (scaled_glyph->color_surface->base.device_transform.y0);
++	extents->width = scaled_glyph->color_surface->width;
++	extents->height = scaled_glyph->color_surface->height;
++
++	*image_pattern = cairo_pattern_create_for_surface (&scaled_glyph->color_surface->base);
++
++	cairo_matrix_init_translate (&mat, extents->x, extents->y);
++	cairo_matrix_multiply (&mat, &mat, &scaled_font->scale_inverse);
++	status2 = cairo_matrix_invert (&mat);
++	assert (status2 == CAIRO_INT_STATUS_SUCCESS);
++	cairo_pattern_set_matrix (*image_pattern, &mat);
++    }
++    _cairo_scaled_font_thaw_cache (scaled_font);
++
++    return status;
++}
++
++/* OXT-Beyond: the most pixels that a font's size gets in the picture of a
++ * colour glyph, unless the page has more points there. (The pictures in the
++ * fonts have 160 at most; but a font may draw them.) */
++#define COLOR_GLYPH_PIXELS 640
++
++static cairo_int_status_t
++cairo_pdf_surface_emit_color_glyph_image (cairo_pdf_surface_t *surface,
++					  cairo_scaled_font_t *scaled_font,
++					  unsigned long	       glyph_index,
++					  cairo_box_t         *bbox,
++					  double              *width)
++{
++    cairo_rectangle_int_t extents;
++    cairo_pattern_t *image_pattern;
++    cairo_scaled_glyph_t *scaled_glyph;
++    cairo_int_status_t status, status2;
++    double x_advance, y_advance, scale;
++    cairo_matrix_t font_matrix_inverse;
++
++    /* OXT-Beyond: as many pixels as anything else gets that has to become a
++     * picture (cairo_surface_set_fallback_resolution). The release has one for
++     * each point of the page: 12 by 12 for an emoji in text of 12 points. */
++    status = CAIRO_INT_STATUS_UNSUPPORTED;
++    scale = MIN (surface->base.x_fallback_resolution / surface->base.x_resolution,
++		 surface->base.y_fallback_resolution / surface->base.y_resolution);
++    scale = MIN (scale, COLOR_GLYPH_PIXELS / scaled_font->max_scale);
++    if (scale > 1) {
++	cairo_scaled_font_t *finer_font;
++	cairo_matrix_t font_matrix, ctm;
++	cairo_font_options_t font_options;
++
++	cairo_scaled_font_get_font_matrix (scaled_font, &font_matrix);
++	cairo_scaled_font_get_ctm (scaled_font, &ctm);
++	cairo_matrix_scale (&ctm, scale, scale);
++	_cairo_font_options_init_default (&font_options);
++	cairo_scaled_font_get_font_options (scaled_font, &font_options);
++	finer_font = cairo_scaled_font_create (cairo_scaled_font_get_font_face (scaled_font),
++					       &font_matrix, &ctm, &font_options);
++	_cairo_font_options_fini (&font_options);
++	if (likely (finer_font->status == CAIRO_STATUS_SUCCESS))
++	    status = _cairo_pdf_surface_get_color_glyph_image (finer_font, glyph_index,
++							       &image_pattern, &extents);
++	cairo_scaled_font_destroy (finer_font);
++    }
++    if (status)
++	status = _cairo_pdf_surface_get_color_glyph_image (scaled_font, glyph_index,
++							   &image_pattern, &extents);
++    if (unlikely (status))
++	return status;
++
++    _cairo_scaled_font_freeze_cache (scaled_font);
++    status = _cairo_scaled_glyph_lookup (scaled_font,
++					 glyph_index,
++					 CAIRO_SCALED_GLYPH_INFO_METRICS,
++					 NULL, /* foreground color */
++					 &scaled_glyph);
      if (unlikely (status))
  	goto FAIL;
- 
+-
 -    extents.x = _cairo_fixed_to_double (scaled_glyph->bbox.p1.x);
 -    extents.y = _cairo_fixed_to_double (scaled_glyph->bbox.p1.y);
 -    extents.width = _cairo_fixed_to_double (scaled_glyph->bbox.p2.x) - extents.x;
 -    extents.height = _cairo_fixed_to_double (scaled_glyph->bbox.p2.y) - extents.y;
-+    /* OXT-Beyond: the picture is where it was made for. The release took the
-+     * glyph's box and cut its fractions off, so that an emoji of another size
-+     * than the font's own pictures was one pixel too low. */
-+    extents.x = -_cairo_lround (scaled_glyph->color_surface->base.device_transform.x0);
-+    extents.y = -_cairo_lround (scaled_glyph->color_surface->base.device_transform.y0);
-+    extents.width = scaled_glyph->color_surface->width;
-+    extents.height = scaled_glyph->color_surface->height;
+-
+-    image_pattern = cairo_pattern_create_for_surface (&scaled_glyph->color_surface->base);
+-
+-    cairo_matrix_init_translate (&mat, extents.x, extents.y);
+-    cairo_matrix_multiply (&mat, &mat, &scaled_font->scale_inverse);
+-    status2 = cairo_matrix_invert (&mat);
+-    cairo_pattern_set_matrix (image_pattern, &mat);
  
-     image_pattern = cairo_pattern_create_for_surface (&scaled_glyph->color_surface->base);
+     x_advance = scaled_glyph->metrics.x_advance;
+     y_advance = scaled_glyph->metrics.y_advance;
+@@ -6927,8 +7006,8 @@
+ 					      1.0, /* alpha */
+ 					      NULL, /* smask_res */
+ 					      FALSE); /* mask */
++  FAIL:
+     cairo_pattern_destroy (image_pattern);
+-  FAIL:
+     _cairo_scaled_font_thaw_cache (scaled_font);
  
+     return status;
+--- src/cairo-quartz-font.c
++++ src/cairo-quartz-font.c
+@@ -394,6 +394,7 @@
+     CGSize advance;
+     CGRect bbox;
+     double xmin, ymin, xmax, ymax;
++    int units;
+ 
+     if (unlikely (glyph == CGGLYPH_INVALID))
+ 	goto FAIL;
+@@ -428,8 +429,18 @@
+  * advance that causes overlaps when scaled up. We can avoid that by
+  * using the width instead if it's wider. Since cairo doesn't support
+  * vertical font layout we don't do the same for y_advance.
++ *
++ * OXT-Beyond: only where the font itself does not say how wide the glyph
++ * is. That width is the one that a PDF has, from which each letter's place
++ * is worked out: with another one, all that follow in the line are out of
++ * place. Core Text's has the space in it that its own size of 1.0pt gets
++ * between letters (in the system's font, a twenty-fifth of the size), and
++ * the ink of many letters is wider than their place in the line.
+  */
+-    extents.x_advance = MAX(extents.width, advance.width);
++    if (CGFontGetGlyphAdvances (_cairo_quartz_scaled_to_face (font)->cgFont, &glyph, 1, &units))
++	extents.x_advance = (double) units / CGFontGetUnitsPerEm (_cairo_quartz_scaled_to_face (font)->cgFont);
++    else
++	extents.x_advance = MAX(extents.width, advance.width);
+     extents.y_advance = advance.height;
+ 
+ #ifdef DEBUG
+@@ -548,6 +559,87 @@
+     return traits & FONT_COLOR_GLYPHS;
+ }
+ 
++/* OXT-Beyond: the pixels of @rect as the font draws them for the glyph, in its
++ * own colours and in @fg_color where it has none. The caller looks at the
++ * surface's status. */
++static cairo_image_surface_t *
++_cairo_quartz_draw_glyph (cairo_quartz_scaled_font_t *font,
++			  CGGlyph		      glyph,
++			  CGAffineTransform	      textMatrix,
++			  CGRect		      rect,
++			  cairo_format_t	      format,
++			  const cairo_color_t	     *fg_color)
++{
++    cairo_bool_t is_color = format == CAIRO_FORMAT_ARGB32;
++    cairo_image_surface_t *surface;
++
++    surface = (cairo_image_surface_t*) cairo_image_surface_create (format, rect.size.width, rect.size.height);
++    if (surface->base.status)
++	return surface;
++
++    if (surface->width != 0 && surface->height != 0) {
++	CGColorSpaceRef colorspace = is_color ? CGColorSpaceCreateDeviceRGB () : NULL;
++	CGBitmapInfo bitinfo = is_color ? kCGBitmapByteOrder32Host | kCGImageAlphaPremultipliedFirst : kCGImageAlphaOnly;
++
++	CGContextRef cgContext = CGBitmapContextCreate (surface->data,
++							surface->width,
++							surface->height,
++							8,
++							surface->stride,
++							colorspace,
++							bitinfo);
++
++	CGColorSpaceRelease (colorspace);
++	if (cgContext == NULL) {
++	    cairo_surface_destroy (&surface->base);
++	    return (cairo_image_surface_t*) _cairo_surface_create_in_error (_cairo_error (CAIRO_STATUS_NO_MEMORY));
++	}
++
++	if (fg_color)
++	    CGContextSetRGBFillColor (cgContext, fg_color->red, fg_color->green, fg_color->blue, fg_color->alpha);
++	_cairo_quartz_set_antialiasing (cgContext, font->base.options.antialias);
++	CGContextSetAlpha (cgContext, 1.0);
++	CGContextTranslateCTM (cgContext, -rect.origin.x, -rect.origin.y);
++	CGContextConcatCTM (cgContext, textMatrix);
++	CTFontDrawGlyphs (font->ctFont, &glyph, &CGPointZero, 1, cgContext);
++	CGContextRelease (cgContext);
++    }
++
++    cairo_surface_set_device_offset (&surface->base,
++				     - rect.origin.x,
++				     rect.size.height + rect.origin.y);
++    cairo_surface_mark_dirty (&surface->base);
++
++    return surface;
++}
++
++/* OXT-Beyond: Core Text does not say what a colour font draws for a glyph, but
++ * the glyph drawn in black and drawn in white does. It has no colours of its
++ * own (a digit, say, or a space) when the one is all black and the other all
++ * white, and only colours of its own (an emoji) when they are the same. */
++static void
++_cairo_quartz_glyph_colors (cairo_image_surface_t *in_black,
++			    cairo_image_surface_t *in_white,
++			    cairo_bool_t	  *has_own,
++			    cairo_bool_t	  *has_only_own)
++{
++    int x, y;
++
++    *has_own = FALSE;
++    *has_only_own = TRUE;
++    for (y = 0; y < in_black->height; y++) {
++	const uint32_t *black = (uint32_t *) (in_black->data + y * in_black->stride);
++	const uint32_t *white = (uint32_t *) (in_white->data + y * in_white->stride);
++
++	for (x = 0; x < in_black->width; x++) {
++	    if ((black[x] & 0xffffff) != 0 || (white[x] & 0xffffff) != (white[x] >> 24) * 0x010101)
++		*has_own = TRUE;
++	    if (black[x] != white[x])
++		*has_only_own = FALSE;
++	}
++    }
++}
++
+ static cairo_int_status_t
+ _cairo_quartz_init_glyph_surface (cairo_quartz_scaled_font_t *font,
+ 				  cairo_scaled_glyph_t *scaled_glyph,
+@@ -561,11 +653,8 @@
+     cairo_text_extents_t metrics = scaled_glyph->fs_metrics;
+     CGRect bbox = CGRectMake (metrics.x_bearing, -(metrics.y_bearing + metrics.height),
+ 			      metrics.width, metrics.height);
+-    double width, height;
+-
+     CGAffineTransform textMatrix;
+     CGRect glyphRect, glyphRectInt;
+-    CGPoint glyphOrigin;
+     cairo_bool_t is_color = info & CAIRO_SCALED_GLYPH_INFO_COLOR_SURFACE;
+     cairo_format_t format =  is_color ? CAIRO_FORMAT_ARGB32 : CAIRO_FORMAT_A8;
+ 
+@@ -625,47 +714,42 @@
+ 	     glyphRectInt.origin.x, glyphRectInt.origin.y, glyphRectInt.size.width, glyphRectInt.size.height);
+ #endif
+ 
+-    glyphOrigin = glyphRectInt.origin;
+-
+-    width = glyphRectInt.size.width;
+-    height = glyphRectInt.size.height;
+-
+-    surface = (cairo_image_surface_t*) cairo_image_surface_create (format, width, height);
+-    if (surface->base.status)
++    /* OXT-Beyond: a glyph is said to use the foreground color only when it
++     * does, and a glyph without colors of its own not to be a color glyph. The
++     * release says of every glyph of a color font that it is drawn in the
++     * foreground color. A PDF keeps no such glyph as text, so that an emoji was
++     * a picture beside the text, and the text lacked it. */
++    if (is_color) {
++	cairo_image_surface_t *in_white;
++	cairo_bool_t has_own, has_only_own;
++
++	surface = _cairo_quartz_draw_glyph (font, glyph, textMatrix, glyphRectInt, format, CAIRO_COLOR_BLACK);
++	if (unlikely (surface->base.status))
++	    return surface->base.status;
++	in_white = _cairo_quartz_draw_glyph (font, glyph, textMatrix, glyphRectInt, format, CAIRO_COLOR_WHITE);
++	if (unlikely (in_white->base.status)) {
++	    cairo_surface_destroy (&surface->base);
++	    return in_white->base.status;
++	}
++	_cairo_quartz_glyph_colors (surface, in_white, &has_own, &has_only_own);
++	cairo_surface_destroy (&in_white->base);
++
++	scaled_glyph->color_glyph = has_own;
++	scaled_glyph->color_glyph_set = TRUE;
++	if (! has_own) {
++	    cairo_surface_destroy (&surface->base);
++	    return CAIRO_INT_STATUS_UNSUPPORTED;
++	}
++	if (has_only_own) {
++	    _cairo_scaled_glyph_set_color_surface (scaled_glyph, &font->base, surface, NULL);
++	    return CAIRO_STATUS_SUCCESS;
++	}
++	cairo_surface_destroy (&surface->base);
++    }
++
++    surface = _cairo_quartz_draw_glyph (font, glyph, textMatrix, glyphRectInt, format, fg_color);
++    if (unlikely (surface->base.status))
+ 	return surface->base.status;
+-
+-    if (surface->width != 0 && surface->height != 0) {
+-	CGColorSpaceRef colorspace = is_color ? CGColorSpaceCreateDeviceRGB () : NULL;
+-	CGBitmapInfo bitinfo = is_color ? kCGBitmapByteOrder32Host | kCGImageAlphaPremultipliedFirst : kCGImageAlphaOnly;
+-
+-	CGContextRef cgContext = CGBitmapContextCreate (surface->data,
+-							surface->width,
+-							surface->height,
+-							8,
+-							surface->stride,
+-							colorspace,
+-							bitinfo);
+-
+-	if (cgContext == NULL) {
+-	    cairo_surface_destroy (&surface->base);
+-	    return _cairo_error (CAIRO_STATUS_NO_MEMORY);
+-	}
+-
+-	if (fg_color)
+-	    CGContextSetRGBFillColor (cgContext, fg_color->red, fg_color->green, fg_color->blue, fg_color->alpha);
+-	_cairo_quartz_set_antialiasing (cgContext, font->base.options.antialias);
+-	CGContextSetAlpha (cgContext, 1.0);
+-	CGContextTranslateCTM (cgContext, -glyphOrigin.x, -glyphOrigin.y);
+-	CGContextConcatCTM (cgContext, textMatrix);
+-	CTFontDrawGlyphs (font->ctFont, &glyph, &CGPointZero, 1, cgContext);
+-	CGContextRelease (cgContext);
+-	CGColorSpaceRelease (colorspace);
+-    }
+-
+-    cairo_surface_set_device_offset (&surface->base,
+-				     - glyphOrigin.x,
+-				     height + glyphOrigin.y);
+-    cairo_surface_mark_dirty (&surface->base);
+ 
+     if (is_color)
+ 	_cairo_scaled_glyph_set_color_surface (scaled_glyph, &font->base, surface, fg_color);
+@@ -737,6 +821,39 @@
+ 
+     CFDataGetBytes (data, CFRangeMake (offset, *length), buffer);
+     CFRelease (data);
++
++    return CAIRO_STATUS_SUCCESS;
++}
++
++/* OXT-Beyond: a font of macOS is often many in one file, thin and bold, for
++ * small and for large text. The tables of the file hold one of them, and what
++ * the others change of it. A PDF gets the tables only when the font is that
++ * one, and otherwise the outlines that Core Text draws, as with FreeType
++ * (_cairo_ft_is_synthetic). */
++static cairo_int_status_t
++_cairo_quartz_is_synthetic (void	 *abstract_font,
++			    cairo_bool_t *is_synthetic)
++{
++    CGFontRef cgFont = _cairo_quartz_scaled_to_face (abstract_font)->cgFont;
++    CFDictionaryRef variations = CGFontCopyVariations (cgFont);
++    CFArrayRef axes = CGFontCopyVariationAxes (cgFont);
++    CFIndex i;
++
++    *is_synthetic = FALSE;
++    for (i = 0; variations && axes && i < CFArrayGetCount (axes); i++) {
++	CFDictionaryRef axis = CFArrayGetValueAtIndex (axes, i);
++	CFStringRef name = CFDictionaryGetValue (axis, kCGFontVariationAxisName);
++	CFNumberRef usual = CFDictionaryGetValue (axis, kCGFontVariationAxisDefaultValue);
++	CFNumberRef value = name ? CFDictionaryGetValue (variations, name) : NULL;
++
++	if (value && usual && CFNumberCompare (value, usual, NULL) != kCFCompareEqualTo)
++	    *is_synthetic = TRUE;
++    }
++
++    if (axes)
++	CFRelease (axes);
++    if (variations)
++	CFRelease (variations);
+ 
+     return CAIRO_STATUS_SUCCESS;
+ }
+@@ -749,7 +866,7 @@
+     _cairo_quartz_ucs4_to_index,
+     _cairo_quartz_load_truetype_table,
+     NULL, /*index_to_ucs4*/
+-    NULL, /* is_synthetic */
++    _cairo_quartz_is_synthetic,
+     NULL, /* index_to_glyph_name */
+     NULL, /* load_type1_data */
+     _cairo_quartz_font_has_color_glyphs
+--- src/cairo-scaled-font-subsets-private.h
++++ src/cairo-scaled-font-subsets-private.h
+@@ -575,7 +575,7 @@
+ _cairo_type1_fallback_fini (cairo_type1_subset_t *subset);
+ 
+ typedef struct _cairo_type2_charstrings {
+-    int *widths;
++    double *widths; /* OXT-Beyond: with their fractions (cairo-type1-fallback.c) */
+     long x_min, y_min, x_max, y_max;
+     long ascent, descent;
+     cairo_array_t charstrings;
 --- src/cairo-scaled-font-subsets.c
 +++ src/cairo-scaled-font-subsets.c
 @@ -900,11 +900,19 @@
@@ -1122,6 +1525,55 @@
      name = _cairo_malloc (size);
      if (name == NULL)
          return _cairo_error (CAIRO_STATUS_NO_MEMORY);
+--- src/cairo-type1-fallback.c
++++ src/cairo-type1-fallback.c
+@@ -53,7 +53,7 @@
+ } cairo_charstring_type_t;
+ 
+ typedef struct _cairo_type1_font {
+-    int *widths;
++    double *widths; /* OXT-Beyond: with their fractions (see below) */
+ 
+     cairo_scaled_font_subset_t *scaled_font_subset;
+     cairo_scaled_font_t        *type1_scaled_font;
+@@ -92,7 +92,7 @@
+     if (unlikely (font == NULL))
+ 	return _cairo_error (CAIRO_STATUS_NO_MEMORY);
+ 
+-    font->widths = _cairo_calloc_ab (scaled_font_subset->num_glyphs, sizeof (int));
++    font->widths = _cairo_calloc_ab (scaled_font_subset->num_glyphs, sizeof (double));
+     if (unlikely (font->widths == NULL)) {
+ 	free (font);
+ 	return _cairo_error (CAIRO_STATUS_NO_MEMORY);
+@@ -388,6 +388,10 @@
+         if (metrics->y_bearing + metrics->height > font->y_max)
+             font->y_max = metrics->y_bearing + metrics->height;
+     }
++    /* OXT-Beyond: with its fraction, as cairo takes each letter's place in a
++     * line of a PDF to be where the whole widths of those before it put it.
++     * Without the fractions they stand further left, the more, the longer the
++     * line is. */
+     font->widths[subset_index] = metrics->x_advance;
+ 
+     status = _cairo_array_grow_by (data, 30);
+@@ -754,7 +758,7 @@
+         goto fail2;
+     }
+     for (i = 0; i < font->scaled_font_subset->num_glyphs; i++)
+-	type1_subset->widths[i] = (double)font->widths[i]/1000;
++	type1_subset->widths[i] = font->widths[i]/1000;
+ 
+     type1_subset->x_min   = (double)font->x_min/1000;
+     type1_subset->y_min   = (double)font->y_min/1000;
+@@ -842,7 +846,7 @@
+ 
+     _cairo_array_init (&type2_subset->charstrings, sizeof (cairo_array_t));
+ 
+-    type2_subset->widths = _cairo_calloc_ab (font->scaled_font_subset->num_glyphs, sizeof (int));
++    type2_subset->widths = _cairo_calloc_ab (font->scaled_font_subset->num_glyphs, sizeof (double));
+     if (unlikely (type2_subset->widths == NULL)) {
+         status = _cairo_error (CAIRO_STATUS_NO_MEMORY);
+         goto fail1;
 --- src/cairo-type1-private.h
 +++ src/cairo-type1-private.h
 @@ -41,7 +41,9 @@

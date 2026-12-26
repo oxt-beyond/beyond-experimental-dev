@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""What the released engine prints on a hosted Mac, the second look (temporary).
+"""The changed printing on a hosted Mac, the fifth look (temporary).
 
-  python3 tools/ci/look/mac_look.py ENGINE OUT
+  python3 tools/ci/look/mac_look.py seen OUT            what a run of the check has written
+  python3 tools/ci/look/mac_look.py released ENGINE OUT the check with the released engine
+  python3 tools/ci/look/mac_look.py more OUT NEW OLD    more tries
 """
 import base64
 import glob
@@ -16,14 +18,12 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
-import drawing_diff  # noqa: E402
+import mac_print_check  # noqa: E402
+import print_check  # noqa: E402
 
-ENGINE, OUT = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 SCRIPT = os.path.join(HERE, 'mac-look.livecodescript')
-PAGES = os.path.join(OUT, 'pages')
-PPD = ('/System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/PrintCore.framework/'
-       'Versions/A/Resources/Generic.ppd')
-ONE, TWO, THREE = 'OXT check one', 'Drukarka z\u0142o', 'OXT check three'
+OUT = ''
+ONE, TWO, GREY, COLOUR = 'OXT check one', 'Drukarka z\u0142o', 'OXT grey', 'OXT colour'
 STARTED = time.time()
 
 
@@ -134,7 +134,7 @@ def crash_reports(since):
             log('CRASH %s (%s)\n%s' % (os.path.basename(path), e, text[:3000]))
 
 
-def run(name, steps, seconds=60, answers=None, script=SCRIPT, env=None):
+def run(name, steps, engine, seconds=60, answers=None, script=SCRIPT, env=None):
     """Runs the engine with the steps, and prints what it logged."""
     title('run: ' + name)
     out = os.path.join(OUT, name)
@@ -143,7 +143,7 @@ def run(name, steps, seconds=60, answers=None, script=SCRIPT, env=None):
         f.write('\n'.join(steps) + '\n')
     since = time.time()
     said = open(os.path.join(out, 'said.txt'), 'wb')
-    proc = subprocess.Popen([ENGINE, script], cwd=out, stdout=said, stderr=subprocess.STDOUT,
+    proc = subprocess.Popen([engine, script], cwd=out, stdout=said, stderr=subprocess.STDOUT,
                             env=dict(os.environ, OXT_LOOK_OUT=out, **(env or {})))
     end = since + seconds
     log_file = os.path.join(out, 'log.txt')
@@ -209,44 +209,6 @@ def ipp(data):
         at += 2 + size
         found.append((name, int.from_bytes(value, 'big', signed=True) if tag in (0x21, 0x23) else bool(value[0]) if tag == 0x22
                       else value.decode('utf-8', 'replace') if tag >= 0x40 else value.hex()))
-    return found
-
-
-SEEN = set()
-
-
-def spool():
-    """The jobs that came to the printers since the last call."""
-    time.sleep(2)
-    listed = sh('sudo ls /var/spool/cups', quiet=True).split()
-    for number in sorted(x[1:] for x in listed if re.match(r'c\d+$', x) and x not in SEEN):
-        SEEN.add('c' + number)
-        data = subprocess.run(['sudo', 'cat', '/var/spool/cups/c' + number], stdout=subprocess.PIPE).stdout
-        says = [(k, v) for k, v in ipp(data) if k not in ('GROUP', 'attributes-charset', 'attributes-natural-language')]
-        log('JOB %s: %s' % (number, '; '.join('%s=%s' % x for x in says)[:3500]))
-        for part in [x for x in listed if x.startswith('d%s-' % number)]:
-            path = os.path.join(OUT, 'spool-' + part)
-            with open(path, 'wb') as f:
-                f.write(subprocess.run(['sudo', 'cat', '/var/spool/cups/' + part], stdout=subprocess.PIPE).stdout)
-            with open(path, 'rb') as f:
-                log('  %s: %d bytes, %r' % (part, os.path.getsize(path), f.read(60)))
-            sh([PAGES, 'brief', path], quiet=False)
-
-
-def file_job(name, sets='', prints='printCards 1, 1'):
-    out = 'set the printerOutput to "file:" & $OXT_LOOK_OUT & "/%s.pdf"' % name
-    return 'JOB|%s|%s|%s' % (name, '; '.join(x for x in ('reset printing', out, sets) if x), prints)
-
-
-def device_job(name, sets='', prints='printCards 1, 1'):
-    return 'JOB|%s|%s|%s' % (name, '; '.join(x for x in ('reset printing', 'set the printerName to "%s"' % ONE, sets) if x),
-                             prints)
-
-
-def pdfs(out, how='brief'):
-    found = sorted(glob.glob(os.path.join(out, '*.pdf')))
-    if found:
-        sh([PAGES, how] + found)
     return found
 
 
@@ -336,125 +298,137 @@ def do(*steps, deep=False):
     return answer
 
 
-FLAT = {}
+def seen(out):
+    """What a run of the check has written into its folder."""
+    for folder in ('before', 'printed'):
+        path = os.path.join(out, folder)
+        if not os.path.isdir(path):
+            log('no folder %s' % folder)
+            continue
+        title(folder)
+        sh(['ls', '-l', path])
+        for name in ('log.txt', 'engine-output.txt'):
+            try:
+                with open(os.path.join(path, name), encoding='utf-8', errors='replace') as f:
+                    lines = [x for x in f.read().splitlines() if not x.startswith('WORD')]
+                log('--- %s\n%s' % (name, '\n'.join(lines)))
+            except OSError as e:
+                log(str(e))
+        for name in sorted(glob.glob(os.path.join(path, 'printed *.txt'))):
+            with open(name, encoding='utf-8', errors='replace') as f:
+                text = f.read()
+            said = re.findall(r'^\s+([\w.-]+) \([^)]*\) = (.*)$', text, re.MULTILINE)
+            log('--- %s: %s' % (os.path.basename(name), '; '.join('%s=%s' % x for x in said if not re.search(
+                'uri|time|charset|language|job-id|uuid|host|k-octets|user', x[0]))[:1500]))
+        for name in sorted(glob.glob(os.path.join(path, '*.pdf'))):
+            with open(name, 'rb') as f:
+                data = f.read()
+            try:
+                said, pages = print_check.read_pages(data)
+                log('--- %s: %d bytes, title %r, pages %s' % (os.path.basename(name), len(data), said, [
+                    (x['paper'], len(x['letters']), len(x['boxes'])) for x in pages]))
+            except Exception as e:
+                log('--- %s: %d bytes: %r %r' % (os.path.basename(name), len(data), e, data[:60]))
 
 
-def flat(name, value, found):
-    if isinstance(value, dict):
-        for key, part in value.items():
-            flat(key if key.startswith('com.apple') else name + '/' + key, part, found)
-    elif isinstance(value, list):
-        for number, part in enumerate(value):
-            flat(name + '/%d' % number, part, found)
-    elif not re.search('creator|client|modDate|stateFlag', name):
-        found[name.replace('com.apple.print.', '').replace('ticket.itemArray/0/', '')] = str(value)[:60]
-    return found
+def released(engine, out):
+    """The check with an engine that never ends when pages apart are to be printed."""
+    mac_print_check.JOBS = tuple(x for x in mac_print_check.JOBS if x['name'] != 'pages apart')
+    return mac_print_check.main(['--engine', engine, '--out', out])
 
 
-def panel(probe, name, presets, *keys):
-    """The dialog by itself, with some things set before it: a picture, and what is different after it."""
-    title('panel: %s %s' % (name, presets))
-    xml = os.path.join(OUT, name + '.xml')
-    said = open(os.path.join(OUT, name + '.txt'), 'wb')
-    proc = subprocess.Popen([probe, 'panel', ONE] + presets + ['out=' + xml], stdout=said, stderr=subprocess.STDOUT)
+def told(folder, *names):
+    """What the jobs in the queues are told."""
+    os.makedirs(folder, exist_ok=True)
+    for said, data in mac_print_check.queued(folder):
+        log('  JOB %s: %s; %d bytes' % (said.get('job-name'), '; '.join('%s=%s' % (x, said.get(x)) for x in (
+            'copies', 'collate', 'sides', 'media', 'ColorModel', 'print-color-mode', 'orientation-requested', 'printer-uri',
+            'job-printer-uri')), len(data)))
 
-    def text():
-        with open(os.path.join(OUT, name + '.txt'), 'rb') as f:
-            return f.read().decode('utf-8', 'replace')
-    end = time.time() + 15
-    while time.time() < end and proc.poll() is None and 'WINDOW' not in text():
-        time.sleep(0.1)
-    front(proc)
-    screen('panel-' + name)
-    at = [int(x) for x in (re.findall(r'^WINDOW (-?\d+) (-?\d+)', text(), re.M) or [(0, 0)])[0]]
-    for step in keys:
-        if isinstance(step, tuple):
-            click(at[0] + step[0], at[1] + step[1])
-            time.sleep(0.6)
-            screen('panel-%s-clicked' % name)
-        elif isinstance(step, str):
-            typed(step)
-        else:
-            key(step)
-        time.sleep(0.3)
+
+def answer(printer):
+    return 'reset printing; set the printerName to "%s"; answer printer' % printer
+
+
+def more(out, new, old):
+    global OUT
+    OUT = out
+    os.makedirs(out)
     try:
-        proc.wait(12)
-    except subprocess.TimeoutExpired:
-        screen('panel-%s-late' % name)
-        proc.kill()
-        proc.wait()
-    said.close()
-    log(text())
-    log('  GOT ' + name)
-    try:
-        with open(xml, 'rb') as f:
-            FLAT[name] = flat('', plistlib.loads(f.read()), {})
-    except (OSError, ValueError) as e:
-        log('no settings: %r' % e)
-        return
-    plain = FLAT.get('plain', {})
-    for k in sorted(set(FLAT[name]) | set(plain)):
-        if FLAT[name].get(k) != plain.get(k):
-            log('  DIFFERENT %s: %s, plain %s' % (k, FLAT[name].get(k), plain.get(k)))
-    if name == 'plain':
-        log('  PLAIN ' + '; '.join('%s=%s' % x for x in sorted(plain.items())))
+        mac_print_check.add_printers()
+        title('settings of one engine in the other')
+        setup = ('reset printing; set the printerName to "%s"; set the printCopies to 3; set the printPaperSize to 595,842; '
+                 'set the printPaperOrientation to "landscape"; set the printDuplex to "long edge"; set the printColors to false; '
+                 'set the printRanges to "2-3"; set the printMargins to 40,50,60,70; saveSettingsAs "%s"')
+        paths = {}
+        for name, engine in (('old', old), ('new', new)):
+            folder = run('saved-' + name, ['SAY|saved|' + setup % (ONE, name)], engine)
+            paths[name] = os.path.join(folder, name + '.settings')
+            settings(paths[name])
+        read = 'reset printing; set the printerSettings to URL "binfile:%s"'
+        for name, engine, other in (('new-reads-old', new, 'old'), ('new-reads-new', new, 'new'), ('old-reads-new', old, 'new'),
+                                    ('old-reads-old', old, 'old')):
+            run(name, ['SAY|read|' + read % paths[other]], engine)
 
+        title('colours off, and on again, in one run')
+        for name, engine in (('new', new), ('old', old)):
+            run('colours-' + name, [
+                'JOB|%s off|reset printing; set the printerName to "%s"; set the printColors to false|printCards 1, 1' % (name, TWO),
+                'JOB|%s on|set the printColors to true|printCards 1, 1' % name,
+                'JOB|%s landscape|set the printPaperOrientation to "landscape"; set the printPaperSize to 842,1191|printCards 1, 1' % name],
+                engine)
+        told(os.path.join(out, 'told-1'))
+        sh('sudo cancel -a -x OXT_Two')
 
-def main():
-    os.makedirs(OUT, exist_ok=True)
-    sh(['clang++', '-std=c++17', '-fobjc-arc', '-Wall', '-Wno-deprecated-declarations', os.path.join(HERE, 'pages.mm'), '-o', PAGES,
-        '-framework', 'Cocoa', '-framework', 'Quartz'], 120)
-    probe = os.path.join(OUT, 'pm_probe')
-    sh(['clang++', '-std=c++17', '-fobjc-arc', '-Wall', '-Wno-deprecated-declarations', os.path.join(HERE, 'pm_probe.mm'), '-o', probe,
-        '-framework', 'Cocoa', '-framework', 'Quartz'], 120)
-    title('without a printer')
-    sh([probe, 'destinations', 'none'], 30)
-    title('printers')
-    sh(['sudo', 'lpadmin', '-p', 'OXT_One', '-D', ONE, '-E', '-v', 'socket://127.0.0.1:9', '-P', PPD])
-    sh('sudo lpadmin -d OXT_One -p OXT_One -o OptionDuplex=True; sudo lpadmin -d OXT_One; lpoptions -p OXT_One -l | grep -i duplex; lpstat -p -d -v')
-    title('one destination after the other')
-    sh([probe, 'destinations', ONE], 30)
-    panel(probe, 'plain', [], RETURN)
-    panel(probe, 'range with options', ['options', 'range=2-3', 'first=2-3'], RETURN)
-    panel(probe, 'duplex', ['duplex'], RETURN)
-    panel(probe, 'duplex key', ['duplex', 'key=Duplex:DuplexNoTumble'], RETURN)
+        title('Print in Color, switched off and on in the dialog')
+        run('switch', ['DIALOG|off|' + answer(ONE), 'DIALOG|on again|answer printer', 'DIALOG|off once more|answer printer',
+                       'JOB|after it|get empty|printCards 1, 1'],
+            new, 90, [do((471, 287), RETURN), do((471, 287), RETURN), do((471, 287), RETURN)])
 
-    title('dialogs of the engine')
-    ask = os.path.join(OUT, 'job.test')
-    with open(ask, 'w') as f:
-        f.write('{\n NAME "job"\n OPERATION Get-Job-Attributes\n GROUP operation-attributes-tag\n ATTR charset attributes-charset utf-8\n'
-                ' ATTR naturalLanguage attributes-natural-language en\n ATTR uri job-uri $uri\n ATTR name requesting-user-name $user\n}\n')
-    everything = 'printCards 1, 4'
-    set_first = ('reset printing; set the printerName to "%s"; set the printPaperSize to 595,842; '
-                 'set the printPaperOrientation to "landscape"; set the printCopies to 3; set the printRanges to "2-3"; '
-                 'set the printDuplex to "long edge"; set the printColors to false; ' % ONE)
-    stop, go = 'get shell("sudo cupsdisable OXT_One")', 'get shell("sudo cupsenable OXT_One")'
-    file = 'set the printerOutput to "file:" & $OXT_LOOK_OUT & "/%s.pdf"'
-    out = run('dialogs', [
-        'SAY|stop|reset printing; ' + stop,
-        'JOB|into a file|%s|printCards 1, 1' % (file % 'into a file'),
-        'JOB|then to the printer|set the printerOutput to "device"|printCards 2, 3',
-        'SAY|go on|get shell("ls -la " & $OXT_LOOK_OUT & "; lpstat -o; cancel -a"); ' + go,
-        'DIALOG|pages 2 to 4|reset printing; answer printer; saveSettingsAs "pages 2 to 4"',
-        'JOB|after pages 2 to 4, to the printer|%s; set the printerOutput to "device"|%s' % (stop, everything),
-        'SAY|go on|get shell("lpstat -o; cancel -a"); ' + go,
-        'DIALOG|print dialog, set before|' + set_first + 'answer printer; saveSettingsAs "set before"',
-        'DIALOG|page setup|' + set_first + 'answer page setup; saveSettingsAs "page setup"',
-        'DIALOG|page setup cancelled|' + set_first + 'answer page setup; saveSettingsAs "page setup cancelled"',
-        'DIALOG|page setup, half as large|reset printing; answer page setup; saveSettingsAs "half as large"'], 100,
-        [do(TAB, '2', TAB, '4', RETURN), do(RETURN), do((616.4, 241)), do(ESCAPE), do('50', (616.4, 241))])
-    for path in sorted(glob.glob(os.path.join(out, '*.settings'))):
-        if 'pages' not in path:
-            settings(path)
-    pdfs(out)
-    for number in range(1, 9):
-        said = sh(['ipptool', '-tv', 'ipp://localhost/jobs/%d' % number, ask], 20, True)
-        lines = [x.strip() for x in said.splitlines() if re.search('job-name|page-ranges|job-state |sides|copies|ColorModel|print-color|job-media-sheets', x)]
-        log('JOB %d: %s' % (number, '; '.join(lines) or said[-300:]))
-    title('the end')
-    sh('cancel -a -x; sudo lpadmin -x OXT_One; lpstat -p')
-    return 0
+        title('printers of the network')
+        servers = []
+        for number, (queue, name, speed) in enumerate((('OXT_Grey', GREY, '10,0'), ('OXT_Colour', COLOUR, '10,10'))):
+            folder = os.path.join(out, queue)
+            os.makedirs(folder)
+            servers.append(subprocess.Popen(
+                ['ippeveprinter', '-v', '-k', '-d', folder, '-f', 'application/pdf', '-2', '-s', speed, '-p', str(8631 + number), '-r', 'off', name],
+                stdout=open(os.path.join(out, queue + '.txt'), 'wb'), stderr=subprocess.STDOUT))
+        time.sleep(3)
+        for number, queue in enumerate(('OXT_Grey', 'OXT_Colour')):
+            sh(['sudo', 'lpadmin', '-p', queue, '-D', (GREY, COLOUR)[number], '-E', '-v', 'ipp://localhost:%d/ipp/print' % (8631 + number),
+                '-m', 'everywhere'])
+            sh('lpoptions -p %s -l' % queue)
+        for name, printer in (('grey', GREY), ('colour', COLOUR)):
+            run('network-' + name, [
+                'DIALOG|plain|' + answer(printer),
+                'DIALOG|colours off|reset printing; set the printerName to "%s"; set the printColors to false; answer printer' % printer,
+                'JOB|%s without colours|get empty|printCards 1, 1' % name,
+                'JOB|%s with colours|set the printColors to true|printCards 1, 1' % name], new, 90, [do(RETURN), do(RETURN)])
+        time.sleep(6)
+        for queue in ('OXT_Grey', 'OXT_Colour'):
+            sh('ls -l "%s"' % os.path.join(out, queue))
+            sh('grep -E -i "color|job-name|create-job|print-job" "%s" | sort | uniq -c | head -40' % os.path.join(out, queue + '.txt'))
+        for server in servers:
+            server.terminate()
+        for queue in ('OXT_Grey', 'OXT_Colour'):
+            sh(['sudo', 'lpadmin', '-x', queue])
+
+        title('preview')
+        for name, engine in (('old', old), ('new', new)):
+            run('preview-' + name, ['JOB|%s preview|reset printing; set the printerName to "%s"; set the printerOutput to "preview"|'
+                                    'printCards 1, 2' % (name, ONE),
+                                    'JOB|%s preview without a page|reset printing; set the printerName to "%s"; '
+                                    'set the printerOutput to "preview"|get empty' % (name, ONE)], engine)
+            time.sleep(6)
+            log(osascript('tell application "System Events" to return name of windows of (application processes whose name is "Preview")'))
+            screen('preview-' + name)
+            sh('killall Preview')
+            time.sleep(1)
+    finally:
+        mac_print_check.remove_printers()
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    what, args = sys.argv[1], [os.path.abspath(x) for x in sys.argv[2:]]
+    sys.exit({'seen': seen, 'released': released, 'more': more}[what](*args) or 0)
