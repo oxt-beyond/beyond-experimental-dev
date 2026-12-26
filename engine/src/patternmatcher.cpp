@@ -179,10 +179,21 @@ bool MCWildcardMatcher::compile(MCStringRef& r_error)
 #define OPEN_BRACKET '['
 #define CLOSE_BRACKET ']'
 
+// OXT-Beyond: when the string has ended before the pattern did, no "*" that comes
+// earlier in the pattern has to try again: the more it takes, the less is left. Each
+// "*" tried at every character until now, for each try of the one before it, so that
+// a pattern with six of them took a second for a line of 60 characters.
+enum MCWildcardMatchResult
+{
+    kMCWildcardMatchNo,
+    kMCWildcardMatchYes,
+    kMCWildcardMatchStringTooShort,
+};
+
 // OXT-Beyond: the characters are unsigned ones. A "*" looked for the next
 // character of the pattern in signed ones, and so never found an accented letter
 // (or any other from 128 on) with the caseSensitive, where a char is signed.
-static bool MCStringsWildcardMatchNative(const char_t *s, uindex_t s_length, const char_t *p, uindex_t p_length, bool casesensitive)
+static MCWildcardMatchResult MCStringsWildcardMatchNative(const char_t *s, uindex_t s_length, const char_t *p, uindex_t p_length, bool casesensitive)
 {
     uindex_t s_index = 0;
     uindex_t p_index = 0;
@@ -213,7 +224,7 @@ static bool MCStringsWildcardMatchNative(const char_t *s, uindex_t s_length, con
                     c = *p++;
                     p_index++;
                     if (c == CLOSE_BRACKET && lc >= 0)
-                        return ok ? MCStringsWildcardMatchNative(s, s_length - s_index, p, p_length - p_index, casesensitive) : false;
+                        return ok ? MCStringsWildcardMatchNative(s, s_length - s_index, p, p_length - p_index, casesensitive) : kMCWildcardMatchNo;
                     else
                         if (c == '-' && lc >= 0 && *p != CLOSE_BRACKET)
                         {
@@ -224,7 +235,7 @@ static bool MCStringsWildcardMatchNative(const char_t *s, uindex_t s_length, con
                                 if (lc > scc || scc > c)
                                     ok = true;
                                 else
-                                    return false;
+                                    return kMCWildcardMatchNo;
                             }
                             else
                             {
@@ -239,7 +250,7 @@ static bool MCStringsWildcardMatchNative(const char_t *s, uindex_t s_length, con
                                 if (scc != c)
                                     ok = true;
                                 else
-                                    return false;
+                                    return kMCWildcardMatchNo;
                             }
                             else
                                 if (scc == c)
@@ -248,7 +259,7 @@ static bool MCStringsWildcardMatchNative(const char_t *s, uindex_t s_length, con
                         }
                 }
             }
-                return false;
+                return kMCWildcardMatchNo;
             case '?':
                 break;
             case '*':
@@ -258,12 +269,12 @@ static bool MCStringsWildcardMatchNative(const char_t *s, uindex_t s_length, con
                     p_index++;
                 }
                 if (*p == 0)
-                    return true;
+                    return kMCWildcardMatchYes;
                 --s;
                 --s_index;
                 c = *p;
                 // AL-2014-05-23: [[ Bug 12489 ]] Ensure source string does not overrun length
-                while (*s && s_index < s_length)
+                while (s_index < s_length && *s)
                     if ((casesensitive ? c != *s : MCS_tolower(c) != MCS_tolower(*s))
                         && *p != '?' && *p != OPEN_BRACKET)
                     {
@@ -271,20 +282,24 @@ static bool MCStringsWildcardMatchNative(const char_t *s, uindex_t s_length, con
                         s_index++;
                     }
                     else
-                        if (MCStringsWildcardMatchNative(s++, s_length - s_index++, p, p_length - p_index, casesensitive))
-                            return true;
-                return false;
+                    {
+                        MCWildcardMatchResult t_rest = MCStringsWildcardMatchNative(s++, s_length - s_index++, p, p_length - p_index, casesensitive);
+                        if (t_rest != kMCWildcardMatchNo)
+                            return t_rest;
+                    }
+                // (it takes no null character, so behind one there can be more)
+                return s_index < s_length ? kMCWildcardMatchNo : kMCWildcardMatchStringTooShort;
             case 0:
-                return scc == 0;
+                return scc == 0 ? kMCWildcardMatchYes : kMCWildcardMatchNo;
             default:
                 if (casesensitive)
                 {
                     if (c != scc)
-                        return false;
+                        return kMCWildcardMatchNo;
                 }
                 else
                     if (MCS_tolower(c) != MCS_tolower(scc))
-                        return false;
+                        return kMCWildcardMatchNo;
                 break;
         }
     }
@@ -293,7 +308,7 @@ static bool MCStringsWildcardMatchNative(const char_t *s, uindex_t s_length, con
         p++;
         p_index++;
     }
-    return p_index == p_length;
+    return p_index == p_length ? kMCWildcardMatchYes : kMCWildcardMatchStringTooShort;
 }
 
 bool MCWildcardMatcher::match(MCExecContext& ctxt, MCRange p_source_range)
@@ -305,7 +320,7 @@ bool MCWildcardMatcher::match(MCExecContext& ctxt, MCRange p_source_range)
         
         // AL-2014-05-23: [[ Bug 12489 ]] Pass through case sensitivity properly
         if (t_source != nil && t_pattern != nil)
-            return MCStringsWildcardMatchNative(t_source + p_source_range . offset, p_source_range . length, t_pattern, MCStringGetLength(m_pattern), (m_options == kMCStringOptionCompareExact || m_options == kMCStringOptionCompareNonliteral));
+            return kMCWildcardMatchYes == MCStringsWildcardMatchNative(t_source + p_source_range . offset, p_source_range . length, t_pattern, MCStringGetLength(m_pattern), (m_options == kMCStringOptionCompareExact || m_options == kMCStringOptionCompareNonliteral));
     }
     
     return MCStringWildcardMatch(m_string_source, p_source_range, m_pattern, m_options);

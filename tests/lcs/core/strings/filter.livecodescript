@@ -278,3 +278,28 @@ on TestFilterExpression
 	filter items of tSource where each begins with "f" into tTest
 	TestAssert "filter items of string", tTest is "foo"
 end TestFilterExpression
+
+-- Each "*" more in a pattern took as many times longer as the line has characters: a
+-- second with six of them and a line of 60 characters, and a week with ten
+on TestFilterWithManyStars
+   local tLines, tText, tPattern, tSpecial, tKind
+   repeat 200 times
+      put "a" after tLines
+   end repeat
+   put tLines & return & tLines & "c" & return & "b" into tLines
+   repeat 12 times
+      put "*a" after tPattern
+   end repeat
+   repeat for each item tKind in "plain,special"
+      if tKind is "special" then put numToCodepoint(0x20AC) into tSpecial
+      put tLines & tSpecial into tText
+      filter lines of tText with tPattern & "*c"
+      TestAssertIs "with," && tKind, tText, line 2 of tLines
+      put tLines & tSpecial into tText
+      filter lines of tText without tPattern & "*c"
+      TestAssertIs "without," && tKind, tText, line 1 of tLines & return & "b" & tSpecial
+      put tLines & tSpecial into tText
+      filter lines of tText with "*[a-b]*?*[!c]*?*[a]*?*[ab]*?*[!b]*?*c"
+      TestAssertIs "with brackets," && tKind, tText, line 2 of tLines
+   end repeat
+end TestFilterWithManyStars
