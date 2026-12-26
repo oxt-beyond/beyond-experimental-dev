@@ -728,6 +728,25 @@ static hash_t __MCNativeOp_Hash(const char_t *p_chars,
                                                      p_char_count);
 }
 
+// OXT-Beyond: Hash the given string of native chars that is held as UTF-16, so
+// that it has the hash that the same string has when it is held as native chars.
+static hash_t __MCNativeOp_HashWide(const unichar_t *p_chars,
+                                    size_t p_char_count,
+                                    MCStringOptions p_options)
+{
+    MCHashCharsContext t_context;
+    while (p_char_count--)
+    {
+        char_t t_char;
+        if (!MCUnicodeCharMapToNative(*p_chars++, t_char))
+            t_char = '?';
+        if (__MCNativeOp_IsFolded(p_options))
+            t_char = __MCNativeChar_Fold(t_char);
+        t_context.consume(MCUnicodeCharMapFromNative(t_char));
+    }
+    return t_context;
+}
+
 // Return the length of maximum shared prefix of the two strings, taking into
 // account the given options.
 static size_t __MCNativeOp_SharedPrefix(const char_t *p_left_chars,

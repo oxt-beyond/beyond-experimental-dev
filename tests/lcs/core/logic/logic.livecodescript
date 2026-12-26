@@ -361,6 +361,20 @@ on TestNotEqual
 end TestNotEqual
 
 
+-- Two texts were in another order when one of them had had a special character
+-- before: Unicode makes a Greek letter of the micro sign when case is ignored
+on TestOrderOfAMicroSign
+   local tMicro, tHeld, tSharp
+   put numToCodepoint(0xB5) into tMicro
+   put numToCodepoint(0xDF) into tSharp
+   put tMicro & numToCodepoint(0x3C0) into tHeld
+   delete the last char of tHeld
+   TestAssert "micro sign < sharp s", tMicro < tSharp and not (tMicro > tSharp)
+   TestAssert "micro sign < sharp s, after a special character", tHeld < tSharp and not (tHeld > tSharp)
+   TestAssert "sharp s > micro sign, after a special character", tSharp > tHeld and not (tSharp < tHeld)
+end TestOrderOfAMicroSign
+
+
 on TestNot
    TestAssert "not false is true", (not false) is true
    TestAssert "not true is false", (not true) is false

@@ -353,3 +353,21 @@ on TestLargeComputedNumericKeys
    sort lines of tKeys numeric
    TestAssert "the 32-bit edge keys", tKeys is "2147483647" & return & "2147483648"
 end TestLargeComputedNumericKeys
+
+-- The key was not found when the text that asked for it had had a special
+-- character before, and a second one was made with the same text
+on TestKeyWithAMicroSign
+   local tKey, tHeld, tArray
+   put "5 " & numToCodepoint(0xB5) & "m" into tKey
+   put tKey & numToCodepoint(0x3C0) into tHeld
+   delete the last char of tHeld
+   TestAssert "both texts are the same", tHeld is tKey
+   put "plain" into tArray[tKey]
+   TestAssertIs "found after a special character", tArray[tHeld], "plain"
+   TestAssert "among the keys after a special character", tHeld is among the keys of tArray
+   put "other" into tArray[tHeld]
+   TestAssertIs "still one key", the number of elements of tArray, 1
+   TestAssertIs "its new value", tArray[tKey], "other"
+   delete variable tArray[tHeld]
+   TestAssertIs "deleted after a special character", the number of elements of tArray, 0
+end TestKeyWithAMicroSign

@@ -162,6 +162,26 @@ static bool __MCStringIsNeverNativeChar(unichar_t p_char)
     return !MCUnicodeCharMapToNative(p_char, t_native);
 }
 
+// Whether the string has native characters only, for something that goes through
+// all of them once. (MCStringCanBeNative() also finds out how they join, and
+// remembers that. For a string that isn't used again it takes longer than what
+// is done with the string.)
+static bool __MCStringHasNativeCharsOnly(MCStringRef self)
+{
+    if (__MCStringCanBeNative(self))
+        return true;
+    
+    for (uindex_t i = 0; i < self -> char_count; i++)
+    {
+        char_t t_native;
+        if (self -> chars[i] >= 0x80 &&
+            !MCUnicodeCharMapToNative(self -> chars[i], t_native))
+            return false;
+    }
+    
+    return true;
+}
+
 // Whether the string is equal to no native one, and need not be looked for in
 // one. That is quick to find out for a short string, so it is asked of the one
 // that is looked for.
@@ -3068,6 +3088,16 @@ hash_t MCStringHash(MCStringRef self, MCStringOptions p_options)
                                  self -> char_count,
                                  p_options);
     
+    // OXT-Beyond: a string that has native characters only has the hash of a
+    // native one, however it is held. The case folding of Unicode makes a Greek
+    // letter of the micro sign, and that of the native characters does not, so
+    // an array didn't find a key with a micro sign when the text that asked for
+    // it had had a special character before.
+    if (__MCNativeOp_IsFolded(p_options) && __MCStringHasNativeCharsOnly(self))
+        return __MCNativeOp_HashWide(self -> chars,
+                                     self -> char_count,
+                                     p_options);
+    
 	return MCUnicodeHash(self -> chars, self -> char_count, (MCUnicodeCompareOption)p_options);
 }
 
@@ -3293,6 +3323,24 @@ compare_t MCStringCompareTo(MCStringRef self, MCStringRef p_other, MCStringOptio
                                       p_options);
     }
 
+    // OXT-Beyond: two strings that have native characters only are in the order
+    // of native ones, however they are held. (See MCStringHash; without case
+    // folding the order is the same.)
+    if (__MCNativeOp_IsFolded(p_options) &&
+        __MCStringHasNativeCharsOnly(self) &&
+        __MCStringHasNativeCharsOnly(p_other))
+    {
+        for (uindex_t i = 0; i < self -> char_count && i < p_other -> char_count; i++)
+        {
+            ssize_t t_diff;
+            t_diff = __MCNativeChar_Compare_Folded(MCStringGetNativeCharAtIndex(self, i),
+                                                   MCStringGetNativeCharAtIndex(p_other, i));
+            if (t_diff != 0)
+                return t_diff;
+        }
+        return (signed)self -> char_count - (signed)p_other -> char_count;
+    }
+    
     return MCUnicodeCompare(self -> chars, self -> char_count, __MCStringIsNative(self), p_other -> chars, p_other -> char_count, __MCStringIsNative(p_other), (MCUnicodeCompareOption)p_options);
 }
 
@@ -4460,6 +4508,15 @@ bool MCStringFold(MCStringRef self, MCStringOptions p_options)
     if (__MCStringIsIndirect(self))
         if (!__MCStringResolveIndirect(self))
             return false;
+    
+    // OXT-Beyond: a string with native characters only is folded as a native
+    // one, however it is held. Unicode makes a Greek letter of the micro sign,
+    // and a native string keeps it, so the same text had two places in a sorted
+    // list.
+    uindex_t t_char_count;
+    if (!__MCStringIsNative(self) && __MCStringHasNativeCharsOnly(self) &&
+        !__MCStringNativize(self, t_char_count))
+        return false;
     
     if (__MCStringIsNative(self))
     {
