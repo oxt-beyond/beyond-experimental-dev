@@ -155,23 +155,8 @@ end moreInFront
 -- The point pX,pY of the card of the stack pStack, on the screen. (On the
 -- Mac the card of a window with menus is scrolled up by their height)
 function moreOnScreen pStack, pX, pY
-   moreGlobalLoc pStack
    return (the left of stack pStack + pX) & "," & (the top of stack pStack + pY - the vScroll of stack pStack)
 end moreOnScreen
-
--- The engine's own answer to that is the globalLoc, and on the Mac it was
--- another place than where the point is. So it is not asked where to press,
--- but it is said when it is wrong: what the IDE opens beside a word or a
--- control, the Script Editor's completions say, then opens elsewhere
-command moreGlobalLoc pStack
-   local tDefault, tSaid, tIs
-   put the defaultStack into tDefault
-   set the defaultStack to pStack
-   put globalLoc("0,0") into tSaid
-   set the defaultStack to tDefault
-   put (the left of stack pStack) & "," & (the top of stack pStack - the vScroll of stack pStack) into tIs
-   if tSaid is not tIs then tourRecord "INFO" && sStep & ": the globalLoc of 0,0 in" && pStack && "is" && tSaid & ", and the point is at" && tIs
-end moreGlobalLoc
 
 -- Opens a menu with a press of the system's mouse at the point pPoint of
 -- the screen, takes its picture as pFile and closes it. pRight true: with
@@ -469,6 +454,9 @@ command moreMenubar pMenu, pFile, pItem
       moreMacMenu pMenu, pFile, pItem
       exit moreMenubar
    end if
+   -- (the IDE writes the menus as the mouse comes onto the menu bar, and
+   -- after another step it can be there already)
+   tourMouseAway
    if pItem is not empty then put moreItemPoint(pMenu, pItem) into tOnto
    put the long id of button pMenu of group "revMenuBar" of stack "revMenuBar" into tButton
    moreMenuAt moreOnScreen("revMenuBar", item 1 of the loc of tButton, item 2 of the loc of tButton), pFile, false, tOnto
@@ -788,14 +776,21 @@ end morePicture
 
 command moreScriptEditor @rSE
    choose pointer tool
-   revIDEEditScriptOfObject tourSample("Push")
+   moreEditScript tourSample("Push"), rSE
+end moreScriptEditor
+
+-- The Script Editor's window with the script of pObject, a long id. Opening
+-- it leaves the screen locked until no handler runs, which is when the tour
+-- is over (tourUnlockScreen). Meanwhile a window that is moved stays where
+-- it was, for the globalLoc too, by which the IDE places its list of
+-- completions; and on the Mac one that is opened is not to be seen
+command moreEditScript pObject, @rSE
+   revIDEEditScriptOfObject pObject
    put moreWindow("revNewScriptEditor", 1800) into rSE
    if rSE is empty then throw "no script editor opened:" && tourJoin(the openStacks)
-   -- (asked before it is moved too: a wrong one can come of either)
-   moreGlobalLoc rSE
+   tourUnlockScreen sStep
    tourOnScreen rSE
-   moreGlobalLoc rSE
-end moreScriptEditor
+end moreEditScript
 
 command moreEditorMenu pMenu, pFile
    local tSE, tButton, tError
@@ -1788,10 +1783,7 @@ on tour_more_se_variables
    end if
    put the long id of button "Stops" of card 1 of stack kMoreStops into tButton
    choose browse tool
-   revIDEEditScriptOfObject tButton
-   put moreWindow("revNewScriptEditor", 1800) into tSE
-   if tSE is empty then throw "no script editor opened"
-   tourOnScreen tSE
+   moreEditScript tButton, tSE
    moreBreakpoint tSE, 6
    put empty into sMoreVisual
    put the milliseconds + 15000 into tUntil

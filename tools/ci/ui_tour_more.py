@@ -368,10 +368,10 @@ class System:
         """The windows clear() had out of the way, and the size of things,
         as they were."""
 
-    def open(self, box):
-        """Whether a menu, or at box a dialog of the system's, is open;
-        None where the system does not say."""
-        return None
+    def visible(self):
+        """The windows that are to be seen, a menu's among them, as the
+        system numbers them; none where it is not asked."""
+        return set()
 
 
 class LinuxSystem(System):
@@ -504,7 +504,6 @@ class WindowsSystem(System):
         user32.GetWindowLongW.argtypes, user32.GetWindowLongW.restype = [w.HWND, ctypes.c_int], w.LONG
         user32.GetWindowTextW.argtypes = [w.HWND, w.LPWSTR, ctypes.c_int]
         user32.ShowWindowAsync.argtypes = [w.HWND, ctypes.c_int]
-        user32.FindWindowExW.argtypes, user32.FindWindowExW.restype = [w.HWND, w.HWND, w.LPCWSTR, w.LPCWSTR], w.HWND
         user32.IsWindowVisible.argtypes = [w.HWND]
         user32.GetForegroundWindow.argtypes, user32.GetForegroundWindow.restype = [], w.HWND
         user32.SetForegroundWindow.argtypes = [w.HWND]
@@ -742,33 +741,28 @@ class WindowsSystem(System):
                 return True
         return False
 
-    def dialog(self, box):
-        """The dialog of the system's (the window class #32770) that is
-        seen in the middle of box, or None."""
-        from ctypes import wintypes as w
-        window = self.user32.WindowFromPoint(w.POINT((box[0] + box[2]) // 2, (box[1] + box[3]) // 2))
-        window = self.user32.GetAncestor(window, 2)  # (GA_ROOT)
-        name = ctypes.create_unicode_buffer(64)
-        self.user32.GetClassNameW(window, name, 64)
-        return window if name.value == '#32770' else None
+    def visible(self):
+        found = set()
 
-    def open(self, box):
-        # (a menu's window class)
-        menu = self.user32.FindWindowExW(None, None, '#32768', None)
-        while menu:
-            if self.user32.IsWindowVisible(menu):
-                return True
-            menu = self.user32.FindWindowExW(None, menu, '#32768', None)
-        return self.dialog(box) is not None
+        def one(window, _):
+            if self.user32.IsWindowVisible(window):
+                found.add(window)
+            return True
+        self.user32.EnumWindows(self.each_window(one), 0)
+        return found
 
     def reach(self, attempt, box, screen):
         """What closes a window that Escape alone did not, the keyboard
-        being in another program's: a dialog of the system's is asked to
-        close, and a menu goes with a press where nothing is, above the
-        taskbar's end."""
+        being in another program's: a dialog of the system's (the window
+        class #32770) is asked to close, and a menu goes with a press
+        where nothing is, above the taskbar's end."""
         if attempt == 2:
-            window = self.dialog(box)
-            if window:
+            from ctypes import wintypes as w
+            window = self.user32.WindowFromPoint(w.POINT((box[0] + box[2]) // 2, (box[1] + box[3]) // 2))
+            window = self.user32.GetAncestor(window, 2)  # (GA_ROOT)
+            name = ctypes.create_unicode_buffer(64)
+            self.user32.GetClassNameW(window, name, 64)
+            if name.value == '#32770':
                 self.user32.PostMessageW(window, 0x10, 0, 0)  # (WM_CLOSE)
         elif attempt == 4:
             self.press(screen[0] - 12, screen[1] - round(72 * self.times))
@@ -903,6 +897,7 @@ class Hand:
         """(as each file begins)"""
         self.scale = 1.0
         self.first = self.now = self.box = None
+        self.there = set()
         self.within = False
         self.said = []
 
@@ -923,7 +918,7 @@ class Hand:
     def act_look(self, words):
         """look: the screen as it is now, which opened, onto, take and away
         compare it with later"""
-        self.first = self.system.look()
+        self.first, self.there = self.system.look(), self.system.visible()
         self.box = None
 
     def act_front(self, words):
@@ -1043,17 +1038,16 @@ class Hand:
         self.said.append('took %s %d,%d,%d,%d' % ((words,) + box))
 
     def act_away(self, words):
-        """away: closes what opened, with Escape, until most of what had
-        changed on the screen has changed again"""
+        """away: closes what opened, with Escape, until its windows are
+        gone or, where the system is not asked for them, most of what had
+        changed on the screen has changed again. (A small menu can be the
+        lesser part of that: the title and the frame of the window that was
+        active before it turn gray as it opens, and may stay so)"""
         if self.now is None or self.box is None:
             return
         opened, box = self.now, self.box
         tiles = changed_tiles(self.first, opened)
-        # a system that says whether a menu is open is asked. The menu can
-        # be the smaller part of what changed: the title and the frame of
-        # the window that was active before it are drawn in other colours,
-        # and need not change back
-        tells = self.system.open(box)
+        windows = self.system.visible() - self.there
         for attempt in range(5):
             self.system.reach(attempt, box, opened[:2])
             if attempt != 4:
@@ -1061,8 +1055,8 @@ class Hand:
             until = self.clock() + 0.8
             while self.clock() < until:
                 self.sleep(0.1)
-                if tells:
-                    if not self.system.open(box):
+                if windows:
+                    if not windows & self.system.visible():
                         return
                 elif len(tiles & changed_tiles(opened, self.system.look())) >= 0.6 * len(tiles):
                     if self.within and attempt == 0:
