@@ -240,8 +240,8 @@ Work left for later. 413 notes, by part of the repository:
 - [engine/src/canvas.lcb:2343](engine/src/canvas.lcb#L2343) `TODO - how to specify resize quality?`
 - [engine/src/canvas.lcb:2344](engine/src/canvas.lcb#L2344) `TODO - add resize operation? "resize <image> to <width>,<height>"`
 - [engine/src/canvas.lcb:2345](engine/src/canvas.lcb#L2345) `TODO - implement image operations`
-- [engine/src/clipboard.cpp:68](engine/src/clipboard.cpp#L68) `TODO: atomic operations`
-- [engine/src/clipboard.cpp:83](engine/src/clipboard.cpp#L83) `TODO: atomic operations`
+- [engine/src/clipboard.cpp:46](engine/src/clipboard.cpp#L46) `TODO: atomic operations`
+- [engine/src/clipboard.cpp:61](engine/src/clipboard.cpp#L61) `TODO: atomic operations`
 - [engine/src/customprinter.cpp:366](engine/src/customprinter.cpp#L366) `TODO - fix half pixels lost when insetting by odd integers`
 - [engine/src/customprinter.cpp:595](engine/src/customprinter.cpp#L595) `TODO: Make the rasterization scale depend in some way on current scaling,`
 - [engine/src/desktop-dc.cpp:146](engine/src/desktop-dc.cpp#L146) `COCOA-TODO: Is this still needed?`
@@ -254,7 +254,7 @@ Work left for later. 413 notes, by part of the repository:
 - [engine/src/dispatch.cpp:261](engine/src/dispatch.cpp#L261) `TODO[19681]: This can be removed when all engine messages are sent with`
 - [engine/src/dispatch.cpp:300](engine/src/dispatch.cpp#L300) `TODO[19681]: This can be removed when all engine messages are sent with`
 - [engine/src/dispatch.cpp:1701](engine/src/dispatch.cpp#L1701) `PLATFORM-TODO: This is needed at the moment to make sure that we don't`
-- [engine/src/dispatch.cpp:2045](engine/src/dispatch.cpp#L2045) `TODO: what about other 'special' chars added by unicode?`
+- [engine/src/dispatch.cpp:2049](engine/src/dispatch.cpp#L2049) `TODO: what about other 'special' chars added by unicode?`
 - [engine/src/dskmac.cpp:1177](engine/src/dskmac.cpp#L1177) `TODO assign relevant error code`
 - [engine/src/dskmac.cpp:1202](engine/src/dskmac.cpp#L1202) `void MCS_mac_closeresourcefile(ResFileRefNum p_ref) // TODO: remove?`
 - [engine/src/dskmac.cpp:1604](engine/src/dskmac.cpp#L1604) `TODO Add MCSystemFileHandle::SetStream(char *newptr) ?`
@@ -269,10 +269,10 @@ Work left for later. 413 notes, by part of the repository:
 - [engine/src/exec-extension.cpp:781](engine/src/exec-extension.cpp#L781) `TODO: Augment error`
 - [engine/src/exec-interface-stack.cpp:125](engine/src/exec-interface-stack.cpp#L125) `TODO`
 - [engine/src/exec-network.cpp:181](engine/src/exec-network.cpp#L181) `TODO - I.M. this is a bit odd, checking if we have permission to resolve a hostname AFTER we've`
-- [engine/src/exec-pasteboard.cpp:560](engine/src/exec-pasteboard.cpp#L560) `TODO: support multiple items`
-- [engine/src/exec-pasteboard.cpp:695](engine/src/exec-pasteboard.cpp#L695) `TODO: support multiple items`
-- [engine/src/exec-pasteboard.cpp:1422](engine/src/exec-pasteboard.cpp#L1422) `TODO: support multiple items`
-- [engine/src/exec-pasteboard.cpp:1464](engine/src/exec-pasteboard.cpp#L1464) `TODO: support multiple items`
+- [engine/src/exec-pasteboard.cpp:561](engine/src/exec-pasteboard.cpp#L561) `TODO: support multiple items`
+- [engine/src/exec-pasteboard.cpp:696](engine/src/exec-pasteboard.cpp#L696) `TODO: support multiple items`
+- [engine/src/exec-pasteboard.cpp:1407](engine/src/exec-pasteboard.cpp#L1407) `TODO: support multiple items`
+- [engine/src/exec-pasteboard.cpp:1449](engine/src/exec-pasteboard.cpp#L1449) `TODO: support multiple items`
 - [engine/src/externalv1.h:221](engine/src/externalv1.h#L221) `V6-TODO: Make sure these return the same as they did in previous versions - i.e. native char`
 - [engine/src/externalv1.h:360](engine/src/externalv1.h#L360) `V6-TODO: This method was never exposed / used so is now unimplemented.`
 - [engine/src/externalv1.h:363](engine/src/externalv1.h#L363) `V6-TODO: These methods are not valid for V6, the array interface needs rethinking at a later`
@@ -433,7 +433,7 @@ Work left for later. 413 notes, by part of the repository:
 - [engine/src/sysdefs.h:1403](engine/src/sysdefs.h#L1403) `TODO[C++11] constexpr`
 - [engine/src/sysspec.cpp:1854](engine/src/sysspec.cpp#L1854) `TODO Change to MCDataRef or change Shell to MCStringRef`
 - [engine/src/variable.h:231](engine/src/variable.h#L231) `TODO: Make 'freed' a state of the variable.`
-- [engine/src/w32-clipboard.cpp:1233](engine/src/w32-clipboard.cpp#L1233) `TODO: implement`
+- [engine/src/w32-clipboard.cpp:1237](engine/src/w32-clipboard.cpp#L1237) `TODO: implement`
 - [engine/src/w32-ds-player.cpp:1543](engine/src/w32-ds-player.cpp#L1543) `TODO - implement offscreen property`
 - [engine/src/w32-ds-player.cpp:1555](engine/src/w32-ds-player.cpp#L1555) `TODO - implement mirror property`
 - [engine/src/w32-ds-player.cpp:1799](engine/src/w32-ds-player.cpp#L1799) `TODO - implement track switching support`

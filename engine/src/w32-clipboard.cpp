@@ -748,6 +748,10 @@ bool MCWin32RawClipboard::PullUpdates()
 	if (m_item)
 		m_item->Release();
 	m_item = NULL;
+	m_external_data = false;
+
+	// What has been changed here since is gone with them
+	m_dirty = false;
 
 	// Fetch the current clipboard IDataObject
 	IDataObject* t_contents;

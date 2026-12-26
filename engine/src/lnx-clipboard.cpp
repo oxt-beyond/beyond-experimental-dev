@@ -451,7 +451,7 @@ bool MCLinuxRawClipboard::IsOwned() const
     // program copy something, with shell(), still found what it had copied
     // itself. The X server knows. (What is dragged belongs to the window that
     // it comes from.)
-    if (m_selection == GDK_SELECTION_CLIPBOARD || m_selection == GDK_SELECTION_PRIMARY)
+    if (HasGDK() && (m_selection == GDK_SELECTION_CLIPBOARD || m_selection == GDK_SELECTION_PRIMARY))
     {
         GdkDisplay *t_display = GetDisplay();
         return x11::XGetSelectionOwner(x11::gdk_x11_display_get_xdisplay(t_display),
@@ -473,25 +473,26 @@ static bool SelectionClearFilter(GdkEvent *p_event, void *p_selection)
 
 bool MCLinuxRawClipboard::PushUpdates()
 {
-#ifndef _SERVER
-    // Fail if GDK isn't available
-    if (!HasGDK())
-        return false;
-    
     // Do nothing if there are no changes to push
     if (!m_dirty)
         return true;
     
-    // Take ownership of the selection
-    if (!gdk_selection_owner_set_for_display(GetDisplay(), GetClipboardWindow(), m_selection, GDK_CURRENT_TIME, TRUE))
-        return false;
-    
-    // Another program may have had it since we did. If the event that says so
-    // is still to be handled, it is about the past now
-    MCScreenDC *dc = (MCScreenDC*)MCscreen;
-    GdkEvent *t_event = NULL;
-    while (dc->TakeFilteredEvent(SelectionClearFilter, t_event, &m_selection))
-        gdk_event_free(t_event);
+#ifndef _SERVER
+    // Without GDK there is nobody to share the clipboard with
+    if (HasGDK())
+    {
+        // Take ownership of the selection
+        if (!gdk_selection_owner_set_for_display(GetDisplay(), GetClipboardWindow(), m_selection, GDK_CURRENT_TIME, TRUE))
+            return false;
+        
+        // Another program may have had it since we did. If the event that says so
+        // is still to be handled, it is about the past now
+        MCScreenDC *dc = (MCScreenDC*)MCscreen;
+        GdkEvent *t_event = NULL;
+        while (dc->TakeFilteredEvent(SelectionClearFilter, t_event, &m_selection))
+            gdk_event_free(t_event);
+    }
+#endif
     
     // Copy the item so that we still have the data even if the clipboard is
     // cleared after the push
@@ -504,19 +505,14 @@ bool MCLinuxRawClipboard::PushUpdates()
     // We now own the selection
     m_owned = true;
     m_dirty = false;
-#endif
     return true;
 }
 
 bool MCLinuxRawClipboard::PullUpdates()
 {
-#ifndef _SERVER
-    // Fail if GDK isn't available
-    if (!HasGDK())
-        return false;
-    
-    // If we're still the owner of the clipboard, do nothing
-    if (IsOwned())
+    // If we're still the owner of the clipboard, or nobody else can change it,
+    // do nothing
+    if (IsOwned() || !HasGDK())
         return true;
     
     // Release the current clipboard contents
@@ -527,14 +523,14 @@ bool MCLinuxRawClipboard::PullUpdates()
     m_item = m_selected_item = NULL;
     m_owned = false;
     
+    // What has been changed here since is gone with them
+    m_dirty = false;
+    
     // Create a new item for the new contents
     m_external_data = true;
     m_slow_owner = false;
     m_item = new (nothrow) MCLinuxRawClipboardItem(this, m_selection, m_drag_context);
     return (m_item != NULL);
-#else
-    return true;
-#endif
 }
 
 #ifndef _SERVER
@@ -809,6 +805,7 @@ MCLinuxRawClipboardItem::MCLinuxRawClipboardItem(MCLinuxRawClipboard* p_clipboar
   MCRawClipboardItem(),
   m_clipboard(p_clipboard),
   m_data_is_external(false),
+  m_reps_are_listed(true),
   m_reps()
 {
     ;
@@ -818,10 +815,14 @@ MCLinuxRawClipboardItem::MCLinuxRawClipboardItem(MCLinuxRawClipboard* p_clipboar
   MCRawClipboardItem(),
   m_clipboard(p_clipboard),
   m_data_is_external(true),
+  m_reps_are_listed(false),
   m_reps()
 {
-    // List the representations now. Their data is fetched when it is wanted.
-    FetchExternalRepresentations(p_drag_context);
+    // List the representations now if that needs no answer from another program.
+    // Otherwise, and for their data, it is asked when they are wanted: what is
+    // about to be replaced does not matter.
+    if (p_drag_context != NULL)
+        FetchExternalRepresentations(p_drag_context);
 }
 
 MCLinuxRawClipboardItem::~MCLinuxRawClipboardItem()
@@ -834,7 +835,7 @@ MCLinuxRawClipboardItem::~MCLinuxRawClipboardItem()
 
 uindex_t MCLinuxRawClipboardItem::GetRepresentationCount() const
 {
-    // All representations are listed up-front
+    FetchExternalRepresentations(NULL);
     return m_reps.Size();
 }
 
@@ -844,7 +845,6 @@ const MCLinuxRawClipboardItemRep* MCLinuxRawClipboardItem::FetchRepresentationAt
     if (p_index >= GetRepresentationCount())
         return NULL;
     
-    // All representations are listed up-front
     return m_reps[p_index];
 }
 
@@ -1263,17 +1263,10 @@ void MCLinuxRawClipboard::KeepContents()
 void MCLinuxRawClipboardItem::FetchExternalRepresentations(GdkDragContext* p_drag_context) const
 {
 #ifndef _SERVER
-    // Fail if GDK isn't available
-    if (!MCLinuxRawClipboard::HasGDK())
+    // Do nothing if this has already been done, or the data is our own
+    if (m_reps_are_listed)
         return;
-    
-    // This method is only necessary for externally-supplied data
-    if (!m_data_is_external)
-        return;
-    
-    // Do nothing if this has already been done
-    if (m_reps.Size() > 0)
-        return;
+    m_reps_are_listed = true;
     
     // If we have a drag context, get the target list from it
     if (p_drag_context != NULL)

@@ -119,7 +119,8 @@ const MCMacRawClipboardItem* MCMacRawClipboard::GetItemAtIndex(uindex_t p_index)
     if (t_item == nil)
         return NULL;
     
-    return new MCMacRawClipboardItem(t_item);
+    // (The item changes its clipboard only when it is changed itself)
+    return new MCMacRawClipboardItem(const_cast<MCMacRawClipboard*> (this), t_item);
 }
 
 MCMacRawClipboardItem* MCMacRawClipboard::GetItemAtIndex(uindex_t p_index)
@@ -152,7 +153,7 @@ bool MCMacRawClipboard::IsExternalData() const
 
 MCMacRawClipboardItem* MCMacRawClipboard::CreateNewItem()
 {
-    return new MCMacRawClipboardItem;
+    return new MCMacRawClipboardItem(this);
 }
 
 bool MCMacRawClipboard::AddItem(MCRawClipboardItem* p_item)
@@ -186,10 +187,22 @@ bool MCMacRawClipboard::PushUpdates()
     // Take ownership of the clipboard
     m_last_changecount = [m_pasteboard clearContents];
     
-    // Push all of the clipboard items onto the clipboard
+    // Push all of the clipboard items onto the clipboard, as copies: it takes an
+    // item only once, and these can be changed and pushed again
     BOOL t_success = YES;
     if (m_items != nil)
-        t_success = [m_pasteboard writeObjects:m_items];
+    {
+        NSMutableArray* t_copies = [NSMutableArray arrayWithCapacity:[m_items count]];
+        for (NSPasteboardItem* t_item in m_items)
+        {
+            NSPasteboardItem* t_copy = [[NSPasteboardItem alloc] init];
+            for (NSString* t_type in [t_item types])
+                [t_copy setData:[t_item dataForType:t_type] forType:t_type];
+            [t_copies addObject:t_copy];
+            [t_copy release];
+        }
+        t_success = [m_pasteboard writeObjects:t_copies];
+    }
     
     // Update the change count
     m_last_changecount = [m_pasteboard changeCount];
@@ -211,6 +224,9 @@ bool MCMacRawClipboard::PullUpdates()
     [m_items release];
     m_items = [[m_pasteboard pasteboardItems] mutableCopy];
     m_external_data = true;
+    
+    // What has been changed here since is gone with what was here before
+    m_dirty = false;
     return (m_items != NULL);
 }
 
@@ -301,6 +317,11 @@ MCDataRef MCMacRawClipboard::DecodeTransferredHTML(MCDataRef p_html) const
 	return MCValueRetain(p_html);
 }
 
+void MCMacRawClipboard::SetDirty()
+{
+    m_dirty = true;
+}
+
 MCStringRef MCMacRawClipboard::CopyAsUTI(MCStringRef p_key)
 {
     // If the key is already in UTI form, just pass it out
@@ -338,8 +359,9 @@ MCStringRef MCMacRawClipboard::CopyAsUTI(MCStringRef p_key)
 }
 
 
-MCMacRawClipboardItem::MCMacRawClipboardItem() :
+MCMacRawClipboardItem::MCMacRawClipboardItem(MCMacRawClipboard* p_clipboard) :
   MCRawClipboardItem(),
+  m_clipboard(p_clipboard),
   m_item([[NSPasteboardItem alloc] init]),
   m_rep_cache()
 {
@@ -347,8 +369,9 @@ MCMacRawClipboardItem::MCMacRawClipboardItem() :
 }
 
 
-MCMacRawClipboardItem::MCMacRawClipboardItem(id p_item) :
+MCMacRawClipboardItem::MCMacRawClipboardItem(MCMacRawClipboard* p_clipboard, id p_item) :
   MCRawClipboardItem(),
+  m_clipboard(p_clipboard),
   m_item(p_item),
   m_rep_cache()
 {
@@ -415,6 +438,9 @@ const MCMacRawClipboardItemRep* MCMacRawClipboardItem::FetchRepresentationAtInde
 
 bool MCMacRawClipboardItem::AddRepresentation(MCStringRef p_type, MCDataRef p_bytes)
 {
+    // Mark the clipboard as dirty
+    m_clipboard->SetDirty();
+    
     // Look for an existing representation with this type
     MCMacRawClipboardItemRep* t_rep = NULL;
     for (uindex_t i = 0; i < GetRepresentationCount(); i++)

@@ -1720,7 +1720,7 @@ void MCDispatch::wmdrag(Window w)
 		
         // Ensure all of the data placed onto the drag board has been passed to
         // the OS' drag board.
-        MCdragboard->PushUpdates(true);
+        MCdragboard->PushUpdates();
         
         // OXT-Beyond: this drag is over nothing yet. What another program
         // dropped something on last was still here, and dodrop() took it for
@@ -1737,7 +1737,7 @@ void MCDispatch::wmdrag(Window w)
         // Clear the drag board as its contents are no longer required. A manual
         // push is required as the drag board doesn't update automatically.
         MCdragboard->Clear();
-        MCdragboard->PushUpdates(true);
+        MCdragboard->PushUpdates();
 
 		MCdragsource = nil;
 		MCdragdest = nil;
@@ -1889,7 +1889,11 @@ void MCDispatch::wmdragleave(Window w)
 	}
     
     // We are no longer the drop target and no longer care about the drag data.
-    MCdragboard->PushUpdates();
+    //
+    // OXT-Beyond: what is dragged stays with the program that drags it. When it
+    // was another one, it lost its data here, and dropped nothing after that.
+    if (isdragsource())
+        MCdragboard->PushUpdates();
     MCdragboard->ReleaseData();
 	m_drag_target = false;
 }
@@ -2510,9 +2514,10 @@ bool MCDispatch::dopaste(MCObject*& r_objptr, bool p_explicit)
 		MCObject *t_objects;
 		t_objects = NULL;
 
-        // Attempt to lock the clipboard so we have a consistent view while we
-        // check for various pasteable data formats.
-		if (!MCclipboard->Lock())
+        // Lock the clipboard so we have a consistent view while we check for
+        // various pasteable data formats.
+		MCClipboard::AutoLock t_lock(MCclipboard);
+		if (!t_lock.IsCurrent())
 			return false;
         
         // Does the clipboard contain LiveCode objects?
@@ -2539,7 +2544,7 @@ bool MCDispatch::dopaste(MCObject*& r_objptr, bool p_explicit)
 		}
         
         // Let the clipboard update automatically again.
-        MCclipboard->Unlock();
+        t_lock.Unlock();
 
 		if (t_objects != NULL)
 		{

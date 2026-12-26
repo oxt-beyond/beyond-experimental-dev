@@ -533,7 +533,8 @@ public:
 	bool pickleselection(MCDataRef& r_string);
 
 	void cuttext();
-	void copytext();
+	// False if the system's clipboard did not take what is selected
+	bool copytext();
 	void cuttextindex(uint4 parid, findex_t si, findex_t ei);
 	void copytextindex(uint4 parid, findex_t si, findex_t ei);
 	void pastetext(MCParagraph *newtext, Boolean dodel);

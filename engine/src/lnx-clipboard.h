@@ -82,6 +82,9 @@ private:
     // Indicates whether the cached reps are from an external source
     bool m_data_is_external;
     
+    // Whether that source has been asked which there are
+    mutable bool m_reps_are_listed;
+    
     // Array caching the representations of this item
     mutable MCAutoArray<MCLinuxRawClipboardItemRep*> m_reps;
     

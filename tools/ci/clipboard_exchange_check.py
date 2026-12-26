@@ -448,6 +448,14 @@ def copied_after(t):
     same(t.gets('UTF8_STRING')[1], b'two')
 
 
+@check('and a form that a script adds to what it has copied')
+def adds_a_form(t):
+    t.do('set the clipboardData["text"] to "words"')
+    t.do('lock the clipboard\nset the rawClipboardData["application/x-own"] to "own"\nunlock the clipboard')
+    same(t.gets('application/x-own')[1], b'own')
+    same(t.gets('UTF8_STRING')[1], b'words')
+
+
 @check('a picture that is copied replaces the one before')
 def copied_picture(t):
     # (as a PNG each, and one with another program's name for it)

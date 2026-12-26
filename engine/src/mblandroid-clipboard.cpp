@@ -75,14 +75,16 @@ bool MCAndroidRawClipboard::AddItem(MCRawClipboardItem* p_item)
     return false;
 }
 
+// No clipboard of the system's is behind this one, so there is nothing to push
+// or to fetch, and no failure either: scripts find a clipboard that is empty
 bool MCAndroidRawClipboard::PushUpdates()
 {
-    return false;
+    return true;
 }
 
 bool MCAndroidRawClipboard::PullUpdates()
 {
-    return false;
+    return true;
 }
 
 bool MCAndroidRawClipboard::FlushData()
