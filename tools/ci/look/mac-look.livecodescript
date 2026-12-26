@@ -100,10 +100,18 @@ command printCards pFirst, pLast
    end repeat
 end printCards
 
+command saveSettingsAs pName
+   local tResult
+   put the result into tResult
+   put the printerSettings into URL ("binfile:" & sOut & "/" & pName & ".settings")
+   get empty
+   return tResult
+end saveSettingsAs
+
 private command runJob pName, pSets, pPrints
    local tResults, tSet
-   set the printTitle to "The title of" && pName && numToCodepoint(322)
    do pSets
+   set the printTitle to "The title of" && pName && numToCodepoint(322)
    put whatIsSet() into tSet
    open printing
    put the result into tResults

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What the released engine prints on a hosted Mac (temporary).
+"""What the released engine prints on a hosted Mac, the second look (temporary).
 
   python3 tools/ci/look/mac_look.py ENGINE OUT
 """
@@ -7,7 +7,9 @@ import base64
 import glob
 import json
 import os
+import plistlib
 import re
+import struct
 import subprocess
 import sys
 import time
@@ -248,134 +250,168 @@ def pdfs(out, how='brief'):
     return found
 
 
+def settings(path):
+    """What the printerSettings of a script say, name by name."""
+    with open(path, 'rb') as f:
+        data = f.read()
+    at, said = 12, {}
+    while at + 8 <= len(data):
+        key, size = data[at:at + 4].decode('latin-1'), struct.unpack('>I', data[at + 4:at + 8])[0]
+        said[key] = data[at + 8:at + 8 + size]
+        at += 8 + (size + 3) // 4 * 4
+    log('SETTINGS %s: %d bytes: %s' % (os.path.basename(path), len(data), ', '.join('%s %d' % (k, len(v)) for k, v in said.items())))
+    log('  NMEA %r NMEU %r' % (said.get('NMEA'), said.get('NMEU')))
+
+    def flat(name, value):
+        if isinstance(value, dict):
+            for key, part in value.items():
+                flat(key if key.startswith('com.apple') else name + '/' + key, part)
+        elif isinstance(value, list):
+            for number, part in enumerate(value):
+                flat(name + '/%d' % number, part)
+        elif not re.search('creator|client|modDate|stateFlag', name):
+            found.append('%s=%s' % (name.replace('com.apple.print.', '').replace('ticket.itemArray/0/', ''), str(value)[:60]))
+    for part in ('OSXS', 'OSXP'):
+        found = []
+        try:
+            flat('', plistlib.loads(said[part]))
+        except (KeyError, ValueError) as e:
+            found.append(repr(e))
+        log('  %s: %s' % (part, '; '.join(found)))
+
+
+def click(x, y):
+    osascript('ObjC.import("CoreGraphics");'
+              'var p = $.CGPointMake(%f, %f);'
+              '["5", "1", "2"].forEach(function(t) {'
+              ' var e = $.CGEventCreateMouseEvent(null, Number(t), p, 0); $.CGEventPost(0, e); delay(0.12); });' % (x, y),
+              language='JavaScript')
+
+
+def typed(text):
+    osascript('on run argv\ntell application "System Events" to keystroke (item 1 of argv)\nend run', text)
+
+
+def window_of(proc):
+    """The place of the dialog on the screen: left, top, width, height."""
+    said = osascript('on run argv\ntell application "System Events"\nset p to first application process whose unix id is '
+                     '(item 1 of argv as integer)\nset w to first window of p whose subrole is "AXDialog"\n'
+                     'set {x, y} to position of w\nset {a, b} to size of w\nreturn (x as text) & " " & y & " " & a & " " & b & " " & '
+                     '(name of w)\nend tell\nend run', proc.pid)
+    log('  the dialog: ' + said)
+    return [float(x) for x in re.findall(r'-?\d+', said)[:4]]
+
+
+TAB = 48
+
+
+def front(proc):
+    osascript('on run argv\ntell application "System Events" to set frontmost of (first application process '
+              'whose unix id is (item 1 of argv as integer)) to true\nend run', proc.pid)
+    time.sleep(0.5)
+
+
+def do(*steps, deep=False):
+    """An answer to a dialog: each step a key's number, a text to type, or a place to click in it."""
+    def answer(proc, name):
+        front(proc)
+        screen(name)
+        try:
+            left, top, _, _ = window_of(proc)
+        except ValueError:
+            left = top = 0
+        if deep:
+            log(osascript(AX, proc.pid, seconds=60))
+        for step in steps:
+            if isinstance(step, tuple):
+                click(left + step[0], top + step[1])
+            elif isinstance(step, str):
+                typed(step)
+            else:
+                if step in (RETURN, ESCAPE) and len(steps) > 1:
+                    time.sleep(0.4)
+                    screen(name + '-filled')
+                key(step)
+            time.sleep(0.3)
+    return answer
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
-    title('the machine')
-    sh('sw_vers; uname -m; id; lpstat -p -d; lpstat -v; ls -l /usr/bin/ipp* /usr/sbin/cups* /usr/bin/lp* | head -40; ls -l "%s"' % PPD)
-    sh('defaults read org.cups.PrintingPrefs; ls /etc/cups; cat /etc/cups/cupsd.conf | grep -v "^#" | head -60')
     sh(['clang++', '-std=c++17', '-fobjc-arc', '-Wall', '-Wno-deprecated-declarations', os.path.join(HERE, 'pages.mm'), '-o', PAGES,
         '-framework', 'Cocoa', '-framework', 'Quartz'], 120)
-
-    # Without any printer
-    run('none', ['SAY|at the start|nothing', 'SAY|the printers|get the availablePrinters',
-                 'SAY|an unknown one|set the printerName to "No such printer"', 'SAY|the settings|saveSettings',
-                 'SAY|the settings set|setSettings'])
-    for name, sets in (('none, letter', ''), ('none, A4', 'set the printPaperSize to 595,842'),
-                       ('none, own size', 'set the printPaperSize to 300,400')):
-        pdfs(run(name, [file_job(name, sets)], 40))
-    run('none, to a printer', ['JOB|to a printer|reset printing|printCards 1, 1'], 40)
-
+    probe = os.path.join(OUT, 'pm_probe')
+    sh(['clang++', '-std=c++17', '-fobjc-arc', '-Wall', '-Wno-deprecated-declarations', os.path.join(HERE, 'pm_probe.mm'), '-o', probe,
+        '-framework', 'Cocoa', '-framework', 'Quartz'], 120)
+    title('without a printer')
+    folder = os.path.join(OUT, 'probe')
+    os.makedirs(folder)
+    sh([probe, 'jobs', 'none', folder], 60)
     title('printers')
     sh(['sudo', 'lpadmin', '-p', 'OXT_One', '-D', ONE, '-E', '-v', 'socket://127.0.0.1:9', '-P', PPD])
     sh(['sudo', 'lpadmin', '-p', 'OXT_Two', '-D', TWO, '-E', '-v', 'socket://127.0.0.1:9', '-P', PPD])
-    sh('sudo lpadmin -d OXT_One; sudo cupsdisable OXT_One OXT_Two; lpstat -p -d -v; lpoptions -p OXT_One -l | head -30')
-    names = ['SAY|at the start|nothing', 'SAY|the printers|get the availablePrinters']
-    for name in (TWO, ONE, ONE.upper(), 'OXT_Two', 'No such printer', TWO, '', 'Generic Printer'):
-        names.append('SAY|"%s"|set the printerName to "%s"' % (name, name))
-    names += ['SAY|two again|set the printerName to "%s"' % TWO, 'SAY|its settings|saveSettings',
-              'SAY|reset|reset printing', 'SAY|the settings set|setSettings',
-              'SAY|one, A4 landscape, 3 copies|set the printerName to "%s"; set the printPaperSize to 595,842; '
-              'set the printPaperOrientation to "landscape"; set the printCopies to 3; set the printCollate to false; '
-              'set the printDuplex to "long edge"; set the printColors to false' % ONE,
-              'SAY|its settings|saveSettings', 'SAY|reset|reset printing', 'SAY|the settings set|setSettings',
-              'SAY|broken settings|set the printerSettings to "broken"']
-    run('names', names)
+    sh('sudo lpadmin -d OXT_One; sudo cupsdisable OXT_One OXT_Two; lpstat -p -d -v')
+    title('the calls')
+    folder = os.path.join(OUT, 'probe2')
+    os.makedirs(folder)
+    sh([probe, 'jobs', ONE, folder], 90)
+    # A job that was cancelled as the engine does it, in a queue that prints
+    sh('sudo cupsenable OXT_One; lpstat -p')
 
-    a4 = 'set the printPaperSize to 595,842; '
+    title('the dialog by itself')
+    for first, last, keys in ((2, 3, (RETURN,)), (0, 0, (TAB, '2', TAB, '4', RETURN)), (0, 0, ((38.8, 264.4), RETURN))):
+        said = open(os.path.join(OUT, 'panel.txt'), 'wb')
+        proc = subprocess.Popen([probe, 'panel', ONE, str(first), str(last)], stdout=said, stderr=subprocess.STDOUT)
+        time.sleep(4)
+        do(*keys)(proc, 'panel-%d-%d-%d' % (first, last, len(keys)))
+        try:
+            proc.wait(15)
+        except subprocess.TimeoutExpired:
+            screen('panel-late-%d-%d-%d' % (first, last, len(keys)))
+            proc.kill()
+        said.close()
+        with open(os.path.join(OUT, 'panel.txt'), 'rb') as f:
+            log(f.read().decode('utf-8', 'replace'))
+
+    title('dialogs of the engine')
     everything = 'printCards 1, 4'
-    out = run('jobs', [
-        file_job('one card'), file_job('four pages', '', everything), file_job('A4', a4),
-        file_job('A4 landscape', a4 + 'set the printPaperOrientation to "landscape"'),
-        file_job('landscape turned', 'set the printPaperOrientation to "reverse landscape"'),
-        file_job('portrait turned', 'set the printPaperOrientation to "reverse portrait"'),
-        file_job('two copies', 'set the printCopies to 2', everything),
-        file_job('some pages', 'set the printRanges to "2-3"', everything),
-        file_job('margins', 'set the printMargins to 100, 20, 30, 40'),
-        file_job('half as large', 'set the printScale to 0.5'),
-        file_job('half as large on paper', 'set the printPaperScale to 0.5'),
-        file_job('own size', 'set the printPaperSize to 300,400'),
-        file_job('without colours', 'set the printColors to false'),
-        file_job('into a place', '', 'print card 1 of stack "Pages" into 100, 120, 320, 340'),
-        file_job('nothing', '', ''),
-        file_job('cancelled', '', 'print card 1 of stack "Pages"; cancel printing'),
-        file_job('no such folder', 'set the printerOutput to "file:" & $OXT_LOOK_OUT & "/none/x.pdf"')], 90)
-    pdfs(out)
-    sh([PAGES, 'words', os.path.join(out, 'one card.pdf')])
-    for name in ('one card', 'A4 landscape', 'without colours', 'half as large on paper'):
-        sh([PAGES, 'sheet', os.path.join(OUT, name + '.jpg'), '1', '900', '1', '0', '1', os.path.join(out, name + '.pdf')])
-        picture(os.path.join(OUT, name + '.jpg'))
-    picture(os.path.join(out, 'one card.pdf'))
-
-    run('printer', [
-        device_job('plain'), device_job('four pages', '', everything),
-        device_job('A4 landscape', a4 + 'set the printPaperOrientation to "landscape"'),
-        device_job('landscape turned', 'set the printPaperOrientation to "reverse landscape"'),
-        device_job('two copies', 'set the printCopies to 2', everything),
-        device_job('copies apart', 'set the printCopies to 2; set the printCollate to false', everything),
-        device_job('long edge', 'set the printDuplex to "long edge"', everything),
-        device_job('short edge', 'set the printDuplex to "short edge"', everything),
-        device_job('some pages', 'set the printRanges to "2-3"', everything),
-        device_job('own size', 'set the printPaperSize to 300,400'),
-        device_job('without colours', 'set the printColors to false'),
-        device_job('nothing', '', ''),
-        device_job('cancelled', '', 'print card 1 of stack "Pages"; cancel printing'),
-        'JOB|the other printer|reset printing; set the printerName to "%s"|printCards 1, 1' % TWO], 90)
-    sh('lpstat -o; lpstat -p')
-    spool()
-
-    title('a printer of the network')
-    server = subprocess.Popen('exec ippeveprinter -v -k -d "%s" -f application/pdf -2 -p 8631 -r off "%s" > "%s" 2>&1' %
-                              (OUT, THREE, os.path.join(OUT, 'ipp.txt')), shell=True)
-    time.sleep(2)
-    log('the server: %s' % server.poll())
-    sh(['sudo', 'lpadmin', '-p', 'OXT_Three', '-D', THREE, '-E', '-v', 'ipp://localhost:8631/ipp/print', '-m', 'everywhere'])
-    sh('lpstat -p; lpoptions -p OXT_Three -l | head -40')
-    out = run('network', ['JOB|to the network|reset printing; set the printerName to "%s"; set the printCopies to 2; '
-                          'set the printDuplex to "long edge"; set the printPaperSize to 595,842|%s' % (THREE, everything)], 60)
-    time.sleep(8)
-    sh('lpstat -o; lpstat -p OXT_Three; ls -l "%s"; tail -80 "%s"' % (OUT, os.path.join(OUT, 'ipp.txt')))
-    spool()
-
-    def look_and(code, deep=False):
-        def answer(proc, name):
-            osascript('on run argv\ntell application "System Events" to set frontmost of (first application process '
-                      'whose unix id is (item 1 of argv as integer)) to true\nend run', proc.pid)
-            time.sleep(0.5)
-            screen(name)
-            if deep:
-                log(osascript(AX, proc.pid, seconds=90))
-            key(code)
-        return answer
     set_first = ('reset printing; set the printerName to "%s"; set the printPaperSize to 595,842; '
                  'set the printPaperOrientation to "landscape"; set the printCopies to 3; set the printRanges to "2-3"; '
                  'set the printDuplex to "long edge"; set the printColors to false; ' % ONE)
-    run('dialogs', ['DIALOG|print dialog|answer printer', 'DIALOG|print dialog, set before|' + set_first + 'answer printer',
-                    'DIALOG|cancelled|' + set_first + 'answer printer',
-                    'DIALOG|page setup|' + set_first + 'answer page setup',
-                    'DIALOG|page setup cancelled|' + set_first + 'answer page setup'], 300,
-        [look_and(RETURN, True), look_and(RETURN, True), look_and(ESCAPE), look_and(RETURN, True), look_and(ESCAPE)])
+
+    def then(name):
+        out = 'set the printerOutput to "file:" & $OXT_LOOK_OUT & "/%s.pdf"' % name
+        return 'JOB|%s|%s|%s' % (name, out, everything)
+    out = run('dialogs', [
+        'DIALOG|print dialog|answer printer; saveSettingsAs "plain"', then('after the print dialog'),
+        'DIALOG|print dialog, set before|' + set_first + 'answer printer; saveSettingsAs "set before"', then('after set before'),
+        'DIALOG|cancelled|' + set_first + 'answer printer; saveSettingsAs "cancelled"', then('after cancelled'),
+        'DIALOG|pages 2 to 4|reset printing; answer printer; saveSettingsAs "pages 2 to 4"', then('after pages 2 to 4'),
+        'JOB|after pages 2 to 4, to the printer|set the printerOutput to "device"|' + everything,
+        'DIALOG|two copies|reset printing; answer printer; saveSettingsAs "two copies"', then('after two copies'),
+        'DIALOG|no colours|reset printing; answer printer; saveSettingsAs "no colours"', then('after no colours'),
+        'JOB|after no colours, to the printer|set the printerOutput to "device"|' + everything,
+        'DIALOG|page setup|' + set_first + 'answer page setup; saveSettingsAs "page setup"', then('after page setup'),
+        'DIALOG|page setup cancelled|' + set_first + 'answer page setup; saveSettingsAs "page setup cancelled"',
+        'DIALOG|page setup, half as large|reset printing; answer page setup; saveSettingsAs "half as large"',
+        then('after half as large')], 300,
+        [do(RETURN), do(RETURN), do(ESCAPE), do(TAB, '2', TAB, '4', RETURN), do('2', RETURN), do((471.7, 301), RETURN),
+         do(RETURN, deep=True), do(ESCAPE), do(TAB, '50', RETURN)])
+    for path in sorted(glob.glob(os.path.join(out, '*.settings'))):
+        settings(path)
+    pdfs(out)
     spool()
 
     title('the cards of the drawing diff')
-    for job in ('printed', 'printed-ideal'):
-        part = os.path.join(OUT, 'cards', job)
-        code = drawing_diff.run_engine(ENGINE, part, 200, {'OXT_DRAWING_PRINTER': ONE, 'OXT_DRAWING_PRINTED': job})
-        with open(os.path.join(part, 'log.txt'), encoding='utf-8', errors='replace') as f:
-            lines = f.read().splitlines()
-        log('%s: exit status %s, %d lines, the last: %s' % (job, code, len(lines), lines[-1:]))
-        path = os.path.join(part, job + '.pdf')
-        if os.path.isfile(path):
-            log('%d bytes' % os.path.getsize(path))
-            for number, first in enumerate(range(0, 120, 30)):
-                jpg = os.path.join(OUT, '%s-%d.jpg' % (job, number + 1))
-                sh([PAGES, 'sheet', jpg, '6', '400', '0.45', str(first), '30', path])
-                if job == 'printed':
-                    picture(jpg)
-            log('; '.join(' '.join(x.split()[1:3]) for x in lines if x.startswith('PAGE ')))
-
+    part = os.path.join(OUT, 'cards', 'printed')
+    drawing_diff.run_engine(ENGINE, part, 200, {'OXT_DRAWING_PRINTER': ONE, 'OXT_DRAWING_PRINTED': 'printed'})
+    path = os.path.join(part, 'printed.pdf')
+    for number, first in enumerate(range(120, 191, 30)):
+        jpg = os.path.join(OUT, 'printed-%d.jpg' % (number + 5))
+        sh([PAGES, 'sheet', jpg, '6', '400', '0.45', str(first), '30', path])
+        picture(jpg)
     title('the end')
-    server.kill()
-    sh('cancel -a -x; sudo lpadmin -x OXT_One; sudo lpadmin -x OXT_Two; sudo lpadmin -x OXT_Three; lpstat -p')
+    sh('cancel -a -x; sudo lpadmin -x OXT_One; sudo lpadmin -x OXT_Two; lpstat -p')
     return 0
 
 

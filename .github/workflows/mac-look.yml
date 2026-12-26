@@ -1,8 +1,8 @@
 name: Mac look (temporary)
 
-# The check of old externals on a Mac, and what the released engine prints there,
-# tried on a hosted Mac before a check and changes are in a pull request. This file
-# and tools/ci/look go again before that.
+# What the released engine prints on a hosted Mac, and what the system does with its
+# calls, tried before a check and changes are in a pull request. This file and
+# tools/ci/look go again before that. (The second look.)
 on:
   push:
     branches: [claude/project-thread-wbsso2]
@@ -39,11 +39,6 @@ jobs:
           tar -xf "$RUNNER_TEMP/released.tar.xz" -C "$RUNNER_TEMP/released"
           ls "$RUNNER_TEMP/released/Release" | head -60
 
-      - name: Old externals
-        timeout-minutes: 10
-        run: python3 tools/ci/old_externals_check.py --bin "$RUNNER_TEMP/released/Release" --out "$RUNNER_TEMP/old-externals"
-
       - name: Printing
-        if: ${{ !cancelled() }}
         timeout-minutes: 25
         run: python3 tools/ci/look/mac_look.py "$RUNNER_TEMP/released/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community" "$RUNNER_TEMP/look"
