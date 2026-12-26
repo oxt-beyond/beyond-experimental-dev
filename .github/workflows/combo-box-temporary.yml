@@ -24,20 +24,18 @@ jobs:
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-          sparse-checkout: tools/ci/combo-temporary.m
+          sparse-checkout: tools/ci/combo-temporary.mm
           sparse-checkout-cone-mode: false
       - name: Draw
         run: |
-          clang -fobjc-arc -mmacosx-version-min=11.0 -framework AppKit -o native tools/ci/combo-temporary.m
+          clang++ -std=c++17 -fno-objc-arc -mmacosx-version-min=11.0 -framework AppKit -framework Carbon -o native tools/ci/combo-temporary.mm
           # as the engine says it was built, with the SDK of macOS 11
           vtool -set-build-version macos 11.0 11.0 -replace -output engine-like native
           codesign -f -s - engine-like
-          ./engine-like > out.txt
-          echo "::notice title=text::$(grep ^TEXT out.txt)"
+          ./engine-like > out.txt 2> pictures.txt || { tail -5 pictures.txt; exit 1; }
+          grep ^TEXT out.txt | fold -w 4000 | awk '{ print "::notice title=text#" NR "::" $0 }'
       # (an annotation holds 4096 characters, and a step ten of them)
       - name: Light
-        run: |
-          for n in x1-light x2-light; do grep "^PNG $n " out.txt | cut -d' ' -f3 | fold -w 4000 | awk -v n="$n" '{ print "::notice title=" n "#" NR "::" $0 }'; done
+        run: grep "^PNG x2-light " pictures.txt | cut -d' ' -f3 | fold -w 4000 | awk '{ print "::notice title=x2-light#" NR "::" $0 }'
       - name: Dark
-        run: |
-          for n in x1-dark x2-dark; do grep "^PNG $n " out.txt | cut -d' ' -f3 | fold -w 4000 | awk -v n="$n" '{ print "::notice title=" n "#" NR "::" $0 }'; done
+        run: grep "^PNG x2-dark " pictures.txt | cut -d' ' -f3 | fold -w 4000 | awk '{ print "::notice title=x2-dark#" NR "::" $0 }'
