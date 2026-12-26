@@ -21,8 +21,9 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 -- button, the arrow of a menu or of a scrollbar and a slider's knob kept the
 -- size that they have on the screen: they were a quarter of it in a snapshot
 -- four times as large, and on a printed page, which the engine draws in the
--- same way (engine/src/w32theme.cpp, MCThemeDraw). LiveCode 9.6.3 did this
--- too. On a page they are measured by tools/ci/print_appearance_check.py.
+-- same way (engine/src/w32theme.cpp, MCThemeDraw; that code came from
+-- LiveCode). On a page they are measured by
+-- tools/ci/print_appearance_check.py.
 --
 -- An engine that is run without visual styles draws its own look, for which
 -- this holds as well.
