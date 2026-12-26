@@ -26,6 +26,18 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 // if, repeat, switch and try, and how a handler is called.
 
 #include "exec-context.h"
+#include "mcsemaphore.h"
+
+////////////////////////////////////////////////////////////////////////////////
+
+// All scripts end now, because of "exit to top" or as the engine quits: every loop,
+// handler and message that sees this leaves, without an error. Whoever has started the
+// first handler clears it
+extern Boolean MCexitall;
+
+// How many "try" are open, in all messages together. While one is, a message that the
+// engine has sent leaves its error for it (MCObject::message)
+extern MCSemaphore MCtrylock;
 
 ////////////////////////////////////////////////////////////////////////////////
 

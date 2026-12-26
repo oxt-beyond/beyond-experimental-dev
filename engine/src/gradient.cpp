@@ -31,7 +31,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "stack.h"
 #include "util.h"
 #include "mcerror.h"
-#include "globals.h"
+#include "exec-interface-types.h"
 #include "objectstream.h"
 #include "variable.h"
 

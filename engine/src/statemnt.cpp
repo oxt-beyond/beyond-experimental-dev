@@ -31,8 +31,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "param.h"
 #include "mcerror.h"
 
-#include "globals.h"
-
 ////////////////////////////////////////////////////////////////////////////////
 
 MCStatement::MCStatement()

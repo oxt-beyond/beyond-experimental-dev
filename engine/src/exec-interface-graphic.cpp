@@ -26,8 +26,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "parsedef.h"
 #include "mcio.h"
 #include "sysdefs.h"
+#include "mcstring.h"
 
-#include "globals.h"
 #include "object.h"
 #include "stack.h"
 #include "cdata.h"

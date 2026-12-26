@@ -25,6 +25,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #ifndef	ERROR_H
 #define	ERROR_H
 
+#include "mcsemaphore.h"
 #include "objecthandle.h"
 
 class MCScriptPoint;
@@ -83,7 +84,7 @@ public:
 	}
 	// OXT-Beyond: a handler in the script of p_owner has ended with this error.
 	// The first that does is the one where it went wrong
-	void adderrorowner(MCObject *p_owner);
+	void adderrorowner(const MCObjectHandle &p_owner);
 	// nil if that is not known, or if it is no more
 	MCObject *geterrorowner(void)
 	{
@@ -97,6 +98,28 @@ public:
 private:
 	void doadd(uint2 id, uint2 line, uint2 pos, MCStringRef token);
 };
+
+////////////////////////////////////////////////////////////////////////////////
+
+// The engine has two of these lists (docs/development/script-pipeline.md): why the
+// script that runs has failed
+extern MCError *MCeerror;
+// and why a script does not compile
+extern MCError *MCperror;
+
+// The object whose script has the error of MCeerror, as far as the way of the message
+// tells: the first one that was left because of it. errorDialog is sent to it
+extern MCObjectHandle MCerrorptr;
+
+// While this is locked nothing is added to the lists: something is only tried, and all
+// that matters is whether it fails
+extern MCSemaphore MCerrorlock;
+
+// Both lists are there, and empty, from one of these to the other
+bool MCErrorsInitialize(void);
+void MCErrorsFinalize(void);
+
+////////////////////////////////////////////////////////////////////////////////
 
 // OXT-Beyond, QC 24321 (neville, openxtalk.org p=27608): the keys of a
 // "sort ... by" are evaluated with errors locked, as they always were, so
@@ -124,7 +147,7 @@ public:
 	// MCError::add: whether a line added under MCerrorlock is kept
 	static bool Capture(MCError *p_error, uint2 id, uint2 line, uint2 pos, MCStringRef p_token);
 	// MCError::adderrorowner: the same for the owner of a key's function
-	static bool CaptureOwner(MCError *p_error, MCObject *p_owner);
+	static bool CaptureOwner(MCError *p_error, const MCObjectHandle &p_owner);
 	// MCKeywordsExecTry: Mark, as a try starts, copies what a capture at
 	// the current lock level holds (nil when there is none, so a try
 	// outside a sort's key allocates nothing); Caught, when

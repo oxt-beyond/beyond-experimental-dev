@@ -24,8 +24,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "filedefs.h"
 #include "objdefs.h"
 #include "parsedef.h"
+#include "stack.h"
 
-#include "globals.h"
 #include "util.h"
 #include "uidc.h"
 #include "context.h"

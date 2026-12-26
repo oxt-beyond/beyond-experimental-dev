@@ -52,6 +52,7 @@ Software Foundation. */
 #include "newobj.h"
 #include "cmds.h"
 #include "mcerror.h"
+#include "exec-keywords.h"
 #include "globals.h"
 #include "scriptresult.h"
 #include "startup.h"

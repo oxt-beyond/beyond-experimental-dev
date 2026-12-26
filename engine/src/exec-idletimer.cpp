@@ -1,3 +1,6 @@
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
 
 /* Copyright (C) 2003-2015 LiveCode Ltd.
  
@@ -24,7 +27,6 @@
 #include "mcio.h"
 
 #include "mcerror.h"
-#include "globals.h"
 #include "exec.h"
 
 #include "mblsyntax.h"

@@ -38,8 +38,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "field.h"
 #include "mcerror.h"
 
-#include "globals.h"
-
 #include "menuparse.h"
 
 void ParseMenuItemString(MCStringRef p_string, MCStringRef p_mutable, MCMenuItem *p_menuitem);

@@ -37,6 +37,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <wctype.h>
 #include "redraw.h"
 
+#include "mcerror.h"
 #include "globals.h"
 #include "inputstate.h"
 #include "menustate.h"

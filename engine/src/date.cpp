@@ -28,7 +28,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "util.h"
 
 #include "date.h"
-#include "globals.h"
 #include "osspec.h"
 
 #include "exec.h"

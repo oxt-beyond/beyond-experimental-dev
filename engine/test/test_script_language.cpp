@@ -33,6 +33,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "callstack.h"
 #include "debug.h"
 #include "exec.h"
+#include "exec-keywords.h"
 #include "globals.h"
 #include "scriptresult.h"
 #include "handler.h"
@@ -125,8 +126,7 @@ protected:
 		m_old_screen = MCscreen;
 		m_old_undos = MCundos;
 
-		MCperror = new MCError;
-		MCeerror = new MCError;
+		ASSERT_TRUE(MCErrorsInitialize());
 		ASSERT_TRUE(MCScriptResultInitialize());
 		ASSERT_TRUE(MCVariable::ensureglobal(MCN_each, MCeach));
 		ASSERT_TRUE(MCVariable::ensureglobal(MCN_msg, MCmb));
@@ -154,10 +154,7 @@ protected:
 		MCeach = nullptr;
 		MCmb = nullptr;
 		MCScriptResultFinalize();
-		delete MCeerror;
-		delete MCperror;
-		MCeerror = nullptr;
-		MCperror = nullptr;
+		MCErrorsFinalize();
 		MCundos = m_old_undos;
 		MCscreen = m_old_screen;
 		MCFinalize();

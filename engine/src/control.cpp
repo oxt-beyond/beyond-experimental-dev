@@ -43,6 +43,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "dispatch.h"
 #include "parentscript.h"
 
+#include "exec-keywords.h"
 #include "globals.h"
 #include "inputstate.h"
 #include "clipboard.h"

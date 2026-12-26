@@ -49,6 +49,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "exec-interface.h"
 
+#include "uncaughterror.h"
 #include "globals.h"
 #include "templateobjects.h"
 

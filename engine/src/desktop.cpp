@@ -32,6 +32,7 @@
 #include "exec.h"
 #include "scriptpt.h"
 #include "mcerror.h"
+#include "exec-keywords.h"
 #include "globals.h"
 #include "engine-settings.h"
 #include "inputstate.h"

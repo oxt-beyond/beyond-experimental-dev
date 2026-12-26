@@ -26,6 +26,7 @@
 #include "parsedef.h"
 #include "mcio.h"
 
+#include "mcerror.h"
 #include "globals.h"
 #include "debug.h"
 #include "handler.h"

@@ -31,8 +31,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "button.h"
 #include "stack.h"
 
-#include "globals.h"
-
 #include "context.h"
 
 #include "imageloader.h"

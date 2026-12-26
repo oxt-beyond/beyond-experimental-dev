@@ -45,6 +45,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "player.h"
 #include "randomnumbers.h"
 
+#include "uncaughterror.h"
+#include "exec-keywords.h"
 #include "globals.h"
 #include "scriptresult.h"
 #include "startup.h"

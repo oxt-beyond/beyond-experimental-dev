@@ -31,7 +31,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "handler.h"
 #include "chunk.h"
 #include "mcerror.h"
-#include "globals.h"
 #include "osspec.h"
 #include "exec.h"
 #include "variable.h"

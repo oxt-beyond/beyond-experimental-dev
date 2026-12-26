@@ -116,8 +116,8 @@ LANGUAGE = re.compile(
     r'|strings|strings-chunk|array|filters|datetime))\.(cpp|h)$|^exec\.cpp$')
 # and what every part of the engine may include
 SHARED = re.compile(r'^(prefix|globdefs|filedefs|objdefs|parsedef|typedefs'
-                    r'|sysdefs|util|mcutility|osspec|mcio|diagnostics'
-                    r'|securemode|objecthandle)\.h$')
+                    r'|sysdefs|util|mcutility|osspec|mcio|mcstring|mcsemaphore'
+                    r'|diagnostics|securemode|objecthandle)\.h$')
 
 INCLUDE = re.compile(r'^[ \t]*#[ \t]*(?:include|import)[ \t]*[<"]([^>"]+)[>"]',
                      re.M)

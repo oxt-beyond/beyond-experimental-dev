@@ -29,8 +29,34 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "mcerror.h"
 
-#include "globals.h"
 #include "exec-context.h"
+
+////////////////////////////////////////////////////////////////////////////////
+
+MCError *MCeerror;
+MCError *MCperror;
+MCObjectHandle MCerrorptr;
+MCSemaphore MCerrorlock("error");
+
+bool MCErrorsInitialize(void)
+{
+	MCErrorsFinalize();
+	MCeerror = new (nothrow) MCError;
+	MCperror = new (nothrow) MCError;
+	MCerrorptr = nil;
+	MCerrorlock.Reset();
+	return MCeerror != nil && MCperror != nil;
+}
+
+void MCErrorsFinalize(void)
+{
+	delete MCeerror;
+	MCeerror = nil;
+	delete MCperror;
+	MCperror = nil;
+}
+
+////////////////////////////////////////////////////////////////////////////////
 
 void MCError::add(uint2 id, MCScriptPoint &sp)
 {
@@ -170,7 +196,7 @@ void MCError::geterrorloc(uint2 &line, uint2 &pos)
 	pos = errorpos;
 }
 
-void MCError::adderrorowner(MCObject *p_owner)
+void MCError::adderrorowner(const MCObjectHandle &p_owner)
 {
 	// (What is locked is not written down, as in add, but a throw always is)
 	if (MCerrorlock && !thrown)
@@ -234,7 +260,7 @@ bool MCErrorKeyCapture::Capture(MCError *p_error, uint2 id, uint2 line, uint2 po
 	return true;
 }
 
-bool MCErrorKeyCapture::CaptureOwner(MCError *p_error, MCObject *p_owner)
+bool MCErrorKeyCapture::CaptureOwner(MCError *p_error, const MCObjectHandle &p_owner)
 {
 	if (s_current == nil || p_error != MCeerror ||
 		int(MCerrorlock) != s_current -> m_level)

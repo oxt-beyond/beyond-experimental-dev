@@ -48,6 +48,7 @@
 #include "graphicscontext.h"
 #include "mcio.h"
 #include "system.h"
+#include "uncaughterror.h"
 #include "globals.h"
 #include "context.h"
 #include "undolst.h"
@@ -1143,8 +1144,7 @@ void MCWidget::SendError(void)
 {
     MCExecContext ctxt(this, nil, nil);
     MCExtensionCatchError(ctxt);
-    if (!MCerrorptr)
-        MCerrorptr = this;
+    MCUncaughtErrorLeaves(this);
     senderror();
 }
 

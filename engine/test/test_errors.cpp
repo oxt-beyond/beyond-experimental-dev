@@ -222,10 +222,10 @@ TEST_F(errors, its_owner_has_the_script_that_its_place_is_in)
 	EXPECT_EQ(t_error.geterrorowner(), nullptr);
 	t_error.add(153, 7, 3);
 	EXPECT_EQ(t_error.geterrorowner(), nullptr);
-	t_error.adderrorowner(m_a);
+	t_error.adderrorowner(m_a->GetHandle());
 	// (the one that called it)
 	t_error.add(241, 9, 1);
-	t_error.adderrorowner(m_b);
+	t_error.adderrorowner(m_b->GetHandle());
 	EXPECT_EQ(t_error.geterrorowner(), m_a);
 
 	MCError t_copy;
@@ -235,7 +235,7 @@ TEST_F(errors, its_owner_has_the_script_that_its_place_is_in)
 	// Another place is another's
 	t_error.seterrorloc(3, 1);
 	EXPECT_EQ(t_error.geterrorowner(), nullptr);
-	t_error.adderrorowner(m_b);
+	t_error.adderrorowner(m_b->GetHandle());
 	EXPECT_EQ(t_error.geterrorowner(), m_b);
 	t_error.clear();
 	EXPECT_EQ(t_error.geterrorowner(), nullptr);
@@ -246,12 +246,12 @@ TEST_F(errors, an_owner_that_is_no_more_is_none)
 	MCError t_error;
 	Listener *t_deleted = new Listener(MCNAME("c"), m_log);
 	t_error.add(153, 7, 3);
-	t_error.adderrorowner(t_deleted);
+	t_error.adderrorowner(t_deleted->GetHandle());
 	delete t_deleted;
 	EXPECT_EQ(t_error.geterrorowner(), nullptr);
 	// ...and the one that called it does not have the line
 	t_error.add(241, 9, 1);
-	t_error.adderrorowner(m_a);
+	t_error.adderrorowner(m_a->GetHandle());
 	EXPECT_EQ(t_error.geterrorowner(), nullptr);
 }
 
@@ -292,11 +292,11 @@ TEST_F(errors, nobody_owns_one_that_is_locked)
 	MCError t_error;
 	MCerrorlock++;
 	t_error.add(153, 2, 1);
-	t_error.adderrorowner(m_a);
+	t_error.adderrorowner(m_a->GetHandle());
 	EXPECT_EQ(t_error.geterrorowner(), nullptr);
 	// ...but a throw is written down all the same
 	t_error.copystringref(MCSTR("mine"), True);
-	t_error.adderrorowner(m_a);
+	t_error.adderrorowner(m_a->GetHandle());
 	EXPECT_EQ(t_error.geterrorowner(), m_a);
 	MCerrorlock--;
 }
@@ -413,9 +413,9 @@ TEST_F(errors, without_windows_name_the_object_that_has_the_script)
 {
 	MCStartupSetHasUI(false);
 	MCeerror->add(153, 9, 1);
-	MCeerror->adderrorowner(m_b);
+	MCeerror->adderrorowner(m_b->GetHandle());
 	MCeerror->add(241, 2, 7);
-	MCeerror->adderrorowner(m_a);
+	MCeerror->adderrorowner(m_a->GetHandle());
 	testing::internal::CaptureStderr();
 	MCUncaughtErrorOfMessage(m_a, false);
 	EXPECT_EQ(testing::internal::GetCapturedStderr(),

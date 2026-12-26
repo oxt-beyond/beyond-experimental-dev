@@ -40,6 +40,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "object.h"
 #include "stack.h"
 #include "util.h"
+#include "exec-keywords.h"
 #include "globals.h"
 #include "cmds.h"
 #include "keywords.h"

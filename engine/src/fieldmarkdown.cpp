@@ -78,7 +78,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "mcstring.h"
 #include "uidc.h"
-#include "globals.h"
 #include "util.h"
 
 ////////////////////////////////////////////////////////////////////////////////

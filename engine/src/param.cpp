@@ -29,8 +29,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "param.h"
 #include "mcerror.h"
 
-#include "globals.h"
-
 Parse_stat MCParameter::parse(MCScriptPoint &sp)
 {
 	line = sp.getline();

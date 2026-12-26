@@ -17,6 +17,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #ifndef __MC_UNCAUGHT_ERROR__
 #define __MC_UNCAUGHT_ERROR__
 
+#include "objecthandle.h"
+
 ////////////////////////////////////////////////////////////////////////////////
 
 // What becomes of an error that no script caught.
@@ -60,6 +62,16 @@ void MCUncaughtErrorSendDialog(MCObject *p_object);
 
 // Forgets it
 void MCUncaughtErrorForget(void);
+
+// The error leaves p_object, because no handler there has caught it. The first object
+// that it leaves is the one that has the script (MCerrorptr)
+void MCUncaughtErrorLeaves(MCObject *p_object);
+
+// The lockErrorDialogs
+extern Boolean MClockerrors;
+// and the object whose script has locked or unlocked them last, which gets errorDialog
+// in place of the one with the error
+extern MCObjectHandle MCerrorlockptr;
 
 ////////////////////////////////////////////////////////////////////////////////
 

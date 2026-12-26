@@ -63,6 +63,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "eps.h"
 #include "graphic.h"
 
+#include "exec-keywords.h"
 #include "globals.h"
 #include "scriptresult.h"
 #include "inputstate.h"
@@ -997,7 +998,7 @@ static MC_NOT_DURING_CALLS void MCObjectAddOwnerToError(MCObject *p_object, MCOb
     MCAutoStringRef t_id;
     p_owner -> getstringprop(ctxt, 0, P_LONG_ID, False, &t_id);
     MCeerror->add(EE_OBJECT_NAME, 0, 0, *t_id);
-    MCeerror->adderrorowner(p_owner);
+    MCeerror->adderrorowner(p_owner->GetHandle());
 }
 
 static MC_NOT_DURING_CALLS void MCObjectAddFileToError(MCHandler *p_handler)
@@ -1294,8 +1295,8 @@ Exec_stat MCObject::handle(Handler_type htype, MCNameRef mess, MCParameter *para
 		}
 	}
 
-	if (stat == ES_ERROR && !MCerrorptr)
-		MCerrorptr = this;
+	if (stat == ES_ERROR)
+		MCUncaughtErrorLeaves(this);
 
 	return stat;
 }

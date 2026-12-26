@@ -47,13 +47,6 @@ def names(page):
     found = set()
     for before, file, inside, its_file in NAMED.findall(page):
         found |= {(name, file or its_file) for name in re.findall(r'`([^`]+)`', before or inside)}
-    # The table of what all handlers share names its file once, in its head, and
-    # another in the row that is not in it
-    for file, rows in re.findall(r'^\| Variable \(`(%s)`\).*\n((?:\|.*\n)+)' % FILE, page, re.M):
-        for row in rows.splitlines()[1:]:
-            cell = row.split('|')[1]
-            if not NAMED.search(cell):
-                found |= {(name, file) for name in re.findall(r'`([^`]+)`', cell)}
     return found
 
 
@@ -106,7 +99,7 @@ class ScriptPipeline(unittest.TestCase):
 
     def test_it_would_see_what_has_moved(self):
         page = ('reads it: `MCObject::message` and `MCObject::nothing` (`object.cpp`), or not (`MCgone`, `globals.h`)\n'
-                '\n| Variable (`globals.h`) | What it is |\n| --- | --- |\n| `MCone`, `MCtwo` | `MCno` |\n'
+                '\n| Variable | What it is |\n| --- | --- |\n| `MCone`, `MCtwo` (`globals.h`) | `MCno` |\n'
                 '| `MCthree` (`debug.h`) | |\n')
         self.assertEqual(names(page), {('MCObject::message', 'object.cpp'), ('MCObject::nothing', 'object.cpp'),
                                        ('MCgone', 'globals.h'), ('MCone', 'globals.h'), ('MCtwo', 'globals.h'),

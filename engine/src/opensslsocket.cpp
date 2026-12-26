@@ -36,7 +36,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "param.h"
 #include "handler.h"
 #include "util.h"
-#include "globals.h"
 #include "osspec.h"
 
 #include "notify.h"

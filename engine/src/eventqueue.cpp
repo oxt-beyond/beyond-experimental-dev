@@ -25,6 +25,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "filedefs.h"
 #include "objdefs.h"
 #include "parsedef.h"
+#include "exec-keywords.h"
 #include "globals.h"
 #include "engine-settings.h"
 #include "inputstate.h"

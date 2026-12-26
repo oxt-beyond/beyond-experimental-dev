@@ -27,7 +27,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "filedefs.h"
 
 #include "util.h"
-#include "globals.h"
 
 #include "textlayout.h"
 #include "lnxflst.h"

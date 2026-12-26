@@ -63,6 +63,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "widget.h"
 #include "graphics_util.h"
 
+#include "exec-keywords.h"
 #include "globals.h"
 #include "inputstate.h"
 #include "templateobjects.h"
@@ -1346,8 +1347,8 @@ Exec_stat MCCard::handle(Handler_type htype, MCNameRef mess, MCParameter *params
 		}
 	}
 
-	if (stat == ES_ERROR && !MCerrorptr)
-		MCerrorptr = this;
+	if (stat == ES_ERROR)
+		MCUncaughtErrorLeaves(this);
 
 	return stat;
 }
@@ -1399,8 +1400,8 @@ Exec_stat MCCard::handledynamic(Handler_type htype, MCNameRef mess, MCParameter 
 	if (t_card_passed && stat == ES_NOT_HANDLED)
 		stat = ES_PASS;
 
-	if (stat == ES_ERROR && !MCerrorptr)
-		MCerrorptr = this;
+	if (stat == ES_ERROR)
+		MCUncaughtErrorLeaves(this);
 
 	return stat;
 }

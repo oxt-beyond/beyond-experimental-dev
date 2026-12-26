@@ -45,7 +45,6 @@
 #include "graphicscontext.h"
 #include "objptr.h"
 
-#include "globals.h"
 #include "context.h"
 
 #include "lnxdc.h"

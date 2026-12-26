@@ -64,6 +64,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "visual.h"
 #include "font.h"
 
+#include "uncaughterror.h"
+#include "exec-keywords.h"
 #include "globals.h"
 #include "scriptresult.h"
 #include "engine-settings.h"
@@ -136,8 +138,6 @@ MCStackHandle MCstaticdefaultstackptr;
 MCStackHandle MCfocusedstackptr;
 MCCardHandle MCdynamiccard;
 Boolean MCdynamicpath;
-MCObjectHandle MCerrorptr;
-MCObjectHandle MCerrorlockptr;
 MCObjectPartHandle MCtargetptr;
 
 MCTooltipHandle MCtooltip;
@@ -146,20 +146,14 @@ MCUIDC *MCscreen;
 
 Boolean MCalarm;
 
-MCError *MCperror;
-MCError *MCeerror;
 MCVariable *MCglobals;
 MCVariable *MCmb;
 MCVariable *MCeach;
 
-Boolean MCexitall;
 #ifdef FEATURE_PLATFORM_RECORDER
 MCPlatformSoundRecorderRef MCrecorder;
 #endif
 
-MCSemaphore MCtrylock;
-MCSemaphore MCerrorlock;
-Boolean MClockerrors;
 Boolean MClockmessages;
 MCString MCtruemcstring;
 MCString MCfalsemcstring;
@@ -221,15 +215,12 @@ void X_clear_globals(void)
 	MCfocusedstackptr = nil;
 	MCdynamiccard = nil;
 	MCdynamicpath = False;
-	MCerrorptr = nil;
 	MCerrorlockptr = nil;
 	MCtargetptr = nullptr;
 	MCTemplatesInitialize();
 	MCtooltip = nil;
 	MCscreen = nil;
 	MCalarm = False;
-	MCperror = nil;
-	MCeerror = nil;
 	MCglobals = nil;
 	MCmb = nil;
 	MCeach = nil;
@@ -240,8 +231,7 @@ void X_clear_globals(void)
 #endif
     
 
-    MCtrylock = MCSemaphore("try");
-    MCerrorlock = MCSemaphore("error");
+    MCtrylock.Reset();
 	MClockerrors = False;
 	MCFastPathsInitialize();
 	MClockmessages = False;
@@ -480,8 +470,7 @@ X_open_environment_variables(MCStringRef envp[])
 
 bool X_open(int argc, MCStringRef argv[], MCStringRef envp[])
 {
-	MCperror = new (nothrow) MCError();
-	MCeerror = new (nothrow) MCError();
+	/* UNCHECKED */ MCErrorsInitialize();
 	/* UNCHECKED */ MCScriptResultInitialize();
 
 	MCUrlResultInitialize();
@@ -721,8 +710,7 @@ int X_close(void)
 	// JS-2013-06-21: [[ EnhancedFilter ]] refactored regex caching mechanism
     MCR_clearcache();
 
-	delete MCperror;
-	delete MCeerror;
+	MCErrorsFinalize();
 
     MCClipboard::CloseSystemClipboards();
 

@@ -14,8 +14,6 @@
 #include "image.h"
 #include "imagelist.h"
 
-#include "globals.h"
-
 #include "graphics_util.h"
 
 ////////////////////////////////////////////////////////////////////////////////

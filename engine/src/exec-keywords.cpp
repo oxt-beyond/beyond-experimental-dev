@@ -41,8 +41,14 @@
 #include "parentscript.h"
 #include "uidc.h"
 
+#include "uncaughterror.h"
 #include "globals.h"
 #include "messagepath.h"
+
+////////////////////////////////////////////////////////////////////////////////
+
+Boolean MCexitall;
+MCSemaphore MCtrylock("try");
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -236,8 +242,7 @@ void MCKeywordsExecCommandOrFunction(MCExecContext& ctxt, MCHandler *handler, MC
             case ES_ERROR:
             case ES_PASS:
                 MCeerror->add(is_function ? EE_FUNCTION_BADFUNCTION : EE_STATEMENT_BADCOMMAND, line, pos, handler -> getname());
-                if (!MCerrorptr)
-                    MCerrorptr = p;
+                MCUncaughtErrorLeaves(p);
                 stat = ES_ERROR;
                 break;
                 

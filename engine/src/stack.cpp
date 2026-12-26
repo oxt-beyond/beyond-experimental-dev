@@ -54,6 +54,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "osspec.h"
 #include "region.h"
 #include "redraw.h"
+#include "uncaughterror.h"
 #include "globals.h"
 #include "mctheme.h"
 #include "inputstate.h"
@@ -1796,8 +1797,8 @@ Exec_stat MCStack::handle(Handler_type htype, MCNameRef message, MCParameter *pa
 			stat = MCdynamiccard->handle(htype, message, params, this);
 			if (oldstat == ES_PASS && stat == ES_NOT_HANDLED)
 				stat = ES_PASS;
-			if (stat == ES_ERROR && !MCerrorptr)
-				MCerrorptr = this;
+			if (stat == ES_ERROR)
+				MCUncaughtErrorLeaves(this);
 			return stat;
 		}
 	}
@@ -1851,8 +1852,8 @@ Exec_stat MCStack::handle(Handler_type htype, MCNameRef message, MCParameter *pa
 			stat = ES_PASS;
 	}
 
-	if (stat == ES_ERROR && !MCerrorptr)
-		MCerrorptr = this;
+	if (stat == ES_ERROR)
+		MCUncaughtErrorLeaves(this);
 
 	return stat;
 }

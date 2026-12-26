@@ -43,6 +43,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "dispatch.h"
 #include "statemnt.h"
 
+#include "uncaughterror.h"
+#include "exec-keywords.h"
 #include "globals.h"
 #include "scriptresult.h"
 #include "startup.h"

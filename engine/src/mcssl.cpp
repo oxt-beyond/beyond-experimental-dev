@@ -32,7 +32,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "object.h"
 #include "mode.h"
 
-#include "globals.h"
 #include "network-settings.h"
 #include "system.h"
 #include "osspec.h"

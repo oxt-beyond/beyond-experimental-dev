@@ -33,8 +33,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "image.h"
 #include "magnify.h"
 
-#include "globals.h"
-
 MCMagnify::MCMagnify()
 {}
 

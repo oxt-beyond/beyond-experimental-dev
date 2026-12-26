@@ -36,6 +36,11 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
+Boolean MClockerrors;
+MCObjectHandle MCerrorlockptr;
+
+////////////////////////////////////////////////////////////////////////////////
+
 // "<engine>: Script execution error at line 2, column 1 in button "a"", and what
 // was thrown, if a script has thrown something. p_object got the message
 static void write_to_terminal(MCObject *p_object)
@@ -100,8 +105,7 @@ void MCUncaughtErrorOfRepeatedMessage(MCObject *p_object)
 
 void MCUncaughtErrorSendDialog(MCObject *p_object)
 {
-	if (!MCerrorptr)
-		MCerrorptr = p_object;
+	MCUncaughtErrorLeaves(p_object);
 
 	MCAutoStringRef t_perror;
 	if (!MCperror->isempty())
@@ -125,6 +129,12 @@ void MCUncaughtErrorForget(void)
 {
 	MCeerror->clear();
 	MCperror->clear();
+}
+
+void MCUncaughtErrorLeaves(MCObject *p_object)
+{
+	if (!MCerrorptr)
+		MCerrorptr = p_object;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

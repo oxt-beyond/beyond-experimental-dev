@@ -28,7 +28,6 @@
 #include "mcio.h"
 
 #include "mcerror.h"
-#include "globals.h"
 #include "exec.h"
 #include "eventqueue.h"
 #include "stack.h"

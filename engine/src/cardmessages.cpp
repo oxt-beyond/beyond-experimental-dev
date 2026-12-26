@@ -30,7 +30,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "parsedef.h"
 
 #include "card.h"
-#include "globals.h"
+#include "mcstring.h"
 #include "group.h"
 #include "objptr.h"
 

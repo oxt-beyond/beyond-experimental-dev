@@ -28,8 +28,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "scriptpt.h"
 #include "mcerror.h"
 
-#include "globals.h"
-
 Parse_stat MCLiteral::parse(MCScriptPoint &sp, Boolean the)
 {
 	initpoint(sp);

@@ -36,6 +36,7 @@
 #include "socket.h"
 #include "osspec.h"
 
+#include "exec-keywords.h"
 #include "globals.h"
 #include "scriptresult.h"
 #include "startup.h"

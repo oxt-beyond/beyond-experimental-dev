@@ -30,8 +30,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mcerror.h"
 #include "param.h"
 
-#include "globals.h"
-
 ////////////////////////////////////////////////////////////////////////////////
 
 MCExpression::MCExpression()

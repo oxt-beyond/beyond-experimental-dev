@@ -72,8 +72,6 @@ extern MCStackHandle MCfocusedstackptr;
 extern MCObjectPartHandle MCtargetptr;
 extern MCCardHandle MCdynamiccard;
 extern Boolean MCdynamicpath;
-extern MCObjectHandle MCerrorptr;
-extern MCObjectHandle MCerrorlockptr;
 
 extern MCTooltipHandle MCtooltip;
 
@@ -81,18 +79,12 @@ extern MCUIDC *MCscreen;
 
 extern Boolean MCalarm;
 
-extern MCError *MCperror;
-extern MCError *MCeerror;
 extern MCVariable *MCmb;
 extern MCVariable *MCeach;
 extern MCVariable *MCglobals;
-extern Boolean MCexitall;
 
 // global properties
 
-extern MCSemaphore MCtrylock;
-extern MCSemaphore MCerrorlock;
-extern Boolean MClockerrors;
 extern Boolean MClockmessages;
 
 

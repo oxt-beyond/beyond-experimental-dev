@@ -31,7 +31,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "operator.h"
 #include "mcerror.h"
 
-#include "globals.h"
 #include "exec-array.h"
 #include "exec-datetime.h"
 #include "exec-engine.h"

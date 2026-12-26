@@ -26,6 +26,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "parsedef.h"
 #include "mcio.h"
 
+#include "mcerror.h"
+#include "exec-keywords.h"
 #include "globals.h"
 #include "util.h"
 #include "menustate.h"

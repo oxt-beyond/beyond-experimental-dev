@@ -57,7 +57,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "socket.h"
 #include "mcssl.h"
 
-#include "globals.h"
 #include "license.h"
 #include "mode.h"
 #include "stacksecurity.h"

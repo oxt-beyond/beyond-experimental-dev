@@ -212,8 +212,7 @@ bool X_init(const X_init_options& p_options)
 	// Make sure certain things are already created before MCS_init. This is
 	// required right now because the Windows MCS_init uses MCS_query_registry
 	// which needs these things.
-	MCperror = new (nothrow) MCError();
-	MCeerror = new (nothrow) MCError();
+	/* UNCHECKED */ MCErrorsInitialize();
 	/* UNCHECKED */ MCScriptResultInitialize();
 #endif
 
@@ -232,10 +231,7 @@ bool X_init(const X_init_options& p_options)
 #ifdef _WINDOWS_DESKTOP
 	// (X_open makes them anew. If it does not come to that, main looks for the
 	// result)
-	delete MCperror;
-	MCperror = nil;
-	delete MCeerror;
-	MCeerror = nil;
+	MCErrorsFinalize();
 	MCScriptResultFinalize();
 #endif
 

@@ -53,8 +53,8 @@ end mouseUp
 - `MCObject::message` (`object.cpp`) sends what the engine has to say: clicks, keys,
   timers, `openCard`. It sends nothing when the object is deleted, when messages are
   locked (`MClockmessages`, `globals.h`), after an `exit to top` (`MCexitall`,
-  `globals.h`), or to a disabled control under the browse tool. It sets `the target`
-  and `the defaultStack` and puts them back afterwards. When the message is over, it
+  `exec-keywords.h`), or to a disabled control under the browse tool. It sets `the
+  target` and `the defaultStack` and puts them back afterwards. When the message is over, it
   empties `the result`, and tells of an error that no script caught (station 7).
 - `MCObject::dispatch` (`object.cpp`) does it for `send` and `dispatch`: the error
   and the result go to the script that has sent it.
@@ -106,7 +106,7 @@ again until it changes.
 - A handler that does not compile is read once more with the words that came later
   into the language, `MCNewSyntaxRetry` (`scriptpt.h`). So an old script that uses
   such a word as a name goes on doing what it did.
-- What is wrong is written into `MCperror` (`globals.h`), with the line and the
+- What is wrong is written into `MCperror` (`mcerror.h`), with the line and the
   column: first the cause, then what it was a part of.
 
 `do`, `value()` and a merge template compile a text while a script runs, inside the
@@ -193,7 +193,7 @@ it gets:
 The built-in commands set it too, with `MCExecContext::SetTheResultToValue`
 (`scriptresult.cpp`) and those beside it.
 
-**Errors** are a list, `MCeerror` (`globals.h`), of class `MCError` (`mcerror.h`).
+**Errors** are a list, `MCeerror`, of class `MCError` (`mcerror.h`).
 The first line is the cause, and everyone who leaves because of it adds where they
 were, up to 1,025 lines. A line has the number of the error, the line and the column
 in the script, and a name where there is one:
@@ -214,7 +214,7 @@ An error that gets to the end of its message is told to a script with `errorDial
 which the IDE shows, or is written to the terminal: `MCUncaughtErrorOfMessage`
 (`uncaughterror.cpp`).
 
-**The end of everything:** `exit to top` sets `MCexitall` (`globals.h`), and every
+**The end of everything:** `exit to top` sets `MCexitall` (`exec-keywords.h`), and every
 loop, handler and message looks at it and leaves with `ES_NORMAL`. Who has started
 the first handler clears it.
 
@@ -223,18 +223,18 @@ the first handler clears it.
 These are global variables today. A message that comes in the middle of another uses
 the same ones, so whoever starts one saves some of them, and puts them back.
 
-| Variable (`globals.h`) | What it is |
+| Variable | What it is |
 | --- | --- |
-| `MCeerror`, `MCperror` | what failed while a script ran, and what does not compile |
-| `MCerrorptr` | the object whose script had the error |
-| `MCerrorlock` | counts who wants no errors written down: a property that is only tried |
-| `MCtrylock` | counts the `try` that are open, in all messages together |
-| `MClockerrors`, `MCerrorlockptr` | `the lockErrorDialogs`, and who set it |
-| `MCexitall` | everything ends now |
-| `MCtargetptr`, `MCdefaultstackptr` | `the target`, `the defaultStack` |
+| `MCeerror`, `MCperror` (`mcerror.h`) | what failed while a script ran, and what does not compile |
+| `MCerrorptr` (`mcerror.h`) | the object whose script had the error |
+| `MCerrorlock` (`mcerror.h`) | counts who wants no errors written down: a property that is only tried |
+| `MClockerrors`, `MCerrorlockptr` (`uncaughterror.h`) | `the lockErrorDialogs`, and who set it |
+| `MCtrylock` (`exec-keywords.h`) | counts the `try` that are open, in all messages together |
+| `MCexitall` (`exec-keywords.h`) | everything ends now |
 | `MCexecutioncontexts`, `MCECptr` (`debug.h`) | who has called whom, and who calls now |
-| `MCdynamicpath`, `MCdynamiccard` | a handler that has gone to another card sends its messages there |
 | `MCtrace`, `MCnbreakpoints`, `MCdebugcontext` (`debug.h`) | the debugger |
+| `MCtargetptr`, `MCdefaultstackptr` (`globals.h`) | `the target`, `the defaultStack` |
+| `MCdynamicpath`, `MCdynamiccard` (`globals.h`) | a handler that has gone to another card sends its messages there |
 
 ## Old habits that stay
 

@@ -60,7 +60,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "font.h"
 #include "mctheme.h"
 
-#include "globals.h"
 #include "license.h"
 
 #include "iquantization.h"

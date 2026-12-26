@@ -82,8 +82,6 @@ protected:
 ////////////////////////////////////////////////////////////////////////////////
 
 // Helper class that simplifies evaluation of functions not taking any arguments.
-extern MCError *MCperror;
-
 template<typename ReturnType, void (*EvalFunction)(MCExecContext&, typename MCExecValueTraits<ReturnType>::out_type)>
 class MCConstantFunctionCtxt: public MCConstantFunction
 {

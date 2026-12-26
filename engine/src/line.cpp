@@ -33,7 +33,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "context.h"
 #include "uidc.h"
 
-#include "globals.h"
 #include "foundation-bidi.h"
 
 MCLine::MCLine(MCParagraph *paragraph)

@@ -36,8 +36,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mcerror.h"
 #include "segment.h"
 
-#include "globals.h"
-
 #include "exec-interface.h"
 
 #include "stackfileformat.h"
