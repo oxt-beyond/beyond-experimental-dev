@@ -287,7 +287,7 @@ sends the open message before its `socketError` on macOS and Linux, and only the
 port on macOS and Linux and in the number of a handle on Windows; a listener secures
 no connection on Windows; and the server engine sends no messages of sockets.
 
-**Secure sockets** were looked at once more ([#NNN](https://github.com/oxt-beyond/beyond-experimental-dev/pull/NNN) of the development repository), with servers that each do something wrong: one is a stranger,
+**Secure sockets** were looked at once more ([#27](https://github.com/oxt-beyond/beyond-experimental-dev/pull/27) of the development repository), with servers that each do something wrong: one is a stranger,
 one hangs up, one speaks no TLS, one breaks off into something else, one is slow and
 one says nothing (`tools/ci/tls_errors_check.py`). Fixed are:
 
@@ -301,7 +301,7 @@ one says nothing (`tools/ci/tls_errors_check.py`). Fixed are:
 * All: a folder in the `sslCertificates` gave no certificate, and on Linux neither did
   a system that has them as single files.
 
-**What wakes the engine** is done ([#NNN](https://github.com/oxt-beyond/beyond-experimental-dev/pull/NNN) of the development repository). An engine sleeps when there is nothing for it to do, and each platform has a way of its own to end that when another thread has something for it.
+**What wakes the engine** is done ([#27](https://github.com/oxt-beyond/beyond-experimental-dev/pull/27) of the development repository). An engine sleeps when there is nothing for it to do, and each platform has a way of its own to end that when another thread has something for it.
 
 | Part | Where | What was done |
 | --- | --- | --- |
@@ -332,7 +332,7 @@ can, `tools/ci/tests/test_server_wait.py` looks at the engine of a server, and
 **Left as it was:** `wait for messages` is over at once in the engine of a server on
 Linux when there is something on its input, or that is at its end.
 
-**The clipboard and drag and drop** are done ([#NNN](https://github.com/oxt-beyond/beyond-experimental-dev/pull/NNN) of the development repository): `copy`, `cut` and `paste`, the `clipboardData`, the `dragData` and their raw and full relatives, and what goes between a stack and other programs with them. `clipboard.cpp` has a seam since LiveCode 8: the script's side knows nothing of a platform, and each platform has a class of its own below it.
+**The clipboard and drag and drop** are done ([#27](https://github.com/oxt-beyond/beyond-experimental-dev/pull/27) of the development repository): `copy`, `cut` and `paste`, the `clipboardData`, the `dragData` and their raw and full relatives, and what goes between a stack and other programs with them. `clipboard.cpp` has a seam since LiveCode 8: the script's side knows nothing of a platform, and each platform has a class of its own below it.
 
 | Part | Where | What was done |
 | --- | --- | --- |
