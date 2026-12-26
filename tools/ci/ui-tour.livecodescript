@@ -10578,16 +10578,18 @@ end tourReleaseNotesSearch
 -- with none chosen the look's two purples are asked for and not replaced,
 -- and Home draws in purple, as before; "Teal" picked in Preferences >
 -- Appearance is kept, and Home opened after it has next to nothing drawn
--- in the purple of its buttons; a name that is no choice is refused; and
--- "Default" is the purple again. The choice is left as found.
+-- in the purple of its buttons, and a banner that does not run through it;
+-- a name that is no choice is refused; and "Default" is the purple again.
+-- The choice is left as found.
 on tour_look_accent
-   local tWas, tPrefs, tMenu, tProblems, tPurple, tTeal, tBack
+   local tWas, tPrefs, tMenu, tProblems, tPurple, tTeal, tBack, tBanner
    put revIDELookAccent() into tWas
    revIDESetLookAccent "Default"
    if revIDELookAccentColor("indigo") is not empty or revIDELookAccentColor("violet") is not empty then
       put "with no colour chosen the purples are replaced; " after tProblems
    end if
-   put tourLookAccentPurple("24b-home-accent-default") into tPurple
+   put tourLookAccentPurple("24b-home-accent-default", tBanner) into tPurple
+   if tBanner is not true then put "Home's banner is not purple by default; " after tProblems
    -- picked in Preferences
    put revIDEPaletteToStackName("preferences") into tPrefs
    revIDEOpenPalette "preferences"
@@ -10610,14 +10612,16 @@ on tour_look_accent
    end if
    tourShotStack tPrefs, "24b-preferences-accent"
    close stack tPrefs
-   put tourLookAccentPurple("24b-home-accent-teal") into tTeal
+   put tourLookAccentPurple("24b-home-accent-teal", tBanner) into tTeal
+   if tBanner is not false then put "Home's banner is still purple in Teal; " after tProblems
    -- no choice
    revIDESetLookAccent "Octarine"
    if the result is empty or revIDELookAccent() is not "Teal" then put "a name that is no choice was taken; " after tProblems
    -- the default again
    revIDESetLookAccent "Default"
    if revIDEGetPreference("cIDELookAccent") is not empty then put "Default leaves the choice" && quote & revIDEGetPreference("cIDELookAccent") & quote & "; " after tProblems
-   put tourLookAccentPurple(empty) into tBack
+   put tourLookAccentPurple(empty, tBanner) into tBack
+   if tBanner is not true then put "Home's banner is not purple with Default chosen again; " after tProblems
    revIDESetLookAccent tWas
    tourRecord "INFO look accent: Home's purple points by default" && tPurple & ", in Teal" && tTeal & ", by default again" && tBack
    if tPurple < 20 then put "Home shows only" && tPurple && "points of its purple by default; " after tProblems
@@ -10628,9 +10632,13 @@ end tour_look_accent
 
 -- Opens Home, counts the points of a grid over it that are drawn in the
 -- look's indigo (79,70,229, within 40 in each of red, green and blue),
--- and closes it; with pFile, a picture of it is kept
-function tourLookAccentPurple pFile
-   local tBefore, tNew, tRect, tData, tWidth, tHeight, tX, tY, tAt, tCount
+-- and closes it; with pFile, a picture of it is kept. The banner is not
+-- counted: its colours and lights move, and with the shade behind its
+-- words how much of it is this indigo was any number from 60 to 2600, by
+-- the moment. rBanner is true when the banner's colours run through the
+-- look's violet
+function tourLookAccentPurple pFile, @rBanner
+   local tBefore, tNew, tRect, tData, tWidth, tHeight, tX, tY, tAt, tCount, tHero, tScale
    put the openStacks into tBefore
    send "mbOpenHome" to stack "revMenuBar"
    tourWait 2500
@@ -10640,14 +10648,19 @@ function tourLookAccentPurple pFile
    tourInFront tNew
    tourWait 300
    put the rect of stack tNew into tRect
+   put the rect of group "hero" of stack tNew into tHero
+   put the fillGradient["ramp"] of graphic "heroBg" of stack tNew contains "124,58,237" into rBanner
    import snapshot from rect tRect
    put the imageData of last image into tData
    put the width of last image into tWidth
    put the height of last image into tHeight
    delete last image
+   -- (the picture's points for one of the stack: 1, or a screen's scale)
+   put tWidth / (item 3 of tRect - item 1 of tRect) into tScale
    put 0 into tCount
    repeat with tY = 2 to tHeight - 1 step 4
       repeat with tX = 2 to tWidth - 1 step 4
+         if (tX / tScale, tY / tScale) is within tHero then next repeat
          put (tY * tWidth + tX) * 4 into tAt
          if abs(byteToNum(byte tAt + 2 of tData) - 79) < 40 and abs(byteToNum(byte tAt + 3 of tData) - 70) < 40 \
                and abs(byteToNum(byte tAt + 4 of tData) - 229) < 40 then add 1 to tCount
@@ -12492,6 +12505,12 @@ on tour_home_places
          dispatch "lkAction" to stack kHub with "hub" && tPlace
          if tourHubWait(tPlace, 8000) is not tPlace then throw "Home did not go to" && tPlace && "(smallest)"
          tourWait 700
+         -- (on Windows the palette showed again at the Academy)
+         if tToolsHidden is true and the visible of stack "revTools" then
+            tourRecord "INFO home-places: the Tools palette shows again at" && tPlace && "(smallest)"
+            hide stack "revTools"
+            tourWait 800
+         end if
          tourHubFits tPlace
          -- the place's index, longer than the smallest window shows: the
          -- line selected has its words in the middle of the hilite, and
@@ -14384,17 +14403,40 @@ end tourClearOfTools
 -- release pull request, 1 November 2026). tourToolsAside hides the palette
 -- while such a check takes its snapshot, when the palette is over pRect
 -- (global), and returns true if it did; tourToolsBack shows it again. The
--- snapshots a person looks through are taken as they are, palette and all
+-- snapshots a person looks through are taken as they are, palette and all.
+-- A window that is hidden can stay on the screen for a while: on GitHub's
+-- Windows machine, with Home's lights moving, the palette was still there
+-- 300 ms later, and the check of Home's index read the palette's icons,
+-- and passed or failed by where they were. So this waits, at most three
+-- seconds, until the screen shows something else where the palette was,
+-- and the same twice (a palette that is behind the window, as one can be
+-- with no window manager, changes nothing there)
 function tourToolsAside pRect
-   local tTools
+   local tTools, tOver, tWith, tNow, tLast, tStart, tHow
    if there is not a stack "revTools" then return false
    if the mode of stack "revTools" is 0 or not the visible of stack "revTools" then return false
    put the effective rect of stack "revTools" into tTools
    if item 1 of pRect < item 3 of tTools and item 3 of pRect > item 1 of tTools \
          and item 2 of pRect < item 4 of tTools and item 4 of pRect > item 2 of tTools then
-      tourRecord "INFO the Tools palette (" & tTools & ") is over" && pRect & ": hidden while the pixels are read"
+      put max(item 1 of pRect, item 1 of tTools), max(item 2 of pRect, item 2 of tTools), \
+            min(item 3 of pRect, item 3 of tTools), min(item 4 of pRect, item 4 of tTools) into tOver
+      set the caseSensitive to true
+      export snapshot from rect tOver to tWith as PNG
       hide stack "revTools"
-      tourWait 300
+      put the milliseconds into tStart
+      put "the screen did not change there in" into tHow
+      tourWait 200
+      repeat while the milliseconds - tStart < 3000
+         export snapshot from rect tOver to tNow as PNG
+         if tNow is not tWith then
+            put "gone after" into tHow
+            if tNow is tLast then exit repeat
+         end if
+         put tNow into tLast
+         tourWait 100
+      end repeat
+      tourRecord "INFO the Tools palette (" & tTools & ") is over" && pRect & ": hidden while the pixels are read," && \
+            tHow && the milliseconds - tStart && "ms"
       return true
    end if
    return false
