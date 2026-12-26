@@ -2993,6 +2993,23 @@ Chunk_term MCChunk::getlastchunktype(void)
 	return CT_UNDEFINED;
 }
 
+// OXT-Beyond: works out the first number of a part of a variable that cannot
+//   be read (evalvarchunk), which adds to the list of errors what it always has
+MC_NOT_DURING_CALLS void MCChunk::evalfirstnumber(MCExecContext& ctxt)
+{
+    MCCRef *t_parts[] = {cline, paragraph, sentence, item, word, trueword,
+                         token, character, codepoint, codeunit};
+    for (MCCRef *t_part : t_parts)
+    {
+        if (t_part != nil && (t_part -> etype == CT_RANGE || t_part -> etype == CT_EXPRESSION))
+        {
+            integer_t t_number;
+            ctxt . EvalExprAsInt(t_part -> startpos, EE_CHUNK_BADRANGESTART, t_number);
+            break;
+        }
+    }
+}
+
 bool MCChunk::evalvarchunk(MCExecContext& ctxt, bool p_whole_chunk, bool p_force, MCVariableChunkPtr& r_chunk)
 {
     // OXT-Beyond: a byte chunk marks the variable's value as data (its
@@ -3019,31 +3036,14 @@ bool MCChunk::evalvarchunk(MCExecContext& ctxt, bool p_whole_chunk, bool p_force
     else if (isstringchunk())
         MCEngineMarkVariable(ctxt, destvar, false, r_chunk . mark);
 
-    // OXT-Beyond: a byte of a chunk of text ("put x into byte 1 of word 2
-    // of tVar") marks the variable as data, its bytes, and then finds the
-    // line, item or word in them. Those steps read the text they are given
-    // as a string, and data is not one: 32-bit engines crashed on it
-    // (signal 11), and "last word" or "word -1" counted bytes, not words.
-    // The bytes become a native string of the same length, one character
-    // to a byte, so every offset is the same byte offset as before, and the
-    // byte step makes it data again (MCStringsMarkBytesOfTextByRange/
-    // ByOrdinal). A byte of the variable alone is left as data.
-    if (isdatachunk() && isstringchunk() && !ctxt . HasError() &&
-        r_chunk . mark . text != nil &&
-        MCValueGetTypeCode(r_chunk . mark . text) == kMCValueTypeCodeData)
+    // OXT-Beyond: a variable that cannot be read, as with a mistake in the key
+    //   ("last line of tArray[1 / 0]"), leaves no text here. The part was looked
+    //   for all the same, in whatever the memory held, and the engine crashed.
+    if (ctxt . HasError())
     {
-        MCStringRef t_native;
-        uindex_t t_byte_count = MCDataGetLength((MCDataRef)r_chunk . mark . text);
-        if (t_byte_count == 0)
-            t_native = MCValueRetain(kMCEmptyString);
-        else if (!MCStringCreateWithNativeChars((const char_t *)MCDataGetBytePtr((MCDataRef)r_chunk . mark . text),
-                                                t_byte_count, t_native))
-        {
-            ctxt . Throw();
-            return false;
-        }
-        MCValueRelease(r_chunk . mark . text);
-        r_chunk . mark . text = t_native;
+        evalfirstnumber(ctxt);
+        ctxt . LegacyThrow(EE_CHUNK_CANTMARK);
+        return false;
     }
 
     // OXT-Beyond: a byte of a chunk of text ("put x into byte 1 of word 2
@@ -3055,7 +3055,7 @@ bool MCChunk::evalvarchunk(MCExecContext& ctxt, bool p_whole_chunk, bool p_force
     // to a byte, so every offset is the same byte offset as before, and the
     // byte step makes it data again (MCStringsMarkBytesOfTextByRange/
     // ByOrdinal). A byte of the variable alone is left as data.
-    if (isdatachunk() && isstringchunk() && !ctxt . HasError() &&
+    if (isdatachunk() && isstringchunk() &&
         r_chunk . mark . text != nil &&
         MCValueGetTypeCode(r_chunk . mark . text) == kMCValueTypeCodeData)
     {
