@@ -74,7 +74,9 @@ struct Breakpoint
 // "button 1, somehandler, somevar, someexp"
 struct WatchedVariable
 {
+	// (none for a global variable, which is watched in all scripts)
 	MCObjectHandle object;
+	// (none if it is watched in the whole script of the object)
 	MCNewAutoNameRef handlername;
 	MCNewAutoNameRef varname;
 	MCAutoStringRef expression;
@@ -719,7 +721,8 @@ void MCDebugger::SetWatchedVariables(MCExecContext& ctxt, MCStringRef p_input)
 				WatchedVariable t_watched;
 				if (t_resolved_object)
 					t_watched.object = t_object.object;
-				/* UNCHECKED */ MCNameCreate(*t_hname, &t_watched.handlername);
+				if (!MCStringIsEmpty(*t_hname))
+					/* UNCHECKED */ MCNameCreate(*t_hname, &t_watched.handlername);
 				/* UNCHECKED */ MCNameCreate(*t_vname, &t_watched.varname);
 				t_watched.expression.Reset(*t_express);
 				s_watched_variables.push_back(t_watched);
@@ -754,39 +757,64 @@ bool MCDebugger::CopyWatchedVariables(MCStringRef& r_text)
 	return MCListCopyAsString(*t_list, r_text);
 }
 
+// Whether this is the variable p_name of the handler that ctxt runs
+static bool MCB_iswatched(const WatchedVariable& p_watched, MCExecContext& ctxt, MCNameRef p_name, bool p_is_global)
+{
+	if (!MCNameIsEqualToCaseless(p_name, *p_watched.varname))
+		return false;
+
+	if (!p_watched.object.IsBound())
+		return p_is_global;
+
+	// (it may have been deleted since)
+	if (!p_watched.object.IsValid())
+		return false;
+
+	// The script is that of the object, or of its behavior
+	MCParentScriptUse *t_behavior = ctxt.GetParentScript();
+	if (!p_watched.object.IsBoundTo(ctxt.GetObject())
+		&& !(t_behavior != nil && p_watched.object.IsBoundTo(t_behavior->GetParent()->GetObject())))
+		return false;
+
+	return !p_watched.handlername.IsSet()
+		|| (ctxt.GetHandler() != nil && ctxt.GetHandler()->hasname(*p_watched.handlername));
+}
+
+// Whether a condition is true in the handler that ctxt runs. It is not if there is something
+// wrong with it: that is no error of the script, which goes on
+static bool MCB_conditionistrue(MCExecContext& ctxt, MCStringRef p_condition)
+{
+	MCExecContext t_ctxt(ctxt);
+	MCScriptResultKeeper t_result;
+	MCObjectHandle t_error_object = MCerrorptr;
+	MCerrorlock++;
+	MCtrylock++;
+
+	MCAutoValueRef t_value;
+	MCAutoBooleanRef t_is_true;
+	t_ctxt.eval(t_ctxt, p_condition, &t_value);
+	bool t_success = !t_ctxt.HasError() && t_ctxt.ConvertToBoolean(*t_value, &t_is_true);
+
+	MCtrylock--;
+	MCerrorlock--;
+	MCerrorptr = t_error_object;
+	return t_success && *t_is_true == kMCTrue;
+}
+
 void MCB_variablechanged(MCExecContext &ctxt, MCNameRef p_name, bool p_is_global, const MCExecValue& p_value)
 {
-	// (The debugger can watch other ones while the script stands still, and so can what a
-	// condition calls)
-	for (size_t i = 0 ; i < s_watched_variables.size() ; i++)
+	// (The first that there is for it counts)
+	for (const WatchedVariable& t_watched : s_watched_variables)
 	{
-		const WatchedVariable& t_watched = s_watched_variables[i];
-		if ((!t_watched.object.IsValid() || t_watched.object == ctxt.GetObject())
-			&& (!t_watched.handlername.IsSet()
-				|| (ctxt.GetHandler() != nil && ctxt.GetHandler()->hasname(*t_watched.handlername)))
-			&& MCNameIsEqualToCaseless(p_name, *t_watched.varname))
-		{
-			// If this is a global watch (object == handlername == nil) then
-			// check that this var is a global - if not carry on the search.
-			if (!t_watched.object.IsBound() && !t_watched.handlername.IsSet() && !p_is_global)
-				continue;
+		if (!MCB_iswatched(t_watched, ctxt, p_name, p_is_global))
+			continue;
 
-			if (!MCStringIsEmpty(*t_watched.expression))
-			{
-				MCAutoStringRef t_condition;
-				t_condition.Reset(*t_watched.expression);
-
-				MCAutoValueRef t_val;
-				ctxt.eval(ctxt, *t_condition, &t_val);
-
-				MCAutoBooleanRef t_bool;
-				if (!ctxt.HasError() && ctxt.ConvertToBoolean(*t_val, &t_bool) && *t_bool == kMCTrue)
-					MCB_setvalue(ctxt, p_value, p_name);
-			}
-			else
-				MCB_setvalue(ctxt, p_value, p_name);
-
-			break;
-		}
+		// (What the condition calls, and the debugger, can watch other ones: t_watched may be
+		// gone after this)
+		MCAutoStringRef t_condition;
+		t_condition.Reset(*t_watched.expression);
+		if (MCStringIsEmpty(*t_condition) || MCB_conditionistrue(ctxt, *t_condition))
+			MCB_setvalue(ctxt, p_value, p_name);
+		return;
 	}
 }

@@ -42,7 +42,8 @@ a message, and last the handler to run:
    gone         it deletes the stack "Elsewhere" before it lets the script go on
    quit         it quits, and does not let the script go on
    watch        it watches the variable tValue of the handler "steps"
-   watched <a>  it watches this ("a" at the start is the button), and has no
+   watched <a>  it watches this ("a" at the start is the button, and "b" the
+                one with its behavior; a bar is where a line ends), and has no
                 breakpoint
    contexts     it writes who has called whom
    behavior     (the handler is in the behavior of the button)
@@ -138,10 +139,19 @@ private command _next
       set the watchedVariables to sButton & ",steps,tValue,"
    end if
    if _does("watched") then
-      local tWatched
+      local tWatched, tEach, tLines
       put word (wordOffset("watched", sWords) + 1) of sWords into tWatched
-      if char 1 of tWatched is "a" then put sButton into char 1 of tWatched
-      set the watchedVariables to tWatched
+      replace "|" with return in tWatched
+      repeat for each line tEach in tWatched
+         if char 1 of tEach is "a" then
+            put sButton into char 1 of tEach
+         else if char 1 of tEach is "b" then
+            put sScripted into char 1 of tEach
+         end if
+         put tEach & return after tLines
+      end repeat
+      delete the last char of tLines
+      set the watchedVariables to tLines
    end if
    send the last word of sWords to sButton in 0 seconds
    send "_done" to me in 20 milliseconds
@@ -209,7 +219,11 @@ private function _ScriptOfTheButton pBody
          "end leaves|" & \
          "on body|" & \
          pBody & "|" & \
-         "end body|" into tScript
+         "end body|" & \
+         "on addsToGlobal|" & \
+         "   global gValue|" & \
+         "   add 1 to gValue|" & \
+         "end addsToGlobal|" into tScript
    replace "counted|' to" with "counted' & return to" in tScript
    replace "goes on|" with "goes on' & return & '" in tScript
    replace "caught|" with "caught' & return & '" in tScript
