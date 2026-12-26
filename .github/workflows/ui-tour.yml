@@ -147,10 +147,10 @@ jobs:
 
       # A release has the web IDE among its files. Of a nightly, or of a
       # commit, it is what the newest Web IDE run of main kept that was of
-      # the commit or of one before it (web-ide.yml runs for each commit that
-      # changes what the web IDE is made of), in the repository that builds
-      # main or, for older ones, the public one. (The number of a run has
-      # eleven digits: a commit's first few could be digits only as well)
+      # the commit or of one before it (web-ide.yml runs on main in a night
+      # when what the web IDE is made of has changed), in the repository that
+      # builds main or, for older ones, the public one. (The number of a run
+      # has eleven digits: a commit's first few could be digits only as well)
       - name: Download the web IDE
         if: matrix.runner == 'web'
         env:
