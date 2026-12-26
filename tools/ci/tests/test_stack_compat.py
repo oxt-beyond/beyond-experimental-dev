@@ -363,8 +363,9 @@ class Outcomes(unittest.TestCase):
         self.assertIn('#### `b.rev` (REGRESSION: this build cannot read it)', stack_compat.report(results, 't'))
         for bad in results[1:]:
             found = {'a.rev': results[0], 'b/c.rev': bad}
-            with mock.patch.object(stack_compat, 'compare_stack',
-                                   lambda before, after, stack, *_: found.get(os.path.relpath(stack, REPO), results[0])):
+            # (named as on Linux on Windows too)
+            with mock.patch.object(stack_compat, 'compare_stack', lambda before, after, stack, *_:
+                                   found.get(os.path.relpath(stack, REPO).replace(os.sep, '/'), results[0])):
                 for flags, status in (((), 0), (('--fail-on-regression',), 1), (('--fail-on-difference',), 1)):
                     self.assertEqual(self.run_with({}, *flags)[0], status, (bad['stack'], flags))
 
