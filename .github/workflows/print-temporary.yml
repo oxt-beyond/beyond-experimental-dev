@@ -1,4 +1,4 @@
-# For one run only: what a card without colours of its own looks like
+# For two runs only: what a card without colours of its own looks like
 # printed to a PDF, by the released 0.2.10, on a Mac and a Windows computer
 # in the dark and in the light appearance, told in the runs' annotations.
 # Not to be merged.
@@ -60,17 +60,22 @@ jobs:
             fi
           else
             curl -sSfL -o e.zip "$RELEASE-win-x86_64-binaries.zip"
-            unzip -q e.zip 'win-x86_64-bin/standalone-community.exe' 'win-x86_64-bin/revpdfprinter.dll'
+            APPEARANCE="${{ matrix.appearance }}" python - <<'E'
+          import os, winreg, zipfile
+          z = zipfile.ZipFile('e.zip')
+          for n in ('win-x86_64-bin/standalone-community.exe', 'win-x86_64-bin/revpdfprinter.dll'):
+              z.extract(n)
+          k = winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize', 0, winreg.KEY_SET_VALUE)
+          winreg.SetValueEx(k, 'AppsUseLightTheme', 0, winreg.REG_DWORD, 0 if os.environ['APPEARANCE'] == 'dark' else 1)
+          E
             echo "ENGINE=$(pwd -W)/win-x86_64-bin/standalone-community.exe" >> "$GITHUB_ENV"
             echo "HERE=$(cd "$GITHUB_WORKSPACE" && pwd -W)" >> "$GITHUB_ENV"
-            light=1
-            if [ "${{ matrix.appearance }}" = dark ]; then light=0; fi
-            MSYS2_ARG_CONV_EXCL='*' reg add 'HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' /v AppsUseLightTheme /t REG_DWORD /d $light /f
           fi
       - name: Print
         run: |
           export OXT_OUT="$HERE/out"
-          python3 - <<'E'
+          PY=python3; if [ "$RUNNER_OS" = Windows ]; then PY=python; fi
+          $PY - <<'E'
           import os, subprocess
           subprocess.run([os.environ['ENGINE'], os.environ['HERE'] + '/tools/ci/print-temporary.livecodescript'], timeout=90)
           E
@@ -79,8 +84,8 @@ jobs:
           sed -e 's/%/%25/g' -e 's/$/%0A/' out.txt | tr -d '\r\n'
           echo
       - name: The page
-        run: python3 tools/ci/pack-temporary.py out.pdf 0
+        run: python${{ runner.os == 'macOS' && '3' || '' }} tools/ci/pack-temporary.py out.pdf 0
       - name: The page, further
-        run: python3 tools/ci/pack-temporary.py out.pdf 10
+        run: python${{ runner.os == 'macOS' && '3' || '' }} tools/ci/pack-temporary.py out.pdf 10
       - name: The page, to its end
-        run: python3 tools/ci/pack-temporary.py out.pdf 20
+        run: python${{ runner.os == 'macOS' && '3' || '' }} tools/ci/pack-temporary.py out.pdf 20

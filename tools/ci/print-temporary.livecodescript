@@ -17,6 +17,11 @@ private command make pKind, pName, pRect
 end make
 
 on startup
+   -- (a Mac takes its appearance after the startup message)
+   send "printIt" to me in 1 second
+end startup
+
+on printIt
    local tName
    try
       create stack "Plain"
@@ -101,4 +106,4 @@ on startup
       say "ERROR" && tError
    end try
    quit
-end startup
+end printIt
