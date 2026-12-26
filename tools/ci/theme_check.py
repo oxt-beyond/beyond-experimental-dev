@@ -70,8 +70,9 @@ PDF_LIBRARY = {'linux': 'revpdfprinter.so', 'windows': 'revpdfprinter.dll', 'mac
 OUTSIDE = '640,220'
 # All that a menu can be in: the window, and what is right of it and below
 AROUND = '-20,-20,680,680'
-# A place on every card where there is nothing
-CARD = '596,436'
+# A place on every card where there is nothing (away from the edge: there the mouse sizes
+# the windows of macOS)
+CARD = '580,420'
 # How far apart the places are that are clicked first
 COARSE = 8
 # How far below the place that opens a menu the pointer goes to look at its items
