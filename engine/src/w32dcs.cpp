@@ -519,21 +519,13 @@ static int32_t snapoffsetx, snapoffsety;
 #define DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1 19
 #endif
 
-typedef HRESULT (CALLBACK *DwmIsCompositionEnabledPtr)(BOOL *p_enabled);
 typedef HRESULT (WINAPI *DwmSetWindowAttributePtr)(HWND hwnd, DWORD dwAttribute, LPCVOID pvAttribute, DWORD cbAttribute);
 static HMODULE s_dwmapi_library = NULL;
 static bool s_dwmapi_loaded = false;
-static DwmIsCompositionEnabledPtr s_dwm_is_composition_enabled = NULL;
 static DwmSetWindowAttributePtr s_dwm_set_window_attribute = NULL;
 
-// Loads dwmapi.dll once and resolves every entry point used here. The
-// snapshot code (DwmIsCompositionEnabled) and the dark title bars
-// (DwmSetWindowAttribute) used to load it each on their own, and whichever
-// ran first only resolved its own function: once a window had been created
-// (which sets the title bar), the snapshot code found the library loaded
-// and called a DwmIsCompositionEnabled that was never resolved, so every
-// "import/export snapshot" from the screen crashed. Callers check the
-// function they need for NULL.
+// Loads dwmapi.dll once and resolves the entry point used here, which callers
+// check for NULL.
 static void s_ensure_dwmapi(void)
 {
 	if (s_dwmapi_loaded)
@@ -544,27 +536,9 @@ static void s_ensure_dwmapi(void)
 	if (s_dwmapi_library == NULL)
 		return;
 
-	s_dwm_is_composition_enabled = (DwmIsCompositionEnabledPtr)GetProcAddress(s_dwmapi_library, "DwmIsCompositionEnabled");
-
 	//-- tperry 11th October 2025
 	// Load DwmSetWindowAttribute for dark mode support
 	s_dwm_set_window_attribute = (DwmSetWindowAttributePtr)GetProcAddress(s_dwmapi_library, "DwmSetWindowAttribute");
-}
-
-static bool WindowsIsCompositionEnabled(void)
-{
-	if (MCOSVersionGetCurrent() < MCOSVersionMake(6,0,0))
-		return false;
-
-	s_ensure_dwmapi();
-	if (s_dwm_is_composition_enabled == NULL)
-		return false;
-
-	BOOL t_enabled;
-	if (s_dwm_is_composition_enabled(&t_enabled) != S_OK)
-		return false;
-
-	return t_enabled != FALSE;
 }
 
 //-- tperry 4th November 2025
@@ -757,9 +731,6 @@ bool create_temporary_dib(HDC p_dc, uint4 p_width, uint4 p_height, HBITMAP& r_bi
 
 MCImageBitmap *MCScreenDC::snapshot(MCRectangle &r, uint4 window, MCStringRef displayname, MCPoint *size)
 {
-	bool t_is_composited;
-	t_is_composited = WindowsIsCompositionEnabled();
-
 	expose();
 	//make the parent window to be the invisible window, so that the snapshot window icon
 	//does not show up in the desktop taskbar.
@@ -786,18 +757,11 @@ MCImageBitmap *MCScreenDC::snapshot(MCRectangle &r, uint4 window, MCStringRef di
 	             t_device_viewport . x, t_device_viewport . y, t_device_viewport . width, t_device_viewport . height, SWP_NOACTIVATE | SWP_SHOWWINDOW
 	             | SWP_DEFERERASE | SWP_NOREDRAW);
 
-	if (t_is_composited)
-	{
-		snaphdc = GetDC(NULL);
-		snapoffsetx = t_device_viewport . x;
-		snapoffsety = t_device_viewport . y;
-	}
-	else
-	{
-		snaphdc = GetDC(hwndsnap); // Released
-		snapoffsetx = 0;
-		snapoffsety = 0;
-	}
+	// (Windows puts the desktop together from the windows' own pictures, always
+	// since Windows 8, so it is only the whole screen that has all of them)
+	snaphdc = GetDC(NULL);
+	snapoffsetx = t_device_viewport . x;
+	snapoffsety = t_device_viewport . y;
 
 	// IM-2014-04-02: [[ Bug 12109 ]] Calculate snapshot rect in screen coords
 	MCRectangle t_device_snaprect;
@@ -841,7 +805,7 @@ MCImageBitmap *MCScreenDC::snapshot(MCRectangle &r, uint4 window, MCStringRef di
 				ShowWindow(hwndsnap, SW_HIDE);
 				if ((w = WindowFromPoint(p)) == NULL)
 				{
-					ReleaseDC(hwndsnap, snaphdc);
+					ReleaseDC(NULL, snaphdc);
 					DestroyWindow(hwndsnap);
 					return NULL;
 				}
@@ -890,14 +854,8 @@ MCImageBitmap *MCScreenDC::snapshot(MCRectangle &r, uint4 window, MCStringRef di
 				
 				// MW-2012-09-19: [[ Bug 4173 ]] Add the 'CAPTUREBLT' flag to make sure
 				//   layered windows are included.
-				if (t_is_composited)
-					StretchBlt(snapdesthdc, 0, 0, t_width, t_height,
-								snaphdc, t_device_snaprect . x, t_device_snaprect . y, t_device_snaprect . width, t_device_snaprect . height, CAPTUREBLT | SRCCOPY);
-				else
-				{
-					StretchBlt(snapdesthdc, 0, 0, t_width, t_height,
-						snaphdc, t_device_snaprect.x - t_device_viewport . x, t_device_snaprect.y - t_device_viewport . y, t_device_snaprect . width, t_device_snaprect . height, CAPTUREBLT | SRCCOPY);
-				}
+				StretchBlt(snapdesthdc, 0, 0, t_width, t_height,
+							snaphdc, t_device_snaprect . x, t_device_snaprect . y, t_device_snaprect . width, t_device_snaprect . height, CAPTUREBLT | SRCCOPY);
 				SelectObject(snapdesthdc, obm);
 			}
 		}
@@ -912,10 +870,7 @@ MCImageBitmap *MCScreenDC::snapshot(MCRectangle &r, uint4 window, MCStringRef di
 	SetWindowPos(hwndsnap, HWND_TOPMOST,
 		t_screenrect.x, t_screenrect.y, t_screenrect.width, t_screenrect.height,
 		SWP_HIDEWINDOW | SWP_DEFERERASE | SWP_NOREDRAW);
-	if (t_is_composited)
-		ReleaseDC(NULL, snaphdc);
-	else
-		ReleaseDC(hwndsnap, snaphdc);
+	ReleaseDC(NULL, snaphdc);
 	DestroyWindow(hwndsnap);
 
 	MCImageBitmap *t_bitmap = nil;
