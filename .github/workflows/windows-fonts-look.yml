@@ -47,17 +47,27 @@ jobs:
           7z e -y "-o$env:RUNNER_TEMP\old" $f -r standalone-community.exe LiveCode-Community.exe revpdfprinter.dll | Select-Object -Last 3
           Get-ChildItem "$env:RUNNER_TEMP\old", "$env:RUNNER_TEMP\new" -Recurse -Filter *.exe | Format-Table FullName, Length -AutoSize | Out-String | Write-Host
 
-      - name: Texts and fonts
-        timeout-minutes: 6
-        run: python tools/ci/look/fonts.py "$env:RUNNER_TEMP\old\standalone-community.exe" (Get-ChildItem "$env:RUNNER_TEMP\new" -Recurse -Filter standalone-community.exe | Select-Object -First 1).FullName "$env:RUNNER_TEMP\fonts"
+      - name: The title of a document that .NET prints with the same printer
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $d = New-Object System.Drawing.Printing.PrintDocument
+          $d.DocumentName = 'The title of a job ' + [char]0x142 + [char]0x4e2d + [char]0xe9
+          $d.PrinterSettings.PrinterName = 'Microsoft Print to PDF'
+          $d.PrinterSettings.PrintToFile = $true
+          $d.PrinterSettings.PrintFileName = "$env:RUNNER_TEMP\net.pdf"
+          $d.PrintController = New-Object System.Drawing.Printing.StandardPrintController
+          $d.add_PrintPage({ param($s, $e) $e.Graphics.FillRectangle([System.Drawing.Brushes]::Red, 10, 10, 50, 50) })
+          $d.Print()
+          Start-Sleep -Seconds 4
+          python -c "import re, sys; print(re.findall(rb'/Title.{0,120}', open(sys.argv[1], 'rb').read(), re.DOTALL))" "$env:RUNNER_TEMP\net.pdf"
+          [Environment]::OSVersion.VersionString
 
       - name: Print and print dialogs, 0.2.10
         if: ${{ !cancelled() }}
         timeout-minutes: 6
         continue-on-error: true
-        run: |
-          Get-PrinterPort | Format-Table Name, Description -AutoSize | Out-String | Write-Host
-          python tools/ci/look/print_check_old.py --old --more-printers --engine "$env:RUNNER_TEMP\old\standalone-community.exe" --out "$env:RUNNER_TEMP\check-old"
+        run: python tools/ci/look/print_check_old.py --old --more-printers --engine "$env:RUNNER_TEMP\old\standalone-community.exe" --out "$env:RUNNER_TEMP\check-old"
 
       - name: Print and print dialogs, this branch
         if: ${{ !cancelled() }}
@@ -65,5 +75,5 @@ jobs:
         run: |
           python tools/ci/look/print_check_old.py --more-printers --engine (Get-ChildItem "$env:RUNNER_TEMP\new" -Recurse -Filter standalone-community.exe | Select-Object -First 1).FullName --out "$env:RUNNER_TEMP\check-new"
           $status = $LASTEXITCODE
-          Get-Printer | Format-Table Name, DriverName, PortName -AutoSize | Out-String | Write-Host
+          python -c "import re, sys; print(re.findall(rb'/Title.{0,120}', open(sys.argv[1], 'rb').read(), re.DOTALL))" "$env:RUNNER_TEMP\check-new\one card.pdf"
           exit $status

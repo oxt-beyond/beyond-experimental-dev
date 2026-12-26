@@ -27,15 +27,16 @@ It prints with "Microsoft Print to PDF", which every Windows has, into files, an
 never with another printer. Then it reads the pages:
 
   * JOBS: which cards are on them, in what order and where; the paper and its
-    direction; copies, some of the pages, the title;
+    direction; two copies, some of the pages, the title;
   * each word of a card is on the paper where the field has it, and as large as
     the textSize says, in seven fonts and three sizes. It was up to 12% wider or
     narrower than on the screen, so that the parts of a line ran into each other.
 
 --more-printers adds two printers for as long as the check runs, and prints into
 files with them too: one like that with Polish and Chinese letters in its name, and
-one with another driver of Windows' own, which can print without colours. It is for
-a machine of the builds: only an administrator can add one.
+one with another driver of Windows' own, which can print without colours, and the
+copies of a page one after the other. It is for a machine of the builds: only an
+administrator can add one.
 
 "answer printer" and "answer page setup" open Windows' own dialogs. STEPS has
 what is clicked in each, as somebody would, and what the script has after it, and
@@ -69,9 +70,9 @@ from drawing_diff import WORD, lc_path, placed, read_pdf, string_bytes, wait_for
 SCRIPT = os.path.join(HERE, 'windows-print-check.livecodescript')
 PRINTER = 'Microsoft Print to PDF'
 # With --more-printers: a name with letters that native text has not, and a printer
-# whose driver leaves the colours out when it is told to, and writes PostScript
-SECOND, IN_GREY = '\u0141\u00f3d\u017a \u4e2d\u6587', 'OXT print check'
-MORE = ((SECOND, 'Microsoft Print To PDF', 'PORTPROMPT:'), (IN_GREY, 'MS Publisher Color Printer', 'FILE:'))
+# whose driver has settings that PRINTER has not, and writes PostScript
+SECOND, POSTSCRIPT = '\u0141\u00f3d\u017a \u4e2d\u6587', 'OXT print check'
+MORE = ((SECOND, 'Microsoft Print To PDF', 'PORTPROMPT:'), (POSTSCRIPT, 'MS Publisher Color Printer', 'FILE:'))
 # The red box of the script's cards, and where a card is on the paper: its left
 # and top, and its scale
 BOX = (330, 5, 430, 30)
@@ -95,18 +96,28 @@ OLD_MODE = struct.pack('<32s4HI13h32sH13I', PRINTER.encode(), 0x401, 0, 156, 0, 
                        2, 9, 0, 0, 0, 3, 0, 0, 1, 0, 0, 0, 0, b'A4', 0, *[0] * 13)
 
 
-def job(name, pages, sets='', prints='printCards 1, 1', at=AT, results=',,', has='', colours=None):
+def job(name, pages, sets='', prints='printCards 1, 1', at=AT, results=',,', has='', kind='.pdf'):
     """A print job: its name; the cards on its pages, or None when it makes no
     file; what the script sets before it; what it prints; where the card is on the
     paper; the results of opening, printing and closing; what is set then (the
-    script's whatIsSet), or a part of it; for one in PostScript, whether it is in
-    colour."""
+    script's whatIsSet), or a part of it; the end of its file's name."""
     return {'name': name, 'pages': pages, 'sets': sets, 'prints': prints, 'at': at, 'results': results, 'has': has,
-            'colours': colours}
+            'kind': kind}
+
+
+def postscript_job(name, sets, has, copies=1, colours=True, **more):
+    """One with the printer POSTSCRIPT; also: how many times the printer is told to
+    print each page, and whether they are in colour."""
+    sets = ('set the printerName to "%s"; %s; set the printerOutput to "file:" & $OXT_PRINT_CHECK_OUT & "/%s.ps"' %
+            (POSTSCRIPT, sets, name))
+    return dict(job(name, has=has + '|all|file:%s.ps|%s' % (name, POSTSCRIPT), sets=sets, kind='.ps', **more),
+                copies=copies, colours=colours)
 
 
 ALL = 'printCards 1, 4'
-TITLE = 'The title of %s \u0142'
+# (The printer of Windows Server 2022 leaves the first byte of a letter out of the
+# title, and this one is a B then. From native text it is a question mark.)
+TITLE, TITLE_THERE = 'The title of %s \u0142', 'The title of %s B'
 A4 = 'set the printPaperSize to 595, 842; '
 JOBS = (
     job('one card', [1], has=' portrait|72,72,72,72|1 true|true|all|file:one card.pdf'),
@@ -115,8 +126,6 @@ JOBS = (
     job('A4 landscape', [1], A4 + 'set the printPaperOrientation to "landscape"', has='595,842 landscape'),
     job('landscape turned', [1], 'set the printPaperOrientation to "reverse landscape"', has=' reverse landscape'),
     job('two copies', [1, 2, 3, 4, 1, 2, 3, 4], 'set the printCopies to 2', ALL, has='|2 true|'),
-    job('two copies apart', [1, 1, 2, 2, 3, 3, 4, 4], 'set the printCopies to 2; set the printCollate to false', ALL,
-        has='|2 false|'),
     job('some pages', [2, 3], 'set the printRanges to "2-3"', ALL, has='|2-3|'),
     job('pages apart', [1, 4], 'set the printRanges to "1,4"', ALL, has='|1,4|'),
     job('margins', [1], 'set the printMargins to 100, 20, 30, 40', at=(100, 20, 1), has='|100,20,30,40|'),
@@ -138,11 +147,12 @@ MORE_JOBS = (
         'set the printerSettings to it; set the printTitle to "The title of another name" && numToCodepoint(322); '
         'set the printerOutput to "file:" & $OXT_PRINT_CHECK_OUT & "/another name.pdf"' % SECOND,
         has='|file:another name.pdf|' + SECOND),
-) + tuple(
-    job(name, [1], 'set the printerName to "%s"; set the printColors to %s; '
-        'set the printerOutput to "file:" & $OXT_PRINT_CHECK_OUT & "/%s.ps"' % (IN_GREY, colours, name),
-        has='|%s|all|file:%s.ps|%s' % (colours, name, IN_GREY), colours=colours == 'true')
-    for name, colours in (('in colour', 'true'), ('without colours', 'false')))
+    postscript_job('in colour', 'set the printColors to true', '|1 true|true', pages=[1]),
+    postscript_job('without colours', 'set the printColors to false', '|1 true|false', pages=[1], colours=False),
+    postscript_job('copies together', 'set the printCopies to 2', '|2 true|true', pages=[1, 2, 3, 4] * 2, prints=ALL),
+    postscript_job('copies apart', 'set the printCopies to 2; set the printCollate to false', '|2 false|true', copies=2,
+                   pages=[1, 2, 3, 4], prints=ALL),
+)
 
 # Then what the script does without printing, one after the other: what it is about;
 # the title of the dialog that opens, if one does; the statements; what is clicked in
@@ -152,7 +162,8 @@ MORE_JOBS = (
 # with its field 1152. In the page setup 1 is OK, 2 Cancel, 1056 and 1057 the two
 # directions. (The copies are not looked at: with a printer that has none of its own,
 # as this one, Windows gives one copy back. Nor is what this printer has no setting
-# for: it prints in colour, whatever is asked of it, and Windows says so.)
+# for: it prints in colour, with the copies together, whatever is asked of it, and
+# Windows says so.)
 START = 'reset printing; set the printerName to "%s"; ' % PRINTER + A4
 SHEET = '595,842 landscape|72,72,72,72|*|true|'
 STEPS = (
@@ -329,8 +340,8 @@ def judge_job(what, line, data, words):
         return [(False, name, said + ', not "%s" and %s' % (what['results'], what['has']))]
     if data is None or what['pages'] is None:
         return [((data is None) == (what['pages'] is None), name, 'there is %s file' % ('no' if data is None else 'a'))]
-    if what['colours'] is not None:
-        return [judge_colours(what, data)]
+    if what['kind'] == '.ps':
+        return [judge_postscript(what, data)]
     try:
         title, pages = read_pages(data)
     except (ValueError, LookupError, AttributeError, StopIteration) as e:
@@ -341,7 +352,7 @@ def judge_job(what, line, data, words):
     cards = [card_of(page, at) for page in pages]
     if cards != what['pages']:
         wrong.append('the cards on its pages are %s, not %s' % (cards, what['pages']))
-    if title != TITLE % name:
+    if title not in (TITLE % name, TITLE_THERE % name):
         wrong.append('its title is "%s"' % title)
     box = tuple(at[i % 2] + BOX[i] * at[2] for i in range(4))
     for i, page in enumerate(pages, 1):
@@ -357,17 +368,23 @@ def judge_job(what, line, data, words):
          '%d of %d are not: %s' % (len(x), len(words), '; '.join(x)[:1500])) for x in [words_in_place(pages[0], words, at)]])
 
 
-def judge_colours(what, data):
-    """The check of a page in PostScript, whose driver writes a colour as "1 0 0 1
-    scol", and a grey as "0.3 0 scol"."""
-    page = data[data.find(b'%%Page: '):].decode('latin-1')
+def judge_postscript(what, data):
+    """The check of a file in PostScript: its pages, how many times each of them is
+    asked for, and their colours. The driver writes "1 0 0 1 scol" for a colour and
+    "0.3 0 scol" for a grey."""
+    pages = ('\n' + data.decode('latin-1')).split('\n%%Page: ')
+    copies = re.search(r'NumCopies (\d+)', pages[0])
+    wrong = []
+    if (len(pages) - 1, int(copies.group(1)) if copies else 1) != (len(what['pages']), what['copies']):
+        wrong.append('it has %d pages, and %s copies of each' % (len(pages) - 1, copies.group(1) if copies else 'no'))
     number = r'(\d*\.?\d+)'
-    colours = {tuple(float(x) for x in found) for found in re.findall(r' '.join([number] * 3) + r' 1 scol\b', page)}
-    colours = {x for x in colours if max(x) - min(x) > 0.01}
-    greys = {float(x) for x in re.findall(number + r' 0 scol\b', page)} - {0, 1}
-    if what['colours']:
-        return (1, 0, 0) in colours, what['name'], 'its box is not red: its colours are %s' % sorted(colours)
-    return bool(greys and not colours), what['name'], 'its colours are %s, its greys %s' % (sorted(colours), sorted(greys))
+    for i, page in enumerate(pages[1:], 1):
+        colours = {tuple(float(x) for x in found) for found in re.findall(' '.join([number] * 3) + r' 1 scol\b', page)}
+        colours = {x for x in colours if max(x) - min(x) > 0.01}
+        greys = {float(x) for x in re.findall(number + r' 0 scol\b', page)} - {0, 1}
+        if ((1, 0, 0) not in colours) if what['colours'] else (colours or not greys):
+            wrong.append('page %d has the colours %s and the greys %s' % (i, sorted(colours), sorted(greys)))
+    return not wrong, what['name'], '; '.join(wrong)[:1500]
 
 
 def matches(got, expected):
@@ -523,11 +540,6 @@ def remove_printers():
     powershell(["Get-Printer | Where-Object Name -in %s | Remove-Printer" % ', '.join("'%s'" % x[0] for x in MORE)])
 
 
-def file_of(what):
-    """The name of the file that a job prints into."""
-    return what['name'] + ('.pdf' if what['colours'] is None else '.ps')
-
-
 def run(engine, out, jobs=JOBS):
     with open(os.path.join(out, 'steps.txt'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(steps(jobs))
@@ -548,7 +560,7 @@ def run(engine, out, jobs=JOBS):
     # (Windows writes a file after the job was closed)
     files, lines, until = {}, read_lines(lines_file), time.time() + 60
     for what in jobs:
-        path = os.path.join(out, file_of(what))
+        path = os.path.join(out, what['name'] + what['kind'])
         if what['pages'] is not None and any(x.startswith('JOB %s|' % what['name']) for x in lines):
             wait_for_file(path, max(1, until - time.time()))
         if os.path.isfile(path):

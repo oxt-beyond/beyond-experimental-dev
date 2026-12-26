@@ -130,24 +130,27 @@ def said(is_set, output):
             '%(printColors)s|%(printRanges)s|' % is_set) + output
 
 
-def postscript(colours):
-    """The page of a card as the driver writes it that can print without colours: a
-    grey card with a red box and a blue word, in black where nothing is said."""
+def postscript(pages, copies=1, colours=True):
+    """A file as the driver writes it that has these settings: cards in light grey with
+    a red box and a blue word, in black where nothing is said."""
     space, card, red, blue, black = (('RGB', '0.941 0.941 0.941 1', '1 0 0 1', '0 0 1 1', '0 0 0 1') if colours else
                                      ('Gray', '0.941 0', '0.297 0', '0.105 0', '0 0'))
-    return '\r\n'.join((
-        '%!PS-Adobe-3.0', '%%Pages: (atend)', '/scol{1 eq{setrgbcolor}{setgray}?}b', '%%Page: 1 1',
-        '/Device' + space + ' dup setcolorspace /colspABC exch def',
-        '   ' + card + ' scol  L ; : N 592 617 825 325 rp C ',
-        '   ' + red + ' scol  L ; ' + black + ' scol 0 Lj 0 Lc solid : 592 617 833 333 rc N ',
-        blue + ' scol F 380 750 M (over) [8 7 7 5 ] xS ', '%%PageTrailer', '%%Trailer', '%%Pages: 1', '%%EOF', '\x04')).encode()
+    lines = ['%!PS-Adobe-3.0', '%%Pages: (atend)', '/scol{1 eq{setrgbcolor}{setgray}?}b']
+    if copies > 1:
+        lines += ['%%%%BeginNonPPDFeature: NumCopies %d' % copies, '%d 2 ge { 1 dict dup /NumCopies 4 -1 roll put' % copies]
+    for i in range(1, pages + 1):
+        lines += ['%%%%Page: %d %d' % (i, i), '/Device%s dup setcolorspace /colspABC exch def' % space,
+                  '   %s scol  L ; : N 592 617 825 325 rp C ' % card,
+                  '   %s scol  L ; %s scol 0 Lj 0 Lc solid : 592 617 833 333 rc N ' % (red, black),
+                  '%s scol F 380 750 M (over) [8 7 7 5 ] xS ' % blue, '%%PageTrailer']
+    return '\r\n'.join(lines + ['%%Trailer', '%%%%Pages: %d' % pages, '%%EOF', '\x04']).encode()
 
 
 def printed(what, **changes):
     """The file of a job as it should be, or with changes: 'cards', 'paper', 'title',
     'at', 'colours', and those of a card's words."""
-    if what['colours'] is not None:
-        return postscript(changes.get('colours', what['colours']))
+    if what['kind'] == '.ps':
+        return postscript(**dict({'pages': len(what['pages']), 'copies': what['copies'], 'colours': what['colours']}, **changes))
     is_set = printer(what)
     width, height = (int(x) for x in is_set['printPaperSize'].split(','))
     paper = (width, height) if 'portrait' in is_set['printPaperOrientation'] else (height, width)
@@ -169,7 +172,7 @@ def lines_and_files(jobs=wpc.JOBS):
     """What the script writes, and the printer, when all is well."""
     lines = ['WORD %d|%d,%d,%d,%d|%s' % ((x[0],) + x[1] + (x[2],)) for x in WORDS]
     for what in jobs:
-        output = 'none/x.pdf' if what['name'] == 'no such folder' else wpc.file_of(what)
+        output = 'none/x.pdf' if what['name'] == 'no such folder' else what['name'] + what['kind']
         lines.append('JOB %s|%s|%s|%s' % (what['name'], what['results'], said(printer(what), 'file:' + output), printer_of(what)))
     for _, title, _, _, expected in wpc.STEPS:
         lines += ['OPEN ' + title, 'ANSWER ' + expected.replace('*', '72,72,72,72|1 true' if '|*|1' in expected else '1 false')]
@@ -196,7 +199,7 @@ class JudgeTest(unittest.TestCase):
 
     def test_other_pages_fail(self):
         for name, cards in (('four pages', [1, 2, 3]), ('four pages', [1, 2, 4, 3]), ('two copies', [1, 1, 2, 2, 3, 3, 4, 4]),
-                            ('two copies apart', [1, 2, 3, 4]), ('pages apart', [1, 2, 3, 4]), ('some pages', [1, 2])):
+                            ('two copies', [1, 2, 3, 4]), ('pages apart', [1, 2, 3, 4]), ('some pages', [1, 2])):
             self.assertIn('the cards on its pages are %s, not' % cards, self.changed(name, cards=cards)[name])
 
     def test_another_paper_fails(self):
@@ -215,16 +218,19 @@ class JudgeTest(unittest.TestCase):
     def failed_with_more_printers(self, lines, files):
         return [x[1:] for x in wpc.judge(lines, files, wpc.JOBS + wpc.MORE_JOBS) if not x[0]]
 
-    def test_a_page_without_colours_has_none(self):
+    def test_what_a_printer_with_more_settings_is_told(self):
         lines, files = lines_and_files(wpc.JOBS + wpc.MORE_JOBS)
         self.assertEqual(self.failed_with_more_printers(lines, files), [])
-        for name, colours, detail in (('in colour', False, 'its box is not red: its colours are []'),
-                                      ('without colours', True, 'its colours are [(0.0, 0.0, 1.0), (1.0, 0.0, 0.0)], its greys []')):
-            other = dict(files, **{name: printed(job(name), colours=colours)})
+        in_colour, in_grey = '[(0.0, 0.0, 1.0), (1.0, 0.0, 0.0)] and the greys []', '[] and the greys [0.105, 0.297, 0.941]'
+        for name, changes, detail in (
+                ('in colour', {'colours': False}, 'page 1 has the colours ' + in_grey),
+                ('without colours', {'colours': True}, 'page 1 has the colours ' + in_colour),
+                ('without colours', {'pages': 0}, 'it has 0 pages, and no copies of each'),
+                ('copies together', {'pages': 4, 'copies': 2}, 'it has 4 pages, and 2 copies of each'),
+                ('copies together', {'pages': 4}, 'it has 4 pages, and no copies of each'),
+                ('copies apart', {'pages': 8, 'copies': 1}, 'it has 8 pages, and no copies of each')):
+            other = dict(files, **{name: printed(job(name), **changes)})
             self.assertEqual(self.failed_with_more_printers(lines, other), [(name, detail)])
-        # nor is a file with neither one without colours
-        self.assertEqual(self.failed_with_more_printers(lines, dict(files, **{'without colours': b'%!PS\r\n%%EOF\r\n'})),
-                         [('without colours', 'its colours are [], its greys []')])
 
     def test_a_name_with_other_letters_is_kept(self):
         def failed(lines):
@@ -240,6 +246,9 @@ class JudgeTest(unittest.TestCase):
 
     def test_another_title_fails(self):
         self.assertEqual(self.changed('A4', title='Pages'), {'A4': 'its title is "Pages"'})
+        # as native text has it, and as the printer of an older Windows writes it
+        self.assertEqual(self.changed('A4', title='The title of A4 ?'), {'A4': 'its title is "The title of A4 ?"'})
+        self.assertEqual(self.changed('A4', title='The title of A4 ' + chr(ord('\u0142') % 256)), {})
 
     def test_words_of_another_size_fail(self):
         # (as Windows has printed them: up to 12% wider)
