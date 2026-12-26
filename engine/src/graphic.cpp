@@ -1474,6 +1474,23 @@ MCGradientFill *MCGraphic::getgradient()
 	return m_fill_gradient;
 }
 
+// OXT-Beyond: whether p_part, a part of this graphic's rect, is all on the
+// graphic's fill (r_filled), or on nothing that the graphic draws. A line or a
+// border of 2 pixels or less that crosses it does not count, nor does the
+// graphic's name. False when it is neither, or cannot be told without the
+// shape's points: a gradient, a filled shape that is not a rectangle, and a
+// thicker line
+bool MCGraphic::getfillon(const MCRectangle &p_part, bool &r_filled)
+{
+	uint2 t_style = getstyleint(flags);
+	bool t_rectangle = t_style == F_G_RECTANGLE || t_style == F_ROUNDRECT;
+	uint2 t_edge = linesize + ((flags & F_SHOW_BORDER) != 0 ? borderwidth : 0);
+	if (t_edge > 2 && (!t_rectangle || !MCU_rect_in_rect(p_part, MCU_reduce_rect(rect, t_edge))))
+		return false;
+	r_filled = (flags & F_OPAQUE) != 0 && t_style != F_LINE;
+	return !r_filled || (t_rectangle && m_fill_gradient == NULL);
+}
+
 uint2 MCGraphic::getnumpoints()
 {
 	return nrealpoints;

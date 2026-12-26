@@ -194,24 +194,151 @@ on TestWordsAndFillOfOneStack
    delete stack "WordsMain"
 end TestWordsAndFillOfOneStack
 
-on TestWordsOnAnotherControl
+-- The substack's words with a rectangle under all of them, whose fill is
+-- pFill, or a frame when that is empty. The controls with a fill of their
+-- own are left out
+private command _PutUnderWords pFill
    local tDefault
-   _MakeStacks
    put the defaultStack into tDefault
    set the defaultStack to "WordsSub"
-   create graphic "Paper"
-   set the style of graphic "Paper" to "rectangle"
-   set the filled of graphic "Paper" to true
-   set the backgroundColor of graphic "Paper" to kLight
-   set the rect of graphic "Paper" to 0, 0, 320, 80
-   set the layer of graphic "Paper" to 1
    delete field "Filled"
    delete button "Filled"
+   create graphic "Under"
+   set the style of graphic "Under" to "rectangle"
+   set the filled of graphic "Under" to pFill is not empty
+   if pFill is not empty then set the backgroundColor of graphic "Under" to pFill
+   set the rect of graphic "Under" to 0, 0, 320, 80
+   set the layer of graphic "Under" to 1
+   set the defaultStack to tDefault
+end _PutUnderWords
+
+on TestWordsInAFrame
+   -- it changes nothing that is behind them
+   local tWords
+   _MakeStacks
+   _PutUnderWords empty
+   set the backgroundColor of stack "WordsMain" to kDark
+   put _ThemeWords() into tWords
+   if _OnAMac() then put "255,255,255" into tWords
+   TestAssert "with a dark main stack, words in a frame are drawn in" && tWords, _DrawnIn("WordsSub", tWords)
+   set the filled of graphic "Under" of card 1 of stack "WordsSub" to true
+   set the backgroundColor of graphic "Under" of card 1 of stack "WordsSub" to kLight
+   set the visible of graphic "Under" of card 1 of stack "WordsSub" to false
+   TestAssert "and so are words on a panel that is hidden", _DrawnIn("WordsSub", tWords)
+   delete stack "WordsMain"
+end TestWordsInAFrame
+
+on TestWordsOnAPanel
+   local tWords, tDefault
+   _MakeStacks
+   _PutUnderWords kLight
+   set the backgroundColor of stack "WordsMain" to kDark
+   TestAssert "with a dark main stack, words on a light panel are drawn as the appearance has them", \
+         _DrawnIn("WordsSub", _ThemeWords())
+   -- (each of the two was chosen without the other)
+   set the foregroundColor of stack "WordsMain" to "255,255,255"
+   put "255,255,255" into tWords
+   if _OnAMac() then put "0,0,0" into tWords
+   TestAssert "and the main stack's white words in" && tWords, _DrawnIn("WordsSub", tWords)
+   put the defaultStack into tDefault
+   set the defaultStack to "WordsSub"
+   group graphic "Under"
+   set the layer of the last group to 1
+   set the defaultStack to tDefault
+   TestAssert "in a group too", _DrawnIn("WordsSub", tWords)
+   set the backgroundColor of graphic "Under" of card 1 of stack "WordsSub" to "30,50,110"
+   TestAssert "but on a dark one they stay white", _DrawnIn("WordsSub", "255,255,255")
+   delete stack "WordsMain"
+end TestWordsOnAPanel
+
+on TestWordsOnAFieldThatIsAPanel
+   local tWords, tDefault
+   _MakeStacks
+   _PutUnderWords empty
+   put the defaultStack into tDefault
+   set the defaultStack to "WordsSub"
+   create field "Panel"
+   set the showBorder of field "Panel" to false
+   set the backgroundColor of field "Panel" to kLight
+   set the rect of field "Panel" to 0, 0, 320, 80
+   set the layer of field "Panel" to 1
    set the defaultStack to tDefault
    set the backgroundColor of stack "WordsMain" to kDark
-   TestAssert "words on a graphic are drawn as the appearance has them", _DrawnIn("WordsSub", _ThemeWords())
+   set the foregroundColor of stack "WordsMain" to "255,255,255"
+   put "255,255,255" into tWords
+   if _OnAMac() then put "0,0,0" into tWords
+   TestAssert "the main stack's white words on a light field, with a frame on it, are drawn in" && tWords, \
+         _DrawnIn("WordsSub", tWords)
    delete stack "WordsMain"
-end TestWordsOnAnotherControl
+end TestWordsOnAFieldThatIsAPanel
+
+on TestWordsOnWhatIsUnderAPartOfThem
+   -- what more than half of a control is on is what its words are on, not a
+   -- panel or a picture that reaches under its edge
+   local tWhat, tWords, tMost, tDefault
+   repeat for each item tWhat in "panel,picture"
+      _MakeStacks
+      _PutUnderWords kLight
+      put the defaultStack into tDefault
+      set the defaultStack to "WordsSub"
+      delete button "Check"
+      if tWhat is "picture" then
+         delete graphic "Under"
+         create image "Under"
+         set the layer of image "Under" to 1
+      end if
+      set the lockLocation of control 1 to true
+      set the rect of control 1 to 0, 0, 320, 20
+      set the defaultStack to tDefault
+      set the backgroundColor of stack "WordsMain" to kDark
+      put _ThemeWords() into tWords
+      put tWords into tMost
+      if _OnAMac() then put "255,255,255" into tWords
+      TestAssert "with a dark main stack and a light" && tWhat && "under a third of them, words are drawn in" && tWords, \
+            _DrawnIn("WordsSub", tWords)
+      set the rect of control 1 of card 1 of stack "WordsSub" to 0, 0, 320, 34
+      TestAssert "and under most of them as the appearance has them", _DrawnIn("WordsSub", tMost)
+      delete stack "WordsMain"
+   end repeat
+end TestWordsOnWhatIsUnderAPartOfThem
+
+on TestWordsOnWhatCannotBeTold
+   -- they are left in the colour they have
+   local tWhat, tDefault
+   repeat for each item tWhat in "a picture,a gradient,a panel that lets the window through,an oval"
+      _MakeStacks
+      _PutUnderWords kLight
+      put the defaultStack into tDefault
+      set the defaultStack to "WordsSub"
+      switch tWhat
+         case "a picture"
+            create image "Picture"
+            set the rect of image "Picture" to 0, 0, 320, 80
+            set the layer of image "Picture" to 2
+            break
+         case "a gradient"
+            set the fillGradient["type"] of graphic "Under" to "linear"
+            set the fillGradient["ramp"] of graphic "Under" to "0,240,240,220" & return & "1,200,200,180"
+            set the fillGradient["from"] of graphic "Under" to "0,0"
+            set the fillGradient["to"] of graphic "Under" to "320,0"
+            set the fillGradient["via"] of graphic "Under" to "0,80"
+            break
+         case "a panel that lets the window through"
+            set the blendLevel of graphic "Under" to 20
+            break
+         case "an oval"
+            set the style of graphic "Under" to "oval"
+            break
+      end switch
+      set the defaultStack to tDefault
+      set the backgroundColor of stack "WordsMain" to kDark
+      set the foregroundColor of stack "WordsMain" to "255,255,255"
+      TestAssert "the main stack's white words on" && tWhat && "are drawn in white", _DrawnIn("WordsSub", "255,255,255")
+      set the foregroundColor of stack "WordsMain" to empty
+      TestAssert "and with none in the main stack, as the appearance has them", _DrawnIn("WordsSub", _ThemeWords())
+      delete stack "WordsMain"
+   end repeat
+end TestWordsOnWhatCannotBeTold
 
 on TestWordsOnALinesOwnFill
    local tWords, tDrawn, tLike

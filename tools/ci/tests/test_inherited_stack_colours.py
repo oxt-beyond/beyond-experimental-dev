@@ -127,7 +127,7 @@ class TheWordsOnAMac(unittest.TestCase):
         before, after = self.readable.split(gate)
         self.assertIn('getcolorsource(DI_FORE, t_words_from_owner);', before)
         self.assertIn('getstack() -> getcolorsource(DI_BACK, t_fill_from_owner);', before)
-        for later in ('getmacface(', 'getwordsbackcolor(', 'getwordsback()', 'iscoveringanother()', 'r_words ='):
+        for later in ('getmacface(', 'getwordsbackcolor(', 'getwordsback()', 'r_words ='):
             self.assertNotIn(later, before)
             self.assertIn(later, after)
         # and what the words are on is either the Mac's or one of two
@@ -165,7 +165,7 @@ class TheWordsOnAMac(unittest.TestCase):
         bound = ('if (MCObjectColorContrast(t_words, t_back) >= (t_disabled ? 2.0 : p_theme_words != nil ? 3.0 : 1.5))'
                  '\n\t{\n')
         kept = self.readable[self.readable.index(bound) + len(bound):]
-        kept, after = kept.split('\n\t}\n', 1)
+        kept = kept.split('\n\t}\n', 1)[0]
         self.assertIn('bool t_light = MCObjectColorIsLight(t_back);\n', self.readable)
         self.assertIn('r_words = t_light ? MCscreen -> getblack() : MCscreen -> getwhite();\n', self.readable)
         # but for the dark words that a button takes from the owner in the
@@ -177,9 +177,6 @@ class TheWordsOnAMac(unittest.TestCase):
                          't_light || MCObjectColorIsLight(t_words) || '
                          'p_type == CONTEXT_TYPE_PRINTER || !MCPlatformGetSystemAppearanceIsDark()) '
                          'return false;')
-        # and words on an image or a graphic are not on the colour behind it
-        self.assertIn('if (t_clear && iscoveringanother())\n\t\treturn false;\n\tr_words = t_light', after)
-        self.assertIn('t_clear = t_words_back == nil && !(flags & F_OPAQUE);', self.readable)
         # the same bound as a menu's words
         self.assertRegex(function(self.source, 'bool MCObject::getmenulistcolors'),
                          r'MCObjectColorContrast\([^;]*1\.5')
@@ -239,7 +236,7 @@ class TheWordsOnAMac(unittest.TestCase):
                       '\t{\n\t\tr_face = MCscreen -> getwhite();\n\t\treturn true;\n\t}\n', self.face)
         self.assertIn('if (t_bevelled)\n\t\tt_share = 20;\n\telse if (!t_dark)\n\t\tt_share = 2;\n'
                       '\telse\n\t\tt_share = t_disabled ? 8 : 4;\n', self.face)
-        behind = self.face.index('if (iscoveringanother() || !getbehindcolor(p_type, t_behind, &r_from_owner))\n'
+        behind = self.face.index('if (!getbehindcolor(p_type, t_behind, &r_from_owner, true))\n'
                                  '\t\treturn false;\n')
         for part in ('red', 'green', 'blue'):
             mixed = 'r_face . %s = t_behind . %s + (0xFFFF - t_behind . %s) / t_share;' % (part, part, part)
@@ -247,6 +244,85 @@ class TheWordsOnAMac(unittest.TestCase):
         # a button with a colour of its own has no such face, but for the
         # menus, which the Mac draws in its own whatever they have
         self.assertIn('else if (!standardbtn() || t_own_back)\n\t\treturn false;\n', self.face)
+
+
+class WhatIsUnderTheWords(unittest.TestCase):
+    """A label or a Mac's clear button on another control: a frame is seen
+    through, a panel gives its colour, and a picture cannot be told."""
+
+    def setUp(self):
+        self.source = read('engine', 'src', 'object.cpp')
+        self.one = function(self.source, 'static MCObjectUnderlay MCObjectGetUnderlay')
+        # (the definition comes after a declaration)
+        start = self.source.rindex('static MCObjectUnderlay MCObjectGetUnderlays(')
+        self.all = self.source[start:self.source.index('\n}\n', start)]
+
+    def test_who_asks(self):
+        # the words that could not be read and the clear faces, both a Mac's
+        for body in (function(self.source, 'bool MCObject::getreadablewords'),
+                     function(read('engine', 'src', 'buttondraw.cpp'), 'bool MCButton::getmacface')):
+            self.assertRegex(body, r'get(?:wordsback|behind)color\(p_type, t_\w+, &\w+, true\)')
+
+    def test_what_is_not_known_cannot_be_told(self):
+        # an image, a player, a widget, and any control there may be later
+        self.assertIn('MCObjectUnderlay t_underlay = kMCObjectUnderlayOther;\n', self.one)
+        self.assertEqual(re.findall(r'^\tcase (\w+):$', self.one, re.M),
+                         ['CT_FIELD', 'CT_BUTTON', 'CT_GRAPHIC', 'CT_GROUP'])
+        self.assertIn('\tdefault:\n\t\tbreak;\n', self.one)
+
+    def test_what_is_seen_through(self):
+        # a hidden control, a clear field or button, and of a Mac's menus a
+        # tab panel and a pulldown that is its name only
+        self.assertIn('||\n\t    !p_control -> isvisible(false) || p_control -> getopacity() == 0)\n'
+                      '\t\treturn kMCObjectUnderlayNone;\n', self.one)
+        self.assertIn('if (t_mode == WM_TOP_LEVEL || (t_mode == WM_PULLDOWN && !(t_flags & F_SHOW_BORDER)))\n'
+                      '\t\t\t\tt_underlay = kMCObjectUnderlayNone;\n', self.one)
+        draw = function(read('engine', 'src', 'buttondraw.cpp'), 'void MCButton::draw')
+        self.assertIn('bool t_skip_background_fill = (style == F_MENU && MCcurtheme != NULL', draw)
+        # (a button with an icon is a picture)
+        self.assertIn('if (!(t_flags & F_SHOW_ICON))\n\t\t\t\tt_underlay = kMCObjectUnderlayNone;\n', self.one)
+
+    def test_what_reaches_under_the_edge_is_passed_over(self):
+        # as is a control that is elsewhere: more than half of what shows of
+        # the words' control has to be on it, also inside a group
+        # (it is asked first, of every control before that one)
+        self.assertIn('{\n\tMCRectangle t_part = MCU_intersect_rect(p_control -> getrect(), p_rect);\n'
+                      '\tif ((uint4)t_part . width * t_part . height < p_area ||\n', self.one)
+        behind = function(self.source, 'bool MCObject::getbehindcolor')
+        self.assertIn('MCObjectGetUnderlays(t_parent, t_object, t_rect, '
+                      '(uint4)t_rect . width * t_rect . height / 2 + 1, p_type, r_back, r_from_owner);', behind)
+        self.assertEqual(self.all.count('MCObjectGetUnderlay(t_control, p_rect, p_area, '), 2)
+
+    def test_a_colour_lets_nothing_through(self):
+        last = self.one[self.one.rindex('if (t_underlay == kMCObjectUnderlayColor &&'):]
+        for part in ('p_control -> getopacity() != 255',
+                     'p_control -> getink() != GXcopy', 'p_control -> getbitmapeffects() != nil'):
+            self.assertIn(part, last)
+        self.assertIn('\t\treturn kMCObjectUnderlayOther;\n\treturn t_underlay;\n}', last)
+
+    def test_the_last_one_drawn_comes_first(self):
+        # from the control before it back to the first of its group or
+        # card, as far as one that puts something there
+        self.assertIn('t_control = t_control -> prev();\n', self.all)
+        self.assertIn('while (t_underlay == kMCObjectUnderlayNone && t_control != t_first);\n', self.all)
+        self.assertIn('while (t_underlay == kMCObjectUnderlayNone && t_ptr != t_first)\n', self.all)
+        self.assertIn('t_ptr = t_ptr -> prev();\n', self.all)
+        # and what a group shows is on its own fill
+        self.assertIn('t_underlay = MCObjectGetUnderlays(p_control, nil, t_part, p_area, p_type, r_color, r_from_owner);\n'
+                      '\t\tif (t_underlay == kMCObjectUnderlayNone)\n'
+                      '\t\t\tt_underlay = MCObjectGetInside(p_control, p_type, r_color, r_from_owner);\n', self.one)
+
+    def test_a_graphics_fill_and_line(self):
+        fill = function(read('engine', 'src', 'graphic.cpp'), 'bool MCGraphic::getfillon')
+        self.assertIn('return !r_filled || (t_rectangle && m_fill_gradient == NULL);', fill)
+        self.assertIn('if (t_edge > 2 && (!t_rectangle || !MCU_rect_in_rect(p_part, MCU_reduce_rect(rect, t_edge))))\n'
+                      '\t\treturn false;\n', fill)
+        # as it is drawn: a line has no fill
+        self.assertIn('r_filled = (flags & F_OPAQUE) != 0 && t_style != F_LINE;', fill)
+        draw = function(read('engine', 'src', 'graphic.cpp'), 'void MCGraphic::draw')
+        filled = draw[draw.index('if (flags & F_OPAQUE)'):draw.index('if (linesize != 0)\n\t{\n\t\tint4 lstyle')]
+        self.assertIn('setforeground(dc, DI_BACK, False);', filled)
+        self.assertNotIn('case F_LINE:', filled)
 
 
 class TheDownloadWindow(unittest.TestCase):
@@ -292,6 +368,9 @@ class TheChecks(unittest.TestCase):
         # tests say what a Mac draws and what every other system does
         on_words = read('tests', 'lcs', 'core', 'interface', 'words-on-inherited-colours.livecodescript')
         self.assertGreaterEqual(len(re.findall(r'^on Test\w+$', on_words, re.M)), 6)
+        for name in ('TestWordsInAFrame', 'TestWordsOnAPanel', 'TestWordsOnAFieldThatIsAPanel',
+                     'TestWordsOnWhatIsUnderAPartOfThem', 'TestWordsOnWhatCannotBeTold'):
+            self.assertIn('\non %s\n' % name, on_words)
         self.assertIn('the platform is "MacOS"', on_words)
         # on every system, and with no baseline to excuse them
         baselines = os.path.join(REPO, 'tools', 'ci')
@@ -335,7 +414,14 @@ class TheChecks(unittest.TestCase):
         faces = handler(tour, 'command', 'tourWcFaces')
         for what in ('option', 'pulldown', 'comboBox', 'tabbed'):
             self.assertIn('to "%s"' % what, faces)
-        self.assertIn('repeat for each item tWhat in "Push,Bevel,Option,Pulldown,Combo,Check,Tabs,List,Off"', faces)
+        self.assertIn('put "Push,Bevel,Option,Pulldown,Combo,Check,Tabs,List,Off,Frame push,Frame label,Light label,'
+                      'Dark push" into tWhats\n', faces)
+        self.assertIn('\n   repeat for each item tWhat in tWhats\n', faces)
+        # what is not looked at is what a Mac drew so before, and what
+        # every system does
+        for which, what in (('light', 'Light push'), ('dark', 'Dark label')):
+            self.assertIn('if the foregroundColor of stack "Home" is not empty or the systemAppearance is "%s" then '
+                          'put ",%s" after tWhats\n' % (which, what), faces)
         self.assertIn('set the disabled of button "Off" to true', faces)
         self.assertLess(faces.index('go stack tName'), faces.index('set the hilitedLine of field "List"'))
         self.assertIn('if tInk < kWcWordsInk and (tWhat is not "Off" or tInk < kWcOffInk) then', faces)

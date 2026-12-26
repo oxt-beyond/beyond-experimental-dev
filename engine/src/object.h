@@ -1012,9 +1012,8 @@ public:
 	// own up to its stack, drawn black on a light background in the dark
 	// appearance, as LiveCode Community drew them (object.cpp)
 	void getlegacywords(uint2 p_di, MCContextType p_type, MCColor &x_words);
-	bool getwordsbackcolor(MCContextType p_type, MCColor &r_back, bool *r_from_owner = nil);
-	bool getbehindcolor(MCContextType p_type, MCColor &r_back, bool *r_from_owner = nil);
-	bool iscoveringanother(void);
+	bool getwordsbackcolor(MCContextType p_type, MCColor &r_back, bool *r_from_owner = nil, bool p_others = false);
+	bool getbehindcolor(MCContextType p_type, MCColor &r_back, bool *r_from_owner = nil, bool p_others = false);
 	// OXT-Beyond: black or white for words that could not be read in a
 	// window that takes a colour from the stack that owns its own, on a Mac
 	// (object.cpp)

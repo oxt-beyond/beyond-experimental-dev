@@ -150,6 +150,10 @@ public:
 	// when the drag ends (MCControl::end): false when it needs none (no
 	// line)
 	bool getminresize(MCRectangle &r_min);
+	// OXT-Beyond: whether a part of the graphic's rect is all on its fill
+	// (r_filled), or on nothing that it draws; false when it is neither
+	// (object.cpp, MCObjectGetUnderlay)
+	bool getfillon(const MCRectangle &p_part, bool &r_filled);
 	void setgradientrect(MCGradientFill *p_gradient, const MCRectangle &nrect);
 
 	uint2 getjoinstyle();

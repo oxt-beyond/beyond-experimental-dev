@@ -1808,12 +1808,11 @@ bool MCButton::getwebthemeface(MCContextType p_type, MCColor &r_face)
  * stack's 14,17,32, which its grey words cannot be told from. (Measured on
  * macOS 15 and 26, which draw the same.)
  *
- * False for a clear one when what is behind cannot be told (getbehindcolor,
- * iscoveringanother), for every other button, and off the Mac. A default
- * button of the active app is drawn in the accent colour with white words
- * (draw), which this does not see. r_from_owner: whether what is behind a
- * clear one is a colour that the window takes from the stack that owns its
- * own. */
+ * False for a clear one when what is behind cannot be told
+ * (getbehindcolor), for the default button of the active app, which is
+ * drawn in the accent colour with white words (draw), for every other
+ * button, and off the Mac. r_from_owner: whether what is behind a clear one
+ * is a colour that the window takes from the stack that owns its own. */
 bool MCButton::getmacface(MCContextType p_type, MCColor &r_face, bool &r_from_owner)
 {
 	r_from_owner = false;
@@ -1834,8 +1833,10 @@ bool MCButton::getmacface(MCContextType p_type, MCColor &r_face, bool &r_from_ow
 	}
 	else if (!standardbtn() || t_own_back)
 		return false;
-	else
-		t_bevelled = getstyleint(flags) != F_STANDARD;
+	else if (getstyleint(flags) != F_STANDARD)
+		t_bevelled = true;
+	else if ((state & CS_SHOW_DEFAULT) && !(flags & F_DISABLED) && MCappisactive)
+		return false;
 
 	extern bool MCPlatformGetSystemAppearanceIsDark(void);
 	bool t_dark = p_type != CONTEXT_TYPE_PRINTER && MCPlatformGetSystemAppearanceIsDark();
@@ -1862,7 +1863,7 @@ bool MCButton::getmacface(MCContextType p_type, MCColor &r_face, bool &r_from_ow
 		t_share = t_disabled ? 8 : 4;
 
 	MCColor t_behind;
-	if (iscoveringanother() || !getbehindcolor(p_type, t_behind, &r_from_owner))
+	if (!getbehindcolor(p_type, t_behind, &r_from_owner, true))
 		return false;
 	r_face . red = t_behind . red + (0xFFFF - t_behind . red) / t_share;
 	r_face . green = t_behind . green + (0xFFFF - t_behind . green) / t_share;

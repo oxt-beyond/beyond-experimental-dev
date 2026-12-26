@@ -3817,10 +3817,11 @@ end tourWcProgram
 -- A window with no colours of its own and each button and menu whose face a
 -- Mac draws (engine/src/buttondraw.cpp, getmacface), a combo box, whose
 -- field is the appearance's, a check box, whose words are on the window, a
--- list with a selected line and a disabled button, in the program that Home
--- is made to be: returns those whose words can't be seen
+-- list with a selected line, a disabled button, and a button and a label in
+-- a frame, on a light panel and on a dark one (getbehindcolor), in the
+-- program that Home is made to be: returns those whose words can't be seen
 command tourWcFaces pShot, pProgram
-   local tName, tArea, tDefault, tWhat, tRect, tWords, tInk, tWrong
+   local tName, tArea, tDefault, tTop, tWhats, tWhat, tRect, tWords, tInk, tWrong
    put "oxt_window_colours" into tName
    put line 1 of the working screenRects into tArea
    put the defaultStack into tDefault
@@ -3828,7 +3829,7 @@ command tourWcFaces pShot, pProgram
    if there is a stack tName then delete stack tName
    create stack tName
    set the title of stack tName to "Another main stack"
-   set the rect of stack tName to item 1 of tArea + 360, item 2 of tArea + 120, item 1 of tArea + 640, item 2 of tArea + 360
+   set the rect of stack tName to item 1 of tArea + 360, item 2 of tArea + 120, item 1 of tArea + 640, item 2 of tArea + 468
    set the defaultStack to tName
    create button "Push"
    set the rect of button "Push" to 10, 10, 130, 33
@@ -3869,6 +3870,21 @@ command tourWcFaces pShot, pProgram
    create button "Off"
    set the disabled of button "Off" to true
    set the rect of button "Off" to 150, 200, 270, 223
+   put 236 into tTop
+   repeat for each item tWhat in "Frame,Light,Dark"
+      create graphic tWhat
+      set the style of graphic tWhat to "rectangle"
+      set the filled of graphic tWhat to tWhat is not "Frame"
+      set the rect of graphic tWhat to 10, tTop, 270, tTop + 34
+      create button tWhat && "push"
+      set the rect of button (tWhat && "push") to 20, tTop + 5, 130, tTop + 28
+      create button tWhat && "label"
+      set the style of button (tWhat && "label") to "transparent"
+      set the rect of button (tWhat && "label") to 150, tTop + 5, 260, tTop + 28
+      add 38 to tTop
+   end repeat
+   set the backgroundColor of graphic "Light" to "240,240,220"
+   set the backgroundColor of graphic "Dark" to "40,30,60"
    close stack tName
    set the defaultStack to tDefault
    unlock messages
@@ -3878,7 +3894,13 @@ command tourWcFaces pShot, pProgram
    tourMouseAway
    tourInFront tName
    tourShotStack tName, "04d-window-colours-" & pShot & "-buttons"
-   repeat for each item tWhat in "Push,Bevel,Option,Pulldown,Combo,Check,Tabs,List,Off"
+   put "Push,Bevel,Option,Pulldown,Combo,Check,Tabs,List,Off,Frame push,Frame label,Light label,Dark push" into tWhats
+   -- (where the program sets no colour for words, a button's are white in
+   -- the dark on a light panel too, as they were up to 0.2.10, and a
+   -- label's black in the light on a dark one, as everywhere)
+   if the foregroundColor of stack "Home" is not empty or the systemAppearance is "light" then put ",Light push" after tWhats
+   if the foregroundColor of stack "Home" is not empty or the systemAppearance is "dark" then put ",Dark label" after tWhats
+   repeat for each item tWhat in tWhats
       -- the middle of its face, clear of its edges, of a menu's arrows and
       -- of the box to check; of the tabs, the second one's name; of the
       -- list, its selected line

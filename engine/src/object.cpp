@@ -1657,100 +1657,208 @@ MCObject *MCObject::getcolorsource(uint2 p_di, bool &r_from_owner)
 	return nil;
 }
 
-/* OXT-Beyond: the colour behind this control: the inside of the first group
- * above it that fills its own (MCGroup::draw), else its card
- * (MCCard::drawbackground). False when that cannot be told: a pattern, a
- * group frame the theme draws, a menu bar, and anything that is not on a
- * card. Another control under it (a graphic, an image) is not seen
- * (iscoveringanother). r_from_owner, if given: whether the colour is one the
- * window takes from the stack that owns its own (getcolorsource). */
-bool MCObject::getbehindcolor(MCContextType p_type, MCColor &r_back, bool *r_from_owner)
+/* OXT-Beyond: what an object puts under the ones that are drawn after it
+ * (getbehindcolor) */
+enum MCObjectUnderlay
 {
+	// Nothing that changes what is behind them: no more than words and thin
+	// lines, as a label, a frame or a group with no fill draws, or something
+	// that is under no more than half of them
+	kMCObjectUnderlayNone,
+	// One colour
+	kMCObjectUnderlayColor,
+	// Anything else: a picture, a gradient, a pattern, a shape's edge, or
+	// what the theme draws
+	kMCObjectUnderlayOther,
+};
+
+/* OXT-Beyond: what this group (MCGroup::draw) or card
+ * (MCCard::drawbackground) fills its inside with. The frame that the theme
+ * draws for a group has no fill. r_from_owner is as getbehindcolor's. */
+static MCObjectUnderlay MCObjectGetInside(MCObject *p_object, MCContextType p_type, MCColor &r_color, bool *r_from_owner)
+{
+	uint2 i;
+	Boolean t_hilite = False;
+	if (p_object -> gettype() == CT_GROUP)
+	{
+		if (MCcurtheme != NULL && p_object -> getstack() -> hasmenubar() &&
+		    p_object -> hasname(p_object -> getstack() -> getmenubar()))
+			return kMCObjectUnderlayOther;
+		uint4 t_flags = p_object -> getflags();
+		if (!(t_flags & F_OPAQUE))
+			return kMCObjectUnderlayNone;
+		if (MCcurtheme != NULL && p_object -> getborderwidth() == DEFAULT_BORDER &&
+		    !p_object -> getcindex(DI_BACK, i) && !p_object -> getpindex(DI_BACK, i) &&
+		    (t_flags & F_SHOW_BORDER) && (t_flags & F_3D) &&
+		    MCcurtheme -> iswidgetsupported(WTHEME_TYPE_GROUP_FRAME))
+			return kMCObjectUnderlayNone;
+	}
+	else
+	{
+		Window_mode t_mode = p_object -> getstack() -> getmode();
+		t_hilite = MClook == LF_WIN95 && (t_mode == WM_COMBO || t_mode == WM_OPTION);
+	}
+
 	MCPatternRef t_pattern = nil;
 	int2 t_x, t_y;
-	uint2 i;
-
-	for (MCObject *t_object = parent; t_object != nil; t_object = t_object -> getparent())
-	{
-		if (t_object -> gettype() == CT_GROUP)
-		{
-			if (MCcurtheme != NULL && t_object -> getstack() -> hasmenubar() &&
-			    t_object -> hasname(t_object -> getstack() -> getmenubar()))
-				return false;
-			uint4 t_flags = t_object -> getflags();
-			if (!(t_flags & F_OPAQUE))
-				continue;
-			if (MCcurtheme != NULL && t_object -> getborderwidth() == DEFAULT_BORDER &&
-			    !t_object -> getcindex(DI_BACK, i) && !t_object -> getpindex(DI_BACK, i) &&
-			    (t_flags & F_SHOW_BORDER) && (t_flags & F_3D) &&
-			    MCcurtheme -> iswidgetsupported(WTHEME_TYPE_GROUP_FRAME))
-				continue;
-			if (r_from_owner != nil)
-				t_object -> getcolorsource(DI_BACK, *r_from_owner);
-			return t_object -> getforecolor(DI_BACK, False, False, r_back, t_pattern, t_x, t_y, p_type, t_object) && t_pattern == nil;
-		}
-		if (t_object -> gettype() == CT_CARD)
-		{
-			Window_mode t_mode = t_object -> getstack() -> getmode();
-			Boolean t_hilite = MClook == LF_WIN95 && (t_mode == WM_COMBO || t_mode == WM_OPTION);
-			if (r_from_owner != nil)
-				t_object -> getcolorsource(DI_BACK, *r_from_owner);
-			return t_object -> getforecolor(DI_BACK, False, t_hilite, r_back, t_pattern, t_x, t_y, p_type, t_object) && t_pattern == nil;
-		}
-		return false;
-	}
-	return false;
+	if (r_from_owner != nil)
+		p_object -> getcolorsource(DI_BACK, *r_from_owner);
+	if (!p_object -> getforecolor(DI_BACK, False, t_hilite, r_color, t_pattern, t_x, t_y, p_type, p_object) || t_pattern != nil)
+		return kMCObjectUnderlayOther;
+	return kMCObjectUnderlayColor;
 }
 
-/* OXT-Beyond: whether another control that is shown lies under a part of
- * this one, on top of the group or card that is behind both
- * (getbehindcolor): an image or a graphic, say, that this one's words are
- * really on. */
-bool MCObject::iscoveringanother(void)
+static MCObjectUnderlay MCObjectGetUnderlays(MCObject *p_parent, MCObject *p_above, const MCRectangle &p_rect, uint4 p_area, MCContextType p_type, MCColor &r_color, bool *r_from_owner);
+
+/* OXT-Beyond: what this control puts under p_rect, the part that shows of
+ * one that is drawn after it, on a Mac. It has to be under at least p_area
+ * of that: an icon or a panel that only reaches under the edge of a label
+ * is not what its words are on. */
+static MCObjectUnderlay MCObjectGetUnderlay(MCControl *p_control, const MCRectangle &p_rect, uint4 p_area, MCContextType p_type, MCColor &r_color, bool *r_from_owner)
 {
-	for (MCObject *t_object = this; t_object != nil; t_object = t_object -> getparent())
+	MCRectangle t_part = MCU_intersect_rect(p_control -> getrect(), p_rect);
+	if ((uint4)t_part . width * t_part . height < p_area ||
+	    !p_control -> isvisible(false) || p_control -> getopacity() == 0)
+		return kMCObjectUnderlayNone;
+
+	MCObjectUnderlay t_underlay = kMCObjectUnderlayOther;
+	uint4 t_flags = p_control -> getflags();
+	switch (p_control -> gettype())
 	{
-		MCObject *t_parent = t_object -> getparent();
-		if (t_parent == nil)
+	case CT_FIELD:
+		if (!(t_flags & F_OPAQUE))
+			t_underlay = kMCObjectUnderlayNone;
+		else if (p_control -> getwordsbackcolor(p_type, r_color, r_from_owner))
+			t_underlay = kMCObjectUnderlayColor;
+		break;
+	case CT_BUTTON:
+		if (getstyleint(t_flags) == F_MENU)
+		{
+			// A Mac fills no menu (MCButton::draw). A pulldown without a
+			// border is its name only, and a tab panel's pane lets through
+			// what is behind it (MCMacThemeDrawTabPane)
+			uint2 t_mode = static_cast<MCButton *>(p_control) -> getmenumode();
+			if (t_mode == WM_TOP_LEVEL || (t_mode == WM_PULLDOWN && !(t_flags & F_SHOW_BORDER)))
+				t_underlay = kMCObjectUnderlayNone;
+		}
+		else if (!(t_flags & F_OPAQUE))
+		{
+			if (!(t_flags & F_SHOW_ICON))
+				t_underlay = kMCObjectUnderlayNone;
+		}
+		else if (getstyleint(t_flags) != F_OVAL_BUTTON && p_control -> getwordsbackcolor(p_type, r_color, r_from_owner))
+			t_underlay = kMCObjectUnderlayColor;
+		break;
+	case CT_GRAPHIC:
+		{
+			bool t_filled;
+			MCPatternRef t_pattern = nil;
+			int2 t_x, t_y;
+			if (!static_cast<MCGraphic *>(p_control) -> getfillon(t_part, t_filled))
+				break;
+			if (!t_filled)
+				t_underlay = kMCObjectUnderlayNone;
+			else if (p_control -> getforecolor(DI_BACK, False, False, r_color, t_pattern, t_x, t_y, p_type, p_control) && t_pattern == nil)
+			{
+				t_underlay = kMCObjectUnderlayColor;
+				if (r_from_owner != nil)
+					p_control -> getcolorsource(DI_BACK, *r_from_owner);
+			}
+		}
+		break;
+	case CT_GROUP:
+		t_underlay = MCObjectGetUnderlays(p_control, nil, t_part, p_area, p_type, r_color, r_from_owner);
+		if (t_underlay == kMCObjectUnderlayNone)
+			t_underlay = MCObjectGetInside(p_control, p_type, r_color, r_from_owner);
+		break;
+	default:
+		break;
+	}
+
+	// It is that colour only where it lets nothing through
+	if (t_underlay == kMCObjectUnderlayColor &&
+	    (p_control -> getopacity() != 255 ||
+	     (p_control -> getink() != GXcopy && p_control -> getink() != GXblendSrcOver) ||
+	     p_control -> getbitmapeffects() != nil))
+		return kMCObjectUnderlayOther;
+	return t_underlay;
+}
+
+/* OXT-Beyond: what the controls of this group or card that are drawn before
+ * p_above, or all of them when it is nil, put under p_rect: the last one
+ * drawn that puts anything under p_area of it. */
+static MCObjectUnderlay MCObjectGetUnderlays(MCObject *p_parent, MCObject *p_above, const MCRectangle &p_rect, uint4 p_area, MCContextType p_type, MCColor &r_color, bool *r_from_owner)
+{
+	MCObjectUnderlay t_underlay = kMCObjectUnderlayNone;
+	if (p_parent -> gettype() == CT_GROUP)
+	{
+		MCControl *t_first = static_cast<MCGroup *>(p_parent) -> getcontrols();
+		if (t_first == nil || p_above == t_first)
+			return kMCObjectUnderlayNone;
+		// (the one before the first is the last)
+		MCControl *t_control = p_above != nil ? static_cast<MCControl *>(p_above) : t_first;
+		do
+		{
+			t_control = t_control -> prev();
+			t_underlay = MCObjectGetUnderlay(t_control, p_rect, p_area, p_type, r_color, r_from_owner);
+		}
+		while (t_underlay == kMCObjectUnderlayNone && t_control != t_first);
+	}
+	else
+	{
+		MCObjptr *t_first = static_cast<MCCard *>(p_parent) -> getobjptrs();
+		MCObjptr *t_ptr = t_first;
+		// (by its id: a card can have thousands, and this is asked of each
+		// as it is drawn)
+		while (t_ptr != nil && t_ptr -> getid() != p_above -> getid())
+		{
+			t_ptr = t_ptr -> next();
+			if (t_ptr == t_first)
+				return kMCObjectUnderlayOther;
+		}
+		while (t_underlay == kMCObjectUnderlayNone && t_ptr != t_first)
+		{
+			t_ptr = t_ptr -> prev();
+			MCControl *t_control = t_ptr -> getref();
+			if (t_control != nil)
+				t_underlay = MCObjectGetUnderlay(t_control, p_rect, p_area, p_type, r_color, r_from_owner);
+		}
+	}
+	return t_underlay;
+}
+
+/* OXT-Beyond: the colour behind this control: the inside of the first group
+ * above it that fills its own, else its card's (MCObjectGetInside). False
+ * when that cannot be told: a pattern, a menu bar, and anything that is not
+ * on a card. Another control under this one is not seen, unless p_others
+ * asks for it, which only a Mac does (MCObjectGetUnderlay): then a panel
+ * under more than half of this one, a graphic or a field, say, gives its
+ * colour, and it is false for a picture there. r_from_owner, if given:
+ * whether the colour is one the window takes from the stack that owns its
+ * own (getcolorsource). */
+bool MCObject::getbehindcolor(MCContextType p_type, MCColor &r_back, bool *r_from_owner, bool p_others)
+{
+	MCRectangle t_rect = rect;
+	MCObject *t_object = this;
+	for (MCObject *t_parent = parent; t_parent != nil; t_parent = t_parent -> getparent())
+	{
+		if (t_parent -> gettype() != CT_GROUP && t_parent -> gettype() != CT_CARD)
 			return false;
 
-		if (t_parent -> gettype() == CT_GROUP)
+		MCObjectUnderlay t_underlay = kMCObjectUnderlayNone;
+		if (p_others)
 		{
-			MCControl *t_first = static_cast<MCGroup *>(t_parent) -> getcontrols();
-			MCControl *t_control = t_first;
-			while (t_control != nil && t_control != t_object)
-			{
-				MCRectangle t_common = MCU_intersect_rect(t_control -> getrect(), rect);
-				if (t_control -> isvisible(false) && t_common . width != 0 && t_common . height != 0)
-					return true;
-				t_control = t_control -> next();
-				if (t_control == t_first)
-					break;
-			}
-			if (t_parent -> getflag(F_OPAQUE))
-				return false;
+			// (a group shows only what is inside it)
+			if (t_parent -> gettype() == CT_GROUP)
+				t_rect = MCU_intersect_rect(t_rect, t_parent -> getrect());
+			t_underlay = MCObjectGetUnderlays(t_parent, t_object, t_rect, (uint4)t_rect . width * t_rect . height / 2 + 1, p_type, r_back, r_from_owner);
 		}
-		else if (t_parent -> gettype() == CT_CARD)
-		{
-			MCObjptr *t_first = static_cast<MCCard *>(t_parent) -> getobjptrs();
-			MCObjptr *t_ptr = t_first;
-			while (t_ptr != nil && t_ptr -> getref() != t_object)
-			{
-				MCControl *t_control = t_ptr -> getref();
-				if (t_control != nil && t_control -> isvisible(false))
-				{
-					MCRectangle t_common = MCU_intersect_rect(t_control -> getrect(), rect);
-					if (t_common . width != 0 && t_common . height != 0)
-						return true;
-				}
-				t_ptr = t_ptr -> next();
-				if (t_ptr == t_first)
-					break;
-			}
-			return false;
-		}
-		else
-			return false;
+		if (t_underlay == kMCObjectUnderlayNone)
+			t_underlay = MCObjectGetInside(t_parent, p_type, r_back, r_from_owner);
+		if (t_underlay != kMCObjectUnderlayNone)
+			return t_underlay == kMCObjectUnderlayColor;
+
+		t_object = t_parent;
 	}
 	return false;
 }
@@ -1761,9 +1869,10 @@ bool MCObject::iscoveringanother(void)
  * ask for), else what is behind it (getbehindcolor). False when that cannot
  * be told: there, a pattern, the face the theme draws for a push button
  * with no colour of its own (the web's aside: getwebthemeface), and a
- * button's fill reversed to its hilite colour. r_from_owner is as
- * getbehindcolor's. */
-bool MCObject::getwordsbackcolor(MCContextType p_type, MCColor &r_back, bool *r_from_owner)
+ * button's fill reversed to its hilite colour. A Mac fills no menu, so one
+ * whose face it does not draw either (getmacface) is on what is behind it.
+ * r_from_owner and p_others are as getbehindcolor's. */
+bool MCObject::getwordsbackcolor(MCContextType p_type, MCColor &r_back, bool *r_from_owner, bool p_others)
 {
 	MCPatternRef t_pattern = nil;
 	int2 t_x, t_y;
@@ -1772,7 +1881,13 @@ bool MCObject::getwordsbackcolor(MCContextType p_type, MCColor &r_back, bool *r_
 	if (r_from_owner != nil)
 		*r_from_owner = false;
 
-	if (flags & F_OPAQUE)
+	bool t_fills = (flags & F_OPAQUE) != 0;
+#if defined(_MACOSX) && !defined(_SERVER)
+	// (as MCButton::draw skips the fill of one)
+	if (gettype() == CT_BUTTON && getstyleint(flags) == F_MENU && MCcurtheme != NULL)
+		t_fills = false;
+#endif
+	if (t_fills)
 	{
 		if (gettype() == CT_FIELD)
 		{
@@ -1818,7 +1933,7 @@ bool MCObject::getwordsbackcolor(MCContextType p_type, MCColor &r_back, bool *r_
 		return false;
 	}
 
-	return getbehindcolor(p_type, r_back, r_from_owner);
+	return getbehindcolor(p_type, r_back, r_from_owner, p_others);
 }
 
 /* OXT-Beyond: on a Mac, black or white for the words of this field or button
@@ -1853,8 +1968,8 @@ bool MCObject::getwordsbackcolor(MCContextType p_type, MCColor &r_back, bool *r_
  * and the owner's colour where they can hardly be told from it (under 2: the
  * dark appearance's own are 2.1 on its opaque buttons).
  *
- * Words that lie on another control (an image or a graphic behind them:
- * iscoveringanother) are left as they are, and so are a menu's items and
+ * Words on a picture, or on anything else whose colour cannot be told
+ * (getbehindcolor), are left as they are, and so are a menu's items and
  * lists, which are drawn as menus. False wherever nothing changes, and off
  * the Mac: Windows and Linux draw all of these as LiveCode Community did. */
 bool MCObject::getreadablewords(uint2 p_di, MCContextType p_type, const MCColor *p_theme_words, MCColor &r_words)
@@ -1895,7 +2010,6 @@ bool MCObject::getreadablewords(uint2 p_di, MCContextType p_type, const MCColor 
 
 	MCColor t_back;
 	bool t_back_from_owner = false;
-	bool t_clear = false;
 	if (gettype() == CT_BUTTON && static_cast<MCButton *>(this) -> getmacface(p_type, t_back, t_back_from_owner))
 	{
 		if (!t_words_from_owner && !t_back_from_owner)
@@ -1909,12 +2023,11 @@ bool MCObject::getreadablewords(uint2 p_di, MCContextType p_type, const MCColor 
 			t_words_back = static_cast<MCField *>(this) -> getwordsback();
 		if (t_words_back != nil)
 			t_back = *t_words_back;
-		else if (!getwordsbackcolor(p_type, t_back, &t_back_from_owner))
+		else if (!getwordsbackcolor(p_type, t_back, &t_back_from_owner, true))
 			return false;
 
 		if (t_words_from_owner == t_back_from_owner)
 			return false;
-		t_clear = t_words_back == nil && !(flags & F_OPAQUE);
 	}
 
 	bool t_light = MCObjectColorIsLight(t_back);
@@ -1926,9 +2039,6 @@ bool MCObject::getreadablewords(uint2 p_di, MCContextType p_type, const MCColor 
 		    p_type == CONTEXT_TYPE_PRINTER || !MCPlatformGetSystemAppearanceIsDark())
 			return false;
 	}
-	// (asked last: it looks at every control behind this one)
-	if (t_clear && iscoveringanother())
-		return false;
 	r_words = t_light ? MCscreen -> getblack() : MCscreen -> getwhite();
 
 	if (t_disabled)
@@ -2053,7 +2163,14 @@ void MCObject::getlegacywords(uint2 p_di, MCContextType p_type, MCColor &x_words
 		if (!t_own_back)
 			return;
 
-		if (!getwordsbackcolor(p_type, t_back))
+		// (in a window that takes that colour from the stack that owns its
+		// own, on a Mac, a panel that is under the words is what they are on:
+		// up to 0.2.10 they were white there, which reads on a dark one)
+		bool t_others = false;
+#if defined(_MACOSX) && !defined(_SERVER)
+		getstack() -> getcolorsource(DI_BACK, t_others);
+#endif
+		if (!getwordsbackcolor(p_type, t_back, nil, t_others))
 			return;
 	}
 	if (!MCObjectColorIsLight(t_back))
