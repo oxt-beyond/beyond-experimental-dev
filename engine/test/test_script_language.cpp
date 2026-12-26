@@ -213,6 +213,45 @@ TEST_F(script_language, knows_whose_script_has_called)
 	delete t_other;
 }
 
+TEST_F(script_language, knows_a_caller_for_every_message)
+{
+	TestScript *t_other = new TestScript;
+	{
+		// The script that has called, if one has: what an external does to its context
+		// is done to the script
+		MCExecContext t_script(m_object, nullptr, nullptr);
+		MCScriptCaller t_has_called(t_script);
+		{
+			MCMessageCaller t_message(t_other);
+			EXPECT_EQ(&t_message.GetContext(), &t_script);
+			EXPECT_EQ(MCScriptCaller::Get(), &t_script);
+		}
+		EXPECT_EQ(MCScriptCaller::Get(), &t_script);
+	}
+	EXPECT_EQ(MCScriptCaller::Get(), nullptr);
+
+	// If none has, it is as if the object that the message is for had called
+	EXPECT_FALSE(MCScriptCaller::IsScript());
+	{
+		MCMessageCaller t_message(t_other);
+		MCExecContext& ctxt = t_message.GetContext();
+		EXPECT_EQ(MCScriptCaller::Get(), &ctxt);
+		EXPECT_FALSE(MCScriptCaller::IsScript());
+		EXPECT_EQ(ctxt.GetObject(), t_other);
+		EXPECT_TRUE(MCStringIsEqualToCString(ctxt.GetItemDelimiter(), ",", kMCCompareExact));
+		// ...but that has no "it"
+		EXPECT_EQ(ctxt.GetIt(), nullptr);
+		ctxt.SetItToValue(kMCTrue);
+		EXPECT_FALSE(ctxt.HasError());
+
+		// (and what one message leads to may send the next)
+		MCMessageCaller t_next(m_object);
+		EXPECT_EQ(&t_next.GetContext(), &ctxt);
+	}
+	EXPECT_EQ(MCScriptCaller::Get(), nullptr);
+	delete t_other;
+}
+
 TEST_F(script_language, notes_which_handlers_wait)
 {
 	MCExecContext t_outer(m_object, nullptr, nullptr), t_inner(m_object, nullptr, nullptr);

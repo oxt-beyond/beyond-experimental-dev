@@ -1299,6 +1299,7 @@ bool MCExecContext::EnsurePrivacyIsAllowed(void)       { return EnsureIsAllowed<
 ////////////////////////////////////////////////////////////////////////////////
 
 // MW-2013-11-08: [[ RefactorIt ]] Returns the it var for the current context.
+// OXT-Beyond: nil if it is of no script (MCMessageCaller)
 MCVarref* MCExecContext::GetIt() const
 {
     // If we have a handler, then get it from there.
@@ -1309,23 +1310,26 @@ MCVarref* MCExecContext::GetIt() const
 #ifdef _SERVER
     // If we are here it means we must be in global scope, executing in a
     // MCServerScript object.
-    return static_cast<MCServerScript *>(m_object . object) -> GetIt();
-#else
-    // We should never get here as execution only occurs within handlers unless
-    // in server mode.
-    assert(false);
-    return nil;
+    if (m_hlist != nil)
+        return static_cast<MCServerScript *>(m_object . object) -> GetIt();
 #endif
+    return nil;
 }
 
 void MCExecContext::SetItToValue(MCValueRef p_value)
 {
-    GetIt() -> set(*this, p_value);
+    MCVarref *t_it = GetIt();
+    if (t_it != nil)
+        t_it -> set(*this, p_value);
 }
 
 void MCExecContext::GiveValueToIt(/* take */ MCExecValue& p_value)
 {
-    GetIt() -> give_value(*this, p_value);
+    MCVarref *t_it = GetIt();
+    if (t_it != nil)
+        t_it -> give_value(*this, p_value);
+    else
+        MCExecTypeRelease(p_value);
 }
 
 void MCExecContext::SetItToEmpty(void)

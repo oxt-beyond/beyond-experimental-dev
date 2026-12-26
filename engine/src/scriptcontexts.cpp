@@ -49,3 +49,19 @@ void MCScriptContexts::SetNoneDebugged(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+
+bool MCScriptCaller::IsScript(void)
+{
+	// (A page of the server's has no handler, but it has a list of them)
+	return s_caller != nullptr &&
+			(s_caller->GetHandler() != nullptr || s_caller->GetHandlerList() != nullptr);
+}
+
+MCMessageCaller::MCMessageCaller(MCObject *p_target)
+	: m_target(p_target, nullptr, nullptr),
+	  m_ctxt(MCScriptCaller::Get() != nullptr ? *MCScriptCaller::Get() : m_target),
+	  m_caller(m_ctxt)
+{
+}
+
+////////////////////////////////////////////////////////////////////////////////

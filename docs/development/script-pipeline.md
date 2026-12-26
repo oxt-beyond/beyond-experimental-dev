@@ -180,7 +180,8 @@ call: `MCKeywordsExecCommandOrFunction` (`exec-keywords.cpp`).
   have called, for `the executionContexts`, `do ... in caller` and the debugger.
 - `MCScriptCaller` (`scriptcontexts.h`) says whose script has called, for what is not told
   so: an external, or a handler of an extension. Nobody has if the engine sends it a
-  message, or a script that no longer runs (`send ... in 5 seconds`).
+  message, or a script that no longer runs (`send ... in 5 seconds`). The object that the
+  message is for stands in then (`MCMessageCaller`, `scriptcontexts.h`).
 
 ## 7. Result and errors
 
@@ -260,6 +261,8 @@ test.
 - A word that is no variable and no constant is its own text, unless
   `the explicitVariables` is true.
 - `param(0)` is the handler's name, and a parameter that was not given is empty.
+- `send` does not change who has called. An external, or a handler of an extension, that
+  it leads to is told of whoever has called the handler with the `send`.
 - An array's key that is wrong, such as `x[ ]`, and a text or a comment without an
   end are errors, but the script compiles. `set the script` tells of it in
   `the result`, the IDE shows it, and the handlers run.

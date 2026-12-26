@@ -107,8 +107,12 @@ public:
 		s_caller = m_previous;
 	}
 
-	// nil if no script has: when the engine sends a message to an external, for example
+	// nil if nobody has: in a widget that draws itself, for example
 	static MCExecContext *Get(void) { return s_caller; }
+
+	// Whether it is a script. (For a message that none has sent, its object stands in:
+	// MCMessageCaller)
+	static bool IsScript(void);
 
 private:
 	MCScriptCaller(const MCScriptCaller&);
@@ -116,6 +120,30 @@ private:
 
 	static MCExecContext *s_caller;
 	MCExecContext *m_previous;
+};
+
+// For what a message has led to and that is no script: a handler of an extension or of an
+// external. While there is one of these, that has a caller. It is the script that has called,
+// or, if none has (a message of the engine's own, or "send ... in 5 seconds" when its time has
+// come), the object that the message is for. (MCObject::message keeps that one for as long as
+// the message is on its way.)
+//
+// (A script may be the caller although it only waits, and the message is someone else's: "send"
+// does not change who has called. What goes wrong need not be that script's fault, then.)
+class MCMessageCaller
+{
+public:
+	explicit MCMessageCaller(MCObject *p_target);
+
+	MCExecContext& GetContext(void) { return m_ctxt; }
+
+private:
+	MCMessageCaller(const MCMessageCaller&);
+	MCMessageCaller& operator = (const MCMessageCaller&);
+
+	MCExecContext m_target;
+	MCExecContext& m_ctxt;
+	MCScriptCaller m_caller;
 };
 
 ////////////////////////////////////////////////////////////////////////////////

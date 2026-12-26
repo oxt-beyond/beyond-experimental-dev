@@ -750,7 +750,16 @@ extern "C" MC_DLLEXPORT_DEF void MCEngineEvalMessageWasNotHandled(bool& r_not_ha
 
 extern "C" MC_DLLEXPORT_DEF void MCEngineEvalCaller(MCScriptObjectRef& r_script_object)
 {
-    if (!MCEngineScriptObjectCreate(MCScriptCaller::Get()->GetObject(), 0, r_script_object))
+    // OXT-Beyond: nobody has called the handler of a widget that draws itself,
+    // for example. The engine crashed
+    MCExecContext *t_caller = MCScriptCaller::Get();
+    if (t_caller == nil || t_caller->GetObject() == nil)
+    {
+        MCErrorCreateAndThrow(kMCGenericErrorTypeInfo, "reason", MCSTR("no script has called this handler"), nil);
+        return;
+    }
+
+    if (!MCEngineScriptObjectCreate(t_caller->GetObject(), 0, r_script_object))
         return;
 }
 ////////////////////////////////////////////////////////////////////////////////

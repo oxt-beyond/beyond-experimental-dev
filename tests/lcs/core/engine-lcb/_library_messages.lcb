@@ -1,0 +1,57 @@
+library com.livecode.lcs_tests.core.extensions.library_messages
+
+-- Handlers of a library that a message leads to, for library-messages.livecodescript
+
+use com.livecode.engine
+
+private variable mLog as String
+
+-- What the handlers have got since the last time
+public handler TestLibraryMessageLog() returns String
+	variable tLog as String
+	put mLog into tLog
+	put "" into mLog
+	return tLog
+end handler
+
+public handler TestLibraryMessageNothing()
+	put mLog & "nothing." into mLog
+end handler
+
+public handler TestLibraryMessageText(in pText as String)
+	put mLog & "text " & pText & "." into mLog
+end handler
+
+public handler TestLibraryMessageNumber(in pNumber as Number)
+	put mLog & "number " & (pNumber + 1) formatted as string & "." into mLog
+end handler
+
+public handler TestLibraryMessageBoolean(in pFlag as Boolean)
+	if pFlag then
+		put mLog & "yes." into mLog
+	else
+		put mLog & "no." into mLog
+	end if
+end handler
+
+public handler TestLibraryMessageList(in pList as List)
+	put mLog & "list of " & (the number of elements in pList) formatted as string & "." into mLog
+end handler
+
+-- A parameter that gets a value: nobody waits for that of a message
+public handler TestLibraryMessageGives(out rText as String)
+	put "given" into rText
+	put mLog & "gives." into mLog
+end handler
+
+public handler TestLibraryMessageThrow()
+	put mLog & "throws." into mLog
+	throw "the library's own error"
+end handler
+
+public handler TestLibraryMessageTellCaller(in pMessage as String)
+	put mLog & "tells." into mLog
+	send pMessage to the caller
+end handler
+
+end library

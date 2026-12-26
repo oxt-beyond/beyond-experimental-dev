@@ -519,12 +519,6 @@ private:
     MCContainer& m_container;
 };
 
-// MW-2014-01-22: [[ CompatV1 ]] This global holds the current handlers it-shim.
-static MCReferenceExternalVariable *s_external_v1_current_it = nil;
-// MW-2014-01-22: [[ CompatV1 ]] This global holds the result-shim.
-static MCReferenceExternalVariable *s_external_v1_result = nil;
-static MCContainer *s_external_v1_result_container = nil;
-
 ////////////////////////////////////////////////////////////////////////////////
 
 class MCExternalV1: public MCExternal

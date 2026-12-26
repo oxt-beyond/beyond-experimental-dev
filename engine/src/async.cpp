@@ -729,12 +729,11 @@ void MCAsyncFinalize(void)
  * script is running ("me" in the handler that called the library) */
 static MCObject *MCAsyncCallerObject(void)
 {
-	MCExecContext *t_caller = MCScriptCaller::Get();
-	if (t_caller != nullptr && t_caller->GetObject() != nullptr)
-		return t_caller->GetObject();
+	if (MCScriptCaller::IsScript() && MCScriptCaller::Get()->GetObject() != nullptr)
+		return MCScriptCaller::Get()->GetObject();
 
-	/* Not from a script (a widget's own code): as LCB's "post" chooses.
-	 * Throws if there is none. */
+	/* Not from a script (a widget's own code, or a message that none has
+	 * sent): as LCB's "post" chooses. Throws if there is none. */
 	return MCEngineCurrentContextObject();
 }
 

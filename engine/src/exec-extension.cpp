@@ -451,7 +451,18 @@ Exec_stat MCEngineHandleLibraryMessage(MCNameRef p_message, MCParameter *p_param
     MCLoadedExtension *t_ext;
     t_ext = *(MCLoadedExtension **)MCForeignValueGetContentsPtr(t_ptr);
     
-    MCExecContext *t_caller = MCScriptCaller::Get();
+    MCObject *t_target = nil;
+    if (MCtargetptr)
+        t_target = MCtargetptr;
+    else if (MCdefaultstackptr)
+        t_target = MCdefaultstackptr;
+    MCMessageCaller t_caller(t_target);
+    
+    // OXT-Beyond: a copy, as what goes wrong here is for whoever has sent the
+    // message. The caller may be a script that only waits, and an error that
+    // "try" had caught ended that one
+    MCExecContext ctxt(t_caller.GetContext());
+    ctxt.SetExecStat(ES_NORMAL);
     
     MCTypeInfoRef t_signature;
     MCScriptQueryHandlerSignatureOfModule(t_ext -> module, p_message, t_signature);
@@ -471,7 +482,7 @@ Exec_stat MCEngineHandleLibraryMessage(MCNameRef p_message, MCParameter *p_param
         // Too few parameters error.
         if (t_param == nil)
         {
-			t_caller -> LegacyThrow(EE_INVOKE_TOOFEWARGS);
+			ctxt . LegacyThrow(EE_INVOKE_TOOFEWARGS);
             t_success = false;
             break;
         }
@@ -479,7 +490,7 @@ Exec_stat MCEngineHandleLibraryMessage(MCNameRef p_message, MCParameter *p_param
         if (MCHandlerTypeInfoGetParameterMode(t_signature, i) != kMCHandlerTypeFieldModeOut)
         {
             MCValueRef t_value;
-            if (!t_param -> eval_argument(*t_caller, t_value))
+            if (!t_param -> eval_argument(ctxt, t_value))
             {
                 t_success = false;
                 break;
@@ -488,9 +499,9 @@ Exec_stat MCEngineHandleLibraryMessage(MCNameRef p_message, MCParameter *p_param
             MCTypeInfoRef t_arg_type;
             t_arg_type = MCHandlerTypeInfoGetParameterType(t_signature, i);
             
-            if (!MCExtensionConvertFromScriptType(*t_caller, t_arg_type, t_value))
+            if (!MCExtensionConvertFromScriptType(ctxt, t_arg_type, t_value))
             {
-                t_caller->LegacyThrow(EE_INVOKE_TYPEERROR);
+                ctxt . LegacyThrow(EE_INVOKE_TYPEERROR);
                 MCValueRelease(t_value);
                 t_success = false;
                 break;
@@ -516,7 +527,7 @@ Exec_stat MCEngineHandleLibraryMessage(MCNameRef p_message, MCParameter *p_param
 	if (t_success &&
         t_param != nil)
 	{
-		t_caller -> LegacyThrow(EE_INVOKE_TOOMANYARGS);
+		ctxt . LegacyThrow(EE_INVOKE_TOOMANYARGS);
 		t_success = false;
 	}
 	
@@ -534,21 +545,21 @@ Exec_stat MCEngineHandleLibraryMessage(MCNameRef p_message, MCParameter *p_param
             if (t_mode != kMCHandlerTypeFieldModeIn)
             {
                 MCContainer t_container;
-                if (t_param -> evalcontainer(*t_caller, t_container))
+                if (t_param -> evalcontainer(ctxt, t_container))
                 {
-                    if (!MCExtensionConvertToScriptType(*t_caller, t_arguments[i]) ||
-                        !t_container.set(*t_caller, t_arguments[i]))
+                    if (!MCExtensionConvertToScriptType(ctxt, t_arguments[i]) ||
+                        !t_container.set(ctxt, t_arguments[i]))
                         t_success = false;
                 }
                 else
-                    t_param -> set_argument(*t_caller, t_arguments[i]);
+                    t_param -> set_argument(ctxt, t_arguments[i]);
             }
             
             t_param = t_param -> getnext();
         }
         
         if (t_success &&
-            !MCExtensionConvertToScriptType(*t_caller, t_result))
+            !MCExtensionConvertToScriptType(ctxt, t_result))
         {
             t_success = false;
         }
@@ -574,14 +585,14 @@ Exec_stat MCEngineHandleLibraryMessage(MCNameRef p_message, MCParameter *p_param
 	// be pending as well (a parameter that couldn't be converted throws one
 	// before the type error): drop it, or the next LCB call would find it
 	// and fail with it.
-	if (t_caller -> HasError())
+	if (ctxt . HasError())
 	{
 		MCAutoErrorRef t_pending_error;
 		MCErrorCatch(&t_pending_error);
 		return ES_ERROR;
 	}
 	
-    return MCExtensionCatchError(*t_caller);
+    return MCExtensionCatchError(ctxt);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

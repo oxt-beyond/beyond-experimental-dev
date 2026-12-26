@@ -1,0 +1,26 @@
+widget com.livecode.lcs_tests.core.engine_lcb.widget_caller
+
+-- A widget that asks for "the caller", for library-messages.livecodescript: in a property
+-- that a script reads, and in a handler of its own that no script has called
+
+use com.livecode.engine
+use com.livecode.widget
+
+property callerTold get TellCaller
+property timerStarted get StartTimer
+
+handler TellCaller() returns String
+	send "told" to the caller
+	return "told"
+end handler
+
+handler StartTimer() returns String
+	schedule timer in 0.01 seconds
+	return "started"
+end handler
+
+public handler OnTimer()
+	send "told" to the caller
+end handler
+
+end widget
