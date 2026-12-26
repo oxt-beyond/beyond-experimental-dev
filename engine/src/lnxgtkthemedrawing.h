@@ -51,10 +51,6 @@
 #ifndef _GTK_DRAWING_H_
 #define _GTK_DRAWING_H_
 
-#ifndef _LINUX_GTK3
-#include <X11/Xlib.h>
-#endif
-
 #include <gdk/gdk.h>
 #ifdef _LINUX_GTK3
 #include <gtk/gtk.h>

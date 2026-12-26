@@ -39,7 +39,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "context.h"
 #include "lnxgtkthemedrawing.h"
 #include "lnxtheme.h"
-#include "lnximagecache.h"
+#include "lnx-theme-pictures.h"
 
 #include <gdk/gdkx.h>
 #include <gtk/gtk.h>
@@ -390,7 +390,15 @@ static void desktop_color_scheme_changed(GSettings *p_settings, gchar *p_key, gp
 
 // The pictures of what the theme has drawn, for when the same is wanted again.
 // They last until the theme is unloaded
-static MCXImageCache *s_image_cache;
+struct MCThemePixbufRelease
+{
+	void operator()(GdkPixbuf *p_pixbuf) const
+	{
+		g_object_unref(p_pixbuf);
+	}
+};
+typedef MCThemePictures<GdkPixbuf, MCThemePixbufRelease> MCThemePixbufs;
+static MCThemePixbufs *s_pictures;
 
 static gboolean reload_theme(void)
 {
@@ -508,8 +516,8 @@ void MCNativeTheme::unload()
 	moz_gtk_shutdown();
 	mNeedNewGC = true;
 
-	delete s_image_cache;
-	s_image_cache = NULL;
+	delete s_pictures;
+	s_pictures = NULL;
 }
 
 uint2 MCNativeTheme::getthemeid()
@@ -1466,29 +1474,36 @@ static GdkPixbuf* drawtheme_calc_alpha (MCThemeDrawInfo &p_info)
 
 bool MCThemeDraw(MCGContextRef p_context, MCThemeDrawType p_type, MCThemeDrawInfo *p_info)
 {
-	if (s_image_cache == NULL)
-		s_image_cache = new (nothrow) MCXImageCache;
+	if (s_pictures == NULL)
+		s_pictures = new (nothrow) MCThemePixbufs;
 
-	MCXImageCacheNode *cache_node = NULL ;
-	GdkPixbuf* t_argb_image ;
-	bool t_cached ;
-    
-	if ( ( p_info -> moztype != MOZ_GTK_CHECKBUTTON ) && ( p_info -> moztype != MOZ_GTK_RADIOBUTTON ) )
-		cache_node = s_image_cache -> find_cached_image ( p_info -> drect.width, p_info -> drect.height, p_info -> moztype, &p_info -> state, p_info -> flags ) ;
-	
-	if ( cache_node != NULL ) 
-	{
-		t_argb_image = s_image_cache -> get_from_cache( cache_node ) ;
-		t_cached = true ;
-    }
-	else
+	MCThemePictureKey t_key;
+	t_key . type = p_info -> moztype;
+	t_key . state = p_info -> state;
+	t_key . flags = p_info -> flags;
+	t_key . width = p_info -> drect.width;
+	t_key . height = p_info -> drect.height;
+
+	// (Check boxes and radio buttons are drawn anew each time)
+	bool t_keep;
+	t_keep = p_info -> moztype != MOZ_GTK_CHECKBUTTON && p_info -> moztype != MOZ_GTK_RADIOBUTTON;
+
+	GdkPixbuf *t_argb_image;
+	t_argb_image = t_keep ? s_pictures -> Find(t_key) : NULL;
+
+	// (One that is not kept is there until it is drawn)
+	MCThemePixbufs::PictureRef t_new_image;
+	if (t_argb_image == NULL)
 	{
 		// Calculate the alpha for the rendered widget, by rendering against white & black.
-		t_argb_image = drawtheme_calc_alpha (*p_info) ;
-        if (t_argb_image == NULL)
-            return false;
-        t_cached = s_image_cache -> add_to_cache (t_argb_image, *p_info) ;
-    }
+		t_new_image . reset(drawtheme_calc_alpha(*p_info));
+		if (t_new_image == NULL)
+			return false;
+
+		t_argb_image = t_new_image . get();
+		if (t_keep)
+			s_pictures -> Keep(t_key, t_new_image);
+	}
 
     MCGRaster t_raster;
 	t_raster.width = gdk_pixbuf_get_width(t_argb_image);
@@ -1506,10 +1521,7 @@ bool MCThemeDraw(MCGContextRef p_context, MCThemeDrawType p_type, MCThemeDrawInf
 	// MM-2013-12-16: [[ Bug 11567 ]] Use bilinear filter when drawing theme elements.
     // MM-2014-01-27: [[ UpdateImageFilters ]] Updated to use new libgraphics image filter types (was bilinear).
 	MCGContextDrawPixels(p_context, t_raster, t_dest, kMCGImageFilterMedium);
-	
-    if (!t_cached)
-        g_object_unref(t_argb_image);
-    
+
 	return true;
 }
 

@@ -16,8 +16,8 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
--- How a tabbed button is drawn in the looks that the engine draws itself. (Those
--- of the systems are compared as pictures, by tools/ci/theme_check.py.)
+-- How a tabbed button is drawn. (How each system's look draws it is compared as
+-- pictures, by tools/ci/theme_check.py.)
 
 local sLook
 
@@ -81,3 +81,59 @@ on TestBoxInTheMacintoshLook
 
    delete button "tabs"
 end TestBoxInTheMacintoshLook
+
+-- What the button "tabs" looks like, but for its last ten columns
+private function _LeftPart
+   local tData, tAlpha, tWidth, tHeight, tRow, tPart
+   import snapshot from button "tabs"
+   put the width of the last image into tWidth
+   put the height of the last image into tHeight
+   put the imageData of the last image into tData
+   put the alphaData of the last image into tAlpha
+   delete the last image
+
+   repeat with tRow = 0 to tHeight - 1
+      put byte tRow * tWidth * 4 + 1 to (tRow + 1) * tWidth * 4 - 40 of tData after tPart
+      put byte tRow * tWidth + 1 to (tRow + 1) * tWidth - 10 of tAlpha after tPart
+   end repeat
+   return tPart
+end _LeftPart
+
+on TestGapBelowTheChosenTab
+   local tFirst, tAgain, tOther
+   set the lookAndFeel to "Appearance Manager"
+   create button "tabs"
+   set the style of button "tabs" to "menu"
+   set the menuMode of button "tabs" to "tabbed"
+   set the text of button "tabs" to "One" & return & "Two"
+
+   -- The border of the box has a gap below the tab that is chosen. (On Linux it stayed below
+   -- the one that was chosen when a button of this size was drawn for the first time)
+   set the rect of button "tabs" to 40, 40, 200, 120
+   set the menuHistory of button "tabs" to 2
+   put _LeftPart() into tFirst
+
+   set the rect of button "tabs" to 40, 40, 201, 120
+   set the menuHistory of button "tabs" to 1
+   put _LeftPart() into tOther
+   set the menuHistory of button "tabs" to 2
+   put _LeftPart() into tAgain
+
+   delete button "tabs"
+
+   -- (the second has a column more than the first)
+   TestAssert "the pictures are as large", the number of bytes in tOther is the number of bytes in tAgain
+   TestAssert "another tab is another picture", tOther is not tAgain
+   put _Narrower(tAgain, 151) into tAgain
+   TestAssert "the same tab is the same picture", tFirst is tAgain
+end TestGapBelowTheChosenTab
+
+-- The picture without its last column: each row has so many pixels, and then their alpha
+private function _Narrower pPart, pWidth
+   local tRow, tOut
+   repeat with tRow = 0 to the number of bytes in pPart div (5 * pWidth) - 1
+      put byte tRow * 5 * pWidth + 1 to tRow * 5 * pWidth + 4 * (pWidth - 1) of pPart after tOut
+      put byte tRow * 5 * pWidth + 4 * pWidth + 1 to tRow * 5 * pWidth + 5 * pWidth - 1 of pPart after tOut
+   end repeat
+   return tOut
+end _Narrower

@@ -37,7 +37,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "lnxdc.h"
 #include "lnxgtkthemedrawing.h"
-#include "lnximagecache.h"
 #include "lnxtheme.h"
 
 #include <stdlib.h>
