@@ -1,0 +1,181 @@
+# A look at the names of a Mac's buttons and menus in stacks with a colour
+# of their own (tools/ci/names-look): this branch's engine, built for Apple
+# silicon, beside OXT-Beyond 0.2.10's, light and dark. It runs on this branch
+# only and goes with it.
+name: Button names, a look
+on:
+  push:
+    branches: [ claude/project-thread-tgqjsj ]
+    paths: [ '.github/workflows/names-look.yml' ]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: macos-15
+    timeout-minutes: 80
+    defaults:
+      run:
+        shell: bash
+    env:
+      ARCH: arm64
+      TARGET_ARCH: arm64
+      XCODE_TARGET_SDK: macosx
+      XCODE_HOST_SDK: macosx
+      PREBUILT_MAC_ARCHS: arm64
+      MODE: release
+      BUILDTYPE: Release
+      XCODE_VERSION: '16.4'
+      XCODEBUILD_FLAGS: -IDEBuildingContinueBuildingAfterErrors=YES
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # The build of build-macos.yml, with main's prebuilt libraries
+      - name: Select Xcode and the JDK
+        run: |
+          sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+          for v in JAVA_HOME_17_arm64 JAVA_HOME_11_arm64 JAVA_HOME_21_arm64; do
+            if [ -n "${!v}" ] && [ -d "${!v}/include" ]; then
+              echo "JAVA_SDK=${!v}" >> "$GITHUB_ENV"
+              exit 0
+            fi
+          done
+          exit 1
+      - name: The prebuilt libraries' cache key
+        id: prebuilt-key
+        run: |
+          scripts=$(cat prebuilt/versions/* prebuilt/scripts/*.sh prebuilt/scripts/*.inc \
+                        prebuilt/build-libraries.sh prebuilt/package-libs.sh \
+                        prebuilt/thirdparty.gyp config/*.gypi | shasum -a 256 | cut -c1-16)
+          thirdparty=$(git rev-parse HEAD:thirdparty | cut -c1-12)
+          gyp=$(git rev-parse HEAD:gyp | cut -c1-8)
+          echo "key=prebuilt-mac-${ARCH}-xcode${XCODE_VERSION}-${scripts}-${thirdparty}-gyp${gyp}" >> "$GITHUB_OUTPUT"
+      - name: Restore the prebuilt libraries
+        id: prebuilt-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: prebuilt/packaged
+          key: ${{ steps.prebuilt-key.outputs.key }}
+      - name: Build OpenSSL and ICU from source
+        if: steps.prebuilt-cache.outputs.cache-hit != 'true'
+        working-directory: prebuilt
+        run: |
+          export PREBUILT_MAKE_JOBS="$(sysctl -n hw.ncpu)"
+          PREBUILT_BUILD_LIBS="openssl icu" ./build-libraries.sh mac universal > "$RUNNER_TEMP/prebuilt1.log" 2>&1 || { tail -50 "$RUNNER_TEMP/prebuilt1.log"; exit 1; }
+          ./package-libs.sh mac universal
+      - name: Build the Thirdparty libraries from thirdparty/
+        if: steps.prebuilt-cache.outputs.cache-hit != 'true'
+        working-directory: prebuilt
+        env:
+          PREBUILT_MAC_LIBS: OpenSSL ICU
+          PREBUILT_SKIP_VERIFY: '1'
+        run: |
+          export PREBUILT_LOCAL_DIR="$PWD/packaged"
+          PREBUILT_BUILD_LIBS=thirdparty ./build-libraries.sh mac universal > "$RUNNER_TEMP/prebuilt2.log" 2>&1 || { tail -50 "$RUNNER_TEMP/prebuilt2.log"; exit 1; }
+          ./package-libs.sh mac universal
+          ls -la packaged
+      - name: Save the prebuilt libraries
+        if: steps.prebuilt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: prebuilt/packaged
+          key: ${{ steps.prebuilt-key.outputs.key }}
+      - name: Build
+        run: |
+          echo "PREBUILT_LOCAL_DIR=$PWD/prebuilt/packaged" >> "$GITHUB_ENV"
+          echo "PREBUILT_SKIP_VERIFY=1" >> "$GITHUB_ENV"
+          (cd prebuilt && PREBUILT_LOCAL_DIR="$PWD/packaged" PREBUILT_SKIP_VERIFY=1 ./fetch-libraries.sh mac)
+          export PREBUILT_LOCAL_DIR="$PWD/prebuilt/packaged" PREBUILT_SKIP_VERIFY=1
+          ./config.sh --platform mac
+          set -o pipefail
+          xcodebuild -project build-mac/livecode/livecode.xcodeproj \
+            -configuration Release -target default \
+            -jobs "$(sysctl -n hw.ncpu)" $XCODEBUILD_FLAGS 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" \
+            | grep -E '(error|\*\* BUILD|Undefined symbols|duplicate symbol|referenced from|^ld: )' || true
+          grep -q '\*\* BUILD SUCCEEDED \*\*' "$RUNNER_TEMP/xcodebuild.log"
+      - name: Keep the engine for the newer Mac
+        uses: actions/upload-artifact@v7
+        with:
+          name: names-look-engine
+          path: _build/mac/Release/LiveCode-Community.app/Contents/MacOS/LiveCode-Community
+          retention-days: 1
+      - name: Download 0.2.10 and put the new engine into a copy of it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/dist" "$RUNNER_TEMP/old" "$RUNNER_TEMP/new" "$RUNNER_TEMP/oldbin"
+          gh release download v0.2.10 --repo SethMorrowSoftware/OpenXTalk-Beyond --dir "$RUNNER_TEMP/dist" \
+            --pattern "*-mac-universal.zip" --pattern "*-mac-universal-binaries.tar.xz"
+          tar -C "$RUNNER_TEMP/oldbin" -xJf "$RUNNER_TEMP"/dist/*-binaries.tar.xz
+          standalone=$(find "$RUNNER_TEMP/oldbin" -maxdepth 3 -name Standalone-Community.app | head -n 1)
+          echo "OLDBIN=$(dirname "$standalone")" >> "$GITHUB_ENV"
+          ditto -x -k "$RUNNER_TEMP"/dist/*-mac-universal.zip "$RUNNER_TEMP/old"
+          rm "$RUNNER_TEMP"/dist/*-mac-universal.zip
+          app=$(find "$RUNNER_TEMP/old" -maxdepth 2 -name '*.app' -type d | head -n 1)
+          new="$RUNNER_TEMP/new/$(basename "$app")"
+          cp -c -R "$app" "$new"
+          rm "$new/Contents/MacOS/OXT-Beyond"
+          cp _build/mac/Release/LiveCode-Community.app/Contents/MacOS/LiveCode-Community "$new/Contents/MacOS/OXT-Beyond"
+          center=$(find "$new" -name revresourcecenter.rev | head -n 1)
+          rm "$center"
+          cp ide/Toolset/palettes/revresourcecenter.rev "$center"
+          codesign --force --sign - "$new" || echo "(not signed again)"
+          echo "OLD=$app" >> "$GITHUB_ENV"
+          echo "NEW=$new" >> "$GITHUB_ENV"
+          ls -la "$(dirname "$standalone")" "$new/Contents/MacOS"
+      - name: The IDE tour's step and the looks
+        run: &look |
+          for look in light dark; do
+            if [ $look = dark ]; then defaults write -g AppleInterfaceStyle Dark; else defaults delete -g AppleInterfaceStyle || true; fi
+            sleep 2
+            for which in old new; do
+              app=$NEW; if [ $which = old ]; then app=$OLD; fi
+              echo "=== the looks, $which engine, $look"
+              python3 tools/ci/names-look/look.py --tools tools/ci --app "$app" --out "$RUNNER_TEMP/$which-$look-names" \
+                --script names.livecodescript || true
+              echo "=== the tour, $which engine, $look"
+              python3 tools/ci/ui_tour.py --install "$(dirname "$app")" --platform mac-universal --appearance $look \
+                --only appearance,window-colours --timeout 300 --out "$RUNNER_TEMP/tour-$which-$look" || true
+            done
+          done
+
+  # the same looks and the tour's step on macOS 26
+  look-26:
+    needs: look
+    if: ${{ !cancelled() }}
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: names-look-engine
+          path: engine-new
+      - name: Download 0.2.10 and put the new engine into a copy of it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/dist" "$RUNNER_TEMP/old" "$RUNNER_TEMP/new"
+          gh release download v0.2.10 --repo SethMorrowSoftware/OpenXTalk-Beyond --dir "$RUNNER_TEMP/dist" \
+            --pattern "*-mac-universal.zip"
+          ditto -x -k "$RUNNER_TEMP"/dist/*-mac-universal.zip "$RUNNER_TEMP/old"
+          app=$(find "$RUNNER_TEMP/old" -maxdepth 2 -name '*.app' -type d | head -n 1)
+          new="$RUNNER_TEMP/new/$(basename "$app")"
+          cp -c -R "$app" "$new"
+          rm "$new/Contents/MacOS/OXT-Beyond"
+          cp "$(find engine-new -type f | head -n 1)" "$new/Contents/MacOS/OXT-Beyond"
+          chmod +x "$new/Contents/MacOS/OXT-Beyond"
+          center=$(find "$new" -name revresourcecenter.rev | head -n 1)
+          rm "$center"
+          cp ide/Toolset/palettes/revresourcecenter.rev "$center"
+          codesign --force --sign - "$new" || echo "(not signed again)"
+          echo "OLD=$app" >> "$GITHUB_ENV"
+          echo "NEW=$new" >> "$GITHUB_ENV"
+          sw_vers
+      - name: The IDE tour's step and the looks
+        run: *look
