@@ -1,0 +1,72 @@
+name: Windows ways (temporary)
+
+# In how many ways an engine prints a card to a PDF. This file goes again
+# before a pull request. (The first look.)
+on:
+  push:
+    branches: [claude/project-thread-wbsso2]
+    paths: [.github/workflows/windows-ways-look.yml]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: windows-ways-look
+  cancel-in-progress: true
+
+jobs:
+  logs:
+    name: What the failed comparison left
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools
+          persist-credentials: false
+      - name: The logs of the failed run
+        uses: actions/download-artifact@v8
+        with:
+          name: build-logs-win-x86_64
+          run-id: 51950151327
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/logs
+      - run: |
+          ls "$RUNNER_TEMP/logs/drawing-diff"
+          python3 tools/ci/look/ways.py logs "$RUNNER_TEMP/logs/drawing-diff" text-accents-droid-12
+
+  runs:
+    name: Both engines, eight times each
+    runs-on: windows-2022
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            tools
+            engine/rsrc
+            tests/lcs-input-files
+          persist-credentials: false
+      - name: The build of the pull request
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-win-x86_64
+          run-id: 51950151327
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/build
+      - name: The two engines
+        run: |
+          Get-ChildItem "$env:RUNNER_TEMP\build" -Recurse -File | Select-Object Length, FullName | Format-Table -AutoSize | Out-String -Width 200
+          $z = (Get-ChildItem "$env:RUNNER_TEMP\build" -Recurse -File -Filter *-win-x86_64-binaries.zip | Select-Object -First 1).FullName
+          7z e -y "-o$env:RUNNER_TEMP\new" $z -r standalone-community.exe revpdfprinter.dll | Select-Object -Last 3
+          $f = "$env:RUNNER_TEMP\binaries.zip"
+          curl.exe -sSL --retry 5 -o $f https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/v0.2.10/OXT-Beyond-0.2.10-win-x86_64-binaries.zip
+          7z e -y "-o$env:RUNNER_TEMP\old" $f -r standalone-community.exe revpdfprinter.dll | Select-Object -Last 3
+      - name: Eight runs each
+        run: python tools/ci/look/ways.py runs "$env:RUNNER_TEMP\ways" 8 "$env:RUNNER_TEMP\old\standalone-community.exe" "$env:RUNNER_TEMP\new\standalone-community.exe"
