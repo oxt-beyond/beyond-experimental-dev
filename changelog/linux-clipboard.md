@@ -1,0 +1,7 @@
+- Linux: files that are copied or dragged from another program arrive as their paths alone, one on each line, as on Windows and macOS. Each path but the first had `file://` before it, and an empty line came after the last (oxt-beyond/beyond-experimental-dev#22)
+- Linux: more of what other programs copy can be pasted, and all of it: text from `xclip`, more than 256 KB of text, large pictures such as a screenshot, and pictures that their program needs a few seconds to make (oxt-beyond/beyond-experimental-dev#22)
+- Linux: a stack that looks at the clipboard asks the other program only for what it wants. It asked for everything, and `xsel` forgot its text (oxt-beyond/beyond-experimental-dev#22)
+- Linux: styled text dragged from Chrome or Chromium no longer has a zero before each letter (oxt-beyond/beyond-experimental-dev#22)
+- Linux: a script that runs a program which copies something, with `shell()`, finds that on the clipboard, and what the script copies next stays there. It found what it had copied before, and what it copied next was lost (oxt-beyond/beyond-experimental-dev#22)
+- Linux: while something is dragged from a stack, other programs that look at the clipboard get what is on it, not what is being dragged (oxt-beyond/beyond-experimental-dev#22)
+- `dragEnd` comes after every drag that a stack starts. It did not after one that ended in another program, when another program had just dropped something on the stack (oxt-beyond/beyond-experimental-dev#22)

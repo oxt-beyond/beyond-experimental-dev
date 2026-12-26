@@ -2666,7 +2666,7 @@ end tour_sample
 -- white), a tabbed button draws its tabs (only the names showed), a
 -- scrollbar whose thumbSize is its whole range draws its track (nothing of
 -- it showed), a slider draws all its knob (the top and bottom were cut
--- off), and a disabled one is drawn too. On the Mac the global
+-- off), and a disabled one is drawn too, with its knob. On the Mac the global
 -- useSystemWindowColor makes the card the system's window colour and
 -- back. A check that fails names what it saw, and fails the step.
 local sCtlChecks, sCtlFails, sPixWidth, sPixHeight, sPixData
@@ -2735,6 +2735,11 @@ on tour_controls
       put tourRowsDrawn(tBack, 12) into tExtent
       tourRecord "INFO controls:" && tWhere && "differs by" && tMax && "and is drawn in rows" && tExtent && "of 0 to" && sPixHeight - 1
       tourCtlCheck tMax >= 24, "the slider" && tWhere && "is drawn (" & tMax & ")"
+      -- Its knob is there, and not the track alone, which is 4 points high:
+      -- the GTK 3 build drew a disabled slider with no knob. The rows are 13
+      -- (the Mac's disabled one, in the light) or more
+      tourCtlCheck tExtent is not empty and item 2 of tExtent - item 1 of tExtent + 1 >= 10, \
+            "the slider" && tWhere && "has its knob (rows" && tExtent & ")"
       -- The knob of a slider is taller than its track: cut off on the Mac,
       -- the drawing ended two points in from the top and bottom, 14 high
       if tWhere is "Slider" and the platform is "MacOS" then

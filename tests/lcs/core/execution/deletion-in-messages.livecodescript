@@ -1,0 +1,676 @@
+script "CoreExecutionDeletionInMessages"
+/*
+Copyright (C) 2026 OpenXTalk-Beyond contributors
+
+This file is part of OpenXTalk-Beyond, a fork of LiveCode Community.
+
+LiveCode is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License v3 as published by the Free
+Software Foundation.
+
+LiveCode is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License
+along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
+
+-- A handler may delete the object that a message is about, or others, while the
+-- engine is in the middle of opening, closing, making or deleting something. The
+-- engine ended in most of these cases before.
+--
+-- The stack "test" has the cards "one" to "four", the background "shared" on the
+-- first three, and on card "one" a group "own" and a button "b".
+
+on TestTeardown
+   lock messages
+   if there is a stack "back" then delete stack "back"
+   if there is a stack "test" then delete stack "test"
+   if there is a stack "other" then delete stack "other"
+   unlock messages
+end TestTeardown
+
+private command _MakeStack
+   local tName, tMessage, tScript
+   lock messages
+   if there is a stack "test" then delete stack "test"
+   create invisible stack "test"
+   set the defaultStack to "test"
+   set the name of card 1 of stack "test" to "one"
+   repeat for each item tName in "shared,own"
+      create button ("in" && tName) in card "one" of stack "test"
+      select empty
+      group button ("in" && tName) of card "one" of stack "test"
+      set the name of the long owner of button ("in" && tName) of card "one" of stack "test" to tName
+      if tName is "shared" then
+         set the backgroundBehavior of group "shared" of card "one" of stack "test" to true
+         create card "two"
+         create card "three"
+         create card "four"
+         remove group "shared" from card "four" of stack "test"
+         go card "one" of stack "test"
+      end if
+   end repeat
+   create button "b" in card "one" of stack "test"
+
+   -- (The messages about a group are sent only if its own script has a handler)
+   repeat for each item tMessage in "preOpenControl,openControl,closeControl"
+      put "on" && tMessage & "|pass" && tMessage & "|end" && tMessage & "|" after tScript
+   end repeat
+   set the script of group "own" of card "one" of stack "test" to _Script(tScript)
+   unlock messages
+end _MakeStack
+
+-- The cards with their groups, and the one that the stack is at
+private function _State
+   local tState, tCard, tGroup
+   if there is not a stack "test" then return "no stack"
+   repeat with tCard = 1 to the number of cards of stack "test"
+      put _Name(the short name of card tCard of stack "test") after tState
+      repeat with tGroup = 1 to the number of groups of card tCard of stack "test"
+         put "+" & _Name(the short name of group tGroup of card tCard of stack "test") after tState
+      end repeat
+      put space after tState
+   end repeat
+   return tState & "at" && _Name(the short name of this card of stack "test")
+end _State
+
+-- What is new has no name
+private function _Name pName
+   if pName begins with "card id" or pName begins with "group id" then return "new"
+   return pName
+end _Name
+
+-- Goes to each card, and closes and opens the stack. What is damaged shows here
+private command _UseTheStack
+   local tCard
+   if there is not a stack "test" then exit _UseTheStack
+   lock messages
+   repeat with tCard = 1 to the number of cards of stack "test"
+      go card tCard of stack "test"
+   end repeat
+   close stack "test"
+   go invisible stack "test"
+   unlock messages
+end _UseTheStack
+
+-- In a script here a bar ends a line, ' is a quotation mark, and WAIT is a line
+-- that waits, or nothing: what is deleted leaves the memory then
+private function _Script pText, pWaits
+   replace "|" with return in pText
+   replace "'" with quote in pText
+   if pWaits then
+      replace "WAIT" with "wait 0 with messages" in pText
+   else
+      replace "WAIT" with empty in pText
+   end if
+   return pText
+end _Script
+
+-- Makes the stack, gives pObject the script, does pAction, and says what is left.
+-- pObject is "back" for a back script
+private command _Check pDescription, pObject, pScript, pAction, pExpected
+   local tWaits, tObject
+   repeat for each item tWaits in "false,true"
+      if tWaits then put " (with a wait)" after pDescription
+      _MakeStack
+      if pObject is "back" then
+         lock messages
+         if there is a stack "back" then delete stack "back"
+         create invisible stack "back"
+         unlock messages
+         put "stack " & quote & "back" & quote into tObject
+      else
+         put _Script(pObject) into tObject
+      end if
+      do "set the script of" && tObject && "to _Script(pScript, tWaits)"
+      if the result is not empty then throw "the script of" && pDescription & ":" && the result
+      if pObject is "back" then insert the script of stack "back" into back
+      set the defaultStack to "test"
+
+      do _Script(pAction)
+      TestAssertIs pDescription, _State(), pExpected
+      if pObject is "back" then remove the script of stack "back" from back
+      wait 0 with messages
+      _UseTheStack
+      TestAssertIs pDescription & ", used", word 1 to -3 of _State(), word 1 to -3 of pExpected
+   end repeat
+end _Check
+
+-- A group that is on several cards goes from all of them, whichever card is its
+-- first and whichever the stack is at
+on TestDeleteAGroupOfSeveralCards
+   _Check "of the card that it was made on", "stack 'test'", "", \
+         "delete group 'shared' of card 'one' of stack 'test'", \
+         "one+own two three four at one"
+   _Check "of another card", "stack 'test'", "", \
+         "delete group 'shared' of card 'three' of stack 'test'", \
+         "one+own two three four at one"
+   _Check "after it was placed on one more", "stack 'test'", "", \
+         "place group 'shared' of stack 'test' onto card 'four' of stack 'test'|" & \
+         "delete group 'shared' of card 'one' of stack 'test'", \
+         "one+own two three four at one"
+end TestDeleteAGroupOfSeveralCards
+
+on TestACardDeletesItselfWhenItOpens
+   local tMessage
+   repeat for each item tMessage in "preOpenCard,openCard"
+      _Check tMessage, "stack 'test'", \
+            "on" && tMessage & "|if the short name of this card is 'two' then delete this card|WAIT|end" && tMessage, \
+            "go card 'two' of stack 'test'", \
+            "one+own+shared three+shared four at three"
+   end repeat
+end TestACardDeletesItselfWhenItOpens
+
+-- A stack always has a card: an empty one takes the place of the last
+on TestEachCardDeletesItselfWhenItOpens
+   _Check "openCard", "stack 'test'", \
+         "on openCard|if the number of cards of me > 1 then delete this card|WAIT|end openCard", \
+         "go card 'two' of stack 'test'", "new at new"
+end TestEachCardDeletesItselfWhenItOpens
+
+on TestACardDeletesItselfWhenItCloses
+   _Check "this card", "stack 'test'", \
+         "on closeCard|if the short name of the target is 'one' then delete this card|WAIT|end closeCard", \
+         "go card 'two' of stack 'test'", \
+         "two+shared three+shared four at two"
+   _Check "the target", "stack 'test'", \
+         "on closeCard|if the short name of the target is 'one' then|lock messages|delete the target|unlock messages|end if|WAIT|end closeCard", \
+         "go card 'two' of stack 'test'", \
+         "two+shared three+shared four at two"
+   _Check "in closeControl", "group 'shared' of card 'one' of stack 'test'", \
+         "on closeControl|if the short name of this card is 'one' then delete card 'one' of stack 'test'|WAIT|end closeControl", \
+         "go card 'four' of stack 'test'", \
+         "two+shared three+shared four at two"
+end TestACardDeletesItselfWhenItCloses
+
+on TestDeleteTheNextCardWhenOneCloses
+   _Check "closeCard", "stack 'test'", \
+         "on closeCard|if there is a card 'two' then delete card 'two'|WAIT|end closeCard", \
+         "go card 'two' of stack 'test'", \
+         "one+own+shared three+shared four at one"
+end TestDeleteTheNextCardWhenOneCloses
+
+on TestDeleteAGroupWhenACardOpensOrCloses
+   local tMessage
+   repeat for each item tMessage in "closeCard,preOpenCard,openCard"
+      _Check "the background, in" && tMessage, "stack 'test'", \
+            "on" && tMessage & "|if there is a group 'shared' of card 'one' then delete group 'shared' of card 'one'|WAIT|end" && tMessage, \
+            "go card 'two' of stack 'test'", \
+            "one+own two three four at two"
+   end repeat
+   _Check "another group, in closeBackground", "stack 'test'", \
+         "on closeBackground|if there is a group 'own' of card 'one' then delete group 'own' of card 'one'|WAIT|end closeBackground", \
+         "go card 'four' of stack 'test'", \
+         "one+shared two+shared three+shared four at four"
+end TestDeleteAGroupWhenACardOpensOrCloses
+
+-- After that the stack is closed, at the card that it was at if that is there
+on TestDeleteCardsWhenTheStackCloses
+   _Check "the card, in closeCard", "stack 'test'", \
+         "on closeCard|if the short name of this card is 'one' then delete this card|WAIT|end closeCard", \
+         "close stack 'test'", \
+         "two+shared three+shared four at two"
+   _Check "the card, in closeStack", "stack 'test'", \
+         "on closeStack|if the short name of this card is 'one' then delete this card|WAIT|end closeStack", \
+         "close stack 'test'", \
+         "two+shared three+shared four at two"
+   _Check "another card, in closeCard", "stack 'test'", \
+         "on closeCard|if there is a card 'three' then delete card 'three'|WAIT|end closeCard", \
+         "close stack 'test'", \
+         "one+own+shared two+shared four at one"
+   _Check "another card, in closeStack", "stack 'test'", \
+         "on closeStack|if there is a card 'three' then delete card 'three'|WAIT|end closeStack", \
+         "close stack 'test'", \
+         "one+own+shared two+shared four at one"
+   _Check "each card, in closeStack", "stack 'test'", \
+         "on closeStack|repeat 6 times|delete card 1 of me|WAIT|end repeat|end closeStack", \
+         "close stack 'test'", \
+         "new at new"
+end TestDeleteCardsWhenTheStackCloses
+
+on TestDeleteTheCardWhenTheStackOpens
+   local tMessage
+   repeat for each item tMessage in "preOpenStack,openStack"
+      _Check tMessage, "stack 'test'", \
+            "on" && tMessage & "|if there is a card 'one' then delete card 'one'|WAIT|end" && tMessage, \
+            "close stack 'test'|go stack 'test'", \
+            "two+shared three+shared four at two"
+   end repeat
+end TestDeleteTheCardWhenTheStackOpens
+
+-- What a delete... message is about, and more than that
+-- What a handler deletes once more, while the engine is about to delete it, is gone
+-- at once, and each message about it comes once. (They came again each time, to the
+-- same handler: 300 times up to the recursionLimit, and in the web engine until the
+-- page stopped.)
+on TestDeleteTheSameAgain
+   local tCard, tStack
+   _CheckMessages "a button", "deleteButton", "button 'b' of card 'one' of stack 'test'", \
+         "deleteButton b (gone) "
+   _CheckMessages "a group, in its first message", "deleteGroup", "group 'own' of card 'one' of stack 'test'", \
+         "deleteGroup own (deleteBackground own gone) "
+   _CheckMessages "a group, in its second", "deleteBackground", "group 'own' of card 'one' of stack 'test'", \
+         "deleteGroup own deleteBackground own (gone) "
+
+   put "card 'one' of stack 'test'" into tCard
+   _CheckMessages "a card, in closeControl", "closeControl", tCard, \
+         "closeControl own (closeCard one deleteCard one gone) "
+   _CheckMessages "a card, in closeCard", "closeCard", tCard, \
+         "closeControl own closeCard one (deleteCard one gone) "
+   _CheckMessages "a card, in deleteCard", "deleteCard", tCard, \
+         "closeControl own closeCard one deleteCard one (gone) "
+
+   put "stack 'test'" into tStack
+   _CheckMessages "a stack, in closeControl", "closeControl", tStack, \
+         "closeControl own (deleteStack one gone) "
+   _CheckMessages "a stack, in closeCard", "closeCard", tStack, \
+         "closeControl own closeCard one (deleteStack one gone) "
+   _CheckMessages "a stack, in closeStack", "closeStack", tStack, \
+         "closeControl own closeCard one closeStack one (deleteStack one gone) "
+   _CheckMessages "a stack, in deleteStack", "deleteStack", tStack, \
+         "closeControl own closeCard one closeStack one deleteStack one (gone) "
+end TestDeleteTheSameAgain
+
+-- Deletes pWhat, and deletes it once more in each pMessage about it. What comes in
+-- between the two is in brackets
+private command _CheckMessages pDescription, pMessage, pWhat, pExpected
+   local tWaits, tMessage, tScript
+   repeat for each item tWaits in "false,true"
+      if tWaits then put " (with a wait)" after pDescription
+      _MakeStack
+      put "command Note pText|set the uNotes of stack 'back' to the uNotes of stack 'back' & pText|end Note|" into tScript
+      repeat for each item tMessage in "closeControl,closeCard,closeStack,deleteButton,deleteGroup,deleteBackground,deleteCard,deleteStack"
+         put "on" && tMessage & "|Note '" & tMessage && "' & the short name of the target & ' '|" after tScript
+         if tMessage is pMessage then
+            put "if there is a" && pWhat && "then|Note '('|delete" && pWhat & \
+                  "|WAIT|if there is not a" && pWhat && "then Note 'gone'|Note ') '|end if|" after tScript
+         end if
+         put "pass" && tMessage & "|end" && tMessage & "|" after tScript
+      end repeat
+      lock messages
+      if there is a stack "back" then delete stack "back"
+      create invisible stack "back"
+      unlock messages
+      set the script of stack "back" to _Script(tScript, tWaits)
+      if the result is not empty then throw "the script of" && pDescription & ":" && the result
+      insert the script of stack "back" into back
+      set the defaultStack to "test"
+
+      do _Script("delete" && pWhat)
+      remove the script of stack "back" from back
+      TestAssertIs pDescription, the uNotes of stack "back", pExpected
+      wait 0 with messages
+      _UseTheStack
+   end repeat
+end _CheckMessages
+
+on TestDeleteMoreInADeleteMessage
+   _Check "the next card", "stack 'test'", \
+         "on deleteCard|if there is a card 'two' then delete card 'two'|WAIT|end deleteCard", \
+         "delete card 'one' of stack 'test'", \
+         "three+shared four at three"
+   _Check "the card of a group", "stack 'test'", \
+         "on deleteGroup|if there is a card 'one' then delete card 'one'|WAIT|end deleteGroup", \
+         "delete group 'own' of card 'one' of stack 'test'", \
+         "two+shared three+shared four at two"
+   _Check "the button itself", "stack 'test'", \
+         "on deleteButton|if there is a button 'b' of card 'one' then delete button 'b' of card 'one'|WAIT|end deleteButton", \
+         "delete button 'b' of card 'one' of stack 'test'", \
+         "one+own+shared two+shared three+shared four at one"
+   _Check "the group of a button", "stack 'test'", \
+         "on deleteButton|if there is a group 'own' of card 'one' then delete group 'own' of card 'one'|WAIT|end deleteButton", \
+         "delete button 'in own' of card 'one' of stack 'test'", \
+         "one+shared two+shared three+shared four at one"
+   _Check "a card of the stack", "back", \
+         "on deleteStack|if there is a card 'one' of stack 'test' then delete card 'one' of stack 'test'|WAIT|end deleteStack", \
+         "delete stack 'test'", "no stack"
+end TestDeleteMoreInADeleteMessage
+
+on TestDeleteWhatIsNew
+   _Check "newCard", "stack 'test'", \
+         "on newCard|delete this card|WAIT|end newCard", \
+         "create card", \
+         "one+own+shared two+shared three+shared four at two"
+   _Check "openCard of a new card", "stack 'test'", \
+         "on openCard|if the short name of this card begins with 'card id' then delete this card|WAIT|end openCard", \
+         "create card", \
+         "one+own+shared two+shared three+shared four at two"
+   _Check "newCard of a copy", "stack 'test'", \
+         "on newCard|delete this card|WAIT|end newCard", \
+         "clone card 'one' of stack 'test'", \
+         "one+own+shared two+shared three+shared four at two"
+   _Check "newGroup", "stack 'test'", \
+         "on newGroup|delete the target|WAIT|end newGroup", \
+         "create group", \
+         "one+own+shared two+shared three+shared four at one"
+   _Check "newButton", "stack 'test'", \
+         "on newButton|delete the target|WAIT|end newButton", \
+         "create button 'new'", \
+         "one+own+shared two+shared three+shared four at one"
+   TestAssert "the button is gone", there is not a button "new" of card "one" of stack "test"
+end TestDeleteWhatIsNew
+
+on TestDeleteANewStack
+   _Check "newStack", "back", \
+         "on newStack|delete the target|WAIT|end newStack", \
+         "create stack 'other'", \
+         "one+own+shared two+shared three+shared four at one"
+   TestAssert "made", there is not a stack "other"
+   _Check "newStack of a script only stack", "back", \
+         "on newStack|delete the target|WAIT|end newStack", \
+         "create script only stack 'other'", \
+         "one+own+shared two+shared three+shared four at one"
+   TestAssert "made with a script only", there is not a stack "other"
+   _Check "newStack of a copy", "back", \
+         "on newStack|delete the target|WAIT|end newStack", \
+         "clone stack 'test'", \
+         "one+own+shared two+shared three+shared four at one"
+   _Check "openStack", "back", \
+         "on openStack|delete the owner of the target|WAIT|end openStack", \
+         "create stack 'other'", \
+         "one+own+shared two+shared three+shared four at one"
+   TestAssert "opened", there is not a stack "other"
+end TestDeleteANewStack
+
+-- The script of the stack itself can't delete it, but another one can
+on TestDeleteTheStackWhenItCloses
+   local tMessage, tAction
+   repeat for each item tMessage in "closeControl,closeCard,closeBackground,closeStack"
+      repeat for each item tAction in "close,delete"
+         _Check tMessage && "when it is" && tAction & "d", "back", \
+               "on" && tMessage & "|if there is a stack 'test' then delete stack 'test'|WAIT|end" && tMessage, \
+               tAction && "stack 'test'", "no stack"
+      end repeat
+   end repeat
+end TestDeleteTheStackWhenItCloses
+
+on TestDeleteTheStackWhenItOpens
+   local tMessage
+   repeat for each item tMessage in "preOpenStack,preOpenBackground,preOpenControl,preOpenCard,openStack,openBackground,openControl,openCard"
+      _Check tMessage, "back", \
+            "on" && tMessage & "|if there is a stack 'test' then delete stack 'test'|WAIT|end" && tMessage, \
+            "close stack 'test'|go stack 'test'", "no stack"
+   end repeat
+end TestDeleteTheStackWhenItOpens
+
+on TestDeleteTheStackWhenItGoesToACard
+   local tMessage
+   repeat for each item tMessage in "closeControl,closeCard,closeBackground,openCard"
+      _Check tMessage, "back", \
+            "on" && tMessage & "|if there is a stack 'test' then delete stack 'test'|WAIT|end" && tMessage, \
+            "go card 'four' of stack 'test'", "no stack"
+   end repeat
+
+   -- (Only here the go is an error)
+   _Check "preOpenCard", "back", \
+         "on preOpenCard|if there is a stack 'test' then delete stack 'test'|WAIT|end preOpenCard", \
+         "put true into tFailed|try|go card 'four' of stack 'test'|put false into tFailed|catch tError|end try|if not tFailed then throw 'no error'", \
+         "no stack"
+end TestDeleteTheStackWhenItGoesToACard
+
+on TestDeleteStacksWhenOneTakesTheWindowOfTheOther
+   local tMessage, tStack
+   repeat for each item tMessage in "closeControl,closeCard,closeBackground,closeStack,openStack,openCard"
+      repeat for each item tStack in "test,other"
+         _Check tMessage && "deletes" && tStack, "back", \
+               "on" && tMessage & "|if there is a stack '" & tStack & "' then delete stack '" & tStack & "'|WAIT|end" && tMessage, \
+               "lock messages|create invisible stack 'other'|unlock messages|go stack 'other' in the window of stack 'test'", \
+               item (offset(tStack, "other") + 1) of "no stack,one+own+shared two+shared three+shared four at one"
+      end repeat
+   end repeat
+end TestDeleteStacksWhenOneTakesTheWindowOfTheOther
+
+-- Two fields, of which the first has the focus
+constant kFocus = "create field 'f'|create field 'g'|select text of field 'f' of card 'one'|"
+
+on TestDeleteWhatHasTheFocus
+   _Check "when it gets it", "stack 'test'", \
+         "on openField|delete the target|WAIT|end openField", \
+         kFocus & "select text of field 'g' of card 'one'", \
+         "one+own+shared two+shared three+shared four at one"
+   _Check "when it loses it", "stack 'test'", \
+         "on exitField|delete the target|WAIT|end exitField", \
+         kFocus & "select text of field 'g' of card 'one'", \
+         "one+own+shared two+shared three+shared four at one"
+   _Check "with the focus command", "stack 'test'", \
+         "on focusOut|delete the target|WAIT|end focusOut", \
+         "create field 'f'|create field 'g'|set the lockText of field 'f' to true|focus on field 'f'|focus on field 'g'|focus on nothing", \
+         "one+own+shared two+shared three+shared four at one"
+end TestDeleteWhatHasTheFocus
+
+on TestDeleteMoreWhenTheFocusChanges
+   local tAction, tState
+   _Check "the next field", "stack 'test'", \
+         "on exitField|if there is a field 'g' of card 'one' then delete field 'g' of card 'one'|WAIT|end exitField", \
+         kFocus & "select text of field 'g' of card 'one'", \
+         "one+own+shared two+shared three+shared four at one"
+   repeat for each item tAction in "select text of field 'g' of card 'one',focus on field 'g' of card 'one',select empty,go card 'two' of stack 'test',close stack 'test'"
+      _Check "the card, and then" && tAction, "stack 'test'", \
+            "on exitField|if there is a card 'one' of stack 'test' then delete card 'one' of stack 'test'|WAIT|end exitField", \
+            kFocus & tAction, \
+            "two+shared three+shared four at two"
+      _Check "the stack, and then" && tAction, "back", \
+            "on exitField|if there is a stack 'test' then delete stack 'test'|WAIT|end exitField", \
+            kFocus & tAction, \
+            "no stack"
+   end repeat
+end TestDeleteMoreWhenTheFocusChanges
+
+constant kSelect = "choose pointer tool|select button 'b' of card 'one' and group 'own' of card 'one'|"
+
+-- The mouse goes onto the button, onto the group, and off them
+constant kMouse = "show stack 'test'|MoveTo the loc of button 'b' of card 'one' of stack 'test'|if there is a group 'own' of card 'one' of stack 'test' then MoveTo the loc of group 'own' of card 'one' of stack 'test'|MoveTo '5,5'"
+
+on MoveTo pPoint
+   if there is not a stack "test" then exit MoveTo
+   set the screenMouseLoc to globalLoc(pPoint)
+   wait 30 milliseconds with messages
+end MoveTo
+
+on TestDeleteWhenTheMouseMoves
+   local tMessage
+   if the environment is "command line" then
+      throw "SKIP test needs windows, which the engine has not with -ui"
+   end if
+   -- (Setting the screenMouseLoc does nothing there. On a Mac it moves the mouse,
+   -- but the engine is not told of each move)
+   TestSkipIf "platform", "HTML5,Android,iPhone,MacOS"
+   repeat for each item tMessage in "mouseEnter,mouseMove,mouseLeave"
+      _Check "the button, in" && tMessage, "stack 'test'", \
+            "on" && tMessage & "|if the short name of the target is 'b' then delete the target|WAIT|end" && tMessage, \
+            kMouse, "one+own+shared two+shared three+shared four at one"
+      _Check "the card, in" && tMessage, "back", \
+            "on" && tMessage & "|if the short name of the target is 'b' and there is a card 'one' of stack 'test' then delete card 'one' of stack 'test'|WAIT|end" && tMessage, \
+            kMouse, "two+shared three+shared four at two"
+      _Check "the stack, in" && tMessage, "back", \
+            "on" && tMessage & "|if the short name of the target is 'b' and there is a stack 'test' then delete stack 'test'|WAIT|end" && tMessage, \
+            kMouse, "no stack"
+   end repeat
+end TestDeleteWhenTheMouseMoves
+
+on TestDeleteTheSelection
+   _Check "all of it", "stack 'test'", "", \
+         kSelect & "delete|choose browse tool", \
+         "one+shared two+shared three+shared four at one"
+   _Check "and what is next in it", "stack 'test'", \
+         "on deleteButton|if there is a group 'own' of card 'one' then delete group 'own' of card 'one'|WAIT|end deleteButton", \
+         kSelect & "delete|choose browse tool", \
+         "one+shared two+shared three+shared four at one"
+   _Check "undo", "stack 'test'", "", \
+         kSelect & "delete|undo|choose browse tool", \
+         "one+own+shared two+shared three+shared four at one"
+   _Check "undo and redo", "stack 'test'", "", \
+         kSelect & "delete|undo|undo|choose browse tool", \
+         "one+shared two+shared three+shared four at one"
+end TestDeleteTheSelection
+
+-- What a deleted control was on is needed for its return
+on TestUndoWhenWhatItWasOnIsGone
+   _Check "the stack", "stack 'test'", "", \
+         kSelect & "delete|delete stack 'test'|undo|undo|choose browse tool", "no stack"
+   _Check "the stack, in deleteGroup", "back", \
+         "on deleteGroup|if there is a stack 'test' then delete stack 'test'|WAIT|end deleteGroup", \
+         kSelect & "delete|undo|undo|choose browse tool", "no stack"
+   _Check "the group", "stack 'test'", "", \
+         "choose pointer tool|select button 'in own' of card 'one'|delete|delete group 'own' of card 'one'|undo|undo|choose browse tool", \
+         "one+shared two+shared three+shared four at one"
+   TestAssert "the button of the group is gone", there is not a button "in own" of card "one" of stack "test"
+end TestUndoWhenWhatItWasOnIsGone
+
+on TestDeleteWhenTheSelectionChanges
+   local tDelete, tExpected
+   repeat for each item tDelete in "card 'one' of stack 'test',stack 'test'"
+      if tDelete begins with "card" then
+         put "two+shared three+shared four at two" into tExpected
+      else
+         put "no stack" into tExpected
+      end if
+      _Check tDelete, "back", \
+            "on selectedObjectChanged|if there is a" && tDelete && "then delete" && tDelete & "|WAIT|end selectedObjectChanged", \
+            "choose pointer tool|select button 'b' of card 'one' of stack 'test'|choose browse tool", tExpected
+      _Check tDelete && "after a delete", "back", \
+            "on selectedObjectChanged|if there is a" && tDelete && "then delete" && tDelete & "|WAIT|end selectedObjectChanged", \
+            "lock messages|" & kSelect & "unlock messages|delete|undo|choose browse tool", tExpected
+   end repeat
+end TestDeleteWhenTheSelectionChanges
+
+-- What is selected on a card that closes is deselected one after the other, from
+-- the lowest layer up. Each has its message then, and a handler sees that the ones
+-- after it are still selected
+local sSelected
+
+on AddWhatIsSelected
+   local tObject
+   repeat for each line tObject in the selectedObjects
+      put the short name of tObject & "," after sSelected
+   end repeat
+   put the number of this card of stack "test" & space after sSelected
+end AddWhatIsSelected
+
+on TestTheSelectionOfACardThatCloses
+   local tCloser, tWhat, tExpected
+   repeat for each line tCloser in "go card 'two' of stack 'test'|2" & return & \
+         "delete card 'one' of stack 'test'|2" & return & \
+         "close stack 'test'|1"
+      _MakeStack
+      create button "c" in group "own" of card "one" of stack "test"
+      create button "d" in card "one" of stack "test"
+      set the selectGroupedControls to true
+      choose pointer tool
+      lock messages
+      select button "b" of card "one" of stack "test" and button "c" of card "one" of stack "test" and button "d" of card "one" of stack "test"
+      unlock messages
+      set the script of stack "test" to _Script("on selectedObjectChanged|send 'AddWhatIsSelected' to" && the long id of me && "|end selectedObjectChanged")
+      put empty into sSelected
+      set the itemDelimiter to "|"
+      put item 1 of tCloser into tWhat
+      put replaceText("b,d,N d,N N ", "N", item 2 of tCloser) into tExpected
+      set the itemDelimiter to comma
+      replace "'" with quote in tWhat
+      do tWhat
+      choose browse tool
+      TestAssertIs tWhat, sSelected, tExpected
+   end repeat
+end TestTheSelectionOfACardThatCloses
+
+-- The controls of a group are selected one after the other
+constant kUngroup = "create button 'in too' in group 'own' of card 'one'|ungroup group 'own' of card 'one'"
+
+private command _CheckUngrouped pDescription, pObject, pScript, pExpected, pButtons
+   _Check pDescription, pObject, "on selectedObjectChanged|" & pScript & "|WAIT|end selectedObjectChanged", kUngroup, pExpected
+   if there is a stack "test" then
+      TestAssertIs pDescription & ", buttons", _ButtonsOf(1), pButtons
+   end if
+end _CheckUngrouped
+
+private function _ButtonsOf pCard
+   local tButtons, tButton
+   repeat with tButton = 1 to the number of buttons of card pCard of stack "test"
+      put the short name of button tButton of card pCard of stack "test" & comma after tButtons
+   end repeat
+   return char 1 to -2 of tButtons
+end _ButtonsOf
+
+on TestUngroup
+   _CheckUngrouped "nothing", "stack 'test'", "", \
+         "one+shared two+shared three+shared four at one", "in shared,b,in own,in too"
+   _CheckUngrouped "counts them", "stack 'test'", "get the number of controls of this card", \
+         "one+shared two+shared three+shared four at one", "in shared,b,in own,in too"
+   _CheckUngrouped "goes to another card", "stack 'test'", "go card 'two'", \
+         "one+shared two+shared three+shared four at two", "in shared,b,in own,in too"
+   _CheckUngrouped "closes the stack", "stack 'test'", "close this stack", \
+         "one+shared two+shared three+shared four at one", "in shared,b,in own,in too"
+   _CheckUngrouped "deletes the control", "stack 'test'", "delete the target", \
+         "one+shared two+shared three+shared four at one", "in shared,b"
+   _CheckUngrouped "deletes the next control", "stack 'test'", \
+         "if there is a button 'in too' of group 'own' of card 'one' then delete button 'in too' of group 'own' of card 'one'", \
+         "one+shared two+shared three+shared four at one", "in shared,b,in own,in too"
+   _CheckUngrouped "deletes the card", "stack 'test'", \
+         "if the short name of this card is 'one' then delete this card", \
+         "two+shared three+shared four at two", "in shared,in too"
+   _CheckUngrouped "deletes the stack", "back", \
+         "if there is a stack 'test' then delete stack 'test'", "no stack"
+end TestUngroup
+
+-- The next group is the one that was ungrouped last
+on TestGroupWhenTheStackOfTheLastGroupIsGone
+   _MakeStack
+   ungroup group "own" of card "one" of stack "test"
+   delete stack "test"
+   create invisible stack "other"
+   create button "b" in card 1 of stack "other"
+   select empty
+   group button "b" of card 1 of stack "other"
+   TestAssertIs "the owner of the button", word 1 of the owner of button "b" of card 1 of stack "other", "group"
+end TestGroupWhenTheStackOfTheLastGroupIsGone
+
+-- An ungrouped group is kept for the next one, and must not be deleted as well
+on TestDeleteAGroupThatItsHandlerUngroups
+   _Check "ungroups", "stack 'test'", \
+         "on deleteGroup|if there is a group 'own' of card 'one' then ungroup group 'own' of card 'one'|WAIT|end deleteGroup", \
+         "delete group 'own' of card 'one'|group button 'in own' of card 'one'", \
+         "one+shared+new two+shared three+shared four at one"
+end TestDeleteAGroupThatItsHandlerUngroups
+
+-- It is still there by its id
+on TestDeleteAnUngroupedGroup
+   local tId
+   _MakeStack
+   put the short id of group "own" of card "one" of stack "test" into tId
+   ungroup group "own" of card "one" of stack "test"
+   delete group id tId of stack "test"
+   TestAssert "it is gone", there is no group id tId of stack "test"
+   select empty
+   set the defaultStack to "test"
+   group button "in own" of card "one"
+   TestAssertIs "the group after it is a new one", _State(), "one+shared+new two+shared three+shared four at one"
+end TestDeleteAnUngroupedGroup
+
+on TestEditAGroup
+   _Check "deletes the group", "stack 'test'", \
+         "on selectedObjectChanged|if there is a group 'own' of card 'one' then delete group 'own' of card 'one'|WAIT|end selectedObjectChanged", \
+         "lock messages|select button 'b' of card 'one'|unlock messages|start editing group 'own' of card 'one'", \
+         "one+shared two+shared three+shared four at one"
+   _Check "deletes the stack", "back", \
+         "on selectedObjectChanged|if there is a stack 'test' then delete stack 'test'|WAIT|end selectedObjectChanged", \
+         "lock messages|select button 'b' of card 'one'|unlock messages|start editing group 'own' of card 'one'", \
+         "no stack"
+   _Check "stops itself", "stack 'test'", \
+         "on selectedObjectChanged|stop editing|WAIT|end selectedObjectChanged", \
+         "lock messages|start editing group 'own' of card 'one'|select button 'in own' of this card|unlock messages|stop editing", \
+         "one+own+shared two+shared three+shared four at one"
+end TestEditAGroup
+
+on TestCutTheSelection
+   _MakeStack
+   copy button "b" of card "one" of stack "test"
+   if the clipboardData["objects"] is empty then
+      throw "SKIP test needs a clipboard, and the engine has none with -ui on Linux"
+   end if
+   _Check "and what is next in it", "stack 'test'", \
+         "on deleteButton|if there is a group 'own' of card 'one' then delete group 'own' of card 'one'|WAIT|end deleteButton", \
+         kSelect & "cut|choose browse tool", \
+         "one+shared two+shared three+shared four at one"
+end TestCutTheSelection

@@ -46,6 +46,10 @@ script "oxt_everyday"
 -- before a named one that it needs (the stack, its controls) run too.
 
 constant kTasks = "start,new-stack,window-menu,appbrowser-watch,make-button,make-field,make-checkbox,make-radio,make-option-menu,make-scrollbar,make-graphic,make-label,inspector-name,inspector-label,inspector-colour,inspector-text-size,inspector-stack-name,script-type-apply,script-compile-error,script-fix-apply,browse-runs-it,message-box-line,message-box-lines,message-box-shortcut,select-move-undo,undo-twice-redoes,delete-undo,copy-paste,shortcut-copy-paste,duplicate,group,ungroup,align,new-card,project-browser-cards,go-card,delete-card,save-as,appbrowser-still-open,appbrowser-open,appbrowser-names,appbrowser-expand,appbrowser-select,appbrowser-script,appbrowser-collapse,close-reopen,save-again,revert-to-saved,save-as-second-name,se-find-replace,se-gutter-follows,debug-breakpoint,dictionary-search,import-image,image-as-icon,geometry-manager,preferences-change,quick-start-first-lesson,quick-start-dropped-shows,standalone-stopped-build,standalone-mc-stack-file,standalone-built-and-run,standalone-required-extensions,standalone-engine-missing,standalone-server-only,standalone-runtime-pack,tools-palette-shown,import-image-system-dialog,finish"
+-- the last task of all, which edRun leaves to messages of its own
+-- (edDebugError), and the name of its stack
+constant kLastTask = "debug-error"
+constant kErrorStack = "Everyday Error"
 -- (the names the tasks give what they make)
 constant kStack = "Everyday Stack"
 constant kFile = "everyday.oxtstack"
@@ -150,7 +154,12 @@ on edRun
       edUnlockScreen tTask
       edCloseDialogs
    end repeat
-   edRecord "DONE"
+   if sOnly is empty or kLastTask is among the items of sOnly then
+      -- (it says DONE)
+      send "edDebugError" to me in 100 milliseconds
+   else
+      edRecord "DONE"
+   end if
 end edRun
 
 -- The task after which the IDE first marked the stack as edited since it
@@ -188,7 +197,7 @@ function edWanted pOnly
       add 1 to tIndex
       if tTask is among the items of pOnly then put tIndex into tLast
    end repeat
-   put item 1 to tLast of kTasks & ",finish" into tAll
+   put item 1 to max(1, tLast) of kTasks & ",finish" into tAll
    return tAll
 end edWanted
 
@@ -1777,7 +1786,7 @@ end edWatched
 -- Script Editor stops there and its Variables pane lists the handler's
 -- variable; Step Over runs one line; Run goes on to the end
 on ed_debug_breakpoint
-   local tSE, tButton, tError
+   local tSE, tButton, tBefore, tError
    put edOkay() into tButton
    set the script of tButton to "on mouseUp" & return & "   local tCount" & return & "   put 5 into tCount" & return & \
          "   add 1 to tCount" & return & "   set the cResult of me to tCount" & return & "end mouseUp"
@@ -1791,6 +1800,7 @@ on ed_debug_breakpoint
    if not edWaitFor("the text of pAx contains " & quote & "add 1 to tCount" & quote, 5000, edSeField(tSE)) then
       throw "the Script Editor did not show the button's script:" && edJoin(the text of edSeField(tSE))
    end if
+   put the breakpoints into tBefore
    edGutterClick tSE, 4
    put the breakpoints into sDebug["breakpoints"]
    edRecord "INFO the breakpoints:" && edJoin(sDebug["breakpoints"])
@@ -1810,7 +1820,9 @@ on ed_debug_breakpoint
    end try
    dispatch "revSetTestEnvironment" to stack "Home" with true
    edToolTile "com.livecode.tool.Pointer"
-   set the breakpoints to empty
+   -- (the IDE's own stay: with no breakpoint at all the engine does not
+   -- ask its debugger about an error, which the last task is about)
+   set the breakpoints to tBefore
    edRecord "INFO the debugger:" && edJoin(sDebug["seen"])
    if tError is not empty then throw "the click in Run mode stopped:" && edJoin(tError)
    if sDebug["stopped"] is not true then throw "the handler did not stop at the breakpoint:" && edJoin(sDebug["seen"])
@@ -2786,6 +2798,135 @@ on ed_finish
    edToolFilter empty
    edShotScreen "99-screen-end"
 end ed_finish
+
+----------------------------------------------------------------
+-- An error in Run mode
+
+-- The last task: a click on a button whose handler has a line that calls
+-- a function and then fails. The Script Editor stops at that line, its
+-- Variables pane has the handler's variable, and Stop ends the handler.
+-- And the function was called once: the engine ran a line that failed a
+-- second time, with the functions in it, whatever the debugger did about
+-- the error, so what a script writes or adds there was written or added
+-- twice.
+-- It is not one of edRun's tasks: an error in a try goes to its catch and
+-- not to the debugger, and edRun calls each of them in one; and Stop ends
+-- every handler that is running, so edRun too. So each step here is a
+-- message of its own, and the click is in no try
+on edDebugError
+   local tButton, tSE, tDefault, tError
+   put empty into sDebug
+   put the milliseconds into sDebug["started"]
+   put 0 into sWatchdogCount
+   send "edWatchdog" && quote & kLastTask & quote to me in 30 seconds
+   put the result into sWatchdog
+   try
+      put the defaultStack into tDefault
+      create stack kErrorStack
+      set the defaultStack to kErrorStack
+      create button "Fail"
+      if there is a stack tDefault then set the defaultStack to tDefault
+      go stack kErrorStack
+      put kErrorStack into sStack
+      put the long id of button "Fail" of stack kErrorStack into tButton
+      set the script of tButton to "on mouseUp" & return & "   local tCount" & return & "   put 5 into tCount" & return & \
+            "   put counted(tCount) / 0 into tCount" & return & "   set the cResult of me to tCount" & return & "end mouseUp" & return & \
+            return & "function counted pCount" & return & "   set the cRuns of me to the cRuns of me + 1" & return & \
+            "   return pCount" & return & "end counted"
+      set the cRuns of tButton to 0
+      put tButton into sDebug["button"]
+      put edOpenScript(tButton) into tSE
+      if not edWaitFor("the text of pAx contains " & quote & "counted(tCount) / 0" & quote, 5000, edSeField(tSE)) then
+         throw "the Script Editor did not show the button's script:" && edJoin(the text of edSeField(tSE))
+      end if
+      edToolTile "com.livecode.tool.Browse"
+      dispatch "revSetTestEnvironment" to stack "Home" with false
+      send "edErrorClick" to me in 100 milliseconds
+      send "edErrorStopped" && quote & tSE & quote & ", 0" to me in 400 milliseconds
+      send "edErrorOver 0" to me in 1 second
+   catch tError
+      edErrorEnd edJoin(tError)
+   end try
+end edDebugError
+
+on edErrorClick
+   put true into sDebug["clicked"]
+   edClickAt kErrorStack, the loc of sDebug["button"]
+end edErrorClick
+
+-- while the handler stands at its error: what the Script Editor shows,
+-- then a click on Stop
+on edErrorStopped pSE, pTries
+   local tStop, tVars, tError
+   put the long id of button "Stop" of group "Toolbar" of card "Main" of stack pSE into tStop
+   try
+      put edSeVariables(pSE) into tVars
+   catch tError
+   end try
+   if (not the enabled of tStop or not (tVars contains "tCount=5")) and pTries < 40 then
+      send "edErrorStopped" && quote & pSE & quote & "," && pTries + 1 to me in 250 milliseconds
+      exit edErrorStopped
+   end if
+   put the enabled of tStop into sDebug["stopped"]
+   put tVars into sDebug["variables"]
+   put the executionContexts into sDebug["contexts"]
+   if sDebug["stopped"] is not true then exit edErrorStopped
+   try
+      edShotStack pSE, "40-debug-error"
+   catch tError
+   end try
+   edClickAt pSE, the loc of tStop
+end edErrorStopped
+
+-- once the button's handler is over, or does not end: the results
+on edErrorOver pTries
+   local tStands, tRuns, tWhy, tError
+   put the executionContexts contains ",mouseUp," into tStands
+   if pTries < 60 and (tStands or sDebug["clicked"] is not true or sDebug["stopped"] is empty) then
+      send "edErrorOver" && pTries + 1 to me in 250 milliseconds
+      exit edErrorOver
+   end if
+   try
+      put the cRuns of sDebug["button"] into tRuns
+      edRecord "INFO the debugger at an error: stopped" && sDebug["stopped"] & "; variables" && sDebug["variables"] & \
+            "; contexts" && edJoin(sDebug["contexts"]) & "; the function ran" && tRuns && "times"
+      if sDebug["stopped"] is not true then put "the debugger did not stop at the error" into tWhy
+      else if not (sDebug["variables"] contains "tCount=5") then put "the Variables pane did not show tCount with 5:" && sDebug["variables"] into tWhy
+      else if tStands then put "Stop did not end the handler" into tWhy
+      else if the cResult of sDebug["button"] is not empty then put "the handler went on after Stop (cResult" && the cResult of sDebug["button"] & ")" into tWhy
+      else if tRuns is not 1 then put "the line that failed called its function" && tRuns && "times" into tWhy
+   catch tError
+      put edJoin(tError) into tWhy
+   end try
+   edErrorEnd tWhy
+   if tStands then
+      set the traceAbort to true
+      set the traceReturn to true
+   end if
+end edErrorOver
+
+-- the end of the task and of the run: pWhy is what was wrong, or empty
+command edErrorEnd pWhy
+   local tError
+   edCancelPending "edErrorClick,edErrorStopped,edErrorOver"
+   cancel sWatchdog
+   dispatch "revSetTestEnvironment" to stack "Home" with true
+   try
+      if pWhy is empty then
+         edRecord "STEP" && kLastTask && "ok"
+      else
+         edRecord "STEP" && kLastTask && "FAILED" && pWhy
+         edShotScreen "zz-failed-" & kLastTask
+      end if
+      edToolTile "com.livecode.tool.Pointer"
+      edCloseScriptEditors
+      edRemoveBuiltStack kErrorStack
+   catch tError
+      edRecord "INFO after" && kLastTask & ":" && edJoin(tError)
+   end try
+   edRecord "INFO time" && kLastTask && the milliseconds - sDebug["started"] && "ms"
+   edRecord "DONE"
+end edErrorEnd
 
 ----------------------------------------------------------------
 -- Making a control from the Tools palette

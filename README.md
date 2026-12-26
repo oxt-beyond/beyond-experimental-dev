@@ -377,6 +377,9 @@ version, for example `0.1.0`:
 | | `OXT-Beyond-<version>-linux-arm64-symbols.tar.xz` | Debug symbols (`.dbg`), for developers. |
 | | `OXT-Beyond-<version>-linux-arm64-server.zip` | OXT-Beyond Server: the server engine with its externals and database drivers, to run `.lc` pages on a web server (see [OXT-Beyond Server](#oxt-beyond-server)). From 0.2.7-rc.6.15; experimental. |
 | | `OXT-Beyond-<version>-linux-arm64.AppImage` | The same, as one file that runs where you save it (see [AppImage](#appimage)). After 0.2.8-dp.3; experimental. |
+| Linux with GTK 3, x86-64 and 64-bit ARM | `OXT-Beyond-<version>-linux-x86_64-gtk3.tar.xz`, `OXT-Beyond-<version>-linux-arm64-gtk3.tar.xz` | The same program folder with an engine that uses GTK 3 in place of GTK 2, for systems that no longer have GTK 2. Take the download without `gtk3` in its name first (see [GTK 2 or GTK 3](#gtk-2-or-gtk-3)). After 0.2.9-experimental.1; experimental. |
+| | The same names with `-gtk3-core.tar.xz` and `-gtk3.AppImage` at the end | Its Core download, and the same as one file, as above. |
+| | The same names with `-gtk3-binaries.tar.xz` and `-gtk3-symbols.tar.xz` at the end | Its built engine, externals and tools, and its debug symbols, for developers. |
 | Web, on your own web server or computer | `OXT-Beyond-<version>-web-ide.zip` | The web IDE as a folder: run it on your own computer with its small server (double-click `Start Web IDE.bat` on Windows, or run `python3 serve.py` on macOS and Linux; it needs Python 3), or put its files on any web server (see [tools/web-ide](tools/web-ide/README.md)). From 0.2.7-rc.6.2; experimental. |
 | | `OXT-Beyond-<version>-web-player.zip` | The Stack Player: a web page that opens any stack, as a folder to put on a web server (a browser does not run it from a file on disk; see [tools/web-player](tools/web-player/README.md)). From 0.2.7-rc.3; experimental. |
 | | `OXT-Beyond-<version>-web-bundle.zip` | The web IDE and the Stack Player ready for your own web site, with compressed copies and the settings Apache, nginx, Caddy and GitHub Pages need. Put the two on two host names, as its `README.txt` says (see [tools/web-host](tools/web-host/README.md)). From 0.2.8-dp.1; experimental. |
@@ -650,7 +653,9 @@ What it needs:
   GTK 2, as LiveCode did (OpenXTalk Lite 1.14 and 1.15 had a GTK 3
   build, and a GTK 2 one beside it): on Debian and Ubuntu
   `sudo apt install libgtk2.0-0` (`libgtk2.0-0t64` on Ubuntu 24.04 and
-  Debian 13), on Fedora `sudo dnf install gtk2`. The launcher checks for
+  Debian 13), on Fedora `sudo dnf install gtk2`. A system that has no
+  GTK 2 to install takes the other download, which uses GTK 3 (see
+  [GTK 2 or GTK 3](#gtk-2-or-gtk-3)). The launcher checks for
   every library the engine needs and names the missing ones with their
   packages, instead of the engine ending without a word.
 - **HiDPI screens** (0.2.7-rc.6.1): on a desktop scaled to 200% or
@@ -791,6 +796,40 @@ OXT-Beyond installed the same way. `--appimage-extract` unpacks it into
 `squashfs-root/`. New after 0.2.8-dp.3, and experimental: CI runs it
 headless and starts its IDE on every build, but it is not yet tried on
 many desktops.
+
+#### GTK 2 or GTK 3
+
+After 0.2.9-experimental.1 there are two downloads for Linux, for x86-64
+and for 64-bit ARM. The one above uses GTK 2, as every version before did,
+and is the one to take first. Some systems no longer have GTK 2, such as Red Hat
+Enterprise Linux 10 and Arch Linux, and Debian plans to leave it out of its
+next version. The other download is for them: its files have `-gtk3` after
+the processor in their names (`OXT-Beyond-<version>-linux-x86_64-gtk3.tar.xz`),
+and it is the same program with an engine that uses GTK 3 instead. It is
+experimental: every nightly and release puts it through the same checks,
+but it is not yet tried on many desktops.
+
+What is different in the GTK 3 one:
+
+- It needs GTK 3 and no GTK 2: on Debian and Ubuntu
+  `sudo apt install libgtk-3-0` (`libgtk-3-0t64` on Ubuntu 24.04 and
+  Debian 13), on Fedora and Red Hat Enterprise Linux
+  `sudo dnf install gtk3`, on Arch Linux `sudo pacman -S gtk3`. Most
+  desktops have it.
+- **An old external that uses GTK 2 itself does not work in it**, because one
+  program cannot have both. Keep the GTK 2 download for such an external.
+  The externals and extensions that come with OXT-Beyond work in both.
+- Buttons, menus and scrollbars that follow the desktop's theme look as they
+  do in the desktop's GTK 3 programs. Scripts get the same results from both.
+- A Linux standalone that it makes for this computer's own kind of processor
+  uses GTK 3 too, and needs it on the computer that runs the standalone. For
+  the other kinds, and from every other download of OXT-Beyond, Linux
+  standalones use GTK 2.
+- The two share your preferences, and `./install.sh` keeps one of them:
+  the one you install last takes the other's place. To try one beside the
+  other, run it from the folder you extracted, or as an AppImage.
+- Help > Check for Updates names the GTK 3 file when the copy that asks uses
+  GTK 3.
 
 ### Linux (64-bit ARM)
 

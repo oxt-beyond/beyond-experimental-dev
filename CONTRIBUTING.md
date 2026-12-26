@@ -110,11 +110,13 @@ format.
   --after <your build's> --corpus <folder>`.
 - xTalk Builder extensions find the engine's functions by their exported
   names, and the engine finds those of externals and database drivers in
-  the same way. So a name that the newest release's Windows programs and
-  libraries export and the build's do not fails "Build win-x86_64"
-  (`python3 tools/ci/binary_compare.py --before <release's
+  the same way. So a name that the newest release's programs and
+  libraries export and a build's do not fails that build, on every
+  platform (`python3 tools/ci/binary_compare.py --before <release's
   win-x86_64-bin> --after <your build's>`). A name that nothing can be
-  using goes into `tools/ci/removed-exports.txt`, with the reason.
+  using goes into `tools/ci/removed-exports.txt`, with the reason. The
+  names that no one chose to export do not count: on Linux and macOS
+  those that begin with an underscore, and ICU's.
 - Externals that people have were made years ago, by other compilers.
   Both Windows builds load a set of them and use it
   (`tools/ci/old_externals_check.py --bin <your build's>`): revXML,

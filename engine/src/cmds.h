@@ -1820,6 +1820,8 @@ public:
 	virtual Parse_stat parse(MCScriptPoint &);
     virtual void exec_ctxt(MCExecContext &ctxt);
     MCStack *findstack(MCExecContext &ctxt, MCStringRef p_value, Chunk_term etype, MCCard *&cptr);
+private:
+	bool finddestination(MCExecContext &ctxt, MCCard *&r_card, bool &r_is_home, bool &r_is_recent, real8 &r_count);
 };
 
 class MCHide : public MCStatement

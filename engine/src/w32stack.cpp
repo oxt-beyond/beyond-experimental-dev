@@ -784,6 +784,12 @@ void MCStack::updatemodifiedmark(void)
 // MERG-2014-06-02: [[ IgnoreMouseEvents ]] Stub for ignoreMouseEvents.
 void MCStack::updateignoremouseevents(void)
 {
+	// OXT-Beyond: a stack that is not open has no window, nor has any stack of
+	//   an engine that was started with -ui. The style is made from the
+	//   property when the window is.
+	if (window == NULL)
+		return;
+
 	uint32_t t_window_style_ex;
 	uint32_t t_window_style;
 	

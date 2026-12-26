@@ -1879,177 +1879,86 @@ void MCField::SetFlaggedOfCharChunk(MCExecContext& ctxt, uint32_t p_part_id, int
 
 void MCField::GetFlaggedRangesOfCharChunk(MCExecContext& ctxt, uint32_t p_part_id, int32_t si, int32_t ei, MCInterfaceFieldRanges& r_value)
 {
-    integer_t t_index_offset;
-    t_index_offset = -countchars(p_part_id, 0, si);
+    // OXT-Beyond: the ranges are counted in chars from the first one of the
+    //   chunk, as in LiveCode 6. Since LiveCode 7 they were too small by the
+    //   chars before the paragraph that the chunk begins in (so "-5,-3"), and
+    //   the end of the chunk was not where they ended when it was in a later
+    //   paragraph.
+    integer_t t_char_offset;
+    t_char_offset = countchars(p_part_id, 0, si);
+
+    // The position of the beginning of the current paragraph; si and ei are
+    // counted from there below.
+    findex_t t_paragraph_offset;
+    t_paragraph_offset = si;
 
     MCParagraph *pgptr = resolveparagraphs(p_part_id);
     MCParagraph *sptr = indextoparagraph(pgptr, si, ei, nil);
+    t_paragraph_offset -= si;
 
     MCAutoArray<MCInterfaceFieldRange> t_ranges;
 
     do
     {
-        MCInterfaceFieldRanges t_paragraphRanges;
-        sptr -> getflaggedranges(p_part_id, si, ei, t_index_offset, t_paragraphRanges);
-		// PM-2016-01-08: [[ Bug 16666 ]] Update the offset to be relative to the beginning of the text
-		t_index_offset += sptr -> gettextlengthcr();
+        if (si < MCMin(ei, sptr -> gettextlength()))
+        {
+            MCInterfaceFieldRanges t_paragraphRanges;
+            // PM-2016-01-08: [[ Bug 16666 ]] Update the offset to be relative to the beginning of the text
+            sptr -> getflaggedranges(p_part_id, si, ei, t_paragraph_offset, t_paragraphRanges);
 
-        for (uindex_t i = 0; i < t_paragraphRanges . count; ++i)
-            t_ranges . Push(t_paragraphRanges . ranges[i]);
+            for (uindex_t i = 0; i < t_paragraphRanges . count; ++i)
+            {
+                t_paragraphRanges . ranges[i] . start -= t_char_offset;
+                t_paragraphRanges . ranges[i] . end -= t_char_offset;
+                t_ranges . Push(t_paragraphRanges . ranges[i]);
+            }
+            MCMemoryDeleteArray(t_paragraphRanges . ranges);
+        }
+
+        t_paragraph_offset += sptr -> gettextlengthcr();
+        ei -= sptr -> gettextlengthcr();
+        si = 0;
 
         sptr = sptr -> next();
     }
-    while (sptr -> gettextlengthcr() < ei && sptr != pgptr);
+    while (ei > 0 && sptr != pgptr);
 
     t_ranges . Take(r_value . ranges, r_value . count);
 }
 
 void MCField::SetFlaggedRangesOfCharChunk(MCExecContext& ctxt, uint32_t p_part_id, int32_t si, int32_t ei, const MCInterfaceFieldRanges& value)
 {
-    MCParagraph *pgptr = resolveparagraphs(p_part_id);
-    MCParagraph *sptr;
+    // OXT-Beyond: this is what LiveCode 6 did, and what SetFlaggedRanges does
+    //   for a whole field. Since LiveCode 7 it went through the blocks of the
+    //   text itself, and counted some positions from the start of the field and
+    //   others from that of a paragraph: "1,3" for the first line flagged
+    //   characters 2 and 3, for any other line it flagged nothing, and a line
+    //   without text was gone round for ever.
 
-    // ----------------------------
-    // Unflag the range [si;ei]
-    // ----------------------------
-    findex_t t_si = si;
-    findex_t t_ei = ei;
-    sptr = indextoparagraph(pgptr, t_si, t_ei, nil);
-    MCBlock *t_block = sptr -> getblocks();
-
-    // skip the blocks outside [si;ei]
-    while (t_si + t_block -> GetLength() < si)
-    {
-        t_si += t_block -> GetLength();
-        t_block = t_block -> next();
-    }
-
-    // block flagged and we're not at its exact beginning: must split it
-    // and skip the first part
-    if (t_block -> getflagged()
-            && t_si != si)
-    {
-        t_block -> split(si);
-        t_si += t_block -> GetLength();
-        t_block = t_block -> next();
-    }
-
-    // Unflag all the blocks within [si;ei[
-    while (t_si  + t_block -> GetLength() < ei)
-    {
-        t_block  -> SetFlagged(ctxt, false);
-        t_si += t_block -> GetLength();
-        t_block = t_block -> next();
-    }
-
-    // block flagged and we're not at its exact end: must split it
-    // and unflag the first part
-    if (t_block ->getflagged()
-            && t_si != ei)
-    {
-        t_block -> split(ei);
-        t_block -> SetFlagged(ctxt, false);
-    }
-
-    // OXT-Beyond: no ranges, nothing to flag (the first one was read below)
-    if (value . count == 0)
+    // There is nothing to flag in a chunk that has no characters.
+    if (si >= ei)
         return;
 
-    // ---------------------------------
-    // Flag the appropriate ranges
-    // ---------------------------------
+    // First ensure the flagged property is false along the whole range.
+    SetFlaggedOfCharChunk(ctxt, p_part_id, si, ei, false);
 
-    // 'set the flaggedRanges of char 10 to 20 to "1,4"' affects char 10 to 14
-    uindex_t t_range_offset = si;
+    // The ranges are counted in chars, from the first one of the chunk.
+    findex_t t_offset;
+    t_offset = countchars(p_part_id, 0, si);
 
-    // The position of the beginning of the current paragraph.
-    findex_t t_paragraph_offset = si;
-
-    // get the first paragraph within the bounds given and update the position in the text
-    sptr = indextoparagraph(pgptr, t_paragraph_offset, ei, nil);
-
-    // The index of the range currently considered
-    uindex_t t_range_index;
-    t_range_index = 0;
-
-    // Contains the remaining range to flag in case a range
-    // covers more than one paragraph
-    MCInterfaceFieldRange t_next_range;
-    t_next_range = value . ranges[t_range_index];
-    t_next_range . start += t_range_offset;
-    t_next_range . end += t_range_offset;
-
-    // Loop while there is a range to flag and and we haven't gone further than ei
-    while (t_range_index < value . count
-           && (findex_t) t_next_range . start < ei
-           && t_paragraph_offset < ei)
+    // All of them will have flagged set to true, as far as they are in the chunk.
+    for (uindex_t i = 0; i < value . count; i++)
     {
-        // if the next range doesn't cover this paragraph, we skip the paragraph
-        if ((findex_t) t_next_range . start > t_paragraph_offset + sptr -> gettextlengthcr())
-        {
-            t_paragraph_offset += sptr -> gettextlengthcr();
-            sptr = sptr -> next();
-            continue;
-        }
+        findex_t t_range_start, t_range_end;
+        t_range_start = 0;
+        t_range_end = INT32_MAX;
+        resolvechars(p_part_id, t_range_start, t_range_end, t_offset + value . ranges[i] . start - 1, value . ranges[i] . end - value . ranges[i] . start + 1);
 
-        MCBlock *bptr = sptr -> getblocks();
-
-        // t_block_offset keeps the position in the text
-        integer_t t_block_offset = t_paragraph_offset;
-
-        // while there is a range to flaf and we haven't gone further than ei
-        // and there are blocks to be checked
-        while (t_range_index < value . count
-               && t_block_offset < sptr -> gettextlengthcr()
-               && t_block_offset < ei)
-        {
-            // skip block if it's not covered by the next range
-            if ((findex_t) t_next_range . start > t_block_offset + bptr -> GetLength())
-            {
-                t_block_offset += bptr -> GetLength();
-                bptr = bptr -> next();
-                continue;
-            }
-
-            // if the range doesn't start at the beginning of the block
-            // we must split the block and skip the first part
-            if ((findex_t) t_next_range . start > t_block_offset)
-            {
-                bptr -> split(t_next_range . start);
-                t_block_offset += bptr -> GetLength();
-                bptr = bptr -> next();
-            }
-
-            // if the range doesn't cover the block up to its end
-            // we must split it
-            if ((findex_t) t_next_range . end < t_block_offset + bptr -> GetLength())
-                bptr -> split(t_next_range . end);
-
-            // Flag the block
-            bptr -> SetFlagged(ctxt, True);
-
-            // if the range went further than the block
-            // we must keep track of this and update the next range to be flagged
-            if ((findex_t) t_next_range . end > t_block_offset + bptr -> GetLength())
-                t_next_range . start = t_block_offset + bptr -> GetLength();
-            // otherwise we set the next range to the appropriate value
-            else if (t_range_index < value . count)
-            {
-                t_next_range = value . ranges[t_range_index++];
-                t_next_range . start += t_range_offset;
-                t_next_range . end += t_range_offset;
-            }
-
-            // update the position in the text
-            // and switch to the next block
-            t_block_offset += bptr -> GetLength();
-            bptr = bptr -> next();
-        }
-
-        // update the paragraph offset
-        t_paragraph_offset += sptr -> gettextlengthcr();
+        t_range_start = MCU_max(si, t_range_start);
+        t_range_end = MCU_min(ei, t_range_end);
+        if (t_range_start < t_range_end)
+            SetFlaggedOfCharChunk(ctxt, p_part_id, t_range_start, t_range_end, true);
     }
-
 }
 
 //////////

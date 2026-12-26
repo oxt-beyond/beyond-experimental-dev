@@ -430,7 +430,7 @@ Boolean MCScreenDC::wait(real8 duration, Boolean dispatch, Boolean anyevent)
 
 		real8 eventtime = exittime;
 		donepending = handlepending(curtime, eventtime, dispatch);
-		siguser();
+		bool t_signalled = siguser();
 		
 		// MM-2012-09-04: Make sure MCModeQueueEvents is called.  This is used by the property listener feature.
 		MCModeQueueEvents();
@@ -445,8 +445,9 @@ Boolean MCScreenDC::wait(real8 duration, Boolean dispatch, Boolean anyevent)
 
 		// OXT-Beyond: any of this can post a message (that a socket has been
 		// opened, say, or one that the handler of an event sends), which is not
-		// in eventtime yet. Then the wait below must not sleep until that time:
-		// it only looks what has come, and the next pass sends the message.
+		// in eventtime yet, and so can the script that a signal had run. Then
+		// the wait below must not sleep until that time: it only looks what has
+		// come, and the next pass sends the message.
 		bool t_dispatched;
 		t_dispatched = MCNotifyDispatch(dispatch == True) ||
 		               (dispatch && MCEventQueueDispatch()) ||
@@ -470,10 +471,7 @@ Boolean MCScreenDC::wait(real8 duration, Boolean dispatch, Boolean anyevent)
                 t_sleep = MCMin(t_sleep, 0.01);
             
             sync(DNULL);
-            // (a TERM that waited for that may have made a script quit)
-            if (MCquit)
-                break;
-            done = m_clock->Wait(donepending || t_dispatched ? 0 : t_sleep, x11::XConnectionNumber(x11::gdk_x11_display_get_xdisplay(dpy)));
+            done = m_clock->Wait(donepending || t_dispatched || t_signalled ? 0 : t_sleep, x11::XConnectionNumber(x11::gdk_x11_display_get_xdisplay(dpy)));
         }
 		curtime = clocktime();
 	}

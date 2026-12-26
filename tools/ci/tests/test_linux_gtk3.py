@@ -17,8 +17,8 @@
 """The Linux build with GTK 3 beside the GTK 2 one (BUILDING.md, "The GTK 3
 build"): what each of the two compiles and where it goes, the functions of
 GTK 3 that the engine loads as it starts (engine/src/linux-gtk3.stubs), the
-folders by which the IDE knows a checkout, and the libraries that a package's
-launcher looks for.
+folders by which the IDE knows a checkout, the libraries that a package's
+launcher looks for, and the names of its files.
 
   python3 -m unittest discover -s tools/ci/tests
 
@@ -28,13 +28,19 @@ that builds with them (.github/workflows/linux-gtk3.yml).
 """
 
 import ast
+import contextlib
+import hashlib
+import io
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
+import unittest.mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
@@ -46,6 +52,7 @@ sys.path.insert(0, os.path.join(REPO, 'tools', 'oxt'))
 import check_linux_libraries  # noqa: E402
 import gyp_compare  # noqa: E402
 import package  # noqa: E402
+import package_dist  # noqa: E402
 
 # (gyp runs Unix shell commands for the Linux build)
 UNIX = os.name == 'posix'
@@ -368,6 +375,24 @@ class TheProjects(unittest.TestCase):
                 self.assertNotRegex(text, r'linux-x86_64[\w-]*-bin', name)
 
 
+class TheSharedDrawing(unittest.TestCase):
+    """What the code that every platform draws with does for GTK 3 alone"""
+
+    def test_only_gtk_fills_a_field_up_to_its_frame(self):
+        # The themes of Windows and macOS say that they have this type of
+        # widget too, and would draw it: a field with its frame
+        asked = 'MCcurtheme->iswidgetsupported(WTHEME_TYPE_TEXTFIELD_FILL)'
+        found = []
+        for name in sorted(os.listdir(os.path.join(REPO, 'engine', 'src'))):
+            if not name.endswith(('.cpp', '.mm')):
+                continue
+            before = read('engine', 'src', name).split(asked)[:-1]
+            for text in before:
+                self.assertIn('IsNativeGTK()', text[text.rindex('if ('):], name)
+                found.append(name)
+        self.assertEqual(found, ['buttondraw.cpp', 'field.cpp', 'fieldf.cpp'])
+
+
 class TheFolders(unittest.TestCase):
     """An engine that is in a folder of a build knows its checkout by the
     folder's name, and runs the checkout's IDE."""
@@ -477,6 +502,107 @@ class ThePackage(unittest.TestCase):
         self.assertIn('the engine loads libgdk-3.so.0', wrong)
         wrong = '\n'.join(check_linux_libraries.check_dlopen(REPO, three, 2))
         self.assertIn('the engine loads libgdk-x11-2.0.so.0', wrong)
+
+
+class TheNames(unittest.TestCase):
+    """A release has both Linux packages, and somebody may have both of them
+    in one folder: the names say which is which, and the program folders do
+    not go over each other. The names of the GTK 2 one are what they always
+    were."""
+
+    VERSION = '9.8.7-experimental.6'
+    ROOT = 'OXT-Beyond-' + VERSION
+    ENGINES = {2: b'\x7fELF libgtk-x11-2.0.so.0', 3: b'\x7fELF libgtk-3.so.0'}
+
+    def test_the_program_folder(self):
+        for gtk, name in ((2, self.ROOT), (3, self.ROOT + '-gtk3')):
+            self.assertEqual(package.package_root(self.VERSION, gtk), name)
+            self.assertEqual(package.read_package_root(name), (self.VERSION, gtk))
+        self.assertEqual(package.package_root('1.2.3', None), 'OXT-Beyond-1.2.3')    # (not a Linux one)
+        self.assertEqual(package.read_package_root('OXT-Beyond-1.2.3-gtk3'), ('1.2.3', 3))
+        for name in ('OXT-Beyond', 'OXT-Beyond-', 'OXT-Beyond--gtk3', 'Other-1.2.3', 'OXT-Beyond-1.2.3 (copy)'):
+            self.assertIsNone(package.read_package_root(name), name)
+
+    def test_the_files(self):
+        for arch in ('x86_64', 'arm64'):
+            p = package.PLATFORMS['linux-' + arch]
+            self.assertEqual(sorted(package_dist.archive_names(p, self.ROOT).values()),
+                             ['%s-linux-%s%s' % (self.ROOT, arch, end)
+                              for end in ('-binaries.tar.xz', '-symbols.tar.xz', '.tar.xz')])
+            self.assertEqual(sorted(package_dist.archive_names(p, self.ROOT, gtk=3).values()),
+                             ['%s-linux-%s-gtk3%s' % (self.ROOT, arch, end)
+                              for end in ('-binaries.tar.xz', '-symbols.tar.xz', '.tar.xz')])
+            self.assertEqual(package_dist.archive_names(p, self.ROOT, 'core', 3)['package'],
+                             '%s-linux-%s-gtk3-core.tar.xz' % (self.ROOT, arch))
+            self.assertEqual(package_dist.bin_top(p), 'linux-%s-bin' % arch)
+            self.assertEqual(package_dist.bin_top(p, 3), 'linux-%s-gtk3-bin' % arch)
+
+    def layout(self, gtk, folder=None):
+        """A program folder and a build folder with the engine of that GTK, as
+        far as package_dist.py looks at them."""
+        work = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, work)
+        why = package.unix_tree_problem(work, True)
+        if why:
+            self.skipTest('the file system of the temporary folder %s' % why)
+        stage = os.path.join(work, folder or package.package_root(self.VERSION, gtk))
+        build = os.path.join(work, 'build')
+        for path, data in [(os.path.join(stage, 'OXT-Beyond'), self.ENGINES[gtk]),
+                           (os.path.join(build, 'LiveCode-Community'), self.ENGINES[gtk]),
+                           (os.path.join(build, 'LiveCode-Community.dbg'), b'\x7fELF symbols')] + \
+                [(os.path.join(stage, name), b'words') for name in package.ALL_LICENCE_FILES]:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, 'wb') as f:
+                f.write(data)
+        return stage, build, os.path.join(work, 'dist')
+
+    def archive(self, stage, out, *more):
+        """(exit status, what it said)"""
+        said = io.StringIO()
+        env = {'GITHUB_OUTPUT': '', 'GITHUB_STEP_SUMMARY': ''}
+        with unittest.mock.patch.dict(os.environ, env), contextlib.redirect_stdout(said), \
+                contextlib.redirect_stderr(said):
+            code = package_dist.main(['--platform', 'linux-x86_64', '--stage', stage, '--out', out,
+                                      '--xz-preset', '0'] + list(more))
+        return code, said.getvalue()
+
+    @unittest.skipUnless(UNIX, 'package_dist.py writes the Linux archives on Linux or macOS only')
+    def test_the_archives_that_are_written(self):
+        for gtk, mark in ((2, ''), (3, '-gtk3')):
+            stage, build, out = self.layout(gtk)
+            summary = os.path.join(os.path.dirname(out), 'dist.json')
+            code, said = self.archive(stage, out, '--bin', build, '--summary-json', summary)
+            self.assertEqual(code, 0, said)
+            core = shutil.copytree(stage, os.path.join(os.path.dirname(out), 'core', os.path.basename(stage)))
+            code, said = self.archive(core, out, '--no-binaries', '--flavor', 'core')
+            self.assertEqual(code, 0, said)
+            base = '%s-linux-x86_64%s' % (self.ROOT, mark)
+            folders = {'.tar.xz': self.ROOT + mark, '-core.tar.xz': self.ROOT + mark,
+                       '-binaries.tar.xz': 'linux-x86_64%s-bin' % mark,
+                       '-symbols.tar.xz': 'linux-x86_64%s-bin' % mark}
+            self.assertEqual(sorted(os.listdir(out)), sorted([base + end for end in folders] + ['SHA256SUMS']))
+            for end, folder in folders.items():
+                with tarfile.open(os.path.join(out, base + end)) as t:
+                    tops = set(name.split('/')[0] for name in t.getnames())
+                self.assertEqual(tops - set(package.ALL_LICENCE_FILES), {folder}, end)
+            with open(os.path.join(out, 'SHA256SUMS'), encoding='utf-8') as f:
+                sums = dict(reversed(line.split('  ')) for line in f.read().splitlines())
+            for end in folders:
+                with open(os.path.join(out, base + end), 'rb') as f:
+                    self.assertEqual(sums[base + end], hashlib.sha256(f.read()).hexdigest())
+            with open(summary, encoding='utf-8') as f:
+                made = json.load(f)
+            self.assertEqual((made['platform'], made['gtk'], made['version'], made['package_root']),
+                             ('linux-x86_64', gtk, self.VERSION, self.ROOT + mark))
+
+    @unittest.skipUnless(UNIX, 'package_dist.py writes the Linux archives on Linux or macOS only')
+    def test_a_name_that_says_the_wrong_gtk(self):
+        for gtk, folder, right in ((3, self.ROOT, self.ROOT + '-gtk3'), (2, self.ROOT + '-gtk3', self.ROOT)):
+            stage, build, out = self.layout(gtk, folder)
+            code, said = self.archive(stage, out, '--bin', build)
+            self.assertEqual(code, 2)
+            self.assertIn('has the engine of the build with GTK %d: that one\'s folder is %s\n' % (gtk, right), said)
+            self.assertFalse(os.path.exists(out))
 
 
 if __name__ == '__main__':

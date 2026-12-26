@@ -402,6 +402,10 @@ TEST(unixprocess, signalsAfterwards)
 {
 	SignalHandler t_handler(SIGUSR1, CountSignal);
 	SignalHandler t_ignored(SIGUSR2, SIG_IGN);
+	// (nohup ignores the one for what it starts, and a shell the other for what it
+	// starts in the background)
+	SignalHandler t_hangup(SIGHUP, SIG_DFL);
+	SignalHandler t_interrupt(SIGINT, SIG_DFL);
 	sigset_t t_before, t_after;
 	pthread_sigmask(SIG_SETMASK, nullptr, &t_before);
 

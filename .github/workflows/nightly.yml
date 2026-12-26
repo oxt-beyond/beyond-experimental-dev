@@ -15,9 +15,10 @@
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
 # The nightly build (December 2026): main as it stood at the night's cutoff,
-# for Windows, macOS and Linux (x86_64 and arm64), published as the
-# pre-release "nightly-<date>-<time>", which replaces the one before
-# (https://github.com/<repo>/releases?q=nightly). See tools/ci/nightly.py.
+# for Windows, macOS and Linux (x86_64 and arm64, with GTK 2 and with GTK 3),
+# published as the pre-release "nightly-<date>-<time>", which replaces the
+# one before (https://github.com/<repo>/releases?q=nightly). See
+# tools/ci/nightly.py.
 #
 #   due      every run on main but a pull request's: whether the night's
 #            cutoff is still owed (none has passed since the night began
@@ -30,8 +31,8 @@
 #            the commit main points at as the night's commit, unless the
 #            published nightly is of it already or nothing a build uses
 #            changed since; starts each platform's build of main that it has
-#            none of (the macOS build: a push to main starts none since
-#            December 2026; this job starts it now, in place of
+#            none of (the macOS build and Linux's GTK 3 one: a push to main
+#            starts neither. This job starts the macOS build in place of
 #            mac-nightly.yml's schedule, so that the two never start it
 #            twice), makes the tag "nightly-<date>-<time>" at the commit
 #            while it is main's newest (GitHub refuses this token a tag at
@@ -42,7 +43,7 @@
 #            night's builds), after every build of main that a push starts,
 #            every hour (the builds the cutoff starts wake nothing), and
 #            by hand: when main's builds of the night's commit have passed
-#            on all three platforms, takes their packages (nothing is built
+#            on every platform, takes their packages (nothing is built
 #            here), packs from them the components a Core download leaves
 #            out as a release does, checks them as a release does, uploads
 #            them to the draft, checks the upload, publishes the draft where
@@ -89,7 +90,7 @@ on:
     # not come (every two hours until 2026-12-14; GitHub dropped most)
     - cron: '53 * * * *'
   workflow_run:
-    workflows: [ "Build (Windows)", "Build (Linux)", "Build (macOS)" ]
+    workflows: [ "Build (Windows)", "Build (Linux)", "GTK 3 build (Linux)", "Build (macOS)" ]
     types: [ completed ]
     branches: [ main ]
   workflow_dispatch:
@@ -292,6 +293,25 @@ jobs:
           run-id: ${{ steps.plan.outputs.linux-run }}
           github-token: ${{ github.token }}
 
+      # (the second Linux download, whose engine uses GTK 3)
+      - name: Download the Linux x86_64 packages with GTK 3
+        if: steps.plan.outputs.ready == 'true' && github.event_name != 'pull_request'
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-linux-x86_64-gtk3
+          path: ${{ runner.temp }}/artifacts/OXT-Beyond-linux-x86_64-gtk3
+          run-id: ${{ steps.plan.outputs.linux-gtk3-run }}
+          github-token: ${{ github.token }}
+
+      - name: Download the Linux arm64 packages with GTK 3
+        if: steps.plan.outputs.ready == 'true' && github.event_name != 'pull_request'
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-linux-arm64-gtk3
+          path: ${{ runner.temp }}/artifacts/OXT-Beyond-linux-arm64-gtk3
+          run-id: ${{ steps.plan.outputs.linux-gtk3-run }}
+          github-token: ${{ github.token }}
+
       # Beyond Remote's kit, which the Linux x86_64 build packs: a nightly
       # carries it and a release does not (nightly.py NIGHTLY_ONLY)
       - name: Download Beyond Remote's kit
@@ -338,8 +358,8 @@ jobs:
           COMMIT: ${{ steps.plan.outputs.commit }}
           CUTOFF: ${{ steps.plan.outputs.cutoff }}
           VERSION: ${{ steps.plan.outputs.version }}
-          RUNS: windows=${{ steps.plan.outputs.windows-run }},macos=${{ steps.plan.outputs.macos-run }},linux=${{ steps.plan.outputs.linux-run }}
-          BUILDS: windows=${{ steps.plan.outputs.windows-commit }},macos=${{ steps.plan.outputs.macos-commit }},linux=${{ steps.plan.outputs.linux-commit }}
+          RUNS: windows=${{ steps.plan.outputs.windows-run }},macos=${{ steps.plan.outputs.macos-run }},linux=${{ steps.plan.outputs.linux-run }},linux-gtk3=${{ steps.plan.outputs.linux-gtk3-run }}
+          BUILDS: windows=${{ steps.plan.outputs.windows-commit }},macos=${{ steps.plan.outputs.macos-commit }},linux=${{ steps.plan.outputs.linux-commit }},linux-gtk3=${{ steps.plan.outputs.linux-gtk3-commit }}
         run: |
           fail() { echo "::error::$*"; exit 1; }
           out="$RUNNER_TEMP/nightly"

@@ -31,8 +31,9 @@ sys.path.insert(0, os.path.dirname(HERE))
 
 import drag_drop_check as ddc  # noqa: E402
 
-TEXT = ['DROP Takes', 'PART Takes text Plain words, caf\u00e9', 'PART Takes html <p>Plain words, caf&eacute;</p>']
-FILES = ['DROP Takes', 'PART Takes files /etc/hostname|file:///etc/hosts|']
+CLIPBOARD = 'CLIPBOARD Copied before'
+TEXT = ['DROP Takes', 'PART Takes text Plain words, caf\u00e9', 'PART Takes html <p>Plain words, caf&eacute;</p>', CLIPBOARD]
+FILES = ['DROP Takes', 'PART Takes files /etc/hostname|/etc/hosts', CLIPBOARD]
 
 
 def failed(results):
@@ -48,12 +49,29 @@ class JudgeTest(unittest.TestCase):
         # What the releases to 0.2.9 did to another program: dragDrop came,
         # and dragData was empty
         for lines in (['DROP Takes'], ['DROP Takes', 'PART Takes text '], ['DROP Takes', 'PART Takes text caf']):
-            self.assertEqual(failed(ddc.taken_verdict('x', 'Text', ['END Text copy'], lines)), ['x: with the data'])
-        self.assertEqual(failed(ddc.taken_verdict('x', 'Files', ['END Files copy'], FILES[:1])), ['x: with the data'])
+            self.assertEqual(failed(ddc.taken_verdict('x', 'Text', ['END Text copy'], lines + [CLIPBOARD])),
+                             ['x: with the data'])
+        self.assertEqual(failed(ddc.taken_verdict('x', 'Files', ['END Files copy'], [FILES[0], CLIPBOARD])),
+                         ['x: with the data'])
+
+    def test_files_are_their_paths_and_nothing_else(self):
+        # What the releases to 0.2.9 gave
+        for thing, files in (('Files', '/etc/hostname|file:///etc/hosts|'), ('File', '/etc/hostname|')):
+            self.assertEqual(failed(ddc.taken_verdict('x', thing, ['END %s copy' % thing],
+                                                      ['DROP Takes', 'PART Takes files ' + files, CLIPBOARD])),
+                             ['x: with the data'])
+        self.assertEqual(failed(ddc.taken_verdict('x', 'File', ['END File copy'],
+                                                  ['DROP Takes', 'PART Takes files /etc/hostname', CLIPBOARD])), [])
+
+    def test_the_clipboard_is_as_it_was(self):
+        # The releases to 0.2.9 gave another program what was being dragged
+        for lines in ([], ['CLIPBOARD '], ['CLIPBOARD Plain words, caf\u00e9']):
+            self.assertEqual(failed(ddc.taken_verdict('x', 'Text', ['END Text copy'], TEXT[:-1] + lines)),
+                             ['x: and the clipboard is as it was'])
 
     def test_no_drop_fails(self):
         self.assertEqual(failed(ddc.taken_verdict('x', 'Text', ['END Text copy'], [])),
-                         ['x: the place got dragDrop', 'x: with the data'])
+                         ['x: the place got dragDrop', 'x: with the data', 'x: and the clipboard is as it was'])
 
     def test_a_drag_that_does_not_end_fails(self):
         for ends in ([], ['END Text none'], ['END Styled copy'], ['END Text copy', 'END Text copy']):
@@ -74,12 +92,11 @@ class ScriptTest(unittest.TestCase):
             script = f.read()
         for name in list(ddc.THINGS) + list(ddc.PLACES):
             self.assertRegex(script, r'"%s"' % name)
-        for name in set(ddc.THINGS) | set(ddc.PARTS):
-            self.assertIn(name, ddc.PARTS)
-        for line in ('READY', 'DROP', 'PART', 'END'):
+        self.assertEqual(sorted(ddc.THINGS), sorted(list(ddc.PARTS) + list(ddc.FILES)))
+        for line in ('READY', 'DROP', 'PART', 'CLIPBOARD', 'END'):
             self.assertRegex(script, r'"%s[" ]' % line)
         for name in re.findall(r'\$(OXT_\w+)', script):
-            self.assertIn(name, ('OXT_DND_LOG', 'OXT_DND_AT'))
+            self.assertIn(name, ('OXT_DND_LOG', 'OXT_DND_AT', 'OXT_DND_COPIES'))
 
 
 class WorkflowTest(unittest.TestCase):

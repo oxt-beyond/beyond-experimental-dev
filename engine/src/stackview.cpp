@@ -240,11 +240,14 @@ MCGRectangle MCStack::view_constrainstackviewport(const MCGRectangle &p_rect)
 	// MW-2012-10-04: [[ Bug 10436 ]] Make sure we constrain stack size to screen size
 	//   if in fullscreen mode.
 	MCGRectangle t_new_rect;
+	// OXT-Beyond: an engine without windows (-ui, the server) has no screen to
+	//   fill, and it ended here. The stack keeps its own rect there.
+	const MCDisplay *t_display;
+	t_display = nil;
 	if (view_getfullscreen())
-	{
-		const MCDisplay *t_display;
 		t_display = MCscreen -> getnearestdisplay(MCGRectangleGetIntegerInterior(t_stackrect));
-		
+	if (t_display != nil)
+	{
 		switch (m_view_fullscreenmode)
 		{
 			case kMCStackFullscreenResize:
@@ -403,12 +406,14 @@ void MCStack::view_calculate_viewports(const MCRectangle &p_stack_rect, MCRectan
 	
 	MCStackFullscreenMode t_mode;
 	
+	// OXT-Beyond: (nil in an engine without windows, as above)
+	const MCDisplay *t_display;
+	t_display = nil;
 	if (view_getfullscreen())
+		t_display = MCscreen -> getnearestdisplay(MCGRectangleGetIntegerInterior(t_scaled_rect));
+	if (t_display != nil)
 	{
 		t_mode = m_view_fullscreenmode;
-		
-		const MCDisplay *t_display;
-		t_display = MCscreen -> getnearestdisplay(MCGRectangleGetIntegerInterior(t_scaled_rect));
 
 		t_view_rect = MCscreen->fullscreenrect(t_display);
 		// IM-2013-12-19: [[ Bug 11590 ]] Removed adjustment of screen rect to 0,0 origin

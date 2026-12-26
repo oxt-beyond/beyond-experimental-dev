@@ -25,6 +25,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #ifndef	ERROR_H
 #define	ERROR_H
 
+#include "object.h"
+
 class MCScriptPoint;
 
 class MCErrorKeyCapture;
@@ -34,6 +36,9 @@ class MCError
 	MCAutoStringRef buffer;
 	uint2 errorline;
 	uint2 errorpos;
+	// OXT-Beyond: the object that has the script which errorline is in, once it
+	// is known
+	MCObjectHandle errorowner;
 	uint2 depth;
 	Boolean thrown;
 public:
@@ -74,6 +79,15 @@ public:
 	{
 		errorline = line;
 		errorpos = pos;
+		errorowner = nil;
+	}
+	// OXT-Beyond: a handler in the script of p_owner has ended with this error.
+	// The first that does is the one where it went wrong
+	void adderrorowner(MCObject *p_owner);
+	// nil if that is not known, or if it is no more
+	MCObject *geterrorowner(void)
+	{
+		return errorowner.IsValid() ? errorowner.Get() : nil;
 	}
 
 	// OXT-Beyond: adds p_other's lines after this one's, and takes its
@@ -109,6 +123,8 @@ public:
 
 	// MCError::add: whether a line added under MCerrorlock is kept
 	static bool Capture(MCError *p_error, uint2 id, uint2 line, uint2 pos, MCStringRef p_token);
+	// MCError::adderrorowner: the same for the owner of a key's function
+	static bool CaptureOwner(MCError *p_error, MCObject *p_owner);
 	// MCKeywordsExecTry: Mark, as a try starts, copies what a capture at
 	// the current lock level holds (nil when there is none, so a try
 	// outside a sort's key allocates nothing); Caught, when

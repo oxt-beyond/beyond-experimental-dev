@@ -652,6 +652,9 @@ public:
 	//   behavior fields.
 	void adjustpixmapoffset(MCDC *dc, uint2 index, int4 dy = 0);
 
+	// OXT-Beyond: draw in the colour or the pattern that the field is filled with
+	void setfillforeground(MCDC *dc);
+
 	bool imagechanged(MCImage *p_image, bool p_deleting);
     
     MCRectangle firstRectForCharacterRange(int32_t& si, int32_t& ei);

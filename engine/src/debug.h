@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #ifndef __MC_DEBUG_H__
 #define __MC_DEBUG_H__
 
@@ -108,6 +112,31 @@ extern void MCB_break(MCExecContext &ctxt, uint2 line, uint2 pos);
 extern void MCB_trace(MCExecContext &ctxt, uint2 line, uint2 pos);
 extern bool MCB_error(MCExecContext &ctxt, uint2 line, uint2 pos, uint2 id);
 extern void MCB_done(MCExecContext &ctxt);
+
+// What fails in a script comes to the debugger first, if there is one: as soon
+// as there is a breakpoint anywhere (the IDE has one from the start). It has
+// traceError then, and the script stands still until the debugger lets it go.
+//
+// These say whether it is told of an error, and tell it. It is not told of what
+// a try will catch, nor of what is to be kept quiet, nor of what only fails
+// because the script has ended: after an "exit to top" in a function, a
+// statement goes on without the function's value. p_own_try is 1 for what is in
+// the catch or finally part of a try, which that try does not catch.
+//
+// What has failed is run again only when the debugger goes on from there step
+// by step, for then it may have put right what was wrong. When it lets the
+// script go on, ends it or has nothing to do with the error, nothing runs
+// twice: what comes before the error in a statement (the handler of a function,
+// say) has been done.
+extern bool MCB_wantserror(uint2 p_own_try = 0);
+
+// True if it is to be tried once more
+extern bool MCB_retry(MCExecContext &ctxt, uint2 line, uint2 pos, uint2 id, uint2 p_own_try = 0);
+
+// The same for a statement that has failed, and runs it once more. Returns what
+// it came to in the end.
+extern Exec_stat MCB_retrystatement(MCExecContext &ctxt, MCStatement *p_statement, uint2 id, uint2 p_own_try = 0);
+
 extern void MCB_setvar(MCExecContext &ctxt, MCValueRef p_value, MCNameRef name);
 extern void MCB_setvalue(MCExecContext &ctxt, MCExecValue p_value, MCNameRef name);
 

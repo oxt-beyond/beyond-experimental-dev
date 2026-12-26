@@ -229,6 +229,12 @@ static GtkWidgetState getpartandstate(const MCWidgetInfo &winfo, GtkThemeWidgetT
 	case WTHEME_TYPE_SLIDER_TRACK_HORIZONTAL:
 		moztype = MOZ_GTK_SCALE_TRACK_HORIZONTAL;
 		break;
+	case WTHEME_TYPE_SLIDER_THUMB_VERTICAL:
+		moztype = MOZ_GTK_SCALE_THUMB_VERTICAL;
+		break;
+	case WTHEME_TYPE_SLIDER_THUMB_HORIZONTAL:
+		moztype = MOZ_GTK_SCALE_THUMB_HORIZONTAL;
+		break;
 	default:
 		moztype = MOZ_GTK_LABEL;
 	}
@@ -1113,6 +1119,9 @@ Boolean MCNativeTheme::iswidgetsupported(Widget_Type wtype)
 	case WTHEME_TYPE_TAB:
 	case WTHEME_TYPE_TEXTFIELD:
 	case WTHEME_TYPE_TEXTFIELD_FRAME:
+#ifdef _LINUX_GTK3
+	case WTHEME_TYPE_TEXTFIELD_FILL:
+#endif
 	case WTHEME_TYPE_SCROLLBAR:
 	case WTHEME_TYPE_SCROLLBAR_TRACK_VERTICAL:
 
@@ -1303,8 +1312,8 @@ void MCNativeTheme::drawSlider(MCDC *dc, const MCWidgetInfo &winfo,
 	{
 		//draw thumb
 		twinfo.type = winfo.attributes & WTHEME_ATT_SBVERTICAL
-		              ? WTHEME_TYPE_SCROLLBAR_THUMB_VERTICAL
-		              : WTHEME_TYPE_SCROLLBAR_THUMB_HORIZONTAL;
+		              ? WTHEME_TYPE_SLIDER_THUMB_VERTICAL
+		              : WTHEME_TYPE_SLIDER_THUMB_HORIZONTAL;
 		twinfo.state = sbpartdefaultstate;
 		if (winfo.part == WTHEME_PART_THUMB)
 			twinfo.state = winfo.state;
@@ -1554,6 +1563,31 @@ Boolean MCNativeTheme::drawwidget(MCDC *dc, const MCWidgetInfo & winfo,
 		
 	
 	
+#ifdef _LINUX_GTK3
+	case WTHEME_TYPE_TEXTFIELD_FILL:
+	{
+		// Fill what the frame below is around with the colour, or the pattern,
+		// that dc has
+		GtkBorder t_inset;
+		gint t_radius;
+		gboolean t_below_frame;
+		moz_gtk3_get_entry_inside(&t_inset, &t_radius, &t_below_frame);
+		// (the frame's corners are as round as a control 8 pixels high can
+		// have them)
+		t_radius = MCU_min(t_radius, 8 / 2);
+		MCRectangle t_inside;
+		t_inside . x = drect . x + t_inset . left;
+		t_inside . y = drect . y + t_inset . top;
+		t_inside . width = MCU_max(drect . width - t_inset . left - t_inset . right, 0);
+		t_inside . height = MCU_max(drect . height - t_inset . top - t_inset . bottom, 0);
+		dc -> setquality(QUALITY_SMOOTH);
+		// Below a line, only as far as its middle: half a pixel
+		dc -> fillroundrect(t_inside, MCU_max(2 * t_radius - (t_below_frame ? 1 : 0), 0), t_below_frame);
+		dc -> setquality(QUALITY_DEFAULT);
+		return True;
+	}
+#endif
+
 #define B_WIDTH 3
 		
 	case WTHEME_TYPE_TEXTFIELD_FRAME:

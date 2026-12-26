@@ -68,6 +68,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "context.h"
 
 #include "exec.h"
+#include "uncaughterror.h"
 
 #include "stackfileformat.h"
 
@@ -303,7 +304,15 @@ void MCCard::close()
 	if (!opened)
 		return;
 	if (getstack()->getmode() <= WM_SHEET)
+	{
+		// A handler of what this sends may delete the card or the stack, which
+		// closes the card
+		MCObjectKeeper t_keeper(this);
 		kunfocus();
+		if (!opened)
+			return;
+	}
+	MCSellistClosing t_closing;
 	MCObject::close();
 	if (objptrs != NULL)
 	{
@@ -336,6 +345,45 @@ void MCCard::kfocus()
 		kfocusnext(True);
 }
 
+bool MCCard::movefocus(MCObjptr *p_next)
+{
+	if (kfocused != p_next)
+	{
+		MCControlHandle t_next = p_next->getref()->GetHandle();
+		oldkfocused = kfocused;
+		kfocused = NULL;
+		if (oldkfocused != NULL)
+		{
+			if (oldkfocused->getref() == MCactivefield
+			        && !MCactivefield->getflag(F_LIST_BEHAVIOR))
+				MCactivefield->unselect(False, True);
+			// MW-2014-08-12: [[ Bug 13167 ]] Sync the view focus before the engine state
+			//   (otherwise the engine state can change due to script).
+			MCscreen -> controllostfocus(getstack(), oldkfocused -> getid());
+			// Mark card as unfocused
+			setstate(false, CS_KFOCUSED);
+			oldkfocused->getref()->kunfocus();
+			if (oldkfocused == NULL)
+				return false;
+
+			// A handler of what this sends may have deleted the next control or the
+			// card, or have moved the control to another layer
+			p_next = t_next ? getobjptrforcontrol(t_next) : NULL;
+			if (kfocused == NULL && p_next == NULL)
+				return false;
+		}
+		if (kfocused == NULL)
+			kfocused = p_next;
+	}
+	// MW-2014-07-29: [[ Bug 13001 ]] Sync the view focus before the engine state
+	//   (otherwise the engine state can change due to script).
+	MCscreen -> controlgainedfocus(getstack(), kfocused -> getid());
+	// Mark card as focused
+	setstate(true, CS_KFOCUSED);
+	kfocused->getref()->kfocus();
+	return true;
+}
+
 Boolean MCCard::kfocusnext(Boolean top)
 {
 	if (!opened)
@@ -357,33 +405,8 @@ Boolean MCCard::kfocusnext(Boolean top)
 	{
 		if (tptr->getref()->kfocusnext(top))
 		{
-			if (kfocused != tptr)
-			{
-				oldkfocused = kfocused;
-				kfocused = NULL;
-				if (oldkfocused != NULL)
-				{
-					if (oldkfocused->getref() == MCactivefield
-					        && !MCactivefield->getflag(F_LIST_BEHAVIOR))
-						MCactivefield->unselect(False, True);
-                    // MW-2014-08-12: [[ Bug 13167 ]] Sync the view focus before the engine state
-                    //   (otherwise the engine state can change due to script).
-					MCscreen -> controllostfocus(getstack(), oldkfocused -> getid());
-					// Mark card as unfocused
-					setstate(false, CS_KFOCUSED);
-					oldkfocused->getref()->kunfocus();
-					if (oldkfocused == NULL)
-						return False;
-				}
-				if (kfocused == NULL)
-					kfocused = tptr;
-			}
-            // MW-2014-07-29: [[ Bug 13001 ]] Sync the view focus before the engine state
-            //   (otherwise the engine state can change due to script).
-			MCscreen -> controlgainedfocus(getstack(), kfocused -> getid());
-			// Mark card as focused
-			setstate(true, CS_KFOCUSED);
-			kfocused->getref()->kfocus();
+			if (!movefocus(tptr))
+				return False;
 			done = True;
 			break;
 		}
@@ -420,33 +443,8 @@ Boolean MCCard::kfocusprev(Boolean bottom)
 	{
 		if (tptr->getref()->kfocusprev(bottom))
 		{
-			if (kfocused != tptr)
-			{
-				oldkfocused = kfocused;
-				kfocused = NULL;
-				if (oldkfocused != NULL)
-				{
-					if (oldkfocused->getref() == MCactivefield
-					        && !MCactivefield->getflag(F_LIST_BEHAVIOR))
-						MCactivefield->unselect(False, True);
-                    // MW-2014-08-12: [[ Bug 13167 ]] Sync the view focus before the engine state
-                    //   (otherwise the engine state can change due to script).
-					MCscreen -> controllostfocus(getstack(), oldkfocused -> getid());
-					// Mark card as unfocused
-					setstate(false, CS_KFOCUSED);
-					oldkfocused->getref()->kunfocus();
-					if (oldkfocused == NULL)
-						return False;
-				}
-				if (kfocused == NULL)
-					kfocused = tptr;
-			}
-            // MW-2014-07-29: [[ Bug 13001 ]] Sync the view focus before the engine state
-            //   (otherwise the engine state can change due to script).
-			MCscreen -> controlgainedfocus(getstack(), kfocused -> getid());
-			// Mark card as focused
-			setstate(true, CS_KFOCUSED);
-			kfocused->getref()->kfocus();
+			if (!movefocus(tptr))
+				return False;
 			done = True;
 			break;
 		}
@@ -574,6 +572,10 @@ bool MCCard::mfocus_control(int2 x, int2 y, bool p_check_selected)
                 MCControl *oldfocused = mfocused->getref();
                 mfocused = tptr;
                 oldfocused->munfocus();
+                
+                // (A handler of mouseLeave may delete the card)
+                if (isdeleted())
+                    return true;
             }
             else
                 mfocused = tptr;
@@ -593,7 +595,7 @@ bool MCCard::mfocus_control(int2 x, int2 y, bool p_check_selected)
                 // MW-2007-10-31: mouseMove sent before mouseEnter - make sure we send an mouseMove
                 //   It is possible for mfocused to become NULL if its deleted in mouseEnter so
                 //   we check first.
-                if (mfocused != NULL)
+                if (mfocused != NULL && !isdeleted())
                     mfocused->getref()->mfocus(x, y);
             }
             
@@ -620,6 +622,10 @@ bool MCCard::mfocus_control(int2 x, int2 y, bool p_check_selected)
                 mfocused -> getrefasgroup() -> clearmfocus();
                 mfocused = nil;
             }
+            
+            // A handler of mouseLeave may delete the card, or the last control
+            if (isdeleted() || objptrs == nil)
+                return false;
             
             // If munfocus calls relayer, then the objptrs can get changed
             // so we need to loop back to the start of the objptrs again
@@ -1082,7 +1088,7 @@ void MCCard::timer(MCNameRef mptr, MCParameter *params)
 				if (tool == T_BROWSE)
 				{
 					if (message(MCM_mouse_still_down) == ES_ERROR)
-						senderror();
+						MCUncaughtErrorOfRepeatedMessage(this);
 					else
 						again = True;
 				}
@@ -1092,7 +1098,7 @@ void MCCard::timer(MCNameRef mptr, MCParameter *params)
 				if (tool == T_BROWSE)
 				{
 					if (message(MCM_idle) == ES_ERROR)
-						senderror();
+						MCUncaughtErrorOfRepeatedMessage(this);
 					else
 						again = True;
 				}
@@ -1122,13 +1128,14 @@ bool MCCard::isdeletable(bool p_check_flag)
         MCObjptr *t_object_ptr = objptrs;
         do
         {
+            MCControl *t_control = t_object_ptr->getref();
             MCGroup * t_group = t_object_ptr->getrefasgroup();
             
             if (t_group != nil && t_group->isshared())
             {
                 // if it's a shared group then don't check deletability because the object won't be deleted
             }
-            else if (!t_object_ptr->getref()->isdeletable(true))
+            else if (t_control != nil && !t_control->isdeletable(true))
                 return false;
             
             t_object_ptr = t_object_ptr->next();
@@ -1148,15 +1155,31 @@ Boolean MCCard::del(bool p_check_flag)
     
 	MCselected->remove(this);
 	
+	// A handler of these messages may delete the card, or one of those that the
+	// next card gets from removecard
+	MCObjectKeeper t_keeper(this);
+	MCObjectDeletion t_deletion(this);
+
 	// MW-2008-10-31: [[ ParentScripts ]] Make sure we close the controls
-	closecontrols();
-	message(MCM_close_card);
-	message(MCM_delete_card);
+	if (MCObjectDeletion::sends(this, MCM_close_control))
+		closecontrols();
+	t_deletion.message(MCM_close_card);
+	t_deletion.message(MCM_delete_card);
+	if (isdeleted())
+		return False;
 	
 	MCundos->freestate();
 	state |= CS_NO_MESSAGES;
 	getstack()->removecard(this);
+	// (It is still open when setcard() is just leaving it, and this happens in
+	// the last messages about its focus)
+	close();
 	state &= ~CS_NO_MESSAGES;
+	if (isdeleted())
+		return False;
+
+	// (They may have deleted some of its controls, too)
+	clean();
 	if (objptrs != NULL)
 	{
 		MCObjptr *optr = objptrs;
@@ -1457,7 +1480,8 @@ void MCCard::kfocusset(MCControl *target)
 			setstate(false, CS_KFOCUSED);
 			tkfocused->getref()->kunfocus();
 		}
-		if (kfocused != NULL)
+		// (A handler of what this sends may delete the card, or its last control)
+		if (kfocused != NULL || isdeleted() || objptrs == NULL)
 			return;
 		kfocused = objptrs;
 		defbutton = NULL;
@@ -1471,6 +1495,10 @@ void MCCard::kfocusset(MCControl *target)
 				// Mark card as focused
 				setstate(true, CS_KFOCUSED);
 				kfocused->getref()->kfocus();
+
+				// (A handler of what this sends may delete the card)
+				if (isdeleted())
+					return;
 
 				// OK-2009-04-29: [[Bug 8013]] - Its possible that kfocus() can set kfocused to NULL if the 
 				// user handles the message and does something to unfocus the object (e.g. select empty)
@@ -1489,6 +1517,9 @@ void MCCard::kfocusset(MCControl *target)
 MCCard *MCCard::clone(Boolean attach, Boolean controls, MCStack *p_parent)
 {
 	clean();
+	// A handler of the messages about the new card may delete it, this one or
+	// their stack
+	MCObjectKeeper t_keeper(this);
 	MCCard *newcptr = new (nothrow) MCCard(*this);
     if (p_parent == nullptr)
     {
@@ -1542,10 +1573,13 @@ MCCard *MCCard::clone(Boolean attach, Boolean controls, MCStack *p_parent)
 		{
             newcptr->obj_id = newcptr->getstack()->newid();
 			newcptr->getstack()->appendcard(newcptr);
-			if (diffstack)
-				newcptr->replacedata(getstack());
-			else
-				newcptr->replacedata(NULL);
+			if (!newcptr->isdeleted())
+			{
+				if (diffstack)
+					newcptr->replacedata(getstack());
+				else
+					newcptr->replacedata(NULL);
+			}
 		}
 	}
 	else if (attach)
@@ -1574,7 +1608,7 @@ MCCard *MCCard::clone(Boolean attach, Boolean controls, MCStack *p_parent)
 		newcptr->obj_id = newcptr->getstack()->newid();
 		newcptr->getstack()->appendcard(newcptr);
 	}
-	if (objptrs != NULL && !opened)
+	if (objptrs != NULL && !opened && !isdeleted())
 		clear();
 	return newcptr;
 }
@@ -2693,6 +2727,25 @@ Boolean MCCard::checkid(uint4 controlid)
 	return False;
 }
 
+void MCCard::removeid(uint4 controlid)
+{
+	if (objptrs == NULL)
+		return;
+	MCObjptr *optr = objptrs;
+	do
+	{
+		if (optr->getid() == controlid)
+		{
+			clearfocus(optr, NULL);
+			optr->remove(objptrs);
+			delete optr;
+			return;
+		}
+		optr = optr->next();
+	}
+	while (optr != objptrs);
+}
+
 Boolean MCCard::find(MCExecContext &ctxt, Find_mode mode, MCStringRef tofind,
                      Boolean firstcard, Boolean firstword)
 {
@@ -3392,130 +3445,6 @@ IO_stat MCCard::saveobjects(IO_handle p_stream, uint4 p_part, uint32_t p_version
 
 	return IO_NORMAL;
 }
-// MW-2008-10-31: [[ ParentScripts ]] This method sends the appropriate messages
-//   to any backgrounds and their controls on this card
-Exec_stat MCCard::openbackgrounds(bool p_is_preopen, MCCard *p_other)
-{
-	if (objptrs != NULL)
-	{
-		MCObjptr *optr = objptrs;
-		do
-		{
-			// MW-2011-08-08: [[ Groups ]] Use 'getrefasgroup()' to test for groupness.
-			MCGroup *t_group;
-			t_group = optr -> getrefasgroup();
-			
-			// MW-2009-11-01: [[ Bug 8364 ]] Background messages were being sent incorrectly due
-			//   to using p_other rather than optr - Doh!
-			// MW-2011-08-08: [[ Groups ]] Use 'isbackground()' rather than !F_GROUP_ONLY.
-			if (t_group != nil && t_group -> isbackground() &&
-				(p_other == NULL || !p_other->getchildid(t_group->getid())))
-			{
-				if (message_with_args(p_is_preopen ? MCM_preopen_background : MCM_open_background, t_group -> getid()) == ES_ERROR)
-					return ES_ERROR;
-
-				if (t_group -> conditionalmessage(p_is_preopen ? HH_PREOPEN_CONTROL : HH_OPEN_CONTROL, p_is_preopen ? MCM_preopen_control : MCM_open_control) == ES_ERROR)
-					return ES_ERROR;
-
-				if (t_group -> opencontrols(p_is_preopen) == ES_ERROR)
-					return ES_ERROR;
-			}
-			optr = optr->next();
-		}
-		while(optr != objptrs);
-	}
-	return ES_NORMAL;
-}
-
-Exec_stat MCCard::closebackgrounds(MCCard *p_other)
-{
-	if (objptrs != NULL)
-	{
-		MCObjptr *optr = objptrs;
-		do
-		{
-			// MW-2011-08-08: [[ Groups ]] Use 'getrefasgroup()' to test for groupness.
-			MCGroup *t_group;
-			t_group = optr -> getrefasgroup();
-			
-			// MW-2009-11-01: [[ Bug 8364 ]] Background messages were being sent incorrectly due
-			//   to using p_other rather than optr - Doh!
-			// MW-2011-08-08: [[ Groups ]] Use 'isbackground()' rather than !F_GROUP_ONLY.
-			if (t_group != nil && t_group -> isbackground() &&
-				(p_other == NULL || !p_other->getchildid(t_group->getid())))
-			{
-				if (t_group -> closecontrols() == ES_ERROR)
-					return ES_ERROR;
-					
-				if (t_group -> conditionalmessage(HH_CLOSE_CONTROL, MCM_close_control) == ES_ERROR)
-					return ES_ERROR;
-					
-				if (message_with_args(MCM_close_background, t_group -> getid()) == ES_ERROR)
-					return ES_ERROR;
-			}
-			optr = optr->next();
-		}
-		while(optr != objptrs);
-	}
-	return ES_NORMAL;
-}
-
-Exec_stat MCCard::opencontrols(bool p_is_preopen)
-{
-	if (objptrs != NULL)
-	{
-		MCObjptr *optr = objptrs;
-		do
-		{
-			// MW-2011-08-08: [[ Groups ]] Use 'getrefasgroup()' to test for groupness.
-			MCGroup *t_group;
-			t_group = optr -> getrefasgroup();
-			
-			// MW-2011-08-08: [[ Groups ]] Use '!isbackground()' rather than F_GROUP_ONLY.
-			if (t_group != nil && !t_group -> isbackground())
-			{
-				if (t_group -> conditionalmessage(p_is_preopen ? HH_PREOPEN_CONTROL : HH_OPEN_CONTROL, p_is_preopen ? MCM_preopen_control : MCM_open_control) == ES_ERROR)
-					return ES_ERROR;
-					
-				if (t_group  -> opencontrols(p_is_preopen) == ES_ERROR)
-					return ES_ERROR;
-			}		
-			
-			optr = optr->next();
-		}
-		while (optr != objptrs);
-	}
-	return ES_NORMAL;
-}
-
-Exec_stat MCCard::closecontrols(void)
-{
-	if (objptrs != NULL)
-	{
-		MCObjptr *optr = objptrs -> prev();
-		do
-		{
-			// MW-2011-08-08: [[ Groups ]] Use 'getrefasgroup()' to test for groupness.
-			MCGroup *t_group;
-			t_group = optr -> getrefasgroup();
-			
-			// MW-2011-08-08: [[ Groups ]] Use '!isbackground()' rather than F_GROUP_ONLY.
-			if (t_group != nil && !t_group -> isbackground())
-			{
-				if (t_group -> closecontrols() == ES_ERROR)
-					return ES_ERROR;
-				
-				if (t_group -> conditionalmessage(HH_CLOSE_CONTROL, MCM_close_control) == ES_ERROR)
-					return ES_ERROR;
-			}
-					
-			optr = optr->prev();
-		}
-		while (optr != objptrs -> prev());
-	}
-	return ES_NORMAL;
-}
-
 
 // OK-2009-01-19: Created to ensure MCMouseControl::eval behaves the same as MCProperty::eval where the property
 // is a property of the mouseControl. Will return NULL if no mouseControl exists.

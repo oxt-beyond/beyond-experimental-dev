@@ -369,7 +369,9 @@ class TheEngine(unittest.TestCase):
     def test_a_fields_fill_as_the_field_draws_it(self):
         fieldf = read('engine', 'src', 'fieldf.cpp')
         draw = c_function(fieldf, 'MCField::drawrect')
-        fill = c_expression(re.search(r'setforeground\(dc, DI_BACK, False, ([^;]*)\);', draw).group(1))
+        self.assertRegex(draw, r'\n\t+setfillforeground\(dc\);\n\t+dc->fillrect\(t_fill_rect\);')
+        colour = c_function(fieldf, 'MCField::setfillforeground')
+        fill = c_expression(re.search(r'setforeground\(dc, DI_BACK, False, ([^;]*)\);', colour).group(1))
         mine = c_expression(the_expression(self.back, 'Boolean t_hilite'))
         for env in every_state():
             self.assertEqual(bool(eval(fill, env)), bool(eval(mine, env)), env)

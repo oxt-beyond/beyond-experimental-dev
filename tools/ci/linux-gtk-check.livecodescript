@@ -24,9 +24,23 @@ script "oxt_linux_gtk_check"
 --   READY            it is done
 --
 -- then waits until there is a file $OXT_GTK_CHECK_LOG.quit, and quits.
+--
+-- With $OXT_GTK_CHECK_PICTURE, the path of a file, it makes a picture there of
+-- another card, whose colour is no theme's, and writes
+--
+--   RECT name left,top,right,bottom   where a control is in it
+--   READY                             the picture is made
+
+constant kCardColour = "62,171,91"
 
 on startup
    insert the script of me into back
+   if $OXT_GTK_CHECK_PICTURE is not empty then
+      makeLook
+      send "takePicture" to me in 500 milliseconds
+      exit startup
+   end if
+
    create stack "Themed"
    set the rect of stack "Themed" to 60, 60, 560, 420
    set the defaultStack to "Themed"
@@ -68,6 +82,71 @@ private command aScrollbar pStyle, pRect
    set the style of scrollbar pStyle to pStyle
    set the rect of scrollbar pStyle to pRect
 end aScrollbar
+
+private command makeLook
+   local tName, tEnabled
+   create stack "Look"
+   set the rect of stack "Look" to 60, 60, 420, 300
+   set the defaultStack to "Look"
+   set the backgroundColor of card 1 of stack "Look" to kCardColour
+
+   repeat for each item tName in "Field,Coloured,List,Clear"
+      create field tName
+   end repeat
+   set the rect of field "Field" to 20, 20, 120, 60
+   set the rect of field "Coloured" to 130, 20, 230, 60
+   set the backgroundColor of field "Coloured" to "255,230,120"
+   set the rect of field "List" to 240, 20, 340, 100
+   set the listBehavior of field "List" to true
+   set the vScrollbar of field "List" to true
+   set the rect of field "Clear" to 20, 70, 120, 100
+   set the opaque of field "Clear" to false
+
+   repeat for each item tEnabled in "true,false"
+      aSlider "Slider" && tEnabled, tEnabled
+      aSlider "Upright" && tEnabled, tEnabled
+      aMenu "option", "Menu" && tEnabled, tEnabled
+   end repeat
+   aMenu "comboBox", "Combo", true
+   set the rect of scrollbar "Slider true" to 20, 110, 180, 136
+   set the rect of scrollbar "Slider false" to 20, 140, 180, 166
+   set the rect of scrollbar "Upright true" to 200, 110, 226, 210
+   set the rect of scrollbar "Upright false" to 230, 110, 256, 210
+   set the rect of button "Menu true" to 20, 180, 100, 204
+   set the rect of button "Menu false" to 110, 180, 190, 204
+   set the rect of button "Combo" to 270, 110, 350, 134
+
+   go stack "Look"
+   focus on nothing
+end makeLook
+
+private command aSlider pName, pEnabled
+   create scrollbar pName
+   set the style of scrollbar pName to "scale"
+   set the showValue of scrollbar pName to false
+   set the endValue of scrollbar pName to 100
+   set the thumbPosition of scrollbar pName to 60
+   set the enabled of scrollbar pName to pEnabled
+end aSlider
+
+private command aMenu pMenuMode, pName, pEnabled
+   create button pName
+   set the style of button pName to "menu"
+   set the menuMode of button pName to pMenuMode
+   set the showName of button pName to false
+   set the enabled of button pName to pEnabled
+end aMenu
+
+on takePicture
+   local i, tCard
+   put the long id of card 1 of stack "Look" into tCard
+   export snapshot from rect "0,0,360,240" of tCard to file $OXT_GTK_CHECK_PICTURE as PNG
+   repeat with i = 1 to the number of controls of tCard
+      logLine "RECT" && quote & the short name of control i of tCard & quote && the rect of control i of tCard
+   end repeat
+   logLine "READY"
+   send "quitWhenAsked" to me in 100 milliseconds
+end takePicture
 
 on report
    local tLine

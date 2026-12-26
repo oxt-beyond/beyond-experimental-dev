@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #include "prefix.h"
 
 #include "globdefs.h"
@@ -252,10 +256,14 @@ RTFStatus RTFReader::Parse(void)
 	RTFStatus t_status;
 	t_status = kRTFStatusSuccess;
 			
+	// OXT-Beyond: set here, not in the loop, where it was never set: a control
+	// word without a number has the value of the token before it, as before.
+	int4 t_value;
+	t_value = 0;
+	
 	while(t_status == kRTFStatusSuccess)
 	{
 		RTFToken t_token;
-		int4 t_value;
 		
 		if (m_input_skip_count > 0)
 		{
@@ -271,8 +279,14 @@ RTFStatus RTFReader::Parse(void)
 					break;
 				}
 
-				if ((t_token & kRTFTokenMask) == kRTFTokenBin)
-					m_input += t_value;
+				// OXT-Beyond: no further than the end of the input
+				if ((t_token & kRTFTokenMask) == kRTFTokenBin && t_value > 0)
+				{
+					if (t_value < m_input_end - m_input)
+						m_input += t_value;
+					else
+						m_input = m_input_end;
+				}
 
 				m_input_skip_count -= 1;
 			}
@@ -331,8 +345,13 @@ RTFStatus RTFReader::Parse(void)
 		}
 		else if ((t_token & kRTFTokenMask) == kRTFTokenBin)
 		{
-			m_input_binary_count = t_value;
-			m_input_state = kRTFInputStateBinary;
+			// OXT-Beyond: no bytes follow \bin0 or a number below 0. The count
+			// went on down from there, so the text never ended.
+			if (t_value > 0)
+			{
+				m_input_binary_count = t_value;
+				m_input_state = kRTFInputStateBinary;
+			}
 		}
 		else switch(m_state . GetDestination())
 		{
@@ -598,14 +617,17 @@ RTFStatus RTFReader::ParseToken(RTFToken& r_token, int4& r_parameter)
 	
 	case kRTFInputStateBinary:
 	{
-		int4 t_char;
-		if (m_input != m_input_end)
+		// OXT-Beyond: the text can end before the bytes that \bin counts. A
+		// null was read for each that was missing, up to two thousand million.
+		if (m_input == m_input_end)
 		{
-			t_char = *m_input;
-			m_input++;
+			r_token = kRTFTokenEnd;
+			break;
 		}
-        else
-            t_char = '\0';
+		
+		int4 t_char;
+		t_char = *m_input;
+		m_input++;
 	
 		m_input_binary_count -= 1;
 		if (m_input_binary_count == 0)

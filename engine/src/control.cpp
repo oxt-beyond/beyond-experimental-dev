@@ -52,6 +52,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "graphic.h"
 
 #include "exec.h"
+#include "uncaughterror.h"
 
 #if defined(__EMSCRIPTEN__)
 #include "uidc.h"
@@ -405,21 +406,21 @@ void MCControl::timer(MCNameRef mptr, MCParameter *params)
 			if (maskrect(srect))
 			{
 				if (conditionalmessage(HH_MOUSE_WITHIN, MCM_mouse_within) == ES_ERROR)
-					senderror();
+					MCUncaughtErrorOfRepeatedMessage(this);
 				else
 					again = True;
 			}
 			if (state & CS_MFOCUSED)
 			{
 				if (conditionalmessage(HH_MOUSE_STILL_DOWN, MCM_mouse_still_down) == ES_ERROR)
-					senderror();
+					MCUncaughtErrorOfRepeatedMessage(this);
 				else
 					again = True;
 			}
 			if (hashandlers & HH_IDLE)
 			{
 				if (message(MCM_idle) == ES_ERROR)
-					senderror();
+					MCUncaughtErrorOfRepeatedMessage(this);
 				else
 					again = True;
 			}
@@ -462,38 +463,56 @@ Boolean MCControl::del(bool p_check_flag)
 	if (!isdeletable(p_check_flag))
 	    return False;
 	
+	// A handler of the message may delete the control, or what it is on
+	MCObjectKeeper t_keeper(this);
+	MCObjectDeletion t_deletion(this);
+
     switch (gettype())
 	{
 	case CT_BUTTON:
-		message(MCM_delete_button);
+		t_deletion.message(MCM_delete_button);
 		break;
 	case CT_EPS:
-		message(MCM_delete_eps);
+		t_deletion.message(MCM_delete_eps);
 		break;
 	case CT_FIELD:
-		message(MCM_delete_field);
+		t_deletion.message(MCM_delete_field);
 		break;
 	case CT_IMAGE:
-		message(MCM_delete_image);
+		t_deletion.message(MCM_delete_image);
 		break;
 	case CT_SCROLLBAR:
-		message(MCM_delete_scrollbar);
+		t_deletion.message(MCM_delete_scrollbar);
 		break;
 	case CT_PLAYER:
-		message(MCM_delete_player);
+		t_deletion.message(MCM_delete_player);
 		break;
 	case CT_GRAPHIC:
-		message(MCM_delete_graphic);
+		t_deletion.message(MCM_delete_graphic);
 		break;
 	case CT_GROUP:
-		message(MCM_delete_group);
-		message(MCM_delete_background);
+		t_deletion.message(MCM_delete_group);
+		t_deletion.message(MCM_delete_background);
 		break;
     case CT_WIDGET:
-        message(MCM_delete_widget);
+        t_deletion.message(MCM_delete_widget);
         break;
 	default:
 		break;
+	}
+
+	if (isdeleted())
+		return False;
+
+	// A shared group is on more cards than its parent, and that need not be the
+	// one that is open (when it was just placed onto another). But this is the one
+	// to close it, and none of them may keep it.
+	if (gettype() == CT_GROUP && static_cast<MCGroup *>(this)->isshared())
+	{
+		MCStack *t_stack = getstack();
+		if (opened != 0 && t_stack->getcurcard()->checkid(obj_id))
+			setparent(t_stack->getcurcard());
+		t_stack->removefromcards(static_cast<MCGroup *>(this));
 	}
 
 	// IM-2016-10-05: [[ Bug 17008 ]] Dirty selection handles when object deleted
@@ -516,7 +535,9 @@ Boolean MCControl::del(bool p_check_flag)
 	{
         case CT_STACK:
             removereferences();
-            parent.GetAs<MCStack>()->removecontrol(this);
+            // (A group that was ungrouped is not one of its controls any more)
+            if (gettype() != CT_GROUP || !static_cast<MCGroup *>(this)->takefromungrouped())
+                parent.GetAs<MCStack>()->removecontrol(this);
             break;
         
         case CT_CARD:
@@ -553,7 +574,7 @@ void MCControl::paste(void)
 	                       rect.y + (rect.height >> 1)))
 		setrect(MCU_center_rect(cptr->getrect(), rect));
 	attach(OP_NONE, false);
-	if (getstack()->gettool(this) == T_POINTER && opened)
+	if (!isdeleted() && getstack()->gettool(this) == T_POINTER && opened)
 	{
 		state |= CS_SELECTED;
 		MCselected->clear(False);
@@ -642,15 +663,16 @@ void MCControl::undo(Ustruct *us)
 		}
 		return;
 	case UT_REPLACE:
-        if (gettype() == CT_WIDGET)
-        {
-            static_cast<MCWidget*>(this)->delforundo(true);
-        }
-        else
-        {
-            del(true);
-        }
-		us->type = UT_DELETE;
+		{
+			Boolean t_deleted;
+			if (gettype() == CT_WIDGET)
+				t_deleted = static_cast<MCWidget*>(this)->delforundo(true);
+			else
+				t_deleted = del(true);
+			// Only then the control is the record's
+			if (t_deleted)
+				us->type = UT_DELETE;
+		}
 		return;
 	default:
 		break;

@@ -31,6 +31,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "scriptpt.h"
 #include "mcerror.h"
 #include "globals.h"
+#include "diagnostics.h"
 #include "util.h"
 #include "variable.h"
 #include "libscript/script.h"
@@ -134,23 +135,11 @@ int platform_main(int argc, char *argv[], char *envp[])
     t_options.app_code_path = nullptr;
 	if (!X_init(t_options))
     {
-		// Try to print an informative error message or, failing that, just
-		// report that an error occurred.
-		if (MCresult != nil)
-        {
-            MCExecContext ctxt(nil, nil, nil);
-            MCAutoValueRef t_result;
-            MCAutoStringRef t_string;
-            MCresult -> eval(ctxt, &t_result);
-            ctxt . ConvertToString(*t_result, &t_string);
-            MCAutoStringRefAsSysString t_autostring;
-            /* UNCHECKED */ t_autostring . Lock(*t_string);
-            fprintf(stderr, "Startup error - %s\n", *t_autostring);
-		}
-		else
-		{
-			fprintf(stderr, "Fatal: unknown startup error\n");
-		}
+		bool t_is_told;
+		MCAutoStringRef t_reason;
+		X_get_startup_error(&t_reason, t_is_told);
+		if (!t_is_told)
+			MCDiagnosticsWriteLine("Startup error - %@", *t_reason);
 		
 		exit(-1);
 	}

@@ -21,7 +21,7 @@
 
 A desktop that logs out, "kill" and "systemctl stop" tell a program to end
 with a TERM signal. The engine then sends shutDownRequest to the default
-stack, and ends unless a script takes it (handle_term, engine/src/dsklnx.cpp).
+stack, and ends unless a script takes it (answer_end_signal, engine/src/dsklnx.cpp).
 A standalone engine shows a window (tools/ci/term-check.livecodescript) on an
 Xvfb screen of its own for each case, and is sent one while:
 
@@ -37,6 +37,13 @@ Xvfb screen of its own for each case, and is sent one while:
   later     the same, and the script refuses the TERM but sends a message to
             do its part later: it comes at once;
   frozen    it waits for a display that has stopped answering for good;
+  work      a script works, with the memory and the display all the time. It
+            refuses 99, one after the other, and passes the hundredth: one in
+            ten used to come in a call that held a lock, and the engine never
+            ended;
+  dialog    a file dialog is open, and a script refuses the first;
+  select    a script waits for an area of the screen to be selected, and
+            refuses the first;
   thread    the system gives the signal to a thread that the engine has for
             something else, where a script cannot run.
 
@@ -63,13 +70,16 @@ SCRIPT = os.path.join(HERE, 'term-check.livecodescript')
 # exit(-1), as the engine ends when no script takes the TERM
 ENDED = 255
 # How long an engine has to end. One waits up to 3 seconds for a display that
-# does not answer (TERM_HOLD_LIMIT, engine/src/dsklnx.cpp)
+# does not answer (TERM_LIMIT, engine/src/dsklnx.cpp)
 PATIENCE = 15
 # How soon a message that is due now comes, on a slow machine
 SOON = 5
 
 ONCE = ['ASKED 1', 'ANSWERED 1']
 TWICE = ONCE + ['ASKED 2', 'ANSWERED 2']
+# How many a script that works is asked, and what it writes then
+MANY = 100
+MANY_TIMES = ['%s %d' % (what, n) for n in range(1, MANY + 1) for what in ('ASKED', 'ANSWERED')]
 
 
 def log(msg=''):
@@ -82,11 +92,26 @@ def takes(status, sig):
     return bool(m) and not int(m.group(1), 16) >> (sig - 1) & 1
 
 
+def compare(lines, expected):
+    """What is wrong with the lines that the stack wrote, or nothing."""
+    if lines == expected:
+        return ''
+    if len(expected) <= 10:
+        return 'the stack wrote %s, not %s' % (', '.join(lines) or 'nothing', ', '.join(expected))
+    # (where it goes wrong, when there are many)
+    same = 0
+    while lines[same:same + 1] == expected[same:same + 1]:
+        same += 1
+    return 'after %d lines the stack wrote %s, not %s' % (
+        same, (lines[same:] or ['nothing'])[0], (expected[same:] or ['nothing'])[0])
+
+
 def judge(lines, expected, code, signals):
     """What is wrong with how a case went, or nothing."""
     wrong = []
-    if lines != ['READY'] + expected:
-        wrong.append('the stack wrote %s, not %s' % (', '.join(lines) or 'nothing', ', '.join(['READY'] + expected)))
+    difference = compare(lines, ['READY'] + expected)
+    if difference:
+        wrong.append(difference)
     if code is None:
         wrong.append('the engine did not end')
     elif code != ENDED:
@@ -213,6 +238,22 @@ def case_frozen(e):
     return ONCE
 
 
+def case_work(e):
+    for n in range(1, MANY + 1):
+        # (at another moment of its work each time)
+        time.sleep(n % 10 / 1000)
+        e.term()
+        if not e.wait_for('ANSWERED %d' % n, PATIENCE):
+            break
+    return MANY_TIMES
+
+
+def case_waiting(e):
+    # (the dialog, or the grab of the mouse, comes after READY)
+    time.sleep(1)
+    return case_refuse(e)
+
+
 def case_together(e):
     threads = e.other_threads()
     if not threads:
@@ -251,6 +292,9 @@ CASES = {
     'display': ('display', case_display, 'one that comes while the display is slow is answered'),
     'later': ('later', case_later, 'a message that a script sends then comes at once'),
     'frozen': ('frozen', case_frozen, 'a display that has stopped answering does not keep it'),
+    'work': ('work', case_work, 'a script that works answers each of a hundred, and keeps its result'),
+    'dialog': ('dialog', case_waiting, 'a file dialog does not keep it'),
+    'select': ('select', case_waiting, 'nor does a script that waits for an area to be selected'),
     'thread': ('refuse', case_thread, 'one that comes on another thread is answered the same'),
 }
 

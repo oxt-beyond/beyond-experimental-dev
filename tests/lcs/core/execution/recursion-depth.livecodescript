@@ -26,7 +26,7 @@ sooner than Visual Studio 2017's, until the functions that a call goes
 through were made to take less (MC_NOT_DURING_CALLS in engine/src/exec.h).
 
 A script that calls itself, to go through folders in folders for example,
-must not stop sooner than it did. These tests run the 25 cases of
+must not stop sooner than it did. These tests run the 28 cases of
 _recursion-depth.livecodescript in an engine of their own and hold how deep
 each goes to what it was before.
 
@@ -68,6 +68,9 @@ private function depthsBefore
    put "each,301,650,325,370" & return after tDepths
    put "with,309,650,343,370" & return after tDepths
    put "folder walk,201,448,236,264" & return after tDepths
+   put "if,305,701,364,406" & return after tDepths
+   put "repeat while,294,696,353,381" & return after tDepths
+   put "go card,283,595,312,353" & return after tDepths
    return tDepths
 end depthsBefore
 
@@ -111,9 +114,10 @@ on TestRecursionLimit
    TestAssert "the recursionLimit is 400000 unless a script sets it", \
          tNow["recursionLimit"]["depth"] is 400000
 
-   -- (merge gives the text without the value where an expression fails, and
-   -- sort and filter have an error of their own there)
-   repeat for each item tCase in "command,function,private function,in blocks,in an expression,ref parameters,array elements,send,dispatch,dispatch function,call,library,getProp,setProp,do,value,behavior,chunks,each,with,folder walk"
+   -- (merge gives the text without the value where an expression fails, sort
+   -- and filter have an error of their own there, and going to a card has none
+   -- when openCard stops)
+   repeat for each item tCase in "command,function,private function,in blocks,in an expression,ref parameters,array elements,send,dispatch,dispatch function,call,library,getProp,setProp,do,value,behavior,chunks,each,with,folder walk,if,repeat while"
       TestAssert tCase & ": calls without end stop with the recursionLimit's error", \
             tNow[tCase]["error"] is 2
    end repeat

@@ -8,12 +8,13 @@
 #             the commit as YYYYMMDDHHMM, which main's builds of the commit
 #             use too) for every platform, and looks for main's builds of
 #             the commit (see "Builds of main" below);
-#   windows,  build-windows.yml, build-linux.yml and build-macos.yml, called
-#   linux,    as reusable workflows with that build number and the input
-#   macos     release (build as for a release), for each platform that has
-#             no build of main to take; each builds, packages and
-#             tests its platform exactly as on a push to main, and uploads
-#             its packages as an artifact of this run:
+#   windows,  build-windows.yml, build-linux.yml, linux-gtk3.yml (the job
+#   linux,    linux-gtk3: the second Linux download, whose engine uses GTK 3)
+#   macos     and build-macos.yml, called as reusable workflows with that
+#             build number and the input release (build as for a release),
+#             for each platform that has no build of main to take; each
+#             builds, packages and tests its platform exactly as on main, and
+#             uploads its packages as an artifact of this run:
 #               OXT-Beyond-win-x86_64     installer, portable, binaries and
 #                                         symbols zips, xTalk sources zip
 #               OXT-Beyond-mac-universal  disk image, app zip, binaries
@@ -21,6 +22,8 @@
 #               OXT-Beyond-linux-x86_64   program tar.xz, binaries and
 #                                         symbols tar.xz
 #               OXT-Beyond-linux-arm64    the same, for 64-bit ARM Linux
+#               OXT-Beyond-linux-x86_64-gtk3, OXT-Beyond-linux-arm64-gtk3
+#                                         the same two, of the GTK 3 build
 #             each with its own SHA256SUMS;
 #   web-ide   web-ide.yml, called as a reusable workflow with the input
 #             release once the Linux x86_64 package is there (built here or
@@ -31,8 +34,8 @@
 #             with its own SHA256SUMS. It runs in every release: no build
 #             of main makes it (web-ide.yml's engine cache, keyed by the
 #             trees it is built from, usually spares the engine's build);
-#   publish   runs only when every job of the three builds and the web IDE
-#             has passed (or was not needed). It downloads those five
+#   publish   runs only when every job of the four builds and the web IDE
+#             has passed (or was not needed). It downloads those seven
 #             artifacts, from this run or from main's build (not the logs
 #             or the per-architecture build outputs), builds the plugin packages
 #             for other xTalks' IDEs (tools/plugins) and the web bundle from
@@ -63,12 +66,12 @@
 # and decides whom to offer pre-releases.
 #
 # Builds of main: a push to main builds, packages and tests Windows and
-# Linux, and a run by hand on main macOS (since December 2026 every night,
-# mac-nightly.yml, and for the commit "Tag a release" tags), just as this
-# workflow would (the same workflows, the same build number,
-# every external asset and extension, and the Windows job writes the xTalk
-# sources zip there too), and "Tag a release" tags only a commit whose three
-# builds passed. So, for each platform, prepare looks for a run of its build
+# Linux, and a run by hand on main macOS and Linux with GTK 3 (every night,
+# nightly.yml, and for the commit "Tag a release" tags), just as this
+# workflow would (the same workflows, the same build number, every external
+# asset and extension, and the Windows job writes the xTalk sources zip
+# there too), and "Tag a release" tags only a commit whose four builds
+# passed. So, for each platform, prepare looks for a run of its build
 # workflow on main for this very commit (a push, or a run by hand there)
 # that passed, left nothing out (no "left out" warning of the Package step)
 # and still has its packages (artifacts are kept for 30 days); while one is
@@ -97,7 +100,7 @@
 # its jobs show here as "<platform> / <job name>", while on pull requests
 # and pushes to main the build workflows run on their own with their usual
 # check names. Their concurrency groups are literal names with this run's
-# id, never github.workflow, which would be "Release" in all three.
+# id, never github.workflow, which would be "Release" in all of them.
 
 name: Release
 
@@ -151,6 +154,7 @@ jobs:
       dry-run: ${{ steps.product.outputs.dry-run }}
       windows-run: ${{ steps.main-builds.outputs.windows-run }}
       linux-run: ${{ steps.main-builds.outputs.linux-run }}
+      linux-gtk3-run: ${{ steps.main-builds.outputs.linux-gtk3-run }}
       macos-run: ${{ steps.main-builds.outputs.macos-run }}
     steps:
       - name: Check out
@@ -253,7 +257,7 @@ jobs:
             shift
             # The runs of the workflow on main for this commit, newest first
             # ("<id> <status> <conclusion>"); waits while one has not
-            # finished, until the deadline (for all three platforms)
+            # finished, until the deadline (for all the platforms)
             local first=true
             while :; do
               runs=$(gh api "repos/$GH_REPO/actions/workflows/$wf/runs?head_sha=$GITHUB_SHA&branch=main&per_page=30" \
@@ -308,15 +312,17 @@ jobs:
           deadline=$(( $(date +%s) + 90 * 60 ))
           if [ "$REBUILD" = true ]; then
             echo "rebuild is ticked: building every platform"
-            windows='' linux='' macos=''
+            windows='' linux='' linux_gtk3='' macos=''
           else
             windows=$(find_run build-windows.yml OXT-Beyond-win-x86_64)
             linux=$(find_run build-linux.yml OXT-Beyond-linux-x86_64 OXT-Beyond-linux-arm64)
+            linux_gtk3=$(find_run linux-gtk3.yml OXT-Beyond-linux-x86_64-gtk3 OXT-Beyond-linux-arm64-gtk3)
             macos=$(find_run build-macos.yml OXT-Beyond-mac-universal)
           fi
           {
             echo "windows-run=$windows"
             echo "linux-run=$linux"
+            echo "linux-gtk3-run=$linux_gtk3"
             echo "macos-run=$macos"
           } >> "$GITHUB_OUTPUT"
           run_url="$GITHUB_SERVER_URL/$GH_REPO/actions/runs"
@@ -324,10 +330,11 @@ jobs:
           {
             row Windows "$windows"
             row Linux "$linux"
+            row 'Linux with GTK 3' "$linux_gtk3"
             row macOS "$macos"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # The three builds, as on a push to main, with this run's build number;
+  # The four builds, as on a push to main, with this run's build number;
   # release: true makes them build as for a release in a dry run as well.
   # Each needs only prepare, so they run side by side, and each is skipped
   # when publish takes main's build of the platform instead.
@@ -349,6 +356,18 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/build-linux.yml
+    with:
+      build-number: ${{ needs.prepare.outputs.build-number }}
+      release: true
+
+  # The second Linux download, whose engine uses GTK 3 in place of GTK 2
+  linux-gtk3:
+    name: Linux with GTK 3
+    needs: prepare
+    if: needs.prepare.outputs.linux-gtk3-run == ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/linux-gtk3.yml
     with:
       build-number: ${{ needs.prepare.outputs.build-number }}
       release: true
@@ -382,18 +401,19 @@ jobs:
       release: true
       linux-run: ${{ needs.prepare.outputs.linux-run }}
 
-  # Runs only when every job of the three builds passed (the called
+  # Runs only when every job of the four builds passed (the called
   # workflows' results cover all their jobs: the macOS tests after its
-  # package, both Linux packages), or was skipped because main's build of
+  # package, every Linux package), or was skipped because main's build of
   # the platform passed, and the web IDE zip was made. The only job that
   # may write.
   publish:
     name: ${{ needs.prepare.outputs.dry-run == 'true' && 'Assemble the release (dry run)' || 'Publish GitHub Release' }}
-    needs: [prepare, windows, linux, macos, web-ide]
+    needs: [prepare, windows, linux, linux-gtk3, macos, web-ide]
     if: >-
       !cancelled() && needs.prepare.result == 'success' && needs.web-ide.result == 'success' &&
       (needs.windows.result == 'success' || (needs.windows.result == 'skipped' && needs.prepare.outputs.windows-run != '')) &&
       (needs.linux.result == 'success' || (needs.linux.result == 'skipped' && needs.prepare.outputs.linux-run != '')) &&
+      (needs.linux-gtk3.result == 'success' || (needs.linux-gtk3.result == 'skipped' && needs.prepare.outputs.linux-gtk3-run != '')) &&
       (needs.macos.result == 'success' || (needs.macos.result == 'skipped' && needs.prepare.outputs.macos-run != ''))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -449,6 +469,23 @@ jobs:
           path: ${{ runner.temp }}/artifacts/OXT-Beyond-linux-arm64
           run-id: ${{ needs.prepare.outputs.linux-run || github.run_id }}
           github-token: ${{ needs.prepare.outputs.linux-run != '' && github.token || '' }}
+
+      # The second Linux download, whose engine uses GTK 3
+      - name: Download the Linux packages with GTK 3
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-linux-x86_64-gtk3
+          path: ${{ runner.temp }}/artifacts/OXT-Beyond-linux-x86_64-gtk3
+          run-id: ${{ needs.prepare.outputs.linux-gtk3-run || github.run_id }}
+          github-token: ${{ needs.prepare.outputs.linux-gtk3-run != '' && github.token || '' }}
+
+      - name: Download the Linux arm64 packages with GTK 3
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-linux-arm64-gtk3
+          path: ${{ runner.temp }}/artifacts/OXT-Beyond-linux-arm64-gtk3
+          run-id: ${{ needs.prepare.outputs.linux-gtk3-run || github.run_id }}
+          github-token: ${{ needs.prepare.outputs.linux-gtk3-run != '' && github.token || '' }}
 
       # Always this run's (the job web-ide)
       - name: Download the web IDE zip

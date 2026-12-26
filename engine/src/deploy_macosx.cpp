@@ -1955,8 +1955,12 @@ static bool MCDeployToMacOSXFat(const MCDeployParameters& p_params, bool p_embed
                 uint32_t t_last_output_offset;
                 if (t_success)
                 {
-                    // Round the end of the last engine up to the nearest page boundary.
-                    t_output_offset = (t_output_offset + ((1 << t_fat_arch . align))) & ~((1 << t_fat_arch . align) - 1);
+                    // Round the end of the last engine up to the nearest page boundary. An end
+                    // that is on one already stays: with a whole empty page before the next
+                    // engine, macOS refuses to sign the standalone ("main executable failed
+                    // strict validation").
+                    uint32_t t_alignment = 1U << t_fat_arch . align;
+                    t_output_offset = (t_output_offset + t_alignment - 1) & ~(t_alignment - 1);
                     
                     // Record the end of the last engine.
                     t_last_output_offset = t_output_offset;

@@ -1151,17 +1151,26 @@ GdkWindow *MCLinuxCopySelectionRequestor(GdkDisplay *p_display, GdkEvent *p_even
 
 void MCLinuxAnswerSelectionRequest(GdkDisplay *p_display, GdkEvent *p_event, GdkAtom p_property)
 {
-    // The answer has to go out on the connection that the data went out on
-    // (p_display's, where gdk_property_change put it on the requestor's
-    // window). gdk_selection_send_notify uses GDK's default display, which is
-    // another connection here: the answer could overtake the data, and the
-    // requestor then found nothing to read.
+    // The answer has to go out on the connection that the data went out on:
+    // that of the window from MCLinuxCopySelectionRequestor, where
+    // gdk_property_change put it. The engine has two connections, and on the
+    // other one the answer could overtake the data, and the requestor then
+    // found nothing to read. With GTK 2 that window is p_display's, and
+    // gdk_selection_send_notify would use GDK's default display. GDK 3 makes
+    // the window for the connection that the request came on, which for the
+    // clipboard is that of GDK's default display.
+#ifdef _LINUX_GTK3
+    p_display = gdk_window_get_display(p_event->selection.requestor);
+#endif
     gdk_selection_send_notify_for_display(p_display,
                                           p_event->selection.requestor,
                                           p_event->selection.selection,
                                           p_event->selection.target,
                                           p_property,
                                           p_event->selection.time);
+    
+    // (our callers flush only the engine's own connection)
+    gdk_display_flush(p_display);
 }
 
 void MCScreenDC::HandleSelectionRequest(GdkEvent *p_event)
@@ -1285,8 +1294,7 @@ GdkAtom MCdndselectionatom;
 
 void MCScreenDC::EnqueueGdkEvents(bool p_block)
 {
-    // (not when it is to wait for events, which can last)
-    MCLinuxTermHold t_hold(!p_block);
+    MCLinuxTermHold t_hold;
 
     while (true)
     {
@@ -1314,8 +1322,22 @@ bool MCScreenDC::GetFilteredEvent(bool (*p_filterfn)(GdkEvent*, void*), GdkEvent
     // Gather all events into the pending events queue. Because we are looking
     // for a particular event, we can allow blocking until it arrives if the
     // caller desires it.
-    EnqueueGdkEvents(p_may_block);
+    //
+    // OXT-Beyond: only when it is not there yet. It may have come together with
+    // the one that the caller got last, and waiting for more then lasted until
+    // something else happened.
+    EnqueueGdkEvents(false);
+    if (TakeFilteredEvent(p_filterfn, r_event, p_context))
+        return true;
+    if (!p_may_block)
+        return false;
     
+    EnqueueGdkEvents(true);
+    return TakeFilteredEvent(p_filterfn, r_event, p_context);
+}
+
+bool MCScreenDC::TakeFilteredEvent(bool (*p_filterfn)(GdkEvent*, void*), GdkEvent* &r_event, void *p_context)
+{
     MCEventnode *t_eventnode = pendingevents;
     while (t_eventnode != NULL)
     {

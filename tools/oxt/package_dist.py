@@ -26,7 +26,8 @@ staged, the build output's binaries and symbols archives, and SHA256SUMS.
 
 --summary is package.py's --summary-json, which gives the platform, the
 stage folder and the build output (a --bin folder or a --bin-tar tarball);
-the options override it. DIR of --stage is the OXT-Beyond-<version> folder.
+the options override it. DIR of --stage is the OXT-Beyond-<version> folder,
+or OXT-Beyond-<version>-gtk3 (the GTK 3 build's, see below).
 Written to --out, where <root> is OXT-Beyond-<version>:
 
   win-x86_64
@@ -44,6 +45,9 @@ Written to --out, where <root> is OXT-Beyond-<version>:
     <root>-linux-<arch>-symbols.tar.xz   the *.dbg files under linux-<arch>-bin/
                                          (not the build tools'), and the
                                          licence files at the top
+  linux-<arch>, a layout whose engine is the GTK 3 build's: the same, with
+  "-gtk3" after the platform, <root>-linux-<arch>-gtk3.tar.xz and so on; the
+  staged folder is <root>-gtk3/ there, and the build linux-<arch>-gtk3-bin/
   mac-<arch>
     <root>-mac-<arch>.dmg                with --dmg (macOS only): a disk
                                          image (hdiutil, ULMO, HFS+, volume
@@ -172,7 +176,6 @@ import hashlib
 import json
 import os
 import plistlib
-import re
 import shutil
 import stat
 import subprocess
@@ -251,19 +254,27 @@ def build_tool(rel):
     return any(layout._glob_match(pat, n) for pat, _ in package.BUILD_PROGRAMS for n in names)
 
 
-def bin_top(p):
+def platform_name(p, gtk=2):
+    """The platform in the names of files and folders: the GTK 3 build of a
+    Linux platform has a name of its own."""
+    return p.name + (package.GTK3_SUFFIX if gtk == 3 else '')
+
+
+def bin_top(p, gtk=2):
     """Folder name of the build output inside the archives: what a build
     of this repository makes (package-windows.ps1 always uses
     win-x86_64-bin), so an archive extracts to a build's layout."""
-    return {'windows': '%s-bin' % p.name, 'linux': '%s-bin' % p.name}.get(p.family, 'Release')
+    return 'Release' if p.family == 'mac' else platform_name(p, gtk) + '-bin'
 
 
-def archive_names(p, root, flavor='full'):
+def archive_names(p, root, flavor='full', gtk=2):
     """{kind: file name} in SHA256SUMS order (package-windows.ps1's). A
     Core layout's (--flavor core, tools/oxt/components.py core) have
     "-core" after the platform: <root>-win-x86_64-core-portable.zip,
-    <root>-linux-<arch>-core.tar.xz, <root>-mac-<arch>-core.dmg and .zip."""
-    base = '%s-%s' % (root, p.name) + ('-core' if flavor == 'core' else '')
+    <root>-linux-<arch>-core.tar.xz, <root>-mac-<arch>-core.dmg and .zip.
+    Those of the Linux build with GTK 3 have "-gtk3" there, before any
+    "-core"."""
+    base = '%s-%s' % (root, platform_name(p, gtk)) + ('-core' if flavor == 'core' else '')
     binaries, package_, symbols = {
         'windows': ('-binaries.zip', '-portable.zip', '-symbols.zip'),
         'linux': ('-binaries.tar.xz', '.tar.xz', '-symbols.tar.xz'),
@@ -851,9 +862,9 @@ def licence_entries(p, stage):
 class _Router(object):
     """Sends build output entries to the binaries or the symbols archive."""
 
-    def __init__(self, p, bin_out, sym_out, levels):
+    def __init__(self, p, bin_out, sym_out, levels, gtk=2):
         self.p = p
-        self.top = bin_top(p)
+        self.top = bin_top(p, gtk)
         self.counts = collections.Counter()
         self.names = []                        # every entry's name, for the GENTLE guard
         self.symbol_paths = set()      # relative paths sent to the symbols archive
@@ -962,13 +973,13 @@ def add_symbols_tar(r, path):
     return len(seen), skipped
 
 
-def write_binaries(p, bin_dir, bin_tar, bin_out, sym_out, licences, levels, log, symbols_tar=None):
+def write_binaries(p, bin_dir, bin_tar, bin_out, sym_out, licences, levels, log, symbols_tar=None, gtk=2):
     """The binaries and symbols archives of the build output (a folder or a
     CI tarball), and the symbols of symbols_tar (a CI symbols tarball, see
     add_symbols_tar). Returns (binaries entries, symbols entries). A Linux or
     macOS build output goes in without the build's own tools and their
     debug symbols (build_tool: GENTLE among them), which are logged."""
-    r = _Router(p, bin_out, sym_out, levels)
+    r = _Router(p, bin_out, sym_out, levels, gtk)
     unix = p.family != 'windows'
     left_out = collections.Counter()          # top-level name -> entries left out
 
@@ -1096,12 +1107,18 @@ def main(argv=None):
             raise DistError('no staged folder (--stage or --summary): %s' % stage)
         stage = os.path.abspath(stage)
         root = os.path.basename(stage)
-        m = re.match(r'^%s-([0-9A-Za-z][0-9A-Za-z.+_-]*)$' % re.escape(package.PRODUCT), root)
-        if not m:
+        named = package.read_package_root(root)
+        if not named:
             raise DistError('%s is not an %s-<version> folder' % (stage, package.PRODUCT))
-        version = m.group(1)
-        if not os.path.lexists(os.path.join(stage, *p.engine_executable.split('/'))):
+        version, gtk = named
+        engine = os.path.join(stage, *p.engine_executable.split('/'))
+        if not os.path.lexists(engine):
             raise DistError('%s has no %s: not a %s layout' % (stage, p.engine_executable, p.name))
+        # The names say which GTK the engine loads, so they must say it right
+        loads = package.linux_engine_gtk(engine) if p.family == 'linux' else 2
+        if loads != gtk:
+            raise DistError('%s has the engine of the build with GTK %d: that one\'s folder is %s'
+                            % (stage, loads, package.package_root(version, loads)))
         bin_dir = args.bin_dir or (None if args.bin_tar else summary.get('bin_dir'))
         bin_tar = args.bin_tar or (None if args.bin_dir else summary.get('bin_tar'))
         if not args.no_binaries and not (bin_dir or bin_tar):
@@ -1145,10 +1162,10 @@ def main(argv=None):
                                 'such as /tmp' % (stage, why, p.name))
         out = os.path.abspath(args.out)
         os.makedirs(out, exist_ok=True)
-        names = archive_names(p, root, args.flavor)
+        names = archive_names(p, package.package_root(version), args.flavor, gtk)
         written = collections.OrderedDict()
 
-        log('Platform : %s' % p.name)
+        log('Platform : %s' % platform_name(p, gtk))
         log('Stage    : %s' % stage)
         log('Build    : %s' % (bin_dir or bin_tar or '(no binaries)'))
         if args.symbols_tar:
@@ -1173,7 +1190,7 @@ def main(argv=None):
             entries['binaries'], entries['symbols'] = write_binaries(
                 p, bin_dir and os.path.abspath(bin_dir), bin_tar, os.path.join(out, names['binaries']),
                 os.path.join(out, names['symbols']), licence_entries(p, stage), levels, log,
-                args.symbols_tar and os.path.abspath(args.symbols_tar))
+                args.symbols_tar and os.path.abspath(args.symbols_tar), gtk)
         if args.dmg:
             log('Writing %s ...' % names['dmg'])
             entries['dmg'] = write_dmg(p, stage, os.path.join(out, names['dmg']), version, log,
@@ -1186,7 +1203,7 @@ def main(argv=None):
                 written[key] = os.path.join(out, names[key])
 
         if args.xtalk_sources:
-            path = os.path.join(out, '%s-xtalk-sources.zip' % root)
+            path = os.path.join(out, '%s-xtalk-sources.zip' % package.package_root(version))
             log('Writing %s ...' % os.path.basename(path))
             manifest = xtalk_extensions.DEFAULT_MANIFEST
             with open(manifest, 'rb') as f:
@@ -1221,7 +1238,8 @@ def main(argv=None):
 
         if args.summary_json:
             with open(args.summary_json, 'w', encoding='utf-8', newline='\n') as f:
-                json.dump(collections.OrderedDict([('platform', p.name), ('version', version),
+                json.dump(collections.OrderedDict([('platform', p.name), ('gtk', gtk if p.family == 'linux' else None),
+                                                   ('version', version),
                                                    ('package_root', root), ('dist_dir', out),
                                                    ('archives', rows)]), f, indent=2)
                 f.write('\n')
@@ -1232,7 +1250,8 @@ def main(argv=None):
                 if 'dmg' in written:
                     f.write('dmg=%s\n' % written['dmg'])
         if os.environ.get('GITHUB_STEP_SUMMARY'):
-            md = ['### Packages (%s%s)' % (p.name, ', Core' if args.flavor == 'core' else ''), '', '| File | Size | Entries | SHA-256 |', '| --- | --- | --- | --- |']
+            md = ['### Packages (%s%s)' % (platform_name(p, gtk), ', Core' if args.flavor == 'core' else ''), '',
+                  '| File | Size | Entries | SHA-256 |', '| --- | --- | --- | --- |']
             md += ['| %s | %.1f MB | %d | `%s` |' % (r['name'], r['bytes'] / 1048576.0, r['entries'], r['sha256'])
                    for r in rows]
             with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8', newline='\n') as f:

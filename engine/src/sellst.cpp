@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #include "prefix.h"
 
 #include "globdefs.h"
@@ -73,7 +77,8 @@ MCSellist::MCSellist() :
   startx(0), starty(0),
   lastx(0), lasty(0),
   locked(false),
-  dropclone(false)
+  dropclone(false),
+  m_closing(0)
 {
 }
 
@@ -233,6 +238,45 @@ void MCSellist::remove(MCObject *objptr, bool p_sendmessage)
 	}
 }
 
+void MCSellist::removeclosed(MCObject *objptr)
+{
+	if (m_closing == 0 || objptr->isdeleted())
+		remove(objptr);
+	else
+		m_closed.push_back(objptr->GetHandle());
+}
+
+void MCSellist::beginclosing(void)
+{
+	m_closing++;
+}
+
+void MCSellist::endclosing(void)
+{
+	if (--m_closing > 0 || m_closed.empty())
+		return;
+	
+	// (A handler of the message may close another card)
+	std::vector<MCObjectHandle> t_closed;
+	t_closed.swap(m_closed);
+	for (size_t i = 0; i < t_closed.size(); i++)
+		if (t_closed[i].IsValid())
+			remove(t_closed[i].Get());
+}
+
+MCSellistClosing::MCSellistClosing(void)
+	: m_list(MCselected)
+{
+	if (m_list != nil)
+		m_list->beginclosing();
+}
+
+MCSellistClosing::~MCSellistClosing(void)
+{
+	if (m_list != nil)
+		m_list->endclosing();
+}
+
 void MCSellist::sort()
 {
     // Remove all dead objects from the list before sorting
@@ -316,6 +360,9 @@ MCControl *MCSellist::clone(MCObject *target)
 		{
 			MCControl *t_control = t_selobj_handles[i].GetAs<MCControl>();
 			MCControl *t_clone = t_control->clone(True, OP_NONE, false);
+			// (A handler of the message about it may have deleted it, and the other)
+			if (t_clone->isdeleted() || !t_selobj_handles[i])
+				continue;
 			t_clone->select();
 			if (t_control == target)
 				t_newtarget = t_clone->GetHandle();
@@ -401,7 +448,8 @@ Exec_stat MCSellist::group(uint2 line, uint2 pos, MCGroup*& r_group_ptr)
 			gptr = (MCGroup *)MCsavegroupptr->remove(MCsavegroupptr);
 		gptr->makegroup(controls, parent);
 
-		objects = new (nothrow) MCSelnode(MCObjectHandle(gptr));
+		if (!gptr->isdeleted())
+			objects = new (nothrow) MCSelnode(MCObjectHandle(gptr));
 		gptr->message(MCM_selected_object_changed);
 		
 		r_group_ptr = gptr;
@@ -495,14 +543,15 @@ bool MCSellist::clipboard(bool p_is_cut)
 		{
 			if (p_is_cut)
 			{
-				MCStack *sptr = objects->m_ref->getstack();
+				MCStackHandle t_stack = objects->m_ref->getstack();
 				while (objects != NULL)
 				{
 					MCSelnode *tptr = objects->remove(objects);
 					
 					// MW-2008-06-12: [[ Bug 6466 ]] Make sure we don't still delete an
 					//   object if the stack is protected.
-					if (tptr -> m_ref -> getstack() -> iskeyed())
+					// (A handler of the message of another may have deleted it)
+					if (tptr -> m_ref && tptr -> m_ref -> getstack() -> iskeyed())
 					{
                         // Because we need to manipulate the object after it has
                         // been 'deleted', take a strong reference to the object
@@ -519,7 +568,8 @@ bool MCSellist::clipboard(bool p_is_cut)
 
 					delete tptr;
 				}
-				sptr->message(MCM_selected_object_changed);
+				if (t_stack)
+					t_stack->message(MCM_selected_object_changed);
 			}
 		}
 		else
@@ -575,11 +625,12 @@ Boolean MCSellist::del()
 
     MCundos->freestate();
     
-    MCStack *sptr = objects->m_ref->getstack();
+    MCStackHandle t_stack = objects->m_ref->getstack();
     while (objects != NULL)
     {
         MCSelnode *tptr = objects->remove(objects);
-        if (tptr->m_ref->gettype() >= CT_GROUP)
+        // (A handler of the message of another may have deleted it)
+        if (tptr->m_ref && tptr->m_ref->gettype() >= CT_GROUP)
         {
             MCControl *cptr = tptr->m_ref.GetAs<MCControl>();
             uint2 num = 0;
@@ -609,7 +660,8 @@ Boolean MCSellist::del()
         }
         delete tptr;
     }
-    sptr->message(MCM_selected_object_changed);
+    if (t_stack)
+        t_stack->message(MCM_selected_object_changed);
     return True;
 }
 

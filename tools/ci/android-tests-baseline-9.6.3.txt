@@ -169,11 +169,38 @@ lcs: core/engine/hypertalk-compatible: TestHyperTalkCompatibleSubstack
 lcs: core/engine/hypertalk-compatible: TestHyperTalkCompatibleTextProperties
 lcs: core/engine/hypertalk-compatible: TestHyperTalkCompatibleTextStyleNames
 lcs: core/engine/hypertalk-compatible: TestHyperTalkCompatibleUserLevel
+lcs: core/engine/message-path: TestRemoveAllScripts  # 9.6.3 stops at "remove all scripts from front" or "back" when there are none; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/engine/properties-prop: TestEffectivePropertiesOfTemplateEPS  # 9.6.3 quits on these properties (issue 518)
 lcs: core/engine/properties-prop: TestPropertiesOfCreatedEPS  # 9.6.3 quits on these properties (issue 518)
 lcs: core/engine/properties-prop: TestPropertiesOfTemplateEPS  # 9.6.3 quits on these properties (issue 518)
 lcs: core/engine/properties-prop: TestPropertiesOfTemplateVideoClip  # 9.6.3 quits on these properties (issue 518)
 lcs: core/engine/properties-prop: TestSetPropertiesOfTemplateEPSRoundTrip  # 9.6.3 quits on these properties (issue 518)
+lcs: core/execution/deletion-in-messages: TestACardDeletesItselfWhenItCloses  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/deletion-in-messages: TestDeleteAGroupOfSeveralCards  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/deletion-in-messages: TestDeleteAGroupThatItsHandlerUngroups  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/deletion-in-messages: TestDeleteANewStack  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/deletion-in-messages: TestDeleteAnUngroupedGroup  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/deletion-in-messages: TestDeleteCardsWhenTheStackCloses  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/deletion-in-messages: TestDeleteMoreInADeleteMessage  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/deletion-in-messages: TestDeleteMoreWhenTheFocusChanges  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/deletion-in-messages: TestDeleteStacksWhenOneTakesTheWindowOfTheOther  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/deletion-in-messages: TestDeleteTheNextCardWhenOneCloses  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/deletion-in-messages: TestDeleteTheSameAgain  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/deletion-in-messages: TestDeleteTheStackWhenItCloses  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/deletion-in-messages: TestDeleteTheStackWhenItGoesToACard  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/deletion-in-messages: TestDeleteTheStackWhenItOpens  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/deletion-in-messages: TestDeleteWhatHasTheFocus  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/deletion-in-messages: TestDeleteWhatIsNew  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/deletion-in-messages: TestDeleteWhenTheSelectionChanges  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/deletion-in-messages: TestEachCardDeletesItselfWhenItOpens  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/deletion-in-messages: TestEditAGroup  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/deletion-in-messages: TestGroupWhenTheStackOfTheLastGroupIsGone  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/deletion-in-messages: TestUndoWhenWhatItWasOnIsGone  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/deletion-in-messages: TestUngroup  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/errors: TestAnErrorAfterAScriptThatDoesNotCompile  # 9.6.3 tells what is wrong with a script that does not compile with the error of another object too; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/errors: TestAnErrorInAMessageOfTheEngine  # 9.6.3 tells an error in a message of the engine once more with the next one; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/errors: TestAnErrorInErrorDialog  # 9.6.3 tells an error in errorDialog once more with the next one; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/errors: TestThrow  # in 9.6.3 an error that is caught and thrown again tells nothing of where it was; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/autotab: TestAutoTabReturnGoesRound
 lcs: core/field/bidi-isolates: TestPDIAfterAClosedIsolate
 lcs: core/field/bidi-isolates: TestTheForumString
@@ -188,6 +215,11 @@ lcs: core/field/bidi-order: TestTextAfterAClosedEmbedding
 lcs: core/field/bidi-order: TestTextAfterAClosedIsolate
 lcs: core/field/bidi-order: TestZWNJInAWord
 lcs: core/field/effective-textFont-of-chunk: TestEffectiveTextFontOfChunkOwnFont  # 9.6.3 answers the field's font for every chunk (LiveCode bug 22103); fixed in OXT-Beyond's engine (#740)
+lcs: core/field/flaggedRanges-of-chunks: TestFlaggedRangesOfCharacters  # 9.6.3 counts the flaggedRanges of a part of a field from the wrong character; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/field/flaggedRanges-of-chunks: TestFlaggedRangesOfLines  # 9.6.3 counts the flaggedRanges of a part of a field from the wrong character; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/field/flaggedRanges-of-chunks: TestFlaggedRangesOfNothing  # 9.6.3's engine hangs: the flaggedRanges of a line without text; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/field/flaggedRanges-of-chunks: TestFlaggedRangesOfStyledCharacters  # 9.6.3 counts the flaggedRanges of a part of a field from the wrong character; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/field/flaggedRanges-of-chunks: TestFlaggedRangesOfWideCharacters  # 9.6.3 counts the flaggedRanges of a part of a field from the wrong character; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/formattedBaseline: TestBaselineIsInsideItsLine  # the formattedBaseline of a field line, new in #665; 9.6.3 reads it as a custom property
 lcs: core/field/formattedBaseline: TestBaselineKeepsACustomPropertyOfItsName  # the formattedBaseline of a field line, new in #665; 9.6.3 reads it as a custom property
 lcs: core/field/formattedBaseline: TestBaselineMovesWithMarginScrollAndSize  # the formattedBaseline of a field line, new in #665; 9.6.3 reads it as a custom property
@@ -228,6 +260,9 @@ lcs: core/field/return-before-image: TestReturnBetweenImages
 lcs: core/field/return-before-image: TestTypeReturnBeforeImage
 lcs: core/field/return-before-image: TestUndoDeletionBringsImageBack
 lcs: core/field/return-before-image: TestUndoJoinKeepsImage
+lcs: core/field/rtfText: TestRtfDataOfAnyLength  # 9.6.3's engine hangs on an RTF text with \bin0; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/field/styledText-blocks: TestStyledTextParagraphsWithoutText  # 9.6.3's engine stops the app: a styledText with a paragraph or a run that has no text; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/field/styledText-blocks: TestStyledTextRunsWithoutText  # 9.6.3's engine stops the app: a styledText with a paragraph or a run that has no text; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/styledText: TestStyleValuesThatAreNone  # 9.6.3 takes what was in memory for a colour, an alignment or a list style of a styled text that is none; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/undo-records: TestUndoInAFieldWithoutTheFocus
 lcs: core/field/undo-records: TestUndoTwiceInAFieldWithoutTheFocus
@@ -283,6 +318,10 @@ lcs: core/files/trash: TestTrashMissingFile  # 9.6.3 cannot compile the script: 
 lcs: core/files/trash: TestTrashNeedsDiskAccess  # 9.6.3 cannot compile the script: move file to trash and show in finder, new in 0.2.8-dp.3 (#627)
 lcs: core/files/trash: TestTrashSameNameTwice  # 9.6.3 cannot compile the script: move file to trash and show in finder, new in 0.2.8-dp.3 (#627)
 lcs: core/files/trash: TestTrashTakesTheDefaultFolder  # 9.6.3 cannot compile the script: move file to trash and show in finder, new in 0.2.8-dp.3 (#627)
+lcs: core/filters/binary-encodings: TestBinaryDecodeEncodings  # 9.6.3's engine stops the app: an encoding that the platform does not have; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/filters/binary-encodings: TestBinaryDecodeMoreThanThereIs  # 9.6.3 decodes more bytes than there are; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/filters/binary-encodings: TestBinaryDecodePassesOverBytes  # 9.6.3 decodes more bytes than there are; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/filters/binary-encodings: TestBinaryEncodeEncodings  # 9.6.3's engine stops the app: an encoding that the platform does not have; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/filters/filters: TestFiltersConversionWithoutEncoding  # 9.6.3's engine stops the app: a "u" with no encoding in the format of binaryEncode; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/filters/filters: TestFiltersMessageDigestUnknownType
 ? lcs: core/filters/filters: TestFiltersUrldecodeTrailingPercent # 9.6.3's engine reads one byte past the text for a trailing %, so the result changes from run to run (fixed in OXT-Beyond's, #694)
@@ -328,6 +367,8 @@ lcs: core/graphics/drawing: TestDrawingPolygonCounts
 lcs: core/graphics/effects-gradients: TestEffectArrayWithAWrongValue  # 9.6.3 gives an effect what was in memory when a key of it is set to a value of the wrong kind; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/effects-gradients: TestEffectKeyToAWrongValue  # 9.6.3 gives an effect what was in memory when a key of it is set to a value of the wrong kind; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/effects-gradients: TestGradientKeyToAWrongValue  # 9.6.3 gives a gradient what was in memory when its mirror, wrap or repeat is set to a value of the wrong kind; fixed in OXT-Beyond's engine (December 2026)
+? lcs: core/graphics/new-gradients: TestNewGradientColors  # 9.6.3's second colour of a new gradient is what was in memory; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/graphics/new-gradients: TestNewGradientWithABadPoint  # 9.6.3's engine stops the app: a point of a new gradient that is none; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/owner-patterns: TestColoursFromFurtherUp  # 9.6.3's engine stops the app: the lookAndFeel set to "Appearance Manager" where there is no native theme (fixed in OXT-Beyond's)
 lcs: core/graphics/owner-patterns: TestComboBoxUnderAPattern  # 9.6.3's engine stops the app: the lookAndFeel set to "Appearance Manager" where there is no native theme (fixed in OXT-Beyond's)
 lcs: core/graphics/owner-patterns: TestFieldUnderAPattern  # 9.6.3's engine stops the app: the lookAndFeel set to "Appearance Manager" where there is no native theme (fixed in OXT-Beyond's)
@@ -344,6 +385,7 @@ lcs: core/interface/animated-gif: TestRestoreToPreviousOnATallCanvas
 lcs: core/interface/animated-gif: TestSetFrameDurations
 lcs: core/interface/animated-gif: TestTheCanvasStartsClear
 lcs: core/interface/animated-gif: TestTransparentPixelsKeepWhatIsUnder
+lcs: core/interface/clone-stack: TestCloneStackLinkColors  # 9.6.3's engine stops the app: a clone of a stack with a linkHiliteColor and no linkVisitedColor; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/export-snapshot-jpg: TestExportSnapshotAsJpg  # 9.6.3 cannot compile the script: "as JPG" after export, new after 0.2.8-dp.4 (#698)
 lcs: core/interface/export-snapshot-jpg: TestExportSnapshotSyntax  # 9.6.3 cannot compile the script: "as JPG" after export, new after 0.2.8-dp.4 (#698)
 lcs: core/interface/font-faces: TestCondensedFacesDrawCondensed  # 9.6.3 cannot compile the script: fontStyles with a third parameter, new in #665
@@ -456,6 +498,9 @@ lcs: core/network/network: TestPeerAddressIsEmptyOnMobile # 9.6.3's engine stops
 lcs: core/network/socket: TestOpenABadName  # 9.6.3's engine stops the app: open socket to a name with no host (fixed in OXT-Beyond's, #583)
 lcs: core/network/socket: TestOpenAnUnknownHostBlocking  # 9.6.3 has no result when the host of an open socket without a message is not found, as if it were open; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/network/socket: TestReadThatWaitsForTheEnd  # 9.6.3 never answers a read that waits when the other end closes; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/network/socket: TestReadWhileAReadWaits  # 9.6.3 does not answer a read with a message while a script waits for another read or a write; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/network/socket: TestReadWhileAReadWaitsForTheEnd  # 9.6.3 does not answer a read with a message while a script waits for another read or a write; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/network/socket: TestReadWhileAWriteWaits  # 9.6.3 does not answer a read with a message while a script waits for another read or a write; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/network/socket: TestWriteOftenWithoutAWait  # 9.6.3 stands still for good after some 65,000 writes to a socket without a wait; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/network/url-own-server: TestGetUrlFromOwnServer # 9.6.3's engine can lose its socket thread's wake-up, and a request to a server in the same app then stands still until the wait ends (fixed in OXT-Beyond's: Engine.breakWait)
 ? lcs: core/network/url-own-server: TestPostToOwnServer # 9.6.3's engine can lose its socket thread's wake-up, and a request to a server in the same app then stands still until the wait ends (fixed in OXT-Beyond's: Engine.breakWait)
@@ -480,6 +525,9 @@ lcs: core/strings/codepointchunk: TestCodepointChunkAfterSurrogatePair  # 9.6.3'
 lcs: core/strings/codepointchunk: TestCodepointChunkChange  # 9.6.3's codepoint chunks are wrong after an emoji, fixed in #694
 lcs: core/strings/codepointchunk: TestCodepointChunkMatchesRepeatForEach  # 9.6.3's codepoint chunks are wrong after an emoji, fixed in #694
 lcs: core/strings/filter: TestBug15443
+? lcs: core/strings/format: TestFormatEndsInBackslash  # 9.6.3's format reads past a "\" at the end; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/strings/format: TestFormatManyFlags  # 9.6.3's engine stops the app: format with \x and one digit, or with many flags; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/strings/format: TestFormatOneHexDigit  # 9.6.3's engine stops the app: format with \x and one digit, or with many flags; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/format: TestFormatWideIntegers # 9.6.3's engine cuts %d and its kin to 32 bits; OXT-Beyond's keeps the whole number (#583)
 lcs: core/strings/matches: TestMatchesCustomProperty
 lcs: core/strings/matches: TestMatchesErrorsAsBefore

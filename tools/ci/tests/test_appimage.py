@@ -305,6 +305,17 @@ class TestPackage(unittest.TestCase):
             digest = hashlib.sha256(f.read()).hexdigest()
         self.assertEqual(sums, '%s  %s\n' % (digest, os.path.basename(path)))
 
+    def test_the_package_with_gtk_3_has_a_name_of_its_own(self):
+        root = ROOT + '-gtk3'
+        path, runtime, _ = build(self.tmp, make_package(self.tmp, root=root))
+        self.assertEqual(os.path.basename(path), '%s-linux-x86_64-gtk3.AppImage' % ROOT)
+        self.assertEqual(pa.appimage_name(VERSION, 'linux-arm64', 3), '%s-linux-arm64-gtk3.AppImage' % ROOT)
+        image = unsquash(path, runtime, os.path.join(self.tmp, 'image'))
+        self.assertEqual(sorted(os.listdir(image)), sorted(appimage_check.TOP + (root,)))
+        # The version that the desktop shows is the same in both
+        with open(os.path.join(image, 'oxt-beyond-experimental.desktop'), encoding='utf-8') as f:
+            self.assertIn('X-AppImage-Version=%s\n' % VERSION, f.read())
+
     def test_the_same_package_gives_the_same_appimage(self):
         package = make_package(self.tmp)
         runtime = make_runtime(self.tmp)

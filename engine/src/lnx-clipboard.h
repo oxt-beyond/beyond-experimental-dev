@@ -14,6 +14,10 @@
  You should have received a copy of the GNU General Public License
  along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 
 #ifndef LINUX_CLIPBOARD_H
 #define LINUX_CLIPBOARD_H
@@ -44,11 +48,16 @@ private:
     
     // Cache of the type string and data for this representation
     MCAutoStringRef m_type;
-    MCAutoDataRef m_bytes;
+    mutable MCAutoDataRef m_bytes;
+    
+    // Where the data comes from when another program offers it: it is asked for
+    // when it is first wanted, and m_source is NULL from then on
+    mutable MCLinuxRawClipboard* m_source;
+    GdkAtom m_atom;
     
     // Controlled by the parent MCLinuxRawClipboardItem
     friend class MCLinuxRawClipboardItem;
-    MCLinuxRawClipboardItemRep(MCLinuxRawClipboard* p_clipboard, GdkAtom p_selection, GdkAtom p_atom);
+    MCLinuxRawClipboardItemRep(MCLinuxRawClipboard* p_clipboard, GdkAtom p_atom);
     MCLinuxRawClipboardItemRep(MCStringRef p_type, MCDataRef p_bytes);
     ~MCLinuxRawClipboardItemRep();
 };
@@ -83,7 +92,7 @@ private:
     MCLinuxRawClipboardItem(MCLinuxRawClipboard* p_parent, GdkAtom p_selection, GdkDragContext *p_context);
     ~MCLinuxRawClipboardItem();
     
-    // Ensures that the representations have been loaded if the data is from an
+    // Ensures that the representations have been listed if the data is from an
     // external source. Does nothing if the data is local.
     void FetchExternalRepresentations(GdkDragContext* p_context) const;
     
@@ -110,6 +119,7 @@ public:
     virtual bool PushUpdates();
     virtual bool PullUpdates();
     virtual bool FlushData();
+    virtual void KeepContents();
     virtual uindex_t GetMaximumItemCount() const;
     virtual MCStringRef GetKnownTypeString(MCRawClipboardKnownType p_type) const;
     virtual MCDataRef EncodeFileListForTransfer(MCStringRef p_file_list) const;
@@ -135,6 +145,13 @@ public:
     // for this clipboard (this is the representation that lists the other
     // supported representations)
     MCDataRef CopyTargets() const;
+    
+    // Asks the program that owns this selection for its data in one of the
+    // forms that it offers. Returns NULL if it gives none.
+    MCDataRef FetchExternalData(MCStringRef p_type, GdkAtom p_target);
+    
+    // Returns the window that asks other programs for their data
+    GdkWindow* GetRequestWindow() const;
     
     // Returns the window being used for clipboard operations
     GdkWindow* GetClipboardWindow() const;
@@ -190,6 +207,7 @@ private:
     bool m_dirty;               // Data has been modified
     bool m_external_data;       // Data is from outside LiveCode
     bool m_owned;               // Clipboard is owned by LiveCode
+    bool m_slow_owner;          // Its owner did not answer in time
     
     // Destructor
     ~MCLinuxRawClipboard();
@@ -198,8 +216,11 @@ private:
     // Table for mapping the known-type constants
     static const char* const s_formats[];
     
-    // Invisible window used for clipboard accesses
+    // Invisible windows used for clipboard accesses: the one that owns what this
+    // program puts there, and the one that asks other programs for what they put
     static GdkWindow* s_clipboard_window;
+    static GdkWindow* s_request_window;
+    static GdkWindow* CreateHelperWindow();
 };
 
 

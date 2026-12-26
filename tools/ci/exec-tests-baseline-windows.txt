@@ -1,0 +1,7 @@
+# Legacy engine tests (tools/ci/run_engine_tests.py --suite exec) known to
+# fail on Windows with -ui that are not in exec-tests-baseline.txt (the
+# failures on every platform), which says what these tests are.
+
+# The short names of the folders that the tests run in (8.3, "BEYOND~1"):
+# a disk need not have any, and GitHub's D: does not
+? exec: files/EvalShortFilePath: TestBlock1

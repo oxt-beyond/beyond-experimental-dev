@@ -91,6 +91,12 @@ void MCGradientFillInit(MCGradientFill *&r_gradient, MCRectangle p_rect)
 	r_gradient->ramp[0].color = MCGPixelPack(kMCGPixelFormatBGRA, 0, 0, 0, 255); // black
 	r_gradient->ramp[0].hw_color = MCGPixelPackNative(0, 0, 0, 255);
 	r_gradient->ramp[1].offset = STOP_INT_MAX;
+	// OXT-Beyond: from white to black. Since LiveCode 7 the first color has
+	//   been white, not black, and the second one was never set: it was
+	//   whatever was in memory there.
+	r_gradient->ramp[1].color = r_gradient->ramp[0].color;
+	r_gradient->ramp[1].hw_color = r_gradient->ramp[0].hw_color;
+	r_gradient->ramp[1].difference = 0;
 	r_gradient->ramp[0].color = MCGPixelPack(kMCGPixelFormatBGRA, 255, 255, 255, 255); // white
 	r_gradient->ramp[0].hw_color = MCGPixelPackNative(255, 255, 255, 255);
 	r_gradient->ramp[0].difference = STOP_DIFF_MULT / STOP_INT_MAX;
@@ -424,8 +430,10 @@ static bool MCGradientFillStoreProperty(MCExecContext& ctxt, MCGradientFill*& p_
                 MCGradientFillSetPointProperty(t_gradient, which, t_value, dirty);
             else
             {
-                p_gradient->old_origin.x = MININT2;
-                p_gradient->old_origin.y = MININT2;
+                // OXT-Beyond: t_gradient, as p_gradient is nil when the graphic
+                //   has no gradient yet, and the engine ended here then.
+                t_gradient->old_origin.x = MININT2;
+                t_gradient->old_origin.y = MININT2;
                 dirty = true;
             }
         }
@@ -502,7 +510,8 @@ bool MCGradientFillSetProperties(MCExecContext& ctxt, MCGradientFill*& x_gradien
         (MCValueIsEmpty(p_value . valueref_value) ||
          (MCValueGetTypeCode(p_value . valueref_value) != kMCValueTypeCodeArray)))
     {
-        delete t_gradient;
+        // OXT-Beyond: with its ramp, which was left in memory here and below.
+        MCGradientFillFree(t_gradient);
         t_gradient = nil;
         x_gradient = nil;
         r_dirty = true;
@@ -513,13 +522,15 @@ bool MCGradientFillSetProperties(MCExecContext& ctxt, MCGradientFill*& x_gradien
         MCExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value , kMCExecValueTypeArrayRef, &(&t_array));
         if (ctxt . HasError())
         {
-            delete t_gradient;
+            // OXT-Beyond: only the one made above. The graphic keeps its own.
+            if (x_gradient == nil)
+                MCGradientFillFree(t_gradient);
             return false;
         }
         
         if (MCArrayIsEmpty(*t_array))
         {
-            delete t_gradient;
+            MCGradientFillFree(t_gradient);
             t_gradient = nil;
             x_gradient = nil;
             r_dirty = true;
@@ -588,7 +599,9 @@ Boolean MCGradientFillRampParse(MCGradientFillStop* &r_stops, uint1 &r_stop_coun
 		b = MCU_max(0, MCU_min(255, MCU_strtol(sptr, l, ',', done2)));
 		done1 &= done2;
 
-		if (l == 0 || *(sptr-1) == '\n')
+		// OXT-Beyond: (a ramp that does not start with a number leaves sptr at its
+		//   first character, and there is none before that)
+		if (l == 0 || (sptr != *t_data && *(sptr-1) == '\n'))
 			a = 255;
 		else
 			a = MCU_max(0, MCU_min(255, MCU_strtol(sptr, l, ',', done2)));
@@ -785,7 +798,7 @@ void MCGradientFillUnserialize(MCGradientFill *p_gradient, uint1 *p_data, uint4 
 	p_gradient->secondary = MCGradientFillUnserializePoint(t_ptr);
 
 	if (p_gradient->ramp != NULL)
-		delete p_gradient->ramp;
+		delete[] p_gradient->ramp; // OXT-Beyond: (an array)
 	p_gradient->ramp = new (nothrow) MCGradientFillStop[p_gradient->ramp_length];
 
 	for (uint4 i = 0; i < p_gradient->ramp_length; i++)

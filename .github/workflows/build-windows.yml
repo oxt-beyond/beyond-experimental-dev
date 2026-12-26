@@ -1381,6 +1381,19 @@ jobs:
           }
           if ($code -ne 0) { throw "web_check.py failed with exit code $code" }
 
+      # The legacy engine tests of engine/exec-tests, written for LiveCode
+      # 5.5 on Windows in 2012, as the Linux build runs them (see there).
+      # Their baseline, tools/ci/exec-tests-baseline.txt with its Windows
+      # supplements, says why each entry fails. They act on the desktop:
+      # they start and end Notepad and cmd.exe, write keys of their own to
+      # the registry, and use the clipboard; so they are the last to run.
+      # Half a minute
+      - name: Legacy engine tests
+        if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
+        timeout-minutes: 15
+        run: python tools/ci/run_engine_tests.py --bin win-x86_64-bin --suite exec --jobs 4
+          --baseline tools/ci/exec-tests-baseline.txt --log "$env:RUNNER_TEMP\build-logs\exec-tests.log"
+
       - name: Collect logs
         id: collect_logs
         if: always()
@@ -1855,6 +1868,13 @@ jobs:
           python tools/oxt/make_runtimes_asset.py --check-bin "win-x86=OXT-Beyond-win-x86-bin.zip"
           if ($LASTEXITCODE -ne 0) { throw "make_runtimes_asset.py --check-bin failed with exit code $LASTEXITCODE" }
 
+      # The legacy engine tests of 2012, as the win-x86_64 job runs them
+      - name: Legacy engine tests
+        if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
+        timeout-minutes: 15
+        run: python tools/ci/run_engine_tests.py --bin win-x86-bin --arch x86 --suite exec --jobs 4
+          --baseline tools/ci/exec-tests-baseline.txt --log "$env:RUNNER_TEMP\build-logs\exec-tests.log"
+
       # Externals that were made before this build, loaded into it and used,
       # as the win-x86_64 job does (tools/ci/old_externals_check.py): here
       # the 32-bit ones of LiveCode 9.6.3, from 2021. Most externals that
@@ -1863,6 +1883,36 @@ jobs:
         if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
         timeout-minutes: 15
         run: python tools/ci/old_externals_check.py --bin win-x86-bin --out "$env:RUNNER_TEMP\build-logs\old-externals"
+
+      # What this build's programs export, as the win-x86_64 job compares
+      # it: here with the runtime for standalones that the newest release
+      # has from this build (about 170 MB)
+      - name: The newest release
+        id: release
+        if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
+        timeout-minutes: 15
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: SethMorrowSoftware/beyond-experimental
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'newest-release'
+          $found = python tools/ci/fetch_newest_release.py --repo $env:REPO --suffix=-runtime-windows-x86-32.zip --dir $dir
+          if ($LASTEXITCODE -ne 0) { throw "fetch_newest_release.py failed with exit code $LASTEXITCODE" }
+          if (-not $found) { throw "no release of $env:REPO with this runtime to compare with" }
+          $tag, $zip = $found -split ' ', 2
+          Write-Host "The release compared with: $tag of $env:REPO"
+          & (Join-Path $env:ProgramFiles '7-Zip\7z.exe') x -y "-o$dir" $zip | Select-Object -Last 8 | Write-Host
+          if ($LASTEXITCODE -ne 0) { throw "7z exited with code $LASTEXITCODE" }
+          "bin=$dir" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Exported names, the newest release and this build
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
+        timeout-minutes: 5
+        env:
+          RELEASE_BIN: ${{ steps.release.outputs.bin }}
+        run: python tools/ci/binary_compare.py --before "$env:RELEASE_BIN" --after win-x86-bin --runtime
+          --title "Exported names, the newest release and this build"
+          --removed tools/ci/removed-exports.txt --fail-on-missing
 
       - name: Collect logs
         if: always()

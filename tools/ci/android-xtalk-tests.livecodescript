@@ -1020,9 +1020,14 @@ end xtalkTestEnet
 
 -- dataChannelXT: two WebRTC peers in the app. Each one's description and
 -- candidates are handed to the other (the signalling an app does over its
--- own channel), a data channel opens, and a message crosses it
+-- own channel), a data channel opens, and a message crosses it. When it does
+-- not, the answer has what each peer said, when, and what the other one
+-- refused of it: the library's last error alone (2026-12-26, once, on
+-- Android's 16 KB emulator: a candidate that was refused) does not say what
+-- went wrong first
 function xtalkTestDataChannel
    local tA, tB, tChannelA, tChannelB, tDeadline, tStep, tEvent, tOther, tGot, tAnswer, tAOpen, tBOpen
+   local tWho, tTaken, tEvents
    if dcInit() is not 0 then return "dcInit:" && dcLastError()
    put dcCreatePeer(empty) into tA
    put dcCreatePeer(empty) into tB
@@ -1038,16 +1043,19 @@ function xtalkTestDataChannel
       repeat for each element tEvent in dcPoll()
          if tEvent["peer"] is tA then
             put tB into tOther
+            put "offerer" into tWho
          else
             put tA into tOther
+            put "answerer" into tWho
          end if
+         put 0 into tTaken
          switch tEvent["name"]
             case "dcLocalDescription"
             case "dcLocalDescriptionReady"
-               get dcSetRemoteDescription(tOther, tEvent["sdp"], tEvent["sdpType"])
+               put dcSetRemoteDescription(tOther, tEvent["sdp"], tEvent["sdpType"]) into tTaken
                break
             case "dcLocalCandidate"
-               get dcAddRemoteCandidate(tOther, tEvent["candidate"], tEvent["mid"])
+               put dcAddRemoteCandidate(tOther, tEvent["candidate"], tEvent["mid"]) into tTaken
                break
             case "dcChannelIncoming"
                if tEvent["peer"] is tB then put tEvent["channel"] into tChannelB
@@ -1065,6 +1073,11 @@ function xtalkTestDataChannel
                put "done" into tStep
                break
          end switch
+         if the number of items of tEvents < 40 then
+            put comma && the milliseconds - tDeadline + kXtalkWait && "ms" && tWho && tEvent["name"] after tEvents
+            if tEvent["state"] is not empty then put space & tEvent["state"] after tEvents
+            if tTaken is not 0 then put " (refused:" && dcLastError() & ")" after tEvents
+         end if
       end repeat
       if tStep is "opening" and tAOpen is true and tBOpen is true then
          get dcSendText(tChannelA, "hello across the channel")
@@ -1078,7 +1091,7 @@ function xtalkTestDataChannel
    else
       put "two peers in the app stopped at" && quote & tStep & quote && "(channel open at the offerer:" && \
             (tAOpen is true) & ", at the answerer:" && (tBOpen is true) & "; got" && quote & tGot & quote & "):" && \
-            dcLastError() into tAnswer
+            dcLastError() & "; the peers said:" && char 3 to -1 of tEvents into tAnswer
    end if
    get dcClosePeer(tA)
    get dcClosePeer(tB)

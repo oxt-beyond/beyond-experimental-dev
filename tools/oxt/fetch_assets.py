@@ -69,6 +69,8 @@ there and its size and SHA-256 match; otherwise it is downloaded (HTTPS
 only, redirects followed, transient errors retried) to a temporary name and
 moved into place once it has been verified. A completed download whose
 size or SHA-256 does not match the manifest is an error, never retried.
+A file of a commit on raw.githubusercontent.com that the server refuses
+twice is taken from its repository with git instead, when git is there.
 
   python tools/oxt/fetch_assets.py [--repo DIR] [--manifest FILE]
                                    [--assets-cache DIR] [--offline]
@@ -85,7 +87,10 @@ import json
 import os
 import posixpath
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -107,6 +112,13 @@ KINDS = ('zip',)
 # half a minute or longer (2026-12-25)
 DELAYS = (5, 10, 20, 40, 60, 60)
 ATTEMPTS = len(DELAYS) + 1
+# After so many attempts, and once more after the last, a file of a commit on
+# that server is taken from its repository with git, which is on another
+# server: that evening one file was refused seven times in a row, over those
+# three minutes, and a package was not made for it
+GIT_AFTER = 2
+GIT_URL = 'https://github.com/%s.git'
+GIT_TIMEOUT = 300
 TIMEOUT = 60
 USER_AGENT = 'OXT-Beyond-packager (+https://github.com/SethMorrowSoftware/OpenXTalk-Beyond)'
 
@@ -355,6 +367,49 @@ def _download_once(asset, part, log):
     return h.hexdigest(), got
 
 
+def _in_repository(url):
+    """(repository, commit, path) of the file that an address on
+    raw.githubusercontent.com names, or None for any other address"""
+    parts = urllib.parse.urlsplit(url)
+    m = re.match(r'^/([\w.-]+/[\w.-]+)/([0-9a-f]{40})/(.+)$', parts.path, re.A)
+    if parts.scheme != 'https' or parts.netloc != 'raw.githubusercontent.com' or not m:
+        return None
+    return m.group(1), m.group(2), urllib.parse.unquote(m.group(3))
+
+
+def _from_repository(asset, part, log):
+    """Write the file of asset['url'] to part with git, which gets that commit
+    and that one file. The (SHA-256, size) of what came, or None when the
+    address is no file of a repository, or git is not there or fails too."""
+    where = _in_repository(asset['url'])
+    git = shutil.which('git')
+    if where is None or git is None:
+        return None
+    repository, commit, path = where
+    url = GIT_URL % repository
+    log('  taking it from %s with git' % url)
+    try:
+        with tempfile.TemporaryDirectory() as folder, open(part, 'wb') as out:
+            for args in (['init', '-q', '--bare'],
+                         ['remote', 'add', 'origin', url],
+                         # (which git before 2.27 does not set by itself for --filter)
+                         ['config', 'core.repositoryFormatVersion', '1'],
+                         ['config', 'extensions.partialClone', 'origin'],
+                         ['fetch', '-q', '--no-tags', '--depth=1', '--filter=blob:none', 'origin', commit],
+                         ['cat-file', 'blob', '%s:%s' % (commit, path)]):
+                p = subprocess.run([git, '-C', folder] + args, stdin=subprocess.DEVNULL,
+                                   stdout=out if args[0] == 'cat-file' else subprocess.DEVNULL,
+                                   stderr=subprocess.PIPE, timeout=GIT_TIMEOUT,
+                                   env=dict(os.environ, GIT_TERMINAL_PROMPT='0'))
+                if p.returncode != 0:
+                    raise OSError('git %s: %s' % (args[0], p.stderr.decode('utf-8', 'replace').strip()))
+    except (OSError, subprocess.SubprocessError) as e:
+        _remove(part)
+        log('  %s' % e)
+        return None
+    return file_digest(part)
+
+
 def fetch(asset, cache, offline=False, log=print):
     """Return the path of the verified archive in the cache, downloading it
     when needed. Raises AssetError."""
@@ -377,12 +432,16 @@ def fetch(asset, cache, offline=False, log=print):
             digest, size = _download_once(asset, part, log)
         except _Transient as e:
             _remove(part)
-            if attempt == ATTEMPTS:
-                raise AssetError('asset %s: download failed: %s' % (asset['id'], e))
-            delay = DELAYS[attempt - 1]
-            log('  %s; retrying in %d s' % (e, delay))
-            time.sleep(delay)
-            continue
+            problem = str(e)
+            taken = _from_repository(asset, part, log) if attempt in (GIT_AFTER, ATTEMPTS) else None
+            if taken is None:
+                if attempt == ATTEMPTS:
+                    raise AssetError('asset %s: download failed: %s' % (asset['id'], problem))
+                delay = DELAYS[attempt - 1]
+                log('  %s; retrying in %d s' % (problem, delay))
+                time.sleep(delay)
+                continue
+            digest, size = taken
         except BaseException:
             _remove(part)
             raise

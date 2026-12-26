@@ -75,6 +75,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "MCBlock.h"
 
 #include "exec.h"
+#include "uncaughterror.h"
 #include "graphicscontext.h"
 
 #include "resolution.h"
@@ -421,7 +422,7 @@ void MCObject::close()
 	unmapfont();
 
 	if (state & CS_SELECTED)
-		MCselected->remove(this);
+		MCselected->removeclosed(this);
 
     // MM-2012-05-32: [[ Bug ]] Make sure the closed object is not the drag target or source.  
     //      Causes crash on drag drop if target object no longer exists.
@@ -804,6 +805,11 @@ Boolean MCObject::doubleup(uint2 which)
 
 void MCObject::timer(MCNameRef mptr, MCParameter *params)
 {
+	// Without a user interface message() writes an error of a message that the
+	// engine sent (openCard, say) to the terminal, and it stayed. (A script that
+	// waits has no error of its own.)
+	MCUncaughtErrorForget();
+
 	if (MCNameIsEqualToCaseless(mptr, MCM_idle))
 	{
 		if (opened && hashandlers & HH_IDLE
@@ -841,8 +847,8 @@ void MCObject::timer(MCNameRef mptr, MCParameter *params)
                 domess(*t_mptr_string);
 
 		}
-		if (stat == ES_ERROR && !MCNameIsEqualToCaseless(mptr, MCM_error_dialog))
-			senderror();
+		if (stat == ES_ERROR)
+			MCUncaughtErrorOfPendingMessage(this, mptr);
 	}
 }
 
@@ -986,6 +992,7 @@ static MC_NOT_DURING_CALLS void MCObjectAddOwnerToError(MCObject *p_object, MCOb
     MCAutoStringRef t_id;
     p_owner -> getstringprop(ctxt, 0, P_LONG_ID, False, &t_id);
     MCeerror->add(EE_OBJECT_NAME, 0, 0, *t_id);
+    MCeerror->adderrorowner(p_owner);
 }
 
 static MC_NOT_DURING_CALLS void MCObjectAddFileToError(MCHandler *p_handler)
@@ -2624,7 +2631,7 @@ void MCObject::allowmessages(Boolean allow)
 		state |= CS_NO_MESSAGES;
 }
 
-Exec_stat MCObject::conditionalmessage(uint32_t p_flag, MCNameRef p_message)
+bool MCObject::hashandler(uint32_t p_flag)
 {
 	// MW-2013-08-06: [[ Bug 11084 ]] Restructured to loop through object and
 	//   its behavior chain.
@@ -2637,7 +2644,7 @@ Exec_stat MCObject::conditionalmessage(uint32_t p_flag, MCNameRef p_message)
 	
 		// If the current object has the relevant handler we are done.
 		if ((t_object -> hashandlers & p_flag) != 0)
-			return message(p_message);
+			return true;
 		
 		// If the object has a parent script, skip to its parent script (if any).
 		if (t_object -> parent_script != nil)
@@ -2646,7 +2653,12 @@ Exec_stat MCObject::conditionalmessage(uint32_t p_flag, MCNameRef p_message)
 			t_object = nil;
 	}
 
-	return ES_NORMAL;
+	return false;
+}
+
+Exec_stat MCObject::conditionalmessage(uint32_t p_flag, MCNameRef p_message)
+{
+	return hashandler(p_flag) ? message(p_message) : ES_NORMAL;
 }
 
 Exec_stat MCObject::dispatch(Handler_type p_type, MCNameRef p_message, MCParameter *p_params, bool p_change_default)
@@ -2709,6 +2721,10 @@ Exec_stat MCObject::dispatch(Handler_type p_type, MCNameRef p_message, MCParamet
 
 Exec_stat MCObject::message(MCNameRef mess, MCParameter *paramptr, Boolean changedefault, Boolean send, Boolean p_is_debug_message)
 {
+	// The one before may have deleted the object
+	if (isdeleted())
+		return ES_NOT_HANDLED;
+
 	MCStackHandle t_stack = getstack();
 	if (MClockmessages || MCexitall || state & CS_NO_MESSAGES || !parent || (flags & F_DISABLED && t_stack->gettool(this) == T_BROWSE && !send && !p_is_debug_message))
 			return ES_NOT_HANDLED;
@@ -2725,6 +2741,7 @@ Exec_stat MCObject::message(MCNameRef mess, MCParameter *paramptr, Boolean chang
 	// suspend destruction of the object during this method.
 	void *t_deletion_cookie;
 	MCDeletedObjectsOnObjectSuspendDeletion(this, t_deletion_cookie);
+	MCOwnersKeeper t_owners_keeper(this);
 	
 	MCStackHandle t_old_defaultstack = MCdefaultstackptr;
     MCObjectPartHandle oldtargetptr = MCtargetptr;
@@ -2788,29 +2805,7 @@ Exec_stat MCObject::message(MCNameRef mess, MCParameter *paramptr, Boolean chang
 	
 	if (stat == ES_ERROR && !MCerrorlock && !MCtrylock)
 	{
-		if (MCnoui)
-		{
-            MCAutoMallocPointer<char> t_mccmd;
-            if (!MCStringConvertToCString(MCcmd, &t_mccmd))
-                return ES_ERROR;
-            
-			uint2 line, pos;
-			MCeerror->geterrorloc(line, pos);
-            
-            MCAutoValueRef t_object;
-            if (!names(P_NAME, &t_object))
-                return ES_ERROR;
-            
-            MCAutoMallocPointer<char> t_object_name;
-            if (!MCStringConvertToCString((MCStringRef)*t_object, &t_object_name))
-                return ES_ERROR;
-            
-			fprintf(stderr, "%s: Script execution error at line %d, column %d in %s\n",
-			        *t_mccmd, line, pos, *t_object_name);
-		}
-		else
-			if (!send)
-				senderror();
+		MCUncaughtErrorOfMessage(this, send);
 		return ES_ERROR;
 	}
 	if (!send)
@@ -2899,24 +2894,7 @@ Exec_stat MCObject::message_with_args(MCNameRef mess, int4 v1, int4 v2, int4 v3,
 
 void MCObject::senderror()
 {
-	MCAutoStringRef t_perror;
-	if (!MCperror->isempty())
-    {
-        MCExecContext ctxt(this, nil, nil);
-        MCAutoStringRef t_id;
-		MCerrorptr->getstringprop(ctxt, 0, P_LONG_ID, False, &t_id);
-		MCperror->add
-        (PE_OBJECT_NAME, 0, 0, *t_id);
-		/* UNCHECKED */ MCperror->copyasstringref(&t_perror);
-		MCperror->clear();
-	}
-	if (!MCerrorptr)
-		MCerrorptr = this;
-	MCAutoStringRef t_eerror;
-	/* UNCHECKED */ MCeerror->copyasstringref(&t_eerror);
-	MCscreen->delaymessage(MCerrorlockptr ? MCerrorlockptr : MCerrorptr, MCM_error_dialog, *t_eerror, *t_perror);
-	MCeerror->clear();
-	MCerrorptr = nil;
+	MCUncaughtErrorSendDialog(this);
 }
 
 void MCObject::sendmessage(Handler_type htype, MCNameRef m, Boolean h)
@@ -3081,7 +3059,8 @@ static bool should_send_message(MCHandlerlist *p_hlist, MCNameRef p_message)
 
 // report - send scriptParsingError on parse failure
 // force - reparse the script into the existing hlist object
-//   (or create one if there isn't one there already)
+//   (or create one if there isn't one there already). What is wrong with it
+//   stays in MCperror, unless it was reported.
 Boolean MCObject::parsescript(Boolean report, Boolean force)
 {
 	if (!force && hashandlers & HH_DEAD_SCRIPT)
@@ -3122,7 +3101,17 @@ Boolean MCObject::parsescript(Boolean report, Boolean force)
                     MCperror->add(PE_OBJECT_NAME, 0, 0, *t_id);
 					MCAutoStringRef t_string;
 					/* UNCHECKED */ MCperror->copyasstringref(&t_string);
-					message_with_valueref_args(MCM_script_error, *t_string);
+					uint2 t_line, t_column;
+					MCperror->geterrorloc(t_line, t_column);
+					Exec_stat t_told = message_with_valueref_args(MCM_script_error, *t_string);
+					if (t_told == ES_NOT_HANDLED || t_told == ES_PASS || t_told == ES_ERROR)
+						MCUncaughtErrorOfScript(this, t_line, t_column);
+					MCperror->clear();
+				}
+				else if (!force)
+				{
+					// Nobody asks what is wrong with it, and it is no part of the
+					// next error, which another object can have
 					MCperror->clear();
 				}
 				delete hlist;
@@ -6431,7 +6420,7 @@ static bool MCDeletedObjectIsInUse(MCObject *p_object)
     switch (p_object -> gettype())
     {
         case CT_GROUP:
-            return MCDeletedObjectListIsInUse(static_cast<MCGroup *>(p_object) -> getcontrols());
+            return MCDeletedObjectListIsInUse(static_cast<MCGroup *>(p_object) -> getfirstcontrol());
 
         case CT_STACK:
         {
@@ -6560,6 +6549,95 @@ void MCDeletedObjectsOnObjectResumeDeletion(MCObject *p_object, void *p_deletion
 	// one was handling its message (MCDeletedObjectIsInUse); delete it now.
 	if (MCdeletedobjectpool -> to_delete != nil)
 		MCActionsSchedule(kMCActionsDrainDeletedObjects);
+}
+
+MCObjectDeletion *MCObjectDeletion::s_innermost = nullptr;
+
+MCObjectDeletion::MCObjectDeletion(MCObject *p_object)
+	: m_object(p_object), m_count(0), m_outer(s_innermost)
+{
+	s_innermost = this;
+}
+
+MCObjectDeletion::~MCObjectDeletion(void)
+{
+	s_innermost = m_outer;
+}
+
+bool MCObjectDeletion::hassent(MCNameRef p_message) const
+{
+	for (uindex_t i = 0; i < m_count; i++)
+		if (m_sent[i] == p_message)
+			return true;
+	return false;
+}
+
+bool MCObjectDeletion::sends(MCObject *p_object, MCNameRef p_message)
+{
+	MCObjectDeletion *t_deletion = s_innermost;
+	while (t_deletion != nullptr && t_deletion->m_object != p_object)
+		t_deletion = t_deletion->m_outer;
+	if (t_deletion == nullptr)
+		return true;
+
+	for (const MCObjectDeletion *t_outer = t_deletion->m_outer; t_outer != nullptr; t_outer = t_outer->m_outer)
+		if (t_outer->m_object == p_object && t_outer->hassent(p_message))
+			return false;
+
+	if (!t_deletion->hassent(p_message))
+	{
+		MCAssert(t_deletion->m_count < kMaxMessages);
+		t_deletion->m_sent[t_deletion->m_count++] = p_message;
+	}
+	return true;
+}
+
+void MCObjectDeletion::message(MCNameRef p_message)
+{
+	if (sends(m_object, p_message))
+		m_object->message(p_message);
+}
+
+void MCObjectKeeper::keep(MCObject *p_object)
+{
+	if (p_object == nullptr || p_object->isdeleted())
+		return;
+
+	void *t_cookie;
+	MCDeletedObjectsOnObjectSuspendDeletion(p_object, t_cookie);
+	if (t_cookie == nullptr)
+		return;
+
+	Kept *t_kept = new (nothrow) Kept;
+	if (t_kept == nullptr)
+	{
+		MCDeletedObjectsOnObjectResumeDeletion(p_object, t_cookie);
+		return;
+	}
+	t_kept->object = p_object;
+	t_kept->cookie = t_cookie;
+	t_kept->next = m_kept;
+	m_kept = t_kept;
+}
+
+MCObjectKeeper::~MCObjectKeeper(void)
+{
+	while (m_kept != nullptr)
+	{
+		Kept *t_kept = m_kept;
+		m_kept = t_kept->next;
+		MCDeletedObjectsOnObjectResumeDeletion(t_kept->object, t_kept->cookie);
+		delete t_kept;
+	}
+}
+
+MCOwnersKeeper::MCOwnersKeeper(MCObject *p_object)
+	: MCObjectKeeper(nullptr)
+{
+	MCObject *t_object = p_object;
+	while (t_object->gettype() != CT_STACK
+	        && (t_object = t_object->getparent()) != nullptr)
+		keep(t_object);
 }
 
 ///////////////////////////////////////////////////////////////////////////////

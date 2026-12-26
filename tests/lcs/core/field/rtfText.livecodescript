@@ -308,3 +308,94 @@ on TestRtfExportWithBackgroundColourPlusLinkPlusMetadata
    
    testRtfExport "BackgroundColour plus Link plus Metadata - same range"
 end TestRtfExportWithBackgroundColourPlusLinkPlusMetadata
+
+private function _TextOfRtf pRtf
+   if there is not a field "input" then
+      create field "input"
+   end if
+   set the rtfText of field "input" to pRtf
+   return the text of field "input"
+end _TextOfRtf
+
+-- OXT-Beyond: "\bin" and the number of bytes of data after it. With 0, or
+-- less, the engine never ended. With more than there are, a null character
+-- came out for each one that was missing, and the engine ended when the
+-- data stood where a program without Unicode would find its text.
+on TestRtfDataOfAnyLength
+   TestAssertIs "three bytes", _TextOfRtf("{\rtf1 a\bin3 xyzb}"), "axyzb"
+   TestAssertIs "none", _TextOfRtf("{\rtf1 a\bin0 b}"), "ab"
+   TestAssertIs "less than none", _TextOfRtf("{\rtf1 a\bin-5 b}"), "ab"
+   TestAssertIs "more than there are", _TextOfRtf("{\rtf1 a\bin30 xyzb}"), "axyzb}"
+   TestAssertIs "many more", _TextOfRtf("{\rtf1 a\bin99999999 xyzb}"), "axyzb}"
+   TestAssertIs "in place of a letter", _TextOfRtf("{\rtf1\uc1 a\u8364\bin3 xyzb}"), \
+         "a" & numToCodepoint(8364) & "b"
+   TestAssertIs "in place of a letter, more than there are", \
+         _TextOfRtf("{\rtf1\uc1 a\u8364\bin99999999 xyzb}"), "a" & numToCodepoint(8364)
+   TestAssertIs "in place of a letter, less than none", \
+         _TextOfRtf("{\rtf1\uc1 a\u8364\bin-3 xyzb}"), "a" & numToCodepoint(8364) & "xyzb"
+end TestRtfDataOfAnyLength
+
+-- OXT-Beyond: text in a font like Symbol or Wingdings is in no code page, and
+-- the engine ended there on Linux: at the smiley that Word makes of :) too.
+-- What the letters are is up to the platform (most have none for them).
+on TestRtfInASymbolFont
+   local tText, tFonts
+   put "{\fonttbl{\f0\fcharset0 Arial;}{\f1\fcharset2 Symbol;}{\f2\fcharset2 Wingdings;}}" into tFonts
+   put _TextOfRtf("{\rtf1\ansi" & tFonts & "\f0 abc\f1 def\f0 ghi}") into tText
+   TestAssert "the text before it and after it", tText begins with "abc" and tText ends with "ghi"
+
+   put _TextOfRtf("{\rtf1\ansi" & tFonts & "\f0 one {\f2 J} two}") into tText
+   TestAssert "a smiley", tText begins with "one " and tText ends with " two"
+
+   put _TextOfRtf("{\rtf1\ansi" & tFonts & \
+         "{\*\pn\pnlvlblt\pnf1{\pntxtb\'B7}}{\pntext\f1\'B7\tab}\f0 one\par" & \
+         "{\pntext\f1\'B7\tab}\f0 two\par}") into tText
+   TestAssert "the lines of a list with bullets", \
+         line 1 of tText ends with "one" and line 2 of tText ends with "two"
+end TestRtfInASymbolFont
+
+-- OXT-Beyond: RTF can name any code page, and the engine ended on Linux when
+-- it did not know it. It reads the text as Windows' Latin 1 then. Other
+-- platforms leave the text out.
+on TestRtfInACodePageThatIsNotThere
+   local tPage, tText
+   repeat for each item tPage in "0,1,1200,20127,28591,65000,99999,-535"
+      put _TextOfRtf("{\rtf1\ansi\ansicpg" & tPage && "abc}") into tText
+      if the platform is among the items of "Linux,android" then
+         TestAssertIs "code page" && tPage, tText, "abc"
+      else
+         TestAssert "code page" && tPage, tText is "abc" or tText is empty
+      end if
+   end repeat
+end TestRtfInACodePageThatIsNotThere
+
+on TestRtfInCodePages
+   TestAssertIs "Windows' Latin 1", _TextOfRtf("{\rtf1\ansi\ansicpg1252 a\'e9b}"), \
+         "a" & numToCodepoint(233) & "b"
+   TestAssertIs "Windows' Vietnamese, whose last letter was left out on Linux", \
+         _TextOfRtf("{\rtf1\ansi\ansicpg1258 abc}"), "abc"
+   if the platform is among the items of "Linux,Win32" then
+      TestAssertIs "Russian", _TextOfRtf("{\rtf1\ansi\ansicpg1251 \'e0\'e1}"), \
+            numToCodepoint(0x0430) & numToCodepoint(0x0431)
+      TestAssertIs "Japanese", _TextOfRtf("{\rtf1\ansi\ansicpg932 a\'83\'41b}"), \
+            "a" & numToCodepoint(0x30A2) & "b"
+      TestAssertIs "UTF-8, which ended the engine on Linux", \
+            _TextOfRtf("{\rtf1\ansi\ansicpg65001 a\'c3\'a9b}"), "a" & numToCodepoint(233) & "b"
+   end if
+end TestRtfInCodePages
+
+-- OXT-Beyond: a byte that its code page has no character for, and a character
+-- that is cut off. The text ended there on Linux, and what was in memory came
+-- after it. (Windows has characters for some of them; on a Mac the text ends
+-- there.)
+on TestRtfBytesThatAreNoCharacter
+   local tNone
+   put numToCodepoint(0xFFFD) into tNone
+   if the platform is among the items of "Linux,HTML5" then
+      TestAssertIs "a byte that is none", _TextOfRtf("{\rtf1\ansi\ansicpg1252 a\'81bc}"), "a" & tNone & "bc"
+      TestAssertIs "half a character", _TextOfRtf("{\rtf1\ansi\ansicpg932 abc\'83}"), "abc" & tNone
+      TestAssertIs "half a character alone", _TextOfRtf("{\rtf1\ansi\ansicpg932\'83}"), tNone
+   else
+      TestAssertIs "what comes before it", char 1 of _TextOfRtf("{\rtf1\ansi\ansicpg1252 a\'81bc}"), "a"
+   end if
+end TestRtfBytesThatAreNoCharacter

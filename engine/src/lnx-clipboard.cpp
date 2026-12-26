@@ -37,6 +37,7 @@ extern "C" bool initialise_weak_link_gdk();
 
 
 GdkWindow* MCLinuxRawClipboard::s_clipboard_window = NULL;
+GdkWindow* MCLinuxRawClipboard::s_request_window = NULL;
 
 const char * const MCLinuxRawClipboard::s_formats[kMCRawClipboardKnownTypeLast+1] =
 {
@@ -93,7 +94,8 @@ MCLinuxRawClipboard::MCLinuxRawClipboard(const char* p_selection_atom_name) :
   m_drag_context(NULL),
   m_dirty(false),
   m_external_data(false),
-  m_owned(false)
+  m_owned(false),
+  m_slow_owner(false)
 {
     // If GDK isn't available, don't try to use it. We can use the clipboard
     // without it but only within this LiveCode instance.
@@ -110,7 +112,8 @@ MCLinuxRawClipboard::MCLinuxRawClipboard(GdkAtom p_selection) :
   m_drag_context(NULL),
   m_dirty(false),
   m_external_data(false),
-  m_owned(false)
+  m_owned(false),
+  m_slow_owner(false)
 {
     ;
 }
@@ -226,6 +229,11 @@ MCDataRef MCLinuxRawClipboard::EncodeFileListForTransfer(MCStringRef p_list) con
             return NULL;
         MCAssert(MCValueGetTypeCode(t_path) == kMCValueTypeCodeString);
         
+        // OXT-Beyond: an empty line, as after the last of the paths of a list
+        // that a script made, is no file: others got a "file://" for it
+        if (MCStringIsEmpty((MCStringRef)t_path))
+            continue;
+        
         // Encode the string as UTF-8 data and then URL encode it
         MCAutoStringRef t_encoded_path;
         MCU_urlencode((MCStringRef)t_path, true, &t_encoded_path);
@@ -271,19 +279,20 @@ MCStringRef MCLinuxRawClipboard::DecodeTransferredFileList(MCDataRef p_data) con
     if (!MCStringCreateWithBytes(MCDataGetBytePtr(p_data), MCDataGetLength(p_data), kMCStringEncodingNative, false, &t_encoded_string))
         return NULL;
     
-    // URL-decode the string and convert from UTF-8. The decoder is a form
-    // decoder, which reads "+" as a space, but in a URI "+" is itself (a
-    // file "a+b.txt" from another program arrived as "a b.txt"): keep it.
-    MCAutoStringRef t_uri_string;
-    if (!MCStringMutableCopy(*t_encoded_string, &t_uri_string) ||
-        !MCStringFindAndReplace(*t_uri_string, MCSTR("+"), MCSTR("%2B"), kMCStringOptionCompareExact))
+    // Split it into its lines, each of which is the URI of a file. They end
+    // with a CRLF, the last one too (RFC 2483); some programs write a line feed
+    // alone.
+    //
+    // OXT-Beyond: they are split before they are decoded. The decoder makes a
+    // line feed of a CRLF, and the list was split at CRLFs after it, which
+    // found one line: each path but the first kept its "file://", and after the
+    // last, or the only one, came an empty line.
+    MCAutoStringRef t_lines;
+    if (!MCStringMutableCopy(*t_encoded_string, &t_lines) ||
+        !MCStringFindAndReplaceChar(*t_lines, '\r', '\n', kMCStringOptionCompareExact))
         return NULL;
-    MCAutoStringRef t_string;
-    MCU_urldecode(*t_uri_string, true, &t_string);
-    
-    // Split the string on CRLF sequences
     MCAutoArrayRef t_uri_list;
-    if (!MCStringSplit(*t_string, MCSTR("\r\n"), NULL, kMCStringOptionCompareExact, &t_uri_list))
+    if (!MCStringSplit(*t_lines, MCSTR("\n"), NULL, kMCStringOptionCompareExact, &t_uri_list))
         return NULL;
     
     // Output list
@@ -291,18 +300,33 @@ MCStringRef MCLinuxRawClipboard::DecodeTransferredFileList(MCDataRef p_data) con
     if (!MCListCreateMutable('\n', &t_output_list))
         return NULL;
     
-    // Loop over the paths and convert to the expected form
+    // Loop over the URIs and convert to the expected form
     for (uindex_t i = 1; i <= MCArrayGetCount(*t_uri_list); i++)
     {
-        // Get the path at this index (and sanity-check it)
-        MCStringRef t_path;
-        if (!MCArrayFetchValueAtIndex(*t_uri_list, i, (MCValueRef&)t_path))
+        // Get the URI at this index (and sanity-check it)
+        MCStringRef t_uri;
+        if (!MCArrayFetchValueAtIndex(*t_uri_list, i, (MCValueRef&)t_uri))
             return NULL;
-        MCAssert(MCValueGetTypeCode(t_path) == kMCValueTypeCodeString);
+        MCAssert(MCValueGetTypeCode(t_uri) == kMCValueTypeCodeString);
+        
+        // What is between a CR and its LF, and after the last CRLF, is no
+        // line, and one that starts with "#" is a comment
+        if (MCStringIsEmpty(t_uri) || MCStringBeginsWithCString(t_uri, (const char_t*)"#", kMCStringOptionCompareExact))
+            continue;
+        
+        // URL-decode the string and convert from UTF-8. The decoder is a form
+        // decoder, which reads "+" as a space, but in a URI "+" is itself (a
+        // file "a+b.txt" from another program arrived as "a b.txt"): keep it.
+        MCAutoStringRef t_uri_string;
+        if (!MCStringMutableCopy(t_uri, &t_uri_string) ||
+            !MCStringFindAndReplace(*t_uri_string, MCSTR("+"), MCSTR("%2B"), kMCStringOptionCompareExact))
+            return NULL;
+        MCAutoStringRef t_path;
+        MCU_urldecode(*t_uri_string, true, &t_path);
         
         // Create a mutable copy of this path
         MCAutoStringRef t_modified_path;
-        if (!MCStringMutableCopy(t_path, &t_modified_path))
+        if (!MCStringMutableCopy(*t_path, &t_modified_path))
             return NULL;
         
         // Remove any "file://" prefix that the path has
@@ -313,10 +337,11 @@ MCStringRef MCLinuxRawClipboard::DecodeTransferredFileList(MCDataRef p_data) con
         }
         else if (MCStringBeginsWithCString(*t_modified_path, (const char_t*)"file://", kMCStringOptionCompareExact))
         {
-            // Find the end of the hostname portion of the path
+            // Find the end of the hostname portion of the path. Without one
+            // there is no path
             uindex_t t_end;
             if (!MCStringFirstIndexOfChar(*t_modified_path, '/', 7, kMCStringOptionCompareExact, t_end))
-                return NULL;
+                continue;
             // Remove everything before that slash, which starts the path
             // (removing t_end-1 chars left the hostname's last letter in
             // front of it: "file://host/x" became "t/x")
@@ -342,7 +367,32 @@ MCDataRef MCLinuxRawClipboard::EncodeHTMLFragmentForTransfer(MCDataRef p_html) c
 
 MCDataRef MCLinuxRawClipboard::DecodeTransferredHTML(MCDataRef p_html) const
 {
-	return MCValueRetain(p_html);
+    // OXT-Beyond: HTML is UTF-8, but some programs give it as UTF-16: Chromium
+    // what is dragged from it, and Firefox did so for years. It starts with a
+    // byte order mark, or is known by the zero byte of its first character,
+    // which UTF-8 never has. (Each letter had a zero before it here.)
+    const byte_t *t_bytes = MCDataGetBytePtr(p_html);
+    uindex_t t_length = MCDataGetLength(p_html);
+    if (t_length < 2)
+        return MCValueRetain(p_html);
+    
+    bool t_marked_le = t_bytes[0] == 0xFF && t_bytes[1] == 0xFE;
+    bool t_marked_be = t_bytes[0] == 0xFE && t_bytes[1] == 0xFF;
+    MCStringEncoding t_encoding;
+    if (t_marked_le || (t_bytes[0] != 0 && t_bytes[1] == 0))
+        t_encoding = kMCStringEncodingUTF16LE;
+    else if (t_marked_be || (t_bytes[0] == 0 && t_bytes[1] != 0))
+        t_encoding = kMCStringEncodingUTF16BE;
+    else
+        return MCValueRetain(p_html);
+    
+    uindex_t t_mark = t_marked_le || t_marked_be ? 2 : 0;
+    MCAutoStringRef t_html;
+    MCDataRef t_utf8 = NULL;
+    if (!MCStringCreateWithBytes(t_bytes + t_mark, (t_length - t_mark) & ~1, t_encoding, false, &t_html)
+        || !MCStringEncode(*t_html, kMCStringEncodingUTF8, false, t_utf8))
+        return NULL;
+    return t_utf8;
 }
 
 const MCLinuxRawClipboardItem* MCLinuxRawClipboard::GetSelectionItem() const
@@ -392,8 +442,34 @@ bool MCLinuxRawClipboard::IsOwned() const
 {
     // Determining the ownership in GDK isn't reliable so we need to track it
     // ourselves
-    return m_owned;
+    if (!m_owned)
+        return false;
+    
+#ifndef _SERVER
+    // OXT-Beyond: another program may have taken the selection since, and the
+    // event that says so is handled only when no script runs: one that had a
+    // program copy something, with shell(), still found what it had copied
+    // itself. The X server knows. (What is dragged belongs to the window that
+    // it comes from.)
+    if (m_selection == GDK_SELECTION_CLIPBOARD || m_selection == GDK_SELECTION_PRIMARY)
+    {
+        GdkDisplay *t_display = GetDisplay();
+        return x11::XGetSelectionOwner(x11::gdk_x11_display_get_xdisplay(t_display),
+                                       x11::gdk_x11_atom_to_xatom_for_display(t_display, m_selection))
+                   == x11::gdk_x11_drawable_get_xid(GetClipboardWindow());
+    }
+#endif
+    return true;
 }
+
+#ifndef _SERVER
+// The event that says that another program has taken a selection
+static bool SelectionClearFilter(GdkEvent *p_event, void *p_selection)
+{
+    return p_event->type == GDK_SELECTION_CLEAR &&
+           p_event->selection.selection == *static_cast<const GdkAtom *>(p_selection);
+}
+#endif
 
 bool MCLinuxRawClipboard::PushUpdates()
 {
@@ -409,6 +485,13 @@ bool MCLinuxRawClipboard::PushUpdates()
     // Take ownership of the selection
     if (!gdk_selection_owner_set_for_display(GetDisplay(), GetClipboardWindow(), m_selection, GDK_CURRENT_TIME, TRUE))
         return false;
+    
+    // Another program may have had it since we did. If the event that says so
+    // is still to be handled, it is about the past now
+    MCScreenDC *dc = (MCScreenDC*)MCscreen;
+    GdkEvent *t_event = NULL;
+    while (dc->TakeFilteredEvent(SelectionClearFilter, t_event, &m_selection))
+        gdk_event_free(t_event);
     
     // Copy the item so that we still have the data even if the clipboard is
     // cleared after the push
@@ -442,9 +525,11 @@ bool MCLinuxRawClipboard::PullUpdates()
     if (m_selected_item)
         m_selected_item->Release();
     m_item = m_selected_item = NULL;
+    m_owned = false;
     
     // Create a new item for the new contents
     m_external_data = true;
+    m_slow_owner = false;
     m_item = new (nothrow) MCLinuxRawClipboardItem(this, m_selection, m_drag_context);
     return (m_item != NULL);
 #else
@@ -453,6 +538,15 @@ bool MCLinuxRawClipboard::PullUpdates()
 }
 
 #ifndef _SERVER
+// Whether a SelectionNotify says that the owner of the selection did not do what
+// it was asked for. X says it with a property of None, for which GDK 3 gives the
+// target.
+static bool SelectionRequestRefused(const GdkEvent *p_notify)
+{
+    return p_notify->selection.property == GDK_NONE ||
+           p_notify->selection.property == p_notify->selection.target;
+}
+
 // The events that matter while the clipboard manager saves the clipboard: its
 // requests for the data, and its answer to the request to save it.
 static bool ClipboardStoreFilter(GdkEvent *p_event, void *)
@@ -546,8 +640,8 @@ bool MCLinuxRawClipboard::FlushData()
         }
         else
         {
-            // A property of None means the manager could not save it
-            t_saved = t_event->selection.property != GDK_NONE;
+            // The manager may not have been able to save it
+            t_saved = !SelectionRequestRefused(t_event);
             t_done = true;
         }
         gdk_event_free(t_event);
@@ -655,9 +749,13 @@ GdkWindow* MCLinuxRawClipboard::GetClipboardWindow() const
         return NULL;
     
     // If a window has already been created, just use it
-    if (s_clipboard_window != NULL)
-        return s_clipboard_window;
-    
+    if (s_clipboard_window == NULL)
+        s_clipboard_window = CreateHelperWindow();
+    return s_clipboard_window;
+}
+
+GdkWindow* MCLinuxRawClipboard::CreateHelperWindow()
+{
     // Attributes for the window
     GdkWindowAttr t_attributes;
     memset(&t_attributes, 0, sizeof(t_attributes));
@@ -667,8 +765,7 @@ GdkWindow* MCLinuxRawClipboard::GetClipboardWindow() const
     t_attributes.window_type = GDK_WINDOW_TOPLEVEL;
     
     // Create the window
-    s_clipboard_window = gdk_window_new(NULL, &t_attributes, GDK_WA_TITLE);
-    return s_clipboard_window;
+    return gdk_window_new(NULL, &t_attributes, GDK_WA_TITLE);
 }
 
 void MCLinuxRawClipboard::SetClipboardWindow(GdkWindow* p_window)
@@ -718,8 +815,7 @@ MCLinuxRawClipboardItem::MCLinuxRawClipboardItem(MCLinuxRawClipboard* p_clipboar
   m_data_is_external(true),
   m_reps()
 {
-    // We have to fetch the representations now in case the selection moves to
-    // another owner.
+    // List the representations now. Their data is fetched when it is wanted.
     FetchExternalRepresentations(p_drag_context);
 }
 
@@ -733,7 +829,7 @@ MCLinuxRawClipboardItem::~MCLinuxRawClipboardItem()
 
 uindex_t MCLinuxRawClipboardItem::GetRepresentationCount() const
 {
-    // All representations are fetched up-front
+    // All representations are listed up-front
     return m_reps.Size();
 }
 
@@ -743,7 +839,7 @@ const MCLinuxRawClipboardItemRep* MCLinuxRawClipboardItem::FetchRepresentationAt
     if (p_index >= GetRepresentationCount())
         return NULL;
     
-    // All representations are fetched up-front
+    // All representations are listed up-front
     return m_reps[p_index];
 }
 
@@ -862,9 +958,37 @@ MCDataRef MCLinuxRawClipboardItem::UriListToCopyList(MCDataRef p_in)
 // The conversion request that a SelectionNotify must answer to end the wait
 struct MCLinuxSelectionRequest
 {
+    GdkWindow *window;
     GdkAtom selection;
     GdkAtom target;
 };
+
+// The property of the requesting window that GDK has selection data put into
+static GdkAtom SelectionProperty()
+{
+    static GdkAtom s_property = gdk_atom_intern_static_string("GDK_SELECTION");
+    return s_property;
+}
+
+// Whether a reply that names p_answer is one to a request for p_target. The
+// owner chooses the encoding of TEXT (ICCCM 2.6.2), and xsel names that one.
+static bool IsReplyForTarget(GdkAtom p_answer, GdkAtom p_target)
+{
+    static const GdkAtom s_text = gdk_atom_intern_static_string("TEXT");
+    static const GdkAtom s_encodings[] =
+    {
+        gdk_atom_intern_static_string("STRING"),
+        gdk_atom_intern_static_string("COMPOUND_TEXT"),
+        gdk_atom_intern_static_string("C_STRING"),
+        gdk_atom_intern_static_string("UTF8_STRING"),
+    };
+    if (p_answer == p_target)
+        return true;
+    for (size_t i = 0; p_target == s_text && i < sizeof(s_encodings) / sizeof(s_encodings[0]); i++)
+        if (p_answer == s_encodings[i])
+            return true;
+    return false;
+}
 
 static bool SelectionNotifyFilter(GdkEvent *t_event, void *p_context)
 {
@@ -878,22 +1002,44 @@ static bool SelectionNotifyFilter(GdkEvent *t_event, void *p_context)
     // and is ignored when the event loop dispatches it.
     const MCLinuxSelectionRequest *t_request =
         static_cast<const MCLinuxSelectionRequest *>(p_context);
-    return t_event->selection.selection == t_request->selection &&
-           t_event->selection.target == t_request->target;
+    return t_event->selection.window == t_request->window &&
+           t_event->selection.selection == t_request->selection &&
+           IsReplyForTarget(t_event->selection.target, t_request->target);
+}
+
+static bool SelectionPieceFilter(GdkEvent *t_event, void *p_context)
+{
+    // The property has been given a piece of the data, or has been deleted
+    const MCLinuxSelectionRequest *t_request =
+        static_cast<const MCLinuxSelectionRequest *>(p_context);
+    return t_event->type == GDK_PROPERTY_NOTIFY &&
+           t_event->property.window == t_request->window &&
+           t_event->property.atom == SelectionProperty();
+}
+
+static bool SelectionReplyFilter(GdkEvent *t_event, void *p_context)
+{
+    return SelectionNotifyFilter(t_event, p_context) || SelectionPieceFilter(t_event, p_context);
 }
 
 // How long to wait for the owner of a selection to answer a conversion
-// request. Taking over the PRIMARY selection (which the Script Editor and the
+// request, and for each piece of its data when it comes in pieces. Taking over
+// the PRIMARY selection (which the Script Editor and the
 // Message Box do as text is selected while typing) first reads what the
-// current owner holds, and under XWayland a Wayland-native app that owns
+// current owner offers, and under XWayland a Wayland-native app that owns
 // PRIMARY may never answer, so a 1 second wait there made typing lag a second
 // per key; an X11 owner normally answers well within 200 ms. CLIPBOARD and
 // drag-and-drop data are read only on paste or drop, and an owner that
 // encodes large data (an image, say) on request can take several hundred ms,
 // so those keep the full second.
-static uint32_t SelectionReplyTimeoutMs(GdkAtom p_selection)
+//
+// OXT-Beyond: the data that the engine makes use of gets five times as long.
+// Its owner has just said that it has it, and a large picture can take some
+// seconds to encode.
+static uint32_t SelectionReplyTimeoutMs(GdkAtom p_selection, bool p_is_wanted_data)
 {
-    return p_selection == GDK_SELECTION_PRIMARY ? 200 : 1000;
+    uint32_t t_timeout = p_selection == GDK_SELECTION_PRIMARY ? 200 : 1000;
+    return p_is_wanted_data ? 5 * t_timeout : t_timeout;
 }
 
 // Timeout function that is triggered if we don't receive a reply from the
@@ -909,39 +1055,204 @@ static gboolean SelectionNotifyTimeout(gpointer)
     return FALSE;
 }
 
-// Waits for the owner of p_selection to answer the request to convert it to
-// p_target (see SelectionReplyTimeoutMs for how long).
-static bool WaitForSelectionNotify(GdkAtom p_selection, GdkAtom p_target)
+// Waits for an event of the transfer of p_request that p_filter takes. Returns
+// a copy of it, or NULL if there was none in p_timeout milliseconds.
+static GdkEvent *WaitForSelectionEvent(bool (*p_filter)(GdkEvent*, void*), MCLinuxSelectionRequest& p_request, uint32_t p_timeout)
 {
     // Add a timeout that will be triggered if there is no reply
     guint t_timeout_event;
     s_selection_timeout = false;
-    t_timeout_event = g_timeout_add(SelectionReplyTimeoutMs(p_selection), &SelectionNotifyTimeout, NULL);
+    t_timeout_event = g_timeout_add(p_timeout, &SelectionNotifyTimeout, NULL);
     
-    // Loop until the selection notify event for this request is received
-    MCLinuxSelectionRequest t_request;
-    t_request.selection = p_selection;
-    t_request.target = p_target;
+    // Loop until an event for this request is received
     MCScreenDC *dc = (MCScreenDC*)MCscreen;
-    GdkEvent *t_notify = NULL;
-    while (!dc->GetFilteredEvent(SelectionNotifyFilter, t_notify, &t_request, true))
+    GdkEvent *t_event = NULL;
+    while (!dc->GetFilteredEvent(p_filter, t_event, &p_request, true))
     {
         // If we timed out, stop waiting
         if (s_selection_timeout)
             break;
     }
     
-    // GetFilteredEvent hands over a copy of the event
-    if (t_notify != NULL)
-        gdk_event_free(t_notify);
-    
     // If the timeout didn't trigger, remove it manually
     if (!s_selection_timeout)
         g_source_destroy(g_main_context_find_source_by_id(NULL, t_timeout_event));
     
-    return !s_selection_timeout;
+    return t_event;
+}
+
+// Takes what is in the property out of it: its owner sees that it has gone, and
+// what a request finds there later is the answer to that request.
+static MCDataRef TakeSelectionProperty(GdkWindow *p_window, GdkAtom& r_type)
+{
+    guchar *t_bytes = NULL;
+    r_type = GDK_NONE;
+    gint t_format = 0;
+    gint t_length = gdk_selection_property_get(p_window, &t_bytes, &r_type, &t_format);
+    
+    MCDataRef t_data = NULL;
+    if (r_type != GDK_NONE)
+    {
+        gdk_property_delete(p_window, SelectionProperty());
+        MCDataCreateWithBytes(t_bytes, t_length, t_data);
+    }
+    g_free(t_bytes);
+    return t_data;
+}
+
+// Asks the owner of p_selection for p_target and waits for the data. Returns
+// NULL if there is none: the owner refused, or did not answer in p_timeout
+// milliseconds, which r_timed_out says.
+static MCDataRef FetchSelectionTarget(GdkWindow *p_window, GdkAtom p_selection, GdkAtom p_target, uint32_t p_timeout, GdkAtom& r_type, bool& r_timed_out)
+{
+    MCLinuxSelectionRequest t_request;
+    t_request.window = p_window;
+    t_request.selection = p_selection;
+    t_request.target = p_target;
+    
+    gdk_selection_convert(p_window, p_selection, p_target, GDK_CURRENT_TIME);
+    
+    // The SelectionNotify event tells us that the data is ready, or that the
+    // owner refused
+    MCAutoDataRef t_data;
+    GdkEvent *t_event = WaitForSelectionEvent(SelectionNotifyFilter, t_request, p_timeout);
+    while (true)
+    {
+        r_timed_out = t_event == NULL;
+        if (r_timed_out)
+            return NULL;
+        bool t_refused = t_event->type == GDK_SELECTION_NOTIFY && SelectionRequestRefused(t_event);
+        gdk_event_free(t_event);
+        if (t_refused)
+            return NULL;
+        
+        t_data.Give(TakeSelectionProperty(p_window, r_type));
+        if (r_type != GDK_NONE)
+            break;
+        
+        // There is no data. The event was about an earlier request (xsel says
+        // once more that its data is ready when all of it has been taken in
+        // pieces), or the data is still on its way: OXT-Beyond to 0.2.9 and
+        // LiveCode give it over another connection than the event. Wait for
+        // either.
+        t_event = WaitForSelectionEvent(SelectionReplyFilter, t_request, p_timeout);
+    }
+    
+    // OXT-Beyond: an owner that has much data (more than 256 KB for a GTK
+    // program) answers with INCR and sends it in pieces (ICCCM 2.7.2). It puts
+    // the next one into the property once the one before has been taken out, and
+    // an empty one after the last. The few bytes of the INCR were taken for the
+    // data here.
+    static GdkAtom s_incr = gdk_atom_intern_static_string("INCR");
+    if (*t_data == NULL || r_type != s_incr)
+        return t_data.Take();
+    
+    MCAutoDataRef t_whole;
+    if (!MCDataCreateMutable(0, &t_whole))
+        return NULL;
+    while (true)
+    {
+        t_event = WaitForSelectionEvent(SelectionPieceFilter, t_request, p_timeout);
+        r_timed_out = t_event == NULL;
+        if (r_timed_out)
+            return NULL;
+        bool t_deleted = t_event->property.state == GDK_PROPERTY_DELETE;
+        gdk_event_free(t_event);
+        if (t_deleted)
+            continue;
+        
+        // There is no property if the event was about one that has been taken
+        // out by now
+        MCAutoDataRef t_piece;
+        t_piece.Give(TakeSelectionProperty(p_window, r_type));
+        if (r_type == GDK_NONE)
+            continue;
+        if (*t_piece == NULL)
+            return NULL;
+        
+        if (MCDataGetLength(*t_piece) == 0)
+            break;
+        if (!MCDataAppend(*t_whole, *t_piece))
+            return NULL;
+    }
+    
+    if (!t_whole.MakeImmutable())
+        return NULL;
+    return t_whole.Take();
+}
+
+// Whether a target asks the owner to do something instead of asking for data:
+// xsel forgets what it holds when it is asked for DELETE, and MULTIPLE has its
+// owner convert what the property names (ICCCM 2.6.2 and 2.6.3)
+static bool IsSideEffectTarget(MCStringRef p_type)
+{
+    static const char * const s_targets[] =
+        { "DELETE", "INSERT_SELECTION", "INSERT_PROPERTY", "MULTIPLE", "SAVE_TARGETS" };
+    for (size_t i = 0; i < sizeof(s_targets) / sizeof(s_targets[0]); i++)
+        if (MCStringIsEqualToCString(p_type, s_targets[i], kMCStringOptionCompareExact))
+            return true;
+    return false;
 }
 #endif
+
+GdkWindow *MCLinuxRawClipboard::GetRequestWindow() const
+{
+    // In a drag the window that it is over asks: some sources get confused when
+    // another one does
+    if (m_window)
+        return m_window;
+    
+    if (s_request_window == NULL)
+        s_request_window = CreateHelperWindow();
+    return s_request_window;
+}
+
+MCDataRef MCLinuxRawClipboard::FetchExternalData(MCStringRef p_type, GdkAtom p_target)
+{
+#ifndef _SERVER
+    if (!HasGDK() || IsSideEffectTarget(p_type))
+        return NULL;
+    
+    // An owner that has kept us waiting once does not get as long again
+    bool t_wanted = false;
+    for (size_t i = 0; !m_slow_owner && !t_wanted && i < sizeof(s_formats) / sizeof(s_formats[0]); i++)
+        t_wanted = s_formats[i] != NULL && MCStringIsEqualToCString(p_type, s_formats[i], kMCStringOptionCompareExact);
+    
+    GdkAtom t_type;
+    bool t_timed_out;
+    MCAutoDataRef t_data;
+    t_data.Give(FetchSelectionTarget(GetRequestWindow(), m_selection, p_target,
+                                     SelectionReplyTimeoutMs(m_selection, t_wanted), t_type, t_timed_out));
+    if (t_timed_out)
+    {
+        // If it still answers, it does so with a transfer that this window has
+        // to go on with. The next request comes from another window, so that
+        // the two don't get mixed up. This one stays: some programs end when
+        // they write to a window that is gone.
+        if (m_window == NULL)
+            s_request_window = NULL;
+        m_slow_owner = true;
+    }
+    return t_data.Take();
+#else
+    return NULL;
+#endif
+}
+
+void MCLinuxRawClipboard::KeepContents()
+{
+    // What this program put there is here already
+    if (m_item == NULL || !m_external_data)
+        return;
+    
+    // The data stays with its owner and goes when another program copies
+    // something, so have all of it now
+    for (uindex_t i = 0; i < m_item->GetRepresentationCount(); i++)
+    {
+        MCAutoDataRef t_data;
+        t_data.Give(m_item->FetchRepresentationAtIndex(i)->CopyData());
+    }
+}
 
 void MCLinuxRawClipboardItem::FetchExternalRepresentations(GdkDragContext* p_drag_context) const
 {
@@ -969,7 +1280,7 @@ void MCLinuxRawClipboardItem::FetchExternalRepresentations(GdkDragContext* p_dra
             m_reps.Extend(t_index + 1);
             
             // Add the new representation
-            m_reps[t_index] = new (nothrow) MCLinuxRawClipboardItemRep(m_clipboard, m_clipboard->GetSelectionAtom(), (GdkAtom)t_targets->data);
+            m_reps[t_index] = new (nothrow) MCLinuxRawClipboardItemRep(m_clipboard, (GdkAtom)t_targets->data);
             
             // Next item on the target list
             t_targets = t_targets->next;
@@ -978,58 +1289,34 @@ void MCLinuxRawClipboardItem::FetchExternalRepresentations(GdkDragContext* p_dra
     // If we have no drag context, get the "TARGETS" property from the selection
     else
     {
-        // Get the atom for the "TARGETS" property
-        GdkAtom t_targets_atom = gdk_atom_intern_static_string("TARGETS");
-        
         // Request the list of targets that the selection can supply
-        gdk_selection_convert(m_clipboard->GetClipboardWindow(),
-                              m_clipboard->GetSelectionAtom(),
-                              t_targets_atom,
-                              GDK_CURRENT_TIME);
-        
-        // Wait for a SelectionNotify event that tells us the data is ready
-        bool t_timed_out = !WaitForSelectionNotify(m_clipboard->GetSelectionAtom(), t_targets_atom);
-        
-        // Get the data for this property
         GdkAtom t_type;
-        gint t_format;
-        guchar* t_data = NULL;
-        gint t_data_length = 0;
-        if (!t_timed_out)
-        {
-            t_data_length = gdk_selection_property_get(m_clipboard->GetClipboardWindow(), &t_data, &t_type, &t_format);
-        }
+        bool t_timed_out;
+        MCAutoDataRef t_targets;
+        t_targets.Give(FetchSelectionTarget(m_clipboard->GetRequestWindow(),
+                                            m_clipboard->GetSelectionAtom(),
+                                            gdk_atom_intern_static_string("TARGETS"),
+                                            SelectionReplyTimeoutMs(m_clipboard->GetSelectionAtom(), false),
+                                            t_type, t_timed_out));
         
-        // Was the property received successfully?
-        if (t_data == NULL || t_type != GDK_SELECTION_TYPE_ATOM)
+        // Was the list received successfully?
+        if (*t_targets == NULL || t_type != GDK_SELECTION_TYPE_ATOM)
             return;
         
-        // The number of atoms that were read. GDK always allocates an extra byte
-        // in the returned data, which we need to ignore.
+        // GDK hands atoms over as an array of GdkAtoms, whatever their size in
+        // the property was.
         //
-        // If the format isn't valid, act as if there are no representations.
-        uindex_t t_atom_count = 0;
-        if (t_format == 8)
-            t_atom_count = (t_data_length - 1) / sizeof(guchar);
-        else if (t_format == 16)
-            t_atom_count = (t_data_length - 1) / sizeof(gushort);
-        else if (t_format == 32)
-            t_atom_count = (t_data_length - 1) / sizeof(gulong);
+        // OXT-Beyond: all of them count. The last was left out here, for an
+        // extra byte that GDK allocates but does not count. Text that was
+        // copied with xclip could not be pasted: it offers nothing else.
+        const gulong *t_atoms = reinterpret_cast<const gulong*>(MCDataGetBytePtr(*t_targets));
+        uindex_t t_atom_count = MCDataGetLength(*t_targets) / sizeof(gulong);
         
         // Allocate each of the representations
         for (uindex_t i = 0; i < t_atom_count; i++)
         {
-            // Get the atom for this index. Note that these are stored using the
-            // GDK types, which may not correspond to their true sizes.
-            gulong t_atom;
-            if (t_format == 8)
-                t_atom = reinterpret_cast<guchar*>(t_data)[i];
-            else if (t_format == 16)
-                t_atom = reinterpret_cast<gushort*>(t_data)[i];
-            else /* if (t_format == 32) */
-                t_atom = reinterpret_cast<gulong*>(t_data)[i];
-            
             // If the atom is invalid, skip this entry
+            gulong t_atom = t_atoms[i];
             if (t_atom == 0)
                 continue;
             
@@ -1039,20 +1326,19 @@ void MCLinuxRawClipboardItem::FetchExternalRepresentations(GdkDragContext* p_dra
                 break;
             
             // Add the representation
-            m_reps[t_index] = new (nothrow) MCLinuxRawClipboardItemRep(m_clipboard, m_clipboard->GetSelectionAtom(), (GdkAtom)t_atom);
+            m_reps[t_index] = new (nothrow) MCLinuxRawClipboardItemRep(m_clipboard, (GdkAtom)t_atom);
         }
-        
-        // Free the memory containing the atoms
-        g_free(t_data);
     }
 #endif
 }
 
 
-MCLinuxRawClipboardItemRep::MCLinuxRawClipboardItemRep(MCLinuxRawClipboard* p_clipboard, GdkAtom p_selection, GdkAtom p_atom) :
+MCLinuxRawClipboardItemRep::MCLinuxRawClipboardItemRep(MCLinuxRawClipboard* p_clipboard, GdkAtom p_atom) :
   MCRawClipboardItemRep(),
   m_type(NULL),
-  m_bytes(NULL)
+  m_bytes(NULL),
+  m_source(NULL),
+  m_atom(p_atom)
 {
 #ifndef _SERVER
     // Do nothing if we don't have GDK available
@@ -1063,33 +1349,17 @@ MCLinuxRawClipboardItemRep::MCLinuxRawClipboardItemRep(MCLinuxRawClipboard* p_cl
     m_type.Reset(MCLinuxRawClipboard::CopyTypeForAtom(p_atom));
     MCAssert(*m_type != NULL);
     
-    // Request the data for this representation
-    gdk_selection_convert(p_clipboard->GetClipboardWindow(),
-                          p_selection, p_atom, GDK_CURRENT_TIME);
-    
-    // Wait for a SelectionNotify event that tells us the data is ready
-    bool t_timed_out = !WaitForSelectionNotify(p_selection, p_atom);
-    
-    // Get the data for this property
-    GdkAtom t_type;
-    gint t_format;
-    guchar* t_data = NULL;
-    gint t_data_length = 0;
-    if (!t_timed_out)
-    {
-        t_data_length = gdk_selection_property_get(p_clipboard->GetClipboardWindow(), &t_data, &t_type, &t_format);
-    }
-    
-    // Copy the data for this property
-    MCDataCreateWithBytes(t_data, t_data_length, &m_bytes);
-    g_free(t_data);
+    // The data for this representation is requested when it is wanted
+    m_source = p_clipboard;
 #endif
 }
 
 MCLinuxRawClipboardItemRep::MCLinuxRawClipboardItemRep(MCStringRef p_type, MCDataRef p_bytes) :
   MCRawClipboardItemRep(),
   m_type(MCValueRetain(p_type)),
-  m_bytes(MCValueRetain(p_bytes))
+  m_bytes(MCValueRetain(p_bytes)),
+  m_source(NULL),
+  m_atom(0)
 {
     ;
 }
@@ -1107,5 +1377,18 @@ MCStringRef MCLinuxRawClipboardItemRep::CopyTypeString() const
 
 MCDataRef MCLinuxRawClipboardItemRep::CopyData() const
 {
+#ifndef _SERVER
+    // OXT-Beyond: another program is asked for the data now, and only for this
+    // representation of it. Everything that it offers was fetched each time that
+    // the clipboard was looked at: a picture had to be encoded in a dozen formats
+    // to find out that there was one, and xsel lost its text to DELETE.
+    if (m_source != NULL)
+    {
+        m_bytes.Give(m_source->FetchExternalData(*m_type, m_atom));
+        if (*m_bytes == NULL)
+            m_bytes = kMCEmptyData;
+        m_source = NULL;
+    }
+#endif
     return MCValueRetain(*m_bytes);
 }
