@@ -1,1 +1,2 @@
 - A script that says `private` before a constant or a variable, as LiveCode Builder does (`private variable sCount`), gets an ordinary compile error at that line. It could end the engine before, LiveCode's too (oxt-beyond/beyond-experimental-dev#NNN)
+- A handler with a parameter named `it` can be called without a value for it. The first `get` in it ended the engine before, LiveCode's too. And such a handler no longer takes a little more memory at each call (oxt-beyond/beyond-experimental-dev#NNN)

@@ -36,9 +36,6 @@ struct MCHandlerParamInfo
 {
 	MCNameRef name;
 	bool is_reference : 1;
-	// OXT-Beyond: whether the parameter is named "it", found once when the
-	//   handler is parsed rather than on every call (MCHandler::exec)
-	bool is_it : 1;
 };
 
 struct MCHandlerConstantInfo

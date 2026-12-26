@@ -152,7 +152,6 @@ Parse_stat MCHandler::newparam(MCScriptPoint& sp)
 	MCU_realloc((char **)&pinfo, npnames, npnames + 1, sizeof(MCHandlerParamInfo));
 	pinfo[npnames] . is_reference = t_is_reference;
 	pinfo[npnames] . name = t_name;
-	pinfo[npnames] . is_it = MCNameIsEqualToCaseless(t_name, MCN_it);
 	npnames++;
 
 	return PS_NORMAL;
@@ -251,7 +250,14 @@ Parse_stat MCHandler::parse(MCScriptPoint &sp, Boolean isprop)
         
         // AL-2014-11-04: [[ Bug 13902 ]] Check if the param we just created was called 'it'.
         if (MCNameIsEqualToCaseless(pinfo[npnames - 1] . name, MCN_it))
+        {
             t_needs_it = false;
+            // OXT-Beyond: then this is what get and the like put their value
+            //   into. (It was made anew at each call that gave a value for the
+            //   parameter, and never deleted. A call that gave none ended the
+            //   engine at the first get)
+            m_it = new (nothrow) MCVarref(this, npnames - 1, True);
+        }
     }
 		
     // AL-2014-11-04: [[ Bug 13902 ]] Only define it as a var if it wasn't one of the parameter names.
@@ -385,11 +391,6 @@ Exec_stat MCHandler::exec(MCExecContext& ctxt, MCParameter *plist)
                 
 				newparams[i]->give_value(ctxt, t_value);
 			}
-            
-            // AL-2014-11-04: [[ Bug 13902 ]] If 'it' was this parameter's name then create the MCVarref as a
-            //  param type, with this handler and param index, so that use of the get command syncs up correctly.
-            if (i < npnames && pinfo[i] . is_it)
-                m_it = new (nothrow) MCVarref(this, i, True);
             
 			plist = plist->getnext();
 		}

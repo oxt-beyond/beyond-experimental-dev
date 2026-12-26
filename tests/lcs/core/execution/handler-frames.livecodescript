@@ -87,6 +87,29 @@ on frameTargetCommand pA, pB
    return pA & "-" & pB
 end frameTargetCommand
 
+-- A parameter may be named "it", and is then what get puts its value into
+private function _GetsIntoIt it
+   local tBefore
+   put it into tBefore
+   get "got"
+   return tBefore & ">" & it & ">" & param(1)
+end _GetsIntoIt
+
+private command _GetsIntoCallers @it
+   get it & "got"
+end _GetsIntoCallers
+
+private function _CountsDown it
+   local tBefore
+   put it into tBefore
+   if it > 1 then
+      get _CountsDown(it - 1)
+      return it & tBefore
+   end if
+   get "from" && it & ":"
+   return it & tBefore
+end _CountsDown
+
 on TestParametersByValue
    TestAssert "three parameters", _Sum(1, 2, 3) is 6
    TestAssert "a missing parameter is empty", _Sum(1, 2) is 3
@@ -123,6 +146,25 @@ on TestParametersByReference
    _AddOne tArray["n"]
    TestAssert "an array element passed by reference", tArray["n"] is 11
 end TestParametersByReference
+
+-- (The engine ended at the get when the first call gave no value for "it")
+on TestParameterNamedIt
+   local tValue, tArray
+   TestAssertIs "a parameter named it, without a value", _GetsIntoIt(), ">got>got"
+   TestAssertIs "   and with one", _GetsIntoIt("given"), "given>got>got"
+   TestAssertIs "   and without one again", _GetsIntoIt(), ">got>got"
+   get "mine"
+   put _GetsIntoIt("given") into tValue
+   TestAssertIs "   and it leaves the caller's it alone", it, "mine"
+   TestAssertIs "   and each call has its own", _CountsDown(3), "from 1:123"
+
+   put "have " into tValue
+   _GetsIntoCallers tValue
+   TestAssertIs "a reference parameter named it", tValue, "have got"
+   put "have " into tArray["a"]["b"]
+   _GetsIntoCallers tArray["a"]["b"]
+   TestAssertIs "   which can be an element", tArray["a"]["b"], "have got"
+end TestParameterNamedIt
 
 on TestDeepRecursion
    TestAssert "recursion 150 deep keeps each frame's locals", _Depth(150) is 150
