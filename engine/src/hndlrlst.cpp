@@ -515,8 +515,12 @@ Parse_stat MCHandlerlist::parse(MCObject *objptr, MCDataRef script_utf8)
 
 	// MW-2008-11-02: Its possible for the objptr to be NULL if this is inert execution
 	//   (for example 'getdefaultprinter()' on Linux) so don't indirect in this case.
+	// OXT-Beyond: the script of the object alone is a parentscript. A statement that is
+	//   sent to the object is compiled for it too, and so is an expression of which the
+	//   value is asked there. (The objects that have it as their behavior lost all that
+	//   they had in its variables then)
 	bool t_is_parent_script;
-	if (objptr != NULL)
+	if (objptr != NULL && objptr -> gethandlers() == this)
 		t_is_parent_script = objptr -> getisparentscript();
 	else
 		t_is_parent_script = false;
