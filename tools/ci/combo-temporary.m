@@ -27,16 +27,34 @@ static NSControl *control(int kind, NSRect f, BOOL on)
 	return r;
 }
 
-static void draw(CGContextRef ctx, int kind, NSRect frame, BOOL dark, BOOL on, BOOL flipped)
+// the ways to draw a cell: 0 lockFocus, no view (the engine's), 1 lockFocusFlipped,
+// no view, 2 lockFocus, the control as the view, 3 lockFocusFlipped, the control as
+// the view, 4 the control draws itself (drawRect:) flipped, 5 the view cached to a bitmap
+static void draw(CGContextRef ctx, int kind, NSRect frame, BOOL dark, BOOL on, int way)
 {
 	NSAppearance *a = [NSAppearance appearanceNamed:dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
 	NSControl *c = control(kind, frame, on);
 	[c setAppearance:a];
-	NSImage *image = [[NSImage alloc] initWithSize:frame.size];
-	if (flipped) [image lockFocusFlipped:YES]; else [image lockFocus];
 	NSRect r = NSMakeRect(0, 0, frame.size.width, frame.size.height);
-	[a performAsCurrentDrawingAppearance:^{ [[c cell] drawWithFrame:r inView:nil]; }];
-	[image unlockFocus];
+	NSImage *image = [[NSImage alloc] initWithSize:frame.size];
+	if (way == 5)
+	{
+		NSBitmapImageRep *rep = [c bitmapImageRepForCachingDisplayInRect:r];
+		if (rep != nil)
+		{
+			[c cacheDisplayInRect:r toBitmapImageRep:rep];
+			[image addRepresentation:rep];
+		}
+	}
+	else
+	{
+		if (way == 1 || way == 3 || way == 4) [image lockFocusFlipped:YES]; else [image lockFocus];
+		[a performAsCurrentDrawingAppearance:^{
+			if (way == 4) [c drawRect:r];
+			else [[c cell] drawWithFrame:r inView:way >= 2 ? c : nil];
+		}];
+		[image unlockFocus];
+	}
 	NSGraphicsContext *ns = [NSGraphicsContext graphicsContextWithCGContext:ctx flipped:NO];
 	[NSGraphicsContext saveGraphicsState];
 	[NSGraphicsContext setCurrentContext:ns];
@@ -46,23 +64,6 @@ static void draw(CGContextRef ctx, int kind, NSRect frame, BOOL dark, BOOL on, B
 	[image drawAtPoint:NSMakePoint(frame.origin.x, 0) fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1];
 	CGContextRestoreGState(ctx);
 	[NSGraphicsContext restoreGraphicsState];
-}
-
-// the pixels in which two contexts differ, and by how much at most
-static NSString *differ(CGContextRef a, CGContextRef b)
-{
-	size_t w = CGBitmapContextGetWidth(a), h = CGBitmapContextGetHeight(a), row = CGBitmapContextGetBytesPerRow(a);
-	const unsigned char *p = CGBitmapContextGetData(a), *q = CGBitmapContextGetData(b);
-	int n = 0, most = 0;
-	for (size_t y = 0; y < h; y++)
-		for (size_t x = 0; x < w; x++)
-		{
-			int d = 0;
-			for (int i = 0; i < 3; i++) d = MAX(d, abs(p[y * row + x * 4 + i] - q[y * row + x * 4 + i]));
-			if (d) n++;
-			most = MAX(most, d);
-		}
-	return [NSString stringWithFormat:@"%d by at most %d", n, most];
 }
 
 static NSString *png(CGContextRef c)
@@ -77,37 +78,21 @@ int main(int argc, char **argv)
 	@autoreleasepool
 	{
 		[NSApplication sharedApplication];
-		NSMutableString *out = [NSMutableString string];
-		[out appendFormat:@"%@, screen scale %g\n", [[NSProcessInfo processInfo] operatingSystemVersionString], [[NSScreen mainScreen] backingScaleFactor]];
-		int heights[] = {20, 22, 24, 26, 32};
-		for (int s = 1; s <= 2; s++)
-			for (int dark = 0; dark < 2; dark++)
+		NSOperatingSystemVersion v = [[NSProcessInfo processInfo] operatingSystemVersion];
+		printf("TEXT macOS %ld.%ld.%ld, screen scale %g\n", (long)v.majorVersion, (long)v.minorVersion, (long)v.patchVersion, [[NSScreen mainScreen] backingScaleFactor]);
+		for (int dark = 0; dark < 2; dark++)
+			for (int s = 1; s <= 2; s++)
 			{
-				// left lockFocus, right lockFocusFlipped; a row for each height, enabled and disabled
-				int W = 2 * 90, H = 0;
-				for (int i = 0; i < 5; i++) H += 2 * (heights[i] + 6);
-				CGContextRef sheet = context(W, H, s, dark);
-				int y = 3;
-				for (int i = 0; i < 5; i++)
-					for (int on = 1; on >= 0; on--)
-					{
-						int h = heights[i];
-						CGContextRef a = context(90, h + 6, s, dark), b = context(90, h + 6, s, dark);
-						draw(a, 0, NSMakeRect(5, 3, 80, h), dark, on, NO);
-						draw(b, 0, NSMakeRect(5, 3, 80, h), dark, on, YES);
-						[out appendFormat:@"x%d %@ height %d %@: %@\n", s, dark ? @"dark" : @"light", h, on ? @"enabled" : @"disabled", differ(a, b)];
-						draw(sheet, 0, NSMakeRect(5, y, 80, h), dark, on, NO);
-						draw(sheet, 0, NSMakeRect(95, y, 80, h), dark, on, YES);
-						y += h + 6;
-					}
+				// a column for each way; rows: enabled at 24 and 20, disabled at 24 points high
+				CGContextRef sheet = context(6 * 66, 88, s, dark);
+				for (int way = 0; way < 6; way++)
+				{
+					draw(sheet, 0, NSMakeRect(way * 66 + 3, 2, 60, 24), dark, YES, way);
+					draw(sheet, 0, NSMakeRect(way * 66 + 3, 32, 60, 20), dark, YES, way);
+					draw(sheet, 0, NSMakeRect(way * 66 + 3, 60, 60, 24), dark, NO, way);
+				}
 				printf("PNG x%d-%s %s\n", s, dark ? "dark" : "light", [png(sheet) UTF8String]);
 			}
-		// the other two that open a menu, as the engine draws them
-		CGContextRef other = context(180, 60, 1, NO);
-		draw(other, 1, NSMakeRect(5, 3, 80, 20), NO, YES, NO); draw(other, 1, NSMakeRect(95, 3, 80, 20), NO, YES, YES);
-		draw(other, 2, NSMakeRect(5, 30, 80, 22), NO, YES, NO); draw(other, 2, NSMakeRect(95, 30, 80, 22), NO, YES, YES);
-		printf("PNG others %s\n", [png(other) UTF8String]);
-		printf("TEXT %s\n", [[out stringByReplacingOccurrencesOfString:@"\n" withString:@"%0A"] UTF8String]);
 	}
 	return 0;
 }

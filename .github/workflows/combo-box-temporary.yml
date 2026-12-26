@@ -33,6 +33,11 @@ jobs:
           vtool -set-build-version macos 11.0 11.0 -replace -output engine-like native
           codesign -f -s - engine-like
           ./engine-like > out.txt
-          while read -r kind name rest; do
-            if [ "$kind" = PNG ]; then echo "::notice title=$name::$rest"; else echo "::notice title=text::$name $rest"; fi
-          done < out.txt
+          echo "::notice title=text::$(grep ^TEXT out.txt)"
+      # (an annotation holds 4096 characters, and a step ten of them)
+      - name: Light
+        run: |
+          for n in x1-light x2-light; do grep "^PNG $n " out.txt | cut -d' ' -f3 | fold -w 4000 | awk -v n="$n" '{ print "::notice title=" n "#" NR "::" $0 }'; done
+      - name: Dark
+        run: |
+          for n in x1-dark x2-dark; do grep "^PNG $n " out.txt | cut -d' ' -f3 | fold -w 4000 | awk -v n="$n" '{ print "::notice title=" n "#" NR "::" $0 }'; done
