@@ -144,14 +144,22 @@ TEST(theme_geometry, gtk_slider)
 // It has no arrows, and a thumb that is as long as the slider is thick
 {
 	const MCRectangle t_rect = { 0, 0, 104, 16 };
-	EXPECT_EQ("1,1,0,14 1,0,0,16 1,1,16,14 17,0,86,16 103,1,0,14", Text(MCThemeGtkSliderGetParts(t_rect, false, kGtkSlider, Values(0, 100, 0, 0), true)));
-	EXPECT_EQ("44,1,16,14", Text(MCThemeGtkSliderGetParts(t_rect, false, kGtkSlider, Values(0, 100, 0, 50), true) . thumb));
-	EXPECT_EQ("87,1,16,14", Text(MCThemeGtkSliderGetParts(t_rect, false, kGtkSlider, Values(0, 100, 0, 100), true) . thumb));
+	EXPECT_EQ("1,1,0,14 1,0,0,16 1,1,16,14 17,0,86,16 103,1,0,14", Text(MCThemeGtkSliderGetParts(t_rect, false, kGtkSlider, Values(0, 100, 0, 0))));
+	EXPECT_EQ("44,1,16,14", Text(MCThemeGtkSliderGetParts(t_rect, false, kGtkSlider, Values(0, 100, 0, 50)) . thumb));
+	EXPECT_EQ("87,1,16,14", Text(MCThemeGtkSliderGetParts(t_rect, false, kGtkSlider, Values(0, 100, 0, 100)) . thumb));
 
-	// (That of one that stands ends a little too far down)
-	EXPECT_EQ("1,1,14,16", Text(MCThemeGtkSliderGetParts(Turned(t_rect), true, kGtkSlider, Values(0, 100, 0, 0), true) . thumb));
-	EXPECT_EQ("1,45,14,16", Text(MCThemeGtkSliderGetParts(Turned(t_rect), true, kGtkSlider, Values(0, 100, 0, 50), true) . thumb));
-	EXPECT_EQ("1,88,14,16", Text(MCThemeGtkSliderGetParts(Turned(t_rect), true, kGtkSlider, Values(0, 100, 0, 100), true) . thumb));
+	// That of one that stands went as far down as if it stood for one value: here past the
+	// end, by a tenth of the slider
+	EXPECT_EQ("1,87,14,16", Text(MCThemeGtkSliderGetParts(Turned(t_rect), true, kGtkSlider, Values(0, 10, 0, 10)) . thumb));
+	EXPECT_EQ("1,1,14,16", Text(MCThemeGtkSliderGetParts(Turned(t_rect), true, kGtkSlider, Values(0, 100, 0, 0)) . thumb));
+	EXPECT_EQ("1,44,14,16", Text(MCThemeGtkSliderGetParts(Turned(t_rect), true, kGtkSlider, Values(0, 100, 0, 50)) . thumb));
+	EXPECT_EQ("1,87,14,16", Text(MCThemeGtkSliderGetParts(Turned(t_rect), true, kGtkSlider, Values(0, 100, 0, 100)) . thumb));
+
+	// That of one from 0 to 1, or with one value only, was as long as the slider
+	EXPECT_EQ("1,1,16,14", Text(MCThemeGtkSliderGetParts(t_rect, false, kGtkSlider, Values(0, 1, 0, 0)) . thumb));
+	EXPECT_EQ("44,1,16,14", Text(MCThemeGtkSliderGetParts(t_rect, false, kGtkSlider, Values(0, 1, 0, 0.5)) . thumb));
+	EXPECT_EQ("87,1,16,14", Text(MCThemeGtkSliderGetParts(t_rect, false, kGtkSlider, Values(0, 1, 0, 1)) . thumb));
+	EXPECT_EQ("1,1,16,14", Text(MCThemeGtkSliderGetParts(t_rect, false, kGtkSlider, Values(7, 7, 0, 7)) . thumb));
 }
 
 TEST(theme_geometry, gtk_thumbs_that_are_all_as_long)
@@ -325,6 +333,8 @@ TEST(theme_geometry, one_that_stands_is_as_one_that_lies)
 					EXPECT_EQ(Text(MCThemeLookScaleGetThumb(t_rect, false, t_values, 11, 21)),
 						Text(Turned(MCThemeLookScaleGetThumb(Turned(t_rect), true, t_values, 11, 21))));
 
+					EXPECT_EQ(Text(MCThemeGtkSliderGetParts(t_rect, false, kGtkSlider, t_values)),
+						Text(Turned(MCThemeGtkSliderGetParts(Turned(t_rect), true, kGtkSlider, t_values))));
 					EXPECT_EQ(Text(MCThemeGtkScrollbarGetParts(t_rect, false, kGtkScrollbar, t_values, t_proportional)),
 						Text(Turned(MCThemeGtkScrollbarGetParts(Turned(t_rect), true, kGtkScrollbar, t_values, t_proportional))));
 				}

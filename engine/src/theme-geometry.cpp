@@ -100,81 +100,83 @@ MCRectangle MCThemeScrollbarPartGetRect(const MCThemeScrollbarParts& p_parts, Wi
 
 ////////////////////////////////////////////////////////////////////////////////
 
-// Where a thumb starts along its bar, and how long it is
-struct MCThemeThumbPlace
+// A stretch along a bar: that of a track, or of a thumb
+struct MCThemeStretch
 {
 	int32_t start;
 	int32_t length;
 };
 
-// A thumb that is as long as what it stands for, that is p_size of the range, but no
-// shorter than this. Its track is so long, and starts here
-static MCThemeThumbPlace MCThemePlaceThumb(int32_t p_from, int32_t p_track, const MCWidgetScrollBarInfo& p_values, double p_size, int32_t p_shortest)
+// A thumb that is as long on its track as what it stands for is in the range, but no
+// shorter than this
+static MCThemeStretch MCThemePlaceThumb(const MCThemeStretch& p_track, const MCWidgetScrollBarInfo& p_values, int32_t p_shortest)
 {
-	MCThemeThumbPlace t_thumb;
-	t_thumb . start = p_from;
+	MCThemeStretch t_thumb;
+	t_thumb . start = p_track . start;
 
 	double t_range;
 	t_range = p_values . endvalue - p_values . startvalue;
 	if (t_range == 0.0 || fabs(t_range) == p_values . thumbsize)
 	{
 		// (There is nowhere to go)
-		t_thumb . length = p_track - 1;
+		t_thumb . length = p_track . length - 1;
 		return t_thumb;
 	}
 
-	t_thumb . start += (int32_t)(p_track * (p_values . thumbpos - p_values . startvalue) / t_range);
+	t_thumb . start += (int32_t)(p_track . length * (p_values . thumbpos - p_values . startvalue) / t_range);
 	t_range = fabs(t_range);
-	t_thumb . length = (uint2)(int32_t)(p_size * p_track / t_range);
+	t_thumb . length = (uint2)(int32_t)(p_values . thumbsize * p_track . length / t_range);
 	if (t_thumb . length < p_shortest)
 	{
 		// It is longer than it should be, so it goes less far
-		t_thumb . start -= (int32_t)((p_shortest - t_thumb . length) * (p_values . thumbpos + p_size - p_values . startvalue) / t_range);
-		t_thumb . start = MCMax(t_thumb . start, p_from);
+		t_thumb . start -= (int32_t)((p_shortest - t_thumb . length) * (p_values . thumbpos + p_values . thumbsize - p_values . startvalue) / t_range);
+		t_thumb . start = MCMax(t_thumb . start, p_track . start);
 		t_thumb . length = p_shortest;
 	}
 	return t_thumb;
 }
 
-// One that is always as long, and goes so far from there. (Where there is no place for it,
-// it stays there)
-static MCThemeThumbPlace MCThemePlaceFixedThumb(int32_t p_from, int32_t p_way, const MCWidgetScrollBarInfo& p_values)
+// One that is always as long. (Where there is no place for it, it stays at the start)
+static MCThemeStretch MCThemePlaceFixedThumb(const MCThemeStretch& p_track, const MCWidgetScrollBarInfo& p_values)
 {
-	MCThemeThumbPlace t_thumb;
-	t_thumb . start = p_from;
+	MCThemeStretch t_thumb;
+	t_thumb . start = p_track . start;
 	t_thumb . length = kMCThemeFixedThumbLength;
 
 	double t_range;
 	t_range = p_values . endvalue - p_values . startvalue;
 	t_range -= t_range < 0 ? -p_values . thumbsize : p_values . thumbsize;
-	if (t_range != 0.0 && p_way > 0)
-		t_thumb . start += (int32_t)(p_way * (p_values . thumbpos - p_values . startvalue) / t_range);
+	if (t_range != 0.0 && p_track . length > kMCThemeFixedThumbLength)
+		t_thumb . start += (int32_t)((p_track . length - kMCThemeFixedThumbLength) * (p_values . thumbpos - p_values . startvalue) / t_range);
 	return t_thumb;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 
-// The arrows of GTK's scrollbars are so long, and what the thumb stands for is p_size
-static MCThemeScrollbarParts MCThemeGtkGetParts(const Bar& p_bar, const MCThemeGtkScrollbarMetrics& p_metrics, int32_t p_arrow, bool p_has_thumb, const MCWidgetScrollBarInfo& p_values, double p_size, bool p_proportional)
+// The track of a theme of GTK is between two arrows that are so long
+static MCThemeStretch MCThemeGtkGetTrack(const Bar& p_bar, const MCThemeGtkScrollbarMetrics& p_metrics, int32_t p_arrow)
+{
+	MCThemeStretch t_track;
+	t_track . start = p_bar . start + p_metrics . border + p_arrow;
+	t_track . length = p_bar . length - 2 * (p_metrics . border + p_arrow);
+	return t_track;
+}
+
+static MCThemeScrollbarParts MCThemeGtkGetParts(const Bar& p_bar, const MCThemeGtkScrollbarMetrics& p_metrics, const MCThemeStretch& p_track, const MCThemeStretch *p_thumb)
 {
 	int32_t t_thickness;
 	t_thickness = p_metrics . thickness;
 	if (t_thickness < 1)
 		t_thickness += 2 * p_metrics . border;
 
-	int32_t t_side;
+	int32_t t_side, t_track_end;
 	t_side = p_bar . side + p_metrics . border;
-
-	int32_t t_first, t_from, t_to, t_last;
-	t_first = p_bar . start + p_metrics . border;
-	t_from = t_first + p_arrow;
-	t_last = p_bar . start + p_bar . length - p_metrics . border;
-	t_to = t_last - p_arrow;
+	t_track_end = p_track . start + p_track . length;
 
 	MCThemeScrollbarParts t_parts;
-	t_parts . less = p_bar . Between(t_first, t_from, t_side, t_thickness);
-	t_parts . more = p_bar . Between(t_to, t_last, t_side, t_thickness);
-	if (!p_has_thumb)
+	t_parts . less = p_bar . Between(p_bar . start + p_metrics . border, p_track . start, t_side, t_thickness);
+	t_parts . more = p_bar . Between(t_track_end, p_bar . start + p_bar . length - p_metrics . border, t_side, t_thickness);
+	if (p_thumb == nil)
 	{
 		t_parts . thumb = kMCEmptyRectangle;
 		t_parts . before = p_bar . Between(p_bar . start, p_bar . start + p_bar . length, p_bar . side, t_thickness);
@@ -182,19 +184,13 @@ static MCThemeScrollbarParts MCThemeGtkGetParts(const Bar& p_bar, const MCThemeG
 		return t_parts;
 	}
 
-	MCThemeThumbPlace t_thumb;
-	if (p_proportional)
-		t_thumb = MCThemePlaceThumb(t_from, t_to - t_from, p_values, p_size, p_bar . thickness);
-	else
-		t_thumb = MCThemePlaceFixedThumb(t_from, t_to - t_from - kMCThemeFixedThumbLength, p_values);
-
 	// The track is as thick as the arrows and what is around them
-	int32_t t_end, t_track_thickness;
-	t_end = t_thumb . start + t_thumb . length;
+	int32_t t_thumb_end, t_track_thickness;
+	t_thumb_end = p_thumb -> start + p_thumb -> length;
 	t_track_thickness = t_thickness + 2 * p_metrics . border;
-	t_parts . thumb = p_bar . Between(t_thumb . start, t_end, t_side, t_thickness);
-	t_parts . before = p_bar . Between(t_from, t_thumb . start, p_bar . side, t_track_thickness);
-	t_parts . after = p_bar . Between(t_end, t_to, p_bar . side, t_track_thickness);
+	t_parts . thumb = p_bar . Between(p_thumb -> start, t_thumb_end, t_side, t_thickness);
+	t_parts . before = p_bar . Between(p_track . start, p_thumb -> start, p_bar . side, t_track_thickness);
+	t_parts . after = p_bar . Between(t_thumb_end, t_track_end, p_bar . side, t_track_thickness);
 	return t_parts;
 }
 
@@ -202,19 +198,43 @@ MCThemeScrollbarParts MCThemeGtkScrollbarGetParts(const MCRectangle& p_rect, boo
 {
 	Bar t_bar(p_rect, p_vertical);
 
+	MCThemeStretch t_track;
+	t_track = MCThemeGtkGetTrack(t_bar, p_metrics, p_metrics . arrow);
+
 	// (A short one is all track)
-	bool t_has_thumb;
-	t_has_thumb = p_values . thumbsize != 0 && t_bar . length > t_bar . thickness * 3;
-	return MCThemeGtkGetParts(t_bar, p_metrics, p_metrics . arrow, t_has_thumb, p_values, p_values . thumbsize, p_proportional);
+	if (p_values . thumbsize == 0 || t_bar . length <= t_bar . thickness * 3)
+		return MCThemeGtkGetParts(t_bar, p_metrics, t_track, nil);
+
+	MCThemeStretch t_thumb;
+	if (p_proportional)
+		t_thumb = MCThemePlaceThumb(t_track, p_values, t_bar . thickness);
+	else
+		t_thumb = MCThemePlaceFixedThumb(t_track, p_values);
+	return MCThemeGtkGetParts(t_bar, p_metrics, t_track, &t_thumb);
 }
 
-MCThemeScrollbarParts MCThemeGtkSliderGetParts(const MCRectangle& p_rect, bool p_vertical, const MCThemeGtkScrollbarMetrics& p_metrics, const MCWidgetScrollBarInfo& p_values, bool p_proportional)
+MCThemeScrollbarParts MCThemeGtkSliderGetParts(const MCRectangle& p_rect, bool p_vertical, const MCThemeGtkScrollbarMetrics& p_metrics, const MCWidgetScrollBarInfo& p_values)
 {
-	// (Its thumb stands for one value)
+	Bar t_bar(p_rect, p_vertical);
+
+	MCThemeStretch t_track;
+	t_track = MCThemeGtkGetTrack(t_bar, p_metrics, 0);
+
+	// Its thumb stands for no part of the range. It is as long as the slider is thick, and
+	// that of a slider that has only one value stays at the start
 	MCWidgetScrollBarInfo t_values;
 	t_values = p_values;
-	t_values . thumbsize = 1;
-	return MCThemeGtkGetParts(Bar(p_rect, p_vertical), p_metrics, 0, true, t_values, p_vertical ? 1 : 0, p_proportional);
+	t_values . thumbsize = 0;
+
+	MCThemeStretch t_thumb;
+	if (t_values . endvalue != t_values . startvalue)
+		t_thumb = MCThemePlaceThumb(t_track, t_values, t_bar . thickness);
+	else
+	{
+		t_thumb . start = t_track . start;
+		t_thumb . length = t_bar . thickness;
+	}
+	return MCThemeGtkGetParts(t_bar, p_metrics, t_track, &t_thumb);
 }
 
 MCRectangle MCThemeGtkScrollbarGetTrack(const MCRectangle& p_rect, bool p_vertical, const MCThemeScrollbarParts& p_parts, int32_t p_border)
@@ -330,15 +350,18 @@ MCRectangle MCThemeLookScrollbarGetThumb(const MCRectangle& p_rect, bool p_verti
 	Bar t_bar(p_rect, p_vertical);
 
 	// (The arrows are square)
-	int32_t t_from, t_track;
-	t_from = t_bar . start + t_bar . thickness;
-	t_track = t_bar . length - 2 * t_bar . thickness;
+	MCThemeStretch t_track;
+	t_track . start = t_bar . start + t_bar . thickness;
+	t_track . length = t_bar . length - 2 * t_bar . thickness;
 
-	MCThemeThumbPlace t_thumb;
+	MCThemeStretch t_thumb;
 	if (p_proportional)
-		t_thumb = MCThemePlaceThumb(t_from, t_track + 1, p_values, p_values . thumbsize, p_shortest_thumb);
+	{
+		t_track . length += 1;
+		t_thumb = MCThemePlaceThumb(t_track, p_values, p_shortest_thumb);
+	}
 	else
-		t_thumb = MCThemePlaceFixedThumb(t_from, t_track - kMCThemeFixedThumbLength, p_values);
+		t_thumb = MCThemePlaceFixedThumb(t_track, p_values);
 	return t_bar . Between(t_thumb . start, t_thumb . start + t_thumb . length);
 }
 

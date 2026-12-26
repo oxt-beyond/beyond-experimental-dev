@@ -57,7 +57,7 @@ struct MCThemeGtkScrollbarMetrics
 };
 
 MCThemeScrollbarParts MCThemeGtkScrollbarGetParts(const MCRectangle& p_rect, bool p_vertical, const MCThemeGtkScrollbarMetrics& p_metrics, const MCWidgetScrollBarInfo& p_values, bool p_proportional);
-MCThemeScrollbarParts MCThemeGtkSliderGetParts(const MCRectangle& p_rect, bool p_vertical, const MCThemeGtkScrollbarMetrics& p_metrics, const MCWidgetScrollBarInfo& p_values, bool p_proportional);
+MCThemeScrollbarParts MCThemeGtkSliderGetParts(const MCRectangle& p_rect, bool p_vertical, const MCThemeGtkScrollbarMetrics& p_metrics, const MCWidgetScrollBarInfo& p_values);
 // What is drawn below them: it is as long as all of them and the border at both ends
 MCRectangle MCThemeGtkScrollbarGetTrack(const MCRectangle& p_rect, bool p_vertical, const MCThemeScrollbarParts& p_parts, int32_t p_border);
 

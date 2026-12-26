@@ -532,12 +532,11 @@ MCThemeScrollbarParts MCNativeTheme::getscrollbarparts(const MCWidgetInfo& winfo
 
 	const MCWidgetScrollBarInfo& t_values = *(const MCWidgetScrollBarInfo *)winfo.data;
 
-	bool t_vertical, t_proportional;
+	bool t_vertical;
 	t_vertical = (winfo.attributes & WTHEME_ATT_SBVERTICAL) != 0;
-	t_proportional = MCInterfaceControlSettings() . proportional_thumbs;
 	if (winfo.type == WTHEME_TYPE_SLIDER)
-		return MCThemeGtkSliderGetParts(srect, t_vertical, gtk_scrollbar_metrics(true), t_values, t_proportional);
-	return MCThemeGtkScrollbarGetParts(srect, t_vertical, gtk_scrollbar_metrics(false), t_values, t_proportional);
+		return MCThemeGtkSliderGetParts(srect, t_vertical, gtk_scrollbar_metrics(true), t_values);
+	return MCThemeGtkScrollbarGetParts(srect, t_vertical, gtk_scrollbar_metrics(false), t_values, MCInterfaceControlSettings() . proportional_thumbs);
 }
 
 void MCNativeTheme::getwidgetrect(const MCWidgetInfo &winfo,
