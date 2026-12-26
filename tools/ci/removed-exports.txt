@@ -13,22 +13,19 @@
 # release no longer has the name either.
 
 # libffi, in the engine and the xTalk Builder programs on macOS and Linux: the
-# parts of a call that are written in each kind of processor's own assembly.
-# Only libffi's ffi_call and closures go to them, and those were never
-# exported. libffi 3.8.3 hides these too.
-ffi_call_unix64
-ffi_closure_unix64
-ffi_call_SYSV
-ffi_closure_SYSV
-ffi_closure_SYSV_V
-ffi_closure_trampoline_table_page
+# parts of a call and of a callback that are in each kind of processor's own
+# assembly. libffi 3.8.3 hides them.
+ffi_call_unix64                    # only libffi's ffi_call goes to it, and that was never exported
+ffi_call_SYSV                      # only libffi's ffi_call goes to it, and that was never exported
+ffi_closure_unix64                 # only a callback made by libffi goes to it, by its address
+ffi_closure_SYSV                   # only a callback made by libffi goes to it, by its address
+ffi_closure_SYSV_V                 # only a callback made by libffi goes to it, by its address
+ffi_closure_trampoline_table_page  # where libffi copies its callbacks from on a Mac; no function
 
 # The library that prints to PDF. The engine loads it itself for "open
 # printing to pdf" and calls one function of it, MCCustomPrinterCreate, which
 # is still there. Parts of the drawing library that it is made with could be
-# seen from outside too, by accident and not the same on each platform: cairo
-# on Windows, and pixman, which draws for cairo, on Linux. No document, header
-# or extension names them. On Linux pixman has to be hidden: GTK brings one of
-# its own, whose functions cairo could get instead.
-cairo_*
-pixman_*
+# seen from outside too, by accident and not the same on each platform. No
+# document, header or extension names them.
+cairo_*   # Windows: cairo's functions inside revpdfprinter, which nothing else calls
+pixman_*  # Linux: what draws for that cairo; hidden, or it would get those of GTK's own pixman
