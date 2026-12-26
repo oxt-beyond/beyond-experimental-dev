@@ -1,0 +1,7 @@
+- Secure sockets: what goes wrong with one no longer ends another. When a server hung up without saying so first, as many do, or its certificate was refused, another secure connection that was waiting for data ended with that error, so one failed download could end the others (oxt-beyond/beyond-experimental-dev#NNN)
+- Secure sockets: while a connection waits for the server's part of the handshake, the engine uses no processor. It kept a whole one busy (oxt-beyond/beyond-experimental-dev#NNN)
+- Secure sockets: a server that hangs up without saying so first gives `socketClosed`, also while a `read` waits, as in LiveCode. Up to 0.2.9 it could be a `socketError` with "unexpected eof while reading" (oxt-beyond/beyond-experimental-dev#NNN)
+- Secure sockets: the error of a connection that was opened `without verification` is what went wrong, no longer what is wrong with its certificate (oxt-beyond/beyond-experimental-dev#NNN)
+- Secure sockets on Windows and macOS: a `read` right after `open secure socket` waits for the connection. It could close it (oxt-beyond/beyond-experimental-dev#NNN)
+- `sslCertificates`: a folder gives the certificates in its .pem files. Nothing in it was found before. On Linux, a system that keeps its certificates only as single files works without `sslCertificates` too (oxt-beyond/beyond-experimental-dev#NNN)
+- `encrypt` and `decrypt` with a key: `the result` tells their own error, not that of a secure connection before them (oxt-beyond/beyond-experimental-dev#NNN)
