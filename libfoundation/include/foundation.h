@@ -892,7 +892,13 @@ constexpr uint64_t MCSwapInt(uint64_t x)
 	return (x >> 56) | ((x >> 40) & 0xff00) | ((x >> 24) & 0xff0000) | ((x >> 8) & 0xff000000) |
 			((x & 0xff000000) << 8) | ((x & 0xff0000) << 24) | ((x & 0xff00) << 40) | (x << 56);
 }
-constexpr int64_t MCSwapInt(int64_t x) { return int16_t(MCSwapInt(uint64_t(x))); }
+constexpr int64_t MCSwapInt(int64_t x) { return int64_t(MCSwapInt(uint64_t(x))); }
+
+#ifdef __WINDOWS__
+/* A unichar_t is a wchar_t there, a type of its own. Without this C++ takes the
+ * form for 32 bits, and what is left when that comes back into 16 bits is zero. */
+constexpr unichar_t MCSwapInt(unichar_t x) { return unichar_t(MCSwapInt(uint16_t(x))); }
+#endif
 
 constexpr uint16_t MCSwapInt16(uint16_t x) { return MCSwapInt(x); }
 constexpr uint32_t MCSwapInt32(uint32_t x) { return MCSwapInt(x); }

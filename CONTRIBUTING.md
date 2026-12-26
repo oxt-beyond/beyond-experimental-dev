@@ -148,13 +148,13 @@ format.
   names that no one chose to export do not count: on Linux and macOS
   those that begin with an underscore, and ICU's.
 - Externals that people have were made years ago, by other compilers.
-  Every Windows and Linux build but the one for arm64, which has no old
-  ones, loads a set of them and uses it
+  Every build for Windows, Linux and macOS but Linux's for arm64, which
+  has no old ones, loads a set of them and uses it
   (`tools/ci/old_externals_check.py --bin <your build's>`): revXML,
-  revZip, revSpeech (on Windows) and revDB with its drivers, the 32-bit
+  revZip, revSpeech (not on Linux) and revDB with its drivers, the 32-bit
   ones from LiveCode Community 9.6.3 and the 64-bit ones from the first
-  OXT-Beyond for the system, 0.0.1 on Windows and 0.1.0 on Linux, and the
-  old and the new revDB each with the other's drivers.
+  OXT-Beyond for the system, 0.0.1 on Windows and 0.1.0 on Linux and
+  macOS, and the old and the new revDB each with the other's drivers.
 - Add new behaviour under new syntax or an option, not by changing what
   existing syntax does.
 - When a fix has to change behaviour (a crash, a security hole), keep

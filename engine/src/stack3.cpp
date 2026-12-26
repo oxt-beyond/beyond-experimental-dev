@@ -571,7 +571,7 @@ IO_stat MCStack::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_t
 	
 	// MW-2012-02-17: [[ LogFonts ]] Build the logical font table for the stack and
 	//   its children.
-	MCLogicalFontTableBuild(this, 0);
+	MCLogicalFontTableBuild(this, 0, p_version);
 
 	if (editing != NULL)
 		stopedit();

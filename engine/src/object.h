@@ -1055,6 +1055,14 @@ public:
 
 	// MW-2012-02-16: [[ LogFonts ]] Return whether the object's text is unicode.
 	bool hasunicode(void) const { return (m_font_flags & FF_HAS_UNICODE) != 0; }
+	// OXT-Beyond: say that it is. (MCLogicalFontTableBuild does, for a save.)
+	void sethasunicode(bool p_unicode)
+	{
+		if (p_unicode)
+			m_font_flags |= FF_HAS_UNICODE;
+		else
+			m_font_flags &= ~FF_HAS_UNICODE;
+	}
 
 	// True if the script of this object has the handler (HH_CLOSE_CONTROL, say),
 	// or that of its behavior or of one of the behavior's

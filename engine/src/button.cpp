@@ -3573,6 +3573,11 @@ void MCButton::trytochangetonative(void)
 	switchunicode(false);
 }
 
+bool MCButton::hasnativetexts(void) const
+{
+	return MCStringIsNative(label) && MCStringIsNative(menustring) && MCStringIsNative(acceltext);
+}
+
 ///////////////////////////////////////////////////////////////////////////////
 //
 //  SAVING AND LOADING

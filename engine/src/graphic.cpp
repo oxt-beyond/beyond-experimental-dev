@@ -1784,12 +1784,8 @@ IO_stat MCGraphic::extendedload(MCObjectInputStream& p_stream, uint32_t p_versio
 	return t_stat;
 }
 
-IO_stat MCGraphic::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_t p_version)
+void MCGraphic::checklabel(void)
 {
-	uint2 i;
-	IO_stat stat;
-
-	// Ensure that the F_G_LABEL and FF_HAS_UNICODE flags is set correctly
 	if (MCStringIsEmpty(label))
 		flags &= ~F_G_LABEL;
 	else 
@@ -1799,7 +1795,14 @@ IO_stat MCGraphic::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32
 		m_font_flags &= ~FF_HAS_UNICODE;
 	else
 		m_font_flags |= FF_HAS_UNICODE;
+}
 
+IO_stat MCGraphic::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_t p_version)
+{
+	uint2 i;
+	IO_stat stat;
+
+	checklabel();
 	
 	if ((stat = IO_write_uint1(OT_GRAPHIC, stream)) != IO_NORMAL)
 		return stat;

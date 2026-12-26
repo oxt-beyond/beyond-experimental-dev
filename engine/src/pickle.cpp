@@ -174,7 +174,7 @@ static IO_stat pickle_object_to_stream(IO_handle p_stream, uint32_t p_version, M
 	if (t_stat == IO_NORMAL)
 	{
 		// Build the logical font table for the object.
-		MCLogicalFontTableBuild(p_object, p_part);
+		MCLogicalFontTableBuild(p_object, p_part, p_version);
         
 		// Write out the font table to the stream.
 		MCLogicalFontTableSave(p_stream, p_version);
