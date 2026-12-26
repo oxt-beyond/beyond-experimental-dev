@@ -152,8 +152,12 @@ class WhatEveryTargetGets(unittest.TestCase):
             self.hold(platform, 'make', cef, ['-std=c++17'], ['-std=c++17', '-std=c++20'])
 
     def test_android_and_the_web(self):
-        # what runs on the machine that builds is Linux's, browser and all
-        cef = {(name, 'host') for name in CEF_ON_LINUX}
+        # What runs on the machine that builds is made for that machine
+        # (config/arch.gypi asks uname): on Linux x86-64 that is the browser
+        # with its CEF code too, on a Mac or on ARM there is no CEF
+        here = os.uname()
+        cef = {(name, 'host') for name in CEF_ON_LINUX
+               if here.sysname == 'Linux' and here.machine == 'x86_64'}
         for platform in ('android', 'web'):
             self.hold(platform, 'make', cef, ['-std=c++17'], ['-std=c++17', '-std=c++20'])
 
