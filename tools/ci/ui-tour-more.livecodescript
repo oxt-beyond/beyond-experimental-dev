@@ -1834,8 +1834,9 @@ function moreListOpen
    return the visible of stack "ideAutoCompletePopup" and the right of stack "ideAutoCompletePopup" > 0
 end moreListOpen
 
--- a variable's own window, opened from the Variables pane while a script
--- is stopped at a breakpoint: a value, an array and an item of the array
+-- the Script Editor while a script is stopped at a breakpoint, with the
+-- line it stands on chosen and its variables below, and a variable's own
+-- window, opened from there: a value, an array and an item of the array
 on tour_more_se_variables
    local tButton, tSE, tUntil, tError
    if there is not a stack kMoreStops then
@@ -1902,6 +1903,8 @@ on moreVariablesNow pSE, pTries
       set the defaultStack to the short name of stack pSE
       send "setCurrentTab" && quote & "Variables" & quote to group "Pane Tabs" of stack pSE
       dispatch "seSetDebugContext" to stack pSE with tContext
+      tourWait 600
+      moreShotStack pSE, "g17-se-stopped"
       put the long id of group "Variables" of group "Panes" of card "Main" of stack pSE into tPane
       put the pathDelimiter of widget "tree" of tPane into tDelimiter
       repeat for each item tPath in "tCount,tList,long"
