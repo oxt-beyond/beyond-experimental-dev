@@ -25,19 +25,22 @@
 # accented letter ended the engine there), both in #699. valgrind's memcheck
 # step in Build (Linux) checks a list of tests; this checks them all.
 #
-# It builds the standalone engine (with the prebuilt libraries built here,
-# not the Linux builds', which are built in Ubuntu 20.04) and the externals
-# whose tests free what the engine or libexternal made, or the other way
-# round (revdb, dbsqlite, revxml and revzip), and takes the other externals
-# and the extensions beside them from the newest Build (Linux) run on main,
-# as the fuzzing does (fuzz.yml), and the browser's (CEF) files its build
-# links against and copies from that run too. ASan checks that memory is
-# freed with the function that made it, and main's externals would not have
-# a pull request's fixes. The engine and the externals are copied into that
-# bin folder, not linked: the engine looks for its extensions beside its
-# own file.
+# It builds the standalone engine, the server engine that some of the tests
+# start (with the prebuilt libraries built here, not the Linux builds', which
+# are built in Ubuntu 20.04) and the externals whose tests free what the
+# engine or libexternal made, or the other way round (revdb, dbsqlite, revxml
+# and revzip), and takes the other externals and the extensions beside them
+# from the newest Build (Linux) run on main, as the fuzzing does (fuzz.yml),
+# and the browser's (CEF) files its build links against and copies from that
+# run too. ASan checks that memory is freed with the function that made it,
+# and main's externals would not have a pull request's fixes. The engines and
+# the externals are copied into that bin folder, not linked: an engine looks
+# for its extensions beside its own file.
 #
-#   - every night, and by hand (Run workflow);
+#   - every night, on the commit that run built: main is built once a night
+#     (nightly.yml), and what was merged since may have tests that need an
+#     external or an extension that came with them;
+#   - by hand (Run workflow), on the branch's newest commit;
 #   - on a pull request that changes this file or tools/ci/asan_reports.py,
 #     to show that it still builds and runs.
 #
@@ -107,9 +110,33 @@ jobs:
       # The externals built with ASan, each <target>.so but for "external-"
       ASAN_EXTERNALS: external-revdb dbsqlite external-revxml external-revzip
     steps:
+      # First, for its commit
+      - name: Find the build
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          found=$(gh api "repos/$GH_REPO/actions/artifacts?name=OXT-Beyond-linux-x86_64-bin&per_page=100" \
+            --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main"
+                    and .workflow_run.head_repository_id == .workflow_run.repository_id)]
+                  | sort_by(.created_at) | last | .workflow_run // empty | "\(.id) \(.head_sha)"')
+          read -r RUN_ID SHA <<< "$found"
+          if [ -z "$RUN_ID" ]; then
+            echo "::error::there is no OXT-Beyond-linux-x86_64-bin of main that has not expired"
+            exit 1
+          fi
+          url="$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$RUN_ID"
+          echo "Externals and extensions from the Linux x86_64 build of [run $RUN_ID]($url), made from $SHA." |
+            tee -a "$GITHUB_STEP_SUMMARY"
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
+      # (an empty ref is the commit that started the run)
       - name: Check out
         uses: actions/checkout@v7
         with:
+          ref: ${{ github.event_name == 'schedule' && steps.find.outputs.sha || '' }}
           persist-credentials: false
 
       - name: Install build tools and headers
@@ -168,24 +195,6 @@ jobs:
           cd prebuilt
           PREBUILT_LOCAL_DIR="$PWD/packaged" PREBUILT_SKIP_VERIFY=1 ./fetch-libraries.sh linux "$ARCH"
 
-      - name: Find the build
-        id: find
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          RUN_ID=$(gh api "repos/$GH_REPO/actions/artifacts?name=OXT-Beyond-linux-x86_64-bin&per_page=100" \
-            --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main"
-                    and .workflow_run.head_repository_id == .workflow_run.repository_id)]
-                  | sort_by(.created_at) | last | .workflow_run.id // empty')
-          if [ -z "$RUN_ID" ]; then
-            echo "::error::there is no OXT-Beyond-linux-x86_64-bin of main that has not expired"
-            exit 1
-          fi
-          url="$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$RUN_ID"
-          echo "Externals and extensions from the Linux x86_64 build of [run $RUN_ID]($url)." | tee -a "$GITHUB_STEP_SUMMARY"
-          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
-
       - name: Download the build
         uses: actions/download-artifact@v8
         with:
@@ -221,27 +230,29 @@ jobs:
       - name: Configure
         run: make config-linux-"$ARCH"
 
-      # The build runs tools it has just built with ASan (lc-compile among
-      # them), hence ASAN_OPTIONS here too
-      - name: Build the standalone engine with ASan
+      # The server engine too: the tests come with this commit's, and the one
+      # in the build may be older. The build runs tools it has just built with
+      # ASan (lc-compile among them), hence ASAN_OPTIONS here too
+      - name: Build the engines with ASan
         env:
           ASAN_OPTIONS: detect_leaks=0
         run: |
-          make -C build-linux-"$ARCH"/livecode standalone $ASAN_EXTERNALS BUILDTYPE=Release -j"$(nproc)" \
+          make -C build-linux-"$ARCH"/livecode standalone server $ASAN_EXTERNALS BUILDTYPE=Release -j"$(nproc)" \
             CFLAGS="$SANITIZE" CXXFLAGS="$SANITIZE" \
             LDFLAGS=-fsanitize=address LDFLAGS.host=-fsanitize=address
           # (grep -c, which reads all of nm's output: grep -q would close the
           # pipe early, and pipefail would fail the step on nm's SIGPIPE)
-          engine=build-linux-"$ARCH"/livecode/out/Release/standalone-community
-          if [ "$(nm "$engine" | grep -c __asan_init)" = 0 ]; then
-            echo "::error::$engine has no AddressSanitizer in it"
-            exit 1
-          fi
+          for engine in standalone-community server-community; do
+            if [ "$(nm build-linux-"$ARCH"/livecode/out/Release/"$engine" | grep -c __asan_init)" = 0 ]; then
+              echo "::error::$engine has no AddressSanitizer in it"
+              exit 1
+            fi
+          done
 
-      - name: Put the ASan engine in the build's bin folder
+      - name: Put the ASan engines in the build's bin folder
         run: |
           out=build-linux-"$ARCH"/livecode/out/Release
-          cp "$out"/standalone-community linux-"$ARCH"-bin/standalone-community
+          cp "$out"/standalone-community "$out"/server-community linux-"$ARCH"-bin/
           for external in $ASAN_EXTERNALS; do
             file="${external#external-}.so"
             if [ ! -f "$out/$file" ]; then

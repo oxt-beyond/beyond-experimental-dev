@@ -22,6 +22,7 @@ it with the options it needs."""
 import ast
 import contextlib
 import io
+import json
 import os
 import re
 import shutil
@@ -171,6 +172,8 @@ class Reports(unittest.TestCase):
 POSIX = unittest.skipUnless(os.name == 'posix' and shutil.which('bash'), 'the step runs in bash on Linux')
 
 BROWSER_FILES = "Put the build's browser files where the build looks for them"
+BUILD = 'Build the engines with ASan'
+COPY = "Put the ASan engines in the build's bin folder"
 
 
 class Workflow(unittest.TestCase):
@@ -198,8 +201,8 @@ class Workflow(unittest.TestCase):
         flags = self.job['env']['SANITIZE'].split()
         for flag in ('-fsanitize=address', '-fno-omit-frame-pointer', '--param', 'asan-instrument-allocas=0'):
             self.assertIn(flag, flags)
-        build = self.steps['Build the standalone engine with ASan']['run']
-        for part in ('standalone', 'CFLAGS="$SANITIZE"', 'CXXFLAGS="$SANITIZE"',
+        build = self.steps[BUILD]['run']
+        for part in (' standalone ', 'CFLAGS="$SANITIZE"', 'CXXFLAGS="$SANITIZE"',
                      'LDFLAGS=-fsanitize=address', 'LDFLAGS.host=-fsanitize=address', '__asan_init'):
             self.assertIn(part, build)
 
@@ -217,22 +220,22 @@ class Workflow(unittest.TestCase):
         # Every place the tests reach frees memory as it was made, the
         # build's own tools (which the build runs with ASan) among them, so
         # neither the build nor the run turns ASan's check off
-        for name in ('Build the standalone engine with ASan', 'Engine tests under ASan'):
+        for name in (BUILD, 'Engine tests under ASan'):
             self.assertNotIn('alloc_dealloc_mismatch', self.steps[name]['env']['ASAN_OPTIONS'], name)
         self.assertNotIn('alloc_dealloc_mismatch', self.header)
 
     def test_the_externals_the_tests_load_are_built_with_asan_and_copied(self):
         externals = self.job['env']['ASAN_EXTERNALS'].split()
         self.assertEqual(sorted(externals), ['dbsqlite', 'external-revdb', 'external-revxml', 'external-revzip'])
-        build = self.steps['Build the standalone engine with ASan']['run']
-        self.assertIn('standalone $ASAN_EXTERNALS ', build)
+        build = self.steps[BUILD]['run']
+        self.assertIn('standalone server $ASAN_EXTERNALS ', build)
         # each target's file is the one the copy step looks for
         products = {}
         for gyp in ('revdb/revdb.gyp', 'revxml/revxml.gyp', 'revzip/revzip.gyp'):
             with open(os.path.join(ROOT, gyp), encoding='utf-8') as f:
                 for target in ast.literal_eval(f.read())['targets']:
                     products[target['target_name']] = target.get('product_name', target['target_name'])
-        copy = self.steps["Put the ASan engine in the build's bin folder"]['run']
+        copy = self.steps[COPY]['run']
         self.assertIn('file="${external#external-}.so"', copy)
         for external in externals:
             self.assertEqual(products[external], external.replace('external-', '', 1), external)
@@ -260,11 +263,11 @@ class Workflow(unittest.TestCase):
         # builds and fetches no CEF. They come from the build it downloads.
         names = [s['name'] for s in self.job['steps']]
         order = ['Download the build', 'Unpack the build', BROWSER_FILES, 'Configure',
-                 'Build the standalone engine with ASan', "Put the ASan engine in the build's bin folder"]
+                 BUILD, COPY]
         self.assertEqual([n for n in names if n in order], order)
         self.assertIn('tar -xJf', self.steps['Unpack the build']['run'])
         # unpacked once
-        self.assertNotIn('tar ', self.steps["Put the ASan engine in the build's bin folder"]['run'])
+        self.assertNotIn('tar ', self.steps[COPY]['run'])
 
     def _browser_files(self):
         with open(os.path.join(ROOT, 'prebuilt', 'libcef.gyp'), encoding='utf-8') as f:
@@ -306,11 +309,96 @@ class Workflow(unittest.TestCase):
             self.assertNotEqual(p.returncode, 0)
             self.assertIn('::error::the build has no Externals/CEF/locales/en-US.pak', p.stdout)
 
-    def test_the_engine_is_copied_into_the_bin_folder_not_linked(self):
-        run = self.steps['Put the ASan engine in the build\'s bin folder']['run']
-        self.assertIn('cp "$out"/standalone-community linux-', run)
+    def test_the_engines_are_copied_into_the_bin_folder_not_linked(self):
+        run = self.steps[COPY]['run']
+        self.assertIn('cp "$out"/standalone-community "$out"/server-community linux-', run)
         self.assertIn('cp "$out/$file" linux-', run)
         self.assertNotIn('ln ', run)
+
+    def test_every_engine_the_tests_start_is_built_here(self):
+        # The tests come with this commit's engines. The one in the build that
+        # is downloaded may be older: end-signals failed on such a server
+        # engine, which still ended at the second of its hundred TERMs. A
+        # server engine packs the test extensions too (run_engine_tests.py).
+        named = {'server'}
+        for folder, _, files in os.walk(os.path.join(ROOT, 'tests', 'lcs')):
+            for name in files:
+                if name.endswith('.livecodescript'):
+                    with open(os.path.join(folder, name), encoding='utf-8') as f:
+                        named.update(re.findall(r'\b(standalone|server|development|installer)-community\b', f.read()))
+        self.assertIn('standalone', named)
+        build = self.steps[BUILD]['run']
+        looked_at = re.search(r'for engine in (.*); do', build).group(1).split()
+        for engine in named:
+            self.assertIn(' %s ' % engine, build)
+            self.assertIn(engine + '-community', looked_at)
+            self.assertIn('"$out"/%s-community ' % engine, self.steps[COPY]['run'])
+
+    def test_at_night_the_commit_of_the_build_is_checked_out(self):
+        # main is built once a night: what was merged since has tests that may
+        # need an external or an extension that came with it. By hand and on a
+        # pull request it is the commit that started the run (an empty ref).
+        names = [s['name'] for s in self.job['steps']]
+        self.assertEqual(names[:2], ['Find the build', 'Check out'])
+        self.assertEqual(self.steps['Check out']['with']['ref'],
+                         "${{ github.event_name == 'schedule' && steps.find.outputs.sha || '' }}")
+        self.assertEqual(self.steps['Find the build']['id'], 'find')
+        self.assertEqual(self.steps['Download the build']['with']['run-id'], '${{ steps.find.outputs.run_id }}')
+
+    def _find_the_build(self, artifacts, gh='exec jq -r "$4" "$ANSWER"'):
+        """Runs the step with a gh that answers with these artifacts: (exit
+        status, what the step puts out, what it says)."""
+        with tempfile.TemporaryDirectory() as root:
+            answer, output = os.path.join(root, 'answer.json'), os.path.join(root, 'output')
+            with open(answer, 'w', encoding='utf-8') as f:
+                json.dump({'artifacts': artifacts}, f)
+            with open(os.path.join(root, 'gh'), 'w', encoding='utf-8') as f:
+                f.write('#!/bin/bash\n[ "$1 $3" = "api --jq" ] || exit 9\n%s\n' % gh)
+            os.chmod(os.path.join(root, 'gh'), 0o755)
+            open(output, 'w').close()
+            env = dict(os.environ, PATH=root + os.pathsep + os.environ['PATH'], ANSWER=answer, GITHUB_OUTPUT=output,
+                       GITHUB_STEP_SUMMARY=os.path.join(root, 'summary'), GITHUB_SERVER_URL='https://github.com',
+                       GH_REPO='o/n')
+            p = subprocess.run(['bash', '--noprofile', '--norc', '-eo', 'pipefail', '-c',
+                                self.steps['Find the build']['run']],
+                               cwd=root, env=env, capture_output=True, text=True)
+            with open(output, encoding='utf-8') as f:
+                return p.returncode, dict(line.split('=', 1) for line in f.read().splitlines()), p.stdout + p.stderr
+
+    @staticmethod
+    def _artifact(run, created, branch='main', repository=1, expired=False):
+        return {'expired': expired, 'created_at': created,
+                'workflow_run': {'id': run, 'head_sha': 'c%d' % run, 'head_branch': branch,
+                                 'repository_id': 1, 'head_repository_id': repository}}
+
+    @POSIX
+    @unittest.skipUnless(shutil.which('jq'), "stands in for gh's --jq")
+    def test_the_build_is_mains_newest_that_is_still_there(self):
+        status, output, said = self._find_the_build([
+            self._artifact(1, '2026-12-25T06:40:00Z'),
+            self._artifact(3, '2026-12-26T06:40:00Z'),
+            self._artifact(2, '2026-12-25T20:40:00Z'),
+            self._artifact(4, '2026-12-26T09:00:00Z', branch='claude/a-change'),
+            self._artifact(5, '2026-12-26T09:10:00Z', repository=2),
+            self._artifact(6, '2026-12-26T09:20:00Z', expired=True)])
+        self.assertEqual(status, 0, said)
+        self.assertEqual(output, {'run_id': '3', 'sha': 'c3'})
+        self.assertIn('[run 3](https://github.com/o/n/actions/runs/3), made from c3.', said)
+
+    @POSIX
+    @unittest.skipUnless(shutil.which('jq'), "stands in for gh's --jq")
+    def test_no_build_of_main_fails_the_step_and_says_so(self):
+        for artifacts in ([], [self._artifact(4, '2026-12-26T09:00:00Z', branch='claude/a-change')]):
+            status, output, said = self._find_the_build(artifacts)
+            self.assertEqual((status, output), (1, {}), said)
+            self.assertIn('::error::there is no OXT-Beyond-linux-x86_64-bin of main', said)
+
+    @POSIX
+    def test_no_answer_from_github_fails_the_step(self):
+        status, output, said = self._find_the_build([], gh='echo "HTTP 503" >&2; exit 1')
+        self.assertEqual((status, output), (1, {}), said)
+        self.assertIn('HTTP 503', said)
+        self.assertNotIn('there is no OXT-Beyond', said)
 
     def test_the_reports_are_summed_up_and_kept_whatever_the_tests_did(self):
         for name in ('Sum up the ASan reports', 'Upload the reports'):
