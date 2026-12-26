@@ -129,7 +129,6 @@ is removed from the overall page retaining the navbar position as static -->
 </div>
 
 	<script src="[[tDocsJSFolder]]/jquery-1.11.1.min.js"></script>
-	<script src="[[tDocsJSFolder]]/jquery.session.js"></script>
 	<script src="[[tDocsJSFolder]]/bootstrap.min.js"></script>
 	<script src="[[tDocsJSFolder]]/marked.js"></script>
 	<script src="[[tDocsJSFolder]]/highlight.pack.js"></script>

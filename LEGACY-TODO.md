@@ -125,7 +125,7 @@ Code its authors knew to be wrong or incomplete. 64 notes, by part of the reposi
 
 ### FIXME: ide (1)
 
-- [ide/Toolset/libraries/revidelibrary.8.livecodescript:14574](ide/Toolset/libraries/revidelibrary.8.livecodescript#L14574) `FIXME There is some inconsistency in the guide's files that we`
+- [ide/Toolset/libraries/revidelibrary.8.livecodescript:14627](ide/Toolset/libraries/revidelibrary.8.livecodescript#L14627) `FIXME There is some inconsistency in the guide's files that we`
 
 <a id="fixme-ide-support"></a>
 
@@ -611,12 +611,12 @@ Work left for later. 414 notes, by part of the repository:
 
 - [libbrowser/src/libbrowser_android.cpp:601](libbrowser/src/libbrowser_android.cpp#L601) `TODO - implement (not needed when used with native layers)`
 - [libbrowser/src/libbrowser_android.cpp:607](libbrowser/src/libbrowser_android.cpp#L607) `TODO - implement (not needed when used with native layers)`
-- [libbrowser/src/libbrowser_cef.cpp:511](libbrowser/src/libbrowser_cef.cpp#L511) `TODO[Bug 19381] On Linux and Windows, the in-git-checkout`
-- [libbrowser/src/libbrowser_cef.cpp:1337](libbrowser/src/libbrowser_cef.cpp#L1337) `TODO - Implement OnDownload callback`
-- [libbrowser/src/libbrowser_cef.cpp:2111](libbrowser/src/libbrowser_cef.cpp#L2111) `TODO - IMPLEMENT`
-- [libbrowser/src/libbrowser_cef_lnx.cpp:226](libbrowser/src/libbrowser_cef_lnx.cpp#L226) `TODO - implement`
-- [libbrowser/src/libbrowser_cef_lnx.cpp:233](libbrowser/src/libbrowser_cef_lnx.cpp#L233) `TODO - implement`
-- [libbrowser/src/libbrowser_cef_lnx.cpp:240](libbrowser/src/libbrowser_cef_lnx.cpp#L240) `TODO - implement`
+- [libbrowser/src/libbrowser_cef.cpp:514](libbrowser/src/libbrowser_cef.cpp#L514) `TODO[Bug 19381] On Linux and Windows, the in-git-checkout`
+- [libbrowser/src/libbrowser_cef.cpp:1392](libbrowser/src/libbrowser_cef.cpp#L1392) `TODO - Implement OnDownload callback`
+- [libbrowser/src/libbrowser_cef.cpp:2206](libbrowser/src/libbrowser_cef.cpp#L2206) `TODO - IMPLEMENT`
+- [libbrowser/src/libbrowser_cef_lnx.cpp:224](libbrowser/src/libbrowser_cef_lnx.cpp#L224) `TODO - implement`
+- [libbrowser/src/libbrowser_cef_lnx.cpp:231](libbrowser/src/libbrowser_cef_lnx.cpp#L231) `TODO - implement`
+- [libbrowser/src/libbrowser_cef_lnx.cpp:238](libbrowser/src/libbrowser_cef_lnx.cpp#L238) `TODO - implement`
 - [libbrowser/src/libbrowser_cefprocess.cpp:166](libbrowser/src/libbrowser_cefprocess.cpp#L166) `TODO - IMPLEMENT`
 - [libbrowser/src/libbrowser_osx_webview.mm:485](libbrowser/src/libbrowser_osx_webview.mm#L485) `TODO - obtain directly from mainFrame dataSource data`
 

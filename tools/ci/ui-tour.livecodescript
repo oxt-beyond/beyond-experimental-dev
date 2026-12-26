@@ -22,7 +22,8 @@
 -- title-bar, a card that must show at once each change a script makes
 -- to its border: card-border, fields that must show what they showed
 -- once they are scrolled down and back to the top, by a script and with
--- the system's mouse wheel: field-scroll, and an animated GIF, which the
+-- the system's mouse wheel: field-scroll, fields filled as they were
+-- once their border is turned off: field-fill, and an animated GIF, which the
 -- Object menu's Flip Image and Rotate Image must ask about before they
 -- keep one of its frames: image-frames), the Property Inspector (each section for a
 -- button, its section icons clicked with the system's mouse: inspector-tabs, the
@@ -85,7 +86,7 @@
 --    DONE
 -- The script leaves the IDE running; tools/ci/ui_tour.py ends it.
 
-constant kSteps = "appearance,screen,tools,tooltip-tools,hover-tools,tools-vector,tools-modern,tools-modern-wide,tools-modern-names,tools-modern-large,tools-modern-check,tools-modern-sizes,tools-modern-use,tools-modern-drawn,tools-modern-switch,tools-modern-default,tools-widget-install,tools-widget-builder,menubar,menubar-modern,menubar-mac,menu-marks,menu-words,menu-armed-words,menu-submenu-marks,new-stack-sizes,sample,appearance-switch,controls,title-bar,card-border,field-scroll,image-frames,widget-appearance,icon-picker,svg-paths,svg-curves,svg-menu,svg-import,scrollbar-orientation,inspector,inspector-tabs,inspector-text,inspector-scrollbar,inspector-image-id,inspector-gravity,inspector-hypercard,hypercard-disk-image,edit-image-numbers,inspector-graphic,graphic-line-thin,inspector-gradient,inspector-clear-colour,inspector-reset-colour,inspector-clear-button,inspector-clear-pattern,inspector-button-menu,inspector-navbar,inspector-multiple,tooltip-inspector,player,script-editor,script-editor-search,script-editor-handlers,script-editor-text-size,message-box,project-browser,app-browser,project-browser-choices,dictionary,guides,text-dictionary,preferences,standalone-settings,ext-mergjson,menu-builder,extension-manager,extensions-theme-pass,extension-builder,extension-builder-errors,message-watcher,error-display,search,replicate,object-library,resize-together,navigator,about,dictionary-online,release-notes,home,look-accent,kit-dialog,share-stack,deploy-to-server,community-stacks,community-libraries,components,learn,example,academy,home-ways-in,home-places,xtalk-assistant,xtalk-chat,answer,ask,icon-chooser,appearance-message,system-switch,minimize-restore,code-font,ide-stacks,screen-end,background-default"
+constant kSteps = "appearance,screen,tools,tooltip-tools,hover-tools,tools-vector,tools-modern,tools-modern-wide,tools-modern-names,tools-modern-large,tools-modern-check,tools-modern-sizes,tools-modern-use,tools-modern-drawn,tools-modern-switch,tools-modern-default,tools-widget-install,tools-widget-builder,menubar,menubar-modern,menubar-mac,menu-marks,menu-words,menu-armed-words,menu-submenu-marks,new-stack-sizes,sample,appearance-switch,controls,title-bar,card-border,field-scroll,field-fill,image-frames,widget-appearance,icon-picker,svg-paths,svg-curves,svg-menu,svg-import,scrollbar-orientation,inspector,inspector-tabs,inspector-text,inspector-scrollbar,inspector-image-id,inspector-gravity,inspector-hypercard,hypercard-disk-image,edit-image-numbers,inspector-graphic,graphic-line-thin,inspector-gradient,inspector-clear-colour,inspector-reset-colour,inspector-clear-button,inspector-clear-pattern,inspector-button-menu,inspector-navbar,inspector-multiple,tooltip-inspector,player,script-editor,script-editor-search,script-editor-handlers,script-editor-text-size,message-box,project-browser,app-browser,project-browser-choices,dictionary,guides,text-dictionary,preferences,standalone-settings,ext-mergjson,menu-builder,extension-manager,extensions-theme-pass,extension-builder,extension-builder-errors,message-watcher,error-display,search,replicate,object-library,resize-together,navigator,about,dictionary-online,release-notes,home,look-accent,kit-dialog,share-stack,deploy-to-server,community-stacks,community-libraries,components,learn,example,academy,home-ways-in,home-places,xtalk-assistant,xtalk-chat,answer,ask,icon-chooser,appearance-message,system-switch,minimize-restore,code-font,ide-stacks,screen-end,background-default"
 constant kSample = "OXT Tour Sample"
 constant kControls = "OXT Tour Controls"
 -- the card's own colour in the step controls (tourNearCardColour)
@@ -3555,6 +3556,108 @@ command tourWheel pDown, pCount
       if word 1 to -1 of it is not empty then tourRecord "INFO wheel:" && tourJoin(word 1 to -1 of it)
    end if
 end tourWheel
+
+-- What fills an opaque field that has no colour of its own, with its
+-- border and without. With its border it has the appearance's field colour
+-- (white, or the dark one's), whatever it is on. Without, it has the
+-- colour of the first group, card or stack above it that has one, as in
+-- LiveCode Community (the Dictionary's showBorder), and where none has,
+-- the one it has with its border. In the Mac's dark appearance that last
+-- was a fixed 61,61,61, so turning the border off changed the colour of a
+-- field in a stack with no colours, and so did disabling the field
+-- (neville, openxtalk.org p=27935). Disabled, a field is checked on the
+-- Mac alone: another system's theme may give it a colour of its own
+on tour_field_fill
+   local tName, tArea, tDefault, tFields, tWhat, tFills, tFails
+   put "oxt_field_fill" into tName
+   put line 1 of the working screenRects into tArea
+   put the defaultStack into tDefault
+   lock messages
+   if there is a stack tName then delete stack tName
+   create stack tName
+   set the rect of stack tName to item 1 of tArea + 360, item 2 of tArea + 120, \
+         item 1 of tArea + 880, item 2 of tArea + 320
+   set the defaultStack to tName
+   put tourFfField("With a border", "20,20,170,90", empty) into tFields["border"]
+   put tourFfField("Without", "185,20,335,90", empty) into tFields["none"]
+   set the showBorder of tFields["none"] to false
+   put tourFfField("Disabled", "350,20,500,90", empty) into tFields["disabled"]
+   set the disabled of tFields["disabled"] to true
+   create group "Filled"
+   set the opaque of group "Filled" to true
+   set the backgroundColor of group "Filled" to "170,210,170"
+   put tourFfField("With a border", "20,115,170,185", "Filled") into tFields["group border"]
+   put tourFfField("Without", "185,115,335,185", "Filled") into tFields["group none"]
+   set the showBorder of tFields["group none"] to false
+   -- closed, it opens again as a user's does (tourTbMake)
+   close stack tName
+   set the defaultStack to tDefault
+   unlock messages
+   go stack tName
+   tourMouseAway
+   tourShotStack tName, "04d-field-fill"
+   repeat for each key tWhat in tFields
+      -- in from the corner, clear of the words and the border
+      put tourFfPixel(tName, item 3 of the rect of tFields[tWhat] - 10, item 4 of the rect of tFields[tWhat] - 10) into tFills[tWhat]
+   end repeat
+   -- the group itself, between its two fields
+   put tourFfPixel(tName, 178, 150) into tFills["group"]
+   tourRecord "INFO field-fill with a border" && tFills["border"] & ", without" && tFills["none"] & \
+         ", disabled" && tFills["disabled"] & "; in a group filled" && tFills["group"] & \
+         ", with a border" && tFills["group border"] & ", without" && tFills["group none"]
+   if not tourFfSame(tFills["none"], tFills["border"]) then
+      put "in a stack with no colours a field is filled" && tFills["border"] && "with a border and" && \
+            tFills["none"] && "without" & return after tFails
+   end if
+   if the platform is "MacOS" and not tourFfSame(tFills["disabled"], tFills["border"]) then
+      put "in a stack with no colours a field is filled" && tFills["border"] && "and" && \
+            tFills["disabled"] && "disabled" & return after tFails
+   end if
+   if not tourFfSame(tFills["group border"], tFills["border"]) then
+      put "a field with a border is filled" && tFills["border"] && "on the card and" && \
+            tFills["group border"] && "in a group with a colour" & return after tFails
+   end if
+   if not tourFfSame(tFills["group none"], tFills["group"]) then
+      put "a field without a border is filled" && tFills["group none"] && "in a group filled" && \
+            tFills["group"] & return after tFails
+   end if
+   if tourFfSame(tFills["group"], tFills["border"]) then
+      put "the group is filled" && tFills["group"] & ", as the fields are" & return after tFails
+   end if
+   lock messages
+   if there is a stack tName then delete stack tName
+   unlock messages
+   if tFails is not empty then throw "failed:" && tourJoin(line 1 to -1 of tFails)
+end tour_field_fill
+
+-- A new field of the defaultStack at pRect with the words pText, in the
+-- group pGroup if not empty: its long id
+function tourFfField pText, pRect, pGroup
+   local tField
+   if pGroup is empty then create field
+   else create field in group pGroup
+   put it into tField
+   set the rect of tField to pRect
+   set the text of tField to pText
+   return tField
+end tourFfField
+
+-- The screen's colour at the point pX, pY of the card of the stack pStack
+function tourFfPixel pStack, pX, pY
+   tourUnlockScreen "field-fill"
+   return tourPixelAt(item 1 of the rect of stack pStack + pX, item 2 of the rect of stack pStack + pY)
+end tourFfPixel
+
+-- Whether two colours of the screen are the same, but for its colour
+-- profile: their red, green and blue each within 8
+function tourFfSame pOne, pOther
+   local i
+   if the number of items of pOne is not 3 or the number of items of pOther is not 3 then return false
+   repeat with i = 1 to 3
+      if abs(item i of pOne - item i of pOther) > 8 then return false
+   end repeat
+   return true
+end tourFfSame
 
 -- A 4 by 2 animated GIF of two frames (red and blue, then green and
 -- yellow), and a still GIF of the first

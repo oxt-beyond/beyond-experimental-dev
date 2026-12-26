@@ -237,6 +237,13 @@ EDITION = 'community'
 BUILD_NUMBER_ENV = 'OXT_BUILD_NUMBER'
 
 LICENCE_FILES = ('LICENSE', 'LICENSE-EXCEPTION.md', 'ADDITIONAL-TERMS.md', 'THIRD-PARTY-NOTICES.md')
+# With them, the texts of the third-party licences (ide/Open Source
+# Licenses.txt, which layout.py installs at the same place). The GPL and most
+# of those licences ask that their text goes with every copy of the
+# programs, so a download that has programs but not the whole IDE carries
+# all of these itself: the binaries and symbols archives (package_dist.py)
+# and the runtime packs (components.py).
+ALL_LICENCE_FILES = LICENCE_FILES + ('Open Source Licenses.txt',)
 
 # Folders that must exist although git cannot store them: the dictionary
 # (Documentation/oxt_dictionary.oxtstack) writes exports into them.

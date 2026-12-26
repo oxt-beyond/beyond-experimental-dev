@@ -2058,6 +2058,16 @@ Boolean MCObject::getforecolor(uint2 p_di, Boolean rev, Boolean hilite,
     // legacy theme has no window colour, so it keeps 61,61,61 (below)
     if (t_skip_theme && (o->gettype() == CT_STACK || o->gettype() == CT_CARD))
         t_skip_theme = false;
+    // OXT-Beyond: nor what fills a field. With its border a field takes the
+    // theme's field colour (above); without one (or disabled, or an autoArm
+    // one) it inherits its colour, and where nothing above it has one either
+    // it takes the theme's too, in LiveCode Community and here in the light
+    // appearance. In the dark it was filled with a fixed 61,61,61, so a
+    // field changed colour as its showBorder was turned off (neville,
+    // openxtalk.org p=27935). The list a combo box shows is drawn as a menu
+    // and keeps 61,61,61 (MCStack::createmenu)
+    if (t_skip_theme && which == P_BACK_COLOR && o->gettype() == CT_FIELD && !o->getstate(CS_MENUFIELD))
+        t_skip_theme = false;
     if (!t_skip_theme &&
 #else
     if (

@@ -27,6 +27,13 @@ tests read them in the appearance they run in
 (tests/lcs/core/interface/effective-system-colors.livecodescript). These
 tests hold the pieces to each other where no Mac runs them.
 
+A field with no colours above it is filled with the theme's field colour in
+the dark too, without its border as with it: before, turning its showBorder
+off made it 61,61,61 there (neville, openxtalk.org p=27935). The tour's
+step field-fill checks that on the screen, light and dark, and
+tests/lcs/core/field/fill-without-border.livecodescript holds LiveCode
+Community's rule for a field on something that has a colour.
+
   python3 -m unittest discover -s tools/ci/tests
 """
 
@@ -118,6 +125,20 @@ class TheDrawing(unittest.TestCase):
         self.assertLess(self.obj.index('bool t_skip_theme = t_use_dark_mode'), i)
         self.assertLess(i, self.obj.index('if (!t_skip_theme &&'))
 
+    def test_what_fills_a_field_takes_the_theme_in_the_dark(self):
+        exempt = ('if (t_skip_theme && which == P_BACK_COLOR && o->gettype() == CT_FIELD && !o->getstate(CS_MENUFIELD))\n'
+                  '        t_skip_theme = false;')
+        self.assertEqual(self.obj.count(exempt), 1)
+        # inside getforecolor, after the theme is ruled out and before it is
+        # asked for the colour of the field that inherits (o)
+        drawing = between(self.obj, '\nBoolean MCObject::getforecolor(', '\n}\n')
+        i = drawing.index(exempt)
+        self.assertLess(drawing.index('bool t_skip_theme = t_use_dark_mode'), i)
+        self.assertLess(i, drawing.index('if (!t_skip_theme &&'))
+        # only where the field and everything above it have no colour: the
+        # owners are asked first
+        self.assertLess(drawing.index('return parent->getforecolor(p_di, rev, hilite,'), i)
+
     def test_printed_in_the_light(self):
         self.assertIn('if (dc_type == CONTEXT_TYPE_PRINTER && (o->gettype() == CT_STACK || o->gettype() == CT_CARD))\n'
                       '            t_control_state |= kMCPlatformControlStateLightAppearance;', self.obj)
@@ -166,6 +187,25 @@ class TheChecks(unittest.TestCase):
         self.assertIn('if abs(item i of tShown - item i of tBack) > 8 then', colours)
         # a stack with colours of its own would check nothing
         self.assertIn('has colours of its own', colours)
+
+    def test_the_fields(self):
+        steps = re.search(r'^constant kSteps = "([^"]+)"', self.tour, re.M).group(1).split(',')
+        self.assertIn('field-fill', steps)
+        step = handler(self.tour, 'on', 'tour_field_fill')
+        # a stack with a colour of its own would check nothing
+        self.assertNotIn('backgroundColor of stack', step)
+        self.assertNotIn('backgroundColor of card', step)
+        self.assertIn('set the showBorder of tFields["none"] to false', step)
+        self.assertIn('set the disabled of tFields["disabled"] to true', step)
+        self.assertIn('if not tourFfSame(tFills["none"], tFills["border"]) then', step)
+        self.assertIn('if the platform is "MacOS" and not tourFfSame(tFills["disabled"], tFills["border"]) then', step)
+        self.assertIn('if not tourFfSame(tFills["group none"], tFills["group"]) then', step)
+        self.assertIn('if tFails is not empty then throw', step)
+        # 61,61,61 was 39 from a field's 22,22,22 (macOS 15) and 31 from the
+        # 30,30,30 of earlier ones: the check must tell them apart
+        limit = int(re.search(r'if abs\(item i of pOne - item i of pOther\) > (\d+) then return false',
+                              handler(self.tour, 'function', 'tourFfSame')).group(1))
+        self.assertLess(limit, 31)
 
     def test_the_engine_tests(self):
         test = read('tests', 'lcs', 'core', 'interface', 'effective-system-colors.livecodescript')
