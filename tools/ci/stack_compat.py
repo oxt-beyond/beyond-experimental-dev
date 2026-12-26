@@ -25,21 +25,24 @@ with the same files.
       [--title TEXT] [--fail-on-regression] [--fail-on-difference]
   python3 tools/ci/stack_compat.py --before-livecode [--cache DIR] --after BIN ...
 
-BEFORE and AFTER are build output folders with the development engine
-(LiveCode-Community), usually the newest release's linux-x86_64 binaries
-and this build's, or an engine's own file. CLAUDE.md asks that a change that
-could alter what a script sees be run before and after and the results
-compared; the engine tests do that for the behaviours they test, and this
-does it for real stacks: legacy stacks must keep opening, and keep what they
-hold, and what is saved must open in older versions too.
+BEFORE and AFTER are build output folders, usually the newest release's
+linux-x86_64 binaries and this build's, or an engine's own file. In a folder
+it is the development engine (LiveCode-Community), or with --screen the one
+of standalones: on a desktop the development engine starts its IDE, and not
+a script that it is given. CLAUDE.md asks that a change that could alter
+what a script sees be run before and after and the results compared; the
+engine tests do that for the behaviours they test, and this does it for real
+stacks: legacy stacks must keep opening, and keep what they hold, and what
+is saved must open in older versions too.
 
 --before-livecode takes LiveCode Community 9.6.3 for BEFORE, the last one
 that LiveCode released: its 32-bit engine for the system, from the package
 that the check of old externals downloads (tools/ci/old_externals_check.py),
-so AFTER must be a 32-bit build. On Windows both engines then run without
--ui, as with --screen: with it, LiveCode takes the name of the font that an
-object has when it names none from memory that is not its own, and saves
-random characters (OXT-Beyond has had that repaired since October 2026).
+so AFTER must be a 32-bit build. It is the engine of standalones. On Windows
+both engines then run without -ui, as with --screen: with it, LiveCode takes
+the name of the font that an object has when it names none from memory that
+is not its own, and saves random characters (OXT-Beyond has had that repaired
+since October 2026).
 
 The stacks are every binary stack file in the repository (stacks saved by
 Revolution 2.7 and 5.5, LiveCode 7, 8 and 9 and OXT-Beyond, in ide/,
@@ -54,7 +57,8 @@ is saved, into files that are deleted afterwards, in every format that the
 engine writes (--formats) and as it is when a script names no format.
 
 The report, in Markdown, goes to standard output and, in GitHub Actions,
-to the job's summary. It lists, for each stack:
+to the job's summary (how far the work has got goes to standard error). It
+lists, for each stack:
 
 - one engine read it and the other did not, crashed or ran out of time;
 - a property, custom property, text or script line that differs, or that
@@ -87,6 +91,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -103,6 +108,20 @@ STACK_EXTENSIONS = ('.rev', '.livecode', '.oxtstack', '.mc', '.stack', '.hxtstac
 MAGIC = (b'REVO', b'#!', b'script ', b'\xef\xbb\xbfscript ')
 MAX_SHOWN = 40
 WINDOWS = os.name == 'nt'
+
+# The engines of a build output folder, by whether they are to run as on a
+# desktop: the IDE's, and the one of standalones
+ENGINES = {
+    False: ('LiveCode-Community', 'LiveCode-Community.exe',
+            os.path.join('LiveCode-Community.app', 'Contents', 'MacOS', 'LiveCode-Community')),
+    True: ('standalone-community', 'standalone-community.exe',
+           os.path.join('Standalone-Community.app', 'Contents', 'MacOS', 'Standalone-Community')),
+}
+
+# How far it has got is said after each so many stacks, and an engine that got
+# done with none of so many first ones is not tried with the others
+SAY_EVERY = 20
+GIVE_UP_AFTER = 8
 
 # The formats of stack files that an engine writes, all those that "save stack
 # ... with format" takes, and "default" for a script that names none
@@ -130,15 +149,15 @@ def command(engine, screen=False):
     return [engine] if screen else [engine, '-ui']
 
 
-def engine_in(bin_dir):
+def engine_in(bin_dir, screen=False):
     if os.path.isfile(bin_dir):
         return os.path.abspath(bin_dir)
-    for name in ('LiveCode-Community', 'LiveCode-Community.exe',
-                 os.path.join('LiveCode-Community.app', 'Contents', 'MacOS', 'LiveCode-Community')):
+    for name in ENGINES[screen]:
         path = os.path.join(bin_dir, name)
         if os.path.isfile(path):
             return os.path.abspath(path)
-    raise SystemExit('no development engine (LiveCode-Community) in %s' % bin_dir)
+    raise SystemExit('no %s engine (%s) in %s' % (
+        'standalone' if screen else 'development', ENGINES[screen][0], bin_dir))
 
 
 def livecode_engine(after, folder, cache):
@@ -407,6 +426,33 @@ def compare_stack(before_engine, after_engine, stack, work, timeout, formats=(),
     return result
 
 
+def compare_all(stacks, compare, jobs, names=RELEASE):
+    """What compare(stack) has of each stack, several at a time. When one of
+    the engines gets done with none of the first stacks in its time, it waits
+    for something (someone to close a window, say), and would take that time
+    for each of the others: they are left out."""
+    results = []
+    started = time.monotonic()
+    first, others = stacks[:GIVE_UP_AFTER], stacks[GIVE_UP_AFTER:]
+    with concurrent.futures.ThreadPoolExecutor(max(1, jobs)) as pool:
+        for some in (first, others):
+            for result in pool.map(compare, some):
+                results.append(result)
+                if len(results) % SAY_EVERY == 0:
+                    say('%d of %d stacks, %d seconds' % (len(results), len(stacks), time.monotonic() - started))
+            stuck = [names[side] for side in SIDES if all(r[side] == 'timed out' for r in results)]
+            if some is first and others and stuck:
+                say('%s got done with none of the first %d stacks in the time that it has for each: the others '
+                    'are not tried' % (stuck[0], len(first)))
+                break
+    return results
+
+
+def say(text):
+    sys.stderr.write(text + '\n')
+    sys.stderr.flush()
+
+
 def differs(result):
     return result['before'] != result['after'] or bool(result['differences'] or result['saves'])
 
@@ -498,7 +544,8 @@ def main(argv=None):
     ap.add_argument('--formats', default=','.join(FORMATS), metavar='LIST',
                     help='the formats to save each stack in, or nothing to only read them (%(default)s)')
     ap.add_argument('--screen', action='store_true',
-                    help='run the engines as on a desktop, not with -ui (on Linux an X server must be there)')
+                    help='run the engines (those of standalones) as on a desktop, not with -ui '
+                         '(on Linux an X server must be there)')
     ap.add_argument('--jobs', type=int, default=os.cpu_count() or 2)
     ap.add_argument('--timeout', type=int, default=120, help='seconds for one engine and stack')
     ap.add_argument('--cache', metavar='DIR', help='keep the package with LiveCode\'s engine here')
@@ -519,15 +566,15 @@ def main(argv=None):
         return 2
     names = LIVECODE if args.before_livecode else RELEASE
     formats = [f for f in args.formats.split(',') if f]
-    after = engine_in(args.after)
     screen = args.screen or args.before_livecode and WINDOWS
+    after = engine_in(args.after, screen)
     work = tempfile.mkdtemp(prefix='stack-compat-')
     try:
-        before = livecode_engine(after, work, args.cache) if args.before_livecode else engine_in(args.before)
+        before = livecode_engine(after, work, args.cache) if args.before_livecode else engine_in(args.before, screen)
         engines = command(before, screen), command(after, screen)
-        with concurrent.futures.ThreadPoolExecutor(max(1, args.jobs)) as pool:
-            results = list(pool.map(
-                lambda s: compare_stack(engines[0], engines[1], s, work, args.timeout, formats, names), stacks))
+        results = compare_all(
+            stacks, lambda s: compare_stack(engines[0], engines[1], s, work, args.timeout, formats, names),
+            args.jobs, names)
     finally:
         # (Windows keeps the file of an engine that has only just ended)
         shutil.rmtree(work, ignore_errors=True)

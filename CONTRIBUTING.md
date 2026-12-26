@@ -108,6 +108,13 @@ format.
   emulator of "Script tests on the emulator", between the newest
   release's engine and the build's. The desktop check runs on Linux and
   Windows; the web's and Android's print no PDFs.
+- What a script sets before it prints on Windows, and what the user
+  chooses in the two print dialogs, has to come out on the paper:
+  `python tools/ci/windows_print_check.py --engine <your standalone>`
+  prints with "Microsoft Print to PDF" into files, reads their pages,
+  and answers the dialogs as somebody would. "Build win-x86_64" runs it.
+  It opens the dialogs on your screen for some seconds, and nothing goes
+  to any other printer.
 - Old stack files are read by the newest release and by every Linux
   x86_64 and Windows x86_64 build in CI, and compared object by object
   (`tools/ci/stack_compat.py`; the job's summary lists what differs).

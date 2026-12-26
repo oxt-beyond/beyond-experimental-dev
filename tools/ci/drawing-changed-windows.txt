@@ -4,11 +4,12 @@
 #
 # A card's name is about the PDF that it is printed to. Nothing holds that PDF to
 # the release's: it may differ in any way, and the release may make it another way
-# each time. With "printed/" before it, it is about the card's page from Windows'
-# own printer, and "printed-ideal/" about that with the formatForPrinting: such a
-# page may differ in its text alone. All that a script can measure of the card and
-# every pixel of its picture are compared as always. So a card only goes into this
-# list when its owner has seen how it changes, and with the reason.
+# each time. With "screen/" before it, it is about the card's picture, whose pixels
+# may differ. With "printed/" it is about the card's page from Windows' own printer,
+# and with "printed-ideal/" about that with the formatForPrinting: such a page may
+# differ in its text alone. All else of the card, and what a script can measure of
+# it, is compared as always. So a card only goes into this list when its owner has
+# seen how it changes, and with the reason.
 #
 # One card a line, then why it changed; "*" stands for any characters, "#" starts
 # a comment. An entry can go once the newest release has the change too: the check
@@ -16,11 +17,20 @@
 
 # engine/src/w32textlayout.cpp; engine/test/test_textlayout.cpp compares the
 # text of a PDF with the one that Windows draws
-text-arabic-*    letters that run from right to left stand as on the screen
-text-hebrew-*    letters that run from right to left stand as on the screen
-text-thai-*      the marks above and below letters stand as on the screen
-text-emoji-*     what another font has the letters of stands as on the screen
+text-arabic-*           letters that run from right to left stand as on the screen
+text-hebrew-*           letters that run from right to left stand as on the screen
+text-mixed-*            letters that run from right to left stand as on the screen
+text-thai-*             the marks above and below letters stand as on the screen
+text-accents-droid-12   the marks above and below letters stand as on the screen
+text-emoji-*            what another font has the letters of stands as on the screen
+
+# libgraphics/src/directwrite-skia.cpp; tests/lcs/core/graphics/label-direction.livecodescript
+# compares a label with a field
+screen/text-arabic-*    a number in a label from right to left is not back to front
+screen/text-hebrew-*    a number in a label from right to left is not back to front
+screen/text-mixed-*     a Hebrew word in a label from left to right is not back to front
+screen/text-thai-*      the marks above and below letters are not moved the wrong way
 
 # engine/src/w32printer.cpp; tools/ci/windows_print_check.py compares the text of a
 # page with the field's
-printed/*        text is as large and as wide as on the screen
+printed/*               text is as large and as wide as on the screen

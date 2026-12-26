@@ -525,6 +525,27 @@ class ChangedOnPurpose(Folders):
                 self.run_of('new4', self.OTHER, case='case-014'))):    # another case
             self.assertEqual(self.compare(old, new, '--changed', self.changed)[0], drawing_diff.DIFFERENT, i)
 
+    def test_a_picture_may_differ_too(self):
+        # its own entry says so: that of the PDF does not, nor the other way round
+        def run(name, page=PAGE, dots=(), width=8):
+            return self.run_of(name, page, pictures={'case-004': picture(width, dots=dots)})
+        old, dot = run('old'), [(1, 1, (0, 0, 0, 255))]
+        new, both, wider = run('new', dots=dot), run('both', self.OTHER, dot), run('wider', width=9)
+        self.write('screen/case-00[45]   a number was back to front\nscreen/case-09*   a second reason\n')
+        status, said = self.compare(old, new, '--changed', self.changed)
+        self.assertEqual(status, drawing_diff.SAME)
+        self.assertEqual(said.split('\n'), [
+            'Every measurement and every other pixel that the engine draws of %s and %s agree.' % (old, new),
+            '1 picture(s) differ, which were changed on purpose:',
+            '  case-004: a number was back to front (1 pixels differ (2.08%), by up to 200 of 255 in a channel, '
+            'within 1,1,2,2)',
+            'Nothing needed these entries of the --changed file any more: screen/case-09*.'])
+        self.assertEqual(self.compare(old, both, '--changed', self.changed)[0], drawing_diff.DIFFERENT)
+        self.assertEqual(self.compare(old, wider, '--changed', self.changed)[0], drawing_diff.DIFFERENT)
+        # what the old engine draws is the same each time
+        self.assertEqual(self.check(old, new, new), drawing_diff.BROKEN)
+        self.assertEqual(self.check(old, old, new), drawing_diff.SAME)
+
     def test_a_case_that_could_not_be_printed_before(self):
         old, new = self.run_of('old', says='printing failed'), self.run_of('new')
         status, said = self.compare(old, new)
@@ -829,7 +850,7 @@ class OtherTheme(Folders):
         self.assertEqual([x[:2] for x in self.compare(self.old, new)], [('pixels', 'case-010')])
 
     def test_an_area_may_reach_past_the_picture(self):
-        # a long label's button does, on the left
+        # a long label's button does
         metrics = {('case-010', 'themedAreas'): '-3,-2,4,99;40,40,50,50'}
         old = self.themed('older', [], metrics)
         new = self.themed('new', [(0, 0, (0, 0, 0, 255)), (3, 5, (0, 0, 0, 255))], metrics)
@@ -1068,6 +1089,21 @@ class Files(unittest.TestCase):
         # whose lines are not of the theme's colour
         self.assertRegex(self.script, r'textCase "text-latin-arimo-box-coloured", .* "box", "left", empty, "\d+,\d+,\d+"')
 
+    def test_a_buttons_label_is_whole_on_the_card(self):
+        # A PDF has the pieces of a label that are on the card, and a release
+        # up to 0.2.10 cuts one with letters of two fonts at another place
+        # each time on Windows. So the button is as wide as its label before
+        # it gets its place, and has the words that fit
+        handler = re.search(r'^command textCase\b.*?^end textCase$', self.script, re.M | re.S).group(0)
+        self.assertRegex(handler, r'repeat with tCount = 4 down to 1\n'
+                                  r'\s+set the label of button "b" to word 1 to tCount of line 1 of tText\n'
+                                  r'\s+if the formattedWidth of button "b" <= kCardWidth - 20 then\n\s+exit repeat\n')
+        places = [handler.index(x) for x in ('set the label of button "b"', 'set the width of button "b"',
+                                             'set the height of button "b"', 'set the topLeft of button "b" to 10, 230',
+                                             'put the rect of button "b" into tThemed')]
+        self.assertEqual(places, sorted(places))
+        self.assertEqual(handler.count('of button "b" to 10'), 1)
+
     def test_what_was_changed_on_windows_are_cases_of_the_script(self):
         # The names that the script makes of a sample and a font, and those
         # that it has as they are
@@ -1077,14 +1113,15 @@ class Files(unittest.TestCase):
         cases = ['text-%s-%s-12' % (sample, font) for sample in samples for font in fonts]
         cases += re.findall(r'(?:textCase|openPDF|snapshotCase) "([\w-]+)"', self.script)
         changed = drawing_diff.read_changed(os.path.join(CI, 'drawing-changed-windows.txt'))
-        pages = ['%s/%s' % (job, case) for job in drawing_diff.PRINTED for case in cases]
+        pages = ['%s/%s' % (job, case) for job in drawing_diff.PRINTED + ('screen',) for case in cases]
         self.assertTrue(changed)
         for entry in changed:
             self.assertTrue([x for x in cases + pages if drawing_diff.why_changed(x, [entry])], entry)
-        # not one PDF of a plain text, and no page with the formatForPrinting
+        # not one PDF or picture of a plain text, and no page with the formatForPrinting
         for case in cases:
-            if not re.search('arabic|hebrew|mixed|thai|emoji', case):
+            if not re.search('arabic|hebrew|mixed|thai|emoji|accents-droid-12', case):
                 self.assertIsNone(drawing_diff.why_changed(case, changed), case)
+                self.assertIsNone(drawing_diff.why_changed('screen/' + case, changed), case)
             self.assertIsNone(drawing_diff.why_changed('printed-ideal/' + case, changed), case)
 
     def test_the_windows_build_runs_it_against_the_newest_release(self):

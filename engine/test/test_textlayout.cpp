@@ -123,6 +123,9 @@ TEST(textlayout, sorted_clusters_always_fit)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// (The engine of a server prints nothing, and lays out no text)
+#if !defined(MODE_SERVER)
+
 #if defined(_WINDOWS_DESKTOP) || defined(_MAC_DESKTOP)
 
 namespace
@@ -527,3 +530,5 @@ TEST(textlayout, clusters_of_every_script_fit)
 }
 
 #endif
+
+#endif // !MODE_SERVER

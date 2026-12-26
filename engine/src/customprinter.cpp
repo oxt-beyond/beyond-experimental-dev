@@ -1662,11 +1662,9 @@ bool MCCustomPrinter::DoResetSettings(MCDataRef p_settings)
 	return MCDataIsEmpty(p_settings);
 }
 
-const char *MCCustomPrinter::DoFetchName(void)
+bool MCCustomPrinter::DoFetchName(MCStringRef& r_name)
 {
-    char *t_device_name;
-    /* UNCHECKED */ MCStringConvertToCString(m_device_name, t_device_name);
-    return t_device_name;
+    return MCStringCopy(m_device_name, r_name);
 }
 
 void MCCustomPrinter::DoResync(void)

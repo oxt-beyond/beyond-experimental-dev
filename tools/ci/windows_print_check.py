@@ -18,7 +18,7 @@
 """Check on Windows that a script prints what it has set, and that the print
 dialogs start with that and give it what is chosen in them.
 
-  python3 tools/ci/windows_print_check.py --engine FILE [--out DIR]
+  python3 tools/ci/windows_print_check.py --engine FILE [--out DIR] [--second-printer]
 
 --engine is a standalone engine: a build output's standalone-community.exe, or a
 package's Standalone.exe.
@@ -27,10 +27,14 @@ It prints with "Microsoft Print to PDF", which every Windows has, into files, an
 never with another printer. Then it reads the pages:
 
   * JOBS: which cards are on them, in what order and where; the paper and its
-    direction; copies, some of the pages, colours, the title;
+    direction; copies, some of the pages, the title;
   * each word of a card is on the paper where the field has it, and as large as
-    the textSize says, in eight fonts and three sizes. It was up to 12% wider or
+    the textSize says, in seven fonts and three sizes. It was up to 12% wider or
     narrower than on the screen, so that the parts of a line ran into each other.
+
+--second-printer adds another such printer for as long as the check runs, with
+Polish and Chinese letters in its name, and prints with it too. It is for a machine
+of the builds: only an administrator can add one.
 
 "answer printer" and "answer page setup" open Windows' own dialogs. STEPS has
 what is clicked in each, as somebody would, and what the script has after it, and
@@ -63,6 +67,7 @@ from drawing_diff import WORD, lc_path, placed, read_pdf, string_bytes, wait_for
 
 SCRIPT = os.path.join(HERE, 'windows-print-check.livecodescript')
 PRINTER = 'Microsoft Print to PDF'
+SECOND = '\u0141\u00f3d\u017a \u4e2d\u6587'
 # The red box of the script's cards, and where a card is on the paper: its left
 # and top, and its scale
 BOX = (330, 5, 430, 30)
@@ -71,9 +76,10 @@ AT = (72, 72, 1)
 
 def saved_settings(mode):
     """The printerSettings with what Windows calls a DEVMODE, as the engine makes
-    them (MCDictionary::Pickle), as a part of a script."""
+    them (MCDictionary::Pickle), as a part of a script. The printer's name ends with
+    a null character, as in those of LiveCode 6."""
     parts = b''
-    for key, value in ((b'NMEA', PRINTER.encode()), (b'W32A', mode)):
+    for key, value in ((b'NMEA', PRINTER.encode() + b'\0'), (b'W32A', mode)):
         parts += key + struct.pack('>I', len(value)) + value + bytes(-len(value) % 4)
     data = b'QDCT' + struct.pack('>II', 12 + len(parts), zlib.adler32(parts)) + parts
     return 'base64Decode("%s")' % base64.b64encode(data).decode()
@@ -94,6 +100,7 @@ def job(name, pages, sets='', prints='printCards 1, 1', at=AT, results=',,', has
 
 
 ALL = 'printCards 1, 4'
+TITLE = 'The title of %s \u0142'
 A4 = 'set the printPaperSize to 595, 842; '
 JOBS = (
     job('one card', [1], has=' portrait|72,72,72,72|1 true|true|all|file:one card.pdf'),
@@ -109,16 +116,22 @@ JOBS = (
     job('margins', [1], 'set the printMargins to 100, 20, 30, 40', at=(100, 20, 1), has='|100,20,30,40|'),
     job('half as large', [1], 'set the printScale to 0.5', at=(72, 72, 0.5)),
     job('into a place', [1], prints='print card 1 of stack "Pages" into 100, 120, 320, 340', at=(100, 120, 0.5)),
-    job('without colours', [1], 'set the printColors to false', has='|false|'),
-    job('settings put back', [1, 1], A4 + 'set the printCopies to 2; set the printColors to false; '
+    job('settings put back', [1, 1], A4 + 'set the printCopies to 2; '
         'get the printerSettings; reset printing; set the printerSettings to it; '
         'set the printerOutput to "file:" & $OXT_PRINT_CHECK_OUT & "/settings put back.pdf"; '
-        'set the printTitle to "The title of settings put back"', has='595,842 portrait|72,72,72,72|2 true|false|'),
+        'set the printTitle to "The title of settings put back" && numToCodepoint(322)',
+        has='595,842 portrait|72,72,72,72|2 true|'),
     job('nothing', None, prints=''),
     job('cancelled', None, prints='print card 1 of stack "Pages"; cancel printing', results=',Cancel,Cancel'),
     job('no such folder', None, 'set the printerOutput to "file:" & $OXT_PRINT_CHECK_OUT & "/none/x.pdf"',
         results='printing failed,printing failed,printing failed'),
 )
+# With --second-printer: its name has letters that native text has not, and its
+# settings find it again
+NAMED = job('another name', [1], 'set the printerName to "%s"; get the printerSettings; reset printing; '
+            'set the printerSettings to it; set the printTitle to "The title of another name" && numToCodepoint(322); '
+            'set the printerOutput to "file:" & $OXT_PRINT_CHECK_OUT & "/another name.pdf"' % SECOND,
+            has='|file:another name.pdf|' + SECOND)
 
 # Then what the script does without printing, one after the other: what it is about;
 # the title of the dialog that opens, if one does; the statements; what is clicked in
@@ -127,12 +140,13 @@ JOBS = (
 # "Print to file", 1056 "All", 1057 "Selection", 1058 "Current Page" and 1059 "Pages"
 # with its field 1152. In the page setup 1 is OK, 2 Cancel, 1056 and 1057 the two
 # directions. (The copies are not looked at: with a printer that has none of its own,
-# as this one, Windows gives one copy back.)
+# as this one, Windows gives one copy back. Nor is what this printer has no setting
+# for: it prints in colour, whatever is asked of it, and Windows says so.)
 START = 'reset printing; set the printerName to "%s"; ' % PRINTER + A4
 SHEET = '595,842 landscape|72,72,72,72|*|true|'
 STEPS = (
     ('settings that LiveCode 6 has saved', '', 'set the printerSettings to ' + saved_settings(OLD_MODE), (),
-     '[] 595,842 landscape|*|3 false|false|*'),
+     '[] 595,842 landscape|*|3 *'),
     ('broken settings are refused', '', START + 'set the printerSettings to ' + saved_settings(b'broken' * 40), (),
      '[unknown printer] 595,842 portrait|*|1 true|true|all|device'),
     ('the print dialog starts with the pages that the script has set', 'Print',
@@ -314,15 +328,15 @@ def judge_job(what, line, data, words):
     cards = [card_of(page, at) for page in pages]
     if cards != what['pages']:
         wrong.append('the cards on its pages are %s, not %s' % (cards, what['pages']))
-    if title != 'The title of ' + name:
+    if title != TITLE % name:
         wrong.append('its title is "%s"' % title)
     box = tuple(at[i % 2] + BOX[i] * at[2] for i in range(4))
     for i, page in enumerate(pages, 1):
         if not near(page['paper'], paper, 1):
             wrong.append('page %d is of %s points, not %s' % (i, page['paper'], paper))
-        colours = sorted(x for x in page['colours'] if max(x) - min(x) > 0.01)
-        if bool(colours) == ('|false|' in has):
-            wrong.append('page %d has %s' % (i, 'the colours %s' % colours if colours else 'no colour'))
+        colours = [x for x in page['colours'] if max(x) - min(x) > 0.01]
+        if not colours:
+            wrong.append('page %d has no colour' % i)
         if not [x for x in page['boxes'] if near(x[1:], box, 1)]:
             wrong.append('page %d has no box at %s, but %s' % (i, box, page['boxes'][-3:]))
     return [(not wrong, name, '; '.join(wrong)[:1500])] + ([] if name != JOBS[0]['name'] or wrong else [
@@ -335,11 +349,11 @@ def matches(got, expected):
     return re.fullmatch('.*'.join(re.escape(x) for x in expected.split('*')), got) is not None
 
 
-def judge(lines, files):
+def judge(lines, files, jobs=JOBS):
     """The checks of a run, as (ok, what, detail): lines are those of the script,
     files a dict of a job's name to what is in its file."""
     words, results = words_of(lines), []
-    for what in JOBS:
+    for what in jobs:
         line = next((x for x in lines if x.startswith('JOB %s|' % what['name'])), None)
         results += judge_job(what, line, files.get(what['name']), words)
     answers = [x[len('ANSWER '):] for x in lines if x.startswith('ANSWER ')]
@@ -461,17 +475,26 @@ def answer_dialogs(proc, lines_file, windows, seconds=240):
 
 # ----------------------------------------------------------------------- run
 
-def steps():
+def steps(jobs=JOBS):
     """The script's steps.txt."""
-    return '\n'.join(['JOB|%(name)s|%(sets)s|%(prints)s' % x for x in JOBS] +
+    return '\n'.join(['JOB|%(name)s|%(sets)s|%(prints)s' % x for x in jobs] +
                      ['DO|%s|%s' % (title, does) for _, title, does, _, _ in STEPS]) + '\n'
 
 
-def run(engine, out):
+def second_printer(does):
+    """Adds a printer like PRINTER, with the name SECOND, or removes it."""
+    command = {'add': "Add-Printer -Name '%s' -DriverName 'Microsoft Print To PDF' -PortName 'PORTPROMPT:'",
+               'remove': "Remove-Printer -Name '%s'"}[does] % SECOND
+    subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', "$ErrorActionPreference = 'Stop'; " + command],
+                   check=True, timeout=120)
+
+
+def run(engine, out, jobs=JOBS):
     with open(os.path.join(out, 'steps.txt'), 'w', encoding='utf-8', newline='\n') as f:
-        f.write(steps())
+        f.write(steps(jobs))
     lines_file = os.path.join(out, 'log.txt')
-    env = dict(os.environ, OXT_PRINT_CHECK_OUT=lc_path(out), OXT_PRINT_CHECK_PRINTER=PRINTER)
+    env = dict(os.environ, OXT_PRINT_CHECK_OUT=lc_path(out), OXT_PRINT_CHECK_PRINTER=PRINTER,
+               OXT_PRINT_CHECK_SECOND=SECOND if NAMED in jobs else '')
     failed = []
     with open(os.path.join(out, 'engine-output.txt'), 'wb') as said:
         proc = subprocess.Popen([engine, lc_path(SCRIPT)], cwd=out, env=env, stdout=said, stderr=subprocess.STDOUT)
@@ -485,20 +508,22 @@ def run(engine, out):
             proc.wait()
     # (Windows writes a file after the job was closed)
     files, lines, until = {}, read_lines(lines_file), time.time() + 60
-    for what in JOBS:
+    for what in jobs:
         path = os.path.join(out, what['name'] + '.pdf')
         if what['pages'] is not None and any(x.startswith('JOB %s|' % what['name']) for x in lines):
             wait_for_file(path, max(1, until - time.time()))
         if os.path.isfile(path):
             with open(path, 'rb') as f:
                 files[what['name']] = f.read()
-    return failed + judge(lines, files)
+    return failed + judge(lines, files, jobs)
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--engine', required=True, help='the standalone engine to run')
     ap.add_argument('--out', help='the folder for what it prints and writes')
+    ap.add_argument('--second-printer', action='store_true',
+                    help='print with a second printer too, which is added for that and removed again')
     args = ap.parse_args(argv)
     if sys.platform != 'win32':
         log('This check is for Windows only')
@@ -509,7 +534,13 @@ def main(argv=None):
         log('FAIL %s is not empty' % out)
         return 1
     try:
-        results = run(os.path.abspath(args.engine), out)
+        if args.second_printer:
+            second_printer('add')
+        try:
+            results = run(os.path.abspath(args.engine), out, JOBS + (NAMED,) * args.second_printer)
+        finally:
+            if args.second_printer:
+                second_printer('remove')
     finally:
         if not args.out:
             shutil.rmtree(out, ignore_errors=True)

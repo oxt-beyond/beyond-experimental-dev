@@ -467,12 +467,21 @@ command textCase pCase, pSample, pFont, pSize, pStyle, pAlign, pFixedHeight, pBo
    end if
    set the textSize of button "b" to pSize
    set the textStyle of button "b" to pStyle
-   set the label of button "b" to word 1 to 4 of line 1 of tText
-   set the topLeft of button "b" to 10, 230
+   -- (As much of it as the card has room for. Of a label that is cut by the
+   -- card's edge, a PDF has the pieces that are on the card, and where a line
+   -- is cut into pieces is not a thing to compare: up to release 0.2.10, one
+   -- with letters of two fonts is cut at another place each time on Windows)
+   repeat with tCount = 4 down to 1
+      set the label of button "b" to word 1 to tCount of line 1 of tText
+      if the formattedWidth of button "b" <= kCardWidth - 20 then
+         exit repeat
+      end if
+   end repeat
    metric pCase, "buttonFormattedWidth", the formattedWidth of button "b"
    metric pCase, "buttonFormattedHeight", the formattedHeight of button "b"
    set the width of button "b" to the formattedWidth of button "b"
    set the height of button "b" to the formattedHeight of button "b"
+   set the topLeft of button "b" to 10, 230
    -- (the button, and the field's border: none of the field's text, but
    -- for the box style, whose lines are of the border's colour)
    put the rect of button "b" into tThemed

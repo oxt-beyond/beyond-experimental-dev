@@ -593,6 +593,26 @@ on TestThePrinterSettingsCanBeSetAgain
    TestAssert "the printerOutput as it was", the printerOutput is tOutput
 end TestThePrinterSettingsCanBeSetAgain
 
+-- OXT-Beyond: a title with letters of other languages. The engine kept it as
+-- native text, where each of those is a question mark, and that was what the
+-- printed document was called.
+on TestThePrintTitleKeepsEveryLetter
+   TestSkipIfNot "desktop"
+
+   -- L with a stroke, o with an acute, z with an acute, omega, zhe, alef,
+   -- a Chinese letter and an emoji
+   local tBefore, tTitle, tNumber
+   put the printTitle into tBefore
+   repeat for each item tNumber in "321,243,378,937,1046,1488,20013,128512"
+      put numToCodepoint(tNumber) after tTitle
+   end repeat
+   set the printTitle to tTitle
+   TestAssert "the printTitle has every letter", the printTitle is tTitle
+   set the printTitle to empty
+   TestAssert "the printTitle can be emptied", the printTitle is empty
+   set the printTitle to tBefore
+end TestThePrintTitleKeepsEveryLetter
+
 private function _PrintRanges pRanges
    set the printRanges to pRanges
    return the printRanges

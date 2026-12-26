@@ -71,7 +71,7 @@ void MCPrinter::Initialize(void)
 	
 	m_job_copies = PRINTER_DEFAULT_JOB_COPIES;
 	m_job_collate = PRINTER_DEFAULT_JOB_COLLATE;
-	m_job_name = NULL;
+	m_job_name = nil;
 	m_job_duplex = PRINTER_DEFAULT_JOB_DUPLEX;
 	m_job_color = PRINTER_DEFAULT_JOB_COLOR;
 	m_job_range_count = PRINTER_PAGE_RANGE_ALL;
@@ -102,10 +102,10 @@ void MCPrinter::Finalize(void)
 {
 	DoFinalize();
 
-	// OXT-Beyond: the five strings are C strings that MCStringConvertTo...
+	// OXT-Beyond: the four strings are C strings that MCStringConvertTo...
 	//   made with malloc, so they are freed with MCMemoryDeallocate (free),
 	//   and the page ranges are an array that new[] made, so delete[]. (All
-	//   six were freed with delete.)
+	//   five were freed with delete.)
 	MCMemoryDeallocate(m_device_output_location);
 	m_device_output_location = NULL;
 	
@@ -115,8 +115,8 @@ void MCPrinter::Finalize(void)
 	MCMemoryDeallocate(m_device_font_table);
 	m_device_font_table = NULL;
 	
-	MCMemoryDeallocate(m_job_name);
-	m_job_name = NULL;
+	MCValueRelease(m_job_name);
+	m_job_name = nil;
 	
 	delete[] m_job_ranges;
 	m_job_ranges = NULL;
@@ -189,9 +189,9 @@ void MCPrinter::SetDeviceName(MCStringRef p_name)
 		MCresult -> sets("unknown printer");
 }
 
-const char *MCPrinter::GetDeviceName(void)
+bool MCPrinter::CopyDeviceName(MCStringRef& r_name)
 {
-	return DoFetchName();
+	return DoFetchName(r_name);
 }
 
 void MCPrinter::SetDeviceSettings(MCDataRef p_settings)
@@ -329,11 +329,9 @@ void MCPrinter::SetJobCollate(bool p_collate)
 
 void MCPrinter::SetJobName(MCStringRef p_name)
 {
-	// OXT-Beyond: a C string (malloc), as Finalize says.
-	MCMemoryDeallocate(m_job_name);
-    char *t_name;
-    /* UNCHECKED */ MCStringConvertToCString(p_name, t_name);
-	m_job_name = t_name;
+	// OXT-Beyond: with every character. (It was kept as native text, where
+	//   those of other languages are question marks.)
+	MCValueAssign(m_job_name, p_name);
 }
 
 void MCPrinter::SetJobDuplex(MCPrinterDuplexMode p_mode)
@@ -429,7 +427,7 @@ void MCPrinter::Open(bool p_cancelled)
 				if (m_job_name == nil)
 					t_job_name = MCdefaultstackptr -> gettitletext();
 				else
-					/* UNCHECKED */ MCStringCreateWithCString(m_job_name, &t_job_name);
+					t_job_name = m_job_name;
 
 				SetStatusFromResult(DoBeginPrint(*t_job_name, m_device));
 			}

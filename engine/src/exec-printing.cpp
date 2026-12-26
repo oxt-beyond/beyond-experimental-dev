@@ -882,8 +882,9 @@ void MCPrintingGetPrintPageRectangle(MCExecContext& ctxt, MCRectangle &r_value)
 
 void MCPrintingGetPrintJobName(MCExecContext& ctxt, MCStringRef &r_value)
 {
-	if (!MCStringCreateWithCString(MCprinter -> GetJobName(), r_value))
-		ctxt . Throw();
+	MCStringRef t_name;
+	t_name = MCprinter -> GetJobName();
+	r_value = MCValueRetain(t_name != nil ? t_name : kMCEmptyString);
 }
 
 void MCPrintingSetPrintJobName(MCExecContext& ctxt, MCStringRef p_value)
@@ -966,7 +967,7 @@ void MCPrintingSetPrintDeviceSettings(MCExecContext& ctxt, MCDataRef p_settings)
 
 void MCPrintingGetPrintDeviceName(MCExecContext& ctxt, MCStringRef &r_name)
 {
-	if (MCStringCreateWithCString(MCprinter -> GetDeviceName(), r_name))
+	if (MCprinter -> CopyDeviceName(r_name))
 		return;
 
 	ctxt . Throw();

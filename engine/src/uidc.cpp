@@ -73,7 +73,7 @@ protected:
 	bool DoReset(MCStringRef p_name) {return false;}
 	bool DoResetSettings(MCDataRef p_settings) {return false;}
 
-	const char *DoFetchName(void) {return "";}
+	bool DoFetchName(MCStringRef& r_name) {return MCStringCopy(kMCEmptyString, r_name);}
 	void DoFetchSettings(void*& r_buffer, uint4& r_length) {r_buffer = NULL; r_length = 0;}
 
 	void DoResync(void) {}

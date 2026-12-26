@@ -1312,7 +1312,18 @@ void MCGContextDrawPlatformText(MCGContextRef self, const unichar_t *p_text, uin
 			t_layout->SetMaxWidth(t_metrics.width);
 			t_layout->SetReadingDirection(DWRITE_READING_DIRECTION_RIGHT_TO_LEFT);
 		}
-		
+
+		// OXT-Beyond: whether a part of the text goes the other way. Where none
+		// does, each run is drawn where the last one has ended, as always. (That
+		// leaves out the room that DirectWrite gives a tab.)
+		bool t_both_ways = false;
+		UINT32 t_cluster_count = 0;
+		MCAutoArray<DWRITE_CLUSTER_METRICS> t_clusters;
+		t_layout->GetClusterMetrics(nullptr, 0, &t_cluster_count);
+		if (t_clusters.New(t_cluster_count) && SUCCEEDED(t_layout->GetClusterMetrics(t_clusters.Ptr(), t_cluster_count, &t_cluster_count)))
+			for (UINT32 i = 0; i < t_cluster_count && !t_both_ways; i++)
+				t_both_ways = (t_clusters[i].isRightToLeft != 0) != p_rtl;
+
         // Setup the paint
         SkPaint t_paint;
         if (MCGContextSetupFill(self, t_paint))
@@ -1340,10 +1351,8 @@ void MCGContextDrawPlatformText(MCGContextRef self, const unichar_t *p_text, uin
                 bool t_run_rtl = (p_run->bidiLevel & 1) != 0;
                 MCGFloat t_run_direction = t_run_rtl ? -1.0f : 1.0f;
 
-                // It starts at p_x, the end from which it goes. That is where
-                // the last one has ended (but for the rounding) as long as both
-                // go the same way.
-                if (fabsf(p_x - t_advance) > 0.01f)
+                // It starts at p_x, the end from which it goes.
+                if (t_both_ways)
                     t_advance = p_x;
 
                 // OXT-Beyond: a glyph that goes to the left has its right end where

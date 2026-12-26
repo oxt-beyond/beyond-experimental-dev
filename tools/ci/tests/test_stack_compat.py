@@ -303,12 +303,13 @@ class Outcomes(unittest.TestCase):
 
         def fake_read(engine, stack, out_file, timeout, save_in=None, formats=()):
             self.asked.append((os.path.relpath(stack, REPO), list(formats)))
-            self.options = engine[1:]
+            self.program, self.options = os.path.basename(engine[0]), engine[1:]
             return answers[engine]._replace(saved=dict.fromkeys(formats, 'no'))
         with tempfile.TemporaryDirectory() as tmp:
             for side in ('before', 'after'):
                 os.makedirs(os.path.join(tmp, side))
-                open(os.path.join(tmp, side, 'LiveCode-Community'), 'w').close()
+                for name in ('LiveCode-Community', 'standalone-community'):
+                    open(os.path.join(tmp, side, name), 'w').close()
             with mock.patch.object(stack_compat, 'read_stack', fake_read), \
                     mock.patch.object(stack_compat, 'repo_stacks', lambda: ['a.rev', 'b/c.rev', 'b/d.rev', 'bb/e.rev']), \
                     mock.patch('sys.stdout') as out, \
@@ -397,9 +398,56 @@ class Outcomes(unittest.TestCase):
     def test_the_engines_run_without_windows_unless_told_otherwise(self):
         same = self.answers(('ok', DUMP), ('ok', DUMP))
         self.run_with(same)
-        self.assertEqual(self.options, ['-ui'])
+        self.assertEqual((self.program, self.options), ('LiveCode-Community', ['-ui']))
+        # (on a desktop the IDE's engine does not run a script)
         self.run_with(same, '--screen')
-        self.assertEqual(self.options, [])
+        self.assertEqual((self.program, self.options), ('standalone-community', []))
+
+    def test_an_engine_that_a_folder_does_not_have(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for screen, name in ((False, 'development engine .LiveCode-Community.'),
+                                 (True, 'standalone engine .standalone-community.')):
+                with self.assertRaisesRegex(SystemExit, 'no %s in ' % name):
+                    stack_compat.engine_in(tmp, screen)
+            for name in ('LiveCode-Community.exe', 'standalone-community.exe'):
+                open(os.path.join(tmp, name), 'w').close()
+            self.assertEqual(stack_compat.engine_in(tmp), os.path.join(os.path.abspath(tmp), 'LiveCode-Community.exe'))
+            self.assertEqual(stack_compat.engine_in(tmp, True),
+                             os.path.join(os.path.abspath(tmp), 'standalone-community.exe'))
+            # (a file is taken as it is)
+            self.assertEqual(stack_compat.engine_in(os.path.join(tmp, 'LiveCode-Community.exe'), True),
+                             os.path.join(os.path.abspath(tmp), 'LiveCode-Community.exe'))
+
+    def compare_all(self, outcome):
+        """(the stacks of compare_all's results, what it said) for 45 stacks,
+        with outcome(number) for the end of one"""
+        tried = []
+
+        def compare(stack):
+            tried.append(stack)
+            return self.result(stack, **outcome(stack))
+        with mock.patch('sys.stderr') as err:
+            results = stack_compat.compare_all(list(range(45)), compare, 1)
+        self.assertEqual([r['stack'] for r in results], tried)
+        return tried, ''.join(c.args[0] for c in err.write.call_args_list)
+
+    def test_it_says_how_far_it_has_got(self):
+        tried, said = self.compare_all(lambda stack: {})
+        self.assertEqual(tried, list(range(45)))
+        self.assertRegex(said, r'\A20 of 45 stacks, \d+ seconds\n40 of 45 stacks, \d+ seconds\n\Z')
+
+    def test_an_engine_that_only_waits_is_not_tried_with_every_stack(self):
+        for side, name in (('before', 'the release'), ('after', 'this build')):
+            tried, said = self.compare_all(lambda stack: {side: 'timed out'})
+            self.assertEqual(tried, list(range(8)))
+            self.assertRegex(said, r'\A%s got done with none of the first 8 stacks .*\n\Z' % name)
+        # one that it gets done with, or that the other does not, and the rest
+        # are tried
+        for good in (0, 7):
+            tried, _ = self.compare_all(lambda stack: {'after': 'ok' if stack == good else 'timed out'})
+            self.assertEqual(len(tried), 45)
+        tried, _ = self.compare_all(lambda stack: {('before', 'after')[stack % 2]: 'timed out'})
+        self.assertEqual(len(tried), 45)
 
     def test_stacks_that_are_left_out(self):
         self.run_with(self.answers(('ok', DUMP), ('ok', DUMP)), '--leave-out', 'b', '--leave-out', 'a.rev')
@@ -434,22 +482,26 @@ class AgainstLiveCode(unittest.TestCase):
             self.engines = before, after
             return {'stack': stack, 'before': 'ok', 'after': 'refused', 'differences': [], 'added': 0, 'objects': 0,
                     'scripts': 0, 'detail': '', 'same': 0, 'saves': [], 'unsaved': []}
-        with tempfile.NamedTemporaryFile() as engine, mock.patch('sys.stdout') as out, \
+        with tempfile.TemporaryDirectory() as build, mock.patch('sys.stdout') as out, \
                 mock.patch.object(stack_compat, 'livecode_engine', return_value='old') as livecode, \
                 mock.patch.object(stack_compat, 'repo_stacks', lambda: ['a.rev']), \
                 mock.patch.object(stack_compat, 'compare_stack', compare), \
                 mock.patch.dict(os.environ, {'GITHUB_STEP_SUMMARY': ''}):
-            stack_compat.main(['--before-livecode', '--after', engine.name] + list(flags))
-        self.new = os.path.abspath(engine.name)
+            for name in ('LiveCode-Community', 'standalone-community'):
+                open(os.path.join(build, name), 'w').close()
+            stack_compat.main(['--before-livecode', '--after', build] + list(flags))
         self.cache = livecode.call_args.args[2]
         return ''.join(c.args[0] for c in out.write.call_args_list)
 
     def test_on_windows_it_runs_as_on_a_desktop(self):
-        # (without windows it saves random characters for the default font)
-        for windows, options in ((False, ['-ui']), (True, [])):
+        # (without windows it saves random characters for the default font;
+        # with them the build's engine for the IDE runs no script)
+        for windows, engine, options in ((False, 'LiveCode-Community', ['-ui']), (True, 'standalone-community', [])):
             with mock.patch.object(stack_compat, 'WINDOWS', windows):
                 self.run_main()
-            self.assertEqual(self.engines, (['old'] + options, [self.new] + options))
+            old, new = self.engines
+            self.assertEqual(old, ['old'] + options)
+            self.assertEqual([os.path.basename(new[0])] + new[1:], [engine] + options)
 
     def test_the_report_names_it(self):
         text = self.run_main('--cache', 'kept')

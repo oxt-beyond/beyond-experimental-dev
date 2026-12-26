@@ -136,9 +136,9 @@ def printed(what, **changes):
     is_set = printer(what)
     width, height = (int(x) for x in is_set['printPaperSize'].split(','))
     paper = (width, height) if 'portrait' in is_set['printPaperOrientation'] else (height, width)
-    more = dict({'at': what['at'], 'colours': is_set['printColors'] == 'true', 'words': WORDS}, **changes)
+    more = dict({'at': what['at'], 'colours': True, 'words': WORDS}, **changes)
     cards, paper = more.pop('cards', what['pages']), more.pop('paper', paper)
-    title = more.pop('title', 'The title of ' + what['name'])
+    title = more.pop('title', wpc.TITLE % what['name'])
     return printed_pdf([paper + (card(x, **more),) for x in cards], title=title)
 
 
@@ -146,15 +146,16 @@ def job(name):
     return next(x for x in wpc.JOBS if x['name'] == name)
 
 
-def lines_and_files():
+def lines_and_files(jobs=wpc.JOBS):
     """What the script writes, and the printer, when all is well."""
     lines = ['WORD %d|%d,%d,%d,%d|%s' % ((x[0],) + x[1] + (x[2],)) for x in WORDS]
-    for what in wpc.JOBS:
+    for what in jobs:
         output = 'file:none/x.pdf' if what['name'] == 'no such folder' else 'file:%s.pdf' % what['name']
-        lines.append('JOB %s|%s|%s' % (what['name'], what['results'], said(printer(what), output)))
+        lines.append('JOB %s|%s|%s|%s' % (what['name'], what['results'], said(printer(what), output),
+                                          wpc.SECOND if what is wpc.NAMED else wpc.PRINTER))
     for _, title, _, _, expected in wpc.STEPS:
         lines += ['OPEN ' + title, 'ANSWER ' + expected.replace('*', '72,72,72,72|1 true' if '|*|1' in expected else '1 false')]
-    return lines + ['DONE'], {x['name']: printed(x) for x in wpc.JOBS if x['pages']}
+    return lines + ['DONE'], {x['name']: printed(x) for x in jobs if x['pages']}
 
 
 class JudgeTest(unittest.TestCase):
@@ -190,10 +191,21 @@ class JudgeTest(unittest.TestCase):
                          ('into a place', (172, 192, 0.5)), ('one card', (72, 70, 1))):
             self.assertIn(name, self.changed(name, at=at))
 
-    def test_colours_that_are_there_or_not_fail(self):
-        self.assertIn('page 1 has the colours [(0.0, 0.0, 1.0), (1.0, 0.0, 0.0)]',
-                      self.changed('without colours', colours=True)['without colours'])
+    def test_no_colours_fail(self):
         self.assertIn('page 1 has no colour', self.changed('one card', colours=False)['one card'])
+
+    def test_a_name_with_other_letters_is_kept(self):
+        def failed(lines):
+            return [x[1:] for x in wpc.judge(lines, files, jobs) if not x[0]]
+        jobs = wpc.JOBS + (wpc.NAMED,)
+        lines, files = lines_and_files(jobs)
+        self.assertEqual(failed(lines), [])
+        self.assertEqual(len([x for x in lines if x.endswith('|' + wpc.SECOND)]), 1)
+        for name in (wpc.PRINTER, '??d? ??'):
+            (what, detail), = failed([x.replace('|' + wpc.SECOND, '|' + name) for x in lines])
+            self.assertEqual(what, 'another name')
+            self.assertIn('what is set is 612,792 portrait|', detail)
+            self.assertIn('|%s, not ",,"' % name, detail)
 
     def test_another_title_fails(self):
         self.assertEqual(self.changed('A4', title='Pages'), {'A4': 'its title is "Pages"'})
@@ -333,7 +345,7 @@ class SavedSettingsTest(unittest.TestCase):
         data = b64decode(re.search(r'"(.*)"', wpc.saved_settings(b'abcde')).group(1))
         size, checksum = struct.unpack('>II', data[4:12])
         self.assertEqual((data[:4], size, checksum), (b'QDCT', len(data), zlib.adler32(data[12:])))
-        self.assertEqual(data[12:44], b'NMEA' + struct.pack('>I', 22) + b'Microsoft Print to PDF\0\0')
+        self.assertEqual(data[12:44], b'NMEA' + struct.pack('>I', 23) + b'Microsoft Print to PDF\0\0')
         self.assertEqual(data[44:], b'W32A' + struct.pack('>I', 5) + b'abcde\0\0\0')
 
     def test_those_of_livecode_6_have_a_byte_for_each_letter(self):
@@ -354,6 +366,26 @@ class RunTest(unittest.TestCase):
 
     def test_it_is_for_windows_only(self):
         self.assertEqual(self.run_main(platform='linux'), (0, 'This check is for Windows only\n'))
+
+    def test_a_second_printer_is_there_for_the_run_alone(self):
+        # also when the run ends with an error
+        for problem in (None, OSError):
+            done = []
+            with mock.patch.object(wpc.subprocess, 'run', lambda command, **more: done.append(command[-1])), \
+                    mock.patch.object(wpc, 'run', side_effect=problem or (lambda *run: done.append(run[2]) or [])):
+                if problem:
+                    self.assertRaises(problem, self.run_main, '--second-printer')
+                else:
+                    self.assertEqual(self.run_main('--second-printer')[0], 0)
+            self.assertRegex(done[0], r"^\$ErrorActionPreference = 'Stop'; Add-Printer -Name '%s' -DriverName '%s' "
+                                      r"-PortName 'PORTPROMPT:'$" % (wpc.SECOND, 'Microsoft Print To PDF'))
+            self.assertRegex(done[-1], "; Remove-Printer -Name '%s'$" % wpc.SECOND)
+            self.assertEqual(done[1:-1], [] if problem else [wpc.JOBS + (wpc.NAMED,)])
+
+    def test_there_is_none_without_that(self):
+        with mock.patch.object(wpc, 'second_printer') as second, mock.patch.object(wpc, 'run', return_value=[]) as run:
+            self.assertEqual(self.run_main()[0], 0)
+        self.assertEqual((second.called, run.call_args[0][2]), (False, wpc.JOBS))
 
     def test_an_engine_that_prints_nothing_fails(self):
         # (Python is one: it can't read the script)
@@ -391,12 +423,13 @@ class ScriptTest(unittest.TestCase):
         self.assertEqual(wpc.PRINTER, 'Microsoft Print to PDF')
         self.assertEqual(set(re.findall(r'set the printerName to (.*)', self.script)), {'sPrinter'})
         self.assertEqual(set(re.findall(r'set the printerName to ([^;\n]*)', wpc.steps())), {'"%s"' % wpc.PRINTER})
+        self.assertEqual(re.findall(r'set the printerName to ([^;\n]*)', wpc.NAMED['sets']), ['"%s"' % wpc.SECOND])
         for handler, first in (('runJob', '   do pSets\n   checkPrinter\n'), ('runStatements', '   put the result into tResult\n   checkPrinter\n')):
             body = re.search(r'\n(?:private )?command %s\b.*?\nend %s\n' % (handler, handler), self.script, re.DOTALL).group()
             self.assertIn(first, body)
 
     def test_the_script_knows_what_it_is_told(self):
-        for name in ('OXT_PRINT_CHECK_OUT', 'OXT_PRINT_CHECK_PRINTER'):
+        for name in ('OXT_PRINT_CHECK_OUT', 'OXT_PRINT_CHECK_PRINTER', 'OXT_PRINT_CHECK_SECOND'):
             self.assertIn('$' + name, self.script)
         self.assertIn('\ncommand printCards pFirst, pLast\n', self.script)
         for word in ('WORD', 'JOB', 'OPEN', 'ANSWER [', 'DONE', 'ERROR'):
@@ -415,6 +448,16 @@ class ScriptTest(unittest.TestCase):
                     paper.reverse()
                 self.assertLessEqual(left + 440 * scale, paper[0] - margins[2], what['name'])
                 self.assertLessEqual(top + 440 * scale, paper[1] - margins[3], what['name'])
+
+    def test_the_windows_build_runs_it(self):
+        with open(os.path.join(HERE, '..', '..', '..', '.github', 'workflows', 'build-windows.yml'), encoding='utf-8') as f:
+            workflow = f.read()
+        step = workflow[workflow.index('- name: Print and print dialogs'):]
+        step = step[:step.index('\n      - name: ', 10)]
+        self.assertIn('run: python tools/ci/windows_print_check.py --engine win-x86_64-bin\\standalone-community.exe'
+                      ' --second-printer --out "$env:RUNNER_TEMP\\build-logs\\print-check"', step)
+        self.assertIn("if: ${{ !cancelled() && steps.upload.outcome == 'success' }}", step)
+        self.assertNotIn('continue-on-error', step)
 
 
 if __name__ == '__main__':

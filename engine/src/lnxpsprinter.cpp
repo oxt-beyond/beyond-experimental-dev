@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #include "lnxprefix.h"
 
 #include "globdefs.h"
@@ -159,9 +163,9 @@ void MCPSPrinter::DoFetchSettings(void*& r_buffer, uint4& r_length)
 	t_dictionary . Pickle(r_buffer, r_length);
 }
 
-const char *MCPSPrinter::DoFetchName(void)
+bool MCPSPrinter::DoFetchName(MCStringRef& r_name)
 {
-	return m_printersettings . printername;
+	return MCStringCreateWithCString(m_printersettings . printername, r_name);
 }
 
 void MCPSPrinter::DoResync(void)

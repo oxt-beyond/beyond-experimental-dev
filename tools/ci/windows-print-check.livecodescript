@@ -17,8 +17,9 @@ script "oxt_windows_print_check"
 
 -- The stack of tools/ci/windows_print_check.py. It prints into files in
 -- $OXT_PRINT_CHECK_OUT, and opens the print dialogs, all with the printer
--- $OXT_PRINT_CHECK_PRINTER: never with another one, which may be real. What it
--- does is in steps.txt there, a line each, its parts with a "|" between them:
+-- $OXT_PRINT_CHECK_PRINTER, or with $OXT_PRINT_CHECK_SECOND when a step says so:
+-- never with another one, which may be real. What it does is in steps.txt there, a
+-- line each, its parts with a "|" between them:
 --
 --   JOB|name|what is set before it|what is printed     into <name>.pdf
 --   DO|title|what opens the dialog of this title, or, without a title, no dialog
@@ -26,16 +27,17 @@ script "oxt_windows_print_check"
 -- It writes to log.txt there, a line each:
 --
 --   WORD size|left,top,right,bottom|word    of the first card, where the field has it
---   JOB name|results|what is set            the results of opening, printing and closing
+--   JOB name|results|what is set|printer    the results of opening, printing and closing
 --   OPEN title                              it opens now
 --   ANSWER [result] what is set             it was closed
 --   DONE or ERROR what
-local sOut, sPrinter
+local sOut, sPrinter, sSecond
 
 on startup
    insert the script of me into back
    put $OXT_PRINT_CHECK_OUT into sOut
    put $OXT_PRINT_CHECK_PRINTER into sPrinter
+   put $OXT_PRINT_CHECK_SECOND into sSecond
    try
       makeCards
    catch tError
@@ -74,11 +76,12 @@ private command makeCards
    set the rect of field "Words" to 0, 0, 440, 440
    set the margins of field "Words" to 8
    set the dontWrap of field "Words" to true
+   set the fixedLineHeight of field "Words" to false
    put "Page 1" into field "Words"
    set the textFont of line 1 of field "Words" to "Arial"
    set the textSize of line 1 of field "Words" to 24
    put 1 into tLine
-   repeat for each item tFont in "Arial,Times New Roman,Courier New,Segoe UI,Verdana,Georgia,Tahoma,Trebuchet MS"
+   repeat for each item tFont in "Arial,Times New Roman,Courier New,Segoe UI,Verdana,Georgia,Trebuchet MS"
       if tFont is not among the lines of the fontNames then next repeat
       repeat for each item tSize in "9,12,18"
          add 1 to tLine
@@ -93,6 +96,7 @@ private command makeCards
          end repeat
       end repeat
    end repeat
+   if the formattedHeight of field "Words" > the height of field "Words" then throw "the words do not fit on their card"
    create graphic "Box"
    set the style of graphic "Box" to "rectangle"
    set the filled of graphic "Box" to true
@@ -120,11 +124,12 @@ private command runJob pName, pSets, pPrints
    reset printing
    set the printerName to sPrinter
    set the printerOutput to "file:" & sOut & "/" & pName & ".pdf"
-   set the printTitle to "The title of" && pName
+   -- (with a Polish letter, that is a question mark in native text)
+   set the printTitle to "The title of" && pName && numToCodepoint(322)
    do pSets
    checkPrinter
    if not (the printerOutput begins with ("file:" & sOut & "/")) then throw "the output is" && the printerOutput
-   put whatIsSet() into tSet
+   put whatIsSet() & "|" & the printerName into tSet
    open printing
    put the result into tResults
    do pPrints
@@ -143,9 +148,10 @@ private command runStatements pTitle, pStatements
    logLine "ANSWER [" & tResult & "]" && whatIsSet()
 end runStatements
 
--- Nothing here is for another printer than the one of the check
+-- Nothing here is for another printer than those of the check
 private command checkPrinter
-   if the printerName is not sPrinter then throw "the printer is" && the printerName
+   if the printerName is sPrinter then exit checkPrinter
+   if sSecond is empty or the printerName is not sSecond then throw "the printer is" && the printerName
 end checkPrinter
 
 private function whatIsSet

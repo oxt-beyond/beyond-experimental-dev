@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #ifndef __MC_OSXPRINTER__
 #define __MC_OSXPRINTER__
 
@@ -70,7 +74,7 @@ protected:
 	bool DoResetSettings(MCDataRef p_settings);
 
 	void DoFetchSettings(void*& r_buffer, uint4& r_length);
-	const char *DoFetchName(void);
+	bool DoFetchName(MCStringRef& r_name);
 
 	void DoResync(void);
 
@@ -96,7 +100,6 @@ private:
 	//
 
 	bool m_valid;
-	char *m_printer_name;
 	PMPrinter m_printer;
 	PMPaper m_paper;
 	PMPrintSettings m_settings;

@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #include "osxprefix.h"
 
 #include "globdefs.h"
@@ -99,7 +103,6 @@ void MCMacOSXPrinter::DoInitialize(void)
 	m_valid = false;
 
 	m_printer = NULL;
-	m_printer_name = NULL;
 	m_session = NULL;
 	m_page_format = NULL;
 	m_settings = NULL;
@@ -110,9 +113,6 @@ void MCMacOSXPrinter::DoInitialize(void)
 
 void MCMacOSXPrinter::DoFinalize(void)
 {
-	delete m_printer_name;
-	m_printer_name = NULL;
-
 	if (m_printer != NULL)
 	{
 		PMRelease(m_printer);
@@ -243,12 +243,16 @@ void MCMacOSXPrinter::DoFetchSettings(void*& r_buffer, uint4& r_length)
             t_success = false;
 	}
 
+	MCAutoStringRef t_name;
 	if (t_success)
-	{
-		const char *t_name;
-		t_name = DoFetchName();
-		t_dictionary . Set('NMEA', MCString(t_name, strlen(t_name) + 1));
-	}
+		t_success = DoFetchName(&t_name);
+
+	MCAutoStringRefAsCString t_native_name;
+	if (t_success)
+		t_success = t_native_name . Lock(*t_name);
+
+	if (t_success)
+		t_dictionary . Set('NMEA', MCString(*t_native_name, strlen(*t_native_name) + 1));
 
 	if (t_success)
 		t_dictionary . Pickle(r_buffer, r_length);
@@ -259,22 +263,18 @@ void MCMacOSXPrinter::DoFetchSettings(void*& r_buffer, uint4& r_length)
 	}
 }
 
-const char *MCMacOSXPrinter::DoFetchName(void)
+bool MCMacOSXPrinter::DoFetchName(MCStringRef& r_name)
 {
-	if (!m_valid)
-		return NULL;
+	// (the name belongs to the printer: it isn't released here, Bug 5346)
+	CFStringRef t_name;
+	t_name = NULL;
+	if (m_valid && m_printer != NULL)
+		t_name = PMPrinterGetName(m_printer);
 
-	// MW-2007-10-30: [[ Bug 5346 ]] PMPrinterGetName has copy semantics so
-	//   osx_cfstring_to_cstring shouldn't release it.
-	if (m_printer_name == NULL)
-	{
-		if (m_printer == NULL)
-			m_printer_name = strdup("");
-		else
-			m_printer_name = osx_cfstring_to_cstring(PMPrinterGetName(m_printer), false);
-	}
+	if (t_name == NULL)
+		return MCStringCopy(kMCEmptyString, r_name);
 
-	return m_printer_name;
+	return MCStringCreateWithCFStringRef(t_name, r_name);
 }
 
 void MCMacOSXPrinter::DoResync(void)
@@ -453,9 +453,6 @@ bool MCMacOSXPrinter::Reset(MCStringRef p_name, PMPrintSettings p_settings, PMPa
 
 	if (t_success)
 	{
-		delete m_printer_name;
-		m_printer_name = NULL;
-		
 		if (m_printer != NULL)
 			PMRelease(m_printer);
 		if (m_session != NULL)
@@ -689,9 +686,6 @@ void MCMacOSXPrinter::SetProperties(bool p_include_output)
 
 	SetDerivedProperties();
 
-	delete m_printer_name;
-	m_printer_name = NULL;
-	
 	if (m_printer != NULL)
 	{
 		PMRelease(m_printer);
@@ -907,8 +901,10 @@ void MCMacOSXPrinter::GetProperties(bool p_include_output)
 	}
 	
     MCAutoStringRef t_document_name_str;
-    // SN-2014-11-25: [[ Bug 14006 ]] GetJobName might return NULL, in which case we get an empty string, not an error
-    if (GetJobName() == NULL || !MCStringCreateWithCString(GetJobName(), &t_document_name_str))
+    // SN-2014-11-25: [[ Bug 14006 ]] GetJobName might return nil, when no script has set one
+    if (GetJobName() != nil)
+        t_document_name_str = GetJobName();
+    else
         t_document_name_str = MCdefaultstackptr -> gettitletext();
 	
 	CFStringRef t_cf_document;
