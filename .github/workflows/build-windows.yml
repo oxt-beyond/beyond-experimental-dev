@@ -1227,12 +1227,13 @@ jobs:
       # What a script has set before it prints, on the pages that come out, the
       # size and place of each word on them, and both print dialogs, answered as
       # somebody would (tools/ci/windows_print_check.py). With Windows' own
-      # printer, which prints into a file, and with a second one like it that
-      # has Polish and Chinese letters in its name. About a minute
+      # printer, which prints into a file, and with two more that it adds for
+      # that: one with Polish and Chinese letters in its name, and one that
+      # can print without colours. About a minute
       - name: Print and print dialogs
         if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
         timeout-minutes: 10
-        run: python tools/ci/windows_print_check.py --engine win-x86_64-bin\standalone-community.exe --second-printer --out "$env:RUNNER_TEMP\build-logs\print-check"
+        run: python tools/ci/windows_print_check.py --engine win-x86_64-bin\standalone-community.exe --more-printers --out "$env:RUNNER_TEMP\build-logs\print-check"
 
       # Externals that were made before this build, loaded into it and used
       # (tools/ci/old_externals_check.py): revXML, revZip, revSpeech, revDB

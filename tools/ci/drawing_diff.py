@@ -1065,14 +1065,14 @@ def run_and_read(engine, out, timeout):
 
 
 def wait_for_file(path, seconds=120):
-    """Waits until Windows has written the PDF file of a print job, which it
-    does in its own time, after the script has closed the job."""
+    """Waits until Windows has written the file of a print job, a PDF or PostScript,
+    which it does in its own time, after the script has closed the job."""
     end = time.time() + seconds
     while time.time() < end:
         try:
             with open(path, 'rb') as f:
                 f.seek(-20, os.SEEK_END)
-                if f.read().rstrip().endswith(b'%%EOF'):
+                if f.read().rstrip(b'\r\n\x04').endswith(b'%%EOF'):
                     return
         except OSError:
             pass   # (not there yet, or nobody else may read it yet)

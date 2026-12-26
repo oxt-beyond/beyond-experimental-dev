@@ -18,7 +18,7 @@
 """Check on Windows that a script prints what it has set, and that the print
 dialogs start with that and give it what is chosen in them.
 
-  python3 tools/ci/windows_print_check.py --engine FILE [--out DIR] [--second-printer]
+  python3 tools/ci/windows_print_check.py --engine FILE [--out DIR] [--more-printers]
 
 --engine is a standalone engine: a build output's standalone-community.exe, or a
 package's Standalone.exe.
@@ -32,9 +32,10 @@ never with another printer. Then it reads the pages:
     the textSize says, in seven fonts and three sizes. It was up to 12% wider or
     narrower than on the screen, so that the parts of a line ran into each other.
 
---second-printer adds another such printer for as long as the check runs, with
-Polish and Chinese letters in its name, and prints with it too. It is for a machine
-of the builds: only an administrator can add one.
+--more-printers adds two printers for as long as the check runs, and prints into
+files with them too: one like that with Polish and Chinese letters in its name, and
+one with another driver of Windows' own, which can print without colours. It is for
+a machine of the builds: only an administrator can add one.
 
 "answer printer" and "answer page setup" open Windows' own dialogs. STEPS has
 what is clicked in each, as somebody would, and what the script has after it, and
@@ -67,7 +68,10 @@ from drawing_diff import WORD, lc_path, placed, read_pdf, string_bytes, wait_for
 
 SCRIPT = os.path.join(HERE, 'windows-print-check.livecodescript')
 PRINTER = 'Microsoft Print to PDF'
-SECOND = '\u0141\u00f3d\u017a \u4e2d\u6587'
+# With --more-printers: a name with letters that native text has not, and a printer
+# whose driver leaves the colours out when it is told to, and writes PostScript
+SECOND, IN_GREY = '\u0141\u00f3d\u017a \u4e2d\u6587', 'OXT print check'
+MORE = ((SECOND, 'Microsoft Print To PDF', 'PORTPROMPT:'), (IN_GREY, 'MS Publisher Color Printer', 'FILE:'))
 # The red box of the script's cards, and where a card is on the paper: its left
 # and top, and its scale
 BOX = (330, 5, 430, 30)
@@ -91,12 +95,14 @@ OLD_MODE = struct.pack('<32s4HI13h32sH13I', PRINTER.encode(), 0x401, 0, 156, 0, 
                        2, 9, 0, 0, 0, 3, 0, 0, 1, 0, 0, 0, 0, b'A4', 0, *[0] * 13)
 
 
-def job(name, pages, sets='', prints='printCards 1, 1', at=AT, results=',,', has=''):
+def job(name, pages, sets='', prints='printCards 1, 1', at=AT, results=',,', has='', colours=None):
     """A print job: its name; the cards on its pages, or None when it makes no
     file; what the script sets before it; what it prints; where the card is on the
     paper; the results of opening, printing and closing; what is set then (the
-    script's whatIsSet), or a part of it."""
-    return {'name': name, 'pages': pages, 'sets': sets, 'prints': prints, 'at': at, 'results': results, 'has': has}
+    script's whatIsSet), or a part of it; for one in PostScript, whether it is in
+    colour."""
+    return {'name': name, 'pages': pages, 'sets': sets, 'prints': prints, 'at': at, 'results': results, 'has': has,
+            'colours': colours}
 
 
 ALL = 'printCards 1, 4'
@@ -126,12 +132,17 @@ JOBS = (
     job('no such folder', None, 'set the printerOutput to "file:" & $OXT_PRINT_CHECK_OUT & "/none/x.pdf"',
         results='printing failed,printing failed,printing failed'),
 )
-# With --second-printer: its name has letters that native text has not, and its
-# settings find it again
-NAMED = job('another name', [1], 'set the printerName to "%s"; get the printerSettings; reset printing; '
-            'set the printerSettings to it; set the printTitle to "The title of another name" && numToCodepoint(322); '
-            'set the printerOutput to "file:" & $OXT_PRINT_CHECK_OUT & "/another name.pdf"' % SECOND,
-            has='|file:another name.pdf|' + SECOND)
+# With --more-printers. The settings of the first have its name, and find it again
+MORE_JOBS = (
+    job('another name', [1], 'set the printerName to "%s"; get the printerSettings; reset printing; '
+        'set the printerSettings to it; set the printTitle to "The title of another name" && numToCodepoint(322); '
+        'set the printerOutput to "file:" & $OXT_PRINT_CHECK_OUT & "/another name.pdf"' % SECOND,
+        has='|file:another name.pdf|' + SECOND),
+) + tuple(
+    job(name, [1], 'set the printerName to "%s"; set the printColors to %s; '
+        'set the printerOutput to "file:" & $OXT_PRINT_CHECK_OUT & "/%s.ps"' % (IN_GREY, colours, name),
+        has='|%s|all|file:%s.ps|%s' % (colours, name, IN_GREY), colours=colours == 'true')
+    for name, colours in (('in colour', 'true'), ('without colours', 'false')))
 
 # Then what the script does without printing, one after the other: what it is about;
 # the title of the dialog that opens, if one does; the statements; what is clicked in
@@ -318,6 +329,8 @@ def judge_job(what, line, data, words):
         return [(False, name, said + ', not "%s" and %s' % (what['results'], what['has']))]
     if data is None or what['pages'] is None:
         return [((data is None) == (what['pages'] is None), name, 'there is %s file' % ('no' if data is None else 'a'))]
+    if what['colours'] is not None:
+        return [judge_colours(what, data)]
     try:
         title, pages = read_pages(data)
     except (ValueError, LookupError, AttributeError, StopIteration) as e:
@@ -342,6 +355,19 @@ def judge_job(what, line, data, words):
     return [(not wrong, name, '; '.join(wrong)[:1500])] + ([] if name != JOBS[0]['name'] or wrong else [
         (not x and len(words) > 60, 'each word is where the field has it, and as large',
          '%d of %d are not: %s' % (len(x), len(words), '; '.join(x)[:1500])) for x in [words_in_place(pages[0], words, at)]])
+
+
+def judge_colours(what, data):
+    """The check of a page in PostScript, whose driver writes a colour as "1 0 0 1
+    scol", and a grey as "0.3 0 scol"."""
+    page = data[data.find(b'%%Page: '):].decode('latin-1')
+    number = r'(\d*\.?\d+)'
+    colours = {tuple(float(x) for x in found) for found in re.findall(r' '.join([number] * 3) + r' 1 scol\b', page)}
+    colours = {x for x in colours if max(x) - min(x) > 0.01}
+    greys = {float(x) for x in re.findall(number + r' 0 scol\b', page)} - {0, 1}
+    if what['colours']:
+        return (1, 0, 0) in colours, what['name'], 'its box is not red: its colours are %s' % sorted(colours)
+    return bool(greys and not colours), what['name'], 'its colours are %s, its greys %s' % (sorted(colours), sorted(greys))
 
 
 def matches(got, expected):
@@ -481,12 +507,25 @@ def steps(jobs=JOBS):
                      ['DO|%s|%s' % (title, does) for _, title, does, _, _ in STEPS]) + '\n'
 
 
-def second_printer(does):
-    """Adds a printer like PRINTER, with the name SECOND, or removes it."""
-    command = {'add': "Add-Printer -Name '%s' -DriverName 'Microsoft Print To PDF' -PortName 'PORTPROMPT:'",
-               'remove': "Remove-Printer -Name '%s'"}[does] % SECOND
-    subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', "$ErrorActionPreference = 'Stop'; " + command],
-                   check=True, timeout=120)
+def powershell(commands):
+    subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command',
+                    '; '.join(["$ErrorActionPreference = 'Stop'"] + commands)], check=True, timeout=120)
+
+
+def add_printers():
+    # (the drivers come with Windows; that of PRINTER is there already)
+    powershell([x for name, driver, port in MORE for x in (
+        "Add-PrinterDriver -Name '%s'" % driver,
+        "Add-Printer -Name '%s' -DriverName '%s' -PortName '%s'" % (name, driver, port))])
+
+
+def remove_printers():
+    powershell(["Get-Printer | Where-Object Name -in %s | Remove-Printer" % ', '.join("'%s'" % x[0] for x in MORE)])
+
+
+def file_of(what):
+    """The name of the file that a job prints into."""
+    return what['name'] + ('.pdf' if what['colours'] is None else '.ps')
 
 
 def run(engine, out, jobs=JOBS):
@@ -494,7 +533,7 @@ def run(engine, out, jobs=JOBS):
         f.write(steps(jobs))
     lines_file = os.path.join(out, 'log.txt')
     env = dict(os.environ, OXT_PRINT_CHECK_OUT=lc_path(out), OXT_PRINT_CHECK_PRINTER=PRINTER,
-               OXT_PRINT_CHECK_SECOND=SECOND if NAMED in jobs else '')
+               OXT_PRINT_CHECK_MORE='|'.join(x[0] for x in MORE) if len(jobs) > len(JOBS) else '')
     failed = []
     with open(os.path.join(out, 'engine-output.txt'), 'wb') as said:
         proc = subprocess.Popen([engine, lc_path(SCRIPT)], cwd=out, env=env, stdout=said, stderr=subprocess.STDOUT)
@@ -509,7 +548,7 @@ def run(engine, out, jobs=JOBS):
     # (Windows writes a file after the job was closed)
     files, lines, until = {}, read_lines(lines_file), time.time() + 60
     for what in jobs:
-        path = os.path.join(out, what['name'] + '.pdf')
+        path = os.path.join(out, file_of(what))
         if what['pages'] is not None and any(x.startswith('JOB %s|' % what['name']) for x in lines):
             wait_for_file(path, max(1, until - time.time()))
         if os.path.isfile(path):
@@ -522,8 +561,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--engine', required=True, help='the standalone engine to run')
     ap.add_argument('--out', help='the folder for what it prints and writes')
-    ap.add_argument('--second-printer', action='store_true',
-                    help='print with a second printer too, which is added for that and removed again')
+    ap.add_argument('--more-printers', action='store_true',
+                    help='print with two more printers too, which are added for that and removed again')
     args = ap.parse_args(argv)
     if sys.platform != 'win32':
         log('This check is for Windows only')
@@ -534,13 +573,13 @@ def main(argv=None):
         log('FAIL %s is not empty' % out)
         return 1
     try:
-        if args.second_printer:
-            second_printer('add')
         try:
-            results = run(os.path.abspath(args.engine), out, JOBS + (NAMED,) * args.second_printer)
+            if args.more_printers:
+                add_printers()
+            results = run(os.path.abspath(args.engine), out, JOBS + MORE_JOBS * args.more_printers)
         finally:
-            if args.second_printer:
-                second_printer('remove')
+            if args.more_printers:
+                remove_printers()
     finally:
         if not args.out:
             shutil.rmtree(out, ignore_errors=True)

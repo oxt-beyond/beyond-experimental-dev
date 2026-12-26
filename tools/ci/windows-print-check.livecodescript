@@ -17,11 +17,11 @@ script "oxt_windows_print_check"
 
 -- The stack of tools/ci/windows_print_check.py. It prints into files in
 -- $OXT_PRINT_CHECK_OUT, and opens the print dialogs, all with the printer
--- $OXT_PRINT_CHECK_PRINTER, or with $OXT_PRINT_CHECK_SECOND when a step says so:
--- never with another one, which may be real. What it does is in steps.txt there, a
--- line each, its parts with a "|" between them:
+-- $OXT_PRINT_CHECK_PRINTER, or with one of $OXT_PRINT_CHECK_MORE (names with a "|"
+-- between them) when a step says so: never with another one, which may be real. What
+-- it does is in steps.txt there, a line each, its parts with a "|" between them:
 --
---   JOB|name|what is set before it|what is printed     into <name>.pdf
+--   JOB|name|what is set before it|what is printed     into <name>.pdf, if not set
 --   DO|title|what opens the dialog of this title, or, without a title, no dialog
 --
 -- It writes to log.txt there, a line each:
@@ -31,13 +31,13 @@ script "oxt_windows_print_check"
 --   OPEN title                              it opens now
 --   ANSWER [result] what is set             it was closed
 --   DONE or ERROR what
-local sOut, sPrinter, sSecond
+local sOut, sPrinter, sMore
 
 on startup
    insert the script of me into back
    put $OXT_PRINT_CHECK_OUT into sOut
    put $OXT_PRINT_CHECK_PRINTER into sPrinter
-   put $OXT_PRINT_CHECK_SECOND into sSecond
+   put $OXT_PRINT_CHECK_MORE into sMore
    try
       makeCards
    catch tError
@@ -151,7 +151,8 @@ end runStatements
 -- Nothing here is for another printer than those of the check
 private command checkPrinter
    if the printerName is sPrinter then exit checkPrinter
-   if sSecond is empty or the printerName is not sSecond then throw "the printer is" && the printerName
+   set the itemDelimiter to "|"
+   if the printerName is empty or the printerName is not among the items of sMore then throw "the printer is" && the printerName
 end checkPrinter
 
 private function whatIsSet
