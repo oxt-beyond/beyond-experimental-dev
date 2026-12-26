@@ -548,12 +548,14 @@ static bool SelectionRequestRefused(const GdkEvent *p_notify)
 }
 
 // The events that matter while the clipboard manager saves the clipboard: its
-// requests for the data, and its answer to the request to save it.
-static bool ClipboardStoreFilter(GdkEvent *p_event, void *)
+// requests for the data, what it takes in pieces, and its answer to the request
+// to save it.
+static bool ClipboardStoreFilter(GdkEvent *p_event, void *p_dc)
 {
     static GdkAtom s_manager = gdk_atom_intern_static_string("CLIPBOARD_MANAGER");
     static GdkAtom s_save_targets = gdk_atom_intern_static_string("SAVE_TARGETS");
-    if (p_event->type == GDK_SELECTION_REQUEST)
+    if (p_event->type == GDK_SELECTION_REQUEST ||
+        static_cast<MCScreenDC*>(p_dc)->IsSelectionTransfer(p_event))
         return true;
     return p_event->type == GDK_SELECTION_NOTIFY &&
            p_event->selection.selection == s_manager &&
@@ -600,7 +602,8 @@ bool MCLinuxRawClipboard::FlushData()
     // The targets the manager is to save: every representation of the data,
     // but not the special targets (TARGETS, MULTIPLE, TIMESTAMP), which
     // CopyTargets lists last
-    MCAutoDataRef t_targets(CopyTargets());
+    MCAutoDataRef t_targets;
+    t_targets.Give(CopyTargets());
     if (*t_targets == NULL)
         return false;
     uindex_t t_count = MCDataGetLength(*t_targets) / sizeof(gulong);
@@ -629,7 +632,7 @@ bool MCLinuxRawClipboard::FlushData()
     while (!s_clipboard_store_timeout)
     {
         GdkEvent *t_event = NULL;
-        if (!dc->GetFilteredEvent(ClipboardStoreFilter, t_event, NULL, true))
+        if (!dc->GetFilteredEvent(ClipboardStoreFilter, t_event, dc, true))
             continue;
         
         bool t_done = false;
@@ -638,6 +641,8 @@ bool MCLinuxRawClipboard::FlushData()
             dc->HandleSelectionRequest(t_event);
             gdk_display_flush(GetDisplay());
         }
+        else if (t_event->type != GDK_SELECTION_NOTIFY)
+            dc->HandleSelectionTransfer(t_event);
         else
         {
             // The manager may not have been able to save it
@@ -907,7 +912,8 @@ bool MCLinuxRawClipboardItem::AddRepresentation(MCStringRef p_type, MCDataRef p_
     {
         // Various GNOME and KDE file managers don't like copying file lists
         // without also specifying some special MIME types.
-        MCAutoDataRef t_copy_list(UriListToCopyList(p_bytes));
+        MCAutoDataRef t_copy_list;
+        t_copy_list.Give(UriListToCopyList(p_bytes));
         AddRepresentation(MCSTR("x-special/gnome-copied-files"), *t_copy_list);
         AddRepresentation(MCSTR("application/x-kde-cutselection"), *t_copy_list);
     }
@@ -1346,7 +1352,7 @@ MCLinuxRawClipboardItemRep::MCLinuxRawClipboardItemRep(MCLinuxRawClipboard* p_cl
         return;
     
     // Fetch the type name for this representation
-    m_type.Reset(MCLinuxRawClipboard::CopyTypeForAtom(p_atom));
+    m_type.Give(MCLinuxRawClipboard::CopyTypeForAtom(p_atom));
     MCAssert(*m_type != NULL);
     
     // The data for this representation is requested when it is wanted
@@ -1356,8 +1362,8 @@ MCLinuxRawClipboardItemRep::MCLinuxRawClipboardItemRep(MCLinuxRawClipboard* p_cl
 
 MCLinuxRawClipboardItemRep::MCLinuxRawClipboardItemRep(MCStringRef p_type, MCDataRef p_bytes) :
   MCRawClipboardItemRep(),
-  m_type(MCValueRetain(p_type)),
-  m_bytes(MCValueRetain(p_bytes)),
+  m_type(p_type),
+  m_bytes(p_bytes),
   m_source(NULL),
   m_atom(0)
 {

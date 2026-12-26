@@ -940,8 +940,10 @@ Boolean MCScreenDC::handle(Boolean dispatch, Boolean anyevent, Boolean& abort, B
             }
                 
             case GDK_PROPERTY_NOTIFY:
-                // No longer required - only monitored for window state changes
-                // which GDK provides more explicit events for.
+            case GDK_DESTROY:
+                // Not required for the engine's own windows: GDK has more
+                // explicit events for the changes of their state
+                HandleSelectionTransfer(t_event);
                 break;
                 
             case GDK_CONFIGURE:

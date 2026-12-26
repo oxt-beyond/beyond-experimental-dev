@@ -659,6 +659,8 @@ Boolean MCScreenDC::close(Boolean force)
 	//XDND
 	MCLinuxDragAndDropFinalize();
 	
+	m_selection_transfers.Clear();
+	
     gdk_display_close(dpy);
 	
 	delete (char *)selectiontext.getstring();

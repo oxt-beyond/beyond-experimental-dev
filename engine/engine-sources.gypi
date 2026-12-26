@@ -655,6 +655,7 @@
 			'src/native-layer-x11.h',
 			
 			# Group "Desktop - Linux"
+			'src/lnx-selection.h',
 			'src/lnxans.h',
 			'src/lnxaudio.h',
 			'src/lnxdc.h',
