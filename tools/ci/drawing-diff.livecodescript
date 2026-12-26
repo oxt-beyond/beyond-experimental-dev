@@ -24,8 +24,10 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 --   metrics.txt   one line per measurement: "M", the case, the property
 --                 and its value (returns in a value written as "|")
 --   <case>.png    export snapshot of the case's card
+--   <case>.pdf    the same card printed ("open printing to pdf"), and what
+--                 only a PDF has: pages, links, bookmarks (pdfCases)
 --   log.txt       INFO and ERROR lines, and DONE with the count of cases
---                 when every case was made
+--                 and that of PDFs when every one was made
 --
 -- The Python script compares two such folders. This script decides
 -- nothing: it must only make the same cases in the same order whatever
@@ -38,13 +40,14 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 -- font files of the repository), so that both engines measure the same
 -- outlines whatever fonts the machine has. One case of each sample is also
 -- made in the engine's own default font, which is the machine's: the two
--- engines run on the same machine, so it must agree too.
+-- engines run on the same machine, so it must agree too. The pictures that
+-- are printed from their files are in $OXT_DRAWING_PICTURES, listed so too.
 
 constant kCardWidth = 420
 constant kCardHeight = 300
 constant kFieldWidth = 300
 
-local sCases
+local sCases, sPrinted
 
 -- In the web engine there is no folder to write into that anything outside
 -- the page can read, so there every line and every picture goes to stdout
@@ -189,6 +192,11 @@ command clearCard
    end repeat
 end clearCard
 
+-- LiveCode's "export" leaves the result as it was when it has nothing to say,
+-- and a function's value may be in it
+command clearTheResult
+end clearTheResult
+
 -- The picture is of the same rect everywhere: the card's own on the
 -- desktop and the web, where the stack has that size, and that much of
 -- the card on Android, where the stack is the screen's size
@@ -205,13 +213,166 @@ command snapshotCase pCase
       end if
    else
       put outFolder() & "/" & pCase & ".png" into tFile
+      clearTheResult
       export snapshot from rect (0, 0, kCardWidth, kCardHeight) of this card to file tFile as PNG
       if the result is not empty then
          logLine "ERROR snapshot of" && pCase & ":" && the result
       end if
    end if
    add 1 to sCases
+   if canPrint() then
+      openPDF pCase
+      print this card
+      closePDF pCase
+   end if
 end snapshotCase
+
+-- Whether the engine prints PDFs here: not the web engine, where the page
+-- makes them, and Android's is not asked to yet
+function canPrint
+   return not onTheWeb() and not onAndroid()
+end canPrint
+
+-- (With no PDF open, what follows would go to the machine's printer)
+command openPDF pCase, pOptions
+   local tFile
+   put outFolder() & "/" & pCase & ".pdf" into tFile
+   if pOptions is an array then
+      open printing to pdf tFile with options pOptions
+   else
+      open printing to pdf tFile
+   end if
+   if the result is not empty then
+      throw "no PDF of" && pCase && "can be made:" && the result
+   end if
+end openPDF
+
+-- Whether the case could be printed is a measurement: a font of the machine's
+-- may be one that nothing can be taken from, and then neither engine can
+command closePDF pCase
+   local tFile, tResult
+   put outFolder() & "/" & pCase & ".pdf" into tFile
+   close printing
+   put the result into tResult
+   if tResult is empty and there is a file tFile then
+      add 1 to sPrinted
+      put "yes" into tResult
+   else
+      if there is a file tFile then
+         delete file tFile
+      end if
+      if tResult is empty then
+         put "no file" into tResult
+      end if
+      logLine "INFO not printed:" && pCase & "," && tResult
+   end if
+   metric pCase, "printed", tResult
+end closePDF
+
+-- What a PDF has and a picture of a card has not
+command pdfCases
+   local tOptions, tHeights, tScroll, tPage, tText, tLine, tFile, tLeft
+   groundCard
+   create field "f"
+   -- (with nothing of the theme's, so that these are the same whatever it is)
+   set the showBorder of field "f" to false
+   set the backgroundColor of field "f" to "white"
+   set the foregroundColor of field "f" to "black"
+   set the rect of field "f" to 20, 20, 300, 200
+   set the textFont of field "f" to "Arimo"
+   set the text of field "f" to "GitHub and OpenXTalk, and a chapter"
+   set the textStyle of word 1 of field "f" to "link"
+   set the linkText of word 1 of field "f" to "https://github.com/"
+   set the textStyle of word 3 of field "f" to "link"
+   set the linkText of word 3 of field "f" to "https://openxtalk.org/"
+   set the textStyle of word 6 of field "f" to "link"
+   set the linkText of word 6 of field "f" to "chapter"
+
+   -- Links, of a field and drawn over the page, to a page of the web and to
+   -- a place in the document; the outline; what the file says of itself
+   put "The title" into tOptions["Title"]
+   put "The author" into tOptions["Author"]
+   put "The subject" into tOptions["Subject"]
+   put "drawing,diff" into tOptions["Keywords"]
+   put "The creator" into tOptions["Creator"]
+   put "The producer" into tOptions["Producer"]
+   openPDF "pdf-links", tOptions
+   print link to url "https://openxtalk.org/" with rect 10, 210, 200, 240
+   print link to anchor "chapter" with rect 210, 210, 400, 240
+   print bookmark "One" at 10, 10
+   print bookmark "One and a half" with level 2 at 10, 100 initially closed
+   print this card
+   print break
+   print anchor "chapter" at 20, 30
+   print bookmark "Two" with level 1 at 20, 30
+   print this card
+   closePDF "pdf-links"
+
+   -- A part of the card, its size changed, and more than one on a page
+   openPDF "pdf-places"
+   print this card into 72, 72, 282, 222
+   print this card from 40, 40 to 240, 140 into 300, 72, 500, 172
+   print this card from 0, 0 to 100, 100 into 72, 300, 472, 700
+   closePDF "pdf-places"
+
+   -- The paper: its size, which way up it is, and the card's scale on it
+   openPDF "pdf-paper"
+   set the printPaperSize to 500, 700
+   set the printPaperOrientation to "landscape"
+   set the printMargins to 30, 40, 50, 60
+   set the printScale to 0.75
+   print this card
+   closePDF "pdf-paper"
+   reset printing
+
+   -- A field longer than a page, printed page by page
+   clearCard
+   create field "f"
+   set the showBorder of field "f" to false
+   set the backgroundColor of field "f" to "white"
+   set the foregroundColor of field "f" to "black"
+   set the textFont of field "f" to "Tinos"
+   set the textSize of field "f" to 14
+   set the rect of field "f" to 0, 0, kCardWidth, kCardHeight
+   repeat with tLine = 1 to 60
+      put "<p>Line" && tLine && "<b>bold</b> <i>italic</i> <font color=" & quote & "#C00000" & quote & \
+            ">red</font> and enough words to go on to a second line of the field</p>" after tText
+   end repeat
+   set the htmlText of field "f" to tText
+   put the pageHeights of field "f" into tHeights
+   metric "pdf-pages", "pageHeights", tHeights
+   put 0 into tScroll
+   openPDF "pdf-pages"
+   repeat with tPage = 1 to the number of lines of tHeights
+      if tPage > 1 then
+         print break
+      end if
+      set the height of field "f" to line tPage of tHeights
+      set the top of field "f" to 0
+      set the scroll of field "f" to tScroll
+      add line tPage of tHeights to tScroll
+      print this card
+   end repeat
+   closePDF "pdf-pages"
+
+   -- Pictures from files: a JPEG goes into the PDF as it is
+   groundCard
+   put 20 into tLeft
+   repeat for each line tFile in $OXT_DRAWING_PICTURES
+      create image
+      set the lockLoc of it to true
+      set the repeatCount of it to 0
+      set the text of it to URL ("binfile:" & tFile)
+      set the rect of it to tLeft, 40, tLeft + 80, 120
+      add 100 to tLeft
+   end repeat
+   if tLeft is 20 then
+      logLine "ERROR no pictures to print"
+   end if
+   openPDF "pdf-pictures"
+   print this card
+   closePDF "pdf-pictures"
+end pdfCases
 
 -- A field of the sample in a font, size and style: everything a script
 -- can measure of it, and its picture
@@ -697,6 +858,7 @@ end openStack
 on runCases
    local tInk, tStyle
    put 0 into sCases
+   put 0 into sPrinted
    if onAndroid() and there is not a folder outFolder() then
       create folder outFolder()
    end if
@@ -749,7 +911,10 @@ on runCases
       imageCase "image-down-best", 40, 24, 0, "best"
       imageCase "image-turned", 64, 64, 30, "good"
       controlCases
-      logLine "DONE" && sCases
+      if canPrint() then
+         pdfCases
+      end if
+      logLine "DONE" && sCases && sPrinted
    catch tError
       logLine "ERROR" && tError
    end try

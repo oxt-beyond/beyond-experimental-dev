@@ -3984,9 +3984,9 @@ other comes with it; of the GTK 3 build it also looks at how fields, sliders
 and menus come out in the themes that GTK 3 has built in. The second drags
 text and files inside a program and between two, here one of each build. The
 third sends the engine the signal of a logout while it is busy with other
-things. The last compares what the two draw and measure: with
-`--other-theme` the pixels may differ where the theme draws, and nowhere
-else. They need Xvfb, xdotool and ImageMagick.
+things. The last compares what the two draw, print to a PDF and measure:
+with `--other-theme` a picture and a PDF may differ where the theme draws,
+and nowhere else. They need Xvfb, xdotool and ImageMagick.
 
 ## 13. Building on macOS
 

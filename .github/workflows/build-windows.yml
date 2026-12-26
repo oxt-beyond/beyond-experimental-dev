@@ -1196,8 +1196,8 @@ jobs:
       # The same text and shapes, made by the newest release and by this
       # build (tools/ci/drawing_diff.py; see the Linux package check's step
       # of that name, and there why the release is OXT-Beyond's own):
-      # nothing a script can measure and no pixel may differ. The pictures
-      # of a difference are in the logs
+      # nothing a script can measure, no pixel and nothing in a printed PDF
+      # may differ. The pictures and PDFs of a difference are in the logs
       - name: Drawing diff with the newest release
         if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
         timeout-minutes: 15

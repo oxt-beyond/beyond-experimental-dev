@@ -2726,14 +2726,15 @@ jobs:
       # and the newest release's make the same text (Latin to emoji, in the
       # repository's fonts and the machine's) and the same shapes (inks,
       # gradients, strokes, effects, pictures, the classic controls), and
-      # nothing a script can measure and no pixel may differ. It is the
-      # gate a change to a drawing library or to the engine's text and
-      # graphics code goes through: a difference fails the job, and its
-      # pictures are in the logs to be looked at. The release is OXT-Beyond's
-      # own (DRAWING_BASE_REPO), whatever repository builds, so that a fork
-      # is held to what users have. The old engine runs twice first: a case
-      # it does not draw the same way twice ends the check as broken
-      # instead of being called a difference.
+      # nothing a script can measure, no pixel and nothing in the PDFs they
+      # print of the same cards may differ. It is the gate a change to a
+      # drawing library or to the engine's text and graphics code goes
+      # through: a difference fails the job, and its pictures and PDFs are
+      # in the logs to be looked at. The release is OXT-Beyond's own
+      # (DRAWING_BASE_REPO), whatever repository builds, so that a fork is
+      # held to what users have. The old engine runs twice first: a case it
+      # does not draw the same way twice ends the check as broken instead of
+      # being called a difference.
       - name: Drawing diff with the newest release
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && contains(matrix.checks, ' system ') }}
         timeout-minutes: 10

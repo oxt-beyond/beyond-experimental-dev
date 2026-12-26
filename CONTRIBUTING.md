@@ -86,13 +86,14 @@ format.
   diff: `python3 tools/ci/drawing_diff.py check --old <the release's
   standalone> --new <yours> --out <folder>` makes the same text and
   shapes in both engines on your machine and compares every measurement
-  a script can read and every pixel. "Package checks linux-x86_64
-  (system)" and "Build win-x86_64" run it against the newest release on
-  every pull request. A measurement that
-  differs stops the work; a pixel that differs is shown to the owner as
-  before-and-after pictures (the check writes them) and is never
-  accepted silently. The web engine has its own copies of the drawing
-  libraries, so it has the same check: `python3
+  a script can read, every pixel, and everything in the PDFs that it
+  prints the same cards to. "Package checks linux-x86_64 (system)" and
+  "Build win-x86_64" run it against the newest release on every pull
+  request. A measurement that differs stops the work; a pixel or a PDF
+  that differs is shown to the owner as before-and-after pictures (the
+  check writes them, and the two PDFs) and is never accepted silently.
+  The web engine has its own copies of the drawing libraries, so it has
+  the same check: `python3
   tools/ci/drawing_diff_web.py check --old <the release's
   Runtime/Emscripten/js> --new <yours> --engine <a desktop development
   engine> --out <folder>` (it needs Playwright's Chromium), which
@@ -100,7 +101,7 @@ format.
   and `tools/ci/drawing_diff_android.py` makes the same check on the
   emulator of "Script tests on the emulator", between the newest
   release's engine and the build's. The desktop check runs on Linux and
-  Windows; none of them yet covers printed PDFs.
+  Windows; the web's and Android's print no PDFs.
 - Old stack files are read by the newest release and by every Linux
   x86_64 and Windows x86_64 build in CI, and compared object by object
   (`tools/ci/stack_compat.py`; the job's summary lists what differs).
