@@ -40,6 +40,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "globals.h"
 #include "interface-settings.h"
 #include "mctheme.h"
+#include "theme-geometry.h"
 
 #include "context.h"
 
@@ -249,12 +250,14 @@ void MCScrollbar::draw(MCDC *dc, const MCRectangle& p_dirty, bool p_isolated, bo
 		if (flags & F_PROGRESS)
 		{
 			trect = MCU_reduce_rect(trect, 1);
-			int2 endpos = (int2)(thumbpos / (endvalue - startvalue)
-			                     * (real8)trect.width) + trect.x;
+
+			getwidgetthemeinfo(winfo);
+			MCRectangle t_done;
+			t_done = MCThemeProgressBarGetDone(trect, getstyleint(flags) == F_VERTICAL, *(const MCWidgetScrollBarInfo *)winfo.data, 0);
 			if (IsMacEmulatedLF() && getstyleint(flags) == F_HORIZONTAL)
-				DrawMacProgressBar(dc, trect, endpos);
+				DrawMacProgressBar(dc, trect, t_done.x + t_done.width);
 			else
-				DrawWinProgressBar(dc, trect, endpos);
+				DrawWinProgressBar(dc, trect, t_done);
 		}
 		else
 		{ //draw Scale and Scrollbar
@@ -552,14 +555,13 @@ void MCScrollbar::DrawMacProgressBar(MCDC *dc, MCRectangle &trect, int2 endpos)
 	}
 }
 
-void MCScrollbar::DrawWinProgressBar(MCDC *dc, MCRectangle &trect, int2 endpos)
+void MCScrollbar::DrawWinProgressBar(MCDC *dc, const MCRectangle &trect, const MCRectangle &p_done)
 {
 	uint2 index;
 	if (getpindex(DI_HILITE, index))
 	{
 		setforeground(dc, DI_HILITE, False);
-		trect.width = endpos - trect.x;
-		dc->fillrect(trect);
+		dc->fillrect(p_done);
 	}
 	else
 	{
@@ -570,12 +572,21 @@ void MCScrollbar::DrawWinProgressBar(MCDC *dc, MCRectangle &trect, int2 endpos)
 			dc->setforeground(MCInterfaceSystemColorSettings() . accent_color);
 			dc->setfillstyle(FillSolid, nil, 0, 0);
 		}
-		uint2 blockwidth = trect.height * 2 / 3;
-		trect.width = blockwidth;
-		while (trect.x < endpos)
+		// The blocks go from the left to the right, or from the bottom to the top
+		if (getstyleint(flags) == F_VERTICAL)
 		{
-			dc->fillrect(trect);
-			trect.x += blockwidth + 2;
+			uint2 t_block = trect.width * 2 / 3;
+			for (int4 t_bottom = p_done.y + p_done.height; t_bottom > p_done.y; t_bottom -= t_block + 2)
+			{
+				int4 t_top = MCU_max(t_bottom - t_block, trect.y);
+				dc->fillrect(MCU_make_rect(trect.x, t_top, trect.width, t_bottom - t_top));
+			}
+		}
+		else
+		{
+			uint2 t_block = trect.height * 2 / 3;
+			for (int4 t_left = p_done.x; t_left < p_done.x + p_done.width; t_left += t_block + 2)
+				dc->fillrect(MCU_make_rect(t_left, trect.y, t_block, trect.height));
 		}
 	}
 }

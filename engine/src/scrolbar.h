@@ -114,7 +114,7 @@ public:
 	virtual void getwidgetthemeinfo(MCWidgetInfo &widgetinfo);
 	// MCScrollbar functions
 	void DrawMacProgressBar(MCDC *dc, MCRectangle &rect, int2 endpos);
-	void DrawWinProgressBar(MCDC *dc, MCRectangle &rect, int2 endpos);
+	void DrawWinProgressBar(MCDC *dc, const MCRectangle &rect, const MCRectangle &p_done);
 	void DrawMacScale(MCDC *dc, MCRectangle &trect, MCRectangle &thumb);
 	void DrawWinScale(MCDC *dc, MCRectangle &trect, MCRectangle &thumb);
 	void DrawWinVerticalScale(MCDC *dc, MCRectangle &trect, MCRectangle &thumb);

@@ -319,6 +319,23 @@ TEST(theme_geometry, progress_bar)
 	EXPECT_EQ("3,4,46,20", Text(MCThemeProgressBarGetDone(t_rect, false, Values(0, 100, 0, 25), 4)));
 	EXPECT_EQ("3,4,0,20", Text(MCThemeProgressBarGetDone(t_rect, false, Values(0, 100, 0, 1), 4)));
 	EXPECT_EQ("4,153,20,46", Text(MCThemeProgressBarGetDone(Turned(t_rect), true, Values(0, 100, 0, 25), 4)));
+
+	// One that does not start at 0 was half done at its start
+	EXPECT_EQ("3,4,0,20", Text(MCThemeProgressBarGetDone(t_rect, false, Values(100, 300, 0, 100), 0)));
+	EXPECT_EQ("3,4,50,20", Text(MCThemeProgressBarGetDone(t_rect, false, Values(100, 300, 0, 150), 0)));
+	EXPECT_EQ("3,4,200,20", Text(MCThemeProgressBarGetDone(t_rect, false, Values(100, 300, 0, 300), 0)));
+	EXPECT_EQ("3,4,50,20", Text(MCThemeProgressBarGetDone(t_rect, false, Values(-50, 50, 0, -25), 0)));
+	EXPECT_EQ("4,153,20,50", Text(MCThemeProgressBarGetDone(Turned(t_rect), true, Values(100, 300, 0, 150), 0)));
+
+	// From high to low nothing was ever done
+	EXPECT_EQ("3,4,50,20", Text(MCThemeProgressBarGetDone(t_rect, false, Values(100, 0, 0, 75), 0)));
+
+	// There is never more than everything (the end can come nearer after the value was set),
+	// and nothing to do from one value to the same one
+	EXPECT_EQ("3,4,200,20", Text(MCThemeProgressBarGetDone(t_rect, false, Values(0, 50, 0, 75), 0)));
+	EXPECT_EQ("3,4,0,20", Text(MCThemeProgressBarGetDone(t_rect, false, Values(50, 100, 0, 25), 0)));
+	EXPECT_EQ("3,4,0,20", Text(MCThemeProgressBarGetDone(t_rect, false, Values(7, 7, 0, 7), 0)));
+	EXPECT_EQ("3,4,0,20", Text(MCThemeProgressBarGetDone(t_rect, false, Values(0, 0, 0, 0), 0)));
 }
 
 ////////////////////////////////////////////////////////////////////////////////

@@ -390,8 +390,13 @@ MCRectangle MCThemeProgressBarGetDone(const MCRectangle& p_rect, bool p_vertical
 {
 	Bar t_bar(p_rect, p_vertical);
 
+	// (From one value to the same one there is nothing to do)
+	double t_range, t_share;
+	t_range = p_values . endvalue - p_values . startvalue;
+	t_share = t_range != 0.0 ? (p_values . thumbpos - p_values . startvalue) / t_range : 0.0;
+
 	int32_t t_done;
-	t_done = (int32_t)(p_values . thumbpos / (p_values . endvalue - p_values . startvalue) * t_bar . length);
+	t_done = (int32_t)(MCClamp(t_share, 0.0, 1.0) * t_bar . length);
 
 	int32_t t_shown;
 	t_shown = MCMax(t_done - p_border, 0);
