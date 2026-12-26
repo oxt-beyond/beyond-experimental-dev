@@ -4387,7 +4387,9 @@ bool MCStringDelimitedOffset(MCStringRef self,
         
         if (r_before != nil)
         {
-            if (t_index > p_skip)
+            // (A delimiter that was skipped is one before the needle too: with
+            // the wholeMatches, itemOffset("c", "a,b,c", 2) was 0.)
+            if (t_index > 0)
             {
                 r_before -> offset = p_range . offset + t_before;
                 r_before -> length = 1;
