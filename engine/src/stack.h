@@ -715,6 +715,13 @@ public:
 		return decorations;
 	}
 
+	// OXT-Beyond: one of the IDE's own stacks (its _ideOverride is true)?
+	// Never in a standalone, whose engine has no such property.
+	bool isidestack(void) const
+	{
+		return m_is_ide_stack;
+	}
+
 	Boolean is_fullscreen (void)
 	{
 		return ( getextendedstate(ECS_FULLSCREEN) ) ;

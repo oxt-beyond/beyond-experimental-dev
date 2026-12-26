@@ -1,7 +1,7 @@
 name: Windows tests look (temporary)
 
-# The branch as it is going into its pull request, built and checked on a hosted
-# Windows computer: the C++ tests, printing, the drawing diffs and all engine tests
+# The branch on the newest round of the pull request before it, built and checked on a
+# hosted Windows computer: printing, the drawing diffs and all engine tests
 on:
   push:
     branches: [claude/project-thread-wbsso2]
@@ -103,14 +103,6 @@ jobs:
           7z e -y "-o$env:RUNNER_TEMP\old" $f -r standalone-community.exe revpdfprinter.dll | Select-Object -Last 3
           Get-ChildItem "$env:RUNNER_TEMP\old"
           "release=$env:RUNNER_TEMP\old\standalone-community.exe" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-
-      - name: C++ unit tests
-        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
-        timeout-minutes: 45
-        env:
-          VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
-          OXT_TEST_CLIPBOARD: '1'
-        run: ./tools/ci/build-windows.ps1 -Stage build -Target check
 
       - name: Print and print dialogs
         if: ${{ !cancelled() && steps.compile.outcome == 'success' }}

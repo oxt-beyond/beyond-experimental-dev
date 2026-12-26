@@ -1058,7 +1058,7 @@ class Files(unittest.TestCase):
 
     def test_the_script_covers_what_the_plan_names(self):
         for sample in ('latin', 'accents', 'greek', 'cyrillic', 'arabic', 'hebrew', 'devanagari', 'thai', 'cjk',
-                       'emoji'):
+                       'emoji', 'nofont'):
             self.assertIn('case "%s"' % sample, self.script)
         for measured in ('formattedWidth', 'formattedHeight', 'formattedText', 'formattedRect of word',
                          'pageHeights'):
@@ -1133,22 +1133,22 @@ class Files(unittest.TestCase):
             self.assertTrue([x for x in every if drawing_diff.why_changed(x, [entry])], entry)
         for case in cases:
             # not one PDF or picture of a plain text
-            if not re.search('arabic|hebrew|mixed|thai|emoji|accents-droid-12', case):
+            if not re.search('arabic|hebrew|mixed|nofont|thai|emoji|accents-droid-12', case):
                 self.assertIsNone(drawing_diff.why_changed(case, changed), case)
                 self.assertIsNone(drawing_diff.why_changed('screen/' + case, changed), case)
             # and with the formatForPrinting no page without Hebrew, Arabic or a list
-            if not re.search('arabic|hebrew|mixed|styled', case):
+            if not re.search('arabic|hebrew|mixed|nofont|styled', case):
                 self.assertIsNone(drawing_diff.why_changed('printed-ideal/' + case, changed), case)
 
-    def test_in_a_browser_and_on_android_only_labels_in_two_directions_were_changed(self):
+    def test_in_a_browser_and_on_android_only_labels_in_two_directions_and_a_list_were_changed(self):
         cases = self.cases()
-        for name, text in ('web', 'arabic|hebrew|mixed'), ('android', 'mixed'):
+        for name, which in ('web', 'text-(arabic|hebrew)-|styled-html$'), ('android', 'text-mixed-'):
             changed = drawing_diff.read_changed(os.path.join(CI, 'drawing-changed-%s.txt' % name))
             for entry in changed:
                 self.assertTrue([x for x in cases if drawing_diff.why_changed(drawing_diff.ON_SCREEN + x, [entry])], entry)
             for case in cases:
                 self.assertEqual(bool(drawing_diff.why_changed(drawing_diff.ON_SCREEN + case, changed)),
-                                 bool(re.match('text-(%s)-' % text, case)), (name, case))
+                                 bool(re.match(which, case)), (name, case))
                 # (no PDF is made there)
                 self.assertIsNone(drawing_diff.why_changed(case, changed), (name, case))
 

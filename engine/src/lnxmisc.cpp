@@ -143,17 +143,16 @@ static x11::Atom MCLinuxAtom(const char *p_name)
 	return x11::gdk_x11_atom_to_xatom_for_display(MCdpy, gdk_atom_intern(p_name, FALSE));
 }
 
-// OXT-Beyond: is the window manager one of the Wayland desktops made with
-// wlroots (labwc, the Raspberry Pi OS desktop, among them)? Every one gives
-// its X11 side the name "wlroots wm". Asked until a window manager has answered:
-// these desktops start their X11 side with the first program that needs it, so
-// the first stacks can open before it has said who it is. One of another kind
-// cannot take its place while the display is open.
-static bool MCLinuxWindowManagerIsWlroots(void)
+// OXT-Beyond: the name the window manager gives itself, empty while none has
+// answered. Asked until one has: some Wayland desktops start their X11 side
+// with the first program that needs it, so the first stacks can open before it
+// has said who it is. One of another kind cannot take its place while the
+// display is open.
+static const char *MCLinuxWindowManagerName(void)
 {
-	static int s_is_wlroots = -1;
-	if (s_is_wlroots != -1)
-		return s_is_wlroots == 1;
+	static char s_name[257] = "";
+	if (s_name[0] != '\0')
+		return s_name;
 
 	x11::Display *t_display = x11::gdk_x11_display_get_xdisplay(MCdpy);
 	x11::Window t_wm_window = 0;
@@ -189,7 +188,7 @@ static bool MCLinuxWindowManagerIsWlroots(void)
 			if (t_step == 0 && t_format == 32 && t_count == 1)
 				t_wm_window = *(x11::Window *)t_data;
 			else if (t_step == 1 && t_format == 8)
-				s_is_wlroots = strcmp((const char *)t_data, "wlroots wm") == 0 ? 1 : 0;
+				strncpy(s_name, (const char *)t_data, sizeof(s_name) - 1);
 		}
 		if (t_data != nil)
 			x11::XFree(t_data);
@@ -197,7 +196,44 @@ static bool MCLinuxWindowManagerIsWlroots(void)
 	gdk_flush();
 	gdk_error_trap_pop();
 
-	return s_is_wlroots == 1;
+	return s_name;
+}
+
+// OXT-Beyond: is the window manager one of the Wayland desktops made with
+// wlroots (labwc, the Raspberry Pi OS desktop, among them)? Every one gives
+// its X11 side this name.
+static bool MCLinuxWindowManagerIsWlroots(void)
+{
+	return strcmp(MCLinuxWindowManagerName(), "wlroots wm") == 0;
+}
+
+// OXT-Beyond: would dragging a modal dialog of the window p_owner take that
+// window along, when it should stay where it is?
+//
+// GNOME attaches a dialog that is marked as modal to the window it belongs to,
+// and the two then move as one (its attach-modal-dialogs setting, which is on
+// in GNOME's own session and in Ubuntu's). While none of the user's stacks is on
+// the screen, the IDE's dialogs belong to its menu bar, which is docked to the
+// top of the screen and has no title bar: dragging the dialog of File > Open
+// pulled the menu bar out of its place, and it stayed there after the dialog
+// was closed (Experimental's issue 144). A dialog that this answers true for
+// goes without the mark. It still belongs to the menu bar, which keeps it in
+// front, and nothing else can be clicked meanwhile: that is the engine's work,
+// and GTK's. What GNOME did for the mark is done by MCLinuxDialogKeepKeyboard.
+//
+// Only for the IDE's own stacks, and of those only one with no title bar: a
+// dialog moves every other window along as before, as GNOME does for all
+// programs. The window managers of Cinnamon, Budgie and elementary OS are made
+// from GNOME's, and each has "Mutter" in its name. Others are left as they were.
+bool MCLinuxDialogWouldDragOwner(GdkWindow *p_owner)
+{
+	MCStack *t_owner = p_owner == nil ? nil : MCdispatcher->findstackd(p_owner);
+	if (t_owner == nil || !t_owner->isidestack() ||
+		!t_owner->getflag(F_DECORATIONS) || (t_owner->getdecorations() & WD_TITLE) != 0)
+		return false;
+
+	const char *t_name = MCLinuxWindowManagerName();
+	return strcmp(t_name, "GNOME Shell") == 0 || strstr(t_name, "Mutter") != nil;
 }
 
 // The window p_window says it belongs to (its WM_TRANSIENT_FOR), 0 for none
@@ -283,11 +319,12 @@ static x11::Window MCLinuxGetFocusWindow(void)
 	return t_focus;
 }
 
-// Ask the window manager to raise a window and give it the keyboard.
+// Ask the window manager to raise a window and give it the keyboard, because of
+// what the user did at p_time (0 when the engine was not told of that).
 // gdk_window_focus does too, but for 15 seconds GDK goes by what it found when
 // it first looked for a window manager, which may have been none yet (see
-// MCLinuxWindowManagerIsWlroots).
-static void MCLinuxActivateWindow(x11::Window p_window)
+// MCLinuxWindowManagerName).
+static void MCLinuxActivateWindow(x11::Window p_window, uint32_t p_time)
 {
 	x11::Display *t_display = x11::gdk_x11_display_get_xdisplay(MCdpy);
 	x11::XEvent t_event;
@@ -297,9 +334,54 @@ static void MCLinuxActivateWindow(x11::Window p_window)
 	t_event.xclient.message_type = MCLinuxAtom("_NET_ACTIVE_WINDOW");
 	t_event.xclient.format = 32;
 	t_event.xclient.data.l[0] = 1; // asked for by an application
-	t_event.xclient.data.l[1] = MCeventtime;
+	t_event.xclient.data.l[1] = p_time;
 	x11::XSendEvent(t_display, x11::gdk_x11_drawable_get_xid(((MCScreenDC*)MCscreen)->getroot()),
 	                False, SubstructureRedirectMask | SubstructureNotifyMask, &t_event);
+}
+
+// OXT-Beyond: the dialog p_dialog has lost the keyboard. If it is one that goes
+// without the modal mark (MCLinuxDialogWouldDragOwner) and the keyboard went to
+// the window it belongs to, because that was clicked, ask for it back, and
+// answer true: GNOME keeps the keyboard in a dialog with the mark, so what was
+// typed after such a click went into the dialog.
+bool MCLinuxDialogKeepKeyboard(GdkWindow *p_dialog)
+{
+	// One that was closed has lost it for good
+	if (!gdk_window_is_visible(p_dialog))
+		return false;
+
+	MCStack *t_stack = MCdispatcher->findstackd(p_dialog);
+	if (t_stack != nil && t_stack->getmode() != WM_MODAL && t_stack->getmode() != WM_SHEET)
+		return false;
+
+	x11::Window t_owner = MCLinuxWindowGetTransientFor(p_dialog);
+	if (t_owner == 0 ||
+		!MCLinuxDialogWouldDragOwner(x11::gdk_x11_window_lookup_for_display(MCdpy, t_owner)))
+		return false;
+
+	// The keyboard is in the window itself, or in the small window that GDK has
+	// in each of its windows to take it
+	x11::Window t_focus = MCLinuxGetFocusWindow();
+	if (t_focus > 1 && t_focus != t_owner)
+	{
+		x11::Window t_root, t_parent = 0;
+		x11::Window *t_children = nil;
+		unsigned int t_count = 0;
+		// It can go away while it is asked
+		gdk_error_trap_push();
+		if (x11::XQueryTree(x11::gdk_x11_display_get_xdisplay(MCdpy), t_focus,
+		                    &t_root, &t_parent, &t_children, &t_count))
+			t_focus = t_parent;
+		if (t_children != nil)
+			x11::XFree(t_children);
+		gdk_flush();
+		gdk_error_trap_pop();
+	}
+	if (t_focus != t_owner)
+		return false;
+
+	MCLinuxActivateWindow(x11::gdk_x11_drawable_get_xid(p_dialog), 0);
+	return true;
 }
 
 // What MCLinuxSetPalettesOwner asked for last: the keyboard to go to the
@@ -454,8 +536,8 @@ void MCLinuxSetPalettesOwner(MCStack *p_owner)
 	s_raise_owner = t_owner;
 	s_raise_until = MCS_time() + 1.0;
 	s_raise_owner_kept = s_raise_palette_kept = false;
-	MCLinuxActivateWindow(s_raise_palette);
-	MCLinuxActivateWindow(s_raise_owner);
+	MCLinuxActivateWindow(s_raise_palette, MCeventtime);
+	MCLinuxActivateWindow(s_raise_owner, MCeventtime);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

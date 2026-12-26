@@ -195,7 +195,11 @@ void MCStack::setmodalhints()
 			t_window = MCtopstackptr->getwindow();
 		}
 		gdk_window_set_transient_for(window, t_window);
-		gdk_window_set_modal_hint(window, TRUE);
+
+		// OXT-Beyond: without the mark where GNOME would move the IDE's docked
+		// menu bar along with the dialog (lnxmisc.cpp)
+		extern bool MCLinuxDialogWouldDragOwner(GdkWindow *p_owner);
+		gdk_window_set_modal_hint(window, MCLinuxDialogWouldDragOwner(t_window) ? FALSE : TRUE);
 	}
 }
 

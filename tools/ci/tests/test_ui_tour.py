@@ -455,6 +455,65 @@ class HyperCardDiskImage(unittest.TestCase):
         self.assertGreater(off, self.step.index('the customProperties["uHyperCard"] of tStack'))
 
 
+class RotateBy(unittest.TestCase):
+    """The dialog of Object > Rotate Image > By...: its card kept the
+    message on which the IDE moves its windows onto the screen, so that it
+    opened with its title bar above it, and it forgot the angle of the time
+    before for graphics only, so that Cancel turned an image. The step
+    rotate-by looks at both, in the desktop's tour and in the web IDE's."""
+
+    CARD = os.path.join(os.path.dirname(TOUR), '..', '..', 'stack-scripts', 'ide', 'Toolset', 'palettes',
+                        'revrotate.livecode.bst', 'scripts', 'stack_revRotate_card_id_1002.livecodescript')
+
+    def tour(self, name):
+        with open(os.path.join(os.path.dirname(TOUR), name), encoding='utf-8') as f:
+            tour = f.read()
+        steps = [line for line in tour.splitlines() if line.startswith('constant kSteps')][0]
+        self.assertIn('rotate-by', steps.split('"')[1].split(','))
+        return handler(tour, 'on', 'tour_rotate_by'), handler(tour, 'on', 'tourRotateAnswer')
+
+    def test_the_card_forgets_both_angles_and_passes_the_message(self):
+        with open(self.CARD, encoding='utf-8') as f:
+            opened = handler(f.read(), 'on', 'preOpenStack')
+        self.assertIn('set the cRotateGraphic of this stack to empty', opened)
+        self.assertIn('set the cRotateImage of this stack to empty', opened)
+        self.assertTrue(opened.rstrip().endswith('pass preOpenStack'), opened)
+
+    def test_both_tours_ask_from_the_menu_bar_and_answer_from_a_timer(self):
+        for name in ('ui-tour.livecodescript', 'web-ide-tour.livecodescript'):
+            step, answer = self.tour(name)
+            self.assertIn('repeat for each item tButton in "OK,Cancel"', step)
+            asked = step.index('\n      revIDEActionRotateImageBy\n')
+            self.assertLess(step.index('set the defaultStack to "revMenubar"'), asked)
+            self.assertLess(step.index('send "tourRotateAnswer" && quote & tButton & quote to me in'), asked)
+            self.assertIn('send "mouseUp" to button pButton of tCard', answer)
+            # a dialog that could not be answered is closed, not waited for
+            self.assertIn('close stack "revRotate"', answer.split('catch tError', 1)[1])
+            self.assertIn('if sRotateSeen["error"] is not empty then', step)
+
+    def test_the_place_and_both_buttons_are_held(self):
+        for name, place in (('ui-tour.livecodescript', 'if item 2 of sRotateSeen["OK"]["frame"] < item 2 of tArea then'),
+                            ('web-ide-tour.livecodescript', 'item 2 of sRotateSeen["OK"]["rect"] - 31 < tMenuBar then')):
+            step, _ = self.tour(name)
+            self.assertIn(place, step)
+            self.assertIn('if sRotateSeen["OK"]["picture"] is not "20,40" then', step)
+            self.assertIn('if sRotateSeen["Cancel"]["picture"] is not sRotateSeen["OK"]["picture"] then', step)
+
+    def test_the_last_releases_window_is_recorded_in_the_web_ide(self):
+        # the pull requests' screenshot jobs of the web IDE take its binary
+        # stacks from the last release (web-ide.yml): a window whose card
+        # keeps the message is that one, and is written down. The window of
+        # the repository passes it, and is held to its place and to Cancel
+        step, answer = self.tour('web-ide-tour.livecodescript')
+        passes = 'put the script of tCard contains "pass preOpenStack" into sRotateSeen[pButton]["passes"]'
+        self.assertIn(passes, answer)
+        release = step.index('sRotateSeen["OK"]["passes"] is false then\n      tourRecord "INFO')
+        self.assertLess(step.index('if sRotateSeen["error"] is not empty then'), release)
+        self.assertLess(release, step.index('item 2 of sRotateSeen["OK"]["rect"] - 31 < tMenuBar then'))
+        with open(self.CARD, encoding='utf-8') as f:
+            self.assertIn('pass preOpenStack', f.read())
+
+
 class TourGoesOn(unittest.TestCase):
     """An error that ends every handler of the tour's (not one a try
     catches) left the Windows tour sitting until the job's 900 s ran out
@@ -728,6 +787,220 @@ class GtkTheme(unittest.TestCase):
         steps = [line for line in tour.splitlines() if line.startswith('constant kSteps')][0]
         names = steps.split('"')[1].split(',')
         self.assertEqual(names.index('menu-submenu-marks'), names.index('menu-armed-words') + 1)
+
+
+class ControlsThatOpenAMenu(unittest.TestCase):
+    """The step controls: the arrow of a combo box points down, an option menu
+    can be read while it has the focus, and a menu that was closed leaves no
+    menuButton. macOS 26 drew the first upside down, and on Linux the words of
+    the second turned white on the theme's light grey: with the engine of
+    0.2.9 the step fails there in the light appearance (32 of 223), and passes
+    since."""
+
+    def setUp(self):
+        with open(TOUR, encoding='utf-8-sig') as f:
+            self.tour = f.read()
+        self.step = handler(self.tour, 'on', 'tour_controls')
+        self.spans = handler(self.tour, 'function', 'tourArrowSpans')
+        self.stack = handler(self.tour, 'function', 'tourControlsStack')
+
+    @staticmethod
+    def rows(picture):
+        """What tourArrowSpans answers for a picture of 0 (the face) and 1
+        (the mark): the width of each row that has some of it."""
+        return [row.rindex('1') - row.index('1') + 1 for row in picture if '1' in row]
+
+    def test_how_wide_a_row_is(self):
+        self.assertIn('if tFirst is empty then put tX into tFirst', self.spans)
+        self.assertIn('if tFirst is not empty then put tLast - tFirst + 1 & comma after tSpans', self.spans)
+        # the mark is what differs from the most common point by more than
+        # half of the most that one does: the smoothed edges are left out
+        self.assertIn('if tFace is empty or tCounts[tLum] > tCounts[tFace] then put tLum into tFace', self.spans)
+        self.assertIn('put tourMaxDiff(pLeft, pTop, pRight, pBottom, tFace) / 2 into tHalf', self.spans)
+
+    def test_which_way_an_arrow_points(self):
+        # as macOS draws the arrow of a combo box, and as macOS 26 did when
+        # its cell was given no view (both read from real pictures)
+        down = ['110011', '111111', '011110', '001100']
+        self.assertEqual(self.rows(down), [6, 6, 4, 2])
+        self.assertEqual(self.rows(down[::-1]), [2, 4, 6, 6])
+        self.assertIn('tourCtlCheck item 1 of tExtent > item -1 of tExtent, "the arrow of the combo box points down', self.step)
+
+    def test_it_looks_at_the_combo_box_and_holds_it_on_a_mac(self):
+        part = self.step[self.step.index('-- The arrow of a combo box points down'):]
+        self.assertTrue(re.search(r'tourGrab "Combo"\n\s*put tourArrowSpans\(sPixWidth - 17, 6, sPixWidth - 5, '
+                                  r'sPixHeight - 6\) into tExtent\n', part))
+        self.assertIn('if the platform is "MacOS" then\n      tourCtlCheck item 1 of tExtent', part)
+        # the box is as wide and as high as the part that is looked at needs
+        rect = re.search(r'create button "Combo".*?set the rect of it to "(\d+),(\d+),(\d+),(\d+)"', self.stack, re.S)
+        left, top, right, bottom = map(int, rect.groups())
+        self.assertGreater(right - left, 40)
+        self.assertTrue(20 <= bottom - top <= 30, bottom - top)
+
+    def test_the_option_menu_with_the_focus_and_without(self):
+        part = self.step[self.step.index('-- An option menu keeps the keyboard focus'):]
+        part = part[:part.index('-- The window colour')]
+        # a Mac's option menu takes no keyboard focus, so nothing is held there
+        self.assertLess(part.index('if the platform is not "MacOS" then'), part.index('tourGrab "Option"'))
+        repo = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..')
+        with open(os.path.join(repo, 'engine', 'src', 'button.cpp'), encoding='utf-8') as f:
+            focus = f.read().split('void MCButton::kfocus()', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('if ((!IsMacLF() || state & CS_SHOW_DEFAULT', focus)
+        # the same part of the menu both times, and the focus is given back
+        read = 'tourMaxDiff(8, 6, sPixWidth - 50, sPixHeight - 6, tourLum(8, sPixHeight div 2)) into '
+        self.assertLess(part.index(read + 'tOff'), part.index('focus on button "Option"'))
+        self.assertLess(part.index('focus on button "Option"'), part.index(read + 'tOn'))
+        self.assertLess(part.index(read + 'tOn'), part.index('focus on nothing'))
+        self.assertIn('tourCtlCheck tOn >= tOff * 0.75, "an option menu that has the focus can be read', part)
+
+        def can_be_read(on, off):
+            return on >= off * 0.75
+        self.assertFalse(can_be_read(32, 223))
+        self.assertTrue(can_be_read(223, 223))
+        self.assertTrue(can_be_read(210, 210))
+
+    def test_the_menu_button_after_each_way_to_close_a_menu(self):
+        # with the engine of 0.2.9 four of these five checks fail
+        check = handler(self.tour, 'command', 'tourCheckMenuButton')
+        did = re.findall(r'^   (click at the loc of button "Menu \d"|type numToChar\(27\)|delete stack kMenuButtons|'
+                         r'tourCtlCheck the menuButton is (?:empty|the name of button "Menu \d"))',
+                         check.replace('\n      delete stack', '\n   delete stack'), re.M)
+        self.assertEqual(did, [
+            'click at the loc of button "Menu 1"', 'tourCtlCheck the menuButton is the name of button "Menu 1"',
+            'type numToChar(27)', 'tourCtlCheck the menuButton is empty',
+            'click at the loc of button "Menu 2"', 'tourCtlCheck the menuButton is the name of button "Menu 2"',
+            'click at the loc of button "Menu 2"', 'tourCtlCheck the menuButton is empty',
+            'delete stack kMenuButtons'])
+        # a click opens a menu with the browse tool only, and the key goes to
+        # the control with the focus
+        self.assertLess(check.index('choose browse tool'), check.index('click at'))
+        self.assertLess(check.index('focus on button "Menu 1"'), check.index('type numToChar(27)'))
+        self.assertIn('set the traversalOn of it to true', check)
+        # what the tour had is given back
+        self.assertIn('choose tTool\n   set the defaultStack to tDefault', check)
+        # a Mac opens these menus itself, and has no menuButton for them
+        part = self.step[self.step.index('-- An option menu keeps the keyboard focus'):]
+        part = part[:part.index('-- The window colour')]
+        self.assertLess(part.index('if the platform is not "MacOS" then'), part.index('tourCheckMenuButton'))
+        self.assertLess(part.index('tourCheckMenuButton'), part.index('\n   end if\n'))
+
+
+class AnEmptyFieldIsClicked(unittest.TestCase):
+    """The step controls, on every system: an empty field that has the focus
+    takes a key when it is clicked after a row of a list that takes no focus.
+    With the engine of 0.2.10 it takes none, and the step fails."""
+
+    def setUp(self):
+        with open(TOUR, encoding='utf-8-sig') as f:
+            self.tour = f.read()
+        self.check = handler(self.tour, 'command', 'tourCheckEmptyField')
+
+    def test_the_clicks_and_the_keys_in_their_order(self):
+        did = re.findall(r'^   (click at .*|type ".*"|put empty into field "Name"|tourCtlCheck [^,]*)', self.check, re.M)
+        self.assertEqual(did, [
+            'click at the loc of field "Name"', 'type "a"', 'tourCtlCheck tText is "a"', 'put empty into field "Name"',
+            'click at item 1 of tLine + 4, (item 2 of tLine + item 4 of tLine) div 2',
+            'tourCtlCheck the hilitedLine of field "Rows" is 2',
+            'tourCtlCheck the focusedObject is the long id of field "Name"',
+            'click at the loc of field "Name"', 'type "b"', 'tourCtlCheck tText is "b"'])
+
+    def test_the_list_takes_no_focus(self):
+        for line in ('set the lockText of field "Rows" to true', 'set the listBehavior of field "Rows" to true',
+                     'set the traversalOn of field "Rows" to false'):
+            self.assertIn(line, self.check)
+        # clicks are a user's with the browse tool only
+        self.assertLess(self.check.index('choose browse tool'), self.check.index('click at'))
+
+    def test_it_runs_on_every_system_and_gives_back_what_it_had(self):
+        step = handler(self.tour, 'on', 'tour_controls')
+        # (three spaces: in no block of the step, so not left out on the Mac)
+        self.assertIn('\n   end if\n   tourCheckEmptyField\n', step)
+        self.assertIn('choose tTool\n   set the defaultStack to tDefault\n   delete stack kEmptyField', self.check)
+
+
+class LongMenu(unittest.TestCase):
+    """The step menu-long: a menu longer than the screen shows, at each end
+    where it goes on, an arrow that stands out from the menu. Up to 0.2.10
+    Windows painted the menu over both arrows, and on Linux the strip at the
+    top was black, the arrow in it too; a dark theme's menu had a black
+    arrow at the bottom (luma 0 on 55). With the engine of 0.2.9 the step
+    fails on Linux in both appearances, and passes with the arrows as they
+    are drawn since."""
+
+    def setUp(self):
+        with open(TOUR, encoding='utf-8-sig') as f:
+            self.tour = f.read()
+        self.step = handler(self.tour, 'on', 'tour_menu_long')
+        self.shots = handler(self.tour, 'on', 'tourLongMenuShots')
+        self.arrow = handler(self.tour, 'function', 'tourMenuArrow')
+
+    def test_a_step_of_its_own_after_the_other_menus(self):
+        steps = [line for line in self.tour.splitlines() if line.startswith('constant kSteps')][0]
+        names = steps.split('"')[1].split(',')
+        self.assertEqual(names.index('menu-long'), names.index('menu-submenu-marks') + 1)
+
+    def test_it_runs_where_the_engine_draws_the_menus(self):
+        # Windows too, which has no xdotool: only Linux is skipped without
+        self.assertIn('if the platform is "MacOS" then', self.step)
+        self.assertNotIn('if the platform is not "Linux" then', self.step)
+        self.assertIn('if the platform is "Linux" and shell("command -v xdotool") is empty then', self.step)
+
+    def test_the_three_arrows(self):
+        for name, end in (('03p-menu-long', 'bottom'), ('03q-menu-long-scrolled', 'top'),
+                          ('03q-menu-long-scrolled', 'bottom')):
+            self.assertIn('put tourMenuArrow("%s", "%s") after tFails' % (name, end), self.step)
+        self.assertIn('throw "failed:"', self.step)
+        # the snapshots are looked at once the menu is closed: reading one
+        # makes a stack
+        self.assertNotIn('tourMenuArrow', self.shots)
+        self.assertIn('tourPressEscape', self.shots)
+
+    def test_the_menu_is_longer_than_it_scrolls(self):
+        # the pointer rests on the strip for less than a second, and the
+        # menu moves an item in 50 milliseconds: with 200 items it still
+        # goes on at both ends
+        self.assertIn('repeat with i = 1 to 200', self.step)
+        self.assertIn('tourWait 800', self.shots)
+
+    def test_where_the_strips_are(self):
+        # the engine leaves MENU_SPACE points of the screen free above and
+        # below such a menu, and a strip is MENU_ARROW_SIZE points high
+        repo = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..')
+        with open(os.path.join(repo, 'engine', 'src', 'stack.h'), encoding='utf-8') as f:
+            header = f.read()
+        size = int(re.search(r'#define MENU_ARROW_SIZE\s+(\d+)', header).group(1))
+        space = int(re.search(r'#define MENU_SPACE\s+(\d+)', header).group(1))
+        self.assertEqual((size, space), (16, 8))
+        # the ten rows that are read, clear of the menu's edge, hold the six
+        # rows of the arrow (clipmenu: 4 to 9 points from the menu's end)
+        self.assertIn('if pEnd is "top" then put 8 + 3 into tFirst', self.arrow)
+        self.assertIn('else put tHeight - 8 - 12 into tFirst', self.arrow)
+        with open(os.path.join(repo, 'engine', 'src', 'stack2.cpp'), encoding='utf-8') as f:
+            clip = f.read().split('void MCStack::clipmenu(', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('p[0].y = 4;', clip)
+        self.assertIn('p[1].y = p[2].y = 9;', clip)
+        self.assertIn('p[0].y = rect.height - 4;', clip)
+        self.assertIn('p[1].y = p[2].y = rect.height - 9;', clip)
+        # the pointer goes into the strip at the bottom
+        for up in re.findall(r'item 4 of tArea - (\d+)\)\n', self.shots):
+            self.assertTrue(space < int(up) <= space + size, up)
+
+    def test_what_counts_as_an_arrow(self):
+        self.assertIn('if abs(tStripLuma - tMenuLuma) > 16 then', self.arrow)
+        self.assertIn('- tStripLuma) > 127 then add 1 to tRow', self.arrow)
+        self.assertIn('if pEnd is "bottom" then put tourReversed(tRows) into tRows', self.arrow)
+
+        def is_arrow(rows):
+            return 3 <= len(rows) <= 7 and rows[0] <= 4 and 5 <= rows[-1] <= 14
+        self.assertIn('if the number of items of tRows < 3 or the number of items of tRows > 7 or item 1 of tRows > 4 or',
+                      self.arrow)
+        self.assertIn('item -1 of tRows < 5 or item -1 of tRows > 14 then', self.arrow)
+        # as the engine draws it, and what it drew before
+        self.assertTrue(is_arrow([1, 3, 5, 7, 9]))
+        self.assertFalse(is_arrow([]))
+        # a line of text cut off by the strip, or a black bar
+        self.assertFalse(is_arrow([60, 72, 41, 38, 66]))
+        self.assertFalse(is_arrow([150] * 10))
 
 
 class InspectorTabClicks(unittest.TestCase):

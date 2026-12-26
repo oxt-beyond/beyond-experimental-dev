@@ -1333,6 +1333,22 @@ command probeWindow
    probeInfo "window-rect", the rect of stack "Probe Palette"
 end probeWindow
 
+-- web_check.py then has the palette hidden and shown again
+-- (probeReport("window-hide")): "PROBE info window-back" with its rect
+-- while it was hidden and after. It is where it was both times, and hears
+-- no moveStack: the page has no place for a hidden window, which the
+-- engine took for a move to its top left corner, so the palette came back
+-- there with its title bar off the page.
+command probeWindowHide
+   local tHidden
+   hide stack "Probe Palette"
+   wait 300 milliseconds with messages
+   put the rect of stack "Probe Palette" into tHidden
+   show stack "Probe Palette"
+   wait 300 milliseconds with messages
+   probeInfo "window-back", tHidden && the rect of stack "Probe Palette"
+end probeWindowHide
+
 -- What the palette heard: "PROBE info window-moved" with its rect after
 -- each move, then "window-request" and "window-closed"
 command probeWindowSaw pWhat, pRect
@@ -1443,8 +1459,9 @@ end probeUnfocus
 -- "snapshot", the snapshots of the page (probeSnapshots). With
 -- "snapshot-select" and "modal" it starts probeSnapshotSelect and
 -- probeModal, which wait for the user: a handler that the page calls
--- cannot. With "window" it opens the palette (probeWindow), and with
--- "window-ignore" and "window-heed" sets the palette's ignoreMouseEvents.
+-- cannot. With "window" it opens the palette (probeWindow), with
+-- "window-ignore" and "window-heed" sets the palette's ignoreMouseEvents,
+-- and with "window-hide" hides it and shows it again (probeWindowHide).
 -- With "menu" it makes the option menu (probeMenu), and with "menu-done"
 -- deletes it. With "home-write <name>" it writes the file <name>.txt in
 -- its documents folder, with "home-has <name>" says whether that
@@ -1491,6 +1508,10 @@ function probeReport pWhat
    end if
    if pWhat is "window" then
       send "probeWindow" to me in 0 milliseconds
+      return "started"
+   end if
+   if pWhat is "window-hide" then
+      send "probeWindowHide" to me in 0 milliseconds
       return "started"
    end if
    if pWhat is "menu" then

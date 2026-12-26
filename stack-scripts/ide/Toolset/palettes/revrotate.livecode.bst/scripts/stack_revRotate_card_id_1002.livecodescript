@@ -6,6 +6,11 @@ script "stack_revRotate_card_id_1002"
 
 on preOpenStack
   set the cRotateGraphic of this stack to empty
+  -- OXT-Beyond: the images' angle is forgotten too, so that Cancel leaves
+  -- an image alone, and the IDE moves the window onto the screen
+  -- (revbackscriptlibrary's preOpenStack)
+  set the cRotateImage of this stack to empty
+  pass preOpenStack
 end preOpenStack
   
 on enterKey

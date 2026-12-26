@@ -193,6 +193,11 @@ function sampleText pName
       case "mixed"
          put "0x41,0x62,0x63,0x20,0x5D0,0x5D1,0x5D2,0x20,0x64,0x65,0x66,0x20,0x645,0x631,0x20,0x31,0x32,0x33,0x20,0x67,0x68,0x69" into tCode
          break
+      case "nofont"
+         -- Letters that Unicode does not have: no font has them, whatever fonts
+         -- a computer has. The last of them is between two Hebrew letters.
+         put "0x41,0x378,0x42,0x20,0x379,0x530,0x20,0x43,0x20,0x5D0,0x5FF,0x5D1" into tCode
+         break
       case "tabs"
          return "one" & tab & "two" & tab & "three" & return & "a longer first" & tab & "b" & tab & "c"
       case "long"
@@ -209,7 +214,7 @@ function sampleText pName
 end sampleText
 
 function sampleNames
-   return "latin,accents,greek,cyrillic,arabic,hebrew,devanagari,thai,cjk,emoji,mixed,tabs,long"
+   return "latin,accents,greek,cyrillic,arabic,hebrew,devanagari,thai,cjk,emoji,mixed,nofont,tabs,long"
 end sampleNames
 
 command clearCard

@@ -37,6 +37,9 @@ on mouseup
       put specialFolderPath("Home") & slash & ".runrev/xtalk/Preferences" into sFilePath
       create folder sFilePath
    end if
+   -- OXT-Beyond: make every folder that is missing, as the script editor
+   -- does (seColorizationLoadScheme in revSEUtilities)
+   revEnsurePath sFilePath
    -- write the file
    -- reusing variables as I got fed up with having to keep declaring 'local'. Tiresome.
    if the number of words of line 2 of myNewSECols <3 then

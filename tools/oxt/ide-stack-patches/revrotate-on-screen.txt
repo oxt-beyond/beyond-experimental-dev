@@ -1,0 +1,23 @@
+# "Rotate By" (Object > Rotate Image or Rotate Graphic > By...) opened with
+# its title bar above the screen on Windows, and in the web IDE with the
+# field for the degrees above the page: the engine puts a dialog over the
+# middle of the menu bar, and this one's card kept the message on which the
+# IDE moves its windows whole onto the screen (preOpenStack, in
+# revbackscriptlibrary). And Cancel turned an image by the angle of the time
+# before: only the graphics' angle was forgotten as the dialog opened.
+# Text lines are between bars, so that trailing blanks survive editors.
+file: Toolset/palettes/revrotate.livecode
+object: card id 1002
+replace:
+|on preOpenStack|
+|  set the cRotateGraphic of this stack to empty|
+|end preOpenStack|
+with:
+|on preOpenStack|
+|  set the cRotateGraphic of this stack to empty|
+|  -- OXT-Beyond: the images' angle is forgotten too, so that Cancel leaves|
+|  -- an image alone, and the IDE moves the window onto the screen|
+|  -- (revbackscriptlibrary's preOpenStack)|
+|  set the cRotateImage of this stack to empty|
+|  pass preOpenStack|
+|end preOpenStack|

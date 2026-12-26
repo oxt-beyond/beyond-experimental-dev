@@ -652,6 +652,10 @@ Boolean MCButton::kdown(MCStringRef p_string, KeySym key)
 		{
 		case XK_Escape:
 			closemenu(True, True);
+			// OXT-Beyond: with no menu open there is no menuButton, as after a
+			//   click beside the menu. A button that is it cannot be deleted.
+			if (menudepth == 0)
+				MCmenuobjectptr = nil;
 			return True;
 		case XK_Tab:
 		case XK_Left:
@@ -1352,6 +1356,9 @@ Boolean MCButton::mup(uint2 which, bool p_release)
 						closemenu(True, True);
 						state |= CS_VISITED;
 						message_with_args(MCM_mouse_up, which);
+						// OXT-Beyond: as for Escape (kdown())
+						if (menudepth == 0)
+							MCmenuobjectptr = nil;
 					}
 					else
 					{
@@ -2880,7 +2887,10 @@ void MCButton::openmenu(Boolean grab)
 	{
 		state |= CS_SUBMENU | CS_ARMED;
 		reseticon();
-		if (!MCmenuobjectptr)
+		// OXT-Beyond: with no other menu open, this is the menuButton. One that
+		//   a key had closed, or a second click on its button, was it still, so
+		//   a stack menu that two buttons show could be told the wrong one.
+		if (!MCmenuobjectptr || menudepth == 0)
 			MCmenuobjectptr = this;
 		mymenudepth = ++menudepth;
 		MCStack *sptr = menumode == WM_POPUP ? MCmousestackptr : getstack();

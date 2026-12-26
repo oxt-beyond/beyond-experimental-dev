@@ -164,7 +164,7 @@ class TestTour(unittest.TestCase):
     def test_replicate_is_a_step_between_search_and_the_object_library(self):
         steps = re.search(r'^constant kSteps = "([^"]*)"', self.tour, re.M).group(1).split(',')
         at = steps.index('replicate')
-        self.assertEqual(steps[at - 1:at + 2], ['search', 'replicate', 'object-library'])
+        self.assertEqual(steps[at - 2:at + 2], ['search', 'search-wide', 'replicate', 'object-library'])
 
     def test_the_step_opens_the_stack_the_menu_opens_and_pictures_it(self):
         step = code(handler(self.tour, 'tour_replicate'))

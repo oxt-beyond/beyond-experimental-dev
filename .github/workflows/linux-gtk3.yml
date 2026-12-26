@@ -1243,6 +1243,13 @@ jobs:
           python3 tools/ci/palette_keyboard_check.py --install "$OXT_ROOT" \
             --log "$RUNNER_TEMP/logs/palette-keyboard-check.log" --shots "$RUNNER_TEMP/logs/palette-keyboard-shots"
 
+      - name: Dialog owner check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 5
+        run: |
+          python3 tools/ci/dialog_owner_check.py --engine "$OXT_ROOT/oxt-beyond" \
+            --log "$RUNNER_TEMP/logs/dialog-owner-check.log"
+
       - name: JPEG colour check
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
         timeout-minutes: 5

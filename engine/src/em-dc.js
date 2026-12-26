@@ -280,20 +280,30 @@ mergeInto(LibraryManager.library, {
 		getWindowRect: function(pID) {
 			var window = LiveCodeUtil.fetchObject(pID);
 			if (window)
+			{
+				// OXT-Beyond: a hidden window is where it was put last
+				// (setWindowRect()). The page has no place for one: its
+				// canvas's rect is 0,0,0,0, which the engine took for a
+				// move of its stack to the top left corner. The stack came
+				// back there when it was shown again, with its title bar
+				// off the page, where nobody could drag it.
+				if (!window.visible && !window.mainWindow)
+					return window.rect;
 				return window.canvas.getBoundingClientRect();
+			}
 		  
 			return null;
 		},
 
 		// OXT-Beyond: where the window is with its frame (see
 		// setWindowFrame()), as the desktop's window is with its
-		// decorations: its canvas's rect when it has none
+		// decorations: its canvas's rect when it has none, or is hidden
 		getWindowFrameRect: function(pID) {
 			var window = LiveCodeUtil.fetchObject(pID);
 			if (!window) {
 				return {'left': 0, 'top': 0, 'right': 0, 'bottom': 0};
 			}
-			var rect = window.canvas.getBoundingClientRect();
+			var rect = LiveCodeDC.getWindowRect(pID);
 			var frame = window.frame;
 			if (!frame || !window.visible || frame.border.style.display == 'none') {
 				return rect;

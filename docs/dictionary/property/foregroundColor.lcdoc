@@ -51,7 +51,9 @@ Use the <effective> <keyword> to find out what color is used for the
 
 When nothing from a <field(keyword)> or a <button(keyword)> up to its
 <stack> has a <foregroundColor>, its text is drawn in the text color of
-the <systemAppearance>, which is light in the dark appearance. Where
+the <systemAppearance>, which is light in the dark appearance. (On Linux
+it is the text color of the desktop's GTK theme, light under a dark
+theme, whatever the <systemAppearance> reports.) Where
 that text would be drawn on a light <backgroundColor> of the field's or
 button's own, its <group|group's> or its <card|card's>, it is drawn
 black instead, as in the light appearance, so that a stack made before

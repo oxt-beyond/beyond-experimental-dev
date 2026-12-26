@@ -46,9 +46,10 @@ what the page does to this script's server, and takes its commands.
   drive --site DIR --udid UDID [--out DIR] [--port N]
       (on the Mac, the iPad booted and the Simulator's window open)
       serves the folder and checks, in order:
-        1. the page opens (it says so itself, within LOAD_WAIT after either
-           of two opens; simctl has OPEN_WAIT to answer each time) and
-           the stack fills the window; two clicks on
+        1. the page opens (it says so itself, within LOAD_WAIT: a simctl
+           openurl that does not answer within OPEN_WAIT is no failure by
+           itself; asked for OPEN_TRIES times in all, by a Safari started
+           anew) and the stack fills the window; two clicks on
            its Home card give where a click on the window lands in the
            page (each axis: the window's points = a * the page's CSS
            pixels + b); a click that reaches the page as no touch is
@@ -146,6 +147,13 @@ TOUCH_WAIT = 6
 # page opened is the page's to say (it posts "loaded"), within LOAD_WAIT.
 OPEN_WAIT = 120
 LOAD_WAIT = 90
+
+# How often the page is asked for in all. In the iOS 18.5 run of #828 (26
+# Dec 2026) both waits went by without a word from the page, which opened
+# as ever on the iPad of the iOS 26 run beside it. Safari is ended before
+# the page is asked for again, so that it starts anew.
+OPEN_TRIES = 2
+SAFARI = 'com.apple.mobilesafari'
 
 # Where the calibration clicks go, as fractions of the Simulator's window:
 # inside the iPad's screen, on the Home card's text (or its Buzz button,
@@ -572,6 +580,14 @@ class Simulator:
         if r.returncode != 0:
             raise CheckError('simctl openurl failed: %s' % (r.stdout + r.stderr).strip()[:300])
 
+    def end_safari(self):
+        """Safari ended, for the next open_url to start it anew. One that
+        does not run is refused by simctl, which is as good."""
+        try:
+            subprocess.run(['xcrun', 'simctl', 'terminate', self.udid, SAFARI], capture_output=True, timeout=60)
+        except subprocess.TimeoutExpired:
+            log('  simctl did not end Safari within 60 s')
+
     def window(self):
         """(left, top, width, height) of the Simulator's window"""
         for attempt in range(20):
@@ -659,14 +675,16 @@ def check(sim, record, commands, url, out=None):
 
     # 1. the page, the stack, and where it is on the screen
     log('Opening %s in Safari' % url)
-    sim.open_url(url)
-    loaded = record.wait(lambda e: e.get('kind') == 'loaded', LOAD_WAIT)
-    if not loaded:
-        log('  no page load after %s s; asking Safari to open the page once more' % LOAD_WAIT)
+    for attempt in range(1, OPEN_TRIES + 1):
         sim.open_url(url)
         loaded = record.wait(lambda e: e.get('kind') == 'loaded', LOAD_WAIT)
-        if not loaded:
-            raise CheckError('the page did not report loading within %s s of either open' % LOAD_WAIT)
+        if loaded:
+            break
+        if attempt == OPEN_TRIES:
+            raise CheckError('the page posted nothing within %s s of opening, asked for %d times'
+                             % (LOAD_WAIT, OPEN_TRIES))
+        log('  the page posted nothing within %s s of opening: starting Safari anew and asking again' % LOAD_WAIT)
+        sim.end_safari()
     log('  the page: %s, %s, %s touch points, %sx%s' % (loaded.get('agent'), loaded.get('platform'),
                                                        loaded.get('touchPoints'), loaded.get('w'), loaded.get('h')))
     home = record.wait(lambda e: is_state(e) and e.get('card') == 'Home' and fills(e), 240)

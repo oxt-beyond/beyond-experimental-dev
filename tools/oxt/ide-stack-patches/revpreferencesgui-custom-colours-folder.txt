@@ -1,0 +1,51 @@
+# OXT-Beyond: a person's own script colours are kept on Windows and macOS
+# too. The Custom colours window writes them to a file in
+# "xtalk/Preferences" among the person's preferences. "create folder" makes
+# only the last folder of a path, so without an "xtalk" folder there (it is
+# OpenXTalk Lite's) nothing was made, and the file could be neither written
+# nor read. revEnsurePath (revCommonLibrary) makes every folder that is
+# missing, as the Linux lines always did.
+#
+# The last pair: the window picks its first line when it opens. "send
+# clickMe(1)" asked for a function of that name, which there is none of, so
+# the handler ended with an error there and no line was picked.
+file: Toolset/palettes/revpreferencesgui.rev
+object: graphic id 1012 of card id 1002 of stack "CustomScriptCol"
+replace:
+|   end if|
+|   -- write the file|
+|   -- reusing variables as I got fed up with having to keep declaring 'local'. Tiresome.|
+with:
+|   end if|
+|   -- OXT-Beyond: make every folder that is missing, as the script editor|
+|   -- does (seColorizationLoadScheme in revSEUtilities)|
+|   revEnsurePath sFilePath|
+|   -- write the file|
+|   -- reusing variables as I got fed up with having to keep declaring 'local'. Tiresome.|
+object: button id 1005 of card id 1002 of stack "CustomScriptCol"
+replace:
+|   end if|
+|   --|
+|   local myTmpVar|
+with:
+|   end if|
+|   -- OXT-Beyond: make every folder that is missing, as the script editor|
+|   -- does (seColorizationLoadScheme in revSEUtilities)|
+|   revEnsurePath sFilePath|
+|   --|
+|   local myTmpVar|
+replace:
+|   end if|
+|   --|
+|   put sFilePath & "customScriptColours.dat" into myTmpVar |
+with:
+|   end if|
+|   -- OXT-Beyond: make every folder that is missing, as the script editor|
+|   -- does (seColorizationLoadScheme in revSEUtilities)|
+|   revEnsurePath sFilePath|
+|   --|
+|   put sFilePath & "customScriptColours.dat" into myTmpVar |
+replace:
+|   send clickMe(1) to field "iHateArrays" in 10 milliseconds|
+with:
+|   send "clickMe 1" to field "iHateArrays" in 10 milliseconds|

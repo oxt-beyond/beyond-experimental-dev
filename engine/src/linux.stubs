@@ -492,6 +492,7 @@ gtk libgtk-x11-2.0.so.0
 	gtk_border_free: (pointer) -> ()
 	gtk_window_set_keep_above: (pointer, integer) -> ()
 	gtk_window_set_modal: (pointer, integer) -> ()
+	gtk_window_set_position: (pointer, integer) -> ()
 	gtk_window_get_type: () -> (integer)
 	gtk_widget_get_parent_window: (pointer) -> (pointer)
 	gdk_window_foreign_new: (pointer) -> (pointer)

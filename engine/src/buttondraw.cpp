@@ -452,7 +452,13 @@ void MCButton::draw(MCDC *dc, const MCRectangle& p_dirty, bool p_isolated, bool 
         }
 		else
         {
-			if ((white && state & CS_KFOCUSED && !(state & CS_SUBMENU)) ||
+			// OXT-Beyond: an option menu that has the focus is filled with
+			// the hilite, and its words are of the colour for that. A GTK
+			// theme draws the whole menu over the fill, so there the words
+			// were white on its light grey, and stayed so after a choice,
+			// as the menu keeps the focus: they are as without the focus
+			bool t_theme_covers_fill = IsNativeGTK() && style == F_MENU && menumode == WM_OPTION;
+			if ((white && !t_theme_covers_fill && state & CS_KFOCUSED && !(state & CS_SUBMENU)) ||
 				(isstdbtn && noback && (MCcurtheme == NULL || (MCcurtheme->getthemeid() != LF_NATIVEWIN && MCcurtheme->getthemeid() != LF_NATIVEGTK)) && state & CS_HILITED && !MCaqua) ||
 				(MClook != LF_MOTIF && style == F_MENU && flags & F_OPAQUE && state & CS_ARMED && !(flags & F_SHOW_BORDER)))
 			{

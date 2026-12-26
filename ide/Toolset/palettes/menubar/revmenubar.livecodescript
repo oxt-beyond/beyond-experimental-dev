@@ -4808,7 +4808,12 @@ on mbIDEWindows pWhat
       -- it if something opened it, without loading it by name.
       if "updater" is among the lines of the openStacks then close stack "updater"  --hide updater, show topstack
       put the short name of the topStack into tTopStack
-      if there is a stack tTopStack then show stack tTopStack
+      -- OXT-Beyond: to bring it to the front. A stack that a script has
+      -- hidden is the topStack too when no other one is open, and it came
+      -- back each time the menu bar got the keyboard: it stays hidden
+      if there is a stack tTopStack then
+         if the visible of stack tTopStack then show stack tTopStack
+      end if
    end if
    unlock messages
    unlock screen

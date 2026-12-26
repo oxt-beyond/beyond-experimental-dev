@@ -1002,6 +1002,33 @@ static MC_NOT_DURING_CALLS void MCObjectAddFileToError(MCHandler *p_handler)
     MCeerror -> add(EE_SCRIPT_FILEINDEX, 0, 0, *t_error);
 }
 
+// OXT-Beyond: tells what watches the messages (messageHandled, sent while the
+//   messageMessages is true) of a handler that is about to run. A call keeps
+//   its arguments in its own parameters until the handler takes them. What
+//   watches can come by the same call, in a function that it uses as well, and
+//   that call leaves the parameters empty: the handler then ran without its
+//   arguments. So each argument is put aside until what watches is done.
+//   (Not part of its callers, which are on the stack once for every handler
+//   that runs.)
+static ATTRIBUTE_NOINLINE void MCObjectReportHandler(MCObject *p_object, MCHandler *p_handler, MCParameter *p_params)
+{
+	if (p_params == nil)
+	{
+		p_object -> sendmessage(p_handler -> gettype(), p_handler -> getname(), True);
+		return;
+	}
+	
+	MCContainer *t_container = nil;
+	MCExecValue t_value;
+	t_value . type = kMCExecValueTypeNone;
+	t_value . valueref_value = nil;
+	
+	p_params -> swap_argument(t_container, t_value);
+	MCObjectReportHandler(p_object, p_handler, p_params -> getnext());
+	p_params -> swap_argument(t_container, t_value);
+	MCExecTypeRelease(t_value);
+}
+
 Exec_stat MCObject::exechandler(MCHandler *hptr, MCParameter *params)
 {
 	Exec_stat stat;
@@ -1013,7 +1040,7 @@ Exec_stat MCObject::exechandler(MCHandler *hptr, MCParameter *params)
 	}
 
 	if (MCmessagemessages)
-		sendmessage(hptr -> gettype(), hptr -> getname(), True);
+		MCObjectReportHandler(this, hptr, params);
 	
 	lockforexecution();
     MCExecContext ctxt(this, hlist, hptr);
@@ -1057,7 +1084,7 @@ Exec_stat MCObject::execparenthandler(MCHandler *hptr, MCParameter *params, MCPa
 	}
 
 	if (MCmessagemessages)
-		sendmessage(hptr -> gettype(), hptr -> getname(), True);
+		MCObjectReportHandler(this, hptr, params);
 
 	MCObject *t_parentscript_object = parentscript->GetParent()->GetObject();
 	t_parentscript_object->lockforexecution();
@@ -1726,11 +1753,11 @@ bool MCObject::getwordsbackcolor(MCContextType p_type, MCColor &r_back)
 }
 
 /* OXT-Beyond: in the dark appearance (Windows' "app mode", the Mac's, a
- * Linux desktop's while the useDesktopAppearance is true, a dark browser
- * on the web), the words of a control with no colour of their own are the
- * appearance's: white. A stack made before there was one sets the
- * backgroundColor of a field, a button, a group or a card to a light colour
- * and leaves its words to the engine, which drew them black in LiveCode
+ * dark GTK theme on Linux, a dark browser on the web), the words of a
+ * control with no colour of their own are the appearance's: white. A stack
+ * made before there was one sets the backgroundColor of a field, a button,
+ * a group or a card to a light colour and leaves its words to the engine,
+ * which drew them black in LiveCode
  * Community: in the dark appearance they were white on that colour, and
  * could not be read (a field with a white background of its own showed
  * white words on white: seth's Windows PC in dark mode, 2026-11-21, the
@@ -1823,6 +1850,17 @@ void MCObject::getlegacywords(uint2 p_di, MCContextType p_type, MCColor &x_words
 
 	MCSystemAppearance t_appearance;
 	MCscreen -> getsystemappearance(t_appearance);
+#if defined(TARGET_PLATFORM_LINUX)
+	// On Linux the words are the GTK theme's, and a dark theme's are light
+	// whether or not a script has the systemAppearance follow the desktop
+	// (the useDesktopAppearance, false by default): there a theme whose
+	// windows are dark is a dark appearance too. Up to 0.2.10 the words of
+	// an old stack stayed white on its light colours on such a desktop
+	MCColor t_window;
+	if (MCPlatformGetControlThemePropColor(kMCPlatformControlTypeWindow, kMCPlatformControlPartNone, kMCPlatformControlStateNormal, kMCPlatformThemePropertyBackgroundColor, t_window) &&
+	    !MCObjectColorIsLight(t_window))
+		t_appearance = kMCSystemAppearanceDark;
+#endif
 	if (t_appearance != kMCSystemAppearanceDark)
 		return;
 

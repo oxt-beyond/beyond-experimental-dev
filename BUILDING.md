@@ -1665,7 +1665,11 @@ an asset older than the engine's source or the `version` file
 carries one. Before that, the runtime's folder is
 checked: its engine, its Support files and every external, database
 driver and (for the browser) CEF library that its lists name must be
-there, built for that runtime's architecture.
+there, built for that runtime's architecture. A Mac standalone is made
+twice: the second time of a copy of the runtime whose Intel half is as much
+longer as it takes to end exactly on a page's boundary. Where it ends
+depends on the engine's size alone, and macOS signs no program that has a
+whole empty page between its two halves.
 
 ```bat
 python tools\ci\standalone_check.py --package dist\OXT-Beyond-<ver>-win-x86_64-portable.zip --platform win-x86_64
@@ -3484,7 +3488,8 @@ it.
      `OXT-Beyond 0.2.8-dp.3 “Make It So”`) as a **draft** with those notes
      followed by GitHub's generated list of changes since the previous
      release (the latest published release whose tag starts with `v`,
-     not an asset's `runtimes-*` or `prebuilts-*` tag), uploads every file,
+     not an asset's `runtimes-*` or `prebuilts-*` tag), without the
+     author GitHub names on each line, uploads every file,
      checks what GitHub now holds (names, sizes and SHA-256), and only
      then **publishes** the draft.
    - **Web pages**, once the release is published (never on a dry run),

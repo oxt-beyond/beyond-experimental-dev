@@ -241,6 +241,8 @@ gtk libgtk-3.so.0
 	@ gtk_widget_style_get
 	gtk_window_new: (integer) -> (pointer)
 	gtk_window_set_keep_above: (pointer, integer) -> ()
+	gtk_window_set_modal: (pointer, integer) -> ()
+	gtk_window_set_position: (pointer, integer) -> ()
 
 gtk_print_dialog libgtk-3.so.0
 	gtk_page_setup_get_orientation: (pointer) -> (integer)

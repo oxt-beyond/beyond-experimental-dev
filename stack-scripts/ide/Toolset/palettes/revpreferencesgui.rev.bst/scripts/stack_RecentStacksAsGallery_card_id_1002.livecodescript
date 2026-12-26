@@ -153,13 +153,16 @@ on redrawMainGroup
       put myHOffset / the width of stack "RecentStacksAsGallery" into myNumRows
       
    end repeat
-   put myNumRows + 0.5 into myNumRows
-   put round(myNumRows) into myNumRows
-   add 1 to myNumRows
-   put 240 * myNumRows into myNewFieldHeight
-   put the top of field "scroller" into myOldTop
-   set the height of field "scroller" to myNewFieldHeight
-   set the top of field "scroller" to myOldTop
+   -- OXT-Beyond: with no recent stack there is no field to size
+   if there is a field "scroller" then
+      put myNumRows + 0.5 into myNumRows
+      put round(myNumRows) into myNumRows
+      add 1 to myNumRows
+      put 240 * myNumRows into myNewFieldHeight
+      put the top of field "scroller" into myOldTop
+      set the height of field "scroller" to myNewFieldHeight
+      set the top of field "scroller" to myOldTop
+   end if
    -- cleanup
    delete group "maingroup"
    --

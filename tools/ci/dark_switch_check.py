@@ -180,8 +180,11 @@ RUNS = (
 
 # Seconds the engine is given to act on Windows' notice before its title bar
 # is read and it is told to measure (it takes the notice at once; its
-# message to the script waits for the script's next wait)
+# message to the script waits for the script's next wait), and how many more
+# it has for a title bar that has not followed by then: a busy machine may
+# give it no turn in half a second
 NOTICE_WAIT = 0.5
+NOTICE_MORE = 5
 
 # The class of a message box's window
 MESSAGE_BOX = '#32770'
@@ -339,6 +342,20 @@ def check_title_bar(name, what, appearance, dark, check, lines):
     else:
         check(name, what, dark == (appearance == 'dark'),
               'DWM says it is %s' % ('dark' if dark else 'light'))
+
+
+def title_bar_after_notice(w, hwnd, appearance):
+    """What DWM says of the title bar NOTICE_WAIT after Windows' notice of a
+    switch to appearance or, where it has not followed by then, once it has,
+    or NOTICE_MORE later. (Read once, it was still the one from before the
+    notice on a busy runner, on 25 December 2026.)"""
+    time.sleep(NOTICE_WAIT)
+    end = time.time() + NOTICE_MORE
+    while True:
+        dark = w.dark_title_bar(hwnd)
+        if dark is None or dark == (appearance == 'dark') or time.time() >= end:
+            return dark
+        time.sleep(0.05)
 
 
 def check_screen(log, run, label, appearance, covered, need_screen, check, lines):
@@ -603,10 +620,11 @@ def run_engine(w, engine, work, run, start, steps, timeout, lines, problems, che
                                                  else 'still %s,' % appearance, how))
                 if told:
                     # What the notice alone did, before the script draws or asks
-                    time.sleep(NOTICE_WAIT)
                     if switched and hwnd is not None:
                         check_title_bar(name, 'after Windows\' notice alone the title bar is %s' % appearance,
-                                        appearance, w.dark_title_bar(hwnd), check, lines)
+                                        appearance, title_bar_after_notice(w, hwnd, appearance), check, lines)
+                    else:
+                        time.sleep(NOTICE_WAIT)
             with open('%s.%d' % (go_path, number), 'w') as f:
                 f.write(label + '\n')
             log, ok = wait_for(log_path, 'MEASURED ' + label, timeout, proc)

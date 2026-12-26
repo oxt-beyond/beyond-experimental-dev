@@ -1509,9 +1509,19 @@ bool custom_printer_glyphs_to_cairo_glyphs(const MCCustomPrinterGlyph *p_cp_glyp
 
 	if (t_success)
 	{
+		// OXT-Beyond: On Linux, Pango gives a letter that no font of the
+		//   computer has a number that is no glyph's: the letter's own, with a
+		//   mark above it (PANGO_GLYPH_UNKNOWN_FLAG). cairo keeps the lower 24
+		//   bits of a glyph's number, and would draw the glyph that has the
+		//   letter's number, which is another letter. No font has a glyph with
+		//   the number that is given here instead, as a font has 65535 of them
+		//   at most. For such a glyph cairo draws nothing, so that the place of
+		//   the letter is empty, as it always was.
+		const uint32_t kNoGlyph = 0xFFFF;
+
 		for (uint32_t i = 0; i < p_glyph_count; i++)
 		{
-			t_glyphs[i].index = p_cp_glyphs[i].id;
+			t_glyphs[i].index = p_cp_glyphs[i].id < kNoGlyph ? p_cp_glyphs[i].id : kNoGlyph;
 			t_glyphs[i].x = p_cp_glyphs[i].x;
 			t_glyphs[i].y = p_cp_glyphs[i].y;
 		}

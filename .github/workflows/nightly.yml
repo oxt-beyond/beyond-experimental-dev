@@ -117,6 +117,7 @@ on:
       - tools/ci/workflow_paths.py
       - tools/ci/release_assets.py
       - tools/ci/public_repos.py
+      - tools/ci/release_notes.py
       - tools/oxt/components.py
 
 permissions:

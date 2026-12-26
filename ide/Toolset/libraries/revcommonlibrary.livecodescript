@@ -505,7 +505,10 @@ end revStackNameIsIDEStack
 -- OXT-Beyond: the IDE's own stacks in its Toolset whose names do not begin
 -- with "rev", each by its name and the end of its file's path: the Card
 -- Navigator (Tools > Card Navigator), and the lessons and the guides that
--- Learn and Home read their pages from (Help's lessons and guides). Empty
+-- Learn and Home read their pages from (Help's lessons and guides); and the
+-- script editor's list of completions, which the web IDE does not load with
+-- the other libraries: the editor loads it by its name once Autocomplete is
+-- ticked, and the browsers then listed it among the user's stacks. Empty
 -- for any other name
 private function revInternal__IDEToolsetStackFile pStackName
    switch pStackName
@@ -515,6 +518,8 @@ private function revInternal__IDEToolsetStackFile pStackName
          return "/Toolset/palettes/userguides/userguides.oxtstack"
       case "allguides"
          return "/Toolset/palettes/userguides/allguides.oxtstack"
+      case "ideAutoCompleteLibrary"
+         return "/Toolset/libraries/ideautocompletelibrary.livecodescript"
    end switch
    return empty
 end revInternal__IDEToolsetStackFile

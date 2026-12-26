@@ -47,6 +47,11 @@ What it clicks, and what must follow:
                    names that match, and the box emptied lists them all
   Back and Next    between lessons
 
+What a click must show has up to five seconds to reach the state file
+(click_until), as in learn-box2d-clicks.py: the engine writes it when it
+is free to, and a state read a fixed moment after the click is, on a busy
+machine, the one from before it.
+
 With no --stack, it clicks every ide/Resources/Examples/Remastered/Learn
 *.oxtstack but Learn Box2D (which has learn-box2d-clicks.py) and Learn
 Box2Dxt Kit (which has test-learn-box2dxt-kit.livecodescript). It writes a
@@ -71,6 +76,13 @@ PROBE = os.path.join(HERE, 'learn-clicks.livecodescript')
 REMASTERED = os.path.join(REPO, 'ide', 'Resources', 'Examples', 'Remastered')
 # The sidebar's first line (the front page), and the room each line has
 SIDEBAR_X, SIDEBAR_Y, SIDEBAR_STEP = 100, 99, 30
+# How long what a click must show may take to reach the state file, in
+# seconds (see click_until)
+ANSWER = 5.0
+# A stack with this many failed checks is broken, not slow: from then on a
+# click has a second, so that it ends in its FAIL lines, not in the job's
+# time running out
+BROKEN, BRIEF = 3, 1.0
 
 
 class Run:
@@ -131,6 +143,11 @@ class Run:
             st = self.state()
         return st
 
+    def answer(self, test):
+        """The state once test(state) holds, or the last one when what it
+        waits for has had its time"""
+        return self.wait_for(test, ANSWER if self.fails < BROKEN else BRIEF)
+
     # -- the mouse and keys
 
     def xdo(self, *words):
@@ -142,6 +159,21 @@ class Run:
         self.xdo('click', button)
         time.sleep(settle)
         return self.state()
+
+    def click_until(self, x, y, test, settle=0.3):
+        """A click, then the state once test(state) holds. What a click must
+        show is waited for, never read after a fixed time. A tile's click
+        shows its lesson about 0.4 s later on a machine with nothing else to
+        do, the time the cards take to slide past, and was read once, 0.6 s
+        after it: "the second tile (go Addresses) goes to a lesson (Start)"
+        failed so in the Linux package job of 25 December 2026. The clicks
+        that were waited for had two seconds, and in the job of 21 December
+        2026 the window showed nothing new for about three: "Back to the
+        script shuts the page of sxRandomBytes" and the click after it
+        failed, and the one after that passed. A click that shows nothing
+        in the time still fails its check."""
+        self.click(x, y, settle)
+        return self.answer(test)
 
     def type(self, text, settle=0.5):
         self.xdo('type', '--delay', 40, text)
@@ -217,8 +249,8 @@ def go_card(run, index):
 
 
 def front(run, cards):
-    st = go_card(run, 0)
-    st = run.wait_for(lambda s: s.get('card') == cards[0], 3)
+    go_card(run, 0)
+    st = run.answer(lambda s: s.get('card') == cards[0])
     run.check(st.get('learn') == 'front', 'the sidebar\'s first line is the front page', st.get('card', ''))
     run.check('is loaded' in st.get('status', ''), 'the front page says the extension is loaded',
               st.get('status', ''))
@@ -227,14 +259,16 @@ def front(run, cards):
     run.shot('00-front')
     if len(tiles) > 1:
         action, where = tiles[1]
-        st = run.click(*middle(where), settle=0.6)
-        run.check(st.get('card') != cards[0] and st.get('learn') == 'lesson',
-                  'the second tile (%s) goes to a lesson' % action, st.get('card', ''))
+
+        def at_a_lesson(s):
+            return s.get('card') != cards[0] and s.get('learn') == 'lesson'
+        st = run.click_until(*middle(where), at_a_lesson)
+        run.check(at_a_lesson(st), 'the second tile (%s) goes to a lesson' % action, st.get('card', ''))
 
 
 def lesson(run, index, name, first):
-    st = go_card(run, index)
-    st = run.wait_for(lambda s: s.get('card') == name, 3)
+    go_card(run, index)
+    st = run.answer(lambda s: s.get('card') == name)
     if not run.check(st.get('card') == name and st.get('learn') == 'lesson',
                      '%s: the sidebar opens it' % name, st.get('card', '')):
         return
@@ -243,7 +277,7 @@ def lesson(run, index, name, first):
     buttons = dict(table(st.get('buttons')))
     if not run.check('lessonRun' in buttons, '%s: Run is there' % name, st.get('buttons', '')):
         return
-    st = run.click(*middle(buttons['lessonRun']), settle=0.5)
+    run.click(*middle(buttons['lessonRun']), settle=0.5)
     st = run.wait_for(matches, 12)
     run.check(matches(st), '%s: Run gives the lesson\'s result' % name,
               'got "%s" for /%s/' % (st.get('result'), st.get('expect')))
@@ -252,14 +286,14 @@ def lesson(run, index, name, first):
     calls = table(st.get('calls'))
     run.check(len(calls) > 0, '%s: its list of calls has links' % name)
     for call, where in calls:
-        st = run.click(*middle(where), settle=0.3)
-        st = run.wait_for(lambda s: s.get('sheet') == 'true', 2)
-        run.check(st.get('sheet') == 'true' and st.get('sheettext', '').startswith(call),
-                  '%s: a click on %s opens its page' % (name, call), st.get('sheettext', ''))
+        def its_page(s, call=call):
+            return s.get('sheet') == 'true' and s.get('sheettext', '').startswith(call)
+        st = run.click_until(*middle(where), its_page)
+        run.check(its_page(st), '%s: a click on %s opens its page' % (name, call), st.get('sheettext', ''))
         back = dict(table(st.get('buttons'))).get('lessonBack')
         if back:
-            st = run.click(*middle(back), settle=0.3)
-        st = run.wait_for(lambda s: s.get('sheet') == 'false', 2)
+            run.click(*middle(back), settle=0.3)
+        st = run.answer(lambda s: s.get('sheet') == 'false')
         run.check(st.get('sheet') == 'false', '%s: Back to the script shuts the page of %s' % (name, call))
     if first:
         copy(run, name, buttons)
@@ -268,28 +302,28 @@ def lesson(run, index, name, first):
 def copy(run, name, buttons):
     st = run.state()
     script = st.get('script', '')
-    st = run.click(*middle(buttons['lessonCopy']), settle=0.4)
-    st = run.wait_for(lambda s: s.get('clipboard') == script, 2)
+    st = run.click_until(*middle(buttons['lessonCopy']), lambda s: s.get('clipboard') == script)
     run.check(st.get('clipboard') == script, '%s: Copy puts the script on the clipboard' % name,
               st.get('clipboard', '')[:60])
     # a word typed at the end of the script, then Reset
     where = rect(st['scriptrect'])
-    st = run.click(where[0] + 40, where[1] + 30, settle=0.3)
+    st = run.click_until(where[0] + 40, where[1] + 30, lambda s: s.get('focus') == 'lessonScript')
     run.check(st.get('focus') == 'lessonScript', '%s: a click in the script opens it for typing' % name,
               'the focus is in %s' % st.get('focus'))
     run.key('ctrl+End')
-    st = run.type(' -- mine')
-    st = run.wait_for(lambda s: s.get('own') == 'false', 2)
-    run.check(st.get('own') == 'false' and st.get('script', '').endswith('-- mine'),
-              '%s: a word typed into the script goes into it' % name, st.get('script', '')[-40:])
-    st = run.click(*middle(buttons['lessonReset']), settle=0.4)
-    st = run.wait_for(lambda s: s.get('own') == 'true', 2)
+    run.type(' -- mine')
+
+    def typed(s):
+        return s.get('own') == 'false' and s.get('script', '').endswith('-- mine')
+    st = run.answer(typed)
+    run.check(typed(st), '%s: a word typed into the script goes into it' % name, st.get('script', '')[-40:])
+    st = run.click_until(*middle(buttons['lessonReset']), lambda s: s.get('own') == 'true')
     run.check(st.get('own') == 'true', '%s: Reset puts the lesson\'s script back' % name)
 
 
 def reference(run, index, name):
-    st = go_card(run, index)
-    st = run.wait_for(lambda s: s.get('card') == name, 3)
+    go_card(run, index)
+    st = run.answer(lambda s: s.get('card') == name)
     if not run.check(st.get('learn') == 'reference', 'the last line of the sidebar is the Reference',
                      st.get('card', '')):
         return
@@ -297,22 +331,22 @@ def reference(run, index, name):
     run.check(len(names) > 3 and st.get('reftext', '').startswith(names[0]),
               'the Reference lists the handlers and shows the first', st.get('reftext', ''))
     # a click on the third line shows its page
-    st = run.click(*middle(rect(st['refline3'])), settle=0.4)
-    st = run.wait_for(lambda s: s.get('reftext', '').startswith(names[2]), 2)
-    run.check(st.get('reftext', '').startswith(names[2]) and st.get('refhilite') == '3',
-              'a click on the third line shows the page of %s' % names[2], st.get('reftext', ''))
+    def third(s):
+        return s.get('reftext', '').startswith(names[2]) and s.get('refhilite') == '3'
+    st = run.click_until(*middle(rect(st['refline3'])), third)
+    run.check(third(st), 'a click on the third line shows the page of %s' % names[2], st.get('reftext', ''))
     # the wheel scrolls the list
     where = rect(st['refrect'])
     for _ in range(3):
         run.click(where[0] + 60, where[1] + 120, settle=0.15, button=5)
-    st = run.wait_for(lambda s: int(s.get('refscroll', 0)) > 0, 2)
+    st = run.answer(lambda s: int(s.get('refscroll', 0)) > 0)
     run.check(int(st.get('refscroll', 0)) > 0, 'the wheel scrolls the list', st.get('refscroll', ''))
     run.shot('%02d-%s' % (index, name))
     # a search keeps the names that match, and an empty box lists them all
     target = names[len(names) // 2]
-    st = run.click(*middle(rect(st['refsearchrect'])), settle=0.3)
-    st = run.type(target, settle=0.6)
-    st = run.wait_for(lambda s: s.get('refsearch') == target, 3)
+    run.click_until(*middle(rect(st['refsearchrect'])), lambda s: s.get('focus') == 'refSearch')
+    run.type(target, settle=0.6)
+    st = run.answer(lambda s: s.get('refsearch') == target)
     found = lines(st.get('reflist'))
     run.check(target in found and len(found) < len(names),
               'a search for %s keeps the names that match' % target, ', '.join(found[:4]))
@@ -321,24 +355,22 @@ def reference(run, index, name):
     run.shot('%02d-%s-search' % (index, name))
     for _ in target:
         run.xdo('key', 'BackSpace')
-    st = run.wait_for(lambda s: s.get('refsearch') == '', 3)
+    st = run.answer(lambda s: s.get('refsearch') == '')
     run.check(lines(st.get('reflist')) == names, 'an empty search box lists every handler again',
               '%d lines' % len(lines(st.get('reflist'))))
 
 
 def next_back(run, cards):
     go_card(run, 1)
-    st = run.wait_for(lambda s: s.get('card') == cards[1], 3)
+    st = run.answer(lambda s: s.get('card') == cards[1])
     actions = dict(table(st.get('actions')))
     if not run.check('next' in actions and 'back' in actions, 'Back and Next are there',
                      st.get('actions', '')):
         return
-    st = run.click(*middle(actions['next']), settle=0.4)
-    st = run.wait_for(lambda s: s.get('card') == cards[2], 2)
+    st = run.click_until(*middle(actions['next']), lambda s: s.get('card') == cards[2])
     run.check(st.get('card') == cards[2], 'Next goes to the next lesson', st.get('card', ''))
     actions = dict(table(st.get('actions')))
-    st = run.click(*middle(actions['back']), settle=0.4)
-    st = run.wait_for(lambda s: s.get('card') == cards[1], 2)
+    st = run.click_until(*middle(actions['back']), lambda s: s.get('card') == cards[1])
     run.check(st.get('card') == cards[1], 'Back goes to the lesson before', st.get('card', ''))
 
 

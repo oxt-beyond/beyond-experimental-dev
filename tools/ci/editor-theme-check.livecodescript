@@ -146,6 +146,41 @@ on startup
    put "12,34,56" into sPrefs["cScriptEditor,editor,backgroundcolor"]
    put false into sDark
 
+   -- The colours a person picked (Custom) are in a file two folders down
+   -- from the person's preferences. "create folder" makes only the last
+   -- folder of a path, so on Windows and macOS there was no place for the
+   -- file. The system that runs this check answers for itself, with a new
+   -- folder in place of the person's.
+   local tOwnFolder, tOwnScript, tOwnPrefs, tOwnFile
+   start using stack (tRoot & "/ide/Toolset/libraries/revcommonlibrary.livecodescript")
+   put the temporary folder & "/oxt-editor-theme-check-" & the milliseconds into tOwnFolder
+   create folder tOwnFolder
+   put the script of stack "revseutilities" into tOwnScript
+   replace "specialFolderPath(0x001a)" with quote & tOwnFolder & quote in tOwnScript
+   replace "specialFolderPath(" & quote & "Preferences" & quote & ")" with quote & tOwnFolder & quote in tOwnScript
+   replace "specialFolderPath(" & quote & "Home" & quote & ")" with quote & tOwnFolder & quote in tOwnScript
+   -- (locked: a new stack's preOpenStack is not for the utilities)
+   lock messages
+   create invisible stack "ownColours"
+   set the script of stack "ownColours" to tOwnScript
+   unlock messages
+   put "unchanged" into tOwnPrefs["colorization,config"]
+   dispatch "seColorizationLoadScheme" to stack "ownColours" with "Custom", tOwnPrefs
+   check tOwnPrefs["colorization,config"], "unchanged", "no colours of the person's own yet"
+   -- (on Linux the file's name begins with the last folder's)
+   if the platform is "Linux" then
+      put tOwnFolder & "/.runrev/xtalk/PreferencescustomScriptColours.dat" into tOwnFile
+   else
+      put tOwnFolder & "/xtalk/Preferences/customScriptColours.dat" into tOwnFile
+   end if
+   put tVibrant["colorization,config"] into URL ("file:" & tOwnFile)
+   check the result, empty, "there is a place for the person's own colours"
+   dispatch "seColorizationLoadScheme" to stack "ownColours" with "Custom", tOwnPrefs
+   check tOwnPrefs["colorization,config"], tVibrant["colorization,config"], "the person's own colours load"
+   delete stack "ownColours"
+   revDeleteFolder tOwnFolder
+   stop using stack (tRoot & "/ide/Toolset/libraries/revcommonlibrary.livecodescript")
+
    -- Model the real message path: utilities are the editor's behavior,
    -- never a global library for Preferences. A fresh Preferences card and
    -- the Follow menu must work without access to sePrefInit/sePrefGet.

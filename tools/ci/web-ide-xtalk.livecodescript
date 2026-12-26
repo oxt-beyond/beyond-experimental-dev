@@ -53,7 +53,8 @@ script "oxtwebxtalk"
 --                middle, the background at a corner) and found there by a
 --                click; drawn again lit and textured, begun and taken as
 --                a frame loop does (ready at once: the web build draws on
---                one thread); the picture set as an image's imageData
+--                one thread); a sky behind it, and taken away again; the
+--                picture set as an image's imageData
 --    coinxt      CoinXT: SHA-256, Keccak-256, a public key and BIP-340's
 --                first vector
 --    xlsx        xlsxt: a workbook with a table, a formula, a date, a
@@ -711,9 +712,9 @@ on xt_barcode
 end xt_barcode
 
 on xt_render3d
-   local tScene, tBox, tRed, tNode, tTexture, tPlain, tLit, tBytes, tWas, tGpu
+   local tScene, tBox, tRed, tNode, tTexture, tPlain, tLit, tBytes, tWas, tGpu, tSky, tUnder
    tourRecord "INFO r3LibraryVersion()" && r3LibraryVersion()
-   xtExpect "the library's ABI", r3ABIVersion(), 3
+   xtExpect "the library's ABI", r3ABIVersion(), 4
    -- The web build has no threads: any count asked for draws on one
    r3SetThreadCount 4
    xtExpect "the threads it draws on", r3ThreadCount(), 1
@@ -744,6 +745,14 @@ on xt_render3d
    xtExpect "a picture begun says its bytes", tBytes, 64 * 48 * 4
    xtExpect "and is ready at once", r3SceneIsRenderReady(tScene), "true"
    xtExpect "and is the picture drawn in one call", r3SceneFrame(tScene) is tLit, "true"
+   -- render3dxt 0.4.0's sky, a picture seen where nothing is drawn: here
+   -- of one colour all over, so it is that colour wherever one looks
+   put r3TextureChecker(8, 2, 0, 120, 240, 0, 120, 240) into tSky
+   r3SceneSetSky tScene, tSky, 0, 255, 255, 255
+   xtExpect "a sky set and read back", r3SceneSky(tScene), tSky & ",0,255,255,255"
+   put r3SceneRender(tScene, 64, 48) into tUnder
+   xtExpect "the sky is seen where nothing is drawn", xtPixel(tUnder, 64, 1, 1), "0,120,240"
+   xtExpect "and the box before it is as it was", xtPixel(tUnder, 64, 32, 24), xtPixel(tLit, 64, 32, 24)
    -- render3dxt 0.2.0's GPU renderer, over the page's WebGL 2 (the web
    -- engine is linked with -sMAX_WEBGL_VERSION=2 for it). Where the
    -- browser gives no WebGL 2 there is no GPU: the scene draws on the
@@ -754,6 +763,8 @@ on xt_render3d
       tourRecord "INFO r3GpuInfo():" && tGpu
       r3SceneSetRenderer tScene, "gpu"
       xtExpect "a scene asking for the GPU draws on it", r3SceneRenderer(tScene), "gpu"
+      xtExpect "the GPU's sky at the corner", xtNearRGB(xtPixel(r3SceneRender(tScene, 64, 48), 64, 1, 1), "0,120,240", 2), "true"
+      r3SceneSetSky tScene, 0, 0, 255, 255, 255
       put r3SceneRender(tScene, 64, 48) into tGpu
       xtExpect "the GPU's picture's bytes", the number of bytes in tGpu, 64 * 48 * 4
       -- within 2 of the processor's: a browser's WebGL rounds its own way
@@ -768,7 +779,9 @@ on xt_render3d
       tourRecord "INFO no GPU in this browser:" && r3LastError()
       r3SceneSetRenderer tScene, "gpu"
       xtExpect "a scene asking for the GPU draws on the processor", r3SceneRenderer(tScene), "cpu"
-      xtExpect "to the byte", r3SceneRender(tScene, 64, 48) is tLit, "true"
+      xtExpect "to the byte", r3SceneRender(tScene, 64, 48) is tUnder, "true"
+      r3SceneSetSky tScene, 0, 0, 255, 255, 255
+      xtExpect "without its sky the picture is as before", r3SceneRender(tScene, 64, 48) is tLit, "true"
       r3SceneSetRenderer tScene, "cpu"
    end if
    -- An image takes the picture as its imageData and gives it back
@@ -786,6 +799,7 @@ on xt_render3d
    r3MeshDestroy tBox
    r3MaterialDestroy tRed
    r3TextureDestroy tTexture
+   r3TextureDestroy tSky
    xtExpect "nothing is left", r3LiveCounts(), "0,0,0,0,0,0"
 end xt_render3d
 

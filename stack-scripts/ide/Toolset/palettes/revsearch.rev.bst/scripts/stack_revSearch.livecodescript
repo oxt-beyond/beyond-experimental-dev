@@ -12,6 +12,13 @@ on preOpenStack
   disable button "search" of stack "revSearch"
   set the thumbPosition of scrollbar "progress" of stack "revSearch" to 0
   disable scrollbar "progress" of stack "revSearch"
+  -- OXT-Beyond: between searches these two wait left of the window, as the
+  -- groups "Folder" and "Specific Stack" do. They waited right of it, where
+  -- they would show now that it can be made wider (#793).
+  set the cOffScreenLoc of scrollbar "progress" of stack "revSearch" to "-563,101"
+  set the loc of scrollbar "progress" of stack "revSearch" to the cOffScreenLoc of scrollbar "progress" of stack "revSearch"
+  set the cOffScreenLoc of image "indeterminate" of stack "revSearch" to "-493,100"
+  set the loc of image "indeterminate" of stack "revSearch" to the cOffScreenLoc of image "indeterminate" of stack "revSearch"
   set the hilitedButtonName of group "tabs" of stack "revSearch" to "name"
   put empty into field "type" of stack "revSearch"
   put empty into field "name" of stack "revSearch"

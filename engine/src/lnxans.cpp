@@ -316,6 +316,14 @@ char * get_filter_mask ( uint4 p_mask_id, char * p_masks )
 // ---===================================================---
 
 
+// OXT-Beyond: the dialog has lost the keyboard (lnxmisc.cpp)
+static gboolean dialog_focus_out_callback(GtkWidget *p_widget, GdkEventFocus *p_event, gpointer p_data)
+{
+	extern bool MCLinuxDialogKeepKeyboard(GdkWindow *p_dialog);
+	MCLinuxDialogKeepKeyboard(p_event->window);
+	return FALSE;
+}
+
 // Make the GTK dialog passed in (p_widget) transient for the toplevel or
 // default stack -- i.e. it will float above it.
 void make_front_widget ( GtkWidget *p_widget)
@@ -331,7 +339,27 @@ void make_front_widget ( GtkWidget *p_widget)
 		GdkWindow * gdk_window = NULL ;
 		gdk_window = gtk_widget_get_window ( GTK_WIDGET ( p_widget ) ) ;
 		if ( gdk_window != NULL )
+		{
             gdk_window_set_transient_for(gdk_window, t_window);
+
+			// OXT-Beyond: where GNOME would move the IDE's docked menu bar along
+			// with the dialog, the window manager is not told that the dialog is
+			// modal (lnxmisc.cpp). gtk_dialog_run makes it modal and tells it,
+			// but only when it is not modal yet, so it is made so here and the
+			// mark is taken away again.
+			extern bool MCLinuxDialogWouldDragOwner(GdkWindow *p_owner);
+			if (MCLinuxDialogWouldDragOwner(t_window))
+			{
+				gtk_window_set_modal(GTK_WINDOW(p_widget), TRUE);
+				gdk_window_set_modal_hint(gdk_window, FALSE);
+				g_signal_connect(p_widget, "focus-out-event", G_CALLBACK(&dialog_focus_out_callback), NULL);
+
+				// GNOME puts a dialog with the mark in the middle of its
+				// owner's width, and one without it in the corner of the
+				// screen, on the menus: it goes to the middle of the screen
+				gtk_window_set_position(GTK_WINDOW(p_widget), GTK_WIN_POS_CENTER);
+			}
+		}
 		else 
 			gtk_window_set_keep_above ( GTK_WINDOW ( p_widget ) , True ) ;
 	}

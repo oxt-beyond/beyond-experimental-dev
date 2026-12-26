@@ -179,8 +179,9 @@ Then:
    its window a title bar with its title and make it as see-through as
    its blendLevel says, a click on its close box must go through it while
    its ignoreMouseEvents is true, a drag by the title bar must move it
-   (moveStack), and a click on the title bar's close box must close it
-   (closeStackRequest, closeStack). It has an option menu
+   (moveStack), hidden and shown again (probeReport("window-hide")) it
+   must be where the drag left it, and a click on the title bar's close
+   box must close it (closeStackRequest, closeStack). It has an option menu
    (probeReport("menu")): a click on its button must open its list, and a
    click on the page outside every window must close it with no menuPick,
    twice.
@@ -2805,8 +2806,9 @@ def run_browser(url, version, work, timeout, url_path=None, browser_widget=None,
                 # title bar with its title, which the user drags to move it
                 # (moveStack), and a close box, which closes it
                 # (closeStackRequest, closeStack); the window is as see-through
-                # as the palette's blendLevel says, and a click goes through it
-                # while its ignoreMouseEvents is true
+                # as the palette's blendLevel says, a click goes through it
+                # while its ignoreMouseEvents is true, and it is where it was
+                # when it is hidden and shown again
                 page.evaluate(stack_js + '.probeReport("window")')
                 window_problem = None
                 if wait_for(lambda: 'window-rect' in info, 'the palette opening', 10):
@@ -2844,6 +2846,16 @@ def run_browser(url, version, work, timeout, url_path=None, browser_widget=None,
                             window_problem = ('a drag by the palette\'s title bar moved it to %r, expected %s'
                                               % (info.get('window-moved'), moved))
                         else:
+                            # hidden and shown again, the palette is where the
+                            # drag left it, and hears of no move
+                            info.pop('window-moved')
+                            page.evaluate(stack_js + '.probeReport("window-hide")')
+                            wait_for(lambda: 'window-back' in info, 'the palette hidden and shown again', 10)
+                            if info.get('window-back') != '%s %s' % (moved, moved) or 'window-moved' in info:
+                                window_problem = ('the palette at %s, hidden and shown again, was at %r (while it '
+                                                  'was hidden, then after), and heard the moveStack %r'
+                                                  % (moved, info.get('window-back'), info.get('window-moved')))
+                        if not window_problem:
                             close = page.evaluate(WINDOW_FRAME_JS, PROBE_WINDOW_TITLE)['close']
                             page.mouse.click((close[0] + close[2]) / 2, (close[1] + close[3]) / 2)
                             if not wait_for(lambda: 'window-closed' in info, 'the palette closing', 10):
@@ -2860,8 +2872,9 @@ def run_browser(url, version, work, timeout, url_path=None, browser_widget=None,
                     problems.append(window_problem)
                 else:
                     lines.append('a palette\'s title bar showed its title, moved it when dragged, and closed it '
-                                 'with its close box; its blendLevel made it see-through, and a click went through '
-                                 'it while its ignoreMouseEvents was true')
+                                 'with its close box; its blendLevel made it see-through, a click went through '
+                                 'it while its ignoreMouseEvents was true, and hidden and shown again it was '
+                                 'where it had been')
                 # an option menu (probeReport("menu")): a click on its button
                 # opens its list, a window of its own, and a click on the page
                 # outside every window closes it with no menuPick, as a click

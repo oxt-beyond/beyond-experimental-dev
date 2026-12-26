@@ -21,6 +21,7 @@
 text-arabic-*           letters that run from right to left stand as on the screen
 text-hebrew-*           letters that run from right to left stand as on the screen
 text-mixed-*            letters that run from right to left stand as on the screen
+text-nofont-*           letters that run from right to left stand as on the screen
 text-thai-*             the marks above and below letters stand as on the screen
 text-accents-droid-12   the marks above and below letters stand as on the screen
 text-emoji-*            what another font has the letters of stands as on the screen
@@ -30,6 +31,7 @@ text-emoji-*            what another font has the letters of stands as on the sc
 screen/text-arabic-*    a number in a label from right to left is not back to front
 screen/text-hebrew-*    a number in a label from right to left is not back to front
 screen/text-mixed-*     a Hebrew word in a label from left to right is not back to front
+screen/text-nofont-*    a Hebrew word in a label from left to right is not back to front
 screen/text-thai-*      the marks above and below letters are not moved the wrong way
 
 # engine/src/w32printer.cpp; tools/ci/windows_print_check.py compares the text of a
@@ -38,4 +40,5 @@ printed/*                     text is as large and as wide as on the screen
 printed-ideal/text-arabic-*   words that run from right to left stand as on the screen
 printed-ideal/text-hebrew-*   words that run from right to left stand as on the screen
 printed-ideal/text-mixed-*    words that run from right to left stand as on the screen
+printed-ideal/text-nofont-*   words that run from right to left stand as on the screen
 printed-ideal/styled-html     no letter without a shape is drawn after the dot of a list

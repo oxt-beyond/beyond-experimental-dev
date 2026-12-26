@@ -87,17 +87,19 @@ on tRegenerateIndex
    if the hilite of cd btn "langdatagrid" is true then put "datagrid" into tDef
    --
    if the last item of tRegenInFolder is tDef then put tRegenInFolder & "resaved/" into tRegenInFolder
-   set the defaultFolder to tRegenInFolder
-   put the files into tTheFiles
+   -- OXT-Beyond: the folder is named, here and for the plugins, and the
+   -- current one (the defaultFolder) is left alone: it stayed among the
+   -- dictionary's pages until the IDE quit
+   put empty into tTheFiles
+   if there is a folder tRegenInFolder then put files(tRegenInFolder) into tTheFiles
    -- look for user additions / extra plugins to dictionary
    -- (I will expand upon this to also seek inside extensions within the IDE folder)
    put tRegenInFolder into tUserPluginFolder
    replace "resaved" with "plugins" in tUserPluginFolder
    create folder tUserPluginFolder
    if not (the last char of tUserPluginFolder is slash) then put tUserPluginFolder & slash into tUserPluginFolder
-   set the defaultFolder to tUserPluginFolder -- set defaultfolder to plugins temporarily
-   put the files into tPluginFiles
-   set the defaultFolder to tRegenInFolder -- set the defaultfolder back
+   put empty into tPluginFiles
+   if there is a folder tUserPluginFolder then put files(tUserPluginFolder) into tPluginFiles
    filter lines of tPluginFiles without empty
    filter lines of tPluginFiles without ".*"
    sort lines of tPluginFiles ascending

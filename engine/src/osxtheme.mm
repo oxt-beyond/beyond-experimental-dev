@@ -1729,12 +1729,22 @@ void MCMacDrawTheme(MCThemeDrawType p_type, MCThemeDrawInfo& p_info, CGContextRe
 					
 					// Create a flipped image to draw the control correctly
 					NSImage *t_image = [[NSImage alloc] initWithSize:t_frame.size];
-					[t_image lockFocus];
+					
+					// OXT-Beyond: macOS 26 draws a combo box the other way up
+					// when its cell is given no view: the arrow pointed up. It
+					// is drawn as in a window, flipped and with its control as
+					// the view: the right way up there, and on macOS 15 the
+					// same to the pixel as before
+					bool t_as_in_window = p_info.button.info.kind == kThemeComboBox;
+					if (t_as_in_window)
+						[t_image lockFocusFlipped:YES];
+					else
+						[t_image lockFocus];
 					
 					// Draw into the image with correct orientation
 					NSRect t_draw_rect = NSMakeRect(0, 0, t_frame.size.width, t_frame.size.height);
 					MCMacThemeDrawInAppearance(t_appearance, ^{
-						[[t_control cell] drawWithFrame:t_draw_rect inView:nil];
+						[[t_control cell] drawWithFrame:t_draw_rect inView:t_as_in_window ? t_control : nil];
 					});
 					
 					[t_image unlockFocus];

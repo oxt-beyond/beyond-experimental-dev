@@ -53,6 +53,9 @@ on mousedown
       put specialFolderPath("Home") & slash & ".runrev/xtalk/Preferences" into sFilePath
       create folder sFilePath
    end if
+   -- OXT-Beyond: make every folder that is missing, as the script editor
+   -- does (seColorizationLoadScheme in revSEUtilities)
+   revEnsurePath sFilePath
    --
    local myTmpVar
    put sFilePath & "customScriptColours.dat" into myTmpVar 
@@ -88,7 +91,7 @@ on mousedown
    colourSEelements
    getSEBkgndCol
    unlock screen
-   send clickMe(1) to field "iHateArrays" in 10 milliseconds
+   send "clickMe 1" to field "iHateArrays" in 10 milliseconds
 end mousedown
 
 on getSEBkgndCol
@@ -126,6 +129,9 @@ on colourSEelements
       put specialFolderPath("Home") & slash & ".runrev/xtalk/Preferences" into sFilePath
       create folder sFilePath
    end if
+   -- OXT-Beyond: make every folder that is missing, as the script editor
+   -- does (seColorizationLoadScheme in revSEUtilities)
+   revEnsurePath sFilePath
    --
    put sFilePath & "customScriptColours.dat" into myTmpVar 
    open file myTmpVar

@@ -536,10 +536,13 @@ class CFF:
         self.shared, _ = self.index(at)
         self.top = self.dictionary(tops[0])
         self.glyphs, _ = self.index(self.top[17][0])
-        self.scale = 1000.0 * self.top.get((12, 7), [0.001])[0]
         self.is_cid = (12, 30) in self.top
-        self.privates = []
+        self.privates, self.scales = [], []
         for font in ([self.dictionary(x) for x in self.index(self.top[(12, 36)][0])[0]] if self.is_cid else [self.top]):
+            # (how large its units are: the whole font says it, or this part of it, or
+            # each of them the half)
+            units = [x[(12, 7)][0] for x in ((self.top, font) if self.is_cid else (font,)) if (12, 7) in x]
+            self.scales.append(1000.0 * math.prod(units or [0.001]))
             size, at = font.get(18, [0, 0])
             private = self.dictionary(data[at:at + size])
             self.privates.append(self.index(at + private[19][0])[0] if 19 in private else [])
@@ -624,8 +627,9 @@ class CFF:
 
     def outline(self, glyph):
         """The outline of a glyph, a list of lines of curves."""
-        lines = Charstring(self.shared, self.privates[self.private_of(glyph)]).run(self.glyphs[glyph])
-        k = self.scale
+        part = self.private_of(glyph)
+        lines = Charstring(self.shared, self.privates[part]).run(self.glyphs[glyph])
+        k = self.scales[part]
         return [[tuple((x * k, y * k) for x, y in curve) for curve in line] for line in lines]
 
 

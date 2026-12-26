@@ -128,6 +128,11 @@ lcs: core/datetime/sql-date: TestSqlTextNotRecognisedUnlessNamed
 lcs: core/datetime/sql-date: TestSqlVariableNamesAProperty
 lcs: core/datetime/sql-date: TestSqlYearBefore1000
 lcs: core/datetime/sql-date: TestTheSqlDate
+lcs: core/debugging/watched-messages: TestABehaviorKeepsItsArgument  # 9.6.3 takes a handler's arguments away when messageHandled is taken by a script that uses the same function; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/debugging/watched-messages: TestAFunctionKeepsItsArgument  # 9.6.3 takes a handler's arguments away when messageHandled is taken by a script that uses the same function; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/debugging/watched-messages: TestAReferenceParameter  # 9.6.3 takes a handler's arguments away when messageHandled is taken by a script that uses the same function; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/debugging/watched-messages: TestArgumentsOfEveryKind  # 9.6.3 takes a handler's arguments away when messageHandled is taken by a script that uses the same function; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/debugging/watched-messages: TestTheResult  # 9.6.3 takes a handler's arguments away when messageHandled is taken by a script that uses the same function; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/engine-lcb/array-kinds: TestEditedSequences  # 9.6.3 cannot compile the script (array kinds, #578); with an engine that can, it skips in a standalone (lcb)
 lcs: core/engine-lcb/array-kinds: TestImportWidgetWithLists  # 9.6.3 cannot compile the script (array kinds, #578); with an engine that can, it skips in a standalone (lcb)
 lcs: core/engine-lcb/array-kinds: TestIntoLcbAsBefore  # 9.6.3 cannot compile the script (array kinds, #578); with an engine that can, it skips in a standalone (lcb)
@@ -257,6 +262,7 @@ lcs: core/field/markdownText: TestPlainText  # the markdownText of a field, new 
 lcs: core/field/markdownText: TestQuoteAndCode  # the markdownText of a field, new in 0.2.8-dp.3 (#627); 9.6.3 reads it as a custom property
 lcs: core/field/markdownText: TestSetextHeadings  # the markdownText of a field, new in 0.2.8-dp.3 (#627); 9.6.3 reads it as a custom property
 lcs: core/field/markdownText: TestUnicode  # the markdownText of a field, new in 0.2.8-dp.3 (#627); 9.6.3 reads it as a custom property
+lcs: core/field/measured-widths: TestWidthOfTextThatHasNone  # 9.6.3 gives a text that has no width another one's, once its table of widths is full; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/return-before-image: TestReturnBeforeFirstCharImage
 lcs: core/field/return-before-image: TestReturnBeforeImageInParagraph
 lcs: core/field/return-before-image: TestReturnBeforeImageKeepsStyles

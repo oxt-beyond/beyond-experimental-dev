@@ -259,7 +259,8 @@ does Learn Box2D (`learn-clicks.livecodescript` reports what the window
 shows): a tile, every lesson from the sidebar, Run and its result, every
 call and Back to the script, Copy, typing into a script and Reset, a line
 of the Reference, the wheel, a search typed and cleared, and Back and
-Next. No click may raise a script error. CI runs both.
+Next. What a click must show has up to five seconds to do so. No click
+may raise a script error. CI runs both.
 
 ## xTalk Suite demos
 

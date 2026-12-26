@@ -977,6 +977,43 @@ on TestPDFPrinterManySizesThenOtherFonts
    TestAssert "the fonts after many sizes of one are in the document", tCount > 0 and tMissing is empty
 end TestPDFPrinterManySizesThenOtherFonts
 
+-- OXT-Beyond: a letter that no font of the computer has is not another letter
+-- in a PDF. On Linux its place is empty. (cairo 1.18, as it is, draws the glyph
+-- of the font that has the letter's number.) Unicode has given the numbers here
+-- to no letter, so no font has them, and a PDF shows the same for the first and
+-- the second of each pair: only the text behind them is not the same. The last
+-- line has one between two Hebrew letters, which are written from the right.
+on TestPDFPrinterLettersThatNoFontHas
+   TestSkipIfNot "external", "revpdfprinter"
+   if the fontNames contains "Unifont" then
+      TestSkip "letters that no font has are the same in a pdf", "GNU Unifont has a picture of every number"
+      exit TestPDFPrinterLettersThatNoFontHas
+   end if
+
+   local tFile, tPair, tNumber, tOther, tDrawings
+   put TestGetTestBuildFolder() & slash & "test-no-font.pdf" into tFile
+   create stack
+   set the defaultStack to the short name of it
+   create field "Words"
+   repeat for each item tPair in "0378 05FF,0379 05FE"
+      put numToCodepoint("0x" & word 1 of tPair) into tNumber
+      set the text of field "Words" to "a" & tNumber & "b" & return & tNumber & return & \
+            numToCodepoint(0x5D0) & numToCodepoint("0x" & word 2 of tPair) & numToCodepoint(0x5D1)
+      open printing to pdf tFile
+      print this card
+      close printing
+      TestAssert "a card with the letters" && tPair && "printed to pdf", \
+            the result is empty and there is a file tFile
+      put _TestPDFDrawing(url ("binfile:" & tFile)) into tDrawings[tPair]
+      repeat for each word tOther in "0378 0379 05FE 05FF"
+         replace tOther with "number" in tDrawings[tPair]
+      end repeat
+      delete file tFile
+   end repeat
+   TestAssert "letters that no font has are the same in a pdf", tDrawings["0378 05FF"] is not empty \
+         and tDrawings["0378 05FF"] is tDrawings["0379 05FE"]
+end TestPDFPrinterLettersThatNoFontHas
+
 -- The names of the fonts in a PDF, without the six letters and the plus sign
 -- that a part of a font has before it, and without those that cairo made up
 private function _TestPDFFonts pFile

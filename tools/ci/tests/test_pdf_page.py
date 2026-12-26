@@ -462,6 +462,25 @@ class Letters(unittest.TestCase):
                 self.assertTrue(pdf_page.near(letter['shape'][0], box, 0.3), (name, letter['shape']))
                 self.assertAlmostEqual(letter['shape'][1], (box[2] - box[0]) * (box[3] - box[1]), delta=400)
 
+    def test_a_font_with_units_of_its_own(self):
+        """A CFF font says how large the units of its outlines are: GNU Unifont's
+        are 64ths. In one of numbered letters its parts can say it too, which is
+        where cairo 1.18 leaves it."""
+        def units(size):
+            number = ('%f' % size).replace('.', 'a') + 'f'
+            number = bytes.fromhex('1e' + number + 'f' * (len(number) % 2))
+            zero = make_fonts.type2_number(0)
+            return number + zero * 2 + number + zero * 2 + b'\x0c\x07'
+        box = next(box for name, _, box in make_fonts.GLYPHS if name == 'A')
+        glyph = [name for name, _, _ in make_fonts.GLYPHS].index('A')
+        for size, font in ((1, make_fonts.cff()), (1, make_fonts.cff(cid=True)),
+                           (15.625, make_fonts.cff(top_entries=units(1 / 64))),
+                           (15.625, make_fonts.cff(cid=True, top_entries=units(1 / 64))),
+                           (15.625, make_fonts.cff(cid=True, fontdict_entries=units(1 / 64))),
+                           (15.625, make_fonts.cff(cid=True, top_entries=units(1 / 2), fontdict_entries=units(1 / 32)))):
+            shape = pdf_page.measure(pdf_page.CFF(font).outline(glyph))
+            self.assertTrue(pdf_page.near(shape[0], [size * x for x in box], 0.01), (size, shape, box))
+
 
 class Pictures(unittest.TestCase):
     RED, BLUE = (200, 0, 0), (0, 0, 200)

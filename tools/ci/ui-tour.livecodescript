@@ -12,7 +12,8 @@
 -- toolbar in its modern and classic looks (menubar-modern), on macOS the
 -- menu bar stack told it was moved, and made a window (menubar-mac), on
 -- Linux a pop-up menu whose ticks, dots and submenu arrows must stand out
--- from the menu (menu-marks), a stack of
+-- from the menu (menu-marks), on Linux and Windows a menu longer than the
+-- screen, whose arrows say that it goes on (menu-long), a stack of
 -- the user with the usual controls (and a switch between light and dark
 -- while it is the defaultStack: appearance-switch), a second one whose
 -- controls the pixels of the screen are checked on (controls: the frames
@@ -86,9 +87,11 @@
 --    DONE
 -- The script leaves the IDE running; tools/ci/ui_tour.py ends it.
 
-constant kSteps = "appearance,screen,tools,tooltip-tools,hover-tools,tools-vector,tools-modern,tools-modern-wide,tools-modern-names,tools-modern-large,tools-modern-check,tools-modern-sizes,tools-modern-use,tools-modern-drawn,tools-modern-switch,tools-modern-default,tools-widget-install,tools-widget-builder,menubar,menubar-modern,menubar-mac,menu-marks,menu-words,menu-armed-words,menu-submenu-marks,new-stack-sizes,sample,appearance-switch,controls,title-bar,card-border,field-scroll,field-fill,image-frames,widget-appearance,icon-picker,svg-paths,svg-curves,svg-menu,svg-import,scrollbar-orientation,inspector,inspector-tabs,inspector-text,inspector-scrollbar,inspector-image-id,inspector-gravity,inspector-hypercard,hypercard-disk-image,edit-image-numbers,inspector-graphic,graphic-line-thin,inspector-gradient,inspector-clear-colour,inspector-reset-colour,inspector-clear-button,inspector-clear-pattern,inspector-button-menu,inspector-navbar,inspector-multiple,tooltip-inspector,player,script-editor,script-editor-search,script-editor-handlers,script-editor-text-size,message-box,project-browser,app-browser,project-browser-choices,dictionary,guides,text-dictionary,preferences,standalone-settings,ext-mergjson,menu-builder,extension-manager,extensions-theme-pass,extension-builder,extension-builder-errors,message-watcher,error-display,search,replicate,object-library,resize-together,navigator,about,dictionary-online,release-notes,home,look-accent,kit-dialog,share-stack,deploy-to-server,community-stacks,community-libraries,components,learn,example,academy,home-ways-in,home-places,xtalk-assistant,xtalk-chat,answer,ask,icon-chooser,appearance-message,system-switch,minimize-restore,code-font,ide-stacks,screen-end,background-default"
+constant kSteps = "appearance,screen,tools,tooltip-tools,hover-tools,tools-vector,tools-modern,tools-modern-wide,tools-modern-names,tools-modern-large,tools-modern-check,tools-modern-sizes,tools-modern-use,tools-modern-drawn,tools-modern-switch,tools-modern-default,tools-widget-install,tools-widget-builder,menubar,menubar-modern,menubar-mac,menu-marks,menu-words,menu-armed-words,menu-submenu-marks,menu-long,new-stack-sizes,sample,appearance-switch,controls,title-bar,card-border,field-scroll,field-fill,image-frames,widget-appearance,icon-picker,svg-paths,svg-curves,svg-menu,svg-import,scrollbar-orientation,inspector,inspector-tabs,inspector-text,inspector-scrollbar,inspector-image-id,inspector-gravity,inspector-hypercard,hypercard-disk-image,edit-image-numbers,inspector-graphic,graphic-line-thin,inspector-gradient,inspector-clear-colour,inspector-reset-colour,inspector-clear-button,inspector-clear-pattern,inspector-button-menu,inspector-navbar,inspector-multiple,tooltip-inspector,player,script-editor,script-editor-search,script-editor-handlers,script-editor-text-size,message-box,project-browser,app-browser,project-browser-choices,dictionary,guides,text-dictionary,preferences,standalone-settings,ext-mergjson,menu-builder,extension-manager,extensions-theme-pass,extension-builder,extension-builder-errors,message-watcher,error-display,search,search-wide,replicate,object-library,resize-together,navigator,about,dictionary-online,release-notes,home,look-accent,kit-dialog,share-stack,deploy-to-server,community-stacks,community-libraries,components,learn,example,academy,home-ways-in,home-places,xtalk-assistant,xtalk-chat,answer,ask,rotate-by,icon-chooser,appearance-message,system-switch,minimize-restore,code-font,ide-stacks,screen-end,background-default"
 constant kSample = "OXT Tour Sample"
 constant kControls = "OXT Tour Controls"
+constant kMenuButtons = "OXT Tour Menu Buttons"
+constant kEmptyField = "OXT Tour Empty Field"
 -- the card's own colour in the step controls (tourNearCardColour)
 constant kCardOwnColour = "60,170,90"
 -- The inspector's sections for a button, as the icons in its header name
@@ -109,6 +112,8 @@ constant kXtaMemory = "revXTalkAssistantMemory"
 constant kChatMain = "org.openxtalk.plugin.xtalkchat"
 constant kChatCore = "org.openxtalk.plugin.xtalkchat-core"
 constant kChatWindow = "revXTalkChat"
+-- The stack that the step search-wide searches
+constant kSearched = "OXT Tour Customer Database"
 -- The stack of the step background-default, with a default button
 constant kBackground = "OXT Tour Background"
 -- The colour of the mark on that stack's card (the brand's orange): the
@@ -2151,6 +2156,205 @@ on tour_menu_submenu_marks
    if tFails is not empty then throw "failed:" && tourJoin(line 1 to -1 of tFails)
 end tour_menu_submenu_marks
 
+-- A menu that is longer than the screen. The engine ends it 8 points short
+-- of the working screen's top and bottom (MCStack::openrect) and puts an
+-- arrow into a strip, 16 points high, at each end where the menu goes on;
+-- with the pointer on a strip it scrolls (MCStack::clipmenu). Each arrow
+-- must be there, on a strip of the menu's own colour, and stand out from
+-- it by more than half the way from black to white, as a mark must. Up to
+-- 0.2.10 the menu was painted over both on Windows, so that nothing showed
+-- that it went on (the Object menu, on a small or a scaled screen); on
+-- Linux the strip at the top was black, and so was the arrow in it, and on
+-- a dark theme's menu the arrow at the bottom could hardly be seen.
+-- macOS's menus are the system's. Escape closes the menu, so on Linux
+-- without xdotool the step is noted and skipped
+local sLongMenu
+
+on tour_menu_long
+   local tName, tDefault, tText, tFails, i
+   if the platform is "MacOS" then
+      tourRecord "INFO menu-long: macOS's menus are the system's"
+      exit tour_menu_long
+   end if
+   if the platform is "Linux" and shell("command -v xdotool") is empty then
+      tourRecord "INFO menu-long: there is no xdotool to close the menu with"
+      exit tour_menu_long
+   end if
+   -- (longer than a screen, and than it scrolls while it is looked at)
+   repeat with i = 1 to 200
+      put "A line of a long menu, number" && i & return after tText
+   end repeat
+   delete the last char of tText
+   put "OXT Tour Long Menu" into tName
+   put the defaultStack into tDefault
+   lock messages
+   if there is a stack tName then delete stack tName
+   create stack tName
+   set the rect of stack tName to "300,200,700,500"
+   set the defaultStack to tName
+   create button "Long menu"
+   set the style of it to "menu"
+   set the menuMode of it to "popup"
+   set the rect of it to "20,20,140,46"
+   set the text of it to tText
+   close stack tName
+   set the defaultStack to tDefault
+   unlock messages
+   go stack tName
+   tourWait 800
+   set the defaultStack to tName
+   tourMoveMouse "640,440"
+   tourWait 300
+   put empty into sLongMenu
+   send "tourLongMenuShots" to me in 700 milliseconds
+   popup button "Long menu" of stack tName at 340,240
+   repeat 150 times
+      if sLongMenu is not empty then exit repeat
+      tourWait 100
+   end repeat
+   tourMouseAway
+   -- (closed, not deleted, as in tour_menu_marks)
+   close stack tName
+   if sLongMenu is not "done" then
+      put "the menu's snapshots were not taken:" && sLongMenu & return after tFails
+   else
+      put tourMenuArrow("03p-menu-long", "bottom") after tFails
+      put tourMenuArrow("03q-menu-long-scrolled", "top") after tFails
+      put tourMenuArrow("03q-menu-long-scrolled", "bottom") after tFails
+   end if
+   if tFails is not empty then throw "failed:" && tourJoin(line 1 to -1 of tFails)
+end tour_menu_long
+
+-- The long menu's two snapshots, as it opens and once it has scrolled, and
+-- then Escape: a message of its own, for the menu is open meanwhile. The
+-- snapshots are as high as the working screen, and the menu's left edge is
+-- 40 points in
+on tourLongMenuShots
+   local tArea, tShot, tStrip, tOpen, tNow, tError
+   set the caseSensitive to true
+   put line 1 of the working screenRects into tArea
+   put "600," & item 2 of tArea & ",1000," & item 4 of tArea into tShot
+   try
+      tourShotRect tShot, "03p-menu-long"
+      -- onto the strip at the bottom, in two moves, so that the engine sees
+      -- the pointer arrive: the menu scrolls for as long as it stays there
+      tourMoveMouse "690," & (item 4 of tArea - 18)
+      tourWait 100
+      tourMoveMouse "700," & (item 4 of tArea - 16)
+      tourWait 800
+      -- and off the menu, so that it holds still, onto the stack beside it:
+      -- with no window manager, as in CI, Linux gives a key to the window
+      -- that the pointer is on
+      tourMoveMouse "620,440"
+      tourWait 300
+      tourShotRect tShot, "03q-menu-long-scrolled"
+   catch tError
+   end try
+   -- closed once the strip at its bottom shows something else (on Windows
+   -- the key comes when PowerShell has started)
+   put "650," & (item 4 of tArea - 24) & ",830," & (item 4 of tArea - 8) into tStrip
+   export snapshot from rect tStrip to tOpen as PNG
+   tourPressEscape
+   repeat 40 times
+      tourWait 250
+      export snapshot from rect tStrip to tNow as PNG
+      if base64Encode(tNow) is not base64Encode(tOpen) then exit repeat
+   end repeat
+   if base64Encode(tNow) is base64Encode(tOpen) then
+      tourRecord "INFO menu-long: Escape has not closed the menu in 10 seconds"
+   end if
+   if tError is empty then
+      put "done" into sLongMenu
+   else
+      put tourJoin(tError) into sLongMenu
+   end if
+end tourLongMenuShots
+
+-- What is wrong with the arrow at pEnd (top or bottom) of the long menu in
+-- the snapshot pFile, a line for each fault, or empty. An arrow is 3 to 7
+-- rows of pixels that differ from their strip by more than half the range
+-- of luma, narrow toward the menu's end and 5 to 14 wide at the other side
+function tourMenuArrow pFile, pEnd
+   local tDefault, tData, tWidth, tHeight, tError, tMenuLuma, tStripLuma, tFirst
+   local tX, tY, tRow, tRows, tSeen, tFails
+   put the defaultStack into tDefault
+   lock messages
+   try
+      if there is a stack "oxt_ui_tour_pixels" then delete stack "oxt_ui_tour_pixels"
+      create invisible stack "oxt_ui_tour_pixels"
+      set the defaultStack to "oxt_ui_tour_pixels"
+      import paint from file (sOut & slash & pFile & ".png")
+      put the imageData of the last image into tData
+      put the width of the last image into tWidth
+      put the height of the last image into tHeight
+   catch tError
+   end try
+   if there is a stack "oxt_ui_tour_pixels" then delete stack "oxt_ui_tour_pixels"
+   set the defaultStack to tDefault
+   unlock messages
+   if tError is not empty then throw "the snapshot" && pFile && "could not be read:" && tourJoin(tError)
+   if tHeight < 300 then throw "the snapshot" && pFile && "is only" && tHeight && "high"
+   -- the ten rows of the strip that hold the arrow, clear of the menu's edge
+   if pEnd is "top" then put 8 + 3 into tFirst
+   else put tHeight - 8 - 12 into tFirst
+   -- (150 points across, inside the menu: its lines are wider)
+   put tourCommonLuma(tData, tWidth, 50, tHeight div 2 - 50, 200, tHeight div 2 + 50) into tMenuLuma
+   put tourCommonLuma(tData, tWidth, 50, tFirst, 200, tFirst + 10) into tStripLuma
+   repeat with tY = tFirst to tFirst + 9
+      put 0 into tRow
+      repeat with tX = 50 to 199
+         if abs(tourLumaAt(tData, tWidth, tX, tY) - tStripLuma) > 127 then add 1 to tRow
+      end repeat
+      if tRow > 0 then put tRow & comma after tRows
+   end repeat
+   if the last char of tRows is comma then delete the last char of tRows
+   put "on the menu at the" && pEnd && "in" && pFile into tSeen
+   tourRecord "INFO menu-long:" && tSeen & ": the menu's luma is" && tMenuLuma & ", the strip's" && tStripLuma & \
+         ", and the pixels that stand out in its rows are" && quote & tRows & quote
+   if abs(tStripLuma - tMenuLuma) > 16 then
+      put tSeen & ", the strip has not the menu's colour (" & tStripLuma && "and" && tMenuLuma && "in luma)" & return after tFails
+   end if
+   -- (the bottom one's rows from its point up, as the top one's are)
+   if pEnd is "bottom" then put tourReversed(tRows) into tRows
+   if the number of items of tRows < 3 or the number of items of tRows > 7 or item 1 of tRows > 4 or \
+         item -1 of tRows < 5 or item -1 of tRows > 14 then
+      put tSeen & ", there is no arrow (rows of" && quote & tRows & quote && "pixels that stand out)" & return after tFails
+   end if
+   return tFails
+end tourMenuArrow
+
+-- The luma (Rec. 601, 0 to 255) of a pixel of an image's imageData, and the
+-- one that most pixels of a rectangle in it have
+function tourLumaAt @pData, pWidth, pX, pY
+   local tAt
+   put (pY * pWidth + pX) * 4 into tAt
+   return round((299 * byteToNum(byte tAt + 2 of pData) + 587 * byteToNum(byte tAt + 3 of pData) + \
+         114 * byteToNum(byte tAt + 4 of pData)) / 1000)
+end tourLumaAt
+
+function tourCommonLuma @pData, pWidth, pLeft, pTop, pRight, pBottom
+   local tCounts, tKey, tBest, tX, tY
+   repeat with tY = pTop to pBottom - 1
+      repeat with tX = pLeft to pRight - 1
+         add 1 to tCounts[tourLumaAt(pData, pWidth, tX, tY)]
+      end repeat
+   end repeat
+   put the first line of the keys of tCounts into tBest
+   repeat for each key tKey in tCounts
+      if tCounts[tKey] > tCounts[tBest] then put tKey into tBest
+   end repeat
+   return tBest
+end tourCommonLuma
+
+-- The items of a list, the last one first
+function tourReversed pItems
+   local tItem, tResult
+   repeat for each item tItem in pItems
+      put tItem & comma before tResult
+   end repeat
+   return char 1 to -2 of tResult
+end tourReversed
+
 -- The words of a menu's items as the engine draws them on Linux, as for
 -- tour_menu_marks: they must stand out from the menu behind them, on the
 -- theme's colour and on a window's own colours, dark and light. A menu
@@ -2671,7 +2875,7 @@ end tour_sample
 -- back. A check that fails names what it saw, and fails the step.
 local sCtlChecks, sCtlFails, sPixWidth, sPixHeight, sPixData
 on tour_controls
-   local tStack, tBack, tInside, tWhere, tMax, tExtent, tOn, tOff, tError
+   local tStack, tBack, tInside, tWhere, tMax, tExtent, tOn, tOff, tTool, tFocused, tError
    put 0 into sCtlChecks
    put empty into sCtlFails
    put tourControlsStack() into tStack
@@ -2746,6 +2950,13 @@ on tour_controls
          tourCtlCheck tExtent is not empty and item 2 of tExtent - item 1 of tExtent + 1 >= 16, \
                "the knob of the slider is drawn whole (rows" && tExtent & ")"
       end if
+      -- Windows' theme says how large the knob is in pixels of the screen,
+      -- and those were taken for points: 27 rows at 150 percent, where it
+      -- has 19 at 100 (engine/src/theme-pixels.h)
+      if tWhere is "Slider" and the platform is "Win32" then
+         tourCtlCheck tExtent is not empty and item 2 of tExtent - item 1 of tExtent + 1 <= 22, \
+               "the knob of the slider has its usual height (rows" && tExtent & ")"
+      end if
    end repeat
    
    -- A standard button taller than the Mac's push button (50 points to
@@ -2793,6 +3004,51 @@ on tour_controls
       tourRecord "INFO controls: the right of the" && tWhere && "button differs from its face (" & tInside & ") by" && tMax
       tourCtlCheck tMax >= 48, "the" && tWhere && "button shows its arrow (" & tMax & ")"
    end repeat
+
+   -- The arrow of a combo box points down. macOS 26 drew the Mac's combo
+   -- boxes upside down, the shadow of their frame at the top (engine/src/
+   -- osxtheme.mm, kThemeComboBox); held on the Mac, logged elsewhere
+   tourGrab "Combo"
+   put tourArrowSpans(sPixWidth - 17, 6, sPixWidth - 5, sPixHeight - 6) into tExtent
+   tourRecord "INFO controls: the arrow of the combo box is" && tExtent && "points wide, row by row"
+   if the platform is "MacOS" then
+      tourCtlCheck item 1 of tExtent > item -1 of tExtent, "the arrow of the combo box points down (its rows are" && tExtent && "points wide)"
+   end if
+
+   -- An option menu keeps the keyboard focus after a choice, and its words
+   -- are read with it as without. On Linux they turned the white that goes
+   -- with the hilite, and the GTK theme draws the menu over that: white on
+   -- light grey (engine/src/buttondraw.cpp). Clear of the arrow, and of the
+   -- line that the theme draws around the words. A Mac's option menu takes
+   -- no keyboard focus (MCButton::kfocus). With the browse tool, as a person
+   -- has it then: with another one a window that the system gives the focus
+   -- gives it to none of its controls (MCStack::kfocus), and on Windows,
+   -- which tells of its focus later, the menu had lost it again
+   if the platform is not "MacOS" then
+      tourGrab "Option"
+      put tourMaxDiff(8, 6, sPixWidth - 50, sPixHeight - 6, tourLum(8, sPixHeight div 2)) into tOff
+      put the tool into tTool
+      choose browse tool
+      go stack kControls
+      tourWait 500
+      focus on button "Option" of card 1 of stack kControls
+      tourWait 300
+      put the focusedObject is the long id of button "Option" of card 1 of stack kControls into tFocused
+      if not tFocused then
+         tourRecord "INFO controls: the option menu has not got the focus, but" && the focusedObject
+         tourCtlCheck the platform is not "Linux", "the option menu takes the focus (" & the focusedObject & ")"
+      end if
+      tourGrab "Option"
+      put tourMaxDiff(8, 6, sPixWidth - 50, sPixHeight - 6, tourLum(8, sPixHeight div 2)) into tOn
+      tourShotStack kControls, "04d-controls-menu-focus"
+      focus on nothing
+      choose tTool
+      tourRecord "INFO controls: the words of the option menu differ from its face by" && tOff & \
+            ", and while it has the focus (" & tFocused & ") by" && tOn
+      tourCtlCheck tOn >= tOff * 0.75, "an option menu that has the focus can be read (" & tOn && "to" && tOff && "without it)"
+      tourCheckMenuButton
+   end if
+   tourCheckEmptyField
 
    -- The window colour: on the Mac in light mode the card turns the
    -- system's window colour and back; in dark mode it is that colour
@@ -2880,6 +3136,106 @@ function tourLabelInk pName, pFace
    put tourLum(pFace, sPixHeight div 2) into tFace
    return tourMaxDiff(pFace + 4, 5, sPixWidth - pFace - 4, sPixHeight - 5, tFace)
 end tourLabelInk
+
+-- The menuButton is the button whose menu is open, and with no menu open
+-- there is none. A button whose menu Escape had closed, or a second click on
+-- the button, was it still: a stack menu that two buttons show, as in the
+-- Dictionary's entry, was told the wrong one, and neither the button nor its
+-- stack could be deleted (engine/src/button.cpp). The clicks and the key are
+-- a script's, which the engine takes as it takes a person's. Not on the Mac,
+-- which opens the menus of these buttons itself and has no menuButton for them
+command tourCheckMenuButton
+   local tDefault, tTool, tNumber, tError
+   put the defaultStack into tDefault
+   put the tool into tTool
+   lock messages
+   create stack kMenuButtons
+   set the rect of stack kMenuButtons to "240,160,520,260"
+   set the defaultStack to kMenuButtons
+   repeat with tNumber = 1 to 2
+      create button ("Menu" && tNumber)
+      set the style of it to "menu"
+      set the menuMode of it to "pulldown"
+      -- (a key that a script types goes to the control with the focus)
+      set the traversalOn of it to true
+      set the text of it to "One" & return & "Two"
+      set the rect of it to tNumber * 130 - 110, 20, tNumber * 130, 45
+   end repeat
+   unlock messages
+   go stack kMenuButtons
+   choose browse tool
+   tourWait 500
+   set the defaultStack to kMenuButtons
+
+   focus on button "Menu 1"
+   click at the loc of button "Menu 1"
+   tourCtlCheck the menuButton is the name of button "Menu 1", "a button whose menu is open is the menuButton (" & the menuButton & ")"
+   type numToChar(27)
+   tourCtlCheck the menuButton is empty, "after Escape there is no menuButton (" & the menuButton & ")"
+   click at the loc of button "Menu 2"
+   tourCtlCheck the menuButton is the name of button "Menu 2", "the next menu's button is the menuButton (" & the menuButton & ")"
+   click at the loc of button "Menu 2"
+   tourCtlCheck the menuButton is empty, "after a second click on the button there is no menuButton (" & the menuButton & ")"
+
+   choose tTool
+   set the defaultStack to tDefault
+   -- (the stack of a button that is the menuButton cannot be deleted either)
+   try
+      delete stack kMenuButtons
+   catch tError
+      tourCtlCheck false, "a stack whose menus are closed can be deleted (" & tourJoin(tError) & ")"
+      close stack kMenuButtons
+   end try
+   tourRecord "INFO controls: the menuButton was looked at after Escape and after a second click"
+end tourCheckMenuButton
+
+-- An empty field that has the keyboard focus takes keys again when it is
+-- clicked, after a click in a list that takes no focus (its traversalOn is
+-- false). The field keeps the focus and its caret through that click, but it
+-- is not the selectedField any more, and up to 0.2.10 a click in it changed
+-- that only if it had text: it stayed deaf (engine/src/field.cpp,
+-- MCField::mdown)
+command tourCheckEmptyField
+   local tDefault, tTool, tText, tLine
+   put the defaultStack into tDefault
+   put the tool into tTool
+   lock messages
+   create stack kEmptyField
+   set the rect of stack kEmptyField to "240,160,520,300"
+   set the defaultStack to kEmptyField
+   create field "Name"
+   set the rect of field "Name" to "10,10,130,36"
+   create field "Rows"
+   set the rect of field "Rows" to "150,10,270,120"
+   put "One" & return & "Two" & return & "Three" into field "Rows"
+   set the lockText of field "Rows" to true
+   set the listBehavior of field "Rows" to true
+   set the traversalOn of field "Rows" to false
+   unlock messages
+   go stack kEmptyField
+   choose browse tool
+   tourWait 500
+   set the defaultStack to kEmptyField
+
+   click at the loc of field "Name"
+   type "a"
+   put field "Name" into tText
+   tourCtlCheck tText is "a", "an empty field that is clicked takes a key (" & tText & ")"
+   put empty into field "Name"
+   put the formattedRect of line 2 of field "Rows" into tLine
+   click at item 1 of tLine + 4, (item 2 of tLine + item 4 of tLine) div 2
+   tourCtlCheck the hilitedLine of field "Rows" is 2, "a click in a list that takes no focus chooses its line (" & the hilitedLine of field "Rows" & ")"
+   tourCtlCheck the focusedObject is the long id of field "Name", "and leaves the field the focus (" & the focusedObject & ")"
+   click at the loc of field "Name"
+   type "b"
+   put field "Name" into tText
+   tourCtlCheck tText is "b", "the empty field takes a key when it is clicked after that (" & tText & ")"
+
+   choose tTool
+   set the defaultStack to tDefault
+   delete stack kEmptyField
+   tourRecord "INFO controls: an empty field was clicked before and after a list that takes no focus"
+end tourCheckEmptyField
 
 command tourCtlCheck pTrue, pWhat
    add 1 to sCtlChecks
@@ -3016,6 +3372,34 @@ function tourMaxDiff pLeft, pTop, pRight, pBottom, pRef
    end repeat
    return tMax
 end tourMaxDiff
+
+-- How wide the mark in the rect pLeft, pTop to pRight, pBottom of the
+-- pixels is, row by row: from its first point to its last, in each row
+-- that has some. The mark is what differs from the luminance that most of
+-- the rect's points have by more than half of the most that one does
+function tourArrowSpans pLeft, pTop, pRight, pBottom
+   local tCounts, tLum, tFace, tHalf, tX, tY, tFirst, tLast, tSpans
+   repeat with tY = pTop to pBottom - 1
+      repeat with tX = pLeft to pRight - 1
+         add 1 to tCounts[tourLum(tX, tY)]
+      end repeat
+   end repeat
+   repeat for each key tLum in tCounts
+      if tFace is empty or tCounts[tLum] > tCounts[tFace] then put tLum into tFace
+   end repeat
+   put tourMaxDiff(pLeft, pTop, pRight, pBottom, tFace) / 2 into tHalf
+   repeat with tY = pTop to pBottom - 1
+      put empty into tFirst
+      repeat with tX = pLeft to pRight - 1
+         if abs(tourLum(tX, tY) - tFace) > tHalf then
+            if tFirst is empty then put tX into tFirst
+            put tX into tLast
+         end if
+      end repeat
+      if tFirst is not empty then put tLast - tFirst + 1 & comma after tSpans
+   end repeat
+   return char 1 to -2 of tSpans
+end tourArrowSpans
 
 -- The number of points in the rect pLeft, pTop to pRight, pBottom of the
 -- pixels that differ by 16 or more from the luminance pBack and by 6 or
@@ -9787,6 +10171,73 @@ on tour_search
    if tFails is not empty then throw line 1 to -1 of tFails
 end tour_search
 
+-- Find and Replace made wider (#793; tools/oxt/ide-stack-patches/
+-- revsearch-wider-window-scripts.txt): what it finds in a stack with long
+-- names, which its 450 pixels cut off, is whole at 900, as are its buttons'
+-- words and its labels, and as narrow again as it was it looks as it did
+-- (ide/tests/search/widerwindow.livecodescript compares every control)
+on tour_search_wide
+   local tStack, tCard, tFound, tFails, tDefault, tColumn, tNeed, i
+   put revIDEPaletteToStackName("search") into tStack
+   revIDEOpenPalette "search"
+   tourWait 1000
+   if tStack is empty or there is not a stack tStack then throw "no stack for the palette search"
+   put the long id of card 1 of stack tStack into tCard
+   if the maxWidth of stack tStack <= 450 then
+      close stack tStack
+      throw "it cannot be made wider"
+   end if
+
+   put the defaultStack into tDefault
+   -- (hidden, so that it covers nothing; the search finds it all the same)
+   create invisible stack kSearched
+   set the defaultStack to kSearched
+   set the name of this card to "Invoices and their payments"
+   create field "Invoice address: street, town"
+   repeat with i = 1 to 9
+      create button ("Show the invoice of customer" && i)
+   end repeat
+   set the defaultStack to tDefault
+
+   try
+      dispatch "menuPick" to button "Search In" of tCard with "Specific open stack file"
+      put kSearched into field "Specific Stack" of tCard
+      put "invoice" into field "Search Term" of tCard
+      enable button "Search" of tCard
+      dispatch "mouseUp" to button "Search" of tCard
+      tourWait 500
+      put the number of lines of field "Type" of tCard into tFound
+      if tFound is not 11 then put "it found" && tFound && "objects, not 11" & return after tFails
+
+      repeat for each item i in "450,900,450"
+         set the width of stack tStack to i
+         tourWait 500
+         if i is 900 then
+            tourShotStack tStack, "20b-search-wide"
+            put tourButtonsWhole(tStack) after tFails
+            put tourFieldsWhole(tStack) after tFails
+         end if
+         repeat for each item tColumn in "Name,Card,Stack"
+            put the formattedWidth of field tColumn of tCard into tNeed
+            -- (its lines go on, out of sight, with the objects' long ids)
+            if tColumn is "Stack" then
+               put the formattedWidth of word 1 to (the number of words of kSearched) of line 1 of field tColumn of tCard into tNeed
+            end if
+            tourRecord "INFO search-wide:" && i && "wide, the column" && tColumn && "needs" && tNeed & ", is" && the width of field tColumn of tCard
+            if i is 900 and tNeed > the width of field tColumn of tCard then
+               put "at 900 pixels the column" && tColumn && "cuts its names off: it is" && the width of field tColumn of tCard && \
+                     "wide, they need" && tNeed & return after tFails
+            end if
+         end repeat
+      end repeat
+   catch tError
+      put tError & return after tFails
+   end try
+   close stack tStack
+   delete stack kSearched
+   if tFails is not empty then throw line 1 to -1 of tFails
+end tour_search_wide
+
 -- The buttons of the card of the stack pStack whose words do not show
 -- whole. A check box's or a radio button's words must fit in what shows
 -- them: its own rect, each group it is in, the window, and the room left
@@ -12983,6 +13434,97 @@ on tour_ask
    ask question "A question from the screenshot tour:" with "An answer"
 end tour_ask
 
+-- Object > Rotate Image (or Rotate Graphic) > By... asks for the angle in
+-- a dialog of its own, revRotate. The engine puts a dialog over the middle
+-- of the window it is asked from, the menu bar at the top of the screen,
+-- and the IDE moves its windows whole onto the screen as they open
+-- (revIDEEnsureOnscreen, from the back script's preOpenStack). Up to
+-- 0.2.10 this one kept that message to itself and stayed where it was: on
+-- Windows with half of its title bar above the screen, in the web IDE with
+-- the field for the degrees above the page. And Cancel turned an image by
+-- the angle of the time before, which the dialog forgot for graphics only.
+-- Here OK with 90 degrees makes a wide picture a tall one, and Cancel then
+-- leaves it so. The dialog is looked at and answered from a timer
+-- (tourRotateAnswer), which runs in the dialog's own wait. (The web IDE's
+-- tour has the same step.)
+constant kRotate = "OXT Tour Rotate"
+local sRotateSeen
+
+on tour_rotate_by
+   local tDefault, tTool, tArea, tPicture, tPixels, tButton, tFails
+   put the defaultStack into tDefault
+   put the tool into tTool
+   put the working screenRect into tArea
+   lock messages
+   create stack kRotate
+   set the rect of stack kRotate to item 1 of tArea + 400, item 2 of tArea + 300, item 1 of tArea + 700, item 2 of tArea + 400
+   set the defaultStack to kRotate
+   create image "Wide"
+   set the rect of image "Wide" to "10,10,50,30"
+   put the long id of image "Wide" into tPicture
+   repeat 40 * 20 times
+      put numToByte(255) & numToByte(200) & numToByte(80) & numToByte(20) after tPixels
+   end repeat
+   set the imageData of tPicture to tPixels
+   unlock messages
+   go stack kRotate
+   tourWait 300
+   choose pointer tool
+   put empty into sRotateSeen
+   repeat for each item tButton in "OK,Cancel"
+      select tPicture
+      set the defaultStack to "revMenubar"
+      send "tourRotateAnswer" && quote & tButton & quote to me in 700 milliseconds
+      revIDEActionRotateImageBy
+      put the width of tPicture & "," & the height of tPicture into sRotateSeen[tButton]["picture"]
+      tourRecord "INFO rotate-by" && tButton & ": the dialog at" && sRotateSeen[tButton]["rect"] & \
+            ", with its frame" && sRotateSeen[tButton]["frame"] & ", screen" && tArea & \
+            "; the picture is" && sRotateSeen[tButton]["picture"] && "after it"
+   end repeat
+   lock messages
+   delete stack kRotate
+   unlock messages
+   choose tTool
+   if there is a stack tDefault then set the defaultStack to tDefault
+
+   if sRotateSeen["error"] is not empty then throw sRotateSeen["error"]
+   if sRotateSeen["OK"]["mode"] is not 5 then
+      put "the dialog was not open as one (mode" && sRotateSeen["OK"]["mode"] & ")" & return after tFails
+   end if
+   -- (its frame, title bar and all; without a window manager, as on Linux
+   -- in CI, the frame is the card alone)
+   if item 2 of sRotateSeen["OK"]["frame"] < item 2 of tArea then
+      put "the dialog's title bar is above the screen (" & sRotateSeen["OK"]["frame"] & ")" & return after tFails
+   end if
+   if sRotateSeen["OK"]["picture"] is not "20,40" then
+      put "OK did not turn the picture (" & sRotateSeen["OK"]["picture"] & ")" & return after tFails
+   end if
+   if sRotateSeen["Cancel"]["picture"] is not sRotateSeen["OK"]["picture"] then
+      put "Cancel turned the picture (" & sRotateSeen["Cancel"]["picture"] & ")" & return after tFails
+   end if
+   if tFails is not empty then throw "failed:" && tourJoin(line 1 to -1 of tFails)
+end tour_rotate_by
+
+-- Looks at the dialog and clicks its button pButton; for OK 90 degrees are
+-- typed first and its picture is taken
+on tourRotateAnswer pButton
+   local tCard, tError
+   try
+      put the long id of card 1 of stack "revRotate" into tCard
+      put the mode of stack "revRotate" into sRotateSeen[pButton]["mode"]
+      put the rect of stack "revRotate" into sRotateSeen[pButton]["rect"]
+      put the effective rect of stack "revRotate" into sRotateSeen[pButton]["frame"]
+      if pButton is "OK" then
+         put 90 into field "Rotate" of tCard
+         tourShotRect sRotateSeen[pButton]["frame"], "26b-rotate-by"
+      end if
+      send "mouseUp" to button pButton of tCard
+   catch tError
+      put tourJoin(tError) into sRotateSeen["error"]
+      close stack "revRotate"
+   end try
+end tourRotateAnswer
+
 -- The icon chooser of the inspector's icon properties, which opens it as
 -- a sheet; here a palette, so that the tour need not wait on it. The
 -- words of its Image library menu stand out from the menu: OpenXTalk Lite
@@ -14321,6 +14863,22 @@ command tourMoveMouse pLoc
       if it is not empty then tourRecord "INFO osascript" && tourJoin(it)
    end if
 end tourMoveMouse
+
+-- Escape on the system's keyboard, for a menu that is open now (Linux and
+-- Windows). On Windows it comes a second or more later: PowerShell is
+-- launched, not waited for, as SendWait returns only once the engine has
+-- had the key
+command tourPressEscape
+   local tScript
+   if the platform is "Win32" then
+      put "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('{ESC}')" into tScript
+      put base64Encode(textEncode(tScript, "UTF-16LE")) into tScript
+      replace return with empty in tScript
+      launch "powershell -NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand" && tScript
+   else
+      get shell("xdotool key Escape")
+   end if
+end tourPressEscape
 
 command tourWait pMilliseconds
    wait pMilliseconds milliseconds with messages

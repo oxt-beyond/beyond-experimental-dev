@@ -1077,6 +1077,11 @@ command seColorizationLoadScheme pScheme, @pPreferencesArray
             put specialFolderPath("Home") & slash & ".runrev/xtalk/Preferences" into sFilePath
             create folder sFilePath
          end if
+         -- OXT-Beyond: make every folder that is missing. "create folder" makes
+         -- only the last one of a path, so on Windows and macOS there was no
+         -- place for the file, and nothing in it was kept, unless there was an
+         -- "xtalk" folder (OpenXTalk Lite's) already.
+         revEnsurePath sFilePath
          -- read the file
          local myTmpVar
          local myTmpData

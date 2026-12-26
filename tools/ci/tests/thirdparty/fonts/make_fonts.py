@@ -213,15 +213,16 @@ CFF_ROS, CFF_CID_COUNT, CFF_FDARRAY, CFF_FDSELECT = b'\x0c\x1e', b'\x0c\x22', b'
 
 
 def cff(cid=False, charstrings=None, subrs=None, global_subrs=(), names=(b'OxtTiny',), top_entries=b'',
-        private_entries=b'', without=(), fdselect=None, fontdicts=2):
+        private_entries=b'', fontdict_entries=b'', without=(), fdselect=None, fontdicts=2):
     """The CFF data of the font: a bare CFF font, or an OpenType font's
     table (opentype). cid: "CID-keyed", with two font dictionaries (or
     fontdicts of them), every other glyph from the second. charstrings:
     {glyph name: charstring}, in place of the boxes of those glyphs;
     subrs, global_subrs: the subroutines' charstrings; names: the font's
-    names; top_entries, private_entries: more of those dictionaries;
-    without: operators that the top dictionary is to lack; fdselect: that
-    table's bytes. The rest is as it should be, damaged or not."""
+    names; top_entries, private_entries, fontdict_entries: more of those
+    dictionaries; without: operators that the top dictionary is to lack;
+    fdselect: that table's bytes. The rest is as it should be, damaged or
+    not."""
     STANDARD_STRINGS = {'space': 1, 'one': 18, 'A': 34, 'B': 35, 'C': 36, 'a': 66, 'b': 67}
     subrs = [b'\x0b'] if subrs is None else subrs
     glyphs = cff_index([(charstrings or {}).get(name) or type2_charstring(advance, box)
@@ -236,7 +237,7 @@ def cff(cid=False, charstrings=None, subrs=None, global_subrs=(), names=(b'OxtTi
     privates = [private + cff_index(subrs)] * (fontdicts if cid else 1)
 
     def fontdict_index(at):
-        return cff_index([cff_entry(CFF_PRIVATE, len(private), at + sum(len(p) for p in privates[:number]))
+        return cff_index([fontdict_entries + cff_entry(CFF_PRIVATE, len(private), at + sum(len(p) for p in privates[:number]))
                           for number in range(len(privates))])
 
     # (the places are not known until the dictionary's length is)
