@@ -217,6 +217,53 @@ on TestBug16584
 	__testBug16584 false, "뤻뤼뤼뤾룜"	
 end TestBug16584
 
+-- With the caseSensitive, a "*" never found an accented letter after it, nor
+-- another character that is not an ASCII one, LiveCode 9.6.3 the same
+on TestFilterWildcardAccentedLetter
+	local tCase, tLetter, tCapital, tLines, tHow
+	put numToCodepoint(0xE9) into tLetter
+	put numToCodepoint(0xC9) into tCapital
+	put "caf" & tLetter & return & "cafe" & return & tLetter & "t" & tLetter & return & "x" into tLines
+	repeat for each item tHow in "native,with a special character,that had one"
+		repeat for each item tCase in "true,false"
+			set the caseSensitive to tCase
+			
+			TestAssertIs "in the middle" && tCase && tHow, _Filtered(tLines, "*" & tLetter & "*", tHow, tCase), "caf" & tLetter & return & tLetter & "t" & tLetter
+			TestAssertIs "at the end" && tCase && tHow, _Filtered(tLines, "*" & tLetter, tHow, tCase), "caf" & tLetter & return & tLetter & "t" & tLetter
+			TestAssertIs "at the start" && tCase && tHow, _Filtered(tLines, tLetter & "*", tHow, tCase), tLetter & "t" & tLetter
+			TestAssertIs "after other characters" && tCase && tHow, _Filtered(tLines, "c*" & tLetter, tHow, tCase), "caf" & tLetter
+			if tCase then
+				TestAssertIs "not the capital" && tHow, _Filtered(tLines, "*" & tCapital & "*", tHow, tCase), empty
+			else
+				TestAssertIs "the capital too" && tHow, _Filtered(tLines, "*" & tCapital & "*", tHow, tCase), "caf" & tLetter & return & tLetter & "t" & tLetter
+			end if
+			
+			TestAssertIs "without" && tCase && tHow, _Filtered(tLines, "*" & tLetter & "*", tHow, tCase, true), "cafe" & return & "x"
+		end repeat
+	end repeat
+end TestFilterWildcardAccentedLetter
+
+private function _Filtered pLines, pPattern, pHow, pCase, pWithout
+	set the caseSensitive to pCase
+	if pHow is not "native" then
+		put return & numToCodepoint(0x3C0) after pLines
+	end if
+	if pHow is "that had one" then
+		delete the last char of pLines
+		delete the last char of pLines
+	end if
+	if pWithout is true then
+		filter lines of pLines without pPattern
+	else
+		filter lines of pLines with pPattern
+	end if
+	-- (the line with the special character itself)
+	if the last line of pLines is numToCodepoint(0x3C0) then
+		put line 1 to -2 of pLines into pLines
+	end if
+	return pLines
+end _Filtered
+
 on TestBug15443
 	local tTest
 	put "NÖJE" into tTest

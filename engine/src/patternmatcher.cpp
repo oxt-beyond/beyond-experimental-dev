@@ -155,6 +155,9 @@ bool MCRegexMatcher::match(MCExecContext& ctxt, MCNameRef p_key, bool p_match_ke
 
 MCWildcardMatcher::MCWildcardMatcher(MCStringRef p_pattern, MCStringRef p_string, MCStringOptions p_options) : MCPatternMatcher(p_pattern, p_string, p_options)
 {
+    // OXT-Beyond: the function for native strings minds the case of what is in
+    // brackets also when the caseSensitive is false, and the other one doesn't.
+    // So how the strings are held decides that, and it stays so.
     m_native = (MCStringIsNative(p_pattern) && MCStringIsNative(p_string));
 }
 
@@ -176,7 +179,10 @@ bool MCWildcardMatcher::compile(MCStringRef& r_error)
 #define OPEN_BRACKET '['
 #define CLOSE_BRACKET ']'
 
-static bool MCStringsWildcardMatchNative(const char *s, uindex_t s_length, const char *p, uindex_t p_length, bool casesensitive)
+// OXT-Beyond: the characters are unsigned ones. A "*" looked for the next
+// character of the pattern in signed ones, and so never found an accented letter
+// (or any other from 128 on) with the caseSensitive, where a char is signed.
+static bool MCStringsWildcardMatchNative(const char_t *s, uindex_t s_length, const char_t *p, uindex_t p_length, bool casesensitive)
 {
     uindex_t s_index = 0;
     uindex_t p_index = 0;
@@ -294,8 +300,8 @@ bool MCWildcardMatcher::match(MCExecContext& ctxt, MCRange p_source_range)
 {
     if (m_native)
     {
-        const char *t_source = (const char *)MCStringGetNativeCharPtr(m_string_source);
-        const char *t_pattern = (const char *)MCStringGetNativeCharPtr(m_pattern);
+        const char_t *t_source = MCStringGetNativeCharPtr(m_string_source);
+        const char_t *t_pattern = MCStringGetNativeCharPtr(m_pattern);
         
         // AL-2014-05-23: [[ Bug 12489 ]] Pass through case sensitivity properly
         if (t_source != nil && t_pattern != nil)

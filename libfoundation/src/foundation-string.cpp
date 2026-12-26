@@ -6137,7 +6137,15 @@ bool MCStringWildcardMatch(MCStringRef source, MCRange source_range, MCStringRef
 	__MCAssertIsString(source);
 	__MCAssertIsString(pattern);
 
-    bool source_native = MCStringIsNative(source);
+    if (__MCStringIsIndirect(source))
+        source = source -> string;
+    
+    if (__MCStringIsIndirect(pattern))
+        pattern = pattern -> string;
+    
+    __MCStringClampRange(source, source_range);
+    
+    bool source_native = __MCStringIsNative(source);
     
     const void *source_chars;
     if (source_native)
@@ -6145,7 +6153,7 @@ bool MCStringWildcardMatch(MCStringRef source, MCRange source_range, MCStringRef
     else
         source_chars = source -> chars + source_range . offset;
 
-    return MCUnicodeWildcardMatch(source_chars, source_range . length, source_native, pattern -> chars, pattern -> char_count, MCStringIsNative(pattern), (MCUnicodeCompareOption)p_options);
+    return MCUnicodeWildcardMatch(source_chars, source_range . length, source_native, pattern -> chars, pattern -> char_count, __MCStringIsNative(pattern), (MCUnicodeCompareOption)p_options);
 
 }
 
