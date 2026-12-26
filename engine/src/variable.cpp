@@ -1909,28 +1909,28 @@ bool MCDeferredVariable::compute(void)
 
 void MCDeferredVarref::eval_ctxt(MCExecContext &ctxt, MCExecValue &r_value)
 {
-    bool t_error;
-    if (ref -> isdeferred())
-        t_error = static_cast<MCDeferredVariable *>(ref) -> compute() != ES_NORMAL;
-    else
-        t_error = false;
-
-    if (!t_error)
-        MCVarref::eval_ctxt(ctxt, r_value);
-    else
+    if (ref -> isdeferred() && !static_cast<MCDeferredVariable *>(ref) -> compute())
+    {
         ctxt . Throw();
+        return;
+    }
+
+    MCVarref::eval_ctxt(ctxt, r_value);
 }
 
 bool MCDeferredVarref::evalcontainer(MCExecContext &ctxt, MCContainer& r_container)
 {
-    bool t_error = false;
-    if (ref -> isdeferred())
-        t_error = static_cast<MCDeferredVariable *>(ref) -> compute() != ES_NORMAL;
+    // OXT-Beyond: a variable that cannot be computed (a web form that breaks
+    //   off before its end) is an error here too. This said that all was well,
+    //   and the engine crashed where a script wrote into $_POST before it had
+    //   read it.
+    if (ref -> isdeferred() && !static_cast<MCDeferredVariable *>(ref) -> compute())
+    {
+        ctxt . LegacyThrow(EE_CHUNK_CANTGETDEST);
+        return false;
+    }
 
-    if (!t_error)
-        t_error = MCVarref::evalcontainer(ctxt, r_container);
-
-    return t_error;
+    return MCVarref::evalcontainer(ctxt, r_container);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

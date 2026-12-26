@@ -61,7 +61,9 @@ the engine on its first line ("#!") is also run as a program of its own,
 as fcgiwrap and Apache's ExecCGI do. On the command line it checks the
 version, the $# and $0... variables, errors on standard error and quit's
 exit status, and that a script run by the engine's old name answers as by
-its new one.
+its new one. And a form of which the web server hands on only the first
+bytes gives the page an error that it can catch, whatever it does with
+$_POST first.
 
 The results these pin are the engine's as it was when the checks were
 written, which is LiveCode Community's: a change that alters one is a
@@ -1287,6 +1289,41 @@ def run_body_in_pieces(engine, www, results):
                 'exit %s, %s, stderr %r' % (p.returncode, r.describe(), err[:200]))
 
 
+# What a page does with $_POST before anything else, and how that is said
+BROKEN_OFF_USES = (('reads', 'get $_POST["a"]'), ('puts something into', 'put "x" into $_POST["a"]'),
+                   ('replaces', 'put "x" into $_POST'), ('adds to', 'add 1 to $_POST["a"]'),
+                   ('deletes a part of', 'delete $_POST["a"]'), ('splits', 'split $_POST["a"] by ","'))
+BROKEN_OFF_PAGE = ('<?lc\nlocal tError\ntry\n  %s\ncatch tError\nend try\n'
+                   'put "error=" & (tError is not empty) & ";" & return\n'
+                   'put "again=" & $_POST["a"] & ";" & return\n?>')
+
+
+def run_broken_off_form(engine, www, results):
+    """A form that ends before its CONTENT_LENGTH says, as when an upload
+    breaks off. $_POST cannot be made then: a page that reads it gets an
+    error, once, and finds it empty after that. But where a page wrote
+    into it before it had read it, the engine crashed, up to 0.2.10.
+    LiveCode Community's source has the same lines."""
+    where = 'cgi form that breaks off'
+    page = os.path.join(www, 'brokenoff.lc')
+    for says, statement in BROKEN_OFF_USES:
+        with open(page, 'w', newline='\n') as f:
+            f.write(BROKEN_OFF_PAGE % statement)
+        env = base_env()
+        env.update({'GATEWAY_INTERFACE': 'CGI/1.1', 'SERVER_PROTOCOL': 'HTTP/1.1', 'REQUEST_METHOD': 'POST',
+                    'CONTENT_TYPE': 'application/x-www-form-urlencoded', 'CONTENT_LENGTH': '500',
+                    'SCRIPT_NAME': '/brokenoff.lc', 'PATH_TRANSLATED': page, 'SCRIPT_FILENAME': page,
+                    'DOCUMENT_ROOT': www, 'REMOTE_ADDR': '127.0.0.1'})
+        try:
+            r = run_cgi([engine], env, b'a=1&b=', www)
+        except (OSError, subprocess.SubprocessError) as e:
+            results.add(where, 'a page that %s $_POST' % says, False, repr(e))
+            continue
+        results.add(where, 'a page that %s $_POST gets an error, and goes on' % says,
+                    r.returncode == 0 and r.field('error') == 'true' and r.field('again') == '',
+                    'exit %s, %s, stderr %r' % (r.returncode, r.describe(), r.stderr[:200]))
+
+
 # A command whose background children end while it is still writing, so
 # SIGCHLD comes in the middle of shell()'s wait for more output.
 SHELL_COMMAND = ('for i in 1 2 3 4 5; do (sleep 0.0$i; exit 0) & done; '
@@ -1493,6 +1530,7 @@ def main(argv=None):
             run_env_bytes(engine, www, results)
         run_no_document_root(engine, www, results, p.family == 'windows')
         run_body_in_pieces(engine, www, results)
+        run_broken_off_form(engine, www, results)
         if args.memcheck != 'no':
             valgrind = shutil.which('valgrind') if p.family == 'linux' else None
             if valgrind:
