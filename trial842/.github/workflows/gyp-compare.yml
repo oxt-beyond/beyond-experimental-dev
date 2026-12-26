@@ -1,0 +1,162 @@
+# Copyright (C) 2026 OXT-Beyond contributors.
+#
+# This file is part of OXT-Beyond.
+#
+# OXT-Beyond is free software; you can redistribute it and/or modify it under
+# the terms of the GNU General Public License v3 as published by the Free
+# Software Foundation.
+#
+# OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT ANY
+# WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+# FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more
+# details.
+#
+# You should have received a copy of the GNU General Public License
+# along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
+
+# What a change to gyp itself (gyp/, config.py) does to the projects every
+# build compiles from. gyp writes the makefiles of the Linux, Android and
+# web builds, the Xcode projects of the Mac build and the Visual Studio
+# projects of the Windows build; its generators are plain Python, so all
+# twelve platforms' projects are written here, on one Linux machine
+# (tools/ci/gyp_compare.py):
+#
+#   old   the pull request's tree with the base branch's gyp/ and
+#         config.py, on the Python that one runs on (Python 2.7 while
+#         main's gyp was Python 2's)
+#   new   the pull request's tree as it is, on Python 3, twice, with
+#         different hash seeds
+#
+# and the job fails when the two new runs differ at all (the projects
+# would be rewritten, and the build redone, by every run of config.py),
+# or when old and new differ in more than the order of lines or of the
+# words on a line. Only gyp/ and config.py are swapped, so a change to a
+# .gyp file is the same on both sides and is not what this measures.
+#
+# It ran first for the move of gyp to Python 3, which the pull request
+# that made it proved with it. It runs nothing of the pull request but
+# config.py and gyp, which every build runs too, and needs no secret.
+name: gyp output compare
+
+on:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'gyp/**'
+      - 'config.py'
+      - 'config.sh'
+      - 'tools/ci/gyp_compare.py'
+      - '.github/workflows/gyp-compare.yml'
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 'The commit whose gyp/ and config.py are the "old" side (default: main)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gyp-compare-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: Generated projects, old gyp and new
+    runs-on: ubuntu-24.04
+    # Ubuntu 22.04 through Google's mirror of Docker Hub, as web.yml takes
+    # its image: the newest Ubuntu with both a Python 2.7 and a Python 3
+    container:
+      image: mirror.gcr.io/library/ubuntu:22.04
+    timeout-minutes: 30
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install Python 2.7, Python 3 and a JDK
+        run: |
+          # config.py looks for javac (the Java home it gives gyp), so the
+          # same JDK is there for both sides
+          for pass in 1 2 3; do
+            apt-get update -q &&
+              apt-get install -y -q --no-install-recommends \
+                python2 python3 git ca-certificates openjdk-11-jdk-headless && break
+            [ "$pass" = 3 ] && { echo "::error::apt-get install failed on three passes"; exit 1; }
+            sleep $((pass * 30))
+          done
+          python2 --version
+          python3 --version
+
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Choose the old side
+        id: base
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          INPUT_BASE: ${{ inputs.base }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          base=${PR_BASE:-${INPUT_BASE:-origin/main}}
+          base=$(git rev-parse --verify "$base^{commit}")
+          # Python 2's gyp does not parse under Python 3: run it on Python 2
+          if git show "$base:gyp/pylib/gyp/input.py" | python3 -c 'import ast, sys; ast.parse(sys.stdin.read())' 2>/dev/null; then
+            python=python3
+          else
+            python=python2
+          fi
+          echo "Old side: gyp/ and config.py of $base, on $python"
+          echo "commit=$base" >> "$GITHUB_OUTPUT"
+          echo "python=$python" >> "$GITHUB_OUTPUT"
+
+      - name: Generate with the old gyp
+        env:
+          BASE: ${{ steps.base.outputs.commit }}
+          OLD_PYTHON: ${{ steps.base.outputs.python }}
+        run: |
+          rm -rf gyp
+          git checkout "$BASE" -- gyp config.py
+          python3 tools/ci/gyp_compare.py generate --python "$OLD_PYTHON" --out "$RUNNER_TEMP/gyp-old"
+          # Back to the pull request's own
+          rm -rf gyp
+          git checkout HEAD -- gyp config.py
+          git status --short
+
+      - name: Generate with the new gyp, twice
+        run: |
+          python3 tools/ci/gyp_compare.py generate --python python3 --out "$RUNNER_TEMP/gyp-new" --hash-seed 1
+          python3 tools/ci/gyp_compare.py generate --python python3 --out "$RUNNER_TEMP/gyp-new-2" --hash-seed 2
+
+      - name: The new gyp writes the same projects every time
+        run: |
+          python3 tools/ci/gyp_compare.py diff "$RUNNER_TEMP/gyp-new" "$RUNNER_TEMP/gyp-new-2" --exact \
+            --report "$RUNNER_TEMP/gyp-new-vs-new.txt"
+
+      - name: The old and new gyp write the same projects
+        if: ${{ !cancelled() }}
+        run: |
+          set +e
+          python3 tools/ci/gyp_compare.py diff "$RUNNER_TEMP/gyp-old" "$RUNNER_TEMP/gyp-new" \
+            --report "$RUNNER_TEMP/gyp-old-vs-new.txt"
+          code=$?
+          {
+            echo '### gyp output, old against new'
+            echo
+            echo '```'
+            grep -v '^ORDER ONLY' "$RUNNER_TEMP/gyp-old-vs-new.txt" | head -200
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $code
+
+      - name: Upload the projects and the reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: gyp-compare
+          path: |
+            ${{ runner.temp }}/gyp-old
+            ${{ runner.temp }}/gyp-new
+            ${{ runner.temp }}/gyp-*.txt
+          retention-days: 14

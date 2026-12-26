@@ -1,0 +1,278 @@
+# Copyright (C) 2026 OXT-Beyond contributors.
+#
+# This file is part of OXT-Beyond.
+#
+# OXT-Beyond is free software; you can redistribute it and/or modify it under
+# the terms of the GNU General Public License v3 as published by the Free
+# Software Foundation.
+#
+# OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT ANY
+# WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+# FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more
+# details.
+#
+# You should have received a copy of the GNU General Public License
+# along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
+
+
+# The LiveCode Script and extension tests on an engine built with
+# AddressSanitizer. A use of freed memory, or a read or write past a
+# buffer, need not crash, so the test that reaches it can pass on a release
+# engine; under ASan it ends the engine with a report, and the test fails.
+# In December 2026 such a run found replacing text in a field reading the
+# blocks the replacement had freed, and the Linux engine looking characters
+# up past the end of its 256-character table (a URL starting with an
+# accented letter ended the engine there), both in #699. valgrind's memcheck
+# step in Build (Linux) checks a list of tests; this checks them all.
+#
+# It builds the standalone engine (with the prebuilt libraries built here,
+# not the Linux builds', which are built in Ubuntu 20.04) and the externals
+# whose tests free what the engine or libexternal made, or the other way
+# round (revdb, dbsqlite, revxml and revzip), and takes the other externals
+# and the extensions beside them from the newest Build (Linux) run on main,
+# as the fuzzing does (fuzz.yml), and the browser's (CEF) files its build
+# links against and copies from that run too. ASan checks that memory is
+# freed with the function that made it, and main's externals would not have
+# a pull request's fixes. The engine and the externals are copied into that
+# bin folder, not linked: the engine looks for its extensions beside its
+# own file.
+#
+#   - every night, and by hand (Run workflow);
+#   - on a pull request that changes this file or tools/ci/asan_reports.py,
+#     to show that it still builds and runs.
+#
+# The build and the run need these, each for a reason the engine gives:
+#
+#   --param asan-instrument-allocas=0 (a GCC flag): libffi calls a foreign
+#     handler on a stack it takes with alloca, so a checked alloca puts
+#     the handler's locals in its red zone, and ASan reports every write to
+#     them (the background jobs library's handlers: 58 reports, none an
+#     error);
+#   detect_stack_use_after_return=0: the engine measures how deep it has
+#     recursed by the addresses of its locals, which this option moves off
+#     the stack (every handler then ends with a recursion error);
+#   allocator_may_return_null=1: a HyperCard import test gives an engine
+#     less memory than a picture needs, and the engine must see the
+#     allocation fail rather than ASan end it;
+#   verify_asan_link_order=0: the crash-exit tests preload a library into
+#     the engines they start;
+#   detect_leaks=0: the engine does not free everything when it quits.
+#
+# A test that fails and is not in the baseline fails the run, as in Build
+# (Linux); tools/ci/asan_reports.py then lists the reports by kind, in the
+# job's summary, and the asan-reports artifact keeps them.
+#
+# Permissions: actions: read for the build of another run.
+
+name: ASan engine tests
+
+on:
+  schedule:
+    - cron: '41 2 * * *'
+  workflow_dispatch:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - .github/workflows/asan.yml
+      - tools/ci/asan_reports.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: asan-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  asan:
+    name: Engine tests under ASan (linux-x86_64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    permissions:
+      actions: read
+    env:
+      ARCH: x86_64
+      MODE: release
+      BUILDTYPE: Release
+      # Every library the standalone engine links but the browser's (CEF)
+      PREBUILT_LINUX_LIBS: Thirdparty OpenSSL Curl ICU
+      SANITIZE: -fsanitize=address -fno-omit-frame-pointer --param asan-instrument-allocas=0
+      # The externals built with ASan, each <target>.so but for "external-"
+      ASAN_EXTERNALS: external-revdb dbsqlite external-revxml external-revzip
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install build tools and headers
+        run: |
+          bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" \
+            bison flex gawk pkg-config \
+            libx11-dev libxext-dev libxrender-dev libxft-dev libxinerama-dev \
+            libxv-dev libxcursor-dev libfreetype6-dev libfontconfig1-dev \
+            libexpat1-dev libgtk2.0-dev libpopt-dev liblcms2-dev
+          gcc --version | sed -n 1p
+
+      # The lane's own key: these libraries are built on Ubuntu 24.04, and
+      # Build (Linux)'s cache (prebuilt-linux-*-focal-*) must keep only the
+      # ones built in its 20.04 container
+      - name: Compute the prebuilt libraries cache key
+        id: prebuilt-key
+        run: |
+          scripts=$(cat prebuilt/versions/* prebuilt/scripts/*.sh prebuilt/scripts/*.inc \
+                        prebuilt/build-libraries.sh prebuilt/package-libs.sh \
+                        prebuilt/thirdparty.gyp config/*.gypi | sha256sum | cut -c1-16)
+          thirdparty=$(git rev-parse HEAD:thirdparty | cut -c1-12)
+          gyp=$(git rev-parse HEAD:gyp | cut -c1-8)
+          echo "key=prebuilt-asan-linux-${ARCH}-noble-${scripts}-${thirdparty}-gyp${gyp}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore prebuilt libraries
+        id: prebuilt-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: prebuilt/packaged
+          key: ${{ steps.prebuilt-key.outputs.key }}
+
+      - name: Build OpenSSL, Curl, ICU and the Thirdparty libraries
+        if: steps.prebuilt-cache.outputs.cache-hit != 'true'
+        working-directory: prebuilt
+        run: |
+          export PREBUILT_MAKE_JOBS="$(nproc)"
+          PREBUILT_BUILD_LIBS="openssl curl icu" ./build-libraries.sh linux "$ARCH"
+          ./package-libs.sh linux "$ARCH"
+          PREBUILT_LOCAL_DIR="$PWD/packaged" PREBUILT_SKIP_VERIFY=1 PREBUILT_LINUX_LIBS="OpenSSL Curl ICU" \
+            PREBUILT_BUILD_LIBS=thirdparty ./build-libraries.sh linux "$ARCH"
+          ./package-libs.sh linux "$ARCH"
+          ls -la packaged
+
+      - name: Save prebuilt libraries to the cache
+        if: steps.prebuilt-cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: prebuilt/packaged
+          key: ${{ steps.prebuilt-key.outputs.key }}
+
+      - name: Fetch prebuilt libraries
+        run: |
+          echo "PREBUILT_LOCAL_DIR=$PWD/prebuilt/packaged" >> "$GITHUB_ENV"
+          echo "PREBUILT_SKIP_VERIFY=1" >> "$GITHUB_ENV"
+          cd prebuilt
+          PREBUILT_LOCAL_DIR="$PWD/packaged" PREBUILT_SKIP_VERIFY=1 ./fetch-libraries.sh linux "$ARCH"
+
+      - name: Find the build
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          RUN_ID=$(gh api "repos/$GH_REPO/actions/artifacts?name=OXT-Beyond-linux-x86_64-bin&per_page=100" \
+            --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main"
+                    and .workflow_run.head_repository_id == .workflow_run.repository_id)]
+                  | sort_by(.created_at) | last | .workflow_run.id // empty')
+          if [ -z "$RUN_ID" ]; then
+            echo "::error::there is no OXT-Beyond-linux-x86_64-bin of main that has not expired"
+            exit 1
+          fi
+          url="$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$RUN_ID"
+          echo "Externals and extensions from the Linux x86_64 build of [run $RUN_ID]($url)." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Download the build
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-linux-x86_64-bin
+          run-id: ${{ steps.find.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/build
+
+      - name: Unpack the build
+        run: tar -xJf "$RUNNER_TEMP/build/OXT-Beyond-linux-x86_64-bin.tar.xz"
+
+      # The standalone engine's build links the browser's helper process
+      # (libbrowser-cefprocess) against CEF and copies CEF's files beside the
+      # engine (prebuilt/libcef.gyp), and stops on the first one missing.
+      # This lane builds and fetches no CEF: it takes the files from the
+      # build it runs the tests in, linked, not copied (CEF is most of a
+      # gigabyte). Every file the gyp names must be there.
+      - name: Put the build's browser files where the build looks for them
+        run: |
+          cef=prebuilt/lib/linux/"$ARCH"/CEF
+          mkdir -p "$cef"
+          cp -al linux-"$ARCH"-bin/Externals/CEF/. "$cef"/
+          missing=0
+          for file in $(grep -o "'lib/linux/<(target_arch)/CEF/[^']*'" prebuilt/libcef.gyp | tr -d "'" |
+                          sed "s|<(target_arch)|$ARCH|"); do
+            if [ ! -e "prebuilt/$file" ]; then
+              echo "::error::the build has no Externals/CEF/${file#lib/linux/$ARCH/CEF/}"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Configure
+        run: make config-linux-"$ARCH"
+
+      # The build runs tools it has just built with ASan (lc-compile among
+      # them), hence ASAN_OPTIONS here too
+      - name: Build the standalone engine with ASan
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+        run: |
+          make -C build-linux-"$ARCH"/livecode standalone $ASAN_EXTERNALS BUILDTYPE=Release -j"$(nproc)" \
+            CFLAGS="$SANITIZE" CXXFLAGS="$SANITIZE" \
+            LDFLAGS=-fsanitize=address LDFLAGS.host=-fsanitize=address
+          # (grep -c, which reads all of nm's output: grep -q would close the
+          # pipe early, and pipefail would fail the step on nm's SIGPIPE)
+          engine=build-linux-"$ARCH"/livecode/out/Release/standalone-community
+          if [ "$(nm "$engine" | grep -c __asan_init)" = 0 ]; then
+            echo "::error::$engine has no AddressSanitizer in it"
+            exit 1
+          fi
+
+      - name: Put the ASan engine in the build's bin folder
+        run: |
+          out=build-linux-"$ARCH"/livecode/out/Release
+          cp "$out"/standalone-community linux-"$ARCH"-bin/standalone-community
+          for external in $ASAN_EXTERNALS; do
+            file="${external#external-}.so"
+            if [ ! -f "$out/$file" ]; then
+              echo "::error::the build made no $file for $external"
+              exit 1
+            fi
+            if [ "$(nm -D "$out/$file" | grep -c __asan_init)" = 0 ]; then
+              echo "::error::$file has no AddressSanitizer in it"
+              exit 1
+            fi
+            cp "$out/$file" linux-"$ARCH"-bin/"$file"
+          done
+          mkdir -p "$RUNNER_TEMP/asan"
+
+      # --timeout 900: an ASan engine is two or three times slower
+      - name: Engine tests under ASan
+        timeout-minutes: 90
+        env:
+          ASAN_OPTIONS: detect_leaks=0:detect_stack_use_after_return=0:allocator_may_return_null=1:verify_asan_link_order=0:exitcode=86:log_path=${{ runner.temp }}/asan/asan
+        run: |
+          python3 tools/ci/run_engine_tests.py --bin linux-"$ARCH"-bin --suite lcs --suite ext \
+            --jobs 4 --timeout 900 --log asan-engine-tests.log
+
+      - name: Sum up the ASan reports
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/asan_reports.py "$RUNNER_TEMP/asan"
+
+      - name: Upload the reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: asan-reports
+          path: |
+            ${{ runner.temp }}/asan
+            asan-engine-tests.log
+          if-no-files-found: ignore
+          retention-days: 30

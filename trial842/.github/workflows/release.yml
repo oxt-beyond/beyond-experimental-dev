@@ -1,0 +1,727 @@
+# Publishes one GitHub Release of OXT-Beyond, for Windows, macOS and Linux,
+# from one tag "v<version>" (for example v0.1.0 or v0.1.0-beta.1):
+#
+#   prepare   reads ide/.version, checks the tag against it as the build
+#             workflows do (the tag must be "v" followed by it exactly),
+#             stops early when a release of the tag is published already,
+#             chooses one build number (OXT_BUILD_NUMBER, the UTC time of
+#             the commit as YYYYMMDDHHMM, which main's builds of the commit
+#             use too) for every platform, and looks for main's builds of
+#             the commit (see "Builds of main" below);
+#   windows,  build-windows.yml, build-linux.yml and build-macos.yml, called
+#   linux,    as reusable workflows with that build number and the input
+#   macos     release (build as for a release), for each platform that has
+#             no build of main to take; each builds, packages and
+#             tests its platform exactly as on a push to main, and uploads
+#             its packages as an artifact of this run:
+#               OXT-Beyond-win-x86_64     installer, portable, binaries and
+#                                         symbols zips, xTalk sources zip
+#               OXT-Beyond-mac-universal  disk image, app zip, binaries
+#                                         tar.xz, symbols zip
+#               OXT-Beyond-linux-x86_64   program tar.xz, binaries and
+#                                         symbols tar.xz
+#               OXT-Beyond-linux-arm64    the same, for 64-bit ARM Linux
+#             each with its own SHA256SUMS;
+#   web-ide   web-ide.yml, called as a reusable workflow with the input
+#             release once the Linux x86_64 package is there (built here or
+#             main's build of the commit): it builds the web IDE's engine
+#             from this commit and zips it with that package's IDE as the
+#             web IDE to download and run, uploaded as the artifact
+#               OXT-Beyond-web-ide        the web IDE zip
+#             with its own SHA256SUMS. It runs in every release: no build
+#             of main makes it (web-ide.yml's engine cache, keyed by the
+#             trees it is built from, usually spares the engine's build);
+#   publish   runs only when every job of the three builds and the web IDE
+#             has passed (or was not needed). It downloads those five
+#             artifacts, from this run or from main's build (not the logs
+#             or the per-architecture build outputs), builds the plugin packages
+#             for other xTalks' IDEs (tools/plugins) and the web bundle from
+#             the web IDE and Stack Player zips (tools/web-host), checks each against its
+#             SHA256SUMS and the release's file list, writes one combined
+#             SHA256SUMS (tools/ci/release_assets.py) and the release notes
+#             (tools/ci/release_notes.py), then creates the release as a
+#             draft, uploads every file, checks the uploaded files, and only
+#             then publishes it.
+#
+# The release is published only when every platform's files are in it. When
+# anything fails before that (a build, a check, an upload), no release is
+# published: what is left is at most a draft, which nobody but the
+# maintainers sees and the update check ignores, so the version is not
+# burned. Fix the cause and re-run the failed jobs of the same run; the
+# publish job then reuses the draft (its notes stay as they are, the files
+# are uploaded again). The notes of a reused draft must still name this
+# run's commit ("from commit <sha>"), so an edit of them must keep that
+# line; a draft made from another commit (by a run before the tag was
+# moved) is refused, not published. A tag whose release is published
+# already is never changed: prepare and publish both stop with an error.
+# Nor does publish release a tag that no longer points at the commit this
+# run built (a tag moved while the run built, or before a re-run of it).
+#
+# The release is named "OXT-Beyond <version>" and marked as a pre-release
+# when the version has a pre-release part (anything after a "-", such as
+# 0.1.0-beta.1), which is also how the IDE's update check orders versions
+# and decides whom to offer pre-releases.
+#
+# Builds of main: a push to main builds, packages and tests Windows and
+# Linux, and a run by hand on main macOS (since December 2026 every night,
+# mac-nightly.yml, and for the commit "Tag a release" tags), just as this
+# workflow would (the same workflows, the same build number,
+# every external asset and extension, and the Windows job writes the xTalk
+# sources zip there too), and "Tag a release" tags only a commit whose three
+# builds passed. So, for each platform, prepare looks for a run of its build
+# workflow on main for this very commit (a push, or a run by hand there)
+# that passed, left nothing out (no "left out" warning of the Package step)
+# and still has its packages (artifacts are kept for 30 days); while one is
+# still running it waits for it. That platform is then not built again: the
+# publish job downloads its packages from that run, and checks them as it
+# checks its own. A platform with no such run is built here. Start this
+# workflow by hand with "rebuild" ticked to build every platform anyway.
+#
+# Dry run: start this workflow by hand (Actions > Release > Run workflow) on
+# any branch or tag with "dry-run" ticked (the default). It builds, packages,
+# tests, assembles and checks everything as a release would, and uploads the
+# release files as the artifact "release-dry-run" (the notes are in the job
+# summary), but creates no release and no tag; only the calls to GitHub's
+# release API are left out. A run by hand without "dry-run" must be started
+# on the tag v<version>, and publishes like a push of that tag.
+#
+# Permissions: every job reads only (contents: read, and actions: read and
+# checks: read for main's builds and their packages), and called workflows
+# can only lower that; the publish job alone may write (contents: write),
+# for the release. It checks out the repository without keeping the token
+# (as every job does), and gives the token to the gh commands only.
+#
+# Reusable-workflow notes: inside a called workflow the github context is
+# this run's (github.ref is the tag, github.event_name "push" or
+# "workflow_dispatch"), which is what the build workflows' tag check needs;
+# its jobs show here as "<platform> / <job name>", while on pull requests
+# and pushes to main the build workflows run on their own with their usual
+# check names. Their concurrency groups are literal names with this run's
+# id, never github.workflow, which would be "Release" in all three.
+
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: >-
+          Dry run: build, package, test and check everything and upload the
+          release files as the artifact release-dry-run, but create no
+          release and no tag. Without it, run this on the tag v<version>.
+        type: boolean
+        default: true
+      rebuild:
+        description: >-
+          Build every platform again, even when main's builds of this
+          commit passed and could be published as they are
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One release run per tag (or per branch, for dry runs) at a time; a second
+# one waits instead of cancelling a release half made
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  prepare:
+    name: Prepare the release
+    runs-on: ubuntu-24.04
+    # (it may wait for main's builds of the commit)
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    outputs:
+      version: ${{ steps.product.outputs.version }}
+      tag: ${{ steps.product.outputs.tag }}
+      build-number: ${{ steps.product.outputs.build-number }}
+      prerelease: ${{ steps.product.outputs.prerelease }}
+      dry-run: ${{ steps.product.outputs.dry-run }}
+      windows-run: ${{ steps.main-builds.outputs.windows-run }}
+      linux-run: ${{ steps.main-builds.outputs.linux-run }}
+      macos-run: ${{ steps.main-builds.outputs.macos-run }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          # No step pushes or fetches, so the token need not stay in .git/config
+          persist-credentials: false
+
+      # The version rule and tag check of the build workflows (which check
+      # again, with the same github context), before hours of building. A
+      # release is made from the tag v<version> only; a dry run from any
+      # branch or tag (a v* tag must still match). DRY_RUN is false for a
+      # tag push, which has no inputs.
+      - name: Read the product version and check the tag
+        id: product
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(tr -d '\r' < ide/.version)
+          # Trim white space at both ends, like the Trim() of the Windows step
+          version="${version#"${version%%[![:space:]]*}"}"
+          version="${version%"${version##*[![:space:]]}"}"
+          re='^[0-9]+(\.[0-9]+){1,3}(-[0-9A-Za-z][0-9A-Za-z.-]*)?$'
+          if ! [[ $version =~ $re ]]; then
+            echo "::error::ide/.version contains '$version'; expected a version such as 0.0.1 or 0.1.0-beta.1"
+            exit 1
+          fi
+          tag="v$version"
+          # [vV]: the Windows step's -like 'v*' ignores case
+          if [ "$REF_TYPE" = tag ] && [[ $REF_NAME == [vV]* ]] && [ "$REF_NAME" != "$tag" ]; then
+            echo "::error::Tag $REF_NAME does not match ide/.version ($version); the tag for this version is $tag"
+            exit 1
+          fi
+          if [ "$DRY_RUN" != true ] && { [ "$REF_TYPE" != tag ] || [ "$REF_NAME" != "$tag" ]; }; then
+            echo "::error::A release is made from the tag $tag, not from the $REF_TYPE $REF_NAME: push the tag, or run this workflow on it; on a branch, run it as a dry run"
+            exit 1
+          fi
+          # A pre-release when the version has a pre-release part (the tag
+          # is "v" and the version, so it contains a "-" too)
+          case $version in
+            *-*) prerelease=true ;;
+            *) prerelease=false ;;
+          esac
+          # The commit's UTC time, as main's builds of the commit take it
+          ct=$(git log -1 --format=%ct HEAD)
+          build_number=$(date -u -d "@$ct" +%Y%m%d%H%M)
+
+          # A published release is final (BUILDING.md forbids moving tags).
+          # With this job's read-only token the API shows published releases
+          # only (drafts, which a failed run may leave, are the publish
+          # job's to reuse); 404 means there is none.
+          if out=$(gh api "repos/$GH_REPO/releases/tags/$tag" --jq .html_url 2>&1); then
+            if [ "$DRY_RUN" = true ]; then
+              echo "::notice::The release $tag is published already ($out); a dry run does not touch it"
+            else
+              echo "::error::The release $tag is published already ($out); it is never replaced. Tag a new version."
+              exit 1
+            fi
+          elif ! grep -q 'HTTP 404' <<< "$out"; then
+            echo "::error::Could not check for a published release $tag: $out"
+            exit 1
+          fi
+
+          echo "OXT-Beyond $version: tag $tag, build number $build_number, pre-release $prerelease, dry run ${DRY_RUN}"
+          {
+            echo "version=$version"
+            echo "tag=$tag"
+            echo "build-number=$build_number"
+            echo "prerelease=$prerelease"
+            echo "dry-run=$DRY_RUN"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### OXT-Beyond $version"
+            echo ""
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| Tag | \`$tag\`$([ "$REF_TYPE" = tag ] || echo " (not created: dry run on the $REF_TYPE \`$REF_NAME\`)") |"
+            echo "| Commit | \`$GITHUB_SHA\` |"
+            echo "| Build number | \`$build_number\` (every platform) |"
+            echo "| Pre-release | $prerelease |"
+            echo "| Dry run | ${DRY_RUN} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # See "Builds of main" in the header. Each output is the id of the
+      # run whose packages publish takes, or empty to build the platform.
+      - name: Find main's builds of this commit
+        id: main-builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REBUILD: ${{ github.event_name == 'workflow_dispatch' && inputs.rebuild }}
+        run: |
+          # <workflow file> <artifact>...: the id of a run to take, or nothing
+          find_run() {
+            local wf=$1 runs busy id job
+            shift
+            # The runs of the workflow on main for this commit, newest first
+            # ("<id> <status> <conclusion>"); waits while one has not
+            # finished, until the deadline (for all three platforms)
+            local first=true
+            while :; do
+              runs=$(gh api "repos/$GH_REPO/actions/workflows/$wf/runs?head_sha=$GITHUB_SHA&branch=main&per_page=30" \
+                --jq '.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch") | "\(.id) \(.status) \(.conclusion // "-")"') ||
+                { echo "$wf: could not list its runs; building here" >&2; return 0; }
+              busy=$(awk '$2 != "completed" { print $1 }' <<< "$runs")
+              [ -n "$busy" ] || break
+              if [ "$(date +%s)" -ge "$deadline" ]; then
+                echo "$wf: run $busy has not finished; building here instead" >&2
+                return 0
+              fi
+              if [ "$first" = true ]; then
+                echo "$wf: waiting for run $busy of this commit to finish" >&2
+                first=false
+              fi
+              sleep 60
+            done
+            id=$(awk '$3 == "success" { print $1; exit }' <<< "$runs")
+            if [ -z "$id" ]; then
+              echo "$wf: no passed run on main for this commit; building here" >&2
+              return 0
+            fi
+            local have
+            have=$(gh api "repos/$GH_REPO/actions/runs/$id/artifacts?per_page=100" \
+              --jq '.artifacts[] | select(.expired | not) | .name')
+            for artifact in "$@"; do
+              if ! grep -qxF "$artifact" <<< "$have"; then
+                echo "$wf: run $id no longer has the artifact $artifact; building here" >&2
+                return 0
+              fi
+            done
+            # A run that packaged without the external assets or the xTalk
+            # extensions (an input or variable for testing) says so in a
+            # warning of its Package step
+            # (an API call that fails builds the platform here; grep reads
+            # a here-string, not a pipe, as in the step above)
+            local jobs notes
+            jobs=$(gh api --paginate "repos/$GH_REPO/actions/runs/$id/jobs?per_page=100" --jq '.jobs[].id') &&
+              [ -n "$jobs" ] || { echo "$wf: could not list the jobs of run $id; building here" >&2; return 0; }
+            for job in $jobs; do
+              notes=$(gh api "repos/$GH_REPO/check-runs/$job/annotations?per_page=100" --jq '.[].message') ||
+                { echo "$wf: could not read the annotations of job $job; building here" >&2; return 0; }
+              if grep -q 'left out (no_' <<< "$notes"; then
+                echo "$wf: run $id left something out of its packages; building here" >&2
+                return 0
+              fi
+            done
+            echo "$wf: taking the packages of run $id" >&2
+            echo "$id"
+          }
+          # main's builds take about 40 minutes; prepare may run 120
+          deadline=$(( $(date +%s) + 90 * 60 ))
+          if [ "$REBUILD" = true ]; then
+            echo "rebuild is ticked: building every platform"
+            windows='' linux='' macos=''
+          else
+            windows=$(find_run build-windows.yml OXT-Beyond-win-x86_64)
+            linux=$(find_run build-linux.yml OXT-Beyond-linux-x86_64 OXT-Beyond-linux-arm64)
+            macos=$(find_run build-macos.yml OXT-Beyond-mac-universal)
+          fi
+          {
+            echo "windows-run=$windows"
+            echo "linux-run=$linux"
+            echo "macos-run=$macos"
+          } >> "$GITHUB_OUTPUT"
+          run_url="$GITHUB_SERVER_URL/$GH_REPO/actions/runs"
+          row() { if [ -n "$2" ]; then echo "| $1 | packages of main's build [$2]($run_url/$2) |"; else echo "| $1 | built here |"; fi; }
+          {
+            row Windows "$windows"
+            row Linux "$linux"
+            row macOS "$macos"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # The three builds, as on a push to main, with this run's build number;
+  # release: true makes them build as for a release in a dry run as well.
+  # Each needs only prepare, so they run side by side, and each is skipped
+  # when publish takes main's build of the platform instead.
+  windows:
+    name: Windows
+    needs: prepare
+    if: needs.prepare.outputs.windows-run == ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build-windows.yml
+    with:
+      build-number: ${{ needs.prepare.outputs.build-number }}
+      release: true
+
+  linux:
+    name: Linux
+    needs: prepare
+    if: needs.prepare.outputs.linux-run == ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build-linux.yml
+    with:
+      build-number: ${{ needs.prepare.outputs.build-number }}
+      release: true
+
+  macos:
+    name: macOS
+    needs: prepare
+    if: needs.prepare.outputs.macos-run == ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build-macos.yml
+    with:
+      build-number: ${{ needs.prepare.outputs.build-number }}
+      release: true
+
+  # The web IDE zip, from this commit's web IDE engine and the release's
+  # own Linux x86_64 package: this run's, or main's build of the commit
+  # (linux-run) when the Linux build was skipped for it
+  web-ide:
+    name: Web IDE
+    needs: [prepare, linux]
+    if: >-
+      !cancelled() && needs.prepare.result == 'success' &&
+      (needs.linux.result == 'success' || (needs.linux.result == 'skipped' && needs.prepare.outputs.linux-run != ''))
+    permissions:
+      contents: read
+      # main's build's Linux package
+      actions: read
+    uses: ./.github/workflows/web-ide.yml
+    with:
+      release: true
+      linux-run: ${{ needs.prepare.outputs.linux-run }}
+
+  # Runs only when every job of the three builds passed (the called
+  # workflows' results cover all their jobs: the macOS tests after its
+  # package, both Linux packages), or was skipped because main's build of
+  # the platform passed, and the web IDE zip was made. The only job that
+  # may write.
+  publish:
+    name: ${{ needs.prepare.outputs.dry-run == 'true' && 'Assemble the release (dry run)' || 'Publish GitHub Release' }}
+    needs: [prepare, windows, linux, macos, web-ide]
+    if: >-
+      !cancelled() && needs.prepare.result == 'success' && needs.web-ide.result == 'success' &&
+      (needs.windows.result == 'success' || (needs.windows.result == 'skipped' && needs.prepare.outputs.windows-run != '')) &&
+      (needs.linux.result == 'success' || (needs.linux.result == 'skipped' && needs.prepare.outputs.linux-run != '')) &&
+      (needs.macos.result == 'success' || (needs.macos.result == 'skipped' && needs.prepare.outputs.macos-run != ''))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      # main's builds' packages
+      actions: read
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+      DRY_RUN: ${{ needs.prepare.outputs.dry-run }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          # The scripts below only; the token stays out of .git/config
+          persist-credentials: false
+
+      # The packages of the platforms, each into a folder named after
+      # its artifact (what release_assets.py expects). Artifacts of the
+      # called workflows belong to this run, so they are found by name;
+      # those of main's builds are downloaded from that run, which takes
+      # the token (an empty one means this run).
+      - name: Download the Windows packages
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-win-x86_64
+          path: ${{ runner.temp }}/artifacts/OXT-Beyond-win-x86_64
+          run-id: ${{ needs.prepare.outputs.windows-run || github.run_id }}
+          github-token: ${{ needs.prepare.outputs.windows-run != '' && github.token || '' }}
+
+      - name: Download the macOS packages
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-mac-universal
+          path: ${{ runner.temp }}/artifacts/OXT-Beyond-mac-universal
+          run-id: ${{ needs.prepare.outputs.macos-run || github.run_id }}
+          github-token: ${{ needs.prepare.outputs.macos-run != '' && github.token || '' }}
+
+      - name: Download the Linux packages
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-linux-x86_64
+          path: ${{ runner.temp }}/artifacts/OXT-Beyond-linux-x86_64
+          run-id: ${{ needs.prepare.outputs.linux-run || github.run_id }}
+          github-token: ${{ needs.prepare.outputs.linux-run != '' && github.token || '' }}
+
+      - name: Download the Linux arm64 packages
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-linux-arm64
+          path: ${{ runner.temp }}/artifacts/OXT-Beyond-linux-arm64
+          run-id: ${{ needs.prepare.outputs.linux-run || github.run_id }}
+          github-token: ${{ needs.prepare.outputs.linux-run != '' && github.token || '' }}
+
+      # Always this run's (the job web-ide)
+      - name: Download the web IDE zip
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-web-ide
+          path: ${{ runner.temp }}/artifacts/OXT-Beyond-web-ide
+
+      # The xTalk Assistant and the xTalk MCP Bridge as extension packages
+      # for other xTalks' IDEs (LiveCode Community 9, HyperXTalk,
+      # OpenXTalk): built here from this commit's ide/Extensions, with
+      # the release's version, into a folder of the same shape as a
+      # downloaded artifact (its SHA256SUMS too), so that the next step
+      # checks them as it checks the platforms' packages
+      - name: Build the plugin packages
+        run: |
+          python3 tools/plugins/build-plugin-packages.py --release --version "$VERSION" \
+            --out "$RUNNER_TEMP/artifacts/OXT-Beyond-plugins"
+          python3 tools/plugins/build-plugin-packages.py --check "$RUNNER_TEMP"/artifacts/OXT-Beyond-plugins/*.lce
+
+      # The web bundle (tools/web-host/README.md, tier 1): the web IDE and
+      # Stack Player zips downloaded above, unchanged, with their Brotli
+      # and gzip copies and the web servers' configs, into a folder of the
+      # same shape as a downloaded artifact (its SHA256SUMS too), so that
+      # the next step checks it as it checks the others. The zips' own
+      # SHA256SUMS are checked first: the bundle is made only from the
+      # files that are released
+      - name: Build the web bundle
+        run: |
+          (cd "$RUNNER_TEMP/artifacts/OXT-Beyond-web-ide" && sha256sum -c SHA256SUMS)
+          (cd "$RUNNER_TEMP/artifacts/OXT-Beyond-linux-x86_64" && sha256sum -c SHA256SUMS --ignore-missing)
+          python3 -m venv "$RUNNER_TEMP/bundle-venv"
+          "$RUNNER_TEMP/bundle-venv/bin/python" -m pip install --quiet "brotli==1.1.0"
+          out="$RUNNER_TEMP/artifacts/OXT-Beyond-web-bundle"
+          mkdir -p "$out"
+          "$RUNNER_TEMP/bundle-venv/bin/python" tools/web-host/make_bundle.py \
+            --ide "$RUNNER_TEMP/artifacts/OXT-Beyond-web-ide/OXT-Beyond-$VERSION-web-ide.zip" \
+            --player "$RUNNER_TEMP/artifacts/OXT-Beyond-linux-x86_64/OXT-Beyond-$VERSION-web-player.zip" \
+            --version "$VERSION" --out "$out/OXT-Beyond-$VERSION-web-bundle.zip" \
+            --source-url "https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA"
+          (cd "$out" && sha256sum "OXT-Beyond-$VERSION-web-bundle.zip" > SHA256SUMS && cat SHA256SUMS)
+
+      # The components that a Core download leaves out
+      # (tools/oxt/components.py packs): one zip a standalone runtime,
+      # taken from the Windows and Linux packages downloaded above, one an
+      # xTalk Suite member, with the extensions as the Windows package
+      # carries them, and the index that the IDE's Components window
+      # reads, into a folder of the same shape as a downloaded artifact
+      # (its SHA256SUMS too), so that the next step checks them as it
+      # checks the others. The three packages they come from are checked
+      # against their artifacts' SHA256SUMS first.
+      - name: Build the component packs
+        run: |
+          for p in win-x86_64:-win-x86_64-portable.zip linux-x86_64:-linux-x86_64.tar.xz linux-arm64:-linux-arm64.tar.xz; do
+            name="OXT-Beyond-$VERSION${p#*:}"
+            # its one line (none: sha256sum fails, finding no line to check)
+            (cd "$RUNNER_TEMP/artifacts/OXT-Beyond-${p%%:*}" && awk -v n="$name" '$2 == n' SHA256SUMS | sha256sum -c -)
+          done
+          python3 tools/oxt/components.py packs --version "$VERSION" \
+            --artifacts "$RUNNER_TEMP/artifacts" --out "$RUNNER_TEMP/artifacts/OXT-Beyond-components"
+          cat "$RUNNER_TEMP/artifacts/OXT-Beyond-components/OXT-Beyond-$VERSION-components.txt"
+
+      # Each artifact against its own SHA256SUMS and the release's file
+      # list (none missing, none extra, the xTalk sources zip once), then
+      # the files and one SHA256SUMS over all of them in release/
+      - name: Check and assemble the release files
+        run: |
+          python3 --version
+          python3 tools/ci/release_assets.py assemble --version "$VERSION" \
+            --artifacts "$RUNNER_TEMP/artifacts" --out "$RUNNER_TEMP/release"
+
+      # The notes open with the lines the IDE's update check shows every
+      # user (see tools/ci/release_notes.py); the job summary shows them
+      - name: Write the release notes
+        run: |
+          python3 tools/ci/release_notes.py --version "$VERSION" --commit "$GITHUB_SHA" \
+            --dir "$RUNNER_TEMP/release" --out "$RUNNER_TEMP/release-notes.md" --summary
+          head -n 12 "$RUNNER_TEMP/release-notes.md"
+
+      - name: Upload the release files (dry run)
+        if: needs.prepare.outputs.dry-run == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-dry-run
+          path: ${{ runner.temp }}/release/*
+          if-no-files-found: error
+          retention-days: 30
+          # The files are compressed already
+          compression-level: 0
+
+      # Draft first, publish last: a failure anywhere before the final edit
+      # leaves at most a draft (not visible to users or the update check),
+      # so the version is not burned; re-running the failed jobs of this
+      # run reuses that draft. A published release of the tag stops the job
+      # before anything is changed. VERSION is ide/.version of the tagged
+      # commit (prepare), and GITHUB_REF must be its tag. The tag must also
+      # still point at this run's commit (GITHUB_SHA), checked at the start
+      # and again just before publishing: a tag deleted and pushed again at
+      # another commit while this run built, or before a re-run of it
+      # (re-runs keep the first attempt's GITHUB_SHA and GITHUB_REF), would
+      # otherwise get this commit's files.
+      - name: Create the draft release, upload the files and publish it
+        if: needs.prepare.outputs.dry-run != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$VERSION" ] || [ "$TAG" != "v$VERSION" ] || [ "$GITHUB_REF" != "refs/tags/$TAG" ]; then
+            echo "::error::This run is for $GITHUB_REF, not for the tag v$VERSION of ide/.version ($VERSION). Nothing was published."
+            exit 1
+          fi
+          # The commit the tag points at now; the refs/tags/ form peels an
+          # annotated tag to its commit and never finds a branch of the
+          # same name
+          tag_commit() { gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha; }
+          check_tag_commit() {
+            local sha
+            sha=$(tag_commit) || { echo "::error::Could not resolve the tag $TAG"; exit 1; }
+            if [ "$sha" != "$GITHUB_SHA" ]; then
+              echo "::error::The tag $TAG now points at $sha, but this run built $GITHUB_SHA (was the tag moved after the run started?). Nothing was published; release the tag's commit with a new run."
+              exit 1
+            fi
+          }
+          check_tag_commit
+          cd "$RUNNER_TEMP/release"
+          files=(*)
+          echo "${#files[@]} files: ${files[*]}"
+
+          # Every release of the tag, drafts included (a token that may
+          # write sees drafts in the list; the tag endpoint shows published
+          # releases only), as "<id> <draft>"
+          releases_of_tag() {
+            gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+              --jq ".[] | select(.tag_name == \"$TAG\") | \"\(.id) \(.draft)\""
+          }
+          releases=$(releases_of_tag)
+          # (grep reads a here-string, not a pipe: with pipefail, grep -q
+          # ending a pipe early could make a match look like none)
+          if grep -q ' false$' <<< "$releases"; then
+            echo "::error::The release $TAG is published already; it is never replaced, and nothing was changed. Tag a new version."
+            exit 1
+          fi
+          drafts=$(printf '%s\n' "$releases" | awk '$2 == "true" { print $1 }')
+          count=$(printf '%s\n' "$drafts" | grep -c . || true)
+          if [ "$count" -gt 1 ]; then
+            echo "::error::There are $count draft releases of $TAG ($(echo $drafts)). Delete all but one on the Releases page (or all of them) and re-run this job."
+            exit 1
+          elif [ "$count" = 1 ]; then
+            id=$drafts
+            # Only a draft of this commit is reused: a draft left by a run
+            # before the tag was moved names another commit and carries
+            # that run's notes and generated list of changes, which would
+            # go public with this commit's files. The notes are not
+            # rewritten instead, which would discard a maintainer's edits.
+            body=$(gh api "repos/$GH_REPO/releases/$id" --jq .body)
+            # here-string, not a pipe (see the pipefail note above)
+            if ! grep -qF "from commit $GITHUB_SHA" <<< "$body"; then
+              echo "::error::The draft release $id of $TAG was not made from this run's commit $GITHUB_SHA (an earlier run, before the tag was moved?). Delete it on the Releases page and re-run this job; nothing was changed."
+              exit 1
+            fi
+            echo "Reusing the draft release $id of $TAG, which an earlier attempt left; its title and notes stay as they are"
+          else
+            prerelease_flag=()
+            if [ "$PRERELEASE" = true ]; then prerelease_flag=(--prerelease); fi
+            # GitHub's generated list starts at the previous release: the
+            # latest published release whose tag starts with "v". Left to
+            # itself, GitHub starts at the latest tag of any kind, which can
+            # be an asset's (runtimes-*, prebuilts-*), and leaves out what
+            # came before that tag (0.2.1-rc.3's list started at
+            # runtimes-0.2.1-rc.3 and missed #29).
+            prev_tag=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+                --jq '.[] | select(.draft == false and (.tag_name | startswith("v"))) | "\(.published_at) \(.tag_name)"' |
+              awk -v tag="$TAG" '$2 != tag' | sort | tail -n 1 | cut -d' ' -f2)
+            since=()
+            if [ -n "$prev_tag" ]; then since=(-f previous_tag_name="$prev_tag"); fi
+            echo "Generated list of changes since: ${prev_tag:-(no earlier release)}"
+            # Our notes first, then that list without the author GitHub
+            # names on each line (release_notes.py --changes), which gh
+            # release create --generate-notes would leave there
+            gh api -X POST "repos/$GH_REPO/releases/generate-notes" -f tag_name="$TAG" "${since[@]}" \
+              --jq .body > "$RUNNER_TEMP/changes.md"
+            python3 "$GITHUB_WORKSPACE/tools/ci/release_notes.py" --version "$VERSION" --commit "$GITHUB_SHA" \
+              --dir "$RUNNER_TEMP/release" --changes "$RUNNER_TEMP/changes.md" --out "$RUNNER_TEMP/release-notes.md"
+            # The release name (ide/.codename, for example Frankenstein)
+            # goes after the version: OXT-Beyond 0.2.1 "Frankenstein"
+            # (read from the checkout: this step works in the release folder)
+            title="OXT-Beyond $VERSION"
+            codename_file="$GITHUB_WORKSPACE/ide/.codename"
+            if [ -f "$codename_file" ]; then
+              codename=$(head -n 1 "$codename_file" | tr -d '\r')
+              codename="${codename#"${codename%%[![:space:]]*}"}"
+              codename="${codename%"${codename##*[![:space:]]}"}"
+              if [ -n "$codename" ]; then title="$title “$codename”"; fi
+            fi
+            gh release create "$TAG" --draft --verify-tag \
+              --title "$title" \
+              --notes-file "$RUNNER_TEMP/release-notes.md" \
+              "${prerelease_flag[@]}"
+            # The list can lag a moment behind the create
+            for attempt in 1 2 3 4 5; do
+              id=$(releases_of_tag | awk '$2 == "true" { print $1 }')
+              if [ "$(printf '%s\n' "$id" | grep -c . || true)" = 1 ]; then break; fi
+              if [ "$attempt" = 5 ]; then
+                echo "::error::Could not find the draft release of $TAG just created (found: $(echo $id)); re-run this job to reuse it"
+                exit 1
+              fi
+              sleep $((5 * attempt))
+            done
+            echo "Created the draft release $id of $TAG"
+          fi
+
+          # The files, replacing any of the same name (a draft reused after
+          # a failed upload); the check below fails on any other asset
+          gh release upload "$TAG" "${files[@]}" --clobber
+
+          # What GitHub has now: names, sizes, states and (for new uploads)
+          # SHA-256 digests, compared with the files and SHA256SUMS
+          gh api --paginate "repos/$GH_REPO/releases/$id/assets?per_page=100" \
+            --jq '.[] | [.name, .size, .state, (.digest // "")] | @tsv' > "$RUNNER_TEMP/assets.tsv"
+          cat "$RUNNER_TEMP/assets.tsv"
+          python3 "$GITHUB_WORKSPACE/tools/ci/release_assets.py" check-uploaded \
+            --dir "$RUNNER_TEMP/release" --assets "$RUNNER_TEMP/assets.tsv"
+
+          # Publishing is the last step; the pre-release flag is set here
+          # too, for a reused draft. The tag is checked once more, since
+          # the uploads can take long enough for it to be moved meanwhile.
+          check_tag_commit
+          gh release edit "$TAG" --verify-tag --draft=false --prerelease="$PRERELEASE"
+
+          state=$(gh api "repos/$GH_REPO/releases/$id" --jq '[.draft, .prerelease, .tag_name, .html_url] | @tsv')
+          echo "Release: $state"
+          IFS=$'\t' read -r draft prerelease tag_name url <<< "$state"
+          if [ "$draft" != false ] || [ "$prerelease" != "$PRERELEASE" ] || [ "$tag_name" != "$TAG" ]; then
+            echo "::error::The release $TAG is not as expected after publishing: draft $draft, pre-release $prerelease, tag $tag_name ($url)"
+            exit 1
+          fi
+          {
+            echo "### Published"
+            echo ""
+            echo "[OXT-Beyond $VERSION]($url) ($TAG), pre-release: $PRERELEASE, ${#files[@]} files."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # The published release's web IDE and Stack Player on the GitHub Pages
+  # site (pages.yml). This run's token starts no workflow by its events, so
+  # the release does not reach pages.yml as a "release" or "workflow_run"
+  # event; a run started by hand does, and this starts one, on main (the
+  # only branch the site's environment takes). A dry run publishes nothing
+  # and starts nothing. The release is out whatever this job does, so a
+  # failure to start the site is a warning: Actions > Web pages > Run
+  # workflow with the tag does the same. "!cancelled()" is needed: when
+  # the release reuses main's builds, the windows, linux and macos jobs are
+  # skipped, and a job whose needs reach a skipped job is skipped too
+  # unless its condition has a status function, as publish's has (so
+  # v0.2.7-rc.6.3's run skipped this job).
+  pages:
+    name: Web pages
+    needs: [prepare, publish]
+    if: >-
+      !cancelled() && needs.publish.result == 'success' &&
+      needs.prepare.outputs.dry-run != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start the Web pages workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          if gh workflow run pages.yml --ref main -f tag="$TAG"; then
+            echo "Started Web pages for $TAG" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Web pages did not start; run it by hand with the tag $TAG"
+          fi

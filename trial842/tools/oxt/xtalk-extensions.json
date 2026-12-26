@@ -1,0 +1,788 @@
+{
+  "comment": [
+    "The xTalk Suite extensions that OXT-Beyond ships built in, consumed from",
+    "the member repositories at pinned commits (nothing of them is kept in this",
+    "repository). tools/oxt/xtalk_extensions.py reads this file: 'pin' resolves",
+    "a member's commit and rewrites its commit, version and every file's",
+    "sha256, size and (Windows libraries) imports; 'fetch' downloads the files",
+    "from raw.githubusercontent.com/<repository>/<commit>/<path> into a cache",
+    "and verifies them; 'build' compiles the LCB libraries with lc-compile and",
+    "assembles one folder per extension, which tools/oxt/package.py installs",
+    "under Extensions/. sha256 and size are those of the git blob (LF line",
+    "endings), never of a CRLF working copy. See tools/oxt/README.md."
+  ],
+  "platforms": [
+    "x86_64-win32",
+    "x86-win32",
+    "x86_64-linux",
+    "x86-linux",
+    "arm64-linux",
+    "universal-mac",
+    "arm64-android",
+    "armv7-android",
+    "x86_64-android",
+    "x86-android"
+  ],
+  "vc_runtime": {
+    "comment": [
+      "The Microsoft Visual C++ runtime DLLs that build copies next to the",
+      "Windows libraries importing them (enetxt, Box2Dxt), pinned by SHA-256 and",
+      "size so that a package does not depend on which Visual Studio the",
+      "machine that makes it has: build and package.py stop at any other copy",
+      "(--allow-unpinned-vc-runtime only warns; never for a release). \"redist\"",
+      "names the redistributable folder they were pinned from (VC\\Redist\\MSVC\\",
+      "<version>; 14.44.35112 is Visual Studio 2022 17.14's, the one on the",
+      "windows-2022 CI image) and \"file_version\" their file version.",
+      "\"xtalk_extensions.py pin-vc-runtime --vc-redist DIR\" rewrites \"redist\",",
+      "\"file_version\" and \"files\"."
+    ],
+    "redist": "14.44.35112",
+    "file_version": "14.44.35211.0",
+    "files": {
+      "x86_64-win32": {
+        "msvcp140.dll": {"sha256": "0f885b509a685d2bbfa652fed26b5fb31d88fbdab0a978c641d1c7b8aa460aa9", "size": 557728},
+        "vcruntime140.dll": {"sha256": "d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066", "size": 124544},
+        "vcruntime140_1.dll": {"sha256": "1f2d41c4aa5db0bc33ebf7b66d72943a817d7ce6cbe880502a9403823633093f", "size": 49792}
+      },
+      "x86-win32": {
+        "msvcp140.dll": {"sha256": "97e71a3c697fb1ab3af777db39009e4602525e8c3aff0837ecc7031cba188165", "size": 447616},
+        "vcruntime140.dll": {"sha256": "a9d7732a3c3de09f0601a7fa2555093dcb49f08e2fc62a86091461f0f38393ed", "size": 91216}
+      }
+    }
+  },
+  "members": [
+    {
+      "name": "SodiumXT",
+      "repository": "SethMorrowSoftware/SodiumXT",
+      "commit": "6300dd8384e97c4b0baf13bbf20fd905a6ca2a65",
+      "version": "0.1.0",
+      "version_from": {
+        "path": "src/sodium.lcb",
+        "pattern": "^\\s*metadata\\s+version\\s+is\\s+\"([^\"]+)\""
+      },
+      "licence": "MIT (Seth Morrow); the libraries statically link libsodium (ISC) and SHA-3 from RHash via trezor-crypto (MIT)",
+      "files": [
+        {"path": "src/sodium.lcb", "role": "source", "sha256": "32b0b0d241ca432f037aa6b5d4d24efd3cf8f6c5c91def140444c73c3725514b", "size": 126083},
+        {"path": "src/code/MANIFEST.sha256", "role": "code-manifest", "sha256": "e0746fa1eb901144fb9f058f986921182360f667df52e161397ffcaae9965dc8", "size": 1007},
+        {"path": "src/code/x86_64-win32/sodiumxt.dll", "role": "library", "sha256": "55ac2cd1eab4e4fb6841498dbf97bb3e72e3f13fb68c89b9ee84ce590ba7cea6", "size": 464384, "imports": ["KERNEL32.dll", "ADVAPI32.dll"]},
+        {"path": "src/code/x86-win32/sodiumxt.dll", "role": "library", "sha256": "ae9b04aa19ea1bce6fe360134c3801cb1022937b1c27e43e3e29e1c84f4de36e", "size": 420352, "imports": ["KERNEL32.dll", "ADVAPI32.dll"]},
+        {"path": "src/code/x86_64-linux/sodiumxt.so", "role": "library", "sha256": "654f6fc046af9bccb9b87d75c1c7545f09b7cc98ea0a0387adea9ee272e53933", "size": 474528},
+        {"path": "src/code/x86-linux/sodiumxt.so", "role": "library", "sha256": "5131498b3dc6647a876efa7c5a3a79cb744bd768c1dd954ac78435a835159f36", "size": 1220040},
+        {"path": "src/code/arm64-linux/sodiumxt.so", "role": "library", "sha256": "d335f2c8a2f0434e8c5246edeb19c5e5e3369799cbccf3e2f55f4cc54b553ac4", "size": 513544},
+        {"path": "src/code/universal-mac/sodiumxt.dylib", "role": "library", "sha256": "d7fed882e35ecd026b8529dd3e267d9980f24bf353cee3e884c8203f68839fc8", "size": 769824},
+        {"path": "src/code/arm64-android/sodiumxt.so", "role": "library", "sha256": "5204a63bed535d192a573df8687cb23aef3979f86087b2f2e83d45e193169975", "size": 250456},
+        {"path": "src/code/armv7-android/sodiumxt.so", "role": "library", "sha256": "8f1cc3bff0fca5bf339b9fcbb5307895d37517019ba9a34ca73b6672e9218d83", "size": 261824},
+        {"path": "src/code/x86_64-android/sodiumxt.so", "role": "library", "sha256": "64127a88809a1df407c69fe44b0ba3c29de3cbf4c2c33c53d2007f0bf263762d", "size": 327960},
+        {"path": "src/code/x86-android/sodiumxt.so", "role": "library", "sha256": "f1f7e5f716fcabb1083cec7cf2beb9e1a7bbb00cb24920a8d03e6d4c0e7e8a52", "size": 374136},
+        {"path": "LICENSE", "role": "licence", "sha256": "7fa3817d3144c1e7ff541191bab1807ddeac2883ba8cc1033f22ac6798c56fc0", "size": 2265},
+        {"path": "src/vendor/LICENSE", "role": "licence", "name": "trezor-crypto-LICENSE", "sha256": "b53d2eb93806f3d618370726f27eafeb6c279c7a90351297f79e073e49e569be", "size": 1114},
+        {"path": "src/vendor/sha3.c", "role": "licence", "name": "RHash-SHA3-NOTICE.txt", "extract": "leading-comment", "comment": "the RHash SHA-3 permission notice is only in this file's header", "sha256": "f877c5f62bb2a63653bc363e0995f0bdfe70206c52f5a508d50d04aa373ce767", "size": 11259}
+      ],
+      "extensions": [
+        {"kind": "lcb", "id": "org.openxtalk.library.sodium", "folder": "org.openxtalk.library.sodium", "main": "src/sodium.lcb", "probe": "sxVersion()", "expect": "^SodiumXT [0-9]"}
+      ]
+    },
+    {
+      "name": "TorrentXT",
+      "repository": "SethMorrowSoftware/TorrentXT",
+      "commit": "fb2debf98529c1f4a944fbfd5445cbb1ff0da590",
+      "version": "0.1.0",
+      "version_from": {
+        "path": "src/torrent.lcb",
+        "pattern": "^\\s*metadata\\s+version\\s+is\\s+\"([^\"]+)\""
+      },
+      "licence": "MIT (Seth Morrow); the libraries statically link libtorrent-rasterbar (BSD-3-Clause), Boost (BSL-1.0) and OpenSSL 3 (Apache-2.0)",
+      "files": [
+        {"path": "src/torrent.lcb", "role": "source", "sha256": "18c9caf822db5844167db785a2cac5dbb4cd90d814f1487131542690111d8d56", "size": 131262},
+        {"path": "examples/torrent-helpers.livecodescript", "role": "source", "sha256": "2111f040a841380867084f65ce82852efcf34141e6e84edd432927808168aafd", "size": 13943},
+        {"path": "src/code/MANIFEST.sha256", "role": "code-manifest", "sha256": "262b3ab702f0a4e66c50700e34825178b14af5b8971aca42ccc7ae2f7a8549ba", "size": 922},
+        {"path": "src/code/x86_64-win32/torrentxt.dll", "role": "library", "sha256": "25878fd15e8b873e29cf4f7fc56bb9e6d9546451fe485d52367e12ac8af490d1", "size": 12140544, "imports": ["MSWSOCK.dll", "CRYPT32.dll", "IPHLPAPI.DLL", "bcrypt.dll", "WS2_32.dll", "KERNEL32.dll", "USER32.dll", "ADVAPI32.dll"]},
+        {"path": "src/code/x86-win32/torrentxt.dll", "role": "library", "sha256": "bda664531083c9a0b8ed627fef325c04bed2d138a0d1ed044935322b99fa2bf6", "size": 9599488, "imports": ["MSWSOCK.dll", "CRYPT32.dll", "IPHLPAPI.DLL", "bcrypt.dll", "WS2_32.dll", "KERNEL32.dll", "USER32.dll", "ADVAPI32.dll"]},
+        {"path": "src/code/x86_64-linux/torrentxt.so", "role": "library", "sha256": "66a64519afcc4c257a5ee7583c23b0d541d205ade9e706f0d9ac43cde81cf50f", "size": 12999968},
+        {"path": "src/code/x86-linux/torrentxt.so", "role": "library", "sha256": "65c0a7892b4bb056cc85aadaf9b8fc2ba9f60be12b3912a70ff1f92273190254", "size": 6721400},
+        {"path": "src/code/arm64-linux/torrentxt.so", "role": "library", "sha256": "a582e8efc8ead9f3ebcafdec5dce111d4d57a497dae0414248c2abfcef845eaf", "size": 11827040},
+        {"path": "src/code/universal-mac/torrentxt.dylib", "role": "library", "sha256": "8c4d538692d0c37f08c03d8aed751d59d1ca977782534f70c7fbae32a72c6273", "size": 27096944},
+        {"path": "src/code/arm64-android/torrentxt.so", "role": "library", "sha256": "5b1305bbde608004aa9bee40a3636a86f987f02144e581863995bccbe6437114", "size": 11052528},
+        {"path": "src/code/armv7-android/torrentxt.so", "role": "library", "sha256": "b2b01656381293c8dfd70a0562e26e0b0bfd23896ec0791654dd4a47789d40a2", "size": 7622696},
+        {"path": "src/code/x86_64-android/torrentxt.so", "role": "library", "sha256": "a90132956156154f2e0f8e5e5a73a18a03a5b3a1a47421c96389e2e159e51cab", "size": 11539624},
+        {"path": "src/code/x86-android/torrentxt.so", "role": "library", "sha256": "04d13fd6bbbea3ea213ca55558a66c372d6cab444e418a9292925407c275eaab", "size": 10217792},
+        {"path": "LICENSE", "role": "licence", "sha256": "e5c72da08962da9f2bf47cfb842ccf4177e19755fed2ad4268efecf4ce821f09", "size": 1481},
+        {"path": "THIRD-PARTY-LICENSES.md", "role": "licence", "sha256": "3f4dc64338c71d6222238cff54f6b1aeb3e02af9e0b9f086a63ff81bd4c4254c", "size": 11757},
+        {"path": "LICENSE.txt", "repository": "openssl/openssl", "commit": "d3c1b1169b3569ff3069e5b399f47b2b28e03d79", "ref": "openssl-3.6.4", "role": "licence", "name": "OpenSSL-LICENSE.txt", "comment": "OpenSSL 3 (Apache-2.0) is statically linked into torrentxt; the member's own licence files do not carry its licence text", "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a", "size": 10175}
+      ],
+      "extensions": [
+        {"kind": "lcb", "id": "org.openxtalk.library.torrent", "folder": "org.openxtalk.library.torrent", "main": "src/torrent.lcb", "probe": "btLastError()", "expect": "^$", "comment": "TorrentXT has no version handler; btLastError() calls into the library without starting a session"},
+        {"kind": "lcs", "id": "torrentHelpers", "folder": "torrentHelpers", "stack": "torrentHelpers", "main": "examples/torrent-helpers.livecodescript", "title": "TorrentXT helpers", "author": "Seth Morrow Software", "requires": ["org.openxtalk.library.torrent"], "probe": "btFormatBytes(2048)", "expect": "^2(\\.0+)? KiB$"}
+      ]
+    },
+    {
+      "name": "enetxt",
+      "repository": "SethMorrowSoftware/enetxt",
+      "commit": "f1facfd2c228b254634611c378abf6f92bf90378",
+      "version": "0.1.0",
+      "version_from": {
+        "path": "src/enet.lcb",
+        "pattern": "^\\s*metadata\\s+version\\s+is\\s+\"([^\"]+)\""
+      },
+      "licence": "MIT (Seth Morrow); the libraries statically link ENet (MIT); the Windows libraries need the Microsoft Visual C++ runtime",
+      "files": [
+        {"path": "src/enet.lcb", "role": "source", "sha256": "3a487252e864a45e80c4b751eaca9d415ea49e5fe11451f5da9f8624a78bd99b", "size": 46819},
+        {"path": "examples/enet-helpers.livecodescript", "role": "source", "sha256": "5faeeaebe2016fddad1632639cf2996e55645c3ad52396d482e3d060dcc22304", "size": 15231},
+        {"path": "src/code/MANIFEST.sha256", "role": "code-manifest", "sha256": "2de154e95d2c9384d2d0b13bb203b6bd23728e08ad289eae9703992c6cea0b2a", "size": 892},
+        {"path": "src/code/x86_64-win32/enetxt.dll", "role": "library", "sha256": "30ae4a3d34e93ecf8e1fec3adaac803e69af9e84bdd8a5a2ed6a2e79572ab03f", "size": 67584, "imports": ["WS2_32.dll", "WINMM.dll", "MSVCP140.dll", "VCRUNTIME140.dll", "VCRUNTIME140_1.dll", "api-ms-win-crt-stdio-l1-1-0.dll", "api-ms-win-crt-string-l1-1-0.dll", "api-ms-win-crt-convert-l1-1-0.dll", "api-ms-win-crt-heap-l1-1-0.dll", "api-ms-win-crt-runtime-l1-1-0.dll", "KERNEL32.dll"]},
+        {"path": "src/code/x86-win32/enetxt.dll", "role": "library", "sha256": "f13fd7565fb75b7565ec5a3e44ec67c6de776bfb2b73be9f737c41fd0a720f1a", "size": 60416, "imports": ["WS2_32.dll", "WINMM.dll", "MSVCP140.dll", "VCRUNTIME140.dll", "api-ms-win-crt-stdio-l1-1-0.dll", "api-ms-win-crt-convert-l1-1-0.dll", "api-ms-win-crt-heap-l1-1-0.dll", "api-ms-win-crt-runtime-l1-1-0.dll", "KERNEL32.dll"]},
+        {"path": "src/code/x86_64-linux/enetxt.so", "role": "library", "sha256": "a52ebfa9c753043c87f9dc1e0b2de4c197c8fa3d5bd0ce14f210e055f7c888ce", "size": 76288},
+        {"path": "src/code/x86-linux/enetxt.so", "role": "library", "sha256": "df7570705117507126743220001f8753f82cb3d949f6e6232d9401915c7f15da", "size": 87596},
+        {"path": "src/code/arm64-linux/enetxt.so", "role": "library", "sha256": "89caaf2e15966b6eee96e751810ea1f1b39307810803739b6a66338b4bb07098", "size": 199200},
+        {"path": "src/code/universal-mac/enetxt.dylib", "role": "library", "sha256": "c7997d1566061424fb96725cd340c1e9bd934c613396c092065057bd9a66d5f2", "size": 192048},
+        {"path": "src/code/arm64-android/enetxt.so", "role": "library", "sha256": "c095ef059228bff390c396f58e8d828553e0b16199ff9d0662e54b4f1d110bf0", "size": 109344},
+        {"path": "src/code/armv7-android/enetxt.so", "role": "library", "sha256": "0aac4259d5125ebb12be8b1448549f92a6fa583e8543e98e0b008940ab41e7ea", "size": 66656},
+        {"path": "src/code/x86_64-android/enetxt.so", "role": "library", "sha256": "80ea174fde8b5ab39d13fcbc0c5f90a067c469e6f99b1090ac68def315552ddb", "size": 105472},
+        {"path": "src/code/x86-android/enetxt.so", "role": "library", "sha256": "6c9045ee7d0803f3c5d00c4940207e066a8ad49f1d2d658b77614649c7cd97c3", "size": 102568},
+        {"path": "LICENSE", "role": "licence", "sha256": "a1c0330b8856120b497066a07008d6207dec6d324961d522eef5d977c30e83ee", "size": 1277},
+        {"path": "THIRD-PARTY-LICENSES.md", "role": "licence", "sha256": "a0b87e6830707fbce98e18fc7a6aed7a1874b60b25aeb36a2966692a5a41fdc8", "size": 1403}
+      ],
+      "extensions": [
+        {"kind": "lcb", "id": "org.openxtalk.library.enet", "folder": "org.openxtalk.library.enet", "main": "src/enet.lcb", "probe": "enLibraryVersion()", "expect": "^enet [0-9]"},
+        {"kind": "lcs", "id": "enetHelpers", "folder": "enetHelpers", "stack": "enetHelpers", "main": "examples/enet-helpers.livecodescript", "title": "enetxt helpers", "author": "Seth Morrow Software", "requires": ["org.openxtalk.library.enet"], "probe": "enFormatBytes(2048)", "expect": "^2(\\.0+)? KiB$"}
+      ]
+    },
+    {
+      "name": "dataChannelXT",
+      "repository": "SethMorrowSoftware/dataChannelXT",
+      "commit": "fa37d75e64a8804aacd5f4da12c50943eaab88ee",
+      "version": "0.1.0",
+      "version_from": {
+        "path": "src/datachannel.lcb",
+        "pattern": "^\\s*metadata\\s+version\\s+is\\s+\"([^\"]+)\""
+      },
+      "licence": "MIT (Seth Morrow Software); the libraries statically link libdatachannel and libjuice (MPL-2.0), usrsctp (BSD-3-Clause), plog (MIT) and, on Windows and macOS, OpenSSL 3 (Apache-2.0)",
+      "files": [
+        {"path": "src/datachannel.lcb", "role": "source", "sha256": "14614a1cb2f502478012d4a03ee738f7d523cd5080ae42fdee66e3bfdd54c613", "size": 62477},
+        {"path": "examples/datachannel-helpers.livecodescript", "role": "source", "sha256": "0da09caf50443145566de8e695a8c5dc3c05025c72dd4512e4ac6741b236266c", "size": 20261},
+        {"path": "src/code/MANIFEST.sha256", "role": "code-manifest", "sha256": "2bf7d2f8a74f1da647601a40e17b8c3630a39ebd7b7767457dc4d647e1137d18", "size": 1062},
+        {"path": "src/code/x86_64-win32/datachannelxt.dll", "role": "library", "sha256": "eaba80f7b1996b63d4a9c2d263498be4153a80335ce4650d7686712ee2faeb39", "size": 6670336, "imports": ["CRYPT32.dll", "WS2_32.dll", "bcrypt.dll", "KERNEL32.dll", "USER32.dll", "ADVAPI32.dll"]},
+        {"path": "src/code/x86-win32/datachannelxt.dll", "role": "library", "sha256": "15a209ffb105cff2f0bf2a3451a9328ed77d8e0b7c57707b527601f363cff1be", "size": 4614656, "imports": ["CRYPT32.dll", "WS2_32.dll", "bcrypt.dll", "KERNEL32.dll", "USER32.dll", "ADVAPI32.dll"]},
+        {"path": "src/code/x86_64-linux/datachannelxt.so", "role": "library", "sha256": "4b86d273a417261e68d2bd5194559be2c9ef6ee06d4f3caae344c581aef3dfd4", "size": 9856512},
+        {"path": "src/code/x86-linux/datachannelxt.so", "role": "library", "sha256": "37379a2f405539bb31910b262e9558182ea74225c0cefee2ca665dc4ae0ec3e5", "size": 3393048},
+        {"path": "src/code/arm64-linux/datachannelxt.so", "role": "library", "sha256": "47e88460dca9e989ae9d0343d562aa31f053208906a8e60eb699a203f76f3166", "size": 9076928},
+        {"path": "src/code/universal-mac/datachannelxt.dylib", "role": "library", "sha256": "021e99de0caf3a443a917891eb82301e5083b32f487a9568211cbd8fc1bf8a4a", "size": 14864064},
+        {"path": "src/code/arm64-android/datachannelxt.so", "role": "library", "sha256": "4536ac86a6f20d00681bd553a4c8564175320664ec89400a2298382c11686acb", "size": 7428224},
+        {"path": "src/code/armv7-android/datachannelxt.so", "role": "library", "sha256": "6d5b45010666fd0cc4e5e22cf4e03d425424f18efc3a64c11fe22c5cb302544d", "size": 5116064},
+        {"path": "src/code/x86_64-android/datachannelxt.so", "role": "library", "sha256": "2b73bd51d9272d86c4a1f3cfeef3995ce1919f051d2e89e8d3e895c07d5a950b", "size": 7834136},
+        {"path": "src/code/x86-android/datachannelxt.so", "role": "library", "sha256": "f4e7191bc8d65138e0b0a61f79dc59823ccc37bc2f56052c3a36ed52c71cf810", "size": 6581664},
+        {"path": "LICENSE", "role": "licence", "sha256": "510e64d53c077181aa87a8bbaddd0a094d1e2faf17f5b2d2eade3baa6322322d", "size": 1733},
+        {"path": "THIRD-PARTY-LICENSES.md", "role": "licence", "sha256": "f449ddab1d0f5405126699889aeaffb8d87ffdffcfd4e9b69c1fd25115fcd5bc", "size": 20931},
+        {"path": "LICENSE.txt", "repository": "openssl/openssl", "commit": "d3c1b1169b3569ff3069e5b399f47b2b28e03d79", "ref": "openssl-3.6.4", "role": "licence", "name": "OpenSSL-LICENSE.txt", "comment": "OpenSSL 3 (Apache-2.0) is statically linked into the Windows and macOS datachannelxt libraries; the member's own licence files do not carry its licence text", "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a", "size": 10175}
+      ],
+      "extensions": [
+        {"kind": "lcb", "id": "org.openxtalk.library.datachannel", "folder": "org.openxtalk.library.datachannel", "main": "src/datachannel.lcb", "probe": "dcLibraryVersion()", "expect": "^libdatachannel v?[0-9]"},
+        {"kind": "lcs", "id": "dataChannelHelpers", "folder": "dataChannelHelpers", "stack": "dataChannelHelpers", "main": "examples/datachannel-helpers.livecodescript", "title": "DataChannelXT helpers", "author": "Seth Morrow Software", "requires": ["org.openxtalk.library.datachannel"], "probe": "dcFormatBytes(2048)", "expect": "^2(\\.0+)? KiB$"}
+      ]
+    },
+    {
+      "name": "Box2Dxt",
+      "repository": "SethMorrowSoftware/Box2Dxt",
+      "commit": "814abdee6ae7a49fe37eb73715f2bac50d8853e8",
+      "version": "0.2.0",
+      "version_from": {
+        "path": "src/box2dxt.lcb",
+        "pattern": "^\\s*metadata\\s+version\\s+is\\s+\"([^\"]+)\""
+      },
+      "comment": "The version is the module's metadata (0.2.0 at the first pin); the member's CHANGELOG.md already has a [0.3.0] section, so the two disagree upstream. The module id org.openxtalk.box2dxt makes lc-compile warn (a digit in a namespace component), so it is compiled without -Werror.",
+      "licence": "MIT (Seth Morrow and Box2Dxt contributors); the libraries statically link Box2D (MIT); the Windows libraries need the Microsoft Visual C++ runtime",
+      "files": [
+        {"path": "src/box2dxt.lcb", "role": "source", "sha256": "bde77cafb09344922e286e8d1e076527d1fb6be8c9f564f804dba9e54d43f378", "size": 294359},
+        {"path": "src/box2dxt-kit.livecodescript", "role": "source", "sha256": "878085bf6d5283ac26e265ddaa503c77cdf8bab1d4462b0ba535c5557bf813a9", "size": 376418},
+        {"path": "src/code/MANIFEST.sha256", "role": "code-manifest", "sha256": "e41f626a811c195adcd018f3fd97134b4697914504c57a2e0a5e0a56da604324", "size": 996},
+        {"path": "src/code/x86_64-win32/box2dxt.dll", "role": "library", "sha256": "0f3abf288a915bce518be9af45f164f7f44b3a0d1d85aba84a7d78cedd5ced4e", "size": 337408, "imports": ["KERNEL32.dll", "VCRUNTIME140.dll", "api-ms-win-crt-heap-l1-1-0.dll", "api-ms-win-crt-utility-l1-1-0.dll", "api-ms-win-crt-math-l1-1-0.dll", "api-ms-win-crt-stdio-l1-1-0.dll", "api-ms-win-crt-runtime-l1-1-0.dll"]},
+        {"path": "src/code/x86-win32/box2dxt.dll", "role": "library", "sha256": "dd34acc205a09211cba93bd76ec57ddf5a4d3ac368a8ae2bf0d1a6532187e309", "size": 301056, "imports": ["KERNEL32.dll", "VCRUNTIME140.dll", "api-ms-win-crt-heap-l1-1-0.dll", "api-ms-win-crt-utility-l1-1-0.dll", "api-ms-win-crt-math-l1-1-0.dll", "api-ms-win-crt-stdio-l1-1-0.dll", "api-ms-win-crt-runtime-l1-1-0.dll"]},
+        {"path": "src/code/x86_64-linux/box2dxt.so", "role": "library", "sha256": "a19edb050dc891682658571214746ac55679de163018c9d0b9713e276a8ca7dc", "size": 463576},
+        {"path": "src/code/x86-linux/box2dxt.so", "role": "library", "sha256": "9c8cf4d8eb7f859bc375ba257600aea0e2a3169fee1b3a6bf8269d46aa36b8fc", "size": 529196},
+        {"path": "src/code/arm64-linux/box2dxt.so", "role": "library", "sha256": "4d887fc8feb7d25b8e4598ba4486ab4f91e91a8376913fb0b42b89c76a39b6ea", "size": 525000},
+        {"path": "src/code/universal-mac/box2dxt.dylib", "role": "library", "sha256": "1aee527b2a2946de61018dd784fa1766e79c4864c8a6430650c48483182511de", "size": 713568},
+        {"path": "src/code/arm64-android/box2dxt.so", "role": "library", "sha256": "8623a1b422d9cde839e2dbc14f24e8b285b9f60d4a6f307c2ffe6bcf1f18cd88", "size": 323464},
+        {"path": "src/code/armv7-android/box2dxt.so", "role": "library", "sha256": "673ac61340858aaf6435e8561d7b959c9a87e208395035c7e48872a980362f51", "size": 242436},
+        {"path": "src/code/x86_64-android/box2dxt.so", "role": "library", "sha256": "e6c63f3d503cd11284903f446ce488b850ce645ec95487c1b54b86c614bcc165", "size": 328504},
+        {"path": "src/code/x86-android/box2dxt.so", "role": "library", "sha256": "dfaef646aa874fc98305ccd5777d6e5ec699a91159d527480554a43ec46dea54", "size": 385728},
+        {"path": "LICENSE", "role": "licence", "sha256": "69c578c4d532e48c7d4135f03097870f354bd86e0d1b829d6716f846f78fc823", "size": 2054}
+      ],
+      "extensions": [
+        {"kind": "lcb", "id": "org.openxtalk.box2dxt", "folder": "org.openxtalk.box2dxt", "main": "src/box2dxt.lcb", "probe": "b2Version()", "expect": "^4$"},
+        {"kind": "lcs", "id": "box2dxt-kit", "folder": "box2dxt-kit", "stack": "box2dxt-kit", "main": "src/box2dxt-kit.livecodescript", "title": "Box2Dxt Kit", "author": "Box2Dxt contributors", "requires": ["org.openxtalk.box2dxt"], "probe": "b2kVersion()", "expect": "^4$"}
+      ]
+    },
+    {
+      "name": "CoinXT",
+      "repository": "SethMorrowSoftware/CoinXT",
+      "commit": "328326e1260bec79f487ece90687507386f39e29",
+      "version": "0.1.0",
+      "version_from": {
+        "path": "src/coinxt.lcb",
+        "pattern": "^\\s*metadata\\s+version\\s+is\\s+\"([^\"]+)\""
+      },
+      "licence": "MIT (Seth Morrow); the libraries statically link trezor-crypto (MIT, Tomas Dzetkulic and Pavol Rusnak) and libsecp256k1 (MIT), SHA-2 by Aaron D. Gifford (BSD-3-Clause) and other vendored code listed in THIRD-PARTY-LICENSES.md",
+      "files": [
+        {"path": "src/coinxt.lcb", "role": "source", "sha256": "04aa3abf63c18b4f6d85ca4dac69da99d16b462f8f75a124b8c3a7d0ca2d4623", "size": 101208},
+        {"path": "src/coinxt.livecodescript", "role": "source", "sha256": "232927c82663e932e899d1918ed732a8a0cd37263b9fe6f6531079762628cf9f", "size": 198138},
+        {"path": "src/code/MANIFEST.sha256", "role": "code-manifest", "sha256": "b50f1470438abf8bb54e6f817a1de41653357e56510d46b1b392af78357a7bd0", "size": 985},
+        {"path": "src/code/x86_64-win32/coinxt.dll", "role": "library", "sha256": "efdce5119e791b3258b3568c7bae283905e768db325a2c358ef0b5d979cdaef5", "size": 455833, "imports": ["bcrypt.dll", "KERNEL32.dll", "msvcrt.dll"]},
+        {"path": "src/code/x86-win32/coinxt.dll", "role": "library", "sha256": "48e4a4386f2a8d3cfcd823c9fca507f9f266dc4d399b19480ac75f546d47dbbc", "size": 402404, "imports": ["bcrypt.dll", "KERNEL32.dll", "msvcrt.dll"]},
+        {"path": "src/code/x86_64-linux/coinxt.so", "role": "library", "sha256": "885c149b32e09427a511c6bcf9bcc64b27419ea233681e7d3aaf595e4b7aae39", "size": 489728},
+        {"path": "src/code/x86-linux/coinxt.so", "role": "library", "sha256": "f28f3a714c0a809ce25806d5c707c2dc24f2d4cb001e86e21faacb16f9a4e6d8", "size": 402840},
+        {"path": "src/code/arm64-linux/coinxt.so", "role": "library", "sha256": "c84e4415f2367639336be43b9367671791eb032776d6d5f3b6ad7bbf6d9938d8", "size": 460848},
+        {"path": "src/code/universal-mac/coinxt.dylib", "role": "library", "sha256": "daec752c80b41e3cb5017e2769e12b29d5ab62237cedcee274cc93aadcf40acc", "size": 892256},
+        {"path": "src/code/arm64-android/coinxt.so", "role": "library", "sha256": "3a5784e9e0aed03fa64a29dc1d7702dfe334f585e598013cb04041d5bcc32133", "size": 461928},
+        {"path": "src/code/armv7-android/coinxt.so", "role": "library", "sha256": "e159c7a9e9a7dac7ab210664d37504b77f4e90956bca248c19da5fa44b742060", "size": 381852},
+        {"path": "src/code/x86_64-android/coinxt.so", "role": "library", "sha256": "ce3188916803e5817f19835de25d646fdcd3d74aec7a625918ebe4457e7c3b4a", "size": 508576},
+        {"path": "src/code/x86-android/coinxt.so", "role": "library", "sha256": "b9c905b95dba61f6f95d8ada8ba31cf7a67247e34192bcd3707c7ff358c4ed63", "size": 398944},
+        {"path": "LICENSE", "role": "licence", "sha256": "6124d2badb597d24ed1a0f545446e1d81b3117ee13123cee03fe25dc28213512", "size": 1306},
+        {"path": "THIRD-PARTY-LICENSES.md", "role": "licence", "sha256": "e535ff44198d19a51ff3e58166c8c7699be2ef375ebc5591ae3f5d638394511a", "size": 12779},
+        {"path": "native/vendor/LICENSE", "role": "licence", "name": "trezor-crypto-LICENSE", "comment": "trezor-crypto's MIT text; the member's LICENSE and THIRD-PARTY-LICENSES.md only point to this file", "sha256": "b53d2eb93806f3d618370726f27eafeb6c279c7a90351297f79e073e49e569be", "size": 1114},
+        {"path": "native/vendor/address.c", "role": "licence", "name": "trezor-crypto-address-NOTICE.txt", "extract": "leading-comment", "comment": "the MIT notice of Daira Hopwood and Pavol Rusnak is only in this file's header", "sha256": "d237a835647ef553f39fc34beac9f2e1aa0be463d62e197e99c74287d458a7e2", "size": 3431},
+        {"path": "native/vendor/hasher.c", "role": "licence", "name": "trezor-crypto-hasher-NOTICE.txt", "extract": "leading-comment", "comment": "the MIT notice of Saleem Rashid is only in this file's header", "sha256": "c6eab350c653e8769a33ba0cf0655b4cb1655021a69dccbac7f04065d51e434b", "size": 4963}
+      ],
+      "extensions": [
+        {"kind": "lcb", "id": "org.openxtalk.library.coin", "folder": "org.openxtalk.library.coin", "main": "src/coinxt.lcb", "probe": "cxKeccak256Len()", "expect": "^32$"},
+        {"kind": "lcs", "id": "coinxt", "folder": "coinxt", "stack": "coinxt", "main": "src/coinxt.livecodescript", "title": "CoinXT script layer", "author": "Seth Morrow Software", "requires": ["org.openxtalk.library.coin"], "probe": "cxHexEncode(numToByte(0))", "expect": "^00$"}
+      ]
+    },
+    {
+      "name": "OnionXT",
+      "repository": "SethMorrowSoftware/OnionXT",
+      "commit": "b101b544a7d614671f8283e2412c9f923bf0f05a",
+      "version": "1.0.0",
+      "version_from": {
+        "path": "src/onionxt.livecodescript",
+        "pattern": "^\\s*constant\\s+kOxVersion\\s*=\\s*\"([^\"]+)\""
+      },
+      "licence": "MIT (Seth Morrow); pure LiveCode Script",
+      "files": [
+        {"path": "src/onionxt.livecodescript", "role": "source", "sha256": "c9035a5c2e041d94d896a7d64ec1f0b27948b99f0501b0d05570ecf53d6a15a4", "size": 120585},
+        {"path": "src/onion-httpd.livecodescript", "role": "source", "sha256": "b68faa5e342773dc4cfd3e5102c741e76050cd8886f68e62f89ff8882f5fd816", "size": 26982},
+        {"path": "LICENSE", "role": "licence", "sha256": "54dd160704cd20e2cb16452f277c699891ae7f083883a2b0e444e58c7bf45620", "size": 1243}
+      ],
+      "extensions": [
+        {"kind": "lcs", "id": "onionxt", "folder": "onionxt", "stack": "onionxt", "main": "src/onionxt.livecodescript", "title": "OnionXT", "author": "Seth Morrow Software", "requires": [], "probe": "oxVersion()", "expect": "^[0-9]+\\.[0-9]+"},
+        {"kind": "lcs", "id": "onion-httpd", "folder": "onion-httpd", "stack": "onion-httpd", "main": "src/onion-httpd.livecodescript", "title": "OnionXT HTTP server", "author": "Seth Morrow Software", "requires": ["onionxt"], "probe": "\"oxhServe\" is among the words of the revAvailableHandlers of stack \"onion-httpd\"", "expect": "^true$", "comment": "onion-httpd has only commands, so the probe looks for one in the stack's handler list"}
+      ]
+    },
+    {
+      "name": "NostrXT",
+      "repository": "SethMorrowSoftware/NostrXT",
+      "commit": "1bcdaa50f8759f72ff2125fe7044ff589825eecb",
+      "version": "0.1.0",
+      "version_from": {
+        "path": "src/nostrxt.livecodescript",
+        "pattern": "^\\s*constant\\s+kNxVersion\\s*=\\s*\"([^\"]+)\""
+      },
+      "licence": "MIT (Seth Morrow); pure LiveCode Script",
+      "files": [
+        {"path": "src/nostrxt.livecodescript", "role": "source", "sha256": "040a686ae06aa78c826926efff070a7df3923f5c91204cab8d05e2de853ac008", "size": 189545},
+        {"path": "src/nostr-relay.livecodescript", "role": "source", "sha256": "94244bac82ab7c7a0ec809bc37943b1c3c845fad6db97808f1259bfcda732b0e", "size": 56305},
+        {"path": "LICENSE", "role": "licence", "sha256": "ba246fcb1ac9df433783375d2bb4abb40c782dfedb6e419ec71f6bb832968fbb", "size": 1562}
+      ],
+      "extensions": [
+        {"kind": "lcs", "id": "nostrxt", "folder": "nostrxt", "stack": "nostrxt", "main": "src/nostrxt.livecodescript", "title": "NostrXT", "author": "Seth Morrow Software", "requires": [], "probe": "nxVersion()", "expect": "^NostrXT [0-9]"},
+        {"kind": "lcs", "id": "nostr-relay", "folder": "nostr-relay", "stack": "nostr-relay", "main": "src/nostr-relay.livecodescript", "title": "NostrXT relay client", "author": "Seth Morrow Software", "requires": ["nostrxt"], "probe": "nxrVersion()", "expect": "^NostrXT relay NostrXT [0-9]"}
+      ]
+    },
+    {
+      "name": "curlxt",
+      "repository": "SethMorrowSoftware/xtalk-suite",
+      "commit": "6036f5e88c9685ee94f25989cf7c39be4172e0fa",
+      "version": "0.2.1",
+      "version_from": {
+        "path": "curlxt/src/curl.lcb",
+        "pattern": "^\\s*metadata\\s+version\\s+is\\s+\"([^\"]+)\""
+      },
+      "licence": "MIT (Seth Morrow); the libraries statically link libcurl (the curl licence, MIT-style), libssh2 (BSD-3-Clause) and, in the macOS and the Linux x86-64 and arm64 ones, OpenSSL 3 (Apache-2.0)",
+      "files": [
+        {"path": "curlxt/src/curl.lcb", "role": "source", "sha256": "2246823bf6f6d699ec39910bf9a04c0a4283955268ae12fe19ef6f724ee9304a", "size": 40539},
+        {"path": "curlxt/src/curl-helpers.livecodescript", "role": "source", "sha256": "c064e17a6a55fa2fab85b28a42c937e8b39d9ee96388029e765281cc4a68009d", "size": 25270},
+        {"path": "curlxt/src/tsnet.livecodescript", "role": "source", "sha256": "f0190bc5df16ad9103bd31e1c7aa6dbd2aa4dc254cf7349d5de29f4fbd5b30b4", "size": 34331},
+        {"path": "curlxt/src/liburlhttp.livecodescript", "role": "source", "sha256": "227ec813fc14ae5a48e6b03153a4ebd705e258fce783dcc6a8b997b07c5fca91", "size": 18860},
+        {"path": "curlxt/src/code/MANIFEST.sha256", "role": "code-manifest", "sha256": "20f5c4d1dec82f033e52f29b65963e1f3cb1b5dc174e6a029a8eb2e77ee26230", "size": 892},
+        {"path": "curlxt/src/code/x86_64-win32/curlxt.dll", "role": "library", "sha256": "a1e4d4b42016939912dfe20c56361319cca4eb52b2d0a35556603f1a3cba8b57", "size": 1108992, "imports": ["bcrypt.dll", "ADVAPI32.dll", "CRYPT32.dll", "Secur32.dll", "WS2_32.dll", "IPHLPAPI.DLL", "KERNEL32.dll", "USER32.dll"]},
+        {"path": "curlxt/src/code/x86-win32/curlxt.dll", "role": "library", "sha256": "9692c63945522378f1ebffaa0e78eafa1c363a41301644924da3a8d490df5f95", "size": 927232, "imports": ["bcrypt.dll", "ADVAPI32.dll", "CRYPT32.dll", "Secur32.dll", "WS2_32.dll", "IPHLPAPI.DLL", "KERNEL32.dll", "USER32.dll"]},
+        {"path": "curlxt/src/code/x86_64-linux/curlxt.so", "role": "library", "sha256": "6a94978a937b0b826e71cec510bcaccdbb7cd3be9007f5bd57e97bc894b00330", "size": 7744904},
+        {"path": "curlxt/src/code/x86-linux/curlxt.so", "role": "library", "sha256": "7799eb422cfde42da1e87f2546f15ab847253ef32e0adba295f1579a8827d1b1", "size": 1438348},
+        {"path": "curlxt/src/code/arm64-linux/curlxt.so", "role": "library", "sha256": "efb03629610eb7fd737125bbc6d5fb4bb4de308b460e6b21b6b99d2bad623c45", "size": 7173824},
+        {"path": "curlxt/src/code/universal-mac/curlxt.dylib", "role": "library", "sha256": "85102cc745edddb2b53f63a004cd8480316792a8899cba61fd7b866819a5a622", "size": 12972192},
+        {"path": "curlxt/src/code/arm64-android/curlxt.so", "role": "library", "sha256": "6d4245b535d2fe261f5ed10c51733f6701c8fac3f37596723f5c27317aab8b20", "size": 6751792},
+        {"path": "curlxt/src/code/armv7-android/curlxt.so", "role": "library", "sha256": "1cd806d58d0715cf12e70aeba342b63e68038fe769628a96ea5c4fd0cb27e71d", "size": 4677468},
+        {"path": "curlxt/src/code/x86_64-android/curlxt.so", "role": "library", "sha256": "7bae2f69b4c788133e0333b6989e32b1fce3378531c99a4c36f65ad37952ff44", "size": 7100168},
+        {"path": "curlxt/src/code/x86-android/curlxt.so", "role": "library", "sha256": "df09d350dd742439d08d5be086ab9d5a4fdf25bebc004262ff3b08bc775ce435", "size": 5874912},
+        {"path": "curlxt/LICENSE", "role": "licence", "sha256": "24061aad085f84fafe329fb8bacef6fa113a392653231807dbe83ef82ad7ea70", "size": 1594},
+        {"path": "curlxt/THIRD-PARTY-LICENSES.md", "role": "licence", "sha256": "bc402a793105ac7dada31bb44f651a022a826e5dd0a76e08ba492f5bbcfb9ddf", "size": 4247},
+        {"path": "LICENSE.txt", "repository": "openssl/openssl", "commit": "d3c1b1169b3569ff3069e5b399f47b2b28e03d79", "ref": "openssl-3.6.4", "role": "licence", "name": "OpenSSL-LICENSE.txt", "comment": "OpenSSL 3 (Apache-2.0) is statically linked into the macOS and the Linux x86-64 and arm64 curlxt libraries; the same licence text as TorrentXT's and dataChannelXT's copy", "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a", "size": 10175}
+      ],
+      "extensions": [
+        {"kind": "lcb", "id": "org.openxtalk.library.curl", "folder": "org.openxtalk.library.curl", "main": "curlxt/src/curl.lcb", "probe": "cuLibraryVersion()", "expect": "^curlxt ABI [0-9]+; libcurl/[0-9]"},
+        {"kind": "lcs", "id": "curlHelpers", "folder": "curlHelpers", "stack": "curlHelpers", "main": "curlxt/src/curl-helpers.livecodescript", "title": "curlxt helpers", "author": "Seth Morrow Software", "requires": ["org.openxtalk.library.curl"], "probe": "cuWaitingCount()", "expect": "^0$"},
+        {"kind": "lcs", "id": "tsNetCompat", "folder": "tsNetCompat", "stack": "tsNetCompat", "main": "curlxt/src/tsnet.livecodescript", "title": "tsNet calls (curlxt)", "author": "Seth Morrow Software", "requires": ["curlHelpers"], "found_by": "tsNet", "probe": "tsNetVersion()", "expect": "^1\\.4\\.5$", "comment": "the tsNet calls by name, written from tsNet's public dictionary over curlxt; libURL is untouched"},
+        {"kind": "lcs", "id": "liburlHttp", "folder": "liburlHttp", "stack": "liburlHttp", "main": "curlxt/src/liburlhttp.livecodescript", "title": "LibURL HTTP calls (curlxt)", "author": "curlxt contributors", "requires": ["curlHelpers"], "found_by": "liburlHttp", "probe": "liburlHttpVersion()", "expect": "^1\\.0\\.0$", "comment": "LiveCode Create Classic 11's liburlHttpRequest calls by name, written from LiveCode Ltd's public description over curlxt; libURL is untouched"}
+      ]
+    },
+    {
+      "name": "box3dxt",
+      "repository": "SethMorrowSoftware/xtalk-suite",
+      "commit": "4d626e6c2698a43eac243323a835c3779d4ba4c3",
+      "version": "0.1.0",
+      "version_from": {
+        "path": "box3dxt/src/box3dxt.lcb",
+        "pattern": "^\\s*metadata\\s+version\\s+is\\s+\"([^\"]+)\""
+      },
+      "licence": "MIT (Seth Morrow); the libraries statically link Box3D (MIT, Erin Catto)",
+      "files": [
+        {"path": "box3dxt/src/box3dxt.lcb", "role": "source", "sha256": "c5997de26a95cb16582edd9cd0f3083233dd7aac99503e3a08566b8671d4fb75", "size": 250330},
+        {"path": "box3dxt/src/box3dxt-kit.livecodescript", "role": "source", "sha256": "4dd0e4853be4dc8a7584ab27b228513eebc190a9cfcaf625093f8c3eaf88a764", "size": 246271},
+        {"path": "box3dxt/src/code/MANIFEST.sha256", "role": "code-manifest", "sha256": "98302d3f5894fa3b963f5339077f17151a7191435293fe71107cad03d37f8ec1", "size": 996},
+        {"path": "box3dxt/src/code/x86_64-win32/box3dxt.dll", "role": "library", "sha256": "5c24121f2bdd3fc10525c6b94d9858e086bb52ddebe882110edb75ad7d59ad4f", "size": 1187840, "imports": ["KERNEL32.dll"]},
+        {"path": "box3dxt/src/code/x86-win32/box3dxt.dll", "role": "library", "sha256": "9be45cc82fededf311d0115d463c3a848fd7acb7b68d5b474408b5954c364e00", "size": 1042944, "imports": ["KERNEL32.dll"]},
+        {"path": "box3dxt/src/code/x86_64-linux/box3dxt.so", "role": "library", "sha256": "dc3280f79968b7deeecb8c03aec218fbf85a438d78a2a4869ad2ea22f1c18ce1", "size": 1440416},
+        {"path": "box3dxt/src/code/x86-linux/box3dxt.so", "role": "library", "sha256": "97c4e191e7d806a991b5f6a697335dde06b7747905cad6b14b3b19aee555c7b4", "size": 1705700},
+        {"path": "box3dxt/src/code/arm64-linux/box3dxt.so", "role": "library", "sha256": "3100b1ece356b00adf4465e1eb1acc8fdf3d6e01fd69611be9bc5ca4aa3a2a2b", "size": 1182368},
+        {"path": "box3dxt/src/code/universal-mac/box3dxt.dylib", "role": "library", "sha256": "323df1c661eb2560c4261686c8f2df98677d65de19f0839d80dd10b4cde890f1", "size": 2242656},
+        {"path": "box3dxt/src/code/arm64-android/box3dxt.so", "role": "library", "sha256": "d2c2e28a52a513b3e455496da5ace6d93a2da5cf639755ae9cc50f2cbe7ab618", "size": 840472},
+        {"path": "box3dxt/src/code/armv7-android/box3dxt.so", "role": "library", "sha256": "397879f731434bdf3a662035804825b374ab768814829e9c14f588eacac41b69", "size": 739552},
+        {"path": "box3dxt/src/code/x86_64-android/box3dxt.so", "role": "library", "sha256": "4723341dfc5604342f022858d8ff5dacb4b25a0fa4a969126748bb6bfdea7b3d", "size": 1050616},
+        {"path": "box3dxt/src/code/x86-android/box3dxt.so", "role": "library", "sha256": "68d7b02deba34b890457b648c9577d1e973e3d42567f3d451469ea51d6ee07a6", "size": 1167048},
+        {"path": "box3dxt/LICENSE", "role": "licence", "sha256": "ae88d7331a345c6a45ef540ecdd59be3dff60a56164ea1a72f58cc09fec79831", "size": 2757}
+      ],
+      "extensions": [
+        {"kind": "lcb", "id": "org.openxtalk.library.boxthreed", "folder": "org.openxtalk.library.boxthreed", "main": "box3dxt/src/box3dxt.lcb", "probe": "b3LibraryVersion()", "expect": "^box3dxt ABI [0-9]+; "},
+        {"kind": "lcs", "id": "box3dxt-kit", "folder": "box3dxt-kit", "stack": "box3dxt-kit", "main": "box3dxt/src/box3dxt-kit.livecodescript", "title": "Box3Dxt Kit", "author": "Seth Morrow Software", "requires": ["org.openxtalk.library.boxthreed"], "probe": "b3kVersion()", "expect": "^1$", "comment": "the b3k game Kit; it draws through render3dxt when that is loaded, and through box3dxt's own renderer otherwise"}
+      ]
+    },
+    {
+      "name": "audioxt",
+      "repository": "SethMorrowSoftware/xtalk-suite",
+      "commit": "4d626e6c2698a43eac243323a835c3779d4ba4c3",
+      "version": "0.1.2",
+      "version_from": {
+        "path": "audioxt/src/audioxt.lcb",
+        "pattern": "^\\s*metadata\\s+version\\s+is\\s+\"([^\"]+)\""
+      },
+      "licence": "MIT (Seth Morrow); the libraries contain miniaudio (David Reid; public domain or MIT No Attribution), with its dr_wav, dr_flac and dr_mp3 decoders",
+      "files": [
+        {"path": "audioxt/src/audioxt.lcb", "role": "source", "sha256": "183f9b21ce1f256a1f1e8c250152203f03743c21f014d6bfef8bd9f12172d498", "size": 81793},
+        {"path": "audioxt/src/code/MANIFEST.sha256", "role": "code-manifest", "sha256": "3353a5fc953086c62a227ded52abcfd6fd893fc8852a988ec911664e91d942c1", "size": 996},
+        {"path": "audioxt/src/code/x86_64-win32/audioxt.dll", "role": "library", "sha256": "b9a74b1158617f4e8387005d87b0dfc48b7e2458c7514560ab5db4c5c0817fb8", "size": 730624, "imports": ["KERNEL32.dll"]},
+        {"path": "audioxt/src/code/x86-win32/audioxt.dll", "role": "library", "sha256": "25b2225796500367f56f73fb34ca758e6704f53d3667346138cb9e14050cf98c", "size": 617984, "imports": ["KERNEL32.dll"]},
+        {"path": "audioxt/src/code/x86_64-linux/audioxt.so", "role": "library", "sha256": "2379c9a74fea1f4763cc07ae1a6afd299556211c6d63501b771de74b753de470", "size": 848200},
+        {"path": "audioxt/src/code/x86-linux/audioxt.so", "role": "library", "sha256": "10ca1ce7230c019a95a3ca7a7a66f5cf1a80dc920a49cc14f8755ecaf86cc221", "size": 899740},
+        {"path": "audioxt/src/code/arm64-linux/audioxt.so", "role": "library", "sha256": "5524b84d79aeeec24888885e504ccbaf53786c83015d7dab1d7c9c3d618c013d", "size": 921600},
+        {"path": "audioxt/src/code/universal-mac/audioxt.dylib", "role": "library", "sha256": "0b473a8aa236efe4a411bf965c14ee49ad802af4db273a0761d84dd830bceddb", "size": 1417952},
+        {"path": "audioxt/src/code/arm64-android/audioxt.so", "role": "library", "sha256": "4261575b7a90001d61644f2c5debae36f1ca4ba6eb3aed4854d9eeb592e937b4", "size": 484376},
+        {"path": "audioxt/src/code/armv7-android/audioxt.so", "role": "library", "sha256": "950f3f24353a41b93094af8b93ffffa32b879ede4f139543493a7b037f1f0c06", "size": 374560},
+        {"path": "audioxt/src/code/x86_64-android/audioxt.so", "role": "library", "sha256": "c6f362378ac1ba0f2908c78ada63d27433482e0d08c5d279c495362a417b3fed", "size": 539016},
+        {"path": "audioxt/src/code/x86-android/audioxt.so", "role": "library", "sha256": "0b784e9879bfbb6743d047c0adba8528b7f9c75fab1e93e6a7e87134f72a167a", "size": 557272},
+        {"path": "audioxt/LICENSE", "role": "licence", "sha256": "4d4ba585e200a0dd5b0fdccf40ee19dd458f42c605480fcdd18477f148d1ed92", "size": 2404}
+      ],
+      "extensions": [
+        {"kind": "lcb", "id": "org.openxtalk.library.audioxt", "folder": "org.openxtalk.library.audioxt", "main": "audioxt/src/audioxt.lcb", "probe": "auLibraryVersion()", "expect": "^audioxt ABI [0-9]+; miniaudio [0-9]"}
+      ]
+    },
+    {
+      "name": "xlsxt",
+      "repository": "SethMorrowSoftware/xtalk-suite",
+      "commit": "9ebbd6e3c7ec19f20c8fa1bb68072a4cd844c343",
+      "version": "0.1.0",
+      "version_from": {
+        "path": "xlsxt/src/xlsxt.lcb",
+        "pattern": "^\\s*metadata\\s+version\\s+is\\s+\"([^\"]+)\""
+      },
+      "licence": "MIT (Seth Morrow); the libraries statically link libxlsxwriter (BSD-2-Clause), zlib (the zlib licence) and Expat (MIT)",
+      "files": [
+        {"path": "xlsxt/src/xlsxt.lcb", "role": "source", "sha256": "36b04df085428b811ccdf9f80a96d0c05ce795b7d46e70da35753c532adb0e30", "size": 95489},
+        {"path": "xlsxt/src/code/MANIFEST.sha256", "role": "code-manifest", "sha256": "8eeed1f6fa70a9714d6b1fd7286404da850c2f6d573d502605cea8d549077b3b", "size": 974},
+        {"path": "xlsxt/src/code/x86_64-win32/xlsxt.dll", "role": "library", "sha256": "3033da2a805558ed1372ad4e01f81203d58ce78eb22b8173c982a0d763ab8a13", "size": 774144, "imports": ["KERNEL32.dll"]},
+        {"path": "xlsxt/src/code/x86-win32/xlsxt.dll", "role": "library", "sha256": "c64dfe5ed8e82fc61319ee0e4580355912a1f44041324680b1391c57ffc4ad61", "size": 640000, "imports": ["KERNEL32.dll"]},
+        {"path": "xlsxt/src/code/x86_64-linux/xlsxt.so", "role": "library", "sha256": "339a9999f5d6dd4f71995bc3f0746fb580ad470617e8be4282af4a6f53fd7aa4", "size": 763120},
+        {"path": "xlsxt/src/code/x86-linux/xlsxt.so", "role": "library", "sha256": "45b66dce6098622665a46e110457c73b53a15dd2a332af54f30a0e451b28f685", "size": 806208},
+        {"path": "xlsxt/src/code/arm64-linux/xlsxt.so", "role": "library", "sha256": "bd0ea30bae9250576aceca2ed2aa7395db0dbe7d39d6bd02dce4d851877b5380", "size": 792816},
+        {"path": "xlsxt/src/code/universal-mac/xlsxt.dylib", "role": "library", "sha256": "bc3ffba96a2bba9678a9eb56c6cff64a0313af7aee5114f16448fcc860591bce", "size": 1391144},
+        {"path": "xlsxt/src/code/arm64-android/xlsxt.so", "role": "library", "sha256": "dd22c23dab78e4d254b4839bfb7bf35d7e636936ee01cb090a2e9abbfea9ab19", "size": 593768},
+        {"path": "xlsxt/src/code/armv7-android/xlsxt.so", "role": "library", "sha256": "7da1753bb0c1d419fe81337ed89cfc124f3aa4e3712f805808b5556599951948", "size": 434240},
+        {"path": "xlsxt/src/code/x86_64-android/xlsxt.so", "role": "library", "sha256": "743127477af9fccd812a7e23591db0df2005c059ba0ae38757384eabe97e9cfc", "size": 640552},
+        {"path": "xlsxt/src/code/x86-android/xlsxt.so", "role": "library", "sha256": "aa6e480765d5873421bea0346cd1c3bd244061e08cba50eedaebf3c08338f0e2", "size": 645360},
+        {"path": "xlsxt/LICENSE", "role": "licence", "sha256": "8fd9a78ff32a09a94995b5afd6bbf794f883c348cfba7c4a4fbbaecc6e8ff507", "size": 1298},
+        {"path": "xlsxt/THIRD-PARTY-LICENSES.md", "role": "licence", "sha256": "50e5e350ba76f7791f256643d82310322f7464b83a655c13d8eb98c414599d91", "size": 9915}
+      ],
+      "extensions": [
+        {"kind": "lcb", "id": "org.openxtalk.library.xlsxt", "folder": "org.openxtalk.library.xlsxt", "main": "xlsxt/src/xlsxt.lcb", "probe": "xlLibraryVersion()", "expect": "^xlsxt ABI [0-9]+; libxlsxwriter [0-9]"}
+      ]
+    },
+    {
+      "name": "gamepadxt",
+      "repository": "SethMorrowSoftware/xtalk-suite",
+      "commit": "49531a2325d8123fc9ab67f92d38a7b6dc78597e",
+      "version": "0.1.0",
+      "version_from": {
+        "path": "gamepadxt/src/gamepadxt.lcb",
+        "pattern": "^\\s*metadata\\s+version\\s+is\\s+\"([^\"]+)\""
+      },
+      "licence": "MIT (Seth Morrow); the libraries statically link SDL 3 (zlib licence, Sam Lantinga) and the HIDAPI it carries (BSD-style)",
+      "files": [
+        {"path": "gamepadxt/src/gamepadxt.lcb", "role": "source", "sha256": "fe90fbce8a66fdfa8a299f1ae552d7eb09f37c15c97c30fe79c90f7905f4579b", "size": 43674},
+        {"path": "gamepadxt/src/code/MANIFEST.sha256", "role": "code-manifest", "sha256": "923aaf84b15a55b865c692669b579088344de67f067eb52fe42be03f08d4793b", "size": 647},
+        {"path": "gamepadxt/src/code/x86_64-win32/gamepadxt.dll", "role": "library", "sha256": "0a1024568dd19d5b3f8af15ff5391dbf11ee2f9b6bb5be0a52095c20c0ca91ea", "size": 1936384, "imports": ["KERNEL32.dll", "USER32.dll", "WINMM.dll", "ole32.dll", "SETUPAPI.dll", "SHELL32.dll"]},
+        {"path": "gamepadxt/src/code/x86-win32/gamepadxt.dll", "role": "library", "sha256": "6b15c6fb640c0d01a485881b23b26ba337decbb02f9bc5e34165bb4050d42ff5", "size": 1558528, "imports": ["KERNEL32.dll", "USER32.dll", "WINMM.dll", "ole32.dll", "SETUPAPI.dll", "SHELL32.dll"]},
+        {"path": "gamepadxt/src/code/x86_64-linux/gamepadxt.so", "role": "library", "sha256": "dd456a0de5103a691a5bad1ee296f0f101659efae2a954f1f2006b1f577609cd", "size": 2501616},
+        {"path": "gamepadxt/src/code/x86-linux/gamepadxt.so", "role": "library", "sha256": "67bf8928e3eda9abd3d5cb7f3496df482851f56c97945260e1c1101926160bbb", "size": 2357156},
+        {"path": "gamepadxt/src/code/arm64-linux/gamepadxt.so", "role": "library", "sha256": "ffa33cc9576a7919e423a7366b2317ae98d73f98e85a4ed24bcbc848829c9fed", "size": 2328944},
+        {"path": "gamepadxt/src/code/universal-mac/gamepadxt.dylib", "role": "library", "sha256": "7a9f84076e562d0141186d76682e28af56667da888edbc7be2754b9484f44719", "size": 3842016},
+        {"path": "gamepadxt/LICENSE", "role": "licence", "sha256": "10b95e1da16adf0170406196ef259441f330db88446431bfe53403f5cd371eb2", "size": 3849}
+      ],
+      "extensions": [
+        {"kind": "lcb", "id": "org.openxtalk.library.gamepadxt", "folder": "org.openxtalk.library.gamepadxt", "main": "gamepadxt/src/gamepadxt.lcb", "probe": "gpLibraryVersion()", "expect": "^SDL 3\\.[0-9]+\\.[0-9]+$"}
+      ]
+    },
+    {
+      "name": "webpxt",
+      "repository": "SethMorrowSoftware/xtalk-suite",
+      "commit": "eec2e21cbb84c765dec8ea3db3cb9aefe6e38bd8",
+      "version": "0.1.0",
+      "version_from": {
+        "path": "webpxt/src/webpxt.lcb",
+        "pattern": "^\\s*metadata\\s+version\\s+is\\s+\"([^\"]+)\""
+      },
+      "licence": "MIT (Seth Morrow); the libraries statically link libwebp (BSD-3-Clause, Google)",
+      "files": [
+        {"path": "webpxt/src/webpxt.lcb", "role": "source", "sha256": "d7d39ee788f2c100ab0b79cd0423524e60aa34da8915e40cf4eba4f1101892ec", "size": 35987},
+        {"path": "webpxt/src/code/MANIFEST.sha256", "role": "code-manifest", "sha256": "6052403037cd31ebcb8815d82f6f28ec9d80c6f4f88e167b0c8d0022379a05c1", "size": 985},
+        {"path": "webpxt/src/code/x86_64-win32/webpxt.dll", "role": "library", "sha256": "09fe70b1b09fe599a1d89699247ae6acdae9a215009f8a380c3b57b9e616a30b", "size": 581632, "imports": ["KERNEL32.dll"]},
+        {"path": "webpxt/src/code/x86-win32/webpxt.dll", "role": "library", "sha256": "08ccaf2dafe84b99697634212d9b3c2c0c54d9a0f4df2375bda611b349344204", "size": 458752, "imports": ["KERNEL32.dll"]},
+        {"path": "webpxt/src/code/x86_64-linux/webpxt.so", "role": "library", "sha256": "1be63180d7628803e1627cf3a611b6512ca088e81049abf451fea244b2788291", "size": 813448},
+        {"path": "webpxt/src/code/x86-linux/webpxt.so", "role": "library", "sha256": "e5bef70d43e0b85eb0aef6e99458ffdb05ededb89aa4a587e6e12427b6399d8f", "size": 706064},
+        {"path": "webpxt/src/code/arm64-linux/webpxt.so", "role": "library", "sha256": "495b821ef519c6448303ce0a6efa35ce73322d7cb19d0209de971f4151e73d29", "size": 657840},
+        {"path": "webpxt/src/code/universal-mac/webpxt.dylib", "role": "library", "sha256": "a67b14dc5e3f40f4e863e06b2971e9c873101446edf03def1ed6e37adcf31baf", "size": 1272064},
+        {"path": "webpxt/src/code/arm64-android/webpxt.so", "role": "library", "sha256": "f4acb96d31901eda51c547ab16f7a3fa85de17c764b448c3b8c450f88fca18d9", "size": 487328},
+        {"path": "webpxt/src/code/armv7-android/webpxt.so", "role": "library", "sha256": "c8185574b6c60a0771a1b616a897c41cb851ad8f3851d9b8004e1e4de77eb73b", "size": 380892},
+        {"path": "webpxt/src/code/x86_64-android/webpxt.so", "role": "library", "sha256": "973eb6723fd529d89c56aeede83c245ae8626f827485de5da5619a233f7a6afb", "size": 665192},
+        {"path": "webpxt/src/code/x86-android/webpxt.so", "role": "library", "sha256": "ea5254a4156504027aeb62e694fe1721b944c93654002a4c610fc2eb3f6bbca4", "size": 726592},
+        {"path": "webpxt/LICENSE", "role": "licence", "sha256": "77132331cb42e0343def3265c1a76e07753a7afec5aa19e64341d0c4701202e3", "size": 4367}
+      ],
+      "extensions": [
+        {"kind": "lcb", "id": "org.openxtalk.library.webpxt", "folder": "org.openxtalk.library.webpxt", "main": "webpxt/src/webpxt.lcb", "probe": "wpLibraryVersion()", "expect": "^webpxt ABI [0-9]+; "}
+      ]
+    },
+    {
+      "name": "barcodext",
+      "repository": "SethMorrowSoftware/xtalk-suite",
+      "commit": "4daa6dadbe201aa0ab26fad02931a9c3c8f6eaf8",
+      "version": "0.1.0",
+      "version_from": {
+        "path": "barcodext/src/barcodext.lcb",
+        "pattern": "^\\s*metadata\\s+version\\s+is\\s+\"([^\"]+)\""
+      },
+      "licence": "MIT (Seth Morrow); the libraries statically link zxing-cpp (Apache-2.0) and its Zint backend (BSD-3-Clause)",
+      "files": [
+        {"path": "barcodext/src/barcodext.lcb", "role": "source", "sha256": "22d0ff6645b340c89fbba4978cb6370553d05cc84893be71aa5968c42b98c710", "size": 32224},
+        {"path": "barcodext/src/code/MANIFEST.sha256", "role": "code-manifest", "sha256": "2308b6bcbcb231c487e18495539b689650ff62fd9d8d8f7329e0fbd925ee66eb", "size": 1018},
+        {"path": "barcodext/src/code/x86_64-win32/barcodext.dll", "role": "library", "sha256": "2a96d4095ad42e4064e956841ad18f3aceebe7d6b7670c95c00982a3aaac0dd8", "size": 1856000, "imports": ["KERNEL32.dll"]},
+        {"path": "barcodext/src/code/x86-win32/barcodext.dll", "role": "library", "sha256": "44c7a7f3c2878ff3f6fdb0bd2c1c32c684e2c75d5ff5746eff415d73cfc871a6", "size": 1652224, "imports": ["KERNEL32.dll"]},
+        {"path": "barcodext/src/code/x86_64-linux/barcodext.so", "role": "library", "sha256": "686de3a3c101fc23d5e6c62521e2cd86a5d9e1490a4e853b9f5072c1a5d31d61", "size": 2809048},
+        {"path": "barcodext/src/code/x86-linux/barcodext.so", "role": "library", "sha256": "405fa837f2fd014ac3c9dd54e0f38e27ca0683e85d2a2b13989b2e0d4f42dc94", "size": 2819608},
+        {"path": "barcodext/src/code/arm64-linux/barcodext.so", "role": "library", "sha256": "fafe86bdc345b322f66acf049ded4cb1f98de6da14380aee18306be6245a2e73", "size": 2637064},
+        {"path": "barcodext/src/code/universal-mac/barcodext.dylib", "role": "library", "sha256": "3de972eb13f34bd975c02daa9e53d148a76c6429bb2523271a3602d12bad0012", "size": 3081520},
+        {"path": "barcodext/src/code/arm64-android/barcodext.so", "role": "library", "sha256": "34454146781435cc11013999f64dcec802030da67308b4c7eb7e1a4c19d6a53f", "size": 1617392},
+        {"path": "barcodext/src/code/armv7-android/barcodext.so", "role": "library", "sha256": "4b3eefc77dc4d8b2b5eebef7261b0d7f78d5df71eae5c80a5bade6b2a0839be3", "size": 1233508},
+        {"path": "barcodext/src/code/x86_64-android/barcodext.so", "role": "library", "sha256": "662b6c305448960590631be297f62a4e5eedbd6f3b76183469f7eb31603a5ba6", "size": 1719920},
+        {"path": "barcodext/src/code/x86-android/barcodext.so", "role": "library", "sha256": "bc3c90143186e87e88df17b10838c84f066abe2037bc80aa1dc032942b0d3bd3", "size": 1762272},
+        {"path": "barcodext/LICENSE", "role": "licence", "sha256": "45491895d4fce7e4e3a90373db673a6c6ffb04bc14a94fe4bc18471a738ee8ac", "size": 17328}
+      ],
+      "extensions": [
+        {"kind": "lcb", "id": "org.openxtalk.library.barcodext", "folder": "org.openxtalk.library.barcodext", "main": "barcodext/src/barcodext.lcb", "probe": "bcLibraryVersion()", "expect": "^barcodext ABI [0-9]+; "}
+      ]
+    },
+    {
+      "name": "render3dxt",
+      "repository": "SethMorrowSoftware/xtalk-suite",
+      "commit": "4d626e6c2698a43eac243323a835c3779d4ba4c3",
+      "version": "0.4.0",
+      "version_from": {
+        "path": "render3dxt/src/render3dxt.lcb",
+        "pattern": "^\\s*metadata\\s+version\\s+is\\s+\"([^\"]+)\""
+      },
+      "licence": "MIT (Seth Morrow); the libraries compile in stb_image (MIT, Sean Barrett) and fast_obj (MIT, thisistherk)",
+      "files": [
+        {"path": "render3dxt/src/render3dxt.lcb", "role": "source", "sha256": "f2b459737cee5a4e5a0f7019dba4f21b1387e877e488065b18bb7a3ca4cc67b9", "size": 100940},
+        {"path": "render3dxt/src/code/MANIFEST.sha256", "role": "code-manifest", "sha256": "669bcfca2669acb1396914ff7df5acd167a4af7601b07516afdc06595bb7e9af", "size": 1029},
+        {"path": "render3dxt/src/code/x86_64-win32/render3dxt.dll", "role": "library", "sha256": "596f672a40ba05c6c85355f14fff9f6c34f69e7b36891126c097c5b6959e68d2", "size": 448512, "imports": ["KERNEL32.dll"]},
+        {"path": "render3dxt/src/code/x86-win32/render3dxt.dll", "role": "library", "sha256": "a4ee91800c61c04f89730cd8bbbb74812b5c3fa3309dd67e45e64893dde8546f", "size": 381440, "imports": ["KERNEL32.dll"]},
+        {"path": "render3dxt/src/code/x86_64-linux/render3dxt.so", "role": "library", "sha256": "3fe285cf8954a2ff902c13bfaa6b5b940b4109b3c6ff771147da0136ffae450b", "size": 375328},
+        {"path": "render3dxt/src/code/x86-linux/render3dxt.so", "role": "library", "sha256": "d195d4df8d067610bae93ea42cdccc18a5775f26a27bcb2f04375aa0ba73963e", "size": 403084},
+        {"path": "render3dxt/src/code/arm64-linux/render3dxt.so", "role": "library", "sha256": "676233cc9651dc42854d0ea21901acbe3ab743606a304a8dfa628aab273c4821", "size": 461432},
+        {"path": "render3dxt/src/code/universal-mac/render3dxt.dylib", "role": "library", "sha256": "c332139b08c940e0b7be7210b283d0f27d14da04c203a567637d35dbc3edba3b", "size": 611312},
+        {"path": "render3dxt/src/code/arm64-android/render3dxt.so", "role": "library", "sha256": "01334ff7cd48ef02c9091a7d9735dded2b2119fbcd02c904f573af3e47a767f2", "size": 260256},
+        {"path": "render3dxt/src/code/armv7-android/render3dxt.so", "role": "library", "sha256": "8f24ed06a991ef7cee31dd78ba5d047fee0a4928fcd8143b63c12aed46d55fe9", "size": 202324},
+        {"path": "render3dxt/src/code/x86_64-android/render3dxt.so", "role": "library", "sha256": "5097e32e427c3a8e6a4c20433bf334fdb1f1887e863ba95d7f36887c7c0525f0", "size": 289528},
+        {"path": "render3dxt/src/code/x86-android/render3dxt.so", "role": "library", "sha256": "572776505c5dc1df80471872aac14288de1cd61632feef53ef54d0540c0326e0", "size": 290496},
+        {"path": "render3dxt/LICENSE", "role": "licence", "sha256": "fe240d483adf531bb32009ad1b1635758ec6ff4d9080a963b87d3e670a305c4c", "size": 3678}
+      ],
+      "extensions": [
+        {"kind": "lcb", "id": "org.openxtalk.library.renderthreed", "folder": "org.openxtalk.library.renderthreed", "main": "render3dxt/src/render3dxt.lcb", "probe": "r3LibraryVersion()", "expect": "^render3dxt [0-9.]+ ABI [0-9]+; "}
+      ]
+    },
+    {
+      "name": "midixt",
+      "repository": "SethMorrowSoftware/xtalk-suite",
+      "commit": "75d071308ffefc2c8e015a14fffb4c76a7ca9f61",
+      "version": "0.1.0",
+      "version_from": {
+        "path": "midixt/src/midi.lcb",
+        "pattern": "^\\s*metadata\\s+version\\s+is\\s+\"([^\"]+)\""
+      },
+      "licence": "MIT (Seth Morrow Software and the ShowControl contributors); the libraries statically link RtMidi (MIT, Gary P. Scavone) and, on Linux, use the system's ALSA library",
+      "files": [
+        {"path": "midixt/src/midi.lcb", "role": "source", "sha256": "317bf3e2a9992779cb69005fa156b3a647b68736c18c62b98c6efd3e408352bf", "size": 34997},
+        {"path": "midixt/src/code/MANIFEST.sha256", "role": "code-manifest", "sha256": "c0fd9c84cb9cce83b4bd6bab2594afd6c4299a0f92260140c410769dd48161fa", "size": 626},
+        {"path": "midixt/src/code/x86_64-win32/midixt.dll", "role": "library", "sha256": "d864270451634434437e2aa435a5864c779caf430aaf168476991579f8b2b11d", "size": 308736, "imports": ["WINMM.dll", "KERNEL32.dll"]},
+        {"path": "midixt/src/code/x86-win32/midixt.dll", "role": "library", "sha256": "5d52eba3d83f541e17e6dca1fbad0c9ffce5b3083de5ae50ede7ea336e3df57a", "size": 250368, "imports": ["WINMM.dll", "KERNEL32.dll"]},
+        {"path": "midixt/src/code/x86_64-linux/midixt.so", "role": "library", "sha256": "7ba6428fc6656e57321a49411924b6a4ad3c61aa9466dca5f5319ed8fc9a7e6e", "size": 1261680},
+        {"path": "midixt/src/code/x86-linux/midixt.so", "role": "library", "sha256": "ec80fa35fe645c864ed1294c7d62aad7017a702c613400648eb014c090ce0bff", "size": 1182144},
+        {"path": "midixt/src/code/arm64-linux/midixt.so", "role": "library", "sha256": "24bfd0653a7aa4b80e408af418a05d1372d5971a6f93028f47583b8a12006084", "size": 1380448},
+        {"path": "midixt/src/code/universal-mac/midixt.dylib", "role": "library", "sha256": "862495bfe118af9ceb73d90abd2cba87bae2fa944243f0224b8dc4333e40e616", "size": 207776},
+        {"path": "midixt/LICENSE", "role": "licence", "sha256": "8a2bf7b87c7e1ff6078257d0bb481ef8ab549daa28b1d2c958f2c2ab6b89366c", "size": 1367},
+        {"path": "midixt/THIRD-PARTY-LICENSES.md", "role": "licence", "sha256": "a6f0db32b9c725b288cd247a8ed4fa2d442f34db77e9ae18a4af9871c31c9d52", "size": 2339}
+      ],
+      "extensions": [
+        {"kind": "lcb", "id": "org.openxtalk.library.midi", "folder": "org.openxtalk.library.midi", "main": "midixt/src/midi.lcb", "probe": "midiVersion()", "expect": "^2$"}
+      ]
+    },
+    {
+      "name": "mailxt",
+      "repository": "SethMorrowSoftware/xtalk-suite",
+      "commit": "756a985b4b35ff5953410b6c5134280165e49b8f",
+      "version": "0.1.0",
+      "version_from": {
+        "path": "mailxt/src/mailxt.livecodescript",
+        "pattern": "^\\s*constant\\s+kMailVersion\\s*=\\s*\"([^\"]+)\""
+      },
+      "licence": "MIT (the xTalk suite contributors); pure LiveCode Script",
+      "files": [
+        {"path": "mailxt/src/mailxt.livecodescript", "role": "source", "sha256": "9be6366fb4ec15000c3c8ce2a1c9318d653904b0386688e091ab09aa1aa61058", "size": 138315},
+        {"path": "mailxt/LICENSE", "role": "licence", "sha256": "ce9d9422c688539ecfa09ac65586f3a54fa1369655144e352037f2695f56fefb", "size": 1305}
+      ],
+      "extensions": [
+        {"kind": "lcs", "id": "mailxt", "folder": "mailxt", "stack": "mailxt", "main": "mailxt/src/mailxt.livecodescript", "title": "mailxt", "author": "mailxt contributors", "requires": [], "probe": "mailVersion()", "expect": "^mailxt [0-9]"}
+      ]
+    },
+    {
+      "name": "duckdbxt",
+      "repository": "SethMorrowSoftware/xtalk-suite",
+      "commit": "4d626e6c2698a43eac243323a835c3779d4ba4c3",
+      "version": "0.1.1",
+      "version_from": {
+        "path": "duckdbxt/src/duckdbxt.lcb",
+        "pattern": "^\\s*metadata\\s+version\\s+is\\s+\"([^\"]+)\""
+      },
+      "licence": "MIT (Seth Morrow); the libraries statically link DuckDB (MIT) with its core functions, Parquet and JSON extensions, and the libraries DuckDB bundles, each named in THIRD-PARTY-LICENSES.md",
+      "files": [
+        {"path": "duckdbxt/src/duckdbxt.lcb", "role": "source", "sha256": "6a06b1afb131a8fd16fd5849a0934167c6a4978c4a0d523be10f1a4f4c014279", "size": 36462},
+        {"path": "duckdbxt/src/code/MANIFEST.sha256", "role": "code-manifest", "sha256": "5776ee3df3646af4a61f30b105d802a8bdacc0e0893510178299a6be92308dbf", "size": 912},
+        {"path": "duckdbxt/src/code/x86_64-win32/duckdbxt.dll", "role": "library", "sha256": "34156ef7f1c8687e04f0b9ffabceacf4ea0ba36f148f117ecdc065299ebe35a3", "size": 28840448, "imports": ["RstrtMgr.DLL", "KERNEL32.dll"]},
+        {"path": "duckdbxt/src/code/x86-win32/duckdbxt.dll", "role": "library", "sha256": "db85932a069cf911f79d9b6636482d2127bbfc2bc1946976490dd6604cdc34e5", "size": 27410432, "imports": ["RstrtMgr.DLL", "KERNEL32.dll"]},
+        {"path": "duckdbxt/src/code/x86_64-linux/duckdbxt.so", "role": "library", "sha256": "11901edb668438d8cadbca8ed0beed1e7ead2d750c23550a77c3dec15921046b", "size": 42668504},
+        {"path": "duckdbxt/src/code/x86-linux/duckdbxt.so", "role": "library", "sha256": "3404a7491870ec0c768161801bd96192c1cac626caa49bb95740d0456eb50905", "size": 51782904},
+        {"path": "duckdbxt/src/code/arm64-linux/duckdbxt.so", "role": "library", "sha256": "30bf66c5807a61b7b1a2e08b3915e35a2988360ce9af2cb794207edfb9007c87", "size": 37233144},
+        {"path": "duckdbxt/src/code/universal-mac/duckdbxt.dylib", "role": "library", "sha256": "718a260136c94cce2c7c75da91f31fc312726b16513ef53017e67511d406fbaa", "size": 81205696},
+        {"path": "duckdbxt/src/code/arm64-android/duckdbxt.so", "role": "library", "sha256": "b8fee2200438391c7742af166fe6f612648e46e91e8342c9c393c8f9e763920a", "size": 37020752},
+        {"path": "duckdbxt/src/code/armv7-android/duckdbxt.so", "role": "library", "sha256": "f0d7d4e9b4878db577c1d657f62bee033d4199841d0ace3812c2ae94aa815f18", "size": 28992288},
+        {"path": "duckdbxt/src/code/x86_64-android/duckdbxt.so", "role": "library", "sha256": "0615e4a0ffce847f2b5128106549ace4327623ff734abfab574476542844a9b3", "size": 40147632},
+        {"path": "duckdbxt/src/code/x86-android/duckdbxt.so", "role": "library", "sha256": "71930b19f31893c7d2ef12a1c0f1e44c8a151a5541a9f5ed406174dbb96f678d", "size": 46392652},
+        {"path": "duckdbxt/LICENSE", "role": "licence", "sha256": "dca34233d58d1f74be3fc61bafb11492150a89a4661ba92c2f15a88d00f54be9", "size": 1319},
+        {"path": "duckdbxt/THIRD-PARTY-LICENSES.md", "role": "licence", "sha256": "c97423c73be7edbd40418387771bdded80ac9ce142c67dc70d9d55eb60660d76", "size": 101853}
+      ],
+      "extensions": [
+        {"kind": "lcb", "id": "org.openxtalk.library.duckdbxt", "folder": "org.openxtalk.library.duckdbxt", "main": "duckdbxt/src/duckdbxt.lcb", "probe": "duckLibraryVersion()", "expect": "^v[0-9]+\\.[0-9]+\\.[0-9]+"}
+      ]
+    },
+    {
+      "name": "mssqlxt",
+      "repository": "SethMorrowSoftware/xtalk-suite",
+      "commit": "4d626e6c2698a43eac243323a835c3779d4ba4c3",
+      "version": "0.1.0",
+      "version_from": {
+        "path": "mssqlxt/src/mssqlxt.lcb",
+        "pattern": "^\\s*metadata\\s+version\\s+is\\s+\"([^\"]+)\""
+      },
+      "licence": "MIT (Seth Morrow) for the mssqlxt library; beside it ships freetds, FreeTDS's DB-Library (LGPL-2.0-or-later), a library of its own and never linked into mssqlxt, which links OpenSSL 3 (Apache-2.0) and, on Windows, win-iconv (public domain), on Android GNU libiconv (LGPL-2.1-or-later)",
+      "files": [
+        {"path": "mssqlxt/src/mssqlxt.lcb", "role": "source", "sha256": "3bdd30b5cf65f7568d1487bd4fa56e6b1681643546e797c68c53041b7e160662", "size": 37746},
+        {"path": "mssqlxt/src/code/MANIFEST.sha256", "role": "code-manifest", "sha256": "1718d573b4b58f9037c594945957b4cf1a322bdc5be0b82737ab80cc7f92fcf8", "size": 1804},
+        {"path": "mssqlxt/src/code/x86_64-win32/mssqlxt.dll", "role": "library", "sha256": "67979931167edbd0dcd2727eda09c59560eb421f0324f055e1f7be2a85640f01", "size": 219136, "imports": ["WS2_32.dll", "KERNEL32.dll"]},
+        {"path": "mssqlxt/src/code/x86_64-win32/freetds.dll", "role": "library", "sha256": "aae3be3e7adfd96fad7f5607a3d141afb2f1fad5c5edfa091ce6579a0bbba692", "size": 5707776, "imports": ["WS2_32.dll", "KERNEL32.dll", "USER32.dll", "SHELL32.dll", "ADVAPI32.dll", "CRYPT32.dll"]},
+        {"path": "mssqlxt/src/code/x86-win32/mssqlxt.dll", "role": "library", "sha256": "d22b7d7d45115ce0554fee8c23d6b6db65f5910d3bfa0b3f57417f328e05e8d5", "size": 190464, "imports": ["WS2_32.dll", "KERNEL32.dll"]},
+        {"path": "mssqlxt/src/code/x86-win32/freetds.dll", "role": "library", "sha256": "a2a49bfa86e419157def80b490584f5b2e656eb3b7dc70366269392ca2c31638", "size": 3747328, "imports": ["WS2_32.dll", "KERNEL32.dll", "USER32.dll", "SHELL32.dll", "ADVAPI32.dll", "CRYPT32.dll"]},
+        {"path": "mssqlxt/src/code/x86_64-linux/mssqlxt.so", "role": "library", "sha256": "6bf186c8faad82b56503155a2a208335f998acdf29c6cf6337c9b655d72f7909", "size": 59576},
+        {"path": "mssqlxt/src/code/x86_64-linux/freetds.so", "role": "library", "sha256": "e0404fad66d34debd238e7a90964d4b47f5429d1b77aae03c37ec6de14f8991e", "size": 7021592},
+        {"path": "mssqlxt/src/code/x86-linux/mssqlxt.so", "role": "library", "sha256": "ed19afa018a14b8866e134c192e4a0aa5f511c15eee8a041b2166d7fa49e19e1", "size": 54752},
+        {"path": "mssqlxt/src/code/x86-linux/freetds.so", "role": "library", "sha256": "572122761ff4137d86beb1d8d75207644c54ff747509930c2c8aa51be6246994", "size": 547264},
+        {"path": "mssqlxt/src/code/arm64-linux/mssqlxt.so", "role": "library", "sha256": "8512473a933572b64a827ed20e685f36134b27749b8bd33028b9f7035da0644e", "size": 198896},
+        {"path": "mssqlxt/src/code/arm64-linux/freetds.so", "role": "library", "sha256": "3f5fc4904997b5802bdbbf5026f34827daceb85eba16b183e55b38f71f6d7924", "size": 6450840},
+        {"path": "mssqlxt/src/code/universal-mac/mssqlxt.dylib", "role": "library", "sha256": "67d9831e8eea91a8ab7c21e264f72aec598ff19fda3274ba4cd5c381c321c1d2", "size": 169280},
+        {"path": "mssqlxt/src/code/universal-mac/freetds.dylib", "role": "library", "sha256": "9f7b6ac93f93e1645fce358d01ad5c49f5eb2e21255b81d3f19af38605115ae3", "size": 12202664},
+        {"path": "mssqlxt/src/code/arm64-android/mssqlxt.so", "role": "library", "sha256": "3299339ba25738d5d718e1819acdf416b79ab3508240b2901c6cc8ec1f4d461b", "size": 51608},
+        {"path": "mssqlxt/src/code/arm64-android/freetds.so", "role": "library", "sha256": "5e3d79d9cdb6bbe8af79e43620bcdfdceafd7ad63c499c3967558953a52f897e", "size": 7058968},
+        {"path": "mssqlxt/src/code/armv7-android/mssqlxt.so", "role": "library", "sha256": "f74a70629e982985a53195b8bb267a2af8ec25aa390b97f27b9808165e0baeff", "size": 36944},
+        {"path": "mssqlxt/src/code/armv7-android/freetds.so", "role": "library", "sha256": "e8ea06cd88381531ecba846947f9539d304bbe7da21e7412ef2a40ab778fe112", "size": 5193272},
+        {"path": "mssqlxt/src/code/x86_64-android/mssqlxt.so", "role": "library", "sha256": "e59bb52f5afc4f78065ea8be379c520f0cd9914a7cc3c773ed76df8d332b5a60", "size": 53016},
+        {"path": "mssqlxt/src/code/x86_64-android/freetds.so", "role": "library", "sha256": "7b5646f64ae623e236f3c88ca0893c550235007c955335342fbb825d9ac30975", "size": 7422696},
+        {"path": "mssqlxt/src/code/x86-android/mssqlxt.so", "role": "library", "sha256": "acc9a13195301a7085cce2d90108081f3cff12b81733dcb8c50f0f9cb08c6b9e", "size": 49520},
+        {"path": "mssqlxt/src/code/x86-android/freetds.so", "role": "library", "sha256": "4f8b7809af41e820869d4fcd6b6d4bcc3ca92d23f5f7a2ea4635c4f51dabad89", "size": 6169140},
+        {"path": "mssqlxt/LICENSE", "role": "licence", "sha256": "7d829da5f96a0d2aa7baefb2073511737d4204b98484eaa687737f8ac1dc0d4e", "size": 1789},
+        {"path": "mssqlxt/THIRD-PARTY-LICENSES.md", "role": "licence", "sha256": "9aa7b50521b9dd19866d2e305048644acecd0c67e97dabac2915074e0954221a", "size": 56233},
+        {"path": "mssqlxt/OpenSSL-LICENSE.txt", "role": "licence", "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a", "size": 10175}
+      ],
+      "extensions": [
+        {"kind": "lcb", "id": "org.openxtalk.library.mssqlxt", "folder": "org.openxtalk.library.mssqlxt", "main": "mssqlxt/src/mssqlxt.lcb", "probe": "mssqlLibraryVersion()", "expect": "^mssqlxt ABI [0-9]+; freetds v[0-9]+\\.[0-9]+"}
+      ]
+    },
+    {
+      "name": "ocrxt",
+      "repository": "SethMorrowSoftware/xtalk-suite",
+      "commit": "4d626e6c2698a43eac243323a835c3779d4ba4c3",
+      "version": "0.1.1",
+      "version_from": {
+        "path": "ocrxt/src/ocrxt.lcb",
+        "pattern": "^\\s*metadata\\s+version\\s+is\\s+\"([^\"]+)\""
+      },
+      "licence": "MIT (Seth Morrow); the libraries statically link Tesseract (Apache-2.0), Leptonica (BSD-2-Clause), libpng (the libpng licence), libjpeg-turbo (IJG and BSD-3-Clause) and zlib (the zlib licence); language data is downloaded by a stack, never bundled",
+      "files": [
+        {"path": "ocrxt/src/ocrxt.lcb", "role": "source", "sha256": "58de991c78cb022802279ac65b5e63dd3aa6cf1e91e3f87832fc746cc3b55eb0", "size": 33945},
+        {"path": "ocrxt/src/code/MANIFEST.sha256", "role": "code-manifest", "sha256": "c0945f1154f379100a59c1ba9d85870d0ca6b6de9f9704a9b58a6da646b02f2e", "size": 882},
+        {"path": "ocrxt/src/code/x86_64-win32/ocrxt.dll", "role": "library", "sha256": "6e72513234e2bdd7ab6f259e495a2fbf9da70b15ecf9c097683abeec26ebbed2", "size": 5313536, "imports": ["KERNEL32.dll"]},
+        {"path": "ocrxt/src/code/x86-win32/ocrxt.dll", "role": "library", "sha256": "0ceb07f6600bf1106fc7ed76d38cbed32105916e23366cddcdef789de358cf97", "size": 4171776, "imports": ["KERNEL32.dll"]},
+        {"path": "ocrxt/src/code/x86_64-linux/ocrxt.so", "role": "library", "sha256": "5e473e0a87ec0d816fd9f8b45052098548bf821dc9713c17dac8e6a1b82db6bb", "size": 6573440},
+        {"path": "ocrxt/src/code/x86-linux/ocrxt.so", "role": "library", "sha256": "323ff65786e2a3d7082a3c77de8fc0d8558e13d043e5fb64be0bf79e982dc7de", "size": 6833368},
+        {"path": "ocrxt/src/code/arm64-linux/ocrxt.so", "role": "library", "sha256": "ba355c31ac84fc29ff1c8c2736f603ebadeb259bad15a20eebf4d9e18bd83436", "size": 6110496},
+        {"path": "ocrxt/src/code/universal-mac/ocrxt.dylib", "role": "library", "sha256": "8a6a5c1b3ebc364d7d4ee75a4d87326f93bca927a4c816a5b348e8d0628126dc", "size": 6139160},
+        {"path": "ocrxt/src/code/arm64-android/ocrxt.so", "role": "library", "sha256": "6a2915c71b72603cdb5307765636a95edb99de946ceff9245fe8feb4e8cbbff5", "size": 3272552},
+        {"path": "ocrxt/src/code/armv7-android/ocrxt.so", "role": "library", "sha256": "20761489fb62a6069fc32ab5601dbb79f7163317859034162336b43a35cdebfc", "size": 2251760},
+        {"path": "ocrxt/src/code/x86_64-android/ocrxt.so", "role": "library", "sha256": "25e53f2f142f14127c0dc0cdd5578ba5d3ff388ef9c022f71878727ca29af814", "size": 3532864},
+        {"path": "ocrxt/src/code/x86-android/ocrxt.so", "role": "library", "sha256": "b1cacbdca4db14bd720585930f3296afe074826f24b3072aece8a528fe5b5e09", "size": 3607892},
+        {"path": "ocrxt/LICENSE", "role": "licence", "sha256": "6a9ed36059231702c57e726346061897248e15a99471fd7a81e6d024406c9aef", "size": 1775},
+        {"path": "ocrxt/THIRD-PARTY-LICENSES.md", "role": "licence", "sha256": "736d508240b65cc8d1f14d80bc770da97063b5174b1fba8678395a10dfd7d3db", "size": 42757}
+      ],
+      "extensions": [
+        {"kind": "lcb", "id": "org.openxtalk.library.ocrxt", "folder": "org.openxtalk.library.ocrxt", "main": "ocrxt/src/ocrxt.lcb", "probe": "ocrLibraryVersion()", "expect": "^ocrxt ABI [0-9]+; tesseract [0-9]+\\.[0-9]+"}
+      ]
+    }
+  ],
+  "web_libraries": {
+    "comment": "EXPERIMENTAL: the native libraries the web IDE engine links in (tools/web-ide/xtalk_web_libraries.py, engine/src/em-xtalk-web.cpp). Rewritten by `xtalk_web_libraries.py pin`.",
+    "libraries": [
+      {
+        "name": "sodiumxt",
+        "repository": "SethMorrowSoftware/xtalk-suite",
+        "commit": "4171d51afbf8b65c0f8e12eb086db555b3b7de8d",
+        "path": "sodiumxt/src/code/wasm32-emscripten/sodiumxt.a",
+        "sha256": "75c9b3700ddff69f3ffba0b266dd7303981799ba765e5e945da4389a006ae446",
+        "size": 339576,
+        "emscripten": "6.0.12"
+      },
+      {
+        "name": "box2dxt",
+        "repository": "SethMorrowSoftware/xtalk-suite",
+        "commit": "4171d51afbf8b65c0f8e12eb086db555b3b7de8d",
+        "path": "box2dxt/src/code/wasm32-emscripten/box2dxt.a",
+        "sha256": "41448d5a12c8499e389389ea0e196ad644727a2dc87ae013e98256a90267b8b1",
+        "size": 665870,
+        "emscripten": "6.0.12"
+      },
+      {
+        "name": "coinxt",
+        "repository": "SethMorrowSoftware/xtalk-suite",
+        "commit": "438682dee5e2dd11ea2716e53c5b78f15a2843d5",
+        "path": "coinxt/src/code/wasm32-emscripten/coinxt.a",
+        "sha256": "dba779132a34dbac658e4927cad52069b905a2bd8459d7e8f470357e1108cc44",
+        "size": 652000,
+        "emscripten": "6.0.12"
+      },
+      {
+        "name": "datachannelxt",
+        "repository": "SethMorrowSoftware/xtalk-suite",
+        "commit": "4171d51afbf8b65c0f8e12eb086db555b3b7de8d",
+        "path": "datachannelxt/src/code/wasm32-emscripten/datachannelxt.a",
+        "sha256": "c9e6cda8ecf7b7dbabac92039c7f823ae597722674b8bf148693e0a2021d9cbc",
+        "size": 24142,
+        "emscripten": "6.0.12"
+      },
+      {
+        "name": "box3dxt",
+        "repository": "SethMorrowSoftware/xtalk-suite",
+        "commit": "1def494651479913b916293eef461bf0993ffd6c",
+        "path": "box3dxt/src/code/wasm32-emscripten/box3dxt.a",
+        "sha256": "31a0bb2807b8b60d4c545c3f4743df1cf1bffe7199c89697ea7d4fceb10c1450",
+        "size": 1853732,
+        "emscripten": "6.0.12"
+      },
+      {
+        "name": "audioxt",
+        "repository": "SethMorrowSoftware/xtalk-suite",
+        "commit": "4d626e6c2698a43eac243323a835c3779d4ba4c3",
+        "path": "audioxt/src/code/wasm32-emscripten/audioxt.a",
+        "sha256": "d8168334966f0e91edcc6afeab555745288b608c63e928fb5282b2e6abaae642",
+        "size": 720530,
+        "emscripten": "6.0.12"
+      },
+      {
+        "name": "xlsxt",
+        "repository": "SethMorrowSoftware/xtalk-suite",
+        "commit": "9ebbd6e3c7ec19f20c8fa1bb68072a4cd844c343",
+        "path": "xlsxt/src/code/wasm32-emscripten/xlsxt.a",
+        "sha256": "29efa861fc88373eb019e68860befdbe88383e7df1672c1810e9ae3b1cf6221c",
+        "size": 877288,
+        "emscripten": "6.0.12"
+      },
+      {
+        "name": "gamepadxt",
+        "repository": "SethMorrowSoftware/xtalk-suite",
+        "commit": "49531a2325d8123fc9ab67f92d38a7b6dc78597e",
+        "path": "gamepadxt/src/code/wasm32-emscripten/gamepadxt.a",
+        "sha256": "e8dc9dc0de06ff07399196a241feec640219e1b92d3961c4e3788cf7f977397f",
+        "size": 1425762,
+        "emscripten": "6.0.12"
+      },
+      {
+        "name": "webpxt",
+        "repository": "SethMorrowSoftware/xtalk-suite",
+        "commit": "eec2e21cbb84c765dec8ea3db3cb9aefe6e38bd8",
+        "path": "webpxt/src/code/wasm32-emscripten/webpxt.a",
+        "sha256": "ba8a8f62a93e5f4a7fd9f8f7fd2beb5dd999f50e695b5252f7a5d628702f133a",
+        "size": 553056,
+        "emscripten": "6.0.12"
+      },
+      {
+        "name": "barcodext",
+        "repository": "SethMorrowSoftware/xtalk-suite",
+        "commit": "4daa6dadbe201aa0ab26fad02931a9c3c8f6eaf8",
+        "path": "barcodext/src/code/wasm32-emscripten/barcodext.a",
+        "sha256": "7c51c85345cff8f763ade733bbd85cd7d8dd48fa10a664faa8a62e8749ff2383",
+        "size": 2599884,
+        "emscripten": "6.0.12"
+      },
+      {
+        "name": "render3dxt",
+        "repository": "SethMorrowSoftware/xtalk-suite",
+        "commit": "4d626e6c2698a43eac243323a835c3779d4ba4c3",
+        "path": "render3dxt/src/code/wasm32-emscripten/render3dxt.a",
+        "sha256": "911299ee14a9ae0d9f652e108cf02705b4d0c78602a241f1e90d6dd2c0c8fdee",
+        "size": 353610,
+        "emscripten": "6.0.12"
+      },
+      {
+        "name": "midixt",
+        "repository": "SethMorrowSoftware/xtalk-suite",
+        "commit": "75d071308ffefc2c8e015a14fffb4c76a7ca9f61",
+        "path": "midixt/src/code/wasm32-emscripten/midixt.a",
+        "sha256": "4af1a75989f65fa50c3465f6fe0ae95712fdd5367b44f0207949c941780dc9b3",
+        "size": 86354,
+        "emscripten": "6.0.12"
+      }
+    ]
+  }
+}

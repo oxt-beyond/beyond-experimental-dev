@@ -1,0 +1,96 @@
+# Copyright (C) 2026 OXT-Beyond contributors.
+#
+# This file is part of OXT-Beyond.
+#
+# OXT-Beyond is free software; you can redistribute it and/or modify it under
+# the terms of the GNU General Public License v3 as published by the Free
+# Software Foundation.
+#
+# OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT ANY
+# WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+# FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more
+# details.
+#
+# You should have received a copy of the GNU General Public License
+# along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
+
+# libFoundation's own C++ tests (libfoundation/test), built and run under
+# AddressSanitizer and UndefinedBehaviorSanitizer by
+# tools/ci/foundation_tests.py, which says what it builds and how. No build
+# workflow runs those tests: the build's "check" target is never made, and
+# googletest is a submodule (libcpptest/googletest) that the builds do not
+# check out. Built with the sanitizers, they found two signed overflows in
+# libFoundation on 5 December 2026, which a plain run of the same tests
+# passes, and then a write past the end of a buffer in the first fix of
+# one of them, before it was ever pushed.
+#
+# It runs on a change to libFoundation, to libcpptest, to the gyp files the
+# script reads its lists and flags from, or to the script, on x86-64 and on
+# arm64 (where the build makes char signed, as the script does too). It
+# builds libFoundation and its tests alone (about a minute), runs them on
+# the runner, and needs no secret.
+name: libFoundation tests (sanitizers)
+
+on:
+  push:
+    branches: [ main ]
+    paths: &foundation-paths
+      - 'libfoundation/**'
+      - 'libcpptest/**'
+      - 'config/exclusions.gypi'
+      - 'config/linux-settings.gypi'
+      - 'tools/ci/foundation_tests.py'
+      - '.github/workflows/foundation-tests.yml'
+  pull_request:
+    branches: [ main ]
+    paths: *foundation-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foundation-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: libFoundation tests, ASan and UBSan (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Check out googletest
+        run: git submodule update --init libcpptest/googletest
+
+      - name: Install the ICU, libffi and zlib headers
+        run: bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" libicu-dev libffi-dev zlib1g-dev
+
+      - name: libFoundation tests under the sanitizers
+        run: |
+          # AddressSanitizer's runtime in GCC 13 can find the program
+          # mapped where its shadow memory goes when the kernel randomizes
+          # mappings over more than 28 bits (it then stops with
+          # AddressSanitizer:DEADLYSIGNAL, over and over); 28 changes
+          # nothing where it is already so
+          sudo sysctl -w vm.mmap_rnd_bits=28
+          g++ --version | head -n 1
+          python3 tools/ci/foundation_tests.py --build build-foundation-tests
+
+      - name: Upload the test log
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: foundation-tests-${{ matrix.arch }}
+          path: build-foundation-tests/test-libFoundation.log
+          if-no-files-found: ignore

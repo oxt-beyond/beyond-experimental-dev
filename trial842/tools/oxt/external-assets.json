@@ -1,0 +1,42 @@
+{
+  "assets": [
+    {
+      "id": "oxt-runtimes-0.2.10",
+      "url": "https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/runtimes-0.2.10/oxt-runtimes-0.2.10.zip",
+      "sha256": "f821f8265560103e9605644a331feb73d436472f919f47d7c73d09615b8cef00",
+      "size": 678578916,
+      "kind": "zip",
+      "strip": 1,
+      "dest": "",
+      "rename": {
+        "PROVENANCE.md": "PROVENANCE-oxt-runtimes-0.2.10.md"
+      },
+      "exclude": {
+        "win-x86_64": [
+          "Runtime/Windows/x86-64/**",
+          "Extensions/com.livecode.library.timezone/code/x86_64-win32/**"
+        ],
+        "linux-x86_64": [
+          "Runtime/Linux/x86-64/**",
+          "Extensions/com.livecode.library.timezone/code/x86_64-linux/**",
+          "Extensions/com.livecode.library.timezone/resources/**"
+        ],
+        "linux-arm64": [
+          "Extensions/com.livecode.library.timezone/resources/**"
+        ],
+        "mac-*": [
+          "Extensions/com.livecode.library.timezone/resources/**"
+        ],
+        "*": [
+          "Licenses/**"
+        ]
+      },
+      "exclude_note": "What each package's own build makes: Windows x86-64 its runtime and the timezone library's code for it; Linux x86-64 the same and the zoneinfo data (tz.gyp target tzdata, which the Windows builds do not make); Linux arm64 and macOS the zoneinfo data (their own runtimes are not in this asset). And, on every platform, the archive's licence files: each package has the same files of its own.",
+      "description": "Standalone runtimes for the platforms other than the package's own, built from this repository (commit 11a68e03ee3c): Windows x86-32 and x86-64 and Linux x86-32 and x86-64 engines with their externals, the timezone library's code for them and its zoneinfo data; the Android runtime's Java layer (Runtime/Android/Classes), built from the same source; and the rest of the Android runtime with the timezone library's Android code, carried over unchanged from oxt-runtimes-1.15 (OpenXTalk Lite 1.15); and OXT-Beyond's own Android engine (Runtime/Android/Beyond), built from the same source, beside LiveCode Community 9.6.3's, which stays the default. See PROVENANCE.md in the archive.",
+      "licence": "GPL-3.0 with the exception in LICENSE-EXCEPTION.md (OXT-Beyond builds, the Android Java layer among them); GPL-3.0 (the rest of the Android runtime, from LiveCode Community 9.6.3); CEF: BSD-3-Clause with Chromium's licences; IANA tz data: public domain; see PROVENANCE.md",
+      "source": "OXT-Beyond's CI builds win-x86, win-x86_64, linux-x86 and linux-x86_64 of commit 11a68e03ee3cffd86705e3a14f38d4a3ce627cc3, made with tools/oxt/make_runtimes_asset.py --builds; the Android Java layer built from the same commit by tools/ci/android_java.py build; the other Android parts from oxt-runtimes-1.15; the Android engine Runtime/Android/Beyond from an Android engine run (android-engine.yml) of the same commit, its four build folders made one by tools/ci/android_engine.py merge",
+      "java_layer": "Runtime/Android/Classes",
+      "android_engine": "Runtime/Android/Beyond"
+    }
+  ]
+}

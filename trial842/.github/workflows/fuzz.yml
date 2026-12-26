@@ -1,0 +1,146 @@
+# Copyright (C) 2026 OXT-Beyond contributors.
+#
+# This file is part of OXT-Beyond.
+#
+# OXT-Beyond is free software; you can redistribute it and/or modify it under
+# the terms of the GNU General Public License v3 as published by the Free
+# Software Foundation.
+#
+# OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT ANY
+# WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+# FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more
+# details.
+#
+# You should have received a copy of the GNU General Public License
+# along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
+
+
+# Fuzzing what the engine reads from files other people make
+# (tools/ci/fuzz_import.py): HyperCard stacks, the resource forks beside
+# them, pictures, and the engine's own stack files, each damaged at random
+# and opened by an engine of its own with no UI. A crash or a hang there is
+# one a damaged or hostile file can cause on a user's machine. In December
+# 2026 it found four crashes of HyperCard import (#694), a JPEG cut short
+# that read past the end of the decoder's buffer, a BMP whose colour count
+# hung the engine, and seven crashes of the stack loader.
+#
+# It builds nothing: it takes the engine of the newest Build (Linux) run on
+# main (its OXT-Beyond-linux-x86_64-bin), or of the run whose ID is given.
+#
+#   - every night, for 20 minutes on four workers; a finding fails the run,
+#     and the file that caused it and its report are uploaded as
+#     fuzz-findings;
+#   - by hand (Run workflow), with a run ID, the minutes and a run seed, to
+#     fuzz longer or to make a night's cases again (the seed is in its log);
+#   - on a pull request that changes the fuzzer, for two minutes, to show
+#     that it still runs. The engine is then main's, built before the
+#     change, so what it finds there is reported as a warning.
+#
+# Permissions: actions: read for the build of another run.
+
+name: Fuzz file import
+
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Build (Linux) run ID whose x86_64 engine to fuzz (empty for main's newest)
+        required: false
+        default: ''
+      minutes:
+        description: Minutes each of the four workers fuzzes
+        required: false
+        default: '20'
+      seed:
+        description: Run seed (empty for a new one)
+        required: false
+        default: ''
+  pull_request:
+    branches: [ main ]
+    paths:
+      - .github/workflows/fuzz.yml
+      - tools/ci/fuzz_import.py
+      - tools/ci/fuzz_import_loader.livecodescript
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  fuzz:
+    name: Fuzz file import
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      actions: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Find the build
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID=$(gh api "repos/$GH_REPO/actions/artifacts?name=OXT-Beyond-linux-x86_64-bin&per_page=100" \
+              --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main"
+                      and .workflow_run.head_repository_id == .workflow_run.repository_id)]
+                    | sort_by(.created_at) | last | .workflow_run.id // empty')
+          fi
+          if [ -z "$RUN_ID" ]; then
+            echo "::error::there is no OXT-Beyond-linux-x86_64-bin of main that has not expired"
+            exit 1
+          fi
+          url="$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$RUN_ID"
+          echo "Fuzzing the Linux x86_64 engine of [run $RUN_ID]($url)." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Download the build
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-linux-x86_64-bin
+          run-id: ${{ steps.find.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/build
+
+      - name: Extract the build
+        run: tar -xJf "$RUNNER_TEMP/build/OXT-Beyond-linux-x86_64-bin.tar.xz"
+
+      - name: Fuzz
+        env:
+          MINUTES: ${{ github.event_name == 'pull_request' && '2' || inputs.minutes || '20' }}
+          SEED: ${{ inputs.seed }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          args=(--bin linux-x86_64-bin --minutes "$MINUTES" --jobs 4 --out "$RUNNER_TEMP/fuzz-findings")
+          if [ -n "$SEED" ]; then args+=(--seed "$SEED"); fi
+          status=0
+          python3 tools/ci/fuzz_import.py "${args[@]}" || status=$?
+          if [ "$status" = 1 ] && [ "$EVENT" = pull_request ]; then
+            echo "::warning::the fuzzer found faults in main's engine (see above); they are not this change's"
+            exit 0
+          fi
+          exit "$status"
+
+      - name: Upload the findings
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-findings
+          path: ${{ runner.temp }}/fuzz-findings
+          if-no-files-found: ignore
+          retention-days: 30
