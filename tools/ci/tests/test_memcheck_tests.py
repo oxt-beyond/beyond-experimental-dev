@@ -165,13 +165,12 @@ class Running(unittest.TestCase):
         memcheck_tests.run_engine_tests.run_process = run_process
         self.vg_log, self.status, self.out, self.err = '', 0, 'ok - script compiles\n', ''
 
-    def run_main(self, *extra):
+    def run_main(self, *extra, tests=('core/interface/delete.livecodescript:TestDeleteGroupOfTarget',)):
         import contextlib
         import io
         printed = io.StringIO()
         with contextlib.redirect_stdout(printed):
-            code = memcheck_tests.main(['--bin', 'linux-x86_64-bin'] + list(extra) +
-                                       ['core/interface/delete.livecodescript:TestDeleteGroupOfTarget'])
+            code = memcheck_tests.main(['--bin', 'linux-x86_64-bin'] + list(extra) + list(tests))
         return code, printed.getvalue()
 
     def test_a_relative_bin_names_the_engine_absolutely(self):
@@ -199,6 +198,80 @@ class Running(unittest.TestCase):
     def test_why_not_run_leaves_out_reports(self):
         self.assertEqual(memcheck_tests.why_not_run(LOG, ''), [])
 
+    def test_several_files_at_a_time(self):
+        """Each test runs once, those of a file one after the other, and the
+        lines come in the order of the command line."""
+        import threading
+        import time
+        os.chdir(self.top)
+        lock, now, most, clashes = threading.Lock(), [], [0], []
+        inner = memcheck_tests.run_engine_tests.run_process
+
+        def run_process(cmd, cwd, env, timeout):
+            path = cmd[-2]
+            with lock:
+                clashes.extend(p for p in now if p == path)
+                now.append(path)
+                most[0] = max(most[0], len(now))
+            time.sleep(0.05)
+            with lock:
+                now.remove(path)
+            return inner(cmd, cwd, env, timeout)
+        memcheck_tests.run_engine_tests.run_process = run_process
+        tests = ('core/interface/delete.livecodescript:TestDeleteGroupOfTarget',
+                 'core/interface/delete.livecodescript:TestDeleteStackOfTarget',
+                 'core/execution/handler-frames.livecodescript:TestBigFrame')
+        code, printed = self.run_main('--jobs', '3', tests=tests)
+        self.assertEqual(code, 0, printed)
+        self.assertEqual((most[0], clashes), (2, []))
+        self.assertEqual(re.findall(r'^PASS  (\S+)', printed, re.M), list(tests))
+        self.assertIn('3 test(s) under memcheck, 0 with a failure', printed)
+
+        self.vg_log = LOG
+        code, printed = self.run_main('--jobs', '3', tests=tests)
+        self.assertEqual(code, 1)
+        self.assertIn('3 test(s) under memcheck, 3 with a failure', printed)
+
+    def test_a_test_that_there_is_not(self):
+        os.chdir(self.top)
+        for wrong in ('core/interface/none.livecodescript', 'core/interface/none.livecodescript:TestX',
+                      'core/interface/delete.livecodescript:', 'TestDeleteGroupOfTarget', ':TestX'):
+            code, printed = self.run_main(tests=(wrong,))
+            self.assertEqual((code, self.calls), (2, []), wrong)
+            self.assertTrue(printed.startswith('memcheck: '), printed)
+
+
+class TestsNamed(unittest.TestCase):
+    """The tests that the command line names: a file alone is each of its
+    tests, and none runs twice."""
+
+    def setUp(self):
+        import shutil
+        import tempfile
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root)
+        os.makedirs(os.path.join(self.root, 'core'))
+        for name, text in (('a', 'on TestSetup\nend TestSetup\n\non TestOne\nend TestOne\n\n'
+                                 'private command _Other\nend _Other\n\non TestTwo\nend TestTwo\n'),
+                           ('a-b', 'on TestThree\nend TestThree\n')):
+            with open(os.path.join(self.root, 'core', name + '.livecodescript'), 'w') as f:
+                f.write('script "%s"\n%s' % (name, text))
+
+    def named(self, *names):
+        return [(path, handlers) for path, full, handlers in memcheck_tests.tests_named(names, self.root)]
+
+    def test_a_file_alone_is_all_its_tests(self):
+        self.assertEqual(self.named('core/a.livecodescript'), [('core/a.livecodescript', ['TestOne', 'TestTwo'])])
+
+    def test_one_test(self):
+        self.assertEqual(self.named('core/a.livecodescript:TestTwo'), [('core/a.livecodescript', ['TestTwo'])])
+
+    def test_each_file_and_each_test_is_named_once(self):
+        self.assertEqual(self.named('core/a.livecodescript:TestTwo', 'core/a-b.livecodescript:TestThree',
+                                    'core/a.livecodescript'),
+                         [('core/a.livecodescript', ['TestTwo', 'TestOne']),
+                          ('core/a-b.livecodescript', ['TestThree'])])
+
 
 class TheLinuxBuildsList(unittest.TestCase):
     """The tests the Linux build runs under memcheck are tests: a file and a
@@ -210,6 +283,11 @@ class TheLinuxBuildsList(unittest.TestCase):
             workflow = f.read()
         step = workflow[workflow.index('- name: Memory check (valgrind)'):]
         step = step[:step.index('\n      - name:')]
+        # (a file alone is every test in it)
+        alone = re.findall(r'^ {12}(\S+\.livecodescript) \\$', step, re.M)
+        self.assertEqual(alone, ['core/execution/deletion-in-messages.livecodescript'])
+        for path in alone:
+            self.assertTrue(os.path.isfile(os.path.join(repo, 'tests', 'lcs', path)), path)
         named = re.findall(r'(\S+\.livecodescript):(Test\w+)', step)
         self.assertGreaterEqual(len(named), 14)
         self.assertIn(('core/field/replace-in-field.livecodescript', 'TestReplaceInField'), named)

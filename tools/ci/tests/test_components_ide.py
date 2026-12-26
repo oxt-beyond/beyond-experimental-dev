@@ -264,9 +264,10 @@ class TheLibrary(unittest.TestCase):
         commit = '0123456789abcdef0123456789abcdef01234567'
         self.assertEqual('<!-- nightly: built from %s -->' % commit, nightly.built(commit))
         self.assertIn('<!-- nightly: commit=%s cutoff=' % commit, nightly.mark(commit, '2026-12-24T13:47Z'))
-        notes = nightly.notes('f' * 40, '2026-12-24T13:47Z', '0.2.9', {'windows': '1', 'macos': '2', 'linux': '3'},
-                              'https://github.com', 'o/r', builds={'windows': commit, 'macos': 'f' * 40,
-                                                                    'linux': commit})
+        platforms = [p for p, _, _ in nightly.PLATFORMS]
+        notes = nightly.notes('f' * 40, '2026-12-24T13:47Z', '0.2.9', dict.fromkeys(platforms, '1'),
+                              'https://github.com', 'o/r', builds=dict(dict.fromkeys(platforms, commit),
+                                                                       macos='f' * 40))
         self.assertIn(nightly.built(commit), notes)
         self.assertIn(nightly.built('f' * 40), notes)
         # only when the version has no release, and only for this IDE's

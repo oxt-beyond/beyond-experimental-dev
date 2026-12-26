@@ -4022,8 +4022,17 @@ struct MCMacDesktop: public MCMacProcesses, public MCMacSystemService
         }
         
         ByteCount t_source_read, t_unicode_length;
+        t_unicode_length = 0;
         if (ConvertFromTextToUnicode(t_info, p_input_length, p_input, 0, 0, (ByteOffset *)NULL, (ItemCount *)NULL, NULL, p_output_length, &t_source_read, &t_unicode_length, (UniChar *)p_output) != noErr)
         {
+            // OXT-Beyond: with room enough, it is a byte that the encoding has
+            // no character for, or a character that is cut off. What comes
+            // before it is the text: the rest was what was in memory.
+            if (p_output_length / 4 >= p_input_length)
+            {
+                r_used = t_unicode_length;
+                return true;
+            }
             r_used = 4 * p_input_length;
             return false;
         }
@@ -4085,7 +4094,7 @@ struct MCMacDesktop: public MCMacProcesses, public MCMacSystemService
         // socket thread's notifications for a 'wait for messages' are only
         // handled at the next timer message, as libURL's socket timeout, if
         // the select below does not wake for it.
-        extern int g_notify_pipe[2];
+        int t_notify_fd = MCNotifyGetPipe();
 
         fd_set rmaskfd, wmaskfd, emaskfd;
         FD_ZERO(&rmaskfd);
@@ -4104,11 +4113,11 @@ struct MCMacDesktop: public MCMacProcesses, public MCMacSystemService
             if (MCshellfd > maxfd)
                 maxfd = MCshellfd;
         }
-        if (g_notify_pipe[0] != -1)
+        if (t_notify_fd != -1)
         {
-            FD_SET(g_notify_pipe[0], &rmaskfd);
-            if (g_notify_pipe[0] > maxfd)
-                maxfd = g_notify_pipe[0];
+            FD_SET(t_notify_fd, &rmaskfd);
+            if (t_notify_fd > maxfd)
+                maxfd = t_notify_fd;
         }
 
         struct timeval timeoutval;
@@ -4121,11 +4130,8 @@ struct MCMacDesktop: public MCMacProcesses, public MCMacSystemService
         if (n <= 0)
             return False;
 
-        if (g_notify_pipe[0] != -1 && FD_ISSET(g_notify_pipe[0], &rmaskfd))
-        {
-            char t_notify_char;
-            read(g_notify_pipe[0], &t_notify_char, 1);
-        }
+        if (t_notify_fd != -1 && FD_ISSET(t_notify_fd, &rmaskfd))
+            MCNotifyReadPipe();
 
         if (MCshellfd != -1 && FD_ISSET(MCshellfd, &rmaskfd))
             return True;

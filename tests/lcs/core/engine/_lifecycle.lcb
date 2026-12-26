@@ -1,0 +1,42 @@
+/*
+A widget that says when it opens, closes and is destroyed, for the test of
+how an engine ends (lifecycle.livecodescript). As it opens and closes it can
+run script. When it is destroyed it cannot, so that is told by a file, whose
+path is its marker property.
+*/
+widget com.livecode.lcs_tests.core.lifecycle
+
+use com.livecode.engine
+use com.livecode.file
+
+metadata title is "Lifecycle"
+metadata version is "1.0.0"
+metadata author is "OXT-Beyond"
+
+private variable mMarker as String
+
+property marker get mMarker set mMarker
+
+private handler Say(in pWhat as String) returns nothing
+	execute script "write \qwidget " & pWhat & "\q & return to stdout"
+end handler
+
+public handler OnCreate() returns nothing
+	put the empty string into mMarker
+end handler
+
+public handler OnOpen() returns nothing
+	Say("OnOpen")
+end handler
+
+public handler OnClose() returns nothing
+	Say("OnClose")
+end handler
+
+public handler OnDestroy() returns nothing
+	if mMarker is not the empty string then
+		put the empty data into the contents of file mMarker
+	end if
+end handler
+
+end widget

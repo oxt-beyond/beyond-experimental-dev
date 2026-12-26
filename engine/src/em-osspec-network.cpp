@@ -266,7 +266,7 @@ MCEmscriptenSocketHandleEvent(uint32_t p_id, int32_t p_event, byte_t *p_bytes, u
 		s->fd = 0;
 		if (s->closing)
 			s->deletewrites();
-		else if (s->error == nil && s->revents != nil && !s->waiting)
+		else if (s->error == nil && s->revents != nil && s->revents->message != nil)
 		{
 			/* Reads with a message that wait for more than came: at the
 			 * end they are done (read_done() gives them what is left,
@@ -756,13 +756,12 @@ MCSocket::read_done()
 }
 
 /* As socket_io.cpp's: the reads with a message that what was read
- * completes, each sent its data */
+ * completes, each sent its data. A read without one is that of a script
+ * that waits, which takes its data itself (MCS_read_socket) */
 void
 MCSocket::processreadqueue()
 {
-	if (waiting)
-		return;
-	while (revents != nil)
+	while (revents != nil && revents->message != nil)
 	{
 		if (!read_done())
 			break;
@@ -787,9 +786,9 @@ MCSocket::processreadqueue()
 			MCscreen->addmessage(e->optr, e->message, MCscreen->clocktime(), params);
 		}
 		delete e;
-		/* (once, after the last read: at the end every read waiting
+		/* (once, after the last of them: at the end every read waiting
 		 * is done at once) */
-		if (nread == 0 && fd == 0 && revents == nil && object.IsValid())
+		if (nread == 0 && fd == 0 && (revents == nil || revents->message == nil) && object.IsValid())
 			MCscreen->delaymessage(object, MCM_socket_closed, MCNameGetString(name));
 		added = True;
 	}

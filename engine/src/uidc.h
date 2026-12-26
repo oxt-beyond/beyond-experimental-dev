@@ -731,7 +731,10 @@ public:
 	bool listmoves(MCExecContext& ctxt, MCListRef& r_list);
 	void stopmove(MCObject *optr, Boolean finish);
 	void handlemoves(real8 &curtime, real8 &eventtime);
-	void siguser();
+	// Sends what a signal asks for: the signal message, for USR1 and USR2, and on
+	// Linux shutDownRequest. True when it has: a script may have sent a message
+	// that is due now
+	bool siguser();
 	Boolean lookupcolor(MCStringRef s, MCColor *color);
 	void dropper(Window w, int2 mx, int2 my, MCColor *cptr);
 	bool parsecolor(MCStringRef p_string, MCColor& r_color);

@@ -1,0 +1,2095 @@
+--- include/pcre2.h
++++ include/pcre2.h
+@@ -162,6 +162,9 @@
+ #define PCRE2_EXTRA_NEVER_CALLOUT            0x00008000u  /* C */
+ #define PCRE2_EXTRA_TURKISH_CASING           0x00010000u  /* C */
+ 
++/* OXT-Beyond: the pattern means, and matches, what it does in PCRE 1 (8.45) */
++#define PCRE2_EXTRA_PCRE1                    0x80000000u  /* C */
++
+ /* These are for pcre2_jit_compile(). */
+ 
+ #define PCRE2_JIT_COMPLETE        0x00000001u  /* For full matching */
+--- src/pcre2_auto_possess.c
++++ src/pcre2_auto_possess.c
+@@ -638,7 +638,10 @@
+       case OP_SCBRA:
+       case OP_CBRAPOS:
+       case OP_SCBRAPOS:
+-      if (cb->had_recurse) return FALSE;
++
++      /* OXT-Beyond: PCRE 1 did it nevertheless. */
++
++      if (cb->had_recurse && !cb->pcre1) return FALSE;
+       break;
+ 
+       /* A script run might have to backtrack if the iterated item can match
+--- src/pcre2_compile.c
++++ src/pcre2_compile.c
+@@ -710,7 +710,7 @@
+     PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK|PCRE2_EXTRA_ASCII_BSD| \
+     PCRE2_EXTRA_ASCII_BSS|PCRE2_EXTRA_ASCII_BSW|PCRE2_EXTRA_ASCII_POSIX| \
+     PCRE2_EXTRA_ASCII_DIGIT|PCRE2_EXTRA_PYTHON_OCTAL|PCRE2_EXTRA_NO_BS0| \
+-    PCRE2_EXTRA_NEVER_CALLOUT)
++    PCRE2_EXTRA_NEVER_CALLOUT|PCRE2_EXTRA_PCRE1)
+ 
+ /* This is a table of start-of-pattern options such as (*UTF) and settings such
+ as (*LIMIT_MATCH=nnnn) and (*CRLF). For completeness and backward
+@@ -1348,7 +1348,7 @@
+ 
+ static BOOL
+ read_repeat_counts(PCRE2_SPTR *ptrptr, PCRE2_SPTR ptrend, uint32_t *minp,
+-  uint32_t *maxp, int *errorcodeptr)
++  uint32_t *maxp, uint32_t xoptions, int *errorcodeptr)
+ {
+ PCRE2_SPTR p = *ptrptr;
+ PCRE2_SPTR pp;
+@@ -1358,6 +1358,20 @@
+ int32_t max = REPEAT_UNLIMITED; /* This value is larger than MAX_REPEAT_COUNT */
+ 
+ *errorcodeptr = 0;
++
++/* OXT-Beyond: in PCRE 1 only {n}, {n,} and {n,m} are quantifiers. What has a
++space in it, or no first number, is literal text. */
++
++if ((xoptions & PCRE2_EXTRA_PCRE1) != 0)
++  {
++  pp = p;
++  if (pp >= ptrend || !IS_DIGIT(*pp)) return FALSE;
++  while (++pp < ptrend && IS_DIGIT(*pp)) {}
++  if (pp < ptrend && *pp == CHAR_COMMA)
++    while (++pp < ptrend && IS_DIGIT(*pp)) {}
++  if (pp >= ptrend || *pp != CHAR_RIGHT_CURLY_BRACKET) return FALSE;
++  }
++
+ while (p < ptrend && (*p == CHAR_SPACE || *p == CHAR_HT)) p++;
+ 
+ /* Check the syntax before interpreting. Otherwise, a non-quantifier sequence
+@@ -1590,7 +1604,7 @@
+ 
+       else
+         {
+-        if (!read_repeat_counts(&p, ptrend, NULL, NULL, errorcodeptr) &&
++        if (!read_repeat_counts(&p, ptrend, NULL, NULL, xoptions, errorcodeptr) &&
+              *errorcodeptr == 0)
+           {
+           ptr++; /* Skip over the opening brace */
+@@ -1631,6 +1645,9 @@
+     error. */
+ 
+     case CHAR_F:
++    if ((xoptions & (PCRE2_EXTRA_PCRE1|PCRE2_EXTRA_PCRE1_X)) ==
++        PCRE2_EXTRA_PCRE1) break;   /* OXT-Beyond: a letter F in PCRE 1 */
++    PCRE2_FALLTHROUGH /* Fall through */
+     case CHAR_l:
+     case CHAR_L:
+     *errorcodeptr = ERR37;
+@@ -1911,7 +1928,12 @@
+       /* \1 to \9 are always back references. \8x and \9x are too; \1x to \7x
+       are octal escapes if there are not that many previous captures. */
+ 
+-      if (s < 10 || c >= CHAR_8 || (unsigned)s <= bracount)
++      /* OXT-Beyond: in PCRE 1 only \1 to \7 always are. \8 and \9 with no such
++      group are the digits, and so is the first one of \8x and \9x. */
++
++      if (((xoptions & PCRE2_EXTRA_PCRE1) != 0)?
++            (s < 8 || (unsigned)s <= bracount) :
++            (s < 10 || c >= CHAR_8 || (unsigned)s <= bracount))
+         {
+         /* s > MAX_GROUP_NUMBER should not be possible because of read_number(),
+         but we keep it just to be safe and because it will also catch the
+@@ -2122,6 +2144,9 @@
+         simply forbid it. */
+         if (ptr >= ptrend || (cc = XDIGIT(*ptr)) == 0xff)
+           {
++          /* OXT-Beyond: in PCRE 1 it is, as in Perl. */
++          if ((xoptions & PCRE2_EXTRA_PCRE1) != 0) { c = 0; break; }
++
+           /* Not a hex digit */
+           *errorcodeptr = ERR78;
+           break;
+@@ -2171,7 +2196,9 @@
+     /* Handle \c in an ASCII/Unicode environment. */
+ 
+ #ifndef EBCDIC    /* ASCII/UTF-8 coding */
+-    if (c < 32 || c > 126)  /* Excludes all non-printable ASCII */
++    /* OXT-Beyond: PCRE 1 takes every ASCII character but the NUL. */
++    if (((xoptions & PCRE2_EXTRA_PCRE1) != 0)? (c == 0 || c > 127) :
++        (c < 32 || c > 126))  /* Excludes all non-printable ASCII */
+       {
+       *errorcodeptr = ERR68;
+       goto ESCAPE_FAILED_FORWARD;
+@@ -2209,6 +2236,12 @@
+     if in warning mode, but PCRE doesn't have a warning mode. */
+ 
+     default:
++
++    /* OXT-Beyond: in PCRE 1 a letter with no meaning is itself, unless (?X) is
++    in force. */
++    if ((xoptions & (PCRE2_EXTRA_PCRE1|PCRE2_EXTRA_PCRE1_X)) == PCRE2_EXTRA_PCRE1)
++      break;
++
+     *errorcodeptr = ERR3;
+     break;
+     }
+@@ -2425,6 +2458,12 @@
+     if (vptr == NULL || ptscript == PT_NOTSCRIPT)
+       {
+       *ptypeptr = PRIV(utt)[i].type;
++
++      /* OXT-Beyond: in PCRE 1 the name of a script is for the characters of
++      that script, not for all that are used with it. */
++
++      if (*ptypeptr == PT_SCX && vptr == NULL &&
++          (cb->cx->extra_options & PCRE2_EXTRA_PCRE1) != 0) *ptypeptr = PT_SC;
+       return TRUE;
+       }
+ 
+@@ -2928,7 +2967,9 @@
+   break;
+   }
+ 
+-if ((options & PCRE2_UCP) == 0 || (xoptions & ascii_option) != 0)
++if (((options & PCRE2_UCP) == 0 &&
++     (xoptions & PCRE2_EXTRA_PCRE1_UCP) == 0) ||              /* OXT-Beyond */
++    (xoptions & ascii_option) != 0)
+   {
+   *parsed_pattern++ = META_ESCAPE + escape;
+   }
+@@ -2977,7 +3018,7 @@
+ */
+ static ptrdiff_t
+ max_parsed_pattern(PCRE2_SPTR ptr, PCRE2_SPTR ptrend, BOOL utf,
+-  uint32_t options)
++  uint32_t options, uint32_t xoptions)
+ {
+ PCRE2_SIZE big32count = 0;
+ ptrdiff_t parsed_size_needed;
+@@ -3008,6 +3049,12 @@
+ if ((options & PCRE2_AUTO_CALLOUT) != 0)
+   parsed_size_needed += (ptrend - ptr) * 4;
+ 
++/* OXT-Beyond: when patterns are taken as in PCRE 1, a recursion has two items
++more (see SET_RECURSION). The shortest is four characters long. */
++
++if ((xoptions & PCRE2_EXTRA_PCRE1) != 0)
++  parsed_size_needed += (ptrend - ptr + 1) / 2;
++
+ return parsed_size_needed;
+ }
+ 
+@@ -3059,7 +3106,7 @@
+ 
+ #define PARSE_TRACKED_EXTRA_OPTIONS (PCRE2_EXTRA_CASELESS_RESTRICT| \
+   PCRE2_EXTRA_ASCII_BSD|PCRE2_EXTRA_ASCII_BSS|PCRE2_EXTRA_ASCII_BSW| \
+-  PCRE2_EXTRA_ASCII_DIGIT|PCRE2_EXTRA_ASCII_POSIX)
++  PCRE2_EXTRA_ASCII_DIGIT|PCRE2_EXTRA_ASCII_POSIX|PCRE2_EXTRA_PCRE1_X)
+ 
+ /* States used for analyzing ranges in character classes. The two OK values
+ must be last. */
+@@ -3254,7 +3301,7 @@
+   committing unsafe code. */
+   PCRE2_ASSERT((parsed_pattern - parsed_pattern_check) +
+                (parsed_pattern_extra - parsed_pattern_extra_check) <=
+-                 max_parsed_pattern(ptr_check, ptr, utf, options));
++                 max_parsed_pattern(ptr_check, ptr, utf, options, xoptions));
+   parsed_pattern_check = parsed_pattern;
+   parsed_pattern_extra_check = parsed_pattern_extra;
+   ptr_check = ptr;
+@@ -3454,6 +3501,8 @@
+     {
+     if (c < 256 && (cb->ctypes[c] & ctype_space) != 0) continue;
+ #ifdef SUPPORT_UNICODE
++    /* OXT-Beyond: PCRE 1 skips the isspace() characters only. */
++    if ((xoptions & PCRE2_EXTRA_PCRE1) == 0)
+     if (c == CHAR_NEL || (c|1) == 0x200f || (c|1) == 0x2029) continue;
+ #endif
+     if (c == CHAR_NUMBER_SIGN)
+@@ -3495,7 +3544,7 @@
+   if (c != CHAR_ASTERISK && c != CHAR_PLUS && c != CHAR_QUESTION_MARK &&
+        (c != CHAR_LEFT_CURLY_BRACKET ||
+          (tempptr = ptr,
+-         !read_repeat_counts(&tempptr, ptrend, NULL, NULL, &errorcode))))
++         !read_repeat_counts(&tempptr, ptrend, NULL, NULL, xoptions, &errorcode))))
+     {
+     if (after_manual_callout-- <= 0)
+       {
+@@ -3782,6 +3831,20 @@
+       /* \k and \g when used with braces are back references, whereas \g used
+       with quotes or angle brackets is a recursion */
+ 
++      /* OXT-Beyond: in PCRE 1 a recursion is atomic; see SET_RECURSION. */
++
++      if ((xoptions & PCRE2_EXTRA_PCRE1) != 0 && escape == ESC_g &&
++          terminator != CHAR_RIGHT_CURLY_BRACKET)
++        {
++        *parsed_pattern++ = META_ATOMIC;
++        *parsed_pattern++ = META_RECURSE_BYNAME;
++        *parsed_pattern++ = namelen;
++        PUTOFFSET(offset, parsed_pattern);
++        *parsed_pattern++ = META_KET;
++        okquantifier = TRUE;
++        break;
++        }
++
+       *parsed_pattern++ =
+         (escape == ESC_k || terminator == CHAR_RIGHT_CURLY_BRACKET)?
+           META_BACKREF_BYNAME : META_RECURSE_BYNAME;
+@@ -3829,7 +3892,7 @@
+ 
+     case CHAR_LEFT_CURLY_BRACKET:
+     if (!read_repeat_counts(&ptr, ptrend, &min_repeat, &max_repeat,
+-        &errorcode))
++        xoptions, &errorcode))
+       {
+       if (errorcode != 0) goto FAILED;     /* Error in quantifier. */
+       PARSED_LITERAL(c, parsed_pattern);   /* Not a quantifier */
+@@ -3916,7 +3979,8 @@
+         PUTOFFSET((PCRE2_SIZE)0, parsed_pattern);
+         }
+ 
+-      if ((options & PCRE2_UCP) == 0)
++      if ((options & PCRE2_UCP) == 0 &&
++          (xoptions & PCRE2_EXTRA_PCRE1_UCP) == 0)            /* OXT-Beyond */
+         *parsed_pattern++ = META_ESCAPE + ESC_w;
+       else
+         {
+@@ -4083,7 +4147,10 @@
+         case, the hyphen is treated as a literal, but for '-1' it is disallowed
+         (because it would be interpreted as range). */
+ 
+-        class_range_state = RANGE_FORBID_NO;
++        /* OXT-Beyond: in PCRE 1 a hyphen after it is a literal, as in Perl. */
++
++        class_range_state = ((xoptions & PCRE2_EXTRA_PCRE1) != 0)?
++          RANGE_NO : RANGE_FORBID_NO;
+         class_op_state = CLASS_OP_OPERAND;
+ 
+         /* When PCRE2_UCP is set, unless PCRE2_EXTRA_ASCII_POSIX is set, some
+@@ -4096,13 +4163,34 @@
+         some classes. */
+ 
+ #ifdef SUPPORT_UNICODE
+-        if ((options & PCRE2_UCP) != 0 &&
++        if (((options & PCRE2_UCP) != 0 ||
++             (xoptions & PCRE2_EXTRA_PCRE1_UCP) != 0) &&      /* OXT-Beyond */
+             (xoptions & PCRE2_EXTRA_ASCII_POSIX) == 0 &&
+             !((xoptions & PCRE2_EXTRA_ASCII_DIGIT) != 0 &&
+               (posix_class == PC_DIGIT || posix_class == PC_XDIGIT)))
+           {
+-          int ptype = posix_substitutes[2*posix_class];
+-          int pvalue = posix_substitutes[2*posix_class + 1];
++          int ptype, pvalue;
++
++          /* OXT-Beyond: PCRE 1 took any letter for [:lower:] and [:upper:]
++          when matching without case. */
++
++          if ((xoptions & PCRE2_EXTRA_PCRE1_UCP) != 0 &&
++              (options & PCRE2_CASELESS) != 0 && posix_class <= 2)
++            posix_class = 0;
++
++          ptype = posix_substitutes[2*posix_class];
++          pvalue = posix_substitutes[2*posix_class + 1];
++
++          /* OXT-Beyond: and it left [:cntrl:] and [:xdigit:] as they are. */
++
++          if ((xoptions & PCRE2_EXTRA_PCRE1_UCP) != 0)
++            {
++            if (ptype == PT_PXXDIGIT || (ptype == PT_PC && pvalue == ucp_Cc))
++              {
++              ptype = -1;
++              pvalue = 0;
++              }
++            }
+ 
+           if (ptype >= 0)
+             {
+@@ -4494,6 +4582,13 @@
+ 
+           case ESC_Q:
+           inescq = TRUE;  /* Enter literal mode */
++
++          /* OXT-Beyond: in PCRE 1, a hyphen makes no range with what is in
++          front of \Q\E. */
++
++          if ((xoptions & PCRE2_EXTRA_PCRE1) != 0 &&
++              class_range_state != RANGE_STARTED)
++            class_range_state = RANGE_NO;
+           goto CLASS_CONTINUE;
+ 
+           case ESC_E:     /* Ignore orphan \E */
+@@ -4502,6 +4597,7 @@
+           case ESC_B:     /* Always an error in a class */
+           case ESC_R:
+           case ESC_X:
++          if ((xoptions & PCRE2_EXTRA_PCRE1) != 0) goto PCRE1_CLASS_ESCAPE;
+           errorcode = ERR7;
+           goto FAILED;
+ 
+@@ -4544,7 +4640,10 @@
+             get converted to the general characteristic L&. That is, upper,
+             lower, and title case letters are all conflated. */
+ 
++            /* OXT-Beyond: PCRE 1 left them as they are. */
++
+             if ((options & PCRE2_CASELESS) != 0 && ptype == PT_PC &&
++                (xoptions & PCRE2_EXTRA_PCRE1) == 0 &&
+                 (pdata == ucp_Lu || pdata == ucp_Ll || pdata == ucp_Lt))
+               {
+               ptype = PT_LAMP;
+@@ -4575,6 +4674,19 @@
+           case ESC_G:
+           case ESC_K:
+           case ESC_C:
++
++          /* OXT-Beyond: in PCRE 1 they are the letters, unless (?X) is in
++          force. */
++
++          PCRE1_CLASS_ESCAPE:
++          if ((xoptions & (PCRE2_EXTRA_PCRE1|PCRE2_EXTRA_PCRE1_X)) ==
++              PCRE2_EXTRA_PCRE1)
++            {
++            c = ptr[-1];
++            char_is_literal = FALSE;
++            goto CLASS_LITERAL;
++            }
++
+           errorcode = ERR7;
+           goto FAILED;
+           }
+@@ -4613,7 +4725,10 @@
+           goto FAILED;
+           }
+ 
+-        class_range_state = RANGE_FORBID_NO;
++        /* OXT-Beyond: in PCRE 1 a hyphen after it is a literal, as in Perl. */
++
++        class_range_state = ((xoptions & PCRE2_EXTRA_PCRE1) != 0)?
++          RANGE_NO : RANGE_FORBID_NO;
+         class_op_state = CLASS_OP_OPERAND;
+         }
+ 
+@@ -5050,8 +5165,9 @@
+           switch (*ptr++)
+             {
+             case CHAR_MINUS:
+-            if (!hyphenok)
+-              {
++            if (!hyphenok &&
++                ((xoptions & PCRE2_EXTRA_PCRE1) == 0 || optset == &set))
++              {                     /* OXT-Beyond: PCRE 1 took any number */
+               errorcode = ERR94;
+               goto FAILED;
+               }
+@@ -5115,9 +5231,22 @@
+ 
+             /* If x appears twice it sets the extended extended option. */
+ 
++            /* OXT-Beyond: in PCRE 1 the second x says nothing new, and X makes
++            an escaped letter with no meaning an error. */
++
++            case CHAR_X:
++            if ((xoptions & PCRE2_EXTRA_PCRE1) == 0)
++              {
++              errorcode = ERR11;
++              goto FAILED;
++              }
++            *xoptset |= PCRE2_EXTRA_PCRE1_X;
++            break;
++
+             case CHAR_x:
+             *optset |= PCRE2_EXTENDED;
+-            if (ptr < ptrend && *ptr == CHAR_x)
++            if (ptr < ptrend && *ptr == CHAR_x &&
++                (xoptions & PCRE2_EXTRA_PCRE1) == 0)
+               {
+               *optset |= PCRE2_EXTENDED_MORE;
+               ptr++;
+@@ -5245,7 +5374,11 @@
+       PCRE2_ASSERT(i >= 0);  /* NB (?0) is permitted, represented by i=0 */
+       terminator = CHAR_NUL;
+ 
++      /* OXT-Beyond: in PCRE 1 what a recursion has matched is never tried
++      another way, so it is put into an atomic group there. */
++
+       SET_RECURSION:
++      if ((xoptions & PCRE2_EXTRA_PCRE1) != 0) *parsed_pattern++ = META_ATOMIC;
+       *parsed_pattern++ = META_RECURSE | (uint32_t)i;
+       offset = (PCRE2_SIZE)(ptr - cb->start_pattern);
+       /* End of recursive call by number handling */
+@@ -5258,6 +5391,7 @@
+       RECURSE_BY_NAME:
+       if (!read_name(&ptr, ptrend, utf, 0, &offset, &name,
+           &namelen, &errorcode, cb)) goto FAILED;
++      if ((xoptions & PCRE2_EXTRA_PCRE1) != 0) *parsed_pattern++ = META_ATOMIC;
+       *parsed_pattern++ = META_RECURSE_BYNAME;
+       *parsed_pattern++ = namelen;
+       terminator = CHAR_NUL;
+@@ -5267,7 +5401,11 @@
+       okquantifier = TRUE;
+ 
+       /* Arguments are not supported for \g construct. */
+-      if (terminator != CHAR_NUL) break;
++      if (terminator != CHAR_NUL)
++        {
++        if ((xoptions & PCRE2_EXTRA_PCRE1) != 0) *parsed_pattern++ = META_KET;
++        break;
++        }
+ 
+       if (ptr < ptrend && *ptr == CHAR_LEFT_PARENTHESIS)
+         {
+@@ -5279,6 +5417,7 @@
+       if (ptr >= ptrend || *ptr != CHAR_RIGHT_PARENTHESIS)
+         goto UNCLOSED_PARENTHESIS;
+ 
++      if ((xoptions & PCRE2_EXTRA_PCRE1) != 0) *parsed_pattern++ = META_KET;
+       ptr++;
+       break;
+ 
+@@ -5560,7 +5699,9 @@
+ 
+         else if (terminator == CHAR_RIGHT_PARENTHESIS)
+           {
+-          if (namelen == 6 && PRIV(strncmp_c8)(name, STRING_DEFINE, 6) == 0)
++          if (namelen == 6 && PRIV(strncmp_c8)(name, STRING_DEFINE, 6) == 0 &&
++              ((xoptions & PCRE2_EXTRA_PCRE1) == 0 ||         /* OXT-Beyond */
++               PRIV(compile_find_named_group)(name, 6, cb) == NULL))
+             *parsed_pattern = META_COND_DEFINE;
+           else
+             {
+@@ -5687,6 +5828,26 @@
+       terminator = CHAR_APOSTROPHE;    /* Terminator */
+ 
+       DEFINE_NAME:
++
++      /* OXT-Beyond: PCRE 1 took a name with nothing in it, but not in (?<>. No
++      reference can be made to it, so that the group is as good as one with no
++      name. */
++
++      if ((xoptions & PCRE2_EXTRA_PCRE1) != 0 && ptrend - ptr > 1 &&
++          ptr[1] == (PCRE2_UCHAR)terminator &&
++          (*ptr == CHAR_APOSTROPHE || ptr[-1] == CHAR_P))
++        {
++        if (cb->bracount >= MAX_GROUP_NUMBER)
++          {
++          errorcode = ERR97;
++          goto FAILED;
++          }
++        ptr += 2;
++        *parsed_pattern++ = META_CAPTURE | ++cb->bracount;
++        nest_depth++;
++        break;
++        }
++
+       if (!read_name(&ptr, ptrend, utf, terminator, &offset, &name, &namelen,
+           &errorcode, cb)) goto FAILED;
+ 
+@@ -5881,7 +6042,7 @@
+ 
+ PCRE2_ASSERT((parsed_pattern - parsed_pattern_check) +
+              (parsed_pattern_extra - parsed_pattern_extra_check) <=
+-               max_parsed_pattern(ptr_check, ptr, utf, options));
++               max_parsed_pattern(ptr_check, ptr, utf, options, xoptions));
+ 
+ /* Manage callout for the final item */
+ 
+@@ -5960,12 +6121,13 @@
+ Arguments:
+   code         pointer to the start of the group
+   skipassert   TRUE if certain assertions are to be skipped
++  pcre1        OXT-Beyond: TRUE to stop at what PCRE 1 did not know here
+ 
+ Returns:       pointer to the first significant opcode
+ */
+ 
+ static const PCRE2_UCHAR*
+-first_significant_code(PCRE2_SPTR code, BOOL skipassert)
++first_significant_code(PCRE2_SPTR code, BOOL skipassert, BOOL pcre1)
+ {
+ for (;;)
+   {
+@@ -6001,13 +6163,20 @@
+     code += GET(code, 1 + 2*LINK_SIZE);
+     break;
+ 
++    /* OXT-Beyond: go past all the branches of the group, not only the first;
++    /(?:b|(?=b)a){0}/ matches at the start of "ab". */
++
+     case OP_SKIPZERO:
+-    code += 2 + GET(code, 2) + LINK_SIZE;
++    if (pcre1) return code;
++    code++;
++    do code += GET(code, 1); while (*code == OP_ALT);
++    code += 1 + LINK_SIZE;
+     break;
+ 
+     case OP_COND:
+     case OP_SCOND:
+-    if (code[1+LINK_SIZE] != OP_FALSE ||   /* Not DEFINE */
++    if (pcre1 ||                           /* OXT-Beyond */
++        code[1+LINK_SIZE] != OP_FALSE ||   /* Not DEFINE */
+         code[GET(code, 1)] != OP_KET)      /* More than one branch */
+       return code;
+     code += GET(code, 1) + 1 + LINK_SIZE;
+@@ -6018,6 +6187,7 @@
+     case OP_PRUNE_ARG:
+     case OP_SKIP_ARG:
+     case OP_THEN_ARG:
++    if (pcre1) return code;                                   /* OXT-Beyond */
+     code += code[1] + PRIV(OP_lengths)[*code];
+     break;
+ 
+@@ -6359,6 +6529,9 @@
+ 
+       /* Handle a negative one-character class */
+ 
++      if (cb->pcre1 && (c == CHAR_CR || c == CHAR_NL))        /* OXT-Beyond */
++        cb->external_flags |= PCRE2_HASCRORLF;
++
+       zeroreqcu = reqcu;
+       zeroreqcuflags = reqcuflags;
+       if (firstcuflags == REQ_UNSET) firstcuflags = REQ_NONE;
+@@ -6414,8 +6587,11 @@
+     are ASCII. When Turkish casing applies, an 'i' does not match its normal
+     Unicode "othercase". */
+ 
++    /* OXT-Beyond: PCRE 1 left it a class, so it set no first code unit, which
++    shows after (*COMMIT). */
++
+     if (meta == META_CLASS && pptr[1] < META_END && pptr[2] < META_END &&
+-        pptr[3] == META_CLASS_END)
++        pptr[3] == META_CLASS_END && (xoptions & PCRE2_EXTRA_PCRE1) == 0)
+       {
+       uint32_t c = pptr[1];
+ 
+@@ -6489,7 +6665,9 @@
+     case META_ACCEPT:
+     cb->had_accept = had_accept = TRUE;
+     for (oc = open_caps;
+-         oc != NULL && oc->assert_depth >= cb->assert_depth;
++         oc != NULL && (oc->assert_depth >= cb->assert_depth ||
++           /* OXT-Beyond: in PCRE 1 those outside an assertion as well */
++           (xoptions & PCRE2_EXTRA_PCRE1) != 0);
+          oc = oc->next)
+       {
+       if (lengthptr != NULL)
+@@ -6511,6 +6689,8 @@
+     cb->had_pruneorskip = TRUE;
+     PCRE2_FALLTHROUGH /* Fall through */
+     case META_COMMIT:
++    cb->pcre1_no_study = TRUE;       /* OXT-Beyond */
++    PCRE2_FALLTHROUGH /* Fall through */
+     case META_FAIL:
+     *code++ = verbops[(meta - META_MARK) >> 16];
+     break;
+@@ -6535,8 +6715,10 @@
+     case META_SKIP_ARG:
+     cb->had_pruneorskip = TRUE;
+     PCRE2_FALLTHROUGH /* Fall through */
+-    case META_MARK:
+     case META_COMMIT_ARG:
++    cb->pcre1_no_study = TRUE;       /* OXT-Beyond */
++    PCRE2_FALLTHROUGH /* Fall through */
++    case META_MARK:
+     VERB_ARG:
+     *code++ = verbops[(meta - META_MARK) >> 16];
+     /* The length is in characters. */
+@@ -6687,6 +6869,9 @@
+           for (i = 1; i < length; i++)
+             {
+             groupnumber = groupnumber * 10 + (name[i] - CHAR_0);
++            if (groupnumber > MAX_GROUP_NUMBER &&
++                (xoptions & PCRE2_EXTRA_PCRE1) != 0)          /* OXT-Beyond */
++              groupnumber = MAX_GROUP_NUMBER;
+             if (groupnumber > MAX_GROUP_NUMBER)
+               {
+               *errorcodeptr = ERR61;
+@@ -6696,7 +6881,10 @@
+             }
+           }
+ 
+-        if (meta != META_COND_RNUMBER || groupnumber > cb->bracount)
++        /* OXT-Beyond: PCRE 1 does not ask if there is a group of that number. */
++
++        if (meta != META_COND_RNUMBER || (groupnumber > cb->bracount &&
++             (xoptions & PCRE2_EXTRA_PCRE1) == 0))
+           {
+           *errorcodeptr = ERR15;
+           cb->erroroffset = offset;
+@@ -6747,6 +6935,8 @@
+       which is the second phase of compilation. */
+       int count, index;
+       named_group *ng;
++      uint32_t pcre1_map = cb->backref_map;                   /* OXT-Beyond */
++      uint32_t pcre1_top = cb->top_backref;
+ 
+       /* Generate code using the data
+       collected in the pre-processing phase. */
+@@ -6777,6 +6967,16 @@
+       if (!PRIV(compile_find_dupname_details)(ng->name, ng->length, &index,
+             &count, errorcodeptr, cb)) return 0;
+ 
++      /* OXT-Beyond: in PCRE 1 this does not count as a back reference, and only
++      the first group of the name is sure to have room for what it captures. */
++
++      if ((xoptions & PCRE2_EXTRA_PCRE1) != 0)
++        {
++        cb->backref_map = pcre1_map;
++        cb->top_backref = GET2(cb->name_table, index * cb->name_entry_size);
++        if (cb->top_backref < pcre1_top) cb->top_backref = pcre1_top;
++        }
++
+       /* A duplicated name was found. Note that if an R<digits> name is found
+       (META_COND_RNUMBER), it is a reference test, not a recursion test. */
+ 
+@@ -7064,7 +7264,11 @@
+       no firstcu, set "none" for the whole branch. In both cases, a zero
+       repeat forces firstcu to "none". */
+ 
+-      if (firstcuflags == REQ_UNSET && subfirstcuflags != REQ_UNSET)
++      /* OXT-Beyond: in PCRE 1 a subpattern with nothing in it that could set a
++      firstcu sets "none" as well, which shows after (*COMMIT). */
++
++      if (firstcuflags == REQ_UNSET && (subfirstcuflags != REQ_UNSET ||
++           (xoptions & PCRE2_EXTRA_PCRE1) != 0))
+         {
+         if (subfirstcuflags < REQ_NONE)
+           {
+@@ -7174,6 +7378,27 @@
+         goto HANDLE_SINGLE_REFERENCE;
+         }
+ 
++      /* OXT-Beyond: is it inside one of the groups of that name? See
++      HANDLE_SINGLE_REFERENCE. */
++
++      if ((xoptions & PCRE2_EXTRA_PCRE1) != 0)
++        {
++        uint32_t i;
++        named_group *dup = cb->named_groups;
++        for (i = 0; i < cb->names_found; i++, dup++)
++          {
++          if (dup->name != ng->name) continue;    /* Duplicates share it */
++          for (oc = open_caps; oc != NULL; oc = oc->next)
++            {
++            if (oc->number == dup->number)
++              {
++              oc->atomic = TRUE;
++              break;
++              }
++            }
++          }
++        }
++
+       /* If a back reference name is duplicated, we generate a different
+       opcode to a numerical back reference. In the second pass we must
+       search for the index and count in the final name table. */
+@@ -7561,6 +7786,13 @@
+ 
+         if (op_previous < OP_ONCE)    /* Assertion */
+           {
++          /* OXT-Beyond: PCRE 1 did force it. */
++          if ((xoptions & PCRE2_EXTRA_PCRE1) != 0)
++            {
++            if (repeat_min > 0) goto END_REPEAT;
++            if (repeat_max > 1) repeat_max = 1;
++            }
++          else
+           if (repeat_max == REPEAT_UNLIMITED) repeat_max = repeat_min + 1;
+           }
+ 
+@@ -8153,6 +8385,18 @@
+ 
+     HANDLE_SINGLE_REFERENCE:
+     if (firstcuflags == REQ_UNSET) zerofirstcuflags = firstcuflags = REQ_NONE;
++
++    /* OXT-Beyond: PCRE 1 did not forget what was set before it when the
++    reference may be repeated zero times, which shows after (*COMMIT). */
++
++    if ((xoptions & PCRE2_EXTRA_PCRE1) != 0)
++      {
++      zerofirstcu = firstcu;
++      zerofirstcuflags = firstcuflags;
++      zeroreqcu = reqcu;
++      zeroreqcuflags = reqcuflags;
++      }
++
+     *code++ = ((options & PCRE2_CASELESS) != 0)? OP_REFI : OP_REF;
+     PUT2INC(code, 0, meta_arg);
+     if ((options & PCRE2_CASELESS) != 0)
+@@ -8168,6 +8412,21 @@
+ 
+     cb->backref_map |= (meta_arg < 32)? (1u << meta_arg) : 1;
+     if (meta_arg > cb->top_backref) cb->top_backref = meta_arg;
++
++    /* OXT-Beyond: in PCRE 1 a group with a reference to itself is atomic. It
++    is made so where it ends, in compile_regex(). */
++
++    if ((xoptions & PCRE2_EXTRA_PCRE1) != 0)
++      {
++      for (oc = open_caps; oc != NULL; oc = oc->next)
++        {
++        if (oc->number == meta_arg)
++          {
++          oc->atomic = TRUE;
++          break;
++          }
++        }
++      }
+     break;
+ 
+ 
+@@ -8189,6 +8448,7 @@
+       return 0;
+       }
+     HANDLE_NUMERICAL_RECURSION:
++    cb->pcre1_no_study = TRUE;       /* OXT-Beyond */
+     *code = OP_RECURSE;
+     PUT(code, 1, meta_arg);
+     code += 1 + LINK_SIZE;
+@@ -8302,7 +8562,10 @@
+       converted to the general characteristic L&. That is, upper, lower, and
+       title case letters are all conflated. */
+ 
++      /* OXT-Beyond: PCRE 1 left them as they are. */
++
+       if ((options & PCRE2_CASELESS) != 0 && ptype == PT_PC &&
++          (xoptions & PCRE2_EXTRA_PCRE1) == 0 &&
+           (pdata == ucp_Lu || pdata == ucp_Ll || pdata == ucp_Lt))
+         {
+         ptype = PT_LAMP;
+@@ -8320,6 +8583,13 @@
+           memset(code, 0, 32);
+           code += 32 / sizeof(PCRE2_UCHAR);
+           }
++        else if ((xoptions & PCRE2_EXTRA_PCRE1) != 0)
++          {
++          /* OXT-Beyond: not anchored in PCRE 1. */
++          *code++ = OP_NCLASS;
++          memset(code, 0xff, 32);
++          code += 32 / sizeof(PCRE2_UCHAR);
++          }
+         else
+           *code++ = OP_ALLANY;
+         }
+@@ -8370,7 +8640,8 @@
+ 
+       case ESC_B:
+       case ESC_b:
+-      if ((options & PCRE2_UCP) != 0 && (xoptions & PCRE2_EXTRA_ASCII_BSW) == 0)
++      if (((options & PCRE2_UCP) != 0 && (xoptions & PCRE2_EXTRA_ASCII_BSW) == 0)
++          || (xoptions & PCRE2_EXTRA_PCRE1_UCP) != 0)         /* OXT-Beyond */
+         meta_arg = (meta_arg == ESC_B)? OP_NOT_UCP_WORD_BOUNDARY :
+           OP_UCP_WORD_BOUNDARY;
+       PCRE2_FALLTHROUGH /* Fall through */
+@@ -8647,6 +8918,7 @@
+   capitem.number = capnumber;
+   capitem.next = open_caps;
+   capitem.assert_depth = cb->assert_depth;
++  capitem.atomic = FALSE;                   /* OXT-Beyond */
+   open_caps = &capitem;
+   }
+ 
+@@ -8793,6 +9065,22 @@
+     PUT(code, 1, (uint32_t)(code - start_bracket));
+     code += 1 + LINK_SIZE;
+ 
++    /* OXT-Beyond: in PCRE 1 a capturing group with a back reference to itself
++    is atomic, so put it into atomic brackets, as PCRE2 did up to 10.34. */
++
++    if (capnumber > 0 && capitem.atomic)
++      {
++      (void)memmove(start_bracket + 1 + LINK_SIZE, start_bracket,
++        CU2BYTES(code - start_bracket));
++      *start_bracket = OP_ONCE;
++      code += 1 + LINK_SIZE;
++      PUT(start_bracket, 1, (uint32_t)(code - start_bracket));
++      *code = OP_KET;
++      PUT(code, 1, (uint32_t)(code - start_bracket));
++      code += 1 + LINK_SIZE;
++      length += 2 + 2*LINK_SIZE;
++      }
++
+     /* Set values to pass back */
+ 
+     *codeptr = code;
+@@ -8913,7 +9201,7 @@
+ {
+ do {
+    PCRE2_SPTR scode = first_significant_code(
+-     code + PRIV(OP_lengths)[*code], FALSE);
++     code + PRIV(OP_lengths)[*code], FALSE, cb->pcre1);       /* OXT-Beyond */
+    int op = *scode;
+ 
+    /* Non-capturing brackets */
+@@ -8970,7 +9258,9 @@
+              op == OP_TYPEPOSSTAR))
+      {
+      if (scode[1] != OP_ALLANY || (bracket_map & cb->backref_map) != 0 ||
+-         atomcount > 0 || cb->had_pruneorskip || inassert || !dotstar_anchor)
++         atomcount > 0 || cb->had_pruneorskip || !dotstar_anchor ||
++         /* OXT-Beyond: PCRE 1 did not see that this is wrong in an assertion */
++         (inassert && !cb->pcre1))
+        return FALSE;
+      }
+ 
+@@ -9018,7 +9308,7 @@
+ {
+ do {
+    PCRE2_SPTR scode = first_significant_code(
+-     code + PRIV(OP_lengths)[*code], FALSE);
++     code + PRIV(OP_lengths)[*code], FALSE, cb->pcre1);       /* OXT-Beyond */
+    int op = *scode;
+ 
+    /* If we are at the start of a conditional assertion group, *both* the
+@@ -9051,7 +9341,7 @@
+        scode += 1 + LINK_SIZE;
+        break;
+        }
+-     scode = first_significant_code(scode, FALSE);
++     scode = first_significant_code(scode, FALSE, cb->pcre1); /* OXT-Beyond */
+      op = *scode;
+      }
+ 
+@@ -9293,7 +9583,8 @@
+ */
+ 
+ static uint32_t
+-find_firstassertedcu(PCRE2_SPTR code, uint32_t *flags, uint32_t inassert)
++find_firstassertedcu(PCRE2_SPTR code, uint32_t *flags, uint32_t inassert,
++  BOOL pcre1)                                                 /* OXT-Beyond */
+ {
+ uint32_t c = 0;
+ uint32_t cflags = REQ_NONE;
+@@ -9304,7 +9595,8 @@
+    uint32_t dflags;
+    int xl = (*code == OP_CBRA || *code == OP_SCBRA ||
+              *code == OP_CBRAPOS || *code == OP_SCBRAPOS)? IMM2_SIZE:0;
+-   PCRE2_SPTR scode = first_significant_code(code + 1+LINK_SIZE + xl, TRUE);
++   PCRE2_SPTR scode = first_significant_code(code + 1+LINK_SIZE + xl, TRUE,
++     pcre1);                                                  /* OXT-Beyond */
+    PCRE2_UCHAR op = *scode;
+ 
+    switch(op)
+@@ -9322,8 +9614,9 @@
+      case OP_ASSERT_NA:
+      case OP_ONCE:
+      case OP_SCRIPT_RUN:
+-     d = find_firstassertedcu(scode, &dflags, inassert +
+-       ((op == OP_ASSERT || op == OP_ASSERT_NA)?1:0));
++     d = find_firstassertedcu(scode, &dflags,
++       (pcre1? 0 : inassert) +                                /* OXT-Beyond */
++       ((op == OP_ASSERT || op == OP_ASSERT_NA)?1:0), pcre1);
+      if (dflags >= REQ_NONE) return 0;
+      if (cflags >= REQ_NONE) { c = d; cflags = dflags; }
+        else if (c != d || cflags != dflags) return 0;
+@@ -9620,7 +9913,7 @@
+ more often when (?| groups are present in the pattern because their length
+ cannot be cached. */
+ 
+-if ((*lcptr)++ > 2000)
++if ((*lcptr)++ > (cb->pcre1? 1000000 : 2000))                 /* OXT-Beyond */
+   {
+   *errcodeptr = ERR35;  /* Lookbehind is too complicated */
+   return -1;
+@@ -9709,6 +10002,17 @@
+ 
+     case META_ESCAPE:
+     escape = META_DATA(*pptr);
++
++    /* OXT-Beyond: PCRE 1 took any of them, repeated n times, for n characters. */
++
++    if (cb->pcre1 && pptr[1] >= META_MINMAX && pptr[1] <= META_MINMAX_QUERY &&
++        pptr[2] == pptr[3] &&
++        (escape == ESC_X || escape == ESC_R || escape == ESC_C))
++      {
++      itemlength = itemminlength = 1;
++      break;
++      }
++
+     if (escape == ESC_X) return -1;
+     if (escape == ESC_R)
+       {
+@@ -9736,11 +10040,24 @@
+     case META_LOOKAHEADNOT:
+     case META_LOOKAHEAD_NA:
+     case META_SCS:
+-    *errcodeptr = check_lookbehinds(pptr + 1, &pptr, recurses, cb, lcptr);
+-    if (*errcodeptr != 0) return -1;
++
++    /* OXT-Beyond: PCRE 1 did not look into an assertion here. In a group that
++    is called there is no need to: its turn comes where the group is. */
++
++    if (cb->pcre1 && recurses != NULL)
++      {
++      pptr = parsed_skip(pptr + 1, PSKIP_KET);
++      if (pptr == NULL) goto PARSED_SKIP_FAILED;
++      }
++    else
++      {
++      *errcodeptr = check_lookbehinds(pptr + 1, &pptr, recurses, cb, lcptr);
++      if (*errcodeptr != 0) return -1;
++      }
+ 
+     /* Ignore any qualifiers that follow a lookahead assertion. */
+ 
++    IGNORE_QUALIFIER:                                         /* OXT-Beyond */
+     switch (pptr[1])
+       {
+       case META_ASTERISK:
+@@ -9774,8 +10091,15 @@
+     case META_LOOKBEHIND:
+     case META_LOOKBEHINDNOT:
+     case META_LOOKBEHIND_NA:
++    if (cb->pcre1 && recurses != NULL)                        /* OXT-Beyond */
++      {
++      pptr = parsed_skip(pptr + 1, PSKIP_KET);
++      if (pptr == NULL) goto PARSED_SKIP_FAILED;
++      goto IGNORE_QUALIFIER;
++      }
+     if (!set_lookbehind_lengths(&pptr, errcodeptr, lcptr, recurses, cb))
+       return -1;
++    if (cb->pcre1) goto IGNORE_QUALIFIER;                     /* OXT-Beyond */
+     break;
+ 
+     /* Back references and recursions are handled by very similar code. At this
+@@ -9785,6 +10109,13 @@
+     and whether or not this name is duplicated. */
+ 
+     case META_BACKREF_BYNAME:
++    if (cb->pcre1 && pptr[2 + SIZEOFFSET] >= META_MINMAX &&   /* OXT-Beyond */
++        pptr[2 + SIZEOFFSET] <= META_MINMAX_QUERY &&
++        pptr[4 + SIZEOFFSET] == 0)
++      {
++      pptr += 1 + SIZEOFFSET;   /* Repeated zero times: PCRE 1 left it out */
++      break;
++      }
+     if ((cb->external_options & PCRE2_MATCH_UNSET_BACKREF) != 0)
+       goto ISNOTFIXED;
+     PCRE2_FALLTHROUGH /* Fall through */
+@@ -9826,6 +10157,16 @@
+     64-bit systems. */
+ 
+     case META_BACKREF:
++    if (cb->pcre1)                                            /* OXT-Beyond */
++      {
++      uint32_t *next = pptr + ((META_DATA(*pptr) >= 10)? SIZEOFFSET : 0);
++      if (next[1] >= META_MINMAX && next[1] <= META_MINMAX_QUERY &&
++          next[3] == 0)
++        {
++        pptr = next;            /* Repeated zero times: PCRE 1 left it out */
++        break;
++        }
++      }
+     if ((cb->external_options & PCRE2_MATCH_UNSET_BACKREF) != 0 ||
+         (cb->external_flags & PCRE2_DUPCAPUSED) != 0)
+       goto ISNOTFIXED;
+@@ -9893,6 +10234,25 @@
+     unpaired ket. */
+ 
+     case META_COND_DEFINE:
++
++    /* OXT-Beyond: PCRE 1 counted what is in it, once however often it is
++    repeated, and took nothing that has no fixed length. */
++
++    if (cb->pcre1)
++      {
++      uint32_t *dptr = pptr + 1 + SIZEOFFSET;
++      PCRE2_SIZE save_erroroffset = cb->erroroffset;
++      grouplength = get_grouplength(&dptr, &groupminlength, FALSE, errcodeptr,
++        lcptr, 0, recurses, cb);
++      if (grouplength >= 0 && grouplength == groupminlength)
++        itemlength = itemminlength = grouplength;
++      *errcodeptr = 0;
++      cb->erroroffset = save_erroroffset;
++      pptr = parsed_skip(pptr + 1, PSKIP_KET);
++      if (pptr == NULL) goto PARSED_SKIP_FAILED;
++      goto IGNORE_QUALIFIER;
++      }
++
+     pptr = parsed_skip(pptr + 1, PSKIP_KET);
+     break;
+ 
+@@ -10450,6 +10810,12 @@
+ 
+ tables = (ccontext->tables != NULL)? ccontext->tables : PRIV(default_tables);
+ 
++/* OXT-Beyond: the ones that the engine has always had. */
++
++if ((ccontext->extra_options & PCRE2_EXTRA_PCRE1) != 0 &&
++    tables == PRIV(default_tables))
++  tables = PRIV(pcre1_tables);
++
+ cb.lcc = tables + lcc_offset;          /* Individual */
+ cb.fcc = tables + fcc_offset;          /*   character */
+ cb.cbits = tables + cbits_offset;      /*      tables */
+@@ -10458,6 +10824,7 @@
+ cb.assert_depth = 0;
+ cb.bracount = 0;
+ cb.cx = ccontext;
++cb.pcre1 = (ccontext->extra_options & PCRE2_EXTRA_PCRE1) != 0; /* OXT-Beyond */
+ cb.dupnames = FALSE;
+ cb.end_pattern = pattern + patlen;
+ cb.erroroffset = 0;
+@@ -10572,7 +10939,9 @@
+             if (c > UINT32_MAX / 10 - 1) break;   /* Integer overflow */
+             c = c*10 + (ptr[pp++] - CHAR_0);
+             }
+-          if (pp >= patlen || pp == skipatstart || ptr[pp] != CHAR_RIGHT_PARENTHESIS)
++          if (pp >= patlen || ptr[pp] != CHAR_RIGHT_PARENTHESIS ||
++              (pp == skipatstart &&                           /* OXT-Beyond */
++               (xoptions & PCRE2_EXTRA_PCRE1) == 0))
+             {
+             errorcode = ERR60;
+             ptr += pp;
+@@ -10674,6 +11043,16 @@
+   goto HAD_EARLY_ERROR;
+   }
+ 
++/* OXT-Beyond: in PCRE 1 it is about \d \s \w \b and the POSIX classes only, and
++not about which characters are the same without case. */
++
++if (ucp && (xoptions & PCRE2_EXTRA_PCRE1) != 0)
++  {
++  ucp = FALSE;
++  cb.external_options &= ~PCRE2_UCP;
++  xoptions |= PCRE2_EXTRA_PCRE1_UCP;
++  }
++
+ /* PCRE2_EXTRA_TURKISH_CASING checks */
+ 
+ if ((xoptions & PCRE2_EXTRA_TURKISH_CASING) != 0)
+@@ -10755,7 +11134,8 @@
+ /* Ensure that the parsed pattern buffer is big enough. For many smaller
+ patterns the vector on the stack (which was set up above) can be used. */
+ 
+-parsed_size_needed = max_parsed_pattern(ptr, cb.end_pattern, utf, options);
++parsed_size_needed = max_parsed_pattern(ptr, cb.end_pattern, utf, options,
++  xoptions);
+ 
+ /* Allow for 2x uint32_t at the start and 2 at the end, for
+ PCRE2_EXTRA_MATCH_WORD or PCRE2_EXTRA_MATCH_LINE (which are exclusive). */
+@@ -11000,6 +11380,7 @@
+ cb.req_varyopt = 0;
+ cb.had_accept = FALSE;
+ cb.had_pruneorskip = FALSE;
++cb.pcre1_no_study = FALSE;           /* OXT-Beyond */
+ #ifdef SUPPORT_WIDE_CHARS
+ cb.char_lists_size = 0;
+ #endif
+@@ -11192,13 +11573,16 @@
+ 
+   if (firstcuflags >= REQ_NONE) {
+     uint32_t assertedcuflags = 0;
+-    uint32_t assertedcu = find_firstassertedcu(codestart, &assertedcuflags, 0);
++    uint32_t assertedcu =
++      find_firstassertedcu(codestart, &assertedcuflags, 0,
++        cb.pcre1);                                            /* OXT-Beyond */
+     /* It would be wrong to use the asserted first code unit as `firstcu` for
+      * regexes which are able to match a 1-character string (e.g. /(?=a)b?a/)
+      * For that example, if we set both firstcu and reqcu to 'a', it would mean
+      * the subject string needs to be at least 2 characters long, which is wrong.
+      * With more analysis, we would be able to set firstcu in more cases. */
+-    if (assertedcuflags < REQ_NONE && assertedcu != reqcu) {
++    /* OXT-Beyond: PCRE 1 did set both. */
++    if (assertedcuflags < REQ_NONE && (assertedcu != reqcu || cb.pcre1)) {
+       firstcu = assertedcu;
+       firstcuflags = assertedcuflags;
+     }
+@@ -11308,7 +11692,12 @@
+   /* Study the compiled pattern to set up information such as a bitmap of
+   starting code units and a minimum matching length. */
+ 
+-  study_rc = PRIV(study)(re);
++  /* OXT-Beyond: where these make a match start changes what a backtracking verb
++  does, and if a recursion loop is met. The engine did not have PCRE 1 study its
++  patterns, so it had only the first and the last code unit. */
++
++  study_rc = ((xoptions & PCRE2_EXTRA_PCRE1) != 0 && cb.pcre1_no_study)? 0 :
++    PRIV(study)(re);
+   /* LCOV_EXCL_START */
+   if (study_rc != 0)
+     {
+--- src/pcre2_compile.h
++++ src/pcre2_compile.h
+@@ -287,6 +287,12 @@
+ #define PC_PUNCT  10
+ #define PC_XDIGIT 13
+ 
++/* OXT-Beyond: set by (?X) and by (*UCP) in a pattern that PCRE2_EXTRA_PCRE1 is
++set for. */
++
++#define PCRE2_EXTRA_PCRE1_X   0x40000000u
++#define PCRE2_EXTRA_PCRE1_UCP 0x20000000u
++
+ extern const int PRIV(posix_class_maps)[];
+ 
+ /* Defines for hash_dup member in named_group structure. */
+--- src/pcre2_compile_class.c
++++ src/pcre2_compile_class.c
+@@ -119,6 +119,7 @@
+ #define PARSE_CLASS_CASELESS_UTF      0x2
+ #define PARSE_CLASS_RESTRICTED_UTF    0x4
+ #define PARSE_CLASS_TURKISH_UTF       0x8
++#define PARSE_CLASS_PCRE1_NARROW      0x10                    /* OXT-Beyond */
+ 
+ /* Get the range of nocase characters which includes the
+ 'c' character passed as argument, or directly follows 'c'. */
+@@ -347,6 +348,36 @@
+   return result;
+ }
+ 
++/* OXT-Beyond: does a class have a property, \p or \P, in it? */
++
++static BOOL
++class_has_property(const uint32_t *ptr)
++{
++for (;; ptr++)
++  {
++  switch (META_CODE(*ptr))
++    {
++    case META_ESCAPE:
++    if (META_DATA(*ptr) == ESC_p || META_DATA(*ptr) == ESC_P) return TRUE;
++    break;
++
++    case META_POSIX:
++    case META_POSIX_NEG:
++    case META_BIGVALUE:
++    ptr++;
++    break;
++
++    case META_RANGE_LITERAL:
++    case META_RANGE_ESCAPED:
++    break;
++
++    CLASS_END_CASES(*ptr)
++    if (*ptr >= META_END) return FALSE;
++    break;
++    }
++  }
++}
++
+ static uint32_t *
+ append_non_ascii_range(uint32_t options, uint32_t *buffer)
+ {
+@@ -376,6 +407,7 @@
+         case ESC_D:
+         case ESC_W:
+         case ESC_S:
++        if ((options & PARSE_CLASS_PCRE1_NARROW) != 0) break; /* OXT-Beyond */
+         buffer = append_non_ascii_range(options, buffer);
+         total_size += 2;
+         break;
+@@ -422,9 +454,10 @@
+       ptr++;
+       continue;
+     case META_POSIX_NEG:
++      ptr += 2;
++      if ((options & PARSE_CLASS_PCRE1_NARROW) != 0) continue; /* OXT-Beyond */
+       buffer = append_non_ascii_range(options, buffer);
+       total_size += 2;
+-      ptr += 2;
+       continue;
+     case META_POSIX:
+       ptr += 2;
+@@ -498,7 +531,8 @@
+ 
+ static class_ranges *
+ compile_optimize_class(uint32_t *start_ptr, uint32_t options,
+-  uint32_t xoptions, int *errorcodeptr, compile_block *cb)
++  uint32_t xoptions, int *errorcodeptr, compile_block *cb,
++  BOOL pcre1_narrow)                                          /* OXT-Beyond */
+ {
+ class_ranges* cranges;
+ uint32_t *ptr;
+@@ -529,6 +563,11 @@
+ (void)xoptions;  /* Avoid compiler warning. */
+ #endif
+ 
++/* OXT-Beyond: in PCRE 1, \D, \S, \W and [:^xxx:] say nothing about characters
++> 255 in a negated class with a property in it. */
++
++if (pcre1_narrow) class_options |= PARSE_CLASS_PCRE1_NARROW;
++
+ /* Compute required space for the range. */
+ 
+ range_list_size = parse_class(start_ptr, class_options, NULL);
+@@ -1087,6 +1126,8 @@
+ uint32_t *pptr = start_ptr;
+ PCRE2_UCHAR *code = *pcode;
+ BOOL should_flip_negation;
++BOOL pcre1_narrow = cb->pcre1 && negate_class &&              /* OXT-Beyond */
++  (xoptions & PCRE2_EXTRA_PCRE1_UCP) == 0 && class_has_property(start_ptr);
+ const uint8_t *cbits = cb->cbits;
+ /* Some functions such as add_to_class() or eclass processing
+ expects that the bitset is stored in cb->classbits.classbits. */
+@@ -1131,7 +1172,8 @@
+   {
+   if (lengthptr != NULL)
+     {
+-    cranges = compile_optimize_class(pptr, options, xoptions, errorcodeptr, cb);
++    cranges = compile_optimize_class(pptr, options, xoptions, errorcodeptr, cb,
++      pcre1_narrow);                                          /* OXT-Beyond */
+ 
+     if (cranges == NULL)
+       return NULL;
+@@ -1456,6 +1498,11 @@
+ 
+         PRIV(update_classbits)(ptype, pdata, (escape == ESC_P), classbits);
+ 
++        /* OXT-Beyond: xclass() does not know whose \w this is. For what is in
++        the bit map the two are the same. */
++
++        if (ptype == PT_WORD && cb->pcre1) ptype = PT_PCRE1_WORD;
++
+         if ((xclass_props & XCLASS_HIGH_ANY) == 0)
+           {
+           if (lengthptr != NULL)
+@@ -1580,6 +1627,8 @@
+ 
+ END_PROCESSING:
+ 
++if (pcre1_narrow) should_flip_negation = FALSE;               /* OXT-Beyond */
++
+ #ifdef SUPPORT_WIDE_CHARS
+ PCRE2_ASSERT((xclass_props & XCLASS_HAS_PROPS) == 0 ||
+              (xclass_props & XCLASS_HIGH_ANY) == 0);
+@@ -1851,7 +1900,12 @@
+   for (int i = 0; i < 8; i++) classwords[i] = ~classwords[i];
+   }
+ 
+-if ((SELECT_VALUE8(!utf, 0) || negate_class != should_flip_negation) &&
++/* OXT-Beyond: PCRE 1 left this one a class. As OP_ALLANY it would anchor a
++pattern that starts with it, even where that is wrong: [\s\S] in a possessive
++group. */
++
++if ((xoptions & PCRE2_EXTRA_PCRE1) == 0 &&
++    (SELECT_VALUE8(!utf, 0) || negate_class != should_flip_negation) &&
+     cb->classbits.classwords[0] == ~(uint32_t)0)
+   {
+   const uint32_t *classwords = cb->classbits.classwords;
+--- src/pcre2_internal.h
++++ src/pcre2_internal.h
+@@ -1470,6 +1470,10 @@
+ #define PT_PXPUNCT   16    /* [:punct:] - punctuation characters */
+ #define PT_PXXDIGIT  17    /* [:xdigit:] - hex digits */
+ 
++/* OXT-Beyond: \w and \p{Xwd} as in PCRE 1, when PCRE2_EXTRA_PCRE1 is set. */
++
++#define PT_PCRE1_WORD 18   /* L, N, or underscore */
++
+ /* This value is used when parsing \p and \P escapes to indicate that neither
+ \p{script:...} nor \p{scx:...} has been encountered. */
+ 
+@@ -2092,6 +2096,7 @@
+   struct open_capitem *next;    /* Chain link */
+   uint16_t number;              /* Capture number */
+   uint16_t assert_depth;        /* Assertion depth when opened */
++  BOOL atomic;                  /* OXT-Beyond: has a reference to itself */
+ } open_capitem;
+ 
+ /* Layout of the UCP type table that translates property names into types and
+@@ -2214,6 +2219,7 @@
+ #define _pcre2_default_convert_context PCRE2_SUFFIX(_pcre2_default_convert_context_)
+ #define _pcre2_default_match_context   PCRE2_SUFFIX(_pcre2_default_match_context_)
+ #define _pcre2_default_tables          PCRE2_SUFFIX(_pcre2_default_tables_)
++#define _pcre2_pcre1_tables            PCRE2_SUFFIX(_pcre2_pcre1_tables_)
+ #if PCRE2_CODE_UNIT_WIDTH == 32
+ #define _pcre2_dummy_ucd_record        PCRE2_SUFFIX(_pcre2_dummy_ucd_record_)
+ #endif
+@@ -2246,6 +2252,7 @@
+ extern pcre2_convert_context           PRIV(default_convert_context);
+ extern pcre2_match_context             PRIV(default_match_context);
+ extern const uint8_t                   PRIV(default_tables)[];
++extern const uint8_t                   PRIV(pcre1_tables)[];  /* OXT-Beyond */
+ extern const uint32_t                  PRIV(hspace_list)[];
+ extern const uint32_t                  PRIV(vspace_list)[];
+ extern const uint32_t                  PRIV(ucd_boolprop_sets)[];
+--- src/pcre2_intmodedep.h
++++ src/pcre2_intmodedep.h
+@@ -839,6 +839,8 @@
+   int  max_lookbehind;             /* Maximum lookbehind encountered (characters) */
+   BOOL had_accept;                 /* (*ACCEPT) encountered */
+   BOOL had_pruneorskip;            /* (*PRUNE) or (*SKIP) encountered */
++  BOOL pcre1;                      /* OXT-Beyond: PCRE2_EXTRA_PCRE1 is set */
++  BOOL pcre1_no_study;             /* OXT-Beyond: see where study() is called */
+   BOOL had_recurse;                /* Had a pattern recursion or subroutine call */
+   BOOL dupnames;                   /* Duplicate names exist */
+   compile_data *first_data;        /* First item in the compile data list */
+@@ -965,6 +967,8 @@
+ 
+     struct {
+       uint32_t frame_type;    /* Set for all that use GROUPLOOP */
++      PCRE2_SIZE group_start; /* OXT-Beyond: what a capturing group was */
++      PCRE2_SIZE group_end;   /*   before it, for PCRE2_EXTRA_PCRE1 */
+     } op_bra;
+ 
+     struct {
+@@ -1044,6 +1048,9 @@
+   BOOL hasbsk;                    /* Pattern contains \K */
+   BOOL allowemptypartial;         /* Allow empty hard partial */
+   BOOL allowlookaroundbsk;        /* Allow \K within lookarounds */
++  BOOL pcre1;                     /* OXT-Beyond: match as PCRE 1 does */
++  BOOL pcre1_forward;             /* OXT-Beyond: no lookbehind in the pattern */
++  uint32_t pcre1_top;             /* OXT-Beyond: groups below this are kept */
+   const uint8_t *lcc;             /* Points to lower casing table */
+   const uint8_t *fcc;             /* Points to case-flipping table */
+   const uint8_t *ctypes;          /* Points to table of type maps */
+--- src/pcre2_match.c
++++ src/pcre2_match.c
+@@ -368,9 +368,12 @@
+ #endif
+ 
+ /* Deal with an unset group. The default is no match, but there is an option to
+-match an empty string. */
++match an empty string. OXT-Beyond: as in PCRE 1, a group that ends before it
++starts is never matched. That takes an (*ACCEPT) in a lookbehind that is in the
++group, with PCRE2_EXTRA_PCRE1. */
+ 
+-if (offset >= Foffset_top || Fovector[offset] == PCRE2_UNSET)
++if (offset >= Foffset_top || Fovector[offset] == PCRE2_UNSET ||
++    Fovector[offset + 1] < Fovector[offset])
+   {
+   if ((mb->poptions & PCRE2_MATCH_UNSET_BACKREF) != 0)
+     {
+@@ -497,6 +500,92 @@
+ 
+ 
+ /*************************************************
++*     OXT-Beyond: captures as in PCRE 1          *
++*************************************************/
++
++/* PCRE 1 had one vector of captures, not one in each frame. Going back undid
++what a capturing group had set, but not what was set in an assertion or in a
++possessive group that had already matched, nor what was set on the way to a
++backtracking verb: that stayed, and a pattern could show it (for "acac",
++/(?:(?=(a))ab|a(c))+/ gives "a" as its first group). When PCRE2_EXTRA_PCRE1 is
++set, the ovector of the current frame is that one vector, and these functions
++do to it what was done there. */
++
++/* This one is called when F is about to go back, with a result, to the frame
++that it has to go back to. It takes the captures along, first undoing the ones
++that were set in atomic groups between the two.
++
++Arguments:
++  F           the current backtracking frame pointer
++  frame_size  the size of a frame
++  rrc         what is being returned
++*/
++
++static void
++pcre1_return_captures(heapframe *F, PCRE2_SIZE frame_size, int rrc)
++{
++heapframe *B = (heapframe *)((char *)F - Fback_frame);
++
++/* A recursion that has failed leaves the captures as they were before it. */
++
++if (B->return_id == RM11) return;
++
++if (rrc == MATCH_NOMATCH && Fback_frame > frame_size)
++  {
++  heapframe *Q = F;
++  while (Q != B)
++    {
++    heapframe *G = (heapframe *)((char *)Q - frame_size);
++    if (GF_IDMASK(Q->group_frame_type) == GF_CAPTURE)
++      {
++      PCRE2_SIZE offset = (GF_DATAMASK(Q->group_frame_type) << 1) - 2;
++      Fovector[offset] = G->fields.op_bra.group_start;
++      Fovector[offset+1] = G->fields.op_bra.group_end;
++      }
++    Q = G;
++    }
++  }
++
++memcpy((char *)B + offsetof(heapframe, ovector), Fovector,
++  frame_size - offsetof(heapframe, ovector));
++}
++
++/* This one is called when a group has been captured and is above all that were
++captured before it. The ones between are not captured.
++
++Arguments:
++  F           the current backtracking frame pointer
++  offset      the offset of the group
++*/
++
++static void
++pcre1_unset_captures(heapframe *F, PCRE2_SIZE offset)
++{
++PCRE2_SIZE i;
++for (i = Foffset_top; i < offset; i++) Fovector[i] = PCRE2_UNSET;
++}
++
++/* This one is called at the end of an assertion or a recursion. The captures
++that were set in it will not be undone, so its frames are no longer marked as
++the start of a capturing group.
++
++Arguments:
++  F           the current backtracking frame pointer
++  N           the first frame of the assertion or the recursion
++  frame_size  the size of a frame
++*/
++
++static void
++pcre1_keep_captures(heapframe *F, heapframe *N, PCRE2_SIZE frame_size)
++{
++for (; N <= F; N = (heapframe *)((char *)N + frame_size))
++  if (GF_IDMASK(N->group_frame_type) == GF_CAPTURE)
++    N->group_frame_type = GF_NOCAPTURE;
++}
++
++
++
++/*************************************************
+ *     Restore offsets after a recurse            *
+ *************************************************/
+ 
+@@ -898,7 +987,8 @@
+     a recursion, because captures are not passed out of recursions. */
+ 
+     case OP_CLOSE:
+-    if (Fcurrent_recurse == RECURSE_UNSET)
++    if (Fcurrent_recurse == RECURSE_UNSET &&
++        GET2(Fecode, 1) < mb->pcre1_top)                      /* OXT-Beyond */
+       {
+       number = GET2(Fecode, 1);
+       offset = Flast_group_offset;
+@@ -917,6 +1007,7 @@
+       Fcapture_last = number;
+       Fovector[offset] = P->eptr - mb->start_subject;
+       Fovector[offset+1] = Feptr - mb->start_subject;
++      if (mb->pcre1) pcre1_unset_captures(F, offset);         /* OXT-Beyond */
+       if (offset >= Foffset_top) Foffset_top = offset + 2;
+       }
+     Fecode += PRIV(OP_lengths)[*Fecode];
+@@ -930,6 +1021,27 @@
+ 
+     case OP_ASSERT_ACCEPT:
+     if (Feptr > mb->last_used_ptr) mb->last_used_ptr = Feptr;
++
++    /* OXT-Beyond: a recursion can call a group that is inside an assertion
++    without being in that assertion itself. Then this ends the recursion, as
++    OP_ACCEPT does. As released, 10.49 returned MATCH_ACCEPT to the recursion,
++    where nothing takes it, and so to the caller of pcre2_match(). */
++
++    if (Fcurrent_recurse != RECURSE_UNSET)
++      {
++      for (offset = Flast_group_offset; offset != PCRE2_UNSET;
++           offset = P->last_group_offset)
++        {
++        N = (heapframe *)((char *)match_data->heapframes + offset);
++        P = (heapframe *)((char *)N - frame_size);
++        if (GF_IDMASK(N->group_frame_type) == GF_RECURSE)
++          goto ACCEPT_IN_RECURSION;
++        if (P->return_id == RM3 || P->return_id == RM4 ||
++            GF_IDMASK(N->group_frame_type) == GF_CONDASSERT)
++          break;                    /* An assertion */
++        }
++      }
++
+     assert_accept_frame = F;
+     RRETURN(MATCH_ACCEPT);
+ 
+@@ -961,6 +1073,7 @@
+       and mark, and the start_match position (\K might have changed it), and
+       then move on past the OP_RECURSE. */
+ 
++      ACCEPT_IN_RECURSION:                                    /* OXT-Beyond */
+       P->eptr = Feptr;
+       P->mark = Fmark;
+       P->start_match = Fstart_match;
+@@ -2825,8 +2938,8 @@
+         chartype = prop->chartype;
+         if ((PRIV(ucp_gentype)[chartype] == ucp_L ||
+              PRIV(ucp_gentype)[chartype] == ucp_N ||
+-             chartype == ucp_Mn ||
+-             chartype == ucp_Pc) == notmatch)
++             (mb->pcre1? fc == CHAR_UNDERSCORE :
++               (chartype == ucp_Mn || chartype == ucp_Pc))) == notmatch)
+           RRETURN(MATCH_NOMATCH);
+         break;
+ 
+@@ -3133,7 +3246,8 @@
+             chartype = UCD_CHARTYPE(fc);
+             category = PRIV(ucp_gentype)[chartype];
+             if ((category == ucp_L || category == ucp_N ||
+-                 chartype == ucp_Mn || chartype == ucp_Pc) == notmatch)
++                 (mb->pcre1? fc == CHAR_UNDERSCORE :
++                   (chartype == ucp_Mn || chartype == ucp_Pc))) == notmatch)
+               RRETURN(MATCH_NOMATCH);
+             }
+           break;
+@@ -3942,8 +4056,9 @@
+             category = PRIV(ucp_gentype)[chartype];
+             if ((category == ucp_L ||
+                  category == ucp_N ||
+-                 chartype == ucp_Mn ||
+-                 chartype == ucp_Pc) == (Lctype == OP_NOTPROP))
++                 (mb->pcre1? fc == CHAR_UNDERSCORE :
++                   (chartype == ucp_Mn || chartype == ucp_Pc))) ==
++                     (Lctype == OP_NOTPROP))
+               RRETURN(MATCH_NOMATCH);
+             }
+           PCRE2_UNREACHABLE(); /* Control never reaches here */
+@@ -4526,8 +4641,8 @@
+             category = PRIV(ucp_gentype)[chartype];
+             if ((category == ucp_L ||
+                  category == ucp_N ||
+-                 chartype == ucp_Mn ||
+-                 chartype == ucp_Pc) == notmatch)
++                 (mb->pcre1? fc == CHAR_UNDERSCORE :
++                   (chartype == ucp_Mn || chartype == ucp_Pc))) == notmatch)
+               break;
+             Feptr+= len;
+             }
+@@ -5324,7 +5439,9 @@
+     group behave as a zero-length group. For any other unset cases, carrying
+     on will result in NOMATCH. */
+ 
+-    if (Loffset < Foffset_top && Fovector[Loffset] != PCRE2_UNSET)
++    if (Loffset < Foffset_top && Fovector[Loffset] != PCRE2_UNSET &&
++        Fovector[Loffset + 1] >= Fovector[Loffset])  /* OXT-Beyond: or it is as
++                                                     not set, see match_ref() */
+       {
+       if (Fovector[Loffset] == Fovector[Loffset + 1]) continue;
+       }
+@@ -5660,7 +5777,17 @@
+ 
+     case OP_CBRA:
+     case OP_SCBRA:
+-    Lframe_type = GF_CAPTURE | GET2(Fecode, 1+LINK_SIZE);
++    number = GET2(Fecode, 1+LINK_SIZE);
++    Lframe_type = GF_CAPTURE | number;
++
++    /* OXT-Beyond: remember what the group is now, as PCRE 1 does. */
++
++    if (mb->pcre1)
++      {
++      offset = (number << 1) - 2;
++      F->fields.op_bra.group_start = Fovector[offset];
++      F->fields.op_bra.group_end = Fovector[offset+1];
++      }
+     goto GROUPLOOP;
+ 
+ 
+@@ -5687,7 +5814,16 @@
+         }
+       if (rrc != MATCH_NOMATCH) RRETURN(rrc);
+       Fecode += GET(Fecode, 1);
+-      if (*Fecode != OP_ALT) RRETURN(MATCH_NOMATCH);
++      if (*Fecode != OP_ALT)
++        {
++        if (mb->pcre1 && GF_IDMASK(Lframe_type) == GF_CAPTURE)
++          {
++          offset = (GF_DATAMASK(Lframe_type) << 1) - 2;
++          Fovector[offset] = F->fields.op_bra.group_start;
++          Fovector[offset+1] = F->fields.op_bra.group_end;
++          }
++        RRETURN(MATCH_NOMATCH);
++        }
+       }
+     PCRE2_UNREACHABLE(); /* Control never reaches here */
+ 
+@@ -5724,6 +5860,18 @@
+         P = (heapframe *)((char *)N - frame_size);
+         if (N->group_frame_type == (GF_RECURSE | number))
+           {
++          /* OXT-Beyond: PCRE 1 looks at all of them, and at the subject
++          pointer only. In a pattern that never looks behind, all that come
++          after one that is further back are at least as far back. */
++
++          if (mb->pcre1)
++            {
++            if (Feptr == P->eptr) return PCRE2_ERROR_RECURSELOOP;
++            if (mb->pcre1_forward && Feptr > P->eptr) break;
++            offset = P->last_group_offset;
++            continue;
++            }
++
+           if (Feptr == P->eptr && mb->last_used_ptr == P->recurse_last_used &&
+                (mb->moptions & PCRE2_DISABLE_RECURSELOOP_CHECK) == 0)
+             return PCRE2_ERROR_RECURSELOOP;
+@@ -5737,6 +5885,13 @@
+     recursion branch by branch. */
+ 
+     F->recurse_last_used = mb->last_used_ptr;
++
++    /* OXT-Beyond: the atomic group that is put around a recursion for PCRE 1
++    has been counted, and PCRE 1 counted one call for the two. The match limit
++    is then reached where it was. */
++
++    if (mb->pcre1 && mb->match_call_count > 0) mb->match_call_count--;
++
+     Lstart_branch = bracode;
+     Lframe_type = GF_RECURSE | number;
+ 
+@@ -5761,8 +5916,10 @@
+       if (rrc >= MATCH_BACKTRACK_MIN && rrc <= MATCH_BACKTRACK_MAX &&
+           mb->verb_current_recurse == (Lframe_type ^ GF_RECURSE))
+         {
++        /* OXT-Beyond: in PCRE 1 THEN is no different from the others here. */
++
+         if (rrc == MATCH_THEN && mb->verb_ecode_ptr < next_ecode &&
+-            (*Lstart_branch == OP_ALT || *next_ecode == OP_ALT))
++            (*Lstart_branch == OP_ALT || *next_ecode == OP_ALT) && !mb->pcre1)
+           rrc = MATCH_NOMATCH;
+         else RRETURN(MATCH_NOMATCH);
+         }
+@@ -5801,8 +5958,23 @@
+               assert_accept_frame->offset_top * sizeof(PCRE2_SIZE));
+         Foffset_top = assert_accept_frame->offset_top;
+         Fmark = assert_accept_frame->mark;
++
++        /* OXT-Beyond: in PCRE 1 \K counts here too. */
++
++        if (mb->pcre1) Fstart_match = assert_accept_frame->start_match;
+         break;
+         }
++
++      /* OXT-Beyond: in PCRE 1 THEN does escape, unless it was in one of two or
++      more alternatives of the assertion. */
++
++      if (rrc == MATCH_THEN && mb->pcre1)
++        {
++        PCRE2_SPTR next_ecode = Fecode + GET(Fecode, 1);
++        if (mb->verb_ecode_ptr >= next_ecode ||
++            (*Fecode != OP_ALT && *next_ecode != OP_ALT)) RRETURN(rrc);
++        }
++
+       if (rrc != MATCH_NOMATCH && rrc != MATCH_THEN) RRETURN(rrc);
+       Fecode += GET(Fecode, 1);
+       if (*Fecode != OP_ALT) RRETURN(MATCH_NOMATCH);
+@@ -5835,6 +6007,10 @@
+         if (*Fecode != OP_ALT) goto ASSERT_NOT_FAILED;
+         break;
+ 
++        case MATCH_SKIP_ARG: /* OXT-Beyond: as the next three in PCRE 1 */
++        if (!mb->pcre1) RRETURN(rrc);
++        PCRE2_FALLTHROUGH /* Fall through */
++
+         case MATCH_COMMIT:   /* Assertion forced to fail, therefore continue. */
+         case MATCH_SKIP:
+         case MATCH_PRUNE:
+@@ -6107,6 +6283,11 @@
+         switch(rrc)
+           {
+           case MATCH_ACCEPT:  /* Save captures */
++          if (mb->pcre1 && !Lpositive)   /* OXT-Beyond: see OP_KET */
++            {
++            condition = FALSE;
++            break;
++            }
+           memcpy(Fovector,
+                 (char *)assert_accept_frame + offsetof(heapframe, ovector),
+                 assert_accept_frame->offset_top * sizeof(PCRE2_SIZE));
+@@ -6130,11 +6311,21 @@
+           condition = !Lpositive;  /* TRUE for negative assertion */
+           break;
+ 
++          /* OXT-Beyond: as the next three in PCRE 1 */
++
++          case MATCH_SKIP_ARG:
++          if (!mb->pcre1) RRETURN(rrc);
++          PCRE2_FALLTHROUGH /* Fall through */
++
+           /* These force no match without checking other branches. */
+ 
+           case MATCH_COMMIT:
+           case MATCH_SKIP:
+           case MATCH_PRUNE:
++
++          /* OXT-Beyond: in PCRE 1 they escape from a positive assertion. */
++
++          if (mb->pcre1 && Lpositive) RRETURN(rrc);
+           condition = !Lpositive;
+           break;
+ 
+@@ -6343,10 +6534,17 @@
+         if ((*bracode == OP_ASSERTBACK || *bracode == OP_ASSERTBACK_NOT) &&
+             branch_start[1 + LINK_SIZE] == OP_VREVERSE && Feptr != P->eptr)
+           RRETURN(MATCH_NOMATCH);
+-        memcpy((char *)P + offsetof(heapframe, ovector), Fovector,
+-          Foffset_top * sizeof(PCRE2_SIZE));
+-        P->offset_top = Foffset_top;
+-        P->mark = Fmark;
++
++        /* OXT-Beyond: in PCRE 1, a negative one that has matched, and so is
++        false, leaves offset_top as it was. */
++
++        if (!mb->pcre1 || *bracode == OP_ASSERT || *bracode == OP_ASSERTBACK)
++          {
++          memcpy((char *)P + offsetof(heapframe, ovector), Fovector,
++            Foffset_top * sizeof(PCRE2_SIZE));
++          P->offset_top = Foffset_top;
++          P->mark = Fmark;
++          }
+         Fback_frame = (char *)F - (char *)P;
+         RRETURN(MATCH_MATCH);
+         }
+@@ -6380,6 +6578,8 @@
+       P = (heapframe *)((char *)N - frame_size);
+       Flast_group_offset = P->last_group_offset;
+ 
++      if (mb->pcre1) pcre1_keep_captures(F, N, frame_size);   /* OXT-Beyond */
++
+       /* Reinstate the previous set of captures and then carry on after the
+       recursion call. */
+ 
+@@ -6427,6 +6627,7 @@
+       case OP_ASSERT:
+       if (Feptr > mb->last_used_ptr) mb->last_used_ptr = Feptr;
+       Feptr = P->eptr;
++      if (mb->pcre1) pcre1_keep_captures(F, N, frame_size);   /* OXT-Beyond */
+       PCRE2_FALLTHROUGH /* Fall through */
+ 
+       /* For an atomic group, discard internal backtracking points. We must
+@@ -6498,6 +6699,8 @@
+         P = (heapframe *)((char *)N - frame_size);
+         Fecode = P->ecode + 1 + LINK_SIZE;
+ 
++        if (mb->pcre1) pcre1_keep_captures(F, N, frame_size); /* OXT-Beyond */
++
+         if (*Fecode != OP_CREF)
+           {
+           memcpy(F->ovector, P->ovector, Foffset_top * sizeof(PCRE2_SIZE));
+@@ -6513,10 +6716,12 @@
+ 
+       /* Deal with actual capturing. */
+ 
++      if (number >= mb->pcre1_top) break;                     /* OXT-Beyond */
+       offset = (number << 1) - 2;
+       Fcapture_last = number;
+       Fovector[offset] = P->eptr - mb->start_subject;
+       Fovector[offset+1] = Feptr - mb->start_subject;
++      if (mb->pcre1) pcre1_unset_captures(F, offset);         /* OXT-Beyond */
+       if (offset >= Foffset_top) Foffset_top = offset + 2;
+       break;
+       }  /* End actions relating to the starting opcode */
+@@ -6722,7 +6927,8 @@
+         int chartype = UCD_CHARTYPE(fc);
+         int category = PRIV(ucp_gentype)[chartype];
+         prev_is_word = (category == ucp_L || category == ucp_N ||
+-          chartype == ucp_Mn || chartype == ucp_Pc);
++          (mb->pcre1? fc == CHAR_UNDERSCORE :                 /* OXT-Beyond */
++            (chartype == ucp_Mn || chartype == ucp_Pc)));
+         }
+       else
+ #endif  /* SUPPORT_UNICODE */
+@@ -6755,7 +6961,8 @@
+         int chartype = UCD_CHARTYPE(fc);
+         int category = PRIV(ucp_gentype)[chartype];
+         cur_is_word = (category == ucp_L || category == ucp_N ||
+-          chartype == ucp_Mn || chartype == ucp_Pc);
++          (mb->pcre1? fc == CHAR_UNDERSCORE :                 /* OXT-Beyond */
++            (chartype == ucp_Mn || chartype == ucp_Pc)));
+         }
+       else
+ #endif  /* SUPPORT_UNICODE */
+@@ -6909,6 +7116,7 @@
+ RETURN_SWITCH:
+ if (Feptr > mb->last_used_ptr) mb->last_used_ptr = Feptr;
+ if (Frdepth == 0) return rrc;                     /* Exit from the top level */
++if (mb->pcre1) pcre1_return_captures(F, frame_size, rrc);     /* OXT-Beyond */
+ F = (heapframe *)((char *)F - Fback_frame);       /* Backtrack */
+ mb->cb->callout_flags |= PCRE2_CALLOUT_BACKTRACK; /* Note for callouts */
+ 
+@@ -7402,6 +7610,16 @@
+     (re->flags & PCRE2_MATCH_EMPTY) != 0;
+ mb->allowlookaroundbsk =
+   (re->extra_options & PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK) != 0;
++mb->pcre1 = (re->extra_options & PCRE2_EXTRA_PCRE1) != 0;     /* OXT-Beyond */
++mb->pcre1_forward = re->max_lookbehind == 0;                  /* OXT-Beyond */
++
++/* OXT-Beyond: PCRE 1 worked in the caller's vector of offsets. For a group
++that there was no room for, nothing was kept, and so a condition that asked for
++it found it unset. Only a pattern that refers to such a group got more room. */
++
++mb->pcre1_top = !mb->pcre1? UINT32_MAX :
++  (re->top_backref >= match_data->oveccount)? re->top_backref + 1u :
++  match_data->oveccount;
+ mb->poptions = re->overall_options;          /* Pattern options */
+ mb->ignore_skip_arg = 0;
+ mb->mark = mb->nomatch_mark = NULL;          /* In case never set */
+@@ -7863,8 +8081,14 @@
+         {
+         PCRE2_SIZE check_length = end_subject - start_match;
+ 
+-        if (check_length < REQ_CU_MAX ||
+-              (!anchored && check_length < REQ_CU_MAX * 1000))
++        /* OXT-Beyond: PCRE 1 did it up to 1000 code units only. That matters
++        where the first and the last code unit can be the same one; see
++        find_firstassertedcu() in pcre2_compile.c. */
++
++        if ((mb->pcre1 && has_first_cu && first_cu == req_cu)?
++              check_length < 1000 :
++              check_length < REQ_CU_MAX ||
++                (!anchored && check_length < REQ_CU_MAX * 1000))
+           {
+           if (req_cu != req_cu2)  /* Caseless */
+             {
+--- /dev/null
++++ src/pcre2_pcre1_tables.c
+@@ -0,0 +1,184 @@
++/*************************************************
++*      Perl-Compatible Regular Expressions       *
++*************************************************/
++
++/* OXT-Beyond: this file is not in PCRE2 as released. It is pcre2_chartables.c
++(pcre2_chartables.c.dist) with one entry changed, and these tables are used in
++place of those when PCRE2_EXTRA_PCRE1 is set.
++
++The tables that came with the engine's PCRE 1 were made before the vertical tab
++was a space in Perl, so \s did not match it, and \s in a class did. Scripts
++have always had it that way. The changed entry is the vertical tab's in the last
++table, ctypes. */
++
++#include "pcre2_internal.h"
++
++const uint8_t PRIV(pcre1_tables)[] = {
++
++/* This table is a lower casing table. */
++
++    0,  1,  2,  3,  4,  5,  6,  7,
++    8,  9, 10, 11, 12, 13, 14, 15,
++   16, 17, 18, 19, 20, 21, 22, 23,
++   24, 25, 26, 27, 28, 29, 30, 31,
++   32, 33, 34, 35, 36, 37, 38, 39,
++   40, 41, 42, 43, 44, 45, 46, 47,
++   48, 49, 50, 51, 52, 53, 54, 55,
++   56, 57, 58, 59, 60, 61, 62, 63,
++   64, 97, 98, 99,100,101,102,103,
++  104,105,106,107,108,109,110,111,
++  112,113,114,115,116,117,118,119,
++  120,121,122, 91, 92, 93, 94, 95,
++   96, 97, 98, 99,100,101,102,103,
++  104,105,106,107,108,109,110,111,
++  112,113,114,115,116,117,118,119,
++  120,121,122,123,124,125,126,127,
++  128,129,130,131,132,133,134,135,
++  136,137,138,139,140,141,142,143,
++  144,145,146,147,148,149,150,151,
++  152,153,154,155,156,157,158,159,
++  160,161,162,163,164,165,166,167,
++  168,169,170,171,172,173,174,175,
++  176,177,178,179,180,181,182,183,
++  184,185,186,187,188,189,190,191,
++  192,193,194,195,196,197,198,199,
++  200,201,202,203,204,205,206,207,
++  208,209,210,211,212,213,214,215,
++  216,217,218,219,220,221,222,223,
++  224,225,226,227,228,229,230,231,
++  232,233,234,235,236,237,238,239,
++  240,241,242,243,244,245,246,247,
++  248,249,250,251,252,253,254,255,
++
++/* This table is a case flipping table. */
++
++    0,  1,  2,  3,  4,  5,  6,  7,
++    8,  9, 10, 11, 12, 13, 14, 15,
++   16, 17, 18, 19, 20, 21, 22, 23,
++   24, 25, 26, 27, 28, 29, 30, 31,
++   32, 33, 34, 35, 36, 37, 38, 39,
++   40, 41, 42, 43, 44, 45, 46, 47,
++   48, 49, 50, 51, 52, 53, 54, 55,
++   56, 57, 58, 59, 60, 61, 62, 63,
++   64, 97, 98, 99,100,101,102,103,
++  104,105,106,107,108,109,110,111,
++  112,113,114,115,116,117,118,119,
++  120,121,122, 91, 92, 93, 94, 95,
++   96, 65, 66, 67, 68, 69, 70, 71,
++   72, 73, 74, 75, 76, 77, 78, 79,
++   80, 81, 82, 83, 84, 85, 86, 87,
++   88, 89, 90,123,124,125,126,127,
++  128,129,130,131,132,133,134,135,
++  136,137,138,139,140,141,142,143,
++  144,145,146,147,148,149,150,151,
++  152,153,154,155,156,157,158,159,
++  160,161,162,163,164,165,166,167,
++  168,169,170,171,172,173,174,175,
++  176,177,178,179,180,181,182,183,
++  184,185,186,187,188,189,190,191,
++  192,193,194,195,196,197,198,199,
++  200,201,202,203,204,205,206,207,
++  208,209,210,211,212,213,214,215,
++  216,217,218,219,220,221,222,223,
++  224,225,226,227,228,229,230,231,
++  232,233,234,235,236,237,238,239,
++  240,241,242,243,244,245,246,247,
++  248,249,250,251,252,253,254,255,
++
++/* This table contains bit maps for various character classes. Each map is 32
++bytes long and the bits run from the least significant end of each byte. The
++classes that have their own maps are: space, xdigit, digit, upper, lower, word,
++graph, print, punct, and cntrl. Other classes are built from combinations. */
++
++  0x00,0x3e,0x00,0x00,0x01,0x00,0x00,0x00,  /* space */
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++
++  0x00,0x00,0x00,0x00,0x00,0x00,0xff,0x03,  /* xdigit */
++  0x7e,0x00,0x00,0x00,0x7e,0x00,0x00,0x00,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++
++  0x00,0x00,0x00,0x00,0x00,0x00,0xff,0x03,  /* digit */
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,  /* upper */
++  0xfe,0xff,0xff,0x07,0x00,0x00,0x00,0x00,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,  /* lower */
++  0x00,0x00,0x00,0x00,0xfe,0xff,0xff,0x07,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++
++  0x00,0x00,0x00,0x00,0x00,0x00,0xff,0x03,  /* word */
++  0xfe,0xff,0xff,0x87,0xfe,0xff,0xff,0x07,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++
++  0x00,0x00,0x00,0x00,0xfe,0xff,0xff,0xff,  /* graph */
++  0xff,0xff,0xff,0xff,0xff,0xff,0xff,0x7f,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++
++  0x00,0x00,0x00,0x00,0xff,0xff,0xff,0xff,  /* print */
++  0xff,0xff,0xff,0xff,0xff,0xff,0xff,0x7f,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++
++  0x00,0x00,0x00,0x00,0xfe,0xff,0x00,0xfc,  /* punct */
++  0x01,0x00,0x00,0xf8,0x01,0x00,0x00,0x78,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++
++  0xff,0xff,0xff,0xff,0x00,0x00,0x00,0x00,  /* cntrl */
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x80,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
++
++/* This table identifies various classes of character by individual bits:
++  0x01   white space character
++  0x02   letter
++  0x04   lower case letter
++  0x08   decimal digit
++  0x10   word (alphanumeric or '_')
++*/
++
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, /*   0-  7 */
++  0x00,0x01,0x01,0x00,0x01,0x01,0x00,0x00, /*   8- 15 */
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, /*  16- 23 */
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, /*  24- 31 */
++  0x01,0x00,0x00,0x00,0x00,0x00,0x00,0x00, /*    - '  */
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, /*  ( - /  */
++  0x18,0x18,0x18,0x18,0x18,0x18,0x18,0x18, /*  0 - 7  */
++  0x18,0x18,0x00,0x00,0x00,0x00,0x00,0x00, /*  8 - ?  */
++  0x00,0x12,0x12,0x12,0x12,0x12,0x12,0x12, /*  @ - G  */
++  0x12,0x12,0x12,0x12,0x12,0x12,0x12,0x12, /*  H - O  */
++  0x12,0x12,0x12,0x12,0x12,0x12,0x12,0x12, /*  P - W  */
++  0x12,0x12,0x12,0x00,0x00,0x00,0x00,0x10, /*  X - _  */
++  0x00,0x16,0x16,0x16,0x16,0x16,0x16,0x16, /*  ` - g  */
++  0x16,0x16,0x16,0x16,0x16,0x16,0x16,0x16, /*  h - o  */
++  0x16,0x16,0x16,0x16,0x16,0x16,0x16,0x16, /*  p - w  */
++  0x16,0x16,0x16,0x00,0x00,0x00,0x00,0x00, /*  x -127 */
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, /* 128-135 */
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, /* 136-143 */
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, /* 144-151 */
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, /* 152-159 */
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, /* 160-167 */
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, /* 168-175 */
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, /* 176-183 */
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, /* 184-191 */
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, /* 192-199 */
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, /* 200-207 */
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, /* 208-215 */
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, /* 216-223 */
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, /* 224-231 */
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, /* 232-239 */
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, /* 240-247 */
++  0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00};/* 248-255 */
++
++/* End of pcre2_pcre1_tables.c */
+--- src/pcre2_study.c
++++ src/pcre2_study.c
+@@ -135,6 +135,7 @@
+ for (;;)
+   {
+   int d, min, recno;
++  BOOL ref_recurse = FALSE;          /* OXT-Beyond */
+   PCRE2_UCHAR op;
+   PCRE2_SPTR cs, ce;
+ 
+@@ -503,9 +504,12 @@
+           dd = 0;
+           if (!dupcapused || PRIV(find_bracket)(ce, utf, recno) == NULL)
+             {
++            /* OXT-Beyond: a recursion does not count as one here, as another
++            group of that name can be meant: /(?J)(?<n>bc|(?<n>)\k<n>)a/ matches
++            "a". */
++
+             if (cc > cs && cc < ce)    /* Simple recursion */
+               {
+-              had_recurse = TRUE;
+               }
+             else
+               {
+@@ -514,7 +518,6 @@
+                 if (r->group == cs) break;
+               if (r != NULL)           /* Mutual recursion */
+                 {
+-                had_recurse = TRUE;
+                 }
+               else
+                 {
+@@ -564,7 +567,7 @@
+           {
+           if (cc > cs && cc < ce)    /* Simple recursion */
+             {
+-            had_recurse = TRUE;
++            ref_recurse = TRUE;
+             }
+           else
+             {
+@@ -572,7 +575,7 @@
+             for (r = recurses; r != NULL; r = r->prev) if (r->group == cs) break;
+             if (r != NULL)           /* Mutual recursion */
+               {
+-              had_recurse = TRUE;
++              ref_recurse = TRUE;
+               }
+             else                     /* No recursion */
+               {
+@@ -627,6 +630,11 @@
+       break;
+       }
+ 
++    /* OXT-Beyond: the branch must not be ignored if it can do without the
++    recursion; /(b|\1*)a/ matches "a". */
++
++    if (min > 0 && ref_recurse) had_recurse = TRUE;
++
+     /* Take care not to overflow: (1) min and d are ints, so check that their
+     product is not greater than INT_MAX. (2) branchlength is limited to
+     UINT16_MAX (checked at the top of the loop). */
+--- src/pcre2_xclass.c
++++ src/pcre2_xclass.c
+@@ -163,6 +163,14 @@
+         return not_negated;
+       break;
+ 
++      case PT_PCRE1_WORD:                                     /* OXT-Beyond */
++      chartype = prop->chartype;
++      if ((PRIV(ucp_gentype)[chartype] == ucp_L ||
++           PRIV(ucp_gentype)[chartype] == ucp_N ||
++           c == CHAR_UNDERSCORE) == isprop)
++        return not_negated;
++      break;
++
+       case PT_UCNC:
+       if (c < 0xa0)
+         {

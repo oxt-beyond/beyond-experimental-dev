@@ -29,12 +29,16 @@ import sys
 import tempfile
 import unittest
 
+import yaml
+
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 
+import nightly  # noqa: E402  (PLATFORMS: the builds and the artifacts of each)
 import release_assets  # noqa: E402
 import release_notes  # noqa: E402
 
 VERSION = '1.2.3-rc.4'
+WORKFLOWS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', '.github', 'workflows')
 
 
 def quiet(*args):
@@ -149,6 +153,82 @@ class ReleaseNotesTest(unittest.TestCase):
         names = release_assets.release_files(VERSION)[1:]
         with self.assertRaises(release_notes.NotesError):
             release_notes.notes(VERSION, names)
+
+
+    def test_the_two_linux_downloads(self):
+        # Which one to take, and what will not work in the other: an old
+        # external that uses GTK 2 itself. The opening lines, which the
+        # update check shows, name the one to take
+        text = release_notes.notes(VERSION, release_assets.release_files(VERSION))
+        intro, body = text[:release_notes.EXCERPT_CHARS], text.split('## Linux with GTK 3\n')[1].split('\n## ')[0]
+        self.assertNotIn('gtk3', intro.lower())
+        self.assertIn('The downloads above are the ones to take first.', body)
+        self.assertIn('**An old external that uses GTK 2 itself does not work in it**', body)
+        self.assertIn('`OXT-Beyond-%s-gtk3`' % VERSION, body)
+        for artifact, _, names in release_assets.expected(VERSION):
+            for name in names:
+                self.assertEqual('`%s`' % name in body, artifact.endswith('-gtk3'), name)
+        # the section of the other one says that there is this one
+        self.assertIn('(see *Linux with GTK 3* below)', text.split('## Linux (x86-64)\n')[1].split('\n## ')[0])
+
+
+class TheReleaseTakesEveryBuild(unittest.TestCase):
+    """release.yml publishes the packages of every build that a nightly takes,
+    from main's run or from one of its own, and only once all of them passed;
+    tag-release.yml tags a commit that every one of them passed on."""
+
+    # what a build makes that a release does not carry
+    NOT_RELEASED = {artifact for artifact, _, _ in nightly.NIGHTLY_ONLY}
+
+    @classmethod
+    def setUpClass(cls):
+        def load(name):
+            with open(os.path.join(WORKFLOWS, name), encoding='utf-8') as f:
+                return yaml.safe_load(f)
+        cls.jobs = load('release.yml')['jobs']
+        cls.tag = '\n'.join(s.get('run', '') for s in load('tag-release.yml')['jobs']['tag']['steps'])
+
+    def test_each_is_built_here_unless_main_has_it(self):
+        prepare = self.jobs['prepare']
+        find = [s['run'] for s in prepare['steps'] if s.get('id') == 'main-builds'][0]
+        for platform, workflow, artifacts in nightly.PLATFORMS:
+            wanted = [a for a in artifacts if a not in self.NOT_RELEASED]
+            self.assertIn('%s=$(find_run %s %s)\n' % (platform.replace('-', '_'), workflow, ' '.join(wanted)), find)
+            self.assertIn('echo "%s-run=$%s"\n' % (platform, platform.replace('-', '_')), find)
+            self.assertEqual(prepare['outputs']['%s-run' % platform], '${{ steps.main-builds.outputs.%s-run }}' % platform)
+            job = self.jobs[platform]
+            self.assertEqual(job['uses'], './.github/workflows/' + workflow)
+            self.assertEqual(job['if'], "needs.prepare.outputs.%s-run == ''" % platform)
+            self.assertEqual(job['with'], {'build-number': '${{ needs.prepare.outputs.build-number }}', 'release': True})
+        self.assertEqual({p for p, _, _ in nightly.PLATFORMS},
+                         {n for n, j in self.jobs.items() if 'uses' in j} - {'web-ide'})
+
+    def test_nothing_is_published_until_each_has_passed(self):
+        publish = self.jobs['publish']
+        self.assertEqual(set(publish['needs']), {'prepare', 'web-ide'} | {p for p, _, _ in nightly.PLATFORMS})
+        for platform, _, _ in nightly.PLATFORMS:
+            self.assertIn("(needs.%s.result == 'success' || (needs.%s.result == 'skipped' && "
+                          "needs.prepare.outputs.%s-run != ''))" % (platform, platform, platform), publish['if'])
+        self.assertEqual(publish['if'].count(' && ('), len(nightly.PLATFORMS))
+
+    def test_each_artifact_comes_from_the_run_that_made_it(self):
+        got = {s['with']['name']: s['with'] for s in self.jobs['publish']['steps']
+               if str(s.get('uses', '')).startswith('actions/download-artifact@')}
+        for platform, _, artifacts in nightly.PLATFORMS:
+            for artifact in artifacts:
+                if artifact in self.NOT_RELEASED:
+                    self.assertNotIn(artifact, got)
+                    continue
+                taken = got.pop(artifact)
+                self.assertEqual(taken['path'], '${{ runner.temp }}/artifacts/' + artifact)
+                run = 'needs.prepare.outputs.%s-run' % platform
+                self.assertEqual(taken['run-id'], '${{ %s || github.run_id }}' % run)
+                self.assertEqual(taken['github-token'], "${{ %s != '' && github.token || '' }}" % run)
+        self.assertEqual(set(got), {'OXT-Beyond-web-ide'})
+
+    def test_a_tag_waits_for_each(self):
+        listed = self.tag.split('for wf in ')[1].split('; do')[0].split()
+        self.assertEqual(sorted(listed), sorted(workflow for _, workflow, _ in nightly.PLATFORMS))
 
 
 class ReleaseNotesAndroidTest(unittest.TestCase):

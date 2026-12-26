@@ -1089,7 +1089,8 @@ bool MCStack::getAVname(Chunk_term type, MCNameRef p_name, MCObject*& r_object)
 
 Exec_stat MCStack::setcard(MCCard *card, Boolean recent, Boolean dynamic)
 {
-	if (state & CS_IGNORE_CLOSE)
+	// (A handler of the caller's messages may have deleted the card)
+	if (state & CS_IGNORE_CLOSE || card->isdeleted())
 		return ES_NORMAL;
 	Boolean wasfocused = False;
 	Boolean abort = False;
@@ -1113,6 +1114,11 @@ Exec_stat MCStack::setcard(MCCard *card, Boolean recent, Boolean dynamic)
     
 	MCCard *oldcard = curcard;
 	Boolean oldlock = MClockmessages;
+
+	// A handler of the messages below may delete the stack or one of the cards
+	MCObjectKeeper t_keeper(this);
+	t_keeper.keep(oldcard);
+	t_keeper.keep(card);
 	if (card != oldcard)
 	{
 		if (MCfoundfield)
@@ -1126,18 +1132,27 @@ Exec_stat MCStack::setcard(MCCard *card, Boolean recent, Boolean dynamic)
 			curcard->kunfocus();
 		}
 
+		// An error in one of these keeps the stack at its card. But a card that is
+		// being deleted goes (MCCard::del): it stayed the current card of the stack
+		// after it was gone, and that ended the engine.
+		bool t_can_stay;
+		t_can_stay = !oldcard->getstate(CS_NO_MESSAGES);
+
 		// MW-2008-10-31: [[ ParentScripts ]] Send closeControl appropriately
-		if (curcard -> closecontrols() == ES_ERROR
+		if ((MCObjectDeletion::sends(oldcard, MCM_close_control)
+					&& curcard -> closecontrols() == ES_ERROR && t_can_stay)
 				|| curcard != oldcard || !opened
 				|| curcard->message(MCM_close_card) == ES_ERROR
 		        || curcard != oldcard || !opened
-				|| curcard -> closebackgrounds(card) == ES_ERROR
-		        || curcard != oldcard || !opened)
+				|| (MCObjectDeletion::sends(oldcard, MCM_close_background)
+					&& curcard -> closebackgrounds(card) == ES_ERROR && t_can_stay)
+		        || curcard != oldcard || !opened
+				|| card->isdeleted())
 		{
 			// MW-2011-09-14: [[ Redraw ]] Unlock the screen.
 			MCRedrawUnlockScreen();
 
-			if (curcard != oldcard || !opened)
+			if (curcard != oldcard || !opened || card->isdeleted())
 				return ES_NORMAL;
 			else
 				return ES_ERROR;
@@ -1166,7 +1181,13 @@ Exec_stat MCStack::setcard(MCCard *card, Boolean recent, Boolean dynamic)
 		// MW-2011-11-23: [[ Bug ]] Close the old card here to ensure no players
 		//   linger longer than they should.
 		oldcard -> close();
-        
+		
+		// (A handler of its last messages may have deleted the stack)
+		if (isdeleted())
+		{
+			MCRedrawUnlockScreen();
+			return ES_NORMAL;
+		}
 
 		// MW-2011-09-12: [[ MacScroll ]] Use 'getnextscroll()' to see if anything needs
 		//   changing on that score.
@@ -1258,10 +1279,11 @@ Exec_stat MCStack::setcard(MCCard *card, Boolean recent, Boolean dynamic)
 			        || curcard != card
 			        || curcard->message(MCM_open_card) == ES_ERROR
 					|| curcard != card
-					|| curcard -> opencontrols(false) == ES_ERROR)
+					|| curcard -> opencontrols(false) == ES_ERROR
+					|| isdeleted())
 			{
 
-				if (curcard != card)
+				if (curcard != card || isdeleted())
 					return ES_NORMAL;
 				else
 					return ES_ERROR;
@@ -1502,6 +1524,20 @@ void MCStack::removecontrol(MCControl *optr)
 	optr->remove(controls);
 }
 
+void MCStack::removefromcards(MCGroup *p_group)
+{
+	if (cards == NULL)
+		return;
+	MCCard *cptr = cards;
+	do
+	{
+		if (cptr != p_group->getparent())
+			cptr->removeid(p_group->getid());
+		cptr = cptr->next();
+	}
+	while (cptr != cards);
+}
+
 void MCStack::appendcard(MCCard *cptr)
 {
 	cptr->setparent(this);
@@ -1519,7 +1555,9 @@ void MCStack::removecard(MCCard *cptr)
 {
 	if (state & CS_IGNORE_CLOSE)
 	{
-		curcard = cptr->next();
+		// The stack is closing, and of its cards only the current one is open
+		if (curcard == cptr)
+			curcard = cptr->next();
 		cptr->close();
 		cptr->remove(cards);
 		if (cards == NULL)
@@ -1532,13 +1570,23 @@ void MCStack::removecard(MCCard *cptr)
 	{
 		if (curcard == cptr)
 			setcard(cptr->next(), True, False);
-		if (curcard == cptr)
+		// If there is no other, an empty one takes its place. When a handler
+		// deletes that one, too, the next comes without a message.
+		for (int i = 0; i < 2 && curcard == cptr; i++)
 		{
 			MCCard *newcard = MCtemplatecard->clone(False, False);
 			newcard->setparent(this);
 			newcard->appendto(cards);
+			Boolean t_old_lock = MClockmessages;
+			if (i > 0)
+				MClockmessages = True;
 			setcard(newcard, True, False);
+			if (i > 0)
+				MClockmessages = t_old_lock;
 		}
+		// (A handler may have deleted this one before)
+		if (cptr->isdeleted())
+			return;
 		cptr->remove(cards);
 		dirtywindowname();
 	}

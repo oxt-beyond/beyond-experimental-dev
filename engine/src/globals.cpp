@@ -1367,7 +1367,6 @@ int X_close(void)
 
 	delete MCtemplateimage;
 	delete MCtemplatefield;
-	delete MCselected;
     delete MCtodestroy;
 	delete MCstacks;
     
@@ -1379,6 +1378,8 @@ int X_close(void)
     // objects pool, as they are used in stack destructors
     delete MCcstack;
     delete MCrecent;
+    // So must this: what was selected takes itself out of it
+    delete MCselected;
     
 	// Temporary workaround for a crash
     //MCS_close(IO_stdin);
@@ -1569,6 +1570,15 @@ void MCActionsDoRunSome(uint32_t p_mask)
         MCactionsrequired &= ~kMCActionsUpdateScreen;
         MCRedrawDoUpdateScreen();
     }
+
+#if defined(_LINUX_DESKTOP) || defined(_LINUX_SERVER)
+    // (last: it can end the engine)
+    if ((t_actions & kMCActionsAnswerEndSignal) != 0)
+    {
+        MCactionsrequired &= ~kMCActionsAnswerEndSignal;
+        MCS_answerendsignalafterstatement();
+    }
+#endif
 }
 
 ////////////////////////////////////////////////////////////////////////////////

@@ -78,6 +78,7 @@ enum MCGtk3Style
 	kStyleVScrollbarButtonUp,
 	kStyleVScrollbarButtonDown,
 	kStyleEntry,
+	kStyleEntryFrame,
 	kStyleComboButton,
 	kStyleComboArrow,
 	kStyleTooltip,
@@ -101,7 +102,9 @@ enum MCGtk3Style
 	kStyleSpinButtonDown,
 	kStyleMenuItem,
 	kStyleHScaleTrough,
+	kStyleHScaleSlider,
 	kStyleVScaleTrough,
+	kStyleVScaleSlider,
 	kStyleHandle,
 
 	kStyleCount
@@ -125,6 +128,7 @@ static const MCGtk3Node s_nodes[kStyleCount][MAX_NODES] =
 	/* kStyleVScrollbarButtonUp */ {{"window", "background"}, {"scrollbar", "vertical right"}, {"contents", ""}, {"button", "up"}},
 	/* kStyleVScrollbarButtonDown */ {{"window", "background"}, {"scrollbar", "vertical right"}, {"contents", ""}, {"button", "down"}},
 	/* kStyleEntry */ {{"window", "background"}, {"entry", ""}},
+	/* kStyleEntryFrame */ {{"window", "background"}, {"entry", ""}},
 	/* kStyleComboButton */ {{"window", "background"}, {"combobox", ""}, {"box", ""}, {"button", "combo"}},
 	/* kStyleComboArrow */ {{"window", "background"}, {"combobox", ""}, {"box", ""}, {"button", "combo"}, {"arrow", ""}},
 	/* kStyleTooltip */ {{"tooltip", "background"}},
@@ -148,7 +152,9 @@ static const MCGtk3Node s_nodes[kStyleCount][MAX_NODES] =
 	/* kStyleSpinButtonDown */ {{"window", "background"}, {"spinbutton", "vertical"}, {"button", "down"}},
 	/* kStyleMenuItem */ {{"window", "background popup"}, {"menu", ""}, {"menuitem", ""}},
 	/* kStyleHScaleTrough */ {{"window", "background"}, {"scale", "horizontal"}, {"contents", ""}, {"trough", ""}},
+	/* kStyleHScaleSlider */ {{"window", "background"}, {"scale", "horizontal"}, {"contents", ""}, {"trough", ""}, {"slider", ""}},
 	/* kStyleVScaleTrough */ {{"window", "background"}, {"scale", "vertical"}, {"contents", ""}, {"trough", ""}},
+	/* kStyleVScaleSlider */ {{"window", "background"}, {"scale", "vertical"}, {"contents", ""}, {"trough", ""}, {"slider", ""}},
 	/* kStyleHandle */ {{"window", "background"}, {"paned", "horizontal"}, {"separator", ""}},
 };
 
@@ -206,6 +212,17 @@ static GtkStyleContext *get_style(MCGtk3Style p_style)
 			if (t_style != NULL)
 				g_object_unref(t_style);
 			t_style = t_child;
+		}
+		if (p_style == kStyleEntryFrame)
+		{
+			// What is around a field's inside, which has a colour of its own.
+			// It is not all in the theme's frame: Adwaita has the inner half of
+			// the focus ring, and other themes the whole line, as a shadow of
+			// the background
+			GtkCssProvider *t_provider = gtk_css_provider_new();
+			gtk_css_provider_load_from_data(t_provider, "* { background-color: transparent; background-image: none; }", -1, NULL);
+			gtk_style_context_add_provider(t_style, (GtkStyleProvider *)t_provider, GTK_STYLE_PROVIDER_PRIORITY_USER + 1);
+			g_object_unref(t_provider);
 		}
 		s_styles[p_style] = t_style;
 	}
@@ -270,11 +287,28 @@ static GtkStateFlags get_state_flags(const GtkWidgetState *p_state)
 	return GtkStateFlags(t_flags);
 }
 
-// Draw a node's background and frame, less its margin
-static void paint_box(cairo_t *p_cr, MCGtk3Style p_style, int p_flags, const GdkRectangle& p_rect, bool p_with_margin = false)
+// A node to draw with, in a state. All of a disabled widget is disabled, but
+// for the window that it is in, and a node can have its look from those around
+// it: an arrow is in the colour of the button that it is on
+static GtkStyleContext *get_style_in_state(MCGtk3Style p_style, int p_flags)
 {
 	GtkStyleContext *t_style = get_style(p_style);
 	gtk_style_context_set_state(t_style, GtkStateFlags(p_flags));
+	int t_around = p_style == kStyleComboArrow ? p_flags : p_flags & GTK_STATE_FLAG_INSENSITIVE;
+	GtkStyleContext *t_node = gtk_style_context_get_parent(t_style);
+	while (t_node != NULL && gtk_style_context_get_parent(t_node) != NULL)
+	{
+		gtk_style_context_set_state(t_node, GtkStateFlags(t_around));
+		t_around &= GTK_STATE_FLAG_INSENSITIVE;
+		t_node = gtk_style_context_get_parent(t_node);
+	}
+	return t_style;
+}
+
+// Draw a node's background and frame, less its margin
+static void paint_box(cairo_t *p_cr, MCGtk3Style p_style, int p_flags, const GdkRectangle& p_rect, bool p_with_margin = false)
+{
+	GtkStyleContext *t_style = get_style_in_state(p_style, p_flags);
 	GdkRectangle t_rect = p_rect;
 	if (p_with_margin)
 	{
@@ -294,8 +328,7 @@ static void paint_box(cairo_t *p_cr, MCGtk3Style p_style, int p_flags, const Gdk
 
 static void paint_focus(cairo_t *p_cr, MCGtk3Style p_style, int p_flags, const GdkRectangle& p_rect)
 {
-	GtkStyleContext *t_style = get_style(p_style);
-	gtk_style_context_set_state(t_style, GtkStateFlags(p_flags));
+	GtkStyleContext *t_style = get_style_in_state(p_style, p_flags);
 	gtk_render_focus(t_style, p_cr, p_rect.x, p_rect.y, p_rect.width, p_rect.height);
 }
 
@@ -313,8 +346,7 @@ static void paint_arrow(cairo_t *p_cr, MCGtk3Style p_style, int p_flags, GtkArro
 	if (p_size < 1)
 		return;
 
-	GtkStyleContext *t_style = get_style(p_style);
-	gtk_style_context_set_state(t_style, GtkStateFlags(p_flags));
+	GtkStyleContext *t_style = get_style_in_state(p_style, p_flags);
 	gtk_render_arrow(t_style, p_cr, t_angle,
 	                 p_rect.x + (p_rect.width - p_size) / 2,
 	                 p_rect.y + (p_rect.height - p_size) / 2, p_size);
@@ -385,8 +417,7 @@ static gint paint_toggle(cairo_t *p_cr, const GdkRectangle& p_rect, GtkWidgetSta
 	paint_box(p_cr, t_which, t_flags, t_box);
 	if (p_selected)
 	{
-		GtkStyleContext *t_style = get_style(t_which);
-		gtk_style_context_set_state(t_style, GtkStateFlags(t_flags));
+		GtkStyleContext *t_style = get_style_in_state(t_which, t_flags);
 		if (p_radio)
 			gtk_render_option(t_style, p_cr, t_box.x, t_box.y, t_box.width, t_box.height);
 		else
@@ -458,11 +489,106 @@ static gint paint_entry(cairo_t *p_cr, const GdkRectangle& p_rect, GtkWidgetStat
 	return MOZ_GTK_SUCCESS;
 }
 
+// What a field looks like in the theme: the lines around it, and the shape of
+// what they are around
+struct MCGtk3EntryShape
+{
+	bool known;
+	// Whether anything is seen of the lines
+	bool has_frame;
+	// How far in the background starts on each side, and how round its corners
+	// are there
+	GtkBorder inset;
+	gint radius;
+	// Whether it goes on below the lines
+	bool below_frame;
+};
+
+static MCGtk3EntryShape s_entry_shape;
+
+// How many pixels, from the side of a square in towards its middle, are less
+// opaque than p_alpha (0 to 255), of the first p_count
+static gint count_clear(const uint8_t *p_pixels, int p_stride, int p_size, int p_dx, int p_dy, int p_alpha, int p_count)
+{
+	int t_x = p_dx == 0 ? p_size / 2 : p_dx > 0 ? 0 : p_size - 1;
+	int t_y = p_dy == 0 ? p_size / 2 : p_dy > 0 ? 0 : p_size - 1;
+	gint t_clear = 0;
+	while (t_clear < p_count)
+	{
+		uint32_t t_pixel;
+		memcpy(&t_pixel, p_pixels + t_y * p_stride + t_x * 4, 4);
+		if ((int)(t_pixel >> 24) >= p_alpha)
+			break;
+		t_clear++, t_x += p_dx, t_y += p_dy;
+	}
+	return t_clear;
+}
+
+static void measure_entry(bool p_frame, int p_alpha, int p_count, GtkBorder& r_clear)
+{
+	const int t_size = 32;
+	cairo_surface_t *t_surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, t_size, t_size);
+	cairo_t *t_cr = cairo_create(t_surface);
+	GtkStyleContext *t_style = get_style_in_state(p_frame ? kStyleEntryFrame : kStyleEntry, GTK_STATE_FLAG_NORMAL);
+	gtk_render_background(t_style, t_cr, 0, 0, t_size, t_size);
+	if (p_frame)
+		gtk_render_frame(t_style, t_cr, 0, 0, t_size, t_size);
+	cairo_destroy(t_cr);
+	cairo_surface_flush(t_surface);
+	const uint8_t *t_pixels = cairo_image_surface_get_data(t_surface);
+	int t_stride = cairo_image_surface_get_stride(t_surface);
+	r_clear.left = count_clear(t_pixels, t_stride, t_size, 1, 0, p_alpha, p_count);
+	r_clear.right = count_clear(t_pixels, t_stride, t_size, -1, 0, p_alpha, p_count);
+	r_clear.top = count_clear(t_pixels, t_stride, t_size, 0, 1, p_alpha, p_count);
+	r_clear.bottom = count_clear(t_pixels, t_stride, t_size, 0, -1, p_alpha, p_count);
+	cairo_surface_destroy(t_surface);
+}
+
+// How thick the engine's frame of a field is (B_WIDTH in lnxgtktheme.cpp)
+#define ENTRY_FRAME_WIDTH 3
+
+static const MCGtk3EntryShape& get_entry_shape(void)
+{
+	MCGtk3EntryShape& t_shape = s_entry_shape;
+	if (!t_shape.known)
+	{
+		GtkBorder t_clear, t_border;
+		measure_entry(true, 0x40, ENTRY_FRAME_WIDTH, t_clear);
+		t_shape.has_frame = MIN(MIN(t_clear.left, t_clear.right), MIN(t_clear.top, t_clear.bottom)) < ENTRY_FRAME_WIDTH;
+
+		// (a theme may say that the background starts inside the lines, but
+		// not whether it does)
+		GtkStyleContext *t_style = get_style(kStyleEntry);
+		gtk_style_context_get_border(t_style, GTK_STATE_FLAG_NORMAL, &t_border);
+		measure_entry(false, 0x80, ENTRY_FRAME_WIDTH, t_shape.inset);
+		if (MIN(MIN(t_shape.inset.left, t_shape.inset.right), MIN(t_shape.inset.top, t_shape.inset.bottom)) == ENTRY_FRAME_WIDTH)
+			t_shape.inset = t_border;
+		gint t_inset = MIN(MIN(t_shape.inset.left, t_shape.inset.right), MIN(t_shape.inset.top, t_shape.inset.bottom));
+		t_shape.below_frame = t_inset == 0 && MIN(MIN(t_border.left, t_border.right), MIN(t_border.top, t_border.bottom)) > 0;
+
+		gint t_radius = 0;
+		gtk_style_context_get_ptr(t_style, GTK_STATE_FLAG_NORMAL, "border-radius", &t_radius, NULL);
+		t_shape.radius = MAX(t_radius - t_inset, 0);
+		t_shape.known = true;
+	}
+	return t_shape;
+}
+
+void moz_gtk3_get_entry_inside(GtkBorder *r_inset, gint *r_radius, gboolean *r_below_frame)
+{
+	const MCGtk3EntryShape& t_shape = get_entry_shape();
+	*r_inset = t_shape.inset;
+	*r_radius = t_shape.radius;
+	*r_below_frame = t_shape.below_frame;
+}
+
 static gint paint_entry_frame(cairo_t *p_cr, const GdkRectangle& p_rect, GtkWidgetState *p_state)
 {
 	int t_flags = get_state_flags(p_state) & ~(GTK_STATE_FLAG_PRELIGHT | GTK_STATE_FLAG_ACTIVE);
-	GtkStyleContext *t_style = get_style(kStyleEntry);
-	gtk_style_context_set_state(t_style, GtkStateFlags(t_flags));
+	// (a theme with no lines around a field may have it stand out by its
+	// background, so that is drawn there)
+	GtkStyleContext *t_style = get_style_in_state(get_entry_shape().has_frame ? kStyleEntryFrame : kStyleEntry, t_flags);
+	gtk_render_background(t_style, p_cr, p_rect.x, p_rect.y, p_rect.width, p_rect.height);
 	gtk_render_frame(t_style, p_cr, p_rect.x, p_rect.y, p_rect.width, p_rect.height);
 	return MOZ_GTK_SUCCESS;
 }
@@ -583,7 +709,6 @@ static gint paint_spin_button(cairo_t *p_cr, const GdkRectangle& p_rect, GtkWidg
 	return MOZ_GTK_SUCCESS;
 }
 
-// The track of a slider: as thick as the theme has it, in the middle
 // The menu item that the pointer is on. GTK 2's covered what was behind it, so
 // it looked the same, and its words could be read, in a window of any colour.
 // A theme's for GTK 3 can let that show (Yaru's is the text's colour at 15%),
@@ -596,6 +721,7 @@ static gint paint_menu_item_highlight(cairo_t *p_cr, const GdkRectangle& p_rect)
 	return MOZ_GTK_SUCCESS;
 }
 
+// The track of a slider: as thick as the theme has it, in the middle
 static gint paint_scale_track(cairo_t *p_cr, const GdkRectangle& p_rect, bool p_vertical)
 {
 	MCGtk3Style t_which = p_vertical ? kStyleVScaleTrough : kStyleHScaleTrough;
@@ -623,6 +749,39 @@ static gint paint_scale_track(cairo_t *p_cr, const GdkRectangle& p_rect, bool p_
 	return MOZ_GTK_SUCCESS;
 }
 
+// The knob of a slider: as large as the theme has it, where there is room, in
+// the middle. (GTK 2's was a scrollbar's thumb. GTK 3's themes leave that of a
+// disabled scrollbar out, as there is nothing to scroll.)
+static gint paint_scale_thumb(cairo_t *p_cr, const GdkRectangle& p_rect, GtkWidgetState *p_state, bool p_vertical)
+{
+	MCGtk3Style t_which = p_vertical ? kStyleVScaleSlider : kStyleHScaleSlider;
+	int t_flags = get_state_flags(p_state) & ~GTK_STATE_FLAG_FOCUSED;
+	GtkStyleContext *t_style = get_style_in_state(t_which, t_flags);
+	gint t_width = 0, t_height = 0;
+	GtkBorder t_border, t_padding;
+	gtk_style_context_get_ptr(t_style, GtkStateFlags(t_flags), "min-width", &t_width, "min-height", &t_height, NULL);
+	gtk_style_context_get_border(t_style, GtkStateFlags(t_flags), &t_border);
+	gtk_style_context_get_padding(t_style, GtkStateFlags(t_flags), &t_padding);
+	t_width += t_border.left + t_border.right + t_padding.left + t_padding.right;
+	t_height += t_border.top + t_border.bottom + t_padding.top + t_padding.bottom;
+	if (t_width < 8 || t_height < 8)
+		t_width = t_height = 20;
+	if (t_width > p_rect.width || t_height > p_rect.height)
+	{
+		double t_scale = MIN((double)p_rect.width / t_width, (double)p_rect.height / t_height);
+		t_width = (gint)(t_width * t_scale);
+		t_height = (gint)(t_height * t_scale);
+	}
+
+	GdkRectangle t_rect;
+	t_rect.x = p_rect.x + (p_rect.width - t_width) / 2;
+	t_rect.y = p_rect.y + (p_rect.height - t_height) / 2;
+	t_rect.width = t_width;
+	t_rect.height = t_height;
+	paint_box(p_cr, t_which, t_flags, t_rect);
+	return MOZ_GTK_SUCCESS;
+}
+
 static gint paint_progress_chunk(cairo_t *p_cr, const GdkRectangle& p_rect, bool p_vertical)
 {
 	paint_box(p_cr, p_vertical ? kStyleVProgressBar : kStyleHProgressBar, GTK_STATE_FLAG_NORMAL, p_rect);
@@ -631,8 +790,7 @@ static gint paint_progress_chunk(cairo_t *p_cr, const GdkRectangle& p_rect, bool
 
 static gint paint_gripper(cairo_t *p_cr, const GdkRectangle& p_rect, GtkWidgetState *p_state)
 {
-	GtkStyleContext *t_style = get_style(kStyleHandle);
-	gtk_style_context_set_state(t_style, get_state_flags(p_state));
+	GtkStyleContext *t_style = get_style_in_state(kStyleHandle, get_state_flags(p_state));
 	gtk_render_background(t_style, p_cr, p_rect.x, p_rect.y, p_rect.width, p_rect.height);
 	gtk_render_handle(t_style, p_cr, p_rect.x, p_rect.y, p_rect.width, p_rect.height);
 	return MOZ_GTK_SUCCESS;
@@ -714,6 +872,10 @@ gint moz_gtk_widget_paint(GtkThemeWidgetType p_widget, cairo_t *p_cr,
 	case MOZ_GTK_SCALE_TRACK_VERTICAL:
 	case MOZ_GTK_SCALE_TRACK_HORIZONTAL:
 		t_result = paint_scale_track(p_cr, t_rect, p_widget == MOZ_GTK_SCALE_TRACK_VERTICAL);
+		break;
+	case MOZ_GTK_SCALE_THUMB_VERTICAL:
+	case MOZ_GTK_SCALE_THUMB_HORIZONTAL:
+		t_result = paint_scale_thumb(p_cr, t_rect, p_state, p_widget == MOZ_GTK_SCALE_THUMB_VERTICAL);
 		break;
 	case MOZ_GTK_TOOLBAR:
 	case MOZ_GTK_LABEL:
@@ -1077,5 +1239,6 @@ gint moz_gtk_shutdown(void)
 			s_styles[i] = NULL;
 		}
 	s_metrics = NULL;
+	s_entry_shape.known = false;
 	return MOZ_GTK_SUCCESS;
 }

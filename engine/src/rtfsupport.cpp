@@ -433,7 +433,11 @@ bool RTFText::Flush(void)
 			return false;
 
 		m_output . Borrow(t_output, t_output_limit);
-		MCTextEncodeToUnicode(m_input_encoding, m_input . GetBase(), m_input . GetLength(), t_output, t_output_limit, t_used);
+		
+		// OXT-Beyond: with room enough, what fails is the text, and t_used is
+		// how much room it asked for. What was in memory there became text.
+		if (!MCTextEncodeToUnicode(m_input_encoding, m_input . GetBase(), m_input . GetLength(), t_output, t_output_limit, t_used))
+			t_used = 0;
 	}
 
 	m_output . Advance(t_used);

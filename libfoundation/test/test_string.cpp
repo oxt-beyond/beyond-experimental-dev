@@ -26,6 +26,11 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include <unicode/uchar.h>
 
+#include <algorithm>
+#include <map>
+#include <set>
+#include <vector>
+
 
 TEST(string, creation)
 //
@@ -537,6 +542,311 @@ TEST(string, lines_of_unicode_text_by_their_delimiter)
 #if defined(__LINUX__)
 // File names that are no text in the system's encoding (UTF-8, where there is
 // no locale too): each byte that is none becomes U+FFFD
+// The options of a comparison, as the caseSensitive and the formSensitive
+// give them
+static const MCStringOptions kAllOptions[] = {
+    kMCStringOptionCompareExact,
+    kMCStringOptionCompareNonliteral,
+    kMCStringOptionCompareFolded,
+    kMCStringOptionCompareCaseless,
+};
+
+static bool composes(MCStringOptions p_options)
+{
+    return p_options == kMCStringOptionCompareNonliteral || p_options == kMCStringOptionCompareCaseless;
+}
+
+// The string of these characters, held in 16 bits each even if all of them are
+// native: one that is not native is put in at p_at and taken out again. With
+// p_look its characters are counted while it is in, and again afterwards.
+static MCStringRef string_in_16_bits(const std::vector<unichar_t>& p_chars, uindex_t p_at = 0, bool p_look = false)
+{
+    MCAutoStringRef t_string;
+    MCStringRef t_mutable;
+    if (!MCStringCreateWithChars(p_chars.data(), uindex_t(p_chars.size()), &t_string) ||
+        !MCStringMutableCopy(*t_string, t_mutable))
+        return nullptr;
+    
+    const unichar_t t_snowman = 0x2603;
+    EXPECT_TRUE(MCStringInsertChars(t_mutable, p_at, &t_snowman, 1));
+    MCRange t_ignored;
+    if (p_look)
+        MCStringMapGraphemeIndices(t_mutable, MCRangeMake(0, 1), t_ignored);
+    EXPECT_TRUE(MCStringRemove(t_mutable, MCRangeMake(p_at, 1)));
+    if (p_look)
+        MCStringMapGraphemeIndices(t_mutable, MCRangeMake(0, 1), t_ignored);
+    EXPECT_FALSE(MCStringIsNative(t_mutable));
+    return t_mutable;
+}
+
+// The platform's own characters but for the NUL, in their order, and a string
+// of them that is held as such
+static std::vector<unichar_t> native_chars(MCStringRef& r_string)
+{
+    std::vector<unichar_t> t_chars;
+    char_t t_native[255];
+    for (int i = 0; i < 255; i++)
+        t_native[i] = char_t(i + 1);
+    if (MCStringCreateWithNativeChars(t_native, 255, r_string))
+        for (uindex_t i = 0; i < 255; i++)
+            t_chars.push_back(MCStringGetCharAtIndex(r_string, i));
+    EXPECT_TRUE(MCStringIsNative(r_string));
+    return t_chars;
+}
+
+TEST(string, same_text_in_16_bits)
+//
+// A text with only native characters left in it is the same as the native one,
+// whatever was in it before and whatever was asked of it. (It was not equal to
+// it, nor found in it, with some of the options.)
+//
+{
+    MCAutoStringRef t_native;
+    ASSERT_TRUE(MCStringCreateWithNativeChars((const char_t *)"abcab", 5, &t_native));
+    const std::vector<unichar_t> t_chars = {'a', 'b', 'c', 'a', 'b'};
+    
+    for (MCStringOptions t_options : kAllOptions)
+        for (uindex_t t_at : {0, 2, 5})
+            for (bool t_look : {false, true})
+            {
+                SCOPED_TRACE(::testing::Message() << "options " << t_options << " at " << t_at << " look " << t_look);
+                MCAutoStringRef t_same, t_part, t_last, t_other;
+                t_same.Give(string_in_16_bits(t_chars, t_at, t_look));
+                t_part.Give(string_in_16_bits({'a', 'b'}, t_at == 5 ? 2 : 0, t_look));
+                t_last.Give(string_in_16_bits({'b'}, 0, t_look));
+                t_other.Give(string_in_16_bits({'a', 'b', 'c', 'a', 'c'}, t_at, t_look));
+                
+                EXPECT_TRUE(MCStringIsEqualTo(*t_same, *t_native, t_options));
+                EXPECT_TRUE(MCStringIsEqualTo(*t_native, *t_same, t_options));
+                EXPECT_FALSE(MCStringIsEqualTo(*t_other, *t_native, t_options));
+                EXPECT_FALSE(MCStringIsEqualTo(*t_native, *t_other, t_options));
+                EXPECT_FALSE(MCStringIsEqualTo(*t_native, *t_part, t_options));
+                EXPECT_TRUE(MCStringSubstringIsEqualTo(*t_native, MCRangeMake(3, 2), *t_part, t_options));
+                EXPECT_FALSE(MCStringSubstringIsEqualTo(*t_native, MCRangeMake(2, 2), *t_part, t_options));
+                
+                EXPECT_TRUE(MCStringBeginsWith(*t_native, *t_part, t_options));
+                EXPECT_TRUE(MCStringEndsWith(*t_native, *t_part, t_options));
+                EXPECT_FALSE(MCStringBeginsWith(*t_native, *t_last, t_options));
+                uindex_t t_length;
+                EXPECT_TRUE(MCStringSharedPrefix(*t_native, MCRangeMake(0, 5), *t_part, t_options, t_length));
+                EXPECT_EQ(t_length, 2u);
+                EXPECT_TRUE(MCStringSharedSuffix(*t_native, MCRangeMake(0, 5), *t_part, t_options, t_length));
+                EXPECT_EQ(t_length, 2u);
+                
+                EXPECT_TRUE(MCStringContains(*t_native, *t_part, t_options));
+                EXPECT_FALSE(MCStringContains(*t_native, *t_other, t_options));
+                EXPECT_TRUE(MCStringSubstringContains(*t_native, MCRangeMake(2, 3), *t_part, t_options));
+                EXPECT_FALSE(MCStringSubstringContains(*t_native, MCRangeMake(1, 3), *t_part, t_options));
+                EXPECT_EQ(MCStringCount(*t_native, MCRangeMake(0, 5), *t_part, t_options), 2u);
+                MCRange t_found;
+                EXPECT_TRUE(MCStringFind(*t_native, MCRangeMake(1, 4), *t_part, t_options, &t_found));
+                EXPECT_EQ(t_found.offset, 3u);
+                EXPECT_EQ(t_found.length, 2u);
+                
+                uindex_t t_offset;
+                EXPECT_TRUE(MCStringFirstIndexOf(*t_native, *t_part, 1, t_options, t_offset));
+                EXPECT_EQ(t_offset, 3u);
+                EXPECT_TRUE(MCStringLastIndexOf(*t_native, *t_part, 4, t_options, t_offset));
+                EXPECT_EQ(t_offset, 0u);
+                
+                MCAutoStringRef t_replaced;
+                MCStringRef t_mutable;
+                ASSERT_TRUE(MCStringMutableCopy(*t_native, t_mutable));
+                EXPECT_TRUE(MCStringFindAndReplace(t_mutable, *t_part, *t_last, t_options));
+                EXPECT_TRUE(MCStringCopyAndRelease(t_mutable, &t_replaced));
+                EXPECT_TRUE(MCStringIsEqualToCString(*t_replaced, "bcb", kMCStringOptionCompareExact));
+                
+                EXPECT_TRUE(MCStringCanBeNative(*t_same));
+                EXPECT_TRUE(MCStringCanBeNative(*t_part));
+            }
+}
+
+TEST(string, one_char_in_native_text)
+//
+// The place of one character that is not held as a native one in a text that
+// is. The bytes of the text were read two at a time, to twice its length: "s"
+// was the 4th character of "abcdefs", and a Chinese character the 1st of "ba".
+//
+{
+    MCAutoStringRef t_text, t_s, t_newline, t_chinese, t_lines;
+    ASSERT_TRUE(MCStringCreateWithNativeChars((const char_t *)"abcdefs", 7, &t_text));
+    ASSERT_TRUE(MCStringCreateWithNativeChars((const char_t *)"ab\ncd\nef", 8, &t_lines));
+    t_s.Give(string_in_16_bits({'s'}));
+    t_newline.Give(string_in_16_bits({'\n'}));
+    const unichar_t t_char = 'b' | ('a' << 8);
+    ASSERT_TRUE(MCStringCreateWithChars(&t_char, 1, &t_chinese));
+    
+    for (MCStringOptions t_options : kAllOptions)
+    {
+        SCOPED_TRACE(t_options);
+        uindex_t t_offset = 0;
+        EXPECT_TRUE(MCStringFirstIndexOf(*t_text, *t_s, 0, t_options, t_offset));
+        EXPECT_EQ(t_offset, 6u);
+        EXPECT_TRUE(MCStringLastIndexOf(*t_text, *t_s, UINDEX_MAX, t_options, t_offset));
+        EXPECT_EQ(t_offset, 6u);
+        EXPECT_TRUE(MCStringFirstIndexOf(*t_lines, *t_newline, 0, t_options, t_offset));
+        EXPECT_EQ(t_offset, 2u);
+        EXPECT_TRUE(MCStringLastIndexOf(*t_lines, *t_newline, UINDEX_MAX, t_options, t_offset));
+        EXPECT_EQ(t_offset, 5u);
+        EXPECT_FALSE(MCStringFirstIndexOf(*t_text, *t_newline, 0, t_options, t_offset));
+        EXPECT_FALSE(MCStringLastIndexOf(*t_text, *t_newline, UINDEX_MAX, t_options, t_offset));
+        
+        MCAutoStringRef t_back;
+        ASSERT_TRUE(MCStringCreateWithNativeChars((const char_t *)"back", 4, &t_back));
+        EXPECT_FALSE(MCStringFirstIndexOf(*t_back, *t_chinese, 0, t_options, t_offset));
+        EXPECT_FALSE(MCStringLastIndexOf(*t_back, *t_chinese, UINDEX_MAX, t_options, t_offset));
+        EXPECT_FALSE(MCStringContains(*t_back, *t_chinese, t_options));
+    }
+}
+
+TEST(string, last_index_in_range)
+//
+// Where something is last in a part of a string is told from the beginning of
+// the string, as where it is first is, however the two are held.
+//
+{
+    const std::vector<unichar_t> t_chars = {'x', '.', 'a', 'x', '.', 'x', '.', 'b'};
+    MCAutoStringRef t_native, t_in_16_bits, t_dot, t_dot_in_16_bits;
+    ASSERT_TRUE(MCStringCreateWithNativeChars((const char_t *)"x.ax.x.b", 8, &t_native));
+    ASSERT_TRUE(MCStringCreateWithNativeChars((const char_t *)"x.", 2, &t_dot));
+    t_in_16_bits.Give(string_in_16_bits(t_chars));
+    t_dot_in_16_bits.Give(string_in_16_bits({'x', '.'}));
+    
+    for (MCStringOptions t_options : kAllOptions)
+        for (MCStringRef t_string : {*t_native, *t_in_16_bits})
+            for (MCStringRef t_needle : {*t_dot, *t_dot_in_16_bits})
+            {
+                SCOPED_TRACE(::testing::Message() << "options " << t_options << " native "
+                             << MCStringIsNative(t_string) << MCStringIsNative(t_needle));
+                uindex_t t_offset = 0;
+                EXPECT_TRUE(MCStringLastIndexOfStringInRange(t_string, t_needle, MCRangeMake(2, 6), t_options, t_offset));
+                EXPECT_EQ(t_offset, 5u);
+                EXPECT_TRUE(MCStringLastIndexOfStringInRange(t_string, t_needle, MCRangeMake(2, 4), t_options, t_offset));
+                EXPECT_EQ(t_offset, 3u);
+                EXPECT_FALSE(MCStringLastIndexOfStringInRange(t_string, t_needle, MCRangeMake(6, 2), t_options, t_offset));
+                EXPECT_TRUE(MCStringFirstIndexOfStringInRange(t_string, t_needle, MCRangeMake(2, 6), t_options, t_offset));
+                EXPECT_EQ(t_offset, 3u);
+            }
+}
+
+TEST(string, chars_that_are_native_ones_otherwise)
+//
+// Whatever is the same as a native character when case is folded or combining
+// sequences are composed (the Kelvin sign is a K, "e" and an accent are one
+// letter) must be found in native text too, where most of what is not native
+// is not looked for at all. All characters are tried, alone and behind the
+// letters that native ones are composed from, so this holds for the native
+// characters of every platform. (The hash of the two is the same if they are,
+// which saves comparing each with each.)
+//
+{
+    MCAutoStringRef t_native;
+    const std::vector<unichar_t> t_native_chars = native_chars(&t_native);
+    ASSERT_EQ(t_native_chars.size(), 255u);
+    
+    std::set<unichar_t> t_bases;
+    for (unichar_t t_char : t_native_chars)
+    {
+        MCAutoStringRef t_string, t_decomposed;
+        ASSERT_TRUE(MCStringCreateWithChars(&t_char, 1, &t_string));
+        ASSERT_TRUE(MCStringNormalizedCopyNFD(*t_string, &t_decomposed));
+        if (MCStringGetLength(*t_decomposed) > 1)
+            t_bases.insert(MCStringGetCharAtIndex(*t_decomposed, 0));
+    }
+    
+    std::vector<std::vector<unichar_t>> t_candidates;
+    for (uint32_t i = 0x80; i < 0x10000; i++)
+    {
+        unichar_t t_char = unichar_t(i);
+        if ((i >= 0xD800 && i <= 0xDFFF) ||
+            std::find(t_native_chars.begin(), t_native_chars.end(), t_char) != t_native_chars.end())
+            continue;
+        t_candidates.push_back({t_char});
+        if (u_getCombiningClass(i) != 0)
+            for (unichar_t t_base : t_bases)
+                t_candidates.push_back({t_base, t_char});
+    }
+    
+    for (MCStringOptions t_options : {kMCStringOptionCompareNonliteral, kMCStringOptionCompareCaseless})
+    {
+        std::map<hash_t, unichar_t> t_hashes;
+        for (unichar_t t_char : t_native_chars)
+        {
+            MCAutoStringRef t_string;
+            t_string.Give(string_in_16_bits({t_char}));
+            t_hashes[MCStringHash(*t_string, t_options)] = t_char;
+        }
+        
+        uindex_t t_singles = 0, t_pairs = 0;
+        for (const auto& t_chars : t_candidates)
+        {
+            MCAutoStringRef t_string;
+            ASSERT_TRUE(MCStringCreateWithChars(t_chars.data(), uindex_t(t_chars.size()), &t_string));
+            auto t_same = t_hashes.find(MCStringHash(*t_string, t_options));
+            if (t_same == t_hashes.end())
+                continue;
+            
+            SCOPED_TRACE(::testing::Message() << "options " << t_options << std::hex << " U+" << t_chars.front()
+                         << " U+" << t_chars.back() << " is U+" << t_same->second);
+            MCAutoStringRef t_in_16_bits, t_one;
+            t_in_16_bits.Give(string_in_16_bits({t_same->second}));
+            ASSERT_TRUE(MCStringIsEqualTo(*t_string, *t_in_16_bits, t_options));
+            
+            ASSERT_TRUE(MCStringCreateWithChars(&t_same->second, 1, &t_one));
+            ASSERT_TRUE(MCStringIsNative(*t_one));
+            EXPECT_TRUE(MCStringIsEqualTo(*t_string, *t_one, t_options));
+            EXPECT_TRUE(MCStringIsEqualTo(*t_one, *t_string, t_options));
+            EXPECT_TRUE(MCStringContains(*t_native, *t_string, t_options));
+            uindex_t t_place = 0;
+            EXPECT_TRUE(MCStringFirstIndexOf(*t_native, *t_string, 0, t_options, t_place));
+            EXPECT_TRUE(MCStringSubstringIsEqualTo(*t_native, MCRangeMake(t_place, 1), *t_string, t_options));
+            EXPECT_TRUE(MCStringLastIndexOf(*t_native, *t_string, UINDEX_MAX, t_options, t_place));
+            EXPECT_TRUE(MCStringSubstringIsEqualTo(*t_native, MCRangeMake(t_place, 1), *t_string, t_options));
+            
+            // With the formSensitive it is no native one
+            for (MCStringOptions t_form : {kMCStringOptionCompareExact, kMCStringOptionCompareFolded})
+            {
+                EXPECT_FALSE(MCStringIsEqualTo(*t_string, *t_one, t_form));
+                EXPECT_FALSE(MCStringIsEqualTo(*t_one, *t_string, t_form));
+                EXPECT_FALSE(MCStringSubstringIsEqualTo(*t_one, MCRangeMake(0, 1), *t_string, t_form));
+                EXPECT_FALSE(MCStringContains(*t_native, *t_string, t_form));
+            }
+            EXPECT_FALSE(MCStringCanBeNative(*t_string));
+            (t_chars.size() == 1 ? t_singles : t_pairs)++;
+        }
+        
+        // The Kelvin and the Angstrom sign and the Greek question mark at least
+        EXPECT_GE(t_singles, 3u);
+        EXPECT_GE(t_pairs, t_bases.size());
+    }
+}
+
+TEST(string, letter_that_is_two_when_normalized)
+//
+// The Hindi letter RRA has a character of its own, which is two when text is
+// normalized. As one it was not found in a text, with the options that
+// normalize; as two it was.
+//
+{
+    const std::vector<unichar_t> t_chars = {'a', 0x092C, 0x095C, 0x093E};
+    const unichar_t t_rra = 0x095C;
+    const unichar_t t_parts[] = {0x0921, 0x093C};
+    MCAutoStringRef t_text, t_one, t_two;
+    ASSERT_TRUE(MCStringCreateWithChars(t_chars.data(), 4, &t_text));
+    ASSERT_TRUE(MCStringCreateWithChars(&t_rra, 1, &t_one));
+    ASSERT_TRUE(MCStringCreateWithChars(t_parts, 2, &t_two));
+    
+    for (MCStringOptions t_options : kAllOptions)
+    {
+        SCOPED_TRACE(t_options);
+        uindex_t t_offset = 0;
+        EXPECT_TRUE(MCStringFirstIndexOf(*t_text, *t_one, 0, t_options, t_offset));
+        EXPECT_EQ(t_offset, 2u);
+        EXPECT_EQ(MCStringFirstIndexOf(*t_text, *t_two, 0, t_options, t_offset), composes(t_options));
+        EXPECT_EQ(t_offset, 2u);
+    }
+}
+
 TEST(string, sys_string_lossy)
 {
     static const struct { const char *bytes; const char *utf8; } t_names[] =

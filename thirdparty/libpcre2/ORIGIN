@@ -1,0 +1,141 @@
+Files in this folder are based on PCRE2 10.49
+
+The source is the release's archive, pcre2-10.49.tar.gz, as Ubuntu keeps
+it (pcre2_10.49.orig.tar.gz, SHA-256
+929f0b20e62879252a15886b06c89f1edef61a363cbd5826fb041080a5e557ae).
+include/pcre2.h is its src/pcre2.h.generic, src/pcre2_chartables.c its
+src/pcre2_chartables.c.dist, and src/ has the other files of its src/
+that the engine's calls need and no others: no JIT, no substitution, no
+DFA matching. src/config.h is written by hand and says why its values are
+what they are. docs/LICENCE.md is the release's.
+
+It replaced PCRE 8.45, the last release of PCRE 1, which is no longer
+maintained. The engine matches with it for matchText, matchChunk,
+replaceText and the filter command (engine/src/regex.cpp), and scripts
+rely on what their patterns match. PCRE2 reads a number of patterns
+another way than PCRE 1 did, refuses some that PCRE 1 took, and captures
+other groups in others. So this copy has a mode in which a pattern means,
+matches and captures what it did in PCRE 8.45, and the engine always uses
+it: PCRE2_EXTRA_PCRE1, an extra compile option of OXT-Beyond's own.
+
+Without that option this is PCRE2 10.49, which passes its own tests, but
+for the four repairs at the end of this file. Each change is marked
+"OXT-Beyond" where it is made, and all of them are in oxt-beyond.patch
+(made with diff -u against the release's files), with the one new file,
+src/pcre2_pcre1_tables.c.
+
+
+What the mode changes
+---------------------
+
+How a pattern is read (src/pcre2_compile.c, src/pcre2_compile_class.c):
+
+- Only {n}, {n,} and {n,m} are quantifiers. {,3} and { 1, 2 } are text.
+- A letter that means nothing after a backslash is that letter, \F too,
+  unless (?X) is in force. \8 and \9 are digits when there is no such
+  group, \x with no digits after it is character 0, and \c takes every
+  ASCII character. In a class, \B, \R, \X and the like are letters.
+- (?xx) is (?x), and (?i-m-s) is allowed. Under (?x) only the ASCII spaces
+  are skipped.
+- In a class, a hyphen after \d or [:digit:] is a hyphen, and so is one
+  that follows \Q\E.
+- \p{Lu}, \p{Ll} and \p{Lt} are not changed by matching without case, and
+  the name of a script is for the characters of that script, not for all
+  that are used with it.
+- \s does not match the vertical tab, though [\s] does: the engine's PCRE 1
+  had tables from before Perl made it a space (src/pcre2_pcre1_tables.c).
+- (*UCP) is about \d, \s, \w, \b and the POSIX classes and nothing else;
+  \w is then a letter, a digit or an underscore.
+- In a negated class with a property in it, \D, \S, \W and [:^alpha:] say
+  nothing about characters above 255.
+- A condition may ask about a recursion into a group that is not there,
+  (?(DEFINE) is about a group of that name if there is one, and a group
+  may have an empty name, (?''a) or (?P<>a).
+- In a lookbehind: \X, \R and \C with a fixed count are that many
+  characters; a reference repeated zero times is nothing; what is in a
+  (?(DEFINE) counts, once; assertions in a group that is called are not
+  looked into; and 1,000,000 steps, not 2,000, may be spent on finding the
+  lengths.
+
+What a pattern matches, and what its groups are (src/pcre2_match.c, and
+src/pcre2_compile.c for what is decided there):
+
+- A recursion, and a group with a reference to itself, are atomic.
+- There is one set of captures, not one for each point that the match can
+  go back to. What was set in an assertion, or in a possessive group, or
+  on the way to a backtracking verb, can stay set when the match goes back
+  past it. For "acac", (?:(?=(a))ab|a(c))+ gives "a" as its first group.
+- No capture is kept for a group that the caller has no room for, unless
+  the pattern has a reference to a group that far up.
+- A recursion that meets the same group at the same place again, however
+  far out, ends the match with an error (for a script: no match).
+- An assertion that is repeated is tried once.
+- Verbs: what (*THEN), (*SKIP:name), (*COMMIT), (*PRUNE) and (*ACCEPT) do
+  in assertions, conditions and recursions; (*ACCEPT) in an assertion ends
+  the groups outside it too, and a group that then ends before it starts
+  never matches when it is referred to. \K counts in an assertion that
+  ended with (*ACCEPT).
+- Where the search may begin: which first and last characters are known,
+  what counts as anchored (.* in a lookahead does), and up to which length
+  the last character is looked for. A pattern with a recursion or a verb is
+  not studied. Each of these can be seen in what some pattern matches; the
+  comments say how.
+- Classes that match everything, [\s\S] and \p{Any}, and one letter in both
+  cases, [aA], stay classes, and an item in front of a group that is called
+  can be made possessive.
+- The match limit counts a recursion once, so that a match that came to an
+  end still does.
+
+What is still different from PCRE 8.45, on purpose:
+
+- Patterns that were an error and are correct in PCRE2 now work.
+- Faults of PCRE 8.45 that hung on how its code was laid out are gone:
+  (?:.|a)?+b matched "b"; ((?(1)b)+)+ matched all of "bb"; for "a",
+  (?(?!(a)*+a)) gave "a" as its group though the assertion was false;
+  without case, (Z)(a)\2{1,2}?(?-i)\1 did not match "ZaAAZ"; for "x",
+  (*UCP)[^[:^ascii:]\d] did not match. So are a few captures that were
+  left over from groups with (*THEN) in them, or with (?| in an assertion.
+- (*ACCEPT) in a lookbehind can give other groups, and is an error when
+  the alternatives after it are not of one length. (*SKIP:name) finds a
+  mark that was set in an atomic group with a capture in it:
+  (?>(b(*:a))a)(?:(*SKIP:a)a)? matches "ba". (*ACCEPT)(?(DEFINE)b){0}c
+  does not match an empty text.
+- A lookbehind longer than 65,535 characters and \g{65536} are errors.
+- \p, \X and (*UCP) know the characters of Unicode 17, not 7, and with
+  (*UTF), so does matching without case.
+
+
+What is repaired with or without the mode
+-----------------------------------------
+
+- src/pcre2_study.c: the shortest text that a pattern can match was too
+  long when a group has a reference to itself that may be repeated zero
+  times, so (b|\1*)a did not match "a".
+- src/pcre2_study.c: the same with a reference by a name that more than one
+  group has, so (?J)(?<n>bc|(?<n>)\k<n>)a did not match "a".
+- src/pcre2_compile.c: only the first alternative of a group that is
+  repeated zero times was left out when looking for how a match must
+  begin, so (?:b|(?=b)a){0} did not match at the start of "ab".
+- src/pcre2_match.c: (*ACCEPT) in a group inside an assertion that is
+  called from outside the assertion ended the match with an internal
+  value instead of a result.
+
+
+Tests, and how to update
+------------------------
+
+tests/lcs/core/strings/_regex-patterns.txt has more than 700 pairs of a
+pattern and a text with what the released 0.2.9 (PCRE 8.45) gave for them:
+the match, its groups, and the text after replaceText. The script test
+beside it, regex-patterns.livecodescript, has the engine match them all,
+and tools/ci/tests/test_pcre2.py builds this folder without the engine,
+does the same, and matches 95,000 random patterns whose answers from
+PCRE 8.45 are kept as checksums. A pattern or a group that changes fails
+these tests. Nearly every change above was taken out in turn to see them
+fail.
+
+To update: replace the files with the new release's, apply oxt-beyond.patch
+(patch -p0), see to what no longer applies, and take a changed
+pcre2_chartables.c.dist over into pcre2_pcre1_tables.c. Run the two tests,
+and the release's own (its RunTest -16) with the changed files in its src/,
+which do not set the option and so must all pass.

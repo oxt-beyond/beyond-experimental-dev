@@ -484,6 +484,11 @@ bool X_init(const X_init_options& p_options);
 bool X_main_loop_iteration(void);
 int X_close(void);
 
+/* Why X_init has failed (desktop only), for main to tell the user in the
+ * platform's own way. r_is_told: X_init has said so on the terminal already.
+ * There is no reason if it was only asked for its options (-h). */
+void X_get_startup_error(MCStringRef& r_reason, bool& r_is_told);
+
 bool X_open(int argc, MCStringRef argv[], MCStringRef envp[]);
 void X_clear_globals(void);
 void X_initialize_names(void);
@@ -550,6 +555,8 @@ enum
 {
     kMCActionsUpdateScreen = 1 << 0,
     kMCActionsDrainDeletedObjects = 1 << 2,
+    // (Linux: MCS_answerendsignal, osspec.h)
+    kMCActionsAnswerEndSignal = 1 << 3,
 };
 
 extern uint32_t MCactionsrequired;

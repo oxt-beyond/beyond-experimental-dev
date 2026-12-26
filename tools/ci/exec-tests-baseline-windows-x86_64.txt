@@ -1,0 +1,8 @@
+# Legacy engine tests (tools/ci/run_engine_tests.py --suite exec) known to
+# fail on 64-bit Windows with -ui that are not in exec-tests-baseline.txt
+# (the failures on every platform), which says what these tests are.
+
+# The machine is not "x86" there, nor is the processor one of the test's
+# list of 2012
+exec: engine/EvalMachine: TestBlock1
+exec: engine/EvalProcessor: TestBlock1

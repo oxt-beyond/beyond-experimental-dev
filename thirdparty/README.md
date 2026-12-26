@@ -3,7 +3,7 @@
 This folder holds the sources of the third-party libraries that the
 engine and externals use: cairo, CEF (headers and C++ wrapper), curl
 (headers), expat, libffi, FreeType, giflib, HarfBuzz, iODBC, libjpeg,
-MySQL Connector/C, OpenSSL (glue code), PCRE, libpng, libpq, Skia,
+MySQL Connector/C, OpenSSL (glue code), PCRE2, libpng, libpq, Skia,
 SQLite, libxml2, libxslt, zlib and libzip. Every library folder has an
 `ORIGIN` file (the upstream version; `ORIGIN.txt` in `libgif`) and,
 where upstream provided one, its licence under `docs/` (`COPYING` in
@@ -29,14 +29,18 @@ write outside its memory (see `libcairo/ORIGIN`; `tools/ci/tests/test_cairo_pdf.
 holds its PDFs to those of before), and changed Skia's clip so that a rectangle
 wider than an int can count is cut (see `libskia/ORIGIN`;
 `tools/ci/tests/test_graphics_ops.py` holds what libgraphics and Skia draw to
-what they drew before, in the nightly fuzzing workflow's "graphics" job). `tools/ci/tests/test_thirdparty_libraries.py` compiles SQLite, expat,
+what they drew before, in the nightly fuzzing workflow's "graphics" job).
+0.2.10 replaced PCRE 8.45 (`libpcre/`), the last release of PCRE 1, by PCRE2
+10.49 (`libpcre2/`), with a mode in which a pattern matches what it matched
+before (see `libpcre2/ORIGIN`; `tools/ci/tests/test_pcre2.py` holds it to what
+PCRE 8.45 gave). `tools/ci/tests/test_thirdparty_libraries.py` compiles SQLite, expat,
 FreeType, HarfBuzz, giflib and libzip from this folder and checks what they give
 against answers pinned from the versions before (Linux only, no build of the engine needed).
 
 ## How the builds use it
 
 Every platform's build compiles the "Thirdparty" libraries from this
-folder (zlib, libpng, libjpeg, giflib, PCRE, libffi, Skia, libxml2,
+folder (zlib, libpng, libjpeg, giflib, PCRE2, libffi, Skia, libxml2,
 libxslt, libzip, cairo, MySQL Connector/C, libpq, SQLite and, on Linux
 and macOS, iODBC) into prebuilt archives, which the engine then links
 (`prebuilt/unpacked/Thirdparty/...` on Windows):

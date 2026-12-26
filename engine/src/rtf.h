@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #ifndef __RTF__
 #define __RTF__
 
@@ -845,7 +849,7 @@ public:
 	bool Ensure(uint4 p_amount)
 	{
 		if (m_capacity - m_frontier < p_amount)
-			Extend(p_amount);
+			return Extend(p_amount);
 
 		return true;
 	}
@@ -876,6 +880,10 @@ public:
 private:
 	bool Extend(uint4 p_amount)
 	{
+		// OXT-Beyond: more than the capacity can count is as no memory
+		if (p_amount > UINT32_MAX - 4095 - m_frontier)
+			return false;
+
 		uint4 t_new_capacity;
 		t_new_capacity = (m_frontier + p_amount + 4095) & ~4095;
 		

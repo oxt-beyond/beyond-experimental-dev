@@ -2337,5 +2337,63 @@ class DictionarySearch(unittest.TestCase):
         self.assertLess(got['reports'][0][0], int(tries) * int(wait))
 
 
+class TheLastTask(unittest.TestCase):
+    """debug-error, a click in Run mode on a button whose handler fails: it
+    is no task of edRun's list, as an error in a try, and edRun calls each
+    of its tasks in one, does not reach the debugger, and as the
+    debugger's Stop ends every handler that is running."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = read(SCRIPT)
+        cls.handlers = handlers(cls.text)
+
+    def test_it_is_started_when_edrun_is_over(self):
+        self.assertIn('constant kLastTask = "debug-error"', self.text)
+        self.assertNotIn('debug-error', tasks(self.text))
+        # (nothing comes after it in edRun, whose end lets it start)
+        self.assertRegex(self.handlers['edRun'], r'end repeat\n'
+                         r'   if sOnly is empty or kLastTask is among the items of sOnly then\n'
+                         r'(?:      --[^\n]*\n)*'
+                         r'      send "edDebugError" to me in \d+ milliseconds\n'
+                         r'   else\n'
+                         r'      edRecord "DONE"\n'
+                         r'   end if\n$')
+
+    def test_it_can_be_run_alone(self):
+        # tasks named with --only: those before them run too, and for a
+        # name that is not in the list that is the first and the last
+        self.assertIn('item 1 to max(1, tLast) of kTasks & ",finish"', self.text)
+
+    def test_the_click_is_in_no_try(self):
+        for name in ('edErrorClick', 'edClickAt', 'edPause'):
+            with self.subTest(handler=name):
+                self.assertNotRegex(self.handlers[name], r'(?m)^\s*try\b')
+        self.assertIn('edClickAt kErrorStack', self.handlers['edErrorClick'])
+        # and it is not made by a handler that has one
+        for name in ('edDebugError', 'edErrorStopped', 'edErrorOver', 'edErrorEnd'):
+            with self.subTest(handler=name):
+                self.assertNotRegex(self.handlers[name], r'(?m)^\s*edErrorClick\b')
+
+    def test_every_way_through_it_says_done(self):
+        # ui_tour.py waits for that line until its time is over
+        self.assertRegex(self.handlers['edErrorEnd'], r'   edRecord "DONE"\n$')
+        self.assertNotRegex(self.handlers['edErrorEnd'], r'\bexit edErrorEnd\b')
+        self.assertRegex(self.handlers['edDebugError'], r'   catch tError\n      edErrorEnd edJoin\(tError\)\n   end try\n$')
+        over = self.handlers['edErrorOver']
+        self.assertRegex(over, r'(?m)^   edErrorEnd tWhy$')
+        # (its one way out before that is to look again later)
+        self.assertEqual(over.count('exit edErrorOver'), 1)
+        self.assertRegex(over, r'send "edErrorOver" && pTries \+ 1 to me in \d+ milliseconds\n\s+exit edErrorOver')
+
+    def test_the_debugger_is_asked_about_errors(self):
+        # the engine asks it only while there is a breakpoint, and the IDE
+        # keeps one of its own for that: debug-breakpoint leaves it there
+        body = self.handlers['ed_debug_breakpoint']
+        self.assertNotIn('set the breakpoints to empty', body)
+        self.assertLess(body.index('put the breakpoints into tBefore'), body.index('edGutterClick tSE, 4'))
+        self.assertIn('set the breakpoints to tBefore', body)
+
+
 if __name__ == '__main__':
     unittest.main()

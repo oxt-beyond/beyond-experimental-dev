@@ -972,6 +972,14 @@ void MCField::adjustpixmapoffset(MCContext *dc, uint2 index, int4 dy)
 	dc -> setfillstyle(t_current_style, t_current_pixmap, t_offset_x, t_offset_y);
 }
 
+void MCField::setfillforeground(MCDC *dc)
+{
+	setforeground(dc, DI_BACK, False, flags & F_SHOW_BORDER && (!(flags & F_F_AUTO_ARM) || MClook == LF_WIN95));
+
+	// MW-2012-09-04: [[ Bug 9759 ]] Make sure any pattern is offset correctly.
+	adjustpixmapoffset(dc, DI_BACK);
+}
+
 void MCField::drawrect(MCDC *dc, const MCRectangle &dirty)
 {
 	MCRectangle frect = getfrect();
@@ -993,17 +1001,16 @@ void MCField::drawrect(MCDC *dc, const MCRectangle &dirty)
 		{
 			// MW-2010-07-20: Under GTK, field borders are actually 3 pixels, not 2. So
 			//   here we take this into account by only filling from an extra pixel in.
+			// (OXT-Beyond: but not those that the theme does not draw. They keep
+			// theirs with GTK 2, whose look is as it was.)
 			MCRectangle t_fill_rect;
-			if (getflag(F_SHOW_BORDER) && borderwidth == DEFAULT_BORDER && IsNativeGTK())
+			if (getflag(F_SHOW_BORDER) && borderwidth == DEFAULT_BORDER && IsNativeGTK() &&
+			    (getflag(F_3D) || !MCcurtheme->iswidgetsupported(WTHEME_TYPE_TEXTFIELD_FILL)))
 				t_fill_rect = MCU_intersect_rect(MCU_reduce_rect(frect, 1), dirty);
 			else
 				t_fill_rect = trect;
 
-			setforeground(dc, DI_BACK, False, flags & F_SHOW_BORDER && (!(flags & F_F_AUTO_ARM) || MClook == LF_WIN95));
-			
-			// MW-2012-09-04: [[ Bug 9759 ]] Make sure any pattern is offset correctly.
-			adjustpixmapoffset(dc, DI_BACK);
-			
+			setfillforeground(dc);
 			dc->fillrect(t_fill_rect);
 		}
 

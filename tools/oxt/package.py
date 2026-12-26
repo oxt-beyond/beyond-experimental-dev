@@ -84,7 +84,8 @@ which keeps neither modes nor symbolic links:
                LF line endings; CRLF on Windows.
 
 writes <stage-parent>/OXT-Beyond-<version>/, where <version> is the content
-of ide/.version. An existing folder of that name is replaced. The folder is
+of ide/.version (OXT-Beyond-<version>-gtk3/ with the engine of the Linux
+build with GTK 3). An existing folder of that name is replaced. The folder is
 what the platform's package holds (the portable zip and the installer on
 Windows, the tar.xz on Linux; on macOS the folder holds OXT-Beyond.app). It
 is put together from (paths relative to the tools folder, which is the
@@ -886,6 +887,24 @@ GTK3_LIBRARIES = {
     'libgdk-x11-2.0.so.0': ('libgdk-3.so.0', 'libgtk-3-0', 'gtk3'),
     'libgtk-x11-2.0.so.0': ('libgtk-3.so.0', 'libgtk-3-0', 'gtk3'),
 }
+
+
+# The program folder of a package with that engine, and the package's files, have
+# this in their names: OXT-Beyond-<version>-gtk3 in
+# OXT-Beyond-<version>-linux-<arch>-gtk3.tar.xz. So both Linux downloads of a
+# version can be unpacked in one place, and neither goes over the other
+GTK3_SUFFIX = '-gtk3'
+
+
+def package_root(version, gtk=2):
+    """The name of the program folder."""
+    return '%s-%s%s' % (PRODUCT, version, GTK3_SUFFIX if gtk == 3 else '')
+
+
+def read_package_root(name):
+    """(version, GTK) of a program folder's name; None for another name."""
+    m = re.match(r'^%s-([0-9A-Za-z][0-9A-Za-z.+_-]*?)(%s)?$' % (re.escape(PRODUCT), GTK3_SUFFIX), name)
+    return (m.group(1), 3 if m.group(2) else 2) if m else None
 
 
 def linux_engine_gtk(path):
@@ -2419,15 +2438,16 @@ def main(argv=None):
         version = read_version(repo)
         build_number = default_build_number(args.build_number)
         out = os.path.abspath(args.out)
-        package_root = '%s-%s' % (PRODUCT, version)
-        stage = os.path.join(out, package_root)
+        gtk = linux_engine_gtk(os.path.join(bin_dir, plat.dev_engine)) if plat.family == 'linux' else None
+        root = package_root(version, gtk)
+        stage = os.path.join(out, root)
         for inside in (repo, bin_dir):
             if os.path.normcase(stage) == os.path.normcase(inside) or \
                     os.path.normcase(inside).startswith(os.path.normcase(stage) + os.sep):
                 raise PackageError('the stage folder %s would contain %s' % (stage, inside))
 
         log('Product      : %s %s (build %s)' % (PRODUCT, version, build_number))
-        log('Platform     : %s' % plat.name)
+        log('Platform     : %s%s' % (plat.name, ', GTK %d' % gtk if gtk else ''))
         log('Engine       : %s' % (engine_version(repo) or '?'))
         log('Repository   : %s' % repo)
         log('Build output : %s' % (bin_dir if not args.bin_tar else '%s (from %s)' % (bin_dir, args.bin_tar)))
@@ -2514,7 +2534,8 @@ def main(argv=None):
                 ('build_number', build_number),
                 ('engine_version', engine_version(repo)),
                 ('platform', plat.name),
-                ('package_root', package_root),
+                ('gtk', gtk),
+                ('package_root', root),
                 ('stage_dir', stage),
                 ('exe', plat.engine),
                 ('engine_executable', plat.engine_executable),

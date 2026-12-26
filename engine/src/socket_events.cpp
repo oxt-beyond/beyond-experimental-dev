@@ -60,6 +60,15 @@ uint32_t MCSocket::eventswanted() const
 	if (shared || orphaned)
 		return 0;
 
+	// A write without a message is that of a command that waits (MCS_write_socket).
+	// Once all of it is written that command is over, though it may not have looked
+	// yet, and whatever comes now is for after it. (In LiveCode the other end could
+	// have answered and closed the connection by the time the command looked, on a
+	// busy computer. The result was then that of a write that had failed, and
+	// socketClosed did not come.)
+	if (wevents != NULL && wevents->message == NULL && wevents->done == wevents->size)
+		return 0;
+
 	uint32_t t_events = 0;
 	if (accepting || (connected && !closing))
 		t_events |= kMCSocketEventRead;

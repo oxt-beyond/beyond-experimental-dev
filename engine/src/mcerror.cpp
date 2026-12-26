@@ -126,6 +126,7 @@ void MCError::appendchain(MCError& p_other)
 	{
 		errorline = p_other.errorline;
 		errorpos = p_other.errorpos;
+		errorowner = p_other.errorowner;
 	}
 	depth += p_other.depth;
 }
@@ -136,6 +137,7 @@ void MCError::copyfrom(MCError& p_other)
     /* UNCHECKED */ MCStringMutableCopy(*p_other.buffer, &buffer);
 	errorline = p_other.errorline;
 	errorpos = p_other.errorpos;
+	errorowner = p_other.errorowner;
 	depth = p_other.depth;
 	thrown = p_other.thrown;
 }
@@ -154,7 +156,7 @@ bool MCError::copyasstringref(MCStringRef &r_string)
 
 void MCError::clear()
 {
-	errorline = errorpos = 0;
+	seterrorloc(0, 0);
 	depth = 0;
     buffer.Reset();
     /* UNCHECKED */ MCStringCreateMutable(0, &buffer);
@@ -167,6 +169,15 @@ void MCError::geterrorloc(uint2 &line, uint2 &pos)
 {
 	line = errorline;
 	pos = errorpos;
+}
+
+void MCError::adderrorowner(MCObject *p_owner)
+{
+	// (What is locked is not written down, as in add, but a throw always is)
+	if (MCerrorlock && !thrown)
+		MCErrorKeyCapture::CaptureOwner(this, p_owner);
+	else if (!errorowner.IsBound())
+		errorowner = p_owner;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -221,6 +232,16 @@ bool MCErrorKeyCapture::Capture(MCError *p_error, uint2 id, uint2 line, uint2 po
 		int(MCerrorlock) != s_current -> m_level)
 		return false;
 	s_current -> m_current . doadd(id, line, pos, p_token);
+	return true;
+}
+
+bool MCErrorKeyCapture::CaptureOwner(MCError *p_error, MCObject *p_owner)
+{
+	if (s_current == nil || p_error != MCeerror ||
+		int(MCerrorlock) != s_current -> m_level)
+		return false;
+	if (!s_current -> m_current . errorowner . IsBound())
+		s_current -> m_current . errorowner = p_owner;
 	return true;
 }
 

@@ -1841,7 +1841,7 @@ static void MCInterfaceRevertStack(MCExecContext& ctxt, MCStack *p_stack)
         return;
     
     // we don't want to check flags on stack revert
-    if (p_stack->del(false))
+    if (p_stack->del(false) || p_stack->isdeleted())
     {
         p_stack -> scheduledelete();
         p_stack = MCdispatcher->findstackname(*t_name);
@@ -2133,8 +2133,13 @@ void MCInterfaceExecDeleteObjects(MCExecContext& ctxt, MCObjectPtr *p_objects, u
 {
 	for(uindex_t i = 0; i < p_object_count; i++)
 	{
+		bool t_was_there;
+		t_was_there = !p_objects[i] . object -> isdeleted();
 		if (!p_objects[i] . object -> del(true))
 		{
+			// (A handler of its message has done it)
+			if (t_was_there && p_objects[i] . object -> isdeleted())
+				continue;
 			ctxt . LegacyThrow(EE_CHUNK_CANTDELETEOBJECT);
 			return;
 		}
@@ -3067,31 +3072,36 @@ void MCInterfaceExecCreateStack(MCExecContext& ctxt, MCObject *p_object, MCStrin
 	if (p_force_invisible)
 		MCtemplatestack->setflag(!p_force_invisible, F_VISIBLE);
 
-	MCdefaultstackptr = MCtemplatestack->clone();
-	MCdefaultstackptr->open();
+	MCStack *t_stack = MCtemplatestack->clone();
+	if (!t_stack->isdeleted())
+		MCdefaultstackptr = t_stack;
+	t_stack->open();
 
-	if (p_with_group)
+	// (A handler of newStack, or of what comes when it opens, may delete it)
+	if (t_stack->isdeleted())
+		p_new_name = nil;
+	else if (p_with_group)
 	{
 		MCGroup *t_group = (MCGroup *)p_object;
-		MCdefaultstackptr->setrect(t_group->getstack()->getrect());
+		t_stack->setrect(t_group->getstack()->getrect());
 		t_group = (MCGroup *)t_group->clone(False, OP_NONE, false);
-		t_group->setparent(MCdefaultstackptr);
+		t_group->setparent(t_stack);
 		t_group->resetfontindex(p_object->getstack());
 		t_group->attach(OP_NONE, false);
 	}
 	else if (p_object != nil)
 	{
-		MCdefaultstackptr->setvariantprop(ctxt, 0, P_MAIN_STACK, False, *t_object_name);
+		t_stack->setvariantprop(ctxt, 0, P_MAIN_STACK, False, *t_object_name);
 		if (ctxt . HasError())
 		{
-			delete MCdefaultstackptr;
+			delete t_stack;
 			ctxt . LegacyThrow(EE_CREATE_BADBGORCARD);
 			return;
 		}
 	}
 
 	MCtemplatestack->setflag(wasvisible, F_VISIBLE);
-	MCObject *t_object = MCdefaultstackptr;
+	MCObject *t_object = t_stack;
     
     if (t_old_defaultstack.IsValid())
         MCdefaultstackptr = t_old_defaultstack;
@@ -3111,14 +3121,19 @@ void MCInterfaceExecCreateScriptOnlyStack(MCExecContext& ctxt, MCStringRef p_new
     MCdispatcher -> appendstack(t_new_stack);
     t_new_stack -> setparent(MCdispatcher -> gethome());
     t_new_stack -> message(MCM_new_stack);
-    t_new_stack -> setflag(False, F_VISIBLE);
-    t_new_stack -> setasscriptonly(kMCEmptyString);
-    
-	if (p_new_name != nil)
-		t_new_stack -> setstringprop(ctxt, 0, P_NAME, False, p_new_name);
-	
-    // PM-2015-10-26: [[ Bug 16283 ]] Automatically update project browser to show newly created script only stacks
-    t_new_stack -> open();
+
+    // (A handler of newStack may have deleted it)
+    if (!t_new_stack -> isdeleted())
+    {
+        t_new_stack -> setflag(False, F_VISIBLE);
+        t_new_stack -> setasscriptonly(kMCEmptyString);
+        
+        if (p_new_name != nil)
+            t_new_stack -> setstringprop(ctxt, 0, P_NAME, False, p_new_name);
+        
+        // PM-2015-10-26: [[ Bug 16283 ]] Automatically update project browser to show newly created script only stacks
+        t_new_stack -> open();
+    }
     
     MCAutoValueRef t_id;
 	t_new_stack -> names(P_LONG_ID, &t_id);
@@ -3283,6 +3298,9 @@ void MCInterfaceExecClone(MCExecContext& ctxt, MCObject *p_target, MCStringRef p
 		{
 			MCStack *t_stack = (MCStack *)p_target;
 			t_object = t_stack->clone();
+			// (A handler of newStack may have deleted it)
+			if (t_object->isdeleted())
+				break;
 			if (p_new_name == nil)
 			{
 				MCAutoValueRef t_short_name;
@@ -3364,7 +3382,7 @@ void MCInterfaceExecClone(MCExecContext& ctxt, MCObject *p_target, MCStringRef p
 		return;
 	}
 
-	if (p_new_name != nil)
+	if (p_new_name != nil && !t_object->isdeleted())
 		t_object->setstringprop(ctxt, 0, P_NAME, False, p_new_name);
 	
 	MCAutoValueRef t_id;
@@ -4437,6 +4455,10 @@ void MCInterfaceExecGo(MCExecContext& ctxt, MCCard *p_card, MCStringRef p_window
     MCStack *t_stack;
     t_stack = p_card -> getstack();
     
+	// A handler of the messages of all this may delete the card, or a stack
+	MCObjectKeeper t_keeper(p_card);
+	t_keeper.keep(t_stack);
+    
 	MCRectangle rel;
 	MCStack *parentptr = nullptr;
 
@@ -4500,41 +4522,45 @@ void MCInterfaceExecGo(MCExecContext& ctxt, MCCard *p_card, MCStringRef p_window
 		
 		if (oldstack == t_stack)
 			oldstack = NULL;
-		else
-		{
-			// MW-2011-10-01: [[ Effects ]] Snapshot the old stack window.
-			if (!MCRedrawIsScreenLocked() && MCcur_effects != NULL)
-				oldstack -> snapshotwindow(oldstack -> getcurcard() -> getrect());
-			
-			// MW-2011-10-01: [[ Redraw ]] Lock the screen until we are done.
-			MCRedrawLockScreen();
-			
-			// MW-2012-09-19: [[ Bug 10383 ]] Use the 'real' mode - otherwise we get one
-			//   modified for ICONIC or CLOSED states which screw things up a bit!
-			wm = oldstack->getrealmode();
-			if (wm == WM_MODAL || wm == WM_SHEET)
-			{
-				MCRedrawUnlockScreen();
-				ctxt . LegacyThrow(EE_GO_BADWINDOWEXP);
-				return;
-			}
-			oldstack->kunfocus();
-			t_stack->close();
-			
-            MCPlayer::ClosePlayers(oldstack);
-
-			if (!t_stack->takewindow(oldstack))
-			{
-				MCRedrawUnlockScreen();
-				ctxt . LegacyThrow(EE_GO_BADWINDOWEXP);
-				return;
-			}
-		}
 	}
 	else if (p_mode != WM_LAST && wm >= WM_MODELESS)
 	{
 		// MW-2011-08-18: [[ Redraw ]] Move to use redraw lock/unlock.
 		MCRedrawForceUnlockScreen();
+	}
+    
+	t_keeper.keep(oldstack);
+	if (oldstack != NULL)
+	{
+		// MW-2011-10-01: [[ Effects ]] Snapshot the old stack window.
+		if (!MCRedrawIsScreenLocked() && MCcur_effects != NULL)
+			oldstack -> snapshotwindow(oldstack -> getcurcard() -> getrect());
+		
+		// MW-2011-10-01: [[ Redraw ]] Lock the screen until we are done.
+		MCRedrawLockScreen();
+		
+		// MW-2012-09-19: [[ Bug 10383 ]] Use the 'real' mode - otherwise we get one
+		//   modified for ICONIC or CLOSED states which screw things up a bit!
+		wm = oldstack->getrealmode();
+		if (wm == WM_MODAL || wm == WM_SHEET)
+		{
+			MCRedrawUnlockScreen();
+			ctxt . LegacyThrow(EE_GO_BADWINDOWEXP);
+			return;
+		}
+		oldstack->kunfocus();
+		t_stack->close();
+		
+		MCPlayer::ClosePlayers(oldstack);
+
+		if (t_stack->isdeleted() || !t_stack->takewindow(oldstack))
+		{
+			MCRedrawUnlockScreen();
+			// (There is nothing to go to when a handler has deleted it)
+			if (!t_stack->isdeleted())
+				ctxt . LegacyThrow(EE_GO_BADWINDOWEXP);
+			return;
+		}
 	}
     
     // Need a parentptr that is an open stack
@@ -4614,13 +4640,16 @@ void MCInterfaceExecGo(MCExecContext& ctxt, MCCard *p_card, MCStringRef p_window
 	{
 		MCRedrawUnlockScreen();
 		
-		// MW-2011-10-17: [[ Bug 9811 ]] Make sure we configure the new card now.
-		MCRedrawDisableScreenUpdates();
-		t_stack -> view_configure(True);
-		MCRedrawEnableScreenUpdates();
+		if (!t_stack -> isdeleted())
+		{
+			// MW-2011-10-17: [[ Bug 9811 ]] Make sure we configure the new card now.
+			MCRedrawDisableScreenUpdates();
+			t_stack -> view_configure(True);
+			MCRedrawEnableScreenUpdates();
 			
-		Boolean t_abort;
-		t_stack -> effectrect(t_stack -> getcurcard() -> getrect(), t_abort);
+			Boolean t_abort;
+			t_stack -> effectrect(t_stack -> getcurcard() -> getrect(), t_abort);
+		}
 	}
 #endif	
 
@@ -4628,7 +4657,8 @@ void MCInterfaceExecGo(MCExecContext& ctxt, MCCard *p_card, MCStringRef p_window
 		MCnexecutioncontexts--;
 	
 	MCtrace = oldtrace;
-	if (t_stack->getmode() == WM_TOP_LEVEL || t_stack->getmode() == WM_TOP_LEVEL_LOCKED)
+	if (!t_stack->isdeleted() &&
+	        (t_stack->getmode() == WM_TOP_LEVEL || t_stack->getmode() == WM_TOP_LEVEL_LOCKED))
 		MCdefaultstackptr = t_stack;
 	if (MCmousestackptr)
 		MCmousestackptr->resetcursor(True);
@@ -4666,10 +4696,12 @@ void MCInterfaceExecGoCardEnd(MCExecContext& ctxt, bool p_is_start)
 
 void MCInterfaceExecGoHome(MCExecContext& ctxt, MCCard *p_card)
 {
-	if (p_card -> getstack() != MCdefaultstackptr)
+	MCObjectKeeper t_keeper(p_card);
+	MCStack *t_stack = MCdefaultstackptr;
+	if (p_card -> getstack() != t_stack)
 	{
-		MCdefaultstackptr->close();
-		MCdefaultstackptr->checkdestroy();
+		t_stack->close();
+		t_stack->checkdestroy();
 	}
 	MCInterfaceExecGo(ctxt, p_card, nil, 0, false, kMCInterfaceExecGoVisibilityImplicit);
 }

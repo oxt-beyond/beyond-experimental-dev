@@ -653,11 +653,12 @@ bool MCModeShouldLoadStacksOnStartup(void)
 	return true;
 }
 
-// In development mode, we just issue a generic error.
-void MCModeGetStartupErrorMessage(MCStringRef& r_caption, MCStringRef& r_text)
+// In development mode, we say what it is that does not start, and why.
+void MCModeGetStartupErrorMessage(MCStringRef p_reason, MCStringRef& r_caption, MCStringRef& r_text)
 {
-	r_caption = MCSTR("Initialization Error");
-	r_text = MCSTR("Error while initializing development environment");
+	r_caption = MCValueRetain(MCSTR("Initialization Error"));
+	if (!MCStringFormat(r_text, "Error while initializing development environment: %@", p_reason))
+		r_text = MCValueRetain(p_reason);
 }
 
 // In development mode, we can set any object's script.

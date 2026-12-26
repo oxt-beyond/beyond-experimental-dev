@@ -49,6 +49,11 @@ framework checked a test-error line against "__error__", a variable it
 never set, so every test-error line failed there; here it checks the
 error it caught.
 
+A check of the framework's was no command of its own, so what it checked
+left "the result" as it was, for the next line to check ("test the result
+is "bad key""). A TestAssert is one, and empties it: so each check keeps
+the result that its expression left, and gives it back (keepResult).
+
 The tests of engine/exec-tests/network need the internet, and skip
 themselves without it (TestSkipIfNot "internet").
 """
@@ -111,6 +116,11 @@ def convert(text, module, name):
             '   end if',
             'end use',
             '',
+            '-- gives "the result" back to the block (see exec_tests.py)',
+            'private command keepResult pResult',
+            '   return pResult',
+            'end keepResult',
+            '',
             '-- the framework\'s log, as a diagnostic',
             'private command log pMessage',
             '   TestDiagnostic pMessage',
@@ -128,7 +138,7 @@ def convert(text, module, name):
             block += 1
             inside = True
             out.append('on TestBlock%d' % block)
-            out.append('   local ___temp___, ___error___')
+            out.append('   local ___temp___, ___error___, ___result___')
             if '%s/%s' % (module, name) in SKIP:
                 out.append('   TestSkip "block %d", %s' % (block, lcs_string(SKIP['%s/%s' % (module, name)])))
                 out.append('   exit TestBlock%d' % block)
@@ -150,16 +160,21 @@ def convert(text, module, name):
             elif line.strip():
                 raise ConvertError('line %d: outside a block: %s' % (number, line.strip()))
         elif word == 'test':
-            out.append('   TestAssert %s, (%s)' % (lcs_string('line %d: %s' % (number, rest)), rest))
+            out.append('   put (%s) into ___temp___' % rest)
+            out.append('   put the result into ___result___')
+            out.append('   TestAssert %s, ___temp___' % lcs_string('line %d: %s' % (number, rest)))
+            out.append('   keepResult ___result___')
         elif word in ('test-error', 'test-no-error'):
             out.append('   put empty into ___error___')
             out.append('   try')
             out.append('      put (%s) into ___temp___' % rest)
             out.append('   catch ___error___')
             out.append('   end try')
+            out.append('   put the result into ___result___')
             check = 'is not empty' if word == 'test-error' else 'is empty'
             what = 'throws' if word == 'test-error' else 'does not throw'
             out.append('   TestAssert %s, ___error___ %s' % (lcs_string('line %d: %s %s' % (number, rest, what)), check))
+            out.append('   keepResult ___result___')
         else:
             out.append(line)
     if inside:

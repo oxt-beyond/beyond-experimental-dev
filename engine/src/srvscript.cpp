@@ -671,19 +671,12 @@ bool MCServerScript::Include(MCExecContext& ctxt, MCStringRef p_filename, bool p
 				t_exec_stat = m_ctxt -> GetExecStat();
 				m_ctxt -> IgnoreLastError();
 				
+				// Throw an error in the debugger
+				if (t_exec_stat != ES_NORMAL)
+					t_exec_stat = MCB_retrystatement(*m_ctxt, t_statement, EE_HANDLER_BADSTATEMENT);
+				
 				if (t_exec_stat != ES_NORMAL)
 				{
-					// Throw an error in the debugger
-					if ((MCtrace || MCnbreakpoints) && !MCtrylock && !MClockerrors)
-						do
-						{
-							if (!MCB_error(*m_ctxt, t_statement->getline(), t_statement->getpos(), EE_HANDLER_BADSTATEMENT))
-								break;
-							m_ctxt -> IgnoreLastError();
-							t_statement -> exec_ctxt(*m_ctxt);
-						}
-						while (MCtrace && (t_exec_stat = m_ctxt -> GetExecStat()) != ES_NORMAL);
-
 					// Flag an error.
 					t_stat = PS_ERROR;
 					
@@ -713,7 +706,7 @@ bool MCServerScript::Include(MCExecContext& ctxt, MCStringRef p_filename, bool p
 		MCperror -> clear();
 		
 		// Throw an error in the debugger
-		if ((MCtrace || MCnbreakpoints) && !MCtrylock && !MClockerrors)
+		if (MCB_wantserror())
 			MCB_error(*m_ctxt, 0, 0, EE_SCRIPT_SYNTAXERROR);
 	}
 	else

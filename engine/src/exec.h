@@ -53,6 +53,17 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #  define MC_NOT_DURING_CALLS ATTRIBUTE_NOINLINE
 #endif
 
+// OXT-Beyond: and the other way round, before a statement: what it calls is on
+// the stack while a handler runs, so it is to be a part of the function that
+// the statement is in, as one function takes less than two. Visual C++ makes up
+// its mind about that anew in each version and for each C++ standard, and C++17
+// left the condition of an if out. The other compilers do as they did.
+#ifdef _MSC_VER
+#  define MC_PART_OF_CALLS [[msvc::forceinline_calls]]
+#else
+#  define MC_PART_OF_CALLS
+#endif
+
 ////////////////////////////////////////////////////////////////////////////////
 
 enum MCExecValueType
