@@ -1,7 +1,7 @@
 script "CorePrintingTmpPdf"
 
 on TestLookAtAPdf
-   local tFile, tHebrew, tArabic, tCode, tText, tY, tN, tData
+   local tFile, tHebrew, tArabic, tCode, tText, tY, tN, tData, tPng, tError
    repeat for each item tCode in "5E9,5DC,5D5,5DD"
       put numToCodepoint(baseConvert(tCode, 16, 10)) after tHebrew
    end repeat
@@ -10,10 +10,10 @@ on TestLookAtAPdf
    end repeat
    put TestGetTestBuildFolder() & slash & "tmp-look.pdf" into tFile
    create stack "Tmp Look"
-   set the rect of stack "Tmp Look" to 0, 0, 560, 330
+   set the rect of stack "Tmp Look" to 0, 0, 560, 400
    set the defaultStack to "Tmp Look"
    put 10 into tY
-   repeat for each line tText in ("Hamburg" & return & tHebrew && "123" & return & "Save" && tHebrew && "now" & return & tArabic && "123" & return & tHebrew && "Lines" && tHebrew)
+   repeat for each line tText in ("Hamburg" & return & tHebrew && "123" & return & "Save" && tHebrew && "now" & return & tArabic && "123" & return & tHebrew && "Lines" && tHebrew & return & "a" & numToCodepoint(0x1F600) & "b" && numToCodepoint(0x1F44D) && "c")
       add 1 to tN
       create field ("f" & tN)
       set the text of field ("f" & tN) to tText
@@ -32,6 +32,17 @@ on TestLookAtAPdf
    repeat with tN = 1 to the number of controls
       set the textSize of control tN to 18
    end repeat
+   try
+      export snapshot from rect "0,0,560,400" of this card to tPng as PNG
+      put base64Encode(tPng) into tData
+      replace return with empty in tData
+      repeat while tData is not empty
+         TestDiagnostic "PIC-screen" && char 1 to 400 of tData
+         delete char 1 to 400 of tData
+      end repeat
+   catch tError
+      TestDiagnostic "PIC-error" && tError
+   end try
    open printing to pdf tFile
    print this card
    close printing

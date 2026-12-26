@@ -82,7 +82,9 @@ bool MCPDFPrintingDevice::create_cairo_font_from_custom_printer_font(const MCCus
 	}
 	if (t_success)
 		t_success = FT_Err_Ok == FT_Activate_Size(t_user_data->size);
-	if (t_success)
+	// OXT-Beyond: the font of the emoji is pictures of one size, and takes no other. cairo makes them as large as
+	//   the text by itself. (One emoji in a text was the end of the whole document.)
+	if (t_success && FT_IS_SCALABLE(t_user_data->face))
 		t_success = FT_Err_Ok == FT_Set_Char_Size(t_user_data->face, p_cp_font.size * 64, 0, 0, 0);
 	
 	bool t_free_user_data;

@@ -23,7 +23,6 @@ text-hebrew-*           letters that run from right to left stand as on the scre
 text-mixed-*            letters that run from right to left stand as on the screen
 text-nofont-*           letters that run from right to left stand as on the screen
 text-thai-*             the marks above and below letters stand as on the screen
-text-accents-droid-12   the marks above and below letters stand as on the screen
 text-emoji-*            what another font has the letters of stands as on the screen
 
 # libgraphics/src/directwrite-skia.cpp; tests/lcs/core/graphics/label-direction.livecodescript
@@ -40,5 +39,4 @@ printed/*                     text is as large and as wide as on the screen
 printed-ideal/text-arabic-*   words that run from right to left stand as on the screen
 printed-ideal/text-hebrew-*   words that run from right to left stand as on the screen
 printed-ideal/text-mixed-*    words that run from right to left stand as on the screen
-printed-ideal/text-nofont-*   words that run from right to left stand as on the screen
 printed-ideal/styled-html     no letter without a shape is drawn after the dot of a list

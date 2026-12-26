@@ -431,10 +431,10 @@ end TestPDFPrinterLists
 -- in any file's (open file, URL "file:"). "open printing to pdf" took it
 -- for a folder named "~" in the default folder, so printing to "~/x.pdf"
 -- failed (0.2.7-rc.6.4 on Linux). The home folder is $HOME, set here to
--- the test folder. Windows paths have no "~"
+-- the test folder. Paths have no "~" on Windows, and none on Android
 on TestPDFPrinterHomeFolder
    TestSkipIfNot "external", "revpdfprinter"
-   TestSkipIf "platform", "Win32"
+   TestSkipIf "platform", "Win32,Android"
 
    local tFile, tStack, tHome
    put TestGetTestBuildFolder() & slash & "test-home.pdf" into tFile

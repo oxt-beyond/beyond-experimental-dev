@@ -1133,11 +1133,11 @@ class Files(unittest.TestCase):
             self.assertTrue([x for x in every if drawing_diff.why_changed(x, [entry])], entry)
         for case in cases:
             # not one PDF or picture of a plain text
-            if not re.search('arabic|hebrew|mixed|nofont|thai|emoji|accents-droid-12', case):
+            if not re.search('arabic|hebrew|mixed|nofont|thai|emoji', case):
                 self.assertIsNone(drawing_diff.why_changed(case, changed), case)
                 self.assertIsNone(drawing_diff.why_changed('screen/' + case, changed), case)
             # and with the formatForPrinting no page without Hebrew, Arabic or a list
-            if not re.search('arabic|hebrew|mixed|nofont|styled', case):
+            if not re.search('arabic|hebrew|mixed|styled', case):
                 self.assertIsNone(drawing_diff.why_changed('printed-ideal/' + case, changed), case)
 
     def test_in_a_browser_only_labels_in_two_directions_and_a_list_were_changed(self):

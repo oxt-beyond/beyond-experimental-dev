@@ -954,6 +954,8 @@ class Standalone(unittest.TestCase):
         self.assertIn('put "SSL & Encryption" into tSettings["scriptLibraries"]', block)
         self.assertIn('put return & "SSL & Encryption" after tSettings["scriptLibraries"]', block)
         self.assertEqual(self.check.count('"SSL & Encryption"'), 3)
+        # and the PDF printer, for the tests that print to a PDF
+        self.assertIn('put true into tSettings["pdfPrinter"]', block)
 
     def test_allow_http_puts_cleartext_traffic_in_the_manifest(self):
         # the builder writes android:usesCleartextTraffic for "android,allow
@@ -986,6 +988,19 @@ class Standalone(unittest.TestCase):
         self.assertIn('if pSettings["android,include revsecurity"] then', builder)
         self.assertLess(builder.index('revSBConvertSettingsForPlatform pSettings, "android"'),
                         builder.index('if pSettings["android,include revsecurity"] then'))
+
+    def test_pdf_printer_puts_the_external_in_the_package(self):
+        # as above: the builder converts the inclusion to "android,include
+        # revpdfprinter", which copies librevpdfprinter.so into the package
+        sb = read('ide-support', 'revsblibrary.livecodescript')
+        key = sb[sb.index('function revSBInclusionToMobileKey'):sb.index('end revSBInclusionToMobileKey')]
+        self.assertIn('case "pdfPrinter"\n         put "revpdfprinter" into tToInclude', key)
+        convert = sb[sb.index('command revSBConvertSettingsForPlatform'):sb.index('end revSBConvertSettingsForPlatform')]
+        self.assertIn('if xSettings["pdfPrinter"] then\n'
+                      '      put "true" into xSettings[revSBInclusionToMobileKey("pdfPrinter", "", pPlatform)]', convert)
+        builder = read('ide-support', 'revsaveasandroidstandalone.livecodescript')
+        externals = re.search(r'(?m)^constant kAndroidExternals = "([^"]*)"', builder).group(1)
+        self.assertIn('revpdfprinter', externals.split())
 
     def test_the_runner_says_what_the_check_reads(self):
         said = re.findall(r'androidSay "([A-Z]+)"', self.runner)
@@ -1114,6 +1129,20 @@ class TestLibrary(unittest.TestCase):
         # sockets: still everywhere but a browser (Android has them)
         sockets = body[body.index('      case "sockets"\n'):]
         self.assertTrue(sockets.startswith('      case "sockets"\n         return the platform is not "HTML5"\n'))
+
+    def test_the_externals_of_a_standalone(self):
+        # of all the externals only the PDF printer, and that on Android
+        # alone, where the tests' app has it (the build settings above)
+        body = self.lib[self.lib.index('private function __MeetsRequirements'):
+                        self.lib.index('end __MeetsRequirements')]
+        external = body[body.index('      case "external"\n'):]
+        self.assertRegex(external, r'(?s)^      case "external"\n[^\n]*\n         if TestIsInStandalone\(\) then\n'
+                                   r'(?:            --[^\n]*\n)*'
+                                   r'            return the platform is "android" and pOptions is "revpdfprinter"\n'
+                                   r'         end if\n')
+        # so the tests of a PDF run there
+        printing = read('tests', 'lcs', 'core', 'printing', 'printing.livecodescript')
+        self.assertGreater(printing.count('TestSkipIfNot "external", "revpdfprinter"'), 5)
 
     def test_the_tests_that_need_a_shell_say_so(self):
         # the tests the first emulator run failed with error 539 each reach
