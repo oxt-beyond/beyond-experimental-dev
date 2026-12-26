@@ -30,6 +30,9 @@ after it, as actions/download-artifact writes a named artifact:
   OXT-Beyond-mac-universal  build-macos.yml, job "Package mac-universal"
   OXT-Beyond-linux-x86_64   build-linux.yml, job "Package linux-x86_64"
   OXT-Beyond-linux-arm64    build-linux.yml, job "Package linux-arm64"
+  OXT-Beyond-linux-x86_64-gtk3 and OXT-Beyond-linux-arm64-gtk3
+                            linux-gtk3.yml, the jobs of the same names: the
+                            second Linux download, whose engine uses GTK 3
   OXT-Beyond-web-ide        web-ide.yml, job "Web IDE download" (called
                             with the input release)
 
@@ -157,6 +160,25 @@ ASSETS = (
         '-linux-arm64-symbols.tar.xz',
         '-linux-arm64-server.zip',
         '-linux-arm64.AppImage',
+    )),
+    # The two above with an engine that uses GTK 3 in place of GTK 2
+    # (linux-gtk3.yml; BUILDING.md, "The GTK 3 build"): a second download for
+    # each processor, whose files have "-gtk3" after it (GTK3_SUFFIX in
+    # tools/oxt/package.py). The server engine and the Stack Player have no
+    # GTK, so those of the GTK 2 build serve both; added in 0.2.9
+    ('OXT-Beyond-linux-x86_64-gtk3', 'linux-x86_64-gtk3', (
+        '-linux-x86_64-gtk3.tar.xz',
+        '-linux-x86_64-gtk3-core.tar.xz',
+        '-linux-x86_64-gtk3-binaries.tar.xz',
+        '-linux-x86_64-gtk3-symbols.tar.xz',
+        '-linux-x86_64-gtk3.AppImage',
+    )),
+    ('OXT-Beyond-linux-arm64-gtk3', 'linux-arm64-gtk3', (
+        '-linux-arm64-gtk3.tar.xz',
+        '-linux-arm64-gtk3-core.tar.xz',
+        '-linux-arm64-gtk3-binaries.tar.xz',
+        '-linux-arm64-gtk3-symbols.tar.xz',
+        '-linux-arm64-gtk3.AppImage',
     )),
     # The xTalk Assistant and the xTalk MCP Bridge as extension packages
     # for other xTalks' IDEs (tools/plugins), built by the publish job
@@ -309,7 +331,7 @@ def assemble(version, artifacts_dir, out, log=print):
                              % (name, found[name][0]))
             else:
                 found[name] = (artifact, folder, digest)
-        log('%-26s %-14s %d of %d files checked against its %s'
+        log('%-28s %-17s %d of %d files checked against its %s'
             % (artifact, platform, len(digests), len(names), SUMS))
     if problems:
         return problems, None

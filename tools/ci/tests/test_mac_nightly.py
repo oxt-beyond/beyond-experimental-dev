@@ -276,7 +276,7 @@ class TheWorkflows(unittest.TestCase):
         data = workflow('mac-nightly.yml')
         on = data.get('on', data.get(True))
         # no schedule since the nightly build (December 2026): its cutoff
-        # (nightly.yml) makes the night's decision for all three builds, and
+        # (nightly.yml) makes the night's decision for every build, and
         # two schedules would start the macOS build twice
         self.assertNotIn('schedule', on)
         nightly = triggers('nightly.yml')
@@ -317,7 +317,7 @@ class TheWorkflows(unittest.TestCase):
         tag = '\n'.join(s.get('run', '') for s in workflow('tag-release.yml')['jobs']['tag']['steps'])
         self.assertIn(either, tag)
         self.assertIn('gh workflow run "$wf" --ref main', tag)
-        self.assertIn('the macOS build runs every night', tag)
+        self.assertIn("the macOS build and Linux's GTK 3 one run every night", tag)
         release = '\n'.join(s.get('run', '') for job in workflow('release.yml')['jobs'].values()
                             for s in job.get('steps', []))
         self.assertIn(either, release)

@@ -339,7 +339,7 @@ Boolean MCGraphic::mdown(uint2 which)
 			state &= ~CS_CREATE_POINTS;
 			end(true, false);
 		}
-		else
+		else if (nrealpoints < MCscreen->getmaxpoints())
 			nrealpoints++;
 		startx = mx;
 		starty = my;

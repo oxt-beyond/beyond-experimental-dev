@@ -1,4 +1,8 @@
 ﻿script "CoreEngineClipboard"
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
 /*
 Copyright (C) 2015 LiveCode Ltd.
 
@@ -169,6 +173,30 @@ on TestClipboardMultipleTypes
    unlock the clipboard
 end TestClipboardMultipleTypes
 
+-- A list of files comes back as the script gave it: a path on each line and
+-- nothing else. (On Linux each path but the first had "file://" before it, and
+-- an empty line came after the last.)
+on TestClipboardFileList
+   local tFiles, tDrive, tSecond
+   if the platform is "Win32" then put "C:" into tDrive
+   put "two+three%20.txt" into tSecond
+   -- (a Mac makes two spaces of the + and the %20, as LiveCode's engine does
+   -- there: what it reads is a path already, and it decodes that once more)
+   if the platform is "MacOS" then put "two.txt" into tSecond
+   put tDrive & "/a folder/one.txt" & return & \
+         tDrive & "/" & tSecond & return & \
+         tDrive & "/" & numToCodepoint(0xE9) & "#.txt" into tFiles
+
+   lock the clipboard
+   set the clipboardData["files"] to tFiles
+   TestAssert "several files", the clipboardData["files"] is tFiles
+   TestAssert "several files as text", the clipboardData["text"] is tFiles
+   set the clipboardData["files"] to line 1 of tFiles
+   TestAssert "one file", the clipboardData["files"] is line 1 of tFiles
+   set the fullClipboardData to empty
+   unlock the clipboard
+end TestClipboardFileList
+
 on TestClipboardImageTypes
    -- Tests whether adding an image to the clipboard generates the appropriate other keys
    lock the clipboard
@@ -216,14 +244,10 @@ on TestClipboardPrivateKey
 
    TestAssert "helper changed clipboard externally", the result is 0
    
-   if the platform is "Linux" then
-      TestAssertBroken "private key not present after external change", \
-         "private" is not among the keys of the clipboardData, \
-         "Bug 19117"
-   else
-      TestAssert "private key not present after external change", \
-         "private" is not among the keys of the clipboardData
-   end if
+   -- Linux: nothing has told the engine yet that another program has copied
+   -- something, as this script has not let go since (Bug 19117)
+   TestAssert "private key not present after external change", \
+      "private" is not among the keys of the clipboardData
 end TestClipboardPrivateKey
 
 # This is a regression test for Bug 19084

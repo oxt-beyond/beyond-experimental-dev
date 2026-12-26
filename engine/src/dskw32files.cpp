@@ -803,7 +803,9 @@ Boolean MCWindowsFiles::GetStandardFolder(MCNameRef p_type, MCStringRef& r_folde
 
 real8 MCWindowsFiles::GetFreeDiskSpace()
 {
-	DWORD sc, bs, fc, tc;
+	// OXT-Beyond: 0 when Windows cannot tell, as when the disk of the current
+	//   folder is gone. It was made of whatever was in memory here.
+	DWORD sc = 0, bs = 0, fc = 0, tc = 0;
 	GetDiskFreeSpace(NULL, &sc, &bs, &fc, &tc);
 	return ((real8)bs * (real8)sc * (real8)fc);
 }

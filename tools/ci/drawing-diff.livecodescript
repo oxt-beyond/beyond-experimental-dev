@@ -368,7 +368,9 @@ command styledCases
    end repeat
    metric tCase, "wordRects", tRects
    metric tCase, "pageHeights", the pageHeights of field "f"
-   themedAreas tCase, frameAreas(the rect of field "f", 2)
+   -- (a field's border is 3 pixels: how much of it is lines, and how much is
+   -- filled, is the theme's)
+   themedAreas tCase, frameAreas(the rect of field "f", 3)
    snapshotCase tCase
 end styledCases
 
@@ -616,7 +618,7 @@ command controlCases
    put the rect of scrollbar "s" & ";" & the rect of scrollbar "p" & ";" after tThemed
    -- (the list's border, its scrollbar, and the colour behind the line
    -- that is selected; not the text of the others)
-   put frameAreas(the rect of field "list", 2) & ";382,110,400,250;" after tThemed
+   put frameAreas(the rect of field "list", 3) & ";382,110,400,250;" after tThemed
    put 220 & comma & item 2 of the formattedRect of line 2 of field "list" & comma & 400 & comma & \
          item 4 of the formattedRect of line 2 of field "list" after tThemed
    themedAreas "controls-buttons", tThemed

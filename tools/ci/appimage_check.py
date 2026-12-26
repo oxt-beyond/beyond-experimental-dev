@@ -82,6 +82,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(REPO, 'tools', 'oxt'))
 import binfmt  # noqa: E402
+import package  # noqa: E402
 import package_appimage  # noqa: E402
 
 PROBE = os.path.join(HERE, 'appimage-probe.livecodescript')
@@ -301,7 +302,7 @@ def check(args):
     appimage = os.path.abspath(args.appimage)
     install = os.path.abspath(args.install)
     root = os.path.basename(install.rstrip('/'))
-    version = root[len(package_appimage.PRODUCT) + 1:]
+    version = package.read_package_root(root)[0]
     work = args.work or tempfile.mkdtemp(prefix='oxt-appimage-check-', dir=os.environ.get('RUNNER_TEMP'))
     os.makedirs(work, exist_ok=True)
     log('AppImage: %s (%.1f MB)' % (appimage, os.path.getsize(appimage) / 1e6))

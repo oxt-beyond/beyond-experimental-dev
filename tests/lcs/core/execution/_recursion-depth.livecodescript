@@ -17,7 +17,7 @@ You should have received a copy of the GNU General Public License
 along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 /*
-The cases of recursion-depth.livecodescript: 39 ways in which handlers
+The cases of recursion-depth.livecodescript: 40 ways in which handlers
 call each other without end. Started as a stack of its own, it runs each
 until the engine stops it at the recursionLimit, and writes a line for
 each to the standard output: the case, how deep it was then, and the
@@ -32,7 +32,7 @@ from the same file:
 
 local sDepth
 
-constant kCases = "command,function,private function,in blocks,in an expression,ref parameters,array elements,send,dispatch,dispatch function,call,library,getProp,setProp,do,value,merge,custom sort,filter where,behavior,try and catch,chunks,each,with,folder walk,if,repeat while,number of,chunk number,chunk of a property,into a chunk,into a field,into an element,getProp array,setProp array,getProp markdownText,setProp markdownText,menuPick,scrollbarDrag"
+constant kCases = "command,function,private function,in blocks,in an expression,ref parameters,array elements,send,dispatch,dispatch function,call,library,getProp,setProp,do,value,merge,custom sort,filter where,behavior,try and catch,chunks,each,with,folder walk,if,repeat while,number of,chunk number,chunk of a property,into a chunk,into a field,into an element,getProp array,setProp array,getProp markdownText,setProp markdownText,menuPick,scrollbarDrag,go card"
 
 on startup
    local tLimit, tCase
@@ -60,6 +60,11 @@ on startup
    set the rect of group "scrolls" of stack "oxt_recursion_depth" to 0,0,100,100
    set the vScrollbar of group "scrolls" of stack "oxt_recursion_depth" to true
    set the script of group "scrolls" of stack "oxt_recursion_depth" to scrollScript()
+   create stack "oxt_recursion_cards"
+   set the defaultStack to "oxt_recursion_cards"
+   create card
+   go stack "oxt_recursion_cards"
+   set the script of stack "oxt_recursion_cards" to cardsScript()
    create stack "oxt_recursion_library"
    set the script of stack "oxt_recursion_library" to libraryScript()
    start using stack "oxt_recursion_library"
@@ -212,6 +217,9 @@ private command runCase pCase
       case "scrollbarDrag"
          set the vScroll of group "scrolls" of stack "oxt_recursion_depth" to 1
          break
+      case "go card"
+         go next card of stack "oxt_recursion_cards"
+         break
    end switch
 end runCase
 
@@ -286,6 +294,11 @@ private function scrollScript
    return "on scrollbarDrag" & return & countsLevel() & \
          "set the vScroll of me to (the vScroll of me + 1) mod 50" & return & "end scrollbarDrag"
 end scrollScript
+
+-- A message that the engine sends for what its handler does
+private function cardsScript
+   return "on openCard" & return & countsLevel() & "go next card" & return & "end openCard"
+end cardsScript
 
 private function behaviorScript
    return "on behaves" & return & countsLevel() & "behaves" & return & "end behaves"

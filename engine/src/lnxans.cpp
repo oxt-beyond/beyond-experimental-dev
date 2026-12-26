@@ -363,6 +363,8 @@ GtkWidget * create_open_dialog (MCStringRef p_title , GtkFileChooserAction actio
 static gboolean gtk_idle_callback (gpointer data)
 {
 	MCscreen -> expose();
+	// (the dialog's loop runs in place of the engine's own)
+	MCS_answerendsignal();
 	return (true); 
 }
 

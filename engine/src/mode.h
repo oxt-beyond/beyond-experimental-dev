@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #ifndef __MC_MODE__
 #define __MC_MODE__
 
@@ -100,11 +104,11 @@ bool MCModeHasEnvironmentVariables(void);
 bool MCModeShouldLoadStacksOnStartup(void);
 
 // This hook is used to generate the alert message on Windows, should
-// initialization fail.
+// initialization fail because of p_reason.
 //
 // This hook is called by WinMain.
 //
-void MCModeGetStartupErrorMessage(MCStringRef& r_caption, MCStringRef& r_text);
+void MCModeGetStartupErrorMessage(MCStringRef p_reason, MCStringRef& r_caption, MCStringRef& r_text);
 
 // This hook is used to determine if a given object can have its
 // script set.

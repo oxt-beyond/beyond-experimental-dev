@@ -926,155 +926,100 @@ bool MCExecContext::EvaluateExpression(MCExpression *p_expr, Exec_errors p_error
 	return false;
 }
 
+// Does what p_try does, and once more for as long as it fails and a debugger
+// goes on from there step by step (MCB_retry): it may have put right what was
+// wrong. What fails in the end is thrown, with p_error.
+template <typename T>
+static bool TryUntilItWorks(MCExecContext& ctxt, uint2 line, uint2 pos, Exec_errors p_error, T p_try)
+{
+    while (!p_try())
+        if (!MCB_retry(ctxt, line, pos, p_error))
+        {
+            ctxt . LegacyThrow(p_error);
+            return false;
+        }
+
+    return true;
+}
+
 bool MCExecContext::TryToEvaluateExpression(MCExpression *p_expr, uint2 line, uint2 pos, Exec_errors p_error, MCValueRef& r_result)
 {
     MCAssert(p_expr != nil);
-	
-    bool t_failure, t_can_debug;
-    t_can_debug = true;
-    
-    // AL-2014-11-06: [[ Bug 13930 ]] Make sure all the 'TryTo...' functions do the correct thing
-    p_expr -> eval(*this, r_result);
-    
-    while (t_can_debug && (t_failure = HasError()) &&
-           (MCtrace || MCnbreakpoints) && !MCtrylock && !MClockerrors)
+
+    return TryUntilItWorks(*this, line, pos, p_error, [&]()
     {
-        t_can_debug = MCB_error(*this, line, pos, p_error);
-        IgnoreLastError();
-        
-        if (t_can_debug)
-            p_expr -> eval(*this, r_result);
-    }
-    
-	if (!t_failure)
-		return true;
-	
-	LegacyThrow(p_error);
-	return false;
+        p_expr -> eval(*this, r_result);
+        return !HasError();
+    });
 }
 
 bool MCExecContext::TryToEvaluateExpressionAsDouble(MCExpression *p_expr, uint2 line, uint2 pos, Exec_errors p_error, double& r_result)
 {
     MCAssert(p_expr != nil);
-	
-    bool t_failure, t_can_debug;
-    t_can_debug = true;
 
-    MCExecValue t_value;
-    double t_result;
+    return TryUntilItWorks(*this, line, pos, p_error, [&]()
+    {
+        MCExecValue t_value;
+        p_expr -> eval_ctxt(*this, t_value);
+        // SN-2014-12-22: [[ Bug 14277 ]] Check whether the evaluation went well before doing any conversion
+        if (HasError())
+            return false;
 
-    // AL-2014-11-06: [[ Bug 13930 ]] Make sure all the 'TryTo...' functions do the correct thing
-    // SN-2014-12-22: [[ Bug 14277 ]] Check whether the evaluation went well before doing any conversion
-    p_expr -> eval_ctxt(*this, t_value);
-    if (!HasError() && !MCExecTypeIsNumber(t_value . type))
-        MCExecTypeConvertAndReleaseAlways(*this, t_value . type, &t_value, kMCExecValueTypeDouble, &t_result);
-    
-    while (t_can_debug && (t_failure = HasError()) &&
-           (MCtrace || MCnbreakpoints) && !MCtrylock && !MClockerrors)
-    {
-        t_can_debug = MCB_error(*this, line, pos, p_error);
-        IgnoreLastError();
-        
-        if (t_can_debug)
-        {
-            p_expr -> eval_ctxt(*this, t_value);
-            // SN-2014-12-22: [[ Bug 14277 ]] Check whether the evaluation went well before doing any conversion
-            if (!HasError() && !MCExecTypeIsNumber(t_value . type))
-                MCExecTypeConvertAndReleaseAlways(*this, t_value . type, &t_value, kMCExecValueTypeDouble, &t_result);
-        }
-    }
-    
-	if (!t_failure)
-    {
-        if (!MCExecTypeIsNumber(t_value . type))
-            r_result = t_result;
-        else if (t_value . type == kMCExecValueTypeInt)
+        if (t_value . type == kMCExecValueTypeInt)
             r_result = t_value . int_value;
         else if (t_value . type == kMCExecValueTypeUInt)
             r_result = t_value . uint_value;
         else if (t_value . type == kMCExecValueTypeFloat)
             r_result = t_value . float_value;
-        else
+        else if (t_value . type == kMCExecValueTypeDouble)
             r_result = t_value . double_value;
-		
-		return true;
-    }
-	
-	LegacyThrow(p_error);
-	return false;
+        else
+            MCExecTypeConvertAndReleaseAlways(*this, t_value . type, &t_value, kMCExecValueTypeDouble, &r_result);
+        return !HasError();
+    });
 }
 
 bool MCExecContext::TryToEvaluateParameter(MCParameter *p_param, uint2 line, uint2 pos, Exec_errors p_error, MCExecValue& r_result)
 {
     MCAssert(p_param != nil);
-	
-    bool t_failure, t_can_debug;
-    t_can_debug = true;
-    
-    // AL-2014-11-06: [[ Bug 13930 ]] Make sure all the 'TryTo...' functions do the correct thing
-    while (t_can_debug && (t_failure = (!p_param -> eval_ctxt(*this, r_result) || HasError())) &&
-           (MCtrace || MCnbreakpoints) && !MCtrylock && !MClockerrors)
+
+    return TryUntilItWorks(*this, line, pos, p_error, [&]()
     {
-        t_can_debug = MCB_error(*this, line, pos, p_error);
-        IgnoreLastError();
-    }
-	
-    
-	if (!t_failure)
-		return true;
-	
-	LegacyThrow(p_error);
-	return false;
+        return p_param -> eval_ctxt(*this, r_result) && !HasError();
+    });
 }
 
 bool MCExecContext::TryToEvaluateExpressionAsNonStrictBool(MCExpression * p_expr, uint2 line, uint2 pos, Exec_errors p_error, bool& r_value)
 {
     MCAssert(p_expr != nil);
-    
-    bool t_failure, t_can_debug;
-    
-    // AL-2014-11-06: [[ Bug 13930 ]] Make sure all the 'TryTo...' functions do the correct thing
-    do
+
+    // As TryUntilItWorks does it, but written out. The condition of an if is on
+    // the stack while the handlers run that it calls, and in 32-bit engines
+    // Visual C++ makes such a lambda a function of its own.
+    for (;;)
     {
-        // OXT-Beyond: a statement of its own, not a part of the loop's
-        // condition, where Visual C++ passes over the attribute
+        bool t_worked;
         MC_PART_OF_CALLS
-        t_failure = !EvalExprAsNonStrictBool(p_expr, p_error, r_value);
+        t_worked = EvalExprAsNonStrictBool(p_expr, p_error, r_value);
+        if (t_worked)
+            return true;
 
-        if (!t_failure || !(MCtrace || MCnbreakpoints) || MCtrylock || MClockerrors)
-            break;
-
-        t_can_debug = MCB_error(*this, line, pos, p_error);
-        IgnoreLastError();
+        if (!MCB_retry(*this, line, pos, p_error))
+        {
+            LegacyThrow(p_error);
+            return false;
+        }
     }
-    while (t_can_debug);
-    
-    if (!t_failure)
-		return true;
-	
-	LegacyThrow(p_error);
-	return false;
 }
 
 bool MCExecContext::TryToSetVariable(MCVarref *p_var, uint2 line, uint2 pos, Exec_errors p_error, MCExecValue p_value)
 {
-    bool t_failure, t_can_debug;
-    t_can_debug = true;
-    
-    // AL-2014-11-06: [[ Bug 13930 ]] Make sure all the 'TryTo...' functions do the correct thing
-    while (t_can_debug && (t_failure = (!p_var -> give_value(*this, p_value) || HasError())) &&
-           (MCtrace || MCnbreakpoints) && !MCtrylock && !MClockerrors)
+    return TryUntilItWorks(*this, line, pos, p_error, [&]()
     {
-        t_can_debug = MCB_error(*this, line, pos, p_error);
-        IgnoreLastError();
-    }
-    
-	if (!t_failure)
-		return true;
-	
-	LegacyThrow(p_error);
-	return false;
+        return p_var -> give_value(*this, p_value) && !HasError();
+    });
 }
+
 //////////
 
 template <typename T>
@@ -1421,6 +1366,8 @@ void MCExecContext::LegacyThrow(Exec_errors p_error, uint32_t p_hint)
 void MCExecContext::UserThrow(MCStringRef p_error)
 {
 	MCeerror -> copystringref(p_error, True);
+	// (Which no script sees: it is for who tells the user, uncaughterror.h)
+	MCeerror -> seterrorloc(m_line, m_pos);
 	m_stat = ES_ERROR;
 }
 

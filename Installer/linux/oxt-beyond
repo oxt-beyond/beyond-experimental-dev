@@ -296,7 +296,14 @@ EOF
     }
 
     if [ -n "$missing" ]; then
-        tell "OXT-Beyond cannot start: these libraries are missing:$nl$(explain "$missing")${nl}To start it anyway, set OXT_BEYOND_SKIP_LIBRARY_CHECK=1."
+        # Some systems have given GTK 2 up (Arch Linux, Red Hat Enterprise
+        # Linux 10): they have no package of it to install, and the download
+        # that uses GTK 3, whose list names no GTK 2, runs there
+        other=
+        case $missing in
+            *"${tab}gtk2$nl"*) other="If your system no longer has GTK 2, take OXT-Beyond's other download for${nl}Linux, with gtk3 in its name: it uses GTK 3 instead.$nl" ;;
+        esac
+        tell "OXT-Beyond cannot start: these libraries are missing:$nl$(explain "$missing")$nl${other}To start it anyway, set OXT_BEYOND_SKIP_LIBRARY_CHECK=1."
         exit 127
     fi
 fi

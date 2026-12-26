@@ -922,19 +922,24 @@ Exec_stat MCField::seltext(findex_t si, findex_t ei, Boolean focus, Boolean upda
 {
 	if (!opened || !(flags & F_TRAVERSAL_ON))
 		return ES_NORMAL;
+
+	// A handler of the messages about the focus may delete the field
+	MCObjectKeeper t_keeper(this);
 	if (MCactivefield)
 	{
 		if (MCactivefield != this && focus && !(state & CS_KFOCUSED))
 			MCactivefield->kunfocus();
 		if (MCactivefield)
 			MCactivefield->unselect(True, True);
+		if (isdeleted())
+			return ES_NORMAL;
 		if (focusedparagraph != NULL)
 			focusedparagraph->setselectionindex(PARAGRAPH_MAX_LEN, PARAGRAPH_MAX_LEN, False, False);
 	}
 	if (focus && !(state & CS_KFOCUSED))
 	{
 		getstack()->kfocusset(this);
-		if (!(state & CS_KFOCUSED))
+		if (!(state & CS_KFOCUSED) || isdeleted())
 			return ES_NORMAL;
     }
     // SN-2014-12-08: [[ Bug 12784 ]] Only make this field the selectedfield

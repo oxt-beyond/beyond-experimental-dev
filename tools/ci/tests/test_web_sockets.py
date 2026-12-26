@@ -292,12 +292,14 @@ class OneLibrary(unittest.TestCase):
     def test_reads_waiting_are_done_at_a_clean_close(self):
         cpp = read('engine', 'src', 'em-osspec-network.cpp')
         close = cpp.split('case kMCEmscriptenSocketEventClose:', 1)[1].split('break;\n\t}', 1)[0]
-        self.assertIn('else if (s->error == nil && s->revents != nil && !s->waiting)', close)
+        self.assertIn('else if (s->error == nil && s->revents != nil && s->revents->message != nil)', close)
         self.assertLess(close.index('s->deletewrites();\n\t\t\ts->processreadqueue();'),
                         close.index('s->doclose();'))
-        # and socketClosed goes once, after the last of them
+        # and socketClosed goes once, after the last of them. (The read of a script
+        # that waits has no message, and is the last of all)
         queue = cpp.split('MCSocket::processreadqueue()', 1)[1].split('\n}\n', 1)[0]
-        self.assertIn('if (nread == 0 && fd == 0 && revents == nil && object.IsValid())', queue)
+        self.assertIn('while (revents != nil && revents->message != nil)', queue)
+        self.assertIn('if (nread == 0 && fd == 0 && (revents == nil || revents->message == nil) && object.IsValid())', queue)
 
     def test_it_needs_no_desktop_time(self):
         # curtime is defined by the desktop event loops only: the web

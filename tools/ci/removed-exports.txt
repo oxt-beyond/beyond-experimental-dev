@@ -1,6 +1,7 @@
-# Names that the programs and libraries of the Windows build exported in a
-# release and no longer do, on purpose (tools/ci/binary_compare.py; the
-# "Exported names" step of .github/workflows/build-windows.yml).
+# Names that the programs and libraries of a build exported in a release and
+# no longer do, on purpose (tools/ci/binary_compare.py; the "Exported names"
+# steps of .github/workflows/build-windows.yml, build-linux.yml and
+# build-macos.yml).
 #
 # An xTalk Builder extension that was made before finds the engine's
 # functions by these names, and an engine those of an external or a database

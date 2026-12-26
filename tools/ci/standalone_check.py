@@ -82,11 +82,12 @@ Android SDK and are not checked here.
    LC_RPATH, no chained fixups), so this is where a runtime that no
    standalone can be made from fails. The standalone must be a file of
    the runtime's format and architecture (Mach-O: every slice of the
-   runtime). On macOS the copy is then signed as the IDE signs it
-   (codesign --deep --force --sign -, performAdHocCodesign) and must pass
-   "codesign --verify --deep --strict". It runs when this machine can run
-   it (the same operating system; on Windows both architectures, on Linux
-   this machine's), with -ui, and must report the engine's version, the
+   runtime, laid out as codesign accepts them, binfmt.universal_problems).
+   On macOS the copy is then signed as the IDE signs it (codesign --deep
+   --force --sign -, performAdHocCodesign) and must pass "codesign
+   --verify --deep --strict". It runs when this machine can run it (the
+   same operating system; on Windows both architectures, on Linux this
+   machine's), with -ui, and must report the engine's version, the
    processor it was built for (for Mach-O, the slice that ran), its
    platform (MacOS, Win32 or Linux) and the environment "command line"
    (what a standalone reports without a user interface; the development
@@ -110,6 +111,15 @@ Android SDK and are not checked here.
    is reported and not failed (the modernization plan's MOD-03, the
    evidence for rebuilding the asset, MOD-D1).
 
+   A Mac standalone is built, checked, signed and run a second time, from a
+   copy of the runtime whose engine has a longer first slice
+   (page_end_runtime), which ends exactly on a page's boundary in the
+   standalone. The size of an engine decides where it ends, so about one
+   build in a thousand is such a one by itself. The deployer of LiveCode
+   left a whole empty page before the next slice then, and codesign
+   refused every standalone for both kinds of Mac ("main executable failed
+   strict validation").
+
 What this does not do is run the IDE's builder itself
 (revSaveAsStandalone), which also copies the externals and database
 drivers the stack needs from the runtime's Externals folder and warns when
@@ -129,6 +139,7 @@ import platform as host
 import plistlib
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -409,6 +420,51 @@ def check_features(tp, out, own):
     return [], [line + ' (a runtime from the runtimes asset: reported, not failed; MOD-D1)']
 
 
+def with_first_slice_longer(data, more):
+    """The universal Mach-O program data, its first slice more bytes longer:
+    zeros at its end, in the space that its code signature has there. The
+    other slices are the same and move as far as they must."""
+    count = struct.unpack_from('>I', data, 4)[0]
+    entries = [struct.unpack_from('>5I', data, 8 + 20 * i) for i in range(count)]
+    slices = [bytearray(data[offset:offset + size]) for _, _, offset, size, _ in entries]
+    first = slices[0]
+    for order, cmd, o in list(binfmt.load_commands(first)):
+        if cmd == binfmt.LC_CODE_SIGNATURE:
+            size = struct.unpack_from(order + 'I', first, o + 12)[0]
+            struct.pack_into(order + 'I', first, o + 12, size + more)
+        elif cmd == binfmt.LC_SEGMENT_64 and first[o + 8:o + 24].rstrip(b'\0') == b'__LINKEDIT':
+            memory, offset, size = struct.unpack_from(order + 'QQQ', first, o + 32)
+            size += more
+            struct.pack_into(order + 'QQQ', first, o + 32, max(memory, size + -size % 0x4000), offset, size)
+    first += bytes(more)
+    out = bytearray(data[:entries[0][2]])
+    for i, (one, (cpu, subtype, _, _, align)) in enumerate(zip(slices, entries)):
+        out += bytes(-len(out) % (1 << align))
+        struct.pack_into('>5I', out, 8 + 20 * i, cpu, subtype, len(out), len(one), align)
+        out += one
+    return bytes(out)
+
+
+def page_end_runtime(runtime, standalone, work):
+    """A copy of the Mac runtime whose engine has a longer first slice, so
+    that this slice ends exactly on a page's boundary in the standalone made
+    of it. How much longer, standalone says, which was made of the runtime
+    itself. Returns (the copy's path, the bytes more), or None for an engine
+    of one slice."""
+    data = binfmt.read_file(standalone)
+    if len(binfmt.macho_slices(data)) < 2:
+        return None
+    _, offset, size = binfmt.macho_slices(data)[0]
+    more = -(offset + size) % (1 << struct.unpack_from('>I', data, 8 + 20 + 16)[0])
+    app = os.path.join(work, 'page-end.app')
+    shutil.copytree(runtime, app, symlinks=True)
+    exe = os.path.join(app, *MAC_EXE.split('/'))
+    longer = with_first_slice_longer(binfmt.read_file(exe), more)
+    with open(exe, 'wb') as f:
+        f.write(longer)
+    return app, more
+
+
 def deploy_and_run(engine, runtime, tp, work, timeout, expect_version, own=True, recorded=()):
     """Build the probe standalone for package.py platform tp from runtime
     with engine, check it and run it when this machine can. own: the
@@ -449,6 +505,7 @@ def deploy_and_run(engine, runtime, tp, work, timeout, expect_version, own=True,
                 tp, ' '.join(binfmt.macho_archs(output) or ['nothing']),
                 ' '.join(binfmt.macho_archs(runtime_exe) or [])))
             return problems, lines
+        problems += ['%s: in the standalone, %s' % (tp, x) for x in binfmt.universal_problems(binfmt.read_file(output))]
         # what the IDE does after building (performAdHocCodesign): the
         # deploy changed the executable, so its signature no longer holds
         if can_run(tp):
@@ -590,6 +647,17 @@ def main(argv=None):
                                          own=tp == own_target(p), recorded=versions)
             problems += found
             lines += what
+            if package.PLATFORMS[tp].family == 'mac' and not found:
+                again = page_end_runtime(runtime, os.path.join(work, 'OXTProbe-%s.app' % tp, *MAC_EXE.split('/')), work)
+                if again:
+                    log('Target  : %s, the first slice of its engine %d bytes longer, up to the end of a page' % (
+                        tp, again[1]))
+                    folder = os.path.join(work, 'page-end')
+                    os.mkdir(folder)
+                    found, what = deploy_and_run(engine, again[0], tp, folder, args.timeout, expect_version,
+                                                 own=tp == own_target(p), recorded=versions)
+                    problems += ['first slice up to the end of a page: ' + x for x in found]
+                    lines += ['first slice up to the end of a page: ' + x for x in what]
     except (rlc.CheckError, OSError, binfmt.FormatError) as e:
         problems.append(str(e))
     finally:

@@ -26,7 +26,7 @@ sooner than Visual Studio 2017's, until the functions that a call goes
 through were made to take less (MC_NOT_DURING_CALLS in engine/src/exec.h).
 
 A script that calls itself, to go through folders in folders for example,
-must not stop sooner than it did. These tests run the 39 cases of
+must not stop sooner than it did. These tests run the 40 cases of
 _recursion-depth.livecodescript in an engine of their own and hold how deep
 each goes to what it was before.
 
@@ -86,6 +86,7 @@ private function depthsBefore
    put "setProp markdownText,290,602,262,371" & return after tDepths
    put "menuPick,192,369,182,242" & return after tDepths
    put "scrollbarDrag,202,383,187,244" & return after tDepths
+   put "go card,283,595,312,353" & return after tDepths
    return tDepths
 end depthsBefore
 
@@ -131,7 +132,7 @@ on TestRecursionLimit
 
    -- (merge gives the text without the value where an expression fails, sort
    -- and filter have an error of their own there, and setting the menuHistory
-   -- has none when menuPick stops)
+   -- or going to a card has none when menuPick or openCard stops)
    repeat for each item tCase in "command,function,private function,in blocks,in an expression,ref parameters,array elements,send,dispatch,dispatch function,call,library,getProp,setProp,do,value,behavior,chunks,each,with,folder walk,if,repeat while,number of,chunk number,chunk of a property,into a chunk,into a field,into an element,getProp array,setProp array,getProp markdownText,setProp markdownText,scrollbarDrag"
       TestAssert tCase & ": calls without end stop with the recursionLimit's error", \
             tNow[tCase]["error"] is 2

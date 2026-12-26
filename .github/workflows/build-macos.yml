@@ -224,8 +224,6 @@ on:
       - 'tools/ci/web-tests.livecodescript'
       - 'tools/ci/web_tests.py'
       - 'tools/ci/win_crashtrace.py'
-      - 'tools/ci/binary_compare.py'
-      - 'tools/ci/removed-exports.txt'
       - 'tools/ci/old-externals-check.livecodescript'
       - 'tools/ci/old_externals_check.py'
       - 'tools/ci/window-frame-check.livecodescript'
@@ -814,6 +812,37 @@ jobs:
       - name: Engine tests
         timeout-minutes: 45
         run: python3 tools/ci/run_engine_tests.py --bin _build/mac/Release --jobs 4 --log engine-tests.log
+
+      # The newest release (or release candidate), for the comparison below,
+      # as the Linux and Windows builds have it. It is one of both
+      # processors (about 40 MB)
+      - name: The newest release
+        id: release
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: SethMorrowSoftware/beyond-experimental
+        run: |
+          found=$(python3 tools/ci/fetch_newest_release.py --repo "$REPO" \
+            --suffix=-mac-universal-binaries.tar.xz --dir "$RUNNER_TEMP/newest-release")
+          if [ -z "$found" ]; then echo "::error::no release of $REPO with Mac binaries to compare with"; exit 1; fi
+          echo "The release compared with: ${found%% *} of $REPO"
+          tar -xJf "${found#* }" -C "$RUNNER_TEMP/newest-release"
+
+      # xTalk Builder extensions find the engine's functions by their
+      # exported names, the ones made years ago too, and the engine those of
+      # externals (tools/ci/binary_compare.py): a name that the release's
+      # programs and libraries export and this build's do not fails the
+      # step, unless tools/ci/removed-exports.txt says why it went. The
+      # summary also lists what they need of macOS that they did not
+      - name: Exported names, the newest release and this build
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
+        timeout-minutes: 5
+        run: python3 tools/ci/binary_compare.py --before "$RUNNER_TEMP/newest-release/Release"
+          --after _build/mac/Release --processor "$ARCH"
+          --title "Exported names, the newest release and this build"
+          --removed tools/ci/removed-exports.txt --fail-on-missing
 
       - name: Upload the engine tests' log
         if: failure()

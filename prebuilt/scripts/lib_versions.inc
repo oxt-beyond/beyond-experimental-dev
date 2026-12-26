@@ -45,7 +45,7 @@ readVersion CEFChromium
 readVersion Thirdparty
 
 # Libraries used on all platforms
-Thirdparty_LIBS_CORE="libffi libpng libz libgif libjpeg libpcre libskia"
+Thirdparty_LIBS_CORE="libffi libpng libz libgif libjpeg libpcre2 libskia"
 
 # Libraries used only on native (non emscripten) platforms
 Thirdparty_LIBS_NATIVE="libmysql libsqlite libxml libxslt libzip"

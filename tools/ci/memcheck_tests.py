@@ -30,10 +30,12 @@ count that is no number took such a value: none in one build, a loop without
 end in the next.
 
   python3 tools/ci/memcheck_tests.py --bin DIR [--log FILE] [--timeout S]
-      FILE:HANDLER...
+      [--jobs N] FILE[:HANDLER]...
 
 FILE is a test file under tests/lcs (core/interface/delete.livecodescript)
-and HANDLER one of its tests (TestDeleteGroupOfTarget). Each runs as
+and HANDLER one of its tests (TestDeleteGroupOfTarget); a file alone is
+every test in it. With --jobs the tests of N files run at a time, those of
+one file one after the other. Each runs as
 tools/ci/run_engine_tests.py runs it (the build's standalone engine, -ui,
 tests/_testrunner.livecodescript invoke), under valgrind --tool=memcheck.
 A test fails when it fails as a test (a "not ok" line, no "ok" line, or
@@ -47,6 +49,7 @@ Only the Python 3 standard library is used.
 """
 
 import argparse
+import concurrent.futures
 import os
 import re
 import shutil
@@ -117,84 +120,121 @@ def why_not_run(vg_text, err, count=12):
     return lines[:count * 2]
 
 
+class Unknown(Exception):
+    """A test on the command line that there is not."""
+
+
+def tests_named(names, root):
+    """The tests that the command line names, by file: a list of (path in
+    root, file, handlers), each file once, in the order in which they are
+    named. A file without a handler is every test in it."""
+    files = {}
+    for name in names:
+        path, sep, handler = name.rpartition(':')
+        if not sep:
+            path = name
+        full = os.path.join(root, path)
+        if not path or (sep and not handler) or not path.endswith('.livecodescript'):
+            raise Unknown('%s is not FILE or FILE:HANDLER' % name)
+        if not os.path.isfile(full):
+            raise Unknown('no test file %s' % full)
+        if sep:
+            handlers = [handler]
+        else:
+            ident = 'lcs: ' + path[:-len('.livecodescript')] + ': '
+            handlers = [t[1] for t in run_engine_tests.lcs_tests(root, '^' + re.escape(ident))]
+        kept = files.setdefault(path, (path, full, []))[2]
+        kept += [h for h in handlers if h not in kept]
+    return list(files.values())
+
+
+def run_one(valgrind, engine, runner, tests_dir, env, timeout, path, full, name):
+    """One test under memcheck: (whether it is clean, the lines about it,
+    its part of the log)."""
+    lines = []
+    with tempfile.NamedTemporaryFile(prefix='memcheck-', suffix='.txt', delete=False) as f:
+        vg_log = f.name
+    cmd = [valgrind, '--tool=memcheck', '-q', '--error-limit=no', '--track-origins=yes',
+           '--log-file=' + vg_log,
+           engine, '-ui', runner, 'invoke', run_engine_tests.lc_path(full), name]
+    status, out, err = run_engine_tests.run_process(cmd, tests_dir, env, timeout)
+    with open(vg_log, encoding='utf-8', errors='replace') as f:
+        vg_text = f.read()
+    os.unlink(vg_log)
+    reports = memcheck_reports(vg_text)
+    uses = counted(reports)
+    failed = test_failed(status, out)
+    others = [r[0] for r in reports if r not in uses]
+    clean = not failed and not uses
+    lines.append('%s  %s:%s  (%s; %d use(s) of memory that is freed, foreign or not set%s)' % (
+        'PASS' if clean else 'FAIL', path, name,
+        'timed out' if status is None else
+        ('test failed' if failed else 'test passed'),
+        len(uses),
+        '; also: ' + ', '.join(sorted(set(others))) if others else ''))
+    # (the first lines of each: where it was used, and where freed or
+    # left without a value)
+    for first, whole in uses[:4]:
+        lines.append('      ' + '\n      '.join(whole.split('\n')[:16]))
+    if failed:
+        for line in out.splitlines():
+            if line.startswith('not ok') or line.startswith('#'):
+                lines.append('      ' + line)
+        if not any(l.startswith('ok') or l.startswith('not ok') for l in out.splitlines()):
+            # the test never ran: why, from valgrind and the engine
+            lines.append('      no test output; exit status %s' % status)
+            for line in why_not_run(vg_text, err):
+                lines.append('      ' + line)
+    return clean, lines, ['== %s:%s (exit status %s)' % (path, name, status), out, err,
+                          '-- memcheck', vg_text]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0],
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--bin', required=True, help='the build output (linux-<arch>-bin)')
     parser.add_argument('--log', help='write every test\'s output and memcheck\'s log here')
     parser.add_argument('--timeout', type=int, default=900, help='seconds for each test (default: 900)')
-    parser.add_argument('tests', nargs='+', metavar='FILE:HANDLER')
+    parser.add_argument('--jobs', type=int, default=1, help='how many files\' tests run at a time (default: 1)')
+    parser.add_argument('tests', nargs='+', metavar='FILE[:HANDLER]')
     args = parser.parse_args(argv)
 
     valgrind = shutil.which('valgrind')
     if valgrind is None:
         print('memcheck: valgrind is not installed')
         return 2
+    tests_dir = os.path.join(REPO, 'tests')
     try:
         # (absolute, as run_engine_tests.py makes it: the tests run in
         # tests/, where a relative path such as CI's linux-x86_64-bin
         # names nothing, and valgrind stopped at once)
         tools = run_engine_tests.tools_in(os.path.abspath(args.bin), 'linux')
-    except run_engine_tests.SuiteError as e:
+        files = tests_named(args.tests, os.path.join(tests_dir, 'lcs'))
+    except (run_engine_tests.SuiteError, Unknown) as e:
         print('memcheck: %s' % e)
         return 2
 
-    tests_dir = os.path.join(REPO, 'tests')
     runner = run_engine_tests.lc_path(os.path.join(tests_dir, '_testrunner.livecodescript'))
     env = run_engine_tests.child_env()
     env['HOME'] = tempfile.mkdtemp(prefix='memcheck-home-')
+
+    def run_file(path, full, handlers):
+        return [run_one(valgrind, tools['engine'], runner, tests_dir, env, args.timeout, path, full, name)
+                for name in handlers]
+
     log_lines = []
-    bad = 0
-    for test in args.tests:
-        path, sep, name = test.rpartition(':')
-        if not sep or not path or not name:
-            print('memcheck: %s is not FILE:HANDLER' % test)
-            return 2
-        full = os.path.join(tests_dir, 'lcs', path)
-        if not os.path.isfile(full):
-            print('memcheck: no test file %s' % full)
-            return 2
-        with tempfile.NamedTemporaryFile(prefix='memcheck-', suffix='.txt', delete=False) as f:
-            vg_log = f.name
-        cmd = [valgrind, '--tool=memcheck', '-q', '--error-limit=no', '--track-origins=yes',
-               '--log-file=' + vg_log,
-               tools['engine'], '-ui', runner, 'invoke', run_engine_tests.lc_path(full), name]
-        status, out, err = run_engine_tests.run_process(cmd, tests_dir, env, args.timeout)
-        with open(vg_log, encoding='utf-8', errors='replace') as f:
-            vg_text = f.read()
-        os.unlink(vg_log)
-        reports = memcheck_reports(vg_text)
-        uses = counted(reports)
-        failed = test_failed(status, out)
-        others = [r[0] for r in reports if r not in uses]
-        verdict = 'FAIL' if failed or uses else 'PASS'
-        if verdict == 'FAIL':
-            bad += 1
-        print('%s  %s:%s  (%s; %d use(s) of memory that is freed, foreign or not set%s)' % (
-            verdict, path, name,
-            'timed out' if status is None else
-            ('test failed' if failed else 'test passed'),
-            len(uses),
-            '; also: ' + ', '.join(sorted(set(others))) if others else ''))
-        # (the first lines of each: where it was used, and where freed or
-        # left without a value)
-        for first, whole in uses[:4]:
-            print('      ' + '\n      '.join(whole.split('\n')[:16]))
-        if failed:
-            for line in out.splitlines():
-                if line.startswith('not ok') or line.startswith('#'):
-                    print('      ' + line)
-            if not any(l.startswith('ok') or l.startswith('not ok') for l in out.splitlines()):
-                # the test never ran: why, from valgrind and the engine
-                print('      no test output; exit status %s' % status)
-                for line in why_not_run(vg_text, err):
-                    print('      ' + line)
-        log_lines += ['== %s:%s (exit status %s)' % (path, name, status), out, err,
-                      '-- memcheck', vg_text]
+    count = bad = 0
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
+        for done in [pool.submit(run_file, *f) for f in files]:
+            for clean, lines, log in done.result():
+                count += 1
+                bad += not clean
+                print('\n'.join(lines), flush=True)
+                log_lines += log
     if args.log:
         with open(args.log, 'w', encoding='utf-8') as f:
             f.write('\n'.join(log_lines))
-    print('%d test(s) under memcheck, %d with a failure' % (len(args.tests), bad))
+    print('%d test(s) under memcheck, %d with a failure' % (count, bad))
     return 1 if bad else 0
 
 

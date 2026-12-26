@@ -141,7 +141,7 @@ The same command helps if macOS says the app "is damaged and can't be opened": t
 
 ## Linux (x86-64)
 
-Needs 64-bit x86 Linux with glibc 2.31 or later (Ubuntu 20.04, Debian 11, Fedora 32 or later) and an X11 desktop (on Wayland it runs through XWayland), with GTK 2: on Debian and Ubuntu the package `libgtk2.0-0` (`libgtk2.0-0t64` on Ubuntu 24.04 and Debian 13), on Fedora `gtk2`. The launcher names any library that is missing, with its package. The browser widget and revBrowser also need NSS, ALSA and a few more X11 libraries for CEF; without them the browser widget uses WebKitGTK where it is installed (`libwebkit2gtk-4.1-0`) and revBrowser has no browser, and with neither the launcher turns the browser off. The bundled xTalk Suite extensions need nothing more: their libraries need glibc 2.28 at most and carry their own OpenSSL.
+Needs 64-bit x86 Linux with glibc 2.31 or later (Ubuntu 20.04, Debian 11, Fedora 32 or later) and an X11 desktop (on Wayland it runs through XWayland), with GTK 2: on Debian and Ubuntu the package `libgtk2.0-0` (`libgtk2.0-0t64` on Ubuntu 24.04 and Debian 13), on Fedora `gtk2`. For a system that has no GTK 2 any more there is a second download (see *Linux with GTK 3* below). The launcher names any library that is missing, with its package. The browser widget and revBrowser also need NSS, ALSA and a few more X11 libraries for CEF; without them the browser widget uses WebKitGTK where it is installed (`libwebkit2gtk-4.1-0`) and revBrowser has no browser, and with neither the launcher turns the browser off. The bundled xTalk Suite extensions need nothing more: their libraries need glibc 2.28 at most and carry their own OpenSSL.
 
 - `{root}-linux-x86_64.tar.xz`: the program folder `{root}`. Extract it (onto a Linux file system, or a USB drive formatted FAT or exFAT, where `./oxt-beyond` copies the files tar could not hard-link the first time it starts) and run `./oxt-beyond` in it, or run `./install.sh` to install it for yourself: under `~/.local/share/oxt-beyond-experimental`, beside an OXT-Beyond installed there and never over it, with a menu entry, icons and the command `oxt-beyond-experimental`, without administrator rights (`./install.sh --open-files` also opens .oxtstack and .oxtscript files with it).
 - `{root}-linux-x86_64-core.tar.xz`: the Core download, the same program folder without the standalone runtimes for other platforms and without the xTalk Suite extensions, installed the same way. Tools > Components... adds what it leaves out (see *Components* below).
@@ -160,6 +160,25 @@ For 64-bit ARM Linux with glibc 2.31 or later: a Raspberry Pi 3, 4 or 5 running 
 - `{root}-linux-arm64-symbols.tar.xz`: debug symbols (`.dbg` files) for the binaries.
 - `{root}-linux-arm64-server.zip`: OXT-Beyond Server, the server engine that runs `.lc` pages on a web server (see *Server* below).
 - `{root}-linux-arm64.AppImage`: the program folder as one file that runs where you save it, as for x86-64.
+
+## Linux with GTK 3
+
+A second Linux download, for x86-64 and for 64-bit ARM: the same program, with an engine that uses GTK 3 in place of GTK 2. The downloads above are the ones to take first. Take this one where the system has no GTK 2 any more, as on Red Hat Enterprise Linux 10 and Arch Linux, or to try what may become the default later. New in 0.2.9 and experimental.
+
+It needs what the downloads above need, but GTK 3 in place of GTK 2: on Debian and Ubuntu the package `libgtk-3-0` (`libgtk-3-0t64` on Ubuntu 24.04 and Debian 13), on Fedora `gtk3`. Stacks and scripts work in it as in the other. What to know before you take it:
+
+- **An old external that uses GTK 2 itself does not work in it**, because one program cannot hold both. For a stack with such an external (one made for Linux that shows windows or controls of its own), take the GTK 2 download. Other externals work in either, and so does everything that comes with OXT-Beyond.
+- Buttons, menus and scroll bars look as the desktop's GTK 3 theme draws them. Their places and sizes stay the same on the usual desktops.
+- A standalone for Linux that you build with it uses GTK 3 too, when it is for the same kind of processor as your computer, so the people who run it need GTK 3. A standalone for another kind of processor uses GTK 2, as one that is built on Windows or on a Mac does.
+- `./install.sh` puts it where it puts the GTK 2 one, so installing one of them replaces the other. To have both, run them from their folders, or as AppImages.
+
+The files, each as the one of the same name without `-gtk3` above (the server and the web player have no GTK, so there is one of each):
+
+- `{root}-linux-x86_64-gtk3.tar.xz` and `{root}-linux-arm64-gtk3.tar.xz`: the program folder `{root}-gtk3`.
+- `{root}-linux-x86_64-gtk3-core.tar.xz` and `{root}-linux-arm64-gtk3-core.tar.xz`: the Core download.
+- `{root}-linux-x86_64-gtk3.AppImage` and `{root}-linux-arm64-gtk3.AppImage`: the program folder as one file that runs where you save it.
+- `{root}-linux-x86_64-gtk3-binaries.tar.xz` and `{root}-linux-arm64-gtk3-binaries.tar.xz`: the engine, externals and tools as built.
+- `{root}-linux-x86_64-gtk3-symbols.tar.xz` and `{root}-linux-arm64-gtk3-symbols.tar.xz`: debug symbols (`.dbg` files) for the binaries.
 
 ## Plugins for other xTalks
 

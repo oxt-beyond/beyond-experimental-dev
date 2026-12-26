@@ -1657,6 +1657,19 @@ void MCButton::drawcombo(MCDC *dc, MCRectangle &srect)
 		getwidgetthemeinfo(winfo);
 		winfo.data = this;
 		winfo.datatype = WTHEME_DATA_MCOBJECT;
+		// OXT-Beyond: the inside of the field's frame, as MCField::draw has it
+		if (entry != NULL && entry->getflag(F_OPAQUE) && IsNativeGTK() &&
+		    MCcurtheme->iswidgetsupported(WTHEME_TYPE_TEXTFIELD_FILL))
+		{
+			MCRectangle t_entry_rect;
+			winfo.part = WTHEME_PART_COMBOTEXT;
+			MCcurtheme->getwidgetrect(winfo, WTHEME_METRIC_PARTSIZE, srect, t_entry_rect);
+			winfo.type = WTHEME_TYPE_TEXTFIELD_FILL;
+			entry->setfillforeground(dc);
+			MCcurtheme->drawwidget(dc, winfo, t_entry_rect);
+			winfo.type = WTHEME_TYPE_COMBO;
+			winfo.part = WTHEME_PART_UNDEFINED;
+		}
 		MCcurtheme->drawwidget(dc, winfo, srect);
 		return;
 	}

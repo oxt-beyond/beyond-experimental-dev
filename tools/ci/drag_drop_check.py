@@ -24,7 +24,7 @@ program to another.
 Two standalone engines run tools/ci/drag-drop-check.livecodescript on an Xvfb
 screen of their own: --engine and --other (the same engine when it is left
 out; the GTK 3 build is also checked with the GTK 2 one as --other). The
-system's mouse (xdotool) drags text, styled text and a list of files
+system's mouse (xdotool) drags text, styled text, two files and one file
 
   * from one window to another of the same program,
   * from the first program to the second, several times over: up to 0.2.9
@@ -32,18 +32,19 @@ system's mouse (xdotool) drags text, styled text and a list of files
     was there on another, so what was dropped on another program was often
     empty,
 
-and then text to a place that refuses it and to the bare screen. With an
+then text back from the second program, which was dropped on just before (up
+to 0.2.9 its drag had no dragEnd), and text to a place that refuses it and to
+the bare screen. With an
 --other all of it is done again with the two engines changed over. Each drop
 passes when the place got dragDrop with the data that dragStart set, and
 the thing that was dragged got dragEnd with the action (copy, or none when
 nothing took it). A drag that never ends (the first GTK 3 build's, when
 another program took the drop) has no dragEnd, and the next drag then fails
-too.
-
-Two things every version does so far are left as they are. The list of files
-is looked for by its paths, as the second path of a list comes with "file://"
-before it. And a program that was dropped on gets no dragEnd for the next drag
-it starts, so here only the first program drags.
+too. Files must come as the paths that were dragged and nothing else: up to
+0.2.9 each but the first had "file://" before it, and an empty line came after
+the last, or the only one. The first program has copied some text, and a drop
+must find that on the clipboard: up to 0.2.9 a program that was dragging gave
+the clipboard's data as well from what was dragged.
 
 Needs Xvfb and xdotool (ImageMagick's import for the pictures). Exit status
 0 when every check passed, 1 otherwise.
@@ -65,18 +66,21 @@ SCRIPT = os.path.join(HERE, 'drag-drop-check.livecodescript')
 # Where each program's first window is; the second is 300 pixels to its right
 PROGRAMS = {'first': (50, 50), 'second': (50, 350)}
 # From the top left of the first window
-THINGS = {'Text': (150, 40), 'Styled': (150, 100), 'Files': (150, 160)}
+THINGS = {'Text': (150, 40), 'Styled': (150, 100), 'Files': (150, 160), 'File': (150, 220)}
 PLACES = {'Takes': (430, 60), 'Refuses': (430, 160)}
 # Clear of every window
 NOWHERE = (900, 620)
+# What the first program has copied
+COPIED = 'Copied before'
 # How often each thing goes from one program to the other
 TIMES = 3
 # What must be in the parts of a drop, by the thing dragged
 PARTS = {
     'Text': {'text': ['Plain words, caf\u00e9'], 'html': ['caf']},
     'Styled': {'html': ['<b>bold</b>']},
-    'Files': {'files': ['/etc/hostname', '/etc/hosts']},
 }
+# The files of a drop, as its script writes them: these and nothing else
+FILES = {'Files': '/etc/hostname|/etc/hosts', 'File': '/etc/hostname'}
 
 
 def log(msg=''):
@@ -98,12 +102,17 @@ def taken_verdict(name, thing, source, target):
     lines the program it came from and the one it went to wrote meanwhile
     (the same lines when it is one program)."""
     got = parts(target)
-    wrong = ['%s was [%s]' % (kind, got.get(kind, '(not there)'))
-             for kind, wanted in sorted(PARTS[thing].items())
-             if not all(w in got.get(kind, '') for w in wanted)]
+    if thing in FILES:
+        bad = ['files'] if got.get('files') != FILES[thing] else []
+    else:
+        bad = [kind for kind, wanted in sorted(PARTS[thing].items())
+               if not all(w in got.get(kind, '') for w in wanted)]
+    wrong = ['%s was [%s]' % (kind, got.get(kind, '(not there)')) for kind in bad]
     ends = [l for l in source if l.startswith('END ')]
+    copied = [l for l in target if l.startswith('CLIPBOARD')]
     return [('DROP Takes' in target, '%s: the place got dragDrop' % name, 'no DROP Takes line'),
             (not wrong, '%s: with the data' % name, '; '.join(wrong)),
+            (copied == ['CLIPBOARD ' + COPIED], '%s: and the clipboard is as it was' % name, 'its lines were %s' % copied),
             (ends == ['END %s copy' % thing], '%s: the drag ended as a copy' % name,
              'its lines were %s' % (ends or 'none: the drag did not end'))]
 
@@ -145,7 +154,8 @@ class Program(object):
         self.name = name
         self.log = os.path.join(work, name + '.txt')
         self.seen = 0
-        env = dict(env, OXT_DND_LOG=self.log, OXT_DND_AT='%d,%d' % PROGRAMS[name])
+        env = dict(env, OXT_DND_LOG=self.log, OXT_DND_AT='%d,%d' % PROGRAMS[name],
+                   OXT_DND_COPIES=COPIED if name == 'first' else '')
         self.proc = subprocess.Popen([engine, SCRIPT], env=env, cwd=work,
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -185,23 +195,24 @@ def run(first_engine, second_engine, shots, tag=''):
         if shots:
             x(['import', '-window', 'root', os.path.join(shots, 'drag-drop%s.png' % tag)], env)
 
-        def one(name, thing, end, target=None):
+        def one(name, thing, end, target=None, source='first'):
             for program in programs.values():
                 program.mark()
-            drag(point('first', THINGS[thing]), end, env)
-            settle(programs['first'])
-            lines = programs['first'].new()
+            drag(point(source, THINGS[thing]), end, env)
+            settle(programs[source])
+            lines = programs[source].new()
             if target is None:
                 results.extend(refused_verdict(name, thing, lines))
             else:
                 results.extend(taken_verdict(name, thing, lines, programs[target].new()))
 
-        for thing in ('Text', 'Styled', 'Files'):
+        for thing in THINGS:
             one('%s inside a program' % thing, thing, point('first', PLACES['Takes']), 'first')
-        for thing in ('Text', 'Styled', 'Files'):
+        for thing in THINGS:
             for i in range(TIMES):
                 one('%s to the other program, time %d' % (thing, i + 1), thing,
                     point('second', PLACES['Takes']), 'second')
+        one('Text from the program that was dropped on', 'Text', point('first', PLACES['Takes']), 'first', 'second')
         one('Text to a place that refuses it', 'Text', point('first', PLACES['Refuses']))
         one('Text to the bare screen', 'Text', NOWHERE)
         for program in programs.values():

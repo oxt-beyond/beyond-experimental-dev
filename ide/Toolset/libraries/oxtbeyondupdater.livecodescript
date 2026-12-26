@@ -18,6 +18,11 @@ script "oxtBeyondUpdater"
 -- the check always reads the list of releases too (GitHub's latest release is
 -- never a pre-release) and takes the highest version of both.
 --
+-- Linux has two downloads: one whose engine uses GTK 2, and one whose engine
+-- uses GTK 3 (-gtk3 in its files' names). The release page names the GTK 2
+-- one first, so someone whose copy uses GTK 3 is told the name of the file
+-- that keeps it so.
+--
 -- Only one check runs at a time: a check started while another one is still
 -- waiting for GitHub returns the status "busy" at once.
 --
@@ -39,7 +44,8 @@ script "oxtBeyondUpdater"
 --    oxtBeyondLatestRelease()
 --       Checks without any user interface and returns an array: status
 --       ("update", "current", "newer", "norelease", "busy" or "error"),
---       current, latest, tag, name, url, notes, error.
+--       current, latest, tag, name, url, notes, error, and download (the
+--       release's file for this copy, only where the copy uses GTK 3).
 --    oxtBeyondCompareVersions(pA, pB)
 --       -1, 0 or 1 as version pA is lower than, equal to or higher than pB
 --       (semantic versioning order), or empty if either is not a version.
@@ -186,7 +192,7 @@ function oxtBeyondLatestRelease
 end oxtBeyondLatestRelease
 
 private function oxtbLatestRelease
-   local tInfo, tBody, tStatus, tHeaders, tError, tRelease, tList, tBest, tCompare, tAllowPre
+   local tInfo, tBody, tStatus, tHeaders, tError, tRelease, tList, tBest, tCompare, tAllowPre, tAnswers
    put oxtbCurrentVersion() into tInfo["current"]
    put kReleasesPageUrl into tInfo["url"]
    -- Someone running a pre-release is also told about newer pre-releases.
@@ -201,6 +207,7 @@ private function oxtbLatestRelease
    if tStatus is 200 then
       put oxtBeyondParseRelease(tBody) into tRelease
       if sParseError is not empty then return oxtbFailed(tInfo, oxtbUnreadable())
+      put tBody into tAnswers
       if oxtbIsProductRelease(tRelease, tAllowPre) then put tRelease into tBest
    end if
 
@@ -213,6 +220,7 @@ private function oxtbLatestRelease
       if tError is empty then
          put oxtBeyondParseReleaseList(tBody) into tList
          if sParseError is not empty then put oxtbUnreadable() into tError
+         put return & tBody after tAnswers
       end if
       if tError is not empty then
          -- Without the list, a pre-release user still gets the answer of step 1.
@@ -239,6 +247,7 @@ private function oxtbLatestRelease
    put tBest["name"] into tInfo["name"]
    put tBest["notes"] into tInfo["notes"]
    put oxtbStripV(tBest["tag"]) into tInfo["latest"]
+   put oxtbOwnDownload(tInfo["latest"], tAnswers) into tInfo["download"]
    -- Only open pages of this project's releases.
    if tBest["url"] begins with (kReleasesPageUrl & "/") then
       put tBest["url"] into tInfo["url"]
@@ -256,6 +265,41 @@ private function oxtbLatestRelease
    end if
    return tInfo
 end oxtbLatestRelease
+
+-- The file of the release pVersion that keeps a copy which uses GTK 3 on
+-- GTK 3: an AppImage, the Core package or the whole one, as this copy is, for
+-- this processor. Empty for every other copy, and when the release has no
+-- such file. pAnswers is what GitHub answered about the releases, which has
+-- the names of all their files.
+private function oxtbOwnDownload pVersion, pAnswers
+   local tRoot, tList, tFile
+   if the platform is not "Linux" then return empty
+   -- The launcher's list of the system's libraries: a package of the GTK 3
+   -- build names GTK 3's, and no other does (tools/oxt/package.py)
+   put oxtbRootFolder() into tRoot
+   put url ("binfile:" & tRoot & "/linux/libraries.txt") into tList
+   if not ((numToCodepoint(10) & tList) contains (numToCodepoint(10) & "libgtk-3.so.0")) then return empty
+
+   put "OXT-Beyond-" & pVersion & "-linux-" & the processor & "-gtk3" into tFile
+   if $APPDIR is not empty and tRoot begins with ($APPDIR & "/") then
+      put ".AppImage" after tFile
+   else if oxtbIsCore() then
+      put "-core.tar.xz" after tFile
+   else
+      put ".tar.xz" after tFile
+   end if
+   if pAnswers contains (quote & tFile & quote) then return tFile
+   return empty
+end oxtbOwnDownload
+
+-- Whether this is a Core install (the oxtComponents library says)
+private function oxtbIsCore
+   try
+      return oxtComponentsIsCore() is true
+   catch tError
+      return false
+   end try
+end oxtbIsCore
 
 -- A release of OXT-Beyond itself: tag v<version>, not a draft, and not a
 -- pre-release unless pAllowPre.
@@ -287,7 +331,12 @@ private function oxtbUnreadable
 end oxtbUnreadable
 
 private command oxtbShowUpdate pInfo
-   local tPrompt, tExcerpt, tName, tKitText, tChoice
+   local tPrompt, tExcerpt, tName, tKitText, tChoice, tOwnFile
+   -- (above the notes: they name the GTK 2 download, and are longer than
+   -- the window)
+   if pInfo["download"] is not empty then
+      put "This copy uses GTK 3. To stay on GTK 3, take" && pInfo["download"] && "from the release page." into tOwnFile
+   end if
    put kProductName && pInfo["latest"] && "is available. You have" && pInfo["current"] & "." into tPrompt
    -- The release job titles releases "OXT-Beyond Experimental <version>", which the first
    -- line already says; only show a name that says more than that.
@@ -296,6 +345,9 @@ private command oxtbShowUpdate pInfo
          and tName is not (kProductName && pInfo["latest"]) \
          and tName is not (kProductName && "v" & pInfo["latest"]) then
       put return & oxtbNoTags(tName) after tPrompt
+   end if
+   if tOwnFile is not empty then
+      put return & return & tOwnFile after tPrompt
    end if
    put oxtbNotesExcerpt(pInfo["notes"]) into tExcerpt
    if tExcerpt is not empty then
@@ -307,6 +359,10 @@ private command oxtbShowUpdate pInfo
    if tKitText is empty or oxtbStripV(tName) is pInfo["latest"] or tName is (kProductName && pInfo["latest"]) \
          or tName is (kProductName && "v" & pInfo["latest"]) then
       put empty into tKitText
+   end if
+   if tOwnFile is not empty then
+      if tKitText is not empty then put return & return after tKitText
+      put tOwnFile after tKitText
    end if
    if tExcerpt is not empty then
       if tKitText is not empty then put return & return after tKitText
@@ -530,12 +586,16 @@ end oxtbHeader
 --------------------------------------------------------------------------------
 -- Versions
 
-private function oxtbCurrentVersion
-   -- .version is in the IDE root folder, two levels above Toolset/libraries.
-   local tPath, tText
+-- The IDE's root folder, two levels above Toolset/libraries
+private function oxtbRootFolder
    set the itemDelimiter to slash
-   put item 1 to -4 of the effective filename of me & "/.version" into tPath
-   set the itemDelimiter to comma
+   return item 1 to -4 of the effective filename of me
+end oxtbRootFolder
+
+private function oxtbCurrentVersion
+   -- .version is in the IDE root folder.
+   local tPath, tText
+   put oxtbRootFolder() & "/.version" into tPath
    if there is no file tPath then return empty
    put url ("binfile:" & tPath) into tText
    if tText is empty then return empty

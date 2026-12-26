@@ -14,6 +14,10 @@
  You should have received a copy of the GNU General Public License
  along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #include "foundation.h"
 #include "foundation-private.h"
 #include "foundation-auto.h"
@@ -215,10 +219,53 @@ static real64_t MCU_strtor8(MCSpan<const char> p_chars,
 	return t_value;
 }
 
+// OXT-Beyond: whether a string may be a number, for one that is not held as
+//   native characters: false if it has a character that is not native, begins
+//   with one that no number begins with, or goes on after the end of the first
+//   word. That comes soon in any other text, however long, so a text that is
+//   changed again and again is not gone through each time it is compared.
+static bool
+can_be_number(MCStringRef p_string)
+{
+    if (MCStringIsNative(p_string))
+        return true;
+    
+    const unichar_t *t_chars = MCStringGetCharPtr(p_string);
+    uindex_t t_length = MCStringGetLength(p_string);
+    bool t_begun = false, t_ended = false, t_in_brackets = false;
+    for (uindex_t i = 0; i < t_length; i++)
+    {
+        char_t t_char;
+        if (!MCUnicodeCharMapToNative(t_chars[i], t_char))
+            return false;
+        
+        // (MCU_strtol lets a NUL end a number)
+        if (t_char == '\0')
+            continue;
+        
+        // (strtod knows "inf", "nan" and "nan(12)" too, on macOS and Android
+        // with spaces in the brackets)
+        if (t_in_brackets)
+            t_in_brackets = t_char != ')';
+        else if (isspace(t_char))
+            t_ended = t_begun;
+        else if (t_ended ||
+                 (!t_begun && strchr("0123456789+-.iInN", t_char) == nullptr))
+            return false;
+        else
+        {
+            t_begun = true;
+            t_in_brackets = t_char == '(';
+        }
+    }
+    
+    return true;
+}
+
 MC_DLLEXPORT_DEF
 bool MCTypeConvertStringToLongInteger(MCStringRef p_string, integer_t& r_converted)
 {
-    if (!MCStringCanBeNative(p_string))
+    if (!can_be_number(p_string))
         return false;
     
     MCAutoStringRefAsCString t_cstring;
@@ -243,7 +290,7 @@ bool MCTypeConvertStringToLongInteger(MCStringRef p_string, integer_t& r_convert
 MC_DLLEXPORT_DEF
 bool MCTypeConvertStringToReal(MCStringRef p_string, real64_t& r_converted, bool p_convert_octals)
 {
-    if (!MCStringCanBeNative(p_string))
+    if (!can_be_number(p_string))
         return false;
     
     MCAutoStringRefAsCString t_cstring;

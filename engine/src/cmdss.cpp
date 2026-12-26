@@ -502,11 +502,17 @@ MCStack *MCGo::findstack(MCExecContext &ctxt, MCStringRef p_value, Chunk_term et
 	return sptr;
 }
 
-void MCGo::exec_ctxt(MCExecContext &ctxt)
+// Finds what to go to: the card, or how many of the recent cards back or
+// forward. False when there is nothing (more) to do: it has gone in a widget,
+// or found nothing, and has said so.
+// (A function of its own, as the going runs the handlers of openCard and the
+// like, and these may go to a card as well: MC_NOT_DURING_CALLS)
+MC_NOT_DURING_CALLS bool MCGo::finddestination(MCExecContext &ctxt, MCCard *&r_card, bool &r_is_home, bool &r_is_recent, real8 &r_count)
 {
 	MCStack *sptr = MCdefaultstackptr;
 	MCControl *bptr = NULL;
-	MCCard *cptr = NULL;
+	MCCard *&cptr = r_card;
+	cptr = NULL;
 
     ctxt . SetTheResultToEmpty();
     
@@ -519,7 +525,7 @@ void MCGo::exec_ctxt(MCExecContext &ctxt)
 		if (!widget->getobj(ctxt, t_object, t_parid, True) || t_object->gettype() != CT_WIDGET)
 		{
 			ctxt.LegacyThrow(EE_GO_BADWIDGETEXP);
-			return;
+			return false;
 		}
 		
 		if (direction == CT_BACKWARD)
@@ -527,17 +533,16 @@ void MCGo::exec_ctxt(MCExecContext &ctxt)
 		else
 			MCInterfaceExecGoForwardInWidget(ctxt, (MCWidget*)t_object);
 		
-		return;
+		return false;
 	}
 	
 	if (stack == NULL && background == NULL && card == NULL)
 	{
         ctxt . LegacyThrow(EE_GO_NODEST);
-        return;
+        return false;
 	}
 
-	bool t_is_home;
-	t_is_home = false;
+	r_is_home = false;
 	if (stack != NULL)
 	{
 		switch (stack->etype)
@@ -546,7 +551,7 @@ void MCGo::exec_ctxt(MCExecContext &ctxt)
 			sptr = MCdefaultstackptr->findstackname(MCNAME("help"));
 			break;
 		case CT_HOME:
-			t_is_home = true;
+			r_is_home = true;
 			sptr = MCdispatcher->gethome();
 			break;
 		case CT_THIS:
@@ -558,7 +563,7 @@ void MCGo::exec_ctxt(MCExecContext &ctxt)
             {
                 uinteger_t t_stack_id;
                 if (!ctxt . EvalExprAsStrictUInt(stack -> startpos, EE_GO_BADSTACKEXP, t_stack_id))
-                    return;
+                    return false;
 
                 sptr = MCdefaultstackptr->findstackid(t_stack_id);
             }
@@ -566,7 +571,7 @@ void MCGo::exec_ctxt(MCExecContext &ctxt)
 			{
                 MCAutoStringRef t_value;
                 if (!ctxt . EvalExprAsStringRef(stack -> startpos, EE_GO_BADSTACKEXP, &t_value))
-                    return;
+                    return false;
 
                 sptr = findstack(ctxt, *t_value, stack->etype, cptr);
 			}
@@ -579,7 +584,7 @@ void MCGo::exec_ctxt(MCExecContext &ctxt)
                 {
                     uinteger_t t_stack_id;
                     if (!ctxt . EvalExprAsStrictUInt(stack -> next -> startpos, EE_CHUNK_BADSTACKEXP, t_stack_id))
-                        return;
+                        return false;
 
                     sptr = sptr -> findsubstackid(t_stack_id);
                 }
@@ -588,20 +593,20 @@ void MCGo::exec_ctxt(MCExecContext &ctxt)
                 {
                     MCNewAutoNameRef t_name;
                     if (!ctxt . EvalExprAsNameRef(stack -> next -> startpos, EE_CHUNK_BADSTACKEXP, &t_name))
-                        return;
+                        return false;
 
                     sptr = sptr -> findsubstackname(*t_name);
                 }
 					break;
 				default:
                     ctxt . LegacyThrow(EE_CHUNK_BADSTACKEXP);
-                    return;
+                    return false;
 				}
 			}
 			break;
 		default:
             ctxt . Throw();
-            return;
+            return false;
 		}
 	}
     
@@ -622,7 +627,7 @@ void MCGo::exec_ctxt(MCExecContext &ctxt)
         {
             MCAutoStringRef t_string;
             if (!ctxt . EvalExprAsStringRef(background -> startpos, EE_GO_BADBACKGROUNDEXP, &t_string))
-                return;
+                return false;
 
             bptr = sptr->getbackground(background->etype, *t_string, CT_GROUP);
         }
@@ -635,22 +640,21 @@ void MCGo::exec_ctxt(MCExecContext &ctxt)
     if (bptr != nil)
         sptr -> setbackground(bptr);
     
-	real8 n;
-	bool t_is_recent;
-	t_is_recent = false;
+	r_count = 0.0;
+	r_is_recent = false;
 	if (card != NULL && sptr != nil)
 	{
 		switch (ct_class(card->etype))
 		{
 		case CT_DIRECT:
             sptr -> clearbackground();
-			t_is_recent = true;
+			r_is_recent = true;
 			switch (card->etype)
 			{
             case CT_BACKWARD:
             case CT_FORWARD:
-                if (!ctxt . EvalOptionalExprAsDouble(card -> startpos, 1.0, EE_GO_BADCARDEXP, n))
-                    return;
+                if (!ctxt . EvalOptionalExprAsDouble(card -> startpos, 1.0, EE_GO_BADCARDEXP, r_count))
+                    return false;
 
                 break;
             case CT_START:
@@ -658,12 +662,12 @@ void MCGo::exec_ctxt(MCExecContext &ctxt)
                 break;
             default:
                 ctxt . Throw();
-                return;
+                return false;
 			}
 			break;
 		case CT_ORDINAL:
 				if (card->etype == CT_RECENT)
-					t_is_recent = true;
+					r_is_recent = true;
                 // AL-2014-09-10: [[ Bug 13394 ]] Go marked card missing in refactor
                 else if (marked)
                     sptr -> setmark();
@@ -676,7 +680,7 @@ void MCGo::exec_ctxt(MCExecContext &ctxt)
             if (!ctxt . EvalExprAsStringRef(card -> startpos, EE_GO_BADCARDEXP, &t_exp))
             {
                 sptr -> clearbackground();
-                return;
+                return false;
             }
 
             // AL-2014-09-10: [[ Bug 13394 ]] Go marked card missing in refactor
@@ -703,7 +707,7 @@ void MCGo::exec_ctxt(MCExecContext &ctxt)
 					if (MCresult->isclear())
 						MCresult->setvalueref(MCSTR("No such a card"));
 
-					return;
+					return false;
 				}
 				cptr = (MCCard *)sptr->getchild(CT_THIS, kMCEmptyString, CT_CARD);
             }
@@ -713,7 +717,7 @@ void MCGo::exec_ctxt(MCExecContext &ctxt)
             sptr -> clearbackground();
 			fprintf(stderr, "Go: ERROR no card type %d\n", card->etype);
             ctxt . Throw();
-            return;
+            return false;
 		}
         sptr -> clearbackground();
         sptr -> clearmark();
@@ -728,7 +732,18 @@ void MCGo::exec_ctxt(MCExecContext &ctxt)
             // alone ("the number of cards") until a later go cleared it.
             sptr -> clearbackground();
         }
-    
+
+	return true;
+}
+
+void MCGo::exec_ctxt(MCExecContext &ctxt)
+{
+	MCCard *cptr;
+	bool t_is_home, t_is_recent;
+	real8 n;
+	if (!finddestination(ctxt, cptr, t_is_home, t_is_recent, n))
+		return;
+
 	MCAutoStringRef t_window;
     if (!thisstack)
     {

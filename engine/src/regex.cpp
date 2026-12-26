@@ -14,317 +14,177 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #include "prefix.h"
 
 #include "globdefs.h"
 #include "parsedef.h"
 #include "regex.h"
 
-#include "pcre.h"
+// The engine's text is in 16-bit units
+#define PCRE2_CODE_UNIT_WIDTH 16
+#include "pcre2.h"
 
-#define pcre16_free free
+// Matching without case, in regex_t::re_flags
+#define REG_ICASE 0x01
 
-
-
-
-extern "C"
+// What can go wrong, besides REG_OKAY
+enum
 {
-	/* Options defined by POSIX. */
-
-#define REG_ICASE     0x01
-#define REG_NEWLINE   0x02
-#define REG_NOTBOL    0x04
-#define REG_NOTEOL    0x08
-
-	/* These are not used by PCRE, but by defining them we make it easier
-	to slot PCRE into existing programs that make POSIX calls. */
-
-#define REG_EXTENDED  0
-#define REG_NOSUB     0
-
-	/* Error values. Not all these are relevant or used by the wrapper. */
-
-	enum {
-	    REG_ASSERT = 1,  /* internal error ? */
-	    REG_BADBR,       /* invalid repeat counts in {} */
-	    REG_BADPAT,      /* pattern error */
-	    REG_BADRPT,      /* ? * + invalid */
-	    REG_EBRACE,      /* unbalanced {} */
-	    REG_EBRACK,      /* unbalanced [] */
-	    REG_ECOLLATE,    /* collation error - not relevant */
-	    REG_ECTYPE,      /* bad class */
-	    REG_EESCAPE,     /* bad escape sequence */
-	    REG_EMPTY,       /* empty expression */
-	    REG_EPAREN,      /* unbalanced () */
-	    REG_ERANGE,      /* bad range inside [] */
-	    REG_ESIZE,       /* expression too big */
-	    REG_ESPACE,      /* failed to get memory */
-	    REG_ESUBREG,     /* bad back reference */
-	    REG_INVARG,      /* bad argument */
-	    REG_NOMATCH      /* match failed */
-	};
-}   /* extern "C" */
-
-static int eint[] =
-{
-	REG_EESCAPE, /* "\\ at end of pattern" */
-	REG_EESCAPE, /* "\\c at end of pattern" */
-	REG_EESCAPE, /* "unrecognized character follows \\" */
-	REG_BADBR,   /* "numbers out of order in {} quantifier" */
-	REG_BADBR,   /* "number too big in {} quantifier" */
-	REG_EBRACK,  /* "missing terminating ] for character class" */
-	REG_ECTYPE,  /* "invalid escape sequence in character class" */
-	REG_ERANGE,  /* "range out of order in character class" */
-	REG_BADRPT,  /* "nothing to repeat" */
-	REG_BADRPT,  /* "operand of unlimited repeat could match the empty string" */
-	REG_ASSERT,  /* "internal error: unexpected repeat" */
-	REG_BADPAT,  /* "unrecognized character after (?" */
-	REG_ESIZE,   /* "too many capturing parenthesized sub-patterns" */
-	REG_EPAREN,  /* "missing )" */
-	REG_ESUBREG, /* "back reference to non-existent subpattern" */
-	REG_INVARG,  /* "erroffset passed as NULL" */
-	REG_INVARG,  /* "unknown option bit(s) set" */
-	REG_EPAREN,  /* "missing ) after comment" */
-	REG_ESIZE,   /* "too many sets of parentheses" */
-	REG_ESIZE,   /* "regular expression too large" */
-	REG_ESPACE,  /* "failed to get memory" */
-	REG_EPAREN,  /* "unmatched brackets" */
-	REG_ASSERT,  /* "internal error: code overflow" */
-	REG_BADPAT,  /* "unrecognized character after (?<" */
-	REG_BADPAT,  /* "lookbehind assertion is not fixed length" */
-	REG_BADPAT,  /* "malformed number after (?(" */
-	REG_BADPAT,  /* "conditional group containe more than two branches" */
-	REG_BADPAT,  /* "assertion expected after (?(" */
-	REG_BADPAT,  /* "(?p must be followed by )" */
-	REG_ECTYPE,  /* "unknown POSIX class name" */
-	REG_BADPAT,  /* "POSIX collating elements are not supported" */
-	REG_INVARG,  /* "this version of PCRE is not compiled with PCRE_UTF8 support" */
-	REG_BADPAT,  /* "characters with values > 255 are not yet supported in classes" */
-	REG_BADPAT,  /* "character value in \x{...} sequence is too large" */
-	REG_BADPAT,   /* "invalid condition (?(0)" */
-	REG_BADPAT,  /* "\\C not allowed in lookbehind assertion" */
-	REG_EESCAPE, /* "PCRE does not support \\L, \\l, \\N, \\U, or \\u" */
-	REG_BADPAT,  /* "number after (?C is > 255" */
-	REG_BADPAT,  /* "closing ) for (?C expected" */
-	REG_BADPAT,  /* "recursive call could loop indefinitely" */
-	REG_BADPAT,  /* "unrecognized character after (?P" */
-	REG_BADPAT,  /* "syntax error after (?P" */
-	REG_BADPAT,  /* "two named groups have the same name" */
-	REG_BADPAT,  /* "invalid UTF-8 string" */
-	REG_BADPAT,  /* "support for \\P, \\p, and \\X has not been compiled" */
-	REG_BADPAT,  /* "malformed \\P or \\p sequence" */
-	REG_BADPAT,  /* "unknown property name after \\P or \\p" */
-	REG_BADPAT,  /* subpattern name is too long (maximum 32 characters) */
-	REG_BADPAT,  /* too many named subpatterns (maximum 10,000) */
-	REG_BADPAT,  /* repeated subpattern is too long */
-	REG_BADPAT   /* octal value is greater than \377 (not in UTF-8 mode) */
+	REG_BADPAT = 1,  // the pattern is not a correct one
+	REG_NOMATCH,     // it does not match
+	REG_ESPACE,      // there is no memory
+	REG_ASSERT,      // the match was given up, or could not be made
 };
 
-/* Table of texts corresponding to POSIX error codes */
+// OXT-Beyond: what every pattern is compiled with. PCRE2_EXTRA_PCRE1 is an
+//   option of our own copy of PCRE2, with which a pattern means, matches and
+//   captures what it did in PCRE 8.45, which was here before
+//   (thirdparty/libpcre2/ORIGIN); without it scripts would get other results.
+//   PCRE 1 also took \K in a lookahead and a lookbehind.
+static const uint32_t kMCRegexExtraOptions =
+	PCRE2_EXTRA_PCRE1 | PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK;
 
-static const char *pstring[] =
-    {
-        "",                                /* Dummy for value 0 */
-        "internal error",                  /* REG_ASSERT */
-        "invalid repeat counts in {}",     /* BADBR      */
-        "pattern error",                   /* BADPAT     */
-        "? * + invalid",                   /* BADRPT     */
-        "unbalanced {}",                   /* EBRACE     */
-        "unbalanced []",                   /* EBRACK     */
-        "collation error - not relevant",  /* ECOLLATE   */
-        "bad class",                       /* ECTYPE     */
-        "bad escape sequence",             /* EESCAPE    */
-        "empty expression",                /* EMPTY      */
-        "unbalanced ()",                   /* EPAREN     */
-        "bad range inside []",             /* ERANGE     */
-        "expression too big",              /* ESIZE      */
-        "failed to get memory",            /* ESPACE     */
-        "bad back reference",              /* ESUBREG    */
-        "bad argument",                    /* INVARG     */
-        "match failed"                     /* NOMATCH    */
-    };
+// A match leaves the memory it took to the next one, if it is no more than this
+static const size_t kMCRegexMemoryToKeep = 1024 * 1024;
 
-/*************************************************
-*          Translate error code to string        *
-*************************************************/
+static pcre2_compile_context *s_compile_context = nil;
+static pcre2_match_data *s_match_data = nil;
 
-size_t
-regerror(int errcode, const regex_t *preg, MCStringRef &errbuf)
+static void regfree(regex_t *preg)
 {
-	const char *message, *addmessage;
-	size_t length, addlength;
-
-	message = (errcode >= (int)(sizeof(pstring)/sizeof(char *)))
-	          ? "unknown error code" : pstring[errcode];
-	length = strlen(message) + 1;
-
-	addmessage = " at offset ";
-	addlength = (preg != NULL && (int)preg->re_erroffset != -1)
-	            ? strlen(addmessage) + 6 : 0;
-	
-	
-    if (addlength > 0)
-    {
-        MCAutoStringRef t_error_string;
-        MCStringFormat(&t_error_string, "%s%s%-6d", message, addmessage, (int)preg->re_erroffset);
-        MCValueAssign(errbuf, *t_error_string);
-
-    }
-    else
-    {
-		if (errbuf != nil)
-			MCValueRelease(errbuf);
-        /* UNCHECKED */ MCStringCreateWithNativeChars((const char_t *) message, strlen(message), errbuf);
-    }
-	
-	return length + addlength;
+	pcre2_code_free((pcre2_code *)preg->re_code);
 }
 
-
-
-
-/*************************************************
-*           Free store held by a regex           *
-*************************************************/
-
-void regfree(regex_t *preg)
+// Compiles the pattern. Returns REG_OKAY, or what went wrong: then there is
+// nothing to free.
+static int regcomp(regex_t *preg, MCStringRef pattern, int cflags)
 {
-	(pcre16_free)(preg->re_pcre);
-}
-
-/*************************************************
-*            Compile a regular expression        *
-*************************************************/
-
-/*
-Arguments:
-  preg        points to a structure for recording the compiled expression
-  pattern     the pattern to compile
-  cflags      compilation flags
- 
-Returns:      0 on success
-              various non-zero codes on failure
-*/
-
-int regcomp(regex_t *preg, MCStringRef pattern, int cflags)
-{
-	const char *errorptr;
-	int erroffset;
-	int options = 0;
-
-	if ((cflags & REG_ICASE) != 0)
-		options |= PCRE_CASELESS;
-	if ((cflags & REG_NEWLINE) != 0)
-		options |= PCRE_MULTILINE;
+	if (s_compile_context == nil)
+	{
+		s_compile_context = pcre2_compile_context_create(nil);
+		if (s_compile_context == nil)
+			return REG_ESPACE;
+		pcre2_set_compile_extra_options(s_compile_context, kMCRegexExtraOptions);
+	}
 
 	// AL-2014-08-20: [[ Bug 13186 ]] Ensure pattern string doesn't get
 	// permanently converted to UTF-16
 	MCAutoStringRef t_temp;
-	/* UNCHECKED */ MCStringMutableCopy(pattern, &t_temp);
+	if (!MCStringMutableCopy(pattern, &t_temp))
+		return REG_ESPACE;
 
-	// SN-2014-01-14: [[ libpcre update ]]
-	preg->re_pcre = pcre16_compile((PCRE_SPTR16)MCStringGetCharPtr(*t_temp),
-									options,
-									&errorptr,
-									&erroffset,
-									NULL);
-	preg->re_erroffset = erroffset;
+	uint32_t t_options = 0;
+	if ((cflags & REG_ICASE) != 0)
+		t_options |= PCRE2_CASELESS;
 
-	if (preg->re_pcre == NULL)
-		return eint[erroffset];
+	// OXT-Beyond: any mistake in a pattern is REG_BADPAT. The code of the
+	//   error used to be looked up by where in the pattern the mistake was, so
+	//   one further on than the table was long was read from outside it: that
+	//   could give 0, for no error, and then crash.
+	int t_error;
+	PCRE2_SIZE t_error_offset;
+	preg->re_code = pcre2_compile((PCRE2_SPTR)MCStringGetCharPtr(*t_temp),
+								  PCRE2_ZERO_TERMINATED,
+								  t_options,
+								  &t_error,
+								  &t_error_offset,
+								  s_compile_context);
+	if (preg->re_code == nil)
+		return t_error == PCRE2_ERROR_HEAP_FAILED ? REG_ESPACE : REG_BADPAT;
 
-	/* UNCHECKED */ preg->re_pattern = MCValueRetain(pattern);
+	preg->re_pattern = MCValueRetain(pattern);
 	preg->re_flags = cflags;
 
-	// SN-2014-01-10: [[ libpcre udpate ]] pcre_info() is deprecated,
-	// must be replaced with pcre_fullinfo()
-	return pcre16_fullinfo((const pcre16 *)preg->re_pcre,
-							NULL,
-							PCRE_INFO_CAPTURECOUNT,
-							&preg->re_nsub);
+	return REG_OKAY;
 }
 
-/*************************************************
-*              Match a regular expression        *
-*************************************************/
-
-/* Unfortunately, PCRE requires 3 ints of working space for each captured
-substring, so we have to get and release working store instead of just using
-the POSIX structures as was done in earlier releases when PCRE needed only 2
-ints. */
-
-int regexec(regex_t *preg, const unichar_t *string, int len, size_t nmatch,
-            regmatch_t pmatch[], int eflags)
+// Matches the text and says where each group is in it (-1 for one that is not
+// set). Returns REG_OKAY, REG_NOMATCH, or what went wrong.
+static int regexec(regex_t *preg, const unichar_t *string, uindex_t len,
+				   regmatch_t pmatch[NSUBEXP])
 {
+	if (s_match_data == nil)
+	{
+		s_match_data = pcre2_match_data_create(NSUBEXP, nil);
+		if (s_match_data == nil)
+			return REG_ESPACE;
+	}
+
 	int rc;
-	int options = 0;
-	int *ovector = NULL;
+	rc = pcre2_match((const pcre2_code *)preg->re_code,
+					 (PCRE2_SPTR)string,
+					 len,
+					 0,
+					 0,
+					 s_match_data,
+					 nil);
 
-	if ((eflags & REG_NOTBOL) != 0)
-		options |= PCRE_NOTBOL;
-	if ((eflags & REG_NOTEOL) != 0)
-		options |= PCRE_NOTEOL;
-
-	preg->re_erroffset = (size_t)(-1);   /* Only has meaning after compile */
-	if (nmatch > 0)
-	{
-		ovector = (int *)malloc(sizeof(int) * nmatch * 3);
-		if (ovector == NULL)
-			return REG_ESPACE;
-	}
-
-	// [[ libprce update ]] SN-2014-01-14: now handles unicode-encoded input
-	rc = pcre16_exec((const pcre16 *)preg->re_pcre,
-					  NULL,
-					  (PCRE_SPTR16)string,
-					  len,
-					  0,
-					  options,
-					  ovector,
-					  nmatch * 3);
-
+	// More groups are set than there is room for
 	if (rc == 0)
-		rc = nmatch;    /* All captured slots were filled in */
+		rc = NSUBEXP;
 
-	if (rc >= 0)
+	if (rc > 0)
 	{
-		int i;
-		for (i = 0 ; i < rc ; i++)
+		const PCRE2_SIZE *t_offsets;
+		t_offsets = pcre2_get_ovector_pointer(s_match_data);
+		for (int i = 0; i < NSUBEXP; i++)
 		{
-			pmatch[i].rm_so = ovector[i*2];
-			pmatch[i].rm_eo = ovector[i*2+1];
+			if (i < rc && t_offsets[i * 2] != PCRE2_UNSET)
+			{
+				pmatch[i].rm_so = (regoff_t)t_offsets[i * 2];
+				pmatch[i].rm_eo = (regoff_t)t_offsets[i * 2 + 1];
+			}
+			else
+				pmatch[i].rm_so = pmatch[i].rm_eo = -1;
 		}
-		if (ovector != NULL)
-			free(ovector);
-		for (; i < (int)nmatch; i++)
-			pmatch[i].rm_so = pmatch[i].rm_eo = -1;
-		return 0;
 	}
-	else
+
+	if (pcre2_get_match_data_heapframes_size(s_match_data) > kMCRegexMemoryToKeep)
 	{
-		if (ovector != NULL)
-			free(ovector);
-		switch(rc)
-		{
-		case PCRE_ERROR_NOMATCH:
-			return REG_NOMATCH;
-		case PCRE_ERROR_NULL:
-			return REG_INVARG;
-		case PCRE_ERROR_BADOPTION:
-			return REG_INVARG;
-		case PCRE_ERROR_BADMAGIC:
-			return REG_INVARG;
-		case PCRE_ERROR_UNKNOWN_NODE:
-			return REG_ASSERT;
-		case PCRE_ERROR_NOMEMORY:
-			return REG_ESPACE;
-		default:
-			return REG_ASSERT;
-		}
+		pcre2_match_data_free(s_match_data);
+		s_match_data = nil;
+	}
+
+	if (rc > 0)
+		return REG_OKAY;
+
+	switch (rc)
+	{
+	case PCRE2_ERROR_NOMATCH:
+		return REG_NOMATCH;
+	case PCRE2_ERROR_NOMEMORY:
+		return REG_ESPACE;
+	default:
+		return REG_ASSERT;
 	}
 }
 
 static MCStringRef regexperror;
+
+static void regerror(int errcode)
+{
+	const char *t_message;
+	switch (errcode)
+	{
+	case REG_BADPAT:
+		t_message = "pattern error";
+		break;
+	case REG_ESPACE:
+		t_message = "failed to get memory";
+		break;
+	default:
+		t_message = "internal error";
+		break;
+	}
+
+	MCAutoStringRef t_error;
+	if (MCStringCreateWithCString(t_message, &t_error))
+		MCValueAssign(regexperror, *t_error);
+}
 
 void MCR_copyerror(MCStringRef &r_error)
 {
@@ -344,7 +204,7 @@ regexp *MCR_compile(MCStringRef exp, bool casesensitive)
 {
 	Boolean found = False;
 	regex_t *re = nil;
-	int flags = REG_EXTENDED;
+	int flags = 0;
 	if (!casesensitive)
 		flags |= REG_ICASE;
 
@@ -379,7 +239,7 @@ regexp *MCR_compile(MCStringRef exp, bool casesensitive)
 		status = regcomp(re, exp, flags);
 		if (status != REG_OKAY)
 		{
-			regerror(status, nil, regexperror);
+			regerror(status);
 			delete re;
 			return(nil);
 		}
@@ -412,7 +272,6 @@ regexp *MCR_compile(MCStringRef exp, bool casesensitive)
 int MCR_exec(regexp *prog, MCStringRef string, MCRange p_range)
 {
 	int status;
-	int flags = 0;
 	
 	// Make sure we take a copy of the string to ensure it is Unicode.
 	// Otherwise, subsequent uses of 'string' will follow much slower
@@ -420,7 +279,7 @@ int MCR_exec(regexp *prog, MCStringRef string, MCRange p_range)
 	MCAutoStringRef t_uni_string;
 	if (!MCStringUnicodeCopy(string, &t_uni_string))
 	{
-		regerror(REG_ESPACE, NULL, regexperror);
+		regerror(REG_ESPACE);
 		return 0;
 	}
 	
@@ -429,9 +288,7 @@ int MCR_exec(regexp *prog, MCStringRef string, MCRange p_range)
 	status = regexec(prog->rexp,
 					 MCStringGetCharPtr(*t_uni_string) + p_range . offset,
 					 p_range . length,
-					 NSUBEXP,
-					 prog->matchinfo,
-					 flags);
+					 prog->matchinfo);
 
 	if (status != REG_OKAY)
 	{
@@ -439,8 +296,7 @@ int MCR_exec(regexp *prog, MCStringRef string, MCRange p_range)
 		{
 			return (0);
 		}
-		//MCValueRelease(regexperror);
-		regerror(status, NULL, regexperror);
+		regerror(status);
 		return(0);
 	}
 	return (1);
@@ -467,4 +323,10 @@ void MCR_clearcache()
 		// PM-2014-10-02: [[ Bug 11647 ]] Make sure we clear old data to prevent a crash when restarting the app
 		MCregexcache[i] = nil;
 	}
+
+	// OXT-Beyond: and what compiling and matching share
+	pcre2_compile_context_free(s_compile_context);
+	s_compile_context = nil;
+	pcre2_match_data_free(s_match_data);
+	s_match_data = nil;
 }

@@ -16,24 +16,32 @@
 
 # The GTK 3 build of the Linux engine (BUILDING.md, "The GTK 3 build"): made,
 # packaged, and put through the checks that Build (Linux) has for the GTK 2
-# build, which is the one that releases and nightlies carry. Nothing here is
-# published, and no release waits for it.
+# build. A nightly and a release carry the packages of both. The GTK 2 one is
+# the one to take first; the files of this one have "-gtk3" in their names.
 #
-#   - every night, and by hand (Run workflow), on x86_64 and arm64;
+#   - on main when a nightly's cutoff or a release's tag asks for it
+#     (nightly.yml, tag-release.yml), and by hand (Run workflow), on x86_64
+#     and arm64. A push starts none;
+#   - called by release.yml, when main has no build of the tagged commit;
 #   - on a pull request that changes what the two builds do each in their own
 #     way (the paths below), on x86_64.
 #
 # The jobs:
 #
-#   build      the engine and all beside it, in the Ubuntu 20.04 container of
-#              Build (Linux), with GTK 3's headers there and not GTK 2's; then
-#              the checks that Build (Linux) makes of a build's output;
-#   docs, web  what a package takes besides, made as for Build (Linux);
-#   checks     the package, on Ubuntu 24.04, in two parts side by side: system
-#              (the engine, the browsers and the player, the desktop, the
-#              launcher), on a machine without GTK 2, and ide (the IDE's
-#              screenshots, the everyday tasks, and the drawing beside the
-#              release's), which has it.
+#   build          the engine and all beside it, in the Ubuntu 20.04 container
+#                  of Build (Linux), with GTK 3's headers there and not GTK
+#                  2's; then the checks that Build (Linux) makes of a build's
+#                  output;
+#   docs, web      what a package takes besides, made as for Build (Linux);
+#   make-package   the files of a release: the program folder, whole and as a
+#                  Core, the AppImage, the binaries and the debug symbols;
+#   package        the checks of them, on Ubuntu 24.04, in two parts side by
+#                  side: system (the engine, the browsers and the player, the
+#                  desktop, the launcher), on a machine without GTK 2, and ide
+#                  (the IDE's screenshots, the everyday tasks, and the drawing
+#                  beside the release's), which has it;
+#   package-done   once every part passed, the artifact that a nightly and a
+#                  release take: OXT-Beyond-linux-<arch>-gtk3.
 #
 # A step that has the name of one of Build (Linux)'s runs the same commands
 # as that one, on this build's files. tools/ci/tests/test_linux_gtk3_workflow.py
@@ -42,16 +50,43 @@
 # on what each check looks for are in build-linux.yml, and are not said again.
 #
 # The artifacts have "gtk3" in their names, because other workflows look for
-# Build (Linux)'s by name in main's runs. OXT-Beyond-linux-<arch>-gtk3 is the
-# package, to try: the program folder without the runtimes for standalones of
-# other platforms.
+# Build (Linux)'s by name in main's runs, and because a release that builds
+# both has them in one run.
 
 name: GTK 3 build (Linux)
 
 on:
-  schedule:
-    - cron: '17 5 * * *'
   workflow_dispatch:
+    inputs:
+      no_external_assets:
+        description: >-
+          Package without the external assets of tools/oxt/external-assets.json
+          (no runtimes for other platforms), for testing while an asset is not
+          published yet
+        type: boolean
+        default: false
+      no_xtalk_extensions:
+        description: >-
+          Package without the xTalk Suite extensions of
+          tools/oxt/xtalk-extensions.json
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      build-number:
+        description: >-
+          OXT_BUILD_NUMBER for every job of the run (digits; release.yml
+          gives every platform the same); empty for the time of the commit
+        type: string
+        required: false
+        default: ''
+      release:
+        description: >-
+          Build as for a release: never leave out the external assets or the
+          xTalk Suite extensions
+        type: boolean
+        required: false
+        default: false
   pull_request:
     branches: [ main ]
     types: [opened, synchronize, reopened, ready_for_review]
@@ -73,8 +108,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: linux-gtk3-${{ github.ref }}
-  cancel-in-progress: true
+  # (as Build (Linux): a release's build has a group of its own, and one on
+  # main runs to its end)
+  group: linux-gtk3-${{ inputs.release && format('release-{0}', github.run_id) || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
 
 defaults:
   run:
@@ -143,6 +180,9 @@ jobs:
     container:
       image: mirror.gcr.io/library/ubuntu:20.04
     timeout-minutes: 240
+    outputs:
+      built-x86_64: ${{ steps.built.outputs.built-x86_64 }}
+      built-arm64: ${{ steps.built.outputs.built-arm64 }}
     env:
       DEBIAN_FRONTEND: noninteractive
       ARCH: ${{ matrix.arch }}
@@ -233,12 +273,43 @@ jobs:
       - name: Mark the workspace safe for git
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      # The time of the commit, as Build (Linux) numbers a build that is not a
-      # release's
-      - name: Number the build
+      - name: Read the product version
+        id: product
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          BUILD_NUMBER_INPUT: ${{ inputs.build-number }}
         run: |
-          ct=$(git log -1 --format=%ct HEAD)
-          echo "OXT_BUILD_NUMBER=$(date -u -d "@$ct" +%Y%m%d%H%M)" >> "$GITHUB_ENV"
+          version=$(tr -d '\r' < ide/.version)
+          # Trim white space at both ends, like the Trim() of the Windows step
+          version="${version#"${version%%[![:space:]]*}"}"
+          version="${version%"${version##*[![:space:]]}"}"
+          re='^[0-9]+(\.[0-9]+){1,3}(-[0-9A-Za-z][0-9A-Za-z.-]*)?$'
+          if ! [[ $version =~ $re ]]; then
+            echo "::error::ide/.version contains '$version'; expected a version such as 0.0.1 or 0.1.0-beta.1"
+            exit 1
+          fi
+          # [vV]: the Windows step's -like 'v*' ignores case
+          if [ "$REF_TYPE" = tag ] && [[ $REF_NAME == [vV]* ]] && [ "$REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $REF_NAME does not match ide/.version ($version); the tag for this version is v$version"
+            exit 1
+          fi
+          if [ -n "$BUILD_NUMBER_INPUT" ]; then
+            # Digits only, as tools/oxt/package.py requires
+            digits='^[0-9]{1,20}$'
+            if ! [[ $BUILD_NUMBER_INPUT =~ $digits ]]; then
+              echo "::error::The input build-number is '$BUILD_NUMBER_INPUT'; expected digits, such as 202610011200"
+              exit 1
+            fi
+            build_number=$BUILD_NUMBER_INPUT
+          else
+            ct=$(git log -1 --format=%ct HEAD)
+            build_number=$(date -u -d "@$ct" +%Y%m%d%H%M)
+          fi
+          echo "OXT-Beyond $version, build number $build_number"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build-number=$build_number" >> "$GITHUB_OUTPUT"
+          echo "OXT_BUILD_NUMBER=$build_number" >> "$GITHUB_ENV"
 
       # The libraries the engine links are the GTK 2 build's, from the cache that
       # Build (Linux) writes. Without it they are built here, and not saved: only
@@ -373,28 +444,46 @@ jobs:
               tools/ci/tests/test_server_shell_exit.py \
               tools/ci/tests/test_libraries_unload.py
 
-      # For the job checks: without the debug symbols and the tools the build
-      # makes to build itself, as Build (Linux) packs its own
-      - name: Package the bin folder
+      - name: Package the bin folder and the debug symbols
         env:
-          XZ_OPT: -T0 -1
+          XZ_OPT: -T0
         run: |
           B="linux-$ARCH-gtk3-bin"
           python3 tools/ci/list_build_tools.py "$B" > "$RUNNER_TEMP/build-tools.list"
           echo "Left out (the build's own tools): $(tr '\n' ' ' < "$RUNNER_TEMP/build-tools.list")"
+          # (grep -v exits 1 when it selects nothing; the check below reports that)
+          find "$B" -type f -name '*.dbg' | sort | grep -vxF -f "$RUNNER_TEMP/build-tools.list" \
+            > "$RUNNER_TEMP/dbg.list" || true
+          if [ ! -s "$RUNNER_TEMP/dbg.list" ]; then
+            echo "::error::no .dbg files in $B; the build's debug-symbols target makes them"; exit 1
+          fi
+          echo "$(wc -l < "$RUNNER_TEMP/dbg.list") debug symbol files"
           # (--exclude and -X before the folder: GNU tar applies them to the names after it)
           tar -cJf "OXT-Beyond-linux-$ARCH-gtk3-bin.tar.xz" --exclude='*.dbg' -X "$RUNNER_TEMP/build-tools.list" "$B"
-          ls -l "OXT-Beyond-linux-$ARCH-gtk3-bin.tar.xz"
-          tar -tJf "OXT-Beyond-linux-$ARCH-gtk3-bin.tar.xz" > "$RUNNER_TEMP/members.txt"
-          if grep -E '(^|/)(gentle|reflex)-' "$RUNNER_TEMP/members.txt"; then
-            echo "::error::the tarball holds the GENTLE files above, which may not be redistributed"; exit 1
-          fi
+          tar -cJf "OXT-Beyond-linux-$ARCH-gtk3-symbols.tar.xz" -T "$RUNNER_TEMP/dbg.list"
+          ls -l OXT-Beyond-linux-"$ARCH"-gtk3-*.tar.xz
+          for t in OXT-Beyond-linux-"$ARCH"-gtk3-bin.tar.xz OXT-Beyond-linux-"$ARCH"-gtk3-symbols.tar.xz; do
+            tar -tJf "$t" > "$RUNNER_TEMP/members.txt"
+            if grep -E '(^|/)(gentle|reflex)-' "$RUNNER_TEMP/members.txt"; then
+              echo "::error::$t holds the GENTLE files above, which may not be redistributed"; exit 1
+            fi
+          done
 
       - name: Upload the bin folder
         uses: actions/upload-artifact@v7
         with:
           name: OXT-Beyond-linux-${{ matrix.arch }}-gtk3-bin
           path: OXT-Beyond-linux-${{ matrix.arch }}-gtk3-bin.tar.xz
+          if-no-files-found: error
+          retention-days: 3
+          # The tarball is compressed already
+          compression-level: 0
+
+      - name: Upload the debug symbols
+        uses: actions/upload-artifact@v7
+        with:
+          name: OXT-Beyond-linux-${{ matrix.arch }}-gtk3-symbols
+          path: OXT-Beyond-linux-${{ matrix.arch }}-gtk3-symbols.tar.xz
           if-no-files-found: error
           retention-days: 3
           # The tarball is compressed already
@@ -425,7 +514,6 @@ jobs:
           --baseline tools/ci/exec-tests-baseline.txt --log exec-tests.log
 
       - name: The newest release
-        if: matrix.arch == 'x86_64'
         timeout-minutes: 10
         env:
           GH_TOKEN: ${{ github.token }}
@@ -434,7 +522,7 @@ jobs:
         # is found and fetched with Python's standard library)
         run: |
           found=$(python3 tools/ci/fetch_newest_release.py --repo "$REPO" \
-            --suffix=-linux-x86_64-binaries.tar.xz --dir "$RUNNER_TEMP/compat-release")
+            --suffix="-linux-$ARCH-binaries.tar.xz" --dir "$RUNNER_TEMP/compat-release")
           if [ -z "$found" ]; then
             echo "::warning::No release with Linux binaries was found: nothing was compared with a release"
             exit 0
@@ -443,6 +531,13 @@ jobs:
           tar -xJf "${found#* }" -C "$RUNNER_TEMP/compat-release"
           bin=$(dirname "$(find "$RUNNER_TEMP/compat-release" -type f -name LiveCode-Community | head -n 1)")
           echo "RELEASE_BIN=$bin" >> "$GITHUB_ENV"
+
+      - name: Exported names, the newest release and this build
+        if: env.RELEASE_BIN != ''
+        timeout-minutes: 5
+        run: python3 tools/ci/binary_compare.py --before "$RELEASE_BIN" --after "linux-$ARCH-gtk3-bin"
+          --title "Exported names, the newest release and this build"
+          --removed tools/ci/removed-exports.txt --fail-on-missing
 
       - name: Old stacks, the newest release and this build
         if: matrix.arch == 'x86_64' && env.RELEASE_BIN != ''
@@ -455,6 +550,10 @@ jobs:
         run: |
           git submodule update --init libcpptest/googletest
           make -C build-linux-"$ARCH"-gtk3/livecode check BUILDTYPE=Release -j"$(nproc)"
+
+      - name: Record the finished build
+        id: built
+        run: echo "built-$ARCH=true" >> "$GITHUB_OUTPUT"
 
       # Paths in the workspace: in a container job runner.temp names the
       # host's folder, which the upload action does not see
@@ -491,12 +590,194 @@ jobs:
     with:
       artifact: OXT-Beyond-web-linux-gtk3
 
-  # When one architecture's build failed the other's checks still run; the
-  # failed one's end at the download
-  checks:
-    name: Package checks linux-${{ matrix.arch }}-gtk3 (${{ matrix.part }})
+  # The package, as Build (Linux) makes its own: package.py stages the program
+  # folder (it sees which GTK the engine loads, and lists that one's libraries
+  # in linux/libraries.txt), and package_dist.py packs it. When one
+  # architecture's build failed the other's package is still made and checked;
+  # the failed one's ends at the download
+  make-package:
+    name: Make package linux-${{ matrix.arch }}-gtk3
     needs: [gate, build, docs, web]
-    if: ${{ (!cancelled() && needs.build.result != 'skipped') && needs.gate.outputs.build != 'false' }}
+    if: ${{ (!cancelled() && (needs.build.result == 'success' || needs.build.outputs.built-x86_64 == 'true' || needs.build.outputs.built-arm64 == 'true')) && needs.gate.outputs.build != 'false' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(github.event_name == 'pull_request' && '["x86_64"]' || '["x86_64", "arm64"]') }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 90
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - name: Check the documentation job
+        if: ${{ needs.docs.result != 'success' }}
+        env:
+          DOCS_RESULT: ${{ needs.docs.result }}
+        run: |
+          echo "::error::The job Docs did not succeed ($DOCS_RESULT): there is no documentation to package"
+          exit 1
+
+      - name: Check the web runtime job
+        if: ${{ needs.web.result != 'success' }}
+        env:
+          WEB_RESULT: ${{ needs.web.result }}
+        run: |
+          echo "::error::The job Web did not succeed ($WEB_RESULT): there is no web runtime to package"
+          exit 1
+
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download the build
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-linux-${{ matrix.arch }}-gtk3-bin
+          path: ${{ runner.temp }}/ci-build
+
+      - name: Download the debug symbols
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-linux-${{ matrix.arch }}-gtk3-symbols
+          path: ${{ runner.temp }}/ci-symbols
+
+      - name: Download the documentation
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-docs-linux-gtk3
+          path: ide/Documentation/html_viewer/resources/data
+
+      - name: Download the web runtime
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-web-linux-gtk3
+          path: ${{ runner.temp }}/web-runtime
+
+      - name: Install what the AppImage is made with
+        timeout-minutes: 10
+        run: bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" squashfs-tools gpgv xz-utils
+
+      - name: Restore cached external assets
+        id: assets-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: prebuilt/fetched-assets/*.zip
+          key: oxt-external-assets-${{ hashFiles('tools/oxt/external-assets.json') }}
+
+      - name: Restore cached xTalk extension files
+        id: xtalk-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: prebuilt/fetched-assets/xtalk
+          key: oxt-xtalk-extensions-all-${{ hashFiles('tools/oxt/xtalk-extensions.json') }}
+
+      - name: Package
+        id: package
+        timeout-minutes: 45
+        env:
+          OXT_ASSETS_CACHE: ${{ github.workspace }}/prebuilt/fetched-assets
+          OXT_WEB_RUNTIME: ${{ runner.temp }}/web-runtime
+          NO_EXTERNAL_ASSETS: ${{ github.ref_type != 'tag' && !inputs.release && (inputs.no_external_assets == true || vars.OXT_NO_EXTERNAL_ASSETS == '1') }}
+          NO_XTALK_EXTENSIONS: ${{ github.ref_type != 'tag' && !inputs.release && (inputs.no_xtalk_extensions == true || vars.OXT_NO_XTALK_EXTENSIONS == '1') }}
+          BUILD_NUMBER_INPUT: ${{ inputs.build-number }}
+          BIN_TAR: ${{ runner.temp }}/ci-build/OXT-Beyond-linux-${{ matrix.arch }}-gtk3-bin.tar.xz
+          SYMBOLS_TAR: ${{ runner.temp }}/ci-symbols/OXT-Beyond-linux-${{ matrix.arch }}-gtk3-symbols.tar.xz
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          for f in "$BIN_TAR" "$SYMBOLS_TAR"; do
+            if [ ! -f "$f" ]; then echo "::error::$f is not in the downloaded artifact"; ls -laR "$RUNNER_TEMP"/ci-*; exit 1; fi
+          done
+          # release.yml's build number, else the commit's time (see the
+          # version step of the build job)
+          if [ -n "$BUILD_NUMBER_INPUT" ]; then
+            OXT_BUILD_NUMBER=$BUILD_NUMBER_INPUT
+          else
+            ct=$(git log -1 --format=%ct HEAD)
+            OXT_BUILD_NUMBER=$(date -u -d "@$ct" +%Y%m%d%H%M)
+          fi
+          export OXT_BUILD_NUMBER
+          args=()
+          if [ "$NO_EXTERNAL_ASSETS" = true ]; then
+            echo "::warning title=Package::External assets left out (no_external_assets input or OXT_NO_EXTERNAL_ASSETS variable): the package has no standalone runtimes for other platforms."
+            args+=(--no-external-assets)
+          fi
+          if [ "$NO_XTALK_EXTENSIONS" = true ]; then
+            echo "::warning title=Package::xTalk Suite extensions left out (no_xtalk_extensions input or OXT_NO_XTALK_EXTENSIONS variable)."
+            args+=(--no-xtalk-extensions)
+          fi
+          python3 tools/oxt/package.py --platform "linux-$ARCH" --bin-tar "$BIN_TAR" \
+            --out "$RUNNER_TEMP/stage" --summary-json "$RUNNER_TEMP/stage-summary.json" "${args[@]}" \
+            2>&1 | tee "$RUNNER_TEMP/logs/package.log"
+          python3 tools/oxt/package_dist.py --summary "$RUNNER_TEMP/stage-summary.json" \
+            --bin-tar "$BIN_TAR" --symbols-tar "$SYMBOLS_TAR" --out dist \
+            2>&1 | tee -a "$RUNNER_TEMP/logs/package.log"
+
+      - name: Core package
+        id: core
+        timeout-minutes: 20
+        env:
+          NO_EXTERNAL_ASSETS: ${{ github.ref_type != 'tag' && !inputs.release && (inputs.no_external_assets == true || vars.OXT_NO_EXTERNAL_ASSETS == '1') }}
+          NO_XTALK_EXTENSIONS: ${{ github.ref_type != 'tag' && !inputs.release && (inputs.no_xtalk_extensions == true || vars.OXT_NO_XTALK_EXTENSIONS == '1') }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          if [ "$NO_EXTERNAL_ASSETS" = true ] || [ "$NO_XTALK_EXTENSIONS" = true ]; then
+            echo "The full package leaves components out already; no Core package."
+            echo "made=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          stage=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["stage_dir"])' "$RUNNER_TEMP/stage-summary.json")
+          rm -rf "$RUNNER_TEMP/core-stage"
+          python3 tools/oxt/components.py core --platform "linux-$ARCH" --stage "$stage" \
+            --out "$RUNNER_TEMP/core-stage" --github-output 2>&1 | tee "$RUNNER_TEMP/logs/core-package.log"
+          core_stage="$RUNNER_TEMP/core-stage/$(basename "$stage")"
+          python3 tools/oxt/package_dist.py --platform "linux-$ARCH" --stage "$core_stage" --no-binaries \
+            --flavor core --out dist 2>&1 | tee -a "$RUNNER_TEMP/logs/core-package.log"
+          echo "made=true" >> "$GITHUB_OUTPUT"
+
+      - name: AppImage
+        id: appimage
+        timeout-minutes: 30
+        env:
+          PACKAGE: ${{ steps.package.outputs.package }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          # The pinned runtime and its signature, through GitHub's API with
+          # gh first (the releases' web address answered 504 to the runners
+          # for an hour on 9 November 2026: ci-checks.yml); the script
+          # downloads what is not there yet, and checks both either way
+          tag=$(python3 -c 'import json; print(json.load(open("tools/oxt/appimage/type2-runtime.json"))["tag"])')
+          case $ARCH in x86_64) rt=x86_64 ;; arm64) rt=aarch64 ;; esac
+          mkdir -p "$RUNNER_TEMP/appimage-runtime/$tag"
+          gh release download "$tag" --repo AppImage/type2-runtime --pattern "runtime-$rt" --pattern "runtime-$rt.sig" \
+            --dir "$RUNNER_TEMP/appimage-runtime/$tag" --clobber ||
+            echo "gh could not download the runtime; the script tries the web address"
+          python3 tools/oxt/package_appimage.py --platform "linux-$ARCH" --package "$PACKAGE" --out dist --sums \
+            --cache "$RUNNER_TEMP/appimage-runtime" 2>&1 | tee "$RUNNER_TEMP/logs/appimage.log"
+
+      - name: Upload the package for its checks
+        uses: actions/upload-artifact@v7
+        with:
+          name: OXT-Beyond-linux-${{ matrix.arch }}-gtk3-unchecked
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: package-logs-linux-${{ matrix.arch }}-gtk3-make
+          path: ${{ runner.temp }}/logs
+          if-no-files-found: ignore
+          retention-days: 14
+
+  package:
+    name: Package checks linux-${{ matrix.arch }}-gtk3 (${{ matrix.part }})
+    needs: [gate, make-package]
+    if: ${{ !cancelled() && needs.make-package.result == 'success' && needs.gate.outputs.build != 'false' }}
     strategy:
       fail-fast: false
       matrix:
@@ -513,69 +794,79 @@ jobs:
         with:
           persist-credentials: false
 
-      # Not in a folder named *-bin or _build: nothing here should look
-      # like a build output folder (see "Package" below)
-      - name: Download the build
+      - name: Download the package
         uses: actions/download-artifact@v8
         with:
-          name: OXT-Beyond-linux-${{ matrix.arch }}-gtk3-bin
-          path: ${{ runner.temp }}/ci-build
+          name: OXT-Beyond-linux-${{ matrix.arch }}-gtk3-unchecked
+          path: dist
 
-      # Into the checkout, where package.py takes the IDE from
-      - name: Download the documentation
-        uses: actions/download-artifact@v8
-        with:
-          name: OXT-Beyond-docs-linux-gtk3
-          path: ide/Documentation/html_viewer/resources/data
-
-      - name: Download the web runtime
-        uses: actions/download-artifact@v8
-        with:
-          name: OXT-Beyond-web-linux-gtk3
-          path: ${{ runner.temp }}/web-runtime
-
-      - name: Restore cached xTalk extension files
-        id: xtalk-cache
-        uses: actions/cache/restore@v6
-        with:
-          path: prebuilt/fetched-assets/xtalk
-          key: oxt-xtalk-extensions-all-${{ hashFiles('tools/oxt/xtalk-extensions.json') }}
-
-      # The package, made as Build (Linux) makes it: package.py stages the
-      # program folder (it sees which GTK the engine loads, and lists that
-      # one's libraries in linux/libraries.txt), here without the runtimes
-      # for other platforms, and package_dist.py packs it (hard links, and
-      # linux/hard-links.txt, for the files that are in it twice), here with
-      # less effort. It is unpacked again, as a user does, into an ordinary
-      # folder: a folder named _build or *-bin on the way would make the
-      # engine run the IDE of a source checkout
-      - name: Package
+      - name: The package's archives
         id: archives
-        timeout-minutes: 45
-        env:
-          OXT_ASSETS_CACHE: ${{ github.workspace }}/prebuilt/fetched-assets
-          OXT_WEB_RUNTIME: ${{ runner.temp }}/web-runtime
-          BIN_TAR: ${{ runner.temp }}/ci-build/OXT-Beyond-linux-${{ matrix.arch }}-gtk3-bin.tar.xz
         run: |
-          mkdir -p "$RUNNER_TEMP/logs" "$RUNNER_TEMP/oxt-test" dist
-          ct=$(git log -1 --format=%ct HEAD)
-          OXT_BUILD_NUMBER=$(date -u -d "@$ct" +%Y%m%d%H%M)
-          export OXT_BUILD_NUMBER
-          python3 tools/oxt/package.py --platform "linux-$ARCH" --bin-tar "$BIN_TAR" --out "$RUNNER_TEMP/stage" \
-            --no-external-assets 2>&1 | tee "$RUNNER_TEMP/logs/package.log"
-          root=$(ls "$RUNNER_TEMP/stage")
-          # (its outputs and its table would name the package as the GTK 2
-          # build's is named)
-          GITHUB_OUTPUT='' GITHUB_STEP_SUMMARY='' python3 tools/oxt/package_dist.py --platform "linux-$ARCH" \
-            --stage "$RUNNER_TEMP/stage/$root" --no-binaries --xz-preset 1 --out "$RUNNER_TEMP/dist" \
-            2>&1 | tee -a "$RUNNER_TEMP/logs/package.log"
-          package="dist/$root-linux-$ARCH-gtk3.tar.xz"
-          mv "$RUNNER_TEMP/dist/$root-linux-$ARCH.tar.xz" "$package"
-          rm -rf "$RUNNER_TEMP/stage" "$RUNNER_TEMP/dist"
-          tar -xJf "$package" -C "$RUNNER_TEMP/oxt-test"
-          ls -la dist "$RUNNER_TEMP/oxt-test/$root"
-          echo "package=$package" >> "$GITHUB_OUTPUT"
-          echo "OXT_ROOT=$RUNNER_TEMP/oxt-test/$root" >> "$GITHUB_ENV"
+          # (the checks write their logs here; make-package's Package step
+          # made it there)
+          mkdir -p "$RUNNER_TEMP/logs"
+          ls -la dist
+          pkg=$(ls dist/*-linux-"$ARCH"-gtk3.tar.xz)
+          # (sed reads the whole listing: head would close the pipe early,
+          # and pipefail would fail the step on tar's SIGPIPE)
+          root=$(tar -tJf "$pkg" | sed -n 1p | cut -d/ -f1)
+          [ -n "$root" ] || { echo "::error::$pkg holds no folder"; exit 1; }
+          {
+            echo "package=$pkg"
+            echo "package-root=$root"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: The AppImage
+        id: appimage
+        run: |
+          appimage=$(ls dist/*-linux-"$ARCH"-gtk3.AppImage)
+          chmod 0755 "$appimage"
+          echo "appimage=$appimage" >> "$GITHUB_OUTPUT"
+
+      - name: The Core package
+        id: core
+        run: |
+          shopt -s nullglob
+          cores=(dist/*-linux-"$ARCH"-gtk3-core.tar.xz)
+          if [ ${#cores[@]} -eq 0 ]; then
+            echo "made=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          {
+            echo "package=${cores[0]}"
+            echo "made=true"
+          } >> "$GITHUB_OUTPUT"
+
+      # An ordinary folder, as a user's: a folder named _build or *-bin on the
+      # way would make the engine run the IDE of a source checkout
+      - name: Extract the package to a neutral folder
+        env:
+          PACKAGE: ${{ steps.archives.outputs.package }}
+          PACKAGE_ROOT: ${{ steps.archives.outputs.package-root }}
+        run: |
+          (cd dist && sha256sum -c SHA256SUMS)
+          tar -tJf "$PACKAGE" > "$RUNNER_TEMP/package-files.txt"
+          tops=$(cut -d/ -f1 "$RUNNER_TEMP/package-files.txt" | sort -u)
+          if [ "$tops" != "$PACKAGE_ROOT" ]; then
+            echo "::error::$PACKAGE must hold the one folder $PACKAGE_ROOT, not: $tops"; exit 1
+          fi
+          # No folder or file named _build or *-bin anywhere in it
+          # (package_dist.py refuses the exact repository-mode names; this
+          # is the wider rule)
+          if grep -E '(^|/)(_build|[^/]*-bin)(/|$)' "$RUNNER_TEMP/package-files.txt"; then
+            echo "::error::$PACKAGE has the paths above, named _build or *-bin"; exit 1
+          fi
+          test_dir="$RUNNER_TEMP/oxt-test"
+          rm -rf "$test_dir"
+          mkdir -p "$test_dir"
+          tar -xJf "$PACKAGE" -C "$test_dir"
+          root="$test_dir/$PACKAGE_ROOT"
+          for f in OXT-Beyond oxt-beyond install.sh uninstall.sh; do
+            if [ ! -x "$root/$f" ]; then echo "::error::$PACKAGE: $f is missing or not executable"; exit 1; fi
+          done
+          ls -la "$root"
+          echo "OXT_ROOT=$root" >> "$GITHUB_ENV"
 
       # The libraries that the package's own list names (what its launcher
       # looks for and tells a user to install), and the checks' tools: those of
@@ -589,7 +880,7 @@ jobs:
         run: |
           bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" --update
           pkgs=(desktop-file-utils shared-mime-info xz-utils mplayer xvfb xauth
-                weston xwayland libwebkit2gtk-4.1-0 libx11-dev
+                weston xwayland fuse3 libwebkit2gtk-4.1-0 libx11-dev
                 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav gstreamer1.0-x
                 xfwm4 openbox mutter xdotool x11-utils imagemagick python3-xlib
                 xsettingsd fonts-dejavu-core gsettings-desktop-schemas gdb)
@@ -616,6 +907,25 @@ jobs:
         run: |
           python3 tools/ci/run_livecode_check.py smoke --package "$PACKAGE" --platform "linux-$ARCH" \
             --log "$RUNNER_TEMP/logs/smoke-test.log"
+
+      - name: Smoke test (Core package, headless)
+        if: ${{ !cancelled() && steps.core.outputs.made == 'true' && matrix.part == 'system' }}
+        timeout-minutes: 15
+        env:
+          PACKAGE: ${{ steps.core.outputs.package }}
+        run: |
+          (cd dist && sha256sum -c SHA256SUMS)
+          python3 tools/ci/run_livecode_check.py smoke --package "$PACKAGE" --platform "linux-$ARCH" \
+            --log "$RUNNER_TEMP/logs/smoke-test-core.log"
+
+      - name: AppImage check (headless)
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && steps.appimage.outcome == 'success' && matrix.part == 'system' }}
+        timeout-minutes: 20
+        env:
+          APPIMAGE: ${{ steps.appimage.outputs.appimage }}
+        run: |
+          python3 tools/ci/appimage_check.py --appimage "$APPIMAGE" --install "$OXT_ROOT" --platform "linux-$ARCH" \
+            --fuse required --smoke --require-desktop-tools --log "$RUNNER_TEMP/logs/appimage-check.log"
 
       - name: IDE compile check (package, through the launcher)
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
@@ -934,10 +1244,35 @@ jobs:
         timeout-minutes: 10
         run: tools/ci/linux_ide_start.sh "$OXT_ROOT" "$RUNNER_TEMP/logs/ide-start" 90
 
+      - name: IDE start check (AppImage)
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && steps.appimage.outcome == 'success' && matrix.part == 'system' }}
+        timeout-minutes: 10
+        env:
+          OXT_IDE_START_COMMAND: ${{ steps.appimage.outputs.appimage }}
+        run: tools/ci/linux_ide_start.sh "$OXT_ROOT" "$RUNNER_TEMP/logs/ide-start-appimage" 90
+
       - name: Check the package against the platform matrix
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
         run: |
           python3 tools/ci/check_elf_floor.py "$OXT_ROOT" --matrix "linux-$ARCH" --exclude '*.dbg'
+
+      - name: Release inventory
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        env:
+          COMMIT: ${{ github.sha }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/inventory"
+          python3 tools/ci/release_inventory.py "$OXT_ROOT" --platform "linux-$ARCH" --commit "$COMMIT" \
+            --out "$RUNNER_TEMP/inventory/release-inventory-linux-$ARCH.json"
+
+      - name: Upload the release inventory
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-inventory-linux-${{ matrix.arch }}-gtk3
+          path: ${{ runner.temp }}/inventory
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Check the system libraries (ldd and the launcher's list)
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
@@ -1056,6 +1391,29 @@ jobs:
           URL: ${{ steps.ui_tour_upload.outputs.artifact-url }}
         run: python3 tools/ci/ui_tour_page.py "$RUNNER_TEMP/logs/ui-tour" --title "Linux $ARCH, GTK 3" --summary --url="$URL"
 
+      - name: Record that this part passed
+        if: success()
+        env:
+          PACKAGE_ROOT: ${{ steps.archives.outputs.package-root }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/passed"
+          echo "linux-$ARCH-gtk3 ${{ matrix.part }} $GITHUB_SHA" > "$RUNNER_TEMP/passed/passed-${{ matrix.part }}.txt"
+          zip="dist/$PACKAGE_ROOT-web-player.zip"
+          if [ -f "$zip" ]; then cp "$zip" "$RUNNER_TEMP/passed/"; fi
+          ls -la "$RUNNER_TEMP/passed"
+
+      # (not package-passed-linux-...: in a release both Linux builds are in one
+      # run, and Build (Linux) takes all that begins with that)
+      - name: Upload that this part passed
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: package-passed-gtk3-linux-${{ matrix.arch }}-${{ matrix.part }}
+          path: ${{ runner.temp }}/passed
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
       - name: Repeat the browser checks' output
         if: ${{ failure() && matrix.arch == 'x86_64' }}
         run: |
@@ -1076,16 +1434,6 @@ jobs:
           [ -f "$out" ] || exit 0
           cut -c1-1500 "$out"
 
-      - name: Upload the package
-        if: ${{ success() && matrix.part == 'system' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: OXT-Beyond-linux-${{ matrix.arch }}-gtk3
-          path: ${{ steps.archives.outputs.package }}
-          if-no-files-found: error
-          retention-days: 7
-          compression-level: 0
-
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v7
@@ -1094,3 +1442,68 @@ jobs:
           path: ${{ runner.temp }}/logs
           if-no-files-found: ignore
           retention-days: 14
+  package-done:
+    name: Package linux-${{ matrix.arch }}-gtk3
+    needs: [gate, build, make-package, package]
+    if: ${{ (!cancelled() && (needs.build.result == 'success' || needs.build.outputs.built-x86_64 == 'true' || needs.build.outputs.built-arm64 == 'true')) && needs.gate.outputs.build != 'false' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(github.event_name == 'pull_request' && '["x86_64"]' || '["x86_64", "arm64"]') }}
+        parts: [ system ide ]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check that the package was made
+        if: ${{ needs.make-package.result != 'success' }}
+        env:
+          RESULT: ${{ needs.make-package.result }}
+        run: |
+          echo "::error::Make package linux-${{ matrix.arch }}-gtk3 did not succeed ($RESULT)"
+          exit 1
+
+      - name: Download what the checks' parts passed
+        uses: actions/download-artifact@v8
+        with:
+          pattern: package-passed-gtk3-linux-${{ matrix.arch }}-*
+          path: ${{ runner.temp }}/passed
+          merge-multiple: true
+
+      - name: Check that every part of the checks passed
+        env:
+          ARCH: ${{ matrix.arch }}
+          PARTS: ${{ matrix.parts }}
+        run: |
+          failed=()
+          for part in $PARTS; do
+            f="$RUNNER_TEMP/passed/passed-$part.txt"
+            if [ -f "$f" ] && grep -qx "linux-$ARCH-gtk3 $part $GITHUB_SHA" "$f"; then
+              echo "passed: Package checks linux-$ARCH-gtk3 ($part)"
+            else
+              failed+=("$part")
+            fi
+          done
+          if [ ${#failed[@]} -gt 0 ]; then
+            echo "::error::Package checks linux-$ARCH-gtk3 did not pass: ${failed[*]} (see those jobs)"
+            exit 1
+          fi
+
+      - name: Download the package
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-linux-${{ matrix.arch }}-gtk3-unchecked
+          path: dist
+
+      - name: Check the archives
+        run: |
+          (cd dist && sha256sum -c SHA256SUMS)
+          ls -la dist
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: OXT-Beyond-linux-${{ matrix.arch }}-gtk3
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0

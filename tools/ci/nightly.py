@@ -29,19 +29,19 @@ replaces the one before.
 
 .github/workflows/nightly.yml runs these. Nothing here builds anything:
 the nightly is made of the packages that main's own builds made and
-tested (build-windows.yml, build-linux.yml, build-macos.yml), the same
-packages a release takes (release.yml, "Builds of main").
+tested (build-windows.yml, build-linux.yml, linux-gtk3.yml, build-macos.yml),
+the same packages a release takes (release.yml, "Builds of main").
 
 cutoff (every night at the cutoff time, or the first run after it, see due) takes
 the commit main points at as the night's commit, and
 
   - does nothing when the published nightly is of that commit already, or
-    when every file that changed since it is one that all three builds
+    when every file that changed since it is one that all the builds
     leave out (their paths-ignore lists: the documentation, the changelog
     and so on), so that the same packages are not published again;
   - otherwise starts each platform's build of main that it has none of
-    yet, as mac_nightly.py decides (in practice the macOS build: a push to
-    main starts no macOS build since December 2026, while it does start
+    yet, as mac_nightly.py decides (in practice the macOS build and the
+    GTK 3 one of Linux: a push to main starts neither, while it does start
     the other two), makes the tag "nightly-<date>-<time>" at the night's
     commit and records the commit in a draft release under that tag, which
     only the maintainers see. That draft is the nightly's whole state: it
@@ -76,7 +76,7 @@ main of the night's commit, or of an earlier commit from which only files
 that build leaves out changed (its packages are then the same as the
 night's commit's would be), that still has its packages and left nothing
 out of them (no "left out" warning, as release.yml checks). It writes
-ready=true and those runs when all three have one; otherwise it says what
+ready=true and those runs when every one has one; otherwise it says what
 each is waiting for. With --retry (every run on main, never a pull
 request's), a build of the night's commit that failed or was cancelled on
 its first attempt has its failed jobs run again once (RETRIES), and the
@@ -88,7 +88,7 @@ the next cutoff, so that no nightly came for two days. A build that fails
 again is given up as before: the next night's cutoff starts a new one when
 main changes.
 
-assemble checks the four packages' artifacts' files against their own
+assemble checks the packages' artifacts' files against their own
 SHA256SUMS and against what a release holds of them
 (release_assets.ASSETS), and Beyond Remote's kit, which a nightly carries
 and a release does not (NIGHTLY_ONLY), and puts them in one folder with
@@ -171,14 +171,22 @@ NIGHTLY_ONLY = (
 # oxtcomponents.livecodescript). Without them a Core nightly could add
 # nothing (bwmilby, openxtalk.org t=2420; seth's choice, 2026-12-24).
 BUILT_HERE = ('OXT-Beyond-components',)
-# (platform, its build workflow, the artifacts of its packages)
+# (platform, its build workflow, the artifacts of its packages). Linux is
+# there twice: the build with GTK 2, which is the one to take first, and the
+# one with GTK 3, a second download
 PLATFORMS = (
     ('windows', 'build-windows.yml', ('OXT-Beyond-win-x86_64',)),
     ('macos', 'build-macos.yml', ('OXT-Beyond-mac-universal',)),
     ('linux', 'build-linux.yml', ('OXT-Beyond-linux-x86_64', 'OXT-Beyond-linux-arm64', 'OXT-Beyond-Remote-Kit')),
+    ('linux-gtk3', 'linux-gtk3.yml', ('OXT-Beyond-linux-x86_64-gtk3', 'OXT-Beyond-linux-arm64-gtk3')),
 )
 ARTIFACTS = tuple(a for _, _, names in PLATFORMS for a in names)
-TITLES = {'windows': 'Windows', 'macos': 'macOS', 'linux': 'Linux'}
+TITLES = {'windows': 'Windows', 'macos': 'macOS', 'linux': 'Linux', 'linux-gtk3': 'Linux with GTK 3'}
+# A build that has no paths-ignore list of its own leaves out what this
+# other one does, but for its own workflow: the GTK 3 build is made of the
+# files that Build (Linux) uses (its workflow has a list for pull requests
+# alone, of the files in which the two builds differ)
+IGNORES_LIKE = {'linux-gtk3.yml': 'build-linux.yml'}
 RUNS = 30
 # the night begins at the cutoff time, UTC (nightly.yml's first schedule;
 # test_nightly.py holds the two together), and its cutoff is owed from then
@@ -201,9 +209,12 @@ def log(text=''):
 
 
 def ignore_lists(repo=REPO):
-    """{workflow: its paths-ignore list}."""
-    return dict((wf, mac_nightly.paths_ignore(os.path.join(repo, '.github', 'workflows', wf)))
-                for _, wf, _ in PLATFORMS)
+    """{workflow: its paths-ignore list, or the one of IGNORES_LIKE}."""
+    lists = {}
+    for _, wf, _ in PLATFORMS:
+        like = mac_nightly.paths_ignore(os.path.join(repo, '.github', 'workflows', IGNORES_LIKE.get(wf, wf)))
+        lists[wf] = [p for p in like if p != '.github/workflows/' + wf]
+    return lists
 
 
 def mark(commit, cutoff):
@@ -704,7 +715,7 @@ def assemble(version, artifacts_dir, out, log=log):
             if name in found:
                 problems.add(artifact, '%s comes from %s as well' % (name, found[name][0]))
             found[name] = (artifact, folder, digest)
-        log('%-26s %-14s checked against its %s' % (artifact, platform, release_assets.SUMS))
+        log('%-28s %-17s checked against its %s' % (artifact, platform, release_assets.SUMS))
     if problems:
         return problems
     if os.path.isdir(out) and os.listdir(out):
@@ -749,6 +760,11 @@ def notes(commit, when, version, runs, server, repo, generated='', sums='', buil
            'the ones a release would take. '
            + ', '.join('%s: [run %s](%s/actions/runs/%s)' % (TITLES[p], runs[p], url, runs[p])
                        for p, _, _ in PLATFORMS) + '.',
+           '',
+           'There are two downloads for Linux. Take the one without `gtk3` in its name first; the files '
+           'with `-gtk3` are the same program with an engine that uses GTK 3 in place of GTK 2, for a '
+           'system that has no GTK 2 any more, and to try. An old external that uses GTK 2 itself does '
+           'not work in it.',
            '',
            'The components a Core download leaves out (the standalone runtimes for other platforms and '
            'the xTalk Suite extensions) are packed from those packages, as a release packs them. In a '
@@ -821,9 +837,9 @@ def main(argv=None, api=android_runs.gh_api, write=gh_write):
     n.add_argument('--commit', required=True)
     n.add_argument('--cutoff', required=True)
     n.add_argument('--version', required=True)
-    n.add_argument('--runs', required=True, help='windows=ID,macos=ID,linux=ID')
-    n.add_argument('--builds', required=True,
-                   help='windows=COMMIT,macos=COMMIT,linux=COMMIT: the commits the runs were built from')
+    n.add_argument('--runs', required=True, help=','.join('%s=ID' % p for p, _, _ in PLATFORMS))
+    n.add_argument('--builds', required=True, help='%s: the commits the runs were built from'
+                   % ','.join('%s=COMMIT' % p for p, _, _ in PLATFORMS))
     n.add_argument('--repo', default=repo_default)
     n.add_argument('--server', default=os.environ.get('GITHUB_SERVER_URL', 'https://github.com'))
     n.add_argument('--generated', help='a file with GitHub\'s generated list of changes')
@@ -872,12 +888,13 @@ def main(argv=None, api=android_runs.gh_api, write=gh_write):
             return 1
         return 0
     runs = dict(item.split('=', 1) for item in args.runs.split(',') if '=' in item)
-    if set(runs) != set(p for p, _, _ in PLATFORMS):
-        ap.error('--runs names windows, macos and linux')
+    platforms = [p for p, _, _ in PLATFORMS]
+    if set(runs) != set(platforms):
+        ap.error('--runs names %s' % ', '.join(platforms))
     builds = dict(item.split('=', 1) for item in args.builds.split(',') if '=' in item)
-    if set(builds) != set(p for p, _, _ in PLATFORMS) or \
+    if set(builds) != set(platforms) or \
             not all(re.match(r'^[0-9a-f]{40}$', sha) for sha in builds.values()):
-        ap.error('--builds names the commit of windows, macos and linux, each 40 hex digits')
+        ap.error('--builds names the commit of each of %s, 40 hex digits' % ', '.join(platforms))
 
     def text(path):
         if not path:

@@ -334,6 +334,12 @@ void MCFiltersEvalUrlDecode(MCExecContext& ctxt, MCStringRef p_source, MCStringR
 // From exec-strings.cpp
 extern bool MCStringsEvalTextEncoding(MCStringRef p_encoding, MCStringEncoding &r_encoding);
 
+// OXT-Beyond: isdigit is not for characters above 255.
+static bool MCU_istemplatedigit(unichar_t p_char)
+{
+	return p_char >= '0' && p_char <= '9';
+}
+
 static bool MCU_gettemplate(MCStringRef format, uindex_t &x_offset, unichar_t &cmd, uindex_t &count, MCStringEncoding &r_encoding)
 {
 	cmd = MCStringGetCharAtIndex(format, x_offset++);    
@@ -355,13 +361,13 @@ static bool MCU_gettemplate(MCStringRef format, uindex_t &x_offset, unichar_t &c
             // Encoding not recognised
             return false;    
     }
-	if (isdigit(MCStringGetCharAtIndex(format, x_offset)))
+	if (MCU_istemplatedigit(MCStringGetCharAtIndex(format, x_offset)))
     {
         MCAutoNumberRef t_number;
         uindex_t t_number_size;
         t_number_size = 1;
 
-        while (isdigit(MCStringGetCharAtIndex(format, x_offset + t_number_size)))
+        while (MCU_istemplatedigit(MCStringGetCharAtIndex(format, x_offset + t_number_size)))
             t_number_size++;
 
         if (MCNumberParseOffset(format, x_offset, t_number_size, &t_number))
@@ -710,8 +716,9 @@ void MCFiltersEvalBinaryDecode(MCExecContext& ctxt, MCStringRef p_format, MCData
         case 'u':
         case 'U':
             {
-                
-                if (count == BINARY_ALL)
+                // OXT-Beyond: no more bytes than there are. With a count that
+                //   was too large, those after the data in memory came along.
+                if (count == BINARY_ALL || count > length - offset)
                     count = length - offset;
                 
                 uindex_t t_size = count;
@@ -720,12 +727,18 @@ void MCFiltersEvalBinaryDecode(MCExecContext& ctxt, MCStringRef p_format, MCData
                 {
                     // We need to skip all the spaces
                     MCAutoDataRef t_encoded_space;
-                    MCStringEncode(MCSTR(" "), t_encoding, false, &t_encoded_space);
+                    const byte_t* t_space_ptr = nil;
+                    uindex_t t_space_length = 0;
+                    // OXT-Beyond: there is no space to look for in an encoding
+                    //   that this platform does not have ("CP1252" is only on
+                    //   Windows), and no text below, as with "u".
+                    if (MCStringEncode(MCSTR(" "), t_encoding, false, &t_encoded_space))
+                    {
+                        t_space_ptr = MCDataGetBytePtr(*t_encoded_space);
+                        t_space_length = MCDataGetLength(*t_encoded_space);
+                    }
                     
-                    const byte_t* t_space_ptr = MCDataGetBytePtr(*t_encoded_space);
-                    uindex_t t_space_length = MCDataGetLength(*t_encoded_space);
-                    
-                    bool t_space_skipped = false;
+                    bool t_space_skipped = t_space_length == 0;
                     uindex_t t_temp_size = t_size;
                     
                     while (!t_space_skipped)
@@ -776,7 +789,10 @@ void MCFiltersEvalBinaryDecode(MCExecContext& ctxt, MCStringRef p_format, MCData
 			else
 				offset += count;
                 
-            r_results[t_index] = nil;
+            // OXT-Beyond: an "x" may come after the last variable, where there
+            //   is no result to set.
+            if (t_index < p_result_count)
+                r_results[t_index] = nil;
             done++;
             break;
 		default:
@@ -1136,7 +1152,13 @@ void MCFiltersEvalBinaryEncode(MCExecContext& ctxt, MCStringRef p_format, MCValu
                 {
                     // Get all the bytes of the encoded string
                     MCAutoDataRef t_encoded_string;
-                    MCStringEncode(*t_param, t_encoding, false, &t_encoded_string);
+                    // OXT-Beyond: not every platform has every encoding, and
+                    //   the engine ended when it was not there, here and below.
+                    if (!MCStringEncode(*t_param, t_encoding, false, &t_encoded_string))
+                    {
+                        ctxt.LegacyThrow(EE_BINARYE_BADFORMAT, t_value);
+                        return;
+                    }
                     
                     append_to_array(t_buffer, MCDataGetBytePtr(*t_encoded_string), MCDataGetLength(*t_encoded_string));
                 }
@@ -1153,14 +1175,18 @@ void MCFiltersEvalBinaryEncode(MCExecContext& ctxt, MCStringRef p_format, MCValu
                     while (t_byte_pos < count && t_cu_pos < MCStringGetLength(*t_param)
                             && !t_char_offsets)
                     {
-                        MCStringRef t_char_substring;
+                        MCAutoStringRef t_char_substring;
                         MCAutoDataRef t_encoded_char;
                         MCRange t_cu_range;
                         MCStringMapIndices(*t_param, kMCCharChunkTypeGrapheme, MCRangeMake(t_char_pos, 1), t_cu_range);
                         
-                        MCStringCopySubstring(*t_param, t_cu_range, t_char_substring);
+                        MCStringCopySubstring(*t_param, t_cu_range, &t_char_substring);
                         
-                        MCStringEncodeAndRelease(t_char_substring, t_encoding, false, &t_encoded_char);
+                        if (!MCStringEncode(*t_char_substring, t_encoding, false, &t_encoded_char))
+                        {
+                            ctxt.LegacyThrow(EE_BINARYE_BADFORMAT, t_value);
+                            return;
+                        }
                         
                         // Tests whether the encoded char fits in the amount given
                         if (t_byte_pos + MCDataGetLength(*t_encoded_char) <= count)
@@ -1182,7 +1208,11 @@ void MCFiltersEvalBinaryEncode(MCExecContext& ctxt, MCStringRef p_format, MCValu
                         {
                             // We pad with as many spaces as possible
                             MCAutoDataRef t_encoded_space;
-                            MCStringEncode(MCSTR(" "), t_encoding, false, &t_encoded_space);
+                            if (!MCStringEncode(MCSTR(" "), t_encoding, false, &t_encoded_space))
+                            {
+                                ctxt.LegacyThrow(EE_BINARYE_BADFORMAT, t_value);
+                                return;
+                            }
                             
                             const byte_t *t_space_bytes = MCDataGetBytePtr(*t_encoded_space);
                             uindex_t t_space_length = MCDataGetLength(*t_encoded_space);

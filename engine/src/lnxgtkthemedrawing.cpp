@@ -2048,6 +2048,13 @@ moz_gtk_widget_paint(GtkThemeWidgetType widget, GdkDrawable * drawable,
 	case MOZ_GTK_SCALE_TRACK_HORIZONTAL:
 		return moz_gtk_scale_track_paint(widget, drawable, rect, cliprect, flags);
 		break;
+	// (a slider's knob is drawn as a scrollbar's thumb)
+	case MOZ_GTK_SCALE_THUMB_VERTICAL:
+		return moz_gtk_scrollbar_thumb_paint(MOZ_GTK_SCROLLBAR_THUMB_VERTICAL, drawable, rect, cliprect, state);
+		break;
+	case MOZ_GTK_SCALE_THUMB_HORIZONTAL:
+		return moz_gtk_scrollbar_thumb_paint(MOZ_GTK_SCROLLBAR_THUMB_HORIZONTAL, drawable, rect, cliprect, state);
+		break;
 
 	default:
 		//g_warning("Unknown widget type: %d", widget);

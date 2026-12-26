@@ -180,6 +180,8 @@ cairo libcairo.so.2
 
 gtk libgtk-3.so.0
 	gtk_container_add: (pointer, pointer) -> ()
+	gtk_css_provider_load_from_data: (pointer, pointer, intsize, pointer) -> (integer)
+	gtk_css_provider_new: () -> (pointer)
 	gtk_dialog_run: (pointer) -> (integer)
 	gtk_events_pending: () -> (integer)
 	gtk_im_context_filter_keypress: (pointer, pointer) -> (integer)
@@ -208,9 +210,12 @@ gtk libgtk-3.so.0
 	gtk_socket_add_id: (pointer, intsize) -> ()
 	gtk_socket_get_plug_window: (pointer) -> (pointer)
 	gtk_socket_new: () -> (pointer)
+	gtk_style_context_add_provider: (pointer, pointer, integer) -> ()
 	gtk_style_context_get_border: (pointer, integer, pointer) -> ()
 	gtk_style_context_get_color: (pointer, integer, pointer) -> ()
 	gtk_style_context_get_margin: (pointer, integer, pointer) -> ()
+	gtk_style_context_get_padding: (pointer, integer, pointer) -> ()
+	gtk_style_context_get_parent: (pointer) -> (pointer)
 	gtk_style_context_get_path: (pointer) -> (pointer)
 	@ gtk_style_context_get
 	gtk_style_context_lookup_color: (pointer, pointer, pointer) -> (integer)

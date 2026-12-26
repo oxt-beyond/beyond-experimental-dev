@@ -174,7 +174,15 @@ public:
     MCControl *getchildbyname(MCNameRef p_name, Chunk_term o);
     
 	void makegroup(MCControl *newcontrols, MCObject *newparent);
+	// (Finds the layer of the group on its card first)
 	MCControl *getcontrols();
+	// (Does not)
+	MCControl *getfirstcontrol(void) const { return controls; }
+	// (Neither does this: it only takes the control off the list)
+	MCControl *takefirstcontrol(void) { return controls != NULL ? controls->remove(controls) : NULL; }
+	// An ungrouped group is kept for the next one to be made (MCsavegroupptr).
+	// Takes it from there; false if it is not one of those
+	bool takefromungrouped(void);
 	void setcontrols(MCControl *newcontrols);
 	void appendcontrol(MCControl *cptr);
 	void removecontrol(MCControl *cptr, Boolean cf);
@@ -187,9 +195,6 @@ public:
 	void computecrect();
 	bool computeminrect(Boolean scrolling);
 	void boundcontrols();
-	
-	Exec_stat opencontrols(bool p_is_preopen);
-	Exec_stat closecontrols(void);
 	
 	// MW-2009-01-28: [[ Inherited parentScripts ]]
 	// This method returns false if there was not enough memory to complete the

@@ -395,6 +395,7 @@ void MCGroup::close()
 {
 	if (!opened)
 		return;
+	MCSellistClosing t_closing;
 	if (controls != NULL)
 	{
 		MCControl *cptr = controls;
@@ -1159,6 +1160,7 @@ MCControl *MCGroup::doclone(Boolean attach, Object_pos p, bool p_copy_ids, bool 
 	if (attach)
 	{
 		newgroup->attach(p, invisible);
+		MCObjectKeeper t_keeper(newgroup);
 		getcard()->message(MCM_new_background);
 	}
 	
@@ -1804,14 +1806,32 @@ MCControl *MCGroup::getchildbyname(MCNameRef p_name, Chunk_term p_object_type)
 
 void MCGroup::makegroup(MCControl *newcontrols, MCObject *newparent)
 {
-	if (parent->getstack() != newparent->getstack())
+	// (The stack that the group was ungrouped in may be gone)
+	if (!parent || parent->getstack() != newparent->getstack())
 		obj_id = newparent->getstack()->newid();
 	parent = newparent;
 	setcontrols(newcontrols);
 	computeminrect(False);
 	attach(OP_NONE, false);
-	if (parent->gettype() == CT_CARD)
+	if (!isdeleted() && parent->gettype() == CT_CARD)
 		getcard()->relayer(this, number);
+}
+
+bool MCGroup::takefromungrouped(void)
+{
+	MCGroup *t_group = MCsavegroupptr;
+	if (t_group != NULL)
+		do
+		{
+			if (t_group == this)
+			{
+				remove(MCsavegroupptr);
+				return true;
+			}
+			t_group = t_group->next();
+		}
+		while (t_group != MCsavegroupptr);
+	return false;
 }
 
 MCControl *MCGroup::getcontrols()
@@ -2916,55 +2936,6 @@ IO_stat MCGroup::load(IO_handle stream, uint32_t version)
 		}
 	}
 	return IO_NORMAL;
-}
-
-Exec_stat MCGroup::opencontrols(bool p_is_preopen)
-{
-	if (controls != NULL)
-	{
-		MCControl *cptr = controls;
-		do
-		{
-			if (cptr -> gettype() == CT_GROUP)
-			{
-				if (cptr -> conditionalmessage(p_is_preopen ? HH_PREOPEN_CONTROL : HH_OPEN_CONTROL, p_is_preopen ? MCM_preopen_control : MCM_open_control) == ES_ERROR)
-					return ES_ERROR;
-			
-				if (cptr -> gettype() == CT_GROUP)
-					if (static_cast<MCGroup *>(cptr) -> opencontrols(p_is_preopen) == ES_ERROR)
-						return ES_ERROR;
-			}
-				
-			cptr = cptr->next();
-		}
-		while (cptr != controls);
-	}
-	
-	return ES_NORMAL;
-}
-
-Exec_stat MCGroup::closecontrols(void)
-{
-	if (controls != NULL)
-	{
-		MCControl *cptr = controls;
-		do
-		{
-			if (cptr -> gettype() == CT_GROUP)
-			{
-				if (static_cast<MCGroup *>(cptr) -> closecontrols() == ES_ERROR)
-					return ES_ERROR;
-					
-				if (cptr -> conditionalmessage(HH_CLOSE_CONTROL, MCM_close_control) == ES_ERROR)
-					return ES_ERROR;
-			}
-				
-			cptr = cptr->next();
-		}
-		while (cptr != controls);
-	}
-
-	return ES_NORMAL;
 }
 
 // MW-2009-01-28: [[ Inherited parentScripts ]]

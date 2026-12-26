@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #include "prefix.h"
 
 #include "globdefs.h"
@@ -37,6 +41,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "chunk.h"
 #include "scriptpt.h"
 #include "dispatch.h"
+#include "statemnt.h"
 
 #include "globals.h"
 #include "mode.h"
@@ -417,6 +422,44 @@ void MCB_setvalue(MCExecContext &ctxt, MCExecValue p_value, MCNameRef name)
 }
 
 #endif
+
+////////////////////////////////////////////////////////////////////////////////
+
+bool MCB_wantserror(uint2 p_own_try)
+{
+	return (MCtrace || MCnbreakpoints != 0) &&
+		int(MCtrylock) == p_own_try && !MClockerrors && !MCexitall;
+}
+
+bool MCB_retry(MCExecContext &ctxt, uint2 line, uint2 pos, uint2 id, uint2 p_own_try)
+{
+	if (!MCB_wantserror(p_own_try))
+		return false;
+
+	// The debugger looks at the script's variables with debugDo, which runs in
+	// this context: in a state of error, not even the first of them would.
+	ctxt . IgnoreLastError();
+
+	// MCtrace is what the debugger has left it at: true if it steps on
+	return MCB_error(ctxt, line, pos, id) && MCtrace;
+}
+
+Exec_stat MCB_retrystatement(MCExecContext &ctxt, MCStatement *p_statement, uint2 id, uint2 p_own_try)
+{
+	Exec_stat t_stat;
+	t_stat = ES_ERROR;
+	while (t_stat == ES_ERROR &&
+		   MCB_retry(ctxt, p_statement -> getline(), p_statement -> getpos(), id, p_own_try))
+	{
+		p_statement -> exec_ctxt(ctxt);
+		t_stat = ctxt . GetExecStat();
+		ctxt . IgnoreLastError();
+
+		MCActionsRunAfterStatement();
+	}
+
+	return t_stat;
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 

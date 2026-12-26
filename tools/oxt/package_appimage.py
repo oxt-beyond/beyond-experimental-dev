@@ -25,7 +25,9 @@ as one file that runs where it is downloaded.
 
 P is linux-x86_64 or linux-arm64. FILE is the tar.xz that the package job
 wrote and tested (tools/oxt/package_dist.py), with the one folder
-OXT-Beyond-<version>; the version is taken from that folder's name.
+OXT-Beyond-<version>; the version is taken from that folder's name. The
+package of the build with GTK 3 has the folder OXT-Beyond-<version>-gtk3, and
+its AppImage "-gtk3" after the architecture as its tar.xz has.
 
 Written to --out: OXT-Beyond-<version>-linux-<arch>.AppImage (mode 0755),
 an extra release file beside the tar.xz, which stays as it is. Inside it
@@ -67,11 +69,11 @@ of SethMorrowSoftware/HyperXTalk) and kept: the AppDir's root entries
 belongs to the host (libc, the GL, EGL, Wayland, DRM and X11 stacks).
 What is done differently, on purpose:
 
-  - Nothing of the system is bundled at all. OXT-Beyond's engine loads GTK 2,
-    Cairo, Pango and the rest from the system with dlopen, as from the
-    tar.xz, and the launcher names what is missing with the package to
+  - Nothing of the system is bundled at all. OXT-Beyond's engine loads GTK 2
+    (or 3), Cairo, Pango and the rest from the system with dlopen, as from
+    the tar.xz, and the launcher names what is missing with the package to
     install. One program folder, tested once, ships two ways; bundling
-    GTK 2 with its themes and loaders would be a second program to test.
+    GTK with its themes and loaders would be a second program to test.
   - AppRun writes nothing to the user's home folder and changes no
     variable of the session (HyperXTalk's installs a desktop entry on
     every start, and turns Wayland off for its bundled WebKit): the
@@ -127,6 +129,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, HERE)
 import binfmt  # noqa: E402
+import package as oxt_package  # noqa: E402
 
 PRODUCT = 'OXT-Beyond'
 PIN = os.path.join(HERE, 'appimage', 'type2-runtime.json')
@@ -164,8 +167,8 @@ class AppImageError(Exception):
     pass
 
 
-def appimage_name(version, platform):
-    return '%s-%s-%s.AppImage' % (PRODUCT, version, platform)
+def appimage_name(version, platform, gtk=2):
+    return '%s-%s-%s%s.AppImage' % (PRODUCT, version, platform, oxt_package.GTK3_SUFFIX if gtk == 3 else '')
 
 
 def read_pin(path=PIN):
@@ -359,7 +362,7 @@ def stage(package, work, platform, log=print):
     os.makedirs(appdir)
     listing = subprocess.run(['tar', '-tJf', package], stdout=subprocess.PIPE, check=True).stdout
     root = package_root_of(listing.decode('utf-8', 'surrogateescape').splitlines())
-    version = root[len(PRODUCT) + 1:]
+    version = oxt_package.read_package_root(root)[0]
     log('Extracting %s ...' % package)
     # As a user does (tar keeps modes and links; no owner as root)
     subprocess.run(['tar', '-xJf', package, '-C', appdir, '--no-same-owner'], check=True)
@@ -474,7 +477,7 @@ def package(platform, pkg, out, runtime=None, runtime_sig=None, cache=None, work
         image = os.path.join(work, 'image.squashfs')
         log('SquashFS     : zstd level %d ...' % level)
         mksquashfs(appdir, image, date, level)
-        name = appimage_name(version, platform)
+        name = appimage_name(version, platform, oxt_package.read_package_root(root)[1])
         path = os.path.join(out, name)
         assemble(runtime, image, path)
     finally:

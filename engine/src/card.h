@@ -45,6 +45,11 @@ protected:
 	Boolean mgrabbed;
 	MCCdata *savedata;
 
+	// Takes the focus from the control that has it, and gives it to that of
+	// p_next. False if that can't have it, as a handler of the messages of the
+	// other has deleted it or the card
+	bool movefocus(MCObjptr *p_next);
+
 	// MW-2011-08-26: [[ TileCache ]] The layer id of the background.
 	uint32_t m_bg_layer_id;
 	// MW-2011-09-23: [[ TileCache ]] The layer id of the foreground (selection rect).
@@ -175,9 +180,13 @@ public:
 	MCObjptr *newcontrol(MCControl *cptr, Boolean needredraw);
 	void resetid(uint4 oldid, uint4 newid);
 	Boolean checkid(uint4 controlid);
+	// Takes a control off a card that is not open, without a word to it
+	void removeid(uint4 controlid);
 	Boolean find(MCExecContext &ctxt, Find_mode mode, MCStringRef,
 	             Boolean firstcard, Boolean firstword);
 	MCObjptr *getrefs();
+	// (Without looking all of its controls up)
+	MCObjptr *getfirstref(void) const { return objptrs; }
 	void clean();
 	void clear();
 	void setmark(Boolean newstate);
