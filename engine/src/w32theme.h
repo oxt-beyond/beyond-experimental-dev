@@ -21,6 +21,20 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mctheme.h"
 #endif
 
+// OXT-Beyond: whether a part of the theme is a picture that has the same size
+// in every place, which MCThemeDraw fits into one that is larger than on the
+// screen, as on a printed page
+enum MCThemePicture
+{
+	// It is not: a frame or a filling, which Windows draws in any size
+	kMCThemePictureNone,
+	// The whole part is one: a check box, a slider's knob, an option menu's
+	// arrow
+	kMCThemePictureWhole,
+	// It has one inside its frame: the button of a combo box
+	kMCThemePictureInside,
+};
+
 struct MCThemeDrawInfo
 {
 	MCWinSysHandle theme;
@@ -30,6 +44,7 @@ struct MCThemeDrawInfo
 	MCRectangle clip;
 	bool clip_interior;
 	MCRectangle interior;
+	MCThemePicture picture;
 };
 
 class MCNativeTheme: public MCTheme

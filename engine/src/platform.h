@@ -505,6 +505,13 @@ enum MCPlatformSystemAppearance
 	kMCPlatformSystemAppearanceDark = 1,
 };
 
+// OXT-Beyond: while p_force is true the appearance is light, whatever the
+// app's is: for a page that is printed (MCUIDC::forcelightappearance).
+// Returns whether it was forced before. The second one is true while that
+// changes anything: the app's appearance is dark. macOS only (mac-core.mm)
+bool MCPlatformForceLightAppearance(bool p_force);
+bool MCPlatformLightAppearanceIsForced(void);
+
 ////////////////////////////////////////////////////////////////////////////////
 
 typedef bool (*MCPlatformPreWaitForEventCallback)(double duration, bool blocking);

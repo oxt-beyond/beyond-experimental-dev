@@ -240,6 +240,9 @@ public:
      * page that asks for it, and else light, as before (em-dc.js) */
     virtual void getsystemappearance(MCSystemAppearance &r_appearance);
 
+    /* OXT-Beyond: light while a page is printed (MCPrinter::DoPrint) */
+    virtual bool forcelightappearance(bool p_force);
+
     /* OXT-Beyond: "start using font file" and "stop using font file"
      * (em-font.cpp) */
     virtual bool loadfont(MCStringRef p_path, bool p_globally, void*& r_loaded_font_handle);

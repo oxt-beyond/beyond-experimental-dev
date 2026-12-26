@@ -727,7 +727,8 @@ void MCPlatformGetSystemProperty(MCPlatformSystemProperty p_property, MCPlatform
 			// so the systemAppearance could come back empty, and the
 			// Tools palette's modern look took its light colours in the
 			// dark appearance (CI's IDE tour on Apple silicon)
-			if (!MCMacPlatformSystemStyleIsDark())
+			// (light while a page is printed: MCPlatformForceLightAppearance)
+			if (MCPlatformLightAppearanceIsForced() || !MCMacPlatformSystemStyleIsDark())
 			{
 				*(int32_t *)r_value = kMCPlatformSystemAppearanceLight;
 			}
@@ -757,11 +758,14 @@ void MCPlatformSetSystemProperty(MCPlatformSystemProperty p_property, MCPlatform
     }
 }
 
+// OXT-Beyond: true while a page is printed (MCPrinter::DoPrint)
+static bool s_light_appearance_forced = false;
+
 //-- tperry 11th October 2025
 // Helper function to check if system is in dark mode
 // tperry 7-12-2025 -- Fixed to use effectiveAppearance instead of NSUserDefaults
 // NSUserDefaults is cached and doesn't update when appearance changes at runtime
-bool MCPlatformGetSystemAppearanceIsDark(void)
+static bool MCMacPlatformAppAppearanceIsDark(void)
 {
 	if (@available(macOS 10.14, *))
 	{
@@ -772,6 +776,30 @@ bool MCPlatformGetSystemAppearanceIsDark(void)
 	
 	// Fallback for older macOS versions
 	return MCMacPlatformSystemStyleIsDark();
+}
+
+// OXT-Beyond: a page that is printed is drawn in the light appearance. All
+// that asks whether the appearance is dark is told it is not, and the system's
+// colours are resolved in the light one (MCPlatformGetControlThemePropColor,
+// mac-theme.mm). Before, each part of a card that was drawn light on a page
+// said so itself: the card and the bezels of buttons did, words and fields
+// did not, so that a page printed in the dark appearance had the dark one's
+// white words on its white card
+bool MCPlatformForceLightAppearance(bool p_force)
+{
+	bool t_was_forced = s_light_appearance_forced;
+	s_light_appearance_forced = p_force;
+	return t_was_forced;
+}
+
+bool MCPlatformLightAppearanceIsForced(void)
+{
+	return s_light_appearance_forced && MCMacPlatformAppAppearanceIsDark();
+}
+
+bool MCPlatformGetSystemAppearanceIsDark(void)
+{
+	return !s_light_appearance_forced && MCMacPlatformAppAppearanceIsDark();
 }
 
 // OXT-Beyond: whether the system is set to Dark (System Settings >
