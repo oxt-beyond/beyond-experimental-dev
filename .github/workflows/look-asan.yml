@@ -1,0 +1,188 @@
+name: "Look: ASan (temporary)"
+
+# The engine tests with the finished branch's engine and PDF printer under AddressSanitizer, on a screen too
+on:
+  push:
+    branches: [claude/project-thread-wbsso2]
+    paths: [.github/workflows/look-asan.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: look-asan
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  asan:
+    name: Engine tests under ASan (linux-x86_64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    permissions:
+      actions: read
+    env:
+      ARCH: x86_64
+      MODE: release
+      BUILDTYPE: Release
+      # Every library the standalone engine links but the browser's (CEF)
+      PREBUILT_LINUX_LIBS: Thirdparty OpenSSL Curl ICU
+      SANITIZE: -fsanitize=address -fno-omit-frame-pointer --param asan-instrument-allocas=0
+      # The externals built with ASan, each <target>.so but for "external-"
+      ASAN_EXTERNALS: external-revdb dbsqlite external-revxml external-revzip external-revpdfprinter
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install build tools and headers
+        run: |
+          bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" \
+            bison flex gawk pkg-config \
+            libx11-dev libxext-dev libxrender-dev libxft-dev libxinerama-dev \
+            libxv-dev libxcursor-dev libfreetype6-dev libfontconfig1-dev \
+            libexpat1-dev libgtk2.0-dev libpopt-dev liblcms2-dev xvfb
+          gcc --version | sed -n 1p
+
+      # The lane's own key: these libraries are built on Ubuntu 24.04, and
+      # Build (Linux)'s cache (prebuilt-linux-*-focal-*) must keep only the
+      # ones built in its 20.04 container
+      - name: Compute the prebuilt libraries cache key
+        id: prebuilt-key
+        run: |
+          scripts=$(cat prebuilt/versions/* prebuilt/scripts/*.sh prebuilt/scripts/*.inc \
+                        prebuilt/build-libraries.sh prebuilt/package-libs.sh \
+                        prebuilt/thirdparty.gyp config/*.gypi | sha256sum | cut -c1-16)
+          thirdparty=$(git rev-parse HEAD:thirdparty | cut -c1-12)
+          gyp=$(git rev-parse HEAD:gyp | cut -c1-8)
+          echo "key=prebuilt-asan-linux-${ARCH}-noble-${scripts}-${thirdparty}-gyp${gyp}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore prebuilt libraries
+        id: prebuilt-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: prebuilt/packaged
+          key: ${{ steps.prebuilt-key.outputs.key }}
+
+      - name: Build OpenSSL, Curl, ICU and the Thirdparty libraries
+        if: steps.prebuilt-cache.outputs.cache-hit != 'true'
+        working-directory: prebuilt
+        run: |
+          export PREBUILT_MAKE_JOBS="$(nproc)"
+          PREBUILT_BUILD_LIBS="openssl curl icu" ./build-libraries.sh linux "$ARCH"
+          ./package-libs.sh linux "$ARCH"
+          PREBUILT_LOCAL_DIR="$PWD/packaged" PREBUILT_SKIP_VERIFY=1 PREBUILT_LINUX_LIBS="OpenSSL Curl ICU" \
+            PREBUILT_BUILD_LIBS=thirdparty ./build-libraries.sh linux "$ARCH"
+          ./package-libs.sh linux "$ARCH"
+          ls -la packaged
+
+      - name: Save prebuilt libraries to the cache
+        if: steps.prebuilt-cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: prebuilt/packaged
+          key: ${{ steps.prebuilt-key.outputs.key }}
+
+      - name: Fetch prebuilt libraries
+        run: |
+          echo "PREBUILT_LOCAL_DIR=$PWD/prebuilt/packaged" >> "$GITHUB_ENV"
+          echo "PREBUILT_SKIP_VERIFY=1" >> "$GITHUB_ENV"
+          cd prebuilt
+          PREBUILT_LOCAL_DIR="$PWD/packaged" PREBUILT_SKIP_VERIFY=1 ./fetch-libraries.sh linux "$ARCH"
+
+      - name: Download the build
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-linux-x86_64-bin
+          run-id: 51981505224
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/build
+
+      - name: Unpack the build
+        run: tar -xJf "$RUNNER_TEMP/build/OXT-Beyond-linux-x86_64-bin.tar.xz"
+
+      # The standalone engine's build links the browser's helper process
+      # (libbrowser-cefprocess) against CEF and copies CEF's files beside the
+      # engine (prebuilt/libcef.gyp), and stops on the first one missing.
+      # This lane builds and fetches no CEF: it takes the files from the
+      # build it runs the tests in, linked, not copied (CEF is most of a
+      # gigabyte). Every file the gyp names must be there.
+      - name: Put the build's browser files where the build looks for them
+        run: |
+          cef=prebuilt/lib/linux/"$ARCH"/CEF
+          mkdir -p "$cef"
+          cp -al linux-"$ARCH"-bin/Externals/CEF/. "$cef"/
+          missing=0
+          for file in $(grep -o "'lib/linux/<(target_arch)/CEF/[^']*'" prebuilt/libcef.gyp | tr -d "'" |
+                          sed "s|<(target_arch)|$ARCH|"); do
+            if [ ! -e "prebuilt/$file" ]; then
+              echo "::error::the build has no Externals/CEF/${file#lib/linux/$ARCH/CEF/}"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Configure
+        run: make config-linux-"$ARCH"
+
+      # The server engine too: the tests come with this commit's, and the one
+      # in the build may be older. The build runs tools it has just built with
+      # ASan (lc-compile among them), hence ASAN_OPTIONS here too
+      - name: Build the engines with ASan
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+        run: |
+          make -C build-linux-"$ARCH"/livecode standalone server $ASAN_EXTERNALS BUILDTYPE=Release -j"$(nproc)" \
+            CFLAGS="$SANITIZE" CXXFLAGS="$SANITIZE" \
+            LDFLAGS=-fsanitize=address LDFLAGS.host=-fsanitize=address
+          # (grep -c, which reads all of nm's output: grep -q would close the
+          # pipe early, and pipefail would fail the step on nm's SIGPIPE)
+          for engine in standalone-community server-community; do
+            if [ "$(nm build-linux-"$ARCH"/livecode/out/Release/"$engine" | grep -c __asan_init)" = 0 ]; then
+              echo "::error::$engine has no AddressSanitizer in it"
+              exit 1
+            fi
+          done
+
+      - name: Put the ASan engines in the build's bin folder
+        run: |
+          out=build-linux-"$ARCH"/livecode/out/Release
+          cp "$out"/standalone-community "$out"/server-community linux-"$ARCH"-bin/
+          for external in $ASAN_EXTERNALS; do
+            file="${external#external-}.so"
+            if [ ! -f "$out/$file" ]; then
+              echo "::error::the build made no $file for $external"
+              exit 1
+            fi
+            if [ "$(nm -D "$out/$file" | grep -c __asan_init)" = 0 ]; then
+              echo "::error::$file has no AddressSanitizer in it"
+              exit 1
+            fi
+            cp "$out/$file" linux-"$ARCH"-bin/"$file"
+          done
+          mkdir -p "$RUNNER_TEMP/asan"
+
+      # --timeout 900: an ASan engine is two or three times slower
+      - name: Engine tests under ASan
+        timeout-minutes: 90
+        env:
+          ASAN_OPTIONS: detect_leaks=0:detect_stack_use_after_return=0:allocator_may_return_null=1:verify_asan_link_order=0:exitcode=86:log_path=${{ runner.temp }}/asan/asan
+        run: |
+          python3 tools/ci/run_engine_tests.py --bin linux-"$ARCH"-bin --suite lcs --suite ext \
+            --jobs 4 --timeout 900 --xvfb --log asan-engine-tests.log
+
+      - name: Sum up the ASan reports
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/asan_reports.py "$RUNNER_TEMP/asan"
+
+      - name: The reports
+        if: ${{ !cancelled() }}
+        run: |
+          ls "$RUNNER_TEMP/asan" | wc -l
+          for f in $(ls "$RUNNER_TEMP"/asan/* | head -12); do echo "REPORT $f"; head -70 "$f"; done
+          awk '/^### /{p = /FAIL/} p' asan-engine-tests.log | cut -c1-500 | head -600 || true
