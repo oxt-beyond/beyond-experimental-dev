@@ -1539,8 +1539,8 @@ interface:
   baseline,
   [`tools/ci/exec-tests-baseline.txt`](tools/ci/exec-tests-baseline.txt)
   and its supplements for each platform, which say why each known failure
-  fails (most need a screen, or check what the engine has done
-  differently since 5.5; on Linux some were written for Windows).
+  fails (most check what the engine has done differently since 5.5; on
+  Linux some were written for Windows).
 
 `--suite` runs some of them; `--filter` takes a regular expression that
 the name `<suite>: <test>` must match, for example
@@ -1581,6 +1581,15 @@ to the Desktop, or set the system clipboard. They run in CI (where `CI`
 is `true`) and are skipped elsewhere unless you pass `--desktop-tests`.
 On Windows the tests run with `the hideConsoleWindows` set, so the
 commands they run open no console windows.
+
+About 70 tests need windows, a mouse, a keyboard or (on Linux) the
+clipboard, which an engine with `-ui` does not have, and skip themselves
+(`TestSkipIfNot "ui"`). On Linux, `--xvfb` then runs each of them once
+more without `-ui`, on a screen of its own: an X server (`Xvfb`) that
+starts for that one test, so that it shares no mouse and no clipboard
+with other tests or with you. It needs `Xvfb` and the libraries that the
+engine draws with, GTK 2 or GTK 3. The Linux x86-64 and arm64 builds pass
+it; the lines of these tests end with `(on a screen)`.
 
 The tests that reach the internet (they look up livecode.com and
 google.com and connect to them, or ask web servers for files) are skipped

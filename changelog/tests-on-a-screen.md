@@ -1,0 +1,1 @@
+- CI: the tests of the engine that need windows, a mouse or the clipboard run on Linux now, 46 of its own and 25 of those of 2012, each on a screen of its own (`tools/ci/run_engine_tests.py --xvfb`). They skipped themselves, or were on the list of known failures (oxt-beyond/beyond-experimental-dev#NNN)

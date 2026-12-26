@@ -365,7 +365,7 @@ jobs:
         git curl ca-certificates bzip2 xz-utils zip unzip file binutils
         libx11-dev libxext-dev libxrender-dev libxft-dev libxinerama-dev
         libxv-dev libxcursor-dev libfreetype6-dev libfontconfig1-dev
-        libexpat1-dev libgtk2.0-dev libpopt-dev liblcms2-dev
+        libexpat1-dev libgtk2.0-dev libpopt-dev liblcms2-dev xvfb
     steps:
       # The build tools' packages (about 0.4 GB) come from a cache that
       # main's builds write once a month (a new month, image or package list
@@ -806,11 +806,13 @@ jobs:
       # first, and one that then passes is only reported as flaky); a
       # baseline entry that passed is reported, to be removed. The job
       # summary lists both, the log has every failed test's output. CI is
-      # "true" here, so the tests that act on the desktop run too. --jobs 4:
-      # the tests of four files at a time (the runners have four processors).
+      # "true" here, so the tests that act on the desktop run too. --xvfb:
+      # a test that needs windows, a mouse or the clipboard is run without
+      # -ui, on a screen of its own. --jobs 4: the tests of four files at a
+      # time (the runners have four processors).
       - name: Engine tests
         timeout-minutes: 45
-        run: python3 tools/ci/run_engine_tests.py --bin "linux-$ARCH-bin" --jobs 4 --log engine-tests.log
+        run: python3 tools/ci/run_engine_tests.py --bin "linux-$ARCH-bin" --jobs 4 --xvfb --log engine-tests.log
           --output engine-tests-output.txt
 
       # The IDE's own tests (ide/tests, and LiveCode's tests/ide-support,
@@ -837,7 +839,7 @@ jobs:
       - name: Legacy engine tests
         if: matrix.arch == 'x86_64'
         timeout-minutes: 15
-        run: python3 tools/ci/run_engine_tests.py --bin "linux-$ARCH-bin" --suite exec --jobs 4
+        run: python3 tools/ci/run_engine_tests.py --bin "linux-$ARCH-bin" --suite exec --jobs 4 --xvfb
           --baseline tools/ci/exec-tests-baseline.txt --log exec-tests.log
 
       # The newest release (or release candidate) with Linux binaries, for
@@ -904,7 +906,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 20
         run: |
-          python3 tools/ci/run_engine_tests.py --bin "$RELEASE_BIN" --jobs 4 --retries 0 --timeout 60 \
+          python3 tools/ci/run_engine_tests.py --bin "$RELEASE_BIN" --jobs 4 --xvfb --retries 0 --timeout 60 \
             --log release-engine-tests.log --output release-engine-tests-output.txt || true
           python3 tools/ci/compare_test_output.py release-engine-tests-output.txt engine-tests-output.txt \
             --title "Engine tests: the newest release, then this build"

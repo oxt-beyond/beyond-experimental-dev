@@ -471,9 +471,7 @@ end MoveTo
 
 on TestDeleteWhenTheMouseMoves
    local tMessage
-   if the environment is "command line" then
-      throw "SKIP test needs windows, which the engine has not with -ui"
-   end if
+   TestSkipIfNot "ui"
    -- (Setting the screenMouseLoc does nothing there. On a Mac it moves the mouse,
    -- but the engine is not told of each move)
    TestSkipIf "platform", "HTML5,Android,iPhone,MacOS"
@@ -664,10 +662,12 @@ on TestEditAGroup
 end TestEditAGroup
 
 on TestCutTheSelection
+   -- (With -ui there is no clipboard on Linux)
+   if the platform is "Linux" then TestSkipIfNot "ui"
    _MakeStack
    copy button "b" of card "one" of stack "test"
    if the clipboardData["objects"] is empty then
-      throw "SKIP test needs a clipboard, and the engine has none with -ui on Linux"
+      throw "SKIP test needs a clipboard"
    end if
    _Check "and what is next in it", "stack 'test'", \
          "on deleteButton|if there is a group 'own' of card 'one' then delete group 'own' of card 'one'|WAIT|end deleteButton", \

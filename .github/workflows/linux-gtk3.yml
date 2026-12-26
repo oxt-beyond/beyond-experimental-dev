@@ -196,7 +196,7 @@ jobs:
         git curl ca-certificates bzip2 xz-utils zip unzip file binutils
         libx11-dev libxext-dev libxrender-dev libxft-dev libxinerama-dev
         libxv-dev libxcursor-dev libfreetype6-dev libfontconfig1-dev
-        libexpat1-dev libgtk-3-dev libpopt-dev liblcms2-dev
+        libexpat1-dev libgtk-3-dev libpopt-dev liblcms2-dev xvfb
     steps:
       # (without Build (Linux)'s cache of the packages, which holds that build's)
       - name: Install build tools and headers
@@ -497,7 +497,7 @@ jobs:
 
       - name: Engine tests
         timeout-minutes: 45
-        run: python3 tools/ci/run_engine_tests.py --bin "linux-$ARCH-gtk3-bin" --jobs 4 --log engine-tests.log
+        run: python3 tools/ci/run_engine_tests.py --bin "linux-$ARCH-gtk3-bin" --jobs 4 --xvfb --log engine-tests.log
           --output engine-tests-output.txt
 
       - name: IDE tests
@@ -509,7 +509,7 @@ jobs:
       - name: Legacy engine tests
         if: matrix.arch == 'x86_64'
         timeout-minutes: 15
-        run: python3 tools/ci/run_engine_tests.py --bin "linux-$ARCH-gtk3-bin" --suite exec --jobs 4
+        run: python3 tools/ci/run_engine_tests.py --bin "linux-$ARCH-gtk3-bin" --suite exec --jobs 4 --xvfb
           --baseline tools/ci/exec-tests-baseline.txt --log exec-tests.log
 
       - name: The newest release

@@ -22,7 +22,7 @@ baseline of known ones.
   python tools/ci/run_engine_tests.py --bin DIR [--repo DIR]
       [--suite lcs|ext|lcb|compiler|parser|ide]... [--filter REGEX]
       [--baseline FILE] [--arch ARCH] [--update-baseline] [--timeout SECONDS]
-      [--symbols DIR]... [--log FILE]
+      [--symbols DIR]... [--log FILE] [--xvfb]
 
 --bin is a build output folder (win-x86_64-bin, linux-<arch>-bin, or on
 macOS the Release folder of _build/mac): the standalone engine
@@ -109,6 +109,14 @@ run in CI (when the environment variable CI is "true", as in GitHub
 Actions) or with --desktop-tests, and are reported as skipped elsewhere, so
 that running the suites on a developer's computer leaves their work alone.
 
+Some tests need windows, a mouse, a keyboard or the clipboard, which the
+engine has not with -ui: they skip themselves (TestSkipIfNot "ui" in
+tests/_testlib.livecodescript). With --xvfb, on Linux, each of these is run
+again by an engine with windows, on a screen of its own: an X server (Xvfb)
+that starts for this one test, so that no other test, and nobody at this
+computer, shares its mouse and its clipboard. That is then the test's
+result. The tests of the clipboard run so without --desktop-tests too.
+
 Some tests reach the internet: they look up livecode.com and google.com and
 connect to them, or ask web servers for files. They skip themselves when
 the engine runs with OXT_TEST_NO_INTERNET=1 (tests/_testlib.livecodescript,
@@ -141,6 +149,7 @@ import concurrent.futures
 import os
 import platform
 import re
+import select
 import shutil
 import signal
 import socket
@@ -185,14 +194,18 @@ INTRUSIVE = (
     # ends every Notepad, the user's too; TestLaunchWith writes Test.txt on
     # the Desktop
     r'^lcs: core/files/files: TestLaunch(With)?$',
+    # the legacy engine tests (engine/exec-tests): taskkill /IM notepad.exe
+    # and cmd.exe, and the registry under HKEY_CURRENT_USER
+    r'^exec: files/(ExecLaunch|ExecCloseProcess|ExecOpenProcess|Eval\w*Registry)',
+)
+
+# Those that act on the clipboard alone, which is a test's own with --xvfb
+CLIPBOARD = (
     # set the clipboardData and the fullClipboardData
     r'^lcs: core/engine/clipboard: ',
     r'^lcs: core/chunks/cut: TestCutVar$',
     # cuts and copies a button
     r'^lcs: core/execution/deletion-in-messages: TestCutTheSelection$',
-    # the legacy engine tests (engine/exec-tests): taskkill /IM notepad.exe
-    # and cmd.exe, the registry under HKEY_CURRENT_USER, the clipboard
-    r'^exec: files/(ExecLaunch|ExecCloseProcess|ExecOpenProcess|Eval\w*Registry)',
     r'^exec: pasteboard/',
 )
 
@@ -371,6 +384,46 @@ def run_process(cmd, cwd, env, timeout):
         err_file.seek(0)
         return (status, out_file.read().decode('utf-8', 'replace'),
                 err_file.read().decode('utf-8', 'replace'))
+
+
+# What a LiveCode Script test prints when it skips itself because the engine
+# has no windows (TestSkipIfNot "ui")
+NEEDS_WINDOWS = re.compile(r'(?m)^ok\b.*# SKIP test requires ui\s*$')
+
+
+class Screen:
+    """A screen for one test (--xvfb): an X server that starts for it and ends
+    with it. "with Screen() as display" gives its DISPLAY."""
+
+    def __enter__(self):
+        ready, number_out = os.pipe()
+        try:
+            self.server = subprocess.Popen(
+                ['Xvfb', '-displayfd', str(number_out), '-screen', '0', '1280x1024x24', '-nolisten', 'tcp'],
+                pass_fds=(number_out,), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL)
+        except OSError as e:
+            os.close(ready)
+            raise SuiteError('cannot run Xvfb: %s' % e)
+        finally:
+            os.close(number_out)
+        # It takes the first number that is free, and says which when it is
+        # ready
+        number = b''
+        try:
+            while not number.endswith(b'\n'):
+                some = select.select([ready], [], [], 30)[0] and os.read(ready, 16)
+                if not some:
+                    self.__exit__()
+                    raise SuiteError('Xvfb did not start (its status: %s)' % self.server.returncode)
+                number += some
+        finally:
+            os.close(ready)
+        return ':' + number.decode('ascii').strip()
+
+    def __exit__(self, *exception):
+        self.server.terminate()
+        self.server.wait()
 
 
 def describe_status(status):
@@ -647,7 +700,7 @@ def ext_tests(repo, pattern):
     return tests
 
 
-def crash_trace(cmd, cwd, family, symbol_dirs, timeout):
+def crash_trace(cmd, cwd, env, family, symbol_dirs, timeout):
     """Run cmd again under a debugger and return its report lines."""
     if family == 'windows':
         tracer = [sys.executable, os.path.join(HERE, 'win_crashtrace.py'), '--timeout', str(timeout)]
@@ -661,7 +714,7 @@ def crash_trace(cmd, cwd, family, symbol_dirs, timeout):
         full = ['lldb', '--batch', '-o', 'run', '-k', 'bt 40', '-k', 'quit 1', '--'] + cmd
     else:
         return ['(no debugger to trace the crash with)']
-    status, out, err = run_process(full, cwd, child_env(), timeout + 60)
+    status, out, err = run_process(full, cwd, env, timeout + 60)
     text = err if family == 'windows' else out + err
     keep = []
     for line in text.splitlines():
@@ -741,7 +794,7 @@ def run_test(suite, ident, cmd, cwd, env, args, known, family, symbol_dirs, out=
                 break
     if outcome == 'fail' and crashed(status):
         details.append('stack trace (run again under a debugger):')
-        details.extend('    ' + x for x in crash_trace(cmd, cwd, family, symbol_dirs, args.timeout))
+        details.extend('    ' + x for x in crash_trace(cmd, cwd, env, family, symbol_dirs, args.timeout))
     if outcome == 'fail' and status is None and family == 'windows':
         details.append('where it was when it ran out of time (run again under a debugger, every thread):')
         details.extend('    ' + x for x in hang_trace(cmd, cwd, symbol_dirs, args.timeout))
@@ -753,10 +806,11 @@ def run_test(suite, ident, cmd, cwd, env, args, known, family, symbol_dirs, out=
             flaky[1] + [flaky[0].rstrip()]
         result.failures = explain_failures(flaky[0], flaky[2])
     tally = sum(counts.values())
-    line = '%-5s %s%s [%d/%d]%s%s' % (outcome.upper(), '' if suite == 'lcs' else suite + ': ', ident,
-                                      counts['pass'] + counts['xfail'] + counts['skip'], tally,
-                                      '' if took < 30 else ' (%.0f s)' % took,
-                                      ' (flaky: failed the first time)' if flaky is not None else '')
+    line = '%-5s %s%s [%d/%d]%s%s%s' % (outcome.upper(), '' if suite == 'lcs' else suite + ': ', ident,
+                                        counts['pass'] + counts['xfail'] + counts['skip'], tally,
+                                        ' (on a screen)' if 'DISPLAY' in env else '',
+                                        '' if took < 30 else ' (%.0f s)' % took,
+                                        ' (flaky: failed the first time)' if flaky is not None else '')
     if out is None:
         log(line)
     else:
@@ -780,12 +834,14 @@ def run_lcs(tools, repo, family, args, symbol_dirs, known, suite='lcs'):
         tests = lcs_tests(os.path.join(tests_dir, 'lcs'), args.filter)
         log('LiveCode Script tests: %d in %s' % (len(tests), lc_path(os.path.join(tests_dir, 'lcs'))))
     env = child_env()
-    desktop_tests = args.desktop_tests or os.environ.get('CI', '').lower() == 'true'
+    intrusive = INTRUSIVE if args.xvfb else INTRUSIVE + CLIPBOARD
+    if args.desktop_tests or os.environ.get('CI', '').lower() == 'true':
+        intrusive = ()
 
     def run_file(file_tests, out):
         file_results = []
         for path, name, ident in file_tests:
-            if not desktop_tests and any(re.search(x, suite + ': ' + ident) for x in INTRUSIVE):
+            if any(re.search(x, suite + ': ' + ident) for x in intrusive):
                 result = Result(suite, ident, 'skip', {'skip': 1},
                                 'ok # SKIP acts on this computer\'s desktop (run with --desktop-tests)\n')
                 result.failures = []
@@ -796,9 +852,22 @@ def run_lcs(tools, repo, family, args, symbol_dirs, known, suite='lcs'):
                 else:
                     out.append(line)
                 continue
-            cmd = [tools['engine'], '-ui', runner, 'invoke', lc_path(path), name]
-            file_results.append(run_test(suite, ident, cmd, tests_dir, env, args, known, family,
-                                         symbol_dirs, out))
+            invoke = [runner, 'invoke', lc_path(path), name]
+            lines = []
+            result = run_test(suite, ident, [tools['engine'], '-ui'] + invoke, tests_dir, env, args, known,
+                              family, symbol_dirs, lines)
+            if args.xvfb and NEEDS_WINDOWS.search(result.output):
+                lines = []
+                with Screen() as display:
+                    result = run_test(suite, ident, [tools['engine']] + invoke, tests_dir,
+                                      dict(env, DISPLAY=display), args, known, family, symbol_dirs, lines)
+                result.on_a_screen = True
+            file_results.append(result)
+            for line in lines:
+                if out is None:
+                    log(line)
+                else:
+                    out.append(line)
         return file_results
 
     if args.jobs <= 1:
@@ -1070,6 +1139,9 @@ def main(argv=None):
                          '(default: %(default)s; 0 never)')
     ap.add_argument('--desktop-tests', action='store_true',
                     help='also run the tests that act on this computer\'s desktop (always run in CI)')
+    ap.add_argument('--xvfb', action='store_true',
+                    help='on Linux: also run the tests that need windows, a mouse or the clipboard, each on a '
+                         'screen of its own (needs Xvfb and the libraries that the engine draws with)')
     ap.add_argument('--arch', default=host_arch(), metavar='ARCH',
                     help='processor architecture of the build, which picks its baseline '
                          '(default: this computer\'s, %(default)s)')
@@ -1094,6 +1166,8 @@ def main(argv=None):
     known.update(arch_known)
     try:
         tools = tools_in(os.path.abspath(args.bin_dir), family)
+        if args.xvfb and (family != 'linux' or shutil.which('Xvfb') is None):
+            raise SuiteError('--xvfb is for Linux, with Xvfb installed')
         log('Engine   : %s' % tools['engine'])
         log('Checkout : %s' % repo)
         log('Platform : %s %s' % (family, args.arch))
@@ -1162,9 +1236,12 @@ def main(argv=None):
         write_output(os.path.abspath(args.output), tools['engine'], results)
 
     elapsed = time.monotonic() - started
+    tally = '%d tests in %.0f s: %s' % (len(results), elapsed,
+                                        ', '.join('%d %s' % (totals[k], k) for k in RESULT_ORDER))
+    if args.xvfb:
+        tally += '; %d of them on a screen' % sum(1 for r in results if getattr(r, 'on_a_screen', False))
     log('')
-    log('%d tests in %.0f s: %s' % (len(results), elapsed, ', '.join('%d %s' % (totals[k], k)
-                                                                      for k in RESULT_ORDER)))
+    log(tally)
     log('Failures: %d in the baseline, %d new' % (len(failing) - len(new), len(new)))
     for r in new:
         log('  NEW   %s' % r.ident)
@@ -1204,8 +1281,7 @@ def main(argv=None):
         log('Wrote %s' % family_path)
 
     md = ['### %s (%s %s)' % (title, family, args.arch), '',
-          '%d tests in %.0f s: %s.' % (len(results), elapsed, ', '.join('%d %s' % (totals[k], k)
-                                                                        for k in RESULT_ORDER)),
+          tally + '.',
           '%d failure(s) in the baseline, **%d new**.' % (len(failing) - len(new), len(new))]
     if new:
         md += ['', 'New failures:', '', '```text']
