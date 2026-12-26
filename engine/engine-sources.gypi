@@ -595,6 +595,7 @@
 			'src/socket_resolve.cpp',
 
 			'src/clipboard.h',
+			'src/clipboardformats.h',
 			'src/em-clipboard.h',
 			'src/lnx-clipboard.h',
 			'src/mac-clipboard.h',
@@ -602,6 +603,7 @@
 			'src/raw-clipboard.h',
 			'src/w32-clipboard.h',
 			'src/clipboard.cpp',
+			'src/clipboardformats.cpp',
 			'src/em-clipboard.cpp',
 			'src/lnx-clipboard.cpp',
 			'src/mac-clipboard.mm',
@@ -1058,6 +1060,7 @@
 			'test/test_notification_queue.cpp',
 			'test/test_notify.cpp',
 			'test/test_clipboard.cpp',
+			'test/test_clipboard_formats.cpp',
 			'test/test_windows_paths.cpp',
 			'test/test_mac_files.cpp',
 			'test/test_unix_date_locale.cpp',

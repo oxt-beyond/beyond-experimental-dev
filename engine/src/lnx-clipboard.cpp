@@ -24,6 +24,7 @@
 
 #include <gdk/gdk.h>
 
+#include "clipboardformats.h"
 #include "globals.h"
 #include "lnxdc.h"
 #include "lnxprefix.h"
@@ -210,154 +211,14 @@ MCStringRef MCLinuxRawClipboard::GetKnownTypeString(MCRawClipboardKnownType p_ty
 
 MCDataRef MCLinuxRawClipboard::EncodeFileListForTransfer(MCStringRef p_list) const
 {
-    // Split the string up into individual paths
-    MCAutoArrayRef t_path_list;
-    if (!MCStringSplit(p_list, MCSTR("\n"), NULL, kMCStringOptionCompareExact, &t_path_list))
-        return NULL;
-    
-    // Create an output string
-    MCAutoStringRef t_modified_path_list;
-    if (!MCStringCreateMutable(0, &t_modified_path_list))
-        return NULL;
-    
-    // Loop over the paths in the file list
-    for (uindex_t i = 1; i <= MCArrayGetCount(*t_path_list); i++)
-    {
-        // Get the path at this index (and sanity-check it)
-        MCValueRef t_path;
-        if (!MCArrayFetchValueAtIndex(*t_path_list, i, t_path))
-            return NULL;
-        MCAssert(MCValueGetTypeCode(t_path) == kMCValueTypeCodeString);
-        
-        // OXT-Beyond: an empty line, as after the last of the paths of a list
-        // that a script made, is no file: others got a "file://" for it
-        if (MCStringIsEmpty((MCStringRef)t_path))
-            continue;
-        
-        // Encode the string as UTF-8 data and then URL encode it
-        MCAutoStringRef t_encoded_path;
-        MCU_urlencode((MCStringRef)t_path, true, &t_encoded_path);
-        
-        // Unfortunately, URL encoding also replaces the '/' characters - undo
-        // that.
-        MCAutoStringRef t_fixed_path;
-        if (!MCStringMutableCopy(*t_encoded_path, &t_fixed_path))
-            return NULL;
-        if (!MCStringFindAndReplace(*t_fixed_path, MCSTR("%2F"), MCSTR("/"), kMCStringOptionCompareExact))
-            return NULL;
-
-        // It is also form encoding, which writes a space as "+" (and a "+"
-        // as "%2B"); in a URI "+" is itself, so other programs got
-        // "my+file.txt" for "my file.txt". Every "+" left was a space.
-        if (!MCStringFindAndReplace(*t_fixed_path, MCSTR("+"), MCSTR("%20"), kMCStringOptionCompareExact))
-            return NULL;
-
-        // Build up the modified path. The XDND protocol specifies that paths
-        // are given as fully-qualified URLs but, in practice, a large number
-        // of apps elide the hostname. We do that here for simplicity.
-        //
-        // Note that the line termination is CRLF
-        if (!MCStringAppendFormat(*t_modified_path_list, "file://%@%@\r\n", kMCEmptyString, *t_fixed_path))
-            return NULL;
-    }
-    
-    // Convert the encoded string to data (we just want to grab the bytes so the
-    // native encoding is used here).
-    MCDataRef t_encoded;
-    if (!MCStringEncode(*t_modified_path_list, kMCStringEncodingNative, false, t_encoded))
-        return NULL;
-    
-    // Done
-    return t_encoded;
+    MCDataRef t_uris = NULL;
+    return MCClipboardFilesToURIList(p_list, t_uris) ? t_uris : NULL;
 }
 
 MCStringRef MCLinuxRawClipboard::DecodeTransferredFileList(MCDataRef p_data) const
 {
-    // We need to convert the data to a string, preserving all the byte values,
-    // as the URL decoding routine expects a stringref.
-    MCAutoStringRef t_encoded_string;
-    if (!MCStringCreateWithBytes(MCDataGetBytePtr(p_data), MCDataGetLength(p_data), kMCStringEncodingNative, false, &t_encoded_string))
-        return NULL;
-    
-    // Split it into its lines, each of which is the URI of a file. They end
-    // with a CRLF, the last one too (RFC 2483); some programs write a line feed
-    // alone.
-    //
-    // OXT-Beyond: they are split before they are decoded. The decoder makes a
-    // line feed of a CRLF, and the list was split at CRLFs after it, which
-    // found one line: each path but the first kept its "file://", and after the
-    // last, or the only one, came an empty line.
-    MCAutoStringRef t_lines;
-    if (!MCStringMutableCopy(*t_encoded_string, &t_lines) ||
-        !MCStringFindAndReplaceChar(*t_lines, '\r', '\n', kMCStringOptionCompareExact))
-        return NULL;
-    MCAutoArrayRef t_uri_list;
-    if (!MCStringSplit(*t_lines, MCSTR("\n"), NULL, kMCStringOptionCompareExact, &t_uri_list))
-        return NULL;
-    
-    // Output list
-    MCAutoListRef t_output_list;
-    if (!MCListCreateMutable('\n', &t_output_list))
-        return NULL;
-    
-    // Loop over the URIs and convert to the expected form
-    for (uindex_t i = 1; i <= MCArrayGetCount(*t_uri_list); i++)
-    {
-        // Get the URI at this index (and sanity-check it)
-        MCStringRef t_uri;
-        if (!MCArrayFetchValueAtIndex(*t_uri_list, i, (MCValueRef&)t_uri))
-            return NULL;
-        MCAssert(MCValueGetTypeCode(t_uri) == kMCValueTypeCodeString);
-        
-        // What is between a CR and its LF, and after the last CRLF, is no
-        // line, and one that starts with "#" is a comment
-        if (MCStringIsEmpty(t_uri) || MCStringBeginsWithCString(t_uri, (const char_t*)"#", kMCStringOptionCompareExact))
-            continue;
-        
-        // URL-decode the string and convert from UTF-8. The decoder is a form
-        // decoder, which reads "+" as a space, but in a URI "+" is itself (a
-        // file "a+b.txt" from another program arrived as "a b.txt"): keep it.
-        MCAutoStringRef t_uri_string;
-        if (!MCStringMutableCopy(t_uri, &t_uri_string) ||
-            !MCStringFindAndReplace(*t_uri_string, MCSTR("+"), MCSTR("%2B"), kMCStringOptionCompareExact))
-            return NULL;
-        MCAutoStringRef t_path;
-        MCU_urldecode(*t_uri_string, true, &t_path);
-        
-        // Create a mutable copy of this path
-        MCAutoStringRef t_modified_path;
-        if (!MCStringMutableCopy(*t_path, &t_modified_path))
-            return NULL;
-        
-        // Remove any "file://" prefix that the path has
-        if (MCStringBeginsWithCString(*t_modified_path, (const char_t*)"file:///", kMCStringOptionCompareExact))
-        {
-            // Remove the "file://" prefix
-            MCStringRemove(*t_modified_path, MCRangeMake(0, 7));
-        }
-        else if (MCStringBeginsWithCString(*t_modified_path, (const char_t*)"file://", kMCStringOptionCompareExact))
-        {
-            // Find the end of the hostname portion of the path. Without one
-            // there is no path
-            uindex_t t_end;
-            if (!MCStringFirstIndexOfChar(*t_modified_path, '/', 7, kMCStringOptionCompareExact, t_end))
-                continue;
-            // Remove everything before that slash, which starts the path
-            // (removing t_end-1 chars left the hostname's last letter in
-            // front of it: "file://host/x" became "t/x")
-            MCStringRemove(*t_modified_path, MCRangeMake(0, t_end));
-        }
-        
-        // Append to the list
-        if (!MCListAppend(*t_output_list, *t_modified_path))
-            return NULL;
-    }
-    
-    // Return the list as a string
-    MCStringRef t_paths;
-    if (!MCListCopyAsString(*t_output_list, t_paths))
-        return NULL;
-    return t_paths;
+    MCStringRef t_files = NULL;
+    return MCClipboardFilesFromURIList(p_data, t_files) ? t_files : NULL;
 }
 
 MCDataRef MCLinuxRawClipboard::EncodeHTMLFragmentForTransfer(MCDataRef p_html) const
@@ -367,32 +228,8 @@ MCDataRef MCLinuxRawClipboard::EncodeHTMLFragmentForTransfer(MCDataRef p_html) c
 
 MCDataRef MCLinuxRawClipboard::DecodeTransferredHTML(MCDataRef p_html) const
 {
-    // OXT-Beyond: HTML is UTF-8, but some programs give it as UTF-16: Chromium
-    // what is dragged from it, and Firefox did so for years. It starts with a
-    // byte order mark, or is known by the zero byte of its first character,
-    // which UTF-8 never has. (Each letter had a zero before it here.)
-    const byte_t *t_bytes = MCDataGetBytePtr(p_html);
-    uindex_t t_length = MCDataGetLength(p_html);
-    if (t_length < 2)
-        return MCValueRetain(p_html);
-    
-    bool t_marked_le = t_bytes[0] == 0xFF && t_bytes[1] == 0xFE;
-    bool t_marked_be = t_bytes[0] == 0xFE && t_bytes[1] == 0xFF;
-    MCStringEncoding t_encoding;
-    if (t_marked_le || (t_bytes[0] != 0 && t_bytes[1] == 0))
-        t_encoding = kMCStringEncodingUTF16LE;
-    else if (t_marked_be || (t_bytes[0] == 0 && t_bytes[1] != 0))
-        t_encoding = kMCStringEncodingUTF16BE;
-    else
-        return MCValueRetain(p_html);
-    
-    uindex_t t_mark = t_marked_le || t_marked_be ? 2 : 0;
-    MCAutoStringRef t_html;
-    MCDataRef t_utf8 = NULL;
-    if (!MCStringCreateWithBytes(t_bytes + t_mark, (t_length - t_mark) & ~1, t_encoding, false, &t_html)
-        || !MCStringEncode(*t_html, kMCStringEncodingUTF8, false, t_utf8))
-        return NULL;
-    return t_utf8;
+    MCDataRef t_html = NULL;
+    return MCClipboardHTMLToUTF8(p_html, t_html) ? t_html : NULL;
 }
 
 const MCLinuxRawClipboardItem* MCLinuxRawClipboard::GetSelectionItem() const
@@ -913,7 +750,8 @@ bool MCLinuxRawClipboardItem::AddRepresentation(MCStringRef p_type, MCDataRef p_
         // Various GNOME and KDE file managers don't like copying file lists
         // without also specifying some special MIME types.
         MCAutoDataRef t_copy_list;
-        t_copy_list.Give(UriListToCopyList(p_bytes));
+        if (!MCClipboardURIListToCopiedFiles(p_bytes, &t_copy_list))
+            return false;
         AddRepresentation(MCSTR("x-special/gnome-copied-files"), *t_copy_list);
         AddRepresentation(MCSTR("application/x-kde-cutselection"), *t_copy_list);
     }
@@ -925,39 +763,6 @@ bool MCLinuxRawClipboardItem::AddRepresentation(MCStringRef p_type, MCDataRef p_
 bool MCLinuxRawClipboardItem::AddRepresentation(MCStringRef p_type, render_callback_t p_callback, void* p_context)
 {
     return false;
-}
-
-MCDataRef MCLinuxRawClipboardItem::UriListToCopyList(MCDataRef p_in)
-{
-    // Convert the bytes to a stringref
-    MCAutoStringRef t_string_in;
-    if (!MCStringCreateWithBytes(MCDataGetBytePtr(p_in), MCDataGetLength(p_in), kMCStringEncodingNative, false, &t_string_in))
-        return NULL;
-    
-    // Make mutable
-    MCAutoStringRef t_string;
-    if (!MCStringMutableCopy(*t_string_in, &t_string))
-        return NULL;
-    
-    // Convert CRLF sequences to LF
-    if (!MCStringFindAndReplace(*t_string, MCSTR("\r\n"), MCSTR("\n"), kMCStringOptionCompareExact))
-        return NULL;
-    
-    // Replace the ending LF with a NUL
-    if (!MCStringRemove(*t_string, MCRangeMake(MCStringGetLength(*t_string)-1, 1)))
-        return NULL;
-    if (!MCStringAppendChar(*t_string, '\0'))
-        return NULL;
-    
-    // Prepend a "copy" instruction
-    if (!MCStringPrepend(*t_string, MCSTR("copy\n")))
-        return NULL;
-    
-    // Re-encode to data
-    MCDataRef t_out;
-    if (!MCStringEncode(*t_string, kMCStringEncodingNative, false, t_out))
-        return NULL;
-    return t_out;
 }
 
 #ifndef _SERVER

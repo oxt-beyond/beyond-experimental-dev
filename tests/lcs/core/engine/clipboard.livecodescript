@@ -177,14 +177,10 @@ end TestClipboardMultipleTypes
 -- nothing else. (On Linux each path but the first had "file://" before it, and
 -- an empty line came after the last.)
 on TestClipboardFileList
-   local tFiles, tDrive, tSecond
+   local tFiles, tDrive
    if the platform is "Win32" then put "C:" into tDrive
-   put "two+three%20.txt" into tSecond
-   -- (a Mac makes two spaces of the + and the %20, as LiveCode's engine does
-   -- there: what it reads is a path already, and it decodes that once more)
-   if the platform is "MacOS" then put "two.txt" into tSecond
    put tDrive & "/a folder/one.txt" & return & \
-         tDrive & "/" & tSecond & return & \
+         tDrive & "/two+three%20.txt" & return & \
          tDrive & "/" & numToCodepoint(0xE9) & "#.txt" into tFiles
 
    lock the clipboard

@@ -98,10 +98,6 @@ private:
     // Ensures that the representations have been listed if the data is from an
     // external source. Does nothing if the data is local.
     void FetchExternalRepresentations(GdkDragContext* p_context) const;
-    
-    // Utility function that converts from a text/uri-list encoding to the
-    // file list types used internally by GNOME and KDE
-    static MCDataRef UriListToCopyList(MCDataRef p_data);
 };
 
 

@@ -17,6 +17,8 @@
 
 #include "mac-clipboard.h"
 
+#include "clipboardformats.h"
+
 #include "foundation-auto.h"
 #include "util.h"
 
@@ -253,58 +255,17 @@ MCStringRef MCMacRawClipboard::GetKnownTypeString(MCRawClipboardKnownType p_type
 
 MCDataRef MCMacRawClipboard::EncodeFileListForTransfer(MCStringRef p_file_path) const
 {
-    // Encode as UTF-8 and then as a URL
-    MCAutoStringRef t_encoded;
-    MCU_urlencode(p_file_path, true, &t_encoded);
-    
-    // Undo the transformation of slashes to '%2F'
-    MCAutoStringRef t_modified;
-    if (!MCStringMutableCopy(*t_encoded, &t_modified))
-        return NULL;
-    if (!MCStringFindAndReplace(*t_modified, MCSTR("%2F"), MCSTR("/"), kMCStringOptionCompareExact))
-        return NULL;
-    // Undo the transformation of spaces to '+'
-    if (!MCStringFindAndReplace(*t_modified, MCSTR("+"), MCSTR(" "), kMCStringOptionCompareExact))
-        return NULL;
-    // Properly encode spaces
-    if (!MCStringFindAndReplace(*t_modified, MCSTR(" "), MCSTR("%20"), kMCStringOptionCompareExact))
-        return NULL;
-    
-    // Add the required "file://" prefix to the path
-    if (!MCStringPrepend(*t_modified, MCSTR("file://")))
-        return NULL;
-    
-    // Convert the encoded path to bytes
-    MCDataRef t_bytes;
-    if (!MCStringEncode(*t_modified, kMCStringEncodingNative, false, t_bytes))
-        return NULL;
-    return t_bytes;
+    MCDataRef t_url = NULL;
+    return MCClipboardFileToURL(p_file_path, t_url) ? t_url : NULL;
 }
 
 MCStringRef MCMacRawClipboard::DecodeTransferredFileList(MCDataRef p_encoded_path) const
 {
-    // Convert the bytes into its string equivalent
-    MCAutoStringRef t_bytes;
-    if (!MCStringDecode(p_encoded_path, kMCStringEncodingNative, false, &t_bytes))
-        return NULL;
-    
-    // URL-decode and then decode the resulting UTF-8 bytes
-    MCAutoStringRef t_decoded;
-    MCU_urldecode(*t_bytes, true, &t_decoded);
-    
-    // Remove the file prefix, if it exists
+    // (What another program has copied is a path here, which CopyData made of
+    // its URL. OXT-Beyond: it was decoded once more, which made "a+b%20.txt"
+    // "a b .txt".)
     MCStringRef t_path = NULL;
-    if (MCStringBeginsWithCString(*t_decoded, (const char_t*)"file://", kMCStringOptionCompareExact))
-    {
-        MCStringCopySubstring(*t_decoded, MCRangeMake(7, MCStringGetLength(*t_decoded)-7), t_path);
-    }
-    else
-    {
-        t_path = MCValueRetain(*t_decoded);
-    }
-    
-    // All done
-    return t_path;
+    return MCClipboardFileFromURL(p_encoded_path, t_path) ? t_path : NULL;
 }
 
 MCDataRef MCMacRawClipboard::EncodeHTMLFragmentForTransfer(MCDataRef p_html) const
