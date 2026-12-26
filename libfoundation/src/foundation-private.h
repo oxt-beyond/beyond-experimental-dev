@@ -176,8 +176,9 @@ enum
 	kMCStringFlagIsNotNative = 1 << 2,
     // If set, the string contains no non-BMP characters
     kMCStringFlagIsBasic = 1 << 3,
-    // If set, the string has been checked for simplicity
-    kMCStringFlagIsChecked = 1 << 4,
+    // OXT-Beyond: If set, a char of more than one unit follows those that
+    // known_at_start counts
+    kMCStringFlagHasLongChar = 1 << 4,
     // If set, the string is basic and contains NO combining chars
     kMCStringFlagIsTrivial = 1 << 5,
     // If set, the string has been converted to a number
@@ -190,15 +191,20 @@ enum
     // the string is one that is added to again and again. This says nothing
     // while the capacity is 0. (See __MCMemoryGrow.)
     kMCStringFlagIsGrowing = 1 << 9,
+    // OXT-Beyond: If set, one of the characters has no native one. (If neither
+    // this nor kMCStringFlagCanBeNative is set, nobody has looked. The same is
+    // true of the other flags here: one that is set says that something is known.)
+    kMCStringFlagCantBeNative = 1 << 10,
     
     // All flags that are about the characters: a string that takes over those of
     // another one takes these with them.
     kMCStringFlagsOfChars = kMCStringFlagIsNotNative |
                             kMCStringFlagIsBasic |
-                            kMCStringFlagIsChecked |
+                            kMCStringFlagHasLongChar |
                             kMCStringFlagIsTrivial |
                             kMCStringFlagHasNumber |
                             kMCStringFlagCanBeNative |
+                            kMCStringFlagCantBeNative |
                             kMCStringFlagIsNotNumber
 };
 
@@ -265,6 +271,24 @@ typedef unichar_t strchar_t;
 #define MCStrCharsHashNonliteral(x, y) MCUnicodeHash(x, y, kMCUnicodeCompareOptionNormalised)
 #define MCStrCharsHashFolded(x, y) MCUnicodeHash(x, y, kMCUnicodeCompareOptionFolded)
 
+// OXT-Beyond: What a string knows besides its characters. It has room for one of
+//   the two.
+union __MCStringKnowledge
+{
+    // Its number, if it has kMCStringFlagHasNumber.
+    double number;
+    
+    // Of one that has not, and has two bytes for a character: how many of the
+    // places between two units, from the first on and from the last one back, are
+    // known to be the end of a char. (See foundation-string.cpp, "The chars of a
+    // string". Nothing is known at first, and that is what 0 says.)
+    struct
+    {
+        uindex_t known_at_start;
+        uindex_t known_at_end;
+    };
+};
+
 struct __MCString: public __MCValue
 {
     union
@@ -279,7 +303,7 @@ struct __MCString: public __MCValue
                 unichar_t *chars;
                 char_t *native_chars;
             };
-            double numeric_value;
+            __MCStringKnowledge knowledge;
             uindex_t capacity;
             /* The padding is here to ensure the size of the struct is 32-bytes
              * on all platforms. This ensures consistency between Win and UNIX
@@ -294,7 +318,7 @@ struct __MCString: public __MCValue
                 unichar_t *chars;
                 char_t *native_chars;
             };
-            double numeric_value;
+            __MCStringKnowledge knowledge;
 #endif
         };
     };

@@ -26,6 +26,8 @@
 
 #include "unicode/uloc.h"
 
+#include <atomic>
+
 // The ICU classes the functions below take. (ICU 58's headers declared
 // them for any includer of uloc.h; ICU 59 and later do not.)
 U_NAMESPACE_BEGIN
@@ -43,6 +45,42 @@ bool MCStringCreateWithICUString(icu::UnicodeString&, MCStringRef &r_string);
 
 // Converts from a StringRef to an ICU string
 bool MCStringConvertToICUString(MCStringRef p_string, icu::UnicodeString&);
+
+////////////////////////////////////////////////////////////////////////////////
+
+// OXT-Beyond: what is known about a unit of UTF-16, for what has to be asked of
+//   each one of a text.
+enum
+{
+    kMCUnicodeUnitIsKnown = 1 << 0,
+    
+    // It may belong to one char with the unit behind it, or with the one before it.
+    // If this is said of neither of two units side by side, a char ends between
+    // them, by the old rules and by the current ones.
+    kMCUnicodeUnitJoinsNext = 1 << 1,
+    kMCUnicodeUnitJoinsPrevious = 1 << 2,
+    
+    // There is a native character for it.
+    kMCUnicodeUnitIsNative = 1 << 3,
+};
+
+extern std::atomic<uint8_t> g_unicode_unit_infos[0x10000];
+
+uint8_t MCUnicodeFindUnitInfo(unichar_t p_unit);
+
+inline uint8_t MCUnicodeGetUnitInfo(unichar_t p_unit)
+{
+    uint8_t t_info;
+    t_info = g_unicode_unit_infos[p_unit] . load(std::memory_order_relaxed);
+    return t_info != 0 ? t_info : MCUnicodeFindUnitInfo(p_unit);
+}
+
+// Whether a char surely ends between two units. (If not, it takes a closer look.)
+inline bool MCUnicodeIsPlainBoundary(unichar_t p_left, unichar_t p_right)
+{
+    return ((MCUnicodeGetUnitInfo(p_left) & kMCUnicodeUnitJoinsNext) |
+            (MCUnicodeGetUnitInfo(p_right) & kMCUnicodeUnitJoinsPrevious)) == 0;
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 

@@ -2456,6 +2456,9 @@ const MCCharChunkType kMCDefaultCharChunkType = kMCCharChunkTypeGrapheme;
 MC_DLLEXPORT bool MCStringMapIndices(MCStringRef, MCCharChunkType, MCRange p_char_range, MCRange &r_codeunit_range);
 MC_DLLEXPORT bool MCStringUnmapIndices(MCStringRef, MCCharChunkType, MCRange p_codeunit_range, MCRange &r_char_range);
 
+// OXT-Beyond: Returns how many chars there are in a range of code units, which begins where one of them does.
+MC_DLLEXPORT uindex_t MCStringCountChars(MCStringRef, MCCharChunkType, MCRange p_codeunit_range);
+
 /////////
 
 // Converts the contents of the string to bytes using the given encoding. The caller

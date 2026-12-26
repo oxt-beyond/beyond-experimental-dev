@@ -734,7 +734,7 @@ check holds that each name in it is still where it says.
 | The dynamic path | `messagepath.cpp` | It is where the message's path is. |
 | The debugger | `debug.cpp`, `scriptdebugger.h` | Fourteen variables. The language asks whether somebody follows it, and tells what happens; the rest of the engine has `debug.h`. |
 | Behaviors | `parentscript.cpp` | A message locks each behavior that it comes to, so that a handler may change or delete what it runs in. |
-| Text functions | `foundation-text.cpp` | A text is held as native characters or as Unicode, and what a function gave depended on it. Comparing and searching read both in the same way now, in one pass. |
+| Text functions | `foundation-text.cpp`, `foundation-string.cpp` | A text is held as native characters or as Unicode, and what a function gave depended on it. Comparing and searching read both in the same way now, in one pass. A text remembers how many of its chars have one place each, so that a char is found by its number at once. |
 
 **What the language may include** is on a list in `engine-map-baseline.json`: 48 times
 a file of the language still includes something else of the engine, such as `stack.h`.

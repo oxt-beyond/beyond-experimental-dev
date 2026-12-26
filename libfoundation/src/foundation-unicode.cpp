@@ -31,6 +31,7 @@
 #include "unicode/uclean.h"
 
 #include "foundation-auto.h"
+#include "foundation-private.h"
 #include "foundation-text.h"
 #include "foundation-string-hash.h"
 
@@ -2422,6 +2423,47 @@ static bool __MCUnicodeIsGraphemeClusterBoundaryPair(codepoint_t p_left, codepoi
     
     // GB 10: Otherwise, break everywhere.
     return true;
+}
+
+// (More than one thread may find it out at the same time. They write the same.)
+std::atomic<uint8_t> g_unicode_unit_infos[0x10000];
+
+uint8_t MCUnicodeFindUnitInfo(unichar_t p_unit)
+{
+    uint8_t t_info;
+    t_info = kMCUnicodeUnitIsKnown;
+    
+    // (Half of a pair would be a control character for the rules.)
+    if (p_unit >= 0xD800 && p_unit < 0xE000)
+        t_info |= kMCUnicodeUnitJoinsNext | kMCUnicodeUnitJoinsPrevious;
+    
+    // What each of the rules above needs, on its left or on its right
+    switch (MCUnicodeGetIntegerProperty(p_unit, kMCUnicodePropertyGraphemeClusterBreak))
+    {
+        case U_GCB_L:
+        case U_GCB_PREPEND:
+            t_info |= kMCUnicodeUnitJoinsNext;
+            break;
+        case U_GCB_V:
+        case U_GCB_T:
+        case U_GCB_EXTEND:
+        case U_GCB_SPACING_MARK:
+            t_info |= kMCUnicodeUnitJoinsPrevious;
+            break;
+        case U_GCB_ZWJ:
+        case U_GCB_REGIONAL_INDICATOR:
+            t_info |= kMCUnicodeUnitJoinsNext | kMCUnicodeUnitJoinsPrevious;
+            break;
+        default:
+            break;
+    }
+    
+    char_t t_native;
+    if (MCUnicodeCharMapToNative(p_unit, t_native))
+        t_info |= kMCUnicodeUnitIsNative;
+    
+    g_unicode_unit_infos[p_unit] . store(t_info, std::memory_order_relaxed);
+    return t_info;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

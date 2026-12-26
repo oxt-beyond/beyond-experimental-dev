@@ -942,18 +942,14 @@ MCChunkType MCChunkTypeSimplify(MCStringRef p_string, MCChunkType p_type)
     switch (p_type)
     {
         case kMCChunkTypeCharacter:
-        {
-            if (MCStringIsTrivial(p_string))
-                return kMCChunkTypeCodeunit;
-            
-            break;
-        }
         case kMCChunkTypeCodepoint:
-        {
-            if (MCStringIsBasic(p_string))
+            // OXT-Beyond: this has always been true of the strings with native
+            // characters only, and has to stay so. The iterators give other answers
+            // for a needle of more than one char: "bc" is among the codepoints of
+            // "abc", and in Greek letters the same is false.
+            if (MCStringCanBeNative(p_string))
                 return kMCChunkTypeCodeunit;
             break;
-        }
         default:
             break;
     }

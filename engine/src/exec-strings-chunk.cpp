@@ -53,26 +53,26 @@ void MCStringsCountChunksInRange(MCExecContext& ctxt, Chunk_term p_chunk_type, M
         return;
     }
     
-    MCChunkType t_type;
-    t_type = MCChunkTypeFromChunkTerm(p_chunk_type);
-    
-    // When the string doesn't contain combining characters or surrogate
-    // pairs, we can shortcut.
-    t_type = MCChunkTypeSimplify(p_string, t_type);
-        
-    if (t_type == kMCChunkTypeCodeunit)
+    // OXT-Beyond: the string knows, or finds out, how many it has.
+    switch (p_chunk_type)
     {
-        // AL-2015-03-23: [[ Bug 15045 ]] Clamp range correctly
-        r_count = MCU_min(MCStringGetLength(p_string) - p_range . offset, p_range . length);
-        return;
+        case CT_CHARACTER:
+            r_count = MCStringCountChars(p_string, kMCCharChunkTypeGrapheme, p_range);
+            return;
+        case CT_CODEPOINT:
+            r_count = MCStringCountChars(p_string, kMCCharChunkTypeCodepoint, p_range);
+            return;
+        case CT_CODEUNIT:
+            r_count = MCStringCountChars(p_string, kMCCharChunkTypeCodeunit, p_range);
+            return;
+        default:
+            break;
     }
 
     MCAutoPointer<MCTextChunkIterator> tci;
     tci = MCStringsTextChunkIteratorCreateWithRange(ctxt, p_string, p_range, p_chunk_type);
     
     r_count = tci -> CountChunks();
-    
-    return;
 }
 
 void MCStringsCountChunks(MCExecContext& ctxt, Chunk_term p_chunk_type, MCStringRef p_string, uinteger_t& r_count)

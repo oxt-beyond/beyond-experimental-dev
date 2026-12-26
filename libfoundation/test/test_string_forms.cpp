@@ -127,7 +127,12 @@ public:
 			real64_t t_number;
 			MCStringIsTrivial(*m_string);
 			MCStringCanBeNative(*m_string);
-			MCTypeConvertStringToReal(*m_string, t_number);
+			// (The engine notes which number a text is. It does that with one that
+			// doesn't change; the others say no.)
+			if (MCTypeConvertStringToReal(*m_string, t_number))
+				MCStringSetNumericValue(*m_string, t_number);
+			else
+				MCStringSetIsNotNumeric(*m_string);
 		}
 		
 		if (p_form >= kFormNativeShared)
@@ -274,6 +279,23 @@ public:
 		uindex_t t_count;
 		t_count = MCStringGetChars(p_string, MCRangeMake(0, MCStringGetLength(p_string)), &t_chars[0]);
 		add(&t_chars[0], t_count);
+		
+		// What a string says of its characters, and which number they are, is what
+		// a new one with the same characters finds out.
+		MCAutoStringRef t_new;
+		if (!MCStringCreateWithChars(&t_chars[0], t_count, &t_new) ||
+		    MCStringIsBasic(p_string) != MCStringIsBasic(*t_new) ||
+		    MCStringIsTrivial(p_string) != MCStringIsTrivial(*t_new) ||
+		    MCStringCanBeNative(p_string) != MCStringCanBeNative(*t_new))
+			m_is_mistaken = true;
+		
+		real64_t t_noted_number, t_number;
+		bool t_has_number, t_is_number;
+		t_has_number = MCStringGetNumericValue(p_string, t_noted_number);
+		t_is_number = MCTypeConvertStringToReal(*t_new, t_number);
+		if ((t_has_number && !(t_is_number && t_noted_number == t_number)) ||
+		    (MCStringIsNotNumeric(p_string) && t_is_number))
+			m_is_mistaken = true;
 	}
 	
 	void add(MCValueRef p_value)
@@ -298,6 +320,7 @@ public:
 			t_told_key.add(MCNameGetString(t_key));
 			t_told_value.add(t_value);
 			t_sorted[t_told_key.text()] = t_told_value.text();
+			m_is_mistaken = m_is_mistaken || t_told_key.is_mistaken() || t_told_value.is_mistaken();
 		}
 		m_text += '{';
 		for (const auto& t_pair : t_sorted)
@@ -321,8 +344,12 @@ public:
 	
 	const std::string& text(void) const { return m_text; }
 	
+	// Whether a string has something wrong to say about its own characters
+	bool is_mistaken(void) const { return m_is_mistaken; }
+	
 private:
 	std::string m_text;
+	bool m_is_mistaken = false;
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -644,6 +671,8 @@ void RunCase(uint64_t p_case, const std::vector<Function>& p_functions, uindex_t
 			f.run(g, t);
 			if (f.changes)
 				t.add(g.text[0]);
+			if (t.is_mistaken())
+				x_found[std::string(f.name) + ", what the string knows of itself"].push_back("case " + std::to_string(p_case) + ", " + t_this_way + ": " + t.text());
 			
 			// Whether a native text is still one afterwards depends on what was
 			// put into it, and not on how that was held. (Bytes that a script

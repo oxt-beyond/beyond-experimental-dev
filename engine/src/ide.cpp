@@ -1228,7 +1228,8 @@ static void tokenize_stringref_line(MCStringRef p_string, uint4 p_in_nesting, ui
         return;
     }
         
-    if (MCStringIsTrivial(p_string))
+    // OXT-Beyond: (only such a string has all of its characters as a C string)
+    if (MCStringCanBeNative(p_string))
     {
         MCAutoStringRefAsCString t_cstring;
         t_cstring . Lock(p_string);
