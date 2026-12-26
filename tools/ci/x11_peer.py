@@ -36,9 +36,10 @@ what it takes from it.
       types and clicks, as the lines of its input say: "down KEY", "up KEY", "hold
       KEY" (one that is down, for a while), "type NUMBER" (a character, for which
       the keyboard gets a key), "move X Y" (on the screen), "press N", "release N",
-      "wheel DIRECTION", "wait MILLISECONDS", "focus TITLE" for the window that gets
-      the keys, "leave" (this program has them) and "come back". input_check.py has
-      the names of the keys. At "end" it writes "DONE" and the longest time, in
+      "tap X Y" (all three in one go, for many clicks: theme_check.py), "wheel
+      DIRECTION", "wait MILLISECONDS", "focus TITLE" for the window that gets the
+      keys, "leave" (this program has them) and "come back". input_check.py has the
+      names of the keys. At "end" it writes "DONE" and the longest time, in
       milliseconds, from one "press" to the next with no "wait" between them.
       "program TITLE" is about the program that has a window with this title: "windows"
       says which of its windows are on the screen, and "taskbar WHAT TITLE" does what a
@@ -638,6 +639,10 @@ class Peer:
             self.press(X.ButtonPress, BUTTONS[rest])
         elif word == 'release':
             self.press(X.ButtonRelease, BUTTONS[rest])
+        elif word == 'tap':
+            self.act('move', rest)
+            self.press(X.ButtonPress, 1)
+            self.press(X.ButtonRelease, 1)
         elif word == 'wheel':
             self.press(X.ButtonPress, BUTTONS[rest])
             self.press(X.ButtonRelease, BUTTONS[rest])
@@ -687,7 +692,7 @@ class Peer:
                 pressed = time.time()
             self.d.sync()
             # (as long as a finger is on it, or a script finds that it is up again already)
-            time.sleep(0.08 if word in ('press', 'down') else 0.025)
+            time.sleep(0.08 if word in ('press', 'down') else 0.003 if word == 'tap' else 0.025)
 
 
 def main(argv):

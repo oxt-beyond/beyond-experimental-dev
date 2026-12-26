@@ -45,12 +45,13 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 //   windows_peer input
 //       types and clicks, as the lines of its input say: "down KEY", "up KEY", "hold
 //       KEY" (one that is down comes again and again), "type NUMBER" (a character),
-//       "move X Y" (on the screen), "press N", "release N", "wheel DIRECTION", "wait
-//       MILLISECONDS", "layout NAME" (of the keyboard, for the program in front),
-//       "focus TITLE" (that window lies over all others), "leave" (a window of this
-//       program is in front) and "come back". input_check.py has the names of the
-//       keys. At "end" it writes "DONE" and the longest time, in milliseconds, from
-//       one "press" to the next with no "wait" between them.
+//       "move X Y" (on the screen), "press N", "release N", "tap X Y" (all three in one
+//       go, for many clicks: theme_check.py), "wheel DIRECTION", "wait MILLISECONDS",
+//       "layout NAME" (of the keyboard, for the program in front), "focus TITLE" (that
+//       window lies over all others), "leave" (a window of this program is in front)
+//       and "come back". input_check.py has the names of the keys. At "end" it writes
+//       "DONE" and the longest time, in milliseconds, from one "press" to the next with
+//       no "wait" between them.
 //       "program TITLE" is about the program that has a window with this title:
 //       "windows" says which of its windows are on the screen, and "taskbar WHAT
 //       TITLE" does what a taskbar does with one ("show", "minimize", "maximize",
@@ -571,7 +572,7 @@ static void Hold(int p_milliseconds, const std::vector<std::wstring>& p_args)
 
 // The mouse goes to a place of the screen. (As the real one: SetCursorPos sends no
 // movement of its own to a program that has captured it.)
-static void MoveTo(POINT p_place, DWORD p_button = 0)
+static void MoveTo(POINT p_place, DWORD p_button = 0, DWORD p_wait = 40)
 {
 	INPUT t_input = { 0 };
 	t_input.type = INPUT_MOUSE;
@@ -580,7 +581,7 @@ static void MoveTo(POINT p_place, DWORD p_button = 0)
 	t_input.mi.dwFlags = MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | p_button;
 	if (SendInput(1, &t_input, sizeof(t_input)) != 1)
 		Fail("moving the mouse");
-	Sleep(40);
+	Sleep(p_wait);
 }
 
 static HWND FindWindowOf(const std::wstring& p_title)
@@ -1098,6 +1099,17 @@ static void InputLine(const std::string& p_word, const std::string& p_rest)
 			Fail("finding the button");
 		SendMouse((p_word == "press" ? kDown : kUp)[t_button], t_button == 3 ? XBUTTON1 : t_button == 4 ? XBUTTON2 : 0);
 	}
+	else if (p_word == "tap")
+	{
+		POINT t_place;
+		if (sscanf(p_rest.c_str(), "%ld %ld", &t_place.x, &t_place.y) != 2)
+			Fail("reading the place");
+		// (each says where it is: Wine tells the window of a move once more, a little
+		// later, and a click after that would be where the mouse was before)
+		MoveTo(t_place, 0, 1);
+		MoveTo(t_place, MOUSEEVENTF_LEFTDOWN, 0);
+		MoveTo(t_place, MOUSEEVENTF_LEFTUP, 0);
+	}
 	else if (p_word == "wheel")
 		SendMouse(p_rest == "up" || p_rest == "down" ? MOUSEEVENTF_WHEEL : MOUSEEVENTF_HWHEEL,
 				  DWORD(p_rest == "up" || p_rest == "right" ? WHEEL_DELTA : -WHEEL_DELTA));
@@ -1184,7 +1196,7 @@ static void Input()
 			t_pressed = t_now;
 		}
 		// (as long as a finger is on it, or a script finds that it is up again already)
-		Sleep(t_word == "press" || t_word == "down" ? 80 : 25);
+		Sleep(t_word == "press" || t_word == "down" ? 80 : t_word == "tap" ? 12 : 25);
 	}
 	BringOthersBack();
 }

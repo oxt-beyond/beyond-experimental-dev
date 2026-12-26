@@ -151,6 +151,21 @@ class Runs(unittest.TestCase):
         # The one that comes after it quits as it should
         self.assertEqual(self.results(waits, says_it)[1:], [(True, 'PASS says_it'), (True, 'PASS the engine quits')])
 
+    def test_a_line_of_the_other_program_counts_when_it_is_whole(self):
+        test = StandIn()
+        self.addCleanup(test.close)
+        test.other_command = lambda: [sys.executable, '-c',
+                                      'import sys; sys.stdout.write("READY\\nDO"); sys.stdout.flush(); '
+                                      'sys.stdin.readline(); sys.stdout.write("NE 5\\n"); sys.stdout.flush(); '
+                                      'sys.stdin.read()']
+        with test.other() as other:
+            other.wait_for('READY')
+            self.assertEqual(other.lines(), ['READY'])
+            other.proc.stdin.write(b'\n')
+            other.proc.stdin.flush()
+            self.assertEqual(other.wait_for('DONE'), 'DONE 5')
+            self.assertEqual(other.lines(), ['READY', 'DONE 5'])
+
     def test_a_file_that_something_else_has_open(self):
         refused = [PermissionError(), PermissionError()]
 

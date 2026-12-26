@@ -119,8 +119,9 @@ class Other:
                                          stdout=out, stderr=subprocess.STDOUT, env=test.env)
 
     def lines(self):
+        """The whole lines that it has written"""
         with open(self.out, encoding='utf-8', errors='replace') as f:
-            return f.read().splitlines()
+            return f.read().rpartition('\n')[0].splitlines()
 
     def asked(self):
         return [line[6:] for line in self.lines() if line.startswith('ASKED ')]

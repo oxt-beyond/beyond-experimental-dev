@@ -42,16 +42,17 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 //       types and clicks, as the lines of its input say: "down KEY", "up KEY", "hold
 //       KEY" (one that is down comes again and again), "type NUMBER" (a character),
 //       "insert NUMBER" (one without a key: mac_insert.mm puts it into the text), "move X
-//       Y", "press N", "release N", "wheel DIRECTION" (or two: "down+left"), "wait MILLISECONDS",
-//       "leave" (a window of this program is clicked) and "come back" (to where the
-//       mouse was, with a click). input_check.py has the names of the keys. At "end" it
-//       writes "DONE" and the longest time, in milliseconds, from one "press" to the
-//       next with no "wait" between them. "windows" says which windows the engine has on
-//       the screen, and "taskbar WHAT TITLE" does with one what its buttons and the Dock
-//       do ("show", "minimize", "maximize", "restore", "close"; window_check.py):
-//       mac_insert.mm does both, in the engine. "screens WIDTH,HEIGHT,X,Y..." gives the
-//       main screen that size and puts others beside it, which nobody can see, until this
-//       program ends (screen_check.py)
+//       Y", "press N", "release N", "tap X Y" (all three in one go, and never the second
+//       click of two, for many clicks: theme_check.py), "wheel DIRECTION" (or two:
+//       "down+left"), "wait MILLISECONDS", "leave" (a window of this program is clicked)
+//       and "come back" (to where the mouse was, with a click). input_check.py has the
+//       names of the keys. At "end" it writes "DONE" and the longest time, in
+//       milliseconds, from one "press" to the next with no "wait" between them.
+//       "windows" says which windows the engine has on the screen, and "taskbar WHAT
+//       TITLE" does with one what its buttons and the Dock do ("show", "minimize",
+//       "maximize", "restore", "close"; window_check.py): mac_insert.mm does both, in the
+//       engine. "screens WIDTH,HEIGHT,X,Y..." gives the main screen that size and puts
+//       others beside it, which nobody can see, until this program ends (screen_check.py)
 //
 // Places are on the screen, from its top left.
 //
@@ -606,7 +607,7 @@ static void PostKey(NSString *p_key, bool p_is_down, bool p_is_again)
 }
 
 // The mouse moves (0), or a button is pressed (1) or let go (-1)
-static void PostMouse(int p_what, int p_button)
+static void PostMouse(int p_what, int p_button, bool p_alone = false)
 {
 	static const CGEventType kTypes[3][3] =
 	{
@@ -628,7 +629,7 @@ static void PostMouse(int p_what, int p_button)
 	{
 		// (a mouse's driver counts the clicks)
 		NSTimeInterval t_now = NSProcessInfo.processInfo.systemUptime;
-		bool t_is_next = p_button == s_last_button && t_now - s_last_time < NSEvent.doubleClickInterval &&
+		bool t_is_next = !p_alone && p_button == s_last_button && t_now - s_last_time < NSEvent.doubleClickInterval &&
 			fabs(s_place.x - s_last_place.x) < 5 && fabs(s_place.y - s_last_place.y) < 5;
 		s_clicks = t_is_next ? s_clicks + 1 : 1;
 		s_last_button = p_button;
@@ -853,6 +854,13 @@ static void InputLine(NSString *p_word, NSString *p_rest)
 		PostMouse(t_is_down ? 1 : -1, t_button);
 		s_button = t_is_down ? t_button : 0;
 	}
+	else if ([p_word isEqualToString:@"tap"])
+	{
+		s_place = PlaceFrom([p_rest stringByReplacingOccurrencesOfString:@" " withString:@","]);
+		PostMouse(0, 0);
+		PostMouse(1, 1, true);
+		PostMouse(-1, 1);
+	}
 	else if ([p_word isEqualToString:@"wheel"])
 	{
 		NSArray<NSString *> *t_ways = [p_rest componentsSeparatedByString:@"+"];
@@ -924,7 +932,7 @@ static void InputLines()
 			}
 			// (as long as a finger is on it, or a script finds that it is up again already)
 			bool t_is_down = [t_word isEqualToString:@"press"] || [t_word isEqualToString:@"down"];
-			usleep(t_is_down ? 80000 : 25000);
+			usleep(t_is_down ? 80000 : [t_word isEqualToString:@"tap"] ? 12000 : 25000);
 		}
 	}
 	exit(0);

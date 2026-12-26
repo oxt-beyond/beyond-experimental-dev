@@ -392,15 +392,15 @@ class Input:
         for action in actions:
             for event in events(action):
                 word, _, rest = event.partition(' ')
-                if word == 'move':
+                if word in ('move', 'tap'):
                     self.place = rest
                     x, y = rest.split(',')
-                    event = 'move %d %d' % (self.corner[0] + int(x), self.corner[1] + int(y))
-                elif word in ('press', 'wheel'):
+                    event = '%s %d %d' % (word, self.corner[0] + int(x), self.corner[1] + int(y))
+                if word in ('press', 'wheel', 'tap'):
                     self.clicked_at = self.place
                 lines.append(event)
         said = self.tell(lines)
-        if any(action.startswith(('click', 'press', 'release')) for action in actions):
+        if any(action.startswith(('click', 'press', 'release', 'tap')) for action in actions):
             self.clicked = time.time()
         return int(said[-1].split()[1])
 
