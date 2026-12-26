@@ -1926,8 +1926,10 @@ void MCControl::drawfocus(MCDC *dc, const MCRectangle &dirty)
 		return;
 	MCRectangle trect;
 	trect = MCU_reduce_rect(rect, -MCfocuswidth);
+	// (A theme draws it inside of a control that has nothing beyond its rect drawn again, as
+	// an image: around it, it would stay on the screen when the focus has gone)
 	if (MCThemeGetCurrent() == NULL ||
-		!MCThemeGetCurrent() -> drawfocusborder(dc, dirty, trect))
+		!MCThemeGetCurrent() -> drawfocusborder(dc, dirty, gettransient() == 0 ? rect : trect))
 	{
 		setforeground(dc, DI_FOCUS, False, True);
 		if (IsMacEmulatedLF())

@@ -413,43 +413,6 @@ static void MCMacThemeDrawButton(CGContextRef p_context, const MCThemeDrawInfo& 
 
 ////////////////////////////////////////////////////////////////////////////////
 
-static void MCMacThemeStrokeLines(NSColor *p_color, NSPoint p_from, NSPoint p_corner, NSPoint p_to)
-{
-	NSBezierPath *t_path;
-	t_path = [NSBezierPath bezierPath];
-	[t_path moveToPoint: p_from];
-	[t_path lineToPoint: p_corner];
-	[t_path moveToPoint: p_corner];
-	[t_path lineToPoint: p_to];
-	[t_path setLineWidth: 1.0];
-	[p_color setStroke];
-	[t_path stroke];
-}
-
-// The box of a group has two dark sides and two light ones
-static void MCMacThemeDrawGroup(CGContextRef p_context, const MCThemeDrawInfo& p_info)
-{
-	NSRect t_frame;
-	t_frame = MCMacThemeGetNSRect(p_info . bounds);
-
-	MCMacThemeDrawTurned(p_context, p_info, t_frame, ^{
-		// (A frame goes over what is in the group, so only a fill has a colour inside)
-		if (p_info . type == WTHEME_TYPE_GROUP_FILL || p_info . type == WTHEME_TYPE_SECONDARYGROUP_FILL)
-		{
-			[[NSColor controlBackgroundColor] setFill];
-			[[NSBezierPath bezierPathWithRect: NSMakeRect(0, 0, t_frame . size . width, t_frame . size . height)] fill];
-		}
-
-		double t_right, t_far;
-		t_right = t_frame . size . width - 0.5;
-		t_far = t_frame . size . height - 0.5;
-		MCMacThemeStrokeLines([NSColor controlShadowColor], NSMakePoint(0.5, 0.5), NSMakePoint(t_right, 0.5), NSMakePoint(t_right, t_far));
-		MCMacThemeStrokeLines([NSColor controlHighlightColor], NSMakePoint(t_right, t_far), NSMakePoint(0.5, t_far), NSMakePoint(0.5, 0.5));
-	});
-}
-
-////////////////////////////////////////////////////////////////////////////////
-
 static void MCMacThemeDrawBackground(CGContextRef p_context, const MCThemeDrawInfo& p_info)
 {
 	NSRect t_frame;
@@ -460,34 +423,32 @@ static void MCMacThemeDrawBackground(CGContextRef p_context, const MCThemeDrawIn
 	});
 }
 
+// Three points wide, along the inside of the rect. Around a field that is outside of its frame
 static void MCMacThemeDrawFocusRing(CGContextRef p_context, const MCThemeDrawInfo& p_info)
 {
-	// (It is 3 points in on each side, which is more than some controls have)
 	NSRect t_frame;
 	t_frame = MCMacThemeGetNSRect(p_info . dest);
-	t_frame . origin . x += 3;
-	t_frame . origin . y += 3;
-	t_frame . size . width -= 6;
-	t_frame . size . height -= 6;
+	if (t_frame . size . width < 6 || t_frame . size . height < 6)
+		return;
+
 	MCMacThemeDrawTurned(p_context, p_info, t_frame, ^{
 		NSBezierPath *t_path;
-		t_path = [NSBezierPath bezierPathWithRect: NSMakeRect(1.5, 1.5, t_frame . size . width - 3.0, t_frame . size . height - 3.0)];
-		[t_path setLineWidth: 2.0];
+		t_path = [NSBezierPath bezierPathWithRoundedRect: NSMakeRect(1.5, 1.5, t_frame . size . width - 3, t_frame . size . height - 3)
+		                                         xRadius: 1.5
+		                                         yRadius: 1.5];
+		[t_path setLineWidth: 3];
 		[[NSColor keyboardFocusIndicatorColor] setStroke];
 		[t_path stroke];
 	});
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// OXT-Beyond: the frames of fields and the tabs and pane of a tabbed button.
-// The AppKit drawing these replace stroked a field's frame with [NSColor
-// controlColor], which is white in the light appearance, and filled tabs
-// through an NSGraphicsContext that drew nothing into the bitmap MCThemeDraw
-// makes: fields and lists had no frame (white on white) and a tabbed button
-// showed only its names. These draw with Core Graphics straight into that
-// bitmap, whose transform already maps the control's own coordinates, in plain
+// OXT-Beyond: the frames of fields and groups, and the tabs and pane of a tabbed button.
+// These are drawn with Core Graphics straight into the bitmap that MCThemeDraw
+// makes, whose transform already maps the control's own coordinates, in plain
 // colours chosen for the light and the dark appearance, so what they draw does
-// not depend on which NSAppearance is current while the engine redraws.
+// not depend on which NSAppearance is current while the engine redraws. (Drawn
+// with AppKit's colours, the frame of a field was white in the light one.)
 
 static void MCMacThemeSetGray(CGContextRef p_context, double p_gray, double p_alpha, bool p_fill)
 {
@@ -571,7 +532,7 @@ static CGPathRef MCMacThemeCreateTabPath(CGRect p_rect, double p_radius, bool p_
 	return t_path;
 }
 
-static void MCMacThemeDrawFrame(CGContextRef p_context, const MCThemeDrawInfo& p_info)
+static void MCMacThemeSetFrameGray(CGContextRef p_context, const MCThemeDrawInfo& p_info)
 {
 	bool t_disabled = MCMacThemeHasState(p_info, WTHEME_STATE_DISABLED);
 	double t_gray;
@@ -579,11 +540,32 @@ static void MCMacThemeDrawFrame(CGContextRef p_context, const MCThemeDrawInfo& p
 		t_gray = t_disabled ? 0.30 : 0.42;
 	else
 		t_gray = t_disabled ? 0.82 : 0.70;
+	MCMacThemeSetGray(p_context, t_gray, 1.0, true);
+}
 
+static void MCMacThemeDrawFrame(CGContextRef p_context, const MCThemeDrawInfo& p_info)
+{
 	// (One point in on each side)
 	const MCRectangle& t_dest = p_info . dest;
-	MCMacThemeSetGray(p_context, t_gray, 1.0, true);
+	MCMacThemeSetFrameGray(p_context, p_info);
 	MCMacThemeFillFrame(p_context, CGRectMake(t_dest . x + 1, t_dest . y + 1, t_dest . width - 2, t_dest . height - 2));
+}
+
+static void MCMacThemeDrawGroup(CGContextRef p_context, const MCThemeDrawInfo& p_info)
+{
+	// (A frame goes over what is in the group, so only a fill has a colour inside)
+	if (p_info . type == WTHEME_TYPE_GROUP_FILL || p_info . type == WTHEME_TYPE_SECONDARYGROUP_FILL)
+	{
+		NSRect t_frame;
+		t_frame = MCMacThemeGetNSRect(p_info . bounds);
+		MCMacThemeDrawTurned(p_context, p_info, t_frame, ^{
+			[[NSColor controlBackgroundColor] setFill];
+			NSRectFill(NSMakeRect(0, 0, t_frame . size . width, t_frame . size . height));
+		});
+	}
+
+	MCMacThemeSetFrameGray(p_context, p_info);
+	MCMacThemeFillFrame(p_context, MCMacThemeGetCGRect(p_info . bounds));
 }
 
 static void MCMacThemeDrawTabPane(CGContextRef p_context, const MCThemeDrawInfo& p_info)
