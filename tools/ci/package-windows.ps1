@@ -34,8 +34,7 @@
           into the root of a source checkout gives the same layout as a build.
 
       OXT-Beyond-<ver>-win-x86_64-symbols.zip
-          The *.pdb files, under win-x86_64-bin\ with their relative paths,
-          plus the licence files.
+          The *.pdb files, under win-x86_64-bin\ with their relative paths.
 
       OXT-Beyond-<ver>-xtalk-sources.zip (only with -XtalkSourcesZip)
           Every file of the xTalk Suite extensions that
@@ -161,9 +160,7 @@ $Platform = 'win-x86_64'
 $BinName = "$Platform-bin"
 $Product = 'OXT-Beyond'
 $ExeName = "$Product.exe"
-# (tools/oxt/package.py ALL_LICENCE_FILES)
-$LicenseFiles = @('LICENSE', 'LICENSE-EXCEPTION.md', 'ADDITIONAL-TERMS.md', 'THIRD-PARTY-NOTICES.md',
-    'Open Source Licenses.txt')
+$LicenseFiles = @('LICENSE', 'LICENSE-EXCEPTION.md', 'ADDITIONAL-TERMS.md', 'THIRD-PARTY-NOTICES.md')
 
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 
@@ -482,7 +479,7 @@ foreach ($rel in $binFiles) {
     else { $binNoPdb.Add((New-Entry $src "$BinName/$rel")) }
 }
 Write-Host "Build output: $($binNoPdb.Count) files, plus $($binPdb.Count) *.pdb files"
-if ($binPdb.Count -eq 0) { Write-Warning "No *.pdb files in $BinDir; the symbols zip will hold only the licence files." }
+if ($binPdb.Count -eq 0) { Write-Warning "No *.pdb files in $BinDir; the symbols zip will be empty." }
 
 # The licence files as staged (package.py gives them CRLF line endings)
 $licenseEntries = New-Object System.Collections.Generic.List[object]
@@ -510,10 +507,7 @@ foreach ($e in $licenseEntries) { $binZipEntries.Add($e) }
 Write-Zip $binPath $binZipEntries @()
 
 Write-Host "Writing $SymZipName ..."
-$symZipEntries = New-Object System.Collections.Generic.List[object]
-foreach ($e in $binPdb) { $symZipEntries.Add($e) }
-foreach ($e in $licenseEntries) { $symZipEntries.Add($e) }
-Write-Zip $symPath $symZipEntries @()
+Write-Zip $symPath $binPdb @()
 
 # The pinned xTalk files, exactly as package.py fetched and verified them
 # (from the same cache; --offline, so nothing is downloaded again)

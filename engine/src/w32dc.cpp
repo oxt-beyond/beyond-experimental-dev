@@ -603,6 +603,15 @@ int32_t MCScreenDC::getcursorextentbelowhotspot(void)
 // Windows implementation of getsystemappearance - detect dark mode from registry
 void MCScreenDC::getsystemappearance(MCSystemAppearance &r_appearance)
 {
+	// OXT-Beyond: light while a page is printed (forcelightappearance,
+	// w32dcs.cpp)
+	extern bool MCWin32LightAppearanceIsForced(void);
+	if (MCWin32LightAppearanceIsForced())
+	{
+		r_appearance = kMCSystemAppearanceLight;
+		return;
+	}
+
 	// Check Windows registry for dark mode setting. Only AppsUseLightTheme is
 	// read: it is the "app mode" setting that applications follow;
 	// SystemUsesLightTheme is the one for the taskbar and the Start menu.

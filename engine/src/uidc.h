@@ -696,6 +696,15 @@ public:
 	
 	virtual void getsystemappearance(MCSystemAppearance &r_appearance);
 	virtual void updatesystemappearance(void);
+
+	// OXT-Beyond: while p_force is true the appearance is light, whatever
+	// the system's is: getsystemappearance says so, and what is drawn takes
+	// the light colours, those the theme gives and those kept here. For a
+	// page that is printed (MCPrinter::DoPrint). Returns whether it was
+	// forced before, to put it back. Windows, macOS and the web have it;
+	// elsewhere it does nothing (on Linux a dark desktop's colours are its
+	// GTK theme's, which has no light ones to give).
+	virtual bool forcelightappearance(bool p_force);
     
     //
 

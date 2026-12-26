@@ -178,12 +178,8 @@
       total += n;
       var c = lane.querySelector('.count');
       if (c) c.textContent = n;
-    });
-    // (a status can have more than one lane)
-    buttons.forEach(function (b) {
-      var f = b.getAttribute('data-filter');
-      var n = b.querySelector('.n');
-      if (n && f !== 'all') n.textContent = board.querySelectorAll('.lane[data-status="' + f + '"] li').length;
+      var b = filters.querySelector('[data-filter="' + lane.getAttribute('data-status') + '"] .n');
+      if (b) b.textContent = n;
     });
     var all = filters.querySelector('[data-filter="all"] .n');
     if (all) all.textContent = total;

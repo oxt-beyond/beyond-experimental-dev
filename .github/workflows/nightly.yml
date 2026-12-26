@@ -116,7 +116,6 @@ on:
       - tools/ci/android_runs.py
       - tools/ci/workflow_paths.py
       - tools/ci/release_assets.py
-      - tools/ci/public_repos.py
       - tools/oxt/components.py
 
 permissions:

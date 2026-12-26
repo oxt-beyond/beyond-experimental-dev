@@ -1819,13 +1819,26 @@ MCEmscriptenHandleWindowClose(uint32_t p_window)
 
 extern "C" int32_t MCEmscriptenGetSystemAppearanceIsDark(void);
 
+/* True while a page is printed: it is drawn in the light appearance, as the
+ * desktop engines draw theirs (MCPrinter::DoPrint). The colours are read
+ * from the appearance as they are drawn (em-theme.cpp), so this is all */
+static bool s_light_appearance_forced = false;
+
 void
 MCScreenDC::getsystemappearance(MCSystemAppearance &r_appearance)
 {
-	if (MCEmscriptenGetSystemAppearanceIsDark() != 0)
+	if (!s_light_appearance_forced && MCEmscriptenGetSystemAppearanceIsDark() != 0)
 		r_appearance = kMCSystemAppearanceDark;
 	else
 		r_appearance = kMCSystemAppearanceLight;
+}
+
+bool
+MCScreenDC::forcelightappearance(bool p_force)
+{
+	bool t_was_forced = s_light_appearance_forced;
+	s_light_appearance_forced = p_force;
+	return t_was_forced;
 }
 
 /* Every stack is drawn again in the colours of the new appearance (they are

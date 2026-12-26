@@ -133,12 +133,7 @@ my_context_install_suspend_resume_hook(struct mysql_async_context *b,
 uint mysql_port=0;
 my_string mysql_unix_port=0;
 
-/* OXT-Beyond: 20 seconds on Windows, as in MySQL Connector/C 6.0 */
-#ifdef _WIN32
-#define CONNECT_TIMEOUT 20
-#else
 #define CONNECT_TIMEOUT 0
-#endif
 
 struct st_mariadb_methods MARIADB_DEFAULT_METHODS;
 
@@ -415,39 +410,6 @@ void free_rows(MYSQL_DATA *cur)
   }
 }
 
-/*
-  OXT-Beyond: whether a statement is a LOAD, which may send a file of this
-  computer to the server. White space and comments may come before it, as
-  MySQL Connector/C 6.0 took any statement.
-*/
-static my_bool is_load_statement(const char *pos, size_t length)
-{
-  const char *end= pos + length;
-
-  while (pos < end)
-  {
-    if (isspace((uchar) *pos))
-      pos++;
-    else if (*pos == '#' || (end - pos > 1 && pos[0] == '-' && pos[1] == '-'))
-    {
-      while (pos < end && *pos != '\n')
-        pos++;
-    }
-    else if (end - pos > 1 && pos[0] == '/' && pos[1] == '*')
-    {
-      pos+= 2;
-      while (end - pos > 1 && !(pos[0] == '*' && pos[1] == '/'))
-        pos++;
-      if (end - pos <= 1)
-        return 0;
-      pos+= 2;
-    }
-    else
-      break;
-  }
-  return end - pos >= 4 && strncasecmp(pos, "load", 4) == 0;
-}
-
 int
 mthd_my_send_cmd(MYSQL *mysql,enum enum_server_command command, const char *arg,
 	       size_t length, my_bool skip_check, void *opt_arg)
@@ -457,16 +419,7 @@ mthd_my_send_cmd(MYSQL *mysql,enum enum_server_command command, const char *arg,
 
   /* CONC-589: If reconnect option was specified, we have to check if the connection
                (socket) is still available */
-  /* OXT-Beyond: checked without the reconnect option as well, when no result is
-     being read, as MySQL Connector/C 6.0 did (net_clear in its net_serv.c).
-     Then a query on a connection that the server closed while it was idle
-     says "MySQL server has gone away", which scripts look for to connect
-     again, and not that the connection was lost during the query */
-  if (command != COM_QUIT &&
-      (mysql->options.reconnect ||
-       (mysql->status == MYSQL_STATUS_READY &&
-        !(mysql->server_status & SERVER_MORE_RESULTS_EXIST))) &&
-      !ma_pvio_is_alive(mysql->net.pvio))
+  if (command != COM_QUIT && mysql->options.reconnect && !ma_pvio_is_alive(mysql->net.pvio))
   {
     ma_pvio_close(mysql->net.pvio);
     mysql->net.pvio= NULL;
@@ -500,9 +453,10 @@ mthd_my_send_cmd(MYSQL *mysql,enum enum_server_command command, const char *arg,
   {
     if ((mysql->options.client_flag & CLIENT_LOCAL_FILES) &&
          mysql->options.extension && mysql->extension->auto_local_infile == WAIT_FOR_QUERY &&
-         arg && is_load_statement(arg, length ? length : strlen(arg)))
+         arg && (*arg == 'l' || *arg == 'L'))
     {
-      mysql->extension->auto_local_infile= ACCEPT_FILE_REQUEST;
+      if (strncasecmp(arg, "load", 4) == 0)
+        mysql->extension->auto_local_infile= ACCEPT_FILE_REQUEST;
     }
   }
 
@@ -1999,32 +1953,14 @@ restart:
     goto error;
   }
  */
-  /*
-    OXT-Beyond: the errors of a server that says nothing, or hangs up at once,
-    are worded as MySQL Connector/C 6.0 worded them. With a connect timeout,
-    which was also the time until the server's first bytes, that was an error
-    of its own.
-  */
-  errno= 0;
   if ((pkt_length=ma_net_safe_read(mysql)) == packet_error)
   {
 
     unsigned int code= mysql->net.last_errno;
-    if (code == CR_SERVER_LOST && errno == ETIMEDOUT &&
-        mysql->options.connect_timeout)
-#ifdef _WIN32
+    if (code == CR_SERVER_LOST)
       my_set_error(mysql, CR_SERVER_LOST, SQLSTATE_UNKNOWN,
                  ER(CR_SERVER_LOST_EXTENDED),
-                 "waiting for initial communication packet",
-                 errno);
-#else
-      my_set_error(mysql, CR_CONN_HOST_ERROR, SQLSTATE_UNKNOWN,
-                 ER(CR_CONN_HOST_ERROR), host ? host : "localhost", EINTR);
-#endif
-    else if (code == CR_SERVER_LOST)
-      my_set_error(mysql, CR_SERVER_LOST, SQLSTATE_UNKNOWN,
-                 ER(CR_SERVER_LOST_EXTENDED),
-                 "reading initial communication packet",
+                 "handshake: reading initial communication packet",
                  errno);
     else if (IS_MYSQL_ERROR(code) || IS_MARIADB_ERROR(code))
       ; /* not forged - generated on the client side */
@@ -2042,14 +1978,6 @@ restart:
   }
   end= (char *)net->read_pos;
   end_pkt= (char *)net->read_pos + pkt_length;
-
-  /*
-    OXT-Beyond: the server has answered, so the read and write timeouts hold for
-    the rest of the login, as in MySQL Connector/C 6.0. The connect timeout is
-    for the connection and the server's first packet.
-  */
-  ma_pvio_set_timeout(net->pvio, PVIO_READ_TIMEOUT, mysql->options.read_timeout);
-  ma_pvio_set_timeout(net->pvio, PVIO_WRITE_TIMEOUT, mysql->options.write_timeout);
 
   /* Check if version of protocol matches current one */
 
