@@ -80,40 +80,10 @@
 name: Build (Windows)
 
 on:
-  # No tags here: release.yml builds them (see the header).
-  #
-  # MAIN (2026-12-25). A merge starts no build: main's newest commit is
-  # built once a night instead (build-linux.yml says why). The one push
-  # that still builds at once changes what the libraries and the downloads
-  # in the Actions cache are made from, which pull requests take from
-  # main's runs.
-  # tools/ci/tests/test_build_paths.py holds this list to the cache keys.
+  # No tags here: release.yml builds them (see the header)
   push:
     branches: [main]
-    paths:
-      - 'prebuilt/**'
-      - 'thirdparty/**'
-      - 'gyp/**'
-      - 'config/*.gypi'
-      - 'make.cmd'
-      - 'tools/ci/build-windows.ps1'
-      - 'tools/oxt/external-assets.json'
-      - 'tools/oxt/xtalk-extensions.json'
-  # DRAFT PULL REQUESTS (2026-11-06). A draft runs none of this workflow's
-  # jobs but the first, `gate`, which asks GitHub whether the pull request
-  # is a draft now; every other job needs it and its `if:` ends in
-  # `needs.gate.outputs.build != 'false'`. Marking the pull request ready
-  # (ready_for_review, below) starts the whole run on its newest commit. A
-  # draft is work in progress whose commits land minutes apart, and each
-  # one used to start this full build only for the next to cancel it (26
-  # of 52 builds on 2026-11-06 00:38-02:15 UTC). CI checks still run on
-  # every draft commit. A push, a dispatch and a call from release.yml
-  # have no pull request, so the gate says build there without asking.
-  # tools/ci/tests/test_draft_builds.py holds every job to it.
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths-ignore:
+    paths-ignore: &build-paths-ignore
       # Nothing that goes into this platform's build, packages or checks:
       # the Markdown files at the top of the repository, the changelog
       # fragments (changelog), GitHub's issue and pull request forms,
@@ -228,6 +198,21 @@ on:
       - 'tools/ci/web-tests-baseline.txt'
       - 'tools/ci/web-tests.livecodescript'
       - 'tools/ci/web_tests.py'
+  # DRAFT PULL REQUESTS (2026-11-06). A draft runs none of this workflow's
+  # jobs but the first, `gate`, which asks GitHub whether the pull request
+  # is a draft now; every other job needs it and its `if:` ends in
+  # `needs.gate.outputs.build != 'false'`. Marking the pull request ready
+  # (ready_for_review, below) starts the whole run on its newest commit. A
+  # draft is work in progress whose commits land minutes apart, and each
+  # one used to start this full build only for the next to cancel it (26
+  # of 52 builds on 2026-11-06 00:38-02:15 UTC). CI checks still run on
+  # every draft commit. A push, a dispatch and a call from release.yml
+  # have no pull request, so the gate says build there without asking.
+  # tools/ci/tests/test_draft_builds.py holds every job to it.
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore: *build-paths-ignore
   workflow_dispatch:
     inputs:
       no_external_assets:
@@ -280,9 +265,7 @@ concurrency:
   # main with no finished build for an hour or more. Now the running main
   # build finishes, and GitHub keeps only the NEWEST waiting one behind it
   # (a third push replaces the second while it waits), so a burst still
-  # costs at most two builds. Tag builds always run to completion. (Few
-  # pushes to main build now, see "MAIN" above; the night's run is one by
-  # hand, and the same holds for it.)
+  # costs at most two builds. Tag builds always run to completion.
   # tools/ci/tests/test_build_paths.py holds it.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
 
@@ -321,32 +304,16 @@ jobs:
   #     continue-on-error does not cover that. A job with this condition
   #     is skipped, and only one whose condition has !cancelled() starts.
   # So the one call that could hang is given up after 30 seconds
-  # (`timeout`), and the two steps after it have a limit of their own that
-  # continue-on-error covers, which leaves them all inside the job's ten
-  # minutes, and the second case is left to a runner that hangs outside
-  # the steps. Not seen: what such a run's own conclusion is.
-  #
-  # KEPT RESULTS (2026-12-25). A push to a pull request also skips the
-  # other jobs when the last finished round tested the same change and
-  # passed: a push that only takes in main, or only rewords a changelog
-  # line, used to build and test on every platform what had just passed.
-  # tools/ci/kept_result.py says what "the same change" is and what is
-  # not tested again (the change on top of what other pull requests have
-  # brought to main since, which main's nightly builds do). Only a sure
-  # answer skips: whatever goes wrong here, the first step's answer
-  # stands, and the run builds. The notice on the run's page names the run
-  # whose result it keeps, and "Re-run all jobs" builds after all.
-  #
-  # A skipped matrix job reports no check under its own name (above), so a
-  # result is never kept where main's branch protection waits for checks
-  # by name.
+  # (`timeout`), which leaves the step far inside the job's five minutes,
+  # and the second case is left to a runner that hangs outside the step.
+  # Not seen: what such a run's own conclusion is.
   #
   # A draft's run now ends as passed, not skipped, since the gate itself
   # ran: its notice on the run's page says that nothing was built. The job
   # is the same text in build-windows.yml, build-linux.yml,
-  # build-macos.yml, web-ide.yml and web-host.yml;
-  # tools/ci/tests/test_draft_builds.py runs its first step and holds the
-  # five equal, and test_kept_result.py the rest.
+  # build-macos.yml, web-ide.yml and web-host.yml, and it needs no
+  # checkout; tools/ci/tests/test_draft_builds.py runs its step and holds
+  # the five equal.
   gate:
     name: Draft check
     # Seth's Linux PC takes this short job while the repository variable
@@ -354,10 +321,10 @@ jobs:
     # only; otherwise, and for every fork, GitHub's ubuntu-24.04
     # (BUILDING.md, "Continuous integration"; test_pc_runners.py holds it)
     runs-on: ${{ (vars.PC_RUNNERS_LINUX == 'on' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","Linux","X64","seth-pc"]')) || 'ubuntu-24.04' }}
-    timeout-minutes: 10
+    timeout-minutes: 5
     continue-on-error: true
     outputs:
-      build: ${{ steps.kept.outputs.build || steps.ask.outputs.build }}
+      build: ${{ steps.ask.outputs.build }}
     steps:
       - name: Ask whether the pull request is a draft now
         id: ask
@@ -384,7 +351,7 @@ jobs:
                 echo "::notice::Pull request #$PR_NUMBER is a draft: this run builds nothing. Marking it ready for review starts the builds."
                 ;;
               false)
-                echo "Pull request #$PR_NUMBER is ready for review."
+                echo "Pull request #$PR_NUMBER is ready for review: this run builds."
                 ;;
               *)
                 echo "::warning::GitHub did not say whether pull request #$PR_NUMBER is a draft, so this run builds."
@@ -394,40 +361,6 @@ jobs:
             echo "No pull request ($EVENT_NAME): this run builds."
           fi
           echo "build=$build" >> "$GITHUB_OUTPUT"
-      # The last round's result is kept when the change is the same (see
-      # "KEPT RESULTS" in build-windows.yml)
-      - name: Get the script that compares it with the last round
-        id: script
-        if: ${{ github.event_name == 'pull_request' && steps.ask.outputs.build != 'false' && github.run_attempt == 1 }}
-        continue-on-error: true
-        timeout-minutes: 2
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          path: kept-result
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /.github/workflows/
-            /tools/ci/kept_result.py
-            /tools/ci/workflow_paths.py
-      - name: Ask whether the last round tested the same change
-        id: kept
-        if: ${{ steps.script.outcome == 'success' }}
-        continue-on-error: true
-        timeout-minutes: 4
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          WORKFLOW: ${{ github.workflow_ref }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-          BRANCH: ${{ github.event.pull_request.head.ref }}
-          MERGE: ${{ github.sha }}
-          RUN: ${{ github.run_id }}
-        run: |
-          python3 kept-result/tools/ci/kept_result.py --repo "$REPO" --workflow "$WORKFLOW" \
-            --head-repo "$HEAD_REPO" --branch "$BRANCH" --merge "$MERGE" --run "$RUN" \
-            --output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
 
   # The documentation data of the packages (docs.yml), which the build job
   # packages: it takes a few minutes, before the build starts
@@ -1375,7 +1308,7 @@ jobs:
       # For a person to look through: a page with each window light and
       # dark side by side (tools/ci/ui_tour_page.py), uploaded with the
       # snapshots and the tour's lines as an artifact of their own, which
-      # the job summary links; after a build of main, ide-screenshots.yml
+      # the job summary links; after a push to main, ide-screenshots.yml
       # puts the newest of each platform on the branch ide-screenshots
       - name: IDE screenshots, review page
         if: ${{ !cancelled() && steps.ui_tour_light.conclusion != 'skipped' }}
@@ -1446,19 +1379,6 @@ jobs:
               Copy-Item -Destination $logs -Force
           }
           if ($code -ne 0) { throw "web_check.py failed with exit code $code" }
-
-      # The legacy engine tests of engine/exec-tests, written for LiveCode
-      # 5.5 on Windows in 2012, as the Linux build runs them (see there).
-      # Their baseline, tools/ci/exec-tests-baseline.txt with its Windows
-      # supplements, says why each entry fails. They act on the desktop:
-      # they start and end Notepad and cmd.exe, write keys of their own to
-      # the registry, and use the clipboard; so they are the last to run.
-      # Half a minute
-      - name: Legacy engine tests
-        if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
-        timeout-minutes: 15
-        run: python tools/ci/run_engine_tests.py --bin win-x86_64-bin --suite exec --jobs 4
-          --baseline tools/ci/exec-tests-baseline.txt --log "$env:RUNNER_TEMP\build-logs\exec-tests.log"
 
       - name: Collect logs
         id: collect_logs
@@ -1934,13 +1854,6 @@ jobs:
           python tools/oxt/make_runtimes_asset.py --check-bin "win-x86=OXT-Beyond-win-x86-bin.zip"
           if ($LASTEXITCODE -ne 0) { throw "make_runtimes_asset.py --check-bin failed with exit code $LASTEXITCODE" }
 
-      # The legacy engine tests of 2012, as the win-x86_64 job runs them
-      - name: Legacy engine tests
-        if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
-        timeout-minutes: 15
-        run: python tools/ci/run_engine_tests.py --bin win-x86-bin --arch x86 --suite exec --jobs 4
-          --baseline tools/ci/exec-tests-baseline.txt --log "$env:RUNNER_TEMP\build-logs\exec-tests.log"
-
       # Externals that were made before this build, loaded into it and used,
       # as the win-x86_64 job does (tools/ci/old_externals_check.py): here
       # the 32-bit ones of LiveCode 9.6.3, from 2021. Most externals that
@@ -1949,36 +1862,6 @@ jobs:
         if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
         timeout-minutes: 15
         run: python tools/ci/old_externals_check.py --bin win-x86-bin --out "$env:RUNNER_TEMP\build-logs\old-externals"
-
-      # What this build's programs export, as the win-x86_64 job compares
-      # it: here with the runtime for standalones that the newest release
-      # has from this build (about 170 MB)
-      - name: The newest release
-        id: release
-        if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
-        timeout-minutes: 15
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: SethMorrowSoftware/beyond-experimental
-        run: |
-          $dir = Join-Path $env:RUNNER_TEMP 'newest-release'
-          $found = python tools/ci/fetch_newest_release.py --repo $env:REPO --suffix=-runtime-windows-x86-32.zip --dir $dir
-          if ($LASTEXITCODE -ne 0) { throw "fetch_newest_release.py failed with exit code $LASTEXITCODE" }
-          if (-not $found) { throw "no release of $env:REPO with this runtime to compare with" }
-          $tag, $zip = $found -split ' ', 2
-          Write-Host "The release compared with: $tag of $env:REPO"
-          & (Join-Path $env:ProgramFiles '7-Zip\7z.exe') x -y "-o$dir" $zip | Select-Object -Last 8 | Write-Host
-          if ($LASTEXITCODE -ne 0) { throw "7z exited with code $LASTEXITCODE" }
-          "bin=$dir" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-
-      - name: Exported names, the newest release and this build
-        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
-        timeout-minutes: 5
-        env:
-          RELEASE_BIN: ${{ steps.release.outputs.bin }}
-        run: python tools/ci/binary_compare.py --before "$env:RELEASE_BIN" --after win-x86-bin --runtime
-          --title "Exported names, the newest release and this build"
-          --removed tools/ci/removed-exports.txt --fail-on-missing
 
       - name: Collect logs
         if: always()

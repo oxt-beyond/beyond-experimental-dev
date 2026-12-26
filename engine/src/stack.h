@@ -366,8 +366,6 @@ public:
 	virtual void applyrect(const MCRectangle &nrect);
 
     virtual void removereferences(void);
-	// What close() does after its messages
-	void finishclosing(void);
     Boolean dodel(void);
 	virtual Boolean del(bool p_check_flag);
     virtual bool isdeletable(bool p_check_flag);
@@ -826,8 +824,6 @@ public:
 	void removevclip(MCVideoClip *vptr);
 	void appendcontrol(MCControl *cptr);
 	void removecontrol(MCControl *cptr);
-	// Takes a shared group off all the cards but its parent
-	void removefromcards(MCGroup *p_group);
 	void appendcard(MCCard *cptr);
 	void removecard(MCCard *cptr);
 	MCObject *getsubstackobjid(Chunk_term type, uint4 inid);

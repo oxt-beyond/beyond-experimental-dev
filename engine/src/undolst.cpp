@@ -73,17 +73,6 @@ void MCUndonode::undo()
 	object->undo(savedata);
 }
 
-bool MCUndonode::canundo(void) const
-{
-	if (savedata->type != UT_DELETE)
-		return true;
-
-	MCObject *t_owner = object->getparent();
-	while (t_owner != nil && t_owner->gettype() != CT_STACK)
-		t_owner = t_owner->getparent();
-	return t_owner != nil;
-}
-
 MCUndolist::MCUndolist()
 {
 	nodes = NULL;
@@ -181,12 +170,6 @@ Boolean MCUndolist::undo()
 			MCUndonode *t_current;
 			t_current = nodes;
 			nodes -> remove(nodes);
-
-			if (!t_current -> canundo())
-			{
-				delete t_current;
-				continue;
-			}
 
 			t_current -> undo();
 			t_current -> insertto(t_new_nodes);

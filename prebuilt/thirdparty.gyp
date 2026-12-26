@@ -940,7 +940,7 @@
 			},
 		},
 		{
-			'target_name': 'thirdparty_prebuilt_pcre2',
+			'target_name': 'thirdparty_prebuilt_pcre',
 			'type': 'none',
 
 			'toolsets': ['host','target'],
@@ -954,12 +954,12 @@
 			{
 				'include_dirs':
 				[
-					'../thirdparty/libpcre2/include',
+					'../thirdparty/libpcre/include',
 				],
 
 				'defines':
 				[
-					'PCRE2_STATIC=1',
+					'PCRE_STATIC=1',
 				],
 			},
 
@@ -977,13 +977,13 @@
 									{
 										'libraries':
 										[
-											'lib/mac/libpcre2.a',
+											'lib/mac/libpcre.a',
 										],
 									},
 									{
 										'libraries':
 										[
-											'-lpcre2',
+											'-lpcre',
 										],
 									},
 								],
@@ -995,7 +995,7 @@
 						{
 							'libraries':
 							[
-								'-lpcre2',
+								'-lpcre',
 							],
 						},
 					],
@@ -1009,7 +1009,7 @@
 									{
 										'libraries':
 										[
-											'-lpcre2',
+											'-lpcre',
 										],
 									},
 								],
@@ -1021,7 +1021,7 @@
 						{							
 							'libraries':
 							[
-								'-llibpcre2',
+								'-llibpcre',
 							],
 						},
 					],
@@ -1030,7 +1030,7 @@
 						{
 							'libraries':
 							[
-								'-lpcre2',
+								'-lpcre',
 							],
 						},
 					],

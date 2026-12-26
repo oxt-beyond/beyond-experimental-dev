@@ -585,31 +585,19 @@ on TestEffectiveRectIsUpdatedWhileScreenIsLocked
    delete stack "TestStack" 
 end TestEffectiveRectIsUpdatedWhileScreenIsLocked
 
--- Runs a script beside this one in an engine of its own, without windows if
--- this one has none
-private command _RunInAnEngine pFile
+on TestUngroupAndQuit
+    -- Bug 21500: run a subprocess in which we ungroup a group and
+    -- then quit, to test that it no longer crashes
    local tStackToRun, tOptions
    put the effective filename of me into tStackToRun
    set the itemdelimiter to slash
    if the environment is not "server" then
-      put pFile into item -1 of tStackToRun
+      put "_ungroupandquit.livecodescript" into item -1 of tStackToRun
       if the environment contains "command line" then
          put "-ui" into tOptions
       end if
    end if
    TestRunStack tOptions, tStackToRun
-   return the result
-end _RunInAnEngine
-
-on TestUngroupAndQuit
-    -- Bug 21500: run a subprocess in which we ungroup a group and
-    -- then quit, to test that it no longer crashes
-   _RunInAnEngine "_ungroupandquit.livecodescript"
    TestAssert "ungroup does not crash on quit", the result is empty
 end TestUngroupAndQuit
-
-on TestUngroupDeleteAndQuit
-   _RunInAnEngine "_ungroupdeleteandquit.livecodescript"
-   TestAssert "nor when the stack of the group is deleted after it", the result is empty
-end TestUngroupDeleteAndQuit
 

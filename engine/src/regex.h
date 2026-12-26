@@ -14,10 +14,6 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
-/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
-   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
-   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
-
 //
 // regex code for match functions
 //
@@ -32,8 +28,9 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 //regex structure
 typedef struct
 {
-	// The compiled pattern, a pcre2_code
-	void *re_code;
+	void *re_pcre;
+	size_t re_nsub;
+	size_t re_erroffset;
 	// JS-2013-07-01: [[ EnhancedFilter ]] The pattern associated with the compiled
 	//   regexp (used by the cache).
 	MCStringRef re_pattern;
@@ -59,6 +56,7 @@ regmatch_t;
 typedef struct _regexp
 {
 	regex_t *rexp;
+	uint2 nsubs;
 	regmatch_t matchinfo[NSUBEXP];
 }
 regexp;
@@ -70,7 +68,7 @@ int MCR_exec(regexp *prog, MCStringRef string, MCRange p_range);
 void MCR_copyerror(MCStringRef &r_error);
 void MCR_free(regex_t *prog);
 
-// JS-2013-07-01: [[ EnhancedFilter ]] Clear out the cache.
+// JS-2013-07-01: [[ EnhancedFilter ]] Clear out the PCRE cache.
 void MCR_clearcache();
 
 #endif

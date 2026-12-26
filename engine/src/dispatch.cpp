@@ -1562,10 +1562,8 @@ void MCDispatch::wclose(Window w)
 	if (target != NULL && !target -> getextendedstate(ECS_DISABLED_FOR_MODAL))
 	{
 		Exec_stat stat = target->getcurcard()->message(MCM_close_stack_request);
-		// (A handler may have deleted the stack)
-		if ((stat == ES_NOT_HANDLED || stat == ES_PASS) && !target->isdeleted())
+		if (stat == ES_NOT_HANDLED || stat == ES_PASS)
 		{
-			MCObjectKeeper t_keeper(target);
 			target->kunfocus();
 			target->close();
 			target->checkdestroy();
@@ -1722,12 +1720,6 @@ void MCDispatch::wmdrag(Window w)
         // the OS' drag board.
         MCdragboard->PushUpdates(true);
         
-        // OXT-Beyond: this drag is over nothing yet. What another program
-        // dropped something on last was still here, and dodrop() took it for
-        // where this one ended when that was in another program too: the
-        // source got no dragEnd.
-        MCdragdest = nil;
-
         // Begin the drag-drop modal loop
 		MCdragaction = MCscreen -> dodragdrop(w, MCallowabledragactions, t_image, t_image != NULL ? &MCdragimageoffset : NULL);
 

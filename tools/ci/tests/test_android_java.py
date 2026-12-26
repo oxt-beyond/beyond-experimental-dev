@@ -2636,8 +2636,7 @@ class OneSystem(unittest.TestCase):
         self.assertIn('android_java.py build', workflow)
         self.assertIn('overlay --root "$JAVA_IDE" --classes', workflow)
         self.assertIn('--probe java', workflow)
-        from workflow_paths import paths as pull_request_paths
-        paths = pull_request_paths(os.path.join(REPO, '.github', 'workflows', 'android.yml'))
+        paths = workflow_paths(workflow, 'android-paths')
         for rel in ('tools/ci/android_java.py', 'engine/src/java/com/runrev/android/Utils.java',
                     'engine/engine-sources.gypi'):
             self.assertTrue(starts(paths, rel), rel)

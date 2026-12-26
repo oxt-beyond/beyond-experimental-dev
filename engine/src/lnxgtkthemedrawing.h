@@ -170,10 +170,7 @@ extern "C"
 	    MOZ_GTK_SPINBUTTON,
 	    MOZ_GTK_MENUITEMHIGHLIGHT,
 	    MOZ_GTK_SCALE_TRACK_VERTICAL,
-	    MOZ_GTK_SCALE_TRACK_HORIZONTAL,
-	    /* Paints the knob of a GtkScale. */
-	    MOZ_GTK_SCALE_THUMB_VERTICAL,
-	    MOZ_GTK_SCALE_THUMB_HORIZONTAL
+	    MOZ_GTK_SCALE_TRACK_HORIZONTAL
 	} GtkThemeWidgetType;
 
 	/*** General library functions ***/
@@ -312,10 +309,6 @@ extern "C"
 
 	/* The theme's font: free it with pango_font_description_free */
 	PangoFontDescription *moz_gtk3_copy_font(void);
-
-	/* What is filled of a GtkEntry: how far in it starts on each side, how
-	   round its corners are, and whether it goes on below the frame's line */
-	void moz_gtk3_get_entry_inside(GtkBorder *inset, gint *radius, gboolean *below_frame);
 #endif
 
 #ifdef __cplusplus

@@ -25,19 +25,26 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 --
 -- Environment:
 --    OXT_PRINT_LOG       the file to append lines to (below)
---    OXT_PRINT_PDF       the PDF to print the card to
---    OXT_PRINT_PICTURE   the PNG file for a snapshot of the card, as the
---                        screen would show it
+--    OXT_PRINT_LIBRARY   the PDF to print the card to with "open printing to
+--                        pdf", which revpdfprinter writes
+--    OXT_PRINT_SYSTEM    the PDF to print the card to with the system's own
+--                        printing: Windows' "Microsoft Print to PDF", and on
+--                        a Mac a print job that goes to a file
+--    OXT_PRINT_BEFORE    the PNG files for snapshots of the card, as the
+--    OXT_PRINT_AFTER     screen would show it, before and after it is printed
 --
 -- The script logs
 --
---    SCREEN <before or after> <the systemAppearance> <r,g,b> <r,g,b> <hex>
+--    SCREEN <before or after> <the systemAppearance> <r,g,b> <r,g,b>
 --                   before and after the card is printed: the effective
---                   backgroundColor of the card, the effective
---                   foregroundColor of a field, and the MD5 digest of the
---                   snapshot. A page that left the light appearance behind
---                   it would show here
---    PRINTED <the result of open printing>|<the result of close printing>
+--                   backgroundColor of the card and the effective
+--                   foregroundColor of a field. A page that left the light
+--                   appearance behind it would show here, and in the
+--                   snapshots
+--    PRINTED <library or system> <the result of open printing>|<the result
+--                   of close printing>
+--    NOPRINTER <the printers there are>    when "Microsoft Print to PDF" is
+--                   not one of them: nothing was printed with the system's
 --    CHANGED <n>    how many times the stack was sent systemAppearanceChanged
 --    DONE
 --
@@ -46,6 +53,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 -- two pages differ.
 
 constant kStack = "PrintAppearance"
+constant kPrinter = "Microsoft Print to PDF"
 
 local sChanged
 
@@ -172,19 +180,35 @@ private command makeStack
    go stack kStack
 end makeStack
 
-private function picture
+private command logScreen pWhen, pFile
    local tPicture
    export snapshot from card 1 of stack kStack to tPicture as PNG
-   return tPicture
-end picture
-
-private command logScreen pWhen, pPicture
-   local tDigest
-   get binaryDecode("H*", md5Digest(pPicture), tDigest)
+   put tPicture into URL ("binfile:" & pFile)
    logLine "SCREEN" && pWhen && the systemAppearance \
          && the effective backgroundColor of card 1 of stack kStack \
-         && the effective foregroundColor of field "Words" of stack kStack && tDigest
+         && the effective foregroundColor of field "Words" of stack kStack
 end logScreen
+
+private command printCard pWay
+   local tOpened
+   if pWay is "library" then
+      open printing to pdf $OXT_PRINT_LIBRARY
+   else
+      if the platform is "Win32" then
+         if kPrinter is not among the lines of the availablePrinters then
+            logLine "NOPRINTER" && replaceText(the availablePrinters, return, ", ")
+            exit printCard
+         end if
+         set the printerName to kPrinter
+      end if
+      set the printerOutput to "file:" & $OXT_PRINT_SYSTEM
+      open printing
+   end if
+   put the result into tOpened
+   print card 1 of stack kStack into 40,40,440,480
+   close printing
+   logLine "PRINTED" && pWay && tOpened & "|" & the result
+end printCard
 
 on startup
    logLine "INFO platform=" & the platform & " version=" & the version & " systemVersion=" & the systemVersion
@@ -193,25 +217,17 @@ on startup
 end startup
 
 on printCheck
-   local tPicture, tOpened, tClosed
    put 0 into sChanged
    try
       makeStack
       wait 500 milliseconds with messages
+      logScreen "before", $OXT_PRINT_BEFORE
 
-      put picture() into tPicture
-      put tPicture into URL ("binfile:" & $OXT_PRINT_PICTURE)
-      logScreen "before", tPicture
-
-      open printing to pdf $OXT_PRINT_PDF
-      put the result into tOpened
-      print card 1 of stack kStack into 40,40,440,480
-      close printing
-      put the result into tClosed
-      logLine "PRINTED" && tOpened & "|" & tClosed
+      printCard "library"
+      printCard "system"
 
       wait 500 milliseconds with messages
-      logScreen "after", picture()
+      logScreen "after", $OXT_PRINT_AFTER
       logLine "CHANGED" && sChanged
    catch tError
       logLine "ERROR" && line 1 of tError

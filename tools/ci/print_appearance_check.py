@@ -28,17 +28,20 @@ tools/ci/print-appearance-check.livecodescript twice: with the system set to
 the dark appearance and to the light one, as a user sets it (ui_tour.py's
 set_windows and set_mac), which is put back at the end. The script makes a
 card with a control of each kind, none with a colour of its own but one
-white field, and prints it to a PDF. Then:
+white field, and prints it in the two ways an engine prints: to a PDF that
+revpdfprinter writes ("open printing to pdf"), and with the system's own
+printing into a file ("Microsoft Print to PDF" on Windows, where that
+printer is there, and a Mac's print job). Then:
 
   1. the engine was in the appearance that was set: the systemAppearance,
      and the card's ground and a field's words, dark and light or the other
      way round (else the check could not tell anything);
   2. printing left the screen as it was: the same three, and the same
-     snapshot of the card, before and after it, and no
+     snapshot of the card but for a few pixels, before and after it, and no
      systemAppearanceChanged message;
   3. the card was printed: a PDF with its words in it;
-  4. the page of the dark appearance is the light one's, to the last byte
-     but for the time the PDF was made.
+  4. each page of the dark appearance is the light one's, to the last byte
+     but for the time the PDF was made and its ID.
 
 Up to OXT-Beyond 0.2.10 a card printed on a dark Windows computer came out
 as the screen shows it, a page of 32,32,32 with white words. On a dark Mac
@@ -72,6 +75,7 @@ sys.path.insert(0, HERE)
 import check_native_deps  # noqa: E402
 import package  # noqa: E402
 import run_livecode_check as rlc  # noqa: E402
+import lessons_check  # noqa: E402
 import media_check  # noqa: E402
 import standalone_check  # noqa: E402
 import ui_tour  # noqa: E402
@@ -79,6 +83,8 @@ import ui_tour  # noqa: E402
 SCRIPT = os.path.join(HERE, 'print-appearance-check.livecodescript')
 APPEARANCES = ('dark', 'light')
 PDF_LIBRARY = {'windows': 'revpdfprinter.dll', 'mac': 'revpdfprinter.bundle'}
+# How the script prints, and what that is called here
+WAYS = {'library': 'the page written by revpdfprinter', 'system': 'the page of the system\'s own printing'}
 
 # A colour is dark below DARK and light above LIGHT (luma, 0-255: the
 # grounds are 32 and 240 on Windows, 37 and 255 on a Mac, and the words 0
@@ -89,7 +95,12 @@ DARK, LIGHT = 100, 160
 # fields and the names of 13 buttons
 WORDS = 15
 
-SCREEN = re.compile(r'^SCREEN (before|after) (\S+) (\d+),(\d+),(\d+) (\d+),(\d+),(\d+) ([0-9a-f]{32})$')
+# Two snapshots of the card are the same screen while no more than this share
+# of their pixels is another colour, one whose luma is at least STEP away: a
+# light appearance left on a dark screen changes nearly every pixel
+SHARE, STEP = 0.02, 40
+
+SCREEN = re.compile(r'^SCREEN (before|after) (\S+) (\d+),(\d+),(\d+) (\d+),(\d+),(\d+)$')
 
 
 def gha():
@@ -103,13 +114,13 @@ def luma(rgb):
 
 def screens(log):
     """{'before' and 'after': (the systemAppearance, the card's ground, a
-    field's words, the digest of the snapshot)} of a run's log."""
+    field's words)} of a run's log."""
     out = {}
     for x in log:
         m = SCREEN.match(x)
         if m:
             n = [int(v) for v in m.groups()[2:8]]
-            out[m.group(1)] = (m.group(2), tuple(n[:3]), tuple(n[3:]), m.group(9))
+            out[m.group(1)] = (m.group(2), tuple(n[:3]), tuple(n[3:]))
     return out
 
 
@@ -125,10 +136,33 @@ def said(screen):
     return 'the systemAppearance %s, the card %d,%d,%d, words %d,%d,%d' % ((screen[0],) + screen[1] + screen[2])
 
 
+def changed_pixels(before, after):
+    """(how many pixels of two snapshots, (width, height, RGB bytes) each,
+    differ in luma by STEP or more, how many there are, the box around
+    those that do as (left, top, right, bottom) or None)."""
+    width, height, a = before
+    b = after[2]
+    if after[:2] != (width, height):
+        return width * height, width * height, (0, 0, width, height)
+    count, box = 0, None
+    for y in range(height):
+        row = y * width * 3
+        if a[row:row + width * 3] == b[row:row + width * 3]:
+            continue
+        for x in range(width):
+            at = row + x * 3
+            if abs(luma(a[at:at + 3]) - luma(b[at:at + 3])) >= STEP:
+                count += 1
+                box = ((x, y, x + 1, y + 1) if box is None
+                       else (min(box[0], x), box[1], max(box[2], x + 1), y + 1))
+    return count, width * height, box
+
+
 def page(data):
-    """A PDF without the time it was made, which is all that two PDFs of
-    the same page differ in."""
-    return re.sub(rb'/(?:CreationDate|ModDate)\s*\([^)]*\)', b'', data)
+    """A PDF without the time it was made and its ID, which are all that
+    two PDFs of the same page differ in."""
+    data = re.sub(rb'/(?:CreationDate|ModDate)\s*\([^)]*\)', b'', data)
+    return re.sub(rb'/ID\s*\[[^\]]*\]', b'', data)
 
 
 def drawing(data):
@@ -172,9 +206,10 @@ def by_value(names):
     return sorted(names, key=lambda x: [int(v) for v in x.split(',')])
 
 
-def check_run(appearance, log, pdf, check):
-    """The checks of one appearance's run: its log and its PDF (None when it
-    wrote none)."""
+def check_run(appearance, log, pdfs, pictures, check):
+    """The checks of one appearance's run: its log, its PDFs (a way of WAYS:
+    the bytes, or None when it wrote none) and its two snapshots (what
+    lessons_check.read_png gives, or None)."""
     name = 'the %s appearance' % appearance
     seen = screens(log)
     before, after = seen.get('before'), seen.get('after')
@@ -185,25 +220,33 @@ def check_run(appearance, log, pdf, check):
         ok = before[0] == appearance and (
             ground < DARK and words > LIGHT if appearance == 'dark' else ground > LIGHT and words < DARK)
         check(name, 'the engine is in it', ok, said(before))
-    check(name, 'printing leaves the screen as it was', before is not None and before == after,
-          'the script did not say' if before is None or after is None
-          else 'the same colours and the same snapshot' if before == after
-          else 'before: %s; after: %s%s' % (said(before), said(after),
-                                            '' if before[3] == after[3] else '; another snapshot'))
+    what = 'printing leaves the screen as it was'
+    if before is None or after is None or None in pictures:
+        check(name, what, False, 'the script did not say')
+    else:
+        count, whole, box = changed_pixels(*pictures)
+        check(name, what, before == after and count <= SHARE * whole,
+              '%s; %s' % ('the same colours' if before == after else 'before: %s; after: %s' % (said(before), said(after)),
+                          'the same snapshot' if pictures[0] == pictures[1]
+                          else '%d of the snapshot\'s %d pixels are another colour%s'
+                          % (count, whole, ', in %d,%d,%d,%d' % box if box else '')))
     changed = after_word(log, 'CHANGED')
     check(name, 'printing sends no systemAppearanceChanged', changed == '0', '%s sent' % (changed or 'not logged:'))
-    printed = after_word(log, 'PRINTED')
-    pieces = pieces_of_text(pdf) if pdf else 0
-    check(name, 'the card is printed', printed == '|' and pdf is not None and pdf.startswith(b'%PDF')
-          and pieces >= WORDS,
-          'open and close printing said "%s"; %s' % (
-              'nothing: not logged' if printed is None else printed,
-              'no PDF' if pdf is None else 'a PDF of %d bytes with %d pieces of text' % (len(pdf), pieces)))
+    for way in WAYS:
+        if way == 'system' and after_word(log, 'NOPRINTER') is not None:
+            continue
+        pdf = pdfs[way]
+        printed = after_word(log, 'PRINTED ' + way)
+        pieces = pieces_of_text(pdf) if pdf else 0
+        check(name, WAYS[way], printed == '|' and pdf is not None and pdf.startswith(b'%PDF') and pieces >= WORDS,
+              'open and close printing said "%s"; %s' % (
+                  'nothing: not logged' if printed is None else printed,
+                  'no PDF' if pdf is None else 'a PDF of %d bytes with %d pieces of text' % (len(pdf), pieces)))
 
 
-def check_pages(dark, light, check):
-    """The page of the dark appearance against the light one's."""
-    what = 'its page is the light appearance\'s'
+def check_pages(way, dark, light, check):
+    """One way's page of the dark appearance against the light one's."""
+    what = WAYS[way] + ' is the light appearance\'s'
     if dark is None or light is None:
         check('the dark appearance', what, False, 'there are not two pages')
         return
@@ -231,6 +274,14 @@ def read_bytes(path):
         return f.read()
 
 
+def read_picture(path):
+    """A snapshot's (width, height, RGB bytes), or None."""
+    try:
+        return lessons_check.read_png(path)
+    except (OSError, ValueError, zlib.error):
+        return None
+
+
 def add_pdf_library(tools, p, engine):
     """Puts the runtime's library that writes PDFs beside the engine, where
     a built standalone has it and the engine looks for it."""
@@ -248,9 +299,11 @@ def add_pdf_library(tools, p, engine):
 
 
 def run_engine(engine, folder, appearance, timeout):
-    """Prints the card once; (the log, the PDF, a problem or None)."""
-    paths = {k: os.path.join(folder, '%s.%s' % (appearance, e))
-             for k, e in (('OXT_PRINT_LOG', 'log'), ('OXT_PRINT_PDF', 'pdf'), ('OXT_PRINT_PICTURE', 'png'))}
+    """Prints the card; (the log, the PDFs, the snapshots before and after
+    it, a problem or None)."""
+    paths = {'OXT_PRINT_' + k: os.path.join(folder, '%s%s' % (appearance, e))
+             for k, e in (('LOG', '.log'), ('LIBRARY', '-library.pdf'), ('SYSTEM', '-system.pdf'),
+                          ('BEFORE', '-before.png'), ('AFTER', '-after.png'))}
     for path in paths.values():
         if os.path.exists(path):
             os.remove(path)
@@ -268,7 +321,8 @@ def run_engine(engine, folder, appearance, timeout):
     log = read_log(paths['OXT_PRINT_LOG'])
     if problem is None and 'DONE' not in log:
         problem = 'the engine ended before the script did (exit code %s)' % proc.returncode
-    return log, read_bytes(paths['OXT_PRINT_PDF']), problem
+    return (log, {way: read_bytes(paths['OXT_PRINT_' + way.upper()]) for way in WAYS},
+            (read_picture(paths['OXT_PRINT_BEFORE']), read_picture(paths['OXT_PRINT_AFTER'])), problem)
 
 
 def main(argv=None):
@@ -289,7 +343,7 @@ def main(argv=None):
         rlc.log('Print appearance check: Windows and macOS only; nothing to check for %s here.' % p.name)
         return 0
 
-    lines, problems, temp_dirs, pdfs = [], [], [], {}
+    lines, problems, temp_dirs, pdfs, skipped = [], [], [], {}, False
 
     def check(name, what, ok, detail):
         line = '%s %s: %s (%s)' % ('PASS' if ok else 'FAIL', name, what, detail)
@@ -312,14 +366,17 @@ def main(argv=None):
         for appearance in APPEARANCES:
             restore = (ui_tour.set_mac if p.family == 'mac' else ui_tour.set_windows)(appearance)
             try:
-                log, pdfs[appearance], problem = run_engine(engine, folder, appearance, args.timeout)
+                log, pdfs[appearance], pictures, problem = run_engine(engine, folder, appearance, args.timeout)
             finally:
                 restore()
-            lines += ['%s (the %s appearance)' % (x, appearance) for x in log if x.startswith('INFO ')]
+            lines += ['%s (the %s appearance)' % (x, appearance) for x in log if x.startswith(('INFO ', 'NOPRINTER'))]
             problems += ['the %s appearance: %s' % (appearance, x)
                          for x in [y[6:] for y in log if y.startswith('ERROR ')] + [problem] if x]
-            check_run(appearance, log, pdfs[appearance], check)
-        check_pages(pdfs['dark'], pdfs['light'], check)
+            check_run(appearance, log, pdfs[appearance], pictures, check)
+            skipped = skipped or after_word(log, 'NOPRINTER') is not None
+        for way in WAYS:
+            if way == 'library' or not skipped:
+                check_pages(way, pdfs['dark'][way], pdfs['light'][way], check)
     except (rlc.CheckError, OSError) as e:
         problems.append(str(e))
     finally:

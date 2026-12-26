@@ -14,10 +14,6 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
-/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
-   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
-   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
-
 //
 // MCselected object list and clipboard class declarations
 //
@@ -26,8 +22,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "dllst.h"
 #include "stack.h"
-
-#include <vector>
 
 class MCSellist
 {
@@ -42,10 +36,6 @@ private:
 	int2 lastx, lasty;
 	Boolean locked;
 	Boolean dropclone;
-
-	// How many cards and groups are closing, and what was selected in them
-	uindex_t m_closing;
-	std::vector<MCObjectHandle> m_closed;
     
     void Clean();
     bool IsDeletable();
@@ -84,29 +74,7 @@ public:
 	}
 	void redraw();
 
-	// A selected object that closes is no longer selected, and says so with a
-	// message. What closes with its card or group waits for the last of them:
-	// then a handler of the message can delete any of them.
-	void removeclosed(MCObject *objptr);
-	void beginclosing(void);
-	void endclosing(void);
-
 private:
 	bool clipboard(bool p_is_cut);
 };
-
-// While a card or a group closes what is in it
-class MCSellistClosing
-{
-public:
-	MCSellistClosing(void);
-	~MCSellistClosing(void);
-
-private:
-	MCSellistClosing(const MCSellistClosing&);
-	MCSellistClosing& operator=(const MCSellistClosing&);
-
-	MCSellist *m_list;
-};
-
 #endif

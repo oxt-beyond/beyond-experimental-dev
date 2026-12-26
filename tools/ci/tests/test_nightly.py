@@ -18,8 +18,8 @@
 
 The cutoff takes main's newest commit only when a build uses something
 that changed since the published nightly, starts the builds that commit
-has none of, and records it in a draft; the plan publishes only when every
-platform has a passed build of that commit (or of an earlier one
+has none of, and records it in a draft; the plan publishes only when all
+three platforms have a passed build of that commit (or of an earlier one
 from which only files that build leaves out changed), never of a later
 one; the files are checked as a release's are; and the nightly is never
 taken for a release (its tag does not begin with v). GitHub's answers are
@@ -71,27 +71,18 @@ def release(rid, tag, commit, draft=False, created='2026-12-10T06:23:00Z', cut=C
 
 ARTIFACTS = {'build-windows.yml': ['OXT-Beyond-win-x86_64'],
              'build-macos.yml': ['OXT-Beyond-mac-universal'],
-             'build-linux.yml': ['OXT-Beyond-linux-x86_64', 'OXT-Beyond-linux-arm64', 'OXT-Beyond-Remote-Kit'],
-             'linux-gtk3.yml': ['OXT-Beyond-linux-x86_64-gtk3', 'OXT-Beyond-linux-arm64-gtk3']}
-# (what the notes command is given for them)
-RUNS = {'windows': '1', 'macos': '2', 'linux': '3', 'linux-gtk3': '4'}
-
-
-def checked(sha=HEAD, start=900):
-    """Main's other checks, each with a run of the commit already."""
-    return dict((wf, [run(start + i, sha, event='workflow_dispatch')]) for i, wf in enumerate(nightly.CHECKS))
+             'build-linux.yml': ['OXT-Beyond-linux-x86_64', 'OXT-Beyond-linux-arm64', 'OXT-Beyond-Remote-Kit']}
 
 
 class FakeGitHub(object):
     """GitHub's answers for repository o/r. compare: {'BASE...HEAD':
-    (status, files)}; runs: {workflow: [run]} (main's other checks: one of
-    HEAD each unless given); artifacts: {run id: names} (default: its
-    workflow's); notes: {job id: messages}."""
+    (status, files)}; runs: {workflow: [run]}; artifacts: {run id: names}
+    (default: its workflow's); notes: {job id: messages}."""
 
     def __init__(self, head=HEAD, runs=None, compare=None, releases=(), nightly_release=None,
                  artifacts=None, notes=None, version='0.2.9'):
         self.head = head
-        self.runs = dict(checked(), **(runs or {}))
+        self.runs = runs or {}
         self.compare = {
             '%s...%s' % (DOCS, HEAD): ('ahead', ['README.md', 'changelog/9.md']),
             '%s...%s' % (OLD, HEAD): ('ahead', ['engine/src/stack.cpp']),
@@ -229,15 +220,13 @@ class TheCutoff(unittest.TestCase):
         return status, why, writes.calls, started
 
     def test_starts_the_builds_the_commit_has_none_of_and_records_it(self):
-        # Windows and Linux were built by the push; macOS was not, nor was
-        # Linux with GTK 3
+        # Windows and Linux were built by the push; macOS was not
         runs = {'build-windows.yml': [run(1, HEAD)], 'build-linux.yml': [run(2, HEAD)],
-                'build-macos.yml': [run(3, OLD, event='workflow_dispatch')],
-                'linux-gtk3.yml': [run(4, OLD, event='workflow_dispatch')]}
+                'build-macos.yml': [run(3, OLD, event='workflow_dispatch')]}
         older = release(7, 'nightly-2026-12-09', OLD, draft=True)
         status, why, writes, started = self.cut(FakeGitHub(runs=runs, releases=[older]))
         self.assertEqual(status, 0)
-        self.assertEqual(started, ['build-macos.yml', 'linux-gtk3.yml'])
+        self.assertEqual(started, ['build-macos.yml'])
         # the older night waiting for its builds is given up, with its tag
         self.assertEqual([w[:2] for w in writes], [
             ('DELETE', 'repos/o/r/releases/7'),
@@ -310,111 +299,6 @@ class TheCutoff(unittest.TestCase):
     def test_github_refusing_a_build_fails_the_run(self):
         status, _, _, _ = self.cut(FakeGitHub(), start_ok=False)
         self.assertEqual(status, 1)
-
-    def test_a_night_after_merges_starts_every_build(self):
-        # no merge starts one since 2026-12-25: main's newest runs are the
-        # night's before
-        runs = dict((wf, [run(i, OLD, event='workflow_dispatch')]) for i, wf in enumerate(ARTIFACTS, 1))
-        status, _, writes, started = self.cut(FakeGitHub(runs=runs))
-        self.assertEqual(status, 0)
-        self.assertEqual(started, ['build-windows.yml', 'build-macos.yml', 'build-linux.yml', 'linux-gtk3.yml'])
-        self.assertEqual(writes[-1][2]['target_commitish'], HEAD)
-
-
-class MainsOtherChecks(unittest.TestCase):
-    """The web IDE's and Android's checks of main, which no merge starts
-    since 2026-12-25: the cutoff does (nightly.CHECKS)."""
-
-    def cut(self, api, dry_run=False, refuse=()):
-        writes, started = Writes(), []
-
-        def start(repo, wf, branch):
-            started.append((wf, branch))
-            return wf not in refuse
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            status, why = nightly.cutoff(args(dry_run=dry_run), api=api, write=writes, start=start,
-                                         now=datetime.datetime(2026, 12, 10, 6, 23, tzinfo=datetime.timezone.utc))
-        return status, why, writes.calls, [wf for wf, branch in started if branch == 'main'], out.getvalue()
-
-    def changed(self, *files, **kw):
-        """Main, with its builds and files changed since the checks' runs."""
-        runs = dict(every_platform(), **checked(OLD))
-        return FakeGitHub(runs=runs, compare={'%s...%s' % (OLD, HEAD): ('ahead', list(files))}, **kw)
-
-    def test_each_is_started_for_the_files_of_its_own_list(self):
-        for files, wanted in ((['engine/src/stack.cpp'], ['web-ide.yml', 'android-engine.yml']),
-                              (['ide/Toolset/home.livecodescript'], ['web-ide.yml', 'android-engine.yml']),
-                              (['tools/pages/lessons/first.md'], ['web-ide.yml', 'android-engine.yml']),
-                              (['tests/lcs/core/math.livecodescript'], ['android-engine.yml']),
-                              (['tools/ci/android_check.py'], ['android-engine.yml', 'android.yml']),
-                              (['ide/Toolset/palettes/standalone settings/'
-                                'revstandalonesettingsandroidbehavior.livecodescript'],
-                               ['web-ide.yml', 'android-engine.yml', 'android.yml']),
-                              (['.github/workflows/web-ide.yml'], ['web-ide.yml']),
-                              (['README.md', 'changelog/9.md', 'docs/guides/a.md', 'Installer/x.txt'], [])):
-            with self.subTest(files=files):
-                status, why, writes, started, _ = self.cut(self.changed(*files))
-                self.assertEqual((status, started), (0, wanted))
-                self.assertEqual([w for w in why if w.startswith('started')],
-                                 ['started %s on main' % wf for wf in wanted])
-                # and the night is recorded whatever they are
-                self.assertEqual(writes[-1][2]['target_commitish'], HEAD)
-
-    def test_after_the_builds(self):
-        runs = dict((wf, [run(i, OLD)]) for i, wf in enumerate(list(ARTIFACTS) + ['web-ide.yml'], 1))
-        _, _, _, started, _ = self.cut(FakeGitHub(runs=runs))
-        self.assertEqual(started, ['build-windows.yml', 'build-macos.yml', 'build-linux.yml', 'linux-gtk3.yml',
-                                   'web-ide.yml'])
-
-    def test_also_on_a_night_without_a_nightly(self):
-        # the site's scripts go into no package, so no nightly is due for
-        # them, but the web IDE's checks are for them too
-        api = self.changed('tools/pages/build_pages.py',
-                           nightly_release=release(1, 'nightly-2026-12-09-0623', OLD))
-        status, why, writes, started, _ = self.cut(api)
-        self.assertIn('no new nightly', why[0])
-        self.assertEqual((status, writes, started), (0, [], ['web-ide.yml', 'android-engine.yml']))
-
-    def test_one_that_github_does_not_start_is_a_warning(self):
-        # the night does not wait for it, and the next cutoff looks again
-        status, why, writes, started, said = self.cut(self.changed('engine/src/stack.cpp'), refuse=('web-ide.yml',))
-        self.assertEqual((status, started), (0, ['web-ide.yml', 'android-engine.yml']))
-        self.assertIn('GitHub did not start web-ide.yml on main: the next cutoff looks again', why)
-        self.assertIn('::warning::GitHub did not start web-ide.yml', said)
-        self.assertNotIn('::error::', said)
-        self.assertEqual(writes[-1][2]['target_commitish'], HEAD)
-
-    def test_a_dry_run_starts_none(self):
-        status, why, writes, started, _ = self.cut(self.changed('engine/src/stack.cpp'), dry_run=True)
-        self.assertEqual((status, writes, started), (0, [], []))
-        self.assertIn('dry run: web-ide.yml would be started on main', why)
-
-    def test_none_when_main_cannot_be_read(self):
-        # that cutoff fails and stays owed: the run that takes it starts them
-        status, _, _, started, _ = self.cut(FakeGitHub(head=None))
-        self.assertEqual((status, started), (1, []))
-
-    def test_no_push_starts_them_and_the_cutoff_can(self):
-        for wf in nightly.CHECKS:
-            with self.subTest(workflow=wf):
-                on = workflow(wf)[True]
-                self.assertNotIn('push', on)
-                self.assertIn('workflow_dispatch', on)
-                # a run by hand with nothing filled in is the whole check
-                for spec in ((on['workflow_dispatch'] or {}).get('inputs') or {}).values():
-                    self.assertFalse(spec.get('required'), spec)
-                # and the list the cutoff reads is the pull requests'
-                got = nightly.mac_nightly.paths(os.path.join(WORKFLOWS, wf))
-                self.assertGreater(len(got), 5)
-                self.assertEqual(got, on['pull_request']['paths'])
-
-    def test_a_list_that_cannot_be_read_is_every_file(self):
-        real = nightly.mac_nightly.paths
-        nightly.mac_nightly.paths = lambda path: []
-        self.addCleanup(setattr, nightly.mac_nightly, 'paths', real)
-        _, _, _, started, _ = self.cut(self.changed('README.md'))
-        self.assertEqual(started, list(nightly.CHECKS))
 
 
 def utc(text):
@@ -568,23 +452,6 @@ class FindingTheBuilds(unittest.TestCase):
     def find(self, api, wf='build-windows.yml'):
         return nightly.find_build(api, 'o/r', wf, ARTIFACTS[wf], HEAD, nightly.ignore_lists()[wf])
 
-    def test_the_gtk_3_build_leaves_out_what_the_other_linux_build_does(self):
-        # Its workflow names no files that it leaves out. Without a list,
-        # every change would ask for a new build, and a build of the commit
-        # before a change to the documentation would not be the night's
-        lists = nightly.ignore_lists()
-        self.assertEqual(set(lists), set(ARTIFACTS))
-        ours, theirs = lists['linux-gtk3.yml'], lists['build-linux.yml']
-        self.assertGreater(len(ours), 50)
-        # but it is built again for a change to its own workflow
-        self.assertEqual(set(theirs) - set(ours), {'.github/workflows/linux-gtk3.yml'})
-        self.assertEqual(set(ours) - set(theirs), set())
-        for since, state in (['README.md', 'changelog/9.md'], 'ready'), (['.github/workflows/linux-gtk3.yml'], 'none'), \
-                (['engine/src/lnxgtk3.h'], 'none'):
-            api = FakeGitHub(runs={'linux-gtk3.yml': [run(5, LAST, event='workflow_dispatch')]},
-                             compare={'%s...%s' % (LAST, HEAD): ('ahead', since)})
-            self.assertEqual(self.find(api, 'linux-gtk3.yml')[0], state, since)
-
     def test_a_passed_build_of_the_commit(self):
         state, rid, _ = self.find(FakeGitHub(runs={'build-windows.yml': [run(5, HEAD)]}))
         self.assertEqual((state, rid), ('ready', 5))
@@ -689,10 +556,9 @@ class ThePlan(unittest.TestCase):
         self.assertEqual(outputs['commit'], HEAD)
         self.assertEqual(outputs['cutoff'], CUT)
         self.assertEqual(outputs['version'], '0.2.9')
-        self.assertEqual((outputs['windows-run'], outputs['macos-run'], outputs['linux-run'],
-                          outputs['linux-gtk3-run']), ('1', '2', '3', '4'))
-        self.assertEqual((outputs['windows-commit'], outputs['macos-commit'], outputs['linux-commit'],
-                          outputs['linux-gtk3-commit']), (HEAD, HEAD, HEAD, HEAD))
+        self.assertEqual((outputs['windows-run'], outputs['macos-run'], outputs['linux-run']), ('1', '2', '3'))
+        self.assertEqual((outputs['windows-commit'], outputs['macos-commit'], outputs['linux-commit']),
+                         (HEAD, HEAD, HEAD))
         self.assertEqual(outputs['failed'], 'false')
 
     def test_each_platform_s_commit_is_its_run_s(self):
@@ -748,14 +614,6 @@ class ThePlan(unittest.TestCase):
         self.assertEqual(outputs['ready'], 'false')
         self.assertIn('macOS: run 2 has not finished', why)
 
-    def test_the_two_linux_downloads_go_out_together(self):
-        runs = every_platform()
-        runs['linux-gtk3.yml'] = []
-        draft = release(9, 'nightly-2026-12-10', HEAD, draft=True)
-        outputs, why = self.plan(FakeGitHub(runs=runs, releases=[draft]))
-        self.assertEqual(outputs['ready'], 'false')
-        self.assertIn('Linux with GTK 3: no build of %s on main yet' % HEAD[:10], why)
-
     def test_the_newest_draft_is_the_night(self):
         drafts = [release(8, 'nightly-2026-12-09', OLD, draft=True, created='2026-12-09T06:23:00Z'),
                   release(9, 'nightly-2026-12-10', HEAD, draft=True)]
@@ -787,7 +645,7 @@ class TheFiles(unittest.TestCase):
             with open(os.path.join(folder, 'SHA256SUMS'), 'w') as f:
                 f.write('\n'.join(lines) + '\n')
 
-    def test_the_artifacts_in_one_folder(self):
+    def test_the_four_artifacts_in_one_folder(self):
         out = os.path.join(self.dir, 'out')
         problems = nightly.assemble('0.2.9', self.artifacts, out, log=lambda *a: None)
         self.assertEqual(list(problems), [])
@@ -795,11 +653,6 @@ class TheFiles(unittest.TestCase):
         self.assertIn('OXT-Beyond-0.2.9-win-x86_64-setup.exe', names)
         self.assertIn('OXT-Beyond-0.2.9-mac-universal.dmg', names)
         self.assertIn('OXT-Beyond-0.2.9-linux-arm64.AppImage', names)
-        # each Linux download with GTK 2 and with GTK 3
-        for arch in ('x86_64', 'arm64'):
-            for end in ('.tar.xz', '-core.tar.xz', '.AppImage'):
-                self.assertIn('OXT-Beyond-0.2.9-linux-%s%s' % (arch, end), names)
-                self.assertIn('OXT-Beyond-0.2.9-linux-%s-gtk3%s' % (arch, end), names)
         # the components a Core download leaves out, packed in the publish
         # job as a release's are, so that a Core nightly can add them
         self.assertIn('OXT-Beyond-0.2.9-components.txt', names)
@@ -856,7 +709,7 @@ class TheFiles(unittest.TestCase):
         self.assertTrue(any('not downloaded' in p for p in problems))
 
     def test_the_notes(self):
-        text = nightly.notes(HEAD, CUT, '0.2.9', RUNS,
+        text = nightly.notes(HEAD, CUT, '0.2.9', {'windows': '1', 'macos': '2', 'linux': '3'},
                              'https://github.com', 'o/r', generated='* A fix by @someone in #720',
                              sums='abc  OXT-Beyond-0.2.9-mac-universal.dmg')
         self.assertEqual(nightly.marked({'body': text}), (HEAD, CUT))
@@ -864,10 +717,6 @@ class TheFiles(unittest.TestCase):
         self.assertIn('2026-12-10 06:23 UTC', text)
         self.assertIn('https://github.com/o/r/commit/%s' % HEAD, text)
         self.assertIn('[run 2](https://github.com/o/r/actions/runs/2)', text)
-        # which of the two Linux downloads to take, and what the other is
-        self.assertIn('Linux with GTK 3: [run 4](https://github.com/o/r/actions/runs/4)', text)
-        self.assertIn('Take the one without `gtk3` in its name first', text)
-        self.assertIn('An old external that uses GTK 2 itself does not work in it.', text)
         self.assertIn('## Changes since the last release', text)
         # where a Core nightly's components come from
         self.assertIn('Tools > Components... installs them from the nightly it came from', text)
@@ -881,7 +730,8 @@ class TheFiles(unittest.TestCase):
     def test_a_development_repository_s_notes_are_for_the_public_one(self):
         self.assertTrue(nightly.READ_IN)
         for dev, public in nightly.READ_IN.items():
-            text = nightly.notes(HEAD, CUT, '0.2.9', RUNS, 'https://github.com', dev)
+            text = nightly.notes(HEAD, CUT, '0.2.9', {'windows': '1', 'macos': '2', 'linux': '3'},
+                                 'https://github.com', dev)
             self.assertIn('https://github.com/%s/releases?q=nightly' % public, text)
             self.assertIn('https://github.com/%s/commit/%s' % (public, HEAD), text)
             # (the runs are where they ran)
@@ -891,8 +741,8 @@ class TheFiles(unittest.TestCase):
     def test_the_notes_name_each_build_s_commit(self):
         # an IDE finds its nightly by the commit it was built from, which
         # can be earlier than the night's (find_build)
-        text = nightly.notes(HEAD, CUT, '0.2.9', RUNS, 'https://github.com', 'o/r',
-                             builds={'windows': DOCS, 'macos': HEAD, 'linux': HEAD, 'linux-gtk3': HEAD})
+        text = nightly.notes(HEAD, CUT, '0.2.9', {'windows': '1', 'macos': '2', 'linux': '3'},
+                             'https://github.com', 'o/r', builds={'windows': DOCS, 'macos': HEAD, 'linux': HEAD})
         lines = text.split('\n')
         self.assertEqual(lines[0], nightly.mark(HEAD, CUT))
         self.assertEqual(lines[1:3], sorted([nightly.built(DOCS), nightly.built(HEAD)]))
@@ -903,13 +753,12 @@ class TheFiles(unittest.TestCase):
         out = os.path.join(tempfile.mkdtemp(), 'notes.md')
         self.addCleanup(shutil.rmtree, os.path.dirname(out))
         base = ['notes', '--repo', 'o/r', '--commit', HEAD, '--cutoff', CUT, '--version', '0.2.9',
-                '--runs', 'windows=1,macos=2,linux=3,linux-gtk3=4', '--out', out]
-        two = 'windows=%s,macos=%s' % (DOCS, HEAD)
-        self.assertEqual(nightly.main(base + ['--builds', '%s,linux=%s,linux-gtk3=%s' % (two, HEAD, HEAD)]), 0)
+                '--runs', 'windows=1,macos=2,linux=3', '--out', out]
+        self.assertEqual(nightly.main(base + ['--builds', 'windows=%s,macos=%s,linux=%s' % (DOCS, HEAD, HEAD)]), 0)
         with open(out, encoding='utf-8') as f:
             self.assertIn(nightly.built(DOCS), f.read())
-        for bad in (two, '%s,linux=%s' % (two, HEAD), '%s,linux=%s,linux-gtk3=abc' % (two, HEAD),
-                    '%s,linux=%s,linux-gtk3=' % (two, HEAD)):
+        for bad in ('windows=%s,macos=%s' % (HEAD, HEAD), 'windows=%s,macos=%s,linux=abc' % (HEAD, HEAD),
+                    'windows=%s,macos=%s,linux=' % (HEAD, HEAD)):
             with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 nightly.main(base + ['--builds', bad])
 
@@ -925,14 +774,10 @@ class TheWorkflow(unittest.TestCase):
         self.data = workflow('nightly.yml')
         self.on = self.data.get('on', self.data.get(True))
 
-    def publish_script(self):
-        return [s for s in self.data['jobs']['publish']['steps']
-                if s.get('name') == 'Check the packages and publish them as the nightly'][0]['run']
-
     def test_triggers(self):
         # the night's start, and a look every hour for a night whose
-        # builds have passed (the builds the cutoff starts wake no
-        # workflow_run: they were started with the workflow's token), which
+        # builds have passed (the macOS build the cutoff starts wakes no
+        # workflow_run: it was started with the workflow's token), which
         # takes the cutoff too when the 06:23 run never came
         crons = [c['cron'] for c in self.on['schedule']]
         self.assertEqual(crons, ['23 6 * * *', '53 * * * *'])
@@ -941,9 +786,9 @@ class TheWorkflow(unittest.TestCase):
         self.assertEqual((int(hour), int(minute)), nightly.CUTOFF_AT)
         self.assertEqual(self.on['workflow_run']['branches'], ['main'])
         self.assertEqual(set(self.on['workflow_run']['workflows']),
-                         {'Build (Windows)', 'Build (Linux)', 'GTK 3 build (Linux)', 'Build (macOS)'})
-        self.assertEqual(sorted(self.on['workflow_run']['workflows']),
-                         sorted(workflow(wf)['name'] for _, wf, _ in nightly.PLATFORMS))
+                         {'Build (Windows)', 'Build (Linux)', 'Build (macOS)'})
+        for name in ('build-windows.yml', 'build-linux.yml', 'build-macos.yml'):
+            self.assertIn(workflow(name)['name'], self.on['workflow_run']['workflows'])
         self.assertIn('.github/workflows/nightly.yml', self.on['pull_request']['paths'])
         self.assertIn('tools/ci/nightly.py', self.on['pull_request']['paths'])
 
@@ -1000,12 +845,6 @@ class TheWorkflow(unittest.TestCase):
                 self.assertEqual(run_id, '${{ steps.plan.outputs.%s-run }}' % platform)
         self.assertEqual(set(got), set(nightly.ARTIFACTS))
 
-    def test_the_notes_are_given_every_platform_s_run_and_commit(self):
-        env = [step['env'] for step in self.data['jobs']['publish']['steps'] if 'RUNS' in step.get('env', {})][0]
-        for key, what in ('RUNS', 'run'), ('BUILDS', 'commit'):
-            self.assertEqual(env[key], ','.join('%s=${{ steps.plan.outputs.%s-%s }}' % (p, p, what)
-                                                for p, _, _ in nightly.PLATFORMS))
-
     def test_the_linux_build_packs_the_kit_the_nightly_takes(self):
         build = workflow('build-linux.yml')
         steps = build['jobs']['package']['steps']
@@ -1051,7 +890,7 @@ class TheWorkflow(unittest.TestCase):
         self.assertIn('github.event.workflow_run.head_repository.full_name == github.repository', cond)
 
     def test_published_where_the_draft_stands_never_the_latest(self):
-        publish = self.publish_script()
+        publish = self.data['jobs']['publish']['steps'][-1]['run']
         # the files go into the draft, are checked, and then it is published
         upload = publish.index('gh release upload "$DRAFT_TAG" ./* --clobber')
         checked = publish.index('release_assets.py check-uploaded')
@@ -1063,7 +902,7 @@ class TheWorkflow(unittest.TestCase):
         self.assertLess(made, publish.index('nightly.py retire --repo "$GH_REPO" --keep "$DRAFT"'))
 
     def test_the_run_that_took_the_cutoff_publishes_the_night(self):
-        # the builds the cutoff starts wake no workflow_run (they are
+        # the macOS build the cutoff starts wakes no workflow_run (it is
         # started with the workflow's token), and GitHub's schedules came
         # hours late on 2026-12-11: the cutoff's own run waits and publishes
         job = self.data['jobs']['publish']
@@ -1085,37 +924,17 @@ class TheWorkflow(unittest.TestCase):
         # workflows had changed after it (HTTP 403, 2026-12-11), both as a
         # new release and as a draft moved to a new tag: the cutoff makes
         # the tag, and the publish run only checks it
-        publish = self.publish_script()
+        publish = self.data['jobs']['publish']['steps'][-1]['run']
         self.assertNotIn('gh release create', publish)
         self.assertNotIn('git/refs', publish)
         self.assertNotIn(' tag_name=', publish.replace('generate-notes" -f tag_name="$DRAFT_TAG"', ''))
         self.assertIn('commits/refs/tags/$DRAFT_TAG', publish)
 
     def test_the_list_of_changes_ends_at_the_night_s_commit(self):
-        publish = self.publish_script()
+        publish = self.data['jobs']['publish']['steps'][-1]['run']
         self.assertIn('generate-notes" -f tag_name="$DRAFT_TAG"', publish)
         # with no release here to start GitHub's list at, the changelog's lines
         self.assertIn("changelog.py fold --dry-run | grep '^- '", publish)
-
-    def test_the_screenshots_branch_is_refreshed_once_the_builds_have_finished(self):
-        # the night's builds wake ide-screenshots.yml no more than this
-        # workflow, and no merge starts a build that would: without this
-        # the branch would show the last build a push started, for good
-        steps = self.data['jobs']['publish']['steps']
-        step = steps[-1]
-        self.assertEqual(step['name'], 'Refresh the IDE screenshots branch')
-        self.assertIn('gh workflow run ide-screenshots.yml --ref main', step['run'])
-        # a refusal is no failed nightly
-        self.assertIn('::warning::', step['run'])
-        self.assertIn('workflow_dispatch', workflow('ide-screenshots.yml')[True])
-        # after the wait, whatever came of the builds, and after a publish;
-        # not in an hourly run that found nothing ready
-        cond = ' '.join(step['if'].split())
-        self.assertEqual(cond, "!cancelled() && github.event_name != 'pull_request' && "
-                               "(steps.plan.outputs.ready == 'true' || "
-                               "(needs.cutoff.result == 'success' && needs.cutoff.outputs.taken != 'false'))")
-        names = [s.get('name') for s in steps]
-        self.assertLess(names.index("Wait for the night's builds"), len(steps) - 1)
 
     def test_mac_nightly_has_no_schedule_of_its_own(self):
         on = workflow('mac-nightly.yml')

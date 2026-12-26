@@ -75,7 +75,7 @@ MCStacklist::~MCStacklist()
 		delete tptr;
 	}
 	if (menus != NULL)
-		delete[] menus; // OXT-Beyond: (an array, as accelerators is)
+		delete menus;
 	if (accelerators != NULL)
 		delete[] accelerators; /* Allocated with new[] */
 }

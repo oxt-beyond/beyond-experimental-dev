@@ -17,49 +17,6 @@ env:
   RELEASE: https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/v0.2.10/OXT-Beyond-0.2.10
 
 jobs:
-  web:
-    uses: ./.github/workflows/web.yml
-    with:
-      artifact: print-web
-      check: true
-
-  released:
-    name: Released engine, ${{ matrix.runner }}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ macos-15, windows-2022, windows-2025 ]
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - name: Check out
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: Visual styles
-        if: runner.os == 'Windows'
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          Set-Service -Name Themes -StartupType Automatic
-          Start-Service -Name Themes
-          Get-Printer | Format-Table -AutoSize | Out-String | Write-Host
-      - name: Package
-        run: |
-          if [ "$RUNNER_OS" = macOS ]; then F=mac-universal-core.zip; else F=win-x86_64-core-portable.zip; fi
-          curl -sSfL -o "$RUNNER_TEMP/p.zip" "$RELEASE-$F"
-          ls -l "$RUNNER_TEMP/p.zip"
-      - name: Check
-        run: |
-          if [ "$RUNNER_OS" = macOS ]; then PY=python3; P=mac-universal; else PY=python; P=win-x86_64; fi
-          $PY tools/ci/print-temporary.py "$RUNNER_TEMP/p.zip" $P
-      - name: The light page
-        if: ${{ !cancelled() }}
-        run: ${{ runner.os == 'macOS' && 'python3' || 'python' }} tools/ci/pack-temporary.py "$RUNNER_TEMP/released/light.pdf" 0
-
   windows:
     name: New engine, Windows
     runs-on: windows-2022
@@ -163,25 +120,13 @@ jobs:
         with:
           path: new-engine
           key: print-temporary-windows-${{ hashFiles('engine/src/**', 'libgraphics/**', 'libfoundation/**') }}
-      - name: Visual styles
-        continue-on-error: true
-        run: |
-          Set-Service -Name Themes -StartupType Automatic
-          Start-Service -Name Themes
-      - name: Check
-        shell: bash
-        run: |
-          curl -sSfL -o "$RUNNER_TEMP/p.zip" "$RELEASE-win-x86_64-core-portable.zip"
-          python tools/ci/print-temporary.py "$RUNNER_TEMP/p.zip" win-x86_64 new-engine/standalone-community.exe
-      - name: The page
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: python tools/ci/pack-temporary.py "$RUNNER_TEMP/new/dark.pdf" 0
-      - name: The page of the system's own printer
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        shell: bash
-        run: python tools/ci/pack-temporary.py "$RUNNER_TEMP/new-own-printer/dark.pdf" 0
+      - name: Hand the engine on
+        uses: actions/upload-artifact@v7
+        with:
+          name: print-engine-windows
+          path: new-engine
+          if-no-files-found: error
+          retention-days: 1
 
   mac:
     name: New engine, Mac
@@ -278,14 +223,74 @@ jobs:
         with:
           path: new-engine
           key: print-temporary-mac-${{ hashFiles('engine/src/**', 'libgraphics/**', 'libfoundation/**') }}
-      - name: Check
+      - name: Hand the engine on
+        uses: actions/upload-artifact@v7
+        with:
+          name: print-engine-mac
+          path: new-engine
+          if-no-files-found: error
+          retention-days: 1
+
+  check-windows:
+    name: Pages, ${{ matrix.runner }}
+    needs: windows
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ windows-2022, windows-2025 ]
+    defaults:
+      run:
+        shell: bash
+    steps: &steps
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: The engine
+        uses: actions/download-artifact@v8
+        with:
+          name: print-engine-${{ runner.os == 'macOS' && 'mac' || 'windows' }}
+          path: new-engine
+      - name: Visual styles
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: pwsh
         run: |
-          curl -sSfL -o "$RUNNER_TEMP/p.zip" "$RELEASE-mac-universal-core.zip"
-          python3 tools/ci/print-temporary.py "$RUNNER_TEMP/p.zip" mac-universal new-engine/Standalone-Community
+          Set-Service -Name Themes -StartupType Automatic
+          Start-Service -Name Themes
+      - name: Package
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            F=mac-universal-core.zip; PY=python3; P=mac-universal; E=new-engine/Standalone-Community
+          else
+            F=win-x86_64-core-portable.zip; PY=python; P=win-x86_64; E=new-engine/standalone-community.exe
+          fi
+          { echo "PY=$PY"; echo "P=$P"; echo "E=$E"; } >> "$GITHUB_ENV"
+          curl -sSfL -o "$RUNNER_TEMP/p.zip" "$RELEASE-$F"
+      - name: The released engine
+        run: $PY tools/ci/print-temporary.py "$RUNNER_TEMP/p.zip" $P released
+      - name: The new engine
+        if: ${{ !cancelled() }}
+        run: $PY tools/ci/print-temporary.py "$RUNNER_TEMP/p.zip" $P new $E
       - name: The page
         if: ${{ !cancelled() }}
-        run: python3 tools/ci/pack-temporary.py "$RUNNER_TEMP/new/dark.pdf" 0
-      - name: The page of the system's own printing
+        run: $PY tools/ci/pack-temporary.py "$RUNNER_TEMP/new/dark-library.pdf" 0
+      - name: The page, further
         if: ${{ !cancelled() }}
-        continue-on-error: true
-        run: python3 tools/ci/pack-temporary.py "$RUNNER_TEMP/new-own-printer/dark.pdf" 0
+        run: $PY tools/ci/pack-temporary.py "$RUNNER_TEMP/new/dark-library.pdf" 10
+
+  check-mac:
+    name: Pages, ${{ matrix.runner }}
+    needs: mac
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ macos-15, macos-26 ]
+    defaults:
+      run:
+        shell: bash
+    steps: *steps

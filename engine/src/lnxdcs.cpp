@@ -42,17 +42,14 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "globals.h"
 
 #include "mctheme.h"
-#include "osspec.h"
 
 #include "lnxdc.h"
-#include "diagnostics.h"
 #include "lnximagecache.h"
 #include "graphics_util.h"
 
 #include "license.h"
 #include "revbuild.h"
 #include "mode.h"
-#include "variable.h"
 
 #include <langinfo.h>
 #include <fcntl.h>
@@ -255,8 +252,10 @@ Boolean MCScreenDC::open()
     
 	if ((dpy = gdk_display_open(MCdisplayname)) == NULL)
 	{
-		MCDiagnosticsWriteEngineLine("Can't open display %s", MCdisplayname);
-		MCresult -> sets("can't open the display");
+        MCAutoStringRefAsSysString t_cmd;
+        t_cmd.Lock(MCcmd);
+        fprintf(stderr, "%s: Can't open display %s\n",
+                *t_cmd, MCdisplayname);
 		return False;
 	}
 
@@ -342,7 +341,9 @@ Boolean MCScreenDC::open()
         
         if (vis == NULL)
         {
-            MCDiagnosticsWriteEngineLine("Bad visual id %x", MCvisualid);
+            MCAutoStringRefAsSysString t_cmd;
+            t_cmd.Lock(MCcmd);
+            fprintf(stderr, "%s: Bad visual id %x\n", *t_cmd, MCvisualid);
             MCvisualid = 0;
         }
         else
@@ -843,11 +844,13 @@ void MCScreenDC::getsystemappearance(MCSystemAppearance &r_appearance)
 
 void MCScreenDC::sync(Window w)
 {
+	MCLinuxTermHold t_hold;
 	gdk_display_sync(dpy);
 }
 
 void MCScreenDC::flush(Window w)
 {
+	MCLinuxTermHold t_hold;
 	gdk_display_flush(dpy);
 }
 
@@ -1335,7 +1338,6 @@ MCImageBitmap *MCScreenDC::snapshot(MCRectangle &r, uint4 window, MCStringRef di
                     gdk_display_flush(t_display);
                 }
 #endif
-                MCS_answerendsignal();
                 g_main_context_iteration(NULL, TRUE);
                 continue;
             }

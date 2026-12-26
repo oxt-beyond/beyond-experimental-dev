@@ -110,13 +110,11 @@ format.
   --after <your build's> --corpus <folder>`.
 - xTalk Builder extensions find the engine's functions by their exported
   names, and the engine finds those of externals and database drivers in
-  the same way. So a name that the newest release's programs and
-  libraries export and a build's do not fails that build, on every
-  platform (`python3 tools/ci/binary_compare.py --before <release's
+  the same way. So a name that the newest release's Windows programs and
+  libraries export and the build's do not fails "Build win-x86_64"
+  (`python3 tools/ci/binary_compare.py --before <release's
   win-x86_64-bin> --after <your build's>`). A name that nothing can be
-  using goes into `tools/ci/removed-exports.txt`, with the reason. The
-  names that no one chose to export do not count: on Linux and macOS
-  those that begin with an underscore, and ICU's.
+  using goes into `tools/ci/removed-exports.txt`, with the reason.
 - Externals that people have were made years ago, by other compilers.
   Both Windows builds load a set of them and use it
   (`tools/ci/old_externals_check.py --bin <your build's>`): revXML,
@@ -156,15 +154,9 @@ format.
 - Merge `main` into your branch only when GitHub reports a conflict, or
   when your change needs something merged since you started. A pull
   request does not have to be up to date with `main` to be merged, and
-  a push that changes what a platform's build uses builds and tests that
-  platform again (about two hours for all three). Changelog lines go in
-  [changelog](changelog/README.md), so they cause no conflicts.
-- A push that only takes in `main`, or only changes files that a build
-  does not use (the changelog, for example), **keeps the result** of the
-  pull request's last finished round if that passed in the last 24 hours:
-  the builds show as skipped, and the page of the run says which run's
-  result was kept and has its packages. To build all the same, choose
-  "Re-run all jobs" there.
+  every push to it builds and tests all three platforms again (about an
+  hour). Changelog lines go in [changelog](changelog/README.md), so
+  they cause no conflicts.
 - A **draft** pull request runs the CI checks and the other workflows
   that its files start (the Android ones, for example), but the three
   build workflows, the Web IDE workflow and the Web host workflow skip
@@ -175,9 +167,9 @@ format.
   "Platform builds", so that a draft's checks never show all green). Marking
   it ready for review starts them on its newest commit, so work in a
   draft while you are still pushing, and mark it ready when it is done.
-  Merge only after the builds of that run have passed (or a later run
-  has kept their result): the skipped builds of its draft commits show
-  as checks too, but they tested nothing.
+  Merge only after the builds of that run have passed: the skipped
+  builds of its draft commits show as checks too, but they tested
+  nothing.
 
 ### How pull requests are merged
 

@@ -201,9 +201,8 @@ class TheWorkflows(unittest.TestCase):
     def test_web_ide_starts_on_a_change_to_the_action(self):
         workflow = load(os.path.join(WORKFLOWS, 'web-ide.yml'))
         on = workflow.get('on', workflow.get(True))
-        # (a pull request does; the night starts main's run by the same
-        # list, tools/ci/nightly.py)
-        self.assertIn('.github/actions/install-playwright/**', on['pull_request']['paths'])
+        for event in ('push', 'pull_request'):
+            self.assertIn('.github/actions/install-playwright/**', on[event]['paths'], event)
 
 
 if __name__ == '__main__':

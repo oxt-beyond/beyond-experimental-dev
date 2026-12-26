@@ -1041,8 +1041,6 @@ private function probeColorsOpen
       set the defaultStack to "Probe Colors"
       create field "Plain Field"
       set the rect of field "Plain Field" of stack "Probe Colors" to 10,10,190,50
-      -- (no caret, which a page has too when it is printed as it blinks)
-      set the traversalOn of field "Plain Field" of stack "Probe Colors" to false
       -- two check boxes that set no colour, for probeCheckBoxColors: one
       -- unticked and one ticked, clear of the two points
       -- probeDefaultColors reads (100,30 and 100,80)
@@ -1128,32 +1126,6 @@ private function probeDefaultColors
    set the defaultStack to tDefault
    return tResult
 end probeDefaultColors
-
--- The page that probeColorsOpen's stack prints: a PDF of its card, at its
--- own size in the page's top left, as base64. A page is drawn in the light
--- appearance (MCPrinter::DoPrint, engine/src/printer.cpp), on a page that
--- follows a dark browser too, where the card on the screen is dark
-private function probeColorsPage
-   local tFile, tResult, tError
-   if there is not a stack "Probe Colors" then
-      return "no stack"
-   end if
-   put specialFolderPath("temporary") & "/probe-colors.pdf" into tFile
-   try
-      open printing to pdf tFile
-      print card 1 of stack "Probe Colors" into 0,0,200,100
-      close printing
-      put the result into tResult
-      if tResult is empty then
-         put base64Encode(URL ("binfile:" & tFile)) into tResult
-         replace return with empty in tResult
-      end if
-      delete file tFile
-   catch tError
-      put "error" && item 1 of tError into tResult
-   end try
-   return tResult
-end probeColorsPage
 
 -- A stack whose card has a colour of its own, with the controls that took
 -- it on the web where Windows, the Mac and Linux draw their theme's face
@@ -1591,10 +1563,6 @@ function probeReport pWhat
    -- page as built and on the page that follows the browser)
    if pWhat is "checks" then
       return probeCheckBoxColors()
-   end if
-   -- the page that the same stack prints (probeColorsPage)
-   if pWhat is "page" then
-      return probeColorsPage()
    end if
    -- the colours of the controls of a card with a colour of its own
    -- (probeCardColors), in the same way

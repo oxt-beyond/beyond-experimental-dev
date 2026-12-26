@@ -490,10 +490,6 @@ Exec_stat MCHandler::exec(MCExecContext& ctxt, MCParameter *plist)
         
         MCActionsRunAfterStatement();
         
-        // (An exit repeat or a next repeat outside of any repeat is an error too)
-        if (stat == ES_ERROR || stat == ES_EXIT_REPEAT || stat == ES_NEXT_REPEAT)
-            stat = MCB_retrystatement(ctxt, tspr, EE_HANDLER_BADSTATEMENT);
-        
 		switch(stat)
 		{
             case ES_NORMAL:
@@ -505,12 +501,25 @@ Exec_stat MCHandler::exec(MCExecContext& ctxt, MCParameter *plist)
             case ES_EXIT_REPEAT:
             case ES_NEXT_REPEAT:
             case ES_ERROR:
-                MCeerror->add(EE_HANDLER_BADSTATEMENT, tspr->getline(), tspr->getpos(), name);
-                if (MCexitall)
-                    stat = ES_NORMAL;
+                if ((MCtrace || MCnbreakpoints) && !MCtrylock && !MClockerrors)
+                    do
+                    {
+                        MCB_error(ctxt, tspr->getline(), tspr->getpos(), EE_HANDLER_BADSTATEMENT);
+                        ctxt . IgnoreLastError();
+                        tspr->exec_ctxt(ctxt);
+                    }
+				while (MCtrace && (stat = ctxt . GetExecStat()) != ES_NORMAL);
+                if (stat != ES_NORMAL)
+                {
+                    MCeerror->add(EE_HANDLER_BADSTATEMENT, tspr->getline(), tspr->getpos(), name);
+                    if (MCexitall)
+                        stat = ES_NORMAL;
+                    else
+                        stat = ES_ERROR;
+                    tspr = NULL;
+                }
                 else
-                    stat = ES_ERROR;
-                tspr = NULL;
+                    tspr = tspr->getnext();
                 break;
             case ES_RETURN_HANDLER:
                 tspr = NULL;

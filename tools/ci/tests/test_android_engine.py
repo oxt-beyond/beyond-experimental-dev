@@ -2018,8 +2018,7 @@ class Workflow(unittest.TestCase):
         import android_runs
         on = self.wf[True]
         paths = on['pull_request']['paths']
-        # main's run is the night's (nightly.py CHECKS), not a push's
-        self.assertNotIn('push', on)
+        self.assertEqual(paths, on['push']['paths'])
         self.assertEqual(paths[0], '**')
         self.assertIn('.github/workflows/android-engine.yml', paths)
         engine = android_runs.ENGINE_PATHS
