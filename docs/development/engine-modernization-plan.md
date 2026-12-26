@@ -181,6 +181,9 @@ and what differs in it. The GTK 2 build stays the default.
   and ending at a logout. They showed two old faults of the GTK 2 engine, now fixed
   in both: what was dropped on another program could arrive empty, and the engine
   could hang at a logout.
+* An old external that uses GTK 2 itself is left out of the GTK 3 engine, which
+  says so (`tests/lcs/ext/gtk2-external.livecodescript`). At first it was taken, and
+  the first widget it made stopped the engine for good.
 
 **Its second part is a download of its own.** Nightlies and releases carry both
 packages, the GTK 3 one with `gtk3` in its files' names, and the

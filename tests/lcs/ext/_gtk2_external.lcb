@@ -1,0 +1,34 @@
+/*
+Copyright (C) 2026 OXT-Beyond contributors.
+
+This file is part of OXT-Beyond.
+
+OXT-Beyond is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License v3 as published by the Free
+Software Foundation.
+
+OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License
+along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
+
+-- An extension whose native code uses GTK 2 (gtk2-external.livecodescript): the
+-- library is gtk2_external.c's, as revLibraryMapping says
+library com.livecode.lcs_tests.ext.gtk2_external
+
+use com.livecode.foreign
+
+foreign handler _Label(in pText as ZStringNative) returns ZStringNative binds to "c:oxtgtk2external>oxt_gtk2_label!cdecl"
+
+public handler TestGtk2Label(in pText as String) returns String
+	variable tText as String
+	unsafe
+		put _Label(pText) into tText
+	end unsafe
+	return tText
+end handler
+
+end library

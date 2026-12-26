@@ -3953,8 +3953,12 @@ places: on a desktop that names no theme, where GTK 2 takes its plain look
 (Raleigh) and GTK 3 takes Adwaita, and under a theme that gave GTK 2 sizes
 of its own. A slider's knob is drawn as large as the theme has it, in the
 middle of what GTK 2 gave it. An external that uses GTK 2 itself does not
-work in the GTK 3 engine, because one process cannot have both. The
-browsers run in processes of their own, and work in either.
+work in the GTK 3 engine, because one process cannot have both: the first
+widget it made would stop the engine for good. So the engine does not take a
+library that needs GTK 2 (`MCLinuxLibraryUnfit` in
+[`lnxmisc.cpp`](engine/src/lnxmisc.cpp)), and says so: on stderr, and in the
+error of an extension that is bound to one. The browsers run in processes
+of their own, and work in either.
 
 **Checks.** The workflow runs on this build what
 [`build-linux.yml`](.github/workflows/build-linux.yml) runs on the GTK 2

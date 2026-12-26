@@ -814,7 +814,8 @@ What is different in the GTK 3 one:
   `sudo dnf install gtk3`, on Arch Linux `sudo pacman -S gtk3`. Most
   desktops have it.
 - **An old external that uses GTK 2 itself does not work in it**, because one
-  program cannot have both. Keep the GTK 2 download for such an external.
+  program cannot have both. The engine leaves such an external out, and says
+  so on the terminal it was started from. Keep the GTK 2 download for it.
   The externals and extensions that come with OXT-Beyond work in both.
 - Buttons, menus and scrollbars that follow the desktop's theme look as they
   do in the desktop's GTK 3 programs. Scripts get the same results from both.

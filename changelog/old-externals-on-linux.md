@@ -1,0 +1,1 @@
+- Linux, the GTK 3 download: an old external that uses GTK 2 itself is left out, and the terminal says why; an extension that is bound to such a library has the reason in its error. It was taken before, and its first window part stopped the program for good (oxt-beyond/beyond-experimental-dev#NNN)
