@@ -461,6 +461,10 @@ private:
     void DnDClientEvent(GdkEvent*);
 };
 
+// An image of the pixels of that picture, which has 8 bits for each of red, green, blue and
+// alpha; all of the image is opaque (lnximage.cpp)
+bool MCImageBitmapCreateWithGdkPixbuf(GdkPixbuf *p_image, MCImageBitmap *&r_bitmap);
+
 // Whether libgnome is there to open a document or a URL with (LaunchUrl in
 // dsklnx.cpp). An engine without windows does not look for it
 bool MCLinuxHasLibGnome(void);

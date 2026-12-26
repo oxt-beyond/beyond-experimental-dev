@@ -307,8 +307,8 @@ Work left for later. 407 notes, by part of the repository:
 - [engine/src/lnx-window.cpp:716](engine/src/lnx-window.cpp#L716) `TODO: is this just another way of ensuring on-top-ness?`
 - [engine/src/lnxans.cpp:415](engine/src/lnxans.cpp#L415) `TODO : This needs to be changed to a proper callback function : gdk_event_handler_set()`
 - [engine/src/lnxcursor.cpp:129](engine/src/lnxcursor.cpp#L129) `TODO: do we need to do this?`
-- [engine/src/lnxdcs.cpp:378](engine/src/lnxdcs.cpp#L378) `TODO: equivalent in GDK?`
-- [engine/src/lnxdcs.cpp:695](engine/src/lnxdcs.cpp#L695) `TODO - We may need to do clipboard persistance here`
+- [engine/src/lnxdcs.cpp:374](engine/src/lnxdcs.cpp#L374) `TODO: equivalent in GDK?`
+- [engine/src/lnxdcs.cpp:691](engine/src/lnxdcs.cpp#L691) `TODO - We may need to do clipboard persistance here`
 - [engine/src/lnxflst.cpp:51](engine/src/lnxflst.cpp#L51) `TODO: We need to revise the situation periodically and implement`
 - [engine/src/mac-av-player.mm:1556](engine/src/mac-av-player.mm#L1556) `TODO: Add more types??`
 - [engine/src/mac-av-player.mm:1605](engine/src/mac-av-player.mm#L1605) `TODO`
@@ -444,7 +444,7 @@ Work left for later. 407 notes, by part of the repository:
 - [engine/src/w32-window.cpp:958](engine/src/w32-window.cpp#L958) `TODO - This section needs to be revised as using a hardcoded titlebar size will give the wrong results`
 - [engine/src/w32color.cpp:102](engine/src/w32color.cpp#L102) `TODO - This isn't quite right, disable for now`
 - [engine/src/w32printer.cpp:559](engine/src/w32printer.cpp#L559) `TODO - fix half pixels lost when insetting by odd integers`
-- [engine/src/w32stack.cpp:586](engine/src/w32stack.cpp#L586) `TODO - Windows 8.1 per-monitor DPI-awareness may require the update region be in logical coords`
+- [engine/src/w32stack.cpp:585](engine/src/w32stack.cpp#L585) `TODO - Windows 8.1 per-monitor DPI-awareness may require the update region be in logical coords`
 - [engine/src/widget-events.cpp:198](engine/src/widget-events.cpp#L198) `WIDGET-TODO: Reinstate FocusEnter`
 - [engine/src/widget-events.cpp:210](engine/src/widget-events.cpp#L210) `WIDGET-TODO: Reinstate FocusLeave`
 - [engine/src/widget-events.cpp:214](engine/src/widget-events.cpp#L214) `TODO: does the unfocus *always* happen before the next focus?`

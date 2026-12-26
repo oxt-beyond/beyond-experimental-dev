@@ -72,7 +72,6 @@ static void *s_update_context = nil;
 
 ////////////////////////////////////////////////////////////////////////////////
 
-extern bool create_temporary_dib(HDC p_dc, uint4 p_width, uint4 p_height, HBITMAP& r_bitmap, void*& r_bits);
 extern void surface_merge_with_alpha(void *p_pixels, uint4 p_pixel_stride, void *p_alpha, uint4 p_alpha_stride, uint4 p_width, uint4 p_height);
 
 extern void MCWin32RegionDestroy(HRGN p_region);

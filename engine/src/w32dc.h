@@ -491,4 +491,8 @@ inline HDC MCScreenDC::getdsthdc(void) const
 HDC MCWin32GetScreenSourceDC(void);
 HDC MCWin32GetScreenDestinationDC(void);
 
+// A bitmap of 32 bits a pixel, its first row at the top, whose bits the engine can read and
+// write too (w32misc.cpp)
+bool create_temporary_dib(HDC p_dc, uint4 p_width, uint4 p_height, HBITMAP& r_bitmap, void*& r_bits);
+
 #endif
