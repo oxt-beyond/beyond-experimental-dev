@@ -954,8 +954,11 @@ class Standalone(unittest.TestCase):
         self.assertIn('put "SSL & Encryption" into tSettings["scriptLibraries"]', block)
         self.assertIn('put return & "SSL & Encryption" after tSettings["scriptLibraries"]', block)
         self.assertEqual(self.check.count('"SSL & Encryption"'), 3)
-        # and the PDF printer, for the tests that print to a PDF
-        self.assertIn('put true into tSettings["pdfPrinter"]', block)
+        # and the PDF printer, for the tests that print to a PDF: of
+        # OXT-Beyond's engine alone, as 9.6.3's stops the app in them
+        self.assertIn('if $OXT_ANDROID_ENGINE is "beyond" then\n'
+                      '         put true into tSettings["pdfPrinter"]\n      end if', block)
+        self.assertEqual(self.check.count('tSettings["pdfPrinter"]'), 1)
 
     def test_allow_http_puts_cleartext_traffic_in_the_manifest(self):
         # the builder writes android:usesCleartextTraffic for "android,allow
@@ -1132,14 +1135,17 @@ class TestLibrary(unittest.TestCase):
 
     def test_the_externals_of_a_standalone(self):
         # of all the externals only the PDF printer, and that on Android
-        # alone, where the tests' app has it (the build settings above)
+        # alone, where the tests' app has it with OXT-Beyond's engine (the
+        # build settings above), whose version says so
         body = self.lib[self.lib.index('private function __MeetsRequirements'):
                         self.lib.index('end __MeetsRequirements')]
         external = body[body.index('      case "external"\n'):]
         self.assertRegex(external, r'(?s)^      case "external"\n[^\n]*\n         if TestIsInStandalone\(\) then\n'
                                    r'(?:            --[^\n]*\n)*'
-                                   r'            return the platform is "android" and pOptions is "revpdfprinter"\n'
+                                   r'            return the platform is "android" and pOptions is "revpdfprinter" \\\n'
+                                   r'                  and the version contains "Beyond"\n'
                                    r'         end if\n')
+        self.assertRegex(read('version'), r'(?m)^BUILD_SHORT_VERSION = \S*Beyond')
         # so the tests of a PDF run there
         printing = read('tests', 'lcs', 'core', 'printing', 'printing.livecodescript')
         self.assertGreater(printing.count('TestSkipIfNot "external", "revpdfprinter"'), 5)

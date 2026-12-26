@@ -52,25 +52,14 @@ jobs:
           add-to-path: 'false'
           packages: flex bison m4 gawk sed grep curl tar bzip2 make
 
-      # The libraries that pull request 27's build made, but for those of
-      # thirdparty/, which this branch changes
+      # The libraries that pull request 28's build made
       - name: Download prebuilt libraries
         uses: actions/download-artifact@v8
         with:
           name: prebuilt-libraries-win-x86_64
-          run-id: 51950151327
+          run-id: 51981505153
           github-token: ${{ github.token }}
           path: prebuilt/packaged
-
-      - name: Build the Thirdparty libraries from thirdparty/
-        timeout-minutes: 90
-        env:
-          VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
-        run: |
-          Get-ChildItem -LiteralPath prebuilt/packaged | Format-Table Name, Length -AutoSize | Out-String | Write-Host
-          Remove-Item prebuilt/packaged/Thirdparty-*
-          ./prebuilt/build-libraries-windows.ps1 -Libraries Thirdparty -Arch x86_64 -Mode release
-          Get-ChildItem -LiteralPath prebuilt/packaged | Format-Table Name, Length -AutoSize | Out-String | Write-Host
 
       - name: Fetch prebuilt libraries
         timeout-minutes: 30
