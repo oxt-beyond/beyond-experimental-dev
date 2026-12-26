@@ -120,6 +120,9 @@ MCControl::MCControl()
 	m_layer_mode_hint = kMCLayerModeHintStatic;
     m_layer_has_clip_rect = false;
     m_layer_clip_rect = kMCEmptyRectangle;
+#ifdef _MAC_DESKTOP
+	m_tick_posted = false;
+#endif
 }
 
 MCControl::MCControl(const MCControl &cref) : MCObject(cref)
@@ -144,6 +147,9 @@ MCControl::MCControl(const MCControl &cref) : MCObject(cref)
 	m_layer_mode_hint = cref . m_layer_mode_hint;
     m_layer_has_clip_rect = cref.m_layer_has_clip_rect;
     m_layer_clip_rect = cref.m_layer_clip_rect;
+#ifdef _MAC_DESKTOP
+	m_tick_posted = false;
+#endif
 }
 
 MCControl::~MCControl()
@@ -436,6 +442,32 @@ void MCControl::timer(MCNameRef mptr, MCParameter *params)
 	else
 		MCObject::timer(mptr, params);
 }
+
+#ifdef _MAC_DESKTOP
+// Before OS X 10.10 a default button pulsed and a progress bar moved. For that they were
+// drawn again at every tick of a timer, which is not done any more. The ticks are still
+// there for as long as the control can be seen: each one ends a "wait for messages", and a
+// script may need that without knowing it
+void MCControl::posttick(MCNameRef p_message, uint4 p_delay)
+{
+	if (m_tick_posted)
+		return;
+	m_tick_posted = true;
+	MCscreen -> addtimer(this, p_message, p_delay);
+}
+
+void MCControl::tick(MCNameRef p_message, uint4 p_delay, bool p_again)
+{
+	m_tick_posted = false;
+	if (opened == 0 || !p_again || !isvisible())
+		return;
+	if (getstack() -> isvisible() && !getstack() -> isiconic())
+		posttick(p_message, p_delay);
+	else
+		// (the ticks go on when the control is drawn again)
+		layer_redrawall();
+}
+#endif
 
 uint2 MCControl::gettransient() const
 {

@@ -64,6 +64,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #define WIN95_DEFAULT_WIDTH 1
 #define MAX_CASCADE 5
 
+// How often a default button ticks on a Mac, in milliseconds (MCControl::tick)
 #define THROB_RATE 80
 
 #define MAX_SUBMENU_DEPTH 31
@@ -174,9 +175,6 @@ private:
 	
 	class MenuObjectKeeper;
 	
-    // MM-2014-07-31: [[ ThreadedRendering ]] Used to ensure the default button animate message is only posted from a single thread.
-    bool m_animate_posted : 1;
-
 public:
     
 	MCButton();

@@ -2481,22 +2481,13 @@ void MCButton::drawstandardbutton(MCDC *dc, MCRectangle &srect)
 				winfo.state |= WTHEME_STATE_SUPPRESSDEFAULT;
 #endif
 			
-			if (!(winfo.state & WTHEME_STATE_PRESSED) && winfo.state & WTHEME_STATE_HASDEFAULT && IsMacLFAM() && dc -> gettype() == CONTEXT_TYPE_SCREEN && !(flags & F_DISABLED) && getstyleint(flags) == F_STANDARD)
-			{
-				MCThemeGetCurrent()->drawwidget(dc, winfo, srect);
-                
-                // MM-2014-07-31: [[ ThreadedRendering ]] Make sure only a single thread posts the timer message (i.e. the first that gets here)
-                if (!m_animate_posted)
-                {
-                    if (!m_animate_posted)
-                    {
-                        m_animate_posted = true;
-                        MCscreen->addtimer(this, MCM_internal, THROB_RATE);
-                    }
-                }
-			}
-			else
-				MCThemeGetCurrent()->drawwidget(dc, winfo, srect);
+			MCThemeGetCurrent()->drawwidget(dc, winfo, srect);
+
+#ifdef _MAC_DESKTOP
+			if ((winfo.state & WTHEME_STATE_HASDEFAULT) != 0 && (winfo.state & WTHEME_STATE_PRESSED) == 0 &&
+			    dc -> gettype() == CONTEXT_TYPE_SCREEN && (flags & F_DISABLED) == 0 && getstyleint(flags) == F_STANDARD)
+				posttick(MCM_internal, THROB_RATE);
+#endif
 
 			return;
 		}

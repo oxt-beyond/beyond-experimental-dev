@@ -115,20 +115,8 @@ void MCScrollbar::draw(MCDC *dc, const MCRectangle& p_dirty, bool p_isolated, bo
 		getwidgetthemeinfo(winfo);
 		MCThemeGetCurrent()->drawwidget(dc, winfo, rect);
 #ifdef _MAC_DESKTOP
-		// MW-2012-09-17: [[ Bug 9212 ]] If we are a progress bar then make sure
-		//   we animate.
 		if (getflag(F_PROGRESS))
-        {
-            // MM-2014-07-31: [[ ThreadedRendering ]] Make sure only a single thread posts the timer message (i.e. the first that gets here)
-            if (!m_animate_posted)
-            {
-                if (!m_animate_posted)
-                {
-                    m_animate_posted = true;
-                    MCscreen -> addtimer(this, MCM_internal3, 1000 / 30);
-                }
-            }
-        }
+			posttick(MCM_internal3, kProgressTickRate);
 #endif
 		if (flags & F_SHOW_VALUE)
 		{

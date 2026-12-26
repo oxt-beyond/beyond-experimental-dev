@@ -94,6 +94,15 @@ protected:
     
     bool m_layer_has_clip_rect : 1;
 
+#ifdef _MAC_DESKTOP
+	// Whether a tick is on its way
+	bool m_tick_posted : 1;
+	// The ticks of default buttons and progress bars: the first, when the control is drawn, and
+	// what its timer does at each of them. "again" is whether the control still ticks
+	void posttick(MCNameRef p_message, uint4 p_delay);
+	void tick(MCNameRef p_message, uint4 p_delay, bool p_again);
+#endif
+
 	static int2 defaultmargin;
 	static int2 xoffset;
 	static int2 yoffset;

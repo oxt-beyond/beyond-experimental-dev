@@ -244,13 +244,13 @@ Work left for later. 407 notes, by part of the repository:
 - [engine/src/clipboard.cpp:67](engine/src/clipboard.cpp#L67) `TODO: atomic operations`
 - [engine/src/customprinter.cpp:366](engine/src/customprinter.cpp#L366) `TODO - fix half pixels lost when insetting by odd integers`
 - [engine/src/customprinter.cpp:596](engine/src/customprinter.cpp#L596) `TODO: Make the rasterization scale depend in some way on current scaling,`
-- [engine/src/desktop-dc.cpp:157](engine/src/desktop-dc.cpp#L157) `COCOA-TODO: Is this still needed?`
-- [engine/src/desktop-dc.cpp:226](engine/src/desktop-dc.cpp#L226) `COCOA-TODO: This is Mac specific`
-- [engine/src/desktop-dc.cpp:230](engine/src/desktop-dc.cpp#L230) `COCOA-TODO: These values should be queryable (once we figure out what`
+- [engine/src/desktop-dc.cpp:152](engine/src/desktop-dc.cpp#L152) `COCOA-TODO: Is this still needed?`
+- [engine/src/desktop-dc.cpp:221](engine/src/desktop-dc.cpp#L221) `COCOA-TODO: This is Mac specific`
+- [engine/src/desktop-dc.cpp:225](engine/src/desktop-dc.cpp#L225) `COCOA-TODO: These values should be queryable (once we figure out what`
 - [engine/src/desktop-menu.cpp:135](engine/src/desktop-menu.cpp#L135) `COCOA-TODO: Will require some restructuring in the engine menu code to support unicode`
 - [engine/src/desktop-stack.cpp:96](engine/src/desktop-stack.cpp#L96) `case WM_DRAWER: // COCOA-TODO: Implement drawers`
 - [engine/src/desktop-stack.cpp:245](engine/src/desktop-stack.cpp#L245) `COCOA-TODO: Make sure contained views also scroll (?)`
-- [engine/src/desktop.cpp:630](engine/src/desktop.cpp#L630) `PLATFORM-TODO: Should we do more than this? i.e. Should the dragDrop`
+- [engine/src/desktop.cpp:645](engine/src/desktop.cpp#L645) `PLATFORM-TODO: Should we do more than this? i.e. Should the dragDrop`
 - [engine/src/dispatch.cpp:243](engine/src/dispatch.cpp#L243) `TODO[19681]: This can be removed when all engine messages are sent with`
 - [engine/src/dispatch.cpp:282](engine/src/dispatch.cpp#L282) `TODO[19681]: This can be removed when all engine messages are sent with`
 - [engine/src/dispatch.cpp:1689](engine/src/dispatch.cpp#L1689) `PLATFORM-TODO: This is needed at the moment to make sure that we don't`

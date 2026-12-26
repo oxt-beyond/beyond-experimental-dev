@@ -73,9 +73,11 @@ private:
 	static real8 markpos;
 	static uint2 mode;
     
-    // MM-2014-07-31: [[ ThreadedRendering ]] Used to ensure the progress bar animate message is only posted from a single thread.
-    bool m_animate_posted : 1;
-	
+#ifdef _MAC_DESKTOP
+	// How often a progress bar ticks, in milliseconds (MCControl::tick)
+	enum { kProgressTickRate = 1000 / 30 };
+#endif
+
 	static MCPropertyInfo kProperties[];
 	static MCObjectPropertyTable kPropertyTable;
 public:
