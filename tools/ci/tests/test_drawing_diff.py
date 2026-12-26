@@ -1122,8 +1122,12 @@ class Files(unittest.TestCase):
         self.assertIn("matrix.arch == 'x86_64'", step)
         # its pictures go where the job's logs are uploaded from
         self.assertIn('--out "$RUNNER_TEMP/logs/drawing-diff"', step)
-        # and nothing was changed there on purpose
-        self.assertNotIn('--changed', step)
+        # (with what was changed on purpose there, each with its reason; the
+        # step of linux-gtk3.yml is held to this one by
+        # test_linux_gtk3_workflow.py)
+        self.assertIn('--changed tools/ci/drawing-changed-linux.txt', step)
+        self.assertIsInstance(drawing_diff.read_changed(
+            os.path.join(REPO, 'tools', 'ci', 'drawing-changed-linux.txt')), list)
 
     def test_the_entries_of_the_changed_file_stand_for_cases(self):
         cases = self.cases()

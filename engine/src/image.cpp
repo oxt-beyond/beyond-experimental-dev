@@ -1556,12 +1556,12 @@ IO_stat MCImage::load(IO_handle stream, uint32_t version)
 		colors = s_control_colors;
 		colornames = s_control_color_names;
 		ncolors = s_control_color_count;
+		// OXT-Beyond: these have the ids that were read. An array of as many
+		//   patterns with none took their place here, so the image's own
+		//   patterns were lost when its stack was opened.
 		patterns = s_control_pixmapids;
 		npatterns = s_control_pixmap_count;
 		dflags = s_control_color_flags;
-		if (npatterns != 0 &&
-			!MCMemoryNewArray(npatterns, patterns))
-			return IO_ERROR;
 
 		s_control_colors = nil;
 		s_control_color_names = nil;

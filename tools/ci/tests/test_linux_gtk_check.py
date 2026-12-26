@@ -23,6 +23,7 @@ to the programs it started and drew, and that both Linux workflows run it.
 import os
 import re
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -93,6 +94,7 @@ RECTS = {
     'Upright true': (170, 50, 196, 130), 'Upright false': (200, 50, 226, 130),
     'Low': (80, 110, 160, 130), 'Lower': (80, 134, 160, 150), 'Narrow': (240, 50, 256, 130),
     'Menu true': (10, 100, 70, 124), 'Menu false': (10, 130, 70, 154),
+    'Box': (260, 50, 284, 70), 'Dot': (260, 72, 284, 92), 'Arrows': (260, 96, 280, 120), 'Bar': (170, 134, 186, 174),
 }
 WHITE, GREY, BLACK = (255, 255, 255), (180, 180, 180), (20, 20, 20)
 
@@ -100,7 +102,7 @@ WHITE, GREY, BLACK = (255, 255, 255), (180, 180, 180), (20, 20, 20)
 class Painter:
     """Makes a picture of the card, control by control."""
 
-    def __init__(self, width=290, height=160):
+    def __init__(self, width=290, height=180):
         self.width, self.height = width, height
         self.rgba = bytearray(bytes(lgc.CARD + (255,)) * (width * height))
 
@@ -133,6 +135,23 @@ class Painter:
         self.fill(RECTS[name], WHITE)
         self.fill((right - 16, top + 8, right - 8, bottom - 10), arrow)
 
+    def box(self, name, colour=GREY):
+        left, top, _, bottom = RECTS[name]
+        middle = (top + bottom) // 2
+        self.fill((left + 4, middle - 6, left + 16, middle + 6), colour)
+
+    def arrows(self, name, up=BLACK, down=BLACK):
+        left, top, right, bottom = RECTS[name]
+        self.fill(RECTS[name], WHITE)
+        self.fill((left + 6, top + 5, right - 6, top + 8), up)
+        self.fill((left + 6, bottom - 8, right - 6, bottom - 5), down)
+
+    def bar(self, name, by=4, right_by=None):
+        """A track, and a thumb in its upper half: by points from its sides."""
+        left, top, right, bottom = RECTS[name]
+        self.fill(RECTS[name], WHITE)
+        self.fill((left + by, top, right - (by if right_by is None else right_by), (top + bottom) // 2), GREY)
+
     def picture(self):
         return lgc.Picture(self.width, self.height, bytes(self.rgba), RECTS)
 
@@ -149,6 +168,10 @@ def painted(**faults):
         p.slider(name, across=26 if name == faults.get('cut_off') else None)
     p.menu('Menu true')
     p.menu('Menu false', faults.get('disabled_arrow', (150, 150, 150)))
+    for name in ('Box', 'Dot'):
+        p.box(name, lgc.CARD if name == faults.get('no_box') else GREY)
+    p.arrows('Arrows', *faults.get('arrows', ()))
+    p.bar('Bar', *faults.get('thumb', ()))
     return p.picture()
 
 
@@ -217,6 +240,58 @@ class LookTest(unittest.TestCase):
         what = ["the arrow of a disabled option menu is fainter than an enabled one's"]
         for arrow in (BLACK, WHITE):
             self.assertEqual(failed(lgc.look_checks(painted(disabled_arrow=arrow))), what)
+
+    def test_a_box_that_is_off(self):
+        """Where a theme's box is a picture, only one that was on had any."""
+        for name, what in (('Box', 'a check box that is off is seen'), ('Dot', 'a radio button that is off is seen')):
+            self.assertEqual(lgc.points_drawn(painted(), RECTS[name]), 144)
+            self.assertEqual(failed(lgc.look_checks(painted(no_box=name))), [what])
+
+    def test_small_arrows(self):
+        self.assertEqual(lgc.arrows_drawn(painted(), 'Arrows'), [24, 24])
+        for arrows, points in (((WHITE, WHITE), [0, 0]), ((BLACK, WHITE), [24, 0]), ((WHITE, BLACK), [0, 24]),
+                               # (one that is hardly darker than its button)
+                               ((GREY, (230, 230, 230)), [24, 0])):
+            picture = painted(arrows=arrows)
+            self.assertEqual(lgc.arrows_drawn(picture, 'Arrows'), points)
+            self.assertEqual(failed(lgc.look_checks(picture)), ['a pair of small arrows has both'])
+
+    def test_a_thumb_that_is_cut_off(self):
+        self.assertEqual(lgc.thumb_sides(painted(), 'Bar'), [4, 4])
+        for thumb, sides in (((0,), [0, 0]), ((0, 3), [0, 3]), ((8,), [])):
+            picture = painted(thumb=thumb)
+            self.assertEqual(lgc.thumb_sides(picture, 'Bar'), sides)
+            self.assertEqual(failed(lgc.look_checks(picture)), ["a scrollbar's thumb is not cut off at its sides"])
+
+    def test_a_disabled_field(self):
+        for enabled, disabled, ok in (('255,255,255', '246,245,244', True), ('45,45,45', '50,50,50', True),
+                                      ('255,255,255', '0,0,0', False), ('27,30,32', '229,229,229', False),
+                                      ('255,255,255', '165,166,168', False)):
+            lines = ['RECT "Box" 1,2,3,4', 'INSIDE Enabled ' + enabled, 'INSIDE Disabled ' + disabled, 'READY']
+            self.assertEqual(lgc.fields_check(lines)[0], ok, disabled)
+        for lines in ([], ['INSIDE Enabled 255,255,255', 'READY'], ['INSIDE Enabled ', 'INSIDE Disabled ']):
+            self.assertFalse(lgc.fields_check(lines)[0])
+
+    def test_an_option_menu_in_the_theme_with_two_buttons(self):
+        """The menu a button's colour, and a combo box's button that of its own."""
+        left, top, right, bottom = RECTS['Combo']
+        for menu, combo, ok in ((WHITE, lgc.COMBO_COLOUR, True), (lgc.COMBO_COLOUR, lgc.COMBO_COLOUR, False),
+                                (WHITE, WHITE, False), (lgc.COMBO_COLOUR, WHITE, False)):
+            p = Painter()
+            p.fill(RECTS['Menu true'], menu)
+            p.fill((right - 16, top, right, bottom), combo)
+            self.assertEqual([r[0] for r in lgc.others_checks(p.picture())], [ok])
+
+    def test_the_theme_that_has_what_others_have(self):
+        self.assertNotIn(lgc.OTHERS, lgc.THEMES)
+        for rule in ('insensitive_base_color rgba(', 'check, radio { background: none;', 'rgb(32, 64, 160)',
+                     'button.combo:not(:only-child) { background: rgb(200, 48, 32); }', 'margin: -6px -9px;',
+                     'scrollbar button { color: transparent;'):
+            self.assertIn(rule, lgc.OTHERS_CSS)
+        with tempfile.TemporaryDirectory() as home:
+            lgc.write_theme(home, lgc.OTHERS, lgc.OTHERS_CSS)
+            with open(os.path.join(home, '.themes', lgc.OTHERS, 'gtk-3.0', 'gtk.css'), encoding='utf-8') as f:
+                self.assertEqual(f.read(), lgc.OTHERS_CSS)
 
     def test_the_rects(self):
         self.assertEqual(lgc.read_rects(['CONTROLS 2', 'RECT "Field" 20,20,120,60', 'RECT "Slider true" -1,2,30,4',
@@ -288,7 +363,7 @@ class ScriptTest(unittest.TestCase):
             script = f.read()
         start = script[script.index('on startup'):script.index('end startup')]
         self.assertEqual(len(re.findall(r'^   (?:aButton|aScrollbar|create field) ', start, re.M)), lgc.CONTROLS)
-        for line in ('CONTROLS', 'ENV', 'READY', 'TIMES', 'LOOKS'):
+        for line in ('CONTROLS', 'ENV', 'READY', 'TIMES', 'LOOKS', 'INSIDE'):
             self.assertIn('logLine "%s"' % line, script)
 
 

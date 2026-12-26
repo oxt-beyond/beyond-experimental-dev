@@ -89,7 +89,10 @@ foregroundColor (of stack "Answer Dialog", or of its card for the
 background). The dialog takes away a foregroundColor each time it opens
 unless it has a background colour of its own, so that its words can be
 read on the appearance's own background, light or dark: a text colour
-alone has no effect.
+alone has no effect. A dialog box with no colours of its own has those
+of the first main stack, which in a standalone is the application's own,
+and the appearance's where that has none. In the IDE the first main stack
+is Home, which has none.
 
     set the backColor of stack "Answer Dialog" to "white"
     set the foregroundColor of stack "Answer Dialog" to "black"

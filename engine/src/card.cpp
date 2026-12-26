@@ -3391,14 +3391,14 @@ IO_stat MCCard::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_t 
 		return stat;
 
 	uint4 t_old_flags;
-	uint1 t_old_ink;
 //---- 2.7+: 
 //  . F_OPAQUE valid - must be true in older versions
 //  . ink valid - must be GXcopy in older versions
+// OXT-Beyond: the ink is in the file as it is, as it always was. What became
+//   GXcopy was the ink of the card itself, after it had been saved.
 	if (p_version < kMCStackFileFormatVersion_2_7)
 	{
 		t_old_flags = flags;
-		t_old_ink = GXcopy;
 		flags |= F_OPAQUE;
 	}
 //---- 2.7+
@@ -3408,10 +3408,7 @@ IO_stat MCCard::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_t 
 
 //---- 2.7+
 	if (p_version < kMCStackFileFormatVersion_2_7)
-	{
 		flags = t_old_flags;
-		ink = t_old_ink;
-	}
 //---- 2.7+
 
 	if ((stat = savepropsets(stream, p_version)) != IO_NORMAL)

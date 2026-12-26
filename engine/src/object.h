@@ -1016,7 +1016,13 @@ public:
 	// own up to its stack, drawn black on a light background in the dark
 	// appearance, as LiveCode Community drew them (object.cpp)
 	void getlegacywords(uint2 p_di, MCContextType p_type, MCColor &x_words);
-	bool getwordsbackcolor(MCContextType p_type, MCColor &r_back);
+	bool getwordsbackcolor(MCContextType p_type, MCColor &r_back, bool *r_from_owner = nil, bool p_others = false);
+	bool getbehindcolor(MCContextType p_type, MCColor &r_back, bool *r_from_owner = nil, bool p_others = false);
+	// OXT-Beyond: black or white for words that could not be read in a
+	// window that takes a colour from the stack that owns its own, on a Mac
+	// (object.cpp)
+	bool getreadablewords(uint2 p_di, MCContextType p_type, const MCColor *p_theme_words, MCColor &r_words);
+	MCObject *getcolorsource(uint2 p_di, bool &r_from_owner);
 	void setforeground(MCDC *dc, uint2 di, Boolean rev, Boolean hilite = False, bool selected = false);
 	Boolean setcolor(uint2 index, const MCString &eptr);
 	Boolean setcolors(const MCString &data);
@@ -1140,7 +1146,14 @@ public:
 	
 	// MW-2012-02-19: [[ SplitTextAttrs ]] Returns true if the object needs to save a
 	//   font record. (Called by the font table visitor - so public).
-	bool needtosavefontrecord(void) const;
+	bool needtosavefontrecord(uint32_t p_version);
+
+	// OXT-Beyond: Returns true if the font of the object is a unicode one in a
+	//   stack file of the given version. In the formats before 7.0 that is what
+	//   says that its texts are UTF-16, so objects with such texts look at them.
+	//   The table of fonts is made before the objects are written, so both ask
+	//   here: a flag that an object sets when it is written is too late.
+	virtual bool savesasunicode(uint32_t p_version) { return hasunicode(); }
 
 	// AL-2014-02-14: [[ UnicodeFileFormat ]] If 'include_legacy' is set then 2.7, 5.5 and 7.0 versions
 	//   of the objects will be included.
@@ -1666,7 +1679,7 @@ private:
 	// MW-2012-02-16: [[ LogFonts ]] Clear the object's font attrs.
 	void clearfontattrs(void);
 	// MW-2012-02-17: [[ LogFonts ]] Fetch the index for the object's logical font.
-	uint2 savefontattrs(void);
+	uint2 savefontattrs(uint32_t p_version);
 	// MW-2012-02-16: [[ LogFonts ]] Set the font attrs to the given values.
 	void setfontattrs(uint32_t which, MCNameRef textfont, uint2 textsize, uint2 textstyle);
 
@@ -1675,7 +1688,7 @@ private:
 	bool hasfontattrs(void) const;
 	// MW-2012-02-19: [[ SplitTextAttrs ]] Returns true if the object needs to save
 	//   the font-flags.
-	bool needtosavefontflags(void) const;
+	bool needtosavefontflags(uint32_t p_version);
     // Returns false if hasfontattrs() or a theme or theming type is set
     bool inheritfont() const;
 

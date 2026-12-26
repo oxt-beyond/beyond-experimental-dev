@@ -29,7 +29,7 @@ Code its authors knew to be wrong or incomplete. 64 notes, by part of the reposi
 ### FIXME: engine (33)
 
 - [engine/installer-armv6-hf.link:187](engine/installer-armv6-hf.link#L187) `FIXME: Why do we need it? When there is no .bss section, we don't`
-- [engine/src/dispatch.cpp:1707](engine/src/dispatch.cpp#L1707) `FIXME This is horrible`
+- [engine/src/dispatch.cpp:1716](engine/src/dispatch.cpp#L1716) `FIXME This is horrible`
 - [engine/src/em-dc-mainloop.cpp:53](engine/src/em-dc-mainloop.cpp#L53) `FIXME these functions are pretty much the same for every X_init()`
 - [engine/src/em-event.js:702](engine/src/em-event.js#L702) `FIXME Maybe this should be done in the engine?`
 - [engine/src/em-event.js:901](engine/src/em-event.js#L901) `FIXME not supported`
@@ -232,7 +232,7 @@ Work left for later. 412 notes, by part of the repository:
 - [engine/exec-tests/text/EvalFontNames.test:11](engine/exec-tests/text/EvalFontNames.test#L11) `TODO - check for standard fonts on other platforms`
 - [engine/exec-tests/text/EvalFontSizes.test:10](engine/exec-tests/text/EvalFontSizes.test#L10) `TODO - test font sizes on other platforms`
 - [engine/exec-tests/text/EvalFontStyles.test:8](engine/exec-tests/text/EvalFontStyles.test#L8) `TODO - test font sizes on other platforms`
-- [engine/src/block.cpp:2388](engine/src/block.cpp#L2388) `else if (!IsMacLF()) // TODO: if platform reverses selected text`
+- [engine/src/block.cpp:2402](engine/src/block.cpp#L2402) `else if (!IsMacLF()) // TODO: if platform reverses selected text`
 - [engine/src/browser.lcb:221](engine/src/browser.lcb#L221) `TODO - replace literal values with constants when possible`
 - [engine/src/browser.lcb:240](engine/src/browser.lcb#L240) `TODO - replace literal values with constants when possible`
 - [engine/src/browser.lcb:244](engine/src/browser.lcb#L244) `TODO - replace literal values with constants when possible`
@@ -253,8 +253,8 @@ Work left for later. 412 notes, by part of the repository:
 - [engine/src/desktop.cpp:652](engine/src/desktop.cpp#L652) `PLATFORM-TODO: Should we do more than this? i.e. Should the dragDrop`
 - [engine/src/dispatch.cpp:261](engine/src/dispatch.cpp#L261) `TODO[19681]: This can be removed when all engine messages are sent with`
 - [engine/src/dispatch.cpp:300](engine/src/dispatch.cpp#L300) `TODO[19681]: This can be removed when all engine messages are sent with`
-- [engine/src/dispatch.cpp:1701](engine/src/dispatch.cpp#L1701) `PLATFORM-TODO: This is needed at the moment to make sure that we don't`
-- [engine/src/dispatch.cpp:2049](engine/src/dispatch.cpp#L2049) `TODO: what about other 'special' chars added by unicode?`
+- [engine/src/dispatch.cpp:1710](engine/src/dispatch.cpp#L1710) `PLATFORM-TODO: This is needed at the moment to make sure that we don't`
+- [engine/src/dispatch.cpp:2058](engine/src/dispatch.cpp#L2058) `TODO: what about other 'special' chars added by unicode?`
 - [engine/src/dskmac.cpp:1177](engine/src/dskmac.cpp#L1177) `TODO assign relevant error code`
 - [engine/src/dskmac.cpp:1202](engine/src/dskmac.cpp#L1202) `void MCS_mac_closeresourcefile(ResFileRefNum p_ref) // TODO: remove?`
 - [engine/src/dskmac.cpp:1604](engine/src/dskmac.cpp#L1604) `TODO Add MCSystemFileHandle::SetStream(char *newptr) ?`
@@ -387,15 +387,15 @@ Work left for later. 412 notes, by part of the repository:
 - [engine/src/module-canvas.h:320](engine/src/module-canvas.h#L320) `TODO - Implement image operations`
 - [engine/src/module-canvas.h:363](engine/src/module-canvas.h#L363) `TODO - add skew?"`
 - [engine/src/module-engine.cpp:536](engine/src/module-engine.cpp#L536) `TODO[C++11] This should be "static" but MSVC2010 doesn't support`
-- [engine/src/object.cpp:684](engine/src/object.cpp#L684) `TODO: filter out the C1 control codes too`
-- [engine/src/object.cpp:1182](engine/src/object.cpp#L1182) `TODO[19681]: This can be removed when all engine messages are sent with`
-- [engine/src/object.h:1798](engine/src/object.h#L1798) `TODO[C++11] uint32_t m_part_id = 0;`
-- [engine/src/object.h:1801](engine/src/object.h#L1801) `TODO[2017-04-27] These constructors should be constexpr`
-- [engine/src/object.h:1802](engine/src/object.h#L1802) `TODO[C++11] constexpr MCObjectPartHandle() = default;`
-- [engine/src/object.h:1807](engine/src/object.h#L1807) `TODO[C++11] MCObjectPartHandle(const MCObjectPartHandle&) = default;`
-- [engine/src/object.h:1810](engine/src/object.h#L1810) `TODO[C++11] MCObjectPartHandle(MCObjectPartHandle&& other) = deafult;`
-- [engine/src/object.h:1821](engine/src/object.h#L1821) `TODO[C++11] MCObjectPartHandle& operator=(const MCObjectPartHandle&) = default;`
-- [engine/src/object.h:1828](engine/src/object.h#L1828) `TODO[C++11] MCObjectPartHandle& operator=(MCObjectPartHandle&&) = default;`
+- [engine/src/object.cpp:685](engine/src/object.cpp#L685) `TODO: filter out the C1 control codes too`
+- [engine/src/object.cpp:1183](engine/src/object.cpp#L1183) `TODO[19681]: This can be removed when all engine messages are sent with`
+- [engine/src/object.h:1811](engine/src/object.h#L1811) `TODO[C++11] uint32_t m_part_id = 0;`
+- [engine/src/object.h:1814](engine/src/object.h#L1814) `TODO[2017-04-27] These constructors should be constexpr`
+- [engine/src/object.h:1815](engine/src/object.h#L1815) `TODO[C++11] constexpr MCObjectPartHandle() = default;`
+- [engine/src/object.h:1820](engine/src/object.h#L1820) `TODO[C++11] MCObjectPartHandle(const MCObjectPartHandle&) = default;`
+- [engine/src/object.h:1823](engine/src/object.h#L1823) `TODO[C++11] MCObjectPartHandle(MCObjectPartHandle&& other) = deafult;`
+- [engine/src/object.h:1834](engine/src/object.h#L1834) `TODO[C++11] MCObjectPartHandle& operator=(const MCObjectPartHandle&) = default;`
+- [engine/src/object.h:1841](engine/src/object.h#L1841) `TODO[C++11] MCObjectPartHandle& operator=(MCObjectPartHandle&&) = default;`
 - [engine/src/paragraf.cpp:174](engine/src/paragraf.cpp#L174) `TODO: trunctation`
 - [engine/src/paragraf.cpp:2305](engine/src/paragraf.cpp#L2305) `TODO: truncation if the paragraph would be too long`
 - [engine/src/paragraf.cpp:2468](engine/src/paragraf.cpp#L2468) `TODO: find out if ICU break iterator makes this redundant`
@@ -599,7 +599,7 @@ Work left for later. 412 notes, by part of the repository:
 - [libgraphics/src/graphics-internal.h:474](libgraphics/src/graphics-internal.h#L474) `TODO: Shift coordinate appropriately`
 - [libgraphics/src/image.cpp:154](libgraphics/src/image.cpp#L154) `TODO: Implement`
 - [libgraphics/src/image.cpp:160](libgraphics/src/image.cpp#L160) `TODO: Implement`
-- [libgraphics/src/lnxtext.cpp:212](libgraphics/src/lnxtext.cpp#L212) `TODO: RTL`
+- [libgraphics/src/lnxtext.cpp:590](libgraphics/src/lnxtext.cpp#L590) `TODO: RTL`
 - [libgraphics/src/path.cpp:43](libgraphics/src/path.cpp#L43) `TODO: Implement`
 - [libgraphics/src/w32text.cpp:484](libgraphics/src/w32text.cpp#L484) `TODO: RTL`
 

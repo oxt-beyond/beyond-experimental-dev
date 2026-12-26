@@ -786,21 +786,30 @@ static MCStack* script_only_stack_from_bytes(uint8_t *p_bytes,
     // SN-2014-10-16: [[ Merge-6.7.0-rc-3 ]] Update to StringRef
     // Now trim the ep down to the remainder of the script.
     // Trim the header.
-    uint32_t t_lines = sp.getline();
-    uint32_t t_index = 0;
-    
-    // Jump over the possible lines before the string token
-    while (MCStringFirstIndexOfChar(*t_lc_script_string, '\n', t_index,
-                                    kMCStringOptionCompareExact, t_index)
-           && t_lines > 0)
+    // OXT-Beyond: The header is one line, and one more for each line feed that
+    //   a comment or a '\' put in it: those that the script point counted. The
+    //   search for the next line feed began at the one just found, so it found
+    //   that again, and the header's other lines became the start of the script.
+    uint32_t t_lines = sp.getline() + 1;
+    uindex_t t_index = 0;
+    while (t_lines > 0)
     {
+        uindex_t t_line_feed;
+        if (!MCStringFirstIndexOfChar(*t_lc_script_string, '\n', t_index,
+                                      kMCStringOptionCompareExact, t_line_feed))
+        {
+            // The file ends with the header, so there is no script. All of the
+            //   header but its first letter became the script here.
+            t_index = MCStringGetLength(*t_lc_script_string);
+            break;
+        }
+        
+        // The next line starts after the line feed.
+        t_index = t_line_feed + 1;
         t_lines -= 1;
     }
     
-    // Add one to the index so we include the LF
-    t_index += 1;
-    
-    // t_line now has the last LineFeed of the token
+    // t_index is now where the script starts
     MCAutoStringRef t_lc_script_body;
     
     // We copy the body of the stack script

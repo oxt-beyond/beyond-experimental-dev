@@ -139,11 +139,28 @@ function ideStackDumpLabel pObject
    return sLabels[the long id of pObject]
 end ideStackDumpLabel
 
+-- "The properties" of an object. LiveCode 9.6.3, with which
+-- tools/ci/stack_compat.py compares, ends when it is asked for those of an EPS
+-- object or a color palette, so theirs are read one by one.
+private function propertiesOf pObject
+   local tProps, tName
+   if word 1 of the name of pObject is not among the items of "EPS,colorPalette" then
+      return the properties of pObject
+   end if
+   repeat for each item tName in "altId,backColor,backPattern,behavior,blendLevel,borderColor,borderPattern,borderWidth," & \
+         "bottomColor,bottomPattern,cantSelect,disabled,focusColor,focusPattern,foreColor,forePattern,hiliteColor," & \
+         "hilitePattern,id,ink,layer,lockLoc,name,opaque,rect,shadowColor,shadowPattern,showBorder,showFocusBorder," & \
+         "threeD,toolTip,topColor,topPattern,traversalOn,visible"
+      do "put the" && tName && "of pObject into tProps[tName]"
+   end repeat
+   return tProps
+end propertiesOf
+
 private command dumpObject pObject, pLabel
    local tProps, tNames, tSets, tScript
    put "== " & pLabel & return after sDump
    put pLabel into sLabels[the long id of pObject]
-   put the properties of pObject into tProps
+   put propertiesOf(pObject) into tProps
    -- The script is listed below and an image's data as a digest; the
    -- file name of a stack is where it was loaded from, not part of it
    delete variable tProps["script"]

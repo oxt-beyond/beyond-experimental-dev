@@ -266,14 +266,20 @@ MCFontStruct *MCNewFontlist::getfont(MCNameRef p_family, uint2& p_size, uint2 p_
 	FT_Face t_face;
 	t_face = pango_fc_font_lock_face((PangoFcFont*)t_p_font);
 
-	int32_t t_ascent, t_descent, t_height;
-	t_ascent = t_face -> size -> metrics . ascender / 64;
-	t_descent = t_face -> size -> metrics . descender / 64;
-	t_height = t_face -> size -> metrics . height / 64.0;
+	// OXT-Beyond: a font of pictures, as those of emoji are, has them in one
+	//   size, and what it says of its lines is for that size: for Noto Color
+	//   Emoji they are 128 pixels high. A field whose textFont it is had lines
+	//   as high as that, whatever its textSize, or its text above its top (with
+	//   the fixedLineHeight). The pictures are drawn as large as the text is
+	//   (libgraphics/src/lnxtext.cpp), so its lines are as high as that too.
+	float t_scale;
+	t_scale = 1.0f;
+	if (FT_HAS_COLOR(t_face) && !FT_IS_SCALABLE(t_face) && t_face -> size -> metrics . y_ppem != 0)
+		t_scale = float(p_size) / t_face -> size -> metrics . y_ppem;
 
-    t_font -> m_ascent = t_face -> size -> metrics.ascender / 64.0f;
-    t_font -> m_descent = t_face -> size -> metrics.descender / -64.0f; // Note: descender is negative in FT!
-    t_font -> m_leading = (t_face -> size -> metrics.height / 64.0f) - t_font -> m_ascent - t_font -> m_descent;
+    t_font -> m_ascent = t_scale * t_face -> size -> metrics.ascender / 64.0f;
+    t_font -> m_descent = t_scale * t_face -> size -> metrics.descender / -64.0f; // Note: descender is negative in FT!
+    t_font -> m_leading = (t_scale * t_face -> size -> metrics.height / 64.0f) - t_font -> m_ascent - t_font -> m_descent;
 
     // Guess the x-height based on the strikethrough position
     PangoFontDescription* t_desc;

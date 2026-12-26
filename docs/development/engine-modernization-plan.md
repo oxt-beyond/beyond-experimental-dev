@@ -556,7 +556,7 @@ the first two from growing).
 | Contract | What holds it today | What is missing |
 | --- | --- | --- |
 | **Language:** parsing, chunks, coercion, numbers, dates, Unicode, error text and order, the message path, `the result` | About 3,730 tests on every build; the 2012 engine tests (`exec` suite) on Linux and Windows; on Linux the first also run on the newest release, and are compared | |
-| **Stacks:** file versions, round trips, IDs, custom properties, scripts, damaged files | `stack_compat.py` reads old stacks with the newest release and the build and saves them in every format, on Linux and Windows, and the files must be the same; the 32-bit builds are compared with LiveCode 9.6.3 so; `stack-formats` and `damaged-stacks` tests; fuzzing every night | |
+| **Stacks:** file versions, round trips, IDs, custom properties, scripts, damaged files | `stack_compat.py` reads old stacks with the newest release and the build and saves them in every format, on Linux and Windows, and the files must be the same; the 32-bit builds are compared with LiveCode 9.6.3 so. The older engine makes some of those stacks itself, with every property of every kind of object. The same stack is saved in each format, and its objects are copied and pasted, in `stack-objects` and `clipboard-objects`; `stack-first-formats`, `stack-formats`, `stack-labels` and `damaged-stacks` tests; fuzzing every night | |
 | **Drawing and text measurement** | The drawing diff against the newest release on Linux, Windows, macOS, the web and Android; on the first three it prints each card to a PDF too | |
 | **Externals and extensions:** the external interface, xTalk Builder bindings, exported names, structure layout, who frees what | The extensions' own tests; every bundled library is loaded and called; the xTalk Suite's checks; the exported names compared with the newest release's on every platform; on Windows, Linux and macOS, externals and database drivers of 2021 (32-bit) and of the first OXT-Beyond for the system (64-bit) loaded and used in every build | |
 | **Products:** IDE, standalone, server and installer start, stop, and find their files | Smoke, standalone, server and installer checks on each platform | |
@@ -679,6 +679,11 @@ After the earlier seams are proven, as several programmes:
 
 * Object identity, saving, properties, scripts, layout and painting are interwoven
   in the object classes. Separate saving first; it has the best tests.
+  * **Done:** tests of everything that a stack file holds (section 5, "Stacks"), in
+    every format that is read or written. They found nine old faults, in LiveCode 9.6.3
+    too, of which eight are fixed (oxt-beyond/beyond-experimental-dev#28). The ninth
+    stays, because scripts can depend on it: a scrollbar with a `numberFormat` or a
+    `startValue` and no `endValue` goes to 0 when it comes from a file.
 * Drawing goes through libgraphics already. The Skia under it is of December 2016
   (about milestone 57), and **stays**. Milestone 147, of early 2026, was tried on
   Linux with a port of libgraphics:

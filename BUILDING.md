@@ -2456,7 +2456,7 @@ with the test runner's set-up and clean-up, and writes their TAP output
 to the device's log.
 
 ```sh
-python3 tools/ci/android_tests.py prepare --work <work> --ide <ide>
+python3 tools/ci/android_tests.py prepare --work <work> --ide <ide> [--engine 9.6.3]
 python3 tools/ci/android_check.py ide --install <ide> --work <work> --sdk <sdk> --jdk <jdk> \
     --no-units --builds debug --probe tests [--android-engine beyond]
 python3 tools/ci/android_tests.py run --work <work> --serial <serial> --sdk <sdk> --engine 9.6.3
@@ -2492,7 +2492,13 @@ of its first run), so that every run shows that the way back in works. Failures 
 `tools/ci/android-tests-baseline-<engine>.txt`, as the engine tests
 compare theirs: one not in it fails the check, an entry that passed is
 reported so that it can be taken out, and `--update-baseline` rewrites
-the file. `--check-engine <runtime>` first checks that the package's
+the file. A line that starts with `- ` names a test that is not run with
+that engine: `prepare --engine <name>` leaves it out of the package. It is
+for a test of a fault in LiveCode 9.6.3's engine that writes past its
+memory and lets the app go on, which can then stop in a later test that
+the engine passes otherwise (as in run 51870063763). A test that always
+stops the app itself needs no such mark, as the app is started again
+after it. `--check-engine <runtime>` first checks that the package's
 engine is the one built here (as `android_check.py verify --engine`
 does). `compare` says which tests fail with the second engine and pass
 with the first, and which the other way round; it decides nothing
@@ -4040,14 +4046,16 @@ python3 tools/ci/drawing_diff.py check --other-theme --old linux-x86_64-bin/stan
 
 The first looks at which GTK the engine loads, and that nothing of the
 other comes with it; of the GTK 3 build it also looks at how fields,
-sliders and menus come out in the themes that GTK 3 has built in. The
-second prints, with stand-ins for `lp` and `lpstat`, and answers GTK's two
-print dialogs with the keyboard. The third drags text and files inside a
-program and between two, here one of each build. The fourth sends the
-engine the signal of a logout while it is busy with other things. The last
-compares what the two draw, print to a PDF and measure: with
-`--other-theme` a picture and a PDF may differ where the theme draws, and
-nowhere else. They need Xvfb, xdotool, openbox and ImageMagick.
+sliders, menus and other controls come out in the themes that GTK 3 has
+built in, and in one that it makes with what KDE's, Xubuntu's and other
+themes have. The second prints, with stand-ins for `lp` and `lpstat`,
+and answers GTK's two print dialogs with the keyboard. The third drags
+text and files inside a program and between two, here one of each build.
+The fourth sends the engine the signal of a logout while it is busy with
+other things. The last compares what the two draw, print to a PDF and
+measure: with `--other-theme` a picture and a PDF may differ where the
+theme draws, and nowhere else. They need Xvfb, xdotool, openbox and
+ImageMagick.
 
 ## 13. Building on macOS
 

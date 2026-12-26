@@ -1106,9 +1106,10 @@ jobs:
       # The release draws its controls with GTK 2 and its theme, so pixels may
       # differ where a theme draws, and nowhere else (--other-theme): not in
       # the text, a shape, an effect or a picture, in no measurement, and in
-      # a printed PDF only in what the theme draws. It is in the ide part
-      # because the release needs GTK 2 to start, which the system part does
-      # without
+      # a printed PDF only in what the theme draws; but for what
+      # tools/ci/drawing-changed-linux.txt names, with the reason. It is in
+      # the ide part because the release needs GTK 2 to start, which the
+      # system part does without
       - name: Drawing diff with the newest release
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && matrix.part == 'ide' }}
         timeout-minutes: 10
@@ -1131,7 +1132,8 @@ jobs:
           old=$(find "$base" -type f -name standalone-community | head -n 1)
           [ -n "$old" ] || { echo "::error::$tag's binaries hold no standalone-community"; exit 1; }
           /usr/bin/python3 tools/ci/drawing_diff.py check --other-theme --old "$old" \
-            --new "$OXT_ROOT/Runtime/Linux/x86-64/Standalone" --out "$RUNNER_TEMP/logs/drawing-diff"
+            --new "$OXT_ROOT/Runtime/Linux/x86-64/Standalone" --out "$RUNNER_TEMP/logs/drawing-diff" \
+            --changed tools/ci/drawing-changed-linux.txt
 
       - name: TLS write check
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}

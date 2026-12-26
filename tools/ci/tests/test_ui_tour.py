@@ -538,6 +538,20 @@ class TourGoesOn(unittest.TestCase):
         self.assertIn('if pStep is not sStep then exit tourWatchdog', self.dog)
         self.assertIn('put tStep into sStep', self.run_)
 
+    def test_a_step_of_several_parts_starts_the_seconds_again(self):
+        """window-colours lasts longer than 20 seconds on an Intel Mac: its
+        third dialog was closed before the step had looked at it."""
+        start = self.tour.split('\ncommand tourStartWatchdog\n', 1)[1].split('\nend tourStartWatchdog', 1)[0]
+        self.assertLess(start.index('cancel sWatchdog'), start.index('send "tourWatchdog"'))
+        self.assertIn('send "tourWatchdog" && quote & sStep & quote to me in 20 seconds\n'
+                      '   put the result into sWatchdog', start)
+        self.assertIn('put 0 into sWatchdogCount', start)
+        self.assertIn('put tStep into sStep\n      tourStartWatchdog\n', self.run_)
+        # each of the step's programs, before it opens a dialog of its own
+        program = self.tour.split('\ncommand tourWcProgram ', 1)[1].split('\nend tourWcProgram', 1)[0]
+        self.assertLess(program.index('\n   tourStartWatchdog\n'), program.index('\n      answer "'))
+        self.assertEqual(program.count('\n      answer "'), 1)
+
     def test_going_on_skips_the_steps_run_and_starts_nothing_again(self):
         self.assertIn('if tStep is pAfter then put false into tSkip', self.run_)
         head, rest = self.run_.split('else', 1)

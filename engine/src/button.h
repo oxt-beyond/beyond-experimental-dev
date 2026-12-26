@@ -223,6 +223,7 @@ public:
 	virtual IO_stat extendedsave(MCObjectOutputStream& p_stream, uint4 p_part, uint32_t p_version);
 	virtual IO_stat load(IO_handle stream, uint32_t version);
 	virtual IO_stat extendedload(MCObjectInputStream& p_stream, uint32_t version, uint4 p_length);
+	virtual bool savesasunicode(uint32_t p_version);
 
 	virtual MCControl *clone(Boolean attach, Object_pos p, bool invisible);
 	virtual MCControl *findnum(Chunk_term type, uint2 &num);
@@ -345,6 +346,9 @@ public:
 	// OXT-Beyond: the web theme's face for a push button or a tab panel
 	// that would take its colour from the card (buttondraw.cpp)
 	bool getwebthemeface(MCContextType p_type, MCColor &r_face);
+	// OXT-Beyond: the face a Mac draws under the words of a push button, a
+	// menu button or a tab (buttondraw.cpp)
+	bool getmacface(MCContextType p_type, MCColor &r_face, bool &r_from_owner);
 	// OXT-Beyond: the theme's words for a menu item hilited on its hilite
 	// when the ones it would take cannot be read there (buttondraw.cpp)
 	bool getmenuitemarmedink(MCDC *dc, MCColor &r_ink);

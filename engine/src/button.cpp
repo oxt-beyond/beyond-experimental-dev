@@ -3678,6 +3678,22 @@ IO_stat MCButton::extendedload(MCObjectInputStream& p_stream, uint32_t p_version
 	return t_stat;
 }
 
+// OXT-Beyond: Before 7.0 the label, the text and the accelerator's text of a
+//   button are native ones or UTF-16, all three together. Nothing marked a
+//   button that needs UTF-16, so its letters that are not native became '?'.
+bool MCButton::savesasunicode(uint32_t p_version)
+{
+	if (hasunicode() || p_version >= kMCStackFileFormatVersion_7_0)
+		return hasunicode();
+
+	// What is typed into a combo box becomes its label when it is saved.
+	if (entry != NULL)
+		getentrytext();
+
+	const MCStringRef t_texts[] = { label, menustring, acceltext };
+	return IO_needs_unicode_legacy(t_texts, sizeof(t_texts) / sizeof(t_texts[0]));
+}
+
 IO_stat MCButton::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_t p_version)
 {
 	IO_stat stat;
@@ -3686,6 +3702,8 @@ IO_stat MCButton::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_
 		return stat;
 	if (entry != NULL)
 		getentrytext();
+	bool t_unicode;
+	t_unicode = savesasunicode(p_version);
 	if (leftmargin != defaultmargin
 	        || leftmargin != rightmargin
 	        || leftmargin != topmargin
@@ -3722,7 +3740,7 @@ IO_stat MCButton::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_
 	{
 		if (p_version < kMCStackFileFormatVersion_7_0)
 		{
-			if ((stat = IO_write_stringref_legacy(label, stream, hasunicode())) != IO_NORMAL)
+			if ((stat = IO_write_stringref_legacy(label, stream, t_unicode)) != IO_NORMAL)
 				return stat;
 		}
 		else
@@ -3754,7 +3772,7 @@ IO_stat MCButton::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_
 	{
 		if (p_version < kMCStackFileFormatVersion_7_0)
 		{
-			if ((stat = IO_write_stringref_legacy(menustring, stream, hasunicode())) != IO_NORMAL)
+			if ((stat = IO_write_stringref_legacy(menustring, stream, t_unicode)) != IO_NORMAL)
 				return stat;
 		}
 		else
@@ -3783,7 +3801,7 @@ IO_stat MCButton::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_
 	//   legacy unicode output.
 	if (p_version < kMCStackFileFormatVersion_7_0)
 	{
-		if ((stat = IO_write_stringref_legacy(acceltext, stream, hasunicode())) != IO_NORMAL)
+		if ((stat = IO_write_stringref_legacy(acceltext, stream, t_unicode)) != IO_NORMAL)
 			return stat;
 	}
 	else

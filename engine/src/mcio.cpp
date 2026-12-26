@@ -703,6 +703,21 @@ IO_stat IO_write_stringref_legacy(MCStringRef p_string, IO_handle p_stream, bool
 	return stat;
 }
 
+bool IO_needs_unicode_legacy(const MCStringRef *p_strings, uindex_t p_count)
+{
+	bool t_needs_unicode;
+	t_needs_unicode = false;
+	for (uindex_t i = 0; i < p_count; i++)
+	{
+		// The two bytes of the length count the nul at the end as well.
+		if (MCStringGetLength(p_strings[i]) > (MAXUINT2 - 1) / sizeof(unichar_t))
+			return false;
+		if (!MCStringCanBeNative(p_strings[i]))
+			t_needs_unicode = true;
+	}
+	return t_needs_unicode;
+}
+
 IO_stat IO_write_stringref_new(MCStringRef p_string, IO_handle p_stream, bool p_supports_unicode, uint1 p_size)
 {
 	if (!p_supports_unicode)

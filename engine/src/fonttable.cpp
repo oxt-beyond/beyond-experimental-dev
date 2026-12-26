@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #include "prefix.h"
 
 #include "globdefs.h"
@@ -103,8 +107,9 @@ static uint32_t MCLogicalFontTableLookupEntry(MCNameRef p_textfont, uint2 p_text
 class MCLogicalFontTableBuildVisitor: public MCObjectVisitor
 {
 public:
-	MCLogicalFontTableBuildVisitor(void)
+	MCLogicalFontTableBuildVisitor(uint32_t p_version)
 	{
+		m_version = p_version;
 		m_current_textfont = nil;
 		m_current_textsize = 0;
 		m_current_textstyle = 0;
@@ -118,13 +123,13 @@ public:
 	{
 		// MW-2012-02-19: [[ SplitTextAttrs ]] If the object needs to save a
 		//   font record, then register an entry in the font table.
-		if (p_object -> needtosavefontrecord())
+		if (p_object -> needtosavefontrecord(m_version))
 		{
 			MCNameRef t_textfont;
 			uint2 t_textsize;
 			uint2 t_textstyle;
 			p_object -> getfontattsnew(t_textfont, t_textsize, t_textstyle);
-			MCLogicalFontTableLookupEntry(t_textfont, t_textstyle, t_textsize, p_object -> hasunicode(), true);
+			MCLogicalFontTableLookupEntry(t_textfont, t_textstyle, t_textsize, p_object -> savesasunicode(m_version), true);
 		}
 
 		return true;
@@ -170,6 +175,9 @@ public:
 	}
 
 private:
+	// The version of the stack file that the table is for.
+	uint32_t m_version;
+
 	MCNameRef m_current_textfont;
 	uint2 m_current_textsize;
 	uint2 m_current_textstyle;
@@ -190,14 +198,14 @@ void MCLogicalFontTableFinalize(void)
 	MCLogicalFontTableFinish();
 }
 
-void MCLogicalFontTableBuild(MCObject *p_object, uint32_t p_part)
+void MCLogicalFontTableBuild(MCObject *p_object, uint32_t p_part, uint32_t p_version)
 {
 	// Clear any existing font table.
 	MCLogicalFontTableFinish();
 
 	// Visit the object in depth last order - this ensures fields are found
 	// before their blocks.
-	MCLogicalFontTableBuildVisitor t_visitor;
+	MCLogicalFontTableBuildVisitor t_visitor(p_version);
 	p_object -> visit(VISIT_STYLE_DEPTH_LAST, p_part, &t_visitor);
 }
 

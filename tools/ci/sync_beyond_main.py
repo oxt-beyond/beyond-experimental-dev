@@ -84,9 +84,10 @@ class Unresolved(Exception):
 
 def entry_ident(line):
     """The test a baseline line names: without a leading "? " (fails only
-    sometimes) and without its comment ("  # ...")."""
+    sometimes) or "- " (not run with that engine) and without its comment
+    ("  # ...")."""
     text = line.split('  #', 1)[0].strip()
-    if text.startswith('? '):
+    if text.startswith(('? ', '- ')):
         text = text[2:].strip()
     return text
 

@@ -216,6 +216,10 @@ on:
       - 'tools/ci/android_check.py'
       - 'tools/ci/android-check.livecodescript'
       - 'tools/ci/android-xtalk-tests.livecodescript'
+      - 'tools/ci/android-tests.livecodescript'
+      - 'tools/ci/android-tests-baseline-*.txt'
+      - 'tools/ci/android_tests.py'
+      - 'tools/ci/drawing_diff_android.py'
       - 'tools/ci/android_java.py'
       - 'tools/ci/android_engine.py'
       - 'tools/ci/android_runs.py'
@@ -964,7 +968,9 @@ jobs:
       # Old stacks, read and saved by the newest release and by this build
       # (tools/ci/stack_compat.py): every stack file in the repository
       # (Revolution 2.7 and 5.5, MetaCard, HyperCard, LiveCode 7 to 9 and
-      # OXT-Beyond, 235 that both read), loaded with messages locked by each
+      # OXT-Beyond, 235 that both read) and 12 that the release makes first
+      # (everything that a stack file can hold, in each format, and the
+      # first formats of MetaCard), loaded with messages locked by each
       # development engine, every object written as text with its
       # properties and script, each script compiled, and the stack saved in
       # every format that the engine writes. The job's summary lists what
@@ -2806,15 +2812,16 @@ jobs:
       # repository's fonts and the machine's) and the same shapes (inks,
       # gradients, strokes, effects, pictures, the classic controls), and
       # nothing a script can measure, no pixel and nothing in the PDFs they
-      # print of the same cards may differ. It is the gate a change to a
-      # drawing library or to the engine's text and graphics code goes
-      # through: a difference fails the job, and its pictures and PDFs are
-      # in the logs to be looked at. The release is OXT-Beyond's own
-      # (DRAWING_BASE_REPO), whatever repository builds, so that a fork is
-      # held to what users have. The old engine runs twice, and up to five
-      # times where the new one differs from it, because an engine does not
-      # always do the same (up to 0.2.10 some lines of Thai were broken in one
-      # place in one run and in another in the next).
+      # print of the same cards may differ, but for what
+      # tools/ci/drawing-changed-linux.txt names, with the reason. It is the
+      # gate a change to a drawing library or to the engine's text and
+      # graphics code goes through: a difference fails the job, and its
+      # pictures and PDFs are in the logs to be looked at. The release is
+      # OXT-Beyond's own (DRAWING_BASE_REPO), whatever repository builds, so
+      # that a fork is held to what users have. The old engine runs twice,
+      # and up to five times where the new one differs from it, because an
+      # engine does not always do the same (up to 0.2.10 some lines of Thai
+      # were broken in one place in one run and in another in the next).
       - name: Drawing diff with the newest release
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && contains(matrix.checks, ' system ') }}
         timeout-minutes: 10
@@ -2837,7 +2844,8 @@ jobs:
           old=$(find "$base" -type f -name standalone-community | head -n 1)
           [ -n "$old" ] || { echo "::error::$tag's binaries hold no standalone-community"; exit 1; }
           /usr/bin/python3 tools/ci/drawing_diff.py check --old "$old" \
-            --new "$OXT_ROOT/Runtime/Linux/x86-64/Standalone" --out "$RUNNER_TEMP/logs/drawing-diff"
+            --new "$OXT_ROOT/Runtime/Linux/x86-64/Standalone" --out "$RUNNER_TEMP/logs/drawing-diff" \
+            --changed tools/ci/drawing-changed-linux.txt
 
       # A write to a secure socket goes while a read on it waits for the
       # rest of a TLS record: up to 0.2.7 the engine held the write back
