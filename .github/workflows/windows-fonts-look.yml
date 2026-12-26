@@ -1,7 +1,6 @@
 name: Windows fonts (temporary)
 
-# The cards of the drawing diff on paper, with 0.2.10 and with the engine of this
-# branch, and what DirectWrite says of tabs. This file goes again before a pull
+# Text printed with GDI in more than one way. This file goes again before a pull
 # request.
 on:
   push:
@@ -18,7 +17,7 @@ concurrency:
 
 jobs:
   look:
-    name: Pages and tabs
+    name: Text with GDI
     runs-on: windows-2022
     timeout-minutes: 30
     defaults:
@@ -34,27 +33,5 @@ jobs:
             tests/lcs-input-files
           persist-credentials: false
 
-      - name: The engine of this branch
-        uses: actions/download-artifact@v8
-        with:
-          name: windows-text-engine
-          run-id: 51940039842
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/new
-
-      - name: The engines of 0.2.10
-        run: |
-          $f = "$env:RUNNER_TEMP\binaries.zip"
-          curl.exe -sSL --retry 5 -o $f https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/v0.2.10/OXT-Beyond-0.2.10-win-x86_64-binaries.zip
-          7z e -y "-o$env:RUNNER_TEMP\old" $f -r standalone-community.exe LiveCode-Community.exe revpdfprinter.dll | Select-Object -Last 3
-          Get-ChildItem "$env:RUNNER_TEMP\old", "$env:RUNNER_TEMP\new" -Recurse -Filter *.exe | Format-Table FullName, Length -AutoSize | Out-String | Write-Host
-
-      - name: The cards on paper, 0.2.10 and this branch
-        if: ${{ !cancelled() }}
-        timeout-minutes: 10
-        run: python tools/ci/look/ideal.py "$env:RUNNER_TEMP\old\standalone-community.exe" (Get-ChildItem "$env:RUNNER_TEMP\new" -Recurse -Filter standalone-community.exe | Select-Object -First 1).FullName "$env:RUNNER_TEMP\ideal"
-
-      - name: What DirectWrite says of tabs
-        if: ${{ !cancelled() }}
-        timeout-minutes: 6
-        run: ./tools/ci/look/screen/build.ps1 -Out "$env:RUNNER_TEMP\screen"
+      - name: Text with GDI, in more than one way
+        run: python tools/ci/look/gditext/gditext.py "$env:RUNNER_TEMP\gditext" engine/rsrc/emscripten-desktop-fonts/Tinos-Regular.ttf Tinos
