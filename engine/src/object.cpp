@@ -4291,6 +4291,12 @@ static uint2 MCObjectFlagsOfWhatIsThere(uint2 p_flags, uint2 p_first, uint2 p_co
 	return p_flags;
 }
 
+void MCObject::dropmissingcolors(void)
+{
+	dflags = MCObjectFlagsOfWhatIsThere(dflags, DF_FORE_COLOR, ncolors);
+	dflags = MCObjectFlagsOfWhatIsThere(dflags, DF_FORE_PATTERN, npatterns);
+}
+
 IO_stat MCObject::load(IO_handle stream, uint32_t version)
 {
 	IO_stat stat;
@@ -4337,11 +4343,13 @@ IO_stat MCObject::load(IO_handle stream, uint32_t version)
 		}
 		else
 		{
-			char *fontname;
+			// OXT-Beyond: (IO_read_cstring_legacy's string is from malloc. It was
+			//   freed with delete, and not at all when what follows could not be read)
+			MCAutoCustomPointer<char, MCMemoryDeallocate> fontname;
 			uint2 fontsize, fontstyle;
 			// MW-2013-11-19: [[ UnicodeFileFormat ]] This codepath is only hit on sfv <= 1300,
 			//   so will never be unicode.
-			if ((stat = IO_read_cstring_legacy(fontname, stream, 2)) != IO_NORMAL)
+			if ((stat = IO_read_cstring_legacy(&fontname, stream, 2)) != IO_NORMAL)
 				return checkloadstat(stat);
 			if ((stat = IO_read_uint2(&fontheight, stream)) != IO_NORMAL)
 				return checkloadstat(stat);
@@ -4350,9 +4358,8 @@ IO_stat MCObject::load(IO_handle stream, uint32_t version)
 			if ((stat = IO_read_uint2(&fontstyle, stream)) != IO_NORMAL)
 				return checkloadstat(stat);
             MCAutoStringRef t_fontname;
-            /* UNCHECKED */ MCStringCreateWithCString(fontname, &t_fontname);
+            /* UNCHECKED */ MCStringCreateWithCString(*fontname, &t_fontname);
 			setfontattrs(*t_fontname, fontsize, fontstyle);
-			delete fontname;
 		}
 	}
 	else if (parent && (parent -> m_font_flags & FF_HAS_UNICODE_TAG) != 0)
@@ -4410,8 +4417,7 @@ IO_stat MCObject::load(IO_handle stream, uint32_t version)
 			if ((stat = IO_read_uint4(&patterns[i].id, stream)) != IO_NORMAL)
 				return checkloadstat(stat);
 	}
-	dflags = MCObjectFlagsOfWhatIsThere(dflags, DF_FORE_COLOR, ncolors);
-	dflags = MCObjectFlagsOfWhatIsThere(dflags, DF_FORE_PATTERN, npatterns);
+	dropmissingcolors();
 	if ((stat = IO_read_int2(&rect.x, stream)) != IO_NORMAL)
 		return checkloadstat(stat);
 	if ((stat = IO_read_int2(&rect.y, stream)) != IO_NORMAL)

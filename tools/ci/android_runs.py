@@ -116,6 +116,7 @@ TESTS_SCRIPTS = (
     'tools/ci/drawing_diff_android.py',
     'tools/ci/drawing_diff.py',
     'tools/ci/drawing-diff.livecodescript',
+    'tools/ci/drawing-changed-android.txt',
     '.github/workflows/android-engine.yml',
 )
 

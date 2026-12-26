@@ -301,7 +301,8 @@ class BuildPathsTest(unittest.TestCase):
         # three platforms (2026-12-26)
         for wf in BUILDS:
             for name in ('android-tests-baseline-9.6.3.txt', 'android-tests-baseline-beyond.txt',
-                         'android-tests.livecodescript', 'android_tests.py', 'drawing_diff_android.py'):
+                         'android-tests.livecodescript', 'android_tests.py', 'drawing_diff_android.py',
+                         'drawing-changed-android.txt'):
                 self.assertTrue(ignored(paths_ignore(wf), 'tools/ci/' + name), '%s builds for tools/ci/%s' % (wf, name))
 
     def test_a_build_asks_the_publisher_only_for_a_name(self):

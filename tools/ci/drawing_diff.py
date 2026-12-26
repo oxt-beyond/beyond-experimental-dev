@@ -67,8 +67,10 @@ nothing a script can measure, and no pixel, may differ.
       behind each ("*" stands for any characters, "#" starts a comment). An
       entry stands for the PDF of a case, which may then differ, and the old
       engine may make it another way each time. Or, as screen/<case>, for its
-      picture, whose pixels may differ then. Everything else of the case is
-      compared as always.
+      picture, whose pixels may differ then. Or, as
+      measured/<case>/<measurement>, for one thing that a script measures of
+      it, once the owner has agreed to what scripts then get. Everything else
+      of the case is compared as always.
 
 What is compared:
 
@@ -557,8 +559,9 @@ def one_colour(picture, area):
 # ------------------------------------------------------ changed on purpose
 
 # How an entry of a --changed file begins that stands for the picture of a case,
-# and how those do that stand for the page that a printer makes of its card
-ON_SCREEN, ON_PAPER = 'screen/', ('printed/', 'printed-ideal/')
+# how one does that stands for a thing that a script measures of it, and how those
+# do that stand for the page that a printer makes of its card
+ON_SCREEN, MEASURED, ON_PAPER = 'screen/', 'measured/', ('printed/', 'printed-ideal/')
 
 
 def read_changed(path):
@@ -651,8 +654,8 @@ def compare_runs(old, new, report=None, other_theme=False, changed=()):
     text of the kind 'theme pdf'; and one that shows what is KNOWN to be shown
     in another way since then is a 'known pdf'. A case that only the new engine
     could print is 'printed now', and what the entries of a --changed file stand
-    for 'changed pdf' and 'changed picture'. These are no differences (see
-    failing)."""
+    for 'changed pdf', 'changed picture' and 'changed metric'. These are no
+    differences (see failing)."""
     old_metrics, old_pictures, _, old_pdfs = old
     new_metrics, new_pictures, _, new_pdfs = new
     found = []
@@ -660,9 +663,12 @@ def compare_runs(old, new, report=None, other_theme=False, changed=()):
         if key not in new_metrics:
             found.append(('cases', key[0], '%s is measured by the old engine only' % key[1]))
         elif old_metrics[key] != new_metrics[key]:
-            kind = 'printed now' if key[1] == 'printed' and new_metrics[key] == 'yes' else 'metric'
-            found.append((kind, key[0], '%s was %s and is %s' % (key[1], short(old_metrics[key]),
-                                                                 short(new_metrics[key]))))
+            text = '%s was %s and is %s' % (key[1], short(old_metrics[key]), short(new_metrics[key]))
+            why = why_changed(MEASURED + '/'.join(key), changed)
+            if key[1] == 'printed' and new_metrics[key] == 'yes':
+                found.append(('printed now', key[0], text))
+            else:
+                found.append(('changed metric', key[0], '%s (%s)' % (text, why)) if why else ('metric', key[0], text))
     for key in new_metrics:
         if key not in old_metrics:
             found.append(('cases', key[0], '%s is measured by the new engine only' % key[1]))
@@ -791,6 +797,7 @@ def describe(found, old_name='the old engine', new_name='the new engine', printe
     theme_pdfs = [x for x in found if x[0] == 'theme pdf']
     known_pdfs = [x for x in found if x[0] == 'known pdf']
     printed_now = [x[1] for x in found if x[0] == 'printed now']
+    changed_metrics = [x for x in found if x[0] == 'changed metric']
     changed_pictures = [x for x in found if x[0] == 'changed picture']
     changed_pdfs = [x for x in found if x[0] == 'changed pdf']
     if metric:
@@ -808,10 +815,14 @@ def describe(found, old_name='the old engine', new_name='the new engine', printe
         lines += ['  %s: %s' % (case, text) for _, case, text in pdfs]
     if not lines:
         lines.append('Every %smeasurement and every %spixel that the engine draws of %s and %s agree.'
-                     % ('other ' if printed_now else '', 'other ' if changed_pictures else '', old_name, new_name))
+                     % ('other ' if printed_now or changed_metrics else '', 'other ' if changed_pictures else '',
+                        old_name, new_name))
     if printed_now:
         lines.append('%d case(s) that %s could not print are printed now: %s.'
                      % (len(printed_now), old_name, ', '.join(printed_now)))
+    if changed_metrics:
+        lines.append('%d measurement(s) differ, which were changed on purpose:' % len(changed_metrics))
+        lines += ['  %s: %s' % (case, text) for _, case, text in changed_metrics]
     if changed_pictures:
         lines.append('%d picture(s) differ, which were changed on purpose:' % len(changed_pictures))
         lines += ['  %s: %s' % (case, text) for _, case, text in changed_pictures]
@@ -967,7 +978,9 @@ def summary(title, lines):
 def finish(found, report, old_name, new_name, title='Drawing diff', printed=False, changed=()):
     lines = describe(found, old_name, new_name, printed)
     lines += not_needed([x[1] for x in found if x[0] in ('printed now', 'changed pdf')] +
-                        [ON_SCREEN + x[1] for x in found if x[0] == 'changed picture'],
+                        [ON_SCREEN + x[1] for x in found if x[0] == 'changed picture'] +
+                        # (the text of such a one begins with the measurement's name)
+                        ['%s%s/%s' % (MEASURED, x[1], x[2].split()[0]) for x in found if x[0] == 'changed metric'],
                         [x for x in changed if not x[0].startswith(ON_PAPER)])
     log('\n'.join(lines))
     found = failing(found)
@@ -1031,7 +1044,7 @@ def check_engines(run, old, new, out, old_name='the old engine', new_name='the n
     counts, never_twice = {case: next(x for x, y in zip(olds, unlike) if case not in y)
                            for case in set.union(*unlike) - left}, set()
     if left:
-        pairs = [(a, {x[1] for x in compare_runs(a, b, changed=changed) if x[0] not in ('changed pdf', 'changed picture')})
+        pairs = [(a, {x[1] for x in compare_runs(a, b, changed=changed) if not x[0].startswith('changed ')})
                  for i, a in enumerate(olds) for b in olds[i + 1:]]
         for case in left:
             twice = [a for a, differ in pairs if case not in differ]

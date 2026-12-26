@@ -112,8 +112,11 @@ format.
   "Package checks linux-x86_64 (web)" runs. OXT-Beyond's own Android engine has its copies too,
   and `tools/ci/drawing_diff_android.py` makes the same check on the
   emulator of "Script tests on the emulator", between the newest
-  release's engine and the build's. The desktop check runs on Linux,
-  Windows and macOS; the web's and Android's print no PDFs.
+  release's engine and the build's. What is meant to differ there is in
+  `tools/ci/drawing-changed-android.txt`. An entry can name a measurement
+  too, once the owner has agreed to what scripts then get. The desktop
+  check runs on Linux, Windows and macOS; the web's and Android's print
+  no PDFs.
 - What a script sets before it prints on Windows, and what the user
   chooses in the two print dialogs, has to come out on the paper:
   `python tools/ci/windows_print_check.py --engine <your standalone>`

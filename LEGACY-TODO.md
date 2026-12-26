@@ -389,13 +389,13 @@ Work left for later. 412 notes, by part of the repository:
 - [engine/src/module-engine.cpp:536](engine/src/module-engine.cpp#L536) `TODO[C++11] This should be "static" but MSVC2010 doesn't support`
 - [engine/src/object.cpp:685](engine/src/object.cpp#L685) `TODO: filter out the C1 control codes too`
 - [engine/src/object.cpp:1183](engine/src/object.cpp#L1183) `TODO[19681]: This can be removed when all engine messages are sent with`
-- [engine/src/object.h:1811](engine/src/object.h#L1811) `TODO[C++11] uint32_t m_part_id = 0;`
-- [engine/src/object.h:1814](engine/src/object.h#L1814) `TODO[2017-04-27] These constructors should be constexpr`
-- [engine/src/object.h:1815](engine/src/object.h#L1815) `TODO[C++11] constexpr MCObjectPartHandle() = default;`
-- [engine/src/object.h:1820](engine/src/object.h#L1820) `TODO[C++11] MCObjectPartHandle(const MCObjectPartHandle&) = default;`
-- [engine/src/object.h:1823](engine/src/object.h#L1823) `TODO[C++11] MCObjectPartHandle(MCObjectPartHandle&& other) = deafult;`
-- [engine/src/object.h:1834](engine/src/object.h#L1834) `TODO[C++11] MCObjectPartHandle& operator=(const MCObjectPartHandle&) = default;`
-- [engine/src/object.h:1841](engine/src/object.h#L1841) `TODO[C++11] MCObjectPartHandle& operator=(MCObjectPartHandle&&) = default;`
+- [engine/src/object.h:1814](engine/src/object.h#L1814) `TODO[C++11] uint32_t m_part_id = 0;`
+- [engine/src/object.h:1817](engine/src/object.h#L1817) `TODO[2017-04-27] These constructors should be constexpr`
+- [engine/src/object.h:1818](engine/src/object.h#L1818) `TODO[C++11] constexpr MCObjectPartHandle() = default;`
+- [engine/src/object.h:1823](engine/src/object.h#L1823) `TODO[C++11] MCObjectPartHandle(const MCObjectPartHandle&) = default;`
+- [engine/src/object.h:1826](engine/src/object.h#L1826) `TODO[C++11] MCObjectPartHandle(MCObjectPartHandle&& other) = deafult;`
+- [engine/src/object.h:1837](engine/src/object.h#L1837) `TODO[C++11] MCObjectPartHandle& operator=(const MCObjectPartHandle&) = default;`
+- [engine/src/object.h:1844](engine/src/object.h#L1844) `TODO[C++11] MCObjectPartHandle& operator=(MCObjectPartHandle&&) = default;`
 - [engine/src/paragraf.cpp:174](engine/src/paragraf.cpp#L174) `TODO: trunctation`
 - [engine/src/paragraf.cpp:2305](engine/src/paragraf.cpp#L2305) `TODO: truncation if the paragraph would be too long`
 - [engine/src/paragraf.cpp:2468](engine/src/paragraf.cpp#L2468) `TODO: find out if ICU break iterator makes this redundant`
@@ -448,8 +448,8 @@ Work left for later. 412 notes, by part of the repository:
 - [engine/src/w32dcw32.cpp:1124](engine/src/w32dcw32.cpp#L1124) `TODO: pay attention to the CS_INSERTCHAR and CS_NOMOVECARET flags`
 - [engine/src/w32dcw32.cpp:1506](engine/src/w32dcw32.cpp#L1506) `TODO - look in to this further:`
 - [engine/src/w32printer.cpp:559](engine/src/w32printer.cpp#L559) `TODO - fix half pixels lost when insetting by odd integers`
-- [engine/src/w32stack.cpp:560](engine/src/w32stack.cpp#L560) `TODO - Windows 8 implementation will require getting the appropriate per-window value`
-- [engine/src/w32stack.cpp:1249](engine/src/w32stack.cpp#L1249) `TODO - Windows 8.1 per-monitor DPI-awareness may require the update region be in logical coords`
+- [engine/src/w32stack.cpp:562](engine/src/w32stack.cpp#L562) `TODO - Windows 8 implementation will require getting the appropriate per-window value`
+- [engine/src/w32stack.cpp:1251](engine/src/w32stack.cpp#L1251) `TODO - Windows 8.1 per-monitor DPI-awareness may require the update region be in logical coords`
 - [engine/src/widget-events.cpp:190](engine/src/widget-events.cpp#L190) `WIDGET-TODO: Reinstate FocusEnter`
 - [engine/src/widget-events.cpp:202](engine/src/widget-events.cpp#L202) `WIDGET-TODO: Reinstate FocusLeave`
 - [engine/src/widget-events.cpp:206](engine/src/widget-events.cpp#L206) `TODO: does the unfocus *always* happen before the next focus?`

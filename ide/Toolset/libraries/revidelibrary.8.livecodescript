@@ -5104,6 +5104,13 @@ on revIDEPositionPalette pStackName
       end switch
    end if
    
+   -- OXT-Beyond: the Tools palette's modern look is as tall as there is
+   -- room for below its top, and it took its first height at the place in
+   -- its stack's file. That is higher up than the place it has now, so it
+   -- was too tall for it and was moved up below, where a tall title bar
+   -- (KDE's is 40) covered the lower edge of the menu bar
+   if pStackName is "revTools" then dispatch "toolsFitPlace" to stack pStackName
+   
    # AL-2015-09-15: [[ Bug 15745 ]] Ensure palettes don't get placed off screen
    revIDEEnsureOnscreen pStackName
    

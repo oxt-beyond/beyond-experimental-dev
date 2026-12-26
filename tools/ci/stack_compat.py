@@ -89,6 +89,7 @@ import argparse
 import collections
 import concurrent.futures
 import filecmp
+import io
 import os
 import re
 import shutil
@@ -587,6 +588,9 @@ def main(argv=None):
                     help='exit 1 when this build cannot read or save a stack that the release does, or '
                          'saves one so that the release cannot read it')
     args = ap.parse_args(argv)
+    # (the report can have a text of a stack, in letters that Windows' code page has not)
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 
     stacks = [] if args.no_repo_stacks else [
         os.path.join(REPO, p) for p in repo_stacks()

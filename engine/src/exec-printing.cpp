@@ -254,7 +254,9 @@ static void MCPrintingPrinterPageRangeParse(MCExecContext& ctxt, MCStringRef p_i
 	t_range_count = 0;
 	while (t_pos != MCStringGetLength(p_input) && !t_error)
 	{
-		int t_from, t_to;
+		// OXT-Beyond: "x-3" is taken as "-3" is, from 0. The number that "x"
+		// does not give was whatever was in memory.
+		int t_from = 0, t_to = 0;
 		bool t_found_comma;
 		t_found_comma = MCStringFirstIndexOfChar(p_input, ',', t_pos, kMCCompareExact, t_comma);
 		if (t_found_comma)
@@ -270,8 +272,7 @@ static void MCPrintingPrinterPageRangeParse(MCExecContext& ctxt, MCStringRef p_i
 
 				MCAutoStringRef t_substring_to;
 				/* UNCHECKED */ MCStringCopySubstring(p_input, MCRangeMakeMinMax(t_pos, t_comma), &t_substring_to);
-				// OXT-Beyond: an error in the number before the dash counts too
-				t_error = t_error || !ctxt . ConvertToInteger(*t_substring_to, t_to);
+				t_error = !ctxt . ConvertToInteger(*t_substring_to, t_to);
 				t_pos = t_comma;
 			}
 			//case of no dash found before comma
@@ -299,7 +300,7 @@ static void MCPrintingPrinterPageRangeParse(MCExecContext& ctxt, MCStringRef p_i
 
 				MCAutoStringRef t_substring_to;
 				/* UNCHECKED */ MCStringCopySubstring(p_input, MCRangeMakeMinMax(t_pos, MCStringGetLength(p_input)), &t_substring_to);
-				t_error = t_error || !ctxt . ConvertToInteger(*t_substring_to, t_to);
+				t_error = !ctxt . ConvertToInteger(*t_substring_to, t_to);
 				t_pos = MCStringGetLength(p_input);
 			}
 			//case no dash after t_pos

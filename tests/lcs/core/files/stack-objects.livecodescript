@@ -180,6 +180,31 @@ on TestMetadata
    end repeat
 end TestMetadata
 
+-- All that is empty shares one text in memory. Once something has looked at it as
+-- Unicode, which sorting lines "international" does when one of them is empty, it
+-- stays so until the engine quits. A graphic without a label was then saved in the
+-- formats before 7.0 as one with a label that is not native: with a font, and with
+-- what the format of 2.4 has no place for.
+on TestGraphicWithoutALabel
+   TestSkipIfNot "write"
+   local tLines, tBefore, tAfter
+   create invisible stack "Everything"
+   set the defaultStack to "Everything"
+   create graphic "without a label"
+   set the margins of graphic "without a label" to 9
+   put _TempFile() into tBefore
+   save stack "Everything" as tBefore with format "2.4"
+   put "a line" & return & return & "another" into tLines
+   sort lines of tLines international
+   put _TempFile() into tAfter
+   save stack "Everything" as tAfter with format "2.4"
+   TestAssert "after such a sort it is saved as before", _Bytes(tAfter) is _Bytes(tBefore)
+   delete stack "Everything"
+   set the defaultStack to the short name of stack tAfter
+   TestAssertIs "what the format has no place for is not in the file", \
+         the margins of graphic "without a label", 4
+end TestGraphicWithoutALabel
+
 -- A scrollbar with a numberFormat or a startValue of its own and no endValue
 -- goes to 0 when it comes back from its file, and what it moves by has no size.
 -- Stacks have scripts that set only its endValue when they open, and its thumb
@@ -224,9 +249,9 @@ end _Scrollbars
 -- A stack file has these numbers as whole parts of the scrollbar's range, 65,535
 -- of them, so they are cut off a little when they are first saved. From then on
 -- they stay, however often the stack is opened and saved. (Many of them became one
--- part less each time: a slider from 0 to 30,000 went down by 1 with every second
--- save. Which ones depends on the range and on how the processor calculates, so
--- there are several ranges here.)
+-- part less each time: a slider from 0 to 30,000 that was at 15,000 was at 14,998
+-- after four saves. Which ones do depends on the range and on how the processor
+-- calculates, so there are several ranges here.)
 on TestScrollbarsAfterManySaves
    TestSkipIfNot "write"
    local tFormat, tRange, tPart, tName, tStart, tWidth, tFile, tTimes, tOnce, tBytes, tNow, tLine, tLess
@@ -324,9 +349,12 @@ on TestScrollbarWidthOfAGroup
             the scrollbarWidth of group tBar, 12
       set the rect of group tBar to 20,20,320,220
    end repeat
-   open invisible stack "Everything"
+   put _TempFile() into tFile
+   save stack "Everything" as tFile
+   delete stack "Everything"
+   set the defaultStack to the short name of stack tFile
    repeat for each item tBar in "hScrollbar,vScrollbar"
-      TestAssertIs "and of one that has another rect now and is opened", the scrollbarWidth of group tBar, 12
+      TestAssertIs "and when it was saved again with another rect", the scrollbarWidth of group tBar, 12
    end repeat
 end TestScrollbarWidthOfAGroup
 

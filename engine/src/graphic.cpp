@@ -1842,9 +1842,13 @@ IO_stat MCGraphic::extendedload(MCObjectInputStream& p_stream, uint32_t p_versio
 //   fonts is made before that. With the flag as it was before, the font of a
 //   graphic whose label is new was not in the table, and the graphic got the
 //   last one there: the font of another object.
+//   A graphic without a label has the empty text that all that is empty shares,
+//   which is Unicode in memory for good once its characters were asked for so
+//   (sorting lines "international" does it when one is empty). It was then saved
+//   with a font record and its extended part in the formats before 7.0.
 bool MCGraphic::savesasunicode(uint32_t p_version)
 {
-	return !MCStringIsNative(label);
+	return !MCStringIsEmpty(label) && !MCStringIsNative(label);
 }
 
 IO_stat MCGraphic::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_t p_version)
@@ -1858,10 +1862,10 @@ IO_stat MCGraphic::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32
 	else 
 		flags |= F_G_LABEL;
 		
-	if (MCStringIsNative(label))
-		m_font_flags &= ~FF_HAS_UNICODE;
-	else
+	if (savesasunicode(p_version))
 		m_font_flags |= FF_HAS_UNICODE;
+	else
+		m_font_flags &= ~FF_HAS_UNICODE;
 
 	
 	if ((stat = IO_write_uint1(OT_GRAPHIC, stream)) != IO_NORMAL)

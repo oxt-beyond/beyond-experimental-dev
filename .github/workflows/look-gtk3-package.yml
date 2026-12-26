@@ -1,4 +1,4 @@
-# Temporary: the GTK 3 download with the repairs for the themes, as single files
+# Temporary: the GTK 3 download with all repairs of 26 December, as single files
 name: "GTK 3 package to try"
 
 on:
@@ -24,7 +24,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: OXT-Beyond-linux-x86_64-gtk3-unchecked
-          run-id: 52002883169
+          run-id: 52014424479
           github-token: ${{ github.token }}
           path: files
 
@@ -34,28 +34,28 @@ jobs:
           cd "$(dirname "$(find "$PWD/files" -name '*-gtk3.tar.xz' | head -1)")"
           ls -la SHA256SUMS* && (sha256sum --ignore-missing -c SHA256SUMS* || true)
           mkdir -p "$GITHUB_WORKSPACE/one"
-          mv ./*-gtk3-core.tar.xz "$GITHUB_WORKSPACE/one/OXT-Beyond-gtk3-themes-core.tar.xz"
-          mv ./*-gtk3.tar.xz "$GITHUB_WORKSPACE/one/OXT-Beyond-gtk3-themes.tar.xz"
-          mv ./*-gtk3.AppImage "$GITHUB_WORKSPACE/one/OXT-Beyond-gtk3-themes.AppImage"
+          mv ./*-gtk3-core.tar.xz "$GITHUB_WORKSPACE/one/OXT-Beyond-gtk3-version4-core.tar.xz"
+          mv ./*-gtk3.tar.xz "$GITHUB_WORKSPACE/one/OXT-Beyond-gtk3-version4.tar.xz"
+          mv ./*-gtk3.AppImage "$GITHUB_WORKSPACE/one/OXT-Beyond-gtk3-version4.AppImage"
           ls -la "$GITHUB_WORKSPACE/one"
 
       - name: The program folder
         uses: actions/upload-artifact@v7
         with:
-          path: one/OXT-Beyond-gtk3-themes.tar.xz
+          path: one/OXT-Beyond-gtk3-version4.tar.xz
           archive: false
           retention-days: 14
 
       - name: The small program folder
         uses: actions/upload-artifact@v7
         with:
-          path: one/OXT-Beyond-gtk3-themes-core.tar.xz
+          path: one/OXT-Beyond-gtk3-version4-core.tar.xz
           archive: false
           retention-days: 14
 
       - name: The AppImage
         uses: actions/upload-artifact@v7
         with:
-          path: one/OXT-Beyond-gtk3-themes.AppImage
+          path: one/OXT-Beyond-gtk3-version4.AppImage
           archive: false
           retention-days: 14

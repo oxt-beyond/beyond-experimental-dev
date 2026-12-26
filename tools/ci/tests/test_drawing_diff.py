@@ -958,6 +958,33 @@ class ChangedOnPurpose(Folders):
         self.assertEqual(self.compare(old, wider, '--changed', self.changed)[0], drawing_diff.DIFFERENT)
         self.assertEqual(self.check(old, old, new), drawing_diff.SAME)
 
+    def test_what_a_script_measures_may_differ_too(self):
+        # Only what an entry names of it. No entry for its PDF or its picture says so
+        def run(name, width='104', lines='1', **others):
+            return self.run_of(name, metrics={('case-004', 'formattedWidth'): width, ('case-004', 'lines'): lines},
+                               **others)
+        old, new = run('old'), run('new', '301')
+        self.write('case-004   a reason\nscreen/case-004   a reason\n')
+        self.assertEqual(self.compare(old, new, '--changed', self.changed)[0], drawing_diff.DIFFERENT)
+        self.write('measured/case-00[45]/formattedWidth   an emoji has a width\n'
+                   'measured/case-09*/lines   a second reason\n')
+        status, said = self.compare(old, new, '--changed', self.changed)
+        self.assertEqual(status, drawing_diff.SAME)
+        self.assertEqual(said.split('\n'), [
+            'Every other measurement and every pixel that the engine draws of %s and %s agree.' % (old, new),
+            '1 measurement(s) differ, which were changed on purpose:',
+            '  case-004: formattedWidth was 104 and is 301 (an emoji has a width)',
+            'Nothing needed these entries of the --changed file any more: measured/case-09*/lines.'])
+        # and it is no reason to run the old engine again
+        self.assertEqual(self.check(old, old, new), drawing_diff.SAME)
+        for i, other in enumerate((
+                run('lines', '301', '2'),       # another measurement of it
+                run('none', None),              # one that the new engine does not have
+                run('drawn', '301', pictures={'case-004': picture(dots=[(1, 1, (0, 0, 0, 255))])}),
+                run('printed', '301', page=self.OTHER),
+                self.run_of('another', metrics={('case-004', 'lines'): '1', ('case-014', 'formattedWidth'): '301'}))):
+            self.assertEqual(self.compare(old, other, '--changed', self.changed)[0], drawing_diff.DIFFERENT, i)
+
     def test_a_case_that_could_not_be_printed_before(self):
         old, new = self.run_of('old', says='printing failed'), self.run_of('new')
         status, said = self.compare(old, new)
@@ -1154,6 +1181,20 @@ class Files(unittest.TestCase):
                              bool(re.match('text-(arabic|hebrew)-|styled-html$', case)), case)
             # (no PDF is made there)
             self.assertIsNone(drawing_diff.why_changed(case, changed), case)
+
+    def test_on_android_only_what_has_emoji_was_changed(self):
+        measured = set(re.findall(r'\bmetric \w+, "(\w+)"', self.script))
+        self.assertLess({'formattedWidth', 'themedAreas', 'effectiveTextFont'}, measured)
+        every = [drawing_diff.ON_SCREEN + case for case in self.cases()]
+        every += [drawing_diff.MEASURED + case + '/' + name for case in self.cases() for name in measured]
+        changed = drawing_diff.read_changed(os.path.join(CI, 'drawing-changed-android.txt'))
+        for entry in changed:
+            self.assertTrue([x for x in every if drawing_diff.why_changed(x, [entry])], entry)
+        for name in every:
+            # (and of those not the font that a script finds there, nor how high its lines are)
+            if not re.match('(screen|measured)/text-emoji-', name) or re.search('Font$|Height$|Heights$', name):
+                if name != 'measured/text-emoji-cousine-12/formattedHeight':
+                    self.assertIsNone(drawing_diff.why_changed(name, changed), name)
 
     def test_the_mac_builds_run_it_against_the_newest_release(self):
         with open(os.path.join(REPO, '.github', 'workflows', 'build-macos.yml'), encoding='utf-8') as f:

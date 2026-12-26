@@ -1292,7 +1292,9 @@ command _TestPrintRangesThatAreNone pRanges
    set the printRanges to pRanges
 end _TestPrintRangesThatAreNone
 
--- OXT-Beyond: "x-1" was taken, with whatever was in memory for the "x".
+-- OXT-Beyond: what is not a page is refused. A range with no number before
+-- its dash is taken, as in LiveCode, and counts from 0: it counted from
+-- whatever was in memory when something else stood there, as in "x-3".
 on TestThePrintRangesThatAreNone
    TestSkipIfNot "desktop"
 
@@ -1300,10 +1302,14 @@ on TestThePrintRangesThatAreNone
    put the printRanges into tRanges
    set the printRanges to "3-4"
    set the itemDelimiter to "|"
-   repeat for each item tBad in "x|1-x|x-1|x-1,2|1,x|1,x-3|1-2-3"
+   repeat for each item tBad in "x|1-x|1,x|1-x,2|x-x|1-2-3"
       TestAssertThrow "an error for" && quote & tBad & quote, \
             "_TestPrintRangesThatAreNone", the long id of me, "EE_PROPERTY_BADPRINTPROP", tBad
    end repeat
    TestAssertIs "the printRanges are as they were", the printRanges, "3-4"
+   TestAssertIs "nothing before the dash", _PrintRanges("-3"), "0-3"
+   TestAssertIs "no number before the dash", _PrintRanges("x-3"), "0-3"
+   TestAssertIs "no number before the dash, and a page", _PrintRanges("x-3,7"), "0-3,7"
+   TestAssertIs "a page and no number before the dash", _PrintRanges("7,x-3"), "0-3,7"
    set the printRanges to tRanges
 end TestThePrintRangesThatAreNone

@@ -22,6 +22,7 @@ write; the real engines run in build-linux.yml.
   python3 -m unittest discover -s tools/ci/tests
 """
 
+import io
 import os
 import re
 import subprocess
@@ -352,6 +353,30 @@ class Outcomes(unittest.TestCase):
         self.assertIn('(12 objects, 8 scripts), 4 of them not alike.', text)
         status, _ = self.run_with(self.answers(('ok', DUMP), ('ok', after)), '--fail-on-difference')
         self.assertEqual(status, 1)
+
+    def test_the_report_has_letters_that_the_console_has_not(self):
+        # (Windows' code page is not UTF-8, and the report stopped there)
+        after = DUMP.replace('prop label: Go', 'prop label: \x89\u6587')
+        real = stack_compat.report
+        said = []
+
+        def report(*args):
+            said.append(real(*args))
+            return said[0]
+        with mock.patch.object(stack_compat, 'report', report):
+            self.run_with(self.answers(('ok', DUMP), ('ok', after)))
+        self.assertIn('\x89\u6587', said[0])
+        console = io.TextIOWrapper(io.BytesIO(), encoding='cp1252', newline='\n')
+        with mock.patch.object(stack_compat, 'compare_all', return_value=[]), \
+                mock.patch.object(stack_compat, 'report', return_value=said[0]), \
+                mock.patch.object(stack_compat, 'engine_in', return_value='engine'), \
+                mock.patch.object(stack_compat, 'make_stacks', return_value=[]), \
+                mock.patch.object(stack_compat, 'repo_stacks', return_value=['a.rev']), \
+                mock.patch('sys.stdout', console), \
+                mock.patch.dict(os.environ, {'GITHUB_STEP_SUMMARY': ''}):
+            stack_compat.main(['--before', 'old', '--after', 'new'])
+            console.flush()
+        self.assertTrue(console.buffer.getvalue().decode('utf-8').startswith(said[0]))
 
     def test_a_stack_this_build_cannot_read_is_a_regression(self):
         for after in (('crashed (signal 11)', ''), ('refused', 'stack is corrupted'), ('timed out', '')):

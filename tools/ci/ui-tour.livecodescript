@@ -88,7 +88,7 @@
 --    DONE
 -- The script leaves the IDE running; tools/ci/ui_tour.py ends it.
 
-constant kSteps = "appearance,screen,tools,tooltip-tools,hover-tools,tools-vector,tools-modern,tools-modern-wide,tools-modern-names,tools-modern-large,tools-modern-check,tools-modern-sizes,tools-modern-use,tools-modern-drawn,tools-modern-switch,tools-modern-default,tools-widget-install,tools-widget-builder,menubar,menubar-modern,menubar-mac,menu-marks,menu-words,menu-armed-words,menu-submenu-marks,menu-long,new-stack-sizes,sample,appearance-switch,controls,title-bar,card-border,field-scroll,field-fill,window-colours,image-frames,widget-appearance,icon-picker,svg-paths,svg-curves,svg-menu,svg-import,scrollbar-orientation,inspector,inspector-tabs,inspector-text,inspector-scrollbar,inspector-image-id,inspector-gravity,inspector-hypercard,hypercard-disk-image,edit-image-numbers,inspector-graphic,graphic-line-thin,inspector-gradient,inspector-clear-colour,inspector-reset-colour,inspector-clear-button,inspector-clear-pattern,inspector-button-menu,inspector-navbar,inspector-multiple,tooltip-inspector,player,script-editor,script-editor-search,script-editor-handlers,script-editor-text-size,message-box,project-browser,app-browser,project-browser-choices,dictionary,guides,text-dictionary,preferences,standalone-settings,ext-mergjson,menu-builder,extension-manager,extensions-theme-pass,extension-builder,extension-builder-errors,message-watcher,error-display,search,search-wide,replicate,object-library,resize-together,navigator,about,dictionary-online,release-notes,home,look-accent,kit-dialog,share-stack,deploy-to-server,community-stacks,community-libraries,components,learn,example,academy,home-ways-in,home-places,xtalk-assistant,xtalk-chat,answer,ask,rotate-by,icon-chooser,appearance-message,system-switch,minimize-restore,code-font,ide-stacks,screen-end,background-default"
+constant kSteps = "appearance,screen,tools,tooltip-tools,hover-tools,tools-vector,tools-modern,tools-modern-wide,tools-modern-names,tools-modern-large,tools-modern-check,tools-modern-sizes,tools-modern-place,tools-modern-use,tools-modern-drawn,tools-modern-switch,tools-modern-default,tools-widget-install,tools-widget-builder,menubar,menubar-modern,menubar-mac,menu-marks,menu-words,menu-armed-words,menu-submenu-marks,menu-long,new-stack-sizes,sample,appearance-switch,controls,title-bar,card-border,field-scroll,field-fill,window-colours,image-frames,widget-appearance,icon-picker,svg-paths,svg-curves,svg-menu,svg-import,scrollbar-orientation,inspector,inspector-tabs,inspector-text,inspector-scrollbar,inspector-image-id,inspector-gravity,inspector-hypercard,hypercard-disk-image,edit-image-numbers,inspector-graphic,graphic-line-thin,inspector-gradient,inspector-clear-colour,inspector-reset-colour,inspector-clear-button,inspector-clear-pattern,inspector-button-menu,inspector-navbar,inspector-multiple,tooltip-inspector,player,script-editor,script-editor-search,script-editor-handlers,script-editor-text-size,message-box,project-browser,app-browser,project-browser-choices,dictionary,guides,text-dictionary,preferences,standalone-settings,ext-mergjson,menu-builder,extension-manager,extensions-theme-pass,extension-builder,extension-builder-errors,message-watcher,error-display,search,search-wide,replicate,object-library,resize-together,navigator,about,dictionary-online,release-notes,home,look-accent,kit-dialog,share-stack,deploy-to-server,community-stacks,community-libraries,components,learn,example,academy,home-ways-in,home-places,xtalk-assistant,xtalk-chat,answer,ask,rotate-by,icon-chooser,appearance-message,system-switch,minimize-restore,code-font,ide-stacks,screen-end,background-default"
 constant kSample = "OXT Tour Sample"
 constant kControls = "OXT Tour Controls"
 constant kMenuButtons = "OXT Tour Menu Buttons"
@@ -686,6 +686,41 @@ on tour_tools_modern_sizes
          "it opens again at the size kept (" & the width of stack "revTools" & "," & the height of stack "revTools" & ")"
    tourTmFinish "tools-modern-sizes"
 end tour_tools_modern_sizes
+
+-- The height the modern look takes when it first opens, at the place the
+-- IDE gives the palette (revIDEPositionPalette; cToolsTopLeft in
+-- home.livecodescript): as tall as there is room for below that, so that it
+-- stays there. Up to 0.2.10 it took the height for where the palette was
+-- before, higher up. It was too tall for its place then and was moved up,
+-- where a tall title bar, as KDE's, covered the lower edge of the menu bar.
+on tour_tools_modern_place
+   local tPlace, tBottom, tWas, tRect
+   if not tourTmStart("tools-modern-place") then exit tour_tools_modern_place
+   if tourToolsModern(empty, true) is not true then throw "the modern look did not turn on"
+   put the topLeft of stack "revTools" into tWas
+   put revIDEGetPreference("cToolsTopLeft") into tPlace
+   put item 4 of line (the screen of stack "revTools") of the working screenRects into tBottom
+   -- higher up and as tall as the screen has room for there, then with no
+   -- size and no place kept, as on a first start (the palette keeps its
+   -- size 600 milliseconds after it changed)
+   set the rect of stack "revTools" to 10, 60, 210, tBottom - 8
+   tourWait 900
+   close stack "revTools"
+   tourWait 200
+   revIDESetPreference "revTools_modernSize", empty
+   revIDESetPreference "palette_rect_revTools", empty
+   revIDEOpenPalette "tools"
+   tourWait 500
+   put the rect of stack "revTools" into tRect
+   tourRecord "INFO tools-modern-place" && tRect & ", the place" && tPlace & ", the screen's bottom" && tBottom
+   -- (a window manager may move it by the width of a frame)
+   tourTmCheck item 2 of tRect >= item 2 of tPlace - 10, "it stays at its place (" & tRect & "; the place" && tPlace & ")"
+   tourTmCheck item 4 of tRect <= tBottom, "it ends on the screen (" & tRect & "; the bottom" && tBottom & ")"
+   tourTmCheck item 4 of tRect >= tBottom - 40 or not the visible of tourTmNamed("tmThumb"), \
+         "it is as tall as there is room for (" & tRect & "; the bottom" && tBottom & ")"
+   set the topLeft of stack "revTools" to tWas
+   tourTmFinish "tools-modern-place"
+end tour_tools_modern_place
 
 -- Use: the filter, a fold, the sections, choosing a tool, the pointer
 -- over a tile, a double click making an object, the Tools menu

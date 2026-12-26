@@ -1,0 +1,1 @@
+- 32-bit Linux: `binaryEncode` writes a number over 32,767, or under -32,768, right with the formats `n`, `s`, `c` and `C`: as its last two bytes, or its last one, which is what the other platforms' engines do. It was the bytes 80 00, or the byte 00, for every such number, as in LiveCode 9 (oxt-beyond/beyond-experimental-dev#NNN)

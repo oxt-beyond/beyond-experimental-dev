@@ -681,6 +681,9 @@ public:
 
 	virtual IO_stat load(IO_handle stream, uint32_t version);
 	virtual IO_stat extendedload(MCObjectInputStream& p_stream, uint32_t version, uint4 p_length);
+	// OXT-Beyond: The flags of colors and patterns go that a damaged stack does
+	//   not have, when the object's colors and patterns have been read
+	void dropmissingcolors(void);
 	
 	virtual void open();
 	virtual void close();

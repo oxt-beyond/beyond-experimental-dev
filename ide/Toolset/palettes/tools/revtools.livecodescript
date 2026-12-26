@@ -3786,6 +3786,57 @@ private command tmApplySize pLayout
    if pLayout is not false then tmLayout
 end tmApplySize
 
+-- OXT-Beyond: the IDE has put the palette in its place
+-- (revIDEPositionPalette). The modern look's first height is taken again,
+-- for the room there is below that; a size kept from before stays
+on toolsFitPlace
+   if tmIsModern() and tmKeptSize() is empty and sTmContentHeight is a number then tmApplySize
+end toolsFitPlace
+
+-- OXT-Beyond: on Linux, moves the palette down when its title bar covers
+-- the lower edge of the menu bar, as it did on KDE at the place 0.2.10
+-- kept for it. The window manager makes the title bar there, and how tall
+-- it is shows only once the palette is on the screen, so the IDE calls this
+-- when it has started (revInternal__ShowStartupPalettes in
+-- home.livecodescript)
+on toolsBelowMenuBar
+   local tMenuBar, tBottom, tRect
+   if the platform is not "linux" then exit toolsBelowMenuBar
+   put revIDEPaletteToStackName("menubar") into tMenuBar
+   if the mode of me is 0 or not the visible of me or there is not a stack tMenuBar then exit toolsBelowMenuBar
+   if the mode of stack tMenuBar is 0 or not the visible of stack tMenuBar then exit toolsBelowMenuBar
+   put item 4 of line (the screen of me) of the working screenRects into tBottom
+   put toolsRectBelowMenuBar(the rect of me, item 2 of the effective rect of me, \
+         the rect of stack tMenuBar, tBottom, tmIsModern()) into tRect
+   if tRect is the rect of me then exit toolsBelowMenuBar
+   set the rect of me to tRect
+   revIDESetPaletteRectPreference the short name of me
+end toolsBelowMenuBar
+
+-- OXT-Beyond: pRect, the palette's, moved down so that its title bar is
+-- below the menu bar. pFrameTop is the top of its window with the title bar
+-- (item 2 of its effective rect), pBarRect the menu bar's rect and pBottom
+-- the bottom of the screen's working area. pCanShrink says whether the
+-- palette may be made less tall to fit there (the modern look scrolls).
+-- pRect comes back as it was when the title bar is clear of the menu bar,
+-- when the palette's contents are over the menu bar too (the user put it
+-- there), when it has no room, and when a title bar would be 100 or more
+-- tall (that is not this window's)
+function toolsRectBelowMenuBar pRect, pFrameTop, pBarRect, pBottom, pCanShrink
+   local tTop, tBottom
+   if pFrameTop is not an integer or pBottom is not an integer then return pRect
+   if pFrameTop >= item 4 of pBarRect or item 2 of pRect < item 4 of pBarRect then return pRect
+   if item 1 of pRect >= item 3 of pBarRect or item 3 of pRect <= item 1 of pBarRect then return pRect
+   if item 2 of pRect - pFrameTop >= 100 then return pRect
+   put item 4 of pBarRect + item 2 of pRect - pFrameTop into tTop
+   put tTop + item 4 of pRect - item 2 of pRect into tBottom
+   if tBottom > pBottom then
+      put pBottom - 8 into tBottom
+      if pCanShrink is not true or tBottom - tTop < kTmMinHeight then return pRect
+   end if
+   return item 1 of pRect, tTop, item 3 of pRect, tBottom
+end toolsRectBelowMenuBar
+
 -- Keeps the window's size for the next time, once the user stops sizing
 private command tmKeepSize
    if the width of me & comma & the height of me is revIDEGetPreference("revTools_modernSize") then exit tmKeepSize

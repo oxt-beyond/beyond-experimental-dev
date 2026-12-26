@@ -510,7 +510,9 @@ void MCStack::destroywindowshape()
 		return;
 
 	// Delete the data ptr (might be null).
-	delete[] m_window_shape -> data;
+	// OXT-Beyond: (MCImage::makewindowshape has the data from malloc and the shape
+	//   from MCMemoryNew; both were freed with delete)
+	MCMemoryDeallocate(m_window_shape -> data);
 
 	// If the mask is sharp, then 'handle' is a Pixmap used to set the window
 	// shape. Otherwise it is nil.
@@ -522,7 +524,7 @@ void MCStack::destroywindowshape()
 			((MCScreenDC*)MCscreen) -> freepixmap(t_pixmap);
 	}
 
-	delete m_window_shape;
+	MCMemoryDelete(m_window_shape);
 	m_window_shape = nil;
 }
 
