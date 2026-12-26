@@ -169,6 +169,9 @@ class MCScreenDC : public MCUIDC
 	Window NULLWindow = None;
 	
 	MCEventnode *pendingevents = nullptr;
+	// Whether Control-period can be among those that have come since a script last
+	// looked for it (takeabortkey)
+	bool m_has_abort_key = false;
 	
 	Boolean ownselection = False;
 	MCString selectiontext;
@@ -409,6 +412,7 @@ public:
     
     // Queues an event as a pending event
     void EnqueueEvent(GdkEvent *);
+    Boolean takeabortkey(void);
     
     // Answers a request for one of the selections (PRIMARY, CLIPBOARD and
     // the drag-and-drop one) that this application owns

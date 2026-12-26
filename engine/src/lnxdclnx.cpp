@@ -411,8 +411,7 @@ Boolean MCScreenDC::handle(Boolean dispatch, Boolean anyevent, Boolean& abort, B
             {
                 // Handled separately
                 //fprintf(stderr, "GDK_EXPOSE (window %p)\n", t_event->expose.window);
-                MCEventnode *t_node = new (nothrow) MCEventnode(gdk_event_copy(t_event));
-                t_node->appendto(pendingevents);
+                EnqueueEvent(gdk_event_copy(t_event));
                 expose();
                 break;
             }
@@ -1070,8 +1069,7 @@ Boolean MCScreenDC::handle(Boolean dispatch, Boolean anyevent, Boolean& abort, B
         // Queue the message if required. Otherwise, dispose of it
         if (t_queue)
         {
-            MCEventnode *tptr = new (nothrow) MCEventnode(t_event);
-            tptr->appendto(pendingevents);
+            EnqueueEvent(t_event);
             t_event = NULL;
         }
         else if (t_event != NULL)
@@ -1312,8 +1310,7 @@ void MCScreenDC::EnqueueGdkEvents(bool p_block)
         // GTK hasn't had a chance at this event yet
         //gtk_main_do_event(t_event);
         
-        MCEventnode *t_eventnode = new (nothrow) MCEventnode(t_event);
-        t_eventnode->appendto(pendingevents);
+        EnqueueEvent(t_event);
     }
 }
 
@@ -1359,10 +1356,66 @@ bool MCScreenDC::TakeFilteredEvent(bool (*p_filterfn)(GdkEvent*, void*), GdkEven
     return false;
 }
 
+// Whether the event is the key press that stops a script: Control-period or
+// Control-Break, as on Windows (w32dce.cpp) and as the dictionary's
+// allowInterrupts says. (OXT-Beyond: Control applied to Break only, so a period
+// alone stopped the running handler: one typed while it ran, or into a GTK file
+// dialog it had opened (gdk_event_fn queues the dialog's keys here too), once
+// the dialog had returned.)
+static bool is_abort_key(const GdkEvent *p_event)
+{
+    return p_event->type == GDK_KEY_PRESS &&
+           (p_event->key.state & GDK_CONTROL_MASK) != 0 &&
+           (p_event->key.keyval == XK_Break || p_event->key.keyval == 0x2e /*XK_period*/);
+}
+
 void MCScreenDC::EnqueueEvent(GdkEvent* p_event)
 {
+    if (is_abort_key(p_event))
+        m_has_abort_key = true;
+
     MCEventnode *t_node = new (nothrow) MCEventnode(p_event);
     t_node->appendto(pendingevents);
+}
+
+// Whether the running script is to be stopped, as one of the events that have come
+// since this was last asked says. That event is gone then, with all the others of
+// its kind: a key that is held down is pressed many times. A script that must not
+// be stopped finds it in the interrupt, and the event stays where it is: it is a
+// key like any other for the stack that has the keyboard, once the script has ended.
+Boolean MCScreenDC::takeabortkey(void)
+{
+    // (there can be thousands of events, and this is asked very often)
+    if (!m_has_abort_key)
+        return False;
+    m_has_abort_key = false;
+
+    bool t_stops = MCallowinterrupts && MCdefaultstackptr && !MCdefaultstackptr->cantabort();
+    bool t_found = false;
+    MCEventnode *t_node = pendingevents;
+    while (t_node != NULL)
+    {
+        MCEventnode *t_next = t_node->next();
+        bool t_is_last = t_next == pendingevents;
+        if (is_abort_key(t_node->event))
+        {
+            t_found = true;
+            if (t_stops)
+            {
+                t_node->remove(pendingevents);
+                delete t_node;
+            }
+        }
+        t_node = t_is_last ? NULL : t_next;
+    }
+
+    // (a wait for messages can have dealt with it)
+    if (!t_found)
+        return False;
+
+    if (!t_stops)
+        MCinterrupt = True;
+    return t_stops;
 }
 
 void MCScreenDC::IME_OnCommit(GtkIMContext*, gchar *p_utf8_string)
@@ -1495,8 +1548,7 @@ void MCScreenDC::DnDClientEvent(GdkEvent* p_event)
         {
             // Handled separately
             //fprintf(stderr, "GDK_EXPOSE (window %p)\n", t_event->expose.window);
-            MCEventnode *t_node = new (nothrow) MCEventnode(gdk_event_copy(p_event));
-            t_node->appendto(pendingevents);
+            EnqueueEvent(gdk_event_copy(p_event));
             expose();
             break;
         }
