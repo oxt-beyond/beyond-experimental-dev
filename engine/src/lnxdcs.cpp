@@ -47,6 +47,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mctheme.h"
 #include "osspec.h"
 
+#include "lnx-appearance.h"
 #include "lnxdc.h"
 #include "diagnostics.h"
 #include "graphics_util.h"
@@ -848,9 +849,7 @@ void MCScreenDC::setcmap(MCStack *sptr)
 
 // OXT-Beyond: the systemAppearance on Linux. "light", as it always was,
 // unless a script has set the useDesktopAppearance to true: then the
-// desktop's light or dark setting (MCLinuxDesktopPrefersDark in
-// lnxgtktheme.cpp), which needs GTK
-extern bool MCLinuxDesktopPrefersDark(void);
+// desktop's light or dark setting (lnx-appearance.h), which needs GTK
 void MCScreenDC::getsystemappearance(MCSystemAppearance &r_appearance)
 {
 	if (MCInterfaceWindowSettings() . use_desktop_appearance && m_has_gtk && MCLinuxDesktopPrefersDark())

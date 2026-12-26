@@ -30,379 +30,21 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "util.h"
 #include "globals.h"
 #include "interface-settings.h"
-#include "stack.h"
-#include "stacklst.h"
 #include "redraw.h"
 
-#include "mctheme.h"
-#include "theme-geometry.h"
 #include "context.h"
-#include "lnxgtkthemedrawing.h"
+#include "lnx-appearance.h"
 #include "lnxtheme.h"
-#include "lnx-theme-pictures.h"
 
 #include <gdk/gdkx.h>
 #include <gtk/gtk.h>
-#include <strings.h>
 
-typedef struct _gtkinfo
-{
-	int flags ;
-}
-MCGtkWidgetInfo;
+////////////////////////////////////////////////////////////////////////////////
 
 extern void gtk_init(void);
 
-//inline functions and structures
-
-inline void gdk_copy_rect(const GdkRectangle &src, GdkRectangle &dest)
-{
-	dest.x = src.x;
-	dest.y = src.y;
-	dest.width = src.width;
-	dest.height = src.height;
-}
-
-
-//UTILITY FUNCTIONS
-static GdkRectangle MCRectangleToGdkRectangle(const MCRectangle &rect)
-{
-
-	GdkRectangle ret;
-	ret.x = rect.x;
-	ret.y = rect.y;
-	ret.width = rect.width;
-	ret.height = rect.height;
-	return ret;
-}
-
-static GtkWidgetState WThemeStateToGtkWidgetState(const MCWidgetInfo &winfo)
-{
-	GtkWidgetState ret;
-	ret.active = (winfo.state & WTHEME_STATE_PRESSED);
-	ret.focused = (winfo.state & WTHEME_STATE_HASFOCUS);
-	ret.inHover = (winfo.state & WTHEME_STATE_HOVER);
-	ret.disabled = (winfo.state & WTHEME_STATE_DISABLED);
-	ret.isDefault = (winfo.state & WTHEME_STATE_HASDEFAULT); // only used for buttons (unused)
-	ret.canDefault = winfo.type == WTHEME_TYPE_PUSHBUTTON && (winfo.state & WTHEME_STATE_HASDEFAULT); // ditto...
-	ret.curpos = 0; // scrollbar only
-	ret.maxpos = 0; // ditto..
-	return ret;
-}
-
-static GtkWidgetState getpartandstate(const MCWidgetInfo &winfo, GtkThemeWidgetType &moztype, gint &flags)
-{
-	flags = 0;
-	GtkWidgetState state = WThemeStateToGtkWidgetState(winfo);
-	switch(winfo.type)
-	{
-	case WTHEME_TYPE_PUSHBUTTON:
-		moztype = MOZ_GTK_BUTTON;     //MOZ_GTK_MENUITEMHIGHLIGHT;//
-		break;
-	case WTHEME_TYPE_CHECKBOX:
-		moztype = MOZ_GTK_CHECKBUTTON;
-		flags = winfo.state & WTHEME_STATE_HILITED;
-		break;
-	case WTHEME_TYPE_RADIOBUTTON:
-		moztype = MOZ_GTK_RADIOBUTTON;
-		flags = winfo.state & WTHEME_STATE_HILITED ? TRUE: FALSE;
-		break;
-	case WTHEME_TYPE_GROUP_FRAME:
-	case WTHEME_TYPE_GROUP_FILL:
-		moztype = MOZ_GTK_FRAME;
-		break;
-	case WTHEME_TYPE_TABPANE:
-		moztype = MOZ_GTK_TABPANELS;
-		break;
-	case WTHEME_TYPE_TAB:
-		if(winfo.attributes & WTHEME_ATT_TABFIRSTSELECTED)
-			flags |= MOZ_GTK_TAB_FIRST;
-		if (winfo.attributes & WTHEME_ATT_TABLEFTEDGE)
-			flags |= MOZ_GTK_TAB_BEFORE_SELECTED;
-		if(winfo.state & WTHEME_STATE_HILITED)
-		{
-			flags |= MOZ_GTK_TAB_SELECTED;
-			state.active = 0;
-		}
-		if(winfo.attributes & WTHEME_ATT_TABPOSBOTTOM)
-			flags |= MOZ_GTK_TAB_POS_BOTTOM;
-		else if(winfo.attributes & WTHEME_ATT_TABPOSLEFT)
-			flags |= MOZ_GTK_TAB_POS_LEFT;
-		else if(winfo.attributes & WTHEME_ATT_TABPOSRIGHT)
-			flags |= MOZ_GTK_TAB_POS_RIGHT;
-		else
-			flags |= MOZ_GTK_TAB_POS_TOP;
-		moztype = MOZ_GTK_TAB;
-		break;
-	case WTHEME_TYPE_COMBOBUTTON:
-		moztype = MOZ_GTK_DROPDOWN_ARROW;
-		break;
-	case WTHEME_TYPE_COMBOTEXT://comboframes draw like textfields
-	case WTHEME_TYPE_TEXTFIELD:
-		moztype = MOZ_GTK_ENTRY;
-		break;
-	case WTHEME_TYPE_TEXTFIELD_FRAME:
-		moztype = MOZ_GTK_ENTRY_FRAME;
-		break;
-	case WTHEME_TYPE_SCROLLBAR_TRACK_VERTICAL:
-		moztype = MOZ_GTK_SCROLLBAR_TRACK_VERTICAL;
-		break;
-	case WTHEME_TYPE_SCROLLBAR_TRACK_HORIZONTAL:
-		moztype = MOZ_GTK_SCROLLBAR_TRACK_HORIZONTAL;
-		break;
-	case WTHEME_TYPE_SCROLLBAR_BUTTON_UP:
-		flags = GTK_ARROW_UP;
-		moztype = MOZ_GTK_SCROLLBAR_BUTTON;
-		break;
-	case WTHEME_TYPE_SCROLLBAR_BUTTON_DOWN:
-		flags = GTK_ARROW_DOWN;
-		moztype = MOZ_GTK_SCROLLBAR_BUTTON;
-		break;
-	case WTHEME_TYPE_SCROLLBAR_BUTTON_LEFT:
-		flags = GTK_ARROW_LEFT;
-		moztype = MOZ_GTK_SCROLLBAR_BUTTON;
-		break;
-	case WTHEME_TYPE_SCROLLBAR_BUTTON_RIGHT:
-		flags = GTK_ARROW_RIGHT;
-		moztype =MOZ_GTK_SCROLLBAR_BUTTON;
-		break;
-	case WTHEME_TYPE_SCROLLBAR_THUMB_VERTICAL:
-		flags = GTK_ARROW_RIGHT;
-		moztype = MOZ_GTK_SCROLLBAR_THUMB_VERTICAL;
-		break;
-	case WTHEME_TYPE_SCROLLBAR_THUMB_HORIZONTAL:
-		flags = GTK_ARROW_RIGHT;
-		moztype = MOZ_GTK_SCROLLBAR_THUMB_HORIZONTAL;
-		break;
-	case WTHEME_TYPE_SCROLLBAR_GRIPPER_HORIZONTAL:
-	case WTHEME_TYPE_SCROLLBAR_GRIPPER_VERTICAL:
-		flags = GTK_ARROW_RIGHT;
-		moztype = MOZ_GTK_GRIPPER;
-		break;
-	case WTHEME_TYPE_OPTIONBUTTON:
-		moztype = MOZ_GTK_OPTIONBUTTON;
-		break;
-	case WTHEME_TYPE_TOOLTIP:
-		moztype = MOZ_GTK_TOOLTIP;
-		break;
-	case WTHEME_TYPE_PROGRESSBAR_HORIZONTAL:
-	case WTHEME_TYPE_PROGRESSBAR_VERTICAL:
-		moztype = MOZ_GTK_PROGRESSBAR;
-		break;
-	case WTHEME_TYPE_PROGRESSBAR_CHUNK:
-		flags = GTK_PROGRESS_LEFT_TO_RIGHT;
-		moztype = MOZ_GTK_PROGRESS_CHUNK;
-		break;
-	case WTHEME_TYPE_PROGRESSBAR_CHUNK_VERTICAL:
-		flags = GTK_PROGRESS_BOTTOM_TO_TOP;
-		moztype = MOZ_GTK_PROGRESS_CHUNK;
-		break;
-	case WTHEME_TYPE_LISTBOX:
-		moztype = MOZ_GTK_LISTBOX;
-		break;
-	case WTHEME_TYPE_SMALLSCROLLBAR:
-		{
-			// FG-2014-07-30: [[ Bugfix 13025 ]] Linux spinboxes were inverted
-			moztype = MOZ_GTK_SPINBUTTON;
-			if(winfo.part == WTHEME_PART_ARROW_DEC)
-			{
-				flags = GTK_POS_TOP;
-			}
-			else if(winfo.part == WTHEME_PART_ARROW_INC)
-			{
-				flags = GTK_POS_BOTTOM;
-			}
-			else
-			{
-				flags = 0;
-			}
-		}
-		break;
-	case WTHEME_TYPE_MENUITEMHIGHLIGHT:
-		moztype = MOZ_GTK_MENUITEMHIGHLIGHT;
-		break;
-	case WTHEME_TYPE_SLIDER_TRACK_VERTICAL:
-		moztype = MOZ_GTK_SCALE_TRACK_VERTICAL;
-		break;
-	case WTHEME_TYPE_SLIDER_TRACK_HORIZONTAL:
-		moztype = MOZ_GTK_SCALE_TRACK_HORIZONTAL;
-		break;
-	case WTHEME_TYPE_SLIDER_THUMB_VERTICAL:
-		moztype = MOZ_GTK_SCALE_THUMB_VERTICAL;
-		break;
-	case WTHEME_TYPE_SLIDER_THUMB_HORIZONTAL:
-		moztype = MOZ_GTK_SCALE_THUMB_HORIZONTAL;
-		break;
-	default:
-		moztype = MOZ_GTK_LABEL;
-	}
-	return state;
-}
-
-// OXT-Beyond: the name of the GTK theme last seen, for reload_theme
-static gchar *s_theme_name = NULL;
-
-// g_object_get is variadic, so the weak link gives a pointer to it rather
-// than a function of its name (as lnxcursor.cpp uses it)
-typedef void (*g_object_getPTR) (void *widget, const gchar *first_property_name, ...);
-extern g_object_getPTR g_object_get_ptr;
-
-// Whether the GTK theme's name differs from the one last seen (and
-// remember the new one)
-static bool theme_name_changed(void)
-{
-	GtkSettings *t_settings = gtk_settings_get_default();
-	if (t_settings == NULL)
-		return false;
-	gchar *t_name = NULL;
-	g_object_get_ptr(t_settings, "gtk-theme-name", &t_name, NULL);
-	// (strcmp, as g_strcmp0 is not among the weakly linked GLib calls)
-	bool t_changed;
-	if (t_name == NULL || s_theme_name == NULL)
-		t_changed = (t_name != s_theme_name);
-	else
-		t_changed = (strcmp(t_name, s_theme_name) != 0);
-	g_free(s_theme_name);
-	s_theme_name = t_name;
-	return t_changed;
-}
-
-// OXT-Beyond: the desktop's light or dark setting, for the systemAppearance
-// while a script follows it (the useDesktopAppearance; seth's decision,
-// 2026-10-31). GNOME 42 and later (and the desktops built on its settings)
-// switch with org.gnome.desktop.interface's color-scheme, which a GTK 2
-// theme never sees; elsewhere, and with "default", a theme whose name says
-// "dark" (Adwaita-dark, Yaru-dark, ...) is a dark desktop. GIO is weakly
-// linked, and the schema is looked up first, as g_settings_new aborts on one
-// that is not installed. Only ever read: nothing here changes how the
-// engine draws, which follows the GTK theme as before.
-
-extern "C" int initialise_weak_link_gio(void);
-
-// The GLib headers the engine builds with (thirdparty/headers/linux) are
-// older than GSettings, so the few GIO calls used here are declared as GIO
-// declares them (linux.stubs binds them); with a GIO header already in,
-// its own declarations stand.
-#ifndef __G_SETTINGS_H__
-extern "C"
-{
-	typedef struct _GSettings GSettings;
-	typedef struct _GSettingsSchema GSettingsSchema;
-	typedef struct _GSettingsSchemaSource GSettingsSchemaSource;
-	GSettingsSchemaSource *g_settings_schema_source_get_default(void);
-	GSettingsSchema *g_settings_schema_source_lookup(GSettingsSchemaSource *source, const gchar *schema_id, gboolean recursive);
-	gboolean g_settings_schema_has_key(GSettingsSchema *schema, const gchar *name);
-	void g_settings_schema_unref(GSettingsSchema *schema);
-	GSettings *g_settings_new(const gchar *schema_id);
-	gchar *g_settings_get_string(GSettings *settings, const gchar *key);
-}
-#endif
-
-static bool s_desktop_settings_tried = false;
-static GSettings *s_desktop_settings = NULL;
-// Whether the desktop was dark when last looked at (-1: not yet)
-static int s_desktop_dark = -1;
-
-static void desktop_color_scheme_changed(GSettings *p_settings, gchar *p_key, gpointer p_data);
-
-static GSettings *desktop_interface_settings(void)
-{
-	if (s_desktop_settings_tried)
-		return s_desktop_settings;
-	s_desktop_settings_tried = true;
-	if (initialise_weak_link_gio() == 0)
-		return NULL;
-	GSettingsSchemaSource *t_source = g_settings_schema_source_get_default();
-	if (t_source == NULL)
-		return NULL;
-	GSettingsSchema *t_schema = g_settings_schema_source_lookup(t_source, "org.gnome.desktop.interface", TRUE);
-	if (t_schema == NULL)
-		return NULL;
-	bool t_has_key = g_settings_schema_has_key(t_schema, "color-scheme");
-	g_settings_schema_unref(t_schema);
-	if (!t_has_key)
-		return NULL;
-	s_desktop_settings = g_settings_new("org.gnome.desktop.interface");
-	if (s_desktop_settings != NULL)
-		g_signal_connect_data(s_desktop_settings, "changed::color-scheme", G_CALLBACK(desktop_color_scheme_changed), NULL, NULL, (GConnectFlags)0);
-	return s_desktop_settings;
-}
-
-// Whether the GTK theme's name has "dark" in it, in any case
-static bool theme_name_says_dark(void)
-{
-	GtkSettings *t_settings = gtk_settings_get_default();
-	if (t_settings == NULL)
-		return false;
-	gchar *t_name = NULL;
-	g_object_get_ptr(t_settings, "gtk-theme-name", &t_name, NULL);
-	bool t_dark = false;
-	if (t_name != NULL)
-	{
-		for (const gchar *t_char = t_name; *t_char != '\0' && !t_dark; t_char++)
-			t_dark = strncasecmp(t_char, "dark", 4) == 0;
-		g_free(t_name);
-	}
-	return t_dark;
-}
-
-// Whether the desktop is set to dark (and remember it)
-bool MCLinuxDesktopPrefersDark(void)
-{
-	int t_dark = -1;
-	GSettings *t_settings = desktop_interface_settings();
-	if (t_settings != NULL)
-	{
-		gchar *t_scheme = g_settings_get_string(t_settings, "color-scheme");
-		if (t_scheme != NULL)
-		{
-			if (strcmp(t_scheme, "prefer-dark") == 0)
-				t_dark = 1;
-			else if (strcmp(t_scheme, "prefer-light") == 0)
-				t_dark = 0;
-			g_free(t_scheme);
-		}
-	}
-	if (t_dark < 0)
-		t_dark = theme_name_says_dark() ? 1 : 0;
-	s_desktop_dark = t_dark;
-	return t_dark == 1;
-}
-
-// systemAppearanceChanged to the defaultStack's card, once: a switch that
-// changes both the color-scheme and the theme comes in twice
-static void send_system_appearance_changed(void)
-{
-	if (!MCdefaultstackptr . IsValid())
-		return;
-	MCObject *t_card = MCdefaultstackptr -> getcurcard();
-	MCscreen -> cancelmessageobject(t_card, MCM_system_appearance_changed);
-	MCscreen -> delaymessage(t_card, MCM_system_appearance_changed);
-}
-
-static void desktop_color_scheme_changed(GSettings *p_settings, gchar *p_key, gpointer p_data)
-{
-	int t_was = s_desktop_dark;
-	bool t_dark = MCLinuxDesktopPrefersDark();
-	if (MCInterfaceWindowSettings() . use_desktop_appearance && t_was != (t_dark ? 1 : 0))
-		send_system_appearance_changed();
-}
-
-// The pictures of what the theme has drawn, for when the same is wanted again.
-// They last until the theme is unloaded
-struct MCThemePixbufRelease
-{
-	void operator()(GdkPixbuf *p_pixbuf) const
-	{
-		g_object_unref(p_pixbuf);
-	}
-};
-typedef MCThemePictures<GdkPixbuf, MCThemePixbufRelease> MCThemePixbufs;
-static MCThemePixbufs *s_pictures;
-
 static gboolean reload_theme(void)
 {
-	Boolean reload = True;
 	if (MCThemeGetCurrent() && MCThemeGetCurrent()->getthemeid() == LF_NATIVEGTK)
 	{
 		// (which removes the pictures of the theme before)
@@ -412,117 +54,54 @@ static gboolean reload_theme(void)
 		// MW-2011-08-17: [[ Redraw ]] The theme has changed so redraw everything.
 		MCRedrawDirtyScreen();
 
-		// OXT-Beyond: on Linux a desktop switched between light and dark
-		// changes the GTK theme, so tell scripts as macOS and Windows do,
-		// with systemAppearanceChanged: the IDE remakes the palettes that
-		// chose their colours from the theme when they were drawn. (The
-		// systemAppearance itself still reports "light" on Linux.) The
-		// message goes only when the theme's name has changed, not for a
-		// notification that names the theme already in use.
-		// (With the useDesktopAppearance, a theme whose name says "dark" is
-		// a dark desktop: the setting is looked at again.)
-		if (theme_name_changed())
-			send_system_appearance_changed();
-		if (s_desktop_dark >= 0)
-			MCLinuxDesktopPrefersDark();
+		MCLinuxAppearanceThemeHasChanged();
 	}
-	return (TRUE);
+	return TRUE;
 }
 
-
-
-// What the theme says of its scrollbars, or of its sliders
-static MCThemeGtkScrollbarMetrics gtk_scrollbar_metrics(bool p_slider)
-{
-	gint t_thickness, t_border, t_arrow;
-	t_thickness = t_border = t_arrow = 0;
-
-	// (These are asked for too, and nothing here needs them)
-	gint t_spacing, t_shortest_thumb, t_focus_width, t_focus_padding;
-	if (p_slider)
-		moz_gtk_get_slider_metrics(&t_thickness, &t_border, &t_arrow, &t_spacing, &t_shortest_thumb, &t_focus_width, &t_focus_padding);
-	else
-		moz_gtk_get_scrollbar_metrics(&t_thickness, &t_border, &t_arrow, &t_spacing, &t_shortest_thumb, &t_focus_width, &t_focus_padding);
-
-	MCThemeGtkScrollbarMetrics t_metrics;
-	t_metrics . thickness = t_thickness;
-	t_metrics . border = t_border;
-	t_metrics . arrow = t_arrow;
-	return t_metrics;
-}
-
-static int4 getscrollbarmintracksize()
-{
-	MCThemeGtkScrollbarMetrics t_metrics;
-	t_metrics = gtk_scrollbar_metrics(false);
-	return t_metrics . border * 2 + t_metrics . thickness;
-}
-
-
-//core theme class functions
 Boolean MCNativeTheme::load()
 {
 	static Boolean initialised = False;
 
 	if (!MCscreen -> hasfeature(PLATFORM_FEATURE_NATIVE_THEMES))
-		return false;
-	
+		return False;
+
 	if (!initialised)
 	{
 		gtk_init();
-		
+
 		initialised = True;
 		GtkSettings *settings = gtk_settings_get_default();
 		if (settings)
 		{
-			// OXT-Beyond: the theme in use at start, which reload_theme
-			// compares a later notification's with
-			theme_name_changed();
-			g_signal_connect_data( settings, "notify::gtk-theme-name", G_CALLBACK(reload_theme),
-			                         NULL, NULL, (GConnectFlags)0);
+			MCLinuxAppearanceStart();
+			g_signal_connect_data(settings, "notify::gtk-theme-name", G_CALLBACK(reload_theme),
+			                      NULL, NULL, (GConnectFlags)0);
 		}
 	}
-	gtkpix = NULL;
-	mNeedNewGC = true;
 
-	if (MCscreen)
-	{
-		MCColor tbackcolor;
-		moz_gtk_get_widget_color(GTK_STATE_NORMAL,
-		                         tbackcolor.red,tbackcolor.green,tbackcolor.blue) ;
-		MCscreen->background_pixel = tbackcolor;//tcolor = zcolor;
-		
-		// MW-2012-01-27: [[ Bug 9511 ]] Set the hilite color based on the current GTK theme.
-		MCSystemColorSettings t_colors;
-		t_colors = MCInterfaceSystemColorSettings();
-		moz_gtk_get_widget_color(GTK_STATE_SELECTED, t_colors . hilite_color . red, t_colors . hilite_color . green, t_colors . hilite_color . blue);
-		MCInterfaceChangeSystemColors(t_colors);
-	}
+	MCColor t_background;
+	moz_gtk_get_widget_color(GTK_STATE_NORMAL, t_background . red, t_background . green, t_background . blue);
+	MCscreen -> background_pixel = t_background;
 
-	return true;
+	// MW-2012-01-27: [[ Bug 9511 ]] Set the hilite color based on the current GTK theme.
+	MCSystemColorSettings t_colors;
+	t_colors = MCInterfaceSystemColorSettings();
+	moz_gtk_get_widget_color(GTK_STATE_SELECTED, t_colors . hilite_color . red, t_colors . hilite_color . green, t_colors . hilite_color . blue);
+	MCInterfaceChangeSystemColors(t_colors);
+
+	return True;
 }
-
-
-
 
 void MCNativeTheme::unload()
 {
-		
-	//unload gtk libraries at runtime and do deinit stuff
-	if (gtkpix != NULL)
-		g_object_unref(gtkpix);
-
-	//make sure that we call moz_gtk_shutdown first in case it uses gtk
 	moz_gtk_shutdown();
-	mNeedNewGC = true;
-
-	delete s_pictures;
-	s_pictures = NULL;
+	MCThemeGtkForgetPictures();
 }
 
 uint2 MCNativeTheme::getthemeid()
 {
-	return LF_NATIVEGTK; //it's a native windows theme
+	return LF_NATIVEGTK;
 }
 
 uint2 MCNativeTheme::getthemefamilyid()
@@ -530,113 +109,11 @@ uint2 MCNativeTheme::getthemefamilyid()
 	return LF_WIN95; //gtk inherits from the win95 theme
 }
 
-MCThemeScrollbarParts MCNativeTheme::getscrollbarparts(const MCWidgetInfo& winfo, const MCRectangle& srect)
-{
-	// (What has no values has no parts)
-	if (winfo.datatype != WTHEME_DATA_SCROLLBAR)
-		return MCThemeScrollbarParts();
-
-	const MCWidgetScrollBarInfo& t_values = *(const MCWidgetScrollBarInfo *)winfo.data;
-
-	bool t_vertical;
-	t_vertical = (winfo.attributes & WTHEME_ATT_SBVERTICAL) != 0;
-	if (winfo.type == WTHEME_TYPE_SLIDER)
-		return MCThemeGtkSliderGetParts(srect, t_vertical, gtk_scrollbar_metrics(true), t_values);
-	return MCThemeGtkScrollbarGetParts(srect, t_vertical, gtk_scrollbar_metrics(false), t_values, MCInterfaceControlSettings() . proportional_thumbs);
-}
-
-void MCNativeTheme::getwidgetrect(const MCWidgetInfo &winfo,
-                                  Widget_Metric wmetric,
-                                  const MCRectangle &srect,
-                                  MCRectangle &drect)
-
-{
-	//metric part size is to get size of a part in a widget
-	//metric draw size is to get the actual size that the part will draw
-	//in given a rect. Useful for fixed sized widgets (combobox, scrollbars)
-	//optimum size is the default size that a part should be drawn at using the standard
-	//hig guidlines. minimum size if the minimum size that a part can draw at..
-	//some widgets will crash in some themes if you try to draw smaller!
-	switch (wmetric)
-	{
-	case WTHEME_METRIC_CONTENTSIZE:
-		{
-			gint xthickness,ythickness;
-			GtkThemeWidgetType  moztype;
-			gint flags = 0 ;
-			getpartandstate(winfo, moztype, flags);
-			if (moz_gtk_get_widget_border(moztype, &xthickness,
-			                              &ythickness) == MOZ_GTK_SUCCESS)
-			{
-				drect = srect;
-				drect.width -= (xthickness * 2);
-				drect.height -= (ythickness * 2);
-				drect.x += xthickness;
-				drect.y += ythickness;
-			}
-			return;
-		}
-		break;
-	case WTHEME_METRIC_DRAWSIZE:
-		//size that widget will draw at. needed for controls that cannot scale (scrollbars).
-		if (winfo.type == WTHEME_TYPE_SCROLLBAR || winfo.type == WTHEME_TYPE_SLIDER)
-		{
-			// (The border at the ends is that of a scrollbar, of a slider too)
-			drect = MCThemeGtkScrollbarGetTrack(srect, (winfo.attributes & WTHEME_ATT_SBVERTICAL) != 0, getscrollbarparts(winfo, srect), gtk_scrollbar_metrics(false) . border);
-			return;
-		}
-	case WTHEME_METRIC_PARTSIZE:
-
-		switch (winfo.type)
-		{
-		case WTHEME_TYPE_SCROLLBAR:
-		case WTHEME_TYPE_PROGRESSBAR:
-		case WTHEME_TYPE_SLIDER:
-			drect = MCThemeScrollbarPartGetRect(getscrollbarparts(winfo, srect), winfo.part);
-			return;
-		case WTHEME_TYPE_COMBO:
-			{
-				gint tcombobtnwidth = srect.width;
-				gint tcombobtnheight = srect.height;
-				MCRectangle combobuttonrect;
-				moz_gtk_get_dropdown_arrow_size(&tcombobtnwidth,&tcombobtnheight);
-				real8 theightscale 	= tcombobtnheight/tcombobtnwidth;
-				uint1 comboframesize = 0;//we should query comboframe value
-
-				tcombobtnwidth = srect.height - (comboframesize * 2);
-				tcombobtnheight = (uint2)(tcombobtnwidth * theightscale);
-				combobuttonrect.x = srect.x + (srect.width - tcombobtnwidth - comboframesize) ;
-				combobuttonrect.y = srect.y + comboframesize;
-				combobuttonrect.width = tcombobtnwidth;
-				combobuttonrect.height = tcombobtnheight;
-				if (winfo.part == WTHEME_PART_COMBOTEXT)
-					drect = MCU_subtract_rect(srect,combobuttonrect);
-				else if (winfo.part == WTHEME_PART_COMBOBUTTON)
-					drect = combobuttonrect;
-				return;
-			}
-		default:
-			break;
-		}
-		break;
-	default:
-		break;
-	}
-	//pass through to base class or when themes inherit from each other
-	//base class
-	MCTheme::getwidgetrect(winfo, wmetric, srect, drect);
-}
-
 Boolean MCNativeTheme::getthemepropbool(Widget_ThemeProps themeprop)
 {
 	//some themes support hovering and those themes need to redraw controls
 	//when mouse is over control. GTK supports this.
-	if (themeprop == WTHEME_PROP_SUPPORTHOVERING)
-
-		return True;
-	if (themeprop == WTHEME_PROP_ALWAYSBUFFER)
-		return True;
-	return False;
+	return themeprop == WTHEME_PROP_SUPPORTHOVERING;
 }
 
 // MW-2011-09-14: [[ Bug 9719 ]] Return the actual size of the (opaque) MCThemeDrawInfo struct.
@@ -644,97 +121,6 @@ uint32_t MCNativeTheme::getthemedrawinfosize(void)
 {
 	return sizeof(MCThemeDrawInfo);
 }
-
-//hit testing
-Widget_Part MCNativeTheme::hittestcombobutton(const MCWidgetInfo &winfo,
-        int2 mx, int2 my, const MCRectangle &drect)
-{
-	Widget_Part wpart = WTHEME_PART_UNDEFINED;
-	const uint2 btnWidth = MCClamp(getmetric(WTHEME_METRIC_COMBOSIZE),
-								   0, drect.width);
-	
-	uint2 t_text_width = drect.width - btnWidth;
-	int2 t_btn_left = drect.x + t_text_width;
-	
-	MCRectangle btnRect = {	t_btn_left, drect.y,
-							btnWidth, drect.height };
-	MCRectangle txtRect = { drect.x, drect.y,
-		                    t_text_width, drect.height };
-
-	if(MCU_point_in_rect(btnRect, mx, my))
-		wpart = WTHEME_PART_COMBOBUTTON;
-	else if(MCU_point_in_rect(txtRect, mx, my))
-		wpart = WTHEME_PART_COMBOTEXT;
-
-	return wpart;
-}
-
-
-
-Widget_Part MCNativeTheme::hittestspinbutton(const MCWidgetInfo &winfo,
-        int2 mx, int2 my, const MCRectangle &drect)
-{
-	Widget_Part wpart = WTHEME_PART_UNDEFINED;
-	GdkRectangle buttonrect, arrowrect;
-	MCRectangle brect;
-	GdkRectangle rect = {drect.x, drect.y, drect.width, drect.height };
-	spinbutton_get_rects(GTK_ARROW_UP, &rect, buttonrect, arrowrect);
-	brect.x = buttonrect.x;
-	brect.y = buttonrect.y;
-	brect.width = buttonrect.width;
-
-	// FG-2014-07-30: [[ Bugfix 13025 ]] Spinbox arrows were inverted
-	brect.height = buttonrect.height;
-	if(MCU_point_in_rect(brect, mx, my))
-		wpart = WTHEME_PART_ARROW_DEC;
-	if(wpart == WTHEME_PART_UNDEFINED)
-	{
-		spinbutton_get_rects(GTK_ARROW_DOWN, &rect, buttonrect, arrowrect);
-		brect.x = buttonrect.x;
-		brect.y = buttonrect.y;
-		brect.width = buttonrect.width;
-		brect.height = buttonrect.height;
-		if(MCU_point_in_rect(brect, mx, my))
-			wpart = WTHEME_PART_ARROW_INC;
-	}
-	return wpart;
-}
-
-
-Widget_Part MCNativeTheme::hittestscrollcontrols(const MCWidgetInfo &winfo,
-        int2 mx, int2 my, const MCRectangle &drect)
-{
-	return MCThemeScrollbarPartAt(getscrollbarparts(winfo, drect), mx, my);
-}
-
-
-
-Widget_Part MCNativeTheme::hittest(const MCWidgetInfo &winfo,
-                                   int2 mx, int2 my, const MCRectangle &drect)
-{
-	Widget_Part ret = WTHEME_PART_UNDEFINED;
-
-	switch (winfo.type)
-	{
-	case WTHEME_TYPE_COMBOBUTTON:
-		return hittestcombobutton(winfo, mx, my, drect);
-		break;
-	case WTHEME_TYPE_SMALLSCROLLBAR:
-		return hittestspinbutton(winfo, mx, my, drect);
-		break;
-	case WTHEME_TYPE_SLIDER:
-	case WTHEME_TYPE_SCROLLBAR:
-		return hittestscrollcontrols(winfo, mx, my, drect);
-		break;
-	default:
-		return MCU_point_in_rect(drect, mx,
-		                         my) ? WTHEME_PART_ALL : WTHEME_PART_UNDEFINED;
-		break;
-	}
-
-	return ret;
-}
-
 
 Boolean MCNativeTheme::iswidgetsupported(Widget_Type wtype)
 {
@@ -751,11 +137,9 @@ Boolean MCNativeTheme::iswidgetsupported(Widget_Type wtype)
 	case WTHEME_TYPE_COMBO:
 	case WTHEME_TYPE_COMBOBUTTON:
 	case WTHEME_TYPE_COMBOTEXT:
-	case WTHEME_TYPE_COMBOFRAME:
 	case WTHEME_TYPE_PULLDOWN:
 	case WTHEME_TYPE_TABPANE:
 	case WTHEME_TYPE_TAB:
-	case WTHEME_TYPE_TEXTFIELD:
 	case WTHEME_TYPE_TEXTFIELD_FRAME:
 #ifdef _LINUX_GTK3
 	case WTHEME_TYPE_TEXTFIELD_FILL:
@@ -773,9 +157,6 @@ Boolean MCNativeTheme::iswidgetsupported(Widget_Type wtype)
 		// "pane separators"
 	case WTHEME_TYPE_SCROLLBAR_GRIPPER_VERTICAL:
 	case WTHEME_TYPE_SCROLLBAR_GRIPPER_HORIZONTAL:
-	case WTHEME_TYPE_LISTBOX:
-	case WTHEME_TYPE_LISTBOX_LISTITEM:
-	case WTHEME_TYPE_TREEVIEW:
 	case WTHEME_TYPE_SMALLSCROLLBAR:
 	case WTHEME_TYPE_MENUITEMHIGHLIGHT:
 	case WTHEME_TYPE_SLIDER_TRACK_VERTICAL:
@@ -795,59 +176,174 @@ Boolean MCNativeTheme::iswidgetsupported(Widget_Type wtype)
 	return ret;
 }
 
+////////////////////////////////////////////////////////////////////////////////
+
+// What the theme says of its scrollbars, or of its sliders
+static MCThemeGtkScrollbarMetrics gtk_scrollbar_metrics(bool p_slider)
+{
+	gint t_thickness, t_border, t_arrow;
+	t_thickness = t_border = t_arrow = 0;
+	if (p_slider)
+		moz_gtk_get_slider_metrics(&t_thickness, &t_border, &t_arrow);
+	else
+		moz_gtk_get_scrollbar_metrics(&t_thickness, &t_border, &t_arrow);
+
+	MCThemeGtkScrollbarMetrics t_metrics;
+	t_metrics . thickness = t_thickness;
+	t_metrics . border = t_border;
+	t_metrics . arrow = t_arrow;
+	return t_metrics;
+}
+
 int4 MCNativeTheme::getmetric(Widget_Metric wmetric)
 {
-	//get metric for widget type without state info
-	int4 ret = 0;
-	switch(wmetric)
+	int4 t_value = 0;
+	switch (wmetric)
 	{
-	case WTHEME_METRIC_TABSTARTOFFSET:
-		return 0; //offset from x to tab pane to x of first tab
-		break;
 	case WTHEME_METRIC_TABNONSELECTEDOFFSET:
-		ret = 1;
-		break;
+		return 1;
 	case WTHEME_METRIC_TABOVERLAP:
-		ret = -1; // hardcoded
-		break;
+		return -1;
 	case WTHEME_METRIC_TABRIGHTMARGIN:
 	case WTHEME_METRIC_TABLEFTMARGIN:
-		ret = 12;
-		break;
-	case WTHEME_METRIC_MINIMUMSIZE:
-	case WTHEME_METRIC_OPTIMUMSIZE:
-	case WTHEME_METRIC_DRAWSIZE:
-	case WTHEME_METRIC_PARTSIZE:
-		ret = 0;
-		break;
+		return 12;
 	case WTHEME_METRIC_TRACKSIZE:
-		return getscrollbarmintracksize();
+		{
+			// As wide as a scrollbar is
+			MCThemeGtkScrollbarMetrics t_metrics;
+			t_metrics = gtk_scrollbar_metrics(false);
+			return t_metrics . border * 2 + t_metrics . thickness;
+		}
 	case WTHEME_METRIC_CHECKBUTTON_INDICATORSIZE:
-        moz_gtk_checkbox_get_metrics(&ret, 0);
+		moz_gtk_checkbox_get_metrics(&t_value, NULL);
 		break;
-        case WTHEME_METRIC_CHECKBUTTON_INDICATORSPACING:
-        moz_gtk_checkbox_get_metrics(0, &ret);
+	case WTHEME_METRIC_CHECKBUTTON_INDICATORSPACING:
+		moz_gtk_checkbox_get_metrics(NULL, &t_value);
 		break;
-        case WTHEME_METRIC_RADIOBUTTON_INDICATORSIZE:
-        moz_gtk_radiobutton_get_metrics(&ret, 0);
+	case WTHEME_METRIC_RADIOBUTTON_INDICATORSIZE:
+		moz_gtk_radiobutton_get_metrics(&t_value, NULL);
 		break;
-        case WTHEME_METRIC_RADIOBUTTON_INDICATORSPACING:
-        moz_gtk_radiobutton_get_metrics(0, &ret);
+	case WTHEME_METRIC_RADIOBUTTON_INDICATORSPACING:
+		moz_gtk_radiobutton_get_metrics(NULL, &t_value);
 		break;
 	default:
 		break;
 	}
-
-	return ret;
+	return t_value;
 }
 
-
-int4 MCNativeTheme::getwidgetmetric(const MCWidgetInfo & winfo,
-                                    Widget_Metric wmetric)
+MCThemeScrollbarParts MCNativeTheme::getscrollbarparts(const MCWidgetInfo& winfo, const MCRectangle& srect)
 {
+	// (What has no values has no parts)
+	if (winfo.datatype != WTHEME_DATA_SCROLLBAR)
+		return MCThemeScrollbarParts();
 
-	//get metric for widget type with state info
-	return 0;
+	const MCWidgetScrollBarInfo& t_values = *(const MCWidgetScrollBarInfo *)winfo.data;
+
+	bool t_vertical;
+	t_vertical = (winfo.attributes & WTHEME_ATT_SBVERTICAL) != 0;
+	if (winfo.type == WTHEME_TYPE_SLIDER)
+		return MCThemeGtkSliderGetParts(srect, t_vertical, gtk_scrollbar_metrics(true), t_values);
+	return MCThemeGtkScrollbarGetParts(srect, t_vertical, gtk_scrollbar_metrics(false), t_values, MCInterfaceControlSettings() . proportional_thumbs);
+}
+
+// The button of a combo box is at its right end, as wide as the combo box is high
+static MCRectangle MCThemeGtkGetComboButton(const MCRectangle& p_rect)
+{
+	return MCU_make_rect(p_rect . x + p_rect . width - p_rect . height, p_rect . y, p_rect . height, p_rect . height);
+}
+
+void MCNativeTheme::getwidgetrect(const MCWidgetInfo &winfo, Widget_Metric wmetric, const MCRectangle &srect, MCRectangle &drect)
+{
+	switch (wmetric)
+	{
+	case WTHEME_METRIC_CONTENTSIZE:
+		{
+			// What is inside of its border
+			gint t_across, t_down;
+			if (moz_gtk_get_widget_border(MCThemeGtkGetWidget(winfo) . type, &t_across, &t_down) == MOZ_GTK_SUCCESS)
+				MCU_set_rect(drect, srect . x + t_across, srect . y + t_down, srect . width - t_across * 2, srect . height - t_down * 2);
+		}
+		break;
+
+	case WTHEME_METRIC_DRAWSIZE:
+		// What a scrollbar, or a slider, fills of it: the theme says how thick they are.
+		// (The border at the ends is that of a scrollbar, of a slider too)
+		if (winfo.type == WTHEME_TYPE_SCROLLBAR || winfo.type == WTHEME_TYPE_SLIDER)
+			drect = MCThemeGtkScrollbarGetTrack(srect, (winfo.attributes & WTHEME_ATT_SBVERTICAL) != 0, getscrollbarparts(winfo, srect), gtk_scrollbar_metrics(false) . border);
+		break;
+
+	case WTHEME_METRIC_PARTSIZE:
+		switch (winfo.type)
+		{
+		case WTHEME_TYPE_SCROLLBAR:
+		case WTHEME_TYPE_PROGRESSBAR:
+		case WTHEME_TYPE_SLIDER:
+			drect = MCThemeScrollbarPartGetRect(getscrollbarparts(winfo, srect), winfo.part);
+			break;
+		case WTHEME_TYPE_COMBO:
+			if (winfo.part == WTHEME_PART_COMBOBUTTON)
+				drect = MCThemeGtkGetComboButton(srect);
+			else if (winfo.part == WTHEME_PART_COMBOTEXT)
+				drect = MCU_subtract_rect(srect, MCThemeGtkGetComboButton(srect));
+			break;
+		default:
+			break;
+		}
+		break;
+
+	default:
+		break;
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+// The arrow of a short scrollbar that is at a place
+static Widget_Part MCThemeGtkSpinButtonPartAt(const MCRectangle& p_rect, int2 p_x, int2 p_y)
+{
+	// FG-2014-07-30: [[ Bugfix 13025 ]] Spinbox arrows were inverted
+	const struct { GtkArrowType type; Widget_Part part; } kArrows[] =
+	{
+		{ GTK_ARROW_UP, WTHEME_PART_ARROW_DEC },
+		{ GTK_ARROW_DOWN, WTHEME_PART_ARROW_INC },
+	};
+	GdkRectangle t_rect = { p_rect . x, p_rect . y, p_rect . width, p_rect . height };
+	for (const auto& t_arrow : kArrows)
+	{
+		GdkRectangle t_button, t_picture;
+		spinbutton_get_rects(t_arrow . type, &t_rect, t_button, t_picture);
+		if (MCU_point_in_rect(MCU_make_rect(t_button . x, t_button . y, t_button . width, t_button . height), p_x, p_y))
+			return t_arrow . part;
+	}
+	return WTHEME_PART_UNDEFINED;
+}
+
+Widget_Part MCNativeTheme::hittest(const MCWidgetInfo &winfo, int2 mx, int2 my, const MCRectangle &drect)
+{
+	switch (winfo.type)
+	{
+	case WTHEME_TYPE_SMALLSCROLLBAR:
+		return MCThemeGtkSpinButtonPartAt(drect, mx, my);
+	case WTHEME_TYPE_SLIDER:
+	case WTHEME_TYPE_SCROLLBAR:
+		return MCThemeScrollbarPartAt(getscrollbarparts(winfo, drect), mx, my);
+	default:
+		return MCU_point_in_rect(drect, mx, my) ? WTHEME_PART_ALL : WTHEME_PART_UNDEFINED;
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+// Draws it as large as p_size, into p_rect
+static void MCThemeGtkDrawWidget(MCDC *dc, const MCWidgetInfo& p_info, const MCRectangle& p_size, const MCRectangle& p_rect)
+{
+	MCThemeDrawInfo t_info;
+	t_info . picture . widget = MCThemeGtkGetWidget(p_info);
+	t_info . picture . width = p_size . width;
+	t_info . picture . height = p_size . height;
+	t_info . rect = p_rect;
+	dc -> drawtheme(THEME_DRAW_TYPE_GTK, &t_info);
 }
 
 // Draw one of the parts. Those that the mouse is not on, and does not hold, are as they are
@@ -861,10 +357,10 @@ void MCNativeTheme::drawpart(MCDC *dc, const MCWidgetInfo& winfo, Widget_Part p_
 	drawwidget(dc, t_info, p_rect);
 }
 
-Boolean MCNativeTheme::drawprogressbar(MCDC *dc, const MCWidgetInfo &winfo, const MCRectangle &drect)
+void MCNativeTheme::drawprogressbar(MCDC *dc, const MCWidgetInfo &winfo, const MCRectangle &drect)
 {
 	if (winfo.datatype != WTHEME_DATA_SCROLLBAR)
-		return False;
+		return;
 
 	bool t_vertical;
 	t_vertical = (winfo.attributes & WTHEME_ATT_SBVERTICAL) != 0;
@@ -886,13 +382,11 @@ Boolean MCNativeTheme::drawprogressbar(MCDC *dc, const MCWidgetInfo &winfo, cons
 	else
 		t_inside.width = drect.width;
 	if (t_inside.width == 0 || t_inside.height == 0)
-		return True;
+		return;
 
 	twinfo.type = t_vertical ? WTHEME_TYPE_PROGRESSBAR_CHUNK_VERTICAL : WTHEME_TYPE_PROGRESSBAR_CHUNK;
 	drawwidget(dc, twinfo, MCThemeProgressBarGetDone(t_inside, t_vertical, *(const MCWidgetScrollBarInfo *)winfo.data, t_border));
-	return True;
 }
-
 
 void MCNativeTheme::drawSlider(MCDC *dc, const MCWidgetInfo &winfo,
                                const MCRectangle &drect)
@@ -928,7 +422,6 @@ void MCNativeTheme::drawSlider(MCDC *dc, const MCWidgetInfo &winfo,
 		drawpart(dc, winfo, WTHEME_PART_THUMB, t_vertical ? WTHEME_TYPE_SLIDER_THUMB_VERTICAL : WTHEME_TYPE_SLIDER_THUMB_HORIZONTAL, t_thumb);
 }
 
-
 void MCNativeTheme::drawScrollbar(MCDC *dc, const MCWidgetInfo &winfo,
                                   const MCRectangle &drect)
 {
@@ -961,568 +454,120 @@ void MCNativeTheme::drawScrollbar(MCDC *dc, const MCWidgetInfo &winfo,
 		drawpart(dc, winfo, WTHEME_PART_THUMB, t_vertical ? WTHEME_TYPE_SCROLLBAR_THUMB_VERTICAL : WTHEME_TYPE_SCROLLBAR_THUMB_HORIZONTAL, t_thumb);
 }
 
-
-void MCNativeTheme::make_theme_info(MCThemeDrawInfo& ret, GtkThemeWidgetType widget, 
-									 MCThemeDrawable * drawable,
-                     				 GdkRectangle * rect, 
-									 GdkRectangle * cliprect,
-                     				 GtkWidgetState state, 
-									 gint flags,
-									 MCRectangle crect )
-
+// The frame of a field is drawn without what is inside of it, which has a colour of its own
+// (and so its pictures are small). Each of its edges is that of a field that is only 8 pixels
+// high, or wide
+void MCNativeTheme::drawfieldframe(MCDC *dc, const MCWidgetInfo& winfo, const MCRectangle& drect)
 {
-	ret . pm = drawable;
-	ret . moztype = widget ;
-	ret . cliprect = *cliprect;
-	ret . drect = *rect;
-	ret . state = state ;
-	ret . flags = flags ;
-	ret . crect = crect ;
-}
+	const int4 kField = 8;
+	const int4 kEdge = 3;
 
+	int4 t_right, t_bottom;
+	t_right = drect . x + drect . width;
+	t_bottom = drect . y + drect . height;
 
-void MCNativeTheme::drawTab(MCDC *t_dc, 
-							const MCWidgetInfo &winfo,
-                            const MCRectangle &drect, MCThemeDrawable *tpix)
-{
-	int flags = 0;
-	GdkRectangle rect, cliprect;
-	GtkWidgetState state = WThemeStateToGtkWidgetState(winfo);
-	rect = MCRectangleToGdkRectangle(drect);
-
-	cliprect = MCRectangleToGdkRectangle(drect);
-	rect.x = cliprect.x = 0;
-	rect.y = cliprect.y = 0;
-	if(winfo.attributes & WTHEME_ATT_TABFIRSTSELECTED)
-		flags |= MOZ_GTK_TAB_FIRST;
-
-	//if(winfo.attributes & WTHEME_ATT_TABBEFORESELECTED)
-	if (winfo.attributes & WTHEME_ATT_TABLEFTEDGE)
-		flags |= MOZ_GTK_TAB_BEFORE_SELECTED;
-	if(winfo.state & WTHEME_STATE_HILITED)
+	const struct { MCRectangle field; MCRectangle edge; } kEdges[] =
 	{
-		flags |= MOZ_GTK_TAB_SELECTED;
-		state.active = 0;
+		// at the top, and at the bottom
+		{ MCU_make_rect(drect . x, drect . y, drect . width, kField), MCU_make_rect(drect . x, drect . y, drect . width, kEdge) },
+		{ MCU_make_rect(drect . x, t_bottom - kField, drect . width, kField), MCU_make_rect(drect . x, t_bottom - kEdge, drect . width, kEdge) },
+		// between them at the left, and at the right
+		{ MCU_make_rect(drect . x, drect . y, kField, drect . height), MCU_make_rect(drect . x, drect . y + kEdge, kEdge, drect . height - 2 * kEdge) },
+		{ MCU_make_rect(t_right - kField, drect . y, kField, drect . height), MCU_make_rect(t_right - kEdge, drect . y + kEdge, kEdge, drect . height - 2 * kEdge) },
+	};
+	for (const auto& t_edge : kEdges)
+	{
+		dc -> save();
+		dc -> cliprect(t_edge . edge);
+		MCThemeGtkDrawWidget(dc, winfo, t_edge . field, t_edge . field);
+		dc -> restore();
 	}
-	if(winfo.attributes & WTHEME_ATT_TABPOSBOTTOM)
-		flags |= MOZ_GTK_TAB_POS_BOTTOM;
-	else if(winfo.attributes & WTHEME_ATT_TABPOSLEFT)
-		flags |= MOZ_GTK_TAB_POS_LEFT;
-	else if(winfo.attributes & WTHEME_ATT_TABPOSRIGHT)
-		flags |= MOZ_GTK_TAB_POS_RIGHT;
-	else
-		flags |= MOZ_GTK_TAB_POS_TOP;
-	
-	moz_gtk_widget_paint(MOZ_GTK_TAB,
-
-	                     tpix,
-	                     &rect,
-	                     &cliprect,
-	                     &state,
-	                     flags);
 }
 
-
-
-
-
-
-
-Boolean MCNativeTheme::drawwidget(MCDC *dc, const MCWidgetInfo & winfo,
-                                  const MCRectangle & drect)
-{
-	MCThemeDrawInfo di ;
-
-	MCDC * t_dc = dc ;	
-	Boolean ret = False;
-	
-	static MCRectangle gtkpixrect = {0,0,0,0};
-
-	GdkDisplay *display = MCdpy;
-
-	GdkRectangle rect;
-	GdkRectangle cliprect;
-
-	MCRectangle trect = drect;
-	MCRectangle crect = drect;
-
-	if (winfo.type == WTHEME_TYPE_TAB)
-		crect.height--; //make sure tab doesn't draw over tab pane
-	
-
-	
-	rect = MCRectangleToGdkRectangle(trect);
-	cliprect = MCRectangleToGdkRectangle(crect);
-	rect.x = cliprect.x = 0;
-	rect.y = cliprect.y = 0;
-
-
-	if (rect.width <= 0 || rect.height <= 0)
-		return False;
-	GtkThemeWidgetType  moztype;
-	gint flags = 0;
-	GtkWidgetState state = getpartandstate(winfo, moztype, flags);
-
-	
-	
-	switch(winfo.type)
-	{
-	case WTHEME_TYPE_TABPANE:
-		state.curpos = 0;
-		if(winfo.attributes & WTHEME_ATT_TABPOSBOTTOM
-		        || winfo.attributes & WTHEME_ATT_TABPOSTOP)
-			state.maxpos = rect.width;
-		else if(winfo.attributes & WTHEME_ATT_TABPOSLEFT
-		        || winfo.attributes & WTHEME_ATT_TABPOSRIGHT)
-			state.maxpos = rect.height;
-		else
-			state.maxpos = rect.width; // XXX therefore default tabpos is top
-
-		if(winfo.datatype == WTHEME_DATA_TABPANE)
-		{
-
-			MCWidgetTabPaneInfo *inf = (MCWidgetTabPaneInfo*)winfo.data;
-
-			state.curpos = inf->gap_start - 1;
-			state.maxpos = inf->gap_length + 2;
-
-		}
-		
-		make_theme_info ( di, moztype, gtkpix, &rect, &cliprect, state, flags, crect);
-		t_dc -> drawtheme ( THEME_DRAW_TYPE_GTK, &di ) ;
-		
-		ret = True;
-		break;
-		
-		
-	case WTHEME_TYPE_COMBO:
-		{
-			MCWidgetInfo twinfo = winfo;
-			MCRectangle comboentryrect,combobuttonrect;
-			//draw text box
-			twinfo.part = WTHEME_PART_COMBOTEXT;
-			getwidgetrect(twinfo, WTHEME_METRIC_PARTSIZE,drect,comboentryrect);
-			twinfo.part = WTHEME_PART_COMBOBUTTON;
-			getwidgetrect(twinfo, WTHEME_METRIC_PARTSIZE,drect,combobuttonrect);
-			twinfo.type = WTHEME_TYPE_TEXTFIELD_FRAME;
-			drawwidget(dc, twinfo, comboentryrect);
-			twinfo.type = WTHEME_TYPE_COMBOBUTTON;
-			drawwidget(dc, twinfo, combobuttonrect);
-			return True;
-		}
-		
-	
-	
 #ifdef _LINUX_GTK3
-	case WTHEME_TYPE_TEXTFIELD_FILL:
-	{
-		// Fill what the frame below is around with the colour, or the pattern,
-		// that dc has
-		GtkBorder t_inset;
-		gint t_radius;
-		gboolean t_below_frame;
-		moz_gtk3_get_entry_inside(&t_inset, &t_radius, &t_below_frame);
-		// (the frame's corners are as round as a control 8 pixels high can
-		// have them)
-		t_radius = MCU_min(t_radius, 8 / 2);
-		MCRectangle t_inside;
-		t_inside . x = drect . x + t_inset . left;
-		t_inside . y = drect . y + t_inset . top;
-		t_inside . width = MCU_max(drect . width - t_inset . left - t_inset . right, 0);
-		t_inside . height = MCU_max(drect . height - t_inset . top - t_inset . bottom, 0);
-		dc -> setquality(QUALITY_SMOOTH);
-		// Below a line, only as far as its middle: half a pixel
-		dc -> fillroundrect(t_inside, MCU_max(2 * t_radius - (t_below_frame ? 1 : 0), 0), t_below_frame);
-		dc -> setquality(QUALITY_DEFAULT);
-		return True;
-	}
+void MCNativeTheme::drawfieldfill(MCDC *dc, const MCRectangle& drect)
+{
+	// Fill what the frame below is around with the colour, or the pattern,
+	// that dc has
+	GtkBorder t_inset;
+	gint t_radius;
+	gboolean t_below_frame;
+	moz_gtk3_get_entry_inside(&t_inset, &t_radius, &t_below_frame);
+	// (the frame's corners are as round as a control 8 pixels high can
+	// have them)
+	t_radius = MCU_min(t_radius, 8 / 2);
+	MCRectangle t_inside;
+	t_inside . x = drect . x + t_inset . left;
+	t_inside . y = drect . y + t_inset . top;
+	t_inside . width = MCU_max(drect . width - t_inset . left - t_inset . right, 0);
+	t_inside . height = MCU_max(drect . height - t_inset . top - t_inset . bottom, 0);
+	dc -> setquality(QUALITY_SMOOTH);
+	// Below a line, only as far as its middle: half a pixel
+	dc -> fillroundrect(t_inside, MCU_max(2 * t_radius - (t_below_frame ? 1 : 0), 0), t_below_frame);
+	dc -> setquality(QUALITY_DEFAULT);
+}
 #endif
 
-#define B_WIDTH 3
-		
-	case WTHEME_TYPE_TEXTFIELD_FRAME:
+Boolean MCNativeTheme::drawwidget(MCDC *dc, const MCWidgetInfo & winfo, const MCRectangle & drect)
+{
+	if (drect . width == 0 || drect . height == 0)
+		return False;
+
+	switch (winfo.type)
 	{
-		GtkWidgetState t_old_state;
-		t_old_state = state;
-
-		// crect is the target rectangle for the whole control
-		// cliprect and rect are essentially the same
-		
-		GdkRectangle t_bounds;
-		MCRectangle t_dst_bounds;
-		MCRectangle t_clip;
-		
-		// First render the top and bottom borders. We render a control 8 pixels
-		// high, but clipped to the border width.
-
-		t_bounds . x = 0;
-		t_bounds . y = 0;
-		t_bounds . width = rect . width;
-		t_bounds . height = 8;
-
-		MCU_set_rect(t_dst_bounds, crect . x, crect . y, crect . width, 8);
-		MCU_set_rect(t_clip, crect . x, crect . y, crect . width, B_WIDTH);
-		make_theme_info(di, moztype, gtkpix, &t_bounds, &t_bounds, state, flags, t_dst_bounds);
-		
-		dc->save();
-		dc->cliprect(t_clip);
-
-		dc -> drawtheme(THEME_DRAW_TYPE_GTK, &di);
-		
-		dc->restore();
-		
-		MCU_set_rect(t_dst_bounds, crect . x, crect . y + crect . height - 8, crect . width, 8);
-		MCU_set_rect(t_clip, crect . x, crect . y + crect . height - B_WIDTH, crect . width, B_WIDTH);
-		make_theme_info(di, moztype, gtkpix, &t_bounds, &t_bounds, state, flags, t_dst_bounds);
-		
-		dc->save();
-		dc->cliprect(t_clip);
-		
-		dc -> drawtheme(THEME_DRAW_TYPE_GTK, &di);
-		
-		dc->restore();
-		
-		// Now render the left and right borders. We render a control 8 pixels
-		// wide, but clipped to the border width
-
-		t_bounds . x = 0;
-		t_bounds . y = 0;
-		t_bounds . width = 8;
-		t_bounds . height = rect . height;
-
-		MCU_set_rect(t_dst_bounds, crect . x, crect . y, 8, crect . height);
-		MCU_set_rect(t_clip, crect . x, crect . y + B_WIDTH, B_WIDTH, crect . height - 2 * B_WIDTH);
-		make_theme_info(di, moztype, gtkpix, &t_bounds, &t_bounds, state, flags, t_dst_bounds);
-		
-		dc->save();
-		dc->cliprect(t_clip);
-
-		dc -> drawtheme(THEME_DRAW_TYPE_GTK, &di);
-		
-		dc->restore();
-		
-		MCU_set_rect(t_dst_bounds, crect . x + crect . width - 8, crect . y, 8, crect . height);
-		MCU_set_rect(t_clip, crect . x + crect . width - B_WIDTH, crect . y + B_WIDTH, B_WIDTH, crect . height - 2 * B_WIDTH);
-		make_theme_info(di, moztype, gtkpix, &t_bounds, &t_bounds, state, flags, t_dst_bounds);
-		
-		dc->save();
-		dc->cliprect(t_clip);
-		
-		dc -> drawtheme(THEME_DRAW_TYPE_GTK, &di);
-
-		dc->restore();
-	}
-	break ;
-
-		
 	case WTHEME_TYPE_SLIDER:
 		drawSlider(dc, winfo, drect);
-		return True;
 		break;
-		
-		
+
 	case WTHEME_TYPE_SCROLLBAR:
 		drawScrollbar(dc, winfo, drect);
-		return True;
 		break;
-		
-		
-	case WTHEME_TYPE_PROGRESSBAR:
-		ret = drawprogressbar(dc, winfo, drect);
-		return ret;
-		break;
-		
-		
-	case WTHEME_TYPE_GROUP_FRAME:
-		
-		make_theme_info ( di, moztype, gtkpix, &rect, &cliprect, state, flags, crect);
-		t_dc -> drawtheme ( THEME_DRAW_TYPE_GTK, &di ) ;
-		ret = True;
-		
-	break;
-		
-		
-	default:
 
-		make_theme_info ( di, moztype, gtkpix, &rect, &cliprect, state, flags, crect);
-		t_dc -> drawtheme ( THEME_DRAW_TYPE_GTK, &di ) ;
-		ret = True;
+	case WTHEME_TYPE_PROGRESSBAR:
+		drawprogressbar(dc, winfo, drect);
+		break;
+
+	case WTHEME_TYPE_COMBO:
+		{
+			MCRectangle t_button;
+			t_button = MCThemeGtkGetComboButton(drect);
+			MCWidgetInfo t_info = winfo;
+			t_info.type = WTHEME_TYPE_TEXTFIELD_FRAME;
+			drawwidget(dc, t_info, MCU_subtract_rect(drect, t_button));
+			t_info.type = WTHEME_TYPE_COMBOBUTTON;
+			drawwidget(dc, t_info, t_button);
+		}
+		break;
+
+	case WTHEME_TYPE_TEXTFIELD_FRAME:
+		drawfieldframe(dc, winfo, drect);
+		break;
+
+#ifdef _LINUX_GTK3
+	case WTHEME_TYPE_TEXTFIELD_FILL:
+		drawfieldfill(dc, drect);
+		break;
+#endif
+
+	case WTHEME_TYPE_TAB:
+		{
+			// Not over the pane's edge
+			MCRectangle t_rect = drect;
+			t_rect . height -= 1;
+			MCThemeGtkDrawWidget(dc, winfo, drect, t_rect);
+		}
+		break;
+
+	default:
+		MCThemeGtkDrawWidget(dc, winfo, drect, drect);
+		break;
 	}
-	
-	return ret;
+	return True;
 }
 
 MCTheme *MCThemeCreateNative(void)
 {
 	return new MCNativeTheme;
-}
-
-////////////////////////////////////////////////////////////////////////////////
-
-#include "lnxdc.h"
-
-#ifdef _LINUX_GTK3
-// GTK 3 draws with an alpha channel of its own, so once is enough
-static GdkPixbuf* drawtheme_calc_alpha (MCThemeDrawInfo &p_info)
-{
-	int t_w = p_info.drect.width;
-	int t_h = p_info.drect.height;
-
-	cairo_surface_t *t_surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, t_w, t_h);
-	cairo_t *t_cr = cairo_create(t_surface);
-	MCThemeDrawInfo t_info = p_info;
-	moz_gtk_widget_paint(t_info.moztype, t_cr, &t_info.drect, &t_info.cliprect, &t_info.state, t_info.flags);
-	cairo_destroy(t_cr);
-	cairo_surface_flush(t_surface);
-
-	GdkPixbuf *t_pixbuf = NULL;
-	const uint8_t *t_src = cairo_image_surface_get_data(t_surface);
-	if (t_src != NULL)
-		t_pixbuf = gdk_pixbuf_new(GDK_COLORSPACE_RGB, TRUE, 8, t_w, t_h);
-	if (t_pixbuf != NULL)
-	{
-		// Both are premultiplied, as the GTK 2 build's are: a cairo pixel is
-		// a 32-bit ARGB number, and a pixbuf's is the bytes R, G, B, A
-		int t_src_stride = cairo_image_surface_get_stride(t_surface);
-		int t_dst_stride = gdk_pixbuf_get_rowstride(t_pixbuf);
-		uint8_t *t_dst = gdk_pixbuf_get_pixels(t_pixbuf);
-		for (int y = 0; y < t_h; y++)
-		{
-			const uint32_t *t_from = (const uint32_t *)(t_src + y * t_src_stride);
-			uint8_t *t_to = t_dst + y * t_dst_stride;
-			for (int x = 0; x < t_w; x++, t_to += 4)
-			{
-				t_to[0] = t_from[x] >> 16;
-				t_to[1] = t_from[x] >> 8;
-				t_to[2] = t_from[x];
-				t_to[3] = t_from[x] >> 24;
-			}
-		}
-	}
-	cairo_surface_destroy(t_surface);
-	return t_pixbuf;
-}
-#else
-static GdkPixbuf* calc_alpha_from_pixbufs(GdkPixbuf *p_pb_black, GdkPixbuf *p_pb_white)
-{
-	guchar* t_black_ptr;
-	guchar* t_white_ptr;
-	int t_black_stride;
-	int t_white_stride;
-    int t_black_channels;
-    int t_white_channels;
-	
-	int t_w, t_h;
-	
-	t_w = gdk_pixbuf_get_width(p_pb_black);
-    t_h = gdk_pixbuf_get_height(p_pb_black);
-    
-    t_black_stride = gdk_pixbuf_get_rowstride(p_pb_black);
-    t_white_stride = gdk_pixbuf_get_rowstride(p_pb_white);
-    
-    t_black_channels = gdk_pixbuf_get_n_channels(p_pb_black);
-    t_white_channels = gdk_pixbuf_get_n_channels(p_pb_white);
-	
-	/*
-		Formula for calculating the alpha of the source, by 
-		rendering it twice - once against black, the second time
-		agaist white.
-	
-			Dc' = Sc.Sa + (1 - Sa) * Dc
-
-			composite against black (Dc == 0):
-			Dc'b = Sc.Sa => Dc'b <= Sa
-
-			composite against white (Dc == 1.0)
-			Dc'w = Sc.Sa + (1 - Sa)
-
-			Sa = 1 - (Dc'w - Dc'b)
-			Sc.Sa = Dc'b
-	
-			As Sc=Dc'b all we need to actually do is recalculate the alpha byte for the black image.
-	*/
-	
-	uint8_t rb, rw;
-	uint8_t na;
-	int x, y;
-	
-	for ( y = 0 ; y < t_h; y ++ )
-	{
-		for ( x = 0 ; x < t_w ; x++ )
-		{	
-			t_white_ptr = gdk_pixbuf_get_pixels(p_pb_white) + (t_white_stride * y) + (t_white_channels * x);
-            t_black_ptr = gdk_pixbuf_get_pixels(p_pb_black) + (t_black_stride * y) + (t_black_channels * x);
-
-			rb = *(t_black_ptr);
-			rw = *(t_white_ptr);
-			
-			na = uint8_t(255 - rw + rb);
-			*(t_black_ptr + 3) = na;
-		}
-	}
-	
-	g_object_unref(p_pb_white);
-	
-	return p_pb_black;
-}
-	
-static void fill_gdk_drawable(GdkDrawable *p_drawable, GdkColormap *p_colormap, int p_red, int p_green, int p_blue, int p_width, int p_height)
-{
-	GdkGC *t_gc;
-	t_gc = gdk_gc_new(p_drawable);
-	gdk_gc_set_colormap(t_gc, p_colormap);
-	
-	GdkColor t_color;
-	t_color . red = p_red;
-	t_color . green = p_green;
-	t_color . blue = p_blue;
-	
-	gdk_gc_set_rgb_fg_color(t_gc, &t_color);
-	gdk_draw_rectangle(p_drawable, t_gc, TRUE, 0, 0, p_width, p_height);
-	g_object_unref(t_gc);
-}
-
-static GdkPixbuf* drawtheme_calc_alpha (MCThemeDrawInfo &p_info)
-{
-	GdkPixbuf *t_pb_black;
-    GdkPixbuf *t_pb_white;
-    
-	GdkPixmap *t_black ;
-	GdkPixmap *t_white ;
-
-	GdkColormap *cm ;
-	GdkVisual *best_vis ;
-	
-	uint4	t_w ;
-	uint4	t_h ;	
-		
-	t_w = p_info.drect.width ;
-	t_h = p_info.drect.height ;
-
-	// MM-2013-11-06: [[ Bug 11360 ]] Make sure we take into account the screen depth when creating pixmaps.
-	uint4 t_screen_depth;
-	t_screen_depth = ((MCScreenDC*) MCscreen) -> getdepth();
-	
-	// Create two new pixmaps
-	t_black = gdk_pixmap_new(NULL, t_w, t_h, t_screen_depth);
-	t_white = gdk_pixmap_new(NULL, t_w, t_h, t_screen_depth);
-	
-	// We need to attach a colourmap to the Drawables in GDK
-	// OXT-Beyond: of a TrueColor visual. The best visual of a depth is
-	// DirectColor where the X server has one, as Xvfb and many Xorg servers
-	// do at depth 24 beside TrueColor (with a compositor the depth is 32,
-	// where it is TrueColor). GDK draws an image with alpha onto a
-	// DirectColor pixmap through a dithered colour cube, not XRender, so
-	// the images of a pixmap theme came out wrong: Adwaita's field frames
-	// and scrollbar troughs red. The widgets the theme draws are on the
-	// same kind of visual (setup_widget_prototype, lnxgtkthemedrawing.cpp).
-	best_vis = gdk_visual_get_best_with_both(t_screen_depth, GDK_VISUAL_TRUE_COLOR);
-	if (best_vis == NULL)
-		best_vis = gdk_visual_get_best_with_depth(t_screen_depth);
-    if (best_vis == NULL)
-        return NULL;
-    
-	cm = gdk_colormap_new(best_vis, FALSE) ;
-	gdk_drawable_set_colormap(t_black, cm);
-	gdk_drawable_set_colormap(t_white, cm);
-
-	// Render solid black into one and white into the other.
-	fill_gdk_drawable(t_black, cm, 0, 0, 0, t_w, t_h);
-	fill_gdk_drawable(t_white, cm, 65535, 65535, 65535, t_w, t_h);
-	
-	MCThemeDrawInfo t_info;
-	
-	t_info = p_info;
-	moz_gtk_widget_paint ( p_info.moztype, t_white , &t_info.drect, &t_info.cliprect, &t_info.state, t_info.flags ) ;
-	
-	t_info = p_info;
-	moz_gtk_widget_paint ( p_info.moztype, t_black , &t_info.drect, &t_info.cliprect, &t_info.state, t_info.flags ) ;
-
-	gdk_flush();
-	
-    // Convert the server-side pixmaps into client-side pixbufs. The black
-    // pixbuf will need to have an alpha channel so that we can fill it in.
-    t_pb_black = gdk_pixbuf_new(GDK_COLORSPACE_RGB, TRUE, 8, t_w, t_h);
-    if (t_pb_black == NULL)
-        return NULL;
-        
-    t_pb_white = gdk_pixbuf_new(GDK_COLORSPACE_RGB, TRUE, 8, t_w, t_h);
-    if (t_pb_white == NULL)
-        return NULL;
-    
-    t_pb_black = gdk_pixbuf_get_from_drawable(t_pb_black, t_black, NULL, 0, 0, 0, 0, t_w, t_h);
-    if (t_pb_black == NULL)
-        return NULL;
-    
-    t_pb_white = gdk_pixbuf_get_from_drawable(t_pb_white, t_white, NULL, 0, 0, 0, 0, t_w, t_h);
-    if (t_pb_white == NULL)
-        return NULL;
-    
-	// Calculate the alpha from these two bitmaps --- the t_bm_black image now has full ARGB
-    // Note that this also frees the t_pb_white pixbuf
-	calc_alpha_from_pixbufs(t_pb_black, t_pb_white);
-	
-	// clean up.
-	g_object_unref(t_black);
-	g_object_unref(t_white);
-	g_object_unref(cm);
-		
-	return t_pb_black;
-}
-
-#endif
-
-bool MCThemeDraw(MCGContextRef p_context, MCThemeDrawType p_type, MCThemeDrawInfo *p_info)
-{
-	if (s_pictures == NULL)
-		s_pictures = new (nothrow) MCThemePixbufs;
-
-	MCThemePictureKey t_key;
-	t_key . type = p_info -> moztype;
-	t_key . state = p_info -> state;
-	t_key . flags = p_info -> flags;
-	t_key . width = p_info -> drect.width;
-	t_key . height = p_info -> drect.height;
-
-	// (Check boxes and radio buttons are drawn anew each time)
-	bool t_keep;
-	t_keep = p_info -> moztype != MOZ_GTK_CHECKBUTTON && p_info -> moztype != MOZ_GTK_RADIOBUTTON;
-
-	GdkPixbuf *t_argb_image;
-	t_argb_image = t_keep ? s_pictures -> Find(t_key) : NULL;
-
-	// (One that is not kept is there until it is drawn)
-	MCThemePixbufs::PictureRef t_new_image;
-	if (t_argb_image == NULL)
-	{
-		// Calculate the alpha for the rendered widget, by rendering against white & black.
-		t_new_image . reset(drawtheme_calc_alpha(*p_info));
-		if (t_new_image == NULL)
-			return false;
-
-		t_argb_image = t_new_image . get();
-		if (t_keep)
-			s_pictures -> Keep(t_key, t_new_image);
-	}
-
-    MCGRaster t_raster;
-	t_raster.width = gdk_pixbuf_get_width(t_argb_image);
-	t_raster.height = gdk_pixbuf_get_height(t_argb_image);
-	t_raster.stride = gdk_pixbuf_get_rowstride(t_argb_image);
-	t_raster.pixels = gdk_pixbuf_get_pixels(t_argb_image);
-	t_raster.format = kMCGRasterFormat_ARGB;
-	
-	MCGRectangle t_dest;
-	t_dest.origin.x = p_info->crect.x;
-	t_dest.origin.y = p_info->crect.y;
-	t_dest.size.width = p_info->crect.width;
-	t_dest.size.height = p_info->crect.height;
-
-	// MM-2013-12-16: [[ Bug 11567 ]] Use bilinear filter when drawing theme elements.
-    // MM-2014-01-27: [[ UpdateImageFilters ]] Updated to use new libgraphics image filter types (was bilinear).
-	MCGContextDrawPixels(p_context, t_raster, t_dest, kMCGImageFilterMedium);
-
-	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

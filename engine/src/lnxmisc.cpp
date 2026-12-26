@@ -36,8 +36,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "osspec.h"
 
 #include "lnxdc.h"
-#include "lnxgtkthemedrawing.h"
-#include "lnxtheme.h"
 
 #include <stdlib.h>
 #include <string.h>

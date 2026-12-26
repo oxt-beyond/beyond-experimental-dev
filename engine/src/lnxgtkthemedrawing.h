@@ -255,20 +255,16 @@ extern "C"
 	 * slider_width:     [OUT] the width of the slider (thumb)
 	 * trough_border:    [OUT] the border of the trough (outside the thumb)
 	 * stepper_size:     [OUT] the size of an arrow button
-	 * stepper_spacing:  [OUT] the minimum space between the thumb and the arrow
-	 * min_slider_size:  [OUT] the minimum thumb size
 	 *
 	 * returns:    MOZ_GTK_SUCCESS if there was no error, an error code otherwise
 	 */
 	gint
 	moz_gtk_get_scrollbar_metrics(gint* slider_width, gint* trough_border,
-	                              gint* stepper_size, gint* stepper_spacing,
-	                              gint* min_slider_size, gint*, gint*);
+	                              gint* stepper_size);
 
 	gint
 	moz_gtk_get_slider_metrics(gint* slider_width, gint* trough_border,
-	                           gint* stepper_size, gint* stepper_spacing,
-	                           gint* min_slider_size, gint*, gint*);
+	                           gint* stepper_size);
 
 	/**
 	 * Get the desired size of a dropdown arrow button

@@ -17,7 +17,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #ifndef __LNX_THEME_PICTURES_H__
 #define __LNX_THEME_PICTURES_H__
 
-#include "lnxgtkthemedrawing.h"
+#include "lnx-theme-widgets.h"
 
 #include <list>
 #include <memory>
@@ -30,9 +30,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 // What a picture is of. Where all of this is the same, so is what the theme draws
 struct MCThemePictureKey
 {
-	GtkThemeWidgetType type;
-	GtkWidgetState state;
-	int32_t flags;
+	MCThemeGtkWidget widget;
 	int32_t width;
 	int32_t height;
 
@@ -44,18 +42,9 @@ struct MCThemePictureKey
 
 inline bool operator == (const MCThemePictureKey& p_left, const MCThemePictureKey& p_right)
 {
-	return p_left . type == p_right . type &&
-		p_left . flags == p_right . flags &&
+	return p_left . widget == p_right . widget &&
 		p_left . width == p_right . width &&
-		p_left . height == p_right . height &&
-		p_left . state . active == p_right . state . active &&
-		p_left . state . focused == p_right . state . focused &&
-		p_left . state . inHover == p_right . state . inHover &&
-		p_left . state . disabled == p_right . state . disabled &&
-		p_left . state . isDefault == p_right . state . isDefault &&
-		p_left . state . canDefault == p_right . state . canDefault &&
-		p_left . state . curpos == p_right . state . curpos &&
-		p_left . state . maxpos == p_right . state . maxpos;
+		p_left . height == p_right . height;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

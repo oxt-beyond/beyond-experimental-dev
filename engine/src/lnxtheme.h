@@ -25,18 +25,19 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mctheme.h"
 #endif
 
+#include "lnx-theme-pictures.h"
 #include "theme-geometry.h"
 
+// What the theme draws, and where. (A page that is printed keeps this, and draws it later)
 struct MCThemeDrawInfo
 {
-	GtkThemeWidgetType moztype ;
-	MCThemeDrawable *pm ;
-	GdkRectangle drect ;
-	GdkRectangle cliprect ;
-	GtkWidgetState state ;
-	gint flags ;
-	MCRectangle crect;
+	MCThemePictureKey picture;
+	// It is as large as the picture, except for a tab, which leaves out its last line
+	MCRectangle rect;
 };
+
+// To be called when the theme is another one: the pictures that are kept are of the one before
+void MCThemeGtkForgetPictures(void);
 
 class MCNativeTheme: public MCTheme
 {
@@ -46,7 +47,6 @@ public:
 	uint2 getthemefamilyid();
 	Boolean iswidgetsupported(Widget_Type wtype);
 	virtual int4 getmetric(Widget_Metric wmetric);
-	int4 getwidgetmetric(const MCWidgetInfo &winfo,Widget_Metric wmetric);
 	virtual void getwidgetrect(const MCWidgetInfo &winfo, Widget_Metric wmetric, const MCRectangle &srect,
 	                           MCRectangle &drect);
 	Boolean getthemepropbool(Widget_ThemeProps themeprop);
@@ -57,31 +57,16 @@ public:
 	// MW-2011-09-14: [[ Bug 9719 ]] Override to return the actual sizeof(MCThemeDrawInfo).
 	virtual uint32_t getthemedrawinfosize(void);
 
-protected:
-	void make_theme_info(MCThemeDrawInfo& ret, GtkThemeWidgetType widget, 
-						 MCThemeDrawable * drawable,
-						 GdkRectangle * rect, 
-						 GdkRectangle * cliprect,
-						 GtkWidgetState state, 
-						 gint flags,
-						 MCRectangle crect );
-	
-	
-	void drawTab(MCDC* t_dc, const MCWidgetInfo &winfo, const MCRectangle &drect,
-	             MCThemeDrawable *pix);
+private:
 	void drawScrollbar(MCDC *dc, const MCWidgetInfo &winfo, const MCRectangle &drect);
 	void drawSlider(MCDC *dc, const MCWidgetInfo &winfo, const MCRectangle &drect);
+	void drawprogressbar(MCDC *dc, const MCWidgetInfo &winfo, const MCRectangle &drect);
 	void drawpart(MCDC *dc, const MCWidgetInfo& winfo, Widget_Part p_part, Widget_Type p_type, const MCRectangle& p_rect);
+	void drawfieldframe(MCDC *dc, const MCWidgetInfo& winfo, const MCRectangle& drect);
+#ifdef _LINUX_GTK3
+	void drawfieldfill(MCDC *dc, const MCRectangle& drect);
+#endif
 	MCThemeScrollbarParts getscrollbarparts(const MCWidgetInfo& winfo, const MCRectangle& srect);
-	Boolean drawprogressbar(MCDC *dc, const MCWidgetInfo &winfo, const MCRectangle &drect);
-	Widget_Part hittestspinbutton(const MCWidgetInfo &winfo,
-	                              int2 mx, int2 my, const MCRectangle &drect);
-	Widget_Part hittestscrollcontrols(const MCWidgetInfo &winfo, int2 mx,int2 my, const MCRectangle &drect);
-	Widget_Part hittestcombobutton(const MCWidgetInfo &winfo, int2 mx,int2 my, const MCRectangle &drect);
-	
-private:
-	Boolean mNeedNewGC;
-	MCThemeDrawable *gtkpix;
 };
 
 #endif

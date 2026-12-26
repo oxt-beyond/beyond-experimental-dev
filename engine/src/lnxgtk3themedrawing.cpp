@@ -265,8 +265,8 @@ static GtkStyleContext *get_style(MCGtk3Style p_style)
 // (its default theme, "Raleigh"), or have none, as Adwaita, in both GTKs.
 struct MCGtk3Metrics
 {
-	gint slider_width, trough_border, stepper_size, min_slider_size;
-	gint scale_slider_width, scale_min_slider_size;
+	gint slider_width, trough_border, stepper_size;
+	gint scale_slider_width;
 	gint indicator_size, indicator_spacing;
 	gint entry_border, spin_border;
 	gint notebook_xborder, notebook_yborder;
@@ -274,9 +274,9 @@ struct MCGtk3Metrics
 };
 
 static const MCGtk3Metrics s_metrics_with_steppers =
-	{ 14, 1, 14, 21,  14, 31,  13, 2,  2, 2,  2, 2,  2, 2 };
+	{ 14, 1, 14,  14,  13, 2,  2, 2,  2, 2,  2, 2 };
 static const MCGtk3Metrics s_metrics_without_steppers =
-	{ 13, 0, 0, 48,  26, 26,  13, 3,  4, 4,  5, 2,  1, 1 };
+	{ 13, 0, 0,  26,  13, 3,  4, 4,  5, 2,  1, 1 };
 
 static const MCGtk3Metrics *s_metrics = NULL;
 
@@ -1370,34 +1370,19 @@ gint moz_gtk_get_dropdown_arrow_size(gint *r_width, gint *r_height)
 	return MOZ_GTK_SUCCESS;
 }
 
-gint moz_gtk_get_scrollbar_metrics(gint *r_slider_width, gint *r_trough_border,
-                                   gint *r_stepper_size, gint *r_stepper_spacing,
-                                   gint *r_min_slider_size, gint *, gint *)
+gint moz_gtk_get_scrollbar_metrics(gint *r_slider_width, gint *r_trough_border, gint *r_stepper_size)
 {
 	const MCGtk3Metrics& t_metrics = get_metrics();
-	if (r_slider_width)
-		*r_slider_width = t_metrics.slider_width;
-	if (r_trough_border)
-		*r_trough_border = t_metrics.trough_border;
-	if (r_stepper_size)
-		*r_stepper_size = t_metrics.stepper_size;
-	if (r_stepper_spacing)
-		*r_stepper_spacing = 0;
-	if (r_min_slider_size)
-		*r_min_slider_size = t_metrics.min_slider_size;
+	*r_slider_width = t_metrics.slider_width;
+	*r_trough_border = t_metrics.trough_border;
+	*r_stepper_size = t_metrics.stepper_size;
 	return MOZ_GTK_SUCCESS;
 }
 
-gint moz_gtk_get_slider_metrics(gint *r_slider_width, gint *r_trough_border,
-                                gint *r_stepper_size, gint *r_stepper_spacing,
-                                gint *r_min_slider_size, gint *, gint *)
+gint moz_gtk_get_slider_metrics(gint *r_slider_width, gint *r_trough_border, gint *r_stepper_size)
 {
-	const MCGtk3Metrics& t_metrics = get_metrics();
-	moz_gtk_get_scrollbar_metrics(r_slider_width, r_trough_border, r_stepper_size, r_stepper_spacing, r_min_slider_size, NULL, NULL);
-	if (r_slider_width)
-		*r_slider_width = t_metrics.scale_slider_width;
-	if (r_min_slider_size)
-		*r_min_slider_size = t_metrics.scale_min_slider_size;
+	moz_gtk_get_scrollbar_metrics(r_slider_width, r_trough_border, r_stepper_size);
+	*r_slider_width = get_metrics().scale_slider_width;
 	return MOZ_GTK_SUCCESS;
 }
 

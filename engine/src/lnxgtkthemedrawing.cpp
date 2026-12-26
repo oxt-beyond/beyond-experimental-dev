@@ -1828,107 +1828,33 @@ gint moz_gtk_get_dropdown_arrow_size(gint * width, gint * height)
 	return MOZ_GTK_SUCCESS;
 }
 
-gint
-moz_gtk_get_slider_metrics(gint * slider_width, gint * trough_border,
-                           gint * stepper_size, gint * stepper_spacing,
-                           gint * min_slider_size, gint *focus_line_width,
-                           gint * focus_padding)
+static gint
+get_range_metrics(GtkWidget *range, gint * slider_width, gint * trough_border,
+                  gint * stepper_size)
 {
-	ensure_scale_widget();
-
-	if(focus_line_width)
-		gtk_widget_style_get_ptr (GTK_WIDGET(gHScaleWidget),
-		                        "focus-line-width", &focus_line_width, NULL);
-
-	if(focus_padding)
-		gtk_widget_style_get_ptr (GTK_WIDGET(gHScaleWidget),
-		                        "focus-padding", &focus_padding,
-		                        NULL);
-
-
-	if (slider_width)
-	{
-		gtk_widget_style_get_ptr(gHScaleWidget, "slider_width",
-		                       slider_width, NULL);
-	}
-
-	if (trough_border)
-	{
-		gtk_widget_style_get_ptr(gHScaleWidget, "trough_border",
-		                       trough_border, NULL);
-	}
-
-	if (stepper_size)
-	{
-		gtk_widget_style_get_ptr(gHScaleWidget, "stepper_size",
-		                       stepper_size, NULL);
-	}
-
-	if (stepper_spacing)
-	{
-		gtk_widget_style_get_ptr(gHScaleWidget, "stepper_spacing",
-		                       stepper_spacing, NULL);
-	}
-
-	if (min_slider_size)
-	{
-		*min_slider_size =
-		    GTK_RANGE(gHScaleWidget)->min_slider_size;
-	}
-
+	gtk_widget_style_get_ptr(range,
+	                         "slider_width", slider_width,
+	                         "trough_border", trough_border,
+	                         "stepper_size", stepper_size, NULL);
 	return MOZ_GTK_SUCCESS;
 }
 
+gint
+moz_gtk_get_slider_metrics(gint * slider_width, gint * trough_border,
+                           gint * stepper_size)
+{
+	ensure_scale_widget();
+	return get_range_metrics(gHScaleWidget, slider_width, trough_border,
+	                         stepper_size);
+}
 
 gint
 moz_gtk_get_scrollbar_metrics(gint * slider_width, gint * trough_border,
-                              gint * stepper_size, gint * stepper_spacing,
-                              gint * min_slider_size, gint *focus_line_width,
-                              gint * focus_padding)
+                              gint * stepper_size)
 {
 	ensure_scrollbar_widget();
-
-	if(focus_line_width)
-		gtk_widget_style_get_ptr(GTK_WIDGET(gHorizScrollbarWidget),
-		                        "focus-line-width", &focus_line_width, NULL);
-
-	if(focus_padding)
-		gtk_widget_style_get_ptr(GTK_WIDGET(gHorizScrollbarWidget),
-		                        "focus-padding", &focus_padding,
-		                        NULL);
-
-
-	if (slider_width)
-	{
-		gtk_widget_style_get_ptr(gHorizScrollbarWidget, "slider_width",
-		                       slider_width, NULL);
-	}
-
-	if (trough_border)
-	{
-		gtk_widget_style_get_ptr(gHorizScrollbarWidget, "trough_border",
-		                       trough_border, NULL);
-	}
-
-	if (stepper_size)
-	{
-		gtk_widget_style_get_ptr(gHorizScrollbarWidget, "stepper_size",
-		                       stepper_size, NULL);
-	}
-
-	if (stepper_spacing)
-	{
-		gtk_widget_style_get_ptr(gHorizScrollbarWidget, "stepper_spacing",
-		                       stepper_spacing, NULL);
-	}
-
-	if (min_slider_size)
-	{
-		*min_slider_size =
-		    GTK_RANGE(gHorizScrollbarWidget)->min_slider_size;
-	}
-
-	return MOZ_GTK_SUCCESS;
+	return get_range_metrics(gHorizScrollbarWidget, slider_width,
+	                         trough_border, stepper_size);
 }
 
 gint
