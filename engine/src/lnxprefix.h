@@ -14,10 +14,17 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #include "globdefs.h"
 
 #include <gdk/gdk.h>
 #include <gdk-pixbuf/gdk-pixbuf.h>
+#ifdef _LINUX_GTK3
+#include "lnxgtk3.h"
+#endif
 
 // Nasty workaround to avoid having to change all uses of the Window, Pixmap and
 // Drawable types in the engine to avoid clashes with the X11 headers.

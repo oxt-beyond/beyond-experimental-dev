@@ -5,7 +5,10 @@ use Text::ParseWords;
 use Getopt::Long;
 
 my $foundation = 0;
-GetOptions ('foundation|f' => \$foundation);
+# Files of modules that go over those of the input file: one replaces the
+# module of its name, or, with a '+' before its name, adds symbols to it
+my @overlays = ();
+GetOptions ('foundation|f' => \$foundation, 'overlay=s' => \@overlays);
 my $inputFile = $ARGV[0];
 my $outputFile = $ARGV[1];
 
@@ -42,38 +45,60 @@ sub trim
 }
 
 # Repeat for each line in the input
-foreach my $line (@spec)
+sub readModules
 {
-	# Ignore empty lines
-	if ($line =~ /^\s*$/)
+	my ($overlay, @lines) = @_;
+
+	foreach my $line (@lines)
 	{
-		next;
+		# Ignore empty lines
+		if ($line =~ /^\s*$/)
+		{
+			next;
+		}
+		
+		# Ignore comment lines
+		if ($line =~ /^\s*#/)
+		{
+			next;
+		}
+		
+		# Lines not beginning with tabs define modules
+		if (substr($line, 0, 1) ne "\t")
+		{
+			# Divide the string into the first word and the rest
+			$line =~ /^([^\s]*)(.*$)/ ;
+			my $module = trim($1);
+			my $details = trim($2);
+			if ($overlay and $module =~ s/^\+//)
+			{
+				die "No module \"$module\" to add to" unless exists $moduleDetails{$module};
+				$currentModule = $module;
+				next;
+			}
+			$currentModule = $module;
+			$moduleDetails{$module} = $details;
+			$moduleSymbols{$module} = "" if $overlay;
+			#print STDOUT "Module: $module ($details)\n";
+		}
+		else
+		{
+			# Line defines a symbol for the current module
+			$line =~ s/^\s+|\s+$// ;
+			$moduleSymbols{$currentModule} .= $line;
+			#print STDOUT "\tSymbol: $line";
+		}
 	}
-	
-	# Ignore comment lines
-	if ($line =~ /^\s*#/)
-	{
-		next;
-	}
-	
-	# Lines not beginning with tabs define modules
-	if (substr($line, 0, 1) ne "\t")
-	{
-		# Divide the string into the first word and the rest
-		$line =~ /^([^\s]*)(.*$)/ ;
-		my $module = trim($1);
-		my $details = trim($2);
-		$currentModule = $module;
-		$moduleDetails{$module} = $details;
-		#print STDOUT "Module: $module ($details)\n";
-	}
-	else
-	{
-		# Line defines a symbol for the current module
-		$line =~ s/^\s+|\s+$// ;
-		$moduleSymbols{$currentModule} .= $line;
-		#print STDOUT "\tSymbol: $line";
-	}
+}
+
+readModules(0, @spec);
+foreach my $overlay (@overlays)
+{
+	open OVERLAY, "<$overlay"
+		or die "Could not open overlay file \"$overlay\": $!";
+	my @lines = <OVERLAY>;
+	close OVERLAY;
+	readModules(1, @lines);
 }
 
 output "#include <stdlib.h>";

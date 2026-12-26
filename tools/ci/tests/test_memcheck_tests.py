@@ -75,7 +75,7 @@ class Reports(unittest.TestCase):
         self.assertIn(' Block was alloc\'d at', read)
         self.assertNotIn('Invalid write of size 8', read)
 
-    def test_only_uses_of_freed_or_foreign_memory_count(self):
+    def test_the_uses_of_freed_or_foreign_memory_count(self):
         reports = memcheck_tests.memcheck_reports(LOG)
         self.assertEqual([r[0] for r in memcheck_tests.counted(reports)], [
             'Invalid read of size 8', 'Invalid write of size 8', 'Invalid read of size 1'])
@@ -86,8 +86,22 @@ class Reports(unittest.TestCase):
         reports = memcheck_tests.memcheck_reports(log)
         self.assertEqual(len(memcheck_tests.counted(reports)), 1)
 
-    def test_other_reports_do_not_count(self):
+    def test_a_value_that_was_never_set_counts(self):
+        # (the shape of memcheck's on 0.2.9's engine for a "repeat" with a
+        # count that is no number)
         log = ('==9== Conditional jump or move depends on uninitialised value(s)\n'
+               '==9==    at 0x78D9F1: ??? (in Standalone)\n'
+               '==9==  Uninitialised value was created by a stack allocation\n'
+               '==9==    at 0x78D8E0: ??? (in Standalone)\n==9== \n'
+               '==9== Use of uninitialised value of size 8\n==9==    at 0x2: g\n==9== \n')
+        reports = memcheck_tests.counted(memcheck_tests.memcheck_reports(log))
+        self.assertEqual([r[0] for r in reports], [
+            'Conditional jump or move depends on uninitialised value(s)',
+            'Use of uninitialised value of size 8'])
+        self.assertIn(' Uninitialised value was created by a stack allocation', reports[0][1])
+
+    def test_other_reports_do_not_count(self):
+        log = ('==9== Syscall param write(buf) points to uninitialised byte(s)\n'
                '==9==    at 0x1: f\n==9== \n'
                '==9== Mismatched free() / delete / delete []\n==9==    at 0x2: g\n')
         self.assertEqual(memcheck_tests.counted(memcheck_tests.memcheck_reports(log)), [])

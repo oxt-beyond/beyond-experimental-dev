@@ -13,8 +13,8 @@
 #                          The same for Linux and macOS.
 #   PREBUILT_WIN32_SUBPLATFORMS
 #                          Windows subplatforms to fetch. Default:
-#                          "v141_static_release"; a Debug build needs
-#                          "v141_static_debug v141_static_release" (and
+#                          "v143_static_release"; a Debug build needs
+#                          "v143_static_debug v143_static_release" (and
 #                          build-libraries-windows.ps1 -Mode debug).
 #   PREBUILT_SKIP_VERIFY=1 Do not check tarballs against prebuilt/SHA256SUMS.
 #   PREBUILT_STRICT=1      Fail when a downloaded tarball has no entry in
@@ -49,7 +49,7 @@ LIBS_win32=( Thirdparty OpenSSL Curl ICU CEF )
 LIBS_linux=( Thirdparty OpenSSL Curl ICU CEF )
 LIBS_emscripten=( Thirdparty OpenSSL ICU )
 
-SUBPLATFORMS_win32=(v141_static_release)
+SUBPLATFORMS_win32=(v143_static_release)
 SUBPLATFORMS_android=(ndk16r15)
 
 # Override the Windows library and subplatform lists (space or comma separated)
@@ -98,7 +98,8 @@ SUMS_FILE="${SCRIPT_DIR}/SHA256SUMS"
 
 # LiveCode's own server (downloads.livecode.com/prebuilts) no longer serves the
 # prebuilts. The default is a GitHub Release of this repository, which only has
-# the x86_64 Windows (MSVC v141) tarballs.
+# LiveCode's x86_64 Windows tarballs (MSVC v141) of older versions than
+# prebuilt/versions names: build-libraries-windows.ps1 makes the current ones.
 URL="${PREBUILT_URL:-https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/prebuilts-v1}"
 URL="${URL%/}"
 
@@ -499,7 +500,7 @@ for PLATFORM in ${SELECTED_PLATFORMS} ; do
                         echo "Monkey patching toolset/arch for ${LIB} library"
                         for SUBPLATFORM in "v140_static_debug" "v140_static_release" "v140_static_fast"; do
                                 SRC_TRIPLE="${ARCH}-${PLATFORM}-${SUBPLATFORM}"
-                                DST_TRIPLE=$(echo "${SRC_TRIPLE}" | sed 's/v140/v141/')
+                                DST_TRIPLE=$(echo "${SRC_TRIPLE}" | sed 's/v140/v143/')
                                 SRC_DIR="${WIN32_EXTRACT_DIR}/${LIB}/${SRC_TRIPLE}"
                                 DST_DIR="${WIN32_EXTRACT_DIR}/${LIB}/${DST_TRIPLE}"
                                 if [[ -d "${SRC_DIR}" && ! -d "${DST_DIR}" ]]; then

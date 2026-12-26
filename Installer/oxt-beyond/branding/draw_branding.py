@@ -202,6 +202,19 @@ def short_version():
         return f.read().strip().split('-')[0]
 
 
+# The widths of a digit and of a full stop in DejaVu Sans Bold, in ems
+DIGIT_EM, STOP_EM = 1425 / 2048, 778 / 2048
+
+
+def number_size(version, size, room):
+    """The font size of the version's number: size, or as much less as it
+    takes to keep the number within room pixels. "0.2.9" is drawn at the
+    full size; "0.2.10", a digit longer, would run into the banner's burst
+    and to both edges of the installer's image."""
+    ems = sum(STOP_EM if c == '.' else DIGIT_EM for c in version)
+    return min(size, int(room / ems))
+
+
 def word(x, y, size, text, fill, outline=None, width=0, anchor='start', bold=True, sx=0.82):
     """Text in DejaVu Sans; an outline is drawn as a wider copy behind it."""
     t = (f'<text transform="translate({x},{y}) scale({sx},1)" font-family="DejaVu Sans" '
@@ -393,6 +406,11 @@ def splash(dark):
 <rect x="{tx1}" y="{ty1}" width="{tx2 - tx1}" height="{ty2 - ty1}" rx="{(ty2 - ty1) / 2:g}" fill="{track}" fill-opacity="{track_opacity}"/>''')
 
 
+# How wide the version's number may be drawn: on the installer's image as
+# wide as "OXT-Beyond" above it, on the banner up to the burst's streaks
+WIZARD_NUMBER_ROOM, BANNER_NUMBER_ROOM = 440, 632
+
+
 def wizard():
     # Inno Setup's tall image at 250 % (534 x 1022); 202 x 386 at 100 %.
     # The key art turned upright: the logo in its burst above, the words
@@ -405,7 +423,7 @@ def wizard():
 {burst(cx, cy, 70, 150, 255, 11)}
 {nested_logo(cx - 125, cy - 125, 250)}
 {wordmark(267, 640, 62, 'middle')}
-<text x="267" y="790" text-anchor="middle" font-family="DejaVu Sans" font-weight="bold" font-size="150" fill="url(#wsky-number)">{v}</text>
+<text x="267" y="790" text-anchor="middle" font-family="DejaVu Sans" font-weight="bold" font-size="{number_size(v, 150, WIZARD_NUMBER_ROOM)}" fill="url(#wsky-number)">{v}</text>
 {sparkle(76, 860, 20, GOLD)}
 {release_name(290, 880, 56, 'middle')}
 {word(267, 950, 26, TAGLINE, '#C3CCD6', anchor='middle', bold=False, sx=1)}''')
@@ -423,7 +441,7 @@ def banner():
 {nested_logo(cx - 140, cy - 140, 280)}
 {nested_logo(64, 64, 92)}
 {wordmark(172, 134, 64)}
-<text x="60" y="330" font-family="DejaVu Sans" font-weight="bold" font-size="190" fill="url(#bsky-number)">{v}</text>
+<text x="60" y="330" font-family="DejaVu Sans" font-weight="bold" font-size="{number_size(v, 190, BANNER_NUMBER_ROOM)}" fill="url(#bsky-number)">{v}</text>
 {sparkle(92, 412, 24, GOLD)}
 {release_name(132, 432, 66)}
 {word(66, 520, 30, TAGLINE, '#D5DCE4', bold=False, sx=1)}

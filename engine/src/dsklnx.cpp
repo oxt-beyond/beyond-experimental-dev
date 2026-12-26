@@ -50,8 +50,13 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mode.h"
 #include "player.h"
 #include "lnxgstplayer.h"
+#if defined(_LINUX_DESKTOP)
+#include "lnxdc.h"
+#endif
 #include "text.h"
 #include "variable.h"
+
+#include <atomic>
 
 #include <sys/utsname.h>
 #include <sys/ioctl.h>
@@ -60,6 +65,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <sys/wait.h>
 #include <sys/time.h>
 #include <sys/statvfs.h>
+#include <sys/syscall.h>
 #include <dlfcn.h>
 #include <termios.h>
 //#include <langinfo.h>
@@ -93,7 +99,7 @@ extern "C" void __attribute__ ((noreturn)) __stack_chk_fail (void)
 
 ////////////////////////////////////////////////////////////////////////////////
 
-// MW-2005-02-22: Make global for now so opensslsocket.cpp can access it
+// MW-2005-02-22: Make global for now so socket_io.cpp can access it
 real8 curtime;
 
 static Boolean alarmpending;
@@ -243,9 +249,168 @@ static void print_crash_message(int p_signal)
     fprintf(stderr, "%s exiting on signal %d\n", *t_cmd, p_signal);
 }
 
+static void end_on_term(void)
+{
+    // OXT-Beyond: once. Of two TERMs that come together, as timeout(1) sends
+    // them, the system gives the second to another thread while the first has
+    // this one here already, and exit() on both of them could crash
+    static std::atomic_flag s_ending = ATOMIC_FLAG_INIT;
+    if (s_ending.test_and_set())
+        return;
+
+    // A TERM that shutDownRequest does not take ends the engine as
+    // it always has: the heap is whole, so exit() may run
+    MCAutoStringRefAsSysString t_cmd;
+    /* UNCHECKED */ t_cmd.Lock(MCcmd);
+    fprintf(stderr, "%s exiting on signal %d\n", *t_cmd, SIGTERM);
+    MCS_killall();
+    exit(-1);
+}
+
+// OXT-Beyond: set when a script has answered a TERM, for the next wait (Poll)
+static volatile sig_atomic_t s_term_answered = 0;
+
+// What a TERM asks for: shutDownRequest, and the engine's end unless a script
+// takes it
+static void answer_term(void)
+{
+    // OXT-Beyond: a TERM that comes while the engine is already ending
+    // (X_close has started) changes nothing: the engine goes on ending.
+    // The handler used to send shutDownRequest to the default stack
+    // here whatever state the engine was in, and once the stacks were
+    // gone that was a crash inside the handler. The browser check found
+    // it: it ends its standalone with a TERM when it is done, and the
+    // standalone was sometimes still deleting the browser's files as
+    // it quit. A desktop logging out sends a TERM to a program that is
+    // quitting in the same way.
+    if (MCengineclosing)
+        return;
+    // Before there is a default stack (the engine is starting) there
+    // is nothing to ask: the TERM ends the engine, below
+    if (MCdefaultstackptr)
+    {
+        switch (MCdefaultstackptr->getcard()->message(MCM_shut_down_request))
+        {
+        case ES_NORMAL:
+            s_term_answered = 1;
+            return;
+        case ES_NOT_HANDLED:
+            // (whether a handler passed it: the same for every MCHandler)
+            if (MCHandler(HT_MESSAGE).getpass())
+            {
+                MCdefaultstackptr->getcard()->message(MCM_shut_down);
+                MCquit = True; //set MC quit flag, to invoke quitting
+                s_term_answered = 1;
+                return;
+            }
+        default:
+            break;
+        }
+    }
+    end_on_term();
+}
+
+#if defined(_LINUX_DESKTOP)
+
+// OXT-Beyond: a TERM is answered where it interrupts the engine, in a script
+// that never waits too, except inside a call of the display's, whose end it
+// waits for (MCLinuxTermHold, lnxdc.h).
+static volatile sig_atomic_t s_term_held = 0;
+static volatile sig_atomic_t s_term_waiting = 0;
+static volatile sig_atomic_t s_term_answering = 0;
+
+// How long, in seconds, a TERM waits for a call of the display's
+#define TERM_HOLD_LIMIT 3.0
+
+static bool on_main_thread(void)
+{
+    return syscall(SYS_gettid) == getpid();
+}
+
+static void answer_waiting_term(void)
+{
+    sig_atomic_t t_was_held = s_term_held;
+    s_term_held = 0;
+    s_term_waiting = 0;
+    s_term_answering = 1;
+
+    // As inside the handler, where the end of a MCLinuxTermHold is not:
+    // another TERM does not interrupt the answer to this one
+    sigset_t t_term, t_before;
+    sigemptyset(&t_term);
+    sigaddset(&t_term, SIGTERM);
+    pthread_sigmask(SIG_BLOCK, &t_term, &t_before);
+    answer_term();
+    pthread_sigmask(SIG_SETMASK, &t_before, NULL);
+
+    s_term_answering = 0;
+    s_term_held = t_was_held;
+}
+
+static void handle_term(void)
+{
+    if (!s_term_held)
+    {
+        answer_waiting_term();
+        return;
+    }
+
+    // (in this order: an alarm that was due already is not the end of the
+    // wait)
+    MCS_alarm(TERM_HOLD_LIMIT);
+    s_term_waiting = 1;
+}
+
+// A signal that the system has given to another thread than the engine's
+// first one, where scripts run. The engine's background jobs take none
+// (async-core.cpp), but its other threads do, and those that GTK 3, a browser
+// or a player starts.
+static void hand_to_main_thread(int sig)
+{
+    // A second TERM, which comes while a script is still answering the first,
+    // ends the engine: this thread can do that, and the first is not to wait
+    if (sig == SIGTERM && s_term_answering && !MCengineclosing)
+        end_on_term();
+
+    int t_saved_errno = errno;
+    syscall(SYS_tgkill, getpid(), getpid(), sig);
+    errno = t_saved_errno;
+}
+
+MCLinuxTermHold::MCLinuxTermHold(bool p_hold)
+{
+    m_was_held = s_term_held != 0;
+    if (p_hold)
+        s_term_held = 1;
+}
+
+MCLinuxTermHold::~MCLinuxTermHold(void)
+{
+    s_term_held = m_was_held;
+    if (s_term_waiting)
+        answer_waiting_term();
+}
+
+#else
+
+static void handle_term(void)
+{
+    answer_term();
+}
+
+#endif
+
 static void handle_signal(int sig)
 {
-    MCHandler handler(HT_MESSAGE);
+#if defined(_LINUX_DESKTOP)
+    // (the others only set a flag, or are a fault of the thread's own)
+    if ((sig == SIGTERM || sig == SIGCHLD || sig == SIGALRM) && !on_main_thread())
+    {
+        hand_to_main_thread(sig);
+        return;
+    }
+#endif
+
     switch (sig)
     {
     case SIGUSR1:
@@ -255,45 +420,8 @@ static void handle_signal(int sig)
         MCsiguser2++;
         break;
     case SIGTERM:
-        // OXT-Beyond: a TERM that comes while the engine is already ending
-        // (X_close has started) changes nothing: the engine goes on ending.
-        // The handler used to send shutDownRequest to the default stack
-        // here whatever state the engine was in, and once the stacks were
-        // gone that was a crash inside the handler. The browser check found
-        // it: it ends its standalone with a TERM when it is done, and the
-        // standalone was sometimes still deleting the browser's files as
-        // it quit. A desktop logging out sends a TERM to a program that is
-        // quitting in the same way.
-        if (MCengineclosing)
-            return;
-        // Before there is a default stack (the engine is starting) there
-        // is nothing to ask: the TERM ends the engine, below
-        if (MCdefaultstackptr)
-        {
-            switch (MCdefaultstackptr->getcard()->message(MCM_shut_down_request))
-            {
-            case ES_NORMAL:
-                return;
-            case ES_NOT_HANDLED:
-                if (handler.getpass())
-                {
-                    MCdefaultstackptr->getcard()->message(MCM_shut_down);
-                    MCquit = True; //set MC quit flag, to invoke quitting
-                    return;
-                }
-            default:
-                break;
-            }
-        }
-        {
-            // A TERM that shutDownRequest does not take ends the engine as
-            // it always has: the heap is whole, so exit() may run
-            MCAutoStringRefAsSysString t_cmd;
-            /* UNCHECKED */ t_cmd.Lock(MCcmd);
-            fprintf(stderr, "%s exiting on signal %d\n", *t_cmd, sig);
-            MCS_killall();
-            exit(-1);
-        }
+        handle_term();
+        break;
     case SIGILL:
     case SIGBUS:
     case SIGSEGV:
@@ -349,6 +477,11 @@ static void handle_signal(int sig)
         break;
     case SIGALRM:
         MCalarm = True;
+#if defined(_LINUX_DESKTOP)
+        // The call of the display's that a TERM waits for does not end
+        if (s_term_waiting && s_term_held)
+            answer_waiting_term();
+#endif
 #ifdef NOITIMERS
 
         alarm(1);
@@ -623,37 +756,6 @@ public:
             MCS_alarm(CHECK_INTERVAL);
     }
 
-    virtual void SetEnv(MCStringRef p_name, MCStringRef p_value)
-    {
-#ifdef NOSETENV
-        char *dptr = new (nothrow) char[strlen(p_name) + strlen(p_value) + 2];
-        sprintf(dptr, "%s=%s", p_name, p_value);
-        putenv(dptr);
-#else
-        MCAutoStringRefAsSysString t_name, t_value;
-        /* UNCHECKED */ t_name.Lock(p_name);
-        if (p_value == nil)
-            unsetenv(*t_name);
-        else
-        {
-            /* UNCHECKED */ t_value.Lock(p_value);
-            setenv(*t_name, *t_value, True);
-        }
-#endif
-    }
-
-    virtual bool GetEnv(MCStringRef p_name, MCStringRef& r_value)
-    {
-        MCAutoStringRefAsSysString t_name;
-        /* UNCHECKED */ t_name.Lock(p_name);
-
-        char *t_env_value = getenv(*t_name);
-        // We need to know whethere we actually got an environment variable
-        // or if it defaulted to an empty stringref because the env variable
-        // was unset
-        return t_env_value != nil && MCStringCreateWithSysString(t_env_value, r_value);
-    }
-
     virtual uint32_t TextConvert(const void *p_string, uint32_t p_string_length, void *r_buffer, uint32_t p_buffer_length, uint32_t p_from_charset, uint32_t p_to_charset)
     {
         uint32_t t_used = 0;
@@ -870,6 +972,15 @@ public:
         // From HyperXTalk (Emily-Elizabeth Howard).
         if (t_glib_timeout >= 0 && t_glib_timeout / 1000.0 < p_delay)
             p_delay = t_glib_timeout / 1000.0;
+
+        // OXT-Beyond: and not at all when a script has answered a TERM since
+        // the caller looked how long it may wait. The script may have sent a
+        // message that is due now, or have made the engine quit
+        if (s_term_answered)
+        {
+            s_term_answered = 0;
+            p_delay = 0.0;
+        }
 
         struct timeval timeoutval;
         timeoutval.tv_sec = (long)p_delay;

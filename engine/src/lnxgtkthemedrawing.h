@@ -35,6 +35,10 @@
  *
  * ***** END LICENSE BLOCK ***** */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 /**
  * gtkdrawing.h: GTK widget rendering utilities
  *
@@ -47,10 +51,28 @@
 #ifndef _GTK_DRAWING_H_
 #define _GTK_DRAWING_H_
 
+#ifndef _LINUX_GTK3
 #include <X11/Xlib.h>
+#endif
 
 #include <gdk/gdk.h>
+#ifdef _LINUX_GTK3
+#include <gtk/gtk.h>
+
+// GTK 3 draws with cairo, and has no names for which way a progress bar goes
+typedef cairo_t MCThemeDrawable;
+enum
+{
+	GTK_PROGRESS_LEFT_TO_RIGHT,
+	GTK_PROGRESS_RIGHT_TO_LEFT,
+	GTK_PROGRESS_BOTTOM_TO_TOP,
+	GTK_PROGRESS_TOP_TO_BOTTOM
+};
+#else
 #include <gtk/gtkstyle.h>
+
+typedef GdkDrawable MCThemeDrawable;
+#endif
 
 #ifdef __cplusplus
 extern "C"
@@ -189,7 +211,7 @@ extern "C"
 	 * flags:    widget-dependant flags; see the GtkThemeWidgetType definition.
 	 */
 	gint
-	moz_gtk_widget_paint(GtkThemeWidgetType widget, GdkDrawable* drawable,
+	moz_gtk_widget_paint(GtkThemeWidgetType widget, MCThemeDrawable* drawable,
 	                     GdkRectangle* rect, GdkRectangle* cliprect,
 	                     GtkWidgetState* state, gint flags);
 
@@ -263,6 +285,31 @@ extern "C"
 
 	void moz_gtk_get_widget_color(GtkStateType widgettype,
 	                              uint2 &red,uint2 &blue,uint2 &green);
+
+#ifdef _LINUX_GTK3
+	/*** What GTK 2 kept in a widget's GtkStyle ***/
+
+	typedef enum
+	{
+		MOZ_GTK3_COLOR_BG,
+		MOZ_GTK3_COLOR_MENU_BG,
+		MOZ_GTK3_COLOR_LIGHT,
+		MOZ_GTK3_COLOR_DARK,
+		MOZ_GTK3_COLOR_BASE,
+		MOZ_GTK3_COLOR_TEXT,
+		MOZ_GTK3_COLOR_MENU_TEXT
+	} MCGtk3ColorKind;
+
+	typedef struct
+	{
+		uint2 red, green, blue;
+	} MCGtk3Color;
+
+	void moz_gtk3_get_color(MCGtk3ColorKind kind, GtkStateType state, MCGtk3Color &color);
+
+	/* The theme's font: free it with pango_font_description_free */
+	PangoFontDescription *moz_gtk3_copy_font(void);
+#endif
 
 #ifdef __cplusplus
 }

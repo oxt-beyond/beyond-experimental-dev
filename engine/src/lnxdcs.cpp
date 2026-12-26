@@ -62,6 +62,9 @@ namespace x11
 {
 #include <X11/extensions/Xv.h>
 #include <X11/extensions/Xvlib.h>
+#ifdef _LINUX_GTK3
+#include <cairo-xlib.h>
+#endif
 }
 
 #include <gdk/gdkkeysyms.h>
@@ -205,6 +208,27 @@ static void on_retrieve_surrounding(GtkIMContext *p_context, gpointer p_data)
     ((MCScreenDC*)p_data)->IME_OnRetrieveSurrounding(p_context);
 }
 
+void MCLinuxInitGDK(void)
+{
+#ifdef _LINUX_GTK3
+    // The engine is an X11 application (on Wayland too, through Xwayland)
+    gdk_set_allowed_backends("x11");
+    
+    // GDK 3 would take its events from the XInput extension, with smooth
+    // scrolling and touch sequences that GDK 2 never sent. The core events are
+    // the ones the engine's event loop has always had.
+    gdk_disable_multidevice();
+#endif
+    
+    gdk_init(0, NULL);
+    
+#ifdef _LINUX_GTK3
+    // The engine scales its windows itself (MCLinuxReadDesktopScale), in the
+    // screen's pixels: GDK must not scale them again
+    x11::gdk_x11_display_set_window_scale(gdk_display_get_default(), 1);
+#endif
+}
+
 Boolean MCScreenDC::open()
 {
 	// We require GDK in order to do any windowing at all
@@ -214,7 +238,7 @@ Boolean MCScreenDC::open()
     initialise_required_weak_link_gdk_pixbuf();
     initialise_required_weak_link_cairo();
     
-    gdk_init(0, NULL);
+    MCLinuxInitGDK();
     //gdk_threads_init();
     
     // Check to see if we are in a UTF8 locale
@@ -234,6 +258,11 @@ Boolean MCScreenDC::open()
                 *t_cmd, MCdisplayname);
 		return False;
 	}
+
+#ifdef _LINUX_GTK3
+    // As for the default display (MCLinuxInitGDK)
+    x11::gdk_x11_display_set_window_scale(dpy, 1);
+#endif
 
     // Build the class name
     MCAutoStringRef t_class_name;
@@ -325,14 +354,18 @@ Boolean MCScreenDC::open()
                 case GDK_VISUAL_STATIC_GRAY:
                 case GDK_VISUAL_STATIC_COLOR:
                 {
+#ifndef _LINUX_GTK3
                     cmap = gdk_colormap_new(vis, FALSE);
+#endif
                     setupcolors();
                     break;
                 }
                     
                 case GDK_VISUAL_TRUE_COLOR:
                 {
+#ifndef _LINUX_GTK3
                     cmap = gdk_colormap_new(vis, FALSE);
+#endif
                     
                     gint t_redshift, t_greenshift, t_blueshift;
                     gint t_redbits, t_greenbits, t_bluebits;
@@ -351,8 +384,10 @@ Boolean MCScreenDC::open()
                     
                 case GDK_VISUAL_DIRECT_COLOR:
                 {
+#ifndef _LINUX_GTK3
                     GdkColor defs[256];
                     cmap = gdk_colormap_new(vis, TRUE);
+#endif
                     guint32 t_redmask, t_greenmask, t_bluemask;
                     gint t_redshift, t_greenshift, t_blueshift;
                     gint t_redbits, t_greenbits, t_bluebits;
@@ -366,6 +401,10 @@ Boolean MCScreenDC::open()
                     greenbits = t_greenbits;
                     bluebits = t_bluebits;
                     
+#ifdef _LINUX_GTK3
+                    // GDK 3 gives the visual's windows a colormap of its own
+                    break;
+#else
                     uint4 r_scale = cmap_scale[redbits];
                     uint4 g_scale = cmap_scale[greenbits];
 					uint4 b_scale = cmap_scale[bluebits];
@@ -382,13 +421,17 @@ Boolean MCScreenDC::open()
 						defs[i].blue  = (i & bmsk) * b_scale;
 					}
                     gdk_colors_store(cmap, defs, gdk_visual_get_colormap_size(vis));
+#endif
                 }
                     
                 case GDK_VISUAL_GRAYSCALE:
                 {
                     // Create a grayscale colormap with a linear ramp
+#ifndef _LINUX_GTK3
                     cmap = gdk_colormap_new(vis, TRUE);
+#endif
                     setupcolors();
+#ifndef _LINUX_GTK3
                     GdkColor *t_colors;
                     if (!MCMemoryNewArray(ncolors, t_colors))
                     {
@@ -403,13 +446,16 @@ Boolean MCScreenDC::open()
                     }
                     gdk_colors_store(cmap, t_colors, ncolors);
                     MCMemoryDelete(t_colors);
+#endif
                     break;
                 }
                     
                 case GDK_VISUAL_PSEUDO_COLOR:
                 {
                     // Each stack uses its own colormap
+#ifndef _LINUX_GTK3
                     cmap = gdk_colormap_new(vis, FALSE);
+#endif
                     setupcolors();
                     MCuseprivatecmap = true;
                     break;
@@ -428,7 +474,9 @@ Boolean MCScreenDC::open()
 			fprintf(stderr, "Composite window manager detected. Trying to use RGBA visual.\n");
 #endif
             vis = gdk_screen_get_rgba_visual(t_screen);
+#ifndef _LINUX_GTK3
             cmap = gdk_screen_get_rgba_colormap(t_screen);
+#endif
         }
         
         // If getting the RGBA visual fails, or we are not composited, then
@@ -437,15 +485,20 @@ Boolean MCScreenDC::open()
         {
             // Get the default visual and colormap
             vis = gdk_screen_get_system_visual(t_screen);
+#ifndef _LINUX_GTK3
             cmap = gdk_screen_get_system_colormap(t_screen);
+#endif
         }
         
+#ifndef _LINUX_GTK3
         // If getting the system visual fails then use the rgb visual.
+        // (GDK 3 always has a system visual, and no rgb one.)
         if (vis == nullptr)
         {
             vis = gdk_screen_get_rgb_visual(t_screen);
             cmap = gdk_screen_get_rgb_colormap(t_screen);
         }
+#endif
 
 		if (gdk_visual_get_visual_type(vis) == GDK_VISUAL_TRUE_COLOR)
 		{
@@ -472,25 +525,31 @@ Boolean MCScreenDC::open()
     gdkwa.event_mask = GDK_ALL_EVENTS_MASK & ~GDK_POINTER_MOTION_HINT_MASK;
     gdkwa.x = gdkwa.y = gdkwa.width = gdkwa.height = 8;
     gdkwa.visual = vis;
+#ifndef _LINUX_GTK3
     gdkwa.colormap = cmap;
+#endif
     gdkwa.wclass = GDK_INPUT_OUTPUT;
     gdkwa.window_type = GDK_WINDOW_TOPLEVEL;
     
+#ifndef _LINUX_GTK3
     GdkWindow *w = gdk_window_new(gdk_screen_get_root_window(t_screen),
                                   &gdkwa,
                                   GDK_WA_X|GDK_WA_Y|GDK_WA_VISUAL);
     gc = gdk_gc_new(w);
     gdk_window_destroy(w);
+#endif
     
     // Create the NULL window
     NULLWindow = gdk_window_new(gdk_screen_get_root_window(t_screen),
                                 &gdkwa,
                                 GDK_WA_X|GDK_WA_Y|GDK_WA_VISUAL);
 
+#ifndef _LINUX_GTK3
     GdkColor t_color;
     t_color.pixel = 0;
     gdk_gc_set_exposures(gc, FALSE);
     gdk_gc_set_background(gc, &t_color);
+#endif
 
 	black_pixel.red = black_pixel.green = black_pixel.blue = 0;
 	white_pixel.red = white_pixel.green = white_pixel.blue = MAXUINT2;
@@ -594,7 +653,9 @@ Boolean MCScreenDC::close(Boolean force)
     gdk_window_destroy(NULLWindow);
     
     gdk_display_flush(dpy);
+#ifndef _LINUX_GTK3
     g_object_unref(gc);
+#endif
 
 	//XDND
 	MCLinuxDragAndDropFinalize();
@@ -620,17 +681,17 @@ MCNameRef MCScreenDC::getdisplayname()
 
 uint2 MCScreenDC::getrealdepth(void)
 {
-	return vis -> depth ;
+	return gdk_visual_get_depth(vis);
 }
 
 
 
 uint2 MCScreenDC::getdepth(void)
 {
-	if (vis -> depth < 24)
+	if (gdk_visual_get_depth(vis) < 24)
 		return 32;
 	
-	return ( vis -> depth ) ;
+	return gdk_visual_get_depth(vis);
 }
 
 void MCScreenDC::grabpointer(Window w)
@@ -783,11 +844,13 @@ void MCScreenDC::getsystemappearance(MCSystemAppearance &r_appearance)
 
 void MCScreenDC::sync(Window w)
 {
+	MCLinuxTermHold t_hold;
 	gdk_display_sync(dpy);
 }
 
 void MCScreenDC::flush(Window w)
 {
+	MCLinuxTermHold t_hold;
 	gdk_display_flush(dpy);
 }
 
@@ -803,16 +866,31 @@ void MCScreenDC::setinputfocus(Window window)
 
 void MCScreenDC::freepixmap(Pixmap &pixmap)
 {
+#ifdef _LINUX_GTK3
+	if (pixmap != nullptr)
+	{
+		cairo_surface_destroy(pixmap);
+		pixmap = nullptr;
+	}
+#else
 	if (pixmap != DNULL)
 	{
 		g_object_unref(pixmap);
 		pixmap = DNULL;
 	}
+#endif
 }
 
 Pixmap MCScreenDC::createpixmap(uint2 width, uint2 height,
                                 uint2 depth, Boolean purge)
 {
+#ifdef _LINUX_GTK3
+	// A pixmap of the depth of the engine's windows, which is what the depths
+	// that are asked for come to below
+	return gdk_window_create_similar_surface(NULLWindow,
+	                                         gdk_visual_get_depth(vis) == 32 ? CAIRO_CONTENT_COLOR_ALPHA : CAIRO_CONTENT_COLOR,
+	                                         width, height);
+#else
 	if (depth == 0 || depth == 32)
 	{
 		if (gdk_visual_get_depth(vis) == 24)
@@ -825,6 +903,7 @@ Pixmap MCScreenDC::createpixmap(uint2 width, uint2 height,
 	assert ( pm != DNULL ) ;
 	
 	return pm;
+#endif
 }
 
 // OXT-Beyond: [[ HiDPI ]] The window's geometry in logical coords
@@ -842,7 +921,11 @@ bool MCScreenDC::device_getwindowgeometry(Window w, MCRectangle &drect)
 	gint x, y;
 	gint width, height;
     
+#ifdef _LINUX_GTK3
+    gdk_window_get_geometry(w, NULL, NULL, &width, &height);
+#else
     gdk_window_get_geometry(w, NULL, NULL, &width, &height, NULL);
+#endif
     gdk_window_get_origin(w, &x, &y);
     
 	MCU_set_rect(drect, x, y, width, height);
@@ -850,6 +933,7 @@ bool MCScreenDC::device_getwindowgeometry(Window w, MCRectangle &drect)
 }
 
 
+#ifndef _LINUX_GTK3
 Boolean MCScreenDC::getpixmapgeometry(Pixmap p, uint2 &w, uint2 &h, uint2 &d)
 {
     gint width, height;
@@ -947,6 +1031,8 @@ void MCScreenDC::copyarea(Drawable s, Drawable d, int2 depth,
     g_object_unref(t_gc);
 }
 
+#endif
+
 MCBitmap *MCScreenDC::createimage(uint16_t depth, uint16_t width, uint16_t height, bool set, uint8_t value)
 {
     // NOTE:
@@ -968,6 +1054,7 @@ void MCScreenDC::destroyimage(MCBitmap *image)
     g_object_unref(image);
 }
 
+#ifndef _LINUX_GTK3
 void MCScreenDC::putimage(Drawable d, MCBitmap *source, int2 sx, int2 sy,
                           int2 dx, int2 dy, uint2 w, uint2 h)
 {
@@ -992,17 +1079,20 @@ MCBitmap *MCScreenDC::getimage(Drawable d, int2 x, int2 y, uint2 w, uint2 h)
     t_image = gdk_pixbuf_get_from_drawable(NULL, d, NULL, x, y, 0, 0, w, h);
     return (MCBitmap*)t_image;
 }
+#endif
 
 void MCScreenDC::flipimage(MCBitmap *image, int2 byte_order, int2 bit_order)
 {
     // Not needed
 }
 
+#ifndef _LINUX_GTK3
 void MCScreenDC::setfunction(uint4 rop)
 {
 	if (rop < 0x10)
         gdk_gc_set_function(getgc(), XOpToGdkOp(rop));
 }
+#endif
 
 uintptr_t MCScreenDC::dtouint(Drawable d)
 {
@@ -1076,6 +1166,68 @@ Window MCScreenDC::getroot()
 	return gdk_screen_get_root_window(gdk_display_get_default_screen(dpy));
 }
 
+// The rectangle that is dragged out over the whole screen to choose what a
+// snapshot takes: XORed, so that drawing it again takes it away
+class MCLinuxSelectionRect
+{
+public:
+#ifdef _LINUX_GTK3
+    MCLinuxSelectionRect(GdkWindow *p_root)
+    {
+        m_display = x11::gdk_x11_display_get_xdisplay(gdk_window_get_display(p_root));
+        m_root = x11::gdk_x11_window_get_xid(p_root);
+        
+        x11::XGCValues t_values;
+        t_values.function = GXxor;
+        t_values.foreground = ~0UL;
+        t_values.subwindow_mode = IncludeInferiors;
+        m_gc = x11::XCreateGC(m_display, m_root, GCFunction | GCForeground | GCSubwindowMode, &t_values);
+    }
+    
+    ~MCLinuxSelectionRect(void)
+    {
+        x11::XFreeGC(m_display, m_gc);
+    }
+    
+    void Draw(const MCRectangle& p_rect)
+    {
+        if (p_rect.width > 0 && p_rect.height > 0)
+            x11::XDrawRectangle(m_display, m_root, m_gc, p_rect.x, p_rect.y, p_rect.width - 1, p_rect.height - 1);
+    }
+    
+private:
+    x11::Display *m_display;
+    x11::Window m_root;
+    x11::GC m_gc;
+#else
+    MCLinuxSelectionRect(GdkWindow *p_root)
+    {
+        m_root = p_root;
+        
+        GdkColor t_color;
+        t_color.pixel = ~0;
+        m_gc = gdk_gc_new(p_root);
+        gdk_gc_set_function(m_gc, GDK_XOR);
+        gdk_gc_set_foreground(m_gc, &t_color);
+        gdk_gc_set_subwindow(m_gc, GDK_INCLUDE_INFERIORS);
+    }
+    
+    ~MCLinuxSelectionRect(void)
+    {
+        g_object_unref(m_gc);
+    }
+    
+    void Draw(const MCRectangle& p_rect)
+    {
+        gdk_draw_rectangle(m_root, m_gc, FALSE, p_rect.x, p_rect.y, p_rect.width - 1, p_rect.height - 1);
+    }
+    
+private:
+    GdkWindow *m_root;
+    GdkGC *m_gc;
+#endif
+};
+
 MCImageBitmap *MCScreenDC::snapshot(MCRectangle &r, uint4 window, MCStringRef displayname, MCPoint *size)
 {
 	GdkDisplay* t_display;
@@ -1142,12 +1294,7 @@ MCImageBitmap *MCScreenDC::snapshot(MCRectangle &r, uint4 window, MCStringRef di
         
         // Prepare for drawing the selection rectangle
         MCRectangle t_rect(kMCEmptyRectangle);
-        GdkColor t_color;
-        t_color.pixel = ~0;
-        GdkGC *t_gc = gdk_gc_new(t_root);
-        gdk_gc_set_function(t_gc, GDK_XOR);
-        gdk_gc_set_foreground(t_gc, &t_color);
-        gdk_gc_set_subwindow(t_gc, GDK_INCLUDE_INFERIORS);
+        MCLinuxSelectionRect t_selection(t_root);
         int16_t t_start_x = 0;
         int16_t t_start_y = 0;
         bool t_drawing = false;
@@ -1174,6 +1321,23 @@ MCImageBitmap *MCScreenDC::snapshot(MCRectangle &r, uint4 window, MCStringRef di
             // If there are no events, actively wait for one
             if (t_event == NULL)
             {
+#ifdef _LINUX_GTK3
+                // GDK 3 keeps the last of a row of mouse moves back until the
+                // window they are for draws its next frame. The root window
+                // never does, so the rectangle stayed one move behind: ask
+                // where the mouse is.
+                gint t_mouse_x, t_mouse_y;
+                gdk_display_get_pointer(t_display, NULL, &t_mouse_x, &t_mouse_y, NULL);
+                MCRectangle t_new_rect;
+                t_new_rect = MCU_compute_rect(t_start_x, t_start_y, t_mouse_x, t_mouse_y);
+                if (t_drawing && !MCU_equal_rect(t_new_rect, t_rect))
+                {
+                    t_selection.Draw(t_rect);
+                    t_rect = t_new_rect;
+                    t_selection.Draw(t_rect);
+                    gdk_display_flush(t_display);
+                }
+#endif
                 g_main_context_iteration(NULL, TRUE);
                 continue;
             }
@@ -1199,7 +1363,7 @@ MCImageBitmap *MCScreenDC::snapshot(MCRectangle &r, uint4 window, MCStringRef di
                         if (t_drawing)
                         {
                             // Erase the selection rectangle (XOR drawing)
-                            gdk_draw_rectangle(t_root, t_gc, FALSE, t_rect.x, t_rect.y, t_rect.width - 1, t_rect.height - 1);
+                            t_selection.Draw(t_rect);
                             // MDW bugfix_17257
                             // The button press no longer grabs the server, so
                             // there is nothing to release here: an unbalanced
@@ -1217,9 +1381,9 @@ MCImageBitmap *MCScreenDC::snapshot(MCRectangle &r, uint4 window, MCStringRef di
                     if (t_drawing)
                     {
                         // Update the selection rectangle
-                        gdk_draw_rectangle(t_root, t_gc, FALSE, t_rect.x, t_rect.y, t_rect.width - 1, t_rect.height - 1);
+                        t_selection.Draw(t_rect);
                         t_rect = MCU_compute_rect(t_start_x, t_start_y, t_event_motion->x, t_event_motion->y);
-                        gdk_draw_rectangle(t_root, t_gc, FALSE, t_rect.x, t_rect.y, t_rect.width - 1, t_rect.height - 1);
+                        t_selection.Draw(t_rect);
                     }
                     break;
                     
@@ -1230,7 +1394,7 @@ MCImageBitmap *MCScreenDC::snapshot(MCRectangle &r, uint4 window, MCStringRef di
                     t_start_x = t_event_button->x;
                     t_start_y = t_event_button->y;
                     t_rect = MCU_compute_rect(t_start_x, t_start_y, t_start_x, t_start_y);
-                    gdk_draw_rectangle(t_root, t_gc, FALSE, t_rect.x, t_rect.y, t_rect.width - 1, t_rect.height - 1);
+                    t_selection.Draw(t_rect);
                     t_drawing = true;
                     break;
                     
@@ -1238,7 +1402,7 @@ MCImageBitmap *MCScreenDC::snapshot(MCRectangle &r, uint4 window, MCStringRef di
                     MCeventtime = gdk_event_get_time(t_event);
 					// MDW bugfix_17257
                     // setmods(t_event_button->state, 0, t_event_button->button, True);
-                    gdk_draw_rectangle(t_root, t_gc, FALSE, t_rect.x, t_rect.y, t_rect.width - 1, t_rect.height - 1);
+                    t_selection.Draw(t_rect);
                     r = MCU_compute_rect(t_start_x, t_start_y, t_event_button->x, t_event_button->y);
                     if (r.width < 4 && r.height < 4)
                         r.width = r.height = 0;
@@ -1263,7 +1427,6 @@ MCImageBitmap *MCScreenDC::snapshot(MCRectangle &r, uint4 window, MCStringRef di
         // Release the grabs and other resources that were acquired
         gdk_display_pointer_ungrab(dpy, GDK_CURRENT_TIME);
         gdk_cursor_unref(t_cursor);
-        g_object_unref(t_gc);
         gdk_display_flush(t_display);
     }
     if (r.x == -32768)
@@ -1365,8 +1528,20 @@ MCImageBitmap *MCScreenDC::snapshot(MCRectangle &r, uint4 window, MCStringRef di
     // FG-2014-08-05: [[ Bugfix 13032 ]]
     // We need to pre-create the pixbuf to ensure we get one with alpha.
     GdkPixbuf *t_image;
+#ifdef _LINUX_GTK3
+    // (GDK 3 makes the pixbuf itself, with alpha only if the window has it)
+    t_image = gdk_pixbuf_get_from_window(t_root, r.x, r.y, r.width, r.height);
+    if (t_image != NULL && gdk_pixbuf_get_n_channels(t_image) != 4)
+    {
+        GdkPixbuf *t_with_alpha;
+        t_with_alpha = gdk_pixbuf_add_alpha(t_image, FALSE, 0, 0, 0);
+        g_object_unref(t_image);
+        t_image = t_with_alpha;
+    }
+#else
     t_image = gdk_pixbuf_new(GDK_COLORSPACE_RGB, TRUE, 8, r.width, r.height);
     t_image = gdk_pixbuf_get_from_drawable(t_image, t_root, NULL, r.x, r.y, 0, 0, r.width, r.height);
+#endif
     
     // Abort if the pixbuf could not be captured
     if (t_image == NULL)
@@ -1429,7 +1604,9 @@ void MCScreenDC::createbackdrop_window(void)
     gdkwa.width = gdkwa.height = 100;
     gdkwa.wclass = GDK_INPUT_OUTPUT;
     gdkwa.visual = getvisual();
+#ifndef _LINUX_GTK3
     gdkwa.colormap = getcmap();
+#endif
     gdkwa.window_type = GDK_WINDOW_TOPLEVEL;
     
     backdrop = gdk_window_new(getroot(), &gdkwa, GDK_WA_VISUAL);
@@ -1496,6 +1673,29 @@ void MCScreenDC::disablebackdrop(bool p_hard)
 	
 }
 
+#ifdef _LINUX_GTK3
+// The pixel of an opaque colour on a TrueColor visual. On one with alpha, the
+// bits that no colour uses are the alpha's, and are set, as GDK 2 set them
+static unsigned long MCLinuxGetPixel(GdkVisual *p_visual, const MCColor& p_colour)
+{
+    guint32 t_mask;
+    gint t_shift, t_bits;
+    unsigned long t_pixel, t_used;
+    gdk_visual_get_red_pixel_details(p_visual, &t_mask, &t_shift, &t_bits);
+    t_pixel = (unsigned long)(p_colour.red >> (16 - t_bits)) << t_shift;
+    t_used = t_mask;
+    gdk_visual_get_green_pixel_details(p_visual, &t_mask, &t_shift, &t_bits);
+    t_pixel |= (unsigned long)(p_colour.green >> (16 - t_bits)) << t_shift;
+    t_used |= t_mask;
+    gdk_visual_get_blue_pixel_details(p_visual, &t_mask, &t_shift, &t_bits);
+    t_pixel |= (unsigned long)(p_colour.blue >> (16 - t_bits)) << t_shift;
+    t_used |= t_mask;
+    if (gdk_visual_get_depth(p_visual) == 32)
+        t_pixel |= 0xffffffffUL & ~t_used;
+    return t_pixel;
+}
+#endif
+
 bool MCPatternToX11Pixmap(MCPatternRef p_pattern, Pixmap &r_pixmap);
 void MCScreenDC::configurebackdrop(const MCColor& p_colour, MCPatternRef p_pattern, MCImage *p_badge)
 {
@@ -1519,6 +1719,22 @@ void MCScreenDC::configurebackdrop(const MCColor& p_colour, MCPatternRef p_patte
     if (backdrop == DNULL)
         return;
     
+#ifdef _LINUX_GTK3
+	// GDK 3 leaves a window's background to whoever draws the window. The X
+	// server paints this one, as it does with GDK 2.
+	x11::Display *t_xdisplay;
+	t_xdisplay = x11::gdk_x11_display_get_xdisplay(dpy);
+	x11::Window t_xwindow;
+	t_xwindow = x11::gdk_x11_window_get_xid(backdrop);
+	if (m_backdrop_pixmap != nullptr)
+	{
+		cairo_surface_flush(m_backdrop_pixmap);
+		x11::XSetWindowBackgroundPixmap(t_xdisplay, t_xwindow, x11::cairo_xlib_surface_get_drawable(m_backdrop_pixmap));
+	}
+	else
+		x11::XSetWindowBackground(t_xdisplay, t_xwindow, MCLinuxGetPixel(gdk_window_get_visual(backdrop), p_colour));
+	x11::XClearWindow(t_xdisplay, t_xwindow);
+#else
 	if (m_backdrop_pixmap != DNULL)
 	{
 		gdk_window_set_back_pixmap(backdrop, m_backdrop_pixmap, FALSE);
@@ -1534,6 +1750,7 @@ void MCScreenDC::configurebackdrop(const MCColor& p_colour, MCPatternRef p_patte
 	}
     
     gdk_window_clear(backdrop);
+#endif
 
 	MCstacks -> refresh();
 }

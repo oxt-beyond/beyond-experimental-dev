@@ -23,7 +23,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 -- on Linux under Xvfb and a window manager, and checks from outside what
 -- is on the screen and where the keys go. Environment:
 --    OXT_WM_DIR         a folder: the script appends its lines (READY n,
---                       RECT ..., PAGE ..., EVENT ..., FIELD ..., ERROR ...,
+--                       RECT ..., PAGE ..., EVENT ..., FIELD ..., CLOSE and
+--                       CLOSED around the closing of a stack, ERROR ...,
 --                       DONE) to log.txt and goes on from step n once go-n
 --                       exists there
 --    OXT_WM_URL         the test page (one colour all over, with a text box
@@ -132,8 +133,10 @@ on startup
          -- 2: the same stack closed and opened again (the browser is made
          -- again and loads the page again)
          put empty into sEvents
+         logLine "CLOSE WMCheckA"
          close stack "WMCheckA"
          wait 1 second with messages
+         logLine "CLOSED WMCheckA"
          go stack "WMCheckA"
          if not waitFor("browserDocumentLoadComplete: WMCheckA", 30) then logLine "ERROR the page did not load again: " & sEvents
          wait 1 second with messages

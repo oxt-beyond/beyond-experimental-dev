@@ -22,19 +22,22 @@ describes the steps; it does not start them.
 | Step | What it gives | State |
 | --- | --- | --- |
 | Map of the engine | Which file belongs to what, who compiles it, what it includes, who uses each global variable; a check that this gets no worse | Done (#157) |
-| Test suites on every build | About 3,470 script and language tests on Windows, macOS and Linux, 32-bit too; old stacks and drawing compared with the newest release | Done |
-| C++ tests on every platform | The engine's and libFoundation's own tests, about 220, after every desktop build | Done (#158) |
+| Test suites on every build | About 3,630 script and language tests on Windows, macOS and Linux, 32-bit too; old stacks and drawing compared with the newest release, on Linux and Windows | Done |
+| C++ tests on every platform | The engine's and libFoundation's own tests, about 250 on macOS and Linux and 200 on Windows, after every desktop build | Done (#158) |
 | iODBC 3.52.16 | A current version of the library that ODBC databases go through on macOS and Linux (it was 3.52.5); on every platform, numbers, dates and long text come whole | Done (#159, #162) |
 | Clocks and timers | `send ... in`, `wait`, `move` and idle go by a clock that a test can replace | Done (#160) |
 | Files and folders | 180 tests of what scripts get, on every platform, and 19 old faults that they showed fixed; Windows' and Linux' code in files of its own; macOS' own calls in place of Carbon's, but where only Carbon gives the old answer: section 2.1 | Done (#169, #171) |
-| Processes and shell commands | 33 script tests and 45 C++ tests; each platform's code in files of its own, what Linux and macOS share written once, one owner for the list of processes, and the old faults that the tests showed fixed: section 2.5 | Done ([#10](https://github.com/oxt-beyond/beyond-experimental-dev/pull/10) of the development repository) |
+| Processes and shell commands | 33 script tests and 49 C++ tests; each platform's code in files of its own, what Linux and macOS share written once, one owner for the list of processes, and the old faults that the tests showed fixed: section 2.5 | Done ([#10](https://github.com/oxt-beyond/beyond-experimental-dev/pull/10) of the development repository) |
+| Sockets | 41 script tests and 26 C++ tests; one file of 2,676 lines is now one for each job, the list of sockets has one owner, the thread that watches them on Linux, macOS and Android is new and uses nothing of the engine, and the old faults that the tests showed are fixed: section 2.5 | Done ([#16](https://github.com/oxt-beyond/beyond-experimental-dev/pull/16) of the development repository) |
+| Randomness, the environment, dates and times, and Windows' registry | 43 script tests and 11 C++ tests; the random numbers have an owner, the rest is in files of its own, and the old faults that the tests showed are fixed: section 2.5 | Done ([#16](https://github.com/oxt-beyond/beyond-experimental-dev/pull/16) of the development repository) |
 | Code that no engine runs | About 14,000 lines and 14 global variables fewer: section 2.2 | Done (oxt-beyond/beyond-experimental-dev#6) |
-| **The Windows compiler** | **The next step: section 2.3** | Not started |
-| **Sockets** | **Next too: section 2.5** | Not started |
+| The Windows compiler | The engine, its externals and the libraries in them are built with Visual Studio 2022's compiler (v143), which Microsoft supports until 2032, in place of 2017's: section 2.3 | Done (oxt-beyond/beyond-experimental-dev#16) |
+| Linux with GTK 3 | A second build of the engine beside the GTK 2 one, which stays the default; both go through the same checks, and a script gets the same from both: section 2.4 | Built and checked every night ([#16](https://github.com/oxt-beyond/beyond-experimental-dev/pull/16) of the development repository); not released |
+| **Global variables that one file uses** | **The next step: they move into that file, and Phase 4 begins: section 2.2** | Not started |
 
 Sections 2.2 to 2.4 are steps of their own beside these. Phases 0 and 1 of the
-work programme (section 6) are nearly done, Phase 2 has its first three pieces
-and Phase 3 its first two, and nothing of Phases 4 to 6 has begun.
+work programme (section 6) are nearly done, Phase 2 has all of its pieces but
+diagnostics and Phase 3 its first three, and nothing of Phases 4 to 6 has begun.
 
 ## 2. What comes next, in order
 
@@ -103,17 +106,52 @@ Phase 4 begins.
 
 ### 2.3 The Windows compiler
 
-The Windows engine is built with the compiler of Visual Studio 2017 (v141).
-Microsoft stops supporting it on
-[13 April 2027](https://learn.microsoft.com/en-us/lifecycle/faq/visual-c-faq), also
-where a newer Visual Studio installs it. It will go on working, but a mistake in it
-or in its libraries will no longer be fixed. The move is to v143, Visual Studio
-2022's, which CEF's part of the build uses already:
+The Windows engine, its externals and the libraries in them were built with the
+compiler of Visual Studio 2017 (v141), which Microsoft stops supporting on
+[13 April 2027](https://learn.microsoft.com/en-us/lifecycle/faq/visual-c-faq). They
+are built with Visual Studio 2022's (v143) now, supported until 13 January 2032,
+which CEF's part of the build used already. What they call of Windows is still all
+in Windows 7, and the engine's C++ standard is what it was (Phase 7).
 
-* a pull request of its own that changes the compiler and nothing else;
-* the engine tests, old stacks, drawing and a set of old externals compared before
-  and after, 64-bit and 32-bit;
-* the engine's C++ standard stays as it is until that is in (Phase 7).
+What scripts could notice was compared in a build of `main` and one with the new
+compiler, 64-bit and 32-bit:
+
+| What | Result |
+| --- | --- |
+| The engine tests | The same results |
+| Old stacks | The same objects, properties and scripts in 2,272 stack files, and the same pictures of their cards |
+| Drawing | Every pixel and every measurement the same |
+| Numbers: arithmetic, functions, formats and conversions at their limits | 29,750 results the same, to the last digit |
+| 356,000 lines of script, right and wrong ones, compiled | The same errors |
+| Externals and database drivers of LiveCode 9.6.3 (2021, 32-bit) and of the first OXT-Beyond (64-bit) | Load and work the same |
+| Standalones | Work, made by either engine from either runtime |
+| What the programs and libraries export | None of about 10,400 names is gone |
+| Speed, in 15 kinds of work from arithmetic to layout and drawing | The same: on average 1.8% faster in 64-bit and 0.4% slower in 32-bit |
+| 90,000 values of the wrong kind, for properties, functions and commands | **Some answers were left to chance**; fixed |
+| How deep handlers can call each other | **Less deep**; fixed, and now deeper than before |
+
+The last two come from the engine's own source, and any new compiler could have
+brought them:
+
+* In a dozen places the engine used a variable that it had not set when a value was
+  of the wrong kind, so a script got what happened to be in memory. That was one
+  thing in the 64-bit build and another in the 32-bit one, as in LiveCode 9.6.3:
+  `repeat` with a count that is no number ran no time in 32-bit, and without
+  end in 64-bit. They are set now, to what most versions gave. Each has a test, and
+  the memory check of the Linux build (`memcheck_tests.py`) fails when one of them
+  goes by a value that was never set.
+* The `recursionLimit` counts bytes of the engine's own stack, so it moves with what
+  the engine's functions take of it, and the new compiler gives some of them more:
+  handlers were stopped 1 to 8% sooner, and 20 to 23% sooner through `value` and
+  `merge` in 64-bit. What a call does not need while it runs is in functions of its
+  own now, so that each call takes less, on every platform but the web, where the
+  page's own stack is what ends most of them. Handlers go 4 to 45% deeper than
+  before the move, and at least as deep as in LiveCode 9.6.3 in all 25 ways that
+  `recursion-depth.livecodescript` holds to it.
+
+The comparisons that can stay did, so the next move has them: every Windows build is
+compared with the newest release (what it exports, with `binary_compare.py`; old
+stacks; drawing), and loads the old externals (`old_externals_check.py`).
 
 ### 2.4 Linux and GTK 3
 
@@ -123,19 +161,38 @@ have GTK 2, and Debian plans to leave it out of Debian 14, expected in 2027
 2026](https://www.theregister.com/2026/02/26/debian_14_will_drop_gtk2/)); Ubuntu
 and Raspberry Pi OS take their packages from Debian. GTK is in the clipboard,
 drag and drop, dialogs, the theme, windows and events, so it is a programme of
-its own:
+its own.
 
-* a second Linux build with GTK 3 beside the GTK 2 one, which stays the default;
-* the drawing diff, the HiDPI, window manager and desktop appearance checks run
-  on both;
-* GTK 3 becomes the default only after a release in which both gave the same
-  results, and GTK 2 stays for the systems that have it.
+**Its first part is done**
+([#16](https://github.com/oxt-beyond/beyond-experimental-dev/pull/16) of the
+development repository): one source makes both engines.
+[BUILDING.md](../../BUILDING.md#the-gtk-3-build) says how the GTK 3 one is built
+and what differs in it. The GTK 2 build stays the default, and nothing of the
+GTK 3 one is released.
+
+* A workflow of its own, `linux-gtk3.yml`, builds and packages it every night for
+  x86-64 and arm64, and runs what Build (Linux) runs on the GTK 2 package, the
+  drawing diff and the HiDPI, window manager and desktop appearance checks among
+  them. `test_linux_gtk3_workflow.py` keeps the two lists of checks the same.
+* The engine tests and the old stacks give the same on the newest release and on
+  both builds, and the IDE's tests on both. The drawing diff finds nothing
+  different that a script can measure, and no pixel outside what the theme draws.
+* New checks look at what depends on the GTK: which one is loaded, drag and drop,
+  and ending at a logout. They showed two old faults of the GTK 2 engine, now fixed
+  in both: what was dropped on another program could arrive empty, and the engine
+  could hang at a logout.
+
+**Left:**
+
+* the GTK 3 package tried on real desktops, with real stacks;
+* a release in which both gave the same results. Only then does GTK 3 become the
+  default, and GTK 2 stays for the systems that have it.
 
 ### 2.5 The next seams
 
-Processes and shell commands, then sockets, each as clocks and files were done:
-tests first, then the code moves, then what a test can replace. Randomness, the
-locale and the environment are small and can go with either.
+Processes and shell commands, sockets, and then randomness, the environment and the
+locale, each as clocks and files were done: tests first, then the code moves, then
+what a test can replace. All three are done; diagnostics are what is left of Phase 2.
 
 **Processes and shell commands** are done ([#10](https://github.com/oxt-beyond/beyond-experimental-dev/pull/10) of the development repository): `shell()`, `open process` and the commands that go with it.
 
@@ -170,17 +227,78 @@ nothing to read; `shell()` waits on macOS and Linux for every program that has t
 command's output, and on Windows for the command alone; and macOS knows signals by
 number only, and takes a name for TERM.
 
-**Sockets** are next: `opensslsocket.cpp` (2,676 lines) has the list of the sockets,
-the thread that watches them, names and addresses, reading and writing, accepting,
-and TLS in one file.
+**Sockets** are done ([#16](https://github.com/oxt-beyond/beyond-experimental-dev/pull/16) of the development repository): `open socket`, `accept connections`, `secure socket` and the commands that go with them. `opensslsocket.cpp` (2,676 lines) had it all.
+
+| Part | Where | What was done |
+| --- | --- | --- |
+| Names and addresses | `socket_address.cpp`; this computer's own address in `sysw32network.cpp` and `sysosxnetwork.cpp` | Moved |
+| Opening, accepting and closing | `socket_open.cpp` | Moved. A socket is made in one place, and a connection is taken in one place for every platform. |
+| Reading and writing | `socket_io.cpp` | Moved, all but the part that is encrypted. |
+| TLS | `opensslsocket.cpp` | What is left there, 660 lines. |
+| The list of the sockets | `socket_list.cpp` | It was two global variables that twelve files used. It has an owner. |
+| Watching the sockets on Linux, macOS and Android | `sysunxsocketwatch.cpp`, `socket_events.cpp`; the pipe that wakes its thread, which `open process` has too, in `sysunxpipe.cpp` | Written anew. A thread looked through the engine's own list while the engine changed it. The new one knows nothing of the engine: it is given what to watch, and gives back what it found. |
+| Watching them on Windows | `w32dcw32.cpp`, `dskw32.cpp` | Left as it was. Windows itself tells the engine, with messages or events. |
+
+**The tests** (`tests/lcs/core/network/socket`) came first: 32 pass on the engine as
+it was, and nine more show faults that it had. The C++ tests (`test_socket_list.cpp`,
+`test_socket_watcher.cpp`) use real connections with no engine around them, and
+`tools/ci/wait_check.py` looks at an engine with windows on Linux. Fixed are:
+
+* Linux, and macOS without windows: a socket's message did not come during
+  `wait 5 seconds with messages`, but after it or with another message; on Linux
+  neither did one that a click's handler had sent.
+* Linux, macOS and Android: a socket that was opened right after another had been
+  closed could get a `socketError`; a script that wrote or read some 65,000 times
+  without a wait stood still for good; a large `write to socket` could stop halfway
+  until its time was up; and where the other end closed a connection, a `read from
+  socket ... with message` that waited did not get what had come.
+* macOS: a signal that came just while the engine started a program or a job in the
+  background, such as the one that asks it to quit, was now and then lost. The thread
+  that watches the sockets and those of the jobs are started in one way now
+  (`unixthread.h`).
+* All: `open socket` without a message to a host that has no address said nothing; a
+  program that the engine had started kept its sockets open; and a `read from socket`
+  that a listener refuses kept the engine busy.
+
+**Left as they were**, because scripts may count on them: a connection that is refused
+sends the open message before its `socketError` on macOS and Linux, and only the
+`socketError` on Windows; the name of a connection that a listener took ends in a
+port on macOS and Linux and in the number of a handle on Windows; a listener secures
+no connection on Windows; and the server engine of macOS and Linux sends no messages
+of sockets.
+
+**Randomness, the environment and the locale** are done ([#16](https://github.com/oxt-beyond/beyond-experimental-dev/pull/16) of the development repository), and Windows' registry with them.
+
+| Part | Where | What was done |
+| --- | --- | --- |
+| Random numbers | `randomnumbers.cpp` | They have an owner, and a test can make one for itself. The same seed gives the same numbers as before. |
+| The environment | `dsklnxprocess.cpp`, `dskmacprocess.cpp`, `dskw32process.cpp` | Moved beside the programs that get it. |
+| The formats of dates and times on Linux | `sysunxdatelocale.cpp` | Moved out of `sysunxdate.cpp`, and then written anew: it translates what the C library says into the engine's own notation. A test gives it any language. |
+| Windows' registry | `dskw32registry.cpp` | Moved out of `dskw32.cpp`. |
+
+**The tests** (`tests/lcs/core/math/random`, `tests/lcs/core/engine/environment`,
+`tests/lcs/core/datetime/system-formats`, `tests/lcs/core/files/registry`) came first.
+Fixed are:
+
+* Linux: `the system time` had no AM or PM, and was empty in German, French and most
+  other languages; `the system date` was "d.m.2026" in Czech and "d/m/26" in most
+  languages of India.
+* All: `convert` refused a time that ends in the user's own word for AM or PM; and the
+  first encryption changed `the randomSeed`.
+* Windows: `delete variable $NAME`, `queryRegistry()` for a value with no data and
+  `setRegistry()` with the type "none" ended the engine; and `listRegistry()` gave a
+  "?" for a letter that the computer's code page does not have.
+
+**Left as they were:** `the long system date` keeps the English order on Linux, and
+`the system time` follows the format that the user has set on Windows.
 
 ### 2.6 Dates outside the project
 
 | What | When | What it means here |
 | --- | --- | --- |
-| Microsoft's support of the Visual Studio 2017 compiler ends | 13 April 2027 | Section 2.3 |
 | GTK 2 leaves Debian | Debian 14, expected in the middle of 2027 | Section 2.4 |
 | GitHub's last Intel Mac runner, `macos-15-intel` | Autumn 2027 ([GitHub](https://github.blog/changelog/2025-09-19-github-actions-macos-13-runner-image-is-closing-down/)) | The Intel half of the Mac app would be built and tested on Apple Silicon only, through Rosetta, or on a Mac of our own |
+| Microsoft's support of the Visual Studio 2022 compiler ends | [13 January 2032](https://learn.microsoft.com/en-us/lifecycle/faq/visual-c-faq) | The same move again, with the checks of section 2.3 already there |
 | Carbon's file calls leave macOS | No date | Lists on FAT and network disks, a few special folders, and resources: section 2.1 |
 
 ## 3. Purpose
@@ -201,19 +319,19 @@ As of 25 December 2026. The numbers come from the map
 (`python3 tools/ci/tests/engine_map.py report`) and the commands of the appendix;
 they are signals, not quality judgements.
 
-* `engine/src` has about 509,000 lines of C++, headers and Objective-C++ (504,000
-  in September): 475 `.cpp`, 26 `.mm` and 266 `.h` files, nearly all in one
+* `engine/src` has about 512,000 lines of C++, headers and Objective-C++ (504,000
+  in September): 487 `.cpp`, 26 `.mm` and 276 `.h` files, nearly all in one
   folder.
-* `globals.h` declares 310 variables. `MCscreen` is used by 151 files,
+* `globals.h` declares 307 variables. `MCscreen` is used by 152 files,
   `MCdefaultstackptr` by 81, `MCdispatcher` by 67. `test_engine_map.py` refuses a
   new one.
 * 27 files that every platform shares include a header of one platform, and four
   headers include themselves through others. New ones are refused too.
-* `exec.h` is 4,560 lines. Execution is spread across `exec.cpp`, `exec-*.cpp`,
+* `exec.h` is 4,582 lines. Execution is spread across `exec.cpp`, `exec-*.cpp`,
   commands, functions, expressions, dispatch and object code. File names do not
   make a reliable boundary.
-* The largest files are `module-canvas.cpp` (7,196 lines), `object.cpp` (6,589)
-  and `dskmac.cpp` (5,096).
+* The largest files are `module-canvas.cpp` (7,196 lines), `object.cpp` (6,600)
+  and `dskmac.cpp` (5,068).
 * About 2,000 `UNCHECKED` comments mark calls whose failure is not looked at. They
   do not say which cannot fail and which are ignored.
 * One build graph makes four products (IDE, standalone, server, installer) for
@@ -229,14 +347,14 @@ the first two from growing).
 
 | Contract | What holds it today | What is missing |
 | --- | --- | --- |
-| **Language:** parsing, chunks, coercion, numbers, dates, Unicode, error text and order, the message path, `the result` | About 3,470 tests on every build; the 2012 engine tests (`exec` suite) on Linux; on Linux the first also run on the newest release, and are compared | The `exec` suite on Windows, for which it was written |
-| **Stacks:** file versions, round trips, IDs, custom properties, scripts, damaged files | `stack_compat.py` reads old stacks with the newest release and the build; `stack-formats` and `damaged-stacks` tests; fuzzing every night | Saving, compared as reading is |
-| **Drawing and text measurement** | The drawing diff against the newest release on Linux, the web and Android | Windows, macOS, printed PDFs |
-| **Externals and extensions:** the external interface, xTalk Builder bindings, exported names, structure layout, who frees what | The extensions' own tests; every bundled library is loaded and called; the xTalk Suite's checks | A record of what the engine exports, compared between builds; an old external, built years ago, kept as a test |
+| **Language:** parsing, chunks, coercion, numbers, dates, Unicode, error text and order, the message path, `the result` | About 3,630 tests on every build; the 2012 engine tests (`exec` suite) on Linux; on Linux the first also run on the newest release, and are compared | The `exec` suite on Windows, for which it was written |
+| **Stacks:** file versions, round trips, IDs, custom properties, scripts, damaged files | `stack_compat.py` reads old stacks with the newest release and the build, on Linux and Windows; `stack-formats` and `damaged-stacks` tests; fuzzing every night | Saving, compared as reading is |
+| **Drawing and text measurement** | The drawing diff against the newest release on Linux, Windows, the web and Android | macOS, printed PDFs |
+| **Externals and extensions:** the external interface, xTalk Builder bindings, exported names, structure layout, who frees what | The extensions' own tests; every bundled library is loaded and called; the xTalk Suite's checks; on Windows, the exported names compared with the newest release's, and externals and database drivers of 2021 (32-bit) and of OXT-Beyond 0.0.1 (64-bit) loaded and used in every build | The same on macOS and Linux |
 | **Products:** IDE, standalone, server and installer start, stop, and find their files | Smoke, standalone, server and installer checks on each platform | |
 | **Windows:** 10 and later, 64-bit for the IDE and 32-bit standalones too; paths, registry, processes, DPI, input, clipboard | Engine tests on both, window, dark mode and browser checks; the file tests, with long, network and device paths | Printing |
 | **macOS:** 11 and later, Apple Silicon and Intel | Engine tests, window, drawing and menu checks on both; the file tests, with aliases and resource forks, and Carbon's answers compared with the new ones | Printing |
-| **Linux:** glibc 2.31 and later, x86-64 and arm64, 32-bit standalones too | Engine tests on all three, desktop and browser checks | GTK 3 (section 2.4) |
+| **Linux:** glibc 2.31 and later, x86-64 and arm64, 32-bit standalones too | Engine tests on all three, desktop and browser checks; all of them on the GTK 3 build too | A release that both builds were tried in (section 2.4) |
 | **Web and Android** | The script tests in Chromium and on an Android emulator; a runtime check in Chromium, Firefox and WebKit | |
 | **Data and networks:** encodings, line endings, time zones, databases, TLS | Tests against MySQL, MariaDB and PostgreSQL servers, SQLite and ODBC; TLS checks | |
 
@@ -255,8 +373,9 @@ Know what ships, and stop the debt from growing.
   every file of a package is and where it came from, for each platform
   (`release_inventory.py`); the oldest system each part must run on
   (`platform-matrix.json`); one change to a pull request (CONTRIBUTING.md).
-* **Left:** a record of what the engine and its libraries export, compared between
-  builds.
+* **Done on Windows:** what the engine and its libraries export and what they need
+  of the system, compared with the newest release (`binary_compare.py`). It is left
+  on macOS and Linux.
 * **Dropped:** an owner for each part of the engine. The project is too small for
   that to mean anything. Decision records in a folder of their own: decisions go
   in the pull request and, when they last, in this document.
@@ -268,7 +387,8 @@ Know what ships, and stop the debt from growing.
   Linux); the 2012 engine tests on Linux, 88 of 388 on their list of known
   failures, each group with its reason; the C++ tests on all three platforms
   (#158); smoke tests of every package; the newest release and the build compared
-  (engine tests, old stacks, drawing, databases); a trace of any crash in a test;
+  (engine tests, old stacks, drawing, databases; old stacks and drawing on Windows
+  too); old externals in the Windows build; a trace of any crash in a test;
   symbols kept for each build; AddressSanitizer and fuzzing every night, Valgrind
   on each Linux build; a release only after
   all three platforms' tests.
@@ -280,12 +400,13 @@ Know what ships, and stop the debt from growing.
 One capability at a time: tests first, then the interface, then a stand-in for
 tests, then the callers.
 
-1. clocks and timers: `MCClock` (#160). Randomness is left;
+1. clocks and timers: `MCClock` (#160), and random numbers: `MCRandomNumbers` (section
+   2.5);
 2. files and folders: `MCSystemInterface`, which was there, and its tests (section
    2.1);
 3. processes and shell commands: the same interface, and their tests (section 2.5);
-4. sockets;
-5. environment and locale;
+4. sockets: their list and what watches them (section 2.5);
+5. environment and locale: the same interface, and their tests (section 2.5);
 6. diagnostics and error reporting.
 
 No service locator. The code that needs something is given that, and no more.
@@ -299,8 +420,10 @@ controls, and no platform header shows through the new interfaces.
 
 `dskw32.cpp`, `dskmac.cpp` and `dsklnx.cpp` do the same job three times, in one
 file each. Paths, files and folders are out of `dskw32.cpp` and `dsklnx.cpp`, the
-calls that took Carbon's place are in `dskmacfiles.cpp` (section 2.1), and processes
-and shell commands are out of all three (section 2.5). In every
+calls that took Carbon's place are in `dskmacfiles.cpp` (section 2.1), and processes,
+shell commands and the environment are out of all three, and the registry out of
+`dskw32.cpp` (section 2.5). Sockets were in a file of their
+own, which is taken apart; what wakes the engine up is left. In every
 platform, in this order: paths; files and folders; processes, environment and shell
 (and Windows' registry); sockets and wake-up; events, input and clipboard; windows,
 scaling, theme, graphics and printing.
@@ -318,7 +441,7 @@ user interface, and the old entry points only forward.
 
 ### Phase 4: partition runtime state
 
-Sort the 310 variables: constants, services of the process, state of the engine,
+Sort the 307 variables: constants, services of the process, state of the engine,
 of an execution, of the user interface, caches, and what is not needed. Begin with
 what section 2.2 lists, then one group at a time from those the fewest files use.
 Each group gets an owner object, a start, an end, and the thread it belongs to.
@@ -358,9 +481,9 @@ After the earlier seams are proven, as several programmes:
 * **Done:** gyp runs on Python 3, and `gyp_compare.py` proves that a change to it
   changes no project. CEF's code is built as C++20 and libFoundation as C++17;
   the engine is C++11 on macOS, Linux, Android and the web, and what Visual Studio
-  2017 takes for granted (C++14) on Windows.
-* **Next:** the Windows compiler (section 2.3). After it, C++17 for all of the
-  engine, one platform at a time.
+  takes for granted (C++14) on Windows. The Windows compiler is Visual Studio 2022's
+  (section 2.3).
+* **Next:** C++17 for all of the engine, one platform at a time.
 * **Last, if ever:** another build system than gyp. That is a way of delivering, not
   a cleanup of the engine, and never goes with a change of behavior.
 
@@ -413,11 +536,11 @@ platform adapters (Windows, macOS, Linux, Android, web)
 | Build on Windows, macOS, Linux and the web | yes | yes | yes |
 | Script, builder, compiler and parser tests | yes | yes | yes |
 | C++ tests | yes | yes | yes |
-| Old stacks and drawing, compared with the newest release | yes (Linux, web) | yes | yes |
+| Old stacks and drawing, compared with the newest release | yes (Linux, Windows, web) | yes | yes |
 | Package, smoke, standalone, server, browser checks | yes | yes | yes |
 | Android engine and builder | when it is touched | | |
 | AddressSanitizer, fuzzing | libFoundation when it is touched | yes | |
-| Exported names compared | not yet (Phase 0) | | |
+| Exported names compared; old externals | yes (Windows) | yes | yes |
 
 Compiler and analysis warnings are taken up part by part: write down what there is,
 refuse new ones, and work the list down.
@@ -467,12 +590,11 @@ Answered since the plan was written:
 | Which tests hold up a pull request? | The checks of the three build workflows; section 8 |
 | What of old quirks, and of security holes? | A quirk stays. A hole is closed, the old result is kept where it can be, and what differs is listed |
 
-Still open. The next step, section 2.3, needs the first:
+Still open:
 
-1. When the Windows compiler moves to v143 (section 2.3).
-2. When a GTK 3 build of Linux is begun (section 2.4).
-3. What happens to the Intel Mac tests after autumn 2027 (section 2.6).
-4. Whether more than one engine in a process is a goal. Phase 4 does not need it.
+1. When GTK 3 becomes Linux's default (section 2.4).
+2. What happens to the Intel Mac tests after autumn 2027 (section 2.6).
+3. Whether more than one engine in a process is a goal. Phase 4 does not need it.
 
 ## Appendix: the numbers again
 

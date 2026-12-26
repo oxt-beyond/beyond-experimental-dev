@@ -1,0 +1,251 @@
+# Copyright (C) 2026 OXT-Beyond contributors.
+#
+# This file is part of OXT-Beyond.
+#
+# OXT-Beyond is free software; you can redistribute it and/or modify it under
+# the terms of the GNU General Public License v3 as published by the Free
+# Software Foundation.
+#
+# OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT ANY
+# WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+# FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more
+# details.
+#
+# You should have received a copy of the GNU General Public License
+# along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
+
+"""tools/ci/binary_compare.py: what two Windows builds export and need,
+compared, on small PE files made here; and what tools/oxt/xtalk_extensions.py
+reads of a PE file's headers for it (pe_info).
+
+  python3 -m unittest discover -s tools/ci/tests
+"""
+
+import contextlib
+import io
+import os
+import struct
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+CI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO = os.path.dirname(os.path.dirname(CI))
+sys.path.insert(0, CI)
+sys.path.insert(0, os.path.join(REPO, 'tools', 'oxt'))
+
+import binary_compare  # noqa: E402
+import xtalk_extensions  # noqa: E402
+
+RVA = 0x1000      # where the one section is loaded
+RAW = 0x400       # where it is in the file
+
+
+def make_pe(exports=(), imports=(), wide=True, linker=(14, 44), system=(6, 0), dll_flags=0x160, file_flags=0x2022,
+            timestamp=0x60000000, cet=False, safe_seh=False, more_sections=()):
+    """The bytes of a PE file with one section, which holds the tables, and
+    empty ones named more_sections after it."""
+    body = bytearray()
+
+    def add(data):
+        while len(body) % 8:
+            body.append(0)
+        where = RVA + len(body)
+        body.extend(data)
+        return where
+
+    directories = [(0, 0)] * 16
+    if exports:
+        names = [add(n.encode('ascii') + b'\0') for n in sorted(exports)]
+        table = add(struct.pack('<%dI' % len(names), *names))
+        entry = struct.pack('<IIHHIIIIIII', 0, 0, 0, 0, 0, 1, len(names), len(names), 0, table, 0)
+        directories[0] = (add(entry), len(entry))
+    if imports:
+        entries = b''
+        for dll, functions in imports:
+            thunks = []
+            for f in functions:
+                if f.startswith('#'):
+                    thunks.append((1 << (63 if wide else 31)) | int(f[1:]))
+                else:
+                    thunks.append(add(b'\0\0' + f.encode('ascii') + b'\0'))
+            lookup = add(struct.pack('<%d%s' % (len(thunks) + 1, 'Q' if wide else 'I'), *(thunks + [0])))
+            entries += struct.pack('<IIIII', lookup, 0, 0, add(dll.encode('ascii') + b'\0'), lookup)
+        directories[1] = (add(entries + b'\0' * 20), len(entries) + 20)
+    if cet:
+        value = add(struct.pack('<I', 1))
+        entry = struct.pack('<IIHHIIII', 0, 0, 0, 0, 20, 4, value, value - RVA + RAW)
+        directories[6] = (add(entry), len(entry))
+    if safe_seh:
+        config = bytearray(72)
+        struct.pack_into('<I', config, 0, 72)
+        struct.pack_into('<II', config, 64, 0x401000, 3)
+        directories[10] = (add(config), 72)
+    optional = bytearray(240 if wide else 224)
+    struct.pack_into('<HBB', optional, 0, 0x20b if wide else 0x10b, *linker)
+    struct.pack_into('<HH', optional, 48, *system)
+    struct.pack_into('<H', optional, 70, dll_flags)
+    start = 112 if wide else 96
+    struct.pack_into('<I', optional, start - 4, 16)
+    for i, entry in enumerate(directories):
+        struct.pack_into('<II', optional, start + 8 * i, *entry)
+    head = bytearray(b'MZ'.ljust(0x3c, b'\0') + struct.pack('<I', 0x40))
+    head += b'PE\0\0' + struct.pack('<HHIIIHH', 0x8664 if wide else 0x14c, 1 + len(more_sections), timestamp, 0, 0,
+                                    len(optional), file_flags)
+    head += optional
+    head += b'.rdata'.ljust(8, b'\0') + struct.pack('<IIIIIIHHI', len(body), RVA, len(body), RAW, 0, 0, 0, 0, 0x40000040)
+    for i, name in enumerate(more_sections):
+        head += name.encode('ascii').ljust(8, b'\0') + struct.pack('<IIIIIIHHI', 0, 0x100000 * (i + 1), 0, 0, 0, 0, 0, 0,
+                                                                   0x40000040)
+    return bytes(head.ljust(RAW, b'\0') + body)
+
+
+class Headers(unittest.TestCase):
+    def test_what_is_read(self):
+        info = xtalk_extensions.pe_info(make_pe(
+            exports=['getXtable'], imports=[('KERNEL32.dll', ['Sleep', '#12'])], linker=(14, 16), system=(6, 0),
+            timestamp=1627562735))
+        self.assertEqual(info.exports, {'getXtable'})
+        self.assertEqual(dict(info.imports), {'KERNEL32.dll': ['Sleep', '#12']})
+        self.assertEqual((info.linker, info.system, info.timestamp), ((14, 16), (6, 0), 1627562735))
+        self.assertEqual(info.flags, ['large addresses', 'high-entropy ASLR', 'ASLR', 'DEP'])
+        self.assertEqual(info.sections, ['.rdata'])
+
+    def test_a_32_bit_file(self):
+        info = xtalk_extensions.pe_info(make_pe(exports=['a', 'b'], imports=[('user32.dll', ['#7'])], wide=False,
+                                                dll_flags=0x100, file_flags=0x2102, safe_seh=True))
+        self.assertEqual(info.machine, 0x14c)
+        self.assertEqual(info.exports, {'a', 'b'})
+        self.assertEqual(dict(info.imports), {'user32.dll': ['#7']})
+        self.assertEqual(info.flags, ['DEP', 'SafeSEH'])
+
+    def test_the_cet_mark_is_in_the_debug_entries(self):
+        self.assertIn('CET', xtalk_extensions.pe_info(make_pe(cet=True)).flags)
+        self.assertNotIn('CET', xtalk_extensions.pe_info(make_pe()).flags)
+
+
+class Compared(unittest.TestCase):
+    """The report on two folders, and the exit status."""
+
+    def compare(self, before, after, *options):
+        with tempfile.TemporaryDirectory() as temp:
+            for side, files in (('before', before), ('after', after)):
+                for name, data in files.items():
+                    path = os.path.join(temp, side, name)
+                    os.makedirs(os.path.dirname(path), exist_ok=True)
+                    with open(path, 'wb') as f:
+                        f.write(data)
+            out = io.StringIO()
+            env = dict(os.environ)
+            env.pop('GITHUB_STEP_SUMMARY', None)
+            with mock.patch.dict(os.environ, env, clear=True), contextlib.redirect_stdout(out):
+                code = binary_compare.main(['--before', os.path.join(temp, 'before'),
+                                            '--after', os.path.join(temp, 'after')] + list(options))
+            return code, out.getvalue()
+
+    def test_the_same_files(self):
+        files = {'engine.exe': make_pe(['MCStringCreate'], [('kernel32.dll', ['Sleep'])]), 'notes.txt': b'text'}
+        code, text = self.compare(files, files, '--fail-on-missing')
+        self.assertEqual(code, 0, text)
+        self.assertIn('1 programs and libraries in both, 1 exported names.', text)
+        self.assertIn('Nothing they export, need or ask for differs.', text)
+
+    def test_a_name_that_is_gone_fails_when_asked(self):
+        before = {'engine.exe': make_pe(['MCStringCreate', 'MCStringCopy'])}
+        after = {'engine.exe': make_pe(['MCStringCreate', 'MCStringNew'])}
+        code, text = self.compare(before, after)
+        self.assertEqual(code, 0)
+        self.assertIn('- **engine.exe**\n  - no longer exports 1: `MCStringCopy`\n  - exports 1 more: `MCStringNew`', text)
+        self.assertIn('**A file or an exported name is gone', text)
+        self.assertEqual(self.compare(before, after, '--fail-on-missing')[0], 1)
+
+    def test_a_new_name_is_no_failure(self):
+        code, text = self.compare({'a.dll': make_pe(['one'])}, {'a.dll': make_pe(['one', 'two'])}, '--fail-on-missing')
+        self.assertEqual(code, 0)
+        self.assertIn('exports 1 more: `two`', text)
+
+    def test_a_file_that_is_gone_or_new(self):
+        code, text = self.compare({'a.dll': make_pe(['one']), 'x/b.dll': make_pe()},
+                                  {'a.dll': make_pe(['one']), 'c.dll': make_pe()}, '--fail-on-missing')
+        self.assertEqual(code, 1)
+        self.assertIn('- **x/b.dll** is gone', text)
+        self.assertIn('- **c.dll** is new', text)
+
+    def test_what_was_removed_on_purpose_does_not_fail(self):
+        before = {'engine.exe': make_pe(['MCTextCellGetX', 'MCTextCellGetY', 'MCStringCopy']), 'old.dll': make_pe()}
+        after = {'engine.exe': make_pe(['MCStringCopy'])}
+        with tempfile.TemporaryDirectory() as temp:
+            listed = os.path.join(temp, 'removed.txt')
+            for text, expected in (('# nothing\n', 1), ('MCTextCell*  # never made\nold.dll\n', 0),
+                                   ('MCTextCellGetX\nold.dll\n', 1), ('MCTextCell*\n', 1)):
+                with open(listed, 'w', encoding='utf-8') as f:
+                    f.write(text)
+                code, printed = self.compare(before, after, '--fail-on-missing', '--removed', listed)
+                self.assertEqual(code, expected, text)
+                # It is reported all the same
+                self.assertIn('no longer exports 2: `MCTextCellGetX`, `MCTextCellGetY`', printed)
+                self.assertIn('- **old.dll** is gone', printed)
+                self.assertEqual('is gone: what was made' in printed, expected == 1)
+        self.assertEqual(self.compare(before, after, '--removed', listed)[0], 2)
+
+    def test_chromiums_own_files_do_not_count(self):
+        before = {'Externals/CEF/libcef.dll': make_pe(['cef_one', 'cef_two']), 'Externals/CEF/vulkan-1.dll': make_pe()}
+        after = {'Externals/CEF/libcef.dll': make_pe(['cef_two'])}
+        code, text = self.compare(before, after, '--fail-on-missing')
+        self.assertEqual(code, 0, text)
+        self.assertIn('no longer exports 1: `cef_one`', text)
+        self.assertIn('- **Externals/CEF/vulkan-1.dll** is gone', text)
+        # The part of the browser that is built here does
+        self.assertEqual(self.compare({'Externals/CEF/libbrowser-cef.dll': make_pe(['MCBrowserFactoryCreate'])},
+                                      {'Externals/CEF/libbrowser-cef.dll': make_pe()}, '--fail-on-missing')[0], 1)
+
+    def test_what_it_needs_of_windows(self):
+        before = {'a.dll': make_pe(['one'], [('KERNEL32.dll', ['Sleep', 'Beep']), ('user32.dll', ['GetDC'])])}
+        after = {'a.dll': make_pe(['one'], [('kernel32.dll', ['Sleep', 'WakeAll']), ('bcrypt.dll', ['Random'])],
+                                  system=(10, 0))}
+        code, text = self.compare(before, after, '--fail-on-missing')
+        self.assertEqual(code, 0)
+        for line in ('needs bcrypt.dll, which it did not: `Random`', 'calls 1 more of kernel32.dll: `WakeAll`',
+                     'calls 1 fewer of kernel32.dll: `Beep`', 'no longer needs user32.dll',
+                     'says it needs Windows 10.0, before 6.0'):
+            self.assertIn('  - ' + line, text)
+
+    def test_how_it_asks_to_be_loaded(self):
+        code, text = self.compare({'a.dll': make_pe(['one'], dll_flags=0x100)},
+                                  {'a.dll': make_pe(['one'], dll_flags=0x40, cet=True)})
+        self.assertIn('is no longer marked: DEP', text)
+        self.assertIn('is now marked: ASLR', text)
+        self.assertIn('is now marked: CET', text)
+
+    def test_its_sections_and_their_order(self):
+        before = {'standalone.exe': make_pe(more_sections=['.project', '.rsrc'])}
+        self.assertNotIn('sections', self.compare(before, before)[1])
+        code, text = self.compare(before, {'standalone.exe': make_pe(more_sections=['.project', '_RDATA', '.rsrc'])})
+        self.assertIn('  - its sections are .rdata .project _RDATA .rsrc, before .rdata .project .rsrc', text)
+        self.assertEqual(self.compare(before, {'standalone.exe': make_pe(more_sections=['.rsrc', '.project'])})[1]
+                         .count('its sections are'), 1)
+
+    def test_a_new_compiler_is_told_once_and_a_shared_change_once(self):
+        def build(linker, functions):
+            return dict((n, make_pe(['one'], [('kernel32.dll', functions)], linker=linker)) for n in ('a.dll', 'b.dll'))
+        code, text = self.compare(build((14, 16), ['Sleep']), build((14, 44), ['Sleep', 'FlsAlloc']))
+        self.assertIn('- **a.dll, b.dll**\n  - calls 1 more of kernel32.dll: `FlsAlloc`\n', text)
+        self.assertEqual(text.count('FlsAlloc'), 1)
+        self.assertIn('- 2 files linked by version 14.44, before by 14.16', text)
+
+    def test_a_long_list_of_names_is_cut(self):
+        self.assertEqual(binary_compare.names_text(['n%02d' % i for i in range(14)]).count('`'), 24)
+        self.assertTrue(binary_compare.names_text(['n%02d' % i for i in range(14)]).endswith(' and 2 more'))
+
+    def test_what_cannot_be_compared(self):
+        code, text = self.compare({'a.dll': make_pe()}, {'notes.txt': b'no programs'})
+        self.assertEqual(code, 2)
+        self.assertIn('no .exe or .dll in', text)
+        code, text = self.compare({'a.dll': make_pe()}, {'a.dll': b'MZ and nothing else'})
+        self.assertEqual(code, 2)
+        self.assertIn('not a valid PE image', text)
+
+
+if __name__ == '__main__':
+    unittest.main()

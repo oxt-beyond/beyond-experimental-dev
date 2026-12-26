@@ -1,0 +1,1 @@
+- Website: the Downloads section has a box for OXT-Beyond Experimental's second Linux download, whose engine uses GTK 3, beside the Linux one. It shows once a release or nightly has the files; "Your computer" still marks the Linux box (#820)

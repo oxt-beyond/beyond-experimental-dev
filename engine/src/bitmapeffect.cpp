@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #include "prefix.h"
 
 #include "globdefs.h"
@@ -906,13 +910,19 @@ static void MCBitmapEffectsSetBooleanProperty(MCBitmapEffect& x_effect, MCBitmap
 
 static void MCBitmapEffectStoreProperty(MCExecContext& ctxt, MCBitmapEffect& x_effect, MCBitmapEffectProperty p_prop, MCExecValue p_value, bool& r_dirty)
 {
+    // OXT-Beyond: an effect keeps the color, the number or the knockout it has
+    //   when the value is none (the script gets the error), as it keeps its
+    //   blend mode, filter and source, and as those, the ones that come after
+    //   it in an array. It got what happened to be in memory: 1 or 255 for a
+    //   number, by the platform, and any color.
     switch (p_prop)
     {
         case kMCBitmapEffectPropertyColor:
         {
             MCColor t_color;
             MCExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value , kMCExecValueTypeColor, &t_color);
-            MCBitmapEffectsSetColorProperty(x_effect, p_prop, t_color, r_dirty);
+            if (!ctxt . HasError())
+                MCBitmapEffectsSetColorProperty(x_effect, p_prop, t_color, r_dirty);
         }
             break;
         case kMCBitmapEffectPropertyBlendMode:
@@ -930,7 +940,8 @@ static void MCBitmapEffectStoreProperty(MCExecContext& ctxt, MCBitmapEffect& x_e
         {
             uinteger_t t_value;
             MCExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value , kMCExecValueTypeUInt, &t_value);
-            MCBitmapEffectsSetUIntProperty(x_effect, p_prop, t_value, r_dirty);
+            if (!ctxt . HasError())
+                MCBitmapEffectsSetUIntProperty(x_effect, p_prop, t_value, r_dirty);
         }
             break;
         // AL-2014-11-25: [[ Bug 14092 ]] Can't set shadow knockout property
@@ -938,7 +949,8 @@ static void MCBitmapEffectStoreProperty(MCExecContext& ctxt, MCBitmapEffect& x_e
         {
             bool t_value;
             MCExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kMCExecValueTypeBool, &t_value);
-            MCBitmapEffectsSetBooleanProperty(x_effect, p_prop, t_value, r_dirty);
+            if (!ctxt . HasError())
+                MCBitmapEffectsSetBooleanProperty(x_effect, p_prop, t_value, r_dirty);
         }
             break;
         default:

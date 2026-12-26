@@ -1,2 +1,0 @@
-- duckdbxt 0.1.1: opening a DuckDB database could end an Android app, now and then, because Android refuses an app the file DuckDB looks for its memory limit in; the database now opens. An option DuckDB refuses early (such as `block_allocator_memory=100000TB`) gives an error on every platform instead of ending the app. Nothing else a script sees changes (#814)
-- ocrxt 0.1.1: a word's confidence is written with a "." in every locale (it was `96,56` in one with decimal commas), and a picture that claims more than 200 million pixels is refused before it is decoded (#814)

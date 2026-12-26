@@ -22,6 +22,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 //     -Ilibcpptest/googletest/googletest/include
 //     -Ilibcpptest/googletest/googletest engine/test/test_unix_process.cpp
 //     engine/src/dskunxprocess.cpp engine/src/processoutput.cpp
+//     engine/src/sysunxpipe.cpp
 //     libcpptest/googletest/googletest/src/gtest-all.cc
 //     libcpptest/googletest/googletest/src/gtest_main.cc -lpthread
 
@@ -32,6 +33,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <pthread.h>
 #include <signal.h>
 #include <stdlib.h>
 #include <string.h>
@@ -39,10 +41,13 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <atomic>
+#include <fstream>
 #include <string>
 #include <vector>
 
 #include "dskunxprocess.h"
+#include "unixthread.h"
 
 namespace
 {
@@ -149,14 +154,15 @@ std::string SomeBytes(size_t p_count)
 	return t_bytes;
 }
 
-int s_signals = 0;
+volatile sig_atomic_t s_signals = 0;
 
 void CountSignal(int)
 {
-	s_signals++;
+	s_signals = s_signals + 1;
 }
 
-// While there is one, p_signal is handled by p_handler
+// While there is one, p_signal is handled by p_handler. The signal is not blocked
+// while it is handled: macOS would lose one that comes just then (unixthread.h).
 class SignalHandler
 {
 public:
@@ -166,6 +172,7 @@ public:
 		struct sigaction t_action;
 		memset(&t_action, 0, sizeof(t_action));
 		t_action.sa_handler = p_handler;
+		t_action.sa_flags = SA_NODEFER;
 		sigaction(p_signal, &t_action, &m_before);
 	}
 
@@ -395,9 +402,36 @@ TEST(unixprocess, signalsAfterwards)
 {
 	SignalHandler t_handler(SIGUSR1, CountSignal);
 	SignalHandler t_ignored(SIGUSR2, SIG_IGN);
+	sigset_t t_before, t_after;
+	pthread_sigmask(SIG_SETMASK, nullptr, &t_before);
 
 	// Handled here: what the program does with it is its own matter
 	EXPECT_EQ(WaitFor(StartScript("kill -USR1 $$; exit 5", -1, -1)), -SIGUSR1);
+	// Nor does the program begin with any of the others blocked
+	EXPECT_EQ(WaitFor(StartScript("kill -TERM $$; exit 5", -1, -1)), -SIGTERM);
+	EXPECT_EQ(WaitFor(StartScript("kill -HUP $$; exit 5", -1, -1)), -SIGHUP);
+	EXPECT_EQ(WaitFor(StartScript("kill -INT $$; exit 5", -1, -1)), -SIGINT);
+	EXPECT_EQ(WaitFor(StartScript("kill -ALRM $$; exit 5", -1, -1)), -SIGALRM);
+#if defined(__linux__)
+	// It has the same blocked as this process. (No shell here: that would change
+	// it.)
+	std::string t_blocked_here;
+	std::ifstream t_status("/proc/self/status");
+	while (t_blocked_here.compare(0, 7, "SigBlk:") != 0 && std::getline(t_status, t_blocked_here))
+		;
+	const char *t_arguments[] = { "grep", "SigBlk:", "/proc/self/status", nullptr };
+	MCUnixProgram t_program;
+	t_program.path = t_arguments[0];
+	t_program.search_path = true;
+	t_program.arguments = (char *const *)t_arguments;
+	MCUnixPipe t_pipe;
+	pid_t t_pid = -1;
+	ASSERT_TRUE(MCUnixStartProgramWithPipes(t_program, nullptr, &t_pipe, t_pid));
+	MCUnixOutput t_output;
+	ReadToEnd(t_pipe.GetReadEnd(), t_output);
+	EXPECT_EQ(WaitFor(t_pid), 0);
+	EXPECT_EQ(BytesOf(t_output), t_blocked_here + "\n");
+#endif
 	// Ignored here: then the program ignores it too
 	EXPECT_EQ(WaitFor(StartScript("kill -USR2 $$; exit 5", -1, -1)), 5);
 
@@ -405,10 +439,158 @@ TEST(unixprocess, signalsAfterwards)
 	s_signals = 0;
 	raise(SIGUSR1);
 	EXPECT_EQ(s_signals, 1);
-	sigset_t t_blocked;
-	pthread_sigmask(SIG_SETMASK, nullptr, &t_blocked);
+	pthread_sigmask(SIG_SETMASK, nullptr, &t_after);
 	for (int i = 1; i < 32; i++)
-		EXPECT_FALSE(sigismember(&t_blocked, i)) << "signal " << i;
+		EXPECT_EQ(sigismember(&t_after, i), sigismember(&t_before, i)) << "signal " << i;
+}
+
+namespace
+{
+
+// Sends SIGUSR1 to this process again and again, each time when the last one was
+// handled, on a thread of its own that takes none
+struct Sender
+{
+	std::atomic<bool> stop;
+	int lost;
+};
+
+void *Send(void *x_sender)
+{
+	Sender *t_sender = static_cast<Sender *>(x_sender);
+	sigset_t t_signals;
+	sigfillset(&t_signals);
+	pthread_sigmask(SIG_BLOCK, &t_signals, nullptr);
+	while (!t_sender->stop)
+	{
+		int t_before = s_signals;
+		kill(getpid(), SIGUSR1);
+		int t_waited = 0;
+		while (s_signals == t_before && t_waited < 1000)
+		{
+			usleep(t_waited == 0 ? 20 : 1000);
+			t_waited++;
+		}
+		if (t_waited == 1000)
+			t_sender->lost++;
+	}
+	return nullptr;
+}
+
+}
+
+// No signal is lost that comes while a program is started
+TEST(unixprocess, signalsMeanwhile)
+{
+	SignalHandler t_handler(SIGUSR1, CountSignal);
+	s_signals = 0;
+	Sender t_sender;
+	t_sender.stop = false;
+	t_sender.lost = 0;
+	pthread_t t_thread;
+	ASSERT_EQ(pthread_create(&t_thread, nullptr, Send, &t_sender), 0);
+	for (int i = 0; i < 300 && t_sender.lost == 0; i++)
+		EXPECT_EQ(WaitFor(StartScript("exit 5", -1, -1)), 5);
+	t_sender.stop = true;
+	pthread_join(t_thread, nullptr);
+	EXPECT_EQ(t_sender.lost, 0);
+	EXPECT_GT(s_signals, 0);
+}
+
+// The end of a program is told, also when it comes while others are started
+TEST(unixprocess, endMeanwhile)
+{
+	SignalHandler t_handler(SIGCHLD, CountSignal);
+	for (int i = 0; i < 50; i++)
+	{
+		s_signals = 0;
+		pid_t t_short = StartScript("exit 5", -1, -1);
+		std::vector<pid_t> t_long;
+		for (int j = 0; j < 10; j++)
+			t_long.push_back(StartScript("exec sleep 60", -1, -1));
+		for (int j = 0; j < 1000 && s_signals == 0; j++)
+			usleep(1000);
+		EXPECT_GT(s_signals, 0) << i;
+		EXPECT_EQ(WaitFor(t_short), 5);
+		for (pid_t t_pid : t_long)
+		{
+			kill(t_pid, SIGKILL);
+			EXPECT_EQ(WaitFor(t_pid), -SIGKILL);
+		}
+		// (The signal of the last one can come just after it was waited for)
+		usleep(1000);
+	}
+}
+
+namespace
+{
+
+struct StartedThread
+{
+	sigset_t blocked;
+	int runs;
+};
+
+void *RunThread(void *x_thread)
+{
+	StartedThread *t_thread = static_cast<StartedThread *>(x_thread);
+	pthread_sigmask(SIG_SETMASK, nullptr, &t_thread->blocked);
+	t_thread->runs++;
+	return nullptr;
+}
+
+}
+
+// A thread of the engine's own takes no signals but those of a fault in it, and
+// the one that starts it takes what it did before
+TEST(unixthread, signals)
+{
+	sigset_t t_usual, t_before, t_after;
+	sigemptyset(&t_usual);
+	sigaddset(&t_usual, SIGUSR2);
+	pthread_sigmask(SIG_SETMASK, &t_usual, &t_before);
+
+	StartedThread t_context;
+	t_context.runs = 0;
+	pthread_t t_thread;
+	ASSERT_TRUE(MCUnixStartThread(RunThread, &t_context, t_thread));
+	pthread_join(t_thread, nullptr);
+	pthread_sigmask(SIG_SETMASK, &t_before, &t_after);
+
+	EXPECT_EQ(t_context.runs, 1);
+	const int kBlocked[] = {SIGHUP, SIGINT, SIGQUIT, SIGALRM, SIGTERM, SIGCHLD, SIGPIPE, SIGIO, SIGUSR1, SIGUSR2};
+	for (int t_signal : kBlocked)
+		EXPECT_EQ(sigismember(&t_context.blocked, t_signal), 1) << t_signal;
+	const int kTaken[] = {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT, SIGTRAP, SIGSYS};
+	for (int t_signal : kTaken)
+		EXPECT_EQ(sigismember(&t_context.blocked, t_signal), 0) << t_signal;
+	for (int t_signal : kBlocked)
+		EXPECT_EQ(sigismember(&t_after, t_signal), t_signal == SIGUSR2 ? 1 : 0) << t_signal;
+}
+
+// ...nor is a signal lost that comes while it is started
+TEST(unixthread, signalsMeanwhile)
+{
+	SignalHandler t_handler(SIGUSR1, CountSignal);
+	s_signals = 0;
+	Sender t_sender;
+	t_sender.stop = false;
+	t_sender.lost = 0;
+	pthread_t t_sending;
+	ASSERT_EQ(pthread_create(&t_sending, nullptr, Send, &t_sender), 0);
+	StartedThread t_context;
+	t_context.runs = 0;
+	for (int i = 1; i <= 2000 && t_sender.lost == 0; i++)
+	{
+		pthread_t t_thread;
+		ASSERT_TRUE(MCUnixStartThread(RunThread, &t_context, t_thread));
+		pthread_join(t_thread, nullptr);
+		ASSERT_EQ(t_context.runs, i);
+	}
+	t_sender.stop = true;
+	pthread_join(t_sending, nullptr);
+	EXPECT_EQ(t_sender.lost, 0);
+	EXPECT_GT(s_signals, 0);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

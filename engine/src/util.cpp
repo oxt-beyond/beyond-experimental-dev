@@ -42,6 +42,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "redraw.h"
 #include "mcssl.h"
 #include "player.h"
+#include "randomnumbers.h"
 
 #include "globals.h"
 #include "exec.h"
@@ -109,17 +110,18 @@ void MCU_init()
      * source. If that fails, fall back to constructing using some of the
      * entropy available from the properties of the current process. */
     MCAutoDataRef t_seed_data;
-    if (MCSRandomData(sizeof(MCrandomseed), &t_seed_data))
+    int4 t_seed;
+    if (MCSRandomData(sizeof(t_seed), &t_seed_data))
     {
-        MCMemoryCopy(&MCrandomseed, MCDataGetBytePtr(*t_seed_data),
-                     sizeof(MCrandomseed));
+        MCMemoryCopy(&t_seed, MCDataGetBytePtr(*t_seed_data),
+                     sizeof(t_seed));
     }
     else
     {
         MCLog("Warning: Failed to seed random number generator");
-        MCrandomseed = (int4)(intptr_t)&MCdispatcher + MCS_getpid() + (int4)time(NULL);
+        t_seed = (int4)(intptr_t)&MCdispatcher + MCS_getpid() + (int4)time(NULL);
     }
-    MCU_srand();
+    MCrandomnumbers.SetSeed(t_seed);
 }
 
 void MCU_watchcursor(MCStack *sptr, Boolean force)
@@ -234,7 +236,7 @@ void MCU_restoreprops(MCSaveprops &sp)
 
 int4 MCU_any(int4 max)
 {
-	return (int4)(MCU_drand() * (real8)max);
+	return MCrandomnumbers.NextBelow(max);
 }
 
 bool MCU_getnumberformat(uint2 fw, uint2 trail, uint2 force, MCStringRef& r_string)
@@ -345,49 +347,6 @@ real8 MCU_i4tor8(int4 in)
 int4 MCU_r8toi4(real8 in)
 {
 	return (int4)(in * 65535.0);
-}
-
-#define N       16
-#define RMASK    ((uint4)(1 << (N - 1)) + (1 << (N - 1)) - 1)
-#define LOW(x)  ((uint4)(x) & RMASK)
-#define HIGH(x) LOW((x) >> N)
-#define MUL(x, y, z)    { uint4 l = (uint4)(x) * (uint4)(y); \
-                (z)[0] = LOW(l); (z)[1] = HIGH(l); }
-#define CARRY(x, y)     ((uint4)(x) + (uint4)(y) > RMASK)
-#define ADDEQU(x, y, z) (z = CARRY(x, (y)), x = LOW(x + (y)))
-#define X0      0x330E
-#define X1      0xABCD
-#define X2      0x1234
-#define A0      0xE66D
-#define A1      0xDEEC
-#define A2      0x5
-#define C       0xB
-#define SET3(x, x0, x1, x2)     ((x)[0] = (x0), (x)[1] = (x1), (x)[2] = (x2))
-#define SEED(x0, x1, x2) (SET3(x, x0, x1, x2), SET3(a, A0, A1, A2), c = C)
-
-static uint4 x[3] = { X0, X1, X2 }, a[3] = { A0, A1, A2 }, c = C;
-
-void MCU_srand()
-{
-	SEED(X0, LOW(MCrandomseed), HIGH(MCrandomseed));
-}
-
-real8 MCU_drand()
-{
-	static real8 two16m = 1.0 / (1L << N);
-	uint4 p[2], q[2], r[2], carry0, carry1;
-
-	MUL(a[0], x[0], p);
-	ADDEQU(p[0], c, carry0);
-	ADDEQU(p[1], carry0, carry1);
-	MUL(a[0], x[1], q);
-	ADDEQU(p[1], q[0], carry0);
-	MUL(a[1], x[0], r);
-	x[2] = LOW(carry0 + carry1 + CARRY(p[1], r[0]) + q[1] + r[1] +
-	           a[0] * x[2] + a[1] * x[1] + a[2] * x[0]);
-	x[1] = LOW(p[1] + r[0]);
-	x[0] = LOW(p[0]);
-	return (two16m * (two16m * (two16m * x[0] + x[1]) + x[2]));
 }
 
 // custom strtok that only skips single delimiters

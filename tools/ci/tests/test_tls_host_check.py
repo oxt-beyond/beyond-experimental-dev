@@ -253,10 +253,11 @@ class AgreementTest(unittest.TestCase):
             self.assertRegex(body, r'MCSSLVerifyCertificate\([^)]*\)\)\s*\{\s*sslstate \|= SSTATE_FATALERROR;')
         # readsome closes a marked socket even inside a read the script
         # asked for (doread), on Windows and elsewhere
-        readsome = source[source.index('void MCSocket::readsome()'):source.index('void MCSocket::processreadqueue()')]
+        reads = self.read('engine', 'src', 'socket_io.cpp')
+        readsome = reads[reads.index('void MCSocket::readsome()'):reads.index('void MCSocket::processreadqueue()')]
         self.assertEqual(readsome.count('if ((sslstate & SSTATE_FATALERROR) ||'), 2)
         # and no read or write goes through it again
-        for head in ('int4 MCSocket::read(', 'int4 MCSocket::write('):
+        for head in ('int4 MCSocket::sslread(', 'int4 MCSocket::sslwrite('):
             body = source[source.index(head):][:1200]
             self.assertIn('if (sslstate & SSTATE_FATALERROR)', body)
 

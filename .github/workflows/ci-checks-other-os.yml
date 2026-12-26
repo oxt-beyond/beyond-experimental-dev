@@ -29,11 +29,12 @@
 # runs them live. A change anywhere else is still tested on Linux by
 # ci-checks.yml and on every platform by the builds. Not a required check.
 #
-# One file of the engine is among the paths: engine/src/async-core.cpp, the
+# Of the engine's own files, engine/src/async-core.cpp is among the paths, the
 # threads behind the Background Jobs library, which is built and run on its
 # own by one of these tests (tools/ci/tests/test_async_core.py, with
-# tools/ci/async_core_check.py). Its Windows and macOS halves are checked
-# here, with the sanitizers on macOS, before any build has them.
+# tools/ci/async_core_check.py), and unixthread.h, with which it starts them.
+# Its Windows and macOS halves are checked here, with the sanitizers on
+# macOS, before any build has them.
 name: CI checks (Windows, macOS)
 
 on:
@@ -45,6 +46,7 @@ on:
       - '.github/workflows/**'
       - '.github/actions/**'
       - 'engine/src/async-core.*'
+      - 'engine/src/unixthread.h'
   pull_request:
     branches: [ main ]
     paths: *script-paths

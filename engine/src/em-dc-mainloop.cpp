@@ -30,6 +30,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "tooltip.h"
 #include "stacklst.h"
 #include "redraw.h"
+#include "socket_list.h"
 #include "system.h"
 #include "font.h"
 #include "util.h"
@@ -248,7 +249,7 @@ X_main_loop_iteration()
 	/* Check if the engine is in a runnable state */
 	if (!MCscreen->hasmessages() &&
 	    MCstacks->isempty() &&
-	    0 == MCnsockets)
+	    0 == MCsockets.GetCount())
 	{
 		MCquit = true;
 		return false;

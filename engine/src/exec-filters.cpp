@@ -829,11 +829,16 @@ void MCFiltersEvalBinaryEncode(MCExecContext& ctxt, MCStringRef p_format, MCValu
 
 	bool t_success = true;
 
+	// OXT-Beyond: a "u" that names no encoding has that of the "u{...}" before
+	//   it, else ASCII, as in every build until now. It was never set, so it
+	//   was what was in memory: as Visual Studio 2022 lays out the 64-bit
+	//   engine, and in LiveCode 9.6.3 on Windows, that ended the engine.
+	MCStringEncoding t_encoding = kMCStringEncodingASCII;
+
 	while (t_success && t_format_index < t_format_length)
 	{
 		unichar_t cmd;
 		uindex_t count;
-        MCStringEncoding t_encoding;
         
 		if (!MCU_gettemplate(p_format, t_format_index, cmd, count, t_encoding))
         {

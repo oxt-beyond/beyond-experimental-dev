@@ -975,6 +975,26 @@ void MCObject::freeretiredhandlers(void)
 	}
 }
 
+// OXT-Beyond: what an error is told on its way out of a handler: the object
+// the handler belongs to, or its file. These are not part of exechandler and
+// execparenthandler, because those are on the stack once for each level of a
+// script that calls itself, with all their variables, and an execution
+// context is large (MC_NOT_DURING_CALLS).
+static MC_NOT_DURING_CALLS void MCObjectAddOwnerToError(MCObject *p_object, MCObject *p_owner)
+{
+    MCExecContext ctxt(p_object, nil, nil);
+    MCAutoStringRef t_id;
+    p_owner -> getstringprop(ctxt, 0, P_LONG_ID, False, &t_id);
+    MCeerror->add(EE_OBJECT_NAME, 0, 0, *t_id);
+}
+
+static MC_NOT_DURING_CALLS void MCObjectAddFileToError(MCHandler *p_handler)
+{
+    MCAutoStringRef t_error;
+    MCStringFormat(&t_error, "%u", p_handler -> getfileindex());
+    MCeerror -> add(EE_SCRIPT_FILEINDEX, 0, 0, *t_error);
+}
+
 Exec_stat MCObject::exechandler(MCHandler *hptr, MCParameter *params)
 {
 	Exec_stat stat;
@@ -1010,18 +1030,9 @@ Exec_stat MCObject::exechandler(MCHandler *hptr, MCParameter *params)
 		//   isn't attached to an object. So record the error slightly
 		//   differently.
 		if (hptr -> getfileindex() == 0)
-        {
-            MCExecContext ctxt2(this, nil, nil);
-            MCAutoStringRef t_id;
-			getstringprop(ctxt2, 0, P_LONG_ID, False, &t_id);
-            MCeerror->add(EE_OBJECT_NAME, 0, 0, *t_id);
-		}
+			MCObjectAddOwnerToError(this, this);
 		else
-		{
-            MCAutoStringRef t_error;
-            MCStringFormat(&t_error, "%u", hptr -> getfileindex());
-            MCeerror -> add(EE_SCRIPT_FILEINDEX, 0, 0, *t_error);
-		}
+			MCObjectAddFileToError(hptr);
 	}
 	unlockforexecution();
 
@@ -1061,12 +1072,7 @@ Exec_stat MCObject::execparenthandler(MCHandler *hptr, MCParameter *params, MCPa
 	else
 		stat = hptr->exec(ctxt, params);
 	if (stat == ES_ERROR)
-    {
-        MCExecContext ctxt2(this, nil, nil);
-        MCAutoStringRef t_id;
-        parentscript -> GetParent() -> GetObject() -> getstringprop(ctxt2, 0, P_LONG_ID, False, &t_id);
-        MCeerror->add(EE_OBJECT_NAME, 0, 0, *t_id);
-	}
+		MCObjectAddOwnerToError(this, parentscript -> GetParent() -> GetObject());
 	t_parentscript_object->unlockforexecution();
 
 	return stat;
@@ -1819,7 +1825,7 @@ void MCObject::getlegacywords(uint2 p_di, MCContextType p_type, MCColor &x_words
 Boolean MCObject::getforecolor(uint2 p_di, Boolean rev, Boolean hilite,
                                MCColor &c, MCPatternRef &r_pattern,
                                int2 &x, int2 &y, MCContextType dc_type,
-                               MCObject *o, bool selected)
+                               MCObject *o, bool selected, bool past_patterns)
 {
     // OXT-Beyond: an option menu's or a combo box's list whose words could
     // not be read on it (getmenulistcolors). The fill and the words only:
@@ -1867,7 +1873,7 @@ Boolean MCObject::getforecolor(uint2 p_di, Boolean rev, Boolean hilite,
         c = colors[i];
         return True;
     }
-    else if (getpindex(di, i))
+    else if (!past_patterns && getpindex(di, i))
     {
         r_pattern = patterns[i].pattern;
 
@@ -1938,7 +1944,12 @@ Boolean MCObject::getforecolor(uint2 p_di, Boolean rev, Boolean hilite,
 #endif /* OXT-TOM */
             }
             else
-                parent->getforecolor(p_di, rev, hilite, c, r_pattern, x, y, dc_type, o, selected);
+            {
+                // OXT-Beyond: a pattern of the stack, card or group is not
+                // drawn here, and sets no colour (what was in c before was
+                // taken): the colour is the one that there is without it
+                parent->getforecolor(p_di, rev, hilite, c, r_pattern, x, y, dc_type, o, selected, true);
+            }
             return True;
 #if defined(_MACOSX) /* OXT-TOM: macOS */
         }
@@ -1949,7 +1960,7 @@ Boolean MCObject::getforecolor(uint2 p_di, Boolean rev, Boolean hilite,
         }
         if (parent && parent != MCdispatcher)
 #endif /* OXT-TOM */
-            return parent->getforecolor(p_di, rev, hilite, c, r_pattern, x, y, dc_type, o, selected);
+            return parent->getforecolor(p_di, rev, hilite, c, r_pattern, x, y, dc_type, o, selected, past_patterns);
     }
 #if defined(_MACOSX) /* OXT-TOM: macOS */
 

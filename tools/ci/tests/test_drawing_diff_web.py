@@ -188,7 +188,9 @@ class Files(unittest.TestCase):
         for (name, path), font in zip(files, drawing_diff.FONTS):
             self.assertTrue(name.startswith('boot/standalone/drawing-fonts/'))
             self.assertTrue(name.endswith(os.path.basename(font)))
-            self.assertEqual(path, os.path.join(REPO, *font.split('/')))
+            # with the engine's slashes on Windows too
+            self.assertNotIn('\\', path)
+            self.assertEqual(os.path.normpath(path), os.path.join(REPO, *font.split('/')))
 
     def test_the_script_writes_what_this_reads(self):
         for text in ('webLine "DRAWING LOG" && pText', 'webLine "DRAWING M" && pCase && pName && pValue',

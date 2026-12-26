@@ -433,14 +433,18 @@ static bool MCGradientFillStoreProperty(MCExecContext& ctxt, MCGradientFill*& p_
         case P_GRADIENT_FILL_MIRROR:
         case P_GRADIENT_FILL_WRAP:
         {
-            bool t_value;
+            // OXT-Beyond: a value that is no boolean is false here, and one
+            //   that is no number is the most below (255). The conversion sets
+            //   nothing then, and what happened to be in memory was taken:
+            //   these in LiveCode's versions for Windows, and others in ours.
+            bool t_value = false;
             MCExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value , kMCExecValueTypeBool, &t_value);
             MCGradientFillSetBoolProperty(t_gradient, which, t_value, dirty);
         }
             break;
         case P_GRADIENT_FILL_REPEAT:
         {
-            uinteger_t t_value;
+            uinteger_t t_value = UINT32_MAX;
             MCExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value , kMCExecValueTypeUInt, &t_value);
             MCGradientFillSetUIntProperty(t_gradient, which, t_value, dirty);
         }

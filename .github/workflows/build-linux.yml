@@ -83,6 +83,11 @@
 # only), so the CEF and revBrowser checks run on x86_64 only, and the
 # WebKitGTK browser checks on both; release.yml publishes both packages.
 #
+# These engines use GTK 2. linux-gtk3.yml builds the same ones for GTK 3 and
+# makes the same checks of them, so a step that is added or changed here
+# goes in there as well: tools/ci/tests/test_linux_gtk3_workflow.py fails
+# until it does, or until it says why that build does without it.
+#
 # Version: <ver> is the product version in ide/.version. A build of a tag
 # that starts with "v" fails straight away unless the tag is v<ver>, as in
 # build-windows.yml. OXT_BUILD_NUMBER is the input build-number when
@@ -156,6 +161,7 @@ on:
       - 'tools/ci/fuzz_import_loader.livecodescript'
       - '.github/workflows/asan.yml'
       - 'tools/ci/asan_reports.py'
+      - '.github/workflows/linux-gtk3.yml'
       - 'tools/ci/run_ci_tests.py'
       - '.github/workflows/mac-nightly.yml'
       - 'tools/ci/mac_nightly.py'
@@ -193,6 +199,10 @@ on:
       - 'tools/ci/merge_universal.py'
       - 'tools/ci/sign_mac_app.py'
       - 'tools/ci/win_crashtrace.py'
+      - 'tools/ci/binary_compare.py'
+      - 'tools/ci/removed-exports.txt'
+      - 'tools/ci/old-externals-check.livecodescript'
+      - 'tools/ci/old_externals_check.py'
       - 'tools/ci/window-frame-check.livecodescript'
       - 'tools/ci/window_frame_check.py'
       - 'tools/ci/dark-switch-check.livecodescript'
@@ -915,6 +925,16 @@ jobs:
       # was given one from the template card when it was read. And the date
       # parser read one or two characters past the end of a text that ends
       # where it looks for more ("1/2", with no year).
+      # And the tests of values that the engine used without having set
+      # them, so that a script got what was in memory, by the compiler and
+      # by what had run before: "repeat" with a count that is no number, a
+      # read of no characters, a paragraph's style, a number property, an
+      # effect or a gradient set to a value that is none of its kind, a
+      # player's constraints, binaryEncode's "u" with no encoding, the
+      # colour of what is in a field whose card has a pattern, and an
+      # "encrypt" that goes wrong. memcheck reports a decision made on such
+      # a value whether or not the answer was right this time; it does so in
+      # each of these on 0.2.9.
       - name: Memory check (valgrind)
         if: matrix.arch == 'x86_64'
         timeout-minutes: 30
@@ -945,7 +965,22 @@ jobs:
             core/files/damaged-stacks.livecodescript:TestCardIdWithTheCompactBitOpens \
             core/files/damaged-stacks.livecodescript:TestTextPastItsParagraphIsCut \
             core/files/damaged-stacks.livecodescript:TestNoCardOpens \
-            core/datetime/past-the-end.livecodescript:TestTextsThatEndEarlyAreDatesAsBefore
+            core/datetime/past-the-end.livecodescript:TestTextsThatEndEarlyAreDatesAsBefore \
+            core/control/repeat.livecodescript:TestRepeatCountThatIsNoNumber \
+            core/files/file-reading.livecodescript:TestReadNothing \
+            core/field/styledText.livecodescript:TestStyleValuesThatAreNone \
+            core/interface/number-properties.livecodescript:TestObjectPropertiesThatAreNoNumber \
+            core/interface/number-properties.livecodescript:TestTextPropertiesThatAreNoNumber \
+            core/graphics/effects-gradients.livecodescript:TestEffectKeyToAWrongValue \
+            core/graphics/effects-gradients.livecodescript:TestEffectArrayWithAWrongValue \
+            core/graphics/effects-gradients.livecodescript:TestGradientKeyToAWrongValue \
+            core/multimedia/quicktime.livecodescript:TestQuickTimeConstraints \
+            core/filters/filters.livecodescript:TestFiltersConversionWithoutEncoding \
+            core/graphics/owner-patterns.livecodescript:TestFieldUnderAPattern \
+            core/graphics/owner-patterns.livecodescript:TestComboBoxUnderAPattern \
+            core/graphics/owner-patterns.livecodescript:TestPatternsThatAreDrawn \
+            core/security/encrypt.livecodescript:TestEncryptWithTooManyBits \
+            core/security/encrypt.livecodescript:TestEncryptErrorsInTurn
 
       # The C++ tests on googletest (libcpptest): libFoundation's
       # (libfoundation/test) and the engine's (engine/test: the lexer's
@@ -1678,7 +1713,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: prebuilt/fetched-assets/xtalk
-          key: oxt-xtalk-extensions-${{ hashFiles('tools/oxt/xtalk-extensions.json') }}
+          key: oxt-xtalk-extensions-all-${{ hashFiles('tools/oxt/xtalk-extensions.json') }}
 
       # Stages the program folder in $RUNNER_TEMP/stage/OXT-Beyond-<ver>
       # (package.py --bin-tar extracts the build tarball itself, keeping
@@ -1827,8 +1862,10 @@ jobs:
           path: prebuilt/fetched-assets/*.zip
           key: ${{ steps.assets-cache.outputs.cache-primary-key }}
 
+      # Only when the package was made, and so has them all: a cache cannot be
+      # changed once it is saved (see build-windows.yml)
       - name: Save xTalk extension files to the cache
-        if: always() && steps.xtalk-cache.outputs.cache-hit != 'true' && steps.fetched.outputs.xtalk == 'true'
+        if: always() && steps.package.outcome == 'success' && steps.xtalk-cache.outputs.cache-hit != 'true' && steps.fetched.outputs.xtalk == 'true'
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
@@ -2506,6 +2543,34 @@ jobs:
               --desktop-scale 2 --log "$RUNNER_TEMP/logs/media-check-cef-200.log"
           fi
 
+      # Which GTK the engine loads, and what comes of it: a standalone with
+      # a control of each kind that the desktop's theme draws has GTK 2 in
+      # its memory and nothing of GTK 3 (the other way round in the GTK 3
+      # build, linux-gtk3.yml), GTK has nothing to warn of, no session bus is
+      # started for it, and the programs it starts are given the variables
+      # that it was given itself (tools/ci/linux_gtk_check.py). The launch
+      # check's step has installed dbus-launch, which could start a bus
+      - name: GTK check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && contains(matrix.checks, ' system ') }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/linux_gtk_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/linux-gtk-check.log"
+
+      # A standalone that is told to end (a TERM signal, which a desktop that
+      # logs out sends) asks its stack and ends, whatever it is doing: nothing,
+      # running a script, waiting for a display that is slow or gone. It used
+      # to wait for itself, and never end, when the signal came while it talked
+      # to the display (tools/ci/term_check.py)
+      - name: TERM check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && contains(matrix.checks, ' system ') }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/term_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/term-check.log"
+
       # Text a standalone puts on the clipboard is still there after it
       # quits, when a clipboard manager runs (this script's own, which does
       # what GNOME's and Xfce's do), and a standalone with no manager to
@@ -2752,6 +2817,18 @@ jobs:
           python3 tools/ci/palette_above_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/palette-above-check.log"
 
+      # Text, styled text and files dragged with the system's mouse inside
+      # a program and from one program to another: each arrives, and the
+      # drag ends with its action. Up to 0.2.9 what was dropped on another
+      # program was often empty (tools/ci/drag_drop_check.py)
+      - name: Drag and drop check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && contains(matrix.checks, ' system ') }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/drag_drop_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/drag-drop-check.log" --shots "$RUNNER_TEMP/logs/drag-drop-shots"
+
       # JPEGs with an embedded colour profile, as an image shows them (a
       # ROMM RGB one as macOS's sips writes, Display P3, sRGB and none),
       # through LittleCMS, which the engine loads when the machine has it.
@@ -2792,6 +2869,18 @@ jobs:
           case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
           python3 tools/ci/line_selection_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/line-selection-check.log"
+
+      # A message that comes up while a script waits "with messages" (a
+      # socket's, or one that a click's handler sends) comes at once: up to
+      # 0.2.9 it came when something else woke the engine, or at the end of
+      # the wait (tools/ci/wait_check.py)
+      - name: Wait check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && contains(matrix.checks, ' system ') }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/wait_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/wait-check.log"
 
       # The IDE itself, started through the launcher as a user does, on an
       # Xvfb screen under openbox with a scratch home folder: still running

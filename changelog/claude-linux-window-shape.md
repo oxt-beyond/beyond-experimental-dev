@@ -1,1 +1,0 @@
-- Linux: a stack larger than the picture of its `windowShape` no longer ends the program when another window moves over it. What the other window left was drawn again with the wrong part of it cleared, past the end of its memory; LiveCode did the same (#170)

@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #include "prefix.h"
 
 #include "globdefs.h"
@@ -25,7 +29,10 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 
 #include <winsock2.h>
+#include <ws2tcpip.h>
 #include <iphlpapi.h>
+
+extern Boolean wsainit(void);
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -135,4 +142,38 @@ void MCS_getnetworkinterfaces(MCExecPoint& ep)
         MCMemoryDelete(t_adapter_info);
 }
 */
+////////////////////////////////////////////////////////////////////////////////
+
+// The first interface that runs, is not the loopback and has family AF_INET.
+// Ideally, we would search for the one which has the 'internet gateway' defined -
+// but it isn't clear how one might do that.
+bool MCS_hostaddress(MCStringRef &r_host_address)
+{
+	if (!wsainit())
+		return NULL;
+
+	SOCKET t_socket;
+	t_socket = socket(AF_INET, SOCK_DGRAM, 0);
+	if (t_socket != INVALID_SOCKET)
+	{
+		INTERFACE_INFO t_interfaces[32];
+		DWORD t_result_length;
+		int t_result = WSAIoctl(t_socket, SIO_GET_INTERFACE_LIST, NULL, 0, (LPVOID)t_interfaces, sizeof(t_interfaces), &t_result_length, NULL, NULL);
+		closesocket(t_socket);
+		if (t_result != SOCKET_ERROR)
+		{
+			for(unsigned int i = 0; i < (t_result_length / sizeof(INTERFACE_INFO)); ++i)
+			{
+				if ((t_interfaces[i] . iiFlags & IFF_UP) != 0 &&
+					(t_interfaces[i] . iiFlags & IFF_LOOPBACK) == 0 &&
+					t_interfaces[i] . iiAddress . Address . sa_family == AF_INET)
+					return MCStringCreateWithCString(inet_ntoa(t_interfaces[i] . iiAddress . AddressIn . sin_addr), r_host_address);
+			}
+		}
+	}
+
+	r_host_address = MCValueRetain(kMCEmptyString);
+	return true;
+}
+
 ////////////////////////////////////////////////////////////////////////////////

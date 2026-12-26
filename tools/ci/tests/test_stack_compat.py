@@ -23,6 +23,7 @@ write; the real engines run in build-linux.yml.
 """
 
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -69,6 +70,31 @@ class Parse(unittest.TestCase):
         self.assertEqual(old['script line 2'], '   put 1 into x')
         self.assertEqual(old['compile'], 'compiles')
         self.assertNotIn('compile', objects['stack "Old" > card (id 1002)'])
+
+
+class ReadStack(unittest.TestCase):
+    """What an engine's exit says of the stack it was given."""
+
+    def read(self, code, dump=''):
+        def engine(command, env, **_):
+            if dump:
+                with open(env['OXT_COMPAT_OUT'], 'w', encoding='utf-8') as f:
+                    f.write(dump)
+            return subprocess.CompletedProcess(command, code, b'some words')
+        with tempfile.TemporaryDirectory() as temp, mock.patch.object(subprocess, 'run', engine):
+            return stack_compat.read_stack('engine', 'a.rev', os.path.join(temp, 'out.txt'), 10)
+
+    def test_read_and_refused(self):
+        self.assertEqual(self.read(0, DUMP), ('ok', DUMP))
+        self.assertEqual(self.read(2, 'FATAL stack is corrupted\n'), ('refused', 'stack is corrupted'))
+
+    def test_a_crash_is_named_as_the_system_names_it(self):
+        self.assertEqual(self.read(-11), ('crashed (signal 11)', ''))
+        self.assertEqual(self.read(139), ('crashed (signal 11)', ''))
+        self.assertEqual(self.read(3221225477), ('crashed (0xC0000005)', ''))
+
+    def test_another_exit(self):
+        self.assertEqual(self.read(3), ('exit 3', 'some words'))
 
 
 class Compare(unittest.TestCase):

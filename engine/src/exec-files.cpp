@@ -416,6 +416,8 @@ void MCFilesEvalSetRegistryWithType(MCExecContext& ctxt, MCStringRef p_key, MCVa
     else if (t_type == kMCSRegistryValueTypeNone)
     {
         // Nothing needs to be converted
+        // OXT-Beyond: (but whether there is one matters: an empty value deletes)
+        t_converted = p_value;
     }
 	else    // Includes REG_BINARY, REG_DWORD (and variants), REG_QWORD
 	{
@@ -1689,7 +1691,9 @@ void MCFilesExecPerformReadUnicodeFor(MCExecContext& ctxt, IO_handle p_stream, i
 
     uint4 t_last_char_boundary = 0;
     uint4 t_progress = 0;
-    IO_stat t_stat;
+    // OXT-Beyond: nothing goes wrong when nothing is asked for (for 0 chars,
+    //   this was never set, and the result was what was in memory there)
+    IO_stat t_stat = IO_NORMAL;
 
     while (t_progress < p_count)
     {

@@ -1404,7 +1404,7 @@ void MCNativeTheme::drawScrollbar(MCDC *dc, const MCWidgetInfo &winfo,
 
 
 void MCNativeTheme::make_theme_info(MCThemeDrawInfo& ret, GtkThemeWidgetType widget, 
-									 GdkDrawable * drawable,
+									 MCThemeDrawable * drawable,
                      				 GdkRectangle * rect, 
 									 GdkRectangle * cliprect,
                      				 GtkWidgetState state, 
@@ -1424,7 +1424,7 @@ void MCNativeTheme::make_theme_info(MCThemeDrawInfo& ret, GtkThemeWidgetType wid
 
 void MCNativeTheme::drawTab(MCDC *t_dc, 
 							const MCWidgetInfo &winfo,
-                            const MCRectangle &drect, GdkPixmap *tpix)
+                            const MCRectangle &drect, MCThemeDrawable *tpix)
 {
 	int flags = 0;
 	GdkRectangle rect, cliprect;
@@ -1472,8 +1472,6 @@ void MCNativeTheme::drawTab(MCDC *t_dc,
 Boolean MCNativeTheme::drawwidget(MCDC *dc, const MCWidgetInfo & winfo,
                                   const MCRectangle & drect)
 {
-	GdkGC *gc ;
-	
 	MCThemeDrawInfo di ;
 
 	MCDC * t_dc = dc ;	
@@ -1678,6 +1676,49 @@ MCTheme *MCThemeCreateNative(void)
 ////////////////////////////////////////////////////////////////////////////////
 
 #include "lnxdc.h"
+
+#ifdef _LINUX_GTK3
+// GTK 3 draws with an alpha channel of its own, so once is enough
+static GdkPixbuf* drawtheme_calc_alpha (MCThemeDrawInfo &p_info)
+{
+	int t_w = p_info.drect.width;
+	int t_h = p_info.drect.height;
+
+	cairo_surface_t *t_surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, t_w, t_h);
+	cairo_t *t_cr = cairo_create(t_surface);
+	MCThemeDrawInfo t_info = p_info;
+	moz_gtk_widget_paint(t_info.moztype, t_cr, &t_info.drect, &t_info.cliprect, &t_info.state, t_info.flags);
+	cairo_destroy(t_cr);
+	cairo_surface_flush(t_surface);
+
+	GdkPixbuf *t_pixbuf = NULL;
+	const uint8_t *t_src = cairo_image_surface_get_data(t_surface);
+	if (t_src != NULL)
+		t_pixbuf = gdk_pixbuf_new(GDK_COLORSPACE_RGB, TRUE, 8, t_w, t_h);
+	if (t_pixbuf != NULL)
+	{
+		// Both are premultiplied, as the GTK 2 build's are: a cairo pixel is
+		// a 32-bit ARGB number, and a pixbuf's is the bytes R, G, B, A
+		int t_src_stride = cairo_image_surface_get_stride(t_surface);
+		int t_dst_stride = gdk_pixbuf_get_rowstride(t_pixbuf);
+		uint8_t *t_dst = gdk_pixbuf_get_pixels(t_pixbuf);
+		for (int y = 0; y < t_h; y++)
+		{
+			const uint32_t *t_from = (const uint32_t *)(t_src + y * t_src_stride);
+			uint8_t *t_to = t_dst + y * t_dst_stride;
+			for (int x = 0; x < t_w; x++, t_to += 4)
+			{
+				t_to[0] = t_from[x] >> 16;
+				t_to[1] = t_from[x] >> 8;
+				t_to[2] = t_from[x];
+				t_to[3] = t_from[x] >> 24;
+			}
+		}
+	}
+	cairo_surface_destroy(t_surface);
+	return t_pixbuf;
+}
+#else
 static GdkPixbuf* calc_alpha_from_pixbufs(GdkPixbuf *p_pb_black, GdkPixbuf *p_pb_white)
 {
 	guchar* t_black_ptr;
@@ -1844,6 +1885,8 @@ static GdkPixbuf* drawtheme_calc_alpha (MCThemeDrawInfo &p_info)
 		
 	return t_pb_black;
 }
+
+#endif
 
 bool MCThemeDraw(MCGContextRef p_context, MCThemeDrawType p_type, MCThemeDrawInfo *p_info)
 {

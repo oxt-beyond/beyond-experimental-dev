@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #include "prefix.h"
 
 #include "globdefs.h"
@@ -35,6 +39,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "tooltip.h"
 #include "osspec.h"
 #include "redraw.h"
+#include "socket_list.h"
 #include "system.h"
 #include "font.h"
 #include "debug.h"
@@ -164,7 +169,7 @@ bool X_init(const X_init_options& p_options)
 
 bool X_main_loop_iteration(void)
 {
-	if (!MCscreen->hasmessages() && MCstacks->isempty() && MCnsockets == 0)
+	if (!MCscreen->hasmessages() && MCstacks->isempty() && MCsockets.GetCount() == 0)
 	{
 		MCquit = True;
 		return false;

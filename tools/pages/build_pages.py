@@ -161,6 +161,13 @@ DOWNLOADS = (
      (('x86-64', 'linux-x86_64.tar.xz'), ('64-bit ARM', 'linux-arm64.tar.xz'),
       ('AppImage x86-64', 'linux-x86_64.AppImage'), ('AppImage 64-bit ARM', 'linux-arm64.AppImage')),
      (('Core x86-64', 'linux-x86_64-core.tar.xz'), ('Core 64-bit ARM', 'linux-arm64-core.tar.xz'))),
+    # (beyond-experimental's after 0.2.9-experimental.1: the same program
+    # with an engine that uses GTK 3, for the systems that no longer have
+    # GTK 2. No data-os: "Your computer" says the one to take first)
+    ('Linux with GTK 3', 'For systems without GTK 2, such as Arch. Otherwise take the one named Linux', '',
+     (('x86-64', 'linux-x86_64-gtk3.tar.xz'), ('64-bit ARM', 'linux-arm64-gtk3.tar.xz'),
+      ('AppImage x86-64', 'linux-x86_64-gtk3.AppImage'), ('AppImage 64-bit ARM', 'linux-arm64-gtk3.AppImage')),
+     (('Core x86-64', 'linux-x86_64-gtk3-core.tar.xz'), ('Core 64-bit ARM', 'linux-arm64-gtk3-core.tar.xz'))),
     ('OXT-Beyond Server', 'The server engine, to run .lc pages on a web server', '',
      (('Linux x86-64', 'linux-x86_64-server.zip'), ('Linux 64-bit ARM', 'linux-arm64-server.zip'),
       ('Windows', 'win-x86_64-server.zip'), ('macOS', 'mac-universal-server.zip')), ()),

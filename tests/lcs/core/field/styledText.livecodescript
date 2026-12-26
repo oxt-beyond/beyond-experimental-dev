@@ -1,4 +1,8 @@
 script "CoreFieldStyledText"
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
 /*
 Copyright (C) 2016 LiveCode Ltd.
 
@@ -150,6 +154,91 @@ on TestStyledTextColorsRoundTrip
       _TestStyledTextColorRoundTrip tItem
    end repeat
 end TestStyledTextColorsRoundTrip
+
+-- The style of a paragraph that was given pStyle, as text
+private function _StyleSet pStyle
+   local tArray, tKeys, tShown
+   put pStyle into tArray[1]["style"]
+   put "something" into tArray[1]["runs"][1]["text"]
+   set the styledText of field "styled" to tArray
+   put the styledText of field "styled" into tArray
+   put the keys of tArray[1]["style"] into tKeys
+   sort lines of tKeys
+   repeat for each line tKey in tKeys
+      put tKey & "=" & tArray[1]["style"][tKey] & ";" after tShown
+   end repeat
+   return tShown
+end _StyleSet
+
+-- A color, an alignment or a list style that is none is taken as an empty one
+-- is: no color, left, and no list. The paragraph got what was in memory in its
+-- place: a color or an alignment that nobody had asked for, by what had run
+-- before and by the compiler that had built the engine, up to a list style that
+-- there is not, which ended the 32-bit engine for Windows.
+on TestStyleValuesThatAreNone
+   local tStyle, tNone
+   create field "styled"
+   repeat for each item tKey in "backgroundColor,borderColor,textAlign,listStyle"
+      if tKey is "textAlign" then
+         put "textAlign=left;" into tNone
+      else
+         put empty into tNone
+      end if
+      repeat for each word tValue in "big 1,2 1,2,3,4 1e400"
+         put empty into tStyle
+         put tValue into tStyle[tKey]
+         TestAssertIs tKey && quote & tValue & quote, _StyleSet(tStyle), tNone
+         get format("%d %s %5.2f", 123456, "abc", 3.14159)
+         TestAssertIs tKey && quote & tValue & quote & ", again", _StyleSet(tStyle), tNone
+      end repeat
+   end repeat
+
+   -- The other styles are taken, whatever a color is
+   put empty into tStyle
+   put "no such" into tStyle["backgroundColor"]
+   put "1,2,3" into tStyle["borderColor"]
+   put "4" into tStyle["borderWidth"]
+   put "10" into tStyle["leftIndent"]
+   put "center" into tStyle["textAlign"]
+   put "square" into tStyle["listStyle"]
+   TestAssertIs "right ones after a wrong color", _StyleSet(tStyle), \
+         "borderColor=1,2,3;borderWidth=4;leftIndent=10;listDepth=1;listStyle=square;textAlign=center;"
+
+   -- The list style is not read after a wrong alignment, nor was it before
+   put empty into tStyle
+   put "middle" into tStyle["textAlign"]
+   put "square" into tStyle["listStyle"]
+   put "10" into tStyle["leftIndent"]
+   TestAssertIs "a list style after a wrong alignment", _StyleSet(tStyle), "leftIndent=10;textAlign=left;"
+
+   -- A wrong one after a right one of its kind is that one, as it was before
+   put empty into tStyle
+   put "1,2,3" into tStyle["backgroundColor"]
+   put "no such" into tStyle["borderColor"]
+   TestAssertIs "a wrong color after a right one", _StyleSet(tStyle), "backgroundColor=1,2,3;borderColor=1,2,3;"
+   put empty into tStyle
+   put "left" into tStyle["textAlign"]
+   put "bullet" into tStyle["listStyle"]
+   TestAssertIs "a wrong list style after a right alignment", _StyleSet(tStyle), "textAlign=left;"
+
+   -- As before: all of them right, in any case, and none
+   put empty into tStyle
+   put "Right" into tStyle["textAlign"]
+   put "Upper Roman" into tStyle["listStyle"]
+   put "red" into tStyle["backgroundColor"]
+   put "#0000FF" into tStyle["borderColor"]
+   TestAssertIs "right ones", _StyleSet(tStyle), \
+         "backgroundColor=255,0,0;borderColor=0,0,255;listDepth=1;listStyle=upper roman;textAlign=right;"
+   put empty into tStyle
+   put empty into tStyle["listStyle"]
+   put empty into tStyle["backgroundColor"]
+   put empty into tStyle["borderColor"]
+   TestAssertIs "empty ones", _StyleSet(tStyle), empty
+   put empty into tStyle
+   put "1" into tStyle["backgroundColor"]
+   TestAssertIs "a color by its number", _StyleSet(tStyle), "backgroundColor=255,255,255;"
+   delete field "styled"
+end TestStyleValuesThatAreNone
 
 private command _TestStyledTextColorRoundTrip pWhich
    local tField, tColor, tExportColor, tImportColor, tStyled

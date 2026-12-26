@@ -543,8 +543,9 @@ Windows, which keeps neither modes nor symbolic links:
 
 Every platform warns when the stage path has a folder name that switches
 the engine into repository mode (`_build`, `<platform>-<processor>-bin`,
-`<platform>-bin`, `build-<platform>-<processor>`, as
-`stackbehavior.livecodescript` and the home stack's
+`<platform>-bin`, `build-<platform>-<processor>`, and on Linux the GTK 3
+build's `linux-<processor>-gtk3-bin` and `build-linux-<processor>-gtk3`,
+as `stackbehavior.livecodescript` and the home stack's
 `revEnvironmentGuessRepositoryPath` test them): an engine started there
 runs the IDE of the checkout above it, not the staged one.
 

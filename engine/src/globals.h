@@ -172,7 +172,6 @@ extern Boolean MCswapbytes;
 extern Boolean MCtranslatechars;
 extern Boolean MCdragging;
 extern Streamnode *MCfiles;
-extern MCSocket **MCsockets;
 extern real8 MCsockettimeout;
 extern real8 MCmaxwait;
 extern uint2 MCnfiles;
@@ -180,7 +179,6 @@ extern uint2 MCnfiles;
 // A signal's handler that would send a message to the default stack must
 // not once this is set (handle_signal's SIGTERM, dsklnx.cpp).
 extern bool MCengineclosing;
-extern uint2 MCnsockets;
 extern MCStack **MCusing;
 extern uint2 MCnusing;
 extern uint2 MCiconicstacks;
@@ -295,7 +293,6 @@ extern uint2 MCftpproxyport;
 extern MCStringRef MChttpproxy;
 
 extern MCStringRef MChttpheaders;
-extern int4 MCrandomseed;
 extern Boolean MCshowinvisibles;
 extern MCObjectList *MCbackscripts;
 extern MCObjectList *MCfrontscripts;

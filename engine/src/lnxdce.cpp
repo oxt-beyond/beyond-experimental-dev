@@ -151,7 +151,7 @@ Boolean MCScreenDC::abortkey()
 		return False;
 	MCU_play();
 	MCalarm = False;
-	gdk_display_flush(dpy);
+	flush(DNULL);
 	Boolean abort, reset;
 	handle(False, False, abort, reset);
 	if (pendingevents != NULL)
@@ -423,7 +423,10 @@ Boolean MCScreenDC::wait(real8 duration, Boolean dispatch, Boolean anyevent)
 	do
 	{
 		// IM-2014-03-06: [[ revBrowserCEF ]] Call additional runloop callbacks
-		DoRunloopActions();
+		{
+			MCLinuxTermHold t_hold;
+			DoRunloopActions();
+		}
 
 		real8 eventtime = exittime;
 		donepending = handlepending(curtime, eventtime, dispatch);
@@ -437,13 +440,18 @@ Boolean MCScreenDC::wait(real8 duration, Boolean dispatch, Boolean anyevent)
 		if (MCplayers)
 			IO_cleanprocesses();
 
-		if (modalclosed ||
-		    ((MCNotifyDispatch(dispatch == True) ||
-		      (dispatch && MCEventQueueDispatch()) ||
-		      handle(dispatch, anyevent, abort, reset) ||
-		      donepending) &&
-		     anyevent) ||
-		    abort)
+		if (modalclosed)
+			break;
+
+		// OXT-Beyond: any of this can post a message (that a socket has been
+		// opened, say, or one that the handler of an event sends), which is not
+		// in eventtime yet. Then the wait below must not sleep until that time:
+		// it only looks what has come, and the next pass sends the message.
+		bool t_dispatched;
+		t_dispatched = MCNotifyDispatch(dispatch == True) ||
+		               (dispatch && MCEventQueueDispatch()) ||
+		               handle(dispatch, anyevent, abort, reset);
+		if (((t_dispatched || donepending) && anyevent) || abort)
 			break;
 
 		if (MCquit)
@@ -461,8 +469,11 @@ Boolean MCScreenDC::wait(real8 duration, Boolean dispatch, Boolean anyevent)
             if (HasRunloopActions())
                 t_sleep = MCMin(t_sleep, 0.01);
             
-            gdk_display_sync(dpy);
-            done = m_clock->Wait(donepending ? 0 : t_sleep, x11::XConnectionNumber(x11::gdk_x11_display_get_xdisplay(dpy)));
+            sync(DNULL);
+            // (a TERM that waited for that may have made a script quit)
+            if (MCquit)
+                break;
+            done = m_clock->Wait(donepending || t_dispatched ? 0 : t_sleep, x11::XConnectionNumber(x11::gdk_x11_display_get_xdisplay(dpy)));
         }
 		curtime = clocktime();
 	}

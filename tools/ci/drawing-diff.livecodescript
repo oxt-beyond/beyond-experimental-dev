@@ -104,6 +104,29 @@ command metric pCase, pName, pValue
    end if
 end metric
 
+-- What the desktop's theme draws of a case's picture: areas, each "left,
+-- top,right,bottom", with ";" between them. Two engines whose themes are
+-- not the same (a GTK 2 and a GTK 3 build) are compared with
+-- drawing_diff.py's --other-theme, which lets pixels differ there and
+-- nowhere else. The areas are measurements themselves, so both engines
+-- must give the same.
+command themedAreas pCase, pAreas
+   metric pCase, "themedAreas", pAreas
+end themedAreas
+
+-- The four sides of a rect's frame, so many pixels wide, as areas
+function frameAreas pRect, pWidth
+   local tLeft, tTop, tRight, tBottom
+   put item 1 of pRect into tLeft
+   put item 2 of pRect into tTop
+   put item 3 of pRect into tRight
+   put item 4 of pRect into tBottom
+   return tLeft & comma & tTop & comma & tRight & comma & (tTop + pWidth) & ";" & \
+         tLeft & comma & (tBottom - pWidth) & comma & tRight & comma & tBottom & ";" & \
+         tLeft & comma & tTop & comma & (tLeft + pWidth) & comma & tBottom & ";" & \
+         (tRight - pWidth) & comma & tTop & comma & tRight & comma & tBottom
+end frameAreas
+
 -- The samples: a name and the text, as numToCodepoint lists where the
 -- text is not ASCII, so that this file stays ASCII
 function sampleText pName
@@ -192,8 +215,8 @@ end snapshotCase
 
 -- A field of the sample in a font, size and style: everything a script
 -- can measure of it, and its picture
-command textCase pCase, pSample, pFont, pSize, pStyle, pAlign, pFixedHeight
-   local tText, tWord, tLine, tRects, tCount
+command textCase pCase, pSample, pFont, pSize, pStyle, pAlign, pFixedHeight, pBorderColor
+   local tText, tWord, tLine, tRects, tCount, tThemed
    clearCard
    put sampleText(pSample) into tText
    create field "f"
@@ -205,6 +228,9 @@ command textCase pCase, pSample, pFont, pSize, pStyle, pAlign, pFixedHeight
    set the showBorder of field "f" to true
    set the threeD of field "f" to false
    set the borderWidth of field "f" to 1
+   if pBorderColor is not empty then
+      set the borderColor of field "f" to pBorderColor
+   end if
    set the margins of field "f" to 8
    if pFont is not empty then
       set the textFont of field "f" to fontNamed(pFont)
@@ -261,6 +287,18 @@ command textCase pCase, pSample, pFont, pSize, pStyle, pAlign, pFixedHeight
    metric pCase, "buttonFormattedHeight", the formattedHeight of button "b"
    set the width of button "b" to the formattedWidth of button "b"
    set the height of button "b" to the formattedHeight of button "b"
+   -- (the button, and the field's border: none of the field's text, but
+   -- for the box style, whose lines are of the border's colour)
+   put the rect of button "b" into tThemed
+   if pBorderColor is empty then
+      put ";" & frameAreas(the rect of field "f", 1) after tThemed
+      if pStyle is "box" then
+         put the formattedRect of char 1 to -1 of field "f" into tRects
+         put ";" & (item 1 of tRects - 1) & comma & (item 2 of tRects - 1) & comma & \
+               (the right of field "f" - 1) & comma & item 4 of tRects after tThemed
+      end if
+   end if
+   themedAreas pCase, tThemed
    snapshotCase pCase
 end textCase
 
@@ -293,6 +331,7 @@ command textCases
    textCase "text-latin-arimo-underline", "latin", "Arimo", 12, "underline", "left", empty
    textCase "text-latin-arimo-strikeout", "latin", "Arimo", 12, "strikeout", "left", empty
    textCase "text-latin-arimo-box", "latin", "Arimo", 12, "box", "left", empty
+   textCase "text-latin-arimo-box-coloured", "latin", "Arimo", 12, "box", "left", empty, "150,60,20"
    textCase "text-latin-arimo-condensed", "latin", "Arimo", 12, "condensed", "left", empty
    textCase "text-latin-arimo-expanded", "latin", "Arimo", 12, "expanded", "left", empty
    textCase "text-latin-arimo-center", "latin", "Arimo", 12, "plain", "center", empty
@@ -329,6 +368,7 @@ command styledCases
    end repeat
    metric tCase, "wordRects", tRects
    metric tCase, "pageHeights", the pageHeights of field "f"
+   themedAreas tCase, frameAreas(the rect of field "f", 2)
    snapshotCase tCase
 end styledCases
 
@@ -514,7 +554,7 @@ end imageCase
 
 -- The controls an old stack is made of, in each style, as they are drawn
 command controlCases
-   local tStyle, tTop
+   local tStyle, tTop, tThemed
    clearCard
    put 10 into tTop
    repeat for each item tStyle in "standard,rectangle,roundRect,shadow,opaque,transparent,checkbox,radioButton"
@@ -526,6 +566,26 @@ command controlCases
       set the rect of it to 10, tTop, 200, tTop + 26
       metric "controls-buttons", "formattedWidth-" & tStyle, the formattedWidth of it
       metric "controls-buttons", "formattedHeight-" & tStyle, the formattedHeight of it
+      switch tStyle
+         case "standard"
+            -- (the frame's sides too: with --other-theme an area that held
+            -- more than one colour must still hold more than one, and the
+            -- label alone gives the whole button that)
+            put the rect of it & ";" & frameAreas(the rect of it, 3) & ";" after tThemed
+            break
+         case "rectangle"
+            -- (the engine draws it, its raised edges in the theme's colours)
+            put frameAreas(the rect of it, 3) & ";" after tThemed
+            break
+         case "shadow"
+            put frameAreas(the rect of it, 6) & ";" after tThemed
+            break
+         case "checkbox"
+         case "radioButton"
+            -- (the mark, and not the label beside it)
+            put 10 & comma & tTop & comma & 28 & comma & (tTop + 26) & ";" after tThemed
+            break
+      end switch
       add 32 to tTop
    end repeat
    create button "menu"
@@ -552,6 +612,14 @@ command controlCases
    set the text of field "list" to "alpha" & return & "beta" & return & "gamma" & return & "delta" & return & "epsilon" & return & "zeta" & return & "eta" & return & "theta" & return & "iota" & return & "kappa"
    set the hilitedLine of field "list" to 2
    metric "controls-buttons", "listFormattedHeight", the formattedHeight of field "list"
+   put the rect of button "menu" & ";" & frameAreas(the rect of button "menu", 3) & ";" after tThemed
+   put the rect of scrollbar "s" & ";" & the rect of scrollbar "p" & ";" after tThemed
+   -- (the list's border, its scrollbar, and the colour behind the line
+   -- that is selected; not the text of the others)
+   put frameAreas(the rect of field "list", 2) & ";382,110,400,250;" after tThemed
+   put 220 & comma & item 2 of the formattedRect of line 2 of field "list" & comma & 400 & comma & \
+         item 4 of the formattedRect of line 2 of field "list" after tThemed
+   themedAreas "controls-buttons", tThemed
    snapshotCase "controls-buttons"
 end controlCases
 

@@ -1,2 +1,0 @@
-- Importing a damaged PGM or PPM picture whose header says that its highest colour value is 0 no longer hangs the engine on an Intel computer: the picture loads all black, as it did on an ARM one (found by the import fuzzer) (oxt-beyond/beyond-experimental-dev#7)
-- Importing a damaged PBM, PGM or PPM picture that says it is many millions of pixels wide no longer crashes the engine: a file that ends before its first row does is refused (oxt-beyond/beyond-experimental-dev#7)

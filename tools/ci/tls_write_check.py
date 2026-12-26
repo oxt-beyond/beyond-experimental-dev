@@ -25,7 +25,7 @@ Issue #461: `put url "https://dave.writersweb.org/..."` ended with "socket
 timeout" in OXT-Beyond 0.2.7 and LiveCode Community, and worked in curl.
 The site is served by Caddy, a Go server, which sends its TLS 1.3 session
 tickets with its side of the handshake. The engine finished the handshake
-while writing libURL's request (MCSocket::write, engine/src/opensslsocket.cpp)
+while writing libURL's request (MCSocket::sslwrite, engine/src/opensslsocket.cpp)
 and so wrote the request on the next round of its socket loop; when the
 tickets were read first, SSL_read ended wanting more (SSL_ERROR_WANT_READ),
 and MCSocket::write held every write back until a later read, which never

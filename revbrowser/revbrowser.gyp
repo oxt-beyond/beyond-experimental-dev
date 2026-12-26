@@ -17,11 +17,6 @@
 			'product_prefix': '',
 			'product_name': 'revbrowser',
 
-			# CEF 156's headers need C++20, which the engine's MSVC v141 has
-			# not: on Windows the CEF code is built with v143, which links
-			# the v141 libraries it needs (libbrowser_cef_dll.h)
-			'msbuild_toolset': 'v143',
-
 			'dependencies':
 			[
 				'../libcore/libcore.gyp:libCore',
@@ -205,6 +200,8 @@
 				'-fno-exceptions',
 			],
 			
+			# CEF 156's headers need C++20; the engine is not compiled as it
+			# (libbrowser/src/libbrowser_cef_dll.h)
 			'msvs_settings':
 			{
 				'VCCLCompilerTool':
@@ -233,7 +230,6 @@
 						'target_name': 'revbrowser-cefprocess',
 						'type': 'executable',
 						'product_name': 'revbrowser-cefprocess',
-						'msbuild_toolset': 'v143',
 			
 						# Windows and Linux only
 						'target_conditions':
@@ -262,9 +258,7 @@
 								{	
 									'library_dirs':
 									[
-										# The prebuilt archives are named for the engine's v141;
-										# CEF's import library suits any toolset
-										'../prebuilt/unpacked/cef/<(uniform_arch)-win32-v141_static_$(ConfigurationName)/lib/CEF/',
+										'../prebuilt/unpacked/cef/<(uniform_arch)-win32-v143_static_$(ConfigurationName)/lib/CEF/',
 									],
 
 									'libraries':

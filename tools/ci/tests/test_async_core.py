@@ -93,13 +93,16 @@ class TheCore(unittest.TestCase):
     def setUp(self):
         self.source = read('engine', 'src', 'async-core.cpp')
         self.header = read('engine', 'src', 'async-core.h')
+        self.thread = read('engine', 'src', 'unixthread.h')
 
     def test_includes_nothing_of_the_engine(self):
-        for text in (self.source, self.header):
-            self.assertEqual(re.findall(r'#\s*include\s+"([^"]+)"', text),
-                             ['async-core.h'] if text is self.source else [])
+        # but how a thread is started on macOS and Linux, which includes
+        # nothing itself
+        for text, own in ((self.source, ['unixthread.h', 'async-core.h']), (self.header, []), (self.thread, [])):
+            self.assertEqual(re.findall(r'#\s*include\s+"([^"]+)"', text), own)
         for name in ('foundation', 'globdefs', 'MCValue', 'MCStringRef', 'MCDataRef', 'MCNameRef'):
             self.assertNotIn(name, self.source)
+            self.assertNotIn(name, self.thread)
 
     def test_uses_no_container_thread_or_lock_of_the_library(self):
         # docs/development/C++-features.md
@@ -124,6 +127,7 @@ class TheCore(unittest.TestCase):
         triggers = workflow[True] if True in workflow else workflow['on']
         for event in ('push', 'pull_request'):
             self.assertIn('engine/src/async-core.*', triggers[event]['paths'])
+            self.assertIn('engine/src/unixthread.h', triggers[event]['paths'])
 
 
 class RunsHere(unittest.TestCase):

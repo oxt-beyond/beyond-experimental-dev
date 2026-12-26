@@ -418,6 +418,17 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #  define ATTRIBUTE_PURE
 #endif
 
+// A function that the compiler may not make part of the functions that call
+// it. Its variables are then on the stack only while it runs, and not for as
+// long as its caller does.
+#if defined(_MSC_VER)
+#  define ATTRIBUTE_NOINLINE __declspec(noinline)
+#elif defined(__GNUC__) || defined (__clang__) || defined (__llvm__)
+#  define ATTRIBUTE_NOINLINE __attribute__((__noinline__))
+#else
+#  define ATTRIBUTE_NOINLINE
+#endif
+
 ////////////////////////////////////////////////////////////////////////////////
 //
 //  SYMBOL EXPORTS

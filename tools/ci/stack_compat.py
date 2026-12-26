@@ -120,7 +120,8 @@ def corpus_stacks(folder):
 
 def read_stack(engine, stack, out_file, timeout):
     """(status, text): status is "ok", "refused" (the engine could not read
-    it; text is its error), "crashed (signal N)", "exit N" or "timed out"."""
+    it; text is its error), "crashed (signal N)" ("crashed (0xC0000005)" on
+    Windows), "exit N" or "timed out"."""
     env = dict(os.environ)
     for var in ('DISPLAY', 'WAYLAND_DISPLAY'):
         env.pop(var, None)
@@ -144,7 +145,9 @@ def read_stack(engine, stack, out_file, timeout):
         return 'refused', text[6:].strip()
     if p.returncode < 0:
         return 'crashed (signal %d)' % -p.returncode, ''
-    if p.returncode > 128:
+    if p.returncode >= 0xC0000000:
+        return 'crashed (0x%08X)' % p.returncode, ''   # a Windows exception
+    if 128 < p.returncode < 256:
         return 'crashed (signal %d)' % (p.returncode - 128), ''
     return 'exit %d' % p.returncode, p.stdout.decode('utf-8', 'replace').strip()[-300:]
 

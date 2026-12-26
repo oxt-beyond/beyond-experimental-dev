@@ -232,7 +232,11 @@ writes the same zip from a checkout. Unzipped, its
 Server window and finds the kit it sits in, and the `remote_kit.py` in
 it checks, serves and probes as here. Some unzip tools leave
 `private/state` readable by others: `check` says so, and `chmod 700`
-mends it. The guide "Private Back Ends" walks through all of it. In
+mends it. The licences are at its top: `LICENSE` (the GNU GPL version 3)
+with `LICENSE-EXCEPTION.md` and `ADDITIONAL-TERMS.md` is the licence of
+every file in it but the web client and the Python client, which are MIT
+and have their own beside them. All of it is source, as it is in
+[beyond-experimental](https://github.com/SethMorrowSoftware/beyond-experimental). The guide "Private Back Ends" walks through all of it. In
 the Experimental IDE it is in Help > Dictionary, on the Dictionary's
 Guide tab, in the Deployment group (Help > Guides opens the xTalk user
 guide, which does not have it), and no release's IDE has it yet;

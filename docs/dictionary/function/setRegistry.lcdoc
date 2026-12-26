@@ -38,7 +38,7 @@ type (enum):
 -   expandsz: 
 -   link: 
 -   multisz: 
--   none: 
+-   none: an entry with no data, whatever the value is
 -   resourcelist: 
 -   string: (default)
 -   sz: 

@@ -157,6 +157,25 @@ static inline unichar_t date_char_at(MCStringRef p_string, uindex_t p_index)
 	return MCStringGetCharAtIndex(p_string, p_index);
 }
 
+// OXT-Beyond: the C library's isspace() and isdigit() are for the characters up
+// to 0xFF. On Linux they read past the end of their table for any other, and
+// took what they found there for an answer: the second letter of the Hindi word
+// for PM was a space, and a time with it could not be read again. (Those of macOS
+// know all characters.)
+static inline bool date_is_space(unichar_t p_char)
+{
+#if !defined(__APPLE__)
+	if (p_char > 0xFF)
+		return false;
+#endif
+	return isspace(p_char) != 0;
+}
+
+static inline bool date_is_digit(unichar_t p_char)
+{
+	return p_char <= 0xFF && isdigit(p_char) != 0;
+}
+
 static bool match_string(MCStringRef p_string, MCStringRef p_input, uindex_t &x_offset)
 {
 	uindex_t t_length;
@@ -199,12 +218,12 @@ static bool match_number(MCStringRef p_input, uindex_t &x_offset, int4& r_number
 	if (t_char == '-' || t_char == '+')
 		t_char = date_char_at(p_input, x_offset++);
 
-	if (!isdigit(t_char))
+	if (!date_is_digit(t_char))
 		return false;
 
 	int4 t_number;
 	t_number = 0;
-	while(x_offset <= t_length && isdigit(t_char))
+	while(x_offset <= t_length && date_is_digit(t_char))
 	{
 		t_number = t_number * 10 + t_char - '0';
 		t_char = date_char_at(p_input, x_offset++);
@@ -451,7 +470,7 @@ static bool datetime_parse(const MCDateTimeLocale *p_locale, int4 p_century_cuto
 		}
 		// FG-2013-10-08 [[ Bugfix 11261 ]]
 		// If there is an extra space in the format string, treat it as a match
-		else if (t_char != date_char_at(p_input, t_in_offset) && !isspace(t_char))
+		else if (t_char != date_char_at(p_input, t_in_offset) && !date_is_space(t_char))
 		{
 			// Unrecognised padding is optional, so advance and skip
 			if (t_loose_separators)
@@ -474,14 +493,14 @@ static bool datetime_parse(const MCDateTimeLocale *p_locale, int4 p_century_cuto
 			// One or more spaces in the format string should accept any number of input spaces
 			// FG-2013-10-08 [[ Bug 11261 ]]
 			// Over-incrementing of format pointer caused internet dates to parse incorrectly
-			if (isspace(t_char))
+			if (date_is_space(t_char))
 			{
-				while (t_in_offset < t_in_length && isspace(date_char_at(p_input, t_in_offset)))
+				while (t_in_offset < t_in_length && date_is_space(date_char_at(p_input, t_in_offset)))
 					t_in_offset++;
 				
 				// Format is incremented past the current char below so just
 				// remove additional spaces here and leave one for it.
-				while (date_char_at(p_format, t_offset + 1) != '\0' && isspace(date_char_at(p_format, t_offset + 1)))
+				while (date_char_at(p_format, t_offset + 1) != '\0' && date_is_space(date_char_at(p_format, t_offset + 1)))
 					t_offset++;
 			}
 			else
@@ -497,7 +516,7 @@ static bool datetime_parse(const MCDateTimeLocale *p_locale, int4 p_century_cuto
 			while (t_offset < t_length && date_char_at(p_format, t_offset) != '%')
 				t_offset++;
 
-			while (t_in_offset < t_in_length && isspace(date_char_at(p_input, t_in_offset)))
+			while (t_in_offset < t_in_length && date_is_space(date_char_at(p_input, t_in_offset)))
 				t_in_offset++;
 		}
 
@@ -505,10 +524,10 @@ static bool datetime_parse(const MCDateTimeLocale *p_locale, int4 p_century_cuto
 			return false;
 	}
 	
-	if (t_offset < t_length && !isspace(date_char_at(p_input, t_offset)))
+	if (t_offset < t_length && !date_is_space(date_char_at(p_input, t_offset)))
 		return false;
 	
-	while (t_offset < t_length && isspace(date_char_at(p_input, t_offset)))
+	while (t_offset < t_length && date_is_space(date_char_at(p_input, t_offset)))
 		t_offset++;
 
 	// Year => Month <=> Day
@@ -1017,15 +1036,8 @@ static bool MCD_decompose_convert_format(MCExecContext &ctxt, int p_form, const 
 //   The GMT bias is correctly taken into account for the internet date.
 //
 
-// We have to make time parsing more permissive. This is because of the introduction of system
-// times when nobody's scripts are ready for it.
-//
-static bool convert_parse_time(MCExecContext &ctxt, const MCDateTimeLocale *p_locale, MCStringRef p_input, uindex_t &x_offset, MCDateTime& x_datetime, int& x_valid_dateitems)
+static bool convert_parse_time_of(MCExecContext &ctxt, const MCDateTimeLocale *p_locale, MCStringRef p_input, uindex_t &x_offset, MCDateTime& x_datetime, int& x_valid_dateitems)
 {
-	if (p_locale != g_basic_locale)
-		if (convert_parse_time(ctxt, g_basic_locale, p_input, x_offset, x_datetime, x_valid_dateitems))
-			return true;
-
 	for(uint4 t_format = 0; t_format < 4; ++t_format)
 	{
 		MCStringRef t_time_format;
@@ -1038,6 +1050,33 @@ static bool convert_parse_time(MCExecContext &ctxt, const MCDateTimeLocale *p_lo
 	}
 
 	return false;
+}
+
+// We have to make time parsing more permissive. This is because of the introduction of system
+// times when nobody's scripts are ready for it.
+//
+static bool convert_parse_time(MCExecContext &ctxt, const MCDateTimeLocale *p_locale, MCStringRef p_input, uindex_t &x_offset, MCDateTime& x_datetime, int& x_valid_dateitems)
+{
+	// OXT-Beyond: the user's language gets its turn, too, when an English format
+	// took only the beginning: "02:07" of "02:07 p. m.". (It could not be read
+	// then.) The one that takes more is the right one.
+	uindex_t t_offset = x_offset;
+	MCDateTime t_datetime = x_datetime;
+	int t_valid_dateitems = x_valid_dateitems;
+
+	bool t_is_english;
+	t_is_english = convert_parse_time_of(ctxt, g_basic_locale, p_input, x_offset, x_datetime, x_valid_dateitems);
+	if (p_locale == g_basic_locale || (t_is_english && x_offset >= MCStringGetLength(p_input)))
+		return t_is_english;
+
+	if (!convert_parse_time_of(ctxt, p_locale, p_input, t_offset, t_datetime, t_valid_dateitems) ||
+		(t_is_english && t_offset <= x_offset))
+		return t_is_english;
+
+	x_offset = t_offset;
+	x_datetime = t_datetime;
+	x_valid_dateitems = t_valid_dateitems;
+	return true;
 }
 
 // OXT-Beyond: HyperCard's seconds. In a stack whose hyperTalkCompatible is

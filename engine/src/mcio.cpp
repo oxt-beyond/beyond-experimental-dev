@@ -35,6 +35,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "processtable.h"
 #include "util.h"
 #include "socket.h"
+#include "socket_list.h"
 #include "uidc.h"
 
 #include "stacksecurity.h"
@@ -137,8 +138,8 @@ void IO_cleanprocesses()
 real8 IO_cleansockets(real8 ctime)
 {
 	real8 etime = ctime + MCmaxwait;
-	uint2 i = 0;
-	while (i < MCnsockets)
+	uindex_t i = 0;
+	while (i < MCsockets.GetCount())
 		if (!MCsockets[i]->waiting && MCsockets[i]->fd == 0
 			&& MCsockets[i]->nread == 0 && MCsockets[i]->resolve_state != kMCSocketStateResolving)
             MCSocketsRemoveFromSocketList(i);
@@ -171,17 +172,14 @@ real8 IO_cleansockets(real8 ctime)
 bool IO_findsocket(MCNameRef p_name, uindex_t& r_index)
 {
 	IO_cleansockets(MCS_time());
-	for (r_index = 0 ; r_index < MCnsockets ; r_index++)
-		if (MCNameIsEqualToCaseless(p_name, MCsockets[r_index]->name))
-			return true;
-	return false;
+	return MCsockets.Find(p_name, r_index);
 }
 
 void IO_freeobject(MCObject *o)
 {
 	IO_cleansockets(MCS_time());
-	uint2 i = 0;
-	while (i < MCnsockets)
+	uindex_t i = 0;
+	while (i < MCsockets.GetCount())
 #if 1
 	{
 		if (!MCsockets[i]->object.IsValid() ||

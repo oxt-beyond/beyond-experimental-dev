@@ -71,6 +71,24 @@ on TestNetworkDNSServersAnswers
    end repeat
 end TestNetworkDNSServersAnswers
 
+-- What a proxy script is told when it asks for this computer's address (libURL
+-- gives such a script the function myIpAddress())
+on TestNetworkProxyScriptAsksForTheAddress
+   local tAnswer
+   TestSkipIfNot "platform", "MacOS,Win32"
+   put HTTPProxyForURL("http://example.com/", "example.com", \
+         "function __FindProxyForURL(url, host) { return 'at ' + __myIpAddress(); } 1") into tAnswer
+   if tAnswer is empty then
+      throw "SKIP an engine without windows runs no proxy scripts"
+   end if
+   TestAssertIs "it is told", char 1 to 3 of tAnswer, "at "
+   delete char 1 to 3 of tAnswer
+   TestDiagnostic tAnswer
+   -- (none, on a computer without a network)
+   TestAssert "an address of this computer", \
+         tAnswer is empty or tAnswer is among the lines of the networkInterfaces
+end TestNetworkProxyScriptAsksForTheAddress
+
 -- OXT-Beyond: the tests that look up livecode.com or google.com and
 -- connect to them skip themselves where tools/ci/run_engine_tests.py
 -- found no internet (OXT_TEST_NO_INTERNET is 1; "internet" in

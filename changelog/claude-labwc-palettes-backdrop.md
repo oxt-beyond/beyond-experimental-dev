@@ -1,1 +1,0 @@
-- **Linux: palettes stay above your stack under labwc after a backdrop is taken away.** On a Raspberry Pi running labwc, once a stack had set a backdrop and then `set the backdrop to none`, the palettes went behind the stack you clicked until the program was started again. (#803)

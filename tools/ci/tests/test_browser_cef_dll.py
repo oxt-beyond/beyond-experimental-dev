@@ -15,14 +15,14 @@
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
 """The browser's CEF code on Windows (libbrowser/src/libbrowser_cef_dll.h):
-CEF 156 needs C++20, so it is built with MSVC v143 into libbrowser-cef.dll,
-revbrowser and the helper processes, while the engine stays on v141.
+CEF 156 needs C++20, so it is compiled as that into libbrowser-cef.dll,
+revbrowser and the helper processes, and the engine is not.
 
-Held here: every Windows target that compiles CEF's headers is v143 with
-/std:c++20 and nothing else is; the engine does not link the DLL; the
-engine passes every function of MCBrowserCefHost and the DLL forwards each
-one; the prebuilt libraries are found under their v141 names from a v143
-project; and the packages carry the DLL beside libcef.dll.
+Held here: every Windows target that compiles CEF's headers is C++20 and
+nothing else is; the engine does not link the DLL; the engine passes every
+function of MCBrowserCefHost and the DLL forwards each one; and the
+packages carry the DLL beside libcef.dll. (That one compiler makes them all
+is test_windows_compiler.py's.)
 
   python3 -m unittest discover -s tools/ci/tests
 
@@ -68,6 +68,17 @@ def targets(tree):
     return found
 
 
+def gyp_files():
+    """Every .gyp file of the build (gyp's own copy, in gyp/, is not)."""
+    found = []
+    for root, dirs, files in os.walk(REPO):
+        dirs[:] = [d for d in dirs if d not in ('.git', 'gyp', 'node_modules') and not d.startswith('build-')]
+        for name in files:
+            if name.endswith('.gyp'):
+                found.append(os.path.relpath(os.path.join(root, name), REPO).replace(os.sep, '/'))
+    return sorted(found)
+
+
 def target(path, name):
     for t in targets(gyp(*path.split('/'))):
         if t['target_name'] == name:
@@ -76,7 +87,7 @@ def target(path, name):
 
 
 # The Windows targets that compile CEF 156's headers
-V143 = [
+CEF_TARGETS = [
     ('libbrowser/libbrowser.gyp', 'libbrowser-cef'),
     ('libbrowser/libbrowser.gyp', 'libbrowser-cefprocess'),
     ('revbrowser/revbrowser.gyp', 'external-revbrowser'),
@@ -85,46 +96,42 @@ V143 = [
 ]
 
 
-class Toolsets(unittest.TestCase):
-    def test_the_cef_targets_are_v143_and_cxx20(self):
-        for path, name in V143:
+def compiler_options(t):
+    """What a target passes to Microsoft's compiler, its conditions too."""
+    found = []
+
+    def walk(node):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key == 'VCCLCompilerTool':
+                    found.extend(value.get('AdditionalOptions', []))
+                else:
+                    walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+    walk(t)
+    return found
+
+
+class CompiledAsCxx20(unittest.TestCase):
+    def test_the_cef_targets_are_cxx20(self):
+        for path, name in CEF_TARGETS:
             t = target(path, name)
-            self.assertEqual(t.get('msbuild_toolset'), 'v143', name)
-            options = t.get('msvs_settings', {}).get('VCCLCompilerTool', {}).get('AdditionalOptions', [])
-            self.assertIn('/std:c++20', options, name)
+            self.assertIn('/std:c++20', compiler_options(t), name)
             self.assertEqual(t['msvs_settings']['VCCLCompilerTool'].get('ExceptionHandling'), '1', name)
 
-    def test_no_other_target_leaves_v141(self):
+    def test_nothing_else_is(self):
         found = []
-        for root, dirs, files in os.walk(REPO):
-            dirs[:] = [d for d in dirs if d not in ('.git', 'gyp', 'node_modules') and not d.startswith('build-')]
-            for name in files:
-                if name.endswith('.gyp'):
-                    path = os.path.relpath(os.path.join(root, name), REPO).replace(os.sep, '/')
-                    try:
-                        tree = gyp(*path.split('/'))
-                    except (ValueError, SyntaxError):
-                        continue
-                    for t in targets(tree):
-                        if 'msbuild_toolset' in t:
-                            found.append((path, t['target_name']))
-        self.assertEqual(sorted(found), sorted(V143))
-
-    def test_the_engine_stays_on_v141(self):
-        self.assertIn('\'msvs_compiler_version\': "141"', read('config', 'win32.gypi'))
-
-    def test_prebuilt_paths_name_the_v141_archives(self):
-        # $(PlatformToolset) is the project's own toolset: v143 in a v143
-        # project, where no prebuilt archive is named for it
-        for path in ('prebuilt/libcef.gyp', 'prebuilt/libicu.gyp', 'prebuilt/libopenssl.gyp',
-                     'prebuilt/libcurl.gyp', 'prebuilt/thirdparty.gyp', 'thirdparty/libopenssl/libopenssl.gyp',
-                     'libbrowser/libbrowser.gyp', 'revbrowser/revbrowser.gyp'):
-            self.assertNotIn('$(PlatformToolset)', read(*path.split('/')), path)
+        for path in gyp_files():
+            for t in targets(gyp(*path.split('/'))):
+                if '/std:c++20' in compiler_options(t):
+                    found.append((path, t['target_name']))
+        self.assertEqual(sorted(found), sorted(CEF_TARGETS))
 
     def test_the_wrapper_is_unicode_on_windows(self):
         self.assertRegex(read('thirdparty', 'libcef', 'libcef.gyp'),
                          r"'toolset_os == \"win\"',\s*\{\s*(#[^\n]*\n\s*)*'defines':\s*\[\s*'NOMINMAX',\s*'UNICODE',\s*'_UNICODE',")
-
 
     def test_the_wrapper_leaves_out_the_bootstrap_files(self):
         # They need a newer Windows SDK than the build's, and nothing calls them

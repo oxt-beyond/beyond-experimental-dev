@@ -1,4 +1,8 @@
 ﻿script "CoreFilesSave"
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
 /*
 Copyright (C) 2016 LiveCode Ltd.
 
@@ -53,13 +57,13 @@ command TestSetup
 end TestSetup
 
 command TestTearDown
-   local tFile, tFolder
-   put the defaultfolder into tFolder
-   set the defaultfolder to kTestDirectory
-   repeat for each line tFile in the files
-      delete file tFile
+   -- OXT-Beyond: by the folder's name, not as the defaultFolder, which stays
+   -- what it was when the folder has gone: another run of the tests in the same
+   -- checkout deletes it too, and "the files" were then the ones of tests/
+   local tFile
+   repeat for each line tFile in files(kTestDirectory)
+      delete file (kTestDirectory & slash & tFile)
    end repeat
-   set the defaultfolder to tFolder
    delete folder kTestDirectory
 end TestTearDown
 

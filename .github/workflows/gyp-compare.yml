@@ -17,8 +17,8 @@
 # What a change to gyp itself (gyp/, config.py) does to the projects every
 # build compiles from. gyp writes the makefiles of the Linux, Android and
 # web builds, the Xcode projects of the Mac build and the Visual Studio
-# projects of the Windows build; its generators are plain Python, so all
-# twelve platforms' projects are written here, on one Linux machine
+# projects of the Windows build; its generators are plain Python, so every
+# platform's projects are written here, on one Linux machine
 # (tools/ci/gyp_compare.py):
 #
 #   old   the pull request's tree with the base branch's gyp/ and
@@ -118,7 +118,9 @@ jobs:
         run: |
           rm -rf gyp
           git checkout "$BASE" -- gyp config.py
-          python3 tools/ci/gyp_compare.py generate --python "$OLD_PYTHON" --out "$RUNNER_TEMP/gyp-old"
+          # A platform that the pull request adds is unknown to the old
+          # config.py, and is left out there
+          python3 tools/ci/gyp_compare.py generate --python "$OLD_PYTHON" --out "$RUNNER_TEMP/gyp-old" --skip-unknown
           # Back to the pull request's own
           rm -rf gyp
           git checkout HEAD -- gyp config.py

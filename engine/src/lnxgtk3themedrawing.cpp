@@ -1,0 +1,1081 @@
+/* Copyright (C) 2026 OXT-Beyond contributors.
+
+This file is part of OXT-Beyond.
+
+OXT-Beyond is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License v3 as published by the Free
+Software Foundation.
+
+OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License
+along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
+
+// The GTK 3 build's side of lnxgtkthemedrawing.h: what lnxgtkthemedrawing.cpp
+// does with GTK 2's gtk_paint_* functions, done with GTK 3's style contexts.
+//
+// A style context here is made from the CSS nodes GTK 3 gives its own widgets
+// ("scrollbar.vertical", "contents", "trough", "slider"), so a theme draws the
+// engine's controls as it draws GTK's. No widget is made for it.
+//
+// The sizes a script can find out (how wide a scrollbar's arrows are, where
+// its thumb starts, how large a checkbox's box is) are not GTK 3's: they are
+// the ones the same theme gave with GTK 2, so that a stack is laid out, and
+// answers a click, as it was. Only the look comes from GTK 3.
+
+#include "lnxprefix.h"
+
+#include "globdefs.h"
+#include "filedefs.h"
+#include "objdefs.h"
+#include "parsedef.h"
+
+#include "globals.h"
+#include "uidc.h"
+#include "lnxgtkthemedrawing.h"
+
+#include <gtk/gtk.h>
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+// These are variadic, so the weak link gives pointers to them
+typedef void (*gtk_style_context_getPTR)(GtkStyleContext *context, GtkStateFlags state, ...);
+extern gtk_style_context_getPTR gtk_style_context_get_ptr;
+typedef void (*gtk_widget_style_getPTR)(GtkWidget *widget, const gchar *first_property_name, ...);
+extern gtk_widget_style_getPTR gtk_widget_style_get_ptr;
+
+////////////////////////////////////////////////////////////////////////////////
+
+// The CSS nodes that a style context is made from, outermost first
+struct MCGtk3Node
+{
+	// The node's name, and its classes separated by spaces
+	const char *name;
+	const char *classes;
+};
+
+#define MAX_NODES 5
+
+enum MCGtk3Style
+{
+	kStyleWindow,
+	kStyleButton,
+	kStyleDefaultButton,
+	kStyleCheck,
+	kStyleRadio,
+	kStyleHScrollbar,
+	kStyleHScrollbarTrough,
+	kStyleHScrollbarSlider,
+	kStyleVScrollbar,
+	kStyleVScrollbarTrough,
+	kStyleVScrollbarSlider,
+	kStyleHScrollbarButtonUp,
+	kStyleHScrollbarButtonDown,
+	kStyleVScrollbarButtonUp,
+	kStyleVScrollbarButtonDown,
+	kStyleEntry,
+	kStyleComboButton,
+	kStyleComboArrow,
+	kStyleTooltip,
+	kStyleFrame,
+	kStyleHProgressTrough,
+	kStyleHProgressBar,
+	kStyleVProgressTrough,
+	kStyleVProgressBar,
+	kStyleNotebook,
+	kStyleNotebookPage,
+	kStyleHeaderTop,
+	kStyleHeaderBottom,
+	kStyleHeaderLeft,
+	kStyleHeaderRight,
+	kStyleTabTop,
+	kStyleTabBottom,
+	kStyleTabLeft,
+	kStyleTabRight,
+	kStyleSpinButton,
+	kStyleSpinButtonUp,
+	kStyleSpinButtonDown,
+	kStyleMenuItem,
+	kStyleHScaleTrough,
+	kStyleVScaleTrough,
+	kStyleHandle,
+
+	kStyleCount
+};
+
+static const MCGtk3Node s_nodes[kStyleCount][MAX_NODES] =
+{
+	/* kStyleWindow */ {{"window", "background"}},
+	/* kStyleButton */ {{"window", "background"}, {"button", "text-button"}},
+	/* kStyleDefaultButton */ {{"window", "background"}, {"button", "text-button default"}},
+	/* kStyleCheck */ {{"window", "background"}, {"checkbutton", ""}, {"check", ""}},
+	/* kStyleRadio */ {{"window", "background"}, {"radiobutton", ""}, {"radio", ""}},
+	/* kStyleHScrollbar */ {{"window", "background"}, {"scrollbar", "horizontal bottom"}},
+	/* kStyleHScrollbarTrough */ {{"window", "background"}, {"scrollbar", "horizontal bottom"}, {"contents", ""}, {"trough", ""}},
+	/* kStyleHScrollbarSlider */ {{"window", "background"}, {"scrollbar", "horizontal bottom"}, {"contents", ""}, {"trough", ""}, {"slider", ""}},
+	/* kStyleVScrollbar */ {{"window", "background"}, {"scrollbar", "vertical right"}},
+	/* kStyleVScrollbarTrough */ {{"window", "background"}, {"scrollbar", "vertical right"}, {"contents", ""}, {"trough", ""}},
+	/* kStyleVScrollbarSlider */ {{"window", "background"}, {"scrollbar", "vertical right"}, {"contents", ""}, {"trough", ""}, {"slider", ""}},
+	/* kStyleHScrollbarButtonUp */ {{"window", "background"}, {"scrollbar", "horizontal bottom"}, {"contents", ""}, {"button", "up"}},
+	/* kStyleHScrollbarButtonDown */ {{"window", "background"}, {"scrollbar", "horizontal bottom"}, {"contents", ""}, {"button", "down"}},
+	/* kStyleVScrollbarButtonUp */ {{"window", "background"}, {"scrollbar", "vertical right"}, {"contents", ""}, {"button", "up"}},
+	/* kStyleVScrollbarButtonDown */ {{"window", "background"}, {"scrollbar", "vertical right"}, {"contents", ""}, {"button", "down"}},
+	/* kStyleEntry */ {{"window", "background"}, {"entry", ""}},
+	/* kStyleComboButton */ {{"window", "background"}, {"combobox", ""}, {"box", ""}, {"button", "combo"}},
+	/* kStyleComboArrow */ {{"window", "background"}, {"combobox", ""}, {"box", ""}, {"button", "combo"}, {"arrow", ""}},
+	/* kStyleTooltip */ {{"tooltip", "background"}},
+	/* kStyleFrame */ {{"window", "background"}, {"frame", ""}, {"border", ""}},
+	/* kStyleHProgressTrough */ {{"window", "background"}, {"progressbar", "horizontal"}, {"trough", ""}},
+	/* kStyleHProgressBar */ {{"window", "background"}, {"progressbar", "horizontal"}, {"trough", ""}, {"progress", "left"}},
+	/* kStyleVProgressTrough */ {{"window", "background"}, {"progressbar", "vertical"}, {"trough", ""}},
+	/* kStyleVProgressBar */ {{"window", "background"}, {"progressbar", "vertical"}, {"trough", ""}, {"progress", "bottom"}},
+	/* kStyleNotebook */ {{"window", "background"}, {"notebook", "frame"}},
+	/* kStyleNotebookPage */ {{"window", "background"}, {"notebook", "frame"}, {"stack", ""}},
+	/* kStyleHeaderTop */ {{"window", "background"}, {"notebook", "frame"}, {"header", "top"}},
+	/* kStyleHeaderBottom */ {{"window", "background"}, {"notebook", "frame"}, {"header", "bottom"}},
+	/* kStyleHeaderLeft */ {{"window", "background"}, {"notebook", "frame"}, {"header", "left"}},
+	/* kStyleHeaderRight */ {{"window", "background"}, {"notebook", "frame"}, {"header", "right"}},
+	/* kStyleTabTop */ {{"window", "background"}, {"notebook", "frame"}, {"header", "top"}, {"tabs", ""}, {"tab", ""}},
+	/* kStyleTabBottom */ {{"window", "background"}, {"notebook", "frame"}, {"header", "bottom"}, {"tabs", ""}, {"tab", ""}},
+	/* kStyleTabLeft */ {{"window", "background"}, {"notebook", "frame"}, {"header", "left"}, {"tabs", ""}, {"tab", ""}},
+	/* kStyleTabRight */ {{"window", "background"}, {"notebook", "frame"}, {"header", "right"}, {"tabs", ""}, {"tab", ""}},
+	/* kStyleSpinButton */ {{"window", "background"}, {"spinbutton", "vertical"}},
+	/* kStyleSpinButtonUp */ {{"window", "background"}, {"spinbutton", "vertical"}, {"button", "up"}},
+	/* kStyleSpinButtonDown */ {{"window", "background"}, {"spinbutton", "vertical"}, {"button", "down"}},
+	/* kStyleMenuItem */ {{"window", "background popup"}, {"menu", ""}, {"menuitem", ""}},
+	/* kStyleHScaleTrough */ {{"window", "background"}, {"scale", "horizontal"}, {"contents", ""}, {"trough", ""}},
+	/* kStyleVScaleTrough */ {{"window", "background"}, {"scale", "vertical"}, {"contents", ""}, {"trough", ""}},
+	/* kStyleHandle */ {{"window", "background"}, {"paned", "horizontal"}, {"separator", ""}},
+};
+
+static GtkStyleContext *s_styles[kStyleCount];
+
+static void append_node(GtkWidgetPath *x_path, const MCGtk3Node& p_node)
+{
+	gtk_widget_path_append_type(x_path, G_TYPE_NONE);
+	gtk_widget_path_iter_set_object_name(x_path, -1, p_node.name);
+
+	char *t_classes = strdup(p_node.classes);
+	char *t_state = NULL;
+	for (char *t_class = strtok_r(t_classes, " ", &t_state); t_class != NULL; t_class = strtok_r(NULL, " ", &t_state))
+		gtk_widget_path_iter_add_class(x_path, -1, t_class);
+	free(t_classes);
+}
+
+// (A context made so must not be given to gtk_style_context_save, which
+// forgets the classes: the code below sets the state each time instead)
+static GtkStyleContext *create_style(GtkStyleContext *p_parent, const MCGtk3Node& p_node)
+{
+	GtkWidgetPath *t_path;
+	t_path = p_parent != NULL ? gtk_widget_path_copy(gtk_style_context_get_path(p_parent)) : gtk_widget_path_new();
+	if (strcmp(p_node.name, "stack") == 0)
+	{
+		// A notebook's pages are beside its tabs, and themes ask for that
+		// (Adwaita: "notebook > stack:not(:only-child)")
+		const MCGtk3Node t_header = { "header", "top" };
+		GtkWidgetPath *t_siblings = gtk_widget_path_new();
+		append_node(t_siblings, t_header);
+		append_node(t_siblings, p_node);
+		gtk_widget_path_append_with_siblings(t_path, t_siblings, 1);
+		gtk_widget_path_unref(t_siblings);
+	}
+	else
+		append_node(t_path, p_node);
+
+	GtkStyleContext *t_style;
+	t_style = gtk_style_context_new();
+	gtk_style_context_set_path(t_style, t_path);
+	gtk_style_context_set_parent(t_style, p_parent);
+	gtk_widget_path_unref(t_path);
+	return t_style;
+}
+
+static GtkStyleContext *get_style(MCGtk3Style p_style)
+{
+	if (s_styles[p_style] == NULL)
+	{
+		GtkStyleContext *t_style = NULL;
+		for (int i = 0; i < MAX_NODES && s_nodes[p_style][i].name != NULL; i++)
+		{
+			GtkStyleContext *t_child = create_style(t_style, s_nodes[p_style][i]);
+			// (the child has a reference of its own to its parent)
+			if (t_style != NULL)
+				g_object_unref(t_style);
+			t_style = t_child;
+		}
+		s_styles[p_style] = t_style;
+	}
+	return s_styles[p_style];
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+// The sizes of the theme's parts with GTK 2 (see the top of this file). GTK 3
+// themes either have arrows on their scrollbars, as GTK 2's own drawing does
+// (its default theme, "Raleigh"), or have none, as Adwaita, in both GTKs.
+struct MCGtk3Metrics
+{
+	gint slider_width, trough_border, stepper_size, min_slider_size;
+	gint scale_slider_width, scale_min_slider_size;
+	gint indicator_size, indicator_spacing;
+	gint entry_border, spin_border;
+	gint notebook_xborder, notebook_yborder;
+	gint progress_border, frame_border;
+};
+
+static const MCGtk3Metrics s_metrics_with_steppers =
+	{ 14, 1, 14, 21,  14, 31,  13, 2,  2, 2,  2, 2,  2, 2 };
+static const MCGtk3Metrics s_metrics_without_steppers =
+	{ 13, 0, 0, 48,  26, 26,  13, 3,  4, 4,  5, 2,  1, 1 };
+
+static const MCGtk3Metrics *s_metrics = NULL;
+
+static const MCGtk3Metrics& get_metrics(void)
+{
+	if (s_metrics == NULL)
+	{
+		gboolean t_backward = TRUE, t_forward = TRUE;
+		GtkWidget *t_scrollbar;
+		t_scrollbar = (GtkWidget *)g_object_ref_sink(gtk_scrollbar_new(GTK_ORIENTATION_VERTICAL, NULL));
+		gtk_widget_style_get_ptr(t_scrollbar,
+		                         "has-backward-stepper", &t_backward,
+		                         "has-forward-stepper", &t_forward,
+		                         NULL);
+		gtk_widget_destroy(t_scrollbar);
+		g_object_unref(t_scrollbar);
+		s_metrics = t_backward || t_forward ? &s_metrics_with_steppers : &s_metrics_without_steppers;
+	}
+	return *s_metrics;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+static GtkStateFlags get_state_flags(const GtkWidgetState *p_state)
+{
+	int t_flags = GTK_STATE_FLAG_NORMAL;
+	if (p_state == NULL)
+		return GtkStateFlags(t_flags);
+	if (p_state->disabled)
+		return GTK_STATE_FLAG_INSENSITIVE;
+	if (p_state->inHover)
+		t_flags |= GTK_STATE_FLAG_PRELIGHT;
+	if (p_state->active)
+		t_flags |= GTK_STATE_FLAG_ACTIVE;
+	if (p_state->focused)
+		t_flags |= GTK_STATE_FLAG_FOCUSED;
+	return GtkStateFlags(t_flags);
+}
+
+// Draw a node's background and frame, less its margin
+static void paint_box(cairo_t *p_cr, MCGtk3Style p_style, int p_flags, const GdkRectangle& p_rect, bool p_with_margin = false)
+{
+	GtkStyleContext *t_style = get_style(p_style);
+	gtk_style_context_set_state(t_style, GtkStateFlags(p_flags));
+	GdkRectangle t_rect = p_rect;
+	if (p_with_margin)
+	{
+		GtkBorder t_margin;
+		gtk_style_context_get_margin(t_style, GtkStateFlags(p_flags), &t_margin);
+		t_rect.x += t_margin.left;
+		t_rect.y += t_margin.top;
+		t_rect.width -= t_margin.left + t_margin.right;
+		t_rect.height -= t_margin.top + t_margin.bottom;
+	}
+	if (t_rect.width > 0 && t_rect.height > 0)
+	{
+		gtk_render_background(t_style, p_cr, t_rect.x, t_rect.y, t_rect.width, t_rect.height);
+		gtk_render_frame(t_style, p_cr, t_rect.x, t_rect.y, t_rect.width, t_rect.height);
+	}
+}
+
+static void paint_focus(cairo_t *p_cr, MCGtk3Style p_style, int p_flags, const GdkRectangle& p_rect)
+{
+	GtkStyleContext *t_style = get_style(p_style);
+	gtk_style_context_set_state(t_style, GtkStateFlags(p_flags));
+	gtk_render_focus(t_style, p_cr, p_rect.x, p_rect.y, p_rect.width, p_rect.height);
+}
+
+// Draw an arrow in the middle of a rectangle
+static void paint_arrow(cairo_t *p_cr, MCGtk3Style p_style, int p_flags, GtkArrowType p_type, const GdkRectangle& p_rect, int p_size)
+{
+	double t_angle;
+	switch (p_type)
+	{
+		case GTK_ARROW_UP: t_angle = 0; break;
+		case GTK_ARROW_RIGHT: t_angle = G_PI / 2; break;
+		case GTK_ARROW_LEFT: t_angle = 3 * G_PI / 2; break;
+		default: t_angle = G_PI; break;
+	}
+	if (p_size < 1)
+		return;
+
+	GtkStyleContext *t_style = get_style(p_style);
+	gtk_style_context_set_state(t_style, GtkStateFlags(p_flags));
+	gtk_render_arrow(t_style, p_cr, t_angle,
+	                 p_rect.x + (p_rect.width - p_size) / 2,
+	                 p_rect.y + (p_rect.height - p_size) / 2, p_size);
+}
+
+// The pixel in the middle of what a node draws, on the window's background or
+// on nothing
+static uint32_t sample_box(MCGtk3Style p_style, GtkStateFlags p_flags, bool p_on_window)
+{
+	const int t_size = 32;
+	GdkRectangle t_rect = { 0, 0, t_size, t_size };
+	cairo_surface_t *t_surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, t_size, t_size);
+	cairo_t *t_cr = cairo_create(t_surface);
+	if (p_on_window)
+	{
+		cairo_set_source_rgba(t_cr, 1.0, 1.0, 1.0, 1.0);
+		cairo_paint(t_cr);
+		paint_box(t_cr, kStyleWindow, GTK_STATE_FLAG_NORMAL, t_rect);
+	}
+	if (!p_on_window || p_style != kStyleWindow)
+		paint_box(t_cr, p_style, p_flags, t_rect);
+	cairo_destroy(t_cr);
+	cairo_surface_flush(t_surface);
+	uint32_t t_pixel;
+	memcpy(&t_pixel, cairo_image_surface_get_data(t_surface) + (t_size / 2) * cairo_image_surface_get_stride(t_surface) + (t_size / 2) * 4, 4);
+	cairo_surface_destroy(t_surface);
+	return t_pixel;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+static gint paint_button(cairo_t *p_cr, const GdkRectangle& p_rect, GtkWidgetState *p_state, MCGtk3Style p_style)
+{
+	int t_flags = get_state_flags(p_state);
+	if (p_style == kStyleButton && p_state->isDefault)
+		p_style = kStyleDefaultButton;
+	GtkStyleContext *t_style = get_style(p_style);
+	paint_box(p_cr, p_style, t_flags, p_rect);
+	if (p_state->focused && !p_state->disabled)
+	{
+		GtkBorder t_border;
+		gtk_style_context_get_border(t_style, GtkStateFlags(t_flags), &t_border);
+		GdkRectangle t_rect = p_rect;
+		t_rect.x += t_border.left;
+		t_rect.y += t_border.top;
+		t_rect.width -= t_border.left + t_border.right;
+		t_rect.height -= t_border.top + t_border.bottom;
+		if (t_rect.width > 0 && t_rect.height > 0)
+			paint_focus(p_cr, p_style, t_flags, t_rect);
+	}
+	return MOZ_GTK_SUCCESS;
+}
+
+static gint paint_toggle(cairo_t *p_cr, const GdkRectangle& p_rect, GtkWidgetState *p_state, bool p_selected, bool p_radio)
+{
+	const MCGtk3Metrics& t_metrics = get_metrics();
+	MCGtk3Style t_which = p_radio ? kStyleRadio : kStyleCheck;
+	int t_flags = get_state_flags(p_state);
+	if (p_selected)
+		t_flags |= GTK_STATE_FLAG_CHECKED;
+
+	// Where GTK 2's was drawn: at the left, in the middle of the height
+	GdkRectangle t_box;
+	t_box.x = p_rect.x + t_metrics.indicator_spacing;
+	t_box.y = p_rect.y + (p_rect.height - t_metrics.indicator_size) / 2;
+	t_box.width = t_box.height = t_metrics.indicator_size;
+
+	paint_box(p_cr, t_which, t_flags, t_box);
+	if (p_selected)
+	{
+		GtkStyleContext *t_style = get_style(t_which);
+		gtk_style_context_set_state(t_style, GtkStateFlags(t_flags));
+		if (p_radio)
+			gtk_render_option(t_style, p_cr, t_box.x, t_box.y, t_box.width, t_box.height);
+		else
+			gtk_render_check(t_style, p_cr, t_box.x, t_box.y, t_box.width, t_box.height);
+	}
+	if (p_state->focused && !p_state->disabled)
+	{
+		GdkRectangle t_focus;
+		t_focus.x = t_box.x - t_metrics.indicator_spacing;
+		t_focus.y = t_box.y - t_metrics.indicator_spacing;
+		t_focus.width = t_box.width + 2 * t_metrics.indicator_spacing;
+		t_focus.height = t_box.height + 2 * t_metrics.indicator_spacing;
+		paint_focus(p_cr, t_which, t_flags, t_focus);
+	}
+	return MOZ_GTK_SUCCESS;
+}
+
+static gint paint_scrollbar_button(cairo_t *p_cr, const GdkRectangle& p_rect, GtkWidgetState *p_state, GtkArrowType p_type)
+{
+	bool t_vertical = p_type == GTK_ARROW_UP || p_type == GTK_ARROW_DOWN;
+	bool t_backward = p_type == GTK_ARROW_UP || p_type == GTK_ARROW_LEFT;
+	MCGtk3Style t_which;
+	if (t_vertical)
+		t_which = t_backward ? kStyleVScrollbarButtonUp : kStyleVScrollbarButtonDown;
+	else
+		t_which = t_backward ? kStyleHScrollbarButtonUp : kStyleHScrollbarButtonDown;
+
+	paint_box(p_cr, t_vertical ? kStyleVScrollbarTrough : kStyleHScrollbarTrough, GTK_STATE_FLAG_NORMAL, p_rect);
+	int t_flags = get_state_flags(p_state);
+	paint_box(p_cr, t_which, t_flags, p_rect);
+	paint_arrow(p_cr, t_which, t_flags, p_type, p_rect, MIN(p_rect.width, p_rect.height) / 2 + 1);
+	return MOZ_GTK_SUCCESS;
+}
+
+static gint paint_scrollbar_track(cairo_t *p_cr, const GdkRectangle& p_rect, GtkWidgetState *p_state, bool p_vertical)
+{
+	int t_flags = p_state->disabled ? GTK_STATE_FLAG_INSENSITIVE : GTK_STATE_FLAG_NORMAL;
+	paint_box(p_cr, p_vertical ? kStyleVScrollbar : kStyleHScrollbar, t_flags, p_rect);
+	paint_box(p_cr, p_vertical ? kStyleVScrollbarTrough : kStyleHScrollbarTrough, t_flags, p_rect);
+	return MOZ_GTK_SUCCESS;
+}
+
+static gint paint_scrollbar_thumb(cairo_t *p_cr, const GdkRectangle& p_rect, GtkWidgetState *p_state, bool p_vertical)
+{
+	GdkRectangle t_rect = p_rect;
+	if (p_vertical)
+		t_rect.y += 1, t_rect.height -= 2;
+	else
+		t_rect.x += 1, t_rect.width -= 2;
+	// (with its margin, which some themes keep between it and the track)
+	paint_box(p_cr, p_vertical ? kStyleVScrollbarSlider : kStyleHScrollbarSlider,
+	          get_state_flags(p_state) & ~GTK_STATE_FLAG_FOCUSED, t_rect, true);
+	return MOZ_GTK_SUCCESS;
+}
+
+// Fill a rectangle with one of the theme's colours
+static void fill_rect(cairo_t *p_cr, const GdkRectangle& p_rect, const MCGtk3Color& p_color)
+{
+	cairo_set_source_rgba(p_cr, p_color.red / 65535.0, p_color.green / 65535.0, p_color.blue / 65535.0, 1.0);
+	cairo_rectangle(p_cr, p_rect.x, p_rect.y, p_rect.width, p_rect.height);
+	cairo_fill(p_cr);
+}
+
+static gint paint_entry(cairo_t *p_cr, const GdkRectangle& p_rect, GtkWidgetState *p_state)
+{
+	MCGtk3Color t_color;
+	moz_gtk3_get_color(MOZ_GTK3_COLOR_BASE, p_state->disabled ? GTK_STATE_INSENSITIVE : GTK_STATE_NORMAL, t_color);
+	fill_rect(p_cr, p_rect, t_color);
+	return MOZ_GTK_SUCCESS;
+}
+
+static gint paint_entry_frame(cairo_t *p_cr, const GdkRectangle& p_rect, GtkWidgetState *p_state)
+{
+	int t_flags = get_state_flags(p_state) & ~(GTK_STATE_FLAG_PRELIGHT | GTK_STATE_FLAG_ACTIVE);
+	GtkStyleContext *t_style = get_style(kStyleEntry);
+	gtk_style_context_set_state(t_style, GtkStateFlags(t_flags));
+	gtk_render_frame(t_style, p_cr, p_rect.x, p_rect.y, p_rect.width, p_rect.height);
+	return MOZ_GTK_SUCCESS;
+}
+
+static gint paint_dropdown(cairo_t *p_cr, const GdkRectangle& p_rect, GtkWidgetState *p_state)
+{
+	paint_button(p_cr, p_rect, p_state, kStyleComboButton);
+	paint_arrow(p_cr, kStyleComboArrow, get_state_flags(p_state), GTK_ARROW_DOWN, p_rect,
+	            MIN(16, MIN(p_rect.width, p_rect.height) * 2 / 3));
+	return MOZ_GTK_SUCCESS;
+}
+
+// An option menu: a button with its arrow at the right
+static gint paint_option_button(cairo_t *p_cr, const GdkRectangle& p_rect, GtkWidgetState *p_state)
+{
+	paint_button(p_cr, p_rect, p_state, kStyleComboButton);
+	GdkRectangle t_arrow = p_rect;
+	int t_size = MIN(16, MIN(p_rect.width, p_rect.height) * 2 / 3);
+	t_arrow.width = t_size;
+	t_arrow.x = p_rect.x + p_rect.width - t_size - 5;
+	paint_arrow(p_cr, kStyleComboArrow, get_state_flags(p_state), GTK_ARROW_DOWN, t_arrow, t_size);
+	return MOZ_GTK_SUCCESS;
+}
+
+static gint paint_frame(cairo_t *p_cr, const GdkRectangle& p_rect)
+{
+	paint_box(p_cr, kStyleWindow, GTK_STATE_FLAG_NORMAL, p_rect);
+	paint_box(p_cr, kStyleFrame, GTK_STATE_FLAG_NORMAL, p_rect);
+	return MOZ_GTK_SUCCESS;
+}
+
+static gint paint_listbox(cairo_t *p_cr, const GdkRectangle& p_rect)
+{
+	paint_frame(p_cr, p_rect);
+	// White, whatever the theme, as with GTK 2
+	const MCGtk3Color t_white = { 65535, 65535, 65535 };
+	gint t_border = get_metrics().frame_border;
+	GdkRectangle t_rect = { p_rect.x + t_border, p_rect.y + t_border, p_rect.width - 2 * t_border, p_rect.height - 2 * t_border };
+	if (t_rect.width > 0 && t_rect.height > 0)
+		fill_rect(p_cr, t_rect, t_white);
+	return MOZ_GTK_SUCCESS;
+}
+
+static gint paint_tab(cairo_t *p_cr, const GdkRectangle& p_rect, gint p_flags)
+{
+	GdkRectangle t_rect = p_rect;
+	// A tab overlaps the one before it by 2 pixels, as GTK 2's did
+	if ((p_flags & MOZ_GTK_TAB_FIRST) == 0)
+	{
+		t_rect.x -= 2;
+		t_rect.width += 2;
+	}
+
+	MCGtk3Style t_header, t_which;
+	if (p_flags & MOZ_GTK_TAB_POS_BOTTOM)
+		t_header = kStyleHeaderBottom, t_which = kStyleTabBottom;
+	else if (p_flags & MOZ_GTK_TAB_POS_LEFT)
+		t_header = kStyleHeaderLeft, t_which = kStyleTabLeft;
+	else if (p_flags & MOZ_GTK_TAB_POS_RIGHT)
+		t_header = kStyleHeaderRight, t_which = kStyleTabRight;
+	else
+		t_header = kStyleHeaderTop, t_which = kStyleTabTop;
+
+	// GTK 3's tabs are on a strip that goes along the whole notebook, and
+	// a theme may draw no edges of the tabs themselves. The engine has only
+	// the tabs, so each has its piece of the strip, in the notebook's frame.
+	paint_box(p_cr, t_header, GTK_STATE_FLAG_NORMAL, t_rect);
+	GtkStyleContext *t_frame = get_style(kStyleNotebook);
+	gtk_style_context_set_state(t_frame, GTK_STATE_FLAG_NORMAL);
+	gtk_render_frame(t_frame, p_cr, t_rect.x, t_rect.y, t_rect.width, t_rect.height);
+	paint_box(p_cr, t_which, (p_flags & MOZ_GTK_TAB_SELECTED) != 0 ? GTK_STATE_FLAG_CHECKED : GTK_STATE_FLAG_NORMAL, t_rect);
+	return MOZ_GTK_SUCCESS;
+}
+
+static gint paint_tab_panel(cairo_t *p_cr, const GdkRectangle& p_rect, gint p_gap_start, gint p_gap_length)
+{
+	GtkStyleContext *t_style = get_style(kStyleNotebook);
+	gtk_style_context_set_state(t_style, GTK_STATE_FLAG_NORMAL);
+	paint_box(p_cr, kStyleWindow, GTK_STATE_FLAG_NORMAL, p_rect);
+	gtk_render_background(t_style, p_cr, p_rect.x, p_rect.y, p_rect.width, p_rect.height);
+	paint_box(p_cr, kStyleNotebookPage, GTK_STATE_FLAG_NORMAL, p_rect);
+
+	// The frame, but for the gap that the selected tab is over
+	GtkBorder t_border;
+	gtk_style_context_get_border(t_style, GTK_STATE_FLAG_NORMAL, &t_border);
+	cairo_save(p_cr);
+	gint t_start = MAX(p_gap_start, 0);
+	gint t_end = MIN(p_gap_start + p_gap_length, p_rect.width);
+	if (t_end > t_start)
+	{
+		cairo_rectangle(p_cr, p_rect.x, p_rect.y, t_start, t_border.top);
+		cairo_rectangle(p_cr, p_rect.x + t_end, p_rect.y, p_rect.width - t_end, t_border.top);
+		cairo_rectangle(p_cr, p_rect.x, p_rect.y + t_border.top, p_rect.width, p_rect.height - t_border.top);
+		cairo_clip(p_cr);
+	}
+	gtk_render_frame(t_style, p_cr, p_rect.x, p_rect.y, p_rect.width, p_rect.height);
+	cairo_restore(p_cr);
+	return MOZ_GTK_SUCCESS;
+}
+
+static gint paint_spin_button(cairo_t *p_cr, const GdkRectangle& p_rect, GtkWidgetState *p_state, gint p_flags)
+{
+	paint_box(p_cr, kStyleSpinButton, p_state->disabled ? GTK_STATE_FLAG_INSENSITIVE : GTK_STATE_FLAG_NORMAL, p_rect);
+	for (int i = 0; i < 2; i++)
+	{
+		GtkArrowType t_type = i == 0 ? GTK_ARROW_UP : GTK_ARROW_DOWN;
+		MCGtk3Style t_which = i == 0 ? kStyleSpinButtonUp : kStyleSpinButtonDown;
+		int t_flags = GTK_STATE_FLAG_NORMAL;
+		if (p_state->disabled || p_flags == (i == 0 ? GTK_POS_TOP : GTK_POS_BOTTOM))
+			t_flags = get_state_flags(p_state);
+		GdkRectangle t_rect = p_rect, t_button, t_arrow;
+		spinbutton_get_rects(t_type, &t_rect, t_button, t_arrow);
+		paint_box(p_cr, t_which, t_flags, t_button);
+		// (a theme's arrow is an icon of its node's, whichever way it is asked
+		// to point, so not the combo box's)
+		paint_arrow(p_cr, i == 0 ? kStyleVScrollbarButtonUp : kStyleVScrollbarButtonDown, t_flags, t_type, t_button, MIN(t_button.width, t_button.height));
+	}
+	return MOZ_GTK_SUCCESS;
+}
+
+// The track of a slider: as thick as the theme has it, in the middle
+// The menu item that the pointer is on. GTK 2's covered what was behind it, so
+// it looked the same, and its words could be read, in a window of any colour.
+// A theme's for GTK 3 can let that show (Yaru's is the text's colour at 15%),
+// so such a one is drawn on the theme's own background
+static gint paint_menu_item_highlight(cairo_t *p_cr, const GdkRectangle& p_rect)
+{
+	if ((sample_box(kStyleMenuItem, GTK_STATE_FLAG_PRELIGHT, false) >> 24) != 0xff)
+		paint_box(p_cr, kStyleWindow, GTK_STATE_FLAG_NORMAL, p_rect);
+	paint_box(p_cr, kStyleMenuItem, GTK_STATE_FLAG_PRELIGHT, p_rect);
+	return MOZ_GTK_SUCCESS;
+}
+
+static gint paint_scale_track(cairo_t *p_cr, const GdkRectangle& p_rect, bool p_vertical)
+{
+	MCGtk3Style t_which = p_vertical ? kStyleVScaleTrough : kStyleHScaleTrough;
+	GtkStyleContext *t_style = get_style(t_which);
+	gint t_thickness = 0;
+	GtkBorder t_border;
+	gtk_style_context_get_ptr(t_style, GTK_STATE_FLAG_NORMAL, p_vertical ? "min-width" : "min-height", &t_thickness, NULL);
+	gtk_style_context_get_border(t_style, GTK_STATE_FLAG_NORMAL, &t_border);
+	t_thickness += p_vertical ? t_border.left + t_border.right : t_border.top + t_border.bottom;
+	if (t_thickness < 4)
+		t_thickness = 4;
+
+	GdkRectangle t_rect = p_rect;
+	if (p_vertical && t_thickness < t_rect.width)
+	{
+		t_rect.x += (t_rect.width - t_thickness) / 2;
+		t_rect.width = t_thickness;
+	}
+	else if (!p_vertical && t_thickness < t_rect.height)
+	{
+		t_rect.y += (t_rect.height - t_thickness) / 2;
+		t_rect.height = t_thickness;
+	}
+	paint_box(p_cr, t_which, GTK_STATE_FLAG_NORMAL, t_rect);
+	return MOZ_GTK_SUCCESS;
+}
+
+static gint paint_progress_chunk(cairo_t *p_cr, const GdkRectangle& p_rect, bool p_vertical)
+{
+	paint_box(p_cr, p_vertical ? kStyleVProgressBar : kStyleHProgressBar, GTK_STATE_FLAG_NORMAL, p_rect);
+	return MOZ_GTK_SUCCESS;
+}
+
+static gint paint_gripper(cairo_t *p_cr, const GdkRectangle& p_rect, GtkWidgetState *p_state)
+{
+	GtkStyleContext *t_style = get_style(kStyleHandle);
+	gtk_style_context_set_state(t_style, get_state_flags(p_state));
+	gtk_render_background(t_style, p_cr, p_rect.x, p_rect.y, p_rect.width, p_rect.height);
+	gtk_render_handle(t_style, p_cr, p_rect.x, p_rect.y, p_rect.width, p_rect.height);
+	return MOZ_GTK_SUCCESS;
+}
+
+gint moz_gtk_widget_paint(GtkThemeWidgetType p_widget, cairo_t *p_cr,
+                          GdkRectangle *p_rect, GdkRectangle *p_cliprect,
+                          GtkWidgetState *p_state, gint p_flags)
+{
+	cairo_save(p_cr);
+	cairo_rectangle(p_cr, p_cliprect->x, p_cliprect->y, p_cliprect->width, p_cliprect->height);
+	cairo_clip(p_cr);
+
+	const GdkRectangle& t_rect = *p_rect;
+	gint t_result = MOZ_GTK_SUCCESS;
+	switch (p_widget)
+	{
+	case MOZ_GTK_BUTTON:
+		t_result = paint_button(p_cr, t_rect, p_state, kStyleButton);
+		break;
+	case MOZ_GTK_CHECKBUTTON:
+	case MOZ_GTK_RADIOBUTTON:
+		t_result = paint_toggle(p_cr, t_rect, p_state, p_flags != 0, p_widget == MOZ_GTK_RADIOBUTTON);
+		break;
+	case MOZ_GTK_SCROLLBAR_BUTTON:
+		t_result = paint_scrollbar_button(p_cr, t_rect, p_state, (GtkArrowType)p_flags);
+		break;
+	case MOZ_GTK_SCROLLBAR_TRACK_HORIZONTAL:
+	case MOZ_GTK_SCROLLBAR_TRACK_VERTICAL:
+		t_result = paint_scrollbar_track(p_cr, t_rect, p_state, p_widget == MOZ_GTK_SCROLLBAR_TRACK_VERTICAL);
+		break;
+	case MOZ_GTK_SCROLLBAR_THUMB_HORIZONTAL:
+	case MOZ_GTK_SCROLLBAR_THUMB_VERTICAL:
+		t_result = paint_scrollbar_thumb(p_cr, t_rect, p_state, p_widget == MOZ_GTK_SCROLLBAR_THUMB_VERTICAL);
+		break;
+	case MOZ_GTK_GRIPPER:
+		t_result = paint_gripper(p_cr, t_rect, p_state);
+		break;
+	case MOZ_GTK_ENTRY:
+		t_result = paint_entry(p_cr, t_rect, p_state);
+		break;
+	case MOZ_GTK_ENTRY_FRAME:
+		t_result = paint_entry_frame(p_cr, t_rect, p_state);
+		break;
+	case MOZ_GTK_DROPDOWN_ARROW:
+		t_result = paint_dropdown(p_cr, t_rect, p_state);
+		break;
+	case MOZ_GTK_TOOLTIP:
+		paint_box(p_cr, kStyleTooltip, GTK_STATE_FLAG_NORMAL, t_rect);
+		break;
+	case MOZ_GTK_FRAME:
+		t_result = paint_frame(p_cr, t_rect);
+		break;
+	case MOZ_GTK_PROGRESSBAR:
+		// (which way it goes is not said: it is as long as it is)
+		paint_box(p_cr, t_rect.height > t_rect.width ? kStyleVProgressTrough : kStyleHProgressTrough, GTK_STATE_FLAG_NORMAL, t_rect);
+		break;
+	case MOZ_GTK_PROGRESS_CHUNK:
+		t_result = paint_progress_chunk(p_cr, t_rect, p_flags == GTK_PROGRESS_BOTTOM_TO_TOP || p_flags == GTK_PROGRESS_TOP_TO_BOTTOM);
+		break;
+	case MOZ_GTK_TAB:
+		t_result = paint_tab(p_cr, t_rect, p_flags);
+		break;
+	case MOZ_GTK_TABPANELS:
+		t_result = paint_tab_panel(p_cr, t_rect, p_state->curpos, p_state->maxpos);
+		break;
+	case MOZ_GTK_OPTIONBUTTON:
+		t_result = paint_option_button(p_cr, t_rect, p_state);
+		break;
+	case MOZ_GTK_LISTBOX:
+		t_result = paint_listbox(p_cr, t_rect);
+		break;
+	case MOZ_GTK_SPINBUTTON:
+		t_result = paint_spin_button(p_cr, t_rect, p_state, p_flags);
+		break;
+	case MOZ_GTK_MENUITEMHIGHLIGHT:
+		t_result = paint_menu_item_highlight(p_cr, t_rect);
+		break;
+	case MOZ_GTK_SCALE_TRACK_VERTICAL:
+	case MOZ_GTK_SCALE_TRACK_HORIZONTAL:
+		t_result = paint_scale_track(p_cr, t_rect, p_widget == MOZ_GTK_SCALE_TRACK_VERTICAL);
+		break;
+	case MOZ_GTK_TOOLBAR:
+	case MOZ_GTK_LABEL:
+		paint_box(p_cr, kStyleWindow, GTK_STATE_FLAG_NORMAL, t_rect);
+		break;
+	default:
+		t_result = MOZ_GTK_UNKNOWN_WIDGET;
+		break;
+	}
+
+	cairo_restore(p_cr);
+	return t_result;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+// GTK 2 had a colour of each kind for each state in a widget's style, and the
+// engine gives them to scripts and draws with them. GTK 3's themes keep names
+// for the same colours. A theme without them gives the colours it draws with.
+
+static bool lookup_color(const char *p_name, GdkRGBA& r_color)
+{
+	return gtk_style_context_lookup_color(get_style(kStyleWindow), p_name, &r_color);
+}
+
+// The colour in the middle of what a node draws on the window's background
+static void sample_background(MCGtk3Style p_style, GtkStateFlags p_flags, GdkRGBA& r_color)
+{
+	uint32_t t_pixel = sample_box(p_style, p_flags, true);
+	r_color.red = ((t_pixel >> 16) & 0xff) / 255.0;
+	r_color.green = ((t_pixel >> 8) & 0xff) / 255.0;
+	r_color.blue = (t_pixel & 0xff) / 255.0;
+	r_color.alpha = 1.0;
+}
+
+static void text_color(MCGtk3Style p_style, GtkStateFlags p_flags, GdkRGBA& r_color)
+{
+	GtkStyleContext *t_style = get_style(p_style);
+	gtk_style_context_set_state(t_style, p_flags);
+	gtk_style_context_get_color(t_style, p_flags, &r_color);
+}
+
+static void get_bg(GtkStateType p_state, GdkRGBA& r_color)
+{
+	if (p_state == GTK_STATE_SELECTED)
+	{
+		if (!lookup_color("theme_selected_bg_color", r_color))
+			sample_background(kStyleMenuItem, GTK_STATE_FLAG_PRELIGHT, r_color);
+	}
+	else if (p_state != GTK_STATE_INSENSITIVE || !lookup_color("insensitive_bg_color", r_color))
+	{
+		if (!lookup_color("theme_bg_color", r_color))
+			sample_background(kStyleWindow, GTK_STATE_FLAG_NORMAL, r_color);
+	}
+}
+
+static void get_base(GtkStateType p_state, GdkRGBA& r_color)
+{
+	// (an active base is the selection without the focus: selected, too)
+	if (p_state == GTK_STATE_SELECTED || p_state == GTK_STATE_ACTIVE)
+		get_bg(GTK_STATE_SELECTED, r_color);
+	else if (p_state != GTK_STATE_INSENSITIVE || !lookup_color("insensitive_base_color", r_color))
+	{
+		if (!lookup_color("theme_base_color", r_color))
+			sample_background(kStyleEntry, p_state == GTK_STATE_INSENSITIVE ? GTK_STATE_FLAG_INSENSITIVE : GTK_STATE_FLAG_NORMAL, r_color);
+	}
+}
+
+static void get_text(GtkStateType p_state, GdkRGBA& r_color)
+{
+	if (p_state == GTK_STATE_SELECTED || p_state == GTK_STATE_ACTIVE)
+	{
+		if (!lookup_color("theme_selected_fg_color", r_color))
+			text_color(kStyleMenuItem, GTK_STATE_FLAG_PRELIGHT, r_color);
+	}
+	else if (p_state == GTK_STATE_INSENSITIVE)
+	{
+		if (!lookup_color("insensitive_fg_color", r_color))
+			text_color(kStyleEntry, GTK_STATE_FLAG_INSENSITIVE, r_color);
+	}
+	else if (!lookup_color("theme_text_color", r_color))
+		text_color(kStyleEntry, GTK_STATE_FLAG_NORMAL, r_color);
+}
+
+// The item that the pointer is on has the theme's own colours for it, which
+// need not be the ones of selected text (Yaru's are not): its words are read
+// on what paint_menu_item_highlight draws
+static bool is_menu_highlight(GtkStateType p_state)
+{
+	return p_state == GTK_STATE_SELECTED || p_state == GTK_STATE_PRELIGHT;
+}
+
+static void get_menu_bg(GtkStateType p_state, GdkRGBA& r_color)
+{
+	if (is_menu_highlight(p_state))
+		sample_background(kStyleMenuItem, GTK_STATE_FLAG_PRELIGHT, r_color);
+	else
+		get_bg(p_state, r_color);
+}
+
+static void get_menu_text(GtkStateType p_state, GdkRGBA& r_color)
+{
+	if (is_menu_highlight(p_state) || p_state == GTK_STATE_ACTIVE)
+		text_color(kStyleMenuItem, GTK_STATE_FLAG_PRELIGHT, r_color);
+	else if (p_state == GTK_STATE_INSENSITIVE)
+		get_text(p_state, r_color);
+	else if (!lookup_color("theme_fg_color", r_color))
+		text_color(kStyleMenuItem, GTK_STATE_FLAG_NORMAL, r_color);
+}
+
+// GTK 2's gtk_style_shade: the light and dark edges are the background with
+// its lightness and saturation multiplied
+static double hls_value(double p_m1, double p_m2, double p_hue)
+{
+	while (p_hue > 360)
+		p_hue -= 360;
+	while (p_hue < 0)
+		p_hue += 360;
+	if (p_hue < 60)
+		return p_m1 + (p_m2 - p_m1) * p_hue / 60;
+	if (p_hue < 180)
+		return p_m2;
+	if (p_hue < 240)
+		return p_m1 + (p_m2 - p_m1) * (240 - p_hue) / 60;
+	return p_m1;
+}
+
+static void shade(GdkRGBA& x_color, double p_factor)
+{
+	double t_max = MAX(x_color.red, MAX(x_color.green, x_color.blue));
+	double t_min = MIN(x_color.red, MIN(x_color.green, x_color.blue));
+	double t_lightness = (t_max + t_min) / 2, t_saturation = 0, t_hue = 0;
+	double t_delta = t_max - t_min;
+	if (t_delta > 0)
+	{
+		t_saturation = t_lightness <= 0.5 ? t_delta / (t_max + t_min) : t_delta / (2 - t_max - t_min);
+		if (x_color.red == t_max)
+			t_hue = (x_color.green - x_color.blue) / t_delta;
+		else if (x_color.green == t_max)
+			t_hue = 2 + (x_color.blue - x_color.red) / t_delta;
+		else
+			t_hue = 4 + (x_color.red - x_color.green) / t_delta;
+		t_hue *= 60;
+	}
+	t_lightness = CLAMP(t_lightness * p_factor, 0.0, 1.0);
+	t_saturation = CLAMP(t_saturation * p_factor, 0.0, 1.0);
+
+	double t_m2 = t_lightness <= 0.5 ? t_lightness * (1 + t_saturation) : t_lightness + t_saturation - t_lightness * t_saturation;
+	double t_m1 = 2 * t_lightness - t_m2;
+	if (t_saturation == 0)
+		x_color.red = x_color.green = x_color.blue = t_lightness;
+	else
+	{
+		x_color.red = hls_value(t_m1, t_m2, t_hue + 120);
+		x_color.green = hls_value(t_m1, t_m2, t_hue);
+		x_color.blue = hls_value(t_m1, t_m2, t_hue - 120);
+	}
+}
+
+static uint2 to_component(double p_value)
+{
+	return (uint2)(CLAMP(p_value, 0.0, 1.0) * 65535 + 0.5);
+}
+
+void moz_gtk3_get_color(MCGtk3ColorKind p_kind, GtkStateType p_state, MCGtk3Color& r_color)
+{
+	GdkRGBA t_color = { 0, 0, 0, 1 };
+	switch (p_kind)
+	{
+	case MOZ_GTK3_COLOR_BG:
+	case MOZ_GTK3_COLOR_LIGHT:
+	case MOZ_GTK3_COLOR_DARK:
+		get_bg(p_state, t_color);
+		if (p_kind == MOZ_GTK3_COLOR_LIGHT)
+			shade(t_color, 1.3);
+		else if (p_kind == MOZ_GTK3_COLOR_DARK)
+			shade(t_color, 0.7);
+		break;
+	case MOZ_GTK3_COLOR_MENU_BG:
+		get_menu_bg(p_state, t_color);
+		break;
+	case MOZ_GTK3_COLOR_BASE:
+		get_base(p_state, t_color);
+		break;
+	case MOZ_GTK3_COLOR_TEXT:
+	case MOZ_GTK3_COLOR_MENU_TEXT:
+		if (p_kind == MOZ_GTK3_COLOR_MENU_TEXT)
+			get_menu_text(p_state, t_color);
+		else
+			get_text(p_state, t_color);
+		// GTK 2 had no colours with alpha: this is what one looks like
+		if (t_color.alpha < 1.0)
+		{
+			GdkRGBA t_under;
+			if (p_kind == MOZ_GTK3_COLOR_MENU_TEXT && is_menu_highlight(p_state))
+				get_menu_bg(p_state, t_under);
+			else
+				get_bg(GTK_STATE_NORMAL, t_under);
+			t_color.red = t_color.red * t_color.alpha + t_under.red * (1 - t_color.alpha);
+			t_color.green = t_color.green * t_color.alpha + t_under.green * (1 - t_color.alpha);
+			t_color.blue = t_color.blue * t_color.alpha + t_under.blue * (1 - t_color.alpha);
+		}
+		break;
+	}
+	r_color.red = to_component(t_color.red);
+	r_color.green = to_component(t_color.green);
+	r_color.blue = to_component(t_color.blue);
+}
+
+PangoFontDescription *moz_gtk3_copy_font(void)
+{
+	PangoFontDescription *t_font = NULL;
+	gtk_style_context_get_ptr(get_style(kStyleWindow), GTK_STATE_FLAG_NORMAL, "font", &t_font, NULL);
+	return t_font;
+}
+
+void moz_gtk_get_widget_color(GtkStateType p_state, uint2 &red, uint2 &green, uint2 &blue)
+{
+	MCGtk3Color t_color;
+	moz_gtk3_get_color(MOZ_GTK3_COLOR_BG, p_state, t_color);
+	red = t_color.red;
+	green = t_color.green;
+	blue = t_color.blue;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+gint moz_gtk_checkbox_get_metrics(gint *r_size, gint *r_spacing)
+{
+	if (r_size)
+		*r_size = get_metrics().indicator_size;
+	if (r_spacing)
+		*r_spacing = get_metrics().indicator_spacing;
+	return MOZ_GTK_SUCCESS;
+}
+
+gint moz_gtk_radiobutton_get_metrics(gint *r_size, gint *r_spacing)
+{
+	return moz_gtk_checkbox_get_metrics(r_size, r_spacing);
+}
+
+gint moz_gtk_get_widget_border(GtkThemeWidgetType p_widget, gint *r_xthickness, gint *r_ythickness)
+{
+	const MCGtk3Metrics& t_metrics = get_metrics();
+	gint t_x, t_y;
+	switch (p_widget)
+	{
+	case MOZ_GTK_BUTTON:
+	case MOZ_GTK_TOOLBAR:
+	case MOZ_GTK_DROPDOWN_ARROW:
+		t_x = t_y = 2;
+		break;
+	case MOZ_GTK_ENTRY:
+		t_x = t_y = t_metrics.entry_border;
+		break;
+	case MOZ_GTK_TABPANELS:
+		t_x = t_metrics.notebook_xborder;
+		t_y = t_metrics.notebook_yborder;
+		break;
+	case MOZ_GTK_PROGRESSBAR:
+		t_x = t_y = t_metrics.progress_border;
+		break;
+	case MOZ_GTK_FRAME:
+		t_x = t_y = t_metrics.frame_border;
+		break;
+	case MOZ_GTK_CHECKBUTTON_CONTAINER:
+	case MOZ_GTK_RADIOBUTTON_CONTAINER:
+		t_x = t_y = 1;
+		break;
+	case MOZ_GTK_CHECKBUTTON:
+	case MOZ_GTK_RADIOBUTTON:
+	case MOZ_GTK_MENUITEMHIGHLIGHT:
+	case MOZ_GTK_SCROLLBAR_BUTTON:
+	case MOZ_GTK_SCROLLBAR_TRACK_HORIZONTAL:
+	case MOZ_GTK_SCROLLBAR_TRACK_VERTICAL:
+	case MOZ_GTK_SCROLLBAR_THUMB_HORIZONTAL:
+	case MOZ_GTK_SCROLLBAR_THUMB_VERTICAL:
+	case MOZ_GTK_GRIPPER:
+	case MOZ_GTK_TOOLTIP:
+	case MOZ_GTK_LABEL:
+	case MOZ_GTK_PROGRESS_CHUNK:
+	case MOZ_GTK_TAB:
+		t_x = t_y = 0;
+		break;
+	default:
+		return MOZ_GTK_UNKNOWN_WIDGET;
+	}
+	if (r_xthickness)
+		*r_xthickness = t_x;
+	if (r_ythickness)
+		*r_ythickness = t_y;
+	return MOZ_GTK_SUCCESS;
+}
+
+gint moz_gtk_get_dropdown_arrow_size(gint *r_width, gint *r_height)
+{
+	// The button's border and the arrow's 11 pixels, as GTK 2 worked it out
+	if (r_width)
+		*r_width = 2 * (1 + 2) + 11;
+	if (r_height)
+		*r_height = 2 * (1 + 2) + 11;
+	return MOZ_GTK_SUCCESS;
+}
+
+gint moz_gtk_get_scrollbar_metrics(gint *r_slider_width, gint *r_trough_border,
+                                   gint *r_stepper_size, gint *r_stepper_spacing,
+                                   gint *r_min_slider_size, gint *, gint *)
+{
+	const MCGtk3Metrics& t_metrics = get_metrics();
+	if (r_slider_width)
+		*r_slider_width = t_metrics.slider_width;
+	if (r_trough_border)
+		*r_trough_border = t_metrics.trough_border;
+	if (r_stepper_size)
+		*r_stepper_size = t_metrics.stepper_size;
+	if (r_stepper_spacing)
+		*r_stepper_spacing = 0;
+	if (r_min_slider_size)
+		*r_min_slider_size = t_metrics.min_slider_size;
+	return MOZ_GTK_SUCCESS;
+}
+
+gint moz_gtk_get_slider_metrics(gint *r_slider_width, gint *r_trough_border,
+                                gint *r_stepper_size, gint *r_stepper_spacing,
+                                gint *r_min_slider_size, gint *, gint *)
+{
+	const MCGtk3Metrics& t_metrics = get_metrics();
+	moz_gtk_get_scrollbar_metrics(r_slider_width, r_trough_border, r_stepper_size, r_stepper_spacing, r_min_slider_size, NULL, NULL);
+	if (r_slider_width)
+		*r_slider_width = t_metrics.scale_slider_width;
+	if (r_min_slider_size)
+		*r_min_slider_size = t_metrics.scale_min_slider_size;
+	return MOZ_GTK_SUCCESS;
+}
+
+// Where the arrows of a pair of small ones are: lnxgtkthemedrawing.cpp's sums
+void spinbutton_get_rects(GtkArrowType p_type, GdkRectangle *p_rect,
+                          GdkRectangle &r_button, GdkRectangle &r_arrow)
+{
+	r_button.x = p_rect->x;
+	r_button.width = p_rect->width;
+	if (p_type == GTK_ARROW_UP)
+	{
+		r_button.y = p_rect->y;
+		r_button.height = p_rect->height / 2;
+	}
+	else
+	{
+		r_button.y = p_rect->y + p_rect->height / 2;
+		r_button.height = (p_rect->height + 1) / 2;
+	}
+	r_arrow = r_button;
+}
+
+gint moz_gtk_shutdown(void)
+{
+	for (int i = 0; i < kStyleCount; i++)
+		if (s_styles[i] != NULL)
+		{
+			g_object_unref(s_styles[i]);
+			s_styles[i] = NULL;
+		}
+	s_metrics = NULL;
+	return MOZ_GTK_SUCCESS;
+}

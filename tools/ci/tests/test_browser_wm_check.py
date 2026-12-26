@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 # Copyright (C) 2026 OXT-Beyond contributors.
 #
 # This file is part of OXT-Beyond.
@@ -14,32 +15,75 @@
 # You should have received a copy of the GNU General Public License
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
-"""tools/ci/browser_wm_check.py: a suspend is shown with where in the run
-it came (the step before it and the line after it), so that a failure
-says when the application lost the keyboard."""
+"""Which suspends the browser window manager check (tools/ci/browser_wm_check.py)
+takes for a fault: every one but those that come as a stack closes, which the
+window manager makes (see its step 2).
+
+    python3 -m unittest test_browser_wm_check     (in tools/ci/tests)
+"""
 
 import os
 import sys
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+HERE = os.path.dirname(os.path.abspath(__file__))
+CI = os.path.dirname(HERE)
+sys.path.insert(0, CI)
+import browser_wm_check as check  # noqa: E402
 
-import browser_wm_check  # noqa: E402
+RUN = ['READY 1', 'PAGE WMCheckA xyz', 'FIELD 1 abcdef', 'CLOSE WMCheckA', 'CLOSED WMCheckA', 'READY 2', 'READY 3',
+       'FIELD 3 ghi', 'READY 4', 'DONE']
+PAIR = ['EVENT suspend: WMCheckA ', 'EVENT resume: WMCheckA ']
+
+
+def with_pair_after(line):
+    i = RUN.index(line) + 1
+    return RUN[:i] + PAIR + RUN[i:]
+
+
+class TheSuspends(unittest.TestCase):
+
+    def test_a_run_without_one(self):
+        self.assertEqual(check.suspends(RUN), [])
+
+    def test_one_that_comes_as_the_stack_closes_does_not_count(self):
+        self.assertEqual(check.suspends(with_pair_after('CLOSE WMCheckA')), [])
+
+    def test_every_other_one_counts(self):
+        for line in RUN:
+            if line not in ('CLOSE WMCheckA', 'DONE'):
+                with self.subTest(after=line):
+                    lines = with_pair_after(line)
+                    self.assertEqual(check.suspends(lines), [RUN.index(line) + 1])
+                    self.assertIn('>> EVENT suspend', check.around(lines, RUN.index(line) + 1))
+
+    def test_the_script_marks_each_close(self):
+        with open(check.SCRIPT, encoding='utf-8') as f:
+            lines = [v.strip() for v in f]
+        closes = [i for i, v in enumerate(lines) if v.startswith('close stack ')]
+        self.assertTrue(closes)
+        for i in closes:
+            name = lines[i].split('"')[1]
+            self.assertEqual(lines[i - 1], 'logLine "CLOSE %s"' % name)
+            self.assertEqual(lines[i + 1:i + 3], ['wait 1 second with messages', 'logLine "CLOSED %s"' % name])
 
 
 class WhereASuspendCame(unittest.TestCase):
+    """A suspend is shown with where in the run it came (the step before it
+    and the line after it), so that a failure says when the application lost
+    the keyboard."""
 
     def test_the_step_before_and_the_line_after(self):
         lines = ['INFO platform=Linux', 'READY 1', 'FIELD 1 abcdef', 'RECT WMCheckA 1,2,3,4',
                  'EVENT suspend: WMCheckA', 'EVENT resume: WMCheckA', 'READY 2', 'DONE']
-        self.assertEqual(browser_wm_check.around(lines, 4),
+        self.assertEqual(check.around(lines, 4),
                          'FIELD 1 abcdef / >> EVENT suspend: WMCheckA / EVENT resume: WMCheckA')
 
     def test_one_at_the_start_or_the_end(self):
         lines = ['INFO platform=Linux', 'EVENT suspend: WMKeeper']
-        self.assertEqual(browser_wm_check.around(lines, 1),
+        self.assertEqual(check.around(lines, 1),
                          'INFO platform=Linux / >> EVENT suspend: WMKeeper')
-        self.assertEqual(browser_wm_check.around(['EVENT suspend: WMCheckB'], 0), '>> EVENT suspend: WMCheckB')
+        self.assertEqual(check.around(['EVENT suspend: WMCheckB'], 0), '>> EVENT suspend: WMCheckB')
 
 
 if __name__ == '__main__':

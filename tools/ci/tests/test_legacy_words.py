@@ -341,7 +341,8 @@ class TheEngine(unittest.TestCase):
     def test_getforecolor_asks_after_every_colour_of_the_users_own(self):
         # its own colour or pattern, the disabled grey, and every colour or
         # pattern it inherits are found before the theme's
-        inherit = self.fore.index('return parent->getforecolor(p_di, rev, hilite, c, r_pattern, x, y, dc_type, o, selected);')
+        inherit = self.fore.index('return parent->getforecolor(p_di, rev, hilite, c, r_pattern, x, y, dc_type, o, selected, '
+                                  'past_patterns);')
         theme = self.fore.index('if (which == P_FORE_COLOR && !selected && !rev)\n'
                                 '                o -> getlegacywords(p_di, dc_type, c);')
         end = self.fore.index('if (di == DI_FORE && !rev && !selected)\n'

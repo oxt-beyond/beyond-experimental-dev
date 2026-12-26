@@ -35,7 +35,12 @@ That engine then runs tools/ci/media-check.livecodescript, which
   - loads the browser widget from the layout's Extensions, opens a page
     this script serves on 127.0.0.1, and checks that the page loads, that
     its JavaScript calls a handler of the script (javascriptHandlers) and
-    that the widget's htmlText is the page after its JavaScript ran;
+    that the widget's htmlText is the page after its JavaScript ran. With
+    CEF it also asks for the htmlText while another handler runs scripts in
+    the page, which must still be the page, and while the page is too busy
+    to answer and is replaced or its browser closed, which must not leave
+    the handler waiting; and it closes the browser while its page calls a
+    handler;
   - does the same with revBrowser (revBrowserOpenCef; on macOS
     revBrowserOpen), loaded from the runtime's Externals by a stack's
     externals property, as in a standalone;

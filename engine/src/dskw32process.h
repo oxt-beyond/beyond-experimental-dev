@@ -21,8 +21,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
-// The part of the Windows system that starts other programs: shell(), "open
-// process" and "kill process"
+// The part of the Windows system that starts other programs, shell(), "open
+// process" and "kill process", and the environment that they get
 struct MCWindowsProcesses: public MCWindowsFiles
 {
 	virtual bool Shell(MCStringRef p_command, MCDataRef& r_data, int& r_retcode);
@@ -31,6 +31,9 @@ struct MCWindowsProcesses: public MCWindowsFiles
 	virtual void CloseProcess(uint2 p_index);
 	virtual void Kill(int4 p_pid, int4 p_sig);
 	virtual void KillAll(void);
+
+	virtual void SetEnv(MCStringRef p_name, MCStringRef p_value);
+	virtual bool GetEnv(MCStringRef p_name, MCStringRef& r_value);
 
 private:
 	bool StartElevatedProcess(MCStringRef p_cmd_line, struct MCWindowsProgram& r_program, bool& r_access_denied);

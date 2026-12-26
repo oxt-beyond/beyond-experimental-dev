@@ -86,3 +86,84 @@ private command __TestRoundTripRSA pString, pPublicKey, pPublicKeyFormat, pPriva
       TestAssert "decrypt with private key" & tPass && pPrivateKeyFormat, it is pString
    end if
 end __TestRoundTripRSA
+
+-- A key of more than 2048 bit is an error. Its number was whatever was in
+-- memory (0, 32765...), and so could be the text of any other error here
+on TestEncryptWithTooManyBits
+   local tKey, tError, tText
+   put "0123456789abcdef" into tKey
+   repeat for each item tBits in "2049,4096,65535"
+      repeat for each item tCipher in "aes-128-cbc,nosuchcipher"
+         repeat for each item tCommand in "encrypt,decrypt"
+            put empty into tError
+            put "as it was" into it
+            try
+               if tCommand is "encrypt" then
+                  encrypt "text" using tCipher with key tKey at tBits bit
+               else
+                  decrypt "text" using tCipher with key tKey at tBits bit
+               end if
+            catch tError
+            end try
+            put tCommand && tCipher && "at" && tBits && "bit" into tText
+            TestAssert tText && "is error 368", item 1 of line 1 of tError is 368
+            TestAssert tText && "leaves it alone", it is "as it was"
+         end repeat
+      end repeat
+   end repeat
+end TestEncryptWithTooManyBits
+
+-- The same when something was wrong before: a key that is none, and a wrong
+-- passphrase, leave two errors with OpenSSL, and the second came into the
+-- result here, in place of the error
+on TestEncryptWithTooManyBitsAfterAnError
+   local tPrivate, tError, tResult, tBefore, tCommand, tText
+   put url ("binfile:" & TestGetInputFile("/private_key_pass.pkcs1")) into tPrivate
+   repeat for each item tBefore in "no key,a wrong passphrase"
+      repeat for each item tCommand in "encrypt,decrypt"
+         if tBefore is "no key" then
+            encrypt "foo" using rsa with public key "no key at all"
+         else
+            encrypt "foo" using rsa with private key tPrivate and passphrase "baz"
+         end if
+         TestAssert tBefore && "is told", the result is not empty
+         put empty into tError
+         put "none" into tResult
+         try
+            if tCommand is "encrypt" then
+               encrypt "text" using "aes-128-cbc" with key "0123456789abcdef" at 4096 bit
+            else
+               decrypt "text" using "aes-128-cbc" with key "0123456789abcdef" at 4096 bit
+            end if
+            put the result into tResult
+         catch tError
+         end try
+         put tCommand && "at 4096 bit after" && tBefore into tText
+         TestAssertIs tText && "is error 368", item 1 of line 1 of tError, 368
+         TestAssertIs tText && "has no result", tResult, "none"
+      end repeat
+   end repeat
+end TestEncryptWithTooManyBitsAfterAnError
+
+-- What is wrong is told in the same way whatever was wrong with the call
+-- before. (Not which error of OpenSSL's: that is the oldest that it still
+-- holds, so it can be one that another test left, where the tests all run in
+-- one program, as on Android.)
+on TestEncryptErrorsInTurn
+   local tKey, tErrors
+   put "0123456789abcdef" into tKey
+   repeat 2 times
+      encrypt "text" using "nosuchcipher" with key tKey
+      TestAssert "no such cipher", the result is "invalid cipher name"
+      decrypt "not whole" using "aes-128-cbc" with key tKey
+      put the result into tErrors[1]
+      encrypt "text" using "aes-128-cbc" with key "short"
+      TestAssert "a short key", the result is "invalid keystring for specified keysize"
+      decrypt "not whole" using "aes-128-cbc" with key tKey
+      put the result into tErrors[2]
+      TestAssert "data that is not whole after no such cipher", tErrors[1] contains "SSL error"
+      TestAssert "data that is not whole after a short key", tErrors[2] contains "SSL error"
+      encrypt "text" using "aes-128-cbc" with key tKey
+      TestAssert "nothing wrong", the result is empty
+   end repeat
+end TestEncryptErrorsInTurn

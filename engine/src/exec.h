@@ -33,6 +33,28 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// OXT-Beyond: marks a function that is done before or after a handler runs
+// that a script calls. The compiler may not make it part of the function that
+// calls it, so its variables are not on the stack while the handler runs. A
+// handler that calls itself has the engine's functions on the stack once for
+// each call, and the recursionLimit is measured in bytes of it: the less they
+// take, the deeper handlers can call each other
+// (recursion-depth.livecodescript).
+//
+// In the web engine it is always part of its caller, as if it were written
+// there, so that handlers go as deep there as they did. A browser has a stack
+// of its own besides the one that the engine measures, and in most of the ways
+// in which handlers call each other it is full first. Then the engine ends,
+// where the recursionLimit would only have ended the script. Deeper calls
+// would add the few ways in which the recursionLimit comes first ("do").
+#ifdef __EMSCRIPTEN__
+#  define MC_NOT_DURING_CALLS inline __attribute__((__always_inline__))
+#else
+#  define MC_NOT_DURING_CALLS ATTRIBUTE_NOINLINE
+#endif
+
+////////////////////////////////////////////////////////////////////////////////
+
 enum MCExecValueType
 {
 	kMCExecValueTypeNone,

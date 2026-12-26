@@ -694,7 +694,7 @@ bool MCLinuxRawClipboard::HasGDK()
             && initialise_weak_link_gobject()
             && initialise_weak_link_gdk();
         if (s_has_gdk)
-            gdk_init(0, NULL);
+            MCLinuxInitGDK();
     }
     return s_has_gdk;
 #else

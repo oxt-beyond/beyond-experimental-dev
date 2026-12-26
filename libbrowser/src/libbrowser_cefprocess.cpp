@@ -491,7 +491,7 @@ bool MCCefHandleGetTitle(CefRefPtr<CefBrowser> p_browser, CefString &r_return_va
 
 ////////////////////////////////////////////////////////////////////////////////
 
-bool MCCefSendStringResult(CefRefPtr<CefBrowser> p_browser, bool p_success, const CefString &p_return_value)
+bool MCCefSendStringResult(CefRefPtr<CefBrowser> p_browser, int p_request, bool p_success, const CefString &p_return_value)
 {
 	bool t_success;
 	t_success = true;
@@ -507,7 +507,8 @@ bool MCCefSendStringResult(CefRefPtr<CefBrowser> p_browser, bool p_success, cons
 		t_args = t_message->GetArgumentList();
 		
 		t_success = t_args->SetBool(0, p_success) &&
-		t_args->SetString(1, p_return_value);
+		t_args->SetString(1, p_return_value) &&
+		t_args->SetInt(2, p_request);
 	}
 	
 	if (t_success)
@@ -516,7 +517,7 @@ bool MCCefSendStringResult(CefRefPtr<CefBrowser> p_browser, bool p_success, cons
 	return t_success;
 }
 
-bool MCCefSendIntResult(CefRefPtr<CefBrowser> p_browser, bool p_success, int p_return_value)
+bool MCCefSendIntResult(CefRefPtr<CefBrowser> p_browser, int p_request, bool p_success, int p_return_value)
 {
 	bool t_success;
 	t_success = true;
@@ -532,7 +533,8 @@ bool MCCefSendIntResult(CefRefPtr<CefBrowser> p_browser, bool p_success, int p_r
 		t_args = t_message->GetArgumentList();
 		
 		t_success = t_args->SetBool(0, p_success) &&
-		t_args->SetInt(1, p_return_value);
+		t_args->SetInt(1, p_return_value) &&
+		t_args->SetInt(2, p_request);
 	}
 	
 	if (t_success)
@@ -737,7 +739,7 @@ public:
 			
 			if (t_success && t_return_value->IsInt())
 			{
-				/* UNCHECKED */ MCCefSendIntResult(p_browser, t_success, t_return_value->GetIntValue());
+				/* UNCHECKED */ MCCefSendIntResult(p_browser, GetRequestNumber(p_message), t_success, t_return_value->GetIntValue());
 				return true;
 			}
 			
@@ -747,7 +749,7 @@ public:
 			
 			if (t_success)
 				t_return_string = t_return_value->GetStringValue();
-			/* UNCHECKED */ MCCefSendStringResult(p_browser, t_success, t_return_string);
+			/* UNCHECKED */ MCCefSendStringResult(p_browser, GetRequestNumber(p_message), t_success, t_return_string);
 			
 			return true;
 		}
@@ -760,7 +762,7 @@ public:
 			t_args_list = p_message->GetArgumentList();
 			t_success = MCCefHandleCallScript(p_browser, t_args_list->GetString(0), t_args_list->GetList(1), t_return_value);
 			
-			/* UNCHECKED */ MCCefSendStringResult(p_browser, t_success, t_return_value);
+			/* UNCHECKED */ MCCefSendStringResult(p_browser, GetRequestNumber(p_message), t_success, t_return_value);
 			
 			return true;
 		}
@@ -771,7 +773,7 @@ public:
 			
 			t_success = MCCefHandleGetSelectedText(p_browser, t_return_value);
 			
-			/* UNCHECKED */ MCCefSendStringResult(p_browser, t_success, t_return_value);
+			/* UNCHECKED */ MCCefSendStringResult(p_browser, GetRequestNumber(p_message), t_success, t_return_value);
 			
 			return true;
 		}
@@ -782,7 +784,7 @@ public:
 			
 			t_success = MCCefHandleGetTitle(p_browser, t_return_value);
 			
-			/* UNCHECKED */ MCCefSendStringResult(p_browser, t_success, t_return_value);
+			/* UNCHECKED */ MCCefSendStringResult(p_browser, GetRequestNumber(p_message), t_success, t_return_value);
 			
 			return true;
 		}
@@ -801,6 +803,14 @@ public:
 	}
 	
 private:
+	// The number the answer to a request brings back: its last argument
+	static int GetRequestNumber(CefRefPtr<CefProcessMessage> p_message)
+	{
+		CefRefPtr<CefListValue> t_args;
+		t_args = p_message->GetArgumentList();
+		return t_args->GetInt(t_args->GetSize() - 1);
+	}
+	
 	bool GetV8Context(CefRefPtr<CefBrowser> p_browser, CefRefPtr<CefV8Context> &r_context)
 	{
 		CefRefPtr<CefFrame> t_frame;

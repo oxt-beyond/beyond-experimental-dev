@@ -321,6 +321,24 @@ class TheReleasesOwnArt(unittest.TestCase):
             self.assertIn('>%s</text>' % self.codename(), drawing)
             self.assertIn('>%s</text>' % draw_branding.short_version(), drawing)
 
+    def test_the_versions_number_stays_within_the_art(self):
+        """A digit more than "0.2.9" is drawn smaller, not over the
+        banner's burst and up to the edges of the installer's image; a
+        number that fits is drawn as large as it always was."""
+        wizard, banner = draw_branding.WIZARD_NUMBER_ROOM, draw_branding.BANNER_NUMBER_ROOM
+        for version, on_wizard, on_banner in (('0.2.7', 150, 190), ('0.2.9', 150, 190), ('0.3.0', 150, 190),
+                                              ('0.2.10', 124, 178), ('0.10.10', 103, 149)):
+            self.assertEqual(draw_branding.number_size(version, 150, wizard), on_wizard, version)
+            self.assertEqual(draw_branding.number_size(version, 190, banner), on_banner, version)
+        self.assertLess(wizard, 534 - 2 * 40)       # a margin at each edge of the installer's image
+        self.assertLess(60 + banner, 1010 - 300)    # from the number's left to the burst's longest streaks
+        # and the drawings use it
+        version = draw_branding.short_version()
+        self.assertIn('font-size="%d" fill="url(#wsky-number)">%s<'
+                      % (draw_branding.number_size(version, 150, wizard), version), draw_branding.wizard())
+        self.assertIn('font-size="%d" fill="url(#bsky-number)">%s<'
+                      % (draw_branding.number_size(version, 190, banner), version), draw_branding.banner())
+
     def test_the_art_has_nothing_of_an_earlier_release(self):
         texts = {name: read('Installer', 'oxt-beyond', 'branding', 'svg', name)
                  for name in ('wizard.svg', 'banner.svg', 'splash-dark.svg', 'splash-light.svg')}

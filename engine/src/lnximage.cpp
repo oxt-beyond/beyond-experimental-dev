@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #include "lnxprefix.h"
 
 #include "globdefs.h"
@@ -104,7 +108,16 @@ bool MCX11BitmapToX11Pixmap(MCBitmap *p_bitmap, Pixmap &r_pixmap)
 		
 	if (t_success)
 	{
+#ifdef _LINUX_GTK3
+		cairo_t *t_cr;
+		t_cr = cairo_create(t_pixmap);
+		cairo_set_operator(t_cr, CAIRO_OPERATOR_SOURCE);
+		gdk_cairo_set_source_pixbuf(t_cr, p_bitmap, 0, 0);
+		cairo_paint(t_cr);
+		cairo_destroy(t_cr);
+#else
 		((MCScreenDC*)MCscreen)->putimage(t_pixmap, p_bitmap, 0, 0, 0, 0, gdk_pixbuf_get_width(p_bitmap), gdk_pixbuf_get_height(p_bitmap));
+#endif
 		r_pixmap = t_pixmap;
 	}
 	

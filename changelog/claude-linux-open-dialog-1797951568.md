@@ -1,1 +1,0 @@
-- Linux: a file dialog the IDE opens, such as File > Open Stack..., belongs to the frontmost user stack instead of the menu bar, so dragging it no longer drags the menu bar on GNOME (#147)

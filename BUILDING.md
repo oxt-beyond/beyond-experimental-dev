@@ -13,16 +13,10 @@ the HTML5 standalones that the IDE makes; it is built on Linux, and
 The upstream LiveCode instructions for other platforms are still in
 `docs/development/`, but they are not maintained for this project.
 
-The engine build needs a legacy toolchain: the Visual Studio 2017 C++
-compiler (toolset v141, installed as an optional part of Visual Studio
-2022) and Cygwin. That is what the engine's build files and
-the prebuilt third-party libraries were made for. The exception is the
-browser's CEF code on Windows: CEF 156's headers need C++20, so
-revBrowser, `libbrowser-cef.dll`, the two CEF helper processes and
-CEF's wrapper library are built with Visual Studio 2022's own compiler
-(toolset v143) instead (section 2.1). Moving the engine to current
-tools is planned but has not been done yet. Packaging needs Python 3,
-and the installer needs Inno Setup 6.
+The engine is built with Visual Studio 2022's C++ compiler (toolset
+v143), and so are the prebuilt third-party libraries it links. A few
+steps of the build are Unix scripts, which run in Cygwin. Packaging
+needs Python 3, and the installer needs Inno Setup 6.
 
 What you get from the build is a `win-x86_64-bin` folder with the
 engines, externals and tools, and an IDE you can run straight from your
@@ -93,7 +87,7 @@ long while. Later builds only rebuild what changed.
 
 | Tool | Version | Where |
 | --- | --- | --- |
-| Visual Studio 2022 (Build Tools or any edition) | with its own C++ build tools (v143), the v141 toolset, ATL, MFC and a Windows 10/11 SDK | default location |
+| Visual Studio 2022 (Build Tools or any edition) | with its C++ build tools (v143), ATL, MFC and a Windows 10/11 SDK | default location |
 | Python | 3.8 or later, 64-bit | default location, on `PATH` as `python` |
 | Strawberry Perl | any recent 64-bit release | default location, on `PATH` |
 | Git for Windows | any recent release | default location |
@@ -113,32 +107,45 @@ no other Windows 10/11 SDK is known to give a complete build
 (10.0.22621.0 fails). If you get compile errors in Windows SDK headers,
 see [Troubleshooting](#8-troubleshooting).
 
-### 2.1 Visual Studio 2022 with the v141 toolset
+### 2.1 Visual Studio 2022
 
-The generated projects use the VS 2017 C++ toolset (`v141`), which
-Visual Studio 2022 can install as an optional component, and the
-prebuilt libraries were compiled with it. The exceptions are the five
-projects that compile CEF 156's headers, which need C++20: revBrowser
-(`external-revbrowser`), `libbrowser-cef` (`libbrowser-cef.dll`), the
-helpers `libbrowser-cefprocess` and `revbrowser-cefprocess`, and CEF's
-wrapper library (`libcef_library_wrapper`). They are built with Visual
-Studio 2022's own toolset, `v143`, with `/std:c++20`, which is the
-`VC.Tools.x86.x64` component below. You need these components:
+Everything is compiled with Visual Studio 2022's own C++ toolset, `v143`:
+the generated projects name it (`config/win32.gypi`), and the prebuilt
+libraries are built with it. The five projects that compile CEF 156's
+headers are compiled as C++20 (`/std:c++20`), which those headers need:
+revBrowser (`external-revbrowser`), `libbrowser-cef`
+(`libbrowser-cef.dll`), the helpers `libbrowser-cefprocess` and
+`revbrowser-cefprocess`, and CEF's wrapper library
+(`libcef_library_wrapper`). libFoundation is compiled as C++17, and the
+rest as what the compiler takes for granted, C++14. You need these
+components:
 
 | Component ID | What it is |
 | --- | --- |
-| `Microsoft.VisualStudio.Component.VC.Tools.x86.x64` | current MSVC x64/x86 build tools (v143): they compile the browser's CEF code (above), and bring MSBuild and `vcvarsall.bat` |
-| `Microsoft.VisualStudio.Component.VC.v141.x86.x64` | MSVC v141 (VS 2017) x64/x86 build tools, version 14.16 |
-| `Microsoft.VisualStudio.Component.VC.v141.ATL` | ATL for v141 (the engine and revBrowser use ATL) |
-| `Microsoft.VisualStudio.Component.VC.v141.MFC` | MFC for v141 (revBrowser's resource file includes `afxres.h`) |
+| `Microsoft.VisualStudio.Component.VC.Tools.x86.x64` | MSVC x64/x86 build tools (v143): the compiler, MSBuild and `vcvarsall.bat` |
+| `Microsoft.VisualStudio.Component.VC.ATL` | ATL (the engine and revBrowser use ATL) |
+| `Microsoft.VisualStudio.Component.VC.ATLMFC` | MFC (revBrowser's resource file includes `afxres.h`) |
 | `Microsoft.VisualStudio.Component.Windows10SDK.17763` | Windows SDK 10.0.17763.0 |
 
 Another Windows 10 or 11 SDK can be selected instead with
 `WINSDK_VERSION` ([section 5](#5-build)), but CI builds only with
-10.0.17763.0, and 10.0.22621.0 fails (see
-[Troubleshooting](#8-troubleshooting)). SDK 10.0.17763.0 is selected
-because it supports the VS 2017-era v141 compiler and is much closer to
-the generated projects' original 10.0.14393.0 target than current SDKs.
+10.0.17763.0. It is the SDK that every release has been built with, and
+the C library in it is linked into the programs, so another one is a
+change to test on its own.
+
+Until December 2026 the engine and the libraries were built with Visual
+Studio 2017's compiler (toolset v141, which Visual Studio 2022 has as an
+option), and only the CEF projects with v143. The v141 components, if
+you have them, are no longer used. Archives of the prebuilt libraries
+that are named `v141` are not found any more: build them again
+([section 6](#6-prebuilt-libraries)).
+
+**A newer Visual Studio** (2026) has another compiler of its own. It can
+build this with Visual Studio 2022's added to it, as the components
+`Microsoft.VisualStudio.Component.VC.14.44.17.14.x86.x64`,
+`Microsoft.VisualStudio.Component.VC.14.44.17.14.ATL` and
+`Microsoft.VisualStudio.Component.VC.14.44.17.14.MFC`. `make.cmd` looks
+for it there, but CI does not test that.
 
 **New install of the Build Tools.** Download
 [`vs_BuildTools.exe`](https://aka.ms/vs/17/release/vs_BuildTools.exe)
@@ -148,9 +155,8 @@ and run, from a command prompt in the download folder:
 vs_BuildTools.exe --passive --wait --norestart ^
   --add Microsoft.VisualStudio.Workload.VCTools ^
   --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 ^
-  --add Microsoft.VisualStudio.Component.VC.v141.x86.x64 ^
-  --add Microsoft.VisualStudio.Component.VC.v141.ATL ^
-  --add Microsoft.VisualStudio.Component.VC.v141.MFC ^
+  --add Microsoft.VisualStudio.Component.VC.ATL ^
+  --add Microsoft.VisualStudio.Component.VC.ATLMFC ^
   --add Microsoft.VisualStudio.Component.Windows10SDK.17763
 ```
 
@@ -162,21 +168,21 @@ vs_BuildTools.exe --passive --wait --norestart ^
 "C:\Program Files (x86)\Microsoft Visual Studio\Installer\vs_installer.exe" modify ^
   --installPath "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools" ^
   --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 ^
-  --add Microsoft.VisualStudio.Component.VC.v141.x86.x64 ^
-  --add Microsoft.VisualStudio.Component.VC.v141.ATL ^
-  --add Microsoft.VisualStudio.Component.VC.v141.MFC ^
+  --add Microsoft.VisualStudio.Component.VC.ATL ^
+  --add Microsoft.VisualStudio.Component.VC.ATLMFC ^
   --add Microsoft.VisualStudio.Component.Windows10SDK.17763 ^
   --passive --norestart
 ```
 
 You can also tick the same items in the Visual Studio Installer under
 *Modify > Individual components*: "MSVC v143 - VS 2022 C++ x64/x86 build
-tools (Latest)", "MSVC v141 - VS 2017 C++ x64/x86 build tools (v14.16)",
-"C++ ATL for v141 build tools (x86 & x64)", "C++ MFC for v141 build
-tools (x86 & x64)" and "Windows 10 SDK (10.0.17763.0)". The CI build uses
+tools (Latest)", "C++ ATL for latest v143 build tools (x86 & x64)", "C++
+MFC for latest v143 build tools (x86 & x64)" and "Windows 10 SDK
+(10.0.17763.0)". The CI build uses
 [`tools/ci/install-vs-components.ps1`](tools/ci/install-vs-components.ps1),
-which you can also run from an elevated PowerShell prompt; add
-`-VerifyOnly` to check an installation without changing it.
+which you can also run from an elevated PowerShell prompt: it looks what
+is there and adds what is missing. Add `-VerifyOnly` to check an
+installation without changing it.
 
 Microsoft documents the component IDs in
 [Visual Studio Build Tools component directory](https://learn.microsoft.com/en-us/visualstudio/install/workload-component-id-vs-build-tools?view=vs-2022)
@@ -330,9 +336,8 @@ Notes:
 
 - The solution file says "Visual Studio 2015". That is expected: this
   old copy of gyp only knows project formats up to 2015. The projects
-  themselves use the v141 toolset, apart from the five CEF projects,
-  which use v143 (section 2.1), and they build with Visual Studio 2022's
-  MSBuild.
+  themselves use the v143 toolset (section 2.1), and they build with
+  Visual Studio 2022's MSBuild.
 - Configuring also writes `debug_syms_inputs.txt` in the repository
   root (a list of the built programs, used by the debug-symbol build
   steps). The
@@ -368,7 +373,7 @@ for `error`.
 | --- | --- | --- |
 | `BUILDTYPE` | `Release` | `Release` or `Debug`. |
 | `BUILD_PLATFORM` | `win-x86_64` | `win-x86_64`, or `win-x86` for the 32-bit build (into `win-x86-bin`). That one is made for its standalone runtime, `Runtime\Windows\x86-32`, and is not packaged; build its prebuilt libraries first with `prebuilt\build-libraries-windows.ps1 -Arch x86`. |
-| `VSINSTALLDIR` | found with `vswhere` | Visual Studio folder to use. Without it, `make.cmd` picks the newest installation that has the v141 toolset component, then a Visual Studio 2017 installation with the C++ build tools, then the newest installation of any version with the C++ build tools. |
+| `VSINSTALLDIR` | found with `vswhere` | Visual Studio folder to use. Without it, `make.cmd` picks Visual Studio 2022 with its C++ build tools, then the newest installation of any version that has Visual Studio 2022's toolset added (section 2.1), then the newest with any C++ build tools. |
 | `WINSDK_VERSION` | the SDK that `vcvarsall.bat` selected | Windows SDK version passed to MSBuild as `/p:WindowsTargetPlatformVersion`, for example `10.0.17763.0`. |
 | `MSBUILD_EXTRA_ARGS` | empty | Extra arguments added to the end of the MSBuild command line, for example `/v:minimal`. |
 
@@ -406,8 +411,8 @@ powershell -ExecutionPolicy Bypass -File tools\ci\build-windows.ps1
 **Visual Studio IDE.** You can open `build-win-x86_64\livecode\livecode.sln`
 in Visual Studio 2022 to read and debug the code. Building from inside
 Visual Studio is not set up: the generated projects do not name a
-Windows SDK, so the v141 toolset looks for the Windows 8.1 SDK and is
-expected to fail with MSB8036. `make.cmd` passes the SDK version on the
+Windows SDK, so MSBuild looks for the Windows 8.1 SDK and is expected to
+fail with MSB8036. `make.cmd` passes the SDK version on the
 command line, so build with it.
 
 ## 6. Prebuilt libraries
@@ -469,12 +474,12 @@ the tools of section 2 it needs:
 - Cygwin's `make` (ICU's build runs under Cygwin with `cl`), which the
   package list of section 2.5 includes.
 
-The compiler is MSVC v141 (14.16), the toolset the engine is built
-with: a v141 link cannot take static libraries made by a newer
-compiler. The script finds the Visual Studio with the v141 component
-(or uses `VSINSTALLDIR`), calls `vcvarsall.bat` with
-`-vcvars_ver=14.16` and the Windows SDK in `WINSDK_VERSION`, if set, and
-checks that `cl.exe` is MSVC 14.16. OpenSSL is configured with
+The compiler is MSVC v143 (14.30 to 14.44), the toolset the engine is
+built with: a link cannot take static libraries made by a newer
+compiler than its own. The script finds Visual Studio as `make.cmd` does
+(or uses `VSINSTALLDIR`), calls `vcvarsall.bat` with the newest v143 it
+has (`-vcvars_ver`) and the Windows SDK in `WINSDK_VERSION`, if set, and
+checks that `cl.exe` is that one. OpenSSL is configured with
 `no-shared no-module`, so that its static libraries take the C runtime
 of whatever links them and the legacy provider (the older ciphers that
 `encrypt` offers) is built in; ICU is compiled with `/std:c++17`, which
@@ -501,7 +506,7 @@ included). Extract it into `prebuilt\packaged`.
 
 **Debug builds need the debug archives.** Run the script with
 `-Mode debug` as well, and set
-`PREBUILT_WIN32_SUBPLATFORMS=v141_static_debug v141_static_release`
+`PREBUILT_WIN32_SUBPLATFORMS=v143_static_debug v143_static_release`
 (below).
 
 ### Automatic fetch
@@ -541,7 +546,7 @@ through to the script.
 | `PREBUILT_URL` | Where to download what is not in the local folder. Default: `https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/prebuilts-v1`, which holds LiveCode's archives of the versions before 0.2.1-rc.3 only. |
 | `PREBUILT_CACHE_DIR` | Download into this folder instead of `prebuilt\fetched`. |
 | `PREBUILT_WIN32_LIBS` | Which libraries to fetch, for example `OpenSSL Curl`. Default: all five. |
-| `PREBUILT_WIN32_SUBPLATFORMS` | Which variants to fetch. Default: `v141_static_release`; a Debug build needs `v141_static_debug v141_static_release`. |
+| `PREBUILT_WIN32_SUBPLATFORMS` | Which variants to fetch. Default: `v143_static_release`; a Debug build needs `v143_static_debug v143_static_release`. |
 | `PREBUILT_SKIP_VERIFY=1` | Do not check the SHA-256 sums. Only for testing new archives. |
 | `PREBUILT_STRICT=1` | Fail if a downloaded archive has no entry in `prebuilt/SHA256SUMS` (by default that is only a warning). CI sets it. |
 | `PREBUILT_SKIP_FETCH=1` | Fetch nothing, because the libraries are already in `prebuilt/` (built there without packaging them, as `tools/ci/build-web.sh` does). |
@@ -2164,7 +2169,10 @@ a built standalone has them), serves a test page on 127.0.0.1 and runs
 [`tools/ci/media-check.livecodescript`](tools/ci/media-check.livecodescript)
 in that engine: the page must load in the browser widget and in revBrowser
 (revBrowserOpenCef; on macOS revBrowserOpen), its JavaScript must call a
-handler of the script, and a WAV file and
+handler of the script, with CEF the widget's `htmlText` must be the page
+while another handler runs scripts in it, and must not wait for good for a
+page that went away, and the widget must close while its page calls a
+handler, and a WAV file and
 [`tools/ci/media/oxt-check.mp4`](tools/ci/media/oxt-check.mp4) (H.264 and
 AAC; with it an AVI with Motion JPEG and PCM, and a video-only MP4 and
 AVI, which tell a format a player cannot open from a machine without a
@@ -2832,26 +2840,24 @@ Set `WINSDK_VERSION` to an installed SDK and build again, for example
 `set WINSDK_VERSION=10.0.17763.0`. The installed versions are the folder
 names in `C:\Program Files (x86)\Windows Kits\10\Include`.
 
-**Compile errors in Windows SDK headers.** The only earlier build of
-this code known to work (OpenXTalk Lite's) compiled against the Windows 8.1
-SDK. SDK 10.0.22621.0 fails with C2059/C2238 in `winnt.h` while compiling
-`kernel-installer` with v141, which is why CI selects 10.0.17763.0. A
-newer SDK may expose other problems that have not been seen before.
-As a fallback, install the Windows 8.1 SDK (the Visual Studio 2022
-installer does not offer it; Microsoft's
-[Windows SDK archive](https://learn.microsoft.com/en-us/windows/apps/windows-sdk/downloads-archive)
-does), then `set WINSDK_VERSION=8.1` and build again. Please also report
-the error in an issue.
+**Compile errors in Windows SDK headers.** Set `WINSDK_VERSION` to
+`10.0.17763.0`, the SDK that CI builds with, and build again (section
+2.1 has its component). A newer SDK may expose problems that have not
+been seen before: 10.0.22621.0 failed with C2059 and C2238 in `winnt.h`
+while compiling `kernel-installer` with the compiler of Visual Studio
+2017, and has not been tried since. Please also report the error in an
+issue.
 
-**MSB8020: "The build tools for v141 (or v143) cannot be found".** That
-toolset is not installed in the Visual Studio that `make.cmd` picked.
-v141 is the `VC.v141.x86.x64` component, and v143 is Visual Studio
-2022's own `VC.Tools.x86.x64`; Visual Studio 2017 and 2019 do not have
-v143. Add the components from section 2.1, or point `VSINSTALLDIR` at
-the Visual Studio 2022 installation that has them.
+**MSB8020: "The build tools for v143 cannot be found".** That toolset
+is not installed in the Visual Studio that `make.cmd` picked. It is
+Visual Studio 2022's own (`VC.Tools.x86.x64`); Visual Studio 2017 and
+2019 do not have it. Add the components from section 2.1, or point
+`VSINSTALLDIR` at the Visual Studio 2022 installation that has them. If
+the message says v141, the projects are from before December 2026: run
+`config.py` again.
 
-**`atlbase.h` or `afxres.h` not found.** The v141 ATL or MFC component
-is missing (section 2.1).
+**`atlbase.h` or `afxres.h` not found.** The ATL or MFC component is
+missing (section 2.1).
 
 **The build fails in a folder with spaces in its name.** Move or clone
 the repository to a path without spaces, such as `C:\src\OpenXTalk-Beyond`.
@@ -2870,19 +2876,20 @@ during the build.** The prebuilt libraries have not been built: run
 run it with `-Mode debug` as well.
 
 **`build-libraries-windows.ps1` stops** with "NASM not found" (install
-NASM), "cl.exe of MSVC 14.16 (v141) is not first on PATH" (the v141
-toolset is missing: section 2.1), "cmake.exe not found" (install CMake)
-or a missing Cygwin tool (add `make` to Cygwin, section 2.5). ICU's
-configure and build run in Cygwin's bash; their output, and
-`prebuilt\build\windows\icu-<triple>-build\config.log`, show what went
-wrong.
+NASM), "No v143 toolset" or "cl.exe of MSVC ... (v143) is not first on
+PATH" (the C++ build tools are missing: section 2.1), "cmake.exe not
+found" (install CMake) or a missing Cygwin tool (add `make` to Cygwin,
+section 2.5). ICU's configure and build run in Cygwin's bash; their
+output, and `prebuilt\build\windows\icu-<triple>-build\config.log`, show
+what went wrong.
 
 **LNK1104: cannot open file `libcef.lib`, `libcrypto.lib` and so on.**
 The prebuilt libraries are not unpacked for the configuration you are
-building. Check that `prebuilt\unpacked\<Library>\x86_64-win32-v141_static_release`
+building. Check that `prebuilt\unpacked\<Library>\x86_64-win32-v143_static_release`
 (or `_debug` for a Debug build) exists. If in doubt, delete
 `prebuilt\unpacked` and build again; the archives in `prebuilt\fetched`
-are unpacked again.
+are unpacked again. Folders and archives named `v141` are from before
+December 2026: build the libraries again (section 6).
 
 **LNK2038: mismatch detected for 'RuntimeLibrary'.** A Debug build found
 a Release library, or the other way round, usually because a library was
@@ -3013,11 +3020,13 @@ python3 tools/ci/tests/engine_map.py update   # when a new entry has to be
 
 "gyp output compare" ([`.github/workflows/gyp-compare.yml`](.github/workflows/gyp-compare.yml))
 runs on a pull request that changes gyp itself (`gyp/`, `config.py`,
-`config.sh`): it writes the projects of all twelve platforms on one
+`config.sh`): it writes the projects of every platform on one
 Linux machine with the base branch's gyp and with the pull request's
 ([`tools/ci/gyp_compare.py`](tools/ci/gyp_compare.py)), and fails when
 they differ in more than the order of lines or words, or when the new
-gyp writes different projects from one run to the next. It proved the
+gyp writes different projects from one run to the next. A platform that
+the pull request adds has nothing to be compared with, and is only
+named. It proved the
 move of gyp from Python 2.7 to Python 3 (December 2026), and its
 artifact holds both sets of projects. Locally, from the root of the
 tree:
@@ -3041,20 +3050,17 @@ It follows this guide:
    the runner's Python 3.8 or later: every script patch of
    `tools/oxt/ide-stack-patches` is applied to the binary IDE stacks (see
    [Working on the IDE](#11-working-on-the-ide)).
-3. It adds the v141 components to the runner's Visual Studio 2022 with
-   `tools/ci/install-vs-components.ps1`, checks that the image's Python
-   is Python 3.8 or later (gyp and `config.py` run on it) and installs
-   Cygwin. The files the Visual Studio installer adds are cached
-   (`tools/ci/vs-toolset-cache.ps1`), keyed on the runner image, which
-   saves the installer's five minutes: the job "Build win-x86" of main's
-   builds saves them, and every job restores them first, so the script
-   finds the toolset complete. It takes the prebuilt libraries (section 6) from its cache, or,
-   when their versions, build script or sources changed, installs NASM
-   and builds them with `prebuilt/build-libraries-windows.ps1` (OpenSSL,
-   curl, ICU and CEF, then Thirdparty, Release x86_64, about 40 minutes)
-   and caches them; then it fetches them from there
-   (`PREBUILT_STRICT=1`: an archive that had to be downloaded instead
-   would fail the step).
+3. It checks that the runner's Visual Studio 2022 has the components of
+   section 2.1 with `tools/ci/install-vs-components.ps1` (the image has
+   them; the script would add what it no longer has), checks that the
+   image's Python is Python 3.8 or later (gyp and `config.py` run on it)
+   and installs Cygwin. It takes the prebuilt libraries (section 6) from
+   its cache, or, when their versions, build script or sources changed,
+   installs NASM and builds them with
+   `prebuilt/build-libraries-windows.ps1` (OpenSSL, curl, ICU and CEF,
+   then Thirdparty, Release x86_64, about 40 minutes) and caches them;
+   then it fetches them from there (`PREBUILT_STRICT=1`: an archive that
+   had to be downloaded instead would fail the step).
 4. It configures and builds Release x64 with `tools/ci/build-windows.ps1`
    and Windows SDK 10.0.17763.0, and checks the result with
    `tools/ci/verify-build.ps1`.
@@ -3071,7 +3077,8 @@ It follows this guide:
    runs `release.yml` calls, its dry runs included) always include them.
    The files of the
    [xTalk Suite extensions](#xtalk-suite-extensions) are cached in
-   `prebuilt\fetched-assets\xtalk`, keyed on their manifest; they are
+   `prebuilt\fetched-assets\xtalk`, keyed on their manifest, once a
+   package has them all; they are
    left out with the input `no_xtalk_extensions` or the variable
    `OXT_NO_XTALK_EXTENSIONS`, except in release builds, which also write
    `OXT-Beyond-<ver>-xtalk-sources.zip` (see
@@ -3157,6 +3164,12 @@ as the other legs do, plus the standalone check, and uploads
 `OXT-Beyond-linux-x86-bin`; it is not packaged either. It takes the same `no_external_assets` and `no_xtalk_extensions`
 inputs and repository variables as the Windows workflow.
 
+The workflow [`.github/workflows/linux-gtk3.yml`](.github/workflows/linux-gtk3.yml)
+("GTK 3 build (Linux)") builds the Linux engine for GTK 3 every night,
+and puts its package through the same checks. A pull request that changes
+what the two builds do each in their own way runs it too. Nothing it makes
+is published: see [The GTK 3 build](#the-gtk-3-build).
+
 The macOS workflow ([`.github/workflows/build-macos.yml`](.github/workflows/build-macos.yml),
 "Build (macOS)") builds arm64 on `macos-15` and x86_64 on
 `macos-15-intel` (see [Building on macOS](#13-building-on-macos)). It
@@ -3204,7 +3217,9 @@ Each build workflow also runs the job "Docs"
 `ubuntu-24.04` runner, in a few minutes, it generates the
 [documentation](#documentation) with `tools/ci/build_docs.sh` and
 uploads it as the artifact `OXT-Beyond-docs-<windows|linux|macos>`
-(30 days), which the jobs that package put into their checkout. The
+(30 days), which the jobs that package put into their checkout. It keeps
+the sources of the xTalk Suite extensions that it downloads in the
+Actions cache for the next build. The
 Windows build waits for it before it starts; the Linux and macOS
 package jobs need it. When it fails, they fail too.
 
@@ -3897,6 +3912,88 @@ builds in Ubuntu 20.04 with `g++-10` and checks glibc 2.31. Run
 `make config-linux-x86_64` again after changing `CXX`, which gyp writes
 into the Makefiles; the wrapper reads `OXT_CXX20` and `OXT_CXX` as each
 file compiles.
+
+### The GTK 3 build
+
+The Linux engine is a GTK 2 program, and distributions have begun to drop
+GTK 2 (the [engine plan](docs/development/engine-modernization-plan.md),
+section 2.4, says which). The same source also builds an engine that uses
+GTK 3 in its place. The GTK 2 build is the default, and the one that
+releases and nightlies carry. The GTK 3 one is made and checked beside it,
+every night, by
+[`.github/workflows/linux-gtk3.yml`](.github/workflows/linux-gtk3.yml);
+the artifact `OXT-Beyond-linux-x86_64-gtk3` of a run (or `-arm64-gtk3`)
+is a package to try.
+
+**Building it.** For `config.py` it is a platform of its own, with folders
+of its own, so one clone can hold both builds. The clone has GTK 2's
+headers (`thirdparty/headers`) and not GTK 3's, so step 1 needs
+`libgtk-3-dev` as well. Step 2 is the same, and step 3 has the platform's
+name:
+
+```sh
+make config-linux-x86_64-gtk3
+make -C build-linux-x86_64-gtk3/livecode LiveCode-all debug-symbols BUILDTYPE=Release -j"$(nproc)"
+make -C build-linux-x86_64-gtk3/livecode default BUILDTYPE=Release -j"$(nproc)"
+```
+
+The build is then in `linux-x86_64-gtk3-bin`. It is run, checked and
+packaged as `linux-x86_64-bin` is (its package's `--platform` is
+`linux-x86_64` too): `package.py` sees in the engine which GTK it loads,
+and names that one's libraries in the list that the launcher checks.
+[The engine tests](#engine-tests) use files of the clone, so run those of
+one build after those of the other.
+
+**What is different in it.** The server engine, the externals, the
+extensions and the IDE are the same. The engines with windows differ in:
+
+| | GTK 2 | GTK 3 |
+| --- | --- | --- |
+| What chooses it | `linux_gtk` is 2 in `common.gypi` | `config.py` makes it 3 for a platform with `-gtk3` at its end; [`engine/linux-gtk.gypi`](engine/linux-gtk.gypi) then defines `_LINUX_GTK3` and finds the headers |
+| The functions the engine loads from GTK, GDK and X11 as it starts | [`linux.stubs`](engine/src/linux.stubs) | the same file, with the changes in [`linux-gtk3.stubs`](engine/src/linux-gtk3.stubs) laid over it |
+| Controls drawn with the desktop's theme | `lnxgtkthemedrawing.cpp` | `lnxgtk3themedrawing.cpp` |
+| Everything else | the same source | the same source: [`lnxgtk3.h`](engine/src/lnxgtk3.h) has the names that only changed, and where the two GTKs do a thing in two ways there is an `#ifdef _LINUX_GTK3` that says why |
+
+So a change to one of the `lnx*` files is a change to two engines: build
+both, or let the pull request's own run of the workflow do it.
+
+**What a script and a user see.** A script gets the same answers from
+both, and controls that the theme draws look as GTK 3's do. The sizes of
+the theme's parts (a scrollbar's thumb and arrows, a field's border, the box
+of a checkbox) are not GTK 3's: they stay what GTK 2 gave, Adwaita's for
+a theme whose scrollbars have no arrows and GTK 2's plain ones for a theme
+that has them. They can still differ from the GTK 2 build's in two places:
+on a desktop that names no theme, where GTK 2 takes its plain look
+(Raleigh) and GTK 3 takes Adwaita, and under a theme that gave GTK 2 sizes
+of its own. An external that uses GTK 2 itself does not work in the GTK 3
+engine, because one process cannot have both. The browsers run in
+processes of their own, and work in either.
+
+**Checks.** The workflow runs on this build what
+[`build-linux.yml`](.github/workflows/build-linux.yml) runs on the GTK 2
+one. [`test_linux_gtk3_workflow.py`](tools/ci/tests/test_linux_gtk3_workflow.py)
+holds the two together: a check that is added to one, or changed, must be
+in the other as well, or the test must say why it is not.
+[`test_linux_gtk3.py`](tools/ci/tests/test_linux_gtk3.py) checks what each
+build is made of. These four look at what depends on the GTK; both
+workflows run them, and each takes the `standalone-community` of either
+build:
+
+```sh
+python3 tools/ci/linux_gtk_check.py --engine linux-x86_64-gtk3-bin/standalone-community --gtk 3
+python3 tools/ci/drag_drop_check.py --engine linux-x86_64-gtk3-bin/standalone-community \
+  --other linux-x86_64-bin/standalone-community
+python3 tools/ci/term_check.py --engine linux-x86_64-gtk3-bin/standalone-community
+python3 tools/ci/drawing_diff.py check --other-theme --old linux-x86_64-bin/standalone-community \
+  --new linux-x86_64-gtk3-bin/standalone-community --out /tmp/drawing
+```
+
+The first looks at which GTK the engine loads, and that nothing of the
+other comes with it. The second drags text and files inside a program and
+between two, here one of each build. The third sends the engine the signal
+of a logout while it is busy with other things. The last compares what the
+two draw and measure: with `--other-theme` the pixels may differ where the
+theme draws, and nowhere else. They need Xvfb, xdotool and ImageMagick.
 
 ## 13. Building on macOS
 

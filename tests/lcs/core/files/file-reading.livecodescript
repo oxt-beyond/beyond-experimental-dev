@@ -308,6 +308,45 @@ on TestReadUnits
    end if
 end TestReadUnits
 
+-- Nothing asked for is nothing read, and nothing went wrong. (From a file with
+-- an encoding, what the result said was what happened to be in memory.)
+private command __ReadNothing pPath, pHow
+   read from file pPath for 0 chars
+   TestAssertIs pHow & ", 0 chars: the result", the result, empty
+   TestAssertIs pHow & ", 0 chars", it, empty
+   read from file pPath for 0 codepoints
+   TestAssertIs pHow & ", 0 codepoints: the result", the result, empty
+   TestAssertIs pHow & ", 0 codepoints", it, empty
+   read from file pPath for 2 chars
+   TestAssertIs pHow & ", 2 chars after that: the result", the result, empty
+   TestAssertIs pHow & ", 2 chars after that", it, "ab"
+   -- (with some work before each, which leaves other things in memory)
+   repeat with i = 1 to 3
+      get format("%d %s %5.2f", 123456, "abc", 3.14159)
+      read from file pPath at 1 for 0 chars
+      TestAssertIs pHow & ", 0 chars at 1: the result, time" && i, the result, empty
+      TestAssertIs pHow & ", 0 chars at 1, time" && i, it, empty
+   end repeat
+end __ReadNothing
+
+on TestReadNothing
+   local tPath
+   put __File("abcdef") into tPath
+   open file tPath for binary read
+   __ReadNothing tPath, "binary"
+   close file tPath
+   open file tPath for text read
+   __ReadNothing tPath, "text"
+   close file tPath
+   open file tPath for "UTF-8" text read
+   __ReadNothing tPath, "UTF-8"
+   close file tPath
+   put __File(textEncode("abcdef", "UTF-16")) into tPath
+   open file tPath for "UTF-16" text read
+   __ReadNothing tPath, "UTF-16"
+   close file tPath
+end TestReadNothing
+
 on TestEmptyFile
    local tPath
    put __File(empty) into tPath

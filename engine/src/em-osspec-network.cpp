@@ -36,6 +36,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "util.h"
 #include "variable.h"
 #include "socket.h"
+#include "socket_list.h"
 #include "param.h"
 #include "mcstring.h"
 
@@ -555,23 +556,22 @@ MCS_pa(MCSocket *p_socket,
 void
 MCSocketsAppendToSocketList(MCSocket *p_socket)
 {
-	MCU_realloc((char **)&MCsockets, MCnsockets, MCnsockets + 1,
-	            sizeof(MCSocket *));
-	MCsockets[MCnsockets++] = p_socket;
+	/* UNCHECKED */ MCsockets.Add(p_socket);
 }
 
 void
 MCSocketsRemoveFromSocketList(uint32_t p_socket_no)
 {
-	delete MCsockets[p_socket_no];
-	for (uint32_t i = p_socket_no + 1; i < MCnsockets; ++i)
-	{
-		MCsockets[i - 1] = MCsockets[i];
-	}
-	MCnsockets--;
+	MCsockets.Remove(p_socket_no);
 }
 
-/* The socket's reads and writes, and the socket, as opensslsocket.cpp
+void
+MCSocketsDeleteAll(void)
+{
+	MCsockets.Clear();
+}
+
+/* The socket's reads and writes, and the socket, as socket_io.cpp
  * has them where it can */
 
 MCSocketread::MCSocketread(uint4 s, char *u, MCObject *o, MCNameRef m)
@@ -693,7 +693,7 @@ MCSocket::close()
 		MCEmscriptenSocketClose(uint32_t(fd));
 }
 
-/* As opensslsocket.cpp's */
+/* As socket_io.cpp's */
 Boolean
 MCSocket::read_done()
 {
@@ -755,7 +755,7 @@ MCSocket::read_done()
 	return False;
 }
 
-/* As opensslsocket.cpp's: the reads with a message that what was read
+/* As socket_io.cpp's: the reads with a message that what was read
  * completes, each sent its data */
 void
 MCSocket::processreadqueue()
@@ -795,7 +795,7 @@ MCSocket::processreadqueue()
 	}
 }
 
-/* As opensslsocket.cpp's: socketError, or socketClosed when nothing
+/* As socket_io.cpp's: socketError, or socketClosed when nothing
  * is left to read (otherwise the last read sends it) */
 void
 MCSocket::doclose()

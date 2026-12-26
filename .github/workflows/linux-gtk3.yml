@@ -1,0 +1,1095 @@
+# Copyright (C) 2026 OXT-Beyond contributors.
+#
+# This file is part of OXT-Beyond.
+#
+# OXT-Beyond is free software; you can redistribute it and/or modify it under
+# the terms of the GNU General Public License v3 as published by the Free
+# Software Foundation.
+#
+# OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT ANY
+# WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+# FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more
+# details.
+#
+# You should have received a copy of the GNU General Public License
+# along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
+
+# The GTK 3 build of the Linux engine (BUILDING.md, "The GTK 3 build"): made,
+# packaged, and put through the checks that Build (Linux) has for the GTK 2
+# build, which is the one that releases and nightlies carry. Nothing here is
+# published, and no release waits for it.
+#
+#   - every night, and by hand (Run workflow), on x86_64 and arm64;
+#   - on a pull request that changes what the two builds do each in their own
+#     way (the paths below), on x86_64.
+#
+# The jobs:
+#
+#   build      the engine and all beside it, in the Ubuntu 20.04 container of
+#              Build (Linux), with GTK 3's headers there and not GTK 2's; then
+#              the checks that Build (Linux) makes of a build's output;
+#   docs, web  what a package takes besides, made as for Build (Linux);
+#   checks     the package, on Ubuntu 24.04, in two parts side by side: system
+#              (the engine, the browsers and the player, the desktop, the
+#              launcher), on a machine without GTK 2, and ide (the IDE's
+#              screenshots, the everyday tasks, and the drawing beside the
+#              release's), which has it.
+#
+# A step that has the name of one of Build (Linux)'s runs the same commands
+# as that one, on this build's files. tools/ci/tests/test_linux_gtk3_workflow.py
+# holds the two together: a check that is added there, or changed, is added or
+# changed here, or that test says why this build does without it. The comments
+# on what each check looks for are in build-linux.yml, and are not said again.
+#
+# The artifacts have "gtk3" in their names, because other workflows look for
+# Build (Linux)'s by name in main's runs. OXT-Beyond-linux-<arch>-gtk3 is the
+# package, to try: the program folder without the runtimes for standalones of
+# other platforms.
+
+name: GTK 3 build (Linux)
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+  pull_request:
+    branches: [ main ]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - .github/workflows/linux-gtk3.yml
+      - common.gypi
+      - engine/linux-gtk.gypi
+      # (the files of the engine that know which of the two builds they are in)
+      - engine/src/linux*
+      - engine/src/lnx*
+      - engine/src/native-layer-x11.*
+      - engine/src/sysdefs.h
+      - tools/ci/linux_gtk_check.py
+      - tools/ci/linux-gtk-check.livecodescript
+      - tools/ci/tests/test_linux_gtk3.py
+      - util/weak_stub_maker.pl
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-gtk3-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # A draft pull request builds nothing (see build-linux.yml, whose job this
+  # is; tools/ci/tests/test_draft_builds.py holds every job to it)
+  gate:
+    name: Draft check
+    # Seth's Linux PC takes this short job while the repository variable
+    # PC_RUNNERS_LINUX is 'on', for this repository's own pushes and branches
+    # only; otherwise, and for every fork, GitHub's ubuntu-24.04
+    # (BUILDING.md, "Continuous integration"; test_pc_runners.py holds it)
+    runs-on: ${{ (vars.PC_RUNNERS_LINUX == 'on' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","Linux","X64","seth-pc"]')) || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    continue-on-error: true
+    outputs:
+      build: ${{ steps.ask.outputs.build }}
+    steps:
+      - name: Ask whether the pull request is a draft now
+        id: ask
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          build=true
+          if [ "$EVENT_NAME" = pull_request ]; then
+            draft=
+            for try in 1 2 3; do
+              if draft=$(timeout 30 gh api "repos/$REPO/pulls/$PR_NUMBER" --jq .draft); then
+                break
+              fi
+              draft=
+              if [ "$try" -lt 3 ]; then sleep $((try * 5)); fi
+            done
+            case "$draft" in
+              true)
+                build=false
+                echo "::notice::Pull request #$PR_NUMBER is a draft: this run builds nothing. Marking it ready for review starts the builds."
+                ;;
+              false)
+                echo "Pull request #$PR_NUMBER is ready for review: this run builds."
+                ;;
+              *)
+                echo "::warning::GitHub did not say whether pull request #$PR_NUMBER is a draft, so this run builds."
+                ;;
+            esac
+          else
+            echo "No pull request ($EVENT_NAME): this run builds."
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build linux-${{ matrix.arch }}-gtk3
+    needs: gate
+    if: ${{ needs.gate.outputs.build != 'false' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(github.event_name == 'pull_request' && '["x86_64"]' || '["x86_64", "arm64"]') }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    container:
+      image: mirror.gcr.io/library/ubuntu:20.04
+    timeout-minutes: 240
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      ARCH: ${{ matrix.arch }}
+      MODE: release
+      BUILDTYPE: Release
+      # Build (Linux)'s list, with GTK 3's headers in place of GTK 2's: a file
+      # of this build that still asked for GTK 2's would not compile
+      BUILD_PKGS: >-
+        build-essential gcc g++ g++-10 make perl bison flex gawk pkg-config
+        python3 openjdk-11-jdk-headless
+        git curl ca-certificates bzip2 xz-utils zip unzip file binutils
+        libx11-dev libxext-dev libxrender-dev libxft-dev libxinerama-dev
+        libxv-dev libxcursor-dev libfreetype6-dev libfontconfig1-dev
+        libexpat1-dev libgtk-3-dev libpopt-dev liblcms2-dev
+    steps:
+      # (without Build (Linux)'s cache of the packages, which holds that build's)
+      - name: Install build tools and headers
+        env:
+          CACHE_HIT: 'false'
+        run: |
+          # The image deletes the downloaded packages after each install;
+          # keep them for the cache. On a hit the cached package lists are
+          # the ones the cached packages came with.
+          rm -f /etc/apt/apt.conf.d/docker-clean
+          # Acquire::Retries does not retry a 404, and a mirror in the middle
+          # of a sync answers one: security.ubuntu.com gave 404 for perl and
+          # libperl5.34 right after an update (10 Nov 2026, #383 and #449's
+          # Web runtime jobs). So a failed install is tried again after a
+          # fresh update and a wait, three passes in all. The same node gave
+          # the same 404 74 minutes later (#454), so from the second pass the
+          # security pocket comes from archive.ubuntu.com, which serves it too
+          # (APT_ETC is only for tools/ci/tests/test_apt_retry.py)
+          for pass in 1 2 3; do
+            # The container's name servers may give no answer for the package
+            # servers: on 11 Nov 2026 the hosted runners' own timed out on every
+            # name of Canonical's zones, while the servers answered and 1.1.1.1
+            # and 9.9.9.9 resolved them (#476). Those two are then added AFTER
+            # the container's own, so a name that resolves is still answered as
+            # before, by the same server. tools/ci/apt-name-servers.sh says more;
+            # the steps on the runner call it, and there is no checkout here yet
+            # (RESOLV_CONF, like APT_ETC, is only for the test)
+            if ! grep -q '^nameserver 1\.1\.1\.1$' "${RESOLV_CONF:-/etc/resolv.conf}"; then
+              for server in $(cat "${APT_ETC:-/etc/apt}"/sources.list "${APT_ETC:-/etc/apt}"/sources.list.d/* 2> /dev/null |
+                              grep -v '^[[:space:]]*#' | grep -Eo 'https?://[^/[:space:]]+' | sed 's|.*://||' | sort -u); do
+                if ! getent ahostsv4 "$server" > /dev/null 2>&1; then
+                  echo "::warning::$server does not resolve with the container's name servers; 1.1.1.1 and 9.9.9.9 are added after them"
+                  printf '\nnameserver 1.1.1.1\nnameserver 9.9.9.9\n' >> "${RESOLV_CONF:-/etc/resolv.conf}"
+                  break
+                fi
+              done
+            fi
+            if [ "$pass" -gt 1 ]; then
+              for f in "${APT_ETC:-/etc/apt}"/sources.list "${APT_ETC:-/etc/apt}"/sources.list.d/*; do
+                if [ -f "$f" ]; then
+                  sed 's|http://security.ubuntu.com/ubuntu|http://archive.ubuntu.com/ubuntu|g' "$f" > "$f.new"
+                  cat "$f.new" > "$f"
+                  rm -f "$f.new"
+                fi
+              done
+            fi
+            if [ "$CACHE_HIT" != true ] || [ "$pass" -gt 1 ]; then
+              apt-get -o Acquire::Retries=3 update || true
+            fi
+            # shellcheck disable=SC2086 # BUILD_PKGS is a list
+            if apt-get -o Acquire::Retries=3 install -y --no-install-recommends $BUILD_PKGS; then
+              break
+            fi
+            if [ "$pass" = 3 ]; then
+              echo "::error::apt-get install failed on three passes"
+              exit 1
+            fi
+            echo "::warning::apt-get install failed on pass $pass of 3; it runs again after an update in $((pass * 30)) s"
+            sleep $((pass * 30))
+          done
+          # (sed rather than head: GitHub's bash uses pipefail, and head
+          # closing the pipe early would fail the step with SIGPIPE)
+          gcc --version | sed -n 1p
+          python3 --version
+          ldd --version | sed -n 1p
+          echo "Processors: $(nproc)"
+
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          # No step pushes or fetches, so the token need not stay in .git/config
+          persist-credentials: false
+
+      - name: Mark the workspace safe for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      # The time of the commit, as Build (Linux) numbers a build that is not a
+      # release's
+      - name: Number the build
+        run: |
+          ct=$(git log -1 --format=%ct HEAD)
+          echo "OXT_BUILD_NUMBER=$(date -u -d "@$ct" +%Y%m%d%H%M)" >> "$GITHUB_ENV"
+
+      # The libraries the engine links are the GTK 2 build's, from the cache that
+      # Build (Linux) writes. Without it they are built here, and not saved: only
+      # that workflow writes it
+      - name: Compute the prebuilt libraries cache key
+        id: prebuilt-key
+        run: |
+          scripts=$(cat prebuilt/versions/* prebuilt/scripts/*.sh prebuilt/scripts/*.inc \
+                        prebuilt/build-libraries.sh prebuilt/package-libs.sh \
+                        prebuilt/thirdparty.gyp config/*.gypi | sha256sum | cut -c1-16)
+          thirdparty=$(git rev-parse HEAD:thirdparty | cut -c1-12)
+          # gyp builds the Thirdparty libraries: a new gyp builds them again
+          gyp=$(git rev-parse HEAD:gyp | cut -c1-8)
+          echo "key=prebuilt-linux-${ARCH}-focal-${scripts}-${thirdparty}-gyp${gyp}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore prebuilt libraries
+        id: prebuilt-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: prebuilt/packaged
+          key: ${{ steps.prebuilt-key.outputs.key }}
+
+      - name: Build OpenSSL, Curl, ICU and CEF from source
+        if: steps.prebuilt-cache.outputs.cache-hit != 'true'
+        working-directory: prebuilt
+        run: |
+          export PREBUILT_MAKE_JOBS="$(nproc)"
+          PREBUILT_BUILD_LIBS="openssl curl icu cef" ./build-libraries.sh linux "$ARCH"
+          ./package-libs.sh linux "$ARCH"
+          ls -la packaged
+
+      - name: Build the Thirdparty libraries from thirdparty/
+        if: steps.prebuilt-cache.outputs.cache-hit != 'true'
+        working-directory: prebuilt
+        env:
+          PREBUILT_LINUX_LIBS: OpenSSL Curl ICU CEF
+          PREBUILT_SKIP_VERIFY: '1'
+        run: |
+          export PREBUILT_LOCAL_DIR="$PWD/packaged"
+          export PREBUILT_MAKE_JOBS="$(nproc)"
+          PREBUILT_BUILD_LIBS=thirdparty ./build-libraries.sh linux "$ARCH"
+          ./package-libs.sh linux "$ARCH"
+          ls -la packaged
+          (cd packaged && sha256sum *.tar.bz2)
+
+      - name: Fetch prebuilt libraries
+        run: |
+          echo "PREBUILT_LOCAL_DIR=$PWD/prebuilt/packaged" >> "$GITHUB_ENV"
+          echo "PREBUILT_SKIP_VERIFY=1" >> "$GITHUB_ENV"
+          cd prebuilt
+          PREBUILT_LOCAL_DIR="$PWD/packaged" PREBUILT_SKIP_VERIFY=1 ./fetch-libraries.sh linux "$ARCH"
+
+      - name: Configure
+        run: |
+          export CXX="$GITHUB_WORKSPACE/tools/cxx_by_std.sh" CXX_host="$GITHUB_WORKSPACE/tools/cxx_by_std.sh"
+          make config-linux-"$ARCH"-gtk3
+
+      - name: Build
+        id: build
+        run: |
+          make -C build-linux-"$ARCH"-gtk3/livecode LiveCode-all debug-symbols BUILDTYPE=Release -j"$(nproc)"
+          make -C build-linux-"$ARCH"-gtk3/livecode default BUILDTYPE=Release -j"$(nproc)"
+
+      - name: Verify build output
+        run: |
+          B="linux-$ARCH-gtk3-bin"
+          ls -la "$B"
+          missing=0
+          for f in LiveCode-Community standalone-community installer server-community \
+                   revsecurity.so revpdfprinter.so revxml.so revzip.so revdb.so \
+                   dbsqlite.so dbmysql.so dbodbc.so dbpostgresql.so \
+                   lc-compile lc-run libbrowser-webkitprocess; do
+            if [ ! -e "$B/$f" ]; then echo "::error::missing $B/$f"; missing=1; fi
+          done
+          if [ "$ARCH" = x86_64 ] && [ ! -e "$B/revbrowser.so" ]; then
+            echo "::error::missing $B/revbrowser.so"; missing=1
+          fi
+          test -d "$B/packaged_extensions" || { echo "::error::missing $B/packaged_extensions"; missing=1; }
+          test -d "$B/modules/lci" || { echo "::error::missing $B/modules/lci"; missing=1; }
+          [ "$missing" = 0 ]
+          file "$B/LiveCode-Community" "$B/standalone-community"
+          # Save as Standalone only accepts non-PIE engines (deploy_linux.cpp)
+          readelf -h "$B/standalone-community" | grep 'EXEC (Executable file)'
+          # The oldest Linux the header promises is this container's
+          # Ubuntu 20.04: glibc 2.31, the libstdc++ of GCC 10
+          # (GLIBCXX_3.4.28, CXXABI_1.3.12) and its libgcc_s (GCC_7.0.0;
+          # the next versions, GCC_12.0.0 and GCC_13.0.0, hold the _Float16
+          # and __bf16 helpers a link with GCC 12 or newer can take from
+          # libgcc_s). No ELF file of the folder (executables and shared
+          # objects in every subfolder, CEF included; not the .dbg debug
+          # files) may need a newer version of these than that system has,
+          # and each must be for this architecture. Other version needs
+          # (CEF's NSS and ALSA) are only reported. What is linked in this
+          # container cannot need more than it has, so this catches
+          # prebuilt files such as CEF or extension libraries, and a change
+          # of build image. The report lists the highest version each file
+          # needs.
+          #
+          # The files of the server zip (server-community and the
+          # server-<name>.so externals and database drivers) are held to
+          # glibc 2.28, the Linux of most shared web hosts (CloudLinux 8,
+          # AlmaLinux 8, RHEL 8): config/linux-glibc-floor.c says how
+          # they are linked for it. A call in them of a function newer
+          # than that fails here, not on somebody's host.
+          python3 tools/ci/check_elf_floor.py "$B" --machine "$ARCH" --exclude '*.dbg' \
+            --max GLIBC=2.31 --max GLIBCXX=3.4.28 --max CXXABI=1.3.12 --max GCC=7.0.0 \
+            --file-max 'server-*=GLIBC:2.28'
+
+      # What each of the two builds is made of: the files it compiles, the GTK
+      # it compiles them for, the functions it asks that GTK for. CI checks
+      # runs these too, where the tests that need GTK 3's headers are left out
+      - name: Tests of what the GTK 3 build is made of
+        env:
+          OXT_REQUIRE_GTK3: '1'
+        run: python3 -m unittest -v tools/ci/tests/test_linux_gtk3.py
+
+      - name: Smoke test (server engine)
+        run: |
+          printf '<?lc\nput the version && the buildNumber & return\nput the platform && the processor & return\nput sha1Digest("abc") is not empty & return\n?>\n' > "$RUNNER_TEMP/smoke.lc"
+          ./linux-"$ARCH"-gtk3-bin/server-community "$RUNNER_TEMP/smoke.lc" | tee "$RUNNER_TEMP/smoke.out"
+          grep -q '^9\.7' "$RUNNER_TEMP/smoke.out"
+
+      - name: Tests that run on the build's engine
+        run: |
+          B="$GITHUB_WORKSPACE/linux-$ARCH-gtk3-bin"
+          find build-linux-"$ARCH"-gtk3 -name lcb-extensions.stamp | grep -q . ||
+            { echo "::error::the build wrote no lcb-extensions.stamp"; exit 1; }
+          OXT_SERVER_ENGINE="$B/server-community" OXT_BUILD_BIN="$B" \
+            python3 -m unittest -v tools/ci/tests/test_lcb_extensions_stamp.py \
+              tools/ci/tests/test_repo_layout_extensions.py \
+              tools/ci/tests/test_home_dictionary_startup.py \
+              tools/ci/tests/test_server_shell_exit.py
+
+      # For the job checks: without the debug symbols and the tools the build
+      # makes to build itself, as Build (Linux) packs its own
+      - name: Package the bin folder
+        env:
+          XZ_OPT: -T0 -1
+        run: |
+          B="linux-$ARCH-gtk3-bin"
+          python3 tools/ci/list_build_tools.py "$B" > "$RUNNER_TEMP/build-tools.list"
+          echo "Left out (the build's own tools): $(tr '\n' ' ' < "$RUNNER_TEMP/build-tools.list")"
+          # (--exclude and -X before the folder: GNU tar applies them to the names after it)
+          tar -cJf "OXT-Beyond-linux-$ARCH-gtk3-bin.tar.xz" --exclude='*.dbg' -X "$RUNNER_TEMP/build-tools.list" "$B"
+          ls -l "OXT-Beyond-linux-$ARCH-gtk3-bin.tar.xz"
+          tar -tJf "OXT-Beyond-linux-$ARCH-gtk3-bin.tar.xz" > "$RUNNER_TEMP/members.txt"
+          if grep -E '(^|/)(gentle|reflex)-' "$RUNNER_TEMP/members.txt"; then
+            echo "::error::the tarball holds the GENTLE files above, which may not be redistributed"; exit 1
+          fi
+
+      - name: Upload the bin folder
+        uses: actions/upload-artifact@v7
+        with:
+          name: OXT-Beyond-linux-${{ matrix.arch }}-gtk3-bin
+          path: OXT-Beyond-linux-${{ matrix.arch }}-gtk3-bin.tar.xz
+          if-no-files-found: error
+          retention-days: 3
+          # The tarball is compressed already
+          compression-level: 0
+
+      - name: IDE compile check (repository)
+        timeout-minutes: 20
+        run: |
+          python3 --version
+          python3 tools/ci/run_livecode_check.py compile --repo-layout --bin "linux-$ARCH-gtk3-bin" \
+            --log ide-compile-check.log
+
+      - name: Engine tests
+        timeout-minutes: 45
+        run: python3 tools/ci/run_engine_tests.py --bin "linux-$ARCH-gtk3-bin" --jobs 4 --log engine-tests.log
+          --output engine-tests-output.txt
+
+      - name: IDE tests
+        if: matrix.arch == 'x86_64'
+        timeout-minutes: 25
+        run: python3 tools/ci/run_engine_tests.py --bin "linux-$ARCH-gtk3-bin" --suite ide
+          --baseline tools/ci/ide-tests-baseline.txt --log ide-tests.log
+
+      - name: Legacy engine tests
+        if: matrix.arch == 'x86_64'
+        timeout-minutes: 15
+        run: python3 tools/ci/run_engine_tests.py --bin "linux-$ARCH-gtk3-bin" --suite exec --jobs 4
+          --baseline tools/ci/exec-tests-baseline.txt --log exec-tests.log
+
+      - name: The newest release
+        if: matrix.arch == 'x86_64'
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: SethMorrowSoftware/beyond-experimental
+        # (the job's Ubuntu 20.04 container has no GitHub CLI: the release
+        # is found and fetched with Python's standard library)
+        run: |
+          found=$(python3 tools/ci/fetch_newest_release.py --repo "$REPO" \
+            --suffix=-linux-x86_64-binaries.tar.xz --dir "$RUNNER_TEMP/compat-release")
+          if [ -z "$found" ]; then
+            echo "::warning::No release with Linux binaries was found: nothing was compared with a release"
+            exit 0
+          fi
+          echo "Release: ${found%% *}"
+          tar -xJf "${found#* }" -C "$RUNNER_TEMP/compat-release"
+          bin=$(dirname "$(find "$RUNNER_TEMP/compat-release" -type f -name LiveCode-Community | head -n 1)")
+          echo "RELEASE_BIN=$bin" >> "$GITHUB_ENV"
+
+      - name: Old stacks, the newest release and this build
+        if: matrix.arch == 'x86_64' && env.RELEASE_BIN != ''
+        timeout-minutes: 15
+        run: python3 tools/ci/stack_compat.py --before "$RELEASE_BIN" --after "linux-$ARCH-gtk3-bin" --jobs 4
+          --fail-on-regression
+
+      - name: C++ unit tests
+        timeout-minutes: 20
+        run: |
+          git submodule update --init libcpptest/googletest
+          make -C build-linux-"$ARCH"-gtk3/livecode check BUILDTYPE=Release -j"$(nproc)"
+
+      # Paths in the workspace: in a container job runner.temp names the
+      # host's folder, which the upload action does not see
+      - name: Upload build logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-logs-linux-${{ matrix.arch }}-gtk3
+          path: |
+            prebuilt/build/**/config.log
+            prebuilt/build/**/*.log
+            ide-compile-check.log
+            engine-tests.log
+            ide-tests.log
+            exec-tests.log
+            build-linux-*-gtk3/livecode/out/Release/test-*.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  docs:
+    name: Docs
+    needs: gate
+    if: ${{ needs.gate.outputs.build != 'false' }}
+    uses: ./.github/workflows/docs.yml
+    with:
+      artifact: OXT-Beyond-docs-linux-gtk3
+
+  # (Build (Linux) checks the web runtime: this one is only packaged)
+  web:
+    name: Web
+    needs: gate
+    if: ${{ needs.gate.outputs.build != 'false' }}
+    uses: ./.github/workflows/web.yml
+    with:
+      artifact: OXT-Beyond-web-linux-gtk3
+
+  # When one architecture's build failed the other's checks still run; the
+  # failed one's end at the download
+  checks:
+    name: Package checks linux-${{ matrix.arch }}-gtk3 (${{ matrix.part }})
+    needs: [gate, build, docs, web]
+    if: ${{ (!cancelled() && needs.build.result != 'skipped') && needs.gate.outputs.build != 'false' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(github.event_name == 'pull_request' && '["x86_64"]' || '["x86_64", "arm64"]') }}
+        part: [ system, ide ]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 90
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Not in a folder named *-bin or _build: nothing here should look
+      # like a build output folder (see "Package" below)
+      - name: Download the build
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-linux-${{ matrix.arch }}-gtk3-bin
+          path: ${{ runner.temp }}/ci-build
+
+      # Into the checkout, where package.py takes the IDE from
+      - name: Download the documentation
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-docs-linux-gtk3
+          path: ide/Documentation/html_viewer/resources/data
+
+      - name: Download the web runtime
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-web-linux-gtk3
+          path: ${{ runner.temp }}/web-runtime
+
+      - name: Restore cached xTalk extension files
+        id: xtalk-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: prebuilt/fetched-assets/xtalk
+          key: oxt-xtalk-extensions-all-${{ hashFiles('tools/oxt/xtalk-extensions.json') }}
+
+      # The package, made as Build (Linux) makes it: package.py stages the
+      # program folder (it sees which GTK the engine loads, and lists that
+      # one's libraries in linux/libraries.txt), here without the runtimes
+      # for other platforms, and package_dist.py packs it (hard links, and
+      # linux/hard-links.txt, for the files that are in it twice), here with
+      # less effort. It is unpacked again, as a user does, into an ordinary
+      # folder: a folder named _build or *-bin on the way would make the
+      # engine run the IDE of a source checkout
+      - name: Package
+        id: archives
+        timeout-minutes: 45
+        env:
+          OXT_ASSETS_CACHE: ${{ github.workspace }}/prebuilt/fetched-assets
+          OXT_WEB_RUNTIME: ${{ runner.temp }}/web-runtime
+          BIN_TAR: ${{ runner.temp }}/ci-build/OXT-Beyond-linux-${{ matrix.arch }}-gtk3-bin.tar.xz
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs" "$RUNNER_TEMP/oxt-test" dist
+          ct=$(git log -1 --format=%ct HEAD)
+          OXT_BUILD_NUMBER=$(date -u -d "@$ct" +%Y%m%d%H%M)
+          export OXT_BUILD_NUMBER
+          python3 tools/oxt/package.py --platform "linux-$ARCH" --bin-tar "$BIN_TAR" --out "$RUNNER_TEMP/stage" \
+            --no-external-assets 2>&1 | tee "$RUNNER_TEMP/logs/package.log"
+          root=$(ls "$RUNNER_TEMP/stage")
+          # (its outputs and its table would name the package as the GTK 2
+          # build's is named)
+          GITHUB_OUTPUT='' GITHUB_STEP_SUMMARY='' python3 tools/oxt/package_dist.py --platform "linux-$ARCH" \
+            --stage "$RUNNER_TEMP/stage/$root" --no-binaries --xz-preset 1 --out "$RUNNER_TEMP/dist" \
+            2>&1 | tee -a "$RUNNER_TEMP/logs/package.log"
+          package="dist/$root-linux-$ARCH-gtk3.tar.xz"
+          mv "$RUNNER_TEMP/dist/$root-linux-$ARCH.tar.xz" "$package"
+          rm -rf "$RUNNER_TEMP/stage" "$RUNNER_TEMP/dist"
+          tar -xJf "$package" -C "$RUNNER_TEMP/oxt-test"
+          ls -la dist "$RUNNER_TEMP/oxt-test/$root"
+          echo "package=$package" >> "$GITHUB_OUTPUT"
+          echo "OXT_ROOT=$RUNNER_TEMP/oxt-test/$root" >> "$GITHUB_ENV"
+
+      # The libraries that the package's own list names (what its launcher
+      # looks for and tells a user to install), and the checks' tools: those of
+      # Build (Linux)'s step for this, but for the ones that bring GTK 2 with
+      # them. The ide part has them: GTK 2's engines come with the themes that
+      # its menu marks are drawn in.
+      - name: Install the package's libraries and the checks' tools
+        timeout-minutes: 30
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" --update
+          pkgs=(desktop-file-utils shared-mime-info xz-utils mplayer xvfb xauth
+                weston xwayland libwebkit2gtk-4.1-0 libx11-dev
+                gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav gstreamer1.0-x
+                xfwm4 openbox mutter xdotool x11-utils imagemagick python3-xlib
+                xsettingsd fonts-dejavu-core gsettings-desktop-schemas gdb)
+          if [ "$PART" = ide ]; then
+            pkgs+=(mate-themes ubuntu-mate-themes yaru-theme-gtk)
+          fi
+          while read -r soname use deb rpm rest; do
+            case $soname in ''|'#'*) continue ;; esac
+            if apt-cache show --no-all-versions "${deb}t64" > /dev/null 2>&1; then
+              deb="${deb}t64"
+            fi
+            case " ${pkgs[*]} " in *" $deb "*) ;; *) pkgs+=("$deb") ;; esac
+          done < "$OXT_ROOT/linux/libraries.txt"
+          echo "Installing: ${pkgs[*]}"
+          bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" --fetch "${pkgs[@]}"
+          bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" "${pkgs[@]}"
+          echo "GTK 2 on this machine: $(ldconfig -p | grep -c 'libgtk-x11-2\.0' || true)"
+
+      - name: Smoke test (package, headless)
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 15
+        env:
+          PACKAGE: ${{ steps.archives.outputs.package }}
+        run: |
+          python3 tools/ci/run_livecode_check.py smoke --package "$PACKAGE" --platform "linux-$ARCH" \
+            --log "$RUNNER_TEMP/logs/smoke-test.log"
+
+      - name: IDE compile check (package, through the launcher)
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 20
+        run: |
+          python3 tools/ci/run_livecode_check.py compile --install "$OXT_ROOT" --engine "$OXT_ROOT/oxt-beyond" \
+            --platform "linux-$ARCH" --log "$RUNNER_TEMP/logs/ide-compile-check.log"
+
+      - name: Academy check (package)
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 10
+        run: |
+          python3 tools/ci/academy_check.py --engine "$OXT_ROOT/oxt-beyond" --toolset "$OXT_ROOT/Toolset" \
+            --log "$RUNNER_TEMP/logs/academy-check.log"
+
+      - name: Standalone check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 15
+        run: |
+          python3 tools/ci/standalone_check.py --install "$OXT_ROOT" --platform "linux-$ARCH" --targets all \
+            --log "$RUNNER_TEMP/logs/standalone-check.log"
+
+      - name: Install a file manager for the launch check
+        id: launch-tools
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 15
+        run: |
+          missing=()
+          for p in pcmanfm xdg-utils dbus-x11; do
+            dpkg -s "$p" > /dev/null 2>&1 || missing+=("$p")
+          done
+          if [ ${#missing[@]} -gt 0 ]; then
+            bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" "${missing[@]}"
+          fi
+
+      - name: Launch check (folders in the file manager)
+        if: ${{ !cancelled() && steps.launch-tools.outcome == 'success' && matrix.part == 'system' }}
+        timeout-minutes: 15
+        run: bash tools/ci/launch_folder_check.sh "$OXT_ROOT" "$RUNNER_TEMP/logs/launch-folder"
+
+      - name: Browser and player check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 10
+        run: |
+          python3 tools/ci/media_check.py --install "$OXT_ROOT" --platform "linux-$ARCH" --player-backend mplayer \
+            --log "$RUNNER_TEMP/logs/media-check.log" --snapshots "$RUNNER_TEMP/logs/media-snapshots"
+
+      - name: Browser check (the session named Wayland)
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && matrix.part == 'system' }}
+        timeout-minutes: 10
+        run: |
+          python3 tools/ci/media_check.py --install "$OXT_ROOT" --platform "linux-$ARCH" --what widget,revbrowser \
+            --browser-backend cef --session wayland-name --log "$RUNNER_TEMP/logs/media-check-wayland-name.log"
+
+      - name: Browser check (a Wayland session)
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && matrix.part == 'system' }}
+        timeout-minutes: 10
+        run: |
+          python3 tools/ci/media_check.py --install "$OXT_ROOT" --platform "linux-$ARCH" --what widget,revbrowser \
+            --browser-backend cef --session wayland --log "$RUNNER_TEMP/logs/media-check-wayland.log"
+
+      - name: Browser check (a desktop named GNOME, then Xfce)
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && matrix.part == 'system' }}
+        timeout-minutes: 10
+        run: |
+          python3 tools/ci/media_check.py --install "$OXT_ROOT" --platform "linux-$ARCH" --what widget,revbrowser \
+            --browser-backend cef --desktop gnome --log "$RUNNER_TEMP/logs/media-check-desktop-gnome.log"
+          python3 tools/ci/media_check.py --install "$OXT_ROOT" --platform "linux-$ARCH" --what widget,revbrowser \
+            --browser-backend cef --desktop xfce --log "$RUNNER_TEMP/logs/media-check-desktop-xfce.log"
+
+      - name: Browser compatibility check (htmlText and url)
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && matrix.part == 'system' }}
+        # (the time for libcef's symbols, which an engine that crashes in
+        # libcef is traced with: OXT_COMPAT_CEF_SYMBOLS)
+        timeout-minutes: 45
+        env:
+          OXT_COMPAT_CEF_SYMBOLS: '1'
+        run: |
+          python3 tools/ci/browser_compat_check.py --install "$OXT_ROOT" --platform "linux-$ARCH" \
+            --log "$RUNNER_TEMP/logs/browser-compat-check.log"
+
+      - name: Player check (GStreamer)
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 10
+        run: |
+          python3 tools/ci/gst_player_check.py --x11 --sanitize --log "$RUNNER_TEMP/logs/gst-player-check.log"
+          python3 tools/ci/media_check.py --install "$OXT_ROOT" --platform "linux-$ARCH" --what player --player-backend gstreamer \
+            --log "$RUNNER_TEMP/logs/media-check-gstreamer.log" --snapshots "$RUNNER_TEMP/logs/media-snapshots-gstreamer"
+
+      # (without webkit_browser_check.py, which has a GTK 2 program of its own
+      # around the package's helper, and no engine)
+      - name: Browser check (WebKitGTK)
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 10
+        run: |
+          python3 tools/ci/media_check.py --install "$OXT_ROOT" --platform "linux-$ARCH" --what widget --browser-backend webkitgtk \
+            --log "$RUNNER_TEMP/logs/media-check-webkitgtk.log"
+
+      - name: Browser check (a desktop at 200%)
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 10
+        run: |
+          python3 tools/ci/media_check.py --install "$OXT_ROOT" --platform "linux-$ARCH" --what widget --browser-backend webkitgtk \
+            --desktop-scale 2 --log "$RUNNER_TEMP/logs/media-check-webkitgtk-200.log"
+          if [ "$ARCH" = x86_64 ]; then
+            python3 tools/ci/media_check.py --install "$OXT_ROOT" --platform "linux-$ARCH" --what widget --browser-backend cef \
+              --desktop-scale 2 --log "$RUNNER_TEMP/logs/media-check-cef-200.log"
+          fi
+
+      - name: GTK check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/linux_gtk_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/linux-gtk-check.log"
+
+      - name: TERM check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/term_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/term-check.log"
+
+      - name: Clipboard check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          /usr/bin/python3 tools/ci/clipboard_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/clipboard-check.log"
+
+      - name: Desktop appearance check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          /usr/bin/python3 tools/ci/appearance_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/appearance-check.log"
+
+      - name: Font file check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          /usr/bin/python3 tools/ci/fontfile_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/fontfile-check.log"
+
+      - name: Font file check with Ubuntu 26.04's Pango
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && matrix.part == 'system' }}
+        timeout-minutes: 10
+        run: |
+          /usr/bin/python3 tools/ci/ubuntu_pango.py --out "$RUNNER_TEMP/pango-26.04"
+          LD_LIBRARY_PATH="$RUNNER_TEMP/pango-26.04" /usr/bin/python3 tools/ci/fontfile_check.py \
+            --engine "$OXT_ROOT/Runtime/Linux/x86-64/Standalone" --log "$RUNNER_TEMP/logs/fontfile-check-pango-26.04.log"
+
+      # The release draws its controls with GTK 2 and its theme, so pixels may
+      # differ where a theme draws, and nowhere else (--other-theme): not in
+      # the text, a shape, an effect or a picture, and in no measurement. It
+      # is in the ide part because the release needs GTK 2 to start, which
+      # the system part does without
+      - name: Drawing diff with the newest release
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && matrix.part == 'ide' }}
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAWING_BASE_REPO: SethMorrowSoftware/OpenXTalk-Beyond
+        run: |
+          base="$RUNNER_TEMP/drawing-base"
+          mkdir -p "$base"
+          tag=
+          for t in $(gh release list --repo "$DRAWING_BASE_REPO" --exclude-drafts --limit 30 --json tagName --jq '.[].tagName' | grep -E '^v[0-9]'); do
+            if gh release download "$t" --repo "$DRAWING_BASE_REPO" --pattern '*-linux-x86_64-binaries.tar.xz' --dir "$base"; then
+              tag=$t
+              break
+            fi
+          done
+          [ -n "$tag" ] || { echo "::error::no release of $DRAWING_BASE_REPO with Linux binaries to compare the drawing with"; exit 1; }
+          echo "The release compared with: $tag of $DRAWING_BASE_REPO"
+          tar -xJf "$base"/*-linux-x86_64-binaries.tar.xz -C "$base"
+          old=$(find "$base" -type f -name standalone-community | head -n 1)
+          [ -n "$old" ] || { echo "::error::$tag's binaries hold no standalone-community"; exit 1; }
+          /usr/bin/python3 tools/ci/drawing_diff.py check --other-theme --old "$old" \
+            --new "$OXT_ROOT/Runtime/Linux/x86-64/Standalone" --out "$RUNNER_TEMP/logs/drawing-diff"
+
+      - name: TLS write check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          /usr/bin/python3 tools/ci/tls_write_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/tls-write-check.log"
+
+      - name: TLS host check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          /usr/bin/python3 tools/ci/tls_host_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/tls-host-check.log"
+
+      - name: Home speed check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          /usr/bin/python3 tools/ci/home_speed_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/home-speed-check.log"
+
+      - name: HiDPI check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 10
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/hidpi_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/hidpi-check.log" --shots "$RUNNER_TEMP/logs/hidpi-shots"
+
+      - name: Browser window manager check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && matrix.part == 'system' }}
+        timeout-minutes: 15
+        run: |
+          python3 tools/ci/browser_wm_check.py --install "$OXT_ROOT" \
+            --log "$RUNNER_TEMP/logs/browser-wm-check.log" --shots "$RUNNER_TEMP/logs/browser-wm-shots"
+
+      - name: Backdrop focus check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 10
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/backdrop_focus_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/backdrop-focus-check.log" --shots "$RUNNER_TEMP/logs/backdrop-focus-shots"
+
+      - name: Window opacity check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/window_opacity_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --out "$RUNNER_TEMP/logs/window-opacity"
+
+      - name: Window shape check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/window_shape_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --out "$RUNNER_TEMP/logs/window-shape"
+
+      - name: Window size limits check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 10
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/window_size_limits_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/window-size-limits-check.log"
+
+      - name: Palette border check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/palette_border_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/palette-border-check.log"
+
+      - name: Palette above check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/palette_above_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/palette-above-check.log"
+
+      - name: Drag and drop check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/drag_drop_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/drag-drop-check.log" --shots "$RUNNER_TEMP/logs/drag-drop-shots"
+
+      - name: JPEG colour check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/jpeg_colour_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --out "$RUNNER_TEMP/logs/jpeg-colour" --require-cms
+
+      - name: Grab from a menu button check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 10
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/grab_menu_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/grab-menu-check.log" --shots "$RUNNER_TEMP/logs/grab-menu-shots"
+
+      - name: Line selection check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/line_selection_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/line-selection-check.log"
+
+      - name: Wait check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/wait_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/wait-check.log"
+
+      - name: IDE start check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 10
+        run: tools/ci/linux_ide_start.sh "$OXT_ROOT" "$RUNNER_TEMP/logs/ide-start" 90
+
+      - name: Check the package against the platform matrix
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        run: |
+          python3 tools/ci/check_elf_floor.py "$OXT_ROOT" --matrix "linux-$ARCH" --exclude '*.dbg'
+
+      - name: Check the system libraries (ldd and the launcher's list)
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        run: |
+          python3 tools/ci/check_linux_libraries.py --root "$OXT_ROOT" --repo . \
+            --json "$RUNNER_TEMP/logs/linux-libraries.json"
+
+      - name: Validate the desktop entry
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        run: |
+          out=$(desktop-file-validate "$OXT_ROOT/linux/oxt-beyond.desktop" 2>&1) || { echo "$out"; exit 1; }
+          echo "${out:-desktop-file-validate: no errors, warnings or hints}"
+          if printf '%s\n' "$out" | grep -E 'error:|warning:'; then exit 1; fi
+
+      - name: Test the launcher and the install scripts
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 30
+        run: |
+          python3 tools/ci/test_linux_package.py --root "$OXT_ROOT" --require-desktop-tools \
+            2>&1 | tee "$RUNNER_TEMP/logs/test-linux-package.log"
+
+      - name: IDE screenshots, light
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'ide' }}
+        timeout-minutes: 25
+        run: |
+          python3 tools/ci/ui_tour.py --install "$OXT_ROOT" --platform "linux-$ARCH" \
+            --appearance light --out "$RUNNER_TEMP/logs/ui-tour/light"
+
+      - name: IDE screenshots, dark
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'ide' }}
+        timeout-minutes: 25
+        run: |
+          python3 tools/ci/ui_tour.py --install "$OXT_ROOT" --platform "linux-$ARCH" \
+            --appearance dark --out "$RUNNER_TEMP/logs/ui-tour/dark"
+
+      - name: Everyday IDE tasks, light and dark
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'ide' }}
+        timeout-minutes: 20
+        run: |
+          pids=()
+          for appearance in light dark; do
+            python3 tools/ci/ui_tour.py --install "$OXT_ROOT" --platform "linux-$ARCH" \
+              --script tools/ci/everyday-tasks.livecodescript --timeout 900 \
+              --appearance "$appearance" --out "$RUNNER_TEMP/logs/ui-tour/everyday-$appearance" \
+              > "$RUNNER_TEMP/everyday-$appearance.txt" 2>&1 &
+            pids+=($!)
+          done
+          failed=()
+          for i in 0 1; do
+            appearance=$([ $i = 0 ] && echo light || echo dark)
+            if ! wait "${pids[$i]}"; then failed+=("$appearance"); fi
+            echo "::group::Everyday IDE tasks, $appearance"
+            cat "$RUNNER_TEMP/everyday-$appearance.txt"
+            echo "::endgroup::"
+          done
+          if [ ${#failed[@]} -gt 0 ]; then
+            grep -h -E '^(STEP .* FAILED|ERROR)' "$RUNNER_TEMP"/everyday-*.txt | sed 's/^/::error::/' || true
+            echo "::error::the everyday IDE tasks failed in ${failed[*]}"
+            exit 1
+          fi
+
+      - name: Standalone build speed
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && env.ARCH == 'x86_64' && matrix.part == 'ide' }}
+        timeout-minutes: 25
+        run: |
+          python3 tools/ci/standalone_speed_check.py --install "$OXT_ROOT" --platform "linux-$ARCH" \
+            --out "$RUNNER_TEMP/logs/standalone-speed" --timeout 900
+
+      - name: Menu marks, other dark GTK themes
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'ide' }}
+        timeout-minutes: 20
+        run: |
+          failed=()
+          for theme in Yaru-MATE-dark Yaru-dark HighContrastInverse; do
+            python3 tools/ci/ui_tour.py --install "$OXT_ROOT" --platform "linux-$ARCH" \
+              --appearance dark --gtk-theme "$theme" --only menu-marks,menu-words,menu-armed-words \
+              --timeout 900 --out "$RUNNER_TEMP/logs/menu-marks/$theme" || failed+=("$theme")
+          done
+          if [ ${#failed[@]} -gt 0 ]; then
+            echo "::error::the menus' marks or words failed under ${failed[*]}"
+            exit 1
+          fi
+
+      # The same under the theme of Ubuntu's own desktop. What its menus for
+      # GTK 3 draw behind the item that the pointer is on lets the window
+      # show, and that item's words are the menu's dark ones, not the white
+      # of selected text (lnxgtk3themedrawing.cpp, paint_menu_item_highlight)
+      - name: Menu marks, Yaru
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'ide' }}
+        timeout-minutes: 10
+        run: |
+          python3 tools/ci/ui_tour.py --install "$OXT_ROOT" --platform "linux-$ARCH" \
+            --appearance light --gtk-theme Yaru --only menu-marks,menu-words,menu-armed-words \
+            --timeout 900 --out "$RUNNER_TEMP/logs/menu-marks/Yaru"
+
+      - name: IDE screenshots, review page
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'ide' }}
+        run: python3 tools/ci/ui_tour_page.py "$RUNNER_TEMP/logs/ui-tour" --title "Linux $ARCH, GTK 3"
+
+      - name: Upload the IDE screenshots
+        id: ui_tour_upload
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'ide' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ide-screenshots-linux-${{ matrix.arch }}-gtk3
+          path: |
+            ${{ runner.temp }}/logs/ui-tour/index.html
+            ${{ runner.temp }}/logs/ui-tour/*/shots
+            ${{ runner.temp }}/logs/ui-tour/*/tour.txt
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: IDE screenshots, link in the summary
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'ide' }}
+        env:
+          URL: ${{ steps.ui_tour_upload.outputs.artifact-url }}
+        run: python3 tools/ci/ui_tour_page.py "$RUNNER_TEMP/logs/ui-tour" --title "Linux $ARCH, GTK 3" --summary --url="$URL"
+
+      - name: Repeat the browser checks' output
+        if: ${{ failure() && matrix.arch == 'x86_64' }}
+        run: |
+          logs="$RUNNER_TEMP/logs"
+          for f in "$logs/browser-compat-check.log" "$logs/media-check.log" "$logs/browser-wm-check.log" \
+                   "$logs"/ui-tour/*/engine-output.txt "$logs"/everyday-tasks*/engine-output.txt; do
+            [ -f "$f" ] || continue
+            echo "--- the end of ${f#$logs/}"
+            # (without the compatibility check's lines that a crash left
+            # missing, which would push the engine's stack out of view)
+            grep -v '^missing: ' "$f" | tail -n 200 | cut -c1-600
+          done
+
+      - name: Repeat the grab check's output
+        if: ${{ failure() }}
+        run: |
+          out="$RUNNER_TEMP/logs/grab-menu-check.log"
+          [ -f "$out" ] || exit 0
+          cut -c1-1500 "$out"
+
+      - name: Upload the package
+        if: ${{ success() && matrix.part == 'system' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: OXT-Beyond-linux-${{ matrix.arch }}-gtk3
+          path: ${{ steps.archives.outputs.package }}
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: package-logs-linux-${{ matrix.arch }}-gtk3-${{ matrix.part }}
+          path: ${{ runner.temp }}/logs
+          if-no-files-found: ignore
+          retention-days: 14

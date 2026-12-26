@@ -119,11 +119,46 @@ extern Boolean tripleclick;
 // usePixelScaling is true, else 1. It is exactly 1 on a desktop that does not
 // scale, and every conversion then leaves its input as it is.
 void MCLinuxReadDesktopScale(GdkDisplay *p_display);
+
+// Initialise GDK as the engine needs it: whoever uses GDK first calls this
+void MCLinuxInitGDK(void);
+
+// While one of these is in scope, a TERM signal (a desktop that logs out,
+// kill) waits, and is answered when it goes out of scope (dsklnx.cpp). It goes
+// around a call that talks to the display, or that runs the browsers' loop:
+// Xlib holds the display's lock for as long as such a call lasts, and to
+// answer a TERM takes the display too, in shutDownRequest's script or in
+// exit(). Answered in the middle of the call, the engine waited for itself and
+// never ended. A call that does not end, because the display has stopped
+// answering, has its TERM answered in the middle after a few seconds.
+class MCLinuxTermHold
+{
+public:
+	// (with false, a TERM that comes is answered at once, as without one)
+	explicit MCLinuxTermHold(bool p_hold = true);
+	~MCLinuxTermHold(void);
+
+private:
+	// Whether a TERM had to wait already: these can be inside one another
+	bool m_was_held;
+};
+
+// The window that asked for a selection, as a reference for the caller to
+// release with g_object_unref (NULL if it has gone). The event has its XID with
+// GDK 2 and a window with GDK 3.
+GdkWindow *MCLinuxCopySelectionRequestor(GdkDisplay *p_display, GdkEvent *p_event);
+
+// Tells the window that asked for a selection (p_event, a GDK_SELECTION_REQUEST)
+// that its data is ready in p_property, or with GDK_NONE that there is none
+void MCLinuxAnswerSelectionRequest(GdkDisplay *p_display, GdkEvent *p_event, GdkAtom p_property);
+
 MCGFloat MCLinuxGetLogicalToScreenScale(void);
 
 class MCScreenDC : public MCUIDC
 {
+#ifndef _LINUX_GTK3
 	GdkGC* gc = nullptr;		// This is the GC in "Native" (i.e. actual screen) depth
+#endif
 	
 	bool m_application_has_focus = false; // This allows us to track if the application is at the front.
 	
@@ -143,8 +178,10 @@ class MCScreenDC : public MCUIDC
 	MCString selectiontext;
 	Boolean doubleclick = False;
 
+#ifndef _LINUX_GTK3
 	GdkColormap *cmap = nullptr;			// Native colourmap
 	GdkColormap *cmap32 = nullptr;		// 32-bit colourmap
+#endif
 
 	GdkVisual *vis = nullptr;		// Native visual
 	GdkVisual *vis32 = nullptr;	// 32-bit visual
@@ -219,17 +256,23 @@ public:
 	virtual void freepixmap(Pixmap &pixmap);
 	virtual Pixmap createpixmap(uint2 width, uint2 height,
 	                            uint2 depth, Boolean purge);
+	// GDK 3 has no graphics contexts, colormaps or raster operations, and no
+	// caller in the engine uses what these did with them
+#ifndef _LINUX_GTK3
 	virtual Boolean getpixmapgeometry(Pixmap p, uint2 &w, uint2 &h, uint2 &d);
 
 	virtual void setgraphicsexposures(Boolean on, MCStack *sptr);
 	virtual void copyarea(Drawable source, Drawable dest, int2 depth,
 	                      int2 sx, int2 sy, uint2 sw, uint2 sh,
 	                      int2 dx, int2 dy, uint4 rop);
+#endif
     
 	virtual MCBitmap *createimage(uint2 depth, uint2 width, uint2 height, bool set, uint1 value);
 	virtual void destroyimage(MCBitmap *image);
+#ifndef _LINUX_GTK3
 	virtual void putimage(Drawable dest, MCBitmap *source, int2 sx, int2 sy, int2 dx, int2 dy, uint2 w, uint2 h);
 	virtual MCBitmap *getimage(Drawable pm, int2 x, int2 y, uint2 w, uint2 h);
+#endif
 	virtual void flipimage(MCBitmap *image, int2 byte_order, int2 bit_order);
 	
 	virtual MCColorTransformRef createcolortransform(const MCColorSpaceInfo& info);
@@ -239,7 +282,9 @@ public:
 	MCCursorRef createcursor(MCImageBitmap *p_image, int2 p_xhot, int2 p_yhot);
 	virtual void freecursor(MCCursorRef c);
 
+#ifndef _LINUX_GTK3
     virtual void setfunction(uint4 rop);
+#endif
 	virtual uintptr_t dtouint(Drawable d);
     virtual Boolean uinttowindow(uintptr_t, Window &w);
     virtual void getbeep(uint4 property, int4& r_value);
@@ -311,7 +356,9 @@ public:
 
 	void setupcolors();
 	GdkScreen* getscreen();
+#ifndef _LINUX_GTK3
 	GdkColormap* getcmap();
+#endif
 	GdkVisual* getvisual();
 	KeySym translatekeysym(KeySym sym, uint4 keycode);
 	virtual bool getkeysdown(MCListRef& r_list);
@@ -339,10 +386,12 @@ public:
 	
 	
 	// Public acccess functions get get GC's, visuals and cmaps for different depths
+#ifndef _LINUX_GTK3
 	GdkGC* getgc() { return gc; }
 
 	GdkColormap* getcmapnative ( void ) { return cmap ; } ;
 	GdkColormap* getcmap32 ( void ) { return cmap32 ; } ;
+#endif
 
 	
 	virtual bool listprinters(MCStringRef& r_printers);
@@ -355,8 +404,10 @@ public:
     typedef bool (*event_filter)(GdkEvent*, void *);
     bool GetFilteredEvent(event_filter, GdkEvent* &r_event, void *, bool p_may_block = false);
     
+#ifndef _LINUX_GTK3
     // Utility function - maps an X drawing operation to the GDK equivalent
     static GdkFunction XOpToGdkOp(int op);
+#endif
     
     // Queues an event as a pending event
     void EnqueueEvent(GdkEvent *);

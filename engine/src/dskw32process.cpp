@@ -614,6 +614,61 @@ void MCWindowsProcesses::KillAll(void)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+void MCWindowsProcesses::SetEnv(MCStringRef p_name, MCStringRef p_value)
+{
+	MCAutoStringRefAsWString t_name_wstr, t_value_wstr;
+	/* UNCHECKED */ t_name_wstr.Lock(p_name);
+	if (p_value != nil)
+		/* UNCHECKED */ t_value_wstr.Lock(p_value);
+
+	// (without a value the variable is taken out)
+	/* UNCHECKED */ SetEnvironmentVariableW(*t_name_wstr, p_value != nil ? *t_value_wstr : NULL);
+}
+
+bool MCWindowsProcesses::GetEnv(MCStringRef p_name, MCStringRef& r_value)
+{
+	MCAutoStringRefAsWString t_name_wstr;
+	/* UNCHECKED */ t_name_wstr.Lock(p_name);
+
+	// Get the size of the named environment variable
+	size_t t_size;
+	t_size = GetEnvironmentVariableW(*t_name_wstr, NULL, 0);
+
+	if (t_size == 0)
+	{
+		// Variable may just be empty
+		if (GetLastError() == ERROR_ENVVAR_NOT_FOUND)
+		{
+			// Variable does not exist
+			return false;
+		}
+		else
+		{
+			// Otherwise, the variable must have been empty
+			r_value = MCValueRetain(kMCEmptyString);
+			return true;
+		}
+	}
+
+	MCAutoArray<unichar_t> t_string;
+	if (!t_string.New(t_size))
+		return false;
+
+	DWORD t_result;
+	t_result = GetEnvironmentVariableW(*t_name_wstr, t_string.Ptr(), t_size);
+
+	if (t_result == 0 || t_result > t_size)
+	{
+		// Zero means the call failed.
+		// It also fails if the buffer was too small (shouldn't happen)
+		return false;
+	}
+
+	return MCStringCreateWithChars(t_string.Ptr(), t_result, r_value);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
 // MW-2010-05-09: This is bootstrap 'main' that effectively implemented a CreateProcess
 //   via 'ShellExecute' 'runas'.
 int MCS_windows_elevation_bootstrap_main(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)

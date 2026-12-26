@@ -1045,6 +1045,9 @@ void MCPlayer::gettracks(MCStringRef &r_tracks)
 
 void MCPlayer::getconstraints(MCMultimediaQTVRConstraints &r_constraints)
 {
+    // OXT-Beyond: zeroes, as player-platform.cpp's for a player without a
+    //   QTVR movie. The script got what happened to be in memory.
+    MCMemoryClear(&r_constraints, sizeof(r_constraints));
 }
 
 void MCPlayer::getnodes(MCStringRef &r_nodes)

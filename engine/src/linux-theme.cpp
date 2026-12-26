@@ -36,7 +36,133 @@
 
 #include <gtk/gtk.h>
 
+#ifdef _LINUX_GTK3
+#include "lnxgtkthemedrawing.h"
+
+// The engine's own (lnxans.cpp), which also puts the locale back
+extern void gtk_init(void);
+#endif
+
 #define GTK_MAGIC_FONT_SCALE_FACTOR 96/72
+
+#ifdef _LINUX_GTK3
+// GTK 3 has no GtkStyle with a theme's colours for each state: this is what
+// the code below reads of one, asked of the theme (lnxgtk3themedrawing.cpp)
+struct MCControlStyle
+{
+    // Each gives a control's colour of one kind for a state
+    struct Colors
+    {
+        MCGtk3ColorKind kind;
+        
+        GdkColor operator [] (GtkStateType p_state) const
+        {
+            MCGtk3Color t_from;
+            moz_gtk3_get_color(kind, p_state, t_from);
+            GdkColor t_color;
+            t_color.pixel = 0;
+            t_color.red = t_from.red;
+            t_color.green = t_from.green;
+            t_color.blue = t_from.blue;
+            return t_color;
+        }
+    };
+    
+    Colors text, base, bg, light, dark;
+    PangoFontDescription *font_desc;
+    
+    ~MCControlStyle(void)
+    {
+        pango_font_description_free(font_desc);
+    }
+};
+
+// Whether the control has a style: the ones that getWidgetForControlType, below,
+// makes a widget for in the GTK 2 build. For the others (a tool tip among them)
+// the engine uses its own colours and font.
+static bool controlTypeHasStyle(MCPlatformControlType p_type)
+{
+    switch (p_type)
+    {
+        case kMCPlatformControlTypeGeneric:
+        case kMCPlatformControlTypeButton:
+        case kMCPlatformControlTypeCheckbox:
+        case kMCPlatformControlTypeRadioButton:
+        case kMCPlatformControlTypeTabButton:
+        case kMCPlatformControlTypeTabPane:
+        case kMCPlatformControlTypeLabel:
+        case kMCPlatformControlTypeInputField:
+        case kMCPlatformControlTypeList:
+        case kMCPlatformControlTypeMenu:
+        case kMCPlatformControlTypeMenuItem:
+        case kMCPlatformControlTypeOptionMenu:
+        case kMCPlatformControlTypePulldownMenu:
+        case kMCPlatformControlTypeComboBox:
+        case kMCPlatformControlTypePopupMenu:
+        case kMCPlatformControlTypeProgressBar:
+        case kMCPlatformControlTypeScrollBar:
+        case kMCPlatformControlTypeWindow:
+            return true;
+        default:
+            return false;
+    }
+}
+
+class MCControlStyleRef
+{
+public:
+    MCControlStyleRef(void) : m_style(NULL) {}
+    ~MCControlStyleRef(void) { delete m_style; }
+    
+    bool operator == (const void *p_null) const { return m_style == p_null; }
+    const MCControlStyle *operator -> (void) const { return m_style; }
+    
+    MCControlStyleRef& operator = (MCControlStyle *p_style)
+    {
+        delete m_style;
+        m_style = p_style;
+        return *this;
+    }
+    
+private:
+    MCControlStyleRef(const MCControlStyleRef&);
+    MCControlStyle *m_style;
+};
+
+static MCControlStyle *getStyleForControlType(MCPlatformControlType p_type, MCPlatformControlPart p_part)
+{
+    if (MCnoui || !controlTypeHasStyle(p_type) || !MCscreen -> hasfeature(PLATFORM_FEATURE_NATIVE_THEMES))
+        return NULL;
+    
+    gtk_init();
+    
+    // A menu's text has a colour of its own when the pointer is on it
+    bool t_menu = false;
+    switch (p_type)
+    {
+        case kMCPlatformControlTypeMenu:
+        case kMCPlatformControlTypeMenuItem:
+        case kMCPlatformControlTypePulldownMenu:
+        case kMCPlatformControlTypePopupMenu:
+            t_menu = true;
+            break;
+        default:
+            break;
+    }
+    
+    MCControlStyle *t_style = new (nothrow) MCControlStyle;
+    if (t_style == NULL)
+        return NULL;
+    t_style->text.kind = t_menu ? MOZ_GTK3_COLOR_MENU_TEXT : MOZ_GTK3_COLOR_TEXT;
+    t_style->base.kind = MOZ_GTK3_COLOR_BASE;
+    t_style->bg.kind = t_menu ? MOZ_GTK3_COLOR_MENU_BG : MOZ_GTK3_COLOR_BG;
+    t_style->light.kind = MOZ_GTK3_COLOR_LIGHT;
+    t_style->dark.kind = MOZ_GTK3_COLOR_DARK;
+    t_style->font_desc = moz_gtk3_copy_font();
+    return t_style;
+}
+#else
+typedef GtkStyle* MCControlStyleRef;
 
 // Cached widgets (for style updates)
 static GtkWidget* s_widgets[kMCPlatformControlTypeMessageBox+1];
@@ -209,11 +335,12 @@ static GtkStyle* getStyleForControlType(MCPlatformControlType p_type, MCPlatform
     
     return t_style;
 }
+#endif
 
 
 bool MCPlatformGetControlThemePropInteger(MCPlatformControlType p_type, MCPlatformControlPart p_part, MCPlatformControlState p_state, MCPlatformThemeProperty p_prop, int& r_int)
 {
-    GtkStyle* t_style;
+    MCControlStyleRef t_style;
     t_style = getStyleForControlType(p_type, p_part);
     if (t_style == NULL)
         return false;
@@ -248,7 +375,7 @@ bool MCPlatformGetControlThemePropInteger(MCPlatformControlType p_type, MCPlatfo
 
 bool MCPlatformGetControlThemePropColor(MCPlatformControlType p_type, MCPlatformControlPart p_part, MCPlatformControlState p_state, MCPlatformThemeProperty p_prop, MCColor& r_color)
 {
-    GtkStyle* t_style;
+    MCControlStyleRef t_style;
     t_style = getStyleForControlType(p_type, p_part);
     if (t_style == NULL)
         return false;
@@ -347,7 +474,7 @@ bool MCPlatformGetControlThemePropString(MCPlatformControlType p_type, MCPlatfor
     if (p_prop != kMCPlatformThemePropertyTextFont)
         return false;
     
-    GtkStyle* t_style;
+    MCControlStyleRef t_style;
     t_style = getStyleForControlType(p_type, p_part);
     if (t_style == NULL)
         return false;
@@ -358,7 +485,7 @@ bool MCPlatformGetControlThemePropString(MCPlatformControlType p_type, MCPlatfor
 
 bool MCPlatformGetControlThemePropFont(MCPlatformControlType p_type, MCPlatformControlPart p_part, MCPlatformControlState p_state, MCPlatformThemeProperty p_prop, MCFontRef& r_font)
 {
-    GtkStyle* t_style;
+    MCControlStyleRef t_style;
     t_style = getStyleForControlType(p_type, p_part);
     if (t_style == NULL)
         return MCFontCreate(MCNAME(DEFAULT_TEXT_FONT), 0, 12, r_font);

@@ -33,7 +33,13 @@ in a browser widget, and this script checks from outside:
      typing reaches the text box; a click on the field then gives the keys
      back to the field; the application got no suspend while the keyboard
      was in the browser;
-  2. the stack closed and opened again: the page is on the screen;
+  2. the stack closed and opened again: the page is on the screen. (A
+     suspend and resume that come as it closes do not count: a window that
+     closes with the keyboard leaves it in no window of the program until
+     the window manager puts it in the next one, and a program that is
+     quick to ask sees that. Under openbox it does nearly each time that a
+     stack without a browser closes, and now and then with one, in the
+     released engines too: 2 of 30 closes, 2026-12-25);
   3. a second stack with a browser: the page is on the screen, and typing
      reaches its field;
   4. that stack at a scaleFactor of 2: the page is on the screen where the
@@ -299,9 +305,9 @@ class Run(object):
                     except subprocess.TimeoutExpired:
                         p.kill()
         lines = self.script_lines()
-        suspends = [v for v in lines if v.startswith('EVENT suspend')]
-        self.check('no suspend while the keyboard was in the browser', not suspends,
-                   ' | '.join(around(lines, i) for i, v in enumerate(lines) if v.startswith('EVENT suspend')))
+        found = suspends(lines)
+        self.check('no suspend while the keyboard was in the browser', not found,
+                   ' | '.join(around(lines, i) for i in found))
         for v in lines:
             if v.startswith('ERROR') or v.startswith('INFO'):
                 self.lines.append('%s %s: %s' % (v.split(' ', 1)[0], self.name, v.split(' ', 1)[-1]))
@@ -316,13 +322,25 @@ class Run(object):
                 rlc.log('  ' + v)
 
 
+def suspends(lines):
+    """The numbers of the script's lines that say that the application was
+    suspended, but for those that came as a stack closed."""
+    found, closing = [], False
+    for i, line in enumerate(lines):
+        if line.startswith(('CLOSE ', 'CLOSED ')):
+            closing = line.startswith('CLOSE ')
+        elif line.startswith('EVENT suspend') and not closing:
+            found.append(i)
+    return found
+
+
 def around(lines, i):
     """The script's lines from the step before line i to the line after
     it, with line i marked: where in the run a suspend came. (mutter@2 on
     Linux x86_64, 2026-12-19: "EVENT suspend: WMCheckA" alone said
     nothing of when, and its log was gone with the run.)"""
     start = i
-    while start > 0 and not lines[start].startswith(('READY', 'FIELD')):
+    while start > 0 and not lines[start].startswith(('READY', 'FIELD', 'CLOSED')):
         start -= 1
     return ' / '.join(('>> %s' % v) if k == i else v
                       for k, v in enumerate(lines[start:i + 2], start)

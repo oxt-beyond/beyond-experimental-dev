@@ -152,12 +152,21 @@ public:
 	char *error;
 	real8 timeout;
 	MCSocketHandle fd;	
+	// No other socket ever has the same (MCSocketList::Add), as another one gets
+	// this one's descriptor when it is closed. 0 for one that is not in the list.
+	uint64_t number;
 	// MM-2014-06-13: [[ Bug 12567 ]] Added support for specifying an end host name to verify against.
 	MCNameRef endhostname;
     MCNewAutoNameRef from;
     
 	MCSocket(MCNameRef n, MCNameRef f, MCObject *o, MCNameRef m, Boolean d, MCSocketHandle sock, Boolean a, Boolean s, Boolean issecure);
 
+	// (In socket_events.cpp.) What the engine has to hear of the socket now:
+	// kMCSocketEventRead and so on. And what it does when some of it was found.
+	uint32_t eventswanted() const;
+	void handleevents(uint32_t p_events);
+
+	// Tells Windows what to send messages about
 	void setselect();
 	void setselect(uint2 sflags);
 
@@ -171,10 +180,10 @@ public:
 	uint2 sslstate;
 	Boolean sslverify;
 	void doclose();
+	// The other end has closed the connection
+	void doend();
 
-#if defined(_WINDOWS_DESKTOP) || defined(_WINDOWS_SERVER)
 	void acceptone();
-#endif
 
 	~MCSocket();
 	void deletereads();
@@ -190,6 +199,8 @@ public:
 	//ssl specific
 
 	char *sslgraberror();
+	int4 sslwrite(const char *buffer, uint4 towrite);
+	int4 sslread(char *buffer, uint4 toread);
 	Boolean secure;
 	Boolean initsslcontext();
 	Boolean sslconnect();
@@ -236,16 +247,16 @@ bool MCS_sockaddr_to_string(struct sockaddr *p_addr, int p_addrlen, bool p_looku
 bool MCS_sockaddr_to_string(struct sockaddr *p_addr, int p_addrlen, bool p_lookup_hostname, MCStringRef &r_string);
 bool MCS_sockaddr_to_string(struct sockaddr *p_addr, int p_addrlen, bool p_lookup_hostname, MCStringRef& r_string);
 
-bool MCSocketsInitialize(void);
-void MCSocketsFinalize(void);
+// (These are in socket_events.cpp. The engine for the web has its own.)
 
+// To be called when a socket may want to hear of something else than before
+// (MCSocket::eventswanted). False when nothing can be heard of any socket.
+bool MCSocketsUpdateWatch(void);
+
+// Adds a socket to MCsockets, or takes one out and deletes it, or all of them
+// when the engine quits
 void MCSocketsAppendToSocketList(MCSocket *s);
 void MCSocketsRemoveFromSocketList(uint32_t socket_no);
-// OXT-Beyond: delete every socket, at quit, under the socket list's lock
-// (opensslsocket.cpp: the builds with MCSSL)
 void MCSocketsDeleteAll(void);
-
-bool MCSocketsAddToFileDescriptorSets(int4 &r_maxfd, fd_set &r_rmaskfd, fd_set &r_wmaskfd, fd_set &r_emaskfd);
-void MCSocketsHandleFileDescriptorSets(fd_set &p_rmaskfd, fd_set &p_wmaskfd, fd_set &p_emaskfd);
 
 #endif // SOCKET_H

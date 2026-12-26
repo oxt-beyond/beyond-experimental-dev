@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 
 #include "prefix.h"
 
@@ -708,6 +712,9 @@ void MCPlayer::gettracks(MCStringRef &r_tracks)
 
 void MCPlayer::getconstraints(MCMultimediaQTVRConstraints &r_constraints)
 {
+    // OXT-Beyond: zeroes, as player-platform.cpp's for a player without a
+    //   QTVR movie. The script got what happened to be in memory.
+    MCMemoryClear(&r_constraints, sizeof(r_constraints));
 }
 
 void MCPlayer::getnodes(MCStringRef &r_nodes)

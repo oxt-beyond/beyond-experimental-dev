@@ -70,6 +70,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "securemode.h"
 #include "async.h"
 #include "socket.h"
+#include "socket_list.h"
 #include "mctheme.h"
 #include "mcssl.h"
 #include "stacksecurity.h"
@@ -241,12 +242,10 @@ Boolean MCswapbytes;
 Boolean MCtranslatechars;
 Boolean MCdragging;
 Streamnode *MCfiles;
-MCSocket **MCsockets;
 real8 MCsockettimeout = 10.0;
 real8 MCmaxwait = 60.0;
 uint2 MCnfiles;
 bool MCengineclosing = false;
-uint2 MCnsockets;
 MCStack **MCusing;
 uint2 MCnusing;
 uint2 MCiconicstacks;
@@ -370,7 +369,6 @@ uint2 MCftpproxyport;
 MCStringRef MChttpproxy;
 
 MCStringRef MChttpheaders;
-int4 MCrandomseed;
 Boolean MCshowinvisibles;
 MCObjectList *MCbackscripts;
 MCObjectList *MCfrontscripts;
@@ -631,12 +629,11 @@ void X_clear_globals(void)
 	MCdragging = False;
 	MCfiles = nil;
 	MCprocesses.Clear();
-	MCsockets = nil;
+	MCsockets.Clear();
 	MCsockettimeout = 10.0;
 	MCmaxwait = 60.0;
 	MCnfiles = 0;
 	MCengineclosing = false;
-	MCnsockets = 0;
 	MCusing = nil;
 	MCnusing = 0;
 	MCiconicstacks = 0;
@@ -747,7 +744,6 @@ void X_clear_globals(void)
 	MCftpproxyport = 0;
 	MChttpproxy = MCValueRetain(kMCEmptyString);
 	MChttpheaders = MCValueRetain(kMCEmptyString);
-	MCrandomseed = 0;
 	MCshowinvisibles = False;
 	MCbackscripts = nil;
 	MCfrontscripts = nil;
@@ -864,10 +860,6 @@ void X_clear_globals(void)
     MChooks = nil;
 
     memset(&MClicenseparameters, 0, sizeof(MCLicenseParameters));
-    
-#if defined(MCSSL)
-    MCSocketsInitialize();
-#endif
     
     MCenvironmentvariables = nil;
 
@@ -1343,21 +1335,7 @@ int X_close(void)
 	if (MCfiles != NULL)
 		delete[] MCfiles; /* Allocated with new[] */
 	MCprocesses.Clear();
-	// OXT-Beyond: under the socket list's lock. Off Windows a thread polls
-	// the sockets (MCSocketsPoll) until MCSocketsFinalize, far below,
-	// stops it; deleting them here without the lock let that thread read
-	// the freed list and write into a freed socket, a heap corruption
-	// that could abort or hang an engine at quit.
-#ifdef MCSSL
 	MCSocketsDeleteAll();
-#else
-	if (MCnsockets)
-		while (MCnsockets)
-			delete MCsockets[--MCnsockets];
-	// OXT-Beyond: MCU_realloc made the list with new[]
-	if (MCsockets != NULL)
-		delete[] MCsockets;
-#endif
 
 	while (MCsavegroupptr != NULL)
 	{
@@ -1530,10 +1508,6 @@ int X_close(void)
 	
 	// MM-2013-09-03: [[ RefactorGraphics ]] Initialize graphics library.
 	MCGraphicsFinalize();
-
-#ifdef MCSSL
-    MCSocketsFinalize();
-#endif /* MCSSL */
 
 #ifdef _ANDROID_MOBILE
     // MM-2012-02-22: Clean up any static variables as Android static vars are preserved between sessions

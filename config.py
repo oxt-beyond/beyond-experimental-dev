@@ -38,6 +38,7 @@ import shutil
 
 KNOWN_PLATFORMS = (
     'linux-x86', 'linux-x86_64', 'linux-armv6hf', 'linux-armv7', 'linux-arm64',
+    'linux-x86_64-gtk3', 'linux-arm64-gtk3',
     'android-armv6', 'android-armv7', 'android-arm64', 'android-x86', 'android-x86_64',
     'mac',
     'win-x86', 'win-x86_64', 
@@ -292,7 +293,7 @@ def validate_target_arch(opts):
             opts['UNIFORM_ARCH'] = opts['TARGET_ARCH']
             return
 
-        platform_arch = re.search('-(x86|x86_64|arm(64|v(6(hf)?|7)))$', platform)
+        platform_arch = re.search('-(x86|x86_64|arm(64|v(6(hf)?|7)))(-gtk3)?$', platform)
         if platform_arch is not None:
             opts['TARGET_ARCH'] = platform_arch.group(1)
             opts['UNIFORM_ARCH'] = opts['TARGET_ARCH']
@@ -809,6 +810,10 @@ def configure_linux(opts):
     
     args = core_gyp_args(opts) + ['-Dtarget_arch=' + opts['TARGET_ARCH'],
                                   '-Djavahome=' + opts['JAVA_SDK']]
+    # The engine uses GTK 2 unless the platform's name says otherwise
+    # (BUILDING.md, "The GTK 3 build")
+    if opts['PLATFORM'] is not None and opts['PLATFORM'].endswith('-gtk3'):
+        args.append('-Dlinux_gtk=3')
     exec_gyp(args + opts['GYP_OPTIONS'])
 
 def configure_emscripten(opts):

@@ -26,19 +26,23 @@ Studio projects come out here exactly as on a Mac or Windows) and then
 compares two runs file by file.
 
     gyp_compare.py generate --python PYTHON --out DIR [--platform P ...]
-                            [--hash-seed N]
+                            [--hash-seed N] [--skip-unknown]
     gyp_compare.py diff OLD NEW [--exact] [--report FILE]
 
 generate  runs `PYTHON config.py --platform P` from the root of the tree
           for each platform (all of them by default), each into the same
           relative folder so that no path in the output differs between
           runs, and moves the result to DIR/P. The Android toolchain paths
-          are made up: gyp only writes them into the makefiles.
+          are made up, and the folders of GTK 3's headers left out: gyp only
+          writes them into the makefiles.
           --hash-seed sets PYTHONHASHSEED, so that two runs under Python 3
           with different seeds show whether anything depends on the order
           of a set or a dict (Python 2 had no hash randomisation).
+          --skip-unknown, for the old side, leaves out a platform that this
+          config.py does not know, which is one that the change adds.
 
-diff      compares OLD and NEW. A file that differs only in the order of
+diff      compares OLD and NEW. A platform that OLD left out as unknown is
+          named and not compared. A file that differs only in the order of
           its lines, or of the words on a line, is listed as order-only;
           any other difference, or a file in only one set, fails. A line
           continued with a backslash is one line here (a make list
@@ -59,6 +63,7 @@ import sys
 
 PLATFORMS = (
     'linux-x86_64', 'linux-x86', 'linux-arm64', 'linux-armv7',
+    'linux-x86_64-gtk3',
     'android-arm64', 'android-armv7', 'android-x86', 'android-x86_64',
     'mac', 'win-x86_64', 'win-x86', 'emscripten',
 )
@@ -67,6 +72,9 @@ PLATFORMS = (
 # same in every run; the one name for every platform keeps the paths the
 # same between platforms too, which keeps the diffs short.
 WORK = 'build-gyp-compare'
+
+# What config.py says of a platform that it does not know
+UNKNOWN = "Unrecognised platform: '{}'"
 
 # Files that gyp writes into the tree rather than into its output folder.
 TREE_OUTPUTS = ('debug_syms_inputs.txt',)
@@ -109,6 +117,10 @@ def platform_env(platform, seed):
             'ANDROID_TOOLCHAIN': '/opt/android-ndk/bin/' + ANDROID_ARCH[arch],
             'ANDROID_LIB_PATH': '/opt/android-ndk/lib',
         })
+    if platform.endswith('-gtk3'):
+        # Where GTK 3's headers are is the machine's own, and it may have
+        # none: "true" names no folder and does not fail
+        env['PKG_CONFIG'] = 'true'
     # Whatever the machine has set must not reach config.py: the two runs
     # being compared may come from different shells.
     for name in ('GYP_DEFINES', 'GYP_GENERATORS', 'GYP_GENERATOR_FLAGS',
@@ -138,9 +150,15 @@ def generate(args):
                                    stderr=subprocess.STDOUT,
                                    env=platform_env(platform, args.hash_seed))
         if code != 0:
-            failed.append(platform)
             with open(log_path) as log:
-                sys.stdout.write(log.read()[-4000:])
+                said = log.read()
+            if args.skip_unknown and UNKNOWN.format(platform) in said:
+                os.remove(log_path)
+                print('== ' + platform + ': left out, this config.py does not '
+                      'know it')
+                continue
+            failed.append(platform)
+            sys.stdout.write(said[-4000:])
             print('== ' + platform + ': config.py exited with ' + str(code))
             continue
         dest = os.path.join(out, platform)
@@ -214,6 +232,16 @@ def diff(args):
     old_files, new_files = files_under(old_top), files_under(new_top)
     report = []
     failures = 0
+    # A platform that the change adds has nothing to be compared with. The old
+    # side then has no log of it either; one that failed there has.
+    for platform in () if args.exact else PLATFORMS:
+        own = set(rel for rel in new_files
+                  if rel.split(os.sep)[0] in (platform, platform + '.log'))
+        if own and not any(rel.split(os.sep)[0] in (platform, platform + '.log')
+                           for rel in old_files):
+            new_files -= own
+            report.append('NEW PLATFORM: ' + platform + ' (' + str(len(own)) +
+                          ' files, not compared)')
     for rel in sorted(old_files - new_files):
         report.append('ONLY IN OLD: ' + rel)
         failures += 1
@@ -261,6 +289,7 @@ def main():
     g.add_argument('--out', required=True)
     g.add_argument('--platform', action='append', choices=PLATFORMS)
     g.add_argument('--hash-seed', type=int)
+    g.add_argument('--skip-unknown', action='store_true')
     g.set_defaults(func=generate)
     d = sub.add_parser('diff')
     d.add_argument('old')

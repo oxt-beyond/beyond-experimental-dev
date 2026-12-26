@@ -156,6 +156,7 @@
 			'src/prefix.h',
 			'src/processoutput.h',
 			'src/processtable.h',
+			'src/randomnumbers.h',
 			'src/regex.h',
 			'src/resource.h',
 			'src/scriptenvironment.h',
@@ -187,6 +188,7 @@
 			'src/ports.cpp',
 			'src/processoutput.cpp',
 			'src/processtable.cpp',
+			'src/randomnumbers.cpp',
 			'src/regex.cpp',
 			'src/securemode.cpp',
 			'src/sha1.cpp',			
@@ -197,7 +199,10 @@
 			'src/sha512.cpp',
 			'src/sha3.h',
 			'src/sha3.cpp',
-			'src/socket.h',			
+			'src/socket.h',
+			'src/socket_events.h',
+			'src/socket_list.h',
+			'src/socket_system.h',
 			'src/text.cpp',
 			'src/uidc.cpp',
 			'src/unicode.cpp',
@@ -371,6 +376,8 @@
 			'src/dskw32process.h',
 			'src/dskw32program.cpp',
 			'src/dskw32program.h',
+			'src/dskw32registry.cpp',
+			'src/dskw32registry.h',
 			
 			# Group "Exec"
 			'src/exec.h',
@@ -518,16 +525,24 @@
 			'src/syscfdate.cpp',
 			'src/syslnxfs.cpp',
 			'src/syslnxregion.cpp',
+			'src/sysosxnetwork.cpp',
 			'src/sysosxregion.cpp',
 			'src/sysspec.cpp',
 			'src/sysspec-url.cpp',
 			'src/sysunxdate.cpp',
+			'src/sysunxdatelocale.cpp',
+			'src/sysunxdatelocale.h',
 			'src/sysunxnetwork.cpp',
+			'src/sysunxpipe.cpp',
+			'src/sysunxpipe.h',
+			'src/sysunxsocketwatch.cpp',
+			'src/sysunxsocketwatch.h',
 			'src/sysw32fs.cpp',
 			'src/sysw32network.cpp',
 			'src/sysw32region.cpp',
 			'src/sysw32registry.cpp',
 			'src/mcmanagedpthread.h',
+			'src/unixthread.h',
 			
 			# Group "Text"
 			'src/text.h',
@@ -560,6 +575,11 @@
 			'src/windows-theme.cpp',
 			
 			# Other files
+			'src/socket_address.cpp',
+			'src/socket_events.cpp',
+			'src/socket_io.cpp',
+			'src/socket_list.cpp',
+			'src/socket_open.cpp',
 			'src/socket_resolve.cpp',
 
 			'src/clipboard.h',
@@ -627,6 +647,7 @@
 			'src/lnxaudio.h',
 			'src/lnxdc.h',
 			'src/lnxflst.h',
+			'src/lnxgtk3.h',
 			'src/lnxgtkthemedrawing.h',
 			'src/lnxgstplayer.h',
 			'src/lnximagecache.h',
@@ -644,6 +665,7 @@
 			'src/lnxdcs.cpp',
 			'src/lnxdnd.cpp',
 			'src/lnxgtktheme.cpp',
+			'src/lnxgtk3themedrawing.cpp',
 			'src/lnxgtkthemedrawing.cpp',
 			'src/lnxgstplayer.cpp',
 			'src/lnximage.cpp',
@@ -1019,8 +1041,12 @@
 			'test/test_pending_messages.cpp',
 			'test/test_windows_paths.cpp',
 			'test/test_mac_files.cpp',
+			'test/test_unix_date_locale.cpp',
 			'test/test_unix_process.cpp',
 			'test/test_process_table.cpp',
+			'test/test_random_numbers.cpp',
+			'test/test_socket_list.cpp',
+			'test/test_socket_watcher.cpp',
 			'test/test_windows_program.cpp',
 		],
 	},
@@ -1064,6 +1090,21 @@
 						'src/dskmacfiles.cpp',
 						'src/dskmacprocess.cpp',
 						'src/native-layer-mac.mm',
+					],
+				},
+			],
+			[
+				'OS == "linux" and linux_gtk == 3',
+				{
+					'sources!':
+					[
+						'src/lnxgtkthemedrawing.cpp',
+					],
+				},
+				{
+					'sources!':
+					[
+						'src/lnxgtk3themedrawing.cpp',
 					],
 				},
 			],
@@ -1160,6 +1201,7 @@
 					[
 						'src/player-legacy.cpp',
 						'src/sysunxdate.cpp',
+						'src/sysunxdatelocale.cpp',
 						'src/sysunxrandom.cpp',
 						'src/sysunxregion.cpp',
 						'src/tilecachegl3.x.cpp',
@@ -1258,6 +1300,12 @@
 					[
 						'src/notify.cpp',
 						'src/player-platform.cpp',
+						'src/socket_address.cpp',
+						'src/socket_events.cpp',
+						'src/socket_io.cpp',
+						'src/socket_open.cpp',
+						'src/sysunxpipe.cpp',
+						'src/sysunxsocketwatch.cpp',
 						'src/tilecachegl3.x.cpp',
 						'src/glcontext.cpp',
 						

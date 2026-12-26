@@ -52,6 +52,7 @@ ROUTED = {
     'build-macos.yml': 'gate',
     'build-windows.yml': 'gate',
     'draft-status.yml': 'status',
+    'linux-gtk3.yml': 'gate',
     'web-host.yml': 'gate',
     'web-ide.yml': 'gate',
 }

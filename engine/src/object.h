@@ -1000,9 +1000,11 @@ public:
 	bool showinvisible();
 	
 	Boolean resizeparent();
+	// (OXT-Beyond: with past_patterns, as if neither the object nor its owners
+	// had a pattern)
 	Boolean getforecolor(uint2 di, Boolean reversed, Boolean hilite, MCColor &c,
 	                     MCPatternRef &r_pattern, int2 &x, int2 &y, MCContextType dc_type,
-                         MCObject *o, bool selected = false);
+                         MCObject *o, bool selected = false, bool past_patterns = false);
 	// OXT-Beyond: the background and words of the list an option menu or a
 	// combo box shows, where the usual colours could not be read (object.cpp)
 	bool getmenulistcolors(MCContextType dc_type, MCColor &r_back, MCColor &r_fore);

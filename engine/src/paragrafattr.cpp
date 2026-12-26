@@ -67,7 +67,14 @@ void MCParagraph::fetchattrs(MCArrayRef src)
     MCInterfaceNamedColor t_color;
     MCExecContext ctxt(nil, nil, nil);
     
-    t_color . name = nil;
+    // OXT-Beyond: a style whose value is none of its kind is taken as an empty
+    //   one is: no color, left, and no list (0 is both). Nothing sets these
+    //   for it, and what happened to be in memory was taken: left and no list
+    //   in the 32-bit versions for Windows, LiveCode's too, and other styles
+    //   in others, up to a list style that there is not, which ended the
+    //   engine.
+    t_color . name = kMCEmptyString;
+    t_intenum_value = F_ALIGN_LEFT;
 
     // AL-2014-09-30: [[ Bug 13559 ]] Don't explicitly set any paragraph styles that aren't in the array (even to empty)
 	// PM-2015-10-14: [[ Bug 16210 ]] Make sure textAlign is respected when setting the styledText

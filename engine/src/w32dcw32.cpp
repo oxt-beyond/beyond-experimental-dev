@@ -49,6 +49,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "player.h"
 #include "mode.h"
 #include "socket.h"
+#include "socket_list.h"
 
 #include "resolution.h"
 #include "platform-internal.h"
@@ -1481,15 +1482,15 @@ LRESULT CALLBACK MCWindowProc(HWND hwnd, UINT msg, WPARAM wParam,
 		break;
 	case WM_USER:
 		{
-			uint2 i;
-			for (i = 0 ; i < MCnsockets ; i++)
+			uindex_t i;
+			for (i = 0 ; i < MCsockets.GetCount() ; i++)
 			{
 				if (MCsockets[i]->fd == 0)
 					MCsockets[i]->readsome();
 				if (wParam == MCsockets[i]->fd && !MCsockets[i]->shared)
 					break;
 			}
-			if (i < MCnsockets)
+			if (i < MCsockets.GetCount())
 			{
 				if (WSAGETSELECTERROR(lParam))
 				{
@@ -1551,7 +1552,7 @@ LRESULT CALLBACK MCWindowProc(HWND hwnd, UINT msg, WPARAM wParam,
 						if (MCsockets[i]->fd != 0)
 #endif
 
-							MCsockets[i]->doclose();
+							MCsockets[i]->doend();
 						break;
 					}
 				}

@@ -139,7 +139,7 @@ class BrowserProcess(unittest.TestCase):
     def test_sending_through_a_frame_sends_the_same_list(self):
         body = method(self.source, 'bool MCCefBrowserBase::SyncJavaScriptHandlers(CefRefPtr<CefFrame> p_frame)')
         self.assertIn('MC_CEFMSG_SET_JS_HANDLER_LIST', body)
-        self.assertIn('m_js_handler_list->Copy()', body)
+        self.assertIn('GetJavaScriptHandlerList()->Copy()', body)
         self.assertIn('p_frame->SendProcessMessage(PID_RENDERER', body)
         # an invalid frame falls back to the main frame
         self.assertIn('return SyncJavaScriptHandlers();', body)

@@ -34,12 +34,15 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "variable.h"
 
 #include "clock.h"
+#include "notify.h"
 #include "uidc.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 // What the engine does with time: the pending messages ("send ... in", idle,
@@ -74,10 +77,29 @@ public:
 	bool Wait(double p_duration, int) override
 	{
 		waits.push_back(p_duration);
+		if (m_wake != nullptr && now + p_duration >= m_wake_at)
+		{
+			// Something of the machine's comes in, and wakes the wait
+			now = m_wake_at;
+			std::function<void(void)> t_wake;
+			std::swap(t_wake, m_wake);
+			t_wake();
+			return true;
+		}
 		now += p_duration;
-		// (nothing of the machine's comes in)
 		return false;
 	}
+
+	// What comes in while a wait sleeps, and when
+	void wake_at(double p_time, std::function<void(void)> p_wake)
+	{
+		m_wake_at = kStart + p_time;
+		m_wake = p_wake;
+	}
+
+private:
+	double m_wake_at = 0;
+	std::function<void(void)> m_wake;
 };
 
 // An object that writes down what it is sent, and when
@@ -292,6 +314,34 @@ TEST_F(pending_messages, a_wait_for_messages_ends_after_one)
 	EXPECT_EQ(m_log, Log({"first at 1"}));
 	EXPECT_EQ(m_clock.now, kStart + 1);
 }
+
+#if defined(FEATURE_NOTIFY)
+// As a socket's: another thread tells the engine of what has come (notify.h),
+// and what the engine then does posts the message. The wait slept on after
+// that, until its own time or that of the next message there was before.
+// (The screen makes the queue of notifications and takes it away again.)
+TEST_F(pending_messages, a_message_from_a_notification_comes_at_once)
+{
+	// With windows a Mac wakes the application, and there is none here
+	Boolean t_no_ui = MCnoui;
+	MCnoui = True;
+	m_clock.wake_at(0.5, [this]
+	{
+		MCNotifyPush([](void *p_object)
+		{
+			MCscreen->addmessage(static_cast<Listener *>(p_object), MCNAME("opened"), MCscreen->clocktime(), nullptr);
+		}, m_object, false, false);
+	});
+	ASSERT_TRUE(send("other", 2));
+	m_dc->wait(3, True, False);
+	MCnoui = t_no_ui;
+
+	EXPECT_EQ(m_log, Log({"opened at 0.5", "other at 2"}));
+	EXPECT_EQ(m_clock.now, kStart + 3);
+	// (when it has been told of something, it looks round without sleeping)
+	EXPECT_EQ(m_clock.waits, Times({2, 0, 0, 1.5, 0, 1}));
+}
+#endif
 
 TEST_F(pending_messages, a_wait_without_messages_leaves_the_scripts_own)
 {

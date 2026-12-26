@@ -88,6 +88,7 @@ lcs: core/control/compiled-constants: TestCompiledConstantsInThisEngine  # 9.6.3
 lcs: core/control/repeat-sequence: TestALongSequence  # 9.6.3 goes through an array's keys in its own order, and only its elements in the keys' order (anomaly 16449); OXT-Beyond's engine goes through both in the keys' order
 lcs: core/control/repeat-sequence: TestFilledInAnyOrder  # 9.6.3 goes through an array's keys in its own order, and only its elements in the keys' order (anomaly 16449); OXT-Beyond's engine goes through both in the keys' order
 lcs: core/control/repeat-sequence: TestFromANegativeNumber  # 9.6.3 goes through an array's keys in its own order, and only its elements in the keys' order (anomaly 16449); OXT-Beyond's engine goes through both in the keys' order
+lcs: core/control/repeat: TestRepeatCountThatIsNoNumber  # 9.6.3 repeats as often as what was in memory says when the count is no number; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/control/repeat: TestRepeatForEachChar
 lcs: core/control/repeat: TestRepeatForEachDelimitedChunk
 lcs: core/control/repeat: TestRepeatForEachElementWithDecimalKeys
@@ -227,6 +228,7 @@ lcs: core/field/return-before-image: TestReturnBetweenImages
 lcs: core/field/return-before-image: TestTypeReturnBeforeImage
 lcs: core/field/return-before-image: TestUndoDeletionBringsImageBack
 lcs: core/field/return-before-image: TestUndoJoinKeepsImage
+lcs: core/field/styledText: TestStyleValuesThatAreNone  # 9.6.3 takes what was in memory for a colour, an alignment or a list style of a styled text that is none; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/undo-records: TestUndoInAFieldWithoutTheFocus
 lcs: core/field/undo-records: TestUndoTwiceInAFieldWithoutTheFocus
 lcs: core/field/undo-records: TestUndoWithLinesSelected
@@ -281,6 +283,7 @@ lcs: core/files/trash: TestTrashMissingFile  # 9.6.3 cannot compile the script: 
 lcs: core/files/trash: TestTrashNeedsDiskAccess  # 9.6.3 cannot compile the script: move file to trash and show in finder, new in 0.2.8-dp.3 (#627)
 lcs: core/files/trash: TestTrashSameNameTwice  # 9.6.3 cannot compile the script: move file to trash and show in finder, new in 0.2.8-dp.3 (#627)
 lcs: core/files/trash: TestTrashTakesTheDefaultFolder  # 9.6.3 cannot compile the script: move file to trash and show in finder, new in 0.2.8-dp.3 (#627)
+lcs: core/filters/filters: TestFiltersConversionWithoutEncoding  # 9.6.3's engine stops the app: a "u" with no encoding in the format of binaryEncode; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/filters/filters: TestFiltersMessageDigestUnknownType
 ? lcs: core/filters/filters: TestFiltersUrldecodeTrailingPercent # 9.6.3's engine reads one byte past the text for a trailing %, so the result changes from run to run (fixed in OXT-Beyond's, #694)
 ? lcs: core/graphics/bmp: TestBMPWithARunMissing  # 9.6.3 does not clear the memory of an RLE BMP, so what it held can show in the pixels a delta passes; fixed in #699
@@ -322,6 +325,12 @@ lcs: core/graphics/damaged-images: TestXWDWithNoRowsHasNoData  # 9.6.3 crashes w
 lcs: core/graphics/drawing: TestDrawingClip
 lcs: core/graphics/drawing: TestDrawingClipMalformed
 lcs: core/graphics/drawing: TestDrawingPolygonCounts
+lcs: core/graphics/effects-gradients: TestEffectArrayWithAWrongValue  # 9.6.3 gives an effect what was in memory when a key of it is set to a value of the wrong kind; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/graphics/effects-gradients: TestEffectKeyToAWrongValue  # 9.6.3 gives an effect what was in memory when a key of it is set to a value of the wrong kind; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/graphics/effects-gradients: TestGradientKeyToAWrongValue  # 9.6.3 gives a gradient what was in memory when its mirror, wrap or repeat is set to a value of the wrong kind; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/graphics/owner-patterns: TestColoursFromFurtherUp  # 9.6.3's engine stops the app: the lookAndFeel set to "Appearance Manager" where there is no native theme (fixed in OXT-Beyond's)
+lcs: core/graphics/owner-patterns: TestComboBoxUnderAPattern  # 9.6.3's engine stops the app: the lookAndFeel set to "Appearance Manager" where there is no native theme (fixed in OXT-Beyond's)
+lcs: core/graphics/owner-patterns: TestFieldUnderAPattern  # 9.6.3's engine stops the app: the lookAndFeel set to "Appearance Manager" where there is no native theme (fixed in OXT-Beyond's)
 lcs: core/graphics/xpm-header: TestXPMNegativeColoursAreNotTaken  # 9.6.3 crashes on this picture (the app stopped): a negative number of colours taken as a huge one; fixed in #766
 lcs: core/graphics/xpm-header: TestXPMNegativeHeightIsNotTaken  # 9.6.3 crashes on this picture (the app stopped): a negative height taken as a huge one; fixed in #766
 lcs: core/interface/animated-gif: TestBadFrameDurations
@@ -403,6 +412,8 @@ lcs: core/interface/interface: TestIntersectWithRectangle
 lcs: core/interface/interface: TestPenBackAndFillBackOfAnObject # 9.6.3's engine stops the app: the penBack of an object reads an unset answer (fixed in OXT-Beyond's, #583)
 lcs: core/interface/modifier-raw-keys: TestModifierRawKeysNameAsBefore  # 9.6.3 cannot compile the script: the modifierRawKeys, new in 0.2.9
 lcs: core/interface/modifier-raw-keys: TestModifierRawKeysProperty  # 9.6.3 cannot compile the script: the modifierRawKeys, new in 0.2.9
+lcs: core/interface/number-properties: TestObjectPropertiesThatAreNoNumber  # 9.6.3's first error for a property that is a number, set to none (453), is there or not by what was in memory; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/interface/number-properties: TestTextPropertiesThatAreNoNumber  # 9.6.3's first error for a property that is a number, set to none (453), is there or not by what was in memory; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/show-cards: TestShowCardsCountOf65536
 lcs: core/interface/show-cards: TestShowEmptyCards
 lcs: core/interface/show-cards: TestShowMarkedCardsNoneMarked
@@ -421,6 +432,7 @@ lcs: core/interface/usesystemwindowcolor: TestUseSystemWindowColorNotABoolean
 lcs: core/interface/usesystemwindowcolor: TestUseSystemWindowColorSet
 lcs: core/logic/number-comparisons: TestNANByStackHyperTalkCompatible  # 9.6.3 has no hyperTalkCompatible, which OXT-Beyond added
 lcs: core/math/errors: TestBaseConvertError
+lcs: core/math/random: TestEncryptionLeavesTheSeedAlone  # 9.6.3 sets the randomSeed to what was in memory at the first use of encryption; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/multimedia/audioclipexport: TestExportAudioClip8BitStereo
 lcs: core/multimedia/audioclipexport: TestExportAudioClipAsAiff
 lcs: core/multimedia/audioclipexport: TestExportAudioClipAsAu
@@ -430,6 +442,7 @@ lcs: core/multimedia/audioclipexport: TestExportAudioClipNotASoundFormat
 lcs: core/multimedia/audioclipexport: TestExportAudioClipWaveIsTheFileImported
 lcs: core/multimedia/audioclipexport: TestExportOlderFormsCompileAsBefore
 lcs: core/multimedia/audioclipexport: TestExportVideoClip
+lcs: core/multimedia/quicktime: TestQuickTimeConstraints  # 9.6.3 gives what was in memory for the constraints of a player; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/network/datagram: TestDatagramReopenedListenerAnswersTheSenderAgain # 9.6.3's engine stops reading its sockets once a datagram listener that heard a sender closes (fixed in OXT-Beyond's, #628)
 ? lcs: core/network/datagram: TestDatagramSenderIsListedAndAnswered # 9.6.3's engine: a sender's name an earlier datagram test left can stop it reading its sockets (fixed in OXT-Beyond's, #628)
 ? lcs: core/network/datagram: TestDatagramSenderNameOutlivesItsListener # 9.6.3's engine: a sender's name an earlier datagram test left can stop it reading its sockets (fixed in OXT-Beyond's, #628)
@@ -439,8 +452,15 @@ lcs: core/network/network: TestNetworkDNSServers
 lcs: core/network/network: TestNetworkDNSServersAnswers # 9.6.3's engine has no DNS servers on Android and throws (error 198); OXT-Beyond's answers them
 lcs: core/network/network: TestOpenSocketWithNoHost # 9.6.3's engine stops the app: open socket to a name with no host (fixed in OXT-Beyond's, #583)
 lcs: core/network/network: TestPeerAddressIsEmptyOnMobile # 9.6.3's engine stops the app: its peerAddress on mobile reads an unset answer (fixed in OXT-Beyond's, #495)
+? lcs: core/network/socket: TestMessagesComeDuringAWait  # 9.6.3's engine can lose its socket thread's wake-up, and a socket's message then comes only when the script's wait ends (fixed in OXT-Beyond's: Engine.breakWait)
+lcs: core/network/socket: TestOpenABadName  # 9.6.3's engine stops the app: open socket to a name with no host (fixed in OXT-Beyond's, #583)
+lcs: core/network/socket: TestOpenAnUnknownHostBlocking  # 9.6.3 has no result when the host of an open socket without a message is not found, as if it were open; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/network/socket: TestReadThatWaitsForTheEnd  # 9.6.3 never answers a read that waits when the other end closes; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/network/socket: TestWriteOftenWithoutAWait  # 9.6.3 stands still for good after some 65,000 writes to a socket without a wait; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/network/url-own-server: TestGetUrlFromOwnServer # 9.6.3's engine can lose its socket thread's wake-up, and a request to a server in the same app then stands still until the wait ends (fixed in OXT-Beyond's: Engine.breakWait)
 ? lcs: core/network/url-own-server: TestPostToOwnServer # 9.6.3's engine can lose its socket thread's wake-up, and a request to a server in the same app then stands still until the wait ends (fixed in OXT-Beyond's: Engine.breakWait)
+lcs: core/security/encrypt: TestEncryptWithTooManyBits  # 9.6.3's error for a key of more than 2048 bit is what was in memory, or an error of OpenSSL's from an earlier call; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/security/encrypt: TestEncryptWithTooManyBitsAfterAnError  # 9.6.3's error for a key of more than 2048 bit is what was in memory, or an error of OpenSSL's from an earlier call; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/server/sessioncookie: TestSessionCookieDefaults
 lcs: core/server/sessioncookie: TestSessionCookieSameSite
 lcs: core/server/sessioncookie: TestSessionCookieSameSiteNotAValue

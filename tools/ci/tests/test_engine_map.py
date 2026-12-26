@@ -58,12 +58,14 @@ class TheEngine(unittest.TestCase):
 
     def test_each_platform_compiles_its_own_files(self):
         files = self.map['files']
-        for name, platform in (('src/dskw32.cpp', 'windows'),
-                               ('src/mac-core.mm', 'mac'),
-                               ('src/lnxdc.cpp', 'linux'),
-                               ('src/mblandroiddc.cpp', 'android'),
-                               ('src/em-dc.cpp', 'web')):
-            self.assertEqual(list(files[name]['platforms']), [platform], name)
+        for name, *platforms in (('src/dskw32.cpp', 'windows'),
+                                 ('src/mac-core.mm', 'mac'),
+                                 ('src/lnxdc.cpp', 'linux', 'linux-gtk3'),
+                                 ('src/lnxgtkthemedrawing.cpp', 'linux'),
+                                 ('src/lnxgtk3themedrawing.cpp', 'linux-gtk3'),
+                                 ('src/mblandroiddc.cpp', 'android'),
+                                 ('src/em-dc.cpp', 'web')):
+            self.assertEqual(list(files[name]['platforms']), platforms, name)
         self.assertEqual(sorted(files['src/chunk.cpp']['platforms']),
                          sorted(engine_map.PLATFORMS))
 

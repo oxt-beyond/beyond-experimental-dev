@@ -1951,6 +1951,10 @@ void MCField::SetFlaggedRangesOfCharChunk(MCExecContext& ctxt, uint32_t p_part_i
         t_block -> SetFlagged(ctxt, false);
     }
 
+    // OXT-Beyond: no ranges, nothing to flag (the first one was read below)
+    if (value . count == 0)
+        return;
+
     // ---------------------------------
     // Flag the appropriate ranges
     // ---------------------------------

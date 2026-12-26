@@ -2971,6 +2971,12 @@ end revEnvironmentEditionProperty
       put tPlatform & "-" & tProcessor & "-bin" into tPackageDir
       put tPlatform & "-bin" into tAltPackageDir
       
+      -- OXT-Beyond: the Linux build with GTK 3 is made beside the GTK 2 one,
+      -- in folders of its own (config.py, "linux-x86_64-gtk3")
+      local tGtk3BuildDir, tGtk3PackageDir
+      put tBuildDir & "-gtk3" into tGtk3BuildDir
+      put tPlatform & "-" & tProcessor & "-gtk3-bin" into tGtk3PackageDir
+      
       set the itemDelimiter to "/"
       if tBuildDir is among the items of pEnginePath then
          put item 1 to (itemOffset(tBuildDir,pEnginePath) - 1) of pEnginePath into tRepositoryPath
@@ -2978,6 +2984,10 @@ end revEnvironmentEditionProperty
          put item 1 to (itemOffset(tPackageDir,pEnginePath) - 1) of pEnginePath into tRepositoryPath
       else if tAltPackageDir is among the items of pEnginePath then
          put item 1 to (itemOffset(tAltPackageDir,pEnginePath) -1) of pEnginePath into tRepositoryPath
+      else if tGtk3BuildDir is among the items of pEnginePath then
+         put item 1 to (itemOffset(tGtk3BuildDir,pEnginePath) - 1) of pEnginePath into tRepositoryPath
+      else if tGtk3PackageDir is among the items of pEnginePath then
+         put item 1 to (itemOffset(tGtk3PackageDir,pEnginePath) - 1) of pEnginePath into tRepositoryPath
       else if "_build" is among the items of pEnginePath then
          put item 1 to (itemOffset("_build",pEnginePath) - 1) of pEnginePath into tRepositoryPath
       end if

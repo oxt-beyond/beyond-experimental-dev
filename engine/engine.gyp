@@ -807,6 +807,42 @@
 								],
 							},
 						],
+
+						'conditions':
+						[
+							[
+								# The server engine, which has no windows, keeps
+								# linux.stubs.cpp in this build too
+								'linux_gtk == 3',
+								{
+									'actions':
+									[
+										{
+											'action_name': 'linux_gtk3_library_stubs',
+											'inputs':
+											[
+												'../util/weak_stub_maker.pl',
+												'src/linux.stubs',
+												'src/linux-gtk3.stubs',
+											],
+											'outputs':
+											[
+												'<(SHARED_INTERMEDIATE_DIR)/src/linux-gtk3.stubs.cpp',
+											],
+
+											'action':
+											[
+												'<@(perl)',
+												'../util/weak_stub_maker.pl',
+												'--overlay', 'src/linux-gtk3.stubs',
+												'src/linux.stubs',
+												'<@(_outputs)',
+											],
+										},
+									],
+								},
+							],
+						],
 					},
 				],
 			}

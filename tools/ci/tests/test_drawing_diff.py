@@ -16,8 +16,8 @@
 
 """tools/ci/drawing_diff.py: what it calls the same and what it calls a
 difference, from two folders as the engine's script writes them; what it
-refuses as not a whole run; and that the script, the font list and the
-Python agree.
+refuses as not a whole run; how it runs an engine on each system; and that
+the script, the font list and the Python agree.
 
 A gate that cannot see a difference still prints "the same", so every kind
 of difference has a pair of runs here that has it: one measurement, one
@@ -29,9 +29,11 @@ pixel by one level, a picture's size, a case one engine did not make.
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 CI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, CI)
@@ -51,7 +53,7 @@ def picture(width=8, height=6, colour=(200, 100, 50, 255), dots=()):
     return drawing_diff.write_png(width, height, bytes(rgba))
 
 
-class Runs(unittest.TestCase):
+class Folders(unittest.TestCase):
     def setUp(self):
         self.work = tempfile.mkdtemp(prefix='oxt-drawing-diff-test-')
 
@@ -87,6 +89,8 @@ class Runs(unittest.TestCase):
             f.write('\n'.join(log) + '\n')
         return folder
 
+
+class Runs(Folders):
     def compare(self, old, new, report=None):
         return drawing_diff.compare_runs(drawing_diff.read_run(old), drawing_diff.read_run(new), report)
 
@@ -225,6 +229,93 @@ class Runs(unittest.TestCase):
         self.assertIn('measured twice', self.refused(folder))
 
 
+class OtherTheme(Folders):
+    """--other-theme: two engines whose controls are drawn by two themes,
+    the GTK 2 and the GTK 3 build. The theme draws case-010's left half and
+    a control of it at 5,0,7,3; the rest is the engine's own drawing."""
+
+    AREAS = '0,0,4,6;5,0,7,3'
+
+    def setUp(self):
+        super().setUp()
+        # (the control has two colours in the old engine's picture)
+        self.old = self.themed('old', [(5, 0, (9, 9, 9, 255))])
+
+    def themed(self, name, dots, metrics=None, **others):
+        themed = {('case-010', 'themedAreas'): self.AREAS}
+        themed.update(metrics or {})
+        return self.make(name, metrics=themed, pictures={'case-010': picture(dots=dots)}, **others)
+
+    def compare(self, old, new, report=None, other_theme=True):
+        return drawing_diff.compare_runs(drawing_diff.read_run(old), drawing_diff.read_run(new), report, other_theme)
+
+    def test_pixels_in_the_areas_may_differ(self):
+        new = self.themed('new', [(1, 1, (0, 0, 0, 255)), (3, 5, (1, 2, 3, 255)), (6, 2, (8, 8, 8, 255))])
+        found = self.compare(self.old, new)
+        self.assertEqual([x[:2] for x in found], [('theme', 'case-010')])
+        self.assertEqual(drawing_diff.failing(found), [])
+        self.assertEqual(drawing_diff.main(['compare', '--other-theme', self.old, new]), drawing_diff.SAME)
+        text = '\n'.join(drawing_diff.describe(found))
+        self.assertIn('1 picture(s) differ only where the desktop\'s theme draws', text)
+        self.assertNotIn('These stop the work', text)
+
+    def test_only_when_it_is_asked_for(self):
+        new = self.themed('new', [(1, 1, (0, 0, 0, 255)), (5, 0, (9, 9, 9, 255))])
+        self.assertEqual([x[:2] for x in self.compare(self.old, new, other_theme=False)], [('pixels', 'case-010')])
+        self.assertEqual(drawing_diff.main(['compare', self.old, new]), drawing_diff.DIFFERENT)
+
+    def test_one_pixel_beside_them_is_a_difference(self):
+        # 4,1 is right of the left half, 7,0 right of the control, 5,3 below
+        for i, (x, y) in enumerate(((4, 1), (7, 0), (5, 3))):
+            new = self.themed('new%d' % i, [(1, 1, (0, 0, 0, 255)), (5, 0, (9, 9, 9, 255)), (x, y, (200, 101, 50, 255))])
+            report = os.path.join(self.work, 'report%d' % i)
+            found = self.compare(self.old, new, report)
+            self.assertEqual([x[:2] for x in found], [('pixels', 'case-010')])
+            # counted and shown without the theme's pixels
+            self.assertIn('1 pixels differ', found[0][2])
+            self.assertIn('within %d,%d,%d,%d' % (x, y, x + 1, y + 1), found[0][2])
+            self.assertEqual(sorted(os.listdir(report)),
+                             ['case-010.new.png', 'case-010.old.png', 'case-010.where.png'])
+            self.assertEqual(drawing_diff.main(['compare', '--other-theme', self.old, new]), drawing_diff.DIFFERENT)
+
+    def test_a_control_that_is_not_drawn_is_a_difference(self):
+        new = self.themed('new', [])
+        report = os.path.join(self.work, 'report')
+        found = self.compare(self.old, new, report)
+        self.assertEqual(found, [('pixels', 'case-010', 'nothing is drawn within 5,0,7,3 any more')])
+        self.assertEqual(sorted(os.listdir(report)), ['case-010.new.png', 'case-010.old.png'])
+        self.assertEqual(drawing_diff.main(['compare', '--other-theme', self.old, new]), drawing_diff.DIFFERENT)
+
+    def test_a_measurement_still_stops_the_work(self):
+        # and so does an area that is not the same in both
+        new = self.themed('new', [(5, 0, (9, 9, 9, 255))], {('case-007', 'formattedWidth'): '108'})
+        self.assertEqual([x[:2] for x in self.compare(self.old, new)], [('metric', 'case-007')])
+        wider = self.themed('wider', [(5, 0, (9, 9, 9, 255))], {('case-010', 'themedAreas'): '0,0,5,6;5,0,7,3'})
+        self.assertEqual([x[:2] for x in self.compare(self.old, wider)], [('metric', 'case-010')])
+
+    def test_a_case_with_no_areas_is_compared_whole(self):
+        new = self.themed('new', [(5, 0, (9, 9, 9, 255))])
+        shutil.copyfile(os.path.join(new, 'case-010.png'), os.path.join(new, 'case-011.png'))
+        self.assertEqual([x[:2] for x in self.compare(self.old, new)], [('pixels', 'case-011')])
+
+    def test_another_size_is_a_difference(self):
+        new = self.make('new', metrics={('case-010', 'themedAreas'): self.AREAS},
+                        pictures={'case-010': picture(width=9)})
+        self.assertEqual([x[:2] for x in self.compare(self.old, new)], [('pixels', 'case-010')])
+
+    def test_an_area_may_reach_past_the_picture(self):
+        # a long label's button does, on the left
+        metrics = {('case-010', 'themedAreas'): '-3,-2,4,99;40,40,50,50'}
+        old = self.themed('older', [], metrics)
+        new = self.themed('new', [(0, 0, (0, 0, 0, 255)), (3, 5, (0, 0, 0, 255))], metrics)
+        self.assertEqual([x[:2] for x in self.compare(old, new)], [('theme', 'case-010')])
+
+    def test_an_area_that_is_not_one_is_refused(self):
+        metrics = {('case-010', 'themedAreas'): '0,0,4'}
+        old, new = self.themed('older', [], metrics), self.themed('new', [(0, 0, (0, 0, 0, 255))], metrics)
+        self.assertEqual(drawing_diff.main(['compare', '--other-theme', old, new]), drawing_diff.BROKEN)
+
+
 class Pictures(unittest.TestCase):
     def test_a_picture_reads_back_as_written(self):
         rgba = bytes(range(256)) * 3
@@ -240,6 +331,84 @@ class Pictures(unittest.TestCase):
         b = drawing_diff.read_png(picture(dots=[(1, 1, (0, 0, 0, 255)), (6, 4, (200, 100, 60, 255))]))
         diff = drawing_diff.compare_pixels(a, b)
         self.assertEqual((diff['pixels'], diff['largest'], diff['box']), (2, 200, (1, 1, 7, 5)))
+
+
+class Engines(unittest.TestCase):
+    """How an engine is run: on Linux on an X server of its own, on Windows
+    on the desktop that is there."""
+
+    def setUp(self):
+        self.work = tempfile.mkdtemp(prefix='oxt-drawing-diff-test-')
+        self.engine = os.path.join(self.work, 'engine')
+        with open(self.engine, 'wb') as f:
+            f.write(b'an engine')
+
+    def tearDown(self):
+        shutil.rmtree(self.work, ignore_errors=True)
+
+    def run_on(self, platform, answer=None):
+        """Runs an engine as on platform. Returns its status, what was
+        started (the arguments and the environment) and the X server."""
+        started = []
+        server = mock.Mock()
+
+        def run(args, **kwargs):
+            started.append((args, kwargs['env']))
+            if isinstance(answer, Exception):
+                raise answer
+            return subprocess.CompletedProcess(args, 0, stdout=b'what it said')
+
+        with mock.patch.object(drawing_diff.sys, 'platform', platform), \
+                mock.patch.object(drawing_diff, 'start_xvfb', return_value=(server, ':77')) as xvfb, \
+                mock.patch.object(drawing_diff.subprocess, 'run', run), \
+                mock.patch.dict(os.environ, {'DISPLAY': ':0', 'WAYLAND_DISPLAY': 'wayland-0'}):
+            code = drawing_diff.run_engine(self.engine, os.path.join(self.work, 'out'))
+        self.assertEqual(len(started), 1)
+        return code, started[0][0], started[0][1], server, xvfb
+
+    def test_on_linux_on_an_x_server_of_its_own(self):
+        code, args, env, server, xvfb = self.run_on('linux')
+        self.assertEqual(code, 0)
+        self.assertEqual(args, [self.engine, drawing_diff.SCRIPT])
+        self.assertEqual(env['DISPLAY'], ':77')
+        self.assertNotIn('WAYLAND_DISPLAY', env)
+        # and the server ends with the engine
+        xvfb.assert_called_once_with()
+        server.kill.assert_called_once_with()
+
+    def test_on_windows_on_the_desktop(self):
+        code, args, env, server, xvfb = self.run_on('win32')
+        self.assertEqual(code, 0)
+        self.assertEqual(args, [self.engine, drawing_diff.SCRIPT.replace('\\', '/')])
+        self.assertEqual(env['OXT_DRAWING_OUT'], os.path.join(self.work, 'out').replace('\\', '/'))
+        self.assertEqual(len(env['OXT_DRAWING_FONTS'].split('\n')), len(drawing_diff.FONTS))
+        xvfb.assert_not_called()
+
+    def test_what_the_engine_said_is_kept(self):
+        self.run_on('win32')
+        with open(os.path.join(self.work, 'out', 'engine-output.txt'), 'rb') as f:
+            self.assertEqual(f.read(), b'what it said')
+
+    def test_an_engine_that_had_to_be_stopped(self):
+        for platform in ('linux', 'win32'):
+            code = self.run_on(platform, subprocess.TimeoutExpired('engine', 600))[0]
+            self.assertIsNone(code)
+
+    def test_a_script_gets_forward_slashes_on_windows(self):
+        with mock.patch.object(drawing_diff.sys, 'platform', 'win32'):
+            self.assertEqual(drawing_diff.lc_path('D:\\a\\out'), 'D:/a/out')
+        with mock.patch.object(drawing_diff.sys, 'platform', 'linux'):
+            self.assertEqual(drawing_diff.lc_path('/tmp/a\\b'), '/tmp/a\\b')
+
+    def test_no_engine_is_run_on_a_mac(self):
+        with mock.patch.object(drawing_diff.sys, 'platform', 'darwin'), \
+                mock.patch.object(drawing_diff, 'log') as log:
+            self.assertEqual(drawing_diff.main(['run', '--engine', self.engine, '--out', self.work]),
+                             drawing_diff.BROKEN)
+            self.assertEqual(drawing_diff.main(['check', '--old', self.engine, '--new', self.engine,
+                                                '--out', self.work]), drawing_diff.BROKEN)
+        self.assertEqual({str(c.args[0]) for c in log.call_args_list},
+                         {'The drawing diff runs its engines on Linux and Windows only'})
 
 
 class Files(unittest.TestCase):
@@ -278,6 +447,20 @@ class Files(unittest.TestCase):
             self.assertIn(measured, self.script)
         for drawn in ('fillGradient', 'dashes', 'set the ink of', 'blendLevel', 'dropShadow', 'resizeQuality'):
             self.assertIn(drawn, self.script)
+
+    def test_the_script_gives_the_themes_areas_where_a_theme_draws(self):
+        # For the text, the styled text and the controls, and for nothing
+        # else: a shape, an ink, a gradient, a stroke, an effect and a
+        # picture are the engine's own drawing in every pixel
+        def handler(name):
+            return re.search(r'^command %s\b.*?^end %s$' % (name, name), self.script, re.M | re.S).group(0)
+        for name in ('textCase', 'styledCases', 'controlCases'):
+            self.assertIn('themedAreas ', handler(name))
+        for name in ('groundCard', 'shapeCase', 'inkCase', 'gradientCase', 'strokeCase', 'blendCase', 'imageCase'):
+            self.assertNotIn('themed', handler(name))
+        # What the area of the box style's lines hides is seen in a case
+        # whose lines are not of the theme's colour
+        self.assertRegex(self.script, r'textCase "text-latin-arimo-box-coloured", .* "box", "left", empty, "\d+,\d+,\d+"')
 
     def test_the_linux_build_runs_it_against_the_newest_release(self):
         with open(os.path.join(REPO, '.github', 'workflows', 'build-linux.yml'), encoding='utf-8') as f:

@@ -66,9 +66,11 @@ REPO = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 BASELINE = os.path.join(HERE, 'engine-map-baseline.json')
 
 # One of each kind: the processor changes no engine source list
+# (and both builds of the Linux engine: BUILDING.md, "The GTK 3 build")
 PLATFORMS = collections.OrderedDict((
     ('windows', 'win-x86_64'), ('mac', 'mac'), ('linux', 'linux-x86_64'),
-    ('android', 'android-arm64'), ('web', 'emscripten')))
+    ('linux-gtk3', 'linux-x86_64-gtk3'), ('android', 'android-arm64'),
+    ('web', 'emscripten')))
 UNIX = os.name == 'posix'
 CODE = ('.cpp', '.c', '.mm', '.m', '.h')
 

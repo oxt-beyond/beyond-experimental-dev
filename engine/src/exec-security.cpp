@@ -35,6 +35,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "stacksecurity.h"
 #include "osspec.h"
+#include "socket_list.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -127,7 +128,10 @@ void MCSecurityExecBlockOperation(MCExecContext& ctxt, bool p_is_decrypt, MCStri
 	
 	MCAutoStringRef t_output;
 	MCAutoStringRef t_result;
-	uint32_t t_error;
+
+	// OXT-Beyond: set, for an error that SSL_encode has neither a text nor a
+	// number for (it was whatever number was in memory)
+	uint32_t t_error = EE_OPEN_BADNAME;
 
 	if (SSL_encode(p_is_decrypt, p_cipher, p_data, p_key, p_is_password, p_salt, p_iv, p_bit_rate, &t_output, &t_result, t_error))
 		ctxt . SetItToValue(*t_output);

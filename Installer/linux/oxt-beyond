@@ -20,7 +20,7 @@
 # entry passes the file it is asked to open).
 #
 # Before that it checks the system libraries listed in linux/libraries.txt
-# (see there), because the engine loads GTK 2, GDK, Cairo, Pango and the
+# (see there), because the engine loads GTK, GDK, Cairo, Pango and the
 # rest with dlopen and simply ends when a required one is missing, with
 # nothing on the screen. A missing "core" or "gui" library stops the
 # launcher with the library's name and the package to install (on the
@@ -181,7 +181,8 @@ fi
 # tools/oxt/package.py repository_mode_trap)
 lower=$(printf '%s' "$here" | tr '[:upper:]' '[:lower:]')
 case $lower/ in
-    */_build/*|*/linux-bin/*|*/linux-x86_64-bin/*|*/linux-arm64-bin/*|*/build-linux-x86_64/*|*/build-linux-arm64/*)
+    */_build/*|*/linux-bin/*|*/linux-x86_64-bin/*|*/linux-arm64-bin/*|*/build-linux-x86_64/*|*/build-linux-arm64/*|\
+    */linux-x86_64-gtk3-bin/*|*/linux-arm64-gtk3-bin/*|*/build-linux-x86_64-gtk3/*|*/build-linux-arm64-gtk3/*)
         printf 'oxt-beyond: warning: %s has a folder name that makes the engine look for a source checkout above it (repository mode); move the program to another folder\n' "$here" >&2 ;;
 esac
 

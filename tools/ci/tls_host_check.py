@@ -228,8 +228,8 @@ class Certificates:
 
 
 class Server:
-    """Every connection: the handshake, GREETING, then a line if one comes.
-    self.events records each connection."""
+    """Every connection: the handshake, GREETING, then whatever the client
+    sends, until it closes. self.events records each connection."""
 
     def __init__(self, cert, key):
         self.ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -261,9 +261,16 @@ class Server:
             with self.ctx.wrap_socket(conn, server_side=True) as tls:
                 tls.sendall(GREETING)
                 self.events.append('greeted')
+                # Until the client closes. A server that closed as soon as it
+                # had the line was at times gone while the engine was still
+                # in its blocking write, on a busy computer. Such a write
+                # ends with "socket closed", and a read that waits as well
+                # gets nothing, though the greeting has come (READ-THEN-WRITE,
+                # and with 0.2.9-experimental.1 as often)
                 try:
                     tls.settimeout(3)
-                    tls.recv(100)
+                    while tls.recv(100):
+                        pass
                 except (socket.timeout, ssl.SSLError, OSError):
                     pass
         except (ssl.SSLError, OSError) as e:

@@ -141,7 +141,8 @@ in it that is not a debug symbol file or that the build output has too.
 
 In the Linux package no path may have a folder named like a build output
 (package.repository_mode_trap: _build, linux-bin, linux-<arch>-bin,
-build-linux-<arch>), which would switch an engine on that path into
+build-linux-<arch>, or a GTK 3 build's linux-<arch>-gtk3-bin and
+build-linux-<arch>-gtk3), which would switch an engine on that path into
 repository mode.
 
 The Linux and macOS build outputs also hold the tools the build makes to

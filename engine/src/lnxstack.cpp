@@ -134,7 +134,9 @@ void MCStack::realize()
         gdkwa.wclass = GDK_INPUT_OUTPUT;
         gdkwa.window_type = GDK_WINDOW_TOPLEVEL;
         gdkwa.visual = screen->getvisual();
+#ifndef _LINUX_GTK3
         gdkwa.colormap = screen->getcmap();
+#endif
         gdkwa.event_mask = GDK_ALL_EVENTS_MASK & ~GDK_POINTER_MOTION_HINT_MASK;
         
         window = gdk_window_new(screen->getroot(), &gdkwa, gdk_valid_wa);
@@ -158,8 +160,11 @@ void MCStack::realize()
             gdk_window_set_transient_for(window, screen->get_backdrop());
         
 		loadwindowshape();
+#ifndef _LINUX_GTK3
+		// (No shape is sharp: MCImage::makewindowshape makes none that is)
 		if (m_window_shape != nil && m_window_shape -> is_sharp)
             gdk_window_shape_combine_mask(window, (GdkPixmap*)m_window_shape->handle, 0, 0);
+#endif
         
         // At least one window has been created so startup is complete
         gdk_notify_startup_complete();
@@ -798,6 +803,8 @@ void MCX11PutImage(GdkDisplay *p_dpy, GdkDrawable* d, GdkRegion* p_clip_region, 
 {
 	if (d == nil)
 		return;
+
+    MCLinuxTermHold t_hold;
 
     // If we use gdk_draw_pixbuf, the pixbuf gets blended with the existing
     // contents of the window - something that we definitely do not want. We

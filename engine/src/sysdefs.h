@@ -772,8 +772,15 @@ typedef MCSysWindowHandle Drawable;
 #include <gdk/gdk.h>
 
 typedef GdkWindow*      Window;
+#ifdef _LINUX_GTK3
+// (GDK 3 has no pixmaps, whose place cairo's surfaces took, and only windows
+// are left of its drawables)
+typedef cairo_surface_t*    Pixmap;
+typedef GdkWindow*          Drawable;
+#else
 typedef GdkPixmap*      Pixmap;
 typedef GdkDrawable*    Drawable;
+#endif
 
 #else
 

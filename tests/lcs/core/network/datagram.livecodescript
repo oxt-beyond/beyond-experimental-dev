@@ -21,7 +21,7 @@ A datagram listener ("accept datagram connections on port N with message
 M") lists a socket named "host:port" for each sender it hears, sharing the
 listener's descriptor, so that a script can answer a sender from the
 listener's port with "write ... to socket "host:port"" (MCSocket::readsome,
-engine/src/opensslsocket.cpp).
+engine/src/socket_io.cpp).
 
 When the listener closed, LiveCode (and OXT-Beyond up to 0.2.8-dp.2.1)
 left those names listed holding the closed descriptor's number: off
@@ -224,8 +224,8 @@ on TestDatagramClosedListenerLeavesTheEngineIdle
    local tBefore, tUsed
    put __cpuTicks() into tBefore
    close socket 47606
-   -- closing a socket does not wake the socket thread from the select()
-   -- it waits in; a read does, and makes it gather its descriptors again
+   -- (closing a socket did not wake that thread from the select() it waited
+   -- in; a read did, and made it gather its descriptors again)
    read from socket ("127.0.0.1:47606") with message "dgReply"
    wait 1 second with messages
    put __cpuTicks() - tBefore into tUsed

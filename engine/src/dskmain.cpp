@@ -41,6 +41,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "tooltip.h"
 #include "osspec.h"
 #include "redraw.h"
+#include "socket_list.h"
 #include "font.h"
 #include "stacksecurity.h"
 #include "system.h"
@@ -362,7 +363,7 @@ bool X_main_loop_iteration()
 	////
 
 	// Respring support — don't quit when stacks are empty during respring
-	if (MCiconicstacks == 0 && !MCscreen->hasmessages() && MCstacks->isempty() && MCnsockets == 0 && !MCRespringInProgress)
+	if (MCiconicstacks == 0 && !MCscreen->hasmessages() && MCstacks->isempty() && MCsockets.GetCount() == 0 && !MCRespringInProgress)
 	{
 		// MW-2005-11-01: We want to keep the result here so we call with send=True
 		//   (the result is used by the development environment bootstrap code)

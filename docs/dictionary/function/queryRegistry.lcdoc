@@ -45,6 +45,9 @@ The first part of the <keyPath> should be one of the predefined handle
 If you specify a <typeVariable>, the type of the data in the <registry>
 entry is placed in that <variable>.
 
+An entry may have a type and no data. The <value> <return|returned> is
+empty then, and so is the result.
+
 >*Tip:*  To convert <binary file|binary data> you get from the
 > <registry> to a <string>, use the <binaryDecode> <function>.
 

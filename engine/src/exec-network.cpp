@@ -28,6 +28,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "globals.h"
 #include "socket.h"
+#include "socket_list.h"
 #include "securemode.h"
 #include "mode.h"
 #include "object.h"
@@ -240,7 +241,7 @@ static bool MCNetworkOpenSocketsList(MCListRef& r_list)
 		return false;
 
 	IO_cleansockets(MCS_time());
-	for (uinteger_t i = 0; i < MCnsockets; i++)
+	for (uindex_t i = 0; i < MCsockets.GetCount(); i++)
 		if (!MCsockets[i]->closing)
 			if (!MCListAppend(*t_list, MCsockets[i]->name))
 				return false;

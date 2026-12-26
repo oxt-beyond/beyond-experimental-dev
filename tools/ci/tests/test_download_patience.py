@@ -20,7 +20,10 @@ for the moment. On 2026-12-25 GitHub's file server answered 503
 ("Backend.max_conn reached") to some of the xTalk Suite's files for over an
 hour, four times in a row for a few, and each check that builds the suite's
 extensions downloaded every file anew. So a download is tried for more than
-three minutes, and those checks keep the files in the Actions cache.
+three minutes, those checks take the files from the packages' cache, and the
+documentation keeps its own. A package that was refused its 15th file kept the
+14 before it, which was then all that the packages after it found, so a package
+keeps the files only when it has them all.
 
   python3 -m unittest discover -s tools/ci/tests
 """
@@ -35,6 +38,8 @@ import tempfile
 import unittest
 import urllib.error
 from unittest import mock
+
+import yaml
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'))
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'oxt'))
@@ -117,17 +122,87 @@ class Unpinned(Pinned):
         return xtalk_extensions._http_get(URL, lambda text: None)
 
 
+def pins(first='1' * 40):
+    """A manifest of two members: the first with a source and a library for
+    each of two platforms, the second with a source"""
+    def file(path, role):
+        return {'path': path, 'role': role, 'sha256': hashlib.sha256(BODY).hexdigest(), 'size': len(BODY)}
+
+    def member(name, commit, files):
+        return {'name': name, 'repository': 'owner/' + name, 'commit': commit, 'version': '1', 'files': files}
+    return {'platforms': {'x86_64-linux': {}, 'x86_64-win32': {}},
+            'members': [member('one', first, [file('src/one.lcb', 'source'),
+                                              file('src/code/x86_64-linux/one.so', 'library'),
+                                              file('src/code/x86_64-win32/one.dll', 'library')]),
+                        member('two', '2' * 40, [file('src/two.lcb', 'source')])]}
+
+
+def kept(cache):
+    return sorted(os.path.relpath(os.path.join(folder, name), cache).replace(os.sep, '/')
+                  for folder, _, names in os.walk(cache) for name in names)
+
+
+class Kept(unittest.TestCase):
+    """What the xTalk Suite's downloads leave in the folder that is cached"""
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.cache = tmp.name
+
+    def fetch(self, *statuses, sources=False, data=None):
+        """The number of requests made"""
+        how = xtalk_extensions.fetch_sources if sources else xtalk_extensions.fetch
+        with Server(*statuses) as server:
+            how(data or pins(), self.cache, log=lambda text: None)
+        return server.asked
+
+    def test_a_package_takes_every_pinned_file(self):
+        # (package.py names no platform: a package builds standalones for all)
+        self.assertEqual(self.fetch(200, 200, 200, 200), 4)
+        self.assertEqual(kept(self.cache),
+                         [name for name, path in xtalk_extensions.export_entries(pins(), self.cache)])
+        self.assertEqual(self.fetch(), 0)
+
+    def test_a_refused_file_fails_the_package(self):
+        # and leaves the files before it, which the cache must not keep:
+        # CachedInTheChecks.test_a_package_keeps_the_files_only_when_it_has_them_all
+        with self.assertRaisesRegex(xtalk_extensions.XtalkError, '404'):
+            self.fetch(200, 404)
+        self.assertEqual(kept(self.cache), ['one/%s/src/one.lcb' % ('1' * 40)])
+
+    def test_the_documentation_takes_the_sources_once(self):
+        self.assertEqual(self.fetch(200, 200, sources=True), 2)
+        self.assertEqual(self.fetch(sources=True), 0)
+
+    def test_a_new_pin_takes_only_what_changed(self):
+        self.fetch(200, 200, sources=True)
+        self.assertEqual(self.fetch(200, sources=True, data=pins(first='3' * 40)), 1)
+
+    def test_a_kept_file_that_is_damaged_is_taken_again(self):
+        self.fetch(200, 200, sources=True)
+        with open(os.path.join(self.cache, *kept(self.cache)[0].split('/')), 'wb') as f:
+            f.write(BODY[::-1])
+        self.assertEqual(self.fetch(200, sources=True), 1)
+        self.assertEqual(self.fetch(sources=True), 0)
+
+
 class CachedInTheChecks(unittest.TestCase):
+    PACKAGES = ('build-windows.yml', 'build-linux.yml', 'build-macos.yml')
+    PINS = "${{ hashFiles('tools/oxt/xtalk-extensions.json') }}"
     # What builds the suite's extensions from the pins
     BUILDS = re.compile(r'xtalk_extensions\.py build|(?:wobble_forts|ember_bricks)_check\.py --runtime')
-    # The cache of their files: the whole of a platform's, begun from the
-    # packages' (build-linux.yml, build-macos.yml)
+    # The cache of their files, which the packages' builds fill with every
+    # platform's; the checks only read it
     RESTORE = re.compile(
-        r"uses: actions/cache@v\d+\n +with:\n +path: prebuilt/fetched-assets/xtalk\n"
-        r" +key: oxt-xtalk-extensions-[a-z0-9_-]+-(\$\{\{ hashFiles\('tools/oxt/xtalk-extensions\.json'\) \}\})\n"
-        r" +restore-keys: oxt-xtalk-extensions-\1\n")
+        r"uses: actions/cache/restore@v\d+\n +with:\n +path: prebuilt/fetched-assets/xtalk\n"
+        r" +key: oxt-xtalk-extensions-all-\$\{\{ hashFiles\('tools/oxt/xtalk-extensions\.json'\) \}\}\n")
 
-    def test_each_check_that_builds_the_extensions_keeps_their_files(self):
+    @staticmethod
+    def workflow(name):
+        with open(os.path.join(ROOT, '.github', 'workflows', name), encoding='utf-8') as f:
+            return yaml.safe_load(f)['jobs']
+
+    def test_each_check_that_builds_the_extensions_reads_the_packages_cache(self):
         found = []
         for path in sorted(glob.glob(os.path.join(ROOT, '.github', 'workflows', '*.yml'))):
             with open(path, encoding='utf-8') as f:
@@ -143,11 +218,43 @@ class CachedInTheChecks(unittest.TestCase):
                 self.assertTrue(restored and restored.start() < built.start(), name)
         self.assertEqual(len(found), 3, found)
 
-    def test_the_packages_begin_the_cache(self):
-        for name in ('build-linux.yml', 'build-macos.yml'):
-            with open(os.path.join(ROOT, '.github', 'workflows', name), encoding='utf-8') as f:
-                self.assertIn("path: prebuilt/fetched-assets/xtalk\n          key: oxt-xtalk-extensions-"
-                              "${{ hashFiles('tools/oxt/xtalk-extensions.json') }}\n", f.read(), name)
+    def test_a_package_keeps_the_files_only_when_it_has_them_all(self):
+        for name in self.PACKAGES:
+            found = [job['steps'] for job in self.workflow(name).values()
+                     if any(step.get('id') == 'xtalk-cache' for step in job.get('steps', ()))]
+            self.assertEqual(len(found), 1, name)
+            steps = found[0]
+            ids = {step['id']: step for step in steps if 'id' in step}
+            restore, package = ids['xtalk-cache'], ids['package']
+            self.assertEqual(restore['with'], {'path': 'prebuilt/fetched-assets/xtalk',
+                                               'key': 'oxt-xtalk-extensions-all-' + self.PINS}, name)
+            self.assertRegex(package['run'], r'tools/oxt/package\.py|tools/ci/package-windows\.ps1', name)
+            saves = [step for step in steps if step.get('uses', '').startswith('actions/cache/save@')
+                     and step['with']['path'] == restore['with']['path']]
+            self.assertEqual(len(saves), 1, name)
+            save = saves[0]
+            self.assertEqual(save['with']['key'], '${{ steps.xtalk-cache.outputs.cache-primary-key }}', name)
+            # always(): also when a step after the package failed
+            self.assertEqual(save['if'].split(' && ')[:2], ['always()', "steps.package.outcome == 'success'"], name)
+            self.assertLess(steps.index(restore), steps.index(package), name)
+            self.assertLess(steps.index(package), steps.index(save), name)
+
+    def test_the_documentation_keeps_its_sources(self):
+        steps = self.workflow('docs.yml')['docs']['steps']
+        build = [step for step in steps if 'build_docs.sh' in step.get('run', '')][0]
+        cache = [step for step in steps if step.get('uses', '').startswith('actions/cache@')][0]
+        self.assertLess(steps.index(cache), steps.index(build))
+        with open(os.path.join(ROOT, 'tools', 'ci', 'build_docs.sh'), encoding='utf-8') as f:
+            script = f.read()
+        folder = re.search(r' --xtalk-cache "\$work/([a-z]+)"', script).group(1)
+        work = re.search(r'build_docs\.sh "\$RUNNER_TEMP/([a-z]+)"', build['run']).group(1)
+        # a new pin starts from the files of the last (Kept.test_a_new_pin_...)
+        self.assertEqual(cache['with'], {'path': '${{ runner.temp }}/%s/%s' % (work, folder),
+                                         'key': 'oxt-xtalk-sources-' + self.PINS,
+                                         'restore-keys': 'oxt-xtalk-sources-'})
+        for line in script.split('\n'):
+            if re.match(r' *rm ', line):
+                self.assertNotIn('"$work/%s' % folder, line)
 
 
 if __name__ == '__main__':

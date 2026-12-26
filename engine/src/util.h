@@ -92,8 +92,6 @@ extern real8 MCU_stoIEEE(const char *bytes);
 extern real8 MCU_i4tor8(int4 in);
 extern real8 MCU_fwrap(real8 p_x, real8 p_y);
 extern int4 MCU_r8toi4(real8 in);
-extern void MCU_srand();
-extern real8 MCU_drand();
 extern Boolean MCU_comparechar(const char *sptr, char target,
 	                               Boolean isunicode = False);
 extern Boolean MCU_strchr(const char *&, uint4 &, char,

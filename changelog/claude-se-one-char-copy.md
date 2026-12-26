@@ -1,1 +1,0 @@
-- Script editor: Edit > Cut and Copy are no longer greyed out while exactly one character is selected; a caret or no selection still greys them out (#789)

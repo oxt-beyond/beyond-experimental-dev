@@ -384,11 +384,16 @@ def describe_status(status):
     return 'exited with status %d' % status
 
 
+# The signals of a crash; Python has no SIGBUS on Windows
+CRASH_SIGNALS = tuple(getattr(signal, name) for name in ('SIGSEGV', 'SIGABRT', 'SIGBUS', 'SIGILL', 'SIGFPE')
+                      if hasattr(signal, name))
+
+
 def crashed(status):
     if status is None:
         return False
     if status < 0:
-        return -status in (signal.SIGSEGV, signal.SIGABRT, signal.SIGBUS, signal.SIGILL, signal.SIGFPE)
+        return -status in CRASH_SIGNALS
     return os.name == 'nt' and status >= 0xC0000000
 
 
@@ -418,6 +423,31 @@ def analyse_tap(text):
             counts['fail'] += 1
             failures.append(line.strip())
     return counts, failures
+
+
+# How many diagnostic lines a failure line is given, and how much of each: the
+# log file has all of them
+DIAGNOSTICS = 2
+DIAGNOSTIC_LENGTH = 200
+
+
+def explain_failures(text, failures):
+    """The failure lines that analyse_tap found in text, each with the
+    diagnostic lines right below it: what a TestAssertIs expected and got, or
+    the error that a handler threw. The console of a build says why a test
+    failed then, and not only which one."""
+    lines = [line.strip() for line in text.splitlines()]
+    explained = []
+    at = 0
+    for failure in failures:
+        at = lines.index(failure, at) + 1
+        said = [failure]
+        while at < len(lines) and lines[at].startswith('#') and len(said) <= DIAGNOSTICS:
+            shown = ' '.join(lines[at].split())
+            said.append(shown if len(shown) <= DIAGNOSTIC_LENGTH else shown[:DIAGNOSTIC_LENGTH - 3] + '...')
+            at += 1
+        explained.append(' '.join(said))
+    return explained
 
 
 def worst(counts):
@@ -713,12 +743,12 @@ def run_test(suite, ident, cmd, cwd, env, args, known, family, symbol_dirs, out=
         details.append('where it was when it ran out of time (run again under a debugger, every thread):')
         details.extend('    ' + x for x in hang_trace(cmd, cwd, symbol_dirs, args.timeout))
     result = Result(suite, ident, outcome, counts, text, details)
-    result.failures = failures
+    result.failures = explain_failures(text, failures)
     if flaky is not None:
         result.flaky = True
         result.details = ['failed on the first run, passed on the second; the first run:'] + \
             flaky[1] + [flaky[0].rstrip()]
-        result.failures = flaky[2]
+        result.failures = explain_failures(flaky[0], flaky[2])
     tally = sum(counts.values())
     line = '%-5s %s%s [%d/%d]%s%s' % (outcome.upper(), '' if suite == 'lcs' else suite + ': ', ident,
                                       counts['pass'] + counts['xfail'] + counts['skip'], tally,

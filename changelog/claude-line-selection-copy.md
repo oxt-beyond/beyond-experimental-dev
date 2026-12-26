@@ -1,2 +1,0 @@
-- Fields: a triple-clicked line no longer comes out empty, or drops out of the selection, when the selection is extended with Shift and copied; a drag from a triple-click copies its last line whole; after a drag back and forth over the line it started on, `the selectedChunk` no longer includes text of that line that is not selected (#161)
-- Fields: copying when the selection has shrunk to nothing leaves the clipboard as it was, instead of emptying it (#161)

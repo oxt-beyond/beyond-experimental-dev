@@ -180,6 +180,19 @@
 				'debug-symbols',
 			],
 			
+			'conditions':
+			[
+				[
+					'OS == "linux" and linux_gtk == 3',
+					{
+						'variables':
+						{
+							'output_dir': 'linux-<(target_arch)-gtk3-bin',
+						},
+					},
+				],
+			],
+
 			'copies':
 			[{
 				'destination': '<(output_dir)',

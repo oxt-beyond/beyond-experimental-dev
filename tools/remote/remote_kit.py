@@ -35,13 +35,14 @@ on this computer to try it.
       handler of OXT-Beyond Server's README.
 
   python3 tools/remote/remote_kit.py pack --out FILE.zip [--repo DIR]
-      Writes what "make" writes into one zip, with this tool and the
-      kit's README beside it: the kit for someone who has the IDE and no
-      checkout. Unzipped, its ide/remote-deploy.livecodescript opens in
-      the IDE as the Deploy to Server window, which finds the kit it sits
-      in; every command of the tool in it but "make", "pack" and "module"
-      works as it does here. The same sources give
-      the same zip, byte for byte. Its web-client folder is the client
+      Writes what "make" writes into one zip, with this tool, the
+      kit's README and the licences beside it: the kit for someone who
+      has the IDE and no checkout. Unzipped, its
+      ide/remote-deploy.livecodescript opens in the IDE as the Deploy to
+      Server window, which finds the kit it sits in; every command of
+      the tool in it but "make", "pack" and "module" works as it does
+      here. The same sources give the same zip, byte for byte. Its
+      web-client folder is the client
       for web pages for a project of your own: the script for a page,
       the same as an ES module, their TypeScript types and a
       package.json for a bundler.
@@ -328,6 +329,11 @@ def make(out, repo=REPO):
 
 # What "pack" adds to the sample deployment: (source, place in the zip)
 PACK_EXTRAS = (
+    # the licence of the kit: of every file but the web client and the
+    # Python client, which are MIT and have their own beside them
+    ('LICENSE', 'LICENSE'),
+    ('LICENSE-EXCEPTION.md', 'LICENSE-EXCEPTION.md'),
+    ('ADDITIONAL-TERMS.md', 'ADDITIONAL-TERMS.md'),
     ('tools/remote/remote_kit.py', 'remote_kit.py'),
     ('tools/remote/README.md', 'README.md'),
     # the application "new" starts one from

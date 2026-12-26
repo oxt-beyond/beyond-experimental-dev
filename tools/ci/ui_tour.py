@@ -39,8 +39,10 @@ and restored at the end:
   Linux    GTK2_RC_FILES: the Adwaita or Adwaita-dark GTK 2 theme when it
            is installed (gnome-themes-extra), else a gtkrc of plain light or
            dark colours, or the installed GTK 2 theme --gtk-theme names
-           (Yaru-MATE-dark, Yaru-dark: a desktop's own); the engine runs under
-           xvfb-run when there is no DISPLAY
+           (Yaru-MATE-dark, Yaru-dark: a desktop's own). For an engine of the
+           GTK 3 build (BUILDING.md, "The GTK 3 build"), GTK_THEME: GTK 3's
+           own Adwaita, or the installed GTK 3 theme --gtk-theme names. The
+           engine runs under xvfb-run when there is no DISPLAY
 
 The IDE follows the system's appearance (OpenXTalk Lite 1.15's dark mode on
 Windows and macOS, and the GTK theme's appearance on Linux).
@@ -219,6 +221,27 @@ def linux_gtkrc(appearance, work, theme=None):
         f.write(GTKRC % PLAIN[appearance])
     log('GTK theme: plain %s colours (%s); Adwaita is not installed' % (appearance, path))
     return path
+
+
+# The themes that are part of GTK 3's own library
+GTK3_OWN_THEMES = ('Adwaita', 'HighContrast', 'HighContrastInverse')
+
+
+def linux_gtk3_theme(appearance, theme=None):
+    """The theme for GTK_THEME: the one named theme, installed or part of
+    GTK 3, or Adwaita in its light or its dark variant."""
+    if theme in GTK3_OWN_THEMES:
+        log('GTK theme: %s (GTK 3)' % theme)
+        return theme
+    if theme:
+        path = os.path.join(THEMES, theme, 'gtk-3.0', 'gtk.css')
+        if not os.path.isfile(path):
+            raise rlc.CheckError('no GTK 3 theme %s (%s)' % (theme, path))
+        log('GTK theme: %s' % path)
+        return theme
+    name = {'light': 'Adwaita', 'dark': 'Adwaita:dark'}[appearance]
+    log('GTK theme: %s (GTK 3)' % name)
+    return name
 
 
 # ---------------------------------------------------------------------------
@@ -741,7 +764,7 @@ def main(argv=None):
                     help='the system\'s appearance (default: %(default)s)')
     ap.add_argument('--only', default='', help='comma-separated steps of the script to run (default: all)')
     ap.add_argument('--gtk-theme', metavar='NAME',
-                    help='Linux: the installed GTK 2 theme to draw with (default: Adwaita of the appearance)')
+                    help='Linux: the installed theme to draw with, of the engine\'s GTK (default: Adwaita of the appearance)')
     ap.add_argument('--timeout', type=int, default=1200, help='seconds for the whole run (default: %(default)s)')
     ap.add_argument('--script', default=SCRIPT, help='the script to run in the IDE (default: %(default)s)')
     args = ap.parse_args(argv)
@@ -783,7 +806,10 @@ def main(argv=None):
         elif p.family == 'windows':
             restore = set_windows(args.appearance)
         else:
-            env['GTK2_RC_FILES'] = linux_gtkrc(args.appearance, out, args.gtk_theme)
+            if package.linux_engine_gtk(lay.engine) == 3:
+                env['GTK_THEME'] = linux_gtk3_theme(args.appearance, args.gtk_theme)
+            else:
+                env['GTK2_RC_FILES'] = linux_gtkrc(args.appearance, out, args.gtk_theme)
             # as the launcher does (Installer/linux/oxt-beyond), which this
             # does not run: where there is no CEF (arm64) the browser widget
             # is WebKitGTK's when the helper's probe finds it; where neither

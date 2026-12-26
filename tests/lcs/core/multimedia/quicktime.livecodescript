@@ -73,6 +73,21 @@ on TestQuickTimePlayer
    delete stack "QuickTimePlayerTest"
 end TestQuickTimePlayer
 
+-- The view of a QuickTime VR movie: a player without one says zeroes, on every
+-- platform. On Linux it said what happened to be in memory.
+on TestQuickTimeConstraints
+   create stack "QuickTimePlayerTest"
+   set the defaultStack to "QuickTimePlayerTest"
+   create player "Test"
+   repeat for each item tTime in "once,again"
+      TestAssertIs "the constraints of a player without a movie," && tTime, \
+            the constraints of player "Test", \
+            "0.000000,0.000000" & return & "0.000000,0.000000" & return & "0.000000,0.000000"
+      get format("%d %s %5.2f", 123456, "abc", 3.14159)
+   end repeat
+   delete stack "QuickTimePlayerTest"
+end TestQuickTimeConstraints
+
 on TestQuickTimeRecording
    if the platform is not among the items of "MacOS,Win32,Linux" then
       TestSkip "recording without QuickTime", "phones and the web record in their own way"

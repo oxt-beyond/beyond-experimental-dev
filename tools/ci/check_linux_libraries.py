@@ -35,7 +35,8 @@ with tools/oxt/binfmt.py, and three things are checked:
             runtime, zlib, OpenSSL, ALSA's), a file of the package, or in
             the list: otherwise a user who lacks it gets no word from the
             launcher. With --repo, the same for the libraries the engine
-            loads with dlopen: every module of engine/src/linux.stubs that
+            loads with dlopen: every module of engine/src/linux.stubs (with
+            linux-gtk3.stubs over it for an engine of the GTK 3 build) that
             the engine requires (initialise_required_weak_link_<module>(),
             which ends the engine when it fails; "core" when dsklnxmain.cpp
             requires it at start-up, else "gui" or "core"), and the Pango
@@ -68,6 +69,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'oxt'))
 sys.path.insert(0, HERE)
 import binfmt  # noqa: E402
 import check_native_deps  # noqa: E402
+import package  # noqa: E402
 
 USES = ('core', 'gui', 'browser')
 
@@ -135,15 +137,17 @@ def elf_files(root):
     return out
 
 
-def stub_modules(repo):
+def stub_modules(repo, gtk=2):
     """{module: [sonames]} from engine/src/linux.stubs (a module line is
-    "<module> <soname>[,<soname>...]", the symbols follow indented)."""
+    "<module> <soname>[,<soname>...]", the symbols follow indented), and for
+    an engine of the GTK 3 build linux-gtk3.stubs' modules over them."""
     modules = {}
-    with open(os.path.join(repo, 'engine', 'src', 'linux.stubs'), encoding='utf-8', errors='replace') as f:
-        for line in f:
-            m = re.match(r'^(\w+)\s+(lib\S+)', line)
-            if m:
-                modules[m.group(1)] = [s for s in m.group(2).split(',') if s]
+    for name in ('linux.stubs',) + (('linux-gtk3.stubs',) if gtk == 3 else ()):
+        with open(os.path.join(repo, 'engine', 'src', name), encoding='utf-8', errors='replace') as f:
+            for line in f:
+                m = re.match(r'^(\w+)\s+(lib\S+)', line)
+                if m:
+                    modules[m.group(1)] = [s for s in m.group(2).split(',') if s]
     return modules
 
 
@@ -164,10 +168,10 @@ def required_modules(repo):
     return calls
 
 
-def check_dlopen(repo, libs):
+def check_dlopen(repo, libs, gtk=2):
     """Problems for dlopen'ed engine libraries missing from the list."""
     problems = []
-    modules = stub_modules(repo)
+    modules = stub_modules(repo, gtk)
     calls = required_modules(repo)
     if not calls:
         return ['no initialise_required_weak_link_* call found in %s/engine/src: the check is out of date' % repo]
@@ -279,7 +283,9 @@ def main(argv=None):
 
     # 2. The libraries the engine loads with dlopen
     if args.repo:
-        problems.extend(check_dlopen(os.path.abspath(args.repo), libs))
+        engine = os.path.join(root, 'OXT-Beyond')
+        gtk = package.linux_engine_gtk(engine) if os.path.isfile(engine) else 2
+        problems.extend(check_dlopen(os.path.abspath(args.repo), libs, gtk))
 
     # 3. ldd on this machine
     ldd_rows = []

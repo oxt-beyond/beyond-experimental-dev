@@ -92,6 +92,19 @@ jobs:
           fi
           python3 --version
 
+      # The sources of the pinned xTalk Suite, whose doc comments are the
+      # docs of its extensions: 32 files, 3 MB, from GitHub's file server,
+      # which has refused some for over an hour at a time (HTTP 503,
+      # 2026-12-25). They are kept for the next build; one at a new pin starts
+      # from those of the last, as most stay the same. Each file's SHA-256 is
+      # checked before it is used (tools/oxt/xtalk_extensions.py).
+      - name: Restore cached xTalk extension sources
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/docs/xtalk
+          key: oxt-xtalk-sources-${{ hashFiles('tools/oxt/xtalk-extensions.json') }}
+          restore-keys: oxt-xtalk-sources-
+
       - name: Generate the documentation
         run: tools/ci/build_docs.sh "$RUNNER_TEMP/docs"
 

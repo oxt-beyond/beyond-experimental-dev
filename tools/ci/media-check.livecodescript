@@ -41,6 +41,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 -- Quits with the number of failed checks.
 
 local sFails, sEvents
+-- checkOverlap and the handler it has run meanwhile
+local sScriptsEnd, sScripts, sOverlaps, sAsking, sScriptError
 
 command logLine pText
    put pText & return after URL ("binfile:" & $OXT_MEDIA_LOG)
@@ -150,10 +152,144 @@ command checkWidget pUrl
       check "browser widget: its JavaScript calls a handler as the page is read", waitFor("oxtReport: inline ?again", 5), sEvents
       check "browser widget: its JavaScript calls a handler after the page loaded again", waitFor("oxtReport: loaded", 15), sEvents
       logWaited "browser widget, the page again"
+      checkOverlap
+      checkPageGone pUrl
+      checkClosedInCall
    end if
    checkDesktopName "browser widget"
-   delete widget "Browser" of stack "MediaCheck"
+   delete widget "Browser" of card 1 of stack "MediaCheck"
 end checkWidget
+
+-- Two handlers that ask the page at once each get their own answer. A
+-- handler that asks the page something waits for the answer while others
+-- run, and one of those can ask it too: the IDE's Dictionary runs a script
+-- in its page every half second until the page reports. Up to
+-- 0.2.9-experimental.1 CEF's browser had one place for all of a page's
+-- answers. An htmlText asked for so was the value of the other handler's
+-- script, and on Windows, where the answers come on a thread of CEF's, the
+-- engine now and then ended with an access violation, as one answer was
+-- freed while it was copied (libbrowser_cef_result.h; the IDE tour of main
+-- at af5a7037, 2026-12-25, run 51808961727).
+command checkOverlap
+   local tHtml, tAsked, tWrong, tSuch, tError
+   put 0 into tAsked
+   put 0 into tWrong
+   put 0 into sScripts
+   put 0 into sOverlaps
+   put false into sAsking
+   put empty into sScriptError
+   put the milliseconds + 3000 into sScriptsEnd
+   send "runPageScript" to me in 5 milliseconds
+   repeat while the milliseconds < sScriptsEnd
+      put true into sAsking
+      try
+         put the htmlText of widget "Browser" of card 1 of stack "MediaCheck" into tHtml
+      catch tError
+         put "it threw" && tError into tHtml
+      end try
+      put false into sAsking
+      add 1 to tAsked
+      if not (tHtml contains "script ran: 3") then
+         add 1 to tWrong
+         put ", such as" && char 1 to 60 of tHtml into tSuch
+      end if
+      wait 0 milliseconds with messages
+   end repeat
+   check "browser widget: htmlText is the page while another handler runs scripts in it", tWrong is 0 and sOverlaps > 0 and sScriptError is empty, \
+         tAsked && "asked," && sOverlaps && "scripts run while one waited;" && tWrong && "were not the page" & tSuch && sScriptError
+end checkOverlap
+
+on runPageScript
+   local tError
+   if the milliseconds >= sScriptsEnd then exit runPageScript
+   if sAsking then add 1 to sOverlaps
+   try
+      do "'the value of a script'" in widget "Browser" of card 1 of stack "MediaCheck"
+   catch tError
+      put "a script threw" && tError into sScriptError
+   end try
+   send "runPageScript" to me in 5 milliseconds
+end runPageScript
+
+-- A handler that waits for the page's answer goes on when the page is gone
+-- without one. Up to 0.2.9-experimental.1 it waited for good. When another
+-- page has replaced it, the htmlText is that one's; when the browser was
+-- closed, there is none.
+command checkPageGone pUrl
+   local tName, tHtml, tOther
+   -- a page of another site, so that the busy one cannot hold it up
+   put pUrl into tOther
+   replace "127.0.0.1" with "localhost" in tOther
+   put empty into sEvents
+   put "browser widget: htmlText is the next page's when the page is replaced first" into tName
+   put htmlTextMeanwhile(tName, "openPage" && quote & tOther & quote) into tHtml
+   check tName, not (tHtml contains "too busy to answer"), char 1 to 120 of tHtml
+   check "browser widget: that next page loads", waitFor("browserDocumentLoadComplete: http://localhost", 30), sEvents
+
+   put "browser widget: htmlText is empty when the browser is closed first" into tName
+   put htmlTextMeanwhile(tName, "closeBrowser") into tHtml
+   check tName, tHtml is empty, char 1 to 120 of tHtml
+end checkPageGone
+
+-- The htmlText asked for while the page is too busy to answer, with
+-- pMessage sent to this script meanwhile
+function htmlTextMeanwhile pName, pMessage
+   local tHtml, tId, tError
+   do "document.getElementById('h').textContent = 'too busy to answer';" && \
+         "setTimeout(function() { var t = Date.now(); while (Date.now() - t < 10000); }, 0)" in widget "Browser" of card 1 of stack "MediaCheck"
+   send pMessage to me in 100 milliseconds
+   send "stillWaiting" && quote & pName & quote to me in 20 seconds
+   put the result into tId
+   try
+      put the htmlText of widget "Browser" of card 1 of stack "MediaCheck" into tHtml
+   catch tError
+      put "it threw" && tError into tHtml
+   end try
+   cancel tId
+   return tHtml
+end htmlTextMeanwhile
+
+on openPage pUrl
+   set the url of widget "Browser" of card 1 of stack "MediaCheck" to pUrl
+end openPage
+
+-- (its card is left)
+on closeBrowser
+   if the number of cards of stack "MediaCheck" is 1 then create card in stack "MediaCheck"
+   go card 2 of stack "MediaCheck"
+end closeBrowser
+
+-- Said here, as the handler that waits for good never can;
+-- media_check.py's time limit then ends the engine
+on stillWaiting pName
+   check pName, false, "still waiting for the page after 20 seconds"
+end stillWaiting
+
+-- A browser can be closed while its page calls a handler. Up to
+-- 0.2.9-experimental.1 it was deleted on Windows while a thread of CEF's
+-- still used it for the call (MCCefBrowserClient's m_owner,
+-- libbrowser_cef.cpp), and the engine ended with an access violation: with
+-- calls that take as long as these, within a few closings.
+command checkClosedInCall
+   local tClosed
+   put 0 into tClosed
+   closeBrowser
+   repeat 12 times
+      put empty into sEvents
+      -- the widget makes a browser as its card opens, and loads its page
+      go card 1 of stack "MediaCheck"
+      if not waitFor("oxtReport: loaded", 30) then exit repeat
+      -- (the test stack's handler takes no third parameter. A hundred
+      -- calls, as on Linux CEF works on the engine's thread, where a page
+      -- that never stopped calling would leave the script no turn)
+      do "var oxtLong = new Array(2000001).join('x'), oxtCalls = 0;" && \
+            "setInterval(function() { if (oxtCalls++ < 100) liveCode.oxtReport('long', 'call', oxtLong); }, 10)" in widget "Browser" of card 1 of stack "MediaCheck"
+      if not waitFor("oxtReport: long call", 15) then exit repeat
+      closeBrowser
+      add 1 to tClosed
+   end repeat
+   check "browser widget: it can be closed while its page calls a handler", tClosed is 12, tClosed && "of 12 closed" & return & sEvents
+end checkClosedInCall
 
 -- How long the page looked for liveCode before it could call a handler
 -- (the page of tools/ci/media_check.py, "waited"): a page in a browser

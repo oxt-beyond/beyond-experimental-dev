@@ -1134,7 +1134,7 @@ static void handle_signal(int sig)
 
 ///////////////////////////////////////////////////////////////////////////////
 
-// MW-2005-02-22: Make this global scope for now to enable opensslsocket.cpp
+// MW-2005-02-22: Make this global scope for now to enable socket_io.cpp
 //   to access it.
 real8 curtime;
 
@@ -3056,34 +3056,6 @@ struct MCMacDesktop: public MCMacProcesses, public MCMacSystemService
     {
         unsigned long finalTicks;
         Delay((unsigned long)p_duration * 60, &finalTicks);
-    }
-	
-	virtual void SetEnv(MCStringRef p_name, MCStringRef p_value)
-    {
-        MCAutoStringRefAsUTF8String t_name, t_value;
-        /* UNCHECKED */ t_name . Lock(p_name);
-        
-        if (p_value == NULL)
-            unsetenv(*t_name);
-        else
-        {
-            /* UNCHECKED */ t_value . Lock(p_value);
-            setenv(*t_name, *t_value, True);
-        }
-    }
-    
-	virtual bool GetEnv(MCStringRef p_name, MCStringRef& r_value)
-    {
-        MCAutoStringRefAsUTF8String t_name;
-        if (!t_name . Lock(p_name))
-			return false;
-        
-        const char* t_env;
-        t_env = getenv(*t_name);
-        
-        // We want to avoid returning something in case there was the environment variable
-        // doesn't exist
-        return t_env != nil && MCStringCreateWithBytes((byte_t*)t_env, strlen(t_env), kMCStringEncodingUTF8, false, r_value); //always returns NULL under CodeWarrier env.
     }
 	
 	virtual Boolean CreateFolder(MCStringRef p_path)

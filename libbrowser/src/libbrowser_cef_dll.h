@@ -16,18 +16,20 @@
 
 // The browser widget's CEF code on Windows, in a DLL of its own
 //
-// CEF 156's headers need C++20, which the engine's MSVC v141 toolset does
-// not have. On Windows the CEF half of libbrowser (libbrowser_cef.cpp,
-// libbrowser_cef_win.cpp, CEF's C++ wrapper) is built with v143 into
-// libbrowser-cef.dll, which the engine loads from Externals/CEF the first
-// time a script makes a browser (libbrowser_cef_loader_win.cpp). The engine
-// itself stays on v141.
+// CEF 156's headers need C++20, which the engine is not compiled as (and
+// could not be when this DLL was made: until December 2026 its compiler was
+// Visual Studio 2017's, v141). On Windows the CEF half of libbrowser
+// (libbrowser_cef.cpp, libbrowser_cef_win.cpp, CEF's C++ wrapper) is
+// compiled as C++20 into libbrowser-cef.dll, which the engine loads from
+// Externals/CEF the first time a script makes a browser
+// (libbrowser_cef_loader_win.cpp).
 //
 // What crosses between the two:
 //
 // - MCBrowserFactory, MCBrowser and the handlers, as C++ objects called
-//   through their virtual functions. Microsoft's toolsets v140 to v143 lay
-//   out classes and vtables alike, and each object is deleted by the module
+//   through their virtual functions. One compiler, Visual Studio 2022's,
+//   makes both modules (and Microsoft's toolsets v140 to v143 lay out
+//   classes and vtables alike), and each object is deleted by the module
 //   that made it (MCBrowserRefCounted::Destroy is virtual).
 // - Everything libbrowser keeps one of, which the DLL must not have a
 //   second copy of: the memory functions the engine set, the run loop

@@ -71,6 +71,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include <crt_externs.h>
 #endif
 #endif
+#include "unixthread.h"
 #define MCASYNC_POSIX 1
 #endif
 
@@ -289,43 +290,13 @@ ThreadCreate(ThreadEntry p_entry, void *p_argument,
 	CloseHandle(reinterpret_cast<HANDLE>(t_thread));
 	return true;
 #else
-	pthread_attr_t t_attributes;
-	if (pthread_attr_init(&t_attributes) != 0)
-	{
-		free(t_start);
-		return false;
-	}
-	pthread_attr_setdetachstate(&t_attributes, PTHREAD_CREATE_DETACHED);
-
-	/* The engine's signal handlers do things that only its main thread may
-	 * (dsklnx.cpp, dskmac.cpp), and the system gives a signal to any thread
-	 * that takes it: these threads take none. A thread starts with the mask
-	 * of the one that made it, so the mask is set here for a moment, not in
-	 * the thread, which would leave a gap. The signals of a fault in the
-	 * thread itself stay, to reach the engine's crash handling as before. */
-	sigset_t t_all, t_before;
-	sigfillset(&t_all);
-	sigdelset(&t_all, SIGSEGV);
-	sigdelset(&t_all, SIGBUS);
-	sigdelset(&t_all, SIGFPE);
-	sigdelset(&t_all, SIGILL);
-	sigdelset(&t_all, SIGABRT);
-	sigdelset(&t_all, SIGTRAP);
-	sigdelset(&t_all, SIGSYS);
-	pthread_sigmask(SIG_BLOCK, &t_all, &t_before);
-
 	pthread_t t_thread;
-	int t_error = pthread_create(&t_thread, &t_attributes, ThreadMain,
-	                             t_start);
-
-	pthread_sigmask(SIG_SETMASK, &t_before, nullptr);
-	pthread_attr_destroy(&t_attributes);
-
-	if (t_error != 0)
+	if (!MCUnixStartThread(ThreadMain, t_start, t_thread))
 	{
 		free(t_start);
 		return false;
 	}
+	pthread_detach(t_thread);
 	return true;
 #endif
 }

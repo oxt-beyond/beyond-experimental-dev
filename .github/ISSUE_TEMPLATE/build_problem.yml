@@ -78,7 +78,7 @@ body:
       description: |
         Please give, on Windows:
         - Windows version (`winver`);
-        - Visual Studio edition and version, and whether the v141 components are installed
+        - Visual Studio edition and version, and whether the C++ build tools, ATL and MFC are installed
           (`powershell -ExecutionPolicy Bypass -File tools\ci\install-vs-components.ps1 -VerifyOnly`);
         - Windows SDK version, if you set `WINSDK_VERSION`;
         - `python --version` (Python 3.8 or later, for `config.py` and gyp), and for packaging,

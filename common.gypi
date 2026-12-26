@@ -20,6 +20,11 @@
 	# generate platform ID once all config is included
 	'variables':
 	{
+		# The GTK that the Linux engine is built for: 2, or 3 for a platform
+		# such as linux-x86_64-gtk3 (config.py), whose build has folders of
+		# its own (engine/linux-gtk.gypi, livecode.gyp)
+		'linux_gtk%': 2,
+
 		'conditions':
 		[
 			# TODO add windows msvc compiler and crt mode to platform id

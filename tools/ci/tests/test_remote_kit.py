@@ -2002,6 +2002,32 @@ class KitZip(unittest.TestCase):
         with open(os.path.join(kit, 'remote_kit.py'), encoding='utf-8') as f:
             self.assertEqual(f.read(), read('remote_kit.py'))
 
+    def test_the_licences_go_with_it(self):
+        # the GPL's section 4 has a copy of it go with every copy of the
+        # program, and most of the kit is under it
+        import zipfile
+        out = os.path.join(self.work, 'kit.zip')
+        names = remote_kit.pack(out)
+        with zipfile.ZipFile(out) as z:
+            kit = dict((name, z.read('beyond-remote-kit/' + name)) for name in names)
+        for name in ('LICENSE', 'LICENSE-EXCEPTION.md', 'ADDITIONAL-TERMS.md'):
+            self.assertIn(name, names)
+            with open(os.path.join(REPO, name), 'rb') as f:
+                self.assertEqual(kit[name], f.read(), name)
+        self.assertIn(b'GNU GENERAL PUBLIC LICENSE', kit['LICENSE'][:200])
+        # a file that says MIT has that licence in its folder, under the
+        # name it has there; any other is under the one at the top, as
+        # the README says
+        mit = set(name for name, data in kit.items() if b'SPDX-License-Identifier: MIT' in data[:4000])
+        self.assertGreaterEqual(set(name.split('/')[0] for name in mit), {'site', 'web-client', 'python-client'})
+        for name in sorted(mit):
+            folder = name.rsplit('/', 1)[0]
+            beside = [n for n in kit if n.rsplit('/', 1)[0] == folder and 'LICENSE' in n]
+            self.assertTrue(beside, '%s is MIT, and its folder has no licence' % name)
+            self.assertTrue(kit[beside[0]].startswith(b'MIT License'), name)
+        readme = kit['README.md'].decode('utf-8')
+        self.assertIn('`LICENSE-EXCEPTION.md` and `ADDITIONAL-TERMS.md`', readme)
+
     def test_it_writes_over_nothing(self):
         out = os.path.join(self.work, 'kit.zip')
         with open(out, 'w') as f:
@@ -2962,6 +2988,10 @@ class MacCheckout(unittest.TestCase):
             if not line.strip():
                 break
             folders.append(line.strip())
+        # (a file of the checkout's top folder, as the licences are, is
+        # always there: git's cone mode, which the action uses unless it
+        # is told not to, takes those files whatever the folders are)
+        self.assertNotIn('sparse-checkout-cone-mode', mac[mac.rindex('actions/checkout@', 0, step):step])
         needed = set(source for source, _ in remote_kit.SAMPLE + remote_kit.LIBRARIES + remote_kit.PACK_EXTRAS)
         folder = os.path.join(REPO, 'tools', 'ci', 'remote-check')
         for name in os.listdir(folder):
@@ -2971,7 +3001,8 @@ class MacCheckout(unittest.TestCase):
         self.assertGreaterEqual(len(needed), 12)
         for path in sorted(needed):
             self.assertTrue(os.path.isfile(os.path.join(REPO, *path.split('/'))), path)
-            self.assertTrue(any(path == f or path.startswith(f + '/') for f in folders), '%s is in none of %s' % (path, folders))
+            self.assertTrue('/' not in path or any(path == f or path.startswith(f + '/') for f in folders),
+                            '%s is in none of %s' % (path, folders))
 
 
 class Workflow(unittest.TestCase):

@@ -105,11 +105,15 @@ MCLocaleRef MCS_getsystemlocale()
     // From this, extract the locale identifier
     CFStringRef t_cf_locale_id;
     t_cf_locale_id = CFLocaleGetIdentifier(t_cf_locale);
-    CFRelease(t_cf_locale);
     
     // And turn this into a StringRef
     MCAutoStringRef t_locale_id;
-    if (!MCStringCreateWithCFStringRef(t_cf_locale_id, &t_locale_id))
+    bool t_success;
+    t_success = MCStringCreateWithCFStringRef(t_cf_locale_id, &t_locale_id);
+    
+    // (the identifier belongs to the locale)
+    CFRelease(t_cf_locale);
+    if (!t_success)
         return nil;
     
     // Finally, construct a Locale object using this name

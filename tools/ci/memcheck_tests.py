@@ -23,6 +23,12 @@ control freed under its own message when a script deleted its group. On
 0.2.7-rc.6.9 they pass as tests, and memcheck reports an invalid read and
 an invalid write in each.
 
+And for a fix of a use of a value that was never set: what the engine then
+does is decided by what ran before it and by the compiler that built it, so
+that a test of it passes in one build and fails in another. "repeat" with a
+count that is no number took such a value: none in one build, a loop without
+end in the next.
+
   python3 tools/ci/memcheck_tests.py --bin DIR [--log FILE] [--timeout S]
       FILE:HANDLER...
 
@@ -32,7 +38,8 @@ tools/ci/run_engine_tests.py runs it (the build's standalone engine, -ui,
 tests/_testrunner.livecodescript invoke), under valgrind --tool=memcheck.
 A test fails when it fails as a test (a "not ok" line, no "ok" line, or
 an exit status other than 0) or when memcheck reports a use of memory that
-is freed or was never the program's: an invalid read, write or free. Its
+is freed or was never the program's (an invalid read, write or free), or a
+decision that a value that was never set made (a jump, or an address). Its
 other reports (the engine's own mismatched new and free, which predate
 this) are listed and not counted. Exit status 0 when every test is clean,
 1 when one is not, 2 when the check cannot run (no valgrind, no engine).
@@ -52,9 +59,12 @@ sys.path.insert(0, CI)
 
 import run_engine_tests  # noqa: E402
 
-# The reports that are a use of freed or foreign memory, as memcheck words
-# their first line (after the ==pid== prefix)
-COUNTED = re.compile(r'^(Invalid (read|write) of size \d+|Invalid free\(\) / delete / delete\[\] / realloc\(\))')
+# The reports that are a use of freed or foreign memory or of a value that was
+# never set, as memcheck words their first line (after the ==pid== prefix)
+COUNTED = re.compile(r'^(Invalid (read|write) of size \d+'
+                     r'|Invalid free\(\) / delete / delete\[\] / realloc\(\)'
+                     r'|Conditional jump or move depends on uninitialised value\(s\)'
+                     r'|Use of uninitialised value of size \d+)')
 
 # The first line of any report, which ends the one before
 REPORT = re.compile(r'^==\d+== (\S.*)$')
@@ -82,7 +92,8 @@ def memcheck_reports(text):
 
 
 def counted(reports):
-    """The reports that are a use of freed or foreign memory."""
+    """The reports that are a use of freed or foreign memory, or of a value
+    that was never set."""
     return [r for r in reports if COUNTED.match(r[0])]
 
 
@@ -145,7 +156,8 @@ def main(argv=None):
             return 2
         with tempfile.NamedTemporaryFile(prefix='memcheck-', suffix='.txt', delete=False) as f:
             vg_log = f.name
-        cmd = [valgrind, '--tool=memcheck', '-q', '--error-limit=no', '--log-file=' + vg_log,
+        cmd = [valgrind, '--tool=memcheck', '-q', '--error-limit=no', '--track-origins=yes',
+               '--log-file=' + vg_log,
                tools['engine'], '-ui', runner, 'invoke', run_engine_tests.lc_path(full), name]
         status, out, err = run_engine_tests.run_process(cmd, tests_dir, env, args.timeout)
         with open(vg_log, encoding='utf-8', errors='replace') as f:
@@ -158,13 +170,14 @@ def main(argv=None):
         verdict = 'FAIL' if failed or uses else 'PASS'
         if verdict == 'FAIL':
             bad += 1
-        print('%s  %s:%s  (%s; %d use(s) of freed or foreign memory%s)' % (
+        print('%s  %s:%s  (%s; %d use(s) of memory that is freed, foreign or not set%s)' % (
             verdict, path, name,
             'timed out' if status is None else
             ('test failed' if failed else 'test passed'),
             len(uses),
             '; also: ' + ', '.join(sorted(set(others))) if others else ''))
-        # (the first lines of each: where it was used, and where freed)
+        # (the first lines of each: where it was used, and where freed or
+        # left without a value)
         for first, whole in uses[:4]:
             print('      ' + '\n      '.join(whole.split('\n')[:16]))
         if failed:

@@ -197,7 +197,7 @@ class AgreementTest(unittest.TestCase):
 
     def test_a_write_waits_only_for_the_handshake(self):
         source = self.read('engine', 'src', 'opensslsocket.cpp')
-        body = source[source.index('int4 MCSocket::write('):]
+        body = source[source.index('int4 MCSocket::sslwrite('):]
         body = body[:body.index('rc = SSL_write(')]
         # The tests that hold a write back, one for each platform: the first
         # two after the line that clears SSTATE_RETRYWRITE

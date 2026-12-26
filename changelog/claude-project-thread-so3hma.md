@@ -1,2 +1,0 @@
-- Secure sockets and https URLs refuse a certificate that names only other hosts, also when it has no common name; one without a common name was accepted for every host (#817)
-- A secure socket accepts a certificate for the IP address it is opened to, and host names in any case (#817)

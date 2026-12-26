@@ -1,2 +1,0 @@
-- CI: a test build put on the website by hand is taken from a run of the development repository, where the builds run (oxt-beyond/beyond-experimental-dev#9)
-- CI: `tools/ci/publish_public.py` knows the public repository of each development repository, so that OXT-Beyond can use the same files (oxt-beyond/beyond-experimental-dev#9)

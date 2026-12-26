@@ -137,9 +137,9 @@
 					},
 				],
 
-				# On Windows the CEF code is libbrowser-cef.dll's, built with
-				# v143 for CEF 156's C++20; the engine has the loader
-				# (src/libbrowser_cef_dll.h)
+				# On Windows the CEF code is libbrowser-cef.dll's, compiled as
+				# C++20, which CEF 156's headers need; the engine has the
+				# loader (src/libbrowser_cef_dll.h)
 				[
 					'toolset_os == "win"',
 					{
@@ -314,15 +314,14 @@
             {
                 'targets':
                 [
-                    # The browser widget's CEF code on Windows, built with
-                    # v143 for CEF 156's C++20 and loaded by the engine
-                    # (src/libbrowser_cef_dll.h). It lives in Externals/CEF,
-                    # beside libcef.dll.
+                    # The browser widget's CEF code on Windows, compiled as
+                    # C++20, which CEF 156's headers need, and loaded by the
+                    # engine (src/libbrowser_cef_dll.h). It lives in
+                    # Externals/CEF, beside libcef.dll.
                     {
                         'target_name': 'libbrowser-cef',
                         'type': 'shared_library',
                         'product_name': 'libbrowser-cef',
-                        'msbuild_toolset': 'v143',
 
                         'dependencies':
                         [
@@ -420,8 +419,6 @@
                         'mac_bundle': 1,
                         'product_name': 'libbrowser-cefprocess',
                         # CEF 156's C++20 on Windows (src/libbrowser_cef_dll.h)
-                        'msbuild_toolset': 'v143',
-
                         'msvs_settings':
                         {
                             'VCCLCompilerTool':
@@ -500,9 +497,7 @@
                                 {	
                                     'library_dirs':
                                     [
-                                        # The prebuilt archives are named for the engine's v141;
-                                        # CEF's import library suits any toolset
-                                        '../prebuilt/unpacked/cef/<(uniform_arch)-win32-v141_static_$(ConfigurationName)/lib/CEF/',
+                                        '../prebuilt/unpacked/cef/<(uniform_arch)-win32-v143_static_$(ConfigurationName)/lib/CEF/',
                                     ],
 
                                     'libraries':

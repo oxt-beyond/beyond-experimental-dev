@@ -2250,8 +2250,11 @@ end tourWordsCheck
 -- inherits as a background does), so in a window of a dark colour of its
 -- own they were that colour on the selection blue: 48,52,58, darker than
 -- the hilite in both appearances (rc.6.16's screenshots 03h, own colour
--- 1). The two menus differ in that item's words alone. A step of its own,
--- as tour_menu_words, for the watchdog's 20 seconds
+-- 1). On the theme's own colour they must be 60 or more from the hilite:
+-- the first GTK 3 builds drew the white of selected text on the light grey
+-- of Yaru's menus, 34 from it, and a check beside the theme's own words
+-- alone cannot see that. The two menus differ in that item's words alone.
+-- A step of its own, as tour_menu_words, for the watchdog's 20 seconds
 on tour_menu_armed_words
    local tName, tDefault, tFails, tColours, tColour, tPass, tTheme
    if the platform is not "Linux" then
@@ -2293,6 +2296,10 @@ on tour_menu_armed_words
       put "on the theme's colour, the menus' snapshots differ in" && item 1 of tTheme && \
             "pixels, not in the hilited item's words" & return after tFails
    else
+      if abs(item 2 of tTheme) < 60 then
+         put "on the theme's colour, the hilited item's words differ from the hilite by" && item 2 of tTheme && \
+               "in luma (0 to 255): they cannot be read" & return after tFails
+      end if
       put "48,52,58" & return & "236,236,236" into tColours
       put 0 into tPass
       repeat for each line tColour in tColours

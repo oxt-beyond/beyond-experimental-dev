@@ -1000,8 +1000,14 @@ Boolean MCUIDC::wait(real8 duration, Boolean dispatch, Boolean anyevent)
         
 		MCModeQueueEvents();
 
+		// OXT-Beyond: this can post a message (that a socket has been opened,
+		// say), which is not in eventtime yet. Then the wait below must not
+		// sleep until that time: it only looks what has come, and the next pass
+		// sends the message.
+		bool t_dispatched = false;
 #if defined(FEATURE_NOTIFY)
-		if ((MCNotifyDispatch(dispatch == True) || donepending) && anyevent)
+		t_dispatched = MCNotifyDispatch(dispatch == True);
+		if ((t_dispatched || donepending) && anyevent)
 			break;
 #endif
 		if (abort)
@@ -1011,7 +1017,7 @@ Boolean MCUIDC::wait(real8 duration, Boolean dispatch, Boolean anyevent)
         
 		if (curtime < eventtime)
 		{
-			done = m_clock->Wait(donepending ? 0 : eventtime - curtime, 0);
+			done = m_clock->Wait(donepending || t_dispatched ? 0 : eventtime - curtime, 0);
 			curtime = clocktime();
 		}
 		else

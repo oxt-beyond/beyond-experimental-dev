@@ -65,8 +65,6 @@ public:
 	virtual bool PlatformSetRect(const MCBrowserRect &p_rect);
 	virtual bool PlatformGetWindowID(int32_t &r_id);
 
-	virtual bool PlatformGetAuthCredentials(bool p_is_proxy, const CefString &p_url, const CefString &p_realm, MCCefAuthScheme p_auth_scheme, CefString &r_user, CefString &r_password);
-
 	virtual bool PlatformGetAllowUserInteraction(bool &r_allow_interaction);
 	virtual bool PlatformSetAllowUserInteraction(bool p_allow_interaction);
 
@@ -778,7 +776,7 @@ static INT_PTR CALLBACK AuthDialogProc(HWND p_dialog, UINT p_message, WPARAM p_w
 	return FALSE;
 }
 
-bool MCCefWin32Browser::PlatformGetAuthCredentials(bool p_is_proxy, const CefString &p_url, const CefString &p_realm, MCCefAuthScheme p_auth_scheme, CefString &r_user, CefString &r_password)
+bool MCCefPlatformGetAuthCredentials(int32_t p_window_id, bool p_is_proxy, const CefString &p_url, const CefString &p_realm, MCCefAuthScheme p_auth_scheme, CefString &r_user, CefString &r_password)
 {
 	bool t_success;
 	t_success = true;
@@ -791,10 +789,10 @@ bool MCCefWin32Browser::PlatformGetAuthCredentials(bool p_is_proxy, const CefStr
 
 	if (t_success)
 	{
-		t_state.owner = m_parent_window;
+		t_state.owner = (HWND)(intptr_t)p_window_id;
 		t_state.login = false;
 
-		DialogBoxParamW(MCWin32BrowserGetHINSTANCE(), MAKEINTRESOURCEW(IDD_AUTH_DIALOG), (HWND)m_parent_window, AuthDialogProc, (LPARAM)&t_state);
+		DialogBoxParamW(MCWin32BrowserGetHINSTANCE(), MAKEINTRESOURCEW(IDD_AUTH_DIALOG), t_state.owner, AuthDialogProc, (LPARAM)&t_state);
 	}
 
 	MCBrowserAuthDialogFreeStrings(t_state.strings);

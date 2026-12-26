@@ -1,1 +1,0 @@
-- CI: the engine's own C++ tests (libFoundation's and `engine/test`, in each kind of engine) now also run after every Windows (64-bit and 32-bit) and macOS build; until now only Linux ran them. On Windows a test program that failed did not fail the build (`util/run-tests.pl`): it does now (#158)

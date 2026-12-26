@@ -21,8 +21,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
-// The part of the macOS system that starts other programs: shell(), "open
-// process", "kill process", and "launch"
+// The part of the macOS system that starts other programs, shell(), "open
+// process", "kill process" and "launch", and the environment that they get
 struct MCMacProcesses: public MCSystemInterface
 {
 	virtual bool Shell(MCStringRef p_command, MCDataRef& r_data, int& r_retcode);
@@ -31,6 +31,9 @@ struct MCMacProcesses: public MCSystemInterface
 	virtual void CloseProcess(uint2 p_index);
 	virtual void Kill(int4 p_pid, int4 p_sig);
 	virtual void KillAll(void);
+
+	virtual void SetEnv(MCStringRef p_name, MCStringRef p_value);
+	virtual bool GetEnv(MCStringRef p_name, MCStringRef& r_value);
 };
 
 // Reads from p_fd no longer wait

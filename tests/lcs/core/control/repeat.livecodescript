@@ -41,6 +41,98 @@ on TestRepeatCount
   TestAssert "repeat 1000 times runs 1000 times", tCounter is 0
 end TestRepeatCount
 
+-- A count that is no number is no times, whatever ran before it. The engine
+-- took the number from memory that nothing had set: 0 in some places, and in
+-- others a loop of 32,766 times or without end, by what had run before and
+-- by the compiler that had built the engine. So the same count is tried in
+-- the places where one engine or another had an answer of its own.
+--
+-- (1e400 is not among them. It is a number to the engine, and too large for
+-- every integer. What it is then depends on the processor, now as before: no
+-- times on Intel's, and as often as can be on ARM's.)
+private function __Times pCount
+  local tTimes, tError
+  put 0 into tTimes
+  try
+    repeat pCount times
+      add 1 to tTimes
+      if tTimes is 1000 then
+        exit repeat
+      end if
+    end repeat
+  catch tError
+    return "error" && tError
+  end try
+  return tTimes
+end __Times
+
+private function __TimesDeeper pCount, pDepth
+  if pDepth > 0 then
+    return __TimesDeeper(pCount, pDepth - 1)
+  end if
+  return __Times(pCount)
+end __TimesDeeper
+
+on TestRepeatCountThatIsNoNumber
+  local tText, tTimes
+  repeat for each item tCount in "big,1.5x,true,-,a b,3 4"
+    TestAssertIs quote & tCount & quote, __Times(tCount), 0
+    TestAssertIs quote & tCount & quote & ", some handlers deeper", \
+        __TimesDeeper(tCount, 5), 0
+
+    put format("%d,%s", 123456, "abc") into tText
+    TestAssertIs quote & tCount & quote & ", after a format()", __Times(tCount), 0
+    put the long date into tText
+    TestAssertIs quote & tCount & quote & ", after a date", __Times(tCount), 0
+    put "3,1,2" into tText
+    sort items of tText numeric
+    TestAssertIs quote & tCount & quote & ", after a sort", __Times(tCount), 0
+
+    -- Right after each, in the same handler
+    put 0 into tTimes
+    sort items of tText numeric
+    repeat tCount times
+      add 1 to tTimes
+      if tTimes is 1000 then
+        exit repeat
+      end if
+    end repeat
+    TestAssertIs quote & tCount & quote & ", right after a sort", tTimes, 0
+
+    put 0 into tTimes
+    put 3.14159 * the length of tText into tText
+    repeat tCount times
+      add 1 to tTimes
+      if tTimes is 1000 then
+        exit repeat
+      end if
+    end repeat
+    TestAssertIs quote & tCount & quote & ", right after a sum", tTimes, 0
+
+    put 0 into tTimes
+    get "x" is among the items of "a,b,c"
+    repeat tCount times
+      add 1 to tTimes
+      if tTimes is 1000 then
+        exit repeat
+      end if
+    end repeat
+    TestAssertIs quote & tCount & quote & ", right after a comparison", tTimes, 0
+  end repeat
+end TestRepeatCountThatIsNoNumber
+
+-- What it takes as a number, as before
+on TestRepeatCountThatIsLikeANumber
+  TestAssertIs "empty", __Times(empty), 0
+  TestAssertIs "none", __Times(0), 0
+  TestAssertIs "a negative number", __Times(-2), 0
+  TestAssertIs "with spaces around it", __Times("  3 "), 3
+  TestAssertIs "with a point", __Times("3.0"), 3
+  TestAssertIs "with an exponent", __Times("3e0"), 3
+  TestAssertIs "less than a half more", __Times(3.25), 3
+  TestAssertIs "more than a half more", __Times(3.75), 4
+end TestRepeatCountThatIsLikeANumber
+
 on TestRepeatForEachKeyInArray
   local tArray
   put 1 into tArray["foo"]

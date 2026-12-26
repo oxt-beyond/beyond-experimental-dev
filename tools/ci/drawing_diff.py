@@ -17,17 +17,19 @@
 
 """The drawing diff: what two engines measure and draw, compared.
 
-It is the gate a change to a drawing library (HarfBuzz, cairo, Skia) or to
-the engine's own text and graphics code goes through before it merges: the
-engine before the change and the engine after it make the same text and the
-same shapes on the same machine, and nothing a script can measure, and no
-pixel, may differ.
+It is the gate a change to a drawing library (HarfBuzz, cairo, Skia), to
+the engine's own text and graphics code or to the compiler that makes them
+goes through before it merges: the engine before the change and the engine
+after it make the same text and the same shapes on the same machine, and
+nothing a script can measure, and no pixel, may differ.
 
   python3 tools/ci/drawing_diff.py run --engine FILE --out DIR
       Runs tools/ci/drawing-diff.livecodescript in a standalone engine
-      (the runtime's Standalone) on an X server of its own (Xvfb). The
-      script writes metrics.txt, one <case>.png per case and log.txt into
-      DIR. Exit status 0 when it made every case, 2 when it did not.
+      (the runtime's Standalone, standalone-community in a build's output):
+      on Linux on an X server of its own (Xvfb), on Windows on the desktop
+      of whoever runs it. The script writes metrics.txt, one <case>.png per
+      case and log.txt into DIR. Exit status 0 when it made every case, 2
+      when it did not.
 
   python3 tools/ci/drawing_diff.py compare OLD NEW [--report DIR]
       Compares two such folders. Exit status 0 when they are the same, 1
@@ -39,6 +41,17 @@ pixel, may differ.
       that an engine does not make the same way twice cannot show what a
       change did, so it ends the check with status 2, by name, instead of
       being reported as a difference. Then old against new, as compare.
+
+  --other-theme (compare and check)
+      For two engines whose controls are drawn by two themes, which are
+      the GTK 2 and the GTK 3 build of one engine (BUILDING.md, "The GTK 3
+      build"). Pixels may then differ where the theme draws: in the areas
+      that the script lists for the case (its themedAreas), which are the
+      buttons, the scrollbars, the borders of the fields and the colour
+      behind a selected line. Every measurement and every other pixel are
+      compared as always, and an area that held more than one colour must
+      still hold more than one: a control that is not drawn at all is a
+      difference.
 
 What is compared:
 
@@ -58,11 +71,11 @@ What is compared:
 The web engine has the same check in tools/ci/drawing_diff_web.py and
 OXT-Beyond's own Android engine in tools/ci/drawing_diff_android.py, which
 run the same script there and use this file's comparison. What none of
-them covers yet, and so says nothing about: the text and links of a
-printed PDF (the plan's later step). The fonts are the repository's (FONTS), loaded by the script, so
-the outlines are the same on every machine; the cases in the engine's
-default font use the machine's, which is why both engines must run on the
-same machine.
+them covers yet, and so says nothing about: macOS, and the text and links
+of a printed PDF (the plan's later step). The fonts are the repository's
+(FONTS), loaded by the script, so the outlines are the same on every
+machine; the cases in the engine's default font use the machine's, which
+is why both engines must run on the same machine.
 
 Only the Python 3 standard library is used.
 """
@@ -241,6 +254,52 @@ def compare_pixels(old, new):
     return {'pixels': count, 'largest': largest, 'box': (left, top, right + 1, bottom + 1), 'mask': bytes(mask)}
 
 
+# ------------------------------------------------------------ another theme
+
+def themed_areas(metrics, case):
+    """The areas of a case's picture that the desktop's theme draws, as the
+    script gives them: a list of (left, top, right, bottom)."""
+    areas = []
+    for area in metrics.get((case, 'themedAreas'), '').split(';'):
+        if area:
+            try:
+                left, top, right, bottom = (int(x) for x in area.split(','))
+            except ValueError:
+                raise NotARun('an area of %s that is not one: %r' % (case, area[:120]))
+            areas.append((left, top, right, bottom))
+    return areas
+
+
+def in_picture(area, width, height):
+    """The part of an area that is in a picture of this size."""
+    left, top, right, bottom = area
+    return max(0, left), max(0, top), min(width, right), min(height, bottom)
+
+
+def without_areas(picture, areas):
+    """A decoded picture with nothing in the areas."""
+    width, height, rgba = picture
+    out = bytearray(rgba)
+    for area in areas:
+        left, top, right, bottom = in_picture(area, width, height)
+        if left < right:
+            for y in range(top, bottom):
+                start = (y * width + left) * 4
+                out[start:start + (right - left) * 4] = bytes((right - left) * 4)
+    return width, height, bytes(out)
+
+
+def one_colour(picture, area):
+    """True when an area of a decoded picture is of a single colour."""
+    width, height, rgba = picture
+    left, top, right, bottom = in_picture(area, width, height)
+    if left >= right or top >= bottom:
+        return True
+    first = (top * width + left) * 4
+    row = rgba[first:first + 4] * (right - left)
+    return all(rgba[(y * width + left) * 4:(y * width + right) * 4] == row for y in range(top, bottom))
+
+
 # -------------------------------------------------------------------- runs
 
 def read_run(folder):
@@ -292,10 +351,12 @@ def read_run(folder):
     return metrics, pictures, [x for x in lines if x.startswith('INFO')]
 
 
-def compare_runs(old, new, report=None):
+def compare_runs(old, new, report=None, other_theme=False):
     """The differences between two runs (as read_run gives them), a list of
     (kind, case, text): kind 'metric', 'pixels' or 'cases'. With report,
-    a folder, the pictures that differ are written there."""
+    a folder, the pictures that differ are written there. With other_theme,
+    a picture that differs only where the desktop's theme draws is of the
+    kind 'theme', which is no difference (see failing)."""
     old_metrics, old_pictures, _ = old
     new_metrics, new_pictures, _ = new
     found = []
@@ -326,11 +387,23 @@ def compare_runs(old, new, report=None):
         except (ValueError, zlib.error, struct.error) as e:
             found.append(('pixels', case, 'a picture could not be read: %s' % e))
             continue
+        gone = []
+        if other_theme and a[:2] == b[:2] and a[2] != b[2]:
+            areas = themed_areas(old_metrics, case)
+            gone = [x for x in areas if one_colour(b, x) and not one_colour(a, x)]
+            a, b = without_areas(a, areas), without_areas(b, areas)
+            if a[2] == b[2] and not gone:
+                found.append(('theme', case, 'the pixels that differ are the theme\'s'))
+                continue
+        for area in gone:
+            found.append(('pixels', case, 'nothing is drawn within %d,%d,%d,%d any more' % area))
         diff = compare_pixels(a, b)
         if diff is None:
             # the same pixels in files that differ (how the PNG was packed)
-            continue
-        if 'size' in diff:
+            if not gone:
+                continue
+            diff = {}
+        elif 'size' in diff:
             found.append(('pixels', case, 'the pictures are %s' % diff['size']))
         else:
             share = 100.0 * diff['pixels'] / (a[0] * a[1])
@@ -358,6 +431,7 @@ def describe(found, old_name='the old engine', new_name='the new engine'):
     metric = [x for x in found if x[0] == 'metric']
     cases = [x for x in found if x[0] == 'cases']
     pixels = [x for x in found if x[0] == 'pixels']
+    theme = [x for x in found if x[0] == 'theme']
     if metric:
         lines.append('%d measurement(s) a script can read differ between %s and %s. These stop the work:'
                      % (len(metric), old_name, new_name))
@@ -366,9 +440,20 @@ def describe(found, old_name='the old engine', new_name='the new engine'):
         lines.append('%d case(s) were not made by both:' % len(cases))
         lines += ['  %s: %s' % (case, text) for _, case, text in cases]
     if pixels:
-        lines.append('%d picture(s) differ:' % len(pixels))
+        lines.append('%d picture(s) differ:' % len({x[1] for x in pixels}))
         lines += ['  %s: %s' % (case, text) for _, case, text in pixels]
+    if theme:
+        if not lines:
+            lines.append('Every measurement and every pixel that the engine draws of %s and %s agree.'
+                         % (old_name, new_name))
+        lines.append('%d picture(s) differ only where the desktop\'s theme draws, which --other-theme allows.'
+                     % len(theme))
     return lines
+
+
+def failing(found):
+    """The differences that are ones: all but the kind 'theme'."""
+    return [x for x in found if x[0] != 'theme']
 
 
 # ----------------------------------------------------------------- running
@@ -395,12 +480,22 @@ def start_xvfb():
     return proc, ':' + number.decode().strip()
 
 
+def lc_path(path):
+    """A path as a script writes it: with forward slashes on Windows too."""
+    return path.replace('\\', '/') if sys.platform == 'win32' else path
+
+
 def font_list(repo=REPO):
     paths = [os.path.join(repo, *name.split('/')) for name in FONTS]
     missing = [p for p in paths if not os.path.isfile(p)]
     if missing:
         raise RuntimeError('font files the cases need are missing: %s' % ', '.join(missing))
-    return '\n'.join(paths)
+    return '\n'.join(lc_path(p) for p in paths)
+
+
+def runs_here():
+    """Whether this system's engines can be run: Linux's and Windows'."""
+    return sys.platform.startswith('linux') or sys.platform == 'win32'
 
 
 def run_engine(engine, out, timeout=600):
@@ -414,13 +509,15 @@ def run_engine(engine, out, timeout=600):
     if os.path.isdir(out):
         shutil.rmtree(out)
     os.makedirs(out)
-    xvfb, display = start_xvfb()
-    try:
-        env = dict(os.environ)
+    env = dict(os.environ)
+    env.update({'OXT_DRAWING_OUT': lc_path(out), 'OXT_DRAWING_FONTS': font_list()})
+    xvfb = None
+    if sys.platform != 'win32':
+        xvfb, env['DISPLAY'] = start_xvfb()
         env.pop('WAYLAND_DISPLAY', None)
-        env.update({'DISPLAY': display, 'OXT_DRAWING_OUT': out, 'OXT_DRAWING_FONTS': font_list()})
+    try:
         try:
-            proc = subprocess.run([engine, SCRIPT], cwd=out, env=env, stdout=subprocess.PIPE,
+            proc = subprocess.run([engine, lc_path(SCRIPT)], cwd=out, env=env, stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, timeout=timeout)
             code, output = proc.returncode, proc.stdout
         except subprocess.TimeoutExpired as e:
@@ -429,8 +526,9 @@ def run_engine(engine, out, timeout=600):
             f.write(output)
         return code
     finally:
-        xvfb.kill()
-        xvfb.wait()
+        if xvfb is not None:
+            xvfb.kill()
+            xvfb.wait()
 
 
 def run_and_read(engine, out, timeout):
@@ -453,6 +551,7 @@ def summary(title, lines):
 def finish(found, report, old_name, new_name, title='Drawing diff'):
     lines = describe(found, old_name, new_name)
     log('\n'.join(lines))
+    found = failing(found)
     if found and report:
         log('The pictures that differ are in %s (.old.png, .new.png and .where.png, red where they differ).' % report)
     summary(title, lines)
@@ -491,21 +590,25 @@ def main(argv=None):
     p.add_argument('--new', required=True, help='the standalone engine after it')
     p.add_argument('--out', required=True, help='the folder for the runs and the report')
     p.add_argument('--timeout', type=int, default=600, help='seconds each engine may take')
+    for p in (sub.choices['compare'], sub.choices['check']):
+        p.add_argument('--other-theme', action='store_true',
+                       help='the engines draw their controls with two themes (GTK 2 and GTK 3): pixels may '
+                            'differ where a theme draws, and nowhere else')
     args = ap.parse_args(argv)
 
     try:
         if args.command == 'run':
-            if not sys.platform.startswith('linux'):
-                log('The drawing diff runs its engines on Linux only')
+            if not runs_here():
+                log('The drawing diff runs its engines on Linux and Windows only')
                 return BROKEN
             metrics, pictures, _ = run_and_read(args.engine, args.out, args.timeout)
             log('%d cases, %d measurements, in %s' % (len(pictures), len(metrics), args.out))
             return SAME
         if args.command == 'compare':
-            found = compare_runs(read_run(args.old), read_run(args.new), args.report)
+            found = compare_runs(read_run(args.old), read_run(args.new), args.report, args.other_theme)
             return finish(found, args.report, args.old, args.new)
-        if not sys.platform.startswith('linux'):
-            log('The drawing diff runs its engines on Linux only')
+        if not runs_here():
+            log('The drawing diff runs its engines on Linux and Windows only')
             return BROKEN
         log('The old engine, %s:' % args.old)
         old = run_and_read(args.old, os.path.join(args.out, 'old'), args.timeout)
@@ -517,7 +620,7 @@ def main(argv=None):
         log('The new engine, %s:' % args.new)
         new = run_and_read(args.new, os.path.join(args.out, 'new'), args.timeout)
         report = os.path.join(args.out, 'report')
-        return finish(compare_runs(old, new, report), report, 'the old engine', 'the new engine')
+        return finish(compare_runs(old, new, report, args.other_theme), report, 'the old engine', 'the new engine')
     except (NotARun, RuntimeError) as e:
         log('The drawing diff could not be made: %s' % e)
         if os.environ.get('GITHUB_ACTIONS') == 'true':

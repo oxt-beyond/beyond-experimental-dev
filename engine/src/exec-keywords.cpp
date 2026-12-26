@@ -461,10 +461,14 @@ void MCKeywordsExecRepeatCount(MCExecContext& ctxt, MCStatement *statements, MCE
     
     // SN-2015-01-14: [[ Bug 14377 ]] Throw an error as it used to be done
     integer_t t_count;
-    if (!ctxt . ConvertToInteger(*t_condition, t_count) && (MCtrace || MCnbreakpoints)
-        && !MCtrylock && !MClockerrors)
+    if (!ctxt . ConvertToInteger(*t_condition, t_count))
     {
-        MCB_error(ctxt, line, pos, EE_REPEAT_BADFORCOND);
+        // OXT-Beyond: a count that is no number is no times at all. It was
+        //   whatever was in memory there: no times too, or a loop without
+        //   end, by what had run before and by the compiler that built the
+        //   engine.
+        if ((MCtrace || MCnbreakpoints) && !MCtrylock && !MClockerrors)
+            MCB_error(ctxt, line, pos, EE_REPEAT_BADFORCOND);
         return;
     }
     
@@ -478,6 +482,15 @@ void MCKeywordsExecRepeatCount(MCExecContext& ctxt, MCStatement *statements, MCE
         t_count -= 1;
     }
 }
+
+// OXT-Beyond: the keys and values of a numerical array in the order of their
+// keys, and where the loop is in them (MCKeywordsExecRepeatFor)
+struct MCKeywordsRepeatSequence
+{
+    MCAutoArray<MCNameRef> keys;
+    MCAutoArray<MCValueRef> values;
+    uindex_t position = 0;
+};
 
 void MCKeywordsExecRepeatFor(MCExecContext& ctxt, MCStatement *statements, MCExpression *endcond, MCVarref *loopvar, File_unit each, uint2 line, uint2 pos)
 {
@@ -510,11 +523,10 @@ void MCKeywordsExecRepeatFor(MCExecContext& ctxt, MCStatement *statements, MCExp
     //  twice as long as one in the array's own order. The array is held
     //  until the loop ends (a script that changes the variable changes a
     //  copy), so what is listed stays as it is. Without the memory for the
-    //  list, the loop looks each one up as before.
-    MCAutoArray<MCNameRef> t_sequence_keys;
-    MCAutoArray<MCValueRef> t_sequence_values;
-    uindex_t t_sequence_position = 0;
-    bool t_sequence_listed = false;
+    //  list, the loop looks each one up as before. The list is not in the
+    //  loop's own variables: they are on the stack for as long as its
+    //  statements run, and those can call a handler that loops again.
+    MCAutoPointer<MCKeywordsRepeatSequence> t_sequence;
 
     if (each == FU_ELEMENT || each == FU_KEY)
     {
@@ -529,17 +541,19 @@ void MCKeywordsExecRepeatFor(MCExecContext& ctxt, MCStatement *statements, MCExp
         {
             t_sequence_array = true;
             uindex_t t_count = MCArrayGetCount(*t_array);
-            if (t_count > 0 &&
-                t_sequence_keys . New(t_count) &&
-                t_sequence_values . New(t_count) &&
-                MCArrayListNumericSequence(*t_array, t_sequenced_iterator, t_sequence_keys . Ptr(), t_sequence_values . Ptr()))
+            if (t_count > 0)
+                t_sequence = new (nothrow) MCKeywordsRepeatSequence;
+            if (t_sequence &&
+                t_sequence -> keys . New(t_count) &&
+                t_sequence -> values . New(t_count) &&
+                MCArrayListNumericSequence(*t_array, t_sequenced_iterator, t_sequence -> keys . Ptr(), t_sequence -> values . Ptr()))
             {
-                t_sequence_listed = true;
-                t_key = t_sequence_keys[0];
-                t_value = t_sequence_values[0];
+                t_key = t_sequence -> keys[0];
+                t_value = t_sequence -> values[0];
             }
             else
             {
+                t_sequence . Reset();
                 if (!MCArrayFetchValueAtIndex(*t_array, t_sequenced_iterator, t_value))
                     return;
                 t_key = MCNameLookupIndex(t_sequenced_iterator);
@@ -619,12 +633,12 @@ void MCKeywordsExecRepeatFor(MCExecContext& ctxt, MCStatement *statements, MCExp
             case FU_KEY:
             {
                 loopvar -> set(ctxt, t_key);
-                if (t_sequence_listed)
+                if (t_sequence)
                 {
-                    if (++t_sequence_position < t_sequence_keys . Size())
+                    if (++t_sequence -> position < t_sequence -> keys . Size())
                     {
-                        t_key = t_sequence_keys[t_sequence_position];
-                        t_value = t_sequence_values[t_sequence_position];
+                        t_key = t_sequence -> keys[t_sequence -> position];
+                        t_value = t_sequence -> values[t_sequence -> position];
                     }
                     else
                         endnext = true;
@@ -649,12 +663,12 @@ void MCKeywordsExecRepeatFor(MCExecContext& ctxt, MCStatement *statements, MCExp
                 loopvar -> set(ctxt, t_value);
                 // SN-2015-06-15: [[ Bug 15457 ]] Sequenced, numeric arrays
                 //  have their own iterator
-                if (t_sequence_listed)
+                if (t_sequence)
                 {
-                    if (++t_sequence_position < t_sequence_values . Size())
+                    if (++t_sequence -> position < t_sequence -> values . Size())
                     {
-                        t_key = t_sequence_keys[t_sequence_position];
-                        t_value = t_sequence_values[t_sequence_position];
+                        t_key = t_sequence -> keys[t_sequence -> position];
+                        t_value = t_sequence -> values[t_sequence -> position];
                     }
                     else
                         endnext = true;

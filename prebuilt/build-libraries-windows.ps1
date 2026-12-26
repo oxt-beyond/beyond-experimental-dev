@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
     Builds the Windows prebuilt libraries (OpenSSL, curl, ICU, Thirdparty)
-    from source with the MSVC v141 toolset, repackages CEF, and packages them
+    from source with the MSVC v143 toolset, repackages CEF, and packages them
     for prebuilt/fetch-libraries.sh.
 
 .DESCRIPTION
@@ -9,12 +9,12 @@
     For one architecture and configuration it builds static libraries from
     the source releases pinned in prebuilt/versions and writes
 
-        <OutDir>\<Lib>-<version>-<arch>-win32-v141_static_<mode>[-<rev>].tar.bz2
+        <OutDir>\<Lib>-<version>-<arch>-win32-v143_static_<mode>[-<rev>].tar.bz2
 
-    each holding one folder <arch>-win32-v141_static_<mode> with lib\ and,
+    each holding one folder <arch>-win32-v143_static_<mode> with lib\ and,
     where the library has them, include\, share\ and bin\. These are the
     archives fetch-libraries.sh copies from PREBUILT_LOCAL_DIR (when it names
-    OutDir) and unpacks into prebuilt\unpacked\<Lib>\<arch>-win32-v141_static_<mode>,
+    OutDir) and unpacks into prebuilt\unpacked\<Lib>\<arch>-win32-v143_static_<mode>,
     where the engine's build looks for them (prebuilt/*.gyp).
 
       OpenSSL     perl Configure VC-WIN64A|VC-WIN32 no-shared no-module ...,
@@ -42,11 +42,11 @@
                   headers, and the build fetches every other archive first,
                   so OpenSSL, Curl, ICU and CEF must be in OutDir before it.
 
-    The compiler is v141 (VS 2017, MSVC 14.16), which the engine is built
-    with too: a v141 link cannot take static libraries made by a newer
-    compiler. Visual Studio 2022 with the v141 component, as in BUILDING.md,
-    has it; vcvarsall.bat is called with -vcvars_ver=14.16 and the Windows SDK
-    in WINSDK_VERSION (default: the one vcvarsall picks).
+    The compiler is v143 (Visual Studio 2022's, MSVC 14.30 to 14.44), which
+    the engine is built with too: a link cannot take static libraries made by
+    a newer compiler than its own. vcvarsall.bat is called with the newest
+    v143 that is installed (-vcvars_ver, for example 14.44.35207) and the
+    Windows SDK in WINSDK_VERSION (default: the one vcvarsall picks).
 
     Sources are downloaded over HTTPS into WorkDir\downloads and kept there.
     The build folders in WorkDir are made afresh each time.
@@ -74,8 +74,9 @@
     else C:\cygwin64. It needs make, tar and bzip2 besides the base system.
 
 .PARAMETER VsInstallDir
-    Visual Studio folder with the v141 toolset. Default: %VSINSTALLDIR%, else
-    the newest one vswhere finds with Microsoft.VisualStudio.Component.VC.v141.x86.x64.
+    Visual Studio folder with the v143 toolset. Default: %VSINSTALLDIR%, else
+    the one vswhere finds, as make.cmd looks for it: Visual Studio 2022 with
+    its C++ build tools, then a newer Visual Studio with v143 added.
 
 .PARAMETER NoAsm
     Build OpenSSL without assembler (no NASM needed; slower, and its AES no
@@ -130,7 +131,7 @@ foreach ($lib in @('OpenSSL', 'Curl', 'ICU', 'CEF', 'Thirdparty')) {
     $Revisions[$lib] = Read-Version ($lib.ToLowerInvariant() + '_buildrevision')
     if (-not $Versions[$lib]) { throw "prebuilt\versions\$($lib.ToLowerInvariant()) is missing or empty" }
 }
-$Triple = "$Arch-win32-v141_static_$Mode"
+$Triple = "$Arch-win32-v143_static_$Mode"
 
 function Get-ArchiveName([string]$Lib) {
     $name = "$Lib-$($Versions[$Lib])-$Triple"
@@ -199,25 +200,33 @@ if ($Libraries -contains 'OpenSSL' -and -not $NoAsm) {
     if (-not $Nasm) { throw 'NASM not found: install it (https://www.nasm.us, or choco install nasm), or pass -NoAsm' }
 }
 
-# --- The v141 compiler environment ---
+# --- The v143 compiler environment ---
 if (-not $VsInstallDir) { $VsInstallDir = $env:VSINSTALLDIR }
 if (-not $VsInstallDir) {
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
     if (Test-Path -LiteralPath $vswhere) {
-        $VsInstallDir = & $vswhere -nologo -latest -products * -requires Microsoft.VisualStudio.Component.VC.v141.x86.x64 -property installationPath
+        $VsInstallDir = & $vswhere -nologo -latest -products * -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+        if (-not $VsInstallDir) {
+            $VsInstallDir = & $vswhere -nologo -latest -products * -requires Microsoft.VisualStudio.Component.VC.14.44.17.14.x86.x64 -property installationPath
+        }
     }
 }
-if (-not $VsInstallDir) { throw 'No Visual Studio with the v141 toolset found (BUILDING.md, section 2.1); pass -VsInstallDir' }
+if (-not $VsInstallDir) { throw 'No Visual Studio with the v143 toolset found (BUILDING.md, section 2.1); pass -VsInstallDir' }
 $vcvarsall = Join-Path $VsInstallDir 'VC\Auxiliary\Build\vcvarsall.bat'
 if (-not (Test-Path -LiteralPath $vcvarsall)) { throw "$vcvarsall not found" }
+# Named outright: a newer Visual Studio's own compiler is another toolset
+$v143 = Get-ChildItem -LiteralPath (Join-Path $VsInstallDir 'VC\Tools\MSVC') -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^14\.(3[0-9]|4[0-4])\.[0-9]+$' } |
+        Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+if (-not $v143) { throw "No v143 toolset (VC\Tools\MSVC\14.3x or 14.4x) in $VsInstallDir (BUILDING.md, section 2.1)" }
 $vcArch = 'x64'
 if ($Arch -eq 'x86') { $vcArch = 'x86' }
 $vcArgs = $vcArch
 if ($env:WINSDK_VERSION) { $vcArgs += " $($env:WINSDK_VERSION)" }
-$vcArgs += ' -vcvars_ver=14.16'
+$vcArgs += " -vcvars_ver=$($v143.Name)"
 Write-Host "> vcvarsall.bat $vcArgs"
 $envLines = & cmd.exe /d /c "`"$vcvarsall`" $vcArgs >nul && set"
-if ($LASTEXITCODE -ne 0) { throw "vcvarsall.bat $vcArgs failed (is the v141 toolset installed?)" }
+if ($LASTEXITCODE -ne 0) { throw "vcvarsall.bat $vcArgs failed (is the v143 toolset installed?)" }
 foreach ($line in $envLines) {
     if ($line -match '^([^=]+)=(.*)$') { [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2]) }
 }
@@ -229,7 +238,7 @@ $pathParts += $env:PATH
 $pathParts += (Join-Path $CygwinRoot 'bin')
 $env:PATH = $pathParts -join ';'
 $cl = Get-Command cl.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-if (-not $cl -or $cl.Source -notmatch '\\14\.16\.') { throw "cl.exe of MSVC 14.16 (v141) is not first on PATH after vcvarsall (found: $($cl.Source))" }
+if (-not $cl -or -not $cl.Source.Contains("\$($v143.Name)\")) { throw "cl.exe of MSVC $($v143.Name) (v143) is not first on PATH after vcvarsall (found: $($cl.Source))" }
 # For Cygwin's bash (Invoke-Bash): the compiler's folder and the Windows
 # SDK's tools (rc, mt) before Cygwin's /usr/bin
 foreach ($dir in @((Split-Path -Parent $cl.Source), $env:WindowsSdkVerBinPath)) {
@@ -407,9 +416,8 @@ function Build-ICU {
     # (the cl processes of a parallel make share one .pdb). ICU's
     # config/mh-cygwin-msvc adds -utf-8 and -EHsc itself.
     # UCONFIG_NO_MF2: without ICU's MessageFormat 2.0, a technology preview
-    # that nothing here uses, whose code relies on C++17's guaranteed copy
-    # elision where MSVC 14.16 does not apply it (error C2280 in
-    # messageformat2_function_registry.cpp: new Plural(Plural::integer(...))).
+    # that nothing here uses (and that MSVC 14.16, the compiler of these
+    # libraries until December 2026, could not compile).
     # Not UNISTR_FROM_CHAR_EXPLICIT or UNISTR_FROM_STRING_EXPLICIT, which
     # LiveCode's build-icu.bat passed: ICU makes them explicit for its own
     # libraries anyway, and forcing them on its tools breaks ICU 78's
@@ -516,14 +524,14 @@ function Build-Thirdparty {
     # OpenSSL archive built above is unpacked here
     Invoke-Bash ("cd '$(ConvertTo-CygPath $PrebuiltDir)' && " +
                  "PREBUILT_LOCAL_DIR='$(ConvertTo-CygPath $OutDir)' PREBUILT_WIN32_LIBS=OpenSSL " +
-                 "PREBUILT_WIN32_SUBPLATFORMS=v141_static_$Mode ./fetch-libraries.sh win32 $Arch")
+                 "PREBUILT_WIN32_SUBPLATFORMS=v143_static_$Mode ./fetch-libraries.sh win32 $Arch")
     $saved = @{}
     $settings = @{
         BUILD_PLATFORM = $platform
         BUILDTYPE = $buildType
         PREBUILT_LOCAL_DIR = $OutDir
         PREBUILT_WIN32_LIBS = 'OpenSSL Curl ICU CEF'
-        PREBUILT_WIN32_SUBPLATFORMS = "v141_static_$Mode"
+        PREBUILT_WIN32_SUBPLATFORMS = "v143_static_$Mode"
     }
     foreach ($k in $settings.Keys) {
         $saved[$k] = [Environment]::GetEnvironmentVariable($k)

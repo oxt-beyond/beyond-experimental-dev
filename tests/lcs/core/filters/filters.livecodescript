@@ -126,6 +126,33 @@ TestAssert "test", binaryEncode("M1", 4294901760) is numtoByte(255)&numToByte(25
 
 end TestFiltersConversionTests2
 
+-- The encoding of a "u" or a "U" is in braces. One that has none takes that of
+-- the one before it in the format, else ASCII, which has "?" for any other
+-- letter: it was never set, so it was what was in memory. The 64-bit Windows
+-- engine that Visual Studio 2022 builds ended on each of these without the fix,
+-- as LiveCode 9.6.3 does on Windows; the other builds gave the answers below.
+on TestFiltersConversionWithoutEncoding
+   local tText, tUtf8
+   set the caseSensitive to true
+   put "Caf" & numToCodepoint(233) & numToCodepoint(20013) into tText
+   put textEncode(tText, "UTF-8") into tUtf8
+   TestAssert "u*", binaryEncode("u*", "aBc") is "aBc"
+   TestAssert "u* of letters that ASCII does not have", binaryEncode("u*", tText) is "Caf??"
+   TestAssert "u* of nothing", binaryEncode("u*", empty) is empty
+   TestAssert "u* of a number", binaryEncode("u*", 5) is "5"
+   TestAssert "u3", binaryEncode("u3", "abcdef") is "abc"
+   TestAssert "u5 of three letters", byte 1 to 5 of binaryEncode("u5", "abc") is "abc" & null & null
+   TestAssert "U5 of three letters", binaryEncode("U5", "abc") is "abc" & space & space
+   TestAssert "u and U", binaryEncode("uU", "abc", "def") is "ad"
+   TestAssert "a u* after another type", binaryEncode("a2u*", "xyz", "abc") is "xyabc"
+   TestAssert "a u* after a number", binaryEncode("n2u*", 1, 2, "abc") is binaryEncode("n2", 1, 2) & "abc"
+   TestAssert "two of them", binaryEncode("u*U*", "abc", tText) is "abcCaf??"
+   TestAssert "after one that names it", binaryEncode("u{UTF-8}*u*", tText, tText) is tUtf8 & tUtf8
+   TestAssert "after one that names it and another type", \
+         binaryEncode("u{UTF-8}*a1u*", tText, "x", tText) is tUtf8 & "x" & tUtf8
+   TestAssert "in the next call", binaryEncode("u*", tText) is "Caf??"
+end TestFiltersConversionWithoutEncoding
+
 on TestFiltersCompress
 
 TestAssert "test", compress("hello world") is not "hello world"

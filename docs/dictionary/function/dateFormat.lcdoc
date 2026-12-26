@@ -50,6 +50,10 @@ Day of the month:  the day of the month as a number
 %m
 Month number:  the number of the month
 
+%#d, %#m
+The day of the month and the number of the month without a zero before
+them
+
 %y
 Two-digit year:  the year as a two-digit number
 

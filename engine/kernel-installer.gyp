@@ -27,6 +27,7 @@
 
 	'includes':
 	[
+		'linux-gtk.gypi',
 		'../common.gypi',
 		'engine-sources.gypi',
 		'../config/cpptest.gypi'

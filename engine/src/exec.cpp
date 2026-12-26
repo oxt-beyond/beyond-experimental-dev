@@ -1524,6 +1524,14 @@ static bool MCExecContextParseExpression(MCScriptPoint &sp, MCExpression *&r_exp
     return MCExecContextParseWholeExpression(sp, r_exp);
 }
 
+// The same, for the functions that go on to evaluate the expression. It holds
+// two script points while it parses (MCNewSyntaxRetry), and what is evaluated
+// may call a handler that evaluates another
+static MC_NOT_DURING_CALLS bool MCExecContextReadExpression(MCScriptPoint &sp, MCExpression *&r_exp)
+{
+    return MCExecContextParseExpression(sp, r_exp);
+}
+
 void MCExecContext::eval(MCExecContext &ctxt, MCStringRef p_expression, MCValueRef &r_value, bool p_text)
 {
     MCScriptPoint sp(ctxt, p_expression);
@@ -1533,7 +1541,7 @@ void MCExecContext::eval(MCExecContext &ctxt, MCStringRef p_expression, MCValueR
     sp.sethandler(ctxt . GetHandler());
     MCExpression *exp = NULL;
 
-    if (MCExecContextParseExpression(sp, exp))
+    if (MCExecContextReadExpression(sp, exp))
         ctxt . EvalExprAsValueRef(exp, EE_HANDLER_BADEXP, r_value);
     else
         ctxt . Throw();
@@ -1550,7 +1558,7 @@ void MCExecContext::eval_ctxt(MCExecContext &ctxt, MCStringRef p_expression, MCE
     sp.sethandler(ctxt . GetHandler());
     MCExpression *exp = NULL;
 
-    if (MCExecContextParseExpression(sp, exp))
+    if (MCExecContextReadExpression(sp, exp))
         ctxt . EvaluateExpression(exp, EE_HANDLER_BADEXP, r_value);
     else
         ctxt . Throw();
@@ -1626,6 +1634,28 @@ static Exec_stat MCExecContextParseDo(MCScriptPoint &sp, MCStringRef p_script, u
     return stat;
 }
 
+// The statements of a "do" script: one that parses without the syntax from
+// HyperXTalk parses as it did; only one that does not is read again with it,
+// and one that parses neither way is read as before once more, to fail as it
+// did (MCNewSyntaxRetry). For doscript, which goes on to run them
+static MC_NOT_DURING_CALLS Exec_stat MCExecContextReadDo(MCExecContext &ctxt, MCScriptPoint &sp, MCStringRef p_script, uinteger_t p_line, uinteger_t p_pos, MCStatement *&r_statements, uint4 &r_count)
+{
+    MCNewSyntaxRetry t_retry(sp);
+    Exec_stat stat = MCExecContextParseDo(sp, p_script, p_line, p_pos, r_statements, r_count);
+    if (t_retry . Failed(stat == ES_ERROR ? PS_ERROR : PS_NORMAL) && t_retry . Again())
+    {
+        ctxt . deletestatements(r_statements);
+        stat = MCExecContextParseDo(sp, p_script, p_line, p_pos, r_statements, r_count);
+        if (t_retry . Failed(stat == ES_ERROR ? PS_ERROR : PS_NORMAL))
+        {
+            ctxt . deletestatements(r_statements);
+            t_retry . Undo();
+            stat = MCExecContextParseDo(sp, p_script, p_line, p_pos, r_statements, r_count);
+        }
+    }
+    return stat;
+}
+
 void MCExecContext::doscript(MCExecContext &ctxt, MCStringRef p_script, uinteger_t p_line, uinteger_t p_pos, bool p_text)
 {
     MCScriptPoint sp(ctxt, p_script);
@@ -1637,25 +1667,7 @@ void MCExecContext::doscript(MCExecContext &ctxt, MCStringRef p_script, uinteger
     uint4 count = 0;
     sp.setline(p_line - 1);
 
-    // OXT-Beyond: a script that parses without the syntax from HyperXTalk
-    // parses as it did; only one that does not is read again with it, and
-    // one that parses neither way is read as before once more, to fail as
-    // it did (MCNewSyntaxRetry)
-    {
-        MCNewSyntaxRetry t_retry(sp);
-        stat = MCExecContextParseDo(sp, p_script, p_line, p_pos, statements, count);
-        if (t_retry . Failed(stat == ES_ERROR ? PS_ERROR : PS_NORMAL) && t_retry . Again())
-        {
-            deletestatements(statements);
-            stat = MCExecContextParseDo(sp, p_script, p_line, p_pos, statements, count);
-            if (t_retry . Failed(stat == ES_ERROR ? PS_ERROR : PS_NORMAL))
-            {
-                deletestatements(statements);
-                t_retry . Undo();
-                stat = MCExecContextParseDo(sp, p_script, p_line, p_pos, statements, count);
-            }
-        }
-    }
+    stat = MCExecContextReadDo(ctxt, sp, p_script, p_line, p_pos, statements, count);
     MCexplicitvariables = oldexplicit;
 
     if (stat == ES_ERROR)
@@ -2893,7 +2905,11 @@ void MCExecStoreProperty(MCExecContext& ctxt, const MCPropertyInfo *prop, void *
         {
             integer_t t_value;
             MCExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kMCExecValueTypeInt, &t_value);
-            if (t_value < -32768 || t_value > 32767)
+            // OXT-Beyond: this error comes first also for a value that is no
+            //   number (here and for the four types like it below). t_value is
+            //   not set then, and whether the script got it was decided by
+            //   what was in memory there: by the compiler, on 64-bit Windows.
+            if (ctxt . HasError() || t_value < -32768 || t_value > 32767)
                 ctxt . LegacyThrow(EE_PROPERTY_NAN);
             if (!ctxt . HasError())
                 ((void(*)(MCExecContext&, void *, integer_t))prop -> setter)(ctxt, mark, t_value);
@@ -2914,7 +2930,7 @@ void MCExecStoreProperty(MCExecContext& ctxt, const MCPropertyInfo *prop, void *
         {
             uinteger_t t_value;
             MCExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kMCExecValueTypeUInt, &t_value);
-            if (t_value > 65535)
+            if (ctxt . HasError() || t_value > 65535)
                 ctxt . LegacyThrow(EE_PROPERTY_NAN);
             if (!ctxt . HasError())
                 ((void(*)(MCExecContext&, void *, uinteger_t))prop -> setter)(ctxt, mark, t_value);
@@ -3180,7 +3196,7 @@ void MCExecStoreProperty(MCExecContext& ctxt, const MCPropertyInfo *prop, void *
             {
                 t_value_ptr = &t_value;
                 MCExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kMCExecValueTypeUInt, &t_value);
-                if (t_value > 255)
+                if (ctxt . HasError() || t_value > 255)
                     ctxt . LegacyThrow(EE_PROPERTY_NAN);
             }
             
@@ -3200,7 +3216,7 @@ void MCExecStoreProperty(MCExecContext& ctxt, const MCPropertyInfo *prop, void *
             {
                 t_value_ptr = &t_value;
                 MCExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kMCExecValueTypeInt, &t_value);
-                if (t_value < -32768 || t_value > 32767)
+                if (ctxt . HasError() || t_value < -32768 || t_value > 32767)
                     ctxt . LegacyThrow(EE_PROPERTY_NAN);
             }
             
@@ -3220,7 +3236,7 @@ void MCExecStoreProperty(MCExecContext& ctxt, const MCPropertyInfo *prop, void *
             {
                 t_value_ptr = &t_value;
                 MCExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kMCExecValueTypeUInt, &t_value);
-                if (t_value > 65535)
+                if (ctxt . HasError() || t_value > 65535)
                     ctxt . LegacyThrow(EE_PROPERTY_NAN);
             }
             

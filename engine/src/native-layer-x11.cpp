@@ -131,7 +131,12 @@ void MCNativeLayerX11::doAttach()
         MCRectangle t_rect;
         t_rect = MCNativeLayerX11ScaleRect(m_object, m_object->getrect());
         m_child_window = GTK_WINDOW(gtk_window_new(GTK_WINDOW_POPUP));
+#ifndef _LINUX_GTK3
+        // (GTK 2 makes a window's own window on the root whatever this says;
+        // GTK 3 takes such a window for a part of the other one, and makes no
+        // window for it)
         gtk_widget_set_parent_window(GTK_WIDGET(m_child_window), getStackGdkWindow());
+#endif
         gtk_widget_realize(GTK_WIDGET(m_child_window));
         gdk_window_reparent(gtk_widget_get_window(GTK_WIDGET(m_child_window)), getStackGdkWindow(), t_rect.x, t_rect.y);
         

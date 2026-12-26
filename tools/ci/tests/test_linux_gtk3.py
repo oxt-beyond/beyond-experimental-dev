@@ -1,0 +1,483 @@
+# Copyright (C) 2026 OXT-Beyond contributors.
+#
+# This file is part of OXT-Beyond.
+#
+# OXT-Beyond is free software; you can redistribute it and/or modify it under
+# the terms of the GNU General Public License v3 as published by the Free
+# Software Foundation.
+#
+# OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT ANY
+# WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+# FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more
+# details.
+#
+# You should have received a copy of the GNU General Public License
+# along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
+
+"""The Linux build with GTK 3 beside the GTK 2 one (BUILDING.md, "The GTK 3
+build"): what each of the two compiles and where it goes, the functions of
+GTK 3 that the engine loads as it starts (engine/src/linux-gtk3.stubs), the
+folders by which the IDE knows a checkout, and the libraries that a package's
+launcher looks for.
+
+  python3 -m unittest discover -s tools/ci/tests
+
+Two tests compile against GTK 3's headers (Debian's and Ubuntu's libgtk-3-dev)
+and are skipped without them, but not where OXT_REQUIRE_GTK3 is 1, as in the job
+that builds with them (.github/workflows/linux-gtk3.yml).
+"""
+
+import ast
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
+STUB_MAKER = os.path.join(REPO, 'util', 'weak_stub_maker.pl')
+STUBS = os.path.join(REPO, 'engine', 'src', 'linux.stubs')
+GTK3_STUBS = os.path.join(REPO, 'engine', 'src', 'linux-gtk3.stubs')
+sys.path.insert(0, os.path.join(REPO, 'tools', 'ci'))
+sys.path.insert(0, os.path.join(REPO, 'tools', 'oxt'))
+import check_linux_libraries  # noqa: E402
+import gyp_compare  # noqa: E402
+import package  # noqa: E402
+
+# (gyp runs Unix shell commands for the Linux build)
+UNIX = os.name == 'posix'
+
+
+def read(*path):
+    with open(os.path.join(REPO, *path), encoding='utf-8') as f:
+        return f.read()
+
+
+def modules(text):
+    """{module: (its line's rest, {symbol: signature})} of a .stubs file."""
+    found, current = {}, None
+    for line in text.splitlines():
+        if not line.strip() or line.lstrip().startswith('#'):
+            continue
+        if not line.startswith('\t'):
+            name, _, rest = line.partition(' ')
+            current = found.setdefault(name, (rest.strip(), {}))
+            continue
+        name, _, signature = line.strip().partition(':')
+        if name in current[1]:
+            raise AssertionError('%s is there twice' % name)
+        current[1][name] = signature.strip()
+    return found
+
+
+@unittest.skipUnless(shutil.which('perl'), 'needs perl')
+class Overlay(unittest.TestCase):
+    """weak_stub_maker.pl --overlay: one file of modules over another."""
+
+    BASE = ('glib libglib.so.0\n\tg_free: (pointer) -> ()\n\n'
+            'gtk libgtk-two.so.0\n\tgtk_init: (pointer, pointer) -> ()\n'
+            '\tgtk_two_only: () -> (integer)\n')
+
+    def make(self, base, *overlays):
+        """(exit status, the C++ made, what was said)"""
+        with tempfile.TemporaryDirectory() as work:
+            args = []
+            for i, text in enumerate((base,) + overlays):
+                name = os.path.join(work, '%d.stubs' % i)
+                with open(name, 'w', newline='\n') as f:
+                    f.write(text)
+                args += [name] if i == 0 else ['--overlay', name]
+            made = os.path.join(work, 'made.cpp')
+            done = subprocess.run(['perl', STUB_MAKER] + args[1:] + [args[0], made],
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            text = ''
+            if os.path.exists(made):
+                with open(made, encoding='utf-8') as f:
+                    text = f.read()
+            return done.returncode, text, done.stdout.decode('utf-8', 'replace')
+
+    def test_a_module_goes_in_the_place_of_its_name(self):
+        code, text, said = self.make(self.BASE, 'gtk libgtk-three.so.0\n\tgtk_init: (pointer, pointer) -> ()\n')
+        self.assertEqual(code, 0, said)
+        self.assertIn('libgtk-three.so.0', text)
+        self.assertNotIn('libgtk-two.so.0', text)
+        self.assertIn('gtk_init', text)
+        self.assertNotIn('gtk_two_only', text)
+        self.assertIn('g_free', text)
+
+    def test_a_plus_adds_to_the_module(self):
+        code, text, said = self.make(self.BASE, '+gtk\n\tgtk_added: () -> ()\n')
+        self.assertEqual(code, 0, said)
+        for name in ('libgtk-two.so.0', 'gtk_init', 'gtk_two_only', 'gtk_added'):
+            self.assertIn(name, text)
+
+    def test_a_plus_needs_a_module(self):
+        code, _, said = self.make(self.BASE, '+gdk\n\tgdk_beep: () -> ()\n')
+        self.assertNotEqual(code, 0)
+        self.assertIn('No module "gdk" to add to', said)
+
+    def test_a_new_module(self):
+        code, text, said = self.make(self.BASE, 'gdk libgdk.so.0\n\tgdk_beep: () -> ()\n')
+        self.assertEqual(code, 0, said)
+        for name in ('libgdk.so.0', 'gdk_beep', 'gtk_two_only'):
+            self.assertIn(name, text)
+
+    def test_the_later_overlay_wins(self):
+        code, text, said = self.make(self.BASE, 'gtk one.so\n\tgtk_a: () -> ()\n', 'gtk two.so\n\tgtk_b: () -> ()\n')
+        self.assertEqual(code, 0, said)
+        self.assertIn('two.so', text)
+        self.assertIn('gtk_b', text)
+        self.assertNotIn('one.so', text)
+        self.assertNotIn('gtk_a', text)
+
+    def test_an_overlay_that_is_not_there(self):
+        with tempfile.TemporaryDirectory() as work:
+            done = subprocess.run(['perl', STUB_MAKER, '--overlay', os.path.join(work, 'none.stubs'), STUBS,
+                                   os.path.join(work, 'made.cpp')], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn(b'Could not open overlay file', done.stdout)
+
+    def test_the_engines_own(self):
+        with open(STUBS, encoding='utf-8') as f:
+            base = f.read()
+        with open(GTK3_STUBS, encoding='utf-8') as f:
+            overlay = f.read()
+        code, both, said = self.make(base, overlay)
+        self.assertEqual(code, 0, said)
+        code, gtk2, said = self.make(base)
+        self.assertEqual(code, 0, said)
+        old, new = re.compile(r'lib(?:gtk|gdk)-x11-2\.0'), re.compile(r'lib(?:gtk|gdk)-3\.so\.0')
+        self.assertTrue(old.search(gtk2))
+        self.assertFalse(new.search(gtk2))
+        self.assertTrue(new.search(both))
+        self.assertFalse(old.search(both), 'a module of GTK 2 is left in the GTK 3 build')
+
+
+class Gtk3Stubs(unittest.TestCase):
+    """engine/src/linux-gtk3.stubs. When a library lacks one function of a
+    module, the engine has none of that module, and does not start."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.base = modules(read('engine', 'src', 'linux.stubs'))
+        cls.over = modules(read('engine', 'src', 'linux-gtk3.stubs'))
+
+    def test_what_is_added_was_not_there(self):
+        for name, (rest, symbols) in self.over.items():
+            if name.startswith('+'):
+                self.assertEqual(rest, '', '%s: an addition names no library' % name)
+                self.assertFalse(set(symbols) & set(self.base[name[1:]][1]), name)
+
+    def test_every_module_of_gtk_2_has_one_of_gtk_3(self):
+        for name, (library, _) in self.base.items():
+            if re.search(r'lib(gtk|gdk)-x11-2\.0', library):
+                self.assertRegex(self.over[name][0], r'^lib(gtk|gdk)-3\.so\.0$', name)
+
+    def gtk3_flags(self, *asked):
+        """(What pkg-config says of GTK 3, the compiler), or the test is
+        skipped where there are no headers."""
+        packages = ['gtk+-3.0', 'gtk+-unix-print-3.0', 'gdk-x11-3.0', 'gobject-2.0', 'cairo-xlib', 'x11']
+        config = shutil.which(os.environ.get('PKG_CONFIG', 'pkg-config'))
+        compiler = shutil.which(os.environ.get('CXX', 'g++'))
+        have = config and compiler and subprocess.run([config, '--exists'] + packages).returncode == 0
+        if not have and os.environ.get('OXT_REQUIRE_GTK3') != '1':
+            self.skipTest('needs a compiler and the headers of GTK 3 (libgtk-3-dev)')
+        self.assertTrue(have, 'OXT_REQUIRE_GTK3 is 1, but there are no headers of GTK 3 (libgtk-3-dev)')
+        said = subprocess.run([config] + list(asked) + packages, stdout=subprocess.PIPE, check=True,
+                              universal_newlines=True).stdout
+        return said.split(), compiler
+
+    def test_they_are_as_the_headers_say(self):
+        """Each function is in GTK 3.20 (or older), and takes and gives what
+        its line says: a compiler is asked, with the headers of this
+        machine."""
+        flags, compiler = self.gtk3_flags('--cflags', '--libs')
+        wanted = {}
+        for name, (_, symbols) in self.over.items():
+            for symbol, signature in symbols.items():
+                if symbol.startswith('@ '):
+                    symbol, signature = symbol[2:], None    # (takes any number of arguments)
+                wanted[symbol] = signature
+        source = SIGNATURES % '\n'.join('\tshow("%s", &%s);' % (name, name) for name in sorted(wanted))
+        with tempfile.TemporaryDirectory() as work:
+            with open(os.path.join(work, 'signatures.cpp'), 'w') as f:
+                f.write(source)
+            # (the headers warn of a function newer than the version given as
+            # the last allowed, and of the ones GTK 3 only keeps for programs
+            # like this one)
+            made = subprocess.run([compiler, '-std=c++11', '-Wdeprecated-declarations',
+                                   '-DGDK_VERSION_MIN_REQUIRED=GDK_VERSION_3_0',
+                                   '-DGDK_VERSION_MAX_ALLOWED=GDK_VERSION_3_20',
+                                   '-o', 'signatures', 'signatures.cpp'] + flags,
+                                  cwd=work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+            self.assertEqual(made.returncode, 0, made.stdout[-6000:])
+            newer = [line for line in made.stdout.splitlines() if 'Not available before' in line]
+            self.assertEqual(newer, [], '\n'.join(newer))
+            said = subprocess.run([os.path.join(work, 'signatures')], stdout=subprocess.PIPE, check=True,
+                                  universal_newlines=True).stdout
+        have = dict(line.split(': ', 1) for line in said.splitlines())
+        for name, signature in wanted.items():
+            if signature is None:
+                self.assertEqual(have[name], '...', name)
+            else:
+                self.assertEqual(signature, have[name], name)
+
+    def test_a_cast_asks_for_no_function(self):
+        """With the build's defines, GTK_WIDGET() and the like call nothing. A
+        compiler is asked without optimization, where every GLib has them
+        checked by functions that the stubs do not have; in an optimized
+        build GLib 2.64 does so too and 2.80 does not, and the engine linked
+        with the one and not with the other."""
+        flags, compiler = self.gtk3_flags('--cflags')
+        gypi = ast.literal_eval(read('engine', 'linux-gtk.gypi'))
+        defines = gypi['conditions'][0][1]['target_defaults']['defines']
+        with tempfile.TemporaryDirectory() as work:
+            with open(os.path.join(work, 'casts.cpp'), 'w') as f:
+                f.write(CASTS)
+            subprocess.run([compiler, '-std=c++11', '-O0', '-c', 'casts.cpp'] + ['-D' + x for x in defines] + flags,
+                           cwd=work, check=True)
+            asked = subprocess.run(['nm', '-u', 'casts.o'], cwd=work, stdout=subprocess.PIPE, check=True,
+                                   universal_newlines=True).stdout
+        self.assertEqual([x for x in asked.split() if x.startswith(('gtk_', 'g_type_'))], [], asked)
+
+
+# Casts that the engine has
+CASTS = """
+#include <gtk/gtk.h>
+#include <gtk/gtkunixprint.h>
+void *casts(void *p)
+{
+	return GTK_PRINT_UNIX_DIALOG(GTK_FILE_CHOOSER(GTK_DIALOG(GTK_CONTAINER(GTK_WINDOW(GTK_WIDGET(p))))));
+}
+"""
+
+
+# A program that writes a line of a .stubs file for each function given to it
+SIGNATURES = r"""
+#include <gtk/gtk.h>
+#include <gtk/gtkx.h>
+#include <gtk/gtkunixprint.h>
+#include <gdk/gdkx.h>
+#include <cairo-xlib.h>
+#include <stdio.h>
+#include <type_traits>
+
+template <class T, bool V = std::is_void<T>::value> struct Kind
+{
+	static const char *name()
+	{
+		return std::is_pointer<T>::value ? "pointer" : std::is_floating_point<T>::value ? "double" :
+			sizeof(T) == 8 ? "intsize" : "integer";
+	}
+};
+template <class T> struct Kind<T, true> { static const char *name() { return ""; } };
+
+template <class R, class... A> void show(const char *p_name, R (*)(A...))
+{
+	const char *t_kinds[] = { Kind<A>::name()..., nullptr };
+	printf("%%s: (", p_name);
+	for (int i = 0; t_kinds[i] != nullptr; i++)
+		printf("%%s%%s", i == 0 ? "" : ", ", t_kinds[i]);
+	printf(") -> (%%s)\n", Kind<R>::name());
+}
+template <class R, class... A> void show(const char *p_name, R (*)(A..., ...))
+{
+	printf("%%s: ...\n", p_name);
+}
+
+int main(void)
+{
+%s
+	return 0;
+}
+"""
+
+
+# The engine's parts that use GTK, and the programs (and their C++ tests) that
+# are made of them
+KERNELS = ('kernel', 'kernel-development', 'kernel-standalone', 'kernel-installer')
+PROGRAMS = ('development', 'standalone', 'installer', 'test-kernel-development', 'test-kernel-standalone',
+            'test-kernel-installer')
+
+
+@unittest.skipUnless(UNIX, 'gyp runs Unix shell commands for the Linux build')
+class TheProjects(unittest.TestCase):
+    """The makefiles of both builds, as config.py has them made."""
+
+    PLATFORMS = {2: 'linux-x86_64', 3: 'linux-x86_64-gtk3'}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.work = tempfile.mkdtemp()
+        cls.addClassCleanup(shutil.rmtree, cls.work)
+        cls.made = {}
+        for gtk, platform in cls.PLATFORMS.items():
+            out = os.path.join(cls.work, platform)
+            env = dict(gyp_compare.platform_env(platform, 0), PYTHONDONTWRITEBYTECODE='1')
+            env.setdefault('JAVA_SDK', '/opt/java')
+            done = subprocess.run([sys.executable, 'config.py', '--platform', platform, '--generator-output', out],
+                                  cwd=REPO, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            if done.returncode:
+                raise AssertionError('config.py failed for %s:\n%s' % (
+                    platform, done.stdout.decode('utf-8', 'replace')[-4000:]))
+            cls.made[gtk] = {}
+            for folder, _, names in os.walk(out):
+                for name in names:
+                    path = os.path.join(folder, name)
+                    with open(path, encoding='utf-8', errors='replace') as f:
+                        cls.made[gtk][os.path.relpath(path, out)] = f.read().replace(platform + '-bin', 'BIN') \
+                            .replace(os.path.relpath(out, REPO), 'OUT').replace(out, 'OUT')
+
+    def target(self, gtk, name):
+        return self.made[gtk][os.path.join('engine', name + '.target.mk')]
+
+    def test_the_default_is_gtk_2_and_knows_nothing_of_3(self):
+        for name, text in self.made[2].items():
+            self.assertNotRegex(text, r'(?i)gtk-?3', name)
+        self.assertIn('lnxgtkthemedrawing.o', self.target(2, 'kernel'))
+        for name in PROGRAMS:
+            self.assertIn('/linux.stubs.o', self.target(2, name), name)
+
+    def test_the_engines_with_windows_are_built_for_gtk_3(self):
+        for name in KERNELS + tuple(n for n in PROGRAMS if n.startswith('test-')):
+            self.assertIn('-D_LINUX_GTK3', self.target(3, name), name)
+            self.assertIn('-DG_DISABLE_CAST_CHECKS', self.target(3, name), name)
+        self.assertIn('lnxgtk3themedrawing.o', self.target(3, 'kernel'))
+        self.assertNotIn('lnxgtkthemedrawing.o', self.target(3, 'kernel'))
+        for name in PROGRAMS:
+            self.assertIn('/linux-gtk3.stubs.o', self.target(3, name), name)
+            self.assertNotIn('/linux.stubs.o', self.target(3, name), name)
+
+    def test_only_they_differ(self):
+        # (so the server engine, which has no windows, the externals and the
+        # extensions are the same in both builds)
+        self.assertEqual(sorted(self.made[2]), sorted(self.made[3]))
+        differ = set(name for name, text in self.made[2].items() if text != self.made[3][name])
+        # (the Makefile has config.py's own arguments, to run it again)
+        self.assertEqual(differ, set(os.path.join('engine', name + '.target.mk')
+                                     for name in KERNELS + PROGRAMS + ('create_linux_stubs',)) | {'Makefile'})
+        self.assertEqual(self.made[2]['Makefile'], self.made[3]['Makefile'].replace(' "-Dlinux_gtk=3"', ''))
+
+    def test_each_has_a_folder_of_its_own(self):
+        for gtk, made in self.made.items():
+            self.assertIn('BIN', made['binzip-copy.target.mk'])
+            for name, text in made.items():
+                self.assertNotRegex(text, r'linux-x86_64[\w-]*-bin', name)
+
+
+class TheFolders(unittest.TestCase):
+    """An engine that is in a folder of a build knows its checkout by the
+    folder's name, and runs the checkout's IDE."""
+
+    NAMES = ('build-linux-%s-gtk3', 'linux-%s-gtk3-bin')
+
+    def test_config_knows_the_platforms(self):
+        text = read('config.py')
+        for arch in ('x86_64', 'arm64'):
+            self.assertIn("'linux-%s-gtk3'" % arch, text)
+
+    def test_the_packager_warns_of_them(self):
+        for platform, arch in (('linux-x86_64', 'x86_64'), ('linux-arm64', 'arm64')):
+            for name in self.NAMES:
+                name %= arch
+                self.assertEqual(package.repository_mode_trap('/home/me/%s/program' % name,
+                                                              package.PLATFORMS[platform]), name)
+        self.assertIsNone(package.repository_mode_trap('/home/me/linux-gtk3/program',
+                                                       package.PLATFORMS['linux-x86_64']))
+
+    def test_the_ide_looks_for_them(self):
+        for path in (('ide', 'Toolset', 'home.livecodescript'),
+                     ('engine', 'src', 'environment', 'stackbehavior.livecodescript')):
+            text = read(*path)
+            self.assertIn('put tBuildDir & "-gtk3" into tGtk3BuildDir', text)
+            self.assertIn('put tPlatform & "-" & tProcessor & "-gtk3-bin" into tGtk3PackageDir', text)
+            for name in ('tBuildDir', 'tPackageDir', 'tGtk3BuildDir', 'tGtk3PackageDir'):
+                self.assertRegex(text, r'if %s is among the items of \w+ then\s+'
+                                       r'put item 1 to \(itemOffset\(%s, ?\w+\) ?- ?1\) of' % (name, name), path)
+
+    @unittest.skipUnless(sys.platform.startswith('linux') and shutil.which('sh'), 'the launcher is for Linux')
+    def test_the_launcher_warns_of_them(self):
+        def said(folder):
+            root = os.path.join(work, folder, 'program')
+            os.makedirs(root)
+            shutil.copy(os.path.join(REPO, 'Installer', 'linux', 'oxt-beyond'), root)
+            with open(os.path.join(root, 'OXT-Beyond'), 'w', newline='\n') as f:
+                f.write('#!/bin/sh\necho the engine runs\n')
+            os.chmod(os.path.join(root, 'OXT-Beyond'), 0o755)
+            done = subprocess.run(['sh', os.path.join(root, 'oxt-beyond')], stdout=subprocess.PIPE,
+                                  stderr=subprocess.STDOUT, env=dict(os.environ, OXT_BEYOND_SKIP_LIBRARY_CHECK='1'))
+            self.assertIn(b'the engine runs', done.stdout)
+            return b'repository mode' in done.stdout
+
+        work = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, work)
+        for arch in ('x86_64', 'arm64'):
+            for name in self.NAMES + ('build-linux-%s', 'linux-%s-bin'):
+                self.assertTrue(said(name % arch), name % arch)
+        self.assertFalse(said('linux-gtk3'))
+
+
+class ThePackage(unittest.TestCase):
+    """The launcher of a package looks for the libraries of
+    linux/libraries.txt before it starts the engine. The GTK 3 build is for
+    systems without GTK 2, so its list must not have it."""
+
+    def setUp(self):
+        self.work = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.work)
+        self.list = read('Installer', 'linux', 'libraries.txt')
+
+    def file(self, name, data):
+        path = os.path.join(self.work, name)
+        with open(path, 'wb') as f:
+            f.write(data)
+        return path
+
+    def libraries(self, text):
+        libs, problems = check_linux_libraries.read_list(self.file('list.txt', text.encode('utf-8')))
+        self.assertEqual(problems, [])
+        return libs
+
+    def packaged(self, engine):
+        """linux/libraries.txt of a package with this engine."""
+        self.file('LiveCode-Community', engine)
+        planner = package.Planner(package.PLATFORMS['linux-x86_64'], self.work)
+        package.plan_linux_desktop(planner, REPO)
+        self.assertEqual(planner.problems, [])
+        return next(item for item in planner.items if item.target == 'linux/libraries.txt').data.decode('utf-8')
+
+    def test_an_engine_names_the_gtk_it_is_for(self):
+        for gtk, name in ((2, b'libgtk-x11-2.0.so.0'), (3, b'libgtk-3.so.0')):
+            self.assertEqual(package.linux_engine_gtk(self.file('engine', b'\x7fELF' + name + b'\0')), gtk)
+
+    def test_the_gtk_2_build_has_the_list_as_it_is(self):
+        self.assertEqual(self.packaged(b'\x7fELF libgtk-x11-2.0.so.0'), self.list.replace('\r\n', '\n'))
+
+    def test_the_gtk_3_build_has_gtk_3_in_the_place_of_2(self):
+        text = self.packaged(b'\x7fELF libgtk-3.so.0')
+        for gone in ('libgtk2', 'x11-2.0', 'GTK 2'):
+            self.assertIn(gone, self.list)
+            self.assertNotIn(gone, text)
+        old, new = self.libraries(self.list), self.libraries(text)
+        self.assertEqual([package.GTK3_LIBRARIES.get(name, (name,))[0] for name in old], list(new))
+        for name in ('libgdk-3.so.0', 'libgtk-3.so.0'):
+            self.assertEqual(new[name], ('gui', 'libgtk-3-0', 'gtk3'))
+        self.assertEqual(dict((name, new[name]) for name in new if name in old),
+                         dict((name, old[name]) for name in old if name not in package.GTK3_LIBRARIES))
+
+    def test_the_check_of_a_package_knows_which_gtk_its_engine_loads(self):
+        two = self.libraries(self.list)
+        three = self.libraries(package.gtk3_library_list(self.list))
+        self.assertEqual(check_linux_libraries.check_dlopen(REPO, two), [])
+        self.assertEqual(check_linux_libraries.check_dlopen(REPO, three, 3), [])
+        wrong = '\n'.join(check_linux_libraries.check_dlopen(REPO, two, 3))
+        self.assertIn('the engine loads libgdk-3.so.0', wrong)
+        wrong = '\n'.join(check_linux_libraries.check_dlopen(REPO, three, 2))
+        self.assertIn('the engine loads libgdk-x11-2.0.so.0', wrong)
+
+
+if __name__ == '__main__':
+    unittest.main()

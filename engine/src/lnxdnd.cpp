@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #include "lnxprefix.h"
 
 #include "globdefs.h"
@@ -114,6 +118,18 @@ static void break_dnd_modal_loop(void* context)
     gdk_display_pointer_ungrab(t_context->display, GDK_CURRENT_TIME);
 }
 
+#ifdef _LINUX_GTK3
+// GDK 3 does not pass on the event that ends a drag, GDK_DROP_FINISHED, when
+// the GLib main loop reads it: it gives this signal instead. Put the event on
+// the queue, where the loop below finds it in its turn, as with GDK 2.
+static void dnd_finished(GdkDragContext *p_context, gpointer p_dc)
+{
+    GdkEvent *t_event = gdk_event_new(GDK_DROP_FINISHED);
+    t_event->dnd.context = (GdkDragContext*)g_object_ref(p_context);
+    static_cast<MCScreenDC*>(p_dc)->EnqueueEvent(t_event);
+}
+#endif
+
 // SN-2014-07-11: [[ Bug 12769 ]] Update the signature - the non-implemented UIDC dodragdrop was called otherwise
 MCDragAction MCScreenDC::dodragdrop(Window w, MCDragActionSet p_allowed_actions, MCImage *p_image, const MCPoint* p_image_offset)
 {
@@ -169,6 +185,9 @@ MCDragAction MCScreenDC::dodragdrop(Window w, MCDragActionSet p_allowed_actions,
     // Create a drag-and-drop context for this operation
     GdkDragContext *t_context = gdk_drag_begin(w, t_target_list);
     g_list_free(t_target_list);
+#ifdef _LINUX_GTK3
+    g_signal_connect(t_context, "dnd-finished", G_CALLBACK(dnd_finished), this);
+#endif
     
     // Take ownership of the mouse so that nothing interferes with the drag
     GdkGrabStatus t_grab = gdk_pointer_grab(w, FALSE,
@@ -293,7 +312,9 @@ MCDragAction MCScreenDC::dodragdrop(Window w, MCDragActionSet p_allowed_actions,
                 
                 // Convert the requestor window XID into a GdkWindow
                 GdkWindow *t_requestor;
-                t_requestor = x11::gdk_x11_window_foreign_new_for_display(dpy, t_event->selection.requestor);
+                t_requestor = MCLinuxCopySelectionRequestor(dpy, t_event);
+                if (t_requestor == NULL)
+                    break;
                 
                 // There is a backwards-compatibility issue with the way the
                 // ICCCM deals with selections: older clients can request a
@@ -328,21 +349,13 @@ MCDragAction MCScreenDC::dodragdrop(Window w, MCDragActionSet p_allowed_actions,
                                             t_target_atom_count);
                         
                         // Notify the requestor that we have replied
-                        gdk_selection_send_notify(t_event->selection.requestor,
-                                                  t_event->selection.selection,
-                                                  t_event->selection.target,
-                                                  t_property,
-                                                  t_event->selection.time);
+                        MCLinuxAnswerSelectionRequest(dpy, t_event, t_property);
                     }
                     else
                     {
                         // We don't actually have anything to supply so
                         // reject the request without supplying any data
-                        gdk_selection_send_notify(t_event->selection.requestor,
-                                                  t_event->selection.selection,
-                                                  t_event->selection.target,
-                                                  GDK_NONE,
-                                                  t_event->selection.time);
+                        MCLinuxAnswerSelectionRequest(dpy, t_event, GDK_NONE);
                     }
                 }
                 else
@@ -373,21 +386,13 @@ MCDragAction MCScreenDC::dodragdrop(Window w, MCDragActionSet p_allowed_actions,
                                             MCDataGetLength(*t_data));
                         
                         // Notify the requestor that we have replied
-                        gdk_selection_send_notify(t_event->selection.requestor,
-                                                  t_event->selection.selection,
-                                                  t_event->selection.target,
-                                                  t_property,
-                                                  t_event->selection.time);
+                        MCLinuxAnswerSelectionRequest(dpy, t_event, t_property);
                     }
                     else
                     {
                         // Could not convert the data to the format that was
                         // requested - reject the request.
-                        gdk_selection_send_notify(t_event->selection.requestor,
-                                                  t_event->selection.selection,
-                                                  t_event->selection.target,
-                                                  GDK_NONE,
-                                                  t_event->selection.time);
+                        MCLinuxAnswerSelectionRequest(dpy, t_event, GDK_NONE);
                     }
                 }
                 

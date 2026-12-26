@@ -76,7 +76,7 @@
 						{
 							'include_dirs':
 							[
-								'../../prebuilt/unpacked/openssl/<(uniform_arch)-win32-v141_static_$(ConfigurationName)/include',
+								'../../prebuilt/unpacked/openssl/<(uniform_arch)-win32-v143_static_$(ConfigurationName)/include',
 							],
 						},
 					],

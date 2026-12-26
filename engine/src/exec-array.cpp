@@ -799,7 +799,9 @@ void MCArraysEvalArrayEncode(MCExecContext& ctxt, MCArrayRef p_array, MCStringRe
 
     // AL-2014-05-15: [[ Bug 12203 ]] Add version parameter to arrayEncode, to allow
     //  version 7.0 variant to preserve unicode. 
+    // OXT-Beyond: the Parse sets no version when it throws
     MCInterfaceStackFileVersion t_version;
+    t_version . version = kMCStackFileFormatCurrentVersion;
     if (p_version != nil)
         MCInterfaceStackFileVersionParse(ctxt, p_version, t_version);
     

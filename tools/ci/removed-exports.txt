@@ -1,0 +1,12 @@
+# Names that the programs and libraries of the Windows build exported in a
+# release and no longer do, on purpose (tools/ci/binary_compare.py; the
+# "Exported names" step of .github/workflows/build-windows.yml).
+#
+# An xTalk Builder extension that was made before finds the engine's
+# functions by these names, and an engine those of an external or a database
+# driver. So a name only goes into this list after making sure that nothing
+# made for LiveCode or OXT-Beyond can call it, and with the reason.
+#
+# One name a line, or the name of a file that is no longer made; "*" stands
+# for any characters, "#" starts a comment. An entry can go once the newest
+# release no longer has the name either.

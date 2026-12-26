@@ -53,9 +53,9 @@ import yaml
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 WORKFLOWS = os.path.join(REPO, '.github', 'workflows')
 HEAVY = ('build-windows.yml', 'build-linux.yml', 'build-macos.yml', 'web-ide.yml')
-# web-host.yml builds nothing that ships and nothing waits on it, but it
-# skips drafts the same way, so it asks the same way
-GATED = HEAVY + ('web-host.yml',)
+# web-host.yml and linux-gtk3.yml build nothing that ships and nothing waits
+# on them, but they skip drafts the same way, so they ask the same way
+GATED = HEAVY + ('web-host.yml', 'linux-gtk3.yml')
 CONDITION = "needs.gate.outputs.build != 'false'"
 STALE = 'github.event.pull_request.draft'
 TYPES = {'opened', 'synchronize', 'reopened', 'ready_for_review'}

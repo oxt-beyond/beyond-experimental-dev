@@ -1,2 +1,0 @@
-- IDE (Linux): turning off "Show the menu bar in a window" docks the menu bar again instead of leaving it, and its Y adjustment, below where the window was (#151)
-- Linux: OXT-Beyond Experimental's IDE windows have a class of their own (the launcher sets OXT_WM_CLASS_SUFFIX to _Experimental, and the desktop file's StartupWMClass ends the same), so a dock no longer takes them for OXT-Beyond's (#151)

@@ -63,8 +63,12 @@ if status in ('hang', 'stubborn'):
     if status == 'stubborn':
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
     child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(600)'])
-    with open(os.path.join(os.path.dirname(count), 'child-%d.pid' % n), 'w') as f:
+    # It has its name once it is whole: a test ends this script as soon as
+    # the file is there, and found it empty (25 December 2026)
+    pid_file = os.path.join(os.path.dirname(count), 'child-%d.pid' % n)
+    with open(pid_file + '.part', 'w') as f:
         f.write(str(child.pid))
+    os.replace(pid_file + '.part', pid_file)
     time.sleep(600)
 sys.exit(int(status.rstrip('n')))
 '''

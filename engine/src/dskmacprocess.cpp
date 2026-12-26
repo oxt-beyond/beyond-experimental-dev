@@ -695,3 +695,33 @@ static void MCS_startprocess_unix(MCNameRef name, Open_mode mode, Boolean elevat
 	else
 		MCresult->clear(False);
 }
+
+///////////////////////////////////////////////////////////////////////////////
+
+void MCMacProcesses::SetEnv(MCStringRef p_name, MCStringRef p_value)
+{
+    MCAutoStringRefAsUTF8String t_name, t_value;
+    /* UNCHECKED */ t_name . Lock(p_name);
+
+    if (p_value == NULL)
+        unsetenv(*t_name);
+    else
+    {
+        /* UNCHECKED */ t_value . Lock(p_value);
+        setenv(*t_name, *t_value, True);
+    }
+}
+
+bool MCMacProcesses::GetEnv(MCStringRef p_name, MCStringRef& r_value)
+{
+    MCAutoStringRefAsUTF8String t_name;
+    if (!t_name . Lock(p_name))
+        return false;
+
+    const char* t_env;
+    t_env = getenv(*t_name);
+
+    // We want to avoid returning something in case there was the environment variable
+    // doesn't exist
+    return t_env != nil && MCStringCreateWithBytes((byte_t*)t_env, strlen(t_env), kMCStringEncodingUTF8, false, r_value); //always returns NULL under CodeWarrier env.
+}

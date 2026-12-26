@@ -172,6 +172,7 @@ on:
       - 'tools/ci/fuzz_import_loader.livecodescript'
       - '.github/workflows/asan.yml'
       - 'tools/ci/asan_reports.py'
+      - '.github/workflows/linux-gtk3.yml'
       - 'tools/ci/run_ci_tests.py'
       - '.github/workflows/mac-nightly.yml'
       - 'tools/ci/mac_nightly.py'
@@ -202,22 +203,34 @@ on:
       - 'tools/ci/backdrop_focus_check.py'
       - 'tools/ci/browser-wm-check.livecodescript'
       - 'tools/ci/browser_wm_check.py'
+      - 'tools/ci/drag-drop-check.livecodescript'
+      - 'tools/ci/drag_drop_check.py'
       - 'tools/ci/grab-menu-check.livecodescript'
       - 'tools/ci/grab_menu_check.py'
       - 'tools/ci/line-selection-check.livecodescript'
       - 'tools/ci/line_selection_check.py'
+      - 'tools/ci/wait-check.livecodescript'
+      - 'tools/ci/wait_check.py'
       - 'tools/ci/check_elf_floor.py'
       - 'tools/ci/check_linux_libraries.py'
       - 'tools/ci/engine-tests-baseline-linux*.txt'
       - 'tools/ci/engine-tests-baseline-windows*.txt'
       - 'tools/ci/i386-container.sh'
       - 'tools/ci/ide-compile-baseline-linux.txt'
+      - 'tools/ci/linux-gtk-check.livecodescript'
+      - 'tools/ci/linux_gtk_check.py'
       - 'tools/ci/linux_ide_start.sh'
+      - 'tools/ci/term-check.livecodescript'
+      - 'tools/ci/term_check.py'
       - 'tools/ci/test_linux_package.py'
       - 'tools/ci/web-tests-baseline.txt'
       - 'tools/ci/web-tests.livecodescript'
       - 'tools/ci/web_tests.py'
       - 'tools/ci/win_crashtrace.py'
+      - 'tools/ci/binary_compare.py'
+      - 'tools/ci/removed-exports.txt'
+      - 'tools/ci/old-externals-check.livecodescript'
+      - 'tools/ci/old_externals_check.py'
       - 'tools/ci/window-frame-check.livecodescript'
       - 'tools/ci/window_frame_check.py'
       - 'tools/ci/dark-switch-check.livecodescript'
@@ -1020,7 +1033,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: prebuilt/fetched-assets/xtalk
-          key: oxt-xtalk-extensions-${{ hashFiles('tools/oxt/xtalk-extensions.json') }}
+          key: oxt-xtalk-extensions-all-${{ hashFiles('tools/oxt/xtalk-extensions.json') }}
 
       # The external assets and the xTalk Suite extensions can be left out
       # with the repository variables OXT_NO_EXTERNAL_ASSETS and
@@ -1031,6 +1044,7 @@ jobs:
       # enetxt and Box2Dxt in this package need the Visual C++
       # Redistributable; package.py warns about it.
       - name: Stage OXT-Beyond Experimental.app
+        id: package
         env:
           OXT_WEB_RUNTIME: ${{ runner.temp }}/web-runtime
           NO_EXTERNAL_ASSETS: ${{ github.ref_type != 'tag' && !inputs.release && vars.OXT_NO_EXTERNAL_ASSETS == '1' }}
@@ -1077,8 +1091,10 @@ jobs:
           path: prebuilt/fetched-assets/*.zip
           key: ${{ steps.assets-cache.outputs.cache-primary-key }}
 
+      # Only when the package was made, and so has them all: a cache cannot be
+      # changed once it is saved (see build-windows.yml)
       - name: Save xTalk extension files to the cache
-        if: always() && steps.xtalk-cache.outputs.cache-hit != 'true' && steps.fetched.outputs.xtalk == 'true'
+        if: always() && steps.package.outcome == 'success' && steps.xtalk-cache.outputs.cache-hit != 'true' && steps.fetched.outputs.xtalk == 'true'
         continue-on-error: true
         uses: actions/cache/save@v6
         with:

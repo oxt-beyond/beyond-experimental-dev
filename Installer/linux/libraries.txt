@@ -34,7 +34,9 @@
 # (DT_NEEDED of the engine itself). With a screen (MCScreenDC::open): X11,
 # GObject, GDK, GdkPixbuf and Cairo, and Pango, PangoCairo and PangoFT2 for
 # all text. GTK 2 itself is optional to the engine (native theme and
-# dialogs), but it is the package that has GDK.
+# dialogs), but it is the package that has GDK. In a package of the GTK 3
+# build this list names GTK 3's libraries instead (tools/oxt/package.py,
+# GTK3_LIBRARIES).
 libglib-2.0.so.0          core     libglib2.0-0          glib2
 libfontconfig.so.1        core     libfontconfig1        fontconfig
 libfreetype.so.6          core     libfreetype6          freetype

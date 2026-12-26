@@ -30,6 +30,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "globals.h"
 #include "osspec.h"
 #include "util.h"
+#include "randomnumbers.h"
 
 #include "exec.h"
 
@@ -644,7 +645,7 @@ void MCMathEvalRandom(MCExecContext& ctxt, real64_t p_in, real64_t& r_result)
 		return;
 	}
 
-	r_result = floor(p_in * MCU_drand()) + 1;
+	r_result = floor(p_in * MCrandomnumbers.Next()) + 1;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1101,13 +1102,12 @@ void MCMathEvalIsNotANumber(MCExecContext& ctxt, MCValueRef p_value, bool& r_res
 
 void MCMathGetRandomSeed(MCExecContext& ctxt, integer_t& r_value)
 {
-	r_value = MCrandomseed;
+	r_value = MCrandomnumbers.GetSeed();
 }
 
 void MCMathSetRandomSeed(MCExecContext& ctxt, integer_t p_value)
 {
-	MCrandomseed = p_value;
-	MCU_srand();
+	MCrandomnumbers.SetSeed(p_value);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

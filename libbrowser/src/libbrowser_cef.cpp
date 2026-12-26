@@ -24,6 +24,7 @@
 #include <stdlib.h>
 
 #include "libbrowser_cef.h"
+#include "libbrowser_cef_result.h"
 #include "libbrowser_cef_source.h"
 #if defined(__linux__)
 #include "libbrowser_cef_desktop_lnx.h"
@@ -32,7 +33,9 @@
 #include <include/cef_app.h>
 #include <include/cef_parser.h>
 #include <include/wrapper/cef_scoped_temp_dir.h>
+#include <atomic>
 #include <list>
+#include <mutex>
 #include <set>
 
 #if defined(TARGET_PLATFORM_POSIX)
@@ -760,114 +763,6 @@ void MCCefDecrementInstanceCount(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Utility class to hold a response from a request to the render process
-
-class MCCefMessageResult
-{
-private:
-	bool m_have_result;
-	bool m_success;
-	
-	CefValueType m_result_type;
-	
-	CefString m_result_string;
-	int m_result_int;
-	
-public:
-	void SetResult(bool p_success, const CefString &p_result)
-	{
-		if (HaveResult())
-			Clear();
-		
-		m_success = p_success;
-		m_result_string = p_result;
-		m_result_type = VTYPE_STRING;
-		
-		m_have_result = true;
-	}
-	
-	void SetResult(bool p_success, int p_result)
-	{
-		if (HaveResult())
-			Clear();
-		
-		m_success = p_success;
-		m_result_int = p_result;
-		m_result_type = VTYPE_INT;
-		
-		m_have_result = true;
-	}
-	
-	bool HaveResult() { return m_have_result; }
-	
-	bool GetResult(CefString &r_result) const
-	{
-		if (!m_success)
-			return false;
-		
-		if (m_result_type == VTYPE_STRING)
-		{
-			r_result = m_result_string;
-			return true;
-		}
-		
-		// convert to string
-		
-		bool t_converted;
-		t_converted = false;
-		
-		switch (m_result_type)
-		{
-			case VTYPE_INT:
-			{
-				char *t_tmp;
-				t_tmp = nil;
-				
-				t_converted = MCCStringFormat(t_tmp, "%d", m_result_int) &&
-				MCCefStringFromUtf8String(t_tmp, r_result);
-				
-				if (t_tmp != nil)
-					MCCStringFree(t_tmp);
-			}
-				break;
-				case VTYPE_NULL:
-				case VTYPE_BOOL:
-				case VTYPE_DOUBLE:
-				case VTYPE_STRING:
-				case VTYPE_BINARY:
-				case VTYPE_DICTIONARY:
-				case VTYPE_LIST:
-				case VTYPE_INVALID:
-				/* UNIMPLEMENTED */
-				break;
-		}
-		
-		return t_converted;
-	}
-	
-	bool GetResult(int &r_result) const
-	{
-		if (!m_success)
-			return false;
-		
-		if (m_result_type == VTYPE_INT)
-		{
-			r_result = m_result_int;
-			return true;
-		}
-		
-		// convert to int
-		return false;
-	}
-	
-	void Clear()
-	{
-		m_have_result = false;
-		m_result_string.ClearAndFree();
-	}
-};
-
-////////////////////////////////////////////////////////////////////////////////
 // Browser client - receives callback messages from the browser
 
 struct MCCefErrorInfo
@@ -881,7 +776,7 @@ struct MCCefErrorInfo
 // URL that failed)
 static const char kMCCefErrorPageURL[] = "chrome-error://chromewebdata/";
 
-class MCCefBrowserClient : public CefClient, CefLifeSpanHandler, CefRequestHandler, CefResourceRequestHandler, /* CefDownloadHandler ,*/ CefLoadHandler, CefContextMenuHandler, CefDragHandler, CefFocusHandler
+class MCCefBrowserClient : public CefClient, CefLifeSpanHandler, CefRequestHandler, CefResourceRequestHandler, /* CefDownloadHandler ,*/ CefLoadHandler, CefContextMenuHandler, CefDragHandler, CefFocusHandler, CefFrameHandler
 {
 public:
 	enum PageOrigin
@@ -896,14 +791,29 @@ private:
 	int m_browser_id;
 	int m_popup_browser_id = 0;
 
+	// The browser, nil once it is closed.
+	// OXT-Beyond: a script closes it on the engine's thread, and it is deleted
+	// then, while CEF's threads may be in the methods below. Each of them holds
+	// the lock from the look whether there is a browser until it is done with
+	// it, and OnOwnerClosed waits for that. So nothing that waits for the
+	// engine's thread is done with the lock held: a page is loaded (which moves
+	// the focus) and a dialog shown without it. Recursive, as one of the
+	// methods may lead CEF to call another.
 	MCCefBrowserBase *m_owner;
+	std::recursive_mutex m_owner_mutex;
 	
-	MCCefMessageResult m_message_result;
+	// The requests sent to the page that it has not answered yet
+	MCCefPendingResults m_pending_results;
+	// How many handlers wait in GetSource, and are woken when the page changes
+	std::atomic<int> m_source_waits { 0 };
 	// (frame identifiers are strings since CEF 121)
 	std::map<CefString, MCCefErrorInfo> m_load_error_frames;
 	
 	// Describes where loading url requests came from
 	std::map<CefString, PageOrigin> m_load_url_origins;
+	// OXT-Beyond: a script that loads a page adds to them on the engine's
+	// thread, the loads look them up and take them off on CEF's
+	std::mutex m_load_url_mutex;
 	
 	CefString m_last_request_url;
 	
@@ -981,7 +891,15 @@ public:
 	// IM-2014-07-21: [[ Bug 12296 ]] Method to allow owner to notify client of its deletion
 	void OnOwnerClosed(void)
 	{
-		m_owner = nil;
+		{
+			std::lock_guard<std::recursive_mutex> t_lock(m_owner_mutex);
+			m_owner = nil;
+		}
+		
+		// OXT-Beyond: a handler that ran while another waits for the page
+		// closed the browser: the wait ends
+		if (m_pending_results.EndAll())
+			MCBrowserRunloopBreakWait();
 	}
 	
 	// Tell browser which callback interfaces we implement
@@ -992,24 +910,43 @@ public:
 	virtual CefRefPtr<CefContextMenuHandler> GetContextMenuHandler() override { return this; }
 	virtual CefRefPtr<CefDragHandler> GetDragHandler() override { return this; }
 	virtual CefRefPtr<CefFocusHandler> GetFocusHandler() override { return this; }
+	virtual CefRefPtr<CefFrameHandler> GetFrameHandler() override { return this; }
 	
 	void AddLoadingUrl(const CefString &p_url, PageOrigin p_origin)
 	{
+		std::lock_guard<std::mutex> t_lock(m_load_url_mutex);
 		m_load_url_origins[p_url] = p_origin;
 	}
 	
 	void RemoveLoadingUrl(const CefString &p_url)
 	{
+		std::lock_guard<std::mutex> t_lock(m_load_url_mutex);
 		m_load_url_origins.erase(p_url);
 	}
 	
 	bool GetLoadingUrlOrigin(const CefString &p_url, PageOrigin &r_origin)
 	{
+		std::lock_guard<std::mutex> t_lock(m_load_url_mutex);
 		auto t_iter = m_load_url_origins.find(p_url);
 		if (t_iter == m_load_url_origins.end())
 			return false;
 
 		r_origin = t_iter->second;
+		return true;
+	}
+
+	// Loads the page in the browser: a script's, or the one a popup asks for
+	bool GoToURL(CefRefPtr<CefBrowser> p_browser, const CefString &p_url)
+	{
+		CefRefPtr<CefFrame> t_frame;
+		t_frame = p_browser->GetMainFrame();
+		
+		if (t_frame == nil)
+			return false;
+		
+		AddLoadingUrl(p_url, PageOrigin::kSetUrl);
+		
+		t_frame->LoadURL(p_url);
 		return true;
 	}
 
@@ -1033,9 +970,62 @@ public:
 		return m_shows_error_page;
 	}
 
-	MCCefMessageResult &GetMessageResult()
+	// OXT-Beyond: send the page a request it answers with MC_CEFMSG_RESULT.
+	// The answer goes to p_result (libbrowser_cef_result.h).
+	void SendRequest(CefRefPtr<CefFrame> p_frame, CefProcessId p_target, CefRefPtr<CefProcessMessage> p_message, CefRefPtr<MCCefMessageResult> p_result)
 	{
-		return m_message_result;
+		CefString t_frame_id;
+		t_frame_id = p_frame->GetIdentifier();
+		
+		CefRefPtr<CefListValue> t_args;
+		t_args = p_message->GetArgumentList();
+		t_args->SetInt(t_args->GetSize(), m_pending_results.Add(t_frame_id, p_result));
+		
+		p_frame->SendProcessMessage(p_target, p_message);
+		
+		// The frame may have gone just before the request was added, too early
+		// for OnFrameDestroyed to end it: the message then went nowhere
+		if (!p_frame->IsValid())
+			m_pending_results.EndFrame(t_frame_id);
+	}
+	
+	// OXT-Beyond: wait for the html that the page in this frame was asked for.
+	// It never comes if the page is gone. CEF then lets go of the visitor, which
+	// ends the request, but keeps one it could not send yet with a frame that
+	// is still the browser's: a page whose process ended as it started.
+	void WaitForSource(CefRefPtr<MCCefMessageResult> p_result, const CefString &p_frame_id)
+	{
+		m_source_waits++;
+		
+		bool t_success;
+		t_success = true;
+		
+		while (t_success && !p_result->HaveResult() && !m_pending_results.IsPageGone(p_frame_id))
+			t_success = MCBrowserRunloopWait();
+		
+		m_source_waits--;
+	}
+	
+	// OXT-Beyond: the main frame that replaces the one with this identifier,
+	// whose page is gone. CEF lets go of a page some milliseconds before the
+	// next one is there. nil if none is coming: the page crashed, or the
+	// browser is closed.
+	CefRefPtr<CefFrame> WaitForNextPage(CefRefPtr<CefBrowser> p_browser, const CefString &p_frame_id)
+	{
+		m_source_waits++;
+		
+		CefRefPtr<CefFrame> t_frame;
+		t_frame = p_browser->GetMainFrame();
+		while (t_frame != nil && t_frame->GetIdentifier() == p_frame_id)
+		{
+			t_frame = nil;
+			if (p_browser->IsLoading() && MCBrowserRunloopWait())
+				t_frame = p_browser->GetMainFrame();
+		}
+		
+		m_source_waits--;
+		
+		return t_frame;
 	}
 	
 	virtual bool OnProcessMessageReceived(CefRefPtr<CefBrowser> p_browser, CefRefPtr<CefFrame> p_frame, CefProcessId p_source_process, CefRefPtr<CefProcessMessage> p_message) override
@@ -1046,22 +1036,29 @@ public:
 		if (t_message_name == MC_CEFMSG_RESULT)
 		{
 			// When we get a result message, the result is stored in the message result object
+			// of the request it answers (none, if that one waits no more)
 			
 			CefRefPtr<CefListValue> t_args;
 			t_args = p_message->GetArgumentList();
 			
-			switch (t_args->GetType(1))
+			CefRefPtr<MCCefMessageResult> t_result;
+			t_result = m_pending_results.Take(t_args->GetInt(2));
+			
+			if (t_result != nil)
 			{
-				case VTYPE_STRING:
-					m_message_result.SetResult(t_args->GetBool(0), t_args->GetString(1));
-					break;
-					
-				case VTYPE_INT:
-					m_message_result.SetResult(t_args->GetBool(0), t_args->GetInt(1));
-					break;
-					
-				default:
-					MCAssert(false);
+				switch (t_args->GetType(1))
+				{
+					case VTYPE_STRING:
+						t_result->SetResult(t_args->GetBool(0), t_args->GetString(1));
+						break;
+						
+					case VTYPE_INT:
+						t_result->SetResult(t_args->GetBool(0), t_args->GetInt(1));
+						break;
+						
+					default:
+						MCAssert(false);
+				}
 			}
 			
 			MCBrowserRunloopBreakWait();
@@ -1073,6 +1070,7 @@ public:
 			// OXT-Beyond: [[ CEF 156 ]] A render process made a main frame's
 			// script context before it was sent the handler list (a page of
 			// another site, in a process of its own): send it to that frame.
+			std::lock_guard<std::recursive_mutex> t_lock(m_owner_mutex);
 			if (m_owner != nil && p_frame != nil && p_frame->IsMain())
 				/* UNCHECKED */ m_owner->SyncJavaScriptHandlers(p_frame);
 			return true;
@@ -1091,6 +1089,7 @@ public:
 			t_success = true;
 			
 			// IM-2014-07-21: [[ Bug 12296 ]] Don't proceed with callback if browser has been closed
+			std::lock_guard<std::recursive_mutex> t_lock(m_owner_mutex);
 			if (t_success)
 				t_success = nil != m_owner;
 			
@@ -1139,6 +1138,7 @@ public:
 		{
 			m_browser_id = p_browser->GetIdentifier();
 			// IM-2014-07-21: [[ Bug 12296 ]] Check owner has not been closed before invoking callback
+			std::lock_guard<std::recursive_mutex> t_lock(m_owner_mutex);
 			if (m_owner != nil)
 				m_owner->OnCefBrowserCreated(p_browser);
 		}
@@ -1152,8 +1152,11 @@ public:
 	
 	virtual void OnBeforeClose(CefRefPtr<CefBrowser> p_browser) override
 	{
-		if (m_owner != nil)
-			m_owner->OnCefBrowserClosed(p_browser);
+		{
+			std::lock_guard<std::recursive_mutex> t_lock(m_owner_mutex);
+			if (m_owner != nil)
+				m_owner->OnCefBrowserClosed(p_browser);
+		}
 		
 		MCCefDecrementInstanceCount();
 	}
@@ -1185,6 +1188,50 @@ public:
 
 	}
 	
+	// Called on UI thread
+	// OXT-Beyond: the page crashed, or its process was ended. OnFrameDetached
+	// has said so already, unless the process ended before the page's frame was
+	// attached to it.
+	virtual void OnRenderProcessTerminated(CefRefPtr<CefBrowser> p_browser, TerminationStatus p_status, int p_error_code, const CefString &p_error_string) override
+	{
+		CefRefPtr<CefFrame> t_frame;
+		t_frame = p_browser->GetMainFrame();
+		if ((t_frame != nil && m_pending_results.EndPage(t_frame->GetIdentifier())) || m_source_waits > 0)
+			MCBrowserRunloopBreakWait();
+	}
+	
+	// CefFrameHandler interface
+	
+	// Called on UI thread
+	virtual void OnFrameAttached(CefRefPtr<CefBrowser> p_browser, CefRefPtr<CefFrame> p_frame, bool p_reattached) override
+	{
+		if (p_frame->IsMain())
+			m_pending_results.StartPage(p_frame->GetIdentifier());
+	}
+	
+	// Called on UI thread
+	// OXT-Beyond: the page in this frame is gone (replaced by another, crashed
+	// or closed): what it has not answered yet it never will
+	virtual void OnFrameDetached(CefRefPtr<CefBrowser> p_browser, CefRefPtr<CefFrame> p_frame) override
+	{
+		if (p_frame->IsMain() && m_pending_results.EndPage(p_frame->GetIdentifier()))
+			MCBrowserRunloopBreakWait();
+	}
+	
+	// Called on UI thread
+	virtual void OnFrameDestroyed(CefRefPtr<CefBrowser> p_browser, CefRefPtr<CefFrame> p_frame) override
+	{
+		if (p_frame->IsMain() && m_pending_results.EndFrame(p_frame->GetIdentifier()))
+			MCBrowserRunloopBreakWait();
+	}
+	
+	// Called on UI thread
+	virtual void OnMainFrameChanged(CefRefPtr<CefBrowser> p_browser, CefRefPtr<CefFrame> p_old_frame, CefRefPtr<CefFrame> p_new_frame) override
+	{
+		if (m_source_waits > 0)
+			MCBrowserRunloopBreakWait();
+	}
+	
 	// CefDragHandler interface
 
 	// Called on UI thread
@@ -1199,17 +1246,19 @@ public:
 	// Called on UI thread
 	virtual bool OnBeforeBrowse(CefRefPtr<CefBrowser> p_browser, CefRefPtr<CefFrame> p_frame, CefRefPtr<CefRequest> p_request, bool p_user_gesture, bool p_is_redirect) override
 	{
-		// IM-2014-07-21: [[ Bug 12296 ]] If browser has been closed then exit
-		if (nil == m_owner)
-			return true;
+		CefRefPtr<CefBrowser> t_owner_browser;
+		{
+			std::lock_guard<std::recursive_mutex> t_lock(m_owner_mutex);
+			// IM-2014-07-21: [[ Bug 12296 ]] If browser has been closed then exit
+			if (nil == m_owner)
+				return true;
+			t_owner_browser = m_owner->GetCefBrowser();
+		}
 
 		if (p_browser->GetIdentifier() == m_popup_browser_id)
 		{
-			char * t_url = nullptr;
-			if (MCCefStringToUtf8String(p_request->GetURL(), t_url))
-			{
-				m_owner->GoToURL(t_url);
-			}
+			if (t_owner_browser != nil)
+				/* UNCHECKED */ GoToURL(t_owner_browser, p_request->GetURL());
 			p_browser->GetHost()->CloseBrowser(true);
 			return false;
 		}
@@ -1265,6 +1314,7 @@ public:
 
 	virtual cef_return_value_t OnBeforeResourceLoad(CefRefPtr<CefBrowser> p_browser, CefRefPtr<CefFrame> p_frame, CefRefPtr<CefRequest> p_request, CefRefPtr<CefCallback> p_callback) override
 	{
+		std::lock_guard<std::recursive_mutex> t_lock(m_owner_mutex);
 		// IM-2014-07-21: [[ Bug 12296 ]] If browser has been closed then exit
 		if (nil == m_owner)
 			return RV_CANCEL;
@@ -1305,9 +1355,14 @@ public:
 	// (CEF 156 passes the origin URL in place of the frame, which this never used)
 	virtual bool GetAuthCredentials( CefRefPtr<CefBrowser> p_browser, const CefString &p_origin_url, bool p_is_proxy, const CefString &p_host, int p_port, const CefString &p_realm, const CefString &p_method, CefRefPtr<CefAuthCallback> p_callback) override
 	{
-		// IM-2014-07-21: [[ Bug 12296 ]] If browser has been closed then exit
-		if (nil == m_owner)
-			return true;
+		int32_t t_window_id;
+		t_window_id = 0;
+		{
+			std::lock_guard<std::recursive_mutex> t_lock(m_owner_mutex);
+			// IM-2014-07-21: [[ Bug 12296 ]] If browser has been closed then exit
+			if (nil == m_owner || !m_owner->PlatformGetWindowID(t_window_id))
+				return true;
+		}
 		
 		bool t_success;
 		t_success = true;
@@ -1319,7 +1374,7 @@ public:
 			t_success = MCCefAuthSchemeFromCefString(p_method, t_auth);
 		
 		if (t_success)
-			t_success = m_owner->PlatformGetAuthCredentials(p_is_proxy, m_last_request_url, p_realm, t_auth, t_user, t_pass);
+			t_success = MCCefPlatformGetAuthCredentials(t_window_id, p_is_proxy, m_last_request_url, p_realm, t_auth, t_user, t_pass);
 		
 		if (t_success)
 			t_success = !t_user.empty() && !t_pass.empty();
@@ -1366,8 +1421,15 @@ public:
 	// CefLoadHandler interface
 	// Methods called on UI thread or render process main thread
 
+	virtual void OnLoadingStateChange(CefRefPtr<CefBrowser> p_browser, bool p_is_loading, bool p_can_go_back, bool p_can_go_forward) override
+	{
+		if (!p_is_loading && m_source_waits > 0)
+			MCBrowserRunloopBreakWait();
+	}
+	
 	virtual void OnLoadStart(CefRefPtr<CefBrowser> p_browser, CefRefPtr<CefFrame> p_frame, cef_transition_type_t p_transition_type) override
 	{
+		std::lock_guard<std::recursive_mutex> t_lock(m_owner_mutex);
 		// IM-2014-07-21: [[ Bug 12296 ]] If browser has been closed then exit
 		if (nil == m_owner)
 			return;
@@ -1429,6 +1491,7 @@ public:
 	
 	virtual void OnLoadEnd(CefRefPtr<CefBrowser> p_browser, CefRefPtr<CefFrame> p_frame, int p_http_status_code) override
 	{
+		std::lock_guard<std::recursive_mutex> t_lock(m_owner_mutex);
 		// IM-2014-07-21: [[ Bug 12296 ]] If browser has been closed then exit
 		if (nil == m_owner)
 			return;
@@ -1506,8 +1569,10 @@ public:
 			bool t_frame;
 			t_frame = !p_frame->IsMain();
 
+			// (no owner: the browser has been closed)
+			std::lock_guard<std::recursive_mutex> t_lock(m_owner_mutex);
 			char *t_url_str = nullptr;
-			if (MCCefStringToUtf8String(p_failed_url, t_url_str))
+			if (m_owner != nil && MCCefStringToUtf8String(p_failed_url, t_url_str))
 			{
 				m_owner->OnNavigationRequestUnhandled(t_frame, t_url_str);
 			}
@@ -1525,6 +1590,7 @@ public:
 	
 	virtual void OnBeforeContextMenu(CefRefPtr<CefBrowser> p_browser, CefRefPtr<CefFrame> p_frame, CefRefPtr<CefContextMenuParams> p_params, CefRefPtr<CefMenuModel> p_model) override
 	{
+		std::lock_guard<std::recursive_mutex> t_lock(m_owner_mutex);
 		// IM-2014-07-21: [[ Bug 12296 ]] If browser has been closed then exit
 		if (nil == m_owner)
 			return;
@@ -1766,6 +1832,8 @@ CefRefPtr<CefBrowser> MCCefBrowserBase::GetCefBrowser(void)
 
 bool MCCefBrowserBase::GetUserAgent(CefString &r_user_agent)
 {
+	std::lock_guard<std::mutex> t_lock(m_page_settings_mutex);
+	
 	if (m_user_agent.empty())
 		return false;
 	
@@ -1777,44 +1845,38 @@ bool MCCefBrowserBase::GetUserAgent(CefString &r_user_agent)
 ////////////////////////////////////////////////////////////////////////////////
 
 // wait for result from async request
-void MCCefBrowserBase::WaitOnResult()
+//
+// OXT-Beyond: handlers run during the wait, and one of them can close the
+// browser. The MCCefBrowserBase is then deleted before the wait is over, so
+// nothing that comes after it may use one: only what its caller holds itself.
+static void MCCefWaitOnResult(CefRefPtr<MCCefMessageResult> p_result)
 {
-	MCCefMessageResult &t_result = m_client->GetMessageResult();
-	
 	bool t_success;
 	t_success = true;
 	
-	while (t_success && !t_result.HaveResult())
+	while (t_success && !p_result->HaveResult())
 		t_success = MCBrowserRunloopWait();
 }
 
-bool MCCefBrowserBase::WaitOnResultString(CefString &r_result)
-{
-	WaitOnResult();
-	
-	return m_client->GetMessageResult().GetResult(r_result);
-}
-
 // send the process message and wait for the result
-bool MCCefBrowserBase::GetMessageResult(CefProcessId p_target, CefRefPtr<CefProcessMessage> p_message, const MCCefMessageResult *&r_result)
+bool MCCefBrowserBase::GetMessageResult(CefProcessId p_target, CefRefPtr<CefProcessMessage> p_message, CefRefPtr<MCCefMessageResult> &r_result)
 {
-	bool t_success;
-	t_success = true;
+	CefRefPtr<CefFrame> t_frame;
+	t_frame = m_browser->GetMainFrame();
+	if (t_frame == nil || !t_frame->IsValid())
+		return false;
 	
-	MCCefMessageResult &t_result = m_client->GetMessageResult();
+	CefRefPtr<MCCefMessageResult> t_result;
+	t_result = new (nothrow) MCCefMessageResult();
+	if (t_result == nil)
+		return false;
 	
-	t_result.Clear();
+	m_client->SendRequest(t_frame, p_target, p_message, t_result);
 	
-	if (t_success)
-		t_success = MCCefSendProcessMessage(m_browser, p_target, p_message);
+	MCCefWaitOnResult(t_result);
+	r_result = t_result;
 	
-	if (t_success)
-	{
-		WaitOnResult();
-		r_result = &t_result;
-	}
-	
-	return t_success;
+	return true;
 }
 
 bool MCCefBrowserBase::GetMessageResultString(CefProcessId p_target, CefRefPtr<CefProcessMessage> p_message, CefString &r_result)
@@ -1822,8 +1884,7 @@ bool MCCefBrowserBase::GetMessageResultString(CefProcessId p_target, CefRefPtr<C
 	bool t_success;
 	t_success = true;
 	
-	const MCCefMessageResult *t_result;
-	t_result = nil;
+	CefRefPtr<MCCefMessageResult> t_result;
 	
 	t_success = GetMessageResult(p_target, p_message, t_result);
 	
@@ -1834,7 +1895,7 @@ bool MCCefBrowserBase::GetMessageResultString(CefProcessId p_target, CefRefPtr<C
 }
 
 // evaluate the javascript and return the result
-bool MCCefBrowserBase::EvalJavaScript(const CefString &p_script, const MCCefMessageResult *&r_result)
+bool MCCefBrowserBase::EvalJavaScript(const CefString &p_script, CefRefPtr<MCCefMessageResult> &r_result)
 {
 	bool t_success;
 	t_success = true;
@@ -1863,8 +1924,7 @@ bool MCCefBrowserBase::EvalJavaScript(const CefString &p_script, CefString &r_va
 	bool t_success;
 	t_success = true;
 	
-	const MCCefMessageResult *t_result;
-	t_result = nil;
+	CefRefPtr<MCCefMessageResult> t_result;
 	
 	t_success = EvalJavaScript(p_script, t_result);
 	
@@ -1879,8 +1939,7 @@ bool MCCefBrowserBase::EvalJavaScript(const CefString &p_script, int &r_value)
 	bool t_success;
 	t_success = true;
 	
-	const MCCefMessageResult *t_result;
-	t_result = nil;
+	CefRefPtr<MCCefMessageResult> t_result;
 	
 	t_success = EvalJavaScript(p_script, t_result);
 	
@@ -1913,20 +1972,30 @@ void MCCefBrowserBase::SetAllowNewWindow(bool p_new_window)
 	m_allow_new_window = p_new_window;
 }
 
+// OXT-Beyond: the page's html, for the one request that asked for it. CEF
+// lets go of the visitor without a visit when the page was gone before it
+// answered: the request has then failed. Either can come on any thread.
 class MCStringVisitor : public CefStringVisitor
 {
 private:
-	MCCefMessageResult *m_result;
+	CefRefPtr<MCCefMessageResult> m_result;
 	
 public:
-	MCStringVisitor(MCCefMessageResult &p_result)
+	MCStringVisitor(CefRefPtr<MCCefMessageResult> p_result)
 	{
-		m_result = &p_result;
+		m_result = p_result;
+	}
+	
+	~MCStringVisitor() override
+	{
+		if (m_result->SetResult(false, CefString()))
+			MCBrowserRunloopBreakWait();
 	}
 	
 	void Visit(const CefString &p_string) override
 	{
 		m_result->SetResult(true, p_string);
+		MCBrowserRunloopBreakWait();
 	}
 	
 	IMPLEMENT_REFCOUNTING(MCStringVisitor);
@@ -1934,26 +2003,50 @@ public:
 
 char *MCCefBrowserBase::GetSource(void)
 {
-	MCCefMessageResult &t_result = m_client->GetMessageResult();
-	t_result.Clear();
-	
-	CefRefPtr<CefStringVisitor> t_visitor;
-	t_visitor = new (nothrow) MCStringVisitor(t_result);
-	
-	m_browser->GetMainFrame()->GetSource(t_visitor);
-	
-	bool t_success;
-	t_success = true;
+	// Held for after the wait (see MCCefWaitOnResult)
+	CefRefPtr<CefBrowser> t_browser;
+	t_browser = m_browser;
+	CefRefPtr<MCCefBrowserClient> t_client;
+	t_client = m_client;
 	
 	CefString t_src;
 	
-	t_success = WaitOnResultString(t_src);
+	CefRefPtr<CefFrame> t_frame;
+	t_frame = t_browser->GetMainFrame();
+	
+	while (t_frame != nil)
+	{
+		CefString t_frame_id;
+		t_frame_id = t_frame->GetIdentifier();
+		
+		CefRefPtr<MCCefMessageResult> t_result;
+		t_result = new (nothrow) MCCefMessageResult();
+		if (t_result == nil)
+			break;
+		
+		CefRefPtr<CefStringVisitor> t_visitor;
+		t_visitor = new (nothrow) MCStringVisitor(t_result);
+		if (t_visitor == nil)
+			break;
+		
+		t_frame->GetSource(t_visitor);
+		
+		// CEF alone holds them now, and lets go of them when the page is gone
+		t_visitor = nil;
+		t_frame = nil;
+		
+		t_client->WaitForSource(t_result, t_frame_id);
+		if (t_result->GetResult(t_src))
+			break;
+		
+		// The page went away before it answered: ask the one that replaces it
+		t_frame = t_client->WaitForNextPage(t_browser, t_frame_id);
+	}
 	
 	char *t_src_str;
 	t_src_str = nil;
 	
-	if (t_success)
-		t_success = MCCefStringToUtf8String(t_src, t_src_str);
+	/* UNCHECKED */ MCCefStringToUtf8String(t_src, t_src_str);
 	
 	return t_src_str;
 }
@@ -2072,12 +2165,14 @@ char *MCCefBrowserBase::GetUserAgent(void)
 	char *t_string;
 	t_string = nil;
 	
+	std::lock_guard<std::mutex> t_lock(m_page_settings_mutex);
 	/* UNCHECKED */ MCCefStringToUtf8String(m_user_agent, t_string);
 	return t_string;
 }
 
 void MCCefBrowserBase::SetUserAgent(const char *p_user_agent)
 {
+	std::lock_guard<std::mutex> t_lock(m_page_settings_mutex);
 	/* UNCHECKED */ MCCefStringFromUtf8String(p_user_agent, m_user_agent);
 }
 
@@ -2181,20 +2276,11 @@ bool MCCefBrowserBase::GoToURL(const char *p_url)
 	if (t_browser == nil)
 		return false;
 	
-	CefRefPtr<CefFrame> t_frame;
-	t_frame = t_browser->GetMainFrame();
-	
-	if (t_frame == nil)
-		return false;
-	
 	CefString t_url;
 	if (!MCCefStringFromUtf8String(p_url, t_url))
 		return false;
 	
-	m_client->AddLoadingUrl(t_url, MCCefBrowserClient::PageOrigin::kSetUrl);
-
-	t_frame->LoadURL(t_url);
-	return true;
+	return m_client->GoToURL(t_browser, t_url);
 }
 
 bool MCCefBrowserBase::StopLoading(void)
@@ -2221,6 +2307,12 @@ bool MCCefBrowserBase::GoForward(void)
 	return true;
 }
 
+CefRefPtr<CefListValue> MCCefBrowserBase::GetJavaScriptHandlerList()
+{
+	std::lock_guard<std::mutex> t_lock(m_page_settings_mutex);
+	return m_js_handler_list;
+}
+
 bool MCCefBrowserBase::SyncJavaScriptHandlers()
 {
 	CefRefPtr<CefProcessMessage> t_message;
@@ -2229,7 +2321,7 @@ bool MCCefBrowserBase::SyncJavaScriptHandlers()
 	CefRefPtr<CefListValue> t_args;
 	t_args = t_message->GetArgumentList();
 	
-	t_args->SetList(0, m_js_handler_list->Copy());
+	t_args->SetList(0, GetJavaScriptHandlerList()->Copy());
 	
 	MCCefSendProcessMessage(m_browser, PID_RENDERER, t_message);
 	
@@ -2247,7 +2339,7 @@ bool MCCefBrowserBase::SyncJavaScriptHandlers(CefRefPtr<CefFrame> p_frame)
 	CefRefPtr<CefListValue> t_args;
 	t_args = t_message->GetArgumentList();
 	
-	t_args->SetList(0, m_js_handler_list->Copy());
+	t_args->SetList(0, GetJavaScriptHandlerList()->Copy());
 	
 	p_frame->SendProcessMessage(PID_RENDERER, t_message);
 	
@@ -2295,7 +2387,10 @@ bool MCCefBrowserBase::SetJavaScriptHandlers(const char *p_handlers)
 	
 	if (t_success)
 	{
-		m_js_handler_list = t_handler_list;
+		{
+			std::lock_guard<std::mutex> t_lock(m_page_settings_mutex);
+			m_js_handler_list = t_handler_list;
+		}
 		/* UNCHECKED */ SyncJavaScriptHandlers();
 	}
 	

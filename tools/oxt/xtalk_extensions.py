@@ -558,15 +558,28 @@ def write_manifest(path, data):
 # ---------------------------------------------------------------------------
 # PE images (Windows DLLs): machine, imported DLLs and functions, exports
 
+# What the headers of a PE image say of how it is loaded, by name: bits of
+# the file's Characteristics and of the optional header's DllCharacteristics
+PE_FILE_FLAGS = ((0x0020, 'large addresses'),)
+PE_DLL_FLAGS = ((0x0020, 'high-entropy ASLR'), (0x0040, 'ASLR'), (0x0100, 'DEP'), (0x0400, 'no SEH'),
+                (0x4000, 'control flow guard'), (0x8000, 'terminal server aware'))
+PE_DEBUG_EX_DLLCHARACTERISTICS = 20
+
+
 class PeInfo(object):
-    __slots__ = ('machine', 'imports', 'exports', 'linker', 'file_version')
+    __slots__ = ('machine', 'timestamp', 'imports', 'exports', 'linker', 'file_version', 'system', 'flags',
+                 'sections')
 
     def __init__(self):
         self.machine = None
+        self.timestamp = 0          # when it was linked, as the linker wrote it (seconds since 1970)
         self.imports = collections.OrderedDict()   # DLL name -> [function names; '#<n>' for ordinals]
         self.exports = set()
         self.linker = None          # (major, minor) of the optional header
         self.file_version = None    # (a, b, c, d) of VS_FIXEDFILEINFO, or None
+        self.system = None          # (major, minor): the oldest Windows that loads it
+        self.flags = []             # of PE_FILE_FLAGS, PE_DLL_FLAGS, 'SafeSEH' and 'CET'
+        self.sections = []          # their names, in the order of the file
 
 
 def pe_file_version(data):
@@ -611,6 +624,7 @@ def pe_info(data, what='image'):
         info = PeInfo()
         info.machine = u16(pe + 4)
         nsections = u16(pe + 6)
+        info.timestamp = u32(pe + 8)
         optsize = u16(pe + 20)
         opt = pe + 24
         magic = u16(opt)
@@ -624,12 +638,16 @@ def pe_info(data, what='image'):
             wide, image_base, dirs = True, u64(opt + 24), opt + 112
         else:
             raise ValueError('unknown optional header magic 0x%x' % magic)
+        info.system = (u16(opt + 48), u16(opt + 50))
+        info.flags = [name for bit, name in PE_FILE_FLAGS if u16(pe + 22) & bit] + \
+                     [name for bit, name in PE_DLL_FLAGS if u16(opt + 70) & bit]
         ndirs = u32(dirs - 4)
         sections = []
         for i in range(nsections):
             s = opt + optsize + 40 * i
             vsize, va, rawsize, rawptr = struct.unpack_from('<IIII', data, s + 8)
             sections.append((va, max(vsize, rawsize), rawptr, rawsize))
+            info.sections.append(data[s:s + 8].rstrip(b'\0').decode('latin-1'))
 
         def off(rva):
             for va, size, rawptr, rawsize in sections:
@@ -695,6 +713,17 @@ def pe_info(data, what='image'):
                     n = off(names_rva)
                     for i in range(count):
                         info.exports.add(cstr(u32(n + 4 * i)))
+        if ndirs > 6 and u32(dirs + 6 * 8):
+            entry, size = u32(dirs + 6 * 8), u32(dirs + 6 * 8 + 4)
+            for o in range(off(entry), off(entry) + size, 28):
+                kind, length, _, raw = struct.unpack_from('<IIII', data, o + 12)
+                if kind == PE_DEBUG_EX_DLLCHARACTERISTICS and length >= 4 and u32(raw) & 1:
+                    info.flags.append('CET')
+        if ndirs > 10 and u32(dirs + 10 * 8) and not wide:
+            # IMAGE_LOAD_CONFIG_DIRECTORY32: its size, then SEHandlerTable
+            o = off(u32(dirs + 10 * 8))
+            if u32(o) >= 72 and u32(o + 64):
+                info.flags.append('SafeSEH')
         info.file_version = pe_file_version(data)
         return info
     except (ValueError, struct.error, IndexError, UnicodeDecodeError) as e:

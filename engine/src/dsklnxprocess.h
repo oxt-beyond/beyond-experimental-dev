@@ -21,8 +21,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
-// The part of the Linux system that starts other programs: shell(), "open
-// process" and "kill process"
+// The part of the Linux system that starts other programs, shell(), "open
+// process" and "kill process", and the environment that they get
 class MCLinuxProcesses: public MCLinuxFiles
 {
 public:
@@ -32,6 +32,9 @@ public:
     virtual void CloseProcess(uint2 p_index);
     virtual void Kill(int4 p_pid, int4 p_sig);
     virtual void KillAll(void);
+
+    virtual void SetEnv(MCStringRef p_name, MCStringRef p_value);
+    virtual bool GetEnv(MCStringRef p_name, MCStringRef& r_value);
 };
 
 // Reads from fd no longer wait

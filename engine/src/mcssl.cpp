@@ -135,9 +135,6 @@ Boolean InitSSLCrypt()
         OSSL_PROVIDER_load(NULL, "default");
 #endif
 
-        uint32_t t_randomseed_bytes[4];
-		RAND_seed(t_randomseed_bytes, sizeof(t_randomseed_bytes));
-        MCrandomseed = t_randomseed_bytes[0];
 		cryptinited = True;
 		
 		s_ssl_system_root_certs = nil;
@@ -415,7 +412,9 @@ bool MCCrypt_rsa_op(bool p_encrypt, bool p_is_public, MCStringRef p_message_in, 
 	}
 
 #ifdef MCSSL
-	uint4 t_outlen;
+	// OXT-Beyond: set, as SSL_encode sets it only for some of its errors, and
+	// the others took what the call before had left here for theirs
+	uint4 t_outlen = 0;
 	char *t_ssl_encode;
 
     MCAutoMallocPointer<char>t_data, t_key, t_salt, t_iv, t_cipher;
@@ -438,6 +437,11 @@ bool MCCrypt_rsa_op(bool p_encrypt, bool p_is_public, MCStringRef p_message_in, 
 			/* UNCHECKED */ MCStringCreateWithCString("invalid keystring for specified keysize", r_result);
 		else if (t_outlen == 791)
 			r_error = EE_NO_MEMORY;
+		else if (t_outlen == 792)
+			// OXT-Beyond: more bits than there is room for are the error of bits
+			// that are no number. (OpenSSL was not asked: an error that it has is
+			// of something before this, and was the result here.)
+			r_error = EE_OPEN_BADNAME;
 		else
 		{
 			uint32_t t_err;
@@ -476,7 +480,10 @@ char *SSL_encode(Boolean isdecrypt, const char *ciphername,
 	//   theoretical key length of 2048.
 	uint1 iv[EVP_MAX_IV_LENGTH], key[256];
 	if (keylen > 2048)
+	{
+		outlen = 792;
 		return NULL;
+	}
 
 	const EVP_CIPHER *cipher=EVP_get_cipherbyname(ciphername);
 

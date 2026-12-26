@@ -61,12 +61,15 @@
 #include "notify.h"
 
 #include "socket.h"
+#include "socket_events.h"
+#include "socket_list.h"
 
 #include "w32dc.h"
 #include "w32dsk-legacy.h"
 #include "dskw32files.h"
 #include "dskw32path.h"
 #include "dskw32process.h"
+#include "dskw32registry.h"
 
 #include <locale.h>
 #include <sys/stat.h>
@@ -106,7 +109,7 @@ extern bool MCStringsSplit(MCStringRef p_string, codepoint_t p_separator, MCStri
 //////////////////////////////////////////////////////////////////////////////////
 
 
-// MW-2005-02-22: Make these global for opensslsocket.cpp
+// MW-2005-02-22: Make these global for the code of the sockets (socket_*.cpp)
 static Boolean wsainited = False;
 HWND sockethwnd;
 HANDLE g_socket_wakeup;
@@ -124,7 +127,9 @@ Boolean wsainit()
 			wsainited = True;
 			
 			// OK-2009-02-24: [[Bug 7628]]
-			MCresult -> sets("");
+			// (Clear, and not an empty text, which counts as set: the first
+			// "open socket" to a host that no server knows said nothing.)
+			MCresult -> clear();
 #ifdef _WINDOWS_DESKTOP
 			if (!MCnoui)
 				sockethwnd = CreateWindowA(MC_WIN_CLASS_NAME, "MCsocket", WS_POPUP, 0, 0,
@@ -192,176 +197,6 @@ static bool handle_is_pipe(MCWinSysHandle p_handle)
 
 	return t_result != 0;
 }
-
-//////////////////////////////////////////////////////////////////////////////////
-typedef struct
-{ //struct for WIN registry
-	const char *token;
-	HKEY key;
-	uint32_t mode;
-}
-reg_keytype;
-
-static reg_keytype Regkeys[] = {  //WIN registry root keys struct
-                                   {"HKEY_CLASSES_ROOT", HKEY_CLASSES_ROOT, 0},
-                                   {"HKEY_CURRENT_USER", HKEY_CURRENT_USER, 0},
-                                   {"HKEY_LOCAL_MACHINE", HKEY_LOCAL_MACHINE, 0},
-                                   {"HKEY_LOCAL_MACHINE_32", HKEY_LOCAL_MACHINE, KEY_WOW64_32KEY},
-                                   {"HKEY_LOCAL_MACHINE_64", HKEY_LOCAL_MACHINE, KEY_WOW64_64KEY},
-                                   {"HKEY_USERS", HKEY_USERS, 0},
-                                   {"HKEY_PERFORMANCE_DATA", HKEY_PERFORMANCE_DATA, 0},
-                                   {"HKEY_CURRENT_CONFIG", HKEY_CURRENT_CONFIG, 0},
-                                   {"HKEY_DYN_DATA", HKEY_DYN_DATA, 0}
-                               };
-
-typedef struct
-{
-	const char *token;
-	DWORD type;
-}
-reg_datatype;
-
-static reg_datatype RegDatatypes[] = {  //WIN registry value types struct
-                                         {"binary", REG_BINARY},
-                                         {"dword", REG_DWORD},
-                                         {"dwordlittleendian", REG_DWORD_LITTLE_ENDIAN},
-                                         {"dwordbigendian", REG_DWORD_BIG_ENDIAN},
-                                         {"expandsz", REG_EXPAND_SZ},
-                                         {"link", REG_LINK},
-                                         {"multisz", REG_MULTI_SZ},
-                                         {"none", REG_NONE},
-                                         {"resourcelist", REG_RESOURCE_LIST},
-                                         {"string", REG_SZ},
-                                         {"sz", REG_SZ},
-										 {"qword", REG_QWORD},
-										 {"qwordlittleendian", REG_QWORD_LITTLE_ENDIAN}
-                                     };
-
-bool MCS_registry_split_key(MCStringRef p_path, MCStringRef& r_root, MCStringRef& r_key)
-{
-	uindex_t t_length = MCStringGetLength(p_path);
-	uindex_t t_offset = t_length;
-	if (!MCStringFirstIndexOfChar(p_path, '\\', 0, kMCStringOptionCompareExact, t_offset))
-	{
-		t_offset = t_length;
-	}
-	return MCStringCopySubstring(p_path, MCRangeMake(0, t_offset), r_root) &&
-		MCStringCopySubstring(p_path, MCRangeMake(t_offset + 1, t_length), r_key);
-}
-
-bool MCS_registry_split_key(MCStringRef p_path, MCStringRef& r_root, MCStringRef& r_key, MCStringRef& r_value)
-{
-	// only copy components out if they are present - <ROOT>\<KEY>\<VALUE>, <ROOT>\<VALUE>, <ROOT>
-	// (components may be empty)
-	bool t_success = true;
-	uindex_t t_length = MCStringGetLength(p_path);
-	uindex_t t_path_offset = t_length;
-	uindex_t t_value_offset = t_length;
-	if (MCStringLastIndexOfChar(p_path, '\\', t_length, kMCStringOptionCompareExact, t_value_offset))
-	{
-		if (MCStringFirstIndexOfChar(p_path, '\\', 0, kMCStringOptionCompareExact, t_path_offset))
-		{
-			if (t_value_offset > t_path_offset)
-				t_success = t_success && MCStringCopySubstring(p_path, MCRangeMakeMinMax(t_path_offset + 1, t_value_offset), r_key);
-		}
-		t_success = t_success && MCStringCopySubstring(p_path, MCRangeMakeMinMax(t_value_offset + 1, t_length), r_value);
-	}
-	return t_success && MCStringCopySubstring(p_path, MCRangeMake(0, t_path_offset), r_root);
-}
-
-bool MCS_registry_root_to_hkey(MCStringRef p_root, HKEY& r_hkey)
-{
-	for (uindex_t i = 0 ; i < ELEMENTS(Regkeys) ; i++)
-	{
-		if (MCStringIsEqualToCString(p_root, Regkeys[i].token, kMCCompareCaseless))
-		{
-			r_hkey = Regkeys[i].key;
-			return true;
-		}
-	}
-	return false;
-}
-
-bool MCS_registry_root_to_hkey(MCStringRef p_root, HKEY& r_hkey, uint32_t& x_access_mode)
-{
-	for (uindex_t i = 0 ; i < ELEMENTS(Regkeys) ; i++)
-	{
-		if (MCStringIsEqualToCString(p_root, Regkeys[i].token, kMCCompareCaseless))
-		{
-			r_hkey = Regkeys[i].key;
-			if (MCmajorosversion >= MCOSVersionMake(5,1,0))
-				x_access_mode |= Regkeys[i].mode;
-			return true;
-		}
-	}
-	return false;
-}
-
-bool MCS_registry_type_to_string(uint32_t p_type, MCStringRef& r_string)
-{
-	for (uindex_t i = 0 ; i < ELEMENTS(RegDatatypes) ; i++)
-	{
-		if (p_type == RegDatatypes[i].type)
-		{
-			r_string = MCSTR(RegDatatypes[i].token);
-			return true;
-		}
-	}
-
-    // SN-2014-11-18: [[ Bug 14052 ]] Avoid to return a nil string (the result is not checked anyway).
-    r_string = MCValueRetain(kMCEmptyString);
-	return false;
-}
-
-MCSRegistryValueType MCS_registry_type_from_string(MCStringRef p_string)
-{
-	if (p_string != nil)
-	{
-		for (uindex_t i = 0; i < ELEMENTS(RegDatatypes); i++)
-		{
-			if (MCStringIsEqualToCString(p_string, RegDatatypes[i].token, kMCCompareCaseless))
-				return (MCSRegistryValueType)RegDatatypes[i].type;
-		}
-	}
-
-	return kMCSRegistryValueTypeSz;
-}
-
-class MCAutoRegistryKey
-{
-public:
-	MCAutoRegistryKey(void)
-	{
-		m_key = NULL;
-	}
-
-	~MCAutoRegistryKey(void)
-	{
-		if (m_key != NULL)
-			RegCloseKey(m_key);
-	}
-
-	HKEY operator = (HKEY value)
-	{
-		MCAssert(m_key == NULL);
-		m_key = value;
-		return m_key;
-	}
-
-	HKEY* operator & (void)
-	{
-		MCAssert(m_key == NULL);
-		return &m_key;
-	}
-
-	HKEY operator * (void) const
-	{
-		return m_key;
-	}
-
-private:
-	HKEY m_key;
-};
 
 ///////////////////////////////////////////////////////////////////////////////
 static MMRESULT tid;
@@ -525,7 +360,7 @@ static void MCS_do_launch(MCStringRef p_document)
 }
 
 //////////////////////////////////////////////////////////////////////////////////
-struct MCWindowsSystemService: public MCWindowsSystemServiceInterface
+struct MCWindowsSystemService: public MCWindowsRegistry
 {
     virtual bool MCISendString(MCStringRef p_command, MCStringRef& r_result, bool& r_error)
     {
@@ -549,365 +384,9 @@ struct MCWindowsSystemService: public MCWindowsSystemServiceInterface
 			SUCCEEDED(StringCchLengthW(t_buffer, 256, &t_length)) &&
 			MCStringCreateWithChars(t_buffer, t_length, r_result);
     }
-    
-    virtual bool QueryRegistry(MCStringRef p_key, MCValueRef& r_value, MCStringRef& r_type, MCStringRef& r_error)
-    {
-        MCAutoStringRef t_root, t_key, t_value;
-        
-        r_value = r_error = nil;
-        
-        //key = full path info such as: HKEY_LOCAL_MACHINE\\Software\\..\\valuename
-		if (!MCS_registry_split_key(p_key, &t_root, &t_key, &t_value))
-            return false;
-        
-        if (*t_value == nil)
-        {
-            /* RESULT */ //MCresult->sets("no key");
-			r_error = MCSTR("no key");
-			r_value = MCValueRetain(kMCEmptyString);
-			return true;
-        }
-        
-        if (*t_key == nil)
-            t_key = kMCEmptyString;
-        
-        HKEY t_hkey;
-        MCAutoRegistryKey t_regkey;
-        
-        uint32_t t_access_mode = KEY_READ;
-        
-		MCAutoStringRefAsWString t_key_wstr;
-		/* UNCHECKED */ t_key_wstr.Lock(*t_key);
-		
-		if (!MCS_registry_root_to_hkey(*t_root, t_hkey, t_access_mode) ||
-            (RegOpenKeyExW(t_hkey, *t_key_wstr, 0, t_access_mode, &t_regkey) != ERROR_SUCCESS))
-        {
-            /* RESULT */ //MCresult->sets("bad key");
-			r_error = MCSTR("bad key");
-			return true;
-        }
-        
-        LONG err = 0;
-		MCAutoArray<BYTE> t_buffer;
-        DWORD t_buffer_len = 0;
-        DWORD t_type;
-        
-		MCAutoStringRefAsWString t_value_wstr;
-		/* UNCHECKED */ t_value_wstr.Lock(*t_value);
-
-        //determine the size of value buffer needed
-		err = RegQueryValueExW(*t_regkey, *t_value_wstr, 0, NULL, NULL, &t_buffer_len);
-		if (err == ERROR_SUCCESS)
-        {
-            if (!t_buffer.New(t_buffer_len))
-                return false;
-			if ((err = RegQueryValueExW(*t_regkey, *t_value_wstr, 0, &t_type, t_buffer.Ptr(), &t_buffer_len))
-				== ERROR_SUCCESS && t_buffer_len > 0)
-            {
-				// Sets the type
-				MCS_registry_type_to_string(t_type, r_type);
-
-				// Convert the value from the registry to the appropriate value type
-				switch (t_type)
-				{
-				case REG_LINK:
-					if (!MCStringCreateWithChars((const unichar_t*)t_buffer.Ptr(), t_buffer_len/2, (MCStringRef&)r_value))
-						return false;
-					break;
-
-				case REG_EXPAND_SZ:
-				case REG_MULTI_SZ:
-				case REG_SZ:
-					{						
-						DWORD t_unicode_len;
-						t_unicode_len = t_buffer_len / 2;
-
-						unichar_t *t_chars = (unichar_t*)t_buffer.Ptr();
-						// Get rid of any trailing NULL character
-						while(t_unicode_len > 0 && t_chars[t_unicode_len - 1] == '\0')
-							t_unicode_len -= 1;
-					
-						if (t_type == REG_MULTI_SZ && t_unicode_len < t_buffer_len / 2)
-							t_unicode_len += 1;
-         
-						return MCStringCreateWithChars((unichar_t*)t_buffer.Ptr(), t_unicode_len, (MCStringRef&)r_value);
-					}
-
-				case REG_NONE:
-					{
-						// No data. Return an empty string ref as the nearest equivalent
-						r_value = MCValueRetain(kMCEmptyString);
-						break;
-					}
-					
-				case REG_DWORD:
-				case REG_QWORD:
-				case REG_BINARY:
-				default:
-					{
-						// Binary or unsupported type. Return as a binary blob
-						// (For compatibility with existing scripts, DWORD and QWORD are binary)
-						MCAutoDataRef t_data;
-						if (!MCDataCreateWithBytes((const byte_t*)t_buffer.Ptr(), t_buffer_len, (MCDataRef&)t_data))
-							return false;
-
-						r_value = MCValueRetain(*t_data);
-						break;
-					}
-				}
-            }
-        }
-        else if (err == ERROR_FILE_NOT_FOUND)
-        {
-            // The query may have been for a value that is really a key, either
-            // with or without a default/un-named value attached to it. Try
-            // opening the path to the value as a key.
-            MCAutoStringRef t_alt_key;
-            MCAutoStringRefAsWString t_alt_key_wstr;
-            if (MCStringIsEmpty(*t_key))
-                t_alt_key = *t_value;
-            else
-                /* UNCHECKED */ MCStringFormat(&t_alt_key, "%@\\%@", *t_key, *t_value);
-            /* UNCHECKED */ t_alt_key_wstr.Lock(*t_alt_key);
-            
-            MCAutoRegistryKey t_alt_regkey;
-            err = RegOpenKeyExW(t_hkey, *t_alt_key_wstr, 0, t_access_mode, &t_alt_regkey);
-            if (err == ERROR_SUCCESS)
-            {
-                // Key exists
-                r_value = MCValueRetain(kMCEmptyString);
-                MCS_registry_type_to_string(REG_NONE, r_type);
-            }
-        }
-        
-        if (err != ERROR_SUCCESS)
-        {
-            errno = err;
-            r_error = MCSTR("can't find key");
-            return true;
-        }
-        
-        return true;
-    }
-    
-    virtual bool SetRegistry(MCStringRef p_key, MCValueRef p_value, MCSRegistryValueType p_type, MCStringRef& r_error)
-    {
-        MCAutoStringRef t_root, t_key, t_value;
-        HKEY t_root_hkey;
-        
-		if (!MCS_registry_split_key(p_key, &t_root, &t_key, &t_value))
-            return false;
-        
-        if (!MCS_registry_root_to_hkey(*t_root, t_root_hkey))
-        {
-            /* RESULT */ //MCresult->sets("bad key");
-			r_error = MCSTR("bad key");
-			return true;
-        }
-        if (*t_key == nil)
-        {
-            /* RESULT */ //MCresult->sets("bad key specified");
-			r_error = MCSTR("bad key specified");
-			return true;
-        }
-        
-        MCAutoRegistryKey t_regkey;
-        DWORD t_keystate;
-        
-		MCAutoStringRefAsWString t_key_wstr;
-		/* UNCHECKED */ t_key_wstr.Lock(*t_key);
-
-        if (RegCreateKeyExW(t_root_hkey, *t_key_wstr, 0, NULL, REG_OPTION_NON_VOLATILE,
-                            KEY_ALL_ACCESS, NULL, &t_regkey, &t_keystate) != ERROR_SUCCESS)
-        {
-            MCS_seterrno(GetLastError());
-            /* RESULT */ //MCresult->sets("can't create key");
-			r_error = MCSTR("can't create key");
-			return true;
-        }
-        
-		MCAutoStringRefAsWString t_value_wstr;
-		/* UNCHECKED */ t_value_wstr.Lock(*t_value);
-
-        if (MCValueIsEmpty(p_value))
-        {//delete this value
-            if ((errno = RegDeleteValueW(*t_regkey, *t_value_wstr)) != ERROR_SUCCESS)
-            {
-                MCS_seterrno(GetLastError());
-                /* RESULT */ //MCresult->sets("can't delete value");
-				r_error = MCSTR("can't delete value");
-            }
-            return true;
-        }
-        else
-        {
-            // The type enumeration is designed to have values equivalent to the REG_* values
-			DWORD t_type;
-            t_type = (DWORD)p_type;
-
-			switch (t_type)
-			{
-			case REG_SZ:
-			case REG_EXPAND_SZ:
-			case REG_MULTI_SZ:
-			case REG_LINK:
-				{
-					// Expecting a StringRef type
-					if (MCValueGetTypeCode(p_value) != kMCValueTypeCodeString)
-						return false;
-
-					MCAutoStringRefAsWString t_wstring;
-					/* UNCHECKED */ t_wstring.Lock((MCStringRef)p_value);
-
-					// NOTE: for string types, the length *must* include the terminating NULL
-					if (RegSetValueExW(*t_regkey, *t_value_wstr, 0, t_type, 
-						(const BYTE*)*t_wstring, (MCStringGetLength((MCStringRef)p_value) + 1) * sizeof(unichar_t)) == ERROR_SUCCESS)
-					{
-						r_error = nil;
-						return true;
-					}
-					break;
-				}
-
-			case REG_NONE:
-				{
-					// There is no value to set but the type still needs to be specified
-					if (RegSetValueExW(*t_regkey, *t_value_wstr, 0, t_type, NULL, 0) == ERROR_SUCCESS)
-					{
-						r_error = nil;
-						return true;
-					}
-					break;
-				}
-
-			case REG_BINARY:
-			case REG_DWORD:
-			case REG_DWORD_BIG_ENDIAN:
-			case REG_QWORD:
-			default:
-				{
-					// Expecting a DataRef type
-					if (MCValueGetTypeCode(p_value) != kMCValueTypeCodeData)
-						return false;
-
-					if (RegSetValueExW(*t_regkey, *t_value_wstr, 0, t_type,
-						MCDataGetBytePtr((MCDataRef)p_value), MCDataGetLength((MCDataRef)p_value)) == ERROR_SUCCESS)
-					{
-						r_error = nil;
-						return true;
-					}
-					break;
-				}
-			}
-            
-			// If we get to this point, something failed
-			MCS_seterrno(GetLastError());
-			r_error = MCSTR("can't set value");
-			return true;
-        }
-        
-		// Shouldn't get here
-		MCAssert(false);
-		return false;
-    }
-    
-    virtual bool DeleteRegistry(MCStringRef p_key, MCStringRef& r_error)
-    {
-        MCAutoStringRef t_root, t_key;
-        
-        if (!MCS_registry_split_key(p_key, &t_root, &t_key))
-            return false;
-        
-        HKEY hkey = NULL;
-        
-        if (MCStringIsEmpty(*t_key))
-        {
-            /* RESULT */ //MCresult->sets("no key");
-			r_error = MCSTR("no key");
-            return true;
-        }
-        
-		if (!MCS_registry_root_to_hkey(*t_root, hkey))
-        {
-            /* RESULT */ //MCresult->sets("bad key");
-			r_error = MCSTR("bad key");
-			return true;
-        }
-
-		MCAutoStringRefAsWString t_key_wstr;
-		/* UNCHECKED */ t_key_wstr.Lock(*t_key);
-
-        LSTATUS t_error;
-		t_error = SHDeleteKeyW(hkey, *t_key_wstr);
-
-        if (t_error != ERROR_SUCCESS)
-        {
-            /* RESULT */ //MCresult->sets("could not delete key");
-			r_error = MCSTR("could not delete key");
-			return true;
-        }
-        else
-        {
-            /* RESULT */ MCresult->clear(False);
-            r_error = nil;
-            return true;
-        }
-    }
-    
-    virtual bool ListRegistry(MCStringRef p_path, MCListRef& r_list, MCStringRef& r_error)
-    {
-        MCAutoStringRef t_root, t_key;
-        HKEY t_hkey;
-        MCAutoRegistryKey t_regkey;
-        
-        if (!MCS_registry_split_key(p_path, &t_root, &t_key))
-            return false;
-
-		MCAutoStringRefAsWString t_key_wstr;
-		/* UNCHECKED */ t_key_wstr.Lock(*t_key);
-
-        if (!MCS_registry_root_to_hkey(*t_root, t_hkey) ||
-            RegOpenKeyExW(t_hkey, *t_key_wstr, 0, KEY_READ, &t_regkey) != ERROR_SUCCESS)
-        {
-            r_error = MCSTR("bad key");
-			return true;
-        }
-        
-        MCAutoListRef t_list;
-        if (!MCListCreateMutable('\n', &t_list))
-            return false;
-        
-        DWORD t_max_key_length;
-        if (ERROR_SUCCESS != RegQueryInfoKeyA(*t_regkey, NULL, NULL, NULL, NULL, &t_max_key_length, NULL, NULL, NULL, NULL, NULL, NULL))
-            return false;
-        
-        DWORD t_index = 0;
-        MCAutoArray<char> t_buffer;
-        
-        t_max_key_length++;
-        if (!t_buffer.New(t_max_key_length))
-            return false;
-        
-        LONG t_result = ERROR_SUCCESS;
-        while (t_result == ERROR_SUCCESS)
-        {
-            DWORD t_name_length = t_max_key_length;
-            t_result = RegEnumKeyExA(*t_regkey, t_index, t_buffer.Ptr(), &t_name_length, NULL, NULL, NULL, NULL);
-            if (t_result == ERROR_SUCCESS && !MCListAppendCString(*t_list, t_buffer.Ptr()))
-                return false;
-            
-            t_index += 1;
-        }
-        
-        if (t_result != ERROR_NO_MORE_ITEMS)
-            return false;
-        
-        r_error = nil;
-        return MCListCopy(*t_list, r_list);
-    }
 };
 
-// MW-2005-02-22: Make this global for now so it is accesible by opensslsocket.cpp
+// MW-2005-02-22: Make this global for now so it is accesible by socket_io.cpp
 real8 curtime;
 static real8 starttime;
 static DWORD startcount;
@@ -1132,57 +611,6 @@ struct MCWindowsDesktop: public MCWindowsProcesses, public MCWindowsSystemServic
         SleepEx((DWORD)(p_when * 1000.0), False);  //takes milliseconds as parameter
     }
 	
-	virtual void SetEnv(MCStringRef p_name, MCStringRef p_value)
-    {
-		MCAutoStringRefAsWString t_name_wstr, t_value_wstr;
-		/* UNCHECKED */ t_name_wstr.Lock(p_name);
-		/* UNCHECKED */ t_value_wstr.Lock(p_value);
-
-		/* UNCHECKED */ SetEnvironmentVariableW(*t_name_wstr, *t_value_wstr);
-    }
-                
-	virtual bool GetEnv(MCStringRef p_name, MCStringRef& r_value)
-    {
-	MCAutoStringRefAsWString t_name_wstr;
-	/* UNCHECKED */ t_name_wstr.Lock(p_name);
-	
-	// Get the size of the named environment variable
-	size_t t_size;
-	t_size = GetEnvironmentVariableW(*t_name_wstr, NULL, 0);
-
-	if (t_size == 0)
-	{
-		// Variable may just be empty
-		if (GetLastError() == ERROR_ENVVAR_NOT_FOUND)
-		{
-			// Variable does not exist
-			return false;
-		}
-		else
-		{
-			// Otherwise, the variable must have been empty
-			r_value = MCValueRetain(kMCEmptyString);
-			return true;
-		}
-	}
-
-	MCAutoArray<unichar_t> t_string;
-	if (!t_string.New(t_size))
-		return false;
-
-	DWORD t_result;
-	t_result = GetEnvironmentVariableW(*t_name_wstr, t_string.Ptr(), t_size);
-
-	if (t_result == 0 || t_result > t_size)
-	{
-		// Zero means the call failed.
-		// It also fails if the buffer was too small (shouldn't happen)
-		return false;
-	}
-
-	return MCStringCreateWithChars(t_string.Ptr(), t_result, r_value);
-    }
-	
 	virtual uint32_t TextConvert(const void *p_string, uint32_t p_string_length, void *r_buffer, uint32_t p_buffer_length, uint32_t p_from_charset, uint32_t p_to_charset)
 	{
 		char szLocaleData[6];
@@ -1253,7 +681,7 @@ struct MCWindowsDesktop: public MCWindowsProcesses, public MCWindowsSystemServic
 	{
 		Boolean handled = False;
 		int4 n;
-		uint2 i;
+		uindex_t i;
 		fd_set rmaskfd, wmaskfd, emaskfd;
 		FD_ZERO(&rmaskfd);
 		FD_ZERO(&wmaskfd);
@@ -1264,7 +692,7 @@ struct MCWindowsDesktop: public MCWindowsProcesses, public MCWindowsSystemServic
 			FD_SET(p_fd, &rmaskfd);
 			maxfd = p_fd;
 		}
-		for (i = 0 ; i < MCnsockets ; i++)
+		for (i = 0 ; i < MCsockets.GetCount() ; i++)
 		{
 			if (MCsockets[i]->doread)
 			{
@@ -1272,7 +700,25 @@ struct MCWindowsDesktop: public MCWindowsProcesses, public MCWindowsSystemServic
 				i = 0;
 			}
 		}
-        handled = MCSocketsAddToFileDescriptorSets(maxfd, rmaskfd, wmaskfd, emaskfd);
+		for (i = 0 ; i < MCsockets.GetCount() ; i++)
+		{
+			MCSocket *t_socket = MCsockets[i];
+			// a socket that has something to say (a message it posted) is
+			// handled whether or not its descriptor is watched
+			if (t_socket->added && t_socket->fd != 0 && t_socket->resolve_state != kMCSocketStateResolving
+				&& t_socket->resolve_state != kMCSocketStateError)
+			{
+				t_socket->added = False;
+				handled = True;
+			}
+			uint32_t t_events = t_socket->eventswanted();
+			if (t_events & kMCSocketEventRead)
+				FD_SET(t_socket->fd, &rmaskfd);
+			if (t_events & kMCSocketEventWrite)
+				FD_SET(t_socket->fd, &wmaskfd);
+			if (t_events & kMCSocketEventException)
+				FD_SET(t_socket->fd, &emaskfd);
+		}
         if (handled)
             p_delay = 0.0;
 
@@ -1299,7 +745,19 @@ struct MCWindowsDesktop: public MCWindowsProcesses, public MCWindowsSystemServic
 		n = select(maxfd + 1, &rmaskfd, &wmaskfd, &emaskfd, &timeoutval);
 		if (n <= 0)
 			return handled;
-        MCSocketsHandleFileDescriptorSets(rmaskfd, wmaskfd, emaskfd);
+		for (i = 0 ; i < MCsockets.GetCount() ; i++)
+		{
+			MCSocket *t_socket = MCsockets[i];
+			uint32_t t_events = 0;
+			if (FD_ISSET(t_socket->fd, &rmaskfd))
+				t_events |= kMCSocketEventRead;
+			if (FD_ISSET(t_socket->fd, &wmaskfd))
+				t_events |= kMCSocketEventWrite;
+			if (FD_ISSET(t_socket->fd, &emaskfd))
+				t_events |= kMCSocketEventException;
+			if (t_events != 0)
+				t_socket->handleevents(t_events);
+		}
 		return n != 0;
 	}
     

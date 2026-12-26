@@ -307,7 +307,9 @@ bool MPlayer::init(const char * p_filename, MCStack *p_stack, MCRectangle p_rect
     t_rect = MCPlayerRectInWindow(p_stack, p_rect);
     
     GdkWindowAttr t_wa;
+#ifndef _LINUX_GTK3
     t_wa.colormap = ((MCScreenDC*)MCscreen)->getcmapnative();
+#endif
     t_wa.x = t_rect.x;
     t_wa.y = t_rect.y;
     t_wa.width = t_rect.width;

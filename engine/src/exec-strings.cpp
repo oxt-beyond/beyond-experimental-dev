@@ -2511,47 +2511,13 @@ static bool MCStringCopyFoldedAndRelease(MCStringRef p_string, MCStringOptions p
     return true;
 }
 
-void MCStringsExecSort(MCExecContext& ctxt, Sort_type p_dir, Sort_type p_form, MCStringRef *p_items, uindex_t p_count, MCExpression *p_by, MCStringRef*& r_sorted_array, uindex_t& r_sorted_count)
+// OXT-Beyond: the sort, once MCStringsExecSort has the key of each item
+// (p_keys, the items themselves if there is no 'by'; p_all_strings, whether
+// all are strings). It is not part of it because it takes much of the stack,
+// and the expression that gives the keys can call a handler that sorts again
+// (MC_NOT_DURING_CALLS)
+static MC_NOT_DURING_CALLS void MCStringsSortByKeys(MCExecContext& ctxt, Sort_type p_dir, Sort_type p_form, MCStringRef *p_items, MCValueRef *p_keys, bool p_all_strings, uindex_t p_count, MCStringRef*& r_sorted_array, uindex_t& r_sorted_count)
 {
-    // If there are no items to sort, do nothing.
-    if (p_count == 0)
-        return;
-    
-    // Indicates if all items are stringrefs.
-    bool t_all_strings;
-    t_all_strings = true;
-    
-    // Process the items if there is a 'by'.
-    MCValueRef *t_temp_items;
-    MCValueRef *t_items;
-    t_temp_items = nil;
-    if (p_by != nil)
-    {
-        t_temp_items = new (nothrow) MCValueRef[p_count];
-        // QC 24321: the keys are evaluated with errors locked, as before;
-        // when the sort ends in an error, the first failing key's lines
-        // are added to it (mcerror.h, MCErrorKeyCapture)
-        MCErrorKeyCapture t_capture;
-        MCerrorlock++;
-        for(uindex_t i = 0; i < p_count; i++)
-        {
-            MCeach -> set(ctxt, p_items[i]);
-            t_capture . Begin();
-            bool t_key_ok;
-            t_key_ok = ctxt . EvalExprAsValueRef(p_by, EE_UNDEFINED, t_temp_items[i]);
-            t_capture . End(t_key_ok);
-            if (!t_key_ok)
-                t_temp_items[i] = MCValueRetain(p_items[i]);
-            if (MCValueGetTypeCode(t_temp_items[i]) != kMCValueTypeCodeString)
-                t_all_strings = false;
-        }
-        MCerrorlock--;
-        t_capture . Finish(ctxt);
-        t_items = t_temp_items;
-    }
-    else
-        t_items = (MCValueRef *)p_items;
-    
     // Build the vector of indicies to sort.
     uindex_t *t_indicies;
     t_indicies = new (nothrow) uindex_t[p_count];
@@ -2574,7 +2540,7 @@ void MCStringsExecSort(MCExecContext& ctxt, Sort_type p_dir, Sort_type p_form, M
             for(uindex_t i = 0; i < p_count; i++)
             {
                 MCDateTime t_datetime;
-                if (!MCD_convert_to_datetime(ctxt, t_items[i], CF_UNDEFINED, CF_UNDEFINED, t_datetime) ||
+                if (!MCD_convert_to_datetime(ctxt, p_keys[i], CF_UNDEFINED, CF_UNDEFINED, t_datetime) ||
                     !MCS_datetimetoseconds(t_datetime, t_seconds[i]))
                     t_seconds[i] = -MAXREAL8;
             }
@@ -2591,16 +2557,16 @@ void MCStringsExecSort(MCExecContext& ctxt, Sort_type p_dir, Sort_type p_form, M
             t_numbers = new (nothrow) double[p_count];
             for(uindex_t i = 0; i < p_count; i++)
             {
-                if (MCValueIsEmpty(t_items[i]))
+                if (MCValueIsEmpty(p_keys[i]))
                 {
                     t_numbers[i] = -MAXREAL8;
                     continue;
                 }
                 
-                if (!ctxt . ConvertToReal(t_items[i], t_numbers[i]))
+                if (!ctxt . ConvertToReal(p_keys[i], t_numbers[i]))
                 {
                     MCAutoStringRef t_string;
-                    if (!ctxt . ConvertToString(t_items[i], &t_string))
+                    if (!ctxt . ConvertToString(p_keys[i], &t_string))
                     {
                         t_numbers[i] = -MAXREAL8;
                         continue;
@@ -2647,7 +2613,7 @@ void MCStringsExecSort(MCExecContext& ctxt, Sort_type p_dir, Sort_type p_form, M
             t_datas = new (nothrow) MCDataRef[p_count];
             for(uindex_t i = 0; i < p_count; i++)
             {
-                if (!ctxt . ConvertToData(t_items[i], t_datas[i]))
+                if (!ctxt . ConvertToData(p_keys[i], t_datas[i]))
                     t_datas[i] = MCValueRetain(kMCEmptyData);
             }
             
@@ -2662,9 +2628,9 @@ void MCStringsExecSort(MCExecContext& ctxt, Sort_type p_dir, Sort_type p_form, M
             MCStringOptions t_options;
             t_options = ctxt . GetStringComparisonType();
             if (t_options == kMCStringOptionCompareExact &&
-                t_all_strings)
+                p_all_strings)
             {
-                t_sort_keys = t_items;
+                t_sort_keys = p_keys;
                 t_sort_compare = p_dir == ST_ASCENDING ? string_comparator_fwd : string_comparator_rev;
                 t_sort_freer = nil;
             }
@@ -2674,7 +2640,7 @@ void MCStringsExecSort(MCExecContext& ctxt, Sort_type p_dir, Sort_type p_form, M
                 t_strings = new (nothrow) MCStringRef[p_count];
                 for(uindex_t i = 0; i < p_count; i++)
                 {
-                    if (!ctxt . ConvertToString(t_items[i], t_strings[i]) ||
+                    if (!ctxt . ConvertToString(p_keys[i], t_strings[i]) ||
                         !MCStringCopyFoldedAndRelease(t_strings[i], t_options, t_strings[i]))
                         t_strings[i] = MCValueRetain(kMCEmptyString);
                 }
@@ -2699,7 +2665,7 @@ void MCStringsExecSort(MCExecContext& ctxt, Sort_type p_dir, Sort_type p_form, M
             for(uindex_t i = 0; i < p_count; i++)
             {
                 MCAutoStringRef t_string;
-                if (!ctxt . ConvertToString(t_items[i], &t_string))
+                if (!ctxt . ConvertToString(p_keys[i], &t_string))
                 {
                     t_datas[i] = MCValueRetain(kMCEmptyData);
                     continue;
@@ -2739,19 +2705,63 @@ void MCStringsExecSort(MCExecContext& ctxt, Sort_type p_dir, Sort_type p_form, M
     if (t_sort_freer != nil)
         t_sort_freer(t_sort_keys, p_count);
     
-    if (t_temp_items != nil)
-    {
-        for(uindex_t i = 0; i < p_count; i++)
-            MCValueRelease(t_temp_items[i]);
-        delete[] t_temp_items;
-    }
-    
     MCAutoArray<MCStringRef> t_sorted;
     for (uindex_t i = 0; i < p_count; i++)
         t_sorted . Push((MCStringRef)p_items[t_indicies[i]]);
     t_sorted . Take(r_sorted_array, r_sorted_count);
     
     delete[] t_indicies;
+}
+
+void MCStringsExecSort(MCExecContext& ctxt, Sort_type p_dir, Sort_type p_form, MCStringRef *p_items, uindex_t p_count, MCExpression *p_by, MCStringRef*& r_sorted_array, uindex_t& r_sorted_count)
+{
+    // If there are no items to sort, do nothing.
+    if (p_count == 0)
+        return;
+    
+    // Indicates if all items are stringrefs.
+    bool t_all_strings;
+    t_all_strings = true;
+    
+    // Process the items if there is a 'by'.
+    MCValueRef *t_temp_items;
+    MCValueRef *t_items;
+    t_temp_items = nil;
+    if (p_by != nil)
+    {
+        t_temp_items = new (nothrow) MCValueRef[p_count];
+        // QC 24321: the keys are evaluated with errors locked, as before;
+        // when the sort ends in an error, the first failing key's lines
+        // are added to it (mcerror.h, MCErrorKeyCapture)
+        MCErrorKeyCapture t_capture;
+        MCerrorlock++;
+        for(uindex_t i = 0; i < p_count; i++)
+        {
+            MCeach -> set(ctxt, p_items[i]);
+            t_capture . Begin();
+            bool t_key_ok;
+            t_key_ok = ctxt . EvalExprAsValueRef(p_by, EE_UNDEFINED, t_temp_items[i]);
+            t_capture . End(t_key_ok);
+            if (!t_key_ok)
+                t_temp_items[i] = MCValueRetain(p_items[i]);
+            if (MCValueGetTypeCode(t_temp_items[i]) != kMCValueTypeCodeString)
+                t_all_strings = false;
+        }
+        MCerrorlock--;
+        t_capture . Finish(ctxt);
+        t_items = t_temp_items;
+    }
+    else
+        t_items = (MCValueRef *)p_items;
+    
+    MCStringsSortByKeys(ctxt, p_dir, p_form, p_items, t_items, t_all_strings, p_count, r_sorted_array, r_sorted_count);
+    
+    if (t_temp_items != nil)
+    {
+        for(uindex_t i = 0; i < p_count; i++)
+            MCValueRelease(t_temp_items[i]);
+        delete[] t_temp_items;
+    }
 }
 
 ////////////////////////////////////////////////////////////////////////////////

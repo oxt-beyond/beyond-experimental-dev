@@ -1,7 +1,7 @@
 # OXT-Beyond (OpenXTalk Beyond)
 
 <p align="center">
-  <img src="Installer/oxt-beyond/branding/art/oxt-beyond-banner.png" alt="OXT-Beyond 0.2.9 &quot;Make It So&quot;">
+  <img src="Installer/oxt-beyond/branding/art/oxt-beyond-banner.png" alt="OXT-Beyond 0.2.10 &quot;Make It So&quot;">
 </p>
 
 <p align="center">
@@ -333,11 +333,11 @@ to 0.0.1.
   parts for macOS and Linux only. The IDE compile check and the IDE
   tour (the IDE's windows, light and dark, on every platform) exercise
   them, though not every part of them.
-- **Legacy build toolchain.** Building on Windows needs the Visual
-  Studio 2017 C++ toolset (v141, installed through Visual Studio 2022)
-  and Cygwin; the Linux build runs in an Ubuntu 20.04 container and the
-  macOS build uses Xcode 16.4. gyp and `config.py` run on Python 3 since
-  December 2026 (they needed Python 2.7 before). See
+- **Build toolchain.** Building on Windows needs Visual Studio 2022 and
+  Cygwin (until December 2026 it needed the C++ compiler of Visual Studio
+  2017 as well); the Linux build runs in an Ubuntu 20.04 container and
+  the macOS build uses Xcode 16.4. gyp and `config.py` run on Python 3
+  since December 2026 (they needed Python 2.7 before). See
   [BUILDING.md](BUILDING.md).
 
 ## Download
@@ -5835,14 +5835,15 @@ submodules are ordinary folders in the repository, the prebuilt
 third-party libraries are built from source (CEF alone is not
 compiled: the build repackages Spotify's binary distribution of it,
 see [BUILDING.md](BUILDING.md)),
-the build scripts were updated for Visual Studio 2022 with the v141
-toolset, and GitHub Actions workflows build, package and test it for
-Windows, macOS and Linux.
+the build scripts and projects were moved to Visual Studio 2022 and its
+compiler (v143), and GitHub Actions workflows build, package and test it
+for Windows, macOS and Linux.
 
 ## Building from source
 
 See [BUILDING.md](BUILDING.md). In short: install Visual Studio 2022 with
-the v141 toolset, Python 3, Strawberry Perl, Git and Cygwin, then
+its C++ build tools, ATL and MFC, Python 3, Strawberry Perl, Git and
+Cygwin, then
 
 ```bat
 git clone --recurse-submodules https://github.com/SethMorrowSoftware/OpenXTalk-Beyond.git C:\src\OpenXTalk-Beyond
@@ -5926,9 +5927,9 @@ Known limitations, in rough order of importance:
    a few at a time with the stack patches of `tools/oxt/ide-stack-patches`
    (see [BUILDING.md](BUILDING.md#11-working-on-the-ide)), and rename the
    engine files.
-5. Legacy toolchain (v141, Cygwin). Plan: move to the current Visual
-   Studio toolset. (gyp and `config.py` moved to Python 3 in December
-   2026.)
+5. The Windows build runs a few Unix scripts in Cygwin. (The engine moved
+   to Visual Studio 2022's compiler, and gyp and `config.py` to Python 3,
+   in December 2026.)
 6. The mergExt externals are not included, except mergJSON, which is
    built from its source.
 7. It has not been confirmed that OpenXTalk Lite's contributors offer their

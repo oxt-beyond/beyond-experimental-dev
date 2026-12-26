@@ -1,1 +1,0 @@
-- IDE: with the toolbar's icons hidden, clicking Tools no longer draws its picture over its label (#145)
