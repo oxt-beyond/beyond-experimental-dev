@@ -127,7 +127,7 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ windows-2022, windows-2025 ]
-        what: [ Pages, Pictures ]
+        what: [ Pages, Pictures, Print-old, Print-system ]
     defaults:
       run:
         shell: bash
@@ -158,10 +158,10 @@ jobs:
           { echo "PY=$PY"; echo "P=$P"; echo "E=$E"; } >> "$GITHUB_ENV"
           curl -sSfL -o "$RUNNER_TEMP/p.zip" "$RELEASE-$F"
       - name: The released engine
-        if: matrix.what == 'Pages'
+        if: matrix.what == 'Pages' || matrix.what == 'Print-old'
         run: $PY tools/ci/print-temporary.py "$RUNNER_TEMP/p.zip" $P released
       - name: The new engine
-        if: ${{ !cancelled() && matrix.what == 'Pages' }}
+        if: ${{ !cancelled() && (matrix.what == 'Pages' || matrix.what == 'Print-system') }}
         run: $PY tools/ci/print-temporary.py "$RUNNER_TEMP/p.zip" $P new $E
       - name: The page
         if: ${{ !cancelled() && matrix.what == 'Pages' }}
@@ -184,3 +184,18 @@ jobs:
       - name: The pictures, to their end
         if: ${{ !cancelled() && matrix.what == 'Pictures' }}
         run: $PY tools/ci/pictures-temporary.py "$RUNNER_TEMP/p.zip" $P $E pack 20
+      - name: The old page or the system's, part 1
+        if: ${{ !cancelled() && startsWith(matrix.what, 'Print-') }}
+        run: $PY tools/ci/pack-temporary.py "$RUNNER_TEMP/${{ matrix.what == 'Print-old' && 'released/light-library.pdf' || 'new/light-system.pdf' }}" 0
+      - name: The old page or the system's, part 2
+        if: ${{ !cancelled() && startsWith(matrix.what, 'Print-') }}
+        run: $PY tools/ci/pack-temporary.py "$RUNNER_TEMP/${{ matrix.what == 'Print-old' && 'released/light-library.pdf' || 'new/light-system.pdf' }}" 10
+      - name: The old page or the system's, part 3
+        if: ${{ !cancelled() && startsWith(matrix.what, 'Print-') }}
+        run: $PY tools/ci/pack-temporary.py "$RUNNER_TEMP/${{ matrix.what == 'Print-old' && 'released/light-library.pdf' || 'new/light-system.pdf' }}" 20
+      - name: The old page or the system's, part 4
+        if: ${{ !cancelled() && startsWith(matrix.what, 'Print-') }}
+        run: $PY tools/ci/pack-temporary.py "$RUNNER_TEMP/${{ matrix.what == 'Print-old' && 'released/light-library.pdf' || 'new/light-system.pdf' }}" 30
+      - name: The old page or the system's, part 5
+        if: ${{ !cancelled() && startsWith(matrix.what, 'Print-') }}
+        run: $PY tools/ci/pack-temporary.py "$RUNNER_TEMP/${{ matrix.what == 'Print-old' && 'released/light-library.pdf' || 'new/light-system.pdf' }}" 40

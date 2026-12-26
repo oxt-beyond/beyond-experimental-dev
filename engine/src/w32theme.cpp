@@ -2379,7 +2379,7 @@ bool MCThemeDraw(MCGContextRef p_context, MCThemeDrawType p_type, MCThemeDrawInf
 	t_picture_width = t_picture_height = t_picture_frame = 0;
 	MCRectangle t_picture_place;
 	t_picture_place = MCRectangleMake(0, 0, 0, 0);
-	if (MCGAffineTransformIsRectangular(t_transform) &&
+	if (MCGAffineTransformIsRectangular(t_transform) && !MCU_empty_rect(p_info_ptr->bounds) &&
 		MCThemePictureNeedsFitting(MCMax(t_transform.a, t_transform.d), MCResGetPixelScale()))
 		t_picture = p_info_ptr->picture;
 	if (t_picture != kMCThemePictureNone)
