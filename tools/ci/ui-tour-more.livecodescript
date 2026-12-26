@@ -19,8 +19,8 @@
 -- g07 Preferences, g08 the standalone builder, g09 small windows, g10 the
 -- Tools palette, g11 the Inspector, g12 answer and ask, g13 the engine's
 -- own dialogs, g14 the system's, g15 plugins and questions, g16 the tools
--- put away, g17 what was left.
-constant kMoreSteps = "more-menu-file,more-menu-edit,more-menu-tools,more-menu-object,more-menu-text,more-menu-development,more-menu-view,more-menu-window,more-menu-help,more-submenu-import-stack,more-submenu-import-control,more-submenu-new-control,more-submenu-new-widget,more-submenu-plugins,more-menu-window-two,more-menu-object-selected,more-menu-text-selected,more-context-card,more-context-push,more-context-text,more-context-list,more-context-box,more-context-scroll,more-context-image,more-context-group,more-context-polygon,more-context-widget,more-context-several,more-se-menu-file,more-se-menu-edit,more-se-menu-debug,more-se-menu-handler,more-se-menu-window,more-se-menu-help,more-se-context,more-se-gutter,more-se-tab-menu,more-se-pane-errors,more-se-pane-variables,more-se-pane-breakpoints,more-se-goto,more-se-entry,more-se-breakpoint,more-se-watch,more-se-unapplied,more-se-modified,more-se-ambiguity,more-se-clear-breakpoints,more-mb-multiple-lines,more-mb-global-properties,more-mb-global-variables,more-mb-pending-messages,more-mb-front-scripts,more-mb-back-scripts,more-mb-stacks-in-use,more-mb-add-library,more-prefs-colours,more-recent-gallery,more-standalone-progress,more-standalone-inclusion,more-standalone-error,more-menu-builder-new,more-menu-builder-edit,more-suppress,more-plugin-settings,more-rotate,more-rulers,more-backdrop,more-saving,more-snippet,more-image-library,more-tools-options,more-tools-paint,more-tools-brush,more-inspector-stack,more-inspector-card,more-inspector-field,more-inspector-graphic,more-inspector-scrollbar,more-inspector-option-menu,more-inspector-image,more-inspector-group,more-inspector-slider,more-inspector-combo-box,more-inspector-polygon,more-inspector-w-browser,more-inspector-w-calendar,more-inspector-w-clock,more-inspector-w-headerbar,more-inspector-w-linegraph,more-inspector-w-piechart,more-inspector-w-segmented,more-inspector-w-spinner,more-inspector-w-svgdrawing,more-inspector-w-svgpath,more-inspector-w-switchbutton,more-inspector-w-treeview,more-inspector-data-grid,more-inspector-data-grid-form,more-answer-plain,more-answer-information,more-answer-question,more-answer-error,more-answer-program,more-answer-long,more-answer-many,more-answer-titled,more-ask-password,more-ask-plain,more-ask-long,more-own-file,more-own-colour,more-own-print,more-own-page,more-plugin-dictionary,more-plugin-report,more-mcp-bridge,more-caution,more-caution-classic,more-splash,more-se-completions,more-se-variables,more-magnify,more-suspend,more-system-open,more-system-open-several,more-system-save,more-system-folder,more-system-colour,more-system-printer,more-system-page-setup"
+-- put away, g17 what was left, g18 the xTalk Assistant's menus.
+constant kMoreSteps = "more-menu-file,more-menu-edit,more-menu-tools,more-menu-object,more-menu-text,more-menu-development,more-menu-view,more-menu-window,more-menu-help,more-submenu-import-stack,more-submenu-import-control,more-submenu-new-control,more-submenu-new-widget,more-submenu-plugins,more-menu-window-two,more-menu-object-selected,more-menu-text-selected,more-context-card,more-context-push,more-context-text,more-context-list,more-context-box,more-context-scroll,more-context-image,more-context-group,more-context-polygon,more-context-widget,more-context-several,more-se-menu-file,more-se-menu-edit,more-se-menu-debug,more-se-menu-handler,more-se-menu-window,more-se-menu-help,more-se-context,more-se-gutter,more-se-tab-menu,more-se-pane-errors,more-se-pane-variables,more-se-pane-breakpoints,more-se-goto,more-se-entry,more-se-breakpoint,more-se-watch,more-se-unapplied,more-se-modified,more-se-ambiguity,more-se-clear-breakpoints,more-mb-multiple-lines,more-mb-global-properties,more-mb-global-variables,more-mb-pending-messages,more-mb-front-scripts,more-mb-back-scripts,more-mb-stacks-in-use,more-mb-add-library,more-prefs-colours,more-recent-gallery,more-standalone-progress,more-standalone-inclusion,more-standalone-error,more-menu-builder-new,more-menu-builder-edit,more-suppress,more-plugin-settings,more-rotate,more-rulers,more-backdrop,more-saving,more-snippet,more-image-library,more-tools-options,more-tools-paint,more-tools-brush,more-inspector-stack,more-inspector-card,more-inspector-field,more-inspector-graphic,more-inspector-scrollbar,more-inspector-option-menu,more-inspector-image,more-inspector-group,more-inspector-slider,more-inspector-combo-box,more-inspector-polygon,more-inspector-w-browser,more-inspector-w-calendar,more-inspector-w-clock,more-inspector-w-headerbar,more-inspector-w-linegraph,more-inspector-w-piechart,more-inspector-w-segmented,more-inspector-w-spinner,more-inspector-w-svgdrawing,more-inspector-w-svgpath,more-inspector-w-switchbutton,more-inspector-w-treeview,more-inspector-data-grid,more-inspector-data-grid-form,more-answer-plain,more-answer-information,more-answer-question,more-answer-error,more-answer-program,more-answer-long,more-answer-many,more-answer-titled,more-ask-password,more-ask-plain,more-ask-long,more-own-file,more-own-colour,more-own-print,more-own-page,more-plugin-dictionary,more-plugin-report,more-mcp-bridge,more-caution,more-caution-classic,more-splash,more-se-completions,more-se-variables,more-magnify,more-assistant-menus,more-suspend,more-system-open,more-system-open-several,more-system-save,more-system-folder,more-system-colour,more-system-printer,more-system-page-setup"
 
 -- a second stack of the tour's, with the kinds of objects the sample has
 -- not; one with a data grid; and one whose button stops in the debugger
@@ -166,10 +166,13 @@ end moreOnScreen
 -- Opens a menu with a press of the system's mouse at the point pPoint of
 -- the screen, takes its picture as pFile and closes it. pRight true: with
 -- the right button. pOnto, a point: with the submenu of the item there.
+-- pBeside, a point: it is closed with a press there and not with Escape,
+-- which a window's own script may take for its own (up to 0.2.10 the
+-- Settings of the xTalk Assistant closed with their menu).
 -- (As a person does it: the mouse comes onto the menu's name first, for
 -- which the IDE builds its menus, and presses a moment later. What the
 -- mouse's coming changes is not of the menu: the look is after it)
-command moreMenuAt pPoint, pFile, pRight, pOnto
+command moreMenuAt pPoint, pFile, pRight, pOnto, pBeside
    local tActs, tX, tY
    put item 1 of pPoint into tX
    put item 2 of pPoint into tY
@@ -183,7 +186,12 @@ command moreMenuAt pPoint, pFile, pRight, pOnto
    end if
    put "opened 5000" & return after tActs
    if pOnto is not empty then put "onto" && pOnto & return after tActs
-   put "take" && pFile & return & "away" after tActs
+   put "take" && pFile & return after tActs
+   if pBeside is empty then
+      put "away" after tActs
+   else
+      put "press" && pBeside & return & "wait 300" after tActs
+   end if
    moreHand tActs
    moreHandDone
 end moreMenuAt
@@ -1945,6 +1953,74 @@ on tour_more_magnify
    choose pointer tool
    if tError is not empty then throw tError
 end tour_more_magnify
+
+----------------------------------------------------------------
+-- g18: the xTalk Assistant's menus, which the tour's own step leaves closed
+
+-- More in its window, with the provider whose name is the longest, and
+-- Services and Local in its Settings. As in the tour's step, nothing is
+-- asked of a provider: a model is chosen, the key is none, and Send is not
+-- pressed. The Settings are modal: their menus are opened by a message sent
+-- before they open. Then the Assistant is off again, as it was
+on tour_more_assistant_menus
+   local tPrefs, tPref, tSaved, tWasOn, tKey, tAt, tError
+   if there is not a stack kXtaMain or toLower($OXTBEYOND_XTALK_ASSISTANT) is among the items of "off,0,false,no" then
+      tourRecord "INFO more-assistant-menus: this IDE has no xTalk Assistant, or it is turned off"
+      exit tour_more_assistant_menus
+   end if
+   put "cXTalkAssistant,enabled" & return & "cXTalkAssistant,provider" & return & "cXTalkAssistant,model,openai" & return & \
+         "cXTalkAssistant,baseUrl,openai" into tPrefs
+   repeat for each line tPref in tPrefs
+      put revIDEGetPreference(tPref) into tSaved[tPref]
+   end repeat
+   put $OPENAI_API_KEY into tKey
+   dispatch function "xtaIsEnabled" to stack kXtaMain
+   put (the result is true) into tWasOn
+   try
+      revIDESetPreference "cXTalkAssistant,enabled", true
+      revIDESetPreference "cXTalkAssistant,provider", "openai"
+      revIDESetPreference "cXTalkAssistant,model,openai", "gpt-example"
+      revIDESetPreference "cXTalkAssistant,baseUrl,openai", empty
+      -- (with no key it would ask for one in its Settings at once)
+      put "none" into $OPENAI_API_KEY
+      dispatch "xtalkAssistantMenuPick" to stack kXtaMain
+      if not tourWaitOpen(kXtaWindow, 5000) then throw "the xTalk Assistant's window did not open"
+      tourWait 600
+      moreShotStack kXtaWindow, "g18-assistant-openai"
+      put the loc of button "More" of stack kXtaWindow into tAt
+      moreMenuAt moreOnScreen(kXtaWindow, item 1 of tAt, item 2 of tAt), "g18-assistant-more", false, empty, moreOnScreen(kXtaWindow, 300, 14)
+      moreModalNext "g18-assistant-settings", 1500, "moreAssistantSettings"
+      dispatch "xtaMoreMenuPick" to stack kXtaMain with "Settings..."
+      moreModalEnd
+      if sMoreVisual is not empty then throw sMoreVisual
+   catch tError
+   end try
+   if not tWasOn then
+      dispatch function "xtaIsEnabled" to stack kXtaMain
+      if the result is true then
+         send "tourXtaTurnOff" to me in 1000 milliseconds
+         dispatch "xtaMoreMenuPick" to stack kXtaMain with "Turn Off xTalk Assistant"
+      end if
+   end if
+   repeat for each line tPref in tPrefs
+      revIDESetPreference tPref, tSaved[tPref]
+   end repeat
+   put tKey into $OPENAI_API_KEY
+   if tError is not empty then throw tError
+end tour_more_assistant_menus
+
+-- (while the Settings are open, before they are closed)
+command moreAssistantSettings
+   local tMenu, tAt
+   put empty into sMoreVisual
+   try
+      repeat for each item tMenu in "Services,Local"
+         put the loc of button tMenu of stack kXtaSettings into tAt
+         moreMenuAt moreOnScreen(kXtaSettings, item 1 of tAt, item 2 of tAt), "g18-assistant-" & toLower(tMenu), false, empty, moreOnScreen(kXtaSettings, 400, 14)
+      end repeat
+   catch sMoreVisual
+   end try
+end moreAssistantSettings
 
 ----------------------------------------------------------------
 -- g16: the development tools put away, and back

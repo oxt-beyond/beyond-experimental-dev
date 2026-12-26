@@ -259,7 +259,7 @@ class TheScript(unittest.TestCase):
         self.assertGreater(len(whole), 90)
         self.assertEqual(sorted(x for x in set(whole) if whole.count(x) > 1), [])
         for x in written:
-            self.assertRegex(x, r'\Ag(0[1-9]|1[0-7])-[a-z0-9-]+\Z')
+            self.assertRegex(x, r'\Ag(0[1-9]|1[0-8])-[a-z0-9-]+\Z')
         # one folder may hold both kinds: none is the tour's
         self.assertEqual([x for x in whole if '"%s"' % x in self.tour], [])
 
