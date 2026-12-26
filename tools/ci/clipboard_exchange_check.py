@@ -237,6 +237,17 @@ def once_more(t):
 
 # What the engine has copied
 
+@check('a text that is selected in a field stays so when another program copies something')
+def stays_selected(t):
+    selected = 'wait 100 milliseconds with messages\nsay the selectedText'
+    t.do('set the text of field "Words" to "one two"\nselect word 1 of field "Words"\ncopy')
+    with t.offers('UTF8_STRING=words'):
+        same(t.do(selected), b'one')
+    with t.offers('UTF8_STRING=words', selection='PRIMARY'):
+        same(t.do(selected), b'', 'what is selected when another program selects something')
+    t.do('set the text of field "Words" to empty')
+
+
 @check('another program gets a text')
 def gives_text(t):
     t.do('set the clipboardData["text"] to textDecode(URL "binfile:%s", "UTF-8")' % t.path('words'))

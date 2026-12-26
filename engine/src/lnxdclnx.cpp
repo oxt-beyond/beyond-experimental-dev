@@ -1032,7 +1032,11 @@ Boolean MCScreenDC::handle(Boolean dispatch, Boolean anyevent, Boolean& abort, B
                 if (t_clipboard)
                     t_clipboard->LostSelection();
                 
-                if (t_event->selection.time != MCeventtime)
+                // OXT-Beyond: only what another program selects takes the place
+                // of what is selected here. When it copied something, the text
+                // that was selected in a field no longer was.
+                if (t_event->selection.selection == GDK_SELECTION_PRIMARY &&
+                    t_event->selection.time != MCeventtime)
                 {
                     // Clear the active selection
                     if (MCactivefield)

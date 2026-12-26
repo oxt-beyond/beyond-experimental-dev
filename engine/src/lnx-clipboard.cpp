@@ -246,12 +246,12 @@ GdkAtom MCLinuxRawClipboard::CopyAtomForType(MCStringRef p_type)
         return 0;
     
     // Encode the type string as UTF-8
-    MCAutoDataRef t_encoded_type;
-    if (!MCStringEncode(p_type, kMCStringEncodingUTF8, false, &t_encoded_type))
+    MCAutoStringRefAsUTF8String t_encoded_type;
+    if (!t_encoded_type.Lock(p_type))
         return 0;
     
     // Get the atom for this string
-    return gdk_atom_intern((const gchar*)MCDataGetBytePtr(*t_encoded_type), FALSE);
+    return gdk_atom_intern(*t_encoded_type, FALSE);
 }
 
 MCStringRef MCLinuxRawClipboard::CopyTypeForAtom(GdkAtom p_atom)
