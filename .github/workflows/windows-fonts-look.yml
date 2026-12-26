@@ -1,8 +1,8 @@
 name: Windows fonts (temporary)
 
-# Which texts a PDF can be printed with, in the fonts of Windows, with 0.2.10
-# and with the engine of this branch, and the check of printing with two more
-# printers. This file goes again before a pull request.
+# The cards of the drawing diff on paper, with 0.2.10 and with the engine of this
+# branch, and what DirectWrite says of tabs. This file goes again before a pull
+# request.
 on:
   push:
     branches: [claude/project-thread-wbsso2]
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   look:
-    name: Fonts, and two more printers
+    name: Pages and tabs
     runs-on: windows-2022
     timeout-minutes: 30
     defaults:
@@ -29,7 +29,9 @@ jobs:
         uses: actions/checkout@v7
         with:
           sparse-checkout: |
-            tools/ci
+            tools
+            engine/rsrc
+            tests/lcs-input-files
           persist-credentials: false
 
       - name: The engine of this branch
@@ -47,33 +49,12 @@ jobs:
           7z e -y "-o$env:RUNNER_TEMP\old" $f -r standalone-community.exe LiveCode-Community.exe revpdfprinter.dll | Select-Object -Last 3
           Get-ChildItem "$env:RUNNER_TEMP\old", "$env:RUNNER_TEMP\new" -Recurse -Filter *.exe | Format-Table FullName, Length -AutoSize | Out-String | Write-Host
 
-      - name: The title of a document that .NET prints with the same printer
-        shell: powershell
-        run: |
-          Add-Type -AssemblyName System.Drawing
-          $d = New-Object System.Drawing.Printing.PrintDocument
-          $d.DocumentName = 'The title of a job ' + [char]0x142 + [char]0x4e2d + [char]0xe9
-          $d.PrinterSettings.PrinterName = 'Microsoft Print to PDF'
-          $d.PrinterSettings.PrintToFile = $true
-          $d.PrinterSettings.PrintFileName = "$env:RUNNER_TEMP\net.pdf"
-          $d.PrintController = New-Object System.Drawing.Printing.StandardPrintController
-          $d.add_PrintPage({ param($s, $e) $e.Graphics.FillRectangle([System.Drawing.Brushes]::Red, 10, 10, 50, 50) })
-          $d.Print()
-          Start-Sleep -Seconds 4
-          python -c "import re, sys; print(re.findall(rb'/Title.{0,120}', open(sys.argv[1], 'rb').read(), re.DOTALL))" "$env:RUNNER_TEMP\net.pdf"
-          [Environment]::OSVersion.VersionString
+      - name: The cards on paper, 0.2.10 and this branch
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: python tools/ci/look/ideal.py "$env:RUNNER_TEMP\old\standalone-community.exe" (Get-ChildItem "$env:RUNNER_TEMP\new" -Recurse -Filter standalone-community.exe | Select-Object -First 1).FullName "$env:RUNNER_TEMP\ideal"
 
-      - name: Print and print dialogs, 0.2.10
+      - name: What DirectWrite says of tabs
         if: ${{ !cancelled() }}
         timeout-minutes: 6
-        continue-on-error: true
-        run: python tools/ci/look/print_check_old.py --old --more-printers --engine "$env:RUNNER_TEMP\old\standalone-community.exe" --out "$env:RUNNER_TEMP\check-old"
-
-      - name: Print and print dialogs, this branch
-        if: ${{ !cancelled() }}
-        timeout-minutes: 6
-        run: |
-          python tools/ci/look/print_check_old.py --more-printers --engine (Get-ChildItem "$env:RUNNER_TEMP\new" -Recurse -Filter standalone-community.exe | Select-Object -First 1).FullName --out "$env:RUNNER_TEMP\check-new"
-          $status = $LASTEXITCODE
-          python -c "import re, sys; print(re.findall(rb'/Title.{0,120}', open(sys.argv[1], 'rb').read(), re.DOTALL))" "$env:RUNNER_TEMP\check-new\one card.pdf"
-          exit $status
+        run: ./tools/ci/look/screen/build.ps1 -Out "$env:RUNNER_TEMP\screen"
