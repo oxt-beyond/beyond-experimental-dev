@@ -107,3 +107,30 @@ on TestManyEmptyLines
    end repeat
    TestAssert "all keys and one empty one", tWrong is 0
 end TestManyEmptyLines
+
+-- In a text with a special character, each line looked for the second delimiter
+-- in all of the text that was left, as long as it was far away or did not come
+-- at all: 4,000 lines took half a minute, LiveCode 9.6.3 the same, and with ten
+-- times as many lines everything takes a hundred times as long
+on TestDelimiterThatIsFarAway
+   local tWhere, tText, tPlain, tArray, tLine, tTime
+   repeat for each item tWhere in "nowhere,in the last line,in each hundredth line"
+      put empty into tText
+      repeat with tLine = 1 to 40000
+         put "line" && tLine after tText
+         if tWhere is "in the last line" and tLine is 40000 then put tab & "value" && tLine after tText
+         if tWhere is "in each hundredth line" and tLine mod 100 is 0 then put tab & "value" && tLine after tText
+         put return after tText
+      end repeat
+      put tText into tPlain
+      split tPlain by return and tab
+      put tText & numToCodepoint(0x3C0) into tArray
+      put the milliseconds into tTime
+      split tArray by return and tab
+      put the milliseconds - tTime into tTime
+      TestAssert "it takes no minutes," && tWhere, tTime < 10000
+      TestAssert "the special line is there," && tWhere, numToCodepoint(0x3C0) is among the keys of tArray
+      delete variable tArray[numToCodepoint(0x3C0)]
+      TestAssert "the other lines are those of a plain text," && tWhere, tArray is tPlain
+   end repeat
+end TestDelimiterThatIsFarAway

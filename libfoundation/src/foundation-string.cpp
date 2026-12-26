@@ -5676,15 +5676,27 @@ static void split_find_end_of_element(const void *sptr, uindex_t length, bool na
     r_found_length = t_found_range . length;
 }
 
-static void split_find_end_of_element_and_key(const void *sptr, uindex_t length, bool native, const void *p_del, uindex_t p_del_length, bool p_del_native, const void *p_key, uindex_t p_key_length, bool p_key_native, MCStringOptions p_options, uindex_t& r_key_end, uindex_t& r_element_end, uindex_t& r_del_found_length, uindex_t& r_key_found_length)
+// OXT-Beyond: where the key's delimiter comes next, in what is left of the text.
+//   It is kept from one element to the next.
+struct split_next_key_t
 {
-	// Not as fast as it could be...
-	bool t_key_found, t_del_found;
-    MCRange t_key_found_range, t_del_found_range;
+    bool known;
+    bool found;
+    MCRange range;
+};
+
+static void split_find_end_of_element_and_key(const void *sptr, uindex_t length, bool native, const void *p_del, uindex_t p_del_length, bool p_del_native, const void *p_key, uindex_t p_key_length, bool p_key_native, MCStringOptions p_options, split_next_key_t& x_next_key, uindex_t& r_key_end, uindex_t& r_element_end, uindex_t& r_del_found_length, uindex_t& r_key_found_length)
+{
+	bool t_del_found;
+    MCRange t_del_found_range;
     
     t_del_found = MCUnicodeFind(sptr, length, native, p_del, p_del_length, p_del_native, (MCUnicodeCompareOption)p_options, t_del_found_range);
     // SN-2014-07-29: [[ Bug 13018 ]] Use t_key_found_range for the key, not t_del_found_range
-    t_key_found = MCUnicodeFind(sptr, length, native, p_key, p_key_length, p_key_native, (MCUnicodeCompareOption)p_options, t_key_found_range);
+    if (!x_next_key.known)
+    {
+        x_next_key.found = MCUnicodeFind(sptr, length, native, p_key, p_key_length, p_key_native, (MCUnicodeCompareOption)p_options, x_next_key.range);
+        x_next_key.known = true;
+    }
 
 	if (!t_del_found)
 	{
@@ -5698,16 +5710,30 @@ static void split_find_end_of_element_and_key(const void *sptr, uindex_t length,
 	}
 
 	/* Deal with the possibility that the delimiter was found before the key */
-	if (!t_key_found ||
-	    r_element_end < t_key_found_range.offset)
+	if (!x_next_key.found ||
+	    r_element_end < x_next_key.range.offset)
 	{
 		r_key_end = r_element_end;
 		r_key_found_length = 0;
 	}
 	else
 	{
-		r_key_end = t_key_found_range.offset;
-		r_key_found_length = t_key_found_range.length;
+		r_key_end = x_next_key.range.offset;
+		r_key_found_length = x_next_key.range.length;
+	}
+	
+	// What is left of the text begins behind this element. A key's delimiter
+	// that comes later is still the next one there; if there is none at all,
+	// none comes later. To look for it at each element would read the rest of
+	// the text each time that it is far away.
+	uindex_t t_taken;
+	t_taken = r_element_end + r_del_found_length;
+	if (x_next_key.found)
+	{
+		if (x_next_key.range.offset < t_taken)
+			x_next_key.known = false;
+		else
+			x_next_key.range.offset -= t_taken;
 	}
 }
 
@@ -5800,11 +5826,13 @@ bool MCStringSplit(MCStringRef self, MCStringRef p_elem_del, MCStringRef p_key_d
 	else
 	{
         uindex_t t_key_length = __MCStringGetLength(p_key_del);
+        split_next_key_t t_next_key;
+        t_next_key.known = false;
 		for(;;)
 		{
             uindex_t t_found_del_length, t_found_key_length, t_key_end, t_element_end;
 
-            split_find_end_of_element_and_key(t_sptr, t_to_end, self_native, t_echar, t_del_length, del_native, t_kchar, t_key_length, key_native, p_options, t_key_end, t_element_end, t_found_del_length, t_found_key_length);
+            split_find_end_of_element_and_key(t_sptr, t_to_end, self_native, t_echar, t_del_length, del_native, t_kchar, t_key_length, key_native, p_options, t_next_key, t_key_end, t_element_end, t_found_del_length, t_found_key_length);
 			
 			MCAutoStringRef t_key_string;
 			if (!MCStringCopySubstring(self, MCRangeMake(t_offset, t_key_end), &t_key_string))

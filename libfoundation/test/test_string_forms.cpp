@@ -1191,6 +1191,24 @@ TEST_P(StringInEachForm, split_with_a_key_and_no_value)
 	EXPECT_EQ("{[key] = [] } ", ReadSplit(Get(4), Get(0), Get(1)));
 }
 
+// The key's delimiter is looked for once, and again when an element has gone past it.
+TEST_P(StringInEachForm, split_with_a_key_in_some_elements)
+{
+	Make("\n");
+	Make("=");
+	Make("a=1\nb\nc\nd=2=3\ne\n=4\nf=");
+	EXPECT_EQ("{[] = [4] [a] = [1] [b] = [] [c] = [] [d] = [2=3] [e] = [] [f] = [] } ", ReadSplit(Get(2), Get(0), Get(1)));
+	Make("a\nb\nc=1");
+	EXPECT_EQ("{[a] = [] [b] = [] [c] = [1] } ", ReadSplit(Get(3), Get(0), Get(1)));
+	// It begins with the first delimiter, or ends with it.
+	Make("\n=");
+	Make("a\n=1\nb\nc\n=2");
+	EXPECT_EQ("{[=1] = [] [=2] = [] [a] = [] [b] = [] [c] = [] } ", ReadSplit(Get(5), Get(0), Get(4)));
+	Make("=\n");
+	Make("a=\nb\nc=\nd");
+	EXPECT_EQ("{[a] = [=] [b] = [] [c] = [=] [d] = [] } ", ReadSplit(Get(7), Get(0), Get(6)));
+}
+
 TEST_P(StringInEachForm, last_index_at_the_very_end)
 {
 	Make("xxab");
