@@ -127,7 +127,7 @@ class Hider(unittest.TestCase):
         with open(source, 'w') as f:
             f.write(PROGRAM)
         cls.program = os.path.join(cls.work, 'hider')
-        subprocess.run(['g++', '-std=c++11', '-Wall', '-Werror', '-I', os.path.dirname(HEADER), source, '-o', cls.program],
+        subprocess.run(['g++', '-std=c++17', '-Wall', '-Werror', '-I', os.path.dirname(HEADER), source, '-o', cls.program],
                        check=True)
 
     @classmethod

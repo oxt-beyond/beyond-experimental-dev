@@ -224,14 +224,15 @@ and line endings). For new code, the upstream guides still apply:
 
 - C++: [C++ coding style](docs/development/C++-style.md) and
   [use of C++ language features](docs/development/C++-features.md). The
-  engine is compiled as C++14 on Windows (Visual Studio 2022's
-  compiler, v143) and as C++11 elsewhere, so do not use language features
-  newer than that. Only the browser's CEF code (in revBrowser,
-  libbrowser, the CEF helper processes and CEF's wrapper library) is
-  compiled as C++20, because CEF 156's headers need it: with the same
-  compiler on Windows, and with g++-10 on Linux x86-64
-  (`tools/cxx_by_std.sh`; the system's compiler where there is no
-  g++-10).
+  engine, its externals, its tools and the libraries in this repository
+  are compiled as C++17 on every platform, so do not use language
+  features newer than that. The settings are in `config/`
+  (`tools/ci/tests/test_cxx_standard.py` checks every project). Only the
+  browser's CEF code (in revBrowser, libbrowser, the CEF helper processes
+  and CEF's wrapper library) is compiled as C++20, because CEF 156's
+  headers need it: with the same compiler on Windows, and with g++-10 on
+  Linux x86-64 (`tools/cxx_by_std.sh`; the system's compiler where there
+  is no g++-10).
 - xTalk Builder:
   [Builder Style Guide](docs/guides/Builder%20Style%20Guide.md).
 - xTalk script in the IDE: keep the style of the surrounding script.

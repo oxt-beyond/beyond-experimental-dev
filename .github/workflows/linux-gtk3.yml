@@ -442,7 +442,8 @@ jobs:
               tools/ci/tests/test_repo_layout_extensions.py \
               tools/ci/tests/test_home_dictionary_startup.py \
               tools/ci/tests/test_server_shell_exit.py \
-              tools/ci/tests/test_server_wait.py
+              tools/ci/tests/test_server_wait.py \
+              tools/ci/tests/test_libraries_unload.py
 
       - name: Package the bin folder and the debug symbols
         env:
