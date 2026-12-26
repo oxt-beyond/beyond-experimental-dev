@@ -1827,20 +1827,17 @@ uindex_t MCStringGetChars(MCStringRef self, MCRange p_range, unichar_t *p_chars)
     if (__MCStringIsIndirect(self))
         self = self -> string;
     
+	uindex_t t_finish;
+	t_finish = MCMin(p_range . offset + p_range . length, self -> char_count);
+	if (p_range . offset >= t_finish)
+		return 0;
+	
 	uindex_t t_count;
-	t_count = 0;
-
-	for(uindex_t i = p_range . offset; i < p_range . offset + p_range . length; i++)
-	{
-		if (i >= self -> char_count)
-			break;
-        if (__MCStringIsNative(self))
-            p_chars[i - p_range . offset] = MCUnicodeCharMapFromNative(self -> native_chars[i]);
-        else
-            p_chars[i - p_range . offset] = MCStrCharMapToUnicode(self -> chars[i]);
-
-		t_count += 1;
-	}
+	t_count = t_finish - p_range . offset;
+	if (__MCStringIsNative(self))
+		MCUnicodeCharsMapFromNative(self -> native_chars + p_range . offset, t_count, p_chars);
+	else
+		MCMemoryCopy(p_chars, self -> chars + p_range . offset, t_count * sizeof(unichar_t));
 
 	return t_count;
 }
@@ -1853,21 +1850,17 @@ uindex_t MCStringGetNativeChars(MCStringRef self, MCRange p_range, char_t *p_cha
     if (__MCStringIsIndirect(self))
         self = self -> string;
     
+	uindex_t t_finish;
+	t_finish = MCMin(p_range . offset + p_range . length, self -> char_count);
+	if (p_range . offset >= t_finish)
+		return 0;
+	
 	uindex_t t_count;
-	t_count = 0;
-
-	for(uindex_t i = p_range . offset; i < p_range . offset + p_range . length; i++)
-	{
-		if (i >= self -> char_count)
-			break;
-        
-        if (__MCStringIsNative(self))
-            p_chars[i - p_range . offset] = self -> native_chars[i];
-        else
-            p_chars[i - p_range . offset] = MCStrCharMapToNative(self -> chars[i]);
-
-		t_count += 1;
-	}
+	t_count = t_finish - p_range . offset;
+	if (__MCStringIsNative(self))
+		MCMemoryCopy(p_chars, self -> native_chars + p_range . offset, t_count);
+	else
+		MCUnicodeCharsMapToNative(self -> chars + p_range . offset, t_count, p_chars, t_count, '?');
 
 	return t_count;
 }
