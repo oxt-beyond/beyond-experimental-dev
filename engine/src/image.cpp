@@ -85,50 +85,6 @@ uint16_t MCImage::s_control_color_flags;
 
 ////////////////////////////////////////////////////////////////////////////////
 
-MCPropertyInfo MCImage::kProperties[] =
-{
-	DEFINE_RW_OBJ_PROPERTY(P_XHOT, Int16, MCImage, XHot)
-	DEFINE_RW_OBJ_PROPERTY(P_YHOT, Int16, MCImage, YHot)
-	DEFINE_RW_OBJ_PROPERTY(P_HOT_SPOT, Point, MCImage, HotSpot)
-	DEFINE_RW_OBJ_PROPERTY(P_FILE_NAME, OptionalString, MCImage, FileName)
-	DEFINE_RW_OBJ_PROPERTY(P_ALWAYS_BUFFER, Bool, MCImage, AlwaysBuffer)
-	DEFINE_RW_OBJ_PROPERTY(P_IMAGE_PIXMAP_ID, OptionalUInt16, MCImage, ImagePixmapId)
-	DEFINE_RW_OBJ_PROPERTY(P_MASK_PIXMAP_ID, OptionalUInt16, MCImage, MaskPixmapId)
-	DEFINE_RW_OBJ_PROPERTY(P_DONT_DITHER, Bool, MCImage, DontDither)
-	DEFINE_RW_OBJ_PROPERTY(P_MAGNIFY, Bool, MCImage, Magnify)
-	DEFINE_RO_OBJ_PROPERTY(P_SIZE, UInt16, MCImage, Size)
-	DEFINE_RW_OBJ_PROPERTY(P_CURRENT_FRAME, UInt16, MCImage, CurrentFrame)
-	DEFINE_RO_OBJ_PROPERTY(P_FRAME_COUNT, Int16, MCImage, FrameCount)
-	DEFINE_RW_OBJ_PROPERTY(P_PALINDROME_FRAMES, Bool, MCImage, PalindromeFrames)
-	DEFINE_RW_OBJ_PROPERTY(P_CONSTANT_MASK, Bool, MCImage, ConstantMask)
-	DEFINE_RW_OBJ_PROPERTY(P_REPEAT_COUNT, Int16, MCImage, RepeatCount)
-	// OXT-Beyond: the pace of an animated image, set from script
-	DEFINE_RW_OBJ_PROPERTY(P_FRAME_DURATIONS, String, MCImage, FrameDurations)
-	DEFINE_RW_OBJ_PROPERTY(P_PLAY_RATE, Double, MCImage, PlayRate)
-	DEFINE_RO_OBJ_PROPERTY(P_FORMATTED_HEIGHT, Int16, MCImage, FormattedHeight)
-	DEFINE_RO_OBJ_PROPERTY(P_FORMATTED_WIDTH, Int16, MCImage, FormattedWidth)
-	DEFINE_RW_OBJ_PROPERTY(P_TEXT, BinaryString, MCImage, Text)
-	DEFINE_RW_OBJ_PROPERTY(P_IMAGE_DATA, BinaryString, MCImage, ImageData)
-	DEFINE_RW_OBJ_PROPERTY(P_MASK_DATA, BinaryString, MCImage, MaskData)
-	DEFINE_RW_OBJ_PROPERTY(P_ALPHA_DATA, BinaryString, MCImage, AlphaData)
-	DEFINE_RW_OBJ_ENUM_PROPERTY(P_RESIZE_QUALITY, InterfaceImageResizeQuality, MCImage, ResizeQuality)
-	DEFINE_RO_OBJ_ENUM_PROPERTY(P_PAINT_COMPRESSION, InterfaceImagePaintCompression, MCImage, PaintCompression)
-	DEFINE_RW_OBJ_PROPERTY(P_ANGLE, Int16, MCImage, Angle)
-    DEFINE_RW_OBJ_PROPERTY(P_CENTER_RECTANGLE, OptionalRectangle, MCImage, CenterRectangle)
-    DEFINE_RO_OBJ_RECORD_PROPERTY(P_METADATA, MCImage, Metadata)
-
-};
-
-MCObjectPropertyTable MCImage::kPropertyTable =
-{
-	&MCControl::kPropertyTable,
-	sizeof(kProperties) / sizeof(kProperties[0]),
-	&kProperties[0],
-	nil,
-};
-
-////////////////////////////////////////////////////////////////////////////////
-
 MCImage *MCImage::getactive(void)
 {
 	return activeimage . IsValid() ? activeimage . Get() : nil;

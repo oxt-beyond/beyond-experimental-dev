@@ -43,6 +43,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #ifdef FEATURE_PLATFORM_AUDIO
 #include "platform.h"
+
 #elif defined(_WINDOWS_DESKTOP)
 // SN-2014-06-26 [[ PlatformPlayer ]]
 // These 2 definitions must be accessible from exec-interface-aclip
@@ -50,7 +51,24 @@ extern HWAVEOUT hwaveout;  //handle to audio device opened
 extern WAVEHDR wh;         //wave header structure
 #endif
 
-//////////
+////////////////////////////////////////////////////////////////////////////////
+
+MCPropertyInfo MCAudioClip::kProperties[] =
+{
+	DEFINE_RO_OBJ_PROPERTY(P_SIZE, UInt16, MCAudioClip, Size)
+	DEFINE_RW_OBJ_ENUM_PROPERTY(P_PLAY_DESTINATION, InterfacePlayDestination, MCAudioClip, PlayDestination)
+	DEFINE_RW_OBJ_PROPERTY(P_PLAY_LOUDNESS, Int16, MCAudioClip, PlayLoudness)
+};
+
+MCObjectPropertyTable MCAudioClip::kPropertyTable =
+{
+	&MCObject::kPropertyTable,
+	sizeof(kProperties) / sizeof(kProperties[0]),
+	&kProperties[0],
+	nil,
+};
+
+////////////////////////////////////////////////////////////////////////////////
 
 static MCExecEnumTypeElementInfo _kMCInterfacePlayDestinationElementInfo[] =
 {	

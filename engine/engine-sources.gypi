@@ -486,6 +486,7 @@
 			'src/exec-interface-button.cpp',
 			'src/exec-interface-card.cpp',
 			'src/exec-interface-control.cpp',
+			'src/exec-interface-dispatch.cpp',
 			'src/exec-interface-field.cpp',
 			'src/exec-interface-field-chunk.cpp',
 			'src/exec-interface-graphic.cpp',

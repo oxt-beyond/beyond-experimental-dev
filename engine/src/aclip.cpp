@@ -128,23 +128,6 @@ static const int2 ulaw_table[256] = {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-MCPropertyInfo MCAudioClip::kProperties[] =
-{
-	DEFINE_RO_OBJ_PROPERTY(P_SIZE, UInt16, MCAudioClip, Size)
-	DEFINE_RW_OBJ_ENUM_PROPERTY(P_PLAY_DESTINATION, InterfacePlayDestination, MCAudioClip, PlayDestination)
-	DEFINE_RW_OBJ_PROPERTY(P_PLAY_LOUDNESS, Int16, MCAudioClip, PlayLoudness)
-};
-
-MCObjectPropertyTable MCAudioClip::kPropertyTable =
-{
-	&MCObject::kPropertyTable,
-	sizeof(kProperties) / sizeof(kProperties[0]),
-	&kProperties[0],
-	nil,
-};
-
-////////////////////////////////////////////////////////////////////////////////
-
 MCAudioClip::MCAudioClip()
 {
 	size = 0;

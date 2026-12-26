@@ -70,61 +70,6 @@ uint2 MCGroup::labeloffset = 6;
 
 ////////////////////////////////////////////////////////////////////////////////
 
-MCPropertyInfo MCGroup::kProperties[] =
-{
-	DEFINE_RW_OBJ_PROPERTY(P_CANT_DELETE, Bool, MCGroup, CantDelete)
-	DEFINE_RW_OBJ_PROPERTY(P_DONT_SEARCH, Bool, MCGroup, DontSearch)
-	DEFINE_RW_OBJ_PROPERTY(P_SHOW_PICT, Bool, MCGroup, ShowPict)
-	DEFINE_RW_OBJ_PART_PROPERTY(P_RADIO_BEHAVIOR, Bool, MCGroup, RadioBehavior)
-	DEFINE_RW_OBJ_PROPERTY(P_TAB_GROUP_BEHAVIOR, Bool, MCGroup, TabGroupBehavior)
-	DEFINE_RW_OBJ_PART_PROPERTY(P_HILITED_BUTTON, Int16, MCGroup, HilitedButton)
-	DEFINE_RW_OBJ_PART_PROPERTY(P_HILITED_BUTTON_ID, Int16, MCGroup, HilitedButtonId)
-	DEFINE_RW_OBJ_PART_PROPERTY(P_HILITED_BUTTON_NAME, String, MCGroup, HilitedButtonName)
-	DEFINE_RW_OBJ_PROPERTY(P_SHOW_NAME, Bool, MCGroup, ShowName)
-	DEFINE_RW_OBJ_PROPERTY(P_LABEL, String, MCGroup, Label)
-	DEFINE_RW_OBJ_PROPERTY(P_UNICODE_LABEL, BinaryString, MCGroup, UnicodeLabel)
-	DEFINE_RW_OBJ_PROPERTY(P_HSCROLL, Int32, MCGroup, HScroll)
-	DEFINE_RW_OBJ_PROPERTY(P_VSCROLL, Int32, MCGroup, VScroll)
-	DEFINE_RW_OBJ_PROPERTY(P_UNBOUNDED_HSCROLL, Bool, MCGroup, UnboundedHScroll)
-	DEFINE_RW_OBJ_PROPERTY(P_UNBOUNDED_VSCROLL, Bool, MCGroup, UnboundedVScroll)
-	DEFINE_RW_OBJ_PROPERTY(P_HSCROLLBAR, Bool, MCGroup, HScrollbar)
-	DEFINE_RW_OBJ_PROPERTY(P_VSCROLLBAR, Bool, MCGroup, VScrollbar)
-	DEFINE_RW_OBJ_PROPERTY(P_SCROLLBAR_WIDTH, Int16, MCGroup, ScrollbarWidth)
-	DEFINE_RO_OBJ_PROPERTY(P_FORMATTED_LEFT, Int16, MCGroup, FormattedLeft)
-	DEFINE_RO_OBJ_PROPERTY(P_FORMATTED_HEIGHT, Int16, MCGroup, FormattedHeight)
-	DEFINE_RO_OBJ_PROPERTY(P_FORMATTED_TOP, Int16, MCGroup, FormattedTop)
-	DEFINE_RO_OBJ_PROPERTY(P_FORMATTED_WIDTH, Int16, MCGroup, FormattedWidth)
-	DEFINE_RO_OBJ_PROPERTY(P_FORMATTED_RECT, Rectangle, MCGroup, FormattedRect)
-	DEFINE_RW_OBJ_PROPERTY(P_BACKGROUND_BEHAVIOR, Bool, MCGroup, BackgroundBehavior)
-	DEFINE_RW_OBJ_PROPERTY(P_SHARED_BEHAVIOR, Bool, MCGroup, SharedBehavior)
-	DEFINE_RW_OBJ_PROPERTY(P_BOUNDING_RECT, OptionalRectangle, MCGroup, BoundingRect)
-	DEFINE_RW_OBJ_PROPERTY(P_BACK_SIZE, Point, MCGroup, BackSize)
-	DEFINE_RW_OBJ_PROPERTY(P_SELECT_GROUPED_CONTROLS, Bool, MCGroup, SelectGroupedControls)
-    DEFINE_RO_OBJ_LIST_PROPERTY(P_CARD_NAMES, LinesOfString, MCGroup, CardNames)
-    DEFINE_RO_OBJ_LIST_PROPERTY(P_CARD_IDS, LinesOfLooseUInt, MCGroup, CardIds)
-    // MERG-2013-05-01: [[ ChildControlProps ]] Add ability to list both
-    //   immediate and all descendent controls of a group.
-    DEFINE_RO_OBJ_PART_PROPERTY(P_CONTROL_IDS, String, MCGroup, ControlIds)
-	DEFINE_RO_OBJ_PART_PROPERTY(P_CONTROL_NAMES, String, MCGroup, ControlNames)
-    DEFINE_RO_OBJ_PROPERTY(P_CHILD_CONTROL_IDS, String, MCGroup, ChildControlIds)
-	DEFINE_RO_OBJ_PROPERTY(P_CHILD_CONTROL_NAMES, String, MCGroup, ChildControlNames)
-    // MERG-2013-06-02: [[ GrpLckUpdates ]] Handle setting of the lockUpdates property.
-    DEFINE_RW_OBJ_PROPERTY(P_LOCK_UPDATES, Bool, MCGroup, LockUpdates)
-    // MERG-2013-08-12: [[ ClipsToRect ]] If true group clips to the set rect rather than the rect of children
-    DEFINE_RW_OBJ_PROPERTY(P_CLIPS_TO_RECT, Bool, MCGroup, ClipsToRect)
-    // PM-2015-07-02: [[ Bug 13262 ]] Make sure we attach/detach the player when showing/hiding a group that has a player
-};
-
-MCObjectPropertyTable MCGroup::kPropertyTable =
-{
-	&MCControl::kPropertyTable,
-	sizeof(kProperties) / sizeof(kProperties[0]),
-	&kProperties[0],
-	nil,
-};
-
-////////////////////////////////////////////////////////////////////////////////
-
 MCGroup::MCGroup() :
   MCControl(),
   controls(NULL),

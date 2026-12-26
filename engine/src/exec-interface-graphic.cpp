@@ -44,7 +44,67 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "exec-interface.h"
 
-//////////
+////////////////////////////////////////////////////////////////////////////////
+
+MCPropertyInfo MCGraphic::kProperties[] =
+{
+	DEFINE_RW_OBJ_PROPERTY(P_ANTI_ALIASED, Bool, MCGraphic, AntiAliased)
+	DEFINE_RW_OBJ_ENUM_PROPERTY(P_FILL_RULE, InterfaceGraphicFillRule, MCGraphic, FillRule)
+	DEFINE_RW_OBJ_ENUM_PROPERTY(P_EDIT_MODE, InterfaceGraphicEditMode, MCGraphic, EditMode)
+	DEFINE_RW_OBJ_ENUM_PROPERTY(P_CAP_STYLE, InterfaceGraphicCapStyle, MCGraphic, CapStyle)
+	DEFINE_RW_OBJ_ENUM_PROPERTY(P_JOIN_STYLE, InterfaceGraphicJoinStyle, MCGraphic, JoinStyle)
+	DEFINE_RW_OBJ_PROPERTY(P_MITER_LIMIT, Double, MCGraphic, MiterLimit)
+	DEFINE_RW_OBJ_PROPERTY(P_LINE_SIZE, Int16, MCGraphic, LineSize)
+	DEFINE_RW_OBJ_PROPERTY(P_PEN_WIDTH, Int16, MCGraphic, LineSize)
+	DEFINE_RW_OBJ_PROPERTY(P_PEN_HEIGHT, Int16, MCGraphic, LineSize)
+	DEFINE_RW_OBJ_PROPERTY(P_POLY_SIDES, Int16, MCGraphic, PolySides)
+	DEFINE_RW_OBJ_PROPERTY(P_ANGLE, Int16, MCGraphic, Angle)
+	DEFINE_RW_OBJ_PROPERTY(P_START_ANGLE, Int16, MCGraphic, StartAngle)
+	DEFINE_RW_OBJ_PROPERTY(P_ARC_ANGLE, Int16, MCGraphic, ArcAngle)
+	DEFINE_RW_OBJ_PROPERTY(P_ROUND_RADIUS, Int16, MCGraphic, RoundRadius)
+	DEFINE_RW_OBJ_PROPERTY(P_ARROW_SIZE, Int16, MCGraphic, ArrowSize)
+	DEFINE_RW_OBJ_PROPERTY(P_START_ARROW, Bool, MCGraphic, StartArrow)
+	DEFINE_RW_OBJ_PROPERTY(P_END_ARROW, Bool, MCGraphic, EndArrow)
+	DEFINE_RW_OBJ_PROPERTY(P_MARKER_LSIZE, Int16, MCGraphic, MarkerLineSize)
+	DEFINE_RW_OBJ_PROPERTY(P_MARKER_DRAWN, Bool, MCGraphic, MarkerDrawn)
+	DEFINE_RW_OBJ_PROPERTY(P_MARKER_OPAQUE, Bool, MCGraphic, MarkerOpaque)
+	DEFINE_RW_OBJ_PROPERTY(P_ROUND_ENDS, Bool, MCGraphic, RoundEnds)
+	DEFINE_RW_OBJ_PROPERTY(P_DONT_RESIZE, Bool, MCGraphic, DontResize)
+	DEFINE_RW_OBJ_ENUM_PROPERTY(P_STYLE, InterfaceGraphicStyle, MCGraphic, Style)
+	DEFINE_RW_OBJ_PROPERTY(P_SHOW_NAME, Bool, MCGraphic, ShowName)
+	DEFINE_RW_OBJ_NON_EFFECTIVE_PROPERTY(P_LABEL, String, MCGraphic, Label)
+	DEFINE_RO_OBJ_EFFECTIVE_PROPERTY(P_LABEL, String, MCGraphic, Label)
+	DEFINE_RW_OBJ_NON_EFFECTIVE_PROPERTY(P_UNICODE_LABEL, BinaryString, MCGraphic, UnicodeLabel)
+	DEFINE_RO_OBJ_EFFECTIVE_PROPERTY(P_UNICODE_LABEL, BinaryString, MCGraphic, UnicodeLabel)
+	DEFINE_RW_OBJ_NON_EFFECTIVE_PROPERTY(P_TEXT, String, MCGraphic, Label)
+	DEFINE_RO_OBJ_EFFECTIVE_PROPERTY(P_TEXT, String, MCGraphic, Label)
+	DEFINE_RW_OBJ_NON_EFFECTIVE_PROPERTY(P_UNICODE_TEXT, BinaryString, MCGraphic, UnicodeLabel)
+	DEFINE_RO_OBJ_EFFECTIVE_PROPERTY(P_UNICODE_TEXT, BinaryString, MCGraphic, UnicodeLabel)
+	DEFINE_RW_OBJ_PROPERTY(P_FILLED, Bool, MCGraphic, Filled)
+	DEFINE_RW_OBJ_PROPERTY(P_OPAQUE, Bool, MCGraphic, Filled)
+    
+    DEFINE_RW_OBJ_RECORD_PROPERTY(P_GRADIENT_FILL, MCGraphic, GradientFill)
+    DEFINE_RW_OBJ_RECORD_PROPERTY(P_GRADIENT_STROKE, MCGraphic, GradientStroke)
+    
+    DEFINE_RW_OBJ_LIST_PROPERTY(P_MARKER_POINTS, LegacyPoints, MCGraphic, MarkerPoints)
+    DEFINE_RW_OBJ_LIST_PROPERTY(P_DASHES, ItemsOfLooseUInt, MCGraphic, Dashes)
+    // AL-2014-09-23: [[ Bug 13521 ]] Mark non-effective versions of properties as such
+    DEFINE_RW_OBJ_NON_EFFECTIVE_LIST_PROPERTY(P_POINTS, LegacyPoints, MCGraphic, Points)
+    DEFINE_RW_OBJ_NON_EFFECTIVE_LIST_PROPERTY(P_RELATIVE_POINTS, LegacyPoints, MCGraphic, RelativePoints)
+    // SN-2014-06-24: [[ rect_point ]] allow effective [relative] points as read-only
+    DEFINE_RO_OBJ_EFFECTIVE_LIST_PROPERTY(P_POINTS, LegacyPoints, MCGraphic, Points)
+    DEFINE_RO_OBJ_EFFECTIVE_LIST_PROPERTY(P_RELATIVE_POINTS, LegacyPoints, MCGraphic, RelativePoints)
+};
+
+MCObjectPropertyTable MCGraphic::kPropertyTable =
+{
+	&MCControl::kPropertyTable,
+	sizeof(kProperties) / sizeof(kProperties[0]),
+	&kProperties[0],
+	nil,
+};
+
+////////////////////////////////////////////////////////////////////////////////
 
 enum MCInterfaceGraphicStyle
 {
