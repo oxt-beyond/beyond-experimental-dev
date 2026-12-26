@@ -40,3 +40,4 @@ jobs:
           Start-Service -Name Themes
       - name: Theme parts
         run: python tools/ci/theme-temporary.py
+
