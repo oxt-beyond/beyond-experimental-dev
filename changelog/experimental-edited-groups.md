@@ -1,0 +1,2 @@
+- `delete group` on the group that is being edited (`start editing`) no longer ends the engine at the next `stop editing`, nor does deleting another group meanwhile: the stack stops editing the group that goes first (oxt-beyond/beyond-experimental-dev#NNN)
+- `start editing` and `stop editing` no longer end the engine later when a handler of `focusOut` goes to another card, or closes or deletes something. A card that closes in that handler gets `focusOut` once, not twice (oxt-beyond/beyond-experimental-dev#NNN)
