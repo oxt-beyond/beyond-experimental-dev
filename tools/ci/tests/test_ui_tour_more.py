@@ -243,7 +243,7 @@ class TheScript(unittest.TestCase):
         self.assertIn('\nfunction moreWindow pName, pMilliseconds\n', self.more)
         self.assertEqual(re.findall(r'(?m)^ *tourWait \d+\n *put tourStackNamed\(.*', self.more), [])
 
-    def test_a_menus_place_is_worked_out_by_the_engine(self):
+    def test_a_menus_place_is_worked_out_in_one_way(self):
         # the left and the top of a window and a place on its card do not
         # make a place on the screen: on the Mac the card of a window with
         # menus is scrolled up by their height, and a press lands below
@@ -251,8 +251,22 @@ class TheScript(unittest.TestCase):
         self.assertGreater(len(calls), 4)
         for call in calls:
             self.assertRegex(call, r'\AmoreMenuAt moreOnScreen\(')
-        self.assertRegex(self.code, r'(?m)^function moreOnScreen pStack, pX, pY\n(?:   .*\n)*   set the defaultStack to pStack\n'
-                                    r'   put globalLoc\(')
+        self.assertRegex(self.code, r'(?m)^function moreOnScreen pStack, pX, pY\n(?:   .*\n)*   return .*the top of stack pStack \+ '
+                                    r'pY - the vScroll of stack pStack\)$')
+        # (and so for a press on something else, by the script itself)
+        presses = [x.strip() for x in self.more.splitlines() if x.strip().startswith('moreHand ') and '"press"' in x]
+        self.assertGreater(len(presses), 1)
+        for press in presses:
+            self.assertIn('"press" && moreOnScreen(', press)
+
+    def test_the_ide_is_in_front_when_a_menu_opens(self):
+        self.assertIn('\n   if the platform is not "Linux" then return "front" && the processID & return\n', self.more)
+        # what waits for something to open looks first, and before that it
+        # has the IDE in front
+        opening = [x for x in self.more.replace(' \\\n', ' ').splitlines() if '"look"' in x]
+        self.assertGreater(len(opening), 3)
+        for line in opening:
+            self.assertRegex(line, r'\A *(moreHand|put) moreInFront\(\) & ')
 
     def test_a_menus_item_is_one_of_the_ides(self):
         # the submenus' items, and what is picked in a menu
@@ -386,7 +400,7 @@ class Screen:
     opens shows that box after its delay, and the mouse's coming to a
     point of inside shows one beside it; Escape closes the last one. The
     row of a menu the mouse is on is lit, and title, when it is a box, is
-    another colour while anything is open."""
+    another colour while anything is open, and from then on when it stays."""
 
     WIDTH, HEIGHT = 320, 200
 
@@ -403,6 +417,9 @@ class Screen:
         self.ticks = None
         self.lit = None
         self.title = None
+        self.stays = False
+        self.tells = None
+        self.elsewhere = None
         self.reached = []
 
     def sleep(self, seconds):
@@ -423,7 +440,9 @@ class Screen:
                 rows[y][4 * left:4 * right] = bytes([200 - 9 * shade, y % 251, 90, 255]) * (right - left)
                 if shade == 1 and self.lit is not None and abs(y - self.lit) < 11:
                     rows[y][4 * left:4 * right] = b'\x1e\x3c\xdc\xff' * (right - left)
-        if self.shown and self.title:
+        if self.shown and self.stays is None:
+            self.stays = True
+        if self.title and (self.shown or self.stays):
             left, top, right, bottom = self.title
             for y in range(top, bottom):
                 rows[y][4 * left:4 * right] = b'\x5a\x5a\x5a\xff' * (right - left)
@@ -459,6 +478,13 @@ class Screen:
 
     def type(self, words):
         self.did.append(('type', words))
+
+    def open(self, box):
+        return self.tells and bool(self.shown)
+
+    def front(self, process):
+        self.did.append(('front', process))
+        return self.elsewhere
 
     def reach(self, attempt, box, screen):
         self.reached.append((attempt, box, screen))
@@ -624,6 +650,42 @@ class TheHand(unittest.TestCase):
         self.assertEqual(self.screen.shown, [])
         self.assertEqual([x[0] for x in self.screen.reached], [0, 1, 2])
         self.assertEqual(self.screen.reached[0][1:], (self.MENU, (320, 200)))
+
+    def test_a_small_menu_of_a_window_that_was_active(self):
+        # as a menu opens, the title and the frame of the window that was
+        # active turn gray, and they stay so once it is closed: most of what
+        # changed has not changed again, but the menu is gone. (On Windows
+        # the hand took it for one that stays, and its press beside it gave
+        # the keyboard to the desktop: the next menus did stay)
+        self.screen.title, self.screen.stays = (0, 126, 320, 200), None
+        self.screen.opens[30, 8] = 0.3, (20, 24, 120, 72)
+        self.screen.tells = True
+        said = self.hand.do('look\npress 30,8\nopened 5000\ntake g01-menu\naway\n')
+        self.assertEqual(len(said), 2, said)
+        self.assertTrue(said[1].startswith('took g01-menu '), said)
+        self.assertEqual(self.screen.shown, [])
+        self.assertEqual([x[0] for x in self.screen.reached], [0])
+        self.assertEqual(self.screen.did, [('press', 30, 8), ('key', 'Escape')])
+
+    def test_a_submenu_where_the_system_says_what_is_open(self):
+        self.screen.tells = True
+        said = self.hand.do('look\npress 30,8\nopened 5000\nonto 60,90\ntake g01-submenu\naway\n')
+        self.assertEqual(said[1:], ['took g01-submenu 20,24,230,160'])
+        self.assertEqual(self.screen.shown, [])
+        # (once for each of the two, and not once more)
+        self.assertEqual(self.screen.did[-2:], [('key', 'Escape')] * 2)
+        self.assertEqual(self.screen.did.count(('key', 'Escape')), 2)
+
+    def test_what_the_system_says_is_still_open(self):
+        self.screen.tells, self.screen.closes = True, False
+        said = self.hand.do('look\npress 30,8\nopened 5000\ntake g14-open\naway\n')
+        self.assertEqual(said[-1], 'failed away: what opened at (20, 24, 120, 124) is still there after Escape')
+
+    def test_the_ide_brought_to_the_front(self):
+        self.assertEqual(self.hand.do('front 4711\nlook\n'), [])
+        self.assertEqual(self.screen.did, [('front', '4711')])
+        self.screen.elsewhere = True
+        self.assertEqual(self.hand.do('front 4711\nlook\n'), ['said another program was in front'])
 
     def test_a_dialog_smaller_than_awaited_does_not_stay(self):
         # it is no picture, but the script waits for the dialog to end
@@ -1059,6 +1121,66 @@ class WindowsOut(unittest.TestCase):
         for system in more.LinuxSystem(), more.MacSystem():
             self.assertEqual(system.clear(), [])
             system.restore()
+            self.assertIsNone(system.open((0, 0, 10, 10)))
+
+    def system(self, user32):
+        with mock.patch.object(more.ctypes, 'WinDLL', lambda name, **kw: user32, create=True), \
+                mock.patch.object(more.ctypes, 'WINFUNCTYPE', more.ctypes.CFUNCTYPE, create=True):
+            return more.WindowsSystem()
+
+    def test_whether_a_menu_or_a_dialog_is_open(self):
+        menus, at = [], {}
+        user32 = mock.MagicMock()
+
+        def find(parent, after, name, title):
+            self.assertEqual((parent, name, title), (None, '#32768', None))
+            its = [None] + [x for x, visible in menus]
+            return (its[its.index(after) + 1:] or [None])[0]
+        user32.FindWindowExW = mock.Mock(side_effect=find)
+        user32.IsWindowVisible = mock.Mock(side_effect=lambda window: dict(menus)[window])
+        user32.WindowFromPoint = mock.Mock(side_effect=lambda point: at.get((point.x, point.y), (0, 'WorkerW'))[0])
+        user32.GetAncestor = mock.Mock(side_effect=lambda window, which: {(31, 2): 30}.get((window, which), window))
+        user32.GetClassNameW = mock.Mock(side_effect=lambda window, into, size: setattr(
+            into, 'value', {30: '#32770', 40: 'OXTWindow'}.get(window, 'WorkerW')))
+        system = self.system(user32)
+        box = 100, 100, 300, 200
+        self.assertIs(system.open(box), False)
+        menus[:] = [(21, 0)]  # (one that is kept, not shown)
+        self.assertIs(system.open(box), False)
+        menus[:] = [(21, 0), (22, 1)]
+        self.assertIs(system.open(box), True)
+        # a dialog, by the button in its middle, but not a window of the IDE's
+        menus[:] = []
+        at[200, 150] = 40, 'a window'
+        self.assertIs(system.open(box), False)
+        at[200, 150] = 31, 'a button'
+        self.assertIs(system.open(box), True)
+        # which is the one that is asked to close
+        system.reach(2, box, (1024, 768))
+        user32.PostMessageW.assert_called_once_with(30, 0x10, 0, 0)
+
+    def test_the_keyboard_for_the_ide(self):
+        # window: its process
+        windows = {51: 9, 52: 4711, 53: 4711}
+        told, front = [], [51]
+        user32 = mock.MagicMock()
+        user32.GetForegroundWindow = mock.Mock(side_effect=lambda: front[0])
+        user32.GetWindowThreadProcessId = mock.Mock(side_effect=lambda window, into: setattr(
+            into._obj, 'value', windows.get(window, 0)))
+        user32.keybd_event = mock.Mock(side_effect=lambda *x: told.append(('key',) + x[:3]))
+        user32.SetForegroundWindow = mock.Mock(side_effect=lambda window: told.append(('front', window)))
+        system = self.system(user32)
+        with mock.patch.object(system, 'windows', lambda: [(x, '') for x in windows]), \
+                mock.patch.object(more.time, 'sleep', lambda seconds: None):
+            self.assertIs(system.front('4711'), True)
+            # (without Alt before it Windows does not do it)
+            self.assertEqual(told, [('key', 0x12, 0, 0), ('key', 0x12, 0, 2), ('front', 52)])
+            told.clear()
+            front[0] = 53
+            self.assertIs(system.front('4711'), False)
+            front[0] = None
+            self.assertIs(system.front('4712'), False)  # (it has no window)
+            self.assertEqual(told, [])
 
 
 class Display:
@@ -1426,6 +1548,12 @@ class Windows(unittest.TestCase):
     def test_a_window_that_is_no_dialog_is_left_alone(self):
         # (the desktop's own, which is under every point)
         more.WindowsSystem().reach(2, (0, 0, 2, 2), (1024, 768))
+
+    def test_no_menu_is_open_and_no_window_is_of_no_process(self):
+        # (asked, and nothing done: what is in front stays there)
+        system = more.WindowsSystem()
+        self.assertIs(system.open((0, 0, 2, 2)), False)
+        self.assertIs(system.front('4294967295'), False)
 
     def test_a_window_is_minimized_and_comes_back(self):
         # one of its own: whose computer this is keeps theirs as they are

@@ -145,23 +145,33 @@ command moreGoesOn
 end moreGoesOn
 
 -- On the Mac the IDE must be the program in front for its menus to be in
--- the menu bar and for its dialogs to open in front
+-- the menu bar and for its dialogs to open in front, and on Windows for the
+-- keyboard to be its own: Escape closes no menu that opened without it
 function moreInFront
-   if the platform is "MacOS" then return "front" && the processID & return
+   if the platform is not "Linux" then return "front" && the processID & return
    return empty
 end moreInFront
 
--- The point pX,pY of the card of the stack pStack, on the screen. (That is
--- not always so far from the window's left and top: on the Mac the card of
--- a window with menus is scrolled up by their height)
+-- The point pX,pY of the card of the stack pStack, on the screen. (On the
+-- Mac the card of a window with menus is scrolled up by their height)
 function moreOnScreen pStack, pX, pY
-   local tDefault, tPoint
+   moreGlobalLoc pStack
+   return (the left of stack pStack + pX) & "," & (the top of stack pStack + pY - the vScroll of stack pStack)
+end moreOnScreen
+
+-- The engine's own answer to that is the globalLoc, and on the Mac it was
+-- another place than where the point is. So it is not asked where to press,
+-- but it is said when it is wrong: what the IDE opens beside a word or a
+-- control, the Script Editor's completions say, then opens elsewhere
+command moreGlobalLoc pStack
+   local tDefault, tSaid, tIs
    put the defaultStack into tDefault
    set the defaultStack to pStack
-   put globalLoc(pX & "," & pY) into tPoint
+   put globalLoc("0,0") into tSaid
    set the defaultStack to tDefault
-   return tPoint
-end moreOnScreen
+   put (the left of stack pStack) & "," & (the top of stack pStack - the vScroll of stack pStack) into tIs
+   if tSaid is not tIs then tourRecord "INFO" && sStep & ": the globalLoc of 0,0 in" && pStack && "is" && tSaid & ", and the point is at" && tIs
+end moreGlobalLoc
 
 -- Opens a menu with a press of the system's mouse at the point pPoint of
 -- the screen, takes its picture as pFile and closes it. pRight true: with
@@ -602,7 +612,7 @@ command moreContextAt pStack, pX, pY, pFile, pTargets
    if the platform is "MacOS" then put min(item 2 of tPoint, item 4 of the working screenRect - 440) into item 2 of tPoint
    tourMoveMouse tPoint
    tourWait 300
-   moreHand "look" & return & "ready" & return & "opened 6000" & return & "take" && pFile & return & "away"
+   moreHand moreInFront() & "look" & return & "ready" & return & "opened 6000" & return & "take" && pFile & return & "away"
    moreHandReady
    dispatch "revMenubarPopupContextualMenu" to stack "revMenuBar" with pTargets
    moreHandDone
@@ -781,7 +791,10 @@ command moreScriptEditor @rSE
    revIDEEditScriptOfObject tourSample("Push")
    put moreWindow("revNewScriptEditor", 1800) into rSE
    if rSE is empty then throw "no script editor opened:" && tourJoin(the openStacks)
+   -- (asked before it is moved too: a wrong one can come of either)
+   moreGlobalLoc rSE
    tourOnScreen rSE
+   moreGlobalLoc rSE
 end moreScriptEditor
 
 command moreEditorMenu pMenu, pFile
@@ -1741,14 +1754,14 @@ on tour_more_se_completions
    dispatch "menuPick" to tEdit with "Options|Autocomplete"
    try
       put the rect of stack tSE into tRect
-      moreHand moreInFront() & "press" && item 1 of tRect + the left of tField + 200 & "," & item 2 of tRect + the top of tField + 8
+      moreHand moreInFront() & "press" && moreOnScreen(tSE, the left of tField + 200, the top of tField + 8)
       moreHandDone
       tourWait 300
       select after line 1 of tField
       moreHand "key Return" & return & "type set the vis"
       moreHandDone
       tourWait 1500
-      tourRecord "INFO more-se-completions: the line typed is" && tourJoin(line 2 of tField) & "; open" && tourJoin(the openStacks)
+      tourRecord "INFO more-se-completions: the line typed is" && tourJoin(line 2 of the text of tField) & "; open" && tourJoin(the openStacks)
       tourShotRect (item 1 of tRect) & "," & (item 2 of tRect) & "," & (item 3 of tRect + 60) & "," & (item 4 of tRect), "g17-se-completions"
       moreHand "key Escape"
       moreHandDone
@@ -1788,7 +1801,7 @@ on tour_more_se_variables
    send "moreVariablesNow" && quote & tSE & quote & ",0" to me in 500 milliseconds
    -- (the debugger stops no script while the IDE is told that it is tested)
    dispatch "revSetTestEnvironment" to stack "Home" with false
-   moreHand moreInFront() & "press" && the left of stack kMoreStops + item 1 of the loc of tButton & "," & the top of stack kMoreStops + item 2 of the loc of tButton
+   moreHand moreInFront() & "press" && moreOnScreen(kMoreStops, item 1 of the loc of tButton, item 2 of the loc of tButton)
    repeat while sMoreVisual is empty and the milliseconds < tUntil
       tourWait 250
    end repeat
@@ -1808,6 +1821,9 @@ on moreVariablesNow pSE, pTries
       if pTries < 40 then
          send "moreVariablesNow" && quote & pSE & quote & "," & (pTries + 1) to me in 250 milliseconds
       else
+         -- (what the button's press met, say)
+         tourRecord "INFO more-se-variables: the mouse is over" && the mouseStack & "; open" && tourJoin(the openStacks)
+         tourShotScreen "g17-se-variables-failed"
          put "the script never stopped at its breakpoint" into sMoreVisual
       end if
       exit moreVariablesNow

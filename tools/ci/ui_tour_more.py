@@ -368,6 +368,11 @@ class System:
         """The windows clear() had out of the way, and the size of things,
         as they were."""
 
+    def open(self, box):
+        """Whether a menu, or at box a dialog of the system's, is open;
+        None where the system does not say."""
+        return None
+
 
 class LinuxSystem(System):
     """X11, by xdotool and ImageMagick's import: under xvfb-run too, whose
@@ -499,6 +504,12 @@ class WindowsSystem(System):
         user32.GetWindowLongW.argtypes, user32.GetWindowLongW.restype = [w.HWND, ctypes.c_int], w.LONG
         user32.GetWindowTextW.argtypes = [w.HWND, w.LPWSTR, ctypes.c_int]
         user32.ShowWindowAsync.argtypes = [w.HWND, ctypes.c_int]
+        user32.FindWindowExW.argtypes, user32.FindWindowExW.restype = [w.HWND, w.HWND, w.LPCWSTR, w.LPCWSTR], w.HWND
+        user32.IsWindowVisible.argtypes = [w.HWND]
+        user32.GetForegroundWindow.argtypes, user32.GetForegroundWindow.restype = [], w.HWND
+        user32.SetForegroundWindow.argtypes = [w.HWND]
+        user32.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
+        user32.GetWindowThreadProcessId.restype = w.DWORD
         user32.EnumDisplaySettingsW.argtypes = [w.LPCWSTR, w.DWORD, ctypes.c_void_p]
         user32.ChangeDisplaySettingsW.argtypes = [ctypes.c_void_p, w.DWORD]
         gdi32.CreateCompatibleDC.argtypes, gdi32.CreateCompatibleDC.restype = [w.HDC], w.HDC
@@ -713,18 +724,51 @@ class WindowsSystem(System):
             if shift:
                 self.user32.keybd_event(0x10, 0, 2, None)
 
+    def front(self, process):
+        """The keyboard for the program, unless a window of its own has it;
+        True when it had to be given. (Windows refuses that to a program
+        that is not in front itself, but not just after a press of Alt)"""
+        def its(window):
+            from ctypes import wintypes as w
+            number = w.DWORD()
+            self.user32.GetWindowThreadProcessId(window, ctypes.byref(number))
+            return number.value == int(process)
+        if its(self.user32.GetForegroundWindow()):
+            return False
+        for window, title in self.windows():
+            if its(window):
+                self.stroke(0x12)  # (VK_MENU)
+                self.user32.SetForegroundWindow(window)
+                return True
+        return False
+
+    def dialog(self, box):
+        """The dialog of the system's (the window class #32770) that is
+        seen in the middle of box, or None."""
+        from ctypes import wintypes as w
+        window = self.user32.WindowFromPoint(w.POINT((box[0] + box[2]) // 2, (box[1] + box[3]) // 2))
+        window = self.user32.GetAncestor(window, 2)  # (GA_ROOT)
+        name = ctypes.create_unicode_buffer(64)
+        self.user32.GetClassNameW(window, name, 64)
+        return window if name.value == '#32770' else None
+
+    def open(self, box):
+        # (a menu's window class)
+        menu = self.user32.FindWindowExW(None, None, '#32768', None)
+        while menu:
+            if self.user32.IsWindowVisible(menu):
+                return True
+            menu = self.user32.FindWindowExW(None, menu, '#32768', None)
+        return self.dialog(box) is not None
+
     def reach(self, attempt, box, screen):
         """What closes a window that Escape alone did not, the keyboard
-        being in another program's: a dialog of the system's (the window
-        class #32770) is asked to close, and a menu goes with a press
-        where nothing is, above the taskbar's end."""
+        being in another program's: a dialog of the system's is asked to
+        close, and a menu goes with a press where nothing is, above the
+        taskbar's end."""
         if attempt == 2:
-            from ctypes import wintypes as w
-            window = self.user32.WindowFromPoint(w.POINT((box[0] + box[2]) // 2, (box[1] + box[3]) // 2))
-            window = self.user32.GetAncestor(window, 2)  # (GA_ROOT)
-            name = ctypes.create_unicode_buffer(64)
-            self.user32.GetClassNameW(window, name, 64)
-            if name.value == '#32770':
+            window = self.dialog(box)
+            if window:
                 self.user32.PostMessageW(window, 0x10, 0, 0)  # (WM_CLOSE)
         elif attempt == 4:
             self.press(screen[0] - 12, screen[1] - round(72 * self.times))
@@ -883,8 +927,10 @@ class Hand:
         self.box = None
 
     def act_front(self, words):
-        """front PROCESS: the Mac, the IDE brought to the front"""
-        self.system.front(words)
+        """front PROCESS: the Mac and Windows, the IDE brought to the
+        front, so that it has the keyboard"""
+        if self.system.front(words):
+            self.said.append('said another program was in front')
         self.sleep(0.5)
 
     def point(self, words):
@@ -1003,6 +1049,11 @@ class Hand:
             return
         opened, box = self.now, self.box
         tiles = changed_tiles(self.first, opened)
+        # a system that says whether a menu is open is asked. The menu can
+        # be the smaller part of what changed: the title and the frame of
+        # the window that was active before it are drawn in other colours,
+        # and need not change back
+        tells = self.system.open(box)
         for attempt in range(5):
             self.system.reach(attempt, box, opened[:2])
             if attempt != 4:
@@ -1010,7 +1061,10 @@ class Hand:
             until = self.clock() + 0.8
             while self.clock() < until:
                 self.sleep(0.1)
-                if len(tiles & changed_tiles(opened, self.system.look())) >= 0.6 * len(tiles):
+                if tells:
+                    if not self.system.open(box):
+                        return
+                elif len(tiles & changed_tiles(opened, self.system.look())) >= 0.6 * len(tiles):
                     if self.within and attempt == 0:
                         # (a submenu larger than its menu can be most of
                         # it: once more for the menu)
