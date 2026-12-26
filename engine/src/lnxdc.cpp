@@ -97,15 +97,6 @@ MCScreenDC::~MCScreenDC()
 		delete colornames;
 		delete allocs;
 	}
-	
-	while (pendingevents != NULL)
-	{
-		MCEventnode *tptr =(MCEventnode *)pendingevents->remove
-		                   (pendingevents);
-		
-		if ( tptr != NULL ) 
-			delete tptr;
-	}
 }
 
 

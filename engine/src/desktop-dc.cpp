@@ -864,12 +864,14 @@ Boolean MCScreenDC::wait(real8 duration, Boolean dispatch, Boolean anyevent)
 		// Get the time now
 		curtime = clocktime();
 		
-		// And work out how long to sleep for.
+		// And work out how long to sleep for. (OXT-Beyond: not at all when a
+		// script has quit. One that did so when the engine had just started, and
+		// with no event left, made it wait for a minute.)
 		real8 t_sleep;
 		t_sleep = 0.0;
 		if (curtime >= exittime)
 			done = True;
-		else if (!done && eventtime > curtime)
+		else if (!done && !MCquit && eventtime > curtime)
 			t_sleep = MCMin(eventtime - curtime, exittime - curtime);
 		
 		// IM-2014-06-25: [[ Bug 12671 ]] If there are runloop actions then set a timeout instead of waiting for the next event

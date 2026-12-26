@@ -49,6 +49,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "system.h"
 #include "dispatch.h"
 #include "scriptpt.h"
+#include "diagnostics.h"
 
 #if defined(_MACOSX)
 #include <mach-o/dyld.h>
@@ -3172,6 +3173,23 @@ __MCU_library_load_verbatim(MCStringRef p_path,
         
         return false;
     }
+    
+#if defined(_LINUX_DESKTOP)
+    // OXT-Beyond: a library that the engine cannot use beside its own is not
+    // used (lnxmisc.cpp says which, and why)
+    extern MCStringRef MCLinuxLibraryUnfit(MCSLibraryRef p_library);
+    MCStringRef t_unfit = MCLinuxLibraryUnfit(r_library);
+    if (t_unfit != nullptr)
+    {
+        MCValueRelease(r_library);
+        r_library = nullptr;
+        x_failure.file_exists = true;
+        x_failure.reason.Reset(t_unfit);
+        // (a stack's externals that cannot be loaded are left out without a word)
+        MCDiagnosticsWriteEngineLine("%@ was not loaded: %@", p_path, t_unfit);
+        return false;
+    }
+#endif
     
     return true;
 }

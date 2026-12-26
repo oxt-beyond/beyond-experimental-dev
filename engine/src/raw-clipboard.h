@@ -145,13 +145,16 @@ public:
     // Ensures that all updates to the clipboard have been synchronised with the
     // system -- note that this does not guarantee that the *data* has been
     // uploaded somewhere; just that the meta-data is up-to-date.
+    //
+    // Does nothing if neither this clipboard nor its items have been changed
+    // since the last push or pull.
     virtual bool PushUpdates() = 0;
     
     // Fetches the latest changes from the system clipboard.
     //
     // Note that if the clipboard is not owned, this will discard the contents
     // of this clipboard object in favour of the newer updates from the system's
-    // clipboard.
+    // clipboard. If they can't be had it returns false, with no contents.
     virtual bool PullUpdates() = 0;
     
     // Uploads all the offered representations to the clipboard to ensure that

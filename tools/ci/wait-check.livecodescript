@@ -20,12 +20,18 @@ script "oxt_wait_check"
 -- while that script presses the mouse on it. Every message that comes is a
 -- line: how long after the start of its wait it came, and its name.
 --
+-- Then it does each of kKinds for as long, and that script presses Control-period
+-- meanwhile. An error stops the handler, so errorDialog goes on with the next. A
+-- read from a socket says in the result that it was interrupted. The last must not
+-- be stopped, and the stack gets the key when it has ended.
+--
 -- Environment: OXT_WAIT_LOG (the file the lines go to). The window is at
 -- 100,100 on the screen, 300 pixels wide and high.
 
 constant kWait = 5000
+constant kKinds = "wait,loop,shell,read,protected"
 
-local sStart, sPort
+local sStart, sPort, sKind
 
 on startup
    insert the script of me into back
@@ -48,8 +54,55 @@ on beginWaits
    logLine "READY"
    wait kWait milliseconds with messages
    logLine "WAITED"
-   quit
+
+   put 0 into sKind
+   send "nextKind" to me in 0 milliseconds
 end beginWaits
+
+on nextKind
+   local tKind, tEnd, tFound
+   add 1 to sKind
+   put item sKind of kKinds into tKind
+   if tKind is empty then
+      quit
+      exit nextKind
+   end if
+
+   set the allowInterrupts to (tKind is not "protected")
+   put the milliseconds into sStart
+   logLine "BEGIN" && tKind
+   switch tKind
+      case "wait"
+      case "protected"
+         wait kWait milliseconds
+         break
+      case "loop"
+         put the milliseconds + kWait into tEnd
+         repeat until the milliseconds >= tEnd
+            wait 50 milliseconds
+         end repeat
+         break
+      case "shell"
+         get shell("sleep" && kWait div 1000)
+         break
+      case "read"
+         read from socket ("127.0.0.1:" & sPort) for 1 line
+         put the result into tFound
+         break
+   end switch
+   if tKind is "protected" then put the interrupt into tFound
+   logLine "ENDED" && tKind && tFound
+   send "nextKind" to me in 500 milliseconds
+end nextKind
+
+on errorDialog
+   logLine "STOPPED" && item sKind of kKinds
+   send "nextKind" to me in 0 milliseconds
+end errorDialog
+
+on commandKeyDown pKey
+   logLine "KEY" && pKey
+end commandKeyDown
 
 on skAccepted pSocket
    read from socket pSocket for 1 line with message "skAsked"

@@ -22,7 +22,8 @@ set the allowInterrupts to the hilite of button 1
 
 Value (bool):
 The <allowInterrupts> property is true or false.
-By default, the <allowInterrupts> <property> is true.
+By default, the <allowInterrupts> <property> is true in the development
+environment, and false in a standalone application.
 
 Description:
 Use the allowInterrrupts <property> to prevent users from interrupting

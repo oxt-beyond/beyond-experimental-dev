@@ -240,6 +240,15 @@
 				#   4800: performance warning about cast to bool
 				#   4244: possible loss of data due to int-like truncation
 				'DisableSpecificWarnings': '4577;4800;4244',
+
+				# The C++ standard of everything that names no other: C++17,
+				# as on every platform (tools/ci/tests/test_cxx_standard.py).
+				# This gyp has no name for Visual Studio's own setting,
+				# LanguageStandard, so it goes to the compiler as it is.
+				'AdditionalOptions':
+				[
+					'/std:c++17',
+				],
 			},
 			
 			'VCLibrarianTool':

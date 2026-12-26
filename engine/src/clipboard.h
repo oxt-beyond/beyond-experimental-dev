@@ -14,6 +14,10 @@
  You should have received a copy of the GNU General Public License
  along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 
 #ifndef CLIPBOARD_H
 #define CLIPBOARD_H
@@ -38,6 +42,11 @@ public:
     // Explicit synchronisation (via Push/PullUpdates) is not affected by
     // locking.
     //
+    // Locking always locks, and has to be undone by unlocking. If it returns
+    // false, the contents of the OS' clipboard could not be fetched and this
+    // one is empty. A caller that is about to clear it need not have them
+    // fetched.
+    //
     // Unlocking can only fail if there are changes to be written out to the OS'
     // clipboard; it will always succeed when only reads were performed.
     //
@@ -49,6 +58,41 @@ public:
     
     // Indicates whether the clipboard is currently locked
     bool IsLocked() const;
+    
+    // Keeps a clipboard locked for as long as it exists
+    class AutoLock
+    {
+    public:
+        explicit AutoLock(const MCClipboard* p_clipboard, bool p_skip_pull = false) :
+          m_clipboard(p_clipboard),
+          m_is_current(p_clipboard->Lock(p_skip_pull))
+        {
+        }
+        
+        ~AutoLock()
+        {
+            if (m_clipboard != nullptr)
+                m_clipboard->Unlock();
+        }
+        
+        AutoLock(const AutoLock&) = delete;
+        AutoLock& operator=(const AutoLock&) = delete;
+        
+        // What locking it returned
+        bool IsCurrent() const { return m_is_current; }
+        
+        // Unlocks it now, and returns what that returns
+        bool Unlock()
+        {
+            const MCClipboard *t_clipboard = m_clipboard;
+            m_clipboard = nullptr;
+            return t_clipboard->Unlock();
+        }
+        
+    private:
+        const MCClipboard* m_clipboard;
+        bool m_is_current;
+    };
     
     // Clears the contents of this clipboard.
     void Clear();
@@ -67,11 +111,9 @@ public:
     bool PullUpdates() const;
     
     // Pushes local changes to the OS clipboard, overwriting its contents. This
-    // is implied when the lock count goes from one to zero and there have been
-    // changes made locally.
-    //
-    // If forced, the clipboard will be pushed even in the absence of changes.
-    bool PushUpdates(bool p_force = false) const;
+    // is implied when the lock count goes from one to zero. Does nothing if
+    // nothing has been changed locally.
+    bool PushUpdates() const;
     
     // Ensures all data in this clipboard has been pushed out to the OS'
     // clipboard. This means that the data will still be available after
@@ -96,7 +138,10 @@ public:
     // For example, on an OSX system, text will be added in 3 encodings:
     // UTF-16, UTF-8 and MacRoman.
     bool AddFileList(MCStringRef p_file_names);
-    bool AddText(MCStringRef p_string);
+    //
+    // Text on its own replaces styled text that is there, unless both are said
+    // to belong together.
+    bool AddText(MCStringRef p_string, bool p_keep_styles = false);
     bool AddLiveCodeObjects(MCDataRef p_picked_objects);
     bool AddLiveCodeStyledText(MCDataRef p_picked_text);
     bool AddLiveCodeStyledTextArray(MCArrayRef p_styled_text);
@@ -183,6 +228,9 @@ public:
     static MCClipboard* CreateSystemSelectionClipboard();
     static MCClipboard* CreateSystemDragboard();
     
+    // Wraps any other clipboard, which it takes over from the caller
+    static MCClipboard* Create(MCRawClipboard* p_clipboard);
+    
 	bool IsDragboard() const;
 private:
     
@@ -194,10 +242,6 @@ private:
     
     // Private data (if any) added to this clipboard
     MCAutoDataRef m_private_data;
-    
-    // Set whenever a modification is made to the clipboard. No updates are
-    // pushed if no modifications have been made.
-    bool m_dirty;
     
     
     // Constructor and destructor
@@ -216,7 +260,7 @@ private:
     static MCStringRef ConvertStyledTextToHTML(MCDataRef p_pickled_text);
     static MCArrayRef ConvertStyledTextToStyledTextArray(MCDataRef p_pickled_text);
     static MCDataRef ConvertRTFToStyledText(MCDataRef p_rtf_data);
-    static MCDataRef ConvertHTMLToStyledText(MCStringRef p_html_string);
+    static MCDataRef ConvertHTMLToStyledText(MCStringRef p_html_string, bool p_is_decoded = false);
     static MCDataRef ConvertStyledTextArrayToStyledText(MCArrayRef p_styles);
     static MCDataRef ConvertTextToStyledText(MCStringRef p_text);
     
@@ -230,9 +274,6 @@ private:
 	// Utility function that examines an HTML fragment to guess its encoding
 	// Defaults to UTF-8 if it can't be automatically determined
 	static MCStringEncoding GuessHTMLEncoding(MCDataRef p_html_data);
-    
-    // Private utility class for clipboard locking
-    class AutoLock;
 };
 
 

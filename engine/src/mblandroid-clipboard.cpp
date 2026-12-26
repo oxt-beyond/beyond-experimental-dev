@@ -14,6 +14,10 @@
  You should have received a copy of the GNU General Public License
  along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 
 
 #include "mblandroid-clipboard.h"
@@ -75,14 +79,16 @@ bool MCAndroidRawClipboard::AddItem(MCRawClipboardItem* p_item)
     return false;
 }
 
+// No clipboard of the system's is behind this one, so there is nothing to push
+// or to fetch, and no failure either: scripts find a clipboard that is empty
 bool MCAndroidRawClipboard::PushUpdates()
 {
-    return false;
+    return true;
 }
 
 bool MCAndroidRawClipboard::PullUpdates()
 {
-    return false;
+    return true;
 }
 
 bool MCAndroidRawClipboard::FlushData()

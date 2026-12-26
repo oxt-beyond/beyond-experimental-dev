@@ -1380,23 +1380,6 @@ bool MCModePreWaitNextEvent(Boolean anyevent)
 
 ////////////////////////////////////////////////////////////////////////////////
 //
-//  Implementation of Linux-specific mode hooks for STANDALONE mode.
-//
-
-#ifdef _LINUX
-
-void MCModePreSelectHook(int& maxfd, fd_set& rfds, fd_set& wfds, fd_set& efds)
-{
-}
-
-void MCModePostSelectHook(fd_set& rfds, fd_set& wfds, fd_set& efds)
-{
-}
-
-#endif
-
-////////////////////////////////////////////////////////////////////////////////
-//
 // Implementation of internal verbs
 //
 

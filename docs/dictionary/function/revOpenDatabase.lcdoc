@@ -99,7 +99,8 @@ used.
 rwTimeout (integer):
 (MySQL Only)  A number specifying the database read/write timeout in
 whole seconds. Defaults to 20 seconds if empty or not a positive
-integer. If 0, the connection never times out.
+integer. If 0, the connection never times out. Except on Windows, the
+driver waits three times this long for the answer to a query.
 
 autoReconnect (bool):
 (MySQL Only) A boolean specifying if the driver should attempt to

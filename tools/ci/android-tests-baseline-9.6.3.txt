@@ -177,6 +177,7 @@ lcs: core/engine/properties-prop: TestPropertiesOfTemplateVideoClip  # 9.6.3 qui
 lcs: core/engine/properties-prop: TestSetPropertiesOfTemplateEPSRoundTrip  # 9.6.3 quits on these properties (issue 518)
 lcs: core/execution/deletion-in-messages: TestACardDeletesItselfWhenItCloses  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/execution/deletion-in-messages: TestDeleteAGroupOfSeveralCards  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/deletion-in-messages: TestDeleteAGroupThatIsEdited  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/execution/deletion-in-messages: TestDeleteAGroupThatItsHandlerUngroups  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/execution/deletion-in-messages: TestDeleteANewStack  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/execution/deletion-in-messages: TestDeleteAnUngroupedGroup  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
@@ -194,6 +195,7 @@ lcs: core/execution/deletion-in-messages: TestDeleteWhatIsNew  # 9.6.3 stops whe
 lcs: core/execution/deletion-in-messages: TestDeleteWhenTheSelectionChanges  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/execution/deletion-in-messages: TestEachCardDeletesItselfWhenItOpens  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/execution/deletion-in-messages: TestEditAGroup  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/deletion-in-messages: TestEditAGroupWhenTheCardLosesTheFocus  # 9.6.3 does not get to the end of it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/execution/deletion-in-messages: TestGroupWhenTheStackOfTheLastGroupIsGone  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/execution/deletion-in-messages: TestUndoWhenWhatItWasOnIsGone  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/execution/deletion-in-messages: TestUngroup  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
@@ -215,6 +217,7 @@ lcs: core/field/bidi-order: TestTextAfterAClosedEmbedding
 lcs: core/field/bidi-order: TestTextAfterAClosedIsolate
 lcs: core/field/bidi-order: TestZWNJInAWord
 lcs: core/field/effective-textFont-of-chunk: TestEffectiveTextFontOfChunkOwnFont  # 9.6.3 answers the field's font for every chunk (LiveCode bug 22103); fixed in OXT-Beyond's engine (#740)
+? lcs: core/field/flagged-range-backwards: TestARangeThatEndsBeforeItStarts  # 9.6.3 gives a piece of the field's text a length below 0, which can crash it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/flaggedRanges-of-chunks: TestFlaggedRangesOfCharacters  # 9.6.3 counts the flaggedRanges of a part of a field from the wrong character; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/flaggedRanges-of-chunks: TestFlaggedRangesOfLines  # 9.6.3 counts the flaggedRanges of a part of a field from the wrong character; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/flaggedRanges-of-chunks: TestFlaggedRangesOfNothing  # 9.6.3's engine hangs: the flaggedRanges of a line without text; fixed in OXT-Beyond's engine (December 2026)
@@ -325,6 +328,7 @@ lcs: core/filters/binary-encodings: TestBinaryEncodeEncodings  # 9.6.3's engine 
 lcs: core/filters/filters: TestFiltersConversionWithoutEncoding  # 9.6.3's engine stops the app: a "u" with no encoding in the format of binaryEncode; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/filters/filters: TestFiltersMessageDigestUnknownType
 ? lcs: core/filters/filters: TestFiltersUrldecodeTrailingPercent # 9.6.3's engine reads one byte past the text for a trailing %, so the result changes from run to run (fixed in OXT-Beyond's, #694)
+? lcs: core/graphics/bmp: TestBMPOfOS2  # 9.6.3 crashed in this test in run 51880365706 (the system stopped the app for a write outside of its memory, here or in one of the 18 tests that the app had run before) and passed it in the runs before
 ? lcs: core/graphics/bmp: TestBMPWithARunMissing  # 9.6.3 does not clear the memory of an RLE BMP, so what it held can show in the pixels a delta passes; fixed in #699
 ? lcs: core/graphics/damaged-images: TestBMPOf12BitsAPixelIsBlackPastItsRow  # 9.6.3 reads the pixels past the end of its row from memory; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/damaged-images: TestBMPOf15BitFieldsIsNotTaken  # 9.6.3 crashes on this picture; fixed in OXT-Beyond's engine (December 2026)
@@ -435,6 +439,7 @@ lcs: core/interface/hypercard-import: TestHyperCardImportSoundHeaders
 lcs: core/interface/hypercard-import: TestHyperCardImportStack
 lcs: core/interface/hypercard-import: TestHyperCardImportStyledText
 lcs: core/interface/hypercard-import: TestHyperCardImportVersion1
+lcs: core/interface/hypercard-import: TestHyperCardImportedButtonsAreSaved  # 9.6.3 cannot compile this file's script, as for the tests above
 lcs: core/interface/image-paintcompression-none: TestNoneCompressesWithThePaintCompressionThen  # 9.6.3 has no paintCompression "none"
 lcs: core/interface/image-paintcompression-none: TestNoneGivesTheDataRleGives  # 9.6.3 has no paintCompression "none"
 lcs: core/interface/image-paintcompression-none: TestNoneImageClonesAndCrops  # 9.6.3 has no paintCompression "none"
@@ -452,6 +457,8 @@ lcs: core/interface/image-undo: TestRotateImageWorks
 lcs: core/interface/interface: TestImageIntersect
 lcs: core/interface/interface: TestIntersectWithRectangle
 lcs: core/interface/interface: TestPenBackAndFillBackOfAnObject # 9.6.3's engine stops the app: the penBack of an object reads an unset answer (fixed in OXT-Beyond's, #583)
+lcs: core/interface/interfaceui: TestBug11799Part1  # a new stack does not get the focus on Android (bug 11799)
+lcs: core/interface/interfaceui: TestBug11799Part2  # a new stack does not get the focus on Android (bug 11799)
 lcs: core/interface/modifier-raw-keys: TestModifierRawKeysNameAsBefore  # 9.6.3 cannot compile the script: the modifierRawKeys, new in 0.2.9
 lcs: core/interface/modifier-raw-keys: TestModifierRawKeysProperty  # 9.6.3 cannot compile the script: the modifierRawKeys, new in 0.2.9
 lcs: core/interface/number-properties: TestObjectPropertiesThatAreNoNumber  # 9.6.3's first error for a property that is a number, set to none (453), is there or not by what was in memory; fixed in OXT-Beyond's engine (December 2026)

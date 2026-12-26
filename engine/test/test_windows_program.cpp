@@ -19,7 +19,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 //
 // Nothing of the engine is used here, so this can be built by itself, for
 // example on Linux with MinGW (it runs there with Wine):
-//   x86_64-w64-mingw32-g++ -std=c++14 -DWINVER=0x0601 -D_WIN32_WINNT=0x0601
+//   x86_64-w64-mingw32-g++ -std=c++17 -DWINVER=0x0601 -D_WIN32_WINNT=0x0601
 //     -static -iquote engine/src -Ilibcpptest/googletest/googletest/include
 //     -Ilibcpptest/googletest/googletest engine/test/test_windows_program.cpp
 //     engine/src/dskw32program.cpp engine/src/processoutput.cpp

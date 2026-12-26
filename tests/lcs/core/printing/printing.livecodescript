@@ -220,6 +220,49 @@ on TestPDFPrinterCancelWithLinks
    TestAssert "a reset pdf with links leaves no file", there is not a file tFile
 end TestPDFPrinterCancelWithLinks
 
+-- OXT-Beyond: a page that is printed again makes the same PDF, but for the
+-- time it was made. On Windows, the fonts that a line's letters are in were
+-- looked for by bytes that nothing had set, so a line with accents was one
+-- piece of text in one PDF and two in another (engine/src/w32textlayout.cpp)
+on TestPDFPrinterTheSameEachTime
+   TestSkipIfNot "external", "revpdfprinter"
+
+   local tFile, tStack, tCode, tText, tPDF, tFirst, tFrom, tDiffer, tTime
+   put TestGetTestBuildFolder() & slash & "test-same.pdf" into tFile
+   create stack
+   put it into tStack
+   set the defaultStack to the short name of tStack
+   create field "Words"
+   set the rect of field "Words" to 20, 20, 380, 380
+   -- (Latin with accents, two of them characters of their own, Greek and
+   -- Cyrillic, with plain words between)
+   repeat for each item tCode in "E9,E8,20,159,17E,20,65,301,20,61,308,20,3B1,3B2,3AD,20,430,431,451"
+      put numToCodepoint(baseConvert(tCode, 16, 10)) after tText
+   end repeat
+   set the text of field "Words" to tText && "plain words," && tText && "and more of them" & return & tText
+
+   repeat with tTime = 1 to 6
+      open printing to pdf tFile
+      print card 1 of tStack
+      close printing
+      put URL ("binfile:" & tFile) into tPDF
+      delete file tFile
+      put byteOffset("/CreationDate (", tPDF) into tFrom
+      if tFrom is 0 then
+         put "no date in the PDF of time" && tTime & return after tDiffer
+         next repeat
+      end if
+      delete byte tFrom to tFrom + 14 + byteOffset(")", tPDF, tFrom + 14) of tPDF
+      if tTime is 1 then
+         put tPDF into tFirst
+      else if tPDF is not tFirst then
+         put "time" && tTime && "differs" & return after tDiffer
+      end if
+   end repeat
+   TestDiagnostic tDiffer
+   TestAssert "the same page makes the same pdf each time", tDiffer is empty and tFirst begins with "%PDF"
+end TestPDFPrinterTheSameEachTime
+
 -- OXT-Beyond: "~" names the home folder in the path of a PDF, as it does
 -- in any file's (open file, URL "file:"). "open printing to pdf" took it
 -- for a folder named "~" in the default folder, so printing to "~/x.pdf"

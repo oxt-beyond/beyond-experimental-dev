@@ -48,6 +48,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "notify.h"
 #include "dispatch.h"
 #include "notify.h"
+#include "wakeup.h"
 #include "mode.h"
 #include "eventqueue.h"
 #include "socket_list.h"
@@ -58,6 +59,10 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "exec.h"
 #include "async.h"
+
+#if defined(_LINUX_SERVER)
+#include <unistd.h>
+#endif
 
 class MCNullPrinter: public MCPrinter
 {
@@ -992,6 +997,18 @@ Boolean MCUIDC::wait(real8 duration, Boolean dispatch, Boolean anyevent)
     Boolean abort = False;
 	Boolean done = False;
 	Boolean donepending = False;
+
+	// OXT-Beyond: in the server engine on Linux "wait for messages" ends, and
+	// "wait until" looks at its condition again, when there is something to read
+	// from the standard input, or that is at its end. All waits looked there in
+	// LiveCode, and nothing reads it: so a "wait 10 seconds" went round and round
+	// until its time was over, with the input of a service or a cron job always.
+	int t_input = -1;
+#if defined(_LINUX_SERVER)
+	if (anyevent)
+		t_input = STDIN_FILENO;
+#endif
+
 	do
 	{
 		// IM-2014-03-06: [[ revBrowserCEF ]] call additional runloop callbacks
@@ -1022,7 +1039,7 @@ Boolean MCUIDC::wait(real8 duration, Boolean dispatch, Boolean anyevent)
         
 		if (curtime < eventtime)
 		{
-			done = m_clock->Wait(donepending || t_dispatched || t_signalled ? 0 : eventtime - curtime, 0);
+			done = m_clock->Wait(donepending || t_dispatched || t_signalled ? 0 : eventtime - curtime, t_input);
 			curtime = clocktime();
 		}
 		else
@@ -1043,7 +1060,7 @@ Boolean MCUIDC::wait(real8 duration, Boolean dispatch, Boolean anyevent)
 			// Windows without windows: a script that only ever waited for no
 			// time at all got no message of a socket there.
 			if (dispatch && MCsockets.GetCount() != 0)
-				done = m_clock->Wait(0, 0);
+				done = m_clock->Wait(0, -1);
 #endif
 		}
 	}
@@ -1063,7 +1080,7 @@ void MCUIDC::pingwait(void)
 #if defined(_DESKTOP) && defined(FEATURE_NOTIFY)
 	// MW-2013-06-14: [[ DesktopPingWait ]] Use the notify mechanism to wake up
 	//   any running wait.
-	MCNotifyPing(false);
+	MCWakeUp();
 #endif
 }
 

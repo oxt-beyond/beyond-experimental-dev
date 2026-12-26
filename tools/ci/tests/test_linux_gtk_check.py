@@ -65,8 +65,14 @@ class JudgeTest(unittest.TestCase):
                                       'adjustment with non-zero page size is deprecated\n'), [])
         for line in ("(Standalone:17): Gdk-CRITICAL **: 16:29:54.770: gdk_window_get_width: assertion 'GDK_IS_WINDOW'",
                      '(Standalone:17): Gtk-WARNING **: 16:29:54.770: Theme parsing error',
-                     'dbind-WARNING **: 16:29:54.770: AT-SPI: Error retrieving accessibility bus address'):
+                     'dbind-WARNING **: 16:29:54.770: AT-SPI: Error retrieving accessibility bus address',
+                     '(Standalone:17): GLib-GObject-CRITICAL **: 11:28:53.101: Attempting to freeze the notification '
+                     'queue for object GtkButton[0x3ee7e50]'):
             self.assertEqual(lgc.warnings('a line\n' + line + '\n'), [line])
+        # (GTK 2 with a newer GLib, as it ends)
+        self.assertEqual(lgc.warnings(
+            '(Standalone:17): GLib-GObject-CRITICAL **: 11:28:53.101: Attempting to thaw the notification queue for '
+            'object GtkSettings[0x3ee7e50]; Property notification does not work during instance finalization.\n'), [])
 
     def test_the_environment_of_what_it_starts(self):
         given = {'PATH': '/bin', 'HOME': '/home/me'}
@@ -85,6 +91,7 @@ RECTS = {
     'Field': (10, 10, 70, 40), 'Coloured': (80, 10, 140, 40), 'List': (150, 10, 210, 40), 'Combo': (220, 10, 280, 40),
     'Clear': (10, 50, 70, 80), 'Slider true': (80, 50, 160, 76), 'Slider false': (80, 80, 160, 106),
     'Upright true': (170, 50, 196, 130), 'Upright false': (200, 50, 226, 130),
+    'Low': (80, 110, 160, 130), 'Lower': (80, 134, 160, 150), 'Narrow': (240, 50, 256, 130),
     'Menu true': (10, 100, 70, 124), 'Menu false': (10, 130, 70, 154),
 }
 WHITE, GREY, BLACK = (255, 255, 255), (180, 180, 180), (20, 20, 20)
@@ -110,12 +117,16 @@ class Painter:
         if inside is not None:
             self.fill(RECTS[name], inside, 1 + gap)
 
-    def slider(self, name, knob=True):
+    def slider(self, name, knob=True, across=None):
+        """In the middle of the slider, or of the first across points of it."""
         left, top, right, bottom = RECTS[name]
-        x, y = (left + right) // 2, (top + bottom) // 2
-        self.fill((left, y - 2, right, y + 2) if right - left > bottom - top else (x - 2, top, x + 2, bottom), GREY)
+        lies = right - left > bottom - top
+        across = across or (bottom - top if lies else right - left)
+        x, y = ((left + right) // 2, top + across // 2) if lies else (left + across // 2, (top + bottom) // 2)
+        self.fill((left, y - 2, right, y + 2) if lies else (x - 2, top, x + 2, bottom), GREY)
         if knob:
-            self.fill((x - 10, y - 10, x + 10, y + 10), WHITE)
+            half = min(20, across) // 2
+            self.fill((x - half, y - half, x + half, y + half), WHITE)
 
     def menu(self, name, arrow=BLACK):
         left, top, right, bottom = RECTS[name]
@@ -134,6 +145,8 @@ def painted(**faults):
     p.field('Clear', inside=faults.get('clear'))
     for name in ('Slider true', 'Slider false', 'Upright true', 'Upright false'):
         p.slider(name, knob=name != faults.get('no_knob'))
+    for name in ('Low', 'Lower', 'Narrow'):
+        p.slider(name, across=26 if name == faults.get('cut_off') else None)
     p.menu('Menu true')
     p.menu('Menu false', faults.get('disabled_arrow', (150, 150, 150)))
     return p.picture()
@@ -189,6 +202,17 @@ class LookTest(unittest.TestCase):
         self.assertEqual(lgc.knob_and_track(painted(), 'Slider false'), (20, 4))
         self.assertEqual(lgc.knob_and_track(painted(), 'Upright false'), (20, 4))
 
+    def test_a_low_slider_whose_knob_is_cut_off(self):
+        for name, what, off in (('Low', 'a low slider has all of its knob', [3, 6]),
+                                ('Lower', 'a lower slider has all of its knob', [3, 10]),
+                                ('Narrow', 'a narrow slider that stands has all of its knob', [3, 10])):
+            self.assertEqual(lgc.off_center(painted(), name), [0, 0])
+            picture = painted(cut_off=name)
+            self.assertEqual(lgc.off_center(picture, name), off)
+            self.assertEqual(failed(lgc.look_checks(picture)), [what])
+        self.assertEqual(lgc.off_center(Painter().picture(), 'Low'), [])
+        self.assertIn('a low slider has all of its knob', failed(lgc.look_checks(Painter().picture())))
+
     def test_the_arrow_of_a_disabled_menu(self):
         what = ["the arrow of a disabled option menu is fainter than an enabled one's"]
         for arrow in (BLACK, WHITE):
@@ -198,6 +222,49 @@ class LookTest(unittest.TestCase):
         self.assertEqual(lgc.read_rects(['CONTROLS 2', 'RECT "Field" 20,20,120,60', 'RECT "Slider true" -1,2,30,4',
                                          'RECT Field 1,2,3,4', 'READY']),
                          {'Field': (20, 20, 120, 60), 'Slider true': (-1, 2, 30, 4)})
+
+
+SANS, SERIF = 'LOOKS DejaVu Sans|14|%s|0,0,0', 'LOOKS DejaVu Serif|21|%s|0,0,0'
+LIGHT, OTHER = '246,245,244', '253,253,252'
+
+
+class SettingsTest(unittest.TestCase):
+    """What an engine has of a desktop whose settings change"""
+
+    def seen(self, *lines):
+        return [looks[0] if looks else None for looks in (lgc.looks_of([line]) for line in lines)]
+
+    def test_the_looks(self):
+        self.assertEqual(lgc.looks_of(['TIMES 2 7', 'READY', 'LOOKS A Font|13|250,250,250|0,0,0', SERIF % LIGHT]),
+                         [('A Font', 13, ['250,250,250', '0,0,0']), ('DejaVu Serif', 21, [LIGHT, '0,0,0'])])
+        # (an engine that has no font at all)
+        self.assertEqual(lgc.looks_of(['LOOKS |0||']), [('', 0, ['', ''])])
+
+    def test_an_engine_that_follows(self):
+        seen = self.seen(SANS % LIGHT, SERIF % LIGHT, SERIF % OTHER, SANS % LIGHT)
+        for gtk, checks in ((2, 4), (3, 6)):
+            results = lgc.follow_checks(seen, gtk)
+            self.assertEqual((len(results), failed(results)), (checks, []))
+
+    def test_one_that_keeps_what_it_had(self):
+        # the font that it started with, or its colours
+        for lines, gtk, faults in (
+                ((SANS % LIGHT, SANS % LIGHT, SANS % LIGHT, SANS % LIGHT), 3,
+                 ['it has the font DejaVu Serif 16 of the desktop'] * 2 + ['and the colours of the new theme']),
+                ((SANS % LIGHT, SERIF % LIGHT, SERIF % LIGHT, SANS % LIGHT), 3, ['and the colours of the new theme']),
+                ((SANS % LIGHT, SERIF % LIGHT, SERIF % OTHER, SANS % OTHER), 3,
+                 ['and those of the first one when it is back']),
+                # (with GTK 2 its theme may not be there)
+                ((SANS % LIGHT, SERIF % LIGHT, SERIF % LIGHT, SANS % LIGHT), 2, [])):
+            self.assertEqual(failed(lgc.follow_checks(self.seen(*lines), gtk)), faults)
+
+    def test_one_that_said_nothing(self):
+        self.assertEqual(len(failed(lgc.follow_checks([None] * 4, 3))), 4)
+
+    def test_the_times(self):
+        for times, ok in (('2 7', True), ('2 60', True), ('0 30', True), ('2 61', False), ('2 534', False)):
+            self.assertEqual(lgc.times_check(['CONTROLS 1', 'TIMES ' + times])[0], ok, times)
+        self.assertFalse(lgc.times_check(['READY'])[0])
 
 
 class ScriptTest(unittest.TestCase):
@@ -221,7 +288,7 @@ class ScriptTest(unittest.TestCase):
             script = f.read()
         start = script[script.index('on startup'):script.index('end startup')]
         self.assertEqual(len(re.findall(r'^   (?:aButton|aScrollbar|create field) ', start, re.M)), lgc.CONTROLS)
-        for line in ('CONTROLS', 'ENV', 'READY'):
+        for line in ('CONTROLS', 'ENV', 'READY', 'TIMES', 'LOOKS'):
             self.assertIn('logLine "%s"' % line, script)
 
 

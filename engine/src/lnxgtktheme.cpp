@@ -1299,6 +1299,22 @@ void MCNativeTheme::drawSlider(MCDC *dc, const MCWidgetInfo &winfo,
 	                  sbthumbrect,
 	                  sbinctrackrect, sbdectrackrect);
 	getwidgetrect(winfo, WTHEME_METRIC_DRAWSIZE, drect, rangerect);
+#ifdef _LINUX_GTK3
+	// OXT-Beyond: these are as wide as the theme's slider is, also in one that is
+	// narrower. GTK 3's track and knob are drawn in the middle of what they are
+	// given, so there they were too low, and the slider's edge cut the knob off.
+	// (GTK 2's engine draws the sliders of old stacks that way, and still does.)
+	if (winfo.attributes & WTHEME_ATT_SBVERTICAL)
+	{
+		sbthumbrect.width = MCMin(sbthumbrect.width, drect.width);
+		rangerect.width = MCMin(rangerect.width, drect.width);
+	}
+	else
+	{
+		sbthumbrect.height = MCMin(sbthumbrect.height, drect.height);
+		rangerect.height = MCMin(rangerect.height, drect.height);
+	}
+#endif
 	uint4 sbpartdefaultstate = winfo.state & WTHEME_STATE_DISABLED ? WTHEME_STATE_DISABLED : WTHEME_STATE_CLEAR;
 	memset(&twinfo, 0, sizeof(MCWidgetInfo));	//clear widget info
 	twinfo.type = winfo.attributes & WTHEME_ATT_SBVERTICAL

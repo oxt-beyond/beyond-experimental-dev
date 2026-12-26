@@ -740,7 +740,7 @@ int main(void)
             with open(os.path.join(work, 'harness.cpp'), 'w') as f:
                 f.write(self.HARNESS)
             exe = os.path.join(work, 'harness.exe' if os.name == 'nt' else 'harness')
-            built = subprocess.run([cxx, '-std=c++11', '-O1', '-w', '-I', work, '-o', exe,
+            built = subprocess.run([cxx, '-std=c++17', '-O1', '-w', '-I', work, '-o', exe,
                                     os.path.join(work, 'cachetable.cpp'), os.path.join(work, 'harness.cpp')],
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             self.assertEqual(built.returncode, 0, built.stdout.decode('utf-8', 'replace'))

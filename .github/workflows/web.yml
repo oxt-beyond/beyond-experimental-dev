@@ -473,14 +473,26 @@ jobs:
       # leaves the Linux packages unmade. A check that fails twice fails
       # as before. The step has room for two tries in WebKit; Chromium and
       # Firefox run it once, as before.
+      #
+      # Each try has a time limit, here and in the steps below: one that
+      # hangs is stopped and counts as a failed one, so the second try still
+      # runs. In WebKit the page sometimes stops answering in a call that
+      # has no limit of its own: Mobile Web on 25 December 2026 and Wobble
+      # Forts on the 26th printed nothing more until the step's 20 minutes
+      # were over, with the second try never started. A check takes from a
+      # few seconds to five minutes; the limits leave room for the checks'
+      # own (120 seconds for a page to open, on up to three screens), which
+      # say what they waited for, and a hung try leaves the job time for the
+      # rest (tools/ci/tests/test_retry_check.py holds the limits to the
+      # steps' time).
       - name: Check the runtime in ${{ matrix.browser }}
         timeout-minutes: ${{ matrix.browser == 'webkit' && 25 || 15 }}
         env:
           BROWSER: ${{ matrix.browser }}
           TRIES: ${{ matrix.browser == 'webkit' && 2 || 1 }}
         run: |
-          python3 tools/ci/retry_check.py --tries "$TRIES" --files "$RUNNER_TEMP/web-check" \
-            --what "The web runtime check in $BROWSER" -- \
+          python3 tools/ci/retry_check.py --tries "$TRIES" --try-minutes 10 \
+            --files "$RUNNER_TEMP/web-check" --what "The web runtime check in $BROWSER" -- \
             "$RUNNER_TEMP/playwright/bin/python" tools/ci/web_check.py --runtime "$RUNNER_TEMP/web-runtime" \
             --engine-cache "$RUNNER_TEMP/engine" --work "$RUNNER_TEMP/web-check" --browser "$BROWSER"
 
@@ -498,8 +510,8 @@ jobs:
           BROWSER: ${{ matrix.browser }}
           TRIES: ${{ matrix.browser == 'webkit' && 2 || 1 }}
         run: |
-          python3 tools/ci/retry_check.py --tries "$TRIES" --files "$RUNNER_TEMP/web-check/workers" \
-            --what "The Background Workers check in $BROWSER" -- \
+          python3 tools/ci/retry_check.py --tries "$TRIES" --try-minutes 8 \
+            --files "$RUNNER_TEMP/web-check/workers" --what "The Background Workers check in $BROWSER" -- \
             "$RUNNER_TEMP/playwright/bin/python" tools/ci/web_workers_check.py --runtime "$RUNNER_TEMP/web-runtime" \
             --engine-cache "$RUNNER_TEMP/engine" --work "$RUNNER_TEMP/web-check/workers" --browser "$BROWSER"
 
@@ -517,8 +529,8 @@ jobs:
           BROWSER: ${{ matrix.browser }}
           TRIES: ${{ matrix.browser == 'webkit' && 2 || 1 }}
         run: |
-          python3 tools/ci/retry_check.py --tries "$TRIES" --files "$RUNNER_TEMP/web-check/mobile-web" \
-            --what "The Mobile Web check in $BROWSER" -- \
+          python3 tools/ci/retry_check.py --tries "$TRIES" --try-minutes 8 \
+            --files "$RUNNER_TEMP/web-check/mobile-web" --what "The Mobile Web check in $BROWSER" -- \
             "$RUNNER_TEMP/playwright/bin/python" tools/ci/mobile_web_check.py --runtime "$RUNNER_TEMP/web-runtime" \
             --engine-cache "$RUNNER_TEMP/engine" --work "$RUNNER_TEMP/web-check/mobile-web" \
             --shots "$RUNNER_TEMP/web-check/mobile-web/shots" --browser "$BROWSER"
@@ -536,8 +548,8 @@ jobs:
           BROWSER: ${{ matrix.browser }}
           TRIES: ${{ matrix.browser == 'webkit' && 2 || 1 }}
         run: |
-          python3 tools/ci/retry_check.py --tries "$TRIES" --files "$RUNNER_TEMP/web-check/responsive-web" \
-            --what "The Responsive Starter check in $BROWSER" -- \
+          python3 tools/ci/retry_check.py --tries "$TRIES" --try-minutes 8 \
+            --files "$RUNNER_TEMP/web-check/responsive-web" --what "The Responsive Starter check in $BROWSER" -- \
             "$RUNNER_TEMP/playwright/bin/python" tools/ci/responsive_web_check.py --runtime "$RUNNER_TEMP/web-runtime" \
             --engine-cache "$RUNNER_TEMP/engine" --work "$RUNNER_TEMP/web-check/responsive-web" \
             --shots "$RUNNER_TEMP/web-check/responsive-web/shots" --browser "$BROWSER"
@@ -554,8 +566,8 @@ jobs:
           BROWSER: ${{ matrix.browser }}
           TRIES: ${{ matrix.browser == 'webkit' && 2 || 1 }}
         run: |
-          python3 tools/ci/retry_check.py --tries "$TRIES" --files "$RUNNER_TEMP/web-check/nova-rescue" \
-            --what "The Nova Rescue check in $BROWSER" -- \
+          python3 tools/ci/retry_check.py --tries "$TRIES" --try-minutes 8 \
+            --files "$RUNNER_TEMP/web-check/nova-rescue" --what "The Nova Rescue check in $BROWSER" -- \
             "$RUNNER_TEMP/playwright/bin/python" tools/ci/nova_rescue_check.py --runtime "$RUNNER_TEMP/web-runtime" \
             --engine-cache "$RUNNER_TEMP/engine" --work "$RUNNER_TEMP/web-check/nova-rescue" \
             --shots "$RUNNER_TEMP/web-check/nova-rescue/shots" --browser "$BROWSER"
@@ -591,8 +603,8 @@ jobs:
           BROWSER: ${{ matrix.browser }}
           TRIES: ${{ matrix.browser == 'webkit' && 2 || 1 }}
         run: |
-          python3 tools/ci/retry_check.py --tries "$TRIES" --files "$RUNNER_TEMP/web-check/wobble-forts" \
-            --what "The Wobble Forts check in $BROWSER" -- \
+          python3 tools/ci/retry_check.py --tries "$TRIES" --try-minutes 8 \
+            --files "$RUNNER_TEMP/web-check/wobble-forts" --what "The Wobble Forts check in $BROWSER" -- \
             "$RUNNER_TEMP/playwright/bin/python" tools/ci/wobble_forts_check.py --runtime "$RUNNER_TEMP/web-runtime" \
             --engine-cache "$RUNNER_TEMP/engine" --work "$RUNNER_TEMP/web-check/wobble-forts" \
             --shots "$RUNNER_TEMP/web-check/wobble-forts/shots" --browser "$BROWSER"
@@ -611,8 +623,8 @@ jobs:
           BROWSER: ${{ matrix.browser }}
           TRIES: ${{ matrix.browser == 'webkit' && 2 || 1 }}
         run: |
-          python3 tools/ci/retry_check.py --tries "$TRIES" --files "$RUNNER_TEMP/web-check/puzzle-almanac" \
-            --what "The Puzzle Almanac check in $BROWSER" -- \
+          python3 tools/ci/retry_check.py --tries "$TRIES" --try-minutes 8 \
+            --files "$RUNNER_TEMP/web-check/puzzle-almanac" --what "The Puzzle Almanac check in $BROWSER" -- \
             "$RUNNER_TEMP/playwright/bin/python" tools/ci/puzzle_almanac_check.py --runtime "$RUNNER_TEMP/web-runtime" \
             --engine-cache "$RUNNER_TEMP/engine" --work "$RUNNER_TEMP/web-check/puzzle-almanac" \
             --shots "$RUNNER_TEMP/web-check/puzzle-almanac/shots" --browser "$BROWSER"
@@ -640,8 +652,8 @@ jobs:
         env:
           BROWSER: ${{ matrix.browser }}
         run: |
-          python3 tools/ci/retry_check.py --tries 2 --files "$RUNNER_TEMP/web-check/ember-bricks" \
-            --what "The Ember Bricks check in $BROWSER" -- \
+          python3 tools/ci/retry_check.py --tries 2 --try-minutes 8 \
+            --files "$RUNNER_TEMP/web-check/ember-bricks" --what "The Ember Bricks check in $BROWSER" -- \
             "$RUNNER_TEMP/playwright/bin/python" tools/ci/ember_bricks_check.py --runtime "$RUNNER_TEMP/web-runtime" \
             --engine-cache "$RUNNER_TEMP/engine" --work "$RUNNER_TEMP/web-check/ember-bricks" \
             --shots "$RUNNER_TEMP/web-check/ember-bricks/shots" --browser "$BROWSER"

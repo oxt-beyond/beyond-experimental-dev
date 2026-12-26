@@ -533,7 +533,8 @@ public:
 	bool pickleselection(MCDataRef& r_string);
 
 	void cuttext();
-	void copytext();
+	// False if the system's clipboard did not take what is selected
+	bool copytext();
 	void cuttextindex(uint4 parid, findex_t si, findex_t ei);
 	void copytextindex(uint4 parid, findex_t si, findex_t ei);
 	void pastetext(MCParagraph *newtext, Boolean dodel);
@@ -608,7 +609,9 @@ public:
     bool exportasstyledtext(MCParagraph* p_paragraphs, int32_t p_start_index, int32_t p_finish_index, bool p_formatted, bool p_effective, MCArrayRef &r_array);\
 
 	// MW-2012-03-07: [[ FieldImport ]] Conver the htmlText string to a list of paragraphs.
-    MCParagraph *importhtmltext(MCValueRef p_data);
+    // A page that has been decoded is no longer in the encoding that it names
+    // (<meta charset="utf-8">).
+    MCParagraph *importhtmltext(MCValueRef p_data, bool p_is_decoded = false);
 
 	// OXT-Beyond: Markdown import / export (from HyperXTalk, fieldmarkdown.cpp).
 	//   No property of the property tables: a field's markdownText is reached

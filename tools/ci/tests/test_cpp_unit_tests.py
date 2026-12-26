@@ -285,33 +285,6 @@ class CheckTarget(unittest.TestCase):
                         self.assertTrue(any(guard.match(g) for g in guards),
                                         '%s/%s:%d: %s' % (folder, name, number, line))
 
-    def test_a_test_that_includes_icus_headers_is_built_as_cxx17(self):
-        # They need it since ICU 76 (uversion.h), and Visual C++ refuses them
-        # without; GCC and Clang only warn, or have it as their default
-        gyps = {'libcpptest': 'libcpptest/libcpptest.gyp',
-                'libfoundation': 'libfoundation/libfoundation.gyp'}
-        found = []
-        for folder in ('engine', 'libfoundation', 'libcpptest'):
-            for name in sorted(os.listdir(os.path.join(REPO, folder, 'test'))):
-                if not name.endswith('.cpp') or name in NOT_BUILT:
-                    continue
-                with open(os.path.join(REPO, folder, 'test', name), encoding='utf-8') as f:
-                    if re.search(r'^\s*#\s*include\s*<unicode/', f.read(), re.M):
-                        found.append('%s/test/%s' % (folder, name))
-                        self.assertIn(folder, gyps, '%s includes ICU\'s headers: build it as C++17' % name)
-                        self.assertEqual(
-                            read_gyp(gyps[folder])['variables'].get('module_test_cxx_standard'), 'c++17', found[-1])
-        self.assertIn('libfoundation/test/test_string.cpp', found)
-
-    def test_the_standard_a_test_program_asks_for_reaches_every_compiler(self):
-        program = read_gyp('config/cpptest.gypi')['targets'][0]
-        self.assertEqual(program['target_name'], 'test-<(module_name)')
-        settings = dict((c[0], c[1]) for c in program['conditions'])['module_test_cxx_standard != ""']
-        self.assertEqual(settings['cflags_cc'], ['-std=<(module_test_cxx_standard)'])
-        self.assertEqual(settings['xcode_settings'], {'CLANG_CXX_LANGUAGE_STANDARD': '<(module_test_cxx_standard)'})
-        self.assertEqual(settings['msvs_settings'],
-                         {'VCCLCompilerTool': {'AdditionalOptions': ['/std:<(module_test_cxx_standard)']}})
-
     def test_the_kernel_tests_start_libfoundation_once_per_test(self):
         # The path and number tests finalize libFoundation and initialize it
         # again around each test; test_core.cpp holds that libFoundation can

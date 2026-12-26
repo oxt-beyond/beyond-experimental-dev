@@ -51,6 +51,7 @@
 #include "dskmacfiles.h"
 #include "dskmacprocess.h"
 #include "dskunxprocesstable.h"
+#include "dskunxwait.h"
 
 #include <sys/stat.h>
 #include <sys/utsname.h>
@@ -4089,54 +4090,10 @@ struct MCMacDesktop: public MCMacProcesses, public MCMacSystemService
     
     virtual Boolean Poll(real8 p_delay, int p_fd)
     {
-        // Without a UI, MCNotifyPing() wakes the main thread by writing to
-        // this pipe (with one, it breaks the Cocoa event wait instead): the
-        // socket thread's notifications for a 'wait for messages' are only
-        // handled at the next timer message, as libURL's socket timeout, if
-        // the select below does not wake for it.
-        int t_notify_fd = MCNotifyGetPipe();
-
-        fd_set rmaskfd, wmaskfd, emaskfd;
-        FD_ZERO(&rmaskfd);
-        FD_ZERO(&wmaskfd);
-        FD_ZERO(&emaskfd);
-        int4 maxfd = 0;
-        if (!MCnoui)
-        {
-            if (p_fd != 0)
-                FD_SET(p_fd, &rmaskfd);
-            maxfd = p_fd;
-        }
-        if (MCshellfd != -1)
-        {
-            FD_SET(MCshellfd, &rmaskfd);
-            if (MCshellfd > maxfd)
-                maxfd = MCshellfd;
-        }
-        if (t_notify_fd != -1)
-        {
-            FD_SET(t_notify_fd, &rmaskfd);
-            if (t_notify_fd > maxfd)
-                maxfd = t_notify_fd;
-        }
-
-        struct timeval timeoutval;
-        timeoutval.tv_sec = (long)p_delay;
-        timeoutval.tv_usec = (long)((p_delay - floor(p_delay)) * 1000000.0);
-        int n = 0;
-
-        n = select(maxfd + 1, &rmaskfd, &wmaskfd, &emaskfd, &timeoutval);
-
-        if (n <= 0)
-            return False;
-
-        if (t_notify_fd != -1 && FD_ISSET(t_notify_fd, &rmaskfd))
-            MCNotifyReadPipe();
-
-        if (MCshellfd != -1 && FD_ISSET(MCshellfd, &rmaskfd))
-            return True;
-        
-        return True;
+        struct pollfd t_descriptor;
+        t_descriptor.fd = p_fd;
+        t_descriptor.events = POLLIN;
+        return MCUnixWait(p_delay, &t_descriptor, 1);
     }
     
     virtual Boolean IsInteractiveConsole(int p_fd)

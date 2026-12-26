@@ -1731,10 +1731,17 @@ bool MCField::pickleselection(MCDataRef& r_string)
 // Will reflow
 void MCField::cuttext()
 {
+	// OXT-Beyond: what is cut has to be on the clipboard before it goes. It was
+	// lost if another program kept the clipboard to itself.
+	if (!copytext())
+	{
+		MCresult->sets("can't write to clipboard");
+		return;
+	}
+	
 	// MW-2012-02-16: [[ Bug ]] Bracket any actions that result in
 	//   textChanged message by a lock screen pair.
 	MCRedrawLockScreen();
-	copytext();
 	removecursor();
 	deleteselection(True);
 	
@@ -1754,11 +1761,11 @@ void MCField::cuttext()
 	textchanged();
 }
 
-void MCField::copytext()
+bool MCField::copytext()
 {
     // Do nothing if there is nothing to copy
     if (!focusedparagraph->isselection() && firstparagraph == lastparagraph)
-		return;
+		return true;
 
     // OXT-Beyond: nor if the selection has come to nothing. Extended with Shift
     //   past the first line from its start (or past the last from its end), it
@@ -1768,19 +1775,22 @@ void MCField::copytext()
         findex_t t_start, t_end;
         firstparagraph->getselectionindex(t_start, t_end);
         if (t_start == t_end)
-            return;
+            return true;
     }
 
     // Serialise the text. Failures are ignored here as there isn't really a
     // good way to alert the user that a copy-to-clipboard operation failed.
 	MCAutoDataRef t_data;
 	pickleselection(&t_data);
-	if (*t_data != nil)
-    {
-        // Clear the clipboard and copy the selection to it
-        MCclipboard->Clear();
-        MCclipboard->AddLiveCodeStyledText(*t_data);
-    }
+	if (*t_data == nil)
+		return true;
+	
+    // Clear the clipboard and copy the selection to it, as one change: other
+    // programs can put something else on a clipboard that is empty.
+    MCClipboard::AutoLock t_lock(MCclipboard, true);
+    MCclipboard->Clear();
+    MCclipboard->AddLiveCodeStyledText(*t_data);
+    return t_lock.Unlock();
 }
 
 void MCField::cuttextindex(uint4 parid, findex_t si, findex_t ei)

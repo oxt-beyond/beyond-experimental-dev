@@ -2017,7 +2017,7 @@ static void import_html_parse_paragraph_attrs(import_html_tag_t& p_tag, MCFieldP
 	}
 }
 
-MCParagraph *MCField::importhtmltext(MCValueRef p_text)
+MCParagraph *MCField::importhtmltext(MCValueRef p_text, bool p_is_decoded)
 {
     MCAutoMallocPointer<char> t_data;
     MCAutoStringRefAsCString t_native_string;
@@ -2152,7 +2152,7 @@ MCParagraph *MCField::importhtmltext(MCValueRef p_text)
                         
                         // MW-2012-11-19: Add support for UTF-8 htmlText.
                     case kImportHtmlTagMeta:
-                        if (!t_tag . is_terminator && !t_is_unicode_string)
+                        if (!t_tag . is_terminator && !t_is_unicode_string && !p_is_decoded)
                         {
                             bool t_is_utf8;
                             t_is_utf8 = false;

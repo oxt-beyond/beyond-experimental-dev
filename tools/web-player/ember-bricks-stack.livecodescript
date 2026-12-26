@@ -494,9 +494,8 @@ private command ebLoadFonts
       if tData is empty then
          next repeat
       end if
-      put specialFolderPath("temporary") & "/ember-bricks-atkinson-" & toLower(tFace) & ".ttf" into tFile
       try
-         put tData into url ("binfile:" & tFile)
+         put ebFontFile("ember-bricks-atkinson-" & toLower(tFace) & ".ttf", tData) into tFile
          start using font file tFile
          if the result is empty then
             put true into sFontLoaded
@@ -507,6 +506,27 @@ private command ebLoadFonts
       put kFont is among the lines of the fontNames into sFontLoaded
    end if
 end ebLoadFonts
+
+-- The file of a font, for "start using font file". A copy of the game that
+-- is running may read the font from it as it draws, so a file that has the
+-- font is left as it is: writing it again could end that copy (on Linux).
+-- For the same reason a new one gets its name once it is whole
+function ebFontFile pName, pData
+   local tFile, tNew
+   put specialFolderPath("temporary") & slash & pName into tFile
+   if url ("binfile:" & tFile) is pData then
+      return tFile
+   end if
+   put tFile & "." & the processID into tNew
+   put pData into url ("binfile:" & tNew)
+   rename file tNew to tFile
+   if the result is not empty then
+      -- (Windows gives no file the name of another)
+      delete file tNew
+      put pData into url ("binfile:" & tFile)
+   end if
+   return tFile
+end ebFontFile
 
 -- The levels, from the stack's cLevels (levels.txt as it is): a line
 -- "= Name", then the level's rows

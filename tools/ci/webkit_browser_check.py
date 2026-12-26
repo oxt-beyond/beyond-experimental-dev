@@ -68,7 +68,7 @@ CHECK_SOURCES = [os.path.join(HERE, 'webkit-browser-check.cpp'),
 HELPER_SOURCES = [os.path.join(LIBBROWSER, 'src', f) for f in (
     'libbrowser_webkitprocess_lnx.cpp', 'libbrowser_webkitgtk_protocol.cpp')]
 
-FLAGS = ['-std=c++11', '-Wall', '-Wno-unused-parameter', '-O1', '-g',
+FLAGS = ['-std=c++17', '-Wall', '-Wno-unused-parameter', '-O1', '-g',
          '-DTARGET_PLATFORM_LINUX', '-D_LINUX', '-D_GNU_SOURCE',
          '-I' + os.path.join(LIBBROWSER, 'include'), '-I' + os.path.join(LIBBROWSER, 'src'),
          '-I' + os.path.join(REPO, 'libcore', 'include')]

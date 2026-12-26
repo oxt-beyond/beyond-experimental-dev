@@ -24,7 +24,7 @@ The OXT-Beyond build obeys all of the standard make environment variables, inclu
 
 There are some additional environment variables that it understands:
 
-* `CXX_STD`: which version of the C++ standard to use (`c++11` is recommended)
+* `CXX_STD`: which version of the C++ standard to use (the default, `c++17`, is the one that the code is written for)
 
 ## Configuring OXT-Beyond
 

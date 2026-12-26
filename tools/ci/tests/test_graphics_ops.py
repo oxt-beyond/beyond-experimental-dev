@@ -239,7 +239,7 @@ def build_graphics(work, root, checks=True):
     def one(numbered):
         number, (source, flags) = numbered
         obj = os.path.join(objdir, '%04d.o' % number)
-        compiler = [libraries.cxx_compiler(), '-std=gnu++11'] if source.endswith('.cpp') else [libraries.compiler()]
+        compiler = [libraries.cxx_compiler(), '-std=gnu++17'] if source.endswith('.cpp') else [libraries.compiler()]
         subprocess.run(compiler + ['-c', '-w', '-O1', '-fPIC', '-DNDEBUG'] + address + flags + defines + includes
                        + codecs + [os.path.join(skia, source), '-o', obj], check=True)
         return obj
@@ -249,7 +249,7 @@ def build_graphics(work, root, checks=True):
     archive = os.path.join(objdir, 'libskia.a')
     subprocess.run(['ar', 'rcs', archive] + objects, check=True)
 
-    graphics = ['-std=gnu++11', '-w', '-O1', '-DNDEBUG', '-D_LINUX', '-DTARGET_PLATFORM_LINUX', '-D__LITTLE_ENDIAN__',
+    graphics = ['-std=gnu++17', '-w', '-O1', '-DNDEBUG', '-D_LINUX', '-DTARGET_PLATFORM_LINUX', '-D__LITTLE_ENDIAN__',
                 '-I' + os.path.join(root, 'libgraphics', 'include'), '-I' + os.path.join(root, 'libgraphics', 'src'),
                 '-I' + os.path.join(root, 'libfoundation', 'include')] + defines + includes
     mine = (address if checks else []) + undefined

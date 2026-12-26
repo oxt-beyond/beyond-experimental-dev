@@ -181,7 +181,6 @@ int2 MCmousex;
 int2 MCmousey;
 uint2 MCsiguser1;
 uint2 MCsiguser2;
-int4 MCinputfd = -1;
 int4 MCshellfd = -1;
 
 MCCursorRef MCcursors[PI_NCURSORS];
@@ -570,7 +569,6 @@ void X_clear_globals(void)
 	MCmousey = 0;
 	MCsiguser1 = 0;
 	MCsiguser2 = 0;
-	MCinputfd = -1;
 	MCshellfd = -1;
 	MCshm = False;
 	MCvcshm = False;
@@ -1368,7 +1366,6 @@ int X_close(void)
 	delete MCtemplateimage;
 	delete MCtemplatefield;
     delete MCtodestroy;
-	delete MCstacks;
     
     MCModeFinalize();
     
@@ -1378,8 +1375,11 @@ int X_close(void)
     // objects pool, as they are used in stack destructors
     delete MCcstack;
     delete MCrecent;
-    // So must this: what was selected takes itself out of it
+    // So must these: what was selected takes itself out of the one, and the items
+    // of a menu their shortcuts out of the other
     delete MCselected;
+    delete MCstacks;
+    MCstacks = nil;
     
 	// Temporary workaround for a crash
     //MCS_close(IO_stdin);

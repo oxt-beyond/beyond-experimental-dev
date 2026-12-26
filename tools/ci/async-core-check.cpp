@@ -287,6 +287,22 @@ static char *joined_data(MCAsyncJobId p_job, int p_stream, size_t& r_length)
 	return t_joined;
 }
 
+/* The same, as soon as it is p_wanted bytes, or after p_ms milliseconds */
+static char *wait_data(MCAsyncJobId p_job, int p_stream, size_t p_wanted,
+                       unsigned int p_ms, size_t& r_length)
+{
+	unsigned long long t_until = now_ms() + p_ms;
+	for (;;)
+	{
+		drain();
+		char *t_joined = joined_data(p_job, p_stream, r_length);
+		if (r_length >= p_wanted || now_ms() >= t_until)
+			return t_joined;
+		free(t_joined);
+		wait_for_wake(100);
+	}
+}
+
 static bool data_is(const Seen *p_seen, const char *p_text)
 {
 	size_t t_length = strlen(p_text);
@@ -1255,9 +1271,9 @@ static int child_main(int p_count, char **p_arguments)
 
 	/* A worker's parent that ends without stopping it: start another of
 	 * this program ("orphaned") with this one's output, which watches this
-	 * process if p_number is 1, give it a moment, and end at once. The job's
-	 * Done comes when both have closed the pipe: soon if the other ended
-	 * with this one, a few seconds later if it did not. */
+	 * process if p_number is 1, and end at once when this one's input ends.
+	 * The job's Done comes when both have closed the pipe: soon if the other
+	 * ended with this one, a few seconds later if it did not. */
 	if (strcmp(t_mode, "orphan") == 0)
 	{
 #if defined(_WIN32)
@@ -1282,8 +1298,13 @@ static int child_main(int p_count, char **p_arguments)
 			_exit(4);
 		}
 #endif
-		sleep_ms(500);
-		fflush(stdout);
+		char t_byte;
+#if defined(_WIN32)
+		while (_read(0, &t_byte, 1) > 0)
+#else
+		while (read(0, &t_byte, 1) > 0)
+#endif
+			;
 		_exit(0);
 	}
 
@@ -1421,17 +1442,7 @@ static void check_process(void)
 	t_job = start_child("echo", "0", t_options);
 	check(MCAsyncCoreProcessWrite(t_job, "first", 5), "a running process takes input", 0);
 	size_t t_length = 0;
-	char *t_text = nullptr;
-	unsigned long long t_until = now_ms() + 30000;
-	for (;;)
-	{
-		drain();
-		free(t_text);
-		t_text = joined_data(t_job, 1, t_length);
-		if (t_length >= 5 || now_ms() >= t_until)
-			break;
-		wait_for_wake(100);
-	}
+	char *t_text = wait_data(t_job, 1, 5, 30000, t_length);
 	check(t_length == 5 && memcmp(t_text, "first", 5) == 0,
 	      "and its answer comes as it writes it, while it runs", (long long)t_length);
 	check(find_done(t_job) == nullptr && MCAsyncCoreStatus(t_job) == kMCAsyncStatusRunning,
@@ -1774,16 +1785,7 @@ static void check_process_cancel(void)
 	t_options.stream = true;
 	t_job = start_child("family", "60000", t_options, s_self);
 	size_t t_length = 0;
-	unsigned long long t_until = now_ms() + 30000;
-	for (;;)
-	{
-		drain();
-		char *t_text = joined_data(t_job, 1, t_length);
-		free(t_text);
-		if (t_length >= 7 || now_ms() >= t_until)
-			break;
-		wait_for_wake(100);
-	}
+	free(wait_data(t_job, 1, 7, 30000, t_length));
 	check(t_length == 7, "(a process that started another is running)",
 	      (long long)t_length);
 	t_before = now_ms();
@@ -2244,21 +2246,28 @@ static void check_end_with_parent(void)
 	start_core();
 	for (int t_watch = 1; t_watch >= 0; t_watch--)
 	{
+		/* The parent stays until the worker has said whether it watches.
+		 * Only then is it told to end, by the end of its input, and the time
+		 * taken: a hosted mac that is busy needs seconds to start the two
+		 * under the thread sanitizer, and a parent that ended after half a
+		 * second had gone before its worker could ask for it. */
 		MCAsyncProcessOptions t_options = no_options();
-		unsigned long long t_before = now_ms();
+		t_options.stream = true;
 		MCAsyncJobId t_job = start_child("orphan", t_watch == 1 ? "1" : "0",
 		                                 t_options, s_self);
+		const char *t_wanted = t_watch == 1 ? "watching" : "not watching";
+		size_t t_length = 0;
+		char *t_text = wait_data(t_job, 1, strlen(t_wanted), 60000, t_length);
+		bool t_said = strcmp(t_text, t_wanted) == 0;
+		free(t_text);
+
+		unsigned long long t_before = now_ms();
+		MCAsyncCoreProcessCloseInput(t_job);
 		Seen *t_done = wait_done(t_job, 30000);
 		unsigned long long t_took = now_ms() - t_before;
-		bool t_said = t_done != nullptr && t_done->data != nullptr &&
-				t_done->length == (t_watch == 1 ? 8u : 12u) &&
-				memcmp(t_done->data, t_watch == 1 ? "watching" : "not watching",
-				       t_done->length) == 0;
-		/* Ending with the parent takes about a second here: its half a
-		 * second, the start of two processes, and at most one look of the
-		 * watch (kMCAsyncParentPollMs). Under the thread sanitizer on a
-		 * hosted mac it once took 4.2 s (#771), so the line between the two
-		 * is at 7 s, and the worker that does not watch sleeps for 10 */
+		/* A worker that watches ends at its next look
+		 * (kMCAsyncParentPollMs), and one that does not has 10 seconds to
+		 * sleep. The line between the two is at 7. */
 		const unsigned long long kLine = 7000;
 		if (t_watch == 1)
 		{

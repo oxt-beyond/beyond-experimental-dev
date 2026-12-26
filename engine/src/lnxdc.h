@@ -25,6 +25,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "uidc.h"
 #include "lnxflst.h"
 #include "lnx-clipboard.h"
+#include "lnx-selection.h"
 
 #define XLOOKUPSTRING_SIZE 32
 #define CONFIGURE_WAIT 0.5
@@ -139,15 +140,6 @@ private:
 	bool m_was_held;
 };
 
-// The window that asked for a selection, as a reference for the caller to
-// release with g_object_unref (NULL if it has gone). The event has its XID with
-// GDK 2 and a window with GDK 3.
-GdkWindow *MCLinuxCopySelectionRequestor(GdkDisplay *p_display, GdkEvent *p_event);
-
-// Tells the window that asked for a selection (p_event, a GDK_SELECTION_REQUEST)
-// that its data is ready in p_property, or with GDK_NONE that there is none
-void MCLinuxAnswerSelectionRequest(GdkDisplay *p_display, GdkEvent *p_event, GdkAtom p_property);
-
 MCGFloat MCLinuxGetLogicalToScreenScale(void);
 
 class MCScreenDC : public MCUIDC
@@ -169,6 +161,12 @@ class MCScreenDC : public MCUIDC
 	Window NULLWindow = None;
 	
 	MCEventnode *pendingevents = nullptr;
+	// Whether Control-period can be among those that have come since a script last
+	// looked for it (takeabortkey)
+	bool m_has_abort_key = false;
+
+	// What other programs are being given in pieces of what was copied here
+	MCLinuxSelectionTransfers m_selection_transfers;
 	
 	Boolean ownselection = False;
 	MCString selectiontext;
@@ -409,10 +407,16 @@ public:
     
     // Queues an event as a pending event
     void EnqueueEvent(GdkEvent *);
+    Boolean takeabortkey(void);
     
     // Answers a request for one of the selections (PRIMARY, CLIPBOARD and
     // the drag-and-drop one) that this application owns
     void HandleSelectionRequest(GdkEvent *);
+    
+    // Goes on with an answer that is sent in pieces, if the event (that a
+    // property of a window has changed, or that it is gone) is about one
+    bool IsSelectionTransfer(const GdkEvent *) const;
+    void HandleSelectionTransfer(const GdkEvent *);
     
     // IME events
     void IME_OnCommit(GtkIMContext*, gchar *p_utf8_string);

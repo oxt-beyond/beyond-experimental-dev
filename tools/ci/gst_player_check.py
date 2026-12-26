@@ -57,7 +57,7 @@ FILES = ('oxt-check.mp4', 'oxt-check-silent.mp4', 'oxt-check.avi', 'oxt-check-si
 
 def build_command(output, sanitize=False, compiler='g++'):
     """The compiler's command line that builds the check into output."""
-    cmd = [compiler, '-std=c++11', '-Wall', '-Wextra', '-Werror', '-O1', '-g',
+    cmd = [compiler, '-std=c++17', '-Wall', '-Wextra', '-Werror', '-O1', '-g',
            '-I' + os.path.join(REPO, 'engine', 'src')]
     if sanitize:
         cmd += ['-fsanitize=address,undefined', '-fno-sanitize-recover=undefined']

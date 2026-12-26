@@ -939,7 +939,25 @@ void MCStack::startedit(MCGroup *group)
 	if (isdeleted() || group->isdeleted() || !opened || editing != NULL)
 		return;
 
-	curcard->close();
+	// A card that closes while no window has the focus gets focusOut. A handler of
+	// that may do any of these things as well, or go to another card, which is then
+	// the one to close.
+	MCCard *t_card;
+	do
+	{
+		t_card = curcard;
+		t_card->close();
+		if (isdeleted() || !opened || editing != NULL)
+			return;
+		if (group->isdeleted())
+		{
+			if (curcard == t_card)
+				curcard->open();
+			return;
+		}
+	}
+	while (curcard != t_card);
+
 	MCscreen->cancelmessageobject(curcard, NULL);
 	editing = group;
 
@@ -991,14 +1009,16 @@ void MCStack::stopedit()
 	if (editing == NULL)
 		return;
 
-	// A handler of the message may stop the editing itself, as deleting the stack
-	// does
+	// A handler of a message that these send may stop the editing itself, as
+	// deleting the stack or going to another card does
 	MCObjectKeeper t_keeper(this);
 	MCselected->clear(True);
 	if (editing == NULL)
 		return;
-
 	curcard->close();
+	if (editing == NULL)
+		return;
+
 	MCObjptr *clist = curcard->getrefs();
 	MCControl *oldcontrols = controls;
 	controls = NULL;

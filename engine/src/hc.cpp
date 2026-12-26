@@ -1239,6 +1239,12 @@ MCControl *MCHcbutton::build(MCHcstak *hcsptr, MCStack *sptr)
 			/* UNCHECKED */ hc_string(t_menu != NULL ? t_menu : "", t_menustring);
 			delete[] t_menu;
 			MCValueAssign(bptr->menustring, t_menustring);
+			// OXT-Beyond: with the flag, as MCButton::SetText has it: save
+			// writes the text, and the choice of a pop-up menu, only then
+			if (!MCStringIsEmpty(t_menustring))
+				bptr->flags |= F_MENU_STRING;
+			else
+				bptr->flags &= ~F_MENU_STRING;
 			MCValueRelease(t_menustring);
 		}
 		delete tptr;
@@ -1288,6 +1294,9 @@ MCControl *MCHcbutton::build(MCHcstak *hcsptr, MCStack *sptr)
 		talign = HC_TALIGN_LEFT;
 		bptr->menuhistory = icon;
 		bptr->labelwidth = titlewidth;
+		// OXT-Beyond: with the flag, without which save leaves it out
+		if (titlewidth != 0)
+			bptr->flags |= F_LABEL_WIDTH;
 		icon = 0;
 		bptr->resetlabel();
 		break;

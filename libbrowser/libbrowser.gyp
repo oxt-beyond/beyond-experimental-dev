@@ -77,7 +77,7 @@
 				[
 					# CEF 156's headers need C++20 (tools/cxx_by_std.sh: the
 					# build's GCC 9 has none, GCC 10 compiles these). Last on the
-					# command line, so it wins over the engine's -std=c++11.
+					# command line, so it wins over the engine's -std=c++17.
 					'toolset_os == "linux" and toolset_arch == "x86_64"',
 					{
 						'cflags_cc':
@@ -365,6 +365,7 @@
                             'VCCLCompilerTool':
                             {
                                 'ExceptionHandling': '1',  # /EHsc
+                                'AdditionalOptions!': ['/std:c++17'],
                                 'AdditionalOptions': ['/std:c++20', '/Zc:__cplusplus'],
                             },
                         },
@@ -424,6 +425,7 @@
                             'VCCLCompilerTool':
                             {
                                 'ExceptionHandling': '1',  # /EHsc
+                                'AdditionalOptions!': ['/std:c++17'],
                                 'AdditionalOptions': ['/std:c++20', '/Zc:__cplusplus'],
                             },
                         },
@@ -456,7 +458,7 @@
                             [
                             	# CEF 156's headers need C++20 (tools/cxx_by_std.sh: the
                             	# build's GCC 9 has none, GCC 10 compiles these). Last on the
-                            	# command line, so it wins over the engine's -std=c++11.
+                            	# command line, so it wins over the engine's -std=c++17.
                             	'toolset_os == "linux" and toolset_arch == "x86_64"',
                             	{
                             		'cflags_cc':

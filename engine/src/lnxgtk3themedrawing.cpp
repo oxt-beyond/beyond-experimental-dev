@@ -1040,7 +1040,7 @@ static uint2 to_component(double p_value)
 	return (uint2)(CLAMP(p_value, 0.0, 1.0) * 65535 + 0.5);
 }
 
-void moz_gtk3_get_color(MCGtk3ColorKind p_kind, GtkStateType p_state, MCGtk3Color& r_color)
+static void work_out_color(MCGtk3ColorKind p_kind, GtkStateType p_state, MCGtk3Color& r_color)
 {
 	GdkRGBA t_color = { 0, 0, 0, 1 };
 	switch (p_kind)
@@ -1085,11 +1085,75 @@ void moz_gtk3_get_color(MCGtk3ColorKind p_kind, GtkStateType p_state, MCGtk3Colo
 	r_color.blue = to_component(t_color.blue);
 }
 
-PangoFontDescription *moz_gtk3_copy_font(void)
+// The colours and the font that the theme has given. The engine asks for them
+// for each control that it draws and for each piece of text that it measures.
+// With GTK 2 they lay ready in a widget's style; GTK 3 works them out each time,
+// which took longer than all of the drawing. Only the desktop's settings change
+// them (its theme, whether that is dark, its font), and the engine's program is
+// told of each change of those: then they are asked for anew.
+struct MCGtk3Looks
+{
+	bool has_color[MOZ_GTK3_COLOR_COUNT][GTK_STATE_INSENSITIVE + 1];
+	MCGtk3Color colors[MOZ_GTK3_COLOR_COUNT][GTK_STATE_INSENSITIVE + 1];
+	PangoFontDescription *font;
+};
+
+static MCGtk3Looks s_looks;
+
+static void forget_looks(void)
+{
+	if (s_looks.font != NULL)
+		pango_font_description_free(s_looks.font);
+	memset(&s_looks, 0, sizeof(s_looks));
+}
+
+static void settings_changed(GObject *, GParamSpec *, gpointer)
+{
+	forget_looks();
+}
+
+// Whether they can be kept: when there will be word of a change
+static bool can_keep_looks(void)
+{
+	static bool s_watching = false;
+	if (!s_watching)
+	{
+		GtkSettings *t_settings = gtk_settings_get_default();
+		if (t_settings != NULL)
+			s_watching = g_signal_connect_data(t_settings, "notify", G_CALLBACK(settings_changed), NULL, NULL, (GConnectFlags)0) != 0;
+	}
+	return s_watching;
+}
+
+void moz_gtk3_get_color(MCGtk3ColorKind p_kind, GtkStateType p_state, MCGtk3Color& r_color)
+{
+	if (p_state > GTK_STATE_INSENSITIVE || !can_keep_looks())
+	{
+		work_out_color(p_kind, p_state, r_color);
+		return;
+	}
+	if (!s_looks.has_color[p_kind][p_state])
+	{
+		work_out_color(p_kind, p_state, s_looks.colors[p_kind][p_state]);
+		s_looks.has_color[p_kind][p_state] = true;
+	}
+	r_color = s_looks.colors[p_kind][p_state];
+}
+
+static PangoFontDescription *work_out_font(void)
 {
 	PangoFontDescription *t_font = NULL;
 	gtk_style_context_get_ptr(get_style(kStyleWindow), GTK_STATE_FLAG_NORMAL, "font", &t_font, NULL);
 	return t_font;
+}
+
+PangoFontDescription *moz_gtk3_copy_font(void)
+{
+	if (!can_keep_looks())
+		return work_out_font();
+	if (s_looks.font == NULL)
+		s_looks.font = work_out_font();
+	return pango_font_description_copy(s_looks.font);
 }
 
 void moz_gtk_get_widget_color(GtkStateType p_state, uint2 &red, uint2 &green, uint2 &blue)
@@ -1240,5 +1304,6 @@ gint moz_gtk_shutdown(void)
 		}
 	s_metrics = NULL;
 	s_entry_shape.known = false;
+	forget_looks();
 	return MOZ_GTK_SUCCESS;
 }

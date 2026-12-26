@@ -18,7 +18,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 // (dskunxprocess.h).
 //
 // Nothing of the engine is used here, so this can be built by itself:
-//   g++ -std=c++14 -DTARGET_PLATFORM_LINUX -iquote engine/src
+//   g++ -std=c++17 -DTARGET_PLATFORM_LINUX -iquote engine/src
 //     -Ilibcpptest/googletest/googletest/include
 //     -Ilibcpptest/googletest/googletest engine/test/test_unix_process.cpp
 //     engine/src/dskunxprocess.cpp engine/src/processoutput.cpp

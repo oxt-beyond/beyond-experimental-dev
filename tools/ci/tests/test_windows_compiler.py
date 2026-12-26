@@ -29,16 +29,15 @@ links what an older build left behind. Held here:
   build-libraries-windows.ps1 makes, the ones that fetch-libraries.sh
   fetches and the ones that CI asks for are the same ones;
 - the scripts, BUILDING.md and the CI find the same Visual Studio, and
-  take the same versions of its compiler;
-- the language standards: a newer compiler is not a newer C++. Only what
-  has to be is compiled as another C++ than the compiler takes for granted.
+  take the same versions of its compiler.
+
+(Which C++ it is given is test_cxx_standard.py's, for every platform.)
 
   python3 -m unittest discover -s tools/ci/tests
 
 What only the compiler can tell the Windows build says (build-windows.yml).
 """
 
-import ast
 import os
 import re
 import subprocess
@@ -80,19 +79,6 @@ def code(path):
 
 def compiler_version():
     return re.search(r'\'msvs_compiler_version\': "(\d+)"', code('config/win32.gypi')).group(1)
-
-
-def options_of_compiler(node):
-    """The AdditionalOptions of every VCCLCompilerTool under node."""
-    if isinstance(node, dict):
-        for key, value in node.items():
-            if key == 'VCCLCompilerTool':
-                yield from value.get('AdditionalOptions', [])
-            else:
-                yield from options_of_compiler(value)
-    elif isinstance(node, list):
-        for value in node:
-            yield from options_of_compiler(value)
 
 
 class OneCompiler(unittest.TestCase):
@@ -184,24 +170,6 @@ class VisualStudio(unittest.TestCase):
                 for version in ('14.16.27023', '14.29.30133', '14.50.35717', '14.44', 'x14.44.35207'):
                     self.assertNotRegex(version, pattern, path)
         self.assertEqual(found, 2)
-
-
-class LanguageStandard(unittest.TestCase):
-    def test_only_these_name_one(self):
-        # The rest is what the compiler takes for granted, C++14, as it was
-        # with Visual Studio 2017's
-        named = {}
-        for path in build_files('.gyp', '.gypi'):
-            for option in options_of_compiler(ast.literal_eval(read(path))):
-                if option.startswith(('/std:', '-std:')):
-                    named.setdefault(path, set()).add(option)
-        self.assertEqual(named, {
-            'config/cpptest.gypi': {'/std:<(module_test_cxx_standard)'},
-            'libbrowser/libbrowser.gyp': {'/std:c++20'},
-            'libfoundation/libfoundation.gyp': {'/std:c++17'},
-            'revbrowser/revbrowser.gyp': {'/std:c++20'},
-            'thirdparty/libcef/libcef.gyp': {'/std:c++20'},
-        })
 
 
 if __name__ == '__main__':

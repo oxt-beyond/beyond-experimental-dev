@@ -10,48 +10,28 @@
 # the release before, and on Windows with the compiler of 2017 as with that
 # of 2022. Remove an entry once it passes (the run lists those).
 
-# Need a screen, a mouse and a keyboard: with -ui there is none (the
-# click, the mouse, the selection, focus, the screen's name and vendor,
-# window coordinates, beep timing)
-exec: interface/EvalClickChar: TestBlock1
-exec: interface/EvalClickCharChunk: TestBlock1
-exec: interface/EvalClickChunk: TestBlock1
-exec: interface/EvalClickField: TestBlock1
-exec: interface/EvalClickH: TestBlock1
-exec: interface/EvalClickLine: TestBlock1
-exec: interface/EvalClickLoc: TestBlock1
-exec: interface/EvalClickText: TestBlock1
-exec: interface/EvalClickV: TestBlock1
-exec: interface/EvalCommandKey: TestBlock2
-exec: interface/EvalControlKey: TestBlock2
+# Fail on a screen too: they expect the focus, the mouse and what is under
+# it to change before the engine has waited, "beep" to last, and the name and
+# vendor of Windows' screen. (The tests that a screen is enough for skip
+# themselves without one: NEEDS_WINDOWS in tools/ci/exec_tests.py)
 exec: interface/EvalFocusedObject: TestBlock1
-exec: interface/EvalGlobalLoc: TestBlock1
-exec: interface/EvalLocalLoc: TestBlock1
 exec: interface/EvalMouse: TestBlock2
 exec: interface/EvalMouseChar: TestBlock1
 exec: interface/EvalMouseCharChunk: TestBlock1
 exec: interface/EvalMouseChunk: TestBlock1
 exec: interface/EvalMouseLine: TestBlock1
 exec: interface/EvalMouseText: TestBlock1
-exec: interface/EvalOptionKey: TestBlock2
 exec: interface/EvalScreenName: TestBlock1
-exec: interface/EvalShiftKey: TestBlock2
 exec: interface/ExecBeep: TestBlock1
-exec: interface/ExecChooseTool: TestBlock1
-exec: interface/ExecClickCmd: TestBlock1
-exec: interface/ExecFocusOn: TestBlock1
-exec: interface/ExecFocusOnNothing: TestBlock1
 exec: legacy/EvalScreenVendor: TestBlock1
 
-# With -ui the engine lists no fonts and has no other script language, and
-# the environment is "command line", which EvalLicensed does not know. (The
-# first five are also "test false" on every platform but Windows)
+# With -ui the engine lists no fonts and has no other script language. (All
+# five are also "test false" on every platform but Windows)
 exec: scripting/ExecDoAsAlternateLanguage: TestBlock1
 exec: text/EvalFontLanguage: TestBlock1
 exec: text/EvalFontNames: TestBlock1
 exec: text/EvalFontSizes: TestBlock1
 exec: text/EvalFontStyles: TestBlock1
-exec: legacy/EvalLicensed: TestBlock1
 
 # A process that "close process" closed straight after "open process"
 # opened it is still among the openProcesses, and "there is a process" is

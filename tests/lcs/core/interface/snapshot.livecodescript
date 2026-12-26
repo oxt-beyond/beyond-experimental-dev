@@ -24,7 +24,7 @@ on _TestImportScreenSnapshotFromRectHandler
     import snapshot from rectangle 100,100,500,400
     
     TestAssert "long id of new image is long id of it",  the long id of it is the long id of the last image
-    TestAssertBroken "long id of image is it", it is the long id of the last image
+    TestAssert "long id of image is it", it is the long id of the last image
 end _TestImportScreenSnapshotFromRectHandler
 
 on TestImportScreenSnapshotFromRectNoUI

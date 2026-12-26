@@ -659,6 +659,14 @@ Boolean MCScreenDC::close(Boolean force)
 	//XDND
 	MCLinuxDragAndDropFinalize();
 	
+	m_selection_transfers.Clear();
+	
+    // OXT-Beyond: the events that nobody has taken, while there is a display. (An
+    // event has a hold on its window. The last one of a window that a script had
+    // deleted let go of it after this, and that crashed the app as it quit.)
+    while (pendingevents != NULL)
+        delete (MCEventnode *)pendingevents->remove(pendingevents);
+	
     gdk_display_close(dpy);
 	
 	delete (char *)selectiontext.getstring();

@@ -35,7 +35,7 @@ two threads at the same memory. --wine builds for Windows with MinGW-w64
 and runs under Wine, for a Linux machine without Windows; on Windows itself
 the compiler is MinGW-w64's g++ as well.
 
-It needs only a C++11 compiler (g++ or clang++; CXX or --compiler names
+It needs only a C++17 compiler (g++ or clang++; CXX or --compiler names
 another). Exit status 0 when every check passed, 1 otherwise. Only the
 Python 3 standard library is used (3.8 or later).
 """
@@ -76,7 +76,7 @@ def find_compiler(wine=False, environ=None):
 
 def build_command(output, compiler, sanitize=None, windows=False):
     """The compiler's command line that builds the check into output."""
-    cmd = [compiler, '-std=c++11', '-Wall', '-Wextra', '-Werror', '-O1', '-g',
+    cmd = [compiler, '-std=c++17', '-Wall', '-Wextra', '-Werror', '-O1', '-g',
            '-I' + os.path.join(REPO, 'engine', 'src')]
     if sanitize:
         cmd += SANITIZERS[sanitize]

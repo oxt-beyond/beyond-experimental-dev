@@ -45,6 +45,13 @@ application.
 > into the <result>: leave the adverb out. In a web standalone the font
 > is the page's own, and globally makes no difference.
 
+>*Note:* Leave the font's file as it is for as long as the font is in
+> use. On Linux the engine reads the font from the file while it draws,
+> so writing the file again can end an application that uses it, even
+> another copy of your own. A stack that keeps a font in a custom
+> property and writes it to a temporary file should look first whether
+> the file has the font already, and write it only if not.
+
 >*Note:* The <fontNames> <function> will return the name of all 
 > available fonts and the <fontFilesInUse> <property> will return the 
 > fill paths of the loaded font files. To determine the name of the 

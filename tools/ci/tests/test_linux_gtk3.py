@@ -215,7 +215,7 @@ class Gtk3Stubs(unittest.TestCase):
             # (the headers warn of a function newer than the version given as
             # the last allowed, and of the ones GTK 3 only keeps for programs
             # like this one)
-            made = subprocess.run([compiler, '-std=c++11', '-Wdeprecated-declarations',
+            made = subprocess.run([compiler, '-std=c++17', '-Wdeprecated-declarations',
                                    '-DGDK_VERSION_MIN_REQUIRED=GDK_VERSION_3_0',
                                    '-DGDK_VERSION_MAX_ALLOWED=GDK_VERSION_3_20',
                                    '-o', 'signatures', 'signatures.cpp'] + flags,
@@ -244,7 +244,7 @@ class Gtk3Stubs(unittest.TestCase):
         with tempfile.TemporaryDirectory() as work:
             with open(os.path.join(work, 'casts.cpp'), 'w') as f:
                 f.write(CASTS)
-            subprocess.run([compiler, '-std=c++11', '-O0', '-c', 'casts.cpp'] + ['-D' + x for x in defines] + flags,
+            subprocess.run([compiler, '-std=c++17', '-O0', '-c', 'casts.cpp'] + ['-D' + x for x in defines] + flags,
                            cwd=work, check=True)
             asked = subprocess.run(['nm', '-u', 'casts.o'], cwd=work, stdout=subprocess.PIPE, check=True,
                                    universal_newlines=True).stdout
@@ -550,7 +550,7 @@ class TheNames(unittest.TestCase):
         for path, data in [(os.path.join(stage, 'OXT-Beyond'), self.ENGINES[gtk]),
                            (os.path.join(build, 'LiveCode-Community'), self.ENGINES[gtk]),
                            (os.path.join(build, 'LiveCode-Community.dbg'), b'\x7fELF symbols')] + \
-                [(os.path.join(stage, name), b'words') for name in package.LICENCE_FILES]:
+                [(os.path.join(stage, name), b'words') for name in package.ALL_LICENCE_FILES]:
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, 'wb') as f:
                 f.write(data)
@@ -584,7 +584,7 @@ class TheNames(unittest.TestCase):
             for end, folder in folders.items():
                 with tarfile.open(os.path.join(out, base + end)) as t:
                     tops = set(name.split('/')[0] for name in t.getnames())
-                self.assertEqual(tops - set(package.LICENCE_FILES), {folder}, end)
+                self.assertEqual(tops - set(package.ALL_LICENCE_FILES), {folder}, end)
             with open(os.path.join(out, 'SHA256SUMS'), encoding='utf-8') as f:
                 sums = dict(reversed(line.split('  ')) for line in f.read().splitlines())
             for end in folders:

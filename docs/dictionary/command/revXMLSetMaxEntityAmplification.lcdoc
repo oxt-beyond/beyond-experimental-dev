@@ -74,7 +74,7 @@ whose second line names the amplification factor. Use the
 > checkbox is checked.
 
 Changes:
-Added in OXT-Beyond after 0.2.9.
+Added in OXT-Beyond 0.2.10.
 
 References: revXMLMaxEntityAmplification (function),
 revXMLCreateTree (function), revXMLCreateTreeFromFile (function),

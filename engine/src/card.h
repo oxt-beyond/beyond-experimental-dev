@@ -57,6 +57,9 @@ protected:
 	
 	// MM-2012-11-05: [[ Object selection started/ended message ]]
 	bool m_selecting_objects : 1;
+	
+	// close() is sending the messages about the focus
+	bool m_is_losing_focus : 1;
 
 	static MCRectangle selrect;
 	static int2 startx;

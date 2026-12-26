@@ -58,11 +58,6 @@
 #include "securemode.h"
 #include "scriptenvironment.h"
 #include "text.h"
-#include "notify.h"
-
-#include "socket.h"
-#include "socket_events.h"
-#include "socket_list.h"
 
 #include "w32dc.h"
 #include "w32dsk-legacy.h"
@@ -70,6 +65,7 @@
 #include "dskw32path.h"
 #include "dskw32process.h"
 #include "dskw32registry.h"
+#include "dskw32wait.h"
 
 #include <locale.h>
 #include <sys/stat.h>
@@ -146,38 +142,6 @@ Boolean wsainit()
 	}
 	MCS_seterrno(0);
 	return wsainited;
-}
-
-// Whether any socket of the sets is ready now (a select() that does not wait,
-// on copies, as select() changes the sets it is given).
-static bool MCWindowsSocketsReady(const fd_set& p_read, const fd_set& p_write, const fd_set& p_except)
-{
-	fd_set t_read = p_read, t_write = p_write, t_except = p_except;
-	struct timeval t_no_wait = {0, 0};
-	return select(0, &t_read, &t_write, &t_except, &t_no_wait) > 0;
-}
-
-// Wait at most p_delay seconds for the notify module's event (set when
-// another thread pushes a notification, for example when shell() has read
-// a command's output) or the sockets' event.
-static void MCWindowsWaitForWakeup(real8 p_delay)
-{
-	extern HANDLE g_notify_wakeup;
-	HANDLE t_handles[2];
-	DWORD t_count = 0;
-	if (g_notify_wakeup != NULL)
-		t_handles[t_count++] = g_notify_wakeup;
-	if (g_socket_wakeup != NULL)
-		t_handles[t_count++] = g_socket_wakeup;
-
-	// Whole milliseconds, rounded up so that a short wait still waits; a
-	// wait of INFINITE would never end.
-	real8 t_milliseconds = ceil(p_delay * 1000.0);
-	DWORD t_timeout = t_milliseconds < (real8)(INFINITE - 1) ? (DWORD)t_milliseconds : INFINITE - 1;
-	if (t_count != 0)
-		WaitForMultipleObjects(t_count, t_handles, FALSE, t_timeout);
-	else
-		Sleep(t_timeout);
 }
 
 //////////////////////////////////////////////////////////////////////////////////
@@ -679,88 +643,9 @@ struct MCWindowsDesktop: public MCWindowsProcesses, public MCWindowsSystemServic
     
 	virtual Boolean Poll(real8 p_delay, int p_fd)
 	{
-		Boolean handled = False;
-		int4 n;
-		uindex_t i;
-		fd_set rmaskfd, wmaskfd, emaskfd;
-		FD_ZERO(&rmaskfd);
-		FD_ZERO(&wmaskfd);
-		FD_ZERO(&emaskfd);
-		int4 maxfd = 0;
-		if (!MCnoui)
-		{
-			FD_SET(p_fd, &rmaskfd);
-			maxfd = p_fd;
-		}
-		for (i = 0 ; i < MCsockets.GetCount() ; i++)
-		{
-			if (MCsockets[i]->doread)
-			{
-				MCsockets[i]->readsome();
-				i = 0;
-			}
-		}
-		for (i = 0 ; i < MCsockets.GetCount() ; i++)
-		{
-			MCSocket *t_socket = MCsockets[i];
-			// a socket that has something to say (a message it posted) is
-			// handled whether or not its descriptor is watched
-			if (t_socket->added && t_socket->fd != 0 && t_socket->resolve_state != kMCSocketStateResolving
-				&& t_socket->resolve_state != kMCSocketStateError)
-			{
-				t_socket->added = False;
-				handled = True;
-			}
-			uint32_t t_events = t_socket->eventswanted();
-			if (t_events & kMCSocketEventRead)
-				FD_SET(t_socket->fd, &rmaskfd);
-			if (t_events & kMCSocketEventWrite)
-				FD_SET(t_socket->fd, &wmaskfd);
-			if (t_events & kMCSocketEventException)
-				FD_SET(t_socket->fd, &emaskfd);
-		}
-        if (handled)
-            p_delay = 0.0;
-
-		// Poll is the wait of MCUIDC::wait, which runs without a user
-		// interface (-ui, and the server engine). select() cannot do that
-		// waiting on Windows: it fails at once (WSAEINVAL) when no socket is
-		// open, so every wait used to spin a processor for its whole length.
-		// Wait for the notify or the socket event instead, unless a socket is
-		// ready already, and then poll the sockets without waiting, as
-		// MCS_poll did before w32spec.cpp was removed in 2016.
-		bool t_have_sockets = rmaskfd.fd_count != 0 || wmaskfd.fd_count != 0 || emaskfd.fd_count != 0;
-		if (MCnoui)
-		{
-			if (p_delay > 0.0 && !(t_have_sockets && MCWindowsSocketsReady(rmaskfd, wmaskfd, emaskfd)))
-				MCWindowsWaitForWakeup(p_delay);
-			p_delay = 0.0;
-		}
-		if (!t_have_sockets)
-			return handled;
-
-		struct timeval timeoutval;
-		timeoutval.tv_sec = (long)p_delay;
-		timeoutval.tv_usec = (long)((p_delay - floor(p_delay)) * 1000000.0);
-		n = select(maxfd + 1, &rmaskfd, &wmaskfd, &emaskfd, &timeoutval);
-		if (n <= 0)
-			return handled;
-		for (i = 0 ; i < MCsockets.GetCount() ; i++)
-		{
-			MCSocket *t_socket = MCsockets[i];
-			uint32_t t_events = 0;
-			if (FD_ISSET(t_socket->fd, &rmaskfd))
-				t_events |= kMCSocketEventRead;
-			if (FD_ISSET(t_socket->fd, &wmaskfd))
-				t_events |= kMCSocketEventWrite;
-			if (FD_ISSET(t_socket->fd, &emaskfd))
-				t_events |= kMCSocketEventException;
-			if (t_events != 0)
-				t_socket->handleevents(t_events);
-		}
-		return n != 0;
+		return MCWindowsWait(p_delay);
 	}
-    
+
     virtual Boolean IsInteractiveConsole(int p_fd)
 	{
 		if (_isatty(p_fd) != 0)

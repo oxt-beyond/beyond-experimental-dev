@@ -25,11 +25,15 @@
 #     once the one before is answered. Then two together, as timeout(1) sends
 #     them, which it does not refuse.
 #
+#   end-signals.sh ask-twice LOG TIMES ENGINE [ARGUMENT...]
+#
+#     Two together this many times, which it refuses. Then one that it does not.
+#
 #   end-signals.sh end LOG TIMES SIGNAL ENGINE [ARGUMENT...]
 #
 #     This many engines, with LOG.1 and so on, get the signal once each.
 #
-# It writes "answered N" for the first, and for each engine how it ended:
+# It writes "answered N" for the first two, and for each engine how it ended:
 # "status N", or "hung" when it was still there after a while.
 
 # An engine built with ASan (.github/workflows/asan.yml) keeps much of what it has
@@ -78,7 +82,27 @@ tell_end() {
 }
 
 ending=0
-if [ "$what" = ask ]; then
+if [ "$what" = ask-twice ]; then
+    : >"$log.refuse"
+    OXT_END_SIGNALS_LOG=$log "$@" >"$log.out" 2>&1 </dev/null &
+    pid=$!
+    answered=0
+    if wait_for_lines "$log" 1 $pid; then
+        while [ $answered -lt "$times" ]; do
+            # (an answer is two lines. The second TERM gets one of its own, unless
+            # it came before the engine had taken the first)
+            wanted=$((lines + 2))
+            kill -TERM $pid
+            kill -TERM $pid
+            wait_for_lines "$log" $wanted $pid || break
+            answered=$((answered + 1))
+        done
+    fi
+    echo "answered $answered"
+    rm -f "$log.refuse"
+    kill -TERM $pid
+    tell_end $pid
+elif [ "$what" = ask ]; then
     : >"$log.refuse"
     OXT_END_SIGNALS_LOG=$log "$@" >"$log.out" 2>&1 </dev/null &
     pid=$!

@@ -35,6 +35,8 @@ on TestFontFileLoadUnloadKeepsThePath
       TestSkip "load and unload a font file", "no font file here:" && tFile
       exit TestFontFileLoadUnloadKeepsThePath
    end if
+   -- (with -ui the engine loads no fonts on Linux)
+   if the platform is "Linux" then TestSkipIfNot "ui"
    -- a copy of the path made apart from tFile, to compare it with
    put empty into tCopy
    repeat for each char tChar in tFile

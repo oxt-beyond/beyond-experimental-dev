@@ -1,0 +1,2 @@
+- The engine, its externals and the libraries in them are compiled as C++17 on every platform; they were C++11, and C++14 on Windows. Scripts get the same results (oxt-beyond/beyond-experimental-dev#20)
+- CI: a test reads which C++ standard every part of the engine is compiled as, and one looks whether the externals and database drivers still leave memory on Linux when they are closed. No user-visible change (oxt-beyond/beyond-experimental-dev#20)

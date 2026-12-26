@@ -278,7 +278,7 @@ focus on field 1
 -- For some reason focusing doesn't happen until events are processed...
 wait 0 seconds with messages
 
-TestAssertBroken "test", the focusedObject is the long id of field 1, "11799"
+TestAssert "test", the focusedObject is the long id of field 1
 
 end TestBug11799Part1
 on TestBug11799Part2
@@ -298,7 +298,7 @@ focus on nothing
 -- After unfocusing, the card will be focused until events are processed...
 -- ... at which point nothing will be.
 
-TestAssertBroken "test", the focusedObject is the long id of this card, "11799"
+TestAssert "test", the focusedObject is the long id of this card
 
 end TestBug11799Part2
 

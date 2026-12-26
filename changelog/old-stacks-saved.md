@@ -1,0 +1,1 @@
+- CI: old stacks are not only read by the newest release and by each build but saved by both, in every format, and the files must be the same byte for byte. The 32-bit Linux and Windows builds are compared with LiveCode 9.6.3 itself in the same way: what it saves of 209 old stacks, this build saves the same (oxt-beyond/beyond-experimental-dev#27)

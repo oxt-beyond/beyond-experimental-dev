@@ -511,11 +511,9 @@ bool MCSellist::clipboard(bool p_is_cut)
 		if (!t_objects_were_copied)
 			return false;
 
-		// Now attempt to write it to the clipboard
-        if (!MCclipboard->Lock())
-            return false;
-
-        // Clear the current contents of the clipboard
+		// Now attempt to write it to the clipboard, whose current contents it
+        // replaces
+        MCClipboard::AutoLock t_lock(MCclipboard, true);
         MCclipboard->Clear();
         
         // Add the serialised objects to the clipboard
@@ -536,7 +534,10 @@ bool MCSellist::clipboard(bool p_is_cut)
 			}
 		
         // Ensure out changes to the clipboard get pushed out to the OS
-        MCclipboard->Unlock();
+        //
+        // OXT-Beyond: what is cut has to be there before it goes
+        if (!t_lock.Unlock())
+            t_success = false;
 
 		// If we succeeded remove the objects if its a cut operation
 		if (t_success)

@@ -438,7 +438,12 @@ void MCEngineSetPropertyOfObject(MCExecContext &ctxt, MCStringRef p_property, MC
             MCValueRelease(t_value_copy);
             return;
         }
-		p_object -> setcustomprop(ctxt, *t_propset_name, *t_propset_key, nil, t_value);
+		// OXT-Beyond: the names first, as in MCChunk::getsetcustomprop: a
+		// setProp handler may run from here
+		MCNameRef t_set_name, t_set_key;
+		t_set_name = *t_propset_name;
+		t_set_key = *t_propset_key;
+		p_object -> setcustomprop(ctxt, t_set_name, t_set_key, nil, t_value);
     }
     else
 		p_object -> setprop(ctxt, p_part_id, t_prop, nil, False, t_value);

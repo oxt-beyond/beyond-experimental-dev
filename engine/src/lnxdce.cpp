@@ -154,47 +154,7 @@ Boolean MCScreenDC::abortkey()
 	flush(DNULL);
 	Boolean abort, reset;
 	handle(False, False, abort, reset);
-	if (pendingevents != NULL)
-	{
-		MCEventnode *tptr = pendingevents;
-		do
-		{
-			if (tptr->event->type == GDK_KEY_PRESS)
-			{
-				GdkEventKey *kpevent = (GdkEventKey*)tptr->event;
-				/* OXT-Beyond: the abort key is Control-period or
-				 * Control-Break, as on Windows (w32dce.cpp) and as the
-				 * dictionary's allowInterrupts says. Control applied to
-				 * Break only, so a period alone stopped the running
-				 * handler: one typed while it ran, or into a GTK file
-				 * dialog it had opened (gdk_event_fn queues the dialog's
-				 * keys here too), once the dialog had returned. */
-				if ((kpevent->state & GDK_CONTROL_MASK) &&
-				    (kpevent->keyval == XK_Break ||
-				     kpevent->keyval == 0x2e /*XK_period*/))
-				{
-					abort = True;
-					tptr->remove
-					(pendingevents);
-					delete tptr;
-					if (pendingevents == NULL)
-						break;
-					tptr = pendingevents;
-					continue;
-				}
-			}
-			tptr = (MCEventnode *)tptr->next();
-		}
-		while (tptr != pendingevents);
-	}
-	if (abort)
-    {
-		if (MCallowinterrupts && !MCdefaultstackptr->cantabort())
-			return True;
-		else
-			MCinterrupt = True;
-    }
-	return False;
+	return takeabortkey();
 }
 
 void MCScreenDC::waitconfigure(Window w)
@@ -452,6 +412,14 @@ Boolean MCScreenDC::wait(real8 duration, Boolean dispatch, Boolean anyevent)
 		t_dispatched = MCNotifyDispatch(dispatch == True) ||
 		               (dispatch && MCEventQueueDispatch()) ||
 		               handle(dispatch, anyevent, abort, reset);
+
+		// OXT-Beyond: Control-period stops a script while it waits, as on Windows
+		// and macOS. The events of a "wait" without messages only wait for their
+		// turn here, and abortkey(), which looks for the key among them, does so
+		// twice a second at most, and never as long as the script waits.
+		if (!dispatch && takeabortkey())
+			abort = True;
+
 		if (((t_dispatched || donepending) && anyevent) || abort)
 			break;
 

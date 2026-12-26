@@ -1,0 +1,1 @@
+- HyperCard import: a stack that is imported and saved keeps the text of its buttons, the items of its pop-up menus, the chosen one and the width of their titles. They were there after the import and gone when the saved stack was opened again (oxt-beyond/beyond-experimental-dev#27)

@@ -1109,6 +1109,23 @@ Boolean MCGroup::del(bool p_check_flag)
 	if (!isdeletable(p_check_flag))
 	    return False;
 	
+	// While a group is edited, the stack has its controls. The stack takes the editing
+	// back before the group goes, or one that it is in; a handler of what that sends
+	// may delete the group itself.
+	MCObjectKeeper t_keeper(this);
+	MCStack *t_stack = getstack();
+	for (MCObject *t_edited = t_stack->getediting();
+	     t_edited != nullptr && t_edited->gettype() == CT_GROUP;
+	     t_edited = t_edited->getparent())
+	{
+		if (t_edited != this)
+			continue;
+		t_stack->stopedit();
+		if (isdeleted())
+			return False;
+		break;
+	}
+	
 	return MCControl::del(p_check_flag);
 }
 

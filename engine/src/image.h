@@ -575,7 +575,8 @@ public:
 	static void shutdown();
 	
 	void cutimage();
-	void copyimage();
+	// False if the system's clipboard did not take it
+	bool copyimage();
 	void selimage();
 	void delimage();
 	void pasteimage(MCImage *clipimage);

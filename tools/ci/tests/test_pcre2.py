@@ -127,7 +127,7 @@ def build_answers(work, folder, flags=(), defines=()):
     flags = list(flags)
     objects = build_objects(os.path.join(work, 'objects'), folder, ['-O1'] + flags)
     program = os.path.join(work, 'pcre_answers')
-    subprocess.run([CXX, '-std=c++11', '-O1', '-w'] + flags + ['-D' + d for d in defines]
+    subprocess.run([CXX, '-std=c++17', '-O1', '-w'] + flags + ['-D' + d for d in defines]
                    + ['-I' + os.path.join(folder, 'include'), ANSWERS] + objects
                    + ['-o', program], check=True)
     return program

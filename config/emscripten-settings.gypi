@@ -14,7 +14,9 @@
 		'exe_suffix': '.js',
 		'debug_info_suffix': '.dbg',
 
-		'c++_std': '<!(echo ${CXX_STD:-c++11})',
+		# The C++ standard of everything that names no other: C++17, as on
+		# every platform (tools/ci/tests/test_cxx_standard.py)
+		'c++_std': '<!(echo ${CXX_STD:-c++17})',
 	},
 
 	'defines':

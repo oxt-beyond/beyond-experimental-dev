@@ -12,7 +12,18 @@
 		'exe_suffix': '',
 		'debug_info_suffix': '.dbg',
 
-		'c++_std': '<!(echo ${CXX_STD:-c++11})',
+		# The C++ standard of everything that names no other: C++17, as on
+		# every platform (tools/ci/tests/test_cxx_standard.py)
+		'c++_std': '<!(echo ${CXX_STD:-c++17})',
+
+		# GCC marks a variable that a header defines as the only one of its
+		# name in the process, and a library that uses one stays in memory
+		# after it is closed. C++17 lets headers define variables, and the
+		# standard library's do: without this option the SQLite driver would
+		# no longer leave memory (tools/ci/tests/test_libraries_unload.py).
+		# clang has no such mark and refuses the option, and gets a flag
+		# that it is given anyway.
+		'no_unique_variables': '<!(${CXX:-c++} -fno-gnu-unique -E -x c++ /dev/null >/dev/null 2>&1 && echo -fno-gnu-unique || echo -fPIC)',
 	},
 	
 	'defines':
@@ -62,7 +73,6 @@
 				[
 					'-Wall',
 					'-Wextra',
-					'-Wno-deprecated-register',	# Fix when we move to C++17
 					'-Wno-unused-parameter',	# Just contributes build noise
 					'-Werror=return-type',
 					'-Werror=uninitialized',
@@ -73,6 +83,9 @@
 
 				'cflags_cc':
 				[
+					# C++17 has no `register`, but the headers of GLib and
+					# Little CMS that come with this (thirdparty/headers) do
+					'-Wno-register',
 					'-Werror=delete-non-virtual-dtor',
 					'-Werror=overloaded-virtual',
 				],
@@ -130,6 +143,7 @@
 	'cflags_cc':
 	[
 		'-std=<(c++_std)',
+		'<(no_unique_variables)',
 		'-fno-exceptions',
 		'-fno-rtti',
 	],

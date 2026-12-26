@@ -48,7 +48,10 @@ next try runs. Without it a try that hangs takes the whole step's time
 and the next try never runs: the web IDE soak in WebKit on main
 25a872e97 (2026-11-02) stopped printing after 355 seconds of its 8
 minutes, and the step's 25-minute limit ended the job with its second try
-unrun.
+unrun. Every step that runs its check through this gives a limit, with
+room in the step for all of its tries (tests/test_retry_check.py).
+Before a try is stopped, what it was running is listed, with the
+processor time that each process has used (processes()).
 
 Exit status: the last try's (128 + the signal's number for a try that a
 signal ended, 124 for one stopped at its time limit), or 2 when the
@@ -58,6 +61,7 @@ Only the Python 3 standard library is used.
 """
 
 import argparse
+import glob
 import os
 import shutil
 import signal
@@ -90,6 +94,47 @@ def warn(text):
 def aside(files, tried):
     """Where try number <tried>'s folder waits for the next try to end."""
     return '%s.try-%d' % (os.path.normpath(files), tried)
+
+
+def processes(pid):
+    """What a try that hangs is running: a line for the process pid and
+    for each one started under it, in whatever process group (Playwright
+    gives a browser its own), with its state, the seconds of processor
+    time it has used of those it has run, and its name. From Linux's
+    /proc; no lines where there is none.
+
+    A hung try is stopped and the next one may pass, so this is what is
+    left to tell what it hung on: a web process that is running (R) and
+    has used about all of its time is in an endless loop, and one that
+    sleeps (S) and has used little waits for something."""
+    seen = {}  # each process: its parent, and what its line says
+    try:
+        with open('/proc/uptime') as f:
+            now = float(f.read().split()[0])
+        ticks = os.sysconf('SC_CLK_TCK')
+        for path in glob.glob('/proc/[0-9]*/stat'):
+            try:
+                with open(path, encoding='utf-8', errors='replace') as f:
+                    one, rest = f.read().split(' (', 1)
+            except OSError:  # it ended since the list was made
+                continue
+            # From proc(5): the name, which may have any character in it;
+            # the state, the parent, ...; fields 14 and 15 are the
+            # processor time in user and system mode, and 22 the start
+            name, rest = rest.rsplit(') ', 1)
+            fields = rest.split()
+            used = (int(fields[11]) + int(fields[12])) / ticks
+            seen[int(one)] = (int(fields[1]), '  %s  %.0f s of %.0f s  %s (%s)' % (
+                fields[0], used, now - int(fields[19]) / ticks, name, one))
+    except (OSError, ValueError, IndexError):
+        return []
+    lines, under = [], [pid]
+    while under:
+        one = under.pop(0)
+        if one in seen:
+            lines.append(seen[one][1])
+        under += sorted(child for child in seen if seen[child][0] == one)
+    return lines
 
 
 def stop(process):
@@ -145,6 +190,9 @@ def run(command, seconds=None):
     try:
         status = process.wait(timeout=seconds)
     except subprocess.TimeoutExpired:
+        running = processes(process.pid)
+        if running:
+            log('Out of time. Running (state, processor time, name):\n' + '\n'.join(running))
         stop(process)
         return TIMED_OUT, True
     except BaseException:  # Ctrl-C or SIGTERM: the command goes with this script

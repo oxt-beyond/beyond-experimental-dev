@@ -537,7 +537,7 @@ def build_harfbuzz(work, thirdparty, checked=False):
             command = [cxx_compiler(), '-O0', '-fno-delete-null-pointer-checks',
                        '-std=gnu++17' if source.endswith('hb-icu.cc') else '-std=gnu++98']
         else:
-            # (the build's -std, of the .gyp file's last condition)
+            # (the build's -std)
             command = [cxx_compiler(), '-O1', '-std=c++17']
         subprocess.run(command + ['-c', '-w'] + address + undefined + includes + defines
                        + [os.path.join(root, source), '-o', obj], check=True)

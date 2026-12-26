@@ -19,10 +19,3 @@ exec: files/ExecOpenProcess: TestBlock1
 # which the test's list of 2012 does not have
 exec: engine/EvalMachine: TestBlock1
 exec: engine/EvalProcessor: TestBlock1
-
-# With -ui there is no clipboard on Linux
-exec: pasteboard/ExecCopy: TestBlock1
-exec: pasteboard/ExecCopyObject: TestBlock1
-exec: pasteboard/ExecCut: TestBlock1
-exec: pasteboard/ExecCutObject: TestBlock1
-exec: pasteboard/ExecPaste: TestBlock1

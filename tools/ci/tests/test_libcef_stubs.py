@@ -307,10 +307,10 @@ class CxxByStd(unittest.TestCase):
 
     def test_cxx20_goes_to_the_new_compiler(self):
         for flag in ('-std=c++20', '-std=gnu++20', '-std=c++2a', '-std=gnu++2a'):
-            self.assertEqual(self.run_it('-c', 'a.cpp', '-std=c++11', flag), 'new -c a.cpp -std=c++11 ' + flag)
+            self.assertEqual(self.run_it('-c', 'a.cpp', '-std=c++17', flag), 'new -c a.cpp -std=c++17 ' + flag)
 
     def test_the_rest_goes_to_the_usual_compiler(self):
-        self.assertEqual(self.run_it('-c', 'a.cpp', '-std=c++11'), 'old -c a.cpp -std=c++11')
+        self.assertEqual(self.run_it('-c', 'a.cpp', '-std=c++17'), 'old -c a.cpp -std=c++17')
         self.assertEqual(self.run_it('-o', 'x', 'a.o', 'b.o'), 'old -o x a.o b.o')
 
     def test_arguments_with_spaces_survive(self):

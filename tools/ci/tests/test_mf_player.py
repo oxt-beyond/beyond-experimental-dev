@@ -268,7 +268,7 @@ class CompileOnItsOwn(unittest.TestCase):
             with open(harness, 'w') as f:
                 f.write(HARNESS)
             exe = os.path.join(work, 'harness.exe')
-            proc = subprocess.run([cxx, '-std=c++11', '-DWINVER=0x0601', '-D_WIN32_WINNT=0x0601', '-Wall', '-Wextra',
+            proc = subprocess.run([cxx, '-std=c++17', '-DWINVER=0x0601', '-D_WIN32_WINNT=0x0601', '-Wall', '-Wextra',
                                    '-Werror', '-I', SRC, os.path.join(SRC, 'w32-mf-player.cpp'), harness,
                                    '-lole32', '-o', exe],
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)

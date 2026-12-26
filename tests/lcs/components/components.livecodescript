@@ -354,6 +354,8 @@ on TestRuntimeInstall
    TestDiagnostic the result
    TestAssert "its engine", __Read(sRoot & "/Linux/x86-64/Standalone") is "lin64-engine"
    TestAssert "its externals", __Read(sRoot & "/Linux/x86-64/Externals/revxml.so") is "xml-so"
+   TestAssert "its licences", __Read(sRoot & "/Linux/x86-64/Licenses/LICENSE") begins with "the text of LICENSE" \
+         and __Read(sRoot & "/Linux/x86-64/Licenses/Open Source Licenses.txt") begins with "the text of Open Source"
    if the platform is not "Win32" then
       if the platform is "MacOS" then
          put shell("stat -f %Lp" && quote & sRoot & "/Linux/x86-64/Standalone" & quote) into tMode

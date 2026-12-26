@@ -55,7 +55,10 @@ is "bad key""). A TestAssert is one, and empties it: so each check keeps
 the result that its expression left, and gives it back (keepResult).
 
 The tests of engine/exec-tests/network need the internet, and skip
-themselves without it (TestSkipIfNot "internet").
+themselves without it (TestSkipIfNot "internet"). The blocks of
+NEEDS_WINDOWS and NEEDS_CLIPBOARD skip themselves in an engine that runs
+with -ui (TestSkipIfNot "ui"), and run_engine_tests.py --xvfb runs them on
+a screen.
 """
 
 import argparse
@@ -73,6 +76,16 @@ SKIP = {
     'engine/ExecWaitUntil': 'waits until the millisecs equal one value 2 ms ahead, a moment the engine '
                             'need not see, so the wait can last for ever',
 }
+# Blocks that click, move the mouse, press keys, look at the focus or at the
+# screen, or know only the environment of an engine with windows
+NEEDS_WINDOWS = tuple('interface/' + x for x in (
+    'EvalClickChar 1', 'EvalClickCharChunk 1', 'EvalClickChunk 1', 'EvalClickField 1', 'EvalClickH 1',
+    'EvalClickLine 1', 'EvalClickLoc 1', 'EvalClickText 1', 'EvalClickV 1', 'EvalCommandKey 2',
+    'EvalControlKey 2', 'EvalGlobalLoc 1', 'EvalLocalLoc 1', 'EvalOptionKey 2', 'EvalShiftKey 2',
+    'ExecChooseTool 1', 'ExecClickCmd 1', 'ExecFocusOn 1', 'ExecFocusOnNothing 1')) + ('legacy/EvalLicensed 1',)
+# Blocks that need a clipboard, which the engine has not with -ui on Linux
+NEEDS_CLIPBOARD = tuple('pasteboard/' + x for x in (
+    'ExecCopy 1', 'ExecCopyObject 1', 'ExecCut 1', 'ExecCutObject 1', 'ExecPaste 1'))
 
 
 class ConvertError(Exception):
@@ -142,6 +155,11 @@ def convert(text, module, name):
             if '%s/%s' % (module, name) in SKIP:
                 out.append('   TestSkip "block %d", %s' % (block, lcs_string(SKIP['%s/%s' % (module, name)])))
                 out.append('   exit TestBlock%d' % block)
+            needs = '%s/%s %d' % (module, name, block)
+            if needs in NEEDS_WINDOWS:
+                out.append('   TestSkipIfNot "ui"')
+            elif needs in NEEDS_CLIPBOARD:
+                out.append('   if the platform is "Linux" then TestSkipIfNot "ui"')
             # (the runner sets the default stack to the test's own after
             # TestSetup; the framework ran each block with "Test" as it)
             out.append('   set the defaultStack to "Test"')

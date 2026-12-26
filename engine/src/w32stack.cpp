@@ -765,7 +765,9 @@ void MCStack::stop_externals()
 		RevokeDragDrop((HWND)window->handle.window);
 		CoLockObjectExternal(droptarget, FALSE, TRUE);
 		droptarget->setstack(NULL);
-		delete droptarget;
+		// (It is still at work when it is a handler for something that is dragged
+		// across the stack which closes it.)
+		droptarget->Release();
 		droptarget = nil;
 	}
 

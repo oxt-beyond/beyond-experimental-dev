@@ -2544,7 +2544,12 @@ static MCExternalError MCExternalObjectSet(MCExternalObjectRef p_object, unsigne
 			/* UNCHECKED */ MCNameCreate(*t_name, &t_propset_name);
 			/* UNCHECKED */ MCNameCreate(*t_key, &t_propset_key);
 		}
-		if (!t_object -> setcustomprop(t_ctxt, *t_propset_name, *t_propset_key, nil, t_value))
+		// OXT-Beyond: the names first, here and below, as in
+		// MCChunk::getsetcustomprop: a setProp handler may run from here
+		MCNameRef t_set_name, t_set_key;
+		t_set_name = *t_propset_name;
+		t_set_key = *t_propset_key;
+		if (!t_object -> setcustomprop(t_ctxt, t_set_name, t_set_key, nil, t_value))
 			t_stat = t_ctxt . GetExecStat();
 	}
 	else
@@ -2556,7 +2561,9 @@ static MCExternalError MCExternalObjectSet(MCExternalObjectRef p_object, unsigne
 				return kMCExternalErrorOutOfMemory;
 		}
 		
-		if (!t_object -> setprop(t_ctxt, 0, t_prop, *t_index, False, t_value))
+		MCNameRef t_index_name;
+		t_index_name = *t_index;
+		if (!t_object -> setprop(t_ctxt, 0, t_prop, t_index_name, False, t_value))
 			t_stat = t_ctxt . GetExecStat();
 	}
 	

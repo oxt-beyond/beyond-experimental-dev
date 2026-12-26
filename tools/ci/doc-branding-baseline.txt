@@ -10,7 +10,6 @@
 1	SECURITY.md
 1	SUPPORT.md
 2	docs/contributing_to_docs.md
-1	docs/development/C++-features.md
 1	docs/development/build-android.md
 1	docs/development/build-emscripten.md
 1	docs/development/build-linux.md
