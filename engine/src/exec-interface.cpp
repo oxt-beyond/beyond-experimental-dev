@@ -1825,7 +1825,9 @@ void MCInterfaceExecRevert(MCExecContext& ctxt)
 
 void MCInterfaceExecRevertStack(MCExecContext& ctxt, MCObject *p_stack)
 {
-    if (p_stack == nil || p_stack->gettype() != CT_STACK)
+    // OXT-Beyond: (the templateStack has no file, and is no stack's substack: the
+    // engine crashed on the stack that it looked for)
+    if (p_stack == nil || p_stack->gettype() != CT_STACK || p_stack == MCTemplatesGetStack())
     {
         ctxt . LegacyThrow(EE_REVERT_NOSTACK);
         return;
@@ -2226,37 +2228,45 @@ static void MCInterfaceExecChangeChunkOfButton(MCExecContext& ctxt, MCObjectChun
 	int4 start;
 	start = p_target . mark . start;
 
+	// OXT-Beyond: (an item may be empty, and one that is not there is behind the
+	// last: there is no char to look at)
+	auto t_is = [&t_value](int4 p_index, char p_char)
+	{
+		return uindex_t(p_index) < MCStringGetLength(t_value)
+			&& MCStringGetNativeCharAtIndex(t_value, p_index) == char_t(p_char);
+	};
+
 	bool t_changed;
 	t_changed = false;
 	if (p_prop == P_DISABLED)
 		if (p_value)
 		{
-			if (MCStringGetNativeCharAtIndex(t_value, start) != '(')
+			if (!t_is(start, '('))
 		        /* UNCHECKED */ MCStringInsert(t_value, start, MCSTR("(")), t_changed = true;
 		}
 		else
 		{
-			 if (MCStringGetNativeCharAtIndex(t_value, start) == '(')
+			 if (t_is(start, '('))
 		        /* UNCHECKED */ MCStringRemove(t_value, MCRangeMake(start, 1)), t_changed = true;
 		}
 	else
 	{
-		if (MCStringGetNativeCharAtIndex(t_value, start) == '(')
+		if (t_is(start, '('))
 			start++;
 		if (p_value)
 		{
-			if (MCStringGetNativeCharAtIndex(t_value, start + 1) == 'n')
+			if (t_is(start + 1, 'n'))
 		        /* UNCHECKED */ MCStringReplace(t_value, MCRangeMake(start + 1, 1), MCSTR("c")), t_changed = true;
 			else
-				if (MCStringGetNativeCharAtIndex(t_value, start + 1) == 'u')
+				if (t_is(start + 1, 'u'))
 					/* UNCHECKED */ MCStringReplace(t_value, MCRangeMake(start + 1, 1), MCSTR("r")), t_changed = true;
 		}
 		else
 		{
-			if (MCStringGetNativeCharAtIndex(t_value, start + 1) == 'c')
+			if (t_is(start + 1, 'c'))
 		        /* UNCHECKED */ MCStringReplace(t_value, MCRangeMake(start + 1, 1), MCSTR("n")), t_changed = true;
 			else
-				if (MCStringGetNativeCharAtIndex(t_value, start + 1) == 'r')
+				if (t_is(start + 1, 'r'))
 					/* UNCHECKED */ MCStringReplace(t_value, MCRangeMake(start + 1, 1), MCSTR("u")), t_changed = true;
 		}
 	}

@@ -107,6 +107,34 @@ on TestTheirPropertiesAreCopied
    TestAssertIs "the copy's style", the style of button "b", "menu"
 end TestTheirPropertiesAreCopied
 
+-- To compare pixels, a template is drawn. It is on no card, and what is drawn asks
+-- its owner for what it has not got itself: the engine crashed for a group, a
+-- field, a scrollbar and all with a border in 3D (in LiveCode 9.6.3 too)
+on TestTheirPixelsAreCompared
+   local tTemplate, tHit
+   set the defaultStack to "TemplateObjectsTest"
+   create graphic "Square"
+   set the style of graphic "Square" to "rectangle"
+   set the filled of graphic "Square" to true
+   set the rect of graphic "Square" to 0,0,100,100
+   repeat for each item tTemplate in "Button,Field,Group,Graphic,Scrollbar,Image,EPS,Player"
+      do "set the threeD of the template" & tTemplate && "to true"
+      do "set the borderWidth of the template" & tTemplate && "to 2"
+      do "set the showBorder of the template" & tTemplate && "to true"
+      do "set the rect of the template" & tTemplate && "to 20,20,80,80"
+      do "put intersect(the template" & tTemplate & ", graphic" && quote & "Square" & quote & ", 1) into tHit"
+      TestAssertIs tTemplate && "over the square", tHit, true
+      do "put intersect(graphic" && quote & "Square" & quote & ", the template" & tTemplate & ", 1) into tHit"
+      TestAssertIs "the square over the" && tTemplate, tHit, true
+      do "set the rect of the template" & tTemplate && "to 200,20,280,80"
+      do "put intersect(the template" & tTemplate & ", graphic" && quote & "Square" & quote & ", 1) into tHit"
+      TestAssertIs tTemplate && "beside the square", tHit, false
+      do "put the owner of the template" & tTemplate && "into tHit"
+      TestAssertIs tTemplate && "is on no card afterwards", tHit, empty
+   end repeat
+   TestAssertIs "what the card has", the number of controls of stack "TemplateObjectsTest", 1
+end TestTheirPixelsAreCompared
+
 on TestMenusAreCopiesOfTheTemplateButton
    set the defaultStack to "TemplateObjectsTest"
    __Mark "Button", "a menu"

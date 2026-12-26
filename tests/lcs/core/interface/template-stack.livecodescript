@@ -58,6 +58,22 @@ on TestTemplateStackIsNotSaved
    end if
 end TestTemplateStackIsNotSaved
 
+-- It has no file and no cards: "revert" crashed, and "sort cards" never ended
+-- (in LiveCode 9.6.3 too)
+on _RevertTheTemplateStack
+   revert the templateStack
+end _RevertTheTemplateStack
+
+on _SortTheCardsOfTheTemplateStack
+   sort cards of the templateStack by the short name of this card
+end _SortTheCardsOfTheTemplateStack
+
+on TestTemplateStackIsNotRevertedOrSorted
+   TestAssertThrow "revert the templateStack", "_RevertTheTemplateStack", the long id of me, "EE_REVERT_NOSTACK"
+   TestAssertThrow "sort cards of the templateStack", "_SortTheCardsOfTheTemplateStack", the long id of me, "EE_SORT_CANTSORT"
+   TestAssert "it is still there", the short name of the templateStack is not empty
+end TestTemplateStackIsNotRevertedOrSorted
+
 on TestStacksMadeFromItHaveACard
    -- as before: a stack made from the templateStack has its card, and
    -- counts and saves as any other

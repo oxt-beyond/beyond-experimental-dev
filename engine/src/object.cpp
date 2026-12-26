@@ -5216,6 +5216,15 @@ static void compute_objectshape_mask(MCObject *p_object, const MCObjectShape& p_
 	MCContext *t_gfxcontext = nil;
 	/* UNCHECKED */ t_gfxcontext = new (nothrow) MCGraphicsContext(t_context);
 	
+	// OXT-Beyond: a template, such as the templateGroup, is on no card, and what is
+	// drawn asks its owner for what it has not got itself. (The engine crashed.)
+	// Until it is drawn it is on the card of the defaultStack, where one that is
+	// made from it would be.
+	bool t_needs_owner;
+	t_needs_owner = p_object -> getparent() == nil;
+	if (t_needs_owner)
+		p_object -> setparent(MCdefaultstackptr -> getcurcard());
+
 	// Make sure the object is opened.
 	bool t_needs_open;
 	t_needs_open = p_object -> getopened() == 0;
@@ -5229,6 +5238,9 @@ static void compute_objectshape_mask(MCObject *p_object, const MCObjectShape& p_
 	if (t_needs_open)
 		p_object -> close();
 	
+	if (t_needs_owner)
+		p_object -> setparent(nil);
+
 	delete t_gfxcontext;
 	MCGContextRelease(t_context);
 

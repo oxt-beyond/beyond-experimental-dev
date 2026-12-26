@@ -697,6 +697,41 @@ on TestDisable
 end TestDisable
 
 
+-- What an item is like is in the chars that it begins with, and behind the end
+-- of the text there are none: the engine looked at what came next in memory
+on TestDisableAnItemThatIsNotThere
+   local tItems, tText
+   create stack "Test"
+   set the defaultStack to "Test"
+   create button "Menu"
+   repeat for each item tItems in ",a,ab,a*b"
+      put replaceText(tItems, "\*", return) into tText
+      set the text of button "Menu" to tText
+      hilite menuItem 9 of button "Menu"
+      unhilite menuItem 9 of button "Menu"
+      enable menuItem 9 of button "Menu"
+      TestAssert "nothing to hilite or enable behind" && quote & tItems & quote, the text of button "Menu" is tText
+      disable menuItem 9 of button "Menu"
+      TestAssert "disabled behind" && quote & tItems & quote, the text of button "Menu" is tText & "("
+      enable menuItem 9 of button "Menu"
+      TestAssert "that one stays" && quote & tItems & quote, the text of button "Menu" is tText & "("
+   end repeat
+   set the text of button "Menu" to "one" & return & "two"
+   disable menuItem 2 of button "Menu"
+   TestAssert "disable an item", the text of button "Menu" is "one" & return & "(two"
+   enable menuItem 2 of button "Menu"
+   TestAssert "enable it again", the text of button "Menu" is "one" & return & "two"
+   set the text of button "Menu" to "!none" & return & "!utwo"
+   hilite menuItem 1 of button "Menu"
+   hilite menuItem 2 of button "Menu"
+   TestAssert "hilite items", the text of button "Menu" is "!cone" & return & "!rtwo"
+   unhilite menuItem 1 of button "Menu"
+   unhilite menuItem 2 of button "Menu"
+   TestAssert "unhilite them", the text of button "Menu" is "!none" & return & "!utwo"
+   delete stack "Test"
+end TestDisableAnItemThatIsNotThere
+
+
 on TestEnable
    create button
    
