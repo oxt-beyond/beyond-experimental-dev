@@ -444,7 +444,14 @@ void MCButton::draw(MCDC *dc, const MCRectangle& p_dirty, bool p_isolated, bool 
 			}
 			else if (IsMacLF())
 			{
-				dc->setforeground(dc->getgray());
+				// OXT-Beyond: a grey that can be told from the colour
+				// under the words, in a window that takes it from the stack
+				// that owns its own (getreadablewords)
+				MCColor t_gray = dc->getgray();
+				MCColor t_words;
+				if (!getreadablewords(DI_PSEUDO_BUTTON_TEXT, dc->gettype(), &t_gray, t_words))
+					t_words = t_gray;
+				dc->setforeground(t_words);
 				dc->setfillstyle(FillSolid, nil, 0, 0);
 			}
 			else
@@ -1791,6 +1798,89 @@ bool MCButton::getwebthemeface(MCContextType p_type, MCColor &r_face)
 		return false;
 
 	r_face = t_face;
+	return true;
+#else
+	return false;
+#endif
+}
+
+/* OXT-Beyond: the face that a Mac draws under the words of this button
+ * (osxtheme.mm): a push button's, standard or bevelled, and a pulldown
+ * menu's with its border, where the button has no background colour or
+ * pattern of its own; an option menu's and a combo box's; and that of a tab
+ * which is not the one selected.
+ *
+ * In the light appearance it is white, or nearly (a tab, a bevelled button),
+ * whatever colour the window has, and so it is for a printer. In the dark one
+ * a tab's is dark, and the others' are clear, white at a quarter over what is
+ * behind the button and at a twentieth if it is bevelled: a push button's is
+ * 91,91,91 on the window's own 37,37,37, and 191,221,191 on a stack's
+ * 170,210,170, where the appearance's white words could not be read. A
+ * disabled button or menu that is not bevelled is half as white in the dark,
+ * and clear in the light too, where it is white at a half: 135,136,144 on a
+ * stack's 14,17,32, which its grey words cannot be told from. (Measured on
+ * macOS 15 and 26, which draw the same.)
+ *
+ * False for a clear one when what is behind cannot be told
+ * (getbehindcolor), for the default button of the active app, which is
+ * drawn in the accent colour with white words (draw), for every other
+ * button, and off the Mac. r_from_owner: whether what is behind a clear one
+ * is a colour that the window takes from the stack that owns its own. */
+bool MCButton::getmacface(MCContextType p_type, MCColor &r_face, bool &r_from_owner)
+{
+	r_from_owner = false;
+#if defined(_MACOSX) && !defined(_SERVER)
+	if (!IsMacLFAM() || menucontrol != MENUCONTROL_NONE)
+		return false;
+
+	uint2 i;
+	bool t_own_back = getcindex(DI_BACK, i) || getpindex(DI_BACK, i);
+	bool t_tab = false;
+	bool t_bevelled = false;
+	if (getstyleint(flags) == F_MENU)
+	{
+		t_tab = menumode == WM_TOP_LEVEL;
+		bool t_pulldown = menumode == WM_PULLDOWN && (flags & F_SHOW_BORDER) && borderwidth != 0 && !t_own_back;
+		if (!t_tab && !t_pulldown && menumode != WM_OPTION && menumode != WM_COMBO)
+			return false;
+	}
+	else if (!standardbtn() || t_own_back)
+		return false;
+	else if (getstyleint(flags) != F_STANDARD)
+		t_bevelled = true;
+	else if ((state & CS_SHOW_DEFAULT) && !(flags & F_DISABLED) && MCappisactive)
+		return false;
+
+	extern bool MCPlatformGetSystemAppearanceIsDark(void);
+	bool t_dark = p_type != CONTEXT_TYPE_PRINTER && MCPlatformGetSystemAppearanceIsDark();
+	if (t_tab)
+	{
+		// (MCMacThemeDrawTab)
+		r_face . red = r_face . green = r_face . blue = t_dark ? 0x3333 : 0xEDED;
+		return true;
+	}
+	bool t_disabled = (flags & F_DISABLED) != 0;
+	if (!t_dark && (!t_disabled || t_bevelled))
+	{
+		r_face = MCscreen -> getwhite();
+		return true;
+	}
+
+	// (the share of white over what is behind, one part in t_share)
+	uint2 t_share;
+	if (t_bevelled)
+		t_share = 20;
+	else if (!t_dark)
+		t_share = 2;
+	else
+		t_share = t_disabled ? 8 : 4;
+
+	MCColor t_behind;
+	if (!getbehindcolor(p_type, t_behind, &r_from_owner, true))
+		return false;
+	r_face . red = t_behind . red + (0xFFFF - t_behind . red) / t_share;
+	r_face . green = t_behind . green + (0xFFFF - t_behind . green) / t_share;
+	r_face . blue = t_behind . blue + (0xFFFF - t_behind . blue) / t_share;
 	return true;
 #else
 	return false;

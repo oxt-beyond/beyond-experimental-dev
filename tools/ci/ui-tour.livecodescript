@@ -22,7 +22,8 @@
 -- title-bar, a card that must show at once each change a script makes
 -- to its border: card-border, fields that must show what they showed
 -- once they are scrolled down and back to the top, by a script and with
--- the system's mouse wheel: field-scroll, and an animated GIF, which the
+-- the system's mouse wheel: field-scroll, fields filled as they were
+-- once their border is turned off: field-fill, and an animated GIF, which the
 -- Object menu's Flip Image and Rotate Image must ask about before they
 -- keep one of its frames: image-frames), the Property Inspector (each section for a
 -- button, its section icons clicked with the system's mouse: inspector-tabs, the
@@ -85,7 +86,7 @@
 --    DONE
 -- The script leaves the IDE running; tools/ci/ui_tour.py ends it.
 
-constant kSteps = "appearance,screen,tools,tooltip-tools,hover-tools,tools-vector,tools-modern,tools-modern-wide,tools-modern-names,tools-modern-large,tools-modern-check,tools-modern-sizes,tools-modern-use,tools-modern-drawn,tools-modern-switch,tools-modern-default,tools-widget-install,tools-widget-builder,menubar,menubar-modern,menubar-mac,menu-marks,menu-words,menu-armed-words,menu-submenu-marks,new-stack-sizes,sample,appearance-switch,controls,title-bar,card-border,field-scroll,image-frames,widget-appearance,icon-picker,svg-paths,svg-curves,svg-menu,svg-import,scrollbar-orientation,inspector,inspector-tabs,inspector-text,inspector-scrollbar,inspector-image-id,inspector-gravity,inspector-hypercard,hypercard-disk-image,edit-image-numbers,inspector-graphic,graphic-line-thin,inspector-gradient,inspector-clear-colour,inspector-reset-colour,inspector-clear-button,inspector-clear-pattern,inspector-button-menu,inspector-navbar,inspector-multiple,tooltip-inspector,player,script-editor,script-editor-search,script-editor-handlers,script-editor-text-size,message-box,project-browser,app-browser,project-browser-choices,dictionary,guides,text-dictionary,preferences,standalone-settings,ext-mergjson,menu-builder,extension-manager,extensions-theme-pass,extension-builder,extension-builder-errors,message-watcher,error-display,search,replicate,object-library,resize-together,navigator,about,dictionary-online,release-notes,home,look-accent,kit-dialog,share-stack,deploy-to-server,community-stacks,community-libraries,components,learn,example,academy,home-ways-in,home-places,xtalk-assistant,xtalk-chat,answer,ask,icon-chooser,appearance-message,system-switch,minimize-restore,code-font,ide-stacks,screen-end,background-default"
+constant kSteps = "appearance,screen,tools,tooltip-tools,hover-tools,tools-vector,tools-modern,tools-modern-wide,tools-modern-names,tools-modern-large,tools-modern-check,tools-modern-sizes,tools-modern-use,tools-modern-drawn,tools-modern-switch,tools-modern-default,tools-widget-install,tools-widget-builder,menubar,menubar-modern,menubar-mac,menu-marks,menu-words,menu-armed-words,menu-submenu-marks,new-stack-sizes,sample,appearance-switch,controls,title-bar,card-border,field-scroll,field-fill,window-colours,image-frames,widget-appearance,icon-picker,svg-paths,svg-curves,svg-menu,svg-import,scrollbar-orientation,inspector,inspector-tabs,inspector-text,inspector-scrollbar,inspector-image-id,inspector-gravity,inspector-hypercard,hypercard-disk-image,edit-image-numbers,inspector-graphic,graphic-line-thin,inspector-gradient,inspector-clear-colour,inspector-reset-colour,inspector-clear-button,inspector-clear-pattern,inspector-button-menu,inspector-navbar,inspector-multiple,tooltip-inspector,player,script-editor,script-editor-search,script-editor-handlers,script-editor-text-size,message-box,project-browser,app-browser,project-browser-choices,dictionary,guides,text-dictionary,preferences,standalone-settings,ext-mergjson,menu-builder,extension-manager,extensions-theme-pass,extension-builder,extension-builder-errors,message-watcher,error-display,search,replicate,object-library,resize-together,navigator,about,dictionary-online,release-notes,home,look-accent,kit-dialog,share-stack,deploy-to-server,community-stacks,community-libraries,components,learn,example,academy,home-ways-in,home-places,xtalk-assistant,xtalk-chat,answer,ask,icon-chooser,appearance-message,system-switch,minimize-restore,code-font,ide-stacks,screen-end,background-default"
 constant kSample = "OXT Tour Sample"
 constant kControls = "OXT Tour Controls"
 -- the card's own colour in the step controls (tourNearCardColour)
@@ -3560,6 +3561,532 @@ command tourWheel pDown, pCount
       if word 1 to -1 of it is not empty then tourRecord "INFO wheel:" && tourJoin(word 1 to -1 of it)
    end if
 end tourWheel
+
+-- What fills an opaque field that has no colour of its own, with its
+-- border and without. With its border it has the appearance's field colour
+-- (white, or the dark one's), whatever it is on. Without, it has the
+-- colour of the first group, card or stack above it that has one, as in
+-- LiveCode Community (the Dictionary's showBorder), and where none has,
+-- the one it has with its border. In the Mac's dark appearance that last
+-- was a fixed 61,61,61, so turning the border off changed the colour of a
+-- field in a stack with no colours, and so did disabling the field
+-- (neville, openxtalk.org p=27935). Disabled, a field is checked on the
+-- Mac alone: another system's theme may give it a colour of its own
+on tour_field_fill
+   local tName, tArea, tDefault, tFields, tWhat, tFills, tFails
+   put "oxt_field_fill" into tName
+   put line 1 of the working screenRects into tArea
+   put the defaultStack into tDefault
+   lock messages
+   if there is a stack tName then delete stack tName
+   create stack tName
+   set the rect of stack tName to item 1 of tArea + 360, item 2 of tArea + 120, \
+         item 1 of tArea + 880, item 2 of tArea + 320
+   set the defaultStack to tName
+   put tourFfField("With a border", "20,20,170,90", empty) into tFields["border"]
+   put tourFfField("Without", "185,20,335,90", empty) into tFields["none"]
+   set the showBorder of tFields["none"] to false
+   put tourFfField("Disabled", "350,20,500,90", empty) into tFields["disabled"]
+   set the disabled of tFields["disabled"] to true
+   create group "Filled"
+   set the opaque of group "Filled" to true
+   set the backgroundColor of group "Filled" to "170,210,170"
+   put tourFfField("With a border", "20,115,170,185", "Filled") into tFields["group border"]
+   put tourFfField("Without", "185,115,335,185", "Filled") into tFields["group none"]
+   set the showBorder of tFields["group none"] to false
+   -- closed, it opens again as a user's does (tourTbMake)
+   close stack tName
+   set the defaultStack to tDefault
+   unlock messages
+   go stack tName
+   tourMouseAway
+   tourShotStack tName, "04d-field-fill"
+   repeat for each key tWhat in tFields
+      -- in from the corner, clear of the words and the border
+      put tourFfPixel(tName, item 3 of the rect of tFields[tWhat] - 10, item 4 of the rect of tFields[tWhat] - 10) into tFills[tWhat]
+   end repeat
+   -- the group itself, between its two fields
+   put tourFfPixel(tName, 178, 150) into tFills["group"]
+   tourRecord "INFO field-fill with a border" && tFills["border"] & ", without" && tFills["none"] & \
+         ", disabled" && tFills["disabled"] & "; in a group filled" && tFills["group"] & \
+         ", with a border" && tFills["group border"] & ", without" && tFills["group none"]
+   if not tourFfSame(tFills["none"], tFills["border"]) then
+      put "in a stack with no colours a field is filled" && tFills["border"] && "with a border and" && \
+            tFills["none"] && "without" & return after tFails
+   end if
+   if the platform is "MacOS" and not tourFfSame(tFills["disabled"], tFills["border"]) then
+      put "in a stack with no colours a field is filled" && tFills["border"] && "and" && \
+            tFills["disabled"] && "disabled" & return after tFails
+   end if
+   if not tourFfSame(tFills["group border"], tFills["border"]) then
+      put "a field with a border is filled" && tFills["border"] && "on the card and" && \
+            tFills["group border"] && "in a group with a colour" & return after tFails
+   end if
+   if not tourFfSame(tFills["group none"], tFills["group"]) then
+      put "a field without a border is filled" && tFills["group none"] && "in a group filled" && \
+            tFills["group"] & return after tFails
+   end if
+   if tourFfSame(tFills["group"], tFills["border"]) then
+      put "the group is filled" && tFills["group"] & ", as the fields are" & return after tFails
+   end if
+   lock messages
+   if there is a stack tName then delete stack tName
+   unlock messages
+   if tFails is not empty then throw "failed:" && tourJoin(line 1 to -1 of tFails)
+end tour_field_fill
+
+-- A new field of the defaultStack at pRect with the words pText, in the
+-- group pGroup if not empty: its long id
+function tourFfField pText, pRect, pGroup
+   local tField
+   if pGroup is empty then create field
+   else create field in group pGroup
+   put it into tField
+   set the rect of tField to pRect
+   set the text of tField to pText
+   return tField
+end tourFfField
+
+-- The screen's colour at the point pX, pY of the card of the stack pStack
+function tourFfPixel pStack, pX, pY
+   tourUnlockScreen "field-fill"
+   return tourPixelAt(item 1 of the rect of stack pStack + pX, item 2 of the rect of stack pStack + pY)
+end tourFfPixel
+
+-- Whether two colours of the screen are the same, but for its colour
+-- profile: their red, green and blue each within 8
+function tourFfSame pOne, pOther
+   local i
+   if the number of items of pOne is not 3 or the number of items of pOther is not 3 then return false
+   repeat with i = 1 to 3
+      if abs(item i of pOne - item i of pOther) > 8 then return false
+   end repeat
+   return true
+end tourFfSame
+
+-- A window with no colours of its own is drawn in those of the stack that
+-- owns it, as in LiveCode Community: a substack in its main stack's, any
+-- other main stack in the first one's, which in a standalone is the
+-- program's own, so an answer dialog has the program's colours. On a Mac
+-- only the words of fields and their selected lines did, since OpenXTalk
+-- Lite's dark mode: in a program with white words on blue, the message of
+-- an answer dialog was white on white. Here a substack is opened beside
+-- its main stack, with the same controls, and both must show the same
+-- colours; then Home, the IDE's first stack, has white on blue while an
+-- answer dialog is open, which must be blue, with a message that can be
+-- seen. (The engine's tests compare whole windows, one colour at a time:
+-- tests/lcs/core/interface/inherited-stack-colours)
+--
+-- On a Mac those colours meet its own: the faces of its buttons and menus,
+-- and, in a program that sets only a fill or only a words' colour, the
+-- other of the two, the appearance's. Words that could not be read there
+-- are black or white (engine/src/object.cpp, getreadablewords), so that no
+-- window lost the words it had: for a program of each kind, those of the
+-- dialog and its buttons, and of a window with each face that a Mac draws,
+-- must be seen. So must the names on those faces in a main stack with a
+-- colour of its own: up to 0.2.10 they were white in the dark appearance on
+-- a light one, and a disabled button's could not be told from its face in
+-- the light one on a dark one (getlegacywords)
+--
+-- One window of the IDE is such a substack, the one that shows a resource
+-- of the Resource Center being downloaded, and the Resource Center is
+-- white in the dark too. On a Mac the window was in the appearance's
+-- colour all the same, and it stays so (its preOpenStack,
+-- tools/oxt/ide-stack-patches/resource-center-download-window-mac.txt);
+-- elsewhere it has always been white
+constant kWcProgram = "30,50,110"
+constant kWcLight = "235,222,190"
+constant kWcDark = "14,17,32"
+constant kWcWordsInk = 96
+-- (a disabled button's are grey)
+constant kWcOffInk = 40
+local sWcDialog
+
+on tour_window_colours
+   local tMain, tSub, tArea, tDefault, tWhere, tWhat, tPlace, tOne, tOther, tFails
+   put "oxt_window_colours" into tMain
+   put "oxt_window_colours_substack" into tSub
+   put line 1 of the working screenRects into tArea
+   put the defaultStack into tDefault
+   lock messages
+   if there is a stack tMain then delete stack tMain
+   tourWcMake tMain, "A main stack", item 1 of tArea + 360, item 2 of tArea + 120
+   set the foregroundColor of stack tMain to "20,60,160"
+   set the backgroundColor of stack tMain to "170,210,170"
+   set the hiliteColor of stack tMain to "240,120,40"
+   set the borderColor of stack tMain to "160,0,160"
+   tourWcMake tSub, "Its substack", item 1 of tArea + 630, item 2 of tArea + 120
+   set the mainStack of stack tSub to tMain
+   set the defaultStack to tDefault
+   unlock messages
+   go stack tMain
+   go stack tSub
+   -- (a list loses its selected line as its stack closes)
+   set the hilitedLine of field "list" of card 1 of stack tMain to 2
+   set the hilitedLine of field "list" of card 1 of stack tSub to 2
+   tourMouseAway
+   tourInFront tMain
+   tourInFront tSub
+   tourShotRect item 1 to 2 of the effective rect of stack tMain & "," & item 3 to 4 of the effective rect of stack tSub, \
+         "04d-window-colours"
+   -- points of the card, clear of any words (and of the edges, where the
+   -- shadow of the window beside this one falls)
+   put "85,75" into tWhere["the window"]
+   put "45,55" into tWhere["a field without a border"]
+   put "125,55" into tWhere["a graphic"]
+   put "172,55" into tWhere["a border"]
+   put "134,125" into tWhere["a button"]
+   put the formattedRect of line 2 of field "list" of card 1 of stack tMain into tPlace
+   put "112," & (item 2 of tPlace + item 4 of tPlace) div 2 into tWhere["a selected line"]
+   -- and the rects of words
+   put "10,10,240,34" into tWhere["a field's words"]
+   put "130,80,240,104" into tWhere["a button's words"]
+   repeat for each key tWhat in tWhere
+      if the number of items of tWhere[tWhat] is 2 then
+         put tourFfPixel(tMain, item 1 of tWhere[tWhat], item 2 of tWhere[tWhat]) into tOne
+         put tourFfPixel(tSub, item 1 of tWhere[tWhat], item 2 of tWhere[tWhat]) into tOther
+      else
+         put tourWcInk(tMain, tWhere[tWhat]) into tOne
+         put tourWcInk(tSub, tWhere[tWhat]) into tOther
+      end if
+      tourRecord "INFO window-colours" && tWhat & ":" && tOne && "in the main stack," && tOther && "in its substack"
+      if not tourFfSame(tOne, tOther) then
+         put tWhat && "is" && tOne && "in a main stack with colours and" && tOther && \
+               "in its substack with none" & return after tFails
+      end if
+      if tWhat is "the window" and not tourFfSame(tOne, "170,210,170") then
+         put "the main stack is" && tOne & ", not its backgroundColor" & return after tFails
+      end if
+   end repeat
+   lock messages
+   if there is a stack tMain then delete stack tMain
+   unlock messages
+
+   tourWcDownload
+   if the result is not empty then put the result & return after tFails
+
+   tourWcProgram "answer", "255,255,255", kWcProgram
+   if the result is not empty then put the result & return after tFails
+   if the platform is "MacOS" then
+      tourWcProgram "answer-dark-fill", empty, kWcDark
+      if the result is not empty then put the result & return after tFails
+      tourWcProgram "answer-light-fill", empty, kWcLight
+      if the result is not empty then put the result & return after tFails
+      -- words that can't be read on the appearance's own window
+      put "255,255,255" into tOne
+      if the systemAppearance is "dark" then put "0,0,0" into tOne
+      tourWcProgram "answer-words", tOne, empty
+      if the result is not empty then put the result & return after tFails
+      -- and a main stack with a light or a dark colour of its own
+      tourWcFaces "own-light", "a stack filled" && kWcLight, kWcLight
+      if the result is not empty then put the result & return after tFails
+      tourWcFaces "own-dark", "a stack filled" && kWcDark, kWcDark
+      if the result is not empty then put the result & return after tFails
+   end if
+   if tFails is not empty then throw "failed:" && tourJoin(line 1 to -1 of tFails)
+end tour_window_colours
+
+-- An answer dialog, and on a Mac a window with each face that it draws,
+-- while Home has words in pFore on pBack (empty: no colour), their pictures
+-- named by pShot: returns what is wrong with them
+command tourWcProgram pShot, pFore, pBack
+   local tFore, tBack, tProgram, tError, tWrong
+   put "a program" into tProgram
+   if pBack is not empty then put " filled" && pBack after tProgram
+   if pFore is not empty then put " with words in" && pFore after tProgram
+   put the foregroundColor of stack "Home" into tFore
+   put the backgroundColor of stack "Home" into tBack
+   put empty into sWcDialog
+   put pShot into sWcDialog["shot"]
+   try
+      set the foregroundColor of stack "Home" to pFore
+      set the backgroundColor of stack "Home" to pBack
+      if the platform is "MacOS" then
+         tourWcFaces pShot, tProgram
+         put the result into tWrong
+      end if
+      send "tourWcDialog" to me in 1500 milliseconds
+      answer "The changes could not be saved. Try again?" with "Cancel" or "Try Again"
+   catch tError
+   end try
+   set the foregroundColor of stack "Home" to tFore
+   set the backgroundColor of stack "Home" to tBack
+   if tError is not empty then throw tError
+   tourRecord "INFO window-colours an answer dialog in" && tProgram & ": filled" && sWcDialog["fill"] & \
+         ", its message" && sWcDialog["words"] & ", its Cancel" && sWcDialog["cancel"]
+   if tWrong is not empty then put return after tWrong
+   if pBack is not empty and not tourFfSame(sWcDialog["fill"], pBack) then
+      put "an answer dialog is filled" && sWcDialog["fill"] && "in" && tProgram & return after tWrong
+   end if
+   if sWcDialog["ink"] is empty or sWcDialog["ink"] < kWcWordsInk then
+      put "the message of an answer dialog can't be seen in" && tProgram & ": it is" && sWcDialog["words"] && "on" && \
+            sWcDialog["fill"] & return after tWrong
+   end if
+   if the platform is "MacOS" and (sWcDialog["cancel ink"] is empty or sWcDialog["cancel ink"] < kWcWordsInk) then
+      put "the Cancel of an answer dialog can't be seen in" && tProgram & ": it is" && sWcDialog["cancel"] & \
+            return after tWrong
+   end if
+   return line 1 to -1 of tWrong
+end tourWcProgram
+
+-- A window with each button and menu whose face a Mac draws
+-- (engine/src/buttondraw.cpp, getmacface), a combo box, whose field is the
+-- appearance's, a check box and a pulldown with no border, whose words are
+-- on the window, a list with a selected line, a disabled button, and a
+-- button and a label in a frame, on a light panel and on a dark one
+-- (getbehindcolor). It is filled with pOwnBack, or has no colours of its
+-- own in the program that Home is made to be: returns those whose words
+-- can't be seen
+command tourWcFaces pShot, pProgram, pOwnBack
+   local tName, tArea, tDefault, tTop, tWhats, tWhat, tRect, tWords, tInk, tWrong
+   put "oxt_window_colours" into tName
+   put line 1 of the working screenRects into tArea
+   put the defaultStack into tDefault
+   lock messages
+   if there is a stack tName then delete stack tName
+   create stack tName
+   set the title of stack tName to "Another main stack"
+   if pOwnBack is not empty then set the backgroundColor of stack tName to pOwnBack
+   set the rect of stack tName to item 1 of tArea + 360, item 2 of tArea + 120, item 1 of tArea + 640, item 2 of tArea + 468
+   set the defaultStack to tName
+   create button "Push"
+   set the rect of button "Push" to 10, 10, 130, 33
+   create button "Bevel"
+   set the style of button "Bevel" to "rectangle"
+   set the rect of button "Bevel" to 150, 10, 270, 36
+   create button "Option"
+   set the style of button "Option" to "menu"
+   set the menuMode of button "Option" to "option"
+   set the text of button "Option" to "Option" & return & "Other"
+   set the rect of button "Option" to 10, 46, 130, 70
+   create button "Pulldown"
+   set the style of button "Pulldown" to "menu"
+   set the menuMode of button "Pulldown" to "pulldown"
+   set the showBorder of button "Pulldown" to true
+   set the text of button "Pulldown" to "One" & return & "Two"
+   set the rect of button "Pulldown" to 150, 46, 270, 70
+   create button "Combo"
+   set the style of button "Combo" to "menu"
+   set the menuMode of button "Combo" to "comboBox"
+   set the text of button "Combo" to "Combo box" & return & "Other"
+   set the label of button "Combo" to "Combo box"
+   set the rect of button "Combo" to 10, 82, 130, 106
+   create button "Check"
+   set the style of button "Check" to "checkBox"
+   set the rect of button "Check" to 150, 82, 270, 106
+   create button "Tabs"
+   set the style of button "Tabs" to "menu"
+   set the menuMode of button "Tabs" to "tabbed"
+   set the showName of button "Tabs" to false
+   set the text of button "Tabs" to "One" & return & "Not selected"
+   set the menuHistory of button "Tabs" to 1
+   set the rect of button "Tabs" to 10, 120, 270, 180
+   -- (on the pane of the tabs, which what is behind them shows through)
+   create button "No border"
+   set the style of button "No border" to "menu"
+   set the menuMode of button "No border" to "pulldown"
+   set the showBorder of button "No border" to false
+   set the text of button "No border" to "One" & return & "Two"
+   set the rect of button "No border" to 20, 148, 140, 172
+   create field "List"
+   set the rect of field "List" to 10, 190, 130, 230
+   set the listBehavior of field "List" to true
+   set the text of field "List" to "Selected" & return & "Other"
+   create button "Off"
+   set the disabled of button "Off" to true
+   set the rect of button "Off" to 150, 200, 270, 223
+   put 236 into tTop
+   repeat for each item tWhat in "Frame,Light,Dark"
+      create graphic tWhat
+      set the style of graphic tWhat to "rectangle"
+      set the filled of graphic tWhat to tWhat is not "Frame"
+      set the rect of graphic tWhat to 10, tTop, 270, tTop + 34
+      create button tWhat && "push"
+      set the rect of button (tWhat && "push") to 20, tTop + 5, 130, tTop + 28
+      create button tWhat && "label"
+      set the style of button (tWhat && "label") to "transparent"
+      set the rect of button (tWhat && "label") to 150, tTop + 5, 260, tTop + 28
+      add 38 to tTop
+   end repeat
+   set the backgroundColor of graphic "Light" to "240,240,220"
+   set the backgroundColor of graphic "Dark" to "40,30,60"
+   close stack tName
+   set the defaultStack to tDefault
+   unlock messages
+   go stack tName
+   -- (it loses its selected line as its stack closes)
+   set the hilitedLine of field "List" of card 1 of stack tName to 1
+   tourMouseAway
+   tourInFront tName
+   tourShotStack tName, "04d-window-colours-" & pShot & "-buttons"
+   put "Push,Bevel,Option,Pulldown,Combo,Tabs,List,Off,Frame push,Light push,Dark push" into tWhats
+   -- and the words that are on the window or on a panel. (In a stack with a
+   -- colour of its own these are as everywhere: black in the light on a dark
+   -- one, and on a panel what they are on the stack. Where the program sets
+   -- no colour for words, a label's are black in the light on a dark panel)
+   if pOwnBack is empty then
+      put ",Check,No border,Frame label,Light label" after tWhats
+      if the foregroundColor of stack "Home" is not empty or the systemAppearance is "dark" then
+         put ",Dark label" after tWhats
+      end if
+   else if pOwnBack is kWcLight or the systemAppearance is "dark" then
+      put ",Check,No border,Frame label" after tWhats
+   end if
+   repeat for each item tWhat in tWhats
+      -- the middle of its face, clear of its edges, of a menu's arrows and
+      -- of the box to check; of the tabs, the second one's name; of the
+      -- list, its selected line
+      put the rect of control tWhat of card 1 of stack tName into tRect
+      if tWhat is "Tabs" then
+         put item 1 of tRect + 60, item 2 of tRect + 5, item 1 of tRect + 120, item 2 of tRect + 17 into tRect
+      else if tWhat is "List" then
+         put the formattedRect of line 1 of field "List" of card 1 of stack tName into tRect
+      else if tWhat is "Check" then
+         put item 1 of tRect + 24, item 2 of tRect + 6, item 3 of tRect - 6, item 4 of tRect - 6 into tRect
+      else
+         put item 1 of tRect + 12, item 2 of tRect + 6, item 3 of tRect - 30, item 4 of tRect - 7 into tRect
+      end if
+      put tourWcInk(tName, tRect) into tWords
+      put tourMaxDiff(0, 0, sPixWidth, sPixHeight, tourMostLum()) into tInk
+      tourRecord "INFO window-colours" && tWhat && "in" && pProgram & ": words" && tWords & "," && tInk && "from its face"
+      if tInk < kWcWordsInk and (tWhat is not "Off" or tInk < kWcOffInk) then
+         put "the words of the" && tWhat && "can't be seen in" && pProgram & ": they are" && tWords & return after tWrong
+      end if
+   end repeat
+   lock messages
+   if there is a stack tName then delete stack tName
+   unlock messages
+   return line 1 to -1 of tWrong
+end tourWcFaces
+
+-- The stack pStack, 250 by 150 at pLeft, pTop, whose controls show each
+-- colour a window gives them. It is left closed, so that it opens as a
+-- user's does (tourTbMake), and it is the defaultStack
+command tourWcMake pStack, pTitle, pLeft, pTop
+   create stack pStack
+   set the title of stack pStack to pTitle
+   set the rect of stack pStack to pLeft, pTop, pLeft + 250, pTop + 150
+   set the defaultStack to pStack
+   create field "words"
+   set the rect of field "words" to 10, 10, 240, 34
+   set the opaque of field "words" to false
+   set the showBorder of field "words" to false
+   set the text of field "words" to "Words with no color of their own"
+   create field "plain"
+   set the rect of field "plain" to 10, 40, 80, 70
+   set the showBorder of field "plain" to false
+   create graphic "shape"
+   set the style of graphic "shape" to "rectangle"
+   set the filled of graphic "shape" to true
+   set the rect of graphic "shape" to 90, 40, 160, 70
+   create button "border"
+   set the style of button "border" to "rectangle"
+   set the showName of button "border" to false
+   set the threeD of button "border" to false
+   set the borderWidth of button "border" to 4
+   set the rect of button "border" to 170, 40, 240, 70
+   create field "list"
+   set the rect of field "list" to 10, 80, 120, 140
+   set the listBehavior of field "list" to true
+   set the text of field "list" to "One" & return & "Two" & return & "Three"
+   create button "words"
+   set the style of button "words" to "transparent"
+   set the label of button "words" to "A button's words"
+   set the rect of button "words" to 130, 80, 240, 104
+   create button "opaque"
+   set the style of button "opaque" to "opaque"
+   set the label of button "opaque" to "A button"
+   set the rect of button "opaque" to 130, 110, 240, 140
+   close stack pStack
+end tourWcMake
+
+-- The window that shows a resource of the Resource Center being downloaded,
+-- beside a stack with no colours at all: returns what is wrong with its
+-- colours
+command tourWcDownload
+   local tPlain, tDownload, tFile, tLoaded, tArea, tDefault, tFill, tLike, tWords, tInk, tWrong
+   put "oxt_window_colours" into tPlain
+   put "revRCDownloadProgress" into tDownload
+   put revEnvironmentToolsetPath() & "/palettes/revresourcecenter.rev" into tFile
+   put line 1 of the working screenRects into tArea
+   put the defaultStack into tDefault
+   put "revResourceCenter" is among the lines of the mainStacks into tLoaded
+   lock messages
+   tourWcMake tPlain, "No colors", item 1 of tArea + 360, item 2 of tArea + 120
+   set the defaultStack to tDefault
+   unlock messages
+   go stack tPlain
+   go stack tDownload of stack tFile
+   set the topLeft of stack tDownload to item 1 of tArea + 630, item 2 of tArea + 120
+   set the defaultStack to tDefault
+   tourMouseAway
+   tourShotStack tDownload, "04d-window-colours-download"
+   -- under its words, left of its button
+   put tourFfPixel(tDownload, 100, 68) into tFill
+   put tourFfPixel(tPlain, 85, 75) into tLike
+   put tourWcInk(tDownload, the rect of field "Status" of card 1 of stack tDownload) into tWords
+   put tourMaxDiff(0, 0, sPixWidth, sPixHeight, tourMostLum()) into tInk
+   tourRecord "INFO window-colours the window of a download is filled" && tFill & ", its words" && tWords & \
+         "; a stack with no colours is filled" && tLike
+   if the platform is not "MacOS" then put "255,255,255" into tLike
+   if not tourFfSame(tFill, tLike) then
+      put "the window of a download is filled" && tFill & ", not" && tLike & return after tWrong
+   end if
+   -- (on Linux a dark GTK theme's words are white on the Resource Center's
+   -- white too, in this window and in its own)
+   if the platform is "MacOS" and tInk < kWcWordsInk then
+      put "the words of the window of a download can't be seen: they are" && tWords && "on" && tFill & return after tWrong
+   end if
+   lock messages
+   close stack tDownload
+   if not tLoaded then delete stack "revResourceCenter"
+   delete stack tPlain
+   unlock messages
+   return line 1 to -1 of tWrong
+end tourWcDownload
+
+-- The colour of the words in the rect pRect of the card of the stack
+-- pStack: the point there whose luminance is the furthest from the one
+-- most of them have
+function tourWcInk pStack, pRect
+   local tFill, tX, tY, tBy, tMost, tInk
+   tourGrabRect pStack, pRect, "window-colours"
+   put tourMostLum() into tFill
+   put -1 into tMost
+   repeat with tY = 0 to sPixHeight - 1
+      repeat with tX = 0 to sPixWidth - 1
+         put abs(tourLum(tX, tY) - tFill) into tBy
+         if tBy > tMost then
+            put tBy into tMost
+            put tourRgbAt(tX, tY) into tInk
+         end if
+      end repeat
+   end repeat
+   return tInk
+end tourWcInk
+
+-- (sent) What the answer dialog open now is filled with, what its message
+-- and its Cancel button are drawn in, and how far each is from what is
+-- under it; then it is closed
+on tourWcDialog
+   local tDialog, tRect, tError
+   put "Answer Dialog" into tDialog
+   try
+      tourShotStack tDialog, "04d-window-colours-" & sWcDialog["shot"]
+      put tourFfPixel(tDialog, 6, 6) into sWcDialog["fill"]
+      -- (its message is the field with this id)
+      put tourWcInk(tDialog, the rect of field id 1006 of card 1 of stack tDialog) into sWcDialog["words"]
+      put tourMaxDiff(0, 0, sPixWidth, sPixHeight, tourMostLum()) into sWcDialog["ink"]
+      -- the middle of the button, clear of its edges
+      put the rect of button "Cancel" of card 1 of stack tDialog into tRect
+      put item 1 of tRect + 12, item 2 of tRect + 6, item 3 of tRect - 12, item 4 of tRect - 7 into tRect
+      put tourWcInk(tDialog, tRect) into sWcDialog["cancel"]
+      put tourMaxDiff(0, 0, sPixWidth, sPixHeight, tourMostLum()) into sWcDialog["cancel ink"]
+   catch tError
+      tourRecord "INFO window-colours the dialog FAILED" && tourJoin(tError)
+   end try
+   tourCloseDialogs
+end tourWcDialog
 
 -- A 4 by 2 animated GIF of two frames (red and blue, then green and
 -- yellow), and a still GIF of the first

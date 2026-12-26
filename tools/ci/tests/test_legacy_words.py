@@ -144,6 +144,36 @@ def words(appearance, theme_words, back, own_back=True, line_back=None):
 
 
 WHITE, BLACK = (255, 255, 255), (0, 0, 0)
+# what a Mac's disabled words are drawn in
+GREY = (128, 128, 128)
+
+
+def mac_face(appearance, behind, disabled=False, bevelled=False):
+    """MCButton::getmacface: what a Mac draws under the name of a push
+    button, an option menu or a pulldown, on a stack (or a panel) filled
+    `behind`; None where that cannot be told and shows through."""
+    if appearance != 'dark' and (not disabled or bevelled):
+        return WHITE
+    if behind is None:
+        return None
+    share = 20 if bevelled else 2 if appearance != 'dark' else 8 if disabled else 4
+    return tuple(c + (255 - c) / share for c in behind)
+
+
+def mac_name(appearance, behind, disabled=False, bevelled=False):
+    """The model of the name on it, with no colour of its own: getlegacywords,
+    and getreadablewords for a disabled one's grey."""
+    face = mac_face(appearance, behind, disabled, bevelled)
+    if disabled:
+        if face is None or contrast(GREY, face) >= 2:
+            return GREY
+        return tuple((c + f) / 2 for c, f in zip(BLACK if is_light(face) else WHITE, face))
+    name = WHITE if appearance == 'dark' else BLACK
+    if appearance != 'dark' or face is None or contrast(name, face) >= 3:
+        return name
+    return BLACK
+
+
 # Windows' dark mode (engine/src/windows-theme.cpp): white words, and a
 # background of 32,32,32 for a field, a button and a window
 DARK_THEME_WORDS, DARK_THEME_BACK = WHITE, (32, 32, 32)
@@ -204,17 +234,75 @@ class TheRule(unittest.TestCase):
         self.assertLess(contrast(BLACK, ACCENT) - contrast(WHITE, ACCENT), 0.2)
 
 
+class ANameOnAMacsFace(unittest.TestCase):
+    """A Mac's push buttons and menus are clear in the dark appearance, so a
+    stack's light colour showed through them, under the appearance's white
+    names (up to 0.2.10)."""
+    GREYS = [(grey, grey, grey) for grey in range(256)]
+    # the window's own colour in the dark appearance, and in the light one
+    DARK_WINDOW, LIGHT_WINDOW = (37, 37, 37), (236, 236, 236)
+
+    def test_on_a_light_colour_it_is_black(self):
+        for behind in ((235, 222, 190), WHITE, (240, 240, 220), (170, 210, 170)):
+            for bevelled in (False, True):
+                self.assertLess(contrast(WHITE, mac_face('dark', behind, bevelled=bevelled)), 2, behind)
+                self.assertEqual(mac_name('dark', behind, bevelled=bevelled), BLACK, behind)
+
+    def test_what_stays_as_it_was(self):
+        # on a stack with no colours, or a dark one, or where a picture is
+        # behind it
+        for behind in (self.DARK_WINDOW, (14, 17, 32), (30, 50, 110), None):
+            self.assertEqual(mac_name('dark', behind), WHITE, behind)
+        # and in the light appearance on any
+        for behind in self.GREYS:
+            self.assertEqual(mac_name('light', behind), BLACK)
+        # a disabled one's grey, on either appearance's window
+        self.assertEqual(mac_name('light', self.LIGHT_WINDOW, disabled=True), GREY)
+        self.assertEqual(mac_name('dark', self.DARK_WINDOW, disabled=True), GREY)
+
+    def test_only_a_name_that_is_hard_to_read_changes(self):
+        for bevelled in (False, True):
+            for behind in self.GREYS:
+                face = mac_face('dark', behind, bevelled=bevelled)
+                if mac_name('dark', behind, bevelled=bevelled) != WHITE:
+                    self.assertLess(contrast(WHITE, face), 3, behind)
+                    self.assertGreater(contrast(BLACK, face), 7, behind)
+        # which is so from about the grey that a label's words are black on
+        # (words)
+        name = min(behind[0] for behind in self.GREYS if mac_name('dark', behind) == BLACK)
+        label = min(behind[0] for behind in self.GREYS if words('dark', WHITE, behind) == BLACK)
+        self.assertEqual((name, label), (114, 118))
+
+    def test_only_a_grey_name_that_can_hardly_be_told_changes(self):
+        for appearance in ('light', 'dark'):
+            for behind in self.GREYS:
+                face = mac_face(appearance, behind, disabled=True)
+                name = mac_name(appearance, behind, disabled=True)
+                if name != GREY:
+                    self.assertLess(contrast(GREY, face), 2, behind)
+                    self.assertGreater(contrast(name, face), 2.3, behind)
+        # as on a dark stack in the light appearance
+        self.assertLess(contrast(GREY, mac_face('light', (14, 17, 32), disabled=True)), 1.2)
+        self.assertGreater(contrast(mac_name('light', (14, 17, 32), disabled=True),
+                                    mac_face('light', (14, 17, 32), disabled=True)), 2.7)
+
+
 class TheEngine(unittest.TestCase):
     def setUp(self):
         self.source = read('engine', 'src', 'object.cpp')
         self.legacy = c_function(self.source, 'MCObject::getlegacywords')
         self.back = c_function(self.source, 'MCObject::getwordsbackcolor')
+        self.behind = c_function(self.source, 'MCObject::getbehindcolor')
+        self.inside = c_function(self.source, 'MCObjectGetInside')
         self.fore = c_function(self.source, 'MCObject::getforecolor')
 
     def test_declared_on_the_object(self):
         header = read('engine', 'src', 'object.h')
         self.assertIn('void getlegacywords(uint2 p_di, MCContextType p_type, MCColor &x_words);', header)
-        self.assertIn('bool getwordsbackcolor(MCContextType p_type, MCColor &r_back);', header)
+        self.assertIn('bool getwordsbackcolor(MCContextType p_type, MCColor &r_back, bool *r_from_owner = nil, '
+                      'bool p_others = false);', header)
+        self.assertIn('bool getbehindcolor(MCContextType p_type, MCColor &r_back, bool *r_from_owner = nil, '
+                      'bool p_others = false);', header)
 
     def test_light_by_the_wcag_contrast(self):
         light = c_function(self.source, 'MCObjectColorIsLight')
@@ -227,23 +315,49 @@ class TheEngine(unittest.TestCase):
         # not the list a menu shows, nor a field in a button (a combo box's)
         self.assertIn('if (getstate(CS_MENUFIELD) || !parent.IsValid() || parent -> gettype() == CT_BUTTON)\n'
                       '\t\t\treturn;', self.legacy)
-        # not a menu, a menu's item, or a tab panel
-        self.assertIn('if (getstyleint(flags) == F_MENU || static_cast<MCButton *>(this) -> getmenucontrol() '
-                      '!= MENUCONTROL_NONE)\n\t\t\treturn;', self.legacy)
+        # not a menu's item, nor, but on a Mac, a menu or a tab panel
+        self.assertIn('if (t_button -> getmenucontrol() != MENUCONTROL_NONE)\n\t\t\treturn;', self.legacy)
+        self.assertIn('t_menu = getstyleint(flags) == F_MENU;\n'
+                      '\t\tif (t_menu && !IsMacLFAM())\n\t\t\treturn;', self.legacy)
         self.assertIn('\telse\n\t\treturn;', self.legacy)
+        # (which is a Mac's look only)
+        self.assertRegex(read('engine', 'src', 'mctheme.h'),
+                         r'#define IsMacLFAM\(\) \([^\n]*LF_NATIVEMAC[^\n]*\)')
+
+    def test_a_name_on_a_macs_face(self):
+        # a push button or a menu whose face the Mac draws, and a pulldown
+        # that has none, on what is behind it (a panel too)
+        body = self.legacy
+        asked = body.index(
+            '\telse if (t_button != nil &&\n'
+            '\t         (t_button -> getmacface(p_type, t_back, t_face_from_owner) ||\n'
+            '\t          (t_menu && t_button -> getmenumode() == WM_PULLDOWN && '
+            'getwordsbackcolor(p_type, t_back, nil, true))))\n')
+        # changes only where the white can hardly be read; a disabled one is
+        # grey, and a combo box's name is in its field
+        self.assertIn('\t\tif ((flags & F_DISABLED) || (t_menu && t_button -> getmenumode() == WM_COMBO) ||\n'
+                      '\t\t    MCObjectColorContrast(x_words, t_back) >= 3.0)\n\t\t\treturn;\n'
+                      '\t}\n\telse if (t_menu)\n\t\treturn;\n\telse\n\t{\n', body[asked:])
+        self.assertLess(asked, body.index('if (!MCObjectColorIsLight(t_back))'))
+        # off a Mac a push button has no such face, and is judged as before
+        face = c_function(read('engine', 'src', 'buttondraw.cpp'), 'MCButton::getmacface')
+        self.assertTrue(face.endswith('\n#else\n\treturn false;\n#endif\n}'), face[-60:])
 
     def test_black_only_for_light_words_on_a_light_colour_in_the_dark_appearance(self):
         body = self.legacy
         light_words = body.index('if (!MCObjectColorIsLight(x_words))\n\t\treturn;')
-        told = body.index('if (!getwordsbackcolor(p_type, t_back))\n\t\t\treturn;')
+        told = body.index('if (!getwordsbackcolor(p_type, t_back, nil, t_others))\n\t\t\treturn;')
         back = body.index('\tif (!MCObjectColorIsLight(t_back))\n\t\treturn;')
         dark = body.index('if (t_appearance != kMCSystemAppearanceDark)\n\t\treturn;')
         black = body.index('x_words = MCscreen -> getblack();')
         self.assertLess(told, back)
         self.assertLess(max(light_words, back, dark), black)
         self.assertIn('MCscreen -> getsystemappearance(t_appearance);', body)
-        # nothing else is written
-        self.assertEqual(body.count('x_words ='), 1)
+        # nothing else is written, but on a Mac in a window that takes a
+        # colour from the stack that owns its own (test_inherited_stack_colours)
+        self.assertEqual(body.count('x_words ='), 2)
+        self.assertIn('if (getreadablewords(p_di, p_type, &x_words, t_readable_words))\n\t{\n'
+                      '\t\tx_words = t_readable_words;\n\t\treturn;\n\t}', body)
 
     def test_a_stack_with_no_background_colour_keeps_the_theme_words(self):
         # nothing from the control up to its stack has a background colour
@@ -257,7 +371,7 @@ class TheEngine(unittest.TestCase):
         early = body.index('if (!t_own_back)\n\t\t\treturn;')
         self.assertLess(walk, own)
         self.assertLess(own, early)
-        self.assertLess(early, body.index('getwordsbackcolor(p_type, t_back)'))
+        self.assertLess(early, body.index('getwordsbackcolor(p_type, t_back, nil, t_others)'))
         self.assertLess(early, body.index('getsystemappearance(t_appearance)'))
         self.assertEqual(body.count('t_own_back = true;'), 1)
         # the walk is the chain getforecolor inherits along, which stops
@@ -273,10 +387,10 @@ class TheEngine(unittest.TestCase):
         # it (the stack with no colours among them)
         body = self.legacy
         override = body.index('t_words_back = static_cast<MCField *>(this) -> getwordsback();')
-        taken = body.index('if (t_words_back != nil)\n\t\tt_back = *t_words_back;\n\telse\n\t{')
+        taken = body.index('if (t_words_back != nil)\n\t\tt_back = *t_words_back;\n\telse if (')
         self.assertLess(override, taken)
         self.assertLess(taken, body.index('bool t_own_back = false;'))
-        self.assertLess(taken, body.index('getwordsbackcolor(p_type, t_back)'))
+        self.assertLess(taken, body.index('getwordsbackcolor(p_type, t_back, nil, t_others)'))
         header = read('engine', 'src', 'field.h')
         self.assertIn('const MCColor *m_words_back;', header)
         self.assertIn('const MCColor *getwordsback(void) const\n\t{\n\t\treturn m_words_back;\n\t}', header)
@@ -440,24 +554,52 @@ class TheEngine(unittest.TestCase):
         self.assertIn('return getforecolor(DI_BACK, False, t_fill_hilite, r_back, t_pattern, t_x, t_y, p_type, this) '
                       '&& t_pattern == nil;', self.back)
         # a pattern cannot be told, wherever it is
-        self.assertEqual(self.back.count('&& t_pattern == nil;'), 4)
+        self.assertEqual(self.back.count('&& t_pattern == nil;'), 2)
+        self.assertIn(' || t_pattern != nil)\n\t\treturn kMCObjectUnderlayOther;\n\treturn kMCObjectUnderlayColor;\n}',
+                      self.inside)
+        self.assertIn('if (t_underlay != kMCObjectUnderlayNone)\n\t\t\treturn t_underlay == kMCObjectUnderlayColor;',
+                      self.behind)
 
     def test_a_transparent_control_is_on_its_group_or_card(self):
-        loop = self.back[self.back.index('for (MCObject *t_object = parent;'):]
+        # (it is asked once the control has said that it fills nothing)
+        self.assertTrue(self.back.endswith('\t\treturn false;\n\t}\n\n'
+                                           '\treturn getbehindcolor(p_type, r_back, r_from_owner, p_others);\n}'))
+        # from the first above it up, until one says what it is
+        loop = self.behind[self.behind.index('for (MCObject *t_parent = parent; t_parent != nil; '
+                                             't_parent = t_parent -> getparent())'):]
+        self.assertIn('if (t_underlay == kMCObjectUnderlayNone)\n'
+                      '\t\t\tt_underlay = MCObjectGetInside(t_parent, p_type, r_back, r_from_owner);', loop)
         # a menu bar's group is the theme's
-        self.assertIn('t_object -> hasname(t_object -> getstack() -> getmenubar()))\n\t\t\t\treturn false;', loop)
+        self.assertIn('p_object -> hasname(p_object -> getstack() -> getmenubar()))\n'
+                      '\t\t\treturn kMCObjectUnderlayOther;', self.inside)
         # a group that fills nothing is passed over, and so is one whose
         # frame the theme draws (MCGroup::draw)
-        self.assertIn('if (!(t_flags & F_OPAQUE))\n\t\t\t\tcontinue;', loop)
-        self.assertIn('MCcurtheme -> iswidgetsupported(WTHEME_TYPE_GROUP_FRAME))\n\t\t\t\tcontinue;', loop)
+        self.assertIn('if (!(t_flags & F_OPAQUE))\n\t\t\treturn kMCObjectUnderlayNone;', self.inside)
+        self.assertIn('MCcurtheme -> iswidgetsupported(WTHEME_TYPE_GROUP_FRAME))\n'
+                      '\t\t\treturn kMCObjectUnderlayNone;', self.inside)
         group = c_function(read('engine', 'src', 'group.cpp'), 'MCGroup::draw')
         self.assertIn('MCcurtheme->iswidgetsupported(WTHEME_TYPE_GROUP_FRAME) )', group)
         # the card as it fills its background (MCCard::drawbackground)
         card = c_function(read('engine', 'src', 'card.cpp'), 'MCCard::drawbackground')
         self.assertIn('t_hilite = MClook == LF_WIN95 && (wm == WM_COMBO || wm == WM_OPTION);', card)
-        self.assertIn('Boolean t_hilite = MClook == LF_WIN95 && (t_mode == WM_COMBO || t_mode == WM_OPTION);', loop)
+        self.assertIn('t_hilite = MClook == LF_WIN95 && (t_mode == WM_COMBO || t_mode == WM_OPTION);', self.inside)
         # anything else (not on a card) cannot be told
-        self.assertTrue(loop.rstrip().endswith('\t\treturn false;\n\t}\n\treturn false;\n}'))
+        self.assertIn('if (t_parent -> gettype() != CT_GROUP && t_parent -> gettype() != CT_CARD)\n'
+                      '\t\t\treturn false;', loop)
+
+    def test_another_control_under_the_words_is_seen_on_a_mac_only(self):
+        # Windows, Linux and the web judge the words of a label on a panel
+        # by the card or the group behind both, as they did
+        # (test_inherited_stack_colours has the Mac's)
+        self.assertIn('\t\tbool t_others = false;\n'
+                      '#if defined(_MACOSX) && !defined(_SERVER)\n'
+                      '\t\tgetstack() -> getcolorsource(DI_BACK, t_others);\n'
+                      '#endif\n', self.legacy)
+        looks = self.behind.index('t_underlay = MCObjectGetUnderlays(')
+        asked = self.behind.index('if (p_others)\n\t\t{\n')
+        self.assertLess(asked, looks)
+        self.assertLess(looks, self.behind.index('\n\t\t}\n', asked))
+        self.assertEqual(self.source.count('MCObjectGetUnderlays('), 4)
 
 
 class TheCheck(unittest.TestCase):

@@ -66,7 +66,10 @@ the color specified by <backgroundColor>. The setting of the
 * The <backgroundColor> of a <stack> or <card> fills the entire 
   <stack window>, as well as determining the <backgroundColor> of each
   <object(glossary)> in the <stack> or <card> that does not have its own
-  <backgroundColor>. 
+  <backgroundColor>. A <substack> that does not have its own takes the
+  one of its <main stack>, and any other <main stack> takes the one of
+  the first, which in a <standalone application> is the application's own
+  <main stack>: an application's dialog boxes have its colors too.
 
 
 >*Cross-platform note:* On <Mac OS>, <OS X>, and <Windows|Windows systems>,
@@ -113,7 +116,13 @@ the color specified by <backgroundColor>. The setting of the
 If a field's <backgroundColor> is empty and the <lookAndFeel> <property>
 is set to "Macintosh", "Appearance Manager", or "Windows 95", the
 <field(keyword)> background is white, instead of inheriting its
-<owner(glossary)|owner's> color.
+<owner(glossary)|owner's> color. This applies while the field's
+<showBorder> is true and the field is enabled. Without its border, it
+inherits its <owner(glossary)|owner's> color as other <object|objects>
+do. With its border but disabled, it takes the color of the <group> or
+<card> it is on, but not the one of its <stack>. To keep a
+<field(keyword)> white without a border, set its <backgroundColor> to
+white.
 
 * The <backgroundColor> of a <scrollbar> fills the arrow boxes at the
   ends of the <scrollbar>.
@@ -148,13 +157,18 @@ Appearance Manager was introduced in version 2.0. In previous versions,
 if the <lookAndFeel> was set to "Appearance Manager", the setting of the
 <backgroundColor> had no effect on standard <button|buttons>.
 
+On <Mac OS>, OXT-Beyond up to version 0.2.10 filled a <stack> that does
+not have its own <backgroundColor> with the background color set by the
+system, whatever the color of the <stack> it takes its colors from.
+
 References: answer color (command), group (command), object (glossary),
 video clip (glossary), property (glossary),
 tabbed button (glossary), highlight (glossary), stack window (glossary),
 object type (glossary), Mac OS (glossary), OS X (glossary),
 chunk (glossary), object hierarchy (glossary), color palette (glossary),
 button menu (glossary), keyword (glossary), audio clip (glossary),
-EPS (glossary), owner (glossary),
+EPS (glossary), owner (glossary), main stack (glossary),
+substack (glossary), standalone application (glossary),
 Windows (glossary), word (glossary), image (keyword), effective (keyword),
 field (keyword), button (keyword), word (keyword), player (keyword),
 card (keyword), scrollbar (keyword), graphic (keyword),
@@ -170,6 +184,7 @@ listStyle (property), style (property), rightIndent (property),
 listDepth (property), hgrid (property), foregroundColor (property),
 linkHiliteColor (property), hScrollbar (property), owner (property),
 lookAndFeel (property), borderColor (property), formattedWidth (property),
+showBorder (property)
 
 Tags: ui
 

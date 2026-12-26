@@ -88,7 +88,8 @@ that size, and the dialog box grows to hold them. Set it to empty for the
 platform's size again. In the IDE, the IDE's own dialog boxes take the
 size chosen in Preferences > Appearance > Text size of dialogs, unless a
 script has set the dialogTextSize. The backColor and foregroundColor of
-stack "Ask Dialog" give it colours of its own.
+stack "Ask Dialog" give it colours of its own; with none, it has the same
+ones as the <answer> dialog box.
 
 >*Cross-platform note:* On <OS X|OS X systems>, there is no image for
 > the question icon.

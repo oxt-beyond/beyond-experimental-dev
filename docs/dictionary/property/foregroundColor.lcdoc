@@ -61,6 +61,25 @@ so the light text on a dark line of a white field stays light. The
 <effective> <foregroundColor> of the field, of the button, or of a chunk
 of the field's text reports the color the text is drawn in.
 
+>*Cross-platform note:* On <Mac OS>, a <substack> or a dialog box can take
+> one color from the <stack> that owns it and not the other, and the push
+> buttons, menus and tabs in it are drawn in the system's own colors. Where
+> its text could hardly be read for that reason, it is drawn in black or
+> white: the Cancel button of a dialog box, for example, in an application
+> whose text is white. The gray text of a disabled field or button is
+> drawn in a darker or lighter gray. A <foregroundColor> of the field's or
+> the button's own is always used, and the <effective> <foregroundColor>
+> still reports one that is inherited. A <stack> with both colors of its
+> own is not affected. On other systems such text is drawn in the color it
+> has.
+
+>*Cross-platform note:* On <Mac OS>, what is behind a push button, an
+> option menu or a pulldown menu shows through it in the dark appearance,
+> and through a disabled one in the light appearance too. Where the name of
+> one has no <foregroundColor> and could hardly be read on that, it is drawn
+> in black, and the gray name of a disabled one in a darker or lighter gray.
+> In OXT-Beyond up to version 0.2.10 such names stayed white or gray.
+
 The setting of the <foregroundColor> <property> has different effects,
 depending on the <object type>:
 
@@ -118,7 +137,8 @@ property (glossary), color palette (glossary), HTML (glossary),
 hexadecimal (glossary), video clip (glossary), integer (glossary),
 keyword (glossary), audio clip (glossary), chunk (glossary),
 color reference (glossary), insertion point (glossary),
-object type (glossary), EPS (glossary), image (keyword),
+object type (glossary), EPS (glossary), Mac OS (glossary),
+substack (glossary), image (keyword),
 effective (keyword), default (keyword), button (keyword), field (keyword),
 player (keyword), card (keyword), scrollbar (keyword), graphic (keyword),
 colorPalette (keyword), graphic (object), button (object),
