@@ -267,6 +267,14 @@ class TheScript(unittest.TestCase):
         self.assertRegex(self.code, r'(?m)^command moreEditScript pObject, @rSE\n   revIDEEditScriptOfObject pObject\n'
                                     r'(?:   .*\n)*   tourUnlockScreen sStep\n   tourOnScreen rSE\n')
 
+    def test_the_message_watcher_is_closed_with_its_messages(self):
+        # moreClose holds them back, and one of them ends the watching: with
+        # it on, the steps after this one had another IDE than the user has
+        self.assertRegex(self.code, r'(?m)^   if there is a stack tMW and [^\n]* then close stack tMW$')
+        self.assertIn('\n   if the messageMessages then throw ', self.code)
+        for closed in re.findall(r'(?m)^ *moreClose (.*)$', self.code):
+            self.assertNotIn('tMW', closed)
+
     def test_the_mouse_comes_onto_the_menu_bar_from_elsewhere(self):
         self.assertRegex(self.code, r'(?m)^command moreMenubar .*\n(?:   .*\n)*   tourMouseAway\n(?:   .*\n)*   moreMenuAt ')
 

@@ -1215,8 +1215,15 @@ on tour_more_suppress
       moreModalEnd
    catch tError
    end try
-   moreClose "revSuppressMessages" & return & tMW
+   moreClose "revSuppressMessages"
+   -- the Message Watcher with the messages that moreClose holds back: it
+   -- ends the watching in one of them. A function of the IDE's that is
+   -- called while the engine reports every message can answer for another
+   -- window than it was asked about, and then a later picture had the IDE's
+   -- own breakpoint among the user's
+   if there is a stack tMW and the mode of stack tMW is not 0 then close stack tMW
    if tError is not empty then throw tError
+   if the messageMessages then throw "the messages are still watched"
 end tour_more_suppress
 
 on tour_more_plugin_settings
