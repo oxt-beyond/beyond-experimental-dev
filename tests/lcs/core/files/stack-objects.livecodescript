@@ -209,6 +209,127 @@ on TestScrollbarsWithoutAnEndValue
    end repeat
 end TestScrollbarsWithoutAnEndValue
 
+-- Where the thumbs of this card's scrollbars are, how large they are and what
+-- they move by, a line for each
+private function _Scrollbars
+   local tNumber, tScrollbars
+   repeat with tNumber = 1 to the number of scrollbars of this card
+      put the short name of scrollbar tNumber & ": at" && the thumbPosition of scrollbar tNumber & \
+            ", size" && the thumbSize of scrollbar tNumber & ", lineInc" && the lineInc of scrollbar tNumber & \
+            ", pageInc" && the pageInc of scrollbar tNumber & return after tScrollbars
+   end repeat
+   return tScrollbars
+end _Scrollbars
+
+-- A stack file has these numbers as whole parts of the scrollbar's range, 65,535
+-- of them, so they are cut off a little when they are first saved. From then on
+-- they stay, however often the stack is opened and saved. (Many of them became one
+-- part less each time: a slider from 0 to 30,000 went down by 1 with every second
+-- save. Which ones depends on the range and on how the processor calculates, so
+-- there are several ranges here.)
+on TestScrollbarsAfterManySaves
+   TestSkipIfNot "write"
+   local tFormat, tRange, tPart, tName, tStart, tWidth, tFile, tTimes, tOnce, tBytes, tNow, tLine, tLess
+   repeat for each item tFormat in "5.5,8.1"
+      create invisible stack "Everything"
+      set the defaultStack to "Everything"
+      repeat for each item tRange in "0 3,0 100,0 300,0 360,0 1000,0 30000,1 7,-5 200,0.1 0.7,100 300,300 100,1700000000 1700003600"
+         put word 1 of tRange into tStart
+         put word 2 of tRange - tStart into tWidth
+         repeat for each item tPart in "0.11,0.5,0.77"
+            put tRange & "," && tPart into tName
+            create scrollbar tName
+            set the numberFormat of scrollbar tName to "0.######"
+            set the startValue of scrollbar tName to tStart
+            set the endValue of scrollbar tName to word 2 of tRange
+            set the thumbSize of scrollbar tName to tWidth * tPart / 5
+            set the lineInc of scrollbar tName to tWidth * tPart / 50
+            set the pageInc of scrollbar tName to tWidth * tPart / 7
+            set the thumbPosition of scrollbar tName to tStart + tWidth * tPart
+         end repeat
+      end repeat
+      put _TempFile() into tFile
+      save stack "Everything" as tFile with format tFormat
+      repeat with tTimes = 1 to 5
+         delete stack "Everything"
+         set the defaultStack to the short name of stack tFile
+         put _Scrollbars() into tNow
+         put _TempFile() into tFile
+         save stack "Everything" as tFile with format tFormat
+         if tTimes is 1 then
+            put tNow into tOnce
+            put _Bytes(tFile) into tBytes
+         end if
+      end repeat
+      delete stack "Everything"
+      put empty into tLess
+      repeat with tLine = 1 to the number of lines of tOnce
+         if line tLine of tNow is not line tLine of tOnce then
+            put line tLine of tOnce && "is now" && line tLine of tNow & return after tLess
+         end if
+      end repeat
+      _NoneOf "scrollbars are as they were after five more saves in the format of" && tFormat, tLess
+      TestAssert "and so is the file", _Bytes(tFile) is tBytes
+   end repeat
+end TestScrollbarsAfterManySaves
+
+-- A scrollbar that is at its end is there when its stack is opened again, as is one
+-- whose number is a whole part of its range in any other way. (Some of them were a
+-- part before it, such as a progress bar at 13 of 13.)
+on TestScrollbarsAtTheirEnd
+   TestSkipIfNot "write"
+   local tEnd, tFile, tBefore
+   create invisible stack "Everything"
+   set the defaultStack to "Everything"
+   repeat with tEnd = 1 to 250
+      create scrollbar tEnd
+      set the style of scrollbar ("" & tEnd) to "progress"
+      set the numberFormat of scrollbar ("" & tEnd) to "0.######"
+      set the endValue of scrollbar ("" & tEnd) to tEnd
+      set the thumbPosition of scrollbar ("" & tEnd) to tEnd
+   end repeat
+   put _TempFile() into tFile
+   save stack "Everything" as tFile
+   delete stack "Everything"
+   set the defaultStack to the short name of stack tFile
+   repeat with tEnd = 1 to 250
+      if the thumbPosition of scrollbar ("" & tEnd) is not tEnd then
+         put the thumbPosition of scrollbar ("" & tEnd) && "of" && tEnd & return after tBefore
+      end if
+   end repeat
+   _NoneOf "every scrollbar that was at its end is there again", tBefore
+end TestScrollbarsAtTheirEnd
+
+-- A group with only a horizontal scrollbar knows its width as soon as its stack is
+-- read, as one with a vertical scrollbar does, not first when its card is opened.
+-- (It was 20 until then, the default, and when a script set the rect of the group,
+-- the scrollbar became as high.)
+on TestScrollbarWidthOfAGroup
+   TestSkipIfNot "write"
+   local tBar, tFile
+   create invisible stack "Everything"
+   set the defaultStack to "Everything"
+   repeat for each item tBar in "hScrollbar,vScrollbar"
+      create group tBar
+      set the rect of group tBar to 20,20,220,120
+      do "set the" && tBar && "of group tBar to true"
+      set the scrollbarWidth of group tBar to 12
+   end repeat
+   put _TempFile() into tFile
+   save stack "Everything" as tFile
+   delete stack "Everything"
+   set the defaultStack to the short name of stack tFile
+   repeat for each item tBar in "hScrollbar,vScrollbar"
+      TestAssertIs "the scrollbarWidth of a group with a" && tBar && "that was only read", \
+            the scrollbarWidth of group tBar, 12
+      set the rect of group tBar to 20,20,320,220
+   end repeat
+   open invisible stack "Everything"
+   repeat for each item tBar in "hScrollbar,vScrollbar"
+      TestAssertIs "and of one that has another rect now and is opened", the scrollbarWidth of group tBar, 12
+   end repeat
+end TestScrollbarWidthOfAGroup
+
 on TestFormat2_4
    _TestFormat "2.4"
 end TestFormat2_4

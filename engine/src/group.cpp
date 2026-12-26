@@ -2871,6 +2871,11 @@ IO_stat MCGroup::load(IO_handle stream, uint32_t version)
 				{
 					hscrollbar = newscrollbar;
 					hscrollbar->allowmessages(False);
+					// OXT-Beyond: as MCField::load does. A group with no vertical
+					//   scroll bar had the default width, 20, until its card was
+					//   opened, and gave the bar that when a script set its rect.
+					if (!(flags & F_VSCROLLBAR))
+						scrollbarwidth = hscrollbar->getrect().height;
 					hscrollbar->setflag(flags & F_DISABLED, F_DISABLED);
 				}
 				else

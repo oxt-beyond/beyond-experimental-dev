@@ -492,6 +492,7 @@ private function _Properties pKind
                "fixedLineHeight=false" & return & \
                "hGrid=true" & return & \
                "hScrollbar=true" & return & \
+               "hScrollbar=true|scrollbarWidth=17" & return & \
                "keyboardType=numeric" & return & \
                "returnKeyType=done" & return & \
                "htmlText=<p>one <b>two</b> <a href=" & quote & "there" & quote & ">three</a></p><p align=" & quote & "center" & quote & ">caf&eacute; &#26085;</p>" & return & \
@@ -603,6 +604,7 @@ private function _Properties pKind
                "clipsToRect=true" & return & \
                "dontSearch=true" & return & \
                "hScrollbar=true" & return & \
+               "hScrollbar=true|scrollbarWidth=17" & return & \
                "label=caf" & numToCodepoint(233) & return & \
                "label=" & numToCodepoint(26085) & numToCodepoint(26412) & return & \
                "textFont=Helvetica|textSize=27|textStyle=underline|label=" & numToCodepoint(26085) & return & \

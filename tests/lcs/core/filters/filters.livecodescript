@@ -126,6 +126,23 @@ TestAssert "test", binaryEncode("M1", 4294901760) is numtoByte(255)&numToByte(25
 
 end TestFiltersConversionTests2
 
+-- A number that is too large for its bytes is cut to its last ones, so that n and
+-- s write what N and i have at their end. (The 32-bit Linux engine wrote 80 00 for
+-- every number over 32,767, and LiveCode 9.6.3's does.)
+on TestFiltersConversionOfLargeNumbers
+   local tNumber, tFour, tBack
+   repeat for each item tNumber in "32767,32768,40000,65535,65536,70000,16777215,2147483647,-1,-32768,-32769,-70000"
+      put binaryEncode("N", tNumber) into tFour
+      TestAssert "n of" && tNumber, binaryEncode("n", tNumber) is byte 3 to 4 of tFour
+      TestAssert "s of" && tNumber, binaryEncode("s", tNumber) is byte 4 of tFour & byte 3 of tFour
+      TestAssert "c of" && tNumber, binaryEncode("c", tNumber) is byte 4 of tFour
+      TestAssert "C of" && tNumber, binaryEncode("C", tNumber) is byte 4 of tFour
+   end repeat
+   TestAssert "n of 65535 is two bytes of 255", binaryEncode("n", 65535) is numToByte(255) & numToByte(255)
+   get binaryDecode("S", binaryEncode("s", 40000), tBack)
+   TestAssertIs "s of 40000 read as a number with no sign", tBack, 40000
+end TestFiltersConversionOfLargeNumbers
+
 -- The encoding of a "u" or a "U" is in braces. One that has none takes that of
 -- the one before it in the format, else ASCII, which has "?" for any other
 -- letter: it was never set, so it was what was in memory. The 64-bit Windows

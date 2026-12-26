@@ -1,4 +1,4 @@
-# Temporary (all three repairs): the 32-bit Linux engine, built and tested as "Build linux-x86" of build-linux.yml does it
+# Temporary (four repairs, and binaryEncode): the 32-bit Linux engine, built and tested as "Build linux-x86" of build-linux.yml does it
 name: "Linux x86 look"
 
 on:

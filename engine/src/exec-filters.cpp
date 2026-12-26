@@ -1054,23 +1054,27 @@ void MCFiltersEvalBinaryEncode(MCExecContext& ctxt, MCStringRef p_format, MCValu
 						ctxt.LegacyThrow(EE_BINARYE_BADFORMAT, t_value);
 						return;
 					}
+					// OXT-Beyond: a number that is too large for the bytes that it is
+					//   written in is cut to its last ones, by way of an int4. What
+					//   comes of it at once is up to the processor: the 32-bit Linux
+					//   engine's made the bytes 80 00 of every n over 32,767.
 					switch (cmd)
 					{
 					case 'c':
 						{
-							int1 c = (int1)t_number;
+							int1 c = (int1)(int4)t_number;
 							t_success = append_to_array(t_buffer, &c, sizeof(int1));
 							break;
 						}
 					case 'C':
 						{
-							uint1 c = (uint1)t_number;
+							uint1 c = (uint1)(int4)t_number;
 							t_success = append_to_array(t_buffer, &c, sizeof(uint1));
 							break;
 						}
 					case 's':
 						{
-							int2 c = (int2)t_number;
+							int2 c = (int2)(int4)t_number;
 							t_success = append_to_array(t_buffer, &c, sizeof(int2));
 							break;
 						}
@@ -1106,7 +1110,7 @@ void MCFiltersEvalBinaryEncode(MCExecContext& ctxt, MCStringRef p_format, MCValu
 						}
 					case 'n':
 						{
-							int2 c = MCSwapInt16HostToNetwork((int2)t_number);
+							int2 c = MCSwapInt16HostToNetwork((int2)(int4)t_number);
 							t_success = append_to_array(t_buffer, &c, sizeof(int2));
 							break;
 						}

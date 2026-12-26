@@ -45,6 +45,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "stackfileformat.h"
 
+#include <float.h>
+
 real8 MCScrollbar::markpos;
 uint2 MCScrollbar::mode = SM_CLEARED;
 
@@ -1166,6 +1168,18 @@ IO_stat MCScrollbar::extendedload(MCObjectInputStream& p_stream, uint32_t p_vers
 	return defaultextendedload(p_stream, p_version, p_length);
 }
 
+// A stack's file has the thumb's place and size and the two increments as whole
+// parts of the range, which is 65,535 parts wide. P_PARTS of them are 1. What is
+// left over is cut off, but a number that was read from a file is a whole part
+// again, and only what a real8 is rounded by can make it a little less. That is
+// put back here: with that cut off as well, the number was one part lower each
+// time that the stack was opened and saved.
+static uint2 MCScrollbarGetFilePart(real8 p_number, real8 p_parts, real8 p_rounding)
+{
+	real8 t_part = p_number * p_parts;
+	return (uint2)(t_part < 0.0 ? t_part - p_rounding : t_part + p_rounding);
+}
+
 IO_stat MCScrollbar::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_t p_version)
 {
 	IO_stat stat;
@@ -1179,16 +1193,19 @@ IO_stat MCScrollbar::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint
 		real8 range = endvalue - startvalue;
 		if (range != 0.0)
 			range = 65535.0 / range;
-		uint2 i2 = (uint2)((thumbpos - startvalue) * range);
+		// (the start and the end are part of it: next to a large number a real8
+		// has less room for what comes after the point)
+		real8 t_rounding = 4 * DBL_EPSILON * (65535.0 + (fabs(startvalue) + fabs(endvalue)) * fabs(range));
+		uint2 i2 = MCScrollbarGetFilePart(thumbpos - startvalue, range, t_rounding);
 		if ((stat = IO_write_uint2(i2, stream)) != IO_NORMAL)
 			return stat;
-		i2 = (uint2)(thumbsize * range);
+		i2 = MCScrollbarGetFilePart(thumbsize, range, t_rounding);
 		if ((stat = IO_write_uint2(i2, stream)) != IO_NORMAL)
 			return stat;
-		i2 = (uint2)(lineinc * range);
+		i2 = MCScrollbarGetFilePart(lineinc, range, t_rounding);
 		if ((stat = IO_write_uint2(i2, stream)) != IO_NORMAL)
 			return stat;
-		i2 = (uint2)(pageinc * range);
+		i2 = MCScrollbarGetFilePart(pageinc, range, t_rounding);
 		if ((stat = IO_write_uint2(i2, stream)) != IO_NORMAL)
 			return stat;
 		if (flags & F_HAS_VALUES)
