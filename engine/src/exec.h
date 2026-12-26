@@ -1732,8 +1732,11 @@ public:
         return m_parentscript;
 	}
     
-    // MM-2011-02-16: Added ability to get handle of current object
-    MCObjectHandle GetObjectHandle(void) const;
+    // OXT-Beyond: the object whose handler has called what runs now. For a command
+    //   of the engine that is the one whose script has it, and for a handler the
+    //   one that has called it. If the engine has called the handler, it is the
+    //   handler's own. (It was GetObjectHandle, and the engine ended in the last case)
+    MCObjectHandle GetHandleOfCaller(void) const;
 	void SetTheResultToEmpty(void);
 	void SetTheResultToValue(MCValueRef p_value);
 	void SetTheResultToStaticCString(const char *p_cstring);

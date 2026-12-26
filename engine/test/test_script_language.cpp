@@ -31,6 +31,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "osspec.h"
 
 #include "callstack.h"
+#include "debug.h"
 #include "exec.h"
 #include "globals.h"
 #include "handler.h"
@@ -349,6 +350,20 @@ TEST_F(script_language, leaves_the_result_as_the_last_command_left_it)
 		"on returnsNothing\n   returns\nend returnsNothing\n"
 		"function f\n   returnsNothing\n   return the result & param(0) & param(1) & \".\"\nend f\n"));
 	EXPECT_EQ(value("f()"), "1f.");
+}
+
+TEST_F(script_language, knows_whose_handler_has_called)
+{
+	Script *t_other = new Script;
+	MCExecContext t_context(m_object, nullptr, nullptr), t_caller(t_other, nullptr, nullptr);
+	MCExecContext *t_old_caller = MCECptr;
+	MCECptr = &t_caller;
+	EXPECT_EQ(t_context.GetHandleOfCaller().Get(), t_other);
+	// The engine has called this one
+	MCECptr = nullptr;
+	EXPECT_EQ(t_context.GetHandleOfCaller().Get(), m_object);
+	MCECptr = t_old_caller;
+	delete t_other;
 }
 
 TEST_F(script_language, says_what_is_wrong_with_a_script)

@@ -690,7 +690,7 @@ public:
 		t_target = nil;
 		
 		MCObjectHandle t_target_object;
-        t_target_object = ctxt . GetObjectHandle();
+        t_target_object = ctxt . GetHandleOfCaller();
 		
 		for (t_target = t_listener -> targets; t_target != nil; t_target = t_target -> next)
 		{
@@ -780,7 +780,7 @@ public:
 			t_target = nil;
 			
 			MCObjectHandle t_target_object;
-            t_target_object = ctxt . GetObjectHandle();
+            t_target_object = ctxt . GetHandleOfCaller();
 			
             bool t_changed;
             t_changed = false;

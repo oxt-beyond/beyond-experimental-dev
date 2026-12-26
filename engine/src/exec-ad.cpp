@@ -14,6 +14,10 @@
  You should have received a copy of the GNU General Public License
  along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 
 #include "prefix.h"
 
@@ -132,7 +136,7 @@ void MCAdExecCreateAd(MCExecContext& ctxt, MCStringRef p_name, MCStringRef p_typ
         {
             t_ad->SetNext(MCAdGetStaticAdsPtr());
             t_ad->SetName(p_name);
-            t_ad->SetOwner(ctxt.GetObjectHandle());
+            t_ad->SetOwner(ctxt.GetHandleOfCaller());
             MCAdSetStaticAdsPtr(t_ad);
             
             return;

@@ -14,6 +14,10 @@
  You should have received a copy of the GNU General Public License
  along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #include "prefix.h"
 
 #include "globdefs.h"
@@ -92,7 +96,7 @@ void MCSoundExecPlaySoundOnChannel(MCExecContext& ctxt, MCStringRef p_channel, M
     MCObjectHandle t_handle;
     t_handle = nil;
     if (t_success)
-        t_handle = ctxt.GetObjectHandle();
+        t_handle = ctxt.GetHandleOfCaller();
     
 	if (t_success)
         t_success = MCSystemPlaySoundOnChannel(p_channel, p_file, (MCSoundChannelPlayType)p_type, t_handle);

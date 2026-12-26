@@ -1372,10 +1372,11 @@ void MCExecContext::UserThrow(MCStringRef p_error)
 	m_stat = ES_ERROR;
 }
 
-MCObjectHandle MCExecContext::GetObjectHandle(void) const
+MCObjectHandle MCExecContext::GetHandleOfCaller(void) const
 {
     extern MCExecContext *MCECptr;
-	return MCECptr->GetObject()->GetHandle();
+	const MCExecContext *t_caller = MCECptr != nil ? MCECptr : this;
+	return t_caller->GetObject()->GetHandle();
 }
 
 Exec_stat MCExecContext::Catch(uint2 p_line, uint2 p_pos)
