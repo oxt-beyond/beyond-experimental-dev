@@ -1022,10 +1022,8 @@ static bool MCWin32DrawDarkScrollPart(MCDC *dc, const MCWidgetInfo &winfo, const
 }
 
 // OXT-Beyond: which parts of the theme are pictures that have the same size in
-// every place, for MCThemeDraw. A scrollbar is all pictures: its arrows are, and
-// on Windows 11 its thumb is a thin line at the screen's size but as thick as
-// the bar in a larger place.
-static MCThemePicture MCWin32ThemePictureOf(Widget_Type p_type)
+// every place, for MCThemeDraw (MCThemeDrawInfo's picture)
+static int32_t MCWin32ThemePictureOf(Widget_Type p_type)
 {
 	switch (p_type)
 	{
@@ -1034,21 +1032,22 @@ static MCThemePicture MCWin32ThemePictureOf(Widget_Type p_type)
 	case WTHEME_TYPE_OPTIONBUTTONARROW:
 	case WTHEME_TYPE_SLIDER_THUMB_HORIZONTAL:
 	case WTHEME_TYPE_SLIDER_THUMB_VERTICAL:
-	case WTHEME_TYPE_SCROLLBAR_BUTTON_UP:
-	case WTHEME_TYPE_SCROLLBAR_BUTTON_DOWN:
-	case WTHEME_TYPE_SCROLLBAR_BUTTON_LEFT:
-	case WTHEME_TYPE_SCROLLBAR_BUTTON_RIGHT:
-	case WTHEME_TYPE_SCROLLBAR_TRACK_VERTICAL:
-	case WTHEME_TYPE_SCROLLBAR_TRACK_HORIZONTAL:
-	case WTHEME_TYPE_SCROLLBAR_THUMB_VERTICAL:
-	case WTHEME_TYPE_SCROLLBAR_THUMB_HORIZONTAL:
 	case WTHEME_TYPE_SCROLLBAR_GRIPPER_VERTICAL:
 	case WTHEME_TYPE_SCROLLBAR_GRIPPER_HORIZONTAL:
 		return kMCThemePictureWhole;
 
+	// The arrow alone: the line at the edge of the button goes on along the
+	// bar, which Windows draws in any size, as it does the thumb. The bar can
+	// be so thin that the arrow leaves only a pixel of it at each side
+	case WTHEME_TYPE_SCROLLBAR_BUTTON_UP:
+	case WTHEME_TYPE_SCROLLBAR_BUTTON_DOWN:
+	case WTHEME_TYPE_SCROLLBAR_BUTTON_LEFT:
+	case WTHEME_TYPE_SCROLLBAR_BUTTON_RIGHT:
+		return 1;
+
 	case WTHEME_TYPE_COMBOBUTTON:
 	case WTHEME_TYPE_SPIN:
-		return kMCThemePictureInside;
+		return 2;
 
 	default:
 		return kMCThemePictureNone;
@@ -2370,10 +2369,10 @@ bool MCThemeDraw(MCGContextRef p_context, MCThemeDrawType p_type, MCThemeDrawInf
 	// knob as a picture for the screen's scale, and leaves it that small in a
 	// larger place. A printed page is drawn at four times the card's size, so
 	// they were a quarter of their size there, and half of it in a stack whose
-	// scaleFactor is 2; in LiveCode too. In a larger place such a part is
-	// drawn as the screen has it, and that is fitted into the place
+	// scaleFactor is 2. (LiveCode's own code did that.) In a larger place such
+	// a part is drawn as the screen has it, and that is fitted into the place
 	// (theme-pixels.h).
-	MCThemePicture t_picture;
+	int32_t t_picture;
 	t_picture = kMCThemePictureNone;
 	uint32_t t_picture_width, t_picture_height, t_picture_frame;
 	t_picture_width = t_picture_height = t_picture_frame = 0;
@@ -2390,12 +2389,9 @@ bool MCThemeDraw(MCGContextRef p_context, MCThemeDrawType p_type, MCThemeDrawInf
 		t_picture_width = MCMax(1, (int32_t)floorf(p_info_ptr->bounds.width * t_screen_scale));
 		t_picture_height = MCMax(1, (int32_t)floorf(p_info_ptr->bounds.height * t_screen_scale));
 
-		if (t_picture == kMCThemePictureInside)
-			t_picture_frame = MCThemePictureFrame(t_picture_width, t_picture_height, t_screen_scale);
-
+		t_picture_frame = MCThemePictureFrame(t_picture_width, t_picture_height, t_picture, t_screen_scale);
 		if (t_picture_frame == 0)
 		{
-			// To the nearest pixels, so that the parts of a scrollbar meet
 			t_picture_place = MCGRectangleGetIntegerRect(MCGRectangleApplyAffineTransform(MCRectangleToMCGRectangle(p_info_ptr->bounds), t_transform));
 			return MCThemeDrawPicture(p_context, p_type, *p_info_ptr, t_picture_width, t_picture_height, 0,
 				MCGRectangleApplyAffineTransform(MCRectangleToMCGRectangle(t_picture_place), MCGAffineTransformInvert(t_transform)));
@@ -2440,7 +2436,7 @@ bool MCThemeDraw(MCGContextRef p_context, MCThemeDrawType p_type, MCThemeDrawInf
 		t_dst = MCGRectangleApplyAffineTransform(MCRectangleToMCGRectangle(t_int_clip), MCGAffineTransformInvert(t_transform));
 
 		// OXT-Beyond: where the picture inside the frame goes
-		if (t_picture == kMCThemePictureInside)
+		if (t_picture_frame != 0)
 		{
 			int32_t t_left, t_top, t_right, t_bottom;
 			t_left = MCThemePictureLine(t_picture_frame, t_picture_width, t_int_bounds.width);
@@ -2473,7 +2469,7 @@ bool MCThemeDraw(MCGContextRef p_context, MCThemeDrawType p_type, MCThemeDrawInf
 	if (t_success)
 	{
 		// OXT-Beyond: the theme's own small picture is taken out of the frame
-		if (t_picture == kMCThemePictureInside)
+		if (t_picture_frame != 0)
 		{
 			MCRectangle t_hole;
 			t_hole = MCU_intersect_rect(t_picture_place, MCRectangleMake(t_x, t_y, t_width, t_height));
@@ -2490,7 +2486,7 @@ bool MCThemeDraw(MCGContextRef p_context, MCThemeDrawType p_type, MCThemeDrawInf
         // MM-2014-01-27: [[ UpdateImageFilters ]] Updated to use new libgraphics image filter types (was bilinear).
 		MCGContextDrawPixels(p_context, t_raster, t_dst, kMCGImageFilterMedium);
 
-		if (t_picture == kMCThemePictureInside)
+		if (t_picture_frame != 0)
 			t_success = MCThemeDrawPicture(p_context, p_type, *p_info_ptr, t_picture_width, t_picture_height, t_picture_frame,
 				MCGRectangleApplyAffineTransform(MCRectangleToMCGRectangle(t_picture_place), MCGAffineTransformInvert(t_transform)));
 	}

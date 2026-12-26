@@ -60,9 +60,9 @@ page in the light appearance whatever the system's is (MCPrinter::DoPrint,
 engine/src/printer.cpp).
 
 The theme's pictures were a quarter of their size on a page, a check box 3
-points instead of 13, in LiveCode too: a page is drawn at four times the
-card's size, and Windows leaves them as small as on the screen (MCThemeDraw,
-engine/src/w32theme.cpp).
+points instead of 13: a page is drawn at four times the card's size, and
+Windows leaves them as small as on the screen (MCThemeDraw,
+engine/src/w32theme.cpp, whose code for this came from LiveCode).
 
 Windows and macOS only (elsewhere it reports that and exits 0: on Linux a
 dark desktop's colours are its GTK theme's, on a page too, as in LiveCode).

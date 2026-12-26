@@ -102,7 +102,9 @@ private command _Check pWhat, pPlace
    put _Drawn(pPlace, kTimes) into tLarge
    put true into tOk
    repeat with i = 1 to 2
-      if abs(item i of tLarge - item i of tUsual) > max(1.5, item i of tUsual / 4) then put false into tOk
+      -- (soft edges count or not, depending on the size: on a Mac the arrow of
+      -- an option menu is 12 points wide in one and 15 in the other)
+      if abs(item i of tLarge - item i of tUsual) > max(1.5, item i of tUsual / 3) then put false into tOk
    end repeat
    TestDiagnostic the lookAndFeel & ":" && pWhat && "is" && tUsual && "points, and" && tLarge && "in a snapshot" \
          && kTimes && "times as large"

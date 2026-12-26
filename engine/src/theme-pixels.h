@@ -74,13 +74,13 @@ inline bool MCThemePictureNeedsFitting(float p_scale, float p_screen_scale)
 	return p_screen_scale > 0 && p_scale >= p_screen_scale * 1.25f;
 }
 
-// How many pixels of p_size on a screen of p_screen_scale are left to the frame
-// at each side of a part that has its picture inside a frame, the button of a
-// combo box: the two pixels of Windows' own frames at 100 percent. None when
-// nothing would be left for the picture; it is fitted with its frame then.
-inline int32_t MCThemePictureFrame(int32_t p_width, int32_t p_height, float p_screen_scale)
+// How many pixels at each side of a part, which is p_width by p_height on a
+// screen of p_screen_scale, are its frame and not its picture, when they are
+// p_frame at 100 percent: two in the button of a combo box. None when nothing
+// would be left for the picture; it is fitted with its frame then.
+inline int32_t MCThemePictureFrame(int32_t p_width, int32_t p_height, int32_t p_frame, float p_screen_scale)
 {
-	int32_t t_frame = (int32_t)(2 * p_screen_scale + 0.5f);
+	int32_t t_frame = (int32_t)(p_frame * p_screen_scale + 0.5f);
 	int32_t t_least = p_width < p_height ? p_width : p_height;
 	return t_frame > 0 && t_least > 2 * t_frame ? t_frame : 0;
 }
