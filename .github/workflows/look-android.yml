@@ -353,8 +353,9 @@ jobs:
       - name: Build the tests' standalone with each engine
         run: |
           for engine in 9.6.3 beyond; do
-            python3 tools/ci/android_tests.py prepare --work "$WORK/tests-$engine" --ide "$IDE" \
-              --filter "core/graphics/label-direction|core/printing/"
+            filter=()
+            [ "$engine" = 9.6.3 ] && filter=(--filter "core/graphics/label-direction|core/printing/|hypercard-scripts")
+            python3 tools/ci/android_tests.py prepare --work "$WORK/tests-$engine" --ide "$IDE" "${filter[@]}"
             flag=()
             [ "$engine" = beyond ] && flag=(--android-engine beyond)
             python3 tools/ci/android_check.py ide --install "$IDE" --platform "$PLATFORM" \
@@ -392,6 +393,8 @@ jobs:
         run: |
           for engine in 9.6.3 beyond; do
             echo "ENGINE $engine"
-            grep -h "PDF-" "$WORK/tests-$engine/android-tests-$engine.log" || true
-            grep -h -n "ok - \|^### " "$WORK/tests-$engine/android-tests-$engine.log" | grep -A 40 "core/printing/printing" | head -400 || true
+            grep -h "PDF-\|PIC-" "$WORK/tests-$engine/android-tests-$engine.log" || true
+            echo "FAILURES $engine"
+            grep -h -v "PDF-DATA\|PIC-" "$WORK/tests-$engine/android-tests-$engine.log" \
+              | awk '/^### /{p = /FAIL/ && /printing|hypercard-scripts|label-direction/} p' | cut -c1-600 | head -700 || true
           done
