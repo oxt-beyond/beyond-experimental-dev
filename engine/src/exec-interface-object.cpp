@@ -47,6 +47,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "card.h"
 #include "dispatch.h"
 #include "parentscript.h"
+#include "templateobjects.h"
 #include "hndlrlst.h"
 #include "mode.h"
 #include "license.h"
@@ -1824,6 +1825,11 @@ void MCObject::SetParentScript(MCExecContext& ctxt, MCStringRef new_parent_scrip
 	if (t_success &&
 		t_object -> gettype() != CT_BUTTON &&
 		t_object -> gettype() != CT_STACK)
+		t_success = false;
+
+	// OXT-Beyond: the templateStack is a stack that nothing can find by its
+	// name, and no other stack holds it (Resolve ended the engine there)
+	if (t_success && t_object == MCTemplatesGetStack())
 		t_success = false;
 	
 	// MW-2013-07-18: [[ Bug 11037 ]] Make sure the object isn't in the hierarchy

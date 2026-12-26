@@ -384,6 +384,20 @@ on TestAnotherButtonGetsTheOldId
    TestAssertIs "both have the other one", _KeptInBoth(), "another,another"
 end TestAnotherButtonGetsTheOldId
 
+-- The templateStack is no behavior: it has no name that one could be found by.
+-- (This ended LiveCode 9.6.3 too)
+command _SetToTheTemplateStack
+   set the behavior of button "a" of stack "test" to "the templateStack"
+end _SetToTheTemplateStack
+
+on TestTheTemplateStackIsNoBehavior
+   local tBefore
+   put the behavior of _Button("a") into tBefore
+   TestAssertThrow "the templateStack cannot be a behavior", "_SetToTheTemplateStack", \
+         the long id of me, "EE_PARENTSCRIPT_BADOBJECT"
+   TestAssertIs "   and the object keeps the one that it has", the behavior of _Button("a"), tBefore
+end TestTheTemplateStackIsNoBehavior
+
 on TestManyBehaviors
    -- More than the engine's table of them has places at first
    constant kCount = 1200
