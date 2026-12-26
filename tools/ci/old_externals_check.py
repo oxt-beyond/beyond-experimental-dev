@@ -15,20 +15,20 @@
 # You should have received a copy of the GNU General Public License
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
-"""Externals made years ago, used by a new Windows engine.
+"""Externals made years ago, used by a new engine, on Windows and on Linux.
 
   python tools/ci/old_externals_check.py --bin DIR [--old DIR]
       [--cache DIR] [--out DIR] [--timeout SECONDS]
 
-People keep externals as files: a stack from 2015 comes with the .dll its
-author had then, made by the compiler of that day. The engine loads it,
-calls it and is called back by it, so what the two agree on (how a function
-is called, how a structure is laid out, who frees what) must stay as it
-was, whatever compiler makes the engine now. revDB and its database drivers
-agree on more, the C++ classes that one makes and the other uses.
+People keep externals as files: a stack from 2015 comes with the .dll or the
+.so its author had then, made by the compiler of that day. The engine loads
+it, calls it and is called back by it, so what the two agree on (how a
+function is called, how a structure is laid out, who frees what) must stay
+as it was, whatever compiler makes the engine now. revDB and its database
+drivers agree on more, the C++ classes that one makes and the other uses.
 
 This runs tools/ci/old-externals-check.livecodescript in the development
-engine (LiveCode-Community.exe) of a build output folder, four times:
+engine (LiveCode-Community) of a build output folder, four times:
 
   own            the build's own externals and drivers. The checks must
                  hold here first, or they would say nothing about old ones
@@ -36,15 +36,16 @@ engine (LiveCode-Community.exe) of a build output folder, four times:
   old drivers    the build's revDB with the old drivers
   old revdb      the old revDB with the build's drivers
 
-The old externals are revXML, revZip, revDB, revSpeech and revDB's SQLite,
-MySQL, ODBC and PostgreSQL drivers. Without --old they are downloaded, once
-(--cache keeps the package), from a release that is never changed, and
-held to its SHA-256 (PACKAGES):
+The old externals are revXML, revZip, revDB, revSpeech (which Linux never
+had) and revDB's SQLite, MySQL, ODBC and PostgreSQL drivers. Without --old
+they are downloaded, once (--cache keeps the package), from a release that
+is never changed, and held to its SHA-256 (PACKAGES):
 
   32-bit   those of LiveCode Community 9.6.3, built in 2021, the last ones
            LiveCode released, as OpenXTalk Lite 1.15 ships them
-  64-bit   those of OXT-Beyond 0.0.1, the first build from that source,
-           made with Visual Studio 2017 and the libraries of its time
+  64-bit   those of the first builds from that source, made with the
+           compiler and the libraries of their time: OXT-Beyond 0.0.1's for
+           Windows (Visual Studio 2017) and 0.1.0's for Linux (GCC 9)
 
 --old DIR takes them from any folder instead: the Externals folder of an
 installed LiveCode or OpenXTalk, say, with its "Database Drivers" beside
@@ -61,11 +62,14 @@ Only the Python 3 standard library is used.
 """
 
 import argparse
+import collections
+import contextlib
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import zipfile
@@ -85,19 +89,31 @@ SCRIPT = os.path.join(HERE, 'old-externals-check.livecodescript')
 EXTERNALS = ('revxml', 'revzip', 'revdb', 'revspeech')
 DRIVERS = ('dbsqlite', 'dbmysql', 'dbodbc', 'dbpostgresql')
 
-# Where the old ones come from, for each processor: a release asset, as
-# tools/oxt/fetch_assets.py takes them, and the folders in it
+# The systems: their name for people, sys.platform there, the development
+# engine in a build output folder, how a library's file name ends, the format
+# of both, and the externals that the system has
+System = collections.namedtuple('System', 'name platform engine suffix format externals')
+WINDOWS = System('Windows', 'win32', 'LiveCode-Community.exe', '.dll', 'pe', EXTERNALS)
+LINUX = System('Linux', 'linux', 'LiveCode-Community', '.so', 'elf', ('revxml', 'revzip', 'revdb'))
+
+# LiveCode 9.6.3's libraries, for each system: a release asset, as
+# tools/oxt/fetch_assets.py takes them
+LIVECODE = {
+    'id': 'old externals of 2021 (32-bit)',
+    'url': 'https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/'
+           'runtimes-1.15/oxt-runtimes-1.15.zip',
+    'sha256': '6811d5cc028ea15f7e784ff58c03e4bc8994507f7f56e62fa148a27673cf995a',
+    'size': 199237317,
+}
+
+# Where the old ones come from, for each system and processor, and the
+# folders in it. (There was no 64-bit ARM before OXT-Beyond.)
 PACKAGES = {
-    'x86': {
-        'id': 'old externals of 2021 (32-bit)',
-        'url': 'https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/'
-               'runtimes-1.15/oxt-runtimes-1.15.zip',
-        'sha256': '6811d5cc028ea15f7e784ff58c03e4bc8994507f7f56e62fa148a27673cf995a',
-        'size': 199237317,
-        'externals': 'oxt-runtimes-1.15/Runtime/Windows/x86-32/Externals/',
-        'drivers': 'oxt-runtimes-1.15/Runtime/Windows/x86-32/Externals/Database Drivers/',
-    },
-    'x86_64': {
+    (WINDOWS, 'x86'): dict(
+        LIVECODE,
+        externals='oxt-runtimes-1.15/Runtime/Windows/x86-32/Externals/',
+        drivers='oxt-runtimes-1.15/Runtime/Windows/x86-32/Externals/Database Drivers/'),
+    (WINDOWS, 'x86_64'): {
         'id': "OXT-Beyond 0.0.1's externals (64-bit)",
         'url': 'https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/'
                'v0.0.1/OXT-Beyond-0.0.1-win-x86_64-binaries.zip',
@@ -105,6 +121,19 @@ PACKAGES = {
         'size': 123796982,
         'externals': 'win-x86_64-bin/',
         'drivers': 'win-x86_64-bin/',
+    },
+    (LINUX, 'x86'): dict(
+        LIVECODE,
+        externals='oxt-runtimes-1.15/Runtime/Linux/x86-32/Externals/',
+        drivers='oxt-runtimes-1.15/Runtime/Linux/x86-32/Externals/Database Drivers/'),
+    (LINUX, 'x86_64'): {
+        'id': "OXT-Beyond 0.1.0's externals (64-bit)",
+        'url': 'https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/'
+               'v0.1.0/OXT-Beyond-0.1.0-linux-x86_64-binaries.tar.xz',
+        'sha256': '2f636e8248cc087717482698041e4d5a662b3e33d46379a7d5769c066174bc46',
+        'size': 104112644,
+        'externals': 'linux-x86_64-bin/',
+        'drivers': 'linux-x86_64-bin/',
     },
 }
 
@@ -122,56 +151,84 @@ def log(text=''):
 
 # ------------------------------------------------------------ the old files
 
-def fetch(arch, out, cache):
-    """The old externals and drivers for a processor, in out."""
-    package = PACKAGES[arch]
+def unpack(path, wanted):
+    """Writes files of an archive, a .zip or a .tar.xz: wanted has where each
+    goes, by its name in the archive."""
+    left = dict(wanted)
+
+    def write(name, source):
+        with source, open(left.pop(name), 'wb') as f:
+            shutil.copyfileobj(source, f)
+
+    if path.endswith('.zip'):
+        with zipfile.ZipFile(path) as z:
+            for name in set(z.namelist()).intersection(wanted):
+                write(name, z.open(name))
+    else:
+        # (read from its start to the last file that is wanted: only what has
+        # been read says what comes next)
+        with tarfile.open(path, 'r|xz') as t:
+            for member in t:
+                if member.name in left and member.isfile():
+                    write(member.name, t.extractfile(member))
+                if not left:
+                    break
+    if left:
+        raise CheckError('%s has no %s' % (path, ', '.join(sorted(left))))
+
+
+def fetch(system, arch, out, cache):
+    """The old externals and drivers for a system and a processor, in out."""
+    package = PACKAGES[system, arch]
     try:
         path = fetch_assets.fetch(package, cache, log=log)
     except fetch_assets.AssetError as e:
         raise CheckError(str(e))
     os.makedirs(out, exist_ok=True)
-    with zipfile.ZipFile(path) as z:
-        for names, folder in ((EXTERNALS, package['externals']), (DRIVERS, package['drivers'])):
-            for name in names:
-                with z.open(folder + name + '.dll') as src, open(os.path.join(out, name + '.dll'), 'wb') as dst:
-                    shutil.copyfileobj(src, dst)
+    unpack(path, {folder + name + system.suffix: os.path.join(out, name + system.suffix)
+                  for names, folder in ((system.externals, package['externals']), (DRIVERS, package['drivers']))
+                  for name in names})
     return out
 
 
-def find(folder, names):
-    """{name: path} of the .dll files of names in a folder, or in the
+def find(folder, names, suffix):
+    """{name: path} of the libraries of names in a folder, or in the
     "Database Drivers" folder that LiveCode keeps the drivers in."""
     found = {}
     for sub in ('', 'Database Drivers', os.path.join('..', 'Database Drivers')):
         base = os.path.normpath(os.path.join(folder, sub))
         for name in names:
-            path = os.path.join(base, name + '.dll')
+            path = os.path.join(base, name + suffix)
             if name not in found and os.path.isfile(path):
                 found[name] = path
     return found
 
 
 def describe(path):
-    """What made a .dll, and when: its linker's version and its date."""
-    with open(path, 'rb') as f:
-        info = xtalk_extensions.pe_info(f.read(), path)
+    """What made a library, and when: its linker's version and its date. One
+    for Linux has no date, and says its compiler."""
+    data = binfmt.read_file(path)
+    if binfmt.sniff(data) == 'elf':
+        return ', '.join(binfmt.parse(path, names=True).made_by) or 'its compiler is not known'
+    info = xtalk_extensions.pe_info(data, path)
     made = time.strftime('%Y-%m-%d', time.gmtime(info.timestamp))
     return 'linker %d.%d, %s' % (info.linker[0], info.linker[1], made)
 
 
-def gather(folder, names, out, arch, label):
+def gather(folder, names, out, system, arch, label):
     """Copies the files of names that a folder has into out, a folder with
     nothing else in it, and returns the names. A stray library beside them
     cannot then stand in for one that is missing."""
-    found = find(folder, names)
+    found = find(folder, names, system.suffix)
     os.makedirs(out, exist_ok=True)
     for name in names:
         if name not in found:
             continue
-        has = binfmt.pe_arch(found[name])
-        if has != arch:
-            raise CheckError('%s is for %s; the engine is %s' % (found[name], has, arch))
-        shutil.copyfile(found[name], os.path.join(out, name + '.dll'))
+        kind, has = binfmt.arch_of(found[name])
+        if kind != system.format or has != [arch]:
+            raise CheckError('%s is for %s; the engine is %s'
+                             % (found[name], ', '.join(has) or 'no processor', arch))
+        shutil.copyfile(found[name], os.path.join(out, name + system.suffix))
         log('  %-14s %s  %s' % (name, label, describe(found[name])))
     return [n for n in names if n in found]
 
@@ -182,7 +239,7 @@ def lc_path(path):
     return os.path.abspath(path).replace('\\', '/')
 
 
-def environment(run, work):
+def environment(run, work, suffix):
     """What the script reads from its environment, for one run."""
     env = dict(os.environ)
     env.update({
@@ -190,7 +247,7 @@ def environment(run, work):
         'OXT_EXTERNALS_DIR': lc_path(run['externals_dir']),
         'OXT_DRIVERS': ','.join(run['drivers']),
         'OXT_DRIVERS_DIR': lc_path(run['drivers_dir']),
-        'OXT_EXTERNAL_SUFFIX': '.dll',
+        'OXT_EXTERNAL_SUFFIX': suffix,
         'OXT_WORK_DIR': lc_path(work),
     })
     return env
@@ -264,34 +321,54 @@ def write_summary(title, results):
         f.write('\n'.join(lines) + '\n\n')
 
 
+def system_of(bin_dir):
+    """The system that a build output folder is for."""
+    for system in (WINDOWS, LINUX):
+        path = os.path.join(bin_dir, system.engine)
+        if os.path.isfile(path) and binfmt.arch_of(path)[0] == system.format:
+            return system
+    raise CheckError('no development engine (LiveCode-Community) in %s' % bin_dir)
+
+
+@contextlib.contextmanager
+def temporary_folder():
+    """A folder that is gone afterwards, or what Windows lets go of it.
+    (tempfile.TemporaryDirectory can do that since Python 3.10; the Linux
+    builds have 3.8 and 3.9.)"""
+    folder = tempfile.mkdtemp(prefix='oxt-old-externals-')
+    try:
+        yield folder
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 def check(bin_dir, old_dir, cache, out, timeout):
-    engine = os.path.join(bin_dir, 'LiveCode-Community.exe')
-    if not os.path.isfile(engine):
-        raise CheckError('no development engine (LiveCode-Community.exe) in %s' % bin_dir)
-    arch = binfmt.pe_arch(engine)
-    if arch not in PACKAGES:
-        raise CheckError('%s is for %s' % (engine, arch))
+    system = system_of(bin_dir)
+    engine = os.path.join(bin_dir, system.engine)
+    arch = binfmt.arch_of(engine)[1][0]
+    if not old_dir and (system, arch) not in PACKAGES:
+        raise CheckError('%s is for %s, and this knows no old externals for that' % (engine, arch))
     os.makedirs(out, exist_ok=True)
     results = []
-    with tempfile.TemporaryDirectory(prefix='oxt-old-externals-', ignore_cleanup_errors=True) as temp:
+    with temporary_folder() as temp:
         if not old_dir:
-            old_dir = fetch(arch, os.path.join(temp, 'fetched'), cache or os.path.join(temp, 'cache'))
+            old_dir = fetch(system, arch, os.path.join(temp, 'fetched'), cache or os.path.join(temp, 'cache'))
         folders = {}
         log('The externals and the drivers (%s):' % arch)
         for label, source in (('new', bin_dir), ('old', old_dir)):
             folders[label] = {}
-            for kind, names in (('externals', EXTERNALS), ('drivers', DRIVERS)):
+            for kind, names in (('externals', system.externals), ('drivers', DRIVERS)):
                 where = os.path.join(temp, label, kind)
-                folders[label][kind] = gather(source, names, where, arch, label)
+                folders[label][kind] = gather(source, names, where, system, arch, label)
                 folders[label][kind + '_dir'] = where
         if not folders['old']['externals']:
-            raise CheckError('none of %s in %s' % (', '.join(EXTERNALS), old_dir))
+            raise CheckError('none of %s in %s' % (', '.join(system.externals), old_dir))
         for run in plan(folders['new'], folders['old']):
             work = os.path.join(temp, 'work ' + run['name'])
             os.makedirs(work)
             log()
             log('== %s' % run['title'])
-            status, output = run_engine(engine, environment(run, work), timeout)
+            status, output = run_engine(engine, environment(run, work, system.suffix), timeout)
             lines = read_output(output)
             wrong = judge(status, lines)
             passed = sum(1 for kind, _ in lines if kind == 'PASS')
@@ -317,10 +394,11 @@ def main(argv=None):
     ap.add_argument('--out', default='old-externals', help='where the lines of each run go')
     ap.add_argument('--timeout', type=int, default=300, help='seconds for each run')
     args = ap.parse_args(argv)
-    if sys.platform != 'win32':
-        log('the externals this checks are Windows libraries: run it on Windows')
-        return 2
     try:
+        system = system_of(args.bin)
+        if sys.platform != system.platform:
+            log('the engine and the externals in %s are for %s: run this there' % (args.bin, system.name))
+            return 2
         return check(args.bin, args.old, args.cache, args.out, args.timeout)
     except (CheckError, xtalk_extensions.XtalkError) as e:
         log('error: %s' % e)

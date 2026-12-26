@@ -196,8 +196,6 @@ on:
       - 'tools/ci/merge_universal.py'
       - 'tools/ci/sign_mac_app.py'
       - 'tools/ci/win_crashtrace.py'
-      - 'tools/ci/old-externals-check.livecodescript'
-      - 'tools/ci/old_externals_check.py'
       - 'tools/ci/window-frame-check.livecodescript'
       - 'tools/ci/window_frame_check.py'
       - 'tools/ci/dark-switch-check.livecodescript'
@@ -878,6 +876,19 @@ jobs:
           --title "Exported names, the newest release and this build"
           --removed tools/ci/removed-exports.txt --fail-on-missing
 
+      # Externals that were made before this build, loaded into it and used,
+      # as the Windows builds do with theirs (tools/ci/old_externals_check.py):
+      # revXML, revZip, revDB and its drivers as OXT-Beyond 0.1.0 had them,
+      # the first release with a Linux build (it had none for arm64), the old
+      # revDB with this build's drivers and this build's revDB with the old
+      # drivers. An external gets the engine's functions through a table whose
+      # layout is as old as LiveCode's externals: a compiler, or a change, that
+      # moves something in it shows here
+      - name: Old externals
+        if: matrix.arch == 'x86_64'
+        timeout-minutes: 15
+        run: python3 tools/ci/old_externals_check.py --bin "linux-$ARCH-bin" --out old-externals
+
       # Old stacks, read by the newest release and by this build
       # (tools/ci/stack_compat.py): every stack file in the repository
       # (Revolution 2.7 and 5.5, MetaCard, HyperCard, LiveCode 7 to 9 and
@@ -1049,6 +1060,7 @@ jobs:
             ide-tests.log
             exec-tests.log
             memcheck.log
+            old-externals/
             build-linux-*/livecode/out/Release/test-*.log
           if-no-files-found: ignore
           retention-days: 14
@@ -1246,6 +1258,13 @@ jobs:
           tools/ci/i386-container.sh run 'python3 tools/ci/run_engine_tests.py --bin linux-x86-bin --arch x86 --jobs 4 \
             --log engine-tests.log'
 
+      # Externals that were made before this build, loaded into it and used,
+      # as the x86_64 leg does (tools/ci/old_externals_check.py): here those of
+      # LiveCode 9.6.3, from 2021, the last ones it released for Linux
+      - name: Old externals
+        timeout-minutes: 15
+        run: tools/ci/i386-container.sh run 'python3 tools/ci/old_externals_check.py --bin linux-x86-bin --out old-externals'
+
       # A standalone built from this build's runtime (standalone-community)
       # by its development engine, as the IDE's builder does at its core
       # ("_internal deploy linux"), then run in the container
@@ -1292,6 +1311,7 @@ jobs:
             prebuilt/build/**/*.log
             ide-compile-check.log
             engine-tests.log
+            old-externals/
             standalone-check.log
           if-no-files-found: ignore
           retention-days: 14

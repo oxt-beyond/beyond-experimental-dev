@@ -1,1 +1,2 @@
 - Linux, the GTK 3 download: an old external that uses GTK 2 itself is left out, and the terminal says why; an extension that is bound to such a library has the reason in its error. It was taken before, and its first window part stopped the program for good (oxt-beyond/beyond-experimental-dev#NNN)
+- CI: the Linux builds load externals and database drivers of 2021 (LiveCode 9.6.3's, 32-bit) and of OXT-Beyond 0.1.0 (64-bit) and use them, as the Windows builds do. All of them work, with GTK 2 and with GTK 3 (oxt-beyond/beyond-experimental-dev#NNN)

@@ -539,6 +539,11 @@ jobs:
           --title "Exported names, the newest release and this build"
           --removed tools/ci/removed-exports.txt --fail-on-missing
 
+      - name: Old externals
+        if: matrix.arch == 'x86_64'
+        timeout-minutes: 15
+        run: python3 tools/ci/old_externals_check.py --bin "linux-$ARCH-gtk3-bin" --out old-externals
+
       - name: Old stacks, the newest release and this build
         if: matrix.arch == 'x86_64' && env.RELEASE_BIN != ''
         timeout-minutes: 15
@@ -569,6 +574,7 @@ jobs:
             engine-tests.log
             ide-tests.log
             exec-tests.log
+            old-externals/
             build-linux-*-gtk3/livecode/out/Release/test-*.log
           if-no-files-found: ignore
           retention-days: 14
