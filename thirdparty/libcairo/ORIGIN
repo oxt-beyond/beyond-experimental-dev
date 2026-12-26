@@ -1,106 +1,138 @@
-Files in this folder are based on cairo 1.15.2, a development snapshot
-of December 2015 (cairo-version.h; most of src/ is byte for byte the
-1.14.6 release's). Until 0.2.8-experimental.5 this file said 1.9.4,
-which the sources never were in this repository.
+Files in this folder are based on cairo 1.18.6 and pixman 0.46.4
 
-Original source archives are available from <http://www.cairographics.org>
+The sources are the releases' archives, as Debian and Ubuntu keep them:
 
-The PDF surface carries LiveCode's additions for revPDFPrinter (links,
-anchors, bookmarks, metadata): src/cairo-pdf-ext*, and the parts of
-cairo-pdf.h, cairo-pdf-surface.c, cairo-pdf-surface-private.h,
-cairo-surface.c and cairo-image-info* in src/ between "begin revpdfprinter
-additions" and "end revpdfprinter additions".
+- cairo_1.18.6.orig.tar.xz, SHA-256
+  1c767308174337a74694da0f3ec069c271452163a1ef4540964c50c301f157d4
+  <https://cairographics.org/releases/>. What is here of it are the files of
+  src/ for the PDF surface, for pictures in memory and for the fonts of the
+  systems that the engine is built for. Its public headers are in include/,
+  the others in src/.
+- pixman_0.46.4.orig.tar.gz, SHA-256
+  d09c44ebc3bd5bee7021c79f922fe8fb2fb57f7320f55e97ff9914d2346a591c
+  <https://www.pixman.org>. Here are the files of pixman/ that are written in
+  C for every processor, in pixman/.
+- Their licences are in docs/.
 
-Local changes, each marked "OXT-Beyond" in the source. The first is
-the older one:
+They replaced cairo 1.15.2, a development snapshot of December 2015, and the
+pixman of that time, both of which LiveCode had. revpdfprinter ("open printing
+to pdf") is what uses them. cairo draws a picture only where PDF has nothing
+for what a card shows, and pixman does that drawing.
 
-- In src/cairo-pdf-surface.c, the array of a document's URI actions is
-  made for the cairo_pdf_value_t each action is, where it was made for a
-  cairo_pdf_object_t (a long). It kept 8 bytes of each 72-byte action on
-  64-bit Linux, so the lookup for a document's second link read its
-  action type and URI from memory past the first action, and crashed in
-  strcmp when that memory was zero. On rc.6.4 under Linux, every PDF
-  tried with more than one link crashed the engine (two print links on a
-  page or on two pages, and a field with two runs of link text); a PDF
-  with one link is the same as before but for its creation date.
 
-The rest are of 0.2.8-experimental.5, and stop cairo reading or writing
-outside its memory when a font or a JPEG is damaged, or is merely one
-cairo did not expect. A stack can bring both. Fonts reach this code on
-Windows and macOS only: on Linux and Android cairo cannot get at a
-font's tables (nothing defines HAVE_FT_LOAD_SFNT_TABLE or
-HAVE_FT_GET_X11_FONT_FORMAT for its FreeType backend), so it draws each
-glyph's outline into the PDF and reads nothing of the font itself. Some
-are cairo 1.18.4's own checks, carried back, and say so where they are;
-the others are not in any cairo. No PDF of a font or JPEG that the cairo
-of before made whole has changed by a byte
-(tools/ci/tests/test_cairo_pdf.py holds them to it).
+What is ours
+------------
 
-- src/cairo-image-info.c, a JPEG's header: a segment's length is trusted
-  only as far as the data goes, a frame header must be there whole (its
-  last byte was read from past a file cut there), and the answers start
-  as "not Adobe, no components". is_adobe was set only by a file with an
-  Adobe segment and read for every file, so a CMYK JPEG without one was
-  inverted in the PDF or not as the stack's memory happened to say.
+- src/config.h, include/cairo-features.h, pixman/pixman-config.h and
+  pixman/pixman-version.h say what the configuration of cairo and of pixman
+  would find out about a system, for all of ours, and why.
+- cairo-svg-glyph-render.c and cairo-colr-glyph-render.c are left out. They
+  draw the colour fonts that are made of drawings (SVG and COLR version 1),
+  from data that a stack can bring, and cairo draws those fonts' plain letters
+  without them. Colour fonts of pictures (emoji) and of layers (COLR version
+  0) are drawn.
+- Every change to a file of the releases is marked "OXT-Beyond" where it is
+  made, and all are in oxt-beyond.patch (made with diff -u; patch -p0 in this
+  folder takes them back with -R). They are listed below.
 
-- src/cairo-truetype-subset.c:
-  - the arrays for a font's glyphs have room for a font whose glyphs are
-    all used (1.18.4). They were written one entry past their end, for a
-    whole and valid font;
-  - the name table's records and strings are looked for only inside the
-    table. A count of records, and each string's place and length, were
-    believed, and up to 128 KB read from past the table's copy;
-  - a format 4 cmap subtable shorter than its header is refused
-    (1.18.4);
-  - three copies of tables that were never freed on an error are freed
-    (1.18.4).
 
+What revpdfprinter needs
+------------------------
+
+LiveCode's cairo had links, anchors, bookmarks and information about the
+document added to it (cairo-pdf-ext). cairo has them itself now, and
+revpdfprinter uses those. The changes here keep what the documents had:
+
+- src/cairo-pdf-interchange.c:
+  - a link is placed by the height of the page that it is on. The release
+    places all of a document's links by the height of its last page;
+  - its area is as it was given, not rounded out to whole points, and it has
+    a /Border of no width too, for readers that do not know /BS;
+  - an anchor given twice is where it was given last. The release writes both;
+  - the root of the bookmarks counts those that are shown. The release writes
+    a number below zero, which PDF does not allow there;
+  - Producer, ModDate and Trapped are taken from a script that gives them. The
+    release refuses them, and with them the document.
+- src/cairo-image-info.c, cairo-image-info-private.h and cairo-pdf-surface.c:
+  the colours of a CMYK JPEG that Adobe's programs wrote are inverted, and the
+  document says so.
+- src/cairo-pdf-surface.c: "/Type /Page" has nothing after it on its line.
+  Scripts count a document's pages by that.
+- src/cairo-ft-font.c (Linux and Android): an FT_Face that cairo is given
+  keeps its owner's size and transform; cairo has a size of its own. The face
+  is Pango's on Linux, and the engine reads the height of a font from it: a
+  font that was first asked for after a page had been printed could be as
+  high as one of 1000 pixels or more, and its lines were drawn outside their
+  field.
+- pixman/pixman-compiler.h: pixman's functions are hidden, so that cairo does
+  not get those of the system's pixman, which GTK loads.
+- src/win32/cairo-win32-system.c: it compiles for Windows 7, which the engine
+  still runs on, and links without cairo's DirectWrite fonts, which are not
+  here. (On Windows the engine's fonts are GDI's.)
+
+
+Fonts, JPEGs and disks that cairo does not expect
+-------------------------------------------------
+
+A stack can bring a font and a JPEG, and either can be damaged, or be merely
+one that cairo does not expect. None may make cairo read or write outside its
+memory, stop the engine, keep it busy for ever, or cost the user the document
+when a letter could be left out. Some of our changes to 1.15.2 are in the
+release now. These are not:
+
+- src/cairo-pdf-surface.c: a disk that is full while the document is being
+  finished freed the same memory twice, and ended the program.
+- src/cairo-scaled-font-subsets.c: a glyph that goes into the document as a
+  font's outline is no longer drawn as a picture as well, at its size on the
+  page, and thrown away. That took gigabytes for the text of a large poster,
+  and lost the document where a letter was more than 32767 pixels high.
+- src/cairo-image-info.c: a segment's length is trusted only as far as the
+  data goes, a frame header must be there whole, and a JPEG with no frame has
+  no size (it had what was in memory).
+- src/cairo-truetype-subset.c: the name table's records and strings are looked
+  for only inside the table, and a glyph is no longer than the glyph table.
 - src/cairo-cff-subset.c:
-  - an index's offsets are held to the font's data (1.18.4);
-  - FDSelect is read only inside the data, a range that ends past the
-    last glyph is refused (1.18.4), and so is a glyph given a font
-    dictionary the font does not have;
-  - a font with no top dictionary, CharStrings, Private, FDSelect or
-    FDArray entry, or with one that points outside the data, is refused.
-    They were read from address zero or from wherever they pointed;
-  - a dictionary's operands are read only inside the dictionary, and
-    kept with 64 bytes of 0xff after them, because the code that uses an
-    operator reads as many numbers as it should have, whatever the font
-    gave it;
-  - a subroutine number the font does not have is refused (1.18.4, and
-    here one below zero too). Its place in the "used" array was written;
-  - a string number the font does not have is refused;
-  - a number cut short by the end of a charstring ends the reading.
-
-- src/cairo-type1-subset.c:
-  - a .pfb's segments are looked for only inside the font's data
-    (1.18.4, and a little more);
-  - a subroutine or a glyph that the font's text ends in the middle of,
-    or whose length does not fit in what is left of the text, is refused
-    (partly 1.18.4);
+  - an index, the encoding, the character set and FDSelect are read only
+    inside the data, also where a 32-bit system's addresses go round;
+  - a font without a name, a top dictionary, charstrings, a private or a font
+    dictionary, or with one that points outside the data, is refused;
+  - a dictionary's operands are kept with 64 bytes of 0xff after them, because
+    the code that uses an operator reads as many numbers as it should have,
+    whatever the font gave it; and an operator may have none;
+  - a long real number fits its buffer;
+  - a string, a font dictionary or a subroutine number (one below zero too)
+    that the font does not have is refused, and so is a glyph with no
+    charstring;
   - a number cut short by the end of a charstring ends the reading;
-  - the widths have room for every glyph the PDF surface asks for. There
-    were fewer when two characters of the text had no glyph in the font
-    (both are then its .notdef), for a whole and valid font, and the
-    widths were read from past their array.
-  - of after 0.2.8-experimental.6, found by tools/ci/fuzz_cairo.py and
-    on reading the charstring reader around what it found: an escape
-    that is a charstring's last byte ends the reading (the byte after it
-    was read from past the charstring's copy); a pop onto a full stack
-    is refused (it wrote over the stack's count, and the next number
-    went wherever that count said); subroutine calls nested more than
-    64 deep, or more than 65536 for one glyph, are refused (a
-    subroutine that called itself ran the thread out of stack, and a
-    few that each called the next a few times took forever); a
-    subroutine number no int can hold is not made one; and a 5-byte
-    number is put together without shifting into an int's sign bit.
-    None of these is in any cairo. The format allows ten levels of
-    subroutines and FreeType draws no glyph past sixteen, so no font
-    that can be drawn is refused.
+  - subroutine calls nested more than ten deep, or more than 65536 for one
+    glyph, end the reading of the glyph: all of the font's subroutines go into
+    the document then.
+- src/cairo-type1-subset.c and cairo-type1-private.h:
+  - a .pfb's segments, a subroutine, a glyph and its name are looked for only
+    inside the font's data, and refused where they do not fit;
+  - a number or an escape cut short by the end of a charstring ends the
+    reading; one of no bytes is read as empty;
+  - a pop onto a full stack is refused;
+  - subroutine calls nested more than 64 deep, or more than 65536 for one
+    glyph, are refused, and a number that is no subroutine's is not made one;
+  - decrypting multiplies without a sign.
+
+The letters of a font that is refused are in the document all the same, as
+outlines: that is how cairo prints a font that it cannot take apart.
 
 Not changed: the readers of JPEG 2000, JBIG2 and PNG headers in
-src/cairo-image-info.c (revpdfprinter hands cairo JPEGs only), and
-everything of cairo that revpdfprinter does not call.
+src/cairo-image-info.c (revpdfprinter hands cairo JPEGs only), and everything
+of cairo that revpdfprinter does not call.
 
-tools/ci/fuzz_cairo.py fuzzes all of the above, nightly
-(.github/workflows/fuzz-text.yml).
+
+The tests
+---------
+
+tools/ci/tests/test_cairo_pdf.py builds all of this with a small program that
+prints as revpdfprinter does. The documents of the repository's fonts are, to
+the byte, those of the releases as they are (tools/ci/tests/thirdparty/
+cairo.expected); damaged fonts and JPEGs, links and full disks are tried with
+the compiler's checks of addresses and of undefined behaviour in it.
+tools/ci/fuzz_cairo.py goes on with random damage, every night
+(.github/workflows/fuzz-text.yml), and tests/lcs/core/printing has the
+engine's side.

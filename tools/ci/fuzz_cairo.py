@@ -17,22 +17,21 @@
 
 """Fuzzes the library that writes "print to PDF" files.
 
-revpdfprinter writes its PDFs with thirdparty/libcairo, which is cairo
-1.15.2 with LiveCode's additions and OXT-Beyond's changes
-(thirdparty/libcairo/ORIGIN), so nobody else has fuzzed it as it is
-built here. It reads two things a stack can bring: a JPEG's header, and
-on Windows and macOS a font's own tables, which it copies into the PDF.
+revpdfprinter writes its PDFs with thirdparty/libcairo, which is a
+release of cairo with OXT-Beyond's changes (thirdparty/libcairo/ORIGIN).
+It reads two things a stack can bring: a JPEG's header, and a font's own
+tables, which it copies into the PDF.
 
 This builds tools/ci/tests/thirdparty/cairo_pdf.c, which makes a PDF as
-revpdfprinter does, "with tables" (tools/ci/tests/test_cairo_pdf.py:
-fonts go through the code Windows and macOS send them through, and the
-compiler's address checks are in cairo, FreeType and zlib), and gives
-it:
+revpdfprinter does, "with checks" (tools/ci/tests/test_cairo_pdf.py: the
+compiler's checks of addresses are in cairo, FreeType and zlib, and those
+of undefined behaviour in cairo), and gives it:
 
-- the fonts of the repository and the two small fonts of
-  tools/ci/tests/thirdparty/fonts/ (CFF and Type 1), whole and damaged:
-  a byte or a few of the tables cairo reads, or of anywhere, set to
-  other values, now and then cut short;
+- the fonts of the repository and the three small fonts of
+  tools/ci/tests/thirdparty/fonts/ (two CFF and one Type 1), whole and
+  damaged: a byte or a few of the tables cairo reads, or of anywhere, set
+  to other values, now and then cut short; and now and then a CFF font's
+  data by itself, without the OpenType font around it;
 - JPEGs of the repository, whole and damaged in the same way, mostly
   near their start, where the header is;
 - text made at random, with characters the fonts do not have, and now
@@ -40,10 +39,11 @@ it:
 
 A case that ends in anything but a clean exit, or does not end in time,
 is a finding: its font, its text, its image and what the checks printed
-are written to --out, and the run exits 1. A case that does not end in
-time is run again with four times as long, and is only slow if it then
-ends cleanly (fuzz_harfbuzz.SLOW). Linux and a C compiler;
-nothing of the engine is built.
+are written to --out, and the run exits 1. So is a document that cairo
+gave up, other than for a letter that FreeType cannot draw. A case that
+does not end in time is run again with four times as long, and is only
+slow if it then ends cleanly (fuzz_harfbuzz.SLOW). Linux and a C
+compiler; nothing of the engine is built.
 
   python3 tools/ci/fuzz_cairo.py --minutes 10 --jobs 4 --out findings
   python3 tools/ci/fuzz_cairo.py --seed 1f3a --cases 200    # a run again
@@ -53,6 +53,7 @@ import argparse
 import concurrent.futures
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -68,6 +69,7 @@ import fuzz_harfbuzz as fuzz  # noqa: E402
 # The tables cairo's subsetters read: most damage goes here.
 SUBSET_TABLES = (b'CFF ', b'name', b'cmap', b'maxp', b'head', b'hhea', b'hmtx', b'loca', b'glyf', b'OS/2', b'post')
 SMALL_FONTS = ('tools/ci/tests/thirdparty/fonts/oxt-tiny-cff.otf.fixture',
+               'tools/ci/tests/thirdparty/fonts/oxt-tiny-cid.otf.fixture',
                'tools/ci/tests/thirdparty/fonts/oxt-tiny.pfb.fixture')
 JPEG_FOLDERS = ('tests/lcs-input-files', 'tests/lcs-input-files/colour', 'tests/lcs-input-files/damaged-images')
 JPEG_LIMIT = 200000
@@ -82,7 +84,7 @@ CHARACTERS = (
 
 def font_files(repo):
     """The fonts to embed, as paths from the checkout's root: every font
-    file of it, and the two small ones."""
+    file of it, and the three small ones."""
     return fuzz.font_files(repo) + [f for f in SMALL_FONTS if os.path.isfile(os.path.join(repo, f))]
 
 
@@ -154,6 +156,15 @@ def damage_font(rng, data):
     return bytes(data)
 
 
+def cff_data(data):
+    """An OpenType font's CFF data by itself, which is a font too; a font
+    that has none, as it is."""
+    for tag, offset, length in fuzz.tables(data):
+        if tag == b'CFF ':
+            return data[offset:offset + length]
+    return data
+
+
 def make_case(rng, repo, fonts, jpegs):
     """{'font': path from the root, 'data': its bytes, damaged or not,
     'damaged', 'text', 'image': a JPEG's bytes or None, 'seed', 'glyphs'}"""
@@ -161,6 +172,8 @@ def make_case(rng, repo, fonts, jpegs):
     font = rng.choice(small) if small and rng.random() < 0.5 else rng.choice(fonts)
     with open(os.path.join(repo, font), 'rb') as f:
         data = f.read()
+    if rng.random() < 0.2:
+        data = cff_data(data)
     damaged = rng.random() < 0.8
     if damaged:
         data = damage_font(rng, data)
@@ -181,15 +194,18 @@ def run_case(program, font_path, text_path, image_path, seed, glyphs, timeout):
     """None for a clean exit, else what went wrong, in a line, and what
     the program wrote to stderr."""
     env = dict(os.environ, ASAN_OPTIONS='detect_leaks=0:allocator_may_return_null=1')
-    command = [program, font_path, text_path, image_path or '-', seed] + ([glyphs] if glyphs else [])
+    # (with links and an outline: a damaged font must not lose those either)
+    command = [program, '-l', font_path, text_path, image_path or '-', seed] + ([glyphs] if glyphs else [])
     try:
         result = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=timeout, env=env)
     except subprocess.TimeoutExpired as e:
         return 'no answer in %g seconds' % timeout, (e.stderr or b'').decode('utf-8', 'replace')
-    if result.returncode == 0:
-        return None
     stderr = result.stderr.decode('utf-8', 'replace')
-    summary = [line for line in stderr.split('\n') if line.startswith('SUMMARY: ')]
+    if result.returncode == 0:
+        # (cairo's last status, which the program writes last)
+        gave_up = re.search(r'^status (?!0 |40 )\d+ .*', stderr, re.M)
+        return ('the document was given up: ' + gave_up.group(0), stderr) if gave_up else None
+    summary = [line for line in stderr.split('\n') if line.startswith('SUMMARY: ') or ': runtime error: ' in line]
     what = summary[0].strip() if summary else (
         'killed by signal %d' % -result.returncode if result.returncode < 0 else 'exit status %d' % result.returncode)
     return what, stderr
@@ -223,7 +239,7 @@ def worker(program, repo, fonts, jpegs, run_seed, number, deadline, cases, timeo
                     shutil.copyfile(path, os.path.join(out, '%s.%s' % (name, part)))
                 kind = 'damaged' if case['damaged'] else 'whole'
                 with open(os.path.join(out, name + '.report'), 'w', encoding='utf-8', newline='\n') as f:
-                    f.write('%s\nfont: %s (%s)\ncairo_pdf %s.font %s.text %s %s %s\n\n%s' % (
+                    f.write('%s\nfont: %s (%s)\ncairo_pdf -l %s.font %s.text %s %s %s\n\n%s' % (
                         wrong[0], case['font'], kind, name, name, name + '.image' if 'image' in paths else '-',
                         case['seed'], case['glyphs'] or '', wrong[1]))
                 findings.append((name, '%s: %s, %s' % (wrong[0], case['font'], kind)))
@@ -234,12 +250,12 @@ def worker(program, repo, fonts, jpegs, run_seed, number, deadline, cases, timeo
 
 
 def build(work):
-    """cairo_pdf "with tables", built by the library's own test."""
+    """cairo_pdf "with checks", built by the library's own test."""
     sys.path.insert(0, os.path.join(CI, 'tests'))
     import test_cairo_pdf as cairo
     if not cairo.CAN_BUILD:
         raise RuntimeError(cairo.WHY_NOT)
-    return cairo.build_cairo(work, cairo.THIRDPARTY, tables=True)
+    return cairo.build_cairo(work, checks=True)
 
 
 def parse_args(argv):

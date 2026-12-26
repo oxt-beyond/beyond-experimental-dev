@@ -24,22 +24,16 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <stdlib.h>
 #include <stdio.h>
 #include <float.h>
+#include <math.h>
 
 ////////////////////////////////////////////////////////////////////////////////
 
-static cairo_user_data_key_t s_group_data_key;
 static cairo_user_data_key_t s_image_data_key;
 
 bool custom_printer_blend_to_cairo_operator(MCCustomPrinterBlendMode p_blend, cairo_operator_t &r_operator);
 bool custom_printer_glyphs_to_cairo_glyphs(const MCCustomPrinterGlyph *p_cp_glyphs, uint32_t p_glyph_count,  cairo_glyph_t* &r_cairo_glyphs);
 bool custom_printer_clusters_to_cairo_clusters(const uint32_t *p_cp_clusters, uint32_t p_count, uint32_t p_glyph_count, cairo_text_cluster_t*& r_clusters, uint32_t& r_cluster_count, bool& r_reverse_clusters);
 void init_matrix(cairo_matrix_t &r_matrix, const MCCustomPrinterTransform &p_transform);
-
-typedef struct
-{
-	cairo_operator_t m_operation;
-	double m_opacity;
-} group_user_data;
 
 typedef struct
 {
@@ -62,7 +56,7 @@ static blend_to_op blend_to_op_lt[] =
 	{kMCCustomPrinterBlendSrcIn,		CAIRO_OPERATOR_IN},
 	{kMCCustomPrinterBlendDstIn,		CAIRO_OPERATOR_DEST_IN},
 	{kMCCustomPrinterBlendSrcOut,		CAIRO_OPERATOR_OUT},
-	{kMCCustomPrinterBlendDstOut,		CAIRO_OPERATOR_COLOR_DODGE},
+	{kMCCustomPrinterBlendDstOut,		CAIRO_OPERATOR_DEST_OUT},
 	{kMCCustomPrinterBlendSrcAtop,		CAIRO_OPERATOR_ATOP},
 	{kMCCustomPrinterBlendDstAtop,		CAIRO_OPERATOR_DEST_ATOP},
 	{kMCCustomPrinterBlendXor,			CAIRO_OPERATOR_XOR},
@@ -80,15 +74,19 @@ static blend_to_op blend_to_op_lt[] =
 	{kMCCustomPrinterBlendExclusion,	CAIRO_OPERATOR_EXCLUSION},
 };
 
-static const char *s_known_did_keys[] =
+// The entries of the document's information that cairo has a name for
+static const struct
 {
-	"Title",
-	"Author",
-	"Subject",
-	"Keywords",
-	"Creator",
-	"Producer",
-	""
+	const char *key;
+	cairo_pdf_metadata_t metadata;
+}
+s_document_info[] =
+{
+	{"Title", CAIRO_PDF_METADATA_TITLE},
+	{"Author", CAIRO_PDF_METADATA_AUTHOR},
+	{"Subject", CAIRO_PDF_METADATA_SUBJECT},
+	{"Keywords", CAIRO_PDF_METADATA_KEYWORDS},
+	{"Creator", CAIRO_PDF_METADATA_CREATOR},
 };
 
 #ifdef _WINDOWS
@@ -112,6 +110,174 @@ PACKED_INLINE uint32_t packed_scale_bounded(uint32_t x, uint8_t a)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// The number of bytes of the UTF-8 character that a text starts with, or 0 if it starts with
+// none: then the text is not UTF-8.
+static uint32_t utf8_char_length(const char *p_text)
+{
+	const uint8_t *t_bytes;
+	t_bytes = (const uint8_t *)p_text;
+
+	uint32_t t_length, t_codepoint;
+	if (t_bytes[0] < 0x80)
+		return 1;
+	else if (t_bytes[0] >= 0xC2 && t_bytes[0] <= 0xDF)
+		t_length = 2, t_codepoint = t_bytes[0] & 0x1F;
+	else if (t_bytes[0] >= 0xE0 && t_bytes[0] <= 0xEF)
+		t_length = 3, t_codepoint = t_bytes[0] & 0x0F;
+	else if (t_bytes[0] >= 0xF0 && t_bytes[0] <= 0xF4)
+		t_length = 4, t_codepoint = t_bytes[0] & 0x07;
+	else
+		return 0;
+
+	for (uint32_t i = 1; i < t_length; i++)
+	{
+		if ((t_bytes[i] & 0xC0) != 0x80)
+			return 0;
+		t_codepoint = (t_codepoint << 6) | (t_bytes[i] & 0x3F);
+	}
+
+	// Neither longer than it need be, nor half of a UTF-16 pair, nor past the last character
+	if ((t_length == 3 && t_codepoint < 0x800) ||
+		(t_length == 4 && (t_codepoint < 0x10000 || t_codepoint > 0x10FFFF)) ||
+		(t_codepoint >= 0xD800 && t_codepoint <= 0xDFFF))
+		return 0;
+
+	return t_length;
+}
+
+// A copy of a text as UTF-8, which is what the engine gives. cairo takes no other text, and one
+// that isn't would make the whole document fail: its bytes are taken as ISO-8859-1 characters.
+static bool copy_as_utf8(const char *p_text, char *&r_utf8)
+{
+	const char *t_char;
+	uint32_t t_length;
+	t_char = p_text;
+	while (*t_char != '\0' && (t_length = utf8_char_length(t_char)) != 0)
+		t_char += t_length;
+
+	if (*t_char == '\0')
+		return MCCStringClone(p_text, r_utf8);
+
+	char *t_utf8;
+	if (!MCMemoryNewArray(MCCStringLength(p_text) * 2 + 1, t_utf8))
+		return false;
+
+	char *t_out;
+	t_out = t_utf8;
+	for (const uint8_t *t_byte = (const uint8_t *)p_text; *t_byte != 0; t_byte++)
+	{
+		if (*t_byte >= 0x80)
+		{
+			*t_out++ = (char)(0xC0 | (*t_byte >> 6));
+			*t_out++ = (char)(0x80 | (*t_byte & 0x3F));
+		}
+		else
+			*t_out++ = (char)*t_byte;
+	}
+
+	r_utf8 = t_utf8;
+	return true;
+}
+
+// What an anchor or a link says about itself, as the text that cairo_tag_begin takes
+class MCPDFTagAttributes
+{
+public:
+	MCPDFTagAttributes(void)
+	{
+		m_text = nil;
+		m_length = 0;
+		m_capacity = 0;
+		m_failed = false;
+	}
+
+	~MCPDFTagAttributes(void)
+	{
+		MCMemoryDeleteArray(m_text);
+	}
+
+	void Append(const char *p_text)
+	{
+		while (*p_text != '\0')
+			AppendChar(*p_text++);
+	}
+
+	// Thousandths of a point. (Not with printf's %f: it writes the decimal comma of a system that
+	// is set to one, and cairo reads a point.)
+	void AppendNumber(double p_number)
+	{
+		double t_thousandths;
+		t_thousandths = floor(fabs(p_number) * 1000.0 + 0.5);
+		if (!(t_thousandths < 1.0e12))
+			t_thousandths = 0.0;
+
+		uint32_t t_whole;
+		t_whole = (uint32_t)(t_thousandths / 1000.0);
+
+		char t_number[32];
+		sprintf(t_number, "%s%u.%03u", p_number < 0.0 ? "-" : "", t_whole, (uint32_t)(t_thousandths - t_whole * 1000.0));
+		Append(t_number);
+	}
+
+	void AppendQuoted(const char *p_text)
+	{
+		AppendChar('\'');
+		for (; *p_text != '\0'; p_text++)
+		{
+			if (*p_text == '\'' || *p_text == '\\')
+				AppendChar('\\');
+			AppendChar(*p_text);
+		}
+		AppendChar('\'');
+	}
+
+	// An address has ASCII characters only, and any other is written as its UTF-8 bytes, each
+	// as %XX, as web browsers do. Control characters are written so too: no address has one.
+	void AppendQuotedURI(const char *p_uri)
+	{
+		AppendChar('\'');
+		for (; *p_uri != '\0'; p_uri++)
+		{
+			uint8_t t_byte;
+			t_byte = (uint8_t)*p_uri;
+			if (t_byte < 0x20 || t_byte > 0x7E)
+			{
+				char t_escape[4];
+				sprintf(t_escape, "%%%02X", t_byte);
+				Append(t_escape);
+				continue;
+			}
+			if (*p_uri == '\'' || *p_uri == '\\')
+				AppendChar('\\');
+			AppendChar(*p_uri);
+		}
+		AppendChar('\'');
+	}
+
+	// nil if there was no memory for it
+	const char *GetText(void) const
+	{
+		return m_failed ? nil : m_text;
+	}
+
+private:
+	void AppendChar(char p_char)
+	{
+		// (new memory is zeros, so the text always ends with one)
+		if (!m_failed && m_length + 2 > m_capacity)
+			m_failed = !MCMemoryResizeArray(m_capacity * 2 + 64, m_text, m_capacity);
+		if (!m_failed)
+			m_text[m_length++] = p_char;
+	}
+
+	char *m_text;
+	uindex_t m_length;
+	uindex_t m_capacity;
+	bool m_failed;
+};
+
+////////////////////////////////////////////////////////////////////////////////
+
 MCPDFPrintingDevice::MCPDFPrintingDevice()
 {
 	m_surface = nil;
@@ -119,17 +285,18 @@ MCPDFPrintingDevice::MCPDFPrintingDevice()
 	m_status = CAIRO_STATUS_SUCCESS;
 	m_filename = nil;
 	m_file_created = false;
+	m_page_number = 0;
 	
 	// MW-2009-12-23: Font cache list
 	m_fonts = nil;
 
+	m_groups = nil;
+
 	m_destinations = nil;
 
-	m_option_count = 0;
-	m_option_keys = nil;
-	m_option_values = nil;
-
-	m_bookmark_depth = 1;
+	m_bookmark_depth = 0;
+	m_bookmark_ids = nil;
+	m_bookmark_id_count = 0;
 }
 
 //////////
@@ -158,16 +325,19 @@ void MCPDFPrintingDevice::Destroy(void)
 		cairo_surface_destroy(m_surface);
 		m_surface = nil;
 		if (m_file_created && m_filename != nil)
-			remove(m_filename);
+			MCPDFPrinterDeleteFile(m_filename);
 	}
 	m_file_created = false;
 
-	// OXT-Beyond: the destinations go after the surface, which keeps their
-	// names (each link's URL or anchor, and each anchor's) without copying
-	// them. Destroying a surface whose document didn't end writes the page
-	// being printed, with its links, and the document's anchors, so after
-	// cancel printing or reset printing they were read from freed memory
-	// (valgrind on 0.2.7-rc.6.5)
+	while (m_groups != nil)
+	{
+		GroupState *t_group;
+		t_group = MCListPopFront(m_groups);
+		MCMemoryDelete(t_group);
+	}
+
+	MCMemoryDeleteArray(m_bookmark_ids);
+
 	while (m_destinations != nil)
 	{
 		DestCache *t_dest;
@@ -180,20 +350,6 @@ void MCPDFPrintingDevice::Destroy(void)
 	{
 		MCCStringFree(m_filename);
 		m_filename = nil;
-	}
-
-	if (m_option_keys != nil)
-	{
-		for (uint32_t i = 0; i < m_option_count; i++)
-			MCCStringFree(m_option_keys[i]);
-		MCMemoryDeleteArray(m_option_keys);
-	}
-
-	if (m_option_values != nil)
-	{
-		for (uint32_t i = 0; i < m_option_count; i++)
-			MCCStringFree(m_option_values[i]);
-		MCMemoryDeleteArray(m_option_values);
 	}
 
 	// Reset cairo to its virgin state - we need to do this to ensure that the
@@ -251,12 +407,49 @@ bool MCPDFPrintingDevice::CanRenderGroup(const MCCustomPrinterGroup& p_group)
 
 //////////
 
+// Puts what a script says about the document into it. Any key is taken, and those that PDF readers
+// know in any case (MW-2011-01-28: [[ Bug 9311 ]]).
+bool MCPDFPrintingDevice::set_document_info(const char *p_key, const char *p_value)
+{
+	// When the document was made is for cairo to say, and an entry must have a name.
+	if (*p_key == '\0' || MCCStringEqual(p_key, "CreationDate"))
+		return true;
+
+	char *t_key, *t_value;
+	t_key = t_value = nil;
+
+	bool t_success;
+	t_success = copy_as_utf8(p_key, t_key) && copy_as_utf8(p_value, t_value);
+
+	if (t_success)
+	{
+		bool t_known;
+		t_known = false;
+		for (uint32_t i = 0; i < sizeof(s_document_info) / sizeof(s_document_info[0]) && !t_known; i++)
+			if (MCCStringEqualCaseless(t_key, s_document_info[i] . key))
+			{
+				cairo_pdf_surface_set_metadata(m_surface, s_document_info[i] . metadata, t_value);
+				t_known = true;
+			}
+
+		if (!t_known)
+			cairo_pdf_surface_set_custom_metadata(m_surface, MCCStringEqualCaseless(t_key, "Producer") ? "Producer" : t_key, t_value);
+
+		t_success = (m_status = cairo_surface_status(m_surface)) == CAIRO_STATUS_SUCCESS;
+	}
+
+	MCCStringFree(t_key);
+	MCCStringFree(t_value);
+
+	return t_success;
+}
+
 bool MCPDFPrintingDevice::BeginDocument(const MCCustomPrinterDocument& p_document)
 {
 	bool t_success = true;
 
     // SN-2014-12-22: [[ Bug 14278 ]] p_document.filename is now a UTF-8 string.
-	t_success = get_filename(p_document.filename, m_filename);
+	t_success = MCCStringClone(p_document.filename, m_filename);
 
 	if (t_success)
 	{
@@ -273,48 +466,12 @@ bool MCPDFPrintingDevice::BeginDocument(const MCCustomPrinterDocument& p_documen
 
 	if (t_success)
 	{
-		cairo_pdf_value_t t_value;
-		t_value.type = CAIRO_PDF_VALUE_TYPE_STRING;
-		if (p_document.option_count > 0)
-		{
-			t_success = MCMemoryNewArray(p_document.option_count, m_option_keys);
-			if (t_success)
-				t_success = MCMemoryNewArray(p_document.option_count, m_option_values);
-			if (t_success)
-			{
-				m_option_count = p_document.option_count;
-				for (uint32_t i = 0; i < m_option_count && t_success; i++)
-				{
-					// MW-2011-01-28: [[ Bug 9311 ]] Make the DID keys auto-casing for ones we know about.
-					const char *t_key;
-					t_key = p_document . option_keys[i];
-					for(uint32_t j = 0; s_known_did_keys[j] != nil; j++)
-						if (MCCStringEqualCaseless(p_document . option_keys[i], s_known_did_keys[j]))
-						{
-							t_key = s_known_did_keys[j];
-							break;
-						}
-					
-					t_success = MCCStringClone(t_key, m_option_keys[i]) &&
-								MCCStringClone(p_document.option_values[i], m_option_values[i]);
-					if (t_success)
-					{
-						t_value.string.data = m_option_values[i];
-						t_value.string.length = MCCStringLength(m_option_values[i]);
-						cairo_pdf_surface_set_metadata(m_surface, m_option_keys[i], &t_value);
-					}
-				}
-			}
-		}
-	}
+		// From version 1.5 on, cairo packs all but the drawing of a PDF away compressed. Scripts
+		// that look into the file (for its pages, or for a link's address) find them in the open.
+		cairo_pdf_surface_restrict_to_version(m_surface, CAIRO_PDF_VERSION_1_4);
 
-	if (t_success)
-	{
-		cairo_pdf_value_t t_date_object;
-		t_date_object.type = CAIRO_PDF_VALUE_TYPE_DATE;
-		t_success = set_cairo_pdf_datetime_to_now(t_date_object.date);
-		if (t_success)
-			cairo_pdf_surface_set_metadata(m_surface, "CreationDate", &t_date_object);
+		for (uint32_t i = 0; i < p_document . option_count && t_success; i++)
+			t_success = set_document_info(p_document . option_keys[i], p_document . option_values[i]);
 	}
 
 	if (t_success)
@@ -322,7 +479,6 @@ bool MCPDFPrintingDevice::BeginDocument(const MCCustomPrinterDocument& p_documen
 
 	if (t_success)
 	{
-		cairo_pdf_surface_set_premultiplied_alpha(m_surface, false);
 		m_context = cairo_create(m_surface);
 		t_success = (m_status = cairo_status(m_context)) == CAIRO_STATUS_SUCCESS;
 	}
@@ -361,6 +517,7 @@ bool MCPDFPrintingDevice::EndDocument(void)
 bool MCPDFPrintingDevice::BeginPage(const MCCustomPrinterPage& p_page)
 {
 	bool t_success = true;
+	m_page_number += 1;
 	cairo_pdf_surface_set_size(m_surface, p_page.width, p_page.height);
 
 	t_success = (m_status = cairo_surface_status(m_surface)) == CAIRO_STATUS_SUCCESS;
@@ -388,6 +545,14 @@ bool MCPDFPrintingDevice::BeginGroup(const MCCustomPrinterGroup& p_group)
 
 	// we need to save the blend mode & opacity, then when the group ends, use
 	// those values to paint the created pattern object
+	GroupState *t_group;
+	if (!MCMemoryNew(t_group))
+		return false;
+
+	custom_printer_blend_to_cairo_operator(p_group.blend_mode, t_group -> operation);
+	t_group -> opacity = p_group.opacity;
+	MCListPushFront(m_groups, t_group);
+
 	cairo_push_group(m_context);
 
 	cairo_rectangle(m_context, p_group.region.left, p_group.region.top,
@@ -396,44 +561,27 @@ bool MCPDFPrintingDevice::BeginGroup(const MCCustomPrinterGroup& p_group)
 
 	t_success = (m_status = cairo_status(m_context)) == CAIRO_STATUS_SUCCESS;
 
-	group_user_data *t_group_data = nil;
-	if (t_success)
-		t_success = MCMemoryNew<group_user_data>(t_group_data);
-
-	if (t_success)
-	{
-		custom_printer_blend_to_cairo_operator(p_group.blend_mode, t_group_data->m_operation);
-		t_group_data->m_opacity = p_group.opacity;
-
-		cairo_set_user_data(m_context, &s_group_data_key, (void*) t_group_data, deallocation_callback);
-		t_success = (m_status = cairo_status(m_context)) == CAIRO_STATUS_SUCCESS;
-		if (!t_success)
-			MCMemoryDeallocate(t_group_data);
-	}
-
 	return t_success;
 }
 
 bool MCPDFPrintingDevice::EndGroup(void)
 {
-	bool t_success = true;
-	group_user_data *t_group_data;
-	t_group_data = (group_user_data*) cairo_get_user_data(m_context, &s_group_data_key);
+	if (m_groups == nil)
+		return false;
 
-	t_success = t_group_data != nil;
+	GroupState *t_group;
+	t_group = MCListPopFront(m_groups);
 
-	if (t_success)
-	{
-		cairo_pop_group_to_source(m_context);
+	cairo_pop_group_to_source(m_context);
 
-		cairo_save(m_context);
-		cairo_set_operator(m_context, t_group_data->m_operation);
-		cairo_paint_with_alpha(m_context, t_group_data->m_opacity);
-		cairo_restore(m_context);
+	cairo_save(m_context);
+	cairo_set_operator(m_context, t_group -> operation);
+	cairo_paint_with_alpha(m_context, t_group -> opacity);
+	cairo_restore(m_context);
 
-		t_success = (m_status = cairo_status(m_context)) == CAIRO_STATUS_SUCCESS;
-	}
-	return true;
+	MCMemoryDelete(t_group);
+
+	return (m_status = cairo_status(m_context)) == CAIRO_STATUS_SUCCESS;
 }
 
 /////////
@@ -516,7 +664,7 @@ bool MCPDFPrintingDevice::DrawImage(const MCCustomPrinterImage& image, const MCC
 	cairo_surface_t *t_img_surface = nil;
 	cairo_surface_t *t_mask_surface = nil;
 	if (t_success)
-		t_success = create_surface_from_image(image, t_img_surface, false, false);
+		t_success = create_surface_from_image(image, t_img_surface, false, true);
 
 	//if (t_success && image.type == kMCCustomPrinterImageRawMRGB)
 	//	t_success = create_mask_surface_from_image(image, t_mask_surface);
@@ -567,7 +715,7 @@ bool MCPDFPrintingDevice::DrawText(const MCCustomPrinterGlyph *glyphs, uint32_t 
 		
 		if (t_font == nil)
 		{
-			FontCache *t_cached_font;
+			FontCache *t_cached_font = nil;
 			t_success = MCMemoryNew(t_cached_font);
 			
 			if (t_success)
@@ -633,114 +781,154 @@ static bool dest_is_url(const char *p_dest)
 	return false;
 }
 
-bool MCPDFPrintingDevice::get_cached_destination(DestCache *p_head, const char *p_name, DestCache *&r_dest)
+// The document's name for an anchor: the first of those given that differ only in case, since PDF
+// readers tell them apart and scripts don't
+bool MCPDFPrintingDevice::get_destination_name(const char *p_name, const char *&r_name)
 {
-	DestCache *t_dest = nil;
-	for (DestCache *t_cached_dest = p_head; t_cached_dest != nil; t_cached_dest = t_cached_dest -> next)
-	{
-		if (MCCStringEqualCaseless(t_cached_dest -> name, p_name))
+	char *t_name;
+	if (!copy_as_utf8(p_name, t_name))
+		return false;
+
+	for (DestCache *t_dest = m_destinations; t_dest != nil; t_dest = t_dest -> next)
+		if (MCCStringEqualCaseless(t_dest -> name, t_name))
 		{
-			t_dest = t_cached_dest;
-			break;
+			MCCStringFree(t_name);
+			r_name = t_dest -> name;
+			return true;
 		}
+
+	DestCache *t_dest;
+	if (!MCMemoryNew(t_dest))
+	{
+		MCCStringFree(t_name);
+		return false;
 	}
 
-	if (t_dest != nil)
-		r_dest = t_dest;
+	t_dest -> name = t_name;
+	MCListPushFront(m_destinations, t_dest);
 
-	return (t_dest != nil);
+	r_name = t_name;
+	return true;
 }
 
-bool MCPDFPrintingDevice::new_cached_destination(DestCache *&x_head, const char *p_name, DestCache *&r_dest)
+// An anchor or a link is to cairo a tag around a part of what is drawn. These are around nothing and
+// say themselves where they are. They go straight onto the page, through a context of their own: the
+// document's may be in the middle of a group, which is drawn apart from the page.
+bool MCPDFPrintingDevice::add_tag(const char *p_tag, const MCPDFTagAttributes &p_attributes)
 {
-	bool t_success;
-	DestCache *t_cached_dest;
-	t_success = MCMemoryNew(t_cached_dest);
-	
-	if (t_success)
-		t_success = MCCStringClone(p_name, t_cached_dest->name);
-	
-	if (t_success)
-	{
-		t_cached_dest -> is_defined = false;
-		t_cached_dest -> is_referenced = false;
-		
-		t_cached_dest->is_url = dest_is_url(t_cached_dest->name);
-		MCListPushFront(x_head, t_cached_dest);
+	if (p_attributes . GetText() == nil)
+		return false;
 
-		r_dest = t_cached_dest;
-	}
-	else
-		MCMemoryDelete(t_cached_dest);
+	cairo_t *t_context;
+	t_context = cairo_create(m_surface);
+	cairo_tag_begin(t_context, p_tag, p_attributes . GetText());
+	cairo_tag_end(t_context, p_tag);
+	m_status = cairo_status(t_context);
+	cairo_destroy(t_context);
 
-	return t_success;
+	if (m_status == CAIRO_STATUS_SUCCESS)
+		m_status = cairo_surface_status(m_surface);
+
+	return m_status == CAIRO_STATUS_SUCCESS;
 }
 
 bool MCPDFPrintingDevice::MakeAnchor(const MCCustomPrinterPoint& position, const char *name)
 {
-	bool t_success = true;
+	const char *t_name;
+	if (!get_destination_name(name, t_name))
+		return false;
 
-	DestCache *t_dest = nil;
-		
-	if (!get_cached_destination(m_destinations, name, t_dest))
-	{
-		t_success = new_cached_destination(m_destinations, name, t_dest);
-	}
+	MCPDFTagAttributes t_attributes;
+	t_attributes . Append("name=");
+	t_attributes . AppendQuoted(t_name);
+	t_attributes . Append(" x=");
+	t_attributes . AppendNumber(position . x);
+	t_attributes . Append(" y=");
+	t_attributes . AppendNumber(position . y);
 
-	if (t_success)
-	{
-		t_dest -> is_defined = true;
-
-		cairo_pdf_surface_add_destination(m_surface, t_dest->name, position.x, position.y);
-		t_success = (m_status = cairo_status(m_context)) == CAIRO_STATUS_SUCCESS;
-	}
-
-	return t_success;
+	return add_tag(CAIRO_TAG_DEST, t_attributes);
 }
 
 bool MCPDFPrintingDevice::MakeLink(const MCCustomPrinterRectangle& area, const char *link, MCCustomPrinterLinkType p_type)
 {
-	DestCache *t_dest = nil;
-	bool t_success = true;
+	MCPDFTagAttributes t_attributes;
+	t_attributes . Append("rect=[");
+	t_attributes . AppendNumber(area . left);
+	t_attributes . Append(" ");
+	t_attributes . AppendNumber(area . top);
+	t_attributes . Append(" ");
+	t_attributes . AppendNumber(area . right - area . left);
+	t_attributes . Append(" ");
+	t_attributes . AppendNumber(area . bottom - area . top);
+	t_attributes . Append("] ");
 
-	if (!get_cached_destination(m_destinations, link, t_dest))
+	if (p_type == kMCCustomPrinterLinkUnspecified)
+		p_type = dest_is_url(link) ? kMCCustomPrinterLinkURI : kMCCustomPrinterLinkAnchor;
+
+	if (p_type == kMCCustomPrinterLinkURI)
 	{
-		t_success = new_cached_destination(m_destinations, link, t_dest);
+		char *t_uri;
+		if (!copy_as_utf8(link, t_uri))
+			return false;
+
+		t_attributes . Append("uri=");
+		t_attributes . AppendQuotedURI(t_uri);
+		MCCStringFree(t_uri);
+	}
+	else
+	{
+		const char *t_name;
+		if (!get_destination_name(link, t_name))
+			return false;
+
+		t_attributes . Append("dest=");
+		t_attributes . AppendQuoted(t_name);
 	}
 
-	if (t_success)
-	{
-		t_dest -> is_referenced = true;
-
-		cairo_rectangle_t t_rect;
-		t_rect.x = area.left;
-		t_rect.y = area.top;
-		t_rect.width = area.right - area.left;
-		t_rect.height = area.bottom - area.top;
-
-		if (p_type == kMCCustomPrinterLinkUnspecified)
-			p_type = t_dest->is_url ? kMCCustomPrinterLinkURI : kMCCustomPrinterLinkAnchor;
-		if (p_type == kMCCustomPrinterLinkURI)
-			cairo_pdf_surface_add_uri_link(m_surface, t_rect, t_dest->name);
-		else
-			cairo_pdf_surface_add_goto_link(m_surface, t_rect, t_dest->name);
-		t_success = (m_status = cairo_status(m_context)) == CAIRO_STATUS_SUCCESS;
-	}
-
-	return t_success;
+	return add_tag(CAIRO_TAG_LINK, t_attributes);
 }
 
 bool MCPDFPrintingDevice::MakeBookmark(const MCCustomPrinterPoint &position, const char *title, uint32_t depth, bool closed)
 {
-	bool t_success = true;
-
-	if (depth == 0)
-		depth = m_bookmark_depth;
+	// A bookmark with no level (0) is at the level of the one before it, and none can be more than one
+	// level deeper than that: one that asks for more is one deeper.
+	if ((int32_t)depth <= 0)
+		depth = MCMax(m_bookmark_depth, 1u);
 	else
+		depth = MCMin(depth, m_bookmark_depth + 1);
+
+	if (depth > m_bookmark_id_count &&
+		!MCMemoryResizeArray(depth, m_bookmark_ids, m_bookmark_id_count))
+		return false;
+
+	char *t_title;
+	if (!copy_as_utf8(title, t_title))
+		return false;
+
+	char t_page[32];
+	sprintf(t_page, "page=%u pos=[", m_page_number);
+
+	MCPDFTagAttributes t_attributes;
+	t_attributes . Append(t_page);
+	t_attributes . AppendNumber(position . x);
+	t_attributes . Append(" ");
+	t_attributes . AppendNumber(position . y);
+	t_attributes . Append("]");
+
+	bool t_success;
+	t_success = t_attributes . GetText() != nil;
+	if (t_success)
+	{
+		m_bookmark_ids[depth - 1] = cairo_pdf_surface_add_outline(m_surface,
+			depth == 1 ? CAIRO_PDF_OUTLINE_ROOT : m_bookmark_ids[depth - 2],
+			t_title, t_attributes . GetText(),
+			closed ? (cairo_pdf_outline_flags_t)0 : CAIRO_PDF_OUTLINE_FLAG_OPEN);
 		m_bookmark_depth = depth;
 
-	cairo_pdf_surface_add_outline_entry(m_surface, title, position.x, position.y, depth, closed);
-	t_success = (m_status = cairo_status(m_context)) == CAIRO_STATUS_SUCCESS;
+		t_success = (m_status = cairo_surface_status(m_surface)) == CAIRO_STATUS_SUCCESS;
+	}
+
+	MCCStringFree(t_title);
 
 	return t_success;
 }
@@ -1118,7 +1306,7 @@ bool MCPDFPrintingDevice::create_surface_from_image(const MCCustomPrinterImage &
 				for (uint32_t y = 0; y < p_image.height; y++)
 				{
 					uint32_t *t_in_ptr, *t_out_ptr;
-					t_in_ptr = (uint32_t*) p_image.data + y * p_image.width;
+					t_in_ptr = (uint32_t*) p_image.data + y * (p_image.data_size / p_image . height) / 4;
 					t_out_ptr = (uint32_t*) (t_data + y * t_stride);
 
 					uint32_t t_width;

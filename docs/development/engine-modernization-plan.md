@@ -33,12 +33,13 @@ describes the steps; it does not start them.
 | Errors, and what the engine itself has to say | 98 script tests and 25 C++ tests of how the engine starts and ends, of the way of a message, of errors, of handlers that delete something, of the debugger and of what stands on the terminal; one place for an error that no script caught and one for the engine's own words, and the old faults that the tests showed fixed: section 2.5 | Done ([#22](https://github.com/oxt-beyond/beyond-experimental-dev/pull/22) of the development repository) |
 | Code that no engine runs | About 14,000 lines and 14 global variables fewer: section 2.2 | Done (oxt-beyond/beyond-experimental-dev#6) |
 | The Windows compiler | The engine, its externals and the libraries in them are built with Visual Studio 2022's compiler (v143), which Microsoft supports until 2032, in place of 2017's: section 2.3 | Done (oxt-beyond/beyond-experimental-dev#16) |
+| PCRE2 10.49, libffi 3.8.3 and cairo 1.18.6 | Current versions of the libraries that match patterns, that call C functions and that print to PDF (they were of 2021, 2014 and 2015), and the old faults that their tests showed fixed: section 6, Phase 6 | Done (oxt-beyond/beyond-experimental-dev#25, oxt-beyond/beyond-experimental-dev#28) |
 | Linux with GTK 3 | A second build of the engine beside the GTK 2 one, which stays the default; both go through the same checks, and a script gets the same from both: section 2.4 | Done ([#16](https://github.com/oxt-beyond/beyond-experimental-dev/pull/16) of the development repository); a second download beside the GTK 2 one after 0.2.9-experimental.1, to be tried in a release |
 | **Global variables that one file uses** | **The next step: they move into that file, and Phase 4 begins: section 2.2** | Not started |
 
 Sections 2.2 to 2.4 are steps of their own beside these. Phases 0 to 2 of the
-work programme (section 6) are done, Phase 3 has its first three pieces, and
-nothing of Phases 4 to 6 has begun.
+work programme (section 6) are done, Phase 3 has its first three pieces and Phase 6
+its old libraries but Skia, and nothing of Phases 4 and 5 has begun.
 
 ## 2. What comes next, in order
 
@@ -525,15 +526,17 @@ After the earlier seams are proven, as several programmes:
 
 * Object identity, saving, properties, scripts, layout and painting are interwoven
   in the object classes. Separate saving first; it has the best tests.
-* Drawing goes through libgraphics already. Skia under it is years old, and cairo
-  (1.15.2, a snapshot of 2015) makes the PDFs. Either can be replaced only with the
-  drawing diff on every platform, printed PDFs too.
+* Drawing goes through libgraphics already. Skia under it is years old. It can be
+  replaced only with the drawing diff on every platform.
 * **Done:** PCRE 8.45, the last release of PCRE 1, is replaced by PCRE2 10.49, in a
   mode that gives `matchText`, `matchChunk`, `replaceText` and `filter` the same
   answers (`thirdparty/libpcre2/ORIGIN`).
 * **Done:** libffi 3.2.1 of 2014, with which xTalk Builder code calls other
   libraries, is replaced by 3.8.3, the same on every platform
   (`thirdparty/libffi/ORIGIN`).
+* **Done:** cairo 1.15.2, a snapshot of 2015 with links and bookmarks added, which writes
+  the PDFs of `open printing to pdf`, is replaced by 1.18.6, with pages that look the
+  same (`thirdparty/libcairo/ORIGIN`).
 
 ### Phase 7: build system and compilers
 

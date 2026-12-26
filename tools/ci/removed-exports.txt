@@ -22,3 +22,13 @@ ffi_call_SYSV
 ffi_closure_SYSV
 ffi_closure_SYSV_V
 ffi_closure_trampoline_table_page
+
+# The library that prints to PDF. The engine loads it itself for "open
+# printing to pdf" and calls one function of it, MCCustomPrinterCreate, which
+# is still there. Parts of the drawing library that it is made with could be
+# seen from outside too, by accident and not the same on each platform: cairo
+# on Windows, and pixman, which draws for cairo, on Linux. No document, header
+# or extension names them. On Linux pixman has to be hidden: GTK brings one of
+# its own, whose functions cairo could get instead.
+cairo_*
+pixman_*

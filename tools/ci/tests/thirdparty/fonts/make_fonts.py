@@ -15,17 +15,21 @@
 # You should have received a copy of the GNU General Public License
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
-"""Makes the two fonts beside this file. They are OXT-Beyond's own: a
+"""Makes the three fonts beside this file. They are OXT-Beyond's own: a
 few boxes drawn by the lines below, there so that the tests of
-thirdparty/libcairo have a CFF font and a Type 1 font to embed (the
+thirdparty/libcairo have CFF fonts and a Type 1 font to embed (the
 repository's other fonts are all TrueType).
 
   oxt-tiny-cff.otf.fixture  OpenType with CFF outlines; needs fontTools
+  oxt-tiny-cid.otf.fixture  the same, with its CFF outlines "CID-keyed",
+                            as fonts for Chinese, Japanese and Korean
+                            are; made from the one above by this file
   oxt-tiny.pfb.fixture      Type 1, binary; made by this file alone
 
 (".fixture" keeps them out of the lists of the repository's fonts that
-other tests hold answers for.) The tests read the two files and never
-run this; it is kept so that the fonts can be made again.
+other tests hold answers for.) The tests read the three files and never
+run this; it is kept so that the fonts can be made again. They do make
+damaged fonts with its functions, type1 and cff.
 
   python3 make_fonts.py
 """
@@ -114,11 +118,14 @@ def charstring(advance, box):
             + CLOSEPATH + ENDCHAR)
 
 
-def type1(charstrings=None, subrs=None):
+def type1(charstrings=None, subrs=None, private_entries=b'', names=None, encrypted=encrypt):
     """The Type 1 font's bytes. charstrings: {glyph name: charstring}, in
     place of the boxes of those glyphs; subrs: the subroutines'
-    charstrings, in place of the one that returns. The tests of
-    tools/ci/tests/test_cairo_pdf.py make damaged fonts with these."""
+    charstrings, in place of the one that returns; private_entries: more
+    of the private dictionary, as text; names: {glyph name: another name
+    for it}; encrypted: what makes a charstring's bytes in the font (the
+    cipher). The tests of tools/ci/tests/test_cairo_pdf.py make damaged
+    fonts with these."""
     header = (b'%!PS-AdobeFont-1.0: OxtTiny 001.000\n'
               b'11 dict begin\n'
               b'/FontInfo 3 dict dup begin\n'
@@ -143,15 +150,16 @@ def type1(charstrings=None, subrs=None):
                b'/BlueValues [] def\n'
                b'/password 5839 def\n'
                b'/MinFeature {16 16} def\n'
+               + private_entries +
                b'/Subrs %d array\n' % len(subrs))
     for number, subr in enumerate(subrs):
-        code = encrypt(subr, 4330)
+        code = encrypted(subr, 4330)
         private += b'dup %d %d RD ' % (number, len(code)) + code + b' NP\n'
     private += b'ND\n'
     private += b'2 index /CharStrings %d dict dup begin\n' % len(GLYPHS)
     for name, advance, box in GLYPHS:
-        code = encrypt((charstrings or {}).get(name) or charstring(advance, box), 4330)
-        private += b'/%s %d RD ' % (name.encode('ascii'), len(code)) + code + b' ND\n'
+        code = encrypted((charstrings or {}).get(name) or charstring(advance, box), 4330)
+        private += b'/%s %d RD ' % ((names or {}).get(name, name).encode('ascii'), len(code)) + code + b' ND\n'
     private += (b'end\n'
                 b'end\n'
                 b'readonly put\n'
@@ -166,11 +174,125 @@ def type1(charstrings=None, subrs=None):
     return font + b'\x80\x03'
 
 
+def type2_number(value):
+    """The number of a CFF font's charstring."""
+    return number(value) if -1131 <= value <= 1131 else b'\x1c' + struct.pack('>h', value)
+
+
+def type2_charstring(advance, box):
+    """A glyph of a CFF font: its width, and its box."""
+    RMOVETO, RLINETO, ENDCHAR = b'\x15', b'\x05', b'\x0e'
+    n = type2_number
+    if box is None:
+        return n(advance) + ENDCHAR
+    left, bottom, right, top = box
+    return (n(advance) + n(left) + n(bottom) + RMOVETO
+            + n(right - left) + n(0) + n(0) + n(top - bottom) + n(left - right) + n(0) + RLINETO + ENDCHAR)
+
+
+def cff_index(items):
+    """CFF's array of pieces of data."""
+    if not items:
+        return b'\x00\x00'
+    ends = [1]
+    for item in items:
+        ends.append(ends[-1] + len(item))
+    return struct.pack('>HB', len(items), 4) + b''.join(struct.pack('>I', end) for end in ends) + b''.join(items)
+
+
+def cff_entry(operator, *operands):
+    """An entry of a CFF dictionary; each number takes five bytes, so that
+    where things are does not change how long the dictionary is."""
+    return b''.join(b'\x1d' + struct.pack('>i', operand) for operand in operands) + bytes(operator)
+
+
+# The operators of a CFF font's dictionaries, for the damaged ones too
+CFF_CHARSET, CFF_CHARSTRINGS, CFF_PRIVATE, CFF_SUBRS = b'\x0f', b'\x11', b'\x12', b'\x13'
+CFF_ROS, CFF_CID_COUNT, CFF_FDARRAY, CFF_FDSELECT = b'\x0c\x1e', b'\x0c\x22', b'\x0c\x24', b'\x0c\x25'
+
+
+def cff(cid=False, charstrings=None, subrs=None, global_subrs=(), names=(b'OxtTiny',), top_entries=b'',
+        private_entries=b'', without=(), fdselect=None, fontdicts=2):
+    """The CFF data of the font: a bare CFF font, or an OpenType font's
+    table (opentype). cid: "CID-keyed", with two font dictionaries (or
+    fontdicts of them), every other glyph from the second. charstrings:
+    {glyph name: charstring}, in place of the boxes of those glyphs;
+    subrs, global_subrs: the subroutines' charstrings; names: the font's
+    names; top_entries, private_entries: more of those dictionaries;
+    without: operators that the top dictionary is to lack; fdselect: that
+    table's bytes. The rest is as it should be, damaged or not."""
+    STANDARD_STRINGS = {'space': 1, 'one': 18, 'A': 34, 'B': 35, 'C': 36, 'a': 66, 'b': 67}
+    subrs = [b'\x0b'] if subrs is None else subrs
+    glyphs = cff_index([(charstrings or {}).get(name) or type2_charstring(advance, box)
+                        for name, advance, box in GLYPHS])
+    order = [name for name, _, _ in GLYPHS][1:]
+    charset = b'\x00' + b''.join(struct.pack('>H', at + 1 if cid else STANDARD_STRINGS[name])
+                                 for at, name in enumerate(order))
+    if fdselect is None:
+        fdselect = b'\x00' + bytes(at % 2 for at in range(len(GLYPHS)))
+    private = private_entries + cff_entry(CFF_SUBRS, 0)
+    private = private_entries + cff_entry(CFF_SUBRS, len(private))
+    privates = [private + cff_index(subrs)] * (fontdicts if cid else 1)
+
+    def fontdict_index(at):
+        return cff_index([cff_entry(CFF_PRIVATE, len(private), at + sum(len(p) for p in privates[:number]))
+                          for number in range(len(privates))])
+
+    # (the places are not known until the dictionary's length is)
+    places = {}
+    for _ in range(2):
+        entries = []
+        if cid:
+            entries.append((CFF_ROS, (391, 392, 0)))
+            entries.append((CFF_CID_COUNT, (len(GLYPHS),)))
+        entries.append((CFF_CHARSET, (places.get('charset', 0),)))
+        entries.append((CFF_CHARSTRINGS, (places.get('glyphs', 0),)))
+        if cid:
+            entries.append((CFF_FDARRAY, (places.get('fontdicts', 0),)))
+            entries.append((CFF_FDSELECT, (places.get('fdselect', 0),)))
+        else:
+            entries.append((CFF_PRIVATE, (len(private), places.get('privates', 0))))
+        top = b''.join(cff_entry(operator, *operands) for operator, operands in entries if operator not in without)
+        font = (b'\x01\x00\x04\x04' + cff_index(list(names)) + cff_index([top + top_entries])
+                + cff_index([b'Adobe', b'Identity']) + cff_index(list(global_subrs)))
+        for name, data in (('charset', charset), ('fdselect', fdselect if cid else b''), ('glyphs', glyphs)):
+            places[name] = len(font)
+            font += data
+        places['fontdicts'] = len(font)
+        places['privates'] = len(font) + (len(fontdict_index(0)) if cid else 0)
+        font += (fontdict_index(places['privates']) if cid else b'') + b''.join(privates)
+    return font
+
+
+def opentype(font, table):
+    """An OpenType font's bytes with another CFF table."""
+    count = struct.unpack('>H', font[4:6])[0]
+    tables = []
+    for at in range(12, 12 + 16 * count, 16):
+        tag, _, offset, length = struct.unpack('>4sIII', font[at:at + 16])
+        tables.append((tag, table if tag == b'CFF ' else font[offset:offset + length]))
+    directory, data = font[:12], b''
+    for tag, content in tables:
+        padded = content + b'\x00' * (-len(content) % 4)
+        total = sum(struct.unpack('>%dI' % (len(padded) // 4), padded)) & 0xFFFFFFFF
+        directory += struct.pack('>4sIII', tag, total, 12 + 16 * count + len(data), len(content))
+        data += padded
+    return directory + data
+
+
 def make_type1(path):
     with open(path, 'wb') as f:
         f.write(type1())
 
 
+def make_cid(path, base):
+    with open(base, 'rb') as f:
+        font = f.read()
+    with open(path, 'wb') as f:
+        f.write(opentype(font, cff(cid=True)))
+
+
 if __name__ == '__main__':
     make_type1(os.path.join(HERE, 'oxt-tiny.pfb.fixture'))
     make_cff(os.path.join(HERE, 'oxt-tiny-cff.otf.fixture'))
+    make_cid(os.path.join(HERE, 'oxt-tiny-cid.otf.fixture'), os.path.join(HERE, 'oxt-tiny-cff.otf.fixture'))

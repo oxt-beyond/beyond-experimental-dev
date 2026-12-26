@@ -1,0 +1,1436 @@
+--- src/cairo-cff-subset.c
++++ src/cairo-cff-subset.c
+@@ -111,6 +111,14 @@
+ 
+ #define MAX_SUBROUTINE_NESTING 10 /* From Type2 Charstring spec */
+ 
++/* OXT-Beyond: the most subroutine calls that are followed for one glyph,
++ * nested or not. A glyph past it is one this file cannot read: all of the
++ * font's subroutines are embedded then, or a font that is not in an OpenType
++ * file is refused. The longest charstring that the format allows has room for
++ * half as many calls. Ten subroutines that each called the next a few times
++ * took forever. */
++#define TYPE2_MAX_SUBR_CALLS 65536
++
+ 
+ typedef struct _cff_header {
+     uint8_t major;
+@@ -200,6 +208,10 @@
+     int 		 type2_num_hints;
+     int 		 type2_hintmask_bytes;
+     int                  type2_nesting_level;
++    /* OXT-Beyond: how many subroutine calls the glyph being read has made,
++     * and whether they went past that or MAX_SUBROUTINE_NESTING */
++    int                  type2_subr_calls;
++    cairo_bool_t         type2_subr_refused;
+     cairo_bool_t         type2_seen_first_int;
+     cairo_bool_t         type2_find_width;
+     cairo_bool_t         type2_found_width;
+@@ -309,7 +321,10 @@
+     int n;
+ 
+     p++;
+-    while (buf + 2 < buf_end) {
++    /* OXT-Beyond: a byte is as many as four characters ("E-E-"), and the zero
++     * comes after them. There was room for two, and a real number of a
++     * hundred characters or so went past the buffer's end. */
++    while (buf + 4 < buf_end) {
+ 	n = *p >> 4;
+ 	buf = decode_nibble (n, buf);
+ 	n = *p & 0x0f;
+@@ -420,14 +435,21 @@
+     int offset_size, count, i;
+     size_t start, end = 0;
+ 
++    /* OXT-Beyond: how much is asked for is held to how much there is, here
++     * and for each element, where an address was made of it first. On 32-bit
++     * systems a large offset went round to an address below the data, which
++     * passed. The offset size was read from past data that ends there. */
+     p = *ptr;
+-    if (p + 2 > end_ptr)
++    if (end_ptr - p < 2)
+         return CAIRO_INT_STATUS_UNSUPPORTED;
+     count = get_unaligned_be16 (p);
+     p += 2;
+     if (count > 0) {
++        if (p >= end_ptr)
++            return CAIRO_INT_STATUS_UNSUPPORTED;
+         offset_size = *p++;
+-        if (p + (count + 1)*offset_size > end_ptr || offset_size > 4)
++        if (offset_size < 1 || offset_size > 4 ||
++            (count + 1)*offset_size > end_ptr - p)
+             return CAIRO_INT_STATUS_UNSUPPORTED;
+         data = p + offset_size*(count + 1) - 1;
+         start = decode_index_offset (p, offset_size);
+@@ -435,7 +457,7 @@
+         for (i = 0; i < count; i++) {
+             end = decode_index_offset (p, offset_size);
+             p += offset_size;
+-            if (p > end_ptr || end < start || data + end > end_ptr)
++            if (p > end_ptr || end < start || end > (size_t) (end_ptr - data))
+                 return CAIRO_INT_STATUS_UNSUPPORTED;
+             element.length = end - start;
+             element.is_copy = FALSE;
+@@ -562,7 +584,8 @@
+     if (unlikely (element.data == NULL && length != 0))
+ 	return _cairo_error (CAIRO_STATUS_NO_MEMORY);
+ 
+-    memcpy (element.data, object, element.length);
++    if (length != 0) /* OXT-Beyond: there is no memory for no bytes */
++	memcpy (element.data, object, element.length);
+ 
+     status = _cairo_array_append (index, &element);
+     if (unlikely (status)) {
+@@ -611,6 +634,28 @@
+ {
+     key->base.hash = (unsigned long) operator;
+     key->operator = operator;
++}
++
++/* OXT-Beyond: an operator's operands are kept with this many bytes of 0xff
++ * after them, which no number of a dictionary goes on through (as an integer
++ * 0xff is one byte, and it ends a real). The code that reads operands reads
++ * as many numbers as the operator should have, whatever the font gave it,
++ * and read them from past the copy when the font gave fewer. The length that
++ * is written out is the font's own. */
++#define CFF_OPERAND_PAD 64
++
++static unsigned char *
++cff_operand_copy (const unsigned char *operand, int size)
++{
++    unsigned char *copy;
++
++    copy = _cairo_malloc (size + CFF_OPERAND_PAD);
++    if (copy != NULL) {
++	if (size > 0)
++	    memcpy (copy, operand, size);
++	memset (copy + size, 0xff, CFF_OPERAND_PAD);
++    }
++    return copy;
+ }
+ 
+ static cairo_status_t
+@@ -626,25 +671,13 @@
+ 	return _cairo_error (CAIRO_STATUS_NO_MEMORY);
+ 
+     _cairo_dict_init_key (op, operator);
+-    if (size != 0) {
+-	op->operand = _cairo_malloc (size);
+-	if (unlikely (op->operand == NULL)) {
+-	    free (op);
+-	    return _cairo_error (CAIRO_STATUS_NO_MEMORY);
+-	}
+-	memcpy (op->operand, operand, size);
+-    } else {
+-	op->operand = NULL;
+-	/* Delta-encoded arrays can be empty. */
+-	if (operator != BLUEVALUES_OP &&
+-	    operator != OTHERBLUES_OP &&
+-	    operator != FAMILYBLUES_OP &&
+-	    operator != FAMILYOTHERBLUES_OP &&
+-	    operator != STEMSNAPH_OP &&
+-	    operator != STEMSNAPV_OP) {
+-	    free (op);
+-	    return _cairo_error (CAIRO_STATUS_NO_MEMORY);
+-	}
++    /* OXT-Beyond: any operator may come without operands, and is written out
++     * without them. A font with one that is not an array was said to be out
++     * of memory, and with it the whole document. */
++    op->operand = cff_operand_copy (operand, size);
++    if (unlikely (op->operand == NULL)) {
++	free (op);
++	return _cairo_error (CAIRO_STATUS_NO_MEMORY);
+     }
+ 
+     op->operand_length = size;
+@@ -749,11 +782,10 @@
+     op = _cairo_hash_table_lookup (dict, &key.base);
+     if (op != NULL) {
+         free (op->operand);
+-        op->operand = _cairo_malloc (size);
++        op->operand = cff_operand_copy (operand, size);
+ 	if (unlikely (op->operand == NULL))
+ 	    return _cairo_error (CAIRO_STATUS_NO_MEMORY);
+ 
+-        memcpy (op->operand, operand, size);
+         op->operand_length = size;
+     }
+     else
+@@ -890,6 +922,10 @@
+     status = cff_index_read (&index, &font->current_ptr, font->data_end);
+     if (status == CAIRO_INT_STATUS_SUCCESS && !font->is_opentype) {
+         element = _cairo_array_index (&index, 0);
++        /* OXT-Beyond: a font with no name is refused; it was read from
++         * address zero. */
++        if (element == NULL)
++            return CAIRO_INT_STATUS_UNSUPPORTED;
+ 	p = element->data;
+ 	len = element->length;
+ 
+@@ -942,9 +978,11 @@
+     operand = cff_dict_get_operands (private_dict, LOCAL_SUB_OP, &i);
+     if (operand) {
+         decode_integer (operand, &offset);
++        /* OXT-Beyond: compared before an address is made of it, as in
++         * cff_index_read */
++        if (unlikely (offset < 0 || offset > font->data_end - ptr))
++            return CAIRO_INT_STATUS_UNSUPPORTED;
+         p = ptr + offset;
+-        if (unlikely (p < font->data || p > font->data_end))
+-            return CAIRO_INT_STATUS_UNSUPPORTED;
+         status = cff_index_read (local_sub_index, &p, font->data_end);
+ 	if (unlikely (status))
+ 	    return status;
+@@ -994,6 +1032,9 @@
+     if (unlikely (font->fdselect == NULL))
+ 	return _cairo_error (CAIRO_STATUS_NO_MEMORY);
+ 
++    /* OXT-Beyond: the type was read from past data that ends there. */
++    if (p >= font->data_end)
++        return CAIRO_INT_STATUS_UNSUPPORTED;
+     type = *p++;
+     if (type == 0)
+     {
+@@ -1046,6 +1087,12 @@
+         goto fail;
+ 
+     font->num_fontdicts = _cairo_array_num_elements (&index);
++    /* OXT-Beyond: a CID font with no font dictionary is refused. It was said
++     * to be out of memory, and with it the whole document. */
++    if (unlikely (font->num_fontdicts == 0)) {
++        status = CAIRO_INT_STATUS_UNSUPPORTED;
++        goto fail;
++    }
+ 
+     font->fd_dict = _cairo_calloc_ab (font->num_fontdicts, sizeof (cairo_hash_table_t *));
+     if (unlikely (font->fd_dict == NULL)) {
+@@ -1208,6 +1255,21 @@
+     font->units_per_em = _cairo_round(1.0/fabs(yy));
+ }
+ 
++/* OXT-Beyond: where in the font's data an operator of the top dictionary
++ * points, or NULL if it is not there or points outside. */
++static unsigned char *
++cairo_cff_font_place (cairo_cff_font_t *font, unsigned char *operand)
++{
++    int offset;
++
++    if (operand == NULL)
++        return NULL;
++    decode_integer (operand, &offset);
++    if (offset < 0 || (unsigned long) offset >= font->data_length)
++        return NULL;
++    return font->data + offset;
++}
++
+ static cairo_int_status_t
+ cairo_cff_font_read_top_dict (cairo_cff_font_t *font)
+ {
+@@ -1220,15 +1282,22 @@
+     unsigned char *p;
+     int size;
+     int offset;
++    int glyph;
+ 
+     cff_index_init (&index);
+     status = cff_index_read (&index, &font->current_ptr, font->data_end);
+     if (unlikely (status))
+         goto fail;
+ 
++    /* OXT-Beyond: here and below, a font that lacks what this reads, or that
++     * has it outside its data, is refused. The first was said to be out of
++     * memory, and with it the whole document; the others were read from
++     * address zero, or left the index's memory behind. */
+     element = _cairo_array_index (&index, 0);
+-    if (element == NULL)
+-        return CAIRO_STATUS_NO_MEMORY;
++    if (element == NULL) {
++        status = CAIRO_INT_STATUS_UNSUPPORTED;
++        goto fail;
++    }
+     status = cff_dict_read (font->top_dict, element->data, element->length);
+     if (unlikely (status))
+         goto fail;
+@@ -1239,24 +1308,27 @@
+         font->is_cid = FALSE;
+ 
+     operand = cff_dict_get_operands (font->top_dict, CHARSTRINGS_OP, &size);
+-    decode_integer (operand, &offset);
+-    p = font->data + offset;
+-    if (unlikely (p < font->data || p > font->data_end))
+-        return CAIRO_INT_STATUS_UNSUPPORTED;
++    p = cairo_cff_font_place (font, operand);
++    if (unlikely (p == NULL)) {
++        status = CAIRO_INT_STATUS_UNSUPPORTED;
++        goto fail;
++    }
+     status = cff_index_read (&font->charstrings_index, &p, font->data_end);
+     if (unlikely (status))
+         goto fail;
+     font->num_glyphs = _cairo_array_num_elements (&font->charstrings_index);
++    if (unlikely (font->num_glyphs == 0)) {
++        status = CAIRO_INT_STATUS_UNSUPPORTED;
++        goto fail;
++    }
+ 
+     if (font->is_cid) {
+ 	 operand = cff_dict_get_operands (font->top_dict, CHARSET_OP, &size);
+-	 if (!operand)
+-	      return CAIRO_INT_STATUS_UNSUPPORTED;
+-
+-	 decode_integer (operand, &offset);
+-	 font->charset = font->data + offset;
+-	 if (unlikely (font->charset < font->data || font->charset >= font->data_end))
+-	      return CAIRO_INT_STATUS_UNSUPPORTED;
++	 font->charset = cairo_cff_font_place (font, operand);
++	 if (unlikely (font->charset == NULL)) {
++	      status = CAIRO_INT_STATUS_UNSUPPORTED;
++	      goto fail;
++	 }
+     }
+ 
+     if (!font->is_opentype)
+@@ -1264,31 +1336,49 @@
+ 
+     if (font->is_cid) {
+         operand = cff_dict_get_operands (font->top_dict, FDSELECT_OP, &size);
+-        decode_integer (operand, &offset);
+-        p = font->data + offset;
+-        if (unlikely (p < font->data || p > font->data_end))
+-            return CAIRO_INT_STATUS_UNSUPPORTED;
++        p = cairo_cff_font_place (font, operand);
++        if (unlikely (p == NULL)) {
++            status = CAIRO_INT_STATUS_UNSUPPORTED;
++            goto fail;
++        }
+         status = cairo_cff_font_read_fdselect (font, p);
+ 	if (unlikely (status))
+ 	    goto fail;
+ 
+         operand = cff_dict_get_operands (font->top_dict, FDARRAY_OP, &size);
+-        decode_integer (operand, &offset);
+-        p = font->data + offset;
+-        if (unlikely (p < font->data || p > font->data_end))
+-            return CAIRO_INT_STATUS_UNSUPPORTED;
++        p = cairo_cff_font_place (font, operand);
++        if (unlikely (p == NULL)) {
++            status = CAIRO_INT_STATUS_UNSUPPORTED;
++            goto fail;
++        }
+         status = cairo_cff_font_read_cid_fontdict (font, p);
+ 	if (unlikely (status))
+ 	    goto fail;
++
++        /* OXT-Beyond: a font whose FDSelect names a font dictionary that it
++         * does not have is refused before a glyph is read. What it named was
++         * read, and written, past the arrays with an entry for each. */
++        for (glyph = 0; glyph < font->num_glyphs; glyph++) {
++            if (unlikely ((unsigned int) font->fdselect[glyph] >= font->num_fontdicts)) {
++                status = CAIRO_INT_STATUS_UNSUPPORTED;
++                goto fail;
++            }
++        }
+     } else {
+         operand = cff_dict_get_operands (font->top_dict, PRIVATE_OP, &size);
++        if (unlikely (operand == NULL)) {
++            status = CAIRO_INT_STATUS_UNSUPPORTED;
++            goto fail;
++        }
+         operand = decode_integer (operand, &size);
+-        if (unlikely (size < 0))
+-            return CAIRO_INT_STATUS_UNSUPPORTED;
+         decode_integer (operand, &offset);
++        if (unlikely (size < 0 || offset < 0 ||
++                      (unsigned long) offset > font->data_length ||
++                      (unsigned long) size > font->data_length - offset)) {
++            status = CAIRO_INT_STATUS_UNSUPPORTED;
++            goto fail;
++        }
+         p = font->data + offset;
+-        if (unlikely (p < font->data || p + size > font->data_end))
+-            return CAIRO_INT_STATUS_UNSUPPORTED;
+         status = cairo_cff_font_read_private_dict (font,
+                                                    font->private_dict,
+ 						   &font->local_sub_index,
+@@ -1471,6 +1561,10 @@
+     decode_integer (p, &sid);
+     if (sid < NUM_STD_STRINGS)
+         return CAIRO_STATUS_SUCCESS;
++
++    /* OXT-Beyond: a string the font does not have refuses the font. */
++    if (sid - NUM_STD_STRINGS >= (int) _cairo_array_num_elements (&font->strings_index))
++        return CAIRO_INT_STATUS_UNSUPPORTED;
+ 
+     element = _cairo_array_index (&font->strings_index, sid - NUM_STD_STRINGS);
+     sid = NUM_STD_STRINGS + _cairo_array_num_elements (&font->strings_subset_index);
+@@ -1577,6 +1671,11 @@
+     while (p < end) {
+         if (*p == 28 || *p >= 32) {
+             /* Integer value */
++            /* OXT-Beyond: a number cut short by the end of the charstring
++             * ends the reading there; its missing bytes were read from
++             * whatever followed the font's data. */
++            if ((*p == 28 ? 3 : *p <= 246 ? 1 : *p <= 254 ? 2 : 5) > end - p)
++                break;
+             p = type2_decode_integer (p, &integer);
+             font->type2_stack_size++;
+             font->type2_stack_top_value = integer;
+@@ -1646,8 +1745,18 @@
+ 	    if (! font->type2_stack_top_is_int)
+ 		return CAIRO_INT_STATUS_UNSUPPORTED;
+ 
+-            if (++font->type2_nesting_level > MAX_SUBROUTINE_NESTING)
++            /* OXT-Beyond: here and for a global subroutine, calls nested too
++             * deep, or too many of them, end the reading of the glyph, every
++             * caller's as well. What a call answers is not looked at (and
++             * still is not for anything else), so the font went into the
++             * document without the subroutine past the limit. And a
++             * subroutine number below zero is one that the font does not
++             * have: its place before the "used" array was written. */
++            if (++font->type2_nesting_level > MAX_SUBROUTINE_NESTING ||
++		++font->type2_subr_calls > TYPE2_MAX_SUBR_CALLS) {
++		font->type2_subr_refused = TRUE;
+ 		return CAIRO_INT_STATUS_UNSUPPORTED;
++            }
+ 
+             p++;
+ 	    font->type2_stack_top_is_int = FALSE;
+@@ -1658,7 +1767,8 @@
+             if (font->is_cid) {
+                 fd = font->fdselect[glyph_id];
+ 		sub_num = font->type2_stack_top_value + font->fd_local_sub_bias[fd];
+-		if (sub_num >= (int)_cairo_array_num_elements(&font->fd_local_sub_index[fd]))
++		if (sub_num < 0 ||
++		    sub_num >= (int)_cairo_array_num_elements(&font->fd_local_sub_index[fd]))
+ 		    return CAIRO_INT_STATUS_UNSUPPORTED;
+                 element = _cairo_array_index (&font->fd_local_sub_index[fd], sub_num);
+                 if (! font->fd_local_subs_used[fd][sub_num]) {
+@@ -1667,7 +1777,8 @@
+ 		}
+             } else {
+ 		sub_num = font->type2_stack_top_value + font->local_sub_bias;
+-		if (sub_num >= (int)_cairo_array_num_elements(&font->local_sub_index))
++		if (sub_num < 0 ||
++		    sub_num >= (int)_cairo_array_num_elements(&font->local_sub_index))
+ 		    return CAIRO_INT_STATUS_UNSUPPORTED;
+                 element = _cairo_array_index (&font->local_sub_index, sub_num);
+                 if (! font->local_subs_used[sub_num] ||
+@@ -1677,14 +1788,19 @@
+ 		    cairo_cff_parse_charstring (font, element->data, element->length, glyph_id, need_width);
+ 		}
+             }
++            if (font->type2_subr_refused)
++		return CAIRO_INT_STATUS_UNSUPPORTED;
+             font->type2_nesting_level--;
+         } else if (*p == TYPE2_callgsubr) {
+             /* call to global subroutine */
+ 	    if (! font->type2_stack_top_is_int)
+ 		return CAIRO_INT_STATUS_UNSUPPORTED;
+ 
+-            if (++font->type2_nesting_level > MAX_SUBROUTINE_NESTING)
++            if (++font->type2_nesting_level > MAX_SUBROUTINE_NESTING ||
++		++font->type2_subr_calls > TYPE2_MAX_SUBR_CALLS) {
++		font->type2_subr_refused = TRUE;
+ 		return CAIRO_INT_STATUS_UNSUPPORTED;
++            }
+ 
+             p++;
+             font->type2_stack_size--;
+@@ -1693,7 +1809,8 @@
+ 		font->type2_seen_first_int = FALSE;
+ 
+ 	    sub_num = font->type2_stack_top_value + font->global_sub_bias;
+-	    if (sub_num >= (int)_cairo_array_num_elements(&font->global_sub_index))
++	    if (sub_num < 0 ||
++		sub_num >= (int)_cairo_array_num_elements(&font->global_sub_index))
+ 		return CAIRO_INT_STATUS_UNSUPPORTED;
+ 	    element = _cairo_array_index (&font->global_sub_index, sub_num);
+             if (! font->global_subs_used[sub_num] ||
+@@ -1702,6 +1819,8 @@
+                 font->global_subs_used[sub_num] = TRUE;
+                 cairo_cff_parse_charstring (font, element->data, element->length, glyph_id, need_width);
+             }
++            if (font->type2_subr_refused)
++		return CAIRO_INT_STATUS_UNSUPPORTED;
+             font->type2_nesting_level--;
+         } else if (*p == 12) {
+             /* 2 byte instruction */
+@@ -1739,6 +1858,8 @@
+     font->type2_num_hints = 0;
+     font->type2_hintmask_bytes = 0;
+     font->type2_nesting_level = 0;
++    font->type2_subr_calls = 0; /* OXT-Beyond: see TYPE2_MAX_SUBR_CALLS */
++    font->type2_subr_refused = FALSE;
+     font->type2_seen_first_int = FALSE;
+     font->type2_find_width = TRUE;
+     font->type2_found_width = FALSE;
+@@ -1787,7 +1908,8 @@
+ 	case 0:
+ 	    p = font->charset + 1;
+ 	    g = 1;
+-	    while (g <= (unsigned)font->num_glyphs && p < font->data_end) {
++	    /* OXT-Beyond: both bytes must be there. */
++	    while (g <= (unsigned)font->num_glyphs && p + 1 < font->data_end) {
+ 		c = get_unaligned_be16 (p);
+ 		if (c == cid) {
+ 		    *gid = g;
+@@ -1854,6 +1976,10 @@
+ 	} else {
+ 	    glyph = font->scaled_font_subset->glyphs[i];
+ 	}
++	/* OXT-Beyond: a glyph that the font has no charstring for refuses the
++	 * font. It was looked for past the charstrings. */
++	if (unlikely (glyph >= (unsigned long) font->num_glyphs))
++	    return CAIRO_INT_STATUS_UNSUPPORTED;
+         element = _cairo_array_index (&font->charstrings_index, glyph);
+         status = cff_index_append (&font->charstrings_subset_index,
+                                    element->data,
+@@ -2801,6 +2927,10 @@
+ 
+     font->is_opentype = TRUE;
+     font->data_length = data_length;
++    /* OXT-Beyond: no data is no CFF font. It was said to be out of memory,
++     * and with it the whole document. */
++    if (data_length == 0)
++	return CAIRO_INT_STATUS_UNSUPPORTED;
+     font->data = _cairo_malloc (data_length);
+     if (unlikely (font->data == NULL))
+         return _cairo_error (CAIRO_STATUS_NO_MEMORY);
+@@ -2836,6 +2966,8 @@
+     font->font_name = NULL;
+     font->is_opentype = FALSE;
+     font->data_length = data_length;
++    if (data_length == 0)
++	return CAIRO_INT_STATUS_UNSUPPORTED;
+     font->data = _cairo_malloc (data_length);
+     if (unlikely (font->data == NULL))
+         return _cairo_error (CAIRO_STATUS_NO_MEMORY);
+--- src/cairo-ft-font.c
++++ src/cairo-ft-font.c
+@@ -62,6 +62,7 @@
+ #include FT_TRUETYPE_TABLES_H
+ #include FT_FONT_FORMATS_H
+ #include FT_MULTIPLE_MASTERS_H
++#include FT_SIZES_H /* OXT-Beyond */
+ #include FT_SYNTHESIS_H
+ #include FT_LCD_FILTER_H
+ 
+@@ -78,6 +79,14 @@
+ /*  FreeType version older than 2.11 does not have the FT_RENDER_MODE_SDF enum value in FT_Render_Mode */
+ #if FREETYPE_MAJOR > 2 || (FREETYPE_MAJOR == 2 && FREETYPE_MINOR >= 11)
+ #define HAVE_FT_RENDER_MODE_SDF 1
++#endif
++
++/* OXT-Beyond: FreeType has had FT_Get_Transform since 2.11 (2021), and a Linux
++ * system can have an older one than this was compiled with: it is only asked
++ * for if it is there. */
++#if FREETYPE_MAJOR > 2 || (FREETYPE_MAJOR == 2 && FREETYPE_MINOR >= 11)
++#define HAVE_FT_GET_TRANSFORM 1
++#pragma weak FT_Get_Transform
+ #endif
+ 
+ #define DOUBLE_FROM_26_6(t) ((double)(t) / 64.0)
+@@ -167,6 +176,12 @@
+ 
+     cairo_bool_t from_face; /* was the FT_Face provided by user? */
+     FT_Face face;	    /* provided or cached face */
++
++    /* OXT-Beyond: only used if from_face is true */
++    FT_Size own_size;	    /* what cairo sets the provided face to */
++    FT_Size user_size;	    /* the user's, while cairo has the face locked */
++    FT_Matrix user_matrix;
++    FT_Vector user_delta;
+ 
+     /* only set if from_face is false */
+     char *filename;
+@@ -550,6 +565,54 @@
+ /* Finds or creates a #cairo_ft_unscaled_font_t for the filename/id from
+  * pattern.  Returns a new reference to the unscaled font.
+  */
++/* OXT-Beyond: a face that the user provided has a size and a transform that
++ * the user set. On Linux it is Pango's (which gives out one face for all the
++ * sizes of a font), and the engine reads the height of a font from it. The
++ * release sets the face to what it needs and leaves it like that, so a font
++ * which the engine first asked for after a page had been printed was as high
++ * as the last size that cairo had needed: 1 pixel, or 2048. Here cairo has a
++ * size of its own for such a face, which is the face's only while cairo has it
++ * locked. */
++static void
++_cairo_ft_unscaled_font_borrow_face (cairo_ft_unscaled_font_t *unscaled)
++{
++    FT_Size user_size = unscaled->face->size;
++
++    if (unscaled->own_size == NULL) {
++	if (FT_New_Size (unscaled->face, &unscaled->own_size)) {
++	    unscaled->own_size = NULL;
++	    return;
++	}
++	unscaled->have_scale = FALSE;
++    }
++
++    if (FT_Activate_Size (unscaled->own_size))
++	return;
++    unscaled->user_size = user_size;
++
++    /* The transform is the face's, whatever its size */
++    unscaled->user_matrix.xx = unscaled->user_matrix.yy = 0x10000;
++    unscaled->user_matrix.xy = unscaled->user_matrix.yx = 0;
++    unscaled->user_delta.x = unscaled->user_delta.y = 0;
++#if HAVE_FT_GET_TRANSFORM
++    if (FT_Get_Transform)
++	FT_Get_Transform (unscaled->face, &unscaled->user_matrix, &unscaled->user_delta);
++#endif
++    if (unscaled->have_scale)
++	FT_Set_Transform (unscaled->face, &unscaled->Current_Shape, NULL);
++}
++
++static void
++_cairo_ft_unscaled_font_return_face (cairo_ft_unscaled_font_t *unscaled)
++{
++    if (unscaled->user_size == NULL)
++	return;
++
++    FT_Activate_Size (unscaled->user_size);
++    unscaled->user_size = NULL;
++    FT_Set_Transform (unscaled->face, &unscaled->user_matrix, &unscaled->user_delta);
++}
++
+ static cairo_status_t
+ _cairo_ft_unscaled_font_create_internal (cairo_bool_t from_face,
+ 					 char *filename,
+@@ -676,6 +739,11 @@
+ 			      &unscaled->base.hash_entry);
+ 
+     if (unscaled->from_face) {
++	/* OXT-Beyond: before the user's data goes, and with it the face */
++	if (unscaled->own_size != NULL)
++	    FT_Done_Size (unscaled->own_size);
++	unscaled->own_size = NULL;
++
+ 	/* See comments in _ft_font_face_destroy about the "zombie" state
+ 	 * for a _ft_font_face.
+ 	 */
+@@ -717,6 +785,10 @@
+ 
+     CAIRO_MUTEX_LOCK (unscaled->mutex);
+     unscaled->lock_count++;
++
++    /* OXT-Beyond */
++    if (unscaled->from_face && unscaled->lock_count == 1)
++	_cairo_ft_unscaled_font_borrow_face (unscaled);
+ 
+     if (unscaled->face)
+ 	return unscaled->face;
+@@ -774,6 +846,10 @@
+     assert (unscaled->lock_count > 0);
+ 
+     unscaled->lock_count--;
++
++    /* OXT-Beyond */
++    if (unscaled->from_face && unscaled->lock_count == 0)
++	_cairo_ft_unscaled_font_return_face (unscaled);
+ 
+     CAIRO_MUTEX_UNLOCK (unscaled->mutex);
+ }
+--- src/cairo-image-info-private.h
++++ src/cairo-image-info-private.h
+@@ -43,6 +43,9 @@
+     int		 height;
+     int		 num_components;
+     int		 bits_per_component;
++    /* OXT-Beyond (from LiveCode): the JPEG has an Adobe segment. Adobe's
++     * programs write the colours of a CMYK JPEG inverted. */
++    cairo_bool_t is_adobe;
+ } cairo_image_info_t;
+ 
+ cairo_private cairo_int_status_t
+--- src/cairo-image-info.c
++++ src/cairo-image-info.c
+@@ -67,13 +67,22 @@
+ #define SOF14 0xce
+ #define SOF15 0xcf
+ 
+-static const unsigned char *
+-_jpeg_skip_segment (const unsigned char *p)
++/* OXT-Beyond (from LiveCode): the segment that Adobe's programs write. */
++#define APP14 0xee
++
++/* OXT-Beyond: a segment's length is believed only as far as the data goes.
++ * One that says that it is longer ends the reading, as it always has, but
++ * the pointer no longer leaves the data for that. */
++static const unsigned char *
++_jpeg_skip_segment (const unsigned char *p, const unsigned char *end)
+ {
+     int len;
+ 
+     p++;
+     len = (p[0] << 8) | p[1];
++
++    if (len > end - p)
++	return end;
+ 
+     return p + len;
+ }
+@@ -93,6 +102,11 @@
+ 				 unsigned long		 length)
+ {
+     const unsigned char *p = data;
++
++    /* OXT-Beyond: a JPEG with no frame in it has no size and no colours,
++     * where it had whatever was in the caller's memory, and it is not
++     * Adobe's until a segment says so. */
++    memset (info, 0, sizeof (cairo_image_info_t));
+ 
+     while (p + 1 < data + length) {
+ 	if (*p != 0xff)
+@@ -125,11 +139,22 @@
+ 	case SOF14:
+ 	case SOF15:
+ 	    /* Start of frame found. Extract the image parameters. */
+-	    if (p + 8 > data + length)
++	    /* OXT-Beyond: the last of them, the number of components, is the
++	     * ninth byte. The release asks for eight. */
++	    if (p + 9 > data + length)
+ 		return CAIRO_INT_STATUS_UNSUPPORTED;
+ 
+ 	    _jpeg_extract_info (info, p);
+ 	    return CAIRO_STATUS_SUCCESS;
++
++	case APP14:
++	    /* OXT-Beyond (from LiveCode): see is_adobe. */
++	    if (p + 12 > data + length)
++		return CAIRO_INT_STATUS_UNSUPPORTED;
++
++	    info->is_adobe = memcmp (p + 3, "Adobe", 5) == 0;
++	    p = _jpeg_skip_segment (p, data + length);
++	    break;
+ 
+ 	default:
+ 	    if (*p >= RST_begin && *p <= RST_end) {
+@@ -140,7 +165,7 @@
+ 	    if (p + 3 > data + length)
+ 		return CAIRO_INT_STATUS_UNSUPPORTED;
+ 
+-	    p = _jpeg_skip_segment (p);
++	    p = _jpeg_skip_segment (p, data + length);
+ 	    break;
+ 	}
+     }
+--- src/cairo-pdf-interchange.c
++++ src/cairo-pdf-interchange.c
+@@ -351,6 +351,20 @@
+ 				 surface_height - (rect->y + rect->height));
+ }
+ 
++/* OXT-Beyond: as write_rect_int_to_pdf_bbox, with the numbers as they are. */
++static void
++write_box_to_pdf_bbox (cairo_output_stream_t    *stream,
++		       const cairo_box_double_t *box,
++		       double                    surface_height)
++{
++    _cairo_output_stream_printf (stream,
++				 "%f %f %f %f",
++				 box->p1.x,
++				 surface_height - box->p2.y,
++				 box->p2.x,
++				 surface_height - box->p1.y);
++}
++
+ static void
+ write_rect_int_to_pdf_bbox (cairo_output_stream_t       *stream,
+ 			    const cairo_rectangle_int_t *rect,
+@@ -1025,6 +1039,7 @@
+     cairo_int_status_t status = CAIRO_STATUS_SUCCESS;
+     cairo_pdf_interchange_t *ic = &surface->interchange;
+     cairo_pdf_struct_tree_node_t *node = annot->node;
++    cairo_pdf_page_info_t *page_info;
+     int sp;
+     int i, num_rects;
+     double height;
+@@ -1054,22 +1069,34 @@
+ 					 sp);
+ 	}
+ 
+-	height = surface->height;
++	/* OXT-Beyond: the height of the page that the link is on. The links
++	 * of a whole document are written at its end, and the release places
++	 * them all by the height of the last page: where the pages are not
++	 * of one height, the links of the others were too high or too low. */
++	page_info = _cairo_array_index (&surface->pages, annot->link_attrs.link_page - 1);
++	height = page_info->height;
+ 	if (num_rects > 0) {
+-	    cairo_rectangle_int_t bbox_rect;
++	    /* OXT-Beyond: the area as it was given, where the release rounds
++	     * it outwards to whole points. */
++	    cairo_box_double_t bbox;
+ 
+ 	    _cairo_output_stream_printf (surface->object_stream.stream,
+ 					 "   /QuadPoints [ ");
+ 	    for (i = 0; i < num_rects; i++) {
+ 		cairo_rectangle_t rectf;
+-		cairo_rectangle_int_t recti;
+ 
+ 		_cairo_array_copy_element (&annot->link_attrs.rects, i, &rectf);
+-		_cairo_rectangle_int_from_double (&recti, &rectf);
+-		if (i == 0)
+-		    bbox_rect = recti;
+-		else
+-		    _cairo_rectangle_union (&bbox_rect, &recti);
++		if (i == 0) {
++		    bbox.p1.x = rectf.x;
++		    bbox.p1.y = rectf.y;
++		    bbox.p2.x = rectf.x + rectf.width;
++		    bbox.p2.y = rectf.y + rectf.height;
++		} else {
++		    bbox.p1.x = MIN (bbox.p1.x, rectf.x);
++		    bbox.p1.y = MIN (bbox.p1.y, rectf.y);
++		    bbox.p2.x = MAX (bbox.p2.x, rectf.x + rectf.width);
++		    bbox.p2.y = MAX (bbox.p2.y, rectf.y + rectf.height);
++		}
+ 
+ 		write_rect_to_pdf_quad_points (surface->object_stream.stream, &rectf, height);
+ 		_cairo_output_stream_printf (surface->object_stream.stream, " ");
+@@ -1077,7 +1104,7 @@
+ 	    _cairo_output_stream_printf (surface->object_stream.stream,
+ 					 "]\n"
+ 					 "   /Rect [ ");
+-	    write_rect_int_to_pdf_bbox (surface->object_stream.stream, &bbox_rect, height);
++	    write_box_to_pdf_bbox (surface->object_stream.stream, &bbox, height);
+ 	    _cairo_output_stream_printf (surface->object_stream.stream, " ]\n");
+ 	} else {
+ 	    _cairo_output_stream_printf (surface->object_stream.stream,
+@@ -1090,7 +1117,10 @@
+ 	if (unlikely (status))
+ 	    return status;
+ 
++	/* OXT-Beyond (from LiveCode, 2011): the border of no width as a
++	 * /Border too, which readers that do not look at /BS know. */
+ 	_cairo_output_stream_printf (surface->object_stream.stream,
++				     "   /Border [ 0 0 0 ]\n"
+ 				     "   /BS << /W 0 >>\n"
+ 				     ">>\n");
+ 
+@@ -1673,6 +1703,25 @@
+     return CAIRO_STATUS_SUCCESS;
+ }
+ 
++/* OXT-Beyond: whether the program gave this entry itself. */
++static cairo_bool_t
++cairo_pdf_interchange_has_custom_metadata (cairo_pdf_surface_t *surface,
++					   const char          *name)
++{
++    cairo_pdf_interchange_t *ic = &surface->interchange;
++    unsigned int i, num_elems;
++    struct metadata *data;
++
++    num_elems = _cairo_array_num_elements (&ic->custom_metadata);
++    for (i = 0; i < num_elems; i++) {
++	data = _cairo_array_index (&ic->custom_metadata, i);
++	if (data->value && strcmp (data->name, name) == 0)
++	    return TRUE;
++    }
++
++    return FALSE;
++}
++
+ static cairo_int_status_t
+ cairo_pdf_interchange_write_docinfo (cairo_pdf_surface_t *surface)
+ {
+@@ -1690,9 +1739,14 @@
+     if (unlikely (status))
+ 	return status;
+ 
+-    _cairo_output_stream_printf (surface->object_stream.stream,
+-				 "<< /Producer (cairo %s (https://cairographics.org))\n",
+-				 cairo_version_string ());
++    /* OXT-Beyond: the program's own Producer takes the place of cairo's, see
++     * reserved_metadata_names. */
++    _cairo_output_stream_printf (surface->object_stream.stream, "<<");
++    if (! cairo_pdf_interchange_has_custom_metadata (surface, "Producer"))
++	_cairo_output_stream_printf (surface->object_stream.stream,
++				     " /Producer (cairo %s (https://cairographics.org))",
++				     cairo_version_string ());
++    _cairo_output_stream_printf (surface->object_stream.stream, "\n");
+ 
+     if (ic->docinfo.title)
+ 	_cairo_output_stream_printf (surface->object_stream.stream, "   /Title %s\n", ic->docinfo.title);
+@@ -1833,7 +1887,7 @@
+ 				       const char             *name,
+ 				       const char             *attributes)
+ {
+-    cairo_pdf_named_dest_t *dest;
++    cairo_pdf_named_dest_t *dest, *known;
+     cairo_pdf_interchange_t *ic = &surface->interchange;
+     cairo_int_status_t status = CAIRO_STATUS_SUCCESS;
+ 
+@@ -1851,6 +1905,23 @@
+ 
+ 	dest->page = _cairo_array_num_elements (&surface->pages);
+ 	init_named_dest_key (dest);
++
++	/* OXT-Beyond: a name that the document has already moves here, as
++	 * "print anchor" always did. The table must not be given a name
++	 * twice: the release puts it in a second time, writes both and
++	 * lets links go to either. The entry stays (a tag that is still
++	 * open may hold it) and takes over what the new one says. */
++	known = _cairo_hash_table_lookup (ic->named_dests, &dest->base);
++	if (known) {
++	    _cairo_tag_free_dest_attributes (&known->attrs);
++	    known->attrs = dest->attrs;
++	    known->page = dest->page;
++	    known->extents.valid = FALSE;
++	    free (dest);
++	    _cairo_tag_stack_set_top_data (&ic->analysis_tag_stack, known);
++	    return CAIRO_STATUS_SUCCESS;
++	}
++
+ 	status = _cairo_hash_table_insert (ic->named_dests, &dest->base);
+ 	if (unlikely (status)) {
+ 	    free (dest->attrs.name);
+@@ -2488,6 +2559,11 @@
+     outline_root = _cairo_calloc (sizeof(cairo_pdf_outline_entry_t));
+     if (unlikely (outline_root == NULL))
+ 	return _cairo_error (CAIRO_STATUS_NO_MEMORY);
++
++    /* OXT-Beyond: the root is always open. Its count is that of the entries
++     * which are shown, and PDF allows no number below zero there; without
++     * this it was minus the number of entries at the first level. */
++    outline_root->flags = CAIRO_PDF_OUTLINE_FLAG_OPEN;
+ 
+     memset (&ic->docinfo, 0, sizeof (ic->docinfo));
+     _cairo_array_init (&ic->custom_metadata, sizeof(struct metadata));
+@@ -2776,6 +2852,9 @@
+     return CAIRO_STATUS_SUCCESS;
+ }
+ 
++/* OXT-Beyond: Producer, ModDate and Trapped are not reserved, as they are in
++ * the release. "open printing to pdf" writes the information that a script
++ * gives, and always wrote these three as the texts that they were given as. */
+ static const char *reserved_metadata_names[] = {
+     "",
+     "Title",
+@@ -2783,10 +2862,7 @@
+     "Subject",
+     "Keywords",
+     "Creator",
+-    "Producer",
+     "CreationDate",
+-    "ModDate",
+-    "Trapped",
+ };
+ 
+ cairo_int_status_t
+--- src/cairo-pdf-surface.c
++++ src/cairo-pdf-surface.c
+@@ -2627,8 +2627,10 @@
+ 	if (unlikely (status))
+ 	    return status;
+ 
++	/* OXT-Beyond: "/Type /Page" has no comment after it, as from cairo
++	 * 1.15.2: scripts count a PDF's pages by this line. */
+ 	_cairo_output_stream_printf (surface->object_stream.stream,
+-				     "<< /Type /Page %% %d\n"
++				     "<< /Type /Page\n"
+ 				     "   /Parent %d 0 R\n"
+ 				     "   /MediaBox [ 0 0 %f %f ]\n"
+ 				     "   /Contents %d 0 R\n"
+@@ -2639,7 +2641,6 @@
+ 				     "      /CS /DeviceRGB\n"
+ 				     "   >>\n"
+ 				     "   /Resources %d 0 R\n",
+-				     i + 1,
+ 				     surface->pages_resource.id,
+ 				     page_info->width,
+ 				     page_info->height,
+@@ -2793,7 +2794,11 @@
+ 	if (status == CAIRO_STATUS_SUCCESS)
+ 	    status = status2;
+     }
+-    if (surface->object_stream.stream != NULL) {
++    /* OXT-Beyond: only a stream of its own. Up to PDF 1.4 there is none and
++     * this is the document's output, which is destroyed below. The release
++     * destroyed it here too, and an error while the document was being
++     * finished (a full disk, for one) freed it twice and ended the program. */
++    if (surface->object_stream.active) {
+ 	status2 = _cairo_output_stream_destroy (surface->object_stream.stream);
+ 	if (status == CAIRO_STATUS_SUCCESS)
+ 	    status = status2;
+@@ -3732,13 +3737,19 @@
+ 						 "   /Interpolate %s\n"
+ 						 "   /BitsPerComponent %d\n"
+ 						 "%s"
++						 "%s"
+ 						 "   /Filter /DCTDecode\n",
+ 						 info.width,
+ 						 info.height,
+ 						 colorspace,
+ 						 surface_entry->interpolate ? "true" : "false",
+ 						 info.bits_per_component,
+-						 smask_buf);
++						 smask_buf,
++						 /* OXT-Beyond (from LiveCode): the colours of
++						  * Adobe's CMYK JPEGs are inverted, and a
++						  * reader must be told so. */
++						 info.is_adobe && info.num_components == 4 ?
++						 "   /Decode [ 1 0 1 0 1 0 1 0 ]\n" : "");
+     }
+     if (unlikely (status))
+ 	return status;
+--- src/cairo-scaled-font-subsets.c
++++ src/cairo-scaled-font-subsets.c
+@@ -900,11 +900,19 @@
+         has_path = TRUE;
+ 
+     /* If this fails there is nothing we can do with this glyph. */
+-    status = _cairo_scaled_glyph_lookup (scaled_font,
+-					 scaled_font_glyph_index,
+-					 CAIRO_SCALED_GLYPH_INFO_SURFACE,
+-                                             NULL, /* foreground color */
+-					 &scaled_glyph);
++    /* OXT-Beyond: a glyph that goes into the font by its path is not asked
++     * for as a picture too. The release has every glyph drawn here, at its
++     * size on the page, and does not use the picture: that took gigabytes
++     * for the text of a large poster, and past 32767 pixels, or for a font
++     * whose .notdef glyph cannot be drawn, it lost the document. */
++    if (has_path && ! has_color && ! is_user)
++	status = CAIRO_INT_STATUS_SUCCESS;
++    else
++	status = _cairo_scaled_glyph_lookup (scaled_font,
++					     scaled_font_glyph_index,
++					     CAIRO_SCALED_GLYPH_INFO_SURFACE,
++					     NULL, /* foreground color */
++					     &scaled_glyph);
+     _cairo_scaled_font_thaw_cache (scaled_font);
+     if (_cairo_int_status_is_error (status))
+         return status;
+--- src/cairo-truetype-subset.c
++++ src/cairo-truetype-subset.c
+@@ -597,6 +597,7 @@
+ 				      unsigned long          tag)
+ {
+     unsigned long start_offset, index, size, next;
++    unsigned long table_size;
+     tt_head_t header;
+     unsigned long begin, end;
+     unsigned char *buffer;
+@@ -615,6 +616,12 @@
+     status = font->backend->load_truetype_table (font->scaled_font_subset->scaled_font,
+ 						 TT_TAG_head, 0,
+ 						 (unsigned char*) &header, &size);
++    if (unlikely (status))
++	return _cairo_truetype_font_set_error (font, status);
++
++    table_size = 0;
++    status = font->backend->load_truetype_table (font->scaled_font_subset->scaled_font,
++						 TT_TAG_glyf, 0, NULL, &table_size);
+     if (unlikely (status))
+ 	return _cairo_truetype_font_set_error (font, status);
+ 
+@@ -647,7 +654,10 @@
+ 	}
+ 
+ 	/* quick sanity check... */
+-	if (end < begin) {
++	/* OXT-Beyond: no glyph is longer than the whole table either. One
++	 * that said so was given the memory, up to four gigabytes, and where
++	 * there was not as much the document was lost. */
++	if (end < begin || end - begin > table_size) {
+ 	    status = CAIRO_INT_STATUS_UNSUPPORTED;
+ 	    goto FAIL;
+ 	}
+@@ -1455,9 +1465,13 @@
+     char *p;
+     cairo_bool_t has_tag;
+     cairo_status_t status;
++    /* OXT-Beyond: the records start six bytes into the table; as many were
++     * looked at as would fit if they started with it. (The caller has seen
++     * that the six bytes are there.) */
++    unsigned long max_records = (size - offsetof (tt_name_t, records)) / sizeof (tt_name_record_t);
+ 
+     str = NULL;
+-    for (i = 0; i < MIN(be16_to_cpu (name->num_records), size / sizeof(name->records[0])); i++) {
++    for (i = 0; i < MIN(be16_to_cpu (name->num_records), max_records); i++) {
+         record = &(name->records[i]);
+ 	if (be16_to_cpu (record->name) == name_id &&
+ 	    be16_to_cpu (record->platform) == platform &&
+@@ -1471,9 +1485,13 @@
+ 	    if (len > MAX_FONT_NAME_LENGTH)
+ 		break;
+ 
+-	    uint16_t offset = be16_to_cpu (name->strings_offset) + be16_to_cpu (record->offset);
++	    /* OXT-Beyond: a name that the table does not hold whole is one
++	     * that the font does not have. The font was said to be out of
++	     * memory, and with it the whole document; and a place past 65535
++	     * went round to one near the table's start. */
++	    unsigned long offset = (unsigned long) be16_to_cpu (name->strings_offset) + be16_to_cpu (record->offset);
+ 	    if (offset + len > size)
+-		return _cairo_error (CAIRO_STATUS_NO_MEMORY);
++		break;
+ 
+ 	    str = _cairo_malloc (len + 1);
+ 	    if (str == NULL)
+@@ -1575,6 +1593,11 @@
+     if (status)
+ 	return status;
+ 
++    /* OXT-Beyond: a table shorter than its header has no names (one of no
++     * bytes was said to be out of memory). */
++    if (size < offsetof (tt_name_t, records))
++	return CAIRO_INT_STATUS_UNSUPPORTED;
++
+     name = _cairo_malloc (size);
+     if (name == NULL)
+         return _cairo_error (CAIRO_STATUS_NO_MEMORY);
+--- src/cairo-type1-private.h
++++ src/cairo-type1-private.h
+@@ -41,7 +41,9 @@
+ #if CAIRO_HAS_FONT_SUBSET
+ 
+ /* Magic constants for the type1 eexec encryption */
+-#define CAIRO_TYPE1_ENCRYPT_C1		((unsigned short) 52845)
++/* OXT-Beyond: C1 is unsigned, where the release has an unsigned short: what is
++ * multiplied by it was an int then, and the product is more than an int holds. */
++#define CAIRO_TYPE1_ENCRYPT_C1		52845u
+ #define CAIRO_TYPE1_ENCRYPT_C2		((unsigned short) 22719)
+ #define CAIRO_TYPE1_PRIVATE_DICT_KEY	((unsigned short) 55665)
+ #define CAIRO_TYPE1_CHARSTRING_KEY	((unsigned short) 4330)
+--- src/cairo-type1-subset.c
++++ src/cairo-type1-subset.c
+@@ -56,6 +56,16 @@
+ 
+ #define TYPE1_STACKSIZE 24 /* Defined in Type 1 Font Format */
+ 
++/* OXT-Beyond: the deepest nesting of subroutine calls a charstring may
++ * have, and the most subroutine calls one glyph may make, nested or
++ * not. A font past either is refused, as one this file cannot read.
++ * The Type 1 format allows ten levels and FreeType draws no glyph past
++ * sixteen (T1_MAX_SUBRS_CALLS), so both leave room. A subroutine that
++ * called itself recursed until the thread's stack ran out, and a few
++ * that each called the next a few times took forever. */
++#define TYPE1_MAX_SUBR_DEPTH 64
++#define TYPE1_MAX_SUBR_CALLS 65536
++
+ 
+ typedef struct {
+     int subset_index;
+@@ -153,6 +163,12 @@
+ 	int sp;
+     } ps_stack;
+ 
++    /* OXT-Beyond: how many subroutine calls deep the charstring being
++     * read is, how many the glyph being read has made, and whether it
++     * went past either limit (TYPE1_MAX_SUBR_DEPTH, TYPE1_MAX_SUBR_CALLS) */
++    int subr_depth;
++    int subr_calls;
++    cairo_bool_t subr_refused;
+ 
+ } cairo_type1_font_subset_t;
+ 
+@@ -231,30 +247,43 @@
+     unsigned char *p;
+     const char *eexec_token;
+     unsigned int size, i;
++    /* OXT-Beyond: each segment's length is held to what is left of the
++     * font's data. The eexec segment's was believed, and it was read
++     * wherever it led; the others were made an address before they were
++     * looked at, which on 32-bit systems can go round and pass. */
++    unsigned int left;
+ 
+     p = (unsigned char *) font->type1_data;
+     font->type1_end = font->type1_data + font->type1_length;
+     if (font->type1_length >= 2 && p[0] == 0x80 && p[1] == 0x01) {
+-	if (font->type1_end < (char *)(p + 6))
+-	    return CAIRO_INT_STATUS_UNSUPPORTED;
+-	font->header_segment_size =
+-	    p[2] | (p[3] << 8) | (p[4] << 16) | ((unsigned int) p[5] << 24);
++	left = font->type1_length;
++	if (left < 6)
++	    return CAIRO_INT_STATUS_UNSUPPORTED;
++	size = p[2] | (p[3] << 8) | (p[4] << 16) | ((unsigned int) p[5] << 24);
++	if (size > left - 6)
++	    return CAIRO_INT_STATUS_UNSUPPORTED;
++	font->header_segment_size = size;
+ 	font->header_segment = (char *) p + 6;
+ 
+-	p += 6 + font->header_segment_size;
+-	if (font->type1_end < (char *)(p + 6))
+-	    return CAIRO_INT_STATUS_UNSUPPORTED;
+-	font->eexec_segment_size =
+-	    p[2] | (p[3] << 8) | (p[4] << 16) | ((unsigned int) p[5] << 24);
++	p += 6 + size;
++	left -= 6 + size;
++	if (left < 6)
++	    return CAIRO_INT_STATUS_UNSUPPORTED;
++	size = p[2] | (p[3] << 8) | (p[4] << 16) | ((unsigned int) p[5] << 24);
++	if (size > left - 6)
++	    return CAIRO_INT_STATUS_UNSUPPORTED;
++	font->eexec_segment_size = size;
+ 	font->eexec_segment = (char *) p + 6;
+ 	font->eexec_segment_is_ascii = (p[1] == 1);
+ 
+-        p += 6 + font->eexec_segment_size;
+-	while (font->type1_end >= (char *)(p + 6) && p[1] != 0x03) {
++        p += 6 + size;
++	left -= 6 + size;
++	while (left >= 6 && p[1] != 0x03) {
+ 	    size = p[2] | (p[3] << 8) | (p[4] << 16) | ((unsigned int) p[5] << 24);
+-	    if (font->type1_end < (char *)(p + 6 + size))
++	    if (size > left - 6)
+ 		return CAIRO_INT_STATUS_UNSUPPORTED;
+ 	    p += 6 + size;
++	    left -= 6 + size;
+         }
+         font->type1_end = (char *) p;
+     } else {
+@@ -267,6 +296,10 @@
+ 	font->eexec_segment_size = font->type1_length - font->header_segment_size;
+ 	font->eexec_segment = (char *) p + font->header_segment_size;
+ 	font->eexec_segment_is_ascii = TRUE;
++	/* OXT-Beyond: "eexec" at the very end of the data has nothing
++	 * after it to look at. */
++	if (font->type1_length < 4 || font->header_segment_size > font->type1_length - 4)
++	    return CAIRO_INT_STATUS_UNSUPPORTED;
+ 	for (i = 0; i < 4; i++) {
+ 	    if (!_cairo_isxdigit (font->eexec_segment[i]))
+ 		font->eexec_segment_is_ascii = FALSE;
+@@ -659,7 +692,9 @@
+ 	    c = *in++;
+ 	    if (_cairo_isspace (c))
+ 		continue;
+-	    c = (hex_to_int (c) << 4) | hex_to_int (*in++);
++	    /* OXT-Beyond: a digit that ends the segment has no other after
++	     * it (the byte there was read from past the font's data). */
++	    c = (hex_to_int (c) << 4) | (in < end ? hex_to_int (*in++) : 0);
+ 	} else {
+ 	    c = *in++;
+ 	}
+@@ -812,6 +847,11 @@
+     const unsigned char *p;
+     int command;
+ 
++    /* OXT-Beyond: a charstring of no bytes is read as one. It was said to be
++     * out of memory, and with it the whole document. */
++    if (encrypted_charstring_length <= 0)
++	return CAIRO_STATUS_SUCCESS;
++
+     charstring = _cairo_malloc (encrypted_charstring_length);
+     if (unlikely (charstring == NULL))
+ 	return _cairo_error (CAIRO_STATUS_NO_MEMORY);
+@@ -821,7 +861,9 @@
+ 						encrypted_charstring_length,
+ 						charstring);
+     end = charstring + encrypted_charstring_length;
+-    p = charstring + font->lenIV;
++    /* OXT-Beyond: no further than its end. On 32-bit systems a large lenIV
++     * went round to an address before it. */
++    p = charstring + MIN (font->lenIV, encrypted_charstring_length);
+     status = CAIRO_STATUS_SUCCESS;
+     while (p < end) {
+         if (*p < 32) {
+@@ -849,17 +891,38 @@
+ 	    case TYPE1_CHARSTRING_COMMAND_CALLSUBR:
+ 		if (font->subset_subrs && font->build_stack.sp > 0) {
+ 		    double int_val;
+-		    if (modf(font->build_stack.stack[--font->build_stack.sp], &int_val) == 0.0) {
++		    /* OXT-Beyond: the number is held to the font's subroutines
++		     * before it is made an int (a number no int can hold,
++		     * which a div can leave, was made one), and a call deeper
++		     * than TYPE1_MAX_SUBR_DEPTH, or past the glyph's
++		     * TYPE1_MAX_SUBR_CALLS, refuses the font. That refusal
++		     * ends every caller's reading too: a later call that
++		     * succeeded set the status back to success, and the font
++		     * was copied without the subroutines past the limit. (A
++		     * subroutine's other failures are left as cairo leaves
++		     * them, which a later call can still clear.) */
++		    if (modf(font->build_stack.stack[--font->build_stack.sp], &int_val) == 0.0 &&
++			int_val >= 0 && int_val < font->num_subrs) {
+ 			int subr_num = int_val;
+-			if (subr_num >= 0 && subr_num < font->num_subrs) {
+-			    font->subrs[subr_num].used = TRUE;
+-			    status = cairo_type1_font_subset_parse_charstring (
+-				font,
+-				glyph,
+-				font->subrs[subr_num].subr_string,
+-				font->subrs[subr_num].subr_length);
+-			    break;
++			if (font->subr_depth >= TYPE1_MAX_SUBR_DEPTH ||
++			    ++font->subr_calls > TYPE1_MAX_SUBR_CALLS) {
++			    font->subr_refused = TRUE;
++			    status = CAIRO_INT_STATUS_UNSUPPORTED;
++			    goto cleanup;
+ 			}
++			font->subrs[subr_num].used = TRUE;
++			font->subr_depth++;
++			status = cairo_type1_font_subset_parse_charstring (
++			    font,
++			    glyph,
++			    font->subrs[subr_num].subr_string,
++			    font->subrs[subr_num].subr_length);
++			font->subr_depth--;
++			if (font->subr_refused) {
++			    status = CAIRO_INT_STATUS_UNSUPPORTED;
++			    goto cleanup;
++			}
++			break;
+ 		    }
+ 		}
+ 		font->subset_subrs = FALSE;
+@@ -876,6 +939,11 @@
+ 		break;
+ 
+ 	    case TYPE1_CHARSTRING_COMMAND_ESCAPE:
++		/* OXT-Beyond: an escape that is the charstring's last byte
++		 * ends the reading there; the byte after it was read from
++		 * past the charstring's copy. */
++		if (p >= end)
++		    break;
+ 		command = command << 8 | *p++;
+ 		switch (command) {
+ 		case TYPE1_CHARSTRING_COMMAND_DOTSECTION:
+@@ -950,7 +1018,10 @@
+                     break;
+ 
+ 		case TYPE1_CHARSTRING_COMMAND_POP:
+-		    if (font->ps_stack.sp < 1) {
++		    /* OXT-Beyond: a pop onto a full stack is refused. It wrote
++		     * past the stack, over its count, and the next number
++		     * went wherever that count then said. */
++		    if (font->ps_stack.sp < 1 || font->build_stack.sp >= TYPE1_STACKSIZE) {
+ 			status = CAIRO_INT_STATUS_UNSUPPORTED;
+ 			goto cleanup;
+ 		    }
+@@ -1068,6 +1139,12 @@
+     p = array_start;
+     while (p + 3 < cleartext_end && strncmp (p, "dup", 3) == 0) {
+ 	p = skip_token (p, cleartext_end);
++	/* OXT-Beyond: here and below, a subroutine that the font's text
++	 * ends in the middle of, or whose length is not one that fits in
++	 * what is left of the text, refuses the font. The tokens and the
++	 * length were followed wherever they led. */
++	if (p == NULL)
++	    return CAIRO_INT_STATUS_UNSUPPORTED;
+ 
+ 	/* get subr number */
+ 	subr_num = strtol (p, &end, 10);
+@@ -1085,7 +1162,12 @@
+ 
+ 	/* Skip past -| or RD to binary data.  There is exactly one space
+ 	 * between the -| or RD token and the encrypted data, thus '+ 1'. */
+-	subr_string = skip_token (end, cleartext_end) + 1;
++	subr_string = skip_token (end, cleartext_end);
++	if (subr_string == NULL)
++	    return CAIRO_INT_STATUS_UNSUPPORTED;
++	subr_string++;
++	if (subr_length < 0 || subr_length > cleartext_end - subr_string)
++	    return CAIRO_INT_STATUS_UNSUPPORTED;
+ 
+ 	np = NULL;
+ 	np_length = 0;
+@@ -1101,6 +1183,8 @@
+ 	/* Some fonts have "noaccess put" instead of "NP" */
+ 	if (p + 3 < cleartext_end && strncmp (p, "put", 3) == 0) {
+ 	    p = skip_token (p, cleartext_end);
++	    if (p == NULL)
++		return CAIRO_INT_STATUS_UNSUPPORTED;
+ 	    while (p < cleartext_end && _cairo_isspace(*p))
+ 		p++;
+ 
+@@ -1191,6 +1275,11 @@
+     length = snprintf (buffer, sizeof buffer,
+ 		       "/%.*s %d %s ",
+ 		       name_length, name, charstring_length, font->rd);
++    /* OXT-Beyond: a glyph's name that does not fit refuses the font (the
++     * format allows 127 characters). What followed the buffer was written
++     * into the document. */
++    if (length < 0 || length >= (int) sizeof buffer)
++	return CAIRO_INT_STATUS_UNSUPPORTED;
+     status = cairo_type1_font_subset_write_encrypted (font, buffer, length);
+     if (unlikely (status))
+ 	return status;
+@@ -1246,6 +1335,11 @@
+     while (*p == '/') {
+ 	name = p + 1;
+ 	p = skip_token (p, dict_end);
++	/* OXT-Beyond: here and below, as for the subroutines: a glyph that
++	 * the dictionary ends in the middle of, or whose length does not
++	 * fit in what is left, refuses the font. */
++	if (p == NULL)
++	    return CAIRO_INT_STATUS_UNSUPPORTED;
+ 	name_length = p - name;
+ 
+ 	charstring_length = strtol (p, &end, 10);
+@@ -1254,7 +1348,12 @@
+ 
+ 	/* Skip past -| or RD to binary data.  There is exactly one space
+ 	 * between the -| or RD token and the encrypted data, thus '+ 1'. */
+-	charstring = skip_token (end, dict_end) + 1;
++	charstring = skip_token (end, dict_end);
++	if (charstring == NULL)
++	    return CAIRO_INT_STATUS_UNSUPPORTED;
++	charstring++;
++	if (charstring_length < 0 || charstring_length > dict_end - charstring)
++	    return CAIRO_INT_STATUS_UNSUPPORTED;
+ 
+ 	/* Skip binary data and |- or ND token. */
+ 	p = skip_token (charstring + charstring_length, dict_end);
+@@ -1452,6 +1551,8 @@
+ 	glyph = font->type1_subset_index_to_glyphs[j];
+ 	font->build_stack.sp = 0;
+ 	font->ps_stack.sp = 0;
++	font->subr_calls = 0; /* OXT-Beyond: see TYPE1_MAX_SUBR_CALLS */
++	font->subr_refused = FALSE;
+ 	status = cairo_type1_font_subset_parse_charstring (font,
+ 							   glyph,
+ 							   font->glyphs[glyph].encrypted_charstring,
+--- src/win32/cairo-win32-system.c
++++ src/win32/cairo-win32-system.c
+@@ -52,14 +52,18 @@
+ 
+ #include <stdbool.h>
+ 
+-typedef HRESULT (__stdcall *pCoIncrementMTAUsage_t) (CO_MTA_USAGE_COOKIE*);
+-typedef HRESULT (__stdcall *pCoDecrementMTAUsage_t) (CO_MTA_USAGE_COOKIE);
++/* OXT-Beyond: Windows' own name for this, CO_MTA_USAGE_COOKIE, is declared
++ * only in what is built for Windows 8 and later. */
++typedef HANDLE cairo_mta_usage_cookie_t;
++
++typedef HRESULT (__stdcall *pCoIncrementMTAUsage_t) (cairo_mta_usage_cookie_t*);
++typedef HRESULT (__stdcall *pCoDecrementMTAUsage_t) (cairo_mta_usage_cookie_t);
+ 
+ static struct {
+     cairo_atomic_once_t once;
+ 
+     struct {
+-        CO_MTA_USAGE_COOKIE cookie;
++        cairo_mta_usage_cookie_t cookie;
+         bool cookie_is_set;
+         pCoDecrementMTAUsage_t pCoDecrementMTAUsage;
+     } mta_usage;
+@@ -248,7 +252,11 @@
+ static void
+ cairo_win32_finalize (void)
+ {
++    /* OXT-Beyond: only where there is one. The release calls it always, so
++     * without cairo-dwrite-font.cpp it does not link. */
++#if CAIRO_HAS_DWRITE_FONT
+     cairo_win32_dwrite_finalize ();
++#endif
+     cairo_win32_thread_data_finalize ();
+     cairo_win32_mta_finalize ();
+     CAIRO_MUTEX_FINALIZE ();
+--- pixman/pixman-compiler.h
++++ pixman/pixman-compiler.h
+@@ -91,7 +91,12 @@
+ 
+ /* GCC visibility */
+ #if defined(__GNUC__) && __GNUC__ >= 4 && !defined(_WIN32)
+-#   define PIXMAN_EXPORT __attribute__ ((visibility("default")))
++/* OXT-Beyond: hidden, where the release has "default". Here pixman is built
++ * into the library that uses it. Exported from there, its functions give way
++ * to those of the same names in a pixman that the program has loaded already
++ * (GTK 3 brings the system's), and cairo then calls a pixman that is not the
++ * one that it was built with. */
++#   define PIXMAN_EXPORT __attribute__ ((visibility("hidden")))
+ /* Sun Studio 8 visibility */
+ #elif defined(__SUNPRO_C) && (__SUNPRO_C >= 0x550)
+ #   define PIXMAN_EXPORT __global

@@ -857,7 +857,7 @@
 			{
 				'include_dirs':
 				[
-					'../thirdparty/libcairo/src',
+					'../thirdparty/libcairo/include',
 				],
 			},
 
@@ -932,6 +932,7 @@
 								'-lgdi32',
 								'-luser32',
 								'-lmsimg32',
+								'-lole32',
 								'-llibcairo',
 							],
 						},
