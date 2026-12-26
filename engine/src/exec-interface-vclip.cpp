@@ -117,9 +117,25 @@ void MCVideoClip::GetText(MCExecContext& ctxt, MCStringRef& r_text)
 
 void MCVideoClip::SetText(MCExecContext& ctxt, MCStringRef p_text)
 {
-	delete frames;
-    
-    uindex_t t_size;
-    MCStringConvertToNative(p_text, frames, t_size);
-    size = t_size;
+	MCAutoStringRefAsNativeChars t_text;
+	const char_t *t_chars;
+	uindex_t t_size;
+	if (!t_text.Lock(p_text, t_chars, t_size))
+	{
+		ctxt . Throw();
+		return;
+	}
+
+	// OXT-Beyond: (the clip gives frames back with delete[])
+	uint1 *t_frames = new (nothrow) uint1[t_size];
+	if (t_frames == nullptr)
+	{
+		ctxt . Throw();
+		return;
+	}
+	memcpy(t_frames, t_chars, t_size);
+
+	delete[] frames;
+	frames = t_frames;
+	size = t_size;
 }

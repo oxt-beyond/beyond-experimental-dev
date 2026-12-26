@@ -106,3 +106,46 @@ on TestClipsHoldNoControls
    do "global gClipTextTest;put the long id of audioClip 1 of gClipTextTest into gClipTextTest"
    TestAssertIs "a clip", gClipTextTest, sClip
 end TestClipsHoldNoControls
+
+/*
+The text of a video clip is what its file has. A script can set it, and the
+memory for the new text came from another part of the engine's memory manager
+than the one that it was given back to. That did no harm with the ones of the
+systems, but a memory checker stops there.
+*/
+on TestVideoClipText
+   local tPath, tText, tName
+   set the defaultStack to "ClipTextTest"
+   set the caseSensitive to true
+   put the tempName into tPath
+   put "Some bytes" & numToByte(0) & numToByte(255) & "." into tText
+   put tText into url ("binfile:" & tPath)
+   import videoClip from file tPath
+   delete file tPath
+   TestAssert "it has what the file had", the text of videoClip 1 is tText
+
+   put "other" into tText
+   set the text of videoClip 1 to tText
+   TestAssert "a shorter text", the text of videoClip 1 is tText
+   set the text of videoClip 1 to empty
+   TestAssert "none", the text of videoClip 1 is empty
+   put "a" & numToByte(0) & "b" & numToByte(200) into tText
+   repeat 16 times
+      put tText after tText
+   end repeat
+   put tText into videoClip 1
+   TestAssert "a long one", the text of videoClip 1 is tText
+   set the text of videoClip 1 to "a" & numToCodepoint(0x4E2D) & "b"
+   TestAssert "a character that a byte cannot have", the text of videoClip 1 is "a?b"
+
+   set the text of videoClip 1 to "last"
+   put the short name of videoClip 1 into tName
+   create invisible stack "ClipTextTest2"
+   copy videoClip 1 of stack "ClipTextTest" to stack "ClipTextTest2"
+   TestAssert "a copy has it, too", the text of videoClip tName of stack "ClipTextTest2" is "last"
+   set the text of videoClip tName of stack "ClipTextTest2" to "its own"
+   TestAssert "and can get another one", the text of videoClip 1 of stack "ClipTextTest" is "last"
+   delete stack "ClipTextTest2"
+   delete videoClip 1 of stack "ClipTextTest"
+   TestAssert "the first can be deleted", there is not a videoClip 1 of stack "ClipTextTest"
+end TestVideoClipText

@@ -171,7 +171,7 @@ MCAudioClip::~MCAudioClip()
 		setplaying(nil);
 	}
 	delete[] samples; /* Allocated with new[] */
-	delete osamples;
+	delete[] osamples;
 #ifdef TARGET_PLATFORM_LINUX
 	if ( x11audio != NULL )
 		delete x11audio ;
@@ -1149,7 +1149,7 @@ IO_stat MCAudioClip::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint
 	if (osamples != NULL)
 	{
 		size = osize;
-		delete samples;
+		delete[] samples;
 		samples = osamples;
 		osamples = NULL;
 		format = oformat;
