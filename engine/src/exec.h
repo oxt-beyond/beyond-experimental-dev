@@ -53,6 +53,17 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #  define MC_NOT_DURING_CALLS ATTRIBUTE_NOINLINE
 #endif
 
+// OXT-Beyond: and the other way round, before a statement: what it calls is on
+// the stack while a handler runs, so it is to be a part of the function that
+// the statement is in, as one function takes less than two. Visual C++ makes up
+// its mind about that anew in each version and for each C++ standard, and C++17
+// left the condition of an if out. The other compilers do as they did.
+#ifdef _MSC_VER
+#  define MC_PART_OF_CALLS [[msvc::forceinline_calls]]
+#else
+#  define MC_PART_OF_CALLS
+#endif
+
 ////////////////////////////////////////////////////////////////////////////////
 
 enum MCExecValueType
@@ -198,7 +209,7 @@ struct MCExecEnumTypeInfo
 	MCExecEnumTypeElementInfo *elements;
 };
 
-void MCExecParseSet(MCExecContext& ctxt, MCExecSetTypeInfo *p_info, MCExecValue p_value, intset_t& r_value);
+void MCExecParseSet(MCExecContext& ctxt, MCExecSetTypeInfo *p_info, MCExecValue& x_value, intset_t& r_value);
 void MCExecParseEnum(MCExecContext& ctxt, MCExecEnumTypeInfo *p_info, MCExecValue p_value, intenum_t& r_value);
 void MCExecFormatSet(MCExecContext& ctxt, MCExecSetTypeInfo *p_info, intset_t t_value, MCExecValue& r_value);
 void MCExecFormatEnum(MCExecContext& ctxt, MCExecEnumTypeInfo *p_info, intenum_t p_value, MCExecValue& r_value);

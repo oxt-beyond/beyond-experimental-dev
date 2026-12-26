@@ -244,10 +244,17 @@ void MCClipboardCmd::exec_ctxt(MCExecContext& ctxt)
             {
                 if (dest != NULL)
                 {
+                    // OXT-Beyond: the list first, as in
+                    // MCChunk::getsetcustomprop, so that this function keeps
+                    // no copy of the destination on the stack
+                    MCObjectPtr *t_list;
+                    t_list = t_objects . Ptr();
+                    uindex_t t_count;
+                    t_count = t_objects . Size();
                     if (iscut())
-                        MCInterfaceExecCutObjectsToContainer(ctxt, t_objects . Ptr(), t_objects . Size(), t_dst_object);
+                        MCInterfaceExecCutObjectsToContainer(ctxt, t_list, t_count, t_dst_object);
                     else
-                        MCInterfaceExecCopyObjectsToContainer(ctxt, t_objects . Ptr(), t_objects . Size(), t_dst_object);
+                        MCInterfaceExecCopyObjectsToContainer(ctxt, t_list, t_count, t_dst_object);
                 }
                 else
                 {

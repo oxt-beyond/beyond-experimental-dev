@@ -931,6 +931,15 @@ one after the other, never mixed.
 > either, when a reader would have to know the rule: `t_list[t_count++] =
 > Make(t_count)` is two statements.
 
+**Note:**
+> The new order can take more of the stack. Where a call is given a structure by
+> value, and another of its arguments is worked out by a call of its own, Visual
+> C++ keeps a copy of the structure in the calling function until then. That
+> counts in a function that is on the stack while a handler runs, once for each
+> handler that calls the next: they stop at the recursionLimit sooner
+> (`tests/lcs/core/execution/recursion-depth.livecodescript`). Work such an
+> argument out first, into a variable.
+
 #### What C++17 takes away
 
 `register`, `++` on a `bool`, trigraphs, `throw(...)` lists of exceptions

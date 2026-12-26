@@ -1032,15 +1032,22 @@ bool MCExecContext::TryToEvaluateExpressionAsNonStrictBool(MCExpression * p_expr
     MCAssert(p_expr != nil);
     
     bool t_failure, t_can_debug;
-    t_can_debug = true;
     
     // AL-2014-11-06: [[ Bug 13930 ]] Make sure all the 'TryTo...' functions do the correct thing
-    while (t_can_debug && (t_failure = !EvalExprAsNonStrictBool(p_expr, p_error, r_value)) &&
-           (MCtrace || MCnbreakpoints) && !MCtrylock && !MClockerrors)
+    do
     {
+        // OXT-Beyond: a statement of its own, not a part of the loop's
+        // condition, where Visual C++ passes over the attribute
+        MC_PART_OF_CALLS
+        t_failure = !EvalExprAsNonStrictBool(p_expr, p_error, r_value);
+
+        if (!t_failure || !(MCtrace || MCnbreakpoints) || MCtrylock || MClockerrors)
+            break;
+
         t_can_debug = MCB_error(*this, line, pos, p_error);
         IgnoreLastError();
     }
+    while (t_can_debug);
     
     if (!t_failure)
 		return true;
@@ -2876,6 +2883,28 @@ void MCExecFetchProperty(MCExecContext& ctxt, const MCPropertyInfo *prop, void *
     }
 }
 
+// OXT-Beyond: a part of MCExecStoreProperty, which is on the stack while a
+//   handler runs that a property sends a message to, and had this rectangle and
+//   a copy of it there for every property, whatever its type. (No property that
+//   a script can set has this type now.)
+static MC_NOT_DURING_CALLS void MCExecStoreRectangle32Property(MCExecContext& ctxt, const MCPropertyInfo *prop, void *mark, MCExecValue& x_value)
+{
+    int4 a, b, c, d;
+    MCAutoStringRef t_value;
+    MCExecTypeConvertAndReleaseAlways(ctxt, x_value . type, &x_value, kMCExecValueTypeStringRef, &(&t_value));
+    if (!MCU_stoi4x4(*t_value, a, b, c, d))
+        ctxt . LegacyThrow(EE_PROPERTY_NOTAINTQUAD);
+    if (!ctxt . HasError())
+    {
+        MCRectangle32 t_rect;
+        t_rect.x = a;
+        t_rect.y = b;
+        t_rect.width = c - a;
+        t_rect.height = d - b;
+        ((void(*)(MCExecContext&, void *, MCRectangle32))prop -> setter)(ctxt, mark, t_rect);
+    }
+}
+
 void MCExecStoreProperty(MCExecContext& ctxt, const MCPropertyInfo *prop, void *mark, MCExecValue p_value)
 {
     MCAssert(prop -> setter != nil);
@@ -3010,23 +3039,8 @@ void MCExecStoreProperty(MCExecContext& ctxt, const MCPropertyInfo *prop, void *
             break;
             
         case kMCPropertyTypeRectangle32:
-        {
-            int4 a, b, c, d;
-            MCAutoStringRef t_value;
-            MCExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kMCExecValueTypeStringRef, &(&t_value));
-            if (!MCU_stoi4x4(*t_value, a, b, c, d))
-                ctxt . LegacyThrow(EE_PROPERTY_NOTAINTQUAD);
-            if (!ctxt . HasError())
-            {
-                MCRectangle32 t_rect;
-                t_rect.x = a;
-                t_rect.y = b;
-                t_rect.width = c - a;
-                t_rect.height = d - b;
-                ((void(*)(MCExecContext&, void *, MCRectangle32))prop -> setter)(ctxt, mark, t_rect);
-            }
-        }
-        break;
+            MCExecStoreRectangle32Property(ctxt, prop, mark, p_value);
+            break;
             
         case kMCPropertyTypePoint:
         {
@@ -4005,11 +4019,13 @@ void MCExecResolveCharsOfField(MCExecContext& ctxt, MCField *p_field, uint32_t p
     x_finish = t_finish; */
 }
 
-void MCExecParseSet(MCExecContext& ctxt, MCExecSetTypeInfo *p_info, MCExecValue p_value, intset_t& r_value)
+// OXT-Beyond: the value by reference, so that MCExecStoreProperty, which calls
+//   this, keeps no copy of it on the stack
+void MCExecParseSet(MCExecContext& ctxt, MCExecSetTypeInfo *p_info, MCExecValue& x_value, intset_t& r_value)
 {
     // AL-2014-04-02: [[ Bug 12097 ]] No need to use c-string array (and indeed delete an unallocated one)
     MCAutoStringRef t_string;
-    MCExecTypeConvertAndReleaseAlways(ctxt, p_value . type, &p_value, kMCExecValueTypeStringRef, &(&t_string));
+    MCExecTypeConvertAndReleaseAlways(ctxt, x_value . type, &x_value, kMCExecValueTypeStringRef, &(&t_string));
     
     intset_t t_value = 0;
     MCAutoArrayRef t_split_strings;

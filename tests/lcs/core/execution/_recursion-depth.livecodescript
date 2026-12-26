@@ -17,7 +17,7 @@ You should have received a copy of the GNU General Public License
 along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 /*
-The cases of recursion-depth.livecodescript: 25 ways in which handlers
+The cases of recursion-depth.livecodescript: 39 ways in which handlers
 call each other without end. Started as a stack of its own, it runs each
 until the engine stops it at the recursionLimit, and writes a line for
 each to the standard output: the case, how deep it was then, and the
@@ -32,7 +32,7 @@ from the same file:
 
 local sDepth
 
-constant kCases = "command,function,private function,in blocks,in an expression,ref parameters,array elements,send,dispatch,dispatch function,call,library,getProp,setProp,do,value,merge,custom sort,filter where,behavior,try and catch,chunks,each,with,folder walk"
+constant kCases = "command,function,private function,in blocks,in an expression,ref parameters,array elements,send,dispatch,dispatch function,call,library,getProp,setProp,do,value,merge,custom sort,filter where,behavior,try and catch,chunks,each,with,folder walk,if,repeat while,number of,chunk number,chunk of a property,into a chunk,into a field,into an element,getProp array,setProp array,getProp markdownText,setProp markdownText,menuPick,scrollbarDrag"
 
 on startup
    local tLimit, tCase
@@ -45,6 +45,21 @@ on startup
    create button "behaves"
    set the behavior of button "behaves" of stack "oxt_recursion_depth" to \
          the long id of button "behavior" of stack "oxt_recursion_depth"
+   create field "text"
+   set the script of field "text" of stack "oxt_recursion_depth" to textScript()
+   create button "menu"
+   set the style of button "menu" of stack "oxt_recursion_depth" to "menu"
+   set the menuMode of button "menu" of stack "oxt_recursion_depth" to "option"
+   set the text of button "menu" of stack "oxt_recursion_depth" to "one" & return & "two"
+   set the menuHistory of button "menu" of stack "oxt_recursion_depth" to 1
+   set the script of button "menu" of stack "oxt_recursion_depth" to menuScript()
+   create group "scrolls"
+   create button "tall" in group "scrolls" of stack "oxt_recursion_depth"
+   set the rect of button "tall" of group "scrolls" of stack "oxt_recursion_depth" to 0,0,50,900
+   set the lockLocation of group "scrolls" of stack "oxt_recursion_depth" to true
+   set the rect of group "scrolls" of stack "oxt_recursion_depth" to 0,0,100,100
+   set the vScrollbar of group "scrolls" of stack "oxt_recursion_depth" to true
+   set the script of group "scrolls" of stack "oxt_recursion_depth" to scrollScript()
    create stack "oxt_recursion_library"
    set the script of stack "oxt_recursion_library" to libraryScript()
    start using stack "oxt_recursion_library"
@@ -155,6 +170,48 @@ private command runCase pCase
       case "folder walk"
          get byWalk("/top", "one" & return & "two")
          break
+      case "if"
+         get byIf(1)
+         break
+      case "repeat while"
+         get byRepeatWhile(1)
+         break
+      case "number of"
+         get byNumberOf(1)
+         break
+      case "chunk number"
+         get byChunkNumber(1)
+         break
+      case "chunk of a property"
+         get byPropertyChunk(1)
+         break
+      case "into a chunk"
+         get intoChunk(1)
+         break
+      case "into a field"
+         get intoField(1)
+         break
+      case "into an element"
+         get intoElement(1)
+         break
+      case "getProp array"
+         get the oneArray["a"] of button "calls" of stack "oxt_recursion_depth"
+         break
+      case "setProp array"
+         set the oneArray["a"] of button "calls" of stack "oxt_recursion_depth" to 1
+         break
+      case "getProp markdownText"
+         get the markdownText of field "text" of stack "oxt_recursion_depth"
+         break
+      case "setProp markdownText"
+         set the markdownText of field "text" of stack "oxt_recursion_depth" to 1
+         break
+      case "menuPick"
+         set the menuHistory of button "menu" of stack "oxt_recursion_depth" to 2
+         break
+      case "scrollbarDrag"
+         set the vScroll of group "scrolls" of stack "oxt_recursion_depth" to 1
+         break
    end switch
 end runCase
 
@@ -193,8 +250,42 @@ private function callsScript
          "set the otherProp of me to pValue" & return & "end oneProp" & return & \
          "setProp otherProp pValue" & return & countsLevel() & \
          "set the oneProp of me to pValue" & return & "end otherProp" & return after tScript
+   put "getProp oneArray[pKey]" & return & countsLevel() & \
+         "return the otherArray[pKey] of me" & return & "end oneArray" & return & \
+         "getProp otherArray[pKey]" & return & countsLevel() & \
+         "return the oneArray[pKey] of me" & return & "end otherArray" & return after tScript
+   put "setProp oneArray[pKey] pValue" & return & countsLevel() & \
+         "set the otherArray[pKey] of me to pValue" & return & "end oneArray" & return & \
+         "setProp otherArray[pKey] pValue" & return & countsLevel() & \
+         "set the oneArray[pKey] of me to pValue" & return & "end otherArray" & return after tScript
    return tScript
 end callsScript
+
+-- (markdownText is a property of a field in OXT-Beyond, and a custom one in
+-- LiveCode 9.6.3; a handler for it is called in both)
+private function textScript
+   local tScript
+   put "getProp markdownText" & return & countsLevel() & \
+         "return the otherText of me" & return & "end markdownText" & return & \
+         "getProp otherText" & return & countsLevel() & \
+         "return the markdownText of me" & return & "end otherText" & return after tScript
+   put "setProp markdownText pValue" & return & countsLevel() & \
+         "set the otherText of me to pValue" & return & "end markdownText" & return & \
+         "setProp otherText pValue" & return & countsLevel() & \
+         "set the markdownText of me to pValue" & return & "end otherText" & return after tScript
+   return tScript
+end textScript
+
+-- A property that sends a message as it is set
+private function menuScript
+   return "on menuPick" & return & countsLevel() & \
+         "set the menuHistory of me to 3 - the menuHistory of me" & return & "end menuPick"
+end menuScript
+
+private function scrollScript
+   return "on scrollbarDrag" & return & countsLevel() & \
+         "set the vScroll of me to (the vScroll of me + 1) mod 50" & return & "end scrollbarDrag"
+end scrollScript
 
 private function behaviorScript
    return "on behaves" & return & countsLevel() & "behaves" & return & "end behaves"
@@ -335,3 +426,56 @@ function byWalk pFolder, pNames
    end repeat
    return tFound
 end byWalk
+
+function byIf pDepth
+   add 1 to sDepth
+   if byIf(pDepth + 1) then
+      return true
+   end if
+   return false
+end byIf
+
+function byRepeatWhile pDepth
+   add 1 to sDepth
+   repeat while byRepeatWhile(pDepth + 1)
+      add 1 to pDepth
+   end repeat
+   return false
+end byRepeatWhile
+
+function byNumberOf pDepth
+   add 1 to sDepth
+   return the number of items of byNumberOf(pDepth + 1)
+end byNumberOf
+
+function byChunkNumber pDepth
+   add 1 to sDepth
+   return char byChunkNumber(pDepth + 1) of "abc"
+end byChunkNumber
+
+function byPropertyChunk pDepth
+   add 1 to sDepth
+   return char 1 to 2 of the label of button byPropertyChunk(pDepth + 1) of \
+         stack "oxt_recursion_depth"
+end byPropertyChunk
+
+function intoChunk pDepth
+   local tList
+   add 1 to sDepth
+   put "a,b,c" into tList
+   put "d" into item intoChunk(pDepth + 1) of tList
+   return 1
+end intoChunk
+
+function intoField pDepth
+   add 1 to sDepth
+   put "a" into field intoField(pDepth + 1) of stack "oxt_recursion_depth"
+   return "text"
+end intoField
+
+function intoElement pDepth
+   local tArray
+   add 1 to sDepth
+   put "a" into tArray[intoElement(pDepth + 1)]
+   return 1
+end intoElement
