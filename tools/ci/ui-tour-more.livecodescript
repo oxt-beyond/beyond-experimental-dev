@@ -1933,8 +1933,12 @@ end tour_more_suspend
 -- g14: the system's own dialogs, which hold the engine: last, since one
 -- that nothing closes ends the session of the IDE
 
-command moreSystemDialog pScript, pFile
-   local tError, tLeast
+-- pAnswer: how long to wait on the Mac, in milliseconds, for a question that
+-- the system asks in front of the dialog. (macOS 26 asks as a print dialog
+-- opens whether the program may look for devices on the local network. Until
+-- it is told, it has the keyboard, and is in every picture from then on)
+command moreSystemDialog pScript, pFile, pAnswer
+   local tActs, tError, tLeast
    put "200x120" into tLeast
    -- GTK 2 draws its dialogs as large on a scaled screen as on another
    if the platform is "Linux" then put round(200 / sMoreScale) & "x" & round(120 / sMoreScale) into tLeast
@@ -1942,7 +1946,10 @@ command moreSystemDialog pScript, pFile
    go stack kSample
    tourMouseAway
    tourUnlockScreen pFile
-   moreHand moreInFront() & "look" & return & "ready" & return & "opened 9000" && tLeast & return & "wait 600" & return & "take" && pFile & return & "away"
+   put moreInFront() & "look" & return & "ready" & return & "opened 9000" && tLeast & return & "wait 600" & return into tActs
+   if pAnswer is not empty and the platform is "MacOS" then put "answer" && pAnswer & return & moreInFront() after tActs
+   put "take" && pFile & return & "away" after tActs
+   moreHand tActs
    moreHandReady
    try
       do pScript
@@ -1973,7 +1980,7 @@ on tour_more_system_colour
 end tour_more_system_colour
 
 on tour_more_system_printer
-   moreSystemDialog "answer printer", "g14-native-printer"
+   moreSystemDialog "answer printer", "g14-native-printer", 4000
 end tour_more_system_printer
 
 on tour_more_system_page_setup

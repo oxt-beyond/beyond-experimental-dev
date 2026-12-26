@@ -373,6 +373,11 @@ class System:
         system numbers them; none where it is not asked."""
         return set()
 
+    def answer(self):
+        """A question that the system itself asks in front of everything,
+        told no; its words, or none when there is no such question."""
+        return ''
+
 
 class LinuxSystem(System):
     """X11, by xdotool and ImageMagick's import: under xvfb-run too, whose
@@ -804,6 +809,23 @@ MAC_MENUS = """function run(a) {
   return [at[0], at[1], at[0] + size[0], at[1] + size[1]].join(',');
 }"""
 
+# The question whether a program may look for devices on the local network
+# (macOS 15 and later), told no with its button "Don't Allow"; its words, or
+# none when it is not there
+MAC_QUESTION = """function run() {
+  var asks = Application('System Events').processes.whose({name: 'UserNotificationCenter'});
+  if (asks.length === 0 || asks[0].windows.length === 0) return '';
+  var words = [], no = null;
+  asks[0].windows[0].entireContents().forEach(function (x) {
+    var role = x.role();
+    if (role === 'AXStaticText') words.push(x.value());
+    if (role === 'AXButton' && /^Don.t Allow$/.test(x.name())) no = x;
+  });
+  if (no === null) throw new Error('no way to say no to: ' + words.join(' '));
+  no.click();
+  return words.join(' ');
+}"""
+
 
 class MacSystem(System):
     """CGEvent's mouse and keyboard and System Events' menus, by osascript,
@@ -869,8 +891,14 @@ class MacSystem(System):
             raise HandError('System Events said %r of where the %s %s is' % (said, kind, item or menu))
         return round((left + right) / 2), round((top + bottom) / 2)
 
+    def answer(self):
+        return self.script(MAC_QUESTION)
+
     def reach(self, attempt, box, screen):
-        """(Escape again is all there is to try)"""
+        """(Escape again, and it may have gone to a question of the
+        system's in front of what is to close)"""
+        if attempt:
+            self.answer()
 
 
 def this_system():
@@ -971,6 +999,19 @@ class Hand:
             raise HandError('nothing opened in %s ms (%s)' % (
                 words[0], 'the screen did not change' if self.box is None else 'only %s changed' % (self.box,)))
         self.said.append('said open after %d ms, %s' % (1000 * (self.clock() - started), self.box))
+
+    def act_answer(self, words):
+        """answer MILLISECONDS: waits that long for a question of the
+        system's own in front of what opened, and tells it no"""
+        until = self.clock() + int(words) / 1000.0
+        while True:
+            asked = self.system.answer()
+            if asked:
+                self.said.append('said the system asked, and was told no: ' + ' '.join(asked.split()))
+                self.sleep(0.6)
+            if asked or self.clock() >= until:
+                return
+            self.sleep(0.25)
 
     def act_onto(self, words):
         """onto X,Y: the mouse moved onto an item of the open menu, whose

@@ -437,7 +437,9 @@ class Screen:
     opens shows that box after its delay, and the mouse's coming to a
     point of inside shows one beside it; Escape closes the last one. The
     row of a menu the mouse is on is lit, and title, when it is a box, is
-    another colour while anything is open, and from then on when it stays."""
+    another colour while anything is open, and from then on when it stays.
+    asks, a time and a box, is a question of the system's own: from then on
+    it is in front of all that is open and has the keys, until it is told."""
 
     WIDTH, HEIGHT = 320, 200
 
@@ -458,6 +460,7 @@ class Screen:
         self.tells = False
         self.elsewhere = None
         self.reached = []
+        self.asks = None
 
     def sleep(self, seconds):
         self.now += seconds
@@ -472,7 +475,8 @@ class Screen:
                 self.coming.remove((at, box))
                 self.shown.append(box)
         rows = [bytearray(b'\x20\x40\x60\xff' * self.WIDTH) for _ in range(self.HEIGHT)]
-        for shade, (left, top, right, bottom) in enumerate(self.shown, 1):
+        asked = [self.asks[1]] if self.asks and self.now >= self.asks[0] else []
+        for shade, (left, top, right, bottom) in enumerate(self.shown + asked, 1):
             for y in range(top, bottom):
                 rows[y][4 * left:4 * right] = bytes([200 - 9 * shade, y % 251, 90, 255]) * (right - left)
                 if shade == 1 and self.lit is not None and abs(y - self.lit) < 11:
@@ -510,8 +514,16 @@ class Screen:
 
     def key(self, name):
         self.did.append(('key', name))
+        if self.asks and self.now >= self.asks[0]:
+            return
         if name == 'Escape' and self.closes is True and self.shown:
             self.shown.pop()
+
+    def answer(self):
+        if not self.asks or self.now < self.asks[0]:
+            return ''
+        self.asks = None
+        return 'Allow it to look\nfor devices?'
 
     def type(self, words):
         self.did.append(('type', words))
@@ -736,6 +748,25 @@ class TheHand(unittest.TestCase):
         self.assertEqual(more.largest_part(blank, self.picture('g14-page-setup-failed')), self.MENU)
         self.assertEqual([x[0] for x in self.screen.reached], [0, 1, 2])
 
+    def test_a_question_of_the_systems_in_front_of_a_dialog(self):
+        # it comes a moment after the dialog, and Escape does not close it
+        self.screen.asks = 1.5, (60, 60, 200, 180)
+        said = self.hand.do('look\npress 30,8\nopened 5000\nanswer 4000\ntake g14-printer\naway\n')
+        self.assertEqual(said[1:], ['said the system asked, and was told no: Allow it to look for devices?',
+                                    'took g14-printer 20,24,120,124'])
+        self.assertEqual(self.screen.shown, [])
+        # (the picture is of the dialog alone)
+        self.assertEqual(self.picture('g14-printer')[:2], (132, 132))
+        # what comes of it untold: Escape is for the question
+        self.screen.asks = self.screen.now, (60, 60, 200, 180)
+        said = self.hand.do('look\npress 30,8\nopened 5000\ntake g14-printer\naway\n')
+        self.assertTrue(said[-1].startswith('failed away: '), said)
+
+    def test_no_question_of_the_systems(self):
+        now = self.screen.now
+        self.assertEqual(self.hand.do('answer 4000\n'), [])
+        self.assertAlmostEqual(self.screen.now - now, 4.0, delta=0.3)
+
     def test_what_nothing_closes(self):
         self.screen.closes = False
         said = self.hand.do('look\npress 30,8\nopened 5000\ntake g14-open\naway\n')
@@ -761,7 +792,7 @@ class TheHand(unittest.TestCase):
                 written |= {x.split()[0] for x in re.findall(r'"([a-z]+(?: [^"]*)?)"', line)}
         self.assertGreater(start, 0)
         written -= {'binfile:'}
-        for name in ('look', 'opened', 'take', 'away', 'press', 'onto', 'ready', 'type', 'key', 'scale'):
+        for name in ('look', 'opened', 'take', 'away', 'press', 'onto', 'ready', 'type', 'key', 'scale', 'answer'):
             self.assertIn(name, written)
         for name in written - {'ready'}:
             self.assertTrue(hasattr(more.Hand, 'act_' + name), name)
@@ -1433,6 +1464,29 @@ class MacLook(unittest.TestCase):
             self.system({}).look()
 
 
+class MacAsks(unittest.TestCase):
+    """The question of macOS whether a program may look for devices on the
+    local network, in front of everything until it is told."""
+
+    def test_it_is_told_when_escape_closed_nothing(self):
+        system = more.MacSystem()
+        ran = []
+        with mock.patch.object(system, 'script', lambda text, *args: ran.append(text) or 'Allow it?'):
+            self.assertEqual(system.answer(), 'Allow it?')
+            system.reach(0, (0, 0, 9, 9), (99, 99))
+            self.assertEqual(ran, [more.MAC_QUESTION])
+            system.reach(1, (0, 0, 9, 9), (99, 99))
+        self.assertEqual(ran, [more.MAC_QUESTION] * 2)
+
+    def test_the_other_systems_ask_nothing(self):
+        self.assertEqual(more.System().answer(), '')
+
+    def test_the_print_dialog_brings_it(self):
+        steps = re.findall(r'^   moreSystemDialog .*"(g14-[a-z-]+)"(?:, (\d+))?$', read(more.STEPS), re.M)
+        self.assertEqual({name: int(wait) for name, wait in steps if wait}, {'g14-native-printer': 4000})
+        self.assertGreater(len(steps), 5)
+
+
 class InCI(unittest.TestCase):
     """The workflow that takes them, by hand, on a release."""
 
@@ -1606,7 +1660,7 @@ class Mac(unittest.TestCase):
 
     def test_the_scripts_compile(self):
         with tempfile.TemporaryDirectory() as folder:
-            for script in (more.MAC_MOUSE, more.MAC_KEY, more.MAC_MENUS):
+            for script in (more.MAC_MOUSE, more.MAC_KEY, more.MAC_MENUS, more.MAC_QUESTION):
                 proc = subprocess.run(['osacompile', '-l', 'JavaScript', '-o', os.path.join(folder, 'x.scpt'), '-e', script],
                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
                 self.assertEqual((proc.returncode, proc.stdout), (0, b''))
