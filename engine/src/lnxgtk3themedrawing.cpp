@@ -98,8 +98,6 @@ enum MCGtk3Style
 	kStyleComboArrow,
 	kStyleOptionButton,
 	kStyleOptionArrow,
-	kStyleTooltip,
-	kStyleFrame,
 	kStyleHProgressTrough,
 	kStyleHProgressBar,
 	kStyleVProgressTrough,
@@ -124,7 +122,6 @@ enum MCGtk3Style
 	kStyleHScaleSlider,
 	kStyleVScaleTrough,
 	kStyleVScaleSlider,
-	kStyleHandle,
 
 	kStyleCount
 };
@@ -152,8 +149,6 @@ static const MCGtk3Node s_nodes[kStyleCount][MAX_NODES] =
 	/* kStyleComboArrow */ {{"window", "background"}, {"combobox", ""}, {"box", ""}, {"button", "combo", kPlaceAfterEntry}, {"arrow", ""}},
 	/* kStyleOptionButton */ {{"window", "background"}, {"combobox", ""}, {"box", ""}, {"button", "combo", kPlaceAlone}},
 	/* kStyleOptionArrow */ {{"window", "background"}, {"combobox", ""}, {"box", ""}, {"button", "combo", kPlaceAlone}, {"arrow", ""}},
-	/* kStyleTooltip */ {{"tooltip", "background"}},
-	/* kStyleFrame */ {{"window", "background"}, {"frame", ""}, {"border", ""}},
 	/* kStyleHProgressTrough */ {{"window", "background"}, {"progressbar", "horizontal"}, {"trough", ""}},
 	/* kStyleHProgressBar */ {{"window", "background"}, {"progressbar", "horizontal"}, {"trough", ""}, {"progress", "left"}},
 	/* kStyleVProgressTrough */ {{"window", "background"}, {"progressbar", "vertical"}, {"trough", ""}},
@@ -178,7 +173,6 @@ static const MCGtk3Node s_nodes[kStyleCount][MAX_NODES] =
 	/* kStyleHScaleSlider */ {{"window", "background"}, {"scale", "horizontal"}, {"contents", ""}, {"trough", ""}, {"slider", ""}},
 	/* kStyleVScaleTrough */ {{"window", "background"}, {"scale", "vertical"}, {"contents", ""}, {"trough", ""}},
 	/* kStyleVScaleSlider */ {{"window", "background"}, {"scale", "vertical"}, {"contents", ""}, {"trough", ""}, {"slider", ""}},
-	/* kStyleHandle */ {{"window", "background"}, {"paned", "horizontal"}, {"separator", ""}},
 };
 
 static GtkStyleContext *s_styles[kStyleCount];
@@ -269,14 +263,13 @@ struct MCGtk3Metrics
 	gint scale_slider_width;
 	gint indicator_size, indicator_spacing;
 	gint entry_border, spin_border;
-	gint notebook_xborder, notebook_yborder;
-	gint progress_border, frame_border;
+	gint progress_border;
 };
 
 static const MCGtk3Metrics s_metrics_with_steppers =
-	{ 14, 1, 14,  14,  13, 2,  2, 2,  2, 2,  2, 2 };
+	{ 14, 1, 14,  14,  13, 2,  2, 2,  2 };
 static const MCGtk3Metrics s_metrics_without_steppers =
-	{ 13, 0, 0,  26,  13, 3,  4, 4,  5, 2,  1, 1 };
+	{ 13, 0, 0,  26,  13, 3,  4, 4,  1 };
 
 static const MCGtk3Metrics *s_metrics = NULL;
 
@@ -672,25 +665,6 @@ static gint paint_option_button(cairo_t *p_cr, const GdkRectangle& p_rect, GtkWi
 	return MOZ_GTK_SUCCESS;
 }
 
-static gint paint_frame(cairo_t *p_cr, const GdkRectangle& p_rect)
-{
-	paint_box(p_cr, kStyleWindow, GTK_STATE_FLAG_NORMAL, p_rect);
-	paint_box(p_cr, kStyleFrame, GTK_STATE_FLAG_NORMAL, p_rect);
-	return MOZ_GTK_SUCCESS;
-}
-
-static gint paint_listbox(cairo_t *p_cr, const GdkRectangle& p_rect)
-{
-	paint_frame(p_cr, p_rect);
-	// White, whatever the theme, as with GTK 2
-	const MCGtk3Color t_white = { 65535, 65535, 65535 };
-	gint t_border = get_metrics().frame_border;
-	GdkRectangle t_rect = { p_rect.x + t_border, p_rect.y + t_border, p_rect.width - 2 * t_border, p_rect.height - 2 * t_border };
-	if (t_rect.width > 0 && t_rect.height > 0)
-		fill_rect(p_cr, t_rect, t_white);
-	return MOZ_GTK_SUCCESS;
-}
-
 static gint paint_tab(cairo_t *p_cr, const GdkRectangle& p_rect, gint p_flags)
 {
 	GdkRectangle t_rect = p_rect;
@@ -888,14 +862,6 @@ static gint paint_progress_chunk(cairo_t *p_cr, const GdkRectangle& p_rect, bool
 	return MOZ_GTK_SUCCESS;
 }
 
-static gint paint_gripper(cairo_t *p_cr, const GdkRectangle& p_rect, GtkWidgetState *p_state)
-{
-	GtkStyleContext *t_style = get_style_in_state(kStyleHandle, get_state_flags(p_state));
-	gtk_render_background(t_style, p_cr, p_rect.x, p_rect.y, p_rect.width, p_rect.height);
-	gtk_render_handle(t_style, p_cr, p_rect.x, p_rect.y, p_rect.width, p_rect.height);
-	return MOZ_GTK_SUCCESS;
-}
-
 gint moz_gtk_widget_paint(GtkThemeWidgetType p_widget, cairo_t *p_cr,
                           GdkRectangle *p_rect, GdkRectangle *p_cliprect,
                           GtkWidgetState *p_state, gint p_flags)
@@ -926,9 +892,6 @@ gint moz_gtk_widget_paint(GtkThemeWidgetType p_widget, cairo_t *p_cr,
 	case MOZ_GTK_SCROLLBAR_THUMB_VERTICAL:
 		t_result = paint_scrollbar_thumb(p_cr, t_rect, p_state, p_widget == MOZ_GTK_SCROLLBAR_THUMB_VERTICAL);
 		break;
-	case MOZ_GTK_GRIPPER:
-		t_result = paint_gripper(p_cr, t_rect, p_state);
-		break;
 	case MOZ_GTK_ENTRY:
 		t_result = paint_entry(p_cr, t_rect, p_state);
 		break;
@@ -937,12 +900,6 @@ gint moz_gtk_widget_paint(GtkThemeWidgetType p_widget, cairo_t *p_cr,
 		break;
 	case MOZ_GTK_DROPDOWN_ARROW:
 		t_result = paint_dropdown(p_cr, t_rect, p_state);
-		break;
-	case MOZ_GTK_TOOLTIP:
-		paint_box(p_cr, kStyleTooltip, GTK_STATE_FLAG_NORMAL, t_rect);
-		break;
-	case MOZ_GTK_FRAME:
-		t_result = paint_frame(p_cr, t_rect);
 		break;
 	case MOZ_GTK_PROGRESSBAR:
 		// (which way it goes is not said: it is as long as it is)
@@ -960,9 +917,6 @@ gint moz_gtk_widget_paint(GtkThemeWidgetType p_widget, cairo_t *p_cr,
 	case MOZ_GTK_OPTIONBUTTON:
 		t_result = paint_option_button(p_cr, t_rect, p_state);
 		break;
-	case MOZ_GTK_LISTBOX:
-		t_result = paint_listbox(p_cr, t_rect);
-		break;
 	case MOZ_GTK_SPINBUTTON:
 		t_result = paint_spin_button(p_cr, t_rect, p_state, p_flags);
 		break;
@@ -977,7 +931,6 @@ gint moz_gtk_widget_paint(GtkThemeWidgetType p_widget, cairo_t *p_cr,
 	case MOZ_GTK_SCALE_THUMB_HORIZONTAL:
 		t_result = paint_scale_thumb(p_cr, t_rect, p_state, p_widget == MOZ_GTK_SCALE_THUMB_VERTICAL);
 		break;
-	case MOZ_GTK_TOOLBAR:
 	case MOZ_GTK_LABEL:
 		paint_box(p_cr, kStyleWindow, GTK_STATE_FLAG_NORMAL, t_rect);
 		break;
@@ -1309,64 +1262,23 @@ gint moz_gtk_radiobutton_get_metrics(gint *r_size, gint *r_spacing)
 
 gint moz_gtk_get_widget_border(GtkThemeWidgetType p_widget, gint *r_xthickness, gint *r_ythickness)
 {
-	const MCGtk3Metrics& t_metrics = get_metrics();
-	gint t_x, t_y;
+	gint t_border;
 	switch (p_widget)
 	{
-	case MOZ_GTK_BUTTON:
-	case MOZ_GTK_TOOLBAR:
-	case MOZ_GTK_DROPDOWN_ARROW:
-		t_x = t_y = 2;
-		break;
 	case MOZ_GTK_ENTRY:
-		t_x = t_y = t_metrics.entry_border;
-		break;
-	case MOZ_GTK_TABPANELS:
-		t_x = t_metrics.notebook_xborder;
-		t_y = t_metrics.notebook_yborder;
+		t_border = get_metrics().entry_border;
 		break;
 	case MOZ_GTK_PROGRESSBAR:
-		t_x = t_y = t_metrics.progress_border;
-		break;
-	case MOZ_GTK_FRAME:
-		t_x = t_y = t_metrics.frame_border;
-		break;
-	case MOZ_GTK_CHECKBUTTON_CONTAINER:
-	case MOZ_GTK_RADIOBUTTON_CONTAINER:
-		t_x = t_y = 1;
-		break;
-	case MOZ_GTK_CHECKBUTTON:
-	case MOZ_GTK_RADIOBUTTON:
-	case MOZ_GTK_MENUITEMHIGHLIGHT:
-	case MOZ_GTK_SCROLLBAR_BUTTON:
-	case MOZ_GTK_SCROLLBAR_TRACK_HORIZONTAL:
-	case MOZ_GTK_SCROLLBAR_TRACK_VERTICAL:
-	case MOZ_GTK_SCROLLBAR_THUMB_HORIZONTAL:
-	case MOZ_GTK_SCROLLBAR_THUMB_VERTICAL:
-	case MOZ_GTK_GRIPPER:
-	case MOZ_GTK_TOOLTIP:
-	case MOZ_GTK_LABEL:
-	case MOZ_GTK_PROGRESS_CHUNK:
-	case MOZ_GTK_TAB:
-		t_x = t_y = 0;
+		t_border = get_metrics().progress_border;
 		break;
 	default:
+		// (nobody asks for the others)
 		return MOZ_GTK_UNKNOWN_WIDGET;
 	}
 	if (r_xthickness)
-		*r_xthickness = t_x;
+		*r_xthickness = t_border;
 	if (r_ythickness)
-		*r_ythickness = t_y;
-	return MOZ_GTK_SUCCESS;
-}
-
-gint moz_gtk_get_dropdown_arrow_size(gint *r_width, gint *r_height)
-{
-	// The button's border and the arrow's 11 pixels, as GTK 2 worked it out
-	if (r_width)
-		*r_width = 2 * (1 + 2) + 11;
-	if (r_height)
-		*r_height = 2 * (1 + 2) + 11;
+		*r_ythickness = t_border;
 	return MOZ_GTK_SUCCESS;
 }
 

@@ -108,9 +108,6 @@ extern "C"
 
 	} GtkTabFlags;
 
-	/* function type for moz_gtk_enable_style_props */
-	typedef gint (*style_prop_t)(GtkStyle*, const gchar*, gint);
-
 	/*** result/error codes ***/
 #define MOZ_GTK_SUCCESS 0
 #define MOZ_GTK_UNKNOWN_WIDGET -1
@@ -135,23 +132,11 @@ extern "C"
 	    /* Paints the slider (thumb) of a GtkScrollbar. */
 	    MOZ_GTK_SCROLLBAR_THUMB_HORIZONTAL,
 	    MOZ_GTK_SCROLLBAR_THUMB_VERTICAL,
-	    /* Paints the gripper of a GtkHandleBox. */
-	    MOZ_GTK_GRIPPER,
 	    /* Paints a GtkEntry. */
 	    MOZ_GTK_ENTRY,
 	    MOZ_GTK_ENTRY_FRAME,
 	    /* Paints a dropdown arrow (a GtkButton containing a down GtkArrow). */
 	    MOZ_GTK_DROPDOWN_ARROW,
-	    /* Paints the container part of a GtkCheckButton. */
-	    MOZ_GTK_CHECKBUTTON_CONTAINER,
-	    /* Paints the container part of a GtkRadioButton. */
-	    MOZ_GTK_RADIOBUTTON_CONTAINER,
-	    /* Paints the background of a GtkHandleBox. */
-	    MOZ_GTK_TOOLBAR,
-	    /* Paints a GtkToolTip */
-	    MOZ_GTK_TOOLTIP,
-	    /* Paints a GtkFrame (e.g. a status bar panel). */
-	    MOZ_GTK_FRAME,
 	    /* Paints a GtkProgressBar. */
 	    MOZ_GTK_PROGRESSBAR,
 	    /* Paints a progress chunk of a GtkProgressBar. */
@@ -162,7 +147,6 @@ extern "C"
 	    /* Paints the background and border of a GtkNotebook. */
 	    MOZ_GTK_TABPANELS,
 	    MOZ_GTK_OPTIONBUTTON,
-	    MOZ_GTK_LISTBOX,
 	    MOZ_GTK_SPINBUTTON,
 	    MOZ_GTK_MENUITEMHIGHLIGHT,
 	    MOZ_GTK_SCALE_TRACK_VERTICAL,
@@ -173,24 +157,6 @@ extern "C"
 	} GtkThemeWidgetType;
 
 	/*** General library functions ***/
-	/**
-	 * Initializes the drawing library.  You must call this function
-	 * prior to using any other functionality.
-	 * returns: MOZ_GTK_SUCCESS if there were no errors
-	 *          MOZ_GTK_UNSAFE_THEME if the current theme engine is known
-	 *                               to crash with gtkdrawing.
-	 */
-	gint moz_gtk_init();
-
-	/**
-	 * Enable GTK+ 1.2.9+ theme enhancements. You must provide a pointer
-	 * to the GTK+ 1.2.9+ function "gtk_style_get_prop_experimental".
-	 * styleGetProp:  pointer to gtk_style_get_prop_experimental
-	 * 
-	 * returns: MOZ_GTK_SUCCESS if there was no error, an error code otherwise
-	 */
-	gint moz_gtk_enable_style_props(style_prop_t styleGetProp);
-
 	/**
 	 * Perform cleanup of the drawing library. You should call this function
 	 * when your program exits, or you no longer need the library.
@@ -241,16 +207,6 @@ extern "C"
 	                                     gint * indicator_spacing);
 
 	/**
-	 * Get the desired size of a GtkRadioButton
-	 * indicator_size:     [OUT] the indicator size
-	 * indicator_spacing:  [OUT] the spacing between the indicator and its
-	 *                     container
-	 *
-	 * returns:    MOZ_GTK_SUCCESS if there was no error, an error code otherwise
-	 */
-#define moz_gtk_radio_get_metrics(x, y) moz_gtk_checkbox_get_metrics(x, y)
-
-	/**
 	 * Get the desired metrics for a GtkScrollbar
 	 * slider_width:     [OUT] the width of the slider (thumb)
 	 * trough_border:    [OUT] the border of the trough (outside the thumb)
@@ -265,15 +221,6 @@ extern "C"
 	gint
 	moz_gtk_get_slider_metrics(gint* slider_width, gint* trough_border,
 	                           gint* stepper_size);
-
-	/**
-	 * Get the desired size of a dropdown arrow button
-	 * width:   [OUT] the desired width
-	 * height:  [OUT] the desired height
-	 *
-	 * returns:    MOZ_GTK_SUCCESS if there was no error, an error code otherwise
-	 */
-	gint moz_gtk_get_dropdown_arrow_size(gint* width, gint* height);
 
 	void spinbutton_get_rects(GtkArrowType type, GdkRectangle *rect,
 	                          GdkRectangle &framerect, GdkRectangle &btnrect);

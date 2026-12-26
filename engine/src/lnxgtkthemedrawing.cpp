@@ -69,7 +69,6 @@
 typedef void (*gtk_widget_style_getPTR) (GtkWidget *widget, const gchar *first_property_name, ...);
 extern gtk_widget_style_getPTR gtk_widget_style_get_ptr;
 
-#define MIN_ARROW_WIDTH 6
 #define XTHICKNESS(style) (style->xthickness)
 #define YTHICKNESS(style) (style->ythickness)
 
@@ -85,19 +84,14 @@ static GtkWidget *gVertScrollbarWidget = 0;
 static GtkWidget *gEntryWidget = 0;
 static GtkWidget *gArrowWidget = 0;
 static GtkWidget *gDropdownButtonWidget = 0;
-static GtkWidget *gHandleBoxWidget = 0;
-static GtkWidget *gFrameWidget = 0;
 static GtkWidget *gProgressWidget = 0;
 static GtkWidget *gTabWidget = 0;
 static GtkWidget *gLabelWidget = 0;
-static GtkTooltips *gTooltipWidget = 0;
 static GtkWidget *gOptionbuttonWidget = 0;
 static GtkWidget *gSpinbuttonWidget = 0;
 static GtkWidget *gMenuitemWidget = 0;
 static GtkWidget *gHScaleWidget = 0;
 static GtkWidget *gVScaleWidget = 0;
-
-static style_prop_t style_prop_func;
 
 static gint
 moz_gtk_label_paint(GdkDrawable * drawable, GdkRectangle * rect,
@@ -123,24 +117,6 @@ static const GtkOptionMenuProps default_props =
         0
 
     };
-
-static gint
-moz_gtk_container_paint(GdkDrawable * drawable, GdkRectangle * rect,
-                        GdkRectangle * cliprect, GtkWidgetState * state,
-                        gboolean isradio);
-
-
-
-gint moz_gtk_enable_style_props(style_prop_t styleGetProp)
-{
-	style_prop_func = styleGetProp;
-	return MOZ_GTK_SUCCESS;
-}
-
-
-
-
-
 
 static gint setup_widget_prototype(GtkWidget * widget)
 {
@@ -305,33 +281,6 @@ static gint ensure_arrow_widget()
 	return MOZ_GTK_SUCCESS;
 }
 
-static gint ensure_handlebox_widget()
-{
-	if (!gHandleBoxWidget)
-	{
-		gHandleBoxWidget = gtk_handle_box_new();
-		setup_widget_prototype(gHandleBoxWidget);
-	}
-	return MOZ_GTK_SUCCESS;
-}
-
-static gint ensure_tooltip_widget()
-{
-	if (!gTooltipWidget)
-	{
-		gTooltipWidget = gtk_tooltips_new();
-
-		/* take ownership of the tooltips object */
-		g_object_ref(gTooltipWidget);
-		gtk_object_sink(GTK_OBJECT(gTooltipWidget));
-
-		gtk_tooltips_force_window(gTooltipWidget);
-		gtk_widget_set_style(gTooltipWidget->tip_window, NULL);
-		gtk_widget_realize(gTooltipWidget->tip_window);
-	}
-	return MOZ_GTK_SUCCESS;
-}
-
 static gint ensure_tab_widget()
 {
 	if (!gTabWidget)
@@ -359,16 +308,6 @@ static gint ensure_progress_widget()
 	{
 		gProgressWidget = gtk_progress_bar_new();
 		setup_widget_prototype(gProgressWidget);
-	}
-	return MOZ_GTK_SUCCESS;
-}
-
-static gint ensure_frame_widget()
-{
-	if (!gFrameWidget)
-	{
-		gFrameWidget = gtk_frame_new(NULL);
-		setup_widget_prototype(gFrameWidget);
 	}
 	return MOZ_GTK_SUCCESS;
 }
@@ -441,7 +380,7 @@ static int moz_gtk_generic_container_paint(GdkDrawable * drawable,
 }
 
 
-gint
+static gint
 moz_gtk_widget_get_focus(GtkWidget* widget, gboolean* interior_focus,
                          gint* focus_width, gint* focus_pad) 
 {
@@ -454,7 +393,7 @@ moz_gtk_widget_get_focus(GtkWidget* widget, gboolean* interior_focus,
     return MOZ_GTK_SUCCESS;
 }
 
-gint
+static gint
 moz_gtk_button_get_default_overflow(gint* border_top, gint* border_left,
                                     gint* border_bottom, gint* border_right)
 {
@@ -596,11 +535,6 @@ moz_gtk_button_paint(GdkDrawable * drawable, GdkRectangle * rect,
     return MOZ_GTK_SUCCESS;
 }
 
-gint moz_gtk_initDL()
-{
-	return MOZ_GTK_SUCCESS;
-}
-
 gint
 moz_gtk_checkbox_get_metrics(gint * indicator_size, gint * indicator_spacing)
 {
@@ -654,13 +588,9 @@ GtkStateType state_type = ConvertGtkState(state);
     GtkWidget *w;
     GtkStyle *style;
 
-    if (isradio) {
-        moz_gtk_radio_get_metrics(&indicator_size, &indicator_spacing);
-        w = gRadiobuttonWidget;
-    } else {
-        moz_gtk_checkbox_get_metrics(&indicator_size, &indicator_spacing);
-        w = gCheckboxWidget;
-    }
+    // (a radio button is taken to be as large as a check box)
+    moz_gtk_checkbox_get_metrics(&indicator_size, &indicator_spacing);
+    w = isradio ? gRadiobuttonWidget : gCheckboxWidget;
 
     /*
      * vertically center in the box, since XUL sometimes ignores our
@@ -891,27 +821,6 @@ moz_gtk_scrollbar_thumb_paint(GtkThemeWidgetType widget,
 }
 
 static gint
-moz_gtk_gripper_paint(GdkDrawable * drawable, GdkRectangle * rect,
-                      GdkRectangle * cliprect, GtkWidgetState * state)
-{
-	GtkStateType state_type = ConvertGtkState(state);
-	GtkShadowType shadow_type;
-	GtkStyle *style;
-
-	ensure_handlebox_widget();
-	style = gHandleBoxWidget->style;
-	shadow_type = GTK_HANDLE_BOX(gHandleBoxWidget)->shadow_type;
-
-	TSOffsetStyleGCs(style, rect->x, rect->y);
-	gtk_paint_box(style, drawable, state_type, shadow_type, cliprect,
-	                gHandleBoxWidget, "handlebox_bin", rect->x, rect->y,
-	                rect->width, rect->height);
-
-
-	return MOZ_GTK_SUCCESS;
-}
-
-static gint
 moz_gtk_entry_frame_paint(GdkDrawable * drawable, GdkRectangle * rect,
                           GdkRectangle * cliprect, GtkWidgetState * state)
 {
@@ -1067,143 +976,6 @@ moz_gtk_dropdown_arrow_paint(GdkDrawable * drawable, GdkRectangle * rect,
 	                  gHorizScrollbarWidget, "arrow", GTK_ARROW_DOWN, TRUE,
 	                  real_arrow_rect.x, real_arrow_rect.y,
 	                  real_arrow_rect.width, real_arrow_rect.height);
-
-	return MOZ_GTK_SUCCESS;
-}
-
-static gint
-moz_gtk_container_paint(GdkDrawable * drawable, GdkRectangle * rect,
-                        GdkRectangle * cliprect, GtkWidgetState * state,
-                        gboolean isradio)
-{
-	GtkStateType state_type = ConvertGtkState(state);
-	GtkStyle *style;
-
-	if (isradio)
-	{
-		ensure_radiobutton_widget();
-		style = gRadiobuttonWidget->style;
-	}
-	else
-	{
-		ensure_checkbox_widget();
-		style = gCheckboxWidget->style;
-	}
-
-	if (state_type != GTK_STATE_NORMAL
-	        && state_type != GTK_STATE_PRELIGHT)
-		state_type = GTK_STATE_NORMAL;
-
-	TSOffsetStyleGCs(style, rect->x, rect->y);
-
-	gtk_paint_flat_box(style, drawable, state_type,
-	                     GTK_SHADOW_ETCHED_OUT, cliprect,
-	                     (isradio ? gRadiobuttonWidget : gCheckboxWidget),
-	                     isradio ? "radiobutton" : "checkbutton",
-	                     rect->x, rect->y, rect->width,
-	                     rect->height);
-
-
-	if (state->focused)
-	{
-		gtk_paint_focus(style, drawable, state_type, cliprect,
-		                  (isradio ? gRadiobuttonWidget : gCheckboxWidget),
-		                  isradio ? "radiobutton" : "checkbutton",
-		                  rect->x, rect->y, rect->width, rect->height);
-	}
-
-	return MOZ_GTK_SUCCESS;
-}
-
-static gint
-moz_gtk_toolbar_paint(GdkDrawable * drawable, GdkRectangle * rect,
-                      GdkRectangle * cliprect)
-{
-	GtkStyle *style;
-
-	ensure_handlebox_widget();
-	style = gHandleBoxWidget->style;
-
-	TSOffsetStyleGCs(style, rect->x, rect->y);
-
-	if (style->bg_pixmap[GTK_STATE_NORMAL])
-	{
-		gtk_style_apply_default_background(style, drawable, TRUE,
-		                                     GTK_STATE_NORMAL,
-		                                     cliprect, rect->x, rect->y,
-		                                     rect->width, rect->height);
-	}
-	else
-	{
-		gtk_paint_box(style, drawable, GTK_STATE_NORMAL,
-		                GTK_SHADOW_OUT, cliprect, gHandleBoxWidget,
-		                "dockitem_bin", rect->x, rect->y, rect->width,
-		                rect->height);
-	}
-
-	return MOZ_GTK_SUCCESS;
-}
-
-static gint
-moz_gtk_tooltip_paint(GdkDrawable * drawable, GdkRectangle * rect,
-                      GdkRectangle * cliprect)
-{
-	GtkStyle *style;
-
-	ensure_tooltip_widget();
-	style = gTooltipWidget->tip_window->style;
-
-	TSOffsetStyleGCs(style, rect->x, rect->y);
-	gtk_paint_flat_box(style, drawable, GTK_STATE_NORMAL, GTK_SHADOW_OUT,
-	                     cliprect, gTooltipWidget->tip_window, "tooltip",
-	                     rect->x, rect->y, rect->width, rect->height);
-
-	return MOZ_GTK_SUCCESS;
-}
-
-static gint
-moz_gtk_frame_paint(GdkDrawable * drawable, GdkRectangle * rect,
-                    GdkRectangle * cliprect)
-{
-	GtkStyle *style = gProtoWindow->style;
-
-	TSOffsetStyleGCs(style, rect->x, rect->y);
-	gtk_paint_flat_box(style, drawable, GTK_STATE_NORMAL, GTK_SHADOW_NONE,
-	                     NULL, gProtoWindow, "base", rect->x, rect->y,
-	                     rect->width, rect->height);
-
-	ensure_frame_widget();
-	style = gFrameWidget->style;
-
-	TSOffsetStyleGCs(style, rect->x, rect->y);
-	gtk_paint_shadow(style, drawable, GTK_STATE_NORMAL, GTK_SHADOW_IN,
-	                   cliprect, gFrameWidget, "frame", rect->x, rect->y,
-	                   rect->width, rect->height);
-
-	return MOZ_GTK_SUCCESS;
-}
-
-static gint
-moz_gtk_listbox_paint(GdkDrawable * drawable, GdkRectangle * rect,
-                      GdkRectangle * cliprect)
-{
-
-	int xw, yw;
-	ensure_entry_widget();
-	GtkStyle *style = gEntryWidget->style;
-
-	moz_gtk_get_widget_border(MOZ_GTK_FRAME, &xw, &yw);
-
-	moz_gtk_frame_paint(drawable, rect, cliprect);
-
-	rect->x += xw;
-	rect->y += yw;
-	rect->width -= (xw * 2);
-	rect->height -= (yw * 2);
-
-	gdk_draw_rectangle(drawable, style->white_gc, TRUE,
-	                     rect->x, rect->y,
-	                     rect->width, rect->height);
 
 	return MOZ_GTK_SUCCESS;
 }
@@ -1364,14 +1136,10 @@ moz_gtk_spinbutton_paint(GdkDrawable * drawable, GdkRectangle * rect,
 	ensure_spinbutton_widget();
 
 	GtkShadowType shadow_type;
-	int xw, yw;
 	GtkStyle *style = gSpinbuttonWidget->style;
 
 	gtk_widget_style_get_ptr (GTK_WIDGET (gSpinbuttonWidget),
 	                        "shadow_type", &shadow_type, NULL);
-
-	moz_gtk_get_widget_border(MOZ_GTK_FRAME, &xw, &yw);
-
 
 	if(shadow_type != GTK_SHADOW_NONE)
 	{
@@ -1443,21 +1211,8 @@ moz_gtk_progress_chunk_paint(GdkDrawable * drawable, GdkRectangle * rect,
 	ensure_progress_widget();
 	style = gProgressWidget->style;
 
-	GtkProgressBarOrientation orientation;
-	
-
-	if(flags & GTK_PROGRESS_TOP_TO_BOTTOM)
-		orientation = GTK_PROGRESS_TOP_TO_BOTTOM;
-	else if(flags & GTK_PROGRESS_BOTTOM_TO_TOP)
-		orientation = GTK_PROGRESS_BOTTOM_TO_TOP;
-	else if(flags & GTK_PROGRESS_RIGHT_TO_LEFT)
-		orientation = GTK_PROGRESS_RIGHT_TO_LEFT;
-	else
-		orientation = GTK_PROGRESS_LEFT_TO_RIGHT;
-
-
-	gtk_progress_bar_set_orientation(GTK_PROGRESS_BAR(gProgressWidget), orientation);
-
+	// (the four orientations are numbers, not flags)
+	gtk_progress_bar_set_orientation(GTK_PROGRESS_BAR(gProgressWidget), (GtkProgressBarOrientation)flags);
 
 	int border = style->xthickness;
 
@@ -1734,65 +1489,16 @@ moz_gtk_get_widget_border(GtkThemeWidgetType widget, gint * xthickness,
 	GtkWidget *w;
 	switch (widget)
 	{
-	case MOZ_GTK_BUTTON:
-		ensure_button_widget();
-		w = gButtonWidget;
-		break;
-	case MOZ_GTK_TOOLBAR:
-		ensure_handlebox_widget();
-		w = gHandleBoxWidget;
-		break;
 	case MOZ_GTK_ENTRY:
 		ensure_entry_widget();
 		w = gEntryWidget;
-		break;
-	case MOZ_GTK_DROPDOWN_ARROW:
-		ensure_arrow_widget();
-		w = gDropdownButtonWidget;
-		break;
-	case MOZ_GTK_TABPANELS:
-		ensure_tab_widget();
-		w = gTabWidget;
 		break;
 	case MOZ_GTK_PROGRESSBAR:
 		ensure_progress_widget();
 		w = gProgressWidget;
 		break;
-	case MOZ_GTK_FRAME:
-		ensure_frame_widget();
-		w = gFrameWidget;
-		break;
-	case MOZ_GTK_CHECKBUTTON_CONTAINER:
-	case MOZ_GTK_RADIOBUTTON_CONTAINER:
-		/* This is a hardcoded value. */
-		if (xthickness)
-			*xthickness = 1;
-		if (ythickness)
-			*ythickness = 1;
-		return MOZ_GTK_SUCCESS;
-		break;
-	case MOZ_GTK_CHECKBUTTON:
-	case MOZ_GTK_RADIOBUTTON:
-	case MOZ_GTK_MENUITEMHIGHLIGHT:
-	case MOZ_GTK_SCROLLBAR_BUTTON:
-	case MOZ_GTK_SCROLLBAR_TRACK_HORIZONTAL:
-	case MOZ_GTK_SCROLLBAR_TRACK_VERTICAL:
-	case MOZ_GTK_SCROLLBAR_THUMB_HORIZONTAL:
-	case MOZ_GTK_SCROLLBAR_THUMB_VERTICAL:
-
-	case MOZ_GTK_GRIPPER:
-	case MOZ_GTK_TOOLTIP:
-	case MOZ_GTK_LABEL:
-	case MOZ_GTK_PROGRESS_CHUNK:
-	case MOZ_GTK_TAB:
-		/* These widgets have no borders, since they are not containers. */
-		if (xthickness)
-			*xthickness = 0;
-		if (ythickness)
-			*ythickness = 0;
-		return MOZ_GTK_SUCCESS;
 	default:
-		//g_warning("Unsupported widget type: %d", widget);
+		// (nobody asks for the others)
 		return MOZ_GTK_UNKNOWN_WIDGET;
 	}
 
@@ -1800,30 +1506,6 @@ moz_gtk_get_widget_border(GtkThemeWidgetType widget, gint * xthickness,
 		*xthickness = XTHICKNESS(w->style);
 	if (ythickness)
 		*ythickness = YTHICKNESS(w->style);
-
-	return MOZ_GTK_SUCCESS;
-}
-
-gint moz_gtk_get_dropdown_arrow_size(gint * width, gint * height)
-{
-	ensure_arrow_widget();
-
-	/*
-	 * First get the border of the dropdown arrow, then add in the requested
-	 * size of the arrow.  Note that the minimum arrow size is fixed at
-	 * 11 pixels.
-	 */
-
-	if (width)
-	{
-		*width = 2 * (1 + XTHICKNESS(gDropdownButtonWidget->style));
-		*width += 11 + GTK_MISC(gArrowWidget)->xpad * 2;
-	}
-	if (height)
-	{
-		*height = 2 * (1 + YTHICKNESS(gDropdownButtonWidget->style));
-		*height += 11 + GTK_MISC(gArrowWidget)->ypad * 2;
-	}
 
 	return MOZ_GTK_SUCCESS;
 }
@@ -1904,10 +1586,6 @@ moz_gtk_widget_paint(GtkThemeWidgetType widget, GdkDrawable * drawable,
 		                                     rect, cliprect,
 		                                     state);
 		break;
-	case MOZ_GTK_GRIPPER:
-		return moz_gtk_gripper_paint(drawable, rect, cliprect,
-		                             state);
-		break;
 	case MOZ_GTK_ENTRY:
 		return moz_gtk_entry_paint(drawable, rect, cliprect,
 		                           state);
@@ -1919,24 +1597,6 @@ moz_gtk_widget_paint(GtkThemeWidgetType widget, GdkDrawable * drawable,
 	case MOZ_GTK_DROPDOWN_ARROW:
 		return moz_gtk_dropdown_arrow_paint(drawable, rect,
 		                                    cliprect, state);
-		break;
-	case MOZ_GTK_CHECKBUTTON_CONTAINER:
-	case MOZ_GTK_RADIOBUTTON_CONTAINER:
-		return moz_gtk_container_paint(drawable, rect,
-		                               cliprect, state,
-		                               (widget ==
-		                                MOZ_GTK_RADIOBUTTON_CONTAINER));
-		break;
-	case MOZ_GTK_TOOLBAR:
-		return moz_gtk_toolbar_paint(drawable, rect,
-		                             cliprect);
-		break;
-	case MOZ_GTK_TOOLTIP:
-		return moz_gtk_tooltip_paint(drawable, rect,
-		                             cliprect);
-		break;
-	case MOZ_GTK_FRAME:
-		return moz_gtk_frame_paint(drawable, rect, cliprect);
 		break;
 	case MOZ_GTK_PROGRESSBAR:
 		return moz_gtk_progressbar_paint(drawable, rect,
@@ -1960,9 +1620,6 @@ moz_gtk_widget_paint(GtkThemeWidgetType widget, GdkDrawable * drawable,
 	case MOZ_GTK_TAB:
 		return moz_gtk_tab_paint(drawable, rect, cliprect,
 		                         flags);
-		break;
-	case MOZ_GTK_LISTBOX:
-		return moz_gtk_listbox_paint(drawable, rect, cliprect);
 		break;
 	case MOZ_GTK_SPINBUTTON:
 		return moz_gtk_spinbutton_paint(drawable, rect, cliprect, state, flags);
