@@ -1054,7 +1054,7 @@ MCObject *MCStack::getAVid(Chunk_term type, uint4 inid)
 	{
 		if (tobj->getid() == inid)
 			return tobj;
-		tobj = (MCControl *)tobj->next();
+		tobj = tobj->next();
 	}
 	while (tobj != objs);
 	return NULL;
@@ -1093,7 +1093,7 @@ bool MCStack::getAVname(Chunk_term type, MCNameRef p_name, MCObject*& r_object)
 			r_object = tobj;
             return true;
         }
-		tobj = (MCControl *)tobj->next();
+		tobj = tobj->next();
 	}
 	while (tobj != objs);
 	return false;
