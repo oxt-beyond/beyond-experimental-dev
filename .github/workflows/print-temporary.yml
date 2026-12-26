@@ -18,129 +18,23 @@ env:
   RELEASE: https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/v0.2.10/OXT-Beyond-0.2.10
 
 jobs:
-  windows:
-    name: New engine, Windows
-    runs-on: windows-2022
-    timeout-minutes: 200
-    defaults:
-      run:
-        shell: pwsh
-    env:
-      BUILDTYPE: Release
-      BUILD_PLATFORM: win-x86_64
-      WINSDK_VERSION: 10.0.17763.0
-      WINSDK_COMPONENT: Microsoft.VisualStudio.Component.Windows10SDK.17763
-      CYGPATH: C:\cygwin64
-      PREBUILT_WIN32_SUBPLATFORMS: v143_static_release
-      PREBUILT_STRICT: '1'
-    steps:
-      - name: Check out
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: The engine of an earlier run
-        id: built
-        uses: actions/cache/restore@v6
-        with:
-          path: new-engine
-          key: print-temporary-windows-${{ hashFiles('engine/src/**', 'libgraphics/**', 'libfoundation/**') }}
-      - name: Check Visual Studio 2022
-        id: vs
-        if: steps.built.outputs.cache-hit != 'true'
-        timeout-minutes: 45
-        run: ./tools/ci/install-vs-components.ps1 -WindowsSdkVersion $env:WINSDK_VERSION -WindowsSdkComponent $env:WINSDK_COMPONENT -LogDir "$env:RUNNER_TEMP\build-logs\vs-installer"
-      - name: Install Cygwin
-        if: steps.built.outputs.cache-hit != 'true'
-        timeout-minutes: 20
-        uses: cygwin/cygwin-install-action@v7
-        with:
-          platform: x86_64
-          install-dir: C:\cygwin64
-          add-to-path: 'false'
-          packages: flex bison m4 gawk sed grep curl tar bzip2 make
-      # those of main's build of cdc66d58, made from the same sources
-      - name: Prebuilt libraries
-        if: steps.built.outputs.cache-hit != 'true'
-        uses: actions/download-artifact@v8
-        with:
-          name: prebuilt-libraries-win-x86_64
-          path: prebuilt/packaged
-          run-id: '51927994743'
-          github-token: ${{ github.token }}
-      - name: Fetch prebuilt libraries
-        if: steps.built.outputs.cache-hit != 'true'
-        timeout-minutes: 30
-        shell: C:\cygwin64\bin\bash.exe --login -o igncr '{0}'
-        run: |
-          set -eo pipefail
-          cd "$(cygpath -u "$GITHUB_WORKSPACE")/prebuilt"
-          export PREBUILT_LOCAL_DIR="$PWD/packaged"
-          echo "PREBUILT_LOCAL_DIR=$(cygpath -w "$PREBUILT_LOCAL_DIR")" >> "$GITHUB_ENV"
-          ./fetch-libraries.sh win32 x86_64
-      - name: Configure (config.py and gyp)
-        if: steps.built.outputs.cache-hit != 'true'
-        timeout-minutes: 20
-        run: ./tools/ci/build-windows.ps1 -Stage configure
-      - name: Build the standalone engine
-        if: steps.built.outputs.cache-hit != 'true'
-        timeout-minutes: 150
-        env:
-          VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
-        run: |
-          Select-String -Path build-win-x86_64\livecode\livecode.sln -Pattern '"standalone"' | ForEach-Object { Write-Host $_.Line }
-          ./tools/ci/build-windows.ps1 -Stage build -Target '_engine_\standalone'
-      - name: What went wrong in the build
-        if: failure()
-        shell: bash
-        run: |
-          L=build-win-x86_64/msbuild.log
-          [ -f "$L" ] || exit 0
-          printf '::error title=build::'
-          grep -aE 'error|MSB[0-9]+' "$L" | sort -u | tail -40 | cut -c1-300 | sed -e 's/%/%25/g' -e 's/$/%0A/' | tr -d '\r\n'
-          echo
-      - name: Keep the engine
-        if: steps.built.outputs.cache-hit != 'true'
-        run: |
-          New-Item -ItemType Directory -Force new-engine | Out-Null
-          Copy-Item build-win-x86_64\livecode\Release\standalone-community.exe new-engine\
-          Get-ChildItem new-engine | Format-Table Name, Length | Out-String | Write-Host
-      - name: Save the engine for the next run
-        if: steps.built.outputs.cache-hit != 'true'
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          path: new-engine
-          key: print-temporary-windows-${{ hashFiles('engine/src/**', 'libgraphics/**', 'libfoundation/**') }}
-      - name: Hand the engine on
-        uses: actions/upload-artifact@v7
-        with:
-          name: print-engine-windows
-          path: new-engine
-          if-no-files-found: error
-          retention-days: 1
-
-  check-windows:
-    name: Pages, ${{ matrix.runner }}
-    needs: windows
+  # the page of the released engine, for a picture of before and after
+  released:
+    name: Page of 0.2.10, ${{ matrix.runner }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        runner: [ windows-2022, windows-2025 ]
+        runner: [ windows-2022, macos-15 ]
     defaults:
       run:
         shell: bash
-    steps: &steps
+    steps:
       - name: Check out
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: The engine
-        uses: actions/download-artifact@v8
-        with:
-          name: print-engine-${{ runner.os == 'macOS' && 'mac' || 'windows' }}
-          path: new-engine
       - name: Visual styles
         if: runner.os == 'Windows'
         continue-on-error: true
@@ -151,20 +45,17 @@ jobs:
       - name: Package
         run: |
           if [ "$RUNNER_OS" = macOS ]; then
-            F=mac-universal-core.zip; PY=python3; P=mac-universal; E=new-engine/Standalone-Community
+            F=mac-universal-core.zip; PY=python3; P=mac-universal
           else
-            F=win-x86_64-core-portable.zip; PY=python; P=win-x86_64; E=new-engine/standalone-community.exe
+            F=win-x86_64-core-portable.zip; PY=python; P=win-x86_64
           fi
-          { echo "PY=$PY"; echo "P=$P"; echo "E=$E"; } >> "$GITHUB_ENV"
+          { echo "PY=$PY"; echo "P=$P"; } >> "$GITHUB_ENV"
           curl -sSfL -o "$RUNNER_TEMP/p.zip" "$RELEASE-$F"
       - name: The released engine
         run: $PY tools/ci/print-temporary.py "$RUNNER_TEMP/p.zip" $P released
-      - name: The new engine
-        if: ${{ !cancelled() }}
-        run: $PY tools/ci/print-temporary.py "$RUNNER_TEMP/p.zip" $P new $E
       - name: The page
         if: ${{ !cancelled() }}
-        run: $PY tools/ci/pack-temporary.py "$RUNNER_TEMP/new/dark-library.pdf" 0
+        run: $PY tools/ci/pack-temporary.py "$RUNNER_TEMP/released/dark-library.pdf" 0
       - name: The page, further
         if: ${{ !cancelled() }}
-        run: $PY tools/ci/pack-temporary.py "$RUNNER_TEMP/new/dark-library.pdf" 10
+        run: $PY tools/ci/pack-temporary.py "$RUNNER_TEMP/released/dark-library.pdf" 10
