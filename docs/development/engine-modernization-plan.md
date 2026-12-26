@@ -248,7 +248,7 @@ number only, and takes a name for TERM.
 | Names and addresses | `socket_address.cpp`; this computer's own address in `sysw32network.cpp` and `sysosxnetwork.cpp` | Moved |
 | Opening, accepting and closing | `socket_open.cpp` | Moved. A socket is made in one place, and a connection is taken in one place for every platform. |
 | Reading and writing | `socket_io.cpp` | Moved, all but the part that is encrypted. |
-| TLS | `opensslsocket.cpp` | What is left there, 660 lines. |
+| TLS | `opensslsocket.cpp` | What is left there, some 700 lines. |
 | The list of the sockets | `socket_list.cpp` | It was two global variables that twelve files used. It has an owner. |
 | Watching the sockets on Linux, macOS and Android | `sysunxsocketwatch.cpp`, `socket_events.cpp`; the pipe that wakes its thread, which `open process` has too, in `sysunxpipe.cpp` | Written anew. A thread looked through the engine's own list while the engine changed it. The new one knows nothing of the engine: it is given what to watch, and gives back what it found. |
 | Watching them on Windows | `w32dcw32.cpp`; `socket_events.cpp` for an engine without windows | Windows itself tells the engine, with messages or events. |
@@ -287,6 +287,20 @@ sends the open message before its `socketError` on macOS and Linux, and only the
 port on macOS and Linux and in the number of a handle on Windows; a listener secures
 no connection on Windows; and the server engine sends no messages of sockets.
 
+**Secure sockets** were looked at once more ([#NNN](https://github.com/oxt-beyond/beyond-experimental-dev/pull/NNN) of the development repository), with servers that each do something wrong: one is a stranger,
+one hangs up, one speaks no TLS, one breaks off into something else, one is slow and
+one says nothing (`tools/ci/tls_errors_check.py`). Fixed are:
+
+* All: OpenSSL keeps the errors of a thread in one list, and what one connection had
+  left there ended another. Each keeps its own now. `encrypt` and `decrypt` had the
+  same fault.
+* Linux and macOS: the engine kept a processor busy while a connection waited for the
+  server's part of the handshake.
+* Windows and macOS: a `read from socket` right after `open secure socket` could close
+  the connection.
+* All: a folder in the `sslCertificates` gave no certificate, and on Linux neither did
+  a system that has them as single files.
+
 **What wakes the engine** is done ([#NNN](https://github.com/oxt-beyond/beyond-experimental-dev/pull/NNN) of the development repository). An engine sleeps when there is nothing for it to do, and each platform has a way of its own to end that when another thread has something for it.
 
 | Part | Where | What was done |
@@ -317,6 +331,41 @@ can, `tools/ci/tests/test_server_wait.py` looks at the engine of a server, and
 
 **Left as it was:** `wait for messages` is over at once in the engine of a server on
 Linux when there is something on its input, or that is at its end.
+
+**The clipboard and drag and drop** are done ([#NNN](https://github.com/oxt-beyond/beyond-experimental-dev/pull/NNN) of the development repository): `copy`, `cut` and `paste`, the `clipboardData`, the `dragData` and their raw and full relatives, and what goes between a stack and other programs with them. `clipboard.cpp` has a seam since LiveCode 8: the script's side knows nothing of a platform, and each platform has a class of its own below it.
+
+| Part | Where | What was done |
+| --- | --- | --- |
+| What all platforms share | `clipboard.cpp` | It is locked, changed and unlocked by an object, as one. Every caller did it by hand, and one that gave up in between left the clipboard cut off. |
+| The forms of files, web pages and bitmaps | `clipboardformats.cpp` | Moved out of the files of three platforms, which only that platform built. It knows nothing of a platform, and is tested on all of them. |
+| What other programs get on Linux | `lnx-selection.cpp` | Moved out of `lnxdclnx.cpp`, and then taught to send what is large in pieces. |
+| The three platforms | `lnx-clipboard.cpp`, `w32-clipboard.cpp` and `w32dnd.cpp`, `mac-clipboard.mm` and `mac-pasteboard.mm` | They stay where they were. |
+
+**The tests** have a second program on each platform, written for this, that copies,
+pastes and drags with the mouse: `clipboard_exchange_check.py` for Linux,
+`windows_exchange_check.py` and `mac_exchange_check.py` in `tools/ci`. The C++ tests
+give the shared part a clipboard of their own (`test_clipboard.cpp`), and look at the
+forms (`test_clipboard_formats.cpp`) and at two of the platforms
+(`test_w32_clipboard.cpp`, `test_mac_clipboard.mm`); `tests/lcs/core/engine/clipboard`
+has what a script sees. Fixed are:
+
+* All: `copy` and `cut` of an object left the text or picture that had been copied
+  before beside it; an array with "text" and "html" lost one of them; `cut` deleted
+  what the clipboard had not taken; and something dragged across a stack was taken
+  from the program that dragged it.
+* Linux and macOS: text from a browser lost its accents.
+* Linux: other programs got nothing of more than 16 MB; what had been copied stayed in
+  memory; and the text of a field was unselected when another program copied something.
+* Windows: `the dragAction` in `dragEnd` said "copy" for a move and "move" for a copy;
+  there was no `dragImage`; and nothing could be copied or pasted while another
+  program had the clipboard open, as Windows' own history of it does after each copy.
+* macOS: `the dragAction` in `dragEnd` was always "none"; "+" and "%" in the names of
+  files were lost; and web text in UTF-16 did not arrive.
+
+**Left as they were**, because scripts may count on them: `the clipboardData` has no
+"styledText" among its keys; the `rawClipboardData["public.file-url"]` is a path on
+macOS; `the htmlText` takes a `<meta>` tag at its word; and on Android the clipboard is
+always empty, as the engine has no part for it there.
 
 **Randomness, the environment and the locale** are done ([#16](https://github.com/oxt-beyond/beyond-experimental-dev/pull/16) of the development repository), and Windows' registry with them.
 
@@ -513,10 +562,10 @@ calls that took Carbon's place are in `dskmacfiles.cpp` (section 2.1), and proce
 shell commands and the environment are out of all three, and the registry out of
 `dskw32.cpp` (section 2.5). Sockets were in a file of their
 own, which is taken apart, and what wakes the engine up has files of its own
-(section 2.5). Events, input and the clipboard are next. In every
-platform, in this order: paths; files and folders; processes, environment and shell
-(and Windows' registry); sockets and wake-up; events, input and clipboard; windows,
-scaling, theme, graphics and printing.
+(section 2.5). So has what the clipboard and drag and drop make of files, pages and
+pictures. Events and input are next. In every platform, in this order: paths; files
+and folders; processes, environment and shell (and Windows' registry); sockets and
+wake-up; events, input and clipboard; windows, scaling, theme, graphics and printing.
 
 * An extraction moves code before it changes it. The old entry points stay and
   call the new ones.
