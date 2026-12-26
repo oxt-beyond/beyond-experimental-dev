@@ -39,8 +39,8 @@ public:
 	virtual double Now(void) = 0;
 
 	// Wait for a number of seconds, or until there is something for the
-	// engine to read: from a socket or a process, or from p_descriptor if it
-	// is not 0. Whether there was.
+	// engine to do: from another thread, a socket or a process, or from
+	// p_descriptor if it is not -1. Whether there was.
 	virtual bool Wait(double p_duration, int p_descriptor) = 0;
 };
 

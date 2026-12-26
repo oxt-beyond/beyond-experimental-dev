@@ -29,7 +29,7 @@ folder is in its place in `tools/pages`.
 
 | Page | What it is for |
 | --- | --- |
-| `index.html` | The front page: "There's another road for your stacks." A stack window that reads a stack dropped on it, four numbers, the stack checker with a sample report and three more ways to try OXT-Beyond, every stack format it opens, what is in it (each with the release it arrived in), the Stack Player, what it isn't yet, the 3D work in the preview, and the downloads, always the stable release and the preview side by side, with this computer's files marked. |
+| `index.html` | The front page: "There's another road for your stacks." A stack window that reads a stack dropped on it, four numbers, the stack checker with a sample report and three more ways to try OXT-Beyond, every stack format it opens, what is in it (each with the release it arrived in), the Stack Player, what it isn't yet, the 3D work, and the downloads, always the stable release and the pre-release side by side, with this computer's files marked. |
 | `check.html` | The stack checker. Drop a stack, a script-only stack, a HyperCard stack or a `.zip` of them: it reports the format and the LiveCode that saved it, the widgets, the libraries its scripts call, the platforms it was set up for, passwords and damage, then what to do next. Two of LiveCode Community's sample stacks are there to try. Nothing is uploaded, and nothing in the stack runs. |
 | `in-house.html` | "Free for your in-house tools": the GPL in plain words, a "Who will get a copy?" helper with seven cases (each quotes the licence and links where it comes from), three example tools, E2NB, where OXT-Beyond doesn't fit, where to ask a lawyer, and the sources. It says it is not legal advice. |
 | `guide.html` | Coming from LiveCode: five steps to try it, what opens, where its files live beside LiveCode, where each library went (tsNet, mergJSON, revDB, the browser widget and more), what is different, where every feature stands (Ready today, In the preview, Experimental, Not available, Not tested yet, with a filter for each), where OXT-Beyond comes from, and how to report a stack that doesn't open. A bar under the top one follows the reader through the page. |
@@ -131,23 +131,22 @@ on the site it is about to deploy).
 The pages are written by hand, and every fact on them names its release
 or its date. With each release:
 
-1. **Downloads.** The front page's Downloads link the files of v0.2.7
-   (stable) and v0.2.8-dp.2.1 (preview), with their sizes as GitHub's
+1. **Downloads.** The front page's Downloads link the files of v0.2.10
+   (stable) and v0.2.8-experimental.6 (the pre-release, from
+   beyond-experimental), with their sizes as GitHub's
    release page gives them (MB and GB of 1,024). Point both at
    the new releases, and keep offering both. The checker's report names
    them too (`STABLE` and `PREVIEW` in `assets/stackcheck.js`, which a
    test holds to the downloads).
 2. **Where everything stands.** The guide's board is the one list to move
-   a feature along as it changes (Preview to Ready when 0.2.8 is stable,
-   for instance), with the release named on each.
+   a feature along as it changes (Preview to Ready when it comes into
+   a stable release, for instance), with the release named on each.
 3. **Not tested yet:** stacks from LiveCode 10 and 11, and round trips
    back to LiveCode. The pages and the checker say so; change them when
    that is tested.
-4. **The 3D clips** show box3dxt and render3dxt, in the preview since
-   0.2.8-dp.2.1. Their chips say so; move them to the stable release's
-   when 0.2.8 is stable.
-5. **Dates.** The footers and the page comments say "as of 21 November
-   2026"; change them with the facts.
+4. **The 3D clips** show box3dxt and render3dxt, built in since 0.2.8.
+   Their chips say so.
+5. **Dates.** The guide says "as of 26 December 2026"; change them with the facts.
 
 And always:
 
@@ -166,7 +165,7 @@ change:
 
 | Claim | Source |
 | --- | --- |
-| Stable 0.2.7 of 10 November 2026; preview 0.2.8-dp.2.1 of 21 November; file sizes | The GitHub releases; `CHANGELOG.md` |
+| Stable 0.2.10 of 26 December 2026; Experimental 6 (0.2.8-experimental.6) of 10 December; file sizes | The GitHub releases; `CHANGELOG.md` |
 | The browser widget and revBrowser on Chromium 156 on Windows and Linux x86-64 in 0.2.8-dp.2 (Chromium 74 before; the Mac's unchanged; none on 64-bit ARM Linux) | `CHANGELOG.md` 0.2.8-dp.2; `README.md` |
 | tsNetCompat (dp.2); WebSockets on the web, MySQL 8.4 and SCRAM logins, Beyond's engine for new Android stacks (dp.1) | `CHANGELOG.md` |
 | Its own folders for preferences, caches and logs; no licence file in `%APPDATA%\RunRev\Licenses` after 0.2.9 | `README.md`, "Where OXT-Beyond keeps your files" |

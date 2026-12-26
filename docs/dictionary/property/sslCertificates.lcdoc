@@ -36,8 +36,9 @@ sockets should use to authenticate.
 
 When a secure socket connection needs to authenticate it will look
 through the <sslCertificates> line by line. If a line is a path to a
-folder, each file in that folder will be searched for SSL certificates.
-If a line is a file, that file will be searched for SSL certificates.
+folder, each file in that folder whose name ends with ".pem" will be
+searched for SSL certificates. If a line is a file, that file will be
+searched for SSL certificates.
 
 >*Important:* If you specify relative paths in the <sslCertificates>
 > property they will be interpreted relative to the defaultFolder at the
@@ -78,6 +79,9 @@ Before version 4.5 it was necessary to set the <sslCertificates>
 property to the root certificates that HTTPS connections should be
 verified against. Support has now been added to locate and load the root
 certificates installed (and kept up to date) as part of the OS.
+
+In LiveCode, and in OXT-Beyond up to version 0.2.9, no certificate in a
+folder was found.
 
 References: encrypt (command), Standalone Application Settings (glossary),
 standalone application (glossary), property (glossary), 

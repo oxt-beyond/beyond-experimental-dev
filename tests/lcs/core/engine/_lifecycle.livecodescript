@@ -60,6 +60,28 @@ on startUp
       end try
       quit 5
    end if
+   if _once("quit with events waiting") then
+      repeat 3 times
+         create invisible stack "Gone"
+         set the title of stack "Gone" to "One"
+         set the title of stack "Gone" to "Two"
+         -- (which looks for events, and leaves them)
+         get the mouse
+         delete stack "Gone"
+      end repeat
+      get the mouse
+      quit 7
+   end if
+   if _once("quit with a menu") then
+      create invisible stack "Menu"
+      set the defaultStack to "Menu"
+      create button "Menu"
+      set the style of button "Menu" to "menu"
+      set the menuMode of button "Menu" to "pulldown"
+      set the text of button "Menu" to "One/O" & return & "Two/T"
+      go invisible stack "Menu"
+      quit 7
+   end if
    if _once("exit to top in startUp") then
       send "_later" to me in 50 milliseconds
       exit to top

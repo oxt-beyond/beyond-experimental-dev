@@ -24,6 +24,7 @@
 
 #include <gdk/gdk.h>
 
+#include "clipboardformats.h"
 #include "globals.h"
 #include "lnxdc.h"
 #include "lnxprefix.h"
@@ -210,154 +211,14 @@ MCStringRef MCLinuxRawClipboard::GetKnownTypeString(MCRawClipboardKnownType p_ty
 
 MCDataRef MCLinuxRawClipboard::EncodeFileListForTransfer(MCStringRef p_list) const
 {
-    // Split the string up into individual paths
-    MCAutoArrayRef t_path_list;
-    if (!MCStringSplit(p_list, MCSTR("\n"), NULL, kMCStringOptionCompareExact, &t_path_list))
-        return NULL;
-    
-    // Create an output string
-    MCAutoStringRef t_modified_path_list;
-    if (!MCStringCreateMutable(0, &t_modified_path_list))
-        return NULL;
-    
-    // Loop over the paths in the file list
-    for (uindex_t i = 1; i <= MCArrayGetCount(*t_path_list); i++)
-    {
-        // Get the path at this index (and sanity-check it)
-        MCValueRef t_path;
-        if (!MCArrayFetchValueAtIndex(*t_path_list, i, t_path))
-            return NULL;
-        MCAssert(MCValueGetTypeCode(t_path) == kMCValueTypeCodeString);
-        
-        // OXT-Beyond: an empty line, as after the last of the paths of a list
-        // that a script made, is no file: others got a "file://" for it
-        if (MCStringIsEmpty((MCStringRef)t_path))
-            continue;
-        
-        // Encode the string as UTF-8 data and then URL encode it
-        MCAutoStringRef t_encoded_path;
-        MCU_urlencode((MCStringRef)t_path, true, &t_encoded_path);
-        
-        // Unfortunately, URL encoding also replaces the '/' characters - undo
-        // that.
-        MCAutoStringRef t_fixed_path;
-        if (!MCStringMutableCopy(*t_encoded_path, &t_fixed_path))
-            return NULL;
-        if (!MCStringFindAndReplace(*t_fixed_path, MCSTR("%2F"), MCSTR("/"), kMCStringOptionCompareExact))
-            return NULL;
-
-        // It is also form encoding, which writes a space as "+" (and a "+"
-        // as "%2B"); in a URI "+" is itself, so other programs got
-        // "my+file.txt" for "my file.txt". Every "+" left was a space.
-        if (!MCStringFindAndReplace(*t_fixed_path, MCSTR("+"), MCSTR("%20"), kMCStringOptionCompareExact))
-            return NULL;
-
-        // Build up the modified path. The XDND protocol specifies that paths
-        // are given as fully-qualified URLs but, in practice, a large number
-        // of apps elide the hostname. We do that here for simplicity.
-        //
-        // Note that the line termination is CRLF
-        if (!MCStringAppendFormat(*t_modified_path_list, "file://%@%@\r\n", kMCEmptyString, *t_fixed_path))
-            return NULL;
-    }
-    
-    // Convert the encoded string to data (we just want to grab the bytes so the
-    // native encoding is used here).
-    MCDataRef t_encoded;
-    if (!MCStringEncode(*t_modified_path_list, kMCStringEncodingNative, false, t_encoded))
-        return NULL;
-    
-    // Done
-    return t_encoded;
+    MCDataRef t_uris = NULL;
+    return MCClipboardFilesToURIList(p_list, t_uris) ? t_uris : NULL;
 }
 
 MCStringRef MCLinuxRawClipboard::DecodeTransferredFileList(MCDataRef p_data) const
 {
-    // We need to convert the data to a string, preserving all the byte values,
-    // as the URL decoding routine expects a stringref.
-    MCAutoStringRef t_encoded_string;
-    if (!MCStringCreateWithBytes(MCDataGetBytePtr(p_data), MCDataGetLength(p_data), kMCStringEncodingNative, false, &t_encoded_string))
-        return NULL;
-    
-    // Split it into its lines, each of which is the URI of a file. They end
-    // with a CRLF, the last one too (RFC 2483); some programs write a line feed
-    // alone.
-    //
-    // OXT-Beyond: they are split before they are decoded. The decoder makes a
-    // line feed of a CRLF, and the list was split at CRLFs after it, which
-    // found one line: each path but the first kept its "file://", and after the
-    // last, or the only one, came an empty line.
-    MCAutoStringRef t_lines;
-    if (!MCStringMutableCopy(*t_encoded_string, &t_lines) ||
-        !MCStringFindAndReplaceChar(*t_lines, '\r', '\n', kMCStringOptionCompareExact))
-        return NULL;
-    MCAutoArrayRef t_uri_list;
-    if (!MCStringSplit(*t_lines, MCSTR("\n"), NULL, kMCStringOptionCompareExact, &t_uri_list))
-        return NULL;
-    
-    // Output list
-    MCAutoListRef t_output_list;
-    if (!MCListCreateMutable('\n', &t_output_list))
-        return NULL;
-    
-    // Loop over the URIs and convert to the expected form
-    for (uindex_t i = 1; i <= MCArrayGetCount(*t_uri_list); i++)
-    {
-        // Get the URI at this index (and sanity-check it)
-        MCStringRef t_uri;
-        if (!MCArrayFetchValueAtIndex(*t_uri_list, i, (MCValueRef&)t_uri))
-            return NULL;
-        MCAssert(MCValueGetTypeCode(t_uri) == kMCValueTypeCodeString);
-        
-        // What is between a CR and its LF, and after the last CRLF, is no
-        // line, and one that starts with "#" is a comment
-        if (MCStringIsEmpty(t_uri) || MCStringBeginsWithCString(t_uri, (const char_t*)"#", kMCStringOptionCompareExact))
-            continue;
-        
-        // URL-decode the string and convert from UTF-8. The decoder is a form
-        // decoder, which reads "+" as a space, but in a URI "+" is itself (a
-        // file "a+b.txt" from another program arrived as "a b.txt"): keep it.
-        MCAutoStringRef t_uri_string;
-        if (!MCStringMutableCopy(t_uri, &t_uri_string) ||
-            !MCStringFindAndReplace(*t_uri_string, MCSTR("+"), MCSTR("%2B"), kMCStringOptionCompareExact))
-            return NULL;
-        MCAutoStringRef t_path;
-        MCU_urldecode(*t_uri_string, true, &t_path);
-        
-        // Create a mutable copy of this path
-        MCAutoStringRef t_modified_path;
-        if (!MCStringMutableCopy(*t_path, &t_modified_path))
-            return NULL;
-        
-        // Remove any "file://" prefix that the path has
-        if (MCStringBeginsWithCString(*t_modified_path, (const char_t*)"file:///", kMCStringOptionCompareExact))
-        {
-            // Remove the "file://" prefix
-            MCStringRemove(*t_modified_path, MCRangeMake(0, 7));
-        }
-        else if (MCStringBeginsWithCString(*t_modified_path, (const char_t*)"file://", kMCStringOptionCompareExact))
-        {
-            // Find the end of the hostname portion of the path. Without one
-            // there is no path
-            uindex_t t_end;
-            if (!MCStringFirstIndexOfChar(*t_modified_path, '/', 7, kMCStringOptionCompareExact, t_end))
-                continue;
-            // Remove everything before that slash, which starts the path
-            // (removing t_end-1 chars left the hostname's last letter in
-            // front of it: "file://host/x" became "t/x")
-            MCStringRemove(*t_modified_path, MCRangeMake(0, t_end));
-        }
-        
-        // Append to the list
-        if (!MCListAppend(*t_output_list, *t_modified_path))
-            return NULL;
-    }
-    
-    // Return the list as a string
-    MCStringRef t_paths;
-    if (!MCListCopyAsString(*t_output_list, t_paths))
-        return NULL;
-    return t_paths;
+    MCStringRef t_files = NULL;
+    return MCClipboardFilesFromURIList(p_data, t_files) ? t_files : NULL;
 }
 
 MCDataRef MCLinuxRawClipboard::EncodeHTMLFragmentForTransfer(MCDataRef p_html) const
@@ -367,32 +228,8 @@ MCDataRef MCLinuxRawClipboard::EncodeHTMLFragmentForTransfer(MCDataRef p_html) c
 
 MCDataRef MCLinuxRawClipboard::DecodeTransferredHTML(MCDataRef p_html) const
 {
-    // OXT-Beyond: HTML is UTF-8, but some programs give it as UTF-16: Chromium
-    // what is dragged from it, and Firefox did so for years. It starts with a
-    // byte order mark, or is known by the zero byte of its first character,
-    // which UTF-8 never has. (Each letter had a zero before it here.)
-    const byte_t *t_bytes = MCDataGetBytePtr(p_html);
-    uindex_t t_length = MCDataGetLength(p_html);
-    if (t_length < 2)
-        return MCValueRetain(p_html);
-    
-    bool t_marked_le = t_bytes[0] == 0xFF && t_bytes[1] == 0xFE;
-    bool t_marked_be = t_bytes[0] == 0xFE && t_bytes[1] == 0xFF;
-    MCStringEncoding t_encoding;
-    if (t_marked_le || (t_bytes[0] != 0 && t_bytes[1] == 0))
-        t_encoding = kMCStringEncodingUTF16LE;
-    else if (t_marked_be || (t_bytes[0] == 0 && t_bytes[1] != 0))
-        t_encoding = kMCStringEncodingUTF16BE;
-    else
-        return MCValueRetain(p_html);
-    
-    uindex_t t_mark = t_marked_le || t_marked_be ? 2 : 0;
-    MCAutoStringRef t_html;
-    MCDataRef t_utf8 = NULL;
-    if (!MCStringCreateWithBytes(t_bytes + t_mark, (t_length - t_mark) & ~1, t_encoding, false, &t_html)
-        || !MCStringEncode(*t_html, kMCStringEncodingUTF8, false, t_utf8))
-        return NULL;
-    return t_utf8;
+    MCDataRef t_html = NULL;
+    return MCClipboardHTMLToUTF8(p_html, t_html) ? t_html : NULL;
 }
 
 const MCLinuxRawClipboardItem* MCLinuxRawClipboard::GetSelectionItem() const
@@ -409,12 +246,12 @@ GdkAtom MCLinuxRawClipboard::CopyAtomForType(MCStringRef p_type)
         return 0;
     
     // Encode the type string as UTF-8
-    MCAutoDataRef t_encoded_type;
-    if (!MCStringEncode(p_type, kMCStringEncodingUTF8, false, &t_encoded_type))
+    MCAutoStringRefAsUTF8String t_encoded_type;
+    if (!t_encoded_type.Lock(p_type))
         return 0;
     
     // Get the atom for this string
-    return gdk_atom_intern((const gchar*)MCDataGetBytePtr(*t_encoded_type), FALSE);
+    return gdk_atom_intern(*t_encoded_type, FALSE);
 }
 
 MCStringRef MCLinuxRawClipboard::CopyTypeForAtom(GdkAtom p_atom)
@@ -451,7 +288,7 @@ bool MCLinuxRawClipboard::IsOwned() const
     // program copy something, with shell(), still found what it had copied
     // itself. The X server knows. (What is dragged belongs to the window that
     // it comes from.)
-    if (m_selection == GDK_SELECTION_CLIPBOARD || m_selection == GDK_SELECTION_PRIMARY)
+    if (HasGDK() && (m_selection == GDK_SELECTION_CLIPBOARD || m_selection == GDK_SELECTION_PRIMARY))
     {
         GdkDisplay *t_display = GetDisplay();
         return x11::XGetSelectionOwner(x11::gdk_x11_display_get_xdisplay(t_display),
@@ -473,25 +310,26 @@ static bool SelectionClearFilter(GdkEvent *p_event, void *p_selection)
 
 bool MCLinuxRawClipboard::PushUpdates()
 {
-#ifndef _SERVER
-    // Fail if GDK isn't available
-    if (!HasGDK())
-        return false;
-    
     // Do nothing if there are no changes to push
     if (!m_dirty)
         return true;
     
-    // Take ownership of the selection
-    if (!gdk_selection_owner_set_for_display(GetDisplay(), GetClipboardWindow(), m_selection, GDK_CURRENT_TIME, TRUE))
-        return false;
-    
-    // Another program may have had it since we did. If the event that says so
-    // is still to be handled, it is about the past now
-    MCScreenDC *dc = (MCScreenDC*)MCscreen;
-    GdkEvent *t_event = NULL;
-    while (dc->TakeFilteredEvent(SelectionClearFilter, t_event, &m_selection))
-        gdk_event_free(t_event);
+#ifndef _SERVER
+    // Without GDK there is nobody to share the clipboard with
+    if (HasGDK())
+    {
+        // Take ownership of the selection
+        if (!gdk_selection_owner_set_for_display(GetDisplay(), GetClipboardWindow(), m_selection, GDK_CURRENT_TIME, TRUE))
+            return false;
+        
+        // Another program may have had it since we did. If the event that says so
+        // is still to be handled, it is about the past now
+        MCScreenDC *dc = (MCScreenDC*)MCscreen;
+        GdkEvent *t_event = NULL;
+        while (dc->TakeFilteredEvent(SelectionClearFilter, t_event, &m_selection))
+            gdk_event_free(t_event);
+    }
+#endif
     
     // Copy the item so that we still have the data even if the clipboard is
     // cleared after the push
@@ -504,19 +342,14 @@ bool MCLinuxRawClipboard::PushUpdates()
     // We now own the selection
     m_owned = true;
     m_dirty = false;
-#endif
     return true;
 }
 
 bool MCLinuxRawClipboard::PullUpdates()
 {
-#ifndef _SERVER
-    // Fail if GDK isn't available
-    if (!HasGDK())
-        return false;
-    
-    // If we're still the owner of the clipboard, do nothing
-    if (IsOwned())
+    // If we're still the owner of the clipboard, or nobody else can change it,
+    // do nothing
+    if (IsOwned() || !HasGDK())
         return true;
     
     // Release the current clipboard contents
@@ -527,14 +360,14 @@ bool MCLinuxRawClipboard::PullUpdates()
     m_item = m_selected_item = NULL;
     m_owned = false;
     
+    // What has been changed here since is gone with them
+    m_dirty = false;
+    
     // Create a new item for the new contents
     m_external_data = true;
     m_slow_owner = false;
     m_item = new (nothrow) MCLinuxRawClipboardItem(this, m_selection, m_drag_context);
     return (m_item != NULL);
-#else
-    return true;
-#endif
 }
 
 #ifndef _SERVER
@@ -548,12 +381,14 @@ static bool SelectionRequestRefused(const GdkEvent *p_notify)
 }
 
 // The events that matter while the clipboard manager saves the clipboard: its
-// requests for the data, and its answer to the request to save it.
-static bool ClipboardStoreFilter(GdkEvent *p_event, void *)
+// requests for the data, what it takes in pieces, and its answer to the request
+// to save it.
+static bool ClipboardStoreFilter(GdkEvent *p_event, void *p_dc)
 {
     static GdkAtom s_manager = gdk_atom_intern_static_string("CLIPBOARD_MANAGER");
     static GdkAtom s_save_targets = gdk_atom_intern_static_string("SAVE_TARGETS");
-    if (p_event->type == GDK_SELECTION_REQUEST)
+    if (p_event->type == GDK_SELECTION_REQUEST ||
+        static_cast<MCScreenDC*>(p_dc)->IsSelectionTransfer(p_event))
         return true;
     return p_event->type == GDK_SELECTION_NOTIFY &&
            p_event->selection.selection == s_manager &&
@@ -600,7 +435,8 @@ bool MCLinuxRawClipboard::FlushData()
     // The targets the manager is to save: every representation of the data,
     // but not the special targets (TARGETS, MULTIPLE, TIMESTAMP), which
     // CopyTargets lists last
-    MCAutoDataRef t_targets(CopyTargets());
+    MCAutoDataRef t_targets;
+    t_targets.Give(CopyTargets());
     if (*t_targets == NULL)
         return false;
     uindex_t t_count = MCDataGetLength(*t_targets) / sizeof(gulong);
@@ -629,7 +465,7 @@ bool MCLinuxRawClipboard::FlushData()
     while (!s_clipboard_store_timeout)
     {
         GdkEvent *t_event = NULL;
-        if (!dc->GetFilteredEvent(ClipboardStoreFilter, t_event, NULL, true))
+        if (!dc->GetFilteredEvent(ClipboardStoreFilter, t_event, dc, true))
             continue;
         
         bool t_done = false;
@@ -638,6 +474,8 @@ bool MCLinuxRawClipboard::FlushData()
             dc->HandleSelectionRequest(t_event);
             gdk_display_flush(GetDisplay());
         }
+        else if (t_event->type != GDK_SELECTION_NOTIFY)
+            dc->HandleSelectionTransfer(t_event);
         else
         {
             // The manager may not have been able to save it
@@ -804,6 +642,7 @@ MCLinuxRawClipboardItem::MCLinuxRawClipboardItem(MCLinuxRawClipboard* p_clipboar
   MCRawClipboardItem(),
   m_clipboard(p_clipboard),
   m_data_is_external(false),
+  m_reps_are_listed(true),
   m_reps()
 {
     ;
@@ -813,10 +652,14 @@ MCLinuxRawClipboardItem::MCLinuxRawClipboardItem(MCLinuxRawClipboard* p_clipboar
   MCRawClipboardItem(),
   m_clipboard(p_clipboard),
   m_data_is_external(true),
+  m_reps_are_listed(false),
   m_reps()
 {
-    // List the representations now. Their data is fetched when it is wanted.
-    FetchExternalRepresentations(p_drag_context);
+    // List the representations now if that needs no answer from another program.
+    // Otherwise, and for their data, it is asked when they are wanted: what is
+    // about to be replaced does not matter.
+    if (p_drag_context != NULL)
+        FetchExternalRepresentations(p_drag_context);
 }
 
 MCLinuxRawClipboardItem::~MCLinuxRawClipboardItem()
@@ -829,7 +672,7 @@ MCLinuxRawClipboardItem::~MCLinuxRawClipboardItem()
 
 uindex_t MCLinuxRawClipboardItem::GetRepresentationCount() const
 {
-    // All representations are listed up-front
+    FetchExternalRepresentations(NULL);
     return m_reps.Size();
 }
 
@@ -839,7 +682,6 @@ const MCLinuxRawClipboardItemRep* MCLinuxRawClipboardItem::FetchRepresentationAt
     if (p_index >= GetRepresentationCount())
         return NULL;
     
-    // All representations are listed up-front
     return m_reps[p_index];
 }
 
@@ -907,7 +749,9 @@ bool MCLinuxRawClipboardItem::AddRepresentation(MCStringRef p_type, MCDataRef p_
     {
         // Various GNOME and KDE file managers don't like copying file lists
         // without also specifying some special MIME types.
-        MCAutoDataRef t_copy_list(UriListToCopyList(p_bytes));
+        MCAutoDataRef t_copy_list;
+        if (!MCClipboardURIListToCopiedFiles(p_bytes, &t_copy_list))
+            return false;
         AddRepresentation(MCSTR("x-special/gnome-copied-files"), *t_copy_list);
         AddRepresentation(MCSTR("application/x-kde-cutselection"), *t_copy_list);
     }
@@ -919,39 +763,6 @@ bool MCLinuxRawClipboardItem::AddRepresentation(MCStringRef p_type, MCDataRef p_
 bool MCLinuxRawClipboardItem::AddRepresentation(MCStringRef p_type, render_callback_t p_callback, void* p_context)
 {
     return false;
-}
-
-MCDataRef MCLinuxRawClipboardItem::UriListToCopyList(MCDataRef p_in)
-{
-    // Convert the bytes to a stringref
-    MCAutoStringRef t_string_in;
-    if (!MCStringCreateWithBytes(MCDataGetBytePtr(p_in), MCDataGetLength(p_in), kMCStringEncodingNative, false, &t_string_in))
-        return NULL;
-    
-    // Make mutable
-    MCAutoStringRef t_string;
-    if (!MCStringMutableCopy(*t_string_in, &t_string))
-        return NULL;
-    
-    // Convert CRLF sequences to LF
-    if (!MCStringFindAndReplace(*t_string, MCSTR("\r\n"), MCSTR("\n"), kMCStringOptionCompareExact))
-        return NULL;
-    
-    // Replace the ending LF with a NUL
-    if (!MCStringRemove(*t_string, MCRangeMake(MCStringGetLength(*t_string)-1, 1)))
-        return NULL;
-    if (!MCStringAppendChar(*t_string, '\0'))
-        return NULL;
-    
-    // Prepend a "copy" instruction
-    if (!MCStringPrepend(*t_string, MCSTR("copy\n")))
-        return NULL;
-    
-    // Re-encode to data
-    MCDataRef t_out;
-    if (!MCStringEncode(*t_string, kMCStringEncodingNative, false, t_out))
-        return NULL;
-    return t_out;
 }
 
 #ifndef _SERVER
@@ -1257,17 +1068,10 @@ void MCLinuxRawClipboard::KeepContents()
 void MCLinuxRawClipboardItem::FetchExternalRepresentations(GdkDragContext* p_drag_context) const
 {
 #ifndef _SERVER
-    // Fail if GDK isn't available
-    if (!MCLinuxRawClipboard::HasGDK())
+    // Do nothing if this has already been done, or the data is our own
+    if (m_reps_are_listed)
         return;
-    
-    // This method is only necessary for externally-supplied data
-    if (!m_data_is_external)
-        return;
-    
-    // Do nothing if this has already been done
-    if (m_reps.Size() > 0)
-        return;
+    m_reps_are_listed = true;
     
     // If we have a drag context, get the target list from it
     if (p_drag_context != NULL)
@@ -1346,7 +1150,7 @@ MCLinuxRawClipboardItemRep::MCLinuxRawClipboardItemRep(MCLinuxRawClipboard* p_cl
         return;
     
     // Fetch the type name for this representation
-    m_type.Reset(MCLinuxRawClipboard::CopyTypeForAtom(p_atom));
+    m_type.Give(MCLinuxRawClipboard::CopyTypeForAtom(p_atom));
     MCAssert(*m_type != NULL);
     
     // The data for this representation is requested when it is wanted
@@ -1356,8 +1160,8 @@ MCLinuxRawClipboardItemRep::MCLinuxRawClipboardItemRep(MCLinuxRawClipboard* p_cl
 
 MCLinuxRawClipboardItemRep::MCLinuxRawClipboardItemRep(MCStringRef p_type, MCDataRef p_bytes) :
   MCRawClipboardItemRep(),
-  m_type(MCValueRetain(p_type)),
-  m_bytes(MCValueRetain(p_bytes)),
+  m_type(p_type),
+  m_bytes(p_bytes),
   m_source(NULL),
   m_atom(0)
 {

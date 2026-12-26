@@ -18,7 +18,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 // those of Carbon gave, which the engine called before. Each test asks both.
 //
 // Nothing of the engine is used here, so this can be built by itself:
-//   clang++ -std=c++14 -w -DTARGET_PLATFORM_MACOS_X -iquote engine/src
+//   clang++ -std=c++17 -w -DTARGET_PLATFORM_MACOS_X -iquote engine/src
 //     -Ilibcpptest/googletest/googletest/include
 //     -Ilibcpptest/googletest/googletest engine/test/test_mac_files.cpp
 //     engine/src/dskmacfiles.cpp

@@ -265,8 +265,8 @@ def cpptest_build():
 def linux_flags(variables=None):
     """config/linux-settings.gypi's flags and defines for a build with a UI
     and its Debug configuration: (cflags, cflags_cc, cflags_c, defines).
-    The C++ standard is libFoundation's own (-std=c++17, which comes last),
-    so the gypi's -std=<(c++_std) is left out."""
+    The C++ standard, -std=<(c++_std), is a variable that the gypi takes from
+    the environment, so it is left out here; it is C++17."""
     variables = variables or linux_variables()
     gypi = read_gyp(LINUX_GYPI)
     dicts = [gypi] + chosen(gypi.get('conditions'), variables) + chosen(gypi.get('target_conditions'), variables)

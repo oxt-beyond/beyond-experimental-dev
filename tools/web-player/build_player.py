@@ -19,7 +19,8 @@
 OXT-Beyond's IDE, and optionally check it in a headless browser.
 
   python3 tools/web-player/build_player.py (--install DIR | --package FILE | --bin DIR)
-      [--platform P] [--work DIR] [--out DIR] [--zip FILE] [--check] [--timeout SECONDS]
+      [--platform P] [--work DIR] [--out DIR] [--zip FILE] [--source-url URL]
+      [--check] [--timeout SECONDS]
 
 The IDE of the layout starts (on an Xvfb screen on Linux without a
 DISPLAY, as tools/ci/web_check.py starts it) with build-player.livecodescript
@@ -29,6 +30,12 @@ web engine has (see that script). This script then puts the player's own
 page, index.html (this folder's, with the bar above the stack), in place of
 the one the builder wrote, and with --zip packs the folder: the files to
 put on any web server.
+
+The licences go with it, in licenses/ (put_licences): the GPL and the texts
+of every library, font and extension in the engine and the player's stack,
+as the IDE that built it carries them, and a page that lists them and says
+where the source is: --source-url, by default the repository. Both the
+player's pages link to that page.
 
 With --check, the player is served on 127.0.0.1 and opened in headless
 Chromium (Playwright), and given the sample stacks that the build also
@@ -114,6 +121,7 @@ import argparse
 import functools
 import glob
 import hashlib
+import html
 import http.server
 import json
 import os
@@ -123,6 +131,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -140,6 +149,12 @@ PAGE = os.path.join(HERE, 'index.html')
 BARE_PAGE = os.path.join(HERE, 'play.html')
 BARE = 'play'
 BUILT_PAGE = 'StackPlayer.html'
+# The licences (put_licences), a folder of the player's, and the page that
+# lists them
+LICENCES = 'licenses'
+LICENCES_PAGE = os.path.join(HERE, 'licenses.html')
+DEFAULT_SOURCE = 'https://github.com/SethMorrowSoftware/OpenXTalk-Beyond'
+XTALK_MANIFEST = os.path.join(REPO, 'tools', 'oxt', 'xtalk-extensions.json')
 
 
 def log(msg=''):
@@ -209,10 +224,13 @@ def build(args, work):
             finally:
                 ui_tour.stop(proc)
         problems = []
+        extensions = None
         for line in ui_tour.read_lines(results):
             log('  ide: %s' % line)
             if line.startswith('BUILD FAILED') or line.startswith('ERROR'):
                 problems.append(line)
+            elif line.startswith(EXTENSIONS_LINE):
+                extensions = [x.strip() for x in line[len(EXTENSIONS_LINE):].split('|') if x.strip()]
         if status:
             problems.append('the IDE\'s build %s' % status)
             for line in ui_tour.read_lines(os.path.join(work, 'ide-output.txt'))[-40:]:
@@ -220,13 +238,16 @@ def build(args, work):
         if not problems:
             problems += full_engine(lay.root, out)
             problems += desktop_fonts(lay.root, out)
+            if extensions is None:
+                problems.append('the build did not say which extensions the player has')
         if problems:
             raise CheckError('; '.join(problems))
+        put_licences(out, lay.tools or lay.root, extensions, args.source_url)
         log('The IDE built the player in %.0f s' % (time.time() - started))
     finally:
         for d in temp_dirs:
             shutil.rmtree(d, ignore_errors=True)
-    put_page(out)
+    put_page(out, args.source_url)
     put_samples(out, samples)
     return out, samples
 
@@ -271,7 +292,83 @@ def desktop_fonts(root, site):
     return []
 
 
-def put_page(site):
+# The line of build-player.livecodescript's log that lists the ids of the
+# player's extensions
+EXTENSIONS_LINE = 'INFO extensions '
+
+
+def licence_name(name):
+    """The name a licence file has in the player. Always .txt: a web server
+    has a browser show that as text, and may have it download a LICENSE or
+    a .md."""
+    base, ext = os.path.splitext(name)
+    return name if ext == '.txt' else (base if ext == '.md' else name) + '.txt'
+
+
+def put_licences(site, root, extensions, source=DEFAULT_SOURCE):
+    """Writes <site>/licenses/: the licence files that the web engine and
+    the player's stack ask to go with every copy of them, and index.html,
+    which lists them and names source, where the source code is. The files
+    are those of root, the IDE that built the player (its folder with
+    LICENSE and Extensions/; what a development build does not have there
+    is taken from this repository), and those of each of extensions (ids,
+    which are the names of their folders), under the name of their xTalk
+    Suite member."""
+    out = os.path.join(site, LICENCES)
+    shutil.rmtree(out, ignore_errors=True)
+    os.makedirs(out)
+
+    def put(path, *to):
+        # The byte order mark has a browser read the text as UTF-8 whatever
+        # the server says of a .txt
+        with open(path, encoding='utf-8-sig', newline='') as f:
+            text = f.read()
+        target = os.path.join(out, *to)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target, 'w', encoding='utf-8-sig', newline='') as f:
+            f.write(text)
+
+    for name in ui_tour.package.ALL_LICENCE_FILES:
+        for folder in (root, REPO, os.path.join(REPO, 'ide')):
+            path = os.path.join(folder, name)
+            if os.path.isfile(path):
+                put(path, licence_name(name))
+                break
+        else:
+            raise CheckError('no %s in %s' % (name, root))
+
+    with open(XTALK_MANIFEST, encoding='utf-8') as f:
+        member_of = {e['id']: m['name'] for m in json.load(f)['members'] for e in m['extensions']}
+    members = {}
+    for ext in extensions:
+        folder = os.path.join(root, 'Extensions', ext, 'licenses')
+        if not os.path.isdir(folder):
+            continue
+        member = member_of.get(ext, ext)
+        for name in sorted(os.listdir(folder)):
+            # (Windows' Visual C++ runtime is not in a web engine)
+            if name.startswith('Microsoft-Visual-C++-Runtime'):
+                continue
+            put(os.path.join(folder, name), member, licence_name(name))
+            members.setdefault(member, set()).add(licence_name(name))
+
+    rows = []
+    for member in sorted(members, key=str.lower):
+        links = ['<a href="%s">%s</a>' % (urllib.parse.quote('%s/%s' % (member, name)), html.escape(name[:-len('.txt')]))
+                 for name in sorted(members[member], key=lambda n: (n != 'LICENSE.txt', n.lower()))]
+        rows.append('<li><b>%s</b>: %s</li>' % (html.escape(member), ', '.join(links)))
+    with open(LICENCES_PAGE, encoding='utf-8') as f:
+        page = f.read()
+    for key, value in (('@SOURCE_URL@', html.escape(source)), ('@EXTENSIONS@', '\n'.join(rows))):
+        if key not in page:
+            raise CheckError('%s has no %s' % (LICENCES_PAGE, key))
+        page = page.replace(key, value)
+    with open(os.path.join(out, 'index.html'), 'w', encoding='utf-8', newline='\n') as f:
+        f.write(page)
+    log('The player has the licences of the engine and of %d xTalk Suite members' % len(members))
+
+
+def put_page(site, source=DEFAULT_SOURCE):
     """index.html in place of the builder's page."""
     engines = [x for x in os.listdir(site) if re.match(r'^standalone-community-.+\.js$', x)]
     if len(engines) != 1 or 'standalone.zip' not in os.listdir(site):
@@ -289,7 +386,8 @@ def put_page(site):
     with open(PAGE, encoding='utf-8') as f:
         page = f.read()
     with open(os.path.join(site, 'index.html'), 'w', encoding='utf-8', newline='\n') as f:
-        f.write(page.replace('@ENGINE_JS@', engines[0]).replace('@STAMP@', stamp))
+        f.write(page.replace('@ENGINE_JS@', engines[0]).replace('@STAMP@', stamp)
+                .replace('@SOURCE_URL@', html.escape(source)))
     # the bare player, one folder down: its meta oxt-player-base ("../")
     # finds the engine, standalone.zip, the samples and the assets
     with open(BARE_PAGE, encoding='utf-8') as f:
@@ -1280,6 +1378,8 @@ def main(argv=None):
     ap.add_argument('--work', metavar='DIR', default='web-player-work')
     ap.add_argument('--out', metavar='DIR', help='the player\'s folder (default: <work>/site)')
     ap.add_argument('--zip', metavar='FILE', help='also pack the folder into this zip')
+    ap.add_argument('--source-url', default=DEFAULT_SOURCE, metavar='URL',
+                    help='the address of the source code, for the player\'s licence page (default: %(default)s)')
     ap.add_argument('--check', action='store_true', help='open the player in headless Chromium and check it')
     ap.add_argument('--timeout', type=int, default=900, help='seconds for the IDE (default: %(default)s)')
     args = ap.parse_args(argv)

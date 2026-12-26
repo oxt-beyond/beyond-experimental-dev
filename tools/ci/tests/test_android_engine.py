@@ -717,11 +717,10 @@ class NewerCompiler(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
-# C++17 for what includes ICU's headers, which ICU 75 and later need: an
-# Android build merges its settings, -std=c++11 among them, after a target's
-# own (as a web build does), so the targets ask for C++17 again there. CI's
-# third arm64 build stopped on hb-icu.cc and ICU 78's char16ptr.h for want
-# of it.
+# How everything here is compiled. An Android build merges its settings after
+# a target's own (as a web build does), so what they say of the compiler is
+# the last word: C++17 (test_cxx_standard.py), which the headers of ICU 75
+# and later need, and position-independent code.
 
 
 def gyp(*path):
@@ -740,54 +739,15 @@ def gyp_target(data, name):
     return found[0]
 
 
-def late_cflags_cc(target, **names):
-    """The C++ flags a target's target_conditions add where their condition
-    holds (gyp's conditions are Python expressions), in order."""
-    flags = []
-    for entry in target.get('target_conditions', []):
-        cond, then = entry[0], entry[1]
-        other = entry[2] if len(entry) > 2 else {}
-        try:
-            holds = eval(cond, {'__builtins__': {}}, names)
-        except NameError:
-            continue
-        flags += (then if holds else other).get('cflags_cc', [])
-    return flags
-
-
-class AndroidCxxStandard(unittest.TestCase):
+class HowItIsCompiled(unittest.TestCase):
 
     def test_android_merges_its_settings_late(self):
-        """Why the targets need the flag again: config/android.gypi brings in
-        android-settings.gypi (the target) and linux-settings.gypi (the
-        host) in target_conditions, after a target's own flags, and both say
-        -std=<(c++_std), C++11 unless CXX_STD says otherwise."""
+        """config/android.gypi brings in android-settings.gypi (the target)
+        and linux-settings.gypi (the host) in target_conditions, after a
+        target's own flags."""
         conds = gyp('config', 'android.gypi')['target_defaults']['target_conditions']
         self.assertEqual([(c[0], c[1]['includes'], c[2]['includes']) for c in conds],
                          [('_toolset == "host"', ['linux-settings.gypi'], ['android-settings.gypi'])])
-        for name in ('android-settings.gypi', 'linux-settings.gypi'):
-            settings = gyp('config', name)
-            self.assertEqual(settings['variables']['c++_std'], '<!(echo ${CXX_STD:-c++11})', name)
-            self.assertIn('-std=<(c++_std)', settings['cflags_cc'], name)
-
-    def test_libfoundation(self):
-        target = gyp_target(gyp('libfoundation', 'libfoundation.gyp'), 'libFoundation')
-        self.assertIn('-std=c++17', target['cflags_cc'])
-        for toolset in ('target', 'host'):
-            self.assertEqual(late_cflags_cc(target, OS='android', toolset_os='android', _toolset=toolset),
-                             ['-std=c++17'], toolset)
-        self.assertEqual(late_cflags_cc(target, OS='emscripten', toolset_os='emscripten', _toolset='target'),
-                         ['-std=c++17'])
-        # a desktop build merges its settings first, and keeps the target's
-        for os_name in ('linux', 'mac', 'win'):
-            self.assertEqual(late_cflags_cc(target, OS=os_name, toolset_os=os_name, _toolset='target'), [], os_name)
-
-    def test_libharfbuzz(self):
-        target = gyp_target(gyp('thirdparty', 'libharfbuzz', 'libharfbuzz.gyp'), 'libharfbuzz')
-        self.assertIn('src/hb-icu.cc', target['sources'])
-        for os_name in ('android', 'emscripten'):
-            self.assertEqual(late_cflags_cc(target, toolset_os=os_name, _toolset='target'), ['-std=c++17'], os_name)
-        self.assertEqual(late_cflags_cc(target, toolset_os='linux', _toolset='target'), [])
 
     def test_position_independent_code(self):
         """Everything an Android build compiles is position-independent, as

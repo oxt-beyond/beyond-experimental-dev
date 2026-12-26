@@ -14,6 +14,10 @@
  You should have received a copy of the GNU General Public License
  along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 
 
 #ifndef MAC_CLIPBOARD_H
@@ -57,6 +61,8 @@ private:
 };
 
 
+class MCMacRawClipboard;
+
 class MCMacRawClipboardItem :
   public MCRawClipboardItem
 {
@@ -73,6 +79,9 @@ private:
     
     friend class MCMacRawClipboard;
     
+    // Parent clipboard
+    MCMacRawClipboard* m_clipboard;
+    
     // The object being wrapped
     id m_item;
     
@@ -82,8 +91,8 @@ private:
     
     // Constructors. If no item is supplied, a new NSPasteboardItem will be
     // automatically created.
-    MCMacRawClipboardItem();
-    MCMacRawClipboardItem(id p_item);
+    MCMacRawClipboardItem(MCMacRawClipboard* p_clipboard);
+    MCMacRawClipboardItem(MCMacRawClipboard* p_clipboard, id p_item);
     
     // Destructor
     virtual ~MCMacRawClipboardItem();
@@ -116,6 +125,9 @@ public:
     
     // Constructor. The NSPasteboard being wrapped is required.
     MCMacRawClipboard(NSPasteboard* p_pasteboard, bool p_release_globally = false);
+    
+    // Sets the clipboard as being dirty
+    void SetDirty();
     
     // Converts a LiveCode-style RawClipboardData key into an OSX UTI
     static MCStringRef CopyAsUTI(MCStringRef p_key);

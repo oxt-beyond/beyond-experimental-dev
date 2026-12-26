@@ -19,9 +19,9 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 /*
 How an engine starts and ends: the messages that a stack gets, in order, what
 is done with what it leaves open, and the engine's exit status. Each test
-starts engines of its own, with -ui, on _lifecycle.livecodescript, which
-writes the messages that it gets and what comes of them, and which quits, or
-fails, where the test says.
+starts engines of its own, all but one with -ui, on _lifecycle.livecodescript,
+which writes the messages that it gets and what comes of them, and which
+quits, or fails, where the test says.
 
 What is held here is what the engine did when the tests were written, odd
 parts too: stacks and the scripts that start engines may rely on them. Where
@@ -147,6 +147,26 @@ on TestQuitWhileOpening
          word 1 to -2 of kOpening && kQuitting & _ClosingUnopened()
    TestAssertIs "quit in openCard: the status", tRan["status"], 7
 end TestQuitWhileOpening
+
+-- Events of windows wait that a script has deleted already. On Linux, each has a hold
+-- on its window, and an engine for GTK 2 crashed when the last one let go of it: the
+-- display was closed by then
+on TestQuitWithEventsWaiting
+   local tRan
+   TestSkipIfNot "platform", "Linux"
+   TestSkipIfNot "ui"
+   put _RunEngine(quote & _Beside("_lifecycle.livecodescript") & quote && \
+         quote & "quit with events waiting" & quote) into tRan
+   TestAssertIs "the status is quit's", tRan["status"], 7
+end TestQuitWithEventsWaiting
+
+-- The items of a menu go as the engine ends, and take their shortcuts off its list of
+-- them. That was gone already, and the memory of it was used
+on TestQuitWithAMenu
+   local tRan
+   put _Run("quit with a menu") into tRan
+   TestAssertIs "the status is quit's", tRan["status"], 7
+end TestQuitWithAMenu
 
 -- Leaves the stack open, but none of the messages of opening it are sent
 on TestExitToTopInStartUp

@@ -62,11 +62,9 @@ on TestTryNoCatchWithError
 end TestTryNoCatchWithError
 
 on TestTryMultipleEvents
-   -- OXT-Beyond: runs on the web too, whose engine types keys
-   if the environment is "command line" then
-      TestSkip "Try execution context", "no type command available"
-      return empty
-   end if
+   -- OXT-Beyond: runs on the web too, whose engine types keys. (With -ui
+   -- there is no type command)
+   TestSkipIfNot "ui"
    
    try
       create stack "test"

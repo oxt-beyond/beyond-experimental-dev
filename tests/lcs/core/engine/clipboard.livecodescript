@@ -177,14 +177,10 @@ end TestClipboardMultipleTypes
 -- nothing else. (On Linux each path but the first had "file://" before it, and
 -- an empty line came after the last.)
 on TestClipboardFileList
-   local tFiles, tDrive, tSecond
+   local tFiles, tDrive
    if the platform is "Win32" then put "C:" into tDrive
-   put "two+three%20.txt" into tSecond
-   -- (a Mac makes two spaces of the + and the %20, as LiveCode's engine does
-   -- there: what it reads is a path already, and it decodes that once more)
-   if the platform is "MacOS" then put "two.txt" into tSecond
    put tDrive & "/a folder/one.txt" & return & \
-         tDrive & "/" & tSecond & return & \
+         tDrive & "/two+three%20.txt" & return & \
          tDrive & "/" & numToCodepoint(0xE9) & "#.txt" into tFiles
 
    lock the clipboard
@@ -304,3 +300,93 @@ on TestClipboardSettingTextOnlyClearsWhenCurrentlyHasStyled
   TestAssert "Setting fullclipboard text does not clear unless it is currently styled", \
          "png" is among the lines of the keys of the fullClipboardData and fullClipboardData["png"] is _TinyPNG()
 end TestClipboardSettingTextOnlyClearsWhenCurrentlyHasStyled
+
+-- An array brings all its forms, and each as it was given. (With "text" in it,
+-- either that was replaced by the text of another form, or it took away what had
+-- been added before it, as the order of the array's keys had it.)
+on TestClipboardSetToAnArray
+   local tArray, tKeys
+   put "plain" into tArray["text"]
+   put "<p><b>styled</b></p>" into tArray["htmltext"]
+   put _TinyPNG() into tArray["png"]
+   put "own" into tArray["private"]
+
+   lock the clipboard
+   set the fullClipboardData to tArray
+   put the keys of the fullClipboardData into tKeys
+   TestDiagnostic replaceText(tKeys, return, comma)
+   TestAssertIs "the text is as it was given", the fullClipboardData["text"], "plain"
+   TestAssertIs "with the styled text", the fullClipboardData["htmltext"], "<p><b>styled</b></p>"
+   TestAssertIs "that for web pages", the fullClipboardData["html"] contains "styled", true
+   TestAssertIs "the picture", the fullClipboardData["png"] is _TinyPNG(), true
+   TestAssertIs "and private data", the fullClipboardData["private"], "own"
+
+   -- (and nothing of it stays when the next one comes)
+   delete variable tArray
+   put "next" into tArray["text"]
+   set the fullClipboardData to tArray
+   TestAssertIs "the next array replaces it", the keys of the fullClipboardData, "text"
+   set the fullClipboardData to empty
+   unlock the clipboard
+
+   put "<p><b>styled</b></p>" into tArray["htmltext"]
+   set the fullDragData to tArray
+   TestAssertIs "what is dragged: the text", the fullDragData["text"], "next"
+   TestAssertIs "what is dragged: the styled text", the fullDragData["htmltext"], "<p><b>styled</b></p>"
+   set the fullDragData to empty
+end TestClipboardSetToAnArray
+
+-- The browsers put a <meta> tag with their charset in front of what they copy. The
+-- text is no longer in that encoding when the engine has it. (It was decoded once
+-- more, so a text with "ü" in it lost that, unless there was one like "€" too.)
+on TestClipboardPageWithACharset
+   local tText, tMore
+   put "Gr" & numToCodepoint(252) & numToCodepoint(223) & "e" into tText
+   put ", 10" && numToCodepoint(8364) into tMore
+
+   lock the clipboard
+   repeat for each line tTag in "<meta charset='utf-8'>" & return & \
+         "<meta http-equiv=" & quote & "content-type" & quote && \
+         "content=" & quote & "text/html; charset=utf-8" & quote & ">"
+      set the fullClipboardData to empty
+      set the fullClipboardData["html"] to tTag & "<i>" & tText & "</i>"
+      TestAssertIs "accents after" && tTag, the clipboardData["html"], "<p><i>Gr&uuml;&szlig;e</i></p>"
+      set the fullClipboardData["html"] to tTag & "<i>" & tText & tMore & "</i>"
+      TestAssertIs "with a euro sign", the clipboardData["html"], "<p><i>Gr&uuml;&szlig;e, 10 &euro;</i></p>"
+   end repeat
+   set the fullClipboardData to empty
+   unlock the clipboard
+end TestClipboardPageWithACharset
+
+-- What is copied replaces what was there, and is all that other programs get. (The
+-- text that this program had copied before was still there for them.)
+on TestClipboardCopyReplaces
+   create invisible stack "TestClipboardCopies"
+   set the defaultStack to "TestClipboardCopies"
+   create button "copied"
+   create image "copied"
+   put _TinyPNG() into image "copied"
+
+   set the clipboardData["text"] to "before"
+   copy button "copied"
+   TestAssertIs "a button is copied", the clipboard, "objects"
+   TestAssertIs "it is all that is there", the keys of the fullClipboardData, "objects"
+   TestAssertIs "it is among the keys", "objects" is among the keys of the fullClipboardData, true
+   TestAssertIs "the text is not", "text" is among the keys of the fullClipboardData, false
+
+   set the clipboardData["text"] to "before"
+   copy image "copied"
+   TestAssertIs "an image is copied", the clipboard, "objects"
+   TestAssertIs "it is there as a picture, too", the fullClipboardData["image"] is _TinyPNG(), true
+   TestAssertIs "and no text", "text" is among the keys of the fullClipboardData, false
+
+   set the clipboardData["text"] to "before"
+   cut button "copied"
+   TestAssertIs "a button is cut", there is a button "copied", false
+   TestAssertIs "it replaces the text", the keys of the fullClipboardData, "objects"
+   paste
+   TestAssertIs "and it can be pasted", there is a button "copied", true
+
+   set the fullClipboardData to empty
+   delete stack "TestClipboardCopies"
+end TestClipboardCopyReplaces

@@ -10,10 +10,15 @@ script "oxt_stack_compat"
 --       OXT_COMPAT_DUMPER=<tools/oxt/ide-stack-dump.livecodescript> \
 --       LiveCode-Community -ui tools/ci/stack-compat.livecodescript
 --
+-- With OXT_COMPAT_SAVE_IN (a folder) and OXT_COMPAT_FORMATS (stack file
+-- formats, such as "5.5,7.0", or "default" for none given) the stack is
+-- then saved in that folder in each of them, as <format>.livecode. The text
+-- says of each whether it was, after "== save".
+--
 -- The stack file is only loaded into memory with messages locked: none of
--- its handlers runs, and it is never opened or saved. Each script is
--- compiled in a scratch button of a stack of this script's own, as the
--- IDE compile check does (tools/ci/ide-compile-check.livecodescript).
+-- its handlers runs, it is never opened, and nothing is saved over it. Each
+-- script is compiled in a scratch button of a stack of this script's own, as
+-- the IDE compile check does (tools/ci/ide-compile-check.livecodescript).
 --
 -- Exit code: 0 when the text was written, 2 when the stack could not be
 -- read (the first line of the error is written to the output instead,
@@ -54,9 +59,44 @@ on startup
       write "FATAL could not write " & tOut & return to stdout
       quit 2
    end if
+   if $OXT_COMPAT_SAVE_IN is not empty then
+      saveInFormats tName, $OXT_COMPAT_SAVE_IN, $OXT_COMPAT_FORMATS, tOut
+   end if
    write "COMPAT " & tFile & " -> " & tOut & return to stdout
    quit 0
 end startup
+
+-- (The stack goes by its short name: its long id has the file's path, which
+-- "save as" changes.)
+private command saveInFormats pName, pFolder, pFormats, pOut
+   local tFile, tHow, tError
+   addLine "== save", pOut
+   repeat for each item tFormat in pFormats
+      put pFolder & "/" & tFormat & ".livecode" into tFile
+      try
+         if tFormat is "default" then
+            save stack pName as tFile
+         else
+            save stack pName as tFile with format tFormat
+         end if
+         put the result into tHow
+         if tHow is empty then
+            put "saved" into tHow
+         end if
+      catch tError
+         put "error" && line 1 of tError into tHow
+      end try
+      addLine tFormat & ":" && line 1 of tHow, pOut
+   end repeat
+end saveInFormats
+
+-- Adds a line to the text, in the file at once: when the engine ends in the
+-- middle of a format, the text says which it was, and that the stack was read
+private command addLine pLine, pOut
+   open file pOut for append
+   write pLine & return to file pOut
+   close file pOut
+end addLine
 
 -- Every object of a stack that ideStackDump labelled, in its order: the
 -- stack, each card, the controls of each card, and the groups on no card

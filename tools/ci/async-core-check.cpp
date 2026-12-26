@@ -287,6 +287,22 @@ static char *joined_data(MCAsyncJobId p_job, int p_stream, size_t& r_length)
 	return t_joined;
 }
 
+/* The same, as soon as it is p_wanted bytes, or after p_ms milliseconds */
+static char *wait_data(MCAsyncJobId p_job, int p_stream, size_t p_wanted,
+                       unsigned int p_ms, size_t& r_length)
+{
+	unsigned long long t_until = now_ms() + p_ms;
+	for (;;)
+	{
+		drain();
+		char *t_joined = joined_data(p_job, p_stream, r_length);
+		if (r_length >= p_wanted || now_ms() >= t_until)
+			return t_joined;
+		free(t_joined);
+		wait_for_wake(100);
+	}
+}
+
 static bool data_is(const Seen *p_seen, const char *p_text)
 {
 	size_t t_length = strlen(p_text);
@@ -1255,24 +1271,15 @@ static int child_main(int p_count, char **p_arguments)
 
 	/* A worker's parent that ends without stopping it: start another of
 	 * this program ("orphaned") with this one's output, which watches this
-	 * process if p_number is 1, and end as soon as that one says, through a
-	 * pipe, that it is ready. (It was given half a second, once. A hosted
-	 * mac needed longer to start it under the thread sanitizer, and it then
-	 * had no parent to watch.) The job's Done comes when both have closed
-	 * the output. */
+	 * process if p_number is 1, and end at once when this one's input ends.
+	 * The job's Done comes when both have closed the pipe: soon if the other
+	 * ended with this one, a few seconds later if it did not. */
 	if (strcmp(t_mode, "orphan") == 0)
 	{
-		char t_byte = 0;
 #if defined(_WIN32)
-		SECURITY_ATTRIBUTES t_inherited = {sizeof(t_inherited), nullptr, TRUE};
-		HANDLE t_read, t_write;
-		if (!CreatePipe(&t_read, &t_write, &t_inherited, 0))
-			return 4;
-		SetHandleInformation(t_read, HANDLE_FLAG_INHERIT, 0);
 		char t_command[4096];
-		snprintf(t_command, sizeof(t_command), "\"%s\" --child orphaned %ld %lu %lu",
-		         p_arguments[2], t_number, (unsigned long)GetCurrentProcessId(),
-		         (unsigned long)(uintptr_t)t_write);
+		snprintf(t_command, sizeof(t_command), "\"%s\" --child orphaned %ld %lu",
+		         p_arguments[2], t_number, (unsigned long)GetCurrentProcessId());
 		STARTUPINFOA t_startup;
 		ZeroMemory(&t_startup, sizeof(t_startup));
 		t_startup.cb = sizeof(t_startup);
@@ -1280,62 +1287,37 @@ static int child_main(int p_count, char **p_arguments)
 		if (!CreateProcessA(nullptr, t_command, nullptr, nullptr, TRUE, 0,
 		                    nullptr, nullptr, &t_startup, &t_info))
 			return 4;
-		CloseHandle(t_write);
-		DWORD t_got = 0;
-		ReadFile(t_read, &t_byte, 1, &t_got, nullptr);
 #else
-		int t_ready[2];
-		if (pipe(t_ready) != 0)
-			return 4;
-		char t_parent[32], t_write[32];
+		char t_parent[32];
 		snprintf(t_parent, sizeof(t_parent), "%ld", (long)getpid());
-		snprintf(t_write, sizeof(t_write), "%d", t_ready[1]);
 		pid_t t_pid = fork();
 		if (t_pid == 0)
 		{
 			execl(p_arguments[2], p_arguments[2], "--child", "orphaned",
-			      p_arguments[1], t_parent, t_write, (char *)nullptr);
+			      p_arguments[1], t_parent, (char *)nullptr);
 			_exit(4);
 		}
-		close(t_ready[1]);
-		while (read(t_ready[0], &t_byte, 1) < 0 && errno == EINTR)
-			;
 #endif
-		fflush(stdout);
+		char t_byte;
+#if defined(_WIN32)
+		while (_read(0, &t_byte, 1) > 0)
+#else
+		while (read(0, &t_byte, 1) > 0)
+#endif
+			;
 		_exit(0);
 	}
 
-	/* The other half: say whether it watches, let the parent end, and say
-	 * too if it is still there after that. One that watches ends within a
-	 * look of the watch (kMCAsyncParentPollMs), so it never says so. */
-	if (strcmp(t_mode, "orphaned") == 0 && p_count > 3)
+	/* The other half: say whether it watches, then sleep for 10 seconds
+	 * (check_end_with_parent tells the two apart at 7) */
+	if (strcmp(t_mode, "orphaned") == 0)
 	{
-		unsigned long long t_parent = strtoull(p_arguments[2], nullptr, 10);
-		unsigned long t_ready = strtoul(p_arguments[3], nullptr, 10);
-#if defined(_WIN32)
-		HANDLE t_process = OpenProcess(SYNCHRONIZE, FALSE, (DWORD)t_parent);
-#endif
+		unsigned long long t_parent =
+				p_count > 2 ? strtoull(p_arguments[2], nullptr, 10) : 0;
 		bool t_watching = t_number == 1 && MCAsyncCoreEndWithParent(t_parent);
 		fputs(t_watching ? "watching" : "not watching", stdout);
 		fflush(stdout);
-
-		bool t_alone = false;
-#if defined(_WIN32)
-		DWORD t_put = 0;
-		WriteFile((HANDLE)(uintptr_t)t_ready, "r", 1, &t_put, nullptr);
-		t_alone = t_process != nullptr &&
-				WaitForSingleObject(t_process, 20000) == WAIT_OBJECT_0;
-#else
-		if (write((int)t_ready, "r", 1) == 1)
-			for (int i = 0; i < 1000 && !t_alone; i++)
-			{
-				t_alone = getppid() != (pid_t)t_parent;
-				if (!t_alone)
-					sleep_ms(20);
-			}
-#endif
-		sleep_ms(t_number == 1 ? 10000 : 1000);
-		fputs(t_alone ? ", and stayed" : ", and its parent too", stdout);
+		sleep_ms(10000);
 		return 0;
 	}
 
@@ -1460,17 +1442,7 @@ static void check_process(void)
 	t_job = start_child("echo", "0", t_options);
 	check(MCAsyncCoreProcessWrite(t_job, "first", 5), "a running process takes input", 0);
 	size_t t_length = 0;
-	char *t_text = nullptr;
-	unsigned long long t_until = now_ms() + 30000;
-	for (;;)
-	{
-		drain();
-		free(t_text);
-		t_text = joined_data(t_job, 1, t_length);
-		if (t_length >= 5 || now_ms() >= t_until)
-			break;
-		wait_for_wake(100);
-	}
+	char *t_text = wait_data(t_job, 1, 5, 30000, t_length);
 	check(t_length == 5 && memcmp(t_text, "first", 5) == 0,
 	      "and its answer comes as it writes it, while it runs", (long long)t_length);
 	check(find_done(t_job) == nullptr && MCAsyncCoreStatus(t_job) == kMCAsyncStatusRunning,
@@ -1813,16 +1785,7 @@ static void check_process_cancel(void)
 	t_options.stream = true;
 	t_job = start_child("family", "60000", t_options, s_self);
 	size_t t_length = 0;
-	unsigned long long t_until = now_ms() + 30000;
-	for (;;)
-	{
-		drain();
-		char *t_text = joined_data(t_job, 1, t_length);
-		free(t_text);
-		if (t_length >= 7 || now_ms() >= t_until)
-			break;
-		wait_for_wake(100);
-	}
+	free(wait_data(t_job, 1, 7, 30000, t_length));
 	check(t_length == 7, "(a process that started another is running)",
 	      (long long)t_length);
 	t_before = now_ms();
@@ -2283,29 +2246,42 @@ static void check_end_with_parent(void)
 	start_core();
 	for (int t_watch = 1; t_watch >= 0; t_watch--)
 	{
+		/* The parent stays until the worker has said whether it watches.
+		 * Only then is it told to end, by the end of its input, and the time
+		 * taken: a hosted mac that is busy needs seconds to start the two
+		 * under the thread sanitizer, and a parent that ended after half a
+		 * second had gone before its worker could ask for it. */
 		MCAsyncProcessOptions t_options = no_options();
+		t_options.stream = true;
 		MCAsyncJobId t_job = start_child("orphan", t_watch == 1 ? "1" : "0",
 		                                 t_options, s_self);
-		Seen *t_done = wait_done(t_job, 60000);
-		/* What the two of them said tells whether the worker outlived its
-		 * parent, however long the machine takes to start them */
-		char t_said[64] = "";
-		if (t_done != nullptr && t_done->data != nullptr &&
-		    t_done->length < sizeof(t_said))
-			memcpy(t_said, t_done->data, t_done->length);
+		const char *t_wanted = t_watch == 1 ? "watching" : "not watching";
+		size_t t_length = 0;
+		char *t_text = wait_data(t_job, 1, strlen(t_wanted), 60000, t_length);
+		bool t_said = strcmp(t_text, t_wanted) == 0;
+		free(t_text);
+
+		unsigned long long t_before = now_ms();
+		MCAsyncCoreProcessCloseInput(t_job);
+		Seen *t_done = wait_done(t_job, 30000);
+		unsigned long long t_took = now_ms() - t_before;
+		/* A worker that watches ends at its next look
+		 * (kMCAsyncParentPollMs), and one that does not has 10 seconds to
+		 * sleep. The line between the two is at 7. */
+		const unsigned long long kLine = 7000;
 		if (t_watch == 1)
 		{
-			check(strncmp(t_said, "watching", 8) == 0,
-			      "a worker watches the parent that started it", 0);
-			check(strcmp(t_said, "watching") == 0,
-			      "and ends soon after that parent ends without stopping it", 0);
+			check(t_said, "a worker watches the parent that started it", 0);
+			check(t_done != nullptr && t_took < kLine,
+			      "and ends soon after that parent ends without stopping it",
+			      (long long)t_took);
 		}
 		else
 		{
-			check(strncmp(t_said, "not watching", 12) == 0,
-			      "(one that does not watch)", 0);
-			check(strcmp(t_said, "not watching, and stayed") == 0,
-			      "one that does not watch outlives its parent, as before", 0);
+			check(t_said, "(one that does not watch)", 0);
+			check(t_done != nullptr && t_took >= kLine,
+			      "one that does not watch outlives its parent, as before",
+			      (long long)t_took);
 		}
 	}
 	check(stop_core(), "the core finalizes", 0);

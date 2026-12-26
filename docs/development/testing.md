@@ -89,7 +89,10 @@ particular `pRequirement`. The following requirements are implemented:
    - `security` - the security module is available
    - `write` - write access to the filesystem is available
    - `ui` - the test is running in a graphical environment (as opposed
-   to the command line)
+   to the command line). A test that needs windows, a mouse or a
+   keyboard says so with `TestSkipIfNot "ui"`, and not with words of its
+   own: `tools/ci/run_engine_tests.py --xvfb` looks for this one, and
+   runs the test again on a screen
    - `desktop` - the test is running on a desktop computer
    - `mobile` - the test is running on a mobile device
    - `external` - an external module can be loaded/used. Options are a

@@ -222,7 +222,13 @@ on resumeStack
    
    -- this is to fix a bug reported by overclockedmind 24-4-24 (tperry)
    if not (the pendingmessages contains "mbSwitchedBack") then send "mbSwitchedBack" to stack "revMenubar" in 1 tick
-   if there is a stack "revMenubar" then send "mbFixUpRestoreState" to stack "revMenubar"
+   -- OXT-Beyond: with the stack that has got the keyboard, so that it notices
+   -- when the IDE's windows take the keyboard from each other
+   if there is a stack "revMenubar" then
+      local tStack
+      put revTargetStack(the long id of the target) into tStack
+      send "mbFixUpRestoreState tStack" to stack "revMenubar"
+   end if
    
    if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass resumeStack
 end resumeStack
