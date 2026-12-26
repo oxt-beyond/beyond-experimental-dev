@@ -260,6 +260,7 @@ void MCDeletedObjectsOnObjectSuspendDeletion(MCObject *object, void*& r_cookie);
 // until the wait that all this is in ends, else: what has called goes on with it, often.
 // In a handler that runs for long that can be never)
 void MCDeletedObjectsOnObjectResumeDeletion(MCObject *object, void *cookie, bool free_now = false);
+void MCDeletedObjectsOnObjectNoLongerInUse(void);
 
 void MCDeletedObjectsDoDrain(void);
 
@@ -660,6 +661,10 @@ public:
 	void unlockforexecution(void)
 	{
 		m_script . Unlock();
+		
+		// (A clip that has deleted the stack that it is in)
+		if (isdeleted() && getscriptdepth() == 0)
+			MCDeletedObjectsOnObjectNoLongerInUse();
 	}
 	
 	void setparent(MCObject *newparent)
@@ -1503,27 +1508,26 @@ inline MCObject* MCObjectCast<MCObject>(MCObject* p_object)
  *        MCObjectExecutionLock obj_lock {obj};
  *        // ... do stuff
  *    }
+ *
+ * OXT-Beyond: the object stays in memory for that long, also when it is
+ * deleted meanwhile (MCDeletedObjectIsInUse). A clip can be, with its stack,
+ * by a handler of its own. No handle leads to it then, so this holds none: the
+ * lock would never go.
  */
 class MCObjectExecutionLock
 {
-    MCObjectHandle m_handle;
+    MCObject *m_object;
 public:
-    MCObjectExecutionLock(const MCObjectHandle& obj) : m_handle(obj)
+    explicit MCObjectExecutionLock(MCObject* p_object) : m_object(p_object)
     {
-        if (m_handle.IsValid())
-            m_handle->lockforexecution();
-    }
-
-    MCObjectExecutionLock(MCObject* obj) : m_handle(obj)
-    {
-        if (m_handle.IsValid())
-            m_handle->lockforexecution();
+        m_object->lockforexecution();
     }
     ~MCObjectExecutionLock()
     {
-        if (m_handle.IsValid())
-            m_handle->unlockforexecution();
+        m_object->unlockforexecution();
     }
+    MCObjectExecutionLock(const MCObjectExecutionLock&) = delete;
+    MCObjectExecutionLock& operator=(const MCObjectExecutionLock&) = delete;
 };
 
 /* Object handle class that incorporates a part ID, allowing objects

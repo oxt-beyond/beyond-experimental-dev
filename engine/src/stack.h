@@ -903,6 +903,8 @@ public:
 	{
 		return controls;
 	}
+	MCAudioClip *getaudioclips(void) const { return aclips; }
+	MCVideoClip *getvideoclips(void) const { return vclips; }
 	// OXT-Beyond: the card that is open when the stack is, also while the stack
 	//   looks at another one (see m_own_card)
 	MCCard *getowncard(void) const { return m_own_card != nil ? m_own_card : curcard; }

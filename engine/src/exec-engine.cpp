@@ -919,7 +919,9 @@ void MCEngineExecCancelMessage(MCExecContext& ctxt, integer_t p_id)
 
 void MCEngineExecInsertScriptOfObjectInto(MCExecContext& ctxt, MCObject *p_script, bool p_in_front)
 {
-	if (!p_script->parsescript(True))
+	// OXT-Beyond: (a clip that has deleted the stack that it is in can still say this of
+	// itself. An object is taken out of these lists when it is deleted, and not later)
+	if (p_script->isdeleted() || !p_script->parsescript(True))
 	{
 		ctxt . LegacyThrow(EE_INSERT_BADTARGET);
 		return;
@@ -1106,6 +1108,12 @@ Exec_stat _MCEngineExecDoDispatch(MCExecContext &ctxt, int p_handler_type, MCNam
 		t_object = *p_target;
 	else
 		t_object = ctxt . GetObjectPtr();
+	
+	// OXT-Beyond: no message comes to an object that is deleted. (A clip that
+	//   has deleted the stack that it is in goes on with its handler, which can
+	//   name it, or no object at all)
+	if (!t_object.IsValid())
+		return ES_NOT_HANDLED;
 		
 	// Fetch current default stack and target settings
 	MCStackHandle t_old_stack = MCdefaultstackptr;

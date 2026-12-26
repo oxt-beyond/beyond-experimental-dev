@@ -194,3 +194,32 @@ on TestSentStatements
    create invisible stack kOther
    _Goes "a stack", the long id of stack kOther, "send script 'delete me' to stack OTHER"
 end TestSentStatements
+
+-- A clip's own handler can delete the stack that the clip is in. The clip has to stay in
+-- memory until that handler is done, and the stack with it, but no longer
+on TestAClipDeletesItsStack
+   local tKind, tType, tHow, tFile, tClip, tScript
+   put the tempName & ".wav" into tFile
+   -- (a sound of one sample; a video clip takes any file)
+   put binaryEncode("a4Ia4a4IssIIssa4Is", "RIFF", 38, "WAVE", "fmt ", \
+         16, 1, 1, 8000, 16000, 2, 16, "data", 2, 0) into url ("binfile:" & tFile)
+   repeat for each item tType in "getProp,setProp,function,on"
+      put tType && "gone" & return & "delete stack" && quote & kOther & quote & return \
+            & "end gone" & return after tScript
+   end repeat
+   repeat for each item tKind in "audioClip,videoClip"
+      put tKind && "1 of stack OTHER" into tClip
+      repeat for each line tHow in "get the gone of" && tClip & return & \
+            "set the gone of" && tClip && "to 1" & return & \
+            "get value('gone()', the long id of" && tClip & ")" & return & \
+            "dispatch 'gone' to" && tClip
+         create invisible stack kOther
+         set the defaultStack to kOther
+         create button "in"
+         do "import" && tKind && "from file tFile"
+         do "set the script of" && tKind && "1 to tScript"
+         _Goes tHow, the long id of button "in" of card 1 of stack kOther, tHow
+      end repeat
+   end repeat
+   delete file tFile
+end TestAClipDeletesItsStack

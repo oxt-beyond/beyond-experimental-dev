@@ -6594,8 +6594,8 @@ void MCDeletedObjectsLeaveWait(bool p_dispatching)
 }
 
 // OXT-Beyond: true if an object of the list (a group's controls, or a
-// stack's cards, controls or substacks), or one that it would destroy with
-// it, is in use (see MCDeletedObjectIsInUse).
+// stack's cards, controls, clips or substacks), or one that it would destroy
+// with it, is in use (see MCDeletedObjectIsInUse).
 static bool MCDeletedObjectIsInUse(MCObject *p_object);
 template<typename T>
 static bool MCDeletedObjectListIsInUse(T *p_list)
@@ -6626,9 +6626,14 @@ static bool MCDeletedObjectListIsInUse(T *p_list)
 // off in the Script Editor's Breakpoints pane, whose click rebuilds the
 // pane; at a breakpoint the debugger freezes the pool, so the pane's
 // controls are all in the current one).
+//
+// And an audio or a video clip can delete the stack that it is in while a
+// handler of its own runs: MCStack::isdeletable refuses that for a card and a
+// control, but has never looked at the clips. The clip is in use then, however
+// its handler was called.
 static bool MCDeletedObjectIsInUse(MCObject *p_object)
 {
-    if (p_object -> getdeletionissuspended())
+    if (p_object -> getdeletionissuspended() || p_object -> getscriptdepth() != 0)
         return true;
 
     switch (p_object -> gettype())
@@ -6641,6 +6646,8 @@ static bool MCDeletedObjectIsInUse(MCObject *p_object)
             MCStack *t_stack = static_cast<MCStack *>(p_object);
             return MCDeletedObjectListIsInUse(t_stack -> getcards()) ||
                    MCDeletedObjectListIsInUse(t_stack -> getcontrols()) ||
+                   MCDeletedObjectListIsInUse(t_stack -> getaudioclips()) ||
+                   MCDeletedObjectListIsInUse(t_stack -> getvideoclips()) ||
                    MCDeletedObjectListIsInUse(t_stack -> getsubstacks());
         }
 
@@ -6787,8 +6794,14 @@ void MCDeletedObjectsOnObjectResumeDeletion(MCObject *p_object, void *p_deletion
 	
 	p_object -> setdeletionissuspended(false);
 	
-	// OXT-Beyond: a deleted object may have been left in the pool while this
-	// one was handling its message (MCDeletedObjectIsInUse); delete it now.
+	MCDeletedObjectsOnObjectNoLongerInUse();
+}
+
+// OXT-Beyond: a deleted object may have been left in the pool while another
+// one was handling its message, or ran a handler (MCDeletedObjectIsInUse);
+// delete it now.
+void MCDeletedObjectsOnObjectNoLongerInUse(void)
+{
 	if (MCdeletedobjectpool -> to_delete != nil)
 		MCActionsSchedule(kMCActionsDrainDeletedObjects);
 }
