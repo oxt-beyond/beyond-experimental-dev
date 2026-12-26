@@ -5175,8 +5175,8 @@ static MCRectangle compute_objectshape_rect(MCObjectShape& p_shape)
 }
 
 // This method computes the mask details for a given shape, rasterizing the object
-// if necessary in the process.
-static void compute_objectshape_mask(MCObject *p_object, const MCObjectShape& p_shape, const MCRectangle& p_rect, uint32_t p_threshold, object_mask_info& r_mask)
+// if necessary in the process. False if there is not enough memory for that.
+static bool compute_objectshape_mask(MCObject *p_object, const MCObjectShape& p_shape, const MCRectangle& p_rect, uint32_t p_threshold, object_mask_info& r_mask)
 {
 	// Make sure everything is 0.
 	memset(&r_mask, 0, sizeof(r_mask));
@@ -5191,7 +5191,7 @@ static void compute_objectshape_mask(MCObject *p_object, const MCObjectShape& p_
 		r_mask . image = p_shape . mask . bits;
 		r_mask . origin = p_shape . mask . origin;
 		
-		return;
+		return true;
 	}
 	
 	// We should only ever get here if the object is a control!
@@ -5201,16 +5201,21 @@ static void compute_objectshape_mask(MCObject *p_object, const MCObjectShape& p_
 	// temporary mask.
 	
 	// IM-2013-10-17: [[ FullscreenMode ]] Make sure our rect is clipped to the object rect
+	// OXT-Beyond: but the mask has all of p_rect, which is what the caller goes
+	// through. The object can be smaller now than when that was worked out: a group
+	// that is not open finds out how big it is when it is opened, with all that is in
+	// it, and that is done here to draw it. (What is behind the mask was read then.)
 	MCRectangle t_rect;
 	t_rect = MCU_intersect_rect(p_rect, p_object->getrect());
 	
 	MCImageBitmap *t_snapshot = nil;
-	/* UNCHECKED */ MCImageBitmapCreate(t_rect.width, t_rect.height, t_snapshot);
+	if (!MCImageBitmapCreate(p_rect.width, p_rect.height, t_snapshot))
+		return false;
 	MCImageBitmapClear(t_snapshot);
 
 	MCGContextRef t_context = nil;
 	/* UNCHECKED */ MCGContextCreateWithPixels(t_snapshot->width, t_snapshot->height, t_snapshot->stride, t_snapshot->data, true, t_context);
-	MCGContextTranslateCTM(t_context, -(MCGFloat)t_rect.x, -(MCGFloat)t_rect.y);
+	MCGContextTranslateCTM(t_context, -(MCGFloat)p_rect.x, -(MCGFloat)p_rect.y);
 	MCGContextClipToRect(t_context, MCRectangleToMCGRectangle(t_rect));
 
 	MCContext *t_gfxcontext = nil;
@@ -5253,9 +5258,9 @@ static void compute_objectshape_mask(MCObject *p_object, const MCObjectShape& p_
 	r_mask . scale = 1.0;
 	// IM-2013-11-22: [[ Bug 11494 ]] Set the object mask to our new snapshot image
 	r_mask . image = r_mask . temp_bitmap;
-	r_mask . origin = MCPointMake(t_rect.x, t_rect.y);
+	r_mask . origin = MCPointMake(p_rect.x, p_rect.y);
 
-	return;
+	return true;
 }
 
 // Returns true if any pixels within the given area have opacity at or above
@@ -5297,76 +5302,79 @@ static bool mask_intersects_with_rect(const MCRectangle &p_rect, const object_ma
 // Fill the 1bpp scanline buffer, using the nearest pixel to the scaled positions
 static void mask_fill_scanline(const object_mask_info &p_mask, uint8_t p_threshold, uint32_t p_y, MCGFloat p_start_x, MCGFloat p_step, uint32_t p_width, uint8_t *p_scanline)
 {
-	uint32_t *t_src_ptr;
-	t_src_ptr = p_mask.image->data;
+	const uint32_t *t_line;
+	t_line = p_mask.image->data + MCMin(p_y, p_mask.image->height - 1) * (p_mask.image->stride / sizeof(uint32_t));
 	
-	t_src_ptr += p_y * (p_mask.image->stride / sizeof(uint32_t));
+	uint32_t t_first;
+	t_first = floorf(p_start_x);
 	
-	uint32_t t_x;
-	t_x = floorf(p_start_x);
-
-	p_start_x -= t_x;
+	p_start_x -= t_first;
 	
-	t_src_ptr += t_x;
-	
-	uint32_t i;
-	for(i = 0; i < (p_width & ~7); i += 8)
+	memset(p_scanline, 0, (p_width + 7) / 8);
+	for(uint32_t i = 0; i < p_width; i++)
 	{
-		uint8_t t_mask;
-		t_mask = 0;
+		// OXT-Beyond: (never one that the mask has not got: the positions are added
+		// up, and so are the errors of rounding them)
+		uint32_t t_x;
+		t_x = MCMin(t_first + (uint32_t)floorf(p_start_x), p_mask.image->width - 1);
 		
-		if (MCGPixelGetNativeAlpha(t_src_ptr[(uint32_t)floorf(p_start_x)]) >= p_threshold) t_mask |= 1 << 7;
+		if (MCGPixelGetNativeAlpha(t_line[t_x]) >= p_threshold)
+			p_scanline[i / 8] |= 0x80 >> (i % 8);
+		
 		p_start_x += p_step;
-		if (MCGPixelGetNativeAlpha(t_src_ptr[(uint32_t)floorf(p_start_x)]) >= p_threshold) t_mask |= 1 << 6;
-		p_start_x += p_step;
-		if (MCGPixelGetNativeAlpha(t_src_ptr[(uint32_t)floorf(p_start_x)]) >= p_threshold) t_mask |= 1 << 5;
-		p_start_x += p_step;
-		if (MCGPixelGetNativeAlpha(t_src_ptr[(uint32_t)floorf(p_start_x)]) >= p_threshold) t_mask |= 1 << 4;
-		p_start_x += p_step;
-		if (MCGPixelGetNativeAlpha(t_src_ptr[(uint32_t)floorf(p_start_x)]) >= p_threshold) t_mask |= 1 << 3;
-		p_start_x += p_step;
-		if (MCGPixelGetNativeAlpha(t_src_ptr[(uint32_t)floorf(p_start_x)]) >= p_threshold) t_mask |= 1 << 2;
-		p_start_x += p_step;
-		if (MCGPixelGetNativeAlpha(t_src_ptr[(uint32_t)floorf(p_start_x)]) >= p_threshold) t_mask |= 1 << 1;
-		p_start_x += p_step;
-		if (MCGPixelGetNativeAlpha(t_src_ptr[(uint32_t)floorf(p_start_x)]) >= p_threshold) t_mask |= 1 << 0;
-		p_start_x += p_step;
+	}
+}
 
-		p_scanline[i / 8] = t_mask;
+// Returns true if there is a pixel in the given area (in root coords) in which the
+// opacity of both masks is at or above the threshold level. The other two rects are
+// what that area is in the coords of each mask.
+static bool mask_intersects_with_mask(const MCRectangle& p_rect, const object_mask_info& p_this_mask, const MCRectangle& p_this_rect, const object_mask_info& p_other_mask, const MCRectangle& p_other_rect, uint8_t p_threshold)
+{
+	// (Less than a pixel of a stack that is drawn larger)
+	if (MCU_empty_rect(p_rect) || MCU_empty_rect(p_this_rect) || MCU_empty_rect(p_other_rect))
+		return false;
+	
+	// We check for intersection by processing a scanline at a time.
+	uint32_t t_scanline_width;
+	t_scanline_width = (p_rect . width + 7) / 8;
+	
+	// We accumulate the normalized mask a scanline at a time.
+	MCAutoArray<uint8_t> t_this_scanline, t_other_scanline;
+	if (!t_this_scanline . New(t_scanline_width) || !t_other_scanline . New(t_scanline_width))
+		return false;
+	
+	// IM-2013-10-17: [[ FullscreenMode ]] Precompute initial pixel coords & row/column increments
+	MCGFloat t_this_x, t_this_y, t_this_x_inc, t_this_y_inc;
+	t_this_x = p_this_mask.scale * (p_this_rect.x - p_this_mask.origin.x);
+	t_this_y = p_this_mask.scale * (p_this_rect.y - p_this_mask.origin.y);
+	t_this_x_inc = p_this_mask.scale * ((MCGFloat)p_this_rect.width / (MCGFloat)p_rect.width);
+	t_this_y_inc = p_this_mask.scale * ((MCGFloat)p_this_rect.height / (MCGFloat)p_rect.height);
+	
+	// IM-2013-10-17: [[ FullscreenMode ]] Precompute initial pixel coords & row/column increments
+	MCGFloat t_other_x, t_other_y, t_other_x_inc, t_other_y_inc;
+	t_other_x = p_other_mask.scale * (p_other_rect.x - p_other_mask.origin.x);
+	t_other_y = p_other_mask.scale * (p_other_rect.y - p_other_mask.origin.y);
+	t_other_x_inc = p_other_mask.scale * ((MCGFloat)p_other_rect.width / (MCGFloat)p_rect.width);
+	t_other_y_inc = p_other_mask.scale * ((MCGFloat)p_other_rect.height / (MCGFloat)p_rect.height);
+	
+	// Now check for overlap!
+	for(uint32_t y = 0; y < p_rect . height; y++)
+	{
+		// Fill the scanline for this.
+		mask_fill_scanline(p_this_mask, p_threshold, (uint32_t)floorf(t_this_y), t_this_x, t_this_x_inc, p_rect.width, t_this_scanline . Ptr());
+		t_this_y += t_this_y_inc;
+		
+		// Fill the scanline for other.
+		mask_fill_scanline(p_other_mask, p_threshold, (uint32_t)floorf(t_other_y), t_other_x, t_other_x_inc, p_rect.width, t_other_scanline . Ptr());
+		t_other_y += t_other_y_inc;
+		
+		// Check to see if they intersect.
+		for(uint32_t x = 0; x < t_scanline_width; x++)
+			if ((t_this_scanline[x] & t_other_scanline[x]) != 0)
+				return true;
 	}
 	
-	uint32_t t_mask;
-	t_mask = 0;
-	switch(p_width % 8)
-	{
-		case 7:
-			if (MCGPixelGetNativeAlpha(t_src_ptr[(uint32_t)floorf(p_start_x)]) >= p_threshold) t_mask |= 1 << 1;
-			p_start_x += p_step;
-		case 6:
-			if (MCGPixelGetNativeAlpha(t_src_ptr[(uint32_t)floorf(p_start_x)]) >= p_threshold) t_mask |= 1 << 2;
-			p_start_x += p_step;
-		case 5:
-			if (MCGPixelGetNativeAlpha(t_src_ptr[(uint32_t)floorf(p_start_x)]) >= p_threshold) t_mask |= 1 << 3;
-			p_start_x += p_step;
-		case 4:
-			if (MCGPixelGetNativeAlpha(t_src_ptr[(uint32_t)floorf(p_start_x)]) >= p_threshold) t_mask |= 1 << 4;
-			p_start_x += p_step;
-		case 3:
-			if (MCGPixelGetNativeAlpha(t_src_ptr[(uint32_t)floorf(p_start_x)]) >= p_threshold) t_mask |= 1 << 5;
-			p_start_x += p_step;
-		case 2:
-			if (MCGPixelGetNativeAlpha(t_src_ptr[(uint32_t)floorf(p_start_x)]) >= p_threshold) t_mask |= 1 << 6;
-			p_start_x += p_step;
-		case 1:
-			if (MCGPixelGetNativeAlpha(t_src_ptr[(uint32_t)floorf(p_start_x)]) >= p_threshold) t_mask |= 1 << 7;
-			p_start_x += p_step;
-
-			p_scanline[i / 8] = t_mask;
-			break;
-			
-		default:
-			break;
-	}
+	return false;
 }
 
 bool MCObject::intersects(MCObject *p_other, uint32_t p_threshold)
@@ -5433,9 +5441,8 @@ bool MCObject::intersects(MCObject *p_other, uint32_t p_threshold)
 		t_int_rect = MCGRectangleGetIntegerInterior(t_other_rect);
 		
 		object_mask_info t_other_mask;
-		compute_objectshape_mask(p_other, t_other_shape, t_int_rect, p_threshold, t_other_mask);
-		
-		t_intersects = mask_intersects_with_rect(t_int_rect, t_other_mask, p_threshold);
+		t_intersects = compute_objectshape_mask(p_other, t_other_shape, t_int_rect, p_threshold, t_other_mask) &&
+				mask_intersects_with_rect(t_int_rect, t_other_mask, p_threshold);
 		
 		// Free the temporary masks that were generated (if any).
 		MCImageFreeBitmap(t_other_mask . temp_bitmap);
@@ -5452,9 +5459,8 @@ bool MCObject::intersects(MCObject *p_other, uint32_t p_threshold)
 		// The mask is this object's, so a complex shape (a graphic, say) is
 		// drawn from this object, not from the rectangle it is tested against.
 		object_mask_info t_this_mask;
-		compute_objectshape_mask(this, t_this_shape, t_int_rect, p_threshold, t_this_mask);
-		
-		t_intersects = mask_intersects_with_rect(t_int_rect, t_this_mask, p_threshold);
+		t_intersects = compute_objectshape_mask(this, t_this_shape, t_int_rect, p_threshold, t_this_mask) &&
+				mask_intersects_with_rect(t_int_rect, t_this_mask, p_threshold);
 		
 		// Free the temporary masks that were generated (if any).
 		MCImageFreeBitmap(t_this_mask . temp_bitmap);
@@ -5475,60 +5481,13 @@ bool MCObject::intersects(MCObject *p_other, uint32_t p_threshold)
 		// Now resolve the masks - this may result in a temporary image being
 		// generated in <mask>.temp_bits - this is freed at the end.
 		object_mask_info t_this_mask, t_other_mask;
-		compute_objectshape_mask(this, t_this_shape, t_this_rect, p_threshold, t_this_mask);
-		compute_objectshape_mask(p_other, t_other_shape, t_other_rect, p_threshold, t_other_mask);
+		bool t_has_this, t_has_other;
+		t_has_this = compute_objectshape_mask(this, t_this_shape, t_this_rect, p_threshold, t_this_mask);
+		t_has_other = compute_objectshape_mask(p_other, t_other_shape, t_other_rect, p_threshold, t_other_mask);
 		
 		// IM-2013-10-17: [[ FullscreenMode ]] Use integer bounds when testing pixels
-		MCRectangle t_int_rect;
-		t_int_rect = MCGRectangleGetIntegerInterior(t_root_rect);
-		
-		// Now check for intersection by processing a scanline at a time.
-		int32_t t_scanline_width;
-		t_scanline_width = (t_int_rect . width + 7) / 8;
-		
-		// We accumulate the normalized mask a scanline at a time.
-		uint8_t *t_this_scanline, *t_other_scanline;
-		if (!MCMemoryNewArray(t_scanline_width, t_this_scanline) ||
-		    !MCMemoryNewArray(t_scanline_width, t_other_scanline))
-    {
-      return False;
-    }
-				
-		// IM-2013-10-17: [[ FullscreenMode ]] Precompute initial pixel coords & row/column increments
-		MCGFloat t_this_x, t_this_y, t_this_x_inc, t_this_y_inc;
-		t_this_x = t_this_mask.scale * (t_this_rect.x - t_this_mask.origin.x);
-		t_this_y = t_this_mask.scale * (t_this_rect.y - t_this_mask.origin.y);
-		t_this_x_inc = t_this_mask.scale * ((MCGFloat)t_this_rect.width / (MCGFloat)t_int_rect.width);
-		t_this_y_inc = t_this_mask.scale * ((MCGFloat)t_this_rect.height / (MCGFloat)t_int_rect.height);
-		
-		// IM-2013-10-17: [[ FullscreenMode ]] Precompute initial pixel coords & row/column increments
-		MCGFloat t_other_x, t_other_y, t_other_x_inc, t_other_y_inc;
-		t_other_x = t_other_mask.scale * (t_other_rect.x - t_other_mask.origin.x);
-		t_other_y = t_other_mask.scale * (t_other_rect.y - t_other_mask.origin.y);
-		t_other_x_inc = t_other_mask.scale * ((MCGFloat)t_other_rect.width / (MCGFloat)t_int_rect.width);
-		t_other_y_inc = t_other_mask.scale * ((MCGFloat)t_other_rect.height / (MCGFloat)t_int_rect.height);
-		
-		// Now check for overlap!
-		t_intersects = false;
-		// IM-2013-05-10: optimize - exit from outer loop if intersect found
-		for(int32_t y = 0; !t_intersects && y < t_int_rect . height; y++)
-		{
-			// Fill the scanline for this.
-			mask_fill_scanline(t_this_mask, p_threshold, (uint32_t)floorf(t_this_y), t_this_x, t_this_x_inc, t_int_rect.width, t_this_scanline);
-			t_this_y += t_this_y_inc;
-			
-			// Fill the scanline for other.
-			mask_fill_scanline(t_other_mask, p_threshold, (uint32_t)floorf(t_other_y), t_other_x, t_other_x_inc, t_int_rect.width, t_other_scanline);
-			t_other_y += t_other_y_inc;
-			
-			// Check to see if they intersect.
-			for(int32_t x = 0; !t_intersects && x < t_scanline_width; x++)
-				t_intersects = (t_this_scanline[x] & t_other_scanline[x]) != 0;
-		}
-		
-		// Scanlines aren't needed anymore.
-		MCMemoryDeleteArray(t_this_scanline);
-		MCMemoryDeleteArray(t_other_scanline);
+		t_intersects = t_has_this && t_has_other &&
+				mask_intersects_with_mask(MCGRectangleGetIntegerInterior(t_root_rect), t_this_mask, t_this_rect, t_other_mask, t_other_rect, p_threshold);
 		
 		// Free the temporary masks that were generated (if any).
 		MCImageFreeBitmap(t_this_mask . temp_bitmap);

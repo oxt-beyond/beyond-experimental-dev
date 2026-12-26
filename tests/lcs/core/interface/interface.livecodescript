@@ -272,6 +272,54 @@ on TestIntersectWithRectangle
 end TestIntersectWithRectangle
 
 
+on TestIntersectWithAGroupThatIsNotOpen
+   -- A group that is not open finds out how big it is when it is opened, with the
+   -- groups in it. intersect opens it, to see what it looks like, and one of the two
+   -- could be smaller then than what intersect went through: that read the memory
+   -- behind the group's picture.
+   local tName, tOuter, tInner
+   create invisible stack "TestIntersectWithAGroupThatIsNotOpen"
+   set the defaultStack to it
+   create group "outer"
+   create graphic "solid" in group "outer"
+   set the filled of graphic "solid" of group "outer" to true
+   set the rect of graphic "solid" of group "outer" to 0,0,160,150
+   create card
+   put the long id of group "outer" of card 1 into tOuter
+   repeat for each item tName in "outer and inner,inner and outer,inner and itself"
+      create group "inner" in tOuter
+      put the long id of group "inner" of card 1 into tInner
+      TestAssert "a new group is larger than an empty one", the width of tInner > 100
+      TestAssert tName & ": the bounds", intersect(tOuter, tInner, "bounds")
+      switch tName
+         case "outer and inner"
+            TestAssert tName & ": the pixels", not intersect(tOuter, tInner, "opaque pixels")
+            break
+         case "inner and outer"
+            TestAssert tName & ": the pixels", not intersect(tInner, tOuter, "opaque pixels")
+            break
+         case "inner and itself"
+            TestAssert tName & ": the pixels", not intersect(tInner, tInner, "opaque pixels")
+            break
+      end switch
+      TestAssertIs tName & ": the group is as large as an empty one", the width of tInner, 8
+
+      -- With something in it
+      create graphic "solid" in tInner
+      set the filled of graphic "solid" of tInner to true
+      set the rect of graphic "solid" of tInner to 100,100,140,140
+      TestAssert tName & ": the pixels of what is in it", intersect(tOuter, tInner, "opaque pixels")
+      delete tInner
+   end repeat
+
+   -- The templateGroup is one, too
+   reset the templateGroup
+   TestAssert "the templateGroup", not intersect(the templateGroup, the templateGroup, "opaque pixels")
+   reset the templateGroup
+   delete stack "TestIntersectWithAGroupThatIsNotOpen"
+end TestIntersectWithAGroupThatIsNotOpen
+
+
 on TestLocalLoc
    TestAssert "LocalLoc", localloc(the topleft of this stack) is (0,0)
 end TestLocalLoc
