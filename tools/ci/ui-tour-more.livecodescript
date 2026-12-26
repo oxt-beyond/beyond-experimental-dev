@@ -796,12 +796,35 @@ end moreScriptEditor
 -- it was, for the globalLoc too, by which the IDE places its list of
 -- completions; and on the Mac one that is opened is not to be seen
 command moreEditScript pObject, @rSE
-   revIDEEditScriptOfObject pObject
-   put moreWindow("revNewScriptEditor", 1800) into rSE
-   if rSE is empty then throw "no script editor opened:" && tourJoin(the openStacks)
+   local tTry, tUntil
+   repeat with tTry = 1 to 2
+      revIDEEditScriptOfObject pObject
+      put moreWindow("revNewScriptEditor", 1800) into rSE
+      if rSE is empty then throw "no script editor opened:" && tourJoin(the openStacks)
+      -- (it gets its script in a message of its own. Once, of hundreds of
+      -- times, it was open without one: no line of it could be stopped at.
+      -- The script asked for again goes to the same window)
+      put the milliseconds + 4000 into tUntil
+      repeat while moreEdited(rSE) is empty and the milliseconds < tUntil
+         tourWait 200
+      end repeat
+      if moreEdited(rSE) is not empty then exit repeat
+      tourRecord "INFO the script editor opened without a script, try" && tTry
+   end repeat
    tourUnlockScreen sStep
    tourOnScreen rSE
 end moreEditScript
+
+-- The object whose script the editor pSE shows
+function moreEdited pSE
+   local tError
+   try
+      dispatch "revSEGetCurrentObject" to stack pSE
+      return the result
+   catch tError
+      return empty
+   end try
+end moreEdited
 
 -- Closes the Script Editor's window without its question about a script that
 -- was changed. It brings its panes up to date half a second after the last

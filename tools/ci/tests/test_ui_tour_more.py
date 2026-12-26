@@ -297,8 +297,25 @@ class TheScript(unittest.TestCase):
         # a menu was looked for beside it
         opens = [x.strip() for x in self.code.splitlines() if 'revIDEEditScriptOfObject' in x]
         self.assertEqual(opens, ['revIDEEditScriptOfObject pObject'])
-        self.assertRegex(self.code, r'(?m)^command moreEditScript pObject, @rSE\n   revIDEEditScriptOfObject pObject\n'
+        self.assertRegex(self.code, r'(?m)^command moreEditScript pObject, @rSE\n(?:   .*\n)*?      revIDEEditScriptOfObject pObject\n'
                                     r'(?:   .*\n)*   tourUnlockScreen sStep\n   tourOnScreen rSE\n')
+
+    def test_the_script_editor_has_its_script_before_it_is_used(self):
+        # its window opened without one, once: no breakpoint could be set in
+        # it, and the step failed. It is waited for, and asked for again
+        handler = re.search(r'(?ms)^command moreEditScript .*?^end moreEditScript$', self.more).group(0)
+        tries, asks = handler.index('repeat with tTry = 1 to 2\n'), handler.index('revIDEEditScriptOfObject pObject\n')
+        waits = handler.index('repeat while moreEdited(rSE) is empty and the milliseconds < tUntil\n')
+        enough = handler.index('if moreEdited(rSE) is not empty then exit repeat\n')
+        self.assertLess(tries, asks)
+        self.assertLess(asks, waits)
+        self.assertLess(waits, enough)
+        self.assertLess(enough, handler.index('tourRecord "INFO the script editor opened without a script'))
+        # (the editor's own answer)
+        self.assertRegex(self.more, r'(?m)^function moreEdited pSE\n(?:   .*\n)*      dispatch "revSEGetCurrentObject" to stack pSE\n')
+        editor = read(os.path.join(ROOT, 'ide', 'Toolset', 'palettes', 'script editor', 'behaviors',
+                                   'revsestackbehavior.livecodescript'))
+        self.assertRegex(editor, r'(?m)^command revSEGetCurrentObject$')
 
     def test_the_message_watcher_is_closed_with_its_messages(self):
         # moreClose holds them back, and one of them ends the watching: with
