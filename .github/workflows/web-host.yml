@@ -57,6 +57,9 @@ on:
       - tools/web-ide/index.html
       - engine/src/em-system.js
       - .github/workflows/web-host.yml
+      # the first job's scripts
+      - tools/ci/kept_result.py
+      - tools/ci/workflow_paths.py
   workflow_dispatch:
     inputs:
       tag:
@@ -86,10 +89,10 @@ jobs:
     # only; otherwise, and for every fork, GitHub's ubuntu-24.04
     # (BUILDING.md, "Continuous integration"; test_pc_runners.py holds it)
     runs-on: ${{ (vars.PC_RUNNERS_LINUX == 'on' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","Linux","X64","seth-pc"]')) || 'ubuntu-24.04' }}
-    timeout-minutes: 5
+    timeout-minutes: 10
     continue-on-error: true
     outputs:
-      build: ${{ steps.ask.outputs.build }}
+      build: ${{ steps.kept.outputs.build || steps.ask.outputs.build }}
     steps:
       - name: Ask whether the pull request is a draft now
         id: ask
@@ -116,7 +119,7 @@ jobs:
                 echo "::notice::Pull request #$PR_NUMBER is a draft: this run builds nothing. Marking it ready for review starts the builds."
                 ;;
               false)
-                echo "Pull request #$PR_NUMBER is ready for review: this run builds."
+                echo "Pull request #$PR_NUMBER is ready for review."
                 ;;
               *)
                 echo "::warning::GitHub did not say whether pull request #$PR_NUMBER is a draft, so this run builds."
@@ -126,6 +129,40 @@ jobs:
             echo "No pull request ($EVENT_NAME): this run builds."
           fi
           echo "build=$build" >> "$GITHUB_OUTPUT"
+      # The last round's result is kept when the change is the same (see
+      # "KEPT RESULTS" in build-windows.yml)
+      - name: Get the script that compares it with the last round
+        id: script
+        if: ${{ github.event_name == 'pull_request' && steps.ask.outputs.build != 'false' && github.run_attempt == 1 }}
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          path: kept-result
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/workflows/
+            /tools/ci/kept_result.py
+            /tools/ci/workflow_paths.py
+      - name: Ask whether the last round tested the same change
+        id: kept
+        if: ${{ steps.script.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 4
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WORKFLOW: ${{ github.workflow_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          MERGE: ${{ github.sha }}
+          RUN: ${{ github.run_id }}
+        run: |
+          python3 kept-result/tools/ci/kept_result.py --repo "$REPO" --workflow "$WORKFLOW" \
+            --head-repo "$HEAD_REPO" --branch "$BRANCH" --merge "$MERGE" --run "$RUN" \
+            --output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
 
   check:
     name: Web host and bundle

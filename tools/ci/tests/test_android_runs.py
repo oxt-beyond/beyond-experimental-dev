@@ -38,6 +38,7 @@ REPO = os.path.dirname(os.path.dirname(CI))
 sys.path.insert(0, CI)
 
 import android_runs as ar  # noqa: E402
+import kept_result  # noqa: E402
 
 SHA = 'c' * 40
 OLD = ['a%039d' % n for n in range(1, 30)]
@@ -196,7 +197,6 @@ class TheTrigger(unittest.TestCase):
         except (OSError, subprocess.CalledProcessError):
             self.skipTest('not a git checkout')
         paths = self.wf[True]['pull_request']['paths']
-        self.assertEqual(paths, self.wf[True]['push']['paths'])
         inputs = ar.tests_inputs()
         wanted = [p for p in files
                   if ar.matches(p, ar.ENGINE_PATHS) or any(ar.glob_regex(x).match(p) for x in inputs)]
@@ -214,9 +214,17 @@ class TheTrigger(unittest.TestCase):
         run = ' '.join(s.get('run', '') for s in gate['steps']).replace('\\\n', ' ')
         self.assertIn('python3 tools/ci/android_runs.py gate', ' '.join(run.split()))
         for option in ('--event "$EVENT"', '--repo "$REPO"', '--sha "$SHA"', '--pr "$PR"', '--before "$BEFORE"',
+                       '--head-repo "$HEAD_REPO"', '--branch "$BRANCH"', '--run "$RUN"', '--attempt "$ATTEMPT"',
                        '--output "$GITHUB_OUTPUT"', '--summary "$GITHUB_STEP_SUMMARY"'):
             self.assertIn(option, run)
+        self.assertNotIn('${{', run)
         env = [s for s in gate['steps'] if s.get('id') == 'decide'][0]['env']
+        self.assertEqual(env['HEAD_REPO'], '${{ github.event.pull_request.head.repo.full_name }}')
+        self.assertEqual(env['BRANCH'], '${{ github.event.pull_request.head.ref }}')
+        self.assertEqual(env['RUN'], '${{ github.run_id }}')
+        self.assertEqual(env['ATTEMPT'], '${{ github.run_attempt }}')
+        # a run that only decided is told from one that built by this name
+        self.assertIn(gate['name'], kept_result.DECIDING)
         self.assertEqual(env['SHA'], '${{ github.sha }}')
         self.assertEqual(env['GH_TOKEN'], '${{ github.token }}')
         self.assertEqual(jobs['build']['needs'], 'gate')
@@ -263,14 +271,15 @@ class FakeGitHub(object):
 
 class Gating(unittest.TestCase):
 
-    def gate(self, api, event='pull_request', before=None):
+    def gate(self, api, event='pull_request', before=None, branch=None, attempt=1):
         out = tempfile.NamedTemporaryFile('w+', delete=False)
         out.close()
         summary = out.name + '.md'
         try:
             args = ar.argparse.Namespace(event=event, repo='o/r', sha=SHA, pr='7', before=before,
+                                         head_repo='o/r', branch=branch, run=9, attempt=attempt,
                                          output=out.name, summary=summary)
-            with mock.patch.object(ar, 'log'):
+            with mock.patch.object(ar, 'log'), mock.patch.object(kept_result, 'log'):
                 self.assertEqual(ar.gate(args, api), 0)
             with open(out.name) as f:
                 said = dict(line.split('=', 1) for line in f.read().split())
@@ -361,6 +370,47 @@ class Gating(unittest.TestCase):
 
     def test_an_unreadable_change_builds(self):
         self.assertEqual(self.gate(lambda path: None)['engine'], 'true')
+
+    def test_the_last_round_s_result_stands_for_the_same_change(self):
+        # (kept_result.py's own tests say when it does)
+        run = {'id': 5, 'html_url': 'https://github.com/o/r/actions/runs/5'}
+        for files in (['engine/src/stacke.cpp'], ['tests/lcs/a.livecodescript']):
+            api = FakeGitHub(files, runs=[{'id': 11, 'sha': OLD[0]}], compare=self.same(OLD[0]))
+            with mock.patch.object(kept_result, 'kept', return_value=(run, 'run 5 tested it')) as kept:
+                self.assertEqual(self.gate(api, branch='b'), {'engine': 'false', 'tests': 'false', 'engine_run': ''})
+            self.assertIn('https://github.com/o/r/actions/runs/5', self.summary)
+            # of what the engine is built from and the tests read alone
+            self.assertEqual(kept.call_args[0][1:7], ('o/r', 'android-engine.yml', 'o/r', 'b', SHA, 9))
+            uses = kept.call_args[0][7]
+            for path in ('engine/src/stacke.cpp', 'libfoundation/src/a.cpp', 'tests/lcs/a.livecodescript',
+                         'ide-support/revliburl.livecodescript', 'tools/ci/android_check.py'):
+                self.assertTrue(uses(path), path)
+            for path in ('docs/a.lcdoc', 'changelog/1.md', 'ide/Toolset/libraries/revfrontscriptlibrary.livecodescript',
+                         'tools/ci/web_ide_soak.py'):
+                self.assertFalse(uses(path), path)
+
+    def test_the_last_round_s_result_does_not_stand(self):
+        api = FakeGitHub(['engine/src/stacke.cpp'])
+        with mock.patch.object(kept_result, 'kept', return_value=(None, 'the change differs in engine/src/b.cpp')):
+            self.assertEqual(self.gate(api, branch='b'), {'engine': 'true', 'tests': 'true', 'engine_run': ''})
+        self.assertIn('no earlier round\'s result is kept: the change differs in engine/src/b.cpp', self.summary)
+        # nor when something goes wrong as it is asked
+        with mock.patch.object(kept_result, 'kept', side_effect=KeyError('head_sha')):
+            self.assertEqual(self.gate(api, branch='b'), {'engine': 'true', 'tests': 'true', 'engine_run': ''})
+        self.assertIn('could not be compared', self.summary)
+
+    def test_the_last_round_is_not_asked_about(self):
+        engine = ['engine/src/stacke.cpp']
+        with mock.patch.object(kept_result, 'kept') as kept:
+            # a run started again by hand, a push, a run by hand, and a
+            # pull request that needs nothing here
+            self.assertEqual(self.gate(FakeGitHub(engine), branch='b', attempt=2)['engine'], 'true')
+            compare = {(OLD[5], SHA): engine}
+            self.assertEqual(self.gate(FakeGitHub(compare=compare), event='push', before=OLD[5],
+                                       branch='')['engine'], 'true')
+            self.assertEqual(self.gate(FakeGitHub(), event='workflow_dispatch', branch='')['engine'], 'true')
+            self.assertEqual(self.gate(FakeGitHub(['docs/a.lcdoc']), branch='b')['tests'], 'false')
+        kept.assert_not_called()
 
 
 if __name__ == '__main__':

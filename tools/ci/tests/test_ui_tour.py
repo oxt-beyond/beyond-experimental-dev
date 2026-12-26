@@ -428,8 +428,10 @@ class HyperCardDiskImage(unittest.TestCase):
         repo = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..')
         with open(os.path.join(repo, '.github', 'workflows', 'build-macos.yml'), encoding='utf-8') as f:
             text = f.read()
-        # each sparse checkout that runs ui_tour.py has the image
+        # each sparse checkout that runs ui_tour.py has the image (the first
+        # job's only has the scripts that decide whether the run builds)
         jobs = text.split('sparse-checkout: |')[1:]
+        self.assertIn('/tools/ci/kept_result.py', jobs.pop(0).split('- name:', 1)[0])
         self.assertEqual(len(jobs), 2)
         for job in jobs:
             self.assertIn('tests/lcs-input-files/hypercard/forks', job.split('\n\n', 1)[0])

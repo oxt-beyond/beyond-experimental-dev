@@ -919,8 +919,8 @@ class TheCheckInCI(unittest.TestCase):
         self.assertIn('uses: actions/upload-artifact@v7', text)
         # and the site's build, which builds them, when they change
         web = read('.github', 'workflows', 'web-ide.yml')
-        self.assertEqual(web.count('      - tools/pages/lessons/**\n'), 2)
-        self.assertEqual(web.count('      - tools/pages/build_lessons.py\n'), 2)
+        self.assertEqual(web.count('      - tools/pages/lessons/**\n'), 1)
+        self.assertEqual(web.count('      - tools/pages/build_lessons.py\n'), 1)
 
 
 if __name__ == '__main__':

@@ -40,13 +40,20 @@ the commit main points at as the night's commit, and
     leave out (their paths-ignore lists: the documentation, the changelog
     and so on), so that the same packages are not published again;
   - otherwise starts each platform's build of main that it has none of
-    yet, as mac_nightly.py decides (in practice the macOS build and the
-    GTK 3 one of Linux: a push to main starts neither, while it does start
-    the other two), makes the tag "nightly-<date>-<time>" at the night's
-    commit and records the commit in a draft release under that tag, which
-    only the maintainers see. That draft is the nightly's whole state: it
-    replaces any older one (and its tag), so a night whose builds never
-    passed is given up when the next night's cutoff comes.
+    yet, as mac_nightly.py decides (in practice all of them: a merge starts
+    no build of main since 2026-12-25, unless it changes what the libraries
+    and downloads in the Actions cache are made from), makes the tag
+    "nightly-<date>-<time>" at the night's commit and records the commit in
+    a draft release under that tag, which only the maintainers see. That
+    draft is the nightly's whole state: it replaces any older one (and its
+    tag), so a night whose builds never passed is given up when the next
+    night's cutoff comes;
+  - and either way starts main's other checks (CHECKS: the web IDE in its
+    browsers, the Android engine and the Android builder), each when main
+    has changed a file it is for since its last run on main. A merge starts
+    none of those either since 2026-12-25: its pull request's have passed.
+    They make nothing a nightly carries, so no night waits for them or
+    fails with them; a red one is on main's Actions page.
 
     The tag is made now, while the commit is main's newest, and never by
     the publish run: GitHub refuses the workflow's token a tag at an older
@@ -187,6 +194,9 @@ TITLES = {'windows': 'Windows', 'macos': 'macOS', 'linux': 'Linux', 'linux-gtk3'
 # files that Build (Linux) uses (its workflow has a list for pull requests
 # alone, of the files in which the two builds differ)
 IGNORES_LIKE = {'linux-gtk3.yml': 'build-linux.yml'}
+# Main's other checks that a merge does not start: the cutoff does, once a
+# night (start_checks). Each is for the files of its paths list
+CHECKS = ('web-ide.yml', 'android-engine.yml', 'android.yml')
 RUNS = 30
 # the night begins at the cutoff time, UTC (nightly.yml's first schedule;
 # test_nightly.py holds the two together), and its cutoff is owed from then
@@ -398,6 +408,30 @@ def owed(api, repo, now, this_run=None):
     return True, ['no cutoff has been taken since the night began, %s: it is owed' % stamp(start)]
 
 
+def start_checks(api, repo, start, dry_run=False):
+    """Starts each of main's other checks (CHECKS) that main has changed a
+    file for since its last run on main, as mac_nightly.py decides; why, a
+    line each. One that GitHub does not start is a warning, not a failed
+    cutoff: the night does not wait for it, and the next one looks again."""
+    why = []
+    for wf in CHECKS:
+        # (a list that could not be read is every file)
+        only = mac_nightly.paths(os.path.join(REPO, '.github', 'workflows', wf)) or ['**']
+        go, reasons = mac_nightly.decide(api, repo, BRANCH, wf, (), only)
+        for line in reasons:
+            log('%s: %s' % (wf, line))
+        if not go:
+            continue
+        if dry_run:
+            why.append('dry run: %s would be started on %s' % (wf, BRANCH))
+        elif start(repo, wf, BRANCH):
+            why.append('started %s on %s' % (wf, BRANCH))
+        else:
+            why.append('GitHub did not start %s on %s: the next cutoff looks again' % (wf, BRANCH))
+            log('::warning::%s' % why[-1])
+    return why
+
+
 def cutoff(args, api=android_runs.gh_api, write=gh_write, start=mac_nightly.start, now=None):
     if getattr(args, 'if_due', False):
         due, why = owed(api, args.repo, now or datetime.datetime.now(datetime.timezone.utc),
@@ -418,7 +452,7 @@ def cutoff(args, api=android_runs.gh_api, write=gh_write, start=mac_nightly.star
         log('::error::%s' % why[-1])
         return 1, why
     if not sha:
-        return 0, why
+        return 0, why + start_checks(api, args.repo, start, args.dry_run)
     status = 0
     # Each build of main that the commit has none of yet; mac_nightly.py
     # decides as it did every night for the macOS build alone. A dispatch
@@ -459,6 +493,7 @@ def cutoff(args, api=android_runs.gh_api, write=gh_write, start=mac_nightly.star
                    % now_sha[:10])
         log(why[-1])
         sha = now_sha
+    why += start_checks(api, args.repo, start, args.dry_run)
     moment = now or datetime.datetime.now(datetime.timezone.utc)
     when = moment.strftime('%Y-%m-%dT%H:%MZ')
     # the time too: a second cutoff on one day (by hand) must not take the

@@ -42,7 +42,9 @@ name: Fuzz file import
 
 on:
   schedule:
-    - cron: '23 3 * * *'
+    # three hours after the night's cutoff (nightly.yml), which starts the
+    # Linux build of main whose engine this takes
+    - cron: '23 9 * * *'
   workflow_dispatch:
     inputs:
       run_id:

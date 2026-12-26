@@ -52,11 +52,13 @@
 # for anyone who wants to run the web IDE on their own computer or put it
 # on their own web server.
 #
-# It runs on a pull request or a push to main that changes the IDE, the web
-# IDE, the web engine's own files or the engine's sources that every
-# platform shares (engine/src, libfoundation, libscript, libgraphics), and
-# by hand. Nothing else waits on it
-# there, and it changes nothing in the builds.
+# It runs on a pull request that changes the IDE, the web IDE, the web
+# engine's own files or the engine's sources that every platform shares
+# (engine/src, libfoundation, libscript, libgraphics), every night on main
+# when main has changed any of those since its last run there (nightly.yml's
+# cutoff starts it, tools/ci/nightly.py CHECKS; until 2026-12-25 every such
+# merge did), and by hand. Nothing else waits on it there, and it changes
+# nothing in the builds.
 #
 # Releases: .github/workflows/release.yml calls this workflow
 # (workflow_call) with the input release, and publishes the artifact
@@ -72,51 +74,8 @@
 name: Web IDE screenshots
 
 on:
-  push:
-    branches: [ main ]
-    paths:
-      - .github/workflows/web-ide.yml
-      - .github/actions/install-playwright/**
-      - tools/ci/web_ide_tour.py
-      - tools/ci/stray_errors.py
-      - tools/ci/web_ide_soak.py
-      - tools/ci/retry_check.py
-      - tools/ci/web-ide-tour.livecodescript
-      - tools/ci/web-ide-idle.livecodescript
-      - tools/ci/web-ide-debugger.livecodescript
-      - tools/ci/build-web-ide.sh
-      - tools/ci/build-web.sh
-      - tools/web-ide/**
-      - tools/pages/build_pages.py
-      - tools/pages/build_dictionary.py
-      - tools/pages/build_lessons.py
-      - tools/pages/lessons/**
-      - tools/pages/check_dictionary.py
-      - tools/pages/check_front_page.py
-      - tools/pages/index.html
-      - tools/pages/brand/**
-      - tools/ci/web-ide-xtalk.livecodescript
-      - tools/ci/nostr_test_relay.py
-      - tools/oxt/xtalk-extensions.json
-      - util/emscripten-javascriptify.py
-      - ide/**
-      - ide-support/**
-      - extensions/script-libraries/**
-      - engine/engine.gyp
-      - engine/kernel-development.gyp
-      - engine/src/em-*
-      - engine/src/minizip.cpp
-      - engine/src/mode_development.cpp
-      # The rest of what the web engine is compiled from. A change to the
-      # script engine alone once merged without these checks, and Safari's
-      # engine then got wrong answers from coinxt that no desktop test saw
-      # (#797, taken out again by #805).
-      - engine/src/**
-      - engine/include/**
-      - libfoundation/**
-      - libscript/**
-      - libgraphics/**
-      - config/emscripten-version
+  # No push: nightly.yml starts main's run once a night (see the header)
+  #
   # DRAFT PULL REQUESTS (2026-11-06). A draft runs none of this workflow's
   # jobs but the first, `gate`, which asks GitHub whether the pull request
   # is a draft now; every other job needs it and its `if:` ends in
@@ -174,6 +133,9 @@ on:
       - libscript/**
       - libgraphics/**
       - config/emscripten-version
+      # The first job's scripts
+      - tools/ci/kept_result.py
+      - tools/ci/workflow_paths.py
   workflow_dispatch:
     inputs:
       tag:
@@ -222,10 +184,10 @@ jobs:
     # only; otherwise, and for every fork, GitHub's ubuntu-24.04
     # (BUILDING.md, "Continuous integration"; test_pc_runners.py holds it)
     runs-on: ${{ (vars.PC_RUNNERS_LINUX == 'on' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","Linux","X64","seth-pc"]')) || 'ubuntu-24.04' }}
-    timeout-minutes: 5
+    timeout-minutes: 10
     continue-on-error: true
     outputs:
-      build: ${{ steps.ask.outputs.build }}
+      build: ${{ steps.kept.outputs.build || steps.ask.outputs.build }}
     steps:
       - name: Ask whether the pull request is a draft now
         id: ask
@@ -252,7 +214,7 @@ jobs:
                 echo "::notice::Pull request #$PR_NUMBER is a draft: this run builds nothing. Marking it ready for review starts the builds."
                 ;;
               false)
-                echo "Pull request #$PR_NUMBER is ready for review: this run builds."
+                echo "Pull request #$PR_NUMBER is ready for review."
                 ;;
               *)
                 echo "::warning::GitHub did not say whether pull request #$PR_NUMBER is a draft, so this run builds."
@@ -262,6 +224,40 @@ jobs:
             echo "No pull request ($EVENT_NAME): this run builds."
           fi
           echo "build=$build" >> "$GITHUB_OUTPUT"
+      # The last round's result is kept when the change is the same (see
+      # "KEPT RESULTS" in build-windows.yml)
+      - name: Get the script that compares it with the last round
+        id: script
+        if: ${{ github.event_name == 'pull_request' && steps.ask.outputs.build != 'false' && github.run_attempt == 1 }}
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          path: kept-result
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/workflows/
+            /tools/ci/kept_result.py
+            /tools/ci/workflow_paths.py
+      - name: Ask whether the last round tested the same change
+        id: kept
+        if: ${{ steps.script.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 4
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WORKFLOW: ${{ github.workflow_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          MERGE: ${{ github.sha }}
+          RUN: ${{ github.run_id }}
+        run: |
+          python3 kept-result/tools/ci/kept_result.py --repo "$REPO" --workflow "$WORKFLOW" \
+            --head-repo "$HEAD_REPO" --branch "$BRANCH" --merge "$MERGE" --run "$RUN" \
+            --output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
 
   engine:
     name: Web IDE engine

@@ -1873,8 +1873,9 @@ its `ApplicationInfo` or relaunched it.
 
 The workflow "Android builder" (`android.yml`) runs all of it on the
 latest release's IDE, with this checkout's builder put in, on Windows,
-Linux and macOS, on a pull request or push that changes the builder or
-the check, and on the Linux runner also Test, and the packages on an
+Linux and macOS, on a pull request that changes the builder or the check,
+and on `main` the night after one was merged. On the Linux runner it also
+runs Test, and the packages on an
 Android 13 emulator and on one with 16 KB pages. On Linux it also builds
 the Java layer from this checkout and makes the Java layer's probe twice
 from the same stack, once with that layer and once with the release's,
@@ -2655,10 +2656,10 @@ The newest snapshots of the builds of `main` are also on the branch
 [`ide-screenshots`](https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/tree/ide-screenshots),
 where GitHub shows them with nothing to download: a page for each
 platform with each window light and dark side by side, and at the top a
-line for each platform with the build they came from. When one of the
-build workflows finishes a run on `main`, started by a push or by hand
-(main's macOS builds are started every night, see
-[Continuous integration](#9-continuous-integration)),
+line for each platform with the build they came from. Every night, once
+`main`'s builds have finished (see
+[Continuous integration](#9-continuous-integration)), and when a run of a
+build workflow on `main` that a push or a person started finishes,
 [`ide-screenshots.yml`](.github/workflows/ide-screenshots.yml) runs
 [`tools/ci/ide_screenshots_branch.py`](tools/ci/ide_screenshots_branch.py),
 which downloads the newest `ide-screenshots-<platform>` artifact of each
@@ -2704,8 +2705,9 @@ python3 tools/ci/web_ide_tour.py --site web-ide-site --out <folder>
 ```
 
 [`web-ide.yml`](.github/workflows/web-ide.yml) runs it on a pull request
-or a push to `main` that changes the IDE, the web IDE or the web engine's
-own files, and by hand. It builds the web IDE's engine from the checkout
+that changes the IDE, the web IDE or the web engine's sources, every
+night on `main` when `main` has changed any of those, and by hand. It
+builds the web IDE's engine from the checkout
 (kept in a cache keyed by the trees it is built from, so a change to the
 IDE's scripts alone builds nothing), makes the site from the Linux
 x86_64 package of the newest release (or the tag it is given) with the
@@ -2979,10 +2981,11 @@ different setting, make a fresh clone.
 
 The workflow [`.github/workflows/build-windows.yml`](.github/workflows/build-windows.yml)
 ("Build (Windows)") builds OXT-Beyond on GitHub's `windows-2022`
-runners. It runs on every push and pull request to `main` and when
-started by hand from the Actions tab; for a release,
+runners. It runs on every pull request to `main`, on `main` every night
+([Builds of main](#builds-of-main)) and when started by hand from the
+Actions tab; for a release,
 [`release.yml`](#10-making-a-release) calls it (not on tags of its own).
-A push or pull request that changes nothing a platform's build uses
+A pull request that changes nothing a platform's build uses
 starts no build of that platform: documentation (the Markdown files at
 the top of the repository, the issue forms and the pull request
 template), the workflows and scripts that build nothing (`release.yml`,
@@ -3203,19 +3206,8 @@ each in their own way: see [The GTK 3 build](#the-gtk-3-build).
 
 The macOS workflow ([`.github/workflows/build-macos.yml`](.github/workflows/build-macos.yml),
 "Build (macOS)") builds arm64 on `macos-15` and x86_64 on
-`macos-15-intel` (see [Building on macOS](#13-building-on-macos)). It
-runs on pull requests as the other two do, but not on pushes to `main`
-(December 2026): GitHub runs five macOS jobs of the account at a time, and
-a build of each merge tested again what the pull request's own build had
-passed while pull requests waited hours for a Mac. Instead the
-[nightly build](#nightly-builds)'s cutoff starts it on
-`main` every night at 06:23 UTC (a run by hand) when `main` has changed
-since its last macOS build in a file this build uses
-([`tools/ci/mac_nightly.py`](tools/ci/mac_nightly.py); until December
-2026 [`mac-nightly.yml`](.github/workflows/mac-nightly.yml) did, which
-now runs only by hand), "Tag a release"
-starts it for the commit it tags when that has none, and anyone may start
-it from the Actions tab (Build (macOS) > Run workflow, on `main`). Its
+`macos-15-intel` (see [Building on macOS](#13-building-on-macos)), when
+the other two run. Its
 job "Package mac-universal" joins the two into one universal
 [macOS app](#macos-app), signed ad hoc, and uploads it as the artifact
 `OXT-Beyond-mac-universal`; "Test mac-universal (arm64)" and "(x86_64)"
@@ -3317,10 +3309,31 @@ draft never looks all green, the workflow
 [`draft-status.yml`](.github/workflows/draft-status.yml) gives its newest
 commit the pending status "Platform builds", which turns to success when
 the pull request is ready. A newer commit to a pull request or branch
-cancels the older one's run; main's runs are never cancelled, since the
-preview installers and the release come from them: a merge waits for
-main's running build to finish, and of several waiting only the newest
-runs. The unit tests of the CI scripts run on Linux on every pull request
+cancels the older one's run; `main`'s builds are never cancelled, since
+the nightly and the release come from them: a new one waits for the one
+that is running to finish, and of several waiting only the newest runs.
+
+The same first job skips the rest when the pull request's last finished
+round tested the same change and passed (since 25 December 2026): a push
+that only takes in `main`, or only rewords a changelog line, used to
+build and test again what had just passed. The round's result is kept
+when it is at most 24 hours old and the pull request changes the same
+files that the workflow uses, each with the same content before and after,
+as it did then; [`tools/ci/kept_result.py`](tools/ci/kept_result.py) says
+how it is compared. A file that `main` has changed too builds again, and
+so does anything that cannot be told for certain. A notice on the run's
+page, and its summary, name the run whose result was kept, which has the
+packages; "Re-run all jobs" on that page builds after all. What is not
+tested again is the change on top of what other pull requests brought to
+`main` since: `main`'s builds of the night test that
+([Builds of main](#builds-of-main)). "Android engine" does the same with
+the files that the engine is built from and that its tests read
+([`tools/ci/android_runs.py`](tools/ci/android_runs.py)). No result is kept
+where the branch protection of `main` waits for checks by name: a skipped
+job of a matrix reports none under its own name, and the pull request would
+wait for it for good.
+
+The unit tests of the CI scripts run on Linux on every pull request
 (`ci-checks.yml`), and on Windows and macOS only when something under
 `tools/`, `util/`, `.github/workflows/` or `.github/actions/`, or
 `engine/src/async-core.*`, changes (`ci-checks-other-os.yml`).
@@ -3348,10 +3361,41 @@ from the outputs of one Windows and one Linux run, and optionally an
 [External assets](#external-assets)).
 
 The workflow [`.github/workflows/ide-screenshots.yml`](.github/workflows/ide-screenshots.yml)
-("IDE screenshots (branch)") runs when one of the three build workflows
-finishes a run on `main`, and keeps the newest IDE screenshots
+("IDE screenshots (branch)") runs every night once `main`'s builds have
+finished, and keeps the newest IDE screenshots
 of each platform on the branch `ide-screenshots` (see
 [IDE screenshots](#ide-screenshots)).
+
+### Builds of main
+
+A merge starts no build of `main` (since 25 December 2026; no macOS build
+since earlier that month). It tested again what the pull request's own
+round had passed, which took about nine machine hours a merge. CI checks
+still run on every merge, and `main` is built once a night: the
+[nightly build](#nightly-builds)'s cutoff, at 06:23 UTC, starts each of
+the four build workflows (the [GTK 3 build](#the-gtk-3-build) is one of
+its own) on `main` when `main` has changed a file it uses
+since its last run there ([`tools/ci/nightly.py`](tools/ci/nightly.py),
+[`tools/ci/mac_nightly.py`](tools/ci/mac_nightly.py)). On the same terms
+it starts the checks that make no package, "Web IDE screenshots",
+"Android engine" and "Android builder"; the nightly does not wait for
+those.
+
+Two merges that work apart but not together, which neither pull request's
+round could see, therefore show in the next pull request that builds
+(each is tested merged into the newest `main`) or in the night's runs.
+
+- "Tag a release" starts the builds that the commit it tags has none of.
+- Anyone may start one from the Actions tab (Run workflow, on `main`), to
+  have `main`'s packages sooner.
+- One kind of merge still starts the three builds at once: a change to
+  what the libraries and downloads in the Actions cache are made from
+  (`prebuilt/`, `thirdparty/`, `gyp/`, the pins in
+  `tools/oxt/external-assets.json` and `tools/oxt/xtalk-extensions.json`,
+  and so on; the workflows' push `paths`). Pull requests take those from
+  `main`'s runs, and each would make them again until the night, 20
+  minutes on an Intel Mac.
+  `tools/ci/tests/test_build_paths.py` holds the lists to the cache keys.
 
 ## 10. Making a release
 
@@ -3404,11 +3448,11 @@ it.
    [LEGACY-TODO.md](LEGACY-TODO.md) lists the notes, and their lines, of
    the code being released.
 3. Merge that change into `main` through a pull request and wait for the
-   checks of all three build workflows to pass. (A merge starts no macOS
-   build and no GTK 3 build on `main`: one of each runs every night, and
-   "Tag a release" starts what its commit has none of; to have it sooner,
-   run Build (macOS) or GTK 3 build (Linux) on `main` from the Actions
-   tab.)
+   checks of all three build workflows to pass. (A merge starts no build
+   of `main`: they run every night, the GTK 3 build too, and "Tag a
+   release" starts those its commit has none of; to have them sooner, run
+   it at once, or start the four build workflows on `main` from the
+   Actions tab.)
 4. Do a [dry run](#dry-run) on `main` and look at its release files and
    notes (recommended; it takes as long as a release).
 5. Tag the merged commit and push the tag:
@@ -3428,10 +3472,10 @@ it.
    tag that exists already, a runtimes asset older than the engine's
    source (step 1) or a commit whose builds did not pass, and
    starts `release.yml` on the new tag, which then does what step 6 says.
-   (When the commit has no build of a platform, because its push changed
-   nothing that build uses, or because it is the macOS or the GTK 3 build
-   and no night has built the commit yet, it starts that build on `main`
-   instead; run it again once they have passed.)
+   (When the commit has no build of a platform, because no night has
+   built it yet or because it changed nothing that build uses, it starts
+   that build on `main` instead; run it again once they have passed, about
+   two hours later.)
 
 6. The tag starts `release.yml`:
    - **Prepare the release** checks `ide/.version` and that the tag is
@@ -3440,7 +3484,7 @@ it.
      already, and chooses one build number (the UTC time of the commit,
      `YYYYMMDDHHMM`) for every platform. It then looks for `main`'s
      builds of the commit: for each platform, a run of its build workflow
-     on `main` for this very commit (its push, or a run by hand there)
+     on `main` for this very commit (the night's, or a run by hand there)
      that passed, left nothing out of its packages, and still has them
      (artifacts are kept 30 days), waiting for one that is still running.
      Such a build made the same packages a release build would (same
@@ -3711,8 +3755,7 @@ nothing to do counts as the night's.
 
 It builds nothing either. At the cutoff it takes the commit `main`
 points at, starts any of the four builds of `main` that commit has
-none of (in practice the macOS and the GTK 3 build, which a push does not
-start),
+none of (usually all four, see [Builds of main](#builds-of-main)),
 tags the commit `nightly-<date>-<time>` while it is still `main`'s
 newest (GitHub refuses the workflow's token a tag at an older commit
 once `main`'s workflows have changed after it), and records it in a
@@ -4472,13 +4515,14 @@ jni` checks the engine against the Java layer built with it.
 The workflow "Android engine"
 ([`android-engine.yml`](.github/workflows/android-engine.yml)) runs both
 for each architecture in an Ubuntu 22.04 container with the runner's
-Android SDK, on a pull request or push that changes what the engine is
-built from, and keeps each folder for 14 days as
+Android SDK, on a pull request that changes what the engine is built from
+and every night on `main` when `main` has changed any of that, and keeps
+each folder for 14 days as
 `android-engine-<abi>`. The "Runtimes asset" workflow takes a run's four
 folders into the runtimes asset, as `Runtime/Android/Beyond`, when it is
 given the run's id (`android-engine-run`): the run must be of the builds'
 commit, and its build jobs and emulator job must have passed. The
-workflow runs on `main` only when what the engine is built from changes,
+workflow runs on `main` once a night at most,
 so for a later commit start it by hand first (Actions > Android engine >
 Run workflow). The libraries come from a cache keyed by what
 they are built with, so a change to the engine builds only the engine.

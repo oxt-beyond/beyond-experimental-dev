@@ -19,8 +19,9 @@
 # ide-screenshots, where GitHub shows each platform's windows light and dark
 # side by side with no download (see "IDE screenshots" in BUILDING.md). When
 # one of the three build workflows finishes a run on main, started by a
-# push or by hand (main's macOS builds, since December 2026, are started by
-# hand every night: mac-nightly.yml), tools/ci/ide_screenshots_branch.py
+# push or by a person, and every night once main's builds have finished
+# (nightly.yml starts them, and then this: GitHub does not say when a run
+# that a workflow started ends), tools/ci/ide_screenshots_branch.py
 # downloads the newest ide-screenshots-<platform> artifact of each platform
 # from the builds of main and writes a page for each, and this job replaces
 # the branch with them: one commit with no history, pushed with --force, so

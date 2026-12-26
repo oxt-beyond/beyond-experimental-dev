@@ -156,9 +156,15 @@ format.
 - Merge `main` into your branch only when GitHub reports a conflict, or
   when your change needs something merged since you started. A pull
   request does not have to be up to date with `main` to be merged, and
-  every push to it builds and tests all three platforms again (about an
-  hour). Changelog lines go in [changelog](changelog/README.md), so
-  they cause no conflicts.
+  a push that changes what a platform's build uses builds and tests that
+  platform again (about two hours for all three). Changelog lines go in
+  [changelog](changelog/README.md), so they cause no conflicts.
+- A push that only takes in `main`, or only changes files that a build
+  does not use (the changelog, for example), **keeps the result** of the
+  pull request's last finished round if that passed in the last 24 hours:
+  the builds show as skipped, and the page of the run says which run's
+  result was kept and has its packages. To build all the same, choose
+  "Re-run all jobs" there.
 - A **draft** pull request runs the CI checks and the other workflows
   that its files start (the Android ones, for example), but the three
   build workflows, the Web IDE workflow and the Web host workflow skip
@@ -169,9 +175,9 @@ format.
   "Platform builds", so that a draft's checks never show all green). Marking
   it ready for review starts them on its newest commit, so work in a
   draft while you are still pushing, and mark it ready when it is done.
-  Merge only after the builds of that run have passed: the skipped
-  builds of its draft commits show as checks too, but they tested
-  nothing.
+  Merge only after the builds of that run have passed (or a later run
+  has kept their result): the skipped builds of its draft commits show
+  as checks too, but they tested nothing.
 
 ### How pull requests are merged
 

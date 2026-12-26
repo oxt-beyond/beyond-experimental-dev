@@ -51,7 +51,10 @@
 # read, the Android builder, their scripts), with the engine of an earlier
 # run on main built from the same engine sources. Until 0.2.8-dp.2 the
 # workflow did not start for a change to the tests alone, and a test that
-# failed on Android was first seen on main (#556, #567).
+# failed on Android was first seen on main (#556, #567). When the pull
+# request's last finished round built and ran the same change to these
+# files and passed, its result is kept and nothing is built or run
+# (tools/ci/kept_result.py; "Re-run all jobs" does it all).
 #
 # The folders are artifacts: nothing here goes into a package or a release
 # by itself. A runtimes asset can take one run's (runtimes.yml, its input
@@ -73,13 +76,18 @@
 name: Android engine
 
 on:
+  # No push: nightly.yml's cutoff starts main's run once a night, when main
+  # has changed any of these files since the last (tools/ci/nightly.py
+  # CHECKS; until 2026-12-25 every such merge did), and a pull request that
+  # builds no engine takes the engine of main's newest run that has its
+  # engine sources
   pull_request:
     branches: [ main ]
     # Any change that may touch the engine's sources or what the script
     # tests read, which the gate then looks at file by file: not the
     # documentation, the installers, the changelog, the Markdown files at
     # the top or the other workflows
-    paths: &android-paths
+    paths:
       - '**'
       - '!docs/**'
       - '!Installer/**'
@@ -87,9 +95,6 @@ on:
       - '!*.md'
       - '!.github/**'
       - .github/workflows/android-engine.yml
-  push:
-    branches: [ main ]
-    paths: *android-paths
   workflow_dispatch:
 
 # (actions: to take an earlier run's engine, when this run builds none)
@@ -137,9 +142,14 @@ jobs:
           SHA: ${{ github.sha }}
           PR: ${{ github.event.pull_request.number }}
           BEFORE: ${{ github.event.before }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          RUN: ${{ github.run_id }}
+          ATTEMPT: ${{ github.run_attempt }}
         run: |
           python3 tools/ci/android_runs.py gate --event "$EVENT" --repo "$REPO" --sha "$SHA" \
-            --pr "$PR" --before "$BEFORE" --output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
+            --pr "$PR" --before "$BEFORE" --head-repo "$HEAD_REPO" --branch "$BRANCH" \
+            --run "$RUN" --attempt "$ATTEMPT" --output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
 
   build:
     name: Android engine (${{ matrix.arch }})

@@ -31,23 +31,28 @@
 #            the commit main points at as the night's commit, unless the
 #            published nightly is of it already or nothing a build uses
 #            changed since; starts each platform's build of main that it has
-#            none of (the macOS build and Linux's GTK 3 one: a push to main
-#            starts neither. This job starts the macOS build in place of
-#            mac-nightly.yml's schedule, so that the two never start it
-#            twice), makes the tag "nightly-<date>-<time>" at the commit
-#            while it is main's newest (GitHub refuses this token a tag at
-#            an older commit once main's workflows changed after it), and
-#            records the commit in a draft release under that tag that
-#            only the maintainers see;
+#            none of (all of them: a merge starts none since 2026-12-25,
+#            unless it changes what the libraries in the Actions cache are
+#            made from; build-linux.yml), makes the tag
+#            "nightly-<date>-<time>" at the commit while it is main's newest
+#            (GitHub refuses this token a tag at an older commit once main's
+#            workflows changed after it), and records the commit in a draft
+#            release under that tag that only the maintainers see. It also
+#            starts main's other checks, the web IDE's and Android's, which
+#            no merge starts either (nightly.py CHECKS); no night waits for
+#            those;
 #   publish  after the cutoff (that run waits up to five hours for the
-#            night's builds), after every build of main that a push starts,
-#            every hour (the builds the cutoff starts wake nothing), and
-#            by hand: when main's builds of the night's commit have passed
+#            night's builds), after every build of main that a push or a
+#            person starts, every hour (the builds the cutoff starts wake
+#            nothing), and by hand: when main's builds of the night's
+#            commit have passed
 #            on every platform, takes their packages (nothing is built
 #            here), packs from them the components a Core download leaves
 #            out as a release does, checks them as a release does, uploads
 #            them to the draft, checks the upload, publishes the draft where
 #            it stands, and deletes the older nightlies and their tags.
+#            Then it starts ide-screenshots.yml, which the night's builds do
+#            not wake either.
 #            While a build is running it waits and says so. A build of
 #            the night's commit that failed or was cancelled has its
 #            failed jobs run again once (nightly.py RETRIES: a check that
@@ -83,10 +88,10 @@ on:
     # night's start and its cutoff
     - cron: '23 6 * * *'
     # and every hour a look for a night whose builds have passed: the
-    # macOS build the cutoff starts is started with this workflow's token,
-    # and a run started with it starts no workflow_run (GitHub's rule), so
-    # its end wakes nothing (the first nightlies, 2026-12-11, waited for a
-    # run by hand). It takes the night's cutoff too when the 06:23 run did
+    # builds the cutoff starts are started with this workflow's token, and
+    # a run started with it starts no workflow_run (GitHub's rule), so their
+    # ends wake nothing (the first nightlies, 2026-12-11, waited for a run
+    # by hand). It takes the night's cutoff too when the 06:23 run did
     # not come (every two hours until 2026-12-14; GitHub dropped most)
     - cron: '53 * * * *'
   workflow_run:
@@ -109,6 +114,7 @@ on:
       - tools/ci/nightly.py
       - tools/ci/mac_nightly.py
       - tools/ci/android_runs.py
+      - tools/ci/workflow_paths.py
       - tools/ci/release_assets.py
       - tools/oxt/components.py
 
@@ -226,8 +232,8 @@ jobs:
           persist-credentials: false
 
       # The run that took the cutoff waits here for the night's builds and
-      # publishes the night itself. Nothing else would: the macOS build the
-      # cutoff starts is started with this workflow's token, GitHub starts
+      # publishes the night itself. Nothing else would: the builds the
+      # cutoff starts are started with this workflow's token, GitHub starts
       # no workflow_run for such a run, and the hourly schedule is
       # GitHub's to keep (it fired hours late, or not at all, on
       # 2026-12-11). A public repository's minutes cost nothing.
@@ -427,3 +433,16 @@ jobs:
             echo
             echo "[Nightly ${CUTOFF:0:10}]($url): main at $COMMIT, cut off at $CUTOFF."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # The branch ide-screenshots shows the IDE as main's newest builds drew
+      # it. Those builds are the night's, which wake ide-screenshots.yml no
+      # more than they wake this workflow, so it is started here once they
+      # have finished, whether or not the night could be published
+      - name: Refresh the IDE screenshots branch
+        if: >-
+          !cancelled() && github.event_name != 'pull_request' &&
+          (steps.plan.outputs.ready == 'true' ||
+           (needs.cutoff.result == 'success' && needs.cutoff.outputs.taken != 'false'))
+        run: |
+          gh workflow run ide-screenshots.yml --ref main ||
+            echo "::warning::GitHub did not start ide-screenshots.yml: the branch ide-screenshots stays as it is"
