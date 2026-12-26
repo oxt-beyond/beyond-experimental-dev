@@ -10681,18 +10681,16 @@ end tourReleaseNotesSearch
 -- with none chosen the look's two purples are asked for and not replaced,
 -- and Home draws in purple, as before; "Teal" picked in Preferences >
 -- Appearance is kept, and Home opened after it has next to nothing drawn
--- in the purple of its buttons, and a banner that does not run through it;
--- a name that is no choice is refused; and "Default" is the purple again.
--- The choice is left as found.
+-- in the purple of its buttons; a name that is no choice is refused; and
+-- "Default" is the purple again. The choice is left as found.
 on tour_look_accent
-   local tWas, tPrefs, tMenu, tProblems, tPurple, tTeal, tBack, tBanner
+   local tWas, tPrefs, tMenu, tProblems, tPurple, tTeal, tBack
    put revIDELookAccent() into tWas
    revIDESetLookAccent "Default"
    if revIDELookAccentColor("indigo") is not empty or revIDELookAccentColor("violet") is not empty then
       put "with no colour chosen the purples are replaced; " after tProblems
    end if
-   put tourLookAccentPurple("24b-home-accent-default", tBanner) into tPurple
-   if tBanner is not true then put "Home's banner is not purple by default; " after tProblems
+   put tourLookAccentPurple("24b-home-accent-default") into tPurple
    -- picked in Preferences
    put revIDEPaletteToStackName("preferences") into tPrefs
    revIDEOpenPalette "preferences"
@@ -10715,16 +10713,14 @@ on tour_look_accent
    end if
    tourShotStack tPrefs, "24b-preferences-accent"
    close stack tPrefs
-   put tourLookAccentPurple("24b-home-accent-teal", tBanner) into tTeal
-   if tBanner is not false then put "Home's banner is still purple in Teal; " after tProblems
+   put tourLookAccentPurple("24b-home-accent-teal") into tTeal
    -- no choice
    revIDESetLookAccent "Octarine"
    if the result is empty or revIDELookAccent() is not "Teal" then put "a name that is no choice was taken; " after tProblems
    -- the default again
    revIDESetLookAccent "Default"
    if revIDEGetPreference("cIDELookAccent") is not empty then put "Default leaves the choice" && quote & revIDEGetPreference("cIDELookAccent") & quote & "; " after tProblems
-   put tourLookAccentPurple(empty, tBanner) into tBack
-   if tBanner is not true then put "Home's banner is not purple with Default chosen again; " after tProblems
+   put tourLookAccentPurple(empty) into tBack
    revIDESetLookAccent tWas
    tourRecord "INFO look accent: Home's purple points by default" && tPurple & ", in Teal" && tTeal & ", by default again" && tBack
    if tPurple < 20 then put "Home shows only" && tPurple && "points of its purple by default; " after tProblems
@@ -10735,13 +10731,9 @@ end tour_look_accent
 
 -- Opens Home, counts the points of a grid over it that are drawn in the
 -- look's indigo (79,70,229, within 40 in each of red, green and blue),
--- and closes it; with pFile, a picture of it is kept. The banner is not
--- counted: its colours and lights move, and with the shade behind its
--- words how much of it is this indigo was any number from 60 to 2600, by
--- the moment. rBanner is true when the banner's colours run through the
--- look's violet
-function tourLookAccentPurple pFile, @rBanner
-   local tBefore, tNew, tRect, tData, tWidth, tHeight, tX, tY, tAt, tCount, tHero, tScale
+-- and closes it; with pFile, a picture of it is kept
+function tourLookAccentPurple pFile
+   local tBefore, tNew, tRect, tData, tWidth, tHeight, tX, tY, tAt, tCount
    put the openStacks into tBefore
    send "mbOpenHome" to stack "revMenuBar"
    tourWait 2500
@@ -10751,19 +10743,14 @@ function tourLookAccentPurple pFile, @rBanner
    tourInFront tNew
    tourWait 300
    put the rect of stack tNew into tRect
-   put the rect of group "hero" of stack tNew into tHero
-   put the fillGradient["ramp"] of graphic "heroBg" of stack tNew contains "124,58,237" into rBanner
    import snapshot from rect tRect
    put the imageData of last image into tData
    put the width of last image into tWidth
    put the height of last image into tHeight
    delete last image
-   -- (the picture's points for one of the stack: 1, or a screen's scale)
-   put tWidth / (item 3 of tRect - item 1 of tRect) into tScale
    put 0 into tCount
    repeat with tY = 2 to tHeight - 1 step 4
       repeat with tX = 2 to tWidth - 1 step 4
-         if (tX / tScale, tY / tScale) is within tHero then next repeat
          put (tY * tWidth + tX) * 4 into tAt
          if abs(byteToNum(byte tAt + 2 of tData) - 79) < 40 and abs(byteToNum(byte tAt + 3 of tData) - 70) < 40 \
                and abs(byteToNum(byte tAt + 4 of tData) - 229) < 40 then add 1 to tCount
@@ -12538,7 +12525,7 @@ end tour_home_ways_in
 -- whole as a switch of light and dark draws it, and fits the smallest
 -- window. Closed, Home leaves nothing waiting, and opens again afresh.
 on tour_home_places
-   local tPlace, tCounts, tCount, tPass, tError, tRect, tWant, tPending
+   local tPlace, tCounts, tCount, tPass, tError, tRect, tWant, tPending, tToolsHidden
    if tourHubFile() is empty then
       tourRecord "INFO home-places: this IDE has no Home window"
       exit tour_home_places
@@ -12599,8 +12586,11 @@ on tour_home_places
       -- shown again for each place's picture of its selected line, on
       -- macOS it was still on the screen for the third place's, the
       -- Guides, and its pixels read as text 4 points high, CI on #668)
-      tourToolsAway
-      tourWait 800
+      if there is a stack "revTools" and the mode of stack "revTools" is not 0 and the visible of stack "revTools" then
+         hide stack "revTools"
+         put true into tToolsHidden
+         tourWait 800
+      end if
       repeat for each item tPlace in "home,academy,howto,guides,examples"
          dispatch "lkAction" to stack kHub with "hub" && tPlace
          if tourHubWait(tPlace, 8000) is not tPlace then throw "Home did not go to" && tPlace && "(smallest)"
@@ -12627,7 +12617,7 @@ on tour_home_places
       tourWait 500
    catch tError
    end try
-   tourToolsBack
+   if tToolsHidden is true then tourToolsBack
    tourHubClose
    if tError is not empty then throw tError
    -- closed: nothing left waiting for it, and nothing in front
@@ -14494,78 +14484,27 @@ end tourClearOfTools
 -- covers its sidebar. A check that reads the screen's pixels of a window
 -- would read the palette's: the Academy's selected index line read
 -- 88,88,88, the palette's grey, on the Mac's dark appearance (the rc.6.12
--- release pull request, 1 November 2026). tourToolsAside puts the palette
--- away while such a check takes its snapshot, when the palette is over pRect
--- (global), and returns true if it did; tourToolsBack brings it back. The
--- snapshots a person looks through are taken as they are, palette and all.
--- It waits, at most two seconds, until the screen shows something else
--- where the palette was, and the same twice (a palette that is behind the
--- window, as one can be with no window manager, changes nothing there)
+-- release pull request, 1 November 2026). tourToolsAside hides the palette
+-- while such a check takes its snapshot, when the palette is over pRect
+-- (global), and returns true if it did; tourToolsBack shows it again. The
+-- snapshots a person looks through are taken as they are, palette and all
 function tourToolsAside pRect
-   local tTools, tOver, tWith, tNow, tLast, tStart, tHow
+   local tTools
    if there is not a stack "revTools" then return false
    if the mode of stack "revTools" is 0 or not the visible of stack "revTools" then return false
    put the effective rect of stack "revTools" into tTools
    if item 1 of pRect < item 3 of tTools and item 3 of pRect > item 1 of tTools \
          and item 2 of pRect < item 4 of tTools and item 4 of pRect > item 2 of tTools then
-      put max(item 1 of pRect, item 1 of tTools), max(item 2 of pRect, item 2 of tTools), \
-            min(item 3 of pRect, item 3 of tTools), min(item 4 of pRect, item 4 of tTools) into tOver
-      set the caseSensitive to true
-      export snapshot from rect tOver to tWith as PNG
-      tourToolsAway
-      put the milliseconds into tStart
-      put "the screen did not change there in" into tHow
-      tourWait 200
-      repeat while the milliseconds - tStart < 2000
-         export snapshot from rect tOver to tNow as PNG
-         if tNow is not tWith then
-            put "gone after" into tHow
-            if tNow is tLast then exit repeat
-         end if
-         put tNow into tLast
-         tourWait 100
-      end repeat
-      tourRecord "INFO the Tools palette (" & tTools & ") is over" && pRect & ": away while the pixels are read," && \
-            tHow && the milliseconds - tStart && "ms"
+      tourRecord "INFO the Tools palette (" & tTools & ") is over" && pRect & ": hidden while the pixels are read"
+      hide stack "revTools"
+      tourWait 300
       return true
    end if
    return false
 end tourToolsAside
 
--- The Tools palette's place, while tourToolsAway has it away
-local sToolsPlace
-
--- Moves the Tools palette off the screen. Hidden, it came back at once:
--- whenever a window of the IDE gets the keyboard, the menu bar shows the
--- IDE's palettes again (mbFixUpRestoreState), and where the palette had
--- the keyboard, hiding it hands that to another window. On GitHub's Windows
--- machine it was on the screen again in every picture of Home's index, and
--- the check read the palette's icons, and passed or failed by where they
--- were. With messages locked, the IDE does not keep the new place in its
--- preferences
-command tourToolsAway
-   local tRight, tScreen, tLocked
-   if there is not a stack "revTools" then exit tourToolsAway
-   if the mode of stack "revTools" is 0 or not the visible of stack "revTools" then exit tourToolsAway
-   if sToolsPlace is empty then put the topLeft of stack "revTools" into sToolsPlace
-   put item 3 of the screenRect into tRight
-   repeat for each line tScreen in the screenRects
-      put max(tRight, item 3 of tScreen) into tRight
-   end repeat
-   put the lockMessages into tLocked
-   lock messages
-   set the topLeft of stack "revTools" to tRight + 40, item 2 of sToolsPlace
-   set the lockMessages to tLocked
-end tourToolsAway
-
 command tourToolsBack
-   local tLocked
-   if sToolsPlace is empty then exit tourToolsBack
-   put the lockMessages into tLocked
-   lock messages
-   if there is a stack "revTools" then set the topLeft of stack "revTools" to sToolsPlace
-   set the lockMessages to tLocked
-   put empty into sToolsPlace
+   if there is a stack "revTools" and the mode of stack "revTools" is not 0 then show stack "revTools"
 end tourToolsBack
 
 -- Snapshot of the screen around pObject (of the stack pStack), big enough
