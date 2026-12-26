@@ -51,8 +51,6 @@ typedef struct _gtkinfo
 }
 MCGtkWidgetInfo;
 
-static int4 gtktracksize = 0;
-
 extern void gtk_init(void);
 
 //inline functions and structures
@@ -815,13 +813,7 @@ int4 MCNativeTheme::getmetric(Widget_Metric wmetric)
 		ret = 0;
 		break;
 	case WTHEME_METRIC_TRACKSIZE:
-		if ( gtktracksize == 0 )
-        {
-            if (gtktracksize == 0)
-                gtktracksize = getscrollbarmintracksize();
-        }
-		return gtktracksize;
-		break;
+		return getscrollbarmintracksize();
 	case WTHEME_METRIC_CHECKBUTTON_INDICATORSIZE:
         moz_gtk_checkbox_get_metrics(&ret, 0);
 		break;

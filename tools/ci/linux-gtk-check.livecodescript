@@ -39,7 +39,8 @@ script "oxt_linux_gtk_check"
 --                       no theme has a say in, and for the theme's font and
 --                       colours
 --   READY
---   LOOKS font|size|colour|...   the theme's, now and each time they change
+--   BAR width                    of the scrollbar that a new field gets
+--   LOOKS font|size|colour|...   the theme's (both now and each time they change)
 
 constant kCardColour = "62,171,91"
 
@@ -225,11 +226,21 @@ private function looksOfTheTheme
          & "|" & the effective backgroundColor of button "Theme" & "|" & the effective foregroundColor of button "Theme"
 end looksOfTheTheme
 
+private function widthOfTheBar
+   local tWidth
+   create field "New"
+   set the vScrollbar of field "New" to true
+   put the scrollbarWidth of field "New" into tWidth
+   delete field "New"
+   return tWidth
+end widthOfTheBar
+
 on followLooks
    local tLooks
    set the defaultStack to "Followed"
    put looksOfTheTheme() into tLooks
    if tLooks is not sLooks then
+      logLine "BAR" && widthOfTheBar()
       logLine "LOOKS" && tLooks
       put tLooks into sLooks
    end if

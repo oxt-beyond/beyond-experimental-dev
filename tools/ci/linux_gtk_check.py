@@ -361,6 +361,11 @@ def looks_of(lines):
     return [(font, int(size), colours) for font, size, *colours in looks]
 
 
+def bars_of(lines):
+    """What the BAR lines have, in their order: how wide a new field's scrollbar is."""
+    return [int(line.split()[1]) for line in lines if line.startswith('BAR ')]
+
+
 def follow_checks(seen, gtk):
     """The checks of what an engine has seen of the desktop's settings: seen
     has what looks_of() gave last with each of DESKTOPS."""
@@ -389,9 +394,9 @@ class Desktop:
     """The settings of a desktop, as GNOME's daemon for them gives them to every
     program on the screen (XSETTINGS)."""
 
-    def __init__(self, display, work, procs):
+    def __init__(self, display, work, procs, settings):
         self.file = os.path.join(work, 'xsettingsd.conf')
-        self.write(*DESKTOPS[0])
+        self.write(*settings)
         with open(os.path.join(work, 'xsettingsd.txt'), 'wb') as said:
             self.proc = subprocess.Popen([shutil.which('xsettingsd'), '-c', self.file], stdout=said, stderr=said,
                                          env=dict(os.environ, DISPLAY=display))
@@ -484,6 +489,20 @@ def run_look(engine, theme, keep=None):
     return [(ok, '%s: %s' % (theme, what), detail) for ok, what, detail in results]
 
 
+def run_new_bar(engine, settings):
+    """How wide a new field's scrollbar is in an engine that starts on a desktop with
+    these settings. None if it does not say so."""
+    work = tempfile.mkdtemp(prefix='oxt-linux-gtk-bar-')
+    procs = []
+    try:
+        _, lines_file = start_engine(engine, work, procs, {'OXT_GTK_CHECK_FOLLOW': '1'},
+                                     lambda display: Desktop(display, work, procs, settings))
+        wait_until(lambda: bars_of(read_lines(lines_file)))
+        return (bars_of(read_lines(lines_file)) or [None])[-1]
+    finally:
+        end(procs, work)
+
+
 def run_follow(engine, gtk):
     """The checks on a desktop whose settings change."""
     work = tempfile.mkdtemp(prefix='oxt-linux-gtk-follow-')
@@ -492,7 +511,7 @@ def run_follow(engine, gtk):
     desktop = []
     try:
         _, lines_file = start_engine(engine, work, procs, {'OXT_GTK_CHECK_FOLLOW': '1'},
-                                     lambda display: desktop.append(Desktop(display, work, procs)))
+                                     lambda display: desktop.append(Desktop(display, work, procs, DESKTOPS[0])))
         proc = procs[0]
         ready = wait_for(lines_file, 'READY', proc)
         results.append((ready, 'the engine showed its window', 'its lines were %s (exit code %s)'
@@ -500,6 +519,7 @@ def run_follow(engine, gtk):
         if ready:
             results.append(times_check(read_lines(lines_file)))
             seen = []
+            bars = []
             for settings in DESKTOPS:
                 if seen:
                     desktop[0].change(*settings)
@@ -509,7 +529,11 @@ def run_follow(engine, gtk):
                 time.sleep(0.3)
                 looks = looks_of(read_lines(lines_file))
                 seen.append(looks[-1] if looks else None)
+                bars.append((bars_of(read_lines(lines_file)) or [None])[-1])
             results.extend(follow_checks(seen, gtk))
+            wanted = [run_new_bar(engine, settings) for settings in DESKTOPS[1:3]]
+            results.append((bars[1:3] == wanted != [None, None], "a new field's scrollbar is as wide as the theme's",
+                            'it is %s wide, and %s in an engine that starts with these themes' % (bars[1:3], wanted)))
             with open(lines_file + '.quit', 'w'):
                 pass
             wait_until(lambda: proc.poll() is not None, 15)

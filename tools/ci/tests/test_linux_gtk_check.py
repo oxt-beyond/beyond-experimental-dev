@@ -325,6 +325,10 @@ class SettingsTest(unittest.TestCase):
         # (an engine that has no font at all)
         self.assertEqual(lgc.looks_of(['LOOKS |0||']), [('', 0, ['', ''])])
 
+    def test_the_scrollbars(self):
+        self.assertEqual(lgc.bars_of(['READY', 'BAR 13', SANS % LIGHT, 'BAR 16', SERIF % LIGHT]), [13, 16])
+        self.assertEqual(lgc.bars_of([SANS % LIGHT]), [])
+
     def test_an_engine_that_follows(self):
         seen = self.seen(SANS % LIGHT, SERIF % LIGHT, SERIF % OTHER, SANS % LIGHT)
         for gtk, checks in ((2, 4), (3, 6)):
