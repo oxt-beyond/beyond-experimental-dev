@@ -56,7 +56,7 @@ Code its authors knew to be wrong or incomplete. 64 notes, by part of the reposi
 - [engine/src/funcs.h:1195](engine/src/funcs.h#L1195) `EE_NUMTOCHAR_BADSOURCE, PE_NUMTOCHAR_BADPARAM> // FIXME`
 - [engine/src/funcs.h:1204](engine/src/funcs.h#L1204) `EE_NUMTOCHAR_BADSOURCE, PE_NUMTOCHAR_BADPARAM> // FIXME`
 - [engine/src/funcs.h:1652](engine/src/funcs.h#L1652) `EE_CHARTONUM_BADSOURCE, PE_CHARTONUM_BADPARAM> // FIXME`
-- [engine/src/globals.cpp:981](engine/src/globals.cpp#L981) `FIXME use MCProperListRef`
+- [engine/src/globals.cpp:979](engine/src/globals.cpp#L979) `FIXME use MCProperListRef`
 - [engine/src/mcsemaphore.h:61](engine/src/mcsemaphore.h#L61) `FIXME mark as explicit`
 - [engine/src/sysspec-url.cpp:345](engine/src/sysspec-url.cpp#L345) `FIXME if wait() returns non-zero, cancel the URL`
 - [engine/src/widget.lcb:922](engine/src/widget.lcb#L922) `FIXME not actually implemented`
@@ -255,10 +255,10 @@ Work left for later. 413 notes, by part of the repository:
 - [engine/src/dispatch.cpp:300](engine/src/dispatch.cpp#L300) `TODO[19681]: This can be removed when all engine messages are sent with`
 - [engine/src/dispatch.cpp:1701](engine/src/dispatch.cpp#L1701) `PLATFORM-TODO: This is needed at the moment to make sure that we don't`
 - [engine/src/dispatch.cpp:2045](engine/src/dispatch.cpp#L2045) `TODO: what about other 'special' chars added by unicode?`
-- [engine/src/dskmac.cpp:1176](engine/src/dskmac.cpp#L1176) `TODO assign relevant error code`
-- [engine/src/dskmac.cpp:1201](engine/src/dskmac.cpp#L1201) `void MCS_mac_closeresourcefile(ResFileRefNum p_ref) // TODO: remove?`
-- [engine/src/dskmac.cpp:1603](engine/src/dskmac.cpp#L1603) `TODO Add MCSystemFileHandle::SetStream(char *newptr) ?`
-- [engine/src/dskmac.cpp:3218](engine/src/dskmac.cpp#L3218) `TODO: Report errno appropriately.`
+- [engine/src/dskmac.cpp:1177](engine/src/dskmac.cpp#L1177) `TODO assign relevant error code`
+- [engine/src/dskmac.cpp:1202](engine/src/dskmac.cpp#L1202) `void MCS_mac_closeresourcefile(ResFileRefNum p_ref) // TODO: remove?`
+- [engine/src/dskmac.cpp:1604](engine/src/dskmac.cpp#L1604) `TODO Add MCSystemFileHandle::SetStream(char *newptr) ?`
+- [engine/src/dskmac.cpp:3219](engine/src/dskmac.cpp#L3219) `TODO: Report errno appropriately.`
 - [engine/src/dskmain.cpp:264](engine/src/dskmain.cpp#L264) `TODO Remove -g,-geometry flag because it's not used any more`
 - [engine/src/dskw32path.cpp:156](engine/src/dskw32path.cpp#L156) `TODO: still necessary with GetFileAttributes instead of stat?`
 - [engine/src/dskw32path.cpp:166](engine/src/dskw32path.cpp#L166) `TODO: still necessary with GetFileAttributes instead of stat?`
@@ -445,9 +445,9 @@ Work left for later. 413 notes, by part of the repository:
 - [engine/src/w32color.cpp:102](engine/src/w32color.cpp#L102) `TODO - This isn't quite right, disable for now`
 - [engine/src/w32dc.cpp:345](engine/src/w32dc.cpp#L345) `TODO - determine the correct value on Win8.1 - this may depend on the display in question`
 - [engine/src/w32dce.cpp:217](engine/src/w32dce.cpp#L217) `TODO - This section needs to be revised as using a hardcoded titlebar size will give the wrong results`
-- [engine/src/w32dcw32.cpp:896](engine/src/w32dcw32.cpp#L896) `TODO: surrogate pairs?`
-- [engine/src/w32dcw32.cpp:1123](engine/src/w32dcw32.cpp#L1123) `TODO: pay attention to the CS_INSERTCHAR and CS_NOMOVECARET flags`
-- [engine/src/w32dcw32.cpp:1505](engine/src/w32dcw32.cpp#L1505) `TODO - look in to this further:`
+- [engine/src/w32dcw32.cpp:897](engine/src/w32dcw32.cpp#L897) `TODO: surrogate pairs?`
+- [engine/src/w32dcw32.cpp:1124](engine/src/w32dcw32.cpp#L1124) `TODO: pay attention to the CS_INSERTCHAR and CS_NOMOVECARET flags`
+- [engine/src/w32dcw32.cpp:1506](engine/src/w32dcw32.cpp#L1506) `TODO - look in to this further:`
 - [engine/src/w32printer.cpp:543](engine/src/w32printer.cpp#L543) `TODO - fix half pixels lost when insetting by odd integers`
 - [engine/src/w32stack.cpp:560](engine/src/w32stack.cpp#L560) `TODO - Windows 8 implementation will require getting the appropriate per-window value`
 - [engine/src/w32stack.cpp:1247](engine/src/w32stack.cpp#L1247) `TODO - Windows 8.1 per-monitor DPI-awareness may require the update region be in logical coords`

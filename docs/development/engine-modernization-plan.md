@@ -248,7 +248,7 @@ number only, and takes a name for TERM.
 | TLS | `opensslsocket.cpp` | What is left there, 660 lines. |
 | The list of the sockets | `socket_list.cpp` | It was two global variables that twelve files used. It has an owner. |
 | Watching the sockets on Linux, macOS and Android | `sysunxsocketwatch.cpp`, `socket_events.cpp`; the pipe that wakes its thread, which `open process` has too, in `sysunxpipe.cpp` | Written anew. A thread looked through the engine's own list while the engine changed it. The new one knows nothing of the engine: it is given what to watch, and gives back what it found. |
-| Watching them on Windows | `w32dcw32.cpp`, `dskw32.cpp` | Left as it was. Windows itself tells the engine, with messages or events. |
+| Watching them on Windows | `w32dcw32.cpp`; `socket_events.cpp` for an engine without windows | Windows itself tells the engine, with messages or events. |
 
 **The tests** (`tests/lcs/core/network/socket`) came first: 32 pass on the engine as
 it was, and twelve more show faults that it had. The C++ tests (`test_socket_list.cpp`,
@@ -282,8 +282,38 @@ Fixed are:
 sends the open message before its `socketError` on macOS and Linux, and only the
 `socketError` on Windows; the name of a connection that a listener took ends in a
 port on macOS and Linux and in the number of a handle on Windows; a listener secures
-no connection on Windows; and the server engine of macOS and Linux sends no messages
-of sockets.
+no connection on Windows; and the server engine sends no messages of sockets.
+
+**What wakes the engine** is done ([#NNN](https://github.com/oxt-beyond/beyond-experimental-dev/pull/NNN) of the development repository). An engine sleeps when there is nothing for it to do, and each platform has a way of its own to end that when another thread has something for it.
+
+| Part | Where | What was done |
+| --- | --- | --- |
+| What other threads have for the engine to do | `notificationqueue.cpp`; the engine's own queue is in `notify.cpp` | Written anew. It is the same on every platform, and knows nothing of the engine. |
+| Waking the engine | `wakeup.h`; `dskunxwait.cpp`, `dskw32wait.cpp`, `mac-core.mm`, `mblandroiddc.cpp` | One function, which each platform has. It was spread over the queue and every wait. |
+| Sleeping | `dskunxwait.cpp` for Linux, and for macOS without windows; `dskw32wait.cpp` for Windows without windows | Moved out of `dsklnx.cpp`, `dskmac.cpp` and `dskw32.cpp`. What Linux and macOS do alike is written once. |
+
+**The tests** are C++ ones for the most part (`test_notification_queue.cpp`,
+`test_notify.cpp`, `test_unix_wait.cpp`), as a script cannot see most of it.
+`tests/lcs/core/engine-lcb/wake-up` and `tests/lcs/core/network/socket` have what it
+can, `tools/ci/tests/test_server_wait.py` looks at the engine of a server, and
+`tools/ci/wait_check.py` at one with windows on Linux. Fixed are:
+
+* All: a message that another thread had for the engine, such as that of a socket,
+  could wait for the next event once a widget or an extension had asked the engine to
+  look at its events, and on macOS once the screen had been drawn just then.
+* Linux, and macOS without windows: another thread stood still for good once it had
+  told an engine that never sleeps of some 65,000 things.
+* Windows without windows: a script that only ever waits for no time at all got no
+  message of a socket, and one with more than 64 sockets none of the others.
+* Linux: Control-period did not stop a script that waited, or that waited again and
+  again, as it does on Windows and macOS, and `the interrupt` said nothing of it. A
+  script that did not wait and must not be stopped kept the key from the stack.
+* Linux: `shell()` ended an engine that had more than 1,023 files open.
+* The engine of a server kept a processor busy as long as a script waited: on Windows
+  always, and on Linux when its input was at its end, as that of a service is.
+
+**Left as it was:** `wait for messages` is over at once in the engine of a server on
+Linux when there is something on its input, or that is at its end.
 
 **Randomness, the environment and the locale** are done ([#16](https://github.com/oxt-beyond/beyond-experimental-dev/pull/16) of the development repository), and Windows' registry with them.
 
@@ -377,7 +407,7 @@ they are signals, not quality judgements.
 * `engine/src` has about 512,000 lines of C++, headers and Objective-C++ (504,000
   in September): 487 `.cpp`, 26 `.mm` and 276 `.h` files, nearly all in one
   folder.
-* `globals.h` declares 307 variables. `MCscreen` is used by 152 files,
+* `globals.h` declares 306 variables. `MCscreen` is used by 152 files,
   `MCdefaultstackptr` by 81, `MCdispatcher` by 67. `test_engine_map.py` refuses a
   new one.
 * 27 files that every platform shares include a header of one platform, and four
@@ -479,7 +509,8 @@ file each. Paths, files and folders are out of `dskw32.cpp` and `dsklnx.cpp`, th
 calls that took Carbon's place are in `dskmacfiles.cpp` (section 2.1), and processes,
 shell commands and the environment are out of all three, and the registry out of
 `dskw32.cpp` (section 2.5). Sockets were in a file of their
-own, which is taken apart; what wakes the engine up is left. In every
+own, which is taken apart, and what wakes the engine up has files of its own
+(section 2.5). Events, input and the clipboard are next. In every
 platform, in this order: paths; files and folders; processes, environment and shell
 (and Windows' registry); sockets and wake-up; events, input and clipboard; windows,
 scaling, theme, graphics and printing.
@@ -497,7 +528,7 @@ user interface, and the old entry points only forward.
 
 ### Phase 4: partition runtime state
 
-Sort the 307 variables: constants, services of the process, state of the engine,
+Sort the 306 variables: constants, services of the process, state of the engine,
 of an execution, of the user interface, caches, and what is not needed. Begin with
 what section 2.2 lists, then one group at a time from those the fewest files use.
 Each group gets an owner object, a start, an end, and the thread it belongs to.
