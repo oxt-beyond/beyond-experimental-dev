@@ -167,6 +167,20 @@ static MCTextLayoutFont *MCTextLayoutFontFind(const LOGFONTA& p_info)
 	return nil;
 }
 
+// OXT-Beyond: MCTextLayoutFontFind compares every byte of a LOGFONT, so those
+// behind the end of the face's name must always be the same. GetObjectA leaves
+// them as they were, which was whatever the stack held: a font that was there
+// already was not found and was made again, and a line of text was printed to a
+// PDF in one run at one time and in two at another.
+static void MCTextLayoutSetFace(LOGFONTA& x_info, const char *p_face)
+{
+	char t_face[LF_FACESIZE];
+	MCMemoryClear(t_face, sizeof(t_face));
+	for(uint32_t i = 0; i < LF_FACESIZE - 1 && p_face[i] != '\0'; i++)
+		t_face[i] = p_face[i];
+	MCMemoryCopy(x_info . lfFaceName, t_face, sizeof(t_face));
+}
+
 static bool MCTextLayoutFontFromHFONT(void *p_font, MCTextLayoutFont*& r_font)
 {
 	bool t_success;
@@ -179,7 +193,10 @@ static bool MCTextLayoutFontFromHFONT(void *p_font, MCTextLayoutFont*& r_font)
 			t_success = false;
 
 	if (t_success)
+	{
 		t_logfont . lfHeight = -256;
+		MCTextLayoutSetFace(t_logfont, t_logfont . lfFaceName);
+	}
 
 	// Now use this to search for an existing layout font
 	MCTextLayoutFont *self;
@@ -230,7 +247,7 @@ static bool MCTextLayoutFontWithLink(MCTextLayoutFont *p_base, MCTextLayoutLinke
 {
 	LOGFONTA t_logfont;
 	t_logfont = p_base -> info;
-	MCMemoryCopy(&t_logfont . lfFaceName, p_link -> face, MCMax(MCCStringLength(p_link -> face) + 1, sizeof(t_logfont . lfFaceName)));
+	MCTextLayoutSetFace(t_logfont, p_link -> face);
 
 	MCTextLayoutFont *t_font;
 	t_font = MCTextLayoutFontFind(t_logfont);

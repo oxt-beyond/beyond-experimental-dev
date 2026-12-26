@@ -26,7 +26,7 @@ It is phase 0 of docs/development/engine-modernization-plan.md: know what is
 there, and stop the tangle from growing while it is taken apart. It changes
 nothing in the engine, and needs only Python, Git and Perl, on Linux or a
 Mac: the gyp files of three of the platforms run Unix shell commands
-("<!(echo ${CXX_STD:-c++11})"), which Windows' own shell has not.
+("<!(echo ${CXX_STD:-c++17})"), which Windows' own shell has not.
 
 report    the map, as Markdown (and, with --json, all of it as JSON).
 check     fails on what makes the engine harder to take apart, if it is not
@@ -54,12 +54,17 @@ looked for by name in engine/src and engine/include only.
 
 import argparse
 import collections
+import contextlib
 import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
+try:
+    import fcntl
+except ImportError:
+    fcntl = None  # Windows, where nothing here runs gyp
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
@@ -155,11 +160,41 @@ def groups(gypi_text):
     return found
 
 
-def compiled(root=REPO, platforms=None):
-    """{platform: {target: [source, ...]}}, as gyp works it out."""
+_alone = 0
+
+
+@contextlib.contextmanager
+def alone():
+    """The checkout to oneself. gyp writes a file of the repository when it
+    runs for Windows, and compiled() puts it back; but the tests run several
+    at a time (run_ci_tests.py), and one would take the file as another left
+    it for the repository's. So whoever runs gyp there, or looks whether the
+    checkout is as it was, waits here until the other is done."""
+    global _alone
+    lock = None
+    if not _alone:
+        lock = os.open(__file__, os.O_RDONLY)
+        fcntl.flock(lock, fcntl.LOCK_EX)
+    _alone += 1
+    try:
+        yield
+    finally:
+        _alone -= 1
+        if lock is not None:
+            os.close(lock)
+
+
+def compiled(root=REPO, platforms=None, generator='engine_map_gyp.py'):
+    """{platform: {target: [source, ...]}}, as gyp works it out (or what
+    another generator of this folder writes, for each platform)."""
     if not UNIX:
         raise RuntimeError('the map of the engine needs Linux or macOS: gyp '
                            'runs Unix shell commands for some platforms')
+    with alone():
+        return _compiled(root, platforms or PLATFORMS, generator)
+
+
+def _compiled(root, platforms, generator):
     sys.path.insert(0, os.path.join(root, 'tools', 'ci'))
     try:
         import gyp_compare
@@ -170,7 +205,7 @@ def compiled(root=REPO, platforms=None):
                 for name in gyp_compare.TREE_OUTPUTS)
     try:
         with tempfile.TemporaryDirectory() as work:
-            for name in platforms or PLATFORMS:
+            for name in platforms:
                 out = os.path.join(work, name + '.json')
                 env = gyp_compare.platform_env(PLATFORMS[name], 0)
                 env['OXT_ENGINE_MAP_OUT'] = out
@@ -186,7 +221,7 @@ def compiled(root=REPO, platforms=None):
                     [sys.executable, 'config.py',
                      '--platform', PLATFORMS[name],
                      '--generator-output', os.path.join(work, name),
-                     '--format', 'tools/ci/tests/engine_map_gyp.py'],
+                     '--format', 'tools/ci/tests/' + generator],
                     cwd=root, env=env, stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT)
                 if done.returncode or not os.path.exists(out):

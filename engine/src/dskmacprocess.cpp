@@ -168,7 +168,7 @@ static IO_stat MCS_mac_shellread(int fd, MCUnixOutput& x_output)
 		}
 		if (t_read == MCUnixOutput::kNothingYet)
 		{
-			if (!MCS_poll(SHELL_INTERVAL, 0))
+			if (!MCS_poll(SHELL_INTERVAL, -1))
 				if (!MCnoui && MCscreen->wait(SHELL_INTERVAL, False, True))
 				{
 					MCshellfd = -1;

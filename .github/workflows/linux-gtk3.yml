@@ -196,7 +196,7 @@ jobs:
         git curl ca-certificates bzip2 xz-utils zip unzip file binutils
         libx11-dev libxext-dev libxrender-dev libxft-dev libxinerama-dev
         libxv-dev libxcursor-dev libfreetype6-dev libfontconfig1-dev
-        libexpat1-dev libgtk-3-dev libpopt-dev liblcms2-dev
+        libexpat1-dev libgtk-3-dev libpopt-dev liblcms2-dev xvfb
     steps:
       # (without Build (Linux)'s cache of the packages, which holds that build's)
       - name: Install build tools and headers
@@ -441,7 +441,9 @@ jobs:
             python3 -m unittest -v tools/ci/tests/test_lcb_extensions_stamp.py \
               tools/ci/tests/test_repo_layout_extensions.py \
               tools/ci/tests/test_home_dictionary_startup.py \
-              tools/ci/tests/test_server_shell_exit.py
+              tools/ci/tests/test_server_shell_exit.py \
+              tools/ci/tests/test_server_wait.py \
+              tools/ci/tests/test_libraries_unload.py
 
       - name: Package the bin folder and the debug symbols
         env:
@@ -497,7 +499,7 @@ jobs:
 
       - name: Engine tests
         timeout-minutes: 45
-        run: python3 tools/ci/run_engine_tests.py --bin "linux-$ARCH-gtk3-bin" --jobs 4 --log engine-tests.log
+        run: python3 tools/ci/run_engine_tests.py --bin "linux-$ARCH-gtk3-bin" --jobs 4 --xvfb --log engine-tests.log
           --output engine-tests-output.txt
 
       - name: IDE tests
@@ -509,7 +511,7 @@ jobs:
       - name: Legacy engine tests
         if: matrix.arch == 'x86_64'
         timeout-minutes: 15
-        run: python3 tools/ci/run_engine_tests.py --bin "linux-$ARCH-gtk3-bin" --suite exec --jobs 4
+        run: python3 tools/ci/run_engine_tests.py --bin "linux-$ARCH-gtk3-bin" --suite exec --jobs 4 --xvfb
           --baseline tools/ci/exec-tests-baseline.txt --log exec-tests.log
 
       - name: The newest release
@@ -537,6 +539,11 @@ jobs:
         run: python3 tools/ci/binary_compare.py --before "$RELEASE_BIN" --after "linux-$ARCH-gtk3-bin"
           --title "Exported names, the newest release and this build"
           --removed tools/ci/removed-exports.txt --fail-on-missing
+
+      - name: Old externals
+        if: matrix.arch == 'x86_64'
+        timeout-minutes: 15
+        run: python3 tools/ci/old_externals_check.py --bin "linux-$ARCH-gtk3-bin" --out old-externals
 
       - name: Old stacks, the newest release and this build
         if: matrix.arch == 'x86_64' && env.RELEASE_BIN != ''
@@ -568,6 +575,7 @@ jobs:
             engine-tests.log
             ide-tests.log
             exec-tests.log
+            old-externals/
             build-linux-*-gtk3/livecode/out/Release/test-*.log
           if-no-files-found: ignore
           retention-days: 14
@@ -1058,6 +1066,14 @@ jobs:
           /usr/bin/python3 tools/ci/clipboard_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/clipboard-check.log"
 
+      - name: Clipboard exchange check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          /usr/bin/python3 tools/ci/clipboard_exchange_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/clipboard-exchange-check.log"
+
       - name: Desktop appearance check
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
         timeout-minutes: 5
@@ -1084,9 +1100,10 @@ jobs:
 
       # The release draws its controls with GTK 2 and its theme, so pixels may
       # differ where a theme draws, and nowhere else (--other-theme): not in
-      # the text, a shape, an effect or a picture, and in no measurement. It
-      # is in the ide part because the release needs GTK 2 to start, which
-      # the system part does without
+      # the text, a shape, an effect or a picture, in no measurement, and in
+      # a printed PDF only in what the theme draws. It is in the ide part
+      # because the release needs GTK 2 to start, which the system part does
+      # without
       - name: Drawing diff with the newest release
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && matrix.part == 'ide' }}
         timeout-minutes: 10
@@ -1126,6 +1143,14 @@ jobs:
           case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
           /usr/bin/python3 tools/ci/tls_host_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/tls-host-check.log"
+
+      - name: TLS errors check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          /usr/bin/python3 tools/ci/tls_errors_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/tls-errors-check.log"
 
       - name: Home speed check
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
@@ -1205,6 +1230,13 @@ jobs:
           case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
           python3 tools/ci/drag_drop_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/drag-drop-check.log" --shots "$RUNNER_TEMP/logs/drag-drop-shots"
+
+      - name: Palette keyboard check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 10
+        run: |
+          python3 tools/ci/palette_keyboard_check.py --install "$OXT_ROOT" \
+            --log "$RUNNER_TEMP/logs/palette-keyboard-check.log" --shots "$RUNNER_TEMP/logs/palette-keyboard-shots"
 
       - name: JPEG colour check
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}

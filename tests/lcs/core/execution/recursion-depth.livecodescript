@@ -26,16 +26,20 @@ sooner than Visual Studio 2017's, until the functions that a call goes
 through were made to take less (MC_NOT_DURING_CALLS in engine/src/exec.h).
 
 A script that calls itself, to go through folders in folders for example,
-must not stop sooner than it did. These tests run the 28 cases of
+must not stop sooner than it did. These tests run the 40 cases of
 _recursion-depth.livecodescript in an engine of their own and hold how deep
 each goes to what it was before.
 
 If a change makes one fail, find which function of the engine takes more of
 the stack than it did (a variable that is large, or a function that the
 compiler now makes part of the one that runs the script) and move what the
-call does not need while it runs into a function of its own. An engine made
-to be debugged (BUILDTYPE=Debug) takes more for every function, and fails
-the first test.
+call does not need while it runs into a function of its own. Two causes are
+Visual C++'s, as C++17: a structure that a call is given by value, beside an
+argument that takes a call of its own to work out (work that one out first,
+as MCChunk::getsetcustomprop does), and a small function that it leaves out of
+its caller (MC_PART_OF_CALLS in engine/src/exec.h). An engine made to be
+debugged (BUILDTYPE=Debug) takes more for every function, and fails the first
+test.
 */
 
 -- The case, and how deep it went at the recursionLimit an engine starts
@@ -70,6 +74,18 @@ private function depthsBefore
    put "folder walk,201,448,236,264" & return after tDepths
    put "if,305,701,364,406" & return after tDepths
    put "repeat while,294,696,353,381" & return after tDepths
+   put "number of,233,505,269,339" & return after tDepths
+   put "chunk number,250,538,298,370" & return after tDepths
+   put "chunk of a property,171,374,192,266" & return after tDepths
+   put "into a chunk,247,556,291,339" & return after tDepths
+   put "into a field,215,495,266,335" & return after tDepths
+   put "into an element,211,498,252,318" & return after tDepths
+   put "getProp array,300,654,271,399" & return after tDepths
+   put "setProp array,290,602,271,386" & return after tDepths
+   put "getProp markdownText,300,654,261,402" & return after tDepths
+   put "setProp markdownText,290,602,262,371" & return after tDepths
+   put "menuPick,192,369,182,242" & return after tDepths
+   put "scrollbarDrag,202,383,187,244" & return after tDepths
    put "go card,283,595,312,353" & return after tDepths
    return tDepths
 end depthsBefore
@@ -115,9 +131,9 @@ on TestRecursionLimit
          tNow["recursionLimit"]["depth"] is 400000
 
    -- (merge gives the text without the value where an expression fails, sort
-   -- and filter have an error of their own there, and going to a card has none
-   -- when openCard stops)
-   repeat for each item tCase in "command,function,private function,in blocks,in an expression,ref parameters,array elements,send,dispatch,dispatch function,call,library,getProp,setProp,do,value,behavior,chunks,each,with,folder walk,if,repeat while"
+   -- and filter have an error of their own there, and setting the menuHistory
+   -- or going to a card has none when menuPick or openCard stops)
+   repeat for each item tCase in "command,function,private function,in blocks,in an expression,ref parameters,array elements,send,dispatch,dispatch function,call,library,getProp,setProp,do,value,behavior,chunks,each,with,folder walk,if,repeat while,number of,chunk number,chunk of a property,into a chunk,into a field,into an element,getProp array,setProp array,getProp markdownText,setProp markdownText,scrollbarDrag"
       TestAssert tCase & ": calls without end stop with the recursionLimit's error", \
             tNow[tCase]["error"] is 2
    end repeat

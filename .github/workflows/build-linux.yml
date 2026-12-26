@@ -119,7 +119,10 @@ on:
       # release, runtimes, tagging, checks by hand, the CI checks), and
       # what only the other platforms' builds use. A file that is not
       # listed builds; tools/ci/tests checks that no file a build workflow
-      # names is listed in its own list.
+      # names is listed in its own list. The publisher
+      # (tools/ci/publish_public.py) and its map of the repositories
+      # (public_repos.py) are not listed: the Web Stack Player step asks
+      # it for the public repository's name.
       - '*.md'
       - 'changelog/**'
       - '.github/ISSUE_TEMPLATE/**'
@@ -165,7 +168,6 @@ on:
       - '.github/workflows/nightly.yml'
       - 'tools/ci/nightly.py'
       - '.github/workflows/publish-public.yml'
-      - 'tools/ci/publish_public.py'
       - 'tools/ci/sync_beyond_main.py'
       - 'tools/ci/ide_screenshots_branch.py'
       - 'tools/ci/release_assets.py'
@@ -196,8 +198,10 @@ on:
       - 'tools/ci/merge_universal.py'
       - 'tools/ci/sign_mac_app.py'
       - 'tools/ci/win_crashtrace.py'
-      - 'tools/ci/old-externals-check.livecodescript'
-      - 'tools/ci/old_externals_check.py'
+      - 'tools/ci/windows_exchange_check.py'
+      - 'tools/ci/windows_peer.cpp'
+      - 'tools/ci/mac_exchange_check.py'
+      - 'tools/ci/mac_peer.mm'
       - 'tools/ci/window-frame-check.livecodescript'
       - 'tools/ci/window_frame_check.py'
       - 'tools/ci/dark-switch-check.livecodescript'
@@ -365,7 +369,7 @@ jobs:
         git curl ca-certificates bzip2 xz-utils zip unzip file binutils
         libx11-dev libxext-dev libxrender-dev libxft-dev libxinerama-dev
         libxv-dev libxcursor-dev libfreetype6-dev libfontconfig1-dev
-        libexpat1-dev libgtk2.0-dev libpopt-dev liblcms2-dev
+        libexpat1-dev libgtk2.0-dev libpopt-dev liblcms2-dev xvfb
     steps:
       # The build tools' packages (about 0.4 GB) come from a cache that
       # main's builds write once a month (a new month, image or package list
@@ -681,11 +685,12 @@ jobs:
       # The tests of tools/ci/tests that run their scripts on this build's
       # engine (they skip without one, which ci-checks.yml has not): the
       # xTalk Builder extensions' build step and its stamp, the IDE's
-      # extension folders run from a clone, and the server's shell() (its
+      # extension folders run from a clone, the server's shell() (its
       # exit code, and no kill of the process group beside an open
-      # process). The build itself wrote the stamp, the output
-      # extensions.gyp names for that step (a build system that records
-      # outputs reruns the step when it is missing).
+      # process), and that the externals and the database drivers leave
+      # memory when they are closed. The build itself wrote the stamp, the
+      # output extensions.gyp names for that step (a build system that
+      # records outputs reruns the step when it is missing).
       - name: Tests that run on the build's engine
         run: |
           B="$GITHUB_WORKSPACE/linux-$ARCH-bin"
@@ -695,7 +700,9 @@ jobs:
             python3 -m unittest -v tools/ci/tests/test_lcb_extensions_stamp.py \
               tools/ci/tests/test_repo_layout_extensions.py \
               tools/ci/tests/test_home_dictionary_startup.py \
-              tools/ci/tests/test_server_shell_exit.py
+              tools/ci/tests/test_server_shell_exit.py \
+              tools/ci/tests/test_server_wait.py \
+              tools/ci/tests/test_libraries_unload.py
 
       # The .dbg files, the debug information that
       # tools/extract-debug-symbols.sh splits off every binary (about 160 MB
@@ -806,11 +813,13 @@ jobs:
       # first, and one that then passes is only reported as flaky); a
       # baseline entry that passed is reported, to be removed. The job
       # summary lists both, the log has every failed test's output. CI is
-      # "true" here, so the tests that act on the desktop run too. --jobs 4:
-      # the tests of four files at a time (the runners have four processors).
+      # "true" here, so the tests that act on the desktop run too. --xvfb:
+      # a test that needs windows, a mouse or the clipboard is run without
+      # -ui, on a screen of its own. --jobs 4: the tests of four files at a
+      # time (the runners have four processors).
       - name: Engine tests
         timeout-minutes: 45
-        run: python3 tools/ci/run_engine_tests.py --bin "linux-$ARCH-bin" --jobs 4 --log engine-tests.log
+        run: python3 tools/ci/run_engine_tests.py --bin "linux-$ARCH-bin" --jobs 4 --xvfb --log engine-tests.log
           --output engine-tests-output.txt
 
       # The IDE's own tests (ide/tests, and LiveCode's tests/ide-support,
@@ -837,7 +846,7 @@ jobs:
       - name: Legacy engine tests
         if: matrix.arch == 'x86_64'
         timeout-minutes: 15
-        run: python3 tools/ci/run_engine_tests.py --bin "linux-$ARCH-bin" --suite exec --jobs 4
+        run: python3 tools/ci/run_engine_tests.py --bin "linux-$ARCH-bin" --suite exec --jobs 4 --xvfb
           --baseline tools/ci/exec-tests-baseline.txt --log exec-tests.log
 
       # The newest release (or release candidate) with Linux binaries, for
@@ -875,15 +884,30 @@ jobs:
           --title "Exported names, the newest release and this build"
           --removed tools/ci/removed-exports.txt --fail-on-missing
 
-      # Old stacks, read by the newest release and by this build
+      # Externals that were made before this build, loaded into it and used,
+      # as the Windows builds do with theirs (tools/ci/old_externals_check.py):
+      # revXML, revZip, revDB and its drivers as OXT-Beyond 0.1.0 had them,
+      # the first release with a Linux build (it had none for arm64), the old
+      # revDB with this build's drivers and this build's revDB with the old
+      # drivers. An external gets the engine's functions through a table whose
+      # layout is as old as LiveCode's externals: a compiler, or a change, that
+      # moves something in it shows here
+      - name: Old externals
+        if: matrix.arch == 'x86_64'
+        timeout-minutes: 15
+        run: python3 tools/ci/old_externals_check.py --bin "linux-$ARCH-bin" --out old-externals
+
+      # Old stacks, read and saved by the newest release and by this build
       # (tools/ci/stack_compat.py): every stack file in the repository
       # (Revolution 2.7 and 5.5, MetaCard, HyperCard, LiveCode 7 to 9 and
       # OXT-Beyond, 235 that both read), loaded with messages locked by each
       # development engine, every object written as text with its
-      # properties and script, and each script compiled. The job's summary
-      # lists what differs (a difference that stays goes in the pull request
-      # and the release notes); a stack that the release reads and this
-      # build cannot fails the step. About 15 s.
+      # properties and script, each script compiled, and the stack saved in
+      # every format that the engine writes. The job's summary lists what
+      # differs, in what was read or in the files byte for byte (a difference
+      # that stays goes in the pull request and the release notes); a stack
+      # that the release reads or saves and this build does not, or a file of
+      # this build's that the release cannot read, fails the step. About 25 s.
       - name: Old stacks, the newest release and this build
         if: matrix.arch == 'x86_64' && env.RELEASE_BIN != ''
         timeout-minutes: 15
@@ -904,7 +928,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 20
         run: |
-          python3 tools/ci/run_engine_tests.py --bin "$RELEASE_BIN" --jobs 4 --retries 0 --timeout 60 \
+          python3 tools/ci/run_engine_tests.py --bin "$RELEASE_BIN" --jobs 4 --xvfb --retries 0 --timeout 60 \
             --log release-engine-tests.log --output release-engine-tests-output.txt || true
           python3 tools/ci/compare_test_output.py release-engine-tests-output.txt engine-tests-output.txt \
             --title "Engine tests: the newest release, then this build"
@@ -1046,6 +1070,7 @@ jobs:
             ide-tests.log
             exec-tests.log
             memcheck.log
+            old-externals/
             build-linux-*/livecode/out/Release/test-*.log
           if-no-files-found: ignore
           retention-days: 14
@@ -1243,6 +1268,35 @@ jobs:
           tools/ci/i386-container.sh run 'python3 tools/ci/run_engine_tests.py --bin linux-x86-bin --arch x86 --jobs 4 \
             --log engine-tests.log'
 
+      # Externals that were made before this build, loaded into it and used,
+      # as the x86_64 leg does (tools/ci/old_externals_check.py): here those of
+      # LiveCode 9.6.3, from 2021, the last ones it released for Linux
+      - name: Old externals
+        timeout-minutes: 15
+        run: |
+          tools/ci/i386-container.sh run 'python3 tools/ci/old_externals_check.py --bin linux-x86-bin --out old-externals \
+            --cache "$RUNNER_TEMP/livecode"'
+
+      # Old stacks, as the x86_64 leg compares them with the newest release
+      # (tools/ci/stack_compat.py), here with LiveCode 9.6.3 itself: its
+      # engine is in the package that the step above downloads. Left out are
+      # the damaged stacks, which this build refuses or repairs on purpose,
+      # and those of HyperCard, on which LiveCode's engine crashes. About a
+      # minute
+      - name: Old stacks, LiveCode 9.6.3 and this build
+        timeout-minutes: 15
+        run: |
+          tools/ci/i386-container.sh run 'python3 tools/ci/stack_compat.py --before-livecode --cache "$RUNNER_TEMP/livecode" \
+            --after linux-x86-bin --jobs 4 --leave-out tests/lcs-input-files/damaged-stacks \
+            --leave-out tests/lcs-input-files/hypercard --fail-on-regression'
+
+      # As for the other legs ("Tests that run on the build's engine")
+      - name: The externals leave memory when they are closed
+        timeout-minutes: 10
+        run: |
+          tools/ci/i386-container.sh run 'OXT_BUILD_BIN="$PWD/linux-x86-bin" python3 -m unittest -v \
+            tools/ci/tests/test_libraries_unload.py'
+
       # A standalone built from this build's runtime (standalone-community)
       # by its development engine, as the IDE's builder does at its core
       # ("_internal deploy linux"), then run in the container
@@ -1289,6 +1343,7 @@ jobs:
             prebuilt/build/**/*.log
             ide-compile-check.log
             engine-tests.log
+            old-externals/
             standalone-check.log
           if-no-files-found: ignore
           retention-days: 14
@@ -1489,10 +1544,12 @@ jobs:
           done
           tar -xJf "$RUNNER_TEMP"/release/*-linux-x86_64-binaries.tar.xz -C "$RUNNER_TEMP/release"
           bin=$(dirname "$(find "$RUNNER_TEMP/release" -type f -name standalone-community | head -n 1)")
-          # (its own failures do not fail this job)
+          # (its own failures do not fail this job; a test that never ends
+          # there, as TestMySQLSilentServer with 0.2.8 and 0.2.9, is
+          # stopped after a minute)
           python3 tools/ci/run_engine_tests.py --bin "$bin" --suite lcs --suite ext \
             --filter '^(lcs: core/database/|ext: script-libraries/asyncdatabase/)' \
-            --retries 0 --log release-database-tests.log --output release-database-tests-output.txt || true
+            --retries 0 --timeout 60 --log release-database-tests.log --output release-database-tests-output.txt || true
 
       - name: Compare with the newest release
         if: ${{ !cancelled() && hashFiles('release-database-tests-output.txt') != '' && hashFiles('database-tests-output.txt') != '' }}
@@ -2619,6 +2676,19 @@ jobs:
           /usr/bin/python3 tools/ci/clipboard_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/clipboard-check.log"
 
+      # What goes between a standalone and another program (of this check's
+      # own, which does what GTK's and Qt's programs do) through the clipboard
+      # and through drag and drop: small and large texts, pictures, files, in
+      # one piece and in parts, and what a drag that ends elsewhere leaves
+      # (tools/ci/clipboard_exchange_check.py)
+      - name: Clipboard exchange check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && contains(matrix.checks, ' system ') }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          /usr/bin/python3 tools/ci/clipboard_exchange_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/clipboard-exchange-check.log"
+
       # The systemAppearance follows the desktop's light or dark setting
       # (GNOME's color-scheme) only while a script has set the
       # useDesktopAppearance, and systemAppearanceChanged comes once for
@@ -2669,14 +2739,15 @@ jobs:
       # and the newest release's make the same text (Latin to emoji, in the
       # repository's fonts and the machine's) and the same shapes (inks,
       # gradients, strokes, effects, pictures, the classic controls), and
-      # nothing a script can measure and no pixel may differ. It is the
-      # gate a change to a drawing library or to the engine's text and
-      # graphics code goes through: a difference fails the job, and its
-      # pictures are in the logs to be looked at. The release is OXT-Beyond's
-      # own (DRAWING_BASE_REPO), whatever repository builds, so that a fork
-      # is held to what users have. The old engine runs twice first: a case
-      # it does not draw the same way twice ends the check as broken
-      # instead of being called a difference.
+      # nothing a script can measure, no pixel and nothing in the PDFs they
+      # print of the same cards may differ. It is the gate a change to a
+      # drawing library or to the engine's text and graphics code goes
+      # through: a difference fails the job, and its pictures and PDFs are
+      # in the logs to be looked at. The release is OXT-Beyond's own
+      # (DRAWING_BASE_REPO), whatever repository builds, so that a fork is
+      # held to what users have. The old engine runs twice first: a case it
+      # does not draw the same way twice ends the check as broken instead of
+      # being called a difference.
       - name: Drawing diff with the newest release
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && contains(matrix.checks, ' system ') }}
         timeout-minutes: 10
@@ -2727,6 +2798,19 @@ jobs:
           case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
           /usr/bin/python3 tools/ci/tls_host_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/tls-host-check.log"
+
+      # What goes wrong with one secure socket is not told of another: up to
+      # 0.2.9 a server that hung up, or whose certificate was refused, ended
+      # the other connections of the engine too. And one that waits for a
+      # server's part of the handshake keeps no processor busy
+      # (tools/ci/tls_errors_check.py)
+      - name: TLS errors check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && contains(matrix.checks, ' system ') }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          /usr/bin/python3 tools/ci/tls_errors_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/tls-errors-check.log"
 
       # OXT-Beyond Home opens with the first page of its tour built and
       # builds each other page when it is first shown, and on a computer
@@ -2865,6 +2949,20 @@ jobs:
           python3 tools/ci/drag_drop_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/drag-drop-check.log" --shots "$RUNNER_TEMP/logs/drag-drop-shots"
 
+      # The IDE under Xfce's window manager, which gives the keyboard to a
+      # window that is raised: with the Inspector, the Message Box and the
+      # Script Editor open the IDE is idle and what is typed after a click
+      # into a stack reaches the stack; in 0.2.9 the Tools palette and the
+      # Inspector took the keyboard from each other for ever. And in Ubuntu's
+      # session the palettes stay above the stack that was clicked
+      # (tools/ci/palette_keyboard_check.py)
+      - name: Palette keyboard check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && contains(matrix.checks, ' system ') }}
+        timeout-minutes: 10
+        run: |
+          python3 tools/ci/palette_keyboard_check.py --install "$OXT_ROOT" \
+            --log "$RUNNER_TEMP/logs/palette-keyboard-check.log" --shots "$RUNNER_TEMP/logs/palette-keyboard-shots"
+
       # JPEGs with an embedded colour profile, as an image shows them (a
       # ROMM RGB one as macOS's sips writes, Display P3, sRGB and none),
       # through LittleCMS, which the engine loads when the machine has it.
@@ -2981,7 +3079,9 @@ jobs:
       # stack, the library kept for the next visit) and packs the folder
       # as <root>-web-player.zip, a release file (tools/ci/release_assets.py)
       # added to SHA256SUMS. Its files are the same on any platform, so
-      # the x86_64 leg makes it.
+      # the x86_64 leg makes it. Its licence page names this commit as its
+      # source (a repository that releases through a public one has
+      # tools/ci/publish_public.py, which says the public one's name).
       - name: Web Stack Player
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && contains(matrix.checks, ' web ') }}
         timeout-minutes: 20
@@ -2990,8 +3090,13 @@ jobs:
         run: |
           status=0
           zip="$PACKAGE_ROOT-web-player.zip"
+          source_repository=$GITHUB_REPOSITORY
+          if [ -f tools/ci/publish_public.py ]; then
+            source_repository=$(python3 tools/ci/publish_public.py --public-of "$GITHUB_REPOSITORY")
+          fi
           "$RUNNER_TEMP/playwright/bin/python" tools/web-player/build_player.py --install "$OXT_ROOT" \
             --platform "linux-$ARCH" --work "$RUNNER_TEMP/web-player" --zip "dist/$zip" --check \
+            --source-url "https://github.com/$source_repository/tree/$GITHUB_SHA" \
             2>&1 | tee "$RUNNER_TEMP/web-player-output.txt" || status=$?
           mkdir -p "$RUNNER_TEMP/logs/web-player"
           cp "$RUNNER_TEMP/web-player-output.txt" "$RUNNER_TEMP/logs/web-player/" 2> /dev/null || true

@@ -151,10 +151,11 @@ class Unpack(unittest.TestCase):
 
     def test_a_whole_run_is_a_run_the_comparison_reads(self):
         dda.unpack(archive_of(run_files()), self.out)
-        metrics, pictures, info = drawing_diff.read_run(self.out)
+        metrics, pictures, info, pdfs = drawing_diff.read_run(self.out)
         self.assertEqual(len(pictures), CASES)
         self.assertEqual(metrics[('case-003', 'formattedWidth')], '103')
         self.assertEqual(info[0], 'INFO platform=android version=9.7.1')
+        self.assertEqual(pdfs, {})
 
     def test_the_folder_may_be_named_from_here(self):
         # as some tars write it

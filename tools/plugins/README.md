@@ -43,6 +43,9 @@ of their code. A package adds:
   folder of its own, named with its version.
 - The version: the package manifest says OXT-Beyond's version
   (`ide/.version`), so each release's packages install over the last's.
+- `LICENSE` and `ADDITIONAL-TERMS.md`, as the GPL asks for its text with
+  every copy, and a package is a download of its own. (In OXT-Beyond they
+  are in the program's folder.)
 
 Each package is checked as the Extension Manager checks it before
 installing (`extensionValidateLCEPackage` and

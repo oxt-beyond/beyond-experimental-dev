@@ -56,9 +56,11 @@ Boolean MCS_lnx_nodelay(int4 fd)
            >= 0;
 }
 
-// Reads what a shell command still has to write
-static IO_stat MCS_lnx_shellread(int fd, MCUnixOutput& x_output)
+// Reads what a shell command still has to write. r_stopped is whether
+// Control-period has ended that.
+static IO_stat MCS_lnx_shellread(int fd, MCUnixOutput& x_output, bool& r_stopped)
 {
+    r_stopped = false;
     MCshellfd = fd;
     while (True)
     {
@@ -108,6 +110,8 @@ static IO_stat MCS_lnx_shellread(int fd, MCUnixOutput& x_output)
 #else
             if (MCscreen->wait(READ_INTERVAL, False, True))
             {
+                // (every wait ends so in an engine that quits)
+                r_stopped = !MCquit;
                 MCshellfd = -1;
                 return IO_ERROR;
             }
@@ -171,8 +175,9 @@ bool MCLinuxProcesses::Shell(MCStringRef p_filename, MCDataRef& r_data, int& r_r
                      MCUnixWriteAll(t_to_shell.GetWriteEnd(), "\n", 1, t_from_shell.GetReadEnd(), t_output);
     t_to_shell.CloseWriteEnd();
 
+    bool t_stopped = false;
     if (t_success)
-        t_success = MCS_lnx_shellread(t_from_shell.GetReadEnd(), t_output) == IO_NORMAL;
+        t_success = MCS_lnx_shellread(t_from_shell.GetReadEnd(), t_output, t_stopped) == IO_NORMAL;
     t_from_shell.CloseReadEnd();
 
     if (!t_success)
@@ -181,6 +186,11 @@ bool MCLinuxProcesses::Shell(MCStringRef p_filename, MCDataRef& r_data, int& r_r
         (EE_SHELL_ABORT, 0, 0);
         if (MCprocesses[index].pid != 0)
             Kill(MCprocesses[index].pid, SIGKILL);
+
+        // OXT-Beyond: Control-period stops the script here, as on Windows and
+        // macOS. Any other goes on, with what the command has written.
+        if (t_stopped)
+            return false;
     }
 
     size_t t_length = 0;

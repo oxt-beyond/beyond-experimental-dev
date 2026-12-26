@@ -112,7 +112,6 @@ extern int2 MCmousex;
 extern int2 MCmousey;
 extern uint2 MCsiguser1;
 extern uint2 MCsiguser2;
-extern int4 MCinputfd;
 extern int4 MCshellfd;
 
 extern MCCursorRef MCcursors[];

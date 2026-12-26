@@ -1,0 +1,1 @@
+- Ember Bricks, Nova Rescue, Puzzle Almanac and Wobble Forts: on Linux, starting one of these games a second time could end the copy that was already running. Each copy wrote the game's font to the same file, which the other was drawing from. The file is now left as it is when it has the font. (oxt-beyond/beyond-experimental-dev#27)

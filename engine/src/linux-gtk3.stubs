@@ -105,6 +105,7 @@ gdk libgdk-3.so.0
 	gdk_window_focus: (pointer, integer) -> ()
 	gdk_window_fullscreen: (pointer) -> ()
 	gdk_window_get_display: (pointer) -> (pointer)
+	gdk_window_get_events: (pointer) -> (integer)
 	gdk_window_get_frame_extents: (pointer, pointer) -> ()
 	gdk_window_get_geometry: (pointer, pointer, pointer, pointer, pointer) -> ()
 	gdk_window_get_height: (pointer) -> (integer)

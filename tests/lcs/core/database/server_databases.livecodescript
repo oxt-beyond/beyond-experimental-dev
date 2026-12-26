@@ -25,8 +25,9 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 --
 -- A server is used only when the environment names it, so everywhere
 -- else (the build jobs' engine tests, a developer's machine) every test
--- here is skipped. The Linux build's "Databases" job starts the servers
--- and sets, for MYSQL and for POSTGRESQL:
+-- here but TestMySQLSilentServer, which needs none, is skipped. The Linux
+-- build's "Databases" job starts the servers and sets, for MYSQL and for
+-- POSTGRESQL:
 --
 --    OXT_TEST_<DB>_HOST       host:port
 --    OXT_TEST_<DB>_DATABASE   a database the user may create tables in
@@ -571,6 +572,169 @@ end TestMySQLNoServer
 on TestPostgreSQLNoServer
    __TestNoServer "postgresql"
 end TestPostgreSQLNoServer
+
+-- What a MySQL script saw with Connector/C 6.0, until 0.2.7, and MariaDB
+-- Connector/C 3.4 does its own way (as OXT-Beyond 0.2.8 and 0.2.9 did,
+-- until the driver and thirdparty/libmysql kept it: see ORIGIN there): how
+-- long a query and a login may take, the error of a connection that the
+-- server closed, and LOAD DATA LOCAL INFILE.
+
+-- A value for a test's description, which is one line
+private function __Line pText
+   replace return with " " in pText
+   return pText
+end __Line
+
+-- The connection with a timeout in seconds and the reconnect option
+private function __OpenMySQL pTimeout, pReconnect
+   return revOpenDatabase("mysql", __Env("mysql", "HOST"), __Env("mysql", "DATABASE"), \
+         __Env("mysql", "USER"), __Env("mysql", "PASSWORD"), false, , pTimeout, pReconnect)
+end __OpenMySQL
+
+private function __MySQLQuery pDatabaseID, pSQL
+   return revDataFromQuery(tab, return, pDatabaseID, pSQL)
+end __MySQLQuery
+
+-- A query may take three times the timeout that the script gives (by
+-- default 20 seconds, so a minute), but on Windows once
+on TestMySQLTimeout
+   __SkipUnlessServer "mysql"
+   local tTimes, tID, tAnswer, tStart, tTook
+   put 3 into tTimes
+   if the platform is "Win32" then put 1 into tTimes
+   put __OpenMySQL(1) into tID
+   TestAssert "mysql: connects with a timeout of a second (" & __Line(tID) & ")", tID is an integer
+   put __MySQLQuery(tID, "SELECT SLEEP(0.5)") into tAnswer
+   TestAssert "mysql: a query within the timeout (" & __Line(tAnswer) & ")", tAnswer is 0
+   put the milliseconds into tStart
+   put __MySQLQuery(tID, "SELECT SLEEP(20)") into tAnswer
+   put the milliseconds - tStart into tTook
+   TestAssert "mysql: a query past it (" & __Line(tAnswer) & ")", \
+         tAnswer is "revdberr,Lost connection to MySQL server during query"
+   TestAssert "mysql: it waited for" && tTimes && "times a second (" & tTook && "ms)", \
+         tTook > tTimes * 1000 - 100 and tTook < tTimes * 1000 + 9000
+   put __MySQLQuery(tID, "SELECT 1") into tAnswer
+   TestAssert "mysql: the connection is gone then (" & __Line(tAnswer) & ")", \
+         tAnswer is "revdberr,MySQL server has gone away"
+   revCloseDatabase tID
+
+   -- 0 is for ever, and what is no timeout is the default
+   repeat for each item tTimeout in "0,abc,-5,99999999"
+      put __OpenMySQL(tTimeout) into tID
+      put __MySQLQuery(tID, "SELECT SLEEP(0.2)") into tAnswer
+      TestAssert "mysql: a timeout of" && tTimeout && "(" & __Line(tAnswer) & ")", tAnswer is 0
+      revCloseDatabase tID
+   end repeat
+end TestMySQLTimeout
+
+-- The server closes a connection that was idle for too long, or restarts.
+-- "MySQL server has gone away" is what scripts look for to connect again
+-- themselves; with the reconnect option the driver does
+on TestMySQLServerHangsUp
+   __SkipUnlessServer "mysql"
+   __Connect "mysql"
+   local tID, tAnswer
+   repeat for each item tReconnect in "false,true"
+      -- (KILL, and the timeout of an idle connection, which newer MySQL
+      -- servers announce with an error of their own)
+      repeat for each item tHow in "KILL,wait_timeout"
+         put __OpenMySQL(5, tReconnect) into tID
+         if tHow is "KILL" then
+            __Exec "KILL" && __MySQLQuery(tID, "SELECT CONNECTION_ID()")
+            wait 300 milliseconds
+         else
+            revExecuteSQL tID, "SET SESSION wait_timeout = 1"
+            wait 2500 milliseconds
+         end if
+         put __MySQLQuery(tID, "SELECT 'here'") into tAnswer
+         if tReconnect then
+            TestAssert "mysql:" && tHow & ", with reconnect the query is made on a new connection (" & \
+                  __Line(tAnswer) & ")", tAnswer is "here"
+            put __MySQLQuery(tID, "SELECT @@character_set_client") into tAnswer
+            TestAssert "mysql:" && tHow & ", the new connection's character set (" & __Line(tAnswer) & ")", \
+                  tAnswer is "latin1"
+         else
+            TestAssert "mysql:" && tHow & ", without reconnect the query says so (" & __Line(tAnswer) & ")", \
+                  tAnswer is "revdberr,MySQL server has gone away"
+            revExecuteSQL tID, "SET @a = 1"
+            put the result into tAnswer
+            TestAssert "mysql:" && tHow & ", so does the next statement (" & __Line(tAnswer) & ")", \
+                  tAnswer is "MySQL server has gone away"
+         end if
+         revCloseDatabase tID
+      end repeat
+   end repeat
+   __Disconnect
+end TestMySQLServerHangsUp
+
+-- LOAD DATA LOCAL INFILE has the client send a file of this computer to
+-- the server: only on Windows, however the statement begins. (Where it is
+-- on, a server that is not what it seems can ask for a file too.)
+on TestMySQLLoadDataLocal
+   __SkipUnlessServer "mysql"
+   __Connect "mysql"
+   local tFile, tLoads, tAnswer, tRows
+   put the tempName into tFile
+   put "1" & numToChar(10) & "2" & numToChar(10) into url ("binfile:" & tFile)
+   __Exec "CREATE TEMPORARY TABLE oxt_load (a integer)"
+   put the platform is "Win32" into tLoads
+   repeat for each item tStart in "LOAD, load,/* a */ LOAD"
+      revExecuteSQL lDatabaseID, tStart && "DATA LOCAL INFILE '" & tFile & "' INTO TABLE oxt_load"
+      put the result into tAnswer
+      TestAssert "mysql:" && tStart && "DATA LOCAL INFILE (" & __Line(tAnswer) & ")", (tAnswer is 2) is tLoads
+   end repeat
+   put __Count("oxt_load") into tRows
+   if tLoads then
+      TestAssert "mysql: the file's rows are there (" & __Line(tRows) & ")", tRows is 6
+   else
+      TestAssert "mysql: no row is there (" & __Line(tRows) & ")", tRows is 0
+   end if
+   delete file tFile
+   __Disconnect
+end TestMySQLLoadDataLocal
+
+-- A server that takes the connection and never says anything (another
+-- service on that port, say). The timeout ends that wait too, once with the
+-- reconnect option and three times without it. This test needs no server,
+-- so it runs wherever the driver is: the system takes the connections to a
+-- port that this engine listens on, and the engine, which is in the driver,
+-- never answers them.
+on TestMySQLSilentServer
+   TestSkipIfNot "sockets"
+   TestSkipIfNot "database", "mysql"
+   TestLoadExternal "revdb"
+   local tPort, tAnswer, tExpected, tStart, tTook
+   accept connections on port 0 with message "MySQLSilentServerAccept"
+   put it into tPort
+   TestAssert "a port to listen on (" & __Line(tPort && the result) & ")", tPort is an integer
+   if tPort is not an integer then exit TestMySQLSilentServer
+
+   put the milliseconds into tStart
+   put revOpenDatabase("mysql", "127.0.0.1:" & tPort, "d", "u", "p", false, , 1, true) into tAnswer
+   put the milliseconds - tStart into tTook
+   if the platform is "Win32" then
+      put "Lost connection to MySQL server at 'waiting for initial communication packet'" into tExpected
+   else
+      put "Can't connect to MySQL server on '127.0.0.1'" into tExpected
+   end if
+   TestAssert "mysql: a silent server, with reconnect (" & __Line(tAnswer) & ")", tAnswer begins with tExpected
+   TestAssert "mysql: after a second (" & tTook && "ms)", tTook > 900 and tTook < 8000
+
+   -- (on Windows it is the 20 seconds that the library gives a connection
+   -- there, which is long for a test)
+   if the platform is not "Win32" then
+      put the milliseconds into tStart
+      put revOpenDatabase("mysql", "127.0.0.1:" & tPort, "d", "u", "p", false, , 1) into tAnswer
+      put the milliseconds - tStart into tTook
+      TestAssert "mysql: a silent server, without reconnect (" & __Line(tAnswer) & ")", \
+            tAnswer begins with "Lost connection to MySQL server at 'reading initial communication packet'"
+      TestAssert "mysql: after three seconds (" & tTook && "ms)", tTook > 2900 and tTook < 12000
+   end if
+   close socket tPort
+end TestMySQLSilentServer
+
+on MySQLSilentServerAccept
+end MySQLSilentServerAccept
 
 -- The server, and how the user logged in: a diagnostic, for the
 -- comparison of two builds' runs. The Databases job runs these tests

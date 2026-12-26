@@ -50,6 +50,32 @@ Local changes, marked "OXT-Beyond" in the sources:
 - plugins/auth/caching_sha2_pw.c: a connection counts as encrypted, so
   that the password may go as it is, only when it has TLS, not when TLS
   was asked for (a server without TLS is connected to without it).
+- libmariadb/ma_dtoa.c: the notice of this one file named version 2 of the
+  GNU Library GPL alone, which does not go with version 3 of the GNU GPL,
+  OXT-Beyond's licence. It names that version now, as section 3 of the
+  Library GPL allows.
+
+And these, which keep what a script saw with Connector/C 6.0 (the driver,
+revdb/src/mysql_connection.cpp, does the rest: a query may take three times
+the timeout, but on Windows once, and LOAD DATA LOCAL INFILE works on
+Windows only):
+
+- libmariadb/ma_errmsg.c: the messages that a script can be given are worded
+  as 6.0 worded them.
+- plugins/pvio/pvio_socket.c: "Can't connect to MySQL server" ends in the
+  connection's own error number.
+- libmariadb/mariadb_lib.c, CONNECT_TIMEOUT: connecting gives up after 20
+  seconds on Windows, and when the system does elsewhere.
+- libmariadb/ma_pvio.c and libmariadb/mariadb_lib.c: with no connect
+  timeout, the read and write timeouts hold for the login too, and from the
+  server's first packet on in any case, so that a server that takes the
+  connection and says nothing does not keep a script waiting for ever. The
+  errors of such a server are worded as 6.0 worded them.
+- libmariadb/mariadb_lib.c, mthd_my_send_cmd: a query on a connection that
+  the server closed while it was idle says "MySQL server has gone away", not
+  that the connection was lost during the query.
+- libmariadb/mariadb_lib.c, is_load_statement: LOAD DATA LOCAL INFILE is
+  known by its first word with white space and comments before it too.
 
 TLS is OpenSSL's (libmariadb/secure/openssl.c), through the engine's
 OpenSSL stubs (thirdparty/libopenssl/ssl.stubs).

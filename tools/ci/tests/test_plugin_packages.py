@@ -98,6 +98,13 @@ class PluginPackages(unittest.TestCase):
                 self.assertTrue(self.paths[name].endswith('-9.9.9-test.lce'))
                 self.assertEqual(zf.namelist()[0], 'manifest.xml')
 
+    def test_licence_goes_with_each(self):
+        for plugin in self.builder.PLUGINS:
+            with self.subTest(plugin['name']), zipfile.ZipFile(io.BytesIO(self.read(plugin['name']))) as zf:
+                for name in ('LICENSE', 'ADDITIONAL-TERMS.md'):
+                    with open(os.path.join(REPO, name), 'rb') as f:
+                        self.assertTrue(zf.read(name) == f.read(), name)
+
     def test_compat_stack_matches_main_stack(self):
         with open(MENUBAR, encoding='utf-8') as f:
             menubar = f.read()

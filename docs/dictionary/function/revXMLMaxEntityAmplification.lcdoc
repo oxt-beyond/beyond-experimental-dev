@@ -38,7 +38,7 @@ that the <XML library> applies to every document it parses. See
 > checkbox is checked.
 
 Changes:
-Added in OXT-Beyond after 0.2.9.
+Added in OXT-Beyond 0.2.10.
 
 References: revXMLSetMaxEntityAmplification (command),
 revXMLCreateTree (function), Standalone Application Settings (glossary),

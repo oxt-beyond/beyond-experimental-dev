@@ -138,6 +138,7 @@ on:
       - 'tools/ci/nightly.py'
       - '.github/workflows/publish-public.yml'
       - 'tools/ci/publish_public.py'
+      - 'tools/ci/public_repos.py'
       - 'tools/ci/sync_beyond_main.py'
       - 'tools/ci/ide_screenshots_branch.py'
       - 'tools/ci/release_assets.py'
@@ -166,6 +167,10 @@ on:
       - 'tools/ci/grab_menu_check.py'
       - 'tools/ci/line-selection-check.livecodescript'
       - 'tools/ci/line_selection_check.py'
+      - 'tools/ci/clipboard_exchange_check.py'
+      - 'tools/ci/x11_peer.py'
+      - 'tools/ci/mac_exchange_check.py'
+      - 'tools/ci/mac_peer.mm'
       - 'tools/ci/wait-check.livecodescript'
       - 'tools/ci/wait_check.py'
       - 'tools/ci/check_elf_floor.py'
@@ -1108,6 +1113,9 @@ jobs:
         timeout-minutes: 45
         env:
           VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
+          # Nobody has copied anything here that test_w32_clipboard.cpp could
+          # replace
+          OXT_TEST_CLIPBOARD: '1'
         run: |
           $dest = Join-Path $env:RUNNER_TEMP 'build-logs'
           New-Item -ItemType Directory -Force -Path $dest | Out-Null
@@ -1174,10 +1182,11 @@ jobs:
           --title "Exported names, the newest release and this build"
           --removed tools/ci/removed-exports.txt --fail-on-missing
 
-      # Every stack file in the repository, read by both
+      # Every stack file in the repository, read and saved by both
       # (tools/ci/stack_compat.py; see the Linux build job's step of that
-      # name). A stack that the release reads and this build cannot fails
-      # the step; the summary lists what else differs. About a minute
+      # name). A stack that the release reads or saves and this build does
+      # not fails the step; the summary lists what else differs. A minute or
+      # two
       - name: Old stacks, the newest release and this build
         if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         timeout-minutes: 15
@@ -1188,8 +1197,8 @@ jobs:
       # The same text and shapes, made by the newest release and by this
       # build (tools/ci/drawing_diff.py; see the Linux package check's step
       # of that name, and there why the release is OXT-Beyond's own):
-      # nothing a script can measure and no pixel may differ. The pictures
-      # of a difference are in the logs
+      # nothing a script can measure, no pixel and nothing in a printed PDF
+      # may differ. The pictures and PDFs of a difference are in the logs
       - name: Drawing diff with the newest release
         if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
         timeout-minutes: 15
@@ -1224,6 +1233,18 @@ jobs:
         if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
         timeout-minutes: 15
         run: python tools/ci/old_externals_check.py --bin win-x86_64-bin --out "$env:RUNNER_TEMP\build-logs\old-externals"
+
+      # What goes between a standalone and another program (of this check's
+      # own, built here) through the clipboard and through drag and drop:
+      # texts, web pages, pictures, files and controls, copied while the
+      # other program has the clipboard open too, dragged with the mouse, and
+      # from one engine to another (tools/ci/windows_exchange_check.py)
+      - name: Clipboard exchange check
+        if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
+        timeout-minutes: 10
+        env:
+          VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
+        run: python tools/ci/windows_exchange_check.py --engine win-x86_64-bin\standalone-community.exe --log "$env:RUNNER_TEMP\build-logs\clipboard-exchange-check.log"
 
       # The IDE's own windows, as a user sees them with Windows light and
       # dark: tools/ci/ui_tour.py starts the staged IDE with
@@ -1850,6 +1871,9 @@ jobs:
         timeout-minutes: 45
         env:
           VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
+          # Nobody has copied anything here that test_w32_clipboard.cpp could
+          # replace
+          OXT_TEST_CLIPBOARD: '1'
         run: |
           $dest = Join-Path $env:RUNNER_TEMP 'build-logs'
           New-Item -ItemType Directory -Force -Path $dest | Out-Null
@@ -1881,7 +1905,26 @@ jobs:
       - name: Old externals
         if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
         timeout-minutes: 15
-        run: python tools/ci/old_externals_check.py --bin win-x86-bin --out "$env:RUNNER_TEMP\build-logs\old-externals"
+        run: python tools/ci/old_externals_check.py --bin win-x86-bin --out "$env:RUNNER_TEMP\build-logs\old-externals" --cache "$env:RUNNER_TEMP\livecode"
+
+      # Old stacks, as the win-x86_64 job compares them with the newest
+      # release (tools/ci/stack_compat.py), here with LiveCode 9.6.3 itself:
+      # its engine is in the package that the step above downloads. Left out
+      # are the damaged stacks, which this build refuses or repairs on
+      # purpose, and those of HyperCard, on which LiveCode's engine crashes
+      - name: Old stacks, LiveCode 9.6.3 and this build
+        if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
+        timeout-minutes: 15
+        run: python tools/ci/stack_compat.py --before-livecode --cache "$env:RUNNER_TEMP\livecode" --after win-x86-bin --jobs 4 --timeout 60 --leave-out tests/lcs-input-files/damaged-stacks --leave-out tests/lcs-input-files/hypercard --fail-on-regression
+
+      # Copying, pasting and dragging between a standalone and another
+      # program, as the win-x86_64 job does (tools/ci/windows_exchange_check.py)
+      - name: Clipboard exchange check
+        if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
+        timeout-minutes: 10
+        env:
+          VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
+        run: python tools/ci/windows_exchange_check.py --engine win-x86-bin\standalone-community.exe --log "$env:RUNNER_TEMP\build-logs\clipboard-exchange-check.log"
 
       # What this build's programs export, as the win-x86_64 job compares
       # it: here with the runtime for standalones that the newest release

@@ -177,6 +177,7 @@ MCCard::MCCard()
 
 	// MM-2012-11-05: [[ Object selection started/ended message ]]
 	m_selecting_objects = false;
+	m_is_losing_focus = false;
 }
 
 MCCard::MCCard(const MCCard &cref) : MCObject(cref)
@@ -205,6 +206,7 @@ MCCard::MCCard(const MCCard &cref) : MCObject(cref)
 	
 	// MM-2012-11-05: [[ Object selection started/ended message ]]
 	m_selecting_objects = false;
+	m_is_losing_focus = false;
 }
 
 MCCard::~MCCard()
@@ -303,12 +305,14 @@ void MCCard::close()
 {
 	if (!opened)
 		return;
-	if (getstack()->getmode() <= WM_SHEET)
+	if (!m_is_losing_focus && getstack()->getmode() <= WM_SHEET)
 	{
-		// A handler of what this sends may delete the card or the stack, which
-		// closes the card
+		// A handler of what this sends may go to another card, or delete the card or
+		// the stack, all of which close the card. That sends no more of these
 		MCObjectKeeper t_keeper(this);
+		m_is_losing_focus = true;
 		kunfocus();
+		m_is_losing_focus = false;
 		if (!opened)
 			return;
 	}

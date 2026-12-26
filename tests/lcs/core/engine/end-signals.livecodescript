@@ -33,6 +33,17 @@ private command _RequireLinux
    TestSkipIfNot "shell"
 end _RequireLinux
 
+private command _RequireServerEngine
+   local tServer
+   set the itemDelimiter to ":"
+   put item 2 to -1 of the address into tServer
+   set the itemDelimiter to slash
+   put "server-community" into item -1 of tServer
+   if there is not a file tServer then
+      throw "SKIP there is no server engine beside this one"
+   end if
+end _RequireServerEngine
+
 private function _Quoted pText
    return quote & pText & quote
 end _Quoted
@@ -107,6 +118,21 @@ private command _TestAskedManyTimes pServer
          _Count("LOST the result", tResult["log"]), 0
 end _TestAskedManyTimes
 
+-- An engine without windows answers the second one after the first. When it came
+-- just as the engine took the first, it ended the engine in the middle of the
+-- answer: one pair in a hundred or two did that.
+private command _TestAskedTwiceAtOnce pServer
+   local tResult
+   put _Signalled("ask-twice", 300, empty, "work", pServer) into tResult
+   TestAssertIs "the engine refuses three hundred times two TERMs together", \
+         line 1 of tResult["said"], "answered 300"
+   TestAssertIs "and ends when no script takes the TERM", \
+         line 2 to -1 of tResult["said"], "status 255"
+   TestAssert "each answer is complete", \
+         word 2 of the last line of tResult["log"] is (the number of lines of tResult["log"] - 1) / 2 \
+         and the last line of tResult["log"] begins with "ANSWERED"
+end _TestAskedTwiceAtOnce
+
 on TestTermWhileAScriptWorks
    _RequireLinux
    if the environment is "server" then
@@ -117,17 +143,23 @@ end TestTermWhileAScriptWorks
 
 on TestTermWhileAServerScriptWorks
    _RequireLinux
-   local tServer
-   set the itemDelimiter to ":"
-   put item 2 to -1 of the address into tServer
-   set the itemDelimiter to slash
-   put "server-community" into item -1 of tServer
-   if there is not a file tServer then
-      TestSkip "TERM to a server engine", "there is none beside this engine"
-      exit TestTermWhileAServerScriptWorks
-   end if
+   _RequireServerEngine
    _TestAskedManyTimes true
 end TestTermWhileAServerScriptWorks
+
+on TestTwoTermsAtOnce
+   _RequireLinux
+   if the environment is "server" then
+      throw "SKIP test runs a stack with -ui, which the server engine does not"
+   end if
+   _TestAskedTwiceAtOnce false
+end TestTwoTermsAtOnce
+
+on TestTwoTermsAtOnceForAServer
+   _RequireLinux
+   _RequireServerEngine
+   _TestAskedTwiceAtOnce true
+end TestTwoTermsAtOnceForAServer
 
 -- One statement of many seconds: after a few of them the engine is asked in the
 -- middle of it

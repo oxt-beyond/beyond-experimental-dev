@@ -138,7 +138,7 @@ Changes:
 The answer...as sheet form was introduced in version 2.0.
 The dialogTextSize of stack "Answer Dialog", the text size of dialogs in
 the IDE's Preferences, and the foregroundColor kept for a dialog with a
-background colour of its own were added in OXT-Beyond after 0.2.9.
+background colour of its own were added in OXT-Beyond 0.2.10.
 
 References: breakpoint (command), answer effect (command),
 answer page setup (command), answer color (command),

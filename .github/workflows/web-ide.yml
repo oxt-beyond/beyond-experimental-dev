@@ -1179,8 +1179,16 @@ jobs:
           if [ "$RELEASE" = true ]; then repo=(); fi
           mkdir -p "$RUNNER_TEMP/download"
           zip="OXT-Beyond-$version-web-ide.zip"
+          # Its page and its README name this commit as its source (a
+          # repository that releases through a public one has
+          # tools/ci/publish_public.py, which says the public one's name)
+          source_repository=$GITHUB_REPOSITORY
+          if [ -f tools/ci/publish_public.py ]; then
+            source_repository=$(python3 tools/ci/publish_public.py --public-of "$GITHUB_REPOSITORY")
+          fi
           python3 tools/web-ide/build_site.py --install "$OXT_ROOT" \
             --engine "$RUNNER_TEMP/web-ide-engine" --out "$RUNNER_TEMP/site" "${repo[@]}" \
+            --source-url "https://github.com/$source_repository/tree/$GITHUB_SHA" \
             --zip "$RUNNER_TEMP/download/$zip"
           # The zip opens, and has the page, the engine, the IDE and the
           # server in its one folder

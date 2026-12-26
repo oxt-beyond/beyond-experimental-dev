@@ -471,9 +471,7 @@ end MoveTo
 
 on TestDeleteWhenTheMouseMoves
    local tMessage
-   if the environment is "command line" then
-      throw "SKIP test needs windows, which the engine has not with -ui"
-   end if
+   TestSkipIfNot "ui"
    -- (Setting the screenMouseLoc does nothing there. On a Mac it moves the mouse,
    -- but the engine is not told of each move)
    TestSkipIf "platform", "HTML5,Android,iPhone,MacOS"
@@ -663,11 +661,73 @@ on TestEditAGroup
          "one+own+shared two+shared three+shared four at one"
 end TestEditAGroup
 
+-- The card closes when the editing starts, and the one that stands for the group when
+-- it stops. Both get focusOut then
+constant kEdit = "start editing group 'own' of card 'one'|"
+
+on TestEditAGroupWhenTheCardLosesTheFocus
+   local tAction
+   repeat for each item tAction in "stop editing,lock messages|start editing group 'own' of card 'one'|unlock messages|stop editing"
+      if tAction is "stop editing" then put kEdit before tAction
+      _Check "goes to another card:" && tAction, "stack 'test'", \
+            "on focusOut|if the short name of this card of stack 'test' is not 'two' then go card 'two' of stack 'test'|WAIT|end focusOut", \
+            tAction, \
+            "one+own+shared two+shared three+shared four at two"
+      _Check "deletes the group:" && tAction, "stack 'test'", \
+            "on focusOut|if there is a group 'own' of card 'one' of stack 'test' then delete group 'own' of card 'one' of stack 'test'|WAIT|end focusOut", \
+            tAction, \
+            "one+shared two+shared three+shared four at one"
+      _Check "closes the stack:" && tAction, "stack 'test'", \
+            "on focusOut|close stack 'test'|WAIT|end focusOut", \
+            tAction, \
+            "one+own+shared two+shared three+shared four at one"
+   end repeat
+
+   -- (A stack and its cards can't be deleted while a group is edited)
+   _Check "deletes the card", "stack 'test'", \
+         "on focusOut|if there is a card 'one' of stack 'test' then delete card 'one' of stack 'test'|WAIT|end focusOut", \
+         kEdit & "stop editing", \
+         "two+shared three+shared four at two"
+   _Check "deletes the stack", "back", \
+         "on focusOut|if there is a stack 'test' then delete stack 'test'|WAIT|end focusOut", \
+         kEdit & "stop editing", \
+         "no stack"
+end TestEditAGroupWhenTheCardLosesTheFocus
+
+on TestDeleteAGroupThatIsEdited
+   local tGroup, tTool, tDo
+   repeat for each item tGroup in "group 'own' of card 'one',background 'own'"
+      repeat for each item tTool in "browse,pointer"
+         put "choose" && tTool && "tool|" & kEdit & "delete" && tGroup & "|" into tDo
+         _Check "the" && word 1 of tGroup && "with the" && tTool && "tool", "stack 'test'", empty, \
+               tDo & "choose browse tool", \
+               "one+shared two+shared three+shared four at one"
+         _Check "the" && word 1 of tGroup && "with the" && tTool && "tool, and then stop", "stack 'test'", empty, \
+               tDo & "stop editing|choose browse tool", \
+               "one+shared two+shared three+shared four at one"
+      end repeat
+   end repeat
+
+   -- One that it has nothing to do with, one that it is in, and one that is in it
+   _Check "another group", "stack 'test'", empty, \
+         kEdit & "delete background 'shared'|stop editing", \
+         "one+own two three four at one"
+   put "select group 'own' of card 'one' and button 'b' of card 'one'|group|set the name of the long owner of group 'own' of card 'one' to 'outer'|" into tDo
+   _Check "a group that the edited one is in", "stack 'test'", empty, \
+         tDo & kEdit & "delete group 'outer' of card 'one'|stop editing", \
+         "one+shared two+shared three+shared four at one"
+   _Check "a group in the edited one", "stack 'test'", empty, \
+         tDo & "start editing group 'outer' of card 'one'|delete group 'own' of this card|stop editing", \
+         "one+outer+shared two+shared three+shared four at one"
+end TestDeleteAGroupThatIsEdited
+
 on TestCutTheSelection
+   -- (With -ui there is no clipboard on Linux)
+   if the platform is "Linux" then TestSkipIfNot "ui"
    _MakeStack
    copy button "b" of card "one" of stack "test"
    if the clipboardData["objects"] is empty then
-      throw "SKIP test needs a clipboard, and the engine has none with -ui on Linux"
+      throw "SKIP test needs a clipboard"
    end if
    _Check "and what is next in it", "stack 'test'", \
          "on deleteButton|if there is a group 'own' of card 'one' then delete group 'own' of card 'one'|WAIT|end deleteButton", \

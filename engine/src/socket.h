@@ -43,6 +43,8 @@ enum MCSocketType {
 #define SSTATE_RETRYWRITE    (1UL << 4)
 #define SSTATE_FATALERROR  (1UL << 5)
 #define SSTATE_RETRYACCEPT  (1UL << 6)
+// The handshake goes on when the other end has answered
+#define SSTATE_AWAITANSWER  (1UL << 7)
 
 #define SSLRETRYFLAGS (SSTATE_RETRYCONNECT | SSTATE_RETRYREAD | SSTATE_RETRYWRITE | SSTATE_RETRYACCEPT)
 
@@ -164,6 +166,7 @@ public:
 	// (In socket_events.cpp.) What the engine has to hear of the socket now:
 	// kMCSocketEventRead and so on. And what it does when some of it was found.
 	uint32_t eventswanted() const;
+	bool awaitsanswer() const;
 	void handleevents(uint32_t p_events);
 
 	// Tells Windows what to send messages about
@@ -198,6 +201,10 @@ public:
 	//ssl methods
 	//ssl specific
 
+	// What went wrong with the connection, from when it did until the script is
+	// told (sslgraberror)
+	MCAutoStringRef sslerror;
+	void sslkeeperror();
 	char *sslgraberror();
 	int4 sslwrite(const char *buffer, uint4 towrite);
 	int4 sslread(char *buffer, uint4 toread);
@@ -252,6 +259,18 @@ bool MCS_sockaddr_to_string(struct sockaddr *p_addr, int p_addrlen, bool p_looku
 // To be called when a socket may want to hear of something else than before
 // (MCSocket::eventswanted). False when nothing can be heard of any socket.
 bool MCSocketsUpdateWatch(void);
+
+#if defined(_WINDOWS_DESKTOP) || defined(_WINDOWS_SERVER)
+// For an engine without windows on Windows, which asks its sockets itself
+// (dskw32wait.cpp).
+//
+// Reads what a script has asked for since, and says whether a socket has sent a
+// message since
+bool MCSocketsHandleAsked(void);
+// Whether something can be done with a socket now, and does it
+bool MCSocketsAnyReady(void);
+bool MCSocketsHandleReady(void);
+#endif
 
 // Adds a socket to MCsockets, or takes one out and deletes it, or all of them
 // when the engine quits
