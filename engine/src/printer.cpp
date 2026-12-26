@@ -748,22 +748,10 @@ void MCPrinter::DoPrint(MCCard *p_card, const MCRectangle& p_src, const MCRectan
 		// Draw the card into the context.
 		if (m_loop_status == STATUS_READY)
 		{
-			// OXT-Beyond: a page is drawn in the light appearance, whatever
-			// the system's is, as LiveCode's always were. In the dark one a
-			// card that sets no colours was printed as the screen shows it on
-			// Windows, a dark page with white words; and on macOS, whose cards
-			// were printed light already, with white words on them: labels and
-			// the names of buttons were gone, and fields were black boxes.
-			// (A theme's parts are drawn when the page ends.)
-			bool t_was_light;
-			t_was_light = MCscreen -> forcelightappearance(true);
-
 			p_card -> draw(t_context, p_src, false);
 			if (m_layout_show_borders)
 				p_card -> drawborder(t_context, p_src, 1);
 			SetStatusFromResult(m_device -> End(t_context));
-
-			MCscreen -> forcelightappearance(t_was_light);
 		}
 
 		// MW-2010-10-04: [[ Bug 9031 ]] Make sure we reset the card to its previous value if changed.

@@ -2161,9 +2161,4 @@ void MCUIDC::updatesystemappearance(void)
 	// Subclasses should override to update colors and redraw
 }
 
-bool MCUIDC::forcelightappearance(bool p_force)
-{
-	return false;
-}
-
 ////////////////////////////////////////////////////////////////////////////////
