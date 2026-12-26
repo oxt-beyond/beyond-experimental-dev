@@ -35,6 +35,7 @@ describes the steps; it does not start them.
 | Events and input | A second program that types and clicks, some 80 things that a user does; the keyboard, the mouse and what waits for its turn in files of their own on each desktop, and 27 old faults fixed: section 2.5 | Done ([#NNN](https://github.com/oxt-beyond/beyond-experimental-dev/pull/NNN) of the development repository) |
 | The windows of stacks | A second program that looks at the windows and moves, sizes and closes them, 115 things that a user or a script does; one function for what a window looks like on each desktop, and the old faults that the check showed fixed: section 2.5 | Done ([#NNN](https://github.com/oxt-beyond/beyond-experimental-dev/pull/NNN) of the development repository) |
 | The computer's screens | A second program that adds screens and takes them away, 55 things that stacks, menus and tooltips do on one, two and three of them; one list of the screens for all systems, and six old faults that the check showed fixed: section 2.5 | Done ([#NNN](https://github.com/oxt-beyond/beyond-experimental-dev/pull/NNN) of the development repository) |
+| The script language, apart from the rest of the engine | How a line of script becomes a result is written down, and a C++ test compiles and runs scripts with nothing around it; `exec.h` (4,600 lines) is one header for each thing that it declared; what a script's run leaves behind (its result, its errors, who waits, who has called) and the debugger's variables have owners; a check counts what the language still includes of the rest; and the old faults that the tests showed are fixed: section 2.8 | Done (oxt-beyond/beyond-experimental-dev#NNN) |
 | Code that no engine runs | About 14,000 lines and 14 global variables fewer: section 2.2 | Done (oxt-beyond/beyond-experimental-dev#6) |
 | The Windows compiler | The engine, its externals and the libraries in them are built with Visual Studio 2022's compiler (v143), which Microsoft supports until 2032, in place of 2017's: section 2.3 | Done (oxt-beyond/beyond-experimental-dev#16) |
 | PCRE2 10.49, libffi 3.8.3 and cairo 1.18.6 | Current versions of the libraries that match patterns, that call C functions and that print to PDF (they were of 2021, 2014 and 2015), and the old faults that their tests showed fixed: section 6, Phase 6 | Done (oxt-beyond/beyond-experimental-dev#25, oxt-beyond/beyond-experimental-dev#28) |
@@ -716,7 +717,70 @@ that had played for it ended the engine as the next clip began.
 **Next** are the 37 that are left: what is selected and undone; then the stacks and the
 last errors; and at the end the dispatcher and the screen, which 70 and 156 files use.
 
-### 2.8 Dates outside the project
+### 2.8 The script language, apart from the rest of the engine
+
+This is Phase 5 (oxt-beyond/beyond-experimental-dev#NNN).
+[script-pipeline.md](script-pipeline.md) says how a line of script becomes a result:
+which file does what, what all handlers share, and which old habits have to stay. A
+check holds that each name in it is still where it says.
+
+| What | Where | What was done |
+| --- | --- | --- |
+| `exec.h` | `exec-context.h`, `exec-value.h`, `exec-math.h` and thirty more | It had 4,600 lines, and nearly every file included it. Now there is one header for each thing that it declared, and it includes them all. Every compiled file was the same before and after. |
+| The result of a script | `scriptresult.cpp` | A global variable and a mark beside it that 60 files changed. |
+| What failed, `try` and `exit to top` | `mcerror.h`, `uncaughterror.h`, `exec-keywords.h` | The lists of errors belong to what fills them. A parser tells the script point what is wrong, and no longer writes into the compiler's list by itself. |
+| Which handlers wait, and who has called | `scriptcontexts.cpp` | An array of a hundred with its count, and an object that stood for the caller. |
+| The global variables of scripts, `msg` and `each` | `variable.cpp` | They are where variables are. |
+| The dynamic path | `messagepath.cpp` | It is where the message's path is. |
+| The debugger | `debug.cpp`, `scriptdebugger.h` | Fourteen variables. The language asks whether somebody follows it, and tells what happens; the rest of the engine has `debug.h`. |
+| Behaviors | `parentscript.cpp` | A message locks each behavior that it comes to, so that a handler may change or delete what it runs in. |
+| Text functions | `foundation-text.cpp` | A text is held as native characters or as Unicode, and what a function gave depended on it. Comparing and searching read both in the same way now, in one pass. |
+
+**What the language may include** is on a list in `engine-map-baseline.json`: 55 times
+a file of the language still includes something else of the engine, such as `stack.h`.
+A pull request may make it shorter, and not longer. No file of the language includes a
+platform's header.
+
+**The tests.** `test_script_language.cpp` runs scripts with no window, no stack and no
+event loop, in an engine that has not started. `test_damaged_scripts.cpp` gives the
+compiler scripts that are damaged at random, some in each build and millions every
+night. `test_string_forms.cpp` and `test_text_reader.cpp` give the same text to every
+text function in each way that it can be held. `random_programs.py` makes programs at
+random and compares two engines ([testing.md](testing.md)). The script tests of the
+debugger, the Message Watcher, the contexts and the dynamic path came first, and pass on
+the engine as it was but for the faults below, as they do in LiveCode 9.6.3.
+
+**Faults that they found.** Nearly all are in LiveCode 9.6.3 too. Each one is fixed and has
+a test, and the changelog names them all. The engine ended, or used memory that was not
+its own:
+
+* with `private` before a constant or a variable, and with a parameter named `it` that
+  was given no value;
+* when a handler deleted the card that the dynamic path led to, or a stack while the
+  debugger had stopped a script;
+* when a message that no script has sent led to a handler of an extension library or to
+  an external that asks about its caller, and in an external that asked for `it`;
+* when a handler of a behavior changed that behavior, renamed its stack or gave it
+  another id;
+* with a mistake in the key of an array where a part of the element gets something new,
+  and with a group of a card that is not there;
+* in `split` with a second delimiter of several characters;
+* in a field with the focus, when text was put over styled text.
+
+And these gave something wrong: the debugger never stopped at a watched variable that is
+global, belongs to a whole script or is a behavior's; a statement that was sent to a
+behavior emptied the script locals of all that have it; and 40 of 133 text functions gave
+different results for the same text.
+
+**Left as they were**, because scripts may count on them, and held by tests: the result
+stays when a handler ends without `return`; an error is told to nobody while any `try` is
+open, in another message too; only the first statement of `finally` runs after `exit to
+top`; `the executionContexts` have a hundred handlers at most; after a mistake in the name
+of an object, a function without parameters takes the error away, and the statement goes
+on with what is open; `filter` with letters in brackets, `toUpper` of ß and ÿ, and
+`normalizeText` with "NFKC" and "NFKD".
+
+### 2.9 Dates outside the project
 
 | What | When | What it means here |
 | --- | --- | --- |
@@ -879,13 +943,14 @@ and the number in `engine-map-baseline.json` only goes down.
 
 ### Phase 5: separate the language from the host
 
-* Document the pipeline: parsing, syntax objects, evaluation, dispatch, conversion,
-  errors, calls to the host.
-* `MCExecContext` (`exec.h`) already carries the object, the handler, the
-  delimiters and the status of an execution. Give it what is still global: the
-  result, the error lists, the security settings, cancelling.
-* Split `exec.h` by concept, with the old header including the new ones.
-* Compare old and new on the whole test corpus: value, result, errors, messages.
+* **Done** (section 2.8): the pipeline is written down
+  ([script-pipeline.md](script-pipeline.md)); `exec.h` is split by concept, with the
+  old header including the new ones; the result, the lists of errors, the handlers
+  that wait and the debugger have owners, and `MCExecContext` is how the language gets
+  to them. Old and new gave the same on the whole test corpus.
+* **Next:** the 55 places where a file of the language includes something else of the
+  engine. Each one is a question that the language asks the host, and should ask by a
+  narrow header, as it does with the debugger now.
 
 *Finished when* pure language features run without starting a desktop, and the map
 shows no language file that includes one platform's header.
@@ -1068,7 +1133,7 @@ Answered since the plan was written:
 
 Still open:
 
-1. What happens to the Intel Mac tests after autumn 2027 (section 2.8).
+1. What happens to the Intel Mac tests after autumn 2027 (section 2.9).
 2. Whether more than one engine in a process is a goal. Phase 4 does not need it.
 
 ## Appendix: the numbers again
