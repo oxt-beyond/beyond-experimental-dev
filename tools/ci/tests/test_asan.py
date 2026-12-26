@@ -193,7 +193,8 @@ class Workflow(unittest.TestCase):
         self.assertEqual(sorted(self.on['pull_request']['paths']),
                          ['.github/workflows/asan.yml', 'engine/test/script_language.h',
                           'engine/test/test_damaged_scripts.cpp', 'tools/ci/asan_reports.py',
-                          'tools/ci/fuzz_script.py'])
+                          'tools/ci/fuzz_script.py', 'tools/ci/random-*.livecodescript',
+                          'tools/ci/random_*.py'])
 
     def test_it_may_read_other_runs_and_nothing_more(self):
         self.assertEqual(self.workflow['permissions'], {'contents': 'read'})
@@ -271,6 +272,44 @@ class Workflow(unittest.TestCase):
             self.assertIn('TEST_F(%s, %s)' % tuple(fuzz_script.TEST.split('.')), f.read())
         with open(os.path.join(ROOT, 'engine', 'engine-sources.gypi'), encoding='utf-8') as f:
             self.assertIn("'test/test_damaged_scripts.cpp'", f.read())
+
+    def test_the_engine_runs_random_programs(self):
+        step = self.steps['Random programs for the engine']
+        self.assertIn('tools/ci/random_programs.py linux-"$ARCH"-bin/standalone-community', step['run'])
+        # Whatever the tests before it did, as long as there is an engine
+        build = self.steps[BUILD]
+        self.assertEqual(step['if'], "${{ !cancelled() && steps.%s.outcome == 'success' }}" % build['id'])
+        # Each kind of program, for a time of its own
+        import random_programs
+        self.assertIn('for kind in language behaviors; do', step['run'])
+        self.assertEqual(sorted(random_programs.KINDS), ['behaviors', 'language'])
+        self.assertEqual(sorted(step['env']), ['BEHAVIORS_MINUTES', 'LANGUAGE_MINUTES'])
+        upload = self.steps['Upload the random programs that were found']
+        self.assertEqual(upload['if'], '${{ !cancelled() }}')
+        self.assertEqual(upload['with']['path'], '${{ runner.temp }}/random-findings')
+        self.assertIn('--out "$RUNNER_TEMP/random-findings/$kind"', step['run'])
+        # The options that the tests have are what the tool sets by itself, and more
+        for option in self.steps['Engine tests under ASan']['env']['ASAN_OPTIONS'].split(':'):
+            if not option.startswith('log_path='):
+                self.assertIn(option, random_programs.ASAN_OPTIONS.split(':'))
+
+    @POSIX
+    def test_a_kind_with_findings_does_not_stop_the_other_one(self):
+        step = self.steps['Random programs for the engine']
+        with tempfile.TemporaryDirectory() as tmp:
+            python = os.path.join(tmp, 'python3')
+            with open(python, 'w') as f:
+                f.write('#!/bin/sh\necho "$@" >> "%s/log"\ncase "$*" in *language*) exit 1;; esac\n' % tmp)
+            os.chmod(python, 0o755)
+            env = dict(os.environ, PATH=tmp + os.pathsep + os.environ['PATH'], ARCH='x86_64', RUNNER_TEMP=tmp,
+                       LANGUAGE_MINUTES='3', BEHAVIORS_MINUTES='2')
+            r = subprocess.run(['bash', '-e', '-o', 'pipefail', '-c', step['run']], env=env, cwd=tmp)
+            self.assertEqual(r.returncode, 1)
+            with open(os.path.join(tmp, 'log')) as f:
+                calls = f.read().splitlines()
+        self.assertEqual(len(calls), 2)
+        self.assertIn('--kind language --minutes 3 ', calls[0])
+        self.assertIn('--kind behaviors --minutes 2 ', calls[1])
 
     def test_every_option_says_why_at_the_top(self):
         for word in ('asan-instrument-allocas=0', 'detect_stack_use_after_return=0',

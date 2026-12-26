@@ -36,6 +36,14 @@
 # December 2026 the first ones found that "private constant x" in a script
 # ended the engine.
 #
+# And the engine runs programs that are made at random
+# (tools/ci/random_programs.py): the scripts of the tests do what their
+# authors thought of, and these do the rest. In December 2026 such programs
+# found that split ended the engine for a text whose last line was empty,
+# and that a behavior could be freed while one of its handlers ran. A program
+# that ends the engine, or does not end itself, is made as short as it can be
+# and kept in the artifact random-programs-findings.
+#
 # It builds the standalone engine, the server engine that some of the tests
 # start (with the prebuilt libraries built here, not the Linux builds', which
 # are built in Ubuntu 20.04), the externals whose tests free what the engine
@@ -53,9 +61,10 @@
 #     (nightly.yml), and what was merged since may have tests that need an
 #     external or an extension that came with them;
 #   - by hand (Run workflow), on the branch's newest commit;
-#   - on a pull request that changes this file, tools/ci/asan_reports.py,
-#     tools/ci/fuzz_script.py or the test that this starts, to show that it
-#     still builds and runs (with damaged scripts for two minutes, not 15).
+#   - on a pull request that changes this file or what it starts beside the
+#     tests (asan_reports.py, fuzz_script.py and its test, random_programs.py
+#     and its parts), to show that it still builds and runs: with damaged
+#     scripts and random programs for two minutes each, not 15.
 #
 # The build and the run need these, each for a reason the engine gives:
 #
@@ -95,6 +104,8 @@ on:
       - .github/workflows/asan.yml
       - tools/ci/asan_reports.py
       - tools/ci/fuzz_script.py
+      - tools/ci/random_*.py
+      - tools/ci/random-*.livecodescript
       - engine/test/script_language.h
       - engine/test/test_damaged_scripts.cpp
 
@@ -315,6 +326,31 @@ jobs:
         with:
           name: fuzz-script-findings
           path: ${{ runner.temp }}/fuzz-findings
+          if-no-files-found: ignore
+          retention-days: 30
+
+      # (two thirds of the time for the language: it has far more to try)
+      - name: Random programs for the engine
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 40
+        env:
+          LANGUAGE_MINUTES: ${{ github.event_name == 'pull_request' && '1.3' || '10' }}
+          BEHAVIORS_MINUTES: ${{ github.event_name == 'pull_request' && '0.7' || '5' }}
+        run: |
+          status=0
+          for kind in language behaviors; do
+            minutes="${kind^^}_MINUTES"
+            python3 tools/ci/random_programs.py linux-"$ARCH"-bin/standalone-community --kind "$kind" \
+              --minutes "${!minutes}" --jobs 4 --out "$RUNNER_TEMP/random-findings/$kind" || status=1
+          done
+          exit "$status"
+
+      - name: Upload the random programs that were found
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: random-programs-findings
+          path: ${{ runner.temp }}/random-findings
           if-no-files-found: ignore
           retention-days: 30
 

@@ -297,6 +297,7 @@ A use of freed memory, or a read or write past a buffer, need not crash, so the 
 - **valgrind's memcheck** runs a list of tests in the Linux build (`tools/ci/memcheck_tests.py`, the "Memory check (valgrind)" step of `.github/workflows/build-linux.yml`).
 - **AddressSanitizer**: every night, `.github/workflows/asan.yml` builds the standalone engine and the revdb, dbsqlite, revxml, revzip and revpdfprinter externals with ASan and runs the LiveCode Script and extension tests on them, those that need a screen too. A report ends the engine, so its test fails, and `tools/ci/asan_reports.py` lists the reports by kind. ASan also checks that memory is freed with the function that made it (`free` for `malloc`, `delete[]` for `new[]`).
 - **Fuzzing**: every night, `tools/ci/fuzz_import.py` opens damaged HyperCard stacks and pictures (`.github/workflows/fuzz.yml`), and `tools/ci/fuzz_script.py` gives the script compiler damaged scripts, in the engine with ASan (`.github/workflows/asan.yml`).
+- **Random programs**: the same run gives the ASan engine programs that `tools/ci/random_programs.py` makes at random: what no test has thought of. See [Random programs](#random-programs).
 
 To run the tests on an ASan engine on Linux, configure as for any build, then build the standalone engine and those externals with ASan, from the checkout:
 
@@ -315,6 +316,10 @@ For the damaged scripts, build `test-kernel-standalone` in the same way too, and
 
     python3 tools/ci/fuzz_script.py build-linux-x86_64/livecode/out/Release/test-kernel-standalone --minutes 5 --jobs 4
 
+And for the random programs, which need no options (the tool sets them):
+
+    python3 tools/ci/random_programs.py linux-x86_64-bin/standalone-community --minutes 5
+
 What each option is for:
 
 | Option | Why the engine needs it |
@@ -324,6 +329,19 @@ What each option is for:
 | `allocator_may_return_null=1` | A HyperCard import test gives an engine less memory than a picture needs. The engine must see the allocation fail, rather than ASan ending it. |
 | `verify_asan_link_order=0` | The crash-exit tests preload a library into the engines they start. |
 | `detect_leaks=0` | The engine does not free everything when it quits. |
+
+## Random programs
+
+`tools/ci/random_programs.py` makes programs of the script language at random, and runs them in an engine. Programs of the kind `language` change the values of variables with all that the language has for it. Those of the kind `behaviors` change objects and their behaviors in the middle of their handlers. A program that ends the engine, or that does not end, is a finding.
+
+With `--against` it gives the same programs to a second engine and also names each one that gives something else there. Do this for every change to the script language, with the engine from before your change, and with that of the newest release. It takes seconds:
+
+    python3 tools/ci/random_programs.py linux-x86_64-bin/standalone-community --against OLD/standalone-community --programs 5000
+    python3 tools/ci/random_programs.py linux-x86_64-bin/standalone-community --against OLD/standalone-community --programs 2000 --kind behaviors
+
+What is found is made as short as it can be, and written to the folder `random-programs-findings`, with what each engine gave. Each run prints its seed. The same seed makes the same programs, and `--only SEED:NUMBER` runs one of them again.
+
+A new function or command of the language goes into `tools/ci/random_language.py`, in the list for the kind of value that it gives.
 
 ## Other tests
 
