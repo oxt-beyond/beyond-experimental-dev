@@ -1,4 +1,4 @@
-# Temporary: the GTK 3 download of pull request 28's last round, as single files
+# Temporary: the GTK 3 download that can print, as single files
 name: "GTK 3 package to try"
 
 on:
@@ -20,11 +20,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - name: The checked package
+      - name: The package
         uses: actions/download-artifact@v8
         with:
-          name: OXT-Beyond-linux-x86_64-gtk3
-          run-id: 51981505238
+          name: OXT-Beyond-linux-x86_64-gtk3-unchecked
+          run-id: 51997259994
           github-token: ${{ github.token }}
           path: files
 
@@ -34,26 +34,28 @@ jobs:
           cd "$(dirname "$(find "$PWD/files" -name '*-gtk3.tar.xz' | head -1)")"
           ls -la SHA256SUMS* && (sha256sum --ignore-missing -c SHA256SUMS* || true)
           mkdir -p "$GITHUB_WORKSPACE/one"
-          mv ./*-gtk3.tar.xz ./*-gtk3-core.tar.xz ./*-gtk3.AppImage "$GITHUB_WORKSPACE/one/"
+          mv ./*-gtk3-core.tar.xz "$GITHUB_WORKSPACE/one/OXT-Beyond-gtk3-printing-core.tar.xz"
+          mv ./*-gtk3.tar.xz "$GITHUB_WORKSPACE/one/OXT-Beyond-gtk3-printing.tar.xz"
+          mv ./*-gtk3.AppImage "$GITHUB_WORKSPACE/one/OXT-Beyond-gtk3-printing.AppImage"
           ls -la "$GITHUB_WORKSPACE/one"
 
       - name: The program folder
         uses: actions/upload-artifact@v7
         with:
-          path: one/*-gtk3.tar.xz
+          path: one/OXT-Beyond-gtk3-printing.tar.xz
           archive: false
           retention-days: 14
 
       - name: The small program folder
         uses: actions/upload-artifact@v7
         with:
-          path: one/*-gtk3-core.tar.xz
+          path: one/OXT-Beyond-gtk3-printing-core.tar.xz
           archive: false
           retention-days: 14
 
       - name: The AppImage
         uses: actions/upload-artifact@v7
         with:
-          path: one/*-gtk3.AppImage
+          path: one/OXT-Beyond-gtk3-printing.AppImage
           archive: false
           retention-days: 14
