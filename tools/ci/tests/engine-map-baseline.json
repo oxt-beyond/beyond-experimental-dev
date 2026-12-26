@@ -67,7 +67,6 @@
   "src/handler.cpp: newobj.h",
   "src/handler.cpp: object.h",
   "src/handler.cpp: stack.h",
-  "src/hndlrlst.cpp: debug.h",
   "src/hndlrlst.cpp: globals.h",
   "src/hndlrlst.cpp: object.h",
   "src/hndlrlst.cpp: parentscript.h",

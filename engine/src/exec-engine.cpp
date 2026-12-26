@@ -27,6 +27,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mcio.h"
 
 #include "mcerror.h"
+#include "scriptcontexts.h"
 #include "uncaughterror.h"
 #include "exec-keywords.h"
 #include "globals.h"
@@ -862,46 +863,26 @@ void MCEngineExecReturnError(MCExecContext& ctxt, MCValueRef p_value)
 
 void MCEngineExecDo(MCExecContext& ctxt, MCStringRef p_script, int p_line, int p_pos)
 {
-	Boolean added = False;
-	if (MCnexecutioncontexts < MAX_CONTEXTS)
-	{
-		ctxt.SetLineAndPos(p_line, p_pos);
-		MCexecutioncontexts[MCnexecutioncontexts++] = &ctxt;
-		added = True;
-	}
+	MCScriptContextsEntry t_entry(ctxt, p_line, p_pos);
 
     // SN-2015-06-03: [[ Bug 11277 ]] MCHandler::doscript refactored
     ctxt.doscript(ctxt, p_script, p_line, p_pos);
-
-	if (added)
-		MCnexecutioncontexts--;
 }
 
 void MCEngineExecDoInCaller(MCExecContext& ctxt, MCStringRef p_script, int p_line, int p_pos)
 {
-    Boolean added = False;
-    if (MCnexecutioncontexts < MAX_CONTEXTS)
-    {
-        ctxt.SetLineAndPos(p_line, p_pos);
-        MCexecutioncontexts[MCnexecutioncontexts++] = &ctxt;
-        added = True;
-    }
+    MCScriptContextsEntry t_entry(ctxt, p_line, p_pos);
     
-    if (MCnexecutioncontexts < 2)
+    if (MCScriptContexts::GetCount() < 2)
     {
-        if (added)
-            MCnexecutioncontexts--;
         ctxt . LegacyThrow(EE_DO_NOCALLER);
         return;
     }
     
-    MCExecContext *caller = MCexecutioncontexts[MCnexecutioncontexts - 2];
+    MCExecContext *caller = MCScriptContexts::Get(MCScriptContexts::GetCount() - 2);
     
     // SN-2015-06-03: [[ Bug 11277 ]] MCHandler::doscript refactored
     caller -> doscript(*caller, p_script, p_line, p_pos);
-    
-    if (added)
-        MCnexecutioncontexts--;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1146,17 +1127,11 @@ Exec_stat _MCEngineExecDoDispatch(MCExecContext &ctxt, int p_handler_type, MCNam
 	t_old_lock = MClockmessages;
 	MClockmessages = False;
 	
-	// Add a new entry in the execution contexts
-	MCExecContext *oldctxt = MCECptr;
-	MCECptr = &ctxt;
+	// (while the message is handled, this script is the one that waits, and has called)
+	MCScriptCaller t_caller(ctxt);
 	Exec_stat t_stat;
 	t_stat = ES_NOT_HANDLED;
-	Boolean added = False;
-	if (MCnexecutioncontexts < MAX_CONTEXTS)
-	{
-		MCexecutioncontexts[MCnexecutioncontexts++] = &ctxt;
-		added = True;
-	}
+	MCScriptContextsEntry t_entry(ctxt);
 
 	// Dispatch the message
 	t_stat = MCMessagePathHandleInFront((Handler_type)p_handler_type, p_message, p_parameters);
@@ -1184,11 +1159,6 @@ Exec_stat _MCEngineExecDoDispatch(MCExecContext &ctxt, int p_handler_type, MCNam
 	
 	// MW-2012-10-30: [[ Bug 10478 ]] Restore lockMessages.
 	MClockmessages = t_old_lock;
-	
-	// Remove our entry from the contexts list
-	MCECptr = oldctxt;
-	if (added)
-		MCnexecutioncontexts--;
 	
 	return t_stat;
 }
@@ -1322,12 +1292,7 @@ static void MCEngineSendOrCall(MCExecContext& ctxt, MCStringRef p_script, MCObje
 	Boolean oldlock = MClockmessages;
 	MClockmessages = False;
 	Exec_stat stat;
-	Boolean added = False;
-	if (MCnexecutioncontexts < MAX_CONTEXTS)
-	{
-		MCexecutioncontexts[MCnexecutioncontexts++] = &ctxt;
-		added = True;
-	}
+	MCScriptContextsEntry t_entry(ctxt);
 	if ((stat = optr->message(*t_message, t_params, p_is_send, True)) == ES_NOT_HANDLED)
 	{
         // The message was not handled by the target object, so this is
@@ -1398,9 +1363,6 @@ cleanup:
 		t_params = t_params->getnext();
 		delete tmp;
 	}
-    
-	if (added)
-		MCnexecutioncontexts--;
 	MClockmessages = oldlock;
 }
 
@@ -1425,18 +1387,10 @@ void MCEngineExecSendScript(MCExecContext& ctxt, MCStringRef p_script, MCObjectP
     Boolean oldlock = MClockmessages;
     MClockmessages = False;
 
-    Boolean added = False;
-    if (MCnexecutioncontexts < MAX_CONTEXTS)
-    {
-        MCexecutioncontexts[MCnexecutioncontexts++] = &ctxt;
-        added = True;
-    }
+    MCScriptContextsEntry t_entry(ctxt);
     
     if (optr->domess(p_script, nil, false) == ES_ERROR)
         ctxt . Throw();
-    
-	if (added)
-		MCnexecutioncontexts--;
 	MClockmessages = oldlock;
 }
 

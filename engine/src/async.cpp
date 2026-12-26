@@ -64,6 +64,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "param.h"
 #include "uidc.h"
 #include "exec.h"
+#include "scriptcontexts.h"
 #include "files-settings.h"
 #include "notify.h"
 #include "securemode.h"
@@ -728,9 +729,9 @@ void MCAsyncFinalize(void)
  * script is running ("me" in the handler that called the library) */
 static MCObject *MCAsyncCallerObject(void)
 {
-	extern MCExecContext *MCECptr;
-	if (MCECptr != nullptr && MCECptr->GetObject() != nullptr)
-		return MCECptr->GetObject();
+	MCExecContext *t_caller = MCScriptCaller::Get();
+	if (t_caller != nullptr && t_caller->GetObject() != nullptr)
+		return t_caller->GetObject();
 
 	/* Not from a script (a widget's own code): as LCB's "post" chooses.
 	 * Throws if there is none. */

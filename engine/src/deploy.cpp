@@ -71,6 +71,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "filedefs.h"
 
 #include "exec.h"
+#include "scriptcontexts.h"
 
 #include "handler.h"
 #include "scriptpt.h"
@@ -992,15 +993,12 @@ void MCIdeSign::exec_ctxt(MCExecContext &ctxt)
 
 	if (t_can_sign && !ctxt . HasError())
 	{
-        MCExecContext *t_old_ec;
-        t_old_ec = MCECptr;
-        
-        MCECptr = &ctxt;
-        
 		if (m_platform == PLATFORM_WINDOWS)
+		{
+			// (who sends for the time stamp)
+			MCScriptCaller t_caller(ctxt);
 			MCDeploySignWindows(t_params);
-        
-        MCECptr = t_old_ec;
+		}
 
 		MCDeployError t_error;
 		t_error = MCDeployCatch();

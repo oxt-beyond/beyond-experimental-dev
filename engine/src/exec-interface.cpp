@@ -30,6 +30,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "globals.h"
 #include "scriptresult.h"
+#include "scriptcontexts.h"
 #include "inputstate.h"
 #include "menustate.h"
 #include "toolstate.h"
@@ -2846,12 +2847,7 @@ void MCInterfaceExecSubwindow(MCExecContext& ctxt, MCStack *p_target, MCStack *p
 	if (p_mode >= WM_MODELESS)
 		MCRedrawForceUnlockScreen();
     
-	Boolean added = False;
-	if (MCnexecutioncontexts < MAX_CONTEXTS)
-	{
-		MCexecutioncontexts[MCnexecutioncontexts++] = &ctxt;
-		added = True;
-	}
+	MCScriptContextsEntry t_entry(ctxt);
     
 	if (p_target->openrect(p_rect, (Window_mode)p_mode, p_parent, (Window_position)p_at, (Object_pos)p_aligned) != ES_NORMAL)
     {
@@ -2865,9 +2861,6 @@ void MCInterfaceExecSubwindow(MCExecContext& ctxt, MCStack *p_target, MCStack *p
 		if (MCInputGetMouseStack() != nil && MCInputGetMouseStack() != p_target)
 			MCInputGetMouseStack()->resetcursor(True);
 	}
-    
-	if (added)
-		MCnexecutioncontexts--;
     
 	MCtrace = oldtrace;
     
@@ -4589,12 +4582,7 @@ void MCInterfaceExecGo(MCExecContext& ctxt, MCCard *p_card, MCStringRef p_window
 		parentptr = nil;
 
 	Exec_stat stat = ES_NORMAL;
-	Boolean added = False;
-	if (MCnexecutioncontexts < MAX_CONTEXTS)
-	{
-		MCexecutioncontexts[MCnexecutioncontexts++] = &ctxt;
-		added = True;
-	}
+	MCScriptContextsEntry t_entry(ctxt);
 
 #ifdef _MOBILE
 	// MW-2011-01-30: [[ Effects ]] On Mobile, we must twiddle with snapshots to
@@ -4652,9 +4640,6 @@ void MCInterfaceExecGo(MCExecContext& ctxt, MCCard *p_card, MCStringRef p_window
 		}
 	}
 #endif	
-
-	if (added)
-		MCnexecutioncontexts--;
 	
 	MCtrace = oldtrace;
 	if (!t_stack->isdeleted() &&

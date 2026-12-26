@@ -34,6 +34,7 @@
 #include "chunk.h"
 #include "param.h"
 #include "mcerror.h"
+#include "scriptcontexts.h"
 #include "debug.h"
 #include "exec-keywords.h"
 #include "exec-strings.h"
@@ -218,15 +219,8 @@ void MCKeywordsExecCommandOrFunction(MCExecContext& ctxt, MCHandler *handler, MC
     Exec_stat stat;
     stat = ES_NOT_HANDLED;
     MCObject *p = ctxt . GetObject();
-	MCExecContext *oldctxt = MCECptr;
-	MCECptr = &ctxt;
-	Boolean added = False;
-	if (MCnexecutioncontexts < MAX_CONTEXTS)
-	{
-		ctxt . SetLineAndPos(line, pos);
-		MCexecutioncontexts[MCnexecutioncontexts++] = &ctxt;
-		added = True;
-	}
+	MCScriptCaller t_caller(ctxt);
+	MCScriptContextsEntry t_entry(ctxt, line, pos);
     
     if (handler != nil)
 	{
@@ -333,9 +327,6 @@ void MCKeywordsExecCommandOrFunction(MCExecContext& ctxt, MCHandler *handler, MC
             }
         }
 	}
-	MCECptr = oldctxt;
-	if (added)
-		MCnexecutioncontexts--;
     
     if (stat != ES_NORMAL && stat != ES_PASS && stat != ES_EXIT_HANDLER)
         ctxt . SetExecStat(stat);

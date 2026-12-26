@@ -26,6 +26,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "parsedef.h"
 
 #include "exec.h"
+#include "scriptcontexts.h"
 #include "globals.h"
 #include "templateobjects.h"
 #include "stack.h"
@@ -112,8 +113,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doMovieTouched(
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doMovieTouched(JNIEnv *env, jobject object)
 {
 	MCLog("doMovieTouched");
-	extern MCExecContext *MCECptr;
-	MCEventQueuePostCustom(new MCMovieTouchedEvent(MCECptr -> GetObject()));
+	MCEventQueuePostCustom(new MCMovieTouchedEvent(MCScriptCaller::Get() -> GetObject()));
 }
 
 ////////////////////////////////////////////////////////////////////////////////

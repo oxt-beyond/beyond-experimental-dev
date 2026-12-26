@@ -43,6 +43,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "handler.h"
 #include "scriptpt.h"
 #include "mcerror.h"
+#include "scriptcontexts.h"
 #include "param.h"
 #include "font.h"
 #include "util.h"
@@ -3225,7 +3226,7 @@ Exec_stat MCObject::message(MCNameRef mess, MCParameter *paramptr, Boolean chang
         MCObjectHandle t_self_handle(this);
 
 		MCS_alarm(CHECK_INTERVAL);
-		MCdebugcontext = MAXUINT2;
+		MCScriptContexts::SetNoneDebugged();
 		stat = MCMessagePathHandleInFront(HT_MESSAGE, mess, paramptr);
 		
 		if (t_stack.IsValid())

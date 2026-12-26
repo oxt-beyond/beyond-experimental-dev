@@ -41,6 +41,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "handler.h"
 #include "scriptpt.h"
 #include "mcerror.h"
+#include "scriptcontexts.h"
 #include "param.h"
 #include "font.h"
 #include "util.h"
@@ -296,12 +297,7 @@ Exec_stat MCObject::sendgetprop(MCExecContext& ctxt, MCNameRef p_set_name, MCNam
         MCdefaultstackptr = getstack();
         MCObjectPartHandle oldtargetptr(this);
         swap(MCtargetptr, oldtargetptr);
-		Boolean added = False;
-		if (MCnexecutioncontexts < MAX_CONTEXTS)
-		{
-			MCexecutioncontexts[MCnexecutioncontexts++] = &ctxt;
-			added = True;
-		}
+		MCScriptContextsEntry t_entry(ctxt);
 		t_stat = MCMessagePathHandleInFront(HT_GETPROP, t_getprop_name, &p1);
 		if (t_stat == ES_NOT_HANDLED || t_stat == ES_PASS)
         {
@@ -325,8 +321,6 @@ Exec_stat MCObject::sendgetprop(MCExecContext& ctxt, MCNameRef p_set_name, MCNam
             MCdefaultstackptr = t_old_defaultstack;
 
         swap(MCtargetptr, oldtargetptr);
-		if (added)
-			MCnexecutioncontexts--;
 	}
     
     if (t_stat == ES_NORMAL)
@@ -400,12 +394,7 @@ Exec_stat MCObject::sendsetprop(MCExecContext& ctxt, MCNameRef p_set_name, MCNam
 		MCdefaultstackptr = getstack();
         MCObjectPartHandle oldtargetptr(this);
         swap(MCtargetptr, oldtargetptr);
-		Boolean added = False;
-		if (MCnexecutioncontexts < MAX_CONTEXTS)
-		{
-			MCexecutioncontexts[MCnexecutioncontexts++] = &ctxt;
-			added = True;
-		}
+		MCScriptContextsEntry t_entry(ctxt);
 
 		t_stat = MCMessagePathHandleInFront(HT_SETPROP, t_setprop_name, &p1);
 		if (t_stat == ES_NOT_HANDLED || t_stat == ES_PASS)
@@ -425,9 +414,6 @@ Exec_stat MCObject::sendsetprop(MCExecContext& ctxt, MCNameRef p_set_name, MCNam
                 t_stat = ES_NORMAL;
             }
         }
-        
-		if (added)
-			MCnexecutioncontexts--;
         
         if (t_old_defaultstack.IsValid())
             MCdefaultstackptr = t_old_defaultstack;

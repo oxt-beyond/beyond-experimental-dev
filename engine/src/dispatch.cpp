@@ -40,6 +40,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "vclip.h"
 #include "stacklst.h"
 #include "mcerror.h"
+#include "scriptcontexts.h"
 #include "hc.h"
 #include "util.h"
 #include "param.h"
@@ -2229,7 +2230,9 @@ check:
         if (MCStringFirstIndexOfChar(MCNameGetString(p_name), ':', t_colon, kMCCompareExact, t_second_colon))
 		{
             MCExecContext default_ctxt(MCdefaultstackptr, nil, nil);
-            MCExecContext *ctxt = MCECptr == NULL ? &default_ctxt : MCECptr;
+            MCExecContext *ctxt = MCScriptCaller::Get();
+            if (ctxt == nil)
+                ctxt = &default_ctxt;
             default_ctxt . SetTheResultToEmpty();
 
             MCAutoValueRef t_output;

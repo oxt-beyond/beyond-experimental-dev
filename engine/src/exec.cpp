@@ -28,6 +28,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "parsedef.h"
 
 #include "mcerror.h"
+#include "scriptcontexts.h"
 #include "exec-keywords.h"
 #include "globals.h"
 #include "engine-settings.h"
@@ -1376,8 +1377,9 @@ void MCExecContext::UserThrow(MCStringRef p_error)
 
 MCObjectHandle MCExecContext::GetHandleOfCaller(void) const
 {
-    extern MCExecContext *MCECptr;
-	const MCExecContext *t_caller = MCECptr != nil ? MCECptr : this;
+	const MCExecContext *t_caller = MCScriptCaller::Get();
+	if (t_caller == nil)
+		t_caller = this;
 	return t_caller->GetObject()->GetHandle();
 }
 

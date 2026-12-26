@@ -28,6 +28,7 @@
 
 #include "globals.h"
 #include "scriptresult.h"
+#include "scriptcontexts.h"
 #include "scriptpt.h"
 #include "mode.h"
 #include "handler.h"
@@ -450,6 +451,8 @@ Exec_stat MCEngineHandleLibraryMessage(MCNameRef p_message, MCParameter *p_param
     MCLoadedExtension *t_ext;
     t_ext = *(MCLoadedExtension **)MCForeignValueGetContentsPtr(t_ptr);
     
+    MCExecContext *t_caller = MCScriptCaller::Get();
+    
     MCTypeInfoRef t_signature;
     MCScriptQueryHandlerSignatureOfModule(t_ext -> module, p_message, t_signature);
     
@@ -468,7 +471,7 @@ Exec_stat MCEngineHandleLibraryMessage(MCNameRef p_message, MCParameter *p_param
         // Too few parameters error.
         if (t_param == nil)
         {
-			MCECptr -> LegacyThrow(EE_INVOKE_TOOFEWARGS);
+			t_caller -> LegacyThrow(EE_INVOKE_TOOFEWARGS);
             t_success = false;
             break;
         }
@@ -476,7 +479,7 @@ Exec_stat MCEngineHandleLibraryMessage(MCNameRef p_message, MCParameter *p_param
         if (MCHandlerTypeInfoGetParameterMode(t_signature, i) != kMCHandlerTypeFieldModeOut)
         {
             MCValueRef t_value;
-            if (!t_param -> eval_argument(*MCECptr, t_value))
+            if (!t_param -> eval_argument(*t_caller, t_value))
             {
                 t_success = false;
                 break;
@@ -485,9 +488,9 @@ Exec_stat MCEngineHandleLibraryMessage(MCNameRef p_message, MCParameter *p_param
             MCTypeInfoRef t_arg_type;
             t_arg_type = MCHandlerTypeInfoGetParameterType(t_signature, i);
             
-            if (!MCExtensionConvertFromScriptType(*MCECptr, t_arg_type, t_value))
+            if (!MCExtensionConvertFromScriptType(*t_caller, t_arg_type, t_value))
             {
-                MCECptr->LegacyThrow(EE_INVOKE_TYPEERROR);
+                t_caller->LegacyThrow(EE_INVOKE_TYPEERROR);
                 MCValueRelease(t_value);
                 t_success = false;
                 break;
@@ -513,7 +516,7 @@ Exec_stat MCEngineHandleLibraryMessage(MCNameRef p_message, MCParameter *p_param
 	if (t_success &&
         t_param != nil)
 	{
-		MCECptr -> LegacyThrow(EE_INVOKE_TOOMANYARGS);
+		t_caller -> LegacyThrow(EE_INVOKE_TOOMANYARGS);
 		t_success = false;
 	}
 	
@@ -531,21 +534,21 @@ Exec_stat MCEngineHandleLibraryMessage(MCNameRef p_message, MCParameter *p_param
             if (t_mode != kMCHandlerTypeFieldModeIn)
             {
                 MCContainer t_container;
-                if (t_param -> evalcontainer(*MCECptr, t_container))
+                if (t_param -> evalcontainer(*t_caller, t_container))
                 {
-                    if (!MCExtensionConvertToScriptType(*MCECptr, t_arguments[i]) ||
-                        !t_container.set(*MCECptr, t_arguments[i]))
+                    if (!MCExtensionConvertToScriptType(*t_caller, t_arguments[i]) ||
+                        !t_container.set(*t_caller, t_arguments[i]))
                         t_success = false;
                 }
                 else
-                    t_param -> set_argument(*MCECptr, t_arguments[i]);
+                    t_param -> set_argument(*t_caller, t_arguments[i]);
             }
             
             t_param = t_param -> getnext();
         }
         
         if (t_success &&
-            !MCExtensionConvertToScriptType(*MCECptr, t_result))
+            !MCExtensionConvertToScriptType(*t_caller, t_result))
         {
             t_success = false;
         }
@@ -571,14 +574,14 @@ Exec_stat MCEngineHandleLibraryMessage(MCNameRef p_message, MCParameter *p_param
 	// be pending as well (a parameter that couldn't be converted throws one
 	// before the type error): drop it, or the next LCB call would find it
 	// and fail with it.
-	if (MCECptr -> HasError())
+	if (t_caller -> HasError())
 	{
 		MCAutoErrorRef t_pending_error;
 		MCErrorCatch(&t_pending_error);
 		return ES_ERROR;
 	}
 	
-    return MCExtensionCatchError(*MCECptr);
+    return MCExtensionCatchError(*t_caller);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

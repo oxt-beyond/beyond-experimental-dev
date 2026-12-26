@@ -28,6 +28,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "globals.h"
 #include "scriptresult.h"
+#include "scriptcontexts.h"
 #include "templateobjects.h"
 #include "player.h"
 #include "osspec.h"
@@ -855,18 +856,11 @@ void MCMultimediaExecPlayVideoClip(MCExecContext& ctxt, MCStack *p_target, int p
 {
 #ifdef _MOBILE
 	// PM-2015-09-22: [[ Bug 15969 ]] Playing a video on iOS crashes when touching the screen
-	extern MCExecContext *MCECptr;
-	
-	// Add a new entry in the execution contexts
-	MCExecContext *oldctxt = MCECptr;
-	MCECptr = &ctxt;
+	MCScriptCaller t_caller(ctxt);
 	
 	extern bool MCSystemPlayVideo(MCStringRef p_video);
 	if (!MCSystemPlayVideo(p_clip))
 		MCScriptResultSet("no video support");
-	
-	// Remove our entry from the contexts list
-	MCECptr = oldctxt;
 	
 	return;
 #endif

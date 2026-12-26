@@ -47,6 +47,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "exec-keywords.h"
 #include "globals.h"
 #include "scriptresult.h"
+#include "scriptcontexts.h"
 #include "startup.h"
 #include "callstack.h"
 #include "mode.h"
@@ -55,7 +56,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
-MCExecContext *MCECptr;
 MCStackHandle MCtracestackptr;
 Window MCtracewindow;
 Boolean MCtrace;
@@ -71,9 +71,6 @@ uint2 MCnbreakpoints = 0;
 Watchvar *MCwatchedvars = nil;
 uint2 MCnwatchedvars = 0;
 
-MCExecContext *MCexecutioncontexts[MAX_CONTEXTS];
-uint2 MCnexecutioncontexts = 0;
-uint2 MCdebugcontext = MAXUINT2;
 Boolean MCmessagemessages = False;
 MCNameRef MClogmessage;
 
@@ -165,17 +162,14 @@ void MCB_setmsg(MCExecContext &ctxt, MCStringRef p_string)
             t_handler_parameter.setnext(&t_line_parameter);
         }
         
-        bool t_added = false;
-        if (MCnexecutioncontexts < MAX_CONTEXTS && ctxt.GetObject() != nil)
+        // (a context without an object has no place that a script could be told)
+        if (ctxt.GetObject() != nil)
         {
-            MCexecutioncontexts[MCnexecutioncontexts++] = &ctxt;
-            t_added = true;
+            MCScriptContextsEntry t_entry(ctxt);
+            t_stat = t_target -> message(MCM_msgchanged, &t_handler_parameter, True, True, False);
         }
-        
-        t_stat = t_target -> message(MCM_msgchanged, &t_handler_parameter, True, True, False);
-        
-        if (t_added)
-            MCnexecutioncontexts--;
+        else
+            t_stat = t_target -> message(MCM_msgchanged, &t_handler_parameter, True, True, False);
 
 		MClockmessages = oldlock;
     }
@@ -260,13 +254,7 @@ Exec_stat MCB_prepmessage(MCExecContext &ctxt, MCNameRef mess, uint2 line, uint2
 {
 	Exec_stat t_stat = ES_NOT_HANDLED;
 
-	Boolean added = False;
-	if (MCnexecutioncontexts < MAX_CONTEXTS)
-	{
-		ctxt.SetLineAndPos(line, pos);
-		MCexecutioncontexts[MCnexecutioncontexts++] = &ctxt;
-		added = True;
-	}
+	MCScriptContextsEntry t_entry(ctxt, line, pos);
 	MCParameter p1, p2, p3, p4;
 	p1.setvalueref_argument(ctxt.GetHandler()->getname());
 	p1.setnext(&p2);
@@ -298,8 +286,6 @@ Exec_stat MCB_prepmessage(MCExecContext &ctxt, MCNameRef mess, uint2 line, uint2
 
 	if (id != 0)
 		MCeerror->clear();
-	if (added)
-		MCnexecutioncontexts--;
 
 	return t_stat;
 }
@@ -313,7 +299,7 @@ void MCB_trace(MCExecContext &ctxt, uint2 line, uint2 pos)
     if (ctxt . GetHandler() -> getname() == MCM_message)
         return;
 	
-    if (MCtrace && (MCtraceuntil == MAXUINT2 || MCnexecutioncontexts == MCtraceuntil))
+    if (MCtrace && (MCtraceuntil == MAXUINT2 || MCScriptContexts::GetCount() == MCtraceuntil))
 	{
 		MCtraceuntil = MAXUINT2;
 		MCB_prepmessage(ctxt, MCM_trace, line, pos, 0);
@@ -373,12 +359,7 @@ void MCB_done(MCExecContext &ctxt)
 
 void MCB_setvar(MCExecContext &ctxt, MCValueRef p_value, MCNameRef name)
 {
-	Boolean added = False;
-	if (MCnexecutioncontexts < MAX_CONTEXTS)
-	{
-		MCexecutioncontexts[MCnexecutioncontexts++] = &ctxt;
-		added = True;
-	}
+	MCScriptContextsEntry t_entry(ctxt);
 
 	MCParameter p1, p2, p3;
     p1.setn_argument(ctxt . GetLine());
@@ -387,19 +368,11 @@ void MCB_setvar(MCExecContext &ctxt, MCValueRef p_value, MCNameRef name)
 	p2.setnext(&p3);
 	p3.setvalueref_argument(p_value);
 	MCB_message(ctxt, MCM_update_var, &p1);
-
-	if (added)
-		MCnexecutioncontexts--;
 }
 
 void MCB_setvalue(MCExecContext &ctxt, MCExecValue p_value, MCNameRef name)
 {
-	Boolean added = False;
-	if (MCnexecutioncontexts < MAX_CONTEXTS)
-	{
-		MCexecutioncontexts[MCnexecutioncontexts++] = &ctxt;
-		added = True;
-	}
+	MCScriptContextsEntry t_entry(ctxt);
     
 	MCParameter p1, p2, p3;
     MCExecValue t_copy;
@@ -410,9 +383,6 @@ void MCB_setvalue(MCExecContext &ctxt, MCExecValue p_value, MCNameRef name)
     MCExecTypeCopy(p_value, t_copy);
 	p3.give_exec_argument(t_copy);
 	MCB_message(ctxt, MCM_update_var, &p1);
-    
-	if (added)
-		MCnexecutioncontexts--;
 }
 
 #endif

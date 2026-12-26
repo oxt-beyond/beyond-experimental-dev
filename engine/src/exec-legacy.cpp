@@ -27,6 +27,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mcio.h"
 
 #include "mcerror.h"
+#include "scriptcontexts.h"
 #include "exec-keywords.h"
 #include "globals.h"
 #include "util.h"
@@ -380,12 +381,7 @@ void MCLegacyExecDoMenu(MCExecContext& ctxt, MCStringRef p_option)
 		MCParameter t_item;
 		t_item . setvalueref_argument(p_option);
 
-		Boolean t_added = False;
-		if (MCnexecutioncontexts < MAX_CONTEXTS)
-		{
-			MCexecutioncontexts[MCnexecutioncontexts++] = &ctxt;
-			t_added = True;
-		}
+		MCScriptContextsEntry t_entry(ctxt);
 		// The abort key and exit to top stop it as they stopped the message.
 		Exec_stat t_stat = ES_NOT_HANDLED;
 		if (MCscreen -> abortkey())
@@ -395,8 +391,6 @@ void MCLegacyExecDoMenu(MCExecContext& ctxt, MCStringRef p_option)
 		}
 		else if (!MCexitall)
 			t_stat = t_object -> dispatch(HT_MESSAGE, MCNAME("doMenu"), &t_item, false);
-		if (t_added)
-			MCnexecutioncontexts--;
 
 		if (t_stat == ES_ERROR)
 		{

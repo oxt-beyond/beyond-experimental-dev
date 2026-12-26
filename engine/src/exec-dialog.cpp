@@ -34,6 +34,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "variable.h"
 
 #include "exec.h"
+#include "scriptcontexts.h"
 #include "debug.h"
 
 #include "ans.h"
@@ -483,17 +484,9 @@ void MCDialogExecCustomAnswerDialog(MCExecContext &ctxt, MCNameRef p_stack, MCNa
 		else
 			t_parent_stack = MCtopstackptr;
         
-        Boolean added = False;
-        if (MCnexecutioncontexts < MAX_CONTEXTS)
-        {
-            MCexecutioncontexts[MCnexecutioncontexts++] = &ctxt;
-            added = True;
-        }
+        MCScriptContextsEntry t_entry(ctxt);
         
 		t_success = ES_NORMAL == t_stack->openrect(t_parent_stack->getrect(), p_sheet ? WM_SHEET : WM_MODAL, p_sheet ? t_parent_stack : nil, WP_DEFAULT, OP_NONE);
-        
-        if (added)
-            MCnexecutioncontexts--;
 	}
 
 	MCtrace = t_old_trace;
@@ -788,17 +781,9 @@ void MCDialogExecCustomAskDialog(MCExecContext& ctxt, MCNameRef p_stack, MCNameR
 		else
 			t_parent_stack = MCtopstackptr;
 		
-        Boolean added = False;
-        if (MCnexecutioncontexts < MAX_CONTEXTS)
-        {
-            MCexecutioncontexts[MCnexecutioncontexts++] = &ctxt;
-            added = True;
-        }
+        MCScriptContextsEntry t_entry(ctxt);
         
 		t_success = ES_NORMAL == t_stack->openrect(t_parent_stack->getrect(), p_as_sheet ? WM_SHEET : WM_MODAL, p_as_sheet ? t_parent_stack : nil, WP_DEFAULT, OP_NONE);
-        
-        if (added)
-            MCnexecutioncontexts--;
 	}
 	
 	MCtrace = t_old_trace;

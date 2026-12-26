@@ -29,6 +29,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "exec-keywords.h"
 #include "debug.h"
+#include "scriptcontexts.h"
 #include "mcerror.h"
 #include "osspec.h"
 
@@ -246,7 +247,7 @@ void MCServerDebugTrace(MCExecContext &ctxt, uint2 p_row, uint2 p_col)
 			
 		case kMCDebugActionStepOver:
 			// For stepping over, we run until we reach the same context again.
-			if (MCnexecutioncontexts == s_current_context)
+			if (MCScriptContexts::GetCount() == s_current_context)
 			{
 				s_action = kMCDebugActionNone;
 				MCS_flush(IO_stdout);
@@ -259,7 +260,7 @@ void MCServerDebugTrace(MCExecContext &ctxt, uint2 p_row, uint2 p_col)
 			
 		case kMCDebugActionStepOut:
 			// For stepping out, we run until we are an earlier context
-			if (MCnexecutioncontexts < s_current_context)
+			if (MCScriptContexts::GetCount() < s_current_context)
 			{
 				s_action = kMCDebugActionNone;
 				MCS_flush(IO_stdout);
@@ -372,17 +373,17 @@ void MCServerDebugAction(MCStringRef p_action)
 	else if (MCStringIsEqualToCString(p_action, "step over", kMCCompareExact))
 	{
 		s_action = kMCDebugActionStepOver;
-		s_current_context = MCnexecutioncontexts;
+		s_current_context = MCScriptContexts::GetCount();
 	}
 	else if (MCStringIsEqualToCString(p_action, "step into", kMCCompareExact))
 	{
 		s_action = kMCDebugActionStepInto;
-		s_current_context = MCnexecutioncontexts;
+		s_current_context = MCScriptContexts::GetCount();
 	}
 	else if (MCStringIsEqualToCString(p_action, "step out", kMCCompareExact))
 	{
 		s_action = kMCDebugActionStepOut;
-		s_current_context = MCnexecutioncontexts;
+		s_current_context = MCScriptContexts::GetCount();
 	}
 }
 

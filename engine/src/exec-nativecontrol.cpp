@@ -28,6 +28,7 @@
 #include "util.h"
 
 #include "mcerror.h"
+#include "scriptcontexts.h"
 
 #include "printer.h"
 #include "globals.h"
@@ -612,8 +613,7 @@ void MCNativeControlExecCreateControl(MCExecContext& ctxt, MCStringRef p_type_na
     t_new_control = nil;
     if (MCNativeControl::CreateWithType(t_type, t_new_control))
     {
-        extern MCExecContext *MCECptr;
-        t_new_control -> SetOwner(MCECptr -> GetObject());
+        t_new_control -> SetOwner(MCScriptCaller::Get() -> GetObject());
         t_new_control -> SetName(p_control_name);
         ctxt . SetTheResultToNumber(t_new_control -> GetId());
         return;

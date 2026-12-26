@@ -176,8 +176,11 @@ call: `MCKeywordsExecCommandOrFunction` (`exec-keywords.cpp`).
   array. All others are given as values.
 - The user can stop scripts at each call and in each turn of a loop: the screen's
   `abortkey` (`uidc.h`).
-- `MCexecutioncontexts` (`debug.h`) lists who has called whom, for
-  `the executionContexts` and the debugger.
+- `MCScriptContexts` (`scriptcontexts.h`) lists the handlers that wait for one that they
+  have called, for `the executionContexts`, `do ... in caller` and the debugger.
+- `MCScriptCaller` (`scriptcontexts.h`) says whose script has called, for what is not told
+  so: an external, or a handler of an extension. Nobody has if the engine sends it a
+  message, or a script that no longer runs (`send ... in 5 seconds`).
 
 ## 7. Result and errors
 
@@ -233,8 +236,9 @@ the same ones, so whoever starts one saves some of them, and puts them back.
 | `MClockerrors`, `MCerrorlockptr` (`uncaughterror.h`) | `the lockErrorDialogs`, and who set it |
 | `MCtrylock` (`exec-keywords.h`) | counts the `try` that are open, in all messages together |
 | `MCexitall` (`exec-keywords.h`) | everything ends now |
-| `MCexecutioncontexts`, `MCECptr` (`debug.h`) | who has called whom, and who calls now |
-| `MCtrace`, `MCnbreakpoints`, `MCdebugcontext` (`debug.h`) | the debugger |
+| `MCScriptContexts` (`scriptcontexts.h`) | the handlers that wait, and the one that the debugger looks at |
+| `MCScriptCaller` (`scriptcontexts.h`) | whose script has called what runs now |
+| `MCtrace`, `MCnbreakpoints` (`debug.h`) | the debugger |
 | `MCtargetptr`, `MCdefaultstackptr` (`globals.h`) | `the target`, `the defaultStack` |
 | `MCMessagePathGetDynamicCard`, `MCMessagePathIsDynamic` (`messagepath.h`) | a handler that has gone to another card sends its messages there |
 

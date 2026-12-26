@@ -31,6 +31,7 @@
 #include "object.h"
 #include "stack.h"
 #include "exec.h"
+#include "scriptcontexts.h"
 #include "chunk.h"
 #include "scriptpt.h"
 #include "param.h"
@@ -747,10 +748,9 @@ extern "C" MC_DLLEXPORT_DEF void MCEngineEvalMessageWasNotHandled(bool& r_not_ha
     r_not_handled = !t_handled;
 }
 
-extern MCExecContext *MCECptr;
 extern "C" MC_DLLEXPORT_DEF void MCEngineEvalCaller(MCScriptObjectRef& r_script_object)
 {
-    if (!MCEngineScriptObjectCreate(MCECptr->GetObject(), 0, r_script_object))
+    if (!MCEngineScriptObjectCreate(MCScriptCaller::Get()->GetObject(), 0, r_script_object))
         return;
 }
 ////////////////////////////////////////////////////////////////////////////////
@@ -1048,13 +1048,12 @@ extern "C" MC_DLLEXPORT_DEF void MCEngineRunloopBreakWait()
 
 ////////////////////////////////////////////////////////////////////////////////
 
-extern MCExecContext *MCECptr;
-
 extern "C" MC_DLLEXPORT_DEF void
 MCEngineEvalTheColumnDelimiter(MCStringRef& r_del)
 {
+    MCExecContext *t_caller = MCScriptCaller::Get();
     MCStringRef t_del =
-        MCECptr != nil ? MCECptr->GetColumnDelimiter() : MCSTR("\t");
+        t_caller != nil ? t_caller->GetColumnDelimiter() : MCSTR("\t");
 
     r_del = MCValueRetain(t_del);
 }
@@ -1062,8 +1061,9 @@ MCEngineEvalTheColumnDelimiter(MCStringRef& r_del)
 extern "C" MC_DLLEXPORT_DEF void
 MCEngineEvalTheRowDelimiter(MCStringRef& r_del)
 {
+    MCExecContext *t_caller = MCScriptCaller::Get();
     MCStringRef t_del =
-        MCECptr != nil ? MCECptr->GetRowDelimiter() : MCSTR("\n");
+        t_caller != nil ? t_caller->GetRowDelimiter() : MCSTR("\n");
     
     r_del = MCValueRetain(t_del);
 }
@@ -1071,8 +1071,9 @@ MCEngineEvalTheRowDelimiter(MCStringRef& r_del)
 extern "C" MC_DLLEXPORT_DEF void
 MCEngineEvalTheLineDelimiter(MCStringRef& r_del)
 {
+    MCExecContext *t_caller = MCScriptCaller::Get();
     MCStringRef t_del =
-            MCECptr != nil ? MCECptr->GetLineDelimiter() : MCSTR("\n");
+            t_caller != nil ? t_caller->GetLineDelimiter() : MCSTR("\n");
 
     r_del = MCValueRetain(t_del);
 }
@@ -1080,8 +1081,9 @@ MCEngineEvalTheLineDelimiter(MCStringRef& r_del)
 extern "C" MC_DLLEXPORT_DEF void
 MCEngineEvalTheItemDelimiter(MCStringRef& r_del)
 {
+    MCExecContext *t_caller = MCScriptCaller::Get();
     MCStringRef t_del =
-            MCECptr != nil ? MCECptr->GetItemDelimiter() : MCSTR(",");
+            t_caller != nil ? t_caller->GetItemDelimiter() : MCSTR(",");
     
     r_del = MCValueRetain(t_del);
 }

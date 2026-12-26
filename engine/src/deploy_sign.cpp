@@ -27,6 +27,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 
 #include "exec.h"
+#include "scriptcontexts.h"
 #include "handler.h"
 #include "scriptpt.h"
 #include "variable.h"
@@ -936,8 +937,7 @@ static bool MCDeploySignWindowsAddTimeStamp(const MCDeploySignParameters& p_para
 	if (t_success)
 	{
 		// Set the HTTP headers appropriately to make sure no unpleasant caching goes on.
-		extern MCExecContext *MCECptr;
-		MCNetworkSetHttpHeaders(*MCECptr, MCSTR("Content-Type: application/octet-stream\nAccept: application/octet-stream\nUser-Agent: Transport\nCache-Control: no-cache"));
+		MCNetworkSetHttpHeaders(*MCScriptCaller::Get(), MCSTR("Content-Type: application/octet-stream\nAccept: application/octet-stream\nUser-Agent: Transport\nCache-Control: no-cache"));
 
 		// Use libURL to do the post - we attempt this 5 times with increasing sleep
 		// periods. This is because it looks like the timestamping service is a little
@@ -954,7 +954,7 @@ static bool MCDeploySignWindowsAddTimeStamp(const MCDeploySignParameters& p_para
 			t_data . setvalueref_argument(*t_req_base64);
 			t_data . setnext(&t_url);
 			t_url . setvalueref_argument(p_params . timestamper);
-			if (MCECptr->GetObject() -> message(MCM_post_url, &t_data, False, True) == ES_NORMAL &&
+			if (MCScriptCaller::Get()->GetObject() -> message(MCM_post_url, &t_data, False, True) == ES_NORMAL &&
 				MCScriptResultIsEmpty())
 			{
 				t_failed = false;
@@ -976,12 +976,11 @@ static bool MCDeploySignWindowsAddTimeStamp(const MCDeploySignParameters& p_para
     MCAutoValueRef t_result_value;
     MCAutoStringRef t_result_base64;
     MCAutoDataRef t_result_data;
-    extern MCExecContext *MCECptr;
 	
     if (t_success)
     {
 		MCUrlResultCopy(&t_result_value);
-        t_success = MCECptr->ConvertToString(*t_result_value, &t_result_base64);
+        t_success = MCScriptCaller::Get()->ConvertToString(*t_result_value, &t_result_base64);
     }
     
     if (t_success)

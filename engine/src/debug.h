@@ -78,9 +78,6 @@ struct Watchvar
 
 // set the watchedvariables to "button 1, somehandler, somevar, someexp"
 
-#define MAX_CONTEXTS 100
-
-extern MCExecContext *MCECptr;
 extern MCStackHandle MCtracestackptr;
 extern Window MCtracewindow;
 extern Boolean MCtrace;
@@ -97,9 +94,6 @@ extern Breakpoint *MCbreakpoints;
 extern uint2 MCnwatchedvars;
 extern Watchvar *MCwatchedvars;
 
-extern MCExecContext *MCexecutioncontexts[MAX_CONTEXTS];
-extern uint2 MCnexecutioncontexts;
-extern uint2 MCdebugcontext;
 extern Boolean MCmessagemessages;
 extern MCNameRef MClogmessage;
 

@@ -20,13 +20,16 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "script_language.h"
 
-#include "debug.h"
+#include "exec-engine.h"
 #include "exec-keywords.h"
 #include "handler.h"
 #include "param.h"
+#include "scriptcontexts.h"
 #include "scriptpt.h"
 
 #include <algorithm>
+#include <memory>
+#include <vector>
 
 namespace
 {
@@ -187,18 +190,106 @@ TEST_F(script_language, leaves_the_result_as_the_last_command_left_it)
 	EXPECT_EQ(value("f()"), "1f.");
 }
 
-TEST_F(script_language, knows_whose_handler_has_called)
+TEST_F(script_language, knows_whose_script_has_called)
 {
 	TestScript *t_other = new TestScript;
-	MCExecContext t_context(m_object, nullptr, nullptr), t_caller(t_other, nullptr, nullptr);
-	MCExecContext *t_old_caller = MCECptr;
-	MCECptr = &t_caller;
-	EXPECT_EQ(t_context.GetHandleOfCaller().Get(), t_other);
-	// The engine has called this one
-	MCECptr = nullptr;
-	EXPECT_EQ(t_context.GetHandleOfCaller().Get(), m_object);
-	MCECptr = t_old_caller;
+	MCExecContext t_caller(t_other, nullptr, nullptr);
+	MCExecContext ctxt(m_object, nullptr, nullptr);
+
+	// If nobody has called, it is the one who asks
+	EXPECT_EQ(MCScriptCaller::Get(), nullptr);
+	EXPECT_EQ(ctxt.GetHandleOfCaller().Get(), m_object);
+	{
+		MCScriptCaller t_has_called(t_caller);
+		EXPECT_EQ(MCScriptCaller::Get(), &t_caller);
+		EXPECT_EQ(ctxt.GetHandleOfCaller().Get(), t_other);
+		{
+			MCScriptCaller t_calls_back(ctxt);
+			EXPECT_EQ(MCScriptCaller::Get(), &ctxt);
+		}
+		EXPECT_EQ(MCScriptCaller::Get(), &t_caller);
+	}
+	EXPECT_EQ(MCScriptCaller::Get(), nullptr);
 	delete t_other;
+}
+
+TEST_F(script_language, notes_which_handlers_wait)
+{
+	MCExecContext t_outer(m_object, nullptr, nullptr), t_inner(m_object, nullptr, nullptr);
+	EXPECT_EQ(MCScriptContexts::GetCount(), 0u);
+	{
+		MCScriptContextsEntry t_waits(t_outer, 7, 3);
+		EXPECT_EQ(t_outer.GetLine(), 7);
+		MCScriptContextsEntry t_waits_too(t_inner);
+		EXPECT_EQ(t_inner.GetLine(), 0);
+		ASSERT_EQ(MCScriptContexts::GetCount(), 2u);
+		EXPECT_EQ(MCScriptContexts::Get(0), &t_outer);
+		EXPECT_EQ(MCScriptContexts::Get(1), &t_inner);
+	}
+	EXPECT_EQ(MCScriptContexts::GetCount(), 0u);
+
+	// Which is what "do ... in caller" goes by
+	ASSERT_TRUE(m_object->compile(
+		"function outer\nlocal tValue\nput 1 into tValue\nput inner() after tValue\nreturn tValue\nend outer\n"
+		"function inner\ndo \"put 2 into tValue\" in caller\nreturn 3\nend inner\n"));
+	EXPECT_EQ(value("outer()"), "23");
+	EXPECT_EQ(MCScriptContexts::GetCount(), 0u);
+
+	// ...and what is an error if nobody has called
+	MCExecContext ctxt(m_object, nullptr, nullptr);
+	MCEngineExecDoInCaller(ctxt, MCSTR("put 1 into tValue"), 1, 1);
+	MCAutoStringRef t_error;
+	EXPECT_TRUE(ctxt.HasError() && MCeerror->copyasstringref(&t_error));
+	EXPECT_TRUE(MCStringIsEqualToCString(*t_error, "778,1,1", kMCCompareExact));
+	MCeerror->clear();
+}
+
+TEST_F(script_language, notes_a_hundred_handlers_at_most)
+{
+	MCExecContext t_first(m_object, nullptr, nullptr), t_other(m_object, nullptr, nullptr);
+	MCExecContext t_deeper(m_object, nullptr, nullptr);
+	std::vector<std::unique_ptr<MCScriptContextsEntry>> t_entries;
+	t_entries.emplace_back(new MCScriptContextsEntry(t_first));
+	while (t_entries.size() < MCScriptContexts::kMost)
+		t_entries.emplace_back(new MCScriptContextsEntry(t_other));
+	t_entries.emplace_back(new MCScriptContextsEntry(t_deeper, 7, 3));
+	EXPECT_EQ(MCScriptContexts::GetCount(), 100u);
+	EXPECT_EQ(MCScriptContexts::Get(0), &t_first);
+	EXPECT_EQ(MCScriptContexts::Get(99), &t_other);
+	EXPECT_EQ(t_deeper.GetLine(), 0);
+
+	// The one that was not noted takes nobody off
+	t_entries.pop_back();
+	EXPECT_EQ(MCScriptContexts::GetCount(), 100u);
+	t_entries.pop_back();
+	EXPECT_EQ(MCScriptContexts::GetCount(), 99u);
+	while (!t_entries.empty())
+		t_entries.pop_back();
+	EXPECT_EQ(MCScriptContexts::GetCount(), 0u);
+}
+
+TEST_F(script_language, knows_which_handler_the_debugger_looks_at)
+{
+	MCExecContext t_outer(m_object, nullptr, nullptr), t_inner(m_object, nullptr, nullptr);
+	EXPECT_EQ(MCScriptContexts::GetDebugged(), nullptr);
+	{
+		MCScriptContextsEntry t_waits(t_outer);
+		EXPECT_EQ(MCScriptContexts::GetDebugged(), nullptr);
+		MCScriptContexts::SetDebugged(1);
+		EXPECT_EQ(MCScriptContexts::GetDebugged(), nullptr);
+		{
+			MCScriptContextsEntry t_waits_too(t_inner);
+			EXPECT_EQ(MCScriptContexts::GetDebugged(), &t_inner);
+			MCScriptContexts::SetDebugged(0);
+			EXPECT_EQ(MCScriptContexts::GetDebugged(), &t_outer);
+			MCScriptContexts::SetDebugged(1);
+		}
+		// It has ended. (What was on the stack there was used all the same)
+		EXPECT_EQ(MCScriptContexts::GetDebugged(), nullptr);
+		MCScriptContexts::SetDebugged(0);
+		MCScriptContexts::SetNoneDebugged();
+		EXPECT_EQ(MCScriptContexts::GetDebugged(), nullptr);
+	}
 }
 
 TEST_F(script_language, has_global_variables)

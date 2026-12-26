@@ -33,9 +33,9 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "keywords.h"
 #include "literal.h"
 #include "mcerror.h"
+#include "scriptcontexts.h"
 #include "object.h"
 #include "util.h"
-#include "debug.h"
 #include "parentscript.h"
 #include "variable.h"
 
@@ -242,9 +242,9 @@ Parse_stat MCHandlerlist::findvar(MCNameRef p_name, bool p_ignore_uql, MCVarref 
 		return PS_NORMAL;
 	}
 
-	if (MCdebugcontext != MAXUINT2)
+	MCExecContext *ctxtptr = MCScriptContexts::GetDebugged();
+	if (ctxtptr != nil)
 	{
-		MCExecContext *ctxtptr = MCexecutioncontexts[MCdebugcontext];
 		if (ctxtptr->GetHandlerList() != this)
 		{
 			if (ctxtptr->GetHandler()->findvar(p_name, dptr) != PS_NORMAL)
