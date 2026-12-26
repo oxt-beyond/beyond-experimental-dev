@@ -18,30 +18,40 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: engine-tests-log-mac-arm64
-          run-id: 52002883101
+          name: android-script-tests
+          run-id: 52002883091
           github-token: ${{ github.token }}
           path: got
       - name: What is in it
         run: |
-          find got -type f | head -50
-          find got -type f -size +0 | xargs ls -la | head -50
-      - name: The tests that failed
+          find got -type f | grep -v "\.png$" | head -60
+      - name: TestFormat2_4 in each log
         run: |
-          grep -rn "^not ok" got | cut -c1-300 | head -60
-      - name: TestFormat8_1 of stack-objects
-        run: |
-          for f in $(grep -rl "TestFormat8_1" got); do
+          find got -name "*.log" -print0 | while IFS= read -r -d '' f; do
             echo "== $f"
-            grep -n "TestFormat8_1" "$f" | head
-          done
-      - name: Around each failure
-        run: |
-          for f in $(grep -rl "it comes back from the file" got); do
-            echo "== $f"
-            grep -n "it comes back from the file" "$f" | cut -c1-300 | head -40
-            for n in $(grep -n "^not ok.*it comes back from the file" "$f" | cut -d: -f1 | tail -2); do
-              echo "---- from line $((n - 60))"
-              sed -n "$((n > 60 ? n - 60 : 1)),$((n + 60))p" "$f" | cut -c1-600
+            for n in $(grep -n "TestFormat2_4" "$f" | cut -d: -f1 | head -6); do
+              echo "---- from line $n"
+              sed -n "$n,$((n + 40))p" "$f" | cut -c1-900
             done
           done
+      - name: and in the results
+        run: |
+          python3 - <<'PY'
+          import json, glob
+          for p in glob.glob('got/**/android-tests-*.json', recursive=True):
+              d = json.load(open(p, encoding='utf-8'))
+              print('==', p, type(d), list(d)[:12] if isinstance(d, dict) else len(d))
+              def walk(x, path=''):
+                  if isinstance(x, dict):
+                      for k, v in x.items():
+                          if 'TestFormat2_4' in str(k):
+                              print(path, k, json.dumps(v, ensure_ascii=False)[:6000])
+                          walk(v, path + '/' + str(k)[:40])
+                  elif isinstance(x, list):
+                      for v in x:
+                          if isinstance(v, (dict, list)):
+                              if 'TestFormat2_4' in json.dumps(v)[:400]:
+                                  print(path, json.dumps(v, ensure_ascii=False)[:6000])
+                              walk(v, path)
+              walk(d)
+          PY
