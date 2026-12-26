@@ -42,6 +42,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "interface-settings.h"
 #include "dispatch.h"
 #include "mctheme.h"
+#include "theme-geometry.h"
 
 #include "exec.h"
 
@@ -511,7 +512,7 @@ Boolean MCScrollbar::mdown(uint2 which)
 					else
 						offset -= thumbsize / 2.0;
 				else
-					margin = FIXED_THUMB_SIZE >> 1;
+					margin = kMCThemeFixedThumbLength >> 1;
 			if (getstyleint(flags) == F_VERTICAL)
 				newpos = (my - brect.y - margin) * range
 				         / (brect.height - (margin << 1)) + offset;
@@ -783,189 +784,76 @@ MCRectangle MCScrollbar::compute_bar()
 
 MCRectangle MCScrollbar::compute_thumb(real8 pos)
 {
-	MCRectangle thumb;
 	MCWidgetInfo winfo;
 	winfo.type = (Widget_Type)getwidgetthemetype();
-	
-	thumb . width = thumb . height = thumb . x = thumb . y = 0 ; // Initialize the values.
-	
+	getwidgetthemeinfo(winfo);
+
+	MCWidgetScrollBarInfo *t_values;
+	t_values = (MCWidgetScrollBarInfo *)winfo.data;
+	t_values->thumbpos = pos;
+
 	if (MCThemeGetCurrent() && MCThemeGetCurrent()->iswidgetsupported(winfo.type))
 	{
-		getwidgetthemeinfo(winfo);
+		MCRectangle thumb;
+		thumb = kMCEmptyRectangle;
 		winfo.part = WTHEME_PART_THUMB;
-		((MCWidgetScrollBarInfo*)(winfo.data))->thumbpos = pos;
 		MCThemeGetCurrent()->getwidgetrect(winfo,WTHEME_METRIC_PARTSIZE,rect,thumb);
+		return thumb;
 	}
-	else
+
+	bool t_vertical;
+	t_vertical = getstyleint(flags) == F_VERTICAL;
+
+	MCRectangle trect = compute_bar();
+	// OXT-Beyond: a vertical scale in the Windows look has no border,
+	//   as a horizontal one has none
+	if (flags & F_SHOW_BORDER && (MCThemeGetLook() == LF_MOTIF || !(flags & F_SCALE)
+	                              || t_vertical)
+	    && !iswinverticalscale())
 	{
-		MCRectangle trect = compute_bar();
-		real8 range = endvalue - startvalue;
-		// OXT-Beyond: a vertical scale in the Windows look has no border,
-		//   as a horizontal one has none
-		if (flags & F_SHOW_BORDER && (MCThemeGetLook() == LF_MOTIF || !(flags & F_SCALE)
-		                              || getstyleint(flags) == F_VERTICAL)
-		    && !iswinverticalscale())
-		{
-			if (IsMacEmulatedLF())
-				trect = MCU_reduce_rect(trect, 1);
-			else
-				trect = MCU_reduce_rect(trect, borderwidth);
-		}
-		if (getstyleint(flags) == F_VERTICAL)
-		{
-			if (flags & F_SCALE || (thumbsize != 0 && rect.height > rect.width * 3))
-			{
-				thumb.x = trect.x;
-				thumb.width = trect.width;
-				if (iswinverticalscale())
-				{
-					// OXT-Beyond: the horizontal Windows thumb's size (below),
-					//   across and along the bar swapped; a bar too narrow for
-					//   it has a thumb a pixel across, not one that wraps round
-					if (trect.width < WIN_SCALE_HEIGHT)
-						thumb.height = trect.width
-						               * WIN_SCALE_THUMB_WIDTH / WIN_SCALE_HEIGHT;
-					else
-						thumb.height = WIN_SCALE_THUMB_WIDTH;
-					thumb.width = MCU_min(WIN_SCALE_HEIGHT, trect.width);
-					thumb.width = thumb.width > 6 ? thumb.width - 6 : 1;
-					real8 height = trect.height - thumb.height;
-					real8 offset = height * (pos - startvalue);
-					thumb.y = trect.y;
-					if (range != 0.0)
-						thumb.y += (int2)(offset / range);
-				}
-				else if (flags & F_SCALE)
-				{
-					real8 height = trect.height - MOTIF_SCALE_THUMB_SIZE;
-					real8 offset = height * (pos - startvalue);
-					thumb.y = trect.y;
-					if (range != 0.0)
-						thumb.y += (int2)(offset / range);
-					thumb.height = MOTIF_SCALE_THUMB_SIZE;
-				}
-				else
-					if (MCInterfaceControlSettings() . proportional_thumbs)
-					{
-						thumb.y = trect.y + trect.width;
-						real8 height = trect.height - (trect.width << 1) + 1;
-						if (range != 0.0 && fabs(endvalue - startvalue) != thumbsize)
-						{
-							int2 miny = thumb.y;
-							real8 offset = height * (pos - startvalue);
-							thumb.y += (int2)(offset / range);
-							range = fabs(range);
-							thumb.height = (uint2)(thumbsize * height / range);
-							uint2 minsize = IsMacEmulatedLF() ? trect.width : MIN_THUMB_SIZE;
-							if (thumb.height < minsize)
-							{
-								uint2 diff = minsize - thumb.height;
-								thumb.height = minsize;
-								thumb.y -= (int2)(diff * (pos + thumbsize - startvalue) / range);
-								if (thumb.y < miny)
-									thumb.y = miny;
-							}
-						}
-						else
-							thumb.height = (int2)height - 1;
-					}
-					else
-					{
-						real8 height = trect.height - (trect.width << 1) - FIXED_THUMB_SIZE;
-						real8 offset = height * (pos - startvalue);
-						if (range < 0)
-							range += thumbsize;
-						else
-							range -= thumbsize;
-						thumb.y = trect.y + trect.width;
-						if (range != 0.0)
-							thumb.y += (int2)(offset / range);
-						thumb.height = FIXED_THUMB_SIZE;
-					}
-			}
-			else
-				thumb.height = 0;
-		}
+		if (IsMacEmulatedLF())
+			trect = MCU_reduce_rect(trect, 1);
 		else
-		{ // horizontal
-			if (flags & F_SCALE || (thumbsize != 0 && rect.width > rect.height * 3))
-			{
-				thumb.y = trect.y;
-				thumb.height = trect.height;
-				if (flags & F_SCALE)
-				{
-					switch (MCThemeGetLook())
-					{
-					case LF_MOTIF:
-						thumb.width = MOTIF_SCALE_THUMB_SIZE;
-						break;
-					case LF_MAC:
-						thumb.width = MAC_SCALE_THUMB_SIZE;
-						thumb.height = 16;
-						trect.x += 7;
-						trect.width -= 11;
-						break;
-					default:
-						// Win95's thumb width is computed, varied depends on the height of the rect
-						// if rect.height < 21, scale down the width by a scale factor
-						// WIN_SCALE_THUMB_HEIGHT + space + 4(tic mark)
-						if (trect.height < WIN_SCALE_HEIGHT)
-							thumb.width = trect.height
-							              * WIN_SCALE_THUMB_WIDTH / WIN_SCALE_HEIGHT;
-						else
-							thumb.width = WIN_SCALE_THUMB_WIDTH;
-						thumb.height = MCU_min(WIN_SCALE_HEIGHT, trect.height) - 6;
-					}
-					real8 width = trect.width - thumb.width;
-					real8 offset = width * (pos - startvalue);
-					thumb.x = trect.x;
-					if (range != 0.0)
-						thumb.x += (int2)(offset / range);
-				}
-				else
-					if (MCInterfaceControlSettings() . proportional_thumbs)
-					{
-						thumb.x = trect.x + trect.height;
-						real8 width = trect.width - (trect.height << 1) + 1;
-						if (range != 0.0 && fabs(endvalue - startvalue) != thumbsize)
-						{
-							int2 minx = thumb.x;
-							real8 offset = width * (pos - startvalue);
-							thumb.x += (int2)(offset / range);
-							range = fabs(range);
-							thumb.width = (uint2)(thumbsize * width / range);
-							uint2 minsize = IsMacEmulatedLF() ? trect.height : MIN_THUMB_SIZE;
-							if (thumb.width < minsize)
-							{
-								uint2 diff = minsize - thumb.width;
-								thumb.width = minsize;
-								thumb.x -= (int2)(diff * (pos + thumbsize - startvalue) / range);
-								if (thumb.x < minx)
-									thumb.x = minx;
-							}
-						}
-						else
-							thumb.width = (int2)width - 1;
-					}
-					else
-					{
-						real8 width = trect.width - (trect.height << 1) - FIXED_THUMB_SIZE;
-						real8 offset = width * (pos - startvalue);
-						thumb.x = trect.x + trect.height;
-						if (range < 0)
-							range += thumbsize;
-						else
-							range -= thumbsize;
-						if (range != 0.0)
-							thumb.x += (int2)(offset / range);
-						thumb.width = FIXED_THUMB_SIZE;
-					}
-			}
-			else
-				thumb.width = 0;
-		}
+			trect = MCU_reduce_rect(trect, borderwidth);
 	}
-	return thumb;
+
+	uint2 t_thickness;
+	t_thickness = t_vertical ? trect.width : trect.height;
+
+	if (!(flags & F_SCALE))
+	{
+		// (A short one has none)
+		if (thumbsize == 0 || (t_vertical ? rect.height <= rect.width * 3 : rect.width <= rect.height * 3))
+			return kMCEmptyRectangle;
+		return MCThemeLookScrollbarGetThumb(trect, t_vertical, *t_values, IsMacEmulatedLF() ? t_thickness : MIN_THUMB_SIZE, MCInterfaceControlSettings() . proportional_thumbs);
+	}
+
+	if (iswinverticalscale() || (!t_vertical && MCThemeGetLook() == LF_WIN95))
+	{
+		// Win95's thumb gets shorter with the bar: beside it there is place for the ticks
+		uint2 t_length;
+		if (t_thickness < WIN_SCALE_HEIGHT)
+			t_length = t_thickness * WIN_SCALE_THUMB_WIDTH / WIN_SCALE_HEIGHT;
+		else
+			t_length = WIN_SCALE_THUMB_WIDTH;
+		t_thickness = MCU_min(WIN_SCALE_HEIGHT, t_thickness);
+		// OXT-Beyond: a bar too narrow for it has a thumb a pixel across, not one
+		//   that wraps round
+		if (t_vertical)
+			t_thickness = t_thickness > 6 ? t_thickness - 6 : 1;
+		else
+			t_thickness -= 6;
+		return MCThemeLookScaleGetThumb(trect, t_vertical, *t_values, t_length, t_thickness);
+	}
+
+	if (!t_vertical && MCThemeGetLook() == LF_MAC)
+	{
+		trect.x += 7;
+		trect.width -= 11;
+		return MCThemeLookScaleGetThumb(trect, t_vertical, *t_values, MAC_SCALE_THUMB_SIZE, 16);
+	}
+
+	return MCThemeLookScaleGetThumb(trect, t_vertical, *t_values, MOTIF_SCALE_THUMB_SIZE, t_thickness);
 }
 
 void MCScrollbar::update(real8 newpos, MCNameRef mess)

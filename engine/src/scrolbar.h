@@ -37,7 +37,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
  computed in compute_thumb() */
 #define MOTIF_SCALE_THUMB_SIZE 30 //fixed thumb width for Motif's Scale
 #define MAC_SCALE_THUMB_SIZE 15 //fixed thumb width for Mac's Scale
-#define FIXED_THUMB_SIZE 17
 
 typedef MCObjectProxy<MCScrollbar>::Handle MCScrollbarHandle;
 

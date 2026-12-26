@@ -21,6 +21,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mctheme.h"
 #endif
 
+#include "theme-geometry.h"
+
 struct MCThemeDrawInfo
 {
 	MCWinSysHandle theme;
@@ -82,12 +84,8 @@ protected:
 	Boolean drawprogressbar(MCDC *dc, const MCWidgetInfo &winfo, const MCRectangle &drect);
 
 	Boolean drawslider(MCDC *dc, const MCWidgetInfo &winfo, const MCRectangle &drect);
-	void getsliderrects(const MCWidgetInfo &winfo, const MCRectangle &srect,
-	                    MCRectangle &sbincarrowrect,MCRectangle &sbdecarrowrect, MCRectangle &sbthumbrect,
-	                    MCRectangle &sbinctrackrect,MCRectangle &sbdectrackrect);
-	void getscrollbarrects(const MCWidgetInfo &winfo, const MCRectangle &srect,
-	                       MCRectangle &sbincarrowrect,MCRectangle &sbdecarrowrect, MCRectangle &sbthumbrect,
-	                       MCRectangle &sbinctrackrect,MCRectangle &sbdectrackrect);
+	MCRectangle getoptimumsize(const MCWidgetInfo& winfo, const MCRectangle& srect);
+	MCThemeScrollbarParts getscrollbarparts(const MCWidgetInfo& winfo, const MCRectangle& srect);
 	Widget_Part hittestscrollcontrols(const MCWidgetInfo &winfo, int2 mx,int2 my, const MCRectangle &drect);
 	void dodrawtheme(MCSysContextHandle p_dc, MCSysContextHandle p_mask_dc, MCThemeDrawType p_type, MCThemeDrawInfo& p_info);
 	

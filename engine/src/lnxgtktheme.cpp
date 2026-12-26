@@ -35,6 +35,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "redraw.h"
 
 #include "mctheme.h"
+#include "theme-geometry.h"
 #include "context.h"
 #include "lnxgtkthemedrawing.h"
 #include "lnxtheme.h"
@@ -43,8 +44,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <gdk/gdkx.h>
 #include <gtk/gtk.h>
 #include <strings.h>
-
-#define FIXED_THUMB_SIZE 17
 
 typedef struct _gtkinfo
 {
@@ -426,32 +425,31 @@ static gboolean reload_theme(void)
 
 
 
+// What the theme says of its scrollbars, or of its sliders
+static MCThemeGtkScrollbarMetrics gtk_scrollbar_metrics(bool p_slider)
+{
+	gint t_thickness, t_border, t_arrow;
+	t_thickness = t_border = t_arrow = 0;
+
+	// (These are asked for too, and nothing here needs them)
+	gint t_spacing, t_shortest_thumb, t_focus_width, t_focus_padding;
+	if (p_slider)
+		moz_gtk_get_slider_metrics(&t_thickness, &t_border, &t_arrow, &t_spacing, &t_shortest_thumb, &t_focus_width, &t_focus_padding);
+	else
+		moz_gtk_get_scrollbar_metrics(&t_thickness, &t_border, &t_arrow, &t_spacing, &t_shortest_thumb, &t_focus_width, &t_focus_padding);
+
+	MCThemeGtkScrollbarMetrics t_metrics;
+	t_metrics . thickness = t_thickness;
+	t_metrics . border = t_border;
+	t_metrics . arrow = t_arrow;
+	return t_metrics;
+}
+
 static int4 getscrollbarmintracksize()
 {
-	int sliderWidth = 0 , troughBorder = 0, stepperSize = 0, stepperSpacing = 0,
-	                                     minSliderSize = 0 , focusLineWidth = 0, focusPadding = 0;
-	Boolean slider = False;
-
-	moz_gtk_get_scrollbar_metrics(&sliderWidth,
-	                              &troughBorder,
-	                              &stepperSize,
-	                              &stepperSpacing,
-	                              &minSliderSize,
-	                              &focusLineWidth,
-	                              &focusPadding);
-
-
-	MCRectangle minrect;
-	int n_steppers = (slider ? 0 : 2);
-	static const int slider_length = 1;
-	minrect.x = minrect.y = 0;
-
-	minrect.width = troughBorder * 2 + sliderWidth;
-	minrect.height = stepperSize * n_steppers + stepperSpacing * 2 + troughBorder * 2 + slider_length;
-	int stepper_width = minrect.width;
-	if(stepper_width < 1)
-		stepper_width = minrect.width;
-	return stepper_width;
+	MCThemeGtkScrollbarMetrics t_metrics;
+	t_metrics = gtk_scrollbar_metrics(false);
+	return t_metrics . border * 2 + t_metrics . thickness;
 }
 
 
@@ -526,297 +524,21 @@ uint2 MCNativeTheme::getthemefamilyid()
 	return LF_WIN95; //gtk inherits from the win95 theme
 }
 
-void MCNativeTheme::getscrollbarrects(const MCWidgetInfo & winfo,
-                                      const MCRectangle & srect,
-                                      MCRectangle & sbincarrowrect,
-                                      MCRectangle & sbdecarrowrect,
-
-                                      MCRectangle & sbthumbrect,
-                                      MCRectangle & sbinctrackrect,
-                                      MCRectangle & sbdectrackrect)
+MCThemeScrollbarParts MCNativeTheme::getscrollbarparts(const MCWidgetInfo& winfo, const MCRectangle& srect)
 {
-	int sliderWidth = 0 , troughBorder = 0, stepperSize = 0, stepperSpacing = 0,
-	                                     minSliderSize = 0 , focusLineWidth = 0, focusPadding = 0;
-	Boolean isVertical = ((winfo.attributes & WTHEME_ATT_SBVERTICAL) != 0);
-	Boolean slider = winfo.type == WTHEME_TYPE_SLIDER;
-
-#define CLEAR_RECT(rect) do { rect.x = rect.y = rect.width = rect.height = 0; } while(0)
-
-	CLEAR_RECT(sbincarrowrect);
-	CLEAR_RECT(sbdecarrowrect);
-	CLEAR_RECT(sbthumbrect);
-	CLEAR_RECT(sbinctrackrect);
-	CLEAR_RECT(sbdectrackrect);
-
-
-	if(slider)
-		moz_gtk_get_slider_metrics(&sliderWidth,
-		                           &troughBorder,
-		                           &stepperSize,
-		                           &stepperSpacing,
-		                           &minSliderSize,
-		                           &focusLineWidth,
-		                           &focusPadding);
-	else
-		moz_gtk_get_scrollbar_metrics(&sliderWidth,
-		                              &troughBorder,
-		                              &stepperSize,
-		                              &stepperSpacing,
-		                              &minSliderSize,
-		                              &focusLineWidth,
-		                              &focusPadding);
-
+	// (What has no values has no parts)
 	if (winfo.datatype != WTHEME_DATA_SCROLLBAR)
-		return;
+		return MCThemeScrollbarParts();
 
-	MCRectangle minrect;
+	const MCWidgetScrollBarInfo& t_values = *(const MCWidgetScrollBarInfo *)winfo.data;
 
-	int n_steppers = (slider ? 0 : 2);
-	static const int slider_length = 1;
-
-	minrect.x = minrect.y = 0;
-
-	if (isVertical)
-	{
-		minrect.width = troughBorder * 2 + sliderWidth;
-		minrect.height = stepperSize * n_steppers + stepperSpacing * 2 + troughBorder * 2 + slider_length;
-	}
-	else
-	{
-		minrect.width = stepperSize * n_steppers + stepperSpacing * 2 + troughBorder * 2 + slider_length;
-		minrect.height = troughBorder * 2 + sliderWidth;
-	}
-
-
-	MCWidgetScrollBarInfo *sbinfo = (MCWidgetScrollBarInfo *) winfo.data;
-	uint2 trackwidth,trackheight;
-	if (slider)
-		sbinfo->thumbsize = 1;
-
-	// get bounds for arrow buttons
-	sbdecarrowrect.x = srect.x + troughBorder;
-	sbdecarrowrect.y = srect.y + troughBorder;
-
-	if(isVertical)
-	{
-		int stepper_width = minrect.width - troughBorder * 2;
-		int stepper_height = 0;
-
-		if(n_steppers > 0)
-			stepper_height = MIN(stepperSize, (minrect.height / n_steppers));
-
-		if(stepper_width < 1)
-			stepper_width = minrect.width;
-
-
-		sbdecarrowrect.width = sbincarrowrect.width = stepper_width;
-		sbdecarrowrect.height = sbincarrowrect.height = stepper_height;
-		trackwidth = stepper_width;
-		trackheight = stepper_height;
-		sbincarrowrect.x = sbdecarrowrect.x;
-		sbincarrowrect.y = srect.y + srect.height - sbincarrowrect.height - troughBorder;
-
-	}
-	else
-	{
-		int stepper_height = minrect.height - troughBorder * 2;
-		int stepper_width = 0;
-		if(n_steppers > 0)
-
-			stepper_width = MIN(stepperSize, (minrect.width / n_steppers));
-
-		if(stepper_height < 1)
-			stepper_height = minrect.height;
-
-		sbdecarrowrect.width = sbincarrowrect.width = stepper_width;
-		sbdecarrowrect.height = sbincarrowrect.height = stepper_height;
-		trackwidth = stepper_width;
-		trackheight = stepper_height;
-		sbincarrowrect.x = srect.x + srect.width - sbdecarrowrect.width - troughBorder;
-		sbincarrowrect.y = sbdecarrowrect.y;
-	}
-
-	{
-		//get bounds for thumb 
-		real8 range = sbinfo->endvalue - sbinfo->startvalue;
-		if (winfo.attributes & WTHEME_ATT_SBVERTICAL)
-		{
-            // AL-2014-01-16: [[ Bug 11677 ]] No need to make slider thumb disappear at specific width/height ratio
-			if (slider || ((sbinfo->thumbsize != 0 ) && srect.height > srect.width * 3))
-			{
-				sbthumbrect.x = srect.x + troughBorder;
-				sbthumbrect.width = trackwidth;
-				if (MCInterfaceControlSettings() . proportional_thumbs)
-				{
-					sbthumbrect.y = sbdecarrowrect.y + sbdecarrowrect.height;
-					real8 height = srect.height - (sbdecarrowrect.height + sbincarrowrect.height) - (troughBorder * 2);
-					if (range != 0.0 && fabs(sbinfo->endvalue - sbinfo->startvalue) != sbinfo->thumbsize)
-					{
-						int2 miny = sbthumbrect.y;
-
-
-						real8 offset = height * (sbinfo->thumbpos - sbinfo->startvalue);
-						sbthumbrect.y += (int2) (offset / range);
-						range = fabs(range);
-						sbthumbrect.height = (uint2)(sbinfo->thumbsize * height / range);
-						uint2 minsize = srect.width;
-						if (sbthumbrect.height < minsize)
-						{
-							uint2 diff =
-								minsize -
-								sbthumbrect.height;
-							sbthumbrect.height = minsize;
-							sbthumbrect.y -=
-								(int2) (diff *
-										(sbinfo->
-										 thumbpos +
-										 sbinfo->
-										 thumbsize -
-										 sbinfo->
-										 startvalue) /
-										range);
-							if (sbthumbrect.y < miny)
-								sbthumbrect.y = miny;
-						}
-					}
-					else
-						sbthumbrect.height = (int2) height - 1;
-				}
-				else
-
-				{
-
-					real8 height =
-						sbthumbrect.height -
-						(srect.width << 1) - FIXED_THUMB_SIZE;
-					real8 offset =
-						height * (sbinfo->thumbpos -
-								  sbinfo->startvalue);
-					if (range < 0)
-						range += sbinfo->thumbsize;
-					else
-						range -= sbinfo->thumbsize;
-					sbthumbrect.y = srect.y + srect.width;
-					if (range != 0.0)
-						sbthumbrect.y +=
-							(int2) (offset / range);
-					sbthumbrect.height = FIXED_THUMB_SIZE;
-				}
-
-				sbdectrackrect.x = sbinctrackrect.x = srect.x;
-
-				sbdectrackrect.width = sbinctrackrect.width
-									   = trackwidth + (troughBorder * 2);
-
-				sbinctrackrect.y = sbthumbrect.y + sbthumbrect.height;
-				sbinctrackrect.height = sbincarrowrect.y -
-										(sbthumbrect.y + sbthumbrect.height);
-
-				sbdectrackrect.y = sbdecarrowrect.y + sbdecarrowrect.height;
-				sbdectrackrect.height = sbthumbrect.y -
-										(sbdecarrowrect.y + sbdecarrowrect.height);
-			}
-			else
-			{
-				sbthumbrect.height = 0;
-				sbinctrackrect = srect;
-				sbinctrackrect.width = trackwidth;
-				sbdectrackrect = sbinctrackrect;
-			}
-
-		}
-		else
-		{
-            // AL-2014-01-16: [[ Bug 11677 ]] No need to make slider thumb disappear at specific width/height ratio
-			if (slider || ((sbinfo->thumbsize != 0 ) && srect.width > srect.height * 3))
-			{
-				sbthumbrect.y = srect.y + troughBorder;
-				sbthumbrect.height = trackheight;
-				if (MCInterfaceControlSettings() . proportional_thumbs)
-				{
-					sbthumbrect.x = sbdecarrowrect.x + sbdecarrowrect.width;
-					real8 width = srect.width - (sbdecarrowrect.width + sbincarrowrect.width) - (troughBorder * 2);
-					if (range != 0.0 && fabs(sbinfo->endvalue - sbinfo->startvalue) != sbinfo->thumbsize)
-					{
-
-						int2 minx = sbthumbrect.x;
-						real8 offset = (width * (sbinfo->thumbpos - sbinfo->startvalue));
-						sbthumbrect.x += (int2)(offset / range);
-						range = fabs(range);
-						sbthumbrect.width = (uint2) ((slider?0:sbinfo->thumbsize) * width / range);
-						uint2 minsize = srect.height;
-						if (sbthumbrect.width < minsize)
-						{
-							uint2 diff =
-								minsize -
-								sbthumbrect.width;
-							sbthumbrect.width = minsize;
-							sbthumbrect.x -=
-								(int2) (diff *
-										(sbinfo->
-										 thumbpos +
-										 (slider?0:sbinfo->
-										  thumbsize) -
-										 sbinfo->
-										 startvalue) /
-										range);
-							if (sbthumbrect.x < minx)
-								sbthumbrect.x = minx;
-						}
-
-					}
-					else
-						sbthumbrect.width = (int2) width - 1;
-				}
-				else
-				{
-					real8 width =
-						srect.width - (srect.height << 1) -
-						FIXED_THUMB_SIZE;
-					real8 offset =
-						width * (sbinfo->thumbpos -
-								 sbinfo->startvalue);
-					sbthumbrect.x = srect.x + srect.height;
-
-					if (range < 0)
-						range += sbinfo->thumbsize;
-					else
-						range -= sbinfo->thumbsize;
-					if (range != 0.0)
-						sbthumbrect.x +=
-							(int2) (offset / range);
-					sbthumbrect.width = FIXED_THUMB_SIZE;
-				}
-				sbdectrackrect.y = sbinctrackrect.y = srect.y;
-				sbdectrackrect.height = sbinctrackrect.height =
-											trackheight + (troughBorder * 2);
-
-				sbinctrackrect.x = sbthumbrect.x + sbthumbrect.width;
-				sbinctrackrect.width = sbincarrowrect.x -
-									   (sbthumbrect.x + sbthumbrect.width);
-
-				sbdectrackrect.x = sbdecarrowrect.x + sbdecarrowrect.width;
-				sbdectrackrect.width = sbthumbrect.x -
-									   (sbdecarrowrect.x + sbdecarrowrect.width);
-
-			}
-			else
-			{
-				sbthumbrect.width = 0;
-				sbinctrackrect = srect;
-				sbinctrackrect.height = trackheight;
-				sbdectrackrect = sbinctrackrect;
-			}
-		}
-	}
+	bool t_vertical, t_proportional;
+	t_vertical = (winfo.attributes & WTHEME_ATT_SBVERTICAL) != 0;
+	t_proportional = MCInterfaceControlSettings() . proportional_thumbs;
+	if (winfo.type == WTHEME_TYPE_SLIDER)
+		return MCThemeGtkSliderGetParts(srect, t_vertical, gtk_scrollbar_metrics(true), t_values, t_proportional);
+	return MCThemeGtkScrollbarGetParts(srect, t_vertical, gtk_scrollbar_metrics(false), t_values, t_proportional);
 }
-
-
-
-
-
-
-
 
 void MCNativeTheme::getwidgetrect(const MCWidgetInfo &winfo,
                                   Widget_Metric wmetric,
@@ -854,50 +576,8 @@ void MCNativeTheme::getwidgetrect(const MCWidgetInfo &winfo,
 		//size that widget will draw at. needed for controls that cannot scale (scrollbars).
 		if (winfo.type == WTHEME_TYPE_SCROLLBAR || winfo.type == WTHEME_TYPE_SLIDER)
 		{
-
-			bool isVertical = ((winfo.attributes & WTHEME_ATT_SBVERTICAL) != 0);
-			int sliderWidth, troughBorder, stepperSize, stepperSpacing,
-			minSliderSize, focusLineWidth, focusPadding;
-			moz_gtk_get_scrollbar_metrics(&sliderWidth,
-			                              &troughBorder,
-			                              &stepperSize,
-			                              &stepperSpacing,
-			                              &minSliderSize,
-
-			                              &focusLineWidth,
-			                              &focusPadding);
-
-			MCRectangle sbincarrowrect,sbdecarrowrect,sbthumbrect,sbinctrackrect,sbdectrackrect;
-			getscrollbarrects(winfo, srect,
-			                  sbincarrowrect,
-			                  sbdecarrowrect, sbthumbrect,
-			                  sbinctrackrect,
-			                  sbdectrackrect);
-			drect.x = srect.x;
-			drect.y = srect.y;
-			if(isVertical)
-			{
-				drect.width = sbinctrackrect.width;
-				drect.height = sbincarrowrect.height +
-				               sbdecarrowrect.height +
-
-				               sbthumbrect.height +
-				               sbinctrackrect.height +
-				               sbdectrackrect.height +
-
-				               (troughBorder * 2);
-			}
-			else
-			{
-				drect.width = sbincarrowrect.width +
-				              sbdecarrowrect.width +
-				              sbthumbrect.width +
-				              sbinctrackrect.width +
-				              sbdectrackrect.width +
-				              (troughBorder * 2);
-
-				drect.height = sbinctrackrect.height;
-			}
+			// (The border at the ends is that of a scrollbar, of a slider too)
+			drect = MCThemeGtkScrollbarGetTrack(srect, (winfo.attributes & WTHEME_ATT_SBVERTICAL) != 0, getscrollbarparts(winfo, srect), gtk_scrollbar_metrics(false) . border);
 			return;
 		}
 	case WTHEME_METRIC_PARTSIZE:
@@ -907,40 +587,8 @@ void MCNativeTheme::getwidgetrect(const MCWidgetInfo &winfo,
 		case WTHEME_TYPE_SCROLLBAR:
 		case WTHEME_TYPE_PROGRESSBAR:
 		case WTHEME_TYPE_SLIDER:
-			{
-				MCRectangle sbincarrowrect, sbdecarrowrect,
-				sbthumbrect, sbinctrackrect,
-				sbdectrackrect;
-
-				getscrollbarrects(winfo, srect,
-				                  sbincarrowrect,
-				                  sbdecarrowrect, sbthumbrect,
-				                  sbinctrackrect,
-				                  sbdectrackrect);
-				switch (winfo.part)
-				{
-				case WTHEME_PART_ARROW_DEC:
-					drect = sbdecarrowrect;
-					break;
-				case WTHEME_PART_ARROW_INC:
-					drect = sbincarrowrect;
-					break;
-				case WTHEME_PART_TRACK_DEC:
-
-					drect = sbdectrackrect;
-					break;
-				case WTHEME_PART_TRACK_INC:
-					drect = sbinctrackrect;
-					break;
-				case WTHEME_PART_THUMB:
-					drect = sbthumbrect;
-					break;
-				default:
-					break;
-				}
-
-				return;
-			}
+			drect = MCThemeScrollbarPartGetRect(getscrollbarparts(winfo, srect), winfo.part);
+			return;
 		case WTHEME_TYPE_COMBO:
 			{
 				gint tcombobtnwidth = srect.width;
@@ -1051,27 +699,16 @@ Widget_Part MCNativeTheme::hittestspinbutton(const MCWidgetInfo &winfo,
 Widget_Part MCNativeTheme::hittestscrollcontrols(const MCWidgetInfo &winfo,
         int2 mx, int2 my, const MCRectangle &drect)
 {
-	Widget_Part wpart = WTHEME_PART_UNDEFINED;
+	MCThemeScrollbarParts t_parts;
+	t_parts = getscrollbarparts(winfo, drect);
 
-	MCRectangle sbincarrowrect, sbdecarrowrect, sbthumbrect,
-	sbinctrackrect, sbdectrackrect;
+	Widget_Part t_part;
+	t_part = MCThemeScrollbarPartAt(t_parts, mx, my);
 
-	getscrollbarrects(winfo, drect, sbincarrowrect, sbdecarrowrect,
-	                  sbthumbrect, sbinctrackrect, sbdectrackrect);
-
-	if(MCU_point_in_rect(sbdecarrowrect, mx, my))
-		wpart = WTHEME_PART_ARROW_DEC;
-	else if(MCU_point_in_rect(sbincarrowrect, mx, my))
-		wpart = WTHEME_PART_ARROW_INC;
-	else if(MCU_point_in_rect(sbinctrackrect, mx, my))
-		wpart = WTHEME_PART_TRACK_INC;
-	else if(MCU_point_in_rect(sbdectrackrect, mx, my))
-		wpart = WTHEME_PART_TRACK_DEC;
-	else if(MCU_point_in_rect(sbthumbrect, mx, my))
-		wpart = WTHEME_PART_THUMB;
-
-
-	return wpart;
+	// (Where the thumb is over the track before it, it is the track that is there)
+	if (t_part == WTHEME_PART_THUMB && MCU_point_in_rect(t_parts . before, mx, my))
+		return WTHEME_PART_TRACK_DEC;
+	return t_part;
 }
 
 
@@ -1223,66 +860,46 @@ int4 MCNativeTheme::getwidgetmetric(const MCWidgetInfo & winfo,
 	return 0;
 }
 
+// Draw one of the parts. Those that the mouse is not on, and does not hold, are as they are
+// without it
+void MCNativeTheme::drawpart(MCDC *dc, const MCWidgetInfo& winfo, Widget_Part p_part, Widget_Type p_type, const MCRectangle& p_rect)
+{
+	MCWidgetInfo t_info;
+	memset(&t_info, 0, sizeof(MCWidgetInfo));
+	t_info.type = p_type;
+	t_info.state = winfo.part == p_part ? winfo.state : winfo.state & WTHEME_STATE_DISABLED;
+	drawwidget(dc, t_info, p_rect);
+}
+
 Boolean MCNativeTheme::drawprogressbar(MCDC *dc, const MCWidgetInfo &winfo, const MCRectangle &drect)
 {
-	Boolean vertical = winfo.attributes & WTHEME_ATT_SBVERTICAL ? True : False;
 	if (winfo.datatype != WTHEME_DATA_SCROLLBAR)
 		return False;
-	uint4 pbpartdefaultstate = winfo.state & WTHEME_STATE_DISABLED
-	                           ? WTHEME_STATE_DISABLED
-	                           : WTHEME_STATE_CLEAR;
-	MCWidgetScrollBarInfo *sbinfo = (MCWidgetScrollBarInfo *)winfo.data;
+
+	bool t_vertical;
+	t_vertical = (winfo.attributes & WTHEME_ATT_SBVERTICAL) != 0;
+
 	MCWidgetInfo twinfo = winfo;
-	twinfo.type = winfo.attributes & WTHEME_ATT_SBVERTICAL
-	              ? WTHEME_TYPE_PROGRESSBAR_VERTICAL
-	              : WTHEME_TYPE_PROGRESSBAR_HORIZONTAL;
-	twinfo.state = pbpartdefaultstate;
+	twinfo.type = t_vertical ? WTHEME_TYPE_PROGRESSBAR_VERTICAL : WTHEME_TYPE_PROGRESSBAR_HORIZONTAL;
+	twinfo.state = winfo.state & WTHEME_STATE_DISABLED;
 	drawwidget(dc, twinfo, drect);
-	MCRectangle progressbarrect;
 
-	getwidgetrect(twinfo,WTHEME_METRIC_CONTENTSIZE,drect,progressbarrect);
-	uint1 bordersize = drect.width - progressbarrect.width;
-	if(vertical)
-	{
-		progressbarrect.height = drect.height;
-	}
+	// Across it, what is done is inside the border. Along it, the border is left out at the
+	// end of what is done
+	MCRectangle t_inside;
+	getwidgetrect(twinfo, WTHEME_METRIC_CONTENTSIZE, drect, t_inside);
+
+	uint1 t_border;
+	t_border = drect.width - t_inside.width;
+	if (t_vertical)
+		t_inside.height = drect.height;
 	else
-	{
-		progressbarrect.width = drect.width;
-	}
-	if (progressbarrect.width && progressbarrect.height)
-	{
-		int2 endpos = 0;
-		if (winfo.attributes & WTHEME_ATT_SBVERTICAL)
-		{
-			endpos = (int2)(sbinfo->thumbpos
-			                / (sbinfo->endvalue - sbinfo->startvalue)
-			                * (real8)progressbarrect.height) + progressbarrect.y;
-			uint2 ty = (progressbarrect.y+progressbarrect.height) - (endpos - progressbarrect.y);
-			progressbarrect.height =  endpos - progressbarrect.y - bordersize;
-			
-			//TS-2007-08-10 Added to stop underflow if progress bar's current value = 0 
-			if ( (endpos - progressbarrect.y - bordersize)  < 0 ) 
-				progressbarrect . height = 0 ;
-			progressbarrect.y = ty;
-		}
-		else
-		{
-			endpos = (int2)(sbinfo->thumbpos / (sbinfo->endvalue - sbinfo->startvalue)
-			                * (real8)progressbarrect.width) + progressbarrect.x;
-			progressbarrect.width =  endpos - progressbarrect.x - bordersize;
-			
-			//TS-2007-08-10 Added to stop underflow if progress bar's current value = 0 
-			if ( ( endpos - progressbarrect.x - bordersize ) < 0 ) 
-				progressbarrect . width = 0 ;
-		}
-		twinfo.type = winfo.attributes & WTHEME_ATT_SBVERTICAL
-		              ? WTHEME_TYPE_PROGRESSBAR_CHUNK_VERTICAL
-		              : WTHEME_TYPE_PROGRESSBAR_CHUNK;
-		twinfo.state = pbpartdefaultstate;
+		t_inside.width = drect.width;
+	if (t_inside.width == 0 || t_inside.height == 0)
+		return True;
 
-		drawwidget(dc, twinfo, progressbarrect);
-	}
+	twinfo.type = t_vertical ? WTHEME_TYPE_PROGRESSBAR_CHUNK_VERTICAL : WTHEME_TYPE_PROGRESSBAR_CHUNK;
+	drawwidget(dc, twinfo, MCThemeProgressBarGetDone(t_inside, t_vertical, *(const MCWidgetScrollBarInfo *)winfo.data, t_border));
 	return True;
 }
 
@@ -1290,146 +907,68 @@ Boolean MCNativeTheme::drawprogressbar(MCDC *dc, const MCWidgetInfo &winfo, cons
 void MCNativeTheme::drawSlider(MCDC *dc, const MCWidgetInfo &winfo,
                                const MCRectangle &drect)
 {
-	if (winfo.datatype != WTHEME_DATA_SCROLLBAR &&
-	        winfo.type != WTHEME_TYPE_SMALLSCROLLBAR)
+	if (winfo.datatype != WTHEME_DATA_SCROLLBAR)
 		return;
 
-	//draw arrows
-	MCWidgetInfo twinfo = winfo;
-	MCRectangle sbincarrowrect, sbdecarrowrect, sbthumbrect,
-	sbinctrackrect, sbdectrackrect;
-	MCRectangle rangerect;
-	getscrollbarrects(winfo, drect,
-	                  sbincarrowrect, sbdecarrowrect,
-	                  sbthumbrect,
-	                  sbinctrackrect, sbdectrackrect);
-	getwidgetrect(winfo, WTHEME_METRIC_DRAWSIZE, drect, rangerect);
+	bool t_vertical;
+	t_vertical = (winfo.attributes & WTHEME_ATT_SBVERTICAL) != 0;
+
+	MCRectangle t_thumb, t_track;
+	t_thumb = getscrollbarparts(winfo, drect) . thumb;
+	getwidgetrect(winfo, WTHEME_METRIC_DRAWSIZE, drect, t_track);
 #ifdef _LINUX_GTK3
 	// OXT-Beyond: these are as wide as the theme's slider is, also in one that is
 	// narrower. GTK 3's track and knob are drawn in the middle of what they are
 	// given, so there they were too low, and the slider's edge cut the knob off.
 	// (GTK 2's engine draws the sliders of old stacks that way, and still does.)
-	if (winfo.attributes & WTHEME_ATT_SBVERTICAL)
+	if (t_vertical)
 	{
-		sbthumbrect.width = MCMin(sbthumbrect.width, drect.width);
-		rangerect.width = MCMin(rangerect.width, drect.width);
+		t_thumb.width = MCMin(t_thumb.width, drect.width);
+		t_track.width = MCMin(t_track.width, drect.width);
 	}
 	else
 	{
-		sbthumbrect.height = MCMin(sbthumbrect.height, drect.height);
-		rangerect.height = MCMin(rangerect.height, drect.height);
+		t_thumb.height = MCMin(t_thumb.height, drect.height);
+		t_track.height = MCMin(t_track.height, drect.height);
 	}
 #endif
-	uint4 sbpartdefaultstate = winfo.state & WTHEME_STATE_DISABLED ? WTHEME_STATE_DISABLED : WTHEME_STATE_CLEAR;
-	memset(&twinfo, 0, sizeof(MCWidgetInfo));	//clear widget info
-	twinfo.type = winfo.attributes & WTHEME_ATT_SBVERTICAL
-	              ? WTHEME_TYPE_SLIDER_TRACK_VERTICAL
-	              : WTHEME_TYPE_SLIDER_TRACK_HORIZONTAL;
-	twinfo.state = sbpartdefaultstate;
-	if (winfo.part == WTHEME_PART_TRACK_DEC)
-		twinfo.state = winfo.state;
-	drawwidget(dc, twinfo, rangerect);
-	if(sbthumbrect.height && sbthumbrect.width)
-	{
-		//draw thumb
-		twinfo.type = winfo.attributes & WTHEME_ATT_SBVERTICAL
-		              ? WTHEME_TYPE_SLIDER_THUMB_VERTICAL
-		              : WTHEME_TYPE_SLIDER_THUMB_HORIZONTAL;
-		twinfo.state = sbpartdefaultstate;
-		if (winfo.part == WTHEME_PART_THUMB)
-			twinfo.state = winfo.state;
-		drawwidget(dc, twinfo, sbthumbrect);
-	}
 
+	drawpart(dc, winfo, WTHEME_PART_TRACK_DEC, t_vertical ? WTHEME_TYPE_SLIDER_TRACK_VERTICAL : WTHEME_TYPE_SLIDER_TRACK_HORIZONTAL, t_track);
+	if (t_thumb.width != 0 && t_thumb.height != 0)
+		drawpart(dc, winfo, WTHEME_PART_THUMB, t_vertical ? WTHEME_TYPE_SLIDER_THUMB_VERTICAL : WTHEME_TYPE_SLIDER_THUMB_HORIZONTAL, t_thumb);
 }
 
 
 void MCNativeTheme::drawScrollbar(MCDC *dc, const MCWidgetInfo &winfo,
                                   const MCRectangle &drect)
 {
-	if (winfo.datatype != WTHEME_DATA_SCROLLBAR &&
-	        winfo.type != WTHEME_TYPE_SMALLSCROLLBAR)
+	if (winfo.datatype != WTHEME_DATA_SCROLLBAR)
 		return;
 
-	//draw arrows
-	MCWidgetInfo twinfo = winfo;
-	MCRectangle sbincarrowrect, sbdecarrowrect, sbthumbrect,
-	sbinctrackrect, sbdectrackrect;
-	MCRectangle rangerect;
-	int sliderWidth, troughBorder, stepperSize, stepperSpacing,
-	minSliderSize, focusLineWidth, focusPadding;
+	bool t_vertical;
+	t_vertical = (winfo.attributes & WTHEME_ATT_SBVERTICAL) != 0;
 
-	moz_gtk_get_scrollbar_metrics(&sliderWidth,
-	                              &troughBorder,
-	                              &stepperSize,
-	                              &stepperSpacing,
-	                              &minSliderSize,
-	                              &focusLineWidth,
-	                              &focusPadding);
-
-
-	getscrollbarrects(winfo, drect,
-	                  sbincarrowrect, sbdecarrowrect,
-	                  sbthumbrect,
-	                  sbinctrackrect, sbdectrackrect);
-
-
-	getwidgetrect(winfo, WTHEME_METRIC_DRAWSIZE, drect, rangerect);
-
-	uint4 sbpartdefaultstate = winfo.state & WTHEME_STATE_DISABLED ? WTHEME_STATE_DISABLED : WTHEME_STATE_CLEAR;
-	memset(&twinfo, 0, sizeof(MCWidgetInfo));	//clear widget info
+	MCThemeScrollbarParts t_parts;
+	t_parts = getscrollbarparts(winfo, drect);
 
 	// Crux needs the track to be the same size as the actual scroll bar, so we
 	// paint that first.
-	twinfo.type = winfo.attributes & WTHEME_ATT_SBVERTICAL
-	              ? WTHEME_TYPE_SCROLLBAR_TRACK_VERTICAL
-	              : WTHEME_TYPE_SCROLLBAR_TRACK_HORIZONTAL;
-	twinfo.state = sbpartdefaultstate;
-	if (winfo.part == WTHEME_PART_TRACK_DEC)
-		twinfo.state = winfo.state;
+	MCRectangle t_track;
+	getwidgetrect(winfo, WTHEME_METRIC_DRAWSIZE, drect, t_track);
+	drawpart(dc, winfo, WTHEME_PART_TRACK_DEC, t_vertical ? WTHEME_TYPE_SCROLLBAR_TRACK_VERTICAL : WTHEME_TYPE_SCROLLBAR_TRACK_HORIZONTAL, t_track);
 
-	drawwidget(dc, twinfo, rangerect);
-
-
-
-	twinfo.type = winfo.attributes & WTHEME_ATT_SBVERTICAL
-	              ? WTHEME_TYPE_SCROLLBAR_BUTTON_UP
-	              : WTHEME_TYPE_SCROLLBAR_BUTTON_LEFT;
-	twinfo.state = sbpartdefaultstate;
-	if (winfo.part == WTHEME_PART_ARROW_DEC)
-		twinfo.state = winfo.state;
-
-	drawwidget(dc, twinfo, sbdecarrowrect);
-
-	twinfo.type = winfo.attributes & WTHEME_ATT_SBVERTICAL
-	              ? WTHEME_TYPE_SCROLLBAR_BUTTON_DOWN
-	              : WTHEME_TYPE_SCROLLBAR_BUTTON_RIGHT;
-	twinfo.state = sbpartdefaultstate;
-	if (winfo.part == WTHEME_PART_ARROW_INC)
-		twinfo.state = winfo.state;
-
-	drawwidget(dc, twinfo, sbincarrowrect);
+	drawpart(dc, winfo, WTHEME_PART_ARROW_DEC, t_vertical ? WTHEME_TYPE_SCROLLBAR_BUTTON_UP : WTHEME_TYPE_SCROLLBAR_BUTTON_LEFT, t_parts . less);
+	drawpart(dc, winfo, WTHEME_PART_ARROW_INC, t_vertical ? WTHEME_TYPE_SCROLLBAR_BUTTON_DOWN : WTHEME_TYPE_SCROLLBAR_BUTTON_RIGHT, t_parts . more);
 
 	//TS - 2007-10-25 - theme adjustments
-	if ( winfo.attributes & WTHEME_ATT_SBVERTICAL )
-		sbthumbrect.height ++  ;
-	else 
-		sbthumbrect.width ++ ;
-	
-	
-	if (sbthumbrect.height && sbthumbrect.width)
-	{
-		//draw thumb
-		twinfo.type = winfo.attributes & WTHEME_ATT_SBVERTICAL
-		              ? WTHEME_TYPE_SCROLLBAR_THUMB_VERTICAL
-		              : WTHEME_TYPE_SCROLLBAR_THUMB_HORIZONTAL;
-		twinfo.state = sbpartdefaultstate;
-		if (winfo.part == WTHEME_PART_THUMB)
-			twinfo.state = winfo.state;
-
-		drawwidget(dc, twinfo, sbthumbrect);
-
-	}
+	MCRectangle t_thumb;
+	t_thumb = t_parts . thumb;
+	if (t_vertical)
+		t_thumb.height++;
+	else
+		t_thumb.width++;
+	if (t_thumb.width != 0 && t_thumb.height != 0)
+		drawpart(dc, winfo, WTHEME_PART_THUMB, t_vertical ? WTHEME_TYPE_SCROLLBAR_THUMB_VERTICAL : WTHEME_TYPE_SCROLLBAR_THUMB_HORIZONTAL, t_thumb);
 }
 
 

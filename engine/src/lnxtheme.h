@@ -25,6 +25,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mctheme.h"
 #endif
 
+#include "theme-geometry.h"
+
 struct MCThemeDrawInfo
 {
 	GtkThemeWidgetType moztype ;
@@ -69,11 +71,8 @@ protected:
 	             MCThemeDrawable *pix);
 	void drawScrollbar(MCDC *dc, const MCWidgetInfo &winfo, const MCRectangle &drect);
 	void drawSlider(MCDC *dc, const MCWidgetInfo &winfo, const MCRectangle &drect);
-	void getscrollbarrects(const MCWidgetInfo &winfo,
-	                       const MCRectangle &srect,
-	                       MCRectangle &sbincarrowrect, MCRectangle &sbdecarrowrect,
-	                       MCRectangle &sbthumbrect,
-	                       MCRectangle &sbinctrackrect, MCRectangle &sbdectrackrect);
+	void drawpart(MCDC *dc, const MCWidgetInfo& winfo, Widget_Part p_part, Widget_Type p_type, const MCRectangle& p_rect);
+	MCThemeScrollbarParts getscrollbarparts(const MCWidgetInfo& winfo, const MCRectangle& srect);
 	Boolean drawprogressbar(MCDC *dc, const MCWidgetInfo &winfo, const MCRectangle &drect);
 	Widget_Part hittestspinbutton(const MCWidgetInfo &winfo,
 	                              int2 mx, int2 my, const MCRectangle &drect);
