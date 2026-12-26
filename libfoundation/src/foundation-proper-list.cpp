@@ -309,7 +309,9 @@ bool MCProperListMutableCopy(MCProperListRef self, MCProperListRef& r_new_list)
 MC_DLLEXPORT_DEF
 bool MCProperListMutableCopyAndRelease(MCProperListRef self, MCProperListRef& r_new_list)
 {
-	if (self -> references == 1)
+	// (A unique value is one that others may get at any time, so it can't be the
+	// one that changes.)
+	if (self -> references == 1 && !MCValueIsUnique(self))
 	{
 		if (!MCProperListIsMutable(self))
 			self -> flags |= kMCProperListFlagIsMutable;
@@ -1238,8 +1240,8 @@ static bool __MCProperListResolveIndirect(__MCProperList *self)
 	t_contents = self -> contents;
 
 	// If the contents only has a single reference, then re-absorb; otherwise
-	// copy.
-	if (self -> contents -> references == 1)
+	// copy. (A unique value has to stay what it is while it is there.)
+	if (self -> contents -> references == 1 && !MCValueIsUnique(t_contents))
 	{
 		self -> length = t_contents -> length;
 		self -> list = t_contents -> list;

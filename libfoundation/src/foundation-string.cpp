@@ -81,6 +81,10 @@ static bool __MCStringMakeIndirect(__MCString *self);
 // Ensures the given mutable but indirect string is direct.
 static bool __MCStringResolveIndirect(__MCString *self);
 
+// Keeps the characters of 'other' where they are while 'self' is changed, if
+// 'self' is an indirect string that references 'other'.
+static void __MCStringHoldIfShared(__MCString *self, __MCString *other, MCAutoStringRef& x_held);
+
 // Makes direct mutable string indirect, referencing r_new_string.
 static bool __MCStringCopyMutable(__MCString *self, __MCString*& r_new_string);
 
@@ -1443,7 +1447,9 @@ bool MCStringMutableCopyAndRelease(MCStringRef self, MCStringRef& r_new_string)
 {
 	__MCAssertIsString(self);
 
-	if (self -> references == 1)
+	// (A unique string is one that others may get at any time, so it can't be the
+	// one that changes.)
+	if (self -> references == 1 && !MCValueIsUnique(self))
 	{
 		if (!MCStringIsMutable(self))
         {
@@ -1620,6 +1626,9 @@ bool MCStringCopyReversed(MCStringRef self, MCStringRef& r_new_string)
         }
     }
 
+    // OXT-Beyond: in the other order they may join, or be another number.
+    __MCStringChanged(*t_result, false, false, __MCStringCanBeNative(*t_result));
+
     r_new_string = t_result.Take();
     return true;
 }
@@ -1651,6 +1660,14 @@ MC_DLLEXPORT_DEF
 const unichar_t *MCStringGetCharPtr(MCStringRef self)
 {
 	__MCAssertIsString(self);
+
+	// OXT-Beyond: the empty string that everybody has stays as it is. From
+	//   here on it was held as Unicode, and then bytes that a script put
+	//   behind an empty variable were a text. (The text of a field is empty at
+	//   first too, but its own: "the encoding" of the field says how it is held.)
+	static const unichar_t kNoChars[1] = { 0 };
+	if (self == kMCEmptyString)
+		return kNoChars;
 
     if (__MCStringIsIndirect(self))
 		if (!__MCStringResolveIndirect(self))
@@ -4572,6 +4589,9 @@ bool MCStringAppend(MCStringRef self, MCStringRef p_suffix)
     if (__MCStringIsIndirect(p_suffix))
         p_suffix = p_suffix -> string;
     
+    MCAutoStringRef t_held;
+    __MCStringHoldIfShared(self, p_suffix, t_held);
+    
     // Only do the append now if self != suffix.
 	if (self != p_suffix)
 	{
@@ -4594,6 +4614,9 @@ bool MCStringAppendSubstring(MCStringRef self, MCStringRef p_suffix, MCRange p_r
   
     if (__MCStringIsIndirect(p_suffix))
         p_suffix = p_suffix -> string;
+    
+    MCAutoStringRef t_held;
+    __MCStringHoldIfShared(self, p_suffix, t_held);
 
 	// Only do the append now if self != suffix.
 	if (self != p_suffix)
@@ -4733,6 +4756,9 @@ bool MCStringPrepend(MCStringRef self, MCStringRef p_prefix)
     if (__MCStringIsIndirect(p_prefix))
         p_prefix = p_prefix -> string;
     
+    MCAutoStringRef t_held;
+    __MCStringHoldIfShared(self, p_prefix, t_held);
+    
  	// Only do the prepend now if self != prefix.
 	if (self != p_prefix)
 	{
@@ -4756,15 +4782,18 @@ bool MCStringPrependSubstring(MCStringRef self, MCStringRef p_prefix, MCRange p_
     if (__MCStringIsIndirect(p_prefix))
         p_prefix = p_prefix -> string;
     
+    MCAutoStringRef t_held;
+    __MCStringHoldIfShared(self, p_prefix, t_held);
+    
     // Only do the prepend now if self != prefix.
 	if (self != p_prefix)
 	{
         __MCStringClampRange(p_prefix, p_range);
         
         if (__MCStringIsNative(p_prefix))
-            return MCStringAppendNativeChars(self, p_prefix -> native_chars + p_range . offset, p_range . length);
+            return MCStringPrependNativeChars(self, p_prefix -> native_chars + p_range . offset, p_range . length);
         
-        return MCStringAppendChars(self, p_prefix -> chars + p_range . offset, p_range . length);
+        return MCStringPrependChars(self, p_prefix -> chars + p_range . offset, p_range . length);
     }
     
     // Otherwise copy substring and prepend.
@@ -4889,6 +4918,9 @@ bool MCStringInsert(MCStringRef self, uindex_t p_at, MCStringRef p_substring)
     if (__MCStringIsIndirect(p_substring))
         p_substring = p_substring -> string;
     
+    MCAutoStringRef t_held;
+    __MCStringHoldIfShared(self, p_substring, t_held);
+    
 	// Only do the insert now if self != substring.
 	if (self != p_substring)
 	{
@@ -4912,9 +4944,14 @@ bool MCStringInsertSubstring(MCStringRef self, uindex_t p_at, MCStringRef p_subs
     if (__MCStringIsIndirect(p_substring))
         p_substring = p_substring -> string;
     
+    MCAutoStringRef t_held;
+    __MCStringHoldIfShared(self, p_substring, t_held);
+    
 	// Only do the insert now if self != substring.
 	if (self != p_substring)
 	{
+        __MCStringClampRange(p_substring, p_range);
+        
         if (__MCStringIsNative(p_substring))
             return MCStringInsertNativeChars(self, p_at, p_substring -> native_chars + p_range . offset, p_range . length);
         
@@ -5224,6 +5261,9 @@ bool MCStringReplace(MCStringRef self, MCRange p_range, MCStringRef p_replacemen
 
     if (__MCStringIsIndirect(p_replacement))
         p_replacement = p_replacement -> string;
+    
+    MCAutoStringRef t_held;
+    __MCStringHoldIfShared(self, p_replacement, t_held);
     
 	// Only do the replace now if self != substring.
 	if (self != p_replacement)
@@ -7557,6 +7597,17 @@ static bool __MCStringPassOnBlock(__MCString *self, uindex_t& r_capacity)
     return true;
 }
 
+// 'self' has got the characters of 'other': what is known of them is true of it
+// too. (And what its flags said before no longer is. An empty string shares the
+// characters of the empty string that everybody uses, and that is a native one.)
+// Whether it is added to again and again goes with the characters' block.
+static void __MCStringTakeFlags(__MCString *self, __MCString *other)
+{
+    self -> flags &= ~kMCStringFlagsOfChars;
+    self -> flags |= other -> flags & (kMCStringFlagsOfChars | kMCStringFlagIsGrowing);
+    self -> numeric_value = other -> numeric_value;
+}
+
 // Creates an immutable string from this one, changing 'self' to indirect.
 static bool __MCStringMakeIndirect(__MCString *self)
 {
@@ -7574,21 +7625,16 @@ static bool __MCStringMakeIndirect(__MCString *self)
 		return false;
     
 	// Share the buffer and assign flags & count
-	t_string -> flags |= self -> flags;
-    t_string -> flags &= ~kMCStringFlagIsMutable;
 	t_string -> char_count = self -> char_count;
 	t_string -> capacity = t_capacity;
     
     if (__MCStringIsNative(self))
         t_string -> native_chars = self -> native_chars;
     else
-    {
         t_string -> chars = self -> chars;
-        t_string -> flags |= kMCStringFlagIsNotNative;
-        // AL-2015-02-05: [[ Bug 14504 ]] Ensure 'CanBeNative' flag is preserved when making a string indirect
-        if (__MCStringCanBeNative(self))
-            t_string -> flags |= kMCStringFlagCanBeNative;
-    }
+    
+    // AL-2015-02-05: [[ Bug 14504 ]] Ensure 'CanBeNative' flag is preserved when making a string indirect
+    __MCStringTakeFlags(t_string, self);
 
 	// 'self' now becomes indirect with a reference to the new string.
 	self -> flags |= kMCStringFlagIsIndirect;
@@ -7607,23 +7653,18 @@ static bool __MCStringResolveIndirect(__MCString *self)
 	t_string = self -> string;
     
 	// If the string only has a single reference, then re-absorb; otherwise
-	// copy.
-	if (self -> string -> references == 1)
+	// copy. (A unique string has to stay what it is while it is there.)
+	if (self -> string -> references == 1 && !MCValueIsUnique(t_string))
 	{
         self -> char_count = t_string -> char_count;
         self -> capacity = t_string -> capacity;
-        self -> flags |= t_string -> flags;
         
         if (__MCStringIsNative(t_string))
             self -> native_chars = t_string -> native_chars;
         else
-        {
             self -> chars = t_string -> chars;
-            self -> flags |= kMCStringFlagIsNotNative;
-            // AL-2015-02-05: [[ Bug 14504 ]] Ensure 'CanBeNative' flag is preserved when making resolving an indirect string.
-            if (__MCStringCanBeNative(t_string))
-                self -> flags |= kMCStringFlagCanBeNative;
-        }
+        
+        __MCStringTakeFlags(self, t_string);
 
 		t_string -> char_count = 0;
 		t_string -> chars = nil;
@@ -7649,28 +7690,31 @@ static bool __MCStringResolveIndirect(__MCString *self)
         {
             if (!__MCStringCloneBuffer(t_string, t_chars, t_char_count))
                 return false;
-            
-            self -> flags |= kMCStringFlagIsNotNative;
-            
-            // AL-2015-02-05: [[ Bug 14504 ]] Ensure 'CanBeNative' flag is preserved when making resolving an indirect string.
-            if (__MCStringCanBeNative(t_string))
-                self -> flags |= kMCStringFlagCanBeNative;
         }
-        
-        // SN-2015-01-13: [[ Bug 14354 ]] We can release now release the string,
-        // and then change the value of the string attributes
-        MCValueRelease(self -> string);
         
         self -> chars = t_chars;
         self -> char_count = t_char_count;
-
         // (OXT-Beyond: a block of its own, made for these characters)
         self -> capacity = 0;
+        
+        __MCStringTakeFlags(self, t_string);
+        
+        // SN-2015-01-13: [[ Bug 14354 ]] We can release now release the string,
+        // and then change the value of the string attributes
+        MCValueRelease(t_string);
 	}
     
 	self -> flags &= ~kMCStringFlagIsIndirect;
     
 	return true;
+}
+
+static void __MCStringHoldIfShared(__MCString *self, __MCString *p_other, MCAutoStringRef& x_held)
+{
+    // With a second reference __MCStringResolveIndirect() copies the characters,
+    // and doesn't take them for 'self'.
+    if (__MCStringIsIndirect(self) && self -> string == p_other)
+        x_held . Reset(p_other);
 }
 
 static bool __MCStringCopyMutable(__MCString *self, __MCString*& r_new_string)

@@ -242,6 +242,8 @@ bool MCStringCreateWithICUString(icu::UnicodeString& p_string, MCStringRef &r_st
 
 bool MCStringConvertToICUString(MCStringRef p_string, icu::UnicodeString &r_string)
 {
+    // (A native string is held as Unicode from here on, but for the empty one that
+    // everybody has. __MCStringNormalizedCopy() says why that stays so.)
     r_string.setTo(reinterpret_cast<const char16_t *>(MCStringGetCharPtr(p_string)), MCStringGetLength(p_string));
     return true;
 }

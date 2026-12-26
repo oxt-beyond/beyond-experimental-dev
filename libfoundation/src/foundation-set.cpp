@@ -124,7 +124,11 @@ bool MCSetCopyAndRelease(MCSetRef self, MCSetRef& r_new_set)
 		return true;
 	}
 
-	return __MCSetClone(self, false, r_new_set);
+	if (!__MCSetClone(self, false, r_new_set))
+		return false;
+	
+	MCValueRelease(self);
+	return true;
 }
 
 MC_DLLEXPORT_DEF
@@ -139,14 +143,20 @@ bool MCSetMutableCopyAndRelease(MCSetRef self, MCSetRef& r_new_set)
 {
 	__MCAssertIsSet(self);
 
-	if (self -> references == 1)
+	// (A unique value is one that others may get at any time, so it can't be the
+	// one that changes.)
+	if (self -> references == 1 && !MCValueIsUnique(self))
 	{
 		self -> flags |= kMCSetFlagIsMutable;
 		r_new_set = self;
 		return true;
 	}
 
-	return __MCSetClone(self, true, r_new_set);
+	if (!__MCSetClone(self, true, r_new_set))
+		return false;
+	
+	MCValueRelease(self);
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

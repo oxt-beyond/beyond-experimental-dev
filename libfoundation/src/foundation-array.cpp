@@ -225,7 +225,9 @@ bool MCArrayMutableCopyAndRelease(MCArrayRef self, MCArrayRef& r_new_array)
 {
 	__MCAssertIsArray(self);
 
-	if (self -> references == 1)
+	// (A unique value is one that others may get at any time, so it can't be the
+	// one that changes.)
+	if (self -> references == 1 && !MCValueIsUnique(self))
 	{
 		if (!MCArrayIsMutable(self))
 			self -> flags |= kMCArrayFlagIsMutable;
@@ -1027,8 +1029,8 @@ static bool __MCArrayResolveIndirect(__MCArray *self)
 	t_contents = self -> contents;
 
 	// If the contents only has a single reference, then re-absorb; otherwise
-	// copy.
-	if (self -> contents -> references == 1)
+	// copy. (A unique value has to stay what it is while it is there.)
+	if (self -> contents -> references == 1 && !MCValueIsUnique(t_contents))
 	{
 		self -> key_values = t_contents -> key_values;
 		self -> key_value_count = t_contents -> key_value_count;

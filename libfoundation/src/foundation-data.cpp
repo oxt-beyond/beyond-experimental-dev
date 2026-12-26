@@ -420,7 +420,9 @@ bool MCDataMutableCopyAndRelease(MCDataRef p_data, MCDataRef& r_mutable_data)
 {
 	__MCAssertIsData(p_data);
 
-    if (p_data -> references == 1)
+    // (A unique value is one that others may get at any time, so it can't be the
+    // one that changes.)
+    if (p_data -> references == 1 && !MCValueIsUnique(p_data))
     {
         if (!MCDataIsMutable(p_data))
             p_data -> flags |= kMCDataFlagIsMutable;
@@ -1134,12 +1136,11 @@ static bool __MCDataResolveIndirect(__MCData *self)
     t_data = self -> contents;
     
     // If the data ref only has a single reference, then re-absorb; otherwise
-    // copy.
-    if (self -> contents -> references == 1)
+    // copy. (A unique value has to stay what it is while it is there.)
+    if (self -> contents -> references == 1 && !MCValueIsUnique(t_data))
     {
         self -> byte_count = t_data -> byte_count;
         self -> capacity = t_data -> capacity;
-        self -> flags |= t_data -> flags;
         self -> bytes = t_data -> bytes;
 
         t_data -> byte_count = 0;

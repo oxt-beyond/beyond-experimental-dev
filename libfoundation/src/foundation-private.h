@@ -189,7 +189,17 @@ enum
     // OXT-Beyond: The block has become too small twice (or more often), so
     // the string is one that is added to again and again. This says nothing
     // while the capacity is 0. (See __MCMemoryGrow.)
-    kMCStringFlagIsGrowing = 1 << 9
+    kMCStringFlagIsGrowing = 1 << 9,
+    
+    // All flags that are about the characters: a string that takes over those of
+    // another one takes these with them.
+    kMCStringFlagsOfChars = kMCStringFlagIsNotNative |
+                            kMCStringFlagIsBasic |
+                            kMCStringFlagIsChecked |
+                            kMCStringFlagIsTrivial |
+                            kMCStringFlagHasNumber |
+                            kMCStringFlagCanBeNative |
+                            kMCStringFlagIsNotNumber
 };
 
 enum

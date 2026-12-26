@@ -89,3 +89,33 @@ on TestCompareTextByCodepoint
    TestAssert "the euro sign comes after a-acute, ignoring case", tEuro > tAAcute
    TestAssert "OE ligature comes after y-diaeresis, ignoring case", numToCodepoint(0x0152) > numToCodepoint(0xFF)
 end TestCompareTextByCodepoint
+
+on TestSortCardsInternational
+   local tName, tKey, tNames
+   create invisible stack "TestSortCardsInternational"
+   set the defaultStack to "TestSortCardsInternational"
+   repeat for each item tName in "cote,Cota,b," & numToCodepoint(0xE4) & ",a"
+      if tName is not "cote" then create card
+      set the name of this card to tName
+   end repeat
+
+   sort cards of stack "TestSortCardsInternational" international by the short name of this card
+   put sortedNames() into tNames
+   TestAssert "with their names", tNames is "a," & numToCodepoint(0xE4) & ",b,Cota,cote"
+   sort cards of stack "TestSortCardsInternational" descending international by the short name of this card
+   TestAssert "from the last to the first", sortedNames() is "cote,Cota,b," & numToCodepoint(0xE4) & ",a"
+
+   put "xyz" into tKey
+   sort cards of stack "TestSortCardsInternational" international by tKey
+   TestAssert "one key for all of them keeps their order", sortedNames() is "cote,Cota,b," & numToCodepoint(0xE4) & ",a"
+
+   delete stack "TestSortCardsInternational"
+end TestSortCardsInternational
+
+private function sortedNames
+   local tNames, tIndex
+   repeat with tIndex = 1 to the number of cards of stack "TestSortCardsInternational"
+      put comma & the short name of card tIndex of stack "TestSortCardsInternational" after tNames
+   end repeat
+   return char 2 to -1 of tNames
+end sortedNames
