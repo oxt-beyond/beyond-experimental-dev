@@ -29,7 +29,7 @@
 				
 				'../prebuilt/libopenssl.gyp:libopenssl_headers',
 
-				'../prebuilt/thirdparty.gyp:thirdparty_prebuilt_pcre',
+				'../prebuilt/thirdparty.gyp:thirdparty_prebuilt_pcre2',
 				'../prebuilt/thirdparty.gyp:thirdparty_prebuilt_jpeg',
 				'../prebuilt/thirdparty.gyp:thirdparty_prebuilt_gif',
 				'../prebuilt/thirdparty.gyp:thirdparty_prebuilt_png',

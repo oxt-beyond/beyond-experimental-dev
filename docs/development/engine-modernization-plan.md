@@ -472,9 +472,10 @@ After the earlier seams are proven, as several programmes:
 * Drawing goes through libgraphics already. Skia under it is years old, and cairo
   (1.15.2, a snapshot of 2015) makes the PDFs. Either can be replaced only with the
   drawing diff on every platform, printed PDFs too.
-* The other old libraries: libffi on all but Apple Silicon, and PCRE 1, whose
-  last release this is (PCRE 2 is another library, and must give `matchText` and
-  `replaceText` the same answers).
+* **Done:** PCRE 8.45, the last release of PCRE 1, is replaced by PCRE2 10.49, in a
+  mode that gives `matchText`, `matchChunk`, `replaceText` and `filter` the same
+  answers (`thirdparty/libpcre2/ORIGIN`).
+* The other old library: libffi, on all but Apple Silicon.
 
 ### Phase 7: build system and compilers
 

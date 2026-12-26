@@ -988,7 +988,10 @@ bool MCUnicodeFirstIndexOf(const void *p_string, uindex_t p_string_length, bool 
         return false;
     
     // Shortcut for native char - for which we are sure to have only one char to compare, and no composing characters
-	if (p_needle_length == 1)
+	// OXT-Beyond: only for a string that is not native. A needle that is not
+	//   can be one of a native string too, whose chars were then read two at a
+	//   time, as one: the offset of a Chinese character in "back" was 1.
+	if (p_needle_length == 1 && !p_string_native)
 	{
 		codepoint_t t_needle;
 		bool t_ok_fast;
@@ -1003,10 +1006,15 @@ bool MCUnicodeFirstIndexOf(const void *p_string, uindex_t p_string_length, bool 
 			t_ok_fast = t_needle < 0xd800; /* Needle is in BMP */
 		}
 
+		// OXT-Beyond: a char that is another one or two when normalized, as
+		//   some letters of Hindi are, was looked for as it is and not found
+		if ((p_option == kMCUnicodeCompareOptionNormalised ||
+		     p_option == kMCUnicodeCompareOptionCaseless) &&
+		    MCUnicodeGetBinaryProperty(t_needle, kMCUnicodePropertyFullCompositionExclusion))
+			t_ok_fast = false;
+
 		if (t_ok_fast)
 		{
-			// if we got here, the string should not have been native.
-			MCAssert(!p_string_native);
 			return MCUnicodeFirstIndexOfChar((const unichar_t *)p_string, p_string_length, t_needle, p_option, r_index);
 		}
 	}
@@ -1055,11 +1063,17 @@ bool MCUnicodeLastIndexOf(const void *p_string, uindex_t p_string_length, bool p
         return false;
     
     // Shortcut for native char - for which we are sure to have only one char to compare, and no composing characters
-    if (p_needle_length == 1 && *(codepoint_t *)p_needle < 0x10)
+    // OXT-Beyond: only for a string that is not native, as above.
+    if (p_needle_length == 1 && !p_string_native)
     {
-        // if we got here, the string should not have been native.
-        MCAssert(!p_string_native);
-        return MCUnicodeLastIndexOfChar((const unichar_t *)p_string, p_string_length, *(codepoint_t *)p_needle, p_option, r_index);
+        codepoint_t t_needle;
+        if (p_needle_native)
+            t_needle = *reinterpret_cast<const char_t *>(p_needle);
+        else
+            t_needle = *reinterpret_cast<const unichar_t *>(p_needle);
+        
+        if (t_needle < 0x10)
+            return MCUnicodeLastIndexOfChar((const unichar_t *)p_string, p_string_length, t_needle, p_option, r_index);
     }
     
     // Create filter chains for the strings being searched
@@ -1080,7 +1094,8 @@ bool MCUnicodeLastIndexOf(const void *p_string, uindex_t p_string_length, bool p
         {
             // Do a fresh string comparison at this point
             t_string_filter->MarkText();
-            uindex_t t_offset = p_string_length - t_string_filter->GetMarkedLength();
+            // OXT-Beyond: up to the end of this codepoint, not to its beginning
+            uindex_t t_offset = p_string_length - (t_string_filter->GetMarkedLength() - 1);
             uindex_t t_string_matched_len, t_needle_matched_len;
             MCUnicodeSharedSuffix(p_string, t_offset, p_string_native, p_needle, p_needle_length, p_needle_native, p_option, t_string_matched_len, t_needle_matched_len);
             if (t_needle_matched_len == p_needle_length)

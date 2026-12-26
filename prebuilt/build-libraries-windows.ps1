@@ -550,7 +550,7 @@ function Build-Thirdparty {
     New-Item -ItemType Directory -Force -Path (Join-Path $t 'lib') | Out-Null
     # The libraries of build-thirdparty.bat (lib_versions.inc: CORE, NATIVE
     # and DESKTOP for win32, without iODBC, which Windows does not use)
-    $names = @('cairo', 'ffi', 'gif', 'jpeg', 'mysql', 'pcre', 'png', 'pq', 'sqlite', 'xml', 'xslt', 'z', 'zip', 'skia')
+    $names = @('cairo', 'ffi', 'gif', 'jpeg', 'mysql', 'pcre2', 'png', 'pq', 'sqlite', 'xml', 'xslt', 'z', 'zip', 'skia')
     foreach ($n in $names) {
         Copy-Item -LiteralPath (Join-Path $libDir "lib$n.lib") -Destination (Join-Path $t 'lib')
     }

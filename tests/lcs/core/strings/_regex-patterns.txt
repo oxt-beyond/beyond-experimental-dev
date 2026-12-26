@@ -1,0 +1,760 @@
+-- letters, dots and alternatives
+abc	xabcabc		x##
+abc	ab	no
+a.c	abc		#
+a.c	a␊c	no
+a.c	a␍c		#
+cat|category	category		#egory
+a|b|	xb		xb
+	abc		abc
+(a|ab)(c|bcd)(d*)	abcd	1-1 2-4 5-4	#
+-- quantifiers
+a*	baac		baac
+ba*	baac		#c
+a+?	caaa		c###
+(a*?)b	aab	1-2	#
+a{2}	aaaaa		##a
+a{2,}	aaaaa		#
+a{2,3}	aaaaa		##
+a{2,3}?	aaaaa		##a
+(ab){2}	ababab	3-4	#ab
+(a|b){2,3}c	xabbac	5-5	xa#
+(a){0}b	ab		a#
+x{0}y	xy		x#
+a{,3}	aaa{,3}		aa#
+a{,3}	aaa	no
+a{ 1,2 }	aa{ 1,2 }		a#
+a{ 1,2 }	aa	no
+a{1, 2}	aa{1, 2}		a#
+a{1, 2}	aa	no
+a{,}	a{,}		#
+a{	a{		#
+a{b}	a{b}		#
+a{1	a{1		#
+a{1,2	a{1,2		#
+{1}	{1}	error
+a{2,1}	aa	error
+a{65536}	a	error
+*a	*a	error
++	+	error
+a**	a	error
+(?:a+)+	aaa		#
+-- possessive and atomic
+a++b	aaab		#
+a++a	aaa	no
+a*+b	aaab		#
+a?+a	a	no
+a?+a	aa		#
+(?>a+)b	aab		#
+(?>a+)ab	aab	no
+(?>a|ab)c	abc	no
+(a+|b)++c	aabbc	4-4	#
+"[^"]*+"	say "hi" and "bye"		say # and #
+(ab)?+ab	ab	no
+(ab)?+ab	abab	1-2	#
+a{1,2}+a	aa	no
+a{1,2}+a	aaa		#
+-- escapes
+\t\n\r\f\e\a	␉␊␍␌␛␇		#
+\x41\x{42}\x4	AB␄		#
+\xg	␀g		#
+\x	a␀		a#
+\x{}	x	error
+\x{}	␀{}	error
+\x{g}	␀{g}	error
+\x{263A}	a☺		a#
+\x{10000}	a	error
+\101\060	A0		#
+\012	␊		#
+\0	␀		#
+\08	␀8		#
+\400	Ā		#
+\o{101}	A		#
+\o{9}	␀	error
+\8	8		#
+\9	9		#
+\81	81		#
+\18	␁8		#
+(a)\8	a8	1-1	#
+\y\i\j\m\q\J\M\O\T\Y	yijmqJMOTY		#
+\F	F		#
+\é	é		#
+\-\_\@\/	-_@/		#
+\l	l	error
+\L	L	error
+\u0041	A	error
+\U	U	error
+\N{U+41}	A	error
+\cA\ca\c[	␁␁␛		#
+\c:	z		#
+\c␁	A		#
+\cé	a	error
+a\	a	error
+\Qa.b*\E+	a.b**		#
+\Qa\E\Qb\E	ab		#
+\Q\E	a		a
+\Qab	abab		##
+a\Eb	ab		#
+a\Q\E+	aaa		#
+-- the letters with a meaning
+\d+	ab123		ab#
+\D+	12ab3		12#3
+\w+	-ab_1-		-#-
+\W+	ab- c		ab#c
+\s+	a ␉␊␍␌b		a#b
+\S+	 ab 		 # 
+\d	٣	no
+\w	é	no
+\w	Ж	no
+\W	é		#
+\s	‹A0›	no
+\h+	a ␉‹A0›‹2003›b		a#b
+\H+	 ab		 #
+\v+	a␊␋␌␍‹85›‹2028›b		a#b
+\V+	␊ab		␊#
+\R	a␍␊b		a#b
+\R	a␋b		a#b
+\R	a‹85›b		a#b
+\R	a‹2028›b		a#b
+\R+	a␊␍␊␍␊b		a#b
+\N+	ab␊c		#␊#
+\C+	ab␊c		#
+a\Kb	ab		a#
+a\Kb	cabab		ca#a#
+(a\K)b	ab	1-1	a#
+\bcat\b	a cat sat		a # sat
+\bcat\b	concat	no
+\Bcat	cat	no
+\Bcat	concat		con#
+\bé	é	no
+-- the vertical tab is no space on its own, and one in a class
+a\sb	a␋b	no
+a\sb	a b		#
+a\Sb	a␋b		#
+a\Sb	a b	no
+a[\s]b	a␋b		#
+a[^\s]b	a␋b	no
+a[\S]b	a␋b	no
+a[[:space:]]b	a␋b		#
+a[[:blank:]]b	a␋b	no
+a[[:blank:]]b	a␉b		#
+-- anchors and lines
+^b	a␊b	no
+^b	b		#
+(?m)^b	a␊b		a␊#
+b$	b␊		#␊
+b$	b␊␊	no
+b$	b␍␊	no
+b$	b		#
+(?m)a$	ab␊a␊b		ab␊#␊b
+a\Z	a␊		#␊
+a\z	a␊	no
+a\z	a		#
+\Aa	ba	no
+\Aa	ab		#b
+\Ga	aab		##b
+\Ga	ba	no
+^	ab		ab
+$	ab		ab
+^a	aaa		#aa
+(^a)	aaa	1-1	###
+^$			
+(?m)^$	a␊␊b		a␊␊b
+^*a	ba	error
+a^b	a^b	no
+(?s)a.b	a␊b		#
+(?s)^.*$	a␊b␊		#
+.*	ab␊cd		#␊cd
+(.*)b	ab␊cb	1-1	#␊#
+(.*)\n(.*)	ab␊cd	1-2 4-5	#
+-- classes
+[abc]+	xcab		x#
+[^abc]+	abxyc		ab#c
+[a-c]+	xcab		x#
+[a-]+	x-a		x#
+[-a]+	x-a		x#
+[]a]+	x]a		x#
+[^]a]+	]xa		]#a
+[\]a]+	x]a		x#
+[a\-c]+	b-c		b#
+[\x41-\x43]+	xBCD		x#D
+[\d\s]+	a1 2b		a#b
+[^\d\s]+	1ab2		1#2
+[\w.]+@[\w.]+	to me.you@example.org now		to # now
+[\d-z]+	a1-z		a#
+[a-\d]+	b1-a	error
+[\d-\s]+	a1- b		a#b
+[[:digit:]-z]+	a1-z		a#
+[z-a]	b	error
+[\b]	a␈		a#
+[\B]	B		#
+[\R]	R		#
+[\R]	␊	no
+[\X]	X		#
+[\A\Z\z\G\K\C]+	xAZzGKCx		x#x
+[\N]	N	error
+[\h\v]+	a ␉b		a#b
+[\H]+	 ab		 #
+[\y\q]	q		#
+[\8\9]+	a89		a#
+[\Q]a\E]+	x]a		x#
+[a\Q\E-c]+	xa-c		x#
+[\s\S]+	a␊b		#
+[^\s\S]	a	no
+[^\r]+	␍ab		␍#
+[é-ü]+	aéêüz		a#z
+[А-я]+	x Привет		x #
+[^А-я]+	Привет you		Привет#
+[^a]	a☺		a#
+[a	a	error
+[]	]	error
+[^]	]	error
+a]	a]		#
+[[:alpha:]]+	1ab2		1#2
+[[:^alpha:]]+	a12b		a#b
+[[:alnum:][:punct:]]+	 a1! 		 # 
+[[:upper:]][[:lower:]]+	the Word		the #
+[[:word:]]+	-a_1-		-#-
+[[:xdigit:]]+	xBEEf		x#
+[[:ascii:]]+	éabé		é#é
+[[:cntrl:]]	a␁		a#
+[[:print:]]+	␁a b␁		␁#␁
+[[:graph:]]+	 ab 		 # 
+[[:foo:]]	a	error
+[[.a.]]	a	error
+[[=a=]]	a	error
+[:alpha:]	a	error
+[[:alpha:]	:	error
+[[a]	[		#
+[a[b]	[		#
+-- letters of either case
+(?i)ABC	xabc		x#
+(?i)[a-c]+	xABC		x#
+(?i)[^a]	Ab		A#
+(?i)é	É	no
+(?i)é	é		#
+(?i)ж	Ж	no
+(?i)k	K	no
+(?i)k	K		#
+a(?i)b	aB		#
+a(?i)b	AB	no
+a(?i:b)c	aBc		#
+a(?i:b)c	aBC	no
+((?i)a)b	Ab	1-1	#
+((?i)a)b	AB	no
+(?i)a(?-i)b	Ab		#
+(?i)a(?-i)b	AB	no
+a(?i)b|c	aB		#
+a(?i)b|c	C		#
+(?i)(a)\1	aA	1-1	#
+(?i)[[:upper:]]	a		#
+(?i)\x41	a		#
+-- options
+(?x) a b # comment␊ c	abc		#
+(?x)a\ b[ ]c	a b c		#
+(?x)a#	a		#
+(?xx)a [ b]	a 		#
+(?xx)a [ b]	ab		#
+(?U)a+	aaa		###
+(?U)a+?	aaa		#
+(?s-i)a	A	no
+(?i-i)a	A	no
+(?x-i-i)a b	ab		#
+(?-)a	a		#
+(?)a	a		#
+(?X)\y	y	error
+(?X)\d	1		#
+(?J)(?<n>a)|(?<n>b)	b	- 1-1	#
+(?i	i	error
+a(?#a comment)b	ab		#
+a(?#a comment	a	error
+-- groups
+(a)(b)(c)	xabc	2-2 3-3 4-4	x#
+((a)(b))	ab	1-2 1-1 2-2	#
+(a)|(b)	b	- 1-1	#
+(a)?b	b		#
+(a)?b	ab	1-1	#
+(a)*	aab	2-2	#b
+(a|b)*	abc	2-2	#c
+(?:a)(b)	ab	2-2	#
+()a	a	1-0	#
+(	(	error
+)	)	error
+a)	a)	error
+(a	a	error
+(?|(a)|(b))(c)	bc	1-1 2-2	#
+(?|(a)(b)|(c))(d)	cd	1-1 - 2-2	#
+(?|(a)|(b))\1	bb	1-1	#
+(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)	abcdefghijkl	1-1 2-2 3-3 4-4 5-5 6-6 7-7 8-8 9-9 10-10 11-11 12-12	#
+-- names
+(?<year>[0-9]{4})-(?<month>[0-9]{2})	on 2026-12-26	4-7 9-10	on #-26
+(?P<year>[0-9]{4})	2026	1-4	#
+(?'year'[0-9]{4})	2026	1-4	#
+(?<n>a)\k<n>	aa	1-1	#
+(?<n>a)\k'n'	aa	1-1	#
+(?<n>a)\k{n}	aa	1-1	#
+(?<n>a)\g{n}	aa	1-1	#
+(?<n>a)(?P=n)	aa	1-1	#
+(?<n>a)\k	ak	error
+(?<n>a)(?<n>b)	ab	error
+(?<1n>a)	a	error
+(?<n	a	error
+(?<>a)(b)	ab	error
+(?''a)(b)	ab	1-1 2-2	#
+(?P<>a)(b)	ab	1-1 2-2	#
+\k<n>	a	error
+(?<_a1>b)	b	1-1	#
+-- back references
+(a|b)\1	abba	2-2	a#a
+(.)(.)\2\1	xabbax	2-2 3-3	x#x
+\b(\w+) \1\b	it was was there	4-6	it # there
+(a)\2	aa	error
+\1(a)	aa	no
+(\1a|b)+	bba	2-3	#
+(a)\g1	aa	1-1	#
+(a)\g{1}	aa	1-1	#
+(a)(b)\g{-1}	abb	1-1 2-2	#
+(a)(b)\g{-2}	aba	1-1 2-2	#
+(a)\g{-2}	aa	error
+\g	g	error
+(a)?\1b	b	no
+(a)?\1b	aab	1-1	#
+(a)|\1b	b	no
+(a\1?){3}	aaaaaa	4-6	#
+(a|ab\1?)c	abc	no
+(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)\10	abcdefghijj	1-1 2-2 3-3 4-4 5-5 6-6 7-7 8-8 9-9 10-10	#
+(a)\10	a␈	1-1	#
+(aa|a(*ACCEPT)b\1?)c	ab	1-1	#b
+-- looking ahead and behind
+a(?=b)	aab		a#b
+a(?!b)	aba		ab#
+(?=(a+))a	xaab	2-3	x##b
+(?=(a+))	xaab	2-3	xaab
+(?!(a))b	ab		a#
+(?<=a)b	bab		ba#
+(?<!a)b	abb		ab#
+(?<=a|bc)d	bcd		bc#
+(?<=(a))b	ab	1-1	a#
+(?<=a+)b	aab	error
+(?<=^|,)b	a,b		a,#
+(?<=\d{3})x	12x123x		12x123#
+(?<=a\Kb)c	abc		a#
+(?=ab)a	aab		a#b
+(?=a)*b	ab		a#
+(?=a){3}a	a		#
+(?!a)+b	ab		a#
+(?=a\Kb)ab	ab		a#
+(?:(?=(a))ab|a(c))+	acac	3-3 4-4	#
+(?=.*b)a	aab		##b
+(?s)(?=.*b)a	aab		##b
+(?s)(?=.*b)a	cab	no
+(?=b)a*b	ab	no
+(?=b)a*b	b	no
+(?=b)a*b	bb		#b
+(?<![\w.])\d+(?![\w.])	a1 2 3.4 5		a1 # 3.4 #
+-- conditions
+(a)?(?(1)b|c)	ab	1-1	#
+(a)?(?(1)b|c)	c		#
+(a)?(?(1)b)	ab	1-1	#
+(a)?(?(1)b)	b		b
+(?<n>a)?(?(<n>)b|c)	ab	1-1	#
+(?<n>a)?(?(<n>)b|c)	c		#
+(?<n>a)?(?('n')b|c)	ab	1-1	#
+(?<n>a)?(?('n')b|c)	c		#
+(?<n>a)?(?(n)b|c)	ab	1-1	#
+(?<n>a)?(?(n)b|c)	c		#
+(?(2)a|b)(c)(d)	bcd	2-2 3-3	#
+(?(1)a|b|c)(d)	bd	error
+(?(?=a)ab|cd)	ab		#
+(?(?=a)ab|cd)	cd		#
+(?(?!a)cd|ab)	ab		#
+(?(?!a)cd|ab)	cd		#
+(?(?<=a)b|c)	ab		a#
+(?(?<=a)b|c)	cc		##
+(?(+1)a|b)(c)	bc	2-2	#
+(a)(?(-1)b|c)	ab	1-1	#
+(?(DEFINE)(a))(?1)b	ab		#
+(?(DEFINE)(?<n>a))(?&n)b	ab		#
+(?(DEFINE)a|b)	a	error
+(?<DEFINE>a)?(?(DEFINE)b|c)	ab	1-1	#
+(?<DEFINE>a)?(?(DEFINE)b|c)	c		#
+(?(x)a)	a	error
+(?(	a	error
+(?(R)a|b)	b		#
+(?(R1)a|b)	b		#
+(?(R9)a|b)	b		#
+((?(R1)a|b)(?:c(?1))?)	bca	1-3	#
+-- a group by its number or its name again
+\((?:[^()]++|(?R))*\)	f(a(b)c)(d		f#(d
+\((?:[^()]++|(?R))*\)	((a)		(#
+^(\((?:[^()]|(?1))*\))$	(a(b)c)	1-7	#
+(a|b)(?1)	ab	1-1	#
+(?<n>a|b)(?&n)	ab	1-1	#
+(?<n>a|b)(?P>n)	ab	1-1	#
+(?<n>a|b)\g<n>	ab	1-1	#
+(a|b)\g'1'	ab	1-1	#
+(a|b)\g<-1>	ab	1-1	#
+(a|b)(?-1)	ab	1-1	#
+(?+1)(a|b)	ab	2-2	#
+(?1)	a	error
+(?2)(a)	a	error
+(?&n)	a	error
+^((.)(?1)\2|.)$	abcba	1-5 1-1	#
+^((.)(?1)\2|.)$	aaaa	no
+^((.)(?1)\2|.)$	aba	1-3 1-1	#
+^(.|(.)(?1)\2)$	aba	1-3 1-1	#
+^(.|(.)(?1)\2)$	abcba	no
+^(.|(.)(?1)\2)$	a	1-1	#
+(a(?1)?b)	aabb	1-4	#
+(?1)(a|ab)c	abac	no
+(?1)(a|ab)c	aabc	2-3	#
+^(a|b(?1)c)$	bbacc	1-5	#
+(?(R)a*(?1)|((?R))b)	aaaabcde	no
+-- verbs
+a(*ACCEPT)b	ac		#c
+(a(*ACCEPT)b)c	ax	1-1	#x
+((a)(b(*ACCEPT)c|d))e	abx	1-2 1-1 2-2	#x
+(?=(a(*ACCEPT)b))a	ax	1-1	#x
+a(*FAIL)|b	ab		a#
+a(*F)|b	ab		a#
+a+(*COMMIT)b	aac	no
+a+(*COMMIT)b	caab		c#
+a+(*PRUNE)b	aacab		aac#
+a+(*SKIP)b|a	aac	no
+a(*THEN)b|ac	ac		#
+(a(*THEN)b|ac)	ac	1-2	#
+(?:a(*MARK:x)b)(*SKIP:x)c|b	abd		a#d
+a(*:x)b	ab		#
+(*COMMIT)b	ab		a#
+(a(*COMMIT)b|c)	ac	no
+a(*NOSUCH)b	ab	error
+a(*FAIL	a	error
+(?!a(*COMMIT)b)a	ac		#c
+(?=a(*COMMIT)b|a)a	ac	no
+(?=a(*THEN)b|a)a	ac		#c
+-- at the start of a pattern
+(*UCP)\w+	-éЖ1_-		-#-
+(*UCP)\d+	a٣4		a#
+(*UCP)\s	‹2003›		#
+(*UCP)[[:alpha:]]+	1éЖ		1#
+(*UCP)\bé	é		#
+(*UCP)(?i)ж	Ж	no
+(*UTF16)(?i)ж	Ж		#
+(*UTF)(?i)ж	Ж		#
+(*UTF8)a	a	error
+(*UTF).	😀		#
+.	😀		##
+(*CR)a.b	a␊b		#
+(*CR)a.b	a␍b	no
+(*CR)(?m)^b	a␍b		a␍#
+(*CR)(?m)^b	a␊b	no
+(*LF)a.b	a␍b		#
+(*CRLF)a.b	a␊b		#
+(*CRLF)(?m)^b	a␍␊b		a␍␊#
+(*ANYCRLF)(?m)^b	a␍b		a␍#
+(*ANYCRLF)(?m)^b	a␊b		a␊#
+(*ANYCRLF)(?m)^b	a␍␊b		a␍␊#
+(*ANY)(?m)^b	a‹2028›b		a‹2028›#
+(*BSR_ANYCRLF)\R	‹2028›	no
+(*BSR_ANYCRLF)\R	␍␊		#
+(*BSR_UNICODE)\R	‹2028›		#
+(*NO_START_OPT)ab	xab		x#
+(*NO_AUTO_POSSESS)a+b	aab		#
+(*LIMIT_MATCH=3)a*b	aaaaaac	no
+(*LIMIT_MATCH=3)a*b	b		#
+(*LIMIT_RECURSION=1000)a	a		#
+a(*UCP)	a	error
+-- kinds of characters
+\pL+	1éЖ2		1#2
+\p{Lu}	aB		a#
+\p{^Lu}	Ba		B#
+\P{Lu}+	BaB		B#B
+\p{Nd}+	a٣4		a#
+\p{Greek}+	aαβ		a#
+\p{Cyrillic}+	aЖж		a#
+\p{Han}	a漢		a#
+\p{Latin}+	1aé		1#
+\p{L&}+	1aЖ		1#
+\p{Any}	␊		#
+\p{Xan}+	-aé1-		-#-
+\p{Xwd}+	-aé_1-		-#-
+\p{Xsp}+	a ‹2003›b		a#b
+\p{Xps}	␋		#
+\p{Common}	a1		a#
+\p{Foo}	a	error
+\p	p	error
+\p{	p	error
+[\p{Lu}\d]+	aB1c		a#c
+[^\p{Lu}\d]+	B1cd		B1#
+(?i)\p{Lu}	a	no
+(?i)[\p{Lu}]	a	no
+[^\pL\S]	é	no
+[^\pL\S]	‹2003›		#
+[^\pL\S]	 		#
+[^\pN\D]	☺		#
+[^\pN\D]	1	no
+[^\P{L}\D]	é	no
+\X	e‹301›a		##
+\X	a		#
+(\X)(\X)	e‹301›a	1-1 2-2	#
+\pM	e‹301›		e#
+-- programs watching a match
+a(?C)b	ab		#
+a(?C1)b	ab		#
+a(?C256)b	ab	error
+-- a pattern ends at a null character
+a␀[	a		#
+␀	a		a
+-- letters, digits and the underscore, by their Unicode properties
+(*UCP)\w	‿	no
+(*UCP)\w	_		#
+(*UCP)\w	é		#
+(*UCP)\w	‹300›	no
+(*UCP)\w	b		#
+(*UCP)\W	‿		#
+(*UCP)\W	_	no
+(*UCP)\W	ᜒ		#
+(*UCP)\w+	ab‿		#‿
+(*UCP)\w+	ae‹301›		#‹301›
+(*UCP)\w+	_‿		#‿
+(*UCP)\w{2}	a‿	no
+(*UCP)\w{2}	a_		#
+(*UCP)\w{2,3}	aa‿		#‿
+(*UCP)\w+?-	a‿-	no
+(*UCP)\w+?-	a_-		#
+(*UCP)\w+?$	a‿	no
+(*UCP)\W+?a	‿-a		#
+(*UCP)(?U)\W+	␍		#
+(*UCP)[\w]	‿	no
+(*UCP)[\w]	_		#
+(*UCP)[\w]	é		#
+(*UCP)[^\w]	‿		#
+(*UCP)[^\w]	_	no
+(*UCP)[^\w]	‹300›		#
+(*UCP)[\W]	‿		#
+(*UCP)[\W]	ᜒ		#
+(*UCP)[]\w]	g		#
+(*UCP)[\w]+	aé_²ª×		#×
+(*UCP)[\w]+	_‿		#‿
+(*UCP)[^\w]+	aé_²ª×		aé_²ª#
+(*UCP)a\b	a‿		#‿
+(*UCP)\b‿	a‿		a#
+(*UCP)\Ba	‿a	no
+(*UCP)\B	f‿at		f‿at
+(*UCP).\b	_‿t		###
+(*UCP)[[:<:]]\w+	-éa		-#
+(*UCP)[[:<:]]	-‿	no
+(*UCP)[[:>:]]	aé-		aé-
+(*UCP)[[:>:]].	‿a	no
+[[:<:]]\w+	-ab		-#
+[[:<:]]a	éa		é#
+\w+[[:>:]]	ab-		#-
+(*UTF)(*UCP)\w+	ab‿		#‿
+(*UTF)(*UCP)\w+?-	a‿-	no
+(*UTF)(*UCP)\w+?-	ab-		#
+(*UTF)(*UCP)\w{2}	a‿	no
+(*UTF)(*UCP)[\w]+	aé_‿		#‿
+(*UTF)(*UCP)[[:>:]]	‿a		‿a
+\p{Xwd}	‿	no
+\p{Xwd}	_		#
+\p{Xwd}	b		#
+\P{Xwd}	‿		#
+\p{Xwd}+?	b		#
+\p{Xwd}{2}	a‿	no
+[\p{Xwd}]	‿	no
+[\p{Xwd}]	_		#
+[\p{Xwd}]	‹35A›B		‹35A›#
+[^\p{Xwd}]	‿		#
+[\P{Xwd}]+	␙‹35A›		#
+(*UCP)\w+\pN	a1		#
+(*UCP)\w+\p{Greek}	aα		#
+(*UCP)\w+\p{Xwd}	ab		#
+(*UCP)\pL+\w	ab		#
+-- classes by name and their Unicode properties
+[[:word:]]	‿	no
+(*UCP)[[:word:]]	‿	no
+(*UCP)[[:word:]]	_		#
+(*UCP)[[:cntrl:]]	‹85›	no
+(*UCP)[[:cntrl:]]	␁		#
+(*UCP)[[:xdigit:]]+	d０		#０
+(*UCP)[[:xdigit:]]+	B		#
+(*UCP)(?i)[[:upper:]]	a		#
+(*UCP)(?i)[[:upper:]]	1	no
+(*UCP)(?i)[[:upper:]]?+b	b	no
+(*UCP)[[:upper:]]	É		#
+(*UCP)[[:upper:]]	é	no
+(*UCP)[[:digit:]]	٣		#
+(*UCP)[[:space:]]	‹2003›		#
+(*UCP)[[:blank:]]	‹2003›		#
+(*UCP)[[:punct:]]	«		#
+(*UCP)[[:punct:]]	+		#
+(*UCP)[[:^alpha:]]	é	no
+(*UCP)[[:graph:]]	é		#
+(*UCP)[[:graph:]]	 	no
+(*UCP)[[:print:]]	é		#
+(*UCP)[[:print:]]	␁	no
+-- a script is the characters of that script, not all that are used with it
+\p{Yi}	、	no
+\p{Han}	〆	no
+\p{Han}	語		#
+\p{Arabic}	‹650›	no
+\p{Arabic}	ب		#
+-- a class that leaves out a property
+[^\pL[:^digit:]]	☺		#
+[^\pL[:^digit:]]	1		#
+[^\pL[:^digit:]]	 	no
+[^\pL[:^space:]]	☺		#
+[^\pL[:^space:]]	 		#
+(*UTF)[^\pL\S]	☺		#
+(*UTF)[^\pL\S]	‹2003›		#
+(*UTF)[^\pN\D]	☺		#
+(*UTF)[^\pN\D]	1	no
+(*UTF)[^\pN\D]	é	no
+[^\pL\S\x{100}-\x{ffff}]	☺	no
+[^\pL\S\x{100}-\x{ffff}]	 		#
+[^\P{Any}\S]	☺		#
+[^\P{Any}\S]	 		#
+[^\P{Any}\S]	a	no
+-- (?X) in a group
+(?:(?X)a)\y	ay		#
+((?X)a)\y	ay	1-1	#
+(?X)(?:(?-X)\y)	y		#
+-- (?x) leaves out nothing but spaces and line ends
+(?x)a‹2028›b	a‹2028›b		#
+(?x)a‹85›b	a‹85›b		#
+(?x)a‹A0›b	a‹A0›b		#
+(?x)‹2029›		no
+-- a group in brackets once more, by its name or its number
+(?<n>a|ab)\g<n>c	aabc	no
+(?<n>a|ab)\g'n'c	aabc	no
+(?<n>a|ab)(?&n)c	aabc	no
+(?<n>a|ab)(?P>n)c	aabc	no
+(a|ab)\g<1>c	aabc	no
+((a)\g<2>)b	aab	1-2 1-1	#
+((a)\g'2')b	aab	1-2 1-1	#
+((a)\g<-1>)b	aab	1-2 1-1	#
+(a+?)b(?1)a	abaa	1-1	#
+(a)(*SKIP)b|(?1)c	aac	no
+(?1)?c(a|b)	aca	3-3	#
+-- a group with a reference to itself
+(?<n>a|ab\k<n>?)c	abc	no
+(?J)(?<n>a|ab\k<n>?)c|(?<n>x)	abc	no
+(?J)(?<n>x)|(?<n>a|ab\k<n>?)c	abc	no
+(?J)(?<n>x)?(?<n>a|ab\k<n>)c	abac	- 3-3	ab#
+(b|\1*)a	a	1-0	#
+(?J)(?<n>b|\k<n>*)a|(?<n>cc)	a	1-0	#
+(?J)(?<n>bc|(?<n>)\k<n>)a	a	1-0 1-0	#
+(b|\2*)(c|\1*)\1a	a	1-0 1-0	#
+(?J)(?<n>b|\k<m>*)(?<m>c|\k<n>*)\k<n>a|(?<n>cc)(?<m>cc)	a	1-0 1-0	#
+-- where a search starts
+(?(DEFINE)x)(?=b)a*b	b		#
+(?(DEFINE)x)(?=b)a*b	bb		##
+(*:x)(?=b)a*b	b		#
+(*COMMIT)[bB]	ab	no
+(*COMMIT)()b	ab	no
+(*COMMIT)(?:)b	ab	no
+(*COMMIT)b\1*()	ab	3-2	a#
+(|\N*){0}b	ab		a#
+(*CRLF)[^\r]	␍␊␊		␍##
+(*CRLF)[^\r]	␍␊ 		␍##
+(*CR)[^\r]a	␍a	no
+(?=\p{Any}*b)a	cab		c#b
+(?=[\s\S]*b)a	cab		c#b
+(?=(?s:.*)b)a	cab	no
+a?(?=b(*COMMIT)c|)d	bd	no
+a?(?=bc(*SKIP)d|)c	bcc		bc#
+a?(?=bc(*:m)(*SKIP:m)d|)c	bcc		bc#
+(?!\N|(?R))}|a	␊a	no
+-- an assertion more than once
+(?=(?(1)b|(a))){2}a	ab	1-1	#b
+(?=((?(1)1))){6}		1-0	
+(?i)(?=.*([A-Z](?(1)\1))){6}	syhfat	6-6	syhfat
+(?=a(*THEN)b)?a	ac	no
+-- conditions and groups
+(?(R80000)a|b)	b		#
+(?(R80000))			
+(?(?!(a))b|a)	ab		##
+(?(?!(a))b|a)	b		#
+(?(?!())b|a)	a		#
+(?=())b|()	a	- 1-0	a
+(?=(a))b|(.)	a	- 1-1	#
+(?:(?=(a))ab|(a)(c))	ac	- 1-1 2-2	#
+(b)*b	bb	1-1	#
+(ab|b)*b	abb	1-2	#
+(?:(b)|c)*b	bcb	1-1	#
+(?(DEFINE)((?|(?=(a))a|(b))+))()(?:(?1)x|ab)	ab	- - 1-0	#
+(?(R)(?|(?=(a))a|(b))+|()(?:(?R)x|ab))	ab	- 1-0	#
+^((?2)|x)(?:((?(3)a|(?=abc)()(?1)))|b)	abc	no
+-- verbs in an assertion
+(?!(*SKIP:a)a|.)c	bc		b#
+(?(?!(*SKIP:a)a|.)b|c)	c	no
+(?(?=(*SKIP)a)b|c)	c	no
+(?(?=(*COMMIT)a)b|c)	c	no
+(?(?=(*PRUNE)a)b|c)	c	no
+(?:(?=a(*THEN)b)?a|ac)	ac		#
+a(?=(*THEN)b)?|ac	ac		#
+(?!a(*THEN)b)a	ac		#c
+(?!a(*COMMIT)b)a	ac		#c
+(*THEN)b(?R)|	b		b
+-- (*ACCEPT) in an assertion
+(a(?=(*ACCEPT))\1)	aa	1-2	#
+(a(?=(*ACCEPT))(?:b|\1)*)	aabaa	1-5	#
+(a(?=(*ACCEPT))(?(1)a|b))	aa	1-2	#
+(a(?=(*ACCEPT))(?(1)a|b))	ab	no
+(?(?!(a)(*ACCEPT))b|a)	ab		##
+(?(?!()(*ACCEPT)))			
+(?(DEFINE)(?=(a(*ACCEPT)b)))(?1)c	ac		#
+(()*+|((*ACCEPT)))b		1-0 - 1-0	
+a(b(?<=(?:(*ACCEPT))ab)\1)c	abc	no
+(*UTF)a(b(?<=(?:(*ACCEPT))ab)(?i:\1))c	abc	no
+((?<=((*ACCEPT))a)\1?b)	aab	3-3 2-1	aa#
+((?<=((*ACCEPT))a)\1b)	aab	no
+-- looking behind
+(?<!\X{3})	a		a
+(?<=\X{2})a	bca		bc#
+(?<=\R{2})a	␊␊a		␊␊#
+(?<=\C{2})a	bca		bc#
+(?<=(?<!)+)	a	no
+(?<=(?<!b)+a)c	ac		a#
+((?<=\1{0}))	a	1-0	a
+(?<n>a+)(?<=\k<n>{0}a)b	aab	1-2	#
+(?<=(?(DEFINE)b)a)c	bac	no
+(?<=(?(DEFINE)b)a)c	ac	no
+(?<=(?(DEFINE)b){2}a)c	bac	no
+(?<=(?(DEFINE)1)).	Z	no
+(?<!(?(DEFINE)){2,})		no
+(?<=(?1))b|(a(?=(?<=(?2))b))|(a(?=(?<=(?1))b))	ab	no
+(?|())(?<=((?-2)(?-2))((?2)(?2))((?-2)(?-2))((?-2)(?-2))((?-2)(?-2))((?-2)(?-2))((?-2)(?-2))((?-2)(?-2)))		1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0	
+-- how many steps a match may take
+(*LIMIT_MATCH=)a	a	no
+(*LIMIT_MATCH=5)(a+)b|(?1)c|a+d	aaaaaaaaad	no
+(*LIMIT_MATCH=6)(a+)b|(?1)c|a+d	aaaaaaaaad		#
+(*LIMIT_MATCH=6)(\w)(?1)(?1)(?1)(?1)	abcde	no
+(*LIMIT_MATCH=7)(\w)(?1)(?1)(?1)(?1)	abcde	1-1	#
+-- more groups than there is room for
+()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()(((|(()*+)))(a))+	a	1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-1 1-0 1-0	#
+()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()((((?(48)b)|.)*)b?)a	bbba	1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-3 1-2	#
+()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()(?:(?!(b))c|b|()()z|(?=(x(*ACCEPT)y))x)+	xb	1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0	#
+()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()(a)(?(50)b|c)	abac	1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0 1-0	#ac
+(?J)()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()(?<n>x)?()(?<n>a)(?(n)b|c)	abac	3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 3-2 - 3-2	ab#
+-- from scripts
+(?i)<a href="([^"]*)"[^>]*>(.*?)</a>	see <A HREF="http://openxtalk.org" target="x">the <b>site</b></A>.	14-33 47-61	see #.
+^\s*(.*?)\s*$	  two words ␉	3-11	#
+^([^@\s]+)@((?:[-a-z0-9]+\.)+[a-z]{2,})$	someone@mail.example.org	1-7 9-24	#
+^([^@\s]+)@((?:[-a-z0-9]+\.)+[a-z]{2,})$	someone@example	no
+(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})	at 192.168.0.12.	4-6 8-10 12-12 14-15	at #.
+^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?!$)|$)){4}$	10.0.0.255		#
+^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?!$)|$)){4}$	10.0.0.256	no
+(\d\d?)/(\d\d?)/(\d{4}|\d\d)	12/26/2026	1-2 4-5 7-10	#
+#([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})	color:#FF8000;	8-9 10-11 12-13	color:#;
+(?m)^\s*(?:on|command|function)\s+(\w+)	local x␊  on mouseUp␊end mouseUp	14-20	local x␊#␊end mouseUp
+([^,"]+|"(?:[^"]|"")*")(?:,|$)	a,"b ""c"", d",e	1-1	###
+\s{2,}	a  b   c d		a#b#c d
+<[^>]+>	<p>Hello <b>you</b></p>		#Hello #you##
+(?<!\d)(\d{3})(?=(\d{3})+(?!\d))	1234567	no
+(.)\1+	aabbbcd	1-1	##cd
+^(?=.*\d)(?=.*[a-z])(?=.*[A-Z]).{8,}$	Passw0rdX		#
+^(?=.*\d)(?=.*[a-z])(?=.*[A-Z]).{8,}$	password	no
+coding[=:]\s*([-\w.]+)	# -*- coding: utf-8 -*-	15-19	# -*- # -*-
+(?s)/\*.*?\*/	a /* b␊c */ d		a # d
+(\w+)\s*=\s*(?:"([^"]*)"|(\S+))	name = "x y" n=3	1-4 9-11	# #

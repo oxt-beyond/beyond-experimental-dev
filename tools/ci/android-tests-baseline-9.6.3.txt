@@ -470,6 +470,12 @@ lcs: core/server/sessioncookie: TestSessionStrictMode  # 9.6.3 cannot compile th
 lcs: core/server/sessioncookie: TestSessionStrictModeNameAsBefore  # 9.6.3 cannot compile the script: the sessionStrictMode, new in 0.2.9
 lcs: core/server/sessioncookie: TestSessionStrictModeNotABoolean  # 9.6.3 cannot compile the script: the sessionStrictMode, new in 0.2.9
 lcs: core/strings/byteoffset: TestByteOffsetSkipToTheEnd  # 9.6.3 reads past the end of the data and the app stops; fixed in OXT-Beyond's engine (December 2026, #77)
+lcs: core/strings/characters-taken-out: TestAccentInTwoParts  # 9.6.3 takes a text for another one, or for no number, once a special character was taken out of it or its characters were counted; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/strings/characters-taken-out: TestNumberTheSpaceWasTakenOutOf  # 9.6.3 takes a text for another one, or for no number, once a special character was taken out of it or its characters were counted; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/strings/characters-taken-out: TestPlaceOfCharacterThatIsWrittenInTwoWays  # 9.6.3's offset of one special character finds it where it is not, or not where it is; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/strings/characters-taken-out: TestPlaceOfOneCharacter  # 9.6.3's offset of one special character finds it where it is not, or not where it is; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/strings/characters-taken-out: TestSignThatIsALetter  # 9.6.3 takes a text for another one, or for no number, once a special character was taken out of it or its characters were counted; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/strings/characters-taken-out: TestTextTheSpaceWasTakenOutOf  # 9.6.3 takes a text for another one, or for no number, once a special character was taken out of it or its characters were counted; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/codepointchunk: TestCodepointChunkAfterSurrogatePair  # 9.6.3's codepoint chunks are wrong after an emoji, fixed in #694
 lcs: core/strings/codepointchunk: TestCodepointChunkChange  # 9.6.3's codepoint chunks are wrong after an emoji, fixed in #694
 lcs: core/strings/codepointchunk: TestCodepointChunkMatchesRepeatForEach  # 9.6.3's codepoint chunks are wrong after an emoji, fixed in #694
@@ -502,6 +508,9 @@ lcs: core/strings/multiline-text: TestUnreadableText  # 9.6.3 cannot compile the
 lcs: core/strings/multiline-text: TestWhereAnExpressionGoes  # 9.6.3 cannot compile the script: multi-line text, new in beyond-experimental (#11)
 lcs: core/strings/nativize: TestNativeTextOfComposedCharacters  # 9.6.3 corrupts text that composes to native characters, fixed in #694
 lcs: core/strings/nativize: TestNativeTextWithUnmappableCharacter  # 9.6.3 corrupts text that composes to native characters, fixed in #694
+lcs: core/strings/regex-patterns: TestRegexMistakes  # 9.6.3 takes a mistake far into a pattern for "no match"; an error again in OXT-Beyond's engine (December 2026)
+lcs: core/strings/regex-patterns: TestRegexNoLongerMistakes  # 9.6.3's older PCRE cannot read these patterns; OXT-Beyond's engine has PCRE2 (December 2026)
+lcs: core/strings/regex-patterns: TestRegexPatterns  # 9.6.3's PCRE 8.39 leaves the first letter of "aca" out of a match of (?1)?c(a|b); PCRE 8.45 (OXT-Beyond 0.2.9) and PCRE2 do not
 lcs: core/strings/sort-by-error: TestAFailurePendingAroundACaughtErrorIsReported  # 9.6.3 ends the sort with an EMPTY error when the key's function fails (QC 24321); fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/sort-by-error: TestAnErrorTheKeyCaughtIsNotReported  # 9.6.3 ends the sort with an EMPTY error when the key's function fails (QC 24321); fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/sort-by-error: TestFailingKeyInAnExpressionReportsTheFirstError  # 9.6.3 ends the sort with an EMPTY error when the key's function fails (QC 24321); fixed in OXT-Beyond's engine (December 2026)

@@ -259,7 +259,7 @@ to 0.0.1.
   support release), curl (8.22.0) and ICU (78.3) are current, built from
   source for every platform, and so are the image and pattern libraries
   the engine compiles in (zlib 1.3.2, libpng 1.6.59, giflib 6.1.3,
-  libjpeg 9f, and PCRE 8.45, the last release of PCRE 1), and revXML's
+  libjpeg 9f and PCRE2 10.49), and revXML's
   libxml2 2.15.4 and libxslt 1.1.45, and revZip's libzip 1.12.1. On
   Windows and Linux x86-64 the browser widget and revBrowser use CEF 156
   (Chromium 156, from 2026); macOS has no CEF (its browser widget and

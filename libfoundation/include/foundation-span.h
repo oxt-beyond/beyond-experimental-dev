@@ -17,6 +17,10 @@
  * <http://www.gnu.org/licenses/>.
  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #ifndef __MC_FOUNDATION_SPAN_H__
 #define __MC_FOUNDATION_SPAN_H__
 
@@ -169,7 +173,8 @@ public:
         return
             MCAssert(m_span != nullptr &&
                      (m_index + p_offset) >= 0 &&
-                     (m_index + p_offset) < m_span->length()),
+                     // OXT-Beyond: the end is a place to be too, as for ++
+                     (m_index + p_offset) <= m_span->length()),
             m_index += p_offset,
             *this;
     }

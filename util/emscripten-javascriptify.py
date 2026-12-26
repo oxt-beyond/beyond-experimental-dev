@@ -102,16 +102,12 @@ asyncify_remove = [
     'CRYPTO_*', 'ASN1_*', 'asn1_*', 'kdf_*', 'v2i_*', 'i2r_*', 'X509*', 'x509*', 'SHA1*',
     'SHA256*', 'SHA512*', 'sha1_*', 'sha256_*', 'sha512_*', 'MD5*', 'md5_*', 'HMAC*', 'PEM_*',
     'PKCS*', 'OPENSSL_*', 'RAND_*',
-    # PCRE and the engine's regular expressions (regex.cpp), which set no
-    # callouts
+    # PCRE2 and the engine's regular expressions (regex.cpp), which set no
+    # callouts and no memory functions of their own. Of its static functions,
+    # the ones that call through a pointer and the ones that call those
     'MCR_compile*', 'MCR_exec*', 'MCR_free*', 'MCR_clearcache*',
-    'pcre16_*', 'match', 'match_ref', 'internal_dfa_exec', 'compile_regex', 'compile_branch',
-    'find_minlength', 'set_start_bits', 'find_fixedlength', 'could_be_empty_branch',
-    'auto_possessify', 'check_escape', 'add_to_class', 'add_list_to_class',
-    'add_not_list_to_class', 'first_significant_code', 'find_recurse', 'is_anchored',
-    'is_startline', 'find_firstassertedchar', 'compare_opcodes', 'get_chr_property_list',
-    'check_posix_syntax', 'read_repeat_counts', 'expand_workspace', 'adjust_recurse',
-    'get_othercase_range', 'set_table_bit', 'set_type_bits', 'set_nottype_bits',
+    'pcre2_*', '_pcre2_*', 'match', 'do_callout', 'parse_regex', 'compile_regex',
+    'compile_branch', 'compile_optimize_class', 'compile_class_*', 'compile_eclass_nested',
     # libpng, libjpeg and zlib: an image is decoded from data already read
     'png_*', 'jpeg_*', 'jinit_*', 'read_markers',
     'inflate*', 'deflate*', 'crc32*', 'adler32*', '_tr_*',

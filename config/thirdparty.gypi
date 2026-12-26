@@ -1,3 +1,7 @@
+# Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+# (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+# Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
 {
 	# Control over using system-provided thirdparty libs or our own
 	'variables':
@@ -12,7 +16,6 @@
 		'use_system_libjpeg%':		0,
 		'use_system_libmysql%':		0,
 		'use_system_libopenssl%':	0,
-		'use_system_libpcre%':		0,
 		'use_system_libpng%':		0,
 		'use_system_libpq%':		0,
 		'use_system_libskia%':		0,
