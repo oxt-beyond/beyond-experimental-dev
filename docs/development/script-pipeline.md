@@ -118,9 +118,9 @@ handler that asks: `MCExecContext::doscript` and `MCExecContext::eval` (`exec.cp
 `MCObject::execparenthandler` (`object.cpp`) one of its behavior. First they look
 how deep the calls are: `MCHandlersAreTooDeep` (`callstack.h`).
 
-Each run of a handler has an `MCExecContext` (`exec.h`) of its own. It says which
-object and which handler run, and it has what a script sets for itself alone: the
-delimiters, `the caseSensitive`, `the numberFormat` and the like. It also has the
+Each run of a handler has an `MCExecContext` (`exec-context.h`) of its own. It says
+which object and which handler run, and it has what a script sets for itself alone:
+the delimiters, `the caseSensitive`, `the numberFormat` and the like. It also has the
 code that says how the last statement ended (`Exec_stat`, `parsedef.h`):
 
 | Code | What it is | Who takes it |
@@ -148,15 +148,16 @@ code that says how the last statement ended (`Exec_stat`, `parsedef.h`):
 
 An expression is a tree of `MCExpression` (`express.h`), and each part works out its
 own value from those of the parts below it: `eval_ctxt`. The value is an `MCExecValue`
-(`exec.h`): a number as it is, or a text, an array or data that is shared and
+(`exec-value.h`): a number as it is, or a text, an array or data that is shared and
 counted. Numbers become text only when somebody needs text, by `the numberFormat`.
 
 The classes read the parameters, and the functions that do the work have their names
 after what they do: `MCStringsEvalToUpper` (`exec-strings.cpp`), `MCMathEvalMax`
-(`exec-math.cpp`), `MCInterfaceExecGo` (`exec-interface.cpp`). `exec.h` declares
-them all. A function that fails says so to the context (`MCExecContext::LegacyThrow`,
-`exec.cpp`), which writes the error and sets the code; everybody above it looks at
-`MCExecContext::HasError` (`exec.h`) and leaves.
+(`exec-math.cpp`), `MCInterfaceExecGo` (`exec-interface.cpp`). Each library of them
+has a header, such as `exec-math.h`, and `exec.h` includes them all. A function that
+fails says so to the context (`MCExecContext::LegacyThrow`, `exec.cpp`), which writes
+the error and sets the code; everybody above it looks at `MCExecContext::HasError`
+(`exec-context.h`) and leaves.
 
 A plain expression of numbers and variables can be worked out in one go, without the
 tree: `MCcompiledexpressions` (`operator.h`). It gives the same.

@@ -2762,7 +2762,7 @@ static MC_NOT_DURING_CALLS bool MCChunkGetSetMarkdownTextOfChunk(MCExecContext& 
     int32_t t_start, t_finish;
     t_start = 0;
     t_finish = INT32_MAX;
-    MCExecResolveCharsOfField(ctxt, t_field, t_chunk . part_id, t_chunk . mark, t_start, t_finish);
+    MCExecResolveCharsOfObject(ctxt, t_field, t_chunk . part_id, t_chunk . mark, t_start, t_finish);
     MCValueRelease(t_chunk . mark . text);
 
     if (p_is_get_operation)
@@ -2952,7 +2952,7 @@ bool MCChunk::getformattedbaseline(MCExecContext& ctxt, MCNameRef p_prop_name, M
         int32_t t_start, t_finish;
         t_start = 0;
         t_finish = INT32_MAX;
-        MCExecResolveCharsOfField(ctxt, t_field, t_chunk . part_id, t_chunk . mark, t_start, t_finish);
+        MCExecResolveCharsOfObject(ctxt, t_field, t_chunk . part_id, t_chunk . mark, t_start, t_finish);
         MCValueRelease(t_chunk . mark . text);
 
         t_field -> GetFormattedBaselineOfCharChunk(ctxt, t_chunk . part_id, t_start, t_finish, t_baseline);

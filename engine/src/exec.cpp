@@ -3936,14 +3936,14 @@ bool MCExecTypeFetchKnownNumber(const MCExecValue& p_value, real64_t& r_number)
 
 // SN-2014-09-02: [[ Bug 13314 ]] Resolving the chars of a field should also take in account the changes brought
 // to the marked text (chiefly being chunk delimiters added).
-void MCExecResolveCharsOfField(MCExecContext& ctxt, MCField *p_field, uint32_t p_part, MCMarkedText p_mark, int32_t& r_start, int32_t& r_finish)
+void MCExecResolveCharsOfObject(MCExecContext& ctxt, MCObject *p_object, uint32_t p_part, const MCMarkedText& p_mark, int32_t& r_start, int32_t& r_finish)
 {
     r_start = p_mark . start;
     r_finish = p_mark . finish;
     
     // MCMarkedText::changed is only accessed by Interface / Variable-setting function.
     // Putting the replacement of the field content should not interleave with another
-    if (p_mark.changed != 0)
+    if (p_object -> gettype() == CT_FIELD && p_mark.changed != 0)
     {
         MCAutoStringRef t_mark_as_string;
         if (!ctxt . ConvertToString(p_mark . text, &t_mark_as_string))
@@ -3956,7 +3956,7 @@ void MCExecResolveCharsOfField(MCExecContext& ctxt, MCField *p_field, uint32_t p
             /* UNCHECKED */ MCStringCopySubstring(*t_mark_as_string, MCRangeMake(MCStringGetLength(*t_mark_as_string) - p_mark . changed, p_mark . changed), &t_forced_delimiters);
             
             // INT32_MAX is PARAGRAPH_MAX_LEN (asking settextindex to append to the field)
-            p_field -> settextindex(p_part, INT32_MAX, INT32_MAX, *t_forced_delimiters, false);
+            static_cast<MCField *>(p_object) -> settextindex(p_part, INT32_MAX, INT32_MAX, *t_forced_delimiters, false);
         }
     }
     

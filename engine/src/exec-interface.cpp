@@ -3417,7 +3417,7 @@ void MCInterfaceExecPutIntoField(MCExecContext& ctxt, MCStringRef p_string, int 
         MCAutoStringRef t_string;
         // SN-2015-05-05: [[ Bug 15315 ]] Changing the whole text of a field
         //  will delete all the settings of the field, so we only append the
-        //  chars which were added (similar to MCExecResolveCharsOfField).
+        //  chars which were added (similar to MCExecResolveCharsOfObject).
         if (!MCStringCopySubstring((MCStringRef)p_chunk . mark . text,
                                    MCRangeMake(t_added_start, p_chunk.mark.changed),
                                    &t_string))
