@@ -2000,7 +2000,15 @@ void MCButton::drawtabs(MCDC *dc, MCRectangle &srect)
 	if (state & CS_MFOCUSED && tabselectonmouseup())
 		curtab = t_mousetab == starttab ? starttab : MAXUINT2;
 	if (IsMacEmulatedLF())
+	{
 		theight -= 2;
+
+		// The box below the tabs has a gap where the chosen one is. Where none is, its two
+		// ends lie one on the other
+		box[0].x = srect.x + srect.width / 2 + 1;
+		box[5].x = box[0].x - 2;
+		box[0].y = box[5].y = srect.y + theight;
+	}
 	MCWidgetInfo tabwinfo;
 	tabwinfo.type = WTHEME_TYPE_TAB;
 	getwidgetthemeinfo(tabwinfo);
@@ -2050,7 +2058,7 @@ void MCButton::drawtabs(MCDC *dc, MCRectangle &srect)
 				tabpanelwinfo.type = WTHEME_TYPE_TABPANE;
 				getwidgetthemeinfo(tabpanelwinfo);
 				tabpanelwinfo.state = flags & F_DISABLED? WTHEME_STATE_DISABLED: 0;
-				MCWidgetTabPaneInfo inf;
+				MCWidgetTabPaneInfo inf = { 0, 0 };
 				if (i + 1 == menuhistory)
 				{
 					//tell tab pane where not to draw border for selected tab
