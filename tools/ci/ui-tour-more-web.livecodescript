@@ -146,6 +146,16 @@ command tourCloseDialogs pAnyModal
    desktopTourCloseDialogs pAnyModal
 end tourCloseDialogs
 
+-- (the assistant's question is the page's here, and its last button is Turn
+-- Off. With no answer its window would stay, in front of what comes next)
+on tourXtaTurnOff
+   if webAsks() then
+      webDo "key Return"
+   else
+      desktopTourXtaTurnOff
+   end if
+end tourXtaTurnOff
+
 command moreHand pActs
    moreGoesOn
    webAsk pActs

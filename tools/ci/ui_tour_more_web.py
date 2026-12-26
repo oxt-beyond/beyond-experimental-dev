@@ -191,6 +191,10 @@ class PageSystem(System):
     def press(self, x, y, right=False):
         self.page.mouse.click(x, y, button='right' if right else 'left')
 
+    def beside(self):
+        size = self.page.viewport_size
+        self.press(size['width'] - 12, size['height'] - 12)
+
     def key(self, name):
         self.page.keyboard.press(KEYS.get(name, name))
 
@@ -284,12 +288,19 @@ class PageHand(Hand):
     def act_away(self, words):
         """away: closes what opened: a menu with Escape, and its submenu
         first; a dialog of the page's with Escape when it has a button
-        Cancel, and else with Return, for its last button"""
+        Cancel, and else with Return, for its last button. As on a desktop,
+        a menu that Escape does not close (the Script Editor keeps the key)
+        goes with a press where nothing is, the page's last corner"""
         for attempt in range(8):
             was = self.opened()
             if not was:
                 return
-            self.system.key('Return' if attempt % 2 and self.system.asks() else 'Escape')
+            if self.system.asks():
+                self.system.key('Return' if attempt % 2 else 'Escape')
+            elif attempt < 4:
+                self.system.key('Escape')
+            else:
+                self.system.beside()
             until = self.clock() + 0.6
             while self.clock() < until and self.opened() == was:
                 self.sleep(0.05)
@@ -460,8 +471,12 @@ def main(argv=None):
     for name, its in (('tour.txt', lines), ('words.txt', [x for part in ran for x in part[1]])):
         with open(os.path.join(out, name), 'w', encoding='utf-8', newline='\n') as f:
             f.writelines(x + '\n' for x in its)
+    # (the log is as the desktop's, for tools/ci/print_images.py and whoever
+    # reads the lines of the run out of it)
+    log('::group::The script\'s lines (%s)' % args.appearance)
     for x in lines:
         log(x)
+    log('::endgroup::')
     words = ui_tour_words.lines(out)
     log('::group::Words that do not fit, lie over others or can hardly be read (%d)' % len(words))
     for x in words:
@@ -474,12 +489,13 @@ def main(argv=None):
         f.writelines(x + '\n' for x in words + ([] if lost else ['DONE']))
     pictures = sorted(os.listdir(shots))
     if os.environ.get('GITHUB_ACTIONS') == 'true':
-        # (as the desktop's, for who cannot download what a workflow uploads)
+        log('::group::Snapshots (%d, base64 for tools/ci/print_images.py)' % len(pictures))
         for name in pictures:
-            ui_tour.print_image(name, os.path.join(shots, name))
+            ui_tour.print_image('%s/%s' % (args.appearance, name), os.path.join(shots, name))
+        log('::endgroup::')
     failed = [x for x in names if x not in lost and ' FAILED' in said[x]]
-    log('The web IDE\'s added screenshots (%s): %d pictures, %d of %d steps run to their end%s; not as they want it '
-        'on a desktop: %s; script errors in the IDE\'s windows: %d.' % (
+    log('The added IDE screenshots (%s): %d pictures of the web IDE, %d of %d steps run to their end%s; not as they '
+        'want it on a desktop: %s; script errors in the IDE\'s windows: %d.' % (
             args.appearance, len(pictures), len(names) - len(lost), len(names),
             ' (not ' + ', '.join(lost) + ')' if lost else '', ', '.join(failed) or 'none',
             sum(x.startswith('ERROR ') for x in lines)))

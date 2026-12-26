@@ -42,6 +42,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 
+import print_images  # noqa: E402
 import test_everyday_tasks as everyday  # noqa: E402
 import ui_tour  # noqa: E402
 import ui_tour_more as more  # noqa: E402
@@ -122,7 +123,7 @@ class TheScript(unittest.TestCase):
         # what it waits for by name
         self.assertEqual(set(re.findall(r'webUntil "(\w+)"', self.layer)), {'ready', 'done'})
         acts = {x.split()[0] for x in re.findall(r'(?:webDo|return &) "(\w[^"]*)"', self.layer)}
-        self.assertEqual(acts, {'shot', 'move', 'press', 'take', 'away'})
+        self.assertEqual(acts, {'shot', 'move', 'press', 'key', 'take', 'away'})
         for name in acts:
             self.assertTrue(hasattr(web.PageHand, 'act_' + name), name)
 
@@ -161,7 +162,7 @@ class Page(more.System):
     def __init__(self):
         self.shown, self.did, self.taken = [], [], []
         self.next, self.mouse = 1, None
-        self.cancels = True
+        self.cancels = self.escapes = self.goes = True
 
     def open(self, kind):
         self.shown.append((str(self.next), kind))
@@ -184,9 +185,14 @@ class Page(more.System):
         if y < 20:
             self.open('MENU')
 
+    def beside(self):
+        self.did.append('beside')
+        if self.goes and not self.asks():
+            self.shown.clear()
+
     def key(self, name):
         self.did.append(name)
-        if self.shown and (self.shown[-1][1] != 'DIALOG' or self.cancels or name == 'Return'):
+        if self.shown and (self.escapes if self.shown[-1][1] != 'DIALOG' else self.cancels or name == 'Return'):
             self.shown.pop()
 
     def picture(self, path, box=None):
@@ -249,12 +255,19 @@ class TheHand(unittest.TestCase):
         self.assertEqual(self.do('away'), [])
         self.assertEqual((self.page.did, self.page.shown), (['Escape', 'Return'], []))
 
-    def test_what_nothing_closes(self):
+    def test_a_menu_that_escape_does_not_close(self):
+        # (the Script Editor's: its script keeps the key)
+        self.page.escapes = False
         self.page.open('MENU')
-        self.page.key = self.page.did.append
+        self.assertEqual(self.do('away'), [])
+        self.assertEqual((self.page.did, self.page.shown), (['Escape'] * 4 + ['beside'], []))
+
+    def test_what_nothing_closes(self):
+        self.page.escapes = self.page.goes = False
+        self.page.open('MENU')
         self.assertEqual(self.do('away'), ['failed away: what opened is still there after Escape'])
         # no menu's item is chosen for it
-        self.assertEqual(set(self.page.did), {'Escape'})
+        self.assertEqual(set(self.page.did), {'Escape', 'beside'})
 
     def test_a_part_of_the_page(self):
         self.assertEqual(self.do('shot 20-search 10,30.4,100,99.6'), ['took 20-search 10,30,100,100'])
@@ -496,8 +509,20 @@ class TheRun(unittest.TestCase):
                 self.run_it('--only', name)
 
     def test_a_workflows_log_has_the_pictures(self):
-        _, _, said = self.run_it('--only', 'more-menu-file', env={'GITHUB_ACTIONS': 'true'})
-        self.assertIn('IMAGE p1.png 1/1 ', said)
+        _, _, said = self.run_it('--only', 'more-menu-file', '--appearance', 'dark', env={'GITHUB_ACTIONS': 'true'})
+        # as the desktop's has them, for the same programs
+        with mock.patch.object(ui_tour, 'log') as log:
+            ui_tour.log('::group::Snapshots (1, base64 for tools/ci/print_images.py)')
+        self.assertIn(log.call_args.args[0] + '\nIMAGE dark/p1.png 1/1 ', said)
+        self.assertIn("::group::The script's lines (dark)\nSTARTED\nSTEP more-menu-file ok\n::endgroup::\n", said)
+        self.assertRegex(said, r'(?m)^The added IDE screenshots \(dark\): 1 pictures of the web IDE, 1 of 1 steps ')
+        folder = os.path.join(self.folder, 'printed')
+        with open(os.path.join(self.folder, 'job.log'), 'w', encoding='utf-8') as f:
+            f.write(said)
+        with contextlib.redirect_stdout(io.StringIO()):
+            print_images.main([os.path.join(self.folder, 'job.log'), folder])
+        with open(os.path.join(folder, 'dark-p1.png'), 'rb') as f:
+            self.assertEqual(f.read(), b'a picture')
 
     def test_the_site_in_a_zip(self):
         path = os.path.join(self.folder, 'OXT-Beyond-1.0-web-ide.zip')
