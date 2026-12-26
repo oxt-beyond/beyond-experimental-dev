@@ -290,17 +290,6 @@ class TheCommands(unittest.TestCase):
         self.assertEqual((status, made), (drawing_diff.DIFFERENT, runs + more))
         self.assertIn('case-001: lines was 2 and is 3', said)
 
-    def test_the_cases_that_were_changed_on_purpose(self):
-        listed = os.path.join(CI, 'drawing-changed-android.txt')
-        for options, changed in ([], ()), (['--changed', listed], drawing_diff.read_changed(listed)):
-            with mock.patch.object(drawing_diff, 'check_engines', return_value=drawing_diff.SAME) as check, \
-                    mock.patch.object(dda, 'adb_path', return_value='adb'):
-                self.assertEqual(dda.main(['check', '--old', 'old.apk', '--new', 'new.apk', '--serial', 'emulator-5554',
-                                           '--sdk', 'SDK', '--out', 'out'] + options),
-                                 drawing_diff.SAME)
-            self.assertEqual(check.call_args.kwargs['changed'], changed)
-        self.assertTrue(changed)
-
 
 class Files(unittest.TestCase):
     def setUp(self):
@@ -395,7 +384,7 @@ class Files(unittest.TestCase):
                                r'\s+--new "\$WORK/drawing-new/out/debug\.apk"')
         self.assertNotIn('continue-on-error', step)
         self.assertNotIn('|| true', step)
-        self.assertIn('--out "$WORK/drawing-diff" --changed tools/ci/drawing-changed-android.txt', step)
+        self.assertIn('--out "$WORK/drawing-diff"', step)
         # after the script tests, whose app has the same identifier
         self.assertLess(tests.index('- name: Run the tests with each engine'),
                         tests.index('- name: Drawing diff with the newest release'))
@@ -405,7 +394,7 @@ class Files(unittest.TestCase):
     def test_a_change_to_it_starts_the_android_tests(self):
         import android_runs
         for path in ('tools/ci/drawing_diff_android.py', 'tools/ci/drawing-diff.livecodescript',
-                     'tools/ci/drawing_diff.py', 'tools/ci/drawing-changed-android.txt'):
+                     'tools/ci/drawing_diff.py'):
             self.assertIn(path, android_runs.TESTS_SCRIPTS)
 
 

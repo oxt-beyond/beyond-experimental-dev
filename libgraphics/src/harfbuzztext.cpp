@@ -682,7 +682,6 @@ struct _layout_text_context_t
 {
 	MCGFontLayoutTextCallback callback;
 	void *context;
-	const unichar_t *chars;
 	bool success;
 };
 
@@ -698,11 +697,15 @@ static bool _layout_text_callback(void *context, const hb_glyph_info_t *p_infos,
 		return false;
 	}
 
-	// Glyph cluster points to a char position in the original string
+	// Glyph cluster points to a char position in the text that was shaped
 	// Calculate the offset of this substring so we can maintain the 
 	// relationship from glyph to char index
+	// OXT-Beyond: the substring starts with its first cluster, which is the
+	//   last glyph's in a text from right to left. (It was the distance from
+	//   the start of the original text, which was never set, and which is
+	//   another text for what is shaped again with a fallback font.)
 	uindex_t t_char_offset;
-	t_char_offset = p_chars - self->chars;
+	t_char_offset = MCMin(p_infos[0].cluster, p_infos[p_glyph_count - 1].cluster);
 
 	for (uindex_t i = 0; i < p_glyph_count; i++)
 	{

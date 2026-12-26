@@ -349,6 +349,44 @@ on TestPDFPrinterEveryScript
    TestAssert "a text in every script prints to pdf", tFailed is empty
 end TestPDFPrinterEveryScript
 
+-- OXT-Beyond: a Hebrew word goes from right to left in a PDF, wherever it is. On
+-- Android it went the other way, with its letters back to front. The document has
+-- the letters in the order that they are read in, "<0001>1211<0002>1015<0003>",
+-- where each number takes the next one back, in thousandths of the text's size.
+-- (From left to right there is no number, or a small one)
+on TestPDFPrinterFromRightToLeft
+   TestSkipIfNot "external", "revpdfprinter"
+
+   local tWord, tKind, tFile, tDrawing, tFirst, tSecond
+   put numToCodepoint(0x5D0) & numToCodepoint(0x5D1) & numToCodepoint(0x5D2) into tWord
+   put TestGetTestBuildFolder() & slash & "test-text.pdf" into tFile
+   create stack
+   set the defaultStack to the short name of it
+   repeat for each item tKind in "field,graphic,button,group"
+      do "create" && tKind && quote & "Word" & quote
+      -- (or an empty group is as small as it can be)
+      do "set the lockLocation of" && tKind && quote & "Word" & quote && "to true"
+      do "set the rect of" && tKind && quote & "Word" & quote && "to 20, 20, 380, 180"
+      if tKind is "field" then
+         set the text of field "Word" to tWord
+      else
+         do "set the label of" && tKind && quote & "Word" & quote && "to tWord"
+         do "set the showName of" && tKind && quote & "Word" & quote && "to true"
+      end if
+      TestAssert "a Hebrew word in a" && tKind && "prints to pdf", _TestPrintedCard() is empty
+      put _TestPDFDrawing(url ("binfile:" & tFile)) into tDrawing
+      do "delete" && tKind && quote & "Word" & quote
+
+      if not (tDrawing contains "<0003>" or matchText(tDrawing, "<[0-9]{4,8}0003")) then
+         TestSkip "a Hebrew word in a" && tKind && "goes to the left in a pdf", "no font here has its letters"
+         next repeat
+      end if
+      TestAssert "a Hebrew word in a" && tKind && "goes to the left in a pdf", \
+            matchText(tDrawing, "<0001>\s*([0-9]+)[.0-9]*\s*<0002>\s*([0-9]+)[.0-9]*\s*<0003>", tFirst, tSecond) \
+            and tFirst > 500 and tSecond > 500
+   end repeat
+end TestPDFPrinterFromRightToLeft
+
 on TestPDFPrinterOddCharacters
    TestSkipIfNot "external", "revpdfprinter"
 

@@ -378,6 +378,8 @@ lcs: core/graphics/drawing: TestDrawingPolygonCounts
 lcs: core/graphics/effects-gradients: TestEffectArrayWithAWrongValue  # 9.6.3 gives an effect what was in memory when a key of it is set to a value of the wrong kind; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/effects-gradients: TestEffectKeyToAWrongValue  # 9.6.3 gives an effect what was in memory when a key of it is set to a value of the wrong kind; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/effects-gradients: TestGradientKeyToAWrongValue  # 9.6.3 gives a gradient what was in memory when its mirror, wrap or repeat is set to a value of the wrong kind; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/graphics/label-direction: TestLabelsOfGroupsAndTabs  # 9.6.3 draws the Hebrew and Arabic letters in the labels of groups and tabs back to front; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/graphics/label-direction: TestPlacesOfTheWordsInALabel  # 9.6.3 has the words of such a label in each other's places when there is a number in it; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/graphics/new-gradients: TestNewGradientColors  # 9.6.3's second colour of a new gradient is what was in memory; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/new-gradients: TestNewGradientWithABadPoint  # 9.6.3's engine stops the app: a point of a new gradient that is none; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/owner-patterns: TestColoursFromFurtherUp  # 9.6.3's engine stops the app: the lookAndFeel set to "Appearance Manager" where there is no native theme (fixed in OXT-Beyond's)

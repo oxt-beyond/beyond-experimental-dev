@@ -1140,17 +1140,16 @@ class Files(unittest.TestCase):
             if not re.search('arabic|hebrew|mixed|nofont|styled', case):
                 self.assertIsNone(drawing_diff.why_changed('printed-ideal/' + case, changed), case)
 
-    def test_in_a_browser_and_on_android_only_labels_in_two_directions_and_a_list_were_changed(self):
+    def test_in_a_browser_only_labels_in_two_directions_and_a_list_were_changed(self):
         cases = self.cases()
-        for name, which in ('web', 'text-(arabic|hebrew)-|styled-html$'), ('android', 'text-mixed-'):
-            changed = drawing_diff.read_changed(os.path.join(CI, 'drawing-changed-%s.txt' % name))
-            for entry in changed:
-                self.assertTrue([x for x in cases if drawing_diff.why_changed(drawing_diff.ON_SCREEN + x, [entry])], entry)
-            for case in cases:
-                self.assertEqual(bool(drawing_diff.why_changed(drawing_diff.ON_SCREEN + case, changed)),
-                                 bool(re.match(which, case)), (name, case))
-                # (no PDF is made there)
-                self.assertIsNone(drawing_diff.why_changed(case, changed), (name, case))
+        changed = drawing_diff.read_changed(os.path.join(CI, 'drawing-changed-web.txt'))
+        for entry in changed:
+            self.assertTrue([x for x in cases if drawing_diff.why_changed(drawing_diff.ON_SCREEN + x, [entry])], entry)
+        for case in cases:
+            self.assertEqual(bool(drawing_diff.why_changed(drawing_diff.ON_SCREEN + case, changed)),
+                             bool(re.match('text-(arabic|hebrew)-|styled-html$', case)), case)
+            # (no PDF is made there)
+            self.assertIsNone(drawing_diff.why_changed(case, changed), case)
 
     def test_the_mac_builds_run_it_against_the_newest_release(self):
         with open(os.path.join(REPO, '.github', 'workflows', 'build-macos.yml'), encoding='utf-8') as f:

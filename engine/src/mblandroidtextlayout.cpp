@@ -75,62 +75,26 @@ bool make_textlayout_glyphs(const MCGGlyphInfo *p_glyph_infos, uindex_t p_glyph_
 
 bool make_textlayout_clusters(const MCGGlyphInfo *p_glyph_infos, uindex_t p_glyph_count, uindex_t p_char_count, uint16_t *&r_clusters)
 {
-	bool t_success;
-	t_success = true;
-	
 	uint16_t *t_clusters;
-	t_clusters = nil;
-	if (t_success)
-		t_success = MCMemoryNewArray(p_char_count, t_clusters);
-	
-	if (t_success)
-	{
-		uindex_t t_current_glyph;
-		t_current_glyph = 0;
-		
-		uindex_t t_current_cluster;
-		t_current_cluster = p_glyph_infos[0].cluster;
-		
-		uindex_t i;
-		i = 0;
-		
-		while (t_success && i < p_char_count)
-		{
-			uindex_t t_next_cluster;
-			t_next_cluster = t_current_cluster;
-			
-			uindex_t t_next_glyph;
-			t_next_glyph = t_current_glyph;
-			
-			while (t_next_cluster == t_current_cluster)
-			{
-				t_next_glyph++;
-				if (t_next_glyph < p_glyph_count)
-					t_next_cluster = p_glyph_infos[t_next_glyph].cluster;
-				else
-					t_next_cluster = UINDEX_MAX;
-			}
-			
-			while (i < p_char_count && t_current_cluster < t_next_cluster)
-			{
-				t_clusters[i] = t_current_glyph;
-				i++;
-				t_current_cluster++;
-			}
-			
-			t_current_glyph = t_next_glyph;
-		}
-	}
-	
-	if (t_success)
-		r_clusters = t_clusters;
-	else
-	{
-		if (t_clusters != nil)
-			MCMemoryDeleteArray(t_clusters);
-	}
-	
-	return t_success;
+	if (!MCMemoryNewArray(p_char_count, t_clusters))
+		return false;
+
+	// OXT-Beyond: each character has the number of the first glyph of its cluster. The clusters of a text from
+	//   right to left go down from the last glyph to the first one, and this only knew those that go up.
+	for (uindex_t i = 0; i < p_char_count; i++)
+		t_clusters[i] = UINT16_MAX;
+
+	for (uindex_t i = p_glyph_count; i > 0; i--)
+		if (p_glyph_infos[i - 1] . cluster < p_char_count)
+			t_clusters[p_glyph_infos[i - 1] . cluster] = i - 1;
+
+	// A character that no cluster starts at is in that of the character before
+	for (uindex_t i = 0; i < p_char_count; i++)
+		if (t_clusters[i] == UINT16_MAX)
+			t_clusters[i] = i > 0 ? t_clusters[i - 1] : 0;
+
+	r_clusters = t_clusters;
+	return true;
 }
 
 //////////
@@ -200,8 +164,17 @@ bool MCTextLayout(const unichar_t *p_chars, uint32_t p_char_count, MCFontStruct 
 	t_context.location = MCGPointMake(0.0, 0.0);
 	t_context.success = true;
 
+	// OXT-Beyond: HarfBuzz lays a text out in the one direction that it is told, and was always told from left to
+	//   right, so that Hebrew and Arabic letters were back to front in a PDF. Each part of the text that goes one
+	//   way is laid out on its own, as MCFontDrawTextSubstring draws it on the screen.
+	MCAutoStringRef t_text;
+	MCAutoArray<MCBidiRun> t_runs;
 	bool t_success;
-	t_success = MCGFontLayoutText(MCFontStructToMCGFont(p_font), p_chars, p_char_count, false, _layout_callback, &t_context);
+	t_success = MCStringCreateWithChars(p_chars, p_char_count, &t_text) &&
+		MCBidiGetVisualRuns(*t_text, p_right_to_left ? kMCTextDirectionRTL : kMCTextDirectionLTR, t_runs.PtrRef(), t_runs.SizeRef());
+
+	for (uindex_t i = 0; t_success && t_context.success && i < t_runs.Size(); i++)
+		t_success = MCGFontLayoutText(MCFontStructToMCGFont(p_font), p_chars + t_runs[i].range.offset, t_runs[i].range.length, (t_runs[i].level & 1) != 0, _layout_callback, &t_context);
 
 	return t_success && t_context.success;
 }

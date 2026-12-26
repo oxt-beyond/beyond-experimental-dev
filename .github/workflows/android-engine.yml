@@ -837,14 +837,13 @@ jobs:
       # desktop and the web, made on this emulator by OXT-Beyond's own
       # Android engine ("android,engine" "beyond") as the newest release
       # has it and as this build has it, and held as strictly: nothing a
-      # script can measure and no pixel may differ, but for the pictures
-      # that tools/ci/drawing-changed-android.txt names, with the reason.
-      # That engine carries its own FreeType, HarfBuzz and Skia, so a change
-      # to one of them shows here. The release is OXT-Beyond's own
-      # (DRAWING_BASE_REPO), whatever repository builds, as for the desktop's
-      # drawing diff; its IDE gets this checkout's builder and keeps its own
-      # engine, so that the two packages differ in the engine alone. The steps
-      # run when the script tests failed too: one says nothing about the other.
+      # script can measure and no pixel may differ. That engine carries its
+      # own FreeType, HarfBuzz and Skia, so a change to one of them shows
+      # here. The release is OXT-Beyond's own (DRAWING_BASE_REPO), whatever
+      # repository builds, as for the desktop's drawing diff; its IDE gets
+      # this checkout's builder and keeps its own engine, so that the two
+      # packages differ in the engine alone. The steps run when the script
+      # tests failed too: one says nothing about the other.
       - name: Unpack the newest release's IDE, for the drawing diff
         if: ${{ !cancelled() && env.IDE != '' }}
         timeout-minutes: 15
@@ -887,7 +886,7 @@ jobs:
         run: |
           python3 tools/ci/drawing_diff_android.py check --old "$WORK/drawing-old/out/debug.apk" \
             --new "$WORK/drawing-new/out/debug.apk" --serial emulator-5554 --sdk "$SDK" \
-            --out "$WORK/drawing-diff" --changed tools/ci/drawing-changed-android.txt
+            --out "$WORK/drawing-diff"
 
       - name: Upload the results and logs
         if: always()
