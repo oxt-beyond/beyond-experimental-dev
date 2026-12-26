@@ -234,6 +234,23 @@ PAGES = collections.OrderedDict([
     ('utf8.lc', '<?lc\nput header "Content-Type: text/plain; charset=utf-8"\n'
                 'set the outputTextEncoding to "utf-8"\n'
                 'put "caf" & numToCodepoint(233) & " " & numToCodepoint(0x263A)\n?>'),
+    # What the debugger looks at can be the page, which is no handler. The
+    # engine crashed when a script asked for the debugContext then, or when
+    # another script was compiled
+    ('debug.lc', '<?lc\n'
+                 'local tPage\n'
+                 'put "the page" into tPage\n'
+                 'create stack "Other"\n'
+                 'on oxtDebug\n'
+                 '  set the debugContext to 1\n'
+                 '  put "context=" & the debugContext & ";" & return\n'
+                 '  set the script of stack "Other" to "function oxtOther" & return & "return tPage" & return & "end oxtOther"\n'
+                 '  put "other=" & value("oxtOther()", stack "Other") & ";" & return\n'
+                 '  debugDo "put 5 into tPage"\n'
+                 'end oxtDebug\n'
+                 'oxtDebug\n'
+                 'put "page=" & tPage & ";" & return\n'
+                 '?>'),
     ('error.lc', '<?lc\nput "before;"\nput 1 / 0\n?>'),
     ('quiet.lc', '<?lc\nset the errorMode to "quiet"\nput "before;"\nput 1 / 0\n?>'),
     ('externals.lc', '<?lc\n'
@@ -388,6 +405,11 @@ CASES = [
     ('errorMode quiet', request('quiet.lc'), [
         ('no error in the page', lambda r: 'divide by zero' in r.body_text(), False),
         ('output before the error', lambda r: r.body_text().startswith('before;'), True)]),
+    ('the debugger looks at the page', request('debug.lc'), [
+        ('the debugContext', lambda r: r.field('context'), re.compile(r'^stack "[^"]*debug\.lc",\d+$')),
+        ('another script compiled then', lambda r: r.field('other'), 'the page'),
+        ('debugDo', lambda r: r.field('page'), '5'),
+        ('status', lambda r: r.status, 200)]),
     ('externals and drivers', request('externals.lc'), [
         ('revDB with SQLite', lambda r: r.field('db'), 'true'),
         ('query', lambda r: r.field('query'), '42,forty-two'),

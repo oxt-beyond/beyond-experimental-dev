@@ -202,7 +202,8 @@ void MCDebuggingGetDebugContext(MCExecContext& ctxt, MCStringRef& r_value)
     // Don't display the handler name if the stack script is not available
     if (t_debugged->GetObject()->getstack()->iskeyed())
     {
-        if (t_success)
+        // (A page of the server's has no handler)
+        if (t_success && t_debugged->GetHandler() != nil)
             t_success = MCListAppend(*t_list, t_debugged->GetHandler()->getname());
 
         if (t_success)

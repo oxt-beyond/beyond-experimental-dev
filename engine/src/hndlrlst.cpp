@@ -247,7 +247,8 @@ Parse_stat MCHandlerlist::findvar(MCNameRef p_name, bool p_ignore_uql, MCVarref 
 	{
 		if (ctxtptr->GetHandlerList() != this)
 		{
-			if (ctxtptr->GetHandler()->findvar(p_name, dptr) != PS_NORMAL)
+			// (A page of the server's has no handler)
+			if (ctxtptr->GetHandler() == nil || ctxtptr->GetHandler()->findvar(p_name, dptr) != PS_NORMAL)
 				return ctxtptr->GetHandlerList()->findvar(p_name, false, dptr);
 			else
 				return PS_NORMAL;
