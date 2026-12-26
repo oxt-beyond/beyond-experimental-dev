@@ -5430,57 +5430,32 @@ static void split_find_end_of_element_native(const char_t *sptr, const char_t *e
 	r_end_ptr = eptr;
 }
 
-static void split_find_end_of_element_and_key_native(const char_t *sptr, const char_t *eptr, const char_t *del, uindex_t p_del_length, const char_t *key, uindex_t p_key_length, const char_t*& r_key_ptr, const char_t *& r_end_ptr, MCStringOptions p_options)
+static bool split_is_at_native(const char_t *sptr, const char_t *eptr, const char_t *del, uindex_t p_del_length, MCStringOptions p_options)
 {
 	/* Empty delimiters are never found */
-	if (0 == p_key_length)
-	{
-		split_find_end_of_element_native(sptr, eptr, del, p_del_length,
-		                                 r_end_ptr, p_options);
-		r_key_ptr = r_end_ptr;
-		return;
-	}
+	return p_del_length != 0 &&
+	       (size_t)(eptr - sptr) >= p_del_length &&
+	       __MCNativeOp_SharedPrefix(sptr, (size_t)(eptr - sptr), del, p_del_length, p_options) == p_del_length;
+}
 
-    while(sptr < eptr - p_key_length + 1)
-    {
-        // Compute the length of the shared prefix at the current offset.
-        uindex_t t_prefix_length;
-        t_prefix_length = __MCNativeOp_SharedPrefix(sptr,
-                                                  (size_t)(eptr - sptr),
-                                                  key,
-                                                  p_key_length,
-                                                  p_options);
-        if (t_prefix_length == p_key_length)
-        {
-			r_key_ptr = sptr;
-			break;
-        }
-        
-        if (0 < p_del_length &&
-            sptr < eptr - p_del_length + 1)
-        {
-            t_prefix_length = __MCNativeOp_SharedPrefix(sptr,
-                                                      (size_t)(eptr - sptr),
-                                                      del,
-                                                      p_del_length,
-                                                      p_options);
-            if (t_prefix_length == p_del_length)
-            {
-                r_key_ptr = r_end_ptr = sptr;
-                return;
-            }
-        }
-		sptr += 1;
-	}
-    
-    // key not found
-    if (sptr == eptr - p_key_length + 1)
+static void split_find_end_of_element_and_key_native(const char_t *sptr, const char_t *eptr, const char_t *del, uindex_t p_del_length, const char_t *key, uindex_t p_key_length, const char_t*& r_key_ptr, const char_t *& r_end_ptr, MCStringOptions p_options)
+{
+	for(; sptr < eptr; sptr++)
 	{
-        r_key_ptr = eptr;
-		r_end_ptr = eptr;
+		if (split_is_at_native(sptr, eptr, key, p_key_length, p_options))
+		{
+			r_key_ptr = sptr;
+			split_find_end_of_element_native(sptr, eptr, del, p_del_length, r_end_ptr, p_options);
+			return;
+		}
+		
+		if (split_is_at_native(sptr, eptr, del, p_del_length, p_options))
+			break;
 	}
-    
-	split_find_end_of_element_native(sptr, eptr, del, p_del_length, r_end_ptr, p_options);
+	
+	/* An element without the key's delimiter is a key */
+	r_key_ptr = sptr;
+	r_end_ptr = sptr;
 }
 
 bool MCStringSplitNative(MCStringRef self, MCStringRef p_elem_del, MCStringRef p_key_del, MCStringOptions p_options, MCArrayRef& r_array)
@@ -5529,7 +5504,7 @@ bool MCStringSplitNative(MCStringRef self, MCStringRef p_elem_del, MCStringRef p
 	else
 	{
         if (__MCStringIsIndirect(p_key_del))
-            p_elem_del = p_key_del -> string;
+            p_key_del = p_key_del -> string;
         
 		for(;;)
 		{
@@ -5542,7 +5517,7 @@ bool MCStringSplitNative(MCStringRef self, MCStringRef p_elem_del, MCStringRef p
 			if (!MCNameCreateWithNativeChars(t_sptr, t_key_end - t_sptr, &t_name))
 				return false;
             
-			if (t_key_end <= t_element_end - p_key_del -> char_count)
+			if ((size_t)(t_element_end - t_key_end) >= p_key_del -> char_count)
 				t_key_end += p_key_del -> char_count;
 
 			MCAutoStringRef t_string;
@@ -5871,7 +5846,7 @@ bool MCStringSplit(MCStringRef self, MCStringRef p_elem_del, MCStringRef p_key_d
             if (!MCNameCreate(*t_key_string, &t_key_name))
                 return false;
 
-			if (t_key_end != t_element_end)
+			if (t_element_end - t_key_end >= t_found_key_length)
 				t_key_end += t_found_key_length;
 
 			MCAutoStringRef t_string;
