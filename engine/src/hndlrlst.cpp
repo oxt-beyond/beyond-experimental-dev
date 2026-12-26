@@ -571,7 +571,14 @@ Parse_stat MCHandlerlist::parse(MCObject *objptr, MCDataRef script_utf8)
 					if (te -> which == HT_PRIVATE)
 					{
 						sp.next(type);
+
+						// OXT-Beyond: only a handler can be private. "private
+						// constant kFoo", "private local sFoo" and "private
+						// private foo" were compiled as a handler up to an
+						// "end kFoo", and that was then put into a list of
+						// handlers that there isn't: the engine ended
 						if (sp.lookup(SP_HANDLER, te) != PS_NORMAL ||
+								te -> type != TT_HANDLER || te -> which == HT_PRIVATE ||
 								te -> which == HT_GETPROP || te -> which == HT_SETPROP ||
 								te -> which == HT_BEFORE || te -> which == HT_AFTER)
 						{

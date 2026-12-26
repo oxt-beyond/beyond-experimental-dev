@@ -1,0 +1,112 @@
+%% Copyright (C) 2026 OXT-Beyond contributors.
+%%
+%% This file is part of OXT-Beyond.
+%%
+%% OXT-Beyond is free software; you can redistribute it and/or modify it under
+%% the terms of the GNU General Public License v3 as published by the Free
+%% Software Foundation.
+%%
+%% OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT ANY
+%% WARRANTY; without even the implied warranty of MERCHANTABILITY or
+%% FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+%% for more details.
+%%
+%% You should have received a copy of the GNU General Public License
+%% along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
+
+%% What can be private: a command and a function. Everything else after the
+%% word is an error on its line. A variable, a constant and a second "private"
+%% were taken for a handler until 2026, and the engine ended at an "end" with
+%% the same name (LiveCode's too).
+
+%TEST PrivateHandlers
+private command first
+end first
+private on second
+end second
+private function third
+end third
+on compiler_test
+end compiler_test
+%EXPECT PASS
+%SUCCESS
+%ENDTEST
+
+%TEST PrivateConstant
+private%{HERE} constant kFoo
+   get 1
+end kFoo
+%EXPECT PASS
+%ERROR PE_HANDLERLIST_BADHANDLER AT HERE
+%ENDTEST
+
+%TEST PrivateConstantWithValue
+private%{HERE} constant kFoo = 1
+on compiler_test
+end compiler_test
+%EXPECT PASS
+%ERROR PE_HANDLERLIST_BADHANDLER AT HERE
+%ENDTEST
+
+%TEST PrivateLocal
+private%{HERE} local sFoo
+   get 1
+end sFoo
+%EXPECT PASS
+%ERROR PE_HANDLERLIST_BADHANDLER AT HERE
+%ENDTEST
+
+%TEST PrivateGlobal
+private%{HERE} global gFoo
+   get 1
+end gFoo
+%EXPECT PASS
+%ERROR PE_HANDLERLIST_BADHANDLER AT HERE
+%ENDTEST
+
+%TEST PrivateVariable
+private%{HERE} var sFoo
+   get 1
+end sFoo
+%EXPECT PASS
+%ERROR PE_HANDLERLIST_BADHANDLER AT HERE
+%ENDTEST
+
+%TEST PrivatePrivate
+private%{HERE} private foo
+   get 1
+end foo
+%EXPECT PASS
+%ERROR PE_HANDLERLIST_BADHANDLER AT HERE
+%ENDTEST
+
+%TEST PrivateBefore
+private%{HERE} before foo
+   get 1
+end foo
+%EXPECT PASS
+%ERROR PE_HANDLERLIST_BADHANDLER AT HERE
+%ENDTEST
+
+%TEST PrivateSetProp
+private%{HERE} setProp foo
+   get 1
+end foo
+%EXPECT PASS
+%ERROR PE_HANDLERLIST_BADHANDLER AT HERE
+%ENDTEST
+
+%TEST PrivateStatement
+private%{HERE} get foo
+end foo
+%EXPECT PASS
+%ERROR PE_HANDLERLIST_BADHANDLER AT HERE
+%ENDTEST
+
+%TEST PrivateAlone
+private%{HERE}
+on compiler_test
+end compiler_test
+%EXPECT PASS
+%ERROR PE_HANDLERLIST_BADHANDLER AT HERE
+%ENDTEST

@@ -1,0 +1,1 @@
+- A script that says `private` before a constant or a variable, as LiveCode Builder does (`private variable sCount`), gets an ordinary compile error at that line. It could end the engine before, LiveCode's too (oxt-beyond/beyond-experimental-dev#NNN)
