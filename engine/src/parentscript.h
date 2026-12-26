@@ -61,8 +61,9 @@ public:
 	// Clear all the existing variables.
 	void ClearVars(void);
 
-	// Remap all the existing variables.
-	void PreserveVars(uint32_t *p_map, MCValueRef *p_new_var_inits, uint32_t p_new_var_count);
+	// Remap all the existing variables. The new ones are named as those of
+	// the list p_new_vars are.
+	void PreserveVars(uint32_t *p_map, MCVariable *p_new_vars, MCValueRef *p_new_var_inits, uint32_t p_new_var_count);
 
 private:
 	MCParentScriptUse(MCParentScript *p_parent, MCObject *p_referrer);
@@ -130,7 +131,7 @@ public:
 	static void FlushStack(MCStack *p_stack);
 
 	// Remap all the existing variables for each use using the given map.
-	static void PreserveVars(MCObject *p_object, uint32_t *p_map, MCValueRef *p_new_var_inits, uint32_t p_new_var_count);
+	static void PreserveVars(MCObject *p_object, uint32_t *p_map, MCVariable *p_new_vars, MCValueRef *p_new_var_inits, uint32_t p_new_var_count);
 
 	// Clear all the existing variables for each use.
 	static void ClearVars(MCObject *p_object);

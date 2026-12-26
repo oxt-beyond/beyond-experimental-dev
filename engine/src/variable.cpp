@@ -145,22 +145,11 @@ void MCFrameDrainForThread(void)
 
 ////////////////////////////////////////////////////////////////////////////////
 
-bool MCVariable::create(MCVariable*& r_var)
+bool MCVariable::createwithname(MCNameRef p_name, MCVariable*& r_var)
 {
 	MCVariable *self;
 	self = new (nothrow) MCVariable;
 	if (self == nil)
-		return false;
-
-	r_var = self;
-	
-	return true;
-}
-
-bool MCVariable::createwithname(MCNameRef p_name, MCVariable*& r_var)
-{
-	MCVariable *self;
-	if (!create(self))
 		return false;
 
     self->name.Reset(p_name);
@@ -189,22 +178,6 @@ bool MCVariable::createwithinit(MCNameRef p_name, MCValueRef p_init, MCVariable*
 	
 	r_var = self;
 	return true;
-}
-
-// This is only called by MCObject to create copies of prop sets.
-bool MCVariable::createcopy(MCVariable& p_var, MCVariable*& r_new_var)
-{
-	MCVariable *self = nullptr;
-	if (!create(self))
-        return false;
-
-    self->name.Reset(*p_var.name);
-    p_var . value . valueref_value = self -> value . valueref_value;
-    p_var . value . type = self -> value . type;
-
-    r_new_var = self;
-
-    return true;
 }
 
 bool MCVariable::encode(void *&r_buffer, uindex_t& r_size)

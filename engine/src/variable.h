@@ -393,14 +393,11 @@ public:
 	// does not exist it is created.
 	/* CAN FAIL */ static bool ensureglobal(MCNameRef name, MCVariable*& r_var);
 
-	/* CAN FAIL */ static bool create(MCVariable*& r_var);
 	/* CAN FAIL */ static bool createwithname(MCNameRef name, MCVariable*& r_var);
 	// OXT-Beyond: a handler's local as MCHandler::exec makes it: named, and
 	//   holding p_init, or when p_init is nil its own name as an unquoted
 	//   literal (createwithname, then setvalueref and setuql), in one step
 	/* CAN FAIL */ static bool createwithinit(MCNameRef name, MCValueRef p_init, MCVariable*& r_var);
-
-	/* CAN FAIL */ static bool createcopy(MCVariable& other, MCVariable*& r_var);
 
     ///////////
     // Does what MCVariableValue equivalent was doing

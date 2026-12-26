@@ -47,6 +47,8 @@ a message, and last the handler to run:
                 breakpoint
    contexts     it writes who has called whom
    behavior     (the handler is in the behavior of the button)
+   applied      (the script is set as the Script Editor's "Apply" does, and has a
+                variable that is new in it)
    opens        (there is a stack "Opened", which writes when it opens and, if
                 it is a modal one, closes itself)
 
@@ -122,8 +124,15 @@ private command _next
    add 1 to sBody
    put 0 into sMessages
    set the itemDelimiter to ";"
+   if _does("applied") then
+      set the script of sScripted to "local sBefore" & return & \
+            "on uses" & return & "put 1 into sBefore" & return & "end uses"
+      dispatch "uses" to sButton
+      set the preserveVariables to true
+   end if
    set the script of sScripted to _ScriptOfTheButton(item sBody of sBodies)
    if the result is not empty then _say "the button's script:" && the result
+   set the preserveVariables to false
    if the number of items of sBodies > 1 then _say "=" && sBody
 
    if _does("on") then set the breakpoints to sButton & ",5000"

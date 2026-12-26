@@ -163,7 +163,7 @@ void MCParentScriptUse::ClearVars(void)
 	m_local_count = 0;
 }
 
-void MCParentScriptUse::PreserveVars(uint32_t *p_map, MCValueRef *p_new_var_inits, uint32_t p_new_var_count)
+void MCParentScriptUse::PreserveVars(uint32_t *p_map, MCVariable *p_new_vars, MCValueRef *p_new_var_inits, uint32_t p_new_var_count)
 {
 	// If we don't have any vars then do nothing, since they will be initialized
 	// correctly on first use.
@@ -194,14 +194,16 @@ void MCParentScriptUse::PreserveVars(uint32_t *p_map, MCValueRef *p_new_var_init
 	delete[] m_locals;
 
 	// Now copy across any new/initialized vars from p_new_vars.
-	for(uint32_t i = 0; i < p_new_var_count; ++i)
+	MCVariable *t_new_var = p_new_vars;
+	for(uint32_t i = 0; i < p_new_var_count; ++i, t_new_var = t_new_var -> getnext())
 	{
 		// If the local is not NULL then it means its already there.
 		if (t_new_locals[i] != NULL)
 			continue;
 
-		// Create a new var
-		/* UNCHECKED */ MCVariable::create(t_new_locals[i]);
+		// Create a new var. OXT-Beyond: with its name, as GetVariable does. (With none the
+		// engine crashed when the debugger watched a variable and this one was set)
+		/* UNCHECKED */ MCVariable::createwithname(t_new_var -> getname(), t_new_locals[i]);
 
 		// Initialize the variable
 		t_new_locals[i] -> setvalueref(p_new_var_inits[i] != nil ? p_new_var_inits[i] : kMCNull);
@@ -558,7 +560,7 @@ MCParentScript *MCParentScript::Lookup(MCObject *p_object)
 	return nil;
 }
 
-void MCParentScript::PreserveVars(MCObject *p_object, uint32_t *p_map, MCValueRef *p_new_var_inits, uint32_t p_new_var_count)
+void MCParentScript::PreserveVars(MCObject *p_object, uint32_t *p_map, MCVariable *p_new_vars, MCValueRef *p_new_var_inits, uint32_t p_new_var_count)
 {
 	MCParentScript *t_script;
 	t_script = Lookup(p_object);
@@ -566,7 +568,7 @@ void MCParentScript::PreserveVars(MCObject *p_object, uint32_t *p_map, MCValueRe
 		return;
 
 	for(MCParentScriptUse *t_use = t_script -> m_first_use; t_use != NULL; t_use = t_use -> m_next_use)
-		t_use -> PreserveVars(p_map, p_new_var_inits, p_new_var_count);
+		t_use -> PreserveVars(p_map, p_new_vars, p_new_var_inits, p_new_var_count);
 }
 
 void MCParentScript::ClearVars(MCObject *p_object)

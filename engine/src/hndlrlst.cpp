@@ -719,7 +719,7 @@ Parse_stat MCHandlerlist::parse(MCObject *objptr, MCDataRef script_utf8)
 	if (t_is_parent_script)
 	{
 		if (s_old_variable_map != NULL && status != PS_ERROR)
-			MCParentScript::PreserveVars(objptr, s_old_variable_map, vinits, nvars);
+			MCParentScript::PreserveVars(objptr, s_old_variable_map, vars, vinits, nvars);
 		else
 			MCParentScript::ClearVars(objptr);
 

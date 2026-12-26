@@ -236,6 +236,20 @@ on TestWatchedInABehavior
          "updateVariable 46 sNumber 3|traceDone", "behavior"
 end TestWatchedInABehavior
 
+on TestWatchedVariableThatIsNewInABehavior
+   -- It had no name there, and the engine crashed when it was set
+   local tBody
+   put "local tValue|put 1 into tValue|put 3 into sNumber" into tBody
+   _AssertWatched "in the behavior", "b,,sNumber,", tBody, \
+         "updateVariable 46 sNumber 3|traceDone", "behavior applied"
+   _AssertWatched "in the object that has it", "a,body,sNumber,", tBody, \
+         "updateVariable 46 sNumber 3|traceDone", "behavior applied"
+   _AssertWatched "while another one is watched", "a,body,tValue,", tBody, \
+         "updateVariable 45 tValue 1|traceDone", "behavior applied"
+   _AssertWatched "in an object's own script", "a,,sNumber,", tBody, \
+         "updateVariable 46 sNumber 3|traceDone", "applied"
+end TestWatchedVariableThatIsNewInABehavior
+
 on TestWatchedInWhatIsDeleted
    -- It is over with the object. (It was one of any object then)
    local tBody
