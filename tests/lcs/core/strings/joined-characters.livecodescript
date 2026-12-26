@@ -89,3 +89,22 @@ on TestLetterWithManyMarks
       TestAssert "is not one mark more than" && tCount, tText is not ("XE" & tMarks & numToCodepoint(0x301) & "Z")
    end repeat
 end TestLetterWithManyMarks
+
+-- The first place where the text has the man is a part of the couple. "contains"
+-- looked at no other one.
+on TestContainsBehindAJoiner
+   local tCouple, tMarked
+   put _Man() & _Joiner() & _Woman() into tCouple
+   TestAssert "the couple does not contain the man", not (tCouple contains _Man())
+   TestAssert "the couple and a man do", (tCouple & "," & _Man()) contains _Man()
+   TestAssert "is in", _Man() is in (tCouple & tCouple & _Man())
+   TestAssert "two couples do not", _Man() is not in (tCouple & "," & tCouple)
+   TestAssert "a man and the couple", (_Man() & "," & tCouple) contains _Man()
+
+   -- (no such letter in Unicode, so these stay two characters when compared)
+   put "q" & numToCodepoint(0x301) into tMarked
+   TestAssert "a letter with an accent is not the letter", "q" is not in ("x" & tMarked & "x")
+   TestAssert "the letter comes later", "q" is in ("x" & tMarked & "xq")
+   TestAssert "the letter comes with another accent", "q" is not in ("x" & tMarked & "xq" & numToCodepoint(0x323))
+   TestAssert "the accent alone is in neither", numToCodepoint(0x301) is not in ("x" & tMarked & "xq")
+end TestContainsBehindAJoiner

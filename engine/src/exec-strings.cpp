@@ -1627,16 +1627,23 @@ void MCStringsEvalContains(MCExecContext& ctxt, MCStringRef p_whole, MCStringRef
     
 	MCStringOptions t_compare_option = ctxt.GetStringComparisonType();
     
-    bool t_found;
+    // OXT-Beyond: what is found can be a part of a character, such as the first
+    //   person of an emoji of two. Only the first place was looked at, so a text
+    //   with that emoji did not contain a person who comes on their own behind it.
+    uindex_t t_from = 0;
     MCRange t_range;
-    t_found = MCStringFind(p_whole, MCRangeMake(0, MCStringGetLength(p_whole)), p_part, t_compare_option, &t_range);
-    if (!t_found)
+    while (MCStringFind(p_whole, MCRangeMake(t_from, UINDEX_MAX), p_part, t_compare_option, &t_range))
     {
-        r_result = false;
-        return;
+        if (MCStringsCheckGraphemeBoundaries(p_whole, t_range))
+        {
+            r_result = true;
+            return;
+        }
+        
+        t_from = t_range . offset + 1;
     }
     
-    r_result = MCStringsCheckGraphemeBoundaries(p_whole, t_range);
+    r_result = false;
 }
 
 void MCStringsEvalDoesNotContain(MCExecContext& ctxt, MCStringRef p_whole, MCStringRef p_part, bool& r_result)
