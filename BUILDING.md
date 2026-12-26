@@ -2607,6 +2607,20 @@ only what the first did not have:
 python3 tools/ci/ui_tour_words.py <new folder> --before <old folder>
 ```
 
+[`tools/ci/ui_tour_more_web.py`](tools/ci/ui_tour_more_web.py) takes the
+same pictures of the web IDE, under the same names, in Chromium: the steps
+are the desktop's, and what they ask of the system they ask of the page
+([`ui-tour-more-web.livecodescript`](tools/ci/ui-tour-more-web.livecodescript)).
+Some of the steps look for what only a desktop has, and say so; nothing
+fails for that. `ui-tour.yml` runs it too, with "runner" at "web": on a
+release's web IDE, or with a nightly, a commit of main or `main` as the tag
+on the one that main's Web IDE run has kept. It needs Python's Playwright
+with its Chromium.
+
+```sh
+python3 tools/ci/ui_tour_more_web.py --site OXT-Beyond-<version>-web-ide.zip --appearance dark --with-tour --out <folder>
+```
+
 To look through them, each of those jobs uploads the snapshots, with the
 script's lines of each appearance (`tour.txt`), as an artifact of their
 own, `ide-screenshots-<platform>` in a build

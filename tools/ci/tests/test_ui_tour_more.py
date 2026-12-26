@@ -297,7 +297,8 @@ class TheScript(unittest.TestCase):
         self.assertRegex(self.code, r'(?m)^command moreMenubar .*\n(?:   .*\n)*   tourMouseAway\n(?:   .*\n)*   moreMenuAt ')
 
     def test_the_ide_is_in_front_when_a_menu_opens(self):
-        self.assertIn('\n   if the platform is not "Linux" then return "front" && the processID & return\n', self.more)
+        self.assertIn('\n   if the platform is among the items of "MacOS,Win32" then return "front" && the processID & return\n',
+                      self.more)
         # what waits for something to open looks first, and before that it
         # has the IDE in front
         opening = [x for x in self.more.replace(' \\\n', ' ').splitlines() if '"look"' in x]
@@ -1511,7 +1512,8 @@ class InCI(unittest.TestCase):
     def test_one_machine_can_be_asked_for(self):
         asked = self.workflow[True]['workflow_dispatch']['inputs']['runner']
         self.assertEqual((asked['type'], asked['default']), ('choice', 'all'))
-        self.assertEqual(asked['options'], ['all'] + self.machines())
+        # (the web IDE is not one of "all": test_ui_tour_more_web.py)
+        self.assertEqual(asked['options'], ['all'] + self.machines() + ['web'])
         # (a pull request asks for none: all of them)
         self.assertIn("(inputs.runner || 'all') == 'all' && '[", self.job['strategy']['matrix']['runner'])
         # and one started beside another's does not end it
@@ -1521,6 +1523,7 @@ class InCI(unittest.TestCase):
     def test_each_machine_has_the_package_of_its_system(self):
         # GitHub's expression, as Python's
         platform = self.job['env']['PLATFORM'].strip('${} ').replace('&&', 'and').replace('||', 'or')
+        platform = platform.replace('matrix.runner ==', 'runner ==')
         for call, method in (('startsWith', 'startswith'), ('endsWith', 'endswith')):
             platform = re.sub(call + r"\(matrix\.runner, ('[^']*')\)", r'runner.%s(\1)' % method, platform)
         choose = re.search(r'case .*?esac\n', self.steps['Download the release']['run'], re.S).group(0)
@@ -1537,7 +1540,7 @@ class InCI(unittest.TestCase):
     def test_what_each_choice_runs(self):
         # GitHub's expressions, as Python's: a pull request chooses nothing
         def value(text, pictures):
-            text = re.sub(r'^\${{ *| *}}$', '', text).replace('always()', 'True')
+            text = re.sub(r'^\${{ *| *}}$', '', text).replace('always()', 'True').replace('matrix.runner', "'macos-15'")
             return eval(text.replace('inputs.pictures', repr(pictures)).replace('&&', 'and').replace('||', 'or'))
 
         theirs = 'IDE screenshots, light', 'IDE screenshots, dark', 'Everyday IDE tasks'

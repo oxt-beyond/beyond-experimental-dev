@@ -99,13 +99,13 @@ command moreHandReady
    throw "the hand did not look at the screen in 15 s"
 end moreHandReady
 
--- Waits for the acts to be done, with the events they make handled; an act
--- that failed is the step's error. An act has a limit of its own: the one
+-- What the hand says of the acts once they are done: until then it waits,
+-- with the events they make handled. An act has a limit of its own: the one
 -- here, 45 seconds, is for a hand that says nothing any more. (A menu and
 -- its submenu can take a slow Mac with a large screen longer than the 20
 -- seconds of the tour's watchdog, and it is not stuck: moreGoesOn)
-command moreHandDone
-   local tFile, tTenth, tSaid, tLine, tFailed
+function moreHandSaid
+   local tFile, tTenth
    put sOut & "/../hand/" & sMoreHand & ".done" into tFile
    repeat with tTenth = 1 to 450
       if there is a file tFile then exit repeat
@@ -113,7 +113,13 @@ command moreHandDone
       tourWait 100
    end repeat
    if there is not a file tFile then throw "the hand was not done in 45 s"
-   put textDecode(URL ("binfile:" & tFile), "UTF-8") into tSaid
+   return textDecode(URL ("binfile:" & tFile), "UTF-8")
+end moreHandSaid
+
+-- Waits for the acts to be done; an act that failed is the step's error
+command moreHandDone
+   local tSaid, tLine, tFailed
+   put moreHandSaid() into tSaid
    repeat for each line tLine in tSaid
       switch word 1 of tLine
          case "took"
@@ -147,7 +153,7 @@ end moreGoesOn
 -- the menu bar and for its dialogs to open in front, and on Windows for the
 -- keyboard to be its own: Escape closes no menu that opened without it
 function moreInFront
-   if the platform is not "Linux" then return "front" && the processID & return
+   if the platform is among the items of "MacOS,Win32" then return "front" && the processID & return
    return empty
 end moreInFront
 
@@ -463,22 +469,28 @@ end moreMenubar
 
 -- The point of the screen on the item pItem of the menu bar's menu pMenu
 -- once it is open. The engine draws these menus, on Linux 21 points an
--- item and 6 a line between (as the pictures show), and on Windows
--- (MCButton::makemenu) the text's height and 6, and 10 a line between. A
--- wrong point opens no submenu, and the step fails
+-- item and 6 a line between (as the pictures show), in a browser 22 and 6,
+-- and on Windows (MCButton::makemenu) the text's height and 6, and 10 a
+-- line between. A wrong point opens no submenu, and the step fails
 function moreItemPoint pMenu, pItem
    local tButton, tLine, tY, tRow, tBetween
    put the long id of button pMenu of group "revMenuBar" of stack "revMenuBar" into tButton
    -- (the IDE writes the menu's items as the mouse is pressed on it)
    dispatch "mouseDown" to tButton with 1
    tourWait 800
-   if the platform is "Win32" then
-      put round(the effective textHeight of tButton) + 6 into tRow
-      put 10 into tBetween
-   else
-      put 21 into tRow
-      put 6 into tBetween
-   end if
+   switch the platform
+      case "Win32"
+         put round(the effective textHeight of tButton) + 6 into tRow
+         put 10 into tBetween
+         break
+      case "HTML5"
+         put 22 into tRow
+         put 6 into tBetween
+         break
+      default
+         put 21 into tRow
+         put 6 into tBetween
+   end switch
    put the top of stack "revMenuBar" + the bottom of tButton + 3 into tY
    repeat for each line tLine in the text of tButton
       if tab is in char 1 to 6 of tLine then next repeat
