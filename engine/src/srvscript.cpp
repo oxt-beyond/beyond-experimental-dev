@@ -71,7 +71,7 @@ MCServerScript::~MCServerScript(void)
         if (t_file -> handle != NULL)
             t_file -> handle -> Close();
         else
-            delete t_file -> script;
+            delete [] t_file -> script;
 
 		delete t_file;
 	}
