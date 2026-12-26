@@ -49,6 +49,13 @@ constant kFieldWidth = 300
 
 local sCases, sPrinted
 
+-- The cases are made twice where the engine prints PDFs: first each one is
+-- measured and drawn, and when that is done with all of them each is made
+-- again and printed. Up to 0.2.10 a font of Linux that was used for the
+-- first time after something had been printed had the height of another, so
+-- what is measured must not come after what is printed.
+local sPrinting
+
 -- In the web engine there is no folder to write into that anything outside
 -- the page can read, so there every line and every picture goes to stdout
 -- (the page's console), which tools/ci/drawing_diff_web.py turns back into
@@ -99,6 +106,10 @@ command logLine pText
 end logLine
 
 command metric pCase, pName, pValue
+   -- (the second time all is measured already, but for what only a PDF has)
+   if sPrinting and pName is not "printed" and not (pCase begins with "pdf-") then
+      exit metric
+   end if
    replace return with "|" in pValue
    if onTheWeb() then
       webLine "DRAWING M" && pCase && pName && pValue
@@ -202,6 +213,12 @@ end clearTheResult
 -- the card on Android, where the stack is the screen's size
 command snapshotCase pCase
    local tFile, tPicture
+   if sPrinting then
+      openPDF pCase
+      print this card
+      closePDF pCase
+      exit snapshotCase
+   end if
    if onTheWeb() then
       export snapshot from rect (0, 0, kCardWidth, kCardHeight) of this card to tPicture as PNG
       if the result is not empty then
@@ -220,11 +237,6 @@ command snapshotCase pCase
       end if
    end if
    add 1 to sCases
-   if canPrint() then
-      openPDF pCase
-      print this card
-      closePDF pCase
-   end if
 end snapshotCase
 
 -- Whether the engine prints PDFs here: not the web engine, where the page
@@ -855,8 +867,55 @@ on openStack
    send "runCases" to me in 200 milliseconds
 end openStack
 
-on runCases
+command allCases
    local tInk, tStyle
+   textCases
+   styledCases
+   repeat for each item tStyle in "rectangle,roundrect,oval,regular,polygon,curve,line"
+      shapeCase "shape-" & tStyle & "-aa", tStyle, true
+      shapeCase "shape-" & tStyle & "-plain", tStyle, false
+   end repeat
+   repeat for each item tInk in "srcCopy,srcOr,srcXor,srcBic,notSrcCopy,notSrcOr,notSrcXor,notSrcBic,srcAnd,srcAndReverse,noop,blend,addPin,addOver,subPin,transparent,addMax,subOver,adMin,blendClear,blendSrc,blendDst,blendSrcOver,blendDstOver,blendSrcIn,blendDstIn,blendSrcOut,blendDstOut,blendSrcAtop,blendDstAtop,blendXor,blendPlus,blendMultiply,blendScreen,blendOverlay,blendDarken,blendLighten,blendDodge,blendBurn,blendHardLight,blendSoftLight,blendDifference,blendExclusion"
+      inkCase tInk
+   end repeat
+   gradientCase "gradient-linear", "linear", "0,255,0,0" & return & "0.5,255,255,0" & return & "1,0,0,255", false, 1, "normal"
+   gradientCase "gradient-linear-good", "linear", "0,255,0,0" & return & "0.5,255,255,0" & return & "1,0,0,255", false, 1, "good"
+   gradientCase "gradient-linear-mirror", "linear", "0,255,0,0" & return & "1,0,0,255", true, 3, "normal"
+   gradientCase "gradient-radial", "radial", "0,255,255,255" & return & "1,0,0,0", false, 1, "normal"
+   gradientCase "gradient-conical", "conical", "0,255,0,0" & return & "0.33,0,255,0" & return & "0.66,0,0,255" & return & "1,255,0,0", false, 1, "normal"
+   gradientCase "gradient-diamond", "diamond", "0,255,255,0" & return & "1,0,128,128", false, 2, "normal"
+   gradientCase "gradient-spiral", "spiral", "0,0,0,0" & return & "1,255,255,255", false, 1, "normal"
+   gradientCase "gradient-xy", "xy", "0,255,0,255" & return & "1,0,255,0", false, 1, "normal"
+   gradientCase "gradient-sqrtxy", "sqrtxy", "0,255,0,255" & return & "1,0,255,0", false, 1, "normal"
+   gradientCase "gradient-alpha", "linear", "0,255,0,0,255" & return & "1,255,0,0,0", false, 1, "normal"
+   strokeCase "stroke-1", 1, empty, empty, empty, false
+   strokeCase "stroke-2", 2, empty, empty, empty, false
+   strokeCase "stroke-5", 5, empty, empty, empty, false
+   strokeCase "stroke-12", 12, empty, empty, empty, false
+   strokeCase "stroke-12-round", 12, empty, "round", "round", false
+   strokeCase "stroke-12-square", 12, empty, "square", "miter", false
+   strokeCase "stroke-12-butt", 12, empty, "butt", "bevel", false
+   strokeCase "stroke-dash", 3, "8,4", empty, empty, false
+   strokeCase "stroke-dash-long", 5, "20,5,3,5", "round", empty, false
+   strokeCase "stroke-arrows", 3, empty, empty, empty, true
+   blendCase "blend-0", 0, empty
+   blendCase "blend-30", 30, empty
+   blendCase "blend-75", 75, empty
+   blendCase "effect-dropShadow", 0, "dropShadow"
+   blendCase "effect-outerGlow", 0, "outerGlow"
+   blendCase "effect-innerShadow", 0, "innerShadow"
+   blendCase "effect-innerGlow", 0, "innerGlow"
+   blendCase "effect-colorOverlay", 0, "colorOverlay"
+   imageCase "image-same", 64, 64, 0, "normal"
+   imageCase "image-up-normal", 200, 160, 0, "normal"
+   imageCase "image-up-good", 200, 160, 0, "good"
+   imageCase "image-up-best", 200, 160, 0, "best"
+   imageCase "image-down-best", 40, 24, 0, "best"
+   imageCase "image-turned", 64, 64, 30, "good"
+   controlCases
+end allCases
+
+on runCases
    put 0 into sCases
    put 0 into sPrinted
    if onAndroid() and there is not a folder outFolder() then
@@ -867,51 +926,11 @@ on runCases
       set the rect of this stack to 100, 100, 100 + kCardWidth, 100 + kCardHeight
       set the backgroundColor of this stack to "235,235,235"
       loadFonts
-      textCases
-      styledCases
-      repeat for each item tStyle in "rectangle,roundrect,oval,regular,polygon,curve,line"
-         shapeCase "shape-" & tStyle & "-aa", tStyle, true
-         shapeCase "shape-" & tStyle & "-plain", tStyle, false
-      end repeat
-      repeat for each item tInk in "srcCopy,srcOr,srcXor,srcBic,notSrcCopy,notSrcOr,notSrcXor,notSrcBic,srcAnd,srcAndReverse,noop,blend,addPin,addOver,subPin,transparent,addMax,subOver,adMin,blendClear,blendSrc,blendDst,blendSrcOver,blendDstOver,blendSrcIn,blendDstIn,blendSrcOut,blendDstOut,blendSrcAtop,blendDstAtop,blendXor,blendPlus,blendMultiply,blendScreen,blendOverlay,blendDarken,blendLighten,blendDodge,blendBurn,blendHardLight,blendSoftLight,blendDifference,blendExclusion"
-         inkCase tInk
-      end repeat
-      gradientCase "gradient-linear", "linear", "0,255,0,0" & return & "0.5,255,255,0" & return & "1,0,0,255", false, 1, "normal"
-      gradientCase "gradient-linear-good", "linear", "0,255,0,0" & return & "0.5,255,255,0" & return & "1,0,0,255", false, 1, "good"
-      gradientCase "gradient-linear-mirror", "linear", "0,255,0,0" & return & "1,0,0,255", true, 3, "normal"
-      gradientCase "gradient-radial", "radial", "0,255,255,255" & return & "1,0,0,0", false, 1, "normal"
-      gradientCase "gradient-conical", "conical", "0,255,0,0" & return & "0.33,0,255,0" & return & "0.66,0,0,255" & return & "1,255,0,0", false, 1, "normal"
-      gradientCase "gradient-diamond", "diamond", "0,255,255,0" & return & "1,0,128,128", false, 2, "normal"
-      gradientCase "gradient-spiral", "spiral", "0,0,0,0" & return & "1,255,255,255", false, 1, "normal"
-      gradientCase "gradient-xy", "xy", "0,255,0,255" & return & "1,0,255,0", false, 1, "normal"
-      gradientCase "gradient-sqrtxy", "sqrtxy", "0,255,0,255" & return & "1,0,255,0", false, 1, "normal"
-      gradientCase "gradient-alpha", "linear", "0,255,0,0,255" & return & "1,255,0,0,0", false, 1, "normal"
-      strokeCase "stroke-1", 1, empty, empty, empty, false
-      strokeCase "stroke-2", 2, empty, empty, empty, false
-      strokeCase "stroke-5", 5, empty, empty, empty, false
-      strokeCase "stroke-12", 12, empty, empty, empty, false
-      strokeCase "stroke-12-round", 12, empty, "round", "round", false
-      strokeCase "stroke-12-square", 12, empty, "square", "miter", false
-      strokeCase "stroke-12-butt", 12, empty, "butt", "bevel", false
-      strokeCase "stroke-dash", 3, "8,4", empty, empty, false
-      strokeCase "stroke-dash-long", 5, "20,5,3,5", "round", empty, false
-      strokeCase "stroke-arrows", 3, empty, empty, empty, true
-      blendCase "blend-0", 0, empty
-      blendCase "blend-30", 30, empty
-      blendCase "blend-75", 75, empty
-      blendCase "effect-dropShadow", 0, "dropShadow"
-      blendCase "effect-outerGlow", 0, "outerGlow"
-      blendCase "effect-innerShadow", 0, "innerShadow"
-      blendCase "effect-innerGlow", 0, "innerGlow"
-      blendCase "effect-colorOverlay", 0, "colorOverlay"
-      imageCase "image-same", 64, 64, 0, "normal"
-      imageCase "image-up-normal", 200, 160, 0, "normal"
-      imageCase "image-up-good", 200, 160, 0, "good"
-      imageCase "image-up-best", 200, 160, 0, "best"
-      imageCase "image-down-best", 40, 24, 0, "best"
-      imageCase "image-turned", 64, 64, 30, "good"
-      controlCases
+      put false into sPrinting
+      allCases
       if canPrint() then
+         put true into sPrinting
+         allCases
          pdfCases
       end if
       logLine "DONE" && sCases && sPrinted

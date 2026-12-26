@@ -2745,9 +2745,10 @@ jobs:
       # through: a difference fails the job, and its pictures and PDFs are
       # in the logs to be looked at. The release is OXT-Beyond's own
       # (DRAWING_BASE_REPO), whatever repository builds, so that a fork is
-      # held to what users have. The old engine runs twice first: a case it
-      # does not draw the same way twice ends the check as broken instead of
-      # being called a difference.
+      # held to what users have. The old engine runs twice, and up to five
+      # times where the new one differs from it, because an engine does not
+      # always do the same (up to 0.2.10 some lines of Thai were broken in one
+      # place in one run and in another in the next).
       - name: Drawing diff with the newest release
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && contains(matrix.checks, ' system ') }}
         timeout-minutes: 10
@@ -3166,8 +3167,7 @@ jobs:
       # the same cases as the desktop's above, made by this build's web
       # runtime and by the newest release's in the same headless Chromium,
       # and held as strictly: nothing a script can measure and no pixel may
-      # differ, and the release's runtime must first draw the same way
-      # twice. The web engine has its own copies of the drawing libraries
+      # differ. The web engine has its own copies of the drawing libraries
       # (FreeType, HarfBuzz and Skia built into it), so a change to one of
       # them shows here and nowhere on the desktop. The release's runtime
       # is the Runtime/Emscripten/js of its Linux package, the only asset

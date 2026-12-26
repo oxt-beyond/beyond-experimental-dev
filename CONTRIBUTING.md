@@ -87,7 +87,10 @@ format.
   standalone> --new <yours> --out <folder>` makes the same text and
   shapes in both engines on your machine and compares every measurement
   a script can read, every pixel, and everything in the PDFs that it
-  prints the same cards to. "Package checks linux-x86_64 (system)" and
+  prints the same cards to. (Another version of cairo writes the same page
+  in other words. Its PDFs are compared by what their pages show:
+  `python3 tools/ci/pdf_page.py <old.pdf> <new.pdf>` does the same for
+  two files.) "Package checks linux-x86_64 (system)" and
   "Build win-x86_64" run it against the newest release on every pull
   request. A measurement that differs stops the work; a pixel or a PDF
   that differs is shown to the owner as before-and-after pictures (the

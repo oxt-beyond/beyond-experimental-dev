@@ -38,11 +38,16 @@ nothing a script can measure, and no pixel, may differ.
       when anything differs, 2 when a folder is not a whole run.
 
   python3 tools/ci/drawing_diff.py check --old FILE --new FILE --out DIR
-      Runs the old engine twice and the new engine once, and compares.
-      The old engine's two runs must agree with each other first: a case
-      that an engine does not make the same way twice cannot show what a
-      change did, so it ends the check with status 2, by name, instead of
-      being reported as a difference. Then old against new, as compare.
+      Runs the old engine twice and the new engine once, and compares, as
+      compare does. Where a case is as in neither of the old engine's runs,
+      that engine runs again, five times in all, to see whether it always
+      makes the case so. If it makes it in more than one way itself, and in
+      one of them as the new engine does, there is no difference: up to
+      0.2.10, an engine gave a text that has no width (a vowel above a Thai
+      letter) the width of another text in some of its runs, and broke the
+      line in another place there. A case that it never makes the same way
+      twice cannot show what a change did: that ends the check with status 2,
+      by name, instead of being reported as a difference.
 
   --other-theme (compare and check)
       For two engines whose controls are drawn by two themes, which are
@@ -75,6 +80,13 @@ What is compared:
     difference. The report names what differs first, and --report writes
     the two files. Whether a case could be printed at all is one of its
     measurements (printed).
+  - When two versions of cairo wrote them, which a PDF says itself: what
+    every printed PDF shows. Another version writes the same page in other
+    words, so tools/ci/pdf_page.py reads them, and compares each letter (the
+    characters behind it, its place, its size, its colour, its font and its
+    shape), each area, line, picture and gradient, the links, the places and
+    the outline. What is known to be shown in another way is reported by
+    name, and is no difference (KNOWN, below).
   - That both runs made the same cases: one that is missing or extra is a
     difference.
 
@@ -91,6 +103,7 @@ Only the Python 3 standard library is used.
 """
 
 import argparse
+import copy
 import os
 import re
 import select
@@ -100,6 +113,8 @@ import subprocess
 import sys
 import tempfile
 import zlib
+
+import pdf_page
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -131,6 +146,9 @@ MIN_CASES = 150
 
 # And the fewest of its cards that an engine that prints PDFs has printed
 MIN_PDFS = 150
+
+# How many times "check" runs the old engine at most
+MOST_RUNS = 5
 
 SAME, DIFFERENT, BROKEN = 0, 1, 2
 
@@ -388,6 +406,72 @@ def compare_pdfs(old, new):
     return text
 
 
+def pdf_writers(pdfs):
+    """The versions of cairo that a run's PDFs say wrote them. (Up to 0.2.10,
+    the engine's said nothing of it: that was 1.15.2.)"""
+    found = set()
+    for path in pdfs.values():
+        with open(path, 'rb') as f:
+            found.update(x.decode() for x in re.findall(rb'/Producer \(cairo ([\d.]+)', f.read()))
+    return found
+
+
+def in_its_colours(old, new):
+    """Whether two marks of a page are one emoji, printed in one colour and then
+    in its own: the letter is the same in all but its picture, and that has the
+    same size, is as good as at the same place, and shows wherever the other did."""
+    if not all(x.kind == 'letter' and [m.kind for m in x.get('marks', ())] == ['picture'] for x in (old, new)):
+        return False
+    (was,), (now,) = old['marks'], new['marks']
+    letters = [copy.copy(x) for x in (old, new)]
+    for letter in letters:
+        del letter['marks']
+    a, b = was['pixels'], now['pixels']
+    if ('colour' not in was or 'colour' in now or not b.through or a.size != b.size or
+            not pdf_page.near(was['place'], now['place'], 0.05) or pdf_page.mark_difference(*letters)):
+        return False
+    width, height = a.size
+    row = (width + 7) // 8
+    return all(b.through.data[y * width + x] >= 128 for y in range(height) for x in range(width)
+               if (a.data[y * row + x // 8] >> (7 - x % 8) & 1) == was['shows'])
+
+
+# What PDFs show in another way than those of 0.2.10 and before, which say of no
+# version of cairo that it wrote them: whether two marks of a page differ only in
+# that, and what to say of it. (To be taken out once a newer release than 0.2.10
+# is what the builds are compared with.)
+KNOWN = ((in_its_colours, 'its emoji are in their colours, and were in one'),)
+
+
+def compare_same_writer(old, new, themed):
+    """How a PDF differs from another that the same version of cairo wrote, as
+    (kind, text); None if it does not. themed: that it is of a case that a
+    theme draws in, and the two have another."""
+    text = compare_pdfs(old, new)
+    if text and themed:
+        if pdf_text(read_pdf(old)) == pdf_text(read_pdf(new)):
+            return 'theme pdf', 'its PDF differs, and not in the text'
+        text = 'the text or its fonts; ' + text
+    return ('pdf', text) if text else None
+
+
+def compare_other_writer(old, new, themed, known=()):
+    """The same for PDFs that two versions of cairo wrote: how what they show
+    differs."""
+    text = pdf_page.compare(old, new)
+    if text and themed:
+        text = pdf_page.compare(old, new, text_only=True)
+        if not text:
+            return 'theme pdf', 'its PDF shows something else, and not in the text'
+        text = 'the text; ' + text
+    if not text:
+        return None
+    for allowed, reason in known:
+        if not pdf_page.compare(old, new, allowed, text_only=themed):
+            return 'known pdf', reason
+    return 'pdf', text
+
+
 # ------------------------------------------------------------ another theme
 
 def themed_areas(metrics, case):
@@ -496,7 +580,9 @@ def compare_runs(old, new, report=None, other_theme=False):
     report, a folder, the pictures and the PDFs that differ are written there.
     With other_theme, a picture that differs only where the desktop's theme
     draws is of the kind 'theme', and a PDF of such a case that has the same
-    text of the kind 'theme pdf', which are no differences (see failing)."""
+    text of the kind 'theme pdf'; and one that shows what is KNOWN to be shown
+    in another way since then is a 'known pdf'. These are no differences (see
+    failing)."""
     old_metrics, old_pictures, _, old_pdfs = old
     new_metrics, new_pictures, _, new_pdfs = new
     found = []
@@ -556,29 +642,57 @@ def compare_runs(old, new, report=None, other_theme=False):
             if 'mask' in diff:
                 with open(os.path.join(report, case + '.where.png'), 'wb') as f:
                     f.write(write_png(a[0], a[1], diff['mask']))
+    writers = [pdf_writers(x) for x in (old_pdfs, new_pdfs)]
     for case in sorted(set(old_pdfs) | set(new_pdfs)):
         if case not in new_pdfs or case not in old_pdfs:
             found.append(('cases', case, 'its PDF is made by the %s engine only' % ('old' if case in old_pdfs else 'new')))
             continue
         with open(old_pdfs[case], 'rb') as f, open(new_pdfs[case], 'rb') as g:
             data = f.read(), g.read()
+        themed = other_theme and (case, 'themedAreas') in old_metrics
         try:
-            text = compare_pdfs(*data)
-            if text and other_theme and (case, 'themedAreas') in old_metrics:
-                if pdf_text(read_pdf(data[0])) == pdf_text(read_pdf(data[1])):
-                    found.append(('theme pdf', case, 'its PDF differs, and not in the text'))
-                    continue
-                text = 'the text or its fonts; ' + text
-        except (ValueError, KeyError, AttributeError, zlib.error) as e:
-            text = 'a PDF could not be read: %s' % e
-        if not text:
+            if writers[0] == writers[1]:
+                differs = compare_same_writer(data[0], data[1], themed)
+            else:
+                differs = compare_other_writer(data[0], data[1], themed, () if writers[0] else KNOWN)
+        except pdf_page.UNREADABLE as e:
+            differs = 'pdf', 'a PDF could not be read: %s: %s' % (type(e).__name__, e)
+        if not differs:
             continue
-        found.append(('pdf', case, text))
-        if report:
+        found.append((differs[0], case, differs[1]))
+        if report and differs[0] == 'pdf':
             os.makedirs(report, exist_ok=True)
             shutil.copyfile(old_pdfs[case], os.path.join(report, case + '.old.pdf'))
             shutil.copyfile(new_pdfs[case], os.path.join(report, case + '.new.pdf'))
     return found
+
+
+def of_case(key, case):
+    """Whether a measurement, a picture or a PDF of a run is one of a case's."""
+    return (key[0] if isinstance(key, tuple) else key) == case
+
+
+def with_cases_of(run, others):
+    """A run in which some cases are those of other runs: {case: run}."""
+    parts = [dict(run[0]), dict(run[1]), run[2], dict(run[3])]
+    for case, other in others.items():
+        for at in (0, 1, 3):
+            parts[at] = {key: value for key, value in parts[at].items() if not of_case(key, case)}
+            parts[at].update({key: value for key, value in other[at].items() if of_case(key, case)})
+    return tuple(parts)
+
+
+def sentence(text):
+    """Words as a sentence begins with them."""
+    return text[0].upper() + text[1:]
+
+
+def names(cases, most=8):
+    """Cases by name, in a sentence."""
+    listed = sorted(cases)
+    if len(listed) > most:
+        return '%s and %d more' % (', '.join(listed[:most]), len(listed) - most)
+    return ' and '.join(x for x in (', '.join(listed[:-1]), listed[-1]) if x)
 
 
 def short(value, limit=160):
@@ -597,6 +711,7 @@ def describe(found, old_name='the old engine', new_name='the new engine', printe
     pdfs = [x for x in found if x[0] == 'pdf']
     theme = [x for x in found if x[0] == 'theme']
     theme_pdfs = [x for x in found if x[0] == 'theme pdf']
+    known_pdfs = [x for x in found if x[0] == 'known pdf']
     if metric:
         lines.append('%d measurement(s) a script can read differ between %s and %s. These stop the work:'
                      % (len(metric), old_name, new_name))
@@ -619,12 +734,15 @@ def describe(found, old_name='the old engine', new_name='the new engine', printe
     if theme_pdfs:
         lines.append('%d printed PDF(s) of what the theme draws differ, with the same text, which it allows too.'
                      % len(theme_pdfs))
+    if known_pdfs:
+        lines.append('%d printed PDF(s) show in another way only what is known to be shown so since then:' % len(known_pdfs))
+        lines += ['  %s: %s' % (case, text) for _, case, text in known_pdfs]
     return lines
 
 
 def failing(found):
-    """The differences that are ones: all but the kinds of the theme."""
-    return [x for x in found if not x[0].startswith('theme')]
+    """The differences that are ones: all but the theme's and what is known."""
+    return [x for x in found if x[0] not in ('theme', 'theme pdf', 'known pdf')]
 
 
 # ----------------------------------------------------------------- running
@@ -773,6 +891,53 @@ def unsteady(unstable, who='The old engine'):
     return BROKEN
 
 
+def check_engines(run, old, new, out, old_name='the old engine', new_name='the new engine', title='Drawing diff',
+                  other_theme=False, printed=False):
+    """Runs two engines and reports how the new one differs from the old one; the
+    status. run(engine, folder) runs one of them, and returns what read_run
+    gives of the folder. How often the old one runs, and why: see the top, at
+    check."""
+    report, unstable = [os.path.join(out, name) for name in ('report', 'unstable')]
+    for folder in (report, unstable):
+        # (what an earlier check left there would be taken for this one's)
+        shutil.rmtree(folder, ignore_errors=True)
+    log('%s, %s:' % (sentence(old_name), old))
+    olds = [run(old, os.path.join(out, 'old'))]
+    log('%s again, to see that it draws the same way twice:' % sentence(old_name))
+    olds.append(run(old, os.path.join(out, 'old-again')))
+    log('%s, %s:' % (sentence(new_name), new))
+    now = run(new, os.path.join(out, 'new'))
+    unlike = []
+    while True:
+        # the cases that the new engine makes in another way than each run of the old one
+        unlike += [{x[1] for x in failing(compare_runs(x, now, other_theme=other_theme))} for x in olds[len(unlike):]]
+        left = set.intersection(*unlike)
+        if not left or len(olds) == MOST_RUNS:
+            break
+        log('It makes %s in another way than each of these runs. %s once more, to see whether it always makes %s so:' % (
+            names(left), sentence(old_name), 'it' if len(left) == 1 else 'them'))
+        olds.append(run(old, os.path.join(out, 'old-%d' % (len(olds) + 1))))
+    for case in sorted(set.union(*unlike) - left):
+        log('%s does not always make %s alike. In %d of its %d runs it is as %s makes it.' % (
+            sentence(old_name), case, sum(case not in x for x in unlike), len(olds), new_name))
+    # Of each case, the run that the new engine's is like, or else one that the
+    # old engine made twice
+    counts, never_twice = {case: next(x for x, y in zip(olds, unlike) if case not in y)
+                           for case in set.union(*unlike) - left}, set()
+    if left:
+        pairs = [(a, {x[1] for x in compare_runs(a, b)}) for i, a in enumerate(olds) for b in olds[i + 1:]]
+        for case in left:
+            twice = [a for a, differ in pairs if case not in differ]
+            if twice:
+                counts[case] = twice[0]
+            else:
+                never_twice.add(case)
+    if never_twice:
+        return unsteady([x for x in compare_runs(olds[0], olds[1], unstable) if x[1] in never_twice], sentence(old_name))
+    return finish(compare_runs(with_cases_of(olds[0], counts), now, report, other_theme), report, old_name, new_name,
+                  title, printed)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     sub = ap.add_subparsers(dest='command')
@@ -810,21 +975,8 @@ def main(argv=None):
         if not runs_here():
             log('The drawing diff runs its engines on Linux and Windows only')
             return BROKEN
-        report, unstable_report = [os.path.join(args.out, name) for name in ('report', 'unstable')]
-        for folder in (report, unstable_report):
-            # (what an earlier check left there would be taken for this one's)
-            shutil.rmtree(folder, ignore_errors=True)
-        log('The old engine, %s:' % args.old)
-        old = run_and_read(args.old, os.path.join(args.out, 'old'), args.timeout)
-        log('The old engine again, to see that it draws the same way twice:')
-        again = run_and_read(args.old, os.path.join(args.out, 'old-again'), args.timeout)
-        unstable = compare_runs(old, again, unstable_report)
-        if unstable:
-            return unsteady(unstable)
-        log('The new engine, %s:' % args.new)
-        new = run_and_read(args.new, os.path.join(args.out, 'new'), args.timeout)
-        return finish(compare_runs(old, new, report, args.other_theme), report, 'the old engine', 'the new engine',
-                      printed=True)
+        return check_engines(lambda engine, out: run_and_read(engine, out, args.timeout), args.old, args.new, args.out,
+                             other_theme=args.other_theme, printed=True)
     except (NotARun, RuntimeError) as e:
         log('The drawing diff could not be made: %s' % e)
         if os.environ.get('GITHUB_ACTIONS') == 'true':

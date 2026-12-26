@@ -29,7 +29,8 @@ repository's other fonts are all TrueType).
 (".fixture" keeps them out of the lists of the repository's fonts that
 other tests hold answers for.) The tests read the three files and never
 run this; it is kept so that the fonts can be made again. They do make
-damaged fonts with its functions, type1 and cff.
+damaged fonts with its functions, type1 and cff, and one of pictures in
+their own colours, as emoji are, with colour.
 
   python3 make_fonts.py
 """
@@ -271,13 +272,57 @@ def opentype(font, table):
     for at in range(12, 12 + 16 * count, 16):
         tag, _, offset, length = struct.unpack('>4sIII', font[at:at + 16])
         tables.append((tag, table if tag == b'CFF ' else font[offset:offset + length]))
-    directory, data = font[:12], b''
+    return sfnt(font[:12], tables)
+
+
+def sfnt(header, tables):
+    """The bytes of a TrueType or an OpenType font: its first twelve, and the
+    tables, as (tag, content)."""
+    directory, data = header, b''
     for tag, content in tables:
         padded = content + b'\x00' * (-len(content) % 4)
         total = sum(struct.unpack('>%dI' % (len(padded) // 4), padded)) & 0xFFFFFFFF
-        directory += struct.pack('>4sIII', tag, total, 12 + 16 * count + len(data), len(content))
+        directory += struct.pack('>4sIII', tag, total, 12 + 16 * len(tables) + len(data), len(content))
         data += padded
     return directory + data
+
+
+def truetype(tables):
+    """The bytes of a font with these tables: {tag: content}."""
+    return sfnt(struct.pack('>IHHHH', 0x10000, len(tables), 0, 0, 0), sorted(tables.items()))
+
+
+def colour(pictures, pixels):
+    """A font of pictures in their own colours and with no outlines, as fonts
+    of emoji are on Linux and Android. pictures: {character: (advance, left,
+    top, width, height)}, in the pixels of a letter that is so many pixels
+    high, left and top from the letter's place on. Each is red, and blue in
+    its upper left quarter."""
+    order = sorted(pictures)
+    data, places = struct.pack('>HH', 3, 0), []
+    for character in order:
+        advance, left, top, width, height = pictures[character]
+        places.append(len(data))
+        data += struct.pack('>BBbbB', height, width, left, top, advance)
+        for y in range(height):
+            for x in range(width):
+                # (blue, green, red, and how much of it shows)
+                data += b'\xff\0\0\xff' if 2 * x < width and 2 * y < height else b'\0\0\xff\xff'
+    index = struct.pack('>HHI', 1, len(order), 8) + struct.pack('>HHI', 1, 1, 0)
+    index += struct.pack('>%dI' % (len(order) + 1), *places, len(data))
+    line = struct.pack('>bbB9x', pixels, 0, pixels)
+    strike = struct.pack('>IIII', 8 + 48, len(index), 1, 0) + line + line
+    strike += struct.pack('>HHBBBb', 1, len(order), pixels, pixels, 32, 1)
+    groups = b''.join(struct.pack('>III', ord(character), ord(character), i + 1) for i, character in enumerate(order))
+    return truetype({
+        b'head': struct.pack('>IIIIHH16x4hHHhhh', 0x10000, 0, 0, 0x5F0F3CF5, 0, 1000, 0, 0, 1000, 1000, 0, 8, 2, 0, 0),
+        b'hhea': struct.pack('>IhhhH6h8xhH', 0x10000, 1000, 0, 0, 2000, 0, 0, 1000, 1, 0, 0, 0, len(order) + 1),
+        b'hmtx': struct.pack('>Hh', 1000, 0) + b''.join(
+            struct.pack('>Hh', pictures[x][0] * 1000 // pixels, pictures[x][1] * 1000 // pixels) for x in order),
+        b'maxp': struct.pack('>IH', 0x5000, len(order) + 1),
+        b'cmap': struct.pack('>HHHHI', 0, 1, 3, 10, 12) + struct.pack('>HHIII', 12, 0, 16 + len(groups), 0, len(order)) + groups,
+        b'CBLC': struct.pack('>HHI', 3, 0, 1) + strike + index,
+        b'CBDT': data})
 
 
 def make_type1(path):
