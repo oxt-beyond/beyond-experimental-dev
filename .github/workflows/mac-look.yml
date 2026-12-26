@@ -1,0 +1,44 @@
+name: Mac look (temporary)
+
+# What the released engine prints on a hosted Mac, and what the system does with its
+# calls, tried before a check and changes are in a pull request. This file and
+# tools/ci/look go again before that. (The third look.)
+on:
+  push:
+    branches: [claude/project-thread-wbsso2]
+    paths: [.github/workflows/mac-look.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-look
+  cancel-in-progress: true
+
+jobs:
+  look:
+    name: Look (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: The programs of 0.2.10
+        timeout-minutes: 5
+        run: |
+          mkdir -p "$RUNNER_TEMP/released"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/released.tar.xz" https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/v0.2.10/OXT-Beyond-0.2.10-mac-universal-binaries.tar.xz
+          echo "7f937c220215176626e3e8945fcda8f44bd527cfccaf4f4a8ccffffc5209db51  $RUNNER_TEMP/released.tar.xz" | shasum -a 256 -c
+          tar -xf "$RUNNER_TEMP/released.tar.xz" -C "$RUNNER_TEMP/released"
+          ls "$RUNNER_TEMP/released/Release" | head -60
+
+      - name: Printing
+        timeout-minutes: 25
+        run: python3 tools/ci/look/mac_look.py "$RUNNER_TEMP/released/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community" "$RUNNER_TEMP/look"
