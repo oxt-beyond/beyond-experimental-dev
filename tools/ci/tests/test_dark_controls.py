@@ -27,7 +27,7 @@ controls that hold them (tools/ci/ui-tour.livecodescript):
   (engine/src/buttondraw.cpp, MCButtonDisabledInkOnDarkTheme). A background
   of a user's own colour keeps the etched label.
 - Windows' dark mode drew an option menu and a combo box as plain boxes,
-  with no arrow (engine/src/w32theme.cpp, drawwidget).
+  with no arrow (engine/src/w32-theme-dark.cpp, MCWin32ThemeDrawDarkMenuButton).
 - From macOS 11 a hilited standard button is a light grey in the light
   appearance, and its label was forced white on it (the Dictionary's
   "xTalk Script"); before macOS 11 it glowed blue, and a default button
@@ -35,9 +35,8 @@ controls that hold them (tools/ci/ui-tour.livecodescript):
 - Windows' theme draws a scrollbar light whatever the appearance, so in
   dark mode every scrollbar, a field's own among them, was a light grey
   track with white arrows on the dark window. In dark mode its parts are
-  drawn as Windows' own dark scrollbars are (engine/src/w32theme.cpp,
-  MCWin32DrawDarkScrollPart): the track a little darker than the window,
-  a grey thumb, grey arrows.
+  drawn as Windows' own dark scrollbars are (engine/src/w32-theme-dark.cpp):
+  the track a little darker than the window, a grey thumb, grey arrows.
 
 The step measures each on the screen: a disabled label against an enabled
 one, a hilited button's label, and the arrow of an option menu and a combo
@@ -128,16 +127,17 @@ class TheDisabledLabel(unittest.TestCase):
 class TheArrow(unittest.TestCase):
     """Windows' dark mode draws an option menu's and a combo box's arrow."""
 
-    def test_drawwidget(self):
-        theme = read('engine', 'src', 'w32theme.cpp')
-        draw = c_function(theme, 'MCNativeTheme::drawwidget')
-        dark = draw[:draw.index('return True; // Skip Windows native theme drawing')]
-        self.assertIn('if (t_appearance == kMCSystemAppearanceDark)', dark)
-        arrow = dark[dark.index('if (winfo.type == WTHEME_TYPE_OPTIONBUTTON || winfo.type == WTHEME_TYPE_COMBO)'):]
-        self.assertIn('t_part = MCMax(drect.height - 2, 0);', arrow)
-        self.assertIn('t_part = getmetric(WTHEME_METRIC_OPTIONBUTTONARROWSIZE);', arrow)
-        self.assertIn('dc->fillpolygon(t_arrow, 3);', arrow)
-        self.assertIn('if (winfo.state & WTHEME_STATE_DISABLED)', arrow)
+    def test_it_is_drawn(self):
+        dark = read('engine', 'src', 'w32-theme-dark.cpp')
+        self.assertIn('case WTHEME_TYPE_OPTIONBUTTON:\n\tcase WTHEME_TYPE_COMBO:\n'
+                      '\t\treturn MCWin32ThemeDrawDarkMenuButton;', c_function(dark, 'MCWin32ThemeFindDarkDrawing'))
+        button = c_function(dark, 'MCWin32ThemeDrawDarkMenuButton')
+        # in the middle of what the label keeps free for it
+        self.assertIn('t_free = MCMax(p_rect . height - 2, 0);', button)
+        self.assertIn('t_free = kMCWin32ThemeOptionMenuArrowWidth;', button)
+        self.assertIn('case WTHEME_METRIC_OPTIONBUTTONARROWSIZE:\n\t\treturn kMCWin32ThemeOptionMenuArrowWidth;',
+                      c_function(read('engine', 'src', 'w32theme.cpp'), 'MCNativeTheme::getmetric'))
+        self.assertIn('kMCWin32ThemeDown, 4, MCWin32ThemeIsDisabled(p_info) ? 0x70 : 0xC8);', button)
 
 
 class TheHilitedLabel(unittest.TestCase):
@@ -170,51 +170,40 @@ class TheScrollbars(unittest.TestCase):
              'WTHEME_TYPE_SPIN')
 
     def setUp(self):
-        self.theme = read('engine', 'src', 'w32theme.cpp')
+        self.dark = read('engine', 'src', 'w32-theme-dark.cpp')
 
     def test_every_part_is_drawn(self):
-        part = c_function(self.theme, 'MCWin32DrawDarkScrollPart')
+        found = c_function(self.dark, 'MCWin32ThemeFindDarkDrawing')
         for name in self.PARTS:
-            self.assertIn('case %s:' % name, part)
-        self.assertIn('default:\n\t\treturn false;', part)
+            self.assertIn('case %s:' % name, found)
 
-    def test_drawwidget_draws_them_in_dark_mode(self):
-        draw = c_function(self.theme, 'MCNativeTheme::drawwidget')
-        # before the theme's own drawing, and before the dark push buttons
-        head = draw[:draw.index('HANDLE htheme = GetTheme(winfo.type);')]
-        hook = head[:head.index('//-- tperry 18th November 2025: Custom draw widgets in dark mode')]
-        for name in self.PARTS:
-            self.assertIn('case %s:' % name, hook)
-        self.assertIn('if (t_appearance == kMCSystemAppearanceDark && MCWin32DrawDarkScrollPart(dc, winfo, drect))\n'
-                      '\t\t\t\treturn True;', hook)
+    def test_the_theme_does_not_draw_them_then(self):
+        draw = c_function(read('engine', 'src', 'w32theme.cpp'), 'MCNativeTheme::drawwidget')
+        self.assertTrue(draw.split('{\n', 1)[1].startswith('\tif (MCWin32ThemeDrawDark(dc, winfo, drect))\n\t\treturn True;\n'))
 
     def test_the_greys(self):
-        part = c_function(self.theme, 'MCWin32DrawDarkScrollPart')
-        track = int(re.search(r'const uint2 kTrack = (0x[0-9A-F]+);', part).group(1), 16)
+        track = int(re.search(r'const uint2 kMCWin32ThemeDarkTrack = (0x[0-9A-F]+);', self.dark).group(1), 16)
         # the dark window is 32 (engine/src/w32dcs.cpp, MCWin32UpdateSystemColors)
         window = read('engine', 'src', 'w32dcs.cpp')
         self.assertIn('t_screen->background_pixel.red = t_screen->background_pixel.green = '
                       't_screen->background_pixel.blue = 0x2020;', window)
         self.assertLess(track, 0x20)
-        thumb = part[part.index('case WTHEME_TYPE_SCROLLBAR_THUMB_VERTICAL:'):part.index('case WTHEME_TYPE_SCROLLBAR_GRIPPER_VERTICAL:')]
+        thumb = c_function(self.dark, 'MCWin32ThemeDrawDarkThumb')
         levels = [int(v, 16) for v in re.findall(r't_level = (0x[0-9A-F]+);', thumb)]
         self.assertEqual(levels, [0x30, 0x9E, 0x7A, 0x4D])  # disabled, dragged, under the mouse, at rest
         self.assertGreaterEqual(min(levels[1:]) - track, 0x30)  # a thumb is seen on the track
-        arrows = part[part.index('case WTHEME_TYPE_SCROLLBAR_BUTTON_UP:'):part.index('case WTHEME_TYPE_SPIN:')]
-        self.assertIn('MCWin32DarkArrow(dc, drect, winfo.type - WTHEME_TYPE_SCROLLBAR_BUTTON_UP, t_level);', arrows)
-        self.assertGreaterEqual(0xA0 - track, 0x80)  # an arrow at rest is seen
+        arrow = int(re.search(r't_arrow = (0x[0-9A-F]+);', c_function(self.dark, 'MCWin32ThemeDrawDarkScrollbarButton')).group(1), 16)
+        self.assertGreaterEqual(arrow - track, 0x80)  # an arrow at rest is seen
 
     def test_the_arrows_point_their_way(self):
         # The direction is the part's place after BUTTON_UP: up, down, left, right
         header = read('engine', 'src', 'mctheme.h')
         order = re.findall(r'WTHEME_TYPE_SCROLLBAR_BUTTON_(UP|DOWN|LEFT|RIGHT),', header)
         self.assertEqual(order, ['UP', 'DOWN', 'LEFT', 'RIGHT'])
-        arrow = c_function(self.theme, 'MCWin32DarkArrow')
-        self.assertIn('// p_direction: 0 up, 1 down, 2 left, 3 right.', arrow)
-        up = arrow[arrow.index('case 0:'):arrow.index('case 1:')]
-        self.assertIn('t_arrow[2].x = t_cx; t_arrow[2].y = t_cy - t_depth;', up)
-        left = arrow[arrow.index('case 2:'):arrow.index('default:')]
-        self.assertIn('t_arrow[2].x = t_cx - t_depth; t_arrow[2].y = t_cy;', left)
+        directions = re.search(r'enum MCWin32ThemeDirection\n\{(.*?)\};', self.dark, re.S).group(1)
+        self.assertEqual(re.findall(r'kMCWin32Theme(\w+),', directions), [name.capitalize() for name in order])
+        self.assertIn('(MCWin32ThemeDirection)(p_info . type - WTHEME_TYPE_SCROLLBAR_BUTTON_UP)',
+                      c_function(self.dark, 'MCWin32ThemeDrawDarkScrollbarButton'))
 
 
 class TheTour(unittest.TestCase):

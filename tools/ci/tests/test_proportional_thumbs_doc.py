@@ -21,8 +21,8 @@ there looked like it should change something (micmac, openxtalk.org
 p=27471: "setting proportionalThumbs to true has no effect" on macOS). The
 engine starts it true on every platform (engine/src/globals.cpp), and the
 macOS look's scroll bars are drawn by the system with the thumb sized to
-the content (engine/src/osxtheme.mm passes the view size and never reads
-the property), so with that native look it changes nothing either way; an
+the content (engine/src/mac-theme-draw.mm says how long it is and never
+reads the property), so with that native look it changes nothing either way; an
 emulated lookAndFeel such as Motif draws with scrolbar.cpp, which reads it. Only the
 Windows and Linux looks and the engine's own drawing read it. This test
 holds the entry to those three facts in the source, so a change to the
@@ -60,11 +60,9 @@ class ProportionalThumbsDoc(unittest.TestCase):
         self.assertNotIn('set to false on <Mac OS', self.text)
 
     def test_mac_look_ignores_the_property(self):
-        for name in ('osxtheme.mm', 'mac-theme.mm'):
-            path = os.path.join(SRC, name)
-            if os.path.exists(path):
-                self.assertNotIn('proportional_thumbs', read(path), name)
-        self.assertIn('viewsize', read(os.path.join(SRC, 'osxtheme.mm')))
+        for name in ('osxtheme.mm', 'mac-theme-draw.mm', 'mac-theme.mm'):
+            self.assertNotIn('proportional_thumbs', read(os.path.join(SRC, name)), name)
+        self.assertIn('setKnobProportion: t_share', read(os.path.join(SRC, 'mac-theme-draw.mm')))
         self.assertIn('has no effect there', self.text)
         # only the native look: an emulated lookAndFeel takes the theme away
         # (exec-interface2.cpp) and scrolbar.cpp reads the property

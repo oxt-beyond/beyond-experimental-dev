@@ -157,7 +157,7 @@ static gint setup_widget_prototype(GtkWidget * widget)
 			screendepth = 24;
         
         // OXT-Beyond: a TrueColor visual, as for the pixmaps they are drawn
-        // into (drawtheme_calc_alpha, lnxgtktheme.cpp, says why)
+        // into (lnx-theme-draw.cpp says why)
         GdkVisual * t_vis = gdk_visual_get_best_with_both (screendepth, GDK_VISUAL_TRUE_COLOR);
         if (t_vis == NULL)
             t_vis = gdk_visual_get_best_with_depth (screendepth);

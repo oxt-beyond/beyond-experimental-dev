@@ -350,6 +350,53 @@ MCThemeScrollbarParts MCThemeWindowsSliderGetParts(const MCRectangle& p_rect, bo
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// (A Mac's lies where it is wider than high, whatever its style says)
+static int32_t MCThemeMacGetLength(const MCRectangle& p_rect)
+{
+	return p_rect . width > p_rect . height ? p_rect . width : p_rect . height;
+}
+
+MCThemeMacTrack MCThemeMacScrollbarGetTrack(const MCRectangle& p_rect, const MCWidgetScrollBarInfo& p_values)
+{
+	MCThemeMacTrack t_track = { 0, 0, 0 };
+
+	double t_range, t_way;
+	t_range = p_values . endvalue - p_values . startvalue;
+	t_way = t_range - (t_range < 0 ? -p_values . thumbsize : p_values . thumbsize);
+	if (t_range == 0.0 || t_way == 0.0)
+		return t_track;
+
+	// MW-2014-04-10: [[ Bug 12027 ]] Calculate all the values in pixels (rather than relative to INT2_MAX). This
+	//   means we know the size of the thumb (viewsize) and thus can work-around the HiDPI rendering glitch.
+	int32_t t_length;
+	t_length = MCThemeMacGetLength(p_rect);
+	t_track . thumb = (int32_t)(p_values . thumbsize / fabs(t_range) * t_length);
+	t_track . length = t_length - t_track . thumb;
+	t_track . value = (int32_t)((p_values . thumbpos - p_values . startvalue) * t_track . length / t_way);
+	return t_track;
+}
+
+MCThemeMacTrack MCThemeMacSliderGetTrack(const MCRectangle& p_rect, const MCWidgetScrollBarInfo& p_values)
+{
+	MCThemeMacTrack t_track = { 0, 0, 0 };
+
+	double t_range;
+	t_range = p_values . endvalue - p_values . startvalue;
+	if (t_range == 0.0)
+		return t_track;
+
+	t_track . length = MCThemeMacGetLength(p_rect);
+	t_track . value = (int32_t)((p_values . thumbpos - p_values . startvalue) * t_track . length / t_range);
+	return t_track;
+}
+
+bool MCThemeMacScrollbarIsShort(const MCRectangle& p_rect)
+{
+	return p_rect . height > p_rect . width && (p_rect . width == 0 || p_rect . height / p_rect . width < 3);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
 MCRectangle MCThemeLookScrollbarGetThumb(const MCRectangle& p_rect, bool p_vertical, const MCWidgetScrollBarInfo& p_values, int32_t p_shortest_thumb, bool p_proportional)
 {
 	Bar t_bar(p_rect, p_vertical);

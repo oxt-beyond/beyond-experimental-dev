@@ -766,6 +766,7 @@
 			'src/mac-snapshot.mm',
 			'src/mac-sound.mm',
 			'src/mac-surface.mm',
+			'src/mac-theme-draw.mm',
 			'src/mac-window.mm',
 			'src/osxcisupport.mm',
 			'src/osxcoreimage.cpp',

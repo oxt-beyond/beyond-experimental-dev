@@ -713,7 +713,7 @@ void MCButton::draw(MCDC *dc, const MCRectangle& p_dirty, bool p_isolated, bool 
                 // tperry 18th October 2025: Extended to handle default buttons with accent color
                 // OXT-Beyond: a hilited one only before macOS 11. From
                 // macOS 11 AppKit draws a hilited push button (setHighlighted,
-                // osxtheme.mm) a light grey in the light appearance, not in
+                // mac-theme-draw.mm) a light grey in the light appearance, not in
                 // the accent colour, and a white label on it could hardly be
                 // seen (the Dictionary's chosen syntax, "xTalk Script"); it
                 // takes the label's own colour there, as an unhilited one
@@ -1505,8 +1505,6 @@ void MCButton::drawpulldown(MCDC *dc, MCRectangle &srect)
 #ifdef _MACOSX
 				uint2 i;
 				if (!getcindex(DI_BACK, i) && !getpindex(DI_BACK, i))
-					//-- tperry 18th October 2025
-					// Dark background is drawn in osxtheme.mm before HITheme draws
 					MCThemeGetCurrent()->drawwidget(dc, widgetinfo, srect);
 				else
 					draw3d(dc, srect, ETCH_RAISED, borderwidth);
@@ -1543,13 +1541,6 @@ void MCButton::drawoption(MCDC *dc, MCRectangle &srect, MCRectangle& r_content_r
 		getwidgetthemeinfo(widgetinfo);
 		
 		r_content_rect . width -= MCThemeGetCurrent() -> getmetric(WTHEME_METRIC_OPTIONBUTTONARROWSIZE);
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-
-		//-- tperry 18th October 2025
-		// Dark background is drawn in osxtheme.mm before HITheme draws
-#else /* OXT-TOM: Windows */
-
-#endif /* OXT-TOM */
 		MCThemeGetCurrent()->drawwidget(dc, widgetinfo, rect);
 		return;
 	}
@@ -1812,7 +1803,7 @@ bool MCButton::getwebthemeface(MCContextType p_type, MCColor &r_face)
 }
 
 /* OXT-Beyond: the face that a Mac draws under the words of this button
- * (osxtheme.mm): a push button's, standard or bevelled, and a pulldown
+ * (mac-theme-draw.mm): a push button's, standard or bevelled, and a pulldown
  * menu's with its border, where the button has no background colour or
  * pattern of its own; an option menu's and a combo box's; and that of a tab
  * which is not the one selected.

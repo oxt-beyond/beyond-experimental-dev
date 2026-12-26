@@ -2900,7 +2900,7 @@ on tour_sample
 end tour_sample
 
 -- The controls whose drawing went wrong on macOS 10.14 and later, where
--- the engine draws them with AppKit (engine/src/osxtheme.mm), checked by
+-- the engine draws them with AppKit (engine/src/mac-theme-draw.mm), checked by
 -- the pixels on the screen, on every platform: an empty text field and an
 -- empty list field have a frame that shows on the card (it was white on
 -- white), a tabbed button draws its tabs (only the names showed), a
@@ -2999,7 +2999,7 @@ on tour_controls
    -- its 21) is drawn its whole height, as Windows and Linux draw it: on
    -- the Mac the push button's rounded bezel stayed 21 points high in the
    -- middle of it, the rest of its rect the card (Skids, openxtalk.org
-   -- p=25824; engine/src/osxtheme.mm, kMCMacFlexiblePushHeight). The rows
+   -- p=25824; engine/src/mac-theme-draw.mm, kMCMacFlexiblePushHeight). The rows
    -- where it differs from the card, its edges included, span four fifths
    -- of its height or more
    tourGrab "Tall"
@@ -3043,7 +3043,7 @@ on tour_controls
 
    -- The arrow of a combo box points down. macOS 26 drew the Mac's combo
    -- boxes upside down, the shadow of their frame at the top (engine/src/
-   -- osxtheme.mm, kThemeComboBox); held on the Mac, logged elsewhere
+   -- mac-theme-draw.mm, MCMacThemeDrawButton); held on the Mac, logged elsewhere
    tourGrab "Combo"
    put tourArrowSpans(sPixWidth - 17, 6, sPixWidth - 5, sPixHeight - 6) into tExtent
    tourRecord "INFO controls: the arrow of the combo box is" && tExtent && "points wide, row by row"
@@ -14931,7 +14931,7 @@ on tour_background_default
          -- the snapshot of a button alone, as it shows on the card, must
          -- be dark as the screen is: the theme drew it in the light
          -- appearance (an opaque white face under a light label) until
-         -- 0.2.8 (osxtheme.mm, MCMacThemeDrawInAppearance)
+         -- 0.2.8 (mac-theme-draw.mm, MCMacThemeDrawTurned)
          put "in the dark appearance the snapshot of an ordinary button" && tHeight && \
                "points high has a light face as it shows on the card (" & (item 1 to 3 of tPlain) & "; raw" && \
                (item 1 to 3 of tRaw) && "at alpha" && (item 4 of tRaw) & ") where the screen shows" && tScreen & return after tFails

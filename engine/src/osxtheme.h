@@ -26,78 +26,31 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mctheme.h"
 #endif
 
+#include "theme-geometry.h"
+
+// What there is to draw (mac-theme-draw.mm). A printer keeps it until the page is printed, so
+// it has everything that is needed, and points to nothing
 struct MCThemeDrawInfo
 {
+	// The picture is as large as this, and goes here
 	MCRectangle dest;
-	// OXT-Beyond: draw the control as the light appearance shows it, as a
-	// button printed in the dark appearance is (the dark appearance's
-	// labels are left out of printing too: MCObject::getforecolor). Set by
-	// drawthemebutton (osxtheme.mm) from the context it draws into; a
-	// printer's marks keep it for when they are played back
-	bool light_appearance = false;
-	union
-	{
-		struct
-		{
-			HIThemeTrackDrawInfo info;
-			ItemCount count;
-		} slider;
-		
-		struct
-		{
-			HIThemeTrackDrawInfo info;
-		} progress;
-		
-		struct
-		{
-			HIThemeTrackDrawInfo info;
-			Boolean horizontal;
-		} scrollbar;
-		
-		struct
-		{
-			HIRect bounds;
-			HIThemeButtonDrawInfo info;
-			Widget_Type widget_type;  // tperry 3rd December 2025: Store original widget type to distinguish BEVELBUTTON from PULLDOWN
-		} button;
-		
-		struct
-		{
-			Rect bounds;
-			ThemeDrawState state;
-			bool is_filled;
-			bool is_secondary;
-		} group;
-		
-		struct
-		{
-			Rect bounds;
-			ThemeDrawState state;
-			bool is_list;
-		} frame;
-		
-		struct
-		{
-			Rect bounds;
-			ThemeDrawState state;
-		} tab_pane, background;
-		
-		struct
-		{
-			Rect bounds;
-			bool is_disabled;
-			bool is_hilited;
-			bool is_pressed;
-			bool is_first;
-			bool is_last;
-		} tab;
-		
-		struct
-		{
-			Rect bounds;
-			Boolean focused;
-		} focus_rect;
-	};
+	// What is drawn within it: the box of a group is below its label, and only a part of a
+	// background may have to be painted again
+	MCRectangle bounds;
+
+	// Which control it is, and its state (WTHEME_STATE_DISABLED and the others)
+	Widget_Type type;
+	uint4 state;
+	uint4 attributes;
+	Widget_Part part;
+
+	// Of a scrollbar, a slider and a progress bar
+	MCThemeMacTrack track;
+
+	// OXT-Beyond: draw the control as the light appearance shows it, as one
+	// printed in the dark appearance is (the dark appearance's labels are
+	// left out of printing too: MCObject::getforecolor)
+	bool light_appearance;
 };
 
 class MCNativeTheme: public MCTheme
@@ -113,8 +66,7 @@ public:
 	Boolean getthemepropbool(Widget_ThemeProps themeprop);
 	Boolean drawwidget(MCDC *dc, const MCWidgetInfo &winfo, const MCRectangle &d);
 	Widget_Part hittest(const MCWidgetInfo &winfo, int2 mx, int2 my, const MCRectangle &drect);
-	void unload();
-	
+
 	// MW-2011-09-14: [[ Bug 9719 ]] Override to return the actual sizeof(MCThemeDrawInfo).
 	virtual uint32_t getthemedrawinfosize(void);
 

@@ -164,7 +164,7 @@ class TheDefaultLabelInTheBackground(unittest.TestCase):
         self.assertIn('put globalLoc(pPoint) into tLoc', screen)
         self.assertIn('import snapshot from rect ((item 1 of tLoc - 4)', screen)
         # the engine's half: test_mac_snapshot_appearance.py
-        self.assertIn('MCMacThemeDrawInAppearance', read('engine', 'src', 'osxtheme.mm'))
+        self.assertIn('MCMacThemeDrawTurned', read('engine', 'src', 'mac-theme-draw.mm'))
         grey = tour[tour.index('function tourBgGrey pRGB'):tour.index('end tourBgGrey')]
         self.assertIn('min(item 1 of pRGB, item 2 of pRGB, item 3 of pRGB) <= 24', grey)
         # the snapshot is of the button as drawn now, with the app's state

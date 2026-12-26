@@ -237,8 +237,8 @@ class TheWordsOnAMac(unittest.TestCase):
                       function(blocks, 'void MCBlock::setcolorforhilite'))
 
     def test_the_faces_are_the_ones_the_mac_draws(self):
-        # a tab that is not selected, in either appearance (osxtheme.mm)
-        tab = function(read('engine', 'src', 'osxtheme.mm'), 'static void MCMacThemeDrawTab')
+        # a tab that is not selected, in either appearance (mac-theme-draw.mm)
+        tab = function(read('engine', 'src', 'mac-theme-draw.mm'), 'static void MCMacThemeDrawTab')
         dark, light = re.findall(r't_fill = t_selected \? [\d.]+ : \(t_pressed \? [\d.]+ : ([\d.]+)\);', tab)
         self.assertIn('t_dark ? 0x%s : 0x%s;' % (('%02X' % round(float(dark) * 255)) * 2,
                                                  ('%02X' % round(float(light) * 255)) * 2), self.face)

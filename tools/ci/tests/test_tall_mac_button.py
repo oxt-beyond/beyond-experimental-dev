@@ -18,9 +18,9 @@
 height on the Mac (Skids, openxtalk.org p=25824). AppKit's push bezel is
 about 21 points high whatever the frame, so a 50-point standard button kept
 a 21-point bezel in its middle; Windows and Linux draw it its whole height.
-From macOS 11 the engine draws one taller than kMCMacFlexiblePushHeight
-with the bezel AppKit draws at any height (NSBezelStyleRegularSquare, the
-flexible push), in the button's own rect. The IDE tour's controls step
+The engine draws one taller than kMCMacFlexiblePushHeight with the bezel
+AppKit draws at any height (NSBezelStyleRegularSquare, the flexible push),
+in the button's own rect. The IDE tour's controls step
 reads the rows of its 50-point "Tall" button that differ from the card: on
 rc.6.10's Mac screenshots that is rows 13 to 34 (light) and 14 to 33 (dark)
 of 0 to 49, and the step wants four fifths of them. These tests hold the
@@ -43,27 +43,27 @@ def read(*path):
 
 class TheEngine(unittest.TestCase):
     def setUp(self):
-        self.theme = read('engine', 'src', 'osxtheme.mm')
-        start = self.theme.index('else if (p_info.button.info.kind == kThemePushButton)\n')
-        self.push = self.theme[start:self.theme.index('t_control = t_button;', start)]
+        self.theme = read('engine', 'src', 'mac-theme-draw.mm')
+
+    def function(self, name):
+        start = self.theme.index(name)
+        return self.theme[start:self.theme.index('\n}\n', start)]
 
     def test_the_height(self):
         self.assertIn('#define kMCMacFlexiblePushHeight 30', self.theme)
 
     def test_a_tall_button_takes_the_flexible_bezel(self):
-        self.assertIn('if (@available(macOS 11.0, *))\n'
-                      '\t\t\t\t\t\tt_flexible = p_info.dest.height > kMCMacFlexiblePushHeight;', self.push)
-        self.assertIn('[t_button setBezelStyle:t_flexible ? NSBezelStyleRegularSquare : NSRoundedBezelStyle];',
-                      self.push)
+        self.assertIn('[t_button setBezelStyle: p_info . dest . height > kMCMacFlexiblePushHeight ? '
+                      'NSBezelStyleRegularSquare : NSRoundedBezelStyle];', self.function('MCMacThemeCreateButton('))
 
     def test_in_its_own_rect(self):
-        # the push bezel's frame is 5 points wider either side; the
-        # flexible one's is the button's rect
-        self.assertIn('t_frame.origin.x -= 5;\n\t\t\t\t\tt_frame.size.width += 10;', self.theme)
-        flexible = self.push.split('if (t_flexible)\n', 1)[1].split('}', 1)[0]
-        self.assertIn('t_frame.origin.x += 5;', flexible)
-        self.assertIn('t_frame.size.width -= 10;', flexible)
-        self.assertLess(self.push.index('if (t_flexible)\n'), self.push.index('initWithFrame:t_frame'))
+        # (the push bezel's frame is 5 points wider on either side; the flexible one's is
+        # the button's rect)
+        self.assertIn('if (p_info . dest . height <= kMCMacFlexiblePushHeight)\n'
+                      '\t\t\tt_frame = NSInsetRect(t_frame, -5, 0);', self.function('MCMacThemeGetButtonFrame('))
+        button = self.function('static void MCMacThemeDrawButton(')
+        self.assertIn('t_frame = MCMacThemeGetButtonFrame(p_info);', button)
+        self.assertIn('MCMacThemeCreateButton(p_info, t_frame);', button)
 
 
 class TheTour(unittest.TestCase):

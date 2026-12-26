@@ -267,6 +267,50 @@ TEST(theme_geometry, windows_slider)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// How far it has gone, how far it can go and how long its thumb is
+std::string Text(const MCThemeMacTrack& p_track)
+{
+	return std::to_string(p_track . value) + " of " + std::to_string(p_track . length) + ", " + std::to_string(p_track . thumb);
+}
+
+TEST(theme_geometry, what_a_mac_is_told_of_a_scrollbar)
+{
+	for (const MCRectangle& t_rect : { kLying, Turned(kLying) })
+	{
+		EXPECT_EQ("0 of 150, 50", Text(MCThemeMacScrollbarGetTrack(t_rect, Values(0, 100, 25, 0))));
+		EXPECT_EQ("100 of 150, 50", Text(MCThemeMacScrollbarGetTrack(t_rect, Values(0, 100, 25, 50))));
+		EXPECT_EQ("150 of 150, 50", Text(MCThemeMacScrollbarGetTrack(t_rect, Values(0, 100, 25, 75))));
+		// From high to low its thumb is as long
+		EXPECT_EQ("0 of 150, 50", Text(MCThemeMacScrollbarGetTrack(t_rect, Values(100, 0, 25, 100))));
+		EXPECT_EQ("100 of 150, 50", Text(MCThemeMacScrollbarGetTrack(t_rect, Values(100, 0, 25, 50))));
+		// There is nothing to scroll, or it goes from a number to the same
+		EXPECT_EQ("0 of 0, 0", Text(MCThemeMacScrollbarGetTrack(t_rect, Values(0, 100, 100, 0))));
+		EXPECT_EQ("0 of 0, 0", Text(MCThemeMacScrollbarGetTrack(t_rect, Values(7, 7, 1, 7))));
+	}
+}
+
+TEST(theme_geometry, what_a_mac_is_told_of_a_slider)
+{
+	for (const MCRectangle& t_rect : { kLying, Turned(kLying) })
+	{
+		EXPECT_EQ("50 of 200, 0", Text(MCThemeMacSliderGetTrack(t_rect, Values(0, 100, 25, 25))));
+		EXPECT_EQ("100 of 200, 0", Text(MCThemeMacSliderGetTrack(t_rect, Values(-1, 1, 0, 0))));
+		EXPECT_EQ("50 of 200, 0", Text(MCThemeMacSliderGetTrack(t_rect, Values(100, 0, 25, 75))));
+		EXPECT_EQ("0 of 0, 0", Text(MCThemeMacSliderGetTrack(t_rect, Values(7, 7, 1, 7))));
+	}
+}
+
+TEST(theme_geometry, mac_short_scrollbar)
+{
+	EXPECT_TRUE(MCThemeMacScrollbarIsShort(MCU_make_rect(0, 0, 15, 16)));
+	EXPECT_TRUE(MCThemeMacScrollbarIsShort(MCU_make_rect(0, 0, 15, 44)));
+	EXPECT_TRUE(MCThemeMacScrollbarIsShort(MCU_make_rect(0, 0, 0, 10)));
+	EXPECT_FALSE(MCThemeMacScrollbarIsShort(MCU_make_rect(0, 0, 15, 45)));
+	EXPECT_FALSE(MCThemeMacScrollbarIsShort(MCU_make_rect(0, 0, 15, 15)));
+	// (One that lies is never one)
+	EXPECT_FALSE(MCThemeMacScrollbarIsShort(MCU_make_rect(0, 0, 30, 15)));
+}
+
 TEST(theme_geometry, scrollbar_that_the_engine_draws)
 {
 	const MCRectangle t_rect = { 2, 2, 196, 16 };

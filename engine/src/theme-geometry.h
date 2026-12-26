@@ -23,8 +23,9 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 // Where the parts of a scrollbar, a slider and a progress bar are. Those of GTK, of
 // Windows and of the looks that the engine draws are each a little different, so each has
-// a function of its own here. (A Mac says itself where the parts of its own are.) None of
-// them asks the system or an object: they are given what they need to know.
+// a function of its own here. (A Mac says itself where the parts of its own are, and is
+// told what it needs for that.) None of them asks the system or an object: they are given
+// what they need to know.
 
 struct MCThemeScrollbarParts
 {
@@ -70,6 +71,25 @@ MCThemeScrollbarParts MCThemeWindowsSliderGetParts(const MCRectangle& p_rect, bo
 
 // Whether a scrollbar is so short that it is two arrows and nothing else
 bool MCThemeWindowsScrollbarIsShort(const MCRectangle& p_rect, bool p_vertical);
+
+////////////////////////////////////////
+
+// What a Mac is told of a scrollbar, a slider or a progress bar, in pixels of its length: how
+// far it can go, how far it has gone, and how long the thumb of a scrollbar is. With nowhere
+// to go there is no thumb
+struct MCThemeMacTrack
+{
+	int32_t length;
+	int32_t value;
+	int32_t thumb;
+};
+
+MCThemeMacTrack MCThemeMacScrollbarGetTrack(const MCRectangle& p_rect, const MCWidgetScrollBarInfo& p_values);
+// (Of a progress bar, too)
+MCThemeMacTrack MCThemeMacSliderGetTrack(const MCRectangle& p_rect, const MCWidgetScrollBarInfo& p_values);
+
+// Whether a scrollbar that stands is so short that it is two small arrows and nothing else
+bool MCThemeMacScrollbarIsShort(const MCRectangle& p_rect);
 
 ////////////////////////////////////////
 

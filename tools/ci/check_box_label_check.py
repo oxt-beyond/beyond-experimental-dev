@@ -21,7 +21,7 @@ with its box (micmac, openxtalk.org p=27436).
   python3 tools/ci/check_box_label_check.py --engine FILE [--out DIR]
       [--report-only] [--timeout SECONDS]
 
-AppKit draws the box in the middle of the button (osxtheme.mm); the engine
+AppKit draws the box in the middle of the button (mac-theme-draw.mm); the engine
 draws the label (MCButton::draw, buttondraw.cpp). Mac labels are drawn 2
 pixels above their centre, which suits a push button's bezel, and until
 0.2.8-experimental.6 that took a check box's or radio button's label 2 to 3 pixels above

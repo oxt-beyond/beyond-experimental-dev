@@ -1765,7 +1765,7 @@ jobs:
             --limit try-digit-unlocked=25
 
       # The same with the Mac dark, which the engine follows and draws with
-      # AppKit (engine/src/osxtheme.mm)
+      # AppKit (engine/src/mac-theme-draw.mm)
       - name: Field speed check, the Mac dark
         timeout-minutes: 10
         run: |
