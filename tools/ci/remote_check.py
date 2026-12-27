@@ -222,6 +222,7 @@ import argparse
 import base64
 import binascii
 import collections
+import functools
 import glob
 import hashlib
 import hmac
@@ -503,19 +504,29 @@ def check_probe(port, results, kit):
                 '; '.join(errors + warnings) or str(notes))
 
 
+def open_server(folder):
+    """A web server that hands a folder out as files and runs none of
+    them, so that it refuses every call. It reads what was sent first: a
+    connection that is closed with bytes still unread is reset, and on
+    Windows the caller then meets the reset in place of the answer."""
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get('Content-Length') or 0))
+            self.send_error(501)
+    httpd = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=folder))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    return httpd
+
+
 def check_probe_finds(results, work, repo):
     """And finds a deployment that a web server hands out whole: the
     kit's folder served as files, the page as text and private/ beside
     it."""
-    import functools
-    import http.server
     kit = remote_kit.make(os.path.join(work, 'kit-open'), repo)
-    class Quiet(http.server.SimpleHTTPRequestHandler):
-        def log_message(self, *args):
-            pass
-    handler = functools.partial(Quiet, directory=kit)
-    httpd = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    httpd = open_server(kit)
     try:
         errors, warnings, notes = remote_kit.probe('http://127.0.0.1:%d/site/remote.lc' % httpd.server_address[1], kit=kit)
     except remote_kit.KitError as e:

@@ -31,6 +31,7 @@ import json
 import http.server
 import os
 import re
+import select
 import shutil
 import socket
 import subprocess
@@ -1523,6 +1524,29 @@ class Probe(unittest.TestCase):
             remote_kit.probe('ftp://example.org/remote.lc')
         text = repo_read('tools', 'remote', 'remote_kit.py')
         self.assertIn("(notes if local else errors).append(", text)
+
+    def test_the_check_of_an_open_server_reads_a_call_before_it_is_refused(self):
+        # a build of Windows, 27 December 2026: the refusal came before the
+        # call was read, the connection was closed on it, and the probe met
+        # a reset in place of the answer
+        folder = tempfile.mkdtemp(prefix='oxt-remote-open-')
+        self.addCleanup(shutil.rmtree, folder, True)
+        httpd = remote_check.open_server(folder)
+        self.addCleanup(httpd.server_close)
+        self.addCleanup(httpd.shutdown)
+        with socket.create_connection(httpd.server_address, timeout=20) as s:
+            s.sendall(b'POST /site/remote.lc HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 2\r\n\r\n')
+            self.assertEqual(select.select([s], [], [], 0.5)[0], [], 'the call is refused before it was read')
+            s.sendall(b'{}')
+            answer = b''.join(iter(lambda: s.recv(65536), b''))
+        self.assertTrue(answer.startswith(b'HTTP/1.0 501 '), answer[:80])
+
+    def test_the_check_finds_an_open_server(self):
+        work = tempfile.mkdtemp(prefix='oxt-remote-open-')
+        self.addCleanup(shutil.rmtree, work, True)
+        results = remote_check.Results(lambda line: None)
+        remote_check.check_probe_finds(results, work, REPO)
+        self.assertEqual((len(results.rows), [row for row in results.rows if not row[1]]), (3, []))
 
     def test_the_check_runs_it_for_every_server(self):
         text = repo_read('tools', 'ci', 'remote_check.py')
