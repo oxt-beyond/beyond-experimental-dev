@@ -1839,7 +1839,8 @@ jobs:
                 xserver-xorg-core xserver-xorg-video-dummy x11-xserver-utils
                 gnome-themes-extra gtk2-engines-pixbuf python3-xlib
                 mate-themes ubuntu-mate-themes yaru-theme-gtk gtk2-engines-murrine
-                xsettingsd fonts-dejavu-core gsettings-desktop-schemas gdb)
+                xsettingsd fonts-dejavu-core gsettings-desktop-schemas gdb
+                pulseaudio pulseaudio-utils)
           while read -r soname use deb rpm rest; do
             case $soname in ''|'#'*) continue ;; esac
             if apt-cache show --no-all-versions "${deb}t64" > /dev/null 2>&1; then
@@ -2201,7 +2202,8 @@ jobs:
                 xserver-xorg-core xserver-xorg-video-dummy x11-xserver-utils
                 gnome-themes-extra gtk2-engines-pixbuf python3-xlib
                 mate-themes ubuntu-mate-themes yaru-theme-gtk gtk2-engines-murrine
-                xsettingsd fonts-dejavu-core gsettings-desktop-schemas gdb)
+                xsettingsd fonts-dejavu-core gsettings-desktop-schemas gdb
+                pulseaudio pulseaudio-utils)
           while read -r soname use deb rpm rest; do
             case $soname in ''|'#'*) continue ;; esac
             if apt-cache show --no-all-versions "${deb}t64" > /dev/null 2>&1; then
@@ -3242,6 +3244,19 @@ jobs:
           case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
           python3 tools/ci/field_keys_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/field-keys-check.log"
+
+      # What is heard when a script plays an audioClip, of each kind of
+      # file, on a PulseAudio server of the check's own: how long, how high
+      # and how loud. Then the script tests of clips once more with that
+      # server: those that need something to play on skip themselves without
+      # it (tools/ci/sound_check.py)
+      - name: Sound check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && contains(matrix.checks, ' system ') }}
+        timeout-minutes: 10
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/sound_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/sound-check.log"
 
       # A message that comes up while a script waits "with messages" (a
       # socket's, or one that a click's handler sends) comes at once: up to

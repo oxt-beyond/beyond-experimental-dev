@@ -897,7 +897,8 @@ jobs:
                 xfwm4 openbox mutter metacity xdotool x11-utils imagemagick
                 xserver-xorg-core xserver-xorg-video-dummy x11-xserver-utils
                 python3-xlib
-                xsettingsd fonts-dejavu-core gsettings-desktop-schemas gdb)
+                xsettingsd fonts-dejavu-core gsettings-desktop-schemas gdb
+                pulseaudio pulseaudio-utils)
           if [ "$PART" = ide ]; then
             pkgs+=(mate-themes ubuntu-mate-themes yaru-theme-gtk)
           fi
@@ -1341,6 +1342,14 @@ jobs:
           case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
           python3 tools/ci/field_keys_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/field-keys-check.log"
+
+      - name: Sound check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 10
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/sound_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/sound-check.log"
 
       - name: Wait check
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
