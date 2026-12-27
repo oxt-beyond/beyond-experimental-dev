@@ -581,8 +581,28 @@ takes without asking the user is what it was. Fixed are:
 **Left as they were**, because scripts may count on them: a click without a drag gives a
 picture of the whole main screen on macOS and of the window there on Linux, and an error
 on Windows; and the picture of a hidden window is of what is to be seen in its place.
-What other programs show in a Wayland session, and the desktop, still comes out black:
-only the desktop itself can give a picture of them (its portal), and asks the user.
+What other programs show in a Wayland session, and the desktop, came out black then: the
+next part is about that.
+
+**What the systems leave to the user to show** is done ([#NNN](https://github.com/oxt-beyond/beyond-experimental-dev/pull/NNN) of the development repository). In a Wayland session, and on macOS, a program has a picture of its own windows, and of what others show only when the user agrees.
+
+| Part | Where | What was done |
+| --- | --- | --- |
+| What a script hears | `exec-interface.cpp`, `uidc.h` | `the result` is "screen not allowed" or "screen not available" when something is missing in a snapshot, and stays what it was when nothing is. There is always a picture, and never an error for this. |
+| Linux | `lnx-portal.cpp` | The desktop's portal (`org.freedesktop.portal.Screenshot`, over GDBus) gives the picture and asks the user. It is asked only when a pixel of the area is not of a stack. |
+| Linux | `lnx-snapshot.cpp` | The user draws the area in a window that covers the screen and can be seen through: X11 hears of the mouse only over windows of X11 programs there. |
+| macOS | `mac-snapshot.mm` | macOS asked for leave at the first picture of the screen, even when nothing but stacks was in it. Now it does not ask for an area of stacks alone: that picture is made of the windows that a program sees anyway, by their numbers, and is the same, pixel for pixel. |
+| macOS 27 | `mac-snapshot.mm` | Without the user's leave the desktop is gray there. So that is where a script is told. |
+
+ScreenCaptureKit, Apple's new way to a picture of the screen, is not used. On macOS 15, 26
+and 27 `CGWindowListCreateImage` gives the same picture, with the user's leave and without,
+and does not need macOS 15.2. That was measured on 27 December 2026, with macOS 27.0.1.
+
+In a Wayland session `the mouseColor` and the dropper never ask. The tests have a stand-in
+for a desktop and its user (`tools/ci/desktop_stand_in.py`): it allows, refuses, does not
+answer, or goes away while the user is asked. What it stands for was tried on real desktops:
+GNOME 46, KDE Plasma 5.27 and Sway 1.9. On a Mac the check starts the engine once more as if
+the user had allowed it nothing (`mac_peer.mm`).
 
 **The backdrop** is done ([#NNN](https://github.com/oxt-beyond/beyond-experimental-dev/pull/NNN) of the development repository): the colour or the picture that `the backdrop` puts behind all stacks.
 

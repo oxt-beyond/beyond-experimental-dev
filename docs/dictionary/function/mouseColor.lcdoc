@@ -45,6 +45,13 @@ On a Linux desktop that uses Wayland, as the newer ones do, a program can
 only see the windows of programs that use X11, its own stacks among them.
 Over anything else the <mouseColor> is black (0,0,0).
 
+On macOS it is for the user to decide whether a program may see what other
+programs show. macOS asks them once, when the mouse is not over a stack,
+and when they allow it (System Settings, Privacy & Security > Screen &
+System Audio Recording), it counts from the next start of the program.
+Until then the <mouseColor> over another program is that of the desktop
+behind it, which is gray since macOS 27.
+
 References: select (command), function (control structure),
 mouseLoc (function), mouseStack (function), object (glossary),
 pixel (glossary), mouse pointer (glossary), integer (glossary),

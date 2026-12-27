@@ -42,6 +42,34 @@ on TestImportScreenSnapshotFromRectUI
     _TestImportScreenSnapshotFromRectHandler
 end TestImportScreenSnapshotFromRectUI
 
+private command _TestSetTheResult pTo
+   return pTo
+end _TestSetTheResult
+
+-- What the result is stays as it was when nothing is missing in a snapshot of the screen
+-- (the screens that the tests have here show it all to every program)
+on TestScreenSnapshotLeavesTheResult
+   local tData, tResult
+   TestSkipIfNot "ui"
+   TestSkipIf "environment", "server"
+   TestSkipIf "platform", "HTML5"
+
+   -- (the messages of the new image could change it)
+   lock messages
+   _TestSetTheResult "of before"
+   import snapshot from rectangle 100,100,500,400
+   put the result into tResult
+   unlock messages
+   TestAssert "import snapshot leaves the result", tResult is "of before"
+
+   -- (as every export does, this one empties it)
+   _TestSetTheResult "of before"
+   export snapshot from rectangle 100,100,500,400 to tData as PNG
+   put the result into tResult
+   TestAssert "export snapshot empties the result", tResult is empty
+   TestAssert "export snapshot has the area", tData is not empty
+end TestScreenSnapshotLeavesTheResult
+
 on _TestImportSnapshotFromStackHandler
     create stack "Untitled 1"
 

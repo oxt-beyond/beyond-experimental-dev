@@ -43,6 +43,13 @@ put the windowID of this stack into winID
 import snapshot from rect myRect of window winID
 
 Example:
+# the user may not have allowed the program to see all of the screen
+import snapshot from rectangle 100,100,500,400
+if the result is "screen not allowed" then
+   answer "Please allow this program to see the screen, and start it again."
+end if
+
+Example:
 # snapshot is resized to indicated width, height
 import snapshot from the selectedObject at size 100,100
 
@@ -82,10 +89,32 @@ area to be imported and drag to the opposite corner to <select> the area.
 If you press the Escape key instead, no snapshot is taken and the command
 causes an execution error.
 
-On a Linux desktop that uses Wayland, as the newer ones do, a program can
-only see the windows of programs that use X11, its own stacks among them.
-Whatever else is in the area, such as the desktop itself, is black. A
-snapshot of a window shows all of it there, also what others hide.
+On some systems it is for the user to decide whether a program may see
+all of the screen: macOS, and Linux desktops that use Wayland, as the
+newer ones do. There the system asks the user when a snapshot has
+something else in it than the program's own windows, such as the desktop
+or another program. A snapshot of a window, or of an area in which
+nothing but the program's stacks can be seen, never asks.
+
+-   On Linux the <import snapshot> <command> waits for the answer, which
+    most desktops remember. The Escape key takes the question back.
+-   On macOS the <command> does not wait. macOS asks once, and when the
+    user allows it (in System Settings, under Privacy & Security > Screen
+    & System Audio Recording), it counts from the next start of the
+    program.
+
+When the user has not allowed it, the snapshot has only what the program
+can see by itself, and the <result> is "screen not allowed". It is "screen
+not available" when the system has no way to give the whole picture, as on
+a Linux desktop without a portal for it. When nothing is missing, the
+<import snapshot> <command> leaves the <result> as it was.
+
+What is missing is black on Linux. On macOS the windows of other programs
+are missing, and since macOS 27 the desktop is gray. Up to macOS 26 the
+<result> does not tell that something is missing.
+
+On a Linux desktop that uses Wayland a snapshot of a window shows all of
+it, also what others hide.
 
 If taking a snapshot using the rect[angle] <token> and <rectangle(property)> 
 of an object, the coordinates in the <rectDescription> are absolute (screen) 
@@ -166,7 +195,7 @@ import (command), current stack (glossary), current card (glossary),
 command (glossary), object reference (glossary), property (glossary), 
 image (glossary), cursor (property), blendlevel (property), ink (property), 
 paintCompression (property), rectangle (property), select (glossary), 
-token (glossary), windowID (property), it (keyword)
+token (glossary), windowID (property), it (keyword), result (function)
 
 Tags: multimedia
 
