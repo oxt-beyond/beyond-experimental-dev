@@ -220,8 +220,16 @@ CLIPBOARD = (
     r'^lcs: core/chunks/cut: TestCutVar$',
     # cut, copy and paste a button
     r'^lcs: core/execution/deletion-in-messages: Test(CutTheSelection|CutTwoThings|DeleteWhatIsPasted)$',
+    # copy and cut a button, with others that are not there
+    r'^lcs: core/execution/deletion-in-functions: TestSeveral$',
     r'^lcs: core/network/socket-of-deleted-object: TestCut$',
     r'^exec: pasteboard/',
+    # copy a text or a picture, and put back only the text of what was there, or
+    # nothing
+    r'^ext: script-libraries/mobileweb/tests/mobileweb: TestShareOffTheWeb$',
+    r'^lcs: core/interface/hypercard-scripts: TestHyperCardScripts(PICTWriters|CorpusExternals)$',
+    r'^lcs: xtalkassistant/plugin: Test(ACutOffAnswerIsShown|AnAllowanceIsForCodeTheCheckCanSee|'
+    r'AnAnswerIsLaidOut|CopyTheConversation)$',
 )
 
 
