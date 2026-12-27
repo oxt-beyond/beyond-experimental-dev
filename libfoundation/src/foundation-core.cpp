@@ -264,6 +264,36 @@ bool MCMemoryResizeArray(uindex_t p_new_count, size_t p_size, void*& x_array, ui
 	return false;
 }
 
+bool MCMemoryExtendArray(uindex_t p_new_count, size_t p_size, void*& x_array, uindex_t& x_count, uindex_t& x_room)
+{
+	// (An array of no elements is one too, and has a pointer.)
+	if (x_array == nil || p_new_count > x_room)
+	{
+		uindex_t t_room;
+		t_room = p_new_count;
+		if (p_new_count > x_count && p_new_count - x_count < x_count / 2 &&
+			x_count / 2 <= UINDEX_MAX - x_count &&
+			x_count + x_count / 2 <= SIZE_MAX / p_size)
+			t_room = x_count + x_count / 2;
+
+		uindex_t t_count;
+		t_count = x_count;
+		if (!MCMemoryResizeArray(t_room, p_size, x_array, t_count))
+		{
+			// What was asked for can still fit.
+			if (t_room == p_new_count)
+				return false;
+			MCErrorReset();
+			t_room = p_new_count;
+			if (!MCMemoryResizeArray(t_room, p_size, x_array, t_count))
+				return false;
+		}
+		x_room = t_room;
+	}
+	x_count = p_new_count;
+	return true;
+}
+
 void MCMemoryDeleteArray(void *p_array)
 {
 	MCMemoryDeallocate(p_array);

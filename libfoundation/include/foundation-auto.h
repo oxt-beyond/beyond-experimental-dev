@@ -248,6 +248,7 @@ public:
 	bool New(uindex_t p_size)
 	{
 		MCAssert(m_values == nil);
+		m_room = 0;
 		return MCMemoryNewArray(p_size, m_values, m_value_count);
 	}
 
@@ -258,6 +259,7 @@ public:
 		MCAssert(m_values == nil);
 		m_values = p_array;
 		m_value_count = p_size;
+		m_room = 0;
 	}
 
 	void Take(T*& r_array, uindex_t& r_count)
@@ -267,6 +269,7 @@ public:
 
 		m_values = nil;
 		m_value_count = 0;
+		m_room = 0;
 	}
 
 	/* Take the contents of the array as an immutable MCProperList.
@@ -281,6 +284,7 @@ public:
 
 		m_values = nil;
 		m_value_count = 0;
+		m_room = 0;
 
 		r_list = t_list;
 		return true;
@@ -296,6 +300,11 @@ public:
                 MCValueRelease(m_values[i]);
             MCMemoryDeleteArray(m_values);
         }
+
+        // OXT-Beyond: it can be filled again
+        m_values = nil;
+        m_value_count = 0;
+        m_room = 0;
 	}
 
 	//////////
@@ -313,6 +322,7 @@ public:
 	T*& PtrRef()
 	{
 		MCAssert(m_values == nil);
+		m_room = 0;
 		return m_values;
 	}
 
@@ -326,13 +336,17 @@ public:
 
 	bool Resize(uindex_t p_new_size)
 	{
+		m_room = 0;
 		return MCMemoryResizeArray(p_new_size, m_values, m_value_count);
 	}
 
+	// OXT-Beyond: With MCMemoryExtendArray. "sort lines of" and others add one
+	// value after the other, and on Windows most of the time of a long list
+	// went into copying it.
 	bool Extend(uindex_t p_new_size)
 	{
 		MCAssert(p_new_size >= m_value_count);
-		return Resize(p_new_size);
+		return MCMemoryExtendArray(p_new_size, m_values, m_value_count, m_room);
 	}
 
 	void Shrink(uindex_t p_new_size)
@@ -391,6 +405,8 @@ public:
 private:
 	T* m_values = nullptr;
     uindex_t m_value_count = 0;
+    // How many values there is room for, or 0 (see MCMemoryExtendArray)
+    uindex_t m_room = 0;
 };
 
 typedef MCAutoValueRefArrayBase<MCValueRef> MCAutoValueRefArray;
@@ -1151,6 +1167,7 @@ public:
 	bool New(uindex_t p_size)
 	{
 		MCAssert(m_ptr == nil);
+		m_room = 0;
 		return MCMemoryNewArray(p_size, m_ptr, m_size);
 	}
 
@@ -1159,19 +1176,22 @@ public:
 		MCMemoryDeleteArray(m_ptr);
 		m_ptr = nil;
 		m_size = 0;
+		m_room = 0;
 	}
 
 	//////////
 
 	bool Resize(uindex_t p_new_size)
 	{
+		m_room = 0;
 		return MCMemoryResizeArray(p_new_size, m_ptr, m_size);
 	}
 
+	// OXT-Beyond: With MCMemoryExtendArray (see MCAutoValueRefArrayBase).
 	bool Extend(uindex_t p_new_size)
 	{
 		MCAssert(p_new_size >= m_size);
-		return Resize(p_new_size);
+		return MCMemoryExtendArray(p_new_size, m_ptr, m_size, m_room);
 	}
 
 	void Shrink(uindex_t p_new_size)
@@ -1205,6 +1225,7 @@ public:
 	T*& PtrRef()
 	{
 		MCAssert(m_ptr == nil);
+		m_room = 0;
 		return m_ptr;
 	}
 
@@ -1223,6 +1244,7 @@ public:
 
 		m_ptr = nil;
 		m_size = 0;
+		m_room = 0;
 	}
 
 	//////////
@@ -1240,6 +1262,8 @@ public:
 private:
 	T *m_ptr = nullptr;
 	uindex_t m_size = 0;
+	// How many elements there is room for, or 0 (see MCMemoryExtendArray)
+	uindex_t m_room = 0;
 };
 
 /* Use the MCAutoArrayZeroedNonPod class when T has a destructor which will

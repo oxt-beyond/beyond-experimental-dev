@@ -1293,6 +1293,14 @@ bool MCMemoryNewArray(uindex_t count, size_t size, void*& r_array);
 // Note that a block (re-)allocated with ResizeArray must be freed with DeleteArray.
 bool MCMemoryResizeArray(uindex_t new_count, size_t size, void*& x_array, uindex_t& x_count);
 
+// OXT-Beyond: Make an array longer that is filled bit by bit. As ResizeArray,
+// but an array that gets longer again gets room for half as many elements more
+// than it has, so that it isn't copied for each one that is added.
+// x_room belongs to the array as x_count does: it is the number of elements
+// that there is room for, or 0 when nobody knows, as for an array that is new
+// or was changed by anything else. The elements behind the last one are zero.
+bool MCMemoryExtendArray(uindex_t new_count, size_t size, void*& x_array, uindex_t& x_count, uindex_t& x_room);
+
 // This method deallocates an array that was allocated or reallocated using the
 // previous two methods.
 void MCMemoryDeleteArray(void *array);
@@ -1343,6 +1351,18 @@ template<typename T> inline bool MCMemoryResizeArray(uindex_t p_new_count, T*& x
 	void *t_array;
 	t_array = x_array;
 	if (MCMemoryResizeArray(p_new_count, sizeof(T), t_array, x_count))
+	{
+		x_array = static_cast<T *>(t_array);
+		return true;
+	}
+	return false;
+}
+
+template<typename T> inline bool MCMemoryExtendArray(uindex_t p_new_count, T*& x_array, uindex_t& x_count, uindex_t& x_room)
+{
+	void *t_array;
+	t_array = x_array;
+	if (MCMemoryExtendArray(p_new_count, sizeof(T), t_array, x_count, x_room))
 	{
 		x_array = static_cast<T *>(t_array);
 		return true;

@@ -21,6 +21,7 @@
 			'test/test_core.cpp',
 			'test/test_data.cpp',
             'test/test_array.cpp',
+            'test/test_auto_array.cpp',
 			'test/test_bidi.cpp',
 			'test/test_byte-order.cpp',
             'test/test_foreign.cpp',
