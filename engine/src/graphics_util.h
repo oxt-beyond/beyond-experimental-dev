@@ -343,90 +343,22 @@ inline MCGRectangle MCGRectangleCenterOnRect(const MCGRectangle &p_rect_a, const
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// MM-2014-06-02: [[ CoreText ]] We now no longer need the style attribute of the MCGFont Struct.
-//   Was only used by the ATSUI routines.
-
-#if defined(TARGET_SUBPLATFORM_ANDROID) || defined(__EMSCRIPTEN__)
-
-#include "skiatypeface.h"
-
-static inline MCGFont MCFontStructToMCGFont(MCFontStruct *p_font)
+// The font as libgraphics takes it, or an empty one if there is none
+static inline MCGFont MCFontStructToMCGFont(const MCFontStruct *p_font)
 {
-	MCSkiaFont *t_skia_font;
-	t_skia_font = (MCSkiaFont*)p_font -> fid;
-	
 	MCGFont t_font;
-	t_font . size = t_skia_font -> size;
+	if (p_font == nil)
+		return t_font;
+	
+	t_font . fid = p_font -> typeface;
+	t_font . size = p_font -> size;
 	t_font . m_ascent = p_font -> m_ascent;
 	t_font . m_descent = p_font -> m_descent;
 	t_font . m_leading = p_font -> m_leading;
-	t_font . fid = t_skia_font -> typeface;
-	t_font . ideal = false;
-	t_font . synthetic_italic = t_skia_font -> synthetic_italic;
-	return t_font;
-}
-
-#elif defined(_LINUX_DESKTOP) || defined(_LINUX_SERVER)
-
-#include "lnxflst.h"
-
-static inline MCGFont MCFontStructToMCGFont(MCFontStruct *p_font)
-{
-	MCGFont t_font;
-	if (p_font == nil)
-	{
-		MCMemoryClear(&t_font, sizeof(t_font));
-		return t_font;
-	}
-	
-	t_font . size = p_font -> size;
-	t_font . m_ascent = p_font -> m_ascent;
-	t_font . m_descent = p_font -> m_descent;
-    t_font . m_leading = p_font -> m_leading;
-	t_font . fid = static_cast<MCNewFontStruct *>(p_font) -> description;
-	t_font . ideal = false;
-	return t_font;
-}
-
-#elif defined(_WINDOWS_DESKTOP) || defined(_WINDOWS_SERVER)
-
-static inline MCGFont MCFontStructToMCGFont(MCFontStruct *p_font)
-{
-	MCGFont t_font;
-	if (p_font == nil)
-	{
-		MCMemoryClear(&t_font, sizeof(t_font));
-		return t_font;
-	}
-
-	t_font . size = p_font -> size;
-	t_font . m_ascent = p_font -> m_ascent;
-	t_font . m_descent = p_font -> m_descent;
-    t_font . m_leading = p_font -> m_leading;
-	t_font . fid = p_font -> fid;
 	t_font . ideal = p_font -> printer == True;
+	t_font . synthetic_italic = p_font -> synthetic_italic;
 	return t_font;
 }
-
-#elif defined(_MAC_DESKTOP) || defined(_MAC_SERVER)
-
-static inline MCGFont MCFontStructToMCGFont(MCFontStruct *p_font)
-{
-	MCGFont t_font;
-	t_font . size = p_font -> size;
-	t_font . m_ascent = p_font -> m_ascent;
-	t_font . m_descent = p_font -> m_descent;
-    t_font . m_leading = p_font -> m_leading;
-	t_font . fid = p_font -> fid;
-	t_font . ideal = false;
-	return t_font;
-}
-
-#else
-
-#error "Platform doesn't support fonts"
-
-#endif
 
 ////////////////////////////////////////////////////////////////////////////////
 

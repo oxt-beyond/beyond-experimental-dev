@@ -17,19 +17,43 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #ifndef __MC_FONT_LIST__
 #define __MC_FONT_LIST__
 
-// MM-2013-09-13: [[ RefactorGraphics ]] Updated to include platform specific font lists for server font support.
-#if defined(_WINDOWS_DESKTOP) || defined(_WINDOWS_SERVER)
-#include "w32flst.h"
-#elif defined(_MAC_DESKTOP) || defined(_MAC_SERVER)
-#include "osxflst.h"
-#elif defined(_LINUX_DESKTOP) || defined(_LINUX_SERVER)
-#include "lnxflst.h"
-#elif defined(_SERVER)
-#include "srvflst.h"
-#elif defined(_MOBILE)
-#include "mblflst.h"
-#elif defined(__EMSCRIPTEN__)
-#include "em-fontlist.h"
-#endif
+class MCSystemFonts;
+
+// The fonts that were asked for so far. Each is made once
+class MCFontlist
+{
+public:
+	// p_system goes with the list. nil if the system has no fonts
+	explicit MCFontlist(MCSystemFonts *p_system);
+	~MCFontlist(void);
+	MCFontlist(const MCFontlist&) = delete;
+	MCFontlist& operator = (const MCFontlist&) = delete;
+
+	// nil only if the system has no fonts
+	MCFontStruct *getfont(MCNameRef p_name, uint2 p_size, uint2 p_style, Boolean p_printer);
+	// The font behind a handle that the system gave, named p_name, or as the font is for nil.
+	// nil where no such handles come (MCSystemFonts::adopt)
+	MCFontStruct *getfontbyhandle(MCSysFontHandle p_handle, MCNameRef p_name);
+
+	// What a font was asked for with. False for one that is not in the list. The name is the
+	// list's own
+	bool getfontstructinfo(MCNameRef& r_name, uint2& r_size, uint2& r_style, Boolean& r_printer, const MCFontStruct *p_font) const;
+
+	bool getfontnames(MCStringRef p_type, MCListRef& r_names);
+	bool getfontsizes(MCStringRef p_name, MCListRef& r_sizes);
+	bool getfontstyles(MCStringRef p_name, uint2 p_size, MCListRef& r_styles);
+	bool getfontfaces(MCStringRef p_name, MCListRef& r_faces);
+
+	MCSystemFonts *getsystem(void) const { return m_system; }
+
+private:
+	struct Entry;
+
+	Entry *add(void);
+
+	MCSystemFonts *m_system;
+	Entry *m_first;
+	Entry *m_last;
+};
 
 #endif

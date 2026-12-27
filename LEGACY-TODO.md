@@ -29,7 +29,7 @@ Code its authors knew to be wrong or incomplete. 64 notes, by part of the reposi
 ### FIXME: engine (33)
 
 - [engine/installer-armv6-hf.link:187](engine/installer-armv6-hf.link#L187) `FIXME: Why do we need it? When there is no .bss section, we don't`
-- [engine/src/dispatch.cpp:1695](engine/src/dispatch.cpp#L1695) `FIXME This is horrible`
+- [engine/src/dispatch.cpp:1696](engine/src/dispatch.cpp#L1696) `FIXME This is horrible`
 - [engine/src/em-dc-mainloop.cpp:56](engine/src/em-dc-mainloop.cpp#L56) `FIXME these functions are pretty much the same for every X_init()`
 - [engine/src/em-event.js:702](engine/src/em-event.js#L702) `FIXME Maybe this should be done in the engine?`
 - [engine/src/em-event.js:901](engine/src/em-event.js#L901) `FIXME not supported`
@@ -144,8 +144,8 @@ Workarounds their authors were not happy with. 30 notes, by part of the reposito
 ### HACK: engine (8)
 
 - [engine/engine.gyp:146](engine/engine.gyp#L146) `Really nasty hack to prevent this from being treated as a path`
-- [engine/src/font.cpp:431](engine/src/font.cpp#L431) `This is a really ugly hack to get LTR/RTL overrides working correctly -`
-- [engine/src/font.cpp:448](engine/src/font.cpp#L448) `Another ugly hack - this time, to avoid incoming strings being coerced`
+- [engine/src/font.cpp:429](engine/src/font.cpp#L429) `This is a really ugly hack to get LTR/RTL overrides working correctly -`
+- [engine/src/font.cpp:446](engine/src/font.cpp#L446) `Another ugly hack - this time, to avoid incoming strings being coerced`
 - [engine/src/line.h:50](engine/src/line.h#L50) `Dirty hack`
 - [engine/src/mac-dialog.mm:437](engine/src/mac-dialog.mm#L437) `MW-2014-07-25: [[ Bug 12250 ]] Hack to find tableview inside the savepanel so we can force`
 - [engine/src/mac-dialog.mm:458](engine/src/mac-dialog.mm#L458) `MW-2014-07-25: [[ Bug 12250 ]] Use the hack from:`
@@ -242,8 +242,8 @@ Work left for later. 407 notes, by part of the repository:
 - [engine/src/canvas.lcb:2345](engine/src/canvas.lcb#L2345) `TODO - implement image operations`
 - [engine/src/clipboard.cpp:52](engine/src/clipboard.cpp#L52) `TODO: atomic operations`
 - [engine/src/clipboard.cpp:67](engine/src/clipboard.cpp#L67) `TODO: atomic operations`
-- [engine/src/customprinter.cpp:366](engine/src/customprinter.cpp#L366) `TODO - fix half pixels lost when insetting by odd integers`
-- [engine/src/customprinter.cpp:596](engine/src/customprinter.cpp#L596) `TODO: Make the rasterization scale depend in some way on current scaling,`
+- [engine/src/customprinter.cpp:365](engine/src/customprinter.cpp#L365) `TODO - fix half pixels lost when insetting by odd integers`
+- [engine/src/customprinter.cpp:595](engine/src/customprinter.cpp#L595) `TODO: Make the rasterization scale depend in some way on current scaling,`
 - [engine/src/desktop-dc.cpp:152](engine/src/desktop-dc.cpp#L152) `COCOA-TODO: Is this still needed?`
 - [engine/src/desktop-dc.cpp:227](engine/src/desktop-dc.cpp#L227) `COCOA-TODO: This is Mac specific`
 - [engine/src/desktop-dc.cpp:231](engine/src/desktop-dc.cpp#L231) `COCOA-TODO: These values should be queryable (once we figure out what`
@@ -251,10 +251,10 @@ Work left for later. 407 notes, by part of the repository:
 - [engine/src/desktop-stack.cpp:88](engine/src/desktop-stack.cpp#L88) `case WM_DRAWER: // COCOA-TODO: Implement drawers`
 - [engine/src/desktop-stack.cpp:237](engine/src/desktop-stack.cpp#L237) `COCOA-TODO: Make sure contained views also scroll (?)`
 - [engine/src/desktop.cpp:652](engine/src/desktop.cpp#L652) `PLATFORM-TODO: Should we do more than this? i.e. Should the dragDrop`
-- [engine/src/dispatch.cpp:243](engine/src/dispatch.cpp#L243) `TODO[19681]: This can be removed when all engine messages are sent with`
-- [engine/src/dispatch.cpp:282](engine/src/dispatch.cpp#L282) `TODO[19681]: This can be removed when all engine messages are sent with`
-- [engine/src/dispatch.cpp:1689](engine/src/dispatch.cpp#L1689) `PLATFORM-TODO: This is needed at the moment to make sure that we don't`
-- [engine/src/dispatch.cpp:2029](engine/src/dispatch.cpp#L2029) `TODO: what about other 'special' chars added by unicode?`
+- [engine/src/dispatch.cpp:244](engine/src/dispatch.cpp#L244) `TODO[19681]: This can be removed when all engine messages are sent with`
+- [engine/src/dispatch.cpp:283](engine/src/dispatch.cpp#L283) `TODO[19681]: This can be removed when all engine messages are sent with`
+- [engine/src/dispatch.cpp:1690](engine/src/dispatch.cpp#L1690) `PLATFORM-TODO: This is needed at the moment to make sure that we don't`
+- [engine/src/dispatch.cpp:1997](engine/src/dispatch.cpp#L1997) `TODO: what about other 'special' chars added by unicode?`
 - [engine/src/dskmac.cpp:1187](engine/src/dskmac.cpp#L1187) `TODO assign relevant error code`
 - [engine/src/dskmac.cpp:1212](engine/src/dskmac.cpp#L1212) `void MCS_mac_closeresourcefile(ResFileRefNum p_ref) // TODO: remove?`
 - [engine/src/dskmac.cpp:1614](engine/src/dskmac.cpp#L1614) `TODO Add MCSystemFileHandle::SetStream(char *newptr) ?`
@@ -309,7 +309,7 @@ Work left for later. 407 notes, by part of the repository:
 - [engine/src/lnxcursor.cpp:129](engine/src/lnxcursor.cpp#L129) `TODO: do we need to do this?`
 - [engine/src/lnxdcs.cpp:325](engine/src/lnxdcs.cpp#L325) `TODO: equivalent in GDK?`
 - [engine/src/lnxdcs.cpp:618](engine/src/lnxdcs.cpp#L618) `TODO - We may need to do clipboard persistance here`
-- [engine/src/lnxflst.cpp:51](engine/src/lnxflst.cpp#L51) `TODO: We need to revise the situation periodically and implement`
+- [engine/src/lnxflst.cpp:50](engine/src/lnxflst.cpp#L50) `TODO: We need to revise the situation periodically and implement`
 - [engine/src/mac-av-player.mm:1556](engine/src/mac-av-player.mm#L1556) `TODO: Add more types??`
 - [engine/src/mac-av-player.mm:1605](engine/src/mac-av-player.mm#L1605) `TODO`
 - [engine/src/mac-keyboard.mm:168](engine/src/mac-keyboard.mm#L168) `0x47 */ kMCPlatformKeyCodeNumLock, // COCO-TODO: This should be keypad-clear - double-check!`
@@ -424,10 +424,10 @@ Work left for later. 407 notes, by part of the repository:
 - [engine/src/stackcache.cpp:217](engine/src/stackcache.cpp#L217) `if defined(__ARM__) && 0 // TODO`
 - [engine/src/stackcache.cpp:279](engine/src/stackcache.cpp#L279) `if defined(__ARM__) && 0 // TODO`
 - [engine/src/stackfileformat.cpp:25](engine/src/stackfileformat.cpp#L25) `TODO: change this, and comparisons for version >= 7000 / 5500, etc`
-- [engine/src/sysdefs.h:1402](engine/src/sysdefs.h#L1402) `TODO[C++11] MCObject *object = nullptr;`
-- [engine/src/sysdefs.h:1403](engine/src/sysdefs.h#L1403) `TODO[C++11] uint32_t part_id = 0;`
-- [engine/src/sysdefs.h:1407](engine/src/sysdefs.h#L1407) `TODO[C++11] constexpr MCObjectPtr() = default;`
-- [engine/src/sysdefs.h:1409](engine/src/sysdefs.h#L1409) `TODO[C++11] constexpr`
+- [engine/src/sysdefs.h:1368](engine/src/sysdefs.h#L1368) `TODO[C++11] MCObject *object = nullptr;`
+- [engine/src/sysdefs.h:1369](engine/src/sysdefs.h#L1369) `TODO[C++11] uint32_t part_id = 0;`
+- [engine/src/sysdefs.h:1373](engine/src/sysdefs.h#L1373) `TODO[C++11] constexpr MCObjectPtr() = default;`
+- [engine/src/sysdefs.h:1375](engine/src/sysdefs.h#L1375) `TODO[C++11] constexpr`
 - [engine/src/sysspec.cpp:1854](engine/src/sysspec.cpp#L1854) `TODO Change to MCDataRef or change Shell to MCStringRef`
 - [engine/src/variable.h:231](engine/src/variable.h#L231) `TODO: Make 'freed' a state of the variable.`
 - [engine/src/w32-ds-player.cpp:1543](engine/src/w32-ds-player.cpp#L1543) `TODO - implement offscreen property`

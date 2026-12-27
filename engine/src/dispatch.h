@@ -187,8 +187,9 @@ public:
 	void property(Window w, Atom atom);
 	void enter(Window w);
     void redraw(Window w, MCRegionRef dirty_region);
+	// Always there, also if the system has no fonts
 	MCFontlist *getfontlist();
-	MCFontStruct *loadfont(MCNameRef fname, uint2 &size, uint2 style, Boolean printer);
+	MCFontStruct *loadfont(MCNameRef fname, uint2 size, uint2 style, Boolean printer);
     MCFontStruct *loadfontwithhandle(MCSysFontHandle, MCNameRef p_name);
 	
 	// This method iterates through all stacks and ensures none have a reference
@@ -209,9 +210,6 @@ public:
     void add_transient_stack(MCStack *stack);
     void remove_transient_stack(MCStack *stack);
     
-#ifdef _WINDOWS_DESKTOP
-	void freeprinterfonts();
-#endif
 	
 	MCStack *findstackname(MCNameRef);
 	MCStack *findstackid(uint4 fid);

@@ -47,7 +47,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "graphics_util.h"
 
 #ifdef _LINUX_DESKTOP
-#include "flst.h"
 #endif
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1173,17 +1172,7 @@ void MCCustomMetaContext::dotextmark(MCMark *p_mark)
 	t_state . transform . translate_x = m_translate_x + m_scale_x * p_mark -> text . position . x;
 	t_state . transform . translate_y = m_translate_y + m_scale_y * p_mark -> text . position . y;
 
-#if defined(_MACOSX) || defined(_WINDOWS)
 	t_state . font_size = f -> size;
-#elif defined(_LINUX)
-	extern MCFontlist *MCFontlistGetCurrent(void);
-	MCNameRef t_name;
-	uint2 t_size, t_style;
-    MCFontlistGetCurrent() -> getfontreqs(f, t_name, t_size, t_style);
-	t_state . font_size = t_size;
-#elif defined(ANDROID)
-	t_state . font_size = f -> size;
-#endif
 
 	compute_clip(p_mark -> clip, t_state . clip);
 

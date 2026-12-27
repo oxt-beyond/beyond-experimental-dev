@@ -23,7 +23,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #define	XDC_H
 
 #include "uidc.h"
-#include "lnxflst.h"
 #include "lnx-clipboard.h"
 #include "lnx-selection.h"
 #include "clickcounter.h"

@@ -26,7 +26,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #endif
 
 #ifndef __MC_MOBILE_FONTLIST__
-#include "mblflst.h"
 #endif
 
 #ifndef __MC_EVENT_QUEUE__

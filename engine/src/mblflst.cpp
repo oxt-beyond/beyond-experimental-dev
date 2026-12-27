@@ -30,142 +30,75 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "util.h"
 #include "globals.h"
 
-#include "mblflst.h"
+#include "skiatypeface.h"
+#include "systemfonts.h"
 
-#if defined(TARGET_SUBPLATFORM_ANDROID)
 extern void *android_font_create(MCStringRef name, uint32_t size, bool bold, bool italic);
 extern void android_font_destroy(void *font);
 extern void android_font_get_metrics(void *font, float& a, float& d, float& leading, float& xheight);
-#endif
-
-MCFontnode::MCFontnode(MCNameRef fname, uint2 &size, uint2 style)
-{
-	reqname = fname;
-	reqsize = size;
-	reqstyle = style;
-    
-#if defined(TARGET_SUBPLATFORM_ANDROID)
-	font = new (nothrow) MCFontStruct;
-	font -> size = size;
-	
-	uindex_t t_comma;
-	MCAutoStringRef reqname_str;
-	reqname_str = MCNameGetString(*reqname);
-    MCAutoStringRef t_before_comma;
-    if (MCStringFirstIndexOfChar(*reqname_str, ',', 0, kMCCompareExact, t_comma))
-    {
-        /* UNCHECKED */ MCStringCopySubstring(*reqname_str, MCRangeMake(0, t_comma - 1), &t_before_comma);
-    }
-    else
-    {
-        t_before_comma = *reqname_str;
-    }
-    
-    font -> fid = (MCSysFontHandle)android_font_create(*t_before_comma, reqsize, (reqstyle & FA_WEIGHT) > 0x05, (reqstyle & FA_ITALIC) != 0);
-	
-	android_font_get_metrics(font -> fid,  font->m_ascent, font->m_descent, font->m_leading, font->m_xheight);
-	
-#endif
-}
-
-
-MCFontnode::~MCFontnode(void)
-{
-#if defined(TARGET_SUBPLATFORM_ANDROID)
-	android_font_destroy(font->fid);
-#endif
-	delete font;
-}
-
-MCFontStruct *MCFontnode::getfont(MCNameRef fname, uint2 size, uint2 style)
-{
-	if (!MCNameIsEqualToCaseless(fname, *reqname))
-		return NULL;
-	if (size == 0)
-		return font;
-	if (style != reqstyle || size != reqsize)
-		return NULL;
-	return font;
-}
-
-MCFontlist::MCFontlist()
-{
-	fonts = NULL;
-}
-
-MCFontlist::~MCFontlist()
-{
-	while (fonts != NULL)
-	{
-		MCFontnode *fptr = fonts->remove
-		                   (fonts);
-		delete fptr;
-	}
-}
-
-MCFontStruct *MCFontlist::getfont(MCNameRef fname, uint2 &size, uint2 style, Boolean printer)
-{
-	MCFontnode *tmp = fonts;
-	if (tmp != NULL)
-		do
-		{
-			MCFontStruct *font = tmp->getfont(fname, size, style);
-			if (font != NULL)
-				return font;
-			tmp = tmp->next();
-		}
-		while (tmp != fonts);
-	tmp = new (nothrow) MCFontnode(fname, size, style);
-	tmp->appendto(fonts);
-	return tmp->getfont(fname, size, style);
-}
-
 
 extern bool MCSystemListFontFamilies(MCListRef& r_names);
-bool MCFontlist::getfontnames(MCStringRef p_type, MCListRef& r_names)
+extern bool MCSystemListFontsForFamily(MCStringRef p_family, uint32_t p_size, MCListRef& r_styles);
+
+////////////////////////////////////////////////////////////////////////////////
+
+// The fonts of Android
+
+class MCAndroidFonts: public MCSystemFonts
+{
+public:
+	void make(MCNameRef p_name, uint2 p_size, uint2 p_style, bool p_printer, MCFontStruct& r_font) override;
+	void unmake(MCFontStruct& p_font) override;
+
+	bool listnames(MCStringRef p_type, MCListRef& r_names) override;
+	bool listsizes(MCStringRef p_name, MCListRef& r_sizes) override;
+	bool liststyles(MCStringRef p_name, uint2 p_size, MCListRef& r_styles) override;
+	bool listfaces(MCStringRef p_name, MCListRef& r_faces) override;
+};
+
+MCSystemFonts *MCSystemFonts::open(void)
+{
+	return new (nothrow) MCAndroidFonts;
+}
+
+void MCAndroidFonts::make(MCNameRef p_name, uint2 p_size, uint2 p_style, bool p_printer, MCFontStruct& r_font)
+{
+	MCAutoStringRef t_name;
+	/* UNCHECKED */ MCFontNameWithoutEncoding(p_name, &t_name);
+	
+	MCSkiaFont *t_font;
+	t_font = static_cast<MCSkiaFont *>(android_font_create(*t_name, p_size, (p_style & FA_WEIGHT) > 0x05, (p_style & FA_ITALIC) != 0));
+	r_font . fid = (MCSysFontHandle)t_font;
+	r_font . typeface = t_font -> typeface;
+	r_font . synthetic_italic = t_font -> synthetic_italic;
+	android_font_get_metrics(t_font, r_font . m_ascent, r_font . m_descent, r_font . m_leading, r_font . m_xheight);
+}
+
+void MCAndroidFonts::unmake(MCFontStruct& p_font)
+{
+	android_font_destroy(p_font . fid);
+}
+
+bool MCAndroidFonts::listnames(MCStringRef p_type, MCListRef& r_names)
 {
 	return MCSystemListFontFamilies(r_names);
 }
 
-bool MCFontlist::getfontsizes(MCStringRef p_fname, MCListRef& r_sizes)
+bool MCAndroidFonts::listsizes(MCStringRef p_name, MCListRef& r_sizes)
 {
 	// MW-2013-03-14: [[ Bug 10744 ]] All fonts are scalable on mobile - so return 0.
-	MCAutoListRef t_list;
-	if (!MCListCreateMutable('\n', &t_list) || !MCListAppendInteger(*t_list, 0))
-		return false;
-
-	return MCListCopy(*t_list, r_sizes);
+	return MCFontListAnySize(r_sizes);
 }
 
+bool MCAndroidFonts::liststyles(MCStringRef p_name, uint2 p_size, MCListRef& r_styles)
+{
+	return MCSystemListFontsForFamily(p_name, p_size, r_styles);
+}
 
 // OXT-Beyond: fontStyles(name, size, "faces"). This platform lists no faces
 //   by name (fontNames("faces") gives its fontNames), so the list is empty.
-bool MCFontlist::getfontfaces(MCStringRef p_fname, MCListRef& r_faces)
+bool MCAndroidFonts::listfaces(MCStringRef p_name, MCListRef& r_faces)
 {
 	r_faces = MCValueRetain(kMCEmptyList);
 	return true;
-}
-
-extern bool MCSystemListFontsForFamily(MCStringRef p_family, uint32_t p_size, MCListRef& r_styles);
-bool MCFontlist::getfontstyles(MCStringRef p_fname, uint2 fsize, MCListRef& r_styles)
-{
-	return MCSystemListFontsForFamily(p_fname, fsize, r_styles);
-}
-
-bool MCFontlist::getfontstructinfo(MCNameRef&r_name, uint2 &r_size, uint2 &r_style, Boolean &r_printer, MCFontStruct *p_font)
-{
-	MCFontnode *t_font = fonts;
-	do
-	{
-		if (t_font->getfontstruct() == p_font)
-		{
-			r_name = t_font->getname();
-			r_size = t_font->getsize();
-			r_style = t_font->getstyle();
-			return true;
-		}
-		t_font = t_font->next();
-	}
-    while (t_font != fonts);
-	return false;
 }

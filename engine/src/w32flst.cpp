@@ -31,7 +31,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "globals.h"
 #include "startup.h"
 
-#include "w32flst.h"
+#include "systemfonts.h"
 #include "w32printer.h"
 #include "w32dc.h"
 
@@ -225,15 +225,29 @@ static void set_facename_for_message_font(LOGFONTW& x_logfont)
     memcpy(x_logfont.lfFaceName, s_facename, sizeof(s_facename));
 }
 
-MCFontnode::MCFontnode(MCNameRef fname, uint2 &size, uint2 style, Boolean printer)
-{
-	// MW-2012-05-03: [[ Values* ]] 'reqname' is now an autoref type.
-	reqname = fname;
-	reqsize = size;
-	reqstyle = style;
-	reqprinter = printer;
-	font = new (nothrow) MCFontStruct;
+////////////////////////////////////////////////////////////////////////////////
 
+class MCWindowsFonts: public MCSystemFonts
+{
+public:
+	void make(MCNameRef p_name, uint2 p_size, uint2 p_style, bool p_printer, MCFontStruct& r_font) override;
+	void unmake(MCFontStruct& p_font) override;
+
+	bool hasprinterfonts(void) const override { return true; }
+
+	bool listnames(MCStringRef p_type, MCListRef& r_names) override;
+	bool listsizes(MCStringRef p_name, MCListRef& r_sizes) override;
+	bool liststyles(MCStringRef p_name, uint2 p_size, MCListRef& r_styles) override;
+	bool listfaces(MCStringRef p_name, MCListRef& r_faces) override;
+};
+
+MCSystemFonts *MCSystemFonts::open(void)
+{
+	return new (nothrow) MCWindowsFonts;
+}
+
+void MCWindowsFonts::make(MCNameRef fname, uint2 size, uint2 style, bool printer, MCFontStruct& r_font)
+{
 	LOGFONTW logfont;
 	memset(&logfont, 0, sizeof(LOGFONTW));
 
@@ -264,17 +278,10 @@ MCFontnode::MCFontnode(MCNameRef fname, uint2 &size, uint2 style, Boolean printe
     else
     {
         //parse font and encoding
-        MCStringRef t_name = MCNameGetString(fname);
-        MCAutoStringRef t_font_name;
-        uindex_t t_offset;
-        if (MCStringFirstIndexOfChar(t_name, ',', 0, kMCCompareExact, t_offset))
-        {
-            MCStringCopySubstring(t_name, MCRangeMake(0, t_offset), &t_font_name);
-            t_name = *t_font_name;
-        }
-        
+        MCAutoStringRef t_name;
         MCAutoStringRefAsWString t_fname_wstr;
-        if (!t_fname_wstr.Lock(t_name))
+        if (!MCFontNameWithoutEncoding(fname, &t_name) ||
+            !t_fname_wstr.Lock(*t_name))
             return;
 
         // Copy the family name
@@ -288,7 +295,7 @@ MCFontnode::MCFontnode(MCNameRef fname, uint2 &size, uint2 style, Boolean printe
             //   no face now takes the default font, as an unknown name does.
             MCAutoStringRef t_gdi_family;
             MCAutoStringRefAsWString t_gdi_family_wstr;
-            if (MCGFontResolvePlatformFaceName(t_name, weighttable[MCF_getweightint(style)], (style & FA_ITALIC) != 0,
+            if (MCGFontResolvePlatformFaceName(*t_name, weighttable[MCF_getweightint(style)], (style & FA_ITALIC) != 0,
                                                &t_gdi_family, t_long_face_weight, t_long_face_italic, t_long_face_stretch) &&
                 t_gdi_family_wstr.Lock(*t_gdi_family) &&
                 StringCchCopyW(logfont.lfFaceName, LF_FACESIZE, *t_gdi_family_wstr) == S_OK)
@@ -387,7 +394,7 @@ MCFontnode::MCFontnode(MCNameRef fname, uint2 &size, uint2 style, Boolean printe
 
 		// the face asked for was not found: the default font's own width
 		t_face_stretch = 5;
-		mapfacename(logfont.lfFaceName, logfont.lfFaceName, printer == True);
+		mapfacename(logfont.lfFaceName, logfont.lfFaceName, printer);
 
 		// Force the resulting font to be TrueType and with ANSI charset (otherwise
 		// we get strange UI symbol font on XP).
@@ -402,93 +409,29 @@ MCFontnode::MCFontnode(MCNameRef fname, uint2 &size, uint2 style, Boolean printe
 
 	TEXTMETRICW tm;
 	GetTextMetricsW(hdc, &tm);
-	font->fid = (MCSysFontHandle)newfont;
+	r_font.fid = (MCSysFontHandle)newfont;
+	r_font.typeface = newfont;
 	MCGFontSetPlatformFaceStretch(newfont, t_face_stretch);
-	font->size = size;
-	font->printer = printer;
     
     // We divide the internal leading evenly over ascent and descent. This is
     // done because we need to account for it but the text layout code doesn't
     // know about internal leading.
-    font->m_ascent = tm.tmAscent + (tm.tmInternalLeading+1)/2;
-    font->m_descent = tm.tmDescent + (tm.tmInternalLeading)/2;
-    font->m_leading = tm.tmExternalLeading;
-    font->m_xheight = tm.tmAveCharWidth;
+    r_font.m_ascent = tm.tmAscent + (tm.tmInternalLeading+1)/2;
+    r_font.m_descent = tm.tmDescent + (tm.tmInternalLeading)/2;
+    r_font.m_leading = tm.tmExternalLeading;
+    r_font.m_xheight = tm.tmAveCharWidth;
 }
 
-MCFontnode::~MCFontnode()
+void MCWindowsFonts::unmake(MCFontStruct& p_font)
 {
 	if (!MCStartupHasUI())
 		return;
 	// before the handle can be made again for another font
-	MCGFontSetPlatformFaceStretch(font->fid, 5);
-	DeleteObject((HFONT)font->fid);
-	delete font;
+	MCGFontSetPlatformFaceStretch(p_font.fid, 5);
+	DeleteObject((HFONT)p_font.fid);
 }
 
-MCFontStruct *MCFontnode::getfont(MCNameRef fname, uint2 size,
-                                  uint2 style, Boolean printer)
-{
-	// MW-2012-05-03: [[ Values* ]] Match the font name caselessly. 
-	if (!MCNameIsEqualToCaseless(fname, *reqname) || printer != reqprinter)
-		return NULL;
-	if (size == 0)
-		return font;
-	if (style != reqstyle || size != reqsize)
-		return NULL;
-	return font;
-}
-
-MCFontlist::MCFontlist()
-{
-	fonts = NULL;
-}
-
-MCFontlist::~MCFontlist()
-{
-	while (fonts != NULL)
-	{
-		MCFontnode *fptr = fonts->remove
-		                   (fonts);
-		delete fptr;
-	}
-}
-
-MCFontStruct *MCFontlist::getfont(MCNameRef fname, uint2 &size, uint2 style, Boolean printer)
-{
-	MCFontnode *tmp = fonts;
-	if (tmp != NULL)
-		do
-		{
-			MCFontStruct *font = tmp->getfont(fname, size, style, printer);
-			if (font != NULL)
-				return font;
-			tmp = tmp->next();
-		}
-		while (tmp != fonts);
-	tmp = new (nothrow) MCFontnode(fname, size, style, printer);
-	tmp->appendto(fonts);
-	return tmp->getfont(fname, size, style, printer);
-}
-
-void MCFontlist::freeprinterfonts()
-{
-	MCFontnode *tmp = fonts;
-	do
-	{
-		if (tmp->isprinterfont())
-		{
-			MCFontnode *nptr = tmp->next();
-			tmp->remove
-			(fonts);
-			delete tmp;
-			tmp = nptr;
-		}
-		else
-			tmp = tmp->next();
-	}
-	while (tmp != fonts);
-}
+////////////////////////////////////////////////////////////////////////////////
 
 static compare_t _MCFontListCompareNames(const MCValueRef *p_left, const MCValueRef *p_right)
 {
@@ -503,7 +446,7 @@ static compare_t _MCFontListCompareNamesCaseless(const MCValueRef *p_left, const
 	return MCStringCompareTo(MCStringRef(*p_left), MCStringRef(*p_right), kMCStringOptionCompareCaseless);
 }
 
-bool MCFontlist::getfontnames(MCStringRef p_type, MCListRef& r_names)
+bool MCWindowsFonts::listnames(MCStringRef p_type, MCListRef& r_names)
 {
 	if (!MCStartupHasUI())
 	{
@@ -548,7 +491,7 @@ bool MCFontlist::getfontnames(MCStringRef p_type, MCListRef& r_names)
 
 // OXT-Beyond: fontStyles(name, size, "faces"): the face names of the family
 //   (or of the face's family) as DirectWrite names them
-bool MCFontlist::getfontfaces(MCStringRef p_fname, MCListRef& r_faces)
+bool MCWindowsFonts::listfaces(MCStringRef p_name, MCListRef& r_faces)
 {
 	if (!MCStartupHasUI())
 	{
@@ -557,7 +500,7 @@ bool MCFontlist::getfontfaces(MCStringRef p_fname, MCListRef& r_faces)
 	}
 
 	MCAutoProperListRef t_styles;
-	if (!MCGFontGetPlatformFaceStyles(p_fname, &t_styles))
+	if (!MCGFontGetPlatformFaceStyles(p_name, &t_styles))
 		return false;
 
 	MCAutoListRef t_list;
@@ -574,25 +517,19 @@ bool MCFontlist::getfontfaces(MCStringRef p_fname, MCListRef& r_faces)
 	return true;
 }
 
-bool MCFontlist::getfontsizes(MCStringRef p_fname, MCListRef& r_sizes)
+bool MCWindowsFonts::listsizes(MCStringRef p_name, MCListRef& r_sizes)
 {
 	if (!MCStartupHasUI())
 	{
 		r_sizes = MCValueRetain(kMCEmptyList);
 		return true;
 	}
-	MCAutoListRef t_list;
-	if (!MCListCreateMutable('\n', &t_list))
-		return false;
 
 	// All DirectWrite fonts are scalable, so size is always 0.
-	if (!MCListAppendInteger(*t_list, 0))
-		return false;
-
-	return MCListCopy(*t_list, r_sizes);
+	return MCFontListAnySize(r_sizes);
 }
 
-bool MCFontlist::getfontstyles(MCStringRef p_fname, uint2 fsize, MCListRef& r_styles)
+bool MCWindowsFonts::liststyles(MCStringRef p_name, uint2 p_size, MCListRef& r_styles)
 {
 	if (!MCStartupHasUI())
 	{
@@ -611,22 +548,4 @@ bool MCFontlist::getfontstyles(MCStringRef p_fname, uint2 fsize, MCListRef& r_st
 		MCListAppend(*t_list, MCN_bold_italic);
 
 	return t_success && MCListCopy(*t_list, r_styles);
-}
-
-bool MCFontlist::getfontstructinfo(MCNameRef& r_name, uint2 &r_size, uint2 &r_style, Boolean &r_printer, MCFontStruct *p_font)
-{
-	MCFontnode *t_font = fonts;
-	while (t_font != NULL)
-	{
-		if (t_font->getfontstruct() == p_font)
-		{
-			r_name = t_font->getname();
-			r_size = t_font->getsize();
-			r_style = t_font->getstyle();
-			r_printer = t_font->isprinterfont();
-			return true;
-		}
-		t_font = t_font->next();
-	}
-	return false;
 }

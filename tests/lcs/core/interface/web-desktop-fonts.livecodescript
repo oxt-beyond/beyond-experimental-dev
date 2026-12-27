@@ -79,6 +79,11 @@ on TestWebDesktopFontStandIns
    TestAssert "Arial draws in Arimo", tArial is tArimo
    TestAssert "Helvetica draws in Arimo", tHelvetica is tArimo
    TestAssert "Arial no longer draws in Droid Sans", tArial is not tArialBefore
+   -- as a stack from before 7.0 names it. The font's last letter was lost
+   -- with the comma, so it was drawn in Droid Sans
+   TestAssert "Arial,Unicode draws in Arimo", __widthIn("Arial,Unicode") is tArimo
+   -- (an error before)
+   TestAssert "Arial can have any size", fontSizes("Arial") is 0
 
    stop using font file tFile
    TestAssert "Arial leaves with Arimo", "Arial" is not among the lines of the fontNames

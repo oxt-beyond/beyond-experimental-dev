@@ -54,7 +54,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "bitmapeffect.h"
 #include "objectpropsets.h"
 #include "exec.h"
-#include "flst.h"
 
 #include "globals.h"
 #include "inputstate.h"

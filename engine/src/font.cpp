@@ -103,10 +103,8 @@ bool MCFontCreate(MCNameRef p_name, MCFontStyle p_style, int32_t p_size, MCFontR
 		}
 	}
     
-    uint2 t_temp_size;
     MCFontStruct* t_font_struct;
-    t_temp_size = p_size;
-    t_font_struct = MCdispatcher -> loadfont(p_name, t_temp_size, MCFontStyleToTextStyle(p_style), (p_style & kMCFontStylePrinterMetrics) != 0);
+    t_font_struct = MCdispatcher -> loadfont(p_name, p_size, MCFontStyleToTextStyle(p_style), (p_style & kMCFontStylePrinterMetrics) != 0);
     
     return MCFontCreateWithFontStruct(p_name, p_style, p_size, t_font_struct, r_font);
 }

@@ -140,6 +140,7 @@
 			'src/filedefs.h',
 			'src/filepath.h',
 			'src/flst.h',
+			'src/flst.cpp',
 			'src/globals.h',
 			'src/license.h',
             'src/license.cpp',
@@ -148,6 +149,7 @@
 			'src/mcsemaphore.h',
 			'src/mcssl.h',
 			'src/systemcertificates.h',
+			'src/systemfonts.h',
 			'src/mcstring.h',
 			'src/mctristate.h',
 			'src/mcutility.h',
@@ -506,7 +508,6 @@
 			'src/mblcontrol.h',
 			'src/mbldc.h',
 			'src/mblevent.h',
-			'src/mblflst.h',
 			'src/mblnotification.h',
 			'src/mblsensor.h',
 			'src/mblstore.h',
@@ -618,7 +619,6 @@
 			
             # Group "Desktop - Windows"
             'src/w32date.cpp',
-            'src/w32flst.h',
             'src/w32flst.cpp',
 							
 			# Group "Theming"
@@ -758,7 +758,6 @@
 			# Group "Desktop - Mac"
 			'src/mac-internal.h',
 			'src/mac-modifier-keys.h',
-			'src/osxflst.h',
 			'src/osxprefix.h',
 			'src/osxprinter.h',
 			'src/osxtheme.h',
@@ -871,7 +870,6 @@
 			'src/em-filehandle.cpp',
 			'src/em-font.h',
 			'src/em-font.cpp',
-			'src/em-fontlist.h',
 			'src/em-fontlist.cpp',
 			'src/em-javascript.h',
 			'src/em-javascript.cpp',
@@ -1195,6 +1193,7 @@
 			'test/test_mac_keyboard.mm',
 			'test/test_mac_paper.mm',
 			'test/test_mac_theme.cpp',
+			'test/test_fontlist.cpp',
 			'test/test_textlayout.cpp',
 			'test/test_printer_settings.cpp',
 			'test/test_variable.cpp',

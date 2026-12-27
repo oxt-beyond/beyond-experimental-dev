@@ -27,7 +27,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #define	W32DC_H
 
 #include "uidc.h"
-#include "w32flst.h"
 #include "w32-events.h"
 
 #define CWM_TASKBAR_NOTIFICATION (WM_USER + 1)

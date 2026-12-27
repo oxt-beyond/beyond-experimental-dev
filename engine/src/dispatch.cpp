@@ -53,6 +53,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "external.h"
 #include "osspec.h"
 #include "flst.h"
+#include "systemfonts.h"
 #include "globals.h"
 #include "engine-settings.h"
 #include "startup.h"
@@ -1940,52 +1941,19 @@ void MCDispatch::redraw(Window w, MCRegionRef p_dirty_region)
 
 MCFontlist *MCDispatch::getfontlist()
 {
-	/* There's lots of code in the engine that immediately
-	 * dereferences the result of getfontlist().  So, *require* it to
-	 * return valid font list, by loading a font if necessary. */
-	if (nil == fonts)
-	{
-		MCFontRef t_font;
-		bool t_success =
-			MCPlatformGetControlThemePropFont(kMCPlatformControlTypeGeneric,
-			                                  kMCPlatformControlPartNone,
-			                                  kMCPlatformControlStateNormal,
-			                                  kMCPlatformThemePropertyTextFont,
-			                                  t_font);
-		MCAssert(t_success); /* Can't proceed if this fails */
-	}
-
-	MCAssert(nil != fonts);
+	if (fonts == nil)
+		fonts = new (nothrow) MCFontlist(MCSystemFonts::open());
 	return fonts;
 }
 
-MCFontStruct *MCDispatch::loadfont(MCNameRef fname, uint2 &size, uint2 style, Boolean printer)
+MCFontStruct *MCDispatch::loadfont(MCNameRef fname, uint2 size, uint2 style, Boolean printer)
 {
-#if defined(_LINUX_DESKTOP)
-	if (fonts == NULL)
-		fonts = MCFontlistCreateNew();
-    //	if (fonts == NULL)
-    //		fonts = MCFontlistCreateOld();
-#elif defined(_LINUX_SERVER)
-	// MM-2013-09-13: [[ RefactorGraphics ]] Server font support.
-	if (fonts == NULL)
-		fonts = MCFontlistCreateNew();
-#else
-	if (fonts == nil)
-		fonts = new (nothrow) MCFontlist;
-#endif
-	return fonts->getfont(fname, size, style, printer);
+	return getfontlist() -> getfont(fname, size, style, printer);
 }
 
 MCFontStruct *MCDispatch::loadfontwithhandle(MCSysFontHandle p_handle, MCNameRef p_name)
 {
-#if defined(_MACOSX) || defined (_MAC_SERVER)
-    if (fonts == nil)
-        fonts = new (nothrow) MCFontlist;
-    return fonts->getfontbyhandle(p_handle, p_name);
-#else
-    return NULL;
-#endif
+	return getfontlist() -> getfontbyhandle(p_handle, p_name);
 }
 
 MCStack *MCDispatch::findstackname(MCNameRef p_name)
@@ -2825,13 +2793,6 @@ void MCDispatch::changehome(MCStack *stack)
 
 ////////////////////////////////////////////////////////////////////////////////
 
-#ifdef _WINDOWS_DESKTOP
-void MCDispatch::freeprinterfonts()
-{
-	fonts->freeprinterfonts();
-}
-#endif
-
 void MCDispatch::flushfonts(void)
 {
 	delete fonts;
@@ -2848,13 +2809,6 @@ void MCDispatch::flushfonts(void)
 	// the cache costs only measuring again. tools/ci/fontfile_check.py
 	MCGraphicsCompact();
 }
-
-MCFontlist *MCFontlistGetCurrent(void)
-{
-	return MCdispatcher -> getfontlist();
-}
-
-////////////////////////////////////////////////////////////////////////////////
 
 bool MCDispatch::GetColor(MCExecContext& ctxt, Properties which, bool effective, MCInterfaceNamedColor& r_color)
 {

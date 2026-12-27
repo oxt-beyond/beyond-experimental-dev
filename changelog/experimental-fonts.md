@@ -1,0 +1,2 @@
+- With Android and in a web page, a textFont with an encoding behind it, such as `Arial,Unicode` in a stack from before LiveCode 7, is drawn in that font. It lost the last letter of its name, so it was drawn in the default font (oxt-beyond/beyond-experimental-dev#NNN)
+- In a web page, `the fontSizes` of a font is 0, as on the other systems, which says that it can have any size. It was an error (oxt-beyond/beyond-experimental-dev#NNN)

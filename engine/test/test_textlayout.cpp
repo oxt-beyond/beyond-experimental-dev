@@ -36,6 +36,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #elif defined(_MAC_DESKTOP)
 #include <CoreText/CoreText.h>
 #elif defined(_LINUX_DESKTOP)
+#include "flst.h"
 #include "lnxflst.h"
 #endif
 
@@ -464,7 +465,6 @@ TEST(textlayout, lays_out_what_windows_draws)
 		ASSERT_TRUE(t_font != nullptr);
 
 		MCFontStruct t_font_struct;
-		memset(&t_font_struct, 0, sizeof(t_font_struct));
 		t_font_struct . fid = (MCSysFontHandle)t_font;
 		t_font_struct . size = k_size;
 
@@ -558,7 +558,6 @@ TEST(textlayout, clusters_of_every_script_fit)
 	ASSERT_TRUE(t_font != nullptr);
 
 	MCFontStruct t_font_struct;
-	memset(&t_font_struct, 0, sizeof(t_font_struct));
 	t_font_struct . fid = (MCSysFontHandle)t_font;
 
 	ASSERT_TRUE(MCTextLayoutInitialize());
@@ -599,12 +598,13 @@ TEST(textlayout, clusters_of_every_script_fit)
 	// (Pango is loaded with the list of fonts)
 	ASSERT_TRUE(initialise_weak_link_glib() != 0 && initialise_weak_link_gobject() != 0);
 
+	MCSystemFonts *t_system;
+	t_system = MCSystemFonts::open();
+	ASSERT_TRUE(t_system != nullptr);
 	MCFontlist *t_fontlist;
-	t_fontlist = MCFontlistCreateNew();
-	uint2 t_size;
-	t_size = 24;
+	t_fontlist = new MCFontlist(t_system);
 	MCFontStruct *t_font;
-	t_font = t_fontlist -> getfont(MCNAME("Sans"), t_size, 0, False);
+	t_font = t_fontlist -> getfont(MCNAME("Sans"), 24, 0, False);
 	ASSERT_TRUE(t_font != nullptr);
 
 	for(const Text& t_text : k_texts)
@@ -616,7 +616,7 @@ TEST(textlayout, clusters_of_every_script_fit)
 
 		Layout t_layout;
 		t_layout . fits = t_layout . fits_once_sorted = true;
-		EXPECT_TRUE(t_fontlist -> ctxt_layouttext(&t_characters[0], (uint32_t)t_characters . size(), t_font, collect_span, &t_layout));
+		EXPECT_TRUE(static_cast<MCLinuxFonts *>(t_system) -> layouttext(&t_characters[0], (uint32_t)t_characters . size(), *t_font, collect_span, &t_layout));
 		EXPECT_TRUE(t_layout . fits_once_sorted) << t_layout . spans;
 
 		// The pieces are all of the text, in the order in which they are drawn.
@@ -640,7 +640,7 @@ TEST(textlayout, clusters_of_every_script_fit)
 		EXPECT_EQ(t_actual, t_expected) << t_layout . spans;
 	}
 
-	t_fontlist -> destroy();
+	delete t_fontlist;
 	MCU_finalize_names();
 	MCSFinalize();
 	MCFinalize();

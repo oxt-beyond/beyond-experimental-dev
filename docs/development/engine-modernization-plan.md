@@ -668,8 +668,24 @@ an engine, for certificates and for the players of Linux ([#NNN](https://github.
 | What nothing used | | Three hooks of the modes, and conversions of text for macOS and Windows. |
 
 Of the 32 places where a shared file includes a platform's header, 20 are left. Those of the
-fonts, of printing and of the sockets go with their own sections; `prefix.h` and `sysdefs.h`
-hold what every file of a platform needs. Nothing changed for scripts.
+fonts are gone since (below), and those of printing and of the sockets go with their own
+sections; `prefix.h` and `sysdefs.h` hold what every file of a platform needs. Nothing
+changed for scripts.
+
+**The list of fonts** is done ([#NNN](https://github.com/oxt-beyond/beyond-experimental-dev/pull/NNN) of the development repository). Each of the five systems had a class `MCFontlist` of its own, which kept the
+fonts that were asked for and made them too, and four had the same chain of nodes for it.
+
+| Part | Where | What was done |
+| --- | --- | --- |
+| Which fonts there are | `flst.cpp` | One list, for every system: a font is made once, and says what it was asked for with. |
+| What a system does with fonts | `systemfonts.h`; `w32flst.cpp`, `osxflst.cpp`, `lnxflst.cpp`, `mblflst.cpp`, `em-fontlist.cpp` | A class each, which makes a font, unmakes it, and lists the names, sizes, styles and faces. The size 0, which only a widget can ask for, still finds what it did on each. |
+| A font that was made | `MCFontStruct` in `sysdefs.h` | One structure instead of five. What libgraphics draws with it no longer depends on the system either (`graphics_util.h`). |
+| The layout of text on Linux | `lnxtextlayout.cpp` | Moved out of `lnxflst.cpp`. |
+
+**The tests** (`test_fontlist.cpp`, `tests/lcs/core/interface/font-lists`) ask the list with
+fonts that only count, and the fonts of the system. Fixed are, with Android and in a web
+page: a font with an encoding behind its name, as "Arial,Unicode" in a stack from before
+LiveCode 7, lost the last letter of its name. In a web page the `fontSizes` were an error.
 
 **Randomness, the environment and the locale** are done ([#16](https://github.com/oxt-beyond/beyond-experimental-dev/pull/16) of the development repository), and Windows' registry with them.
 
