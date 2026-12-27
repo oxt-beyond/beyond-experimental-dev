@@ -572,6 +572,7 @@
 			
 			# Group "System"
 			'src/globdefs.h',
+			'src/platformdefs.h',
 			'src/osspec.h',
 			'src/sysdefs.h',
 			'src/system.h',

@@ -1,10 +1,5 @@
 {
- "cycles": [
-  "src/edittool.h",
-  "src/globdefs.h",
-  "src/graphic.h",
-  "src/sysdefs.h"
- ],
+ "cycles": [],
  "globals": [
   "MCalarm",
   "MCdefaultstackptr",

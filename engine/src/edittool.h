@@ -18,7 +18,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #define EDITTOOL_H
 
 #include "typedefs.h"
-#include "graphic.h"
 
 enum MCEditMode
 {

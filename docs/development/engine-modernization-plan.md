@@ -687,6 +687,10 @@ fonts that only count, and the fonts of the system. Fixed are, with Android and 
 page: a font with an encoding behind its name, as "Arial,Unicode" in a stack from before
 LiveCode 7, lost the last letter of its name. In a web page the `fontSizes` were an error.
 
+**No header includes itself through another one** any more. The last four did in pairs:
+`edittool.h` and `graphic.h`, and `globdefs.h` and `sysdefs.h`, which both take the names of
+the platforms from `platformdefs.h` now.
+
 **Randomness, the environment and the locale** are done ([#16](https://github.com/oxt-beyond/beyond-experimental-dev/pull/16) of the development repository), and Windows' registry with them.
 
 | Part | Where | What was done |

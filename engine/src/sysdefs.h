@@ -22,8 +22,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #define __MC_SYSDEFS__
 
 
-#include "globdefs.h"
-
+#include "platformdefs.h"
 
 //////////////////////////////////////////////////////////////////////
 //
