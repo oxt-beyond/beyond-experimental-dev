@@ -103,7 +103,6 @@ MCPlayer::MCPlayer()
 #ifdef FEATURE_MPLAYER
 	command = NULL;
 	m_player = NULL ;
-	atom = GDK_NONE;
 	m_controller_time = 0;
 	m_controller_duration = 0;
 	m_controller_seeking = false;
@@ -138,7 +137,6 @@ MCPlayer::MCPlayer(const MCPlayer &sref) : MCControl(sref)
 #ifdef FEATURE_MPLAYER
 	command = NULL;
 	m_player = NULL ;
-	atom = GDK_NONE;
 	m_controller_time = 0;
 	m_controller_duration = 0;
 	m_controller_seeking = false;

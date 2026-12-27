@@ -244,9 +244,9 @@ Work left for later. 407 notes, by part of the repository:
 - [engine/src/clipboard.cpp:67](engine/src/clipboard.cpp#L67) `TODO: atomic operations`
 - [engine/src/customprinter.cpp:365](engine/src/customprinter.cpp#L365) `TODO - fix half pixels lost when insetting by odd integers`
 - [engine/src/customprinter.cpp:595](engine/src/customprinter.cpp#L595) `TODO: Make the rasterization scale depend in some way on current scaling,`
-- [engine/src/desktop-dc.cpp:152](engine/src/desktop-dc.cpp#L152) `COCOA-TODO: Is this still needed?`
-- [engine/src/desktop-dc.cpp:227](engine/src/desktop-dc.cpp#L227) `COCOA-TODO: This is Mac specific`
-- [engine/src/desktop-dc.cpp:231](engine/src/desktop-dc.cpp#L231) `COCOA-TODO: These values should be queryable (once we figure out what`
+- [engine/src/desktop-dc.cpp:150](engine/src/desktop-dc.cpp#L150) `COCOA-TODO: Is this still needed?`
+- [engine/src/desktop-dc.cpp:224](engine/src/desktop-dc.cpp#L224) `COCOA-TODO: This is Mac specific`
+- [engine/src/desktop-dc.cpp:228](engine/src/desktop-dc.cpp#L228) `COCOA-TODO: These values should be queryable (once we figure out what`
 - [engine/src/desktop-menu.cpp:135](engine/src/desktop-menu.cpp#L135) `COCOA-TODO: Will require some restructuring in the engine menu code to support unicode`
 - [engine/src/desktop-stack.cpp:88](engine/src/desktop-stack.cpp#L88) `case WM_DRAWER: // COCOA-TODO: Implement drawers`
 - [engine/src/desktop-stack.cpp:237](engine/src/desktop-stack.cpp#L237) `COCOA-TODO: Make sure contained views also scroll (?)`
@@ -254,7 +254,7 @@ Work left for later. 407 notes, by part of the repository:
 - [engine/src/dispatch.cpp:244](engine/src/dispatch.cpp#L244) `TODO[19681]: This can be removed when all engine messages are sent with`
 - [engine/src/dispatch.cpp:283](engine/src/dispatch.cpp#L283) `TODO[19681]: This can be removed when all engine messages are sent with`
 - [engine/src/dispatch.cpp:1690](engine/src/dispatch.cpp#L1690) `PLATFORM-TODO: This is needed at the moment to make sure that we don't`
-- [engine/src/dispatch.cpp:1997](engine/src/dispatch.cpp#L1997) `TODO: what about other 'special' chars added by unicode?`
+- [engine/src/dispatch.cpp:1993](engine/src/dispatch.cpp#L1993) `TODO: what about other 'special' chars added by unicode?`
 - [engine/src/dskmac.cpp:1187](engine/src/dskmac.cpp#L1187) `TODO assign relevant error code`
 - [engine/src/dskmac.cpp:1212](engine/src/dskmac.cpp#L1212) `void MCS_mac_closeresourcefile(ResFileRefNum p_ref) // TODO: remove?`
 - [engine/src/dskmac.cpp:1614](engine/src/dskmac.cpp#L1614) `TODO Add MCSystemFileHandle::SetStream(char *newptr) ?`
@@ -399,11 +399,11 @@ Work left for later. 407 notes, by part of the repository:
 - [engine/src/paragraf.cpp:2697](engine/src/paragraf.cpp#L2697) `TODO: is this necessary with the ICU break iterator?`
 - [engine/src/paragraf.cpp:2715](engine/src/paragraf.cpp#L2715) `TODO: is this necessary with the ICU break iterator?`
 - [engine/src/paragraf.h:919](engine/src/paragraf.h#L919) `TODO: this should probably return a StringRef or a codepoint...`
-- [engine/src/platform-recorder.cpp:55](engine/src/platform-recorder.cpp#L55) `TODO - compression`
+- [engine/src/platform-recorder.cpp:53](engine/src/platform-recorder.cpp#L53) `TODO - compression`
 - [engine/src/platform.h:35](engine/src/platform.h#L35) `COCOA-TODO: Remove external declaration.`
 - [engine/src/platform.h:460](engine/src/platform.h#L460) `COCOA-TODO: Do these key codes need to be mapped?`
 - [engine/src/platform.h:478](engine/src/platform.h#L478) `TODO-REVIEW: Perhaps these would be better classed as metrics?`
-- [engine/src/platform.h:733](engine/src/platform.h#L733) `COCOA-TODO: Add other drag operation types.`
+- [engine/src/platform.h:736](engine/src/platform.h#L736) `COCOA-TODO: Add other drag operation types.`
 - [engine/src/player-platform.cpp:224](engine/src/player-platform.cpp#L224) `TODO: Update this ugly way of adding the inner shadow 'manually'`
 - [engine/src/player-platform.cpp:503](engine/src/player-platform.cpp#L503) `TODO: This popup_closed is for the volume, not the rate`
 - [engine/src/player-platform.cpp:565](engine/src/player-platform.cpp#L565) `TODO: Update this ugly way of adding the inner shadow 'manually'`
@@ -424,10 +424,10 @@ Work left for later. 407 notes, by part of the repository:
 - [engine/src/stackcache.cpp:217](engine/src/stackcache.cpp#L217) `if defined(__ARM__) && 0 // TODO`
 - [engine/src/stackcache.cpp:279](engine/src/stackcache.cpp#L279) `if defined(__ARM__) && 0 // TODO`
 - [engine/src/stackfileformat.cpp:25](engine/src/stackfileformat.cpp#L25) `TODO: change this, and comparisons for version >= 7000 / 5500, etc`
-- [engine/src/sysdefs.h:1367](engine/src/sysdefs.h#L1367) `TODO[C++11] MCObject *object = nullptr;`
-- [engine/src/sysdefs.h:1368](engine/src/sysdefs.h#L1368) `TODO[C++11] uint32_t part_id = 0;`
-- [engine/src/sysdefs.h:1372](engine/src/sysdefs.h#L1372) `TODO[C++11] constexpr MCObjectPtr() = default;`
-- [engine/src/sysdefs.h:1374](engine/src/sysdefs.h#L1374) `TODO[C++11] constexpr`
+- [engine/src/sysdefs.h:1354](engine/src/sysdefs.h#L1354) `TODO[C++11] MCObject *object = nullptr;`
+- [engine/src/sysdefs.h:1355](engine/src/sysdefs.h#L1355) `TODO[C++11] uint32_t part_id = 0;`
+- [engine/src/sysdefs.h:1359](engine/src/sysdefs.h#L1359) `TODO[C++11] constexpr MCObjectPtr() = default;`
+- [engine/src/sysdefs.h:1361](engine/src/sysdefs.h#L1361) `TODO[C++11] constexpr`
 - [engine/src/sysspec.cpp:1854](engine/src/sysspec.cpp#L1854) `TODO Change to MCDataRef or change Shell to MCStringRef`
 - [engine/src/variable.h:231](engine/src/variable.h#L231) `TODO: Make 'freed' a state of the variable.`
 - [engine/src/w32-ds-player.cpp:1543](engine/src/w32-ds-player.cpp#L1543) `TODO - implement offscreen property`

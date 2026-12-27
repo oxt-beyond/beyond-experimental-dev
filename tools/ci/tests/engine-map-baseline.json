@@ -42,18 +42,14 @@
  "platform": [
   "src/async-core.cpp: windows.h",
   "src/async.cpp: mblandroidjava.h",
-  "src/desktop-dc.cpp: Carbon/Carbon.h",
   "src/exec-files.cpp: macicon.h",
   "src/exec-printing.cpp: em-printer.h",
   "src/externalv1.cpp: CoreFoundation/CoreFoundation.h",
   "src/externalv1.mm: Foundation/Foundation.h",
-  "src/mode_installer.cpp: osxprefix.h",
-  "src/platform-recorder.cpp: osxprefix.h",
   "src/prefix.h: w32prefix.h",
   "src/socket.h: winsock2.h",
   "src/socket_resolve.cpp: mblandroidjava.h",
   "src/socket_resolve.cpp: ws2tcpip.h",
-  "src/sysdefs.h: gdk/gdk.h",
   "src/sysunxsocketwatch.cpp: mblandroidjava.h"
  ],
  "unbuilt": []

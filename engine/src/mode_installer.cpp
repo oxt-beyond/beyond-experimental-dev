@@ -66,7 +66,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "osspec.h"
 
 #if defined(_MAC_DESKTOP)
-#include "osxprefix.h"
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <sys/mman.h>

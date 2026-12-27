@@ -669,8 +669,7 @@ an engine, for certificates and for the players of Linux ([#NNN](https://github.
 
 Of the 32 places where a shared file includes a platform's header, 20 are left. Those of the
 fonts are gone since (below), and those of printing and of the sockets go with their own
-sections; `prefix.h` and `sysdefs.h` hold what every file of a platform needs. Nothing
-changed for scripts.
+sections; `prefix.h` holds what every file of a platform needs. Nothing changed for scripts.
 
 **The list of fonts** is done ([#NNN](https://github.com/oxt-beyond/beyond-experimental-dev/pull/NNN) of the development repository). Each of the five systems had a class `MCFontlist` of its own, which kept the
 fonts that were asked for and made them too, and four had the same chain of nodes for it.
@@ -689,7 +688,9 @@ LiveCode 7, lost the last letter of its name. In a web page the `fontSizes` were
 
 **No header includes itself through another one** any more. The last four did in pairs:
 `edittool.h` and `graphic.h`, and `globdefs.h` and `sysdefs.h`, which both take the names of
-the platforms from `platformdefs.h` now.
+the platforms from `platformdefs.h` now. And `sysdefs.h`, which every file has, no longer
+includes GDK's headers on Linux: 11 of the 32 places where a shared file includes a platform's
+header are left.
 
 **Randomness, the environment and the locale** are done ([#16](https://github.com/oxt-beyond/beyond-experimental-dev/pull/16) of the development repository), and Windows' registry with them.
 
@@ -1163,7 +1164,7 @@ foundation adapters (strings, values, memory, errors, clocks, files)
 platform adapters (Windows, macOS, Linux, Android, web)
 ```
 
-* Domain code includes no `w32*`, `dsk*`, Cocoa, Android or Emscripten header (28
+* Domain code includes no `w32*`, `dsk*`, Cocoa, Android or Emscripten header (11
   shared files still do).
 * Platform code may implement an interface that domain code owns, not the other way
   round.

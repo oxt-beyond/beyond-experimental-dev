@@ -867,6 +867,12 @@ void MCPlatformSetWaitForEventCallbacks(MCPlatformPreWaitForEventCallback p_pre,
     s_post_waitforevent_callback = p_post;
 }
 
+void MCPlatformBringProgramToFront(void)
+{
+	ProcessSerialNumber t_psn = { 0, kCurrentProcess };
+	SetFrontProcess(&t_psn);
+}
+
 void MCPlatformBreakWait(void)
 {
     [s_callback_lock lock];

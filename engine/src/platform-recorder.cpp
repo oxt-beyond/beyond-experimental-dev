@@ -29,8 +29,6 @@
 #include "util.h"
 #include "osspec.h"
 
-#include "osxprefix.h"
-
 #include "platform.h"
 #include "platform-internal.h"
 

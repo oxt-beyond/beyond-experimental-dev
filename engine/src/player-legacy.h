@@ -52,7 +52,6 @@ private:
     
 #ifdef FEATURE_MPLAYER
 	char *command;
-	Atom atom;
 	MPlayer *m_player ;
 
 	// OXT-Beyond: the time and duration the controller shows, and whether

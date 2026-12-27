@@ -717,30 +717,17 @@ typedef MCSysWindowHandle Drawable;
 
 #elif defined(_LINUX_DESKTOP) || defined(_LINUX_SERVER)
 
-// MDW-2013-04-15: [[ x64 ]] added 64-bit-safe typedefs
-/*#ifndef __LP64__
-#   if !defined(Window)
-        typedef unsigned long Window;
-#   endif
-#   if !defined(Pixmap)
-        typedef unsigned long Pixmap;
-#   endif
-#   if !defined(Drawable)
-        typedef unsigned long Drawable;
-#   endif
+// GDK's own names, as its headers have them: a file that all systems share does not
+// need those headers for a pointer to one of these.
+#ifdef _LINUX_GTK3
+typedef struct _GdkWindow GdkWindow;
+typedef struct _cairo_surface cairo_surface_t;
 #else
-#   if !defined(Window)
-        typedef unsigned long int Window;
-#   endif
-#   if !defined(Pixmap)
-        typedef unsigned long int Pixmap;
-#   endif
-#   if !defined(Drawable)
-        typedef unsigned long int Drawable;
-#   endif
-#endif*/
-
-#include <gdk/gdk.h>
+typedef struct _GdkDrawable GdkDrawable;
+typedef struct _GdkDrawable GdkPixmap;
+typedef struct _GdkDrawable GdkWindow;
+#endif
+typedef struct _GdkAtom *GdkAtom;
 
 typedef GdkWindow*      Window;
 #ifdef _LINUX_GTK3

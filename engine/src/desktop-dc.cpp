@@ -62,8 +62,6 @@
 
 #include "platform.h"
 
-#include <Carbon/Carbon.h>
-
 ////////////////////////////////////////////////////////////////////////////////
 
 Boolean tripleclick = False;
@@ -205,8 +203,7 @@ MCColor *MCScreenDC::getaccentcolors()
 
 void MCScreenDC::bringprogramtofront(void)
 {
-	ProcessSerialNumber t_psn = { 0, kCurrentProcess };
-	SetFrontProcess(&t_psn);
+	MCPlatformBringProgramToFront();
 }
 
 void MCScreenDC::platform_boundrect(MCRectangle &rect, Boolean title, Window_mode mode, Boolean resizable)

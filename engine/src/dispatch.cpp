@@ -1895,10 +1895,6 @@ MCDragAction MCDispatch::wmdragdrop(Window w)
 	return t_drag_action;
 }
 
-void MCDispatch::property(Window w, Atom atom)
-{
-}
-
 void MCDispatch::wreshape(Window p_window, const MCRectangle *p_rect)
 {
 	MCStack *t_stack;

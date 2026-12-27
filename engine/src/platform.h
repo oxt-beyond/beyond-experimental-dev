@@ -523,6 +523,9 @@ void MCPlatformSetWaitForEventCallbacks(MCPlatformPreWaitForEventCallback p_pre,
 // Break the current WaitForEvent which is progress.
 void MCPlatformBreakWait(void);
 
+// Put the program's windows in front of those of the other programs.
+void MCPlatformBringProgramToFront(void);
+
 // Wait for any event for at most duration seconds. If blocking is true then
 // no events which cause a dispatch should be processed. If an event is processed
 // during duration, true is returned; otherwise false is.

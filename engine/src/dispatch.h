@@ -184,7 +184,6 @@ public:
 	void dodrop(bool p_source);
 
 	void kfocusset(Window w);
-	void property(Window w, Atom atom);
 	void enter(Window w);
     void redraw(Window w, MCRegionRef dirty_region);
 	// Always there, also if the system has no fonts
