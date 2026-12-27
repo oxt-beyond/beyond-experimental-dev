@@ -584,6 +584,34 @@ on Windows; and the picture of a hidden window is of what is to be seen in its p
 What other programs show in a Wayland session, and the desktop, still comes out black:
 only the desktop itself can give a picture of them (its portal), and asks the user.
 
+**The backdrop** is done ([#NNN](https://github.com/oxt-beyond/beyond-experimental-dev/pull/NNN) of the development repository): the colour or the picture that `the backdrop` puts behind all stacks.
+
+| Part | Where | What was done |
+| --- | --- | --- |
+| Linux | `lnx-backdrop.cpp` | Moved out of `lnxdcs.cpp`. |
+| Windows | `w32-backdrop.cpp` | Moved out of `w32dcs.cpp` and `w32dcw32.cpp`. |
+| macOS | `desktop-backdrop.cpp`, `mac-backdrop.mm` | Moved out of `desktop-dc.cpp`; what AppKit is asked for was moved out of `mac-core.mm`. |
+| What nothing used | | A second kind of backdrop that hid the desktop for good, and its badge, are gone. Nothing asked for them. |
+
+**The tests** came first: 23 scenarios of `tools/ci/window_check.py` have what a user and
+a script do with it (clicks, keys, dialogs, palettes, other programs, full screen), and
+seven of `tools/ci/screen_check.py` have a screen that gets another size, a second one
+that comes or goes, and a panel that keeps an edge of the screen free. The released
+0.2.10 wrote down what came before the repairs. Fixed are:
+
+* Windows: the backdrop took the keyboard when it came, and what the user typed was lost;
+  the right button was told as the middle one; a click on it took the keyboard from a
+  dialog; and it was in the wrong place with a taskbar at the left or at the top.
+* Linux: a picture or a pattern was see-through where the desktop has a compositor; with
+  `the hideBackdrop` it never came back; it kept the size that the screens had when the
+  app began; and Openbox put it in front of the stacks where there is a panel.
+* macOS: `the hideBackdrop` did nothing, and the backdrop kept the size that the screen
+  had when it came.
+
+**Left as they were**: on Linux it covers all screens, and on Windows and macOS only the
+main one; and with GNOME and Xfce a stack hears for a moment that it has lost the
+keyboard when the backdrop comes.
+
 **Randomness, the environment and the locale** are done ([#16](https://github.com/oxt-beyond/beyond-experimental-dev/pull/16) of the development repository), and Windows' registry with them.
 
 | Part | Where | What was done |
