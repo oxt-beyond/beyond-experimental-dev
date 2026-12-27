@@ -315,6 +315,95 @@ on TestLegacyEncodeKeepsTheKeys
    TestAssert "the 7.0 format keeps them", arrayDecode(arrayEncode(tArray)) is tCopy
 end TestLegacyEncodeKeepsTheKeys
 
+-- What arrayDecode makes of bytes for a value of each kind that is no array:
+-- arrayEncode makes none of these, damage or another program can
+private function __bytesForNoArray pKind
+   local tText
+   put numToByte(0) & numToByte(4) & "text" into tText
+   switch pKind
+      case "nothing"
+         return numToByte(6) & numToByte(0)
+      case "false"
+         return numToByte(6) & numToByte(1)
+      case "true"
+         return numToByte(6) & numToByte(2)
+      case "integer"
+         return numToByte(6) & numToByte(3) & numToByte(0) & numToByte(0) & numToByte(1) & numToByte(2)
+      case "real"
+         return numToByte(6) & numToByte(4) & numToByte(0) & numToByte(0) & numToByte(0) & \
+               numToByte(0) & numToByte(0) & numToByte(0) & numToByte(248) & numToByte(63)
+      case "name"
+         return numToByte(6) & numToByte(6) & tText
+      case "no name"
+         return numToByte(6) & numToByte(5)
+      case "text"
+         return numToByte(6) & numToByte(8) & tText
+      case "no text"
+         return numToByte(6) & numToByte(7)
+      case "bytes"
+         return numToByte(6) & numToByte(10) & numToByte(0) & numToByte(0) & numToByte(0) & numToByte(4) & "data"
+      case "no bytes"
+         return numToByte(6) & numToByte(9)
+   end switch
+end __bytesForNoArray
+
+-- OXT-Beyond: "the keys of arrayDecode(tBytes)" and "is among the keys of"
+-- went through such a value as if it were an array, and could end the
+-- engine (LiveCode's too). It has no keys, as when it is in a variable.
+on TestDecodeWhatIsNoArray
+   local tKind, tBytes, tValue, tExpected
+   put "" into tExpected["nothing"]
+   put "false" into tExpected["false"]
+   put "true" into tExpected["true"]
+   put "258" into tExpected["integer"]
+   put "1.5" into tExpected["real"]
+   put "text" into tExpected["name"]
+   put "" into tExpected["no name"]
+   put "text" into tExpected["text"]
+   put "" into tExpected["no text"]
+   put "data" into tExpected["bytes"]
+   put "" into tExpected["no bytes"]
+   repeat for each key tKind in tExpected
+      put __bytesForNoArray(tKind) into tBytes
+      TestAssert tKind & ": the keys", the keys of arrayDecode(tBytes) is empty
+      TestAssert tKind & ": is among the keys", "text" is not among the keys of arrayDecode(tBytes)
+      TestAssert tKind & ": is an array", arrayDecode(tBytes) is not an array
+      put arrayDecode(tBytes) into tValue
+      TestAssert tKind & ": in a variable", tValue is tExpected[tKind] and tValue is not an array
+      TestAssert tKind & ": the keys of the variable", the keys of tValue is empty
+   end repeat
+end TestDecodeWhatIsNoArray
+
+private command __decodePart pBytes
+   get arrayDecode(pBytes)
+end __decodePart
+
+-- Bytes that end early are an error, wherever that is
+on TestDecodePartOfAnArray
+   local tArray, tBytes, tVersion, i, tDecoded, tError
+   put "one" into tArray[1]
+   put 2.5 into tArray["in"]["number"]
+   put true into tArray["in"]["yes"]
+   repeat for each item tVersion in "6.0,7.0"
+      put arrayEncode(tArray, tVersion) into tBytes
+      put empty into tDecoded
+      repeat with i = 0 to the number of bytes of tBytes - 1
+         put empty into tError
+         try
+            __decodePart byte 1 to i of tBytes
+         catch tError
+         end try
+         if tError is empty then
+            put i & comma after tDecoded
+         end if
+      end repeat
+      TestDiagnostic tVersion && "of" && the number of bytes of tBytes & ":" && tDecoded
+      TestAssert "version" && tVersion && "is an error when it ends early", tDecoded is empty
+      get arrayDecode(tBytes)
+      TestAssert "version" && tVersion && "is whole", it[1] is "one" and it["in"]["number"] is 2.5
+   end repeat
+end TestDecodePartOfAnArray
+
 -- OXT-Beyond: a number too large for a 32-bit index, computed (so held as
 -- a number, not as text), keys an array by its text on every platform.
 -- The web engine once made every such key "2147483647", which broke the

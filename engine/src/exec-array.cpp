@@ -894,6 +894,7 @@ void MCArraysEvalArrayDecode(MCExecContext& ctxt, MCDataRef p_encoding, MCArrayR
 	}
 
     uint8_t t_type;
+    t_type = kMCEncodedValueTypeUndefined;
 	if (t_success)
 		if (IO_read_uint1(&t_type, t_stream_handle) != IO_NORMAL)
 			t_success = false;
@@ -901,6 +902,7 @@ void MCArraysEvalArrayDecode(MCExecContext& ctxt, MCDataRef p_encoding, MCArrayR
     // AL-2014-05-01: [[ Bug 11989 ]] If the type is 'empty' then just return the empty array.
 	if (t_success && t_type == kMCEncodedValueTypeEmpty)
     {
+        MCS_close(t_stream_handle);
         r_array = MCValueRetain(kMCEmptyArray);
         return;
     }
@@ -939,16 +941,15 @@ void MCArraysEvalArrayDecode(MCExecContext& ctxt, MCDataRef p_encoding, MCArrayR
         if (t_success)
         {
             if (!MCArrayCopyAndRelease(t_array, t_array))
-            {
-                MCValueRelease(t_array);
                 t_success = false;
-            }
         }
         
         delete t_stream;
     }
     else
     {
+        // OXT-Beyond: this can be any value, not only an array, when
+        // arrayEncode did not make the bytes. MCArrayDecode minds that.
         if (t_success)
             if (IO_read_valueref_new((MCValueRef &)t_array, t_stream_handle) != IO_NORMAL)
                 t_success = false;
@@ -961,6 +962,10 @@ void MCArraysEvalArrayDecode(MCExecContext& ctxt, MCDataRef p_encoding, MCArrayR
 		r_array = t_array;
 		return;
 	}
+
+	// OXT-Beyond: what was made before the bytes ended or were wrong
+	if (t_array != nil)
+		MCValueRelease(t_array);
 
 	ctxt . Throw();
 }

@@ -213,6 +213,18 @@ class MCArrayDecode: public MCUnaryFunctionCtxt<MCDataRef, MCArrayRef, MCArraysE
 public:
     MCArrayDecode(){}
     virtual ~MCArrayDecode(){}
+
+    // OXT-Beyond: bytes that arrayEncode did not make can stand for a number,
+    // a text or nothing, and a script gets that. What wants an array of it
+    // ("the keys of arrayDecode(tBytes)") has to see that it is none: it went
+    // through it as if it were one.
+    virtual void eval_ctxt(MCExecContext& ctxt, MCExecValue& r_value)
+    {
+        MCUnaryFunctionCtxt::eval_ctxt(ctxt, r_value);
+        if (!ctxt . HasError() &&
+            MCValueGetTypeCode(r_value . arrayref_value) != kMCValueTypeCodeArray)
+            r_value . type = kMCExecValueTypeValueRef;
+    }
 };
 
 class MCArrayEncode: public MCFunction

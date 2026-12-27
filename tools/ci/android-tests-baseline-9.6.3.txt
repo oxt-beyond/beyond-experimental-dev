@@ -8,6 +8,7 @@
 # there, through the test library's requirements
 # (tests/_testlib.livecodescript), and is not here.
 
+- lcs: core/array/array: TestDecodeWhatIsNoArray  # 9.6.3's engine goes through a number as if it were an array, and can end: the keys of what arrayDecode gives; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/array/array: TestKeyWithAMicroSign  # 9.6.3 does not find a key with a micro sign when the text that asks for it had a special character before; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/array/array: TestLegacyEncodeKeepsTheKeys  # 9.6.3 makes the array's own keys "?" in an arrayEncode with a version before 7.0; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/array/keyword-keys: TestKeysThatAlreadyCompiled  # 9.6.3 cannot compile the script: a word of the language as a key in brackets, new in 0.2.8-dp.3 (#627)
