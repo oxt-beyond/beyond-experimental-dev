@@ -648,6 +648,8 @@ Fixed are:
   been played was saved in another form.
 * Linux: `the playLoudness` did nothing, and sounds of 24 bits were silent.
 * Windows: `the playLoudness` was 0 while a clip played.
+* The Mac: `playStopped` never came for a clip. The engine asked for the message when
+  the sound had finished, and then stopped the clip, which took back what was asked.
 
 **Left as they were**: a clip has 16 bits for how many samples it has each second, so a
 WAV file of 88,200 or more plays too slowly; and `the playLoudness` is the computer's own

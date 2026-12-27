@@ -5,3 +5,4 @@
 - `import audioClip` and `play` read a WAV file with an odd number of bytes about its author or its program before the sound. That was an error (oxt-beyond/beyond-experimental-dev#NNN)
 - The sound of a visual effect plays once, also after `play` with `looping`. It went on until something stopped it (oxt-beyond/beyond-experimental-dev#NNN)
 - An audioClip stays as it is when it is played. On Windows, macOS and Linux its samples were changed in place, so a stack that was saved afterwards had another clip in it, though one that sounded the same (oxt-beyond/beyond-experimental-dev#NNN)
+- macOS: `playStopped` comes when an audioClip has ended, when `play stop` stops it, and when another one takes its place, as on Windows and Linux. It never came on a Mac (oxt-beyond/beyond-experimental-dev#NNN)
