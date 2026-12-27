@@ -33,7 +33,7 @@ import snapshot_check as sn  # noqa: E402
 import window_check as wc  # noqa: E402
 
 WORKFLOWS = os.path.join(REPO, '.github', 'workflows')
-KINDS = ('linux-none', 'linux-openbox', 'windows', 'mac')
+KINDS = ('linux-none', 'linux-openbox', 'linux-wayland', 'windows', 'mac')
 
 
 def read(path):

@@ -29,8 +29,9 @@ tools/ci/snapshot-check has what came with an engine as old stacks know it. "--r
 writes the file anew, for a change that is meant, and "--folder" compares with the files
 of another folder, or writes them there.
 
-On Linux the engine has a screen of its own (Xvfb). "--platform windows" there runs a
-Windows engine with Wine. On Windows and macOS it moves the mouse, so nobody can use the
+On Linux the engine has a screen of its own: Xvfb, and then the X server of a Wayland
+session, which has no picture of its screen. "--platform windows" there runs a Windows
+engine with Wine. On Windows and macOS it moves the mouse, so nobody can use the
 computer meanwhile. Exit status 0 when every scenario is as it was, 1 otherwise.
 """
 
@@ -185,7 +186,8 @@ class Pictures(Windows):
 
 
 def main(argv=None):
-    return window_check.main(argv, __doc__, windows=Pictures, what=scenarios, folder=FOLDER, managers=('none', 'openbox'))
+    return window_check.main(argv, __doc__, windows=Pictures, what=scenarios, folder=FOLDER,
+                             managers=('none', 'openbox', 'wayland'))
 
 
 if __name__ == '__main__':
