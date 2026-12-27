@@ -33,7 +33,10 @@ private:
 	uint2 beepduration;
 	Boolean menubarhidden;
 	
+	// Whether a script has asked for the backdrop, and whether it is away nonetheless, while
+	// another program is in front (the hideBackdrop)
 	bool backdrop_enabled;
+	bool m_backdrop_away = false;
 	MCColor backdrop_colour;
 	MCPatternRef backdrop_pattern;
 	MCPlatformWindowRef backdrop_window;
@@ -86,6 +89,8 @@ public:
 	virtual void disablebackdrop(void);
 	virtual void configurebackdrop(const MCColor& p_colour, MCPatternRef p_pattern);
 	virtual void assignbackdrop(Window_mode p_mode, Window p_window);
+	virtual void hidebackdrop(bool p_hide);
+	virtual void placebackdrop(void);
 	
 	virtual void hidemenu();
 	virtual void showmenu();
@@ -159,6 +164,7 @@ public:
 	
 	//////////
 	
+	void showbackdrop(void);
 	bool isbackdrop(MCPlatformWindowRef window);
 	void redrawbackdrop(MCPlatformSurfaceRef p_surface, MCGRegionRef p_region);
 	void mousedowninbackdrop(uint32_t button, uint32_t count);

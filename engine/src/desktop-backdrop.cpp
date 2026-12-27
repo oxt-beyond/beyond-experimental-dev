@@ -70,12 +70,46 @@ void MCScreenDC::enablebackdrop(void)
 		return;
 	
 	backdrop_enabled = true;
-	
+	m_backdrop_away = false;
+	showbackdrop();
+}
+
+void MCScreenDC::showbackdrop(void)
+{
+	placebackdrop();
+	MCPlatformConfigureBackdrop(backdrop_window);
+	MCPlatformShowWindow(backdrop_window);
+}
+
+// It covers the main screen, also when that has another size than before
+void MCScreenDC::placebackdrop(void)
+{
+	if (!backdrop_enabled)
+		return;
+
 	MCRectangle t_rect;
 	MCPlatformGetScreenViewport(0, t_rect);
 	MCPlatformSetWindowProperty(backdrop_window, kMCPlatformWindowPropertyContentRect, kMCPlatformPropertyTypeRectangle, &t_rect);
-	MCPlatformConfigureBackdrop(backdrop_window);
-	MCPlatformShowWindow(backdrop_window);
+}
+
+// Another program comes to the front, or this one does again
+void MCScreenDC::hidebackdrop(bool p_hide)
+{
+	if (!backdrop_enabled || p_hide == m_backdrop_away)
+		return;
+
+	if (p_hide && !MCInterfaceWindowSettings() . hide_backdrop)
+		return;
+
+	m_backdrop_away = p_hide;
+	if (p_hide)
+	{
+		MCPlatformHideWindow(backdrop_window);
+		return;
+	}
+
+	showbackdrop();
+	MCPlatformRaiseWindowsWithBackdrop();
 }
 
 void MCScreenDC::disablebackdrop(void)

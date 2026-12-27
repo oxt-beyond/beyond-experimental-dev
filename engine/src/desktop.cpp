@@ -165,6 +165,10 @@ void MCPlatformHandleApplicationShutdownRequest(bool& r_terminate)
 
 void MCPlatformHandleApplicationSuspend(void)
 {
+	// (The system can tell of these before there is a screen)
+	if (MCscreen != nil)
+		MCscreen -> hidebackdrop(true);
+
 	// FG-2014-09-22: [[ Bugfix 13480 ]] May have no default stack on startup
     if (MCdefaultstackptr)
         MCdefaultstackptr -> getcard() -> message(MCM_suspend);
@@ -174,6 +178,9 @@ void MCPlatformHandleApplicationSuspend(void)
 
 void MCPlatformHandleApplicationResume(void)
 {
+	if (MCscreen != nil)
+		MCscreen -> hidebackdrop(false);
+
 	// FG-2014-09-22: [[ Bugfix 13480 ]] May have no default stack on startup
     MCUIDC::setapplicationisactive(true);
 	MCPlatformRedrawStacks();

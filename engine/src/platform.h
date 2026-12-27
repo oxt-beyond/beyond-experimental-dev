@@ -924,6 +924,8 @@ void MCPlatformResetTextInputInWindow(MCPlatformWindowRef window);
 ////////////////////////////////////////////////////////////////////////////////
 
 void MCPlatformConfigureBackdrop(MCPlatformWindowRef backdrop_window);
+// All windows of the program come to the front, the backdrop behind them
+void MCPlatformRaiseWindowsWithBackdrop(void);
 
 ////////////////////////////////////////////////////////////////////////////////
 

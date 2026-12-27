@@ -160,7 +160,7 @@ void MCMacPlatformBackdropMouseReleased(MCPlatformWindowRef p_window)
 // windows, which move with their parents, nor AppKit's panels); only those
 // on the screen are listed, so a hidden stack stays hidden. Without a
 // backdrop, or with it hidden, nothing changes.
-void MCMacPlatformRaiseWindowsWithBackdrop(void)
+void MCPlatformRaiseWindowsWithBackdrop(void)
 {
     if (s_backdrop_window == nil)
         return;

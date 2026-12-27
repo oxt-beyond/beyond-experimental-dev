@@ -544,8 +544,8 @@ static OSErr preDispatchAppleEvent(const AppleEvent *p_event, AppleEvent *p_repl
 - (void)applicationDidBecomeActive:(NSNotification *)notification
 {
 	// With the backdrop showing, the app comes forward as a whole, as the
-	// Dock and Command-Tab bring it (see MCMacPlatformRaiseWindowsWithBackdrop).
-	MCMacPlatformRaiseWindowsWithBackdrop();
+	// Dock and Command-Tab bring it (see MCPlatformRaiseWindowsWithBackdrop).
+	MCPlatformRaiseWindowsWithBackdrop();
 
 	MCPlatformCallbackSendApplicationResume();
 }

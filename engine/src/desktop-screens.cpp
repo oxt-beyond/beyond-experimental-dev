@@ -94,6 +94,8 @@ void MCPlatformHandleScreenParametersChanged(void)
 	t_changed = false;
 	MCscreen->updatedisplayinfo(t_changed);
 	
+	MCscreen -> placebackdrop();
+	
 	// Post a desktop changed message.
 	MCscreen -> delaymessage(MCdefaultstackptr -> getcurcard(), MCM_desktop_changed);
 }

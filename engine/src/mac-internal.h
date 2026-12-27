@@ -712,10 +712,6 @@ void MCMacPlatformSyncBackdrop(void);
 void MCMacPlatformSyncBackdropIfRaised(void);
 void MCMacPlatformBackdropMouseReleased(MCPlatformWindowRef p_window);
 
-// With the backdrop showing, brings all our windows and the backdrop in
-// front of other apps' windows, as the app becomes active.
-void MCMacPlatformRaiseWindowsWithBackdrop(void);
-
 // MW-2014-06-11: [[ Bug 12436 ]] These are used to ensure that the cursor doesn't get clobbered whilst in an user area snapshot.
 void MCMacPlatformLockCursor(void);
 void MCMacPlatformUnlockCursor(void);
