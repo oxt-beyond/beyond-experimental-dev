@@ -67,6 +67,20 @@ private:
 	uint32_t m_next_size;
 };
 
+// Calls itself until the stack is nearly full, and gives how much of it is taken then
+size_t fill_stack(const char *p_bottom)
+{
+	volatile char t_frame[1000];
+	t_frame[0] = 0;
+	char *t_here = const_cast<char *>(&t_frame[0]);
+	size_t t_taken = p_bottom - t_here;
+	if (!MCCallStackIsNearlyFull(t_here))
+		t_taken = fill_stack(p_bottom);
+	// (or this call would take the place of the one before it)
+	t_frame[1] = 0;
+	return t_taken;
+}
+
 TEST_F(callstack, is_measured_from_where_it_begins)
 {
 	EXPECT_EQ(0u, MCCallStackGetTaken(end()));
@@ -157,6 +171,28 @@ TEST_F(callstack, the_next_one_can_have_another_size)
 	// has them too
 	MCCallStackInitialize();
 	EXPECT_EQ(300000u, MCCallStackGetSize());
+}
+
+TEST_F(callstack, is_nearly_full_before_it_is)
+{
+	char t_here;
+	MCCallStackBegin(&t_here);
+	EXPECT_FALSE(MCCallStackIsNearlyFull(&t_here));
+
+	// It stops, whatever the stack of the tests is like, and not at once
+	EXPECT_GT(fill_stack(&t_here), 100000u);
+	EXPECT_FALSE(MCCallStackIsNearlyFull(&t_here));
+
+	// (the recursionLimit is for handlers)
+	MCCallStackSetRecursionLimit(100, &t_here);
+	EXPECT_GT(fill_stack(&t_here), 100000u);
+}
+
+TEST_F(callstack, is_never_nearly_full_when_its_end_is_not_known)
+{
+	// (the array is on no stack that the system knows of)
+	EXPECT_FALSE(MCCallStackIsNearlyFull(end()));
+	EXPECT_FALSE(MCCallStackIsNearlyFull(with(kMegabyte)));
 }
 
 } // namespace

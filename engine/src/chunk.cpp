@@ -591,6 +591,9 @@ Parse_stat MCChunk::parse(MCScriptPoint &sp, Boolean doingthe)
 						sp.adderror(PE_PROPERTY_NOTOF);
 						return PS_ERROR;
 					}
+					// OXT-Beyond: (no room for one more)
+					if (sp.istoodeep())
+						return PS_ERROR;
 					source = new (nothrow) MCChunk(False);
 					if (static_cast<MCChunk *>(source) -> parse(sp, False) != PS_NORMAL)
 					{
@@ -942,7 +945,9 @@ void MCChunk::getoptionalobj(MCExecContext& ctxt, MCObjectPtr &r_object, Boolean
             //   must point to an MCChunk object (as that's how its parsed).
             //   In this case attempt to evaluate it and then step up one in the ownership chain. Note
             //   that we can't step higher than a mainstack, so we set objptr to NULL in this case.
-            if (!static_cast<MCChunk *>(source) -> getobj(ctxt, t_object, True))
+            // OXT-Beyond: (and there can be no room for as many of them as are in each other)
+            if (MCExecIsTooDeep(ctxt) ||
+                !static_cast<MCChunk *>(source) -> getobj(ctxt, t_object, True))
             {
                 ctxt . LegacyThrow(EE_CHUNK_BADOBJECTEXP);
                 return;

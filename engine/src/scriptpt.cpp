@@ -41,6 +41,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "variable.h"
 
 #include "engine-settings.h"
+#include "callstack.h"
 
 #define LOWERED_PAD 64
 
@@ -1807,16 +1808,27 @@ MCExpression *MCScriptPoint::insertbinop(MCExpression *nfact,
 	return nfact;
 }
 
+bool MCScriptPoint::istoodeep(void *p_here)
+{
+	if (!MCCallStackIsNearlyFull(p_here))
+		return false;
+	adderror(PE_OUTOFMEMORY);
+	return true;
+}
+
 Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
                                    MCExpression **top)
 {
+	if (istoodeep())
+		return PS_ERROR;
+
 	Symbol_type type;
 	const LT *te;
 	MCExpression *newfact = NULL;
 	MCExpression *curfact = NULL;
 	Boolean doingthe = False;
 	Boolean needfact = True;
-	uint2 depth = 0;
+	uindex_t depth = 0;
 	MCScriptPoint thesp(*this);
 	Parse_stat pstat;
 	Boolean litems = items;

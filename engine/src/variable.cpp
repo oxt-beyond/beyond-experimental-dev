@@ -1843,6 +1843,10 @@ bool MCVarref::resolve(MCExecContext& ctxt, MCContainer& r_container)
         if (!t_builder.AppendNameSpan(t_old_path))
             return false;
             
+    // OXT-Beyond: a[a[a[...
+    if (MCExecIsTooDeepInAPage(ctxt))
+        return false;
+
     for(uindex_t i = 0; i < dimensions; i++)
 	{
         MCAutoValueRef t_value;

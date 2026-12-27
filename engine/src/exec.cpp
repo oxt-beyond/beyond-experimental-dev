@@ -54,6 +54,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "statemnt.h"
 #include "scriptpt.h"
 #include "newobj.h"
+#include "callstack.h"
 
 // SN-2014-09-05: [[ Bug 13378 ]] Include the definition of MCServerScript
 #ifdef _SERVER
@@ -3784,6 +3785,14 @@ void MCExecTypeRelease(MCExecValue &self)
     }
     self . type = kMCExecValueTypeNone;
     self . valueref_value = nil;
+}
+
+bool MCExecIsTooDeep(MCExecContext& ctxt, void *p_here)
+{
+    if (!MCCallStackIsNearlyFull(p_here))
+        return false;
+    ctxt . LegacyThrow(EE_RECURSION_LIMIT);
+    return true;
 }
 
 void MCExecTypeCopy(const MCExecValue &self, MCExecValue &r_dest)

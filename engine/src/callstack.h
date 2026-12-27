@@ -46,7 +46,7 @@ bool MCHandlersAreTooDeep(void *p_here);
 
 #if defined(__EMSCRIPTEN__)
 // (in a page, the browser's stack can be full before that: em-callstack.cpp)
-bool MCEmscriptenIsCallStackFull(uint32_t p_taken);
+bool MCEmscriptenIsCallStackFull(uint32_t p_taken, bool p_in_a_handler);
 #endif
 
 // The recursionLimit, in bytes. It is never set to so little that no handler could
@@ -68,6 +68,26 @@ private:
 
 	bool m_was_limited;
 };
+
+////////////////////////////////////////////////////////////////////////////////
+
+// Whether so little of the stack is left that a function which calls itself for each
+// thing in a thing (an array in an array) has to stop there, whatever the recursionLimit
+// is. It is false where the system does not say where the stack ends, and in another
+// thread, which has a stack of its own.
+bool MCCallStackIsNearlyFull(void *p_here);
+
+// What a function that asks this for its caller has as its variable. In a page it is in
+// the frame of the caller, and has a size: what is taken of the browser's stack is
+// estimated from what is taken of the C stack (em-callstack.cpp), and there are functions
+// that keep hundreds of bytes on the one and next to nothing on the other.
+#if defined(__EMSCRIPTEN__)
+#define MC_CALL_STACK_MARKED inline __attribute__((always_inline))
+struct MCCallStackMark { char bytes[64]; };
+#else
+#define MC_CALL_STACK_MARKED inline ATTRIBUTE_NOINLINE
+struct MCCallStackMark { char bytes[1]; };
+#endif
 
 ////////////////////////////////////////////////////////////////////////////////
 

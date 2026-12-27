@@ -579,3 +579,45 @@ TEST_F(script_language, stops_a_handler_that_calls_itself_without_end)
 	// There are no more lines than these, however deep it was
 	EXPECT_EQ(std::count(t_error.begin(), t_error.end(), '\n') + 1, 1025);
 }
+
+namespace
+{
+
+// p_first, and then p_more p_count times
+std::string row(const char *p_first, const char *p_more, int p_count, const char *p_last = "")
+{
+	std::string t_row = p_first;
+	for (int i = 0; i < p_count; i++)
+		t_row += p_more;
+	return t_row + p_last;
+}
+
+} // namespace
+
+// Where each needs the value of the next one, there is a value or an error
+TEST_F(script_language, stops_at_what_is_too_deep_for_the_stack)
+{
+	EXPECT_EQ(value(row(row("", "1+(", 1000, "1").c_str(), ")", 1000).c_str()), "1001");
+	EXPECT_EQ(value(row(row("", "abs(", 1000, "-1").c_str(), ")", 1000).c_str()), "1");
+	EXPECT_EQ(value(row("2", "^1", 1000).c_str()), "2");
+
+	static const struct { const char *more, *middle, *end; } s_cases[] =
+	{
+		{ "1+(", "1", ")" },
+		{ "abs(", "1", ")" },
+		{ "1^", "1", "" },
+		{ "(", "1", ")" },
+		{ "char 1 of (", "1", ")" },
+	};
+	for (const auto& t_case : s_cases)
+	{
+		std::string t_text = row("", t_case.more, 300000, t_case.middle);
+		std::string t_value = value(row(t_text.c_str(), t_case.end, 300000).c_str());
+		EXPECT_TRUE(t_value == "1" || t_value == "300001" || t_value.substr(0, 6) == "error ")
+			<< t_case.more << ": " << t_value.substr(0, 60);
+	}
+
+	// All works as before after that
+	EXPECT_EQ(value("1+(2+(3+4))"), "10");
+}
+

@@ -81,12 +81,15 @@ class MCIf : public MCStatement
 	MCExpression *cond;
 	MCStatement *thenstatements;
 	MCStatement *elsestatements;
+	// OXT-Beyond: whether there is an "if" in it, which can have another in it
+	bool m_has_if;
 public:
 	MCIf()
 	{
 		cond = NULL;
 		thenstatements = NULL;
 		elsestatements = NULL;
+		m_has_if = false;
 	}
 	~MCIf();
 	virtual Parse_stat parse(MCScriptPoint &);

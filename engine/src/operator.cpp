@@ -543,6 +543,15 @@ void MCMinus::eval_ctxt(MCExecContext &ctxt, MCExecValue &r_value)
     MCExecTypeRelease(t_right);
 }
 
+void MCPow::eval_ctxt(MCExecContext &ctxt, MCExecValue &r_value)
+{
+    // OXT-Beyond: 2^2^2^... is 2^(2^(2^...
+    if (MCExecIsTooDeep(ctxt))
+        return;
+    
+    MCBinaryOperatorCtxt::eval_ctxt(ctxt, r_value);
+}
+
 ///////////////////////////////////////////////////////////////////////////////
 //
 //  Miscellaneous operators
@@ -550,6 +559,10 @@ void MCMinus::eval_ctxt(MCExecContext &ctxt, MCExecValue &r_value)
 
 void MCGrouping::eval_ctxt(MCExecContext &ctxt, MCExecValue &r_value)
 {
+    // OXT-Beyond: 1+(1+(1+...
+    if (MCExecIsTooDeep(ctxt))
+        return;
+    
     if (right != NULL)
     {
         if (!ctxt . EvaluateExpression(right, EE_GROUPING_BADRIGHT, r_value))

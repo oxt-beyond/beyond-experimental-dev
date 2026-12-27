@@ -28,6 +28,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "scriptpt.h"
 
 #include "param.h"
+#include "callstack.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -58,7 +59,11 @@ MCExpression *MCExpression::findnonstatic(void)
 
 MCExpression *MCExpression::findnonstaticoperands(void)
 {
+	// OXT-Beyond: no room for as many as there are in each other
 	MCExpression *t_part = nil;
+	if (MCCallStackIsNearlyFull(&t_part))
+		return this;
+
 	if (left != nil)
 		t_part = left -> findnonstatic();
 	if (t_part == nil && right != nil)

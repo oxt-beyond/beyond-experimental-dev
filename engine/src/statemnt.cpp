@@ -68,15 +68,36 @@ uint4 MCStatement::countlines(MCStatement *stmp)
 	return count;
 }
 
+// OXT-Beyond: Statements that are in one which is being deleted (in an "if", a "try") wait
+//   here until it is gone, and are not deleted by it: a script can have more of them in
+//   each other than there is room for on the stack.
+static MCStatement *s_waiting_statements = nil;
+static bool s_deleting_statements = false;
+
 void MCStatement::deletestatements(MCStatement *start)
 {
-	MCStatement *stmp;
-	while (start != NULL)
+	if (start == nil)
+		return;
+
+	if (s_deleting_statements)
 	{
-		stmp = start;
-		start = start->getnext();
-		delete stmp;
+		MCStatement *t_last = start;
+		while (t_last -> next != nil)
+			t_last = t_last -> next;
+		t_last -> next = s_waiting_statements;
+		s_waiting_statements = start;
+		return;
 	}
+
+	s_deleting_statements = true;
+	s_waiting_statements = start;
+	while (s_waiting_statements != nil)
+	{
+		MCStatement *t_statement = s_waiting_statements;
+		s_waiting_statements = t_statement -> next;
+		delete t_statement;
+	}
+	s_deleting_statements = false;
 }
 
 void MCStatement::deletetargets(MCChunk **targets)

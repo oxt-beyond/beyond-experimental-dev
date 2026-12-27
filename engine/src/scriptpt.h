@@ -26,6 +26,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #define	SCRIPTPOINT_H
 
 #include "mcerror.h"
+#include "callstack.h"
 
 typedef struct
 {
@@ -306,6 +307,15 @@ public:
 	MCExpression *insertbinop(MCExpression *nfact, MCExpression *&cfact,
 	                          MCExpression **top);
 	Parse_stat parseexp(Boolean single, Boolean items, MCExpression **);
+	
+	// OXT-Beyond: Whether there is no room on the stack to read one more thing in a thing
+	// (an expression in an expression, a "try" in a "try"). Then the error is added too.
+	MC_CALL_STACK_MARKED bool istoodeep(void)
+	{
+		MCCallStackMark t_here;
+		return istoodeep(&t_here);
+	}
+	bool istoodeep(void *p_here);
 	
 	// Search for an existing variable in scope, returning an error if it
 	// doesn't exist.

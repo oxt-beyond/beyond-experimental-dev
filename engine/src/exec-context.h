@@ -31,6 +31,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "parsedef.h"
 #include "exec-types.h"
 #include "exec-value.h"
+#include "callstack.h"
 
 #include <vector>
 
@@ -677,6 +678,30 @@ private:
     
     MCStringOptions m_string_options;
 };
+
+// OXT-Beyond: Whether there is no room on the stack to go on to one more thing in a thing (an
+//   array in an array, an expression in parentheses in another). Then the error is thrown too.
+bool MCExecIsTooDeep(MCExecContext& ctxt, void *p_here);
+MC_CALL_STACK_MARKED bool MCExecIsTooDeep(MCExecContext& ctxt)
+{
+	MCCallStackMark t_here;
+	return MCExecIsTooDeep(ctxt, &t_here);
+}
+
+// The same for what takes more of the stack only in a page than it took to read it there, and
+// is so frequent that nothing is asked elsewhere: an element in an index, a call in a parameter
+#if defined(__EMSCRIPTEN__)
+MC_CALL_STACK_MARKED bool MCExecIsTooDeepInAPage(MCExecContext& ctxt)
+{
+	MCCallStackMark t_here;
+	return MCExecIsTooDeep(ctxt, &t_here);
+}
+#else
+inline bool MCExecIsTooDeepInAPage(MCExecContext& ctxt)
+{
+	return false;
+}
+#endif
 
 ////////////////////////////////////////////////////////////////////////////////
 

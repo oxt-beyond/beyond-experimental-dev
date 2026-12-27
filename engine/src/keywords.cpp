@@ -531,7 +531,11 @@ Parse_stat MCIf::parse(MCScriptPoint &sp)
 				{
 				case TT_STATEMENT:
 					if (needstatement)
+					{
 						newstatement = MCN_new_statement(te->which);
+						if (te->which == S_IF)
+							m_has_if = true;
+					}
 					else
 					{
 						if (state == IS_UNDEFINED)
@@ -667,6 +671,11 @@ Parse_stat MCIf::parse(MCScriptPoint &sp)
 
 void MCIf::exec_ctxt(MCExecContext &ctxt)
 {
+    // OXT-Beyond: (Only where there is an "if" in it: to ask takes a tenth of the time of a
+    //   short one.)
+    if (m_has_if && MCExecIsTooDeep(ctxt))
+        return;
+    
     MCKeywordsExecIf(ctxt, cond, thenstatements, elsestatements, line, pos);
 }
 
@@ -702,6 +711,8 @@ Parse_stat MCRepeat::parse(MCScriptPoint &sp)
 	const LT *te;
 
 	initpoint(sp);
+	if (sp.istoodeep())
+		return PS_ERROR;
 	if ((stat = sp.next(type)) != PS_NORMAL)
 	{
 		if (stat == PS_EOL)
@@ -981,6 +992,9 @@ Parse_stat MCRepeat::parse(MCScriptPoint &sp)
 
 void MCRepeat::exec_ctxt(MCExecContext& ctxt)
 {
+    if (MCExecIsTooDeep(ctxt))
+        return;
+    
     switch (form)
 	{
         case RF_FOR:
@@ -1272,6 +1286,9 @@ Parse_stat MCSwitch::parse(MCScriptPoint &sp)
 
 void MCSwitch::exec_ctxt(MCExecContext& ctxt)
 {
+    if (MCExecIsTooDeep(ctxt))
+        return;
+    
     MCKeywordsExecSwitch(ctxt, cond, cases, ncases, defaultcase, caseoffsets, statements, getline(), getpos());
 }
 
@@ -1321,6 +1338,8 @@ MCTry::~MCTry()
 Parse_stat MCTry::parse(MCScriptPoint &sp)
 {
 	initpoint(sp);
+	if (sp.istoodeep())
+		return PS_ERROR;
 	Try_state state = TS_TRY;
 	if (sp.skip_eol() != PS_NORMAL)
 	{
@@ -1431,6 +1450,9 @@ Parse_stat MCTry::parse(MCScriptPoint &sp)
 
 void MCTry::exec_ctxt(MCExecContext& ctxt)
 {
+    if (MCExecIsTooDeep(ctxt))
+        return;
+    
     MCKeywordsExecTry(ctxt, trystatements, catchstatements, finallystatements, errorvar, line, pos);
 }
 
@@ -1587,6 +1609,10 @@ Parse_stat MCFuncref::parse(MCScriptPoint &sp, Boolean the)
 
 void MCFuncref::eval_ctxt(MCExecContext& ctxt, MCExecValue& r_value)
 {
+    // OXT-Beyond: f(f(f(...
+    if (MCExecIsTooDeepInAPage(ctxt))
+        return;
+    
     /* Execute the function */
     
     // OXT-Beyond: a part of this function (MCComref::exec_ctxt)

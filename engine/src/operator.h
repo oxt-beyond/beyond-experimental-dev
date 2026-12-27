@@ -843,7 +843,10 @@ class MCPlus : public MCMultiBinaryCommutativeOperatorCtxt<
 {};
 
 class MCPow : public MCBinaryOperatorCtxt<double, double, MCMathEvalPower, EE_POW_BADLEFT, EE_POW_BADRIGHT, FR_POW>
-{};
+{
+public:
+    virtual void eval_ctxt(MCExecContext &ctxt, MCExecValue &r_value);
+};
 
 class MCThere : public MCExpression
 {
