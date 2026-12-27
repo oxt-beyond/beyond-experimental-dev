@@ -100,7 +100,7 @@ private function _LeftPart
 end _LeftPart
 
 on TestGapBelowTheChosenTab
-   local tFirst, tAgain, tOther
+   local tFirst, tAgain, tOther, tWider
    set the lookAndFeel to "Appearance Manager"
    create button "tabs"
    set the style of button "tabs" to "menu"
@@ -113,7 +113,13 @@ on TestGapBelowTheChosenTab
    set the menuHistory of button "tabs" to 2
    put _LeftPart() into tFirst
 
-   set the rect of button "tabs" to 40, 40, 201, 120
+   -- (A Mac has its tabs in the middle: another width moves them)
+   if the platform is "MacOS" then
+      put 0 into tWider
+   else
+      put 1 into tWider
+   end if
+   set the rect of button "tabs" to 40, 40, 200 + tWider, 120
    set the menuHistory of button "tabs" to 1
    put _LeftPart() into tOther
    set the menuHistory of button "tabs" to 2
@@ -121,10 +127,9 @@ on TestGapBelowTheChosenTab
 
    delete button "tabs"
 
-   -- (the second has a column more than the first)
    TestAssert "the pictures are as large", the number of bytes in tOther is the number of bytes in tAgain
    TestAssert "another tab is another picture", tOther is not tAgain
-   put _Narrower(tAgain, 151) into tAgain
+   if tWider is 1 then put _Narrower(tAgain, 151) into tAgain
    TestAssert "the same tab is the same picture", tFirst is tAgain
 end TestGapBelowTheChosenTab
 
