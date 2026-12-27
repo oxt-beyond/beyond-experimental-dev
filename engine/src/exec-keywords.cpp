@@ -37,6 +37,7 @@
 #include "scriptcontexts.h"
 #include "scriptdebugger.h"
 #include "exec-keywords.h"
+#include "keywords.h"
 #include "exec-strings.h"
 #include "util.h"
 #include "parentscript.h"
@@ -333,7 +334,7 @@ void MCKeywordsExecCommandOrFunction(MCExecContext& ctxt, MCHandler *handler, MC
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void MCKeywordsExecSwitch(MCExecContext& ctxt, MCExpression *condition, MCExpression **cases, uindex_t case_count, int2 default_case, uint2 *case_offsets, MCStatement *statements, uint2 line, uint2 pos)
+void MCKeywordsExecSwitch(MCExecContext& ctxt, MCExpression *condition, const MCSwitchCase *cases, uindex_t case_count, index_t default_case, MCStatement *statements, uint2 line, uint2 pos)
 {
     MCAutoValueRef t_value;
     MCAutoStringRef t_cond;
@@ -351,14 +352,13 @@ void MCKeywordsExecSwitch(MCExecContext& ctxt, MCExpression *condition, MCExpres
     else
         t_cond = MCValueRetain(kMCTrueString);
     
-	int2 match = default_case;
-	uint2 i;
-	for (i = 0 ; i < case_count ; i++)
+	index_t match = default_case;
+	for (uindex_t i = 0 ; i < case_count ; i++)
 	{
         MCAutoValueRef t_case;
         MCAutoStringRef t_case_string;
         
-        if (!ctxt . TryToEvaluateExpression(cases[i], line, pos, EE_SWITCH_BADCASE, &t_case))
+        if (!ctxt . TryToEvaluateExpression(cases[i].value, line, pos, EE_SWITCH_BADCASE, &t_case))
             return;
         
         if (!ctxt . ConvertToString(*t_case, &t_case_string))
@@ -369,7 +369,7 @@ void MCKeywordsExecSwitch(MCExecContext& ctxt, MCExpression *condition, MCExpres
         
 		if (MCStringIsEqualTo(*t_cond, *t_case_string, ctxt . GetStringComparisonType()))
         {
-            match = case_offsets[i];
+            match = index_t(cases[i].offset);
             break;
         }
 	}

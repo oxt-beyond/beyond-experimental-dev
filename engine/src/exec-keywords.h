@@ -28,6 +28,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "exec-context.h"
 #include "mcsemaphore.h"
 
+struct MCSwitchCase;
+
 ////////////////////////////////////////////////////////////////////////////////
 
 // All scripts end now, because of "exit to top" or as the engine quits: every loop,
@@ -41,7 +43,7 @@ extern MCSemaphore MCtrylock;
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void MCKeywordsExecSwitch(MCExecContext& ctxt, MCExpression *condition, MCExpression **cases, uindex_t case_count, int2 default_case, uint2 *case_offsets, MCStatement *statements, uint2 line, uint2 pos);
+void MCKeywordsExecSwitch(MCExecContext& ctxt, MCExpression *condition, const MCSwitchCase *cases, uindex_t case_count, index_t default_case, MCStatement *statements, uint2 line, uint2 pos);
 void MCKeywordsExecIf(MCExecContext& ctxt, MCExpression *condition, MCStatement *thenstatements, MCStatement *elsestatements, uint2 line, uint2 pos);
 void MCKeywordsExecRepeatCount(MCExecContext& ctxt, MCStatement *statements, MCExpression *endcond, uint2 line, uint2 pos);
 void MCKeywordsExecRepeatFor(MCExecContext& ctxt, MCStatement *statements, MCExpression *endcond, MCVarref *loopvar, File_unit each, uint2 line, uint2 pos);

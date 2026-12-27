@@ -679,3 +679,15 @@ TEST_F(script_language, counts_70000_parameters)
 		"end count\n")) << text_of(*MCperror);
 	EXPECT_EQ(value(row("count(\"a\"", ",2", 69998, ",\"z\")").c_str()), "a 70000 2 z");
 }
+
+TEST_F(script_language, goes_to_the_right_case_of_a_very_long_switch)
+{
+	std::string t_script = "local t\nrepeat for each item n in \"2,40000,69999,none\"\nswitch n\n";
+	for (int i = 0; i < 70000; i++)
+	{
+		std::string t_number = std::to_string(i);
+		t_script += "case " + t_number + "\nput " + t_number + " & comma after t\nbreak\n";
+	}
+	t_script += "default\nput \"default\" after t\nend switch\nend repeat\nreturn t";
+	EXPECT_EQ(run(t_script.c_str()), "2,40000,69999,default");
+}

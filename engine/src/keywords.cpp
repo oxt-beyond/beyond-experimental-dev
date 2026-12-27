@@ -1166,10 +1166,9 @@ MCSwitch::~MCSwitch()
 {
 	delete cond;
 	while (ncases--)
-		delete cases[ncases];
-	delete[] cases; /* Allocated with new[] */
+		delete cases[ncases].value;
+	MCMemoryDeleteArray(cases);
 	deletestatements(statements);
-	delete[] caseoffsets; /* Allocated with new[] */
 }
 
 Parse_stat MCSwitch::parse(MCScriptPoint &sp)
@@ -1193,7 +1192,7 @@ Parse_stat MCSwitch::parse(MCScriptPoint &sp)
 			sp.adderror(PE_SWITCH_WANTEDENDSWITCH);
 			return PS_ERROR;
 		}
-	uint2 snum = 0;
+	index_t snum = 0;
 	MCStatement *curstatement = NULL;
 	MCStatement *newstatement = NULL;
 	while (True)
@@ -1221,21 +1220,23 @@ Parse_stat MCSwitch::parse(MCScriptPoint &sp)
 					newstatement = MCN_new_statement(te->which);
 					break;
 				case TT_CASE:
-					MCU_realloc((char **)&cases, ncases, ncases + 1,
-					            sizeof(MCExpression *));
+					// OXT-Beyond: (a switch can have more than 65,535 of them)
+					if (!MCMemoryExtendArray(ncases + 1, cases, ncases, m_case_room))
+					{
+						sp.adderror(PE_OUTOFMEMORY);
+						return PS_ERROR;
+					}
+					cases[ncases - 1].offset = uindex_t(snum);
                     // SN-2015-06-16: [[ Bug 15509 ]] We should reach the end
                     //  of the line after having parsed the <case> expression.
                     //  That mimics the behaviour of MCIf::parse, where a <then>
                     //  is compulsary after the expression parsed (here, an EOL)
-                    if (sp.parseexp(False, True, &cases[ncases]) != PS_NORMAL
+                    if (sp.parseexp(False, True, &cases[ncases - 1].value) != PS_NORMAL
                             || sp.next(type) != PS_EOL)
 					{
 						sp.adderror(PE_SWITCH_BADCASECONDITION);
 						return PS_ERROR;
 					}
-					MCU_realloc((char **)&caseoffsets, ncases, ncases + 1,
-					            sizeof(uint2));
-					caseoffsets[ncases++] = snum;
 					continue;
 				case TT_DEFAULT:
 					defaultcase = snum;
@@ -1289,7 +1290,7 @@ void MCSwitch::exec_ctxt(MCExecContext& ctxt)
     if (MCExecIsTooDeep(ctxt))
         return;
     
-    MCKeywordsExecSwitch(ctxt, cond, cases, ncases, defaultcase, caseoffsets, statements, getline(), getpos());
+    MCKeywordsExecSwitch(ctxt, cond, cases, ncases, defaultcase, statements, getline(), getpos());
 }
 
 uint4 MCSwitch::linecount()
