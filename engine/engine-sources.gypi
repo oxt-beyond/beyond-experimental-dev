@@ -709,6 +709,7 @@
 			
 			# Group "Desktop - Linux"
 			'src/lnx-appearance.h',
+			'src/lnx-portal.h',
 			'src/lnx-screens.h',
 			'src/lnx-selection.h',
 			'src/lnx-theme-pictures.h',
@@ -730,6 +731,7 @@
 			'src/lnx-eventqueue.cpp',
 			'src/lnx-events.cpp',
 			'src/lnx-keyboard.cpp',
+			'src/lnx-portal.cpp',
 			'src/lnx-screens.cpp',
 			'src/lnx-selection.cpp',
 			'src/lnx-snapshot.cpp',

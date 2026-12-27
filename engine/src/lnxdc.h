@@ -262,6 +262,7 @@ public:
 	virtual Window getroot();
 
 	virtual MCImageBitmap *snapshot(MCRectangle &r, uint4 window, MCStringRef displayname, MCPoint *size);
+	virtual MCImageBitmap *snapshotforscript(MCRectangle &r, uint4 window, MCStringRef displayname, MCPoint *size, MCSnapshotOutcome& r_outcome);
 	
 	void destroybackdrop();
 	
@@ -394,10 +395,12 @@ public:
 
 private:
 
-    // The picture of a screen of that display, and the area that a user draws for one
-    // (lnx-snapshot.cpp)
-    MCImageBitmap *SnapshotOfDisplay(GdkDisplay *p_display, MCRectangle& x_area, uint32_t p_window);
+    // A picture of the screen, for which the user can be asked if r_outcome is not nil, and
+    // the area that they draw for one (lnx-snapshot.cpp)
+    MCImageBitmap *Snapshot(MCRectangle& x_area, uint32_t p_window, MCStringRef p_display_name, const MCPoint *p_size, MCSnapshotOutcome *r_outcome);
+    MCImageBitmap *SnapshotOfDisplay(GdkDisplay *p_display, MCRectangle& x_area, uint32_t p_window, MCSnapshotOutcome *r_outcome);
     bool LetUserDrawArea(GdkDisplay *p_display, GdkWindow *p_root, MCRectangle& r_area);
+    bool LetUserDrawAreaInWindow(GdkDisplay *p_display, GdkWindow *p_window, bool p_is_screen, MCRectangle& r_area);
 
     // What is done with an event (lnx-events.cpp), and whether it is one that a wait
     // for messages ends with. It can be replaced by a newer one of its kind

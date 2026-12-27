@@ -3631,6 +3631,26 @@ void MCInterfaceExecUnlockScreenWithEffect(MCExecContext& ctxt, MCVisualEffect *
 
 ////////////////////////////////////////////////////////////////////////////////
 
+static const char kMCScreenNotAllowed[] = "screen not allowed";
+static const char kMCScreenNotAvailable[] = "screen not available";
+
+// Has the result say what is missing in a picture of the screen. When nothing is, it stays what
+// it was, as it always has, unless it says so of an earlier picture
+static void MCInterfaceTellOfSnapshot(MCExecContext& ctxt, MCSnapshotOutcome p_outcome)
+{
+	if (p_outcome == kMCSnapshotOutcomeComplete)
+	{
+		MCAutoValueRef t_result;
+		if (MCresult -> copyasvalueref(&t_result) && MCValueGetTypeCode(*t_result) == kMCValueTypeCodeString &&
+			(MCStringIsEqualToCString((MCStringRef)*t_result, kMCScreenNotAllowed, kMCStringOptionCompareExact) ||
+			 MCStringIsEqualToCString((MCStringRef)*t_result, kMCScreenNotAvailable, kMCStringOptionCompareExact)))
+			ctxt . SetTheResultToEmpty();
+		return;
+	}
+
+	ctxt . SetTheResultToStaticCString(p_outcome == kMCSnapshotOutcomeNotAllowed ? kMCScreenNotAllowed : kMCScreenNotAvailable);
+}
+
 void MCInterfaceExecImportSnapshot(MCExecContext& ctxt, MCStringRef p_display, MCRectangle *p_region, uint4 p_window, MCPoint *p_size)
 {
 	if (!ctxt . EnsurePrivacyIsAllowed())
@@ -3652,7 +3672,8 @@ void MCInterfaceExecImportSnapshot(MCExecContext& ctxt, MCStringRef p_display, M
 		t_rect = *p_region;
     
 	MCImageBitmap *t_bitmap = nil;
-	t_bitmap = MCscreen->snapshot(t_rect, p_window, p_display, p_size);
+	MCSnapshotOutcome t_outcome;
+	t_bitmap = MCscreen->snapshotforscript(t_rect, p_window, p_display, p_size, t_outcome);
 	
 	if (t_bitmap != nil)
 	{
@@ -3670,6 +3691,9 @@ void MCInterfaceExecImportSnapshot(MCExecContext& ctxt, MCStringRef p_display, M
         }
         
         MCImageFreeBitmap(t_bitmap);
+
+		// (Not before: the messages of the new image can change the result)
+		MCInterfaceTellOfSnapshot(ctxt, t_outcome);
     }
     else
     {
@@ -4045,12 +4069,14 @@ MCImageBitmap* MCInterfaceGetSnapshotBitmap(MCExecContext &ctxt, MCStringRef p_d
 	
 	MCImageBitmap *t_bitmap = nil;
 
-	t_bitmap = MCscreen->snapshot(t_rect, p_window, p_display, p_size);
+	MCSnapshotOutcome t_outcome;
+	t_bitmap = MCscreen->snapshotforscript(t_rect, p_window, p_display, p_size, t_outcome);
 	if (t_bitmap == nil)
 	{
 		ctxt . LegacyThrow(EE_EXPORT_NOSELECTED);
         return nil;
 	}
+	MCInterfaceTellOfSnapshot(ctxt, t_outcome);
     
     MCImageBitmapCheckTransparency(t_bitmap);
 	return t_bitmap;

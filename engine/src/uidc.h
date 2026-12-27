@@ -253,6 +253,19 @@ struct MCColorSpaceInfo
 
 typedef void *MCColorTransformRef;
 
+// Whether a picture of the screen has all that is there. On some systems it is for the user to
+// decide whether a program sees what is not a window of its own
+enum MCSnapshotOutcome
+{
+	kMCSnapshotOutcomeComplete,
+
+	// Only windows are in it that the program can see, and the user does not let it see the rest
+	kMCSnapshotOutcomeNotAllowed,
+
+	// The same, and there is no way to get the rest
+	kMCSnapshotOutcomeNotAvailable,
+};
+
 class MCMovingList : public MCDLlist
 {
 public:
@@ -552,6 +565,10 @@ public:
 	virtual Window getroot();
 
 	virtual MCImageBitmap *snapshot(MCRectangle &r, uint4 window, MCStringRef displayname, MCPoint *size);
+
+	// The same, for a script that wants the picture itself and not just a color of it, say:
+	// where the user decides what the program sees, they can be asked for it
+	virtual MCImageBitmap *snapshotforscript(MCRectangle &r, uint4 window, MCStringRef displayname, MCPoint *size, MCSnapshotOutcome& r_outcome);
 
 	// The backdrop, a colour or a picture behind all stacks: shown, taken away, and what it
 	// is. A stack's window is made one of its own by the last, or of nobody without it

@@ -802,6 +802,13 @@ MCImageBitmap *MCUIDC::snapshot(MCRectangle &r, uint4 window,
 	return NULL;
 }
 
+MCImageBitmap *MCUIDC::snapshotforscript(MCRectangle &r, uint4 window,
+                           MCStringRef displayname, MCPoint *size, MCSnapshotOutcome& r_outcome)
+{
+	r_outcome = kMCSnapshotOutcomeComplete;
+	return snapshot(r, window, displayname, size);
+}
+
 void MCUIDC::enablebackdrop(void)
 {
 }

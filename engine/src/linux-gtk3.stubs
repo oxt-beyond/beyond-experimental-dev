@@ -5,11 +5,6 @@
 # none of its module is loaded.
 
 +X11
-	XClearWindow: (pointer, intsize) -> (integer)
-	XCreateGC: (pointer, intsize, intsize, pointer) -> (pointer)
-	XDrawRectangle: (pointer, intsize, pointer, integer, integer, integer, integer) -> (integer)
-	XFreeGC: (pointer, pointer) -> (integer)
-	XSetWindowBackground: (pointer, intsize, intsize) -> (integer)
 	XSetWindowBackgroundPixmap: (pointer, intsize, intsize) -> (integer)
 
 gdk libgdk-3.so.0
@@ -113,6 +108,7 @@ gdk libgdk-3.so.0
 	gdk_window_get_origin: (pointer, pointer, pointer) -> (integer)
 	gdk_window_get_visual: (pointer) -> (pointer)
 	gdk_window_get_width: (pointer) -> (integer)
+	gdk_window_get_window_type: (pointer) -> (integer)
 	gdk_window_hide: (pointer) -> ()
 	gdk_window_iconify: (pointer) -> ()
 	gdk_window_input_shape_combine_region: (pointer, pointer, integer, integer) -> ()
