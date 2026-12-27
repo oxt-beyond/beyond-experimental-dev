@@ -220,6 +220,7 @@ CLIPBOARD = (
     r'^lcs: core/chunks/cut: TestCutVar$',
     # cuts and copies a button
     r'^lcs: core/execution/deletion-in-messages: TestCutTheSelection$',
+    r'^lcs: core/network/socket-of-deleted-object: TestCut$',
     r'^exec: pasteboard/',
 )
 
