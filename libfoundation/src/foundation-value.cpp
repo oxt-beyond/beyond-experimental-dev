@@ -836,6 +836,8 @@ const uindex_t __kMCValueHashTableCapacities[] = {
 };
 
 static uindex_t s_unique_value_count = 0;
+// OXT-Beyond: the buckets that have a value or had one since the table was made
+static uindex_t s_unique_value_used_count = 0;
 static uint8_t s_unique_value_capacity_idx = 0;
 static __MCUniqueValueBucket *s_unique_values = nil;
 
@@ -1038,6 +1040,8 @@ static bool __MCValueRehashUniqueValues(index_t p_new_item_count)
 	s_unique_value_capacity_idx = t_new_capacity_idx;
 	s_unique_values = t_new_buckets;
 
+	s_unique_value_used_count = s_unique_value_count;
+
 	// Now rehash the values from the old table.
 	for(uindex_t i = 0; i < t_old_capacity; i++)
 	{
@@ -1072,12 +1076,18 @@ static bool __MCValueInter(__MCValue *self, bool p_release, MCValueRef& r_unique
 	t_target_slot = __MCValueFindUniqueValueBucket(self, t_hash);
 
 	// If a slot wasn't found, then rehash.
-	if (t_target_slot == UINDEX_MAX)
+	// OXT-Beyond: also when a new value would need a bucket that was never used
+	// and few of them are left, as they are what a search ends at. The table
+	// was used up to the last one, and from then on each new value was compared
+	// with all of them. There is room for a quarter more after it, so that it
+	// isn't made again soon.
+	if (t_target_slot == UINDEX_MAX ||
+		(s_unique_values[t_target_slot] . value == UINTPTR_MIN &&
+			s_unique_value_used_count >= __kMCValueHashTableCapacities[s_unique_value_capacity_idx]))
 	{
-		if (!__MCValueRehashUniqueValues(1))
-			return false;
-
-		t_target_slot = __MCValueFindUniqueValueBucketAfterRehash(self, t_hash);
+		// (Without memory for it, the table stays as it is.)
+		if (__MCValueRehashUniqueValues(index_t(1 + s_unique_value_count / 4)))
+			t_target_slot = __MCValueFindUniqueValueBucketAfterRehash(self, t_hash);
 	}
 
 	// If we still don't have a slot then just fail (this could happen if
@@ -1108,6 +1118,9 @@ static bool __MCValueInter(__MCValue *self, bool p_release, MCValueRef& r_unique
 		return false;
 
 	self -> flags |= kMCValueFlagIsInterred;
+	if (s_unique_values[t_target_slot] . value == UINTPTR_MIN)
+		s_unique_value_used_count += 1;
+
 	s_unique_values[t_target_slot] . hash = t_hash;
 	s_unique_values[t_target_slot] . value = (uintptr_t)self;
 	s_unique_value_count += 1;
@@ -1276,6 +1289,7 @@ void __MCValueFinalize(void)
     MCMemoryDeleteArray(s_unique_values);
     s_unique_values = nil;
     s_unique_value_count = 0;
+    s_unique_value_used_count = 0;
     s_unique_value_capacity_idx = 0;
     
     // Make sure to delete the value pools last, as they need to be around until

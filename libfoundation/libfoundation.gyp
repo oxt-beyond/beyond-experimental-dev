@@ -35,6 +35,7 @@
 			'test/test_text_reader.cpp',
 			'test/test_graphemes.cpp',
 			'test/test_typeconvert.cpp',
+			'test/test_unique_values.cpp',
             'test/test_system-library.cpp',
 		],
 	},
