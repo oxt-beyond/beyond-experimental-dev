@@ -44,7 +44,8 @@ void MCLiteral::eval_ctxt(MCExecContext& ctxt, MCExecValue& r_value)
 MCArrayLiteral::MCArrayLiteral(bool p_keyed)
 	: m_keyed(p_keyed),
 	  m_elements(nil),
-	  m_count(0)
+	  m_count(0),
+	  m_room(0)
 {
 }
 
@@ -100,7 +101,7 @@ Parse_stat MCArrayLiteral::parseelements(MCScriptPoint &sp)
 			return PS_NORMAL;
 		sp . backup();
 
-		if (!MCMemoryResizeArray(m_count + 1, m_elements, m_count))
+		if (!MCMemoryExtendArray(m_count + 1, m_elements, m_count, m_room))
 		{
 			sp.adderror(PE_OUTOFMEMORY);
 			return PS_ERROR;

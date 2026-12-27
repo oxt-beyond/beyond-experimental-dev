@@ -1798,7 +1798,9 @@ private:
     
     bool Extend(void)
     {
-        return MCMemoryResizeArray(m_container.m_long_path_capacity + MCContainer::kLongPathSegmentLength, 
+        // OXT-Beyond: (by more each time, or a long path is copied again and again)
+        return MCMemoryResizeArray(m_container.m_long_path_capacity +
+                                       MCU_max(m_container.m_long_path_capacity / 2, uindex_t(MCContainer::kLongPathSegmentLength)),
                                    m_container.m_long_path,
                                    m_container.m_long_path_capacity);
     }

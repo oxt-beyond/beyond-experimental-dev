@@ -1417,24 +1417,22 @@ Boolean MCU_parsepoints(MCPoint *&points, uindex_t &noldpoints, MCStringRef data
 		}
 		// OXT-Beyond: the points are freed by MCMemoryDeleteArray (by the
 		//   caller, or by its MCAutoArray), so they are made by
-		//   MCMemoryResizeArray, not by MCU_realloc (new[]). (A point that
+		//   MCMemoryExtendArray, not by MCU_realloc (new[]). (A point that
 		//   cannot be added ends the list there.)
-		if (npoints + 1 > noldpoints &&
-		    !MCMemoryResizeArray(npoints + 1, points, noldpoints))
+		if (!MCMemoryExtendArray(npoints + 1, points, npoints, noldpoints))
 			break;
-		points[npoints].x = i1;
-		points[npoints++].y = i2;
+		points[npoints - 1].x = i1;
+		points[npoints - 1].y = i2;
         // At this point we have skipped any CRs, so if the previous two chars
         // are CR (and there is room for two previous CRs) then we append a
         // 'non-point' to indicate a break in path. This ensures we preserve
         // a trailing 'non-point'.
 		if (sptr - *t_data >= 2 && *(sptr - 1) == '\n' && *(sptr - 2) == '\n')
 		{
-			if (npoints + 1 > noldpoints &&
-			    !MCMemoryResizeArray(npoints + 1, points, noldpoints))
+			if (!MCMemoryExtendArray(npoints + 1, points, npoints, noldpoints))
 				break;
-			points[npoints].x = MININT2;
-			points[npoints++].y = MININT2;
+			points[npoints - 1].x = MININT2;
+			points[npoints - 1].y = MININT2;
 			allvalid = False;
 		}
 	}

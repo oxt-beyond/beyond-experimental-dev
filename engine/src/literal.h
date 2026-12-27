@@ -75,6 +75,7 @@ class MCArrayLiteral : public MCExpression
 	// Its elements, in the order they are written
 	Element *m_elements;
 	uindex_t m_count;
+	uindex_t m_room;
 
 	Parse_stat parseelements(MCScriptPoint &sp);
 
