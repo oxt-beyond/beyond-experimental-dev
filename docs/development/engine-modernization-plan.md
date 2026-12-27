@@ -625,6 +625,35 @@ keyboard when the backdrop comes.
 The checks of the windows, the themes, the pictures of the screen and the backdrop, and
 the drawing diff, give what they gave. Nothing changed for scripts.
 
+**The sound of an audioClip** is done ([#NNN](https://github.com/oxt-beyond/beyond-experimental-dev/pull/NNN) of the development repository): the files that a clip comes from, and what plays it.
+
+| Part | Where | What was done |
+| --- | --- | --- |
+| Reading sound files | `aclipimport.cpp` | Written anew: WAV, AIFF and AU. It knows nothing of a clip, and reads no byte that is not there, whatever the file says. |
+| What plays a clip | `clipsound.h`, and `lnx-`, `w32-`, `mac-` and `em-clipsound` | A sound is an object that plays until it is deleted. Each system's way to do it was in between the lines of `aclip.cpp`, with its variables in the clip. |
+| The form in which it is played | `MCClipFile` in `clipsound.cpp` | Each system changed the samples in the clip to what it wanted. They are copied, by the code that writes sound files. |
+| EsounD | | Gone, with its header. It ended in 2009. Linux has PulseAudio, or PipeWire, which answers for it. |
+
+**The tests** hear what is played (`tools/ci/sound_check.py`): 30 things that a script
+does with tones, on a PulseAudio server whose sound goes nowhere, and how long, how high
+and how loud each side is. The script tests of clips run once more with that server;
+most of them had skipped themselves on every computer of the project. C++ tests
+(`test_sound_files.cpp`) damage each kind of file at every length and in every number.
+Fixed are:
+
+* All systems: a damaged file, or one that was cut off, crashed the engine, and so did a
+  long sound from a URL; AIFF sounds began four bytes early, so those of 24 bits were
+  noise; a WAV file with an odd number of bytes before its sound was refused; the sound
+  of a visual effect went on for ever after a `play` with `looping`; and a clip that had
+  been played was saved in another form.
+* Linux: `the playLoudness` did nothing, and sounds of 24 bits were silent.
+* Windows: `the playLoudness` was 0 while a clip played.
+
+**Left as they were**: a clip has 16 bits for how many samples it has each second, so a
+WAV file of 88,200 or more plays too slowly; and `the playLoudness` is the computer's own
+on a Mac, one that Windows keeps for the program there, and the clips' alone on Linux and
+in a web page.
+
 **Randomness, the environment and the locale** are done ([#16](https://github.com/oxt-beyond/beyond-experimental-dev/pull/16) of the development repository), and Windows' registry with them.
 
 | Part | Where | What was done |
@@ -967,10 +996,10 @@ which is taken apart, and what wakes the engine up has files of its own (section
 2.5). So has what the clipboard and drag and drop make of files, pages and
 pictures, and so have events and input, the windows of stacks, the computer's
 screens, the controls that the system draws, the pictures that scripts take of the
-screen, the backdrop, and what a window is painted on. Printing is next. In every
-platform, in this order: paths; files and folders; processes, environment and shell (and Windows'
-registry); sockets and wake-up; events, input and clipboard; windows, scaling,
-theme, graphics and printing.
+screen, the backdrop, what a window is painted on, and what plays an audioClip.
+Printing is next. In every platform, in this order: paths; files and folders;
+processes, environment and shell (and Windows' registry); sockets and wake-up;
+events, input and clipboard; windows, scaling, theme, graphics and printing.
 
 * An extraction moves code before it changes it. The old entry points stay and
   call the new ones.
