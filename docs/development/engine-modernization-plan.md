@@ -966,9 +966,9 @@ registry out of `dskw32.cpp` (section 2.5). Sockets were in a file of their own,
 which is taken apart, and what wakes the engine up has files of its own (section
 2.5). So has what the clipboard and drag and drop make of files, pages and
 pictures, and so have events and input, the windows of stacks, the computer's
-screens, the controls that the system draws and the pictures that scripts take of
-the screen. The rest of graphics, and printing, are next. In every platform, in this
-order: paths; files and folders; processes, environment and shell (and Windows'
+screens, the controls that the system draws, the pictures that scripts take of the
+screen, the backdrop, and what a window is painted on. Printing is next. In every
+platform, in this order: paths; files and folders; processes, environment and shell (and Windows'
 registry); sockets and wake-up; events, input and clipboard; windows, scaling,
 theme, graphics and printing.
 
