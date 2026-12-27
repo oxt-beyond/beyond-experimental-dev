@@ -350,6 +350,29 @@ class TheScript(unittest.TestCase):
         self.assertIn('\n   if pMenu is "Help" then put "60x20" into tLeast\n', editor)
         self.assertRegex(editor, r'(?m)^ *moreMenuAt .*, pFile, false, empty, empty, tLeast$')
 
+    def handler(self, name):
+        """The text of a command or function of the script."""
+        return re.search(r'(?ms)^(command|function|on) %s\b.*?^end %s$' % (name, name), read(more.STEPS)).group(0)
+
+    def test_a_press_that_opens_nothing_says_what_the_ide_was_about(self):
+        # more-assistant-menus, 27 December 2026: late in a long session its
+        # menu did not open within 5 seconds, on Windows and the Mac, and
+        # nothing in the log told a busy IDE from a press that went elsewhere
+        self.assertRegex(self.handler('moreHandDone'), r'if tFailed is not empty then\n +moreWhatHolds\n +throw tFailed')
+        self.assertIn('put max(sMoreBusy, the milliseconds - tStart - 100) into sMoreBusy', self.handler('moreHandSaid'))
+        holds = self.handler('moreWhatHolds')
+        for told in ('sMoreBusy', 'the screenMouseLoc', 'the mouseStack', 'the openStacks', 'the pendingMessages'):
+            self.assertIn(told, holds)
+
+    def test_the_assistants_menu_has_a_second_press_and_its_window_is_closed(self):
+        # it stayed open after the press that failed, over the stack of a
+        # later step (background-default, macOS 15 and 26, 27 December 2026)
+        step = self.handler('tour_more_assistant_menus')
+        first, second = step.index('"g18-assistant-more"'), step.index('"g18-assistant-more-second-press"')
+        self.assertLess(first, second)
+        self.assertRegex(step, r'throw tFirst & "; a second press opened it"')
+        self.assertRegex(step, r'(?s)else if not tWasOpen then\n.*?moreClose kXtaSettings & return & kXtaWindow\n   end if')
+
     def test_the_mouse_comes_onto_the_menu_bar_from_elsewhere(self):
         self.assertRegex(self.code, r'(?m)^command moreMenubar .*\n(?:   .*\n)*   tourMouseAway\n(?:   .*\n)*   moreMenuAt ')
 

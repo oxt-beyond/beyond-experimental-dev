@@ -28,7 +28,7 @@ constant kMoreObjects = "OXT Tour Objects"
 constant kMoreGrid = "OXT Tour Grid"
 constant kMoreStops = "OXT Tour Stops"
 
-local sMoreHand, sMoreDone, sMoreFile, sMoreTimer, sMoreClose, sMoreWant, sMoreVisual, sMoreScale
+local sMoreHand, sMoreDone, sMoreFile, sMoreTimer, sMoreClose, sMoreWant, sMoreVisual, sMoreScale, sMoreBusy
 
 -- Before each step (ui_tour_more.py puts it in tourRun): the same state,
 -- whatever the steps before it did, so that a picture is the same in a run
@@ -105,12 +105,15 @@ end moreHandReady
 -- its submenu can take a slow Mac with a large screen longer than the 20
 -- seconds of the tour's watchdog, and it is not stuck: moreGoesOn)
 function moreHandSaid
-   local tFile, tTenth
+   local tFile, tTenth, tStart
    put sOut & "/../hand/" & sMoreHand & ".done" into tFile
+   put 0 into sMoreBusy
    repeat with tTenth = 1 to 1000
       if there is a file tFile then exit repeat
       if tTenth mod 100 is 0 then moreGoesOn
+      put the milliseconds into tStart
       tourWait 100
+      put max(sMoreBusy, the milliseconds - tStart - 100) into sMoreBusy
    end repeat
    if there is not a file tFile then throw "the hand was not done in 100 s"
    return textDecode(URL ("binfile:" & tFile), "UTF-8")
@@ -134,9 +137,31 @@ command moreHandDone
             break
       end switch
    end repeat
-   if tFailed is not empty then throw tFailed
+   if tFailed is not empty then
+      moreWhatHolds
+      throw tFailed
+   end if
    tourWait 200
 end moreHandDone
+
+-- What the IDE was about when something the hand did had no effect: a press
+-- goes to a menu that is still open, a window in front takes it, or a
+-- handler runs for seconds and the IDE takes no event until it is done
+command moreWhatHolds
+   local tStart, tStack, tMessage
+   put the milliseconds into tStart
+   wait 0 milliseconds with messages
+   tourRecord "INFO nothing came of it: at most" && sMoreBusy && "ms without an event taken, now" && the milliseconds - tStart && \
+         "ms; the tool is the" && the tool & ", the mouse is at" && the screenMouseLoc && "over" && word 1 to 3 of the mouseStack
+   repeat for each line tStack in the openStacks
+      if there is a stack tStack then tourRecord "INFO    open:" && tStack & ", mode" && the mode of stack tStack & ", shown" && \
+            the visible of stack tStack & ", at" && the rect of stack tStack
+   end repeat
+   repeat for each line tMessage in the pendingMessages
+      tourRecord "INFO    to come in" && round(1000 * (item 2 of tMessage - the long seconds)) && "ms:" && item 3 of tMessage && \
+            "to" && item 4 to -1 of tMessage
+   end repeat
+end moreWhatHolds
 
 -- A step that goes on is not stuck: the tour's watchdog, which after 20
 -- seconds takes a picture of the screen and closes any dialog the step
@@ -1967,7 +1992,7 @@ end tour_more_magnify
 -- pressed. The Settings are modal: their menus are opened by a message sent
 -- before they open. Then the Assistant is off again, as it was
 on tour_more_assistant_menus
-   local tPrefs, tPref, tSaved, tWasOn, tKey, tAt, tError
+   local tPrefs, tPref, tSaved, tWasOn, tWasOpen, tKey, tAt, tFirst, tError
    if there is not a stack kXtaMain or toLower($OXTBEYOND_XTALK_ASSISTANT) is among the items of "off,0,false,no" then
       tourRecord "INFO more-assistant-menus: this IDE has no xTalk Assistant, or it is turned off"
       exit tour_more_assistant_menus
@@ -1980,6 +2005,7 @@ on tour_more_assistant_menus
    put $OPENAI_API_KEY into tKey
    dispatch function "xtaIsEnabled" to stack kXtaMain
    put (the result is true) into tWasOn
+   put (there is a stack kXtaWindow and the mode of stack kXtaWindow is not 0) into tWasOpen
    try
       revIDESetPreference "cXTalkAssistant,enabled", true
       revIDESetPreference "cXTalkAssistant,provider", "openai"
@@ -1992,7 +2018,17 @@ on tour_more_assistant_menus
       tourWait 600
       moreShotStack kXtaWindow, "g18-assistant-openai"
       put the loc of button "More" of stack kXtaWindow into tAt
-      moreMenuAt moreOnScreen(kXtaWindow, item 1 of tAt, item 2 of tAt), "g18-assistant-more", false, empty, moreOnScreen(kXtaWindow, 300, 14)
+      try
+         moreMenuAt moreOnScreen(kXtaWindow, item 1 of tAt, item 2 of tAt), "g18-assistant-more", false, empty, moreOnScreen(kXtaWindow, 300, 14)
+      catch tFirst
+      end try
+      if tFirst is not empty then
+         -- (after 20 minutes of other steps it did not open within 5 seconds
+         -- of a press, on Windows and the Mac, 27 December 2026: does it at
+         -- a second one?)
+         moreMenuAt moreOnScreen(kXtaWindow, item 1 of tAt, item 2 of tAt), "g18-assistant-more-second-press", false, empty, moreOnScreen(kXtaWindow, 300, 14)
+         throw tFirst & "; a second press opened it"
+      end if
       moreModalNext "g18-assistant-settings", 1500, "moreAssistantSettings"
       dispatch "xtaMoreMenuPick" to stack kXtaMain with "Settings..."
       moreModalEnd
@@ -2005,6 +2041,9 @@ on tour_more_assistant_menus
          send "tourXtaTurnOff" to me in 1000 milliseconds
          dispatch "xtaMoreMenuPick" to stack kXtaMain with "Turn Off xTalk Assistant"
       end if
+   else if not tWasOpen then
+      -- (left open, it lay over the stack of the tour's step background-default)
+      moreClose kXtaSettings & return & kXtaWindow
    end if
    repeat for each line tPref in tPrefs
       revIDESetPreference tPref, tSaved[tPref]
