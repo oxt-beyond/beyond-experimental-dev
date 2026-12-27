@@ -818,8 +818,9 @@ template <class T, class U> inline T MCMax(T a, U b) { return a > b ? a : T(b); 
 //  ABSOLUTE VALUE FUNCTIONS
 //
 
-inline uint32_t MCAbs(int32_t a) { return uint32_t(a < 0 ? -a : a); }
-inline uint64_t MCAbs(int64_t a) { return uint64_t(a < 0 ? -a : a); }
+// (In the unsigned type, as the lowest number has no positive one in its own.)
+inline uint32_t MCAbs(int32_t a) { return a < 0 ? 0 - uint32_t(a) : uint32_t(a); }
+inline uint64_t MCAbs(int64_t a) { return a < 0 ? 0 - uint64_t(a) : uint64_t(a); }
 inline float MCAbs(float a) { return fabsf(a); }
 inline double MCAbs(double a) { return fabs(a); }
 

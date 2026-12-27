@@ -71,3 +71,15 @@ TEST(core, initialize_again)
     EXPECT_TRUE(MCStringIsEqualToCString(t_string, "again", kMCStringOptionCompareExact));
     MCValueRelease(t_string);
 }
+
+// The lowest number has no positive one in its own type
+TEST(core, absolute_values)
+{
+    EXPECT_EQ(MCAbs(int32_t(5)), 5u);
+    EXPECT_EQ(MCAbs(int32_t(-5)), 5u);
+    EXPECT_EQ(MCAbs(int32_t(0)), 0u);
+    EXPECT_EQ(MCAbs(INT32_MAX), 2147483647u);
+    EXPECT_EQ(MCAbs(INT32_MIN), 2147483648u);
+    EXPECT_EQ(MCAbs(int64_t(-5)), 5u);
+    EXPECT_EQ(MCAbs(INT64_MIN), 9223372036854775808u);
+}

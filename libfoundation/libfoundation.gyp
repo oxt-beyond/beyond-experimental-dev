@@ -31,6 +31,7 @@
 			'test/test_list.cpp',
             'test/test_memory.cpp',
             'test/test_name.cpp',
+			'test/test_pickle.cpp',
 			'test/test_proper-list.cpp',
 			'test/test_record.cpp',
 			'test/test_stream.cpp',
