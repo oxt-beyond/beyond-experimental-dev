@@ -38,6 +38,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "foundation-private.h"
 
+#include "random_numbers.h"
+
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
@@ -70,25 +72,6 @@ const char *const kFormNames[] =
 {
 	"native", "wide", "native mutable", "wide mutable",
 	"native shared", "wide shared", "native left", "wide left",
-};
-
-// The same numbers on every platform
-class Numbers
-{
-public:
-	explicit Numbers(uint64_t p_seed) : m_state(p_seed * 0x9E3779B97F4A7C15ull + 1) {}
-	
-	// 0 to p_limit - 1
-	uindex_t below(uindex_t p_limit)
-	{
-		m_state ^= m_state << 13;
-		m_state ^= m_state >> 7;
-		m_state ^= m_state << 17;
-		return p_limit == 0 ? 0 : uint32_t(m_state >> 32) % p_limit;
-	}
-	
-private:
-	uint64_t m_state;
 };
 
 // A string held in one of the ways, and the copy that it shares its characters
@@ -219,22 +202,6 @@ Text SomeText(Numbers& x_numbers, uindex_t p_kind, uindex_t p_longest)
 		}
 	}
 	return t_text;
-}
-
-// Which cases to try, by default or by OXT_TEXT_FORMS
-void WhichCases(uint64_t p_count, uint64_t& r_first, uint64_t& r_end)
-{
-	r_first = 1;
-	const char *t_given;
-	t_given = getenv("OXT_TEXT_FORMS");
-	if (t_given != nullptr)
-	{
-		char *t_rest;
-		r_first = strtoull(t_given, &t_rest, 10);
-		if (*t_rest == ',')
-			p_count = strtoull(t_rest + 1, nullptr, 10);
-	}
-	r_end = r_first + p_count;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -731,7 +698,7 @@ TEST(string_forms, same_answer_however_the_text_is_held)
 	t_functions = AllFunctions();
 	
 	uint64_t t_first, t_end;
-	WhichCases(1000, t_first, t_end);
+	WhichCases("OXT_TEXT_FORMS", 1000, t_first, t_end);
 	
 	std::map<std::string, std::vector<std::string> > t_found;
 	uint64_t t_calls;
@@ -1100,7 +1067,7 @@ void SearchCase(uint64_t p_case)
 TEST(string_forms, searches_find_what_a_simple_one_finds)
 {
 	uint64_t t_first, t_end;
-	WhichCases(5000, t_first, t_end);
+	WhichCases("OXT_TEXT_FORMS", 5000, t_first, t_end);
 	for (uint64_t i = t_first; i < t_end; i++)
 	{
 		ASSERT_NO_FATAL_FAILURE(SearchCase(i));

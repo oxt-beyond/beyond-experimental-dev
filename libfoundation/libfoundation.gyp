@@ -39,6 +39,7 @@
 			'test/test_graphemes.cpp',
 			'test/test_typeconvert.cpp',
 			'test/test_unique_values.cpp',
+			'test/test_values_compared.cpp',
             'test/test_system-library.cpp',
 		],
 	},
