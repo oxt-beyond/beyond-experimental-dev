@@ -113,6 +113,49 @@ on TestWideFormats
    TestAssert "a field of thirty", (0 - 9) & empty is "-00000000000000000000000000009"
 end TestWideFormats
 
+private function _Repeated pText, pCount
+   local tText
+   repeat pCount times
+      put pText after tText
+   end repeat
+   return tText
+end _Repeated
+
+-- The text of a number was made in 384 characters, however many the format
+-- asked for. With a longer one the engine wrote over other memory and ended,
+-- in LiveCode too.
+on TestFormatsLongerThanTheLongestNumber
+   local tWidth
+   repeat for each item tWidth in "383,384,385,1000,10000,65535"
+      set the numberFormat to _Repeated("0", tWidth)
+      TestAssert "a whole number," && tWidth && "wide", (3 + 4) & empty is _Repeated("0", tWidth - 1) & "7"
+      TestAssert "a negative one," && tWidth && "wide", (3 - 10) & empty is "-" & _Repeated("0", tWidth - 2) & "7"
+      TestAssert "a fraction," && tWidth && "wide", (7 / 4) & empty is _Repeated("0", tWidth - 1) & "2"
+   end repeat
+
+   repeat for each item tWidth in "72,73,380,1000,10000"
+      set the numberFormat to "0." & _Repeated("0", tWidth)
+      TestAssert "a whole number with" && tWidth && "places", (3 + 4) & empty is "7." & _Repeated("0", tWidth)
+      TestAssert "a fraction with" && tWidth && "places", (7 / 4) & empty is "1.75" & _Repeated("0", tWidth - 2)
+      set the numberFormat to "0." & _Repeated("#", tWidth)
+      TestAssert "a fraction with" && tWidth && "places if there are any", (7 / 4) & empty is "1.75"
+   end repeat
+
+   set the numberFormat to "0." & _Repeated("0", 500)
+   TestAssert "the longest number with 500 places", the length of ((1e308 + 0) & empty) is 309 + 1 + 500
+end TestFormatsLongerThanTheLongestNumber
+
+on TestScrollbarWithALongFormat
+   create invisible stack "WholeNumberText"
+   set the defaultStack to "WholeNumberText"
+   create scrollbar "S"
+   set the numberFormat of scrollbar "S" to _Repeated("0", 1000)
+   set the thumbPosition of scrollbar "S" to 7
+   TestAssert "the thumbPosition with a numberFormat of 1000 digits", \
+         the thumbPosition of scrollbar "S" is _Repeated("0", 999) & "7"
+   delete stack "WholeNumberText"
+end TestScrollbarWithALongFormat
+
 on TestWholeNumbersAsKeysAndText
    local tArray
    repeat with i = -3 to 3

@@ -681,6 +681,8 @@ lcs: core/logic/logic: TestOrderOfAMicroSign  # 9.6.3 puts a micro sign in two p
 lcs: core/logic/number-comparisons: TestNANByStackHyperTalkCompatible  # 9.6.3 has no hyperTalkCompatible, which OXT-Beyond added
 lcs: core/math/errors: TestBaseConvertError
 lcs: core/math/random: TestEncryptionLeavesTheSeedAlone  # 9.6.3 sets the randomSeed to what was in memory at the first use of encryption; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/math/whole-number-text: TestFormatsLongerThanTheLongestNumber  # 9.6.3 writes over its memory for a numberFormat of more than 384 characters; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/math/whole-number-text: TestScrollbarWithALongFormat  # 9.6.3 writes over its memory for a numberFormat of more than 384 characters; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/multimedia/audioclipexport: TestExportAudioClip8BitStereo
 lcs: core/multimedia/audioclipexport: TestExportAudioClipAsAiff
 lcs: core/multimedia/audioclipexport: TestExportAudioClipAsAu

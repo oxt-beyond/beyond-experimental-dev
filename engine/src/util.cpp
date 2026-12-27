@@ -682,11 +682,21 @@ static bool MCU_r8tos_whole(char *d, real8 n, uint2 fw, uint2 trailing, uint2 fo
 uint4 MCU_r8tos(char *&d, uint4 &s, real8 n,
                 uint2 fw, uint2 trailing, uint2 force)
 {
-	if (d == NULL || s <  R8L)
+	// OXT-Beyond: as much room as the format asks for: its width, or the 309 digits
+	//   that a number can have, a sign, the point and the places. It was R8L for
+	//   every format, and a longer one ("set the numberFormat to tLongText") wrote
+	//   on over whatever was in memory behind it.
+	uint4 t_needed = MCU_max((uint4)fw, 309U + 2U + trailing) + 1;
+	if (t_needed < R8L)
+		t_needed = R8L;
+	
+	if (d == NULL || s < t_needed)
 	{
-		delete d;
-		d = new (nothrow) char[R8L];
-		s = R8L;
+		delete[] d;
+		d = new (nothrow) char[t_needed];
+		if (d == NULL)
+			return 0;
+		s = t_needed;
 	}
 	if (n < 0.0 && n >= -MC_EPSILON)
 		n = 0.0;
