@@ -89,6 +89,8 @@ NOT_HERE = {
         'Beyond Remote kit': 'nothing in it is built',
         'Upload the Beyond Remote kit': 'nothing in it is built',
         "Repeat the Stack Player's failed checks": PLAYER,
+        'Theme check with the newest release':
+            'the newest release draws its controls with GTK 2, and GTK 3 draws every one of them in another way',
     },
     'package-done': {
         'Add the Stack Player': PLAYER,

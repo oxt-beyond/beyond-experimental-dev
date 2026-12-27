@@ -34,6 +34,9 @@ import drawing_diff  # noqa: E402
 import theme_check as tc  # noqa: E402
 from clipboard_exchange import Wrong  # noqa: E402
 
+# What this computer's engines print a PDF with
+LIBRARY = 'revpdfprinter' + {'win32': '.dll', 'darwin': '.bundle'}.get(sys.platform, '.so')
+
 PEERS = {'x11_peer.py': "word == '%s'", 'windows_peer.cpp': 'p_word == "%s"',
          'mac_peer.mm': 'p_word isEqualToString:@"%s"'}
 
@@ -161,17 +164,18 @@ class Runs(unittest.TestCase):
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
         self.out = os.path.join(self.folder.name, 'out')
-        self.shown, self.lock = [], threading.Lock()
+        self.shown, self.printed_with, self.lock = [], [], threading.Lock()
         for what in (mock.patch.object(tc, 'show', self.show), mock.patch.object(drawing_diff, 'log'),
                      mock.patch.object(tc, 'uses_gtk3', lambda engine: 'gtk3' in engine),
                      mock.patch.object(tc, 'themes_here', lambda gtk3: ['One', 'Two'])):
             what.start()
             self.addCleanup(what.stop)
 
-    def show(self, platform, engine, peer, folder, theme, looks, only, printed, gtk3=False):
+    def show(self, platform, engine, peer, folder, theme, looks, only, library, gtk3=False):
         """As if each look had one picture and one measurement"""
         with self.lock:
             self.shown.append((theme, [name for _, name in looks], gtk3))
+            self.printed_with.append((engine, library))
         os.makedirs(folder)
         names = ['%s-%s' % (theme, name) for _, name in looks]
         for name in names:
@@ -221,20 +225,55 @@ class Runs(unittest.TestCase):
                 self.assertEqual(tc.main(['run', '--platform', 'linux', '--engine', 'e', '--out', self.out]),
                                  drawing_diff.BROKEN)
 
+    def engine(self, *path):
+        """An engine, or what it prints with, in the test's folder"""
+        path = os.path.join(self.folder.name, *path)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'wb'):
+            pass
+        return path
+
     def test_a_pdf_only_if_each_engine_can_print(self):
         asked = []
-        for name in ('with', 'without'):
-            os.makedirs(os.path.join(self.folder.name, name))
-        engines = [os.path.join(self.folder.name, name, 'engine') for name in ('with', 'without')]
-        for library in tc.PDF_LIBRARY.values():
-            with open(os.path.join(self.folder.name, 'with', library), 'wb'):
-                pass
+        engines = [self.engine('with', 'engine'), self.engine('without', 'engine')]
+        self.engine('with', LIBRARY)
+        self.engine('with', tc.WINDOWS_PDF_LIBRARY)
         with mock.patch.object(drawing_diff, 'check_engines', lambda *args, **keys: asked.append(keys['printed'])):
-            for platform in tc.PDF_LIBRARY:
-                self.assertEqual([tc.prints(platform, engine) for engine in engines], [True, False])
+            for platform in (tc.PLATFORM, 'windows'):
                 for old, new in ((0, 0), (0, 1), (1, 0)):
                     tc.main(['check', '--platform', platform, '--old', engines[old], '--new', engines[new], '--out', self.out])
-        self.assertEqual(asked, [True, False, False] * 3)
+        self.assertEqual(asked, [True, False, False] * 2)
+
+    def test_what_an_engine_prints_with(self):
+        copies = os.path.join(self.folder.name, 'copies')
+        os.makedirs(copies)
+        build, package = self.engine('build', 'engine'), self.engine('package', 'engine')
+        self.assertIsNone(tc.pdf_library(tc.PLATFORM, build))
+        self.engine('build', LIBRARY)
+        support = self.engine('package', 'Support', LIBRARY)
+        with mock.patch.object(tc, 'PLATFORM', 'linux'):
+            self.assertEqual(tc.beside('linux', build, copies), (build, ''))
+            self.assertEqual(os.listdir(copies), [])
+            # A package has it in a folder, and an engine looks for it beside itself
+            self.assertEqual(tc.beside('linux', package, copies), (os.path.join(copies, 'engine'), ''))
+            self.assertEqual(sorted(os.listdir(copies)), sorted(['engine', LIBRARY]))
+        # An app of macOS is signed: nothing is put into it, and it is told where that is
+        with mock.patch.object(tc, 'PLATFORM', 'mac'):
+            self.assertEqual(tc.beside('mac', package, copies), (package, support))
+        # Windows' engines are run with Wine, too
+        self.engine('build', tc.WINDOWS_PDF_LIBRARY)
+        with mock.patch.object(tc, 'PLATFORM', 'linux'):
+            self.assertEqual(tc.beside('windows', build, copies), (build, ''))
+            self.assertIsNone(tc.pdf_library('windows', package))
+
+    def test_it_is_run_with_that(self):
+        engine = os.path.abspath('engine')
+        with mock.patch.object(tc, 'beside', lambda platform, engine, folder: ('copy of ' + engine, 'library')), \
+                mock.patch.object(drawing_diff, 'MIN_CASES', 1):
+            for printed, shown in ((True, ('copy of ' + engine, 'library')), (False, (engine, None))):
+                self.printed_with = []
+                tc.run_engine('mac', 'engine', None, self.out, None, None, printed, tc.LOOKS[:1])
+                self.assertEqual(self.printed_with, [shown])
 
 
 class Script(unittest.TestCase):
@@ -272,6 +311,45 @@ class Script(unittest.TestCase):
         looks = read(os.path.join(REPO, 'docs', 'dictionary', 'property', 'lookAndFeel.lcdoc'))
         for look, _ in tc.LOOKS:
             self.assertIn(look, looks)
+
+
+
+class Workflows(unittest.TestCase):
+    """The steps that compare each build with the newest release, and their lists of what was
+    changed on purpose"""
+    STEPS = {'build-linux.yml': 'theme-changed-linux.txt', 'build-windows.yml': 'theme-changed-windows.txt'}
+
+    def step(self, workflow):
+        text = read(os.path.join(REPO, '.github', 'workflows', workflow))
+        begin = text.index('\n      - name: Theme check with the newest release\n')
+        return text[begin:text.index('\n      - name: ', begin + 10)]
+
+    def test_a_difference_stops_the_build(self):
+        for workflow, changed in self.STEPS.items():
+            step = self.step(workflow)
+            self.assertRegex(step, r'theme_check\.py check --old "\$(old|env:RELEASE)" (\\\n +)?--new ')
+            self.assertIn('--changed tools/ci/' + changed, step)
+            for word in ('continue-on-error', '|| true'):
+                self.assertNotIn(word, step)
+            # (its pictures go where the logs are uploaded from)
+            self.assertRegex(step, r'--out "\$(RUNNER_TEMP/logs/|env:RUNNER_TEMP\\build-logs\\)theme-check"')
+
+    def test_no_release_to_compare_with_is_no_pass(self):
+        self.assertIn('no release to compare the controls with', self.step('build-linux.yml'))
+        # (the step before says so there)
+        self.assertIn("steps.drawing.outputs.release != ''", self.step('build-windows.yml'))
+
+    def test_what_was_changed_is_a_card_in_a_look_that_is_shown(self):
+        cards = re.search(r'return "([\w,]+)"\nend themeCheckCases', read(tc.SCRIPT)).group(1).split(',')
+        looks = [prefix for _, prefix in tc.LOOKS]
+        for workflow, name in self.STEPS.items():
+            shown = re.findall(r'--look (\w+)', self.step(workflow)) or looks
+            entries = drawing_diff.read_changed(os.path.join(CI, name))
+            self.assertTrue(entries)
+            for entry, _ in entries:
+                found = re.match(r'(?:screen/|measured/)?(?:\*-)?(?:(\w+)-)?(%s)(?:$|[-/])' % '|'.join(cards), entry)
+                self.assertTrue(found, '%s: %s' % (name, entry))
+                self.assertIn(found.group(1) or shown[0], shown, '%s: %s' % (name, entry))
 
 
 if __name__ == '__main__':

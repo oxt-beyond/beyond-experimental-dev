@@ -2913,6 +2913,24 @@ jobs:
             --new "$OXT_ROOT/Runtime/Linux/x86-64/Standalone" --out "$RUNNER_TEMP/logs/drawing-diff" \
             --changed tools/ci/drawing-changed-linux.txt
 
+      # The controls that the desktop's theme draws, and the engine's own in
+      # each lookAndFeel: that release and this build show the same cards with
+      # all of them, in every state that a script and the mouse can put them
+      # in, with each theme of GTK that is installed. No pixel, no click and
+      # nothing that a script reads of them may differ, but for what
+      # tools/ci/theme-changed-linux.txt names, with the reason
+      # (tools/ci/theme_check.py). The pictures of a difference are in the
+      # logs. About three minutes
+      - name: Theme check with the newest release
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && contains(matrix.checks, ' system ') }}
+        timeout-minutes: 15
+        run: |
+          old=$(find "$RUNNER_TEMP/drawing-base" -type f -name standalone-community | head -n 1)
+          [ -n "$old" ] || { echo "::error::no release to compare the controls with (see the drawing diff)"; exit 1; }
+          /usr/bin/python3 tools/ci/theme_check.py check --old "$old" \
+            --new "$OXT_ROOT/Runtime/Linux/x86-64/Standalone" --out "$RUNNER_TEMP/logs/theme-check" \
+            --changed tools/ci/theme-changed-linux.txt
+
       # A write to a secure socket goes while a read on it waits for the
       # rest of a TLS record: up to 0.2.7 the engine held the write back
       # until the next read, so a request queued behind the handshake never

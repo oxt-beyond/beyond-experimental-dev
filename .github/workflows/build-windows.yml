@@ -1405,6 +1405,21 @@ jobs:
           VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
         run: python tools/ci/screen_check.py --engine win-x86_64-bin\standalone-community.exe --log "$env:RUNNER_TEMP\build-logs\screen-check.log"
 
+      # The controls that Windows draws, in every state that a script and the
+      # mouse can put them in, by the newest release and by this build
+      # (tools/ci/theme_check.py; see the Linux package check's step of that
+      # name): no pixel, no click and nothing that a script reads of them may
+      # differ, but for what tools/ci/theme-changed-windows.txt names, with
+      # the reason. The pictures of a difference are in the logs. About five
+      # minutes
+      - name: Theme check with the newest release
+        if: ${{ !cancelled() && steps.drawing.outputs.release != '' }}
+        timeout-minutes: 20
+        env:
+          RELEASE: ${{ steps.drawing.outputs.release }}
+          VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
+        run: python tools/ci/theme_check.py check --old "$env:RELEASE" --new win-x86_64-bin\standalone-community.exe --look native --changed tools/ci/theme-changed-windows.txt --out "$env:RUNNER_TEMP\build-logs\theme-check"
+
       # The IDE's own windows, as a user sees them with Windows light and
       # dark: tools/ci/ui_tour.py starts the staged IDE with
       # tools/ci/ui-tour.livecodescript, which opens the palettes, the

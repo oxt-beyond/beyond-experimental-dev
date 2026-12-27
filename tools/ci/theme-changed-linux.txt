@@ -1,0 +1,39 @@
+# What was changed on purpose since the newest release, of what the theme check
+# compares on Linux (tools/ci/theme_check.py --changed; the step "Theme check with
+# the newest release" of build-linux.yml): the picture ("screen/"), the measurement
+# ("measured/") or the PDF of a card each, with "*" for the theme of GTK, and why it is
+# another one. The check names the entries that nothing needs any more, which are
+# those that the newest release has: they can go then.
+
+# engine/src/theme-geometry.cpp; engine/test/test_theme_geometry.cpp
+measured/*-native-fixed/clicks-*      while the proportionalThumbs is false the thumb is where the thumbPosition says
+screen/*-native-fixed                 while the proportionalThumbs is false the thumb is where the thumbPosition says
+screen/*-native-fixed-card            while the proportionalThumbs is false the thumb is where the thumbPosition says
+screen/*-native-fixed-across-*        while the proportionalThumbs is false the thumb is where the thumbPosition says
+screen/*-native-fixed-along-*         while the proportionalThumbs is false the thumb is where the thumbPosition says
+*-native-fixed                        while the proportionalThumbs is false the thumb is where the thumbPosition says
+
+# the same
+screen/*-native-scales                the thumb of a slider with a small range has its usual size
+screen/*-native-scales-card           the thumb of a slider with a small range has its usual size
+*-native-scales                       the thumb of a slider with a small range has its usual size
+
+# engine/src/scrollbardraw.cpp and theme-geometry.cpp; tests/lcs/core/interface/progress-bar.livecodescript
+screen/*-progress                     a progress bar is as full as its thumbPosition says, a standing one from the bottom up
+screen/*-progress-card                a progress bar is as full as its thumbPosition says, a standing one from the bottom up
+*-native-progress                     a progress bar is as full as its thumbPosition says, a standing one from the bottom up
+
+# engine/src/lnx-theme-pictures.h; tests/lcs/core/interface/tabbed-button.livecodescript
+screen/*-native-tabs                  the opening below the tabs is below the chosen one
+screen/*-native-tabs-card             the opening below the tabs is below the chosen one
+screen/*-native-tabs-last-over        the opening below the tabs is below the chosen one
+screen/*-native-tabs-other-*          the opening below the tabs is below the chosen one
+screen/*-native-tabs-pane-*           the opening below the tabs is below the chosen one
+*-native-tabs                         the opening below the tabs is below the chosen one
+
+# engine/src/buttondraw.cpp; the same script
+screen/*-mac-tabs                     the box of a tabbed button without tabs has no stray line
+screen/*-mac-tabs-card                the box of a tabbed button without tabs has no stray line
+
+# engine/src/buttondraw.cpp
+screen/*-native-menus-option-focus    an option menu that has the focus has black words, not white ones on light grey

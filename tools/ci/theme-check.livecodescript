@@ -37,8 +37,10 @@ local sSpots, sFocus, sAsked
 -- The clicks on these that have come, and what each did
 local sClicks, sHeard
 
-on themeCheckStart pFolder
+-- "pLibrary" is what macOS prints a PDF with, which is not beside the engine there
+on themeCheckStart pFolder, pLibrary
    put pFolder into sFolder
+   if pLibrary is not empty then set the revLibraryMapping["revpdfprinter"] to pLibrary
    put 0 into sPictures
    put 0 into sPrinted
    put empty into sPrefix

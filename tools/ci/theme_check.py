@@ -30,9 +30,10 @@ taken of the screen, of the card and of what is printed. What a click does is no
 for every place along a scrollbar and a tabbed button, and so are the sizes, the
 colours and the fonts that a script reads.
 
-It compares as tools/ci/drawing_diff.py does, whose "check", "compare" and
-"--other-theme" are explained there: no pixel may be another, and nothing that a
-script can read. The old engine runs twice, to see what is not always the same.
+It compares as tools/ci/drawing_diff.py does, whose "check", "compare",
+"--other-theme" and "--changed" are explained there: no pixel may be another, and
+nothing that a script can read. The old engine runs twice, to see what is not always
+the same.
 
 On Linux it has a screen of its own (Xvfb), and runs once with each theme of GTK
 that is installed (THEMES), or the ones that "--theme" names. "--platform windows"
@@ -44,6 +45,7 @@ import argparse
 import os
 import shutil
 import sys
+import tempfile
 import threading
 import time
 
@@ -63,8 +65,8 @@ THEME_FOLDERS = ('/usr/share/themes', os.path.expanduser('~/.themes'))
 LOOKS = (('Appearance Manager', 'native'), ('Motif', 'motif'), ('Windows 95', 'win95'), ('Macintosh', 'mac'))
 NATIVE = LOOKS[0]
 
-# The library that an engine prints a PDF with, which is beside it
-PDF_LIBRARY = {'linux': 'revpdfprinter.so', 'windows': 'revpdfprinter.dll', 'mac': 'revpdfprinter.bundle'}
+# The library that Windows' engines print a PDF with (with Wine it has to be beside them)
+WINDOWS_PDF_LIBRARY = 'revpdfprinter.dll'
 
 # Beside the window, where the pointer is when it is over nothing
 OUTSIDE = '640,220'
@@ -86,13 +88,13 @@ def near(place, other):
 
 class Controls(Input):
     """The engine with its cards, and the other program that has the mouse"""
-    def __init__(self, test, platform, words, folder):
+    def __init__(self, test, platform, words, folder, library=''):
         self.test = test
         self.platform = platform
         self.engine = None
         self.at_most = AT_MOST[platform]
-        self.do('start using stack "%s"\nthemeCheckStart "%s"' % (
-            test.named(SCRIPT).replace('\\', '/'), test.named(folder).replace('\\', '/')))
+        self.do('start using stack "%s"\nthemeCheckStart "%s", "%s"' % (
+            test.named(SCRIPT).replace('\\', '/'), test.named(folder).replace('\\', '/'), library))
         self.do('wait 300 milliseconds with messages')
         self.engine = test.engine.proc
         self.corner = [int(n) for n in self.do('say the left of stack "Controls" && the top of stack "Controls"').split()]
@@ -223,26 +225,48 @@ def use_theme(test, name, gtk3):
         test.env['GTK2_RC_FILES'] = test.path('gtkrc')
 
 
-def prints(platform, engine):
-    """Whether it has what it prints a PDF with"""
-    return os.path.exists(os.path.join(os.path.dirname(os.path.abspath(engine)), PDF_LIBRARY[platform]))
+def pdf_library(platform, engine):
+    """What an engine prints a PDF with, or None if it has nothing"""
+    engine = os.path.abspath(engine)
+    if platform != PLATFORM:
+        path = os.path.join(os.path.dirname(engine), WINDOWS_PDF_LIBRARY)
+        return path if os.path.exists(path) else None
+    try:
+        return drawing_diff.pdf_library(engine)
+    except RuntimeError:
+        return None
 
 
-def show(platform, engine, peer, folder, theme, looks, only, printed, gtk3=False):
-    """Everything in these looks with one theme, into a folder of its own"""
+def beside(platform, engine, folder):
+    """(engine, library) as they are run: an engine looks for the library beside itself, which is
+    where a standalone has it, so elsewhere it is a copy of the two in this folder. An app of
+    macOS is signed, and gets the library's path instead."""
+    library = pdf_library(platform, engine)
+    if platform == 'mac':
+        return engine, library
+    if os.path.dirname(library) != os.path.dirname(engine):
+        for path in (engine, library):
+            shutil.copy2(path, folder)
+        engine = os.path.join(folder, os.path.basename(engine))
+    return engine, ''
+
+
+def show(platform, engine, peer, folder, theme, looks, only, library, gtk3=False):
+    """Everything in these looks with one theme, into a folder of its own. "library" is what it
+    prints with, "" if that is beside it, None if nothing is printed."""
     os.makedirs(folder)
     test, words = make_test(platform, engine, peer)
     try:
         if theme:
             use_theme(test, theme, gtk3)
-        controls = Controls(test, platform, words(test), folder)
+        controls = Controls(test, platform, words(test), folder, library or '')
         try:
             cases = controls.do('say themeCheckCases()').strip().split(',')
             for look, prefix in looks:
                 controls.do('themeCheckLook "%s", "%s"' % (look, (theme.lower() + '-' if theme else '') + prefix))
                 for case in cases:
                     if not only or case in only:
-                        controls.card(case, printed and look == NATIVE[0])
+                        controls.card(case, library is not None and look == NATIVE[0])
                 if not only:
                     controls.do('themeCheckColours')
             controls.do('themeCheckEnd')
@@ -292,19 +316,24 @@ def run_engine(platform, engine, peer, folder, themes, only, printed, looks=LOOK
     parts = [os.path.join(folder, 'part%d' % n) for n in range(len(plan))]
     left, failures = list(zip(plan, parts)), []
 
-    def work():
+    def work(engine, library):
         while left and not failures:
             (theme, looks), part = left.pop(0)
             try:
-                show(platform, engine, peer, part, theme, looks, only, printed, gtk3)
+                show(platform, engine, peer, part, theme, looks, only, library, gtk3)
             except (Wrong, OSError, RuntimeError) as e:
                 failures.append('%s: %s' % (theme or looks[0][0], e))
-    # (only an engine for Linux has a screen of its own)
-    workers = [threading.Thread(target=work) for _ in range(most if platform == 'linux' else 1)]
-    for worker in workers:
-        worker.start()
-    for worker in workers:
-        worker.join()
+    copies = tempfile.mkdtemp()
+    try:
+        shown = beside(platform, engine, copies) if printed else (engine, None)
+        # (only an engine for Linux has a screen of its own)
+        workers = [threading.Thread(target=work, args=shown) for _ in range(most if platform == 'linux' else 1)]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join()
+    finally:
+        shutil.rmtree(copies, ignore_errors=True)
     if failures:
         raise drawing_diff.NotARun('; '.join(failures))
     together(folder, parts)
@@ -343,6 +372,7 @@ def main(argv=None):
     compare.add_argument('--report', help='a folder for the pictures that differ')
     for p in (compare, sub.choices['check']):
         p.add_argument('--other-theme', action='store_true', help='as with tools/ci/drawing_diff.py')
+        p.add_argument('--changed', metavar='FILE', help='what was changed on purpose, and why: as with it too')
     args = ap.parse_args(argv)
     if args.command != 'compare' and (args.only or args.look):
         drawing_diff.MIN_CASES = 1
@@ -352,23 +382,23 @@ def main(argv=None):
         return run_engine(args.platform, engine, args.peer, folder, args.theme, args.only, printed,
                           [look for look in LOOKS if not args.look or look[1] in args.look])
     try:
+        changed = drawing_diff.read_changed(args.changed) if getattr(args, 'changed', None) else ()
         if args.command != 'compare':
             # (both or none)
             engines = [args.engine] if args.command == 'run' else [args.old, args.new]
-            without = [engine for engine in engines if not prints(args.platform, engine)]
+            without = [engine for engine in engines if not pdf_library(args.platform, engine)]
             printed = not without
             if without:
-                drawing_diff.log('Nothing is printed: there is no %s beside %s' % (
-                    PDF_LIBRARY[args.platform], ' and '.join(without)))
+                drawing_diff.log('Nothing is printed: there is no PDF library with %s' % ' and '.join(without))
         if args.command == 'run':
             run(args.engine, args.out)
             drawing_diff.log('%d seconds' % (time.time() - since))
             return drawing_diff.SAME
         if args.command == 'compare':
-            found = drawing_diff.compare_runs(read(args.old), read(args.new), args.report, args.other_theme)
-            return drawing_diff.finish(found, args.report, args.old, args.new, 'Theme check', True)
+            found = drawing_diff.compare_runs(read(args.old), read(args.new), args.report, args.other_theme, changed)
+            return drawing_diff.finish(found, args.report, args.old, args.new, 'Theme check', True, changed)
         return drawing_diff.check_engines(run, args.old, args.new, args.out, title='Theme check',
-                                          other_theme=args.other_theme, printed=printed)
+                                          other_theme=args.other_theme, printed=printed, changed=changed)
     except (drawing_diff.NotARun, Wrong, RuntimeError) as e:
         drawing_diff.log('The theme check could not be made: %s' % e)
         if os.environ.get('GITHUB_ACTIONS') == 'true':
