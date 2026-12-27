@@ -33,3 +33,8 @@ its platform headers `*_win.h`, `*_linux.h` and `*_mac.h`.
 - Reconfigure and build; fix any API changes.
 - Run `tools/ci/browser_compat_check.py` against the new build: what a
   script sees of htmlText and url must not change.
+- Run `tools/ci/browser_calls_check.py` against the new build, on Linux and
+  on Windows: Chromium calls its maker's servers by itself, and a new version
+  can bring new calls. What turns them off (switches, features and
+  preferences) is in `libbrowser/src/libbrowser_cef_quiet.h`, and
+  `tools/ci/tests/test_browser_quiet.py` says what must be in it.

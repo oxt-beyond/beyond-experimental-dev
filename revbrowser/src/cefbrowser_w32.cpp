@@ -165,15 +165,25 @@ void MCCefPlatformRemoveOldFolders(const CefString &p_parent, const char *p_pref
 		return;
 	do
 	{
-		// After the prefix comes the number of the program that made it. No
-		// program has that number any more when Windows says that it is wrong.
+		// After the prefix comes the number of the program that made it
 		DWORD t_program = wcstoul(t_found.cFileName + t_prefix.size(), nullptr, 10);
 		if (t_program == 0)
 			continue;
+		
+		// It has quit when no program has that number any more, and also when
+		// Windows still knows it because somebody keeps a handle to it (the
+		// program that started it, for example).
+		bool t_has_quit;
 		HANDLE t_process = OpenProcess(SYNCHRONIZE, FALSE, t_program);
 		if (t_process != nullptr)
+		{
+			t_has_quit = WaitForSingleObject(t_process, 0) == WAIT_OBJECT_0;
 			CloseHandle(t_process);
-		else if (GetLastError() == ERROR_INVALID_PARAMETER)
+		}
+		else
+			t_has_quit = GetLastError() == ERROR_INVALID_PARAMETER;
+		
+		if (t_has_quit)
 			/* UNCHECKED */ CefDeleteFile(t_parent + t_found.cFileName, true);
 	}
 	while (FindNextFileW(t_search, &t_found));

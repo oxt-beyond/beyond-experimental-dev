@@ -433,7 +433,8 @@ def main(argv=None):
                 begin(last)
                 end(last)
         if common:
-            lines += calls_result('the browsers', common.so_far(), [], False)
+            asked = common.so_far()
+            lines += calls_result('one of the browsers' if asked else 'each of the browsers', asked, [], False)
         else:
             for program, count in zip(all_programs, before):
                 asked = program.proxy.so_far()

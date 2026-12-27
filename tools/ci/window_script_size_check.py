@@ -56,6 +56,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+from hidpi_check import start_xvfb  # noqa: E402
 from window_size_limits_check import WMS, log, parse_size, rect_size, x  # noqa: E402
 
 SCRIPT = os.path.join(HERE, 'window-script-size-check.livecodescript')
@@ -129,17 +130,11 @@ class Run:
         return True
 
     def run(self):
-        display = None
-        for n in range(91, 140):
-            if not os.path.exists('/tmp/.X%d-lock' % n):
-                display = ':%d' % n
-                break
+        server, display = start_xvfb(1280, 1024)
+        self.procs.append(server)
         self.env = dict(os.environ, DISPLAY=display, OXT_WSS_DIR=self.dir)
         self.env.pop('GDK_SCALE', None)
         try:
-            self.procs.append(subprocess.Popen(['Xvfb', display, '-screen', '0', '1280x1024x24', '-nolisten', 'tcp'],
-                                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
-            time.sleep(1.5)
             self.procs.append(subprocess.Popen(WMS[self.wm], env=self.env, stdout=subprocess.DEVNULL,
                                                stderr=subprocess.DEVNULL))
             time.sleep(3)

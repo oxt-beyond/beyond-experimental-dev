@@ -94,6 +94,7 @@ sys.path.insert(0, HERE)
 import package  # noqa: E402
 import run_livecode_check as rlc  # noqa: E402
 import media_check  # noqa: E402
+from hidpi_check import start_xvfb  # noqa: E402
 
 SCRIPT = os.path.join(HERE, 'browser-wm-check.livecodescript')
 COLOUR = (255, 0, 255)
@@ -237,22 +238,15 @@ class Run(object):
                 if v.startswith('PAGE %s ' % stack) and len(v.split(' ', 2)) == 3]
 
     def run(self):
-        display = None
-        for n in range(91, 120):
-            if not os.path.exists('/tmp/.X%d-lock' % n):
-                display = ':%d' % n
-                break
+        server, display = start_xvfb(1600 * self.scale, 1000 * self.scale)
+        self.procs.append(server)
         self.env = dict(os.environ, DISPLAY=display, OXT_WM_DIR=self.dir, OXT_WM_URL=self.url,
                         OXT_WM_BROWSER=self.browser, OXT_WM_EXTENSIONS=self.extensions,
                         OXT_WM_REVBROWSER=self.revbrowser)
         self.env.pop('GDK_SCALE', None)
         if self.scale != 1:
             self.env['GDK_SCALE'] = str(self.scale)
-        screen = '%dx%dx24' % (1600 * self.scale, 1000 * self.scale)
         try:
-            self.procs.append(subprocess.Popen(['Xvfb', display, '-screen', '0', screen, '-nolisten', 'tcp'],
-                                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
-            time.sleep(1.5)
             self.procs.append(subprocess.Popen(WMS[self.wm], env=self.env, stdout=subprocess.DEVNULL,
                                                stderr=subprocess.DEVNULL))
             time.sleep(2)

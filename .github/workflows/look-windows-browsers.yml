@@ -94,10 +94,12 @@ jobs:
           $new = "$env:RUNNER_TEMP\new"
           foreach ($pair in @(@('standalone-community.exe', 'Standalone'), @('revbrowser.dll', 'revbrowser.dll'),
                               @('revbrowser-cefprocess.exe', 'revbrowser-cefprocess.exe'),
-                              @('libbrowser-cefprocess.exe', 'libbrowser-cefprocess.exe'))) {
+                              @('libbrowser-cefprocess.exe', 'libbrowser-cefprocess.exe'),
+                              @('libbrowser-cef.dll', 'libbrowser-cef.dll'))) {
+            $made = (Get-ChildItem win-x86_64-bin -Recurse -File -Filter $pair[0] | Select-Object -First 1).FullName
             Get-ChildItem "$new\Runtime\Windows\x86-64" -Recurse -File -Filter $pair[1] | ForEach-Object {
-              Copy-Item "win-x86_64-bin\$($pair[0])" $_.FullName -Force
-              Write-Host "$($pair[0]) -> $($_.FullName)" }
+              Copy-Item $made $_.FullName -Force
+              Write-Host "$made -> $($_.FullName)" }
           }
           "old=$old" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "new=$new" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
@@ -114,18 +116,11 @@ jobs:
           Get-ChildItem "$env:LOCALAPPDATA\CEF" -ErrorAction SilentlyContinue
           Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' | Select-Object ProxyEnable, ProxyServer, ProxyOverride, AutoConfigURL | Format-List
 
-      - name: Calls, 0.2.10
-        if: ${{ !cancelled() && steps.layouts.outcome == 'success' }}
-        continue-on-error: true
-        timeout-minutes: 10
-        run: python tools/ci/browser_calls_check.py --install "${{ steps.layouts.outputs.old }}" --platform win-x86_64 --set-proxy --log "$env:RUNNER_TEMP\old.log"
-
       - name: Spelling
         if: ${{ !cancelled() && steps.layouts.outcome == 'success' }}
         timeout-minutes: 10
         run: |
           python -m pip install --quiet pillow
-          python .github/look_spelling.py "${{ steps.layouts.outputs.old }}" old
           python .github/look_spelling.py "${{ steps.layouts.outputs.new }}" new
 
       - name: Browser check

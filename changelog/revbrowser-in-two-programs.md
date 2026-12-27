@@ -1,0 +1,1 @@
+- Windows and Linux: two programs that use revBrowser can run at the same time again. Since 0.2.8-dp.2 the second one got "creation failed", and a window of Chromium with Google's page opened over the first. Each program keeps its pages' data in a temporary folder of its own now, and no longer leaves files in the user's home folder (oxt-beyond/beyond-experimental-dev#NNN)

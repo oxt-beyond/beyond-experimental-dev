@@ -1,0 +1,1 @@
+- Linux: revBrowser shows its page on desktops that blend their windows (KDE, GNOME, Xfce and others). Its window stayed empty there, and with older versions the program quit. A click into the page gives it the keyboard, so that it can be typed into (oxt-beyond/beyond-experimental-dev#NNN)

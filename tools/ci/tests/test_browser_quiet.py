@@ -284,8 +284,12 @@ class RevBrowserFolder(unittest.TestCase):
     def test_windows_takes_the_folders_of_programs_that_are_gone(self):
         text = code(read('revbrowser', 'src', 'cefbrowser_w32.cpp'))
         body = method(text, 'void MCCefPlatformRemoveOldFolders(const CefString &p_parent, const char *p_prefix)')
-        self.assertLess(body.index('OpenProcess('), body.index('CefDeleteFile('))
-        self.assertIn('else if (GetLastError() == ERROR_INVALID_PARAMETER)', body)
+        # (a program that has quit has its number still while somebody, such as
+        # the one that started it, keeps a handle to it)
+        self.assertIn('t_has_quit = WaitForSingleObject(t_process, 0) == WAIT_OBJECT_0;', body)
+        self.assertIn('t_has_quit = GetLastError() == ERROR_INVALID_PARAMETER;', body)
+        self.assertRegex(body, r'if \(t_has_quit\)\s+CefDeleteFile\(')
+        self.assertEqual(body.count('CefDeleteFile('), 1)
 
 
 if __name__ == '__main__':

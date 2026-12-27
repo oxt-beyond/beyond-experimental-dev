@@ -43,9 +43,8 @@
 // forms and passwords carried the key of no one ("dummytoken").
 //
 // So all of it is turned off, with what Chromium has for each: a switch, a
-// feature or a preference. tools/ci/media_check.py (--calls) holds the
-// browsers to it; a new Chromium can bring new calls (thirdparty/libcef/
-// UPDATE.md).
+// feature or a preference. tools/ci/browser_calls_check.py holds the browsers
+// to it; a new Chromium can bring new calls (thirdparty/libcef/UPDATE.md).
 
 #ifndef __LIBBROWSER_CEF_QUIET_H__
 #define __LIBBROWSER_CEF_QUIET_H__
