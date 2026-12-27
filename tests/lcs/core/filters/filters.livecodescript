@@ -167,6 +167,70 @@ TestAssert "test", decompress(compress("hello world")) is "hello world"
 
 end TestFiltersFunctionality
 
+/*
+OXT-Beyond: a gzip file can have more in it than the engine's own compress puts
+there (RFC 1952). One with an extra field was refused, and of one with several
+parts, or with anything behind it, a part was missing or zeros were added.
+*/
+on TestFiltersDecompressHeaderParts
+   TestAssert "a file with nothing special", decompress(base64Decode("H4sIAAAAAAAAA8tIzcnJVyjPL8pJAQCFEUoNCwAAAA==")) is "hello world"
+   TestAssert "a file with an extra field", decompress(base64Decode("H4sIBAAAAAAAAwYAQkMCABsAy0jNyclXKM8vykkBAIURSg0LAAAA")) is "hello world"
+   TestAssert "a file with everything that a header can have", decompress(base64Decode("H4sIHwAAAAAAAwYAQkMCABsAaGVsbG8udHh0AGEgY29tbWVudAASNMtIzcnJVyjPL8pJAQCFEUoNCwAAAA==")) is "hello world"
+end TestFiltersDecompressHeaderParts
+
+on TestFiltersDecompressParts
+   TestAssert "a file of two parts", decompress(base64Decode("H4sIAAAAAAAAA8tIzcnJVwAA9vmB7QYAAAAfiwgAAAAAAAADK88vykkBAEMRdzoFAAAA")) is "hello world"
+   TestAssert "two files, one behind the other", decompress(compress("one") & compress("two")) is "onetwo"
+
+   local tLong
+   repeat 5000
+      put "a line of text" & return after tLong
+   end repeat
+   TestAssert "a long one behind a short one", decompress(compress("one") & compress(tLong)) is "one" & tLong
+   TestAssert "a short one behind a long one", decompress(compress(tLong) & compress("one")) is tLong & "one"
+end TestFiltersDecompressParts
+
+on TestFiltersDecompressBytesBehind
+   local tFile, tBehind
+   put compress("hello world") into tFile
+   repeat for each item tBehind in "0,1,255"
+      TestAssert "a byte behind it:" && tBehind, decompress(tFile & numToByte(tBehind)) is "hello world"
+      TestAssert "four bytes behind it:" && tBehind, \
+            decompress(tFile & numToByte(tBehind) & numToByte(0) & numToByte(0) & numToByte(0)) is "hello world"
+   end repeat
+   TestAssert "text behind it", decompress(tFile & "and more") is "hello world"
+end TestFiltersDecompressBytesBehind
+
+on TestFiltersDecompressCutOff
+   local tText, tFile, tGot, tGood
+   repeat with i = 1 to 300
+      put i & comma after tText
+   end repeat
+   put compress(tText) into tFile
+   put true into tGood
+   repeat with i = 18 to the number of bytes of tFile - 1
+      put decompress(byte 1 to i of tFile) into tGot
+      if tGot is not char 1 to (the number of chars of tGot) of tText then
+         put false into tGood
+      end if
+   end repeat
+   TestAssert "what is there of it", tGood
+   TestAssert "all of it is there but the end of the file", tGot is tText
+end TestFiltersDecompressCutOff
+
+on _DecompressText
+   get decompress("this is text")
+end _DecompressText
+
+on _DecompressOtherBytes
+   get decompress(byte 1 to 10 of compress("hello world") & numToByte(255) & "something that is not compressed")
+end _DecompressOtherBytes
+
+on TestFiltersDecompressRefuses
+   TestAssertThrow "text", "_DecompressText", the long id of me, "EE_DECOMPRESS_NOTCOMPRESSED"
+   TestAssertThrow "other bytes behind the header", "_DecompressOtherBytes", the long id of me, "EE_DECOMPRESS_ERROR"
+end TestFiltersDecompressRefuses
+
 on TestFiltersIsoToMac
 TestAssert "test", isoToMac(numToChar(225)) is numToChar(135)
 

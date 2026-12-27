@@ -129,8 +129,12 @@ bool MCFiltersBase64Encode(MCDataRef p_src, MCStringRef& r_dst)
 	size = MCDataGetLength(p_src);
 	s = (char_t *)MCDataGetBytePtr(p_src);
     
-	uint32_t newsize = size * 4 / 3 + size / 54 + 5;
-	if (!buffer.New(newsize))
+	// OXT-Beyond: this was worked out in 32 bits, and was too little for a
+	//   gigabyte or more, which was then written behind the memory taken.
+	uint64_t newsize = uint64_t(size) * 4 / 3 + size / 54 + 5;
+	if (newsize > UINDEX_MAX)
+		return MCErrorThrowOutOfMemory();
+	if (!buffer.New(uindex_t(newsize)))
 		return false;
     
 	p = buffer.Chars();
@@ -348,27 +352,33 @@ bool MCFiltersCompress(MCDataRef p_source, MCDataRef& r_result)
 {
 	const byte_t *t_src_ptr = MCDataGetBytePtr(p_source);
 	uindex_t t_src_len = MCDataGetLength(p_source);
-    
-	uint32_t size = t_src_len + 12 + GZIP_HEADER_SIZE + 8;
-	size += size / 999;  //dest must be "0.1% larger than (source) plus 12 bytes"
-	MCAutoByteArray t_buffer;
-	if (!t_buffer.New(size))
-		return false;
-    
-	memcpy(t_buffer.Bytes(), gzip_header, GZIP_HEADER_SIZE);
+
 	z_stream zstrm;
 	memset((char *)&zstrm, 0, sizeof(z_stream));
+	if (deflateInit2(&zstrm, Z_DEFAULT_COMPRESSION, Z_DEFLATED, -MAX_WBITS, 8, 0) != Z_OK)
+		return false;
+
+	// The compressed bytes have a header in front of them, and behind them four
+	// bytes for a checksum and four for the number of bytes that there were
+	uint64_t size = uint64_t(deflateBound(&zstrm, t_src_len)) + GZIP_HEADER_SIZE + 8;
+	MCAutoByteArray t_buffer;
+	if (size > UINDEX_MAX || !t_buffer.New(uindex_t(size)))
+	{
+		deflateEnd(&zstrm);
+		return false;
+	}
+
+	memcpy(t_buffer.Bytes(), gzip_header, GZIP_HEADER_SIZE);
 	zstrm.next_in = (unsigned char *)t_src_ptr;
 	zstrm.avail_in = t_src_len;
 	zstrm.next_out = (unsigned char *)t_buffer.Bytes() + GZIP_HEADER_SIZE;
-	zstrm.avail_out = size - GZIP_HEADER_SIZE - 8;
-	if (deflateInit2(&zstrm, Z_DEFAULT_COMPRESSION, Z_DEFLATED, -MAX_WBITS, 8, 0) != Z_OK
-        || deflate(&zstrm, Z_FINISH) != Z_STREAM_END
-        || deflateEnd(&zstrm) != Z_OK)
-	{
-		return false;
-	}
+	zstrm.avail_out = uindex_t(size) - GZIP_HEADER_SIZE - 8;
+	bool t_success = deflate(&zstrm, Z_FINISH) == Z_STREAM_END;
 	uint32_t osize = zstrm.total_out + GZIP_HEADER_SIZE;
+	deflateEnd(&zstrm);
+	if (!t_success)
+		return false;
+
 	uint32_t check = crc32(0L, Z_NULL, 0);
 	check = crc32(check, (unsigned char *)t_src_ptr, t_src_len);
     check = MCSwapInt32HostToLittle(check);
@@ -381,73 +391,163 @@ bool MCFiltersCompress(MCDataRef p_source, MCDataRef& r_result)
 	return t_buffer.CreateDataAndRelease(r_result);
 }
 
-bool MCFiltersIsCompressed(MCDataRef p_source)
+static bool __MCFiltersIsGzipHeader(const byte_t *p_bytes, size_t p_length)
 {
-	const char_t *sptr = MCDataGetBytePtr(p_source);
-	return (MCDataGetLength(p_source) >= 10) &&
-    (sptr[0] == gzip_header[0]) &&
-    (sptr[1] == gzip_header[1]) &&
-    (sptr[2] == gzip_header[2]) &&
-    ((sptr[3] & GZIP_RESERVED) == 0);
+	return p_length >= GZIP_HEADER_SIZE &&
+			p_bytes[0] == gzip_header[0] &&
+			p_bytes[1] == gzip_header[1] &&
+			p_bytes[2] == gzip_header[2] &&
+			(p_bytes[3] & GZIP_RESERVED) == 0;
 }
 
+bool MCFiltersIsCompressed(MCDataRef p_source)
+{
+	return __MCFiltersIsGzipHeader(MCDataGetBytePtr(p_source), MCDataGetLength(p_source));
+}
+
+// Moves the position from the start of a gzip header to the compressed bytes that
+// come behind it. The header has parts that can be there or not (RFC 1952).
+static bool __MCFiltersSkipGzipHeader(const byte_t *p_bytes, size_t p_length, size_t& x_position)
+{
+	size_t t_at = x_position;
+	if (p_length - t_at < GZIP_HEADER_SIZE)
+		return false;
+
+	uint8_t t_flags = p_bytes[t_at + 3];
+	t_at += GZIP_HEADER_SIZE;
+
+	// OXT-Beyond: the two bytes that say how long the extra field is come on top
+	//   of it. They were not skipped, so no such file could be decompressed.
+	if ((t_flags & GZIP_EXTRA_FIELD) != 0)
+	{
+		if (p_length - t_at < 2)
+			return false;
+		t_at += 2 + (p_bytes[t_at] | (p_bytes[t_at + 1] << 8));
+	}
+
+	if ((t_flags & GZIP_ORIG_NAME) != 0)
+		while (t_at < p_length && p_bytes[t_at++] != 0)
+			;
+	if ((t_flags & GZIP_COMMENT) != 0)
+		while (t_at < p_length && p_bytes[t_at++] != 0)
+			;
+	if ((t_flags & GZIP_HEAD_CRC) != 0)
+		t_at += 2;
+
+	if (t_at > p_length)
+		return false;
+
+	x_position = t_at;
+	return true;
+}
+
+// OXT-Beyond: the last four bytes say how much there is, in a file that has one
+//   part, and nothing behind it. That was believed. A file that was cut off, or
+//   that has anything behind it, could ask for up to 4 gigabytes, and gave zeros
+//   behind what there was, or only the beginning of it. A gzip file can also have
+//   several parts, one behind the other (RFC 1952, section 2.2): only the first
+//   of them was looked at. The number is where to start from now, and how much
+//   there is, is what comes out.
+//
+//   What was accepted still is: a file that was cut off gives what is there, and
+//   the checksum is not looked at.
 bool MCFiltersDecompress(MCDataRef p_source, MCDataRef& r_result)
 {
-	const char_t *t_src_ptr = MCDataGetBytePtr(p_source);
-	uindex_t t_src_len = MCDataGetLength(p_source);
-    
-	const char_t *sptr = t_src_ptr;
-    
-	uint32_t startindex = 10;
-	if (sptr[3] & GZIP_EXTRA_FIELD)
-	{ /* skip the extra field */
-		uint16_t len;
-		memcpy(&len, &sptr[startindex], 2);
-        len = MCSwapInt16LittleToHost(len);
-		startindex += len;
-	}
-	if (sptr[3] & GZIP_ORIG_NAME) /* skip the original file name */
-		while (startindex < t_src_len && sptr[startindex++])
-			;
-	if (sptr[3] & GZIP_COMMENT)   /* skip the .gz file comment */
-		while (startindex < t_src_len && sptr[startindex++])
-			;
-	if (sptr[3] & GZIP_HEAD_CRC) /* skip the header crc */
-		startindex += 2;
-	uint32_t size;
-	memcpy(&size, &sptr[t_src_len - 4], 4);
-    size = MCSwapInt32LittleToHost(size);
-	if (size == 0)
+	const byte_t *t_bytes = MCDataGetBytePtr(p_source);
+	size_t t_length = MCDataGetLength(p_source);
+
+	size_t t_position = 0;
+	if (!__MCFiltersSkipGzipHeader(t_bytes, t_length, t_position))
+		return false;
+
+	uint32_t t_claimed;
+	memcpy(&t_claimed, t_bytes + t_length - 4, 4);
+	t_claimed = MCSwapInt32LittleToHost(t_claimed);
+
+	if (t_length < t_position + 8)
 	{
+		if (t_claimed != 0)
+			return false;
 		r_result = MCValueRetain(kMCEmptyData);
 		return true;
 	}
-	if (t_src_len < (startindex + 8))
-	{
-		return false;
-	}
-	MCAutoByteArray t_buffer;
-	if (!t_buffer.New(size))
-	{
-		// SMR 1935 no need to abort rest of script...
-		//MCabortscript = False;
-		return false;
-	}
-    
+
 	z_stream zstrm;
 	memset((char *)&zstrm, 0, sizeof(z_stream));
-	zstrm.next_in = (unsigned char *)sptr + startindex;
-	zstrm.avail_in = t_src_len - startindex - 8;
-	zstrm.next_out = (unsigned char *)t_buffer.Bytes();
-	zstrm.avail_out = size;
-	int err;
-	if (inflateInit2(&zstrm, -MAX_WBITS) != Z_OK
-	    || ((err = inflate(&zstrm, Z_FINISH)) != Z_STREAM_END
-	        && err != Z_OK && err != Z_BUF_ERROR) // bug on OS X returns this error
-        || inflateEnd(&zstrm) != Z_OK)
+	if (inflateInit2(&zstrm, -MAX_WBITS) != Z_OK)
 		return false;
-    
-	return t_buffer.CreateDataAndRelease(r_result);
+
+	// (Two bits can be 258 bytes, at the most)
+	uint64_t t_most = MCMin(uint64_t(t_length) * 1032 + 1, uint64_t(UINDEX_MAX));
+	uint64_t t_capacity = t_claimed != 0 && t_claimed <= t_most ? t_claimed : MCMin(uint64_t(t_length) * 4, t_most);
+
+	// How much is there from all parts, and from those that are complete
+	uindex_t t_count = 0, t_complete = 0;
+	byte_t *t_buffer = nil;
+	bool t_success = MCMemoryAllocate(size_t(t_capacity), t_buffer);
+	bool t_is_first = true;
+	while(t_success)
+	{
+		zstrm.next_in = const_cast<byte_t *>(t_bytes + t_position);
+		zstrm.avail_in = uInt(t_length - t_position);
+		zstrm.next_out = t_buffer + t_count;
+		zstrm.avail_out = uInt(t_capacity - t_count);
+
+		int t_error = inflate(&zstrm, Z_FINISH);
+		t_position = t_length - zstrm.avail_in;
+		t_count = uindex_t(t_capacity - zstrm.avail_out);
+
+		if (t_error == Z_STREAM_END)
+		{
+			t_complete = t_count;
+			t_is_first = false;
+
+			// The checksum and the number of bytes, and then there may be
+			// another part
+			t_position += 8;
+			if (t_position >= t_length ||
+				!__MCFiltersIsGzipHeader(t_bytes + t_position, t_length - t_position) ||
+				!__MCFiltersSkipGzipHeader(t_bytes, t_length, t_position))
+				break;
+			t_success = inflateReset(&zstrm) == Z_OK;
+		}
+		else if (t_error != Z_OK && t_error != Z_BUF_ERROR)
+		{
+			// (What is behind the first part may be none, after all)
+			t_count = t_complete;
+			t_success = !t_is_first;
+			break;
+		}
+		else if (zstrm.avail_out == 0)
+		{
+			// There is more than there is room for
+			t_success = t_capacity < UINDEX_MAX;
+			if (t_success)
+			{
+				t_capacity = MCMin(t_capacity * 2 + 1024, uint64_t(UINDEX_MAX));
+				t_success = MCMemoryReallocate(t_buffer, size_t(t_capacity), t_buffer);
+			}
+		}
+		else
+			// It was cut off
+			break;
+	}
+	inflateEnd(&zstrm);
+
+	if (t_success && t_count == 0)
+	{
+		MCMemoryDeallocate(t_buffer);
+		r_result = MCValueRetain(kMCEmptyData);
+		return true;
+	}
+
+	if (t_success && t_count < t_capacity)
+		t_success = MCMemoryReallocate(t_buffer, t_count, t_buffer);
+	if (t_success)
+		t_success = MCDataCreateWithBytesAndRelease(t_buffer, t_count, r_result);
+	if (!t_success)
+		MCMemoryDeallocate(t_buffer);
+	return t_success;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -550,14 +650,18 @@ bool MCFiltersUrlDecode(MCStringRef p_source, MCStringRef& r_result)
     {
         if (*sptr == '%')
         {
-            uint8_t source = MCNativeCharUppercase(*++sptr);
+            // OXT-Beyond: a digit missing at the end ("5%", "5%4") reads as 0,
+            //   as in the engine's urlDecode. What came behind the end was read.
+            uint8_t source = sptr + 1 < eptr ? MCNativeCharUppercase(sptr[1]) : 0;
+            sptr++;
             uint8_t value = 0;
             if (isdigit(source))
                 value = (source - '0') << 4;
             else
                 if (source >= 'A' && source <= 'F')
                     value = (source - 'A' + 10) << 4;
-            source = MCNativeCharUppercase(*++sptr);
+            source = sptr + 1 < eptr ? MCNativeCharUppercase(sptr[1]) : 0;
+            sptr++;
             if (isdigit(source))
                 value += source - '0';
             else

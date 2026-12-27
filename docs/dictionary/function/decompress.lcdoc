@@ -42,6 +42,11 @@ The uncompressed result is typically about half again the size of the
 compressed data, although different results may be obtained depending on
 the amount of data.
 
+A gzip file can consist of several parts, one behind the other. The
+<decompress> <function(control structure)> gives what is in all of them,
+as other programs do. Anything else that is behind the compressed data
+is passed over.
+
 For technical information about the format used by the <compress> and
 <decompress> <function(glossary)|functions>, see [RFC
 1952](https://tools.ietf.org/html/rfc1952). The <decompress>
