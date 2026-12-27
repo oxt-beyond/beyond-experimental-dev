@@ -27,6 +27,7 @@
             'test/test_foreign.cpp',
 			'test/test_handler.cpp',
 			'test/test_hash.cpp',
+			'test/test_list.cpp',
             'test/test_memory.cpp',
             'test/test_name.cpp',
 			'test/test_proper-list.cpp',

@@ -241,7 +241,7 @@ bool MCSetContainsIndex(MCSetRef self, uindex_t p_element)
 
 	if (p_element >= self -> limb_count * 32)
 		return false;
-	return (self -> limbs[p_element / 32] & (1 << (p_element % 32))) != 0;
+	return (self -> limbs[p_element / 32] & (1u << (p_element % 32))) != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -256,7 +256,7 @@ bool MCSetIncludeIndex(MCSetRef self, uindex_t p_index)
 		if (!MCMemoryResizeArray(p_index / 32 + 1, self -> limbs, self -> limb_count))
 			return false;
 
-	self -> limbs[p_index / 32] |= 1 << (p_index % 32);
+	self -> limbs[p_index / 32] |= 1u << (p_index % 32);
 
 	return true;
 }
@@ -270,7 +270,7 @@ bool MCSetExcludeIndex(MCSetRef self, uindex_t p_index)
 	if (p_index / 32 >= self -> limb_count)
 		return true;
 
-	self -> limbs[p_index / 32] &= ~(1 << (p_index % 32));
+	self -> limbs[p_index / 32] &= ~(1u << (p_index % 32));
 
 	return true;
 }
