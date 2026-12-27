@@ -211,9 +211,60 @@ static void on_retrieve_surrounding(GtkIMContext *p_context, gpointer p_data)
     ((MCScreenDC*)p_data)->IME_OnRetrieveSurrounding(p_context);
 }
 
+#ifdef _LINUX_GTK3
+// OXT-Beyond: [[ HiDPI ]] GDK 3 reads GDK_SCALE while it opens a display, and
+// makes the display's root window that many times smaller. It keeps that size
+// when the scale is set to 1 afterwards, and a picture of the screen was black
+// outside of it. So GDK does not get to see GDK_SCALE, which the engine reads
+// itself (MCLinuxReadDesktopScale); the programs the engine starts do.
+class MCLinuxHideGdkScale
+{
+public:
+	MCLinuxHideGdkScale(void)
+	{
+		const char *t_scale;
+		t_scale = getenv("GDK_SCALE");
+		m_scale = t_scale != NULL ? strdup(t_scale) : NULL;
+		if (m_scale != NULL)
+			unsetenv("GDK_SCALE");
+	}
+
+	~MCLinuxHideGdkScale(void)
+	{
+		if (m_scale != NULL)
+			setenv("GDK_SCALE", m_scale, 1);
+		free(m_scale);
+	}
+
+private:
+	char *m_scale;
+};
+#endif
+
+GdkDisplay *MCLinuxOpenDisplay(const char *p_name)
+{
+#ifdef _LINUX_GTK3
+	MCLinuxHideGdkScale t_hide_scale;
+#endif
+
+	GdkDisplay *t_display;
+	t_display = gdk_display_open(p_name);
+
+#ifdef _LINUX_GTK3
+	// The engine scales its windows itself (MCLinuxReadDesktopScale), in the
+	// screen's pixels: GDK must not scale them again
+	if (t_display != NULL)
+		x11::gdk_x11_display_set_window_scale(t_display, 1);
+#endif
+
+	return t_display;
+}
+
 void MCLinuxInitGDK(void)
 {
 #ifdef _LINUX_GTK3
+	MCLinuxHideGdkScale t_hide_scale;
+    
     // The engine is an X11 application (on Wayland too, through Xwayland)
     gdk_set_allowed_backends("x11");
     
@@ -226,8 +277,7 @@ void MCLinuxInitGDK(void)
     gdk_init(0, NULL);
     
 #ifdef _LINUX_GTK3
-    // The engine scales its windows itself (MCLinuxReadDesktopScale), in the
-    // screen's pixels: GDK must not scale them again
+    // As in MCLinuxOpenDisplay, for the display that GDK opens by itself
     x11::gdk_x11_display_set_window_scale(gdk_display_get_default(), 1);
 #endif
 }
@@ -253,17 +303,12 @@ Boolean MCScreenDC::open()
     if (MCdisplayname == NULL)
         MCdisplayname = gdk_get_display();
     
-	if ((dpy = gdk_display_open(MCdisplayname)) == NULL)
+	if ((dpy = MCLinuxOpenDisplay(MCdisplayname)) == NULL)
 	{
 		MCDiagnosticsWriteEngineLine("Can't open display %s", MCdisplayname);
 		MCresult -> sets("can't open the display");
 		return False;
 	}
-
-#ifdef _LINUX_GTK3
-    // As for the default display (MCLinuxInitGDK)
-    x11::gdk_x11_display_set_window_scale(dpy, 1);
-#endif
 
     // Build the class name
     MCAutoStringRef t_class_name;
@@ -1246,7 +1291,7 @@ MCImageBitmap *MCScreenDC::snapshot(MCRectangle &r, uint4 window, MCStringRef di
         MCAutoStringRefAsSysString t_displayname;
         t_displayname.Lock(displayname);
         
-        if ((t_display = gdk_display_open(*t_displayname)) == NULL)
+        if ((t_display = MCLinuxOpenDisplay(*t_displayname)) == NULL)
         {
             // Could not open the requested display
             return NULL;

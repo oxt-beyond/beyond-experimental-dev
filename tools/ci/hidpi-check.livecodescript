@@ -22,8 +22,9 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 -- line of text, logs where the engine measures each line to end (in
 -- screen points), and waits for $OXT_HIDPI_SHOT to exist, while the
 -- Python script takes a picture of the screen and compares the glyphs
--- with those places. Then it turns usePixelScaling off, logs the screen
--- again and quits.
+-- with those places. A picture of the screen that the script takes itself
+-- goes to $OXT_HIDPI_SNAPSHOT. Then it turns usePixelScaling off, logs the
+-- screen again and quits.
 
 -- No spaces: a field draws a line in pieces between its spaces, each where
 -- measuring puts it, so a line with spaces ends where it was measured even
@@ -91,6 +92,16 @@ command runCheck
       end repeat
    end repeat
    go stack "HiDPICheck"
+
+   -- In the screen's lower right corner, for a script's own picture of the
+   -- screen, which is to be whole
+   create stack "HiDPICorner"
+   set the backColor of stack "HiDPICorner" to 255,0,255
+   set the decorations of stack "HiDPICorner" to empty
+   put the screenRect into tRect
+   set the rect of stack "HiDPICorner" to item 3 of tRect - 60, item 4 of tRect - 60, item 3 of tRect - 20, item 4 of tRect - 20
+   go stack "HiDPICorner"
+   set the defaultStack to "HiDPICheck"
    wait 500 milliseconds with messages
 
    -- Where the engine measures each line to start and end, in screen points
@@ -103,6 +114,8 @@ command runCheck
             tRight && (item 4 of tRect + the top of stack "HiDPICheck")
    end repeat
    logLine "STACK" && the rect of stack "HiDPICheck"
+   logLine "CORNER" && the rect of stack "HiDPICorner"
+   export snapshot from rectangle (the screenRect) to file $OXT_HIDPI_SNAPSHOT as PNG
    logLine "READY"
 
    -- The picture is taken now

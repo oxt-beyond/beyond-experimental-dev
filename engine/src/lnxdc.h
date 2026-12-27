@@ -124,6 +124,17 @@ void MCLinuxReadDesktopScale(GdkDisplay *p_display);
 // Initialise GDK as the engine needs it: whoever uses GDK first calls this
 void MCLinuxInitGDK(void);
 
+// Open a display as the engine needs it, instead of with gdk_display_open
+GdkDisplay *MCLinuxOpenDisplay(const char *p_name);
+
+#ifdef _LINUX_GTK3
+// OXT-Beyond: [[ HiDPI ]] What the desktop itself says of its scale, whatever
+// GDK_SCALE is: the factor that GTK 3 programs scale their windows by, and how
+// much larger the desktop's fonts are for a program that does not (such as the
+// engine is for GTK). Both are 1 on a desktop that does not scale.
+void MCLinuxGetDesktopOwnScale(GdkDisplay *p_display, int &r_window_scale, int &r_font_scale);
+#endif
+
 // While one of these is in scope, a TERM signal (a desktop that logs out,
 // kill) is not answered between two statements of a script (dsklnx.cpp). It goes
 // around the browsers' loop, which can have a script run in the middle of a

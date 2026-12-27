@@ -305,3 +305,8 @@ gtk_color_dialog libgtk-3.so.0
 
 +gobject
 	g_object_ref_sink: (pointer) -> (pointer)
+
+# The size that GTK keeps for its Open and Save dialogs (lnxans.cpp)
++gio
+	@ g_settings_get
+	@ g_settings_set

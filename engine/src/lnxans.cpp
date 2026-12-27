@@ -367,6 +367,187 @@ void make_front_widget ( GtkWidget *p_widget)
 	
 
 
+#ifdef _LINUX_GTK3
+// OXT-Beyond: [[ HiDPI ]] The size of GTK's Open and Save dialogs on a desktop
+// that scales. For GTK the engine is a program that does not scale its windows
+// (MCLinuxInitGDK): its dialogs are as large as other programs' because the
+// desktop's fonts are larger. Their own size is not right by itself:
+//
+//  - The first time, GTK works it out from the font's size times the screen's
+//    resolution. At 200% both are twice as large, so the dialog had four times
+//    its width and height at 100%, and was larger than the screen.
+//  - GTK keeps the size, and the width of the list of places, for the next
+//    dialog of any GTK 3 program, in points of the desktop. The engine's were
+//    pixels: another program's dialog was too large after one of the engine's,
+//    and the engine's too small after one of another program.
+//
+// So GTK gets the size in pixels while it opens the dialog, and what it keeps
+// when the dialog is closed is turned into points. On a desktop that does not
+// scale nothing of this is done.
+
+// (Variadic functions, so the weak link gives pointers to them)
+typedef void (*g_settings_getPTR)(GSettings *settings, const gchar *key, const gchar *format, ...);
+typedef gboolean (*g_settings_setPTR)(GSettings *settings, const gchar *key, const gchar *format, ...);
+typedef void (*g_object_getPTR)(void *widget, const gchar *first_property_name, ...);
+extern g_settings_getPTR g_settings_get_ptr;
+extern g_settings_setPTR g_settings_set_ptr;
+extern g_object_getPTR g_object_get_ptr;
+extern "C" int initialise_weak_link_gio(void);
+
+struct MCLinuxFileDialogSize
+{
+	int width, height, x, y, places;
+
+	// GTK works the size out itself until it has kept one, with its place
+	bool IsKept(void) const
+	{
+		return width > 0 && height > 0 && x >= 0 && y >= 0;
+	}
+};
+
+// The settings of GTK's dialogs, nil when there is nothing to be done; what
+// they had before the dialog; and how many pixels a point of the desktop has.
+static GSettings *s_file_dialog_settings = nil;
+static MCLinuxFileDialogSize s_file_dialog_kept;
+static int s_file_dialog_scale = 1;
+static bool s_file_dialog_opening = false;
+
+static MCLinuxFileDialogSize file_dialog_get_size(void)
+{
+	MCLinuxFileDialogSize t_size;
+	g_settings_get_ptr(s_file_dialog_settings, "window-size", "(ii)", &t_size . width, &t_size . height);
+	g_settings_get_ptr(s_file_dialog_settings, "window-position", "(ii)", &t_size . x, &t_size . y);
+	g_settings_get_ptr(s_file_dialog_settings, "sidebar-width", "i", &t_size . places);
+	return t_size;
+}
+
+static void file_dialog_set_size(const MCLinuxFileDialogSize& p_size)
+{
+	g_settings_set_ptr(s_file_dialog_settings, "window-size", "(ii)", p_size . width, p_size . height);
+	g_settings_set_ptr(s_file_dialog_settings, "window-position", "(ii)", p_size . x, p_size . y);
+	g_settings_set_ptr(s_file_dialog_settings, "sidebar-width", "i", p_size . places);
+}
+
+// (g_settings_new ends the program if the schema is not installed)
+static GSettings *file_dialog_open_settings(void)
+{
+	static const char *s_schema_name = "org.gtk.Settings.FileChooser";
+	if (initialise_weak_link_gio() == 0)
+		return nil;
+	GSettingsSchemaSource *t_source;
+	t_source = g_settings_schema_source_get_default();
+	if (t_source == nil)
+		return nil;
+	GSettingsSchema *t_schema;
+	t_schema = g_settings_schema_source_lookup(t_source, s_schema_name, TRUE);
+	if (t_schema == nil)
+		return nil;
+	bool t_has_keys;
+	t_has_keys = g_settings_schema_has_key(t_schema, "window-size") &&
+					g_settings_schema_has_key(t_schema, "window-position") &&
+					g_settings_schema_has_key(t_schema, "sidebar-width");
+	g_settings_schema_unref(t_schema);
+	return t_has_keys ? g_settings_new(s_schema_name) : nil;
+}
+
+// The size that GTK works out on a desktop at 100%, in pixels of one at
+// p_scale: 60 by 45 characters of the font's size, which it takes times the
+// resolution twice (find_good_size_from_style in gtkfilechooserwidget.c)
+static void file_dialog_work_out_size(int p_scale, int& r_width, int& r_height)
+{
+	gchar *t_font = nil;
+	gint t_dpi = -1;
+	g_object_get_ptr(gtk_settings_get_default(), "gtk-font-name", &t_font, "gtk-xft-dpi", &t_dpi, NULL);
+
+	double t_points = 10;
+	if (t_font != nil)
+	{
+		PangoFontDescription *t_description;
+		t_description = pango_font_description_from_string(t_font);
+		if (!pango_font_description_get_size_is_absolute(t_description) && pango_font_description_get_size(t_description) > 0)
+			t_points = pango_font_description_get_size(t_description) / (double)PANGO_SCALE;
+		pango_font_description_free(t_description);
+		g_free(t_font);
+	}
+
+	double t_resolution;
+	t_resolution = (t_dpi > 0 ? t_dpi / 1024.0 : 96.0 * p_scale) / p_scale / 72.0;
+	
+	double t_character;
+	t_character = t_points * t_resolution * t_resolution + 0.5;
+	r_width = (int)(t_character * 60) * p_scale;
+	r_height = (int)(t_character * 45) * p_scale;
+}
+
+// Before the dialog is shown
+static void file_dialog_size_open(void)
+{
+	int t_window_scale, t_font_scale;
+	MCLinuxGetDesktopOwnScale(((MCScreenDC *)MCscreen) -> getDisplay(), t_window_scale, t_font_scale);
+	if (t_font_scale == 1)
+		return;
+	
+	s_file_dialog_settings = file_dialog_open_settings();
+	if (s_file_dialog_settings == nil)
+		return;
+	
+	s_file_dialog_scale = t_window_scale;
+	s_file_dialog_kept = file_dialog_get_size();
+	
+	MCLinuxFileDialogSize t_size;
+	t_size = s_file_dialog_kept;
+	t_size . places *= t_window_scale;
+	if (t_size . IsKept())
+	{
+		t_size . width *= t_window_scale;
+		t_size . height *= t_window_scale;
+	}
+	else
+	{
+		file_dialog_work_out_size(t_font_scale, t_size . width, t_size . height);
+		t_size . x = t_size . y = 0;
+	}
+	
+	file_dialog_set_size(t_size);
+	s_file_dialog_opening = true;
+}
+
+// GTK has read the size, and the dialog is on the screen: put back what was
+// kept, so that the pixels do not stay there if the engine ends before the
+// dialog does
+static void file_dialog_size_opened(void)
+{
+	if (!s_file_dialog_opening)
+		return;
+	
+	s_file_dialog_opening = false;
+	file_dialog_set_size(s_file_dialog_kept);
+}
+
+// GTK has closed the dialog, and kept its size
+static void file_dialog_size_closed(void)
+{
+	if (s_file_dialog_settings == nil)
+		return;
+	
+	file_dialog_size_opened();
+	
+	MCLinuxFileDialogSize t_size;
+	t_size = file_dialog_get_size();
+	if (t_size . width != s_file_dialog_kept . width || t_size . height != s_file_dialog_kept . height)
+	{
+		t_size . width = (t_size . width + s_file_dialog_scale / 2) / s_file_dialog_scale;
+		t_size . height = (t_size . height + s_file_dialog_scale / 2) / s_file_dialog_scale;
+	}
+	if (t_size . places != s_file_dialog_kept . places)
+		t_size . places = (t_size . places + s_file_dialog_scale / 2) / s_file_dialog_scale;
+	file_dialog_set_size(t_size);
+	
+	g_object_unref(s_file_dialog_settings);
+	s_file_dialog_settings = nil;
+}
+#endif
+
 GtkWidget * create_open_dialog (MCStringRef p_title , GtkFileChooserAction action)
 {
 	
@@ -393,6 +574,9 @@ static gboolean gtk_idle_callback (gpointer data)
 	MCscreen -> expose();
 	// (the dialog's loop runs in place of the engine's own)
 	MCS_answerendsignal();
+#ifdef _LINUX_GTK3
+	file_dialog_size_opened();
+#endif
 	return (true); 
 }
 
@@ -415,6 +599,10 @@ void run_dialog(GtkWidget *dialog, MCStringRef &r_value)
 	// TODO : This needs to be changed to a proper callback function : gdk_event_handler_set()
 	guint t_idle_id;
 	t_idle_id = g_timeout_add(100, gtk_idle_callback, NULL);
+
+#ifdef _LINUX_GTK3
+	file_dialog_size_open();
+#endif
 
 	gint t_response;
 	t_response = gtk_dialog_run(GTK_DIALOG (dialog));
@@ -465,6 +653,9 @@ void close_dialog ( GtkWidget *dialog )
 {
 	
 	gtk_widget_destroy(dialog);
+#ifdef _LINUX_GTK3
+	file_dialog_size_closed();
+#endif
 
 	while (gtk_events_pending())
 		gtk_main_iteration();
