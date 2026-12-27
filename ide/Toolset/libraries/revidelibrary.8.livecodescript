@@ -10593,13 +10593,44 @@ private function __revIDEDrawingPoint pMatrix, pX, pY, pLeft, pTop, pScaleX, pSc
    return round(pLeft + tX * pScaleX) & comma & round(pTop + tY * pScaleY)
 end __revIDEDrawingPoint
 
+-- OXT-Beyond: what to tell the user about a snapshot of the screen that lacks
+-- what other programs show, by the result of "import snapshot": macOS and
+-- Linux desktops that use Wayland leave it to the user whether a program sees
+-- the whole screen. Empty when nothing is missing
+function revIDESnapshotWarning pResult
+   local tText
+   switch pResult
+      case "screen not allowed"
+         put "Parts of this snapshot are missing, because OXT-Beyond is not allowed to see the whole screen." into tText
+         if the platform is "MacOS" then
+            put return & return & "To allow it, open System Settings > Privacy & Security > Screen & System Audio Recording, turn OXT-Beyond on there, and start it again." after tText
+         else
+            put return & return & "You can allow it in the settings of your desktop." after tText
+         end if
+         return revIDELocalise(tText)
+      case "screen not available"
+         return revIDELocalise("Parts of this snapshot are missing, because your desktop does not give OXT-Beyond a picture of the whole screen.")
+   end switch
+   return empty
+end revIDESnapshotWarning
+
 on revIDEImportSnapshot pScope, pObjectID
+   local tError, tWarning
    if pScope is not among the items of "screen,object" then put "screen" into pScope
    
    set the defaultstack to the topstack
    switch pScope
       case "screen"
-         import snapshot
+         try
+            import snapshot
+         catch tError
+            -- OXT-Beyond: no picture was wanted when the user presses Escape
+            -- in place of drawing the area (EE-0903)
+            if item 1 of line 1 of tError is 903 then exit revIDEImportSnapshot
+            throw tError
+         end try
+         put revIDESnapshotWarning(the result) into tWarning
+         if tWarning is not empty then answer warning tWarning
          break
       case "object"
          if pObjectID is empty then exit revIDEImportSnapshot
