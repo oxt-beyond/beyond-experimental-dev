@@ -8,6 +8,7 @@
 # there, through the test library's requirements
 # (tests/_testlib.livecodescript), and is not here.
 
+lcs: core/array/array: TestKeyWithAMicroSign  # 9.6.3 does not find a key with a micro sign when the text that asks for it had a special character before; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/array/array: TestLegacyEncodeKeepsTheKeys  # 9.6.3 makes the array's own keys "?" in an arrayEncode with a version before 7.0; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/array/keyword-keys: TestKeysThatAlreadyCompiled  # 9.6.3 cannot compile the script: a word of the language as a key in brackets, new in 0.2.8-dp.3 (#627)
 lcs: core/array/keyword-keys: TestKeysThatStillFail  # 9.6.3 cannot compile the script: a word of the language as a key in brackets, new in 0.2.8-dp.3 (#627)
@@ -54,6 +55,11 @@ lcs: core/array/literals: TestWhereAnExpressionGoes
 lcs: core/array/literals: TestWithArrayOperations
 lcs: core/array/setop-not-a-container: TestSetOpOnALiteralIsAnError  # 9.6.3 crashes on union, intersect or difference of a name that is no variable (QC 23415); fixed in OXT-Beyond's engine (December 2026)
 lcs: core/array/setop-not-a-container: TestSetOpOnANameThatIsNoVariableIsAnError  # 9.6.3 crashes on union, intersect or difference of a name that is no variable (QC 23415); fixed in OXT-Beyond's engine (December 2026)
+lcs: core/array/split-with-keys: TestDelimiterThatIsFarAway  # 9.6.3 takes a minute and more for it; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/array/split-with-keys: TestEmptyLine  # 9.6.3 writes past its memory when the last line of the text is empty, or shorter than the second delimiter, and can go on; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/array/split-with-keys: TestManyEmptyLines  # 9.6.3 writes past its memory when the last line of the text is empty, or shorter than the second delimiter, and can go on; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/array/split-with-keys: TestTextWithASpecialCharacter  # 9.6.3 looks for the end of a value in the wrong place, when the second delimiter has the first one in it; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/array/split: TestSplitByColumnWhereFewRowsHaveATab  # 9.6.3 takes a minute and more for it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/chunks/byte-put-unicode: TestDeleteByteOfUnicodeText  # 9.6.3 puts into byte N of Unicode text at code unit N, not char N; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/chunks/byte-put-unicode: TestPutBinaryDataIntoByteOfUnicodeText  # 9.6.3 puts into byte N of Unicode text at code unit N, not char N; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/chunks/byte-put-unicode: TestPutIntoByteAfterAnAccent  # 9.6.3 puts into byte N of Unicode text at code unit N, not char N; fixed in OXT-Beyond's engine (December 2026)
@@ -68,7 +74,13 @@ lcs: core/chunks/char-emoji: TestLegacyCharBreaks  # 9.6.3 cannot compile the sc
 lcs: core/chunks/char-emoji: TestLegacyCharBreaksNameAsBefore  # 9.6.3 cannot compile the script: the global legacyCharBreaks, new in OXT-Beyond (December 2026)
 lcs: core/chunks/char-emoji: TestZwjSequenceIsOneChar  # 9.6.3 cannot compile the script: the global legacyCharBreaks, new in OXT-Beyond (December 2026)
 lcs: core/chunks/compound: TestBytesOfAChunkOfUnicodeText  # 9.6.3 takes byte N of a chunk of Unicode text from the wrong place (LiveCode bug 22651); fixed in OXT-Beyond's engine (#742)
+lcs: core/chunks/container-errors: TestArrayAsTheKey  # 9.6.3 stops when the key of an array has a mistake in it and a part of that element gets something; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/chunks/container-errors: TestDivisionByZeroInTheKey  # 9.6.3 stops when the key of an array has a mistake in it and a part of that element gets something; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/chunks/container-errors: TestNumbersOfThePart  # 9.6.3 stops when the key of an array has a mistake in it and a part of that element gets something; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/chunks/container-errors: TestSecondKeyIsWrong  # 9.6.3 stops when the key of an array has a mistake in it and a part of that element gets something; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/chunks/container-errors: TestThrowInTheKey  # 9.6.3 stops when the key of an array has a mistake in it and a part of that element gets something; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/chunks/cut: TestCutVar
+lcs: core/chunks/far-away: TestLineThatIsFarAway  # 9.6.3 takes ten seconds for it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/constants/expressions: TestArrays  # 9.6.3 cannot compile the script: constant expressions, new in beyond-experimental (#10)
 lcs: core/constants/expressions: TestBadValue  # 9.6.3 cannot compile the script: constant expressions, new in beyond-experimental (#10)
 lcs: core/constants/expressions: TestDefaultLocalProperties  # 9.6.3 cannot compile the script: constant expressions, new in beyond-experimental (#10)
@@ -151,8 +163,12 @@ lcs: core/engine-lcb/callbacks: TestHandlerReturnsAComparison  # 9.6.3 gives C c
 lcs: core/engine/android-permissions: TestAPermissionInNoGroupExists  # the runtimes asset's Java layer (0.2.8-dp.2's, which a 9.6.3 build uses) finds a permission only in a permission group, and Android 10 and newer list INTERNET in none
 lcs: core/engine/android-permissions: TestAPermissionInNoGroupIsHeld  # the runtimes asset's Java layer (0.2.8-dp.2's, which a 9.6.3 build uses) finds a permission only in a permission group, and Android 10 and newer list INTERNET in none
 lcs: core/engine/android-permissions: TestAskingForAPermissionInNoGroup  # the runtimes asset's Java layer (0.2.8-dp.2's, which a 9.6.3 build uses) finds a permission only in a permission group, and Android 10 and newer list INTERNET in none
+lcs: core/engine/dynamic-path: TestTheCardIsDeletedOnTheWay  # 9.6.3 stops when the card that a handler with the dynamicPaths went to is deleted; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/engine/dynamic-path: TestTheCardIsDeletedOnTheWayInHyperTalk  # 9.6.3 stops when the card that a handler with the dynamicPaths went to is deleted; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/engine/element-append: TestBuildingALongElement  # 9.6.3 copies the whole element for each put after or before it, so a long one takes the square of its length to build; fixed in OXT-Beyond's engine (#749)
 lcs: core/engine/engine: TestEffectiveRectIsUpdatedWhileScreenIsLocked
+lcs: core/engine/execution-contexts: TestDebugContextHasEnded  # 9.6.3 stops when it is asked for a debugContext that is not there; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/engine/execution-contexts: TestDebugContextOfNobody  # 9.6.3 stops when it is asked for a debugContext that is not there; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/engine/hypertalk-compatible: TestHyperTalkCompatibleArithmetic
 lcs: core/engine/hypertalk-compatible: TestHyperTalkCompatibleBackgroundOrder
 lcs: core/engine/hypertalk-compatible: TestHyperTalkCompatibleCardId
@@ -187,6 +203,24 @@ lcs: core/engine/properties-prop: TestPropertiesOfTemplateEPS  # 9.6.3 quits on 
 lcs: core/engine/properties-prop: TestPropertiesOfTemplateVideoClip  # 9.6.3 quits on these properties (issue 518)
 lcs: core/engine/properties-prop: TestSetPropertiesOfTemplateEPSRoundTrip  # 9.6.3 quits on these properties (issue 518)
 lcs: core/engine/send: TestSendDeleteMeAndGoOn  # 9.6.3's engine stops the app; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/behavior-changes: TestAnotherButtonGetsTheOldId  # 9.6.3 does not see that a behavior has another id; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/behavior-changes: TestAnotherStackGetsTheOldName  # 9.6.3 does not see that the behavior's stack has another name; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/behavior-changes: TestBehaviorGetsAnotherId  # 9.6.3 does not see that a behavior has another id, and goes on with what is gone; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/execution/behavior-changes: TestBehaviorIsReplacedByItsBehavior  # 9.6.3 goes on with a behavior's script variables after another behavior has taken it away, and writes to memory that it has given back; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/execution/behavior-changes: TestBehaviorIsTakenAwayByItsBehavior  # 9.6.3 goes on with a behavior's script variables after another behavior has taken it away, and writes to memory that it has given back; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/behavior-changes: TestBehaviorOfAChangedIdGetsABehavior  # 9.6.3 does not see that a behavior has another id, and goes on with what is gone; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/behavior-changes: TestBehaviorOfAChangedIdIsDeleted  # 9.6.3 does not see that a behavior has another id, and goes on with what is gone; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/behavior-changes: TestBehaviorOfAChangedIdIsUsedAndDeleted  # 9.6.3 does not see that a behavior has another id, and goes on with what is gone; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/execution/behavior-changes: TestBehaviorOfTheBehaviorIsReplaced  # 9.6.3 goes on with a behavior's script variables after another behavior has taken it away, and writes to memory that it has given back; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/behavior-changes: TestBehaviorsInACircle  # 9.6.3 stops when behaviors in a stack file lead back to themselves; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/behavior-changes: TestBehaviorsStackIsRenamed  # 9.6.3 stops when a behavior's handler gives its own stack another name; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/behavior-changes: TestContextsWhenTheStackIsRenamed  # 9.6.3 stops when a behavior's handler gives its own stack another name; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/execution/behavior-changes: TestPassedToTheThirdBehavior  # 9.6.3 goes on with a behavior's script variables after another behavior has taken it away, and writes to memory that it has given back; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/execution/behavior-variables: TestAskedWhileItRuns  # 9.6.3 writes to memory that it has given back when a behavior's handler asks for a value at the behavior, and can go on; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/behavior-variables: TestBehaviorOfABehavior  # 9.6.3 forgets the script variables of all objects with a behavior when something is asked of it or sent to it; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/behavior-variables: TestSomethingIsSentToTheBehavior  # 9.6.3 forgets the script variables of all objects with a behavior when something is asked of it or sent to it; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/behavior-variables: TestSomethingWrongIsSentToTheBehavior  # 9.6.3 forgets the script variables of all objects with a behavior when something is asked of it or sent to it; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/behavior-variables: TestTheBehaviorIsAsked  # 9.6.3 forgets the script variables of all objects with a behavior when something is asked of it or sent to it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/execution/deletion-in-messages: TestACardDeletesItselfWhenItCloses  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/execution/deletion-in-messages: TestDeleteAGroupOfSeveralCards  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/execution/deletion-in-messages: TestDeleteAGroupThatIsEdited  # 9.6.3 stops when a handler deletes what the engine is still busy with; fixed in OXT-Beyond's engine (December 2026)
@@ -215,6 +249,10 @@ lcs: core/execution/errors: TestAnErrorAfterAScriptThatDoesNotCompile  # 9.6.3 t
 lcs: core/execution/errors: TestAnErrorInAMessageOfTheEngine  # 9.6.3 tells an error in a message of the engine once more with the next one; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/execution/errors: TestAnErrorInErrorDialog  # 9.6.3 tells an error in errorDialog once more with the next one; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/execution/errors: TestThrow  # in 9.6.3 an error that is caught and thrown again tells nothing of where it was; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/handler-frames: TestParameterNamedIt  # 9.6.3 stops at get in a handler with a parameter named it that was not given; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/preserve-variables: TestBehavior  # 9.6.3 forgets the script variables of all objects with a behavior when something is asked of it or sent to it; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/preserve-variables: TestBesideMultiLineText  # 9.6.3 cannot compile the script: text of several lines, new in Experimental
+lcs: core/execution/preserve-variables: TestNewVariableOfABehaviorIsSet  # 9.6.3 stops when a behavior has a new script variable; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/execution/recursion-depth: TestRecursionInThisEngine  # 9.6.3 forgets an error in a catch that has a finally after it; fixed in OXT-Beyond's engine (#77)
 lcs: core/field/autotab: TestAutoTabReturnGoesRound
 lcs: core/field/bidi-isolates: TestPDIAfterAClosedIsolate
@@ -247,6 +285,7 @@ lcs: core/field/formattedBaseline: TestBaselineSendsGetProp  # the formattedBase
 lcs: core/field/formattedBaseline: TestBaselinesStepAsTheLinesDo  # the formattedBaseline of a field line, new in #665; 9.6.3 reads it as a custom property
 lcs: core/field/found-in-unopened-stack: TestFoundLineInAFieldThatIsNotOpen  # 9.6.3 crashes: the foundLine of a field whose stack was never opened; fixed in OXT-Beyond's engine (#771)
 lcs: core/field/found-in-unopened-stack: TestFoundLineOfTheFirstAndLastLines  # 9.6.3 crashes: the foundLine of a field whose stack was never opened; fixed in OXT-Beyond's engine (#771)
+? lcs: core/field/interactive-mutation: TestReplaceStyledTextWithFocus  # 9.6.3 reads the text of a field from memory that it has given back, which can crash it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/layout-after-edits: TestBoxStaysInTheField  # 9.6.3 draws the box of text that is partly out of view across the card; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/field/layout-after-edits: TestEditsLaidOut  # an edit of this test can end 9.6.3's engine: it lays out too little of a field again; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/field/layout-after-edits: TestGridBelowAHiddenLine  # 9.6.3's engine hangs: hGrid below a last line that is hidden; fixed in OXT-Beyond's engine (December 2026)
@@ -285,6 +324,8 @@ lcs: core/field/markdownText: TestQuoteAndCode  # the markdownText of a field, n
 lcs: core/field/markdownText: TestSetextHeadings  # the markdownText of a field, new in 0.2.8-dp.3 (#627); 9.6.3 reads it as a custom property
 lcs: core/field/markdownText: TestUnicode  # the markdownText of a field, new in 0.2.8-dp.3 (#627); 9.6.3 reads it as a custom property
 lcs: core/field/measured-widths: TestWidthOfTextThatHasNone  # 9.6.3 gives a text that has no width another one's, once its table of widths is full; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/field/metadata-is-not-changed: TestLinkTextIsNotChangedByAVariable  # 9.6.3 changes the metadata and the linkText of a field's text with the variable that they were put into; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/field/metadata-is-not-changed: TestMetadataIsNotChangedByAVariable  # 9.6.3 changes the metadata and the linkText of a field's text with the variable that they were put into; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/return-before-image: TestReturnBeforeFirstCharImage
 lcs: core/field/return-before-image: TestReturnBeforeImageInParagraph
 lcs: core/field/return-before-image: TestReturnBeforeImageKeepsStyles
@@ -432,6 +473,7 @@ lcs: core/graphics/drawing: TestDrawingPolygonCounts
 lcs: core/graphics/effects-gradients: TestEffectArrayWithAWrongValue  # 9.6.3 gives an effect what was in memory when a key of it is set to a value of the wrong kind; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/effects-gradients: TestEffectKeyToAWrongValue  # 9.6.3 gives an effect what was in memory when a key of it is set to a value of the wrong kind; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/effects-gradients: TestGradientKeyToAWrongValue  # 9.6.3 gives a gradient what was in memory when its mirror, wrap or repeat is set to a value of the wrong kind; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/graphics/graphics: TestColorNamesWithSpaces  # 9.6.3 takes a minute and more for it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/label-direction: TestLabelsOfGroupsAndTabs  # 9.6.3 draws the Hebrew and Arabic letters in the labels of groups and tabs back to front; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/label-direction: TestPlacesOfTheWordsInALabel  # 9.6.3 has the words of such a label in each other's places when there is a number in it; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/graphics/new-gradients: TestNewGradientColors  # 9.6.3's second colour of a new gradient is what was in memory; fixed in OXT-Beyond's engine (December 2026)
@@ -597,6 +639,7 @@ lcs: core/interface/usedesktopappearance: TestUseDesktopAppearanceSet
 lcs: core/interface/usesystemwindowcolor: TestUseSystemWindowColorDefault
 lcs: core/interface/usesystemwindowcolor: TestUseSystemWindowColorNotABoolean
 lcs: core/interface/usesystemwindowcolor: TestUseSystemWindowColorSet
+lcs: core/logic/logic: TestOrderOfAMicroSign  # 9.6.3 puts a micro sign in two places in the order of letters, by what the text had in it before; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/logic/number-comparisons: TestNANByStackHyperTalkCompatible  # 9.6.3 has no hyperTalkCompatible, which OXT-Beyond added
 lcs: core/math/errors: TestBaseConvertError
 lcs: core/math/random: TestEncryptionLeavesTheSeedAlone  # 9.6.3 sets the randomSeed to what was in memory at the first use of encryption; fixed in OXT-Beyond's engine (December 2026)
@@ -653,14 +696,32 @@ lcs: core/strings/characters-taken-out: TestPlaceOfCharacterThatIsWrittenInTwoWa
 lcs: core/strings/characters-taken-out: TestPlaceOfOneCharacter  # 9.6.3's offset of one special character finds it where it is not, or not where it is; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/characters-taken-out: TestSignThatIsALetter  # 9.6.3 takes a text for another one, or for no number, once a special character was taken out of it or its characters were counted; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/characters-taken-out: TestTextTheSpaceWasTakenOutOf  # 9.6.3 takes a text for another one, or for no number, once a special character was taken out of it or its characters were counted; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/strings/chars-of-long-texts: TestEachCharByItsNumber  # 9.6.3 takes a minute and more for it; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/strings/chars-of-long-texts: TestMoreThanOneCodepointAmongThem  # 9.6.3 finds more than one letter among the codepoints of a text or not, by how it holds the text; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/strings/chars-of-long-texts: TestTextThatGrows  # 9.6.3 takes a minute and more for it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/codepointchunk: TestCodepointChunkAfterSurrogatePair  # 9.6.3's codepoint chunks are wrong after an emoji, fixed in #694
 lcs: core/strings/codepointchunk: TestCodepointChunkChange  # 9.6.3's codepoint chunks are wrong after an emoji, fixed in #694
 lcs: core/strings/codepointchunk: TestCodepointChunkMatchesRepeatForEach  # 9.6.3's codepoint chunks are wrong after an emoji, fixed in #694
+lcs: core/strings/empty-text-is-not-changed: TestBytesBehindAnEmptyVariable  # 9.6.3 makes text of the bytes behind an empty variable once a script has gone through the words of an empty text; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/filter: TestBug15443
+lcs: core/strings/filter: TestFilterWildcardAccentedLetter  # 9.6.3 finds no accented letter behind a "*" with the caseSensitive; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/strings/filter: TestFilterWithManyStars  # 9.6.3 takes a minute and more for it; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/strings/format: TestFormatEndsInBackslash  # 9.6.3's format reads past a "\" at the end; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/format: TestFormatManyFlags  # 9.6.3's engine stops the app: format with \x and one digit, or with many flags; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/format: TestFormatOneHexDigit  # 9.6.3's engine stops the app: format with \x and one digit, or with many flags; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/format: TestFormatWideIntegers # 9.6.3's engine cuts %d and its kin to 32 bits; OXT-Beyond's keeps the whole number (#583)
+lcs: core/strings/held-in-different-ways: TestCommands  # 9.6.3 gives other answers for a text that had a special character in it before; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/strings/held-in-different-ways: TestExpressions  # 9.6.3 writes past its memory when it makes UTF-32 of an empty text after a script has gone through the words of one, and can go on; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/strings/itemoffset: TestItemOffsetAfterItemsToSkip  # 9.6.3 gives 0 for the first item behind those to skip, with the wholeMatches; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/strings/joined-characters: TestContainsBehindAJoiner  # 9.6.3 takes a part of an emoji for the whole of it, or leaves a part of it; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/strings/joined-characters: TestItemsBeforeAJoiner  # 9.6.3 takes a part of an emoji for the whole of it, or leaves a part of it; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/strings/joined-characters: TestLetterWithManyMarks  # 9.6.3 stops at a letter with some 255 accents; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/strings/joined-characters: TestReplaceBeforeAJoiner  # 9.6.3 takes a part of an emoji for the whole of it, or leaves a part of it; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/strings/joined-characters: TestSplitBeforeAJoiner  # 9.6.3 takes a part of an emoji for the whole of it, or leaves a part of it; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/strings/letters-taken-apart: TestFilterWithManyMarks  # 9.6.3 finds a letter that is two characters for Unicode where only its first one is; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/strings/letters-taken-apart: TestOffset  # 9.6.3 finds a letter that is two characters for Unicode where only its first one is; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/strings/letters-taken-apart: TestOffsetOfAMark  # 9.6.3 finds a letter that is two characters for Unicode where only its first one is; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/strings/letters-taken-apart: TestTheLetterWithoutItsMark  # 9.6.3 finds a letter that is two characters for Unicode where only its first one is; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/matches: TestMatchesCustomProperty
 lcs: core/strings/matches: TestMatchesErrorsAsBefore
 lcs: core/strings/matches: TestMatchesHandlers
@@ -696,6 +757,8 @@ lcs: core/strings/sort-by-error: TestAnErrorTheKeyCaughtIsNotReported  # 9.6.3 e
 lcs: core/strings/sort-by-error: TestFailingKeyInAnExpressionReportsTheFirstError  # 9.6.3 ends the sort with an EMPTY error when the key's function fails (QC 24321); fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/sort-by-error: TestSortContainerByFailingKeyReportsTheError  # 9.6.3 ends the sort with an EMPTY error when the key's function fails (QC 24321); fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/sort-by-error: TestSortFieldByFailingKeyReportsTheError  # 9.6.3 ends the sort with an EMPTY error when the key's function fails (QC 24321); fixed in OXT-Beyond's engine (December 2026)
+lcs: core/strings/utf-32: TestDecodeUTF32WithBytesMissing  # 9.6.3 reads past the end of the bytes; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/strings/utf-32: TestEncodeEmptyUTF32AfterLookingForWords  # 9.6.3 writes past its memory when it makes UTF-32 of an empty text after a script has gone through the words of one, and can go on; fixed in OXT-Beyond's engine (December 2026)
 lcs: extensions/libraries/async-freeze: TestFreezeOfAFolderTree  # 9.6.3 has no background jobs (the engine functions the library binds to are new); skips until a release's IDE has the library
 lcs: extensions/libraries/async-freeze: TestFreezeOfALargeFile  # 9.6.3 has no background jobs (the engine functions the library binds to are new); skips until a release's IDE has the library
 lcs: extensions/libraries/async: TestAppendFile  # 9.6.3 has no background jobs (the engine functions the library binds to are new); skips until a release's IDE has the library
