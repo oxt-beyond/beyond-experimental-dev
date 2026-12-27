@@ -139,6 +139,34 @@ MCScriptThrowInvalidValueForReturnValueError(MCScriptInstanceRef p_instance,
 }
 
 bool
+MCScriptThrowHandlerIsGoneError(void)
+{
+	return MCErrorThrowGeneric(MCSTR("the handler's widget or extension no longer exists"));
+}
+
+// Whether the last error that handlers were too deep may still be pending.
+static bool s_too_deep = false;
+
+bool
+MCScriptThrowTooDeepError(void)
+{
+	s_too_deep = true;
+	return MCErrorThrowGeneric(MCSTR("too much recursion"));
+}
+
+bool
+MCScriptIsTooDeepErrorPending(void)
+{
+	if (s_too_deep &&
+		!MCErrorIsPending())
+	{
+		s_too_deep = false;
+	}
+	
+	return s_too_deep;
+}
+
+bool
 MCScriptThrowNotAHandlerValueError(MCValueRef p_provided_value)
 {
 	return MCErrorCreateAndThrow(kMCScriptNotAHandlerValueErrorTypeInfo,

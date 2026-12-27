@@ -43,6 +43,10 @@ typedef bool (*MCScriptForEachBuiltinModuleCallback)(void *p_context, MCScriptMo
 
 typedef bool (*MCScriptLoadLibraryCallback)(MCScriptModuleRef module, MCStringRef name, MCSLibraryRef& r_library);
 
+// Whether the stack that 'here' is on, a variable of the function that asks, is so full
+// that no other handler is to be called.
+typedef bool (*MCScriptCallStackCallback)(void *here);
+
 typedef void *(*MCScriptWidgetEnterCallback)(MCScriptInstanceRef instance, void *host_ptr);
 typedef void (*MCScriptWidgetLeaveCallback)(MCScriptInstanceRef instance, void *host_ptr, void* p_cookie);
 
@@ -52,6 +56,8 @@ void MCScriptFinalize(void);
 bool MCScriptForEachBuiltinModule(MCScriptForEachBuiltinModuleCallback p_callback, void *p_context);
 
 void MCScriptSetLoadLibraryCallback(MCScriptLoadLibraryCallback callback);
+
+void MCScriptSetCallStackCallback(MCScriptCallStackCallback callback);
 
 MCSLibraryRef MCScriptGetLibrary(void);
 

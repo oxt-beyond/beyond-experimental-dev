@@ -38,6 +38,8 @@
 
 #include "script-execute.hpp"
 
+size_t MCScriptExecuteContext::s_frames_size = 0;
+
 typedef void (*__MCScriptValueDrop)(void *);
 
 static void __MCScriptDropValueRef(void *p_value)
@@ -1074,6 +1076,20 @@ MCScriptExecuteContext::BoxingConvert(const MCResolvedTypeInfo& p_slot_type,
 	{
 		r_new_value = MCValueRetain(kMCNull);
 	}
+	else if (MCTypeInfoIsHandler(p_slot_type.type) &&
+			 MCHandlerTypeInfoIsForeign(p_slot_type.type))
+	{
+		// This is the address of a function, and there is no handler value for
+		// one that isn't a handler's.
+		if (*(void **)p_slot_ptr != nil)
+		{
+			MCErrorThrowGeneric(MCSTR("a function of a library cannot be used as a handler"));
+			Rethrow();
+			return false;
+		}
+		
+		r_new_value = MCValueRetain(kMCNull);
+	}
 	else
 	{
 		// This is not a foreign slot type, so we just take the valueref value.
@@ -1101,9 +1117,13 @@ MCScriptExecuteContext::UnboxingConvert(MCValueRef p_value,
 	{
 		if (MCTypeInfoIsForeign(p_slot_type.type))
 		{
-			// The value is foreign, so if it has an initializer - use it.
+			// The value is foreign, so if it has an initializer - use it. If it
+			// has none it is zero, should the function not set it.
 			const MCForeignTypeDescriptor *t_desc =
 					MCForeignTypeInfoGetDescriptor(p_slot_type.type);
+			
+			MCMemoryClear(x_slot_ptr,
+						  t_desc->size);
 			
 			if (t_desc->initialize != nil)
 			{
@@ -1181,10 +1201,14 @@ MCScriptExecuteContext::UnboxingConvert(MCValueRef p_value,
 		else
 		{
 			// If the source value is null, then it must mean the target type
-			// is nullable.
+			// is nullable. (A C number is not, though it can be 'optional')
 			if (p_value == kMCNull)
 			{
-				if (!t_slot_desc->initialize(x_slot_ptr))
+				if (t_slot_desc->initialize == nil)
+				{
+					x_slot_ptr = nil;
+				}
+				else if (!t_slot_desc->initialize(x_slot_ptr))
 				{
 					Rethrow();
 					return false;

@@ -451,6 +451,11 @@ Exec_stat MCEngineHandleLibraryMessage(MCNameRef p_message, MCParameter *p_param
     MCLoadedExtension *t_ext;
     t_ext = *(MCLoadedExtension **)MCForeignValueGetContentsPtr(t_ptr);
     
+    // OXT-Beyond: what the handler calls may unload its extension. (The instance holds
+    // the module, and that holds the signature)
+    MCAutoScriptInstanceRef t_instance(t_ext -> instance);
+    MCScriptModuleRef t_module = MCScriptGetModuleOfInstance(*t_instance);
+    
     MCObject *t_target = nil;
     if (MCtargetptr)
         t_target = MCtargetptr;
@@ -465,7 +470,7 @@ Exec_stat MCEngineHandleLibraryMessage(MCNameRef p_message, MCParameter *p_param
     MCExecStatOfOthers t_stat_of_others(ctxt);
     
     MCTypeInfoRef t_signature;
-    MCScriptQueryHandlerSignatureOfModule(t_ext -> module, p_message, t_signature);
+    MCScriptQueryHandlerSignatureOfModule(t_module, p_message, t_signature);
     
     uindex_t t_arg_count;
     t_arg_count = MCHandlerTypeInfoGetParameterCount(t_signature);
@@ -534,7 +539,7 @@ Exec_stat MCEngineHandleLibraryMessage(MCNameRef p_message, MCParameter *p_param
     MCValueRef t_result;
     t_result = nil;
     if (t_success &&
-        MCScriptCallHandlerInInstance(t_ext -> instance, p_message, t_arguments . Ptr(), t_arguments . Size(), t_result))
+        MCScriptCallHandlerInInstance(*t_instance, p_message, t_arguments . Ptr(), t_arguments . Size(), t_result))
     {
         t_param = p_parameters;
         for(uindex_t i = 0; i < t_arg_count && t_success; i++)
@@ -1562,6 +1567,7 @@ MCExtensionInitialize(void)
 	MCextensionshandlermap = nil;
 
     MCScriptSetLoadLibraryCallback(MCEngineLoadLibrary);
+    MCScriptSetCallStackCallback(MCCallStackIsNearlyFull);
     
     return MCScriptForEachBuiltinModule([](void *p_context, MCScriptModuleRef p_module) {
         if (MCScriptIsModuleALibrary(p_module) ||

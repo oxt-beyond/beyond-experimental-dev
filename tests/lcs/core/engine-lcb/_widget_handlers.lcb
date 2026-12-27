@@ -1,0 +1,61 @@
+/*
+Copyright (C) 2026 OXT-Beyond contributors.
+
+This file is part of OXT-Beyond.
+
+OXT-Beyond is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License v3 as published by the Free
+Software Foundation.
+
+OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License
+along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
+
+-- A widget that gives its handlers to a library (handlers.livecodescript)
+widget com.livecode.lcs_tests.core.engine_lcb.widget_handlers
+
+use com.livecode.foreign
+use com.livecode.widget
+use com.livecode.lcs_tests.core.engine_lcb.handlers
+
+metadata version is "1.0.0"
+metadata author is "OXT-Beyond"
+metadata title is "Widget Handlers"
+
+private variable mAnswer as String
+
+property handlersAnswer get mAnswer set mAnswer
+property handlersGiven get GiveThem
+
+-- (These have handlers that aren't the widget's own)
+foreign handler HandlersFromC() returns optional any binds to "MCProperListCreateMutable"
+foreign handler HandlersToC(in pValue as any) returns nothing binds to "MCValueRetain"
+property handlersOfC get HandlersFromC set HandlersToC
+property handlersOfLibrary get TestHandlersCallKept
+
+handler Answer() returns optional any
+	return mAnswer
+end handler
+
+handler GoOn(in pContext as optional Pointer, in pElement as optional any) returns CBool
+	return mAnswer is not ""
+end handler
+
+handler GiveThem() returns Boolean
+	put Answer into gKeptHandler
+	put GoOn into gKeptCallback
+	return true
+end handler
+
+public handler OnCreate()
+	put "the widget's" into mAnswer
+end handler
+
+public handler OnPaint()
+end handler
+
+end widget

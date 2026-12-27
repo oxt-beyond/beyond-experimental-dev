@@ -291,9 +291,27 @@ private:
         ~Frame(void);
 	};
 	
+	// Create a frame for the given handler, with all of its slots unassigned.
+	// Throws an error, and returns nil, if there is no memory for it, or if
+	// handlers have called each other so often that it would be the frame of
+	// a handler that calls itself without end.
+	Frame *CreateFrame(MCScriptInstanceRef instance,
+					   MCScriptHandlerDefinition *handler);
+	
+	// The memory that all frames take, and the most that they may. (That is
+	// enough for some millions of them: a handler may be very deep, if it ends)
+	static size_t s_frames_size;
+	static const size_t kMaxFramesSize =
+			size_t(sizeof(void *) == 8 ? 256 : 128) * 1024 * 1024;
+	
+	// The number of frames that are in the error of handlers that were too deep.
+	static const uindex_t kMaxFramesInTooDeepError = 100;
+	
 	/////////
 	
 	bool m_error;
+	// (handlers were too deep, so not all of the frames are in the error)
+	bool m_too_deep;
 	Frame *m_frame;
     const byte_t *m_bytecode_ptr;
 	const byte_t *m_next_bytecode_ptr;
@@ -310,6 +328,7 @@ private:
 inline
 MCScriptExecuteContext::MCScriptExecuteContext(void)
 	: m_error(false),
+	  m_too_deep(false),
 	  m_frame(nil),
 	  m_bytecode_ptr(nil),
 	  m_next_bytecode_ptr(nil),
@@ -714,26 +733,17 @@ MCScriptExecuteContext::PushFrame(MCScriptInstanceRef p_instance,
 	MCLog("Push frame for handler %u", p_handler_def->index);
 #endif
 	
-    MCAutoPointer<Frame> t_new_frame = new (nothrow) Frame;
-    if (*t_new_frame == nil ||
-        !MCMemoryNewArray(p_handler_def->slot_count,
-                          t_new_frame->slots))
+    MCAutoPointer<Frame> t_new_frame(CreateFrame(p_instance,
+                                                 p_handler_def));
+    if (*t_new_frame == nil)
     {
-        Rethrow();
         return;
     }
 	
-    // Set up the new frame. Notice that we don't retain the instance - this is
-    // because there is no need. If we are executing a handler in an instance then
-    // either it will be in a module used by the current module - in which case the
-    // reference retained by the entry point to the VM is sufficient - or it will
-    // be a via retained handler ref in a register.
+    // Set up the new frame.
     t_new_frame->caller = m_frame;
-    t_new_frame->instance = p_instance;
-    t_new_frame->handler = p_handler_def;
     t_new_frame->return_address = GetNextAddress();
     t_new_frame->result = p_result_reg;
-    t_new_frame->mapping = nil;
     
     // Fetch the handler signature.
     MCTypeInfoRef t_signature =
@@ -1000,22 +1010,32 @@ MCScriptExecuteContext::Enter(MCScriptInstanceRef p_instance,
 	MCLog("Enter frame for handler %u", p_handler_def->index);
 #endif
 	
-	MCAutoPointer<Frame> t_new_frame = new (nothrow) Frame;
-	if (*t_new_frame == nil ||
-		!MCMemoryNewArray(p_handler_def->slot_count,
-						  t_new_frame->slots))
+	// A C function that calls a handler again, after that has gone too deep, would
+	// have it go as deep once more. (A sort does: it goes on with its next pair)
+	if (MCScriptIsTooDeepErrorPending())
 	{
 		Rethrow();
 		return;
 	}
 	
+	if (MCScriptIsCallStackNearlyFull())
+	{
+		m_too_deep = true;
+		Rethrow(MCScriptThrowTooDeepError());
+		return;
+	}
+	
+	MCAutoPointer<Frame> t_new_frame(CreateFrame(p_instance,
+												 p_handler_def));
+	if (*t_new_frame == nil)
+	{
+		return;
+	}
+	
 	// Set up the root frame.
 	t_new_frame->caller = nil;
-	t_new_frame->instance = p_instance;
-	t_new_frame->handler = p_handler_def;
 	t_new_frame->return_address = UINDEX_MAX;
 	t_new_frame->result = 0;
-	t_new_frame->mapping = nil;
 	
 	// Fetch the handler signature.
 	MCTypeInfoRef t_signature =
@@ -1119,6 +1139,9 @@ MCScriptExecuteContext::Leave(void)
 		// back up the frames.
 		uindex_t t_address;
 		t_address = m_frame != nil ? GetNextAddress() : 0;
+		
+		// (When there are too many frames, the first ones say it all)
+		uindex_t t_frames_left = m_too_deep ? kMaxFramesInTooDeepError : UINDEX_MAX;
 		while(m_frame != nil)
 		{
 			const MCScriptModuleRef t_module =
@@ -1126,8 +1149,11 @@ MCScriptExecuteContext::Leave(void)
 			
 			// If the module of the frame has debug info then we add the
 			// source info, otherwise we just skip the frame.
-			if (t_module->position_count > 0)
+			if (t_module->position_count > 0 &&
+				t_frames_left > 0)
 			{
+				t_frames_left -= 1;
+				
 				uindex_t t_index;
 				for(t_index = 0; t_index < t_module->position_count - 1; t_index++)
 				{
@@ -1142,8 +1168,11 @@ MCScriptExecuteContext::Leave(void)
 				
 				// If unwinding fails (due to oom), then we cease processing
 				// and drop the error, allowing the new error to be propagate.
+				// (What comes before the first statement has no file)
 				if (!MCErrorUnwind(*t_error,
-								   t_module->source_files[t_position->file],
+								   t_position->file < t_module->source_file_count ?
+									t_module->source_files[t_position->file] :
+									kMCEmptyName,
 								   t_position->line,
 								   1))
 				{
@@ -1370,6 +1399,43 @@ MCScriptExecuteContext::ThrowInvalidValueForReturnValue(MCScriptInstanceRef p_in
 
 //////////
 
+inline MCScriptExecuteContext::Frame *
+MCScriptExecuteContext::CreateFrame(MCScriptInstanceRef p_instance,
+									MCScriptHandlerDefinition *p_handler_def)
+{
+	size_t t_size = sizeof(Frame) + p_handler_def->slot_count * sizeof(MCValueRef);
+	if (s_frames_size + t_size > kMaxFramesSize)
+	{
+		m_too_deep = true;
+		Rethrow(MCScriptThrowTooDeepError());
+		return nil;
+	}
+	
+	Frame *t_frame = new (nothrow) Frame();
+	if (t_frame == nil)
+	{
+		Rethrow(MCErrorThrowOutOfMemory());
+		return nil;
+	}
+	
+	if (!MCMemoryNewArray(p_handler_def->slot_count,
+						  t_frame->slots))
+	{
+		delete t_frame;
+		Rethrow();
+		return nil;
+	}
+	
+	// The instance is held for as long as one of its handlers runs. What runs
+	// may unload the extension, or delete the widget whose handler it is.
+	t_frame->instance = MCScriptRetainInstance(p_instance);
+	t_frame->handler = p_handler_def;
+	
+	s_frames_size += t_size;
+	
+	return t_frame;
+}
+
 inline
 MCScriptExecuteContext::Frame::~Frame(void)
 {
@@ -1385,6 +1451,13 @@ MCScriptExecuteContext::Frame::~Frame(void)
 	if (mapping != nil)
 	{
 		MCMemoryDeleteArray(mapping);
+	}
+	
+	// (Last, as the handler's definition goes with it)
+	if (instance != nil)
+	{
+		s_frames_size -= sizeof(Frame) + handler->slot_count * sizeof(MCValueRef);
+		MCScriptReleaseInstance(instance);
 	}
 }
 

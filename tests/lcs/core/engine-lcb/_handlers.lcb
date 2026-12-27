@@ -1,0 +1,156 @@
+/*
+Copyright (C) 2026 OXT-Beyond contributors.
+
+This file is part of OXT-Beyond.
+
+OXT-Beyond is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License v3 as published by the Free
+Software Foundation.
+
+OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License
+along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
+
+-- Handlers, and what can go wrong with them (handlers.livecodescript)
+library com.livecode.lcs_tests.core.engine_lcb.handlers
+
+use com.livecode.foreign
+use com.livecode.engine
+
+metadata version is "1.0.0"
+metadata author is "OXT-Beyond"
+metadata title is "Handlers"
+
+---------- A handler of another extension that is kept
+
+public handler type KeptHandler() returns optional any
+
+public variable gKeptHandler as optional KeptHandler
+
+public handler TestHandlersCallKept() returns optional any
+	if gKeptHandler is nothing then
+		return "there is none"
+	end if
+	variable tKept as KeptHandler
+	put gKeptHandler into tKept
+	return tKept()
+end handler
+
+-- C code calls it: it is asked for each element of a list
+foreign handler type ApplyCallback(in pContext as optional Pointer, in pElement as optional any) returns CBool
+foreign handler MCProperListApply(in pList as List, in pCallback as ApplyCallback, in pContext as optional Pointer) returns CBool binds to "<builtin>"
+
+public variable gKeptCallback as optional any
+
+public handler TestHandlersCallKeptFromC() returns Boolean
+	variable tAll as Boolean
+	unsafe
+		put MCProperListApply([1, 2], gKeptCallback, nothing) into tAll
+	end unsafe
+	return tAll
+end handler
+
+public handler TestHandlersForgetKept()
+	put nothing into gKeptHandler
+	put nothing into gKeptCallback
+end handler
+
+---------- A script that runs while one of the handlers does
+
+variable mText as String
+
+public handler TestHandlersRunScript(in pScript as String) returns String
+	put "before" into mText
+	execute script pScript
+	return mText & " and after"
+end handler
+
+---------- Handlers that call themselves
+
+handler CallItself(in pDepth as Integer) returns Integer
+	return CallItself(pDepth + 1) + 1
+end handler
+
+public handler TestHandlersCallThemselves() returns Integer
+	return CallItself(1)
+end handler
+
+handler CountDown(in pDepth as Integer) returns Integer
+	if pDepth is 0 then
+		return 0
+	end if
+	return CountDown(pDepth - 1) + 1
+end handler
+
+public handler TestHandlersCallThemselvesThisOften(in pDepth as Integer) returns Integer
+	return CountDown(pDepth)
+end handler
+
+variable mCompared as Integer
+
+handler SortAgain(in pLeft as any, in pRight as any) returns Integer
+	add 1 to mCompared
+	variable tList as List
+	put [pLeft, pRight, pLeft, pRight] into tList
+	sort tList using handler SortAgain
+	return 0
+end handler
+
+public handler TestHandlersSortInASort() returns Integer
+	variable tList as List
+	put [1, 2, 3, 4, 5, 6, 7, 8] into tList
+	put 0 into mCompared
+	sort tList using handler SortAgain
+	return mCompared
+end handler
+
+public handler TestHandlersCompared() returns Integer
+	return mCompared
+end handler
+
+---------- What C code gets, and what it gives
+
+foreign handler type AnyFunction() returns nothing
+
+foreign handler CharOfText(in pText as String, in pOffset as optional LCUIndex) returns CUShort binds to "MCStringGetCharAtIndex"
+
+public handler TestHandlersNothingForANumber() returns Integer
+	variable tChar as Integer
+	unsafe
+		put CharOfText("abc", nothing) into tChar
+	end unsafe
+	return tChar
+end handler
+
+public handler TestHandlersANumberForANumber() returns Integer
+	variable tChar as Integer
+	unsafe
+		put CharOfText("abc", 1) into tChar
+	end unsafe
+	return tChar
+end handler
+
+foreign handler NativeCharsOfText(in pText as String) returns optional AnyFunction binds to "MCStringGetNativeCharPtr"
+
+public handler TestHandlersFunctionFromC() returns optional any
+	variable tFunction as optional AnyFunction
+	unsafe
+		put NativeCharsOfText("abc") into tFunction
+	end unsafe
+	return tFunction is nothing
+end handler
+
+-- (It has no such chars)
+public handler TestHandlersNoFunctionFromC() returns optional any
+	variable tFunction as optional AnyFunction
+	unsafe
+		put NativeCharsOfText("\u{4e2d}") into tFunction
+	end unsafe
+	return tFunction is nothing
+end handler
+
+end library

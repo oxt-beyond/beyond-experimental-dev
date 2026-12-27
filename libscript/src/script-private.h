@@ -53,6 +53,10 @@ extern MCTypeInfoRef kMCScriptHandlerNotFoundErrorTypeInfo;
 MCSLibraryRef MCScriptGetLibrary(void);
 bool MCScriptLoadLibrary(MCScriptModuleRef module, MCStringRef name, MCSLibraryRef& r_path);
 
+// Whether there is so little left of the stack of the C functions that no handler is to
+// be called from one of them. (False where whoever uses this library doesn't say)
+bool MCScriptIsCallStackNearlyFull(void);
+
 ////////////////////////////////////////////////////////////////////////////////
 
 enum MCScriptObjectKind
@@ -590,6 +594,19 @@ bool
 MCScriptThrowInvalidValueForReturnValueError(MCScriptInstanceRef instance,
 											 MCScriptCommonHandlerDefinition *handler_def,
 											 MCValueRef provided_value);
+
+// The handler value is of an instance that has been destroyed.
+bool
+MCScriptThrowHandlerIsGoneError(void);
+
+// Handlers have called each other too often: there is no more of the stack of the C
+// functions, or their frames take too much memory.
+bool
+MCScriptThrowTooDeepError(void);
+
+// Whether such an error is pending.
+bool
+MCScriptIsTooDeepErrorPending(void);
 
 bool
 MCScriptThrowNotAHandlerValueError(MCValueRef actual_value);

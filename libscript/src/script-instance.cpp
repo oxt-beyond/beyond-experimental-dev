@@ -25,6 +25,7 @@
 #include "ffi.h"
 
 #include "libscript/script.h"
+#include "libscript/script-auto.h"
 #include "script-private.h"
 #include "script-bytecode.hpp"
 
@@ -38,6 +39,8 @@
 // stack. It is set before and after a foreign handler call so that the native
 // code can get some element of context.
 static MCScriptModuleRef s_current_module = nil;
+
+static void __MCScriptInternalHandlerDetach(MCHandlerRef p_handler);
 
 static MCScriptWidgetEnterCallback s_widget_enter_callback = nullptr;
 static MCScriptWidgetLeaveCallback s_widget_leave_callback = nullptr;
@@ -145,9 +148,13 @@ MCScriptDestroyInstance(MCScriptInstanceRef self)
         MCMemoryDeleteArray(self -> slots);
     }
     
-    // If the instance has handler-refs, then free them.
+    // If the instance has handler-refs, then free them. Another module may have kept
+    // one of them: it can no longer be called then.
     for(uindex_t i = 0; i < self -> handler_count; i++)
+    {
+        __MCScriptInternalHandlerDetach(self -> handlers[i] . value);
         MCValueRelease(self -> handlers[i] . value);
+    }
     MCMemoryDeleteArray(self -> handlers);
     
     // If the instance has a module, and this is the shared instance then set
@@ -222,6 +229,18 @@ __MCHandlerTypeInfoConformsToPropertySetter(MCTypeInfoRef p_typeinfo)
 			MCHandlerTypeInfoGetParameterMode(p_typeinfo, 0) == kMCHandlerTypeFieldModeIn;
 }
 
+// The error for a property whose getter or setter is none of its module's variables, nor
+// a handler of it that can be one. (The module comes from another compiler, or is damaged)
+static bool
+__MCScriptThrowPropertyNotUsableError(MCScriptInstanceRef p_instance,
+									  MCNameRef p_property)
+{
+	return MCErrorThrowGenericWithMessage(MCSTR("property %{module}.%{property} is not usable"),
+										  "module", p_instance->module->name,
+										  "property", p_property,
+										  nil);
+}
+
 static bool
 __MCScriptCallHandlerDefinitionInInstance(MCScriptInstanceRef self,
 										  MCScriptHandlerDefinition *p_handler_def,
@@ -229,6 +248,9 @@ __MCScriptCallHandlerDefinitionInInstance(MCScriptInstanceRef self,
 										  uindex_t p_argument_count,
 										  MCValueRef* r_value)
 {
+    // The handler may unload its extension, or delete the widget that it is of.
+    MCAutoScriptInstanceRef t_held(self);
+    
     if (!self->module->licensed)
         return MCErrorThrowGeneric(MCSTR("extension not licensed"));
     
@@ -295,10 +317,6 @@ __MCScriptGetHandlerPropertyInInstance(MCScriptInstanceRef self,
 									   MCScriptHandlerDefinition *p_handler_def,
 									   MCValueRef& r_value)
 {
-	/* LOAD CHECK */
-	__MCScriptAssert__(__MCHandlerTypeInfoConformsToPropertyGetter(self->module->types[p_handler_def->type]->typeinfo),
-					   "incorrect signature for property getter");
-	
 	return __MCScriptCallHandlerDefinitionInInstance(self,
 													 p_handler_def,
 													 nil,
@@ -323,10 +341,6 @@ __MCScriptSetHandlerPropertyInInstance(MCScriptInstanceRef self,
 									   MCScriptHandlerDefinition *p_handler_def,
 									   MCValueRef p_value)
 {
-	/* LOAD CHECK */
-	__MCScriptAssert__(__MCHandlerTypeInfoConformsToPropertySetter(self->module->types[p_handler_def->type]->typeinfo),
-					   "incorrect signature for property setter");
-	
 	return __MCScriptCallHandlerDefinitionInInstance(self,
 													 p_handler_def,
 													 &p_value,
@@ -356,9 +370,11 @@ MCScriptGetPropertyInInstance(MCScriptInstanceRef self,
 	MCScriptDefinition *t_getter;
 	t_getter = t_property_def->getter != 0 ? self->module->definitions[t_property_def->getter - 1] : nil;
 	
-	/* LOAD CHECK */
-	__MCScriptAssert__(t_getter != nil,
-					   "property has no getter");
+	if (t_getter == nil)
+	{
+		return __MCScriptThrowPropertyNotUsableError(self,
+													 p_property);
+	}
 	
 	switch(t_getter->kind)
 	{
@@ -384,6 +400,14 @@ MCScriptGetPropertyInInstance(MCScriptInstanceRef self,
 				
 		case kMCScriptDefinitionKindHandler:
 		{
+			MCTypeInfoRef t_getter_signature =
+				self->module->types[static_cast<MCScriptHandlerDefinition*>(t_getter)->type]->typeinfo;
+			if (!__MCHandlerTypeInfoConformsToPropertyGetter(t_getter_signature))
+			{
+				return __MCScriptThrowPropertyNotUsableError(self,
+															 p_property);
+			}
+			
 			if (!__MCScriptGetHandlerPropertyInInstance(self,
 														static_cast<MCScriptHandlerDefinition *>(t_getter),
 														r_value))
@@ -394,9 +418,8 @@ MCScriptGetPropertyInInstance(MCScriptInstanceRef self,
 		break;
 				
 		default:
-			/* LOAD CHECK */
-			__MCScriptUnreachable__("property getter is not a variable or handler");
-			break;
+			return __MCScriptThrowPropertyNotUsableError(self,
+														 p_property);
 	}
 				
 	return true;
@@ -428,14 +451,6 @@ MCScriptSetPropertyInInstance(MCScriptInstanceRef self,
     if (t_setter == nil)
         return MCScriptThrowCannotSetReadOnlyPropertyError(self, p_property);
     
-	/* LOAD CHECK */
-	__MCScriptAssert__(t_setter != nil,
-					   "property has no setter");
-	/* LOAD CHECK */
-	__MCScriptAssert__(t_setter->kind == kMCScriptDefinitionKindVariable ||
-					   t_setter->kind == kMCScriptDefinitionKindHandler,
-					   "property setter is not a variable or handler");
-	
 	MCTypeInfoRef t_property_type;
 	switch(t_setter->kind)
 	{
@@ -450,9 +465,11 @@ MCScriptSetPropertyInInstance(MCScriptInstanceRef self,
 			MCTypeInfoRef t_setter_signature =
 				self->module->types[static_cast<MCScriptHandlerDefinition*>(t_setter)->type]->typeinfo;
 			
-			/* LOAD CHECK */
-			__MCScriptAssert__(__MCHandlerTypeInfoConformsToPropertySetter(t_setter_signature),
-							   "incorrect signature for property setter");
+			if (!__MCHandlerTypeInfoConformsToPropertySetter(t_setter_signature))
+			{
+				return __MCScriptThrowPropertyNotUsableError(self,
+															 p_property);
+			}
 			
 			t_property_type = MCHandlerTypeInfoGetParameterType(t_setter_signature,
 																0);
@@ -460,11 +477,8 @@ MCScriptSetPropertyInInstance(MCScriptInstanceRef self,
 		break;
 			
 		default:
-		{
-			__MCScriptUnreachable__("inconsistency with definition kind in property setting");
-			return false;
-		}
-		break;
+			return __MCScriptThrowPropertyNotUsableError(self,
+														 p_property);
 	}
 	
 	// Check the type passed in conforms to the required type of the
@@ -1641,19 +1655,26 @@ MCScriptBindForeignHandlerInInstanceInternal(MCScriptInstanceRef p_instance,
 // created from within LCB to be used 'out-of-frame' - i.e. not just from direct
 // invocation within the LCB VM.
 
+//
+// The instance has the handler values of its handlers for as long as it exists
+// (MCScriptEvaluateHandlerInInstanceInternal), so they don't retain it. When it
+// is destroyed, those that something else still has lose their instance.
+
 struct __MCScriptInternalHandlerContext
 {
+	// (nil once the instance is gone, and then the definition may be, too)
 	MCScriptInstanceRef instance;
 	MCScriptCommonHandlerDefinition *definition;
 };
 
 static void
-__MCScriptInternalHandlerRelease(void *p_context)
+__MCScriptInternalHandlerDetach(MCHandlerRef p_handler)
 {
 	__MCScriptInternalHandlerContext *context =
-		(__MCScriptInternalHandlerContext *)p_context;
+		(__MCScriptInternalHandlerContext *)MCHandlerGetContext(p_handler);
 	
-	MCScriptReleaseInstance(context->instance);
+	context->instance = nil;
+	context->definition = nil;
 }
 
 static bool
@@ -1664,6 +1685,9 @@ __MCScriptInternalHandlerInvoke(void *p_context,
 {
 	__MCScriptInternalHandlerContext *context =
 		(__MCScriptInternalHandlerContext *)p_context;
+	
+	if (context->instance == nil)
+		return MCScriptThrowHandlerIsGoneError();
 	
 	if (context->definition->kind != kMCScriptDefinitionKindHandler)
 		return MCErrorThrowGeneric(MCSTR("out-of-frame indirect foreign handler calls not yet supported"));
@@ -1681,6 +1705,9 @@ __MCScriptInternalHandlerDescribe(void *p_context,
 {
 	__MCScriptInternalHandlerContext *context =
 		(__MCScriptInternalHandlerContext *)p_context;
+	
+	if (context->instance == nil)
+		return MCStringCopy(MCSTR("<handler>"), r_description);
 	
 	MCScriptModuleRef t_module;
 	t_module = MCScriptGetModuleOfInstance (context->instance);
@@ -1708,7 +1735,8 @@ __MCScriptInternalHandlerQuery(void *p_context,
     __MCScriptInternalHandlerContext *context =
         (__MCScriptInternalHandlerContext *)p_context;
     
-    if (context->definition->kind != kMCScriptDefinitionKindForeignHandler)
+    if (context->instance == nil ||
+        context->definition->kind != kMCScriptDefinitionKindForeignHandler)
     {
         return false;
     }
@@ -1729,7 +1757,7 @@ __MCScriptInternalHandlerQuery(void *p_context,
 static MCHandlerCallbacks __kMCScriptInternalHandlerCallbacks =
 {
 	sizeof(__MCScriptInternalHandlerContext),
-	__MCScriptInternalHandlerRelease,
+	nil,
 	__MCScriptInternalHandlerInvoke,
 	__MCScriptInternalHandlerDescribe,
     __MCScriptInternalHandlerQuery,

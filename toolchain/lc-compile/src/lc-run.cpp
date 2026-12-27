@@ -472,6 +472,28 @@ MCRunListHandlers (MCScriptModuleRef p_module)
 
 
 /* ----------------------------------------------------------------
+ * The stack
+ * ---------------------------------------------------------------- */
+
+/* How much of the main thread's stack handlers can take that are called by
+ * functions that handlers have called. There is 1 MB of it on Windows, and
+ * usually 8 MB elsewhere. */
+#if defined(__WINDOWS__)
+static const size_t kMCRunMaxStackSize = 512 * 1024;
+#else
+static const size_t kMCRunMaxStackSize = 4 * 1024 * 1024;
+#endif
+
+static uintptr_t s_stack_begin = 0;
+
+static bool
+MCRunIsCallStackNearlyFull (void *p_here)
+{
+	/* (It grows downwards on every platform that there is an lc-run for) */
+	return s_stack_begin - reinterpret_cast<uintptr_t>(p_here) > kMCRunMaxStackSize;
+}
+
+/* ----------------------------------------------------------------
  * Main program
  * ---------------------------------------------------------------- */
 
@@ -479,10 +501,13 @@ int
 main (int argc,
       const char *argv[])
 {
+	s_stack_begin = reinterpret_cast<uintptr_t>(&argc);
+
 	/* Initialise the libraries. We need these for any further processing. */
 	MCInitialize();
 	MCSInitialize();
 	MCScriptInitialize();
+	MCScriptSetCallStackCallback(MCRunIsCallStackNearlyFull);
 
 	/* Defaults */
 	MCRunConfiguration t_config;
