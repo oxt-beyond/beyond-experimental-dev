@@ -69,6 +69,36 @@ on TestCommandLineOptions
          "-s/-sharedoff/+s/_commandoptions.livecodescript/+sharedon/one/-x/two/-xftoff/"
 end TestCommandLineOptions
 
+-- OXT-Beyond: the name of a file on Linux can have bytes that are no text. One
+-- of those among the arguments ended the engine before any script ran.
+on TestArgumentsThatAreNotText
+   local tStack, tEngine, tOptions, tLocale, tExpected
+   TestSkipIfNot "platform", "Linux"
+   TestSkipIfNot "shell"
+   TestSkipIf "standalone"
+   if the environment is "server" then
+      TestSkip "arguments that are not text", "the stack is not run by a server engine"
+      exit TestArgumentsThatAreNotText
+   end if
+
+   put the effective filename of me into tStack
+   set the itemDelimiter to slash
+   put "_odd-arguments.livecodescript" into item -1 of tStack
+   -- (the address is <host>:<engine path>)
+   set the itemDelimiter to ":"
+   put item 2 to -1 of the address into tEngine
+   if the environment contains "command line" then put "-ui" into tOptions
+
+   put "111 110 101" & return & "99 97 102 233" & return & \
+         "98 97 100 65533 65533" & return & "65533 120" & return into tExpected
+   repeat for each item tLocale in "C:C.UTF-8"
+      get shell(format("LC_ALL=%s OXT_ODD_VALUE=$(printf '\\303') exec \"%s\" %s \"%s\"", \
+            tLocale, tEngine, tOptions, tStack) && \
+            "one $(printf 'caf\303\251') $(printf 'bad\377\376') $(printf '\303x')")
+      TestAssertIs "with the locale" && tLocale, it, tExpected
+   end repeat
+end TestArgumentsThatAreNotText
+
 command _TestCommandArgumentsZeroIndexError
 	return commandArguments(0)
 end _TestCommandArgumentsZeroIndexError
