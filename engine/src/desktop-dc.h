@@ -88,6 +88,8 @@ public:
 	virtual void assignbackdrop(Window_mode p_mode, Window p_window);
 	virtual void hidebackdrop(bool p_hide);
 	virtual void placebackdrop(void);
+
+	virtual void bringprogramtofront(void);
 	
 	virtual void hidemenu();
 	virtual void showmenu();

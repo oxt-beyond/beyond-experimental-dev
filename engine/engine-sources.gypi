@@ -147,6 +147,7 @@
 			'src/mcio.h',
 			'src/mcsemaphore.h',
 			'src/mcssl.h',
+			'src/systemcertificates.h',
 			'src/mcstring.h',
 			'src/mctristate.h',
 			'src/mcutility.h',
@@ -196,6 +197,9 @@
 			'src/mcerror.cpp',
 			'src/mcio.cpp',
 			'src/mcssl.cpp',
+			'src/mac-certificates.cpp',
+			'src/mblandroidcertificates.cpp',
+			'src/w32-certificates.cpp',
 			'src/mcstring.cpp',
 			'src/mcutility.cpp',
 			'src/md5.cpp',
@@ -942,6 +946,7 @@
 			'src/ide.cpp',
 			'src/internal_development.cpp',
 			'src/mode_development.cpp',
+			'src/mode_development_w32.cpp',
 			'src/respring.h',
 			'src/respring.cpp',
 		],
@@ -967,6 +972,7 @@
 		'engine_standalone_mode_source_files':
 		[
 			'src/mode_standalone.cpp',
+			'src/mode_standalone_w32.cpp',
 		],
 		
 		# Sources for the server builds only

@@ -168,9 +168,6 @@ bool MCCStringCombine(const char * const *p_elements, uint32_t p_element_count, 
 
 void MCCStringArrayFree(char **cstrings, uint32_t count);
 
-bool MCCStringToNative(const char *string, char*& r_new_string);
-bool MCCStringFromNative(const char *string, char*& r_new_string);
-
 bool MCCStringToUnicode(const char *string, unichar_t*& r_unicode_string);
 bool MCCStringFromUnicode(const unichar_t* unicode_string, char*& r_string);
 

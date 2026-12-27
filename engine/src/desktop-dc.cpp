@@ -203,6 +203,12 @@ MCColor *MCScreenDC::getaccentcolors()
 	return nil;
 }
 
+void MCScreenDC::bringprogramtofront(void)
+{
+	ProcessSerialNumber t_psn = { 0, kCurrentProcess };
+	SetFrontProcess(&t_psn);
+}
+
 void MCScreenDC::platform_boundrect(MCRectangle &rect, Boolean title, Window_mode mode, Boolean resizable)
 {
 	MCRectangle srect;

@@ -619,6 +619,16 @@ void MCStack::constrain(intptr_t lp)
 	}
 }
 
+// A stack that has never been opened has no window, and without a user
+// interface (-ui) no stack has one; callers (players, native layers, launch)
+// get nil instead of a crash.
+MCSysWindowHandle MCStack::getrealwindow(void)
+{
+	if (window == nil)
+		return nil;
+	return window->handle.window;
+}
+
 void MCStack::enablewindow(bool p_enable)
 {
 	EnableWindow((HWND)window -> handle . window, p_enable);
@@ -933,6 +943,11 @@ Boolean MCScreenDC::uinttowindow(uintptr_t id, Window &w)
 	w->type = DC_WINDOW;
 	w->handle.window = (MCSysWindowHandle)id;
 	return True;
+}
+
+void MCScreenDC::bringprogramtofront(void)
+{
+	SetForegroundWindow(getinvisiblewindow());
 }
 
 // How much room the title bar of a window needs, for what brings one back to the screen

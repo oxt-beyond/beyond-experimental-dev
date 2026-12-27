@@ -22,6 +22,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "parsedef.h"
 
 #include "globals.h"
+#include "mode.h"
 
 #include "w32dc.h"
 
@@ -358,3 +359,9 @@ void MCSystemBalloonNotification(MCStringRef p_title, MCStringRef p_message)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+
+////////////////////////////////////////////////////////////////////////////////
+
+void MCModeSetupCrashReporting(void)
+{
+}

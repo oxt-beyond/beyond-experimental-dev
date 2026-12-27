@@ -826,6 +826,10 @@ void MCUIDC::placebackdrop(void)
 {
 }
 
+void MCUIDC::bringprogramtofront(void)
+{
+}
+
 void MCUIDC::hidemenu()
 { }
 void MCUIDC::showmenu()

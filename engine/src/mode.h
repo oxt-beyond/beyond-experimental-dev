@@ -40,10 +40,6 @@ enum
 };
 
 
-// This hook is called on startup (on Windows) before anything else.
-//
-void MCModePreMain(void);
-
 // This hook is used to check if the current mode can save the given stack
 // to the given file.
 //

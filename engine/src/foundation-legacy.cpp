@@ -32,10 +32,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "stacksecurity.h"
 
-#ifdef __MAC__
-#include <CoreFoundation/CoreFoundation.h>
-#endif
-
 ////////////////////////////////////////////////////////////////////////////////
 
 bool MCCStringClone(const char *p_string, char *& r_new_string)
@@ -708,145 +704,7 @@ MCString MCDataGetOldString(MCDataRef p_data)
 	return MCString((const char *)MCDataGetBytePtr(p_data), MCDataGetLength(p_data));
 }
 
-#if defined(_MACOSX)
-bool MCCStringToCFString(const char *p_cstring, CFStringRef& r_cfstring)
-{
-	CFStringRef t_cfstring;
-	t_cfstring = CFStringCreateWithBytes(kCFAllocatorDefault, (const UInt8 *)p_cstring, MCCStringLength(p_cstring), kCFStringEncodingUTF8, false);
-	if (t_cfstring == nil)
-		return false;
-	
-	r_cfstring = t_cfstring;
-	return true;
-}
-
-bool MCCStringFromCFString(CFStringRef p_cfstring, char *&r_cstring)
-{
-	uint32_t t_buffer_size = CFStringGetMaximumSizeForEncoding(CFStringGetLength(p_cfstring), kCFStringEncodingUTF8) + 1;
-	
-	char *t_cstring = nil;
-	bool t_success = MCMemoryAllocate(t_buffer_size, t_cstring);
-	
-	if (t_success)
-		t_success = CFStringGetCString(p_cfstring, t_cstring, t_buffer_size, kCFStringEncodingUTF8);
-	
-	if (t_success)
-		r_cstring = t_cstring;
-	else
-		MCMemoryDeallocate(t_cstring);
-	
-	return t_success;
-}
-
-bool MCCStringToNative(const char *p_string, char*& r_native_string)
-{
-	CFStringRef t_cfstring;
-	if (!MCCStringToCFString(p_string, t_cfstring))
-		return false;
-	
-	CFDataRef t_data;
-	t_data = CFStringCreateExternalRepresentation(kCFAllocatorDefault, t_cfstring, kCFStringEncodingMacRoman, '?');
-	
-	uint32_t t_length;
-	t_length = CFDataGetLength(t_data);
-	
-	const UInt8 *t_bytes;
-	t_bytes = CFDataGetBytePtr(t_data);
-	if (t_bytes[0] == 0xEF && t_bytes[1] == 0xBB && t_bytes[2] == 0xBF)
-		t_bytes += 3, t_length -= 3;
-	
-	bool t_success;
-	t_success = MCCStringCloneSubstring((const char *)t_bytes, t_length, r_native_string);
-	CFRelease(t_data);
-	CFRelease(t_cfstring);
-	return t_success;
-}
-
-bool MCCStringFromNative(const char *p_native, char*& r_cstring)
-{
-	bool t_success;
-	t_success = true;
-	
-	CFStringRef t_cfstring;
-	t_cfstring = nil;
-	if (t_success)
-	{
-		t_cfstring = CFStringCreateWithCStringNoCopy(kCFAllocatorDefault, p_native, kCFStringEncodingMacRoman, kCFAllocatorNull);
-		if (t_cfstring == nil)
-			t_success = false;
-	}
-	
-	CFIndex t_cstring_length;
-	char *t_buffer;
-	t_buffer = nil;
-	if (t_success)
-	{
-		CFStringGetBytes(t_cfstring, CFRangeMake(0, CFStringGetLength(t_cfstring)), kCFStringEncodingUTF8, 0, false, nil, 0, &t_cstring_length);
-		t_success = MCMemoryNewArray(t_cstring_length + 1, t_buffer);
-	}
-	
-	if (t_success)
-	{
-		CFStringGetBytes(t_cfstring, CFRangeMake(0, CFStringGetLength(t_cfstring)), kCFStringEncodingUTF8, 0, false, (UInt8 *)t_buffer, t_cstring_length, nil);
-		t_buffer[t_cstring_length] = '\0';
-		r_cstring = t_buffer;
-	}
-	
-	if (t_cfstring != nil)
-		CFRelease(t_cfstring);
-	
-	return t_success;
-}
-
-#elif defined(_WINDOWS)
-
-bool MCCStringToNative(const char *p_string, char *&r_native)
-{
-	bool t_success = true;
-
-	unichar_t *t_unistring = nil;
-	char *t_native = nil;
-
-	uint32_t t_string_len = MCCStringLength(p_string);
-
-	if (t_success)
-		t_success = MCCStringToUnicode(p_string, t_unistring);
-	if (t_success)
-		t_success = MCMemoryNewArray(t_string_len + 1, t_native);
-	if (t_success)
-		WideCharToMultiByte(1252, WC_NO_BEST_FIT_CHARS, t_unistring, -1, t_native, t_string_len + 1, "?", NULL);
-
-	MCMemoryDeleteArray(t_unistring);
-
-	if (t_success)
-		r_native = t_native;
-
-	return t_success;
-}
-
-bool MCCStringFromNative(const char *p_native, char*& r_cstring)
-{
-	bool t_success;
-	t_success = true;
-
-	// For us 'native' means Windows-1252 which has a 1-1 mapping to UTF-16
-	// so we know the length we need...
-	unichar_t *t_wstring;
-	t_wstring = nil;
-	if (t_success)
-		t_success = MCMemoryNewArray(MCCStringLength(p_native) + 1, t_wstring);
-
-	if (t_success)
-	{
-		MultiByteToWideChar(1252, 0, p_native, -1, t_wstring, MCCStringLength(p_native) + 1);
-		t_success = MCCStringFromUnicode(t_wstring, r_cstring);
-	}
-
-	MCMemoryDeleteArray(t_wstring);
-
-	return t_success;
-}
-#elif defined(_LINUX) || defined (_LINUX_SERVER)
+#if defined(_LINUX) || defined (_LINUX_SERVER)
 bool MCCStringFromNativeSubstring(const char *p_string, uint32_t p_length, char*& r_cstring)
 {
 	char *t_native;
@@ -872,11 +730,6 @@ bool MCCStringFromNativeSubstring(const char *p_string, uint32_t p_length, char*
 	r_cstring = t_native;
 
 	return true;
-}
-
-bool MCCStringFromNative(const char *p_string, char*& r_cstring)
-{
-	return MCCStringFromNativeSubstring(p_string, MCCStringLength(p_string), r_cstring);
 }
 #endif
 

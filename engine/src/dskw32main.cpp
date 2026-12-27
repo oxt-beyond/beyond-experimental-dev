@@ -165,6 +165,40 @@ static void CALLBACK LoopFiberRoutine(void *p_parameter)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// MW-2014-04-22: [[ Bug 12237 ]] Attempt to attach to a console if available.
+//   This shouldn't have any adverse consequences on anything as if the engine
+//   isn't launched from the console (i.e. run from the desktop) it will be as
+//   before; and if it is launched from the console then it will probably do
+//   what is expected.
+static void attach_to_console(void)
+{
+	// Attaching to the console makes Windows replace the standard handles that
+	// the engine inherited without STARTF_USESTDHANDLES, as cmd.exe passes
+	// them, with the console's: output redirected to a file or a pipe
+	// (standalone.exe > log.txt, or shell() in another program) went to the
+	// console instead, and input from a file was not read. Such handles are
+	// put back after attaching.
+	static const DWORD kStdHandleIds[3] = { STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE };
+	HANDLE t_redirected[3];
+	for (int i = 0; i < 3; i++)
+	{
+		HANDLE t_handle = GetStdHandle(kStdHandleIds[i]);
+		DWORD t_type = FILE_TYPE_UNKNOWN;
+		if (t_handle != NULL && t_handle != INVALID_HANDLE_VALUE)
+			t_type = GetFileType(t_handle);
+		t_redirected[i] = (t_type == FILE_TYPE_DISK || t_type == FILE_TYPE_PIPE) ? t_handle : NULL;
+	}
+
+	if (AttachConsole(ATTACH_PARENT_PROCESS))
+	{
+		for (int i = 0; i < 3; i++)
+			if (t_redirected[i] != NULL)
+				SetStdHandle(kStdHandleIds[i], t_redirected[i]);
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
 int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
 {
 	// MW-2010-05-09: Elevated process handling - if the cmd line begins with '-elevated-slave'
@@ -173,7 +207,7 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 	if (strncmp(lpCmdLine, "-elevated-slave", 15) == 0 && strlen(lpCmdLine) == 23)
 		return MCS_windows_elevation_bootstrap_main(hInstance, hPrevInstance, lpCmdLine, nCmdShow);
 
-	MCModePreMain();
+	attach_to_console();
 
 	int argc = 0;
 	int envc = 0;

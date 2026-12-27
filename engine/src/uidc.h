@@ -564,6 +564,9 @@ public:
 	virtual void hidebackdrop(bool p_hide);
 	virtual void placebackdrop(void);
 
+	// This program comes to the front of the others, as the IDE does when it has started
+	virtual void bringprogramtofront(void);
+
 	virtual void hidemenu();
 	virtual void hidetaskbar();
 	virtual void showmenu();

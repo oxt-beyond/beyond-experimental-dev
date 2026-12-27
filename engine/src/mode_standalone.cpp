@@ -64,13 +64,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "player.h"
 #include "internal.h"
 
-#if defined(_WINDOWS_DESKTOP)
-#include "prefix.h"
-#include "w32compat.h"
-#elif defined(_MAC_DESKTOP)
-#include "osxprefix.h"
-#endif
-
 #include "resolution.h"
 #include "libscript/script.h"
 #include <libscript/script-auto.h>
@@ -1009,22 +1002,6 @@ void MCStack::mode_constrain(MCRectangle& rect)
 {
 }
 
-#ifdef _WINDOWS
-// A stack that has never been opened has no window, and without a user
-// interface (-ui) no stack has one; callers (players, native layers, launch)
-// get nil instead of a crash.
-MCSysWindowHandle MCStack::getrealwindow(void)
-{
-	if (window == nil)
-		return nil;
-	return window->handle.window;
-}
-
-MCSysWindowHandle MCStack::getqtwindow(void)
-{
-	return getrealwindow();
-}
-#endif
 
 ////////////////////////////////////////////////////////////////////////////////
 //
@@ -1275,110 +1252,6 @@ void MCRemotePrintSetupDialog(MCDataRef p_config_data, MCDataRef &r_reply_data, 
 void MCRemotePageSetupDialog(MCDataRef p_config_data, MCDataRef &r_reply_data, uint32_t &r_result)
 {
 }
-
-////////////////////////////////////////////////////////////////////////////////
-//
-//  Implementation of Windows-specific mode hooks for STANDALONE mode.
-//
-
-#ifdef TARGET_PLATFORM_WINDOWS
-
-// MW-2014-04-22: [[ Bug 12237 ]] Attempt to attach to a console if available.
-//   This shouldn't have any adverse consequences on anything as if the engine
-//   isn't launched from the console (i.e. run from the desktop) it will be as
-//   before; and if it is launched from the console then it will probably do
-//   what is expected.
-typedef BOOL (WINAPI *AttachConsolePtr)(DWORD id);
-void MCModePreMain(void)
-{
-	// Attaching to the console makes Windows replace the standard handles that
-	// the engine inherited without STARTF_USESTDHANDLES, as cmd.exe passes
-	// them, with the console's: output redirected to a file or a pipe
-	// (standalone.exe > log.txt, or shell() in another program) went to the
-	// console instead, and input from a file was not read. Such handles are
-	// put back after attaching.
-	static const DWORD kStdHandleIds[3] = { STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE };
-	HANDLE t_redirected[3];
-	for (int i = 0; i < 3; i++)
-	{
-		HANDLE t_handle = GetStdHandle(kStdHandleIds[i]);
-		DWORD t_type = FILE_TYPE_UNKNOWN;
-		if (t_handle != NULL && t_handle != INVALID_HANDLE_VALUE)
-			t_type = GetFileType(t_handle);
-		t_redirected[i] = (t_type == FILE_TYPE_DISK || t_type == FILE_TYPE_PIPE) ? t_handle : NULL;
-	}
-
-	HMODULE t_kernel;
-	t_kernel = LoadLibraryA("kernel32.dll");
-	if (t_kernel != nil)
-	{
-		void *t_attach_console;
-		t_attach_console = GetProcAddress(t_kernel, "AttachConsole");
-		if (t_attach_console != nil)
-		{
-			if (((AttachConsolePtr)t_attach_console)(-1))
-			{
-				for (int i = 0; i < 3; i++)
-					if (t_redirected[i] != NULL)
-						SetStdHandle(kStdHandleIds[i], t_redirected[i]);
-			}
-			return;
-		}
-	}
-}
-
-
-void MCModeSetupCrashReporting(void)
-{
-}
-
-bool MCModeHandleMessage(LPARAM lparam)
-{
-	return false;
-}
-
-// Pixel scaling can be enabled in standalone mode.
-bool MCModeCanEnablePixelScaling()
-{
-	return true;
-}
-
-// IM-2014-08-08: [[ Bug 12372 ]] Only use pixel scaling in the standalone
-// if dpiAwareness has been configured in the application manifest.
-bool MCModeGetPixelScalingEnabled()
-{
-	bool t_success;
-	t_success = true;
-
-	unichar_t *t_value;
-	t_value = nil;
-
-	t_success = MCWin32QueryActCtxSettings(L"dpiAware", t_value);
-
-	if (t_success)
-		t_success = 0 == wcscmp(t_value, L"true");
-
-	if (t_value != nil)
-		MCMemoryDeallocate(t_value);
-
-	return t_success;
-}
-
-#endif
-
-////////////////////////////////////////////////////////////////////////////////
-//
-//  Implementation of Mac OS X-specific mode hooks for STANDALONE mode.
-//
-
-#ifdef _MACOSX
-
-bool MCModePreWaitNextEvent(Boolean anyevent)
-{
-	return false;
-}
-
-#endif
 
 ////////////////////////////////////////////////////////////////////////////////
 //

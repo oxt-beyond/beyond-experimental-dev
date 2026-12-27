@@ -302,6 +302,8 @@ public:
 	virtual void hidebackdrop(bool p_hide);
 	virtual void placebackdrop(void);
 
+	virtual void bringprogramtofront(void);
+
 	virtual void seticon(uint4 p_icon);
 	virtual void seticonmenu(MCStringRef p_menu);
 	virtual void configurestatusicon(uint32_t icon_id, MCStringRef menu, MCStringRef tooltip);
