@@ -38,6 +38,7 @@ sys.path.insert(0, CI)
 import backdrop_focus_check as bfc  # noqa: E402
 
 ENGINE = os.path.join(REPO, 'engine', 'src', 'lnx-events.cpp')
+BACKDROP = os.path.join(REPO, 'engine', 'src', 'lnx-backdrop.cpp')
 IDE_LIBRARY = os.path.join(REPO, 'ide', 'Toolset', 'libraries', 'revidelibrary.8.livecodescript')
 LINUX_WORKFLOW = os.path.join(REPO, '.github', 'workflows', 'build-linux.yml')
 
@@ -87,27 +88,28 @@ class EngineGivesTheKeyboardOn(unittest.TestCase):
     def test_focus_in_backdrop_goes_on_to_a_stack(self):
         gained = self.method('HandleFocusIn')
         self.assertRegex(gained, r'p_event\.window == backdrop')
-        self.assertIn('backdrop_focus_target()', gained)
+        self.assertIn('MCLinuxGetFocusOfBackdrop()', gained)
         self.assertIn('setinputfocus(t_target)', gained)
         # and the stack has the keyboard focus at once, whether or not the
         # window manager hands the X focus on (Mutter and xfwm4 keep it in a
         # backdrop that was clicked)
         self.assertIn('MCdispatcher->wkfocus(t_target)', gained)
         # still told to the dispatcher first, as before
-        self.assertLess(gained.index('MCdispatcher->wkfocus'), gained.index('backdrop_focus_target()'))
+        self.assertLess(gained.index('MCdispatcher->wkfocus'), gained.index('MCLinuxGetFocusOfBackdrop()'))
 
     def test_keys_of_backdrop_go_to_a_stack(self):
-        self.assertIn('backdrop_focus_target()', self.keys)
+        self.assertIn('MCLinuxGetFocusOfBackdrop()', self.keys)
         self.assertIn('MCdispatcher->wkdown(t_window', self.keys)
         self.assertIn('MCdispatcher->wkup(t_window', self.keys)
         self.assertNotIn('MCdispatcher->wkdown(p_event.window', self.keys)
 
     def test_target_only_when_a_stack_is_on_the_screen(self):
-        target = re.search(r'static Window backdrop_focus_target\(void\)\n\{(.*?)\n\}', self.text, re.S).group(1)
+        text = read(BACKDROP)
+        target = re.search(r'\nWindow MCLinuxGetFocusOfBackdrop\(void\)\n\{(.*?)\n\}', text, re.S).group(1)
         # nothing on the screen: nil, and the keys stay where they were
         self.assertIn('return nil;', target)
         self.assertIn('return t_palette;', target)
-        candidate = re.search(r'static bool backdrop_focus_candidate\(.*?\n\}', self.text, re.S).group(0)
+        candidate = re.search(r'static bool backdrop_focus_candidate\(.*?\n\}', text, re.S).group(0)
         for need in ('getopened()', 'isiconic()', 'isvisible(false)', 'gdk_window_is_viewable'):
             self.assertIn(need, candidate)
         # a menu, a popup or a tooltip never takes the keyboard

@@ -665,6 +665,7 @@
 			'src/dskw32main.cpp',
 			'src/dskspec.cpp',
 			'src/desktop.cpp',
+			'src/desktop-backdrop.cpp',
 			'src/desktop-dc.cpp',
 			'src/desktop-keyboard.cpp',
 			'src/desktop-screens.cpp',
@@ -714,6 +715,7 @@
 			'src/lnxpsprinter.h',
 			'src/lnxtheme.h',
 			'src/lnx-appearance.cpp',
+			'src/lnx-backdrop.cpp',
 			'src/lnx-eventqueue.cpp',
 			'src/lnx-events.cpp',
 			'src/lnx-keyboard.cpp',
@@ -754,6 +756,7 @@
 			'src/coretextlayout.mm',
 			'src/mac-abort.mm',
 			'src/mac-av-player.mm',
+			'src/mac-backdrop.mm',
 			'src/mac-color.mm',
 			'src/mac-core.mm',
 			'src/mac-cursor.mm',
@@ -798,6 +801,7 @@
 			'src/w32compat.cpp',
 			'src/w32cursor.cpp',
 			'src/w32dc.cpp',
+			'src/w32-backdrop.cpp',
 			'src/w32-eventqueue.cpp',
 			'src/w32-events.h',
 			'src/w32-keyboard.cpp',
@@ -1311,6 +1315,7 @@
 						'src/player-legacy.cpp',
 						
 						'src/desktop-ans.cpp',
+						'src/desktop-backdrop.cpp',
 						'src/desktop-dc.cpp',
 						'src/desktop-image.cpp',
 						'src/desktop-keyboard.cpp',
@@ -1382,6 +1387,7 @@
 						
 						'src/desktop.cpp',
 						'src/desktop-ans.cpp',
+						'src/desktop-backdrop.cpp',
 						'src/desktop-dc.cpp',
 						'src/desktop-image.cpp',
 						'src/desktop-keyboard.cpp',
@@ -1405,6 +1411,7 @@
 
 						'src/desktop.cpp',
 						'src/desktop-ans.cpp',
+						'src/desktop-backdrop.cpp',
 						'src/desktop-dc.cpp',
 						'src/desktop-image.cpp',
 						'src/desktop-keyboard.cpp',
@@ -1446,6 +1453,7 @@
 						
 						'src/desktop.cpp',
 						'src/desktop-ans.cpp',
+						'src/desktop-backdrop.cpp',
 						'src/desktop-dc.cpp',
 						'src/desktop-image.cpp',
 						'src/desktop-keyboard.cpp',

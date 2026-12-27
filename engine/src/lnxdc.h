@@ -470,6 +470,10 @@ private:
 // alpha; all of the image is opaque (lnximage.cpp)
 bool MCImageBitmapCreateWithGdkPixbuf(GdkPixbuf *p_image, MCImageBitmap *&r_bitmap);
 
+// The window of ours that the keyboard belongs in when the window manager has put it in the
+// backdrop (lnx-backdrop.cpp); nil when no stack is on the screen
+Window MCLinuxGetFocusOfBackdrop(void);
+
 // Whether libgnome is there to open a document or a URL with (LaunchUrl in
 // dsklnx.cpp). An engine without windows does not look for it
 bool MCLinuxHasLibGnome(void);

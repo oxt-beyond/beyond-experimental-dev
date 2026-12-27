@@ -253,20 +253,6 @@ void MCScreenDC::restackwindows(HWND p_window, UINT p_message, WPARAM p_wparam, 
 	return;
 }
 
-void MCScreenDC::hidebackdrop(Boolean p_hide)
-{
-	if (!MCInterfaceWindowSettings() . hide_backdrop)
-		return;
-
-	if (!backdrop_active && !backdrop_hard)
-		return;
-
-	if (p_hide && IsWindowVisible(backdrop_window))
-		ShowWindow(backdrop_window, SW_HIDE);
-	else if (!p_hide && !IsWindowVisible(backdrop_window))
-		SetWindowPos(backdrop_window, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
-}
-
 LRESULT CALLBACK MCPlayerWindowProc(HWND hwnd, UINT msg, WPARAM wParam,
                                     LPARAM lParam)
 {
