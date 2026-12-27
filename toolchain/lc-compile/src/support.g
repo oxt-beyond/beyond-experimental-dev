@@ -330,6 +330,7 @@
     Error_CannotAssignToHandlerId
     Error_CannotAssignToConstantId
     Error_ConstantsMustBeSimple
+    Error_TypeRefersToItself
     Error_NonHandlerTypeVariablesCannotBeCalled
     Error_HandlerNotSuitableForPropertyGetter
     Error_HandlerNotSuitableForPropertySetter
@@ -755,6 +756,8 @@
 'action' Error_NonHandlerTypeVariablesCannotBeCalled(Position: POS)
 
 'action' Error_ConstantsMustBeSimple(Position: POS)
+
+'action' Error_TypeRefersToItself(Position: POS, Identifier: NAME)
 
 'action' Error_HandlerNotSuitableForPropertyGetter(Position: POS, Identifier: NAME)
 'action' Error_HandlerNotSuitableForPropertySetter(Position: POS, Identifier: NAME)

@@ -371,6 +371,8 @@ DEFINE_ERROR(NonHandlerTypeVariablesCannotBeCalled, "Variables must have handler
 
 DEFINE_ERROR(ConstantsMustBeSimple, "Constant definitions must be a literal expression")
 
+DEFINE_ERROR_I(TypeRefersToItself, "Type '%s' refers to itself")
+
 DEFINE_ERROR_I(HandlerNotSuitableForPropertyGetter, "'%s' has inappropriate signature to be a property getter")
 DEFINE_ERROR_I(HandlerNotSuitableForPropertySetter, "'%s' has inappropriate signature to be a property setter")
 

@@ -747,6 +747,7 @@
         Info'Type <- Type
         Info'Access <- Access
         Info'Safety <- safe
+        Info'TypeCheck <- unchecked
         Id'Meaning <- symbol(Info)
 
 'action' DefineUnsafeSymbolId(ID, ID, ACCESS, SYMBOLKIND, TYPE)
@@ -760,6 +761,7 @@
         Info'Type <- Type
         Info'Access <- Access
         Info'Safety <- unsafe
+        Info'TypeCheck <- unchecked
         Id'Meaning <- symbol(Info)
 
 'action' DefineSyntaxId(ID, ID, SYNTAXCLASS, SYNTAX, SYNTAXMETHODLIST)

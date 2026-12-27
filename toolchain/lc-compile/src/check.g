@@ -32,6 +32,10 @@
         -- which aren't bound correctly get assigned a meaning of 'error'.
         CheckBindings(Module)
         
+        -- Check that no type refers to itself, as the checks after this one
+        -- follow a type to the end.
+        CheckTypeDefinitions(Module)
+        
         -- Check that all the uses of syntax are appropriate to context.
         CheckInvokes(Module)
         
@@ -174,6 +178,45 @@
     'rule' CheckBindings(SYNTAXCONSTANT'indexedvariable(_, Name, _)):
         /* BX7 */ CheckBindingIsSyntaxMarkUse(Name)
         
+---------
+
+-- Now that each name of a type is bound to one, the types can be followed to what they
+-- are made of. One which comes back to itself on the way has no end:
+--   BD3) DEFINITION'type(Id, Type) - Type must not lead to Id again.
+
+'sweep' CheckTypeDefinitions(ANY)
+
+    'rule' CheckTypeDefinitions(DEFINITION'type(_, _, Id, _)):
+        CheckTypeOfSymbolEnds(Id)
+
+'sweep' CheckTypeEnds(ANY)
+
+    'rule' CheckTypeEnds(TYPE'named(Position, Id)):
+        [|
+            QuerySymbolId(Id -> Info)
+            Info'TypeCheck -> checking
+            GetQualifiedName(Id -> Name)
+            Error_TypeRefersToItself(Position, Name)
+            -- Nothing follows this type again.
+            Info'Type <- unspecified
+            Info'TypeCheck <- checked
+        |]
+        CheckTypeOfSymbolEnds(Id)
+
+'action' CheckTypeOfSymbolEnds(ID)
+
+    'rule' CheckTypeOfSymbolEnds(Id):
+        QuerySymbolId(Id -> Info)
+        Info'TypeCheck -> unchecked
+        Info'TypeCheck <- checking
+        Info'Type -> Type
+        CheckTypeEnds(Type)
+        Info'TypeCheck <- checked
+
+    'rule' CheckTypeOfSymbolEnds(_):
+        -- The type has been looked at, or its name isn't bound to anything (which was
+        -- reported when the bindings were checked).
+
 ---------
 
 'sweep' CheckBindingsOfConstantExpression(ANY)

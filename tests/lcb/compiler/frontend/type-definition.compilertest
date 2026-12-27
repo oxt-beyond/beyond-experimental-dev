@@ -1,0 +1,118 @@
+%% Copyright (C) 2026 OXT-Beyond contributors.
+%%
+%% This file is part of OXT-Beyond.
+%%
+%% OXT-Beyond is free software; you can redistribute it and/or modify it under
+%% the terms of the GNU General Public License v3 as published by the Free
+%% Software Foundation.
+%%
+%% OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT
+%% ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+%% FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+%% for more details.
+%%
+%% You should have received a copy of the GNU General Public License
+%% along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
+
+%% A type can be used above the line where it is defined
+%TEST TypeDefinedAfterItsUse
+module compiler_test
+type First is optional Second
+type Second is Third
+type Third is Integer
+handler type Callback(in pFirst as First) returns Later
+type Later is String
+end module
+%EXPECT PASS
+%SUCCESS
+%ENDTEST
+
+%% The same type can be used many times by another
+%TEST TypeUsedTwice
+module compiler_test
+type Number_ is Integer
+record type Pair
+   mFirst as Number_
+   mSecond as Number_
+end type
+record type Pairs
+   mFirst as Pair
+   mSecond as optional Pair
+end type
+end module
+%EXPECT PASS
+%SUCCESS
+%ENDTEST
+
+%TEST TypeThatIsItself
+module compiler_test
+type Loop is %{HERE}Loop
+end module
+%EXPECT PASS
+%ERROR "Type 'Loop' refers to itself" at HERE
+%ENDTEST
+
+%TEST TypeThatIsItselfOrNothing
+module compiler_test
+type Loop is optional %{HERE}Loop
+end module
+%EXPECT PASS
+%ERROR "Type 'Loop' refers to itself" at HERE
+%ENDTEST
+
+%% Each of the types leads to the other one
+%TEST TypesThatLeadToEachOther
+module compiler_test
+type First is Second
+type Second is %{HERE}First
+end module
+%EXPECT PASS
+%ERROR "Type 'First' refers to itself" at HERE
+%ENDTEST
+
+%% A type that leads to such a type, but doesn't come back, is not an error itself
+%TEST TypeThatLeadsToALoop
+module compiler_test
+type Before is Loop
+type Loop is optional %{HERE}Loop
+type After is Loop
+variable sVar as After
+end module
+%EXPECT PASS
+%ERROR "Type 'Loop' refers to itself" at HERE
+%ENDTEST
+
+%TEST RecordWithItselfInAField
+module compiler_test
+record type Node
+   mValue as Integer
+   mNext as optional %{HERE}Node
+end type
+end module
+%EXPECT PASS
+%ERROR "Type 'Node' refers to itself" at HERE
+%ENDTEST
+
+%TEST HandlerTypeWithItselfAsAParameter
+module compiler_test
+handler type Callback(in pNext as %{HERE}Callback) returns nothing
+end module
+%EXPECT PASS
+%ERROR "Type 'Callback' refers to itself" at HERE
+%ENDTEST
+
+%TEST HandlerTypeThatReturnsItself
+module compiler_test
+handler type Callback() returns optional %{HERE}Callback
+end module
+%EXPECT PASS
+%ERROR "Type 'Callback' refers to itself" at HERE
+%ENDTEST
+
+%TEST ForeignHandlerTypeWithItselfAsAParameter
+module compiler_test
+foreign handler type Callback(in pNext as %{HERE}Callback) returns nothing
+end module
+%EXPECT PASS
+%ERROR "Type 'Callback' refers to itself" at HERE
+%ENDTEST
