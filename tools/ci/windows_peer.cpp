@@ -58,8 +58,10 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 //       "restore", "close"; window_check.py). Until this program ends the windows of
 //       all others are put away. "screen WIDTH HEIGHT" gives the screen that
 //       size until this program ends, and "screens" tells every window that the
-//       screens are others, which Windows does itself, but Wine does not
-//       (screen_check.py)
+//       screens are others, which Windows does itself, but Wine does not. "panel EDGE X
+//       Y WIDTH HEIGHT" is a bar at the left, right, top or bottom of the main screen
+//       that keeps its place free, as the taskbar does, until "no panel" (Wine opens it
+//       and leaves nothing free; screen_check.py)
 //
 // HOW is "now", "refuse", "stream" (gives a stream, 1000 bytes at a time) or "older"
 // (says 0 for the index in the list and wants -1, as engines up to 0.2.9 do).
@@ -1054,9 +1056,37 @@ static void SizeScreen(const std::string& p_size)
 	Fail("making the screen " + p_size + ": it can be " + t_sizes);
 }
 
+// A bar at an edge of the main screen
+static HWND OpenPanel(const std::string& p_edge, RECT p_rect)
+{
+	APPBARDATA t_bar = {};
+	t_bar.cbSize = sizeof(t_bar);
+	t_bar.hWnd = OpenWindow(DefWindowProcW, WS_POPUP, 0, 0, 0, 0);
+	t_bar.uCallbackMessage = WM_APP;
+	if (!SHAppBarMessage(ABM_NEW, &t_bar))
+		Fail("making a panel");
+	t_bar.uEdge = p_edge == "left" ? ABE_LEFT : p_edge == "right" ? ABE_RIGHT : p_edge == "top" ? ABE_TOP : ABE_BOTTOM;
+	t_bar.rc = p_rect;
+	SHAppBarMessage(ABM_SETPOS, &t_bar);
+	SetWindowPos(t_bar.hWnd, HWND_TOPMOST, t_bar.rc.left, t_bar.rc.top, t_bar.rc.right - t_bar.rc.left,
+				 t_bar.rc.bottom - t_bar.rc.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+	Pump(200);
+	return t_bar.hWnd;
+}
+
+static void ClosePanel(HWND p_panel)
+{
+	APPBARDATA t_bar = {};
+	t_bar.cbSize = sizeof(t_bar);
+	t_bar.hWnd = p_panel;
+	SHAppBarMessage(ABM_REMOVE, &t_bar);
+	DestroyWindow(p_panel);
+	Pump(200);
+}
+
 static void InputLine(const std::string& p_word, const std::string& p_rest)
 {
-	static HWND s_before = NULL, s_away = NULL;
+	static HWND s_before = NULL, s_away = NULL, s_panel = NULL;
 	if (p_word == "down" || p_word == "up")
 		SendKey(ScanCodeOf(p_rest), KEYEVENTF_SCANCODE | (p_word == "up" ? KEYEVENTF_KEYUP : 0));
 	else if (p_word == "hold")
@@ -1161,6 +1191,18 @@ static void InputLine(const std::string& p_word, const std::string& p_rest)
 		SendMessageTimeoutW(HWND_BROADCAST, WM_DISPLAYCHANGE, 32,
 							MAKELPARAM(GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)),
 							SMTO_ABORTIFHUNG, 2000, NULL);
+	else if (p_word == "panel")
+	{
+		char t_edge[8];
+		RECT t_rect;
+		if (sscanf(p_rest.c_str(), "%7s %ld %ld %ld %ld", t_edge, &t_rect.left, &t_rect.top, &t_rect.right, &t_rect.bottom) != 5)
+			Fail("reading where the panel is");
+		t_rect.right += t_rect.left;
+		t_rect.bottom += t_rect.top;
+		s_panel = OpenPanel(t_edge, t_rect);
+	}
+	else if (p_word == "no" && p_rest == "panel")
+		ClosePanel(s_panel);
 	else
 		Fail("knowing how to " + p_word);
 }

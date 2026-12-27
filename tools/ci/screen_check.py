@@ -71,6 +71,7 @@ MAC_HEIGHT = 960
 MANAGERS = ('openbox', 'xfwm4', 'none')
 # How thick a panel is
 PANEL = 40
+BACKDROP = ['do set the backdrop to "blue"', 'wait 100']
 
 XORG = '''Section "ServerFlags"
     Option "AutoAddDevices" "false"
@@ -173,8 +174,17 @@ def on_one(kind):
             'maximize Main', 'wait 300', 'look', 'screens one, smaller', 'wait 300', 'look', 'restore Main', 'wait 300',
             'look']),
         ('the backdrop', opened('Main') + ['look'] + after(['set the backdrop to "blue"', 'set the backdrop to "none"'])),
+        ('the backdrop, and the screen becomes larger', ['screens one, smaller'] + opened('Main') + BACKDROP + [
+            'look', 'screens one', 'look', 'do screenCheckPicture "1200,300,1220,310"', 'look']),
+        ('the backdrop, and the screen becomes smaller', ['screens one'] + opened('Main') + BACKDROP + [
+            'look', 'screens one, smaller', 'look', 'do screenCheckPicture "900,300,920,310"', 'look']),
         ('a picture of the main one', opened('Main') + ['look', 'do screenCheckPicture "300,240,320,250"', 'look']),
     ]
+    if kind != 'mac':
+        out += [('the backdrop beside a panel at the ' + edge, ['screens one', 'panel %s 1' % edge, 'wait 200'] +
+                 opened('Main') + BACKDROP + ['look']) for edge in ('left', 'top')]
+        out.append(('the backdrop, and a panel comes and goes', ['screens one'] + opened('Main') + BACKDROP + [
+            'look', 'panel left 1', 'wait 300', 'look', 'no panel', 'wait 300', 'look']))
     return out + with_a_tooltip() + at_the_corner(kind, 'the main one', width, height) + \
         with_panels(kind, 1, 'left', 'top', 'bottom')
 
@@ -260,6 +270,10 @@ def on_more(kind):
         ('a picture of the second', opened('Main') + [
             'do set the loc of %s to 1700,300' % MAIN, 'look', 'do screenCheckPicture "1690,290,1710,300"',
             'do screenCheckPicture "0,0,2304,%d"' % height, 'look']),
+        # (on Linux it covers all of them)
+        ('the backdrop, and one is added', ['screens one'] + opened('Main') + BACKDROP + ['look', 'screens right', 'look'] +
+         (['do screenCheckPicture "1500,300,1520,310"', 'look'] if kind.startswith('linux') else [])),
+        ('the backdrop, and one is taken away', opened('Main') + BACKDROP + ['look', 'screens one', 'look']),
     ]
     for how in ('exactFit', 'letterbox', 'noBorder', 'noScale', 'showAll'):
         out.append(('full screen on the second, ' + how, opened('Main') + [
@@ -286,6 +300,9 @@ class Screens(Windows):
     def __init__(self, test, platform, words):
         self.layout = None
         self.has_panel = self.has_begun = False
+        if platform == 'linux':
+            # (the engine before this one may have ended with others)
+            arrange(test.env['DISPLAY'], 'right')
         super().__init__(test, platform, words)
         self.do('start using stack "%s"\nscreenCheckStart' % test.named(SCRIPT).replace('\\', '/'))
         self.has_begun = True
@@ -345,6 +362,8 @@ class Screens(Windows):
             name, at = rest.split(' ')[-2:]
             x, y = (a + int(b) for a, b in zip(self.named(name)['at'], at.split(',')))
             return ['move %d %d' % (x, y)] + (['press 1', 'wait 200'] if word == 'open' else ['move %d %d' % (x + 1, y)])
+        if action == 'no panel':
+            self.has_panel = False
         if action == 'no menu':
             return ['move 10 700', 'release 1', 'wait 100', 'press 1', 'release 1', 'wait 200']
         return super().lines_of(action)

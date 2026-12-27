@@ -264,6 +264,49 @@ def scenarios(kind):
                                                       'click Main 100,100', 'look']),
         ('a stack is opened over the backdrop', make('Main', 'Palette') + ['do set the backdrop to "blue"', 'look'] +
          after(['go ' + MAIN, 'palette ' + PALETTE])),
+        ('the backdrop gets another color', opened('Main') + after([
+            'set the backdrop to "blue"', 'set the backdrop to "255,255,0"', 'set the backdrop to "blue"',
+            'set the backdrop to "none"', 'set the backdrop to "255,255,0"'])),
+        # (the image has four colors, and 512,360 is at the corner of one)
+        ('the backdrop is an image', opened('Main') + ['do makeTile'] +
+         after(['set the backdrop to the id of image "tile" of ' + MAIN]) +
+         [a for place in ('601 601', '605 601', '601 605', '605 605', '609 609')
+          for a in ('move ' + place, 'wait 50', 'say the mouseColor')] + ['look'] +
+         after(['set the backdrop to "blue"', 'set the backdrop to "none"'])),
+        ('the other buttons on the backdrop', opened('Main') + ['do set the backdrop to "blue"', 'look', 'move 900 650',
+                                                                'press 2', 'release 2', 'wait 600', 'press 3',
+                                                                'release 3', 'look']),
+        ('a double click on the backdrop', opened('Main') + ['do set the backdrop to "blue"', 'look', 'move 900 650',
+                                                             'press 1', 'release 1', 'press 1', 'release 1', 'look']),
+        ('a button goes down on the backdrop and up over a stack', opened('Main') + [
+            'do set the backdrop to "blue"', 'look', 'move 900 650', 'press 1', 'move 400 300', 'release 1', 'look']),
+        ('a button goes down in a stack and up over the backdrop', opened('Main') + [
+            'do set the backdrop to "blue"', 'look', 'move 400 300', 'press 1', 'move 900 650', 'release 1', 'look']),
+        ('a key after the backdrop has come', opened('Main') + ['do set the backdrop to "blue"', 'look', 'key a', 'look']),
+        ('a user types into a field, the backdrop comes, and they go on', opened('Main') + [
+            'do makeField', 'key a', 'say windowCheckField()', 'look', 'do set the backdrop to "blue"', 'look', 'key b',
+            'say windowCheckField()', 'look']),
+        ('a key after a click on the backdrop', opened('Main') + ['do set the backdrop to "blue"', 'outside 900,650',
+                                                                  'look', 'key a', 'look']),
+        ('a click on the backdrop below a palette', opened('Main') + make('Palette') + [
+            'do set the backdrop to "blue"'] + after(['palette ' + PALETTE]) + ['outside 900,650', 'look']),
+        ('a click on the backdrop below a modal stack', opened('Main') + make('Dialog') + [
+            'do set the backdrop to "blue"', 'later modal ' + DIALOG, 'look', 'outside 900,650', 'look'] +
+         after(['close ' + DIALOG])),
+        ('a click on the backdrop after its last stack', opened('Main') + ['do set the backdrop to "blue"', 'look'] +
+         after(['close ' + MAIN]) + ['outside 900,650', 'look']),
+        ('a click on the backdrop below one that is minimized', opened('Main') + ['do set the backdrop to "blue"', 'look'] +
+         after(['set the iconic of %s to true' % MAIN]) + ['outside 900,650', 'look'] +
+         after(['set the iconic of %s to false' % MAIN])),
+        ('full screen over the backdrop', opened('Main') + ['do set the backdrop to "blue"', 'look'] +
+         after(['set the fullscreen of %s to true' % MAIN, 'set the fullscreen of %s to false' % MAIN])),
+        ('another program is in front of the backdrop', opened('Main') + [
+            'do set the backdrop to "blue"', 'look', 'leave', 'wait 200', 'look', 'come back', 'wait 200', 'look']),
+        ('the backdrop is hidden when another program is in front', opened('Main') + [
+            'do set the hideBackdrop to true', 'do set the backdrop to "blue"', 'look', 'leave', 'wait 200', 'look',
+            'come back', 'wait 200', 'look', 'do set the hideBackdrop to false']),
+        ('the backdrop comes while another program is in front', opened('Main') + ['leave', 'wait 200', 'look'] +
+         after(['set the backdrop to "blue"']) + ['come back', 'wait 200', 'look'] + after(['set the backdrop to "none"'])),
     ]
 
     # How it looks

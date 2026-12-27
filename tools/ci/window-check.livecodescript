@@ -194,6 +194,36 @@ on makeShape
    set the defaultStack to "Exchange"
 end makeShape
 
+-- An image for the backdrop, of four colors
+on makeTile
+   local tPixels, tRow, tColumn
+   repeat with tRow = 0 to 7
+      repeat with tColumn = 0 to 7
+         put numToByte(0) & numToByte(255 * (tRow div 4)) & numToByte(255 * (tColumn div 4)) & numToByte(128) after tPixels
+      end repeat
+   end repeat
+   set the defaultStack to "Main"
+   create invisible image "tile"
+   set the rect of image "tile" to 0,0,8,8
+   set the imageData of image "tile" to tPixels
+   set the defaultStack to "Exchange"
+end makeTile
+
+-- A field that has the keyboard
+on makeField
+   set the defaultStack to "Main"
+   create field "text"
+   set the rect of field "text" to 10,10,200,60
+   put "one" into field "text"
+   select after text of field "text"
+   set the defaultStack to "Exchange"
+end makeField
+
+function windowCheckField
+   return "the text is" && field "text" of card 1 of stack "Main" & ", selected is" && the selectedChunk & \
+         ", the keyboard has" && word 1 to 2 of the focusedObject
+end windowCheckField
+
 on windowCheckEnd
    local tStack
    lock messages

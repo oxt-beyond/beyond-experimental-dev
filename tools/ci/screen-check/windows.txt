@@ -110,6 +110,56 @@ the backdrop
   the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
   on the screen, from the front: Main
 
+the backdrop, and the screen becomes larger
+  the screens are 0,0,1024,768
+  desktopChanged of another stack
+  preOpenStack of Main
+  preOpenCard of Main
+  resume of another stack
+  openStack of Main
+  openCard of Main
+  suspendStack of Main
+  focusOut of Main
+  a script sees Main: 300x200 at 200,150, frame 8,31,8,8, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of : 1024x728 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, from 32x32 to 65535x65535
+  on the screen, from the front: Main, 
+  a script sees the screens 0,0,1024,768, with room at 0,0,1024,728; the main one is 0,0,1024,768, its middle 512,384; the windowBoundingRect is 0,0,1024,728; the scale is 1, at most 1, and 1
+  Main is on screen 1
+  --
+  the screens are 0,0,1280,1024
+  desktopChanged of Main
+  the window of : 1280x984 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  a script sees the screens 0,0,1280,1024, with room at 0,0,1280,984; the main one is 0,0,1280,1024, its middle 640,512; the windowBoundingRect is 0,0,1024,728; the scale is 1, at most 1, and 1
+  --
+  a picture of 20x10, in the middle 0,0,0
+  open are Main; the topStack is Main, the defaultStack Exchange
+
+the backdrop, and the screen becomes smaller
+  preOpenStack of Main
+  preOpenCard of Main
+  resume of another stack
+  openStack of Main
+  openCard of Main
+  suspendStack of Main
+  focusOut of Main
+  a script sees Main: 300x200 at 200,150, frame 8,31,8,8, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of : 1280x984 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, from 32x32 to 65535x65535
+  on the screen, from the front: Main, 
+  a script sees the screens 0,0,1280,1024, with room at 0,0,1280,984; the main one is 0,0,1280,1024, its middle 640,512; the windowBoundingRect is 0,0,1024,728; the scale is 1, at most 1, and 1
+  Main is on screen 1
+  --
+  the screens are 0,0,1024,768
+  desktopChanged of Main
+  the window of : 1024x728 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  a script sees the screens 0,0,1024,768, with room at 0,0,1024,728; the main one is 0,0,1024,768, its middle 512,384; the windowBoundingRect is 0,0,1024,728; the scale is 1, at most 1, and 1
+  --
+  a picture of 20x10, in the middle 0,0,255
+  open are Main; the topStack is Main, the defaultStack Exchange
+
 a picture of the main one
   preOpenStack of Main
   preOpenCard of Main
@@ -125,6 +175,68 @@ a picture of the main one
   --
   a picture of 20x10, in the middle 220,60,60
   open are Main; the topStack is Main, the defaultStack Exchange
+
+the backdrop beside a panel at the left
+  the screens are 0,0,1280,1024
+  desktopChanged of another stack
+  preOpenStack of Main
+  preOpenCard of Main
+  resume of another stack
+  openStack of Main
+  openCard of Main
+  suspendStack of Main
+  focusOut of Main
+  a script sees Main: 300x200 at 200,150, frame 8,31,8,8, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of : 1240x984 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, from 32x32 to 65535x65535
+  on the screen, from the front: Main, 
+  a script sees the screens 0,0,1280,1024, with room at 40,0,1280,984; the main one is 0,0,1280,1024, its middle 640,512; the windowBoundingRect is 0,0,1024,728; the scale is 1, at most 1, and 1
+  Main is on screen 1
+
+the backdrop beside a panel at the top
+  the screens are 0,0,1280,1024
+  desktopChanged of another stack
+  preOpenStack of Main
+  preOpenCard of Main
+  resume of another stack
+  openStack of Main
+  openCard of Main
+  suspendStack of Main
+  focusOut of Main
+  a script sees Main: 300x200 at 200,150, frame 8,31,8,8, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of : 1280x944 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, from 32x32 to 65535x65535
+  on the screen, from the front: Main, 
+  a script sees the screens 0,0,1280,1024, with room at 0,40,1280,984; the main one is 0,0,1280,1024, its middle 640,512; the windowBoundingRect is 0,0,1024,728; the scale is 1, at most 1, and 1
+  Main is on screen 1
+
+the backdrop, and a panel comes and goes
+  preOpenStack of Main
+  preOpenCard of Main
+  resume of another stack
+  openStack of Main
+  openCard of Main
+  suspendStack of Main
+  focusOut of Main
+  a script sees Main: 300x200 at 200,150, frame 8,31,8,8, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of : 1280x984 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, from 32x32 to 65535x65535
+  on the screen, from the front: Main, 
+  a script sees the screens 0,0,1280,1024, with room at 0,0,1280,984; the main one is 0,0,1280,1024, its middle 640,512; the windowBoundingRect is 0,0,1024,728; the scale is 1, at most 1, and 1
+  Main is on screen 1
+  --
+  the screens are 0,0,1280,1024
+  desktopChanged of Main
+  the window of : 1240x984 at 40,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  a script sees the screens 0,0,1280,1024, with room at 40,0,1280,984; the main one is 0,0,1280,1024, its middle 640,512; the windowBoundingRect is 0,0,1024,728; the scale is 1, at most 1, and 1
+  --
+  the screens are 0,0,1280,1024
+  desktopChanged of Main
+  the window of : 1280x984 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  a script sees the screens 0,0,1280,1024, with room at 0,0,1280,984; the main one is 0,0,1280,1024, its middle 640,512; the windowBoundingRect is 0,0,1024,728; the scale is 1, at most 1, and 1
 
 a tooltip, and its stack closes
   preOpenStack of Main

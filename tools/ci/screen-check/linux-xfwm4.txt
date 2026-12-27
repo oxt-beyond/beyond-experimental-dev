@@ -119,6 +119,56 @@ the backdrop
   the window of standalone-community: is gone
   on the screen, from the front: Main
 
+the backdrop, and the screen becomes larger
+  the screens are 0,0,1024,768
+  desktopChanged of another stack
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
+  a script sees Main: 300x200 at 200,150, frame 5,29,5,5, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 5,29,5,5, normal, focused, border, handles, title, menu, minimize box, maximize box, can be sized, can be moved, can be minimized, can be maximized, can be closed, placed by the user, active, from 32x32 to 65535x65535, belongs to standalone-community
+  the window of standalone-community: 1024x768 at 0,0, skip pager, skip taskbar, no decorations, its middle is 0,0,255
+  on the screen, from the front: Main, standalone-community
+  a script sees the screens 0,0,1024,768; the main one is 0,0,1024,768, its middle 512,384; the windowBoundingRect is 0,0,2304,1024; the scale is 1, at most 1, and 1
+  Main is on screen 1
+  --
+  the screens are 0,0,1280,1024
+  desktopChanged of Main
+  a script sees the screens 0,0,1280,1024; the main one is 0,0,1280,1024, its middle 640,512; the windowBoundingRect is 0,0,2304,1024; the scale is 1, at most 1, and 1
+  --
+  a picture of 20x10, in the middle 0,0,0
+  open are Main; the topStack is Main, the defaultStack Exchange
+
+the backdrop, and the screen becomes smaller
+  the screens are 0,0,1280,1024
+  desktopChanged of another stack
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
+  a script sees Main: 300x200 at 200,150, frame 5,29,5,5, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 5,29,5,5, normal, focused, border, handles, title, menu, minimize box, maximize box, can be sized, can be moved, can be minimized, can be maximized, can be closed, placed by the user, active, from 32x32 to 65535x65535, belongs to standalone-community
+  the window of standalone-community: 1280x1024 at 0,0, skip pager, skip taskbar, no decorations, its middle is 0,0,255
+  on the screen, from the front: Main, standalone-community
+  a script sees the screens 0,0,1280,1024; the main one is 0,0,1280,1024, its middle 640,512; the windowBoundingRect is 0,0,2304,1024; the scale is 1, at most 1, and 1
+  Main is on screen 1
+  --
+  the screens are 0,0,1024,768
+  desktopChanged of Main
+  a script sees the screens 0,0,1024,768; the main one is 0,0,1024,768, its middle 512,384; the windowBoundingRect is 0,0,2304,1024; the scale is 1, at most 1, and 1
+  --
+  a picture of 20x10, in the middle 0,0,255
+  open are Main; the topStack is Main, the defaultStack Exchange
+
 a picture of the main one
   preOpenStack of Main
   preOpenCard of Main
@@ -133,6 +183,64 @@ a picture of the main one
   --
   a picture of 20x10, in the middle 220,60,60
   open are Main; the topStack is Main, the defaultStack Exchange
+
+the backdrop beside a panel at the left
+  the screens are 0,0,1280,1024
+  desktopChanged of another stack
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
+  a script sees Main: 300x200 at 200,150, frame 5,29,5,5, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 5,29,5,5, normal, focused, border, handles, title, menu, minimize box, maximize box, can be sized, can be moved, can be minimized, can be maximized, can be closed, placed by the user, active, from 32x32 to 65535x65535, belongs to standalone-community
+  the window of standalone-community: 1280x1024 at 40,0, skip pager, skip taskbar, no decorations, its middle is 0,0,255
+  on the screen, from the front: Main, standalone-community
+  a script sees the screens 0,0,1280,1024, with room at 40,0,1280,1024; the main one is 0,0,1280,1024, its middle 640,512; the windowBoundingRect is 0,0,2304,1024; the scale is 1, at most 1, and 1
+  Main is on screen 1
+
+the backdrop beside a panel at the top
+  the screens are 0,0,1280,1024
+  desktopChanged of another stack
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
+  a script sees Main: 300x200 at 200,150, frame 5,29,5,5, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 5,29,5,5, normal, focused, border, handles, title, menu, minimize box, maximize box, can be sized, can be moved, can be minimized, can be maximized, can be closed, placed by the user, active, from 32x32 to 65535x65535, belongs to standalone-community
+  the window of standalone-community: 1280x1024 at 0,40, skip pager, skip taskbar, no decorations, its middle is 0,0,255
+  on the screen, from the front: Main, standalone-community
+  a script sees the screens 0,0,1280,1024, with room at 0,40,1280,1024; the main one is 0,0,1280,1024, its middle 640,512; the windowBoundingRect is 0,0,2304,1024; the scale is 1, at most 1, and 1
+  Main is on screen 1
+
+the backdrop, and a panel comes and goes
+  the screens are 0,0,1280,1024
+  desktopChanged of another stack
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
+  a script sees Main: 300x200 at 200,150, frame 5,29,5,5, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 5,29,5,5, normal, focused, border, handles, title, menu, minimize box, maximize box, can be sized, can be moved, can be minimized, can be maximized, can be closed, placed by the user, active, from 32x32 to 65535x65535, belongs to standalone-community
+  the window of standalone-community: 1280x1024 at 0,0, skip pager, skip taskbar, no decorations, its middle is 0,0,255
+  on the screen, from the front: Main, standalone-community
+  a script sees the screens 0,0,1280,1024; the main one is 0,0,1280,1024, its middle 640,512; the windowBoundingRect is 0,0,2304,1024; the scale is 1, at most 1, and 1
+  Main is on screen 1
+  --
+  a script sees the screens 0,0,1280,1024, with room at 40,0,1280,1024; the main one is 0,0,1280,1024, its middle 640,512; the windowBoundingRect is 0,0,2304,1024; the scale is 1, at most 1, and 1
+  --
+  a script sees the screens 0,0,1280,1024; the main one is 0,0,1280,1024, its middle 640,512; the windowBoundingRect is 0,0,2304,1024; the scale is 1, at most 1, and 1
 
 a tooltip, and its stack closes
   preOpenStack of Main
@@ -715,6 +823,51 @@ a picture of the second
   a picture of 20x10, in the middle 220,60,60
   a picture of 2304x1024, in the middle 0,0,0
   open are Main; the topStack is Main, the defaultStack Exchange
+
+the backdrop, and one is added
+  the screens are 0,0,1280,1024
+  desktopChanged of another stack
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
+  a script sees Main: 300x200 at 200,150, frame 5,29,5,5, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 5,29,5,5, normal, focused, border, handles, title, menu, minimize box, maximize box, can be sized, can be moved, can be minimized, can be maximized, can be closed, placed by the user, active, from 32x32 to 65535x65535, belongs to standalone-community
+  the window of standalone-community: 1280x1024 at 0,0, skip pager, skip taskbar, no decorations, its middle is 0,0,255
+  on the screen, from the front: Main, standalone-community
+  a script sees the screens 0,0,1280,1024; the main one is 0,0,1280,1024, its middle 640,512; the windowBoundingRect is 0,0,2304,1024; the scale is 1, at most 1, and 1
+  Main is on screen 1
+  --
+  the screens are 0,0,1280,1024 and 1280,0,2304,768
+  desktopChanged of Main
+  a script sees the screens 0,0,1280,1024 and 1280,0,2304,768; the main one is 0,0,1280,1024, its middle 640,512; the windowBoundingRect is 0,0,2304,1024; the scale is 1 and 1, at most 1, and 1
+  --
+  a picture of 20x10, in the middle 0,0,0
+  open are Main; the topStack is Main, the defaultStack Exchange
+
+the backdrop, and one is taken away
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
+  a script sees Main: 300x200 at 200,150, frame 5,29,5,5, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 5,29,5,5, normal, focused, border, handles, title, menu, minimize box, maximize box, can be sized, can be moved, can be minimized, can be maximized, can be closed, placed by the user, active, from 32x32 to 65535x65535, belongs to standalone-community
+  the window of standalone-community: 2304x1024 at 0,0, skip pager, skip taskbar, no decorations, its middle is 0,0,255
+  on the screen, from the front: Main, standalone-community
+  a script sees the screens 0,0,1280,1024 and 1280,0,2304,768; the main one is 0,0,1280,1024, its middle 640,512; the windowBoundingRect is 0,0,2304,1024; the scale is 1 and 1, at most 1, and 1
+  Main is on screen 1
+  --
+  the screens are 0,0,1280,1024
+  desktopChanged of Main
+  a script sees the screens 0,0,1280,1024; the main one is 0,0,1280,1024, its middle 640,512; the windowBoundingRect is 0,0,2304,1024; the scale is 1, at most 1, and 1
 
 full screen on the second, exactFit
   preOpenStack of Main
