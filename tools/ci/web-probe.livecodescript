@@ -877,8 +877,9 @@ end probeSpeech
 -- Printing that is cancelled prints nothing. open printing to pdf writes a
 -- PDF, which goes to the user as a download, being in /downloads:
 -- web_check.py reads its pages, link, anchor, bookmarks and document
--- information. With the printerOutput set to a file, printing writes a PDF
--- there.
+-- information, whose texts have Greek letters and a smiley, and one of which
+-- is a number that the script computed. With the printerOutput set to a file,
+-- printing writes a PDF there.
 command probePrint
    local tSettings, tAnswer, tStart, tPrinted, tCancelled, tOptions, tPdf, tFile, tFileResult, tData
    put the printerName & "|" & the printPaperSize & "|" & the printRectangle & "|" & \
@@ -907,16 +908,17 @@ command probePrint
    put the result into tCancelled
 
    put the milliseconds into tStart
-   put "Probe PDF" into tOptions["title"]
+   put "Probe PDF" && numToCodepoint(937) into tOptions["title"]
    put "OXT-Beyond" && numToCodepoint(233) into tOptions["Author"]
+   put 5 + 0.5 into tOptions["keywords"]
    open printing to pdf specialFolderPath("downloads") & "/probe.pdf" with options tOptions
-   print anchor "Probe" at 72,72
-   print link to url "https://example.com/probe" with rect 72,72,552,432
+   print anchor ("Probe" && numToCodepoint(937)) at 72,72
+   print link to url ("https://example.com/probe/" & numToCodepoint(233)) with rect 72,72,552,432
    print bookmark "Probe card" at 72,72
    print this card
    print break
-   print link to anchor "probe" with rect 0,0,100,100
-   print bookmark "Second page" with level 2
+   print link to anchor ("probe" && numToCodepoint(937)) with rect 0,0,100,100
+   print bookmark ("Second page" && numToCodepoint(128512)) with level 2
    print this card into 0,0,240,180
    close printing
    put the result into tPdf
@@ -1331,6 +1333,22 @@ command probeWindow
    probeInfo "window-rect", the rect of stack "Probe Palette"
 end probeWindow
 
+-- web_check.py then has the palette hidden and shown again
+-- (probeReport("window-hide")): "PROBE info window-back" with its rect
+-- while it was hidden and after. It is where it was both times, and hears
+-- no moveStack: the page has no place for a hidden window, which the
+-- engine took for a move to its top left corner, so the palette came back
+-- there with its title bar off the page.
+command probeWindowHide
+   local tHidden
+   hide stack "Probe Palette"
+   wait 300 milliseconds with messages
+   put the rect of stack "Probe Palette" into tHidden
+   show stack "Probe Palette"
+   wait 300 milliseconds with messages
+   probeInfo "window-back", tHidden && the rect of stack "Probe Palette"
+end probeWindowHide
+
 -- What the palette heard: "PROBE info window-moved" with its rect after
 -- each move, then "window-request" and "window-closed"
 command probeWindowSaw pWhat, pRect
@@ -1441,8 +1459,9 @@ end probeUnfocus
 -- "snapshot", the snapshots of the page (probeSnapshots). With
 -- "snapshot-select" and "modal" it starts probeSnapshotSelect and
 -- probeModal, which wait for the user: a handler that the page calls
--- cannot. With "window" it opens the palette (probeWindow), and with
--- "window-ignore" and "window-heed" sets the palette's ignoreMouseEvents.
+-- cannot. With "window" it opens the palette (probeWindow), with
+-- "window-ignore" and "window-heed" sets the palette's ignoreMouseEvents,
+-- and with "window-hide" hides it and shows it again (probeWindowHide).
 -- With "menu" it makes the option menu (probeMenu), and with "menu-done"
 -- deletes it. With "home-write <name>" it writes the file <name>.txt in
 -- its documents folder, with "home-has <name>" says whether that
@@ -1489,6 +1508,10 @@ function probeReport pWhat
    end if
    if pWhat is "window" then
       send "probeWindow" to me in 0 milliseconds
+      return "started"
+   end if
+   if pWhat is "window-hide" then
+      send "probeWindowHide" to me in 0 milliseconds
       return "started"
    end if
    if pWhat is "menu" then

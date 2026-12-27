@@ -17,7 +17,9 @@ OXT-Beyond's changes, each marked "OXT-Beyond":
 
 - include/freetype/config/ftmodule.h registers the modules FreeType 2.10.4
   had, in its order (2.14.3's list adds the SDF and OT-SVG renderers);
-- include/freetype/config/ftoption.h leaves FT_CONFIG_OPTION_SVG off.
+- include/freetype/config/ftoption.h leaves FT_CONFIG_OPTION_SVG off;
+- libfreetype.gyp builds it for Android with FT_CONFIG_OPTION_USE_PNG and
+  thirdparty/libpng, because the emoji there are PNG pictures in a font.
 
 Only the folders of src/ that 2.10.4 had are kept (not dlg, sdf or svg), and
 include/dlg is left out (it is used only with FT_DEBUG_LOGGING).

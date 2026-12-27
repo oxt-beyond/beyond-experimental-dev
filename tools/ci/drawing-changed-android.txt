@@ -1,0 +1,23 @@
+# What was changed on purpose since the newest release, of what the drawing diff
+# compares on Android (--changed of tools/ci/drawing_diff_android.py, in the step
+# "Drawing diff with the newest release" of .github/workflows/android-engine.yml).
+# tools/ci/drawing-changed-windows.txt says what an entry with "screen/" stands for,
+# and when it can go.
+#
+# One with "measured/" is about a thing that a script measures of the card, which
+# scripts that are already there can notice. So it names the measurement, and only
+# goes into this list once the owner has agreed to the change.
+
+# libgraphics/src/harfbuzztext.cpp; tests/lcs/core/graphics/text-behind-emoji.livecodescript.
+# A text ended at its first emoji: there was nothing in its place, nor behind it
+screen/text-emoji-*                          an emoji is shown, and the text behind it
+measured/text-emoji-*/formattedWidth         an emoji and the text behind it have a width
+measured/text-emoji-*/unwrappedWidth         an emoji and the text behind it have a width
+measured/text-emoji-*/wordRects              an emoji and the text behind it have a width
+measured/text-emoji-*/lineRects              an emoji and the text behind it have a width
+measured/text-emoji-*/buttonFormattedWidth   an emoji in a label and the text behind it have a width
+measured/text-emoji-*/themedAreas            the button is as wide as its label
+# (in the widest of the fonts, the line is wider than the field now)
+measured/text-emoji-cousine-12/lines             the line with emoji wraps
+measured/text-emoji-cousine-12/formattedText     the line with emoji wraps
+measured/text-emoji-cousine-12/formattedHeight   the line with emoji wraps

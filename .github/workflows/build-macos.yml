@@ -210,6 +210,11 @@ on:
       - 'tools/ci/android_check.py'
       - 'tools/ci/android-check.livecodescript'
       - 'tools/ci/android-xtalk-tests.livecodescript'
+      - 'tools/ci/android-tests.livecodescript'
+      - 'tools/ci/android-tests-baseline-*.txt'
+      - 'tools/ci/android_tests.py'
+      - 'tools/ci/drawing_diff_android.py'
+      - 'tools/ci/drawing-changed-android.txt'
       - 'tools/ci/android_java.py'
       - 'tools/ci/android_engine.py'
       - 'tools/ci/android_runs.py'
@@ -228,12 +233,15 @@ on:
       - 'tools/ci/drag_drop_check.py'
       - 'tools/ci/grab-menu-check.livecodescript'
       - 'tools/ci/grab_menu_check.py'
+      - 'tools/ci/linux-print-check.livecodescript'
+      - 'tools/ci/linux_print_check.py'
       - 'tools/ci/line-selection-check.livecodescript'
       - 'tools/ci/line_selection_check.py'
       - 'tools/ci/clipboard_exchange_check.py'
       - 'tools/ci/x11_peer.py'
       - 'tools/ci/windows_exchange_check.py'
       - 'tools/ci/windows_peer.cpp'
+      - 'tools/ci/windows_print_check.py'
       - 'tools/ci/wait-check.livecodescript'
       - 'tools/ci/wait_check.py'
       - 'tools/ci/check_elf_floor.py'
@@ -252,8 +260,6 @@ on:
       - 'tools/ci/web-tests.livecodescript'
       - 'tools/ci/web_tests.py'
       - 'tools/ci/win_crashtrace.py'
-      - 'tools/ci/old-externals-check.livecodescript'
-      - 'tools/ci/old_externals_check.py'
       - 'tools/ci/window-frame-check.livecodescript'
       - 'tools/ci/window_frame_check.py'
       - 'tools/ci/dark-switch-check.livecodescript'
@@ -866,6 +872,51 @@ jobs:
         run: python3 tools/ci/mac_exchange_check.py --engine
           _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
 
+      # What a script has set before it prints, on the pages that come out,
+      # the size and place of each word on them, what a printer is told, and
+      # both print dialogs, answered with the keyboard and the mouse as
+      # somebody would (tools/ci/mac_print_check.py). The Mac has no printer
+      # but the two that the check adds for as long as it runs, which lead
+      # nowhere: it reads what waits there. About a minute
+      - name: Print and print dialogs
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: python3 tools/ci/mac_print_check.py --engine
+          _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
+          --out print-check
+
+      # The same text and shapes, made by the newest release and by this
+      # build (tools/ci/drawing_diff.py; see the Linux package check's step
+      # of that name, and there why the release is OXT-Beyond's own):
+      # nothing a script can measure, no pixel and nothing that a printed
+      # PDF shows may differ, but for the PDFs that
+      # tools/ci/drawing-changed-macos.txt names, with the reason. CoreText
+      # lays out the text here and macOS draws the controls, so no other
+      # system's check says anything about this one. The pictures and PDFs
+      # of a difference are uploaded below
+      - name: Drawing diff with the newest release
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAWING_BASE_REPO: SethMorrowSoftware/OpenXTalk-Beyond
+        run: |
+          base="$RUNNER_TEMP/drawing-base"
+          mkdir -p "$base"
+          tag=
+          for t in $(gh release list --repo "$DRAWING_BASE_REPO" --exclude-drafts --limit 30 --json tagName --jq '.[].tagName' | grep -E '^v[0-9]'); do
+            if gh release download "$t" --repo "$DRAWING_BASE_REPO" --pattern '*-mac-universal-binaries.tar.xz' --dir "$base"; then
+              tag=$t
+              break
+            fi
+          done
+          [ -n "$tag" ] || { echo "::error::no release of $DRAWING_BASE_REPO with Mac binaries to compare the drawing with"; exit 1; }
+          echo "The release compared with: $tag of $DRAWING_BASE_REPO"
+          tar -xJf "$base"/*-mac-universal-binaries.tar.xz -C "$base"
+          engine=Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
+          python3 tools/ci/drawing_diff.py check --old "$base/$engine" --new "_build/mac/$engine" --out drawing-diff \
+            --changed tools/ci/drawing-changed-macos.txt
+
       # The engine test suites of tests/ (tools/ci/run_engine_tests.py): the
       # LiveCode Script tests of tests/lcs, each run on its own by the
       # standalone engine of the build (Standalone-Community.app), with -ui
@@ -918,12 +969,27 @@ jobs:
           --title "Exported names, the newest release and this build"
           --removed tools/ci/removed-exports.txt --fail-on-missing
 
-      - name: Upload the engine tests' log
+      # Externals that were made before this build, loaded into it and used,
+      # as the Windows and Linux builds do with theirs
+      # (tools/ci/old_externals_check.py): revXML, revZip, revSpeech, revDB
+      # and its drivers as OXT-Beyond 0.1.0 had them, the first release with
+      # a Mac build, the old revDB with this build's drivers and this build's
+      # revDB with the old drivers
+      - name: Old externals
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: python3 tools/ci/old_externals_check.py --bin _build/mac/Release --out old-externals
+
+      - name: Upload the logs, the drawing diff and what was printed
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: engine-tests-log-mac-${{ matrix.arch }}
-          path: engine-tests.log
+          path: |
+            engine-tests.log
+            drawing-diff/
+            print-check/
+            old-externals/
           if-no-files-found: ignore
           retention-days: 14
 
@@ -1994,7 +2060,7 @@ jobs:
         timeout-minutes: 20
         run: |
           python3 tools/ci/ui_tour.py --install "$RUNNER_TEMP/oxt-test" --platform mac-universal \
-            --appearance light --timeout 900 --only sample,controls,field-scroll,image-frames,inspector,inspector-tabs,inspector-gravity,inspector-hypercard,hypercard-disk-image,dictionary,preferences,standalone-settings --out "$RUNNER_TEMP/ui-tour"
+            --appearance light --timeout 900 --only sample,controls,field-scroll,image-frames,inspector,inspector-tabs,inspector-gravity,inspector-hypercard,hypercard-disk-image,dictionary,preferences,standalone-settings,window-colours --out "$RUNNER_TEMP/ui-tour"
 
       # As the test job runs it (see there), on macOS 26
       - name: Menu and backdrop check

@@ -239,7 +239,11 @@ IO_stat MCBlock::load(IO_handle stream, uint32_t version, bool is_ext)
 				return checkloadstat(stat);
 
 			// MW-2012-02-17; [[ SplitTextAttrs ]] All the font attrs are set.
-			flags |= F_FATTR_MASK;
+			// OXT-Beyond: in a file these flags say what is inherited, until
+			//   they are turned round below. This set them, so all three were
+			//   taken for inherited, and the text of a stack of MetaCard 1.0
+			//   to 1.3 had its field's font, size and style.
+			flags &= ~F_FATTR_MASK;
 		}
     }
 	if (flags & F_HAS_COLOR)
@@ -374,6 +378,14 @@ IO_stat MCBlock::load(IO_handle stream, uint32_t version, bool is_ext)
 	return IO_NORMAL;
 }
 
+// Whether a stack file of a version has the text of a paragraph as unicode: it
+// always has since 7.0, and before that when some of its characters are not
+// native.
+static bool saves_as_unicode(MCParagraph *p_paragraph, uint32_t p_version)
+{
+	return p_version >= kMCStackFileFormatVersion_7_0 || !MCStringIsNative(p_paragraph -> GetInternalStringRef());
+}
+
 IO_stat MCBlock::save(IO_handle stream, uint4 p_part, uint32_t p_version)
 {
 	IO_stat stat;
@@ -410,16 +422,11 @@ IO_stat MCBlock::save(IO_handle stream, uint4 p_part, uint32_t p_version)
 	
     // The "has unicode" flag depends on whether the paragraph is native
 	bool t_is_unicode;
-    if (p_version < kMCStackFileFormatVersion_7_0 && MCStringIsNative(parent->GetInternalStringRef()))
-	{
-		t_is_unicode = false;
-        flags &= ~F_HAS_UNICODE;
-	}
-    else
-	{
-		t_is_unicode = true;
+	t_is_unicode = saves_as_unicode(parent, p_version);
+	if (t_is_unicode)
         flags |= F_HAS_UNICODE;
-	}
+	else
+        flags &= ~F_HAS_UNICODE;
 
     // SN-2014-12-04: [[ Bug 14149 ]] Add the F_HAS_TAB flag, for legacy saving
     // OXT-Beyond: the block's segment is only there while its paragraph is
@@ -2167,7 +2174,11 @@ uint32_t measure_stringref(MCStringRef p_string, uint32_t p_version)
         // Full string is written in 5.5 format:
         //  - length is written as a uint2
         //  - NULL char is included
-        t_additional_bytes = 2 + 1;
+        // OXT-Beyond: as IO_write_string_legacy_full writes it: nothing but
+        //   the length of an empty one, and no more than fits in that.
+        if (t_length != 0)
+            t_length = MCU_min(t_length + 1, MAXUINT2);
+        t_additional_bytes = 2;
     }
     else
     {
@@ -2202,8 +2213,11 @@ uint32_t MCBlock::measureattrs(uint32_t p_version)
 	// The flags field.
 	t_size = 4;
 	// The font index (if any)
-	//if ((flags & (F_FATTR_MASK | F_HAS_UNICODE)) != 0)
-	if (true)
+	// OXT-Beyond: when save() writes one. This counted it always, so a block
+	//   with metadata and nothing of its own about the font, in a paragraph
+	//   of native characters, had two bytes more in the 5.5 format than were
+	//   written: what read the file took them from what follows.
+	if ((flags & F_FATTR_MASK) != 0 || saves_as_unicode(parent, p_version))
 		t_size += 2;
 	if ((flags & F_HAS_COLOR) != 0)
 		t_size += 6;

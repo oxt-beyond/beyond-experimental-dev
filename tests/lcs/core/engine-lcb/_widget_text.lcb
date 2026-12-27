@@ -1,0 +1,96 @@
+/*
+Copyright (C) 2026 OXT-Beyond contributors.
+
+This file is part of OXT-Beyond.
+
+OXT-Beyond is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License v3 as published by the Free
+Software Foundation.
+
+OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License
+along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
+
+-- A widget that writes a text in the middle of a gray square, as its script asks
+widget com.livecode.lcs_tests.core.engine_lcb.widget_text
+
+use com.livecode.canvas
+use com.livecode.engine
+use com.livecode.widget
+
+private variable mText as String
+private variable mFamily as String
+private variable mSize as Number
+private variable mTurn as Number
+private variable mBlend as String
+private variable mOpacity as Number
+private variable mGradient as Boolean
+
+property writtenText get mText set SetText
+property writtenFamily get mFamily set mFamily
+property writtenSize get mSize set mSize
+property writtenTurn get mTurn set SetTurn
+property writtenOpacity get mOpacity set SetOpacity
+property writtenGradient get mGradient set SetGradient
+property writtenBlend get mBlend set SetBlend
+
+public handler OnCreate()
+	put "" into mText
+	put "" into mFamily
+	put 40 into mSize
+	put 0 into mTurn
+	put "source over" into mBlend
+	put 1 into mOpacity
+	put false into mGradient
+end handler
+
+handler SetText(in pText as String)
+	put pText into mText
+	redraw all
+end handler
+
+handler SetTurn(in pTurn as Number)
+	put pTurn into mTurn
+	redraw all
+end handler
+
+handler SetBlend(in pBlend as String)
+	put pBlend into mBlend
+	redraw all
+end handler
+
+handler SetOpacity(in pOpacity as Number)
+	put pOpacity into mOpacity
+	redraw all
+end handler
+
+handler SetGradient(in pGradient as Boolean)
+	put pGradient into mGradient
+	redraw all
+end handler
+
+public handler OnPaint()
+	set the paint of this canvas to solid paint with color [128/255, 128/255, 128/255]
+	fill rectangle path of my bounds on this canvas
+
+	if mGradient then
+		variable tGradient as Gradient
+		put linear gradient with ramp [gradient stop at 0 with color [0, 1, 0], gradient stop at 1 with color [0, 0.5, 0]] into tGradient
+		set the from of tGradient to point [0, 0]
+		set the to of tGradient to point [100, 0]
+		set the paint of this canvas to tGradient
+	else
+		set the paint of this canvas to solid paint with color [0, 0, 0, mOpacity]
+	end if
+	set the font of this canvas to font mFamily at size mSize
+	set the blend mode of this canvas to mBlend
+	translate this canvas by [my width / 2, my height / 2]
+	rotate this canvas by mTurn
+	fill text mText at point [0, 0] on this canvas
+end handler
+
+end widget

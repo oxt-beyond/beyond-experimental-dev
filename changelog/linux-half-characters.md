@@ -1,0 +1,2 @@
+- Linux: a script can print a text with half of an emoji in it, as is left when a script cuts one in two. The engine wrote past the end of its memory then, in a PDF too, which could end the app (oxt-beyond/beyond-experimental-dev#28)
+- CI: the nightly run of the engine tests with a memory checker (AddressSanitizer) makes PDFs too, and runs the tests that need a screen (`.github/workflows/asan.yml`) (oxt-beyond/beyond-experimental-dev#28)

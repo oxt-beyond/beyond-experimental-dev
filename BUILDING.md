@@ -1665,7 +1665,11 @@ an asset older than the engine's source or the `version` file
 carries one. Before that, the runtime's folder is
 checked: its engine, its Support files and every external, database
 driver and (for the browser) CEF library that its lists name must be
-there, built for that runtime's architecture.
+there, built for that runtime's architecture. A Mac standalone is made
+twice: the second time of a copy of the runtime whose Intel half is as much
+longer as it takes to end exactly on a page's boundary. Where it ends
+depends on the engine's size alone, and macOS signs no program that has a
+whole empty page between its two halves.
 
 ```bat
 python tools\ci\standalone_check.py --package dist\OXT-Beyond-<ver>-win-x86_64-portable.zip --platform win-x86_64
@@ -2452,7 +2456,7 @@ with the test runner's set-up and clean-up, and writes their TAP output
 to the device's log.
 
 ```sh
-python3 tools/ci/android_tests.py prepare --work <work> --ide <ide>
+python3 tools/ci/android_tests.py prepare --work <work> --ide <ide> [--engine 9.6.3]
 python3 tools/ci/android_check.py ide --install <ide> --work <work> --sdk <sdk> --jdk <jdk> \
     --no-units --builds debug --probe tests [--android-engine beyond]
 python3 tools/ci/android_tests.py run --work <work> --serial <serial> --sdk <sdk> --engine 9.6.3
@@ -2488,7 +2492,13 @@ of its first run), so that every run shows that the way back in works. Failures 
 `tools/ci/android-tests-baseline-<engine>.txt`, as the engine tests
 compare theirs: one not in it fails the check, an entry that passed is
 reported so that it can be taken out, and `--update-baseline` rewrites
-the file. `--check-engine <runtime>` first checks that the package's
+the file. A line that starts with `- ` names a test that is not run with
+that engine: `prepare --engine <name>` leaves it out of the package. It is
+for a test of a fault in LiveCode 9.6.3's engine that writes past its
+memory and lets the app go on, which can then stop in a later test that
+the engine passes otherwise (as in run 51870063763). A test that always
+stops the app itself needs no such mark, as the app is started again
+after it. `--check-engine <runtime>` first checks that the package's
 engine is the one built here (as `android_check.py verify --engine`
 does). `compare` says which tests fail with the second engine and pass
 with the first, and which the other way round; it decides nothing
@@ -3547,7 +3557,8 @@ it.
      `OXT-Beyond 0.2.8-dp.3 “Make It So”`) as a **draft** with those notes
      followed by GitHub's generated list of changes since the previous
      release (the latest published release whose tag starts with `v`,
-     not an asset's `runtimes-*` or `prebuilts-*` tag), uploads every file,
+     not an asset's `runtimes-*` or `prebuilts-*` tag), without the
+     author GitHub names on each line, uploads every file,
      checks what GitHub now holds (names, sizes and SHA-256), and only
      then **publishes** the draft.
    - **Web pages**, once the release is published (never on a dry run),
@@ -4082,12 +4093,13 @@ one. [`test_linux_gtk3_workflow.py`](tools/ci/tests/test_linux_gtk3_workflow.py)
 holds the two together: a check that is added to one, or changed, must be
 in the other as well, or the test must say why it is not.
 [`test_linux_gtk3.py`](tools/ci/tests/test_linux_gtk3.py) checks what each
-build is made of. These four look at what depends on the GTK; both
+build is made of. These five look at what depends on the GTK; both
 workflows run them, and each takes the `standalone-community` of either
 build:
 
 ```sh
 python3 tools/ci/linux_gtk_check.py --engine linux-x86_64-gtk3-bin/standalone-community --gtk 3
+python3 tools/ci/linux_print_check.py --engine linux-x86_64-gtk3-bin/standalone-community
 python3 tools/ci/drag_drop_check.py --engine linux-x86_64-gtk3-bin/standalone-community \
   --other linux-x86_64-bin/standalone-community
 python3 tools/ci/term_check.py --engine linux-x86_64-gtk3-bin/standalone-community
@@ -4096,13 +4108,17 @@ python3 tools/ci/drawing_diff.py check --other-theme --old linux-x86_64-bin/stan
 ```
 
 The first looks at which GTK the engine loads, and that nothing of the
-other comes with it; of the GTK 3 build it also looks at how fields, sliders
-and menus come out in the themes that GTK 3 has built in. The second drags
-text and files inside a program and between two, here one of each build. The
-third sends the engine the signal of a logout while it is busy with other
-things. The last compares what the two draw, print to a PDF and measure:
-with `--other-theme` a picture and a PDF may differ where the theme draws,
-and nowhere else. They need Xvfb, xdotool and ImageMagick.
+other comes with it; of the GTK 3 build it also looks at how fields,
+sliders, menus and other controls come out in the themes that GTK 3 has
+built in, and in one that it makes with what KDE's, Xubuntu's and other
+themes have. The second prints, with stand-ins for `lp` and `lpstat`,
+and answers GTK's two print dialogs with the keyboard. The third drags
+text and files inside a program and between two, here one of each build.
+The fourth sends the engine the signal of a logout while it is busy with
+other things. The last compares what the two draw, print to a PDF and
+measure: with `--other-theme` a picture and a PDF may differ where the
+theme draws, and nowhere else. They need Xvfb, xdotool, openbox and
+ImageMagick.
 
 ## 13. Building on macOS
 

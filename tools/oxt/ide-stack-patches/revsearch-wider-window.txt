@@ -1,0 +1,37 @@
+# Find and Replace: the window could be made taller, never wider (its
+# maxWidth was its width, 450), so long names in the results stayed cut
+# off (issue #793). It can be as wide as any other window now; the card's
+# script lays its width out (revsearch-wider-window-scripts.txt).
+# Four controls that no script uses, left over from Revolution's older
+# search window, are past the old right edge: a stack menu, the corner to
+# resize by and its picture, and a divider. A wider window would show
+# them, so they are hidden.
+# The results' last column, Stack, went on 189 pixels past its scrollbar's
+# left. It ends there, as the dividers' scripts have it when they make it
+# wider: on Linux, whose scrollbars are narrower, the ends of long names
+# showed to the right of the scrollbar.
+file: Toolset/palettes/revsearch.rev
+object: stack
+property: maxWidth
+from: 450
+to: 65535
+object: button "DefaultStack" of card 1
+property: visible
+from: true
+to: false
+object: button "New Button" of card 1
+property: visible
+from: true
+to: false
+object: image "resizebox.gif" of card 1
+property: visible
+from: true
+to: false
+object: button "Stack Resize" of card 1
+property: visible
+from: true
+to: false
+object: field "Stack" of card 1
+property: rect
+from: 366,232,623,408
+to: 366,232,435,408

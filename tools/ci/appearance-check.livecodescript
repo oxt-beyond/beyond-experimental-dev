@@ -30,6 +30,18 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 --   BACK      and to "prefer-dark" again: dark, 3
 --   OPTOUT    after setting it to false: light, 4
 --   QUIET     the desktop switched while it is false: light, still 4
+--
+-- With $OXT_APPEARANCE_WORDS set it is started again, once with a dark GTK
+-- theme and once with a light one, for the words of a stack made before
+-- there was a dark appearance: one that gives its card and some controls a
+-- light colour and leaves the colour of the words to the engine, which drew
+-- them black. DEFAULT as above, then a line for each control of kOldControls:
+--
+--   WORDS     the control, its effective foregroundColor, and the colour
+--             its words are drawn in (inkOf)
+
+constant kOldStack = "OXTOldStack"
+constant kOldControls = "White,Label,Check,Light,Night,Plain"
 
 local sChanged
 
@@ -63,7 +75,13 @@ command step pName
 end step
 
 on openStack
-   send "runCheck" to me in 200 milliseconds
+   -- (the old stack's openStack comes here too)
+   if the short name of the target is kOldStack then exit openStack
+   if $OXT_APPEARANCE_WORDS is empty then
+      send "runCheck" to me in 200 milliseconds
+   else
+      send "runWords" to me in 200 milliseconds
+   end if
 end openStack
 
 on runCheck
@@ -102,3 +120,99 @@ on systemAppearanceChanged
    add 1 to sChanged
    logLine "MESSAGE" && the systemAppearance && sChanged
 end systemAppearanceChanged
+
+private command makeOldStack
+   create stack kOldStack
+   set the defaultStack to kOldStack
+   set the rect of stack kOldStack to 20,20,500,200
+   set the backgroundColor of card 1 of stack kOldStack to "236,240,245"
+
+   -- on a light colour: a field's own, the card's for a field and a check
+   -- box with none, a button's own
+   create field "White"
+   set the rect of field "White" to 20,20,230,50
+   set the backgroundColor of field "White" to "255,255,255"
+   set the text of field "White" to "Ab Cd"
+   create field "Label"
+   set the rect of field "Label" to 250,20,460,50
+   set the opaque of field "Label" to false
+   set the showBorder of field "Label" to false
+   set the text of field "Label" to "Ab Cd"
+   create button "Check"
+   set the style of button "Check" to "checkbox"
+   set the rect of button "Check" to 20,70,230,95
+   set the label of button "Check" to "Ab Cd"
+   create button "Light"
+   set the style of button "Light" to "rectangle"
+   set the rect of button "Light" to 250,70,460,95
+   set the backgroundColor of button "Light" to "255,240,180"
+   set the label of button "Light" to "Ab Cd"
+
+   -- and not: a field with a dark colour of its own, and a button that the
+   -- theme draws
+   create field "Night"
+   set the rect of field "Night" to 20,120,230,150
+   set the backgroundColor of field "Night" to "40,48,64"
+   set the text of field "Night" to "Ab Cd"
+   create button "Plain"
+   set the style of button "Plain" to "standard"
+   set the rect of button "Plain" to 250,120,460,150
+   set the label of button "Plain" to "Ab Cd"
+end makeOldStack
+
+-- The colour of the words in the control's picture: of all the colours in
+-- it, the one furthest from the one there is most of. Its border is left
+-- out, and a check box's box
+private function inkOf pName
+   local tRect, tData, tKey, tCount, tFace, tMost, tInk, tFurthest, tDistance
+   put the rect of control pName of card 1 of stack kOldStack into tRect
+   add 4 to item 1 of tRect
+   add 4 to item 2 of tRect
+   subtract 4 from item 3 of tRect
+   subtract 4 from item 4 of tRect
+   if the style of control pName of card 1 of stack kOldStack is "checkbox" then add 20 to item 1 of tRect
+
+   set the defaultStack to kOldStack
+   import snapshot from rect tRect of card 1 of stack kOldStack
+   put the imageData of the last image of card 1 of stack kOldStack into tData
+   delete the last image of card 1 of stack kOldStack
+   repeat for each byte tByte in tData
+      put byteToNum(tByte) & comma after tKey
+      if the number of items of tKey is 4 then
+         add 1 to tCount[item 2 to 4 of tKey]
+         put empty into tKey
+      end if
+   end repeat
+
+   repeat for each key tKey in tCount
+      if tMost is empty or tCount[tKey] > tMost then
+         put tCount[tKey] into tMost
+         put tKey into tFace
+      end if
+   end repeat
+   repeat for each key tKey in tCount
+      put abs(item 1 of tKey - item 1 of tFace) + abs(item 2 of tKey - item 2 of tFace) \
+            + abs(item 3 of tKey - item 3 of tFace) into tDistance
+      if tFurthest is empty or tDistance > tFurthest then
+         put tDistance into tFurthest
+         put tKey into tInk
+      end if
+   end repeat
+   return tInk
+end inkOf
+
+on runWords
+   put 0 into sChanged
+   logLine "INFO platform=" & the platform & " version=" & the version & " processor=" & the processor
+   try
+      makeOldStack
+      logLine "DEFAULT" && the useDesktopAppearance && the systemAppearance && sChanged
+      repeat for each item tName in kOldControls
+         logLine "WORDS" && tName && the effective foregroundColor of control tName of card 1 of stack kOldStack && inkOf(tName)
+      end repeat
+   catch tError
+      logLine "ERROR" && tError
+   end try
+   logLine "QUIT" && the milliseconds
+   quit
+end runWords

@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #include "osxprefix.h"
 
 #include "globdefs.h"
@@ -97,9 +101,9 @@ MCGAffineTransform MCGAffineTransformFromCGAffineTransform(const CGAffineTransfo
 void MCMacOSXPrinter::DoInitialize(void)
 {
 	m_valid = false;
+	m_only_gray = false;
 
 	m_printer = NULL;
-	m_printer_name = NULL;
 	m_session = NULL;
 	m_page_format = NULL;
 	m_settings = NULL;
@@ -110,9 +114,6 @@ void MCMacOSXPrinter::DoInitialize(void)
 
 void MCMacOSXPrinter::DoFinalize(void)
 {
-	delete m_printer_name;
-	m_printer_name = NULL;
-
 	if (m_printer != NULL)
 	{
 		PMRelease(m_printer);
@@ -163,9 +164,9 @@ bool MCMacOSXPrinter::DoResetSettings(MCDataRef p_settings)
 	if (t_success)	
 		t_success = t_dictionary . Unpickle(MCDataGetBytePtr(p_settings), MCDataGetLength(p_settings));
 
-	MCString t_name;
+	MCAutoStringRef t_name;
 	if (t_success)
-		t_success = t_dictionary . Get('NMEA', t_name);
+		t_success = MCPrinterSettingsCopyName(t_dictionary, &t_name);
 
 	MCString t_settings_data;
 	if (t_success)
@@ -182,7 +183,8 @@ bool MCMacOSXPrinter::DoResetSettings(MCDataRef p_settings)
         CFDataRef t_data = CFDataCreate(NULL, (const UInt8*)t_settings_data.getstring(), t_settings_data.getlength());
         if (t_data == nil || noErr != PMPrintSettingsCreateWithDataRepresentation(t_data, &t_settings))
             t_success = false;
-        CFRelease(t_data);
+        if (t_data != nil)
+            CFRelease(t_data);
 	}
 
 	PMPageFormat t_page_format;
@@ -192,19 +194,18 @@ bool MCMacOSXPrinter::DoResetSettings(MCDataRef p_settings)
         CFDataRef t_data = CFDataCreate(NULL, (const UInt8*)t_page_format_data.getstring(), t_page_format_data.getlength());
         if (t_data == nil || noErr != PMPageFormatCreateWithDataRepresentation(t_data, &t_page_format))
             t_success = false;
-        CFRelease(t_data);
+        if (t_data != nil)
+            CFRelease(t_data);
 	}
 
-	MCAutoStringRef t_name_string;
 	if (t_success)
-		t_success = MCStringCreateWithNativeChars((const char_t *)t_name . getstring(), t_name . getlength(), &t_name_string);
-	
-	if (t_success)
-		t_success = Reset(*t_name_string, t_settings, t_page_format);
+		t_success = Reset(*t_name, t_settings, t_page_format);
 	else
 	{
-		PMRelease(t_settings);
-		PMRelease(t_page_format);
+		if (t_settings != NULL)
+			PMRelease(t_settings);
+		if (t_page_format != NULL)
+			PMRelease(t_page_format);
 	}
 
 	return t_success;
@@ -243,12 +244,12 @@ void MCMacOSXPrinter::DoFetchSettings(void*& r_buffer, uint4& r_length)
             t_success = false;
 	}
 
+	MCAutoStringRef t_name;
 	if (t_success)
-	{
-		const char *t_name;
-		t_name = DoFetchName();
-		t_dictionary . Set('NMEA', MCString(t_name, strlen(t_name) + 1));
-	}
+		t_success = DoFetchName(&t_name);
+
+	if (t_success)
+		t_success = MCPrinterSettingsSetName(t_dictionary, *t_name);
 
 	if (t_success)
 		t_dictionary . Pickle(r_buffer, r_length);
@@ -259,22 +260,20 @@ void MCMacOSXPrinter::DoFetchSettings(void*& r_buffer, uint4& r_length)
 	}
 }
 
-const char *MCMacOSXPrinter::DoFetchName(void)
+bool MCMacOSXPrinter::DoFetchName(MCStringRef& r_name)
 {
-	if (!m_valid)
-		return NULL;
+	// (the name belongs to the printer: it isn't released here, Bug 5346)
+	CFStringRef t_name;
+	t_name = NULL;
+	if (m_valid && m_printer != NULL)
+		t_name = PMPrinterGetName(m_printer);
 
-	// MW-2007-10-30: [[ Bug 5346 ]] PMPrinterGetName has copy semantics so
-	//   osx_cfstring_to_cstring shouldn't release it.
-	if (m_printer_name == NULL)
-	{
-		if (m_printer == NULL)
-			m_printer_name = strdup("");
-		else
-			m_printer_name = osx_cfstring_to_cstring(PMPrinterGetName(m_printer), false);
-	}
+	// OXT-Beyond: with no printer at all the system has a general one, whose name
+	//   is a space
+	if (t_name == NULL || CFStringCompare(t_name, CFSTR(" "), 0) == kCFCompareEqualTo)
+		return MCStringCopy(kMCEmptyString, r_name);
 
-	return m_printer_name;
+	return MCStringCreateWithCFStringRef(t_name, r_name);
 }
 
 void MCMacOSXPrinter::DoResync(void)
@@ -300,7 +299,10 @@ MCPrinterResult MCMacOSXPrinter::DoBeginPrint(MCStringRef p_document_name, MCPri
 	if (!m_valid)
 		return PRINTER_RESULT_ERROR;
 
-	GetProperties(true);
+	// OXT-Beyond: a file that can't be written (its folder is not there, say) is an
+	//   error. (The system leaves the output as it was, and that was the printer.)
+	if (!GetProperties(true))
+		return PRINTER_RESULT_ERROR;
 
 	MCMacOSXPrinterDevice *t_device;
 	t_device = new (nothrow) MCMacOSXPrinterDevice;
@@ -334,7 +336,9 @@ bool MCMacOSXPrinter::Reset(MCStringRef p_name, PMPrintSettings p_settings, PMPa
 	//
 	CFStringRef t_name;
 	t_name = NULL;
-	if (t_success && !MCStringIsEmpty(p_name))
+	// OXT-Beyond: (a space was the name when there was no printer, and settings that
+	//   were saved then have it)
+	if (t_success && !MCStringIsEmpty(p_name) && !MCStringIsEqualToCString(p_name, " ", kMCStringOptionCompareExact))
 		t_success = MCStringConvertToCFStringRef(p_name, t_name);
 
 	// Fetch the list of available PMPrinters on the current system.
@@ -373,6 +377,11 @@ bool MCMacOSXPrinter::Reset(MCStringRef p_name, PMPrintSettings p_settings, PMPa
 			}
 		}
 	}
+
+	// OXT-Beyond: when the printer that is asked for is not there, the default one
+	//   takes its place, as ever, and what called this is told.
+	bool t_found;
+	t_found = t_name == NULL || t_printer != NULL;
 
 	// Create the print session object
 	//
@@ -453,9 +462,6 @@ bool MCMacOSXPrinter::Reset(MCStringRef p_name, PMPrintSettings p_settings, PMPa
 
 	if (t_success)
 	{
-		delete m_printer_name;
-		m_printer_name = NULL;
-		
 		if (m_printer != NULL)
 			PMRelease(m_printer);
 		if (m_session != NULL)
@@ -497,10 +503,26 @@ bool MCMacOSXPrinter::Reset(MCStringRef p_name, PMPrintSettings p_settings, PMPa
 	if (t_name != NULL)
 		CFRelease(t_name);
 
-	return t_success;
+	return t_success && t_found;
 }
 
-void MCMacOSXPrinter::SetProperties(bool p_include_output)
+// OXT-Beyond: the setting that "Print in Color" in the print dialog makes. Without
+//   it the printer prints as it does by itself, which is in colour if it can.
+#define COLOR_MODEL_KEY CFSTR("ColorModel")
+#define COLOR_MODEL_GRAY CFSTR("Gray")
+
+static bool PrintSettingsAreGray(PMPrintSettings p_settings)
+{
+	CFTypeRef t_value;
+	t_value = NULL;
+	if (PMPrintSettingsGetValue(p_settings, COLOR_MODEL_KEY, &t_value) != noErr || t_value == NULL)
+		return false;
+
+	return CFGetTypeID(t_value) == CFStringGetTypeID() &&
+			CFStringCompare((CFStringRef)t_value, COLOR_MODEL_GRAY, 0) == kCFCompareEqualTo;
+}
+
+void MCMacOSXPrinter::SetProperties(bool p_include_output, bool p_include_job)
 {
 	double t_page_scale;
 	int32_t t_page_width;
@@ -610,15 +632,18 @@ void MCMacOSXPrinter::SetProperties(bool p_include_output)
 		t_pm_last_page = 0xFFFFFFFF;
 
 	PDEBUG(stderr, "SetProperties: SetJobRanges\n");
-	if (t_pm_last_page < 65536)
+	if (p_include_job)
 	{
-		MCInterval t_range;
-		t_range . from = t_pm_first_page;
-		t_range . to = t_pm_last_page;
-		SetJobRanges(1, &t_range);
+		if (t_pm_last_page < 65536)
+		{
+			MCInterval t_range;
+			t_range . from = t_pm_first_page;
+			t_range . to = t_pm_last_page;
+			SetJobRanges(1, &t_range);
+		}
+		else
+			SetJobRanges(PRINTER_PAGE_RANGE_ALL, NULL);
 	}
-	else
-		SetJobRanges(PRINTER_PAGE_RANGE_ALL, NULL);	
 
 	SetPageSize(t_page_width, t_page_height);
 	SetPageOrientation(t_page_orientation);
@@ -628,7 +653,6 @@ void MCMacOSXPrinter::SetProperties(bool p_include_output)
 	SetPageScale(t_page_scale / 100.0);
 	
 	SetJobCopies(t_job_copies);
-	SetJobColor(PRINTER_DEFAULT_JOB_COLOR);
 	SetJobDuplex(t_job_duplex);
 	SetJobCollate(t_job_collate);
 
@@ -679,7 +703,7 @@ void MCMacOSXPrinter::SetProperties(bool p_include_output)
             t_output_location_str = kMCEmptyString;
 		SetDeviceOutput(t_output_type, *t_output_location_str);
 
-		delete t_output_location;
+		free(t_output_location);
 
 		if (t_output_location_url != NULL)
 			CFRelease(t_output_location_url);
@@ -687,11 +711,6 @@ void MCMacOSXPrinter::SetProperties(bool p_include_output)
 			CFRelease(t_output_format);
 	}
 
-	SetDerivedProperties();
-
-	delete m_printer_name;
-	m_printer_name = NULL;
-	
 	if (m_printer != NULL)
 	{
 		PMRelease(m_printer);
@@ -702,7 +721,14 @@ void MCMacOSXPrinter::SetProperties(bool p_include_output)
 	PMSessionGetCurrentPrinter(m_session, &m_printer);
 	if (m_printer != NULL)
 		PMRetain(m_printer);
-		
+
+	// (this asks the printer what it can do)
+	SetDerivedProperties();
+
+	// OXT-Beyond: what was chosen in the print dialog, or saved after that, was lost
+	if (p_include_job)
+		SetJobColor(!m_only_gray && PrintSettingsAreGray(m_settings) ? false : PRINTER_DEFAULT_JOB_COLOR);
+
 	PDEBUG(stderr, "SetProperties: END\n");
 }
 
@@ -734,7 +760,9 @@ void MCMacOSXPrinter::SetDerivedProperties(void)
 
 	MCPrinterFeatureSet t_features;
 	t_features = PRINTER_FEATURE_COPIES | PRINTER_FEATURE_COLLATE;
-	
+
+	m_only_gray = false;
+
 	PDEBUG(stderr, "SetProperties: PMPrinterGetDescriptionURL\n");
     CFURLRef t_ppd_url = NULL;
 	if (m_printer != nullptr &&
@@ -750,7 +778,11 @@ void MCMacOSXPrinter::SetDerivedProperties(void)
 			{
 				if (t_ppd -> color_device != 0)
 					t_features |= PRINTER_FEATURE_COLOR;
-				
+
+				ppd_option_t *t_color_model;
+				t_color_model = ppdFindOption(t_ppd, "ColorModel");
+				m_only_gray = t_color_model != NULL && t_color_model -> num_choices < 2;
+
 				ppd_option_t *t_duplex;
 				t_duplex = ppdFindOption(t_ppd, "Duplex");
 				if (t_duplex == NULL)
@@ -775,17 +807,25 @@ void MCMacOSXPrinter::SetDerivedProperties(void)
 	SetDeviceFeatures(t_features);
 }
 
-void MCMacOSXPrinter::GetProperties(bool p_include_output)
+bool MCMacOSXPrinter::GetProperties(bool p_include_output)
 {
 	if (!m_valid)
-		return;
+		return false;
 
 	OSStatus t_err;
+
+	bool t_has_output;
+	t_has_output = true;
 
 	t_err = PMSetPageRange(m_settings, 1, 0xFFFFFFFF);
 
 	t_err = PMSetCollate(m_settings, GetJobCollate());
 	t_err = PMSetCopies(m_settings, GetJobCopies(), False);
+
+	// OXT-Beyond: the print dialog starts with the colours that are set
+	if (!m_only_gray && GetJobColor() == PrintSettingsAreGray(m_settings))
+		t_err = PMPrintSettingsSetValue(m_settings, COLOR_MODEL_KEY, GetJobColor() ? NULL : COLOR_MODEL_GRAY, false);
+
 	if (&PMSetDuplex != NULL)
 		t_err = PMSetDuplex(m_settings, GetJobDuplex() == PRINTER_DUPLEX_MODE_SIMPLEX ? kPMDuplexNone : (GetJobDuplex() == PRINTER_DUPLEX_MODE_LONG_EDGE ? kPMDuplexNoTumble : kPMDuplexTumble));
 	
@@ -816,8 +856,10 @@ void MCMacOSXPrinter::GetProperties(bool p_include_output)
     if (t_paper == NULL)
     {
         CFArrayRef t_array;
-        PMPrinterGetPaperList(m_printer, &t_array);
-        for(uint4 i = 0; i < CFArrayGetCount(t_array); ++i)
+        t_array = NULL;
+        if (PMPrinterGetPaperList(m_printer, &t_array) != noErr)
+            t_array = NULL;
+        for(uint4 i = 0; t_array != NULL && i < CFArrayGetCount(t_array); ++i)
         {
             PMPaper t_paper_to_test;
             t_paper_to_test = (PMPaper)CFArrayGetValueAtIndex(t_array, i);
@@ -900,16 +942,23 @@ void MCMacOSXPrinter::GetProperties(bool p_include_output)
 				
 		}
 
-		t_err = PMSessionSetDestination(m_session, m_settings, t_output_type, kPMDocumentFormatPDF, t_output_url);
-		
+		// OXT-Beyond: with a format the system refuses the printer, and leaves the
+		//   file of the job before this one as the output
+		t_err = PMSessionSetDestination(m_session, m_settings, t_output_type,
+				t_output_type == kPMDestinationPrinter ? NULL : kPMDocumentFormatPDF, t_output_url);
+		if (t_err != noErr && t_output_type == kPMDestinationFile)
+			t_has_output = false;
+
 		if (t_output_url != NULL)
 			CFRelease(t_output_url);
 	}
 	
     MCAutoStringRef t_document_name_str;
     // SN-2014-11-25: [[ Bug 14006 ]] GetJobName might return NULL, in which case we get an empty string, not an error
-    if (GetJobName() == NULL || !MCStringCreateWithCString(GetJobName(), &t_document_name_str))
+    if (GetJobName() == nil || MCStringIsEmpty(GetJobName()))
         t_document_name_str = MCdefaultstackptr -> gettitletext();
+    else
+        t_document_name_str = GetJobName();
 	
 	CFStringRef t_cf_document;
 	if (MCStringConvertToCFStringRef(*t_document_name_str, t_cf_document))
@@ -923,6 +972,8 @@ void MCMacOSXPrinter::GetProperties(bool p_include_output)
 
 	SetDerivedProperties();
 	m_resync = false;
+
+	return t_has_output;
 }
 
 void MCMacOSXPrinter::ResetSession(void)
@@ -1047,7 +1098,9 @@ MCPrinterDialogResult MCMacOSXPrinter::DoDialog(bool p_window_modal, Window p_ow
         else if (t_result == kMCPlatformPrintDialogResultSuccess)
         {
             PDEBUG(stderr, "DoDialog: SetProperties\n");
-            SetProperties(p_is_settings);
+            // OXT-Beyond: the page setup dialog has no pages and no colours to
+            //   choose, so what a script has set of them stays
+            SetProperties(p_is_settings, p_is_settings);
             PDEBUG(stderr, "DoDialog: Returning OKAY\n");
             t_err = PRINTER_DIALOG_RESULT_OKAY;
         }
@@ -1961,11 +2014,12 @@ MCMacOSXPrinterDevice::MCMacOSXPrinterDevice(void)
 
 	m_error = NULL;
 	m_page_started = false;
+	m_has_pages = false;
 }
 
 MCMacOSXPrinterDevice::~MCMacOSXPrinterDevice(void)
 {
-	delete m_error;
+	free(m_error);
 }
 
 const char *MCMacOSXPrinterDevice::Error(void) const
@@ -1992,6 +2046,14 @@ MCPrinterResult MCMacOSXPrinterDevice::Finish(void)
 {
 	if (m_session == NULL)
 		return PRINTER_RESULT_SUCCESS;
+
+	// OXT-Beyond: nothing was printed, so nothing comes out, as on Windows. (The
+	//   system makes an empty page of a document that has none.)
+	if (!m_has_pages)
+	{
+		HandleError(kPMCancel, NULL);
+		return PRINTER_RESULT_SUCCESS;
+	}
 
 	if (m_page_started)
 	{
@@ -2052,6 +2114,7 @@ MCPrinterResult MCMacOSXPrinterDevice::Show(void)
 		return HandleError(t_err, "unable to end page");
 
 	m_page_started = false;
+	m_has_pages = true;
 
 	return PRINTER_RESULT_SUCCESS;
 }
@@ -2073,6 +2136,7 @@ MCPrinterResult MCMacOSXPrinterDevice::Begin(const MCPrinterRectangle& p_src_rec
 			return HandleError(t_err, "unable to begin page");
 
 		m_page_started = true;
+		m_has_pages = true;
 	}
 
 	// Calculate the convex integer hull of the source rectangle.
@@ -2141,13 +2205,26 @@ MCPrinterResult MCMacOSXPrinterDevice::HandleError(OSStatus p_error, const char 
 	if (m_session != NULL)
 	{
 		if (p_error == kPMCancel)
+		{
 			PMSessionSetError(m_session, p_error);
+
+			// OXT-Beyond: a page that was begun has to end, or the system does not
+			//   end the document: it left a file of no bytes, or an empty job in the
+			//   queue of the printer, which waited there for more.
+			if (m_page_started)
+				PMSessionEndPageNoDialog(m_session);
+			m_page_started = false;
+		}
 
 #ifdef __64_BIT__
         PMSessionEndDocumentNoDialog(m_session);
 #else
 		PMSessionEndDocument(m_session);
 #endif
+
+		// (the next job uses the same session)
+		if (p_error == kPMCancel)
+			PMSessionSetError(m_session, noErr);
 
 		m_session = NULL;
 		m_page_format = NULL;
@@ -2156,7 +2233,7 @@ MCPrinterResult MCMacOSXPrinterDevice::HandleError(OSStatus p_error, const char 
 
 	if (p_message != NULL)
 	{
-		delete m_error;
+		free(m_error);
 		m_error = strdup(p_message);
 	}
 

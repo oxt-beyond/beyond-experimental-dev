@@ -187,7 +187,11 @@ import fetch_assets  # noqa: E402
 import layout  # noqa: E402
 import package  # noqa: E402
 
-REPO_URL = 'https://github.com/SethMorrowSoftware/OpenXTalk-Beyond'
+# beyond-experimental: the repository people get the archive from, and its
+# source, which is what the entry's address and PROVENANCE.md name. Only the
+# earlier asset with the Android parts (CARRY_ASSET) is OXT-Beyond's
+REPO_URL = 'https://github.com/SethMorrowSoftware/beyond-experimental'
+BEYOND_URL = 'https://github.com/SethMorrowSoftware/OpenXTalk-Beyond'
 RELEASE_TAG_FMT = 'runtimes-{version}'
 DEFAULT_MANIFEST = os.path.join(HERE, 'external-assets.json')
 
@@ -635,7 +639,7 @@ TZDATA_BUILD = 'linux-x86_64'
 # library's Android code, from OpenXTalk Lite 1.15
 CARRY_ASSET = collections.OrderedDict([
     ('id', 'oxt-runtimes-1.15'),
-    ('url', REPO_URL + '/releases/download/runtimes-1.15/oxt-runtimes-1.15.zip'),
+    ('url', BEYOND_URL + '/releases/download/runtimes-1.15/oxt-runtimes-1.15.zip'),
     ('sha256', '6811d5cc028ea15f7e784ff58c03e4bc8994507f7f56e62fa148a27673cf995a'),
     ('size', 199237317),
     ('kind', 'zip'),

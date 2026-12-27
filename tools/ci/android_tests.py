@@ -19,7 +19,7 @@
 an Android device or emulator, and compare the failures with a baseline of
 known ones, one for each engine.
 
-  python3 tools/ci/android_tests.py prepare --work DIR --ide DIR [--filter REGEX]
+  python3 tools/ci/android_tests.py prepare --work DIR --ide DIR [--engine NAME] [--filter REGEX]
   python3 tools/ci/android_check.py ide --install DIR --work DIR --sdk SDK --jdk JDK \\
       --no-units --builds debug --probe tests [--android-engine beyond]
   python3 tools/ci/android_tests.py run --work DIR --serial SERIAL --sdk SDK --engine NAME \\
@@ -49,7 +49,11 @@ two folders:
 
 The tests are the "on Test..." handlers of tests/lcs, as run_engine_tests.py
 finds them (--filter: only those whose "lcs: <test>" matches), and prepare
-writes their names to android-tests.json in --work for run.
+writes their names to android-tests.json in --work for run. With --engine,
+the engine the package will be built with, those that its baseline marks
+"- " are left out: tests that make that engine write past its memory and go
+on, after which the app can stop in any later test (LiveCode 9.6.3's did in
+run 51870063763, in a test that it passes otherwise).
 
 run installs the package that ide built (--apk, default
 <work>/out/debug.apk) on the device, starts it, and reads its lines in the
@@ -75,7 +79,8 @@ works. --engine names the engine the package was built
 with (9.6.3 or beyond: android_check.py ide --android-engine), and with it
 the baseline, tools/ci/android-tests-baseline-<engine>.txt (lines as
 run_engine_tests.py's baselines have them: "lcs: <test>", "? " before one
-that fails only sometimes, comments after " #"). A failure not in it fails
+that fails only sometimes, comments after " #"; and "- " before one that
+prepare leaves out with this engine). A failure not in it fails
 the check; baseline entries that passed are reported, so that they can be
 removed, and --update-baseline rewrites the baseline with the failures,
 keeping the comments of the entries that it had. The output says of each
@@ -162,14 +167,35 @@ BASELINE_HEADER = (
     '# Android test suite (tools/ci/android_tests.py): LiveCode Script tests known\n'
     '# to fail in an Android standalone built with the %s engine, run on an\n'
     '# Android emulator. One "lcs: <test>" per line; "? " before it: fails only\n'
-    '# sometimes; text after " #" is a comment. A test that needs what a\n'
-    '# standalone cannot have (the IDE, the documentation, the LiveCode Builder\n'
-    '# compiler) skips there, through the test library\'s requirements\n'
+    '# sometimes; "- " before it: not run with this engine (it writes past its\n'
+    '# memory in that test and can go on, and the app then stops in a later one);\n'
+    '# text after " #" is a comment. A test that needs what a standalone cannot\n'
+    '# have (the IDE, the documentation, the LiveCode Builder compiler) skips\n'
+    '# there, through the test library\'s requirements\n'
     '# (tests/_testlib.livecodescript), and is not here.\n')
+# Before a line of a baseline: a test that is not run with its engine
+LEFT_OUT = '- '
 
 
 def baseline_path(engine):
     return os.path.join(HERE, 'android-tests-baseline-%s.txt' % engine)
+
+
+def left_out(path):
+    """{"lcs: <test>": why} of the tests that the baseline at path marks
+    "- ", which are not run with its engine."""
+    return dict((ident[len(LEFT_OUT):].strip(), comment)
+                for ident, (_, comment) in run_engine_tests.baseline_entries(path).items()
+                if ident.startswith(LEFT_OUT))
+
+
+def read_baseline(path):
+    """{"lcs: <test>": may it pass} of the baseline at path, as
+    run_engine_tests.read_baseline. A test that it leaves out may pass or
+    fail: a package that prepare made without its engine's name has it."""
+    known = dict((k, v) for k, v in run_engine_tests.read_baseline(path).items() if not k.startswith(LEFT_OUT))
+    known.update((k, True) for k in left_out(path))
+    return known
 
 
 # ---------------------------------------------------------------------------
@@ -304,6 +330,12 @@ def prepare(args):
     work = os.path.abspath(args.work)
     os.makedirs(work, exist_ok=True)
     tests = run_engine_tests.lcs_tests(os.path.join(repo, 'tests', 'lcs'), args.filter)
+    out = left_out(baseline_path(args.engine)) if args.engine else {}
+    for _, _, ident in tests:
+        if 'lcs: ' + ident in out:
+            log('Left out with the %s engine: %s%s' % (
+                args.engine, ident, '  # ' + out['lcs: ' + ident] if out['lcs: ' + ident] else ''))
+    tests = [test for test in tests if 'lcs: ' + test[2] not in out]
     if not tests:
         raise CheckError('no test matches')
     tools = find_ide_tools(os.path.abspath(args.ide))
@@ -810,10 +842,11 @@ def run_tests(device, count, timeout, restarts, start_timeout=START_TIMEOUT, clo
 
 def write_baseline(path, engine, failing, previous):
     """Rewrite the baseline: the failures, and the entries marked "?" (may
-    pass) that it had, with their comments."""
+    pass) and "-" (not run) that it had, with their comments."""
     lines = (BASELINE_HEADER % engine).splitlines() + ['']
-    keep = set(failing) | set(k for k, v in previous.items() if v[0])
-    for ident in sorted(keep):
+    out = set(k for k in previous if k.startswith(LEFT_OUT))
+    keep = set(k for k in failing if LEFT_OUT + k not in out) | out | set(k for k, v in previous.items() if v[0])
+    for ident in sorted(keep, key=lambda k: k[len(LEFT_OUT):] if k in out else k):
         sometimes, comment = previous.get(ident, (False, None))
         lines.append(('? ' if sometimes else '') + ident + ('  # ' + comment if comment else ''))
     with open(path, 'w', encoding='utf-8', newline='\n') as f:
@@ -839,7 +872,8 @@ def run_command(args):
     results_path = os.path.abspath(args.results or os.path.join(work, 'android-tests-%s.json' % engine))
     with open(os.path.join(work, TESTS_JSON), encoding='utf-8') as f:
         idents = json.load(f)
-    known = run_engine_tests.read_baseline(baseline)
+    known = read_baseline(baseline)
+    not_run = sorted(k for k in left_out(baseline) if k[len('lcs: '):] not in idents)
     adb = adb_path(args.sdk)
     if not adb:
         raise CheckError('no adb')
@@ -911,6 +945,8 @@ def run_command(args):
     log('%d tests with the %s engine in %.0f s, the app started %d time(s): %s' % (
         len(rows), engine, r.elapsed, r.starts, line))
     log('Failures: %d in the baseline, %d new' % (len(failing) - len(new), len(new)))
+    if not_run:
+        log('Not run with this engine, as its baseline says: %s' % ', '.join(k[len('lcs: '):] for k in not_run))
     again = ['lcs: ' + idents[n - 1] for n in r.again if 0 < n <= len(idents)]
     if again:
         log("Run again, as the device's log lost their lines while the app went on:")
@@ -944,6 +980,9 @@ def run_command(args):
     md = ['### Android script tests (the %s engine)' % engine, '',
           '%d LiveCode Script tests in an Android standalone in %.0f s: %s.' % (len(rows), r.elapsed, line),
           '%d failure(s) in the baseline, **%d new**.' % (len(failing) - len(new), len(new))]
+    if not_run:
+        md += ['', 'Not run with this engine, as its baseline says: %s.' % ', '.join(
+            '`%s`' % k[len('lcs: '):] for k in not_run)]
     if again:
         md += ['', "Run again, as the device's log lost their lines while the app went on:", '', '```text'] + \
             ['%s: %s' % (ident, outcomes[ident]) for ident in again] + ['```']
@@ -991,6 +1030,8 @@ def compare(args):
         log('    %s' % ident)
     if only:
         log('  %d test(s) ran with one engine only' % len(only))
+        for ident in only:
+            log('    %s' % ident)
     md = ['### Android script tests: the %s engine against the %s engine' % (b, a), '',
           '%d test(s) fail with %s and pass with %s; %d pass with %s and fail with %s.' % (
               len(worse), b, a, len(better), b, a)]
@@ -1011,6 +1052,9 @@ def main(argv=None):
     p.add_argument('--work', required=True)
     p.add_argument('--ide', required=True, help='the installed IDE whose builder builds the standalone')
     p.add_argument('--repo', default=REPO)
+    p.add_argument('--engine', choices=ENGINES,
+                   help='the engine the package will be built with: leave out the tests that its baseline '
+                        'marks "- "')
     p.add_argument('--filter', metavar='REGEX', help='only the tests whose "lcs: <test>" matches')
     r = sub.add_parser('run')
     r.add_argument('--work', required=True)

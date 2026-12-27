@@ -18,7 +18,8 @@
 that were made before it (.github/workflows/build-windows.yml).
 
 What the comparisons are, their own tests hold (test_binary_compare.py,
-test_stack_compat.py, test_drawing_diff.py, test_old_externals_check.py).
+test_stack_compat.py, test_drawing_diff.py, test_drawing_diff_printer.py,
+test_old_externals_check.py).
 Here: that every Windows build runs them, the release as "before" and the
 build as "after", and that a difference cannot pass.
 
@@ -46,6 +47,7 @@ COMPARED = {
         'tools/ci/stack_compat.py --before "$env:RELEASE_BIN" --after win-x86_64-bin ',
 }
 DRAWING = 'Drawing diff with the newest release'
+PRINTED = 'Printed cards, the newest release and this build'
 EXTERNALS = 'Old externals'
 LIVECODE = 'Old stacks, LiveCode 9.6.3 and this build'
 
@@ -119,6 +121,26 @@ class WithTheRelease(unittest.TestCase):
             self.assertLess(order.index('Upload packages'), order.index(name))
             self.assertLess(order.index(name), order.index('Upload logs'))
         self.assertIn('--out "$env:RUNNER_TEMP\\build-logs\\drawing-diff"', self.steps[DRAWING]['run'])
+
+    def test_the_cards_on_paper_are_compared_with_the_same_release(self):
+        """Whether or not those on the screen are the same."""
+        drawing, step = self.steps[DRAWING], self.steps[PRINTED]
+        self.assertEqual(drawing['id'], 'drawing')
+        self.assertIn('"release=$($old.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT ',
+                      drawing['run'][:drawing['run'].index('drawing_diff.py')])
+        self.assertEqual(step['env'], {'RELEASE': '${{ steps.drawing.outputs.release }}'})
+        self.assertEqual(step['if'], "${{ !cancelled() && steps.drawing.outputs.release != '' }}")
+        self.assertIn('tools/ci/drawing_diff_printer.py check --old "$env:RELEASE" '
+                      '--new win-x86_64-bin\\standalone-community.exe ', step['run'])
+        self.assertNotIn('continue-on-error', step)
+        self.assertEqual(len(step['run'].strip().splitlines()), 1)
+        order = list(self.steps)
+        self.assertLess(order.index(DRAWING), order.index(PRINTED))
+        self.assertLess(order.index(PRINTED), order.index('Upload logs'))
+
+    def test_what_was_changed_on_purpose_is_in_one_list(self):
+        for name in (DRAWING, PRINTED):
+            self.assertIn(' --changed tools/ci/drawing-changed-windows.txt ', self.steps[name]['run'])
 
 
 class OldExternals(unittest.TestCase):

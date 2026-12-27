@@ -28,6 +28,9 @@ repeat with x = 1 to the number of cards
 end repeat
 close printing
 
+The result:
+If the pages cannot be printed, the <result> is set to "printing failed".
+
 Description:
 Use the <close printing> <command> to print <card(object)|cards> that
 you've <selected> with the print card <command>.
@@ -48,7 +51,7 @@ of the <open printing> <command>, and the user canceled the
 References: print (command), close (command), open printing (command),
 cancel printing (command), dialog box (glossary), print job (glossary),
 command (glossary), execute (glossary), card (keyword), card (object),
-selected (property)
+selected (property), result (function)
 
 Tags: printing
 

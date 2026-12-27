@@ -40,6 +40,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "exec.h"
 #include "graphics_util.h"
+#include "resolution.h"
+#include "theme-pixels.h"
 
 // The header contains nothing without this define for the Win7 SDK
 #undef _WIN32_WINNT
@@ -721,8 +723,13 @@ void MCNativeTheme::getwidgetrect(const MCWidgetInfo &winfo, Widget_Metric wmetr
 			{
 				drect.x = srect.x;
 				drect.y = srect.y;
-				drect.width = (uint2)tsize.cx;
-				drect.height = (uint2)tsize.cy;
+				// OXT-Beyond: the size is in pixels of the screen, and was
+				// taken for points: at 150 percent a slider's knob was half
+				// as large again, and its tip was cut off (theme-pixels.h)
+				int32_t t_dpi;
+				t_dpi = MCResGetUsePixelScaling() ? GetDeviceCaps(tdc, LOGPIXELSX) : 96;
+				drect.width = (uint2)MCThemePointsForPixels(tsize.cx, t_dpi);
+				drect.height = (uint2)MCThemePointsForPixels(tsize.cy, t_dpi);
 				return;
 			}
 		}
@@ -2023,8 +2030,15 @@ bool MCNativeTheme::drawmenubackground(MCDC *dc, const MCRectangle& dirty, const
 	dc->drawrect(rect);
 	
 	// Draw background
+	// OXT-Beyond: only the part that is asked for. The whole menu was filled
+	// each time, so the card of a menu that is longer than its window painted
+	// over the arrows at its ends, which are drawn first (MCStack::clipmenu),
+	// and nothing showed that the menu goes on. A point more all round: on a
+	// scaled screen the part's edge can be in the middle of a pixel, which
+	// two halves would not quite cover
 	MCRectangle t_inner_rect;
 	MCU_set_rect(t_inner_rect, rect.x + 1, rect.y + 1, rect.width - 2, rect.height - 2);
+	t_inner_rect = MCU_intersect_rect(t_inner_rect, MCU_reduce_rect(dirty, -1));
 	dc->setforeground(t_bg_color);
 	dc->fillrect(t_inner_rect);
 	

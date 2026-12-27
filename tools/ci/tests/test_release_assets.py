@@ -154,6 +154,53 @@ class ReleaseNotesTest(unittest.TestCase):
         with self.assertRaises(release_notes.NotesError):
             release_notes.notes(VERSION, names)
 
+    # GitHub's generated list, as it came for 0.2.10 (with other authors)
+    CHANGES = ("## What's Changed\n"
+               '* Fields: a dark Mac keeps a colour by @some-one in https://github.com/o/r/pull/821\n'
+               '* Sort by @key in lists, and by name by @dependabot[bot] in https://github.com/o/r/pull/822\n'
+               '\n\n**Full Changelog**: https://github.com/o/r/compare/v1.2.2...v1.2.3\n')
+    WITHOUT_AUTHORS = ("## What's Changed\n"
+                       '* Fields: a dark Mac keeps a colour (https://github.com/o/r/pull/821)\n'
+                       '* Sort by @key in lists, and by name (https://github.com/o/r/pull/822)\n'
+                       '\n\n**Full Changelog**: https://github.com/o/r/compare/v1.2.2...v1.2.3\n')
+
+    def test_the_list_of_changes_names_no_authors(self):
+        self.assertEqual(release_notes.without_authors(self.CHANGES), self.WITHOUT_AUTHORS)
+        # a list with none stays as it is, whatever its line ends
+        self.assertEqual(release_notes.without_authors(self.WITHOUT_AUTHORS), self.WITHOUT_AUTHORS)
+        self.assertNotIn('@some-one', release_notes.without_authors(self.CHANGES.replace('\n', '\r\n')))
+
+    def test_the_changes_go_after_the_notes(self):
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+        changes, out = os.path.join(folder, 'changes.md'), os.path.join(folder, 'notes.md')
+        with open(changes, 'w', encoding='utf-8', newline='') as f:
+            f.write(self.CHANGES)
+        names = release_assets.release_files(VERSION)
+        base = ['--version', VERSION, '--commit', '0' * 40, '--files'] + names
+        self.assertEqual(release_notes.main(base + ['--changes', changes, '--out', out]), 0)
+        with open(out, encoding='utf-8', newline='') as f:
+            text = f.read()
+        self.assertEqual(text, release_notes.notes(VERSION, names, '0' * 40) + '\n' + self.WITHOUT_AUTHORS)
+        # and what the update check shows is still the notes' opening lines
+        self.assertIsNone(release_notes.check_intro(VERSION, text))
+
+    def test_the_release_s_list_of_changes_goes_through_the_notes_script(self):
+        # gh's own --generate-notes would put the authors' names back
+        workflows = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', '.github', 'workflows')
+        for name in sorted(os.listdir(workflows)):
+            with open(os.path.join(workflows, name), encoding='utf-8') as f:
+                lines = [line for line in f.read().splitlines() if not line.lstrip().startswith('#')]
+            self.assertNotIn('--generate-notes', '\n'.join(lines), name)
+        with open(os.path.join(workflows, 'release.yml'), encoding='utf-8') as f:
+            wf = f.read()
+        fetched = wf.index('--jq .body > "$RUNNER_TEMP/changes.md"')
+        written = wf.index('--changes "$RUNNER_TEMP/changes.md" --out "$RUNNER_TEMP/release-notes.md"')
+        created = wf.index('gh release create "$TAG" --draft')
+        self.assertLess(fetched, written)
+        self.assertLess(written, created)
+        self.assertLess(created, wf.index('--notes-file "$RUNNER_TEMP/release-notes.md"'))
+
 
     def test_the_two_linux_downloads(self):
         # Which one to take, and what will not work in the other: an old

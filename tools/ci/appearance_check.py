@@ -17,7 +17,7 @@
 
 """Check that the systemAppearance of an OXT-Beyond engine on Linux follows
 the desktop's light or dark setting while the useDesktopAppearance is true,
-and only then.
+and only then; and that an older stack can be read on a dark desktop.
 
   python3 tools/ci/appearance_check.py --engine FILE [--log FILE]
       [--timeout SECONDS]
@@ -39,6 +39,15 @@ replacing the keyfile, as a settings tool would, and logs each step:
   - set back to false: "light", and a message;
   - the desktop switched again while it is false: "light", and no message.
 
+Then the same script is run twice more, with a dark GTK theme and with a
+light one, and makes a stack as they were made before there was a dark
+appearance: light colours on its card, a field and a button, and no colour
+for the words. With both themes those words are black, as the script reads
+them (the effective foregroundColor) and as they are drawn; on a dark
+colour of the stack's own, and on a button that the theme draws, they are
+the theme's. Up to OXT-Beyond 0.2.10 a dark theme's white was drawn on the
+light colours too. The systemAppearance is "light" all the while.
+
 It is a standalone engine (the runtime's Standalone), which opens that
 script-only stack as a user's standalone opens its stack. Needs Xvfb and
 the schema org.gnome.desktop.interface with its color-scheme key (the
@@ -58,6 +67,9 @@ import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import ui_tour  # noqa: E402
+
 SCRIPT = os.path.join(HERE, 'appearance-check.livecodescript')
 
 # step: (systemAppearance, messages so far), as the script logs them
@@ -70,6 +82,13 @@ EXPECTED = (
 )
 
 KEYFILE_GROUP = '[org/gnome/desktop/interface]'
+
+# The controls of the older stack (kOldControls in the script): those whose
+# words are on a light colour of the stack's own, and those whose words are
+# the theme's
+THEMES = ('dark', 'light')
+OLD_ON_LIGHT = ('White', 'Label', 'Check', 'Light')
+OLD_OTHERS = ('Night', 'Plain')
 
 
 def log(msg=''):
@@ -101,6 +120,68 @@ def evaluate(result):
                        'logged %r' % (got,)))
     checks.append(('the engine quit when it was done', any(x.startswith('QUIT') for x in result), ''))
     return checks
+
+
+def luma(colour):
+    """0 (black) to 255 (white) for "r,g,b", None for anything else."""
+    parts = colour.split(',')
+    if len(parts) != 3 or not all(p.isdigit() for p in parts):
+        return None
+    r, g, b = (int(p) for p in parts)
+    return (299 * r + 587 * g + 114 * b) / 1000.0
+
+
+def evaluate_words(theme, result):
+    """[(name, ok, detail)] for the engine's log lines under a dark or a
+    light GTK theme."""
+    checks = []
+    errors = [x for x in result if x.startswith('ERROR')]
+    checks.append(('%s theme: the script ran without an error' % theme, not errors, '; '.join(errors)))
+    default = [x.split()[1:] for x in result if x.startswith('DEFAULT')]
+    checks.append(('%s theme: the useDesktopAppearance is false and the systemAppearance light' % theme,
+                   bool(default) and default[0][:2] == ['false', 'light'], 'logged %r' % (default,)))
+    words = {}
+    for line in result:
+        parts = line.split()
+        if parts[:1] == ['WORDS'] and len(parts) == 4:
+            words[parts[1]] = parts[2:]
+    for name in OLD_ON_LIGHT + OLD_OTHERS:
+        light = theme == 'dark' and name in OLD_OTHERS
+        read, drawn = words.get(name, ('', ''))
+        for what, colour in (('the effective foregroundColor', read), ('as drawn', drawn)):
+            if name == 'Plain' and what == 'as drawn':
+                continue    # the theme's own shades are in its picture
+            value = luma(colour)
+            checks.append(('%s theme: %s\'s words are %s (%s)' % (theme, name, 'light' if light else 'dark', what),
+                           value is not None and (value >= 160 if light else value < 96), 'logged %r' % (colour,)))
+    checks.append(('%s theme: the engine quit when it was done' % theme, any(x.startswith('QUIT') for x in result), ''))
+    return checks
+
+
+def theme_environment(theme, work):
+    """What has GTK draw with a dark or a light theme: plain colours for
+    GTK 2, and for a build with GTK 3 its own Adwaita."""
+    gtkrc = os.path.join(work, 'gtkrc-%s' % theme)
+    with open(gtkrc, 'w', encoding='utf-8') as f:
+        f.write(ui_tour.GTKRC % ui_tour.PLAIN[theme])
+    return {'GTK2_RC_FILES': gtkrc, 'GTK_THEME': 'Adwaita:dark' if theme == 'dark' else 'Adwaita',
+            'OXT_APPEARANCE_WORDS': theme}
+
+
+def run_engine(engine, work, env, result_log, timeout):
+    """(what the script logged, the exit code or None, the engine's output)."""
+    env = dict(env, OXT_APPEARANCE_LOG=result_log)
+    try:
+        proc = subprocess.run([engine, SCRIPT], cwd=work, env=env, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, timeout=timeout)
+        code, output = proc.returncode, proc.stdout.decode('utf-8', 'replace')
+    except subprocess.TimeoutExpired as e:
+        code, output = None, (e.stdout or b'').decode('utf-8', 'replace')
+    result = []
+    if os.path.exists(result_log):
+        with open(result_log, encoding='utf-8', errors='replace') as f:
+            result = [x.rstrip('\r\n') for x in f if x.strip()]
+    return result, code, output
 
 
 def start_xvfb():
@@ -146,7 +227,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--engine', required=True, help='the standalone engine to run')
     ap.add_argument('--log', help='write the results to this file too')
-    ap.add_argument('--timeout', type=int, default=90, help='seconds the engine may take')
+    ap.add_argument('--timeout', type=int, default=90, help='seconds each run of the engine may take')
     args = ap.parse_args(argv)
 
     if not sys.platform.startswith('linux'):
@@ -164,35 +245,35 @@ def main(argv=None):
         keyfile = os.path.join(settings, 'keyfile')
         with open(keyfile, 'w', encoding='utf-8') as f:
             f.write(keyfile_text('prefer-dark'))
-        result_log = os.path.join(work, 'engine.log')
 
         xvfb, display_name = start_xvfb()
         log('X server %s, engine %s' % (display_name, engine))
         env = dict(os.environ)
         env.pop('WAYLAND_DISPLAY', None)
         env.update({'DISPLAY': display_name, 'GSETTINGS_BACKEND': 'keyfile', 'XDG_CONFIG_HOME': config,
-                    'OXT_APPEARANCE_KEYFILE': keyfile, 'OXT_APPEARANCE_LOG': result_log})
-        try:
-            proc = subprocess.run([engine, SCRIPT], cwd=work, env=env, stdout=subprocess.PIPE,
-                                  stderr=subprocess.STDOUT, timeout=args.timeout)
-            code, output = proc.returncode, proc.stdout.decode('utf-8', 'replace')
-        except subprocess.TimeoutExpired as e:
-            code, output = None, (e.stdout or b'').decode('utf-8', 'replace')
-        result = []
-        if os.path.exists(result_log):
-            with open(result_log, encoding='utf-8', errors='replace') as f:
-                result = [x.rstrip('\r\n') for x in f if x.strip()]
-        lines += ['INFO engine: ' + x for x in result]
-        if code is None:
-            lines.append('INFO the engine timed out after %d seconds' % args.timeout)
-        for name, ok, detail in evaluate(result):
-            lines.append('%s %s%s' % ('PASS' if ok else 'FAIL', name, (': ' + detail) if detail and not ok else ''))
-            if not ok:
-                problems.append('%s%s' % (name, (': ' + detail) if detail else ''))
-        if problems:
-            lines.append('INFO ' + schema_note())
-            if output.strip():
-                lines.append('INFO engine output: ' + output[-2000:])
+                    'OXT_APPEARANCE_KEYFILE': keyfile})
+        for theme in (None,) + THEMES:
+            more = {}
+            if theme:
+                more = theme_environment(theme, work)
+                with open(keyfile, 'w', encoding='utf-8') as f:
+                    f.write(keyfile_text('default'))
+            result, code, output = run_engine(engine, work, dict(env, **more),
+                                              os.path.join(work, 'engine-%s.log' % (theme or 'desktop')), args.timeout)
+            lines += ['INFO engine: ' + x for x in result]
+            if code is None:
+                lines.append('INFO the engine timed out after %d seconds' % args.timeout)
+            failed = False
+            for name, ok, detail in (evaluate_words(theme, result) if theme else evaluate(result)):
+                lines.append('%s %s%s' % ('PASS' if ok else 'FAIL', name, (': ' + detail) if detail and not ok else ''))
+                if not ok:
+                    failed = True
+                    problems.append('%s%s' % (name, (': ' + detail) if detail else ''))
+            if failed:
+                if not theme:
+                    lines.append('INFO ' + schema_note())
+                if output.strip():
+                    lines.append('INFO engine output: ' + output[-2000:])
     except RuntimeError as e:
         problems.append(str(e))
         lines.append('FAIL ' + str(e))

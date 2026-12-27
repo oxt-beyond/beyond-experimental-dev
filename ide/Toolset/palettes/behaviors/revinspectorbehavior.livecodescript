@@ -774,10 +774,24 @@ on inspectorFill
 end inspectorFill
 
 on inspectorFillGroups pGroupData
-   local tRow
+   local tRow, tName, tProperty
    repeat for each key tRow in pGroupData
-      if there is a group tRow of group "inspector" of me then
-         set the rowData of group tRow of group "inspector" of me to pGroupData[tRow]
+      put tRow into tName
+      -- OXT-Beyond: the values come under the name of their group of
+      -- properties, and so are most rows named. But a row that has only one
+      -- property of its group has that property's name (__orderPropSubArray,
+      -- revidelibrary.8.livecodescript): an image has the colors and no
+      -- patterns, so its "Background fill" is the row "Fill color". Such
+      -- rows got no value: every color of an image showed the swatch's own
+      -- pale green
+      if there is not a group tName of group "inspector" of me and \
+            the number of elements of pGroupData[tRow] is 1 then
+         put line 1 of the keys of pGroupData[tRow] into tProperty
+         put pGroupData[tRow][tProperty]["label"] into tName
+         if tName is empty then next repeat
+      end if
+      if there is a group tName of group "inspector" of me then
+         set the rowData of group tName of group "inspector" of me to pGroupData[tRow]
       end if
    end repeat
 end inspectorFillGroups

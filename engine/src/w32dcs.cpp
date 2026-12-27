@@ -1309,7 +1309,8 @@ void MCScreenDC::processdesktopchanged(bool p_notify, bool p_update_fonts)
 	    MCdispatcher->recomputefonts(NULL, true);
     //MCRedrawDirtyScreen();
     
-	if (p_notify && t_changed)
+	// OXT-Beyond: (without a stack there is nobody to tell)
+	if (p_notify && t_changed && MCdefaultstackptr != NULL)
 		MCscreen -> delaymessage(MCdefaultstackptr -> getcurcard(), MCM_desktop_changed);
 }
 

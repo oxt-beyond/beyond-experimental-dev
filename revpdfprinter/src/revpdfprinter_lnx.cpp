@@ -14,14 +14,16 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #include "revpdfprinter.h"
 
 #include <pango/pango.h>
 #include <pango/pangoxft.h>
 #include <cairo-ft.h>
-#include <time.h>
-
-static cairo_user_data_key_t kPangoFcFontRef;
+#include <stdio.h>
 
 static void destroy_pango_fc_font_ref(void *p_data)
 {
@@ -34,10 +36,6 @@ static void destroy_pango_fc_font_ref(void *p_data)
 
 bool MCPDFPrintingDevice::create_cairo_font_from_custom_printer_font(const MCCustomPrinterFont &p_cp_font, cairo_font_face_t* &r_cairo_font)
 {
-	bool t_success = true;
-
-	t_success = false;
-
 	// Our font handle is a PangoFcFont which we retain a reference to so it can
 	// be freed when cairo is finished with the FT_Face.
 	PangoFcFont *t_pango_font;
@@ -52,51 +50,39 @@ bool MCPDFPrintingDevice::create_cairo_font_from_custom_printer_font(const MCCus
 	cairo_font_face_t *t_font;
 	t_font = cairo_ft_font_face_create_for_ft_face(t_face, 0);
 
-	// Finally, add a piece of user data to the font face. This is the PangoFcFont
-	// which will be cleaned up by our destroy func. (If not already set - cairo does
-	// some uniquing itself).
-	if (cairo_font_face_get_user_data(t_font, &kPangoFcFontRef) == nil)
+	m_status = cairo_font_face_status(t_font);
+
+	// Finally, have the cairo_font keep the PangoFcFont, which will be cleaned up by our destroy
+	// func. All the sizes of a font have one FT_Face, and an FT_Face one cairo_font, so a
+	// cairo_font can have several PangoFcFonts, and keeps each (its address is its key).
+	// OXT-Beyond: it kept only the first. Once Pango had freed another, the next font could be
+	// at its address, where DrawText took it for the one it knew: text in the wrong font, with
+	// other characters than its own.
+	const cairo_user_data_key_t *t_key;
+	t_key = (const cairo_user_data_key_t *)t_pango_font;
+
+	bool t_kept = false;
+	if (m_status == CAIRO_STATUS_SUCCESS && cairo_font_face_get_user_data(t_font, t_key) == nil)
 	{
-		cairo_font_face_set_user_data(t_font, &kPangoFcFontRef, t_pango_font, destroy_pango_fc_font_ref);
+		m_status = cairo_font_face_set_user_data(t_font, t_key, t_pango_font, destroy_pango_fc_font_ref);
+		t_kept = m_status == CAIRO_STATUS_SUCCESS;
 	}
-	else
-	{
-		pango_fc_font_unlock_face(t_pango_font);
-		g_object_unref(t_pango_font);
-	}
+
+	if (!t_kept)
+		destroy_pango_fc_font_ref(t_pango_font);
 
 	// Check that everything succeeded.
-	t_success = (m_status = cairo_font_face_status(t_font)) == CAIRO_STATUS_SUCCESS;
+	if (m_status != CAIRO_STATUS_SUCCESS)
+	{
+		cairo_font_face_destroy(t_font);
+		return false;
+	}
 
-	if (t_success)
-		r_cairo_font = t_font;
-	
-	return t_success;
-}
-
-bool MCPDFPrintingDevice::set_cairo_pdf_datetime_to_now(cairo_pdf_datetime_t &r_datetime)
-{
-	time_t t_time;
-	tm * t_datetime;
-
-	time ( &t_time );
-
-	t_datetime = gmtime ( &t_time );
-	
-	r_datetime.year = t_datetime->tm_year + 1900;
-	r_datetime.month = t_datetime->tm_mon + 1;
-	r_datetime.day = t_datetime->tm_mday;
-	r_datetime.hour = t_datetime->tm_hour;
-	r_datetime.minute = t_datetime->tm_min;
-	r_datetime.second = t_datetime->tm_sec;
-
-	r_datetime.utc_minute_offset = 0;
-
+	r_cairo_font = t_font;
 	return true;
 }
 
-// SN-2014-12-23: [[ Bug 14278 ]] Added system-specific to get the path.
-bool MCPDFPrintingDevice::get_filename(const char* p_utf8_path, char *& r_system_path)
+void MCPDFPrinterDeleteFile(const char *p_utf8_path)
 {
-	return MCCStringClone(p_utf8_path, r_system_path);
+	remove(p_utf8_path);
 }

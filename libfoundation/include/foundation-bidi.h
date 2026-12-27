@@ -14,6 +14,10 @@
  You should have received a copy of the GNU General Public License
  along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #ifndef __MC_FOUNDATION_BIDI__
 #define __MC_FOUNDATION_BIDI__
 
@@ -45,5 +49,17 @@ enum MCTextDirection
 
 bool MCBidiResolveTextDirection(MCStringRef p_string, intenum_t p_base_level, uint8_t *&r_levels, uindex_t& r_level_size);
 uint8_t MCBidiFirstStrongIsolate(MCStringRef p_string, uindex_t p_offset);
+
+// A part of a text whose characters are all at one level of the Unicode BiDi
+// Algorithm: they go from right to left where the level is odd.
+struct MCBidiRun
+{
+    MCRange range;
+    uint8_t level;
+};
+
+// The parts of a line of text in the order in which they are seen, from the
+// left, for whoever can only draw text that goes one way.
+bool MCBidiGetVisualRuns(MCStringRef p_string, intenum_t p_base_level, MCBidiRun *&r_runs, uindex_t& r_run_count);
 
 #endif // __MC_FOUNDATION_BIDI__

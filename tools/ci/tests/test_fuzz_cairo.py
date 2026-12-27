@@ -60,7 +60,7 @@ class Cases(unittest.TestCase):
             self.assertTrue(small in fonts, small)
             # (a name with '/' in it, on Windows too)
             self.assertTrue(os.path.normpath(os.path.join(REPO, small)) in
-                            (os.path.normpath(cairo.TINY_CFF), os.path.normpath(cairo.TINY_TYPE1)), small)
+                            [os.path.normpath(font) for font in (cairo.TINY_CFF, cairo.TINY_CID, cairo.TINY_TYPE1)], small)
         self.assertTrue(len(fonts) > len(fuzz_cairo.SMALL_FONTS))
         jpegs = fuzz_cairo.jpeg_files(REPO)
         self.assertTrue('tests/lcs-input-files/tiny.jpg' in jpegs)
@@ -138,6 +138,16 @@ class Cases(unittest.TestCase):
         self.assertTrue(15 < len([c for c in cases if c['glyphs']]) < 80)
         self.assertTrue(len(set(c['seed'] for c in cases)) > 190)
         self.assertTrue(any(int(c['seed']) & 1 for c in cases) and any(not int(c['seed']) & 1 for c in cases))
+        # some of the two CFF fonts are their CFF data by itself
+        alone = [c for c in cases if c['font'].endswith('.otf.fixture') and not c['data'].startswith(b'OTTO')]
+        self.assertTrue(5 < len(alone) < 60, len(alone))
+
+    def test_cff_data_by_itself(self):
+        with open(cairo.TINY_CFF, 'rb') as f:
+            data = f.read()
+        offset, length = cairo.sfnt_tables(data)[b'CFF ']
+        self.assertTrue(fuzz_cairo.cff_data(data) == data[offset:offset + length])
+        self.assertEqual(b'\x80\x01 a Type 1 font', fuzz_cairo.cff_data(b'\x80\x01 a Type 1 font'))
 
 
 @unittest.skipUnless(os.name == 'posix', 'the stand-ins are shell scripts')
@@ -162,7 +172,7 @@ class Findings(unittest.TestCase):
 
     def test_the_program_is_given_the_case(self):
         log = os.path.join(self.tmp, 'log')
-        status, output = self.run_main('echo "$#: $4 $5" >> %s; test -s "$1" && test -s "$2"' % log,
+        status, output = self.run_main('echo "$#: $1 $5 $6" >> %s; test -s "$2" && test -s "$3"' % log,
                                        '--jobs', '1', '--cases', '30')
         self.assertEqual(status, 0, output)
         fonts = fuzz_cairo.font_files(REPO)
@@ -172,7 +182,7 @@ class Findings(unittest.TestCase):
         self.assertEqual(30, len(lines))
         for number, line in enumerate(lines):
             case = fuzz_cairo.make_case(fuzz_cairo.fuzz.case_rng('feed', 0, number), REPO, fonts, jpegs)
-            self.assertEqual('%d: %s %s' % (5 if case['glyphs'] else 4, case['seed'], case['glyphs'] or ''), line)
+            self.assertEqual('%d: -l %s %s' % (6 if case['glyphs'] else 5, case['seed'], case['glyphs'] or ''), line)
 
     def test_a_check_that_fails_is_a_finding(self):
         status, output = self.run_main(
@@ -194,8 +204,24 @@ class Findings(unittest.TestCase):
         with open(os.path.join(self.tmp, 'out', 'feed-1-2.report')) as f:
             report = f.read()
         self.assertTrue('font: ' + case['font'] in report)
-        self.assertTrue('cairo_pdf feed-1-2.font feed-1-2.text ' in report)
+        self.assertTrue('cairo_pdf -l feed-1-2.font feed-1-2.text ' in report)
         self.assertTrue(' ' + case['seed'] in report)
+
+    def test_a_document_that_is_given_up_is_a_finding(self):
+        status, output = self.run_main('echo "status 1 out of memory" >&2')
+        self.assertEqual(status, 1, output)
+        self.assertTrue('FOUND  feed-0-0  the document was given up: status 1 out of memory' in output, output)
+        # but not for a letter that FreeType cannot draw, nor a font that it
+        # does not take (cairo_pdf writes nothing then)
+        for said in ('echo "status 40 error occurred in libfreetype" >&2', 'echo "status 0 no error has occurred" >&2',
+                     'echo "no face"'):
+            status, output = self.run_main(said)
+            self.assertEqual(status, 0, output)
+
+    def test_undefined_behaviour_is_a_finding(self):
+        status, output = self.run_main('echo "x.c:1:2: runtime error: shift exponent 64 is too large" >&2; exit 1')
+        self.assertEqual(status, 1, output)
+        self.assertTrue('FOUND  feed-0-0  x.c:1:2: runtime error: shift exponent 64 is too large' in output, output)
 
     def test_a_crash_is_a_finding(self):
         status, output = self.run_main('kill -SEGV $$')
@@ -206,27 +232,6 @@ class Findings(unittest.TestCase):
         status, output = self.run_main('exec sleep 30', '--timeout', '0.3', '--jobs', '1', '--cases', '1')
         self.assertEqual(status, 1)
         self.assertTrue('no answer in 0.3 seconds' in output, output)
-        self.assertTrue('nor in 1.2' in output, output)
-
-    def late_once(self, then):
-        """A stand-in that has no answer the first time it is run, and does
-        then the next."""
-        mark = os.path.join(self.tmp, 'ran')
-        return '%sif [ -e %s ]; then %s; fi; touch %s; exec sleep 30' % ('', mark, then, mark)
-
-    def test_a_case_that_ends_when_given_longer_is_only_slow(self):
-        # (it is run again with four times as long, and is named)
-        status, output = self.run_main(self.late_once('exit 0'), '--timeout', '0.3', '--jobs', '1', '--cases', '1')
-        self.assertEqual(status, 0, output)
-        self.assertTrue('1 case(s), 0 finding(s)' in output, output)
-        self.assertTrue('slow   feed-0-0  no answer in 0.3 seconds, but ended cleanly given 1.2' in output, output)
-        self.assertFalse(os.path.exists(os.path.join(self.tmp, 'out')))
-
-    def test_a_case_that_fails_when_given_longer_is_a_finding(self):
-        status, output = self.run_main(self.late_once('kill -SEGV $$'), '--timeout', '0.3', '--jobs', '1',
-                                       '--cases', '1')
-        self.assertEqual(status, 1, output)
-        self.assertTrue('FOUND  feed-0-0  killed by signal 11' in output, output)
         self.assertTrue('nor in 1.2' in output, output)
 
     def late_once(self, then):

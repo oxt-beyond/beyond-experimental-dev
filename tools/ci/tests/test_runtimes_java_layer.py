@@ -302,6 +302,31 @@ class ManifestEntry(unittest.TestCase):
                 self.assertEqual(runtimes_provenance.java_layer(path), 'Runtime/Android/Classes' if java else None)
 
 
+class Addresses(unittest.TestCase):
+    """The archive is downloaded from the repository that publishes it, and
+    its commit is in that one: the entry and PROVENANCE.md name it, as the
+    pinned entry does. The archive of the parts carried over stays where it
+    is."""
+
+    def test_the_entry_names_the_repository_the_pinned_one_does(self):
+        pinned, = [a for a in fetch_assets.load_manifest(os.path.join(OXT, 'external-assets.json'))
+                   if a['id'].startswith('oxt-runtimes-')]
+        label = pinned['id'][len('oxt-runtimes-'):]
+        made = mra.builds_manifest_entry(pinned['id'], label, '0' * 64, 5, COMMIT)
+        self.assertEqual(made['url'], pinned['url'])
+
+    def test_the_source_is_in_that_repository(self):
+        text = mra.builds_provenance('oxt-runtimes-x', '9.7.1-BeyondEngine', COMMIT, {}, {}, infos(), REPLACED)
+        self.assertIn('- Source: %s, commit `%s`' % (mra.REPO_URL, COMMIT), text)
+        # everything but the address of the archive the carried parts are from
+        named = re.findall(r'https://github\.com/SethMorrowSoftware/[\w-]+', text.replace(mra.CARRY_ASSET['url'], ''))
+        self.assertEqual(set(named), {mra.REPO_URL})
+
+    def test_the_carried_archive_stays_where_it_is(self):
+        self.assertEqual(mra.CARRY_ASSET['url'], 'https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/'
+                                                 'releases/download/runtimes-1.15/oxt-runtimes-1.15.zip')
+
+
 # ---------------------------------------------------------------------------
 # The whole tool, on made-up builds and a made-up carried asset
 

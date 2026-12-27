@@ -59,9 +59,11 @@ VERSION_2_ALONE = re.compile(r'GNU (Library )?General Public License as publishe
 # The licence files of the source tree, and the part of the file that has
 # their words. (start, end): only that much of the file is a licence.
 TEXTS = [
+    ('thirdparty/libcairo/docs/COPYING-pixman', 'cairo', 'Copyright 1987, 1988', 'DEALINGS IN THE SOFTWARE.'),
     ('thirdparty/libcef/LICENSE.txt', 'Chromium Embedded Framework (CEF)'),
     ('thirdparty/libcurl/COPYING', 'curl'),
     ('thirdparty/libexpat/NOTICE', 'Expat'),
+    ('thirdparty/libffi/docs/LICENSE', 'libffi'),
     ('thirdparty/libfreetype/docs/FTL.TXT', 'FreeType'),
     ('thirdparty/libgif/docs/COPYING', 'giflib', 'Permission is hereby granted', None),
     ('thirdparty/libharfbuzz/COPYING', 'HarfBuzz'),
@@ -241,6 +243,11 @@ class TheTexts(unittest.TestCase):
                               ('icu', 'ICU License (ICU %s)')):
             heading %= read('prebuilt/versions/' + name).strip()
             self.assertTrue(any(h.startswith(heading) for h in headings), heading)
+        cairo = re.findall(r'(?m)^#define CAIRO_VERSION_(?:MAJOR|MINOR|MICRO) (\d+)$',
+                           read('thirdparty/libcairo/include/cairo-version.h'))
+        pixman = re.search(r'(?m)^#define PIXMAN_VERSION_STRING "([\d.]+)"$',
+                           read('thirdparty/libcairo/pixman/pixman-version.h')).group(1)
+        self.assertIn('cairo License (cairo %s, with pixman %s)' % ('.'.join(cairo), pixman), headings)
         version = dict(re.findall(r'(?m)^#define CHROME_VERSION_(\w+) (\d+)$',
                                   read('thirdparty/libcef/include/cef_version.h')))
         chromium = '%(MAJOR)s.%(MINOR)s.%(BUILD)s.%(PATCH)s' % version

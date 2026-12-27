@@ -1,0 +1,1 @@
+- An app starts without asking the default printer what it can do: it does that when a script first needs the printer. Windows holds a program up for a printer of the network that is asleep, 43 seconds in one case, and so an app that never prints opened that much later (oxt-beyond/beyond-experimental-dev#28)

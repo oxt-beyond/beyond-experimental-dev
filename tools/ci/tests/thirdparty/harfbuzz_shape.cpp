@@ -26,6 +26,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
    with HARFBUZZ_AS_0_9_28 defined, built instead as the engine called
    HarfBuzz 0.9.28, for the answers the test holds the first to. */
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -85,6 +86,7 @@ int main(int argc, char **argv)
 		hb_buffer_t *buffer;
 		hb_glyph_info_t *infos;
 		hb_glyph_position_t *positions;
+		double scale = 1.0;
 		UScriptCode script = USCRIPT_COMMON;
 		UErrorCode error = U_ZERO_ERROR;
 
@@ -104,7 +106,11 @@ int main(int argc, char **argv)
 		}
 
 		/* MCHarfbuzzLockFont */
+#ifdef HARFBUZZ_AS_0_9_28
 		if (FT_Activate_Size(size) != 0 || FT_Set_Char_Size(face, points * HB_SCALE_FACTOR, 0, 0, 0) != 0)
+#else
+		if (FT_Activate_Size(size) != 0 || !MCHarfbuzzCompatSetSize(face, points, &scale))
+#endif
 		{
 			printf("no size\n");
 			continue;
@@ -134,8 +140,8 @@ int main(int argc, char **argv)
 		positions = hb_buffer_get_glyph_positions(buffer, NULL);
 		for (i = 0; i < count; i++)
 			printf("%u@%u+%d,%d/%d,%d ", (unsigned int)infos[i].codepoint, (unsigned int)infos[i].cluster,
-				(int)positions[i].x_advance, (int)positions[i].y_advance,
-				(int)positions[i].x_offset, (int)positions[i].y_offset);
+				(int)lround(positions[i].x_advance * scale), (int)lround(positions[i].y_advance * scale),
+				(int)lround(positions[i].x_offset * scale), (int)lround(positions[i].y_offset * scale));
 		printf("\n");
 		hb_buffer_destroy(buffer);
 	}

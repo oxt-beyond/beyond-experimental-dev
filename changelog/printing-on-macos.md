@@ -1,0 +1,8 @@
+- Printing on macOS: a job for the printer goes to the printer when the one before it went into a PDF file. It went into that file again (oxt-beyond/beyond-experimental-dev#28)
+- Printing on macOS: when the file that `the printerOutput` names can't be made, because its folder isn't there for example, `the result` is "printing failed". The pages went to the printer, without a word (oxt-beyond/beyond-experimental-dev#28)
+- Printing on macOS: `the printerSettings` that a script has saved choose the printer that they were saved from. They always chose the default printer (oxt-beyond/beyond-experimental-dev#28)
+- Printing on macOS: a `printerName` or saved `printerSettings` for a printer that isn't there give "unknown printer" in `the result`, as on Windows. The default printer takes its place, as before (oxt-beyond/beyond-experimental-dev#28)
+- Printing on macOS: `the printColors` count. With false, a printer that can prints without colours, "Print in Color" in the print dialog starts as they are, and what is chosen there is in `the printColors` afterwards. Setting them did nothing, and after the dialog they were true (oxt-beyond/beyond-experimental-dev#28)
+- Printing on macOS: `the printRanges` that a script has set are still set after the page setup dialog. It put them back to "all" (oxt-beyond/beyond-experimental-dev#28)
+- Printing on macOS: printing that is cancelled, or that has printed no page, leaves nothing behind. It left an empty page, a file without anything in it, or a job that waited in the printer's queue (oxt-beyond/beyond-experimental-dev#28)
+- Printing on macOS: `the printerName` is empty when there is no printer. It was a space (oxt-beyond/beyond-experimental-dev#28)

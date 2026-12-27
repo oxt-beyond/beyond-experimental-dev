@@ -627,8 +627,13 @@ while True:
     while not os.path.exists(path) and time.time() < end:
         changed += notices_taken()
         time.sleep(0.01)
-    time.sleep(0.05)
-    label = open(path).read().split()[0] if os.path.exists(path) else 'quit'
+    # (the file is made, then written: its word may come a moment later)
+    label, end = [], time.time() + 20
+    while not label and os.path.exists(path) and time.time() < end:
+        time.sleep(0.01)
+        with open(path) as f:
+            label = f.read().split()
+    label = label[0] if label else 'quit'
     if label == 'quit':
         break
     changed += notices_taken()
@@ -708,6 +713,64 @@ class FakeWindows:
             return None
 
 
+class WithoutAStack(unittest.TestCase):
+    """dark_switch_check.without_a_stack, with a process that only waits in the
+    engine's place, or ends when it is told (a file comes)."""
+
+    BOX = [(1, 'MCWinClass'), (2, dsc.MESSAGE_BOX)]
+    WAITS = 'import time; time.sleep(60)'
+
+    def run_it(self, windows, code=WAITS, timeout=20):
+        """windows: what is there each time it is asked for, the last from then on."""
+        lines, problems, results, started, real = [], [], [], [], dsc.subprocess.Popen
+        work = tempfile.mkdtemp(prefix='oxt-dark-test-')
+        self.addCleanup(shutil.rmtree, work, True)
+        windows = list(windows)
+        w = mock.Mock()
+        w.windows_of.side_effect = lambda pid: windows.pop(0) if len(windows) > 1 else windows[0]
+
+        def tell(pid):
+            self.assertEqual(pid, started[0][1].pid)
+            open(os.path.join(work, 'told'), 'w').close()
+            return [('MCWinClass', False, True), (dsc.MESSAGE_BOX, True, True)]
+
+        def start(args, **how):
+            started.append((args, real([sys.executable, '-c', code], **how)))
+            return started[-1][1]
+        w.tell.side_effect = tell
+        with mock.patch.object(dsc.subprocess, 'Popen', start):
+            dsc.without_a_stack(w, 'the engine', work, timeout, lines, problems,
+                                lambda name, what, ok, detail: results.append((name, ok, detail)))
+        # (started with nothing to run, and stopped again)
+        self.assertEqual([args for args, _ in started], [['the engine']])
+        self.assertIsNotNone(started[0][1].poll())
+        return lines, problems, results
+
+    def test_its_message_box_stays_open(self):
+        lines, problems, results = self.run_it([[], [(1, 'MCWinClass')], self.BOX])
+        self.assertEqual((problems, results), ([], [('no stack', True, 'its message box is open')]))
+        self.assertEqual(lines, ['INFO no stack: Windows\' notice to 2 windows (MCWinClass, ANSI, #32770, wide)'])
+
+    def test_the_notice_ends_it(self):
+        # (as 0.2.10 does)
+        code = 'import os, time\nwhile not os.path.exists("told"): time.sleep(0.01)\nos._exit(29)'
+        with mock.patch.object(dsc, 'NOTICE_WAIT', 20):
+            _, problems, results = self.run_it([self.BOX], code)
+        self.assertEqual((problems, results), ([], [('no stack', False, 'it ended with status 0x0000001D')]))
+
+    def test_the_notice_closes_its_message_box(self):
+        _, problems, results = self.run_it([self.BOX, [(1, 'MCWinClass')]])
+        self.assertEqual((problems, results), ([], [('no stack', False, 'the message box is gone')]))
+
+    def test_it_never_says_anything(self):
+        _, problems, results = self.run_it([[(1, 'MCWinClass')]], timeout=0.2)
+        self.assertEqual(results, [])
+        self.assertEqual(problems, ['no stack: the engine opened no message box within 0 seconds'])
+        _, problems, results = self.run_it([[]], code='raise SystemExit(3)')
+        self.assertEqual(results, [])
+        self.assertEqual(problems, ['no stack: the engine ended with status 0x00000003 and opened no message box'])
+
+
 class Patiently(unittest.TestCase):
     """The stand-in's file sharing on Windows."""
 
@@ -774,7 +837,10 @@ class TheSteps(unittest.TestCase):
         if engine is not None:
             with open(self.fake, 'w') as f:
                 f.write(engine)
+        # (only an engine that follows Windows' notice is worth a long wait)
+        more = dsc.NOTICE_MORE if mode == 'good' else 0.1
         with mock.patch.object(dsc, 'SCRIPT', self.fake), mock.patch.object(dsc, 'NOTICE_WAIT', 0.3), \
+                mock.patch.object(dsc, 'NOTICE_MORE', more), \
                 mock.patch.dict(os.environ, {'FAKE_STATE': w.state, 'FAKE_MODE': mode, 'FAKE_WORDS': words}):
             for run, start, run_steps in dsc.RUNS:
                 dsc.run_engine(w, sys.executable, work, run, start, run_steps, 20, lines, problems,
@@ -817,6 +883,44 @@ class TheSteps(unittest.TestCase):
         self.assertEqual(whats.count(self.NOTHING), 1)
         # the window was put above the others once for each start of the engine
         self.assertEqual(self.windows.forwarded, [1234] * len(dsc.RUNS))
+
+    def test_a_step_whose_word_comes_a_moment_after_its_file_is_waited_for(self):
+        # (dark_switch_check makes the file, then writes it: a Windows runner
+        # on 26 December 2026 was slow enough in between for the stand-in to
+        # read no word, and to end)
+        def slowly(path, *args, **how):
+            f = open(path, *args, **how)
+            if os.path.basename(path).startswith('go-'):
+                time.sleep(0.2)
+            return f
+        with mock.patch.object(dsc, 'open', slowly, create=True):
+            self.assertEqual(self.failures('good'), {})
+
+    def test_an_engine_that_is_slow_to_take_the_notice_passes(self):
+        # (it follows a second after the notice, 0.3 s of which the check
+        # waits before its first look: the runner of 25 December 2026, where
+        # "after Windows' notice alone the title bar is light" failed)
+        engine = FAKE_ENGINE.replace("    notices = told\n", "    time.sleep(1)\n    notices = told\n")
+        self.assertNotEqual(engine, FAKE_ENGINE)
+        self.assertEqual(self.failures('good', engine=engine), {})
+
+    def test_a_title_bar_that_never_follows_has_its_time_and_no_more(self):
+        class Never:
+            looks = 0
+
+            def dark_title_bar(self, hwnd):
+                self.looks += 1
+                return True
+        w = Never()
+        start = time.time()
+        with mock.patch.object(dsc, 'NOTICE_WAIT', 0.1), mock.patch.object(dsc, 'NOTICE_MORE', 0.4):
+            self.assertIs(dsc.title_bar_after_notice(w, 1, 'light'), True)
+            self.assertGreaterEqual(time.time() - start, 0.5)
+            self.assertGreater(w.looks, 2)
+            # one that has followed is looked at once
+            w.looks = 0
+            self.assertIs(dsc.title_bar_after_notice(w, 1, 'dark'), True)
+            self.assertEqual(w.looks, 1)
 
     def test_0_2_7_fails_as_it_was_measured(self):
         # (Windows Server 2025 with visual styles, 10 November 2026: light

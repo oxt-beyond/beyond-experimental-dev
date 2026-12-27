@@ -90,6 +90,7 @@ class Render3dxtMemberTest(unittest.TestCase):
         self.assertEqual(e['probe'], 'r3LibraryVersion()')
         # What the shim answers (r3x_library_version): its version and ABI,
         # then the two readers compiled in
+        self.assertRegex('render3dxt 0.4.0 ABI 4; stb_image 2.34; fast_obj 1.3', e['expect'])
         self.assertRegex('render3dxt 0.3.0 ABI 3; stb_image 2.34; fast_obj 1.3', e['expect'])
         self.assertRegex('render3dxt 0.2.0 ABI 2; stb_image 2.34; fast_obj 1.3', e['expect'])
         self.assertRegex('render3dxt 0.1.0 ABI 1; stb_image 2.34; fast_obj 1.3', e['expect'])
@@ -108,6 +109,12 @@ class Render3dxtMemberTest(unittest.TestCase):
         self.assertEqual(web['render3dxt']['emscripten'], xtalk_web_libraries.emscripten_version())
         self.assertIn('render3dxt', xtalk_web_libraries.KNOWN)
         self.assertIn('render3dxt_web_exports', read(ENGINE))
+
+    def test_the_web_archive_is_the_member_s_commit(self):
+        # The binding refuses a library of another ABI (0.4.0's is 4), so
+        # one that moves without the other breaks render3dxt on the web
+        web = {w['name']: w for w in xtalk_web_libraries.load()[1]['libraries']}
+        self.assertEqual(web['render3dxt']['commit'], self.member['commit'])
 
     def test_asyncify_leaves_it_out(self):
         # util/emscripten-javascriptify.py: the families of functions that
@@ -154,7 +161,7 @@ class Render3dxtMemberTest(unittest.TestCase):
         self.assertRegex(text, r'(?m)^on xt_render3d$')
 
     def test_the_web_ide_check_asks_for_the_gpu(self):
-        # render3dxt 0.3.0 (ABI 3; the GPU renderer came with 0.2.0's ABI 2),
+        # render3dxt 0.4.0 (ABI 4; the GPU renderer came with 0.2.0's ABI 2),
         # pinned for the web engines: the check
         # expects that ABI, draws on the page's WebGL 2 where the browser
         # gives one (a picture, and one begun and taken), and where it gives
@@ -162,7 +169,7 @@ class Render3dxtMemberTest(unittest.TestCase):
         # byte. Both branches come back to the processor's own picture.
         text = read(WEB_IDE_CHECK)
         body = re.search(r'(?ms)^on xt_render3d$(.*?)^end xt_render3d$', text).group(1)
-        self.assertIn('xtExpect "the library\'s ABI", r3ABIVersion(), 3', body)
+        self.assertIn('xtExpect "the library\'s ABI", r3ABIVersion(), 4', body)
         gpu, cpu = body.split('if r3GpuIsAvailable() then', 1)[1].split('\n   else\n', 1)
         cpu = cpu.split('\n   end if\n', 1)[0]
         self.assertIn('r3SceneSetRenderer tScene, "gpu"', gpu)
@@ -175,6 +182,24 @@ class Render3dxtMemberTest(unittest.TestCase):
             self.assertTrue(branch.rstrip().endswith('r3SceneSetRenderer tScene, "cpu"')
                             or 'r3SceneSetRenderer tScene, "cpu"\n      xtExpect "back on the processor' in branch)
         self.assertRegex(text, r'(?m)^function xtNearRGB pGot, pWant, pBy$')
+
+    def test_the_web_ide_check_looks_at_the_sky(self):
+        # render3dxt 0.4.0's: set, read back, seen beside the box, and taken
+        # away again on both renderers, after which the scene is drawn as
+        # without one, to the byte (the comparison with tLit in each branch)
+        text = read(WEB_IDE_CHECK)
+        body = re.search(r'(?ms)^on xt_render3d$(.*?)^end xt_render3d$', text).group(1)
+        before, rest = body.split('if r3GpuIsAvailable() then', 1)
+        gpu, cpu = rest.split('\n   else\n', 1)
+        cpu = cpu.split('\n   end if\n', 1)[0]
+        self.assertIn('r3SceneSetSky tScene, tSky, 0, 255, 255, 255', before)
+        self.assertIn('r3SceneSky(tScene)', before)
+        self.assertIn('xtPixel(tUnder, 64, 1, 1), "0,120,240"', before)
+        self.assertIn('"0,120,240", 2)', gpu)
+        for branch in (gpu, cpu):
+            away = branch.index('r3SceneSetSky tScene, 0, 0, 255, 255, 255')
+            self.assertGreater(branch.index('is tLit'), away)
+        self.assertIn('r3TextureDestroy tSky', body)
 
 
 if __name__ == '__main__':

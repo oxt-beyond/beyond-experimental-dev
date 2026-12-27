@@ -316,6 +316,14 @@ char * get_filter_mask ( uint4 p_mask_id, char * p_masks )
 // ---===================================================---
 
 
+// OXT-Beyond: the dialog has lost the keyboard (lnxmisc.cpp)
+static gboolean dialog_focus_out_callback(GtkWidget *p_widget, GdkEventFocus *p_event, gpointer p_data)
+{
+	extern bool MCLinuxDialogKeepKeyboard(GdkWindow *p_dialog);
+	MCLinuxDialogKeepKeyboard(p_event->window);
+	return FALSE;
+}
+
 // Make the GTK dialog passed in (p_widget) transient for the toplevel or
 // default stack -- i.e. it will float above it.
 void make_front_widget ( GtkWidget *p_widget)
@@ -331,7 +339,27 @@ void make_front_widget ( GtkWidget *p_widget)
 		GdkWindow * gdk_window = NULL ;
 		gdk_window = gtk_widget_get_window ( GTK_WIDGET ( p_widget ) ) ;
 		if ( gdk_window != NULL )
+		{
             gdk_window_set_transient_for(gdk_window, t_window);
+
+			// OXT-Beyond: where GNOME would move the IDE's docked menu bar along
+			// with the dialog, the window manager is not told that the dialog is
+			// modal (lnxmisc.cpp). gtk_dialog_run makes it modal and tells it,
+			// but only when it is not modal yet, so it is made so here and the
+			// mark is taken away again.
+			extern bool MCLinuxDialogWouldDragOwner(GdkWindow *p_owner);
+			if (MCLinuxDialogWouldDragOwner(t_window))
+			{
+				gtk_window_set_modal(GTK_WINDOW(p_widget), TRUE);
+				gdk_window_set_modal_hint(gdk_window, FALSE);
+				g_signal_connect(p_widget, "focus-out-event", G_CALLBACK(&dialog_focus_out_callback), NULL);
+
+				// GNOME puts a dialog with the mark in the middle of its
+				// owner's width, and one without it in the corner of the
+				// screen, on the menus: it goes to the middle of the screen
+				gtk_window_set_position(GTK_WINDOW(p_widget), GTK_WIN_POS_CENTER);
+			}
+		}
 		else 
 			gtk_window_set_keep_above ( GTK_WINDOW ( p_widget ) , True ) ;
 	}
@@ -1011,6 +1039,77 @@ void MCA_getcolordialogcolors(MCColor*& r_colors, uindex_t& r_count)
 //
 // ---===================================================---
 
+// OXT-Beyond: both dialogs start with what the script has set, and give the
+// script what the user has chosen. (They started with GTK's defaults. Of the
+// printer's, only the printer and the file were read, and the paper went back to
+// the default one.)
+
+// (of GTK 2.12: the headers in thirdparty/ are GTK 2.10's)
+extern "C" GList *gtk_paper_size_get_paper_sizes(gboolean include_custom);
+
+static MCStringRef copy_utf8_string(const char *p_text)
+{
+	MCStringRef t_string;
+	if (p_text == NULL ||
+		!MCStringCreateWithBytes((const byte_t *)p_text, strlen(p_text), kMCStringEncodingUTF8, false, t_string))
+		return nil;
+	return t_string;
+}
+
+// What the dialog offers besides the properties of a script. GTK calls an option
+// for lp (the tray, the quality, two pages on one side) "cups-" and its name.
+// (Both-sided printing is the printDuplex's.)
+static void add_print_option(const gchar *p_key, const gchar *p_value, gpointer p_options)
+{
+	if (strcmp(p_key, GTK_PRINT_SETTINGS_REVERSE) == 0 && strcmp(p_value, "true") == 0)
+		MCLinuxPrintAppendOption((MCStringRef)p_options, "OutputOrder", "Reverse");
+	else if (strncmp(p_key, "cups-", 5) == 0 && *p_value != '\0' && strcmp(p_value, "gtk-ignore-value") != 0 &&
+		strcmp(p_key, "cups-Duplex") != 0 && strcmp(p_key, "cups-sides") != 0)
+		MCLinuxPrintAppendOption((MCStringRef)p_options, p_key + 5, p_value);
+}
+
+// The paper of that size in points: one with a name, such as A4, if there is one
+static GtkPaperSize *copy_paper_size(uint4 p_width, uint4 p_height)
+{
+	GtkPaperSize *t_paper = NULL;
+	GList *t_known_papers = gtk_paper_size_get_paper_sizes(FALSE);
+	for (GList *t_item = t_known_papers; t_item != NULL; t_item = t_item -> next)
+	{
+		GtkPaperSize *t_known = (GtkPaperSize *)t_item -> data;
+		if (t_paper == NULL &&
+			fabs(gtk_paper_size_get_width(t_known, GTK_UNIT_POINTS) - p_width) < 1.0 &&
+			fabs(gtk_paper_size_get_height(t_known, GTK_UNIT_POINTS) - p_height) < 1.0)
+			t_paper = t_known;
+		else
+			gtk_paper_size_free(t_known);
+	}
+	g_list_free(t_known_papers);
+
+	if (t_paper == NULL)
+		t_paper = gtk_paper_size_new_custom("custom", "Custom", p_width, p_height, GTK_UNIT_POINTS);
+	return t_paper;
+}
+
+// The paper and its orientation as the dialogs take them
+static GtkPageSetup *create_page_setup(const PSPrinterSettings &p_settings, bool p_with_paper)
+{
+	GtkPageSetup *t_setup;
+	t_setup = gtk_page_setup_new();
+	if (p_with_paper)
+	{
+		GtkPaperSize *t_paper;
+		t_paper = copy_paper_size(p_settings . paper_size_width, p_settings . paper_size_height);
+		gtk_page_setup_set_paper_size_and_default_margins(t_setup, t_paper);
+		gtk_paper_size_free(t_paper);
+	}
+	gtk_page_setup_set_orientation(t_setup,
+            p_settings . orientation == PRINTER_ORIENTATION_PORTRAIT ? GTK_PAGE_ORIENTATION_PORTRAIT :
+            p_settings . orientation == PRINTER_ORIENTATION_LANDSCAPE ? GTK_PAGE_ORIENTATION_LANDSCAPE :
+            p_settings . orientation == PRINTER_ORIENTATION_REVERSE_PORTRAIT ? GTK_PAGE_ORIENTATION_REVERSE_PORTRAIT :
+            /*p_settings . orientation == PRINTER_ORIENTATION_REVERSE_LANDSCAPE ?*/ GTK_PAGE_ORIENTATION_REVERSE_LANDSCAPE);
+	return t_setup;
+}
+
 MCPrinterDialogResult MCA_gtk_printer_setup ( PSPrinterSettings &p_settings )
 {
 	GtkPrintUnixDialog * dialog ;
@@ -1024,115 +1123,113 @@ MCPrinterDialogResult MCA_gtk_printer_setup ( PSPrinterSettings &p_settings )
 	
 	gtk_print_unix_dialog_set_manual_capabilities ( GTK_PRINT_UNIX_DIALOG(dialog), GTK_PRINT_CAPABILITY_GENERATE_PDF);
 
-#if NOT_WORKING
-    // Capture existing settings and ensure they are presented in the dialog.
     GtkPrintSettings *t_settings;
     t_settings = gtk_print_settings_new();
-    //gtk_print_settings_set_printer(t_settings, p_settings, printername);
+	MCAutoStringRefAsUTF8String t_printer_name;
+	if (p_settings . printername != nil && !MCStringIsEmpty(p_settings . printername) && t_printer_name . Lock(p_settings . printername))
+		gtk_print_settings_set_printer(t_settings, *t_printer_name);
     gtk_print_settings_set_n_copies(t_settings, p_settings . copies);
-    gtk_print_settings_set_collate(t_settings, p_settings . collate);
-    gtk_print_settings_set_orientation(t_settings,
-            p_settings . orientation == PRINTER_ORIENTATION_PORTRAIT ? GTK_PAGE_ORIENTATION_PORTRAIT :
-            p_settings . orientation == PRINTER_ORIENTATION_LANDSCAPE ? GTK_PAGE_ORIENTATION_LANDSCAPE :
-            p_settings . orientation == PRINTER_ORIENTATION_REVERSE_PORTRAIT ? GTK_PAGE_ORIENTATION_REVERSE_PORTRAIT :
-            /*p_settings . orientation == PRINTER_ORIENTATION_REVERSE_LANDSCAPE ?*/ GTK_PAGE_ORIENTATION_REVERSE_LANDSCAPE);
-    gtk_print_settings_set_duplex(t_settings,
-            p_settings . duplex_mode == PRINTER_DUPLEX_MODE_SIMPLEX ? GTK_PRINT_DUPLEX_SIMPLEX :
-            p_settings . duplex_mode == PRINTER_DUPLEX_MODE_LONG_EDGE ? GTK_PRINT_DUPLEX_HORIZONTAL :
-            /* p_settings . duplex_mode == PRINTER_DUPLEX_MODE_SHORT_EDGE ? */ GTK_PRINT_DUPLEX_VERTICAL);
-    gtk_print_settings_set_paper_width(t_settings, p_settings . paper_size_width, GTK_UNIT_POINTS);
-    gtk_print_settings_set_paper_height(t_settings, p_settings . paper_size_height, GTK_UNIT_POINTS);
+	// (Neither says whether the script has set it, so without them it is the
+	// printer's or GTK's own default that shows)
+	if (p_settings . collate)
+		gtk_print_settings_set_collate(t_settings, TRUE);
+	if (p_settings . duplex_mode != PRINTER_DUPLEX_MODE_SIMPLEX)
+		gtk_print_settings_set_duplex(t_settings,
+            p_settings . duplex_mode == PRINTER_DUPLEX_MODE_LONG_EDGE ? GTK_PRINT_DUPLEX_HORIZONTAL : GTK_PRINT_DUPLEX_VERTICAL);
+	if (p_settings . page_range_count > 0)
+	{
+		// (GTK's first page is 0)
+		MCAutoArray<GtkPageRange> t_ranges;
+		if (t_ranges . New(p_settings . page_range_count))
+		{
+			for (int4 i = 0; i < p_settings . page_range_count; i++)
+			{
+				t_ranges[i] . start = p_settings . page_ranges[i] . from - 1;
+				t_ranges[i] . end = p_settings . page_ranges[i] . to - 1;
+			}
+			gtk_print_settings_set_print_pages(t_settings, GTK_PRINT_PAGES_RANGES);
+			gtk_print_settings_set_page_ranges(t_settings, t_ranges . Ptr(), t_ranges . Size());
+		}
+	}
     gtk_print_unix_dialog_set_settings(dialog, t_settings);
     g_object_unref(t_settings);
-#endif
+
+	// (Only shown: the page setup dialog is where it is chosen)
+	GtkPageSetup *t_setup;
+	t_setup = create_page_setup(p_settings, true);
+	gtk_print_unix_dialog_set_page_setup(dialog, t_setup);
+	g_object_unref(t_setup);
     
 	guint t_idle_id;
 	t_idle_id = g_timeout_add(100, gtk_idle_callback, NULL);
 	ret_code = gtk_dialog_run(GTK_DIALOG (dialog)) ;
 	remove_idle_callback(t_idle_id);
 
-	if ( ret_code == GTK_RESPONSE_OK ) 
+	GtkPrinter*     t_printer ;
+	t_printer = ret_code == GTK_RESPONSE_OK ? gtk_print_unix_dialog_get_selected_printer  ( GTK_PRINT_UNIX_DIALOG ( dialog ) ) : NULL ;
+	if ( t_printer != NULL ) 
 	{
 		result = PRINTER_DIALOG_RESULT_OKAY ;
 		
-		GtkPrinter*     t_printer ;
-		t_printer = gtk_print_unix_dialog_get_selected_printer  ( GTK_PRINT_UNIX_DIALOG ( dialog ) ) ;
-		p_settings . printername = strdup ( gtk_printer_get_name ( t_printer ) ) ;
+		MCValueRelease(p_settings . printername);
+		p_settings . printername = copy_utf8_string(gtk_printer_get_name ( t_printer ));
 
-		if ( p_settings . outputfilename != NULL ) 
-			delete (p_settings . outputfilename - 7 );
-		p_settings . outputfilename = NULL ;
-		p_settings . printertype = PRINTER_OUTPUT_DEVICE ;
-		
         GtkPrintSettings* t_printer_settings ;
 		t_printer_settings = gtk_print_unix_dialog_get_settings  ( GTK_PRINT_UNIX_DIALOG ( dialog )) ;
         
-		if ( strcmp( p_settings . printername, "Print to File") == 0 ) 
+		// Only "Print to File" has the address of a file among its settings. (It
+		// was known by that name, which it has in English only.)
+		const gchar *t_uri;
+		t_uri = gtk_print_settings_get ( t_printer_settings, GTK_PRINT_SETTINGS_OUTPUT_URI);
+		gchar *t_path;
+		t_path = t_uri != NULL ? g_filename_from_uri(t_uri, NULL, NULL) : NULL;
+		MCValueRelease(p_settings . outputfilename);
+		p_settings . outputfilename = copy_utf8_string(t_path);
+		p_settings . printertype = t_path != NULL ? PRINTER_OUTPUT_FILE : PRINTER_OUTPUT_DEVICE ;
+		g_free(t_path);
+
+		// (The dialog doesn't offer copies for a file, nor to collate one copy, and
+		// then says 1 and false)
+		if (p_settings . printertype == PRINTER_OUTPUT_DEVICE)
 		{
-			p_settings . printertype = PRINTER_OUTPUT_FILE ;
-			p_settings . outputfilename = strdup ( gtk_print_settings_get ( t_printer_settings, GTK_PRINT_SETTINGS_OUTPUT_URI) ) ;
-			p_settings . outputfilename += 7 ;
+			p_settings . copies = MCMax(gtk_print_settings_get_n_copies  ( t_printer_settings ), 1) ;
+			if (p_settings . copies > 1)
+				p_settings . collate = gtk_print_settings_get_collate ( t_printer_settings ) ;
 		}
-
-#ifdef NOT_WORKING
-
-		
-/*		GtkPageRange* t_ranges ;
-		MCInterval * t_rev_ranges ;
-		
-		int4 t_range_count;
-		t_ranges = gtk_print_settings_get_page_ranges  ( t_printer_settings , &t_range_count ) ;
-		if ( t_range_count > 0 ) 
-		{
-			p_settings . page_ranges = (MCInterval*)t_ranges ; // This is OK as the structures are the same - just different member names.
-			p_settings . page_range_count = t_range_count ;
-			
-			// We need to adjust these as GTK starts pages at 0 and we start pages at 1
-			for (int4 a = 0; a < t_range_count; a++)
+		if (gtk_print_settings_get(t_printer_settings, GTK_PRINT_SETTINGS_DUPLEX) != NULL)
+			switch ( gtk_print_settings_get_duplex  ( t_printer_settings ) )
 			{
-				p_settings . page_ranges[a] . from++;
-				p_settings . page_ranges[a] . to++;
+				case GTK_PRINT_DUPLEX_SIMPLEX:
+					p_settings . duplex_mode = PRINTER_DUPLEX_MODE_SIMPLEX ;
+				break ;
+				
+				case GTK_PRINT_DUPLEX_HORIZONTAL:
+					p_settings . duplex_mode = PRINTER_DUPLEX_MODE_LONG_EDGE ;
+				break ;
+				
+				case GTK_PRINT_DUPLEX_VERTICAL:
+					p_settings . duplex_mode = PRINTER_DUPLEX_MODE_SHORT_EDGE ;
+				break ;
 			}
-		}*/
 
-		p_settings . copies =  gtk_print_settings_get_n_copies  ( t_printer_settings ) ;
-		p_settings . collate = gtk_print_settings_get_collate ( t_printer_settings ) ;
-		GtkPageOrientation tGtkOr = gtk_print_settings_get_orientation  ( t_printer_settings ) ;
-		switch(tGtkOr)
+		free(p_settings . page_ranges);
+		p_settings . page_ranges = NULL;
+		p_settings . page_range_count = PRINTER_PAGE_RANGE_ALL;
+		if (gtk_print_settings_get_print_pages(t_printer_settings) == GTK_PRINT_PAGES_RANGES)
 		{
-			case GTK_PAGE_ORIENTATION_PORTRAIT:
-				p_settings . orientation = PRINTER_ORIENTATION_PORTRAIT ;
-			break ;
-				
-			case GTK_PAGE_ORIENTATION_LANDSCAPE:
-				p_settings . orientation = PRINTER_ORIENTATION_LANDSCAPE ;
-			break ;
-				
-			case GTK_PAGE_ORIENTATION_REVERSE_PORTRAIT:
-				p_settings . orientation = PRINTER_ORIENTATION_REVERSE_PORTRAIT ;
-			break ;
-				
-			case GTK_PAGE_ORIENTATION_REVERSE_LANDSCAPE:
-				p_settings . orientation = PRINTER_ORIENTATION_REVERSE_LANDSCAPE ;
-			break ;
+			gint t_count = 0;
+			GtkPageRange *t_ranges;
+			t_ranges = gtk_print_settings_get_page_ranges(t_printer_settings, &t_count);
+			for (gint i = 0; i < t_count; i++)
+				// ("5-" has no last page)
+				MCU_disjointrangeinclude(p_settings . page_ranges, p_settings . page_range_count, t_ranges[i] . start + 1, t_ranges[i] . end >= 0 ? t_ranges[i] . end + 1 : 65535);
+			g_free(t_ranges);
 		}
-		switch ( gtk_print_settings_get_duplex  ( t_printer_settings ) )
-		{
-			case GTK_PRINT_DUPLEX_SIMPLEX:
-				p_settings . duplex_mode = PRINTER_DUPLEX_MODE_SIMPLEX ;
-			break ;
-			
-			case GTK_PRINT_DUPLEX_HORIZONTAL:
-				p_settings . duplex_mode = PRINTER_DUPLEX_MODE_SHORT_EDGE ;
-			break ;
-			
-			case GTK_PRINT_DUPLEX_VERTICAL:
-				p_settings . duplex_mode = PRINTER_DUPLEX_MODE_LONG_EDGE ;
-			break ;
-		}
-        p_settings . paper_size_width = (uint4)ceil(gtk_print_settings_get_paper_width(t_printer_settings, GTK_UNIT_POINTS));
-        p_settings . paper_size_height = (uint4)ceil(gtk_print_settings_get_paper_height(t_printer_settings, GTK_UNIT_POINTS));
-#endif
+
+		MCValueRelease(p_settings . options);
+		p_settings . options = nil;
+		if (MCStringCreateMutable(0, p_settings . options))
+			gtk_print_settings_foreach(t_printer_settings, add_print_option, p_settings . options);
         
         g_object_unref(t_printer_settings);
 	}
@@ -1144,12 +1241,6 @@ MCPrinterDialogResult MCA_gtk_printer_setup ( PSPrinterSettings &p_settings )
 	
 	return (result);
 }
-
-
-
-
-
-
 
 MCPrinterDialogResult MCA_gtk_page_setup (PSPrinterSettings &p_settings)
 {
@@ -1163,6 +1254,13 @@ MCPrinterDialogResult MCA_gtk_page_setup (PSPrinterSettings &p_settings)
 	
 	dialog = gtk_page_setup_unix_dialog_new  ( "Page setup dialog", NULL );
 	make_front_widget ( dialog ) ;
+
+	// A script that has set no paper has US Letter. The dialog then starts with the
+	// paper of the user's country, as it always did
+	GtkPageSetup *t_setup;
+	t_setup = create_page_setup(p_settings, p_settings . paper_size_width != PRINTER_DEFAULT_PAGE_WIDTH || p_settings . paper_size_height != PRINTER_DEFAULT_PAGE_HEIGHT);
+	gtk_page_setup_unix_dialog_set_page_setup(GTK_PAGE_SETUP_UNIX_DIALOG(dialog), t_setup);
+	g_object_unref(t_setup);
 
 	guint t_idle_id;
 	t_idle_id = g_timeout_add(100, gtk_idle_callback, NULL);
@@ -1179,8 +1277,10 @@ MCPrinterDialogResult MCA_gtk_page_setup (PSPrinterSettings &p_settings)
 		t_page_setup = gtk_page_setup_unix_dialog_get_page_setup  ( GTK_PAGE_SETUP_UNIX_DIALOG ( dialog ) ) ;
 		
 			
-		p_settings . paper_size_width = gtk_page_setup_get_paper_width  ( t_page_setup, GTK_UNIT_POINTS ) ;
-		p_settings . paper_size_height = gtk_page_setup_get_paper_height  ( t_page_setup, GTK_UNIT_POINTS ) ; 
+		// (A4 is 595.28 by 841.89 points, and was 595 by 841)
+		GtkPaperSize *t_page_paper = gtk_page_setup_get_paper_size(t_page_setup);
+		p_settings . paper_size_width = (uint4)(gtk_paper_size_get_width(t_page_paper, GTK_UNIT_POINTS) + 0.5) ;
+		p_settings . paper_size_height = (uint4)(gtk_paper_size_get_height(t_page_paper, GTK_UNIT_POINTS) + 0.5) ;
 		
 		GtkPageOrientation tGtkOr = gtk_page_setup_get_orientation  ( t_page_setup ) ;
 		switch(tGtkOr)
@@ -1191,10 +1291,6 @@ MCPrinterDialogResult MCA_gtk_page_setup (PSPrinterSettings &p_settings)
 				
 			case GTK_PAGE_ORIENTATION_LANDSCAPE:
 				p_settings . orientation = PRINTER_ORIENTATION_LANDSCAPE ;
-				uint4 tmp ;
-				tmp = p_settings . paper_size_height  ;
-				p_settings . paper_size_height = p_settings . paper_size_width ;
-				p_settings . paper_size_width = tmp ;
 			break ;
 				
 			case GTK_PAGE_ORIENTATION_REVERSE_PORTRAIT:
@@ -1203,9 +1299,6 @@ MCPrinterDialogResult MCA_gtk_page_setup (PSPrinterSettings &p_settings)
 				
 			case GTK_PAGE_ORIENTATION_REVERSE_LANDSCAPE:
 				p_settings . orientation = PRINTER_ORIENTATION_REVERSE_LANDSCAPE ;
-				tmp = p_settings . paper_size_height  ;
-				p_settings . paper_size_height = p_settings . paper_size_width ;
-				p_settings . paper_size_width = tmp ;
 			break ;
 		}
 		

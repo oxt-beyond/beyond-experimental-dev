@@ -15,16 +15,16 @@
 # You should have received a copy of the GNU General Public License
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
-"""Externals made years ago, used by a new engine, on Windows and on Linux.
+"""Externals made years ago, used by a new engine, on Windows, Linux and macOS.
 
   python tools/ci/old_externals_check.py --bin DIR [--old DIR]
       [--cache DIR] [--out DIR] [--timeout SECONDS]
 
-People keep externals as files: a stack from 2015 comes with the .dll or the
-.so its author had then, made by the compiler of that day. The engine loads
-it, calls it and is called back by it, so what the two agree on (how a
-function is called, how a structure is laid out, who frees what) must stay
-as it was, whatever compiler makes the engine now. revDB and its database
+People keep externals as files: a stack from 2015 comes with the .dll, the
+.so or the .bundle its author had then, made by the compiler of that day. The
+engine loads it, calls it and is called back by it, so what the two agree on
+(how a function is called, how a structure is laid out, who frees what) must
+stay as it was, whatever compiler makes the engine now. revDB and its database
 drivers agree on more, the C++ classes that one makes and the other uses.
 
 This runs tools/ci/old-externals-check.livecodescript in the development
@@ -45,7 +45,8 @@ is never changed, and held to its SHA-256 (PACKAGES):
            LiveCode released, as OpenXTalk Lite 1.15 ships them
   64-bit   those of the first builds from that source, made with the
            compiler and the libraries of their time: OXT-Beyond 0.0.1's for
-           Windows (Visual Studio 2017) and 0.1.0's for Linux (GCC 9)
+           Windows (Visual Studio 2017) and 0.1.0's for Linux (GCC 9) and
+           macOS (Xcode 16)
 
 --old DIR takes them from any folder instead: the Externals folder of an
 installed LiveCode or OpenXTalk, say, with its "Database Drivers" beside
@@ -65,6 +66,7 @@ import argparse
 import collections
 import contextlib
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -95,6 +97,9 @@ DRIVERS = ('dbsqlite', 'dbmysql', 'dbodbc', 'dbpostgresql')
 System = collections.namedtuple('System', 'name platform engine suffix format externals')
 WINDOWS = System('Windows', 'win32', 'LiveCode-Community.exe', '.dll', 'pe', EXTERNALS)
 LINUX = System('Linux', 'linux', 'LiveCode-Community', '.so', 'elf', ('revxml', 'revzip', 'revdb'))
+MACOS = System('macOS', 'darwin', 'LiveCode-Community.app/Contents/MacOS/LiveCode-Community', '.bundle', 'macho',
+               EXTERNALS)
+SYSTEMS = (WINDOWS, LINUX, MACOS)
 
 # LiveCode 9.6.3's libraries, for each system: a release asset, as
 # tools/oxt/fetch_assets.py takes them
@@ -106,10 +111,21 @@ LIVECODE = {
     'size': 199237317,
 }
 
+# The first ones for the Mac, each for both of its processors
+FIRST_MAC = {
+    'id': "OXT-Beyond 0.1.0's externals (macOS)",
+    'url': 'https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/'
+           'v0.1.0/OXT-Beyond-0.1.0-mac-universal-binaries.tar.xz',
+    'sha256': '16546f80e2189af0798a6ed1110ae2a048b02c6bb0ad452badf2d1ce37ce0e9a',
+    'size': 77305520,
+    'externals': 'Release/',
+    'drivers': 'Release/',
+}
+
 # Where the old ones come from, for each system and processor, and the
-# folders in it. (There was no 64-bit ARM before OXT-Beyond.) LiveCode's
-# package has its engine for standalones too, which tools/ci/stack_compat.py
-# compares old stacks with.
+# folders in it. (Linux and Windows had no 64-bit ARM before OXT-Beyond.)
+# LiveCode's package has its engine for standalones too, which
+# tools/ci/stack_compat.py compares old stacks with.
 PACKAGES = {
     (WINDOWS, 'x86'): dict(
         LIVECODE,
@@ -139,6 +155,8 @@ PACKAGES = {
         'externals': 'linux-x86_64-bin/',
         'drivers': 'linux-x86_64-bin/',
     },
+    (MACOS, 'arm64'): FIRST_MAC,
+    (MACOS, 'x86_64'): FIRST_MAC,
 }
 
 LINE = re.compile(r'^(PASS|FAIL|INFO|SUMMARY)\b ?(.*)$')
@@ -155,13 +173,24 @@ def log(text=''):
 
 # ------------------------------------------------------------ the old files
 
+def files_of(system, name):
+    """The files that a library is, the one with its code first: a single one,
+    or those of a bundle, a folder that is one library on the Mac."""
+    library = name + system.suffix
+    if system is not MACOS:
+        return [library]
+    return [library + '/Contents/' + file for file in ('MacOS/' + name, 'Info.plist', '_CodeSignature/CodeResources')]
+
+
 def unpack(path, wanted):
     """Writes files of an archive, a .zip or a .tar.xz: wanted has where each
     goes, by its name in the archive."""
     left = dict(wanted)
 
     def write(name, source):
-        with source, open(left.pop(name), 'wb') as f:
+        target = left.pop(name)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with source, open(target, 'wb') as f:
             shutil.copyfileobj(source, f)
 
     if path.endswith('.zip'):
@@ -192,10 +221,9 @@ def fetch(system, arch, out, cache):
     """The old externals and drivers for a system and a processor, in out."""
     package = PACKAGES[system, arch]
     path = download(package, cache)
-    os.makedirs(out, exist_ok=True)
-    unpack(path, {folder + name + system.suffix: os.path.join(out, name + system.suffix)
+    unpack(path, {folder + file: os.path.join(out, file)
                   for names, folder in ((system.externals, package['externals']), (DRIVERS, package['drivers']))
-                  for name in names})
+                  for name in names for file in files_of(system, name)})
     return out
 
 
@@ -207,32 +235,36 @@ def fetch_livecode(system, arch, out, cache):
     if 'engine' not in package:
         raise CheckError('there is no engine of LiveCode here for %s on %s' % (system.name, arch))
     path = download(package, cache)
-    os.makedirs(out, exist_ok=True)
     engine = os.path.join(out, system.engine)
     unpack(path, {package['engine']: engine})
     os.chmod(engine, 0o755)
     return engine
 
 
-def find(folder, names, suffix):
-    """{name: path} of the libraries of names in a folder, or in the
-    "Database Drivers" folder that LiveCode keeps the drivers in."""
+def find(folder, names, system):
+    """{name: folder} of the libraries of names that are in a folder, or in
+    the "Database Drivers" folder that LiveCode keeps the drivers in."""
     found = {}
     for sub in ('', 'Database Drivers', os.path.join('..', 'Database Drivers')):
         base = os.path.normpath(os.path.join(folder, sub))
         for name in names:
-            path = os.path.join(base, name + suffix)
-            if name not in found and os.path.isfile(path):
-                found[name] = path
+            if name not in found and os.path.isfile(os.path.join(base, files_of(system, name)[0])):
+                found[name] = base
     return found
 
 
 def describe(path):
     """What made a library, and when: its linker's version and its date. One
-    for Linux has no date, and says its compiler."""
+    for Linux has no date, and says its compiler; one for the Mac says from
+    which version on it runs instead."""
     data = binfmt.read_file(path)
-    if binfmt.sniff(data) == 'elf':
+    kind = binfmt.sniff(data)
+    if kind == 'elf':
         return ', '.join(binfmt.parse(path, names=True).made_by) or 'its compiler is not known'
+    if kind == 'macho':
+        code = binfmt.parse(path)
+        made_by = [tool for part in code.slices for tool in part.made_by] or ['its linker is not known']
+        return '%s, for macOS %s' % (made_by[0], binfmt.version_text(code.floors.get('macOS')) or '(not known)')
     info = xtalk_extensions.pe_info(data, path)
     made = time.strftime('%Y-%m-%d', time.gmtime(info.timestamp))
     return 'linker %d.%d, %s' % (info.linker[0], info.linker[1], made)
@@ -242,17 +274,19 @@ def gather(folder, names, out, system, arch, label):
     """Copies the files of names that a folder has into out, a folder with
     nothing else in it, and returns the names. A stray library beside them
     cannot then stand in for one that is missing."""
-    found = find(folder, names, system.suffix)
+    found = find(folder, names, system)
     os.makedirs(out, exist_ok=True)
     for name in names:
         if name not in found:
             continue
-        kind, has = binfmt.arch_of(found[name])
-        if kind != system.format or has != [arch]:
+        code = os.path.join(found[name], files_of(system, name)[0])
+        kind, has = binfmt.arch_of(code)
+        if kind != system.format or arch not in has:
             raise CheckError('%s is for %s; the engine is %s'
-                             % (found[name], ', '.join(has) or 'no processor', arch))
-        shutil.copyfile(found[name], os.path.join(out, name + system.suffix))
-        log('  %-14s %s  %s' % (name, label, describe(found[name])))
+                             % (code, ', '.join(has) or 'no processor', arch))
+        copy = shutil.copytree if system is MACOS else shutil.copyfile
+        copy(os.path.join(found[name], name + system.suffix), os.path.join(out, name + system.suffix))
+        log('  %-14s %s  %s' % (name, label, describe(code)))
     return [n for n in names if n in found]
 
 
@@ -346,11 +380,18 @@ def write_summary(title, results):
 
 def system_of(bin_dir):
     """The system that a build output folder is for."""
-    for system in (WINDOWS, LINUX):
+    for system in SYSTEMS:
         path = os.path.join(bin_dir, system.engine)
         if os.path.isfile(path) and binfmt.arch_of(path)[0] == system.format:
             return system
     raise CheckError('no development engine (LiveCode-Community) in %s' % bin_dir)
+
+
+def processor_of(engine):
+    """The processor that an engine runs on here. One for the Mac can be for
+    two."""
+    archs = binfmt.arch_of(engine)[1]
+    return platform.machine() if platform.machine() in archs else archs[0]
 
 
 @contextlib.contextmanager
@@ -368,7 +409,7 @@ def temporary_folder():
 def check(bin_dir, old_dir, cache, out, timeout):
     system = system_of(bin_dir)
     engine = os.path.join(bin_dir, system.engine)
-    arch = binfmt.arch_of(engine)[1][0]
+    arch = processor_of(engine)
     if not old_dir and (system, arch) not in PACKAGES:
         raise CheckError('%s is for %s, and this knows no old externals for that' % (engine, arch))
     os.makedirs(out, exist_ok=True)

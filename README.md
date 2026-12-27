@@ -260,14 +260,15 @@ to 0.0.1.
   source for every platform, and so are the image and pattern libraries
   the engine compiles in (zlib 1.3.2, libpng 1.6.59, giflib 6.1.3,
   libjpeg 9f and PCRE2 10.49), and revXML's
-  libxml2 2.15.4 and libxslt 1.1.45, and revZip's libzip 1.12.1. On
+  libxml2 2.15.4 and libxslt 1.1.45, revZip's libzip 1.12.1, and cairo
+  1.18.6, which writes PDFs. On
   Windows and Linux x86-64 the browser widget and revBrowser use CEF 156
   (Chromium 156, from 2026); macOS has no CEF (its browser widget and
   revBrowser use the system's WebKit), and on 64-bit ARM Linux the
-  browser widget uses WebKitGTK and there is no revBrowser. Several
-  libraries in `thirdparty/` (cairo among them) are years old; they
-  have known vulnerabilities, and upgrading them is planned. See
-  [SECURITY.md](SECURITY.md).
+  browser widget uses WebKitGTK and there is no revBrowser. Skia, which
+  draws everything that the engine shows, is of 2017, and upgrading it is
+  planned; and LiveCode 9.6.3's Android engines have libraries of 2009 to
+  2020 with known vulnerabilities. See [SECURITY.md](SECURITY.md).
 - **Not code-signed or notarized.** On Windows, SmartScreen may warn
   about the installer and the program. The macOS app is signed ad hoc,
   not with an Apple Developer ID, and not notarized, so macOS blocks it
@@ -5900,7 +5901,7 @@ repositories at pinned commits when OXT-Beyond is packaged (see
 | `org.openxtalk.library.gamepadxt` | gamepadxt: game controllers through SDL 3 (Xbox, PlayStation, Switch and most other pads in one button layout, plugged in and out while a stack runs, with rumble, lights and virtual pads made in software); also in the web engine, where it reads the browser's Gamepad API | [xtalk-suite, `gamepadxt/`](https://github.com/SethMorrowSoftware/xtalk-suite/tree/main/gamepadxt) |
 | `org.openxtalk.library.webpxt` | webpxt: WebP pictures read and written through libwebp, lossy and lossless, with transparency, and animations a frame at a time | [xtalk-suite, `webpxt/`](https://github.com/SethMorrowSoftware/xtalk-suite/tree/main/webpxt) |
 | `org.openxtalk.library.barcodext` | barcodext: QR codes and barcodes read out of pictures and made as pictures, SVG or rows of squares, through zxing-cpp | [xtalk-suite, `barcodext/`](https://github.com/SethMorrowSoftware/xtalk-suite/tree/main/barcodext) |
-| `org.openxtalk.library.renderthreed` | render3dxt: a 3D renderer that draws textured, lit meshes (OBJ models, PNG, JPEG, BMP and TGA textures, lights, fog, a camera, picking) into a picture for an image, on the processor or, when a stack asks, on the graphics card (OpenGL, OpenGL ES on Android, WebGL 2 in a browser), and draws what box3dxt simulates | [xtalk-suite, `render3dxt/`](https://github.com/SethMorrowSoftware/xtalk-suite/tree/main/render3dxt) |
+| `org.openxtalk.library.renderthreed` | render3dxt: a 3D renderer that draws textured, lit meshes (OBJ models, PNG, JPEG, BMP and TGA textures, lights, fog, a sky, a camera, picking) into a picture for an image, on the processor or, when a stack asks, on the graphics card (OpenGL, OpenGL ES on Android, WebGL 2 in a browser), and draws what box3dxt simulates | [xtalk-suite, `render3dxt/`](https://github.com/SethMorrowSoftware/xtalk-suite/tree/main/render3dxt) |
 | `org.openxtalk.library.midi` | midixt: realtime MIDI through RtMidi (the computer's MIDI ports listed, opened and sent to, and what arrives read by polling, with its timing; virtual ports on macOS and Linux); also in the web engine, where it uses the browser's Web MIDI | [xtalk-suite, `midixt/`](https://github.com/SethMorrowSoftware/xtalk-suite/tree/main/midixt) |
 | `mailxt` | mailxt: email (messages with HTML, attachments and inline pictures sent over SMTP, a mailbox read over IMAP, received mail taken apart, and Gmail and Microsoft 365 sign-in with OAuth2), over the engine's own sockets (xTalk Script) | [xtalk-suite, `mailxt/`](https://github.com/SethMorrowSoftware/xtalk-suite/tree/main/mailxt) |
 | `org.openxtalk.library.duckdbxt` | duckdbxt: SQL over CSV, Parquet and JSON files, and databases of its own, through DuckDB (compiled in, with Parquet and JSON; no extension can be downloaded or loaded) | [xtalk-suite, `duckdbxt/`](https://github.com/SethMorrowSoftware/xtalk-suite/tree/main/duckdbxt) |
@@ -6200,14 +6201,15 @@ change, see the [engine stabilization and modernization plan](docs/development/e
 
 Known limitations, in rough order of importance:
 
-1. Old third-party libraries with known vulnerabilities: several
-   libraries in `thirdparty/` (cairo 1.15.2 among them). (OpenSSL, curl,
+1. Old third-party libraries: Skia in `thirdparty/`, which draws
+   everything that the engine shows, is of 2017. (OpenSSL, curl,
    ICU, zlib, libpng, giflib, libjpeg and PCRE are current from
-   0.2.1-rc.3 on, except in LiveCode 9.6.3's Android engines (item 2),
+   0.2.1-rc.3 on, and cairo after 0.2.10,
+   except in LiveCode 9.6.3's Android engines (item 2),
    which carry OpenSSL 1.1.1g and ICU 58.2; and from 0.2.8-dp.2 the
    browser is CEF 156, where it was CEF 74, from 2019.) Chromium's security fixes arrive every few
    weeks, and OXT-Beyond takes them only with a new CEF in a release
-   (see [SECURITY.md](SECURITY.md)). Plan: update the rest too.
+   (see [SECURITY.md](SECURITY.md)). Plan: update Skia too.
 2. The builder's default Android standalone engines are OpenXTalk Lite
    1.15's (LiveCode Community 9.6.3 builds), not built from this
    repository; the Java layer beside them is built here from

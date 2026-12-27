@@ -1,0 +1,28 @@
+# OXT-Beyond: the window of recent stacks (File > Browse Recent Files...)
+# with no stack to show. The field its pictures stand in is made together
+# with the first picture, and so is the number of rows that gives it its
+# height, so with none the script ended there with an error nobody saw: a
+# group was left on the card, and the refresh button had no icon of its own.
+file: Toolset/palettes/revpreferencesgui.rev
+object: card id 1002 of stack "RecentStacksAsGallery"
+replace:
+|   put myNumRows + 0.5 into myNumRows|
+|   put round(myNumRows) into myNumRows|
+|   add 1 to myNumRows|
+|   put 240 * myNumRows into myNewFieldHeight|
+|   put the top of field "scroller" into myOldTop|
+|   set the height of field "scroller" to myNewFieldHeight|
+|   set the top of field "scroller" to myOldTop|
+|   -- cleanup|
+with:
+|   -- OXT-Beyond: with no recent stack there is no field to size|
+|   if there is a field "scroller" then|
+|      put myNumRows + 0.5 into myNumRows|
+|      put round(myNumRows) into myNumRows|
+|      add 1 to myNumRows|
+|      put 240 * myNumRows into myNewFieldHeight|
+|      put the top of field "scroller" into myOldTop|
+|      set the height of field "scroller" to myNewFieldHeight|
+|      set the top of field "scroller" to myOldTop|
+|   end if|
+|   -- cleanup|

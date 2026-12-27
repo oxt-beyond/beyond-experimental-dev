@@ -2102,6 +2102,14 @@ function hCreateSuitableImage tTool
    -- bug found (tperry, richmond62, & micmac 22-4-24)
    --put "the tool is: " & tTool -- debug (tperry 22-4-24)
    put the short name of the topStack into tTheCurrentStackName
+   -- OXT-Beyond: with none of the user's stacks open, the front stack is one
+   -- of the IDE's own (the menu bar), and an image made there was a script
+   -- error that nobody saw. The tool is chosen all the same, and the first
+   -- stroke on a card with no image makes one, as the engine always did.
+   if revIDEStackNameIsIDEStack(tTheCurrentStackName) then
+      set the tNewImgCmd of stack "revTools" to ""
+      return true
+   end if
    put the last word of the currentcard of stack tTheCurrentStackName into tCardID
    put the number of images of card id tCardID of stack tTheCurrentStackName into tImgCount
    put "suitable-paintimage" into tNewPaintName

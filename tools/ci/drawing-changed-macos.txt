@@ -1,0 +1,10 @@
+# What was changed on purpose since the newest release, of what the drawing
+# diff compares on macOS (tools/ci/drawing_diff.py --changed; the step "Drawing
+# diff with the newest release" of build-macos.yml): a case each, and why its
+# printed PDF differs. The check names the entries that nothing needs any more,
+# which are those that the newest release has: they can go then.
+
+text-accents-*     the letter at the end of the text has both of its characters behind it, not only the first
+text-arabic-*      marks stand where the screen has them, and joined letters have all of their characters behind them
+text-thai-*        marks stand where the screen has them
+text-*-default-*   the system's own font is printed in the cut and weight that the screen has

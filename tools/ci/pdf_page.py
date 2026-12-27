@@ -536,10 +536,13 @@ class CFF:
         self.shared, _ = self.index(at)
         self.top = self.dictionary(tops[0])
         self.glyphs, _ = self.index(self.top[17][0])
-        self.scale = 1000.0 * self.top.get((12, 7), [0.001])[0]
         self.is_cid = (12, 30) in self.top
-        self.privates = []
+        self.privates, self.scales = [], []
         for font in ([self.dictionary(x) for x in self.index(self.top[(12, 36)][0])[0]] if self.is_cid else [self.top]):
+            # (how large its units are: the whole font says it, or this part of it, or
+            # each of them the half)
+            units = [x[(12, 7)][0] for x in ((self.top, font) if self.is_cid else (font,)) if (12, 7) in x]
+            self.scales.append(1000.0 * math.prod(units or [0.001]))
             size, at = font.get(18, [0, 0])
             private = self.dictionary(data[at:at + size])
             self.privates.append(self.index(at + private[19][0])[0] if 19 in private else [])
@@ -624,8 +627,9 @@ class CFF:
 
     def outline(self, glyph):
         """The outline of a glyph, a list of lines of curves."""
-        lines = Charstring(self.shared, self.privates[self.private_of(glyph)]).run(self.glyphs[glyph])
-        k = self.scale
+        part = self.private_of(glyph)
+        lines = Charstring(self.shared, self.privates[part]).run(self.glyphs[glyph])
+        k = self.scales[part]
         return [[tuple((x * k, y * k) for x, y in curve) for curve in line] for line in lines]
 
 
@@ -897,11 +901,11 @@ class Mark(dict):
     """One thing on a page: what it says, by name. seen is the box that is left
     of it after what is cut away, around the box that is there, and loose how
     much further its place can be from another's, because of widths that are
-    cut."""
+    cut. at is where a letter is."""
 
     def __init__(self, kind, around, state, alpha=1.0, room=0.0, **says):
         super().__init__(says)
-        self.kind, self.around, self.loose = kind, around, 0.0
+        self.kind, self.around, self.loose, self.at = kind, around, 0.0, None
         self.seen = common(grown(around, room), state.clip[0]) if state.clip[0] else None
         self['cut'] = state.clip[1]
         self['alpha'], self['ink'], self['mask'] = alpha, state.blend, state.mask
@@ -1310,7 +1314,7 @@ class Drawing:
         # for where the page or a field ends)
         around = put_box(place, (-1, -1, max(width * font.matrix[0], 0) + 1, 2))
         self.add('letter', around, state, state.fill_alpha, **says)
-        self.marks[-1].loose = self.loose
+        self.marks[-1].loose, self.marks[-1].at = self.loose, place[4:]
 
     def nothing(self, *_):
         """What does not draw: how wide a glyph is, and what is marked."""
@@ -1418,60 +1422,97 @@ def said(value):
     return repr(value) if isinstance(value, str) else str(value)
 
 
-def mark_difference(a, b):
-    """How a mark differs from another, for a person; None if it does not."""
+def said_differences(a, b):
+    """How what a mark says differs from what another does: the name of each
+    thing that differs, with the words for it."""
     if a.kind != b.kind:
-        return 'is %s' % b
+        yield 'what it is', 'is %s' % b
+        return
     for key in list(a) + [x for x in b if x not in a]:
         name = NAMES.get(key, key)
         if key not in a or key not in b:
-            return '%s is said of only one' % name
+            yield name, '%s is said of only one' % name
+            continue
         x, y = a[key], b[key]
         if key == 'font':
             if not same_font(x, y):
-                return 'its font is %s' % y
+                yield name, 'its font is %s' % y
         elif key == 'shape' and a.kind == 'letter':
             if not same_shape(x, y):
-                return 'its shape measures %s and measured %s' % (said(y), said(x))
+                yield name, 'its shape measures %s and measured %s' % (said(y), said(x))
         elif key == 'pixels':
             if x.differs(y):
-                return '%s: %s' % (name, x.differs(y))
+                yield name, '%s: %s' % (name, x.differs(y))
         elif key == 'mask' and x and y:
             inside = 'by another rule' if x['by'] != y['by'] else marks_difference(x['marks'], y['marks'])
             if inside:
-                return '%s: %s' % (name, inside)
+                yield name, '%s: %s' % (name, inside)
         elif key == 'marks':
             inside = marks_difference(x, y)
             if inside:
-                return '%s: %s' % (name, inside)
+                yield name, '%s: %s' % (name, inside)
         elif key == 'mask':
             if x or y:
-                return '%s %s' % ('nothing covers it, and' if y else 'nothing covers it any more, and',
-                                  'something does' if y else 'something did')
+                yield name, '%s %s' % ('nothing covers it, and' if y else 'nothing covers it any more, and',
+                                       'something does' if y else 'something did')
         elif key == 'path' and rectangle(x) and rectangle(y) and not a.get('dashes'):
             # (at which corner it begins and which way round it goes do not show)
             if not near(rectangle(x), rectangle(y), NEAR):
-                return '%s is a rectangle, %s, and was %s' % (name, said(rectangle(y)), said(rectangle(x)))
+                yield name, '%s is a rectangle, %s, and was %s' % (name, said(rectangle(y)), said(rectangle(x)))
         elif not near(x, y, {'colour': SHADE, 'colours': SHADE, 'alpha': SHADE, 'wide': ROUGH}.get(key, NEAR)):
-            return '%s is %s and was %s' % (name, said(y)[:200], said(x)[:200])
-    if not near(a.seen, b.seen, NEAR + max(a.loose, b.loose)):
-        return 'what is left of it is %s and was %s' % (said(b.seen), said(a.seen))
-    return None
+            yield name, '%s is %s and was %s' % (name, said(y)[:200], said(x)[:200])
+
+
+def mark_differences(a, b):
+    """The same, and when there is nothing of it: whether another part of the mark
+    is cut away."""
+    found = list(said_differences(a, b))
+    if not found and not near(a.seen, b.seen, NEAR + max(a.loose, b.loose)):
+        found.append(('what is left of it', 'what is left of it is %s and was %s' % (said(b.seen), said(a.seen))))
+    return found
+
+
+def mark_difference(a, b):
+    """The first thing in which a mark differs from another, for a person; None
+    if it does not."""
+    return next((text for _, text in mark_differences(a, b)), None)
 
 
 def marks_difference(old, new, allowed=None):
-    """The first difference between two lists of marks, and how many there are."""
-    found = []
+    """The first difference between two lists of marks, how many there are, and
+    in what they are."""
+    found, kinds = [], {}
     for i, (a, b) in enumerate(zip(old, new)):
-        text = mark_difference(a, b)
-        if text and not (allowed and allowed(a, b)):
-            found.append('mark %d, %s: %s' % (i + 1, a, text))
+        differs = mark_differences(a, b)
+        if differs and not (allowed and allowed(a, b)):
+            found.append('mark %d, %s: %s' % (i + 1, a, differs[0][1]))
+            for name in {name for name, _ in differs}:
+                kinds[name] = kinds.get(name, 0) + 1
     if len(old) != len(new):
         more = (old if len(old) > len(new) else new)[min(len(old), len(new))]
         found.append('there were %d marks and are %d, the first of the others is %s' % (len(old), len(new), more))
-    if not found:
-        return None
-    return found[0] + (' (and %d more)' % (len(found) - 1) if len(found) > 1 else '')
+    if len(found) < 2:
+        return found[0] if found else None
+    return '%s (and %d more)%s' % (found[0], len(found) - 1, '. In all: %s' % ', '.join(
+        '%s %d' % kind for kind in sorted(kinds.items(), key=lambda kind: (-kind[1], kind[0]))) if kinds else '')
+
+
+def text_difference(old, new):
+    """What there is to say of the letters of a page that differs: whether it has
+    another text, and how far its letters are from where they were."""
+    said_so_far = ''
+    was, now = (''.join(letter['characters'] for letter in x) for x in (old, new))
+    if was != now:
+        first = next((i for i, (x, y) in enumerate(zip(was, now)) if x != y), min(len(was), len(now)))
+        said_so_far = '. Its text was %r and is %r' % tuple(x[max(0, first - 20):first + 60] for x in (was, now))
+        if first > 20:
+            said_so_far += ', from its letter %d on' % (first - 19)
+    if len(old) == len(new) and old:
+        for i, further in enumerate(('further right', 'higher')):
+            by = [b.at[i] - a.at[i] for a, b in zip(old, new)]
+            if max(map(abs, by)) > NEAR:
+                said_so_far += '. Its letters are between %s and %s %s' % (said(min(by)), said(max(by)), further)
+    return said_so_far
 
 
 # ------------------------------------------------------------ the documents
@@ -1586,7 +1627,7 @@ def compare(old, new, allowed=None, text_only=False):
         else:
             text = text or marks_difference(p.marks, q.marks, allowed) or list_difference('links', a.links[i], b.links[i])
         if text:
-            return 'page %d: %s' % (i + 1, text)
+            return 'page %d: %s%s' % (i + 1, text, text_difference(letters(p.marks), letters(q.marks)))
     if text_only:
         return None
     return (list_difference('named places', sorted(a.places.items()), sorted(b.places.items()))

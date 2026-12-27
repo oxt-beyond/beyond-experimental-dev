@@ -1,0 +1,25 @@
+# The dictionary stack (Documentation, "OpenXTalk Lite Dictionary") listed
+# its entries by making their folder the current one (the defaultFolder), and
+# left it so until the IDE quit. A person's script that names a file without a
+# folder then looked among the dictionary's pages, and with GTK 3 "Save As"
+# started there. The two folders are named now. A folder that is not there
+# lists nothing (the files gave those of whichever folder was current then).
+# Text lines are between bars, so that trailing blanks survive editors.
+file: Documentation/html_viewer/resources/data/api/oxt_dictionary.oxtstack
+object: card 1
+replace:
+|   set the defaultFolder to tRegenInFolder|
+|   put the files into tTheFiles|
+with:
+|   -- OXT-Beyond: the folder is named, here and for the plugins, and the|
+|   -- current one (the defaultFolder) is left alone: it stayed among the|
+|   -- dictionary's pages until the IDE quit|
+|   put empty into tTheFiles|
+|   if there is a folder tRegenInFolder then put files(tRegenInFolder) into tTheFiles|
+replace:
+|   set the defaultFolder to tUserPluginFolder -- set defaultfolder to plugins temporarily|
+|   put the files into tPluginFiles|
+|   set the defaultFolder to tRegenInFolder -- set the defaultfolder back|
+with:
+|   put empty into tPluginFiles|
+|   if there is a folder tUserPluginFolder then put files(tUserPluginFolder) into tPluginFiles|

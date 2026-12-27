@@ -1,0 +1,38 @@
+# Find and Replace: the headings Name, Card and Stack of its results, and
+# the blank button at their right end, had the icon 99999 saved, a number
+# that no image had, to say "no icon". The engine looks for the number of an
+# icon in every open stack, and the Extension Manager's list has an image in
+# each of its rows, with numbers that go up as rows are made: the first
+# time it was opened one of them got 99999, and Find and Replace showed that
+# row's red warning triangle on its headings. The four have no icon now,
+# which looks just as the missing one did. (The engine turns the showIcon
+# off with the last icon.)
+file: Toolset/palettes/revsearch.rev
+object: button "Name" of group "Tabs" of card 1
+property: icon
+from: 99999
+to: 0
+property: showIcon
+from: true
+to: false
+object: button "Card" of card 1
+property: icon
+from: 99999
+to: 0
+property: showIcon
+from: true
+to: false
+object: button "Stack" of card 1
+property: icon
+from: 99999
+to: 0
+property: showIcon
+from: true
+to: false
+object: button id 1183 of card 1
+property: icon
+from: 99999
+to: 0
+property: showIcon
+from: true
+to: false

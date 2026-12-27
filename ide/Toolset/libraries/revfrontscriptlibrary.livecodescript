@@ -315,8 +315,11 @@ on preOpenStack
       -- OXT-Beyond Experimental: in a Core install, a stack whose scripts
       -- call an xTalk Suite extension that is not installed is told of,
       -- once a stack file, after it has opened (oxtComponentsCheckStack,
-      -- which does nothing in a full install)
-      if there is a stack "oxtComponents" then
+      -- which does nothing in a full install). Not in the web IDE, which
+      -- has nothing to add and leaves that library out (home): asking
+      -- whether the stack is there loaded it, and the Project Browser and
+      -- the App Browser listed it as one of the user's stacks
+      if not revEnvironmentIsWeb() and there is a stack "oxtComponents" then
          send "oxtComponentsCheckStack tOpening" to stack "oxtComponents" in 300 milliseconds
       end if
    end if

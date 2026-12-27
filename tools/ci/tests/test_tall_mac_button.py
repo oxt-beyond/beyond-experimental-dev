@@ -79,7 +79,7 @@ class TheTour(unittest.TestCase):
 
     def test_the_check(self):
         step = self.tour.split('\non tour_controls', 1)[1].split('\nend tour_controls', 1)[0]
-        check = step.split('tourGrab "Tall"', 1)[1].split('-- The window colour', 1)[0]
+        check = step.split('tourGrab "Tall"', 1)[1].split('-- A disabled label', 1)[0]
         self.assertIn('put tourRowsDrawn(tBack, 12) into tExtent', check)
         self.assertIn('item 2 of tExtent - item 1 of tExtent + 1 >= sPixHeight * 4 div 5', check)
         # on every platform: Windows and Linux already draw it whole

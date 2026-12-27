@@ -90,11 +90,20 @@ format.
   prints the same cards to. (Another version of cairo writes the same page
   in other words. Its PDFs are compared by what their pages show:
   `python3 tools/ci/pdf_page.py <old.pdf> <new.pdf>` does the same for
-  two files.) "Package checks linux-x86_64 (system)" and
-  "Build win-x86_64" run it against the newest release on every pull
-  request. A measurement that differs stops the work; a pixel or a PDF
-  that differs is shown to the owner as before-and-after pictures (the
-  check writes them, and the two PDFs) and is never accepted silently.
+  two files.) "Package checks linux-x86_64 (system)",
+  "Build win-x86_64" and the two "Engine tests mac-..." jobs run it
+  against the newest release on every pull request. A measurement that
+  differs stops the work; a pixel or a PDF that differs is shown to the
+  owner as before-and-after pictures (the check writes them, and the two
+  PDFs) and is never accepted silently.
+  A printer of Windows is another way through the engine:
+  `python tools/ci/drawing_diff_printer.py check --old <release's
+  standalone> --new <yours> --out <folder>` prints the same cards with
+  "Microsoft Print to PDF" into files, and compares the pages.
+  "Build win-x86_64" runs that too. What is meant to differ on Windows
+  is in `tools/ci/drawing-changed-windows.txt`, with the reason, until
+  the newest release does it so too. A card that could not be printed
+  before and can now is no difference, only named.
   The web engine has its own copies of the drawing libraries, so it has
   the same check: `python3
   tools/ci/drawing_diff_web.py check --old <the release's
@@ -103,8 +112,23 @@ format.
   "Package checks linux-x86_64 (web)" runs. OXT-Beyond's own Android engine has its copies too,
   and `tools/ci/drawing_diff_android.py` makes the same check on the
   emulator of "Script tests on the emulator", between the newest
-  release's engine and the build's. The desktop check runs on Linux and
-  Windows; the web's and Android's print no PDFs.
+  release's engine and the build's. What is meant to differ there is in
+  `tools/ci/drawing-changed-android.txt`. An entry can name a measurement
+  too, once the owner has agreed to what scripts then get. The desktop
+  check runs on Linux, Windows and macOS; the web's and Android's print
+  no PDFs.
+- What a script sets before it prints on Windows, and what the user
+  chooses in the two print dialogs, has to come out on the paper:
+  `python tools/ci/windows_print_check.py --engine <your standalone>`
+  prints with "Microsoft Print to PDF" into files, reads their pages,
+  and answers the dialogs as somebody would. "Build win-x86_64" runs it.
+  It opens the dialogs on your screen for some seconds, and nothing goes
+  to any other printer.
+  `python3 tools/ci/mac_print_check.py --engine <your standalone>` does
+  the same on a Mac, and also looks at what a printer is given and told.
+  The Mac builds run it on both processors. It adds two printers that
+  lead nowhere and takes them away again, so it needs a Mac that has no
+  printer, and `sudo`.
 - Old stack files are read by the newest release and by every Linux
   x86_64 and Windows x86_64 build in CI, and compared object by object
   (`tools/ci/stack_compat.py`; the job's summary lists what differs).
@@ -127,13 +151,13 @@ format.
   names that no one chose to export do not count: on Linux and macOS
   those that begin with an underscore, and ICU's.
 - Externals that people have were made years ago, by other compilers.
-  Every Windows and Linux build but the one for arm64, which has no old
-  ones, loads a set of them and uses it
+  Every build for Windows, Linux and macOS but Linux's for arm64, which
+  has no old ones, loads a set of them and uses it
   (`tools/ci/old_externals_check.py --bin <your build's>`): revXML,
-  revZip, revSpeech (on Windows) and revDB with its drivers, the 32-bit
+  revZip, revSpeech (not on Linux) and revDB with its drivers, the 32-bit
   ones from LiveCode Community 9.6.3 and the 64-bit ones from the first
-  OXT-Beyond for the system, 0.0.1 on Windows and 0.1.0 on Linux, and the
-  old and the new revDB each with the other's drivers.
+  OXT-Beyond for the system, 0.0.1 on Windows and 0.1.0 on Linux and
+  macOS, and the old and the new revDB each with the other's drivers.
 - Add new behaviour under new syntax or an option, not by changing what
   existing syntax does.
 - When a fix has to change behaviour (a crash, a security hole), keep

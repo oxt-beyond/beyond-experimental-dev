@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #ifndef __MC_PRINTER__
 #define __MC_PRINTER__
 
@@ -101,6 +105,8 @@ public:
 	// If a printer error has occurred, ERROR should be returned.
 	//
 	virtual MCPrinterResult End(MCContext *p_context) = 0;
+
+	// The texts that the three methods below take are UTF-8.
 
 	// Make a an anchor with the given name on the page. The location coords
 	// are in points. If the device does not support anchors, this should be
@@ -226,7 +232,7 @@ public:
 	// Device configuration properties
 	//
 	void SetDeviceName(MCStringRef p_name);
-	const char *GetDeviceName(void);
+	bool CopyDeviceName(MCStringRef& r_name);
 
 	void SetDeviceSettings(MCDataRef p_settings);
 	bool CopyDeviceSettings(MCDataRef &r_settings);
@@ -276,7 +282,8 @@ public:
 	bool GetJobCollate(void) const;
 	
 	void SetJobName(MCStringRef(p_name));
-	const char *GetJobName(void) const;
+	// The title that was set for the job, or nil if none was.
+	MCStringRef GetJobName(void) const;
 	
 	void SetJobDuplex(MCPrinterDuplexMode p_mode);
 	MCPrinterDuplexMode GetJobDuplex(void) const;
@@ -334,7 +341,7 @@ protected:
 	// Return the name of the currently selected printer - this should
 	// be stored from a previous call to DoReset/DoResetSettings.
 	//
-	virtual const char *DoFetchName(void) = 0;
+	virtual bool DoFetchName(MCStringRef& r_name) = 0;
 
 	// Return the printer settings string - this should be computed on
 	// demand.
@@ -423,7 +430,7 @@ private:
 	
 	uint32_t m_job_copies;
 	bool m_job_collate;
-	char *m_job_name;
+	MCStringRef m_job_name;
 	MCPrinterDuplexMode m_job_duplex;
 	bool m_job_color;
 	MCPrinterPageRangeCount m_job_range_count;
@@ -520,7 +527,7 @@ inline bool MCPrinter::GetJobCollate(void) const
 	return m_job_collate;
 }
 
-inline const char *MCPrinter::GetJobName(void) const
+inline MCStringRef MCPrinter::GetJobName(void) const
 {
 	return m_job_name;
 }
@@ -577,6 +584,12 @@ inline float64_t MCPrinter::GetLayoutScale(void) const
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// The printer that scripts print with and ask about (exec-printing.cpp): the
+// system's, or that of 'open printing to pdf' while such a job is open.
+MCPrinter *MCPrintingGetPrinter(void);
+
+////////////////////////////////////////////////////////////////////////////////
+
 class MCCustomPrintingDevice;
 
 class MCCustomPrinter: public MCPrinter
@@ -599,7 +612,7 @@ protected:
 	bool DoReset(MCStringRef p_name);
 	bool DoResetSettings(MCDataRef p_settings);
     
-	const char *DoFetchName(void);
+	bool DoFetchName(MCStringRef& r_name);
 	void DoFetchSettings(void*& r_bufer, uint4& r_length);
     
 	void DoResync(void);
@@ -614,6 +627,15 @@ private:
 };
 
 bool MCCustomPrinterCreate(MCStringRef p_destination, MCStringRef p_filename, MCArrayRef p_options, MCCustomPrinter*& r_printer);
+
+////////////////////////////////////////////////////////////////////////////////
+
+// OXT-Beyond: the name of a printer in the data that the printerSettings are, on
+//   Windows and on macOS. 'NMEA' has it as native text, as every engine reads
+//   it. When it has characters that native text has not, it is there with all of
+//   them too, as UTF-8 in 'NMEU', which an older engine leaves out.
+bool MCPrinterSettingsSetName(MCDictionary& x_settings, MCStringRef p_name);
+bool MCPrinterSettingsCopyName(MCDictionary& p_settings, MCStringRef& r_name);
 
 ////////////////////////////////////////////////////////////////////////////////
 

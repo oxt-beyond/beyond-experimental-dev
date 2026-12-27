@@ -356,6 +356,9 @@ class FakeIPad:
             time.sleep(0.02)
 
     # the Simulator
+    def end_safari(self):
+        raise AssertionError('Safari is ended though the page opened')
+
     def open_url(self, url):
         self.start = time.time()
         self.post('loaded', agent='fake', platform='MacIntel', touchPoints=5, w=self.W, h=self.H)
@@ -498,19 +501,73 @@ class Opening(unittest.TestCase):
         with self.assertRaisesRegex(isc.CheckError, 'simctl openurl failed: An error was encountered'):
             self.simulate(refuse)
 
-    def test_a_page_that_never_says_it_opened_fails(self):
-        attempts = []
+    def drive(self, silent):
+        """The check on an iPad whose Safari opens nothing the first times
+        it is asked: (what it found or raised, what was done, what it said)"""
+        done, said = [], []
 
         class Silent(FakeIPad):
             def open_url(self, url):
-                attempts.append(url)
+                done.append('open')
+                if done.count('open') > silent:
+                    super().open_url(url)
+
+            def end_safari(self):
+                done.append('end Safari')
 
         record, commands = isc.Record(), isc.Commands()
-        url = 'http://127.0.0.1/' + isc.PAGE
-        with patch.object(isc, 'LOAD_WAIT', 0.1):
-            with self.assertRaisesRegex(isc.CheckError, r'the page did not report loading within 0\.1 s of either open'):
-                isc.check(Silent(record, commands), record, commands, url)
-        self.assertEqual(attempts, [url, url])
+        ipad = Silent(record, commands)
+        was, isc.LOAD_WAIT = isc.LOAD_WAIT, 0.2
+        was_log, isc.log = isc.log, said.append
+        pauses = dict(isc.PAUSES)
+        isc.PAUSES.update((k, 0) for k in pauses)
+        try:
+            found = isc.check(ipad, record, commands, 'http://localhost/' + isc.PAGE)
+        except isc.CheckError as e:
+            found = str(e)
+        finally:
+            ipad.stopped = True
+            isc.LOAD_WAIT, isc.log = was, was_log
+            isc.PAUSES.update(pauses)
+        return found, done, said
+
+    def test_a_page_that_never_says_it_opened_fails(self):
+        found, done, _ = self.drive(isc.OPEN_TRIES)
+        self.assertEqual(found, 'the page posted nothing within 0.2 s of opening, asked for 2 times')
+        self.assertEqual(done, ['open', 'end Safari', 'open'])
+
+    def test_a_page_that_does_not_open_is_asked_for_again(self):
+        # the iOS 18.5 run of #828 (26 Dec 2026): 212 s, both waits, without
+        # a word from the page
+        found, done, said = self.drive(1)
+        self.assertEqual(found, [])
+        self.assertEqual(done, ['open', 'end Safari', 'open'])
+        self.assertIn('  the page posted nothing within 0.2 s of opening: starting Safari anew and asking again',
+                      said)
+
+    def test_safari_is_ended_by_its_name(self):
+        asked = []
+
+        def not_running(cmd, **kwargs):
+            asked.append(cmd)
+            return subprocess.CompletedProcess(cmd, 3, '', 'found nothing to terminate')
+
+        def hang(cmd, **kwargs):
+            raise subprocess.TimeoutExpired(cmd, kwargs.get('timeout'))
+
+        said = []
+        was_run, was_log = isc.subprocess.run, isc.log
+        isc.log = said.append
+        try:
+            isc.subprocess.run = not_running
+            isc.Simulator('UDID').end_safari()
+            self.assertEqual(said, [])
+            isc.subprocess.run = hang
+            isc.Simulator('UDID').end_safari()
+        finally:
+            isc.subprocess.run, isc.log = was_run, was_log
+        self.assertEqual(asked, [['xcrun', 'simctl', 'terminate', 'UDID', 'com.apple.mobilesafari']])
+        self.assertEqual(said, ['  simctl did not end Safari within 60 s'])
 
 
 class Driving(unittest.TestCase):
@@ -924,6 +981,13 @@ class Workflow(unittest.TestCase):
         self.assertIn('ipad_simulator_check.py drive --site', runs)
         last = self.steps('ipad')[-1]
         self.assertEqual(last.get('if'), 'always()')
+
+    def test_the_step_has_time_to_ask_for_the_page_again(self):
+        # every waiting for the page in full, Safari's end (60 s), and five
+        # minutes for the taps (a green run needs about three in all)
+        drive = [s for s in self.steps('ipad') if 'ipad_simulator_check.py drive' in s.get('run', '')][0]
+        waits = isc.OPEN_TRIES * (isc.OPEN_WAIT + isc.LOAD_WAIT) + (isc.OPEN_TRIES - 1) * 60
+        self.assertLessEqual(waits / 60 + 5, drive['timeout-minutes'])
 
     def test_it_can_only_read(self):
         self.assertEqual(self.wf['permissions'], {'contents': 'read'})

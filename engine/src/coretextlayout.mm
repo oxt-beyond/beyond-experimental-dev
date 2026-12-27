@@ -14,6 +14,10 @@
  You should have received a copy of the GNU General Public License
  along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #include "prefix.h"
 
 #include "unicode.h"
@@ -101,7 +105,7 @@ static CTFontRef ctfont_from_ctfont(CTFontRef p_ct_font)
 	return t_handle;
 }
 
-bool MCTextLayout(const unichar_t *p_chars, uint32_t p_char_count, MCFontStruct *p_font_struct, MCTextLayoutCallback p_callback, void *p_context)
+bool MCTextLayout(const unichar_t *p_chars, uint32_t p_char_count, MCFontStruct *p_font_struct, bool p_right_to_left, MCTextLayoutCallback p_callback, void *p_context)
 {
 	bool t_success;
 	t_success = true;
@@ -152,6 +156,25 @@ bool MCTextLayout(const unichar_t *p_chars, uint32_t p_char_count, MCFontStruct 
 	{
 		NSArray *t_runs;
 		t_runs = (NSArray *)CTLineGetGlyphRuns(t_line);
+
+		// OXT-Beyond: which characters have a glyph. One that has none goes with
+		// the character before it, wherever that is: the second half of a
+		// surrogate pair and of a flag, the letters of a ligature behind its
+		// first. (At the end of a run they were not in the text of the PDF.)
+		bool *t_has_glyph;
+		t_has_glyph = new bool[p_char_count + 1]();
+		for(id t_run_id in t_runs)
+		{
+			CTRunRef t_run;
+			t_run = (CTRunRef)t_run_id;
+			for(CFIndex i = 0; i < CTRunGetGlyphCount(t_run); i++)
+			{
+				CFIndex t_index;
+				CTRunGetStringIndices(t_run, CFRangeMake(i, 1), &t_index);
+				t_has_glyph[t_index] = true;
+			}
+		}
+
 		for(id t_run_id in t_runs)
 		{
 			CTRunRef t_run;
@@ -182,6 +205,8 @@ bool MCTextLayout(const unichar_t *p_chars, uint32_t p_char_count, MCFontStruct 
 				t_min_char_range = MCMin(t_min_char_range, t_indices[i]);
 				t_max_char_range = MCMax(t_max_char_range, t_indices[i] + 1);
 			}
+			while(t_max_char_range < (CFIndex)p_char_count && !t_has_glyph[t_max_char_range])
+				t_max_char_range++;
 			CFRange t_char_range = CFRangeMake(t_min_char_range,
 											   t_max_char_range - t_min_char_range);
 
@@ -193,14 +218,22 @@ bool MCTextLayout(const unichar_t *p_chars, uint32_t p_char_count, MCFontStruct 
 			{
 				t_layout_glyphs[i] . index = t_glyphs[i];
 				t_layout_glyphs[i] . x = t_positions[i] . x;
-				t_layout_glyphs[i] . y = t_positions[i] . y;
+				// OXT-Beyond: CoreText's places go up, and a page's go down. (A mark
+				// stood as far below its place as it should have been above it.)
+				t_layout_glyphs[i] . y = -t_positions[i] . y;
 			}
 			
 			// Compute the clusters.
+			//
+			// OXT-Beyond: the cluster of a character is the first of its glyphs, as
+			// they are seen. (It was the last, so that the others had none.)
 			for(CFIndex i = 0; i < t_char_range . length; i++)
 				t_clusters[i] = 65535;
 			for(CFIndex i = 0; i < t_glyph_count; i++)
-				t_clusters[t_indices[i] - t_char_range . location] = (uint16_t)MCMin(i, UINT16_MAX);
+			{
+				uint16_t& t_cluster = t_clusters[t_indices[i] - t_char_range . location];
+				t_cluster = (uint16_t)MCMin(i, (CFIndex)t_cluster);
+			}
 			
 			for(uint32_t i = 1; i < t_char_range . length; i++)
 			{
@@ -209,6 +242,21 @@ bool MCTextLayout(const unichar_t *p_chars, uint32_t p_char_count, MCFontStruct 
 				// previous char.
 				if (t_clusters[i] == 0xffff)
 					t_clusters[i] = t_clusters[i - 1];
+			}
+			
+			// OXT-Beyond: glyphs that are in another order than their characters, as
+			// a vowel of Devanagari that is written before the letter it follows,
+			// are of one cluster with them. cairo takes only clusters that go up, or
+			// down where the text goes from right to left, and printed nothing.
+			if ((CTRunGetStatus(t_run) & kCTRunStatusRightToLeft) == 0)
+			{
+				for(CFIndex i = t_char_range . length - 1; i > 0; i--)
+					t_clusters[i - 1] = MCMin(t_clusters[i - 1], t_clusters[i]);
+			}
+			else
+			{
+				for(CFIndex i = 1; i < t_char_range . length; i++)
+					t_clusters[i] = MCMin(t_clusters[i], t_clusters[i - 1]);
 			}
 			
 			MCTextLayoutSpan t_span;
@@ -226,6 +274,8 @@ bool MCTextLayout(const unichar_t *p_chars, uint32_t p_char_count, MCFontStruct 
 			delete[] t_layout_glyphs;
 			delete[] t_clusters;
 		}
+
+		delete[] t_has_glyph;
 	}
 	
 	if (t_line != nil)

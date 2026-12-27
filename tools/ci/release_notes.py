@@ -40,9 +40,11 @@ the extensions' higher minimums, and a pointer to the rest; no Markdown
 links or code spans there, which the dialog would show as they are.
 Then one section per platform with its files and what it needs, the
 files of all platforms and how to check them against SHA256SUMS, and
-where the parts come from. GitHub's generated list of changes since the
-previous release follows when release.yml creates the release (gh
-release create --generate-notes --notes-start-tag).
+where the parts come from. --changes FILE puts GitHub's generated list of
+changes since the previous release after them (release.yml fetches it when
+it creates the release), without the author GitHub names on each line:
+OXT-Beyond is a community effort, and its release notes name no authors
+(without_authors, which the nightly's notes use too).
 
 --excerpt prints what the update check shows of these notes (see
 updater_excerpt) instead of the notes. The script checks that the
@@ -57,6 +59,7 @@ Only the Python 3 standard library is used.
 import argparse
 import json
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -334,6 +337,18 @@ def notes(version, names, commit=None, assets_file=ASSETS):
     return fill(INTRO, version, commit) + '\n' + body
 
 
+# A line of GitHub's generated list of changes:
+# * <the pull request's title> by @<author> in <the pull request's address>
+GENERATED_CHANGE = re.compile(r'^(\* .*) by @\S+ in (\S+/pull/[0-9]+)[ \t\r]*$', re.M)
+
+
+def without_authors(changes):
+    """GitHub's generated list of changes (Markdown) with no author on its
+    lines: "* Title by @name in <address>" becomes "* Title (<address>)",
+    and GitHub shows the address as #<number>. Nothing else changes."""
+    return GENERATED_CHANGE.sub(r'\1 (\2)', changes)
+
+
 def _trim(text):
     # oxtbTrim: spaces, tabs and line ends at both ends
     return text.strip(' \t\n')
@@ -410,14 +425,20 @@ def main(argv=None):
     src.add_argument('--dir', help='the release folder (release_assets.py assemble)')
     src.add_argument('--files', nargs='+', metavar='NAME', help='the release file names')
     src.add_argument('--files-from', metavar='FILE', help='a file with one release file name per line')
+    ap.add_argument('--changes', metavar='FILE',
+                    help='GitHub\'s generated list of changes, to go after the notes without its authors\' names')
     ap.add_argument('--out', help='write the notes here (default: standard output)')
     ap.add_argument('--excerpt', action='store_true', help='print what the update check shows instead')
     ap.add_argument('--strict', action='store_true', help='fail when the update check would not show the opening lines whole')
     ap.add_argument('--summary', action='store_true', help='also write to the GitHub Actions job summary')
     args = ap.parse_args(argv)
 
+    changes = ''
     try:
         text = notes(args.version, read_names(args), args.commit)
+        if args.changes:
+            with open(args.changes, encoding='utf-8') as f:
+                changes = '\n' + without_authors(f.read())
     except (NotesError, OSError) as e:
         if os.environ.get('GITHUB_ACTIONS') == 'true':
             print('::error title=Release notes::%s' % e)
@@ -436,7 +457,7 @@ def main(argv=None):
             return 1
 
     excerpt, _ = updater_excerpt(text)
-    output = excerpt + '\n' if args.excerpt else text
+    output = excerpt + '\n' if args.excerpt else text + changes
     if args.out:
         with open(args.out, 'w', encoding='utf-8', newline='\n') as f:
             f.write(output)

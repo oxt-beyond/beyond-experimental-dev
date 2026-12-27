@@ -266,14 +266,20 @@ MCFontStruct *MCNewFontlist::getfont(MCNameRef p_family, uint2& p_size, uint2 p_
 	FT_Face t_face;
 	t_face = pango_fc_font_lock_face((PangoFcFont*)t_p_font);
 
-	int32_t t_ascent, t_descent, t_height;
-	t_ascent = t_face -> size -> metrics . ascender / 64;
-	t_descent = t_face -> size -> metrics . descender / 64;
-	t_height = t_face -> size -> metrics . height / 64.0;
+	// OXT-Beyond: a font of pictures, as those of emoji are, has them in one
+	//   size, and what it says of its lines is for that size: for Noto Color
+	//   Emoji they are 128 pixels high. A field whose textFont it is had lines
+	//   as high as that, whatever its textSize, or its text above its top (with
+	//   the fixedLineHeight). The pictures are drawn as large as the text is
+	//   (libgraphics/src/lnxtext.cpp), so its lines are as high as that too.
+	float t_scale;
+	t_scale = 1.0f;
+	if (FT_HAS_COLOR(t_face) && !FT_IS_SCALABLE(t_face) && t_face -> size -> metrics . y_ppem != 0)
+		t_scale = float(p_size) / t_face -> size -> metrics . y_ppem;
 
-    t_font -> m_ascent = t_face -> size -> metrics.ascender / 64.0f;
-    t_font -> m_descent = t_face -> size -> metrics.descender / -64.0f; // Note: descender is negative in FT!
-    t_font -> m_leading = (t_face -> size -> metrics.height / 64.0f) - t_font -> m_ascent - t_font -> m_descent;
+    t_font -> m_ascent = t_scale * t_face -> size -> metrics.ascender / 64.0f;
+    t_font -> m_descent = t_scale * t_face -> size -> metrics.descender / -64.0f; // Note: descender is negative in FT!
+    t_font -> m_leading = (t_scale * t_face -> size -> metrics.height / 64.0f) - t_font -> m_ascent - t_font -> m_descent;
 
     // Guess the x-height based on the strikethrough position
     PangoFontDescription* t_desc;
@@ -635,6 +641,52 @@ int4 MCNewFontlist::ctxt_textwidth(MCFontStruct *f, const char *s, uint2 l, bool
 	return t_logical . width;
 }
 
+// OXT-Beyond: the characters of a run of Pango's as UTF-16, and for each of its
+// bytes which of them it belongs to. Each array has room for as many as there are
+// bytes; the number of characters is returned.
+//
+// Pango's text is not always the one that it was given. Half of a surrogate pair is
+// no character: Pango has a byte of 0xff for each of the three that it was given for
+// one, and shows U+FFFD for each, so that is what each is here. They were left out of
+// the characters, but the clusters counted them, and were written past the end of
+// their array.
+static uint32_t MCLinuxMapCharactersOfRun(const uint8_t *p_bytes, uint32_t p_byte_count, unichar_t *r_chars, uint32_t *r_char_map)
+{
+	uint32_t t_char_count;
+	t_char_count = 0;
+	for(uint32_t i = 0; i < p_byte_count;)
+	{
+		// The first byte says how many there are
+		uint32_t t_length;
+		t_length = p_bytes[i] < 0xc0 || p_bytes[i] >= 0xf8 ? 1 : p_bytes[i] < 0xe0 ? 2 : p_bytes[i] < 0xf0 ? 3 : 4;
+		if (t_length > p_byte_count - i)
+			t_length = 1;
+
+		uint32_t t_codepoint;
+		if (t_length > 1)
+			t_codepoint = p_bytes[i] & (0x7f >> t_length);
+		else
+			t_codepoint = p_bytes[i] < 0x80 ? p_bytes[i] : 0xfffd;
+
+		r_char_map[i] = t_char_count;
+		for(uint32_t j = 1; j < t_length; j++)
+		{
+			t_codepoint = t_codepoint << 6 | (p_bytes[i + j] & 0x3f);
+			r_char_map[i + j] = t_char_count;
+		}
+		i += t_length;
+
+		if (t_codepoint < 0x10000)
+			r_chars[t_char_count++] = (unichar_t)t_codepoint;
+		else
+		{
+			r_chars[t_char_count++] = (unichar_t)(0xd800 + ((t_codepoint - 0x10000) >> 10));
+			r_chars[t_char_count++] = (unichar_t)(0xdc00 + ((t_codepoint - 0x10000) & 0x3ff));
+		}
+	}
+	return t_char_count;
+}
+
 bool MCNewFontlist::ctxt_layouttext(const unichar_t *p_chars, uint32_t p_char_count, MCFontStruct *p_font, MCTextLayoutCallback p_callback, void *p_context)
 {
 	char *t_utf8;
@@ -675,65 +727,27 @@ bool MCNewFontlist::ctxt_layouttext(const unichar_t *p_chars, uint32_t p_char_co
 				t_running_x += (double)t_run -> glyphs -> glyphs[i] . geometry . width / PANGO_SCALE;
 			}
         
-        MCAutoStringRef t_utf_string;
-		if (t_success)
-            t_success = MCStringCreateWithBytes((char_t*)pango_layout_get_text(m_layout) + t_run -> item -> offset, t_run -> item -> length, kMCStringEncodingUTF8, false, &t_utf_string);
-        
-        MCAutoDataRef t_utf16_data;
-        if (t_success)
-            t_success = MCStringEncode(*t_utf_string, kMCStringEncodingUTF16, false, &t_utf16_data);
-		
 		// We must now compute the cluster information. Pango gives this to us
 		// as an array of byte offsets into the UTF-8 string for each glyph.
 		// So first, we create a map from UTF-8 byte to UTF-16 char, then use this
 		// to build the cluster array.
 		uint32_t *t_char_map;
 		uint16_t *t_clusters;
+		unichar_t *t_chars;
 		t_char_map = nil;
 		t_clusters = nil;
+		t_chars = nil;
 		if (t_success)
 			t_success =
 				MCMemoryNewArray(t_run -> item -> length, t_char_map) &&
-                MCMemoryNewArray(MCDataGetLength(*t_utf16_data) / 2, t_clusters);
+				MCMemoryNewArray(t_run -> item -> length, t_clusters) &&
+				MCMemoryNewArray(t_run -> item -> length, t_chars);
 		
 		if (t_success)
 		{
-			const unichar_t *t_chars;
 			uint32_t t_char_count;
-            t_chars = (const unichar_t *)MCDataGetBytePtr(*t_utf16_data);
-            t_char_count = MCDataGetLength(*t_utf16_data) / 2;
-			
-			const uint8_t *t_bytes;
-			uint32_t t_byte_count;
-			t_bytes = (const uint8_t *)pango_layout_get_text(m_layout) + t_run -> item -> offset;
-			t_byte_count = t_run -> item -> length;
-			
-			
-			// Compute the byte -> char mapping. Note that we can be sure that the
-			// UTF-8 is well-formed since it was generated from UTF-16.
-			uint32_t t_char_index, t_next_char_index;
-			t_char_index = t_next_char_index = 0;
-			for(uint32_t i = 0; i < t_byte_count; i++)
-			{
-				if ((t_bytes[i] & 0xC0) == 0x80)
-				{
-					// A non-lead byte.
-					t_char_map[i] = t_char_index;
-				}
-				else
-				{
-					// A lead byte.
-					t_char_index = t_next_char_index;
-					t_char_map[i] = t_char_index;
-					
-					// Either one codepoint or two, depending on the type of lead
-					// byte.
-					if ((t_bytes[i] & 0xf8) != 0xf0)
-						t_next_char_index += 1;
-					else
-						t_next_char_index += 2;
-				}
-			}
+			t_char_count = MCLinuxMapCharactersOfRun((const uint8_t *)pango_layout_get_text(m_layout) + t_run -> item -> offset,
+													 t_run -> item -> length, t_chars, t_char_map);
 			
 			// Now we have the byte -> char mapping we can compute the clusters.
 			for(uint32_t i = 0; i < t_char_count; i++)
@@ -750,7 +764,7 @@ bool MCNewFontlist::ctxt_layouttext(const unichar_t *p_chars, uint32_t p_char_co
 
 			// Now emit the span
 			MCTextLayoutSpan t_span;
-			t_span . chars = (const unichar_t *)t_chars;
+			t_span . chars = t_chars;
 			t_span . clusters = t_clusters;
 			t_span . char_count = t_char_count;
 			t_span . glyphs = t_glyphs;
@@ -761,6 +775,7 @@ bool MCNewFontlist::ctxt_layouttext(const unichar_t *p_chars, uint32_t p_char_co
 
 		MCMemoryDeleteArray(t_char_map);
 		MCMemoryDeleteArray(t_clusters);
+		MCMemoryDeleteArray(t_chars);
 		MCMemoryDeleteArray(t_glyphs);
 
         if (t_success)

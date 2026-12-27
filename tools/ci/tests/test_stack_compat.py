@@ -22,6 +22,7 @@ write; the real engines run in build-linux.yml.
   python3 -m unittest discover -s tools/ci/tests
 """
 
+import io
 import os
 import re
 import subprocess
@@ -297,12 +298,20 @@ class Saves(unittest.TestCase):
 class Outcomes(unittest.TestCase):
     """compare_stack and main, with the engines' answers made up"""
 
+    def make_stacks(self, engine, folder, timeout):
+        """What the engine that was there before makes: nothing, but for the
+        tests of that"""
+        return []
+
     def run_with(self, answers, *flags):
         """answers: {engine: Read} for every stack"""
         self.asked = []
 
         def fake_read(engine, stack, out_file, timeout, save_in=None, formats=()):
-            self.asked.append((os.path.relpath(stack, REPO), list(formats)))
+            # (a made one is in a temporary folder, on Windows often on
+            # another drive than the repository)
+            name = os.path.relpath(stack, REPO) if stack.startswith(REPO + os.sep) else stack
+            self.asked.append((name, list(formats)))
             self.program, self.options = os.path.basename(engine[0]), engine[1:]
             return answers[engine]._replace(saved=dict.fromkeys(formats, 'no'))
         with tempfile.TemporaryDirectory() as tmp:
@@ -312,6 +321,7 @@ class Outcomes(unittest.TestCase):
                     open(os.path.join(tmp, side, name), 'w').close()
             with mock.patch.object(stack_compat, 'read_stack', fake_read), \
                     mock.patch.object(stack_compat, 'repo_stacks', lambda: ['a.rev', 'b/c.rev', 'b/d.rev', 'bb/e.rev']), \
+                    mock.patch.object(stack_compat, 'make_stacks', self.make_stacks), \
                     mock.patch('sys.stdout') as out, \
                     mock.patch.dict(os.environ, {'GITHUB_STEP_SUMMARY': ''}):
                 status = stack_compat.main(['--before', os.path.join(tmp, 'before'),
@@ -343,6 +353,30 @@ class Outcomes(unittest.TestCase):
         self.assertIn('(12 objects, 8 scripts), 4 of them not alike.', text)
         status, _ = self.run_with(self.answers(('ok', DUMP), ('ok', after)), '--fail-on-difference')
         self.assertEqual(status, 1)
+
+    def test_the_report_has_letters_that_the_console_has_not(self):
+        # (Windows' code page is not UTF-8, and the report stopped there)
+        after = DUMP.replace('prop label: Go', 'prop label: \x89\u6587')
+        real = stack_compat.report
+        said = []
+
+        def report(*args):
+            said.append(real(*args))
+            return said[0]
+        with mock.patch.object(stack_compat, 'report', report):
+            self.run_with(self.answers(('ok', DUMP), ('ok', after)))
+        self.assertIn('\x89\u6587', said[0])
+        console = io.TextIOWrapper(io.BytesIO(), encoding='cp1252', newline='\n')
+        with mock.patch.object(stack_compat, 'compare_all', return_value=[]), \
+                mock.patch.object(stack_compat, 'report', return_value=said[0]), \
+                mock.patch.object(stack_compat, 'engine_in', return_value='engine'), \
+                mock.patch.object(stack_compat, 'make_stacks', return_value=[]), \
+                mock.patch.object(stack_compat, 'repo_stacks', return_value=['a.rev']), \
+                mock.patch('sys.stdout', console), \
+                mock.patch.dict(os.environ, {'GITHUB_STEP_SUMMARY': ''}):
+            stack_compat.main(['--before', 'old', '--after', 'new'])
+            console.flush()
+        self.assertTrue(console.buffer.getvalue().decode('utf-8').startswith(said[0]))
 
     def test_a_stack_this_build_cannot_read_is_a_regression(self):
         for after in (('crashed (signal 11)', ''), ('refused', 'stack is corrupted'), ('timed out', '')):
@@ -402,6 +436,28 @@ class Outcomes(unittest.TestCase):
         # (on a desktop the IDE's engine does not run a script)
         self.run_with(same, '--screen')
         self.assertEqual((self.program, self.options), ('standalone-community', []))
+
+    def test_the_stacks_that_the_older_engine_makes_are_compared_too(self):
+        def make_stacks(engine, folder, timeout):
+            self.maker = engine
+            return [os.path.join(folder, 'everything, format 5.5.livecode')]
+        after = DUMP.replace('prop textSize: 12', 'prop textSize: 13')
+        with mock.patch.object(self, 'make_stacks', make_stacks):
+            _, text = self.run_with(self.answers(('ok', DUMP), ('ok', after)))
+            self.assertIn('5 stack files: 5 read by both engines', text)
+            self.assertIn('#### `everything, format 5.5, made by the release`\n', text)
+            self.assertIn(os.sep + 'before' + os.sep, self.maker[0])
+            self.assertEqual(self.maker[1:], ['-ui'])
+            # (after the repository's: when an engine fails with each of the
+            # first, the others are not tried)
+            self.assertEqual(self.asked[-1][0].rpartition(os.sep)[2], 'everything, format 5.5.livecode')
+
+            _, text = self.run_with(self.answers(('ok', DUMP), ('ok', DUMP)), '--no-repo-stacks')
+            self.assertIn('1 stack files: 1 read by both engines', text)
+            _, text = self.run_with(self.answers(('ok', DUMP), ('ok', DUMP)), '--no-made-stacks')
+            self.assertIn('4 stack files: 4 read by both engines', text)
+            status, text = self.run_with({}, '--no-repo-stacks', '--no-made-stacks')
+            self.assertEqual((status, text.strip()), (2, 'no stack files'))
 
     def test_an_engine_that_a_folder_does_not_have(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -479,7 +535,8 @@ class AgainstLiveCode(unittest.TestCase):
                 stack_compat.livecode_engine('new', 'work', None)
 
     def run_main(self, *flags):
-        """main()'s report, with one stack that only LiveCode reads"""
+        """main()'s report, with one stack of the repository and one that
+        LiveCode made, which only LiveCode reads"""
         def compare(before, after, stack, work, timeout, formats, names):
             self.engines = before, after
             return {'stack': stack, 'before': 'ok', 'after': 'refused', 'differences': [], 'added': 0, 'objects': 0,
@@ -487,6 +544,8 @@ class AgainstLiveCode(unittest.TestCase):
         with tempfile.TemporaryDirectory() as build, mock.patch('sys.stdout') as out, \
                 mock.patch.object(stack_compat, 'livecode_engine', return_value='old') as livecode, \
                 mock.patch.object(stack_compat, 'repo_stacks', lambda: ['a.rev']), \
+                mock.patch.object(stack_compat, 'make_stacks', lambda engine, folder, timeout:
+                                  [os.path.join(folder, 'everything.livecode')]), \
                 mock.patch.object(stack_compat, 'compare_stack', compare), \
                 mock.patch.dict(os.environ, {'GITHUB_STEP_SUMMARY': ''}):
             for name in ('LiveCode-Community', 'standalone-community'):
@@ -509,7 +568,51 @@ class AgainstLiveCode(unittest.TestCase):
         text = self.run_main('--cache', 'kept')
         self.assertEqual(self.cache, 'kept')
         self.assertTrue(text.startswith('### Old stacks: LiveCode 9.6.3, then this build\n'), text[:80])
-        self.assertIn('- LiveCode 9.6.3: ok; this build: refused', text)
+        self.assertEqual(text.count('- LiveCode 9.6.3: ok; this build: refused'), 2)
+        self.assertIn('#### `everything, made by LiveCode 9.6.3` (REGRESSION', text)
+
+
+class Made(unittest.TestCase):
+    """The stacks that the older engine makes (stack-compat-make.livecodescript)"""
+
+    def make(self, code, words=b'', files=()):
+        """code: the exit status, or None for an engine that never ends"""
+        def engine(command, env, timeout, cwd, **_):
+            self.command, self.env = command, env
+            for name in files:
+                with open(os.path.join(cwd, name), 'wb') as f:
+                    f.write(b'REVO8100')
+            if code is None:
+                raise subprocess.TimeoutExpired(command, timeout)
+            return subprocess.CompletedProcess(command, code, words)
+        with tempfile.TemporaryDirectory() as temp, mock.patch.object(subprocess, 'run', engine), \
+                mock.patch.dict(os.environ, {'DISPLAY': ':1'}):
+            self.folder = os.path.join(temp, 'made')
+            return [os.path.relpath(p, self.folder) for p in stack_compat.make_stacks(['engine', '-ui'], self.folder, 10)]
+
+    def test_the_engine_makes_them_in_every_format(self):
+        self.assertEqual(self.make(0, files=('b.mc', 'a, format 2.4.livecode', 'c.txt')),
+                         ['a, format 2.4.livecode', 'b.mc'])
+        self.assertEqual(self.command, ['engine', '-ui', stack_compat.MAKER.replace('\\', '/')])
+        self.assertEqual(self.env['OXT_COMPAT_FORMATS'], '2.4,2.7,5.5,7.0,8.0,8.1')
+        self.assertEqual(self.env['OXT_COMPAT_MAKE_IN'], self.folder.replace('\\', '/'))
+        self.assertNotIn('DISPLAY', self.env)
+
+    def test_an_engine_that_cannot_is_an_error(self):
+        for code, words, said in ((2, b'MAKE format 2.4\nFATAL format 2.7: no\n', 'exit 2, FATAL format 2.7: no'),
+                                  (-11, b'', 'crashed (signal 11)'), (None, b'', 'timed out')):
+            with self.assertRaises(SystemExit) as raised:
+                self.make(code, words)
+            self.assertEqual(str(raised.exception),
+                             'engine could not make the stacks of stack-compat-make.livecodescript: ' + said)
+
+    def test_the_script_has_what_it_uses(self):
+        script = read(stack_compat.MAKER)
+        self.assertLess(script.index('set the lockMessages to true'), script.index('start using'))
+        used = re.findall(r'tLibraries & "/([^"]+)"', script)
+        self.assertEqual(len(used), 2)
+        for name in used:
+            self.assertTrue(os.path.isfile(os.path.join(stack_compat.MAKER_LIBRARIES, name)), name)
 
 
 class Corpus(unittest.TestCase):

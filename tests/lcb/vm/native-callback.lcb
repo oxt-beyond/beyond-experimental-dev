@@ -1,3 +1,7 @@
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
 module __VMTEST.native_callback
 
 use com.livecode.foreign
@@ -56,6 +60,77 @@ public handler TestNativeCallback()
 		MCProperListApply([1, 2, 3, 4, 5, 6], SumElementOfList, nothing)
 	end unsafe
 	test "use function pointer" when sTotal is (1 + 2 + 3 + 4 + 5 + 6)
+end handler
+
+--------- THE RESULT OF A CALLBACK
+
+variable sSeen as Number
+
+handler ElementIsNotThree(in pContext as optional Pointer, in pElement as optional any) returns CBool
+	add 1 to sSeen
+	return pElement is not 3
+end handler
+
+-- MCProperListApply goes on for as long as the callback returns true: this is
+-- whether C sees its false
+public handler TestNativeCallbackResult()
+	variable tAll as Boolean
+	put 0 into sSeen
+	unsafe
+		put MCProperListApply([1, 2, 3, 4, 5, 6], ElementIsNotThree, nothing) into tAll
+	end unsafe
+	test "false from a callback ends the function that called it" when sSeen is 3
+	test "and is that function's result" when tAll is false
+end handler
+
+--------- A CALLBACK THAT RETURNS WHAT A C FUNCTION GAVE IT
+
+foreign handler type CompareBytesCallback(in pLeft as Pointer, in pRight as Pointer) returns CInt
+
+foreign handler malloc(in pSize as UIntSize) returns Pointer binds to "<builtin>"
+foreign handler free(in pBlock as Pointer) returns nothing binds to "<builtin>"
+foreign handler strcpy(in pTarget as Pointer, in pSource as ZStringNative) returns Pointer binds to "<builtin>"
+foreign handler memcmp(in pLeft as Pointer, in pRight as Pointer, in pSize as UIntSize) returns CInt binds to "<builtin>"
+foreign handler qsort(in pBytes as Pointer, in pCount as UIntSize, in pSize as UIntSize, in pCompare as CompareBytesCallback) returns nothing binds to "<builtin>"
+
+-- (on Windows "<builtin>" does not find the C runtime: see foreign-invoke.lcb)
+foreign handler MsvcrtMalloc(in pSize as UIntSize) returns Pointer binds to "msvcrt>malloc"
+foreign handler MsvcrtFree(in pBlock as Pointer) returns nothing binds to "msvcrt>free"
+foreign handler MsvcrtStrcpy(in pTarget as Pointer, in pSource as ZStringNative) returns Pointer binds to "msvcrt>strcpy"
+foreign handler MsvcrtMemcmp(in pLeft as Pointer, in pRight as Pointer, in pSize as UIntSize) returns CInt binds to "msvcrt>memcmp"
+foreign handler MsvcrtQsort(in pBytes as Pointer, in pCount as UIntSize, in pSize as UIntSize, in pCompare as CompareBytesCallback) returns nothing binds to "msvcrt>qsort"
+
+foreign handler MCStringCreateWithCString(in pCString as Pointer, out rString as String) returns CBool binds to "<builtin>"
+
+handler CompareBytes(in pLeft as Pointer, in pRight as Pointer) returns CInt
+	unsafe
+		if the operating system is "windows" then
+			return MsvcrtMemcmp(pLeft, pRight, 1)
+		else
+			return memcmp(pLeft, pRight, 1)
+		end if
+	end unsafe
+end handler
+
+public handler TestNativeCallbackForeignResult()
+	variable tBytes as Pointer
+	variable tSorted as String
+	unsafe
+		if the operating system is "windows" then
+			put MsvcrtMalloc(32) into tBytes
+			MsvcrtStrcpy(tBytes, "sphinxofblackquartz")
+			MsvcrtQsort(tBytes, 19, 1, CompareBytes)
+			MCStringCreateWithCString(tBytes, tSorted)
+			MsvcrtFree(tBytes)
+		else
+			put malloc(32) into tBytes
+			strcpy(tBytes, "sphinxofblackquartz")
+			qsort(tBytes, 19, 1, CompareBytes)
+			MCStringCreateWithCString(tBytes, tSorted)
+			free(tBytes)
+		end if
+	end unsafe
+	test "a number of a C function, returned as it is, is the callback's result" when tSorted is "aabcfhiklnopqrstuxz"
 end handler
 
 --------- NULLPTR FUNCTION PTRS

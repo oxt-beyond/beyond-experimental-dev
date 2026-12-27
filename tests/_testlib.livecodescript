@@ -853,7 +853,11 @@ private function __MeetsRequirements pRequirement, pOptions
       case "external"
          -- TODO: make externals tests work in standalone test builder
          if TestIsInStandalone() then
-            return false
+            -- (the Android one has the PDF printer, when it is made with
+            -- OXT-Beyond's engine: buildSettings in
+            -- tools/ci/android-check.livecodescript)
+            return the platform is "android" and pOptions is "revpdfprinter" \
+                  and the version contains "Beyond"
          end if
          
          if "revpdfprinter" is among the items of pOptions \

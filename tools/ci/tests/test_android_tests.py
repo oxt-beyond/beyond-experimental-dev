@@ -586,6 +586,24 @@ class Results(unittest.TestCase):
         self.assertIn('lcs: n: TestN\n', text)
         self.assertNotIn('TestG', text)
 
+    def test_write_baseline_keeps_the_tests_that_are_not_run(self):
+        # with why, in the order of the tests' names, once each: also when
+        # one was run all the same (prepare without --engine) and failed
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'b.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('- lcs: m: TestM  # writes past its memory\n- lcs: o: TestO\nlcs: z: TestZ\n')
+            at.write_baseline(path, '9.6.3', ['lcs: a: TestA', 'lcs: o: TestO', 'lcs: z: TestZ'],
+                              run_engine_tests.baseline_entries(path))
+            with open(path, encoding='utf-8') as f:
+                lines = f.read().split('\n\n', 1)[1]
+            self.assertEqual(lines, 'lcs: a: TestA\n- lcs: m: TestM  # writes past its memory\n'
+                                    '- lcs: o: TestO\nlcs: z: TestZ\n')
+            self.assertEqual(at.left_out(path), {'lcs: m: TestM': 'writes past its memory', 'lcs: o: TestO': None})
+            # one that is there all the same may fail, and may pass
+            self.assertEqual(at.read_baseline(path), {'lcs: a: TestA': False, 'lcs: m: TestM': True,
+                                                      'lcs: o: TestO': True, 'lcs: z: TestZ': False})
+
     def test_differences(self):
         old = {'lcs: a: A': 'pass', 'lcs: b: B': 'fail', 'lcs: c: C': 'skip', 'lcs: d: D': 'fail',
                'lcs: e: E': 'pass'}
@@ -601,12 +619,13 @@ class Results(unittest.TestCase):
             with open(old, 'w') as f:
                 json.dump({'engine': '9.6.3', 'results': {'lcs: a: A': 'pass'}}, f)
             with open(new, 'w') as f:
-                json.dump({'engine': 'beyond', 'results': {'lcs: a: A': 'fail'}}, f)
+                json.dump({'engine': 'beyond', 'results': {'lcs: a: A': 'fail', 'lcs: b: B': 'pass'}}, f)
             out = io.StringIO()
             with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, {'GITHUB_STEP_SUMMARY': ''}):
                 self.assertEqual(at.main(['compare', '--old', old, '--new', new]), 0)
                 self.assertEqual(at.main(['compare', '--old', old, '--new', new, '--strict']), 1)
         self.assertIn('1 test(s) fail with beyond and pass with 9.6.3', out.getvalue())
+        self.assertIn('  1 test(s) ran with one engine only\n    lcs: b: B\n', out.getvalue())
 
     def test_run_command_judges_against_the_engines_baseline(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -650,6 +669,48 @@ class Results(unittest.TestCase):
         self.assertEqual(text.count('KNOWN '), 1)
         self.assertIn('### FAIL lcs: x: TestOne\n', log)
         self.assertIn('### FAIL lcs: x: TestTwo (in the baseline)', log)
+
+    def test_run_command_says_which_tests_are_not_run(self):
+        # TestLeft is not in the package; TestRan is, though the baseline
+        # leaves it out as well (a package made without the engine's name),
+        # and its failure is no new one
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, at.TESTS_JSON), 'w') as f:
+                json.dump(['x: TestOne', 'x: TestRan'], f)
+            os.makedirs(os.path.join(tmp, 'out'))
+            open(os.path.join(tmp, 'out', 'debug.apk'), 'wb').close()
+            baseline = os.path.join(tmp, 'baseline.txt')
+            with open(baseline, 'w') as f:
+                f.write('- lcs: x: TestLeft  # writes past its memory\n- lcs: x: TestRan\n')
+            d = FakeDevice(2, {2: 'fail'})
+            d.install = lambda apk: None
+            d.listen = d.close = lambda: None
+
+            real = at.run_tests
+
+            def runs(device, count, timeout, restarts, report=None, **kw):
+                return real(device, count, timeout, restarts, clock=d.clock, sleep=d.sleep, report=report, **kw)
+            out = io.StringIO()
+            with mock.patch.object(at, 'Device', lambda adb, serial: d), \
+                    mock.patch.object(at, 'adb_path', lambda sdk: '/adb'), \
+                    mock.patch.object(at, 'run_tests', runs), \
+                    mock.patch.dict(os.environ, {'GITHUB_STEP_SUMMARY': os.path.join(tmp, 'summary.md'),
+                                                 'GITHUB_ACTIONS': ''}), \
+                    contextlib.redirect_stdout(out):
+                status = at.main(['run', '--work', tmp, '--serial', 'emulator-5554', '--sdk', tmp,
+                                  '--engine', '9.6.3', '--baseline', baseline])
+            with open(os.path.join(tmp, 'android-tests-9.6.3.json')) as f:
+                results = json.load(f)
+            with open(os.path.join(tmp, 'summary.md')) as f:
+                summary = f.read()
+        self.assertEqual(status, 0)
+        self.assertEqual(results['results'], {'lcs: x: TestOne': 'pass', 'lcs: x: TestRan': 'fail'})
+        self.assertIn('Not run with this engine, as its baseline says: `x: TestLeft`.\n', summary)
+        text = out.getvalue()
+        self.assertIn('Failures: 1 in the baseline, 0 new\n', text)
+        self.assertIn('Not run with this engine, as its baseline says: x: TestLeft\n', text)
+        self.assertNotIn('NEW ', text)
+        self.assertNotIn('FIXED ', text)
 
     def test_run_command_does_not_count_the_stops_the_baseline_lists(self):
         # its tests, "?" ones too, are the run's expected stops: with a
@@ -882,6 +943,46 @@ class Prepare(unittest.TestCase):
                 at.main(['prepare', '--work', work, '--ide', ide, '--repo', repo, '--filter', 'TestTwo'])
             self.assertEqual(json.load(open(os.path.join(work, at.TESTS_JSON))), ['core/one: TestTwo'])
 
+    def test_the_tests_an_engine_is_not_run_with(self):
+        # left out of the package that will have that engine, and said, with
+        # why; every other test, and every file, is there as before
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, ide = self.make_repo(tmp), self.make_ide(tmp)
+            baseline = os.path.join(tmp, 'baseline-%s.txt')
+            with open(baseline % '9.6.3', 'w') as f:
+                f.write('lcs: core/one: TestTwo  # fails\n- lcs: core/one: TestOne  # writes past its memory\n')
+            with open(baseline % 'beyond', 'w') as f:
+                f.write('? lcs: core/one: TestOne\n')
+            files, listings, tests, said = {}, {}, {}, {}
+            for engine in (None, '9.6.3', 'beyond'):
+                work = os.path.join(tmp, 'work-%s' % engine)
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out), \
+                        mock.patch.object(at, 'baseline_path', lambda name: baseline % name):
+                    self.assertEqual(at.main(['prepare', '--work', work, '--ide', ide, '--repo', repo] +
+                                             (['--engine', engine] if engine else [])), 0)
+                with open(os.path.join(work, 'oxt-tests', 'files.txt')) as f:
+                    files[engine] = f.read()
+                with open(os.path.join(work, 'oxt-tests', 'android-tests.txt')) as f:
+                    listings[engine] = f.read()
+                with open(os.path.join(work, at.TESTS_JSON)) as f:
+                    tests[engine] = json.load(f)
+                said[engine] = out.getvalue()
+            with contextlib.redirect_stdout(io.StringIO()), \
+                    mock.patch.object(at, 'baseline_path', lambda name: baseline % name), \
+                    mock.patch.dict(os.environ, {'GITHUB_STEP_SUMMARY': '', 'GITHUB_ACTIONS': ''}):
+                # no test is left
+                self.assertEqual(at.main(['prepare', '--work', os.path.join(tmp, 'none'), '--ide', ide, '--repo', repo,
+                                          '--engine', '9.6.3', '--filter', 'TestOne']), 2)
+        self.assertEqual(tests['9.6.3'], ['core/one: TestTwo'])
+        self.assertEqual(listings['9.6.3'], 'tests/lcs/core/one.livecodescript\tTestTwo\n')
+        self.assertIn('Left out with the 9.6.3 engine: core/one: TestOne  # writes past its memory\n', said['9.6.3'])
+        self.assertIn('Prepared 1 tests in ', said['9.6.3'])
+        self.assertEqual(files['9.6.3'], files[None])
+        for engine in (None, 'beyond'):
+            self.assertEqual(tests[engine], ['core/one: TestOne', 'core/one: TestTwo'])
+            self.assertNotIn('Left out', said[engine])
+
     def test_find_ide_tools(self):
         with tempfile.TemporaryDirectory() as tmp:
             ide = self.make_ide(tmp, toolchain=True)
@@ -954,6 +1055,11 @@ class Standalone(unittest.TestCase):
         self.assertIn('put "SSL & Encryption" into tSettings["scriptLibraries"]', block)
         self.assertIn('put return & "SSL & Encryption" after tSettings["scriptLibraries"]', block)
         self.assertEqual(self.check.count('"SSL & Encryption"'), 3)
+        # and the PDF printer, for the tests that print to a PDF: of
+        # OXT-Beyond's engine alone, as 9.6.3's stops the app in them
+        self.assertIn('if $OXT_ANDROID_ENGINE is "beyond" then\n'
+                      '         put true into tSettings["pdfPrinter"]\n      end if', block)
+        self.assertEqual(self.check.count('tSettings["pdfPrinter"]'), 1)
 
     def test_allow_http_puts_cleartext_traffic_in_the_manifest(self):
         # the builder writes android:usesCleartextTraffic for "android,allow
@@ -986,6 +1092,19 @@ class Standalone(unittest.TestCase):
         self.assertIn('if pSettings["android,include revsecurity"] then', builder)
         self.assertLess(builder.index('revSBConvertSettingsForPlatform pSettings, "android"'),
                         builder.index('if pSettings["android,include revsecurity"] then'))
+
+    def test_pdf_printer_puts_the_external_in_the_package(self):
+        # as above: the builder converts the inclusion to "android,include
+        # revpdfprinter", which copies librevpdfprinter.so into the package
+        sb = read('ide-support', 'revsblibrary.livecodescript')
+        key = sb[sb.index('function revSBInclusionToMobileKey'):sb.index('end revSBInclusionToMobileKey')]
+        self.assertIn('case "pdfPrinter"\n         put "revpdfprinter" into tToInclude', key)
+        convert = sb[sb.index('command revSBConvertSettingsForPlatform'):sb.index('end revSBConvertSettingsForPlatform')]
+        self.assertIn('if xSettings["pdfPrinter"] then\n'
+                      '      put "true" into xSettings[revSBInclusionToMobileKey("pdfPrinter", "", pPlatform)]', convert)
+        builder = read('ide-support', 'revsaveasandroidstandalone.livecodescript')
+        externals = re.search(r'(?m)^constant kAndroidExternals = "([^"]*)"', builder).group(1)
+        self.assertIn('revpdfprinter', externals.split())
 
     def test_the_runner_says_what_the_check_reads(self):
         said = re.findall(r'androidSay "([A-Z]+)"', self.runner)
@@ -1114,6 +1233,23 @@ class TestLibrary(unittest.TestCase):
         # sockets: still everywhere but a browser (Android has them)
         sockets = body[body.index('      case "sockets"\n'):]
         self.assertTrue(sockets.startswith('      case "sockets"\n         return the platform is not "HTML5"\n'))
+
+    def test_the_externals_of_a_standalone(self):
+        # of all the externals only the PDF printer, and that on Android
+        # alone, where the tests' app has it with OXT-Beyond's engine (the
+        # build settings above), whose version says so
+        body = self.lib[self.lib.index('private function __MeetsRequirements'):
+                        self.lib.index('end __MeetsRequirements')]
+        external = body[body.index('      case "external"\n'):]
+        self.assertRegex(external, r'(?s)^      case "external"\n[^\n]*\n         if TestIsInStandalone\(\) then\n'
+                                   r'(?:            --[^\n]*\n)*'
+                                   r'            return the platform is "android" and pOptions is "revpdfprinter" \\\n'
+                                   r'                  and the version contains "Beyond"\n'
+                                   r'         end if\n')
+        self.assertRegex(read('version'), r'(?m)^BUILD_SHORT_VERSION = \S*Beyond')
+        # so the tests of a PDF run there
+        printing = read('tests', 'lcs', 'core', 'printing', 'printing.livecodescript')
+        self.assertGreater(printing.count('TestSkipIfNot "external", "revpdfprinter"'), 5)
 
     def test_the_tests_that_need_a_shell_say_so(self):
         # the tests the first emulator run failed with error 539 each reach
@@ -1251,7 +1387,8 @@ class Workflow(unittest.TestCase):
     def test_both_engines_are_built(self):
         run = self.steps['Build the tests\' standalone with each engine']['run']
         self.assertIn('for engine in 9.6.3 beyond', run)
-        self.assertIn('android_tests.py prepare --work "$WORK/tests-$engine" --ide "$IDE"', run)
+        # each for its engine, without the tests its baseline leaves out
+        self.assertIn('android_tests.py prepare --work "$WORK/tests-$engine" --ide "$IDE" --engine "$engine"', run)
         self.assertIn('--probe tests', run)
         self.assertIn('--builds debug', run)
         self.assertIn('flag=(--android-engine beyond)', run)
@@ -1301,16 +1438,28 @@ class Workflow(unittest.TestCase):
             self.assertTrue(text.startswith(at.BASELINE_HEADER % engine), engine)
             entries = run_engine_tests.baseline_entries(path)
             self.assertTrue(entries, engine)
-            idents = [line.split(' #', 1)[0].strip().lstrip('? ')
+            idents = [re.sub(r'^[?-] ', '', line.split(' #', 1)[0].strip())
                       for line in text.splitlines() if line.strip() and not line.startswith('#')]
             self.assertEqual(idents, sorted(set(idents)), engine)
-            for ident in entries:
+            self.assertEqual(sorted(at.read_baseline(path)), idents, engine)
+            for ident in idents:
                 m = re.match(r'^lcs: (.+): (\w+)$', ident)
                 self.assertTrue(m, '%s: %s' % (engine, ident))
                 source = os.path.join(REPO, 'tests', 'lcs', m.group(1) + '.livecodescript')
                 self.assertTrue(os.path.isfile(source), '%s: %s' % (engine, ident))
                 with open(source, encoding='utf-8', errors='replace') as f:
                     self.assertRegex(f.read(), r'(?im)^on %s\b' % m.group(2), '%s: %s' % (engine, ident))
+
+    def test_the_tests_that_damage_963s_memory_are_not_run_with_it(self):
+        # 9.6.3 writes past its memory in these and can go on: the app then
+        # stopped in the test after them, which it passes otherwise (run
+        # 51870063763). This engine is run with every test, and must be
+        out = at.left_out(at.baseline_path('9.6.3'))
+        self.assertLessEqual({'lcs: core/graphics/bmp: TestBMPWithARunMissing',
+                              'lcs: core/graphics/damaged-images: TestBMPPixelsPastItsColoursAreNone',
+                              'lcs: core/graphics/damaged-images: TestXBMEndingEarlyIsNotTaken'}, set(out))
+        self.assertEqual([ident for ident, why in out.items() if not why], [])
+        self.assertEqual(at.left_out(at.baseline_path('beyond')), {})
 
     def test_the_logs_are_kept(self):
         step = self.steps['Upload the results and logs']

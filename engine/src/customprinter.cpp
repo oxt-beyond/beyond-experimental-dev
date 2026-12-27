@@ -580,7 +580,8 @@ void MCCustomMetaContext::dolinkmark(MCMark *p_mark)
 {
 	MCCustomPrinterRectangle t_region;
 	compute_clip(p_mark -> link . region, t_region);
-	if (!m_device -> MakeLink(t_region, p_mark -> link . text, kMCCustomPrinterLinkUnspecified))
+	if (p_mark -> link . text == NULL ||
+		!m_device -> MakeLink(t_region, p_mark -> link . text, kMCCustomPrinterLinkUnspecified))
 		m_execute_error = true;
 }
 
@@ -988,14 +989,80 @@ struct dotextmark_callback_state
 	double font_size;
 };
 
+// OXT-Beyond: cairo prints nothing at all of a document in which a text has
+// half of a surrogate pair or a noncharacter (U+FFFF, say). The text of a PDF
+// is there to be copied and searched, and says U+FFFD in such a place, the
+// "replacement character"; what is drawn is the glyphs. Both halves of a pair
+// become one each, so that every character keeps its place in the text.
+static void dotextmark_replace_invalid(unichar_t *x_chars, uint32_t p_count)
+{
+	for(uint32_t i = 0; i < p_count; i++)
+	{
+		uint32_t t_codepoint, t_length;
+		t_codepoint = x_chars[i];
+		t_length = 1;
+		if (i + 1 < p_count && t_codepoint >= 0xD800 && t_codepoint < 0xDC00 &&
+			x_chars[i + 1] >= 0xDC00 && x_chars[i + 1] < 0xE000)
+		{
+			t_codepoint = 0x10000 + ((t_codepoint - 0xD800) << 10) + (x_chars[i + 1] - 0xDC00);
+			t_length = 2;
+		}
+
+		if ((t_codepoint >= 0xD800 && t_codepoint < 0xE000) ||
+			(t_codepoint >= 0xFDD0 && t_codepoint < 0xFDF0) ||
+			(t_codepoint & 0xFFFE) == 0xFFFE)
+			for(uint32_t j = 0; j < t_length; j++)
+				x_chars[i + j] = 0xFFFD;
+
+		i += t_length - 1;
+	}
+}
+
+// OXT-Beyond: a layout can give a glyph in front of that of the character
+// before (some vowels of Hindi are drawn in front of the consonant that they
+// are written behind), or more than one for the first character of a text, and
+// cairo prints nothing at all of a document with such clusters.
+void MCTextLayoutSortClusters(uint16_t *x_clusters, uint32_t p_char_count)
+{
+	if (p_char_count == 0)
+		return;
+
+	// A cluster starts no later than any of those that have to come behind it
+	if (x_clusters[p_char_count - 1] >= x_clusters[0])
+	{
+		for(uint32_t i = p_char_count - 1; i > 0; i--)
+			x_clusters[i - 1] = MCMin(x_clusters[i - 1], x_clusters[i]);
+		for(uint32_t i = p_char_count; i > 0; i--)
+			if (x_clusters[i - 1] == x_clusters[0])
+				x_clusters[i - 1] = 0;
+	}
+	else
+	{
+		for(uint32_t i = 1; i < p_char_count; i++)
+			x_clusters[i] = MCMin(x_clusters[i], x_clusters[i - 1]);
+		for(uint32_t i = 0; i < p_char_count; i++)
+			if (x_clusters[i] == x_clusters[p_char_count - 1])
+				x_clusters[i] = 0;
+	}
+}
+
 static bool dotextmark_callback(void *p_context, const MCTextLayoutSpan *p_span)
 {
 	dotextmark_callback_state *context;
 	context = (dotextmark_callback_state *)p_context;
 	
+	MCAutoArray<unichar_t> t_chars;
+	MCAutoArray<uint16_t> t_char_clusters;
+	if (!t_chars . New(p_span -> char_count) || !t_char_clusters . New(p_span -> char_count))
+		return false;
+	MCMemoryCopy(t_chars . Ptr(), p_span -> chars, p_span -> char_count * sizeof(unichar_t));
+	MCMemoryCopy(t_char_clusters . Ptr(), p_span -> clusters, p_span -> char_count * sizeof(uint16_t));
+	dotextmark_replace_invalid(t_chars . Ptr(), p_span -> char_count);
+	MCTextLayoutSortClusters(t_char_clusters . Ptr(), p_span -> char_count);
+
 	MCAutoStringRef t_string;
     // SN-2014-06-17 [[ Bug 12595 ]] Not properly causing the bug, but it never hurts to get to use the right encoding
-    MCStringCreateWithBytes((byte_t*)p_span->chars, p_span->char_count * 2, kMCStringEncodingUTF16, false, &t_string);
+    MCStringCreateWithBytes((byte_t*)t_chars . Ptr(), p_span->char_count * 2, kMCStringEncodingUTF16, false, &t_string);
     
 	byte_t *t_bytes;
 	uindex_t t_byte_count;
@@ -1038,7 +1105,7 @@ static bool dotextmark_callback(void *p_context, const MCTextLayoutSpan *p_span)
 			}
 		}
 		
-		t_clusters[i] = p_span -> clusters[t_char_index];
+		t_clusters[i] = t_char_clusters[t_char_index];
 	}
 	
 	double t_font_size;
@@ -1120,7 +1187,7 @@ void MCCustomMetaContext::dotextmark(MCMark *p_mark)
 
 	compute_clip(p_mark -> clip, t_state . clip);
 
-	if (!MCTextLayout(t_chars, t_char_count, f, dotextmark_callback, &t_state))
+	if (!MCTextLayout(t_chars, t_char_count, f, p_mark -> text . right_to_left, dotextmark_callback, &t_state))
 		m_execute_error = true;
 }
 
@@ -1160,7 +1227,7 @@ public:
 
 	const char *Error(void) const;
 
-	MCPrinterResult Start(const char *p_title, MCArrayRef p_options);
+	MCPrinterResult Start(const char *p_title, const char *p_filename, MCArrayRef p_options);
 	MCPrinterResult Finish(void);
 
 	MCPrinterResult Cancel(void);
@@ -1217,29 +1284,29 @@ static bool convert_options_array(void *p_context, MCArrayRef p_array, MCNameRef
 	convert_options_array_t *ctxt;
 	ctxt = (convert_options_array_t *)p_context;
 
-	if (!MCStringConvertToCString(MCNameGetString(p_key), ctxt -> option_keys[ctxt -> index]))
+	// OXT-Beyond: the texts are UTF-8. (They were native text, so that a title
+	//   or an author in another alphabet became question marks.) The values are
+	//   strings or names (MCPrintingExecOpenPrintingToDestination).
+	if (!MCStringConvertToUTF8String(MCNameGetString(p_key), ctxt -> option_keys[ctxt -> index]))
 		return false;
     
     // SN-2014-08-11: [[ Bug 13146 ]] Also allow NameRef to be passed as options.
-	MCAutoStringRef t_value;
+	MCStringRef t_value;
     if (MCValueGetTypeCode(p_value) == kMCValueTypeCodeName)
         t_value = MCNameGetString((MCNameRef)p_value);
     else if (MCValueGetTypeCode(p_value) == kMCValueTypeCodeString)
         t_value = (MCStringRef)p_value;
     else
-    {
-        ctxt -> option_values[ctxt -> index] = NULL;
         return false;
-    }
 	
-	if (!MCStringConvertToCString(*t_value, ctxt -> option_values[ctxt -> index]))
+	if (!MCStringConvertToUTF8String(t_value, ctxt -> option_values[ctxt -> index]))
 		return false;
 	
 	ctxt -> index += 1;
 	return true;
 }
 
-MCPrinterResult MCCustomPrinterDevice::Start(const char *p_title, MCArrayRef p_options)
+MCPrinterResult MCCustomPrinterDevice::Start(const char *p_title, const char *p_filename, MCArrayRef p_options)
 {
 	MCPrinterResult t_result;
 	t_result = PRINTER_RESULT_SUCCESS;
@@ -1251,7 +1318,7 @@ MCPrinterResult MCCustomPrinterDevice::Start(const char *p_title, MCArrayRef p_o
 	// Now begin the document.
 	MCCustomPrinterDocument t_document;
 	t_document . title = p_title;
-	t_document . filename = MCprinter -> GetDeviceOutputLocation();
+	t_document . filename = p_filename;
 
 	// Extract the option strings
 	char **t_option_keys, **t_option_values;
@@ -1290,11 +1357,15 @@ MCPrinterResult MCCustomPrinterDevice::Start(const char *p_title, MCArrayRef p_o
 			t_result = PRINTER_RESULT_ERROR;
 	}
 
-	if (t_option_values != nil)
-		for(uint32_t i = 0; i < t_document . option_count; i++)
+	// OXT-Beyond: the strings are made with malloc, so they are freed with
+	//   MCMemoryDeallocate, and whether or not the document could begin. (They
+	//   were freed with delete, and not at all if an option's value could not
+	//   be converted.)
+	if (t_option_keys != nil && t_option_values != nil)
+		for(uint32_t i = 0; i < t_option_count; i++)
 		{
-			delete(t_option_keys[i]);
-			delete(t_option_values[i]);
+			MCMemoryDeallocate(t_option_keys[i]);
+			MCMemoryDeallocate(t_option_values[i]);
 		}
 
 	MCMemoryDeleteArray(t_option_values);
@@ -1405,7 +1476,7 @@ MCPrinterResult MCCustomPrinterDevice::Begin(const MCPrinterRectangle& p_src_rec
 
 	// MW-2010-09-27: [[ Bug 8999 ]] Make sure we use the correct rectangle.
 	MCRectangle t_page_rect;
-	t_page_rect = MCprinter -> GetPageRectangle();
+	t_page_rect = MCPrintingGetPrinter() -> GetPageRectangle();
 	m_page_rect . left = t_page_rect . x;
 	m_page_rect . top = t_page_rect . y;
 	m_page_rect . right = t_page_rect . x + t_page_rect . width;
@@ -1526,19 +1597,19 @@ bool MCCustomPrinterDevice::StartPage(void)
 
 	// MW-2010-06-07: [[ Bug 8662 ]] If the page is meant to be landscape, switch
 	//   the width and height appropriately.
-	if (MCprinter -> GetPageOrientation() == PRINTER_ORIENTATION_LANDSCAPE ||
-		MCprinter -> GetPageOrientation() == PRINTER_ORIENTATION_REVERSE_LANDSCAPE)
+	if (MCPrintingGetPrinter() -> GetPageOrientation() == PRINTER_ORIENTATION_LANDSCAPE ||
+		MCPrintingGetPrinter() -> GetPageOrientation() == PRINTER_ORIENTATION_REVERSE_LANDSCAPE)
 	{
-		t_page . width = MCprinter -> GetPageHeight();
-		t_page . height = MCprinter -> GetPageWidth();
+		t_page . width = MCPrintingGetPrinter() -> GetPageHeight();
+		t_page . height = MCPrintingGetPrinter() -> GetPageWidth();
 	}
 	else
 	{
-		t_page . width = MCprinter -> GetPageWidth();
-		t_page . height = MCprinter -> GetPageHeight();
+		t_page . width = MCPrintingGetPrinter() -> GetPageWidth();
+		t_page . height = MCPrintingGetPrinter() -> GetPageHeight();
 	}
 
-	t_page . scale = MCprinter -> GetPageScale();
+	t_page . scale = MCPrintingGetPrinter() -> GetPageScale();
 	
 	if (!m_device -> BeginPage(t_page))
 		return false;
@@ -1596,11 +1667,9 @@ bool MCCustomPrinter::DoResetSettings(MCDataRef p_settings)
 	return MCDataIsEmpty(p_settings);
 }
 
-const char *MCCustomPrinter::DoFetchName(void)
+bool MCCustomPrinter::DoFetchName(MCStringRef& r_name)
 {
-    char *t_device_name;
-    /* UNCHECKED */ MCStringConvertToCString(m_device_name, t_device_name);
-    return t_device_name;
+    return MCStringCopy(m_device_name, r_name);
 }
 
 void MCCustomPrinter::DoResync(void)
@@ -1639,9 +1708,11 @@ MCPrinterResult MCCustomPrinter::DoBeginPrint(MCStringRef p_document, MCPrinterD
 	
 	if (t_result == PRINTER_RESULT_SUCCESS)
     {
-        MCAutoMallocPointer<char> t_doc;
-        /* UNCHECKED */ MCStringConvertToCString(p_document, &t_doc);
-        t_result = t_printer_device -> Start(*t_doc, m_device_options);
+        MCAutoStringRefAsUTF8String t_doc;
+        /* UNCHECKED */ t_doc . Lock(p_document);
+        // OXT-Beyond: the file is this printer's own. (It was that of the script's
+        //   printer, which is another when Linux's has its pages made by this one)
+        t_result = t_printer_device -> Start(*t_doc, GetDeviceOutputLocation(), m_device_options);
     }
 
 	if (t_result == PRINTER_RESULT_SUCCESS)
@@ -2146,14 +2217,18 @@ bool MCCustomPrinterCreate(MCStringRef p_destination, MCStringRef p_filename, MC
 	t_printer -> SetDeviceName(p_destination);
 	t_printer -> SetDeviceOutput(PRINTER_OUTPUT_FILE, *t_native_path);
 	t_printer -> SetDeviceOptions(p_options);
-	t_printer -> SetPageSize(MCprinter -> GetPageWidth(), MCprinter -> GetPageHeight());
-	t_printer -> SetPageOrientation(MCprinter -> GetPageOrientation());
-	t_printer -> SetPageMargins(MCprinter -> GetPageLeftMargin(), MCprinter -> GetPageTopMargin(), MCprinter -> GetPageRightMargin(), MCprinter -> GetPageBottomMargin());
-	t_printer -> SetPageScale(MCprinter -> GetPageScale());
-	t_printer -> SetLayoutShowBorders(MCprinter -> GetLayoutShowBorders());
-	t_printer -> SetLayoutSpacing(MCprinter -> GetLayoutRowSpacing(), MCprinter -> GetLayoutColumnSpacing());
-	t_printer -> SetLayoutRowsFirst(MCprinter -> GetLayoutRowsFirst());
-	t_printer -> SetLayoutScale(MCprinter -> GetLayoutScale());
+
+	// (the pages are as they are set for the printer)
+	MCPrinter *t_current;
+	t_current = MCPrintingGetPrinter();
+	t_printer -> SetPageSize(t_current -> GetPageWidth(), t_current -> GetPageHeight());
+	t_printer -> SetPageOrientation(t_current -> GetPageOrientation());
+	t_printer -> SetPageMargins(t_current -> GetPageLeftMargin(), t_current -> GetPageTopMargin(), t_current -> GetPageRightMargin(), t_current -> GetPageBottomMargin());
+	t_printer -> SetPageScale(t_current -> GetPageScale());
+	t_printer -> SetLayoutShowBorders(t_current -> GetLayoutShowBorders());
+	t_printer -> SetLayoutSpacing(t_current -> GetLayoutRowSpacing(), t_current -> GetLayoutColumnSpacing());
+	t_printer -> SetLayoutRowsFirst(t_current -> GetLayoutRowsFirst());
+	t_printer -> SetLayoutScale(t_current -> GetLayoutScale());
 	
 	// MW-2010-09-27: [[ Bug 8999 ]] Make sure the device rectangle reflects the page rectangle.
 	t_printer -> SetDeviceRectangle(t_printer -> GetPageRectangle());

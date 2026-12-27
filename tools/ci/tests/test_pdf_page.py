@@ -145,16 +145,20 @@ class Sample:
         return self.resource('Font', self.add('<< %s /Subtype /%s /FontDescriptor %d 0 R /ToUnicode %d 0 R /Widths [%s] >>' % (
             said, 'TrueType' if self.new else 'Type1', described, text, ' '.join('%g' % x for x in widths))))
 
-    def emoji_font(self, coloured, low):
+    def emoji_font(self, coloured, low, finer):
         """A font of one glyph, for the code 1, that is a picture of 8 by 2 points
-        of which half are drawn: coloured, or in the colour of the text, as cairo
-        1.15.2 printed an emoji. low: how far below the line it begins."""
+        of which half are drawn: coloured, with finer times as many pixels in each
+        direction, or in the colour of the text, as cairo 1.15.2 printed an emoji.
+        low: how far below the line it begins."""
         put, resources = '1.25 0 0 1.25 0 %g cm ' % -low, ''
         if coloured:
-            covers = self.add('<< /Type /XObject /Subtype /Image /Width 8 /Height 2 /ColorSpace /DeviceGray '
-                              '/BitsPerComponent 8 >>', bytes([255, 255, 255, 200, 90, 0, 0, 0, 0, 0, 0, 90, 200, 255, 255, 255]))
-            picture = self.add('<< /Type /XObject /Subtype /Image /Width 8 /Height 2 /ColorSpace /DeviceRGB '
-                               '/BitsPerComponent 8 /SMask %d 0 R >>' % covers, bytes([250, 200, 0]) * 16)
+            size = '/Width %d /Height %d' % (8 * finer, 2 * finer)
+            covers = self.add('<< /Type /XObject /Subtype /Image %s /ColorSpace /DeviceGray '
+                              '/BitsPerComponent 8 >>' % size, b''.join(
+                                  bytes(x for x in line for _ in range(finer)) * finer
+                                  for line in ((255, 255, 255, 200, 90, 0, 0, 0), (0, 0, 0, 90, 200, 255, 255, 255))))
+            picture = self.add('<< /Type /XObject /Subtype /Image %s /ColorSpace /DeviceRGB '
+                               '/BitsPerComponent 8 /SMask %d 0 R >>' % (size, covers), bytes([250, 200, 0]) * 16 * finer ** 2)
             glyph, resources = '1.25 0 d0 ' + put + '/x0 Do', '/XObject << /x0 %d 0 R >>' % picture
         else:
             glyph = '1.25 0 0 0 1.25 1 d1 q ' + put + 'BI /IM true /W 8 /H 2 /BPC 1 /D [1 0] ID \xf0\x0f EI Q'
@@ -173,7 +177,7 @@ class Sample:
               stops=((1, 0, 0), (0, 0, 1)), along=(200, 20, 280, 20), beyond='true', covered=0.25, up_to=230,
               in_group=(0, 1, 0), group_alpha=0.5, extra='', inline=60, link=(20, 20, 120, 80), to='https://openxtalk.org/', other_to='chapter',
               place=(1, 20, 30), marks=(('One', 0, 10, True), ('Two', 1, 20, False)), title='The title', coloured=False,
-              low=0.25, writer=None):
+              low=0.25, finer=1, writer=None):
         pieces = ['1 0 0 -1 0 %g cm' % self.HEIGHT] if self.new else []
         # an area, a line around a triangle, and three letters
         pieces += ['q', self.colour(*box_colour), self.box(*box), 'f Q']
@@ -183,7 +187,7 @@ class Sample:
         shown = ')%g(' % -apart if apart else ''
         pieces += ['q', self.colour(*text_colour), 'BT', self.matrix(text_size, text_size, *text_at) + ' Tm', name + ' 1 Tf',
                    '[(%s)] TJ' % shown.join(letters), 'ET Q']
-        pieces += ['q 0.2 0.2 0.2 rg BT', self.matrix(12, 12, 80, 120) + ' Tm', self.emoji_font(coloured, low) + ' 1 Tf',
+        pieces += ['q 0.2 0.2 0.2 rg BT', self.matrix(12, 12, 80, 120) + ' Tm', self.emoji_font(coloured, low, finer) + ' 1 Tf',
                    '<01> Tj ET Q']
         # areas that show what is under them, that change it, and that are cut
         pieces += ['q', self.settings('/ca %g' % alpha), self.colour(0, 0.5, 0), self.box(100, 60, 140, 90), 'f Q']
@@ -289,6 +293,7 @@ CHANGES = (
     ('the font is another one', dict(font='Tiny-Bold'), 'its font is Tiny-Bold'),
     ('a letter has another shape', dict(box_of_b=(80, 0, 545, 650)), 'its shape measures ((80.078, 0, 544.922, 649.902)'),
     ('an emoji is in its colours', dict(coloured=True), 'what is in it: mark 1, a picture of 8 by 2 at 0,-3,15,12: its pixels'),
+    ('an emoji has more pixels', dict(coloured=True, finer=2), 'its pixels: 16x4 pixels, not 8x2'),
     ('an emoji is lower', dict(low=0.3), 'its place is (15, 0, 0, 15, 0, -3.6) and was (15, 0, 0, 15, 0, -3)'),
     ('a picture\'s pixel is lighter', dict(pixel=203), 'its pixels: 1 of its 4 pixels differ, by up to 3 of 255'),
     ('a picture shows more', dict(shows=130), 'its pixels: other parts of it show'),
@@ -413,6 +418,22 @@ class Differences(unittest.TestCase):
         for changes in (dict(letters='AB'), dict(text_at=(31, 120)), dict(font='Bold'), dict(box_of_b=(0, 0, 9, 9))):
             self.assertIsNotNone(pdf_page.compare(old(), new(**changes), text_only=True), changes)
 
+    def test_what_is_said_of_all_the_letters(self):
+        """There may be nobody who can look at the files: in what the marks differ,
+        the text when it is another one, and how far the letters are from where
+        they were."""
+        found = pdf_page.compare(new(), new(text_at=(33, 119.5)))
+        self.assertIn('its place is (12, 0, 0, 12, 33, 80.5) and was (12, 0, 0, 12, 30, 80) (and 2 more). In all: its place 3', found)
+        self.assertTrue(found.endswith('. Its letters are between 0 and 3 further right. Its letters are between 0 and 0.5 higher'), found)
+        # (as in the file, also where a place is compared without the widths before it)
+        found = pdf_page.compare(old(), new(text_at=(33, 120)))
+        self.assertIn('. In all: its place in its line 3. Its letters are between 0 and 3.014 further right', found)
+        found = pdf_page.compare(new(), new(letters='CBA'))
+        self.assertIn('the characters behind it 2', found)
+        self.assertIn(". Its text was 'ABC\U0001f600' and is 'CBA\U0001f600'.", found)
+        # nothing more for one mark, or where the letters are as they were
+        self.assertTrue(pdf_page.compare(new(), new(box_colour=(0, 0, 0))).endswith('its colour is (0, 0, 0) and was (1, 0.5, 0)'))
+
     def test_a_page_more_or_less(self):
         one = new().replace(b'/Kids [', b'/Kidz [')
         self.assertIn('there were 2 pages and are 0', pdf_page.compare(old(), one))
@@ -440,6 +461,25 @@ class Letters(unittest.TestCase):
             for letter, (name, _, box) in zip(letters, [x for x in make_fonts.GLYPHS if x[0] in 'ABC']):
                 self.assertTrue(pdf_page.near(letter['shape'][0], box, 0.3), (name, letter['shape']))
                 self.assertAlmostEqual(letter['shape'][1], (box[2] - box[0]) * (box[3] - box[1]), delta=400)
+
+    def test_a_font_with_units_of_its_own(self):
+        """A CFF font says how large the units of its outlines are: GNU Unifont's
+        are 64ths. In one of numbered letters its parts can say it too, which is
+        where cairo 1.18 leaves it."""
+        def units(size):
+            number = ('%f' % size).replace('.', 'a') + 'f'
+            number = bytes.fromhex('1e' + number + 'f' * (len(number) % 2))
+            zero = make_fonts.type2_number(0)
+            return number + zero * 2 + number + zero * 2 + b'\x0c\x07'
+        box = next(box for name, _, box in make_fonts.GLYPHS if name == 'A')
+        glyph = [name for name, _, _ in make_fonts.GLYPHS].index('A')
+        for size, font in ((1, make_fonts.cff()), (1, make_fonts.cff(cid=True)),
+                           (15.625, make_fonts.cff(top_entries=units(1 / 64))),
+                           (15.625, make_fonts.cff(cid=True, top_entries=units(1 / 64))),
+                           (15.625, make_fonts.cff(cid=True, fontdict_entries=units(1 / 64))),
+                           (15.625, make_fonts.cff(cid=True, top_entries=units(1 / 2), fontdict_entries=units(1 / 32)))):
+            shape = pdf_page.measure(pdf_page.CFF(font).outline(glyph))
+            self.assertTrue(pdf_page.near(shape[0], [size * x for x in box], 0.01), (size, shape, box))
 
 
 class Pictures(unittest.TestCase):

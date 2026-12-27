@@ -19,8 +19,9 @@
 
 engine/src/osxtheme.mm draws a push button (and a checkbox, radio button,
 option menu, combo box) by drawing an AppKit control's cell into an image
-with no view. Such a cell draws in the CURRENT DRAWING appearance, not the
-one set on its control. Inside a window's drawing that is the window's, so
+with no view (a combo box since macOS 26 with its control as the view, see
+below). Such a cell draws in the CURRENT DRAWING appearance, not the one
+set on its control. Inside a window's drawing that is the window's, so
 the screen was right; outside one, as for `import snapshot from button`,
 0.2.7 drew in the light appearance in the dark: an opaque white face under
 the dark appearance's light label (seen on macOS 15: 255,255,255 at alpha
@@ -33,8 +34,15 @@ Printing keeps the light appearance: a button drawn for a printer
 light appearance shows it, as the printer's labels are (MCObject::
 getforecolor leaves the dark colours out of printing).
 
-The IDE tour's background-default step measures it on the Mac. This test
-reads the source, so every platform's checks hold the rule.
+macOS 26 draws the cell of a combo box the other way up when it is given
+no view, its arrow pointing up. A combo box alone is drawn as in a window,
+in a flipped image and with its control as the view. Run on both systems,
+light and dark, that draws on macOS 26 what macOS 15 draws, and on macOS 15
+the same pixels as with no view.
+
+The IDE tour's background-default step measures the first on the Mac, and
+its controls step which way the arrow of a combo box points. This test reads
+the source, so every platform's checks hold the rules.
 
   python3 -m unittest discover -s tools/ci/tests
 """
@@ -70,7 +78,7 @@ class TheCellIsDrawnInItsAppearance(unittest.TestCase):
 
     def test_the_button_cell_is_drawn_inside_it(self):
         src = self.src
-        draw = '[[t_control cell] drawWithFrame:t_draw_rect inView:nil];'
+        draw = '[[t_control cell] drawWithFrame:t_draw_rect inView:t_as_in_window ? t_control : nil];'
         self.assertEqual(src.count(draw), 1)
         at = src.index(draw)
         wrap = src.rindex('MCMacThemeDrawInAppearance(t_appearance, ^{', 0, at)
@@ -78,6 +86,20 @@ class TheCellIsDrawnInItsAppearance(unittest.TestCase):
         # between the image's lockFocus and unlockFocus
         self.assertLess(src.rindex('[t_image lockFocus];', 0, at), wrap)
         self.assertLess(at, src.index('[t_image unlockFocus];', at))
+
+    def test_a_combo_box_alone_is_drawn_as_in_a_window(self):
+        src = self.src
+        part = src[src.index('bool t_as_in_window = '):]
+        part = part[:part.index('[t_image unlockFocus];')]
+        self.assertTrue(part.startswith('bool t_as_in_window = p_info.button.info.kind == kThemeComboBox;'))
+        # flipped with its view, and every other kind as before: one
+        # without the other draws it upside down on one of the systems
+        self.assertEqual(' '.join(part.split('\n', 1)[1].split('// Draw into')[0].split()),
+                         'if (t_as_in_window) [t_image lockFocusFlipped:YES]; else [t_image lockFocus];')
+        self.assertEqual(src.count('lockFocusFlipped:'), 1)
+        # its control has the appearance that is drawn, as its view
+        self.assertLess(src.rindex('[t_control setAppearance:t_appearance];', 0, src.index('bool t_as_in_window')),
+                        src.index('bool t_as_in_window'))
 
     def test_printing_keeps_the_light_appearance(self):
         src = self.src

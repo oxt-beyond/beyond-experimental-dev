@@ -69,6 +69,7 @@ pangoft2 libpangoft2-1.0.so.0
 	pango_ft2_font_map_new: () -> (pointer)
 	pango_ft2_font_map_create_context: (pointer) -> (pointer)
 	? pango_fc_font_map_set_config: (pointer, pointer) -> ()
+	? pango_fc_font_get_pattern: (pointer) -> (pointer)
 
 pangocairo libpangocairo-1.0.so.0
 	pango_cairo_font_map_get_default: () -> (pointer)
@@ -366,6 +367,25 @@ cairo libcairo.so.2
 	cairo_paint: (pointer) -> ()
 	cairo_rectangle: (pointer, integer, integer, integer, integer) -> ()
 	cairo_fill: (pointer) -> ()
+	cairo_create: (pointer) -> (pointer)
+	cairo_image_surface_create: (integer, integer, integer) -> (pointer)
+	cairo_image_surface_get_data: (pointer) -> (pointer)
+	cairo_image_surface_get_stride: (pointer) -> (integer)
+	cairo_surface_destroy: (pointer) -> ()
+	cairo_surface_flush: (pointer) -> ()
+
+# What draws a glyph that is painted (libgraphics/src/lnxtext.cpp)
+cairo_ft libcairo.so.2
+	cairo_font_face_destroy: (pointer) -> ()
+	cairo_ft_font_face_create_for_pattern: (pointer) -> (pointer)
+	cairo_glyph_extents: (pointer, pointer, integer, pointer) -> ()
+	cairo_matrix_init: (pointer, double, double, double, double, double, double) -> ()
+	cairo_set_font_face: (pointer, pointer) -> ()
+	cairo_set_font_matrix: (pointer, pointer) -> ()
+	cairo_show_glyphs: (pointer, pointer, integer) -> ()
+	cairo_status: (pointer) -> (integer)
+	cairo_translate: (pointer, double, double) -> ()
+	cairo_version: () -> (integer)
 
 gtk libgtk-x11-2.0.so.0
 	#@ gtk_major_version
@@ -492,6 +512,7 @@ gtk libgtk-x11-2.0.so.0
 	gtk_border_free: (pointer) -> ()
 	gtk_window_set_keep_above: (pointer, integer) -> ()
 	gtk_window_set_modal: (pointer, integer) -> ()
+	gtk_window_set_position: (pointer, integer) -> ()
 	gtk_window_get_type: () -> (integer)
 	gtk_widget_get_parent_window: (pointer) -> (pointer)
 	gdk_window_foreign_new: (pointer) -> (pointer)
@@ -586,6 +607,24 @@ gtk_print_dialog libgtk-x11-2.0.so.0
 	gtk_print_settings_get_page_ranges: (pointer, pointer) -> (pointer)
 	gtk_print_unix_dialog_set_manual_capabilities:(pointer,integer)->()
 
+	gtk_print_settings_foreach: (pointer, pointer, pointer) -> ()
+	gtk_print_settings_get_print_pages: (pointer) -> (integer)
+	gtk_print_settings_set_page_ranges: (pointer, pointer, integer) -> ()
+	gtk_print_settings_set_print_pages: (pointer, integer) -> ()
+	gtk_print_settings_set_printer: (pointer, pointer) -> ()
+	gtk_print_unix_dialog_set_page_setup: (pointer, pointer) -> ()
+
+	gtk_page_setup_get_paper_size: (pointer) -> (pointer)
+	gtk_page_setup_new: () -> (pointer)
+	gtk_page_setup_set_orientation: (pointer, integer) -> ()
+	gtk_page_setup_set_paper_size_and_default_margins: (pointer, pointer) -> ()
+	gtk_page_setup_unix_dialog_set_page_setup: (pointer, pointer) -> ()
+	gtk_paper_size_free: (pointer) -> ()
+	gtk_paper_size_get_height: (pointer, integer) -> (double)
+	gtk_paper_size_get_paper_sizes: (integer) -> (pointer)
+	gtk_paper_size_get_width: (pointer, integer) -> (double)
+	gtk_paper_size_new_custom: (pointer, pointer, double, double, integer) -> (pointer)
+
 gtk_file_dialog libgtk-x11-2.0.so.0
 	gtk_file_filter_new: () -> (pointer)
 	gtk_file_filter_set_name: (pointer, pointer) -> ()
@@ -679,6 +718,7 @@ glib libglib-2.0.so.0
 	g_source_destroy: (pointer) -> ()
 	g_slist_free: (pointer) -> ()
 	g_get_user_special_dir: (integer) -> (pointer)
+	g_filename_from_uri: (pointer, pointer, pointer) -> (pointer)
 
 # OXT-Beyond: the desktop's light or dark setting, for the
 # useDesktopAppearance (lnxgtktheme.cpp)

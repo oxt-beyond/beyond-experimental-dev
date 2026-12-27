@@ -43,15 +43,15 @@ typedef struct _cairo_image_info {
     int		 height;
     int		 num_components;
     int		 bits_per_component;
-	/* begin revpdfprinter additions */
-	int      is_adobe;
-	/* end revpdfprinter additions */
+    /* OXT-Beyond (from LiveCode): the JPEG has an Adobe segment. Adobe's
+     * programs write the colours of a CMYK JPEG inverted. */
+    cairo_bool_t is_adobe;
 } cairo_image_info_t;
 
 cairo_private cairo_int_status_t
 _cairo_image_info_get_jpeg_info (cairo_image_info_t	*info,
 				 const unsigned char	*data,
-				 long			 length);
+				 unsigned long		 length);
 
 cairo_private cairo_int_status_t
 _cairo_image_info_get_jpx_info (cairo_image_info_t	*info,

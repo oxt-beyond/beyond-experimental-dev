@@ -1462,6 +1462,14 @@ private function buildSettings pName
             put return & "SSL & Encryption" after tSettings["scriptLibraries"]
          end if
       end if
+      -- and the PDF printer (Standalone Settings > General > PDF Printer,
+      -- which becomes "android,include revpdfprinter" in the same way), for
+      -- the tests that print to a PDF. LiveCode 9.6.3's stops the app in
+      -- four of them and reads memory that it has freed in others, so they
+      -- are only for OXT-Beyond's (tests/_testlib.livecodescript)
+      if $OXT_ANDROID_ENGINE is "beyond" then
+         put true into tSettings["pdfPrinter"]
+      end if
    end if
    -- the xTalk Suite's probe: its extensions, chosen (see kXtalkSays),
    -- with whatever they depend on, which the builder adds

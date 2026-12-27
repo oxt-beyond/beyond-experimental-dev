@@ -662,14 +662,21 @@ jobs:
             prev_tag=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
                 --jq '.[] | select(.draft == false and (.tag_name | startswith("v"))) | "\(.published_at) \(.tag_name)"' |
               awk -v tag="$TAG" '$2 != tag' | sort | tail -n 1 | cut -d' ' -f2)
-            start_tag=()
-            # (with no earlier release here, as in the development repository
-            # before its first, there is no list: GitHub's would start at the
-            # latest tag of any kind, a nightly's)
-            if [ -n "$prev_tag" ]; then start_tag=(--generate-notes --notes-start-tag "$prev_tag"); fi
+            since=()
+            if [ -n "$prev_tag" ]; then since=(-f previous_tag_name="$prev_tag"); fi
             echo "Generated list of changes since: ${prev_tag:-(no earlier release)}"
-            # Our notes first, then GitHub's generated list of changes, as
-            # the Windows workflow's release job did
+            # Our notes first, then that list without the author GitHub
+            # names on each line (release_notes.py --changes), which gh
+            # release create --generate-notes would leave there.
+            # (With no earlier release here, as in the development
+            # repository before its first, there is no list: GitHub's would
+            # start at the latest tag of any kind, a nightly's)
+            if [ -n "$prev_tag" ]; then
+              gh api -X POST "repos/$GH_REPO/releases/generate-notes" -f tag_name="$TAG" "${since[@]}" \
+                --jq .body > "$RUNNER_TEMP/changes.md"
+              python3 "$GITHUB_WORKSPACE/tools/ci/release_notes.py" --version "$VERSION" --commit "$GITHUB_SHA" \
+                --dir "$RUNNER_TEMP/release" --changes "$RUNNER_TEMP/changes.md" --out "$RUNNER_TEMP/release-notes.md"
+            fi
             # The release name (ide/.codename, for example Frankenstein)
             # goes after the version: OXT-Beyond 0.2.1 "Frankenstein"
             # (read from the checkout: this step works in the release folder)
@@ -684,7 +691,6 @@ jobs:
             gh release create "$TAG" --draft --verify-tag \
               --title "$title" \
               --notes-file "$RUNNER_TEMP/release-notes.md" \
-              "${start_tag[@]}" \
               "${prerelease_flag[@]}"
             # The list can lag a moment behind the create
             for attempt in 1 2 3 4 5; do

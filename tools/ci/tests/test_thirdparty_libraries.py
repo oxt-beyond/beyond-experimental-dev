@@ -82,6 +82,7 @@ import hashlib
 import json
 import os
 import re
+import runpy
 import shutil
 import struct
 import subprocess
@@ -1476,6 +1477,13 @@ class Compiled(unittest.TestCase):
             cls.built[key] = build_sqlite(cls.work, THIRDPARTY, builtin_math)
         return cls.built[key]
 
+    @classmethod
+    def shaper(cls):
+        """harfbuzz_shape (build_harfbuzz), built once for the class."""
+        if 'harfbuzz' not in cls.built:
+            cls.built['harfbuzz'] = build_harfbuzz(cls.work, THIRDPARTY)
+        return cls.built['harfbuzz']
+
     def test_sqlite_gives_scripts_the_text_it_gave(self):
         # (on a connection with the functions the driver adds, which none
         # of these queries names)
@@ -1616,7 +1624,7 @@ class Compiled(unittest.TestCase):
             if IN_CI:
                 self.fail(why)
             self.skipTest(why)
-        program = build_harfbuzz(self.work, THIRDPARTY)
+        program = self.shaper()
         expected = json.loads(read(os.path.join(FIXTURES, 'harfbuzz.expected')))['fonts']
         differences = json.loads(read(os.path.join(FIXTURES, 'harfbuzz.differences')))
         actual = harfbuzz_digests(program)['fonts']
@@ -1643,7 +1651,7 @@ class Compiled(unittest.TestCase):
             if IN_CI:
                 self.fail(why)
             self.skipTest(why)
-        program = build_harfbuzz(self.work, THIRDPARTY)
+        program = self.shaper()
         for name, characters, pinned, tables in MADE_FONTS:
             font = os.path.join(self.work, name + '.ttf')
             with open(font, 'wb') as f:
@@ -1654,6 +1662,30 @@ class Compiled(unittest.TestCase):
             for (line, expected), actual in zip(pinned, output):
                 with self.subTest(font=name, text=line):
                     self.assertEqual(expected, actual.strip())
+
+    def test_a_font_of_pictures_is_as_wide_as_its_size_says(self):
+        """The emoji of Android and Linux are pictures, in one size or a few.
+        FreeType sets such a font to no other size, and nothing of a text was
+        drawn, measured or printed on Android from its first emoji on."""
+        why = can_shape()
+        if why:
+            if IN_CI:
+                self.fail(why)
+            self.skipTest(why)
+        fonts = runpy.run_path(os.path.join(FIXTURES, 'fonts', 'make_fonts.py'))
+        program = self.shaper()
+        font = os.path.join(self.work, 'pictures.ttf')
+        with open(font, 'wb') as f:
+            # (a letter of 20 pixels, and two pictures 25 and 10 wide)
+            f.write(fonts['colour']({'\U0001F600': (25, 0, 20, 25, 20), 'a': (10, 0, 20, 10, 20)}, 20))
+        for size in (20, 10, 7, 40, 100):
+            with self.subTest(size=size):
+                output = run(program, font, stdin=b'%d 0 1F600,61\n' % size).decode('ascii').split()
+                glyphs = [re.match(r'(\d+)@(\d+)\+(-?\d+),(-?\d+)/(-?\d+),(-?\d+)$', x).groups() for x in output]
+                self.assertEqual([('2', '0'), ('1', '2')], [x[:2] for x in glyphs])
+                # in 64ths of a pixel
+                self.assertEqual([size * 80, size * 32], [int(x[2]) for x in glyphs])
+                self.assertEqual([('0', '0', '0')] * 2, [x[3:] for x in glyphs])
 
     def test_giflib_reads_and_writes_gifs_as_it_did(self):
         # Every GIF of the repository, whole and cut off, gives the engine

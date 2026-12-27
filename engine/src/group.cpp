@@ -2621,6 +2621,17 @@ IO_stat MCGroup::extendedload(MCObjectInputStream& p_stream, uint32_t p_version,
 	return t_stat;
 }
 
+// OXT-Beyond: Before 7.0 the label of a group is a native one or UTF-16.
+//   Nothing marked a group that needs UTF-16, so the letters of its label that
+//   are not native became '?'.
+bool MCGroup::savesasunicode(uint32_t p_version)
+{
+	if (hasunicode() || p_version >= kMCStackFileFormatVersion_7_0)
+		return hasunicode();
+
+	return IO_needs_unicode_legacy(&label, 1);
+}
+
 IO_stat MCGroup::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_t p_version)
 {
 	IO_stat stat;
@@ -2644,7 +2655,7 @@ IO_stat MCGroup::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_t
 	{
 		if (p_version < kMCStackFileFormatVersion_7_0)
 		{
-			if ((stat = IO_write_stringref_legacy(label, stream, hasunicode())) != IO_NORMAL)
+			if ((stat = IO_write_stringref_legacy(label, stream, savesasunicode(p_version))) != IO_NORMAL)
 				return stat;
 		}
 		else
@@ -2860,6 +2871,11 @@ IO_stat MCGroup::load(IO_handle stream, uint32_t version)
 				{
 					hscrollbar = newscrollbar;
 					hscrollbar->allowmessages(False);
+					// OXT-Beyond: as MCField::load does. A group with no vertical
+					//   scroll bar had the default width, 20, until its card was
+					//   opened, and gave the bar that when a script set its rect.
+					if (!(flags & F_VSCROLLBAR))
+						scrollbarwidth = hscrollbar->getrect().height;
 					hscrollbar->setflag(flags & F_DISABLED, F_DISABLED);
 				}
 				else

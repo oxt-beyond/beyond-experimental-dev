@@ -222,6 +222,11 @@ on:
       - 'tools/ci/android_check.py'
       - 'tools/ci/android-check.livecodescript'
       - 'tools/ci/android-xtalk-tests.livecodescript'
+      - 'tools/ci/android-tests.livecodescript'
+      - 'tools/ci/android-tests-baseline-*.txt'
+      - 'tools/ci/android_tests.py'
+      - 'tools/ci/drawing_diff_android.py'
+      - 'tools/ci/drawing-changed-android.txt'
       - 'tools/ci/android_java.py'
       - 'tools/ci/android_engine.py'
       - 'tools/ci/android_runs.py'
@@ -245,8 +250,12 @@ on:
       - 'tools/ci/win_crashtrace.py'
       - 'tools/ci/windows_exchange_check.py'
       - 'tools/ci/windows_peer.cpp'
+      - 'tools/ci/windows_print_check.py'
       - 'tools/ci/mac_exchange_check.py'
       - 'tools/ci/mac_peer.mm'
+      - 'tools/ci/mac_print_check.py'
+      - 'tools/ci/print_check.py'
+      - 'tools/ci/print-check.livecodescript'
       - 'tools/ci/window-frame-check.livecodescript'
       - 'tools/ci/window_frame_check.py'
       - 'tools/ci/dark-switch-check.livecodescript'
@@ -966,7 +975,9 @@ jobs:
       # Old stacks, read and saved by the newest release and by this build
       # (tools/ci/stack_compat.py): every stack file in the repository
       # (Revolution 2.7 and 5.5, MetaCard, HyperCard, LiveCode 7 to 9 and
-      # OXT-Beyond, 235 that both read), loaded with messages locked by each
+      # OXT-Beyond, 235 that both read) and 12 that the release makes first
+      # (everything that a stack file can hold, in each format, and the
+      # first formats of MetaCard), loaded with messages locked by each
       # development engine, every object written as text with its
       # properties and script, each script compiled, and the stack saved in
       # every format that the engine writes. The job's summary lists what
@@ -2759,8 +2770,10 @@ jobs:
       # (GNOME's color-scheme) only while a script has set the
       # useDesktopAppearance, and systemAppearanceChanged comes once for
       # each switch: a standalone on its own X server with GSettings'
-      # keyfile backend, whose setting the check switches
-      # (tools/ci/appearance_check.py)
+      # keyfile backend, whose setting the check switches. And under a dark
+      # GTK theme the words of an older stack are black on its light
+      # colours, as under a light one: up to 0.2.10 they were the dark
+      # theme's white there (tools/ci/appearance_check.py)
       - name: Desktop appearance check
         if: ${{ !cancelled() && env.OXT_ROOT != '' && contains(matrix.checks, ' system ') }}
         timeout-minutes: 5
@@ -2806,15 +2819,16 @@ jobs:
       # repository's fonts and the machine's) and the same shapes (inks,
       # gradients, strokes, effects, pictures, the classic controls), and
       # nothing a script can measure, no pixel and nothing in the PDFs they
-      # print of the same cards may differ. It is the gate a change to a
-      # drawing library or to the engine's text and graphics code goes
-      # through: a difference fails the job, and its pictures and PDFs are
-      # in the logs to be looked at. The release is OXT-Beyond's own
-      # (DRAWING_BASE_REPO), whatever repository builds, so that a fork is
-      # held to what users have. The old engine runs twice, and up to five
-      # times where the new one differs from it, because an engine does not
-      # always do the same (up to 0.2.10 some lines of Thai were broken in one
-      # place in one run and in another in the next).
+      # print of the same cards may differ, but for what
+      # tools/ci/drawing-changed-linux.txt names, with the reason. It is the
+      # gate a change to a drawing library or to the engine's text and
+      # graphics code goes through: a difference fails the job, and its
+      # pictures and PDFs are in the logs to be looked at. The release is
+      # OXT-Beyond's own (DRAWING_BASE_REPO), whatever repository builds, so
+      # that a fork is held to what users have. The old engine runs twice,
+      # and up to five times where the new one differs from it, because an
+      # engine does not always do the same (up to 0.2.10 some lines of Thai
+      # were broken in one place in one run and in another in the next).
       - name: Drawing diff with the newest release
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && contains(matrix.checks, ' system ') }}
         timeout-minutes: 10
@@ -2837,7 +2851,8 @@ jobs:
           old=$(find "$base" -type f -name standalone-community | head -n 1)
           [ -n "$old" ] || { echo "::error::$tag's binaries hold no standalone-community"; exit 1; }
           /usr/bin/python3 tools/ci/drawing_diff.py check --old "$old" \
-            --new "$OXT_ROOT/Runtime/Linux/x86-64/Standalone" --out "$RUNNER_TEMP/logs/drawing-diff"
+            --new "$OXT_ROOT/Runtime/Linux/x86-64/Standalone" --out "$RUNNER_TEMP/logs/drawing-diff" \
+            --changed tools/ci/drawing-changed-linux.txt
 
       # A write to a secure socket goes while a read on it waits for the
       # rest of a TLS record: up to 0.2.7 the engine held the write back
@@ -3030,6 +3045,19 @@ jobs:
           python3 tools/ci/palette_keyboard_check.py --install "$OXT_ROOT" \
             --log "$RUNNER_TEMP/logs/palette-keyboard-check.log" --shots "$RUNNER_TEMP/logs/palette-keyboard-shots"
 
+      # Under GNOME a dialog moves along the window it belongs to, and with
+      # no stack open that was the IDE's docked menu bar: dragging the
+      # dialog of File > Open pulled it out of its place (Experimental's
+      # issue 144). The check stands in for the window manager; for other
+      # windows, and under another one, nothing may differ from before
+      # (tools/ci/dialog_owner_check.py)
+      - name: Dialog owner check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && contains(matrix.checks, ' system ') }}
+        timeout-minutes: 5
+        run: |
+          python3 tools/ci/dialog_owner_check.py --engine "$OXT_ROOT/oxt-beyond" \
+            --log "$RUNNER_TEMP/logs/dialog-owner-check.log"
+
       # JPEGs with an embedded colour profile, as an image shows them (a
       # ROMM RGB one as macOS's sips writes, Display P3, sRGB and none),
       # through LittleCMS, which the engine loads when the machine has it.
@@ -3058,6 +3086,19 @@ jobs:
           case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
           python3 tools/ci/grab_menu_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/grab-menu-check.log" --shots "$RUNNER_TEMP/logs/grab-menu-shots"
+
+      # Printing to a printer, with stand-ins for lp and lpstat (the engine's
+      # own tests of it need a screen), and "answer printer" and "answer page
+      # setup", answered with the keyboard: GTK's dialogs start with what the
+      # script has set, what is chosen in them is what the script has then, and
+      # Cancel changes nothing (tools/ci/linux_print_check.py)
+      - name: Print check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && contains(matrix.checks, ' system ') }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/linux_print_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/linux-print-check.log"
 
       # What a user selects with a triple-click, or a drag from one, and then
       # extends with Shift is what Copy copies, made with the system's mouse
@@ -3233,12 +3274,14 @@ jobs:
       # the same cases as the desktop's above, made by this build's web
       # runtime and by the newest release's in the same headless Chromium,
       # and held as strictly: nothing a script can measure and no pixel may
-      # differ. The web engine has its own copies of the drawing libraries
-      # (FreeType, HarfBuzz and Skia built into it), so a change to one of
-      # them shows here and nowhere on the desktop. The release's runtime
-      # is the Runtime/Emscripten/js of its Linux package, the only asset
-      # that has it whole (the engine, the standalone template with its
-      # fonts and the startup template); only that folder is unpacked.
+      # differ, but for the pictures that tools/ci/drawing-changed-web.txt
+      # names, with the reason. The web engine has its own copies of the
+      # drawing libraries (FreeType, HarfBuzz and Skia built into it), so a
+      # change to one of them shows here and nowhere on the desktop. The
+      # release's runtime is the Runtime/Emscripten/js of its Linux package,
+      # the only asset that has it whole (the engine, the standalone template
+      # with its fonts and the startup template); only that folder is
+      # unpacked.
       - name: Drawing diff of the web engine with the newest release
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && contains(matrix.checks, ' web ') }}
         timeout-minutes: 15
@@ -3270,7 +3313,7 @@ jobs:
           tar -xJf "$BIN_TAR" -C "$bin_dir"
           "$RUNNER_TEMP/playwright/bin/python" tools/ci/drawing_diff_web.py check --old "$old" \
             --new "$RUNNER_TEMP/web-runtime" --engine "$bin_dir/linux-$ARCH-bin/LiveCode-Community" \
-            --out "$RUNNER_TEMP/logs/drawing-diff-web"
+            --out "$RUNNER_TEMP/logs/drawing-diff-web" --changed tools/ci/drawing-changed-web.txt
 
       # Wobble Forts' tests of play (tests/lcs/webplayer/wobble-forts.livecodescript),
       # which the engine tests above skip: the game is on Box2D, and a

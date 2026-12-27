@@ -1,1376 +1,153 @@
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-PUBLIC	ffi_call_win64
-
-EXTRN	__chkstk:NEAR
-EXTRN	ffi_closure_win64_inner:NEAR
-
-_TEXT	SEGMENT
-
-;;; ffi_closure_win64 will be called with these registers set:
-;;;    rax points to 'closure'
-;;;    r11 contains a bit mask that specifies which of the
-;;;    first four parameters are float or double
-;;;
-;;; It must move the parameters passed in registers to their stack location,
-;;; call ffi_closure_win64_inner for the actual work, then return the result.
-;;;
+; libffi 3.8.3's win64_intel.S, for Microsoft's assembler: what the C
+; preprocessor makes of it (see ../../ORIGIN, "The Windows assembly").
+; Its copyright and licence are in that file. Do not edit this one.
+
+ .CODE
+ extern abort:near
+ extern ffi_closure_win64_inner:near
+ ALIGN 8
+ PUBLIC ffi_call_win64
+ ; .safesh ffi_call_win64
+ffi_call_win64 proc frame
+ mov RAX, [RSP] ; movq (%rsp), %rax
+ mov [rdx], RBP ; movq %rbp, (rdx)
+ mov [rdx + 8], RAX; movq %rax, 8(rdx)
+ mov RBP, rdx; movq rdx, %rbp
+ .pushreg rbp
+ .setframe rbp, 0
+ .endprolog
+ mov RSP, rcx ; movq rcx, %rsp
+ mov R10, r8 ; movq r8, %r10
+ mov RCX, [RSP] ; movq (%rsp), %rcx
+ movsd XMM0, qword ptr [RSP] ; movsd (%rsp), %xmm0
+ mov RDX, [RSP + 8] ;movq 8(%rsp), %rdx
+ movsd XMM1, qword ptr [RSP + 8]; movsd 8(%rsp), %xmm1
+ mov R8, [RSP + 16] ; movq 16(%rsp), %r8
+ movsd XMM2, qword ptr [RSP + 16] ; movsd 16(%rsp), %xmm2
+ mov R9, [RSP + 24] ; movq 24(%rsp), %r9
+ movsd XMM3, qword ptr [RSP + 24] ;movsd 24(%rsp), %xmm3
+ CALL qword ptr [RBP + 16] ; call *16(%rbp)
+ mov ECX, [RBP + 24] ; movl 24(%rbp), %ecx
+ mov R8, [RBP + 32] ; movq 32(%rbp), %r8
+ LEA R10, ffi_call_win64_tab ; leaq 0f(%rip), %r10
+ CMP ECX, (18 + 3) ; cmpl $(18 + 3), %ecx
+ LEA R10, [R10 + RCX*8] ; leaq (%r10, %rcx, 8), %r10
+ JA L99 ; ja 99f
+ JMP R10 ; jmp *%r10
+epilogue macro
+ LEAVE
+ RET
+endm
+ ALIGN 8
+ffi_call_win64_tab LABEL NEAR
+ALIGN 8; ORG 0b + (0) * 8
+ epilogue
+ALIGN 8; ORG 0b + (1) * 8
+ movsxd rax, eax ; movslq %eax, %rax
+ mov qword ptr [r8], rax; movq %rax, (%r8)
+ epilogue
+ALIGN 8; ORG 0b + (2) * 8
+ movss dword ptr [r8], xmm0 ; movss %xmm0, (%r8)
+ epilogue
+ALIGN 8; ORG 0b + (3) * 8
+ movsd qword ptr[r8], xmm0; movsd %xmm0, (%r8)
+ epilogue
+ALIGN 8; ORG 0b + (3 + 1) * 8
+ call abort
+ALIGN 8; ORG 0b + (5) * 8
+ movzx eax, al ;movzbl %al, %eax
+ mov qword ptr[r8], rax; movq %rax, (%r8)
+ epilogue
+ALIGN 8; ORG 0b + (6) * 8
+ movsx rax, al ; movsbq %al, %rax
+ jmp L98
+ALIGN 8; ORG 0b + (7) * 8
+ movzx eax, ax ; movzwl %ax, %eax
+ mov qword ptr[r8], rax; movq %rax, (%r8)
+ epilogue
+ALIGN 8; ORG 0b + (8) * 8
+ movsx rax, ax; movswq %ax, %rax
+ jmp L98
+ALIGN 8; ORG 0b + (9) * 8
+ mov eax, eax; movl %eax, %eax
+ mov qword ptr[r8], rax ; movq %rax, (%r8)
+ epilogue
+ALIGN 8; ORG 0b + (10) * 8
+ movsxd rax, eax; movslq %eax, %rax
+ mov qword ptr [r8], rax; movq %rax, (%r8)
+ epilogue
+ALIGN 8; ORG 0b + (11) * 8
+L98 LABEL near
+ mov qword ptr [r8], rax ; movq %rax, (%r8)
+ epilogue
+ALIGN 8; ORG 0b + (12) * 8
+ mov qword ptr [r8], rax;movq %rax, (%r8)
+ epilogue
+ALIGN 8; ORG 0b + (13) * 8
+ epilogue
+ALIGN 8; ORG 0b + (14) * 8
+ mov qword ptr [r8], rax ;movq %rax, (%r8)
+ epilogue
+ALIGN 8; ORG 0b + (15) * 8
+ call abort
+ALIGN 8; ORG 0b + (16) * 8
+ movdqu xmmword ptr [r8], xmm0
+ epilogue
+ALIGN 8; ORG 0b + (17) * 8
+ movdqu xmmword ptr [r8], xmm0
+ epilogue
+ALIGN 8; ORG 0b + (18) * 8
+ call abort
+ALIGN 8; ORG 0b + ((18 + 1)) * 8
+ mov byte ptr [r8], al ; movb %al, (%r8)
+ epilogue
+ALIGN 8; ORG 0b + ((18 + 2)) * 8
+ mov word ptr [r8], ax ; movw %ax, (%r8)
+ epilogue
+ALIGN 8; ORG 0b + ((18 + 3)) * 8
+ mov dword ptr [r8], eax ; movl %eax, (%r8)
+ epilogue
+ align 8
+L99 LABEL near
+ call abort
+ epilogue
+ ffi_call_win64 endp
+ align 8
+ PUBLIC ffi_go_closure_win64
+ffi_go_closure_win64 proc
+ mov qword ptr [rsp + 8], rcx; movq %rcx, 8(%rsp)
+ mov qword ptr [rsp + 16], rdx; movq %rdx, 16(%rsp)
+ mov qword ptr [rsp + 24], r8; movq %r8, 24(%rsp)
+ mov qword ptr [rsp + 32], r9 ;movq %r9, 32(%rsp)
+ mov rcx, qword ptr [r10 + 8]; movq 8(%r10), %rcx
+ mov rdx, qword ptr [r10 + 16]; movq 16(%r10), %rdx
+ mov r8, r10 ; movq %r10, %r8
+ jmp ffi_closure_win64_2
+ ffi_go_closure_win64 endp
+ align 8
+PUBLIC ffi_closure_win64
 ffi_closure_win64 PROC FRAME
-	;; copy register arguments onto stack
-	test	r11, 1
-	jne	first_is_float
-	mov	QWORD PTR [rsp+8], rcx
-	jmp	second
-first_is_float:
-	movlpd	QWORD PTR [rsp+8], xmm0
-
-second:
-	test	r11, 2
-	jne	second_is_float
-	mov	QWORD PTR [rsp+16], rdx
-	jmp	third
-second_is_float:
-	movlpd	QWORD PTR [rsp+16], xmm1
-
-third:
-	test	r11, 4
-	jne	third_is_float
-	mov	QWORD PTR [rsp+24], r8
-	jmp	fourth
-third_is_float:
-	movlpd	QWORD PTR [rsp+24], xmm2
-
-fourth:
-	test	r11, 8
-	jne	fourth_is_float
-	mov	QWORD PTR [rsp+32], r9
-	jmp	done
-fourth_is_float:
-	movlpd	QWORD PTR [rsp+32], xmm3
-
-done:
-	.ALLOCSTACK 40
-	sub	rsp, 40
-	.ENDPROLOG
-	mov	rcx, rax	; context is first parameter
-	mov	rdx, rsp	; stack is second parameter
-	add	rdx, 48		; point to start of arguments
-	mov	rax, ffi_closure_win64_inner
-	call	rax		; call the real closure function
-	add	rsp, 40
-	movd	xmm0, rax	; If the closure returned a float,
-				; ffi_closure_win64_inner wrote it to rax
-	ret	0
-ffi_closure_win64 ENDP
-
-ffi_call_win64 PROC FRAME
-	;; copy registers onto stack
-	mov	QWORD PTR [rsp+32], r9
-	mov	QWORD PTR [rsp+24], r8
-	mov	QWORD PTR [rsp+16], rdx
-	mov	QWORD PTR [rsp+8], rcx
-	.PUSHREG rbp
-	push	rbp
-	.ALLOCSTACK 48
-	sub	rsp, 48					; 00000030H
-	.SETFRAME rbp, 32
-	lea	rbp, QWORD PTR [rsp+32]
-	.ENDPROLOG
-
-	mov	eax, DWORD PTR 48[rbp]
-	add	rax, 15
-	and	rax, -16
-	call	__chkstk
-	sub	rsp, rax
-	lea	rax, QWORD PTR [rsp+32]
-	mov	QWORD PTR 0[rbp], rax
-
-	mov	rdx, QWORD PTR 40[rbp]
-	mov	rcx, QWORD PTR 0[rbp]
-	call	QWORD PTR 32[rbp]
-
-	mov	rsp, QWORD PTR 0[rbp]
-
-	movlpd	xmm3, QWORD PTR [rsp+24]
-	movd	r9, xmm3
-
-	movlpd	xmm2, QWORD PTR [rsp+16]
-	movd	r8, xmm2
-
-	movlpd	xmm1, QWORD PTR [rsp+8]
-	movd	rdx, xmm1
-
-	movlpd	xmm0, QWORD PTR [rsp]
-	movd	rcx, xmm0
-
-	call	QWORD PTR 72[rbp]
-ret_struct4b$:
- 	cmp	DWORD PTR 56[rbp], (15 + 3)
- 	jne	ret_struct2b$
-
-	mov	rcx, QWORD PTR 64[rbp]
-	mov	DWORD PTR [rcx], eax
-	jmp	ret_void$
-
-ret_struct2b$:
- 	cmp	DWORD PTR 56[rbp], (15 + 2)
- 	jne	ret_struct1b$
-
-	mov	rcx, QWORD PTR 64[rbp]
-	mov	WORD PTR [rcx], ax
-	jmp	ret_void$
-
-ret_struct1b$:
- 	cmp	DWORD PTR 56[rbp], (15 + 1)
- 	jne	ret_uint8$
-
-	mov	rcx, QWORD PTR 64[rbp]
-	mov	BYTE PTR [rcx], al
-	jmp	ret_void$
-
-ret_uint8$:
- 	cmp	DWORD PTR 56[rbp], 5
- 	jne	ret_sint8$
-
-	mov	rcx, QWORD PTR 64[rbp]
-	movzx   rax, al
-	mov	QWORD PTR [rcx], rax
-	jmp	ret_void$
-
-ret_sint8$:
- 	cmp	DWORD PTR 56[rbp], 6
- 	jne	ret_uint16$
-
-	mov	rcx, QWORD PTR 64[rbp]
-	movsx   rax, al
-	mov	QWORD PTR [rcx], rax
-	jmp	ret_void$
-
-ret_uint16$:
- 	cmp	DWORD PTR 56[rbp], 7
- 	jne	ret_sint16$
-
-	mov	rcx, QWORD PTR 64[rbp]
-	movzx   rax, ax
-	mov	QWORD PTR [rcx], rax
-	jmp	ret_void$
-
-ret_sint16$:
- 	cmp	DWORD PTR 56[rbp], 8
- 	jne	ret_uint32$
-
-	mov	rcx, QWORD PTR 64[rbp]
-	movsx   rax, ax
-	mov	QWORD PTR [rcx], rax
-	jmp	ret_void$
-
-ret_uint32$:
- 	cmp	DWORD PTR 56[rbp], 9
- 	jne	ret_sint32$
-
-	mov	rcx, QWORD PTR 64[rbp]
-	mov     eax, eax
-	mov	QWORD PTR [rcx], rax
-	jmp	SHORT ret_void$
-
-ret_sint32$:
- 	cmp	DWORD PTR 56[rbp], 10
- 	jne	ret_float$
-
-	mov	rcx, QWORD PTR 64[rbp]
-	cdqe
-	mov	QWORD PTR [rcx], rax
-	jmp	SHORT ret_void$
-
-ret_float$:
- 	cmp	DWORD PTR 56[rbp], 2
- 	jne	SHORT ret_double$
-
- 	mov	rax, QWORD PTR 64[rbp]
- 	movss	DWORD PTR [rax], xmm0
- 	jmp	SHORT ret_void$
-
-ret_double$:
- 	cmp	DWORD PTR 56[rbp], 3
- 	jne	SHORT ret_uint64$
-
- 	mov	rax, QWORD PTR 64[rbp]
- 	movlpd	QWORD PTR [rax], xmm0
- 	jmp	SHORT ret_void$
-
-ret_uint64$:
-  	cmp	DWORD PTR 56[rbp], 11
-  	jne	SHORT ret_sint64$
-
- 	mov	rcx, QWORD PTR 64[rbp]
- 	mov	QWORD PTR [rcx], rax
- 	jmp	SHORT ret_void$
-
-ret_sint64$:
-  	cmp	DWORD PTR 56[rbp], 12
-  	jne	SHORT ret_pointer$
-
- 	mov	rcx, QWORD PTR 64[rbp]
- 	mov	QWORD PTR [rcx], rax
- 	jmp	SHORT ret_void$
-
-ret_pointer$:
-  	cmp	DWORD PTR 56[rbp], 14
-  	jne	SHORT ret_int$
-
- 	mov	rcx, QWORD PTR 64[rbp]
- 	mov	QWORD PTR [rcx], rax
- 	jmp	SHORT ret_void$
-
-ret_int$:
-  	cmp	DWORD PTR 56[rbp], 1
-  	jne	SHORT ret_void$
-
-	mov	rcx, QWORD PTR 64[rbp]
-	cdqe
-	mov	QWORD PTR [rcx], rax
- 	jmp	SHORT ret_void$
-
-ret_void$:
-	xor	rax, rax
-
-	lea	rsp, QWORD PTR [rbp+16]
-	pop	rbp
-	ret	0
-ffi_call_win64 ENDP
-_TEXT	ENDS
-END
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+ mov qword ptr [rsp + 8], rcx; movq %rcx, 8(%rsp)
+ mov qword ptr [rsp + 16], rdx; movq %rdx, 16(%rsp)
+ mov qword ptr [rsp + 24], r8; movq %r8, 24(%rsp)
+ mov qword ptr [rsp + 32], r9; movq %r9, 32(%rsp)
+ mov rcx, qword ptr [32 + r10] ;movq 32(%r10), %rcx
+ mov rdx, qword ptr [32 + 8 + r10] ; movq 32 +8(%r10), %rdx
+ mov r8, qword ptr [32 +16+r10] ;movq 32 +16(%r10), %r8
+ffi_closure_win64_2 LABEL near
+ sub rsp, (32+8+16+32) ;subq $(32+8+16+32), %rsp
+ .allocstack (32+8+16+32)
+ .endprolog
+ movsd qword ptr [(32+8+16) + rsp], xmm0 ; movsd %xmm0, (32+8+16)(%rsp)
+ movsd qword ptr [(32+8+16)+8+rsp], xmm1 ; movsd %xmm1, (32+8+16)+8(%rsp)
+ movsd qword ptr [(32+8+16)+16+rsp], xmm2 ; movsd %xmm2, (32+8+16)+16(%rsp)
+ movsd qword ptr [(32+8+16)+24+rsp], xmm3 ; movsd %xmm3, (32+8+16)+24(%rsp)
+ lea r9, [(32+8) + rsp] ; leaq (32+8)(%rsp), %r9
+ call ffi_closure_win64_inner
+ mov rax, qword ptr [(32+8) + rsp] ;movq (32+8)(%rsp), %rax
+ movsd xmm0, qword ptr [rsp + (32+8)] ;movsd (32+8)(%rsp), %xmm0
+ add rsp, (32+8+16+32) ;addq $(32+8+16+32), %rsp
+ ret
+ ffi_closure_win64 endp
+_text ends
+end

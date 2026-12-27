@@ -1,0 +1,1 @@
+- Windows: `textEncode(..., "UTF-16BE")`, and what is written to a file that was opened for "UTF-16BE", are the bytes of the text. They were all zeros, as in LiveCode 9 (oxt-beyond/beyond-experimental-dev#28)

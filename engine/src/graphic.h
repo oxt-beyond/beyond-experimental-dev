@@ -113,6 +113,7 @@ public:
 	IO_stat extendedload(MCObjectInputStream& p_stream, uint32_t version, uint4 p_length);
 	IO_stat save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_t p_version);
 	IO_stat extendedsave(MCObjectOutputStream& p_stream, uint4 p_part, uint32_t p_version);
+	virtual bool savesasunicode(uint32_t p_version);
 
 	virtual MCControl *clone(Boolean attach, Object_pos p, bool invisible);
 
@@ -150,6 +151,10 @@ public:
 	// when the drag ends (MCControl::end): false when it needs none (no
 	// line)
 	bool getminresize(MCRectangle &r_min);
+	// OXT-Beyond: whether a part of the graphic's rect is all on its fill
+	// (r_filled), or on nothing that it draws; false when it is neither
+	// (object.cpp, MCObjectGetUnderlay)
+	bool getfillon(const MCRectangle &p_part, bool &r_filled);
 	void setgradientrect(MCGradientFill *p_gradient, const MCRectangle &nrect);
 
 	uint2 getjoinstyle();

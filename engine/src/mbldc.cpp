@@ -841,7 +841,7 @@ protected:
 	bool DoResetSettings(MCDataRef settings) { return false; }
 	void DoResync(void) {}
 	
-	const char *DoFetchName(void) { return NULL; }
+	bool DoFetchName(MCStringRef& r_name) { return MCStringCopy(kMCEmptyString, r_name); }
 	void DoFetchSettings(void*& r_buffer, uint32_t& r_length) { r_length = 0; r_buffer = NULL; }
 	
 	MCPrinterDialogResult DoPrinterSetup(bool p_window_modal, Window p_owner)  { return PRINTER_DIALOG_RESULT_ERROR; }

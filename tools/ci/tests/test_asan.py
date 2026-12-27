@@ -215,6 +215,9 @@ class Workflow(unittest.TestCase):
         self.assertEqual(options['verify_asan_link_order'], '0')
         self.assertTrue(options['log_path'].endswith('/asan/asan'))
         self.assertIn('--suite lcs --suite ext', step['run'])
+        # those that need a screen too
+        self.assertIn(' --xvfb ', step['run'])
+        self.assertIn(' xvfb', self.steps['Install build tools and headers']['run'])
 
     def test_memory_must_be_freed_by_the_function_that_made_it(self):
         # Every place the tests reach frees memory as it was made, the
@@ -226,12 +229,13 @@ class Workflow(unittest.TestCase):
 
     def test_the_externals_the_tests_load_are_built_with_asan_and_copied(self):
         externals = self.job['env']['ASAN_EXTERNALS'].split()
-        self.assertEqual(sorted(externals), ['dbsqlite', 'external-revdb', 'external-revxml', 'external-revzip'])
+        self.assertEqual(sorted(externals), ['dbsqlite', 'external-revdb', 'external-revpdfprinter',
+                                             'external-revxml', 'external-revzip'])
         build = self.steps[BUILD]['run']
         self.assertIn('standalone server $ASAN_EXTERNALS ', build)
         # each target's file is the one the copy step looks for
         products = {}
-        for gyp in ('revdb/revdb.gyp', 'revxml/revxml.gyp', 'revzip/revzip.gyp'):
+        for gyp in ('revdb/revdb.gyp', 'revpdfprinter/revpdfprinter.gyp', 'revxml/revxml.gyp', 'revzip/revzip.gyp'):
             with open(os.path.join(ROOT, gyp), encoding='utf-8') as f:
                 for target in ast.literal_eval(f.read())['targets']:
                     products[target['target_name']] = target.get('product_name', target['target_name'])

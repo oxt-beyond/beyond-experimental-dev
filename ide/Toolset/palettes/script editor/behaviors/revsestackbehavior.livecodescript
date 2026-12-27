@@ -2801,6 +2801,17 @@ end returnInField
 # Description
 #   Handles the event when the user presses the escape key. This is not part of the shortcuts system, its behavior is not configurable
 on escapeKey
+   -- OXT-Beyond: with a menu of this window open (the menu bar's, a
+   -- right-click menu, a tab's), Escape closes the menu and nothing else.
+   -- The engine does that, but it asks the scripts first, so a key kept
+   -- here left the menu open. While a menu is open, the engine sends every
+   -- key to the button whose menu it is, and that is how it is told here.
+   -- "to top" gives the key to the engine without asking a script of the
+   -- user's on the way, as none was asked before.
+   if word 1 of the target is "button" and the style of the target is "menu" then
+      pass escapeKey to top
+   end if
+   
    # If there is a handler list open, close it and exit
    if seHandlerListIsShowing() then
       seHideHandlerList

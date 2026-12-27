@@ -150,6 +150,11 @@ extern IO_stat IO_read_nameref_legacy(MCNameRef& r_name, IO_handle stream, bool 
 extern IO_stat IO_read_stringref_legacy(MCStringRef& r_string, IO_handle stream, bool as_unicode, uint1 size = 2);
 extern IO_stat IO_write_nameref_legacy(MCNameRef name, IO_handle stream, bool as_unicode, uint1 size = 2);
 extern IO_stat IO_write_stringref_legacy(MCStringRef string, IO_handle stream, bool as_unicode, uint1 size = 2);
+// OXT-Beyond: Returns whether these strings, which are written alike, are kept
+//   by IO_write_stringref_legacy() as unicode ones only: one of them has a
+//   character that is not native, which becomes a '?' in a native one. It is
+//   false too if one of them is so long that its end would be lost as UTF-16.
+extern bool IO_needs_unicode_legacy(const MCStringRef *strings, uindex_t count);
 
 // These methods read/write string values in either the pre-7.0 format way (native)
 // or the new way depending on the 'support_unicode' option.

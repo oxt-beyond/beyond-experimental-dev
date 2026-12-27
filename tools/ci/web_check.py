@@ -179,8 +179,9 @@ Then:
    its window a title bar with its title and make it as see-through as
    its blendLevel says, a click on its close box must go through it while
    its ignoreMouseEvents is true, a drag by the title bar must move it
-   (moveStack), and a click on the title bar's close box must close it
-   (closeStackRequest, closeStack). It has an option menu
+   (moveStack), hidden and shown again (probeReport("window-hide")) it
+   must be where the drag left it, and a click on the title bar's close
+   box must close it (closeStackRequest, closeStack). It has an option menu
    (probeReport("menu")): a click on its button must open its list, and a
    click on the page outside every window must close it with no menuPick,
    twice.
@@ -1037,8 +1038,10 @@ PROBE_PRINT_PAGES = (
 # the PDF's points from the page's bottom left, and its document
 # information
 PROBE_PDF = 'probe.pdf'
-PROBE_PDF_URI = 'https://example.com/probe'
-PROBE_PDF_INFO = {'Title': 'Probe PDF', 'Author': 'OXT-Beyond \u00e9'}
+PROBE_PDF_URI = 'https://example.com/probe/%C3%A9'
+PROBE_PDF_ANCHOR = 'Probe \u03a9'
+PROBE_PDF_BOOKMARKS = ('Probe card', 'Second page \U0001f600')
+PROBE_PDF_INFO = {'Title': 'Probe PDF \u03a9', 'Author': 'OXT-Beyond \u00e9', 'Keywords': '5.5'}
 
 # Records what the page asks the browser to print. The frame that prints
 # (em-printer.js) runs this too, as every frame of the page does, and its
@@ -1981,9 +1984,9 @@ def pdf_ref(text, key):
 def check_pdf(data):
     """The problems with the PDF that the probe printed: its two pages, each a
     picture with the colours of PROBE_PRINT_PAGES, the link of each (to
-    PROBE_PDF_URI, and to the anchor "Probe", which a link to "probe"
-    finds), the anchor, the bookmarks (the second a child of the first) and
-    the document information"""
+    PROBE_PDF_URI, and to the anchor "Probe \u03a9", which a link to
+    "probe \u03a9" finds), the anchor, the bookmarks (the second a child of
+    the first) and the document information"""
     problems = []
     objects, trailer = pdf_objects(data)
     catalog = objects[pdf_ref(trailer, b'Root')]
@@ -2014,28 +2017,28 @@ def check_pdf(data):
     # the links: to the URI on the first page, to the anchor on the second
     links = [b'/Rect [72 360 552 720] /Border [0 0 0] /A << /S /URI /URI <%s> >>'
              % PROBE_PDF_URI.encode().hex().upper().encode(),
-             b'/Rect [0 692 100 792] /Border [0 0 0] /A << /S /GoTo /D <%s> >>' % b'Probe'.hex().upper().encode()]
+             b'/Rect [0 692 100 792] /Border [0 0 0] /A << /S /GoTo /D %s >>' % pdf_text(PROBE_PDF_ANCHOR)]
     for number, (page, link) in enumerate(zip(pages, links), 1):
         annotations = re.search(rb'/Annots \[(\d+) 0 R\]', objects[page])
         if not annotations or link not in objects[int(annotations.group(1))]:
             problems.append('page %d does not have the link %r' % (number, link))
     # the anchor, on the first page
-    anchor = b'<%s> [%d 0 R /XYZ 72 720 null]' % (b'Probe'.hex().upper().encode(), pages[0])
+    anchor = b'%s [%d 0 R /XYZ 72 720 null]' % (pdf_text(PROBE_PDF_ANCHOR), pages[0])
     names = re.search(rb'/Names << /Dests (\d+) 0 R >>', catalog)
     if not names or anchor not in objects[int(names.group(1))]:
         problems.append('the PDF does not have the anchor %r' % anchor)
-    # the bookmarks: "Probe card" on the first page, with "Second page" (on
-    # the second) in it
+    # the bookmarks: the first on the first page, with the second (on the
+    # second page) in it
     try:
         outlines = objects[pdf_ref(catalog, b'Outlines')]
         first = objects[pdf_ref(outlines, b'First')]
         child = objects[pdf_ref(first, b'First')]
-        if (b'/Count 2' not in outlines or pdf_text('Probe card') not in first or b'/Count 1' not in first
+        if (b'/Count 2' not in outlines or pdf_text(PROBE_PDF_BOOKMARKS[0]) not in first or b'/Count 1' not in first
                 or (b'/Dest [%d 0 R /XYZ 72 720 null]' % pages[0]) not in first
-                or pdf_text('Second page') not in child
+                or pdf_text(PROBE_PDF_BOOKMARKS[1]) not in child
                 or (b'/Dest [%d 0 R /XYZ 0 792 null]' % pages[1]) not in child):
-            problems.append('the bookmarks are not "Probe card" with "Second page" in it: %r %r %r'
-                            % (outlines, first, child))
+            problems.append('the bookmarks are not %r with %r in it: %r %r %r'
+                            % (PROBE_PDF_BOOKMARKS + (outlines, first, child)))
     except CheckError as e:
         problems.append('the PDF does not have its bookmarks: %s' % e)
     # the document information
@@ -2803,8 +2806,9 @@ def run_browser(url, version, work, timeout, url_path=None, browser_widget=None,
                 # title bar with its title, which the user drags to move it
                 # (moveStack), and a close box, which closes it
                 # (closeStackRequest, closeStack); the window is as see-through
-                # as the palette's blendLevel says, and a click goes through it
-                # while its ignoreMouseEvents is true
+                # as the palette's blendLevel says, a click goes through it
+                # while its ignoreMouseEvents is true, and it is where it was
+                # when it is hidden and shown again
                 page.evaluate(stack_js + '.probeReport("window")')
                 window_problem = None
                 if wait_for(lambda: 'window-rect' in info, 'the palette opening', 10):
@@ -2842,6 +2846,16 @@ def run_browser(url, version, work, timeout, url_path=None, browser_widget=None,
                             window_problem = ('a drag by the palette\'s title bar moved it to %r, expected %s'
                                               % (info.get('window-moved'), moved))
                         else:
+                            # hidden and shown again, the palette is where the
+                            # drag left it, and hears of no move
+                            info.pop('window-moved')
+                            page.evaluate(stack_js + '.probeReport("window-hide")')
+                            wait_for(lambda: 'window-back' in info, 'the palette hidden and shown again', 10)
+                            if info.get('window-back') != '%s %s' % (moved, moved) or 'window-moved' in info:
+                                window_problem = ('the palette at %s, hidden and shown again, was at %r (while it '
+                                                  'was hidden, then after), and heard the moveStack %r'
+                                                  % (moved, info.get('window-back'), info.get('window-moved')))
+                        if not window_problem:
                             close = page.evaluate(WINDOW_FRAME_JS, PROBE_WINDOW_TITLE)['close']
                             page.mouse.click((close[0] + close[2]) / 2, (close[1] + close[3]) / 2)
                             if not wait_for(lambda: 'window-closed' in info, 'the palette closing', 10):
@@ -2858,8 +2872,9 @@ def run_browser(url, version, work, timeout, url_path=None, browser_widget=None,
                     problems.append(window_problem)
                 else:
                     lines.append('a palette\'s title bar showed its title, moved it when dragged, and closed it '
-                                 'with its close box; its blendLevel made it see-through, and a click went through '
-                                 'it while its ignoreMouseEvents was true')
+                                 'with its close box; its blendLevel made it see-through, a click went through '
+                                 'it while its ignoreMouseEvents was true, and hidden and shown again it was '
+                                 'where it had been')
                 # an option menu (probeReport("menu")): a click on its button
                 # opens its list, a window of its own, and a click on the page
                 # outside every window closes it with no menuPick, as a click

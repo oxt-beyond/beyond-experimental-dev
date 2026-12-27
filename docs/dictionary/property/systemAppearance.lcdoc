@@ -39,7 +39,9 @@ sent when that changes.
 In the dark appearance the text of a field or a button with no
 <foregroundColor> is light, except on a light <backgroundColor> that the
 stack gives it, its group or its card: there it is black, as in the light
-appearance (see <foregroundColor>).
+appearance (see <foregroundColor>). On Linux the text is light or dark by the
+desktop's GTK theme, and black on such a colour under a dark theme, whatever
+the <systemAppearance> returns.
 
 References: systemAppearanceChanged (message),
 useDesktopAppearance (property), foregroundColor (property),

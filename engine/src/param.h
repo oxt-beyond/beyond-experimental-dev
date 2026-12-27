@@ -27,6 +27,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "express.h"
 #include "variable.h"
 
+#include <utility>
+
 class MCParameter
 {
 public:
@@ -82,6 +84,14 @@ public:
     void set_argument(MCExecContext &ctxt, MCValueRef p_value);
     void set_exec_argument(MCExecContext& ctxt, MCExecValue p_value);
     void set_argument_container(MCContainer* container);
+
+	// OXT-Beyond: exchanges the argument that is stored here with another
+	// one, so that it can be put aside and put back
+	void swap_argument(MCContainer*& x_container, MCExecValue& x_value)
+	{
+		std::swap(container, x_container);
+		std::swap(value, x_value);
+	}
 
 	// Evaluate the value of the given parameter in the context of
 	// <ep>.

@@ -1,3 +1,7 @@
+# Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+# (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+# Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
 {
 	'includes':
 	[
@@ -168,6 +172,25 @@
 					'include',
 				],
 			},
+			
+			'conditions':
+			[
+				# OXT-Beyond: the emoji of Android are PNG pictures in a font
+				[
+					'OS == "android"',
+					{
+						'dependencies':
+						[
+							'../libpng/libpng.gyp:libpng',
+						],
+						
+						'defines':
+						[
+							'FT_CONFIG_OPTION_USE_PNG',
+						],
+					},
+				],
+			],
 			
 			'target_conditions':
 			[

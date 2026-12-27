@@ -47,15 +47,23 @@ It is started once more on a desktop whose settings change while it runs:
 The GTK 3 build puts a field, a slider and an option menu together from the
 parts of GTK 3's themes, which are not cut as GTK 2's were. So its engine is
 started again in each theme that is in GTK 3 itself, light, dark and of high
-contrast, for a picture of a card whose colour is no theme's:
+contrast, and in one with what the themes of KDE, Xubuntu and others have and
+those do not (OTHERS), for a picture of a card whose colour is no theme's:
 
   * a field, a list, a field of its own colour and a combo box are filled up
     to the line around them: a strip of the card showed between the two;
   * a field that is not opaque has the line, and the card inside it;
+  * a disabled field is about as light as an enabled one: in KDE's light theme
+    it was almost black;
+  * a check box and a radio button that are off are seen: themes whose box is a
+    picture had none;
+  * a scrollbar's thumb is not cut off at its sides, and a pair of small arrows
+    has both: in KDE's theme neither was so;
   * a slider has its knob, enabled or not: a disabled one had only its track;
   * a slider that is lower than the theme's has all of its knob, in its middle:
     the bottom was cut off;
-  * the arrow of a disabled option menu is fainter than an enabled one's.
+  * the arrow of a disabled option menu is fainter than an enabled one's;
+  * an option menu is a button, where a theme makes a combo box's another.
 
 (What the GTK 2 build draws is compared with the newest release, pixel by
 pixel: tools/ci/drawing_diff.py.) With --log, the pictures are written beside
@@ -98,6 +106,22 @@ KNOWN = ('GtkSpinButton: setting an adjustment with non-zero page size is deprec
 SHELLS_OWN = ('_', 'PWD', 'OLDPWD', 'SHLVL')
 # The themes that are in GTK 3 itself: every machine that has it has them
 THEMES = ('Adwaita', 'Adwaita:dark', 'HighContrast')
+# One more, for what other themes have: a colour with alpha for a disabled field
+# (KDE's Breeze), a picture for a box that is off (Arc, Materia and most others),
+# a button of its own colour beside a combo box's field, a thumb that reaches out
+# over a scrollbar's track, and scrollbars with no arrows to see (all Breeze's)
+OTHERS = 'OXT-Check-Others'
+PICTURE_COLOUR, COMBO_COLOUR = (32, 64, 160), (200, 48, 32)
+OTHERS_CSS = '''\
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained.css");
+@define-color insensitive_base_color rgba(0, 0, 0, 0.35);
+check, radio { background: none; border-color: transparent; box-shadow: none;
+  -gtk-icon-shadow: none; -gtk-icon-source: linear-gradient(rgb%s, rgb%s); }
+combobox > box > button.combo:not(:only-child) { background: rgb%s; }
+scrollbar trough { margin: 0 4px; }
+scrollbar slider { min-width: 6px; margin: -6px -9px; border: 5px solid transparent; }
+scrollbar button { color: transparent; -gtk-icon-source: none; }
+''' % (PICTURE_COLOUR, PICTURE_COLOUR, COMBO_COLOUR)
 # The colour of the card in the pictures (kCardColour of the script)
 CARD = (62, 171, 91)
 # What the desktop is set to while an engine runs, one after another: the font,
@@ -231,6 +255,53 @@ def arrow_contrast(picture, name):
                for x in range(right - 20, right - 4) for y in range(top + 5, bottom - 5))
 
 
+def differs(one, other, by=48):
+    """Whether two colours are not nearly the same."""
+    return max(abs(a - b) for a, b in zip(one, other)) >= by
+
+
+def points_drawn(picture, rect, on=None):
+    """How many points in a rect are not of the colour that they are on: the
+    card's, or another."""
+    left, top, right, bottom = rect
+    return sum(differs(picture.at(x, y), on or CARD) for x in range(left, right) for y in range(top, bottom))
+
+
+def arrows_drawn(picture, name):
+    """How many points the upper and the lower arrow of a pair have."""
+    left, top, right, bottom = picture.rects[name]
+    middle = (top + bottom) // 2
+    return [points_drawn(picture, (left + 4, y + 3, right - 4, y + (bottom - top) // 2 - 3), picture.at(left + 3, y + 5))
+            for y in (top, middle)]
+
+
+def thumb_sides(picture, name):
+    """How many points of a scrollbar's track show at the left and at the right
+    of its thumb, which is in its upper half."""
+    left, top, right, bottom = picture.rects[name]
+    y, below = top + (bottom - top) // 4, bottom - 6
+    thumb = [differs(picture.at(x, y), picture.at(x, below), 8) for x in range(left, right)]
+    return [side.index(True) for side in (thumb, thumb[::-1])] if True in thumb else []
+
+
+def others_checks(picture):
+    """The checks of a picture in the theme OTHERS."""
+    (left, top, _, bottom), (_, high, right, low) = picture.rects['Menu true'], picture.rects['Combo']
+    menu, combo = picture.at(left + 8, (top + bottom) // 2), picture.at(right - 4, (high + low) // 2)
+    return [(differs(menu, COMBO_COLOUR) and not differs(combo, COMBO_COLOUR),
+             "an option menu is a button, and not the one beside a combo box's field",
+             'its colour is %s, and that of the button in the combo box %s' % (menu, combo))]
+
+
+def fields_check(lines):
+    """The check of the INSIDE lines, of fields on a card in the theme's colour."""
+    inside = dict((line.split()[1], [int(n) for n in line.split()[2].split(',')])
+                  for line in lines if re.match(r'INSIDE \w+ \d+,\d+,\d+$', line))
+    enabled, disabled = inside.get('Enabled'), inside.get('Disabled')
+    return (bool(enabled and disabled) and not differs(enabled, disabled, 64),
+            'a disabled field is about as light as an enabled one', 'it is %s, and an enabled one %s' % (disabled, enabled))
+
+
 def look_checks(picture):
     """The checks of a picture of the card, as (ok, what, detail)."""
     results = []
@@ -242,6 +313,14 @@ def look_checks(picture):
     inside = card_inside(picture, 'Clear')
     results.append((len(inside) == 4 and min(inside.values()) < 14, 'a field that is not opaque is a frame around the card',
                     'points of the card inside it: %s' % inside))
+    for name, what in (('Box', 'a check box'), ('Dot', 'a radio button')):
+        points = points_drawn(picture, picture.rects[name])
+        results.append((points >= 20, '%s that is off is seen' % what, 'it has %d points' % points))
+    arrows = arrows_drawn(picture, 'Arrows')
+    results.append((min(arrows) >= 4, 'a pair of small arrows has both', 'they have %d and %d points' % tuple(arrows)))
+    sides = thumb_sides(picture, 'Bar')
+    results.append((bool(sides) and min(sides) >= 1, "a scrollbar's thumb is not cut off at its sides",
+                    'points of the track at its sides: %s' % (sides or 'there is no thumb')))
     for name in ('Slider true', 'Slider false', 'Upright true', 'Upright false'):
         knob, track = knob_and_track(picture, name)
         what = '%s slider%s has its knob' % ('an enabled' if name.endswith('true') else 'a disabled',
@@ -350,6 +429,14 @@ def end(procs, work):
     shutil.rmtree(work, ignore_errors=True)
 
 
+def write_theme(home, name, css):
+    """Puts a theme for GTK 3 where a user has theirs."""
+    folder = os.path.join(home, '.themes', name, 'gtk-3.0')
+    os.makedirs(folder)
+    with open(os.path.join(folder, 'gtk.css'), 'w', encoding='utf-8') as f:
+        f.write(css)
+
+
 def run_look(engine, theme, keep=None):
     """The checks of how the controls look in a theme. keep: the file that the
     picture is copied to."""
@@ -358,7 +445,8 @@ def run_look(engine, theme, keep=None):
     results = []
     try:
         path = os.path.join(work, 'look.png')
-        _, lines_file = start_engine(engine, work, procs, {'GTK_THEME': theme, 'OXT_GTK_CHECK_PICTURE': path})
+        _, lines_file = start_engine(engine, work, procs, {'GTK_THEME': theme, 'OXT_GTK_CHECK_PICTURE': path},
+                                     lambda display: write_theme(os.path.join(work, 'home'), OTHERS, OTHERS_CSS))
         ready = wait_for(lines_file, 'READY', procs[0]) and os.path.isfile(path)
         results.append((ready, 'the engine made its picture', 'its lines were %s (exit code %s)'
                         % (read_lines(lines_file)[:3], procs[0].poll())))
@@ -366,7 +454,9 @@ def run_look(engine, theme, keep=None):
             if keep:
                 shutil.copyfile(path, keep)
             with open(path, 'rb') as f:
-                results.extend(look_checks(Picture(*read_png(f.read()), rects=read_rects(read_lines(lines_file)))))
+                picture = Picture(*read_png(f.read()), rects=read_rects(read_lines(lines_file)))
+            results.append(fields_check(read_lines(lines_file)))
+            results.extend(look_checks(picture) + (others_checks(picture) if theme == OTHERS else []))
         with open(os.path.join(work, 'stderr.txt'), encoding='utf-8', errors='replace') as f:
             said = warnings(f.read())
         results.append((not said, 'GTK wrote no warnings', ' | '.join(said)[:2000]))
@@ -470,7 +560,7 @@ def main(argv=None):
     if args.log:
         os.makedirs(os.path.dirname(os.path.abspath(args.log)), exist_ok=True)
     results = run(engine, gtk)
-    for theme in THEMES if gtk == 3 else ():
+    for theme in THEMES + (OTHERS,) if gtk == 3 else ():
         keep = '%s-%s.png' % (os.path.splitext(args.log)[0], theme.replace(':', '-')) if args.log else None
         results += run_look(engine, theme, keep)
     lines = ['GTK %d%s' % (gtk, '' if shutil.which('dbus-launch') else

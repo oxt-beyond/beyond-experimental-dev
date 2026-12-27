@@ -22,6 +22,8 @@
 #include "foundation-unicode.h"
 #include "foundation-auto.h"
 
+#include <algorithm>
+
 enum bidi_directional_override_status
 {
     kMCBidiOverrideNeutral = 0,
@@ -1008,6 +1010,51 @@ bool MCBidiResolveTextDirection(MCStringRef p_string, intenum_t p_base_level, ui
     r_levels = t_levels;
 
 	return true;
+}
+
+bool MCBidiGetVisualRuns(MCStringRef p_string, intenum_t p_base_level, MCBidiRun *&r_runs, uindex_t& r_run_count)
+{
+    MCAutoArray<uint8_t> t_levels;
+    if (!MCBidiResolveTextDirection(p_string, p_base_level, t_levels.PtrRef(), t_levels.SizeRef()))
+        return false;
+
+    MCAutoArray<MCBidiRun> t_runs;
+    uint8_t t_highest = 0;
+    for (uindex_t i = 0; i < t_levels.Size(); i++)
+    {
+        if (i == 0 || t_levels[i] != t_levels[i - 1])
+        {
+            MCBidiRun t_run;
+            t_run.range = MCRangeMake(i, 0);
+            t_run.level = t_levels[i];
+            if (!t_runs.Push(t_run))
+                return false;
+            t_highest = MCMax(t_highest, t_run.level);
+        }
+        t_runs[t_runs.Size() - 1].range.length++;
+    }
+
+    // Rule L2, as MCSegment::ResolveDisplayOrder has it for a field:
+    //  "From the highest level found in the text to the lowest odd level on each line,
+    //   including intermediate levels not actually present in the text, reverse any
+    //   contiguous sequence of characters that are at that level or higher."
+    // (Down to the first level comes to the same: below the lowest odd level of the
+    // text, an even level and the odd one under it turn the same parts round)
+    for (uint8_t t_level = t_highest; t_level > 0; t_level--)
+    {
+        uindex_t t_start = 0;
+        while (t_start < t_runs.Size())
+        {
+            uindex_t t_end = t_start;
+            while (t_end < t_runs.Size() && t_runs[t_end].level >= t_level)
+                t_end++;
+            std::reverse(t_runs.Ptr() + t_start, t_runs.Ptr() + t_end);
+            t_start = t_end + 1;
+        }
+    }
+
+    t_runs.Take(r_runs, r_run_count);
+    return true;
 }
 
 uint8_t MCBidiFirstStrongIsolate(MCStringRef p_string, uindex_t p_offset)

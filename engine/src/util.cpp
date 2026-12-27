@@ -56,6 +56,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #endif
 
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 
 // MDW-2014-07-06: [[ oval_points ]]
@@ -345,9 +346,15 @@ real8 MCU_i4tor8(int4 in)
 	return (real8)in / 65535.0;
 }
 
+// OXT-Beyond: What a real8 is rounded by is put back before the rest is cut off.
+// A number that came from a file (MCU_i4tor8) is a whole one again here, but a
+// processor that calculates with more digits than a real8 has, as the 32-bit
+// Linux engine's does, can make it a little less. An EPS object's scale was then
+// one part lower in the file each time that its stack was opened and saved.
 int4 MCU_r8toi4(real8 in)
 {
-	return (int4)(in * 65535.0);
+	real8 t_parts = in * 65535.0;
+	return (int4)(t_parts + t_parts * (4 * DBL_EPSILON));
 }
 
 // custom strtok that only skips single delimiters
@@ -2738,7 +2745,7 @@ MCDictionary::~MCDictionary(void)
 	{
 		Node *t_next;
 		t_next = m_nodes -> next;
-		delete (char *)(m_nodes -> buffer);
+		free(m_nodes -> buffer);
 		delete m_nodes;
 		m_nodes = t_next;
 	}
@@ -2780,8 +2787,11 @@ void MCDictionary::Pickle(void*& r_buffer, uint4& r_length)
 	for(Node *t_node = m_nodes; t_node != NULL; t_node = t_node -> next)
 		t_size += ((t_node -> length + 3) & ~3) + 8;
 
+	// OXT-Beyond: made with calloc, since free is what takes it away
+	//   (MCDataCreateWithBytesAndRelease), and so that the bytes that fill an entry
+	//   up are the same each time.
 	char *t_buffer;
-	t_buffer = new (nothrow) char[t_size];
+	t_buffer = (char *)calloc(1, t_size);
 	
 	char *t_buffer_ptr;
 	t_buffer_ptr = t_buffer;
@@ -2835,6 +2845,10 @@ bool MCDictionary::Unpickle(const void* p_buffer, uint4 p_length)
 
 	while(t_size != 0)
 	{
+		// OXT-Beyond: (data that ends in the middle of an entry)
+		if (t_size < 8)
+			return false;
+
 		uint4 t_node_key;
 		t_node_key = MCSwapInt32NetworkToHost(((uint4 *)t_buffer)[0]);
 
@@ -2844,7 +2858,7 @@ bool MCDictionary::Unpickle(const void* p_buffer, uint4 p_length)
 		t_buffer += 8;
 		t_size -= 8;
 
-		if (t_size < t_node_size)
+		if (t_size < t_node_size || t_size < ((t_node_size + 3) & ~3))
 			return false;
 		
 		Set(t_node_key, MCString(t_buffer, t_node_size));

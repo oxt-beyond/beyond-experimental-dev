@@ -295,6 +295,16 @@ class BuildPathsTest(unittest.TestCase):
                 hits = ignored(patterns, 'tools/ci/' + name)
                 self.assertFalse(hits, '%s uses tools/ci/%s but its paths-ignore has %s' % (wf, name, hits))
 
+    def test_what_only_the_android_script_tests_read_builds_no_desktop(self):
+        # A line for the list of what 9.6.3's engine fails had cost a pull
+        # request that was otherwise green a whole round, two hours of all
+        # three platforms (2026-12-26)
+        for wf in BUILDS:
+            for name in ('android-tests-baseline-9.6.3.txt', 'android-tests-baseline-beyond.txt',
+                         'android-tests.livecodescript', 'android_tests.py', 'drawing_diff_android.py',
+                         'drawing-changed-android.txt'):
+                self.assertTrue(ignored(paths_ignore(wf), 'tools/ci/' + name), '%s builds for tools/ci/%s' % (wf, name))
+
     def test_a_build_asks_the_publisher_only_for_a_name(self):
         # The Web Stack Player step of build-linux.yml (#819). Anything
         # more would run nightly.py, which ONLY_NAMED leaves out

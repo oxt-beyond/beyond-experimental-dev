@@ -29,6 +29,8 @@ script "oxt_linux_gtk_check"
 -- another card, whose colour is no theme's, and writes
 --
 --   RECT name left,top,right,bottom   where a control is in it
+--   INSIDE name red,green,blue        the colour of a field on a card that has
+--                                     the theme's own
 --   READY                             the picture is made
 --
 -- With $OXT_GTK_CHECK_FOLLOW it shows a window of its own and writes
@@ -126,6 +128,11 @@ private command makeLook
    aSlider "Lower", true
    aSlider "Narrow", true
    aMenu "comboBox", "Combo", true
+   -- (both are off)
+   aBox "checkbox", "Box"
+   aBox "radiobutton", "Dot"
+   aBar "Arrows"
+   aBar "Bar"
    set the rect of scrollbar "Slider true" to 20, 110, 180, 136
    set the rect of scrollbar "Slider false" to 20, 140, 180, 166
    set the rect of scrollbar "Upright true" to 200, 110, 226, 210
@@ -136,6 +143,11 @@ private command makeLook
    set the rect of button "Menu true" to 20, 180, 100, 204
    set the rect of button "Menu false" to 110, 180, 190, 204
    set the rect of button "Combo" to 270, 110, 350, 134
+   set the rect of button "Box" to 304, 140, 328, 160
+   set the rect of button "Dot" to 304, 162, 328, 182
+   -- (one that is hardly longer than it is thick is a pair of small arrows)
+   set the rect of scrollbar "Arrows" to 304, 186, 324, 210
+   set the rect of scrollbar "Bar" to 332, 140, 348, 208
 
    go stack "Look"
    focus on nothing
@@ -157,6 +169,18 @@ private command aMenu pMenuMode, pName, pEnabled
    set the showName of button pName to false
    set the enabled of button pName to pEnabled
 end aMenu
+
+private command aBox pStyle, pName
+   create button pName
+   set the style of button pName to pStyle
+   set the showName of button pName to false
+end aBox
+
+private command aBar pName
+   create scrollbar pName
+   set the style of scrollbar pName to "scrollbar"
+   set the thumbSize of scrollbar pName to 32768
+end aBar
 
 private command makeFollowed
    local tPlain, tTheme, tTime
@@ -215,6 +239,25 @@ on followLooks
    send "followLooks" to me in 50 milliseconds
 end followLooks
 
+-- (On a card with a colour of its own, a disabled field has that one)
+private command logFields
+   local tFrom
+   create stack "Plain"
+   set the rect of stack "Plain" to 60, 340, 260, 400
+   set the defaultStack to "Plain"
+   create field "Enabled"
+   set the rect of field "Enabled" to 10, 10, 90, 50
+   create field "Disabled"
+   set the rect of field "Disabled" to 110, 10, 190, 50
+   set the enabled of field "Disabled" to false
+   import snapshot from rect "0,0,200,60" of this card
+   repeat for each item tName in "Enabled,Disabled"
+      put (30 * 200 + item 1 of the loc of field tName) * 4 into tFrom
+      logLine "INSIDE" && tName && byteToNum(byte tFrom + 2 of the imageData of image 1) & comma & \
+            byteToNum(byte tFrom + 3 of the imageData of image 1) & comma & byteToNum(byte tFrom + 4 of the imageData of image 1)
+   end repeat
+end logFields
+
 on takePicture
    local i, tCard
    put the long id of card 1 of stack "Look" into tCard
@@ -222,6 +265,7 @@ on takePicture
    repeat with i = 1 to the number of controls of tCard
       logLine "RECT" && quote & the short name of control i of tCard & quote && the rect of control i of tCard
    end repeat
+   logFields
    logLine "READY"
    send "quitWhenAsked" to me in 100 milliseconds
 end takePicture

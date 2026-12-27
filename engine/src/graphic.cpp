@@ -1474,6 +1474,60 @@ MCGradientFill *MCGraphic::getgradient()
 	return m_fill_gradient;
 }
 
+// OXT-Beyond: where the middle of p_part, half as wide and half as high, is in
+// a rectangle with round corners (add_legacy_rounded_rectangle in
+// graphicscontext.cpp): 1 when it is all on its fill; 2, 4, 8 or 16 when one
+// of the corners cuts all of it off; and a sum of these when it is on an edge
+static uint4 MCGraphicGetRoundedPart(const MCRectangle &p_rect, uint2 p_round_radius, const MCRectangle &p_part)
+{
+	// (each corner is a quarter of an ellipse, t_across by t_down)
+	double t_across = MCU_min(p_rect . width, p_round_radius) / 2.0;
+	double t_down = MCU_min(p_rect . height, p_round_radius) / 2.0;
+	uint4 t_found = 0;
+	for (uint2 i = 0; i < 4; i++)
+	{
+		double t_x = p_part . x + p_part . width * ((i & 1) != 0 ? 0.75 : 0.25) - (p_rect . x + p_rect . width / 2.0);
+		double t_y = p_part . y + p_part . height * ((i & 2) != 0 ? 0.75 : 0.25) - (p_rect . y + p_rect . height / 2.0);
+		double t_in_x = fabs(t_x) - (p_rect . width / 2.0 - t_across);
+		double t_in_y = fabs(t_y) - (p_rect . height / 2.0 - t_down);
+		if (t_in_x <= 0 || t_in_y <= 0 ||
+		    (t_in_x * t_in_x) / (t_across * t_across) + (t_in_y * t_in_y) / (t_down * t_down) <= 1)
+			t_found |= 1;
+		else
+			t_found |= 2 << ((t_x > 0 ? 1 : 0) + (t_y > 0 ? 2 : 0));
+	}
+	return t_found;
+}
+
+// OXT-Beyond: whether p_part, a part of this graphic's rect, is all on the
+// graphic's fill (r_filled), or on nothing that the graphic draws. A line or a
+// border of 2 pixels or less that crosses it does not count, nor does the
+// graphic's name. False when it is neither, or cannot be told without the
+// shape's points: a gradient, a filled shape that is not a rectangle, and a
+// thicker line. A round corner can cut off as much as a circle's does, and
+// words are in the middle of a control, so there the middle of p_part counts
+bool MCGraphic::getfillon(const MCRectangle &p_part, bool &r_filled)
+{
+	uint2 t_style = getstyleint(flags);
+	bool t_rectangle = t_style == F_G_RECTANGLE || t_style == F_ROUNDRECT;
+	uint2 t_edge = linesize + ((flags & F_SHOW_BORDER) != 0 ? borderwidth : 0);
+	if (t_edge > 2 && (!t_rectangle || !MCU_rect_in_rect(p_part, MCU_reduce_rect(rect, t_edge))))
+		return false;
+	r_filled = (flags & F_OPAQUE) != 0 && t_style != F_LINE;
+	if (r_filled && t_style == F_ROUNDRECT)
+	{
+		uint4 t_where = MCGraphicGetRoundedPart(rect, roundradius, p_part);
+		if (t_where == 1 && t_edge > 2)
+			t_where |= MCGraphicGetRoundedPart(MCU_reduce_rect(rect, t_edge), roundradius, p_part);
+		if (t_where != 1)
+		{
+			r_filled = false;
+			return (t_where & (t_where - 1)) == 0;
+		}
+	}
+	return !r_filled || (t_rectangle && m_fill_gradient == NULL);
+}
+
 uint2 MCGraphic::getnumpoints()
 {
 	return nrealpoints;
@@ -1784,6 +1838,19 @@ IO_stat MCGraphic::extendedload(MCObjectInputStream& p_stream, uint32_t p_versio
 	return t_stat;
 }
 
+// OXT-Beyond: What the flag becomes when the graphic is written. The table of
+//   fonts is made before that. With the flag as it was before, the font of a
+//   graphic whose label is new was not in the table, and the graphic got the
+//   last one there: the font of another object.
+//   A graphic without a label has the empty text that all that is empty shares,
+//   which is Unicode in memory for good once its characters were asked for so
+//   (sorting lines "international" does it when one is empty). It was then saved
+//   with a font record and its extended part in the formats before 7.0.
+bool MCGraphic::savesasunicode(uint32_t p_version)
+{
+	return !MCStringIsEmpty(label) && !MCStringIsNative(label);
+}
+
 IO_stat MCGraphic::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_t p_version)
 {
 	uint2 i;
@@ -1795,10 +1862,10 @@ IO_stat MCGraphic::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32
 	else 
 		flags |= F_G_LABEL;
 		
-	if (MCStringIsNative(label))
-		m_font_flags &= ~FF_HAS_UNICODE;
-	else
+	if (savesasunicode(p_version))
 		m_font_flags |= FF_HAS_UNICODE;
+	else
+		m_font_flags &= ~FF_HAS_UNICODE;
 
 	
 	if ((stat = IO_write_uint1(OT_GRAPHIC, stream)) != IO_NORMAL)

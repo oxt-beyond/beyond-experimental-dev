@@ -1,0 +1,8 @@
+# What was changed on purpose since the newest release, of what the drawing
+# diff compares on Linux (tools/ci/drawing_diff.py --changed; the steps
+# "Drawing diff with the newest release" of build-linux.yml and
+# linux-gtk3.yml): a case each, and why it looks different. The check names the
+# entries that nothing needs any more, which are those that the newest release
+# has: they can go then.
+
+screen/text-emoji-*   emoji are in their own colours and as large as the text beside them

@@ -20,8 +20,8 @@ stack files and writes for them, compared with what the newest release does
 with the same files.
 
   python3 tools/ci/stack_compat.py --before BIN --after BIN
-      [--corpus DIR ...] [--no-repo-stacks] [--leave-out PATH ...]
-      [--formats LIST] [--screen] [--jobs N] [--timeout SECONDS]
+      [--corpus DIR ...] [--no-repo-stacks] [--no-made-stacks]
+      [--leave-out PATH ...] [--formats LIST] [--screen] [--jobs N] [--timeout SECONDS]
       [--title TEXT] [--fail-on-regression] [--fail-on-difference]
   python3 tools/ci/stack_compat.py --before-livecode [--cache DIR] --after BIN ...
 
@@ -46,8 +46,12 @@ since October 2026).
 
 The stacks are every binary stack file in the repository (stacks saved by
 Revolution 2.7 and 5.5, LiveCode 7, 8 and 9 and OXT-Beyond, in ide/,
-ide-support/, tests/ and elsewhere), and the stack files in each --corpus
-folder (a collection of old stacks from anywhere). Each one is read by
+ide-support/, tests/ and elsewhere), the stack files in each --corpus
+folder (a collection of old stacks from anywhere), and those that BEFORE
+makes for this (tools/ci/stack-compat-make.livecodescript, unless
+--no-made-stacks): one with everything that a stack file can hold, saved in
+each format that is written, and one of each format of MetaCard's that is
+only read. So the old engine itself says what is in them. Each one is read by
 each engine in an engine of its own, started with -ui, by
 tools/ci/stack-compat.livecodescript: loaded with messages locked (none of
 its handlers runs; it is never opened, and nothing is saved over it), every
@@ -85,6 +89,7 @@ import argparse
 import collections
 import concurrent.futures
 import filecmp
+import io
 import os
 import re
 import shutil
@@ -97,6 +102,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 PROBE = os.path.join(HERE, 'stack-compat.livecodescript')
 DUMPER = os.path.join(REPO, 'tools', 'oxt', 'ide-stack-dump.livecodescript')
+MAKER = os.path.join(HERE, 'stack-compat-make.livecodescript')
+# Where the script libraries of MAKER are, and the pictures and sounds that they use
+MAKER_LIBRARIES = os.path.join(REPO, 'tests', 'lcs-input-files')
 
 # The extensions of stack files, binary or script-only, as the IDE opens them
 STACK_EXTENSIONS = ('.rev', '.livecode', '.oxtstack', '.mc', '.stack', '.hxtstack')
@@ -204,6 +212,35 @@ def corpus_stacks(folder):
     return found
 
 
+def environment(engine, **variables):
+    """The environment for an engine (as command() has it), with some
+    variables more; a path is as a script has it."""
+    env = dict(os.environ)
+    if '-ui' in engine:
+        for var in ('DISPLAY', 'WAYLAND_DISPLAY'):
+            env.pop(var, None)
+    env.update((name, value.replace('\\', '/')) for name, value in variables.items())
+    return env
+
+
+def make_stacks(engine, folder, timeout):
+    """Has an engine (as command() has it) make the stacks of MAKER in a new
+    folder: their paths."""
+    os.makedirs(folder)
+    env = environment(engine, OXT_COMPAT_LIBRARIES=MAKER_LIBRARIES, OXT_COMPAT_MAKE_IN=os.path.abspath(folder),
+                      OXT_COMPAT_FORMATS=','.join(form for form in FORMATS if form != 'default'))
+    try:
+        p = subprocess.run(engine + [MAKER.replace('\\', '/')], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           env=env, timeout=timeout, cwd=folder)
+        ended, said = ending(p), p.stdout.decode('utf-8', 'replace').strip().splitlines()[-1:]
+    except subprocess.TimeoutExpired:
+        ended, said = 'timed out', []
+    if ended != 'exit 0':
+        raise SystemExit('%s could not make the stacks of %s: %s' % (
+            engine[0], os.path.basename(MAKER), ', '.join([ended] + said)))
+    return corpus_stacks(folder)
+
+
 def ending(p):
     """How an engine ended: "crashed (signal N)" ("crashed (0xC0000005)" on
     Windows) or "exit N"."""
@@ -225,13 +262,8 @@ def read_stack(engine, stack, out_file, timeout, save_in=None, formats=()):
     folder to save it in, how saving it went in each of the formats: a Read.
     Its status is "ok", "refused" (the engine could not read it; the text is
     its error), "timed out" or as ending() has it."""
-    env = dict(os.environ)
-    if '-ui' in engine:
-        for var in ('DISPLAY', 'WAYLAND_DISPLAY'):
-            env.pop(var, None)
-    env['OXT_COMPAT_FILE'] = os.path.abspath(stack).replace('\\', '/')
-    env['OXT_COMPAT_OUT'] = os.path.abspath(out_file).replace('\\', '/')
-    env['OXT_COMPAT_DUMPER'] = DUMPER.replace('\\', '/')
+    env = environment(engine, OXT_COMPAT_FILE=os.path.abspath(stack), OXT_COMPAT_OUT=os.path.abspath(out_file),
+                      OXT_COMPAT_DUMPER=DUMPER)
     if save_in and formats:
         os.makedirs(save_in, exist_ok=True)
         env['OXT_COMPAT_SAVE_IN'] = os.path.abspath(save_in).replace('\\', '/')
@@ -539,6 +571,7 @@ def main(argv=None):
     ap.add_argument('--corpus', action='append', default=[], metavar='DIR',
                     help='also every stack file in DIR (repeatable)')
     ap.add_argument('--no-repo-stacks', action='store_true', help='leave out the repository\'s own stacks')
+    ap.add_argument('--no-made-stacks', action='store_true', help='leave out the stacks that BEFORE makes for this')
     ap.add_argument('--leave-out', action='append', default=[], metavar='PATH',
                     help='leave out a stack of the repository, or those of a folder (repeatable)')
     ap.add_argument('--formats', default=','.join(FORMATS), metavar='LIST',
@@ -555,13 +588,16 @@ def main(argv=None):
                     help='exit 1 when this build cannot read or save a stack that the release does, or '
                          'saves one so that the release cannot read it')
     args = ap.parse_args(argv)
+    # (the report can have a text of a stack, in letters that Windows' code page has not)
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 
     stacks = [] if args.no_repo_stacks else [
         os.path.join(REPO, p) for p in repo_stacks()
         if not any(p == out or p.startswith(out.rstrip('/') + '/') for out in args.leave_out)]
     for folder in args.corpus:
         stacks += corpus_stacks(folder)
-    if not stacks:
+    if not stacks and args.no_made_stacks:
         print('no stack files')
         return 2
     names = LIVECODE if args.before_livecode else RELEASE
@@ -569,11 +605,14 @@ def main(argv=None):
     screen = args.screen or args.before_livecode and WINDOWS
     after = engine_in(args.after, screen)
     work = tempfile.mkdtemp(prefix='stack-compat-')
+    made = []
     try:
         before = livecode_engine(after, work, args.cache) if args.before_livecode else engine_in(args.before, screen)
         engines = command(before, screen), command(after, screen)
+        if not args.no_made_stacks:
+            made = make_stacks(engines[0], os.path.join(work, 'made'), args.timeout)
         results = compare_all(
-            stacks, lambda s: compare_stack(engines[0], engines[1], s, work, args.timeout, formats, names),
+            stacks + made, lambda s: compare_stack(engines[0], engines[1], s, work, args.timeout, formats, names),
             args.jobs, names)
     finally:
         # (Windows keeps the file of an engine that has only just ended)
@@ -581,6 +620,8 @@ def main(argv=None):
     for r in results:
         if r['stack'].startswith(REPO + os.sep):
             r['stack'] = os.path.relpath(r['stack'], REPO).replace('\\', '/')
+        elif r['stack'] in made:
+            r['stack'] = '%s, made by %s' % (os.path.splitext(os.path.basename(r['stack']))[0], names['before'])
     text = report(results, args.title or 'Old stacks: %s, then this build' % (
         'the newest release' if names is RELEASE else names['before']), names)
     sys.stdout.write(text)

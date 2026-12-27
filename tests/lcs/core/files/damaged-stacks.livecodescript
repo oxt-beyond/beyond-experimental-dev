@@ -105,6 +105,152 @@ on TestNamedSetFirstOpens
    delete stack tName
 end TestNamedSetFirstOpens
 
+on TestPatternThatIsNotThere
+   -- the flags of the same stack's card say that it has a focusPattern,
+   -- and no pattern follows. Getting it, or the card's properties, read it
+   -- from the list of patterns, which there was none of. The card does not
+   -- have it
+   local tName, tProperties
+   put _Open("named-set-first.rev") into tName
+   if tName is not "Printer Chooser" then
+      TestAssert "a card's pattern that is not in the file: the stack opens", false
+      exit TestPatternThatIsNotThere
+   end if
+   TestAssert "a card's pattern that is not in the file: it has none", \
+         the focusPattern of card 1 of stack tName is empty
+   put the properties of card 1 of stack tName into tProperties
+   TestAssert "nor among its properties", tProperties is an array and tProperties["focusPattern"] is empty
+   delete stack tName
+end TestPatternThatIsNotThere
+
+-- The colors and patterns of the object of the tests below, a line for each
+private function _ColorsAndPatterns pObject
+   local tProperty, tThey
+   repeat for each item tProperty in "foreColor,backColor,hiliteColor,borderColor,topColor,bottomColor,shadowColor,focusColor," & \
+         "forePattern,backPattern,hilitePattern,borderPattern,topPattern,bottomPattern,shadowPattern,focusPattern"
+      put tProperty & ":" && the tProperty of pObject & return after tThey
+   end repeat
+   return tThey
+end _ColorsAndPatterns
+
+on TestColorsAndPatternsThatAreNotThere
+   -- a stack with a button that has two colors and a pattern, in whose file
+   -- its flags then say that it has all eight of both. It has as many as are
+   -- there, the first ones
+   TestSkipIfNot "write"
+   local tFile, tFormat, tBytes, tColors, tAt, tName, tThey
+   put the tempName into tFile
+   repeat for each item tFormat in "2.7,5.5,7.0,8.1"
+      create invisible stack "Damaged"
+      create button "Colored" in card 1 of stack "Damaged"
+      set the foreColor of button 1 of stack "Damaged" to "1,2,3"
+      set the backColor of button 1 of stack "Damaged" to "4,5,6"
+      set the borderPattern of button 1 of stack "Damaged" to 7
+      save stack "Damaged" as tFile with format tFormat
+      delete stack "Damaged"
+
+      -- the flags are the two bytes before the number of colors, 2, and the
+      -- first color follows
+      put URL ("binfile:" & tFile) into tBytes
+      put binaryEncode("nnnn", 2, 257, 514, 771) into tColors
+      put byteOffset(tColors, tBytes) into tAt
+      TestAssert "a button's colors are in the file of the format" && tFormat, tAt > 2
+      if tAt > 2 then
+         TestAssert "and its flags are before them", byte tAt - 2 to tAt - 1 of tBytes is binaryEncode("n", 2051)
+         put numToByte(255) & numToByte(255) into byte tAt - 2 to tAt - 1 of tBytes
+         put tBytes into URL ("binfile:" & tFile)
+         put _OpenFile(tFile) into tName
+         TestAssert "flags for colors that are not there: the stack opens", tName is "Damaged"
+         if tName is "Damaged" then
+            put _ColorsAndPatterns(the long id of button 1 of stack tName) into tThey
+            TestAssertIs "the button has the colors that are there", line 1 to 2 of tThey, \
+                  "foreColor: 1,2,3" & return & "backColor: 4,5,6"
+            TestAssertIs "and the pattern, as the first one", line 9 of tThey, "forePattern: 7"
+            filter lines of tThey with "*: ?*"
+            TestAssertIs "and no other", the number of lines of tThey, 3
+            delete stack tName
+         end if
+      end if
+   end repeat
+   delete file tFile
+end TestColorsAndPatternsThatAreNotThere
+
+-- Saves a stack with an image that has a color and a pattern of its own, and
+-- returns where they are in the file: the number of its colors, two bytes,
+-- then its flags, two more, and the color
+private function _SaveAnImage pFile, pFormat
+   local tPixels
+   repeat 64
+      put numToByte(255) after tPixels
+   end repeat
+   create invisible stack "Damaged"
+   create image "Colored" in card 1 of stack "Damaged"
+   set the width of image 1 of stack "Damaged" to 4
+   set the height of image 1 of stack "Damaged" to 4
+   set the imageData of image 1 of stack "Damaged" to tPixels
+   set the foreColor of image 1 of stack "Damaged" to "1,2,3"
+   set the borderPattern of image 1 of stack "Damaged" to 7
+   save stack "Damaged" as pFile with format pFormat
+   delete stack "Damaged"
+   return byteOffset(binaryEncode("nnnnn", 1, 2049, 257, 514, 771), URL ("binfile:" & pFile))
+end _SaveAnImage
+
+on TestImageColorsAndPatternsThatAreNotThere
+   -- the same for an image, whose own colors and patterns are in a record
+   -- of their own
+   TestSkipIfNot "write"
+   local tFile, tFormat, tBytes, tAt, tName, tThey
+   put the tempName into tFile
+   repeat for each item tFormat in "2.7,5.5,7.0,8.1"
+      put _SaveAnImage(tFile, tFormat) into tAt
+      TestAssert "an image's own color is in the file of the format" && tFormat, tAt > 0
+      if tAt > 0 then
+         put URL ("binfile:" & tFile) into tBytes
+         put numToByte(255) & numToByte(255) into byte tAt + 2 to tAt + 3 of tBytes
+         put tBytes into URL ("binfile:" & tFile)
+         put _OpenFile(tFile) into tName
+         TestAssert "flags for colors that an image does not have: the stack opens", tName is "Damaged"
+         if tName is "Damaged" then
+            put _ColorsAndPatterns(the long id of image 1 of stack tName) into tThey
+            TestAssertIs "the image has the color that is there", line 1 of tThey, "foreColor: 1,2,3"
+            TestAssertIs "and the pattern, as the first one", line 9 of tThey, "forePattern: 7"
+            filter lines of tThey with "*: ?*"
+            TestAssertIs "and no other", the number of lines of tThey, 2
+            delete stack tName
+         end if
+      end if
+   end repeat
+   delete file tFile
+end TestImageColorsAndPatternsThatAreNotThere
+
+on TestImageAfterADamagedOne
+   -- an image that says that it has more colors than its file has: its stack
+   -- is refused. The next image that was read, of whatever stack, gave the
+   -- colors of the damaged one back a second time, and the engine ended
+   TestSkipIfNot "write"
+   local tFile, tFormat, tGood, tDamaged, tAt, tName
+   put the tempName into tFile
+   repeat for each item tFormat in "2.7,5.5,7.0,8.1"
+      put _SaveAnImage(tFile, tFormat) into tAt
+      TestAssert "an image's own color is in the file of the format" && tFormat, tAt > 0
+      if tAt > 0 then
+         put URL ("binfile:" & tFile) into tGood
+         put tGood into tDamaged
+         put numToByte(255) & numToByte(255) into byte tAt to tAt + 1 of tDamaged
+         put tDamaged into URL ("binfile:" & tFile)
+         TestAssertIs "an image with more colors than there are: the stack is refused", _OpenFile(tFile), "refused"
+         put tGood into URL ("binfile:" & tFile)
+         put _OpenFile(tFile) into tName
+         TestAssertIs "a stack with an image that is opened after it", tName, "Damaged"
+         if tName is "Damaged" then
+            TestAssertIs "and the image's color", the foreColor of image 1 of stack tName, "1,2,3"
+            delete stack tName
+         end if
+      end if
+   end repeat
+   delete file tFile
+end TestImageAfterADamagedOne
+
 on TestCardIdWithTheCompactBitOpens
    -- the top bit of a field's text's card id marks the compact text of
    -- old stack files: the empty text of a field on a card whose id had

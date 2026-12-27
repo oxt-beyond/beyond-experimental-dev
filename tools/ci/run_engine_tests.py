@@ -209,6 +209,8 @@ INTRUSIVE = (
 CLIPBOARD = (
     # set the clipboardData and the fullClipboardData
     r'^lcs: core/engine/clipboard: ',
+    # copy and paste objects and cards
+    r'^lcs: core/engine/clipboard-objects: ',
     r'^lcs: core/chunks/cut: TestCutVar$',
     # cuts and copies a button
     r'^lcs: core/execution/deletion-in-messages: TestCutTheSelection$',

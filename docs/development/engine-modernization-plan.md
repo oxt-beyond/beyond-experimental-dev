@@ -33,13 +33,14 @@ describes the steps; it does not start them.
 | Errors, and what the engine itself has to say | 98 script tests and 25 C++ tests of how the engine starts and ends, of the way of a message, of errors, of handlers that delete something, of the debugger and of what stands on the terminal; one place for an error that no script caught and one for the engine's own words, and the old faults that the tests showed fixed: section 2.5 | Done ([#22](https://github.com/oxt-beyond/beyond-experimental-dev/pull/22) of the development repository) |
 | Code that no engine runs | About 14,000 lines and 14 global variables fewer: section 2.2 | Done (oxt-beyond/beyond-experimental-dev#6) |
 | The Windows compiler | The engine, its externals and the libraries in them are built with Visual Studio 2022's compiler (v143), which Microsoft supports until 2032, in place of 2017's: section 2.3 | Done (oxt-beyond/beyond-experimental-dev#16) |
+| PCRE2 10.49, libffi 3.8.3 and cairo 1.18.6 | Current versions of the libraries that match patterns, that call C functions and that print to PDF (they were of 2021, 2014 and 2015), and the old faults that their tests showed fixed: section 6, Phase 6 | Done (oxt-beyond/beyond-experimental-dev#25, oxt-beyond/beyond-experimental-dev#28) |
 | Linux with GTK 3 | A second build of the engine beside the GTK 2 one, which stays the default; both go through the same checks, and a script gets the same from both: section 2.4 | Done ([#16](https://github.com/oxt-beyond/beyond-experimental-dev/pull/16) of the development repository); a second download beside the GTK 2 one after 0.2.9-experimental.1, to be tried in a release |
 | C++17 | The engine, its externals and the libraries in them are compiled as C++17 on every platform, as libFoundation was; scripts get the same: section 2.6 | Done ([#20](https://github.com/oxt-beyond/beyond-experimental-dev/pull/20) of the development repository) |
 | **Global variables that one file uses** | **The next step: they move into that file, and Phase 4 begins: section 2.2** | Not started |
 
 Sections 2.2 to 2.4 and 2.6 are steps of their own beside these. Phases 0 to 2 of the
-work programme (section 6) are done, Phase 3 has its first three pieces, and
-nothing of Phases 4 to 6 has begun.
+work programme (section 6) are done, Phase 3 has its first three pieces and Phase 6
+its old libraries, and nothing of Phases 4 and 5 has begun.
 
 ## 2. What comes next, in order
 
@@ -555,13 +556,13 @@ the first two from growing).
 | Contract | What holds it today | What is missing |
 | --- | --- | --- |
 | **Language:** parsing, chunks, coercion, numbers, dates, Unicode, error text and order, the message path, `the result` | About 3,730 tests on every build; the 2012 engine tests (`exec` suite) on Linux and Windows; on Linux the first also run on the newest release, and are compared | |
-| **Stacks:** file versions, round trips, IDs, custom properties, scripts, damaged files | `stack_compat.py` reads old stacks with the newest release and the build and saves them in every format, on Linux and Windows, and the files must be the same; the 32-bit builds are compared with LiveCode 9.6.3 so; `stack-formats` and `damaged-stacks` tests; fuzzing every night | |
-| **Drawing and text measurement** | The drawing diff against the newest release on Linux, Windows, the web and Android; on Linux and Windows it prints each card to a PDF too | macOS |
-| **Externals and extensions:** the external interface, xTalk Builder bindings, exported names, structure layout, who frees what | The extensions' own tests; every bundled library is loaded and called; the xTalk Suite's checks; the exported names compared with the newest release's on every platform; on Windows and Linux, externals and database drivers of 2021 (32-bit) and of the first OXT-Beyond for the system (64-bit) loaded and used in every build | Old externals on macOS |
+| **Stacks:** file versions, round trips, IDs, custom properties, scripts, damaged files | `stack_compat.py` reads old stacks with the newest release and the build and saves them in every format, on Linux and Windows, and the files must be the same; the 32-bit builds are compared with LiveCode 9.6.3 so. The older engine makes some of those stacks itself, with every property of every kind of object. The same stack is saved in each format, and its objects are copied and pasted, in `stack-objects` and `clipboard-objects`; `stack-first-formats`, `stack-formats`, `stack-labels` and `damaged-stacks` tests; fuzzing every night | |
+| **Drawing and text measurement** | The drawing diff against the newest release on Linux, Windows, macOS, the web and Android; on the first three it prints each card to a PDF too | |
+| **Externals and extensions:** the external interface, xTalk Builder bindings, exported names, structure layout, who frees what | The extensions' own tests; every bundled library is loaded and called; the xTalk Suite's checks; the exported names compared with the newest release's on every platform; on Windows, Linux and macOS, externals and database drivers of 2021 (32-bit) and of the first OXT-Beyond for the system (64-bit) loaded and used in every build | |
 | **Products:** IDE, standalone, server and installer start, stop, and find their files | Smoke, standalone, server and installer checks on each platform | |
-| **Windows:** 10 and later, 64-bit for the IDE and 32-bit standalones too; paths, registry, processes, DPI, input, clipboard | Engine tests on both, window, dark mode and browser checks; the file tests, with long, network and device paths | Printing |
-| **macOS:** 11 and later, Apple Silicon and Intel | Engine tests, window, drawing and menu checks on both; the file tests, with aliases and resource forks, and Carbon's answers compared with the new ones | Printing |
-| **Linux:** glibc 2.31 and later, x86-64 and arm64, 32-bit standalones too | Engine tests on all three, desktop and browser checks; all of them on the GTK 3 build too | A release that both downloads were tried in (section 2.4) |
+| **Windows:** 10 and later, 64-bit for the IDE and 32-bit standalones too; paths, registry, processes, DPI, input, clipboard | Engine tests on both, window, dark mode and browser checks; the file tests, with long, network and device paths; what comes out of a printer compared with the newest release's, and print jobs and both print dialogs tried | |
+| **macOS:** 11 and later, Apple Silicon and Intel | Engine tests, window, drawing and menu checks on both; the file tests, with aliases and resource forks, and Carbon's answers compared with the new ones; print jobs, what a printer is given and told, and both print dialogs tried | |
+| **Linux:** glibc 2.31 and later, x86-64 and arm64, 32-bit standalones too | Engine tests on all three; desktop, browser and printing checks; all of them on the GTK 3 build too | A release that both downloads were tried in (section 2.4) |
 | **Web and Android** | The script tests in Chromium and on an Android emulator; a runtime check in Chromium, Firefox and WebKit | |
 | **Data and networks:** encodings, line endings, time zones, databases, TLS | Tests against MySQL, MariaDB and PostgreSQL servers, SQLite and ODBC; TLS checks | |
 
@@ -595,8 +596,8 @@ Know what ships, and stop the debt from growing.
   each group with its reason; the C++ tests on all three platforms
   (#158); smoke tests of every package; the newest release and the build compared
   (engine tests, old stacks, drawing, databases; old stacks and drawing on Windows
-  too); old externals in the Windows and Linux builds; a trace of any crash in a test;
-  symbols kept for each build; AddressSanitizer and fuzzing every night, Valgrind
+  too); old externals in the Windows, Linux and Mac builds; a trace of any crash in a
+  test; symbols kept for each build; AddressSanitizer and fuzzing every night, Valgrind
   on each Linux build; a release only after
   all three platforms' tests.
 * **Done last** (section 2.5): tests of how an engine starts and ends, and of the
@@ -678,13 +679,39 @@ After the earlier seams are proven, as several programmes:
 
 * Object identity, saving, properties, scripts, layout and painting are interwoven
   in the object classes. Separate saving first; it has the best tests.
-* Drawing goes through libgraphics already. Skia under it is years old, and cairo
-  (1.15.2, a snapshot of 2015) makes the PDFs. Either can be replaced only with the
-  drawing diff on every platform, printed PDFs too.
+  * **Done:** tests of everything that a stack file holds (section 5, "Stacks"), in
+    every format that is read or written. They found thirteen old faults, in LiveCode
+    9.6.3 too, of which twelve are fixed (oxt-beyond/beyond-experimental-dev#28). The other
+    one stays, because scripts can depend on it: a scrollbar with a `numberFormat` or a
+    `startValue` and no `endValue` goes to 0 when it comes from a file. Two ways in which
+    a damaged stack crashed the engine came up with them, and are gone too.
+* Drawing goes through libgraphics already. The Skia under it is of December 2016
+  (about milestone 57), and **stays**. Milestone 147, of early 2026, was tried on
+  Linux with a port of libgraphics:
+  * Layout: all 1,541 measurements of the drawing diff are the same. On Android and
+    the web, where Skia measures the text too, that was not tried.
+  * Look: 177 of its 191 cards have other pixels, text by 1 of 255, smooth edges
+    mostly by 3 to 40 and gradients by 1 to 5. Nobody sees that without magnifying
+    it, but every snapshot would differ.
+  * Speed, in milliseconds a card, ours against the new one made with clang and with
+    GCC 13: text 3.5, 3.9 and 4.6; smooth ovals 12.7, 13.6 and 15.2; rectangles 17.9,
+    19.3 and 31.3; linear gradients 4.1, 16.5 and 54.7. The engine is as large as before.
+  * Compilers: it needs C++20, and is only fast with clang, which would be a second
+    compiler on Windows and for the oldest Linux.
+
+  So it would cost the exact look and the speed of gradients, and give nothing that a
+  stack shows. Ours is fuzzed every night, and repaired here. A new one is worth
+  another look when it brings something that stacks need (another kind of colour font,
+  drawing on the graphics card), behind a switch of its own.
 * **Done:** PCRE 8.45, the last release of PCRE 1, is replaced by PCRE2 10.49, in a
   mode that gives `matchText`, `matchChunk`, `replaceText` and `filter` the same
   answers (`thirdparty/libpcre2/ORIGIN`).
-* The other old library: libffi, on all but Apple Silicon.
+* **Done:** libffi 3.2.1 of 2014, with which xTalk Builder code calls other
+  libraries, is replaced by 3.8.3, the same on every platform
+  (`thirdparty/libffi/ORIGIN`).
+* **Done:** cairo 1.15.2, a snapshot of 2015 with links and bookmarks added, which writes
+  the PDFs of `open printing to pdf`, is replaced by 1.18.6, with pages that look the
+  same (`thirdparty/libcairo/ORIGIN`).
 
 ### Phase 7: build system and compilers
 
@@ -751,7 +778,7 @@ platform adapters (Windows, macOS, Linux, Android, web)
 | Package, smoke, standalone, server, browser checks | yes | yes | yes |
 | Android engine and builder | when it is touched | | |
 | AddressSanitizer, fuzzing | libFoundation when it is touched | yes | |
-| Exported names compared; old externals | yes (the externals on Windows and Linux) | yes | yes |
+| Exported names compared; old externals | yes | yes | yes |
 
 Compiler and analysis warnings are taken up part by part: write down what there is,
 refuse new ones, and work the list down.

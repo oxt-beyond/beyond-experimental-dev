@@ -385,10 +385,12 @@ void MCStack::destroywindowshape(void)
 	if (m_window_shape == nil)
 		return;
 	
-	delete[] m_window_shape -> data;
+	// OXT-Beyond: (MCImage::makewindowshape has the shape from MCMemoryNew; it was
+	//   freed with delete)
+	MCMemoryDeallocate(m_window_shape -> data);
 	if (m_window_shape -> handle != nil)
 		MCPlatformWindowMaskRelease((MCPlatformWindowMaskRef)m_window_shape -> handle);
-	delete m_window_shape;
+	MCMemoryDelete(m_window_shape);
 	m_window_shape = nil;
 }
 

@@ -1,0 +1,24 @@
+# The window that shows a resource of the Resource Center being downloaded
+# ("Downloading Resource") is a substack with no colours of its own, and
+# the Resource Center itself is white in the light appearance and in the
+# dark. On a Mac the window was drawn in the appearance's window colour all
+# the same: OpenXTalk Lite's dark mode did not give a substack its main
+# stack's colours. The engine now does, as LiveCode Community did
+# (MCObject::getforecolor), which would have turned this window white in
+# the dark appearance. It keeps the look it had on a Mac: the colour of
+# Home, which has none of its own, so the appearance's. On Windows and
+# Linux it has always been drawn in the Resource Center's white.
+file: Toolset/palettes/revresourcecenter.rev
+object: stack "revRCDownloadProgress"
+replace:
+|on preOpenStack|
+|   updateProgress 0|
+with:
+|on preOpenStack|
+|   -- OXT-Beyond: on a Mac this window has the appearance's colour, not the|
+|   -- white of the Resource Center, whose substack it is: Home has no|
+|   -- colour of its own|
+|   if the platform is "MacOS" then|
+|      set the backgroundColor of me to the effective backgroundColor of stack "Home"|
+|   end if|
+|   updateProgress 0|

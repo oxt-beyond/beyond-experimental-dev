@@ -184,6 +184,11 @@ on:
       - 'tools/ci/android_check.py'
       - 'tools/ci/android-check.livecodescript'
       - 'tools/ci/android-xtalk-tests.livecodescript'
+      - 'tools/ci/android-tests.livecodescript'
+      - 'tools/ci/android-tests-baseline-*.txt'
+      - 'tools/ci/android_tests.py'
+      - 'tools/ci/drawing_diff_android.py'
+      - 'tools/ci/drawing-changed-android.txt'
       - 'tools/ci/android_java.py'
       - 'tools/ci/android_engine.py'
       - 'tools/ci/android_runs.py'
@@ -201,12 +206,15 @@ on:
       - 'tools/ci/drag_drop_check.py'
       - 'tools/ci/grab-menu-check.livecodescript'
       - 'tools/ci/grab_menu_check.py'
+      - 'tools/ci/linux-print-check.livecodescript'
+      - 'tools/ci/linux_print_check.py'
       - 'tools/ci/line-selection-check.livecodescript'
       - 'tools/ci/line_selection_check.py'
       - 'tools/ci/clipboard_exchange_check.py'
       - 'tools/ci/x11_peer.py'
       - 'tools/ci/mac_exchange_check.py'
       - 'tools/ci/mac_peer.mm'
+      - 'tools/ci/mac_print_check.py'
       - 'tools/ci/wait-check.livecodescript'
       - 'tools/ci/wait_check.py'
       - 'tools/ci/check_elf_floor.py'
@@ -1271,8 +1279,10 @@ jobs:
       # build (tools/ci/drawing_diff.py; see the Linux package check's step
       # of that name, and there why the release is OXT-Beyond's own):
       # nothing a script can measure, no pixel and nothing in a printed PDF
-      # may differ. The pictures and PDFs of a difference are in the logs
+      # may differ, but for what drawing-changed-windows.txt says was
+      # changed. The pictures and PDFs of a difference are in the logs
       - name: Drawing diff with the newest release
+        id: drawing
         if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
         timeout-minutes: 15
         env:
@@ -1292,8 +1302,30 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "7z exited with code $LASTEXITCODE" }
           $old = Get-ChildItem -LiteralPath $base -Recurse -File -Filter standalone-community.exe | Select-Object -First 1
           if (-not $old) { throw "$tag's binaries hold no standalone-community.exe" }
-          python tools/ci/drawing_diff.py check --old $old.FullName --new win-x86_64-bin\standalone-community.exe --out "$env:RUNNER_TEMP\build-logs\drawing-diff"
+          "release=$($old.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          python tools/ci/drawing_diff.py check --old $old.FullName --new win-x86_64-bin\standalone-community.exe --changed tools/ci/drawing-changed-windows.txt --out "$env:RUNNER_TEMP\build-logs\drawing-diff"
           exit $LASTEXITCODE
+
+      # The same cards on paper, a page each: printed by that release and by
+      # this build with Windows' own printer, which prints into files
+      # (tools/ci/drawing_diff_printer.py). Less than a minute
+      - name: Printed cards, the newest release and this build
+        if: ${{ !cancelled() && steps.drawing.outputs.release != '' }}
+        timeout-minutes: 15
+        env:
+          RELEASE: ${{ steps.drawing.outputs.release }}
+        run: python tools/ci/drawing_diff_printer.py check --old "$env:RELEASE" --new win-x86_64-bin\standalone-community.exe --changed tools/ci/drawing-changed-windows.txt --out "$env:RUNNER_TEMP\build-logs\printed-cards"
+
+      # What a script has set before it prints, on the pages that come out, the
+      # size and place of each word on them, and both print dialogs, answered as
+      # somebody would (tools/ci/windows_print_check.py). With Windows' own
+      # printer, which prints into a file, and with two more that it adds for
+      # that: one with Polish and Chinese letters in its name, and one that
+      # can print without colours. About a minute
+      - name: Print and print dialogs
+        if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
+        timeout-minutes: 10
+        run: python tools/ci/windows_print_check.py --engine win-x86_64-bin\standalone-community.exe --more-printers --out "$env:RUNNER_TEMP\build-logs\print-check"
 
       # Externals that were made before this build, loaded into it and used
       # (tools/ci/old_externals_check.py): revXML, revZip, revSpeech, revDB
