@@ -31,6 +31,7 @@
             'test/test_memory.cpp',
             'test/test_name.cpp',
 			'test/test_proper-list.cpp',
+			'test/test_record.cpp',
 			'test/test_string.cpp',
 			'test/test_string_forms.cpp',
 			'test/test_text_reader.cpp',

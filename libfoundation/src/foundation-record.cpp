@@ -15,25 +15,57 @@
  along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include <foundation.h>
+#include <foundation-auto.h>
 
 #include "foundation-private.h"
 #include "foundation-hash.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
-static bool __check_conformance(MCTypeInfoRef p_typeinfo, const MCValueRef *p_values, uindex_t p_value_count, uindex_t& x_offset)
+// OXT-Beyond: the values were refused when they were of the right types, and
+// taken when they were not. The number of fields stayed zero, so a record that
+// was made had no room for them, and they were written behind it. As a copy of a
+// mutable record was made through here too, there was none either.
+static bool __check_conformance(MCTypeInfoRef p_typeinfo, const MCValueRef *p_values, uindex_t p_value_count)
 {
-    if (x_offset + p_typeinfo -> record . field_count > p_value_count)
+    if (p_typeinfo -> record . field_count > p_value_count)
         return MCErrorThrowGeneric(MCSTR("record does not conform to target type: not enough fields"));
     
     for(uindex_t i = 0; i < p_typeinfo -> record . field_count; i++)
-        if (MCTypeInfoConforms(MCValueGetTypeInfo(p_values[x_offset + i]), p_typeinfo -> record . fields[i] . type))
+        if (!MCTypeInfoConforms(MCValueGetTypeInfo(p_values[i]), p_typeinfo -> record . fields[i] . type))
             return MCErrorThrowGenericWithMessage(MCSTR("record field %{field} does not conform to target type %{type}"),
                                                   "field",
-                                                  p_values[x_offset + i],
+                                                  p_typeinfo -> record . fields[i] . name,
                                                   "type",
-                                                  p_typeinfo->record.fields[i].type,
+                                                  p_typeinfo -> record . fields[i] . type,
                                                   nullptr);
+    
+    return true;
+}
+
+// Makes a record with these values, one for each of the type's fields; without
+// values, each is null.
+static bool __MCRecordCreateWithValues(MCTypeInfoRef p_typeinfo, const MCValueRef *p_values, __MCRecord*& r_record)
+{
+    uindex_t t_field_count;
+    t_field_count = __MCRecordTypeInfoGetFieldCount(__MCTypeInfoResolve(p_typeinfo));
+    
+    MCAutoArray<MCValueRef> t_fields;
+    if (!t_fields . New(t_field_count))
+        return false;
+    
+    __MCRecord *self;
+    if (!__MCValueCreate(kMCValueTypeCodeRecord, self))
+        return false;
+    
+    for(uindex_t i = 0; i < t_field_count; i++)
+        t_fields[i] = MCValueRetain(p_values != nil ? p_values[i] : kMCNull);
+    
+    uindex_t t_count;
+    t_fields . Take(self -> fields, t_count);
+    self -> typeinfo = MCValueRetain(p_typeinfo);
+    
+    r_record = self;
     
     return true;
 }
@@ -43,85 +75,28 @@ bool MCRecordCreate(MCTypeInfoRef p_typeinfo, const MCValueRef *p_values, uindex
 {
 	MCAssert(p_values != nil || p_value_count == 0);
 
-    bool t_success;
-    t_success = true;
-    
     MCTypeInfoRef t_resolved_typeinfo;
     t_resolved_typeinfo = __MCTypeInfoResolve(p_typeinfo);
 
     MCAssert(MCTypeInfoIsRecord(t_resolved_typeinfo));
     
-    uindex_t t_offset = 0;
-    if (!__check_conformance(t_resolved_typeinfo, p_values, p_value_count, t_offset))
+    if (!__check_conformance(t_resolved_typeinfo, p_values, p_value_count))
         return false;
     
-    __MCRecord *self;
-    self = nil;
-    if (t_success)
-        t_success = __MCValueCreate(kMCValueTypeCodeRecord, self);
-    
-    // Here 'offset' will be the total count of all fields.
-    if (t_success)
-        t_success = MCMemoryNewArray(t_offset, self -> fields);
-    
-    if (t_success)
-    {
-        for(uindex_t i = 0; i < p_value_count; i++)
-            self -> fields[i] = MCValueRetain(p_values[i]);
-    
-        self -> typeinfo = MCValueRetain(p_typeinfo);
-    
-        r_record = self;
-    }
-    else
-    {
-        MCMemoryDeleteArray(self -> fields);
-        MCMemoryDelete(self);
-    }
-    
-    return t_success;
-    
+    return __MCRecordCreateWithValues(p_typeinfo, p_values, r_record);
 }
 
 MC_DLLEXPORT_DEF
 bool MCRecordCreateMutable(MCTypeInfoRef p_typeinfo, MCRecordRef& r_record)
 {
-    bool t_success;
-    t_success = true;
-    
-    MCTypeInfoRef t_resolved_typeinfo;
-    t_resolved_typeinfo = __MCTypeInfoResolve(p_typeinfo);
-
     MCAssert(MCTypeInfoIsRecord(p_typeinfo));
 
-    uindex_t t_field_count;
-    t_field_count = __MCRecordTypeInfoGetFieldCount(t_resolved_typeinfo);
+    if (!__MCRecordCreateWithValues(p_typeinfo, nil, r_record))
+        return false;
     
-    __MCRecord *self;
-    self = nil;
-    if (t_success)
-        t_success = __MCValueCreate(kMCValueTypeCodeRecord, self);
+    r_record -> flags |= kMCRecordFlagIsMutable;
     
-    if (t_success)
-        t_success = MCMemoryNewArray(t_field_count, self -> fields);
-    
-    if (t_success)
-    {
-        for(uindex_t i = 0; i < t_field_count; i++)
-            self -> fields[i] = MCValueRetain(kMCNull);
-        
-        self -> typeinfo = MCValueRetain (p_typeinfo);
-        self -> flags |= kMCRecordFlagIsMutable;
-        
-        r_record = self;
-    }
-    else
-    {
-        MCMemoryDeleteArray(self -> fields);
-        MCMemoryDelete(self);
-    }
-    
-    return t_success;
+    return true;
 }
 
 MC_DLLEXPORT_DEF
@@ -134,10 +109,7 @@ bool MCRecordCopy(MCRecordRef self, MCRecordRef& r_new_record)
         return true;
     }
     
-    MCTypeInfoRef t_resolved_typeinfo;
-    t_resolved_typeinfo = __MCTypeInfoResolve(self -> typeinfo);
-    
-    return MCRecordCreate(self -> typeinfo, self -> fields, __MCRecordTypeInfoGetFieldCount(t_resolved_typeinfo), r_new_record);
+    return __MCRecordCreateWithValues(self -> typeinfo, self -> fields, r_new_record);
 }
 
 MC_DLLEXPORT_DEF
@@ -158,25 +130,20 @@ bool MCRecordCopyAndRelease(MCRecordRef self, MCRecordRef& r_new_record)
         return true;
     }
     
-    MCTypeInfoRef t_resolved_typeinfo;
-    t_resolved_typeinfo = __MCTypeInfoResolve(self -> typeinfo);
-    
     // Otherwise make a copy of the data and then release the original
-    bool t_success;
-    t_success = MCRecordCreate(self -> typeinfo, self -> fields, __MCRecordTypeInfoGetFieldCount(t_resolved_typeinfo), r_new_record);
+    if (!__MCRecordCreateWithValues(self -> typeinfo, self -> fields, r_new_record))
+        return false;
+    
     MCValueRelease(self);
     
-    return t_success;
+    return true;
 }
 
 MC_DLLEXPORT_DEF
 bool MCRecordMutableCopy(MCRecordRef self, MCRecordRef& r_new_record)
 {
-    MCTypeInfoRef t_resolved_typeinfo;
-    t_resolved_typeinfo = __MCTypeInfoResolve(self -> typeinfo);
-    
     MCRecordRef t_new_self;
-    if (!MCRecordCreate(self -> typeinfo, self -> fields, __MCRecordTypeInfoGetFieldCount(t_resolved_typeinfo), t_new_self))
+    if (!__MCRecordCreateWithValues(self -> typeinfo, self -> fields, t_new_self))
         return false;
     
     t_new_self -> flags |= kMCRecordFlagIsMutable;
@@ -239,7 +206,11 @@ static bool __store_value(MCTypeInfoRef p_typeinfo, MCRecordRef self, MCNameRef 
             if (!MCTypeInfoConforms(MCValueGetTypeInfo(p_value), t_resolved_typeinfo -> record . fields[i] . type))
                 return MCErrorThrowGeneric(nil);
             
+            // (OXT-Beyond: the value that was there is let go again)
+            MCValueRef t_old_value;
+            t_old_value = self -> fields[i];
             self -> fields[i] = MCValueRetain(p_value);
+            MCValueRelease(t_old_value);
             return true;
         }
     
@@ -279,8 +250,8 @@ MCRecordEncodeAsArray(MCRecordRef record,
 		MCValueRef t_field_value;
 
 		if (!(MCRecordFetchValue (record, t_field_name, t_field_value) &&
-		      !MCArrayStoreValue (t_new_array, false,
-		                          t_field_name, t_field_value)))
+		      MCArrayStoreValue (t_new_array, false,
+		                         t_field_name, t_field_value)))
 		{
 			MCValueRelease (t_new_array);
 			return false;
