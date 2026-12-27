@@ -386,11 +386,14 @@ bool MCProperListPushElementOntoFront(MCProperListRef self, const MCValueRef p_v
 MC_DLLEXPORT_DEF
 bool MCProperListAppendList(MCProperListRef self, MCProperListRef p_value)
 {
-    if (MCProperListIsIndirect(p_value))
-        p_value = p_value -> contents;
-    
+    // (OXT-Beyond: asked before its contents are taken: they are self's own too,
+    // which gives them up before it adds to them)
     if (p_value != self)
+    {
+        if (MCProperListIsIndirect(p_value))
+            p_value = p_value -> contents;
         return MCProperListPushElementsOntoBack(self, p_value -> list, p_value -> length);
+    }
     
     MCAutoProperListRef t_list;
 	if (!MCProperListCopy(p_value, &t_list))
@@ -426,11 +429,12 @@ bool MCProperListInsertElement(MCProperListRef self, MCValueRef p_value, index_t
 MC_DLLEXPORT_DEF
 bool MCProperListInsertList(MCProperListRef self, MCProperListRef p_value, index_t p_index)
 {
-    if (MCProperListIsIndirect(p_value))
-        p_value = p_value -> contents;
-    
     if (p_value != self)
+    {
+        if (MCProperListIsIndirect(p_value))
+            p_value = p_value -> contents;
         return MCProperListInsertElements(self, p_value -> list, p_value -> length, p_index);
+    }
     
     MCAutoProperListRef t_list;
 	if (!MCProperListCopy(p_value, &t_list))
@@ -822,6 +826,10 @@ bool MCProperListSort(MCProperListRef self, bool p_reverse, MCProperListQuickSor
             return false;
 
     qsort(self -> list, self -> length, sizeof(MCValueRef), (int (*)(const void *, const void *))p_callback);
+    
+    // (OXT-Beyond: nothing was done with p_reverse)
+    if (p_reverse)
+        MCInplaceReverse(self -> list, self -> length);
 
     return true;
 }
@@ -882,11 +890,13 @@ bool MCProperListStableSort(MCProperListRef self, bool p_reverse, MCProperListCo
         if (!__MCProperListResolveIndirect(self))
             return false;
     
-    MCValueRef *t_temp_array = new (nothrow) MCValueRef[t_item_count];
+    MCAutoArray<MCValueRef> t_temp_array;
+    if (!t_temp_array . New(t_item_count))
+        return false;
     
-    MCProperListDoStableSort(self -> list, t_item_count, t_temp_array, p_reverse, p_callback, context);
-    
-    delete[] t_temp_array;
+    MCValueRef *t_temp;
+    t_temp = t_temp_array . Ptr();
+    MCProperListDoStableSort(self -> list, t_item_count, t_temp, p_reverse, p_callback, context);
     
     return true;
 }
@@ -1066,7 +1076,8 @@ void __MCProperListDestroy(__MCProperList *self, __MCNestedValues& x_nested)
 
 hash_t __MCProperListHash(__MCProperList *self)
 {
-	return (hash_t)self -> length;
+	// (OXT-Beyond: also of one that shares its contents with a copy)
+	return (hash_t)MCProperListGetLength(self);
 }
 
 bool __MCProperListIsEqualTo(__MCProperList *self, __MCProperList *other_self)
