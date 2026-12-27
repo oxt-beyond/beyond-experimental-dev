@@ -40,7 +40,7 @@ with tools/oxt/binfmt.py, and three things are checked:
             the engine requires (initialise_required_weak_link_<module>(),
             which ends the engine when it fails; "core" when dsklnxmain.cpp
             requires it at start-up, else "gui" or "core"), and the Pango
-            modules without which MCNewFontlist draws no text (lnxflst.cpp).
+            modules without which MCLinuxFonts draws no text (lnxflst.cpp).
   ldd       "ldd <file>" finds every library ("not found" is a failure),
             except KNOWN_UNRESOLVED below. Run it where the list's Debian
             packages are installed; a library that is missing from this
@@ -86,7 +86,7 @@ KNOWN_UNRESOLVED = (
 # code folders of LCB extensions (fnmatch: "*" also matches "/")
 NOT_LINUX = ('Runtime/Android/*', 'Extensions/*/code/*-android*/*')
 
-# The Pango modules MCNewFontlist::create loads (lnxflst.cpp); without them
+# The Pango modules MCLinuxFonts::open loads (lnxflst.cpp); without them
 # it falls back to MCDummyFontlist, which draws no text
 FONT_MODULES = ('pango', 'pangocairo', 'pangoft2')
 
@@ -184,7 +184,7 @@ def check_dlopen(repo, libs, gtk=2):
     for module in FONT_MODULES:
         if 'initialise_weak_link_%s()' % module not in fontlist:
             problems.append('lnxflst.cpp no longer loads the module %s: update FONT_MODULES' % module)
-        wanted.append((module, ('core', 'gui'), 'MCNewFontlist::create (lnxflst.cpp) draws no text without it'))
+        wanted.append((module, ('core', 'gui'), 'MCLinuxFonts::open (lnxflst.cpp) draws no text without it'))
     for module, need, why in wanted:
         sonames = modules.get(module)
         if not sonames:

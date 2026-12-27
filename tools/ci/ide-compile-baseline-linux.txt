@@ -5,7 +5,7 @@
 # None at present. Plugins/Quick Dictionary.livecode was listed here while
 # the Linux engine crashed (SIGSEGV) loading it without a user interface
 # (-ui): its main stack's textFont is "(System)", which
-# MCNewFontlist::getfont (engine/src/lnxflst.cpp) resolves through the GTK
+# MCLinuxFonts::make (engine/src/lnxflst.cpp) resolves through the GTK
 # theme, and without a screen the theme gave no family name. Setting the
 # textFont of any stack to "(System)" did the same. The engine now falls
 # back to its default family there.
