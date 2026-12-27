@@ -39,21 +39,22 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 MC_DLLEXPORT_DEF bool
 MCSRandomData (uindex_t p_length, MCDataRef & r_data)
 {
-	MCDataRef t_mutable;
+	if (p_length == 0)
+		return MCDataCreateWithBytes (nil, 0, r_data);
+
+	MCAutoArray<byte_t> t_bytes;
+	if (!t_bytes.New (p_length) ||
+	    !__MCSRandomBytes (t_bytes.Ptr (), p_length))
+		return false;
+
 	byte_t *t_buffer;
+	uindex_t t_length;
+	t_bytes.Take (t_buffer, t_length);
+	if (MCDataCreateWithBytesAndRelease (t_buffer, t_length, r_data))
+		return true;
 
-	if (!MCDataCreateMutable (p_length, t_mutable))
-		return false;
-
-	t_buffer = (byte_t *) MCDataGetBytePtr (t_mutable);
-
-	if (!__MCSRandomBytes (t_buffer, p_length))
-	{
-		MCValueRelease (t_mutable);
-		return false;
-	}
-
-	return MCDataCopyAndRelease (t_mutable, r_data);
+	MCMemoryDeleteArray (t_buffer);
+	return false;
 }
 
 MC_DLLEXPORT_DEF real64_t

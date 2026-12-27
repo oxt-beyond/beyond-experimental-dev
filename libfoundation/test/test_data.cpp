@@ -22,9 +22,14 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "foundation-private.h"
 
+#include "foundation-system.h"
+
+#include <string.h>
+
 // Binary data that something is added to: how its block gets larger
 // (__MCMemoryGrow), and that the bytes are right. The strings' tests of the
-// same are in test_string.cpp.
+// same are in test_string.cpp. Then searching in data that shares its bytes with
+// a copy, and putting it into itself.
 
 static const byte_t kPiece[] = { 0, 1, 0xFF, 3, 0x80, 5, 6 };
 
@@ -192,4 +197,137 @@ TEST(data, copy_and_release_lets_go_of_the_original)
     expect_pieces(t_copy, 1);
     MCValueRelease(t_copy);
     expect_pieces(*t_shared, 1);
+}
+
+// Data whose bytes are in another one that it shares them with. That is so with
+// mutable data that a copy was made of, until one of the two is changed.
+static MCDataRef MakeSharing(const char *p_bytes, MCDataRef& r_copy)
+{
+    MCDataRef t_data;
+    if (!MCDataCreateMutable(0, t_data) ||
+        !MCDataAppendBytes(t_data, (const byte_t *)p_bytes, uindex_t(strlen(p_bytes))) ||
+        !MCDataMutableCopy(t_data, r_copy))
+        return nullptr;
+    return t_data;
+}
+
+static MCDataRef MakeData(const char *p_bytes)
+{
+    MCDataRef t_data;
+    if (!MCDataCreateWithBytes((const byte_t *)p_bytes, uindex_t(strlen(p_bytes)), t_data))
+        return nullptr;
+    return t_data;
+}
+
+TEST(data, bytes_that_are_shared_are_found)
+{
+    MCAutoDataRef t_data, t_copy, t_plain;
+    t_data.Give(MakeSharing("one two one", &t_copy));
+    t_plain.Give(MakeData("one two one"));
+    MCAutoDataRef t_one, t_one_copy, t_two;
+    t_one.Give(MakeSharing("one", &t_one_copy));
+    t_two.Give(MakeData("two"));
+
+    for (MCDataRef t_in : {*t_data, *t_copy, *t_plain})
+    {
+        EXPECT_TRUE(MCDataContains(t_in, *t_two));
+        EXPECT_FALSE(MCDataBeginsWith(t_in, *t_two));
+        EXPECT_FALSE(MCDataEndsWith(t_in, *t_two));
+        for (MCDataRef t_what : {*t_one, *t_one_copy})
+        {
+            EXPECT_TRUE(MCDataContains(t_in, t_what));
+            EXPECT_TRUE(MCDataBeginsWith(t_in, t_what));
+            EXPECT_TRUE(MCDataEndsWith(t_in, t_what));
+
+            uindex_t t_index;
+            ASSERT_TRUE(MCDataFirstIndexOf(t_in, t_what, MCRangeMake(0, 11), t_index));
+            EXPECT_EQ(0u, t_index);
+            ASSERT_TRUE(MCDataFirstIndexOf(t_in, t_what, MCRangeMake(1, 10), t_index));
+            EXPECT_EQ(7u, t_index);
+            ASSERT_TRUE(MCDataLastIndexOf(t_in, t_what, MCRangeMake(0, 11), t_index));
+            EXPECT_EQ(8u, t_index);
+        }
+    }
+
+    // Two that are equal have the same hash, as in a set of unique values
+    EXPECT_TRUE(MCDataIsEqualTo(*t_data, *t_plain));
+    EXPECT_EQ(MCValueHash(*t_plain), MCValueHash(*t_data));
+    EXPECT_EQ(MCValueHash(*t_plain), MCValueHash(*t_copy));
+}
+
+TEST(data, the_first_place_is_looked_for_in_the_range_only)
+{
+    MCAutoDataRef t_data, t_needle;
+    t_data.Give(MakeData("aabbaabb"));
+    t_needle.Give(MakeData("bb"));
+
+    uindex_t t_index;
+    // (all of it has to be in the range)
+    EXPECT_FALSE(MCDataFirstIndexOf(*t_data, *t_needle, MCRangeMake(0, 2), t_index));
+    EXPECT_FALSE(MCDataFirstIndexOf(*t_data, *t_needle, MCRangeMake(0, 3), t_index));
+    EXPECT_FALSE(MCDataFirstIndexOf(*t_data, *t_needle, MCRangeMake(3, 4), t_index));
+    ASSERT_TRUE(MCDataFirstIndexOf(*t_data, *t_needle, MCRangeMake(0, 4), t_index));
+    EXPECT_EQ(2u, t_index);
+    ASSERT_TRUE(MCDataFirstIndexOf(*t_data, *t_needle, MCRangeMake(3, 5), t_index));
+    EXPECT_EQ(3u, t_index);
+    ASSERT_TRUE(MCDataFirstIndexOf(*t_data, *t_needle, MCRangeMake(3, UINDEX_MAX), t_index));
+    EXPECT_EQ(3u, t_index);
+    EXPECT_FALSE(MCDataFirstIndexOf(*t_data, *t_needle, MCRangeMake(9, 5), t_index));
+    EXPECT_FALSE(MCDataFirstIndexOf(*t_data, kMCEmptyData, MCRangeMake(0, 8), t_index));
+}
+
+TEST(data, can_be_put_into_itself_while_it_is_shared)
+{
+    for (int t_how = 0; t_how < 4; t_how++)
+    {
+        SCOPED_TRACE(t_how);
+        MCAutoDataRef t_data, t_copy;
+        t_data.Give(MakeSharing("abc", &t_copy));
+        ASSERT_TRUE(*t_data != nullptr);
+        switch (t_how)
+        {
+        case 0:
+            ASSERT_TRUE(MCDataAppend(*t_data, *t_data));
+            break;
+        case 1:
+            ASSERT_TRUE(MCDataPrepend(*t_data, *t_data));
+            break;
+        case 2:
+            ASSERT_TRUE(MCDataInsert(*t_data, 1, *t_data));
+            break;
+        default:
+            ASSERT_TRUE(MCDataReplace(*t_data, MCRangeMake(1, 1), *t_data));
+            break;
+        }
+        MCAutoDataRef t_expected;
+        t_expected.Give(MakeData(t_how < 2 ? "abcabc" : t_how == 2 ? "aabcbc" : "aabcc"));
+        EXPECT_TRUE(MCDataIsEqualTo(*t_data, *t_expected));
+        MCAutoDataRef t_before;
+        t_before.Give(MakeData("abc"));
+        EXPECT_TRUE(MCDataIsEqualTo(*t_copy, *t_before));
+    }
+}
+
+TEST(data, new_data_with_room_is_empty)
+{
+    MCAutoDataRef t_data;
+    ASSERT_TRUE(MCDataCreateMutable(1000, &t_data));
+    EXPECT_TRUE(MCDataIsEmpty(*t_data));
+    ASSERT_TRUE(MCDataAppendBytes(*t_data, kPiece, 7));
+    expect_pieces(*t_data, 1);
+}
+
+TEST(data, random_bytes_are_as_many_as_asked_for)
+{
+    for (size_t t_count : {size_t(0), size_t(1), size_t(33), size_t(5000)})
+    {
+        MCAutoDataRef t_data, t_other;
+        ASSERT_TRUE(MCSRandomData(uindex_t(t_count), &t_data));
+        ASSERT_TRUE(MCSRandomData(uindex_t(t_count), &t_other));
+        EXPECT_EQ(t_count, MCDataGetLength(*t_data));
+        EXPECT_FALSE(MCDataIsMutable(*t_data));
+        // (33 equal bytes come once in 2 to the 264th)
+        if (t_count >= 33)
+            EXPECT_FALSE(MCDataIsEqualTo(*t_data, *t_other));
+    }
 }

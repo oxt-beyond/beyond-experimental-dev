@@ -199,13 +199,10 @@ bool MCDataConvertStringToData(MCStringRef string, MCDataRef& r_data)
     {
         uindex_t t_native_length;
         const byte_t *t_data = (const byte_t *)MCStringGetNativeCharPtrAndLength(t_native_copy, t_native_length);
-        if (MCDataCreateWithBytes(t_data, t_native_length, r_data))
-        {
-            MCValueRelease(t_native_copy);
-            return true;
-        }
-        
-        return false;
+        bool t_created;
+        t_created = MCDataCreateWithBytes(t_data, t_native_length, r_data);
+        MCValueRelease(t_native_copy);
+        return t_created;
     }
     
     bool t_success;
@@ -225,11 +222,8 @@ bool MCDataConvertStringToData(MCStringRef string, MCDataRef& r_data)
         t_native_copy -> native_chars = nil;
         t_native_copy -> char_count = 0;
     }
-    else
-        MCMemoryDelete(self);
     
-    if (t_success)
-        MCValueRelease(t_native_copy);
+    MCValueRelease(t_native_copy);
     
     return t_success;
 }
@@ -315,6 +309,9 @@ bool MCDataCreateMutable(uindex_t p_initial_capacity, MCDataRef& r_data)
 	if (t_success)
 	{
         self->flags |= kMCDataFlagIsMutable;
+		// (OXT-Beyond: it is room for them, as in MCStringCreateMutable. The
+		// data had as many bytes at once, with whatever was in the memory.)
+		self->byte_count = 0;
 		r_data = self;
 	}
 	else
@@ -485,9 +482,8 @@ bool MCDataAppend(MCDataRef r_data, MCDataRef p_suffix)
     MCAssert(MCDataIsMutable(r_data));
     __MCAssertIsData(p_suffix);
     
-    if (__MCDataIsIndirect(p_suffix))
-        p_suffix = p_suffix -> contents;
-    
+    // (OXT-Beyond: asked before its contents are taken: they are r_data's own
+    // too, which gives them up before it adds to them)
     if (r_data == p_suffix)
     {
         // Must copy first the suffix
@@ -498,6 +494,9 @@ bool MCDataAppend(MCDataRef r_data, MCDataRef p_suffix)
         // Copy succeeded: can process recursively the appending, and then release the newly created suffix.
         return MCDataAppend(r_data, *t_suffix_copy);
     }
+    
+    if (__MCDataIsIndirect(p_suffix))
+        p_suffix = p_suffix -> contents;
     
     return MCDataAppendBytes(r_data, p_suffix -> bytes, p_suffix -> byte_count);
 }
@@ -534,9 +533,6 @@ bool MCDataPrepend(MCDataRef r_data, MCDataRef p_prefix)
     MCAssert(MCDataIsMutable(r_data));
     __MCAssertIsData(p_prefix);
     
-    if (__MCDataIsIndirect(p_prefix))
-        p_prefix = p_prefix -> contents;
-    
     if (r_data == p_prefix)
     {
         // Must copy first the prefix
@@ -547,6 +543,9 @@ bool MCDataPrepend(MCDataRef r_data, MCDataRef p_prefix)
         // Copy succeeded: can process recursively the appending, and then release the newly created suffix.
         return MCDataPrepend(r_data, *t_prefix_copy);
     }
+    
+    if (__MCDataIsIndirect(p_prefix))
+        p_prefix = p_prefix -> contents;
     
     return MCDataPrependBytes(r_data, p_prefix -> bytes, p_prefix -> byte_count);
 }
@@ -583,9 +582,6 @@ bool MCDataInsert(MCDataRef r_data, uindex_t p_at, MCDataRef p_new_data)
     MCAssert(MCDataIsMutable(r_data));
     __MCAssertIsData(p_new_data);
     
-    if (__MCDataIsIndirect(p_new_data))
-        p_new_data = p_new_data -> contents;
-    
     if (r_data == p_new_data)
     {
         // Must copy first the prefix
@@ -597,6 +593,9 @@ bool MCDataInsert(MCDataRef r_data, uindex_t p_at, MCDataRef p_new_data)
         // (OXT-Beyond: it was put in front, wherever p_at is)
         return MCDataInsert(r_data, p_at, *t_new_data_copy);
     }
+    
+    if (__MCDataIsIndirect(p_new_data))
+        p_new_data = p_new_data -> contents;
     
     return MCDataInsertBytes(r_data, p_at, p_new_data -> bytes, p_new_data -> byte_count);
 }
@@ -647,9 +646,6 @@ bool MCDataReplace(MCDataRef r_data, MCRange p_range, MCDataRef p_new_data)
 	MCAssert(MCDataIsMutable(r_data));
 	__MCAssertIsData(p_new_data);
     
-    if (__MCDataIsIndirect(p_new_data))
-        p_new_data = p_new_data -> contents;
-    
 	if (r_data == p_new_data)
 	{
         MCAutoDataRef t_new_data;
@@ -659,6 +655,9 @@ bool MCDataReplace(MCDataRef r_data, MCRange p_range, MCDataRef p_new_data)
         
         return MCDataReplace(r_data, p_range, *t_new_data);
     }
+    
+    if (__MCDataIsIndirect(p_new_data))
+        p_new_data = p_new_data -> contents;
     
     return MCDataReplaceBytes(r_data, p_range, p_new_data -> bytes, p_new_data -> byte_count);
 }
@@ -749,159 +748,118 @@ compare_t MCDataCompareTo(MCDataRef p_left, MCDataRef p_right)
     if (t_result != 0)
         return t_result;
     
-    return p_left -> byte_count - p_right -> byte_count;
+    // (Not by subtracting them: the difference can be more than a compare_t can
+    // say.)
+    if (p_left -> byte_count != p_right -> byte_count)
+        return p_left -> byte_count < p_right -> byte_count ? -1 : 1;
+    
+    return 0;
+}
+
+// OXT-Beyond: MCDataContains, MCDataBeginsWith, MCDataEndsWith and the two
+// searches took the bytes of data that shares them with a copy from where data
+// with bytes of its own has them, and found nothing. The search for the first
+// place went on to the end of the data, whatever the end of the range was. It
+// compared at each place, too; memchr() knows how to skip what can't be one.
+
+// Where the needle is in the bytes, first or last. It isn't empty.
+static bool __MCDataFindBytes(const byte_t *p_bytes, uindex_t p_byte_count, const byte_t *p_needle, uindex_t p_needle_byte_count, bool p_last, uindex_t& r_offset)
+{
+    if (p_byte_count < p_needle_byte_count)
+        return false;
+    
+    // The places it can begin at
+    uindex_t t_place_count;
+    t_place_count = p_byte_count - p_needle_byte_count + 1;
+    
+    if (p_last)
+    {
+        while (t_place_count-- > 0)
+            if (p_bytes[t_place_count] == p_needle[0] &&
+                memcmp(p_bytes + t_place_count, p_needle, p_needle_byte_count) == 0)
+            {
+                r_offset = t_place_count;
+                return true;
+            }
+        return false;
+    }
+    
+    const byte_t *t_place, *t_end;
+    t_place = p_bytes;
+    t_end = p_bytes + t_place_count;
+    while (t_place < t_end &&
+           (t_place = static_cast<const byte_t *>(memchr(t_place, p_needle[0], t_end - t_place))) != nil)
+    {
+        if (memcmp(t_place, p_needle, p_needle_byte_count) == 0)
+        {
+            r_offset = uindex_t(t_place - p_bytes);
+            return true;
+        }
+        t_place++;
+    }
+    return false;
+}
+
+// Where it is in that part of the data, from where the part begins. Empty is
+// nowhere.
+static bool __MCDataFind(MCDataRef p_data, MCDataRef p_needle, MCRange p_range, bool p_last, uindex_t& r_offset)
+{
+    __MCAssertIsData(p_data);
+    __MCAssertIsData(p_needle);
+    
+    if (__MCDataIsIndirect(p_data))
+        p_data = p_data -> contents;
+    if (__MCDataIsIndirect(p_needle))
+        p_needle = p_needle -> contents;
+    
+    if (p_needle -> byte_count == 0)
+        return false;
+    
+    __MCDataClampRange(p_data, p_range);
+    
+    return __MCDataFindBytes(p_data -> bytes + p_range . offset, p_range . length, p_needle -> bytes, p_needle -> byte_count, p_last, r_offset);
 }
 
 MC_DLLEXPORT_DEF
 bool MCDataContains(MCDataRef p_data, MCDataRef p_needle)
 {
-	__MCAssertIsData(p_data);
-	__MCAssertIsData(p_needle);
-
-    uindex_t t_needle_byte_count, t_byte_count;
-    t_needle_byte_count = p_needle -> byte_count;
-    t_byte_count = p_data -> byte_count;
-    
-    if (t_needle_byte_count > t_byte_count)
-        return false;
-    
-    const byte_t *t_bytes;
-    t_bytes = p_data -> bytes;
-    
-    bool t_found = false;
-    for (uindex_t i = 0; i < t_byte_count - t_needle_byte_count + 1; i++)
-        if (MCMemoryCompare(t_bytes++, p_needle -> bytes, sizeof(byte_t) * t_needle_byte_count) == 0)
-        {
-            t_found = true;
-            break;
-        }
-    
-    return t_found;
+    // Empty is in everything
+    uindex_t t_offset;
+    return MCDataIsEmpty(p_needle) ||
+        __MCDataFind(p_data, p_needle, MCRangeMake(0, UINDEX_MAX), false, t_offset);
 }
 
 MC_DLLEXPORT_DEF
 bool MCDataBeginsWith(MCDataRef p_data, MCDataRef p_needle)
 {
-	__MCAssertIsData(p_data);
-	__MCAssertIsData(p_needle);
-
-    uindex_t t_needle_byte_count, t_byte_count;
-    t_needle_byte_count = p_needle -> byte_count;
-    t_byte_count = p_data -> byte_count;
+    uindex_t t_byte_count;
+    t_byte_count = MCDataGetLength(p_needle);
     
-    if (t_needle_byte_count > t_byte_count)
-        return false;
-    
-    return MCMemoryCompare(p_data -> bytes, p_needle -> bytes, sizeof(byte_t) * t_needle_byte_count) == 0;
+    return t_byte_count <= MCDataGetLength(p_data) &&
+        MCMemoryCompare(MCDataGetBytePtr(p_data), MCDataGetBytePtr(p_needle), t_byte_count) == 0;
 }
 
 MC_DLLEXPORT_DEF
 bool MCDataEndsWith(MCDataRef p_data, MCDataRef p_needle)
 {
-	__MCAssertIsData(p_data);
-	__MCAssertIsData(p_needle);
-
-    uindex_t t_needle_byte_count, t_byte_count;
-    t_needle_byte_count = p_needle -> byte_count;
-    t_byte_count = p_data -> byte_count;
+    uindex_t t_data_byte_count, t_byte_count;
+    t_data_byte_count = MCDataGetLength(p_data);
+    t_byte_count = MCDataGetLength(p_needle);
     
-    if (t_needle_byte_count > t_byte_count)
-        return false;
-    
-    return MCMemoryCompare(p_data -> bytes + t_byte_count - t_needle_byte_count, p_needle -> bytes, sizeof(byte_t) * t_needle_byte_count) == 0;
+    return t_byte_count <= t_data_byte_count &&
+        MCMemoryCompare(MCDataGetBytePtr(p_data) + t_data_byte_count - t_byte_count, MCDataGetBytePtr(p_needle), t_byte_count) == 0;
 }
 
 MC_DLLEXPORT_DEF
 bool MCDataFirstIndexOf(MCDataRef p_data, MCDataRef p_chunk, MCRange p_range, uindex_t& r_index)
 {
-	__MCAssertIsData(p_data);
-	__MCAssertIsData(p_chunk);
-	
-	__MCDataClampRange(p_data, p_range);
-	
-	if (p_range.length == 0)
-		return false;
-    
-    uindex_t t_limit, t_chunk_byte_count, t_data_byte_count;
-    t_chunk_byte_count = MCDataGetLength(p_chunk);
-	t_data_byte_count = MCDataGetLength(p_data);
-	
-	if (t_chunk_byte_count == 0)
-		return false;
-	else if (t_data_byte_count < t_chunk_byte_count)
-		return false;
-	else if (p_range.length < t_chunk_byte_count)
-		return false;
-
-	// OXT-Beyond: the last place the chunk can begin is its own length
-	// before the end of the data, whatever the range's offset. The limit
-	// was the offset more than that, so a search that began past the
-	// start (byteOffset with bytes to skip) and found nothing compared
-	// up to that many bytes beyond the data's end: a find in whatever lay
-	// there, or a crash (met on an Intel Mac, signal 11 in memcmp).
-	t_limit = t_data_byte_count - t_chunk_byte_count + 1;
-    
-    const byte_t *t_bytes = MCDataGetBytePtr(p_data);
-    const byte_t *t_chunk_bytes = MCDataGetBytePtr(p_chunk);
-    
-    uindex_t t_offset, t_result;
-    t_result = 0;
-    
-    bool t_found;
-    t_found = false;
-    
-    for (t_offset = p_range . offset; t_offset < t_limit; t_offset++)
-        if (MCMemoryCompare(t_bytes + t_offset, t_chunk_bytes, sizeof(byte_t) * t_chunk_byte_count) == 0)
-        {
-            t_result = t_offset - p_range . offset;
-            t_found = true;
-            break;
-        }
-    
-    r_index = t_result;
-    return t_found;
+    return __MCDataFind(p_data, p_chunk, p_range, false, r_index);
 }
 
-MC_DLLEXPORT_DEF bool
-MCDataLastIndexOf (MCDataRef self,
-                   MCDataRef p_needle,
-                   MCRange p_range,
-                   uindex_t & r_offset)
+MC_DLLEXPORT_DEF
+bool MCDataLastIndexOf(MCDataRef p_data, MCDataRef p_chunk, MCRange p_range, uindex_t& r_index)
 {
-	const byte_t *t_needle = MCDataGetBytePtr (p_needle);
-	uindex_t t_needle_len = MCDataGetLength (p_needle);
-
-	/* Empty data is never found */
-	if (0 == t_needle_len)
-		return false;
-
-	__MCDataClampRange (self, p_range);
-
-	/* If the range is too short to contain the needle, the needle clearly
-	 * can't be found. */
-	if (p_range.length < t_needle_len)
-		return false;
-
-	const byte_t *t_haystack = MCDataGetBytePtr (self);
-
-	for (uindex_t t_roffset = t_needle_len - 1;
-	     t_roffset < p_range.length;
-	     ++t_roffset)
-	{
-		/* Offset of first byte of match, relative to start of range
-		 * (i.e. t_offset = 0 for the first byte) */
-		uindex_t t_offset = p_range.length - t_roffset - 1;
-
-		uindex_t t_haystack_offset = p_range.offset + t_offset;
-
-		if (0 == MCMemoryCompare (t_haystack + t_haystack_offset, t_needle,
-		                          sizeof(byte_t) * t_needle_len))
-		{
-			r_offset = t_offset;
-			return true;
-		}
-	}
-	return false;
+    return __MCDataFind(p_data, p_chunk, p_range, true, r_index);
 }
 
 static void __MCDataClampRange(MCDataRef p_data, MCRange& x_range)
@@ -1069,6 +1027,10 @@ bool __MCDataIsEqualTo(__MCData *self, __MCData *p_other_data)
 
 hash_t __MCDataHash(__MCData *self)
 {
+    // (OXT-Beyond: also of data that shares its bytes with a copy)
+    if (__MCDataIsIndirect(self))
+        self = self -> contents;
+    
     return MCHashBytes(self -> bytes, self -> byte_count);
 }
 
