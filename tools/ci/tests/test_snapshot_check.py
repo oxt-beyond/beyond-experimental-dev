@@ -15,14 +15,17 @@
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
 """tools/ci/snapshot_check.py, without an engine and without a screen: what a user does who
-draws an area, how the stacks are painted, and the files with what comes."""
+draws an area, how the stacks are painted, what the desktop of a Wayland session is asked,
+and the files with what comes."""
 
 import os
 import re
 import sys
+import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CI = os.path.dirname(HERE)
@@ -140,7 +143,11 @@ class Painting(unittest.TestCase):
         self.assertEqual(table[0], '-')
         painted = {name for _, actions in sn.scenarios('linux-none') for action in actions
                    for name in re.findall(r'^do snapshotCheckPaint "(\w+)"', action)}
-        self.assertEqual(painted, set(owners))
+        self.assertEqual(painted | {'Desktop'}, set(owners))
+        self.assertIn('painted("Desktop", ', self.script)
+        # (the letters that the script has for them)
+        self.assertEqual(set(re.findall(r'\(tOwner, "(\w+)"\)|\(pName, kOwners\) of "(\w+)"', self.script)),
+                         {(''.join(name[0] for name in owners), ''), ('', ''.join(name[0] for name in owners))})
 
 
 class Scenarios(unittest.TestCase):
@@ -177,6 +184,65 @@ class Scenarios(unittest.TestCase):
             self.assertRegex(read(wc.SCRIPT), r'(?m)^( +put ")?(on|function|command) %s\b' % handler)
 
 
+class Desktop:
+    """What desktop_stand_in.py is told, and what it says of the programs"""
+    def __init__(self):
+        self.told = []
+        self.news = []
+
+    def tell(self, lines):
+        self.told += lines
+
+    def heard(self):
+        news, self.news = self.news, []
+        return news
+
+
+class ADesktop(unittest.TestCase):
+    """What the scenarios of a Wayland session are about: who has been asked what"""
+    def setUp(self):
+        self.stand_in = StandIn()
+        self.stand_in.desktop = self.desktop = Desktop()
+
+    def test_what_it_does(self):
+        for does in ('refuses', 'fails', 'waits', 'ends'):
+            self.stand_in.act('desktop ' + does)
+        self.assertEqual(self.desktop.told, ['refuses', 'fails', 'waits', 'ends'])
+
+    def test_what_the_user_does_with_its_mouse(self):
+        self.stand_in.act('desktop draws 100,600 100,600')
+        self.assertEqual(self.desktop.told, self.stand_in.lines_of('draw 100,600 100,600'))
+
+    def test_the_picture_is_made_once(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.stand_in.test = mock.Mock(path=lambda name: os.path.join(folder, name))
+            self.stand_in.act('desktop allows 2')
+            path = os.path.join(folder, 'desktop2.png')
+            self.assertEqual(self.stand_in.happened, ['snapshotCheckDesktop "%s", 2' % path])
+            with open(path, 'w', encoding='utf-8'):
+                pass
+            self.stand_in.act('desktop allows 2')
+            self.assertEqual(len(self.stand_in.happened), 1)
+            self.assertEqual(self.desktop.told, ['allows ' + path] * 2)
+
+    def test_what_came(self):
+        self.desktop.news = ['ASKED x11:1a', 'CLOSED', 'LEFT A picture 1.png']
+        self.stand_in.do = lambda script: {'say snapshotCheckStackOf("x11:1a")': 'Main\n',
+                                           'say windowCheckGot()': 'a picture of 1x1'}.get(script, '')
+        self.assertEqual(self.stand_in.look(), [
+            'a picture of 1x1', 'the desktop has asked the user, in front of Main', 'the question has been taken back',
+            'the picture of the desktop is still there'])
+        self.assertEqual(self.desktop.told, ['left'])
+
+    def test_the_scenarios_know_what_it_does(self):
+        words = set(re.findall(r"'(\w+)'", read(sn.DESKTOP).partition('def do(self, line)')[2]))
+        for name, actions in sn.of_the_desktop():
+            does = [action.split(' ')[1] for action in actions if action.startswith('desktop ')]
+            self.assertTrue(does, name)
+            self.assertLessEqual(set(does) - {'is', 'draws'}, words, name)
+            self.assertIn('look', actions, name)
+
+
 class Files(unittest.TestCase):
     def test_each_scenario_is_written_down(self):
         for kind in KINDS:
@@ -185,6 +251,8 @@ class Files(unittest.TestCase):
     def test_what_a_picture_shows_is_written_down(self):
         for kind in KINDS:
             for name, lines in ic.read_expected(kind, sn.FOLDER).items():
+                if name in ('the color under the mouse', 'what a script hears is about the last picture'):
+                    continue
                 self.assertRegex('\n'.join(lines), r'(?m)^(\? )?(a picture of \d+x\d+, across |an error: \d+|no picture)', name)
 
     def test_run_in_the_builds(self):

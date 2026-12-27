@@ -837,18 +837,39 @@ def checks(platform, kind, words, record=None, part=0, parts=1, *, windows=Windo
     return out
 
 
+# The bus of a Wayland session. It starts no program that this computer has for others to ask,
+# such as the desktop's own portal: what answers there is what a check has started
+BUS = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <type>session</type>
+  <listen>unix:tmpdir=/tmp</listen>
+  <policy context="default">
+    <allow send_destination="*" eavesdrop="true"/>
+    <allow eavesdrop="true"/>
+    <allow own="*"/>
+  </policy>
+</busconfig>
+"""
+
+
 def start_wayland(folder):
     """A Wayland session, and what a program in it has in its environment"""
     os.mkdir(folder, 0o700)
     env = {name: value for name, value in os.environ.items() if name not in ('DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY')}
     env.update(XDG_RUNTIME_DIR=folder, XDG_SESSION_TYPE='wayland')
     said = os.path.join(folder, 'said')
+    bus = os.path.join(folder, 'bus.conf')
+    with open(bus, 'w', encoding='utf-8') as f:
+        f.write(BUS)
     # (mutter starts this in the session. It ends Xwayland when no program needs it any more,
     # and the last xprop here always does)
     tells = ('until xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id"; do sleep 0.05; done; '
-             'printf "%s\\n" "$DISPLAY" "$XAUTHORITY" "$WAYLAND_DISPLAY" > "$0.new"; mv "$0.new" "$0"; '
+             'printf "%s\\n" "$DISPLAY" "$XAUTHORITY" "$WAYLAND_DISPLAY" "$DBUS_SESSION_BUS_ADDRESS" > "$0.new"; '
+             'mv "$0.new" "$0"; '
              'exec xprop -root -spy _NET_SUPPORTING_WM_CHECK')
-    session = subprocess.Popen(['dbus-run-session', '--'] + MANAGERS['wayland'] + ['--', 'sh', '-c', tells, said],
+    session = subprocess.Popen(['dbus-run-session', '--config-file=' + bus, '--'] + MANAGERS['wayland'] +
+                               ['--', 'sh', '-c', tells, said],
                                env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                start_new_session=True)
     end = time.time() + 30
@@ -858,7 +879,7 @@ def start_wayland(folder):
             raise RuntimeError('the Wayland session did not start')
         time.sleep(0.05)
     with open(said, encoding='utf-8') as f:
-        env.update(zip(('DISPLAY', 'XAUTHORITY', 'WAYLAND_DISPLAY'), f.read().splitlines()))
+        env.update(zip(('DISPLAY', 'XAUTHORITY', 'WAYLAND_DISPLAY', 'DBUS_SESSION_BUS_ADDRESS'), f.read().splitlines()))
     return session, env
 
 

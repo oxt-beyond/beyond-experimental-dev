@@ -28,6 +28,7 @@ import re
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree
 from unittest import mock
 
 CI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -411,13 +412,20 @@ class AWaylandSession(unittest.TestCase):
         return wc.start_wayland(os.path.join(self.folder, 'runtime'))
 
     def test_what_a_program_in_it_has(self):
-        self.stands_in('dbus-run-session', '[ "$1 $2" = "-- mutter" ] || exit 1\n'
+        self.stands_in('dbus-run-session', 'cp "${1#--config-file=}" "$XDG_RUNTIME_DIR/config" || exit 1\n'
+                                           '[ "$2 $3" = "-- mutter" ] || exit 1\n'
                                            'while [ "$2" != sh ]; do shift; done; shift\n'
-                                           'export DISPLAY=:7 XAUTHORITY=/x/auth WAYLAND_DISPLAY=wayland-0; exec "$@"')
+                                           'export DISPLAY=:7 XAUTHORITY=/x/auth WAYLAND_DISPLAY=wayland-0\n'
+                                           'export DBUS_SESSION_BUS_ADDRESS=unix:path=/x/bus; exec "$@"')
         session, env = self.start()
         self.assertIsNone(session.poll())
-        self.assertEqual([env[name] for name in ('DISPLAY', 'XAUTHORITY', 'WAYLAND_DISPLAY', 'XDG_SESSION_TYPE')],
-                         [':7', '/x/auth', 'wayland-0', 'wayland'])
+        self.assertEqual([env[name] for name in ('DISPLAY', 'XAUTHORITY', 'WAYLAND_DISPLAY', 'XDG_SESSION_TYPE',
+                                                 'DBUS_SESSION_BUS_ADDRESS')],
+                         [':7', '/x/auth', 'wayland-0', 'wayland', 'unix:path=/x/bus'])
+        # the bus starts nothing that this computer has for others to ask
+        with open(os.path.join(self.folder, 'runtime', 'config'), encoding='utf-8') as f:
+            config = xml.etree.ElementTree.fromstring(f.read())
+        self.assertEqual({child.tag for child in config}, {'type', 'listen', 'policy'})
         self.assertEqual(env['XDG_RUNTIME_DIR'], os.path.join(self.folder, 'runtime'))
         wc.end_wayland(session)
         self.assertIsNotNone(session.poll())

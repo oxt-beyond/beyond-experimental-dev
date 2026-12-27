@@ -25,8 +25,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 -- in a row can be of one colour, as those of a title bar are, and no more than ten)
 constant kEnough = 11
 -- Whose pixel it is, by its blue (a Mac's screen alters a colour a little)
-constant kOwners = "Main,Other"
-constant kBlues = "255,160"
+constant kOwners = "Main,Other,Desktop"
+constant kBlues = "255,160,96"
 
 -- Black and white one after the other, in an order in which no ten are the same as ten
 -- others (a linear feedback shift register's): across it is the red of a pixel, and down it
@@ -43,23 +43,8 @@ end snapshotCheckStart
 -- The stack shows an image of that, each pixel of it so many times as wide and as high.
 -- (Then a picture of half the size shows places that are half as far apart.)
 on snapshotCheckPaint pName, pTimes
-   local tBlue, tBit, tBlack, tWhite, tPixels
-   put numToByte(item itemOffset(pName, kOwners) of kBlues) into tBlue
-   repeat for each char tBit in char 1 to (the width of stack pName div pTimes) of sBits
-      repeat pTimes times
-         put numToByte(0) & numToByte(255 * tBit) & numToByte(0) & tBlue after tBlack
-         put numToByte(0) & numToByte(255 * tBit) & numToByte(255) & tBlue after tWhite
-      end repeat
-   end repeat
-   repeat for each char tBit in char 1 to (the height of stack pName div pTimes) of sBits
-      repeat pTimes times
-         if tBit is 1 then
-            put tWhite after tPixels
-         else
-            put tBlack after tPixels
-         end if
-      end repeat
-   end repeat
+   local tPixels
+   put painted(pName, the width of stack pName, the height of stack pName, pTimes) into tPixels
    lock screen
    set the defaultStack to pName
    create image "paint"
@@ -71,6 +56,68 @@ on snapshotCheckPaint pName, pTimes
    windowCheckSettle
    get windowCheckGot()
 end snapshotCheckPaint
+
+-- (Black is where there is no more of it: only the screen is so wide and high)
+private function painted pName, pWidth, pHeight, pTimes
+   local tBlue, tBit, tBlack, tWhite, tNothing, tPixels
+   put numToByte(item itemOffset(pName, kOwners) of kBlues) into tBlue
+   repeat for each char tBit in char 1 to (pWidth div pTimes) of sBits
+      repeat pTimes times
+         put numToByte(0) & numToByte(255 * tBit) & numToByte(0) & tBlue after tBlack
+         put numToByte(0) & numToByte(255 * tBit) & numToByte(255) & tBlue after tWhite
+      end repeat
+   end repeat
+   repeat pWidth - the number of bytes in tBlack div 4 times
+      put numToByte(0) & numToByte(0) & numToByte(0) & numToByte(0) after tNothing
+   end repeat
+   put tNothing after tBlack
+   put tNothing after tWhite
+   repeat for each char tBit in char 1 to (pHeight div pTimes) of sBits
+      repeat pTimes times
+         if tBit is 1 then
+            put tWhite after tPixels
+         else
+            put tBlack after tPixels
+         end if
+      end repeat
+   end repeat
+   put empty into tNothing
+   repeat pWidth times
+      put numToByte(0) & numToByte(0) & numToByte(0) & numToByte(0) after tNothing
+   end repeat
+   repeat pHeight - the number of bytes in tPixels div (pWidth * 4) times
+      put tNothing after tPixels
+   end repeat
+   return tPixels
+end painted
+
+-- A picture of the screen for the desktop to give (desktop_stand_in.py), which is not what
+-- the windows show. The desktop can have more pixels than the screen that programs with X11
+-- know: so many times as many across, and down
+on snapshotCheckDesktop pFile, pTimes
+   local tWidth, tHeight
+   put item 3 of the screenRect * pTimes into tWidth
+   put item 4 of the screenRect * pTimes into tHeight
+   lock screen
+   set the defaultStack to "Exchange"
+   create image
+   set the rect of the last image to 0, 0, tWidth, tHeight
+   set the imageData of the last image to painted("Desktop", tWidth, tHeight, pTimes)
+   export the last image to file pFile as PNG
+   delete the last image
+   unlock screen
+end snapshotCheckDesktop
+
+-- Which stack has this window, as the desktop hears of it ("x11:" and the number, in hex)
+function snapshotCheckStackOf pWindow
+   local tStack
+   repeat for each line tStack in the openStacks
+      if the windowId of stack tStack is baseConvert(item 2 of replaceText(pWindow, ":", comma), 16, 10) then
+         return tStack
+      end if
+   end repeat
+   return pWindow
+end snapshotCheckStackOf
 
 -- Takes a picture, and says what is in it
 on snapshotCheckTake pWhat
@@ -108,6 +155,28 @@ on snapshotCheckExport pWhat
    end try
 end snapshotCheckExport
 
+-- What the result is after each of these pictures, when no message changes it: that of the
+-- command before them, unless there is something to say about the picture
+on snapshotCheckResults pPictures
+   local tPicture, tLines, tResults
+   put "snapshotCheckCommand" into tLines
+   repeat for each line tPicture in pPictures
+      put return & "import snapshot" && tPicture & return & "put quote & the result & quote & return after tResults" & \
+            return & "delete the last image" after tLines
+   end repeat
+   set the defaultStack to "Exchange"
+   lock messages
+   do tLines
+   unlock messages
+   repeat for each line tPicture in tResults
+      windowCheckSay "the result:" && tPicture
+   end repeat
+end snapshotCheckResults
+
+on snapshotCheckCommand
+   return "of a command"
+end snapshotCheckCommand
+
 private command sayPicture
    local tData, tWidth, tHeight, tRow, tColumn, tAcross, tDown, tAt, tOut
    put the width of the last image into tWidth
@@ -139,7 +208,7 @@ end sayPicture
 private function othersIn pData, pWidth, pName, pColumn, pRow
    local tOwner, tLine, tLength, tRow, tBit, tAt, tRight, tCount, tOthers
    set the caseSensitive to true
-   put char itemOffset(pName, kOwners) of "MO" into tOwner
+   put char itemOffset(pName, kOwners) of "MOD" into tOwner
    put pWidth * 4 into tLength
    put 0 into tOthers
    repeat with tRow = 0 to the number of bytes in pData div tLength - 1
@@ -165,7 +234,7 @@ private function pixelAt pData, pAt, pColor
    local tValue, tBlue
    put byteToNum(byte pAt + pColor of pData) into tValue
    put byteToNum(byte pAt + 4 of pData) into tBlue
-   return char (tValue div 128 + 1) of "01" & char (tBlue div 64 + 1) of "--OM"
+   return char (tValue div 128 + 1) of "01" & char (tBlue div 64 + 1) of "-DOM"
 end pixelAt
 
 -- Which parts of which stacks are one after the other there
@@ -194,7 +263,7 @@ private function placesAlong pPixels
       if tCount >= kEnough then
          if tOther > 0 then put ", then" && tOther && "of something else" after tOut
          put 0 into tOther
-         put ", then" && item offset(tOwner, "MO") of kOwners && tFirst - 1 && "to" && tFirst + tCount - 2 after tOut
+         put ", then" && item offset(tOwner, "MOD") of kOwners && tFirst - 1 && "to" && tFirst + tCount - 2 after tOut
          add tCount to tAt
       else
          add 1 to tOther

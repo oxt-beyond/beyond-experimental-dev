@@ -110,12 +110,12 @@ def png(width, height, colour, rest=0):
 
 
 class Other:
-    """The other program, while it runs"""
-    def __init__(self, test, args):
+    """The other program, while it runs, or one more with this command"""
+    def __init__(self, test, args, command=None):
         test.others += 1
         self.out = test.path('other%d' % test.others)
         with open(self.out, 'wb') as out:
-            self.proc = subprocess.Popen(test.other_command() + args, stdin=subprocess.PIPE,
+            self.proc = subprocess.Popen((command or test.other_command()) + args, stdin=subprocess.PIPE,
                                          stdout=out, stderr=subprocess.STDOUT, env=test.env)
 
     def lines(self):

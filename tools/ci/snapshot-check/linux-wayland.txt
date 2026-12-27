@@ -5,6 +5,7 @@ an area of the screen
   a picture of 100x80, across Main 20 to 119; down Main 20 to 99
 
 an area that goes beyond the window
+  the result: screen not available
   a picture of 110x120, across 50 of something else, then Main 0 to 59; down 50 of something else, then Main 0 to 69
 
 an area of two windows
@@ -90,6 +91,7 @@ a user draws an area from its other end
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a user draws an area that goes beyond the window
+  the result: screen not available
   a picture of 111x121, across 50 of something else, then Main 0 to 60; down 50 of something else, then Main 0 to 70
   done: snapshotCheckTake ""
   --
@@ -114,6 +116,7 @@ a user clicks
   a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a user clicks beside the window
+  the result: screen not available
   a picture of 1280x1024, across 1280 of something else; down 1024 of something else
   done: snapshotCheckTake ""
   --
@@ -195,3 +198,109 @@ a stack is to be closed while a user draws
   focusOut of Other
   resumeStack of Main
   focusIn of Main
+
+the user lets a script see the screen
+  a picture of 110x120, across Desktop 150 to 259; down Desktop 100 to 219
+  the desktop has asked the user, in front of Main
+
+the user lets a script see all of the screen
+  a picture of 1280x1024, across Desktop 0 to 1009, then 270 of something else; down Desktop 0 to 1009, then 14 of something else
+  the desktop has asked the user, in front of Main
+
+the desktop has twice as many pixels
+  a picture of 110x120, across Desktop 150 to 259; down Desktop 100 to 219
+  the desktop has asked the user, in front of Main
+
+data of an area of the screen that the user lets a script see
+  a picture of 110x120, across Desktop 150 to 259; down Desktop 100 to 219
+  the desktop has asked the user, in front of Main
+
+the user does not let a script see the screen
+  the result: screen not allowed
+  a picture of 110x120, across 50 of something else, then Main 0 to 59; down 50 of something else, then Main 0 to 69
+  the desktop has asked the user, in front of Main
+
+data of an area that the user does not let a script see
+  the result: screen not allowed
+  a picture of 110x120, across 50 of something else, then Main 0 to 59; down 50 of something else, then Main 0 to 69
+  the desktop has asked the user, in front of Main
+
+the desktop has lost the picture
+  the result: screen not available
+  a picture of 110x120, across 50 of something else, then Main 0 to 59; down 50 of something else, then Main 0 to 69
+  the desktop has asked the user, in front of Main
+
+a script sees its own windows without a question
+  a picture of 100x80, across Main 20 to 119; down Main 20 to 99
+  --
+  a picture of 80x70, across Other 40 to 119; down Other 10 to 79
+  --
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199
+  --
+  a picture of 320x220, across Other 0 to 319; down Other 0 to 219
+  --
+  a picture of 140x110, across 20 of something else, then Main 0 to 119; down 10 of something else, then Main 0 to 99
+
+a script sees the title bar of its window without a question
+  a picture of 300x237, across Main 0 to 299; down 37 of something else, then Main 0 to 199
+
+what a script hears is about the last picture
+  the result: "of a command"
+  the result: "screen not allowed"
+  the result: ""
+  the desktop has asked the user, in front of Main
+
+a window of another program is in front
+  the result: screen not allowed
+  a picture of 300x200, across 100 of something else, then Main 100 to 299; down Main 0 to 199
+  the desktop has asked the user, in front of Main
+  --
+  a picture of 100x80, across Main 120 to 219; down Main 20 to 99
+  --
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199
+
+its own window is minimized there
+  suspendStack of Main
+  focusOut of Main
+  a picture of 100x80, across Desktop 220 to 319; down Desktop 170 to 249
+  the desktop has asked the user, in front of Main
+
+the color under the mouse
+  0,0,0
+  255
+
+the user presses Escape at the question
+  the result: screen not allowed
+  a picture of 110x120, across 50 of something else, then Main 0 to 59; down 50 of something else, then Main 0 to 69
+  done: snapshotCheckTake "from rect 150,100,260,220"
+  the desktop has asked the user, in front of Main
+  the question has been taken back
+
+the user clicks beside the question
+  the result: screen not allowed
+  a picture of 110x120, across 50 of something else, then Main 0 to 59; down 50 of something else, then Main 0 to 69
+  done: snapshotCheckTake "from rect 150,100,260,220"
+  mouseDown(1) of Main
+  mouseUp(1) of Main
+  the desktop has asked the user, in front of Main
+  the question has been taken back
+
+the desktop ends while the user is asked
+  the result: screen not available
+  a picture of 110x120, across 50 of something else, then Main 0 to 59; down 50 of something else, then Main 0 to 69
+  done: snapshotCheckTake "from rect 150,100,260,220"
+  the desktop has asked the user, in front of Main
+
+a user draws an area of the desktop
+  a picture of 601x421, across Desktop 100 to 700; down Desktop 60 to 480
+  done: snapshotCheckTake ""
+  the desktop has asked the user, in front of Main
+
+a user clicks on the title bar
+  a picture of 300x237, across Main 0 to 299; down 37 of something else, then Main 0 to 199
+  done: snapshotCheckTake ""
+
+a user clicks on the desktop
+  a picture of 1280x1024, across Desktop 0 to 1009, then 270 of something else; down Desktop 0 to 1009, then 14 of something else
+  done: snapshotCheckTake ""
+  the desktop has asked the user, in front of Main

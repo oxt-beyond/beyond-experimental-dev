@@ -896,7 +896,7 @@ jobs:
                 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav gstreamer1.0-x
                 xfwm4 openbox mutter metacity xdotool x11-utils imagemagick
                 xserver-xorg-core xserver-xorg-video-dummy x11-xserver-utils
-                python3-xlib
+                python3-xlib python3-gi
                 xsettingsd fonts-dejavu-core gsettings-desktop-schemas gdb
                 pulseaudio pulseaudio-utils)
           if [ "$PART" = ide ]; then

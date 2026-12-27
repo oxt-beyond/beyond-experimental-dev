@@ -1815,7 +1815,8 @@ jobs:
           # Yaru's GTK 2 themes, Ubuntu MATE's own among them (and the
           # murrine engine some draw with): the menus' marks under a
           # desktop's own dark themes; python3-xlib:
-          # the clipboard check's clipboard manager; xsettingsd and the
+          # the clipboard check's clipboard manager; python3-gi: the
+          # snapshot check's stand-in for a desktop's portal; xsettingsd and the
           # DejaVu fonts: the HiDPI check's settings manager and its text;
           # gsettings-desktop-schemas (GNOME's color-scheme key): the
           # desktop appearance check; GStreamer's base, good and libav
@@ -1837,7 +1838,7 @@ jobs:
                 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav gstreamer1.0-x
                 xfwm4 openbox mutter metacity xdotool x11-utils imagemagick
                 xserver-xorg-core xserver-xorg-video-dummy x11-xserver-utils
-                gnome-themes-extra gtk2-engines-pixbuf python3-xlib
+                gnome-themes-extra gtk2-engines-pixbuf python3-xlib python3-gi
                 mate-themes ubuntu-mate-themes yaru-theme-gtk gtk2-engines-murrine
                 xsettingsd fonts-dejavu-core gsettings-desktop-schemas gdb
                 pulseaudio pulseaudio-utils)
@@ -2178,7 +2179,8 @@ jobs:
           # Yaru's GTK 2 themes, Ubuntu MATE's own among them (and the
           # murrine engine some draw with): the menus' marks under a
           # desktop's own dark themes; python3-xlib:
-          # the clipboard check's clipboard manager; xsettingsd and the
+          # the clipboard check's clipboard manager; python3-gi: the
+          # snapshot check's stand-in for a desktop's portal; xsettingsd and the
           # DejaVu fonts: the HiDPI check's settings manager and its text;
           # gsettings-desktop-schemas (GNOME's color-scheme key): the
           # desktop appearance check; GStreamer's base, good and libav
@@ -2200,7 +2202,7 @@ jobs:
                 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav gstreamer1.0-x
                 xfwm4 openbox mutter metacity xdotool x11-utils imagemagick
                 xserver-xorg-core xserver-xorg-video-dummy x11-xserver-utils
-                gnome-themes-extra gtk2-engines-pixbuf python3-xlib
+                gnome-themes-extra gtk2-engines-pixbuf python3-xlib python3-gi
                 mate-themes ubuntu-mate-themes yaru-theme-gtk gtk2-engines-murrine
                 xsettingsd fonts-dejavu-core gsettings-desktop-schemas gdb
                 pulseaudio pulseaudio-utils)
