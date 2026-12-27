@@ -257,7 +257,7 @@ on:
       - 'tools/ci/screen-check/windows.txt'
       - 'tools/ci/screen-check/mac.txt'
       - 'tools/ci/snapshot-check/windows.txt'
-      - 'tools/ci/snapshot-check/mac.txt'
+      - 'tools/ci/snapshot-check/mac*.txt'
       - 'tools/ci/window-frame-check.livecodescript'
       - 'tools/ci/window_frame_check.py'
       - 'tools/ci/dark-switch-check.livecodescript'

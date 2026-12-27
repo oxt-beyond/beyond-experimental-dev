@@ -147,6 +147,8 @@ ONLY_NAMED = {
         'how an engine for macOS is started',
     ('window_check.py', 'clipboard_exchange_check.py'):
         'how an engine for Linux is started',
+    ('snapshot_check.py', 'desktop_stand_in.py'):
+        'the desktop of a Wayland session, on Linux',
     # (a build runs the publisher only as --public-of, which reads
     # public_repos.py alone: test_a_build_asks_the_publisher_only_for_a_name
     # here, test_public_of_needs_none_of_the_nightly_s_scripts in

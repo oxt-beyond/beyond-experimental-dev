@@ -316,10 +316,13 @@ class Files(unittest.TestCase):
                 self.assertRegex('\n'.join(lines), r'(?m)^(\? )?(a picture of \d+x\d+, across |an error: \d+|no picture)', name)
 
     def test_run_in_the_builds(self):
-        for name, times in (('build-linux.yml', 1), ('linux-gtk3.yml', 1), ('build-macos.yml', 1),
+        for name, times in (('build-linux.yml', 1), ('linux-gtk3.yml', 1), ('build-macos.yml', 2),
                             ('build-windows.yml', 2)):
             workflow = read(os.path.join(WORKFLOWS, name))
             self.assertEqual(len(re.findall(r'python3? tools/ci/snapshot_check\.py --engine', workflow)), times, name)
+        # (one of the two has a Mac that asks its user)
+        self.assertRegex(read(os.path.join(WORKFLOWS, 'build-macos.yml')),
+                         r'(?s)\n  snapshots-macos-27:\n((?!\n  \S).)*snapshot_check\.py --engine')
 
 
 if __name__ == '__main__':

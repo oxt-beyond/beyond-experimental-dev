@@ -238,6 +238,7 @@ on:
       - 'tools/ci/line_selection_check.py'
       - 'tools/ci/clipboard_exchange_check.py'
       - 'tools/ci/x11_peer.py'
+      - 'tools/ci/desktop_stand_in.py'
       - 'tools/ci/windows_exchange_check.py'
       - 'tools/ci/windows_peer.cpp'
       - 'tools/ci/windows_print_check.py'
@@ -1049,6 +1050,48 @@ jobs:
             old-externals/
           if-no-files-found: ignore
           retention-days: 14
+
+  # The pictures that scripts take of the screen, once more on macOS 27: there
+  # the desktop is gray for a program that the user does not let record the
+  # screen, and a script is told (tools/ci/snapshot_check.py). About ten minutes
+  snapshots-macos-27:
+    name: Snapshots on macOS 27 (arm64)
+    needs: [gate, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.gate.outputs.build != 'false' }}
+    # (GitHub's image with macOS 27: it has the name of its Xcode)
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: tools
+
+      - name: Download the build products
+        uses: actions/download-artifact@v8
+        with:
+          name: OXT-Beyond-mac-arm64-bin
+          path: ${{ runner.temp }}/ci-build
+
+      - name: Extract the build products
+        run: |
+          mkdir -p _build/mac
+          tar -C _build/mac -xJf "$RUNNER_TEMP/ci-build/OXT-Beyond-mac-arm64-bin.tar.xz"
+          echo "Machine: $(uname -m), macOS $(sw_vers -productVersion)"
+
+      # (as before the checks of the job above)
+      - name: A desktop that stays as it is
+        run: |
+          defaults write com.apple.dock autohide -bool true
+          defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -bool false
+          killall Dock WindowManager || true
+          sleep 5
+
+      - name: Snapshot check
+        timeout-minutes: 15
+        run: python3 tools/ci/snapshot_check.py --engine
+          _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
 
   # "Build mac-<arch>", the check pull requests need: the build and its
   # engine tests both passed. It runs whatever happened before it (a
