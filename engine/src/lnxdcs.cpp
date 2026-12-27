@@ -232,6 +232,23 @@ void MCLinuxInitGDK(void)
 #endif
 }
 
+#ifdef _LINUX_GTK3
+// OXT-Beyond: The visual of the screen's root window, or nullptr. GTK 3 takes
+// another one for windows where it finds one that suits OpenGL better, with a
+// colormap of its own. The engine's windows have the root window's, as with
+// GTK 2: an external that is given the windowID can put a window into one of
+// them that takes its visual or its colormap from the window around it, and
+// the server refuses that when the two have different visuals.
+static GdkVisual *MCLinuxGetRootVisual(x11::Display *p_display, GdkScreen *p_screen)
+{
+    x11::XWindowAttributes t_attributes;
+    if (x11::XGetWindowAttributes(p_display, x11::gdk_x11_drawable_get_xid(gdk_screen_get_root_window(p_screen)), &t_attributes) == 0)
+        return nullptr;
+    
+    return x11::gdk_x11_screen_lookup_visual(p_screen, t_attributes.visual->visualid);
+}
+#endif
+
 Boolean MCScreenDC::open()
 {
 	// We require GDK in order to do any windowing at all
@@ -483,8 +500,12 @@ Boolean MCScreenDC::open()
         if (vis == nullptr)
         {
             // Get the default visual and colormap
+#ifdef _LINUX_GTK3
+            vis = MCLinuxGetRootVisual(XDisplay, t_screen);
+            if (vis == nullptr)
+                vis = gdk_screen_get_system_visual(t_screen);
+#else
             vis = gdk_screen_get_system_visual(t_screen);
-#ifndef _LINUX_GTK3
             cmap = gdk_screen_get_system_colormap(t_screen);
 #endif
         }
@@ -811,6 +832,11 @@ void MCScreenDC::destroywindow(Window &window)
 void MCScreenDC::raisewindow(Window window)
 {
 	gdk_window_raise(window);
+
+	// OXT-Beyond: (see there)
+	MCStack *t_stack = MCdispatcher->findstackd(window);
+	if (t_stack != nullptr)
+		t_stack->view_device_raised();
 }
 
 void MCScreenDC::iconifywindow(Window window)

@@ -182,6 +182,14 @@ public:
 bool MCCefPlatformCreateBrowser(int p_window_id, MCCefBrowserBase *&r_browser);
 void MCCefPlatformCloseBrowserWindow(CefRefPtr<CefBrowser> p_browser);
 
+// OXT-Beyond: Chromium's folder (cefbrowser.cpp, kCefFolderPrefix), which has
+// to go although Chromium is still there as the program quits (the CEF library
+// is not shut down, see MCCefBrowserFinalise). Linux takes away a folder whose
+// files are open, at once. Windows does not: a program takes away what those
+// before it left.
+void MCCefPlatformRemoveFolder(const char *p_folder);
+void MCCefPlatformRemoveOldFolders(const CefString &p_parent, const char *p_prefix);
+
 bool MCCefStringToUtf8String(const CefString &p_cef_string, char *&r_u8_string);
 bool MCCefStringFromUtf8String(const char *p_u8_string, CefString &r_cef_string);
 bool MCCefStringToUInt(const CefString &p_string, uint32_t &r_int);

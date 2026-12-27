@@ -51,16 +51,8 @@ CI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(os.path.dirname(CI))
 SOURCES = os.path.join(REPO, 'libbrowser', 'src')
 
-PROGRAM = r'''
-#include "libbrowser_cef_result.h"
-
-#include <condition_variable>
-#include <deque>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <thread>
-
+# For a program that is built with CEF's headers and without its library
+CEF_STRINGS = r'''
 ////////////////////////////////////////////////////////////////////////////////
 // What CefString uses of libcef, for plain ASCII
 
@@ -116,7 +108,19 @@ extern "C" int cef_string_utf16_to_utf8(const char16_t *src, size_t src_len, cef
 	return copy_string(src, src_len, output);
 }
 
-////////////////////////////////////////////////////////////////////////////////
+'''
+
+PROGRAM = r'''
+#include "libbrowser_cef_result.h"
+
+#include <condition_variable>
+#include <deque>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <thread>
+
+''' + CEF_STRINGS + r'''////////////////////////////////////////////////////////////////////////////////
 
 typedef CefRefPtr<MCCefMessageResult> Result;
 

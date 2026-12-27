@@ -33,6 +33,10 @@ in a session without a D-Bus bus, and then
     accessibility service, and Chromium then found a keyring, whose window
     for a new password held up the browser's pages;
   * the programs it starts are given the variables that it was given itself;
+  * its window has the visual and the colormap of the screen, where nothing
+    composites the windows: GDK 3 has a "system visual" of its own choice, and
+    what another library puts into the window (a browser's) then was refused
+    by the X server;
   * it quits with exit status 0.
 
 It is started once more on a desktop whose settings change while it runs:
@@ -69,10 +73,10 @@ those do not (OTHERS), for a picture of a card whose colour is no theme's:
 pixel: tools/ci/drawing_diff.py.) With --log, the pictures are written beside
 that file.
 
-Needs Xvfb, xsettingsd for the desktop's settings (without it that part is
-left out), and dbus-launch (Debian's and Ubuntu's dbus-x11) for the bus: a
-machine without it can start none. Exit status 0 when every check passed, 1
-otherwise.
+Needs Xvfb, xsettingsd for the desktop's settings and xwininfo for the
+window's visual (without one of them that part is left out), and dbus-launch
+(Debian's and Ubuntu's dbus-x11) for the bus: a machine without it can start
+none. Exit status 0 when every check passed, 1 otherwise.
 """
 
 import argparse
@@ -166,6 +170,19 @@ def environment_check(given, lines):
                for name in sorted(set(given) | set(seen))
                if name not in SHELLS_OWN and given.get(name) != seen.get(name)]
     return (bool(seen) and not changed, 'the programs it starts have its environment', '; '.join(changed) or 'no ENV lines')
+
+
+def visual_check(screen, window):
+    """The check of the window's visual and colormap against the screen's, in
+    what xwininfo said of each."""
+    seen = [tuple(re.findall(r'^\s*(?:Visual|Colormap): (0x[0-9a-f]+)', said, re.M)) for said in (screen, window)]
+    return (len(seen[0]) == 2 and seen[0] == seen[1], "its window has the screen's visual and colormap",
+            'the screen has %s, the window %s' % tuple(' and '.join(s) or 'none' for s in seen))
+
+
+def xwininfo(display, *args):
+    return subprocess.run(['xwininfo', '-display', display] + list(args), stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, timeout=30).stdout.decode('utf-8', 'replace')
 
 
 def stop_bus(files):
@@ -522,6 +539,10 @@ def run(engine, gtk):
             with open('/proc/%d/maps' % proc.pid) as f:
                 results.extend(library_checks(loaded_libraries(f.read()), gtk))
             results.append(environment_check(env, lines))
+            window = [line[len('WINDOW '):] for line in lines if line.startswith('WINDOW ')]
+            if window and shutil.which('xwininfo'):
+                results.append(visual_check(xwininfo(env['DISPLAY'], '-root'),
+                                            xwininfo(env['DISPLAY'], '-id', window[0])))
             with open(lines_file + '.quit', 'w'):
                 pass
             deadline = time.time() + 15
@@ -569,6 +590,8 @@ def main(argv=None):
         results += run_follow(engine, gtk)
     else:
         lines.append("SKIP the desktop's settings: xsettingsd is not installed")
+    if not shutil.which('xwininfo'):
+        lines.append("SKIP the window's visual: xwininfo is not installed")
     lines += ['%s %s%s' % ('PASS' if ok else 'FAIL', what, (': ' + detail) if detail and not ok else '')
               for ok, what, detail in results]
     failed = [r for r in results if not r[0]]

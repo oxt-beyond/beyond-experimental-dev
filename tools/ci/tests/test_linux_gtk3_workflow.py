@@ -85,6 +85,7 @@ NOT_HERE = {
         'The server zip': SERVER,
         'Install Apache and Valgrind for the server check': SERVER,
         'Server check': SERVER,
+        'Browser calls check': 'whom Chromium asks for something has nothing to do with GTK',
         'Beyond Remote kit': 'nothing in it is built',
         'Upload the Beyond Remote kit': 'nothing in it is built',
         "Repeat the Stack Player's failed checks": PLAYER,

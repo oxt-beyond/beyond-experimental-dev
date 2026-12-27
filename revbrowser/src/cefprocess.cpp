@@ -58,6 +58,10 @@ static inline bool MCCefSendProcessMessageFromScript(CefRefPtr<CefV8Context> p_c
 	return MCCefSendProcessMessage(p_context->GetBrowser(), p_target, p_message);
 }
 
+#if defined(__linux__)
+#include "libbrowser_cef_take_focus_lnx.h"
+#endif
+
 ////////////////////////////////////////////////////////////////////////////////
 
 // Use JS "String" function to convert values to string
@@ -556,6 +560,13 @@ public:
 	virtual CefRefPtr<CefRenderProcessHandler> GetRenderProcessHandler() override { return this; }
 
 	// RenderProcessHandler interface
+#if defined(__linux__)
+	virtual void OnContextCreated(CefRefPtr<CefBrowser> p_browser, CefRefPtr<CefFrame> p_frame, CefRefPtr<CefV8Context> p_context) override
+	{
+		MCCefAddTakeFocusListener(p_context);
+	}
+#endif
+	
 	virtual bool OnProcessMessageReceived(CefRefPtr<CefBrowser> p_browser, CefRefPtr<CefFrame> p_frame, CefProcessId p_source_process, CefRefPtr<CefProcessMessage> p_message) override
 	{
 		CefString t_message_name;

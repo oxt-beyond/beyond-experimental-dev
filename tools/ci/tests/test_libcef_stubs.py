@@ -83,6 +83,12 @@ class Generated(unittest.TestCase):
         self.assertRegex(text, r'#if defined\(__linux__\)\n#define CEF_X11 1\n#endif')
 
 
+def revbrowser_on_linux(text):
+    """What revBrowser's app tells Chromium as it starts, on Linux alone."""
+    app = re.search(r'\nclass MCRevBrowserCefApp : public CefApp\n.*?\n\};\n', text, re.S).group(0)
+    return re.search(r'\n#if defined\(__linux__\)\n(.*?)\n#endif\n', app, re.S).group(1)
+
+
 class MainArgs(unittest.TestCase):
     def test_cef_gets_the_program_on_linux(self):
         # CEF 156 (Chrome's start-up) reads the program from the arguments
@@ -110,9 +116,9 @@ class MainArgs(unittest.TestCase):
         m = re.search(r'void OnBeforeChildProcessLaunch\(.*?\n\t\}\n', lib, re.S)
         self.assertNotIn('AppendLinuxUiToolkit', m.group(0))
         rev = read(os.path.join(REPO, 'revbrowser', 'src', 'cefbrowser.cpp'))
-        # revBrowser had no CefApp; on Linux it now has one that gives the switch
-        self.assertRegex(rev, r'#if defined\(__linux__\)\n\tCefRefPtr<CefApp> t_app = new MCRevBrowserCefApp\(\);\n'
-                              r'#else\n\tCefRefPtr<CefApp> t_app = nil;\n#endif')
+        # revBrowser had no CefApp; it now has one, that gives the switch on Linux
+        self.assertIn('\n\tCefRefPtr<CefApp> t_app = new MCRevBrowserCefApp();\n', rev)
+        self.assertIn('p_command_line->AppendSwitchWithValue(kUiToolkit, "fallback");', revbrowser_on_linux(rev))
 
     def test_chromium_is_told_x11_whatever_the_session_is_named(self):
         # Where XDG_SESSION_TYPE is "wayland" Chromium takes Wayland for
@@ -140,10 +146,8 @@ class MainArgs(unittest.TestCase):
         self.assertIn('static void AppendLinuxOzonePlatform(CefRefPtr<CefCommandLine> p_command_line)', m.group(0))
         rev = read(os.path.join(REPO, 'revbrowser', 'src', 'cefbrowser.cpp'))
         # revBrowser starts CEF itself where it is the first to make a browser
-        m = re.search(r'#if defined\(__linux__\)\n// OXT-Beyond: \[\[ CEF 156 \]\].*?class MCRevBrowserCefApp : public CefApp\n'
-                      r'.*?\n\};\n#endif\n', rev, re.S)
-        self.assertIsNotNone(m)
-        self.assertIn('p_command_line->AppendSwitchWithValue(kOzonePlatform, "x11");', m.group(0))
+        self.assertIn('p_command_line->AppendSwitchWithValue(kOzonePlatform, "x11");', revbrowser_on_linux(rev))
+        self.assertEqual(rev.count('AppendSwitchWithValue(kOzonePlatform'), 1)
 
 
 class RevBrowserAsCef74(unittest.TestCase):
@@ -225,10 +229,28 @@ class RendererMessages(unittest.TestCase):
             handler = re.search(r'bool MCCefSendHandlerMessage\(.*?\n\}\n', text, re.S).group(0)
             self.assertIn('MCCefSendProcessMessageFromScript(CefV8Context::GetCurrentContext(), PID_BROWSER, t_message);',
                           handler, path)
-        lib = read(os.path.join(REPO, 'libbrowser', 'src', 'libbrowser_cefprocess.cpp'))
-        focus = re.search(r'class MCCefTakeFocusHandler.*?IMPLEMENT_REFCOUNTING', lib, re.S).group(0)
+        focus = read(os.path.join(REPO, 'libbrowser', 'src', 'libbrowser_cef_take_focus_lnx.h'))
+        focus = re.search(r'class MCCefTakeFocusHandler.*?IMPLEMENT_REFCOUNTING', focus, re.S).group(0)
         self.assertIn('MCCefSendProcessMessageFromScript(t_context, PID_BROWSER, t_message);', focus)
         self.assertNotIn('MCCefSendProcessMessage(t_browser', focus)
+
+    def test_a_click_into_a_page_gives_its_browser_the_keyboard(self):
+        # (on Linux, where Chromium takes it itself only under some window
+        # managers), in the browser widget and in revBrowser
+        for process, browser, linux in (
+                ('libbrowser/src/libbrowser_cefprocess.cpp', 'libbrowser/src/libbrowser_cef.cpp',
+                 'defined(TARGET_PLATFORM_LINUX)'),
+                ('revbrowser/src/cefprocess.cpp', 'revbrowser/src/cefbrowser.cpp', 'defined(__linux__)')):
+            text = read(os.path.join(REPO, *process.split('/')))
+            self.assertIn('#if %s\n#include "libbrowser_cef_take_focus_lnx.h"\n#endif\n' % linux, text, process)
+            created = text[text.index('virtual void OnContextCreated('):]
+            created = created[:created.index('\n\t}\n')]
+            # each frame of the page, so before anything looks at which one it is
+            self.assertIn('MCCefAddTakeFocusListener(p_context);', created, process)
+            self.assertNotIn('return', created[:created.index('MCCefAddTakeFocusListener(p_context);')], process)
+            text = read(os.path.join(REPO, *browser.split('/')))
+            asked = text[text.index('t_message_name == MC_CEFMSG_TAKE_FOCUS'):]
+            self.assertIn('p_browser->GetHost()->SetFocus(true);', asked[:asked.index('return true;')], browser)
 
 
 class SourceKey(unittest.TestCase):

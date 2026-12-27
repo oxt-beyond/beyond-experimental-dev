@@ -1054,6 +1054,15 @@ public:
 		uint32_t p_minwidth, uint32_t p_minheight,
 		uint32_t p_maxwidth, uint32_t p_maxheight);
 	void view_device_updatewindow(MCRegionRef p_region);
+
+	// OXT-Beyond: the place and size that the window manager was asked for
+	// last, in the screen's pixels, as long as it has not answered
+	// (lnxstack.cpp)
+	MCRectangle m_asked_geometry = {0, 0, 0, 0};
+	bool m_geometry_is_asked = false;
+	void view_device_askgeometry(const MCRectangle &p_rect, bool p_move, bool p_resize);
+	void view_device_geometryanswered(void) { m_geometry_is_asked = false; }
+	void view_device_raised(void);
 #elif defined(_MOBILE) || defined(__EMSCRIPTEN__)
 
 	// IM-2014-01-30: [[ HiDPI ]] platform-specific view device methods

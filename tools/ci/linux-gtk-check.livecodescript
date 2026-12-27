@@ -273,6 +273,7 @@ end takePicture
 on report
    local tLine
    logLine "CONTROLS" && the number of controls of card 1 of stack "Themed"
+   logLine "WINDOW" && the windowId of stack "Themed"
    repeat for each line tLine in shell("env")
       logLine "ENV" && tLine
    end repeat

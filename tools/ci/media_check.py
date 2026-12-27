@@ -109,6 +109,16 @@ first CEF 156 builds did without that, main at c77e5264 in the runs
 
 "wayland" needs the packages weston, xwayland and x11-utils.
 
+--desktop (Linux) names the desktop to the engine, and gives it a session
+bus of its own with that desktop's key store on it: a stand-in that writes
+down each time it is asked for (key_store_bus). Chromium keeps the key of
+its cookies there, and where a store was locked or never set up its desktop
+asked the user for a password as soon as a stack had a browser ("An
+application wants to create a new keyring"). What a browser stores here is
+gone when the engine quits, so the store must not be asked at all
+(libbrowser_cef.cpp, AppendLinuxPasswordStore, and revBrowser's
+cefbrowser.cpp). Needs dbus-run-session.
+
 Exit status 0 when every check passed, 1 otherwise. Under GitHub Actions
 failures are annotations and the results go into the job summary. Only
 the Python 3 standard library is used (3.8 or later).
@@ -452,8 +462,57 @@ DESKTOPS = {
     'kde': {'XDG_CURRENT_DESKTOP': 'KDE', 'DESKTOP_SESSION': 'plasma', 'KDE_FULL_SESSION': 'true'},
 }
 
+# The key stores of desktops, by their names on the session bus: the secret
+# service of freedesktop.org (GNOME's keyring, and KDE's wallet while it
+# runs) and KDE's wallet by its own names
+KEY_STORES = ('org.freedesktop.secrets', 'org.kde.kwalletd5', 'org.kde.kwalletd6')
+
 # What glibc prints when a function returns with a changed stack canary
 STACK_SMASHED = 'stack smashing detected'
+
+
+def key_store_bus(work):
+    """A session bus whose key stores (KEY_STORES) are stand-ins: the command
+    that runs a program on it, and the file that has a line with the name of
+    a store for each time that one was asked for (no file: none was).
+
+    The bus starts a store when the first message to it comes, as a desktop's
+    does. The stand-in writes its name down and ends with an error (after a
+    good end the bus would wait for the name to come, 25 seconds and more), so
+    that whoever asked is told at once, and goes on without a store."""
+    if not shutil.which('dbus-run-session'):
+        raise rlc.CheckError('--desktop needs dbus-run-session (the package dbus-daemon, or dbus on older systems)')
+    asked = os.path.join(work, 'key-stores-asked.txt')
+    services = os.path.join(work, 'key-stores')
+    os.makedirs(services)
+    script = os.path.join(services, 'asked.sh')
+    with open(script, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('#!/bin/sh\n# asked.sh NAME: the key store NAME was asked for\necho "$1" >> "%s"\nexit 1\n' % asked)
+    for name in KEY_STORES:
+        with open(os.path.join(services, name + '.service'), 'w', encoding='utf-8', newline='\n') as f:
+            f.write('[D-BUS Service]\nName=%s\nExec=/bin/sh "%s" %s\n' % (name, script, name))
+    conf = os.path.join(services, 'session.conf')
+    with open(conf, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"\n'
+                ' "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">\n'
+                '<busconfig>\n  <type>session</type>\n  <listen>unix:tmpdir=/tmp</listen>\n'
+                '  <auth>EXTERNAL</auth>\n  <servicedir>%s</servicedir>\n'
+                '  <policy context="default">\n    <allow send_destination="*" eavesdrop="true"/>\n'
+                '    <allow eavesdrop="true"/>\n    <allow own="*"/>\n  </policy>\n</busconfig>\n' % services)
+    return ['dbus-run-session', '--config-file=%s' % conf, '--'], asked
+
+
+def key_store_result(what, asked):
+    """The line of the results for a part (what) that ran on that bus. The
+    file is taken away, so that the next part starts with none."""
+    label = {'widget': 'browser widget', 'revbrowser': 'revBrowser'}.get(what, what)
+    if not os.path.exists(asked):
+        return 'PASS %s: the key store of the desktop is not asked for' % label
+    with open(asked, encoding='utf-8') as f:
+        names = sorted(set(f.read().split()))
+    os.remove(asked)
+    return ('FAIL %s: it asks the key store of the desktop (%s), and a desktop whose store is locked or was never '
+            'set up then asks its user for a password' % (label, ', '.join(names)))
 
 
 def main(argv=None):
@@ -491,7 +550,8 @@ def main(argv=None):
                     help='on Linux, name the desktop for the engine as that desktop\'s session does '
                          '(XDG_CURRENT_DESKTOP, DESKTOP_SESSION and the rest; one of %(choices)s). Chromium asks for '
                          'the theme of the desktop it is named: GTK\'s on gnome and xfce, which the GTK 2 engine '
-                         'cannot load, so the engine keeps the name from it')
+                         'cannot load, so the engine keeps the name from it. The engine also gets a session bus of '
+                         'its own, with a stand-in for the desktop\'s key store that must not be asked')
     ap.add_argument('--desktop-scale', type=int, choices=(2, 3), metavar='N',
                     help='on Linux, run the engine on a screen of its own (Xvfb) with a desktop scaled N times: an '
                          'XSETTINGS manager (xsettingsd) publishing Gdk/WindowScalingFactor N, Xft/DPI N times 96 '
@@ -519,7 +579,7 @@ def main(argv=None):
         ap.error('--desktop-scale is for Linux, with a screen of its own (no --session)')
 
     lines, problems, temp_dirs, server, session, sample_tree = [], [], [], None, None, False
-    desktop = []
+    desktop, bus, asked = [], [], None
     try:
         base = os.environ.get('RUNNER_TEMP') or tempfile.gettempdir()
         work = tempfile.mkdtemp(prefix='oxt-media-', dir=base)
@@ -569,6 +629,7 @@ def main(argv=None):
                 env['OXT_MEDIA_DESKTOP'] = DESKTOPS[args.desktop]['XDG_CURRENT_DESKTOP']
                 rlc.log('Desktop : named %s' % args.desktop)
                 lines.append('INFO desktop: %s' % ' '.join('%s=%s' % x for x in sorted(DESKTOPS[args.desktop].items())))
+                bus, asked = key_store_bus(work)
             if 'player' in what:
                 if args.player_backend == 'auto':
                     env.pop('OXT_PLAYER_BACKEND', None)
@@ -626,6 +687,7 @@ def main(argv=None):
                     if not xvfb:
                         raise rlc.CheckError('no DISPLAY and no xvfb-run')
                     cmd = [xvfb, '-a', '-s', '-screen 0 1280x1024x24'] + cmd
+            cmd = bus + cmd
         missing_mf = windows_media_foundation() if p.family == 'windows' and 'player' in what else []
         if p.family == 'windows' and 'player' in what:
             lines.append('INFO Media Foundation: %s' % ('missing %s' % ', '.join(missing_mf) if missing_mf
@@ -667,6 +729,8 @@ def main(argv=None):
                     for x in (sampler.tree or '(the window was in no sample)').splitlines():
                         if x.strip():
                             rlc.log('  ' + x.rstrip()[:170])
+            if asked and finished:
+                results.append(key_store_result(part, asked))
             results = [x for x in results if not x.startswith('DONE ') and not (x.startswith('INFO platform=')
                                                                               and part != what[0])]
             for name, reason in sorted(known.items()):

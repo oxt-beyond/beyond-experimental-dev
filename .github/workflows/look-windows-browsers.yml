@@ -1,0 +1,134 @@
+name: Windows browsers look (temporary)
+
+# The browsers of the branch on a hosted Windows computer, beside those of 0.2.10: whom they ask for
+# something, programs side by side, what stays behind, and the marks under misspelled words
+on:
+  push:
+    branches: [claude/project-thread-wbsso2]
+    paths: [.github/workflows/look-windows-browsers.yml]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: look-windows-browsers
+  cancel-in-progress: true
+
+jobs:
+  new:
+    name: Build and check
+    runs-on: windows-2022
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      BUILDTYPE: Release
+      BUILD_PLATFORM: win-x86_64
+      WINSDK_VERSION: 10.0.17763.0
+      WINSDK_COMPONENT: Microsoft.VisualStudio.Component.Windows10SDK.17763
+      CYGPATH: C:\cygwin64
+      PREBUILT_WIN32_SUBPLATFORMS: v143_static_release
+      PREBUILT_STRICT: '1'
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Check Visual Studio 2022
+        id: vs
+        timeout-minutes: 45
+        run: ./tools/ci/install-vs-components.ps1 -WindowsSdkVersion $env:WINSDK_VERSION -WindowsSdkComponent $env:WINSDK_COMPONENT -LogDir "$env:RUNNER_TEMP\build-logs\vs-installer"
+
+      - name: Install Cygwin
+        timeout-minutes: 20
+        uses: cygwin/cygwin-install-action@v7
+        with:
+          platform: x86_64
+          install-dir: C:\cygwin64
+          add-to-path: 'false'
+          packages: flex bison m4 gawk sed grep curl tar bzip2 make
+
+      - name: Download prebuilt libraries
+        uses: actions/download-artifact@v8
+        with:
+          name: prebuilt-libraries-win-x86_64
+          run-id: 52002883130
+          github-token: ${{ github.token }}
+          path: prebuilt/packaged
+
+      - name: Fetch prebuilt libraries
+        timeout-minutes: 30
+        shell: C:\cygwin64\bin\bash.exe --login -o igncr '{0}'
+        run: |
+          set -eo pipefail
+          cd "$(cygpath -u "$GITHUB_WORKSPACE")/prebuilt"
+          export PREBUILT_LOCAL_DIR="$PWD/packaged"
+          echo "PREBUILT_LOCAL_DIR=$(cygpath -w "$PREBUILT_LOCAL_DIR")" >> "$GITHUB_ENV"
+          ./fetch-libraries.sh win32 x86_64
+          ls unpacked
+
+      - name: Configure (config.py and gyp)
+        timeout-minutes: 20
+        run: ./tools/ci/build-windows.ps1 -Stage configure
+
+      - name: Build (make.cmd)
+        id: compile
+        timeout-minutes: 90
+        env:
+          VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
+        run: ./tools/ci/build-windows.ps1 -Stage build
+
+      - name: 0.2.10, and the same with the new browsers
+        id: layouts
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        run: |
+          $f = "$env:RUNNER_TEMP\portable.zip"
+          curl.exe -sSL --retry 5 -o $f https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/releases/download/v0.2.10/OXT-Beyond-0.2.10-win-x86_64-portable.zip
+          7z x -y "-o$env:RUNNER_TEMP\old" $f | Select-Object -Last 3
+          $old = (Get-ChildItem "$env:RUNNER_TEMP\old" -Directory | Select-Object -First 1).FullName
+          Copy-Item $old "$env:RUNNER_TEMP\new" -Recurse
+          $new = "$env:RUNNER_TEMP\new"
+          foreach ($pair in @(@('standalone-community.exe', 'Standalone'), @('revbrowser.dll', 'revbrowser.dll'),
+                              @('revbrowser-cefprocess.exe', 'revbrowser-cefprocess.exe'),
+                              @('libbrowser-cefprocess.exe', 'libbrowser-cefprocess.exe'))) {
+            Get-ChildItem "$new\Runtime\Windows\x86-64" -Recurse -File -Filter $pair[1] | ForEach-Object {
+              Copy-Item "win-x86_64-bin\$($pair[0])" $_.FullName -Force
+              Write-Host "$($pair[0]) -> $($_.FullName)" }
+          }
+          "old=$old" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "new=$new" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Get-ChildItem "$env:LOCALAPPDATA\CEF" -ErrorAction SilentlyContinue
+
+      - name: Calls, the new browsers
+        if: ${{ !cancelled() && steps.layouts.outcome == 'success' }}
+        timeout-minutes: 10
+        run: python tools/ci/browser_calls_check.py --install "${{ steps.layouts.outputs.new }}" --platform win-x86_64 --set-proxy --log "$env:RUNNER_TEMP\new.log"
+
+      - name: What they left
+        if: ${{ !cancelled() && steps.layouts.outcome == 'success' }}
+        run: |
+          Get-ChildItem "$env:LOCALAPPDATA\CEF" -ErrorAction SilentlyContinue
+          Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' | Select-Object ProxyEnable, ProxyServer, ProxyOverride, AutoConfigURL | Format-List
+
+      - name: Calls, 0.2.10
+        if: ${{ !cancelled() && steps.layouts.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: python tools/ci/browser_calls_check.py --install "${{ steps.layouts.outputs.old }}" --platform win-x86_64 --set-proxy --log "$env:RUNNER_TEMP\old.log"
+
+      - name: Spelling
+        if: ${{ !cancelled() && steps.layouts.outcome == 'success' }}
+        timeout-minutes: 10
+        run: |
+          python -m pip install --quiet pillow
+          python .github/look_spelling.py "${{ steps.layouts.outputs.old }}" old
+          python .github/look_spelling.py "${{ steps.layouts.outputs.new }}" new
+
+      - name: Browser check
+        if: ${{ !cancelled() && steps.layouts.outcome == 'success' }}
+        timeout-minutes: 10
+        run: python tools/ci/media_check.py --install "${{ steps.layouts.outputs.new }}" --platform win-x86_64 --what widget,revbrowser --log "$env:RUNNER_TEMP\media.log"

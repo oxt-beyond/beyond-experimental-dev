@@ -15,16 +15,18 @@
 # You should have received a copy of the GNU General Public License
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
-"""Check the Linux browser widget under real window managers: that it is
-shown, and that it does not keep the keyboard.
+"""Check the Linux browser widget and revBrowser under real window
+managers: that they are shown, and that they do not keep the keyboard.
 
   python tools/ci/browser_wm_check.py (--install DIR | --package FILE)
-      [--wm xfwm4,openbox] [--log FILE] [--shots DIR]
+      [--browser widget,revbrowser] [--wm xfwm4,openbox] [--log FILE]
+      [--shots DIR]
 
 A standalone of the layout (media_check.stage_runtime) runs
 tools/ci/browser-wm-check.livecodescript on an Xvfb screen of its own
-under each window manager in turn. The script opens a page of one colour
-in a browser widget, and this script checks from outside:
+under each window manager in turn, once for each browser. The script opens
+a page of one colour in a browser widget or in revBrowser (the external),
+and this script checks from outside:
 
   1. a browser in a new stack: the page is on the screen (its colour at
      the browser's middle), drawn at the desktop's scale (its
@@ -48,7 +50,8 @@ in a browser widget, and this script checks from outside:
 Each window manager runs at 1x, and those named with a scale (mutter@2)
 also on a screen of twice the size with GDK_SCALE=2: there the stacks
 keep their sizes in points, and every place the check looks at or clicks
-is twice as far in pixels.
+is twice as far in pixels. revBrowser is no part of a card, and its rect is
+in the pixels of the window, so it has no step 4 and no run at 2x.
 
 Before OXT-Beyond 0.2.4 (pull request #57) the browser window was made
 on the root window, so the window manager could take it and leave it
@@ -59,6 +62,13 @@ suspended). Up to 0.2.7-rc.6.1 a click into a page gave the browser the
 keyboard under xfwm4 only (openbox, Mutter: nothing could be typed into
 the Dictionary's search field), at 2x the page was drawn at half its
 size, and a stack's scaleFactor left the browser at its size and place.
+
+Up to 0.2.10 revBrowser's window stayed empty wherever the desktop
+composites its windows (mutter here; KDE and Xfce too): CEF made it in the
+stack's window, which has another visual than the screen there, and the X
+server refused it. With the CEF of 0.2.8-dp.1 and before (LiveCode's) the
+program ended. It is made in a window with the screen's visual now, and
+moved into the stack's (revbrowser/src/cefbrowser_lnx.cpp).
 
 Needs Xvfb, xdotool, xwininfo and ImageMagick's import, and the window
 managers. Exit status 0 when every check passed, 1 otherwise. Only the
@@ -99,6 +109,7 @@ WMS = {
     'openbox': ['openbox', '--replace'],
     'mutter': ['mutter', '--x11', '--replace', '--sm-disable'],
 }
+BROWSERS = ('widget', 'revbrowser')
 # Where the script puts the browser and the field in a card, and the page its
 # text box in the browser (in points, which are the page's CSS pixels)
 BROWSER_MIDDLE = (205, 175)
@@ -146,15 +157,20 @@ def type_text(text, env):
 
 
 class Run(object):
-    """The engine under one window manager, at one desktop scale."""
+    """The engine under one window manager, at one desktop scale, with a
+    browser that is the browser widget or revBrowser."""
 
-    def __init__(self, wm, scale, engine, work, url, extensions, shots):
-        self.wm, self.scale, self.engine, self.work, self.url, self.extensions = wm, scale, engine, work, url, extensions
+    def __init__(self, wm, scale, browser, engine, revbrowser, work, url, extensions, shots):
+        self.wm, self.scale, self.browser, self.engine, self.revbrowser = wm, scale, browser, engine, revbrowser
+        self.work, self.url, self.extensions = work, url, extensions
         self.name = wm if scale == 1 else '%s@%d' % (wm, scale)
+        if browser == 'revbrowser':
+            self.name += ' (revBrowser)'
+        self.file_name = self.name.replace('@', '-').replace(' (revBrowser)', '-revbrowser')
         self.shots = shots
         self.lines, self.problems, self.procs = [], [], []
         self.engine_proc = None
-        self.dir = os.path.join(work, 'wm-' + self.name.replace('@', '-'))
+        self.dir = os.path.join(work, 'wm-' + self.file_name)
         os.makedirs(self.dir)
         self.log = os.path.join(self.dir, 'log.txt')
 
@@ -187,7 +203,7 @@ class Run(object):
     def shot(self, name):
         if not self.shots:
             return
-        path = os.path.join(self.shots, '%s-%s.png' % (self.name.replace('@', '-'), name))
+        path = os.path.join(self.shots, '%s-%s.png' % (self.file_name, name))
         subprocess.run(['import', '-window', 'root', path], env=self.env, timeout=60)
 
     def card_origin(self, stack):
@@ -227,7 +243,8 @@ class Run(object):
                 display = ':%d' % n
                 break
         self.env = dict(os.environ, DISPLAY=display, OXT_WM_DIR=self.dir, OXT_WM_URL=self.url,
-                        OXT_WM_EXTENSIONS=self.extensions)
+                        OXT_WM_BROWSER=self.browser, OXT_WM_EXTENSIONS=self.extensions,
+                        OXT_WM_REVBROWSER=self.revbrowser)
         self.env.pop('GDK_SCALE', None)
         if self.scale != 1:
             self.env['GDK_SCALE'] = str(self.scale)
@@ -286,12 +303,13 @@ class Run(object):
             text = field[len('FIELD 3'):].strip() if field else None
             self.check('a second stack: typing reaches its field', text == 'ghi', 'the field has %r' % text)
 
-            # 4
-            if not self.wait_line('READY 4'):
-                raise rlc.CheckError('the stack at a scaleFactor of 2 did not get ready')
-            self.shot('4-scalefactor')
-            self.browser_shown('WMCheckB', 'a stack at a scaleFactor of 2', 2)
-            self.go(4)
+            # 4 (revBrowser is no part of the card: its rect is in pixels)
+            if self.browser != 'revbrowser':
+                if not self.wait_line('READY 4'):
+                    raise rlc.CheckError('the stack at a scaleFactor of 2 did not get ready')
+                self.shot('4-scalefactor')
+                self.browser_shown('WMCheckB', 'a stack at a scaleFactor of 2', 2)
+                self.go(4)
             self.wait_line('DONE', 30)
         except (rlc.CheckError, OSError, subprocess.SubprocessError) as e:
             self.problems.append('%s: %s' % (self.name, e))
@@ -347,14 +365,24 @@ def around(lines, i):
                       if not v.startswith(('RECT', 'PAGE')) or k == i)
 
 
+def runs_of(browsers, wms):
+    """The runs that --browser and --wm ask for: (browser, window manager
+    with its scale). revBrowser has none at a desktop scale of 2."""
+    return [(b.strip(), w.strip()) for b in browsers.split(',') if b.strip()
+            for w in wms.split(',') if w.strip() and not (b.strip() == 'revbrowser' and w.strip().endswith('@2'))]
+
+
 def main(argv=None):
-    ap = argparse.ArgumentParser(description='Check the Linux browser widget under window managers.')
+    ap = argparse.ArgumentParser(description='Check the Linux browser widget and revBrowser under window managers.')
     ap.add_argument('--install', metavar='DIR', help='installed layout')
     ap.add_argument('--package', metavar='FILE', help='a package to extract and check like --install')
     ap.add_argument('--platform', default='linux-x86_64', choices=list(package.PLATFORMS))
     ap.add_argument('--wm', default='xfwm4,openbox,mutter,mutter@2',
                     help='comma-separated window managers, each with @2 to run it at a desktop scale of 2 '
                          '(default: %(default)s)')
+    ap.add_argument('--browser', default='widget,revbrowser',
+                    help='comma-separated: widget (the browser widget), revbrowser (at a desktop scale of 1 only; '
+                         'default: %(default)s)')
     ap.add_argument('--log', metavar='FILE', help='write the results here too')
     ap.add_argument('--shots', metavar='DIR', help='write screenshots here')
     args = ap.parse_args(argv)
@@ -371,7 +399,7 @@ def main(argv=None):
         temp_dirs.append(work)
         args.bin_dir, args.engine = None, None
         lay = rlc.find_layout(args, p, temp_dirs)
-        engine, _ = media_check.stage_runtime(lay.tools, p, work)
+        engine, revbrowser = media_check.stage_runtime(lay.tools, p, work)
         rlc.log('Engine  : %s' % engine)
         site = os.path.join(work, 'site')
         os.makedirs(site)
@@ -383,16 +411,20 @@ def main(argv=None):
         url = 'http://127.0.0.1:%d/index.html' % server.server_address[1]
         if args.shots:
             os.makedirs(args.shots, exist_ok=True)
-        for item in [w.strip() for w in args.wm.split(',') if w.strip()]:
+        for browser, item in runs_of(args.browser, args.wm):
             wm, _, scale = item.partition('@')
+            if browser not in BROWSERS:
+                problems.append('%s: no browser that is checked' % browser)
+                continue
             if wm not in WMS or not shutil.which(WMS[wm][0]):
                 problems.append('%s: the window manager is not installed' % wm)
                 continue
             if scale not in ('', '1', '2'):
                 problems.append('%s: only the scales 1 and 2 are checked' % item)
                 continue
-            rlc.log('Window manager: %s' % item)
-            r = Run(wm, int(scale or 1), engine, work, url, os.path.join(lay.tools, 'Extensions'), args.shots)
+            rlc.log('Window manager: %s, %s' % (item, browser))
+            r = Run(wm, int(scale or 1), browser, engine, revbrowser, work, url,
+                    os.path.join(lay.tools, 'Extensions'), args.shots)
             r.run()
             lines += r.lines
             problems += r.problems

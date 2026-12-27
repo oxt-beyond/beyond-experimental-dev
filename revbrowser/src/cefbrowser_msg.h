@@ -22,4 +22,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #define MC_CEFMSG_JS_HANDLER "cefbrowser_js_handler"
 
+// OXT-Beyond: a page was clicked, so its browser takes the keyboard (Linux
+// only: libbrowser_cef_take_focus_lnx.h)
+#define MC_CEFMSG_TAKE_FOCUS "cefbrowser_take_focus"
+
 #define MC_CEFMSG_RESULT "cefbrowser_result"

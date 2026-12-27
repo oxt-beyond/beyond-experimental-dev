@@ -318,6 +318,14 @@
 							'../prebuilt/libicu.gyp:libicu',
 						],
 			
+						'include_dirs':
+						[
+							# libbrowser_cef_take_focus_lnx.h: the click that
+							# gives a page the keyboard, shared with the
+							# browser widget
+							'../libbrowser/src',
+						],
+			
 						'sources':
 						[
 							'src/cefprocess.cpp',

@@ -140,6 +140,7 @@ void MCStack::realize()
         gdkwa.event_mask = GDK_ALL_EVENTS_MASK & ~GDK_POINTER_MOTION_HINT_MASK;
         
         window = gdk_window_new(screen->getroot(), &gdkwa, gdk_valid_wa);
+        view_device_geometryanswered();
         // OXT-Beyond: a new window is opaque, and applyupdates gives it the
         // stack's blendLevel when that differs (MCStack::SetBlendLevel)
         old_blendlevel = 100;
@@ -654,18 +655,21 @@ MCRectangle MCStack::view_device_setgeom(const MCRectangle &p_rect,
         //gdk_window_move_resize(window, p_rect.x, p_rect.y, p_rect.width, p_rect.height);
     }
     
-    if ((!(flags & F_WM_PLACE) || state & CS_BEEN_MOVED) && (t_root_x != p_rect.x || t_root_y != p_rect.y))
+    bool t_move, t_resize;
+    t_move = t_root_x != p_rect.x || t_root_y != p_rect.y;
+    t_resize = t_width != p_rect.width || t_height != p_rect.height;
+    
+    // OXT-Beyond: until the window manager has answered, the numbers above are
+    // those from before the last request. A script that changed a window and
+    // changed it back at once asked for what the window seemed to have, so its
+    // second request was not sent, and the window kept the first change.
+    if (m_geometry_is_asked)
     {
-        if (t_width != p_rect.width || t_height != p_rect.height)
-            gdk_window_move_resize(window, p_rect.x, p_rect.y, p_rect.width, p_rect.height);
-        else
-            gdk_window_move(window, p_rect.x, p_rect.y);
+        t_move = t_move || m_asked_geometry.x != p_rect.x || m_asked_geometry.y != p_rect.y;
+        t_resize = t_resize || m_asked_geometry.width != p_rect.width || m_asked_geometry.height != p_rect.height;
     }
-    else
-    {
-        if (t_width != p_rect.width || t_height != p_rect.height)
-            gdk_window_resize(window, p_rect.width, p_rect.height);
-    }
+    
+    view_device_askgeometry(p_rect, t_move, t_resize);
     
     // Set the fullscreen-ness of the window appropriately
     // Use the window manager to set to full screen.
@@ -675,6 +679,50 @@ MCRectangle MCStack::view_device_setgeom(const MCRectangle &p_rect,
         gdk_window_unfullscreen(window);
     
 	return t_old_rect;
+}
+
+// OXT-Beyond: asks the window manager for this place, this size or both. (The
+// place only where it isn't the window manager's to choose.)
+void MCStack::view_device_askgeometry(const MCRectangle &p_rect, bool p_move, bool p_resize)
+{
+    if ((flags & F_WM_PLACE) && !(state & CS_BEEN_MOVED))
+        p_move = false;
+    
+    if (p_move && p_resize)
+        gdk_window_move_resize(window, p_rect.x, p_rect.y, p_rect.width, p_rect.height);
+    else if (p_move)
+        gdk_window_move(window, p_rect.x, p_rect.y);
+    else if (p_resize)
+        gdk_window_resize(window, p_rect.width, p_rect.height);
+    else
+        return;
+    
+    m_asked_geometry = p_rect;
+    m_geometry_is_asked = true;
+}
+
+// OXT-Beyond: the window manager was asked to raise the window.
+//
+// GNOME's (mutter, since version 44) has the frame of a new window made by
+// another program. Until the frame is there it takes every request for the
+// window as one for a size too, and the X server puts the size in that the
+// window has at that time: the one from before a request that is still on its
+// way. So the size that a script had set was lost with the next request to
+// raise the window. "create stack", "set the rect of stack" and "go stack", one
+// after the other, left a window of 256 by 256, the size of a new stack.
+// Such a window is asked for its place and size once more, after the raising.
+void MCStack::view_device_raised(void)
+{
+    if (!m_geometry_is_asked || window == nullptr)
+        return;
+    
+    x11::XWindowAttributes t_attributes;
+    if (x11::XGetWindowAttributes(x11::gdk_x11_display_get_xdisplay(MCdpy),
+                                  x11::gdk_x11_drawable_get_xid(window), &t_attributes) == 0 ||
+        t_attributes.map_state != IsUnmapped)
+        return;
+    
+    view_device_askgeometry(m_asked_geometry, true, true);
 }
 
 void MCStack::setgeom()

@@ -967,6 +967,8 @@ Boolean MCScreenDC::handle(Boolean dispatch, Boolean anyevent, Boolean& abort, B
                 if (t_stack == nil)
                     break;
 
+                t_stack->view_device_geometryanswered();
+
                 // OXT-Beyond: only a resizable stack is held to its minimum
                 // and maximum size here. A stack that is not resizable asks
                 // the window manager for exactly its own size (setsizehints

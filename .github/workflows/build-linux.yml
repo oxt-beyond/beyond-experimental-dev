@@ -2643,6 +2643,21 @@ jobs:
           python3 tools/ci/media_check.py --install "$OXT_ROOT" --platform "linux-$ARCH" --what widget,revbrowser \
             --browser-backend cef --desktop xfce --log "$RUNNER_TEMP/logs/media-check-desktop-xfce.log"
 
+      # Whom the browser widget and revBrowser ask for something while they
+      # show a page of this machine: nobody, and the spelling dictionary's
+      # server once someone writes into a page. CEF 156 is a whole Chrome
+      # and called Google's servers on its own account. Three programs run
+      # side by side for it, since revBrowser made no browser in a second
+      # one, and they must leave no files behind
+      # (tools/ci/browser_calls_check.py). x86_64 only: the only Linux
+      # build with CEF.
+      - name: Browser calls check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && contains(matrix.checks, ' system ') }}
+        timeout-minutes: 10
+        run: |
+          python3 tools/ci/browser_calls_check.py --install "$OXT_ROOT" --platform "linux-$ARCH" \
+            --log "$RUNNER_TEMP/logs/browser-calls-check.log" --shots "$RUNNER_TEMP/logs/browser-calls-shots"
+
       # What a script sees of the browser's htmlText and url (the url and
       # htmlText properties, the messages, and where the page's JavaScript
       # says it is) is what it saw in the release before, line by line
@@ -2920,8 +2935,9 @@ jobs:
       # screen in a new stack, a stack opened again, a second stack and that
       # stack at a scaleFactor of 2, it is drawn at the desktop's scale, a
       # click into it lets its text box be typed into, and otherwise the
-      # keys go to a field of the stack, not on to the browser
-      # (tools/ci/browser_wm_check.py)
+      # keys go to a field of the stack, not on to the browser. Then the same
+      # for revBrowser, at 1x: up to 0.2.10 its window stayed empty where the
+      # desktop composites its windows (tools/ci/browser_wm_check.py)
       - name: Browser window manager check
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && contains(matrix.checks, ' system ') }}
         timeout-minutes: 15
@@ -2985,6 +3001,19 @@ jobs:
           case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
           python3 tools/ci/window_size_limits_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/window-size-limits-check.log"
+
+      # A window has the place and size that a script gave it last, under the
+      # same three window managers: under GNOME's a stack that a script made,
+      # sized and went to stayed at 256 by 256, and everywhere a window that
+      # was changed and changed back at once kept the first change
+      # (tools/ci/window_script_size_check.py)
+      - name: Window script size check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && contains(matrix.checks, ' system ') }}
+        timeout-minutes: 5
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/window_script_size_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/window-script-size-check.log"
 
       # A palette asks the window manager for its border: a resizable one
       # with the engine's decorations (the Property Inspector) asked for its

@@ -17,7 +17,8 @@
 
 """Which suspends the browser window manager check (tools/ci/browser_wm_check.py)
 takes for a fault: every one but those that come as a stack closes, which the
-window manager makes (see its step 2).
+window manager makes (see its step 2). And that it looks at both browsers, the
+widget and revBrowser, with a script that makes the one it is told to.
 
     python3 -m unittest test_browser_wm_check     (in tools/ci/tests)
 """
@@ -66,6 +67,33 @@ class TheSuspends(unittest.TestCase):
             name = lines[i].split('"')[1]
             self.assertEqual(lines[i - 1], 'logLine "CLOSE %s"' % name)
             self.assertEqual(lines[i + 1:i + 3], ['wait 1 second with messages', 'logLine "CLOSED %s"' % name])
+
+
+class TheBrowsers(unittest.TestCase):
+
+    def test_revbrowser_runs_at_a_scale_of_1_only(self):
+        self.assertEqual(check.runs_of('widget,revbrowser', 'xfwm4,openbox, mutter,mutter@2'),
+                         [('widget', 'xfwm4'), ('widget', 'openbox'), ('widget', 'mutter'), ('widget', 'mutter@2'),
+                          ('revbrowser', 'xfwm4'), ('revbrowser', 'openbox'), ('revbrowser', 'mutter')])
+        self.assertEqual(check.runs_of('revbrowser', 'mutter'), [('revbrowser', 'mutter')])
+
+    def test_both_run_unless_one_is_named(self):
+        with open(check.__file__, encoding='utf-8') as f:
+            text = f.read()
+        self.assertIn("ap.add_argument('--browser', default='widget,revbrowser',", text)
+        root = os.path.dirname(os.path.dirname(CI))
+        for name in ('build-linux.yml', 'linux-gtk3.yml'):
+            with open(os.path.join(root, '.github', 'workflows', name), encoding='utf-8') as f:
+                step = f.read().split('python3 tools/ci/browser_wm_check.py ')[1].split('\n\n')[0]
+            self.assertNotIn('--browser', step)
+
+    def test_the_script_makes_the_one_it_is_told_to(self):
+        with open(check.SCRIPT, encoding='utf-8') as f:
+            text = f.read()
+        self.assertIn('$OXT_WM_BROWSER', text)
+        self.assertIn('$OXT_WM_REVBROWSER', text)
+        self.assertIn('revBrowserOpenCef(', text)
+        self.assertIn('create widget ', text)
 
 
 class WhereASuspendCame(unittest.TestCase):

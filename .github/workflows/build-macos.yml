@@ -221,6 +221,8 @@ on:
       - 'tools/ci/*.ps1'
       - 'tools/ci/backdrop-focus-check.livecodescript'
       - 'tools/ci/backdrop_focus_check.py'
+      - 'tools/ci/browser-calls-check.livecodescript'
+      - 'tools/ci/browser_calls_check.py'
       - 'tools/ci/browser-wm-check.livecodescript'
       - 'tools/ci/browser_wm_check.py'
       - 'tools/ci/drag-drop-check.livecodescript'
@@ -256,6 +258,8 @@ on:
       - 'tools/ci/win_crashtrace.py'
       - 'tools/ci/window-frame-check.livecodescript'
       - 'tools/ci/window_frame_check.py'
+      - 'tools/ci/window-script-size-check.livecodescript'
+      - 'tools/ci/window_script_size_check.py'
       - 'tools/ci/dark-switch-check.livecodescript'
       - 'tools/ci/dark_switch_check.py'
   workflow_dispatch:

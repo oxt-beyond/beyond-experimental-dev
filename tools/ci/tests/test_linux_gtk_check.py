@@ -87,6 +87,16 @@ class JudgeTest(unittest.TestCase):
             self.assertFalse(ok)
             self.assertIn(told, detail)
 
+    def test_the_visual_of_its_window(self):
+        def said(visual, colormap):
+            return ('\nxwininfo: Window id: 0x40000b "Themed"\n\n  Depth: 24\n  Visual: %s\n  Visual Class: TrueColor\n'
+                    '  Border width: 0\n  Class: InputOutput\n  Colormap: %s (installed)\n' % (visual, colormap))
+        screen = said('0x21', '0x20')
+        self.assertTrue(lgc.visual_check(screen, said('0x21', '0x20'))[0])
+        for window in (said('0x1cf', '0x400002'), said('0x21', '0x400002'), 'xwininfo: error: No window with id 0x4'):
+            self.assertFalse(lgc.visual_check(screen, window)[0])
+        self.assertFalse(lgc.visual_check('', '')[0])
+
 
 RECTS = {
     'Field': (10, 10, 70, 40), 'Coloured': (80, 10, 140, 40), 'List': (150, 10, 210, 40), 'Combo': (220, 10, 280, 40),
@@ -363,7 +373,7 @@ class ScriptTest(unittest.TestCase):
             script = f.read()
         start = script[script.index('on startup'):script.index('end startup')]
         self.assertEqual(len(re.findall(r'^   (?:aButton|aScrollbar|create field) ', start, re.M)), lgc.CONTROLS)
-        for line in ('CONTROLS', 'ENV', 'READY', 'TIMES', 'LOOKS', 'INSIDE'):
+        for line in ('CONTROLS', 'WINDOW', 'ENV', 'READY', 'TIMES', 'LOOKS', 'INSIDE'):
             self.assertIn('logLine "%s"' % line, script)
 
 

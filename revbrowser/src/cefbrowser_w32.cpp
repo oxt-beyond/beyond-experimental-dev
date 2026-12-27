@@ -26,9 +26,12 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "cefbrowser.h"
 
 #include <include/cef_app.h>
+#include <include/cef_file_util.h>
 #include <include/cef_parser.h>
 
 #include <Windows.h>
+
+#include <string>
 
 #include "revbrowser.rc.h"
 
@@ -143,6 +146,38 @@ void MCCefPlatformCloseBrowserWindow(CefRefPtr<CefBrowser> p_browser)
 	//SetParent(t_win, HWND_MESSAGE);
 	//CloseWindow(t_win);
 	DestroyWindow(t_win);
+}
+
+void MCCefPlatformRemoveFolder(const char *p_folder)
+{
+}
+
+void MCCefPlatformRemoveOldFolders(const CefString &p_parent, const char *p_prefix)
+{
+	std::wstring t_parent = p_parent.ToWString();
+	if (!t_parent.empty() && t_parent.back() != L'\\')
+		t_parent += L'\\';
+	std::wstring t_prefix = CefString(p_prefix).ToWString();
+
+	WIN32_FIND_DATAW t_found;
+	HANDLE t_search = FindFirstFileW((t_parent + t_prefix + L"*").c_str(), &t_found);
+	if (t_search == INVALID_HANDLE_VALUE)
+		return;
+	do
+	{
+		// After the prefix comes the number of the program that made it. No
+		// program has that number any more when Windows says that it is wrong.
+		DWORD t_program = wcstoul(t_found.cFileName + t_prefix.size(), nullptr, 10);
+		if (t_program == 0)
+			continue;
+		HANDLE t_process = OpenProcess(SYNCHRONIZE, FALSE, t_program);
+		if (t_process != nullptr)
+			CloseHandle(t_process);
+		else if (GetLastError() == ERROR_INVALID_PARAMETER)
+			/* UNCHECKED */ CefDeleteFile(t_parent + t_found.cFileName, true);
+	}
+	while (FindNextFileW(t_search, &t_found));
+	FindClose(t_search);
 }
 
 MCCefWin32Browser::MCCefWin32Browser(HWND p_parent_window) : MCCefBrowserBase()

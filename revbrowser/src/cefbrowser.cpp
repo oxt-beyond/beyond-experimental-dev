@@ -24,6 +24,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "cefbrowser.h"
 #include "cefbrowser_msg.h"
+#include "libbrowser_cef_quiet.h"
 #include "libbrowser_cef_source.h"
 #if defined(__linux__)
 #include "libbrowser_cef_desktop_lnx.h"
@@ -33,6 +34,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include <list>
 #include <set>
+#include <string>
 
 #if defined(TARGET_PLATFORM_POSIX)
 #include "signal_restore_posix.h"
@@ -265,22 +267,30 @@ static CefMainArgs MCCefLinuxMainArgs(void)
 }
 #endif
 
-#if defined(__linux__)
-// OXT-Beyond: [[ CEF 156 ]] The engine is a GTK 2 program. Chromium's own
-// Linux UI loads GTK 3 into the browser process (CEF 74 did not), which
-// cannot share it with GTK 2 ("cannot register existing type
-// 'GtkSettings'") and left CefInitialize to read through a null pointer.
-// The fallback UI takes nothing from GTK, as CEF 74 took nothing.
+// OXT-Beyond: [[ CEF 156 ]] What Chromium is told as it starts: that it calls
+// nobody by itself (libbrowser_cef_quiet.h), and three things more on Linux.
+//
+// The engine is a GTK 2 program. Chromium's own Linux UI loads GTK 3 into the
+// browser process (CEF 74 did not), which cannot share it with GTK 2 ("cannot
+// register existing type 'GtkSettings'") and left CefInitialize to read
+// through a null pointer. The fallback UI takes nothing from GTK, as CEF 74
+// took nothing.
 //
 // And the engine is an X11 program, in a Wayland session too, with the
 // browser the child of a stack's X window: Chromium, which takes Wayland
 // for its own windows where XDG_SESSION_TYPE is "wayland", is told X11
 // (libbrowser_cef.cpp's AppendLinuxOzonePlatform says more).
+//
+// And Chromium asks the desktop's key store for no key, which would make some
+// desktops ask their user for a password (AppendLinuxPasswordStore there).
 class MCRevBrowserCefApp : public CefApp
 {
 public:
 	virtual void OnBeforeCommandLineProcessing(const CefString &p_process_type, CefRefPtr<CefCommandLine> p_command_line) override
 	{
+		MCCefAppendQuietSwitches(p_command_line);
+		
+#if defined(__linux__)
 		static const char kUiToolkit[] = "ui-toolkit";
 		if (!p_command_line->HasSwitch(kUiToolkit))
 			p_command_line->AppendSwitchWithValue(kUiToolkit, "fallback");
@@ -288,11 +298,44 @@ public:
 		static const char kOzonePlatform[] = "ozone-platform";
 		if (!p_command_line->HasSwitch(kOzonePlatform))
 			p_command_line->AppendSwitchWithValue(kOzonePlatform, "x11");
+		
+		static const char kPasswordStore[] = "password-store";
+		if (!p_command_line->HasSwitch(kPasswordStore))
+			p_command_line->AppendSwitchWithValue(kPasswordStore, "basic");
+#endif
 	}
 	
 	IMPLEMENT_REFCOUNTING(MCRevBrowserCefApp);
 };
-#endif
+
+// OXT-Beyond: [[ CEF 156 ]] Chromium has files of its own even where its
+// browsers keep nothing (revBrowser gives it no cache_path), and since CEF 120
+// only one program at a time can use the folder that they are in
+// (root_cache_path). No folder was given here, so all programs had the same
+// one, ~/.config/cef_user_data or, on Windows, AppData\Local\CEF\User Data.
+// While one of them had a revBrowser, revBrowserOpenCef said "creation failed"
+// in the next, and the first opened a window of Chromium's own instead, with
+// Google's start page in it (0.2.8-dp.2 to 0.2.10). With CEF 74 each had its
+// browser. So each program has a folder of its own, a temporary one as the
+// browser widget's is (libbrowser_cef.cpp, s_temp_cache), and it goes with the
+// program: see MCCefPlatformRemoveFolder and MCCefPlatformRemoveOldFolders.
+static const char kCefFolderPrefix[] = "oxt-revbrowser-";
+static std::string s_cef_folder;
+
+static bool __MCCefMakeFolder(void)
+{
+	CefString t_temp, t_folder;
+	if (!CefGetTempDirectory(t_temp))
+		return false;
+	
+	MCCefPlatformRemoveOldFolders(t_temp, kCefFolderPrefix);
+	
+	if (!CefCreateTempDirectoryInDirectory(t_temp, kCefFolderPrefix, t_folder))
+		return false;
+	
+	s_cef_folder = t_folder.ToString();
+	return true;
+}
 
 // IM-2014-03-13: [[ revBrowserCEF ]] Initialisation of the CEF library
 bool MCCefInitialise(void)
@@ -327,12 +370,14 @@ bool MCCefInitialise(void)
     if (t_success)
         t_success = __MCCefBuildPath(t_library_path, "", &t_settings.resources_dir_path);
 
+	// (where none can be made there is still CEF's)
+	if (t_success && __MCCefMakeFolder())
+	{
+		CefString(&t_settings.root_cache_path).FromString(s_cef_folder);
+		/* UNCHECKED */ MCCefWriteQuietPreferences(s_cef_folder);
+	}
 
-#if defined(__linux__)
 	CefRefPtr<CefApp> t_app = new MCRevBrowserCefApp();
-#else
-	CefRefPtr<CefApp> t_app = nil;
-#endif
 
 	if (t_success)
 		t_success = -1 == CefExecuteProcess(t_args, t_app, nil);
@@ -404,6 +449,10 @@ void MCCefFinalise(void)
 		return;
 
     //CefShutdown();
+
+	if (!s_cef_folder.empty())
+		MCCefPlatformRemoveFolder(s_cef_folder.c_str());
+	s_cef_folder.clear();
 
 	s_cef_initialised = false;
 }
@@ -563,7 +612,7 @@ struct MCCefErrorInfo
 	CefString error_message;
 };
 
-class MCCefBrowserClient : public CefClient, CefLifeSpanHandler, CefRequestHandler, CefResourceRequestHandler, CefDownloadHandler, CefLoadHandler, CefContextMenuHandler
+class MCCefBrowserClient : public CefClient, CefLifeSpanHandler, CefRequestHandler, CefResourceRequestHandler, CefDownloadHandler, CefLoadHandler, CefContextMenuHandler, CefKeyboardHandler
 {
 private:
 	int m_browser_id;
@@ -643,6 +692,7 @@ public:
 	virtual CefRefPtr<CefDownloadHandler> GetDownloadHandler() override { return this; }
 	virtual CefRefPtr<CefLoadHandler> GetLoadHandler() override { return this; }
 	virtual CefRefPtr<CefContextMenuHandler> GetContextMenuHandler() override { return this; }
+	virtual CefRefPtr<CefKeyboardHandler> GetKeyboardHandler() override { return this; }
 
 	void AddIgnoreUrl(const CefString &p_url)
 	{
@@ -749,6 +799,15 @@ public:
 
 			return true;
 		}
+#if defined(__linux__)
+		else if (t_message_name == MC_CEFMSG_TAKE_FOCUS)
+		{
+			// The page was clicked (libbrowser_cef_take_focus_lnx.h)
+			if (m_owner != nil && p_browser != nil)
+				p_browser->GetHost()->SetFocus(true);
+			return true;
+		}
+#endif
 
 		return CefClient::OnProcessMessageReceived(p_browser, p_frame, p_source_process, p_message);
 	}
@@ -1084,6 +1143,10 @@ public:
 
 	virtual void OnBeforeContextMenu(CefRefPtr<CefBrowser> p_browser, CefRefPtr<CefFrame> p_frame, CefRefPtr<CefContextMenuParams> p_params, CefRefPtr<CefMenuModel> p_model) override
 	{
+		// (something may be pasted without a key)
+		if (p_params->IsEditable())
+			MCCefCheckSpelling(p_browser);
+		
 		// IM-2014-07-21: [[ Bug 12296 ]] If browser has been closed then exit
 		if (nil == m_owner)
 			return;
@@ -1091,6 +1154,16 @@ public:
 		// clearing the menu model prevents the context menu from opening
 		if (!m_owner->GetContextMenu())
 			p_model->Clear();
+	}
+
+	// CefKeyboardHandler interface
+
+	// Called on UI thread
+	virtual bool OnPreKeyEvent(CefRefPtr<CefBrowser> p_browser, const CefKeyEvent &p_event, CefEventHandle p_os_event, bool *r_is_keyboard_shortcut) override
+	{
+		if (p_event.focus_on_editable_field)
+			MCCefCheckSpelling(p_browser);
+		return false;
 	}
 
 	IMPLEMENT_REFCOUNTING(MCCefBrowserClient);

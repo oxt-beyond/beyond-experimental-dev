@@ -231,6 +231,8 @@ on:
       - 'tools/ci/visual_effect_check.py'
       - 'tools/ci/window-opacity-check.livecodescript'
       - 'tools/ci/window_opacity_check.py'
+      - 'tools/ci/window-script-size-check.livecodescript'
+      - 'tools/ci/window_script_size_check.py'
       - 'tools/ci/jpeg-colour-check.livecodescript'
       - 'tools/ci/jpeg_colour_check.py'
       - 'tools/ci/merge_universal.py'
@@ -1006,6 +1008,19 @@ jobs:
           VERSION: ${{ steps.product.outputs.version }}
         run: python tools/ci/media_check.py --package "dist/OXT-Beyond-$env:VERSION-win-x86_64-portable.zip" --platform win-x86_64 --log "$env:RUNNER_TEMP\build-logs\media-check.log"
 
+      # Whom the browser widget and revBrowser ask for something while they
+      # show a page of this machine: nobody. CEF 156 is a whole Chrome and
+      # called Google's servers on its own account. Three programs run side
+      # by side for it, since revBrowser made no browser in a second one.
+      # (tools/ci/browser_calls_check.py, which gives this Windows user a
+      # proxy of its own for that time)
+      - name: Browser calls check
+        id: browser_calls_check
+        timeout-minutes: 10
+        env:
+          VERSION: ${{ steps.product.outputs.version }}
+        run: python tools/ci/browser_calls_check.py --package "dist/OXT-Beyond-$env:VERSION-win-x86_64-portable.zip" --platform win-x86_64 --set-proxy --log "$env:RUNNER_TEMP\build-logs\browser-calls-check.log"
+
       # A click on a stack's minimize button minimizes it, also for a stack
       # opened the way the IDE opens its menubar (translucent, then opaque),
       # with the runner's desktop (tools/ci/window_frame_check.py). The
@@ -1565,6 +1580,7 @@ jobs:
           SMOKE_OUTCOME: ${{ steps.smoke.outcome }}
           STANDALONE_OUTCOME: ${{ steps.standalone.outcome }}
           MEDIA_CHECK_OUTCOME: ${{ steps.media_check.outcome }}
+          BROWSER_CALLS_CHECK_OUTCOME: ${{ steps.browser_calls_check.outcome }}
           WINDOW_FRAME_CHECK_OUTCOME: ${{ steps.window_frame_check.outcome }}
           COMPILE_CHECK_OUTCOME: ${{ steps.compile_check.outcome }}
           INSTALLER_OUTCOME: ${{ steps.installer.outcome }}
@@ -1588,6 +1604,7 @@ jobs:
             'Smoke test' = $env:SMOKE_OUTCOME
             'Standalone check' = $env:STANDALONE_OUTCOME
             'Browser and player check' = $env:MEDIA_CHECK_OUTCOME
+            'Browser calls check' = $env:BROWSER_CALLS_CHECK_OUTCOME
             'Window frame check' = $env:WINDOW_FRAME_CHECK_OUTCOME
             'IDE compile check' = $env:COMPILE_CHECK_OUTCOME
             'Build installer' = $env:INSTALLER_OUTCOME

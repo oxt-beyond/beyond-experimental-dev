@@ -1,0 +1,1 @@
+- Linux: a window keeps the size and place that a script gave it last. Under GNOME, a stack that a script made, sized and went to had a window of 256 by 256 pixels. On every desktop, a window that a script changed and changed back at once kept the first change (oxt-beyond/beyond-experimental-dev#NNN)

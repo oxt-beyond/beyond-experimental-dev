@@ -1,0 +1,1 @@
+- Linux: a stack with a browser widget or revBrowser, so the Dictionary too, no longer makes the desktop ask for a password for its key store (KDE Wallet, GNOME's keyring). Chromium asked it for a key to lock what it stores, but what this browser stores is removed when the program quits (oxt-beyond/beyond-experimental-dev#NNN)
