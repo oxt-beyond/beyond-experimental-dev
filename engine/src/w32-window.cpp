@@ -41,6 +41,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "region.h"
 #include "redraw.h"
 
+#include "w32-appearance.h"
 #include "w32dc.h"
 #include "dskstack.h"
 #include "w32dnd.h"
@@ -335,7 +336,6 @@ void MCStack::setopacity(uint1 p_level)
 			
 			//-- tperry 11th October 2025
 			// Apply dark mode to window title bar based on systemAppearance
-			extern void MCWin32SetWindowDarkMode(HWND hwnd, bool dark_mode);
 			MCSystemAppearance t_appearance;
 			MCscreen->getsystemappearance(t_appearance);
 			MCWin32SetWindowDarkMode((HWND)window->handle.window, t_appearance == kMCSystemAppearanceDark);
@@ -479,7 +479,6 @@ void MCStack::realize()
 		
 		//-- tperry 11th October 2025
 		// Apply dark mode to window title bar based on systemAppearance
-		extern void MCWin32SetWindowDarkMode(HWND hwnd, bool dark_mode);
 		MCSystemAppearance t_appearance2;
 		MCscreen->getsystemappearance(t_appearance2);
 		MCWin32SetWindowDarkMode((HWND)window->handle.window, t_appearance2 == kMCSystemAppearanceDark);

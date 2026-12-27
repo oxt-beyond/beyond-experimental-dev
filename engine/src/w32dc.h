@@ -34,7 +34,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #define CWM_RELAUNCH (WM_USER + 3)
 // OXT-Beyond: posted to the invisible window when the engine finds that
 // Windows' appearance (light or dark) is not the one its colours and windows
-// were last set for (MCWin32FollowSystemAppearance, w32dcs.cpp)
+// were last set for (MCWin32FollowSystemAppearance, w32-appearance.cpp)
 #define CWM_APPEARANCE_CHANGED (WM_USER + 7)
 
 #define MC_WIN_CLASS_NAME		"MCWinClass"

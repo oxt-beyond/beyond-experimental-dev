@@ -440,8 +440,8 @@ Work left for later. 407 notes, by part of the repository:
 - [engine/src/w32-ds-player.cpp:2091](engine/src/w32-ds-player.cpp#L2091) `TODO implement offscreen rendering`
 - [engine/src/w32-keyboard.cpp:592](engine/src/w32-keyboard.cpp#L592) `TODO: pay attention to the CS_INSERTCHAR and CS_NOMOVECARET flags`
 - [engine/src/w32-screens.cpp:56](engine/src/w32-screens.cpp#L56) `TODO - determine the correct value on Win8.1 - this may depend on the display in question`
-- [engine/src/w32-window.cpp:513](engine/src/w32-window.cpp#L513) `TODO - Windows 8 implementation will require getting the appropriate per-window value`
-- [engine/src/w32-window.cpp:958](engine/src/w32-window.cpp#L958) `TODO - This section needs to be revised as using a hardcoded titlebar size will give the wrong results`
+- [engine/src/w32-window.cpp:512](engine/src/w32-window.cpp#L512) `TODO - Windows 8 implementation will require getting the appropriate per-window value`
+- [engine/src/w32-window.cpp:957](engine/src/w32-window.cpp#L957) `TODO - This section needs to be revised as using a hardcoded titlebar size will give the wrong results`
 - [engine/src/w32color.cpp:102](engine/src/w32color.cpp#L102) `TODO - This isn't quite right, disable for now`
 - [engine/src/w32printer.cpp:559](engine/src/w32printer.cpp#L559) `TODO - fix half pixels lost when insetting by odd integers`
 - [engine/src/w32stack.cpp:585](engine/src/w32stack.cpp#L585) `TODO - Windows 8.1 per-monitor DPI-awareness may require the update region be in logical coords`

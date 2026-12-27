@@ -453,7 +453,7 @@ class EngineSource(unittest.TestCase):
         self.assertNotRegex(page[order[0]:order[-1]], r'\breturn\b|\bbreak\b|\bgoto\b')
 
     def test_it_is_put_back_and_nothing_is_told(self):
-        for name, start in (('w32dcs.cpp', 'bool MCScreenDC::forcelightappearance(bool p_force)'),
+        for name, start in (('w32-appearance.cpp', 'bool MCScreenDC::forcelightappearance(bool p_force)'),
                             ('mac-core.mm', 'bool MCPlatformForceLightAppearance(bool p_force)'),
                             ('em-dc.cpp', 'MCScreenDC::forcelightappearance(bool p_force)')):
             force = body(source(name), start)
@@ -466,9 +466,10 @@ class EngineSource(unittest.TestCase):
         self.assertNotIn('forcelightappearance', source('lnxdc.cpp') + source('lnxdc.h'))
 
     def test_windows_takes_the_light_colours_and_keeps_a_scripts_own(self):
-        read = body(source('w32dc.cpp'), 'void MCScreenDC::getsystemappearance(')
+        appearance = source('w32-appearance.cpp')
+        read = body(appearance, 'void MCScreenDC::getsystemappearance(')
         self.assertLess(read.index('if (MCWin32LightAppearanceIsForced())'), read.index('AppsUseLightTheme'))
-        colours = body(source('w32dcs.cpp'), 'static void MCWin32SetDrawingColors(bool p_is_dark)')
+        colours = body(appearance, 'static void MCWin32SetDrawingColors(bool p_is_dark)')
         self.assertIn('if (p_is_dark && !s_light_appearance_forced)', colours)
         # the brushColor, the penColor and the selectionHandleColor are a
         # script's to set: a page must not touch them
@@ -476,7 +477,7 @@ class EngineSource(unittest.TestCase):
             self.assertNotIn(name, colours)
         # the colours kept for the screen go on following Windows meanwhile
         self.assertIn('return s_light_appearance_forced && !s_system_colors_updating;',
-                      body(source('w32dcs.cpp'), 'bool MCWin32LightAppearanceIsForced(void)'))
+                      body(appearance, 'bool MCWin32LightAppearanceIsForced(void)'))
 
     def test_a_mac_draws_every_part_light(self):
         core = source('mac-core.mm')

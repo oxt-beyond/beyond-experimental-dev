@@ -183,8 +183,8 @@ class TheScrollbars(unittest.TestCase):
 
     def test_the_greys(self):
         track = int(re.search(r'const uint2 kMCWin32ThemeDarkTrack = (0x[0-9A-F]+);', self.dark).group(1), 16)
-        # the dark window is 32 (engine/src/w32dcs.cpp, MCWin32UpdateSystemColors)
-        window = read('engine', 'src', 'w32dcs.cpp')
+        # the dark window is 32 (engine/src/w32-appearance.cpp, MCWin32SetSystemColors)
+        window = read('engine', 'src', 'w32-appearance.cpp')
         self.assertIn('t_screen->background_pixel.red = t_screen->background_pixel.green = '
                       't_screen->background_pixel.blue = 0x2020;', window)
         self.assertLess(track, 0x20)

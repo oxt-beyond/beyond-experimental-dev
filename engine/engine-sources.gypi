@@ -801,6 +801,7 @@
 			'src/w32compat.cpp',
 			'src/w32cursor.cpp',
 			'src/w32dc.cpp',
+			'src/w32-appearance.cpp',
 			'src/w32-backdrop.cpp',
 			'src/w32-eventqueue.cpp',
 			'src/w32-events.h',

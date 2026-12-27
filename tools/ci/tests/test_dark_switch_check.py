@@ -1026,13 +1026,10 @@ class EngineSource(unittest.TestCase):
 
     def test_whoever_reads_the_appearance_tells_the_kept_colours(self):
         self.assertIn('MCWin32FollowSystemAppearance(t_is_dark);',
-                      body(source('w32dc.cpp'), 'void MCScreenDC::getsystemappearance('))
-        prop = source('w32dcs.cpp')
-        prop = prop[prop.index('case kMCPlatformSystemPropertySystemAppearance:'):]
-        self.assertIn('MCWin32FollowSystemAppearance(t_is_dark);', prop[:prop.index('break;')])
+                      body(source('w32-appearance.cpp'), 'void MCScreenDC::getsystemappearance('))
 
     def test_the_colours_are_set_at_once_and_the_windows_follow_from_the_message_loop(self):
-        follow = body(source('w32dcs.cpp'), 'void MCWin32FollowSystemAppearance(bool p_is_dark)')
+        follow = body(source('w32-appearance.cpp'), 'void MCWin32FollowSystemAppearance(bool p_is_dark)')
         self.assertLess(follow.index('MCWin32SetSystemColors(p_is_dark);'),
                         follow.index('PostMessageW(t_window, CWM_APPEARANCE_CHANGED'))
         # (not while the colours themselves are being set, and not before
@@ -1043,11 +1040,13 @@ class EngineSource(unittest.TestCase):
     def test_the_posted_message_and_windows_notice_do_the_same(self):
         proc = source('w32dcw32.cpp')
         self.assertRegex(proc, re.compile(
-            r'case CWM_APPEARANCE_CHANGED:.{0,400}?MCWin32SystemAppearanceIsPending\(\)\)\s*'
-            r'MCWin32SystemAppearanceChanged\(\);', re.S))
-        self.assertRegex(proc, re.compile(
+            r'case CWM_APPEARANCE_CHANGED:.{0,400}?MCWin32SystemAppearanceWasFound\(\);', re.S))
+        appearance = source('w32-appearance.cpp')
+        self.assertRegex(body(appearance, 'void MCWin32SystemAppearanceWasFound(void)'), re.compile(
+            r'if \(s_system_appearance_pending\)\s*MCWin32SystemAppearanceChanged\(\);'))
+        self.assertRegex(body(appearance, 'void MCWin32SystemSettingChanged('), re.compile(
             r'if \(t_color_set && MCWin32SystemAppearanceIsStale\(\)\)\s*MCWin32SystemAppearanceChanged\(\);'))
-        changed = body(proc, 'static void MCWin32SystemAppearanceChanged(void)')
+        changed = body(appearance, 'static void MCWin32SystemAppearanceChanged(void)')
         for what in ('MCWin32UpdateSystemColors();', 'MCWin32SetWindowDarkMode(t_hwnd, t_dark_mode);',
                      'MCPlatformCallbackSendSystemAppearanceChanged();'):
             self.assertIn(what, changed)
@@ -1065,12 +1064,15 @@ class EngineSource(unittest.TestCase):
         case = case[:case.index('processdesktopchanged(true);')]
         self.assertIn('if (hwnd != pms -> getinvisiblewindow())', case)
         self.assertRegex(case, re.compile(
-            r'if \(IsWindowUnicode\(hwnd\)\)\s*'
-            r't_color_set = wcscmp\(\(LPCWSTR\)lParam, L"ImmersiveColorSet"\) == 0;\s*else\s*'
-            r't_color_set = strcmp\(\(LPCSTR\)lParam, "ImmersiveColorSet"\) == 0;'))
+            r'if \(msg == WM_SETTINGCHANGE\)\s*MCWin32SystemSettingChanged\(hwnd, \(const void \*\)lParam\);'))
+        told = body(source('w32-appearance.cpp'), 'void MCWin32SystemSettingChanged(HWND p_window, const void *p_setting)')
+        self.assertRegex(told, re.compile(
+            r'if \(IsWindowUnicode\(p_window\)\)\s*'
+            r't_color_set = wcscmp\(\(LPCWSTR\)p_setting, L"ImmersiveColorSet"\) == 0;\s*else\s*'
+            r't_color_set = strcmp\(\(LPCSTR\)p_setting, "ImmersiveColorSet"\) == 0;'))
 
     def test_a_notice_does_its_work_once_for_each_change(self):
-        stale = body(source('w32dcs.cpp'), 'bool MCWin32SystemAppearanceIsStale(void)')
+        stale = body(source('w32-appearance.cpp'), 'bool MCWin32SystemAppearanceIsStale(void)')
         # (its own reading of the appearance does not set the colours)
         self.assertLess(stale.index('s_system_colors_updating = true;'),
                         stale.index('MCscreen->getsystemappearance(t_appearance);'))
