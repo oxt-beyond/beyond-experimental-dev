@@ -245,8 +245,8 @@ Work left for later. 407 notes, by part of the repository:
 - [engine/src/customprinter.cpp:366](engine/src/customprinter.cpp#L366) `TODO - fix half pixels lost when insetting by odd integers`
 - [engine/src/customprinter.cpp:596](engine/src/customprinter.cpp#L596) `TODO: Make the rasterization scale depend in some way on current scaling,`
 - [engine/src/desktop-dc.cpp:152](engine/src/desktop-dc.cpp#L152) `COCOA-TODO: Is this still needed?`
-- [engine/src/desktop-dc.cpp:221](engine/src/desktop-dc.cpp#L221) `COCOA-TODO: This is Mac specific`
-- [engine/src/desktop-dc.cpp:225](engine/src/desktop-dc.cpp#L225) `COCOA-TODO: These values should be queryable (once we figure out what`
+- [engine/src/desktop-dc.cpp:227](engine/src/desktop-dc.cpp#L227) `COCOA-TODO: This is Mac specific`
+- [engine/src/desktop-dc.cpp:231](engine/src/desktop-dc.cpp#L231) `COCOA-TODO: These values should be queryable (once we figure out what`
 - [engine/src/desktop-menu.cpp:135](engine/src/desktop-menu.cpp#L135) `COCOA-TODO: Will require some restructuring in the engine menu code to support unicode`
 - [engine/src/desktop-stack.cpp:88](engine/src/desktop-stack.cpp#L88) `case WM_DRAWER: // COCOA-TODO: Implement drawers`
 - [engine/src/desktop-stack.cpp:237](engine/src/desktop-stack.cpp#L237) `COCOA-TODO: Make sure contained views also scroll (?)`
@@ -352,7 +352,7 @@ Work left for later. 407 notes, by part of the repository:
 - [engine/src/mixin-refcounted.h:54](engine/src/mixin-refcounted.h#L54) `TODO: atomic ops`
 - [engine/src/mixin-refcounted.h:62](engine/src/mixin-refcounted.h#L62) `TODO: atomic ops`
 - [engine/src/mixin-refcounted.h:70](engine/src/mixin-refcounted.h#L70) `TODO: atomic ops`
-- [engine/src/mode_development.cpp:440](engine/src/mode_development.cpp#L440) `TODO: Script Wiping`
+- [engine/src/mode_development.cpp:426](engine/src/mode_development.cpp#L426) `TODO: Script Wiping`
 - [engine/src/module-canvas.cpp:157](engine/src/module-canvas.cpp#L157) `TODO - throw error on failure`
 - [engine/src/module-canvas.cpp:1282](engine/src/module-canvas.cpp#L1282) `TODO - implement describe`
 - [engine/src/module-canvas.cpp:2007](engine/src/module-canvas.cpp#L2007) `TODO - handle case of missing normal density image`
@@ -441,7 +441,7 @@ Work left for later. 407 notes, by part of the repository:
 - [engine/src/w32-keyboard.cpp:592](engine/src/w32-keyboard.cpp#L592) `TODO: pay attention to the CS_INSERTCHAR and CS_NOMOVECARET flags`
 - [engine/src/w32-screens.cpp:56](engine/src/w32-screens.cpp#L56) `TODO - determine the correct value on Win8.1 - this may depend on the display in question`
 - [engine/src/w32-window.cpp:512](engine/src/w32-window.cpp#L512) `TODO - Windows 8 implementation will require getting the appropriate per-window value`
-- [engine/src/w32-window.cpp:957](engine/src/w32-window.cpp#L957) `TODO - This section needs to be revised as using a hardcoded titlebar size will give the wrong results`
+- [engine/src/w32-window.cpp:972](engine/src/w32-window.cpp#L972) `TODO - This section needs to be revised as using a hardcoded titlebar size will give the wrong results`
 - [engine/src/w32color.cpp:102](engine/src/w32color.cpp#L102) `TODO - This isn't quite right, disable for now`
 - [engine/src/w32printer.cpp:559](engine/src/w32printer.cpp#L559) `TODO - fix half pixels lost when insetting by odd integers`
 - [engine/src/w32stack.cpp:273](engine/src/w32stack.cpp#L273) `TODO - Windows 8.1 per-monitor DPI-awareness may require the update region be in logical coords`

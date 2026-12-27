@@ -656,6 +656,21 @@ WAV file of 88,200 or more plays too slowly; and `the playLoudness` is the compu
 on a Mac, one that Windows keeps for the program there, and the clips' alone on Linux and
 in a web page.
 
+**What a platform does of its own in files that all of them share** is done for the start of
+an engine, for certificates and for the players of Linux ([#NNN](https://github.com/oxt-beyond/beyond-experimental-dev/pull/NNN) of the development repository).
+
+| Part | Where | What was done |
+| --- | --- | --- |
+| The start of an engine on Windows | `mode_development_w32.cpp`, `mode_standalone_w32.cpp`, `mode_installer_w32.cpp` | Moved out of `mode_development.cpp`, `mode_standalone.cpp` and `mode_installer.cpp`. What was in all three is there once: `dskw32main.cpp` takes the console that a program was started from, and `w32-window.cpp` finds the window of a stack. |
+| The program comes to the front | `MCUIDC::bringprogramtofront` | Asked of the class of the screen, by the IDE when it starts and when it starts again after an update. |
+| The certificates that a system trusts | `w32-certificates.cpp`, `mac-certificates.cpp`, `mblandroidcertificates.cpp` | Moved out of `mcssl.cpp`. |
+| Movies on Linux | `lnx-player.cpp` | Moved out of `player-legacy.cpp`: the player that has mplayer or GStreamer play, and the controller that the engine draws. |
+| What nothing used | | Three hooks of the modes, and conversions of text for macOS and Windows. |
+
+Of the 32 places where a shared file includes a platform's header, 20 are left. Those of the
+fonts, of printing and of the sockets go with their own sections; `prefix.h` and `sysdefs.h`
+hold what every file of a platform needs. Nothing changed for scripts.
+
 **Randomness, the environment and the locale** are done ([#16](https://github.com/oxt-beyond/beyond-experimental-dev/pull/16) of the development repository), and Windows' registry with them.
 
 | Part | Where | What was done |

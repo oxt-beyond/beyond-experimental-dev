@@ -237,6 +237,9 @@ public:
 
 #if defined(_LINUX_DESKTOP)
 	Boolean x11_prepare(void) ;
+	void x11_close(void);
+	// Whether the program that plays is there: its window is gone when it has ended
+	bool x11_hasvideowindow(void);
 	Boolean x11_playpause(Boolean on) ;
 	void x11_playstepforward(void) ;
 	void x11_playstepback(void) ;
