@@ -1583,7 +1583,7 @@ the backdrop
   the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
   on the screen, from the front: Main
   --
-  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,250
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,251
   on the screen, from the front: Main, 
   --
   the window of : is gone
@@ -1596,7 +1596,7 @@ a click on the backdrop
   openCard of Main
   a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 1
   open are Main; the topStack is Main, the defaultStack Main
-  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,250
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,252
   the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
   on the screen, from the front: Main, 
   --
@@ -1620,7 +1620,7 @@ a stack is opened over the backdrop
   openCard of Main
   a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 1
   open are Main; the topStack is Main, the defaultStack Main
-  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,249
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,248
   the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
   on the screen, from the front: Main, 
   --
@@ -1635,6 +1635,368 @@ a stack is opened over the backdrop
   the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, from 0x0 to 99999x99999
   the window of Palette: 120x100 at 420,120, frame 0,19,0,0, panel, title, close box, can be sized, small title, maximize box, floats, hidden with the program, has the keyboard, from 0x0 to 99999x99999
   on the screen, from the front: Palette, Main, 
+
+the backdrop gets another color
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,250
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+  on the screen, from the front: Main, 
+  --
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 250,250,0
+  --
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,250
+  --
+  the window of : is gone
+  on the screen, from the front: Main
+  --
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 250,250,0
+  on the screen, from the front: Main, 
+
+the backdrop is an image
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 1
+  open are Main; the topStack is Main, the defaultStack Exchange
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,125
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+  on the screen, from the front: Main, 
+  --
+  0,0,128
+  0,255,128
+  255,0,128
+  255,255,128
+  0,0,128
+  --
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,249
+  --
+  the window of : is gone
+  on the screen, from the front: Main
+
+the other buttons on the backdrop
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,252
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+  on the screen, from the front: Main, 
+  --
+  mouseDownInBackdrop(2) of Main
+  mouseUpInBackdrop(2) of Main
+  mouseDownInBackdrop(3) of Main
+  mouseUpInBackdrop(3) of Main
+
+a double click on the backdrop
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,249
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+  on the screen, from the front: Main, 
+  --
+  mouseDownInBackdrop(1) of Main
+  mouseUpInBackdrop(1) of Main
+  mouseDownInBackdrop(1) of Main
+  mouseUpInBackdrop(1) of Main
+
+a button goes down on the backdrop and up over a stack
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,251
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+  on the screen, from the front: Main, 
+  --
+  mouseDownInBackdrop(1) of Main
+
+a button goes down in a stack and up over the backdrop
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,250
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+  on the screen, from the front: Main, 
+  --
+  focusOut of Main
+  mouseDown(1) of Main
+
+a key after the backdrop has come
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,250
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+  on the screen, from the front: Main, 
+  --
+  rawKeyDown(97) of Main
+
+a user types into a field, the backdrop comes, and they go on
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  openField of Main
+  rawKeyDown(97) of Main
+  the text is onea, selected is char 5 to 4 of field 1, the keyboard has field id
+  a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 1
+  open are Main; the topStack is Main, the defaultStack Exchange
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+  on the screen, from the front: Main
+  --
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,251
+  on the screen, from the front: Main, 
+  --
+  rawKeyDown(98) of Main
+  the text is oneab, selected is char 6 to 5 of field 1, the keyboard has field id
+
+a key after a click on the backdrop
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  mouseDownInBackdrop(1) of Main
+  mouseUpInBackdrop(1) of Main
+  a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,250
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+  on the screen, from the front: Main, 
+  --
+  rawKeyDown(97) of Main
+
+a click on the backdrop below a palette
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  preOpenStack of Palette
+  preOpenCard of Palette
+  suspendStack of Main
+  focusOut of Main
+  openStack of Palette
+  openCard of Palette
+  a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 1
+  a script sees Palette: 120x100 at 420,120, frame 0,19,0,0, mode 4
+  open are Palette,Main; the topStack is Main, the defaultStack Exchange
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,249
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, from 0x0 to 99999x99999
+  the window of Palette: 120x100 at 420,120, frame 0,19,0,0, panel, title, close box, can be sized, small title, maximize box, floats, hidden with the program, has the keyboard, from 0x0 to 99999x99999
+  on the screen, from the front: Palette, Main, 
+  --
+  nothing is different
+
+a click on the backdrop below a modal stack
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  preOpenStack of Dialog
+  preOpenCard of Dialog
+  suspendStack of Main
+  focusOut of Main
+  openStack of Dialog
+  openCard of Dialog
+  a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 1
+  a script sees Dialog: 240x120 at 230,190, frame 0,28,0,0, mode 5
+  open are Dialog,Main; the topStack is Main, the defaultStack Exchange
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,255
+  the window of Dialog: 240x120 at 230,190, frame 0,28,0,0, title, can be sized, at the level of dialogs, active, has the keyboard, from 0x0 to 99999x99999
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, from 0x0 to 99999x99999, its middle is that of Dialog
+  on the screen, from the front: Dialog, Main, 
+  --
+  nothing is different
+  --
+  closeCard of Dialog
+  closeStack of Dialog
+  focusOut of Dialog
+  suspendStack of Dialog
+  focusOut of Dialog
+  resumeStack of Main
+  done: modal stack "Dialog"
+  a script sees Dialog: 240x120 at 230,190, closed
+  open are Main; the topStack is Main, the defaultStack Exchange
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,252
+  the window of Dialog: is gone
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+  on the screen, from the front: Main, 
+
+a click on the backdrop after its last stack
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,252
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+  on the screen, from the front: Main, 
+  --
+  closeCard of Main
+  closeStack of Main
+  focusOut of Main
+  suspendStack of Main
+  focusOut of Main
+  a script sees Main: 300x200 at 200,150, closed
+  open are none; the topStack is Messages, the defaultStack Main
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,255
+  the window of Main: is gone
+  on the screen, from the front: nothing
+  --
+  mouseDownInBackdrop(1) of Main
+  mouseUpInBackdrop(1) of Main
+
+a click on the backdrop below one that is minimized
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,251
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+  on the screen, from the front: Main, 
+  --
+  suspendStack of Main
+  focusOut of Main
+  a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 12, iconic
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,255
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, minimized, title, close box, minimize box, can be sized, maximize box, from 0x0 to 99999x99999
+  on the screen, from the front: , Main
+  --
+  mouseDownInBackdrop(1) of Main
+  mouseUpInBackdrop(1) of Main
+  --
+  resumeStack of Main
+  a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 1
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,251
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+  on the screen, from the front: Main, 
+
+full screen over the backdrop
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,251
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+  on the screen, from the front: Main, 
+  --
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
+  a script sees Main: 300x200 at 200,150, frame 200,178,524,418, mode 1, full screen
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is that of Main
+  the window of Main: 1024x768 at 0,0, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+  --
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
+  a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 1
+  ? the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,252
+  ? the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,251
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+
+another program is in front of the backdrop
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,251
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+  on the screen, from the front: Main, 
+  --
+  suspendStack of Main
+  focusOut of Main
+  suspend of Main
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,255
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, from 0x0 to 99999x99999
+  --
+  resumeStack of Main
+  resume of Main
+  mouseDownInBackdrop(1) of Main
+  mouseUpInBackdrop(1) of Main
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,251
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+
+the backdrop is hidden when another program is in front
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,252
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+  on the screen, from the front: Main, 
+  --
+  suspendStack of Main
+  focusOut of Main
+  suspend of Main
+  the window of : is gone
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, from 0x0 to 99999x99999
+  on the screen, from the front: Main
+  --
+  nothing is different
+  --
+  resume of Main
+  resumeStack of Main
+  focusOut of Main
+  mouseDown(1) of Main
+  mouseUp(1) of Main
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,252
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+  on the screen, from the front: Main, 
+
+the backdrop comes while another program is in front
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  suspendStack of Main
+  focusOut of Main
+  suspend of Main
+  a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, from 0x0 to 99999x99999
+  on the screen, from the front: Main
+  --
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,255
+  on the screen, from the front: Main, 
+  --
+  resumeStack of Main
+  resume of Main
+  mouseDownInBackdrop(1) of Main
+  mouseUpInBackdrop(1) of Main
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,249
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+  --
+  the window of : is gone
+  on the screen, from the front: Main
 
 it is translucent
   preOpenStack of Main

@@ -160,6 +160,71 @@ the backdrop
   the window of : is gone
   on the screen, from the front: Main
 
+the backdrop, and the screen becomes larger
+  the screens are 0,0,1024,768
+  desktopChanged of another stack
+  the screens are 0,0,1024,768
+  desktopChanged of another stack
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,250
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+  on the screen, from the front: Main, 
+  a script sees the screens 0,0,1024,768, with room at 0,25,1024,768; the main one is 0,0,1024,768, its middle 512,384; the windowBoundingRect is 0,25,1024,768; the scale is 1, at most 1, and 1 (used)
+  Main is on screen 1
+  --
+  moveStack(200,342) of Main
+  the screens are 0,0,1280,960
+  desktopChanged of Main
+  the screens are 0,0,1280,960
+  desktopChanged of Main
+  a script sees Main: 300x200 at 200,342, frame 0,28,0,0, mode 1
+  the window of : 1280x960 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,255
+  the window of Main: 300x200 at 200,342, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+  a script sees the screens 0,0,1280,960, with room at 0,25,1280,960; the main one is 0,0,1280,960, its middle 640,480; the windowBoundingRect is 0,25,1024,768; the scale is 1, at most 1, and 1 (used)
+  --
+  a picture of 20x10, in the middle 0,0,255
+  open are Main; the topStack is Main, the defaultStack Exchange
+
+the backdrop, and the screen becomes smaller
+  the screens are 0,0,1024,768
+  desktopChanged of another stack
+  ? the screens are 0,0,1024,768
+  ? the screens are 0,0,1280,960
+  desktopChanged of another stack
+  the screens are 0,0,1280,960
+  desktopChanged of another stack
+  the screens are 0,0,1280,960
+  desktopChanged of another stack
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of : 1280x960 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,255
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+  on the screen, from the front: Main, 
+  a script sees the screens 0,0,1280,960, with room at 0,25,1280,960; the main one is 0,0,1280,960, its middle 640,480; the windowBoundingRect is 0,25,1024,768; the scale is 1, at most 1, and 1 (used)
+  Main is on screen 1
+  --
+  moveStack(200,53) of Main
+  the screens are 0,0,1024,768
+  desktopChanged of Main
+  the screens are 0,0,1024,768
+  desktopChanged of Main
+  a script sees Main: 300x200 at 200,53, frame 0,28,0,0, mode 1
+  the window of : 1024x768 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,255
+  the window of Main: 300x200 at 200,53, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+  a script sees the screens 0,0,1024,768, with room at 0,25,1024,768; the main one is 0,0,1024,768, its middle 512,384; the windowBoundingRect is 0,25,1024,768; the scale is 1, at most 1, and 1 (used)
+  --
+  a picture of 20x10, in the middle 0,0,255
+  open are Main; the topStack is Main, the defaultStack Exchange
+
 a picture of the main one
   preOpenStack of Main
   preOpenCard of Main
@@ -696,80 +761,171 @@ a picture of the second
   a picture of 2304x960, in the middle 0,0,0
   open are Main; the topStack is Main, the defaultStack Exchange
 
+the backdrop, and one is added
+  ? the screens are 0,0,1024,768
+  ? desktopChanged of another stack
+  ? the screens are 0,0,1280,960
+  ? the screens are 0,0,1024,768
+  desktopChanged of another stack
+  the screens are 0,0,1280,960
+  desktopChanged of another stack
+  the screens are 0,0,1280,960
+  desktopChanged of another stack
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of : 1280x960 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,255
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+  on the screen, from the front: Main, 
+  a script sees the screens 0,0,1280,960, with room at 0,25,1280,960; the main one is 0,0,1280,960, its middle 640,480; the windowBoundingRect is 0,25,1024,768; the scale is 1, at most 1, and 1 (used)
+  Main is on screen 1
+  --
+  moveStack(200,270) of Main
+  ? the screens are 0,0,1920,1080 and -1024,0,0,768
+  ? desktopChanged of Main
+  ? the screens are 0,0,1920,1080 and -1024,0,0,768
+  ? desktopChanged of Main
+  moveStack(200,150) of Main
+  the screens are 0,0,1280,960 and 1280,0,2304,768
+  desktopChanged of Main
+  the screens are 0,0,1280,960 and 1280,0,2304,768
+  desktopChanged of Main
+  ? the screens are 0,0,1280,960 and 1280,0,2304,768
+  ? desktopChanged of Main
+  a script sees the screens 0,0,1280,960 and 1280,0,2304,768, with room at 0,25,1280,960 and 1280,25,2304,768; the main one is 0,0,1280,960, its middle 640,480; the windowBoundingRect is 0,25,1024,768; the scale is 1 and 1, at most 1, and 1 (used)
+
+the backdrop, and one is taken away
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  a script sees Main: 300x200 at 200,150, frame 0,28,0,0, mode 1
+  open are Main; the topStack is Main, the defaultStack Main
+  the window of : 1280x960 at 0,0, no shadow, from 0x0 to 99999x99999, its middle is 0,0,255
+  the window of Main: 300x200 at 200,150, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
+  on the screen, from the front: Main, 
+  a script sees the screens 0,0,1280,960 and 1280,0,2304,768, with room at 0,25,1280,960 and 1280,25,2304,768; the main one is 0,0,1280,960, its middle 640,480; the windowBoundingRect is 0,25,1024,768; the scale is 1 and 1, at most 1, and 1 (used)
+  Main is on screen 1
+  --
+  moveStack(200,53) of Main
+  the screens are 0,0,1024,768
+  desktopChanged of Main
+  ? the screens are 0,0,1024,768
+  ? desktopChanged of Main
+  moveStack(200,150) of Main
+  the screens are 0,0,1280,960
+  desktopChanged of Main
+  the screens are 0,0,1280,960
+  desktopChanged of Main
+  a script sees the screens 0,0,1280,960, with room at 0,25,1280,960; the main one is 0,0,1280,960, its middle 640,480; the windowBoundingRect is 0,25,1024,768; the scale is 1, at most 1, and 1 (used)
+
 full screen on the second, exactFit
   preOpenStack of Main
   preOpenCard of Main
   openStack of Main
   openCard of Main
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
   a script sees Main: 300x200 at 1550,200, frame 1175,208,1175,199, mode 1, full screen
   open are Main; the topStack is Main, the defaultStack Main
-  the window of Main: 1024x768 at 1280,0, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, from 0x0 to 99999x99999
+  the window of Main: 1024x768 at 1280,0, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
   on the screen, from the front: Main
   a script sees the screens 0,0,1280,960 and 1280,0,2304,768, with room at 0,25,1280,960 and 1280,25,2304,768; the main one is 0,0,1280,960, its middle 640,480; the windowBoundingRect is 0,25,1024,768; the scale is 1 and 1, at most 1, and 1 (used)
   Main is on screen 2
   --
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
   a script sees Main: 300x200 at 1550,200, frame 0,28,0,0, mode 1
-  the window of Main: 300x200 at 1550,200, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, from 0x0 to 99999x99999
+  the window of Main: 300x200 at 1550,200, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
 
 full screen on the second, letterbox
   preOpenStack of Main
   preOpenCard of Main
   openStack of Main
   openCard of Main
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
   a script sees Main: 300x200 at 1550,200, frame 1175,221,1175,187, mode 1, full screen
   open are Main; the topStack is Main, the defaultStack Main
-  the window of Main: 1024x768 at 1280,0, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, from 0x0 to 99999x99999
+  the window of Main: 1024x768 at 1280,0, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
   on the screen, from the front: Main
   a script sees the screens 0,0,1280,960 and 1280,0,2304,768, with room at 0,25,1280,960 and 1280,25,2304,768; the main one is 0,0,1280,960, its middle 640,480; the windowBoundingRect is 0,25,1024,768; the scale is 1 and 1, at most 1, and 1 (used)
   Main is on screen 2
   --
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
   a script sees Main: 300x200 at 1550,200, frame 0,28,0,0, mode 1
-  the window of Main: 300x200 at 1550,200, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, from 0x0 to 99999x99999
+  the window of Main: 300x200 at 1550,200, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
 
 full screen on the second, noBorder
   preOpenStack of Main
   preOpenCard of Main
   openStack of Main
   openCard of Main
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
   a script sees Main: 300x200 at 1550,200, frame 1201,208,1233,200, mode 1, full screen
   open are Main; the topStack is Main, the defaultStack Main
-  the window of Main: 1024x768 at 1280,0, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, from 0x0 to 99999x99999
+  the window of Main: 1024x768 at 1280,0, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
   on the screen, from the front: Main
   a script sees the screens 0,0,1280,960 and 1280,0,2304,768, with room at 0,25,1280,960 and 1280,25,2304,768; the main one is 0,0,1280,960, its middle 640,480; the windowBoundingRect is 0,25,1024,768; the scale is 1 and 1, at most 1, and 1 (used)
   Main is on screen 2
   --
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
   a script sees Main: 300x200 at 1550,200, frame 0,28,0,0, mode 1
-  the window of Main: 300x200 at 1550,200, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, from 0x0 to 99999x99999
+  the window of Main: 300x200 at 1550,200, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
 
 full screen on the second, noScale
   preOpenStack of Main
   preOpenCard of Main
   openStack of Main
   openCard of Main
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
   a script sees Main: 300x200 at 1550,200, frame 632,512,92,84, mode 1, full screen
   open are Main; the topStack is Main, the defaultStack Main
-  the window of Main: 1024x768 at 1280,0, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, from 0x0 to 99999x99999
+  the window of Main: 1024x768 at 1280,0, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
   on the screen, from the front: Main
   a script sees the screens 0,0,1280,960 and 1280,0,2304,768, with room at 0,25,1280,960 and 1280,25,2304,768; the main one is 0,0,1280,960, its middle 640,480; the windowBoundingRect is 0,25,1024,768; the scale is 1 and 1, at most 1, and 1 (used)
   Main is on screen 2
   --
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
   a script sees Main: 300x200 at 1550,200, frame 0,28,0,0, mode 1
-  the window of Main: 300x200 at 1550,200, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, from 0x0 to 99999x99999
+  the window of Main: 300x200 at 1550,200, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
 
 full screen on the second, showAll
   preOpenStack of Main
   preOpenCard of Main
   openStack of Main
   openCard of Main
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
   a script sees Main: 300x200 at 1550,200, frame 1175,221,1175,187, mode 1, full screen
   open are Main; the topStack is Main, the defaultStack Main
-  the window of Main: 1024x768 at 1280,0, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, from 0x0 to 99999x99999
+  the window of Main: 1024x768 at 1280,0, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
   on the screen, from the front: Main
   a script sees the screens 0,0,1280,960 and 1280,0,2304,768, with room at 0,25,1280,960 and 1280,25,2304,768; the main one is 0,0,1280,960, its middle 640,480; the windowBoundingRect is 0,25,1024,768; the scale is 1 and 1, at most 1, and 1 (used)
   Main is on screen 2
   --
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
   a script sees Main: 300x200 at 1550,200, frame 0,28,0,0, mode 1
-  the window of Main: 300x200 at 1550,200, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, from 0x0 to 99999x99999
+  the window of Main: 300x200 at 1550,200, frame 0,28,0,0, title, close box, minimize box, can be sized, maximize box, active, has the keyboard, from 0x0 to 99999x99999
 
 a menu at the corner of the second: comboBox
   preOpenStack of Main
