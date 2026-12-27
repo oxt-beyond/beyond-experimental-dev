@@ -2,17 +2,17 @@
 # writes this file: "--record")
 
 an area of the screen
-  a picture of 100x80, across 100 of something else; down 80 of something else
+  a picture of 100x80, across Main 20 to 119; down Main 20 to 99
 
 an area that goes beyond the window
-  a picture of 110x120, across 110 of something else; down 120 of something else
+  a picture of 110x120, across 50 of something else, then Main 0 to 59; down 50 of something else, then Main 0 to 69
 
 an area of two windows
-  a picture of 150x100, across 150 of something else; down 100 of something else
+  a picture of 150x100, across Main 100 to 158, then 91 of something else; down Main 50 to 71, then 38 of something else, then Other 0 to 39
 
 an area that goes beyond the screen
   moveStack(0,37) of Main
-  a picture of 260x120, across 260 of something else; down 120 of something else
+  a picture of 260x120, across Main 0 to 259; down 37 of something else, then Main 0 to 82
 
 an area outside the screen
   an error: 903
@@ -25,19 +25,19 @@ an area without a size, and the mouse
   50,60
 
 a window
-  a picture of 300x200, across 300 of something else; down 200 of something else
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a window that another one covers
-  a picture of 300x200, across 300 of something else; down 200 of something else
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a window in front of another
-  a picture of 320x220, across 320 of something else; down 220 of something else
+  a picture of 320x220, across Other 0 to 319; down Other 0 to 219
 
 an area of a window
-  a picture of 100x80, across 100 of something else; down 80 of something else
+  a picture of 100x80, across Main 20 to 119; down Main 20 to 99
 
 an area of a window that goes beyond it
-  a picture of 140x110, across 140 of something else; down 110 of something else
+  a picture of 140x110, across 20 of something else, then Main 0 to 119; down 10 of something else, then Main 0 to 99
 
 an area without a size of a window
   a picture of 1x1, across 1 of something else; down 1 of something else
@@ -51,7 +51,7 @@ an area of a window that is not there
 a window that is minimized
   suspendStack of Main
   focusOut of Main
-  a picture of 300x200, across 300 of something else; down 200 of something else
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a window that is hidden
   focusOut of Main
@@ -60,107 +60,107 @@ a window that is hidden
   a picture of 300x200, across 300 of something else; down 200 of something else
 
 what has just been changed
-  a picture of 100x80, across 100 of something else; down 80 of something else
+  a picture of 100x80, across 10 of something else, then Main 0 to 89; down Main 20 to 99
 
 what has been changed while the screen is locked
-  a picture of 100x80, across 100 of something else; down 80 of something else
+  a picture of 100x80, across Main 20 to 119; down Main 20 to 99
 
 a picture of half the size
-  a picture of 50x40, across 50 of something else; down 40 of something else
+  a picture of 50x40, across Main 10 to 59; down Main 10 to 49
 
 a picture of a window at its size
-  a picture of 300x200, across 300 of something else; down 200 of something else
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 data of an area of the screen
-  a picture of 100x80, across 100 of something else; down 80 of something else
+  a picture of 100x80, across Main 20 to 119; down Main 20 to 99
 
 data of an area of a window
-  a picture of 100x80, across 100 of something else; down 80 of something else
+  a picture of 100x80, across Main 20 to 119; down Main 20 to 99
 
 a user draws an area
-  a picture of 101x81, across 101 of something else; down 81 of something else
+  a picture of 101x81, across Main 20 to 120; down Main 20 to 100
   done: snapshotCheckTake ""
   --
-  a picture of 300x200, across 300 of something else; down 200 of something else
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a user draws an area from its other end
-  a picture of 101x81, across 101 of something else; down 81 of something else
+  a picture of 101x81, across Main 20 to 120; down Main 20 to 100
   done: snapshotCheckTake ""
   --
-  a picture of 300x200, across 300 of something else; down 200 of something else
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a user draws an area that goes beyond the window
-  a picture of 111x121, across 111 of something else; down 121 of something else
+  a picture of 111x121, across 50 of something else, then Main 0 to 60; down 50 of something else, then Main 0 to 70
   done: snapshotCheckTake ""
   --
-  a picture of 300x200, across 300 of something else; down 200 of something else
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a user draws an area of a few pixels
   a picture of 4x3, across 4 of something else; down 3 of something else
   done: snapshotCheckTake ""
   --
-  a picture of 300x200, across 300 of something else; down 200 of something else
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a user draws a line
-  a picture of 101x1, across 101 of something else; down 1 of something else
+  a picture of 101x1, across Main 20 to 120; down 1 of something else
   done: snapshotCheckTake ""
   --
-  a picture of 300x200, across 300 of something else; down 200 of something else
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a user clicks
-  a picture of 300x200, across 300 of something else; down 200 of something else
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199
   done: snapshotCheckTake ""
   --
-  a picture of 300x200, across 300 of something else; down 200 of something else
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a user clicks beside the window
   a picture of 1280x1024, across 1280 of something else; down 1024 of something else
   done: snapshotCheckTake ""
   --
-  a picture of 300x200, across 300 of something else; down 200 of something else
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a user draws an area with the other button
-  a picture of 101x81, across 101 of something else; down 81 of something else
+  a picture of 101x81, across Main 20 to 120; down Main 20 to 100
   done: snapshotCheckTake ""
   mouseDown(1) of Main
   mouseUp(1) of Main
   --
-  a picture of 300x200, across 300 of something else; down 200 of something else
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a user has a button down before
   mouseDown(1) of Main
-  a picture of 101x81, across 101 of something else; down 81 of something else
+  a picture of 101x81, across Main 40 to 140; down Main 40 to 120
   done: snapshotCheckTake ""
   mouseUp(1) of Main
   --
-  a picture of 300x200, across 300 of something else; down 200 of something else
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a button that goes down lets the user draw an area
   mouseDown(1) of Main
-  a picture of 101x81, across 101 of something else; down 81 of something else
+  a picture of 101x81, across Main 40 to 140; down Main 40 to 120
   mouseUp(1) of Main
   --
-  a picture of 300x200, across 300 of something else; down 200 of something else
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a user presses the other button while an area is drawn
-  a picture of 51x41, across 51 of something else; down 41 of something else
+  a picture of 51x41, across Main 70 to 120; down Main 60 to 100
   done: snapshotCheckTake ""
   mouseDown(1) of Main
   mouseUp(1) of Main
   --
-  a picture of 300x200, across 300 of something else; down 200 of something else
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a user draws an area, at another size
-  a picture of 50x40, across 50 of something else; down 40 of something else
+  a picture of 50x40, across Main 10 to 59; down Main 10 to 49
   done: snapshotCheckTake "at size 50,40"
   --
-  a picture of 150x100, across 150 of something else; down 100 of something else
+  a picture of 150x100, across Main 0 to 149; down Main 0 to 99
 
 a user draws an area for the data of a file
-  a picture of 101x81, across 101 of something else; down 81 of something else
+  a picture of 101x81, across Main 20 to 120; down Main 20 to 100
   done: snapshotCheckExport ""
   --
-  a picture of 300x200, across 300 of something else; down 200 of something else
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a user presses Escape
   an error: 903
@@ -168,7 +168,7 @@ a user presses Escape
   mouseDown(1) of Main
   mouseUp(1) of Main
   --
-  a picture of 300x200, across 300 of something else; down 200 of something else
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a user presses Escape while an area is drawn
   an error: 903
@@ -176,16 +176,16 @@ a user presses Escape while an area is drawn
   mouseDown(1) of Main
   mouseUp(1) of Main
   --
-  a picture of 300x200, across 300 of something else; down 200 of something else
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a user presses other keys
-  a picture of 101x81, across 101 of something else; down 81 of something else
+  a picture of 101x81, across Main 40 to 140; down Main 40 to 120
   done: snapshotCheckTake ""
   --
-  a picture of 300x200, across 300 of something else; down 200 of something else
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199
 
 a stack is to be closed while a user draws
-  a picture of 101x81, across 101 of something else; down 81 of something else
+  a picture of 101x81, across Main 20 to 120; down Main 20 to 100
   done: snapshotCheckTake ""
   closeStackRequest of Other
   suspendStack of Other

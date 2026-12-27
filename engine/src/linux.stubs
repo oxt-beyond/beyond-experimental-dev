@@ -23,6 +23,7 @@ X11 libX11.so.6
 	XUngrabPointer: (pointer, integer) -> ()
 	XMoveResizeWindow: (pointer, integer, integer, integer, integer, integer) -> ()
 	XGetWindowAttributes: (pointer, integer, pointer) -> (integer)
+	XGetImage: (pointer, intsize, integer, integer, integer, integer, intsize, integer) -> (pointer)
 	XMapWindow: (pointer, integer) -> ()
 	XUnmapWindow: (pointer, integer) -> ()
 	XDestroyWindow: (pointer, integer) -> ()

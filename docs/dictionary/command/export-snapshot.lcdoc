@@ -107,6 +107,11 @@ to the opposite corner to <select> the area.
 If you press the Escape key instead, no snapshot is taken and the command
 causes an execution error.
 
+On a Linux desktop that uses Wayland, as the newer ones do, a program can
+only see the windows of programs that use X11, its own stacks among them.
+Whatever else is in the area, such as the desktop itself, is black. A
+snapshot of a window shows all of it there, also what others hide.
+
 If you specify a <windowID>, the rectangle's coordinates are relative to
 the top left corner of the window you specify. However, if the window is
 partly overlapped by another window, whatever is visible on the screen

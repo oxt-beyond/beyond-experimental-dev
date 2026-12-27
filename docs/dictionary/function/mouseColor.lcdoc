@@ -41,6 +41,10 @@ The value returned by the <mouseColor> consists of three comma-separated
 numbers between zero and 255, specifying the level of each of red,
 green, and blue.
 
+On a Linux desktop that uses Wayland, as the newer ones do, a program can
+only see the windows of programs that use X11, its own stacks among them.
+Over anything else the <mouseColor> is black (0,0,0).
+
 References: select (command), function (control structure),
 mouseLoc (function), mouseStack (function), object (glossary),
 pixel (glossary), mouse pointer (glossary), integer (glossary),

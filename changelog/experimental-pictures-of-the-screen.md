@@ -5,3 +5,4 @@
 - Windows, macOS: a snapshot of a window that is not there gives an error. On Windows it was a picture of another part of the screen, and on macOS the program could end (oxt-beyond/beyond-experimental-dev#NNN)
 - macOS: the snapshot is of the area that the user has drawn, also with a screen to the left of the main one or below it. It was of another place (oxt-beyond/beyond-experimental-dev#NNN)
 - Linux, Windows: no outline stays on the screen when another mouse button is pressed while the area of a snapshot is drawn (oxt-beyond/beyond-experimental-dev#NNN)
+- Linux: on a desktop that uses Wayland, as the newer ones do, a snapshot of the screen or of a window shows the stacks, and `the mouseColor` over them is right. Both were always black (oxt-beyond/beyond-experimental-dev#NNN)

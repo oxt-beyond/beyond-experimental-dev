@@ -557,7 +557,7 @@ and states (`test_linux_theme.cpp`, `test_w32_theme.cpp`), and what the Mac draw
 | Part | Where | What was done |
 | --- | --- | --- |
 | Drawing an area | `areachoice.cpp` | What the button, the mouse and Escape do to the area is written once for Linux and Windows, and knows nothing of either. |
-| Linux | `lnx-snapshot.cpp` | Moved out of `lnxdcs.cpp`, and taken apart: the user's area, a window's, the image of either. |
+| Linux | `lnx-snapshot.cpp` | Moved out of `lnxdcs.cpp`, and taken apart: the user's area, a window's, the image of either. The X server of a Wayland session has no picture of its screen: there it is put together from those of the windows. |
 | Windows | `w32-snapshot.cpp` | Moved out of `w32dcs.cpp`, and taken apart in the same way. The six variables of the file are gone. |
 | macOS | `mac-snapshot.mm` | It had a file of its own. The window in which the user draws knows itself what has been drawn, in place of variables of the file. |
 
@@ -565,11 +565,13 @@ and states (`test_linux_theme.cpp`, `test_w32_theme.cpp`), and what the Mac draw
 that every pixel tells which one it is, and look for each pixel of the picture. The
 second program of the windows draws the areas, presses Escape, and closes a stack
 meanwhile. What comes is in `tools/ci/snapshot-check`, and the released 0.2.10 wrote it
-first. C++ tests have the drawing (`test_area_choice.cpp`). Every picture that a script
+first. On Linux it is done without a window manager, with openbox, and in a Wayland
+session as GNOME has it (mutter without a screen, and Xwayland). C++ tests have the drawing (`test_area_choice.cpp`). Every picture that a script
 takes without asking the user is what it was. Fixed are:
 
 * Linux: Escape gave a picture of the whole screen; so did a button that was still down;
-  and what came for the stacks while the user drew was thrown away.
+  and what came for the stacks while the user drew was thrown away. In a Wayland session
+  every picture was black, and so was `the mouseColor`.
 * Windows: each picture took the keyboard from the stack for a moment; a button that was
   still down could keep the program waiting for good; and a window that is not there gave
   a picture of another part of the screen.
@@ -579,6 +581,8 @@ takes without asking the user is what it was. Fixed are:
 **Left as they were**, because scripts may count on them: a click without a drag gives a
 picture of the whole main screen on macOS and of the window there on Linux, and an error
 on Windows; and the picture of a hidden window is of what is to be seen in its place.
+What other programs show in a Wayland session, and the desktop, still comes out black:
+only the desktop itself can give a picture of them (its portal), and asks the user.
 
 **Randomness, the environment and the locale** are done ([#16](https://github.com/oxt-beyond/beyond-experimental-dev/pull/16) of the development repository), and Windows' registry with them.
 
