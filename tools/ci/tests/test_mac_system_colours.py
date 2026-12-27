@@ -140,7 +140,11 @@ class TheDrawing(unittest.TestCase):
         self.assertLess(drawing.index('return parent->getforecolor(p_di, rev, hilite,'), i)
 
     def test_printed_in_the_light(self):
-        self.assertIn('if (dc_type == CONTEXT_TYPE_PRINTER && (o->gettype() == CT_STACK || o->gettype() == CT_CARD))\n'
+        # a stack, a card, and the words of the chosen tab
+        self.assertIn('if (dc_type == CONTEXT_TYPE_PRINTER &&\n'
+                      '            (o->gettype() == CT_STACK || o->gettype() == CT_CARD ||\n'
+                      '             (p_di == DI_PSEUDO_BUTTON_TEXT_SEL && o->gettype() == CT_BUTTON && '
+                      'static_cast<MCButton *>(o)->getmenumode() == WM_TOP_LEVEL)))\n'
                       '            t_control_state |= kMCPlatformControlStateLightAppearance;', self.obj)
 
     def test_the_effective_colours_ask_the_same_theme(self):

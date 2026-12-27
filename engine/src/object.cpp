@@ -2550,8 +2550,11 @@ Boolean MCObject::getforecolor(uint2 p_di, Boolean rev, Boolean hilite,
             t_control_state |= kMCPlatformControlStateSelected;
 #if defined(_MACOSX) && !defined(_SERVER)
         // OXT-Beyond: a stack or card printed takes the light appearance's
-        // colours, as the dark ones above leave the printer out
-        if (dc_type == CONTEXT_TYPE_PRINTER && (o->gettype() == CT_STACK || o->gettype() == CT_CARD))
+        // colours, as the dark ones above leave the printer out. So do the
+        // words of the chosen tab, as the tab is light on paper
+        if (dc_type == CONTEXT_TYPE_PRINTER &&
+            (o->gettype() == CT_STACK || o->gettype() == CT_CARD ||
+             (p_di == DI_PSEUDO_BUTTON_TEXT_SEL && o->gettype() == CT_BUTTON && static_cast<MCButton *>(o)->getmenumode() == WM_TOP_LEVEL)))
             t_control_state |= kMCPlatformControlStateLightAppearance;
 #endif
 

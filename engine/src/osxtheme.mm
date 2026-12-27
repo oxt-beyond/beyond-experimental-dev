@@ -364,9 +364,12 @@ uint32_t MCNativeTheme::getthemedrawinfosize(void)
 
 bool MCNativeTheme::drawfocusborder(MCContext *p_context, const MCRectangle& p_dirty, const MCRectangle& p_rect)
 {
+	// What has the focus is of no interest on paper
+	if (p_context -> gettype() == CONTEXT_TYPE_PRINTER)
+		return true;
+
 	MCThemeDrawInfo t_info = {};
 	t_info . dest = p_rect;
-	t_info . light_appearance = p_context -> gettype() == CONTEXT_TYPE_PRINTER;
 	p_context -> drawtheme(THEME_DRAW_TYPE_FOCUS_RECT, &t_info);
 	return true;
 }

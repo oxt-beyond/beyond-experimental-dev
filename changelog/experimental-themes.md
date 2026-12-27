@@ -1,6 +1,6 @@
 - macOS: the thumb of a scrollbar is as long as the part that is seen of the whole. It was as short as can be, whatever the `thumbSize` (oxt-beyond/beyond-experimental-dev#NNN)
 - macOS: a group with the usual border has its thin grey frame again, and the field that has the focus the blue ring around it, unless its `showFocusBorder` is false. Neither was to be seen (oxt-beyond/beyond-experimental-dev#NNN)
-- macOS in the dark appearance: an `export snapshot` of a slider, a scrollbar, a progress bar or a group is dark, as they are on the screen, and what is printed of them is light, as buttons were (oxt-beyond/beyond-experimental-dev#NNN)
+- macOS in the dark appearance: an `export snapshot` of a slider, a scrollbar, a progress bar or a group is dark, as they are on the screen, and what is printed of them and of tabs is light, as buttons were (oxt-beyond/beyond-experimental-dev#NNN)
 - Linux: the thumb of a slider with a small range, such as 0 to 1, has its usual size. It was as long as the whole slider, and that of a standing one could go past the end (oxt-beyond/beyond-experimental-dev#NNN)
 - Linux: scrollbars and sliders have their thumb where the `thumbPosition` says while `the proportionalThumbs` is false. A standing scrollbar had none, and dragging took it to the end at once (oxt-beyond/beyond-experimental-dev#NNN)
 - Linux: the opening below the tabs is below the tab that is chosen. It could stay below the one that was chosen before (oxt-beyond/beyond-experimental-dev#NNN)

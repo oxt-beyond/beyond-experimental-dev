@@ -1166,6 +1166,7 @@
 			'test/test_linux_theme.cpp',
 			'test/test_mac_clipboard.mm',
 			'test/test_mac_keyboard.mm',
+			'test/test_mac_paper.mm',
 			'test/test_mac_theme.cpp',
 			'test/test_textlayout.cpp',
 			'test/test_printer_settings.cpp',
