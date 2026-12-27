@@ -24,6 +24,7 @@
             'test/test_auto_array.cpp',
 			'test/test_bidi.cpp',
 			'test/test_byte-order.cpp',
+			'test/test_chunk.cpp',
             'test/test_foreign.cpp',
 			'test/test_handler.cpp',
 			'test/test_hash.cpp',

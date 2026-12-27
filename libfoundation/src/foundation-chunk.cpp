@@ -169,7 +169,9 @@ bool MCChunkGetExtentsByExpressionInRange(bool p_strict, bool p_boundary_start, 
     bool t_counted;
     t_counted = false;
     
-    if (p_first < 0 || p_range != nil)
+    // (OXT-Beyond: in a range, those counted from the start were taken as counted
+    // from the end, too)
+    if (p_first < 0)
     {
         t_count = p_callback(p_context, p_range);
         t_counted = true;
@@ -249,44 +251,62 @@ bool MCChunkGetExtentsOfElementChunkByExpressionInRange(MCProperListRef p_list, 
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// Finds a chunk that has a delimiter on each side, or the start or the end of the
+// string. After one that has none behind it, the search goes on p_gap further.
+//
+// OXT-Beyond: each place where there was none was one call deeper, so a long text
+// with many of them ended the engine: "b" is among the items of 400,000 times
+// "abc,".
+static bool __MCChunkFindBetweenDelimiters(MCStringRef p_string, MCStringRef p_chunk, MCStringRef p_delimiter, MCStringOptions p_options, MCRange p_range, uindex_t p_gap, MCRange& r_range)
+{
+    uindex_t t_length;
+    t_length = MCStringGetLength(p_string);
+    
+    uindex_t t_from, t_to;
+    t_from = MCMin(p_range . offset, t_length);
+    t_to = t_from + MCMin(p_range . length, t_length - t_from);
+    
+    MCRange t_range;
+    while (MCStringFind(p_string, MCRangeMakeMinMax(t_from, t_to), p_chunk, p_options, &t_range))
+    {
+        uindex_t t_end, t_shared;
+        t_end = t_range . offset + t_range . length;
+        
+        // if there is no delimiter to the left then continue searching the string.
+        if (t_range . offset != 0 &&
+            !MCStringSharedSuffix(p_string, MCRangeMake(0, t_range . offset), p_delimiter, p_options, t_shared))
+            t_from = t_end;
+        // if there is no delimiter to the right then continue searching the string.
+        else if (t_end != t_length &&
+                 !MCStringSharedPrefix(p_string, MCRangeMake(t_end, UINDEX_MAX), p_delimiter, p_options, t_shared))
+            t_from = t_end + p_gap;
+        else
+        {
+            r_range = t_range;
+            return true;
+        }
+        
+        if (t_from >= t_to)
+            break;
+    }
+    
+    return false;
+}
+
 bool MCChunkIsAmongTheChunksOfRange(MCStringRef p_chunk, MCStringRef p_string, MCStringRef p_delimiter, MCStringOptions p_options, MCRange p_range)
 {
     MCRange t_range;
-    if (!MCStringFind(p_string, p_range, p_chunk, p_options, &t_range))
-        return false;
-    
-    uindex_t t_length;
-    // if there is no delimiter to the left then continue searching the string.
-    if (t_range . offset != 0 &&
-        !MCStringSharedSuffix(p_string, MCRangeMake(0, t_range . offset), p_delimiter, p_options, t_length))
-        return MCChunkIsAmongTheChunksOfRange(p_chunk, p_string, p_delimiter, p_options, MCRangeMake(t_range . offset + t_range . length, p_range . length));
-    
-    // if there is no delimiter to the right then continue searching the string.
-    if (t_range . offset + t_range . length != MCStringGetLength(p_string) &&
-        !MCStringSharedPrefix(p_string, MCRangeMake(t_range . offset + t_range . length, UINDEX_MAX), p_delimiter, p_options, t_length))
-        return MCChunkIsAmongTheChunksOfRange(p_chunk, p_string, p_delimiter, p_options, MCRangeMake(t_range . offset + t_range . length, p_range . length));
-    
-    return true;
+    return __MCChunkFindBetweenDelimiters(p_string, p_chunk, p_delimiter, p_options, p_range, 0, t_range);
 }
 
 bool MCChunkOffsetOfChunkInRange(MCStringRef p_string, MCStringRef p_needle, MCStringRef p_delimiter, bool p_whole_matches, MCStringOptions p_options, MCRange p_range, uindex_t& r_offset)
 {
-    // If we can't find the chunk in the remainder of the string, we are done.
     MCRange t_range;
-    if (!MCStringFind(p_string, p_range, p_needle, p_options, &t_range))
-        return false;
-    
-    uindex_t t_length;
     // If we are in wholeMatches mode, ensure the delimiter is either side.
-    if (p_whole_matches)
-    {
-        if (t_range . offset > 0 &&
-            !MCStringSharedSuffix(p_string, MCRangeMake(0, t_range . offset), p_delimiter, p_options, t_length))
-            return MCChunkOffsetOfChunkInRange(p_string, p_needle, p_delimiter, p_whole_matches, p_options, MCRangeMake(t_range . offset + t_range . length, p_range . length), r_offset);
-        if (t_range . offset + t_range . length < MCStringGetLength(p_string) &&
-            !MCStringSharedPrefix(p_string, MCRangeMake(t_range . offset + t_range . length, UINDEX_MAX), p_delimiter, p_options, t_length))
-            return MCChunkOffsetOfChunkInRange(p_string, p_needle, p_delimiter, p_whole_matches, p_options, MCRangeMake(t_range . offset + t_range . length + 1, p_range . length), r_offset);
-    }
+    if (p_whole_matches ?
+            !__MCChunkFindBetweenDelimiters(p_string, p_needle, p_delimiter, p_options, p_range, 1, t_range) :
+            !MCStringFind(p_string, p_range, p_needle, p_options, &t_range))
+        return false;
     
     r_offset = t_range . offset;
     return true;
@@ -760,13 +780,16 @@ MCTextChunkIterator_ICU::MCTextChunkIterator_ICU(MCStringRef p_text, MCChunkType
             /* UNCHECKED */ MCLocaleBreakIteratorSetText(break_iterator, *t_substring);
             // PM-2015-05-26: [[ Bug 15422 ]] Start with zero length to make sure the first trueWord is counted
             t_range . length = 0;
-            t_range . offset = p_restriction . offset;
+            t_range . offset = 0;
             
+            // (OXT-Beyond: where a sentence ends counts from the start of the
+            // substring, too)
             while ((t_end = MCLocaleBreakIteratorAdvance(break_iterator)) != kMCLocaleBreakIteratorDone)
             {
                 t_range . offset += t_range . length;
                 t_range . length = t_end - t_range . offset;
-                m_breaks . Push(t_range);
+                m_breaks . Push(MCRangeMake(t_range . offset + p_restriction . offset,
+                                            t_range . length));
             }
         }
             break;
@@ -784,7 +807,7 @@ MCTextChunkIterator_ICU::MCTextChunkIterator_ICU(MCStringRef p_text, MCChunkType
                    && t_rel_range . offset + t_rel_range . length != kMCLocaleBreakIteratorDone)
             {
                 m_breaks . Push(MCRangeMake(t_rel_range . offset + p_restriction . offset,
-                                            t_rel_range . length + p_restriction . length));
+                                            t_rel_range . length));
             }
         }
         break;
@@ -854,8 +877,12 @@ bool MCTextChunkIterator_Word::Next()
     MCChunkSkipWord(m_text, m_line_delimiter, m_options, false, t_offset);
     
     // AL-2015-02-10: [[ Bug 14532 ]] Use restricted range for exhaustion check
+    // (OXT-Beyond: and a word goes no further than the range)
     if (t_offset >= m_length)
+    {
+        t_offset = m_length;
         m_exhausted = true;
+    }
     
     m_range . length = t_offset - m_range . offset;
 
