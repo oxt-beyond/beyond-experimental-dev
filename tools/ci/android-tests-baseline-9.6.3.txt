@@ -54,6 +54,7 @@ lcs: core/array/literals: TestValueAndDo
 lcs: core/array/literals: TestValuesAreExpressions
 lcs: core/array/literals: TestWhereAnExpressionGoes
 lcs: core/array/literals: TestWithArrayOperations
+- lcs: core/array/nested-arrays: TestAPathInAPath  # 9.6.3 ends when there is no room on the stack for arrays that are in each other; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/array/nested-arrays: TestAPathOfVeryManyKeys  # 9.6.3 ends when there is no room on the stack for arrays that are in each other; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/array/nested-arrays: TestChangeACopy  # 9.6.3 ends when there is no room on the stack for arrays that are in each other; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/array/nested-arrays: TestCompare  # 9.6.3 ends when there is no room on the stack for arrays that are in each other; fixed in OXT-Beyond's engine (December 2026)
@@ -384,6 +385,7 @@ lcs: core/field/return-before-image: TestTypeReturnBeforeImage
 lcs: core/field/return-before-image: TestUndoDeletionBringsImageBack
 lcs: core/field/return-before-image: TestUndoJoinKeepsImage
 lcs: core/field/rtfText: TestRtfDataOfAnyLength  # 9.6.3's engine hangs on an RTF text with \bin0; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/field/styledText-blocks: TestStyledTextListsInLists  # 9.6.3 ends when there is no room on the stack for arrays that are in each other; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/styledText-blocks: TestStyledTextParagraphsWithoutText  # 9.6.3's engine stops the app: a styledText with a paragraph or a run that has no text; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/styledText-blocks: TestStyledTextRunsWithoutText  # 9.6.3's engine stops the app: a styledText with a paragraph or a run that has no text; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/styledText: TestStyleValuesThatAreNone  # 9.6.3 takes what was in memory for a colour, an alignment or a list style of a styled text that is none; fixed in OXT-Beyond's engine (December 2026)

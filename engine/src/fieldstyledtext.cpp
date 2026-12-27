@@ -596,24 +596,56 @@ void MCField::parsestyledtextappendblock(MCParagraph *p_paragraph, MCArrayRef p_
 
 }
 
+// OXT-Beyond: A sequence can have sequences in it, and those have more. The
+//   ones that are open are in a list: they can be more in each other than the
+//   stack has room for.
+struct MCStyledTextSequence
+{
+	MCArrayRef array;
+	uindex_t next_index;
+	bool paragraph_break;
+};
+
 void MCField::parsestyledtextblockarray(MCArrayRef p_block_value, MCParagraph*& x_paragraphs)
 {
-    MCExecContext ctxt(nil, nil, nil);
-	// If the value is a sequence, recurse for each element.
-	if (MCArrayIsSequence(p_block_value))
+	// If the value is a sequence, go through its elements, and theirs.
+	if (!MCArrayIsSequence(p_block_value))
 	{
-		for(uint32_t j = 1; j <= MCArrayGetCount(p_block_value); j++)
-		{
-			MCValueRef t_block_entry;
-			if (!MCArrayFetchValueAtIndex(p_block_value, j, t_block_entry))
-				continue;
-
-			MCAutoArrayRef t_array;
-			if (ctxt . ConvertToArray(t_block_entry, &t_array))
-				parsestyledtextblockarray(*t_array, x_paragraphs);		
-		}
+		parsestyledtextblock(p_block_value, x_paragraphs);
 		return;
 	}
+
+	MCAutoArray<MCStyledTextSequence> t_open;
+	if (!t_open . Push({p_block_value, 1, false}))
+		return;
+
+	while(t_open . Size() > 0)
+	{
+		MCStyledTextSequence& t_sequence = t_open[t_open . Size() - 1];
+		if (t_sequence . next_index > MCArrayGetCount(t_sequence . array))
+		{
+			// (The list keeps its room, which Shrink gives back each time.)
+			MCStyledTextSequence t_done;
+			t_open . Pop(t_done);
+			continue;
+		}
+
+		// (What is no array has no text.)
+		MCValueRef t_block_entry;
+		if (!MCArrayFetchValueAtIndex(t_sequence . array, t_sequence . next_index++, t_block_entry) ||
+			!MCValueIsArray(t_block_entry))
+			continue;
+
+		if (!MCArrayIsSequence((MCArrayRef)t_block_entry))
+			parsestyledtextblock((MCArrayRef)t_block_entry, x_paragraphs);
+		else if (!t_open . Push({(MCArrayRef)t_block_entry, 1, false}))
+			return;
+	}
+}
+
+void MCField::parsestyledtextblock(MCArrayRef p_block_value, MCParagraph*& x_paragraphs)
+{
+    MCExecContext ctxt(nil, nil, nil);
 	
 	MCValueRef t_valueref;
     t_valueref = nil;
@@ -687,22 +719,36 @@ void MCField::parsestyledtextblockarray(MCArrayRef p_block_value, MCParagraph*& 
 
 void MCField::parsestyledtextarray(MCArrayRef p_styled_text, bool p_paragraph_break, MCParagraph*& x_paragraphs)
 {	
-	for(uint32_t i = 1; i <= MCArrayGetCount(p_styled_text); i++)
+	MCAutoArray<MCStyledTextSequence> t_open;
+	if (!t_open . Push({p_styled_text, 1, p_paragraph_break}))
+		return;
+
+	while(t_open . Size() > 0)
 	{
+		MCStyledTextSequence& t_sequence = t_open[t_open . Size() - 1];
+		if (t_sequence . next_index > MCArrayGetCount(t_sequence . array))
+		{
+			// (The list keeps its room, which Shrink gives back each time.)
+			MCStyledTextSequence t_done;
+			t_open . Pop(t_done);
+			continue;
+		}
+
 		// Lookup the index - this shouldn't ever fail as its a sequence
 		// but just continue gracefully if it does.
 		MCValueRef t_entry;
-		if (!MCArrayFetchValueAtIndex(p_styled_text, i, t_entry))
+		if (!MCArrayFetchValueAtIndex(t_sequence . array, t_sequence . next_index++, t_entry))
 			continue;
 		
 		// If the entry isn't an array, just continue.
 		if (!MCValueIsArray(t_entry))
 			continue;
 			
-		// If the array is a sequence, then recurse.
+		// If the array is a sequence, its elements come before the next one.
 		if (MCArrayIsSequence((MCArrayRef)t_entry))
 		{
-			parsestyledtextarray((MCArrayRef)t_entry, p_paragraph_break, x_paragraphs);
+			if (!t_open . Push({(MCArrayRef)t_entry, 1, t_sequence . paragraph_break}))
+				return;
 			continue;
 		}
 		
@@ -764,15 +810,15 @@ void MCField::parsestyledtextarray(MCArrayRef p_styled_text, bool p_paragraph_br
 				}
 			
 			// End paragraph
-			p_paragraph_break = true;
+			t_sequence . paragraph_break = true;
 			
 			continue;
 		}
 		
 		// If we need a new paragraph, add one.
-		if (p_paragraph_break)
+		if (t_sequence . paragraph_break)
 		{
-			p_paragraph_break = false;
+			t_sequence . paragraph_break = false;
 			parsestyledtextappendparagraph(nil, nil, false, x_paragraphs);
 		}
 			

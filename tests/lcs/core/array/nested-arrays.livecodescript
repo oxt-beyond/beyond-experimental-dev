@@ -157,6 +157,39 @@ on TestAPathOfVeryManyKeys
    TestAssert "none there in the copy", tCopy[tPath] is empty and tArray[tPath] is 7
 end TestAPathOfVeryManyKeys
 
+-- A part of it can be a list of keys again
+on TestAPathInAPath
+   local tPath, tOuter, tArray, tDepth, tError
+   put "b" into tPath[1]
+   put "c" into tPath[2][1]
+   put "d" into tPath[2][2]
+   put "a" into tOuter[1]
+   put tPath into tOuter[2]
+   put "e" into tOuter[3]
+   put 7 into tArray[tOuter]
+   TestAssert "the keys in their order", tArray["a"]["b"]["c"]["d"]["e"] is 7 and tArray[tOuter] is 7
+
+   repeat for each item tDepth in 1000 & comma & 3 * kDeep
+      put "k" into tPath
+      repeat tDepth times
+         put empty into tOuter
+         put tPath into tOuter[1]
+         put tOuter into tPath
+      end repeat
+      put empty into tArray
+      put empty into tError
+      try
+         put 7 into tArray[tPath]
+      catch tError
+      end try
+      TestAssert "with" && tDepth && "in each other the value is there, or it is an error", \
+            (tArray["k"] is 7 and tError is empty) or (tArray is empty and tError is not empty)
+      if tDepth is 1000 then
+         TestAssert "there is room for a thousand", tArray["k"] is 7
+      end if
+   end repeat
+end TestAPathInAPath
+
 on TestInACustomProperty
    local tArray
    put _Nested(3 * kDeep, "bottom") into tArray

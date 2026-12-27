@@ -92,3 +92,46 @@ on TestStyledTextStylesWithoutText
    put the styledText of field "styled" into tArray
    TestAssertIs "and it keeps its style", tArray[1]["style"]["textAlign"], "center"
 end TestStyledTextStylesWithoutText
+
+-- A list of paragraphs can have lists of paragraphs in it, and a list of runs lists of runs
+on TestStyledTextListsInLists
+   local tArray, tRuns, tList, tDepth
+   _MakeField
+   put "a" into tArray[1]["text"]
+   put "b" into tArray[2][1]["text"]
+   put "c" into tArray[2][2][1]["text"]
+   put "d" into tArray[2][2][2]["runs"][1]["text"]
+   put "e" into tArray[2][3]["text"]
+   put "f" into tArray[3]["text"]
+   put "1" into tRuns[1]["text"]
+   put "2" into tRuns[2][1]["text"]
+   put "3" into tRuns[2][2][1]["text"]
+   put "4" into tRuns[2][3]["text"]
+   put "no list" into tRuns[3]
+   put "5" into tRuns[4]["text"]
+   put tRuns into tArray[4]["runs"]
+   put "g" into tArray[5]["text"]
+   set the styledText of field "styled" to tArray
+   TestAssertIs "each in its place", the text of field "styled", \
+         "abc" & return & "def" & return & "12345" & return & "g"
+
+   repeat for each item tDepth in "10,100000"
+      put empty into tArray
+      put "bottom" into tArray["text"]
+      put tArray into tRuns
+      repeat tDepth times
+         put empty into tList
+         put tArray into tList[1]
+         put tList into tArray
+      end repeat
+      set the styledText of field "styled" to tArray
+      TestAssertIs "with" && tDepth && "lists in each other", the text of field "styled", "bottom"
+
+      put empty into tList
+      put "above" into tList[1]["text"]
+      put tArray into tList[2]["runs"]
+      set the styledText of field "styled" to tList
+      TestAssertIs "with" && tDepth && "lists of runs in each other", the text of field "styled", \
+            "above" & return & "bottom"
+   end repeat
+end TestStyledTextListsInLists

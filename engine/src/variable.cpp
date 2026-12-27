@@ -1750,13 +1750,19 @@ private:
         return AppendNameRef(*t_name);
     }
     
-    bool AppendArrayRef(MCExecContext& ctxt, MCArrayRef p_value)
+    // (What it needs of the stack isn't in the frame of its caller, which is there
+    // while the value is worked out that goes into the element.)
+    MC_NOT_DURING_CALLS bool AppendArrayRef(MCExecContext& ctxt, MCArrayRef p_value)
     {
         if (!MCArrayIsSequence(p_value))
         {
             ctxt . LegacyThrow(EE_VARIABLE_BADINDEX);
             return false;
         }
+        
+        // OXT-Beyond: no room for as many arrays as there are in each other
+        if (MCExecIsTooDeep(ctxt))
+            return false;
         
         uindex_t t_length = MCArrayGetCount(p_value);
         for(uindex_t t_index = 1; t_index <= t_length; t_index += 1)
