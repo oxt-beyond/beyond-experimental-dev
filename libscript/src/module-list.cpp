@@ -171,10 +171,19 @@ extern "C" MC_DLLEXPORT_DEF void MCListFetchElementRangeOf(index_t p_start, inde
     MCProperListCopySublist(p_target, MCRangeMake(t_start, t_count), r_output);
 }
 
+// The elements that something is put into. When the last one is before the first, there are
+// none, and it is put before the first; but that one, too, has to be in the list or right
+// after it.
+static bool MCListGetElementsToReplace(MCProperListRef p_target, index_t p_start, index_t p_finish, uindex_t& r_start, uindex_t& r_count)
+{
+    return MCChunkGetExtentsOfElementChunkByRangeInRange(p_target, nil, p_start, p_finish, true, false, false, r_start, r_count) &&
+        r_start <= MCProperListGetLength(p_target);
+}
+
 extern "C" MC_DLLEXPORT_DEF void MCListStoreElementRangeOf(MCValueRef p_value, index_t p_start, index_t p_finish, MCProperListRef& x_target)
 {
     uindex_t t_start, t_count;
-    if (!MCChunkGetExtentsOfElementChunkByRangeInRange(x_target, nil, p_start, p_finish, true, false, false, t_start, t_count))
+    if (!MCListGetElementsToReplace(x_target, p_start, p_finish, t_start, t_count))
     {
         MCErrorCreateAndThrow(kMCGenericErrorTypeInfo, "reason", MCSTR("chunk index out of range"), nil);
         return;
@@ -290,7 +299,7 @@ extern "C" MC_DLLEXPORT_DEF void MCListStoreLastElementOf(MCValueRef p_value, MC
 extern "C" MC_DLLEXPORT_DEF void MCListSpliceIntoElementRangeOf(MCProperListRef p_list, index_t p_start, index_t p_finish, MCProperListRef& x_target)
 {
     uindex_t t_start, t_count;
-    if (!MCChunkGetExtentsOfElementChunkByRangeInRange(x_target, nil, p_start, p_finish, true, false, false, t_start, t_count))
+    if (!MCListGetElementsToReplace(x_target, p_start, p_finish, t_start, t_count))
     {
         MCErrorCreateAndThrow(kMCGenericErrorTypeInfo, "reason", MCSTR("chunk index out of range"), nil);
         return;

@@ -91,9 +91,12 @@ uinteger_t MCChunkCountElementChunkCallback(void *context, MCRange *p_range)
 // Note the returned r_first and r_chunk count *are* allowed to overrun
 // the given range - MCStringsMarkTextChunkInRange does the work of
 // ensuring the absolute indices are restricted accordingly.
-bool MCChunkGetExtentsByRangeInRange(bool p_strict, bool p_boundary_start, bool p_boundary_end, integer_t p_first, integer_t p_last, MCChunkCountCallback p_callback, void *p_context, MCRange *p_range, uindex_t& r_first, uindex_t& r_chunk_count)
+bool MCChunkGetExtentsByRangeInRange(bool p_strict, bool p_boundary_start, bool p_boundary_end, integer_t p_first_index, integer_t p_last_index, MCChunkCountCallback p_callback, void *p_context, MCRange *p_range, uindex_t& r_first, uindex_t& r_chunk_count)
 {
-    int32_t t_chunk_count;
+    // (OXT-Beyond: in 64 bits, as the difference of two indices needs 33)
+    int64_t p_first = p_first_index;
+    int64_t p_last = p_last_index;
+    int64_t t_chunk_count;
 
     /* Helper closure for making sure that the chunk counting callback
      * is called exactly once. */

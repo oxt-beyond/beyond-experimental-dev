@@ -83,14 +83,10 @@ extern "C" MC_DLLEXPORT_DEF void MCArithmeticExecSubtractNumberFromNumber(MCNumb
 
 extern "C" MC_DLLEXPORT_DEF void MCArithmeticExecMultiplyIntegerByInteger(integer_t& x_target, integer_t p_number)
 {
-    if (p_number > 0 && INTEGER_MAX / p_number < x_target)
-        // overflow
-        return;
-    else if (p_number < 0 && INTEGER_MIN / p_number > x_target)
-        // underflow
-        return;
-    else
-        x_target *= p_number;
+    // (Those that don't fit leave it as it is, as in the functions above)
+    int64_t t_product = int64_t(x_target) * p_number;
+    if (t_product >= INTEGER_MIN && t_product <= INTEGER_MAX)
+        x_target = integer_t(t_product);
 }
 
 extern "C" MC_DLLEXPORT_DEF void MCArithmeticExecMultiplyRealByReal(double& x_target, double p_number)
@@ -114,7 +110,16 @@ extern "C" MC_DLLEXPORT_DEF void MCArithmeticExecMultiplyNumberByNumber(MCNumber
 
 extern "C" MC_DLLEXPORT_DEF void MCArithmeticExecDivideIntegerByInteger(integer_t& x_target, integer_t p_number)
 {
-    x_target /= p_number;
+    if (p_number == 0)
+    {
+        MCErrorThrowGeneric(MCSTR("division by zero"));
+        return;
+    }
+    
+    // (Only the least number divided by -1 doesn't fit. It is left as it is)
+    int64_t t_quotient = int64_t(x_target) / p_number;
+    if (t_quotient <= INTEGER_MAX)
+        x_target = integer_t(t_quotient);
 }
 
 extern "C" MC_DLLEXPORT_DEF void MCArithmeticExecDivideRealByReal(double& x_target, double p_number)
