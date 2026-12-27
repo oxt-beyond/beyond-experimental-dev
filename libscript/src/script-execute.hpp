@@ -317,7 +317,7 @@ private:
 	const byte_t *m_next_bytecode_ptr;
 	bool m_operation_ready;
 	MCScriptBytecodeOp m_operation;
-	uindex_t m_arguments[256];
+	uindex_t m_arguments[kMCScriptBytecodeMaxArguments];
 	uindex_t m_argument_count;
 
 	// Owned by parent context

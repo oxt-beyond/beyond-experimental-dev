@@ -17,6 +17,7 @@
 		[
 			'include',
 			'src',
+			'../libscript/include',
 		],
 		'module_test_defines': [ 'MODE_INSTALLER', ],
 		'module_test_sources':

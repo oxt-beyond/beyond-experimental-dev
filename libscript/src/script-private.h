@@ -474,6 +474,10 @@ bool MCScriptWriteRawModule(MCStreamRef stream, MCScriptModule *module);
 bool MCScriptReadRawModule(MCStreamRef stream, MCScriptModule *module);
 void MCScriptReleaseRawModule(MCScriptModule *module);
 
+// Whether the bytecode of a handler of the module can be run, and how many registers it
+// takes. (An error is only pending if it couldn't be found out)
+bool MCScriptValidateHandlerBytecode(MCScriptModuleRef module, MCScriptHandlerDefinition *handler, uindex_t parameter_count, uindex_t& r_register_count);
+
 void MCScriptDestroyModule(MCScriptModuleRef module);
 
 bool MCScriptLookupConstantDefinitionInModule(MCScriptModuleRef module, MCNameRef property, MCScriptConstantDefinition*& r_definition);
@@ -868,6 +872,11 @@ MCScriptBytecodeDecodeArgument(const byte_t*& x_bytecode_ptr)
 	return t_value;
 }
 
+// The most arguments that an operation can have, and bytes that each of them takes.
+static const uindex_t kMCScriptBytecodeMaxArguments = 256;
+static const int kMCScriptBytecodeMaxArgumentSize = 5;
+
+// Fetch the next operation from code that may be of any kind: false if it isn't one.
 inline bool
 MCScriptBytecodeIterate(const byte_t*& x_bytecode,
 						const byte_t *p_bytecode_limit,
@@ -875,15 +884,30 @@ MCScriptBytecodeIterate(const byte_t*& x_bytecode,
 						uindex_t& r_arity,
 						uindex_t *r_arguments)
 {
+	// (This is for code that has not been checked yet, so nothing is read that is
+	// past its end)
+	size_t t_left = size_t(p_bytecode_limit - x_bytecode);
+	if (t_left < 1 ||
+		(t_left < 2 &&
+		 (*x_bytecode & kMCScriptBytecodeOpArityMask) == kMCScriptBytecodeOpArityMask))
+		return false;
+	
 	MCScriptBytecodeDecodeOp(x_bytecode, r_op, r_arity);
-	if (x_bytecode > p_bytecode_limit)
+	if (r_arity > kMCScriptBytecodeMaxArguments)
 		return false;
 	
 	for(uindex_t i = 0; i < r_arity; i++)
 	{
-		r_arguments[i] = MCScriptBytecodeDecodeArgument(x_bytecode);
-		if (x_bytecode > p_bytecode_limit)
+		// The last byte of an argument is the first without the high bit.
+		const byte_t *t_last = x_bytecode;
+		while(t_last < p_bytecode_limit &&
+			  (*t_last & 0x80) != 0)
+			t_last++;
+		if (t_last == p_bytecode_limit ||
+			t_last - x_bytecode >= kMCScriptBytecodeMaxArgumentSize)
 			return false;
+		
+		r_arguments[i] = MCScriptBytecodeDecodeArgument(x_bytecode);
 	}
 	
 	return true;

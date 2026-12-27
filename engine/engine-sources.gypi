@@ -1190,6 +1190,7 @@
 			'test/test_dynamic_path.cpp',
 			'test/test_effects.cpp',
 			'test/test_extension_functions.cpp',
+			'test/test_extension_modules.cpp',
 			'test/test_script_language.cpp',
 			'test/test_script_result.cpp',
 			'test/test_field_in_use.cpp',

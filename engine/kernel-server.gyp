@@ -21,6 +21,7 @@
 		[
 			'include',
 			'src',
+			'../libscript/include',
 		],
 		'module_test_defines': [ 'MODE_SERVER', ],
 		'module_test_server_mode': 1,

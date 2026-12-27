@@ -1,0 +1,105 @@
+/*
+Copyright (C) 2026 OXT-Beyond contributors.
+
+This file is part of OXT-Beyond.
+
+OXT-Beyond is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License v3 as published by the Free
+Software Foundation.
+
+OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License
+along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
+
+// For damaged.livecodescript: a library with something of each kind that a compiled
+// extension can have. Nothing of it is of use for anything else.
+library com.livecode.lcs_tests.core.engine_lcb.damaged
+
+use com.livecode.foreign
+
+metadata version is "1.0.0"
+metadata author is "OXT-Beyond"
+metadata title is "Damaged"
+
+// (A type may come after the one that uses it)
+public type DamagedCount is optional DamagedNumber
+type DamagedNumber is Integer
+
+public record type DamagedPair
+	mName as String
+	mCount as DamagedCount
+end type
+
+handler type DamagedStep(in pValue as DamagedCount) returns Integer
+foreign handler type DamagedStepInC(in pLeft as Pointer, in pRight as Pointer) returns CInt
+foreign type DamagedStructure binds to "MCAggregateTypeInfo:ii"
+
+// (This one is the engine's, which finds it on every platform. The other two are not called)
+foreign handler DamagedLength(in pText as String) returns CUInt32 binds to "MCStringGetLength"
+foreign handler DamagedSort(in pStart as Pointer, in pCount as UIntSize, in pSize as UIntSize, in pStep as DamagedStepInC) returns nothing binds to "qsort"
+foreign handler DamagedTwo(in pValue as CInt) returns DamagedStructure binds to "abs"
+
+constant kDamagedText is "text"
+private variable sStep as DamagedStep
+private variable sTotal as Integer
+
+property damagedTotal get sTotal set sTotal
+property damagedDouble get GetDouble
+
+event DamagedChanged(in pTotal as Integer) returns nothing
+
+private handler GetDouble() returns Integer
+	return sTotal * 2
+end handler
+
+private handler AddOne(in pValue as DamagedCount) returns Integer
+	if pValue is nothing then
+		return 0
+	end if
+	return pValue + 1
+end handler
+
+private handler Halve(in pValue as Number, out rHalf as Number, inout xTimes as Integer)
+	put pValue / 2 into rHalf
+	add 1 to xTimes
+end handler
+
+public handler TestDamagedCount(in pUpTo as Integer) returns String
+	put AddOne into sStep
+	put 0 into sTotal
+
+	variable tTimes as Integer
+	put 0 into tTimes
+	variable tValue as Integer
+	repeat with tValue from 1 up to pUpTo
+		variable tHalf as Number
+		Halve(tValue, tHalf, tTimes)
+		if tHalf > 2 then
+			put sStep(tValue) + sTotal into sTotal
+		else
+			put sTotal - sStep(nothing) into sTotal
+		end if
+	end repeat
+
+	variable tList as List
+	put [sTotal formatted as string, kDamagedText, tTimes formatted as string] into tList
+	variable tArray as Array
+	put {"list": tList, "more": true} into tArray
+	unsafe
+		put DamagedLength("abc") into tArray["three"]
+	end unsafe
+
+	variable tText as String
+	put "" into tText
+	variable tElement as any
+	repeat for each element tElement in tArray["list"]
+		put tText & tElement & "," into tText
+	end repeat
+	return tText & (tArray["three"] formatted as string)
+end handler
+
+end library

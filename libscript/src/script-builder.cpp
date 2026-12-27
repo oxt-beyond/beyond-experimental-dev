@@ -385,63 +385,14 @@ MCScriptValidateModuleBytecode(MCScriptModule *self)
 			MCScriptHandlerDefinition *t_handler;
 			t_handler = static_cast<MCScriptHandlerDefinition *>(self -> definitions[i]);
 			
-			MCScriptValidateState t_state;
-			t_state.error = false;
-			t_state.module = self;
-			t_state.handler = t_handler;
-			
 			MCScriptHandlerType *t_signature;
 			t_signature = static_cast<MCScriptHandlerType *>(self -> types[t_handler -> type]);
-			t_state.register_limit = t_signature->parameter_count +
-										t_handler -> local_type_count;
-            
-			const byte_t *t_bytecode;
-			const byte_t *t_bytecode_limit;
-            t_bytecode = self -> bytecode + t_handler -> start_address;
-            t_bytecode_limit = self -> bytecode + t_handler -> finish_address;
 			
-			// If there is no bytecode, the bytecode is malformed.
-			if (t_bytecode == t_bytecode_limit)
-				return false;
-			
-            while(t_bytecode != t_bytecode_limit)
-			{
-				t_state.current_address = uindex_t(t_bytecode - self-> bytecode);
-				
-                if (!MCScriptBytecodeIterate(t_bytecode,
-											 t_bytecode_limit,
-											 t_state.operation,
-											 t_state.argument_count,
-											 t_state.arguments))
-				{
-					t_state.error = true;
-					break;
-				}
-				
-				if (t_state.operation > kMCScriptBytecodeOp__Last)
-				{
-					t_state.error = true;
-					break;
-				}
-				
-				MCScriptBytecodeValidate(t_state);
-				if (t_state.error)
-				{
-					break;
-				}
-            }
-			
-			// If validation failed for a single operation, the bytecode is
-			// malformed.
-			if (t_state.error)
-				return false;
-			
-			// If we didn't reach the limit, the bytecode is malformed.
-			if (t_bytecode != t_bytecode_limit)
-				return false;
-			
-            // If the last operation was not return, the bytecode is malformed.
-			if (t_state.operation != kMCScriptBytecodeOpReturn)
+			uindex_t t_register_count;
+			if (!MCScriptValidateHandlerBytecode(self,
+												 t_handler,
+												 t_signature -> parameter_count,
+												 t_register_count))
 				return false;
         }
 	}
@@ -897,7 +848,9 @@ void MCScriptAddForeignTypeToModule(MCScriptModuleBuilderRef self, MCStringRef p
 
 void MCScriptAddOptionalTypeToModule(MCScriptModuleBuilderRef self, uindex_t p_type, uindex_t& r_type)
 {
-    if (self -> module . types[p_type] -> kind == kMCScriptTypeKindOptional)
+    // (A type that is added later isn't known yet)
+    if (p_type < self -> module . type_count &&
+        self -> module . types[p_type] -> kind == kMCScriptTypeKindOptional)
     {
         r_type = p_type;
         return;

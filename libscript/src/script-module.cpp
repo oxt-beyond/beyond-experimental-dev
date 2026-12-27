@@ -294,8 +294,274 @@ void MCScriptDestroyModule(MCScriptModuleRef self)
     MCPickleRelease(kMCScriptModulePickleInfo, self);
 }
 
+// Whether the definition is that of a handler, of this module or of the one it is from.
+static bool
+__MCScriptIsDefinitionAHandler(MCScriptModuleRef self,
+							   uindex_t p_index)
+{
+	if (p_index >= self->definition_count)
+		return false;
+	
+	MCScriptDefinitionKind t_kind = self->definitions[p_index]->kind;
+	if (t_kind == kMCScriptDefinitionKindExternal)
+	{
+		auto t_external = static_cast<MCScriptExternalDefinition *>(self->definitions[p_index]);
+		t_kind = self->imported_definitions[t_external->index].kind;
+	}
+	
+	return t_kind == kMCScriptDefinitionKindHandler ||
+		t_kind == kMCScriptDefinitionKindForeignHandler;
+}
+
+// Whether the type can be that of a handler. (Not one with a name: what the parameters
+// are called is found through it.)
+static bool
+__MCScriptIsTypeForAHandler(MCScriptModuleRef self,
+							uindex_t p_index)
+{
+	return p_index < self->type_count &&
+		(self->types[p_index]->kind == kMCScriptTypeKindHandler ||
+		 self->types[p_index]->kind == kMCScriptTypeKindForeignHandler);
+}
+
+static bool
+__MCScriptIsTypeWellFormed(MCScriptModuleRef self,
+						   MCScriptType *p_type)
+{
+	switch(p_type->kind)
+	{
+		case kMCScriptTypeKindDefined:
+		{
+			auto t_type = static_cast<MCScriptDefinedType *>(p_type);
+			if (t_type->index >= self->definition_count)
+				return false;
+			
+			MCScriptDefinition *t_definition = self->definitions[t_type->index];
+			if (t_definition->kind == kMCScriptDefinitionKindExternal)
+			{
+				auto t_external = static_cast<MCScriptExternalDefinition *>(t_definition);
+				return self->imported_definitions[t_external->index].kind == kMCScriptDefinitionKindType;
+			}
+			
+			return t_definition->kind == kMCScriptDefinitionKindType;
+		}
+		
+		case kMCScriptTypeKindForeign:
+			return true;
+		
+		case kMCScriptTypeKindOptional:
+			return static_cast<MCScriptOptionalType *>(p_type)->type < self->type_count;
+		
+		case kMCScriptTypeKindRecord:
+		{
+			auto t_type = static_cast<MCScriptRecordType *>(p_type);
+			for(uindex_t i = 0; i < t_type->field_count; i++)
+			{
+				if (t_type->fields[i].type >= self->type_count)
+					return false;
+			}
+			return true;
+		}
+		
+		case kMCScriptTypeKindHandler:
+		case kMCScriptTypeKindForeignHandler:
+		{
+			auto t_type = static_cast<MCScriptHandlerType *>(p_type);
+			for(uindex_t i = 0; i < t_type->parameter_count; i++)
+			{
+				if (t_type->parameters[i].type >= self->type_count ||
+					t_type->parameters[i].mode >= kMCScriptHandlerTypeParameterMode__Last)
+					return false;
+			}
+			return t_type->return_type < self->type_count &&
+				(t_type->parameter_name_count == 0 ||
+				 t_type->parameter_name_count == t_type->parameter_count);
+		}
+	}
+	
+	return false;
+}
+
+static bool
+__MCScriptIsDefinitionWellFormed(MCScriptModuleRef self,
+								 MCScriptDefinition *p_definition)
+{
+	switch(p_definition->kind)
+	{
+		case kMCScriptDefinitionKindType:
+			return static_cast<MCScriptTypeDefinition *>(p_definition)->type < self->type_count;
+		
+		case kMCScriptDefinitionKindConstant:
+			return static_cast<MCScriptConstantDefinition *>(p_definition)->value < self->value_count;
+		
+		case kMCScriptDefinitionKindVariable:
+			return static_cast<MCScriptVariableDefinition *>(p_definition)->type < self->type_count;
+		
+		case kMCScriptDefinitionKindHandler:
+		{
+			auto t_handler = static_cast<MCScriptHandlerDefinition *>(p_definition);
+			for(uindex_t i = 0; i < t_handler->local_type_count; i++)
+			{
+				if (t_handler->local_types[i] >= self->type_count)
+					return false;
+			}
+			return __MCScriptIsTypeForAHandler(self, t_handler->type) &&
+				t_handler->start_address <= t_handler->finish_address &&
+				t_handler->finish_address <= self->bytecode_count;
+		}
+		
+		case kMCScriptDefinitionKindForeignHandler:
+			return __MCScriptIsTypeForAHandler(self, static_cast<MCScriptForeignHandlerDefinition *>(p_definition)->type);
+		
+		case kMCScriptDefinitionKindProperty:
+		{
+			auto t_property = static_cast<MCScriptPropertyDefinition *>(p_definition);
+			// (They are numbered from 1, and 0 stands for none)
+			return t_property->getter <= self->definition_count &&
+				t_property->setter <= self->definition_count;
+		}
+		
+		case kMCScriptDefinitionKindEvent:
+			return static_cast<MCScriptEventDefinition *>(p_definition)->type < self->type_count;
+		
+		case kMCScriptDefinitionKindDefinitionGroup:
+		{
+			auto t_group = static_cast<MCScriptDefinitionGroupDefinition *>(p_definition);
+			for(uindex_t i = 0; i < t_group->handler_count; i++)
+			{
+				if (!__MCScriptIsDefinitionAHandler(self, t_group->handlers[i]))
+					return false;
+			}
+			return true;
+		}
+		
+		default:
+			// (Those from another module have been checked, and nothing looks at the
+			// others when the module runs)
+			return true;
+	}
+}
+
+// The parts of a module refer to each other by their numbers. As its file may be damaged,
+// this is whether there is something with each of these numbers, and whether it is of a
+// kind that can be there. (What the bytecode refers to is checked when that is, in
+// MCScriptValidateModule.)
+static bool
+__MCScriptIsModuleWellFormed(MCScriptModuleRef self)
+{
+	if (self->module_kind >= kMCScriptModuleKind__Last)
+		return false;
+	
+	for(uindex_t i = 0; i < self->imported_definition_count; i++)
+	{
+		if (self->imported_definitions[i].module >= self->dependency_count ||
+			self->imported_definitions[i].kind >= kMCScriptDefinitionKind__Last)
+			return false;
+	}
+	
+	// (Before all else that can refer to such a definition)
+	for(uindex_t i = 0; i < self->definition_count; i++)
+	{
+		if (self->definitions[i]->kind == kMCScriptDefinitionKindExternal &&
+			static_cast<MCScriptExternalDefinition *>(self->definitions[i])->index >= self->imported_definition_count)
+			return false;
+	}
+	
+	for(uindex_t i = 0; i < self->type_count; i++)
+	{
+		if (!__MCScriptIsTypeWellFormed(self, self->types[i]))
+			return false;
+	}
+	
+	for(uindex_t i = 0; i < self->definition_count; i++)
+	{
+		if (!__MCScriptIsDefinitionWellFormed(self, self->definitions[i]))
+			return false;
+	}
+	
+	for(uindex_t i = 0; i < self->exported_definition_count; i++)
+	{
+		if (self->exported_definitions[i].index >= self->definition_count)
+			return false;
+	}
+	
+	return self->definition_name_count == 0 ||
+		self->definition_name_count == self->definition_count;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+// Whether the handler's bytecode can be run: every operation is one with arguments that
+// it can have, and the last is a return. The parameters and the variables of the handler
+// are its first registers, and all that it has are counted.
+bool MCScriptValidateHandlerBytecode(MCScriptModuleRef self,
+									 MCScriptHandlerDefinition *p_handler,
+									 uindex_t p_parameter_count,
+									 uindex_t& r_register_count)
+{
+	const byte_t *t_start = self->bytecode + p_handler->start_address;
+	const byte_t *t_limit = self->bytecode + p_handler->finish_address;
+	if (t_start == t_limit)
+		return false;
+	
+	MCScriptValidateState t_state;
+	t_state.error = false;
+	t_state.module = self;
+	t_state.handler = p_handler;
+	t_state.register_limit = p_parameter_count + p_handler->local_type_count;
+	t_state.maximum_register_limit = t_state.register_limit + uindex_t(t_limit - t_start);
+	
+	// Where the operations begin has to be known before any of them is checked, as some
+	// jump to a later one.
+	MCAutoArray<bool> t_operation_starts;
+	if (!t_operation_starts.New(uindex_t(t_limit - t_start)))
+		return false;
+	
+	const byte_t *t_bytecode = t_start;
+	while(t_bytecode != t_limit)
+	{
+		t_operation_starts[uindex_t(t_bytecode - t_start)] = true;
+		
+		if (!MCScriptBytecodeIterate(t_bytecode,
+									 t_limit,
+									 t_state.operation,
+									 t_state.argument_count,
+									 t_state.arguments) ||
+			t_state.operation > kMCScriptBytecodeOp__Last)
+			return false;
+	}
+	
+	t_state.operation_starts = t_operation_starts.Ptr();
+	
+	t_bytecode = t_start;
+	while(t_bytecode != t_limit)
+	{
+		t_state.current_address = uindex_t(t_bytecode - self->bytecode);
+		
+		if (!MCScriptBytecodeIterate(t_bytecode,
+									 t_limit,
+									 t_state.operation,
+									 t_state.argument_count,
+									 t_state.arguments))
+			return false;
+		
+		MCScriptBytecodeValidate(t_state);
+		if (t_state.error)
+			return false;
+	}
+	
+	if (t_state.operation != kMCScriptBytecodeOpReturn)
+		return false;
+	
+	r_register_count = t_state.register_limit;
+	return true;
+}
+
 bool MCScriptValidateModule(MCScriptModuleRef self)
 {
+    // (A module that could not be used before may be usable now)
+    self -> slot_count = 0;
+    
     for(uindex_t i = 0; i < self -> definition_count; i++)
 	{
         if (self -> definitions[i] -> kind == kMCScriptDefinitionKindVariable)
@@ -309,76 +575,26 @@ bool MCScriptValidateModule(MCScriptModuleRef self)
 			MCScriptHandlerDefinition *t_handler;
 			t_handler = static_cast<MCScriptHandlerDefinition *>(self -> definitions[i]);
 			
-			MCScriptValidateState t_state;
-			t_state.error = false;
-			t_state.module = self;
-			t_state.handler = t_handler;
-			
 			MCTypeInfoRef t_signature;
 			t_signature = self -> types[t_handler -> type] -> typeinfo;
-			t_state.register_limit = MCHandlerTypeInfoGetParameterCount(t_signature) +
-										t_handler -> local_type_count;
-            
-			const byte_t *t_bytecode;
-			const byte_t *t_bytecode_limit;
-            t_bytecode = self -> bytecode + t_handler -> start_address;
-            t_bytecode_limit = self -> bytecode + t_handler -> finish_address;
 			
-			// If there is no bytecode, the bytecode is malformed.
-			if (t_bytecode == t_bytecode_limit)
-				goto invalid_bytecode_error;
-			
-            while(t_bytecode != t_bytecode_limit)
+            // The total number of slots we need is that of the registers.
+			if (!MCScriptValidateHandlerBytecode(self,
+												 t_handler,
+												 MCHandlerTypeInfoGetParameterCount(t_signature),
+												 t_handler -> slot_count))
 			{
-				t_state.current_address = uindex_t(t_bytecode - self-> bytecode);
+				if (MCErrorIsPending())
+					return false;
 				
-                if (!MCScriptBytecodeIterate(t_bytecode,
-											 t_bytecode_limit,
-											 t_state.operation,
-											 t_state.argument_count,
-											 t_state.arguments))
-				{
-					t_state.error = true;
-					break;
-				}
-				
-				if (t_state.operation > kMCScriptBytecodeOp__Last)
-				{
-					t_state.error = true;
-					break;
-				}
-				
-				MCScriptBytecodeValidate(t_state);
-				if (t_state.error)
-				{
-					break;
-				}
-            }
-			
-			// If validation failed for a single operation, the bytecode is
-			// malformed.
-			if (t_state.error)
-				goto invalid_bytecode_error;
-			
-			// If we didn't reach the limit, the bytecode is malformed.
-			if (t_bytecode != t_bytecode_limit)
-				goto invalid_bytecode_error;
-			
-            // If the last operation was not return, the bytecode is malformed.
-			if (t_state.operation != kMCScriptBytecodeOpReturn)
-				goto invalid_bytecode_error;
-			
-            // The total number of slots we need is recorded in register_limit.
-            t_handler -> slot_count = t_state.register_limit;
+				return MCErrorThrowGenericWithMessage(MCSTR("%{name} is not valid - malformed bytecode"),
+													  "name", self -> name,
+													  nil);
+			}
         }
 	}
 	
     return true;
-    
-invalid_bytecode_error:
-    return MCErrorThrowGenericWithMessage(MCSTR("%{name} is not valid - malformed bytecode"),
-                                          "name", self -> name,
-                                          nil);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -448,6 +664,12 @@ bool MCScriptCreateModuleFromStream(MCStreamRef stream, MCScriptModuleRef& r_mod
             return MCErrorThrowGeneric(MCSTR("error reading module"));
         
         return false;
+    }
+    
+    if (!__MCScriptIsModuleWellFormed(t_module))
+    {
+        MCScriptDestroyObject(t_module);
+        return MCErrorThrowGeneric(MCSTR("error reading module"));
     }
     
     // If there is already a module with the same name in memory, there's nothing we can do.
@@ -574,6 +796,268 @@ MCScriptIsModuleLicensed(MCScriptModuleRef self)
     return self->licensed;
 }
 
+// Makes the typeinfo of a type, and those of the types that it is made of first. They may
+// come after it: a type can be used above the line that defines it.
+static bool
+__MCScriptEnsureTypeInfo(MCScriptModuleRef self,
+                         uindex_t p_index,
+                         bool *x_in_progress)
+{
+    if (self -> types[p_index] -> typeinfo != nil)
+        return true;
+    
+    if (x_in_progress[p_index])
+        return MCErrorThrowGenericWithMessage(MCSTR("%{name} not usable - a type refers to itself"),
+                                              "name", self -> name,
+                                              nil);
+    x_in_progress[p_index] = true;
+    
+    // (As many types that are made of each other are in no module that was compiled)
+    if (MCScriptIsCallStackNearlyFull())
+        return MCErrorThrowOutOfMemory();
+    
+    auto t_ensure = [&](uindex_t p_other_index) {
+        return __MCScriptEnsureTypeInfo(self, p_other_index, x_in_progress);
+    };
+    
+    MCAutoTypeInfoRef t_typeinfo;
+    switch(self -> types[p_index] -> kind)
+    {
+        case kMCScriptTypeKindDefined:
+        {
+            MCScriptDefinedType *t_type;
+            t_type = static_cast<MCScriptDefinedType *>(self -> types[p_index]);
+            
+            MCScriptDefinition *t_def;
+            t_def = self -> definitions[t_type -> index];
+            if (t_def -> kind == kMCScriptDefinitionKindType)
+            {
+                MCNameRef t_public_name;
+                t_public_name = nil;
+                for(uindex_t j = 0; j < self -> exported_definition_count; j++)
+                    if (self -> exported_definitions[j] . index == t_type -> index)
+                    {
+                        t_public_name = self -> exported_definitions[j] . name;
+                        break;
+                    }
+                
+                MCScriptTypeDefinition *t_type_def;
+                t_type_def = static_cast<MCScriptTypeDefinition *>(t_def);
+                if (!t_ensure(t_type_def -> type))
+                    return false;
+                
+                if (t_public_name != nil)
+                {
+                    MCAutoStringRef t_name_string;
+                    if (!MCStringFormat(&t_name_string, "%@.%@", self -> name, t_public_name))
+                        return false; // oom
+                    
+                    MCNewAutoNameRef t_name;
+                    if (!MCNameCreate(*t_name_string, &t_name))
+                        return false; // oom
+                    
+                    // If the target type is an alias, named type or optional type then
+                    // we just create an alias. Otherwise it must be a record, foreign,
+                    // handler type - this means it must be named.
+                    MCTypeInfoRef t_target_type;
+                    t_target_type = self -> types[t_type_def -> type] -> typeinfo;
+                    if (MCTypeInfoIsAlias(t_target_type) ||
+                        MCTypeInfoIsNamed(t_target_type) ||
+                        MCTypeInfoIsOptional(t_target_type))
+                    {
+                        if (!MCAliasTypeInfoCreate(*t_name, t_target_type, &t_typeinfo))
+                            return false; // oom
+                    }
+                    else
+                    {
+                        if (!MCNamedTypeInfoCreate(*t_name, &t_typeinfo))
+                            return false; // oom
+                        
+                        if (!MCNamedTypeInfoBind(*t_typeinfo, t_target_type))
+                            return false; // oom
+                    }
+                }
+                else
+                {
+                    if (!MCAliasTypeInfoCreate(kMCEmptyName, self -> types[t_type_def -> type] -> typeinfo, &t_typeinfo))
+                        return false; // oom
+                }
+            }
+            else if (t_def -> kind == kMCScriptDefinitionKindExternal)
+            {
+                MCScriptExternalDefinition *t_ext_def;
+                t_ext_def = static_cast<MCScriptExternalDefinition *>(t_def);
+                
+                MCScriptImportedDefinition *t_import;
+                t_import = &self -> imported_definitions[t_ext_def -> index];
+                
+                MCScriptModuleRef t_module;
+                t_module = t_import -> resolved_module;
+                t_typeinfo = t_module -> types[static_cast<MCScriptTypeDefinition *>(t_import -> resolved_definition) -> type] -> typeinfo;
+            }
+            else
+                return false;
+        }
+        break;
+        case kMCScriptTypeKindOptional:
+        {
+            MCScriptOptionalType *t_type;
+            t_type = static_cast<MCScriptOptionalType *>(self -> types[p_index]);
+            if (!t_ensure(t_type -> type))
+                return false;
+            if (!MCOptionalTypeInfoCreate(self -> types[t_type -> type] -> typeinfo, &t_typeinfo))
+                return false; // oom
+        }
+        break;
+        case kMCScriptTypeKindForeign:
+        {
+            MCScriptForeignType *t_type;
+            t_type = static_cast<MCScriptForeignType *>(self -> types[p_index]);
+            
+            uindex_t t_offset = 0;
+            if (!MCStringFirstIndexOfChar(t_type->binding, ':', 0, kMCStringOptionCompareExact, t_offset))
+            {
+                bool t_is_builtin = false;
+                void *t_symbol = nullptr;
+                integer_t t_ordinal = 0;
+                if (self->builtins != nullptr &&
+                    MCTypeConvertStringToLongInteger(t_type->binding, t_ordinal))
+                {
+                    t_symbol = self->builtins[t_ordinal];
+                    t_is_builtin = true;
+                }
+                else
+                {
+                    t_symbol = MCSLibraryLookupSymbol(MCScriptGetLibrary(),
+                                                      t_type->binding);
+                    t_is_builtin = false;
+                }
+                
+                if (t_symbol == nullptr)
+                {
+                    return MCErrorThrowGenericWithMessage(MCSTR("%{name} not usable - unable to resolve foreign type '%{type}'"),
+                                                          "name", self -> name,
+                                                          "type", t_type -> binding,
+                                                          nil);
+                }
+
+                /* The symbol is a function that returns a type info reference. */
+                MCTypeInfoRef t_typeinfo_bare = nil;
+                if (t_is_builtin)
+                {
+                    void (*t_type_func_builtin)(void*rv, void**av) = (void(*)(void*, void**))t_symbol;
+                    t_type_func_builtin(&t_typeinfo_bare, nullptr);
+                }
+                else
+                {
+                    MCTypeInfoRef (*t_type_func)(void) = (MCTypeInfoRef (*)(void)) t_symbol;
+                    t_typeinfo_bare = t_type_func();
+                }
+                
+                if (t_typeinfo_bare != nil)
+                    t_typeinfo = t_typeinfo_bare;
+            }
+            else
+            {
+#if defined(__EMSCRIPTEN__) // Skip foreign type constructor check on emscripten
+                t_typeinfo = kMCNullTypeInfo;
+#else
+                MCAutoStringRef t_type_func, t_args;
+                if (!MCStringDivideAtChar(t_type->binding, ':', kMCStringOptionCompareExact, &t_type_func, &t_args))
+                {
+                    return false;
+                }
+                
+                void *t_symbol =
+                        MCSLibraryLookupSymbol(MCScriptGetLibrary(),
+                                               *t_type_func);
+                if (t_symbol == nullptr)
+                {
+                    return MCErrorThrowGenericWithMessage(MCSTR("%{name} not usable - unable to resolve foreign type constructor '%{type}'"),
+                                                          "name", self -> name,
+                                                          "type", *t_type_func,
+                                                          nil);
+                }
+                
+                bool (*t_type_constructor)(MCStringRef p_binding, MCTypeInfoRef& r_typeinfo) =
+                        (bool(*)(MCStringRef, MCTypeInfoRef&))t_symbol;
+                
+                if (!t_type_constructor(*t_args, &t_typeinfo))
+                {
+                    return false;
+                }
+#endif
+            }
+        }
+        break;
+        case kMCScriptTypeKindRecord:
+        {
+            MCScriptRecordType *t_type;
+            t_type = static_cast<MCScriptRecordType *>(self -> types[p_index]);
+            
+            MCAutoArray<MCRecordTypeFieldInfo> t_fields;
+            for(uindex_t j = 0; j < t_type -> field_count; j++)
+            {
+                if (!t_ensure(t_type -> fields[j] . type))
+                    return false;
+                
+                MCRecordTypeFieldInfo t_field;
+                t_field . name = t_type -> fields[j] . name;
+                t_field . type = self -> types[t_type -> fields[j] . type] -> typeinfo;
+                if (!t_fields . Push(t_field))
+                    return false; // oom
+            }
+            
+            if (!MCRecordTypeInfoCreate(t_fields . Ptr(), t_type -> field_count, &t_typeinfo))
+                return false; // oom
+        }
+        break;
+        case kMCScriptTypeKindHandler:
+        case kMCScriptTypeKindForeignHandler:
+        {
+            MCScriptHandlerType *t_type;
+            t_type = static_cast<MCScriptHandlerType *>(self -> types[p_index]);
+            
+            MCAutoArray<MCHandlerTypeFieldInfo> t_parameters;
+            for(uindex_t j = 0; j < t_type -> parameter_count; j++)
+            {
+                if (!t_ensure(t_type -> parameters[j] . type))
+                    return false;
+                
+                MCHandlerTypeFieldInfo t_parameter;
+                t_parameter . mode = t_type -> parameters[j] . GetFieldMode();
+                t_parameter . type = self -> types[t_type -> parameters[j] . type] -> typeinfo;
+                if (!t_parameters . Push(t_parameter))
+                    return false;
+            }
+            
+            if (!t_ensure(t_type -> return_type))
+                return false;
+            
+            if (t_type -> kind == kMCScriptTypeKindHandler)
+            {
+                if (!MCHandlerTypeInfoCreate(t_parameters . Ptr(), t_type -> parameter_count, self -> types[t_type -> return_type] -> typeinfo, &t_typeinfo))
+                    return false; // oom
+            }
+            else
+            {
+                if (!MCForeignHandlerTypeInfoCreate(t_parameters . Ptr(), t_type -> parameter_count, self -> types[t_type -> return_type] -> typeinfo, &t_typeinfo))
+                    return false; // oom
+            }
+        }
+        break;
+    }
+    
+    if (*t_typeinfo == nil)
+        return MCErrorThrowGenericWithMessage(MCSTR("%{name} not usable - unable to resolve a foreign type"),
+                                              "name", self -> name,
+                                              nil);
+    
+    self -> types[p_index] -> typeinfo = MCValueRetain(*t_typeinfo);
+    
+    return true;
+}
+
 bool MCScriptEnsureModuleIsUsable(MCScriptModuleRef self)
 {
     // If the module has already been ensured as usable, we are done.
@@ -667,8 +1151,10 @@ bool MCScriptEnsureModuleIsUsable(MCScriptModuleRef self)
             t_import_def -> resolved_module = t_mod;
         }
         
-        // Now create the instance we need - if this fails its due to out of memory.
-        if (!MCScriptCreateInstanceOfModule(t_module, self -> dependencies[i] . instance))
+        // Now create the instance we need - if this fails its due to out of memory. (There
+        // is one if this module couldn't be made usable before)
+        if (self -> dependencies[i] . instance == nil &&
+            !MCScriptCreateInstanceOfModule(t_module, self -> dependencies[i] . instance))
 			goto error_cleanup;
     }
 
@@ -680,224 +1166,13 @@ bool MCScriptEnsureModuleIsUsable(MCScriptModuleRef self)
     }
     
     // Now build all the typeinfo's
-    for(uindex_t i = 0; i < self -> type_count; i++)
     {
-        MCAutoTypeInfoRef t_typeinfo;
-        switch(self -> types[i] -> kind)
-        {
-            case kMCScriptTypeKindDefined:
-            {
-                MCScriptDefinedType *t_type;
-                t_type = static_cast<MCScriptDefinedType *>(self -> types[i]);
-                
-                MCScriptDefinition *t_def;
-                t_def = self -> definitions[t_type -> index];
-                if (t_def -> kind == kMCScriptDefinitionKindType)
-                {
-                    MCNameRef t_public_name;
-                    t_public_name = nil;
-                    for(uindex_t j = 0; j < self -> exported_definition_count; j++)
-                        if (self -> exported_definitions[j] . index == t_type -> index)
-                        {
-                            t_public_name = self -> exported_definitions[j] . name;
-                            break;
-                        }
-                    
-                    MCScriptTypeDefinition *t_type_def;
-                    t_type_def = static_cast<MCScriptTypeDefinition *>(t_def);
-                    
-                    if (t_public_name != nil)
-                    {
-                        MCAutoStringRef t_name_string;
-                        if (!MCStringFormat(&t_name_string, "%@.%@", self -> name, t_public_name))
-                            goto error_cleanup; // oom
-                        
-                        MCNewAutoNameRef t_name;
-                        if (!MCNameCreate(*t_name_string, &t_name))
-								goto error_cleanup; // oom
-                        
-                        // If the target type is an alias, named type or optional type then
-                        // we just create an alias. Otherwise it must be a record, foreign,
-                        // handler type - this means it must be named.
-                        MCTypeInfoRef t_target_type;
-                        t_target_type = self -> types[t_type_def -> type] -> typeinfo;
-                        if (MCTypeInfoIsAlias(t_target_type) ||
-                            MCTypeInfoIsNamed(t_target_type) ||
-                            MCTypeInfoIsOptional(t_target_type))
-                        {
-                            if (!MCAliasTypeInfoCreate(*t_name, t_target_type, &t_typeinfo))
-								goto error_cleanup; // oom
-                        }
-                        else
-                        {
-                            if (!MCNamedTypeInfoCreate(*t_name, &t_typeinfo))
-								goto error_cleanup; // oom
-                            
-                            if (!MCNamedTypeInfoBind(*t_typeinfo, t_target_type))
-								goto error_cleanup; // oom
-                        }
-                    }
-                    else
-                    {
-                        if (!MCAliasTypeInfoCreate(kMCEmptyName, self -> types[t_type_def -> type] -> typeinfo, &t_typeinfo))
-							goto error_cleanup; // oom
-                    }
-                }
-                else if (t_def -> kind == kMCScriptDefinitionKindExternal)
-                {
-                    MCScriptExternalDefinition *t_ext_def;
-                    t_ext_def = static_cast<MCScriptExternalDefinition *>(t_def);
-                    
-                    MCScriptImportedDefinition *t_import;
-                    t_import = &self -> imported_definitions[t_ext_def -> index];
-                    
-                    MCScriptModuleRef t_module;
-                    t_module = t_import -> resolved_module;
-                    t_typeinfo = t_module -> types[static_cast<MCScriptTypeDefinition *>(t_import -> resolved_definition) -> type] -> typeinfo;
-                }
-                else
-					goto error_cleanup;
-            }
-            break;
-            case kMCScriptTypeKindOptional:
-            {
-                MCScriptOptionalType *t_type;
-                t_type = static_cast<MCScriptOptionalType *>(self -> types[i]);
-                if (!MCOptionalTypeInfoCreate(self -> types[t_type -> type] -> typeinfo, &t_typeinfo))
-					goto error_cleanup; // oom
-            }
-            break;
-            case kMCScriptTypeKindForeign:
-            {
-                MCScriptForeignType *t_type;
-                t_type = static_cast<MCScriptForeignType *>(self -> types[i]);
-                
-                uindex_t t_offset = 0;
-                if (!MCStringFirstIndexOfChar(t_type->binding, ':', 0, kMCStringOptionCompareExact, t_offset))
-                {
-                    bool t_is_builtin = false;
-                    void *t_symbol = nullptr;
-                    integer_t t_ordinal = 0;
-                    if (self->builtins != nullptr &&
-                        MCTypeConvertStringToLongInteger(t_type->binding, t_ordinal))
-                    {
-                        t_symbol = self->builtins[t_ordinal];
-                        t_is_builtin = true;
-                    }
-                    else
-                    {
-                        t_symbol = MCSLibraryLookupSymbol(MCScriptGetLibrary(),
-                                                          t_type->binding);
-                        t_is_builtin = false;
-                    }
-                    
-                    if (t_symbol == nullptr)
-                    {
-                        MCErrorThrowGenericWithMessage(MCSTR("%{name} not usable - unable to resolve foreign type '%{type}'"),
-                                                       "name", self -> name,
-                                                       "type", t_type -> binding,
-                                                       nil);
-                        goto error_cleanup;
-                    }
-
-                    /* The symbol is a function that returns a type info reference. */
-                    if (t_is_builtin)
-                    {
-                        MCTypeInfoRef t_typeinfo_bare;
-                        void (*t_type_func_builtin)(void*rv, void**av) = (void(*)(void*, void**))t_symbol;
-                        t_type_func_builtin(&t_typeinfo_bare, nullptr);
-                        t_typeinfo = t_typeinfo_bare;
-                    }
-                    else
-                    {
-                        MCTypeInfoRef (*t_type_func)(void) = (MCTypeInfoRef (*)(void)) t_symbol;
-                        t_typeinfo = t_type_func();
-                    }
-                }
-                else
-                {
-#if defined(__EMSCRIPTEN__) // Skip foreign type constructor check on emscripten
-					t_typeinfo = kMCNullTypeInfo;
-#else
-                    MCAutoStringRef t_type_func, t_args;
-                    if (!MCStringDivideAtChar(t_type->binding, ':', kMCStringOptionCompareExact, &t_type_func, &t_args))
-                    {
-                        goto error_cleanup;
-                    }
-                    
-                    void *t_symbol =
-                            MCSLibraryLookupSymbol(MCScriptGetLibrary(),
-                                                   *t_type_func);
-                    if (t_symbol == nullptr)
-                    {
-                        MCErrorThrowGenericWithMessage(MCSTR("%{name} not usable - unable to resolve foreign type constructor '%{type}'"),
-                                                       "name", self -> name,
-                                                       "type", *t_type_func,
-                                                       nil);
-                        goto error_cleanup;
-                    }
-                    
-                    bool (*t_type_constructor)(MCStringRef p_binding, MCTypeInfoRef& r_typeinfo) =
-                            (bool(*)(MCStringRef, MCTypeInfoRef&))t_symbol;
-                    
-                    if (!t_type_constructor(*t_args, &t_typeinfo))
-                    {
-                        goto error_cleanup;
-                    }
- #endif
-                }
-            }
-            break;
-            case kMCScriptTypeKindRecord:
-            {
-                MCScriptRecordType *t_type;
-                t_type = static_cast<MCScriptRecordType *>(self -> types[i]);
-                
-                MCAutoArray<MCRecordTypeFieldInfo> t_fields;
-                for(uindex_t j = 0; j < t_type -> field_count; j++)
-                {
-                    MCRecordTypeFieldInfo t_field;
-                    t_field . name = t_type -> fields[j] . name;
-                    t_field . type = self -> types[t_type -> fields[j] . type] -> typeinfo;
-                    if (!t_fields . Push(t_field))
-						goto error_cleanup; // oom
-                }
-                
-                if (!MCRecordTypeInfoCreate(t_fields . Ptr(), t_type -> field_count, &t_typeinfo))
-					goto error_cleanup; // oom
-            }
-            break;
-            case kMCScriptTypeKindHandler:
-            case kMCScriptTypeKindForeignHandler:
-            {
-                MCScriptHandlerType *t_type;
-                t_type = static_cast<MCScriptHandlerType *>(self -> types[i]);
-                
-                MCAutoArray<MCHandlerTypeFieldInfo> t_parameters;
-                for(uindex_t j = 0; j < t_type -> parameter_count; j++)
-                {
-                    MCHandlerTypeFieldInfo t_parameter;
-                    t_parameter . mode = t_type -> parameters[j] . GetFieldMode();
-                    t_parameter . type = self -> types[t_type -> parameters[j] . type] -> typeinfo;
-                    if (!t_parameters . Push(t_parameter))
-						goto error_cleanup;
-                }
-                
-                if (t_type -> kind == kMCScriptTypeKindHandler)
-                {
-                    if (!MCHandlerTypeInfoCreate(t_parameters . Ptr(), t_type -> parameter_count, self -> types[t_type -> return_type] -> typeinfo, &t_typeinfo))
-                        goto error_cleanup; // oom
-                }
-                else
-                {
-                    if (!MCForeignHandlerTypeInfoCreate(t_parameters . Ptr(), t_type -> parameter_count, self -> types[t_type -> return_type] -> typeinfo, &t_typeinfo))
-                        goto error_cleanup; // oom
-                }
-            }
-            break;
-        }
-        
-        self -> types[i] -> typeinfo = MCValueRetain(*t_typeinfo);
+        MCAutoArray<bool> t_in_progress;
+        if (!t_in_progress.New(self -> type_count))
+            goto error_cleanup;
+        for(uindex_t i = 0; i < self -> type_count; i++)
+            if (!__MCScriptEnsureTypeInfo(self, i, t_in_progress.Ptr()))
+                goto error_cleanup;
     }
     
     // First validate the module - if this fails we do nothing more.
@@ -1074,6 +1349,32 @@ bool MCScriptListPropertyNamesOfModule(MCScriptModuleRef self, /* copy */ MCProp
 											 r_property_names);
 }
 
+// The type that a property has for its getter or setter, which is numbered from 1; or nil,
+// if there is none, or it is neither a variable nor a handler of the module that can be one.
+static MCTypeInfoRef
+__MCScriptGetTypeOfPropertyAccessor(MCScriptModuleRef self,
+									uindex_t p_number,
+									bool p_is_setter)
+{
+	if (p_number == 0)
+		return nil;
+	
+	MCScriptDefinition *t_definition = self->definitions[p_number - 1];
+	if (t_definition->kind == kMCScriptDefinitionKindVariable)
+		return self->types[static_cast<MCScriptVariableDefinition *>(t_definition)->type]->typeinfo;
+	
+	if (t_definition->kind != kMCScriptDefinitionKindHandler)
+		return nil;
+	
+	MCTypeInfoRef t_signature = self->types[static_cast<MCScriptHandlerDefinition *>(t_definition)->type]->typeinfo;
+	if (!p_is_setter)
+		return MCHandlerTypeInfoGetReturnType(t_signature);
+	
+	return MCHandlerTypeInfoGetParameterCount(t_signature) == 1 ?
+		MCHandlerTypeInfoGetParameterType(t_signature, 0) :
+		nil;
+}
+
 bool MCScriptQueryPropertyOfModule(MCScriptModuleRef self, MCNameRef p_property, /* get */ MCTypeInfoRef& r_getter, /* get */ MCTypeInfoRef& r_setter)
 {
     MCScriptPropertyDefinition *t_def;
@@ -1084,31 +1385,8 @@ bool MCScriptQueryPropertyOfModule(MCScriptModuleRef self, MCNameRef p_property,
     if (!MCScriptLookupPropertyDefinitionInModule(self, p_property, t_def))
 		return false;
     
-    MCScriptDefinition *t_getter;
-    t_getter = t_def -> getter != 0 ? self -> definitions[t_def -> getter - 1] : nil;
-    
-    if (t_getter != nil)
-    {
-        if (t_getter -> kind == kMCScriptDefinitionKindVariable)
-            r_getter = self -> types[static_cast<MCScriptVariableDefinition *>(t_getter) -> type] -> typeinfo;
-        else
-            r_getter = MCHandlerTypeInfoGetReturnType(self -> types[static_cast<MCScriptHandlerDefinition *>(t_getter) -> type] -> typeinfo);
-    }
-    else
-        r_getter = nil;
-    
-    MCScriptDefinition *t_setter;
-    t_setter = t_def -> setter != 0 ? self -> definitions[t_def -> setter - 1] : nil;
-    
-    if (t_setter != nil)
-    {
-        if (t_setter -> kind == kMCScriptDefinitionKindVariable)
-            r_setter = self -> types[static_cast<MCScriptVariableDefinition *>(t_setter) -> type] -> typeinfo;
-        else
-            r_setter = MCHandlerTypeInfoGetParameterType(self -> types[static_cast<MCScriptHandlerDefinition *>(t_setter) -> type] -> typeinfo, 0);
-    }
-    else
-        r_setter = nil;
+    r_getter = __MCScriptGetTypeOfPropertyAccessor(self, t_def -> getter, false);
+    r_setter = __MCScriptGetTypeOfPropertyAccessor(self, t_def -> setter, true);
     
     return true;
 }
@@ -1367,7 +1645,7 @@ MCScriptGetNameOfLocalVariableInModule(MCScriptModuleRef self,
 			static_cast<MCScriptHandlerType *>(self -> types[p_handler_def -> type]);
     
     if (p_index < t_type->parameter_count)
-        return t_type->parameter_names[p_index];
+        return MCScriptGetNameOfParameterInModule(self, p_handler_def, p_index);
     
     if (p_index - t_type->parameter_count < p_handler_def->local_name_count)
         return p_handler_def->local_names[p_index - t_type->parameter_count];
