@@ -663,6 +663,9 @@ void __MCHandlerDestroy(__MCHandler *self)
 		MCMemoryDelete(t_closure_with_abi);
 	}
 #endif
+
+	/* OXT-Beyond: the handler's type, which stayed in memory */
+	MCValueRelease(self->typeinfo);
 }
 
 hash_t __MCHandlerHash(__MCHandler *self)

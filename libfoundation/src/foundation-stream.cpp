@@ -123,7 +123,15 @@ static bool __MCMemoryInputStreamSeek(MCStreamRef p_stream, filepos_t p_position
 {
 	__MCMemoryInputStream *self;
 	self = (__MCMemoryInputStream *)MCStreamGetExtraBytesPtr(p_stream);
-    return MCNarrow(p_position, self->pointer);
+
+	// OXT-Beyond: not to a place behind the end. What was read there next came
+	// from behind the block, as there seemed to be nearly endless bytes left.
+	size_t t_pointer;
+	if (!MCNarrow(p_position, t_pointer) || t_pointer > self -> length)
+		return false;
+
+	self -> pointer = t_pointer;
+	return true;
 }
 
 static MCStreamCallbacks kMCMemoryInputStreamCallbacks =
@@ -763,8 +771,17 @@ bool MCStreamReadSet(MCStreamRef stream, MCSetRef& r_set)
 	if (!MCMemoryNewArray(t_length, t_limbs))
 		return false;
 
-	if (!MCStreamRead(stream, t_limbs, sizeof(uint32_t) * t_length) ||
-		!MCSetCreateWithLimbsAndRelease(t_limbs, t_length, r_set))
+	if (!MCStreamRead(stream, t_limbs, sizeof(uint32_t) * t_length))
+	{
+		MCMemoryDeleteArray(t_limbs);
+		return false;
+	}
+
+	// (OXT-Beyond: in the order of bytes that every other number has here)
+	for (uint32_t i = 0; i < t_length; i++)
+		t_limbs[i] = MCSwapInt32NetworkToHost(t_limbs[i]);
+
+	if (!MCSetCreateWithLimbsAndRelease(t_limbs, t_length, r_set))
 	{
 		MCMemoryDeleteArray(t_limbs);
 		return false;

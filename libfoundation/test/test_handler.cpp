@@ -266,3 +266,20 @@ TEST(handler, function_ptr_many)
         MCValueRelease(t_handlers[i]);
     }
 }
+
+TEST(handler, lets_go_of_its_type)
+{
+    MCHandlerTypeFieldInfo t_field = {kMCNumberTypeInfo, kMCHandlerTypeFieldModeIn};
+    MCAutoTypeInfoRef t_type;
+    ASSERT_TRUE(MCHandlerTypeInfoCreate(&t_field, 1, kMCNumberTypeInfo, &t_type));
+    uindex_t t_count = MCValueGetRetainCount(*t_type);
+    {
+        TestHandler t_context = {1, false, nil};
+        MCAutoHandlerRef t_handler;
+        ASSERT_TRUE(MCHandlerCreate(*t_type, &kTestHandlerCallbacks, &t_context, &t_handler));
+        void *t_function;
+        ASSERT_TRUE(MCHandlerGetFunctionPtr(*t_handler, t_function));
+        EXPECT_EQ(t_count + 1, MCValueGetRetainCount(*t_type));
+    }
+    EXPECT_EQ(t_count, MCValueGetRetainCount(*t_type));
+}
