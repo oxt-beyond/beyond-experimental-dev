@@ -114,7 +114,9 @@ bool MCArrayListKeys(MCArrayRef array, char delimiter, MCStringRef& r_list);
 
 // Returns the size of the array on disk when saved to an objectstream. If
 // 'nested_only' is set, it only includes keys of the array which are arrays.
-uint32_t MCArrayMeasureForStreamLegacy(MCArrayRef array, bool nested_only);
+// OXT-Beyond: false when arrays are in each other so deep that there is no room to go on to
+//   the next.
+bool MCArrayMeasureForStreamLegacy(MCArrayRef array, bool nested_only, uint32_t& r_size);
 // Returns true if the array contains any values which are arrays.
 bool MCArrayIsNestedLegacy(MCArrayRef array);
 // Loads keys from the IO_handle, adding them to the array.

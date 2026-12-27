@@ -1215,8 +1215,10 @@ public:
 		if (m_size == 0)
 			return false;
 		
-		r_value = m_ptr[m_size - 1];
-		Shrink(m_size - 1);
+		// OXT-Beyond: its place stays, empty, for the next one.
+		m_size -= 1;
+		r_value = m_ptr[m_size];
+		MCMemoryClear(&m_ptr[m_size], sizeof(T));
 		return true;
 	}
 

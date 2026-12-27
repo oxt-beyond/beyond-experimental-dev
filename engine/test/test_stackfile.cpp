@@ -457,6 +457,15 @@ TEST_F(stackfile, object_stream)
 // 7.0, and the array custom properties of a stack saved in such a format),
 // whose size MCArrayMeasureForStreamLegacy says beforehand.
 
+// What the array of the format before 7.0 says that it takes, or 0
+static size_t legacy_array_size(MCArrayRef p_array, bool p_nested_only)
+{
+	uint32_t t_size;
+	if (!MCArrayMeasureForStreamLegacy(p_array, p_nested_only, t_size))
+		return 0;
+	return t_size;
+}
+
 // The bytes MCArraySaveToStreamLegacy writes for an array
 static std::string legacy_array_bytes(MCArrayRef p_array, bool p_nested_only)
 {
@@ -581,10 +590,10 @@ TEST_F(stackfile, legacy_array_size_is_what_is_written)
 
 		std::string t_bytes = legacy_array_bytes(*t_outer, false);
 		ASSERT_FALSE(t_bytes.empty());
-		EXPECT_EQ(MCArrayMeasureForStreamLegacy(*t_outer, false), t_bytes.size()) << "value " << i;
+		EXPECT_EQ(legacy_array_size(*t_outer, false), t_bytes.size()) << "value " << i;
 		t_bytes = legacy_array_bytes(*t_outer, true);
 		ASSERT_FALSE(t_bytes.empty());
-		EXPECT_EQ(MCArrayMeasureForStreamLegacy(*t_outer, true), t_bytes.size()) << "nested value " << i;
+		EXPECT_EQ(legacy_array_size(*t_outer, true), t_bytes.size()) << "nested value " << i;
 
 		ASSERT_TRUE(MCArrayStoreValue(*t_all, false, t_keys[i % 6], t_values[i]));
 	}
@@ -599,9 +608,9 @@ TEST_F(stackfile, legacy_array_size_is_what_is_written)
 	ASSERT_TRUE(MCArrayStoreValue(*t_deeper, false, *t_e, *t_all));
 	std::string t_bytes = legacy_array_bytes(*t_deeper, false);
 	ASSERT_FALSE(t_bytes.empty());
-	EXPECT_EQ(MCArrayMeasureForStreamLegacy(*t_deeper, false), t_bytes.size());
+	EXPECT_EQ(legacy_array_size(*t_deeper, false), t_bytes.size());
 	t_bytes = legacy_array_bytes(*t_deeper, true);
-	EXPECT_EQ(MCArrayMeasureForStreamLegacy(*t_deeper, true), t_bytes.size());
+	EXPECT_EQ(legacy_array_size(*t_deeper, true), t_bytes.size());
 
 	// What is written for each is as before: the native characters
 	MCAutoArrayRef t_text;

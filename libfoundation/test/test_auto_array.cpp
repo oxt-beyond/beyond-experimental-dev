@@ -136,6 +136,14 @@ TEST(auto_array, push_and_pop)
     ASSERT_EQ(t_array.Size(), 2000u);
     for (uindex_t i = 0; i < 2000; i++)
         ASSERT_EQ(t_array[i], int(i));
+
+    // One that was taken off leaves nothing in its place
+    for (int i = 0; i < 1000; i++)
+        ASSERT_TRUE(t_array.Pop(t_value));
+    ASSERT_TRUE(t_array.Extend(1500));
+    EXPECT_EQ(t_array[999], 999);
+    for (uindex_t i = 1000; i < 1500; i++)
+        ASSERT_EQ(t_array[i], 0);
 }
 
 TEST(auto_array, take_and_fill_again)

@@ -50,6 +50,7 @@
 #include "chunk.h"
 #include "securemode.h"
 #include "dispatch.h"
+#include "callstack.h"
 
 #include "uuid.h"
 
@@ -668,6 +669,11 @@ static bool MCExtensionThrowTypeConversionError(MCTypeInfoRef p_type, MCValueRef
 //
 bool MCExtensionConvertToScriptType(MCExecContext& ctxt, MCValueRef& x_value)
 {
+    // OXT-Beyond: no room for as many arrays and lists as there are in each other
+    char t_here;
+    if (MCCallStackIsNearlyFull(&t_here))
+        return MCErrorThrowOutOfMemory();
+    
     switch(MCValueGetTypeCode(x_value))
     {
         // These map across with no conversion.
@@ -946,6 +952,11 @@ bool MCExtensionConvertFromScriptType(MCExecContext& ctxt, MCTypeInfoRef p_as_ty
 // array did before; so does one whose keys an edit took out of 1 to N.
 static bool __script_ensure_names_are_strings(MCValueRef p_input, MCValueRef& r_output, bool p_lists, bool p_keep_array)
 {
+    // OXT-Beyond: no room for as many arrays as there are in each other
+    char t_here;
+    if (MCCallStackIsNearlyFull(&t_here))
+        return MCErrorThrowOutOfMemory();
+    
     if (MCValueGetTypeCode(p_input) == kMCValueTypeCodeName)
     {
         r_output = MCValueRetain(MCNameGetString((MCNameRef)p_input));

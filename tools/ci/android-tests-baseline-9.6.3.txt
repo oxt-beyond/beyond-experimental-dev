@@ -54,6 +54,15 @@ lcs: core/array/literals: TestValueAndDo
 lcs: core/array/literals: TestValuesAreExpressions
 lcs: core/array/literals: TestWhereAnExpressionGoes
 lcs: core/array/literals: TestWithArrayOperations
+- lcs: core/array/nested-arrays: TestAPathOfVeryManyKeys  # 9.6.3 ends when there is no room on the stack for arrays that are in each other; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/array/nested-arrays: TestChangeACopy  # 9.6.3 ends when there is no room on the stack for arrays that are in each other; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/array/nested-arrays: TestCompare  # 9.6.3 ends when there is no room on the stack for arrays that are in each other; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/array/nested-arrays: TestDecodeMadeUpBytes  # 9.6.3 ends when there is no room on the stack for arrays that are in each other; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/array/nested-arrays: TestEncode  # 9.6.3 ends when there is no room on the stack for arrays that are in each other; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/array/nested-arrays: TestInACustomProperty  # 9.6.3 ends when there is no room on the stack for arrays that are in each other; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/array/nested-arrays: TestSave  # 9.6.3 ends when there is no room on the stack for arrays that are in each other; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/array/nested-arrays: TestTheyGo  # 9.6.3 ends when there is no room on the stack for arrays that are in each other; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/array/nested-arrays: TestUnionAndIntersect  # 9.6.3 ends when there is no room on the stack for arrays that are in each other; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/array/setop-not-a-container: TestSetOpOnALiteralIsAnError  # 9.6.3 crashes on union, intersect or difference of a name that is no variable (QC 23415); fixed in OXT-Beyond's engine (December 2026)
 lcs: core/array/setop-not-a-container: TestSetOpOnANameThatIsNoVariableIsAnError  # 9.6.3 crashes on union, intersect or difference of a name that is no variable (QC 23415); fixed in OXT-Beyond's engine (December 2026)
 lcs: core/array/split-with-keys: TestDelimiterThatIsFarAway  # 9.6.3 takes a minute and more for it; fixed in OXT-Beyond's engine (December 2026)

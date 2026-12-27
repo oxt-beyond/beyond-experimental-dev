@@ -18,7 +18,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 // sequence and dictionary. The mark is part of the array's flags: it
 // survives copies, mutable copies and the indirect arrays they make, and
 // equality and hashing ignore it. Then values at the end of a path of keys,
-// which can be longer than the stack has room for calls.
+// which can be longer than the stack has room for calls, and how arrays and lists
+// in each other go and become immutable.
 
 #include "gtest/gtest.h"
 
@@ -343,21 +344,224 @@ TEST(array, path_longer_than_the_stack)
     EXPECT_EQ(FetchOnPath(t_array, t_path), MCValueRef(nil));
     EXPECT_EQ(FetchOnPath(t_array, t_beside), MCSTR("three"));
 
-    // An array that goes takes those in it with it, one call inside the
-    // other, so take them out of each other first
     uindex_t t_depth;
     t_depth = 1;
-    MCAutoArrayRef t_outer;
-    t_outer.Reset(*t_array);
-    MCValueRef t_value;
-    while (MCArrayFetchValue(*t_outer, false, a, t_value) &&
-           MCValueGetTypeCode(t_value) == kMCValueTypeCodeArray)
-    {
-        MCAutoArrayRef t_inner;
-        t_inner = (MCArrayRef)t_value;
-        ASSERT_TRUE(MCArrayRemoveValue(*t_outer, false, a));
-        t_outer.Reset(*t_inner);
+    MCValueRef t_inner;
+    t_inner = *t_array;
+    while (MCArrayFetchValue((MCArrayRef)t_inner, false, a, t_inner) &&
+           MCValueGetTypeCode(t_inner) == kMCValueTypeCodeArray)
         t_depth += 1;
-    }
     EXPECT_EQ(t_depth, t_path.size());
+}
+
+// p_count arrays, or arrays and lists in turn, each in the next, with p_value in the
+// first
+static MCValueRef MakeNested(uindex_t p_count, bool p_lists, MCValueRef p_value)
+{
+    MCNewAutoNameRef t_key;
+    EXPECT_TRUE(MCNameCreate(MCSTR("in"), &t_key));
+    MCAutoValueRef t_value;
+    t_value = p_value;
+    for (uindex_t i = 0; i < p_count; i++)
+    {
+        if (p_lists && i % 2 == 1)
+        {
+            MCAutoProperListRef t_list;
+            EXPECT_TRUE(MCProperListCreateMutable(&t_list));
+            EXPECT_TRUE(MCProperListPushElementOntoBack(*t_list, *t_value));
+            EXPECT_TRUE(t_list.MakeImmutable());
+            t_value.Reset(*t_list);
+        }
+        else
+        {
+            MCAutoArrayRef t_array;
+            EXPECT_TRUE(MCArrayCreateMutable(&t_array));
+            EXPECT_TRUE(MCArrayStoreValue(*t_array, false, *t_key, *t_value));
+            EXPECT_TRUE(t_array.MakeImmutable());
+            t_value.Reset(*t_array);
+        }
+    }
+    return t_value.Take();
+}
+
+TEST(array, nested_ones_need_no_stack_to_go)
+{
+    MCAutoStringRef t_text;
+    ASSERT_TRUE(MCStringFormat(&t_text, "%d", 1));
+    uindex_t t_count;
+    t_count = MCValueGetRetainCount(*t_text);
+
+    // There is no room on the stack for as many calls
+    for (int i = 0; i < 2; i++)
+    {
+        MCValueRef t_nested;
+        t_nested = MakeNested(250000, i == 1, *t_text);
+        EXPECT_EQ(MCValueGetRetainCount(*t_text), t_count + 1);
+        MCValueRelease(t_nested);
+        EXPECT_EQ(MCValueGetRetainCount(*t_text), t_count);
+    }
+}
+
+// The same, with all of them mutable, and each held only by the next
+static MCValueRef MakeNestedMutable(uindex_t p_count, bool p_lists, MCValueRef p_value)
+{
+    MCNewAutoNameRef t_key;
+    EXPECT_TRUE(MCNameCreate(MCSTR("in"), &t_key));
+    MCAutoValueRef t_value;
+    t_value = p_value;
+    for (uindex_t i = 0; i < p_count; i++)
+    {
+        MCValueRef t_next = nil;
+        if (p_lists && i % 2 == 1)
+        {
+            EXPECT_TRUE(MCProperListCreateMutable((MCProperListRef&)t_next));
+            EXPECT_TRUE(MCProperListPushElementOntoBack((MCProperListRef)t_next, *t_value));
+        }
+        else
+        {
+            EXPECT_TRUE(MCArrayCreateMutable((MCArrayRef&)t_next));
+            EXPECT_TRUE(MCArrayStoreValue((MCArrayRef)t_next, false, *t_key, *t_value));
+        }
+        t_value.Give(t_next);
+    }
+    return t_value.Take();
+}
+
+// What is in the first of them; and how many of them, from the last one on, can't be changed
+static MCValueRef FirstValue(MCValueRef p_nested, uindex_t& r_immutable)
+{
+    MCNewAutoNameRef t_key;
+    EXPECT_TRUE(MCNameCreate(MCSTR("in"), &t_key));
+    r_immutable = 0;
+    MCValueRef t_value = p_nested;
+    for (;;)
+    {
+        bool t_mutable;
+        MCValueRef t_inner = nil;
+        if (MCValueGetTypeCode(t_value) == kMCValueTypeCodeArray)
+        {
+            t_mutable = MCArrayIsMutable((MCArrayRef)t_value);
+            if (!MCArrayFetchValue((MCArrayRef)t_value, false, *t_key, t_inner))
+                return nil;
+        }
+        else if (MCValueGetTypeCode(t_value) == kMCValueTypeCodeProperList)
+        {
+            t_mutable = MCProperListIsMutable((MCProperListRef)t_value);
+            t_inner = MCProperListFetchElementAtIndex((MCProperListRef)t_value, 0);
+        }
+        else
+            return t_value;
+        if (!t_mutable)
+            r_immutable += 1;
+        t_value = t_inner;
+    }
+}
+
+TEST(array, nested_ones_need_no_stack_to_become_immutable)
+{
+    MCAutoStringRef t_text;
+    ASSERT_TRUE(MCStringFormat(&t_text, "%d", 4));
+    uindex_t t_count;
+    t_count = MCValueGetRetainCount(*t_text);
+
+    for (int i = 0; i < 2; i++)
+    {
+        // (the last of them is an array)
+        uindex_t t_depth = 250001;
+        MCAutoValueRef t_nested, t_copy;
+        t_nested.Give(MakeNestedMutable(t_depth, i == 1, *t_text));
+        uindex_t t_immutable;
+        EXPECT_EQ(FirstValue(*t_nested, t_immutable), *t_text);
+        EXPECT_EQ(t_immutable, 0u);
+
+        ASSERT_TRUE(MCValueCopy(*t_nested, &t_copy));
+        EXPECT_EQ(FirstValue(*t_copy, t_immutable), *t_text);
+        EXPECT_EQ(t_immutable, t_depth);
+
+        // The one that was copied can still be changed, and the copy stays as it is
+        ASSERT_TRUE(MCArrayIsMutable((MCArrayRef)*t_nested));
+        ASSERT_TRUE(MCArrayStoreValue((MCArrayRef)*t_nested, false, MCNAME("in"), kMCEmptyString));
+        EXPECT_EQ(FirstValue(*t_nested, t_immutable), kMCEmptyString);
+        EXPECT_EQ(FirstValue(*t_copy, t_immutable), *t_text);
+        EXPECT_EQ(MCValueGetRetainCount(*t_text), t_count + 1);
+
+        t_copy.Reset();
+        EXPECT_EQ(MCValueGetRetainCount(*t_text), t_count);
+    }
+}
+
+TEST(array, one_that_something_else_holds_stays_mutable)
+{
+    // It is in the array twice
+    MCAutoArrayRef t_array, t_inner;
+    ASSERT_TRUE(MCArrayCreateMutable(&t_array));
+    ASSERT_TRUE(MCArrayCreateMutable(&t_inner));
+    ASSERT_TRUE(MCArrayStoreValue(*t_inner, false, MCNAME("in"), MCSTR("before")));
+    ASSERT_TRUE(MCArrayStoreValue(*t_array, false, MCNAME("one"), *t_inner));
+    ASSERT_TRUE(MCArrayStoreValue(*t_array, false, MCNAME("two"), *t_inner));
+
+    MCAutoArrayRef t_copy;
+    ASSERT_TRUE(MCArrayCopy(*t_array, &t_copy));
+    ASSERT_TRUE(MCArrayIsMutable(*t_inner));
+    ASSERT_TRUE(MCArrayStoreValue(*t_inner, false, MCNAME("in"), MCSTR("after")));
+
+    for (MCNameRef t_key : {MCNAME("one"), MCNAME("two")})
+    {
+        MCValueRef t_value;
+        ASSERT_TRUE(MCArrayFetchValue(*t_copy, false, t_key, t_value));
+        uindex_t t_immutable;
+        EXPECT_EQ(FirstValue(t_value, t_immutable), MCSTR("before"));
+        EXPECT_EQ(t_immutable, 1u);
+    }
+}
+
+TEST(array, nested_ones_stay_while_others_hold_them)
+{
+    MCAutoStringRef t_text;
+    ASSERT_TRUE(MCStringFormat(&t_text, "%d", 2));
+    uindex_t t_count;
+    t_count = MCValueGetRetainCount(*t_text);
+
+    // The one 500 deep is in two others
+    MCValueRef t_shared, t_first, t_second;
+    t_shared = MakeNested(500, false, *t_text);
+    t_first = MakeNested(500, false, t_shared);
+    t_second = MakeNested(100, true, t_shared);
+    EXPECT_EQ(MCValueGetRetainCount(t_shared), 3u);
+
+    MCValueRelease(t_first);
+    EXPECT_EQ(MCValueGetRetainCount(t_shared), 2u);
+    MCValueRelease(t_second);
+    EXPECT_EQ(MCValueGetRetainCount(t_shared), 1u);
+    EXPECT_EQ(MCValueGetRetainCount(*t_text), t_count + 1);
+    MCValueRelease(t_shared);
+    EXPECT_EQ(MCValueGetRetainCount(*t_text), t_count);
+}
+
+TEST(array, many_nested_ones_side_by_side_all_go)
+{
+    MCAutoStringRef t_text;
+    ASSERT_TRUE(MCStringFormat(&t_text, "%d", 3));
+    uindex_t t_count;
+    t_count = MCValueGetRetainCount(*t_text);
+
+    MCArrayRef t_array;
+    ASSERT_TRUE(MCArrayCreateMutable(t_array));
+    for (index_t i = 1; i <= 300; i++)
+    {
+        MCAutoValueRef t_nested;
+        t_nested.Give(MakeNested(uindex_t(i), i % 3 == 0, *t_text));
+        ASSERT_TRUE(MCArrayStoreValueAtIndex(t_array, i, *t_nested));
+    }
+    EXPECT_EQ(MCValueGetRetainCount(*t_text), t_count + 300);
+
+    // (and those of an array that is changed while a copy has it)
+    MCArrayRef t_copy;
+    ASSERT_TRUE(MCArrayMutableCopy(t_array, t_copy));
+    ASSERT_TRUE(MCArrayStoreValueAtIndex(t_copy, 300, kMCEmptyString));
+    EXPECT_EQ(MCValueGetRetainCount(*t_text), t_count + 300);
+    MCValueRelease(t_array);
+    EXPECT_EQ(MCValueGetRetainCount(*t_text), t_count + 299);
+    MCValueRelease(t_copy);
+    EXPECT_EQ(MCValueGetRetainCount(*t_text), t_count);
 }

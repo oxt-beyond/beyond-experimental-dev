@@ -1401,7 +1401,7 @@ private:
 	// MW-2013-12-05: [[ UnicodeFileFormat ]] These are all the legacy propset pickle routines.
 	//   If sfv >= 7000, then they are written out more directly.
 	bool hasarraypropsets_legacy(void);
-	uint32_t measurearraypropsets_legacy(void);
+	bool measurearraypropsets_legacy(uint32_t& r_size);
 	IO_stat loadpropsets_legacy(IO_handle stream);
 	IO_stat savepropsets_legacy(IO_handle stream);
 	IO_stat loadunnamedpropset_legacy(IO_handle stream);

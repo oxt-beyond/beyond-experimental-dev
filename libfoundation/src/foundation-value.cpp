@@ -586,7 +586,80 @@ bool __MCValueCreate(MCValueTypeCode p_type_code, size_t p_size, __MCValue*& r_v
 	return true;
 }
 
+bool __MCWaitingValues::Add(__MCValue *p_value)
+{
+	if (m_count == m_room)
+	{
+		uindex_t t_room = m_room != 0 ? m_room * 2 : 64;
+		void *t_values = realloc(m_values, t_room * sizeof(__MCValue *));
+		if (t_values == nil)
+			return false;
+		m_values = static_cast<__MCValue **>(t_values);
+		m_room = t_room;
+	}
+
+	m_values[m_count++] = p_value;
+	return true;
+}
+
+void __MCNestedValues::Release(MCValueRef p_value)
+{
+	__MCValue *self = (__MCValue *)p_value;
+	if (self == nil)
+		return;
+
+	MCValueTypeCode t_code = __MCValueGetTypeCode(self);
+	if (self -> references != 1 ||
+		(t_code != kMCValueTypeCodeArray && t_code != kMCValueTypeCodeProperList))
+	{
+		MCValueRelease(self);
+		return;
+	}
+
+	// (With no memory for the list of those that wait, it is destroyed all the same.)
+	if (m_nested >= kMostNested && m_waiting . Add(self))
+		return;
+
+	m_nested += 1;
+	__MCValueDestroy(self, this);
+	m_nested -= 1;
+}
+
+void __MCNestedValues::Finish(void)
+{
+	while (m_waiting . GetCount() > 0)
+		__MCValueDestroy(m_waiting . RemoveLast(), this);
+}
+
+bool __MCMutableValues::Finish(void)
+{
+	// (More are added while it goes from one to the next.)
+	for (uindex_t i = 0; i < m_waiting . GetCount(); i++)
+	{
+		__MCValue *t_value = m_waiting[i];
+		if (__MCValueGetTypeCode(t_value) == kMCValueTypeCodeArray
+				? !__MCArrayMakeContentsImmutable((__MCArray *)t_value, *this)
+				: !__MCProperListMakeContentsImmutable((__MCProperList *)t_value, *this))
+			return false;
+	}
+
+	// (Nothing can fail from here on, so there is never an immutable one with a mutable one in it.)
+	while (m_waiting . GetCount() > 0)
+	{
+		__MCValue *t_value = m_waiting . RemoveLast();
+		t_value -> flags &= __MCValueGetTypeCode(t_value) == kMCValueTypeCodeArray
+				? ~kMCArrayFlagIsMutable
+				: ~kMCProperListFlagIsMutable;
+	}
+	return true;
+}
+
 void __MCValueDestroy(__MCValue *self)
+{
+	__MCValueDestroy(self, nil);
+}
+
+void __MCValueDestroy(__MCValue *self, __MCNestedValues *x_nested)
 {
     MCValueTypeCode t_code;
     t_code = __MCValueGetTypeCode(self);
@@ -612,7 +685,14 @@ void __MCValueDestroy(__MCValue *self)
 		__MCNameDestroy((__MCName *)self);
 		break;
 	case kMCValueTypeCodeArray:
-		__MCArrayDestroy((__MCArray *)self);
+		if (x_nested != nil)
+			__MCArrayDestroy((__MCArray *)self, *x_nested);
+		else
+		{
+			__MCNestedValues t_nested;
+			__MCArrayDestroy((__MCArray *)self, t_nested);
+			t_nested . Finish();
+		}
 		break;
 	case kMCValueTypeCodeList:
 		__MCListDestroy((__MCList *)self);
@@ -624,7 +704,14 @@ void __MCValueDestroy(__MCValue *self)
         __MCDataDestroy((__MCData *)self);
         break;
     case kMCValueTypeCodeProperList:
-        __MCProperListDestroy((__MCProperList *)self);
+		if (x_nested != nil)
+			__MCProperListDestroy((__MCProperList *)self, *x_nested);
+		else
+		{
+			__MCNestedValues t_nested;
+			__MCProperListDestroy((__MCProperList *)self, t_nested);
+			t_nested . Finish();
+		}
         break;
 	case kMCValueTypeCodeCustom:
 		{

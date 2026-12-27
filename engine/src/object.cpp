@@ -4677,8 +4677,9 @@ IO_stat MCObject::extendedsave(MCObjectOutputStream& p_stream, uint4 p_part, uin
 	uint32_t t_prop_size;
 	t_prop_size = 0;
 	
-	if (p_version < kMCStackFileFormatVersion_7_0)
-		t_prop_size += measurearraypropsets_legacy();
+	if (p_version < kMCStackFileFormatVersion_7_0 &&
+		!measurearraypropsets_legacy(t_prop_size))
+		return IO_ERROR;
 
 	// Calculate the tag to write out
 	uint32_t t_flags;

@@ -41,6 +41,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "uidc.h"
 
 #include "stacksecurity.h"
+#include "callstack.h"
 
 bool IO_findprocess(MCNameRef p_name, uindex_t& r_index)
 {
@@ -785,6 +786,11 @@ enum
 
 IO_stat IO_write_valueref_new(MCValueRef p_value, IO_handle p_stream)
 {
+	// OXT-Beyond: No room for as many arrays as there are in each other
+	char t_here;
+	if (MCCallStackIsNearlyFull(&t_here))
+		return IO_ERROR;
+
 	IO_stat t_stat;
 	switch(MCValueGetTypeCode(p_value))
 	{
@@ -904,6 +910,12 @@ IO_stat IO_write_valueref_new(MCValueRef p_value, IO_handle p_stream)
 
 IO_stat IO_read_valueref_new(MCValueRef& r_value, IO_handle p_stream)
 {
+	// OXT-Beyond: Damage, or made up, when arrays are in each other so deep.
+	//   (Five bytes are enough for each.)
+	char t_here;
+	if (MCCallStackIsNearlyFull(&t_here))
+		return IO_ERROR;
+
 	IO_stat t_stat;
 	t_stat = IO_NORMAL;
 	

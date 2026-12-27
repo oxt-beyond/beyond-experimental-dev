@@ -89,7 +89,7 @@ public:
 
 	// Returns the (old-style) serialized size of the array. If 'nested_only'
 	// is true, then it only counts the size of the props containing arrays.
-	uint32_t measure_legacy(bool p_nested_only) const;
+	bool measure_legacy(bool p_nested_only, uint32_t& r_size) const;
 	// Returns true if the prop set has nested arrays.
 	bool isnested_legacy(void) const;
 	// Load the props from the given stream - this merges the existing array

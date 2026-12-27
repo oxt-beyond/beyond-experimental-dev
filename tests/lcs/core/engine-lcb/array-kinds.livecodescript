@@ -150,7 +150,53 @@ on TestWidgetPropertyWithSequencesAsLists
    delete stack "ArrayKindsWidgetPropertyTest"
 end TestWidgetPropertyWithSequencesAsLists
 
+-- Arrays and Lists that are in each other. As deep as there is room for they go into LCB
+-- and come back, and there is an error when there is no more, not the end of the engine.
+on TestManyInEachOther
+   local tKind, tArray, tValue, tError
+   repeat for each item tKind in "x,1"
+      set the sequencesAsLists to tKind is 1
+      put __Nested(500, tKind, "bottom") into tArray
+      TestAssert "some with the key" && tKind, TestArrayKinds_Same(tArray) is tArray
+      
+      put __Nested(100000, tKind, "bottom") into tArray
+      put empty into tValue
+      put empty into tError
+      try
+         put TestArrayKinds_Same(tArray) into tValue
+      catch tError
+      end try
+      TestAssert "many with the key" && tKind & ", or an error", \
+            tError is not empty or tValue is tArray
+   end repeat
+   
+   TestAssert "Lists from LCB", TestArrayKinds_MakeNested(500) is __Nested(500, 1, [])
+   put empty into tValue
+   put empty into tError
+   try
+      put TestArrayKinds_MakeNested(100000) into tValue
+   catch tError
+   end try
+   TestAssert "many Lists from LCB, or an error", \
+         tError is not empty or tValue is __Nested(100000, 1, [])
+end TestManyInEachOther
+
 ----------
+
+-- pBottom in an array that is in an array ..., pDepth times, each with the key pKey
+private function __Nested pDepth, pKey, pBottom
+   local tArray, tOuter
+   put pBottom into tArray
+   repeat pDepth times
+      put empty into tOuter
+      put tArray into tOuter[pKey]
+      if pKey is 1 then
+         put tOuter as a sequence into tOuter
+      end if
+      put tOuter into tArray
+   end repeat
+   return tArray
+end __Nested
 
 private function __Plain
    local tArray

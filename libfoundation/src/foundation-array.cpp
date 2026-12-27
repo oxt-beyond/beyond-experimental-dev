@@ -813,10 +813,10 @@ bool MCArrayConvertToProperList(MCArrayRef p_array, MCProperListRef& r_list)
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void __MCArrayDestroy(__MCArray *self)
+void __MCArrayDestroy(__MCArray *self, __MCNestedValues& x_nested)
 {
 	if (__MCArrayIsIndirect(self))
-		MCValueRelease(self -> contents);
+		x_nested . Release(self -> contents);
 	else
 	{
 		uindex_t t_used;
@@ -830,7 +830,7 @@ void __MCArrayDestroy(__MCArray *self)
 				continue;
 
 			MCValueRelease(self -> key_values[i] . key);
-			MCValueRelease((MCValueRef)self -> key_values[i] . value);
+			x_nested . Release((MCValueRef)self -> key_values[i] . value);
 
 			t_used -= 1;
 		}
@@ -976,6 +976,12 @@ static bool __MCArrayIsIndirect(__MCArray *self)
 
 static bool __MCArrayMakeContentsImmutable(__MCArray *self)
 {
+	__MCMutableValues t_mutable;
+	return __MCArrayMakeContentsImmutable(self, t_mutable) && t_mutable . Finish();
+}
+
+bool __MCArrayMakeContentsImmutable(__MCArray *self, __MCMutableValues& x_mutable)
+{
 	uindex_t t_used, t_count;
 	t_used = self -> key_value_count;
 	t_count = __MCArrayGetTableSize(self);
@@ -983,11 +989,11 @@ static bool __MCArrayMakeContentsImmutable(__MCArray *self)
 	{
 		if (self -> key_values[i] . value != UINTPTR_MIN && self -> key_values[i] . value != UINTPTR_MAX)
 		{
-			__MCValue *t_new_value;
-			if (!__MCValueImmutableCopy((__MCValue *)self -> key_values[i] . value, true, t_new_value))
+			__MCValue *t_value = (__MCValue *)self -> key_values[i] . value;
+			if (!x_mutable . Add(t_value))
 				return false;
 
-			self -> key_values[i] . value = (uintptr_t)t_new_value;
+			self -> key_values[i] . value = (uintptr_t)t_value;
 		}
 	}
 

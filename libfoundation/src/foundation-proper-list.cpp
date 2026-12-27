@@ -1051,14 +1051,14 @@ bool MCProperListConvertToArray(MCProperListRef p_list, MCArrayRef& r_array)
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void __MCProperListDestroy(__MCProperList *self)
+void __MCProperListDestroy(__MCProperList *self, __MCNestedValues& x_nested)
 {
 	if (__MCProperListIsIndirect(self))
-		MCValueRelease(self -> contents);
+		x_nested . Release(self -> contents);
 	else
 	{
 		for(uindex_t i = 0; i < self -> length; i++)
-			MCValueRelease(self -> list[i]);
+			x_nested . Release(self -> list[i]);
 
 		MCMemoryDeleteArray(self -> list);
 	}
@@ -1196,13 +1196,19 @@ static bool __MCProperListIsIndirect(__MCProperList *self)
 
 static bool __MCProperListMakeContentsImmutable(__MCProperList *self)
 {
+	__MCMutableValues t_mutable;
+	return __MCProperListMakeContentsImmutable(self, t_mutable) && t_mutable . Finish();
+}
+
+bool __MCProperListMakeContentsImmutable(__MCProperList *self, __MCMutableValues& x_mutable)
+{
 	for(uindex_t i = 0; i < self -> length; i++)
 	{
-        __MCValue *t_new_value;
-        if (!__MCValueImmutableCopy((__MCValue *)self -> list[i], true, t_new_value))
+        __MCValue *t_value = (__MCValue *)self -> list[i];
+        if (!x_mutable . Add(t_value))
             return false;
 
-        self -> list[i] = t_new_value;
+        self -> list[i] = t_value;
 	}
 
 	return true;

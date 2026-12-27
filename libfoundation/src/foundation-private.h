@@ -591,11 +591,108 @@ bool __MCValueCreate(MCValueTypeCode type_code, size_t size, __MCValue*& r_value
 
 void __MCValueDestroy(__MCValue *value);
 
+// OXT-Beyond: Values that something is still to be done with, and that it holds none of.
+class __MCWaitingValues
+{
+public:
+	~__MCWaitingValues(void)
+	{
+		free(m_values);
+	}
+
+	// False with no memory for one more
+	bool Add(__MCValue *value);
+
+	__MCValue *RemoveLast(void)
+	{
+		return m_values[--m_count];
+	}
+
+	uindex_t GetCount(void) const
+	{
+		return m_count;
+	}
+	__MCValue *operator[](uindex_t p_index) const
+	{
+		return m_values[p_index];
+	}
+
+private:
+	__MCValue **m_values = nullptr;
+	uindex_t m_count = 0;
+	uindex_t m_room = 0;
+};
+
+// OXT-Beyond: What an array or a list lets go of when it is destroyed. One that is in it,
+// and goes with it, is destroyed at once, unless as many are being destroyed in each other
+// already as kMostNested: then it waits until those are gone. (Each took a part of the
+// stack, and arrays that a script puts into each other can be more than fit on it.)
+class __MCNestedValues
+{
+public:
+	void Release(MCValueRef value);
+
+	// Destroy those that wait, and what goes with them
+	void Finish(void);
+
+private:
+	static const uindex_t kMostNested = 64;
+
+	uindex_t m_nested = 0;
+	__MCWaitingValues m_waiting;
+};
+
+// The same for one that is in an array or a list. (The other makes its own.)
+void __MCValueDestroy(__MCValue *value, __MCNestedValues *x_nested);
+
 bool __MCValueImmutableCopy(__MCValue *value, bool release, __MCValue*& r_new_value);
+
+// OXT-Beyond: What is in an array or a list that becomes immutable, and has to be immutable
+// before. The arrays and lists in it wait, and so do those in them, until all that is in any
+// of them is: then they are made immutable one after the other. (Each did that with those in
+// it, in a call in the call before, and with very many in each other there was no more room
+// on the stack.)
+class __MCMutableValues
+{
+public:
+	// Make the value that an array or a list has at x_value immutable, or let it wait
+	inline bool Add(__MCValue*& x_value);
+
+	// Make those that wait immutable
+	bool Finish(void);
+
+private:
+	__MCWaitingValues m_waiting;
+};
 
 inline MCValueTypeCode __MCValueGetTypeCode(__MCValue *self)
 {
 	return (self -> flags >> 28);
+}
+
+inline bool __MCMutableValues::Add(__MCValue*& x_value)
+{
+	__MCValue *t_value = x_value;
+
+	bool t_waits = false;
+	switch (__MCValueGetTypeCode(t_value))
+	{
+		case kMCValueTypeCodeArray:
+			t_waits = (t_value -> flags & (kMCArrayFlagIsMutable | kMCArrayFlagIsIndirect)) == kMCArrayFlagIsMutable;
+			break;
+		case kMCValueTypeCodeProperList:
+			t_waits = (t_value -> flags & (kMCProperListFlagIsMutable | kMCProperListFlagIsIndirect)) == kMCProperListFlagIsMutable;
+			break;
+		default:
+			break;
+	}
+
+	// (When something else holds it too, there is a copy for that. Nothing in a script makes
+	// such an array or list.)
+	if (t_waits && t_value -> references == 1)
+		return m_waiting . Add(t_value);
+
+	return __MCValueImmutableCopy(t_value, true, x_value);
 }
 
 template<class T> inline bool __MCValueCreate(MCValueTypeCode p_type_code, T*& r_value)
@@ -653,7 +750,8 @@ bool __MCNumberCopyDescription(__MCNumber *number, MCStringRef& r_string);
 
 bool __MCArrayInitialize(void);
 void __MCArrayFinalize(void);
-void __MCArrayDestroy(__MCArray *array);
+void __MCArrayDestroy(__MCArray *array, __MCNestedValues& x_nested);
+bool __MCArrayMakeContentsImmutable(__MCArray *array, __MCMutableValues& x_mutable);
 hash_t __MCArrayHash(__MCArray *array);
 bool __MCArrayIsEqualTo(__MCArray *array, __MCArray *other_array);
 bool __MCArrayCopyDescription(__MCArray *array, MCStringRef& r_string);
@@ -685,7 +783,8 @@ bool __MCDataImmutableCopy(__MCData *self, bool p_release, __MCData *&r_immutabl
 
 bool __MCProperListInitialize(void);
 void __MCProperListFinalize(void);
-void __MCProperListDestroy(__MCProperList *list);
+void __MCProperListDestroy(__MCProperList *list, __MCNestedValues& x_nested);
+bool __MCProperListMakeContentsImmutable(__MCProperList *list, __MCMutableValues& x_mutable);
 hash_t __MCProperListHash(__MCProperList *list);
 bool __MCProperListIsEqualTo(__MCProperList *list, __MCProperList *other_list);
 bool __MCProperListCopyDescription(__MCProperList *list, MCStringRef& r_string);

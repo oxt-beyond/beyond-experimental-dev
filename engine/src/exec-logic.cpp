@@ -92,6 +92,70 @@ bool MCLogicIsNumberLessThanOrEqualTo(real64_t p_left, real64_t p_right)
     return MCLogicCompareNumbers(p_left, p_right) <= 0;
 }
 
+static bool MCLogicIsEqualTo(MCExecContext& ctxt, MCValueRef p_left, MCValueRef p_right, bool& r_result);
+
+static bool MCLogicIsFilledArray(MCValueRef p_value)
+{
+	return MCValueGetTypeCode(p_value) == kMCValueTypeCodeArray && !MCArrayIsEmpty((MCArrayRef)p_value);
+}
+
+// OXT-Beyond: Arrays in two arrays are compared after them, not while they are: arrays in each
+//   other can be more than fit on the stack one in the other.
+static bool MCLogicArraysAreEqual(MCExecContext& ctxt, MCArrayRef p_left, MCArrayRef p_right, bool& r_result)
+{
+	struct Pair
+	{
+		MCArrayRef left;
+		MCArrayRef right;
+	};
+	MCAutoArray<Pair> t_nested;
+
+	Pair t_pair = {p_left, p_right};
+	do
+	{
+		if (MCArrayGetCount(t_pair . left) != MCArrayGetCount(t_pair . right))
+		{
+			r_result = false;
+			return true;
+		}
+
+		MCNameRef t_key;
+		MCValueRef t_value;
+		uintptr_t t_iterator;
+		t_iterator = 0;
+		while(MCArrayIterate(t_pair . left, t_iterator, t_key, t_value))
+		{
+			bool t_result;
+			t_result = false;
+
+			MCValueRef t_other_value;
+			if (MCArrayFetchValue(t_pair . right, ctxt . GetCaseSensitive(), t_key, t_other_value))
+			{
+				if (t_value != t_other_value && MCLogicIsFilledArray(t_value) && MCLogicIsFilledArray(t_other_value))
+				{
+					Pair t_other_pair = {(MCArrayRef)t_value, (MCArrayRef)t_other_value};
+					if (!t_nested . Push(t_other_pair))
+						return false;
+					continue;
+				}
+
+				if (!MCLogicIsEqualTo(ctxt, t_value, t_other_value, t_result))
+					t_result = false;
+			}
+
+			if (!t_result)
+			{
+				r_result = false;
+				return true;
+			}
+		}
+	}
+	while(t_nested . Pop(t_pair));
+
+	r_result = true;
+	return true;
+}
+
 static bool MCLogicIsEqualTo(MCExecContext& ctxt, MCValueRef p_left, MCValueRef p_right, bool& r_result)
 {    
 	// If the two value ptrs are the same, we are done.
@@ -102,8 +166,8 @@ static bool MCLogicIsEqualTo(MCExecContext& ctxt, MCValueRef p_left, MCValueRef 
 	}
     
 	bool t_left_array, t_right_array;
-	t_left_array = MCValueGetTypeCode(p_left) == kMCValueTypeCodeArray && !MCArrayIsEmpty((MCArrayRef)p_left);
-	t_right_array = MCValueGetTypeCode(p_right) == kMCValueTypeCodeArray &&	!MCArrayIsEmpty((MCArrayRef)p_right);
+	t_left_array = MCLogicIsFilledArray(p_left);
+	t_right_array = MCLogicIsFilledArray(p_right);
 	
 	// MW-2012-12-11: [[ ArrayComp ]] If both are arrays and non-empty then
 	//   compare as arrays; otherwise if either is an array they become empty
@@ -118,35 +182,7 @@ static bool MCLogicIsEqualTo(MCExecContext& ctxt, MCValueRef p_left, MCValueRef 
 	// If both are arrays, then compare them as that.
 	if (t_left_array)
 	{
-		if (MCArrayGetCount((MCArrayRef)p_left) != MCArrayGetCount((MCArrayRef)p_right))
-		{
-			r_result = false;
-			return true;
-		}
-
-		MCNameRef t_key;
-		MCValueRef t_value;
-		uintptr_t t_iterator;
-		t_iterator = 0;
-		while(MCArrayIterate((MCArrayRef)p_left, t_iterator, t_key, t_value))
-		{
-			MCValueRef t_other_value;
-			if (MCArrayFetchValue((MCArrayRef)p_right, ctxt . GetCaseSensitive(), t_key, t_other_value))
-			{
-				bool t_result;
-				if (MCLogicIsEqualTo(ctxt, t_value, t_other_value, t_result))
-				{
-					if (t_result)
-						continue;
-				}
-			}
-            
-            r_result = false;
-            return true;
-		}
-
-		r_result = true;
-		return true;
+		return MCLogicArraysAreEqual(ctxt, (MCArrayRef)p_left, (MCArrayRef)p_right, r_result);
 	}
     
 	// MW-2014-01-28: Only compare as numbers if both values are non-empty.

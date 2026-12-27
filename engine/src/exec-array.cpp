@@ -609,6 +609,9 @@ static void MCArraysDoUnion(MCExecContext& ctxt, MCValueRef p_dst, MCValueRef p_
         
     }
     
+    if (MCExecIsTooDeep(ctxt))
+        return;
+    
     MCArrayRef t_src_array;
     t_src_array = (MCArrayRef)p_src;
     
@@ -717,6 +720,9 @@ static void MCArraysDoIntersect(MCExecContext& ctxt, MCValueRef p_dst, MCValueRe
         }
         return;
     }
+    
+    if (MCExecIsTooDeep(ctxt))
+        return;
     
     MCArrayRef t_dst_array;
     t_dst_array = (MCArrayRef)p_dst;

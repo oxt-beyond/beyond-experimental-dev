@@ -61,4 +61,17 @@ public handler TestArrayKinds_MakeArray() returns Array
 	return {"l": [1], "e": [], "a": {"x": 1}}
 end handler
 
+public handler TestArrayKinds_Same(in pValue as Array) returns Array
+	return pValue
+end handler
+
+-- As many lists in each other as pCount
+public handler TestArrayKinds_MakeNested(in pCount as Number) returns List
+	variable tList as List
+	repeat pCount times
+		put [tList] into tList
+	end repeat
+	return tList
+end handler
+
 end library

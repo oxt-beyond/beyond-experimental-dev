@@ -192,9 +192,9 @@ IO_stat MCObjectPropertySet::saveprops_new(IO_handle p_stream) const
 
 //////////
 
-uint32_t MCObjectPropertySet::measure_legacy(bool p_nested_only) const
+bool MCObjectPropertySet::measure_legacy(bool p_nested_only, uint32_t& r_size) const
 {
-	return MCArrayMeasureForStreamLegacy(fetch_nocopy(), p_nested_only);
+	return MCArrayMeasureForStreamLegacy(fetch_nocopy(), p_nested_only, r_size);
 }
 
 bool MCObjectPropertySet::isnested_legacy(void) const
@@ -418,7 +418,7 @@ bool MCObject::hasarraypropsets_legacy(void)
 	return false;
 }
 
-uint32_t MCObject::measurearraypropsets_legacy(void)
+bool MCObject::measurearraypropsets_legacy(uint32_t& r_size)
 {
 	uint32_t t_prop_size;
 	t_prop_size = 0;
@@ -430,14 +430,16 @@ uint32_t MCObject::measurearraypropsets_legacy(void)
 		// Although we only want nested arrays, measure returns 0 in size for these
 		// if we pass true for p_nested_array.
 		uint32_t t_size;
-		t_size = t_prop -> measure_legacy(true);
+		if (!t_prop -> measure_legacy(true, t_size))
+			return false;
 		if (t_size != 0)
 			t_prop_size += t_size + 4;
 
 		t_prop = t_prop -> getnext();
 	}
 
-	return t_prop_size;
+	r_size = t_prop_size;
+	return true;
 }
 
 IO_stat MCObject::loadunnamedpropset_legacy(IO_handle stream)

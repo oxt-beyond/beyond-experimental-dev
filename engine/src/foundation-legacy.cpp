@@ -30,6 +30,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "util.h"
 
 #include "stacksecurity.h"
+#include "callstack.h"
 
 #ifdef __MAC__
 #include <CoreFoundation/CoreFoundation.h>
@@ -1291,7 +1292,7 @@ static uindex_t legacy_value_length(MCStringRef p_value)
 	return t_length;
 }
 
-static uint32_t measure_array_entry_with_key(uindex_t p_key_length, MCValueRef p_value)
+static bool measure_array_entry_with_key(uindex_t p_key_length, MCValueRef p_value, uint32_t& r_size)
 {
 	// Size of record is:
 	//   1 byte - identifier
@@ -1325,7 +1326,12 @@ static uint32_t measure_array_entry_with_key(uindex_t p_key_length, MCValueRef p
 		if (MCArrayGetCount((MCArrayRef)p_value) == 0)
 			t_size += 4;
 		else
-			t_size += MCArrayMeasureForStreamLegacy((MCArrayRef)p_value, false);
+		{
+			uint32_t t_array_size;
+			if (!MCArrayMeasureForStreamLegacy((MCArrayRef)p_value, false, t_array_size))
+				return false;
+			t_size += t_array_size;
+		}
 		break;
     case kMCValueTypeCodeData:
         t_size += 4 + MCDataGetLength((MCDataRef)p_value);
@@ -1335,17 +1341,18 @@ static uint32_t measure_array_entry_with_key(uindex_t p_key_length, MCValueRef p
 		break;
 	}
 
-	return t_size;
+	r_size = t_size;
+	return true;
 }
 
-static uint32_t measure_array_entry(MCNameRef p_key, MCValueRef p_value)
+static bool measure_array_entry(MCNameRef p_key, MCValueRef p_value, uint32_t& r_size)
 {
 	MCAutoStringRef t_key;
 	if (!legacy_array_key(p_key, &t_key))
 		// (with no memory for the copy, its length as it is: the key is
 		// written from a copy too, so then it is not written)
-		return measure_array_entry_with_key(MCStringGetLength(MCNameGetString(p_key)), p_value);
-	return measure_array_entry_with_key(legacy_array_key_length(*t_key), p_value);
+		return measure_array_entry_with_key(MCStringGetLength(MCNameGetString(p_key)), p_value, r_size);
+	return measure_array_entry_with_key(legacy_array_key_length(*t_key), p_value, r_size);
 }
 
 static bool measure_array(void *p_context, MCArrayRef p_array, MCNameRef p_key, MCValueRef p_value)
@@ -1357,25 +1364,34 @@ static bool measure_array(void *p_context, MCArrayRef p_array, MCNameRef p_key, 
 		MCValueGetTypeCode(p_value) != kMCValueTypeCodeArray)
 		return true;
 
-	ctxt -> size += measure_array_entry(p_key, p_value);
+	uint32_t t_size;
+	if (!measure_array_entry(p_key, p_value, t_size))
+		return false;
+	ctxt -> size += t_size;
 
 	return true;
 }
 
-uint32_t MCArrayMeasureForStreamLegacy(MCArrayRef self, bool p_nested_only)
+bool MCArrayMeasureForStreamLegacy(MCArrayRef self, bool p_nested_only, uint32_t& r_size)
 {
+	char t_here;
+	if (MCCallStackIsNearlyFull(&t_here))
+		return false;
+
 	measure_array_context_t ctxt;
 	ctxt . size = 0;
 	ctxt . nested_only = p_nested_only;
 	
-	MCArrayApply(self, measure_array, &ctxt);
+	if (!MCArrayApply(self, measure_array, &ctxt))
+		return false;
 
 	// If we are measuring nested elements only, and there are none, we measure
 	// as nothing (otherwise there is a header byte plus count).
 	if (!ctxt . nested_only || ctxt . size != 0)
 		ctxt . size += 5;
 
-	return ctxt . size;
+	r_size = ctxt . size;
+	return true;
 }
 
 static bool is_array_nested(void *p_context, MCArrayRef p_array, MCNameRef p_key, MCValueRef p_value)
@@ -1460,6 +1476,11 @@ IO_stat MCArrayLoadFromHandleLegacy(MCArrayRef self, IO_handle p_stream)
 
 IO_stat MCArrayLoadFromStreamLegacy(MCArrayRef self, MCObjectInputStream& p_stream)
 {
+	// OXT-Beyond: Damage, or made up, when arrays are in each other so deep.
+	char t_here;
+	if (MCCallStackIsNearlyFull(&t_here))
+		return IO_ERROR;
+
 	IO_stat t_stat;
 	t_stat = IO_NORMAL;
 
@@ -1785,10 +1806,14 @@ static bool save_array_to_stream(void *p_context, MCArrayRef p_array, MCNameRef 
 	if (!legacy_array_key(p_key, &t_key))
 		return false;
 
+	uint32_t t_size;
+	if (!measure_array_entry_with_key(legacy_array_key_length(*t_key), p_value, t_size))
+		return false;
+
 	IO_stat t_stat;
 	t_stat = ctxt -> stream -> WriteU8(t_type + 1);
 	if (t_stat == IO_NORMAL)
-		t_stat = ctxt -> stream -> WriteU32(measure_array_entry_with_key(legacy_array_key_length(*t_key), p_value) - 1);
+		t_stat = ctxt -> stream -> WriteU32(t_size - 1);
 	if (t_stat == IO_NORMAL)
 		t_stat = ctxt -> stream -> WriteStringRefNew(*t_key, false);
 	if (t_stat == IO_NORMAL)
@@ -1828,6 +1853,11 @@ static bool save_array_to_stream(void *p_context, MCArrayRef p_array, MCNameRef 
 
 IO_stat MCArraySaveToStreamLegacy(MCArrayRef self, bool p_nested_only, MCObjectOutputStream& p_stream)
 {
+	// OXT-Beyond: No room for as many arrays as there are in each other
+	char t_here;
+	if (MCCallStackIsNearlyFull(&t_here))
+		return IO_ERROR;
+
 	IO_stat t_stat;
 	t_stat = IO_NORMAL;
 
