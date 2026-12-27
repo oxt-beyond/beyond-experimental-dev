@@ -62,6 +62,10 @@ static uindex_t __MCArrayGetTableCapacity(__MCArray *self);
 // no more room (and the key isn't there).
 static bool __MCArrayFindKeyValueSlot(__MCArray *self, bool case_sensitive, MCNameRef key, uindex_t& r_slot);
 
+// Remembers how far from its first slot a key had to go that is put into that
+// slot.
+static void __MCArrayNoteKeyAt(__MCArray *self, MCNameRef key, uindex_t slot);
+
 ////////////////////////////////////////////////////////////////////////////////
 
 MC_DLLEXPORT_DEF
@@ -465,8 +469,10 @@ bool MCArrayStoreValueOnPath(MCArrayRef self, bool p_case_sensitive, const MCNam
 			// If the path length is 1, then just set the value and return.
 			if (p_path_length == 1)
 			{
-				MCValueRelease(t_value);
+				// (OXT-Beyond: in this order, as the new value can be the old one,
+				// or be in it)
 				self -> key_values[t_slot] . value = (uintptr_t)MCValueRetain(p_new_value);
+				MCValueRelease(t_value);
 				return true;
 			}
 
@@ -501,6 +507,8 @@ bool MCArrayStoreValueOnPath(MCArrayRef self, bool p_case_sensitive, const MCNam
 
 				__MCArrayFindKeyValueSlot(self, p_case_sensitive, p_path[0], t_slot);
 			}
+
+			__MCArrayNoteKeyAt(self, p_path[0], t_slot);
 
 			if (p_path_length == 1)
 			{
@@ -583,6 +591,10 @@ bool MCArrayRemoveValueOnPath(MCArrayRef self, bool p_case_sensitive, const MCNa
 			self -> key_values[t_slot] . key = nil;
 			self -> key_values[t_slot] . value = UINTPTR_MAX;
 			self -> key_value_count -= 1;
+
+			// (OXT-Beyond: there is no key to look for any more)
+			if (self -> key_value_count == 0)
+				self -> furthest_key = 0;
 
 			if (__MCArrayGetTableSizeIndex(self) > 2 &&
 				self -> key_value_count < __kMCValueHashTableCapacities[__MCArrayGetTableSizeIndex(self) - 2])
@@ -737,6 +749,7 @@ bool MCArraySetKindMark(MCArrayRef self, MCArrayKindMark p_mark)
 			MCValueRelease(self -> contents);
 			self -> key_values = nil;
 			self -> key_value_count = 0;
+			self -> furthest_key = 0;
 			__MCArraySetTableSizeIndex(self, 0);
 			self -> flags &= ~kMCArrayFlagIsIndirect;
 		}
@@ -841,7 +854,8 @@ void __MCArrayDestroy(__MCArray *self, __MCNestedValues& x_nested)
 
 hash_t __MCArrayHash(__MCArray *self)
 {
-	return (hash_t)self -> key_value_count;
+	// (OXT-Beyond: also of one that shares its contents with a copy)
+	return (hash_t)MCArrayGetCount(self);
 }
 
 bool __MCArrayIsEqualTo(__MCArray *self, __MCArray *other_self)
@@ -1017,6 +1031,7 @@ static bool __MCArrayMakeIndirect(__MCArray *self)
 	// OXT-Beyond: and with our mark (MCArraySetKindMark)
 	t_array -> flags |= self -> flags & kMCArrayFlagKindMarkMask;
 	t_array -> key_value_count = self -> key_value_count;
+	t_array -> furthest_key = self -> furthest_key;
 	t_array -> key_values = self -> key_values;
 
 	// 'self' now becomes indirect with a reference to the new array.
@@ -1040,6 +1055,7 @@ static bool __MCArrayResolveIndirect(__MCArray *self)
 	{
 		self -> key_values = t_contents -> key_values;
 		self -> key_value_count = t_contents -> key_value_count;
+		self -> furthest_key = t_contents -> furthest_key;
 
 		t_contents -> key_values = nil;
 		t_contents -> key_value_count = 0;
@@ -1053,6 +1069,7 @@ static bool __MCArrayResolveIndirect(__MCArray *self)
 			return false;
 
 		self -> key_value_count = t_contents -> key_value_count;
+		self -> furthest_key = t_contents -> furthest_key;
 
 		for(uindex_t i = 0; i < t_size; i++)
 		{
@@ -1113,19 +1130,35 @@ static bool __MCArrayFindKeyValueSlot(__MCArray *self, bool p_case_sensitive, MC
 	uindex_t t_target_slot;
 	t_target_slot = UINDEX_MAX;
 
+	// OXT-Beyond: a slot that a key was removed from can't end the search, as
+	// other keys can have gone past it, and a new key went into the first slot
+	// that never had one. In an array that keys go into and out of all the time
+	// (a queue) these ran out. Then each search for a key that is not there went
+	// through the whole table, and keys were put thousands of slots away.
+	//
+	// So the search ends where no key is further away, and a new key goes into
+	// the first slot without a key if there is none that never had one in the
+	// first kNearSlots. As long as there is one, which is always so in an array
+	// that few keys were removed from, the keys have the same order as before.
+	const uindex_t kNearSlots = 256;
+
 	// Loop over all key value pairs - starting at probe.
 	for(uindex_t i = 0; i < t_size; i++)
 	{
+		bool t_can_be_here;
+		t_can_be_here = i < self -> furthest_key;
+		if (!t_can_be_here && i >= kNearSlots && t_target_slot != UINDEX_MAX)
+			break;
+
 		__MCArrayKeyValue *t_entry;
 		t_entry = &self -> key_values[t_probe];
 
 		if (t_entry -> value == UINTPTR_MIN)
 		{
 			// The end of the chain - we are done.
-			if (t_target_slot == UINDEX_MAX)
+			if (t_target_slot == UINDEX_MAX || i < kNearSlots)
 				t_target_slot = t_probe;
-			r_slot = t_probe;
-			return false;
+			break;
 		}
 
 		if (t_entry -> value == UINTPTR_MAX)
@@ -1133,7 +1166,7 @@ static bool __MCArrayFindKeyValueSlot(__MCArray *self, bool p_case_sensitive, MC
 			if (t_target_slot == UINDEX_MAX)
 				t_target_slot = t_probe;
 		}
-		else
+		else if (t_can_be_here)
 		{
             if (MCNameIsEqualTo(t_entry -> key, p_key, !p_case_sensitive ? kMCStringOptionCompareCaseless : kMCStringOptionCompareExact))
 			{
@@ -1150,6 +1183,20 @@ static bool __MCArrayFindKeyValueSlot(__MCArray *self, bool p_case_sensitive, MC
 	// If we get here the name wasn't found.
 	r_slot = t_target_slot;
 	return false;
+}
+
+static void __MCArrayNoteKeyAt(__MCArray *self, MCNameRef p_key, uindex_t p_slot)
+{
+	uindex_t t_size;
+	t_size = __MCArrayGetTableSize(self);
+
+	uindex_t t_first;
+	t_first = MCValueHash(p_key) % t_size;
+
+	uindex_t t_way;
+	t_way = p_slot >= t_first ? p_slot - t_first : p_slot + (t_size - t_first);
+	if (t_way >= self -> furthest_key)
+		self -> furthest_key = t_way + 1;
 }
 
 static bool __MCArrayRehash(__MCArray *self, index_t p_by)
@@ -1181,6 +1228,7 @@ static bool __MCArrayRehash(__MCArray *self, index_t p_by)
 
 	__MCArraySetTableSizeIndex(self, t_new_capacity_idx);
 	self -> key_values = t_new_key_values;
+	self -> furthest_key = 0;
 
 	for(uindex_t i = 0; i < t_old_capacity; i++)
 	{
@@ -1191,6 +1239,7 @@ static bool __MCArrayRehash(__MCArray *self, index_t p_by)
 
 			MCAssert(t_target_slot != UINDEX_MAX);
 
+			__MCArrayNoteKeyAt(self, t_old_key_values[i] . key, t_target_slot);
 			t_new_key_values[t_target_slot] = t_old_key_values[i];
 		}
 	}

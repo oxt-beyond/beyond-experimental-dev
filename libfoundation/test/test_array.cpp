@@ -26,6 +26,9 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "foundation.h"
 #include "foundation-auto.h"
 
+#include <algorithm>
+#include <chrono>
+#include <string>
 #include <vector>
 
 static MCArrayRef MakeSequence(uindex_t p_count)
@@ -564,4 +567,195 @@ TEST(array, many_nested_ones_side_by_side_all_go)
     EXPECT_EQ(MCValueGetRetainCount(*t_text), t_count + 299);
     MCValueRelease(t_copy);
     EXPECT_EQ(MCValueGetRetainCount(*t_text), t_count);
+}
+
+// An array that keys go into and out of. The keys are numbers.
+class Queue
+{
+public:
+    explicit Queue(void)
+    {
+        EXPECT_TRUE(MCArrayCreateMutable(&m_array));
+    }
+
+    MCArrayRef Array(void) { return *m_array; }
+
+    void Put(uint32_t p_number)
+    {
+        MCNewAutoNameRef t_key;
+        ASSERT_TRUE(KeyOf(p_number, &t_key));
+        ASSERT_TRUE(MCArrayStoreValue(*m_array, false, *t_key, kMCTrue));
+    }
+
+    void Remove(uint32_t p_number)
+    {
+        MCNewAutoNameRef t_key;
+        ASSERT_TRUE(KeyOf(p_number, &t_key));
+        ASSERT_TRUE(MCArrayRemoveValue(*m_array, false, *t_key));
+    }
+
+    bool Has(uint32_t p_number)
+    {
+        MCNewAutoNameRef t_key;
+        MCValueRef t_value;
+        return KeyOf(p_number, &t_key) &&
+            MCArrayFetchValue(*m_array, false, *t_key, t_value);
+    }
+
+    // One number that says in which order the keys are
+    uint64_t Order(void)
+    {
+        uint64_t t_order = 14695981039346656037ull;
+        MCArrayApply(*m_array, AddToOrder, &t_order);
+        return t_order;
+    }
+
+private:
+    MCAutoArrayRef m_array;
+
+    static bool KeyOf(uint32_t p_number, MCNameRef& r_key)
+    {
+        std::string t_text = std::to_string(p_number);
+        return MCNameCreateWithNativeChars((const char_t *)t_text.data(), uindex_t(t_text.size()), r_key);
+    }
+
+    static bool AddToOrder(void *p_context, MCArrayRef, MCNameRef p_key, MCValueRef)
+    {
+        uint64_t& x_order = *static_cast<uint64_t *>(p_context);
+        MCStringRef t_text = MCNameGetString(p_key);
+        for (uindex_t i = 0; i < MCStringGetLength(t_text); i++)
+            x_order = (x_order ^ MCStringGetCharAtIndex(t_text, i)) * 1099511628211ull;
+        x_order = (x_order ^ '\n') * 1099511628211ull;
+        return true;
+    }
+};
+
+TEST(array, keys_keep_the_order_that_they_had)
+{
+    // The numbers are those of the code before the search for a key could end at
+    // the furthest one. `the keys` gives the keys in this order, so it stays:
+    // while an array has no more than 155 keys, or no more than about half of
+    // them were replaced by others.
+    static const struct
+    {
+        uint32_t keys;
+        uint32_t replaced;
+        uint64_t order;
+    } kCases[] =
+    {
+        {20, 0, 1470332265623356531ull},
+        {20, 200, 7392917024572622401ull},
+        {155, 0, 3168320738486009384ull},
+        {155, 1000, 15814086302653771407ull},
+        {1000, 0, 15262226703106630857ull},
+        {1000, 400, 7056779571252298929ull},
+        {20000, 0, 11792012664637649049ull},
+        {20000, 8000, 10811721801489672766ull},
+    };
+    for (const auto& t_case : kCases)
+    {
+        SCOPED_TRACE(t_case . keys);
+        Queue t_queue;
+        std::vector<uint32_t> t_in;
+        uint32_t t_next = 0;
+        for (; t_next < t_case . keys; t_next++)
+        {
+            t_in.push_back(t_next);
+            t_queue.Put(t_next);
+        }
+        for (uint32_t i = 0; i < t_case . replaced; i++, t_next++)
+        {
+            uint32_t& x_one = t_in[(i * 7919u) % t_case . keys];
+            t_queue.Remove(x_one);
+            x_one = t_next;
+            t_queue.Put(t_next);
+        }
+        EXPECT_EQ(t_case . keys, MCArrayGetCount(t_queue.Array()));
+        EXPECT_EQ(t_case . order, t_queue.Order()) << t_case . replaced << " replaced";
+    }
+}
+
+TEST(array, used_as_a_queue_stays_fast)
+{
+    // The time for 2,000 keys that are put in and 2,000 that are removed, from
+    // the oldest on, in an array of 20,000: in a new one, and when 60,000 went
+    // through it. Before, this took some hundred times as long as in a new one.
+    // (The shortest of a few times, as other programs run too.)
+    Queue t_queue;
+    uint32_t t_next = 0, t_oldest = 0;
+    auto t_step = [&](uint32_t p_count)
+    {
+        auto t_start = std::chrono::steady_clock::now();
+        for (uint32_t i = 0; i < p_count; i++)
+        {
+            t_queue.Put(t_next++);
+            t_queue.Remove(t_oldest++);
+        }
+        return std::chrono::steady_clock::now() - t_start;
+    };
+    while (t_next < 20000)
+        t_queue.Put(t_next++);
+
+    auto t_new = t_step(1000);
+    t_new = std::min(t_new, t_step(1000));
+    for (int i = 0; i < 28; i++)
+        t_step(2000);
+    auto t_used = t_step(1000);
+    for (int i = 0; i < 4; i++)
+        t_used = std::min(t_used, t_step(1000));
+    EXPECT_LT(t_used, t_new * 60);
+
+    // What is in it is right, too
+    EXPECT_EQ(20000u, MCArrayGetCount(t_queue.Array()));
+    uint32_t t_wrong = 0;
+    for (uint32_t i = 0; i < t_next + 1000; i++)
+        t_wrong += t_queue.Has(i) != (i >= t_oldest && i < t_next);
+    EXPECT_EQ(0u, t_wrong);
+
+    // And when all were removed and others put in
+    while (t_oldest < t_next)
+        t_queue.Remove(t_oldest++);
+    EXPECT_EQ(0u, MCArrayGetCount(t_queue.Array()));
+    t_queue.Put(5);
+    EXPECT_TRUE(t_queue.Has(5));
+    EXPECT_FALSE(t_queue.Has(t_next - 1));
+}
+
+TEST(array, equal_ones_have_the_same_hash)
+{
+    MCAutoArrayRef t_array, t_copy, t_other;
+    t_array.Give(MakeSequence(3));
+    t_other.Give(MakeSequence(3));
+    ASSERT_TRUE(MCArrayMutableCopy(*t_array, &t_copy));
+    ASSERT_TRUE(MCValueIsEqualTo(*t_array, *t_other));
+    EXPECT_EQ(MCValueHash(*t_other), MCValueHash(*t_array));
+    EXPECT_EQ(MCValueHash(*t_other), MCValueHash(*t_copy));
+}
+
+TEST(array, a_value_can_be_put_where_it_is)
+{
+    // It is the only one that has the value
+    MCAutoArrayRef t_array;
+    ASSERT_TRUE(MCArrayCreateMutable(&t_array));
+    {
+        MCAutoStringRef t_text;
+        ASSERT_TRUE(MCStringFormat(&t_text, "%d in it", 1));
+        MCAutoArrayRef t_nested;
+        ASSERT_TRUE(MCArrayCreateMutable(&t_nested));
+        ASSERT_TRUE(MCArrayStoreValue(*t_nested, false, MCNAME("text"), *t_text));
+        ASSERT_TRUE(MCArrayStoreValue(*t_array, false, MCNAME("one"), *t_nested));
+    }
+
+    MCValueRef t_value;
+    ASSERT_TRUE(MCArrayFetchValue(*t_array, false, MCNAME("one"), t_value));
+    ASSERT_TRUE(MCArrayStoreValue(*t_array, false, MCNAME("one"), t_value));
+    ASSERT_TRUE(MCArrayFetchValue(*t_array, false, MCNAME("one"), t_value));
+    ASSERT_EQ(kMCValueTypeCodeArray, MCValueGetTypeCode(t_value));
+
+    // And what is in it can take its place
+    ASSERT_TRUE(MCArrayFetchValue((MCArrayRef)t_value, false, MCNAME("text"), t_value));
+    ASSERT_TRUE(MCArrayStoreValue(*t_array, false, MCNAME("one"), t_value));
+    ASSERT_TRUE(MCArrayFetchValue(*t_array, false, MCNAME("one"), t_value));
+    ASSERT_EQ(kMCValueTypeCodeString, MCValueGetTypeCode(t_value));
+    EXPECT_TRUE(MCStringIsEqualToCString((MCStringRef)t_value, "1 in it", kMCStringOptionCompareExact));
 }

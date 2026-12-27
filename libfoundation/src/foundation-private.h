@@ -405,6 +405,9 @@ struct __MCArray: public __MCValue
 		{
 			__MCArrayKeyValue *key_values;
 			uindex_t key_value_count;
+			// OXT-Beyond: no key is further than this many slots from the one
+			// that its hash gives, counted from one (__MCArrayNoteKeyAt)
+			uindex_t furthest_key;
 		};
 	};
 };
