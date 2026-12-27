@@ -1599,15 +1599,10 @@ the backdrop
   the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
   on the screen, from the front: Main
   --
-  suspendStack of Main
-  focusOut of Main
-  the window of : 1024x728 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
-  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, from 32x32 to 65535x65535
+  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
   on the screen, from the front: Main, 
   --
-  resumeStack of Main
   the window of : is gone
-  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
   on the screen, from the front: Main
 
 a click on the backdrop
@@ -1616,19 +1611,17 @@ a click on the backdrop
   resume of another stack
   openStack of Main
   openCard of Main
-  suspendStack of Main
-  focusOut of Main
   a script sees Main: 300x200 at 200,150, frame 8,31,8,8, mode 1
   open are Main; the topStack is Main, the defaultStack Main
-  the window of : 1024x728 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
-  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, from 32x32 to 65535x65535
+  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
   on the screen, from the front: Main, 
   --
+  suspendStack of Main
+  focusOut of Main
   resumeStack of Main
   mouseDownInBackdrop(1) of Main
   mouseUpInBackdrop(1) of Main
-  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
-  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
   --
   focusOut of Main
   mouseDown(1) of Main
@@ -1670,27 +1663,20 @@ the backdrop gets another color
   resume of another stack
   openStack of Main
   openCard of Main
-  suspendStack of Main
-  focusOut of Main
   a script sees Main: 300x200 at 200,150, frame 8,31,8,8, mode 1
   open are Main; the topStack is Main, the defaultStack Main
-  the window of : 1024x728 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
-  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, from 32x32 to 65535x65535
+  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
   on the screen, from the front: Main, 
   --
-  the window of : 1024x728 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 255,255,0
+  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 255,255,0
   --
-  the window of : 1024x728 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
   --
-  resumeStack of Main
   the window of : is gone
-  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
   on the screen, from the front: Main
   --
-  suspendStack of Main
-  focusOut of Main
-  the window of : 1024x728 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 255,255,0
-  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, from 32x32 to 65535x65535
+  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 255,255,0
   on the screen, from the front: Main, 
 
 the backdrop is an image
@@ -1699,12 +1685,10 @@ the backdrop is an image
   resume of another stack
   openStack of Main
   openCard of Main
-  suspendStack of Main
-  focusOut of Main
   a script sees Main: 300x200 at 200,150, frame 8,31,8,8, mode 1
   open are Main; the topStack is Main, the defaultStack Exchange
-  the window of : 1024x728 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 255,0,128
-  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, from 32x32 to 65535x65535
+  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 255,0,128
+  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
   on the screen, from the front: Main, 
   --
   0,0,128
@@ -1713,12 +1697,9 @@ the backdrop is an image
   255,255,128
   0,0,128
   --
-  the window of : 1024x728 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
   --
-  resumeStack of Main
-  focusIn of Main
   the window of : is gone
-  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
   on the screen, from the front: Main
 
 the other buttons on the backdrop
@@ -1727,24 +1708,22 @@ the other buttons on the backdrop
   resume of another stack
   openStack of Main
   openCard of Main
-  suspendStack of Main
-  focusOut of Main
   a script sees Main: 300x200 at 200,150, frame 8,31,8,8, mode 1
   open are Main; the topStack is Main, the defaultStack Main
-  the window of : 1024x728 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
-  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, from 32x32 to 65535x65535
+  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
   on the screen, from the front: Main, 
   --
+  suspendStack of Main
+  focusOut of Main
   resumeStack of Main
   mouseDownInBackdrop(2) of Main
   mouseUpInBackdrop(2) of Main
   suspendStack of Main
   focusOut of Main
   resumeStack of Main
-  mouseDownInBackdrop(2) of Main
-  mouseUpInBackdrop(2) of Main
-  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
-  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
+  mouseDownInBackdrop(3) of Main
+  mouseUpInBackdrop(3) of Main
 
 a double click on the backdrop
   preOpenStack of Main
@@ -1752,14 +1731,14 @@ a double click on the backdrop
   resume of another stack
   openStack of Main
   openCard of Main
-  suspendStack of Main
-  focusOut of Main
   a script sees Main: 300x200 at 200,150, frame 8,31,8,8, mode 1
   open are Main; the topStack is Main, the defaultStack Main
-  the window of : 1024x728 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
-  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, from 32x32 to 65535x65535
+  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
   on the screen, from the front: Main, 
   --
+  suspendStack of Main
+  focusOut of Main
   resumeStack of Main
   mouseDownInBackdrop(1) of Main
   mouseUpInBackdrop(1) of Main
@@ -1768,8 +1747,6 @@ a double click on the backdrop
   resumeStack of Main
   mouseDownInBackdrop(1) of Main
   mouseUpInBackdrop(1) of Main
-  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
-  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
 
 a button goes down on the backdrop and up over a stack
   preOpenStack of Main
@@ -1777,19 +1754,17 @@ a button goes down on the backdrop and up over a stack
   resume of another stack
   openStack of Main
   openCard of Main
-  suspendStack of Main
-  focusOut of Main
   a script sees Main: 300x200 at 200,150, frame 8,31,8,8, mode 1
   open are Main; the topStack is Main, the defaultStack Main
-  the window of : 1024x728 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
-  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, from 32x32 to 65535x65535
+  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
   on the screen, from the front: Main, 
   --
+  suspendStack of Main
+  focusOut of Main
   resumeStack of Main
   mouseDownInBackdrop(1) of Main
   mouseUp(1) of Main
-  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
-  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
 
 a button goes down in a stack and up over the backdrop
   preOpenStack of Main
@@ -1797,20 +1772,15 @@ a button goes down in a stack and up over the backdrop
   resume of another stack
   openStack of Main
   openCard of Main
-  suspendStack of Main
-  focusOut of Main
   a script sees Main: 300x200 at 200,150, frame 8,31,8,8, mode 1
   open are Main; the topStack is Main, the defaultStack Main
-  the window of : 1024x728 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
-  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, from 32x32 to 65535x65535
+  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
   on the screen, from the front: Main, 
   --
-  resumeStack of Main
   focusOut of Main
   mouseDown(1) of Main
   mouseUp(1) of Main
-  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
-  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
 
 a key after the backdrop has come
   preOpenStack of Main
@@ -1818,15 +1788,13 @@ a key after the backdrop has come
   resume of another stack
   openStack of Main
   openCard of Main
-  suspendStack of Main
-  focusOut of Main
   a script sees Main: 300x200 at 200,150, frame 8,31,8,8, mode 1
   open are Main; the topStack is Main, the defaultStack Main
-  the window of : 1024x728 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
-  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, from 32x32 to 65535x65535
+  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
   on the screen, from the front: Main, 
   --
-  nothing is different
+  rawKeyDown(97) of Main
 
 a user types into a field, the backdrop comes, and they go on
   preOpenStack of Main
@@ -1842,13 +1810,11 @@ a user types into a field, the backdrop comes, and they go on
   the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
   on the screen, from the front: Main
   --
-  suspendStack of Main
-  closeField of Main
-  the window of : 1024x728 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
-  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, from 32x32 to 65535x65535
+  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
   on the screen, from the front: Main, 
   --
-  the text is onea, selected is , the keyboard has 
+  rawKeyDown(98) of Main
+  the text is oneab, selected is char 6 to 5 of field 1, the keyboard has field id
 
 a key after a click on the backdrop
   preOpenStack of Main
@@ -1875,12 +1841,12 @@ a click on the backdrop below a palette
   resume of another stack
   openStack of Main
   openCard of Main
-  suspendStack of Main
-  focusOut of Main
   preOpenStack of Palette
   preOpenCard of Palette
   openStack of Palette
   openCard of Palette
+  suspendStack of Main
+  focusOut of Main
   a script sees Main: 300x200 at 200,150, frame 8,31,8,8, mode 1
   a script sees Palette: 120x100 at 420,120, frame 8,31,8,8, mode 4
   open are Palette,Main; the topStack is Main, the defaultStack Exchange
@@ -1901,12 +1867,12 @@ a click on the backdrop below a modal stack
   resume of another stack
   openStack of Main
   openCard of Main
-  suspendStack of Main
-  focusOut of Main
   preOpenStack of Dialog
   preOpenCard of Dialog
   openStack of Dialog
   openCard of Dialog
+  suspendStack of Main
+  focusOut of Main
   a script sees Main: 300x200 at 200,150, frame 8,31,8,8, mode 1
   a script sees Dialog: 240x120 at 230,190, frame 8,31,8,8, mode 5
   open are Dialog,Main; the topStack is Main, the defaultStack Exchange
@@ -1917,14 +1883,13 @@ a click on the backdrop below a modal stack
   --
   suspendStack of Dialog
   focusOut of Dialog
-  resumeStack of Main
-  the window of Dialog: 240x120 at 230,190, frame 8,31,8,8, popup, title, can be sized, tool window, frame of a dialog, from 32x32 to 65535x65535
-  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, disabled, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535, its middle is that of Dialog
+  resumeStack of Dialog
   --
   closeCard of Dialog
   closeStack of Dialog
   focusOut of Dialog
   done: modal stack "Dialog"
+  resumeStack of Main
   a script sees Dialog: 240x120 at 230,190, closed
   open are Main; the topStack is Main, the defaultStack Exchange
   the window of Dialog: is gone
@@ -1937,12 +1902,10 @@ a click on the backdrop after its last stack
   resume of another stack
   openStack of Main
   openCard of Main
-  suspendStack of Main
-  focusOut of Main
   a script sees Main: 300x200 at 200,150, frame 8,31,8,8, mode 1
   open are Main; the topStack is Main, the defaultStack Main
-  the window of : 1024x728 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
-  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, from 32x32 to 65535x65535
+  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
   on the screen, from the front: Main, 
   --
   closeCard of Main
@@ -1950,6 +1913,7 @@ a click on the backdrop after its last stack
   focusOut of Main
   a script sees Main: 300x200 at 200,150, closed
   open are none; the topStack is Messages, the defaultStack Main
+  the window of : 1024x728 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
   the window of Main: is gone
   on the screen, from the front: nothing
   --
@@ -1962,16 +1926,18 @@ a click on the backdrop below one that is minimized
   resume of another stack
   openStack of Main
   openCard of Main
-  suspendStack of Main
-  focusOut of Main
   a script sees Main: 300x200 at 200,150, frame 8,31,8,8, mode 1
   open are Main; the topStack is Main, the defaultStack Main
-  the window of : 1024x728 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
-  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, from 32x32 to 65535x65535
+  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
   on the screen, from the front: Main, 
   --
+  suspendStack of Main
+  focusOut of Main
   a script sees Main: 300x200 at 200,150, frame 32200,32150,32340,32322, mode 12, iconic
+  the window of : 1024x728 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
   the window of Main: 0x0 at -32000,-32000, minimized, title, menu, minimize box, maximize box, can be sized, is in the taskbar
+  on the screen, from the front: , Main
   --
   mouseDownInBackdrop(1) of Main
   mouseUpInBackdrop(1) of Main
@@ -1980,6 +1946,7 @@ a click on the backdrop below one that is minimized
   a script sees Main: 300x200 at 200,150, frame 8,31,8,8, mode 1
   the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
   the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
+  on the screen, from the front: Main, 
 
 full screen over the backdrop
   preOpenStack of Main
@@ -1987,17 +1954,14 @@ full screen over the backdrop
   resume of another stack
   openStack of Main
   openCard of Main
-  suspendStack of Main
-  focusOut of Main
   a script sees Main: 300x200 at 200,150, frame 8,31,8,8, mode 1
   open are Main; the topStack is Main, the defaultStack Main
-  the window of : 1024x728 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
-  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, from 32x32 to 65535x65535
+  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
   on the screen, from the front: Main, 
   --
   resizeStack(1024,768,300,200) of Main
   moveStack(0,0) of Main
-  resumeStack of Main
   a script sees Main: 1024x768 at 0,0, frame 8,31,8,8, mode 1, full screen
   the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is that of Main
   the window of Main: 1024x768 at 0,0, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
@@ -2012,19 +1976,20 @@ another program is in front of the backdrop
   resume of another stack
   openStack of Main
   openCard of Main
-  suspendStack of Main
-  focusOut of Main
   a script sees Main: 300x200 at 200,150, frame 8,31,8,8, mode 1
   open are Main; the topStack is Main, the defaultStack Main
-  the window of : 1024x728 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
-  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, from 32x32 to 65535x65535
+  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
   on the screen, from the front: Main, 
   --
   suspend of Main
-  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  suspendStack of Main
+  focusOut of Main
+  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, from 32x32 to 65535x65535
   --
   resume of Main
-  the window of : 1024x728 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  resumeStack of Main
+  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
 
 the backdrop is hidden when another program is in front
   preOpenStack of Main
@@ -2032,20 +1997,23 @@ the backdrop is hidden when another program is in front
   resume of another stack
   openStack of Main
   openCard of Main
-  suspendStack of Main
-  focusOut of Main
   a script sees Main: 300x200 at 200,150, frame 8,31,8,8, mode 1
   open are Main; the topStack is Main, the defaultStack Main
-  the window of : 1024x728 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
-  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, from 32x32 to 65535x65535
+  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
   on the screen, from the front: Main, 
   --
   suspend of Main
+  suspendStack of Main
+  focusOut of Main
   the window of : is gone
+  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, from 32x32 to 65535x65535
   on the screen, from the front: Main
   --
   resume of Main
-  the window of : 1024x728 at 0,0, popup, active, has the keyboard, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  resumeStack of Main
+  the window of : 1024x728 at 0,0, popup, from 0x0 to 0x0, belongs to MCdummy, its middle is 0,0,255
+  the window of Main: 300x200 at 200,150, frame 8,31,8,8, title, menu, minimize box, maximize box, can be sized, is in the taskbar, active, has the keyboard, from 32x32 to 65535x65535
   on the screen, from the front: Main, 
 
 the backdrop comes while another program is in front

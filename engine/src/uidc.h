@@ -568,6 +568,10 @@ public:
 	virtual void disablebackdrop(void);
 	virtual void configurebackdrop(const MCColor& p_colour, MCPatternRef p_pattern);
 	virtual void assignbackdrop(Window_mode p_mode, Window p_window);
+	// Another program comes to the front, or this one does again (the hideBackdrop); and the
+	// screen has another size
+	virtual void hidebackdrop(bool p_hide);
+	virtual void placebackdrop(void);
 
 	virtual void hidemenu();
 	virtual void hidetaskbar();

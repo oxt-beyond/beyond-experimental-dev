@@ -569,7 +569,7 @@ LRESULT CALLBACK MCWindowProc(HWND hwnd, UINT msg, WPARAM wParam,
 		if (wParam != isactive)
 		{
 			MCstacks->hidepalettes(!wParam);
-			pms -> hidebackdrop(!wParam);
+			pms -> hidebackdrop(wParam == FALSE);
 			if (MCdefaultstackptr != NULL)
 				MCdefaultstackptr->getcard()->message(wParam ? MCM_resume : MCM_suspend);
 			isactive = wParam;

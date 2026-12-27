@@ -28,6 +28,60 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "screens.h"
 #include "util.h"
 
+#include "w32dc.h"
+
+////////////////////////////////////////////////////////////////////////////////
+
+namespace
+{
+
+void expect_backdrop(const MCRectangle& p_workarea, bool p_over_taskbar, int p_x, int p_y, int p_width, int p_height)
+{
+	MCDisplay t_main;
+	t_main . viewport = MCU_make_rect(0, 0, 1280, 720);
+	t_main . workarea = p_workarea;
+
+	MCRectangle t_rect = MCWindowsGetRectOfBackdrop(t_main, p_over_taskbar);
+	EXPECT_EQ(t_rect . x, p_x);
+	EXPECT_EQ(t_rect . y, p_y);
+	EXPECT_EQ(t_rect . width, p_width);
+	EXPECT_EQ(t_rect . height, p_height);
+}
+
+}  // namespace
+
+TEST(BackdropOnWindows, begins_where_the_taskbar_ends)
+{
+	{
+		SCOPED_TRACE("at the bottom");
+		expect_backdrop(MCU_make_rect(0, 0, 1280, 680), false, 0, 0, 1280, 680);
+	}
+	{
+		SCOPED_TRACE("at the top");
+		expect_backdrop(MCU_make_rect(0, 40, 1280, 680), false, 0, 40, 1280, 680);
+	}
+	{
+		// (as high as the screen, so two pixels stay free, see below)
+		SCOPED_TRACE("at the left");
+		expect_backdrop(MCU_make_rect(60, 0, 1220, 720), false, 60, 0, 1220, 718);
+	}
+	{
+		SCOPED_TRACE("at the right");
+		expect_backdrop(MCU_make_rect(0, 0, 1220, 720), false, 0, 0, 1220, 718);
+	}
+}
+
+// One that hides itself comes back when the mouse is at the edge of the screen
+TEST(BackdropOnWindows, leaves_an_edge_for_a_taskbar_that_hides_itself)
+{
+	expect_backdrop(MCU_make_rect(0, 0, 1280, 720), false, 0, 0, 1280, 718);
+}
+
+TEST(BackdropOnWindows, covers_the_taskbar_that_a_script_has_hidden)
+{
+	expect_backdrop(MCU_make_rect(0, 0, 1280, 680), true, 0, 0, 1280, 720);
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 
 namespace

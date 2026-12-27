@@ -168,6 +168,7 @@ class MCScreenDC : public MCUIDC
 	// IM-2014-04-17: [[ Bug 12223 ]] Size and scale of backdrop window
 	MCRectangle m_backdrop_rect;
 	MCGFloat m_backdrop_scale;
+	bool m_backdrop_over_taskbar = false;
 
 	// MM-2014-04-08: [[ Bug 12058 ]] Update back_pattern to be a MCPatternRef.
 	MCPatternRef backdrop_pattern;
@@ -317,6 +318,8 @@ public:
 	virtual void configurebackdrop(const MCColor& p_color, MCPatternRef p_pattern);
 
 	virtual void assignbackdrop(enum Window_mode p_mode, Window p_window);
+	virtual void hidebackdrop(bool p_hide);
+	virtual void placebackdrop(void);
 
 	virtual void seticon(uint4 p_icon);
 	virtual void seticonmenu(MCStringRef p_menu);
@@ -405,7 +408,6 @@ public:
 	HDC getdsthdc(void) const;
 
 	void restackwindows(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
-	void hidebackdrop(Boolean p_hide);
 
 	void redrawbackdrop(void);
 
@@ -491,5 +493,9 @@ HDC MCWin32GetScreenDestinationDC(void);
 // A bitmap of 32 bits a pixel, its first row at the top, whose bits the engine can read and
 // write too (w32misc.cpp)
 bool create_temporary_dib(HDC p_dc, uint4 p_width, uint4 p_height, HBITMAP& r_bitmap, void*& r_bits);
+
+// What the backdrop covers: the main screen but for the taskbar, or with it when a script has
+// hidden the taskbar before (w32-backdrop.cpp)
+MCRectangle MCWindowsGetRectOfBackdrop(const MCDisplay& p_main, bool p_over_taskbar);
 
 #endif

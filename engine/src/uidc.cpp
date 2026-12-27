@@ -834,6 +834,14 @@ void MCUIDC::assignbackdrop(Window_mode p_mode, Window p_window)
 {
 }
 
+void MCUIDC::hidebackdrop(bool p_hide)
+{
+}
+
+void MCUIDC::placebackdrop(void)
+{
+}
+
 void MCUIDC::hidemenu()
 { }
 void MCUIDC::showmenu()

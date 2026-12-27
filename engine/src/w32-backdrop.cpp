@@ -44,14 +44,28 @@ void MCScreenDC::enablebackdrop(void)
 	if (backdrop_active)
 		return;
 	
-	backdrop_active = true;
-
 	// (it is made anew each time: the taskbar and the screen may be others by now)
 	finalisebackdrop();
 	initialisebackdrop();
+	backdrop_active = true;
 
-	InvalidateRect(backdrop_window, NULL, TRUE);
-	ShowWindow(backdrop_window, SW_SHOW);
+	HWND t_active;
+	t_active = GetActiveWindow();
+	if (t_active == NULL || !IsWindowVisible(t_active))
+	{
+		// Nothing of the program has the keyboard: it comes to the front with its backdrop
+		ShowWindow(backdrop_window, SW_SHOW);
+		return;
+	}
+
+	// The window that has the keyboard keeps it. All stacks come to the front, and the backdrop
+	// behind them
+	WINDOWPOS t_info = {};
+	t_info . hwnd = backdrop_window;
+	t_info . hwndInsertAfter = HWND_TOP;
+	t_info . flags = SWP_NOMOVE | SWP_NOSIZE;
+	restackwindows(backdrop_window, WM_WINDOWPOSCHANGING, 0, (LPARAM)&t_info);
+	ShowWindow(backdrop_window, SW_SHOWNA);
 }
 
 void MCScreenDC::disablebackdrop(void)
@@ -80,35 +94,47 @@ void MCScreenDC::assignbackdrop(Window_mode p_mode, Window p_window)
 {
 }
 
-void MCScreenDC::initialisebackdrop(void)
+MCRectangle MCWindowsGetRectOfBackdrop(const MCDisplay& p_main, bool p_over_taskbar)
 {
-	MCDisplay t_display = getdisplays() . get_main();
+	if (p_over_taskbar)
+		return p_main . viewport;
 
 	MCRectangle t_rect;
+	t_rect = p_main . workarea;
 
+	// (a taskbar that hides itself comes back when the mouse is at the edge that stays free)
+	if (t_rect . height == p_main . viewport . height)
+		t_rect . height -= 2;
+	return t_rect;
+}
+
+void MCScreenDC::initialisebackdrop(void)
+{
 	// MW-2012-10-08: [[ Bug 10286 ]] If the taskbar is hidden then show it and then
 	//   present the backdrop as fullscreen.
+	m_backdrop_over_taskbar = taskbarhidden;
 	if (taskbarhidden)
 	{
 		settaskbarstate(true);
 		taskbarhidden = false;
-		t_rect = t_display.viewport;
-	}
-	else
-	{
-		t_rect = t_display.workarea;
-		if (t_rect.height == t_display.viewport . height)
-			t_rect.height -= 2;
 	}
 
+	backdrop_window = CreateWindowExA(0, MC_BACKDROP_WIN_CLASS_NAME, "", WS_POPUP, 0, 0, 0, 0, invisiblehwnd, NULL, MChInst, NULL);
+	placebackdrop();
+}
+
+void MCScreenDC::placebackdrop(void)
+{
 	// IM-2014-04-17: [[ Bug 12223 ]] Record the backdrop rect and scale
-	m_backdrop_rect = MCRectangleMake(0, 0, t_rect.width, t_rect.height);
-	m_backdrop_scale = t_display.pixel_scale;
+	MCDisplay t_main = getdisplays() . get_main();
+	m_backdrop_rect = MCWindowsGetRectOfBackdrop(t_main, m_backdrop_over_taskbar);
+	m_backdrop_scale = t_main . pixel_scale;
 
 	// IM-2014-04-17: [[ Bug 12223 ]] Convert window rect to screen coords
+	MCRectangle t_rect;
 	t_rect = logicaltoscreenrect(m_backdrop_rect);
-
-	backdrop_window = CreateWindowExA(0, MC_BACKDROP_WIN_CLASS_NAME, "", WS_POPUP, t_rect . x, t_rect . y, t_rect . width, t_rect . height, invisiblehwnd, NULL, MChInst, NULL);
+	SetWindowPos(backdrop_window, NULL, t_rect . x, t_rect . y, t_rect . width, t_rect . height, SWP_NOACTIVATE | SWP_NOZORDER);
+	InvalidateRect(backdrop_window, NULL, TRUE);
 }
 
 void MCScreenDC::finalisebackdrop(void)
@@ -161,7 +187,7 @@ void MCScreenDC::redrawbackdrop(void)
 		}
 		else
 			MCGContextSetFillRGBAColor(t_context, backdrop_colour.red / 65535.0, backdrop_colour.green / 65535.0, backdrop_colour.blue / 65535.0, 1.0);
-		MCGContextAddRectangle(t_context, MCRectangleToMCGRectangle(m_backdrop_rect));
+		MCGContextAddRectangle(t_context, MCGRectangleMake(0, 0, m_backdrop_rect . width, m_backdrop_rect . height));
 		MCGContextFill(t_context);
 	}
 
@@ -190,7 +216,7 @@ void MCScreenDC::redrawbackdrop(void)
 		DeleteObject(t_bitmap);
 }
 
-void MCScreenDC::hidebackdrop(Boolean p_hide)
+void MCScreenDC::hidebackdrop(bool p_hide)
 {
 	if (!MCInterfaceWindowSettings() . hide_backdrop)
 		return;
@@ -198,18 +224,58 @@ void MCScreenDC::hidebackdrop(Boolean p_hide)
 	if (!backdrop_active)
 		return;
 
+	// (the user has given the keyboard to one of the stacks when it comes back)
 	if (p_hide && IsWindowVisible(backdrop_window))
 		ShowWindow(backdrop_window, SW_HIDE);
 	else if (!p_hide && !IsWindowVisible(backdrop_window))
-		SetWindowPos(backdrop_window, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+		ShowWindow(backdrop_window, SW_SHOWNA);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// A click on the backdrop gives the keyboard to the topStack, or else to the frontmost stack on the
+// screen. Those that a dialog has disabled come last: the dialog keeps it
+static void MCWindowsActivateStackOverBackdrop(void)
+{
+	HWND t_disabled = NULL;
+	auto t_activate = [&t_disabled](Window p_window) -> bool
+	{
+		if (p_window == NULL || !IsWindowVisible((HWND)p_window -> handle . window))
+			return false;
+
+		if (!IsWindowEnabled((HWND)p_window -> handle . window))
+		{
+			if (t_disabled == NULL)
+				t_disabled = (HWND)p_window -> handle . window;
+			return false;
+		}
+
+		SetActiveWindow((HWND)p_window -> handle . window);
+		return true;
+	};
+
+	if (MCtopstackptr . IsValid() && t_activate(MCtopstackptr -> getwindow()))
+		return;
+
+	MCStacknode *t_top = MCstacks -> topnode();
+	if (t_top != NULL)
+	{
+		MCStacknode *t_node = t_top;
+		do
+		{
+			if (t_activate(t_node -> getstack() -> getwindow()))
+				return;
+			t_node = t_node -> next();
+		}
+		while(t_node != t_top);
+	}
+
+	if (t_disabled != NULL)
+		SetActiveWindow(t_disabled);
+}
+
 LRESULT CALLBACK MCBackdropWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
-	uint4 mbutton;
-
 	switch(msg)
 	{
 		case WM_ERASEBKGND:
@@ -227,44 +293,16 @@ LRESULT CALLBACK MCBackdropWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
 		case WM_LBUTTONDOWN:
 		case WM_MBUTTONDOWN:
 		case WM_RBUTTONDOWN:
-			if (MCtopstackptr != NULL && MCtopstackptr -> getwindow() != NULL && IsWindowVisible((HWND)MCtopstackptr -> getwindow() -> handle . window))
-				SetActiveWindow((HWND)MCtopstackptr -> getwindow() -> handle . window);
-			else
-			{
-				MCStacknode *t_node;
-				t_node = MCstacks -> topnode();
-				do
-				{
-					if (t_node -> getstack() -> getwindow() != NULL && IsWindowVisible((HWND)t_node -> getstack() -> getwindow() -> handle . window))
-					{
-						SetActiveWindow((HWND)t_node -> getstack() -> getwindow() -> handle . window);
-						break;
-					}
-
-					t_node = t_node -> next();
-				}
-				while(t_node != MCstacks -> topnode());
-			}
-
-			if (msg == WM_LBUTTONDOWN)
-				mbutton = 1;
-			else if (msg = WM_MBUTTONDOWN)
-				mbutton = 2;
-			else
-				mbutton = 3;
-			MCdefaultstackptr->getcard()->message_with_args(MCM_mouse_down_in_backdrop, mbutton);
+			MCWindowsActivateStackOverBackdrop();
+			MCdefaultstackptr->getcard()->message_with_args(MCM_mouse_down_in_backdrop,
+				msg == WM_LBUTTONDOWN ? Button1 : msg == WM_MBUTTONDOWN ? Button2 : Button3);
 		return 0;
 	
 		case WM_LBUTTONUP:
 		case WM_MBUTTONUP:
 		case WM_RBUTTONUP:
-			if (msg == WM_LBUTTONUP)
-				mbutton = 1;
-			else if (msg = WM_MBUTTONUP)
-				mbutton = 2;
-			else
-				mbutton = 3;
-			MCdefaultstackptr->getcard()->message_with_args(MCM_mouse_up_in_backdrop, mbutton);
+			MCdefaultstackptr->getcard()->message_with_args(MCM_mouse_up_in_backdrop,
+				msg == WM_LBUTTONUP ? Button1 : msg == WM_MBUTTONUP ? Button2 : Button3);
 		return 0;
 
 		case WM_SETCURSOR:
