@@ -279,6 +279,9 @@ lcs: core/execution/handler-frames: TestParameterNamedIt  # 9.6.3 stops at get i
 - lcs: core/execution/nesting: TestIndexesInIndexes  # 9.6.3 ends when there is no room on the stack for what is in each other; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/execution/nesting: TestObjectsInObjects  # 9.6.3 ends when there is no room on the stack for what is in each other; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/execution/nesting: TestStatementsInStatements  # 9.6.3 ends when there is no room on the stack for what is in each other; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/execution/nesting: TestTheSumOfALongList  # 9.6.3 takes a part of the stack for each operator of a long row, and ends when there is no more; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/execution/nesting: TestVeryLongRows  # 9.6.3 takes a part of the stack for each operator of a long row, and ends when there is no more; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/execution/nesting: TestVeryLongRowsInConstants  # 9.6.3 cannot compile the script: a constant that is worked out
 - lcs: core/execution/object-deletion: TestDeleteClipsInFrontAndBack  # 9.6.3 writes to memory that it has given back after a clip in the front or the back is deleted, and can go on; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/execution/object-deletion: TestDeleteClipsInHandlers  # 9.6.3 stops when an audio or video clip is deleted that is in the front or the back, or by its own handler; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/execution/preserve-variables: TestBehavior  # 9.6.3 forgets the script variables of all objects with a behavior when something is asked of it or sent to it; fixed in OXT-Beyond's engine (December 2026)

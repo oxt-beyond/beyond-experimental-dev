@@ -16,10 +16,13 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
--- Things that are very deep in each other. Each took a part of the stack, so a text that a
--- script makes could need more of it than there is, and that ended the engine. What has to
--- wait for what is inside it (parentheses, functions, "if" in "if") can be as deep as there
--- is room for, and is an error then.
+-- Rows of very many operators, and things that are very deep in each other. Each took a
+-- part of the stack, so a text or an array that a script makes could need more of it than
+-- there is, and that ended the engine. The operators of a row are worked out one after
+-- the other now, and so do arrays go. What has to wait for what is inside it (parentheses,
+-- functions, "if" in "if") can be as deep as there is room for, and is an error then.
+
+local sCalls
 
 -- pCount times pText
 private function _Row pText, pCount
@@ -31,6 +34,260 @@ private function _Row pText, pCount
    end repeat
    return char 1 to tLength of tRow
 end _Row
+
+function nestingCall pValue
+   put pValue & comma after sCalls
+   return pValue
+end nestingCall
+
+----------------------------------------------------------------
+-- Rows of operators
+----------------------------------------------------------------
+
+-- pFirst with 600 times the operator and pNext after it is the same as one after the other
+private command _CheckRow pOperator, pFirst, pNext
+   local tRow, tValue
+   put value(pFirst & _Row(space & pOperator && pNext, 600)) into tRow
+   put value(pFirst) into tValue
+   repeat 600 times
+      put value("tValue" && pOperator && pNext) into tValue
+   end repeat
+   set the caseSensitive to true
+   TestAssert "a row of" && pOperator, tRow is tValue and tRow is not empty
+   if tRow is not tValue then
+      TestDiagnostic char 1 to 100 of tRow & ", not" && char 1 to 100 of tValue
+   end if
+end _CheckRow
+
+on TestRowsOfNumbers
+   _CheckRow "+", 0, 1
+   _CheckRow "-", 1000, 3
+   _CheckRow "*", 1, 1.01
+   _CheckRow "/", "1e100", 1.5
+   _CheckRow "div", "1e90", 1.3
+   _CheckRow "mod", "1e6", 997
+   _CheckRow "wrap", "1e6", 997
+   _CheckRow "bitAnd", 4294967295, 65535
+   _CheckRow "bitOr", 1, 2
+   _CheckRow "bitXor", 5, 3
+end TestRowsOfNumbers
+
+on TestRowsOfTexts
+   _CheckRow "&", 1, quote & "ab" & quote
+   _CheckRow "&&", 1, quote & "ab" & quote
+   _CheckRow comma, 1, quote & "ab" & quote
+   _CheckRow "contains", "true", quote & quote
+   _CheckRow "is in", "true", "false"
+   _CheckRow "is not in", "true", "false"
+   _CheckRow "begins with", "true", quote & "t" & quote
+   _CheckRow "ends with", "true", quote & "e" & quote
+end TestRowsOfTexts
+
+on TestRowsOfTruths
+   _CheckRow "and", "true", "true"
+   _CheckRow "or", "false", "false"
+   _CheckRow "=", 1, 1
+   _CheckRow "<>", 1, 1
+   _CheckRow "<", 1, 2
+   _CheckRow ">", 1, 2
+   _CheckRow "<=", 1, 0
+   _CheckRow ">=", 1, 0
+   _CheckRow "is", 2, "true"
+   _CheckRow "is not", 2, "true"
+end TestRowsOfTruths
+
+on TestRowsOfOneSide
+   TestAssert "not, 600 times", value(_Row("not ", 600) & "true") is true
+   TestAssert "not, 601 times", value(_Row("not ", 601) & "true") is false
+   TestAssert "minus, 600 times", value(_Row("-(", 600) & "7" & _Row(")", 600)) is 7
+   TestAssert "minus, 601 times", value(_Row("-(", 601) & "7" & _Row(")", 601)) is -7
+   TestAssert "bitNot, 601 times", value(_Row("bitNot ", 601) & "7") is bitNot 7
+   TestAssert "is a boolean, 600 times", value("1" & _Row(" is a boolean", 600)) is true
+   TestAssert "is not a boolean, 600 times", value("1" & _Row(" is not a boolean", 600)) is false
+   TestAssert "not there is", value(_Row("not ", 601) & "there is a card 1 of me") is not (there is a card 1 of me)
+   TestAssert "not there is a file", value(_Row("not ", 601) & "there is a file" && quote & "/no/such" & quote) is true
+end TestRowsOfOneSide
+
+-- What a row is made of has rows, parentheses, functions and other operators in it
+on TestRowsOfDifferentOperators
+   local tRow, tValue, tTerm, tOperator, tA, tB, tC
+   set the randomSeed to 1226
+   repeat 20 times
+      put 0 into tRow
+      put 0 into tValue
+      repeat 400 times
+         put random(100) into tA
+         put random(100) into tB
+         put random(100) into tC
+         put any item of "+,-" into tOperator
+         switch random(8)
+            case 1
+               put tA && "*" && tB && "mod" && tC into tTerm
+               break
+            case 2
+               put "(" & tA && "-" && tB & ")" && "*" && tC into tTerm
+               break
+            case 3
+               put "- " & tA && "div" && tB into tTerm
+               break
+            case 4
+               put "abs(" & tA && "-" && tB && "*" && tC & ")" into tTerm
+               break
+            case 5
+               put tA && "/" && tB && "/" && tC into tTerm
+               break
+            case 6
+               put "2 ^ 3 ^" && tA mod 3 into tTerm
+               break
+            case 7
+               put "item 2 of (" & tA & "," && tB && "+" && tC & ")" into tTerm
+               break
+            default
+               put tA into tTerm
+         end switch
+         put space & tOperator && tTerm after tRow
+         put value("tValue" && tOperator && tTerm) into tValue
+      end repeat
+      if value(tRow) is not tValue then
+         exit repeat
+      end if
+      put empty into tRow
+   end repeat
+   TestAssert "rows of different operators", tRow is empty
+   if tRow is not empty then
+      TestDiagnostic value(tRow) && "is not" && tValue && "for" && char 1 to 200 of tRow
+   end if
+end TestRowsOfDifferentOperators
+
+on TestRowsInRows
+   local tRow
+   put _Row(" + 1", 600) into tRow
+   TestAssert "on the right", value("1 + 2 * (0" & tRow & ") - 1") is 1200
+   TestAssert "on both sides", value("(0" & tRow & ") * (0" & tRow & ")") is 360000
+   TestAssert "in a comparison", value("0" & tRow && "= 600 and 599 < 0" & tRow) is true
+   TestAssert "in a function", value("max(1, 0" & tRow & ", 2)") is 600
+   TestAssert "in an index", value("item 0" & tRow && "- 598 of" && quote & "a,b,c" & quote) is "b"
+   TestAssert "a row of rows", value("0" & _Row(" + (0" & tRow & ")", 300)) is 180000
+end TestRowsInRows
+
+on TestTheOrderInRows
+   local tRow, tOrder, i
+   put empty into sCalls
+   put "nestingCall(0)" into tRow
+   put "0," into tOrder
+   repeat with i = 1 to 400
+      put " + nestingCall(" & i & ")" after tRow
+      put i & comma after tOrder
+   end repeat
+   TestAssert "the sum of all", value(tRow) is 80200
+   TestAssert "one after the other", sCalls is tOrder
+
+   -- What does not matter any more is not asked for
+   put empty into sCalls
+   TestAssert "true and false", value("true" & _Row(" and nestingCall(true)", 300) & _Row(" and nestingCall(false)", 300)) is false
+   TestAssert "stops at the first false", sCalls is _Row("true,", 300) & "false,"
+   put empty into sCalls
+   TestAssert "false or true", value("false" & _Row(" or nestingCall(false)", 300) & _Row(" or nestingCall(true)", 300)) is true
+   TestAssert "stops at the first true", sCalls is _Row("false,", 300) & "true,"
+end TestTheOrderInRows
+
+-- The error of an operator, and then one of each that waits for it
+private function _ErrorOf pExpression
+   local tError
+   try
+      get value(pExpression)
+      put "no error" && it into tError
+   catch tError
+   end try
+   return tError
+end _ErrorOf
+
+on TestAnErrorInARow
+   local tShort, tLong, tLine, tSame, tLines
+   put _ErrorOf("1 + 2 + nestingNone(1)" & _Row(" + 1", 100)) into tShort
+   put _ErrorOf("1 + 2 + nestingNone(1)" & _Row(" + 1", 700)) into tLong
+   put the number of lines of tShort into tLines
+   TestAssert "an error for each operator after it", the number of lines of tLong is tLines + 600
+
+   put true into tSame
+   repeat with tLine = 1 to 101
+      if line tLine of tLong is not line tLine of tShort then
+         put false into tSame
+      end if
+   end repeat
+   TestAssert "the same errors", tSame
+   TestAssert "of one kind", line 100 of tLong is line 650 of tLong
+
+   put empty into sCalls
+   put _ErrorOf("1 + nestingNone(1)" & _Row(" + nestingCall(1)", 600)) into tLong
+   TestAssert "nothing more is called", sCalls is empty and tLong is not "no error"
+end TestAnErrorInARow
+
+-- A function in the row works out the same row, before it is through
+on TestARowInItself
+   local tScript, tValue
+   put "function nestingAgain pNumber" & return & \
+         "   if pNumber is 0 then return 0" & return & \
+         "   return pNumber" & _Row(" + 1", 400) && "+ nestingAgain(pNumber - 1) * 2" & _Row(" + 1", 200) & return & \
+         "end nestingAgain" into tScript
+   create invisible stack "NestingRow"
+   set the script of stack "NestingRow" to tScript
+   dispatch function "nestingAgain" to stack "NestingRow" with 1
+   put the result into tValue
+   TestAssert "once", tValue is 601
+   dispatch function "nestingAgain" to stack "NestingRow" with 2
+   TestAssert "twice", the result is 602 + 601 * 2
+   dispatch function "nestingAgain" to stack "NestingRow" with 3
+   TestAssert "three times", the result is 603 + 2 * (602 + 601 * 2)
+   dispatch function "nestingAgain" to stack "NestingRow" with 1
+   TestAssert "once more", the result is 601
+   delete stack "NestingRow"
+end TestARowInItself
+
+on TestAVariableThatARowChanges
+   local tNumber
+   put 1 into tNumber
+   do "put tNumber" & _Row(" + tNumber", 599) && "into tNumber"
+   TestAssert "a number", tNumber is 600
+   do "put tNumber" & _Row(" & tNumber", 599) && "into tNumber"
+   TestAssert "a text", tNumber is _Row("600", 600)
+   put 3 into tNumber
+   do "add 0" & _Row(" + tNumber", 600) && "to tNumber"
+   TestAssert "added to", tNumber is 1803
+end TestAVariableThatARowChanges
+
+on TestVeryLongRows
+   TestAssert "a sum", value("0" & _Row("+1", 100000)) is 100000
+   TestAssert "a difference", value("100000" & _Row("-1", 100000)) is 0
+   TestAssert "truths", value("true" & _Row(" and true", 100000)) is true
+   TestAssert "not", value(_Row("not ", 100001) & "true") is false
+   TestAssert "minus", value(_Row("-(", 100001) & "1" & _Row(")", 100001)) is -1
+   TestAssert "parentheses", value(_Row("(", 100000) & "1" & _Row(")", 100000)) is 1
+end TestVeryLongRows
+
+-- The sum of a list, as many scripts work it out
+-- A constant is worked out while its script is read
+on TestVeryLongRowsInConstants
+   local tValue
+   do "constant kSum = 1" & _Row("+1", 100000) & return & "put kSum into tValue"
+   TestAssert "a sum", tValue is 100001
+   do "constant kMinus =" && _Row("-(", 100001) & "1" & _Row(")", 100001) & return & \
+         "put kMinus into tValue"
+   TestAssert "minus", tValue is -1
+   do "constant kSame =" && _Row("(", 100000) & "1" & _Row(")", 100000) & return & \
+         "put kSame into tValue"
+   TestAssert "parentheses", tValue is 1
+end TestVeryLongRowsInConstants
+
+on TestTheSumOfALongList
+   local tList, tSum, i
+   repeat with i = 1 to 50000
+      put i & return after tList
+   end repeat
+   delete the last char of tList
+   replace return with "+" in tList
+   TestAssert "the sum", value(tList) is 1250025000
+end TestTheSumOfALongList
 
 ----------------------------------------------------------------
 -- What has to wait for what is inside it

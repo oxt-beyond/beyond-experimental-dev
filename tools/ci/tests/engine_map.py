@@ -110,7 +110,8 @@ SYSTEM_HEADERS = (
 # all commands and functions, so it is not one of them. newobj.cpp has the
 # classes of them all, and newobj.h how the compiler asks for one
 LANGUAGE = re.compile(
-    r'^(scriptpt|hndlrlst|handler|statemnt|keywords|express|operator|literal'
+    r'^(scriptpt|hndlrlst|handler|statemnt|keywords|express|operator'
+    r'|operatorchain|literal'
     r'|variable|param|mcerror|uncaughterror|callstack|engine-settings'
     r'|scriptresult|scriptcontexts|scriptdebugger|executionerrors|parseerrors'
     r'|exec-(value|types|context|traits|keywords|logic|math'

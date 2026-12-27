@@ -594,6 +594,19 @@ std::string row(const char *p_first, const char *p_more, int p_count, const char
 
 } // namespace
 
+// Each operator works out all that is before it, so the last one would wait on the stack
+// for as many as there are here
+TEST_F(script_language, works_out_rows_that_are_longer_than_the_stack)
+{
+	EXPECT_EQ(value(row("0", "+1", 200000).c_str()), "200000");
+	EXPECT_EQ(value(row("200000", "-1", 200000).c_str()), "0");
+	EXPECT_EQ(value(row("true", " and true", 200000).c_str()), "true");
+	EXPECT_EQ(value(row("the length of (\"\"", "&\"a\"", 20000, ")").c_str()), "20000");
+	EXPECT_EQ(value(row("the number of items in (1", ",1", 20000, ")").c_str()), "20001");
+	EXPECT_EQ(value(row("", "not ", 200001, "true").c_str()), "false");
+	EXPECT_EQ(value(row(row("", "-(", 200001, "1").c_str(), ")", 200001).c_str()), "-1");
+}
+
 // Where each needs the value of the next one, there is a value or an error
 TEST_F(script_language, stops_at_what_is_too_deep_for_the_stack)
 {

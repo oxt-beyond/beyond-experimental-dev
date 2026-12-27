@@ -862,6 +862,11 @@ public:
 	}
 	virtual ~MCThere();
 	virtual Parse_stat parse(MCScriptPoint &, Boolean the);
+	// OXT-Beyond: (what is on the right of an object is only there for the parser)
+	virtual MCExpression **getfirst(void)
+	{
+		return object == NULL ? &right : NULL;
+	}
     virtual void eval_ctxt(MCExecContext &ctxt, MCExecValue &r_value);
 };
 

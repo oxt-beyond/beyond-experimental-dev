@@ -166,6 +166,14 @@ the error and sets the code; everybody above it looks at `MCExecContext::HasErro
 A plain expression of numbers and variables can be worked out in one go, without the
 tree: `MCcompiledexpressions` (`operator.h`). It gives the same.
 
+A script can make an expression of any length and depth, and `value` it. `1+2+3+...`
+is a tree in which each `+` has all those before it on its left, so the compiler takes a
+row of more than 250 operators apart: `MCOperatorChain` (`operatorchain.h`) works them
+out one after the other. What really is in each other, as `abs(abs(abs(...`, takes a part
+of the stack for each one. Every function that calls itself for each thing in a thing
+asks first if there is room for one more, `MCExecIsTooDeep` (`exec-context.h`) or, while a
+script is read, `MCScriptPoint::istoodeep` (`scriptpt.h`), and it is an error if not.
+
 ## 6. Call
 
 `MCComref` and `MCFuncref` (`keywords.h`), for a command and for a function, work out

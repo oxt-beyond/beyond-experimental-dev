@@ -36,6 +36,9 @@ class MCExpressionCompiler;
 
 class MCExpression
 {
+	// OXT-Beyond: it takes the operators of a long expression out of each other
+	friend class MCOperatorChain;
+
 protected:
 	uint2 line;
 	uint2 pos;
@@ -63,6 +66,10 @@ public:
 	// the container's value in r_ref.
     // EP-less version of evaluation functions
     virtual bool evalcontainer(MCExecContext& ctxt, MCContainer& r_container);
+
+	// OXT-Beyond: Where the pointer is to the side that is worked out first and always is,
+	// or nil when no side is. An operator with only one side has it on the right.
+	virtual MCExpression **getfirst(void);
 
 	// Return the var-ref which lies at the root of this expression. 
 	// A return value of NULL means that there is no root variable.

@@ -43,13 +43,43 @@ MCExpression::MCExpression()
 
 MCExpression::~MCExpression()
 {
-	delete left;
-	delete right;
+	// OXT-Beyond: The parts are deleted one after the other, not each by the one that it
+	//   is in: a script can make an expression with more of them in each other than there
+	//   is room for on the stack. (Those still to be deleted are linked by their root, which
+	//   says where they are while the expression is parsed.)
+	MCExpression *t_parts = nil;
+	MCExpression *t_part = this;
+	while (t_part != nil)
+	{
+		if (t_part -> left != nil)
+		{
+			t_part -> left -> root = t_parts;
+			t_parts = t_part -> left;
+			t_part -> left = nil;
+		}
+		if (t_part -> right != nil)
+		{
+			t_part -> right -> root = t_parts;
+			t_parts = t_part -> right;
+			t_part -> right = nil;
+		}
+		if (t_part != this)
+			delete t_part;
+
+		t_part = t_parts;
+		if (t_part != nil)
+			t_parts = t_part -> root;
+	}
 }
 
 MCVarref *MCExpression::getrootvarref(void)
 {
 	return NULL;
+}
+
+MCExpression **MCExpression::getfirst(void)
+{
+	return left != nil ? &left : &right;
 }
 
 MCExpression *MCExpression::findnonstatic(void)

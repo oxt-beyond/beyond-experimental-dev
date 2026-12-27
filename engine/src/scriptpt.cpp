@@ -34,6 +34,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "chunk.h"
 #include "funcs.h"
 #include "operator.h"
+#include "operatorchain.h"
 #include "literal.h"
 #include "newobj.h"
 #include "mcerror.h"
@@ -1816,6 +1817,15 @@ bool MCScriptPoint::istoodeep(void *p_here)
 	return true;
 }
 
+// OXT-Beyond: Where an expression ends that has so many tokens. A long row of operators can
+//   take more of the stack than there is. (Each comes with an operand.)
+static Parse_stat MCScriptEndExpression(MCExpression *&x_expression, uindex_t p_token_count)
+{
+	if (p_token_count > 2 * MCOperatorChain::kMostOnStack && x_expression != nil)
+		MCOperatorChain::Shorten(x_expression);
+	return PS_NORMAL;
+}
+
 Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
                                    MCExpression **top)
 {
@@ -1829,12 +1839,14 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 	Boolean doingthe = False;
 	Boolean needfact = True;
 	uindex_t depth = 0;
+	uindex_t t_token_count = 0;
 	MCScriptPoint thesp(*this);
 	Parse_stat pstat;
 	Boolean litems = items;
 
 	while (True)
 	{
+		t_token_count += 1;
 		if (next(type) != PS_NORMAL)
 		{
 			if (needfact)
@@ -1843,7 +1855,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 				return PS_ERROR;
 			}
 			else if (depth == 0)
-					return PS_NORMAL;
+					return MCScriptEndExpression(*top, t_token_count);
 				else
 				{
 					adderror(PE_EXPRESSION_NORPAR);
@@ -1856,7 +1868,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 			token_is_cstring(":"))
 		{
 			backup();
-			return PS_NORMAL;
+			return MCScriptEndExpression(*top, t_token_count);
 		}
 		// OXT-Beyond: HyperXTalk's "matches wildcard" and "matches regex"
 		// operators (MCMatches). "matches" is no keyword, so variables,
@@ -1918,7 +1930,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 			if (depth == 0)
 			{
 				backup();
-				return PS_NORMAL;
+				return MCScriptEndExpression(*top, t_token_count);
 			}
 			else
 			{
@@ -1972,7 +1984,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 				if (needfact)
 					newfact = insertfactor(new MCLiteral(kMCEmptyName), curfact, top);
 				backup();
-				return PS_NORMAL;
+				return MCScriptEndExpression(*top, t_token_count);
 			}
 			break;
 		// OXT-Beyond: a literal array, "[...]" or "{...}" (MCArrayLiteral).
@@ -2025,7 +2037,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 							return PS_ERROR;
 						}
 						backup();
-						return PS_NORMAL;
+						return MCScriptEndExpression(*top, t_token_count);
 					}
 					if (curfact->getright() == NULL)
 					{
@@ -2315,7 +2327,7 @@ Parse_stat MCScriptPoint::parseexp(Boolean single, Boolean items,
 		if (single && !needfact && depth == 0)
 			break;
 	}
-	return PS_NORMAL;
+	return MCScriptEndExpression(*top, t_token_count);
 }
 
 Parse_stat MCScriptPoint::findvar(MCNameRef p_name, MCVarref** r_var)
