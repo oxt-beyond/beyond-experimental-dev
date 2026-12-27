@@ -21,6 +21,8 @@
 #include <Cocoa/Cocoa.h>
 #include <CoreVideo/CVDisplayLink.h>
 
+#include <unistd.h>
+
 #include "globdefs.h"
 #include "parsedef.h"
 #include "globals.h"
@@ -308,7 +310,93 @@ static void wait_for_refresh(void)
 
 //////////
 
-void MCPlatformScreenSnapshotOfUserArea(MCPoint *p_size, MCImageBitmap*& r_bitmap)
+// macOS leaves it to the user whether a program sees what others show. Without their leave
+// CGWindowListCreateImage gives the windows of this program, the menu bar and the desktop, which is
+// gray since macOS 27. The first time that it is called for the screen macOS asks the user, even if
+// nothing but windows of this program is there
+
+// Whether an area of the screen has only windows of this program in it, as far as these windows
+// of the screen tell, from that one on. (They are in order, from the one in front)
+static bool MCMacPlatformIsOwnArea(CGRect p_area, NSArray *p_windows, NSUInteger p_first)
+{
+	if (CGRectIsEmpty(p_area))
+		return true;
+
+	for(NSUInteger i = p_first; i < [p_windows count]; i++)
+	{
+		NSDictionary *t_window;
+		t_window = (NSDictionary *)[p_windows objectAtIndex: i];
+
+		CGRect t_part;
+		if (!CGRectMakeWithDictionaryRepresentation((CFDictionaryRef)[t_window objectForKey: (id)kCGWindowBounds], &t_part))
+			continue;
+		t_part = CGRectIntersection(t_part, p_area);
+		if (CGRectIsEmpty(t_part))
+			continue;
+
+		if ([[t_window objectForKey: (id)kCGWindowOwnerPID] intValue] != getpid())
+		{
+			// (The Dock, say, has a window over all of the screen, of which most can't be seen. So
+			// what is above the windows of programs, as that is, doesn't count)
+			int32_t t_level;
+			t_level = [[t_window objectForKey: (id)kCGWindowLayer] intValue];
+			if (t_level >= CGWindowLevelForKey(kCGNormalWindowLevelKey) && t_level < CGWindowLevelForKey(kCGDockWindowLevelKey))
+				return false;
+			continue;
+		}
+
+		// (What is behind one that can be seen through counts, too)
+		NSWindow *t_own;
+		t_own = [NSApp windowWithWindowNumber: [[t_window objectForKey: (id)kCGWindowNumber] integerValue]];
+		if (t_own == nil || ![t_own isOpaque] || [t_own alphaValue] < 1.0)
+			continue;
+
+		// What is left of the area is above the window, below it, and on both sides
+		return MCMacPlatformIsOwnArea(CGRectMake(CGRectGetMinX(p_area), CGRectGetMinY(p_area),
+												 CGRectGetWidth(p_area), CGRectGetMinY(t_part) - CGRectGetMinY(p_area)), p_windows, i + 1) &&
+			   MCMacPlatformIsOwnArea(CGRectMake(CGRectGetMinX(p_area), CGRectGetMaxY(t_part),
+												 CGRectGetWidth(p_area), CGRectGetMaxY(p_area) - CGRectGetMaxY(t_part)), p_windows, i + 1) &&
+			   MCMacPlatformIsOwnArea(CGRectMake(CGRectGetMinX(p_area), CGRectGetMinY(t_part),
+												 CGRectGetMinX(t_part) - CGRectGetMinX(p_area), CGRectGetHeight(t_part)), p_windows, i + 1) &&
+			   MCMacPlatformIsOwnArea(CGRectMake(CGRectGetMaxX(t_part), CGRectGetMinY(t_part),
+												 CGRectGetMaxX(p_area) - CGRectGetMaxX(t_part), CGRectGetHeight(t_part)), p_windows, i + 1);
+	}
+	return false;
+}
+
+// The same for all that an area has on the screens. (Beside them there is nothing to see for anybody)
+static bool MCMacPlatformIsOwnAreaOfScreens(CGRect p_area, NSArray *p_windows)
+{
+	CGDirectDisplayID t_screens[32];
+	uint32_t t_count;
+	if (CGGetActiveDisplayList(32, t_screens, &t_count) != kCGErrorSuccess)
+		return false;
+
+	for(uint32_t i = 0; i < t_count; i++)
+		if (!MCMacPlatformIsOwnArea(CGRectIntersection(p_area, CGDisplayBounds(t_screens[i])), p_windows, 0))
+			return false;
+	return true;
+}
+
+// The picture that CGWindowListCreateImage gives without the user's leave, of these windows of the
+// screen. As they are named here, macOS doesn't ask for it
+static CGImageRef MCMacPlatformCreateImageOfSharedWindows(CGRect p_area, NSArray *p_windows)
+{
+	CFMutableArrayRef t_shared;
+	t_shared = CFArrayCreateMutable(kCFAllocatorDefault, 0, NULL);
+	for(NSDictionary *t_window in p_windows)
+		if ([[t_window objectForKey: (id)kCGWindowSharingState] unsignedIntValue] != kCGWindowSharingNone)
+			CFArrayAppendValue(t_shared, (const void *)(uintptr_t)[[t_window objectForKey: (id)kCGWindowNumber] unsignedIntValue]);
+
+	CGImageRef t_image;
+	t_image = CGWindowListCreateImageFromArray(p_area, t_shared, kCGWindowImageDefault);
+	CFRelease(t_shared);
+	return t_image;
+}
+
+//////////
+
+void MCPlatformScreenSnapshotOfUserArea(MCPoint *p_size, MCSnapshotOutcome& r_outcome, MCImageBitmap*& r_bitmap)
 {
 	// Create a window that covers the whole screen.
 	MCSnapshotWindow *t_window;
@@ -354,6 +442,7 @@ void MCPlatformScreenSnapshotOfUserArea(MCPoint *p_size, MCImageBitmap*& r_bitma
     
 	if (t_cancelled)
 	{
+		r_outcome = kMCSnapshotOutcomeComplete;
 		r_bitmap = nil;
 		return;
 	}
@@ -365,7 +454,7 @@ void MCPlatformScreenSnapshotOfUserArea(MCPoint *p_size, MCImageBitmap*& r_bitma
 		t_screen_rect = MCscreen -> getdisplays() . get_main() . viewport;
 	}
     
-	MCPlatformScreenSnapshot(t_screen_rect, p_size, r_bitmap);
+	MCPlatformScreenSnapshot(t_screen_rect, p_size, r_outcome, r_bitmap);
 }
 
 void MCMacPlatformScreenSnapshotOfWindowWithinBounds(uint32_t p_window_id, MCRectangle p_bounds, MCPoint *p_size, MCImageBitmap *&r_bitmap)
@@ -431,7 +520,7 @@ void MCPlatformScreenSnapshotOfWindowArea(uint32_t p_window_id, MCRectangle p_ar
 	MCMacPlatformScreenSnapshotOfWindowWithinBounds(p_window_id, t_rect, p_size, r_bitmap);
 }
 
-void MCPlatformScreenSnapshot(MCRectangle p_screen_rect, MCPoint *p_size, MCImageBitmap*& r_bitmap)
+void MCPlatformScreenSnapshot(MCRectangle p_screen_rect, MCPoint *p_size, MCSnapshotOutcome& r_outcome, MCImageBitmap*& r_bitmap)
 {
     // MW-2014-06-11: [[ Bug 12436 ]] Wait for the screen to be up to date.
     wait_for_refresh();
@@ -445,7 +534,20 @@ void MCPlatformScreenSnapshot(MCRectangle p_screen_rect, MCPoint *p_size, MCImag
 	t_area = CGRectMake(p_screen_rect.x - t_origin.x, p_screen_rect.y - t_origin.y, p_screen_rect.width, p_screen_rect.height);
 	
 	CGImageRef t_image;
-	t_image = CGWindowListCreateImage(t_area, kCGWindowListOptionOnScreenOnly, kCGNullWindowID, kCGWindowImageDefault);
+	t_image = nil;
+	r_outcome = kMCSnapshotOutcomeComplete;
+	if (!CGPreflightScreenCaptureAccess())
+	{
+		NSArray *t_windows;
+		t_windows = (NSArray *)CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly, kCGNullWindowID);
+		if (MCMacPlatformIsOwnAreaOfScreens(t_area, t_windows))
+			t_image = MCMacPlatformCreateImageOfSharedWindows(t_area, t_windows);
+		else if (@available(macOS 27.0, *))
+			r_outcome = kMCSnapshotOutcomeNotAllowed;
+		[t_windows release];
+	}
+	if (t_image == nil)
+		t_image = CGWindowListCreateImage(t_area, kCGWindowListOptionOnScreenOnly, kCGNullWindowID, kCGWindowImageDefault);
 	
 	MCPoint t_size;
 	if (p_size == nil)

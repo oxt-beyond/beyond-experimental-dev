@@ -255,7 +255,7 @@ typedef void *MCColorTransformRef;
 
 // Whether a picture of the screen has all that is there. On some systems it is for the user to
 // decide whether a program sees what is not a window of its own
-enum MCSnapshotOutcome
+enum MCSnapshotOutcome : uint32_t
 {
 	kMCSnapshotOutcomeComplete,
 

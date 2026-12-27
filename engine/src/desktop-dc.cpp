@@ -953,6 +953,14 @@ MCDragAction MCScreenDC::dodragdrop(Window w, MCDragActionSet p_allowed_actions,
 //  Mismatching types - thus the 'unimplemented' MCUICDC::snapshot was called instead of the MCScreenDC one
 MCImageBitmap *MCScreenDC::snapshot(MCRectangle &p_rect, uint4 p_window, MCStringRef p_display_name, MCPoint *p_size)
 {
+	MCSnapshotOutcome t_outcome;
+	return snapshotforscript(p_rect, p_window, p_display_name, p_size, t_outcome);
+}
+
+MCImageBitmap *MCScreenDC::snapshotforscript(MCRectangle &p_rect, uint4 p_window, MCStringRef p_display_name, MCPoint *p_size, MCSnapshotOutcome& r_outcome)
+{
+	r_outcome = kMCSnapshotOutcomeComplete;
+
 	// The screen as the script has left it: the update for its last
 	// statements may not have been due yet (MCRedrawIsScreenUpdateDue)
 	MCRedrawCatchUpScreen();
@@ -962,9 +970,9 @@ MCImageBitmap *MCScreenDC::snapshot(MCRectangle &p_rect, uint4 p_window, MCStrin
 	if (p_window == 0)
 	{
 		if (p_rect . width == 0 || p_rect . height == 0)
-			MCPlatformScreenSnapshotOfUserArea(p_size, t_bitmap);
+			MCPlatformScreenSnapshotOfUserArea(p_size, r_outcome, t_bitmap);
 		else
-			MCPlatformScreenSnapshot(p_rect, p_size, t_bitmap);
+			MCPlatformScreenSnapshot(p_rect, p_size, r_outcome, t_bitmap);
 	}
 	else
 	{

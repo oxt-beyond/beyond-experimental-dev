@@ -135,6 +135,7 @@ public:
     // SN-2014-07-23: [[ Bug 12907 ]] File > Import as control > Snapshot from screen
     //  Mismatching types - thus the 'unimplemented' MCUICDC::snapshot was called instead of the MCScreenDC one
 	virtual MCImageBitmap *snapshot(MCRectangle &r, uint4 window, MCStringRef displayname, MCPoint *size);
+	virtual MCImageBitmap *snapshotforscript(MCRectangle &r, uint4 window, MCStringRef displayname, MCPoint *size, MCSnapshotOutcome& r_outcome);
 	
 	virtual MCDragAction dodragdrop(Window w, MCDragActionSet p_allowed_actions, MCImage *p_image, const MCPoint* p_image_offset);
     // SN-2014-07-23: [[ Bug 12907 ]] File > Import as control > Snapshot from screen
