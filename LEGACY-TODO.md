@@ -248,8 +248,8 @@ Work left for later. 407 notes, by part of the repository:
 - [engine/src/desktop-dc.cpp:221](engine/src/desktop-dc.cpp#L221) `COCOA-TODO: This is Mac specific`
 - [engine/src/desktop-dc.cpp:225](engine/src/desktop-dc.cpp#L225) `COCOA-TODO: These values should be queryable (once we figure out what`
 - [engine/src/desktop-menu.cpp:135](engine/src/desktop-menu.cpp#L135) `COCOA-TODO: Will require some restructuring in the engine menu code to support unicode`
-- [engine/src/desktop-stack.cpp:96](engine/src/desktop-stack.cpp#L96) `case WM_DRAWER: // COCOA-TODO: Implement drawers`
-- [engine/src/desktop-stack.cpp:245](engine/src/desktop-stack.cpp#L245) `COCOA-TODO: Make sure contained views also scroll (?)`
+- [engine/src/desktop-stack.cpp:88](engine/src/desktop-stack.cpp#L88) `case WM_DRAWER: // COCOA-TODO: Implement drawers`
+- [engine/src/desktop-stack.cpp:237](engine/src/desktop-stack.cpp#L237) `COCOA-TODO: Make sure contained views also scroll (?)`
 - [engine/src/desktop.cpp:652](engine/src/desktop.cpp#L652) `PLATFORM-TODO: Should we do more than this? i.e. Should the dragDrop`
 - [engine/src/dispatch.cpp:243](engine/src/dispatch.cpp#L243) `TODO[19681]: This can be removed when all engine messages are sent with`
 - [engine/src/dispatch.cpp:282](engine/src/dispatch.cpp#L282) `TODO[19681]: This can be removed when all engine messages are sent with`
@@ -444,7 +444,7 @@ Work left for later. 407 notes, by part of the repository:
 - [engine/src/w32-window.cpp:957](engine/src/w32-window.cpp#L957) `TODO - This section needs to be revised as using a hardcoded titlebar size will give the wrong results`
 - [engine/src/w32color.cpp:102](engine/src/w32color.cpp#L102) `TODO - This isn't quite right, disable for now`
 - [engine/src/w32printer.cpp:559](engine/src/w32printer.cpp#L559) `TODO - fix half pixels lost when insetting by odd integers`
-- [engine/src/w32stack.cpp:585](engine/src/w32stack.cpp#L585) `TODO - Windows 8.1 per-monitor DPI-awareness may require the update region be in logical coords`
+- [engine/src/w32stack.cpp:273](engine/src/w32stack.cpp#L273) `TODO - Windows 8.1 per-monitor DPI-awareness may require the update region be in logical coords`
 - [engine/src/widget-events.cpp:198](engine/src/widget-events.cpp#L198) `WIDGET-TODO: Reinstate FocusEnter`
 - [engine/src/widget-events.cpp:210](engine/src/widget-events.cpp#L210) `WIDGET-TODO: Reinstate FocusLeave`
 - [engine/src/widget-events.cpp:214](engine/src/widget-events.cpp#L214) `TODO: does the unfocus *always* happen before the next focus?`

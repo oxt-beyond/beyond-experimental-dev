@@ -446,6 +446,10 @@ public:
 	// MW-2011-09-10: [[ Redraw ]] Perform a redraw of the window's content to the given surface.
 	// IM-2014-01-24: [[ HiDPI ]] Update region is given in surface coordinates.
 	void view_surface_redrawwindow(MCStackSurface *surface, MCGRegionRef region);
+
+	// The platform's window asks for this: it is view_surface_redrawwindow, but for a
+	// picture of a visual effect (MCStackPaintedBy, stack-surface.h)
+	void view_surface_paint(MCStackSurface *surface, MCGRegionRef region);
 	
 	//////////
 

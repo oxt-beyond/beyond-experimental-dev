@@ -29,6 +29,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "dispatch.h"
 #include "stack.h"
+#include "stack-surface.h"
 #include "card.h"
 #include "group.h"
 #include "player.h"
@@ -63,16 +64,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "interface-settings.h"
 
 ////////////////////////////////////////////////////////////////////////////////
-
-// MW-2011-09-14: [[ Redraw ]] If non-nil, this pixmap is used in the next
-//   onpaint update.
-// IM-2013-06-19: [[ RefactorGraphics]] replace update pixmap with callback
-static MCStackUpdateCallback s_update_callback = nil;
-static void *s_update_context = nil;
-
-////////////////////////////////////////////////////////////////////////////////
-
-extern void surface_merge_with_alpha(void *p_pixels, uint4 p_pixel_stride, void *p_alpha, uint4 p_alpha_stride, uint4 p_width, uint4 p_height);
 
 extern void MCWin32RegionDestroy(HRGN p_region);
 
@@ -152,410 +143,107 @@ void MCStack::stop_externals()
 
 ////////////////////////////////////////////////////////////////////////////////
 
-bool __MCApplyMaskCallback(void *p_context, const MCGIntegerRectangle &p_rect)
+// The part of a window that is painted in answer to WM_PAINT
+class MCWindowsStackSurface: public MCRasterStackSurface
 {
-	MCGContextRef t_context = static_cast<MCGContextRef>(p_context);
-
-	MCGContextAddRectangle(t_context, MCGIntegerRectangleToMCGRectangle(p_rect));
-	MCGContextFill(t_context);
-
-	return true;
-}
-
-////////////////////////////////////////////////////////////////////////////////
-
-// MM-2014-07-31: [[ ThreadedRendering ]] Updated to implement the new stack surface API.
-class MCWindowsStackSurface: public MCStackSurface
-{
-	MCStack *m_stack;
-	MCGRegionRef m_region;
-	HDC m_dc;
-
-	MCGRaster *m_mask;
-
-	MCGRegionRef m_redraw_region;
-	MCGIntegerRectangle m_area;
-
-	HBITMAP m_bitmap;
-	MCGRaster m_raster;
-
-	bool m_is_opaque;
-
 public:
-	MCWindowsStackSurface(MCGRaster *p_mask, MCGRegionRef p_region, HDC p_dc, bool p_is_opaque)
+	MCWindowsStackSurface(const MCWindowShape *p_shape, MCGRegionRef p_region, HDC p_dc, bool p_is_opaque)
+		: MCRasterStackSurface(p_region), m_shape(p_shape), m_region(p_region), m_dc(p_dc), m_is_opaque(p_is_opaque)
 	{
-		m_region = p_region;
-		m_dc = p_dc;
-
-		m_mask = p_mask;
-
-		m_bitmap = nil;
-
-		m_is_opaque = p_is_opaque;
 	}
 
-	bool Lock(void)
+	bool Lock(void) override
 	{
-		if (m_bitmap != nil)
+		MCGIntegerRectangle t_area = MCGRegionGetBounds(m_region);
+		if (m_bitmap != nil || MCGIntegerRectangleIsEmpty(t_area))
 			return false;
-
-		MCGIntegerRectangle t_actual_area;
-		t_actual_area = MCGRegionGetBounds(m_region);
-		if (MCGIntegerRectangleIsEmpty(t_actual_area))
-			return false;
-
-		bool t_success = true;
 
 		void *t_bits = nil;
-
-		if (t_success)
-			t_success = MCGRegionCreate(m_redraw_region);
-
-		if (t_success)
-			t_success = create_temporary_dib(m_dc, t_actual_area . size . width, t_actual_area . size . height, m_bitmap, t_bits);
-
-		if (t_success)
+		if (!MCGRegionCreate(m_drawn))
+			return false;
+		if (!create_temporary_dib(m_dc, t_area . size . width, t_area . size . height, m_bitmap, t_bits))
 		{
-			m_raster . format = kMCGRasterFormat_ARGB;
-			m_raster . width = t_actual_area . size . width;
-			m_raster . height = t_actual_area . size . height;
-			m_raster . stride = t_actual_area . size . width * sizeof(uint32_t);
-			m_raster . pixels = t_bits;
-
-			m_area = t_actual_area;
-
-			return true;
+			m_bitmap = nil;
+			MCGRegionDestroy(m_drawn);
+			return false;
 		}
 
-		MCGRegionDestroy(m_redraw_region);
-		m_redraw_region = nil;
-
-		if (m_bitmap != nil)
-			DeleteObject(m_bitmap);
-		m_bitmap = nil;
-
-		return false;
+		SetPixels(t_bits, t_area . size . width * sizeof(uint32_t), t_area, m_is_opaque ? kMCGRasterFormat_xRGB : kMCGRasterFormat_ARGB);
+		return true;
 	}
 
-	void Unlock(void)
-	{
-		Unlock(true);
-	}
-
-	void Unlock(bool p_update)
+	void Unlock(void) override
 	{
 		if (m_bitmap == nil)
 			return;
 
-		if (p_update)
-		{
-			if (m_mask != nil)
-				MCGRasterApplyAlpha(m_raster, *m_mask, m_area.origin);
+		MaskPixels(m_shape);
 
-			HDC t_src_dc = ((MCScreenDC *)MCscreen) -> getsrchdc();
+		// (only what was drawn: the rest of the bitmap has nothing in it)
+		HRGN t_drawn = NULL;
+		/* UNCHECKED */ MCWin32MCGRegionToHRGN(m_drawn, t_drawn);
+		HRGN t_old_clip = CreateRectRgn(0, 0, 0, 0);
+		GetClipRgn(m_dc, t_old_clip);
+		SelectClipRgn(m_dc, t_drawn);
 
-			HGDIOBJ t_old_object;
-			HRGN t_old_clip, t_clip;
+		HDC t_src_dc = ((MCScreenDC *)MCscreen) -> getsrchdc();
+		HGDIOBJ t_old_object = SelectObject(t_src_dc, m_bitmap);
+		const MCGIntegerRectangle& t_area = GetArea();
+		BitBlt(m_dc, t_area . origin . x, t_area . origin . y, t_area . size . width, t_area . size . height, t_src_dc, 0, 0, SRCCOPY);
+		SelectObject(t_src_dc, t_old_object);
 
-			/* UNCHECKED */ MCWin32MCGRegionToHRGN(m_redraw_region, t_clip);
+		SelectClipRgn(m_dc, t_old_clip);
+		DeleteObject(t_old_clip);
+		DeleteObject(t_drawn);
 
-			t_old_clip = CreateRectRgn(0, 0, 0, 0);
-			GetClipRgn(m_dc, t_old_clip);
-			t_old_object = SelectObject(t_src_dc, m_bitmap);
-			SelectClipRgn(m_dc, t_clip);
-
-			BitBlt(m_dc, m_area.origin.x, m_area.origin.y, m_area.size.width, m_area.size.height, t_src_dc, 0, 0, SRCCOPY);
-
-			SelectClipRgn(m_dc, t_old_clip);
-			SelectObject(t_src_dc, t_old_object);
-
-			DeleteObject(t_old_clip);
-			DeleteObject(t_clip);
-		}
-
-		MCGRegionDestroy(m_redraw_region);
+		TakePixels();
+		MCGRegionDestroy(m_drawn);
 		DeleteObject(m_bitmap);
 		m_bitmap = nil;
 	}
 
-    bool LockGraphics(MCGIntegerRectangle p_area, MCGContextRef &r_context, MCGRaster &r_raster)
+protected:
+	void WillBeDrawnOn(const MCGIntegerRectangle& p_area) override
 	{
-		MCGRaster t_raster;
-		MCGIntegerRectangle t_locked_area;
-		if (LockPixels(p_area, t_raster, t_locked_area))
-		{
-            MCGContextRef t_context;
-            if (MCGContextCreateWithRaster(t_raster, t_context))
-			{
-				// Set origin
-                MCGContextTranslateCTM(t_context, -t_locked_area . origin . x, -t_locked_area . origin . y);
-                
-				// Set clipping rect
-				MCGContextClipToRegion(t_context, m_region);
-				MCGContextClipToRect(t_context, MCGIntegerRectangleToMCGRectangle(t_locked_area));
-				
-				r_context = t_context;
-                r_raster = t_raster;
-				
-				return true;
-			}
-			
-			UnlockPixels(t_locked_area, t_raster);
-		}
-		
-		return false;
+		/* UNCHECKED */ MCGRegionAddRect(m_drawn, p_area);
 	}
 
-	void UnlockGraphics(MCGIntegerRectangle p_area, MCGContextRef p_context, MCGRaster &p_raster)
-	{
-		if (p_context == nil)
-			return;
-		
-		MCGContextRelease(p_context);
-		UnlockPixels(p_area, p_raster);
-	}
-
-    bool LockPixels(MCGIntegerRectangle p_area, MCGRaster& r_raster, MCGIntegerRectangle &r_locked_area)
-    {
-		if (m_bitmap == nil)
-			return false;
-
-		MCGIntegerRectangle t_bounds;
-		t_bounds = MCGRegionGetBounds(m_region);
-
-        MCGIntegerRectangle t_actual_area;
-        t_actual_area = MCGIntegerRectangleIntersection(p_area, t_bounds);
-        
-        if (MCGIntegerRectangleIsEmpty(t_actual_area))
-            return false;
-
-		/* UNCHECKED */ MCGRegionAddRect(m_redraw_region, t_actual_area);
-        
-        r_raster . width = t_actual_area . size . width ;
-        r_raster . height = t_actual_area . size . height;
-        r_raster . stride = m_raster . stride;
-		r_raster . format = m_is_opaque ? kMCGRasterFormat_xRGB : kMCGRasterFormat_ARGB;
-		r_raster . pixels = (uint8_t*)m_raster . pixels + (t_actual_area . origin . y - t_bounds . origin.y) * m_raster . stride + (t_actual_area . origin . x - t_bounds . origin . x) * sizeof(uint32_t);
-
-		r_locked_area = t_actual_area;
-
-        return true;
-	}
-
-	void UnlockPixels(MCGIntegerRectangle p_area, MCGRaster& p_raster)
-	{
-	}
-
-	bool LockTarget(MCStackSurfaceTargetType p_type, void*& r_context)
-	{
-		return false;
-	}
-	
-	void UnlockTarget(void)
-	{
-	}
-
-	bool Composite(MCGRectangle p_dst_rect, MCGImageRef p_src, MCGRectangle p_src_rect, MCGFloat p_alpha, MCGBlendMode p_blend)
-	{
-		bool t_success = true;
-				
-        MCGIntegerRectangle t_bounds;
-        MCGContextRef t_context = nil;
-        MCGRaster t_raster;
-		if (t_success)
-        {
-            t_bounds = MCGRectangleGetBounds(p_dst_rect);
-            t_success = LockGraphics(t_bounds, t_context, t_raster);
-        }
-		
-		if (t_success)
-		{
-			// MW-2013-11-08: [[ Bug ]] Make sure we set the blend/alpha on the context.
-			MCGContextSetBlendMode(t_context, p_blend);
-			MCGContextSetOpacity(t_context, p_alpha);
-
-            // MM-2014-01-27: [[ UpdateImageFilters ]] Updated to use new libgraphics image filter types (was nearest).
-			MCGContextDrawRectOfImage(t_context, p_src, p_src_rect, p_dst_rect, kMCGImageFilterNone);
-		}
-		
-		UnlockGraphics(t_bounds, t_context, t_raster);
-		
-		return t_success;
-	}
-};
-
-// MM-2014-07-31: [[ ThreadedRendering ]] Updated to implement the new stack surface API.
-class MCWindowsLayeredStackSurface: public MCStackSurface
-{
-	MCGIntegerPoint m_raster_offset;
-	MCGRaster m_raster;
-	MCGRaster *m_mask;
-	MCGRegionRef m_redraw_region;
-
-	bool m_locked;
+private:
+	const MCWindowShape *m_shape;
+	MCGRegionRef m_region;
+	MCGRegionRef m_drawn = nil;
+	HDC m_dc;
+	HBITMAP m_bitmap = nil;
 	bool m_is_opaque;
-
-public:
-	MCWindowsLayeredStackSurface(MCGRaster p_raster, const MCGIntegerPoint &p_raster_offset, MCGRaster *p_mask)
-	{
-		m_raster = p_raster;
-		m_raster_offset = p_raster_offset;
-		m_mask = p_mask;
-		m_redraw_region = nil;
-		m_locked = false;
-	}
-
-	bool Lock()
-	{
-		if (m_locked)
-			return false;
-
-		if (!MCGRegionCreate(m_redraw_region))
-			return false;
-
-		m_locked = true;
-
-		return true;
-	}
-
-	void Unlock(void)
-	{
-		if (!m_locked)
-			return;
-
-		Unlock(true);
-
-		MCGRegionDestroy(m_redraw_region);
-		m_redraw_region = nil;
-		m_locked = false;
-	}
-
-	void Unlock(bool p_update)
-	{
-		if (p_update)
-		{
-			void *t_src_ptr, *t_dst_ptr;
-			if (m_mask != nil)
-				MCGRasterApplyAlpha(m_raster, *m_mask, MCGIntegerPointMake(-m_raster_offset.x, -m_raster_offset.y));
-		}
-	}
-
-	
-    bool LockGraphics(MCGIntegerRectangle p_area, MCGContextRef &r_context, MCGRaster &r_raster)
-	{
-		MCGRaster t_raster;
-		MCGIntegerRectangle t_locked_area;
-		if (LockPixels(p_area, t_raster, t_locked_area))
-		{
-            MCGContextRef t_context;
-            if (MCGContextCreateWithRaster(t_raster, t_context))
-			{
-				// Set origin
-                MCGContextTranslateCTM(t_context, -t_locked_area . origin . x, -t_locked_area . origin . y);
-                
-				// Set clipping rect
-				MCGContextClipToRect(t_context, MCGIntegerRectangleToMCGRectangle(t_locked_area));
-				
-				r_context = t_context;
-                r_raster = t_raster;
-				
-				return true;
-			}
-			
-			UnlockPixels(t_locked_area, t_raster);
-		}
-		
-		return false;
-	}
-	
-	void UnlockGraphics(MCGIntegerRectangle p_area, MCGContextRef p_context, MCGRaster &p_raster)
-	{
-		if (p_context == nil)
-			return;
-		
-		MCGContextRelease(p_context);
-		UnlockPixels(p_area, p_raster);
-	}
-	
-    bool LockPixels(MCGIntegerRectangle p_area, MCGRaster& r_raster, MCGIntegerRectangle &r_locked_area)
-    {
-		if (m_raster . pixels == nil)
-			return false;
-
-        MCGIntegerRectangle t_actual_area;
-        t_actual_area = MCGIntegerRectangleIntersection(p_area, MCGIntegerRectangleMake(m_raster_offset.x, m_raster_offset.y, m_raster . width, m_raster . height));
-        
-        if (MCGIntegerRectangleIsEmpty(t_actual_area))
-            return false;
-
-		/* UNCHECKED */ MCGRegionAddRect(m_redraw_region, t_actual_area);
-        
-        r_raster . width = t_actual_area . size . width ;
-        r_raster . height = t_actual_area . size . height;
-        r_raster . stride = m_raster . stride;
-        r_raster . format = m_raster . format;
-		r_raster . pixels = (uint8_t*) m_raster . pixels + (t_actual_area . origin . y - m_raster_offset.y) * m_raster . stride + (t_actual_area . origin . x - m_raster_offset.x) * sizeof(uint32_t);
-
-		r_locked_area = t_actual_area;
-
-        return true;
-	}
-	
-	void UnlockPixels(MCGIntegerRectangle p_area, MCGRaster& p_raster)
-	{
-	}
-
-	bool LockTarget(MCStackSurfaceTargetType p_type, void*& r_context)
-	{
-		return false;
-	}
-	
-	void UnlockTarget(void)
-	{
-	}
-
-	bool Composite(MCGRectangle p_dst_rect, MCGImageRef p_src, MCGRectangle p_src_rect, MCGFloat p_alpha, MCGBlendMode p_blend)
-	{
-		bool t_success = true;
-				
-        MCGIntegerRectangle t_bounds;
-        MCGContextRef t_context = nil;
-        MCGRaster t_raster;
-		if (t_success)
-        {
-            t_bounds = MCGRectangleGetBounds(p_dst_rect);
-            t_success = LockGraphics(t_bounds, t_context, t_raster);
-        }
-		
-		if (t_success)
-		{
-			// MW-2013-11-08: [[ Bug ]] Make sure we set the blend/alpha on the context.
-			MCGContextSetBlendMode(t_context, p_blend);
-			MCGContextSetOpacity(t_context, p_alpha);
-
-            // MM-2014-01-27: [[ UpdateImageFilters ]] Updated to use new libgraphics image filter types (was nearest).
-			MCGContextDrawRectOfImage(t_context, p_src, p_src_rect, p_dst_rect, kMCGImageFilterNone);
-		}
-		
-		UnlockGraphics(t_bounds, t_context, t_raster);
-		
-		return t_success;
-	}
 };
 
-bool MCWin32GetWindowShapeAlphaMask(MCWindowShape *p_shape, MCGRaster &r_mask)
+// The part of the picture of a window that is see-through (MCStack::composite shows it)
+class MCWindowsLayeredStackSurface: public MCRasterStackSurface
 {
-	if (p_shape == nil || p_shape->data == nil || p_shape->is_sharp)
-		return false;
+public:
+	MCWindowsLayeredStackSurface(const BITMAP& p_bitmap, const MCGIntegerRectangle& p_area, const MCWindowShape *p_shape, bool p_is_opaque)
+		: m_shape(p_shape)
+	{
+		SetPixels((uint8_t *)p_bitmap . bmBits + p_area . origin . y * p_bitmap . bmWidthBytes + p_area . origin . x * sizeof(uint32_t),
+			p_bitmap . bmWidthBytes, p_area, p_is_opaque ? kMCGRasterFormat_xRGB : kMCGRasterFormat_ARGB);
+	}
 
-	r_mask.width = p_shape->width;
-	r_mask.height = p_shape->height;
-	r_mask.pixels = p_shape->data;
-	r_mask.stride = p_shape->stride;
-	r_mask.format = kMCGRasterFormat_A;
+	bool Lock(void) override
+	{
+		return HasPixels();
+	}
 
-	return true;
-}
+	void Unlock(void) override
+	{
+		MaskPixels(m_shape);
+		TakePixels();
+	}
+
+private:
+	const MCWindowShape *m_shape;
+};
+
+////////////////////////////////////////////////////////////////////////////////
 
 void MCStack::view_platform_updatewindow(MCRegionRef p_region)
 {
@@ -602,29 +290,10 @@ void MCStack::view_platform_updatewindow(MCRegionRef p_region)
 
 		t_region_bounds = MCGIntegerRectangleIntersection(t_region_bounds, MCGIntegerRectangleMake(0, 0, t_bitmap_struct.bmWidth, t_bitmap_struct.bmHeight));
 
-		MCGRaster t_raster;
-		t_raster.width = t_region_bounds.size.width;
-		t_raster.height = t_region_bounds.size.height;
-		t_raster.stride = t_bitmap_struct.bmWidthBytes;
-		t_raster.pixels = ((uint8_t*)t_bitmap_struct.bmBits) + t_region_bounds.origin.y * t_raster.stride + t_region_bounds.origin.x * sizeof(uint32_t);
-		t_raster.format = isopaque() ? kMCGRasterFormat_xRGB : kMCGRasterFormat_ARGB;
-
-		MCGRaster *t_mask_ptr;
-		t_mask_ptr = nil;
-
-		MCGRaster t_mask;
-		if (m_window_shape != nil && MCWin32GetWindowShapeAlphaMask(m_window_shape, t_mask))
-			t_mask_ptr = &t_mask;
-
-		MCWindowsLayeredStackSurface t_surface(t_raster, t_region_bounds.origin, t_mask_ptr);
-
+		MCWindowsLayeredStackSurface t_surface(t_bitmap_struct, t_region_bounds, m_window_shape, isopaque());
 		if (t_surface.Lock())
 		{
-			if (s_update_callback == nil)
-				view_surface_redrawwindow(&t_surface, t_surface_region);
-			else
-				s_update_callback(&t_surface, (MCRegionRef)t_surface_region, s_update_context);
-
+			view_surface_paint(&t_surface, t_surface_region);
 			t_surface.Unlock();
 
 			composite();
@@ -637,11 +306,8 @@ void MCStack::view_platform_updatewindow(MCRegionRef p_region)
 
 void MCStack::view_platform_updatewindowwithcallback(MCRegionRef p_region, MCStackUpdateCallback p_callback, void *p_context)
 {
-	s_update_callback = p_callback;
-	s_update_context = p_context;
+	MCStackPaintedBy t_painter(this, p_callback, p_context);
 	view_platform_updatewindow(p_region);
-	s_update_callback = nil;
-	s_update_context = nil;
 }
 
 void MCStack::onpaint(void)
@@ -659,23 +325,10 @@ void MCStack::onpaint(void)
 	PAINTSTRUCT t_paint;
 	BeginPaint((HWND)window -> handle . window, &t_paint);
 
-	MCGRaster t_mask;
-	MCGRaster *t_mask_ptr;
-
-	if (MCWin32GetWindowShapeAlphaMask(getwindowshape(), t_mask))
-		t_mask_ptr = &t_mask;
-	else
-		t_mask_ptr = nil;
-
-	MCWindowsStackSurface t_surface(t_mask_ptr, t_update_region, t_paint . hdc, isopaque());
-
+	MCWindowsStackSurface t_surface(getwindowshape(), t_update_region, t_paint . hdc, isopaque());
 	if (t_surface.Lock())
 	{
-		if (s_update_callback == nil)
-			view_surface_redrawwindow(&t_surface, t_update_region);
-		else
-			s_update_callback(&t_surface, (MCRegionRef)t_update_region, s_update_context);
-
+		view_surface_paint(&t_surface, t_update_region);
 		t_surface.Unlock();
 	}
 

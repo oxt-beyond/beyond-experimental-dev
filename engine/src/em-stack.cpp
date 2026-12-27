@@ -134,9 +134,6 @@ MCStack::release_window_buffer()
  * View management
  * ================================================================ */
 
-static MCStackUpdateCallback s_updatewindow_callback = nullptr;
-static void *s_updatewindow_context = nullptr;
-
 bool MCStack::view_platform_dirtyviewonresize() const
 {
 	return true;
@@ -144,13 +141,8 @@ bool MCStack::view_platform_dirtyviewonresize() const
 
 void MCStack::view_platform_updatewindowwithcallback(MCRegionRef p_region, MCStackUpdateCallback p_callback, void *p_context)
 {
-	s_updatewindow_callback = p_callback;
-	s_updatewindow_context = p_context;
-
+	MCStackPaintedBy t_painter(this, p_callback, p_context);
 	view_platform_updatewindow(p_region);
-
-	s_updatewindow_callback = nil;
-	s_updatewindow_context = nil;
 }
 
 void MCStack::view_platform_updatewindow(MCRegionRef p_dirty_region)
@@ -203,12 +195,7 @@ void MCStack::view_device_updatewindow(MCRegionRef p_region)
 	MCHtmlCanvasStackSurface t_surface(t_window, MCGRegionGetBounds(t_region));
 	if (t_surface.Lock())
 	{
-		// IM-2014-01-31: [[ HiDPI ]] If a callback is given then use it to render to the surface
-		if (s_updatewindow_callback != nil)
-			s_updatewindow_callback(&t_surface, (MCRegionRef)t_region, s_updatewindow_context);
-		else
-			view_surface_redrawwindow(&t_surface, t_region);
-
+		view_surface_paint(&t_surface, t_region);
 		t_surface.Unlock();
 	}
 }

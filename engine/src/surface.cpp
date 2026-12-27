@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #include "prefix.h"
 #include "typedefs.h"
 
@@ -103,41 +107,6 @@ void surface_extract_mask(void *p_pixels, uint4 p_pixel_stride, void *p_mask, ui
 }
 
 ////
-
-void surface_merge_with_alpha(void *p_pixels, uint4 p_pixel_stride, void *p_alpha, uint4 p_alpha_stride, uint4 p_width, uint4 p_height)
-{
-	uint4 *t_pixel_ptr;
-	uint4 t_pixel_stride;
-
-	uint1 *t_alpha_ptr;
-	uint4 t_alpha_stride;
-
-	t_pixel_ptr = (uint4 *)p_pixels;
-	t_pixel_stride = p_pixel_stride >> 2;
-
-	t_alpha_ptr = (uint1 *)p_alpha;
-	t_alpha_stride = p_alpha_stride;
-
-	for(uint4 y = p_height; y > 0; --y, t_pixel_ptr += t_pixel_stride, t_alpha_ptr += t_alpha_stride)
-		for(uint4 x = 0; x < p_width; ++x)
-		{
-			uint4 s = t_pixel_ptr[x];
-			uint1 a = t_alpha_ptr[x];
-			if (a == 0)
-				t_pixel_ptr[x] = 0;
-			else if (a == 255)
-				t_pixel_ptr[x] = (t_pixel_ptr[x] & 0xFFFFFF) | 0xFF000000;
-			else
-			{
-				uint4 u, v;
-				u = ((s & 0xff00ff) * a) + 0x800080;
-				u = ((u + ((u >> 8) & 0xff00ff)) >> 8) & 0xff00ff;
-				v = ((s & 0x00ff00) * a) + 0x8000;
-				v = ((v + ((v >> 8) & 0x00ff00)) >> 8) & 0x00ff00;
-				t_pixel_ptr[x] = (u + v) | (a << 24);
-			}
-		}
-}
 
 void surface_extract_alpha(void *p_pixels, uint4 p_pixel_stride, void *p_alpha, uint4 p_alpha_stride, uint4 p_width, uint4 p_height)
 {

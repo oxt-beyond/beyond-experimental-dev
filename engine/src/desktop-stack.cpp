@@ -35,6 +35,7 @@
 #include "interface-settings.h"
 #include "util.h"
 #include "stack.h"
+#include "stack-surface.h"
 #include "card.h"
 #include "debug.h"
 #include "resolution.h"
@@ -43,15 +44,6 @@
 #include "redraw.h"
 
 #include "dskstack.h"
-
-////////////////////////////////////////////////////////////////////////////////
-
-// MW-2011-09-13: [[ Redraw ]] If non-nil, this pixmap is used in the next
-//   HIView update.
-// IM-2013-06-19: [[ RefactorGraphics ]] Now using callback function to update
-//   the HIView instead of a Pixmap
-static MCStackUpdateCallback s_update_callback = nil;
-static void *s_update_context = nil;
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -313,12 +305,10 @@ void MCStack::view_platform_updatewindow(MCRegionRef p_region)
 
 void MCStack::view_platform_updatewindowwithcallback(MCRegionRef p_region, MCStackUpdateCallback p_callback, void *p_context)
 {
-	// Set the file-local static to the callback to use (stacksurface picks this up!)
-	s_update_callback = p_callback;
-	s_update_context = p_context;
+	MCStackPaintedBy t_painter(this, p_callback, p_context);
 	// IM-2013-08-29: [[ RefactorGraphics ]] simplify by calling device_updatewindow, which performs the same actions
 	view_platform_updatewindow(p_region);
-	// The callback draws only while it is set: MCDispatch::wredraw reads it
+	// The callback draws only while it is set: MCDispatch::wredraw asks for it
 	// when the window's view draws. On macOS 11 and later the update above
 	// asks AppKit for the draw and returns before it happens (DoUpdate in
 	// mac-window.mm), so with the callback cleared at once the draw came
@@ -331,9 +321,6 @@ void MCStack::view_platform_updatewindowwithcallback(MCRegionRef p_region, MCSta
 	// effect's frames come this way; other updates stay asynchronous.
 	if (window != nil)
 		MCPlatformFlushWindowPendingDraws(window);
-	// Unset the file-local static.
-	s_update_callback = nil;
-	s_update_context = nil;
 }
 
 // MERG-2015-10-12: [[ DocumentFilename ]] Stub for documentFilename.
@@ -448,11 +435,7 @@ void MCDispatch::wredraw(Window p_window, MCPlatformSurfaceRef p_surface, MCGReg
 	
 	MCDesktopStackSurface t_stack_surface(p_surface);
 	
-	// If we don't have an update pixmap, then use redrawwindow.
-	if (s_update_callback == nil)
-		t_stack -> view_surface_redrawwindow(&t_stack_surface, p_update_rgn);
-	else
-		s_update_callback(&t_stack_surface, (MCRegionRef)p_update_rgn, s_update_context);
+	t_stack -> view_surface_paint(&t_stack_surface, p_update_rgn);
 }
 
 void MCDispatch::wiconify(Window p_window)

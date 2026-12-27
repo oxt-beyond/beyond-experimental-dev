@@ -481,11 +481,15 @@ class EngineFix(unittest.TestCase):
         m = re.search(r'void MCStack::view_platform_updatewindowwithcallback\(.*?\n\}', text, re.S)
         self.assertIsNotNone(m)
         body = re.sub(r'//[^\n]*', '', m.group(0))
+        # (the callback paints the stack until the function ends: MCStackPaintedBy)
+        painter = body.index('MCStackPaintedBy t_painter(this, p_callback, p_context);')
         update = body.index('view_platform_updatewindow(p_region);')
         flush = body.index('MCPlatformFlushWindowPendingDraws(window);')
-        cleared = body.index('s_update_callback = nil;')
+        self.assertLess(painter, update)
         self.assertLess(update, flush)
-        self.assertLess(flush, cleared)
+        self.assertEqual(body.count('}'), 1)
+        with open(os.path.join(ROOT, 'engine', 'src', 'stack-surface.cpp'), encoding='utf-8') as f:
+            self.assertRegex(f.read(), r'MCStackPaintedBy::~MCStackPaintedBy\(void\)\s*\{\s*s_painter = \{\};\s*\}')
 
     def test_the_wait_is_a_no_op_without_a_pending_draw(self):
         # before macOS 11 DoUpdate draws at once and leaves nothing

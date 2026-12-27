@@ -30,6 +30,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "dispatch.h"
 #include "stack.h"
+#include "stack-surface.h"
 #include "card.h"
 #include "group.h"
 #include "image.h"
@@ -60,15 +61,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "license.h"
 #include "osspec.h"
 #include "revbuild.h"
-
-////////////////////////////////////////////////////////////////////////////////
-
-extern void surface_merge_with_alpha(void *p_pixels, uint4 p_pixel_stride, void *p_alpha, uint4 p_alpha_stride, uint4 p_width, uint4 p_height);
-
-////////////////////////////////////////////////////////////////////////////////
-
-static MCStackUpdateCallback s_update_callback = nil;
-static void *s_update_context = nil;
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -146,218 +138,53 @@ void MCLinuxRegionDestroy(GdkRegion* p_region);
 
 //////////
 
-// MM-2014-07-31: [[ ThreadedRendering ]] Updated to use the new stack surface API.
-class MCLinuxStackSurface: public MCStackSurface
+class MCLinuxStackSurface: public MCRasterStackSurface
 {
-	MCStack *m_stack;
-	MCGRegionRef m_region;
-	
-	MCBitmap *m_bitmap;
-	MCGIntegerRectangle m_area;
-    MCGRaster m_raster;
-    
 public:
 	MCLinuxStackSurface(MCStack *p_stack, MCGRegionRef p_region)
+		: MCRasterStackSurface(p_region), m_stack(p_stack), m_region(p_region)
 	{
-		m_stack = p_stack;
-		m_region = p_region;
-		m_bitmap = nil;
-    }
-
-	bool Lock(void)
-	{
-		if (m_bitmap != nil)
-			return false;
-			
-		MCGIntegerRectangle t_actual_area;
-		t_actual_area = MCGRegionGetBounds(m_region);
-		if (MCGIntegerRectangleIsEmpty(t_actual_area))
-			return false;
-
-        //fprintf(stderr, "MCLinuxStackSurface::lock(): %d,%d,%d,%d\n", t_actual_area.x, t_actual_area.y, t_actual_area.width, t_actual_area.height);
-        
-		bool t_success = true;
-
-		if (t_success)
-			t_success = nil != (m_bitmap = ((MCScreenDC*)MCscreen)->createimage(32, t_actual_area.size.width, t_actual_area.size.height, false, 0x00));
-
-		if (t_success)
-		{
-			m_raster . format = kMCGRasterFormat_ARGB;
-			m_raster . width = t_actual_area.size.width;
-			m_raster . height = t_actual_area.size.height;
-			m_raster . stride = gdk_pixbuf_get_rowstride(m_bitmap);
-			m_raster . pixels = gdk_pixbuf_get_pixels(m_bitmap);
-			m_area = t_actual_area;
-
-			return true;
-		}
-
-		if (m_bitmap != nil)
-			((MCScreenDC*)MCscreen)->destroyimage(m_bitmap);
-		m_bitmap = nil;
-
-		return false;
-	}
-	
-	void Unlock(void)
-	{
-		Unlock(true);
 	}
 
-	void Unlock(bool p_update)
+	bool Lock(void) override
+	{
+		MCGIntegerRectangle t_area = MCGRegionGetBounds(m_region);
+		if (m_bitmap != nil || MCGIntegerRectangleIsEmpty(t_area))
+			return false;
+
+		m_bitmap = ((MCScreenDC *)MCscreen) -> createimage(32, t_area . size . width, t_area . size . height, false, 0x00);
+		if (m_bitmap == nil)
+			return false;
+
+		// (what a stack draws is never clear, only its windowShape is)
+		SetPixels(gdk_pixbuf_get_pixels(m_bitmap), gdk_pixbuf_get_rowstride(m_bitmap), t_area, kMCGRasterFormat_xRGB);
+		return true;
+	}
+
+	void Unlock(void) override
 	{
 		if (m_bitmap == nil)
 			return;
 
-		if (p_update)
-		{
-			MCWindowShape *t_mask;
-			t_mask = m_stack -> getwindowshape();
-			if (t_mask != nil && !t_mask -> is_sharp)
-			{
-				// OXT-Beyond: what is right of and below the shape's
-				// picture is clear. The bitmap holds m_area only, so the
-				// picture's edges are counted from there: they were
-				// counted from the window's corner, and another window
-				// moving over a stack larger than its windowShape wrote
-				// past the end of the bitmap and ended the program.
-				if (m_area.origin.x + (int32_t) m_area.size.width > (int32_t) t_mask->width)
-					MCGRasterClearRect(m_raster, MCGIntegerRectangleMakeLTRB(t_mask->width - m_area.origin.x, 0, m_area.size.width, m_area.size.height));
-				if (m_area.origin.y + (int32_t) m_area.size.height > (int32_t) t_mask->height)
-					MCGRasterClearRect(m_raster, MCGIntegerRectangleMakeLTRB(0, t_mask->height - m_area.origin.y, m_area.size.width, m_area.size.height));
-					
-				uint32_t t_width = 0;
-				uint32_t t_height = 0;
-				if (t_mask->width > m_area.origin.x)
-					t_width = MCMin((uint32_t)(t_mask->width - m_area.origin.x), m_area.size.width);
-				if (t_mask->height > m_area.origin.y)
-					t_height = MCMin((uint32_t)(t_mask->height - m_area.origin.y), m_area.size.height);
-					
-				void *t_src_ptr;
-				t_src_ptr = t_mask -> data + m_area.origin.y * t_mask -> stride + m_area.origin.x;
-				surface_merge_with_alpha(m_raster.pixels, m_raster.stride, t_src_ptr, t_mask -> stride, t_width, t_height);
-			}
+		MaskPixels(m_stack -> getwindowshape());
 
-			GdkRegion* t_region;
-			t_region = nil;
-			
-			/* UNCHECKED */ MCLinuxMCGRegionToRegion(m_region, t_region);
-			
-			MCX11PutImage(((MCScreenDC*)MCscreen)->getDisplay(), m_stack->getwindow(), t_region, m_bitmap, 0, 0, m_area.origin.x, m_area.origin.y, m_area.size.width, m_area.size.height);
-			
-			MCLinuxRegionDestroy(t_region);
-		}
+		GdkRegion *t_region = nil;
+		/* UNCHECKED */ MCLinuxMCGRegionToRegion(m_region, t_region);
 
-		((MCScreenDC*)MCscreen)->destroyimage(m_bitmap);
+		const MCGIntegerRectangle& t_area = GetArea();
+		MCX11PutImage(((MCScreenDC *)MCscreen) -> getDisplay(), m_stack -> getwindow(), t_region, m_bitmap, 0, 0,
+			t_area . origin . x, t_area . origin . y, t_area . size . width, t_area . size . height);
+		MCLinuxRegionDestroy(t_region);
+
+		TakePixels();
+		((MCScreenDC *)MCscreen) -> destroyimage(m_bitmap);
 		m_bitmap = nil;
 	}
-	
-	bool LockGraphics(MCGIntegerRectangle p_area, MCGContextRef& r_context, MCGRaster &r_raster)
-	{
-		MCGRaster t_raster;
-		MCGIntegerRectangle t_locked_area;
-		if (LockPixels(p_area, t_raster, t_locked_area))
-		{
-            MCGContextRef t_context;
-			if (MCGContextCreateWithRaster(t_raster, t_context))
-			{
-				// Set origin
-				MCGContextTranslateCTM(t_context, -t_locked_area . origin.x, -t_locked_area . origin.y);
 
-				// Set clipping rect
-                MCGContextClipToRegion(t_context, m_region);
-				MCGContextClipToRect(t_context, MCGIntegerRectangleToMCGRectangle(t_locked_area));
-				
-				r_context = t_context;
-                r_raster = t_raster;
-				
-				return true;
-			}
-			
-			UnlockPixels(t_locked_area, t_raster);
-		}
-		
-		return false;
-	}
-
-	void UnlockGraphics(MCGIntegerRectangle p_area, MCGContextRef p_context, MCGRaster &p_raster)
-	{
-		if (p_context == nil)
-			return;
-		
-		MCGContextRelease(p_context);
-		UnlockPixels(p_area, p_raster);
-	}
-
-	bool LockPixels(MCGIntegerRectangle p_area, MCGRaster &r_raster, MCGIntegerRectangle &r_locked_area)
-	{
-		if (m_bitmap == nil)
-			return false;
-
-        MCGIntegerRectangle t_bounds;
-        t_bounds = MCGRegionGetBounds(m_region);
-        
-        MCGIntegerRectangle t_actual_area;
-        t_actual_area = MCGIntegerRectangleIntersection(p_area, MCGRegionGetBounds(m_region));
-        
-        if (MCGIntegerRectangleIsEmpty(t_actual_area))
-            return false;
-        
-        uint8_t *t_bits;
-        t_bits = (uint8_t*) m_raster . pixels + (t_actual_area . origin . y - t_bounds . origin . y) * m_raster.stride + (t_actual_area . origin . x - t_bounds . origin . x) * sizeof(uint32_t);
-        r_raster . width = t_actual_area . size . width ;
-        r_raster . height = t_actual_area . size . height;
-        r_raster . stride = m_raster . stride;
-        r_raster . format = kMCGRasterFormat_xRGB;
-        r_raster . pixels = t_bits;
-
-		r_locked_area = t_actual_area;
-
-        return true;
-	}
-
-	void UnlockPixels(MCGIntegerRectangle p_area, MCGRaster &p_raster)
-	{
-
-	}
-	
-	bool LockTarget(MCStackSurfaceTargetType p_type, void*& r_context)
-	{
-		return false;
-	}
-	
-	void UnlockTarget(void)
-	{
-	}
-
-	bool Composite(MCGRectangle p_dst_rect, MCGImageRef p_src, MCGRectangle p_src_rect, MCGFloat p_alpha, MCGBlendMode p_blend)
-	{
-		bool t_success = true;
-
-        MCGIntegerRectangle t_bounds;
-        MCGContextRef t_context = nil;
-        MCGRaster t_raster;
-		if (t_success)
-        {
-            t_bounds = MCGRectangleGetBounds(p_dst_rect);
-            t_success = LockGraphics(t_bounds, t_context, t_raster);
-        }
-		
-		if (t_success)
-		{
-            // MW-2013-11-08: [[ Bug ]] Make sure we set the blend/alpha on the context.
-			MCGContextSetBlendMode(t_context, p_blend);
-			MCGContextSetOpacity(t_context, p_alpha);
-
-            // MM-2014-01-27: [[ UpdateImageFilters ]] Updated to use new libgraphics image filter types (was nearest).
-			MCGContextDrawRectOfImage(t_context, p_src, p_src_rect, p_dst_rect, kMCGImageFilterNone);
-		}
-		
-		UnlockGraphics(t_bounds, t_context, t_raster);
-        
-		return t_success;
-	}
+private:
+	MCStack *m_stack;
+	MCGRegionRef m_region;
+	MCBitmap *m_bitmap = nil;
 };
 
 // IM-2014-01-29: [[ HiDPI ]] Placeholder method for Linux HiDPI support
@@ -415,11 +242,8 @@ void MCStack::view_device_updatewindow(MCRegionRef p_region)
 
 void MCStack::view_platform_updatewindowwithcallback(MCRegionRef p_region, MCStackUpdateCallback p_callback, void *p_context)
 {
-	s_update_callback = p_callback;
-	s_update_context = p_context;
+	MCStackPaintedBy t_painter(this, p_callback, p_context);
 	view_platform_updatewindow(p_region);
-	s_update_callback = nil;
-	s_update_context = nil;
 }
 
 void MCStack::onexpose(MCRegionRef p_region)
@@ -427,11 +251,7 @@ void MCStack::onexpose(MCRegionRef p_region)
     MCLinuxStackSurface t_surface(this, (MCGRegionRef)p_region);
     if (t_surface.Lock())
     {
-        if (s_update_callback == nil)
-            view_surface_redrawwindow(&t_surface, (MCGRegionRef)p_region);
-        else
-            s_update_callback(&t_surface, p_region, s_update_context);
-        
+        view_surface_paint(&t_surface, (MCGRegionRef)p_region);
         t_surface.Unlock();
     }
 }
