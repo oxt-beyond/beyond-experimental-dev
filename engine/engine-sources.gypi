@@ -827,7 +827,6 @@
 			'src/w32printer.cpp',
 			'src/w32relaunch.cpp',
 			'src/w32script.cpp',
-			'src/w32sound.cpp',
 			'src/w32stack.cpp',
 			'src/w32text.cpp',
 			'src/w32textlayout.cpp',

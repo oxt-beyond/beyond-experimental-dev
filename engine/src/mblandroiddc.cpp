@@ -354,11 +354,6 @@ uint2 MCScreenDC::getdepth()
 	return 32;
 }
 
-uint2 MCScreenDC::getrealdepth(void)
-{
-	return 32;
-}
-
 uint2 MCScreenDC::getpad()
 {
 	return 32;
@@ -666,10 +661,6 @@ void MCScreenDC::pingwait(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-
-void MCScreenDC::openIME()
-{
-}
 
 extern int32_t MCInterfaceAndroidKeyboardEnumFromMCExecEnum(MCInterfaceKeyboardType p_type);
 extern int32_t MCInterfaceAndroidReturnKeyTypeEnumFromMCExecEnum(MCInterfaceReturnKeyType p_type);

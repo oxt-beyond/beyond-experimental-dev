@@ -2535,8 +2535,6 @@ Exec_stat MCStack::openrect(const MCRectangle &rel, Window_mode wm, MCStack *par
 	MCstacks->add(this);
 	
 	curcard->open();
-	if (MCLegacyUsesPrivateColors())
-		MCscreen->setcmap(this);
 	
 	// MW-2011-09-12: [[ MacScroll / Bug 5268 ]] Make sure the scroll of the stack
 	//   reflects what it should be taking into account menu settings.

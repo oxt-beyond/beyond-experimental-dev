@@ -72,8 +72,6 @@ MCScreenDC::MCScreenDC()
 	pendingevents = NULL;
 	beeppitch = 440L;                    //440 Hz
 	beepduration = 100;                 // 1/100 second
-	grabbingclipboard = False;
-	exposures = False;
 	opened = 0;
 	taskbarhidden = False;
 
@@ -83,8 +81,6 @@ MCScreenDC::MCScreenDC()
 	backdrop_pattern = NULL;
 
 	m_printer_dc = NULL;
-	m_printer_dc_locked = false;
-	m_printer_dc_changed = false;
 
 	/* Initialize metrics with sensible defaults. */
 	m_metrics_x_dpi = 96;
@@ -195,37 +191,6 @@ bool MCScreenDC::unloadfont(MCStringRef p_path, bool p_globally, void *r_loaded_
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-
-LPWSTR MCScreenDC::convertutf8towide(const char *p_utf8_string)
-{
-	int t_new_length;
-	t_new_length = UTF8ToUnicode(p_utf8_string, strlen(p_utf8_string), NULL, 0);
-
-	LPWSTR t_result;
-	t_result = new (nothrow) WCHAR[t_new_length + 2];
-
-	t_new_length = UTF8ToUnicode(p_utf8_string, strlen(p_utf8_string), (uint2*)t_result, t_new_length);
-	t_result[t_new_length / 2] = 0;
-
-	return t_result;
-}
-
-LPCSTR MCScreenDC::convertutf8toansi(const char *p_utf8_string)
-{
-	LPWSTR t_wide;
-	t_wide = convertutf8towide(p_utf8_string);
-
-	int t_length;
-	t_length = WideCharToMultiByte(CP_ACP, 0, t_wide, -1, NULL, 0, NULL, NULL);
-
-	LPSTR t_result;
-	t_result = new (nothrow) CHAR[t_length];
-	WideCharToMultiByte(CP_ACP, 0, t_wide, -1, t_result, t_length, NULL, NULL);
-
-	delete t_wide;
-
-	return t_result;
-}
 
 ///////////////////////////////////////////////////////////////////////////////
 

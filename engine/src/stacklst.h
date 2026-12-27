@@ -124,8 +124,6 @@ public:
 	void addmenu(MCButton *button, KeySym p_key);
 	void deletemenu(MCButton *button);
 
-	void setcmap();
-	void redrawall(Boolean force);
 	void closeall();
 	MCStack *getstack(uint2 n);
 

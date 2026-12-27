@@ -431,8 +431,6 @@ bool MCUIDC::hasfeature(MCPlatformFeature p_feature)
 	return false;
 }
 
-void MCUIDC::setstatus(MCStringRef status)
-{ }
 Boolean MCUIDC::open()
 {
 	return True;
@@ -719,8 +717,6 @@ void MCUIDC::uniconifywindow(Window window)
 { }
 void MCUIDC::setname(Window window, MCStringRef newname)
 { }
-void MCUIDC::setcmap(MCStack *sptr)
-{ }
 void MCUIDC::sync(Window w)
 { }
 
@@ -732,22 +728,10 @@ void MCUIDC::beep()
 void MCUIDC::setinputfocus(Window window)
 { }
 
-uint2 MCUIDC::getrealdepth(void)
-{
-	//fprintf(stderr,"UIDC::getrealdepth() called\n");
-	return 0;
-}
 uint2 MCUIDC::getdepth(void)
 {
 	return 0;
 }
-
-void MCUIDC::setgraphicsexposures(Boolean on, MCStack *sptr)
-{ }
-void MCUIDC::copyarea(Drawable source, Drawable dest, int2 depth,
-                      int2 sx, int2 sy, uint2 sw, uint2 sh,
-                      int2 dx, int2 dy, uint4 rop)
-{ }
 
 MCColorTransformRef MCUIDC::createcolortransform(const MCColorSpaceInfo& info)
 {
@@ -1116,8 +1100,6 @@ uint1 MCUIDC::fontnametocharset(MCStringRef p_fontname)
 	return 0;
 }
 
-void MCUIDC::openIME()
-{}
 void MCUIDC::activateIME(Boolean activate)
 {}
 void MCUIDC::clearIME(Window w)
@@ -1943,25 +1925,6 @@ bool MCUIDC::listprinters(MCStringRef& r_printers)
 
 //
 
-int4 MCUIDC::getsoundvolume(void)
-{
-	return 0;
-}
-
-void MCUIDC::setsoundvolume(int4 p_volume)
-{
-}
-
-void MCUIDC::startplayingsound(IO_handle p_stream, MCObject *p_callback, bool p_next, int p_volume)
-{
-}
-
-void MCUIDC::stopplayingsound(void)
-{
-}
-
-//
-
 // TD-2013-07-01: [[ DynamicFonts ]]
 bool MCUIDC::loadfont(MCStringRef p_path, bool p_globally, void*& r_loaded_font_handle)
 {
@@ -2064,12 +2027,6 @@ void MCUIDC::modalLoopEnd()
 void MCUIDC::getsystemappearance(MCSystemAppearance &r_appearance)
 {
 	r_appearance = kMCSystemAppearanceLight;
-}
-
-void MCUIDC::updatesystemappearance(void)
-{
-	// Default implementation does nothing
-	// Subclasses should override to update colors and redraw
 }
 
 bool MCUIDC::forcelightappearance(bool p_force)

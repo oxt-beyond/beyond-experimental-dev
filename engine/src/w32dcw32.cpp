@@ -522,7 +522,6 @@ LRESULT CALLBACK MCWindowProc(HWND hwnd, UINT msg, WPARAM wParam,
 			char t_info[8];
 			GetLocaleInfoA(t_locale_id, LOCALE_IDEFAULTANSICODEPAGE, t_info, 8);
 			pms -> input_codepage = atoi(t_info);
-			pms -> system_codepage = GetACP();
 		}
 		break;
 

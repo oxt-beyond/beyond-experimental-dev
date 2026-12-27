@@ -673,9 +673,6 @@ void MCScreenDC::HandleInputMethodWindow(const MSG& p_message)
 	}
 }
 
-void MCScreenDC::openIME()
-{}
-
 void MCScreenDC::activateIME(Boolean activate)
 {}
 

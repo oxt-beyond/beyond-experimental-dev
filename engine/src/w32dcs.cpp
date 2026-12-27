@@ -59,38 +59,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #define CS_DROPSHADOW   0x00020000
 #endif
 
-uint4 MCScreenDC::image_inks[] =
-    {
-        BLACKNESS, SRCAND, SRCERASE,
-        SRCCOPY, 0x00220326, 0x00AA0029, SRCINVERT, SRCPAINT, NOTSRCERASE,
-        SRCINVERT, DSTINVERT, 0x00DD0228, NOTSRCCOPY, MERGEPAINT,
-        0x007700E6, WHITENESS
-    };
-
-static MCColor vgapalette[16] =
-    {
-        {0x0000, 0x0000, 0x0000},
-		{0x8080, 0x0000, 0x0000},
-        {0x0000, 0x8080, 0x0000},
-		{0x0000, 0x0000, 0x8080},
-        {0x8080, 0x8080, 0x0000},
-		{0x8080, 0x0000, 0x8080},
-        {0x0000, 0x8080, 0x8080},
-		{0x8080, 0x8080, 0x8080},
-        {0xC0C0, 0xC0C0, 0xC0C0},
-		{0xFFFF, 0x0000, 0x0000},
-        {0x0000, 0xFFFF, 0x0000},
-		{0x0000, 0x0000, 0xFFFF},
-        {0xFFFF, 0xFFFF, 0x0000},
-		{0xFFFF, 0x0000, 0xFFFF},
-        {0x0000, 0xFFFF, 0xFFFF},
-		{0xFFFF, 0xFFFF, 0xFFFF},
-    };
-
-void MCScreenDC::setstatus(MCStringRef status)
-{ //No action
-}
-
 Boolean MCScreenDC::open()
 {
 	WNDCLASSA  wc;  //window class
@@ -239,21 +207,13 @@ Boolean MCScreenDC::open()
 	updatemetrics();
 
 	MCInterfaceChangeWindowBoundingRect(getdisplays() . get_main() . workarea);
-	owndnd = False;
 
-	// The System and Input codepages are used to translate input characters.
-	// A keyboard layout will present characters via WM_CHAR in the
-	// input_codepage, while LiveCode is running in the system_codepage.
-	//
-	system_codepage = GetACP();
-
+	// The Input codepage is used to translate input characters: a keyboard
+	// layout will present characters via WM_CHAR in it.
 	char t_info[8];
 	t_info[0] = '\0';
 	GetLocaleInfoA(MAKELCID(LOWORD(GetKeyboardLayout(NULL)), SORT_DEFAULT), LOCALE_IDEFAULTANSICODEPAGE, t_info, 8);
 	input_codepage = atoi(t_info);
-
-	// OK-2007-08-03 : Bug 5265
-	input_default_keyboard = GetKeyboardLayout(0);
 
 	// Make sure we initialize the dragDelta property
 	MCInterfaceSetDragDelta(ctxt, MCU_max(GetSystemMetrics(SM_CYDRAG), GetSystemMetrics(SM_CXDRAG)));
@@ -360,9 +320,6 @@ uint2 MCScreenDC::getvclass()
 	return DirectColor;
 }
 
-void MCScreenDC::setcmap(MCStack *sptr)
-{}
-
 void MCScreenDC::sync(Window w)
 {
 	GdiFlush();
@@ -383,64 +340,6 @@ void MCScreenDC::beep()
 		Beep(beeppitch, beepduration);
 	else 
 		MessageBeep(-1);
-}
-
-void MCScreenDC::setgraphicsexposures(Boolean on, MCStack *sptr)
-{
-	exposures = on;
-}
-
-void MCScreenDC::copyarea(Drawable s, Drawable d, int2 depth, int2 sx, int2 sy,
-                          uint2 sw, uint2 sh, int2 dx, int2 dy, uint4 rop)
-{
-	if (s == DNULL || d == DNULL)
-		return;
-
-	if (s == d && s->type == DC_WINDOW)
-	{
-		RECT wrect;
-		wrect.left = sx;
-		wrect.top = sy;
-		wrect.right = sx + sw;
-		wrect.bottom = sy + sh;
-		if (ScrollWindowEx((HWND)s->handle.window, dx - sx, dy - sy, &wrect, NULL, NULL,
-		                   NULL, exposures ? SW_INVALIDATE : 0) == COMPLEXREGION)
-			expose();
-	}
-	else
-	{
-		HDC t_src_dc, t_dst_dc;
-		HGDIOBJ t_old_src, t_old_dst;
-
-		if (s -> type == DC_WINDOW)
-			t_src_dc = GetDC((HWND)s -> handle . window); // Released
-		else
-			t_old_src = SelectObject(f_src_dc, s -> handle . pixmap), t_src_dc = f_src_dc;
-
-		if (d -> type == DC_WINDOW)
-			t_dst_dc = GetDC((HWND)d -> handle . window); // Released
-		else
-			t_old_dst = SelectObject(f_dst_dc, d -> handle . pixmap), t_dst_dc = f_dst_dc;
-
-		BitBlt(t_dst_dc, dx, dy, sw, sh, t_src_dc, sx, sy, image_inks[rop]);
-
-		if (d -> type == DC_WINDOW)
-			ReleaseDC((HWND)d -> handle . window, t_dst_dc);
-		else
-			SelectObject(f_dst_dc, t_old_dst);
-
-		if (s -> type == DC_WINDOW)
-			ReleaseDC((HWND)s -> handle . window, t_src_dc);
-		else
-			SelectObject(f_src_dc, t_old_src);
-	}
-}
-
-static void fixdata(uint4 *bits, uint2 width, uint2 height)
-{
-	uint4 mask = width == 16 ? 0xFFFF0000 : 0xFF000000;
-	while (height--)
-		*bits++ |= mask;
 }
 
 void MCScreenDC::getbeep(uint4 property, int4& r_value)

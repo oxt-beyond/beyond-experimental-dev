@@ -28,9 +28,6 @@
 class MCScreenDC: public MCUIDC
 {
 private:
-	uint2 beeppitch;
-    
-	uint2 beepduration;
 	Boolean menubarhidden;
 	
 	// Whether a script has asked for the backdrop, and whether it is away nonetheless, while
@@ -119,7 +116,6 @@ public:
 	virtual void flushevents(uint2 e);
 	
 	virtual void clearIME(Window w);
-	virtual void openIME();
 	virtual void activateIME(Boolean activate);
 	virtual void closeIME();
 	

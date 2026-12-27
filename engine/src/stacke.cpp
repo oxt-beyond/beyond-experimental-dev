@@ -51,15 +51,11 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
-#define ZOOM_RECTS 6
 #define DISSOLVE_SIZE 16
 #define DISSOLVE_MASK 15
 
 static uint2 Checkersize = 64;
 static uint2 Venetiansize = 64;
-#if INCLUDE_ZOOM_EFFECT
-static uint2 Zoomsize = 16;
-#endif
 
 static Boolean barneffect_step(const MCRectangle &drect, MCStackSurface *p_target, MCGImageRef p_start, MCGImageRef p_end, Visual_effects dir, uint4 delta, uint4 duration);
 static Boolean checkerboardeffect_step(const MCRectangle &drect, MCStackSurface *p_target, MCGImageRef p_start, MCGImageRef p_end, Visual_effects dir, uint4 delta, uint4 duration);
@@ -1056,91 +1052,3 @@ Boolean zoomeffect_step(const MCRectangle &drect, MCStackSurface *p_target, MCGI
 	
 	return True;
 }
-
-#if INCLUDE_ZOOM_EFFECT
-Boolean zoomeffect_step(const MCRectangle &drect, MCStackSurface *p_target, MCGImageRef p_start, MCGImageRef p_end, Visual_effects dir, uint4 delta, uint4 duration)
-{
-
-	static MCRectangle trects[ZOOM_RECTS];
-	static MCRectangle trect;
-	static uint2 index;
-	static uint2 pass;
-	static Pixmap tpm;
-
-	if (delta == 0)
-	{
-		MCscreen->setlineatts(0, LineDoubleDash, CapButt, JoinBevel);
-		MCscreen->setforeground(MCscreen->getblack());
-		MCscreen->setbackground(MCscreen->getwhite());
-		MCscreen->setdashes(0, dashlist, 2);
-		index = ZOOM_RECTS - 1;
-		pass = 0;
-		trects[index].width = trects[index].height = 0;
-		int2 newy = getscroll();
-		tpm = MCscreen->createpixmap(rect.width, rect.height + newy, 0, False);
-		scrollpm(tpm, newy);
-		MCscreen->copyarea(window, tpm, 0, 0, 0, rect.width, rect.height,
-		                   0, 0, GXcopy);
-		delta = 1;
-		trect = MCU_reduce_rect(drect, Zoomsize >> 1);
-		startx = MCInputGetMouseX() - trect.x;
-		starty = MCInputGetMouseY() - trect.y;
-	}
-	uint2 newwidth;
-	uint2 newheight;
-
-	if (dir == VE_OUT || dir == VE_OPEN)
-	{
-		newwidth = (trect.width * delta / duration + Zoomsize)
-		           & ~(Zoomsize - 1);
-		newheight = (trect.height * delta / duration + Zoomsize)
-		            & ~(Zoomsize - 1);
-	}
-	else
-	{
-		newwidth = (trect.width - trect.width * delta / duration + Zoomsize)
-		           & ~(Zoomsize - 1);
-		newheight = (trect.height - trect.height * delta / duration + Zoomsize)
-		            & ~(Zoomsize - 1);
-	}
-	Boolean done = False;
-	if (newwidth != trects[index].width && newheight != trects[index].height)
-	{
-		index = (index + 1) % ZOOM_RECTS;
-		trects[index].width = newwidth;
-		trects[index].height = newheight;
-		trects[index].x = trect.x + startx
-		                  - trects[index].width * startx / trect.width;
-		trects[index].y = trect.y + starty
-		                  - trects[index].height * starty / trect.height;
-		MCscreen->drawrect(trects[index]);
-		done = True;
-		pass++;
-		if (pass >= ZOOM_RECTS)
-		{
-			uint2 erase = pass % ZOOM_RECTS;
-			MCSysRegionHandle oreg = MCscreen->createregion();
-			MCSysRegionHandle ireg = MCscreen->createregion();
-			MCscreen->unionrectwithregion(trects[erase], oreg, oreg);
-			trects[erase] = MCU_reduce_rect(trects[erase], 1);
-			MCscreen->unionrectwithregion(trects[erase], ireg, ireg);
-			MCscreen->subtractregion(oreg, ireg, oreg);
-			MCscreen->setregion(oreg);
-			MCscreen->copyarea(tpm, window, 0, 0, 0, rect.width, rect.height,
-			                   0, 0, GXcopy);
-			MCscreen->clearclip();
-			MCscreen->destroyregion(oreg);
-			MCscreen->destroyregion(ireg);
-		}
-	}
-	if (delta == duration)
-	{
-		MCscreen->freepixmap(tpm);
-		MCscreen->setlineatts(0, LineSolid, CapButt, JoinBevel);
-		MCscreen->setbackground(MCscreen->zero_pixel);
-		MCscreen->copyarea(pixmap, window, 0, 0, 0, rect.width, rect.height,
-		                   0, 0, GXcopy);
-	}
-	return done;
-}
-#endif

@@ -152,20 +152,10 @@ MCGFloat MCLinuxGetLogicalToScreenScale(void);
 
 class MCScreenDC : public MCUIDC
 {
-#ifndef _LINUX_GTK3
-	GdkGC* gc = nullptr;		// This is the GC in "Native" (i.e. actual screen) depth
-#endif
-	
 	bool m_application_has_focus = false; // This allows us to track if the application is at the front.
-	
-	Atom statusatom = GDK_NONE;
-	Atom selectionatom = GDK_NONE;
-
-	uint2 destdepth = 0; //
 	
 	Boolean opened = false;
 	
-	Window Xwin = None; //
 	Window NULLWindow = None;
 	
 	MCEventnode *pendingevents = nullptr;
@@ -176,8 +166,6 @@ class MCScreenDC : public MCUIDC
 	// What other programs are being given in pieces of what was copied here
 	MCLinuxSelectionTransfers m_selection_transfers;
 	
-	Boolean ownselection = False;
-	MCString selectiontext;
 	MCClickCounter m_clicks;
 
 	// Whether there are windows to look at again after some time (LookAtWindows)
@@ -185,11 +173,9 @@ class MCScreenDC : public MCUIDC
 
 #ifndef _LINUX_GTK3
 	GdkColormap *cmap = nullptr;			// Native colourmap
-	GdkColormap *cmap32 = nullptr;		// 32-bit colourmap
 #endif
 
 	GdkVisual *vis = nullptr;		// Native visual
-	GdkVisual *vis32 = nullptr;	// 32-bit visual
 
 	// Whether a script has asked for the backdrop, and whether it is away nonetheless, while
 	// another program is in front (the hideBackdrop)
@@ -215,15 +201,10 @@ class MCScreenDC : public MCUIDC
 
 public:
 	
-	char * syslocale = nullptr;
-	
 	GdkDisplay *dpy = nullptr;
-	Boolean has_composite_wm = false;
-	Drawable dest = None; //
 
 	MCNewAutoNameRef displayname;
 	MCNewAutoNameRef vendorname;
-	uint4 savedpixel = 0; // Move into per-context
 
 	MCScreenDC();
 	virtual ~MCScreenDC();
@@ -231,10 +212,7 @@ public:
 	virtual bool hasfeature(MCPlatformFeature p_feature);
 
 	virtual uint2 getdepth();
-	virtual uint2 getrealdepth(void);
 	
-	virtual void setstatus(MCStringRef status);
-	virtual Drawable getdest();
 	virtual Boolean open();
 	virtual Boolean close(Boolean force);
 	virtual MCNameRef getdisplayname();
@@ -253,7 +231,6 @@ public:
 	virtual void iconifywindow(Window window);
 	virtual void uniconifywindow(Window window);
 	virtual void setname(Window window, MCStringRef newname);
-	virtual void setcmap(MCStack *sptr);
 	// OXT-Beyond: "dark" only while the useDesktopAppearance is true
 	virtual void getsystemappearance(MCSystemAppearance &r_appearance);
 	virtual void sync(Window w);
@@ -263,24 +240,12 @@ public:
 	virtual void freepixmap(Pixmap &pixmap);
 	virtual Pixmap createpixmap(uint2 width, uint2 height,
 	                            uint2 depth, Boolean purge);
-	// GDK 3 has no graphics contexts, colormaps or raster operations, and no
-	// caller in the engine uses what these did with them
-#ifndef _LINUX_GTK3
-	virtual Boolean getpixmapgeometry(Pixmap p, uint2 &w, uint2 &h, uint2 &d);
-
-	virtual void setgraphicsexposures(Boolean on, MCStack *sptr);
-	virtual void copyarea(Drawable source, Drawable dest, int2 depth,
-	                      int2 sx, int2 sy, uint2 sw, uint2 sh,
-	                      int2 dx, int2 dy, uint4 rop);
-#endif
     
 	virtual MCBitmap *createimage(uint2 depth, uint2 width, uint2 height, bool set, uint1 value);
 	virtual void destroyimage(MCBitmap *image);
 #ifndef _LINUX_GTK3
 	virtual void putimage(Drawable dest, MCBitmap *source, int2 sx, int2 sy, int2 dx, int2 dy, uint2 w, uint2 h);
-	virtual MCBitmap *getimage(Drawable pm, int2 x, int2 y, uint2 w, uint2 h);
 #endif
-	virtual void flipimage(MCBitmap *image, int2 byte_order, int2 bit_order);
 	
 	virtual MCColorTransformRef createcolortransform(const MCColorSpaceInfo& info);
 	virtual void destroycolortransform(MCColorTransformRef transform);
@@ -289,9 +254,6 @@ public:
 	MCCursorRef createcursor(MCImageBitmap *p_image, int2 p_xhot, int2 p_yhot);
 	virtual void freecursor(MCCursorRef c);
 
-#ifndef _LINUX_GTK3
-    virtual void setfunction(uint4 rop);
-#endif
 	virtual uintptr_t dtouint(Drawable d);
     virtual Boolean uinttowindow(uintptr_t, Window &w);
     virtual void getbeep(uint4 property, int4& r_value);
@@ -379,17 +341,8 @@ public:
 	// Some utility functions used for ARGB windows and composite window manager stuff.
 	Bool is_composite_wm ( int screen_id ) ;
 	
-	Atom make_atom ( char * p_atom_name ) ;
-	bool check_clipboard_manager(void) ;
-	void make_clipboard_persistant(void) ;
-	
-	
-	// Public acccess functions get get GC's, visuals and cmaps for different depths
 #ifndef _LINUX_GTK3
-	GdkGC* getgc() { return gc; }
-
 	GdkColormap* getcmapnative ( void ) { return cmap ; } ;
-	GdkColormap* getcmap32 ( void ) { return cmap32 ; } ;
 #endif
 
 	
@@ -404,11 +357,6 @@ public:
     bool GetFilteredEvent(event_filter, GdkEvent* &r_event, void *, bool p_may_block = false);
     // The same, for the events that are in the queue already
     bool TakeFilteredEvent(event_filter, GdkEvent* &r_event, void *);
-    
-#ifndef _LINUX_GTK3
-    // Utility function - maps an X drawing operation to the GDK equivalent
-    static GdkFunction XOpToGdkOp(int op);
-#endif
     
     // Queues an event as a pending event
     void EnqueueEvent(GdkEvent *);

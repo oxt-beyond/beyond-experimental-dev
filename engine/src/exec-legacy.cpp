@@ -117,11 +117,6 @@ bool MCLegacyUsesLowResolutionTimers(void)
 	return s_settings . low_resolution_timers;
 }
 
-bool MCLegacyUsesPrivateColors(void)
-{
-	return s_settings . private_colors;
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 
 void MCLegacyExecCompactStack(MCExecContext& ctxt, MCStack *p_stack)

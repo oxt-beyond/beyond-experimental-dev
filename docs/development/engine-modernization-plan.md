@@ -612,6 +612,19 @@ that comes or goes, and a panel that keeps an edge of the screen free. The relea
 main one; and with GNOME and Xfce a stack hears for a moment that it has lost the
 keyboard when the backdrop comes.
 
+**How windows are painted** is done ([#NNN](https://github.com/oxt-beyond/beyond-experimental-dev/pull/NNN) of the development repository), and Windows' light and dark appearance with it.
+
+| Part | Where | What was done |
+| --- | --- | --- |
+| What a window is painted on | `stack-surface.cpp` | Windows, Linux and web pages each had a copy of the code that locks the pixels of a window, draws on a part of them and shows an image there. It is written once. What sets the pixels and shows them stays in `w32stack.cpp`, `lnxstack.cpp` and `em-surface.cpp`. macOS has surfaces of its own. |
+| Who paints | `MCStackPaintedBy` in `stack-surface.h` | While a visual effect runs, its pictures are painted in place of the card. Each platform kept that in two variables of its own, for whatever stack was painted. It goes by the stack now. |
+| Windows' appearance | `w32-appearance.cpp` | Moved out of `w32dcs.cpp`, `w32dc.cpp` and `w32dcw32.cpp`: the colours for light and dark, the title bars, and the user's change from one to the other. |
+| What nothing used | | 30 functions of the screen's classes that nothing called, or that did nothing on any platform, are gone, with 26 variables that nothing read, and a visual effect that no engine had. |
+
+**The tests**: `test_stack_surface.cpp` draws on a small surface and looks at its pixels.
+The checks of the windows, the themes, the pictures of the screen and the backdrop, and
+the drawing diff, give what they gave. Nothing changed for scripts.
+
 **Randomness, the environment and the locale** are done ([#16](https://github.com/oxt-beyond/beyond-experimental-dev/pull/16) of the development repository), and Windows' registry with them.
 
 | Part | Where | What was done |

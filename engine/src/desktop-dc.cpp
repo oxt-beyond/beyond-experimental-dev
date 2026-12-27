@@ -782,10 +782,6 @@ void MCScreenDC::clearIME(Window w)
 	MCPlatformResetTextInputInWindow(t_field -> getstack() -> getwindow());
 }
 
-void MCScreenDC::openIME()
-{
-}
-
 void MCScreenDC::activateIME(Boolean activate)
 {
 	MCField *t_field = MCField::getactive();

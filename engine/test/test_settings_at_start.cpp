@@ -374,9 +374,6 @@ TEST_F(settings_at_start, the_lowResolutionTimers)
 TEST_F(settings_at_start, the_privateColors)
 {
 	begins_again(MCLegacyGetPrivateColors, MCLegacySetPrivateColors, false);
-	EXPECT_FALSE(MCLegacyUsesPrivateColors());
-	MCLegacySetPrivateColors(*m_ctxt, true);
-	EXPECT_TRUE(MCLegacyUsesPrivateColors());
 }
 
 // The settings of the interface (exec-interface2.cpp)

@@ -307,8 +307,8 @@ Work left for later. 407 notes, by part of the repository:
 - [engine/src/lnx-window.cpp:716](engine/src/lnx-window.cpp#L716) `TODO: is this just another way of ensuring on-top-ness?`
 - [engine/src/lnxans.cpp:415](engine/src/lnxans.cpp#L415) `TODO : This needs to be changed to a proper callback function : gdk_event_handler_set()`
 - [engine/src/lnxcursor.cpp:129](engine/src/lnxcursor.cpp#L129) `TODO: do we need to do this?`
-- [engine/src/lnxdcs.cpp:371](engine/src/lnxdcs.cpp#L371) `TODO: equivalent in GDK?`
-- [engine/src/lnxdcs.cpp:688](engine/src/lnxdcs.cpp#L688) `TODO - We may need to do clipboard persistance here`
+- [engine/src/lnxdcs.cpp:325](engine/src/lnxdcs.cpp#L325) `TODO: equivalent in GDK?`
+- [engine/src/lnxdcs.cpp:618](engine/src/lnxdcs.cpp#L618) `TODO - We may need to do clipboard persistance here`
 - [engine/src/lnxflst.cpp:51](engine/src/lnxflst.cpp#L51) `TODO: We need to revise the situation periodically and implement`
 - [engine/src/mac-av-player.mm:1556](engine/src/mac-av-player.mm#L1556) `TODO: Add more types??`
 - [engine/src/mac-av-player.mm:1605](engine/src/mac-av-player.mm#L1605) `TODO`

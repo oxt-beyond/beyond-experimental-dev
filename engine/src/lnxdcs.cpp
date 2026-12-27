@@ -103,43 +103,6 @@ extern "C" int initialise_weak_link_libxv ( void ) ;
 
 ////////////////////////////////////////////////////////////////////////////////
 
-static uint1 flip_table[] =
-    {
-        0x00, 0x80, 0x40, 0xC0, 0x20, 0xA0, 0x60, 0xE0,
-        0x10, 0x90, 0x50, 0xD0, 0x30, 0xB0, 0x70, 0xF0,
-        0x08, 0x88, 0x48, 0xC8, 0x28, 0xA8, 0x68, 0xE8,
-        0x18, 0x98, 0x58, 0xD8, 0x38, 0xB8, 0x78, 0xF8,
-        0x04, 0x84, 0x44, 0xC4, 0x24, 0xA4, 0x64, 0xE4,
-        0x14, 0x94, 0x54, 0xD4, 0x34, 0xB4, 0x74, 0xF4,
-        0x0C, 0x8C, 0x4C, 0xCC, 0x2C, 0xAC, 0x6C, 0xEC,
-        0x1C, 0x9C, 0x5C, 0xDC, 0x3C, 0xBC, 0x7C, 0xFC,
-        0x02, 0x82, 0x42, 0xC2, 0x22, 0xA2, 0x62, 0xE2,
-        0x12, 0x92, 0x52, 0xD2, 0x32, 0xB2, 0x72, 0xF2,
-        0x0A, 0x8A, 0x4A, 0xCA, 0x2A, 0xAA, 0x6A, 0xEA,
-        0x1A, 0x9A, 0x5A, 0xDA, 0x3A, 0xBA, 0x7A, 0xFA,
-        0x06, 0x86, 0x46, 0xC6, 0x26, 0xA6, 0x66, 0xE6,
-        0x16, 0x96, 0x56, 0xD6, 0x36, 0xB6, 0x76, 0xF6,
-        0x0E, 0x8E, 0x4E, 0xCE, 0x2E, 0xAE, 0x6E, 0xEE,
-
-        0x1E, 0x9E, 0x5E, 0xDE, 0x3E, 0xBE, 0x7E, 0xFE,
-        0x01, 0x81, 0x41, 0xC1, 0x21, 0xA1, 0x61, 0xE1,
-        0x11, 0x91, 0x51, 0xD1, 0x31, 0xB1, 0x71, 0xF1,
-        0x09, 0x89, 0x49, 0xC9, 0x29, 0xA9, 0x69, 0xE9,
-        0x19, 0x99, 0x59, 0xD9, 0x39, 0xB9, 0x79, 0xF9,
-        0x05, 0x85, 0x45, 0xC5, 0x25, 0xA5, 0x65, 0xE5,
-        0x15, 0x95, 0x55, 0xD5, 0x35, 0xB5, 0x75, 0xF5,
-        0x0D, 0x8D, 0x4D, 0xCD, 0x2D, 0xAD, 0x6D, 0xED,
-        0x1D, 0x9D, 0x5D, 0xDD, 0x3D, 0xBD, 0x7D, 0xFD,
-        0x03, 0x83, 0x43, 0xC3, 0x23, 0xA3, 0x63, 0xE3,
-        0x13, 0x93, 0x53, 0xD3, 0x33, 0xB3, 0x73, 0xF3,
-        0x0B, 0x8B, 0x4B, 0xCB, 0x2B, 0xAB, 0x6B, 0xEB,
-        0x1B, 0x9B, 0x5B, 0xDB, 0x3B, 0xBB, 0x7B, 0xFB,
-        0x07, 0x87, 0x47, 0xC7, 0x27, 0xA7, 0x67, 0xE7,
-        0x17, 0x97, 0x57, 0xD7, 0x37, 0xB7, 0x77, 0xF7,
-        0x0F, 0x8F, 0x4F, 0xCF, 0x2F, 0xAF, 0x6F, 0xEF,
-        0x1F, 0x9F, 0x5F, 0xDF, 0x3F, 0xBF, 0x7F, 0xFF
-    };
-
 static uint4 cmap_scale[17] =
     {
         65535, 65535, 21845, 9362,
@@ -149,10 +112,6 @@ static uint4 cmap_scale[17] =
     };
 
 ////////////////////////////////////////////////////////////////////////////////
-
-void MCScreenDC::setstatus(MCStringRef status)
-{
-}
 
 void MCScreenDC::setupcolors()
 {
@@ -183,11 +142,6 @@ GdkColormap* MCScreenDC::getcmap()
 GdkVisual* MCScreenDC::getvisual()
 {
 	return vis;
-}
-
-Drawable MCScreenDC::getdest()
-{
-	return dest;
 }
 
 extern "C"
@@ -577,25 +531,10 @@ Boolean MCScreenDC::open()
     gdkwa.wclass = GDK_INPUT_OUTPUT;
     gdkwa.window_type = GDK_WINDOW_TOPLEVEL;
     
-#ifndef _LINUX_GTK3
-    GdkWindow *w = gdk_window_new(gdk_screen_get_root_window(t_screen),
-                                  &gdkwa,
-                                  GDK_WA_X|GDK_WA_Y|GDK_WA_VISUAL);
-    gc = gdk_gc_new(w);
-    gdk_window_destroy(w);
-#endif
-    
     // Create the NULL window
     NULLWindow = gdk_window_new(gdk_screen_get_root_window(t_screen),
                                 &gdkwa,
                                 GDK_WA_X|GDK_WA_Y|GDK_WA_VISUAL);
-
-#ifndef _LINUX_GTK3
-    GdkColor t_color;
-    t_color.pixel = 0;
-    gdk_gc_set_exposures(gc, FALSE);
-    gdk_gc_set_background(gc, &t_color);
-#endif
 
 	black_pixel.red = black_pixel.green = black_pixel.blue = 0;
 	white_pixel.red = white_pixel.green = white_pixel.blue = MAXUINT2;
@@ -627,7 +566,6 @@ Boolean MCScreenDC::open()
 	if (MCThemeGetCurrent() && MCThemeGetCurrent()->getthemeid() == LF_NATIVEGTK)
 		MCThemeGetCurrent()->load();
 	opened = True;
-	selectiontext = NULL;
 	int2 x, y;
 	querymouse(x, y);
 
@@ -672,14 +610,6 @@ Boolean MCScreenDC::open()
 // Defined in xans.cpp
 extern void gtk_file_tidy_up ( void );
 
-
-
-// Returns an XAtom with the given name ;
-Atom  MCScreenDC::make_atom ( char * p_atom_name ) 
-{
-	return gdk_atom_intern(p_atom_name, FALSE);
-}
-
 //XDND
 extern void MCLinuxDragAndDropFinalize();
 
@@ -702,9 +632,6 @@ Boolean MCScreenDC::close(Boolean force)
     gdk_window_destroy(NULLWindow);
     
     gdk_display_flush(dpy);
-#ifndef _LINUX_GTK3
-    g_object_unref(gc);
-#endif
 
 	//XDND
 	MCLinuxDragAndDropFinalize();
@@ -719,7 +646,6 @@ Boolean MCScreenDC::close(Boolean force)
 	
     gdk_display_close(dpy);
 	
-	delete (char *)selectiontext.getstring();
 	opened = False;
 	
 	gtk_file_tidy_up () ;
@@ -731,13 +657,6 @@ MCNameRef MCScreenDC::getdisplayname()
 {
 	return *displayname;
 }
-
-
-uint2 MCScreenDC::getrealdepth(void)
-{
-	return gdk_visual_get_depth(vis);
-}
-
 
 
 uint2 MCScreenDC::getdepth(void)
@@ -835,11 +754,6 @@ uint2 MCScreenDC::getvclass()
     }
 }
 
-void MCScreenDC::setcmap(MCStack *sptr)
-{
-	//gdk_drawable_set_colormap(sptr->getw(), getcmap());
-}
-
 // OXT-Beyond: the systemAppearance on Linux. "light", as it always was,
 // unless a script has set the useDesktopAppearance to true: then the
 // desktop's light or dark setting (lnx-appearance.h), which needs GTK
@@ -913,107 +827,6 @@ Pixmap MCScreenDC::createpixmap(uint2 width, uint2 height,
 #endif
 }
 
-
-#ifndef _LINUX_GTK3
-Boolean MCScreenDC::getpixmapgeometry(Pixmap p, uint2 &w, uint2 &h, uint2 &d)
-{
-    gint width, height;
-    gdk_pixmap_get_size(p, &width, &height);
-    
-    w = width;
-    h = height;
-    d = gdk_drawable_get_depth(p);
-    
-	return True;
-}
-
-void MCScreenDC::setgraphicsexposures(Boolean on, MCStack *sptr)
-{
-	gdk_gc_set_exposures(gc, TRUE);
-}
-
-GdkFunction MCScreenDC::XOpToGdkOp(int op)
-{
-    switch (op)
-    {
-        case GXcopy:
-            return GDK_COPY;
-            
-        case GXinvert:
-            return GDK_INVERT;
-            
-        case GXxor:
-            return GDK_XOR;
-            
-        case GXclear:
-            return GDK_CLEAR;
-            
-        case GXand:
-            return GDK_AND;
-            
-        case GXandReverse:
-            return GDK_AND_REVERSE;
-            
-        case GXandInverted:
-            return GDK_AND_INVERT;
-            
-        case GXnoop:
-            return GDK_NOOP;
-            
-        case GXor:
-            return GDK_OR;
-            
-        case GXequiv:
-            return GDK_EQUIV;
-            
-        case GXorReverse:
-            return GDK_OR_REVERSE;
-            
-        case GXcopyInverted:
-            return GDK_COPY_INVERT;
-            
-        case GXorInverted:
-            return GDK_OR_INVERT;
-            
-        case GXnand:
-            return GDK_NAND;
-            
-        case GXnor:
-            return GDK_NOR;
-            
-        case GXset:
-            return GDK_SET;
-    }
-    
-    MCAssert(false);
-    return GDK_COPY;
-}
-
-void MCScreenDC::copyarea(Drawable s, Drawable d, int2 depth,
-                          int2 sx, int2 sy,  uint2 sw, uint2 sh, int2 dx,
-                          int2 dy, uint4 rop)
-{
-	if (s == nil || d == nil)
-		return;
-	
-    GdkGC *t_gc;
-    t_gc = gdk_gc_new(d);
-    
-    assert(rop <= GXset);
-    
-    if (rop != GXcopy)
-        gdk_gc_set_function(t_gc, XOpToGdkOp(rop));
-    
-    gdk_draw_drawable(d, t_gc, s, sx, sy, dx, dy, sw, sh);
-    
-    if (rop != GXcopy)
-        gdk_gc_set_function(t_gc, GDK_COPY);
-
-    g_object_unref(t_gc);
-}
-
-#endif
-
 MCBitmap *MCScreenDC::createimage(uint16_t depth, uint16_t width, uint16_t height, bool set, uint8_t value)
 {
     // NOTE:
@@ -1054,25 +867,6 @@ void MCScreenDC::putimage(Drawable d, MCBitmap *source, int2 sx, int2 sy,
     cairo_destroy(t_cr);
 }
 
-MCBitmap *MCScreenDC::getimage(Drawable d, int2 x, int2 y, uint2 w, uint2 h)
-{
-	GdkPixbuf *t_image;
-    t_image = gdk_pixbuf_get_from_drawable(NULL, d, NULL, x, y, 0, 0, w, h);
-    return (MCBitmap*)t_image;
-}
-#endif
-
-void MCScreenDC::flipimage(MCBitmap *image, int2 byte_order, int2 bit_order)
-{
-    // Not needed
-}
-
-#ifndef _LINUX_GTK3
-void MCScreenDC::setfunction(uint4 rop)
-{
-	if (rop < 0x10)
-        gdk_gc_set_function(getgc(), XOpToGdkOp(rop));
-}
 #endif
 
 void MCScreenDC::getbeep(uint4 which, int4& r_value)
