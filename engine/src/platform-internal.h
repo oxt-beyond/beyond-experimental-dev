@@ -385,8 +385,6 @@ void MCPlatformCallbackSendPlayerCurrentTimeChanged(MCPlatformPlayerRef player);
 void MCPlatformCallbackSendPlayerFinished(MCPlatformPlayerRef player);
 void MCPlatformCallbackSendPlayerBufferUpdated(MCPlatformPlayerRef player);
 
-void MCPlatformCallbackSendSoundFinished(MCPlatformSoundRef sound);
-
 ////////////////////////////////////////////////////////////////////////////////
 
 #endif

@@ -1139,32 +1139,6 @@ void MCPlatformScriptEnvironmentCall(MCPlatformScriptEnvironmentRef env, const c
 
 ////////////////////////////////////////////////////////////////////////////////
 
-typedef struct MCPlatformSound *MCPlatformSoundRef;
-
-enum MCPlatformSoundProperty
-{
-    kMCPlatformSoundPropertyVolume,
-    kMCPlatformSoundPropertyLooping,
-    kMCPlatformSoundPropertyDuration,
-};
-
-void MCPlatformSoundCreateWithData(const void *data, size_t data_size, MCPlatformSoundRef& r_sound);
-
-void MCPlatformSoundRetain(MCPlatformSoundRef sound);
-void MCPlatformSoundRelease(MCPlatformSoundRef sound);
-
-bool MCPlatformSoundIsPlaying(MCPlatformSoundRef sound);
-
-void MCPlatformSoundPlay(MCPlatformSoundRef sound);
-void MCPlatformSoundPause(MCPlatformSoundRef sound);
-void MCPlatformSoundResume(MCPlatformSoundRef sound);
-void MCPlatformSoundStop(MCPlatformSoundRef sound);
-
-void MCPlatformSoundSetProperty(MCPlatformSoundRef sound, MCPlatformSoundProperty property, MCPlatformPropertyType type, void *value);
-void MCPlatformSoundGetProperty(MCPlatformSoundRef sound, MCPlatformSoundProperty property, MCPlatformPropertyType type, void *value);
-
-////////////////////////////////////////////////////////////////////////////////
-
 // Implementation guidence:
 //
 // This is basic abstraction of the sound recording functionality which the

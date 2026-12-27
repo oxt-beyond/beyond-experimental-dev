@@ -45,8 +45,6 @@
  ],
  "missing": [],
  "platform": [
-  "src/aclip.cpp: osxprefix.h",
-  "src/aclip.h: lnxaudio.h",
   "src/async-core.cpp: windows.h",
   "src/async.cpp: mblandroidjava.h",
   "src/desktop-dc.cpp: Carbon/Carbon.h",

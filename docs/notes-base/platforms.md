@@ -32,7 +32,7 @@ requirements:
 * Optional requirements for GUI functionality:
   * GTK/GDK 2.24 or later
   * Pango with Xft support
-  * esd (optional, needed for audio output)
+  * PulseAudio or PipeWire (optional, needed for audio output)
   * mplayer, or GStreamer 1.x with its plugins (optional, needed for media player functionality)
   * lcms (optional, required for color profile support in images)
   * gksu (optional, required for privilege elevation support)

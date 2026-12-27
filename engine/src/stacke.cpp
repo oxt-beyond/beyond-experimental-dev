@@ -440,10 +440,8 @@ void MCStack::effectrect(const MCRectangle& p_area, Boolean& r_abort)
 				MCU_play_stop();
 				MCAudioClip::setplaying(acptr);
 				MCU_play();
-#ifndef FEATURE_PLATFORM_AUDIO
 				if (MCAudioClip::getplaying() != nil)
 					MCscreen->addtimer(MCAudioClip::getplaying(), MCM_internal, PLAY_RATE);
-#endif
 			}
 			
 			if (MCscreen->wait((real8)MCInterfaceRateSettings() . sync_rate / 1000.0, False, True))

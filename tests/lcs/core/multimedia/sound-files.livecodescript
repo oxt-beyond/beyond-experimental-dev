@@ -155,3 +155,49 @@ on TestPlaysFromAURL
       unlock messages
    end repeat
 end TestPlaysFromAURL
+
+-- How the stack is kept in a file, and what the clip in it is as a file of its own
+private function _Kept
+   local tKept
+   lock messages
+   save stack "Sound Files" as sPath
+   unlock messages
+   put url ("binfile:" & sPath) into tKept
+   export audioClip 1 of stack "Sound Files" to file sPath
+   return tKept & url ("binfile:" & sPath)
+end _Kept
+
+-- What plays a clip can want its samples in another form
+on TestAClipIsTheSameAfterItHasPlayed
+   TestSkipIf "mobile"
+   local tFile, tBefore
+   repeat for each item tKind in "WAV,AIFF,AU,AU of 8 bits,mu-law"
+      switch tKind
+         case "WAV"
+            put _Wave(_Samples(400), 400) into tFile
+            break
+         case "AIFF"
+            put _Aiff(binaryEncode("a4NNN", "SSND", 408, 0, 0) & _Samples(400)) into tFile
+            break
+         case "AU"
+            put _Au(_Samples(400), 24) into tFile
+            break
+         case "AU of 8 bits"
+            put binaryEncode("a4NNNNN", ".snd", 24, 400, 2, 8000, 1) & _Samples(400) into tFile
+            break
+         default
+            put binaryEncode("a4NNNNN", ".snd", 24, 400, 1, 8000, 1) & _Samples(400) into tFile
+      end switch
+      put tFile into url ("binfile:" & sPath)
+      set the defaultStack to "Sound Files"
+      import audioClip from file sPath
+      put _Kept() into tBefore
+      play audioClip 1 of stack "Sound Files"
+      wait 60 milliseconds with messages
+      lock messages
+      play stop
+      unlock messages
+      TestAssert tKind, _Kept() is tBefore
+      delete audioClip 1 of stack "Sound Files"
+   end repeat
+end TestAClipIsTheSameAfterItHasPlayed

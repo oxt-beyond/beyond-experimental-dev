@@ -21,7 +21,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 int16_t MCAudioMulawToLinear(uint8_t p_byte)
 {
-	// G.711: the engine's ulaw_table (aclip.cpp) is this, entry by entry
+	// (G.711)
 	uint8_t t_byte = ~p_byte;
 	int t_magnitude = (((t_byte & 0x0F) << 3) + 0x84) << ((t_byte & 0x70) >> 4);
 	return (int16_t)((t_byte & 0x80) ? (0x84 - t_magnitude) : (t_magnitude - 0x84));

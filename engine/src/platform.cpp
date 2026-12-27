@@ -86,8 +86,6 @@ void MCPlatformHandlePlayerCurrentTimeChanged(MCPlatformPlayerRef player);
 void MCPlatformHandlePlayerFinished(MCPlatformPlayerRef player);
 void MCPlatformHandlePlayerBufferUpdated(MCPlatformPlayerRef player);
 
-void MCPlatformHandleSoundFinished(MCPlatformSoundRef sound);
-
 ////////////////////////////////////////////////////////////////////////////////
 
 #if defined(FEATURE_PLATFORM_APPLICATION)
@@ -458,17 +456,5 @@ void MCPlatformCallbackSendPlayerBufferUpdated(MCPlatformPlayerRef p_player)
 }
 
 #endif // FEATURE_PLATFORM_PLAYER
-
-//////////
-
-#if defined(FEATURE_PLATFORM_AUDIO)
-
-void MCPlatformCallbackSendSoundFinished(MCPlatformSoundRef p_sound)
-{
-    //MCLog("Sound(%p) -> Finished()", p_sound);
-    MCPlatformHandleSoundFinished(p_sound);
-}
-
-#endif // FEATURE_PLATFORM_AUDIO
 
 ////////////////////////////////////////////////////////////////////////////////

@@ -729,8 +729,3 @@ gio libgio-2.0.so.0
 	g_settings_new: (pointer) -> (pointer)
 	g_settings_get_string: (pointer, pointer) -> (pointer)
 
-esd libesd.so.0
-	esd_close: (integer) -> (integer)
-	esd_play_stream: (integer, integer, pointer, pointer) -> (integer)
-	esd_open_sound: (pointer) -> (integer)
-

@@ -38,15 +38,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "exec-interface.h"
 
-#ifdef FEATURE_PLATFORM_AUDIO
-#include "platform.h"
-#elif defined(_WINDOWS_DESKTOP)
-// SN-2014-06-26 [[ PlatformPlayer ]]
-// These 2 definitions must be accessible from exec-interface-aclip
-extern HWAVEOUT hwaveout;  //handle to audio device opened
-extern WAVEHDR wh;         //wave header structure
-#endif
-
 //////////
 
 static MCExecEnumTypeElementInfo _kMCInterfacePlayDestinationElementInfo[] =

@@ -23,23 +23,17 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "object.h"
 
-#ifdef TARGET_PLATFORM_LINUX
-#include "lnxaudio.h"
-#endif
+class MCClipSound;
 
+// (As aclipexport.h's MCAudioSampleFormat)
 enum Audio_format {
     AF_SLINEAR,
     AF_MULAW,
     AF_ULINEAR
 };
 
-#ifdef _MACOSX
-#define PLAY_RATE 1000
-#define LOOP_RATE 16
-#else
+// How often the engine looks after the clip that plays, in milliseconds
 #define PLAY_RATE 250
-#define LOOP_RATE 250
-#endif
 
 typedef MCObjectProxy<MCAudioClip>::Handle MCAudioClipHandle;
 
@@ -59,26 +53,15 @@ private:
 	uint2 nchannels;
 	uint2 swidth;
 	uint2 rate;
-	uint4 osize;
-	int1 *osamples;
-	uint2 oformat;
-	uint2 onchannels;
-	uint2 oswidth;
-	uint2 orate;
 	Boolean disposable;
 	uint2 loudness;
 	// What getplaying() and getmessagestack() give
 	static MCAudioClipHandle playingclip;
 	static MCObjectProxy<MCStack>::Handle messagestack;
 	static Boolean supported;
-	static uint4 curindex;
-	static real8 endtime;
 	static Boolean looping;
-	static IO_handle dstream;
-	
-#ifdef TARGET_PLATFORM_LINUX
-	X11Audio *x11audio ;
-#endif 
+	// What plays the clip, from play() to stop()
+	static MCClipSound *playingsound;
 	
 	static MCPropertyInfo kProperties[];
 	static MCObjectPropertyTable kPropertyTable;
@@ -110,12 +93,6 @@ public:
 	}
 	void init();
 	Exec_stat set(char *d);
-	void convert_mulawtolin16();
-	void convert_mulawtoulin8();
-	void convert_slin8toslin16();
-	void convert_slintoulin();
-	void convert_ulintoslin();
-    void convert_tocontainer(void*& r_data, size_t& r_data_size);
 	Boolean isdisposable();
 	Boolean issupported();
 	void setdisposable();
@@ -131,10 +108,12 @@ public:
 	// `export audioClip "x" to file "x.wav"`. The clip is left as it is.
 	bool exportfile(int p_container, uint8_t *&r_file, size_t &r_file_size);
 	Boolean import(MCStringRef fname, IO_handle stream);
-	Boolean open_audio();
 	Boolean play();
     void stop(Boolean abort);
-    bool isPlaying();
+	// What there is of the clip that plays, or nil
+	static MCClipSound *getplayingsound(void) { return playingsound; }
+	// Its sound says that it has ended: that is looked at soon
+	static void lookagain(void);
 
     IO_stat save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_t p_version);
     IO_stat extendedsave(MCObjectOutputStream& p_stream, uint4 p_part, uint32_t p_version);

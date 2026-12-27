@@ -734,21 +734,4 @@ void MCPlatformHandlePlayerBufferUpdated(MCPlatformPlayerRef p_player)
 
 ////////////////////////////////////////////////////////////////////////////////
 
-#if defined(FEATURE_PLATFORM_AUDIO)
-
-void MCPlatformHandleSoundFinished(MCPlatformSoundRef p_sound)
-{
-    MCAudioClip *t_clip = MCAudioClip::getplaying();
-    if (t_clip != nil)
-    {
-        MCscreen -> addtimer(t_clip, MCM_internal, 0);
-        // PM-2014-12-09: [[ Bug 14176 ]] Release and nullify the sound once it is done
-        t_clip->stop(True);
-        // PM-2014-12-22: [[ Bug 14269 ]] It plays no more, to prevent looping when play audioclip is followed by wait until the sound is done
-        MCAudioClip::setplaying(nil);
-    }
-}
-
-#endif
-
 ////////////////////////////////////////////////////////////////////////////////

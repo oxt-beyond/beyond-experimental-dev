@@ -54,7 +54,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #define FEATURE_PLATFORM_PLAYER
 #define FEATURE_PLATFORM_WINDOW
 #define FEATURE_PLATFORM_RECORDER
-#define FEATURE_PLATFORM_AUDIO
 #define FEATURE_NOTIFY 1
 
 #elif defined(_LINUX_DESKTOP)
