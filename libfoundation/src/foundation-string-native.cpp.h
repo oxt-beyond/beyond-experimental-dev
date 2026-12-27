@@ -1175,6 +1175,11 @@ bool MCNativeCharsFormatV(char_t*& r_string, uindex_t& r_size, const char *p_for
 #error "Implement MCCStringFormat"
 #endif
     
+	// OXT-Beyond: with a width that makes the text longer than an int can say, the C
+	//   library gives -1, which was taken for its length (format("%*d", 3000000000, 1))
+	if (t_count < 0 || t_count == INT_MAX)
+		return false;
+    
 	char_t *t_new_string;
 	if (!MCMemoryAllocate((size_t)(t_count + 1), t_new_string))
 		return false;

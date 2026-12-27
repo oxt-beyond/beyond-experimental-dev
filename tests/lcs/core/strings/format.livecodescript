@@ -148,6 +148,25 @@ on TestHalvesAsText
    TestAssertIs "text of -2.5 without places", (-2.5 + 0) & empty, _OnWindowsOrElsewhere("-3", "-2")
 end TestHalvesAsText
 
+-- With a width that no text can have the C library makes none. The engine took
+-- the -1 that it says then for the length of the text, and ended. LiveCode's
+-- 32-bit engines said that there is an error in what "get" got: 223.
+on TestFormatWidthThatNoTextHas
+   local tWidth, tError, tFormat
+   repeat for each item tWidth in "3000000000,-3000000000,1e308"
+      repeat for each item tFormat in "%*d,%*x,%0*d"
+         try
+            get format(tFormat, tWidth, 1)
+            put "no error" into tError
+         catch tError
+         end try
+         TestAssertIs tFormat && "with a width of" && tWidth, item 1 of line 1 of tError, 223
+      end repeat
+   end repeat
+   TestAssertIs "a width of 5", format("%*d", 5, 1), "    1"
+   TestAssertIs "a width of -5, which puts the spaces behind", format("%*d|", -5, 1), "1    |"
+end TestFormatWidthThatNoTextHas
+
 -- The engine rounds to a number of places with a power of ten, which the C
 -- library of a newer Windows SDK works out differently in its last digit:
 -- round(2147483649, 2) would be 2147483648.999999 there.

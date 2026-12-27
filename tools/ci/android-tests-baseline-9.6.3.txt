@@ -754,6 +754,7 @@ lcs: core/strings/filter: TestFilterWithManyStars  # 9.6.3 takes a minute and mo
 lcs: core/strings/format: TestFormatManyFlags  # 9.6.3's engine stops the app: format with \x and one digit, or with many flags; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/format: TestFormatOneHexDigit  # 9.6.3's engine stops the app: format with \x and one digit, or with many flags; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/format: TestFormatWideIntegers # 9.6.3's engine cuts %d and its kin to 32 bits; OXT-Beyond's keeps the whole number (#583)
+- lcs: core/strings/format: TestFormatWidthThatNoTextHas  # 9.6.3's engine can end: format with a width that no text can have; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/held-in-different-ways: TestCommands  # 9.6.3 gives other answers for a text that had a special character in it before; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/strings/held-in-different-ways: TestExpressions  # 9.6.3 writes past its memory when it makes UTF-32 of an empty text after a script has gone through the words of one, and can go on; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/itemoffset: TestItemOffsetAfterItemsToSkip  # 9.6.3 gives 0 for the first item behind those to skip, with the wholeMatches; fixed in OXT-Beyond's engine (December 2026)
