@@ -1,0 +1,1 @@
+- Sound files: a WAV, AIFF or AU file that is damaged, or that was cut off, no longer crashes the engine when it is imported or played. A sound that is said to be longer than its file, as programs write one while they make it, ends where the file does (oxt-beyond/beyond-experimental-dev#NNN)

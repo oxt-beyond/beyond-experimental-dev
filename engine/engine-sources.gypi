@@ -244,6 +244,7 @@
 			# Group "Core - Objects"
 			'src/aclip.h',
 			'src/aclipexport.h',
+			'src/aclipimport.h',
 			'src/MCBlock.h',
 			'src/button.h',
 			'src/card.h',
@@ -296,6 +297,7 @@
             'src/widget-ref.h',
 			'src/aclip.cpp',
 			'src/aclipexport.cpp',
+			'src/aclipimport.cpp',
 			'src/block.cpp',
 			'src/button.cpp',
 			'src/buttondraw.cpp',
@@ -1135,6 +1137,7 @@
 			'test/test_theme_geometry.cpp',
 			'test/test_tooltip_placement.cpp',
 			'test/test_playing.cpp',
+			'test/test_sound_files.cpp',
 			'test/test_property_lookup.cpp',
 			'test/test_pending_messages.cpp',
 			'test/test_notification_queue.cpp',

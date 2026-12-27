@@ -33,6 +33,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "stack.h"
 #include "aclip.h"
 #include "aclipexport.h"
+#include "aclipimport.h"
 #include "player.h"
 #include "card.h"
 #include "param.h"
@@ -188,7 +189,7 @@ MCAudioClip::~MCAudioClip()
 		setplaying(nil);
 	}
 	delete[] samples; /* Allocated with new[] */
-	delete osamples;
+	delete[] osamples;
 #ifdef TARGET_PLATFORM_LINUX
 	if ( x11audio != NULL )
 		delete x11audio ;
@@ -534,115 +535,23 @@ Boolean MCAudioClip::import(MCStringRef fname, IO_handle stream)
 	if (size == 0)
 		return False;
 	samples = new (nothrow) int1[size];
-	if (IO_read(samples, size, stream) != IO_NORMAL)
+	if (samples == NULL || IO_read(samples, size, stream) != IO_NORMAL)
 		return False;
-	if (strnequal((char*)samples, ".snd", 4))
-	{
-		uint4 *header = (uint4 *)samples;
-		uint4 start = swap_uint4(&header[1]);
-		size -= start;
-		rate = swap_uint4(&header[4]);
-		nchannels = swap_uint4(&header[5]);
-		switch (swap_uint4(&header[3]))
-		{
-		case 0:
-		case 1:
-			swidth = 1;
-			format = AF_MULAW;
-			break;
-		case 2:
-			swidth = 1;
-			break;
-		case 3:
-			swidth = 2;
-			break;
-		case 4:
-		case 5:
-			swidth = 3;
-			break;
-		}
-		memmove(samples, &samples[start], size);
-	}
-	else
-	{
-		if (strnequal((char*)samples, "FORM", 4)
-		        || strnequal((char*)&samples[8], "AIFF", 4))
-		{
-			int1 *sptr = &samples[12];
-			while (True)
-			{
-				uint4 length;
-				memcpy((char *)&length, sptr + 4, 4);
-				swap_uint4(&length);
-				if (strnequal((char*)sptr, "COMM", 4))
-				{
-					memcpy((char *)&nchannels, sptr + 8, 2);
-					memcpy((char *)&swidth, sptr + 14, 2);
-					swap_uint2(&nchannels);
-					swap_uint2(&swidth);
-					swidth >>= 3;
-					rate = (int4)MCU_stoIEEE((char *)(sptr + 16));
-				}
-				else
-					if (strnequal((char*)sptr, "SSND", 4))
-					{
-						size = length - 8;
-						memmove(samples, sptr + 12, size);
-						break;
-					}
-				sptr += length + (length & 1) + 8;
-			}
-		}
-		else
-			if (strnequal((char*)samples, "RIFF", 4)
-			        && strnequal((char*)&samples[8], "WAVE", 4))
-			{
-				uint4 fsize = size;
-				uint4 skip = 0;
-				MCswapbytes = !MCswapbytes;
-				while (!strnequal((char*)&samples[12 + skip], "fmt ", 4))
-				{
-					memcpy((char *)&size, &samples[16 + skip], 4);
-					swap_uint4(&size);
-					skip += size + 8;
-					if (skip + 12 > fsize)
-					{
-						MCswapbytes = !MCswapbytes;
-						return False;
-					}
-				}
-				memcpy((char *)&nchannels, &samples[22 + skip], 2);
-				swap_uint2(&nchannels);
-				memcpy((char *)&swidth, &samples[34 + skip], 2);
-				swap_uint2(&swidth);
-				swidth >>= 3;
-				memcpy((char *)&rate, &samples[24 + skip], 2);
-				swap_uint2(&rate);
-				memcpy((char *)&size, &samples[16 + skip], 4);
-				swap_uint4(&size);
-				skip += size + 8;
-				while (!strnequal((char*)&samples[12 + skip], "data", 4))
-				{
-					memcpy((char *)&size, &samples[16 + skip], 4);
-					swap_uint4(&size);
-					skip += size + 8;
-					if (skip + 12 > fsize)
-					{
-						MCswapbytes = !MCswapbytes;
-						return False;
-					}
-				}
-				memcpy((char *)&size, &samples[16 + skip], 4);
-				swap_uint4(&size);
-				format = AF_ULINEAR;
-				memmove(samples, &samples[20 + skip], size);
-				MCswapbytes = !MCswapbytes;
-			}
-			else
-			{
-				rate = 11000;
-			}
-	}
+
+	MCAudioFileSound t_sound;
+	t_sound . format = format;
+	t_sound . channels = nchannels;
+	t_sound . width = swidth;
+	t_sound . rate = rate;
+	if (!MCAudioDecodeFile((const uint8_t *)samples, size, t_sound))
+		return False;
+	memmove(samples, samples + t_sound . start, t_sound . size);
+	size = (uint4)t_sound . size;
+	format = t_sound . format;
+	nchannels = t_sound . channels;
+	swidth = t_sound . width;
+	rate = t_sound . rate;
+
     uindex_t t_sep;
     MCStringRef t_fname;
     if (MCStringLastIndexOfChar(fname, PATH_SEPARATOR, UINDEX_MAX, kMCCompareExact, t_sep))
@@ -1150,7 +1059,7 @@ IO_stat MCAudioClip::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint
 	if (osamples != NULL)
 	{
 		size = osize;
-		delete samples;
+		delete[] samples;
 		samples = osamples;
 		osamples = NULL;
 		format = oformat;
@@ -1186,7 +1095,10 @@ IO_stat MCAudioClip::load(IO_handle stream, uint32_t version)
 		return checkloadstat(stat);
 	if (size != 0)
 	{
+		// (A damaged stack can say more than there is memory for)
 		samples = new (nothrow) int1[size];
+		if (samples == NULL)
+			return checkloadstat(IO_ERROR);
 		if ((stat = IO_read(samples, size, stream)) != IO_NORMAL)
 			return checkloadstat(stat);
 	}
