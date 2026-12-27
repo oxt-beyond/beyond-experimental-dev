@@ -1,2 +1,5 @@
 - `convert tDate to long long date`, and what else has half of a second form in it, as `to abbreviated short time` and `to date and time and date`, gives the first form. It ended the engine (oxt-beyond/beyond-experimental-dev#NNN)
 - `convert`, `is a date`, `the date` and `the time` take less time: `is a date` half to two thirds of the time that it took before, `convert` from the seconds a third, and `the date` two fifths (oxt-beyond/beyond-experimental-dev#NNN)
+- Seconds before 1970 are the right date on Linux, on Android and in web pages: `convert tSeconds from seconds to ...` gave a date that was one second late (oxt-beyond/beyond-experimental-dev#NNN)
+- On Linux, a time in the hour that comes twice when the clocks are put back is always the first of the two, and 2:30 that does not come when they are put forward is 3:30. Which one it was depended on the date that was converted before (oxt-beyond/beyond-experimental-dev#NNN)
+- The weekdays of dates in the year 0 and before it are right (oxt-beyond/beyond-experimental-dev#NNN)

@@ -182,7 +182,7 @@ TEST(time64, timegm_is_the_host_s)
 	}
 }
 
-// Inside the native range LocalTime and MkTime are the C library's, untouched
+// Inside the native range LocalTime is the C library's, untouched
 TEST(time64, inside_the_range_the_c_library_answers)
 {
 	for (size_t z = 0; z < sizeof(kZones) / sizeof(kZones[0]); z++)
@@ -228,10 +228,8 @@ TEST(time64, after_2038_local_time_is_the_64_bit_one)
 	}
 }
 
-TEST(time64, after_2038_mktime_is_the_64_bit_one)
+static void ExpectMkTimeIsTheHosts(int64_t p_from, int64_t p_to)
 {
-	if (!HostHas64BitTime())
-		return;
 	for (size_t z = 0; z < sizeof(kZones) / sizeof(kZones[0]); z++)
 	{
 		if (!ZoneInstalled(kZones[z]))
@@ -242,7 +240,7 @@ TEST(time64, after_2038_mktime_is_the_64_bit_one)
 		{
 			// a wall clock time, as a date and time a script converts
 			struct tm t_wall;
-			int64_t t_seconds = NextSeconds(t_state, SecondsOf(2038, 1, 1), SecondsOf(2401, 1, 1));
+			int64_t t_seconds = NextSeconds(t_state, p_from, p_to);
 			ASSERT_TRUE(MCTime64::GmTime(t_seconds, t_wall));
 			t_wall.tm_isdst = -1;
 
@@ -256,21 +254,33 @@ TEST(time64, after_2038_mktime_is_the_64_bit_one)
 			{
 				// The hour a clock is put back through comes twice, and
 				// which of the two glibc takes depends on the calls made
-				// before; the other is as good, if it is that wall clock too.
+				// before. Ours is always the first.
+				EXPECT_LT(t, (int64_t)t_expected);
 				time_t t_native = (time_t)t;
 				struct tm t_other;
 				ASSERT_TRUE(localtime_r(&t_native, &t_other) != NULL);
 				EXPECT_TRUE(t_other.tm_hour == t_host.tm_hour && t_other.tm_min == t_host.tm_min &&
-							t_other.tm_mday == t_host.tm_mday && t_other.tm_isdst != t_host.tm_isdst)
+							t_other.tm_mday == t_host.tm_mday && t_other.tm_gmtoff > t_host.tm_gmtoff)
 						<< kZones[z] << " " << t_seconds << ": " << t_expected << " and " << t;
 				ExpectSameTm(t_other, t_ours, t);
 			}
 			else
 				ExpectSameTm(t_host, t_ours, t);
-			if (HasFailure())
+			if (testing::Test::HasFailure())
 				return;
 		}
 	}
+}
+
+TEST(time64, inside_the_range_mktime_is_the_c_library_s)
+{
+	ExpectMkTimeIsTheHosts(SecondsOf(1902, 1, 1), SecondsOf(2038, 1, 1));
+}
+
+TEST(time64, after_2038_mktime_is_the_64_bit_one)
+{
+	if (HostHas64BitTime())
+		ExpectMkTimeIsTheHosts(SecondsOf(2038, 1, 1), SecondsOf(2401, 1, 1));
 }
 
 // Before 1902 universal time is exact, and a local time and its mktime go
@@ -315,41 +325,60 @@ TEST(time64, utc_local_time_is_universal_time_everywhere)
 	}
 }
 
-// The skipped and the repeated hour after 2038, with tm_isdst given: these
-// glibc answers the same way every time
-TEST(time64, after_2038_mktime_with_isdst_is_the_64_bit_one)
+// The hour that comes twice and the one that does not come are read as if the
+// clocks had not been changed yet, whatever was asked before. With tm_isdst
+// given, glibc answers the same way every time
+TEST(time64, an_hour_that_comes_twice_or_not_at_all)
 {
-	if (!HostHas64BitTime())
-		return;
-	static const struct { const char *zone; int y, mo, d, h, mi; } kCases[] =
+	static const struct { const char *zone; int y, mo, d, h, mi; bool twice; } kCases[] =
 	{
-		{ "America/New_York", 2040, 11, 4, 1, 30 }, { "America/New_York", 2040, 3, 11, 2, 30 },
-		{ "Europe/London", 2040, 10, 28, 1, 30 }, { "Europe/London", 2040, 3, 25, 1, 30 },
-		{ "Australia/Sydney", 2040, 4, 1, 2, 30 }, { "Australia/Sydney", 2040, 10, 7, 2, 30 },
-		{ "America/Havana", 2040, 11, 4, 0, 2 }, { "America/Havana", 2040, 3, 11, 0, 30 },
-		{ "Australia/Lord_Howe", 2040, 4, 1, 1, 45 }, { "Australia/Lord_Howe", 2040, 10, 7, 2, 15 },
+		{ "America/New_York", 2026, 11, 1, 1, 30, true }, { "America/New_York", 2026, 3, 8, 2, 30, false },
+		{ "Europe/London", 2026, 10, 25, 1, 30, true }, { "Europe/London", 2026, 3, 29, 1, 30, false },
+		{ "Australia/Sydney", 2026, 4, 5, 2, 30, true }, { "Australia/Sydney", 2026, 10, 4, 2, 30, false },
+		{ "America/Havana", 2026, 11, 1, 0, 2, true }, { "America/Havana", 2026, 3, 8, 0, 30, false },
+		{ "Australia/Lord_Howe", 2026, 4, 5, 1, 45, true }, { "Australia/Lord_Howe", 2026, 10, 4, 2, 15, false },
+		{ "America/New_York", 2040, 11, 4, 1, 30, true }, { "America/New_York", 2040, 3, 11, 2, 30, false },
+		{ "Europe/London", 2040, 10, 28, 1, 30, true }, { "Europe/London", 2040, 3, 25, 1, 30, false },
+		{ "Australia/Sydney", 2040, 4, 1, 2, 30, true }, { "Australia/Sydney", 2040, 10, 7, 2, 30, false },
+		{ "America/Havana", 2040, 11, 4, 0, 2, true }, { "America/Havana", 2040, 3, 11, 0, 30, false },
+		{ "Australia/Lord_Howe", 2040, 4, 1, 1, 45, true }, { "Australia/Lord_Howe", 2040, 10, 7, 2, 15, false },
 	};
 	for (size_t i = 0; i < sizeof(kCases) / sizeof(kCases[0]); i++)
 	{
-		if (!ZoneInstalled(kCases[i].zone))
+		if (!ZoneInstalled(kCases[i].zone) || (kCases[i].y > 2037 && !HostHas64BitTime()))
 			continue;
 		SetZone t_zone(kCases[i].zone);
-		for (int t_isdst = 0; t_isdst <= 1; t_isdst++)
+		struct tm t_wall;
+		memset(&t_wall, 0, sizeof(t_wall));
+		t_wall.tm_year = kCases[i].y - 1900;
+		t_wall.tm_mon = kCases[i].mo - 1;
+		t_wall.tm_mday = kCases[i].d;
+		t_wall.tm_hour = kCases[i].h;
+		t_wall.tm_min = kCases[i].mi;
+
+		struct tm t_host = t_wall;
+		t_host.tm_isdst = kCases[i].twice ? 1 : 0;
+		int64_t t_expected = (int64_t)mktime(&t_host);
+		for (int t_month = 0; t_month < 12; t_month++)
 		{
-			struct tm t_host;
-			memset(&t_host, 0, sizeof(t_host));
-			t_host.tm_year = kCases[i].y - 1900;
-			t_host.tm_mon = kCases[i].mo - 1;
-			t_host.tm_mday = kCases[i].d;
-			t_host.tm_hour = kCases[i].h;
-			t_host.tm_min = kCases[i].mi;
-			t_host.tm_isdst = t_isdst;
-			struct tm t_ours = t_host;
-			time_t t_expected = mktime(&t_host);
-			int64_t t;
-			ASSERT_TRUE(MCTime64::MkTime(t_ours, t, kMin32, kMax32));
-			EXPECT_EQ((int64_t)t_expected, t) << "case " << i << " isdst " << t_isdst;
-			ExpectSameTm(t_host, t_ours, t);
+			struct tm t_before;
+			memset(&t_before, 0, sizeof(t_before));
+			t_before.tm_year = 2020 - 1900;
+			t_before.tm_mon = t_month;
+			t_before.tm_mday = 15;
+			t_before.tm_isdst = -1;
+			mktime(&t_before);
+
+			// as on 32-bit Linux, and as on 64-bit Linux
+			for (int t_bits = 32; t_bits <= (HostHas64BitTime() ? 64 : 32); t_bits += 32)
+			{
+				struct tm t_ours = t_wall;
+				t_ours.tm_isdst = -1;
+				int64_t t;
+				ASSERT_TRUE(MCTime64::MkTime(t_ours, t, t_bits == 32 ? kMin32 : INT64_MIN, t_bits == 32 ? kMax32 : INT64_MAX));
+				EXPECT_EQ(t_expected, t) << "case " << i << " after month " << t_month << ", " << t_bits << " bits";
+				ExpectSameTm(t_host, t_ours, t);
+			}
 		}
 	}
 }

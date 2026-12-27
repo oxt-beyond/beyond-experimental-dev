@@ -511,15 +511,7 @@ private:
 // The number of the weekday, 1 for Sunday
 int4 weekday_of(const MCDateTime& p_datetime)
 {
-	uint4 t_year = p_datetime . year;
-	uint4 t_month = p_datetime . month;
-	uint4 t_day = p_datetime . day;
-	if (t_month < 3)
-	{
-		t_month += 12;
-		t_year -= 1;
-	}
-	return 1 + (t_day + (2 * t_month) + (6 * (t_month + 1) / 10) + t_year + t_year / 4 - t_year / 100 + t_year / 400 + 1) % 7;
+	return 1 + MCCalendar::WeekdayFromDays(MCCalendar::DaysFromCivil(p_datetime . year, p_datetime . month, p_datetime . day));
 }
 
 }

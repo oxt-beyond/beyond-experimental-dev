@@ -29,6 +29,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "date.h"
 
+#include <math.h>
 #include <sys/time.h>
 #include <time.h>
 
@@ -59,7 +60,19 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #define kSysTime64Min ((int64_t)INT32_MIN)
 #define kSysTime64Max ((int64_t)INT32_MAX)
 #define SYS_TIME64 1
-#elif defined(_LINUX_DESKTOP) || defined(_LINUX_SERVER) || defined(_DARWIN_SERVER) || defined(_ANDROID_MOBILE)
+#elif defined(_LINUX_DESKTOP) || defined(_LINUX_SERVER)
+// OXT-Beyond: 64-bit Linux. Only mktime is not the C library's: what glibc
+// gives in the hour that comes twice, or not at all, when the clocks are
+// changed depends on the dates that were converted before.
+#include <time.h>
+#include "mctime64.h"
+#define sys_time_t time_t
+#define kSysTime64Min INT64_MIN
+#define kSysTime64Max INT64_MAX
+#define sys_localtime localtime
+#define sys_gmtime gmtime
+#define sys_timegm timegm
+#elif defined(_DARWIN_SERVER) || defined(_ANDROID_MOBILE)
 #include <time.h>
 #define sys_time_t time_t
 #define sys_localtime localtime
@@ -106,10 +119,9 @@ static time_t em_timegm(struct tm *x_tm)
 }
 #endif
 
-#if defined(SYS_TIME64)
-// The calls below in 64 bits, as the C library makes them: a failed mktime or
-// timegm returns -1 and leaves tm_wday as it was (the callers set it to -1),
-// and gmtime and localtime return a static tm, or NULL.
+#if defined(_LINUX_DESKTOP) || defined(_LINUX_SERVER)
+// As the C library's: a failed mktime returns -1 and leaves tm_wday as it was
+// (the callers set it to -1)
 static sys_time_t sys_mktime(struct tm *x_tm)
 {
 	int64_t t;
@@ -119,7 +131,12 @@ static sys_time_t sys_mktime(struct tm *x_tm)
 	*x_tm = t_tm;
 	return t;
 }
+#endif
 
+#if defined(SYS_TIME64)
+// The calls below in 64 bits, as the C library makes them: a failed timegm
+// returns -1 and leaves tm_wday as it was, and gmtime and localtime return a
+// static tm, or NULL.
 static sys_time_t sys_timegm(struct tm *x_tm)
 {
 	int64_t t;
@@ -333,15 +350,16 @@ bool MCS_datetimetoseconds(const MCDateTime& x_datetime, double& r_seconds)
 
 bool MCS_secondstodatetime(double p_seconds, MCDateTime& r_datetime)
 {
-#if defined(SYS_TIME64)
 	// Beyond the years an int holds there is no date (and the cast would be
 	// undefined)
 	if (!(p_seconds > -67767976233532800.0 && p_seconds < 67767976233532800.0))
 		return false;
-#endif
-	sys_time_t 
-	t = (sys_time_t)(p_seconds + 0.5);
-	
+
+	// To the nearest second. (A cast alone goes towards 1970, so that every date before it
+	// came out one second late.)
+	sys_time_t t;
+	t = (sys_time_t)floor(p_seconds + 0.5);
+
 	struct tm *tmp;
 	
 	tmp = sys_gmtime(&t);

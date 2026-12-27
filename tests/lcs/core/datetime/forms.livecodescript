@@ -166,3 +166,63 @@ on TestHalfOfASecondForm
    convert tValue from long short date to dateItems
    TestAssertIs "from long short date", tValue && the result, "3/5/26 invalid date"
 end TestHalfOfASecondForm
+
+on TestSecondsBefore1970
+   -- Everywhere but on Windows and macOS each of them came out one second late
+   local tSeconds, tValue
+   repeat for each item tSeconds in "0,-1,-2,-59,-60,-3600,-86399,-86400,-86401,-1000000000,-2208988800,-6000000000"
+      put tSeconds into tValue
+      convert tValue from seconds to dateItems
+      convert tValue from dateItems to seconds
+      TestAssertIs "there and back:" && tSeconds, tValue, tSeconds
+   end repeat
+
+   -- (in universal time, so that the answers hold in every time zone)
+   put -1 into tValue
+   convert tValue from seconds to internet date
+   put "Wed, 31 Dec 1969 23:59:59 +0000" into tSeconds
+   convert tSeconds from internet date to seconds
+   TestAssertIs "the last second of 1969", tSeconds, -1
+   convert tValue from internet date to seconds
+   TestAssertIs "as an internet date", tValue, -1
+end TestSecondsBefore1970
+
+on TestWeekdaysBeforeTheYearOne
+   -- The calendar comes again after 400 years, also in the year 0 and before it
+   local tDay, tEarly, tLate
+   repeat for each item tDay in "1:1,1:31,2:28,2:29,3:1,7:14,12:31"
+      replace ":" with comma in tDay
+      put _Converted("0000," & tDay & ",12,0,0,1", "long date") into tEarly
+      put _Converted("0400," & tDay & ",12,0,0,1", "long date") into tLate
+      TestAssertIs "the year 0," && tDay, word 1 to 3 of tEarly, word 1 to 3 of tLate
+      put _Converted("-0400," & tDay & ",12,0,0,1", "long date") into tEarly
+      TestAssertIs "the year -400," && tDay, word 1 to 3 of tEarly, word 1 to 3 of tLate
+   end repeat
+end TestWeekdaysBeforeTheYearOne
+
+on TestAnHourThatComesTwice
+   -- When the clocks go back, 1:30 comes twice. It is the first one, whatever was converted
+   -- before: Linux took the one that fitted the date before. (Only there can a script give
+   -- the engine another time zone.)
+   TestSkipIfNot "platform", "Linux"
+   local tZone, tDay, tOther, tValue, tAnswers
+   put $TZ into tZone
+   put "EST5EDT,M3.2.0,M11.1.0" into $TZ
+   repeat for each item tDay in "7/1/2026,1/1/2026"
+      repeat for each item tValue in "11/1/2026 12:59 AM,11/1/2026 1:30 AM,11/1/2026 2:00 AM,3/8/2026 1:59 AM,3/8/2026 2:30 AM,3/8/2026 3:00 AM"
+         put tDay into tOther
+         convert tOther to seconds
+         convert tValue to seconds
+         put tValue & comma after tAnswers
+      end repeat
+      put return after tAnswers
+   end repeat
+   if tZone is empty then
+      delete variable $TZ
+   else
+      put tZone into $TZ
+   end if
+   get "1793509140,1793511000,1793516400,1772953140,1772955000,1772953200,"
+   TestAssertIs "after a day in summer", line 1 of tAnswers, it
+   TestAssertIs "after a day in winter", line 2 of tAnswers, it
+end TestAnHourThatComesTwice

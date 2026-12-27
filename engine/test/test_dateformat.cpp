@@ -28,7 +28,6 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "parsedef.h"
 
 #include "dateformat.h"
-#include "calendardays.h"
 
 #include <string>
 
@@ -305,12 +304,16 @@ TEST_F(dateformat, days_that_follow_on)
 		ASSERT_EQ(memcmp(&t_day, &t_next, sizeof(t_day)), 0) << t_next.year << "-" << t_next.month << "-" << t_next.day;
 
 		// (1 January 1600 was a Saturday)
-		MCAutoStringRef t_text;
-		ASSERT_TRUE(MCDateTimeWrite(english, *english.date_formats[0], t_day, &t_text));
-		ASSERT_EQ(MCCalendar::WeekdayFromDays(MCCalendar::DaysFromCivil(t_day.year, t_day.month, t_day.day)), (6 + i) % 7);
+		ASSERT_EQ(Write("%w", t_day), std::to_string((6 + i) % 7 + 1)) << t_day.year << "-" << t_day.month << "-" << t_day.day;
 	}
 	EXPECT_EQ(t_day.year, 2399);
 	EXPECT_EQ(Write("%w %A", { 1600, 1, 1, 0, 0, 0, 0 }), "7 Saturday");
+
+	// 400 years are 20,871 weeks, before the year 1, too
+	EXPECT_EQ(Write("%A", { 0, 1, 1, 0, 0, 0, 0 }), "Saturday");
+	EXPECT_EQ(Write("%A", { -400, 1, 1, 0, 0, 0, 0 }), "Saturday");
+	EXPECT_EQ(Write("%A", { -1, 12, 31, 0, 0, 0, 0 }), "Friday");
+	EXPECT_EQ(Write("%A", { -44, 3, 15, 0, 0, 0, 0 }), "Thursday");
 }
 
 TEST_F(dateformat, parts_that_no_date_has)

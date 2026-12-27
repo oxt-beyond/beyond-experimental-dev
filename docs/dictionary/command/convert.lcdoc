@@ -127,9 +127,18 @@ in the <sql> format is read only when `from sql date` names it.
 >*Note:* If you convert a date without a time to a form that includes
 > the time, the time will be given as midnight local time.
 
+>*Note:* When the clocks are put back after daylight saving time, one
+> hour comes twice, and when they are put forward, one hour does not
+> come. A local time in such an hour is taken as if the clocks had not
+> been changed yet: the first of the two hours, and 2:30 AM that does not
+> come is 3:30 AM. On Windows it is taken as if they had been changed
+> already: the second of the two, and 1:30 AM. To be sure of a moment,
+> keep it in seconds or as an internet date.
+
 >*Note:* The range of dates that the <convert> <command> can handle is
-> limited by the operating system's date routines. In particular,
-> Windows systems are limited to dates after 1/1/1970.
+> limited by the operating system's date routines. (The engine that
+> OXT-Beyond started from could not convert dates before 1970 on
+> Windows.)
 
 References: sort container (command), time (function),
 dateFormat (function), milliseconds (function), date (function),
