@@ -290,7 +290,12 @@ bool MCField::doexport(MCFieldExportFlags p_flags, MCParagraph *p_paragraphs, in
 
 						// If the last index in the block is after first offset, then this
 						// must be the line.
-						if (t_last -> GetOffset() + t_last -> GetLength() > t_first_offset)
+						// OXT-Beyond: Or it is the last line. When the part begins where
+						//   the paragraph's text ends ("the formattedText of char 6 to 8"
+						//   of a field whose first line has 5), no line goes on behind
+						//   first offset, and this went round and round.
+						if (t_last -> GetOffset() + t_last -> GetLength() > t_first_offset ||
+							t_line -> next() == t_lines)
 							break;
 							
 						// MW-2013-09-02: [[ Bug 11144 ]] Make sure we advance to the next line,

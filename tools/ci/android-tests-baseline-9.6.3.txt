@@ -301,6 +301,11 @@ lcs: core/field/flaggedRanges-of-chunks: TestFlaggedRangesOfNothing  # 9.6.3's e
 lcs: core/field/flaggedRanges-of-chunks: TestFlaggedRangesOfStyledCharacters  # 9.6.3 counts the flaggedRanges of a part of a field from the wrong character; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/flaggedRanges-of-chunks: TestFlaggedRangesOfWideCharacters  # 9.6.3 counts the flaggedRanges of a part of a field from the wrong character; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/flaggedRanges: TestARangeThatEndsBeforeItStarts  # 9.6.3's engine stops the app; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/field/formatted-text: TestFormattedStyledTextFromTheEndOfALine  # 9.6.3's engine never comes back: the formattedText of a part that begins where a line's text ends; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/field/formatted-text: TestFormattedTextAtTheEndOfAList  # 9.6.3's engine never comes back: the formattedText of a part that begins where a line's text ends; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/field/formatted-text: TestFormattedTextFromTheEndOfALine  # 9.6.3's engine never comes back: the formattedText of a part that begins where a line's text ends; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/field/formatted-text: TestFormattedTextOfEachPart  # 9.6.3's engine never comes back: the formattedText of a part that begins where a line's text ends; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/field/formatted-text: TestFormattedTextOfEachPartOfBrokenLines  # 9.6.3's engine never comes back: the formattedText of a part that begins where a line's text ends; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/formattedBaseline: TestBaselineIsInsideItsLine  # the formattedBaseline of a field line, new in #665; 9.6.3 reads it as a custom property
 lcs: core/field/formattedBaseline: TestBaselineKeepsACustomPropertyOfItsName  # the formattedBaseline of a field line, new in #665; 9.6.3 reads it as a custom property
 lcs: core/field/formattedBaseline: TestBaselineMovesWithMarginScrollAndSize  # the formattedBaseline of a field line, new in #665; 9.6.3 reads it as a custom property
