@@ -1,0 +1,158 @@
+name: Pictures of the screen (temporary)
+
+on:
+  push:
+    branches: [claude/project-thread-vh7n3n]
+
+permissions:
+  contents: read
+  actions: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  engine:
+    name: Engine (arm64)
+    if: contains(github.event.head_commit.message, '[engine]')
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      ARCH: arm64
+      TARGET_ARCH: arm64
+      XCODE_TARGET_SDK: macosx
+      XCODE_HOST_SDK: macosx
+      PREBUILT_MAC_ARCHS: arm64
+      MODE: release
+      BUILDTYPE: Release
+      XCODE_VERSION: '16.4'
+      XCODEBUILD_FLAGS: -IDEBuildingContinueBuildingAfterErrors=YES
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Select Xcode
+        run: sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+      - name: Choose the JDK
+        run: echo "JAVA_SDK=$JAVA_HOME_17_arm64" >> "$GITHUB_ENV"
+      - name: Compute the prebuilt libraries cache key
+        id: prebuilt-key
+        run: |
+          scripts=$(cat prebuilt/versions/* prebuilt/scripts/*.sh prebuilt/scripts/*.inc \
+                        prebuilt/build-libraries.sh prebuilt/package-libs.sh \
+                        prebuilt/thirdparty.gyp config/*.gypi | shasum -a 256 | cut -c1-16)
+          thirdparty=$(git rev-parse HEAD:thirdparty | cut -c1-12)
+          gyp=$(git rev-parse HEAD:gyp | cut -c1-8)
+          echo "key=prebuilt-mac-${ARCH}-xcode${XCODE_VERSION}-${scripts}-${thirdparty}-gyp${gyp}" >> "$GITHUB_OUTPUT"
+      - name: Restore prebuilt libraries
+        id: prebuilt-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: prebuilt/packaged
+          key: ${{ steps.prebuilt-key.outputs.key }}
+      - name: Build OpenSSL and ICU from source
+        if: steps.prebuilt-cache.outputs.cache-hit != 'true'
+        working-directory: prebuilt
+        run: |
+          export PREBUILT_MAKE_JOBS="$(sysctl -n hw.ncpu)"
+          PREBUILT_BUILD_LIBS="openssl icu" ./build-libraries.sh mac universal
+          ./package-libs.sh mac universal
+      - name: Build the Thirdparty libraries from thirdparty/
+        if: steps.prebuilt-cache.outputs.cache-hit != 'true'
+        working-directory: prebuilt
+        env:
+          PREBUILT_MAC_LIBS: OpenSSL ICU
+          PREBUILT_SKIP_VERIFY: '1'
+        run: |
+          export PREBUILT_LOCAL_DIR="$PWD/packaged"
+          PREBUILT_BUILD_LIBS=thirdparty ./build-libraries.sh mac universal
+          ./package-libs.sh mac universal
+      - name: Save prebuilt libraries to the cache
+        if: steps.prebuilt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: prebuilt/packaged
+          key: ${{ steps.prebuilt-key.outputs.key }}
+      - name: Fetch prebuilt libraries
+        run: |
+          echo "PREBUILT_LOCAL_DIR=$PWD/prebuilt/packaged" >> "$GITHUB_ENV"
+          echo "PREBUILT_SKIP_VERIFY=1" >> "$GITHUB_ENV"
+          cd prebuilt
+          PREBUILT_LOCAL_DIR="$PWD/packaged" PREBUILT_SKIP_VERIFY=1 ./fetch-libraries.sh mac
+      - name: Configure
+        run: ./config.sh --platform mac
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project build-mac/livecode/livecode.xcodeproj \
+            -configuration Release -target default \
+            -jobs "$(sysctl -n hw.ncpu)" $XCODEBUILD_FLAGS 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" \
+            | grep -E '(error|\*\* BUILD|Undefined symbols|duplicate symbol|referenced from|^ld: |mac-snapshot.*warning)' || true
+          grep -q '\*\* BUILD SUCCEEDED \*\*' "$RUNNER_TEMP/xcodebuild.log"
+      - name: Package the standalone engine
+        run: tar -C _build/mac/Release -cJf standalone.tar.xz Standalone-Community.app
+      - uses: actions/upload-artifact@v7
+        with:
+          name: standalone
+          path: standalone.tar.xz
+          retention-days: 7
+          compression-level: 0
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: xcodebuild-log
+          path: ${{ runner.temp }}/xcodebuild.log
+          retention-days: 7
+
+  check:
+    name: Snapshot check (${{ matrix.runner }})
+    needs: engine
+    if: ${{ !cancelled() && needs.engine.result != 'failure' && contains(github.event.head_commit.message, '[check]') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, xcode-27]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools
+      - uses: actions/download-artifact@v8
+        with:
+          name: standalone
+          path: ${{ runner.temp }}/engine
+          run-id: ${{ needs.engine.result == 'success' && github.run_id || '52086299183' }}
+          github-token: ${{ github.token }}
+      - name: A Dock out of the way, and windows that stay when the desktop is clicked
+        run: |
+          tar -xJf "$RUNNER_TEMP/engine/standalone.tar.xz" -C "$RUNNER_TEMP/engine"
+          defaults write com.apple.dock autohide -bool true
+          defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -bool false
+          killall Dock WindowManager || true
+          sleep 5
+      - name: What the pointer is
+        run: |
+          clang++ -std=c++17 -mmacosx-version-min=11.0 -framework Cocoa -o "$RUNNER_TEMP/cursor" tools/ci/probe/cursor.mm && "$RUNNER_TEMP/cursor" || true
+      - name: Record what comes
+        run: |
+          mkdir -p "$RUNNER_TEMP/rec"
+          python3 tools/ci/snapshot_check.py --record --folder "$RUNNER_TEMP/rec" \
+            --engine "$RUNNER_TEMP/engine/Standalone-Community.app/Contents/MacOS/Standalone-Community" 2>&1 | tee "$RUNNER_TEMP/rec/log.txt"
+      - name: What came
+        if: always()
+        run: for f in "$RUNNER_TEMP"/rec/*.txt; do echo "=== $f"; cat "$f"; done
+      - name: What is on the screen then
+        if: always()
+        run: |
+          screencapture -x "$RUNNER_TEMP/rec/after.png" || true
+          ps -axo pid,ppid,comm | grep -i -E 'auth|warn|notif|tcc|replay' | tee "$RUNNER_TEMP/rec/ps.txt" || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: recorded-${{ matrix.runner }}
+          path: ${{ runner.temp }}/rec
+          retention-days: 7
