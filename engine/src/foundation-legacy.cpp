@@ -1527,12 +1527,20 @@ IO_stat MCArrayLoadFromStreamLegacy(MCArrayRef self, MCObjectInputStream& p_stre
 			switch((Value_format)(t_type - 1))
 			{
 			case VF_UNDEFINED:
-				t_value = kMCEmptyString;
+				// OXT-Beyond: Kept, as it is released below. Without that the
+				//   engine lost its empty string after some hundred of these.
+				t_value = MCValueRetain(kMCEmptyString);
 				break;
 			case VF_STRING:
 				{
 					uint32_t t_string_length;
 					t_stat = p_stream . ReadU32(t_string_length);
+
+					// OXT-Beyond: Damage, if it is longer than what is left:
+					//   refused before a buffer of it is made and filled with
+					//   zeros.
+					if (t_stat == IO_NORMAL && p_stream . IsTooLongToRead(t_string_length))
+						t_stat = IO_EOF;
 
 					char *t_string;
 					t_string = nil;

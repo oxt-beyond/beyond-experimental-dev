@@ -74,6 +74,11 @@ uint64_t MCObjectInputStream::GetFileRemaining(void)
 	return t_left + (m_bound - m_frontier);
 }
 
+bool MCObjectInputStream::IsTooLongToRead(uint32_t p_amount) const
+{
+	return uint64_t(p_amount) > uint64_t(m_bound - m_frontier) + m_remaining;
+}
+
 IO_stat MCObjectInputStream::Skip(uint32_t p_length)
 {
 	// Take into account the current frontier
@@ -285,7 +290,7 @@ IO_stat MCObjectInputStream::ReadStringRefNew(MCStringRef &r_value, bool p_suppo
 	//   engine wrote whole, so one longer than what is left of the block is
 	//   damage: refused before a buffer of it (up to 4 GiB, filled with
 	//   zeros) is made for a read that could not fill it.
-	if (uint64_t(t_length) > uint64_t(m_bound - m_frontier) + m_remaining)
+	if (IsTooLongToRead(t_length))
 		return IO_ERROR;
 
 	MCAutoArray<char> t_bytes;

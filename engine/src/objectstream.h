@@ -57,6 +57,11 @@ public:
 	//   that a bound made from it never refuses a file.
 	uint64_t GetFileRemaining(void);
 
+	// OXT-Beyond: Whether there are fewer bytes left in the block that this
+	//   stream reads. What is said to be longer is damage: no buffer is made
+	//   for it (it could be 4 GiB).
+	bool IsTooLongToRead(uint32_t p_amount) const;
+
 protected:
 	virtual IO_stat Fill(void);
 	

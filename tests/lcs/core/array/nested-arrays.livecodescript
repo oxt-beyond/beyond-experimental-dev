@@ -276,3 +276,37 @@ on TestSave
       delete file sFile
    end repeat
 end TestSave
+
+----------------------------------------------------------------
+-- The format of arrays before 7.0
+----------------------------------------------------------------
+
+-- An element with no value gave an empty text away that it did not hold, so that a few of
+-- them ended the engine some time later
+on TestOldFormatElementsWithoutAValue
+   local tBytes, tArray
+   put _Bytes("5,0,0,0,1") & _Times(_Bytes("1,0,0,0,2,107,0"), 1000) & _Bytes(0) into tBytes
+   repeat 20 times
+      put arrayDecode(tBytes) into tArray
+      TestAssert "a key with an empty value", the keys of tArray is "k" and tArray["k"] is empty
+      put empty into tArray
+   end repeat
+   TestAssert "an empty text is still one", char 2 to 1 of "abc" is empty and the length of "" is 0
+end TestOldFormatElementsWithoutAValue
+
+-- A text says how long it is, and there can be fewer bytes than that
+on TestOldFormatTextThatIsCutOff
+   local tBytes, tArray, tError, tLength
+   repeat for each line tLength in "0,0,0,9" & return & "0,1,0,0" & return & \
+         "127,255,255,255" & return & "255,255,255,255"
+      put _Bytes("5,0,0,0,1,2") & _Bytes(tLength) & _Bytes("107,0") & "abc" into tBytes
+      put empty into tError
+      put empty into tArray
+      try
+         put arrayDecode(tBytes) into tArray
+      catch tError
+      end try
+      TestAssert "a length of" && tLength, tError is not empty or tArray is empty or \
+            the keys of tArray is "k"
+   end repeat
+end TestOldFormatTextThatIsCutOff

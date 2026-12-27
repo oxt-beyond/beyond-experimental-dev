@@ -60,6 +60,7 @@ lcs: core/array/literals: TestWithArrayOperations
 - lcs: core/array/nested-arrays: TestDecodeMadeUpBytes  # 9.6.3 ends when there is no room on the stack for arrays that are in each other; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/array/nested-arrays: TestEncode  # 9.6.3 ends when there is no room on the stack for arrays that are in each other; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/array/nested-arrays: TestInACustomProperty  # 9.6.3 ends when there is no room on the stack for arrays that are in each other; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/array/nested-arrays: TestOldFormatElementsWithoutAValue  # 9.6.3 gives its empty text away for each element with no value, and ends when it is gone; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/array/nested-arrays: TestSave  # 9.6.3 ends when there is no room on the stack for arrays that are in each other; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/array/nested-arrays: TestTheyGo  # 9.6.3 ends when there is no room on the stack for arrays that are in each other; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/array/nested-arrays: TestUnionAndIntersect  # 9.6.3 ends when there is no room on the stack for arrays that are in each other; fixed in OXT-Beyond's engine (December 2026)
