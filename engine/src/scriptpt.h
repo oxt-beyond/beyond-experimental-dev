@@ -474,9 +474,9 @@ private:
 	// handler list sp declares them in
 	MCVariable *m_globals;
 	MCHandler *m_handler;
-	uint2 m_handler_declarations[3];
+	uindex_t m_handler_declarations[3];
 	MCHandlerlist *m_hlist;
-	uint2 m_hlist_declarations[3];
+	uindex_t m_hlist_declarations[3];
 
 	// MCNewSyntax's state outside this reading
 	bool m_outer_read;

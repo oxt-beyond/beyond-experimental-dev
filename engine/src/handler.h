@@ -54,12 +54,12 @@ class MCHandler
 	MCHandlerVarInfo *vinfo;
 	MCHandlerParamInfo *pinfo;
 	MCHandlerConstantInfo *cinfo;
-	uint2 nglobals;
-	uint2 npassedparams;
-	uint2 nparams;
-	uint2 nvnames;
-	uint2 npnames;
-	uint2 nconstants;
+	uindex_t nglobals;
+	uindex_t npassedparams;
+	uindex_t nparams;
+	uindex_t nvnames;
+	uindex_t npnames;
+	uindex_t nconstants;
 	uint2 executing;
 	uint2 firstline;
 	uint2 lastline;
@@ -97,11 +97,11 @@ public:
     // OXT-Beyond: defined here, so that it costs no call: the fast paths of
     // the compile step (variable.h, MCfastpaths) reach a local of the
     // handler's current call through it every time a statement runs.
-    MCVariable *getvar(uint2 index, Boolean isparam)
+    MCVariable *getvar(uindex_t index, Boolean isparam)
     {
         return isparam ? nullptr : vars[index];
     }
-    MCContainer *getcontainer(uint2 index, Boolean isparam);
+    MCContainer *getcontainer(uindex_t index, Boolean isparam);
     
 	integer_t getnparams(void);
     MCValueRef getparam(uindex_t p_index);
@@ -113,8 +113,8 @@ public:
 	// OXT-Beyond: the counts of the variables, constants and globals the
 	// handler declares, and taking back those declared since they were
 	// got, with their variables while the handler runs (MCNewSyntaxRetry)
-	void getdeclarations(uint2 r_counts[3]);
-	void undeclare(const uint2 p_counts[3]);
+	void getdeclarations(uindex_t r_counts[3]);
+	void undeclare(const uindex_t p_counts[3]);
 	bool getparamnames(MCListRef& r_list);
 	bool getparamnames_as_properlist(MCProperListRef& r_list);
 	bool getvariablenames(MCListRef& r_list);
@@ -181,12 +181,12 @@ public:
 	}
 
 	// OK-2010-01-14: [[Bug 6506]] - These two methods needed to support global watchedVariables
-	uint2 getnglobals(void) const
+	uindex_t getnglobals(void) const
 	{
 		return nglobals;
 	}
 
-	MCVariable *getglobal(uint2 p_index) const
+	MCVariable *getglobal(uindex_t p_index) const
 	{
 		return globals[p_index];
 	}

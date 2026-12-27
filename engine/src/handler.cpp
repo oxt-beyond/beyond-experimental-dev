@@ -136,7 +136,7 @@ Parse_stat MCHandler::newparam(MCScriptPoint& sp)
 	/* UNCHECKED */ MCNameCreate(*t_token_name, t_name);
 
 	// OK-2010-01-11: [[Bug 7744]] - Check existing parsed parameters for duplicates.
-	for (uint2 i = 0; i < npnames; i++)
+	for (uindex_t i = 0; i < npnames; i++)
 	{
 		if (MCNameIsEqualToCaseless(pinfo[i] . name, t_name))
 		{
@@ -345,13 +345,13 @@ Parse_stat MCHandler::parse(MCScriptPoint &sp, Boolean isprop)
 
 Exec_stat MCHandler::exec(MCExecContext& ctxt, MCParameter *plist)
 {
-	uint2 i;
+	uindex_t i;
 	MCParameter *tptr = plist;
 	if (prop && !array && plist != NULL)
 		plist = plist->getnext();
 	for (npassedparams = 0 ; tptr != NULL ; npassedparams++)
 		tptr = tptr->getnext();
-	uint2 newnparams = MCU_max(npassedparams, npnames);
+	uindex_t newnparams = MCU_max(npassedparams, npnames);
     
     // AL-2014-08-20: [[ ArrayElementRefParams ]] All handler params are now containers
 	MCContainer **newparams;
@@ -421,9 +421,9 @@ Exec_stat MCHandler::exec(MCExecContext& ctxt, MCParameter *plist)
     
 	MCContainer **oldparams = params;
 	MCVariable **oldvars = vars;
-	uint2 oldnparams = nparams;
-	uint2 oldnvnames = nvnames;
-	uint2 oldnconstants = nconstants;
+	uindex_t oldnparams = nparams;
+	uindex_t oldnvnames = nvnames;
+	uindex_t oldnconstants = nconstants;
 	params = newparams;
 	nparams = newnparams;
 	if (nvnames == 0)
@@ -554,7 +554,7 @@ Exec_stat MCHandler::exec(MCExecContext& ctxt, MCParameter *plist)
 	if (vars != NULL)
 	{
 		// The array may have grown while the handler ran (see newvar).
-		uint2 t_var_count = nvnames;
+		uindex_t t_var_count = nvnames;
 		while (nvnames--)
 		{
 			if (nvnames >= oldnvnames)
@@ -577,7 +577,7 @@ Exec_stat MCHandler::exec(MCExecContext& ctxt, MCParameter *plist)
 }
 
 
-MCContainer *MCHandler::getcontainer(uint2 index, Boolean isparam)
+MCContainer *MCHandler::getcontainer(uindex_t index, Boolean isparam)
 {
     return isparam ? params[index] : nil;
 }
@@ -607,7 +607,7 @@ MCVarref *MCHandler::getit(void)
 
 Parse_stat MCHandler::findvar(MCNameRef p_name, MCVarref **dptr)
 {
-	uint2 i;
+	uindex_t i;
 	for (i = 0 ; i < nvnames ; i++)
 		if (MCNameIsEqualToCaseless(p_name, vinfo[i] . name))
 		{
@@ -646,7 +646,10 @@ Parse_stat MCHandler::findvar(MCNameRef p_name, MCVarref **dptr)
 
 Parse_stat MCHandler::newvar(MCNameRef p_name, MCValueRef p_init, MCVarref **r_ref)
 {
-	MCU_realloc((char **)&vinfo, nvnames, nvnames + 1, sizeof(MCHandlerVarInfo));
+	// OXT-Beyond: there is room for as many as the next power of two is, so that the others
+	//   are not copied for each new one
+	if ((nvnames & (nvnames - 1)) == 0)
+		MCU_realloc((char **)&vinfo, nvnames, MCU_max(nvnames * 2, 1u), sizeof(MCHandlerVarInfo));
     vinfo[nvnames] . name = MCValueRetain(p_name);
 	if (p_init != nil)
 		/* UNCHECKED */ vinfo[nvnames] . init = MCValueRetain(p_init);
@@ -682,7 +685,7 @@ Parse_stat MCHandler::newvar(MCNameRef p_name, MCValueRef p_init, MCVarref **r_r
 
 Parse_stat MCHandler::findconstant(MCNameRef p_name, MCExpression **dptr)
 {
-	uint2 i;
+	uindex_t i;
 	for (i = 0 ; i < nconstants ; i++)
 		if (MCNameIsEqualToCaseless(p_name, cinfo[i].name))
 		{
@@ -723,7 +726,7 @@ bool MCHandler::getconstantnames_as_properlist(MCProperListRef& r_list)
 
 void MCHandler::newglobal(MCNameRef p_name)
 {
-	uint2 i;
+	uindex_t i;
 	for (i = 0 ; i < nglobals ; i++)
 		if (globals[i]->hasname(p_name))
 			return;
@@ -735,14 +738,14 @@ void MCHandler::newglobal(MCNameRef p_name)
 	globals[nglobals++] = gptr;
 }
 
-void MCHandler::getdeclarations(uint2 r_counts[3])
+void MCHandler::getdeclarations(uindex_t r_counts[3])
 {
 	r_counts[0] = nvnames;
 	r_counts[1] = nconstants;
 	r_counts[2] = nglobals;
 }
 
-void MCHandler::undeclare(const uint2 p_counts[3])
+void MCHandler::undeclare(const uindex_t p_counts[3])
 {
 	while (nvnames > p_counts[0])
 	{
@@ -840,16 +843,16 @@ bool MCHandler::getglobalnames(MCListRef& r_list)
 		return false;
 
 	// OK-2008-06-25: <Bug where the variableNames property would return duplicate global names>
-	for (uint2 i = 0 ; i < nglobals ; i++)
+	for (uindex_t i = 0 ; i < nglobals ; i++)
 		if (!MCListAppend(*t_list, globals[i]->getname()))
 			return false;
 
-	for (uint2 i = 0; i < hlist -> getnglobals(); i++)
+	for (uindex_t i = 0; i < hlist -> getnglobals(); i++)
 	{
 		MCNameRef t_global_name = hlist->getglobal(i)->getname();
 		bool t_already_appended;
 		t_already_appended = false;
-		for (uint2 j = 0; (!t_already_appended) && j < nglobals; j++)
+		for (uindex_t j = 0; (!t_already_appended) && j < nglobals; j++)
 			t_already_appended = globals[j] -> hasname(t_global_name);
 
 		if (!t_already_appended)

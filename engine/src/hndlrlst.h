@@ -89,13 +89,13 @@ class MCHandlerlist
 	MCVariable *vars;
 	MCVariable **globals;
 	MCHandlerConstantInfo *cinfo;
-	uint2 nglobals;
-	uint2 nconstants;
+	uindex_t nglobals;
+	uindex_t nconstants;
 
 	// MW-2008-10-28: [[ ParentScripts ]] We keep track of the number of script
 	//   local vars so we can store the index in the MCVarrefs for when we
 	//   execute in parent script context.
-	uint2 nvars;
+	uindex_t nvars;
 
 	// MW-2008-10-28: [[ ParentScripts ]] We keep track of the initializers for
 	//   the script locals so we can initialize the vars correctly when a use
@@ -136,8 +136,8 @@ public:
 	// OXT-Beyond: the counts of the script's variables, constants and
 	// globals, and taking back those declared since they were got
 	// (MCNewSyntaxRetry)
-	void getdeclarations(uint2 r_counts[3]);
-	void undeclare(const uint2 p_counts[3]);
+	void getdeclarations(uindex_t r_counts[3]);
+	void undeclare(const uindex_t p_counts[3]);
 	
     Parse_stat parse(MCObject *, MCDataRef);
     Parse_stat parse(MCObject *, MCStringRef);
@@ -146,8 +146,8 @@ public:
 	bool hashandler(Handler_type type, MCNameRef name);
 	void addhandler(Handler_type type, MCHandler *handler);
 
-	uint2 getnglobals(void);
-	MCVariable *getglobal(uint2 p_index);
+	uindex_t getnglobals(void);
+	MCVariable *getglobal(uindex_t p_index);
     bool enumerate(MCExecContext& ctxt, bool p_include_private, bool p_first, uindex_t& r_count, MCStringRef*& r_handlers);
 	
 	bool listconstants(MCHandlerlistListConstantsCallback p_callback, void *p_context);
@@ -155,7 +155,7 @@ public:
     bool listvariables(MCHandlerlistListVariablesCallback p_callback, void *p_context);
     bool listglobals(MCHandlerlistListVariablesCallback p_callback, void *p_context);
     
-	uint2 getnvars(void)
+	uindex_t getnvars(void)
 	{
 		return nvars;
 	}

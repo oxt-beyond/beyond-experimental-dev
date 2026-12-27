@@ -112,7 +112,7 @@ struct MCCompiledInstruction
 {
     MCCompiledOperation operation;
     // A variable's index in its handler, or where a branch goes
-    uint16_t index;
+    uindex_t index;
     union
     {
         MCHandler *handler;
@@ -147,7 +147,7 @@ public:
     
     // A local variable, or a parameter, of p_handler: its number, or its
     // true or false if p_truth is true
-    bool variable(MCHandler *p_handler, uint2 p_index, bool p_parameter, bool p_truth);
+    bool variable(MCHandler *p_handler, uindex_t p_index, bool p_parameter, bool p_truth);
     // A literal's number, or its true or false if p_truth is true
     bool literal(MCValueRef p_value, bool p_truth);
     // A number known now

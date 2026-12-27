@@ -1447,7 +1447,7 @@ bool MCExpressionCompiler::add(MCCompiledOperation p_operation, uindex_t p_needs
     return true;
 }
 
-bool MCExpressionCompiler::variable(MCHandler *p_handler, uint2 p_index, bool p_parameter, bool p_truth)
+bool MCExpressionCompiler::variable(MCHandler *p_handler, uindex_t p_index, bool p_parameter, bool p_truth)
 {
     MCCompiledOperation t_operation;
     if (p_parameter)

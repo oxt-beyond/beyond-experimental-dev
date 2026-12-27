@@ -203,7 +203,7 @@ Parse_stat MCHandlerlist::findvar(MCNameRef p_name, bool p_ignore_uql, MCVarref 
 			return PS_NORMAL;
 		}
 
-	uint2 i;
+	uindex_t i;
 	for (i = 0 ; i < nglobals ; i++)
 	{
 		if (globals[i]->hasname(p_name))
@@ -331,7 +331,7 @@ Parse_stat MCHandlerlist::newvar(MCNameRef p_name, MCValueRef p_init, MCVarref *
 
 Parse_stat MCHandlerlist::findconstant(MCNameRef p_name, MCExpression **dptr)
 {
-	uint2 i;
+	uindex_t i;
 	for (i = 0 ; i < nconstants ; i++)
 		if (MCNameIsEqualToCaseless(p_name, cinfo[i].name))
 		{
@@ -394,12 +394,12 @@ void MCHandlerlist::appendglobalnames(MCStringRef& r_string, bool first)
 }
 
 // OK-2008-06-25: <Bug where the variableNames property would return duplicate global names>
-uint2 MCHandlerlist::getnglobals(void)
+uindex_t MCHandlerlist::getnglobals(void)
 {
 	return nglobals;
 }
 
-MCVariable *MCHandlerlist::getglobal(uint2 p_index)
+MCVariable *MCHandlerlist::getglobal(uindex_t p_index)
 {
 	return globals[p_index];
 }
@@ -422,7 +422,7 @@ void MCHandlerlist::newglobal(MCNameRef p_name)
 	globals[nglobals++] = gptr;
 }
 
-void MCHandlerlist::getdeclarations(uint2 r_counts[3])
+void MCHandlerlist::getdeclarations(uindex_t r_counts[3])
 {
 	r_counts[0] = nvars;
 	r_counts[1] = nconstants;
@@ -448,14 +448,14 @@ bool MCHandlerlist::returnoldvariable(MCVariable *p_variable, uint32_t p_new_ind
 	return false;
 }
 
-void MCHandlerlist::undeclare(const uint2 p_counts[3])
+void MCHandlerlist::undeclare(const uindex_t p_counts[3])
 {
 	if (nvars > p_counts[0])
 	{
 		// The variables are a list, in the order newvar appends them
 		MCVariable *t_last = nil;
 		MCVariable *t_var = vars;
-		for(uint2 i = 0; i < p_counts[0]; i++)
+		for(uindex_t i = 0; i < p_counts[0]; i++)
 		{
 			t_last = t_var;
 			t_var = t_var -> getnext();
@@ -871,7 +871,7 @@ bool MCHandlerlist::enumerate(MCExecContext& ctxt, bool p_include_private, bool 
 
 bool MCHandlerlist::listconstants(MCHandlerlistListConstantsCallback p_callback, void *p_context)
 {
-	for(uint2 i = 0; i < nconstants; i++)
+	for(uindex_t i = 0; i < nconstants; i++)
 	{
 		if (!p_callback(p_context,
 						&cinfo[i]))
@@ -920,7 +920,7 @@ bool MCHandlerlist::listhandlers(MCHandlerlistListHandlersCallback p_callback, v
 	{
         int t_htype_index = static_cast<int>(t_htype - HT_MIN);
         
-		for(uint2 i = 0; i < handlers[t_htype_index].count(); i++)
+		for(uindex_t i = 0; i < handlers[t_htype_index].count(); i++)
 		{
 			if (!p_callback(p_context,
 							static_cast<Handler_type>(t_htype),

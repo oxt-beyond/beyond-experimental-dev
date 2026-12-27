@@ -529,7 +529,7 @@ protected:
 		MCExpression *exp = nullptr;
 		MCExpression **exps;
 	};
-	uint16_t index = 0;
+	uindex_t index = 0;
 	uint8_t dimensions = 0;
 	bool isparam = false;
 
@@ -549,14 +549,14 @@ public:
 
 	// MW-2008-10-28: [[ ParentScripts ]] A new constructor to handle the case
 	//   of a script local.
-    MCVarref(MCVariable *var, uint2 i)
+    MCVarref(MCVariable *var, uindex_t i)
         : ref(var),
           index(i),
           isscriptlocal(true),
           isplain(true)
     {}
 
-    MCVarref(MCHandler *hptr, uint2 i, Boolean param)
+    MCVarref(MCHandler *hptr, uindex_t i, Boolean param)
         : handler(hptr),
           index(i),
           isparam(param),
@@ -596,7 +596,7 @@ public:
 		return handler != nullptr && !isparam && dimensions == 0;
 	}
 	MCHandler *gethandler(void) const { return handler; }
-	uint2 getindex(void) const { return index; }
+	uindex_t getindex(void) const { return index; }
 	
 	// OXT-Beyond: the compiled tier (operator.cpp)
 	virtual bool compile(MCExpressionCompiler& p_compiler, bool p_truth);

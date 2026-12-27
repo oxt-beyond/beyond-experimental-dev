@@ -634,3 +634,48 @@ TEST_F(script_language, stops_at_what_is_too_deep_for_the_stack)
 	EXPECT_EQ(value("1+(2+(3+4))"), "10");
 }
 
+TEST_F(script_language, tells_70000_variables_of_a_handler_apart)
+{
+	MCHandler t_handler(HT_FUNCTION, false);
+	MCNewAutoNameRef t_late;
+	for (uindex_t i = 0; i < 70000; i++)
+	{
+		MCAutoStringRef t_text;
+		MCNewAutoNameRef t_name;
+		ASSERT_TRUE(MCStringFormat(&t_text, "v%u", i));
+		ASSERT_TRUE(MCNameCreate(*t_text, &t_name));
+		if (i == 66000)
+			t_late = *t_name;
+
+		MCVarref *t_ref = nullptr;
+		ASSERT_EQ(t_handler.newvar(*t_name, kMCEmptyString, &t_ref), PS_NORMAL);
+		ASSERT_EQ(t_ref->getindex(), i);
+		delete t_ref;
+	}
+
+	MCVarref *t_ref = nullptr;
+	ASSERT_EQ(t_handler.findvar(*t_late, &t_ref), PS_NORMAL);
+	EXPECT_EQ(t_ref->getindex(), 66000u);
+	delete t_ref;
+
+	// As when a statement that has declared some does not compile
+	uindex_t t_counts[3];
+	t_handler.getdeclarations(t_counts);
+	EXPECT_EQ(t_counts[0], 70000u);
+	t_counts[0] = 3;
+	t_handler.undeclare(t_counts);
+	t_handler.getdeclarations(t_counts);
+	EXPECT_EQ(t_counts[0], 3u);
+	ASSERT_EQ(t_handler.newvar(*t_late, kMCEmptyString, &t_ref), PS_NORMAL);
+	EXPECT_EQ(t_ref->getindex(), 3u);
+	delete t_ref;
+}
+
+TEST_F(script_language, counts_70000_parameters)
+{
+	ASSERT_TRUE(m_object->compile(
+		"function count pFirst\n"
+		"   return pFirst && paramCount() && param(66000) && param(70000)\n"
+		"end count\n")) << text_of(*MCperror);
+	EXPECT_EQ(value(row("count(\"a\"", ",2", 69998, ",\"z\")").c_str()), "a 70000 2 z");
+}
