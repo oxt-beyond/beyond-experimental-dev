@@ -41,7 +41,9 @@ MC_DLLEXPORT_DEF bool
 MCSErrorGetDescription (uint32_t p_code,
                         MCStringRef& r_description)
 {
-	DWORD t_code = GetLastError ();
+	/* OXT-Beyond: the code that was asked for, and not the one that the last
+	 * call of the system gave */
+	DWORD t_code = p_code;
 
 	/* No error has been recorded */
 	if (0 == t_code)

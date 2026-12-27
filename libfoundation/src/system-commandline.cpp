@@ -219,6 +219,7 @@ __MCSCommandLineInitialize (void)
 {
 	s_arguments = NULL;
 	s_name = NULL;
+	s_filename = NULL;
 	return true;
 }
 
@@ -234,6 +235,11 @@ __MCSCommandLineFinalize (void)
 	{
 		MCValueRelease (s_name);
 		s_name = NULL;
+	}
+	if (NULL != s_filename)
+	{
+		MCValueRelease (s_filename);
+		s_filename = NULL;
 	}
 }
 

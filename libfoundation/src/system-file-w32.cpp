@@ -151,6 +151,10 @@ __MCSFileGetContents (MCStringRef p_native_path,
 		return __MCSFileThrowOpenErrorWithErrorCode (p_native_path, GetLastError());
 	}
 
+	/* OXT-Beyond: here, and not behind the first jump to error_cleanup, which
+	 * gives it back.  It was never set when a device had no size. */
+	byte_t *t_buffer = NULL;
+
 	/* ---------- 2) Get the file size */
 
 	LARGE_INTEGER t_file_size_struct;
@@ -161,11 +165,9 @@ __MCSFileGetContents (MCStringRef p_native_path,
 	}
 
 	/* ---------- 3) Allocate a sufficiently-large buffer */
-	byte_t *t_buffer = NULL;
 
-	/* Check that the file isn't too large (i.e., size > 2^31 on
-	 * 32-bit systems) */
-	if (t_file_size_struct.QuadPart < 0 || t_file_size_struct.QuadPart > SIZE_MAX)
+	/* Check that the file isn't too large (data can't hold 2^32 bytes) */
+	if (t_file_size_struct.QuadPart < 0 || t_file_size_struct.QuadPart > UINDEX_MAX)
 	{
 		__MCSFileThrowIOErrorWithErrorCode (p_native_path, MCSTR("File '%{path}' is too large"), 0);
 		goto error_cleanup;
@@ -179,8 +181,7 @@ __MCSFileGetContents (MCStringRef p_native_path,
 
 	/* ---------- 4) Read the contents of the file */
 
-	/* If the file size is bigger than will fit into a DWORD (i.e. 32
-	 * bits), then it may be necessary to perform multiple reads. */
+	/* It may be necessary to perform multiple reads. */
 	size_t t_total_read = 0;
 
 	while (t_total_read < t_file_size)
@@ -190,7 +191,7 @@ __MCSFileGetContents (MCStringRef p_native_path,
 
 		t_bytes_request = MCMin ((t_file_size - t_total_read), UINT32_MAX);
 
-		if (!ReadFile (t_handle, t_buffer,
+		if (!ReadFile (t_handle, t_buffer + t_total_read,
 		               t_bytes_request, &t_bytes_read, NULL))
 		{
 			__MCSFileThrowReadErrorWithErrorCode (p_native_path, GetLastError());
@@ -209,7 +210,11 @@ __MCSFileGetContents (MCStringRef p_native_path,
 
 	/* UNCHECKED */ CloseHandle (t_handle);
 
-	return MCDataCreateWithBytesAndRelease (t_buffer, t_total_read, r_data);
+	if (MCDataCreateWithBytesAndRelease (t_buffer, uindex_t (t_total_read), r_data))
+		return true;
+
+	MCMemoryDeallocate (t_buffer);
+	return false;
 
  error_cleanup:
 	/* UNCHECKED */ CloseHandle (t_handle);
@@ -676,8 +681,12 @@ __MCSFileGetCurrentDirectory (MCStringRef & r_native_path)
 		}
 
 		/* On success, it returns the number of characters read, not
-		 * including the trailing nul */
-		if (t_length + 1 < t_native_chars.Size())
+		 * including the trailing nul.
+		 *
+		 * OXT-Beyond: this asked for one character more than are needed, and
+		 *   as the buffer was made just as large as the path is, it was made
+		 *   shorter and longer without end. */
+		if (t_length < t_native_chars.Size())
 		{
 			break;
 		}
@@ -786,7 +795,8 @@ __MCSFileCreateStream (MCStringRef p_native_path,
 	}
 	else
 	{
-		return false;
+		/* (As on the other platforms, where fdopen(3) refuses it) */
+		return __MCSFileThrowOpenErrorWithErrno (p_native_path, EINVAL);
 	}
 
 	/* Open/create file */

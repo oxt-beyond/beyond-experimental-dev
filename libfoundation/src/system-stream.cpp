@@ -207,11 +207,15 @@ __MCSStdioStreamGetCStream (MCStreamRef p_stream)
  * (even if it's a no-op) to interleave when switching from reading a
  * file stream to writing it.  We ignore a possible error from
  * fseek(3) here, because it doesn't make any difference whether it
- * succeeds or not. */
+ * succeeds or not.
+ *
+ * OXT-Beyond: what is written goes behind everything that is there, as it
+ * always did.  What is read comes from where the stream is: reading went to the
+ * end as well, so there was never anything to read from a file. */
 static bool
-__MCSStdioStreamInterleave (MCStreamRef p_stream)
+__MCSStdioStreamInterleave (MCStreamRef p_stream, int p_whence)
 {
-	/* UNCHECKED */ fseek (__MCSStdioStreamGetCStream (p_stream), 0, SEEK_END);
+	/* UNCHECKED */ fseek (__MCSStdioStreamGetCStream (p_stream), 0, p_whence);
 	return true;
 }
 
@@ -242,7 +246,7 @@ __MCSStdioStreamRead (MCStreamRef p_stream,
 	bool t_success = true;
 	FILE *t_stream = __MCSStdioStreamGetCStream (p_stream);
 
-	if (!__MCSStdioStreamInterleave (p_stream))
+	if (!__MCSStdioStreamInterleave (p_stream, SEEK_CUR))
 		return false;
 
 	byte_t *t_buffer = nullptr;
@@ -301,7 +305,7 @@ __MCSStdioStreamWrite (MCStreamRef p_stream,
 	bool t_success = true;
 	FILE *t_stream = __MCSStdioStreamGetCStream (p_stream);
 
-	if (!__MCSStdioStreamInterleave (p_stream))
+	if (!__MCSStdioStreamInterleave (p_stream, SEEK_END))
 		return false;
 
 	size_t t_total_written = 0;

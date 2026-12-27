@@ -392,10 +392,12 @@ bool MCErrorThrow(MCErrorRef p_error)
 {
 	__MCAssertIsError(p_error);
 
+    // OXT-Beyond: the new one first, as it can be the last one again
+    MCValueRetain(p_error);
     if (s_last_error != nil)
         MCValueRelease(s_last_error);
     
-    s_last_error = MCValueRetain(p_error);
+    s_last_error = p_error;
 	
     return false;
 }

@@ -122,7 +122,7 @@ __MCSFileGetContentsStream (MCStringRef p_native_path,
 		/* Overflow protection.  Note this test must be in this form
 		 * because t_total_read + t_read_len may be too large to fit
 		 * in a size_t */
-		if (t_total_read > SIZE_MAX - t_read_len)
+		if (t_total_read > UINDEX_MAX - t_read_len)
 			goto file_too_large;
 
 		/* Expand the output buffer */
@@ -150,7 +150,9 @@ __MCSFileGetContentsStream (MCStringRef p_native_path,
 			t_success = __MCSFileThrowReadErrorWithErrno (p_native_path, t_save_errno);
 		}
 
-		if (t_success && 0 == t_read_len)
+		/* OXT-Beyond: also after an error, when there may be no room for the
+		 * bytes. */
+		if (!t_success || 0 == t_read_len)
 			break;
 
 		/* Copy read bytes onto the end of the result buffer */
@@ -213,6 +215,16 @@ __MCSFileGetContents (MCStringRef p_native_path,
 		return __MCSFileThrowIOErrorWithErrno (p_native_path, MCSTR("Failed to get the attributes of file '%{path}': %{description}"), t_save_errno);
 	}
 
+	/* OXT-Beyond: data can't hold more than this.  A larger file gave the
+	 * bytes at its beginning that were left when 4 gigabytes were taken off
+	 * its size, once or more often. */
+	if (S_ISREG (t_stat_buf.st_mode) &&
+	    uint64_t (t_stat_buf.st_size) > UINDEX_MAX)
+	{
+		close (t_fd);
+		return __MCSFileThrowIOErrorWithErrno (p_native_path, MCSTR("File '%{path}' is too large"), 0);
+	}
+
 	if (t_stat_buf.st_size > 0 && S_ISREG (t_stat_buf.st_mode))
 	{
 		if (!__MCSFileGetContentsRegular (p_native_path, &t_stat_buf, t_fd,
@@ -227,6 +239,7 @@ __MCSFileGetContents (MCStringRef p_native_path,
 		if (NULL == t_cstream)
 		{
 			int t_save_errno = errno;
+			close (t_fd);
 			return __MCSFileThrowIOErrorWithErrno (p_native_path, MCSTR ("Failed to open file '%{path}': fdopen() failed: %{description}"), t_save_errno);
 		}
 
@@ -346,7 +359,11 @@ __MCSFileSetContents (MCStringRef p_native_path,
 	/* Get a system path */
 	MCAutoStringRefAsSysString t_path_sys;
 	if (!t_path_sys.Lock(p_native_path))
+	{
+		/* UNCHECKED */ close (t_temp_fd);
+		/* UNCHECKED */ unlink (*t_temp_path_sys);
 		return false;
+	}
 
 	struct stat t_target_statbuf;
 	if (0 == lstat (*t_path_sys, &t_target_statbuf) &&
@@ -354,7 +371,10 @@ __MCSFileSetContents (MCStringRef p_native_path,
 	{
 		if (0 != fsync (t_temp_fd))
 		{
-			return __MCSFileThrowIOErrorWithErrno (*t_temp_native_path, MCSTR("Failed to write to file %{path}; fsync() failed: %{description}"), errno);
+			t_save_errno = errno;
+			/* UNCHECKED */ close (t_temp_fd);
+			/* UNCHECKED */ unlink (*t_temp_path_sys);
+			return __MCSFileThrowIOErrorWithErrno (*t_temp_native_path, MCSTR("Failed to write to file %{path}; fsync() failed: %{description}"), t_save_errno);
 		}
 	}
 
@@ -711,27 +731,26 @@ __MCSFileGetDirectoryEntries (MCStringRef p_native_path,
 	 * native representation. */
 	MCAutoStringRefArray t_entries;
 
-	if (!t_entries.New (t_num_entries))
-		goto error_cleanup;
+	bool t_success = t_entries.New (t_num_entries);
 
-	for (int i = 0; i < t_num_entries; ++i)
+	for (int i = 0; t_success && i < t_num_entries; ++i)
 	{
 #ifdef __LINUX__
-		if (!MCStringCreateWithSysStringLossy (t_raw_entries[i]->d_name,
-		                                       t_entries[i]))
+		t_success = MCStringCreateWithSysStringLossy (t_raw_entries[i]->d_name,
+		                                              t_entries[i]);
 #else
-        if (!MCStringCreateWithBytes((const byte_t *)t_raw_entries[i]->d_name, strlen(t_raw_entries[i]->d_name), kMCStringEncodingUTF8, false, t_entries[i]))
+		t_success = MCStringCreateWithBytes((const byte_t *)t_raw_entries[i]->d_name, strlen(t_raw_entries[i]->d_name), kMCStringEncodingUTF8, false, t_entries[i]);
 #endif
-			goto error_cleanup;
 	}
 
-	/* Finally return the constructed list. */
+	/* OXT-Beyond: each entry has memory of its own, which was never given
+	 * back. */
+	for (int i = 0; i < t_num_entries; ++i)
+		free (t_raw_entries[i]);
 	free (t_raw_entries);
-	return t_entries.TakeAsProperList (r_native_entries);
 
- error_cleanup:
-	free (t_raw_entries);
-	return false;
+	/* Finally return the constructed list. */
+	return t_success && t_entries.TakeAsProperList (r_native_entries);
 }
 
 bool
