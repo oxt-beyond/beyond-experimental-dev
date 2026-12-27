@@ -88,3 +88,52 @@ on TestAnnotationsAndVTab
    set the htmlText of field "TestField" to format("<p><span metadata=\"#Anchor1\">Anchor1&#11;</span><span metadata=\"#Anchor2\">Anchor2&#11;</span></p>")
    TestAssert "metadata on VTab does not elide with next metadata", the metadata of char 9 of field "TestField" is "#Anchor2"
 end TestAnnotationsAndVTab
+
+// A character outside of the first 65536 is one number, wherever its style begins. (It was written
+// as its two halves, which are no characters, unless the style began at the paragraph's start.)
+on TestEmojiInAStyledRun
+   local tFace
+   put numToCodepoint(128512) into tFace
+
+   create stack "Test"
+   set the defaultStack to "Test"
+   create field "TestField"
+
+   repeat for each item tCase in "1 to 1,2 to 2,1 to 2,2 to 3,3 to 3,3 to 5,4 to 5"
+      local tFirst, tLast, tPlain, tHtml
+      put word 1 of tCase into tFirst
+      put word 3 of tCase into tLast
+      put "a" & tFace & "b" & tFace & "c" into tPlain
+      set the text of field "TestField" to tPlain
+      set the textStyle of char 1 to -1 of field "TestField" to empty
+      set the textStyle of char tFirst to tLast of field "TestField" to "bold"
+
+      put "<b>" before char tFirst of tPlain
+      put "</b>" after char tLast + 3 of tPlain
+      replace tFace with "&#128512;" in tPlain
+      put "<p>" & tPlain & "</p>" into tPlain
+
+      put the htmlText of field "TestField" into tHtml
+      TestAssertIs "chars" && tCase && "are bold", tHtml, tPlain
+
+      set the htmlText of field "TestField" to tHtml
+      TestAssertIs "chars" && tCase && "are read back", the text of field "TestField", \
+            "a" & tFace & "b" & tFace & "c"
+      TestAssertIs "chars" && tCase && "are bold again", the htmlText of field "TestField", tPlain
+   end repeat
+
+   delete stack "Test"
+end TestEmojiInAStyledRun
+
+// The numbers of two halves were in the htmlText of older engines: they are still read as one character
+on TestEmojiInTwoHalves
+   create stack "Test"
+   set the defaultStack to "Test"
+   create field "TestField"
+
+   set the htmlText of field "TestField" to "<p>a<b>b&#55357;&#56832;</b>c</p>"
+   TestAssertIs "the text", the text of field "TestField", "ab" & numToCodepoint(128512) & "c"
+   TestAssertIs "the htmlText", the htmlText of field "TestField", "<p>a<b>b&#128512;</b>c</p>"
+
+   delete stack "Test"
+end TestEmojiInTwoHalves

@@ -1,0 +1,1 @@
+- The `htmlText` writes an emoji as one number, `&#128512;`, wherever its style begins. In a short piece of text with a style of its own, behind other text of its line, it was written as two halves, `&#55357;&#56832;`, which other programs can't read. The engine still reads both (oxt-beyond/beyond-experimental-dev#NNN)

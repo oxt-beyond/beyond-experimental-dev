@@ -339,6 +339,8 @@ lcs: core/field/formattedBaseline: TestBaselinesStepAsTheLinesDo  # the formatte
 lcs: core/field/formattedRect: TestTextOfACardThatIsNotShown  # 9.6.3 stops when it is asked for the place of text in the window on a card that is not open; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/found-in-unopened-stack: TestFoundLineInAFieldThatIsNotOpen  # 9.6.3 crashes: the foundLine of a field whose stack was never opened; fixed in OXT-Beyond's engine (#771)
 lcs: core/field/found-in-unopened-stack: TestFoundLineOfTheFirstAndLastLines  # 9.6.3 crashes: the foundLine of a field whose stack was never opened; fixed in OXT-Beyond's engine (#771)
+lcs: core/field/htmlText: TestEmojiInAStyledRun  # 9.6.3 writes an emoji as two halves in the htmlText when its style does not begin at the paragraph's start; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/field/htmlText: TestEmojiInTwoHalves  # 9.6.3 writes an emoji as two halves in the htmlText when its style does not begin at the paragraph's start; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/field/interactive-mutation: TestReplaceStyledTextWithFocus  # 9.6.3 reads the text of a field from memory that it has given back, which can crash it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/layout-after-edits: TestBoxStaysInTheField  # 9.6.3 draws the box of text that is partly out of view across the card; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/field/layout-after-edits: TestEditsLaidOut  # an edit of this test can end 9.6.3's engine: it lays out too little of a field again; fixed in OXT-Beyond's engine (December 2026)

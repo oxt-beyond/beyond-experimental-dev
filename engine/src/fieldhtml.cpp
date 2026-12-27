@@ -298,7 +298,7 @@ static void export_html_emit_unicode_text(MCStringRef p_buffer, MCStringRef p_in
 		codepoint_t t_codepoint = t_unit;
 		if (MCUnicodeCodepointIsLeadingSurrogate(t_unit))
 		{
-			if (t_index + 1 < p_range.length)
+			if (t_index + 1 < p_range.offset + p_range.length)
 			{
 				unichar_t t_next_unit =
 					MCStringGetCharAtIndex(p_input,
