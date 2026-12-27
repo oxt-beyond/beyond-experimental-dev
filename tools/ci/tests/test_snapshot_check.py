@@ -36,7 +36,8 @@ import snapshot_check as sn  # noqa: E402
 import window_check as wc  # noqa: E402
 
 WORKFLOWS = os.path.join(REPO, '.github', 'workflows')
-KINDS = ('linux-none', 'linux-openbox', 'linux-wayland', 'windows', 'mac')
+KINDS = ('linux-none', 'linux-openbox', 'linux-wayland', 'windows', 'mac', 'mac-not-allowed', 'mac-27',
+         'mac-27-not-allowed')
 
 
 def read(path):
@@ -155,7 +156,7 @@ class Scenarios(unittest.TestCase):
         for kind in KINDS:
             names = [name for name, _ in sn.scenarios(kind)]
             self.assertEqual(len(set(names)), len(names))
-            self.assertGreater(len(names), 30)
+            self.assertGreater(len(names), 9 if kind.endswith('-not-allowed') else 30)
 
     def test_the_stacks_of_the_scenarios_are_there(self):
         for name, actions in sn.scenarios('linux-none'):
@@ -241,6 +242,65 @@ class ADesktop(unittest.TestCase):
             self.assertTrue(does, name)
             self.assertLessEqual(set(does) - {'is', 'draws'}, words, name)
             self.assertIn('look', actions, name)
+
+
+class AMac(unittest.TestCase):
+    """What is in a picture there besides the engine's windows, and whether the user lets it be"""
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = os.path.join(folder.name, 'desktop1.png')
+        self.stand_in = StandIn()
+        self.stand_in.test = mock.Mock(path=lambda name: os.path.join(folder.name, name))
+
+    def test_another_program_shows_the_desktop(self):
+        self.stand_in.act('desktop is shown')
+        self.assertEqual(self.stand_in.happened, [
+            'snapshotCheckDesktop "%s", 1' % self.path, 'desktop ' + self.path, 'wait 300'])
+        self.assertIsNone(self.stand_in.desktop)
+
+    def test_until_the_scenario_ends(self):
+        with mock.patch.object(sn.Windows, 'clear'):
+            self.stand_in.clear()
+            self.assertEqual(self.stand_in.happened, [])
+            self.stand_in.act('desktop is shown')
+            for _ in range(2):
+                self.stand_in.clear()
+        self.assertEqual(self.stand_in.happened[3:], ['no desktop'])
+
+    def test_the_other_program_knows_what_it_is_told(self):
+        peer = read(os.path.join(CI, 'mac_peer.mm'))
+        for _, actions in sn.of_a_mac(False):
+            for action in actions:
+                if action.startswith(('panel ', 'no ')):
+                    self.assertIn('p_word isEqualToString:@"%s"' % action.split(' ')[0], peer)
+        self.assertIn('p_word isEqualToString:@"desktop"', peer)
+        self.assertIn('p_rest isEqualToString:@"desktop"', peer)
+
+    def test_a_picture_of_its_own_windows_comes_before_any_that_macos_asks_about(self):
+        # (it asks once, so what comes later says nothing about it)
+        names = [name for name, actions in sn.of_a_mac(False) if 'is macOS asking' in actions]
+        self.assertEqual(names, [name for name, _ in sn.of_a_mac(False)][:len(names)])
+        self.assertEqual(names[-1], 'macOS asks the user')
+        self.assertGreater(len(names), 2)
+        self.assertNotIn('is macOS asking', str(sn.of_a_mac(True)))
+
+    def test_whether_macos_asks(self):
+        for codes, said in (([1, 1, 0], 'macOS asks the user'), ([1] * 100, 'macOS does not ask')):
+            clock = iter(range(1000))
+            with mock.patch('subprocess.run', side_effect=[mock.Mock(returncode=code) for code in codes]) as run, \
+                    mock.patch('time.sleep'), mock.patch('time.time', side_effect=lambda: next(clock) * 0.1):
+                self.stand_in.act('is macOS asking')
+            self.assertEqual(self.stand_in.happened.pop(), 'windowCheckSay "%s"' % said)
+            self.assertEqual(run.call_args.args[0], ['killall', 'universalAccessAuthWarn'])
+
+    def test_what_each_mac_is_checked_as(self):
+        for version, name in (('15.7.3', 'mac'), ('26.2', 'mac'), ('27.0', 'mac-27'), ('28', 'mac-27'), ('', 'mac')):
+            with mock.patch('platform.mac_ver', return_value=(version, ('', '', ''), 'arm64')):
+                self.assertEqual(sn.kinds_of('mac'), [name, name + '-not-allowed'], version)
+        self.assertEqual(sn.kinds_of('windows'), ['windows'])
+        self.assertEqual({kind for kind in KINDS if not kind.startswith('linux')},
+                         {'windows', 'mac', 'mac-not-allowed', 'mac-27', 'mac-27-not-allowed'})
 
 
 class Files(unittest.TestCase):

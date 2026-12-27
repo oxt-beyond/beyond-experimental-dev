@@ -31,19 +31,23 @@ of another folder, or writes them there.
 
 On Linux the engine has a screen of its own: Xvfb, and then the X server of a Wayland
 session, which has no picture of its screen. There the desktop has it, which asks the user:
-desktop_stand_in.py does that here. "--platform windows" on Linux runs a Windows
-engine with Wine. On Windows and macOS it moves the mouse, so nobody can use the
-computer meanwhile. Exit status 0 when every scenario is as it was, 1 otherwise.
+desktop_stand_in.py does that here. A Mac asks its user, too: there the engine is started
+once more as if they had not allowed it to see what others show ("mac-not-allowed", and
+"mac-27-not-allowed" since macOS 27, where windows look different). "--platform windows" on
+Linux runs a Windows engine with Wine. On Windows and macOS it moves the mouse, so nobody
+can use the computer meanwhile. Exit status 0 when every scenario is as it was, 1 otherwise.
 """
 
 import os
+import platform as computer
+import subprocess
 import sys
 import threading
 import time
 
 import window_check
 from clipboard_exchange import HERE, Other, Wrong
-from window_check import MAIN, OTHER, Windows, opened
+from window_check import MAIN, NOWHERE, OTHER, Windows, opened
 
 SCRIPT = os.path.join(HERE, 'snapshot-check.livecodescript')
 DESKTOP = os.path.join(HERE, 'desktop_stand_in.py')
@@ -67,11 +71,13 @@ def chosen(actions, what='', how='Take', times=1, before=()):
     (What is there afterwards shows whether anything has been left on the screen.)"""
     size = ' at size %d,%d' % (300 // times, 200 // times) if times > 1 else ''
     return (painted('Main', times=times) + list(before) + ['later snapshotCheck%s "%s"' % (how, what)] + actions +
-            ['wait 300', 'look'] + take('from rect 200,150,500,350' + size))
+            ['wait 300', 'look', 'mouse away'] + take('from rect 200,150,500,350' + size))
 
 
 def scenarios(kind):
     """What pictures are taken: the name and the actions"""
+    if kind.endswith('-not-allowed'):
+        return of_a_mac(False)
     main, other = WINDOW % MAIN, WINDOW % OTHER
     out = [
         # Of the screen
@@ -127,7 +133,7 @@ def scenarios(kind):
             'do set the script of image "paint" of %s to "on mouseDown" & return & "snapshotCheckTake empty" & return & '
             '"end mouseDown"' % MAIN,
             'move 250 200', 'press 1', 'wait 300', 'move 300 240', 'release 1', 'wait 300', 'draw 240,190 340,270',
-            'wait 300', 'look'] + take('from rect 200,150,500,350')),
+            'wait 300', 'look', 'mouse away'] + take('from rect 200,150,500,350')),
         ('a user presses the other button while an area is drawn', chosen([
             'move 220 170', 'press 1', 'move 270 210', 'press 3', 'move 320 250', 'release 3', 'wait 300', 'release 1',
             'wait 300', 'draw 240,190 340,270'])),
@@ -145,6 +151,8 @@ def scenarios(kind):
             'later snapshotCheckTake ""', 'close Other', 'wait 300', 'draw 220,170 320,250', 'wait 300', 'look']))
     if kind == 'linux-wayland':
         out += of_the_desktop()
+    if kind.startswith('mac'):
+        out += of_a_mac(True)
     return out
 
 
@@ -196,12 +204,53 @@ def of_the_desktop():
     ]
 
 
+def of_a_mac(allowed):
+    """What a script gets on a Mac of what is not a window of its program, when the user lets
+    the program record the screen, and when they don't. ("desktop is shown": another program
+    has a picture of one behind all windows. "is macOS asking": whether it asks the user.)"""
+    main, other = WINDOW % MAIN, WINDOW % OTHER
+    beyond = 'from rect 150,100,260,220'
+    shown = ['desktop is shown']
+    out = []
+    if not allowed:
+        # (first of all, as it asks once)
+        out += [
+            ('a script sees its own windows without a question', painted('Main', 'Other') +
+             take('from rect 220,170,320,250') + take('from rect 400,270,480,340') + take('from ' + main) +
+             take('from ' + other) + take('from rect -20,-10,120,100 of ' + main) + ['is macOS asking', 'look']),
+            ('a script sees the title bar of its window without a question', painted('Main') +
+             take('from rect (the effective rect of %s)' % MAIN) + ['is macOS asking', 'look']),
+            ('the color under the mouse in its own window', painted('Main') + [
+                'move 250 200', 'wait 100', 'say item 3 of the mouseColor', 'is macOS asking', 'look']),
+            ('macOS asks the user', painted('Main') + take(beyond) + ['is macOS asking', 'look']),
+            ('an area outside the screen', painted('Main') + take('from rect -300,-200,-100,-100')),
+            ('what a script hears is about the last picture', painted('Main') + [
+                'do snapshotCheckResults "%s" & return & "%s" & return & "%s"' % (
+                    'from rect 220,170,320,250', beyond, 'from rect 220,170,320,250'), 'look']),
+        ]
+    return out + [
+        ('the rest of the screen', painted('Main') + shown + take(beyond)),
+        ('data of the rest of the screen', painted('Main') + shown + ['do snapshotCheckExport "%s"' % beyond, 'look']),
+        ('a window of another program is in front', painted('Main') + ['panel none 200 150 100 200', 'wait 300'] +
+         take('from rect 200,150,500,350') + take('from rect 320,170,420,250') + take('from ' + main) + ['no panel']),
+        ('a stack that can be seen through', painted('Main') + shown + [
+            'do set the blendLevel of %s to 1' % MAIN, 'wait 200'] + take('from rect 220,170,320,250')),
+        ('the color under the mouse', painted('Main') + shown + [
+            'move 100 600', 'wait 100', 'say item 3 of the mouseColor', 'move 250 200', 'wait 100',
+            'say item 3 of the mouseColor', 'look']),
+        ('a user draws an area of the desktop', painted('Main') + shown + [
+            'later snapshotCheckTake ""', 'draw 100,60 700,480', 'wait 300', 'look']),
+    ]
+
+
 class Pictures(Windows):
     """The engine with its painted stacks, and the other program that has the mouse"""
     # How many seconds a user waits before they give up
     PATIENCE = 3
     # What the desktop does (from the first scenario on in which it does something)
     desktop = None
+    # Whether another program shows one, on a Mac
+    has_desktop = False
 
     def __init__(self, test, platform, words):
         super().__init__(test, platform, words)
@@ -217,6 +266,9 @@ class Pictures(Windows):
         if self.desktop is not None:
             self.desktop.tell(['ends', 'left'])
             self.desktop.heard()
+        if self.has_desktop:
+            self.has_desktop = False
+            self.tell(['no desktop'])
 
     def look(self):
         """What came (the windows are the matter of window_check.py)"""
@@ -234,26 +286,55 @@ class Pictures(Windows):
                                 'LEFT': 'the picture of the desktop is still there'}[word])
         return out
 
+    def picture_of_desktop(self, times=1):
+        """The file with what the desktop shows"""
+        picture = self.test.path('desktop%s.png' % times)
+        if not os.path.exists(picture):
+            self.do('snapshotCheckDesktop "%s", %s' % (picture, times))
+        return picture
+
     def at_desktop(self, does):
         """What the desktop of a Wayland session does, and a user with its mouse"""
+        if does == 'is shown':
+            self.has_desktop = True
+            self.tell(['desktop ' + self.picture_of_desktop(), 'wait 300'])
+            return
         if self.desktop is None:
             self.desktop = Desktop(self.test)
         word, _, rest = does.partition(' ')
-        if word == 'is':
+        if does == 'is asked':
             self.desktop.wait_until_asked()
         elif word == 'draws':
             self.desktop.tell(self.lines_of('draw ' + rest))
         elif word == 'allows':
-            picture = self.test.path('desktop%s.png' % rest)
-            if not os.path.exists(picture):
-                self.do('snapshotCheckDesktop "%s", %s' % (picture, rest or 1))
-            self.desktop.tell(['allows ' + picture])
+            self.desktop.tell(['allows ' + self.picture_of_desktop(rest or 1)])
         else:
             self.desktop.tell([does])
+
+    def is_macos_asking(self):
+        """Whether macOS asks the user what the program may see. They say nothing to that: its
+        question goes away"""
+        asked = False
+        end = time.time() + 2
+        while not asked and time.time() < end:
+            time.sleep(0.1)
+            asked = subprocess.run(['killall', 'universalAccessAuthWarn'], stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL, check=False).returncode == 0
+        self.do('windowCheckSay "macOS %s"' % ('asks the user' if asked else 'does not ask'))
 
     def act(self, action):
         if action.startswith('desktop '):
             self.at_desktop(action.partition(' ')[2])
+            return
+        if action == 'is macOS asking':
+            self.is_macos_asking()
+            return
+        if action == 'mouse away':
+            # (A Mac without a screen of its own can have the pointer in the picture. Elsewhere it
+            # never is, and where there is no window manager the keyboard would go with it)
+            if self.platform == 'mac':
+                super().act('move ' + NOWHERE.replace(',', ' '))
+                super().act('wait 300')
             return
         if action != 'give up':
             super().act(action)
@@ -319,9 +400,17 @@ class Desktop(Other):
             time.sleep(0.02)
 
 
+def kinds_of(platform):
+    if platform != 'mac':
+        return [platform]
+    version = computer.mac_ver()[0].partition('.')[0]
+    mac = 'mac-27' if version.isdigit() and int(version) >= 27 else 'mac'
+    return [mac, mac + '-not-allowed']
+
+
 def main(argv=None):
     return window_check.main(argv, __doc__, windows=Pictures, what=scenarios, folder=FOLDER,
-                             managers=('none', 'openbox', 'wayland'))
+                             managers=('none', 'openbox', 'wayland'), kinds_of=kinds_of)
 
 
 if __name__ == '__main__':

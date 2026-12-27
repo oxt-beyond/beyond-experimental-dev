@@ -54,10 +54,15 @@ static NSString *NameOfLevel(NSInteger p_level)
 		[NSString stringWithFormat:@"at level %ld", long(p_level)];
 }
 
-// The colour that is on the screen there, counted from its top left. (A program may always
-// see its own windows. The SDK of macOS 15 no longer names the function, which macOS has.)
+// The colour that is on the screen there, counted from its top left. Nil when the user does
+// not let the engine see the screen: macOS would ask them, even though a program may always see
+// its own windows, and snapshot_check.py looks at when the engine itself makes it ask. (The SDK
+// of macOS 15 no longer names the function, which macOS has.)
 static NSArray<NSNumber *> *ColourAt(CGFloat p_x, CGFloat p_y)
 {
+	if (!CGPreflightScreenCaptureAccess())
+		return nil;
+
 	typedef CGImageRef (*CreateImage)(CGRect, CGWindowListOption, CGWindowID, CGWindowImageOption);
 	static const CreateImage s_create = CreateImage(dlsym(RTLD_DEFAULT, "CGWindowListCreateImage"));
 	CGImageRef t_image = s_create == nullptr ? nullptr :

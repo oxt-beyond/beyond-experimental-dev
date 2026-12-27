@@ -537,9 +537,10 @@ def together(runs):
         yield from iter(results.get, None)
 
 
-def make_test(platform, engine, peer, server=None):
+def make_test(platform, engine, peer, server=None, alone=False):
     """The engine and the other program of this platform, and what that is given. "server" starts
-    an X server for it that is no Xvfb."""
+    an X server for it that is no Xvfb. "alone" is for a Mac: the engine may do there what a
+    user has allowed it, which is nothing, and not what the program may that runs this."""
     if platform == 'windows':
         from windows_exchange_check import WindowsTest
         if server is not None:
@@ -560,7 +561,8 @@ def make_test(platform, engine, peer, server=None):
             # (else a key that is held shows the accents of its letter, when macOS has got
             # round to starting the program that does)
             def engine_command(self):
-                return super().engine_command() + ['-ApplePressAndHoldEnabled', 'NO']
+                return (self.other_command() + ['alone'] if alone else []) + super().engine_command() + [
+                    '-ApplePressAndHoldEnabled', 'NO']
         return MacInputTest(engine, peer), lambda test: []
     from clipboard_exchange_check import X11Test
     return X11Test(engine), lambda test: [test.display]

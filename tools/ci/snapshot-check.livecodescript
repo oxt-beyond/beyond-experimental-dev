@@ -32,6 +32,8 @@ constant kBlues = "255,160,96"
 -- others (a linear feedback shift register's): across it is the red of a pixel, and down it
 -- is the green
 local sBits
+-- How many pixels of the screen each place has in each direction
+local sTimes
 
 on snapshotCheckStart
    put "0110100111" into sBits
@@ -44,6 +46,7 @@ end snapshotCheckStart
 -- (Then a picture of half the size shows places that are half as far apart.)
 on snapshotCheckPaint pName, pTimes
    local tPixels
+   put pTimes into sTimes
    put painted(pName, the width of stack pName, the height of stack pName, pTimes) into tPixels
    lock screen
    set the defaultStack to pName
@@ -206,8 +209,9 @@ end sayPicture
 
 -- How many pixels are not those that this stack has from that column and row on
 private function othersIn pData, pWidth, pName, pColumn, pRow
-   local tOwner, tLine, tLength, tRow, tBit, tAt, tRight, tCount, tOthers
+   local tOwner, tLine, tLength, tRow, tBit, tAt, tRight, tCount, tOthers, tPointer
    set the caseSensitive to true
+   put pointerOver(pName) into tPointer
    put char itemOffset(pName, kOwners) of "MOD" into tOwner
    put pWidth * 4 into tLength
    put 0 into tOthers
@@ -220,6 +224,7 @@ private function othersIn pData, pWidth, pName, pColumn, pRow
       repeat with tAt = 0 to pWidth - 1
          if pixelAt(tLine, tAt * 4, 2) is not char pColumn + 1 + tAt of sBits & tOwner or \
                pixelAt(tLine, tAt * 4, 3) is not tBit & tOwner then
+            if (pColumn + tAt, pRow + tRow) is within tPointer then next repeat
             add 1 to tCount
          end if
       end repeat
@@ -228,6 +233,16 @@ private function othersIn pData, pWidth, pName, pColumn, pRow
    end repeat
    return tOthers
 end othersIn
+
+-- The places of a stack that the mouse pointer can cover in a picture. A Mac without a screen
+-- of its own, as GitHub's are, paints it there at times, just after the user has drawn an area
+private function pointerOver pName
+   local tX, tY
+   if the platform is not "MacOS" then return "0,0,0,0"
+   put (item 1 of the screenMouseLoc - the left of stack pName) div sTimes into tX
+   put (item 2 of the screenMouseLoc - the top of stack pName) div sTimes into tY
+   return tX - 4, tY - 4, tX + 20, tY + 26
+end pointerOver
 
 -- What tells the place of this pixel in one direction, and whose it is
 private function pixelAt pData, pAt, pColor

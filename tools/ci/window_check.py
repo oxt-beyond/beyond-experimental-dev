@@ -896,7 +896,7 @@ def make_test(platform, engine, peer, manager, server=None):
     """The engine and the other program of this platform, and what that is given. "server" starts
     an X server for it that is no Xvfb."""
     if platform != 'linux':
-        return input_check.make_test(platform, engine, peer, server)
+        return input_check.make_test(platform, engine, peer, server, alone=manager.endswith('not-allowed'))
     from clipboard_exchange_check import X11Test
 
     class ManagedTest(X11Test):
@@ -938,7 +938,8 @@ def make_test(platform, engine, peer, manager, server=None):
 
 
 def main(argv=None, doc=__doc__, *, windows=Windows, what=scenarios, folder=FOLDER, server=None,
-         managers=tuple(MANAGERS)):
+         managers=tuple(MANAGERS), kinds_of=lambda platform: [platform]):
+    """"kinds_of" says what another platform than Linux is checked as ("...-not-allowed": make_test)"""
     ap = arguments(doc.splitlines()[0])
     ap.add_argument('--platform', choices=('linux', 'windows', 'mac'), default=PLATFORM,
                     help='what the engine is made for (default: this computer)')
@@ -951,7 +952,7 @@ def main(argv=None, doc=__doc__, *, windows=Windows, what=scenarios, folder=FOLD
                     help='where what is expected is written down (default: tools/ci/%s)' % folder)
     args = ap.parse_args(argv)
     linux = args.platform == 'linux'
-    kinds = ['linux-' + name for name in args.wm or managers] if linux else [args.platform]
+    kinds = ['linux-' + name for name in args.wm or managers] if linux else kinds_of(args.platform)
     status = 0
     for kind in kinds:
         manager = kind.partition('-')[2]

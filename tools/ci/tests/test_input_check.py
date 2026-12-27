@@ -366,6 +366,17 @@ class Files(unittest.TestCase):
         self.assertEqual(test.engine_env()['DYLD_INSERT_LIBRARIES'], '/built/mac_insert')
         self.assertNotIn('DYLD_INSERT_LIBRARIES', test.env)
         self.assertEqual((test.other_command(), words(test)), (['the other program'], []))
+        self.assertEqual(test.engine_command()[0], 'an engine')
+
+    def test_an_engine_on_its_own(self):
+        with mock.patch('mac_exchange_check.build_peer', return_value='/built/mac_insert'):
+            with_it, _ = ic.make_test('mac', 'an engine', 'the other program')
+            alone, _ = ic.make_test('mac', 'an engine', 'the other program', alone=True)
+        for test in (with_it, alone):
+            self.addCleanup(shutil.rmtree, test.work)
+        self.assertEqual(alone.engine_command()[:3], ['the other program', 'alone', with_it.engine_command()[0]])
+        self.assertEqual(alone.engine_command()[4:], with_it.engine_command()[2:])
+        self.assertIn('strcmp(argv[1], "alone") == 0', read(os.path.join(CI, PEERS['mac'])))
 
     def test_the_script_has_what_the_scenarios_call(self):
         script = read(ic.SCRIPT)
