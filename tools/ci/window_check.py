@@ -304,7 +304,9 @@ def scenarios(kind):
             'do set the backdrop to "blue"', 'look', 'leave', 'wait 200', 'look', 'come back', 'wait 200', 'look']),
         ('the backdrop is hidden when another program is in front', opened('Main') + [
             'do set the hideBackdrop to true', 'do set the backdrop to "blue"', 'look', 'leave', 'wait 200', 'look',
-            'come back', 'wait 200', 'look', 'do set the hideBackdrop to false']),
+            'come back', 'wait 200', 'look'] +
+         # (on a Mac they come back with a click, and there is no backdrop yet to get it)
+         (['click Main 150,100', 'wait 200', 'look'] if kind == 'mac' else []) + ['do set the hideBackdrop to false']),
         ('the backdrop comes while another program is in front', opened('Main') + ['leave', 'wait 200', 'look'] +
          after(['set the backdrop to "blue"']) + ['come back', 'wait 200', 'look'] + after(['set the backdrop to "none"'])),
     ]
