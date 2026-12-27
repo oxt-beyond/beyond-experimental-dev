@@ -1,1 +1,2 @@
 - Sound files: a WAV, AIFF or AU file that is damaged, or that was cut off, no longer crashes the engine when it is imported or played. A sound that is said to be longer than its file, as programs write one while they make it, ends where the file does (oxt-beyond/beyond-experimental-dev#NNN)
+- `play audioClip` with a URL plays the sound that comes from there. The engine read it after its memory had been given back, so a long one crashed it (oxt-beyond/beyond-experimental-dev#NNN)

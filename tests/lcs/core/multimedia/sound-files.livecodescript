@@ -113,18 +113,45 @@ on TestFileThatWasCutOff
    TestAssertIs "AU in its first lines", _Imported(byte 1 to 14 of _Au(_Samples(400), 24)), empty
 end TestFileThatWasCutOff
 
+-- Whether it is an error to play the sound of that file, or from that URL
+private function _IsAnErrorToPlay pWhat
+   set the defaultStack to "Sound Files"
+   try
+      play audioClip pWhat
+   catch tError
+      -- (It is one without words)
+      return true
+   end try
+   return false
+end _IsAnErrorToPlay
+
 on TestPlaysNoneThatIsDamaged
    -- (A phone plays the file, and no audioClip)
    TestSkipIf "mobile"
    put _Au(_Samples(400), 4000) into url ("binfile:" & sPath)
-   -- (That it cannot be read is an error, which has no words)
-   local tIsAnError
-   put false into tIsAnError
-   try
-      play audioClip sPath
-   catch tError
-      put true into tIsAnError
-   end try
-   TestAssert "is an error", tIsAnError
+   TestAssert "is an error", _IsAnErrorToPlay(sPath)
    TestAssertIs "none plays", the sound, "done"
+   TestAssert "from a URL", _IsAnErrorToPlay("binfile:" & sPath)
+   TestAssertIs "none plays from it", the sound, "done"
 end TestPlaysNoneThatIsDamaged
+
+on TestPlaysFromAURL
+   TestSkipIf "mobile"
+   -- (As much as is given back to the system at once when it is no longer needed)
+   local tSamples
+   put _Samples(1000) into tSamples
+   repeat 10 times
+      put tSamples after tSamples
+   end repeat
+   repeat for each item tKind in "WAV,AU"
+      if tKind is "WAV" then
+         put _Wave(tSamples, the number of bytes in tSamples) into url ("binfile:" & sPath)
+      else
+         put _Au(tSamples, 24) into url ("binfile:" & sPath)
+      end if
+      TestAssert tKind, not _IsAnErrorToPlay("binfile:" & sPath)
+      lock messages
+      play stop
+      unlock messages
+   end repeat
+end TestPlaysFromAURL

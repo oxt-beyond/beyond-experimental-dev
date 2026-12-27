@@ -747,12 +747,13 @@ void MCMultimediaExecPlayAudioClip(MCExecContext& ctxt, MCStack *p_target, int p
 	if (t_clip == nil)
 	{
 		IO_handle stream;
+		// (What comes from a URL is read where it is, so it stays until then)
+		MCAutoDataRef t_data;
 		
 		if (!MCS_exists(p_clip, True)
 		        || (stream = MCS_open(p_clip, kMCOpenFileModeRead, True, False, 0)) == NULL)
 		{
 			MCAutoValueRef t_url;
-            MCAutoDataRef t_data;
 			MCU_geturl(ctxt, p_clip, &t_url);
 			if (MCValueIsEmpty(*t_url))
 			{
