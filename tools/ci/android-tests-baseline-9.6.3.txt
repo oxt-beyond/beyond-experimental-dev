@@ -484,6 +484,10 @@ lcs: core/filters/binary-encodings: TestBinaryDecodeMoreThanThereIs  # 9.6.3 dec
 lcs: core/filters/binary-encodings: TestBinaryDecodePassesOverBytes  # 9.6.3 decodes more bytes than there are; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/filters/binary-encodings: TestBinaryEncodeEncodings  # 9.6.3's engine stops the app: an encoding that the platform does not have; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/filters/filters: TestFiltersConversionWithoutEncoding  # 9.6.3's engine stops the app: a "u" with no encoding in the format of binaryEncode; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/filters/filters: TestFiltersDecompressBytesBehind  # 9.6.3 takes what is behind a gzip file for its size, up to 4 GB; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/filters/filters: TestFiltersDecompressCutOff  # 9.6.3 takes the last bytes of a gzip file that is cut off for its size, up to 4 GB; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/filters/filters: TestFiltersDecompressHeaderParts  # 9.6.3 refuses a gzip file with an extra field; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/filters/filters: TestFiltersDecompressParts  # 9.6.3 unpacks only the first part of a gzip file that has several; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/filters/filters: TestFiltersMessageDigestUnknownType
 ? lcs: core/filters/filters: TestFiltersUrldecodeTrailingPercent # 9.6.3's engine reads one byte past the text for a trailing %, so the result changes from run to run (fixed in OXT-Beyond's, #694)
 - lcs: core/graphics/bmp: TestBMPWithARunMissing  # 9.6.3 writes 2 bytes past the memory it keeps this picture in, and the app stops in this test or a later one (TestBMPOfOS2 in run 51870063763); fixed in #699
