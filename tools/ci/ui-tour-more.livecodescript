@@ -168,11 +168,12 @@ end moreOnScreen
 -- the right button. pOnto, a point: with the submenu of the item there.
 -- pBeside, a point: it is closed with a press there and not with Escape,
 -- which a window's own script may take for its own (up to 0.2.10 the
--- Settings of the xTalk Assistant closed with their menu).
+-- Settings of the xTalk Assistant closed with their menu). pLeast: the size
+-- it has at least, as 60x20, when that is less than any menu's (60x36).
 -- (As a person does it: the mouse comes onto the menu's name first, for
 -- which the IDE builds its menus, and presses a moment later. What the
 -- mouse's coming changes is not of the menu: the look is after it)
-command moreMenuAt pPoint, pFile, pRight, pOnto, pBeside
+command moreMenuAt pPoint, pFile, pRight, pOnto, pBeside, pLeast
    local tActs, tX, tY
    put item 1 of pPoint into tX
    put item 2 of pPoint into tY
@@ -184,7 +185,7 @@ command moreMenuAt pPoint, pFile, pRight, pOnto, pBeside
    else
       put "press" && tX & "," & tY & return after tActs
    end if
-   put "opened 5000" & return after tActs
+   put word 1 to 3 of ("opened 5000" && pLeast) & return after tActs
    if pOnto is not empty then put "onto" && pOnto & return after tActs
    put "take" && pFile & return after tActs
    if pBeside is empty then
@@ -844,15 +845,18 @@ command moreCloseEditor pSE
    close stack pSE
 end moreCloseEditor
 
+-- (Help is one line on Windows, 28 pixels high; the menu's name, which
+-- lights up first, is less than 60 wide)
 command moreEditorMenu pMenu, pFile
-   local tSE, tButton, tError
+   local tSE, tButton, tLeast, tError
+   if pMenu is "Help" then put "60x20" into tLeast
    moreScriptEditor tSE
    try
       if the platform is "MacOS" then
          moreMacMenu pMenu, pFile
       else
          put the long id of button pMenu of group "Menubar" of card "Main" of stack tSE into tButton
-         moreMenuAt moreOnScreen(tSE, item 1 of the loc of tButton, item 2 of the loc of tButton), pFile
+         moreMenuAt moreOnScreen(tSE, item 1 of the loc of tButton, item 2 of the loc of tButton), pFile, false, empty, empty, tLeast
       end if
    catch tError
    end try

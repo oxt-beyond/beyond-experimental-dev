@@ -343,6 +343,12 @@ class TheScript(unittest.TestCase):
         self.assertLess(puts_away, switches_off)
         self.assertRegex(self.more, r'(?m)^function moreListOpen$')
 
+    def test_the_script_editors_help_may_be_one_line(self):
+        self.assertIn('\n   put word 1 to 3 of ("opened 5000" && pLeast) & return after tActs\n', self.more)
+        editor = re.search(r'(?ms)^command moreEditorMenu .*?^end moreEditorMenu$', self.more).group(0)
+        self.assertIn('\n   if pMenu is "Help" then put "60x20" into tLeast\n', editor)
+        self.assertRegex(editor, r'(?m)^ *moreMenuAt .*, pFile, false, empty, empty, tLeast$')
+
     def test_the_mouse_comes_onto_the_menu_bar_from_elsewhere(self):
         self.assertRegex(self.code, r'(?m)^command moreMenubar .*\n(?:   .*\n)*   tourMouseAway\n(?:   .*\n)*   moreMenuAt ')
 
@@ -702,6 +708,20 @@ class TheHand(unittest.TestCase):
         self.assertEqual(said, ['failed opened 900: nothing opened in 900 ms (only (20, 0, 60, 20) changed)'])
         # and a dialog of the system's is larger than the smallest menu
         said = self.hand.do('look\npress 30,8\nopened 900 200x120\n')
+        self.assertIn('nothing opened', said[0])
+
+    def test_a_menu_of_one_line(self):
+        # the Script Editor's Help on Windows, 125 by 28: opened, and said
+        # not to be, until the step told how small it is
+        self.screen.opens[30, 8] = 0.3, (20, 24, 145, 52)
+        said = self.hand.do('look\npress 30,8\nopened 900\ntake g03-se-menu-help\naway\n')
+        self.assertEqual(said[-1], 'failed opened 900: nothing opened in 900 ms (only (20, 24, 145, 52) changed)')
+        said = self.hand.do('look\npress 30,8\nopened 900 60x20\ntake g03-se-menu-help\naway\n')
+        self.assertEqual(said[1:], ['took g03-se-menu-help 20,24,145,52'])
+        self.assertEqual(self.screen.shown, [])
+        # (the menu's name alone, lit up, is still none)
+        self.screen.opens[30, 8] = 0.1, (20, 0, 60, 20)
+        said = self.hand.do('look\npress 30,8\nopened 900 60x20\n')
         self.assertIn('nothing opened', said[0])
 
     def test_a_caret_that_blinks(self):
