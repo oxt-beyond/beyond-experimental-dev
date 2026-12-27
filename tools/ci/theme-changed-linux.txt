@@ -35,5 +35,18 @@ screen/*-native-tabs-pane-*           the opening below the tabs is below the ch
 screen/*-mac-tabs                     the box of a tabbed button without tabs has no stray line
 screen/*-mac-tabs-card                the box of a tabbed button without tabs has no stray line
 
-# engine/src/buttondraw.cpp
+# engine/src/buttondraw.cpp (the option menu is the first of its card, so it has the focus
+# in the card's own pictures, too)
+screen/*-native-menus                 an option menu that has the focus has black words, not white ones on light grey
+screen/*-native-menus-card            an option menu that has the focus has black words, not white ones on light grey
 screen/*-native-menus-option-focus    an option menu that has the focus has black words, not white ones on light grey
+screen/*-native-menus-option-over     an option menu that has the focus has black words, not white ones on light grey
+*-native-menus                        an option menu that has the focus has black words, not white ones on light grey
+
+# engine/src/exec-interface-scrollbar.cpp; tests/lcs/core/interface/shown-at-once.livecodescript
+screen/*-motif-scales                 the number that a slider shows has the font of sliders at once, not when the card is opened again
+screen/*-motif-scales-card            the number that a slider shows has the font of sliders at once, not when the card is opened again
+
+# libgraphics/src/SkStippleMaskFilter.cpp; tests/lcs/core/graphics/dots.livecodescript
+screen/*-win95-fields-bar-over        the dots of a trough that is drawn again in part fit the rest
+screen/*-win95-fields-list-away       the dots of a trough that is drawn again in part fit the rest
