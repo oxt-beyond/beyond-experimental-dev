@@ -1,0 +1,206 @@
+# What the pictures of the screen show (tools/ci/snapshot_check.py, which also
+# writes this file: "--record")
+
+an area of the screen
+  a picture of 100x80, across Main 20 to 119; down Main 20 to 99
+
+an area that goes beyond the window
+  a picture of 110x120, across 50 of something else, then Main 0 to 59; down 40 of something else, then Main 370 to 380, then Main 1 to 69
+
+an area of two windows
+  a picture of 150x100, across Main 100 to 160, then 89 of something else; down Main 50 to 81, then 29 of something else, then Other 1 to 39
+
+an area that goes beyond the screen
+  a picture of 310x160, across 50 of something else, then Main 0 to 259; down 58 of something else, then Main 508 to 518, then Main 29 to 119
+
+an area outside the screen
+  a picture of 200x100, across 200 of something else; down 100 of something else
+
+an area without a size
+  a picture of 1x1, across 1 of something else; down 1 of something else
+
+an area without a size, and the mouse
+  a picture of 1x1, across 1 of something else; down 1 of something else
+  50,60
+
+a window
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199; and 50 pixels are not what is there
+
+a window that another one covers
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199; and 50 pixels are not what is there
+
+a window in front of another
+  a picture of 320x220, across Other 0 to 319; down 1 of something else, then Other 1 to 219
+
+an area of a window
+  a picture of 100x80, across Main 20 to 119; down Main 20 to 99
+
+an area of a window that goes beyond it
+  a picture of 140x110, across 20 of something else, then Main 0 to 119; down 5 of something else, then Main 847 to 857, then Main 6 to 99
+
+an area without a size of a window
+  a picture of 1x1, across 1 of something else; down 1 of something else
+
+a window that is not there
+  an error: 903
+
+an area of a window that is not there
+  an error: 903
+
+a window that is minimized
+  suspendStack of Main
+  focusOut of Main
+  an error: 903
+
+a window that is hidden
+  focusOut of Main
+  suspendStack of Main
+  focusOut of Main
+  an error: 903
+
+what has just been changed
+  a picture of 100x80, across 10 of something else, then Main 0 to 89; down Main 20 to 99
+
+what has been changed while the screen is locked
+  a picture of 100x80, across Main 20 to 119; down Main 20 to 99
+
+a picture of half the size
+  a picture of 50x40, across Main 10 to 59; down Main 10 to 49
+
+a picture of a window at its size
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199; and 50 pixels are not what is there
+
+data of an area of the screen
+  a picture of 100x80, across Main 20 to 119; down Main 20 to 99
+
+data of an area of a window
+  a picture of 100x80, across Main 20 to 119; down Main 20 to 99
+
+a user draws an area
+  ? a picture of 100x80, across Main 20 to 119; down Main 20 to 99; and 2 pixels are not what is there
+  ? a picture of 100x80, across Main 20 to 119; down Main 20 to 99
+  done: snapshotCheckTake ""
+  --
+  ? a picture of 300x200, across Main 0 to 119, then 1 of something else, then Main 121 to 299; down Main 0 to 199
+  ? a picture of 300x200, across Main 0 to 299; down Main 0 to 199; and 54 pixels are not what is there
+
+a user draws an area from its other end
+  ? a picture of 100x80, across Main 20 to 119; down Main 20 to 99; and 82 pixels are not what is there
+  ? a picture of 100x80, across Main 20 to 119; down Main 20 to 99
+  done: snapshotCheckTake ""
+  --
+  ? a picture of 300x200, across Main 0 to 299; down Main 0 to 199; and 152 pixels are not what is there
+  ? a picture of 300x200, across Main 0 to 299; down Main 0 to 199; and 54 pixels are not what is there
+
+a user draws an area that goes beyond the window
+  a picture of 110x120, across 50 of something else, then Main 0 to 59; down 40 of something else, then Main 370 to 380, then Main 1 to 69
+  done: snapshotCheckTake ""
+  --
+  ? a picture of 300x200, across Main 0 to 299; down Main 0 to 199; and 153 pixels are not what is there
+  ? a picture of 300x200, across Main 0 to 299; down Main 0 to 199; and 54 pixels are not what is there
+
+a user draws an area of a few pixels
+  a picture of 3x2, across 3 of something else; down 2 of something else
+  done: snapshotCheckTake ""
+  --
+  ? a picture of 300x200, across Main 0 to 299; down Main 0 to 199; and 149 pixels are not what is there
+  ? a picture of 300x200, across Main 0 to 299; down Main 0 to 199; and 54 pixels are not what is there
+
+a user draws a line
+  a picture of 1024x768, across 1024 of something else; down 768 of something else
+  done: snapshotCheckTake ""
+  --
+  ? a picture of 300x200, across Main 0 to 299; down Main 0 to 199; and 142 pixels are not what is there
+  ? a picture of 300x200, across Main 0 to 299; down Main 0 to 199; and 54 pixels are not what is there
+
+a user clicks
+  a picture of 1024x768, across 1024 of something else; down 768 of something else
+  done: snapshotCheckTake ""
+  --
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199; and 151 pixels are not what is there
+
+a user clicks beside the window
+  a picture of 1024x768, across 1024 of something else; down 768 of something else
+  done: snapshotCheckTake ""
+  --
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199; and 54 pixels are not what is there
+
+a user draws an area with the other button
+  a picture of 100x80, across Main 40 to 139; down Main 40 to 119
+  done: snapshotCheckTake ""
+  --
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199; and 148 pixels are not what is there
+
+a user has a button down before
+  mouseDown(1) of Main
+  a picture of 100x80, across Main 40 to 139; down Main 40 to 119
+  done: snapshotCheckTake ""
+  --
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199; and 54 pixels are not what is there
+
+a button that goes down lets the user draw an area
+  mouseDown(1) of Main
+  a picture of 100x80, across Main 40 to 139; down Main 40 to 119
+  --
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199; and 54 pixels are not what is there
+
+a user presses the other button while an area is drawn
+  a picture of 100x80, across Main 20 to 119; down Main 20 to 99
+  done: snapshotCheckTake ""
+  mouseDown(1) of Main
+  mouseUp(1) of Main
+  --
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199; and 54 pixels are not what is there
+
+a user draws an area, at another size
+  ? a picture of 50x40, across Main 10 to 59; down Main 10 to 49
+  ? a picture of 50x40, across Main 10 to 59; down Main 10 to 49; and 2 pixels are not what is there
+  done: snapshotCheckTake "at size 50,40"
+  --
+  ? a picture of 150x100, across Main 0 to 149; down Main 0 to 99; and 16 pixels are not what is there
+  ? a picture of 150x100, across Main 0 to 58, then 2 of something else, then Main 61 to 149; down Main 0 to 99
+
+a user draws an area for the data of a file
+  ? a picture of 100x80, across Main 20 to 119; down Main 20 to 99; and 2 pixels are not what is there
+  ? a picture of 100x80, across Main 20 to 119; down Main 20 to 99
+  done: snapshotCheckExport ""
+  --
+  ? a picture of 300x200, across Main 0 to 119, then 1 of something else, then Main 121 to 299; down Main 0 to 199
+  ? a picture of 300x200, across Main 0 to 299; down Main 0 to 199; and 54 pixels are not what is there
+
+a user presses Escape
+  an error: 903
+  done: snapshotCheckTake ""
+  mouseDown(1) of Main
+  mouseUp(1) of Main
+  --
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199; and 54 pixels are not what is there
+
+a user presses Escape while an area is drawn
+  an error: 903
+  done: snapshotCheckTake ""
+  mouseDown(1) of Main
+  mouseUp(1) of Main
+  --
+  a picture of 300x200, across Main 0 to 299; down Main 0 to 199; and 54 pixels are not what is there
+
+a user presses other keys
+  rawKeyDown(97) of Main
+  rawKeyDown(65293) of Main
+  a picture of 100x80, across Main 40 to 139; down Main 40 to 119
+  done: snapshotCheckTake ""
+  --
+  ? a picture of 300x200, across Main 0 to 299; down Main 0 to 199; and 148 pixels are not what is there
+  ? a picture of 300x200, across Main 0 to 299; down Main 0 to 199; and 54 pixels are not what is there
+
+a stack is to be closed while a user draws
+  closeStackRequest of Other
+  suspendStack of Other
+  focusOut of Other
+  closeCard of Other
+  closeStack of Other
+  focusOut of Other
+  resumeStack of Main
+  focusIn of Main
+  a picture of 100x80, across Main 20 to 119; down Main 20 to 99
+  done: snapshotCheckTake ""
