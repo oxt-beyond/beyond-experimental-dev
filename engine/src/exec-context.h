@@ -159,7 +159,14 @@ public:
 	// There is nothing to do the command to then, and p_error is thrown, as if
 	// the object had not been found. (A handle to no object at all is that of a
 	// command that does without one.)
-	bool EnsureObjectIsThere(const MCObjectHandle& p_object, Exec_errors p_error);
+	bool EnsureObjectIsThere(const MCObjectHandle& p_object, Exec_errors p_error)
+	{
+		if (!p_object . IsBound() || p_object . IsValid())
+			return true;
+		
+		LegacyThrow(p_error);
+		return false;
+	}
 	bool EnsureObjectsAreThere(const std::vector<MCObjectHandle>& p_objects, Exec_errors p_error);
 
 	void Unimplemented(void)

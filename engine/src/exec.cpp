@@ -1371,15 +1371,6 @@ void MCExecContext::LegacyThrow(Exec_errors p_error, uint32_t p_hint)
 	m_stat = ES_ERROR;
 }
 
-bool MCExecContext::EnsureObjectIsThere(const MCObjectHandle& p_object, Exec_errors p_error)
-{
-	if (!p_object . IsBound() || p_object . IsValid())
-		return true;
-
-	LegacyThrow(p_error);
-	return false;
-}
-
 bool MCExecContext::EnsureObjectsAreThere(const std::vector<MCObjectHandle>& p_objects, Exec_errors p_error)
 {
 	for (const MCObjectHandle& t_object : p_objects)

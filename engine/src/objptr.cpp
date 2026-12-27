@@ -77,26 +77,11 @@ void MCObjptr::setparent(MCObject *newparent)
     m_parent = newparent;
 }
 
-MCObjectHandle MCObjptr::Get()
+void MCObjptr::find()
 {
-    // If the object pointer hasn't yet been bound, resolve it using the ID
-    if (!m_objptr.IsBound() && m_parent . IsValid())
-    {
-        // Note that this may return null if the control doesn't exist
+    // Note that this may return null if the control doesn't exist
+    if (m_parent . IsValid())
         m_objptr = m_parent->getstack()->getcontrolid(CT_LAYER, m_id);
-    }
-    
-    return m_objptr;
-}
-
-MCControl* MCObjptr::getref()
-{
-    // A number of callers expect this method to return null when not valid
-    MCObjectHandle t_handle = Get();
-    if (!Get().IsValid())
-        return nullptr;
-    
-    return t_handle.GetAs<MCControl>();
 }
 
 void MCObjptr::setref(MCControl *optr)

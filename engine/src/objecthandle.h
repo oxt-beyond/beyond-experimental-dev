@@ -33,17 +33,39 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 template <typename T>
 inline T* MCObjectCast(MCObject*);
 
+// Forward declaration of what an object gets its handles from (object.h)
+template <class T>
+class MCMixinObjectHandle;
+
 
 // Proxy allowing for weak references to MCObjects
+//
+// OXT-Beyond: all of it is here, where the compiler can put it in place of a call: the
+// engine makes a handle for each reference to an object in a script, and asks one for
+// each control that it goes past
 class MCObjectProxyBase
 {
 public:
     
-    // Create a proxy for the given object
-    MCObjectProxyBase(MCObject* p_proxy_form);
+    // Create a proxy for the given object, which holds a reference to it
+    MCObjectProxyBase(MCObject* p_object) :
+      m_refcount(1),
+      m_object(p_object)
+    {
+    }
     
     // Inform the proxy that the bound object no longer exists
-    void Clear();
+    void Clear()
+    {
+        if (m_object != nullptr)
+        {
+            // The object is being deleted so it can no longer be reached
+            m_object = nullptr;
+            
+            // Release the reference the object holds to this proxy
+            Release();
+        }
+    }
     
 protected:
     
@@ -51,14 +73,37 @@ protected:
     MCObject*   m_object;
     
     // The proxy can only be deleted by itself
-    ~MCObjectProxyBase();
+    ~MCObjectProxyBase()
+    {
+        // Shouldn't get deleted if there are references outstanding!
+        MCAssert(m_refcount == 0);
+    }
     
-    void Retain();
-    void Release();
+    void Retain()
+    {
+        m_refcount += 1;
+    }
     
-    MCObject* Get();
+    void Release()
+    {
+        // Sanity check to prevent over-releases (which implies a bug in the Handle
+        // RAII class) as there shouldn't be another way to get a reference.
+        MCAssert(m_refcount > 0);
+        
+        if (--m_refcount == 0)
+            delete this;
+    }
     
-    bool ObjectExists() const;
+    MCObject* Get()
+    {
+        MCAssert(m_object != nullptr);
+        return m_object;
+    }
+    
+    bool ObjectExists() const
+    {
+        return m_object != nullptr;
+    }
 };
 
 
@@ -293,11 +338,11 @@ private:
         Set(static_cast<MCObjectProxy*>(nullptr));
     }
     
-    // For MCObject and derivatives
-    template <class U>
-    void Set(const U* p_object)
+    // For MCObject and derivatives. The object holds its proxy as long as it is there,
+    // so that no handle has to be made to ask for it
+    void Set(const T* p_object)
     {
-        Set(p_object != nullptr ? (p_object->GetHandle().m_proxy) : nullptr);
+        Set(p_object != nullptr ? p_object->MCMixinObjectHandle<T>::GetProxy() : nullptr);
     }
 };
 

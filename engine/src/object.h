@@ -205,13 +205,19 @@ public:
     // Returns a handle of the appropriate type
     typename MCObjectProxy<T>::Handle GetHandle() const
     {
+        return typename MCObjectProxy<T>::Handle(GetProxy());
+    }
+
+    // Returns what the handles to the object share, for a handle to take
+    MCObjectProxy<T>* GetProxy() const
+    {
         // Note: m_weak_proxy is in MCObject therefore always refers to MCObject
         // and casting is required when returning a non-nil handle.
         //
         // The casting here looks evil but is actually well-defined and safe.
-        MCObjectProxyBase*& t_weak_proxy = static_cast<const T*>(this)->MCObject::m_weak_proxy;
-	MCAssert(t_weak_proxy != nil);
-        return typename MCObjectProxy<T>::Handle(static_cast<MCObjectProxy<T>*>(t_weak_proxy));
+        MCObjectProxyBase* t_weak_proxy = static_cast<const T*>(this)->MCObject::m_weak_proxy;
+        MCAssert(t_weak_proxy != nil);
+        return static_cast<MCObjectProxy<T>*>(t_weak_proxy);
     }
 };
 
@@ -331,7 +337,7 @@ protected:
 #if defined(__clang__) || defined(_MSC_VER)
 	template <class T> friend class MCMixinObjectHandle;
 #else
-	template <class T> friend typename MCObjectProxy<T>::Handle MCMixinObjectHandle<T>::GetHandle() const;
+	template <class T> friend MCObjectProxy<T>* MCMixinObjectHandle<T>::GetProxy() const;
 #endif
 	mutable MCObjectProxyBase* m_weak_proxy;
 
