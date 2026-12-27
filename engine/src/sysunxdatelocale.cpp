@@ -149,7 +149,7 @@ static std::string without_seconds(std::string p_format)
 	return p_format.erase(t_from, t_to - t_from);
 }
 
-static void set_text(MCStringRef& x_field, const std::string& p_text)
+static void set_text(MCAutoStringRef& x_field, const std::string& p_text)
 {
 	// SN-2015-04-07: [[ Bug 15161 ]] We get a system string, not a C-string.
 	MCAutoStringRef t_text;
@@ -160,7 +160,7 @@ static void set_text(MCStringRef& x_field, const std::string& p_text)
 	bool t_success = MCStringCreateWithSysString(p_text.c_str(), &t_text);
 #endif
 	if (t_success)
-		MCValueAssign(x_field, *t_text);
+		x_field . Reset(*t_text);
 }
 
 void MCUnixFetchDateTimeLocale(MCUnixLanguageInfo p_language, MCDateTimeLocale& r_locale)
@@ -224,8 +224,7 @@ const MCDateTimeLocale *MCS_getdatetimelocale(void)
 
 const MCDateTimeLocale *MCS_getdatetimelocale(void)
 {
-	extern MCDateTimeLocale *g_basic_locale;
-	return g_basic_locale;
+	return MCDateTimeGetEnglishLocale();
 }
 
 #endif

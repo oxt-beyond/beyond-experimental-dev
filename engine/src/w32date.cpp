@@ -32,6 +32,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "util.h"
 #include "date.h"
+#include "calendardays.h"
 #include "osspec.h"
 
 #include "globals.h"
@@ -129,61 +130,27 @@ real8 MCS_microseconds(void)
 // LocalTime), or before 1601, which SYSTEMTIME cannot hold, the zone's
 // standard time.
 
-static int64_t floor_div(int64_t p_numerator, int64_t p_denominator)
-{
-	int64_t t_quotient = p_numerator / p_denominator;
-	if ((p_numerator % p_denominator != 0) && ((p_numerator < 0) != (p_denominator < 0)))
-		t_quotient -= 1;
-	return t_quotient;
-}
-
-// The days from 1970-01-01 to the given date (Howard Hinnant's
-// days_from_civil); month is 1 to 12, day may be out of range.
-static int64_t days_from_civil(int64_t p_year, int64_t p_month, int64_t p_day)
-{
-	p_year -= p_month <= 2 ? 1 : 0;
-	int64_t t_era = floor_div(p_year, 400);
-	int64_t t_year_of_era = p_year - t_era * 400;
-	int64_t t_day_of_year = (153 * (p_month + (p_month > 2 ? -3 : 9)) + 2) / 5 + p_day - 1;
-	int64_t t_day_of_era = t_year_of_era * 365 + t_year_of_era / 4 - t_year_of_era / 100 + t_day_of_year;
-	return t_era * 146097 + t_day_of_era - 719468;
-}
-
-// The date that is the given number of days from 1970-01-01 (Howard
-// Hinnant's civil_from_days).
-static void civil_from_days(int64_t p_days, int64_t& r_year, int64_t& r_month, int64_t& r_day)
-{
-	p_days += 719468;
-	int64_t t_era = floor_div(p_days, 146097);
-	int64_t t_day_of_era = p_days - t_era * 146097;
-	int64_t t_year_of_era = (t_day_of_era - t_day_of_era / 1460 + t_day_of_era / 36524 - t_day_of_era / 146096) / 365;
-	int64_t t_day_of_year = t_day_of_era - (365 * t_year_of_era + t_year_of_era / 4 - t_year_of_era / 100);
-	int64_t t_month_index = (5 * t_day_of_year + 2) / 153;
-	r_day = t_day_of_year - (153 * t_month_index + 2) / 5 + 1;
-	r_month = t_month_index + (t_month_index < 10 ? 3 : -9);
-	r_year = t_year_of_era + t_era * 400 + (r_month <= 2 ? 1 : 0);
-}
-
 // The seconds from 1970-01-01 00:00:00 to the date and time, with fields out
 // of range carried over as timegm does (month 13 is January of the next year).
 static int64_t datetime_to_epoch_seconds(const MCDateTime& p_datetime)
 {
 	int64_t t_months = (int64_t)p_datetime . year * 12 + (p_datetime . month - 1);
-	int64_t t_year = floor_div(t_months, 12);
+	int64_t t_year = MCCalendar::FloorDiv(t_months, 12);
 	int64_t t_month = t_months - t_year * 12 + 1;
-	int64_t t_days = days_from_civil(t_year, t_month, 1) + (p_datetime . day - 1);
+	int64_t t_days = MCCalendar::DaysFromCivil(t_year, t_month, p_datetime . day);
 	return t_days * 86400 + (int64_t)p_datetime . hour * 3600 + (int64_t)p_datetime . minute * 60 + p_datetime . second;
 }
 
 static void epoch_seconds_to_datetime(int64_t p_seconds, MCDateTime& r_datetime)
 {
-	int64_t t_days = floor_div(p_seconds, 86400);
+	int64_t t_days = MCCalendar::FloorDiv(p_seconds, 86400);
 	int64_t t_second_of_day = p_seconds - t_days * 86400;
-	int64_t t_year, t_month, t_day;
-	civil_from_days(t_days, t_year, t_month, t_day);
+	int64_t t_year;
+	int t_month, t_day;
+	MCCalendar::CivilFromDays(t_days, t_year, t_month, t_day);
 	r_datetime . year = (int4)t_year;
-	r_datetime . month = (int4)t_month;
-	r_datetime . day = (int4)t_day;
+	r_datetime . month = t_month;
+	r_datetime . day = t_day;
 	r_datetime . hour = (int4)(t_second_of_day / 3600);
 	r_datetime . minute = (int4)((t_second_of_day / 60) % 60);
 	r_datetime . second = (int4)(t_second_of_day % 60);
@@ -341,261 +308,81 @@ bool MCS_secondstodatetime(double p_seconds, MCDateTime& r_datetime)
 
 ////////////////////////////////////////////////////////////////////////////////
 
-static MCDateTimeLocale *s_datetime_locale = NULL;
-
-static MCStringRef string_prepend(MCStringRef p_string, unichar_t p_prefix)
+static void windows_query_locale(LCTYPE p_type, MCAutoStringRef& r_text)
 {
-	MCStringRef t_new;
-	MCStringFormat(t_new, "%lc%@", p_prefix, p_string);
-	return t_new;
+	// (the length has the null at the end in it)
+	int t_length;
+	t_length = GetLocaleInfoW(LOCALE_USER_DEFAULT, p_type, NULL, 0);
+
+	MCAutoArray<unichar_t> t_chars;
+	if (t_length > 1 && t_chars . New(t_length) &&
+		GetLocaleInfoW(LOCALE_USER_DEFAULT, p_type, (LPWSTR)t_chars . Ptr(), t_length) != 0)
+		/* UNCHECKED */ MCStringCreateWithChars(t_chars . Ptr(), t_length - 1, &r_text);
+	else
+		r_text = kMCEmptyString;
 }
 
-static MCStringRef windows_query_locale(uint4 t_index)
+// The form that says what Windows' one does (dateformat.cpp)
+static void windows_query_format(LCTYPE p_type, MCDateTimePattern p_kind, const char *p_exact, MCAutoStringRef& r_format)
 {
-	// Allocate a buffer for the locale information
-	int t_buf_size;
-	t_buf_size = GetLocaleInfoW(LOCALE_USER_DEFAULT, t_index, NULL, 0);
-	wchar_t* t_buffer = new (nothrow) wchar_t[t_buf_size];
-	
-	// Get the locale information and create a StringRef from it
-	if (GetLocaleInfoW(LOCALE_USER_DEFAULT, t_index, t_buffer, t_buf_size) == 0)
-		return MCValueRetain(kMCEmptyString);
-	MCStringRef t_string;
-	MCStringCreateWithChars(t_buffer, MCU_max(0, t_buf_size - 1), t_string);
-	delete[] t_buffer;
-	
-	return t_string;
+	MCAutoStringRef t_pattern;
+	windows_query_locale(p_type, t_pattern);
+	/* UNCHECKED */ MCDateTimeFormatFromPattern(p_kind, *t_pattern, p_exact, &r_format);
 }
 
-static MCStringRef windows_convert_date_format(MCStringRef p_format)
+static void windows_fetch_locale(MCDateTimeLocale& r_locale)
 {
-	MCStringRef t_output;
-	MCStringCreateMutable(0, t_output);
-	uindex_t t_offset = 0;
-	
-	while (t_offset < MCStringGetLength(p_format))
-	{
-		unichar_t t_char;
-		t_char = MCStringGetCharAtIndex(p_format, t_offset++);
-		
-		if (t_char == '\'')
-		{
-			// Copy quoted strings to the output with no conversion
-			while ((t_char = MCStringGetCharAtIndex(p_format, t_offset++)) != '\'')
-				   MCStringAppendChar(t_output, t_char);
-		}
-		else
-		{
-			// Is this a day/month/year specifier?
-			if (t_char == 'd' || t_char == 'M' || t_char == 'y')
-			{
-				// Count the number of consecutive identical characters
-				unichar_t t_want = t_char;
-				int t_count = 1;
-				while (MCStringGetCharAtIndex(p_format, t_offset) == t_want)
-                {
-					t_count++;
-                    t_offset++;
-                }
-				
-				// Append the correct formatting instruction
-				switch (t_char)
-				{
-				case 'd':
-					if (t_count == 1)
-						MCStringAppendFormat(t_output, "%%#d");
-					else if (t_count == 2)
-						MCStringAppendFormat(t_output, "%%d");
-					else if (t_count == 3)
-						MCStringAppendFormat(t_output, "%%a");
-					else if (t_count == 4)
-						MCStringAppendFormat(t_output, "%%A");
-					break;
-						
-				case 'M':
-					if (t_count == 1)
-						MCStringAppendFormat(t_output, "%%#m");
-					else if (t_count == 2)
-						MCStringAppendFormat(t_output, "%%m");
-					else if (t_count == 3)
-						MCStringAppendFormat(t_output, "%%b");
-					else if (t_count == 4)
-						MCStringAppendFormat(t_output, "%%B");
-					break;
-						
-				case 'y':
-					if (t_count == 1)
-						MCStringAppendFormat(t_output, "%%#y");
-					else if (t_count == 2)
-						MCStringAppendFormat(t_output, "%%y");
-					else if (t_count == 4)
-						MCStringAppendFormat(t_output, "%%Y");
-					break;
-				}
-			}
-			else
-			{
-				// Unknown character, copy it to the output
-				MCStringAppendChar(t_output, t_char);
-			}
-		}
-	}
-	
-	MCValueRelease(p_format);
-	return t_output;
-}
-
-static MCStringRef windows_convert_time_format(MCStringRef p_format)
-{
-	MCStringRef t_output;
-	MCStringCreateMutable(0, t_output);
-	uindex_t t_offset = 0;
-	
-	while (t_offset < MCStringGetLength(p_format))
-	{
-		unichar_t t_char;
-		t_char = MCStringGetCharAtIndex(p_format, t_offset++);
-		
-		if (t_char == '\'')
-		{
-			// Copy quoted strings to the output with no conversion
-			while ((t_char = MCStringGetCharAtIndex(p_format, t_offset++)) != '\'')
-				MCStringAppendChar(t_output, t_char);
-		}
-		else
-		{
-			// Is this a day/month/year specifier?
-			if (t_char == 'h' || t_char == 'H' || t_char == 'm' || t_char == 's' || t_char == 't')
-			{
-				// Count the number of consecutive identical characters
-				unichar_t t_want = t_char;
-				int t_count = 1;
-				while ((t_char = MCStringGetCharAtIndex(p_format, t_offset)) == t_want)
-                {
-                    t_count++;
-                    t_offset++;
-                }
-				
-				// Append the correct formatting instruction
-				switch (t_want)
-				{
-					case 'h':
-						if (t_count == 1)
-							MCStringAppendFormat(t_output, "%%#I");
-						else if (t_count == 2)
-							MCStringAppendFormat(t_output, "%%I");
-						break;
-						
-					case 'H':
-						if (t_count == 1)
-							MCStringAppendFormat(t_output, "%%#H");
-						else if (t_count == 2)
-							MCStringAppendFormat(t_output, "%%H");
-						break;
-						
-					case 'm':
-						if (t_count == 1)
-							MCStringAppendFormat(t_output, "%%#M");
-						else if (t_count == 2)
-							MCStringAppendFormat(t_output, "%%M");
-						break;
-						
-					case 's':
-						if (t_count == 1)
-							MCStringAppendFormat(t_output, "%%#S");
-						else if (t_count == 2)
-							MCStringAppendFormat(t_output, "%%S");
-						break;
-						
-					case 't':
-						MCStringAppendFormat(t_output, "%%p");
-				}
-			}
-			else
-			{
-				// Unknown character, copy it to the output
-				MCStringAppendChar(t_output, t_char);
-			}
-		}
-	}
-	
-	MCValueRelease(p_format);
-	return t_output;
-}
-
-static MCStringRef windows_abbreviate_format(MCStringRef p_format)
-{
-	MCStringRef t_new;
-	/* UNCHECKED */ MCStringMutableCopyAndRelease(p_format, t_new);
-	/* UNCHECKED */ MCStringFindAndReplaceChar(t_new, 'A', 'a', kMCStringOptionCompareExact);
-	/* UNCHECKED */ MCStringFindAndReplaceChar(t_new, 'B', 'b', kMCStringOptionCompareExact);
-	return t_new;
-}
-
-static MCStringRef windows_query_date_format(uint4 p_index, bool p_abbreviate)
-{
-	MCStringRef t_win_format = windows_query_locale(p_index);
-	MCStringRef t_format = windows_convert_date_format(t_win_format);
-	
-	if (p_abbreviate)
-		return windows_abbreviate_format(t_format);
-	
-	return t_format;
-}
-
-static MCStringRef windows_query_time_format(uint4 p_index)
-{
-	MCStringRef t_win_format = windows_query_locale(p_index);
-	return windows_convert_time_format(t_win_format);
-}
-
-static void windows_cache_locale(void)
-{
-	if (s_datetime_locale != NULL)
-		return;
-
-	s_datetime_locale = new (nothrow) MCDateTimeLocale;
-
 	// OK-2007-05-23: Fix for bug 5035. Adjusted to ensure that first element of weekday names is always Sunday.
-	s_datetime_locale -> weekday_names[0] = windows_query_locale(LOCALE_SDAYNAME7);
-	s_datetime_locale -> abbrev_weekday_names[0] = windows_query_locale(LOCALE_SABBREVDAYNAME7);
+	windows_query_locale(LOCALE_SDAYNAME7, r_locale . weekday_names[0]);
+	windows_query_locale(LOCALE_SABBREVDAYNAME7, r_locale . abbrev_weekday_names[0]);
 
 	for (uint4 t_index = 0; t_index < 6; ++t_index)
 	{
-		s_datetime_locale -> weekday_names[t_index + 1] = windows_query_locale(LOCALE_SDAYNAME1 + t_index);
-		s_datetime_locale -> abbrev_weekday_names[t_index + 1] = windows_query_locale(LOCALE_SABBREVDAYNAME1 + t_index);
+		windows_query_locale(LOCALE_SDAYNAME1 + t_index, r_locale . weekday_names[t_index + 1]);
+		windows_query_locale(LOCALE_SABBREVDAYNAME1 + t_index, r_locale . abbrev_weekday_names[t_index + 1]);
 	}
 
 	for(uint4 t_index = 0; t_index < 12; ++t_index)
 	{
-		s_datetime_locale -> month_names[t_index] = windows_query_locale(LOCALE_SMONTHNAME1 + t_index);
-		s_datetime_locale -> abbrev_month_names[t_index] = windows_query_locale(LOCALE_SABBREVMONTHNAME1 + t_index);
+		windows_query_locale(LOCALE_SMONTHNAME1 + t_index, r_locale . month_names[t_index]);
+		windows_query_locale(LOCALE_SABBREVMONTHNAME1 + t_index, r_locale . abbrev_month_names[t_index]);
 	}
 
-	s_datetime_locale -> date_formats[0] = string_prepend(windows_query_date_format(LOCALE_SSHORTDATE, false), '^');
-	s_datetime_locale -> date_formats[1] = windows_query_date_format(LOCALE_SLONGDATE, true);
-	s_datetime_locale -> date_formats[2] = windows_query_date_format(LOCALE_SLONGDATE, false);
+	windows_query_format(LOCALE_SSHORTDATE, MCDateTimePattern::kWindowsDate, "^", r_locale . date_formats[0]);
+	windows_query_format(LOCALE_SLONGDATE, MCDateTimePattern::kWindowsDate, "", r_locale . date_formats[2]);
+
+	// The abbreviated date is the long one with the abbreviated names
+	MCAutoStringRef t_abbreviated;
+	if (MCStringMutableCopy(*r_locale . date_formats[2], &t_abbreviated))
+	{
+		/* UNCHECKED */ MCStringFindAndReplaceChar(*t_abbreviated, 'A', 'a', kMCStringOptionCompareExact);
+		/* UNCHECKED */ MCStringFindAndReplaceChar(*t_abbreviated, 'B', 'b', kMCStringOptionCompareExact);
+		/* UNCHECKED */ MCStringCopy(*t_abbreviated, &r_locale . date_formats[1]);
+	}
 
 	// AL-2013-02-08: [[ Bug 9942 ]] Allow appropriate versions of Windows to retrieve the short time format.
-	if (MCOSVersionGetCurrent() >= MCOSVersionMake(6,1,0))
-		s_datetime_locale -> time_formats[0] = string_prepend(windows_query_time_format(LOCALE_SSHORTTIME), '!');
-	else
-		s_datetime_locale -> time_formats[0] = string_prepend(windows_query_time_format(LOCALE_STIMEFORMAT), '!');
+	LCTYPE t_short_time;
+	t_short_time = MCOSVersionGetCurrent() >= MCOSVersionMake(6,1,0) ? LOCALE_SSHORTTIME : LOCALE_STIMEFORMAT;
+	windows_query_format(t_short_time, MCDateTimePattern::kWindowsTime, "!", r_locale . time_formats[0]);
+	windows_query_format(LOCALE_STIMEFORMAT, MCDateTimePattern::kWindowsTime, "!", r_locale . time_formats[1]);
 
-	s_datetime_locale -> time_formats[1] = string_prepend(windows_query_time_format(LOCALE_STIMEFORMAT), '!');
+	r_locale . time24_formats[0] = *r_locale . time_formats[1];
+	r_locale . time24_formats[1] = *r_locale . time_formats[1];
 
-	s_datetime_locale -> time24_formats[0] = string_prepend(windows_query_time_format(LOCALE_STIMEFORMAT), '!');
-	s_datetime_locale -> time24_formats[1] = string_prepend(windows_query_time_format(LOCALE_STIMEFORMAT), '!');
-	
 	// AL-2013-02-08: [[ Bug 9945 ]] Retrieve locale-specific AM & PM designators.
-	s_datetime_locale -> time_morning_suffix = windows_query_locale(LOCALE_S1159);
-	s_datetime_locale -> time_evening_suffix = windows_query_locale(LOCALE_S2359);
+	windows_query_locale(LOCALE_S1159, r_locale . time_morning_suffix);
+	windows_query_locale(LOCALE_S2359, r_locale . time_evening_suffix);
 }
 
 const MCDateTimeLocale *MCS_getdatetimelocale(void)
 {
-	windows_cache_locale();
-	return s_datetime_locale;
+	static MCDateTimeLocale *s_locale = nil;
+	if (s_locale == nil)
+	{
+		s_locale = new (nothrow) MCDateTimeLocale;
+		windows_fetch_locale(*s_locale);
+	}
+	return s_locale;
 }
 
 MCLocaleRef MCS_getsystemlocale()

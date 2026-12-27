@@ -518,10 +518,11 @@ system does not move it.
 | Random numbers | `randomnumbers.cpp` | They have an owner, and a test can make one for itself. The same seed gives the same numbers as before. |
 | The environment | `dsklnxprocess.cpp`, `dskmacprocess.cpp`, `dskw32process.cpp` | Moved beside the programs that get it. |
 | The formats of dates and times on Linux | `sysunxdatelocale.cpp` | Moved out of `sysunxdate.cpp`, and then written anew: it translates what the C library says into the engine's own notation. A test gives it any language. |
+| How dates and times are read and written | `dateformat.cpp`, `calendardays.h` | Moved out of `date.cpp`, `w32date.cpp` and `syscfdate.cpp`, and made of small parts. The forms of Windows and macOS are translated there, too, so that a test on any platform can try them. There is one calendar, where there were three. |
 | Windows' registry | `dskw32registry.cpp` | Moved out of `dskw32.cpp`. |
 
 **The tests** (`tests/lcs/core/math/random`, `tests/lcs/core/engine/environment`,
-`tests/lcs/core/datetime/system-formats`, `tests/lcs/core/files/registry`) came first.
+`tests/lcs/core/datetime/system-formats`, `tests/lcs/core/datetime/forms`, `tests/lcs/core/files/registry`) came first.
 Fixed are:
 
 * Linux: `the system time` had no AM or PM, and was empty in German, French and most

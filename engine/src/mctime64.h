@@ -24,8 +24,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 // 1901 to 19 January 2038, and from 2038 time() and gettimeofday() overflow.
 // These functions give the 64-bit builds' answers there:
 //
-// - universal time is pure arithmetic (Howard Hinnant's days_from_civil and
-//   civil_from_days, the proleptic Gregorian calendar, as glibc's own), so
+// - universal time is pure arithmetic (calendardays.h, as glibc's own), so
 //   it holds for every year an int holds;
 // - local time inside the native range is the C library's, byte for byte as
 //   before. After it, the zone's rule is read off the last whole year the C
@@ -50,50 +49,15 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include <stdlib.h>
 #include <string.h>
 
+#include "calendardays.h"
+
 namespace MCTime64
 {
-	// The days from 1 January 1970 to y-m-d (m from 1 to 12).
-	inline int64_t DaysFromCivil(int64_t y, int64_t m, int64_t d)
-	{
-		y -= m <= 2 ? 1 : 0;
-		int64_t era = (y >= 0 ? y : y - 399) / 400;
-		int64_t yoe = y - era * 400;
-		int64_t doy = (153 * (m > 2 ? m - 3 : m + 9) + 2) / 5 + d - 1;
-		int64_t doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-		return era * 146097 + doe - 719468;
-	}
-
-	inline void CivilFromDays(int64_t z, int64_t& r_y, int& r_m, int& r_d)
-	{
-		z += 719468;
-		int64_t era = (z >= 0 ? z : z - 146096) / 146097;
-		int64_t doe = z - era * 146097;
-		int64_t yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-		int64_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-		int64_t mp = (5 * doy + 2) / 153;
-		r_d = (int)(doy - (153 * mp + 2) / 5 + 1);
-		r_m = (int)(mp < 10 ? mp + 3 : mp - 9);
-		r_y = yoe + era * 400 + (r_m <= 2 ? 1 : 0);
-	}
-
-	inline int64_t FloorDiv(int64_t a, int64_t b)
-	{
-		int64_t q = a / b;
-		if ((a % b != 0) && ((a < 0) != (b < 0)))
-			q -= 1;
-		return q;
-	}
-
-	inline bool IsLeap(int64_t y)
-	{
-		return (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
-	}
-
-	// 0 = Sunday, as tm_wday
-	inline int WeekdayFromDays(int64_t z)
-	{
-		return (int)(z >= -4 ? (z + 4) % 7 : (z + 5) % 7 + 6);
-	}
+	using MCCalendar::CivilFromDays;
+	using MCCalendar::DaysFromCivil;
+	using MCCalendar::DaysInMonth;
+	using MCCalendar::FloorDiv;
+	using MCCalendar::WeekdayFromDays;
 
 	// gmtime: the universal time of t, into r_tm (tm_gmtoff 0, tm_isdst 0,
 	// tm_zone "GMT", as glibc's). False where the year does not fit an int.
@@ -185,12 +149,6 @@ namespace MCTime64
 		Regime fixed;
 		Change change[2];
 	};
-
-	inline int DaysInMonth(int64_t y, int m)
-	{
-		static const int kDays[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
-		return m == 2 && IsLeap(y) ? 29 : kDays[m - 1];
-	}
 
 	// The first second of the regime after p_change in the year p_year
 	inline int64_t ChangeInYear(const Change& p_change, int64_t p_year)

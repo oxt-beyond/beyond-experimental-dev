@@ -31,735 +31,101 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "osspec.h"
 
 #include "exec.h"
+#include "calendardays.h"
 
-MCDateTimeLocale *g_basic_locale;
+// What "convert", "is a date", the date and the time do. How a text is read and written is
+// in dateformat.cpp, and what the system knows (its time zone, its language) in
+// sysunxdate.cpp, sysunxdatelocale.cpp, syscfdate.cpp and w32date.cpp.
 
-static int1 s_datetime_month_length[] = {31,28,31,30,31,30,31,31,30,31,30,31};
+// The forms that are the same in every language: that of dates in the internet's messages;
+// the dateItems; and HyperXTalk's sql date, local time, and its date alone (which "from sql
+// date" also takes, as an SQL DATE column holds). The year of that one has four digits, as SQL
+// writes it: HyperXTalk's %#Y writes the year 99 as 99, which reads back as 1999.
+struct MCDateTimeCommonForms
+{
+	MCAutoStringRef internet_date;
+	MCAutoStringRef items;
+	MCAutoStringRef sql_date;
+	MCAutoStringRef sql_day;
+};
 
-static const char *s_internet_date_format = "!%a, %#d %b %Y %H:%M:%S %z";
-static const char *s_items_date_format = "!%#Y,%#m,%#d,%#H,%#M,%#S,%#w";
-// OXT-Beyond: HyperXTalk's sql date, local time, and its date alone (which
-// "from sql date" also takes, as an SQL DATE column holds). The year has
-// four digits, as SQL writes it: HyperXTalk's %#Y writes the year 99 as 99,
-// which reads back as 1999.
-static const char *s_sql_date_format = "!%Y-%m-%d %H:%M:%S";
-static const char *s_sql_day_format = "!%Y-%m-%d";
+static MCDateTimeCommonForms *s_common_forms = nil;
+static MCDateTimeLocale *s_english = nil;
 
-///////////////////////////////////////////////////////////////////////////////
-//
-// Date Format Specifiers
-//
-// %a - abbreviated weekday name
-// %A - full weekday name
-// %b - abbreviated month name
-// %B - full month name
-// %w - day of the week
-// %d - day of the month
-// %m - month number
-// %y - two-digit year
-// %Y - four-digit year
-//
-// %I - 12-hour hour noon/midnight = 12
-// %H - 24-hour hour
-// %J - 12-hour noon/midnight = 0
-// %M - minutes
-// %S - seconds
-// %p - AM/PM designator
-// %z - time-zone bias
-//
-// dateitems - %#Y,%#m,%#d,%#h,%#m,%#s,%#w
-// mime - %a, %d %b %Y %H:%M:%S %z
-// short english - %#m/%#d/%y
-// abbrev english - %a, %b %d, %#Y
-// long english - %A, %B %d, %#Y
-//
+const MCDateTimeLocale *MCDateTimeGetEnglishLocale(void)
+{
+	return s_english;
+}
+
+template<size_t N> static bool set_texts(MCAutoStringRef (&x_texts)[N], const char * const (&p_texts)[N])
+{
+	for (size_t i = 0; i < N; i++)
+		if (!MCStringCreateWithCString(p_texts[i], &x_texts[i]))
+			return false;
+	return true;
+}
 
 bool MCDateTimeInitialize()
 {
-	g_basic_locale = (MCDateTimeLocale*)malloc(sizeof(MCDateTimeLocale));
-	
-	g_basic_locale->weekday_names[0] = MCSTR("Sunday");
-	g_basic_locale->weekday_names[1] = MCSTR("Monday");
-	g_basic_locale->weekday_names[2] = MCSTR("Tuesday");
-	g_basic_locale->weekday_names[3] = MCSTR("Wednesday");
-	g_basic_locale->weekday_names[4] = MCSTR("Thursday");
-	g_basic_locale->weekday_names[5] = MCSTR("Friday");
-	g_basic_locale->weekday_names[6] = MCSTR("Saturday");
-	
-	g_basic_locale->abbrev_weekday_names[0] = MCSTR("Sun");
-	g_basic_locale->abbrev_weekday_names[1] = MCSTR("Mon");
-	g_basic_locale->abbrev_weekday_names[2] = MCSTR("Tue");
-	g_basic_locale->abbrev_weekday_names[3] = MCSTR("Wed");
-	g_basic_locale->abbrev_weekday_names[4] = MCSTR("Thu");
-	g_basic_locale->abbrev_weekday_names[5] = MCSTR("Fri");
-	g_basic_locale->abbrev_weekday_names[6] = MCSTR("Sat");
-	
-	g_basic_locale->month_names[0] = MCSTR("January");
-	g_basic_locale->month_names[1] = MCSTR("February");
-	g_basic_locale->month_names[2] = MCSTR("March");
-	g_basic_locale->month_names[3] = MCSTR("April");
-	g_basic_locale->month_names[4] = MCSTR("May");
-	g_basic_locale->month_names[5] = MCSTR("June");
-	g_basic_locale->month_names[6] = MCSTR("July");
-	g_basic_locale->month_names[7] = MCSTR("August");
-	g_basic_locale->month_names[8] = MCSTR("September");
-	g_basic_locale->month_names[9] = MCSTR("October");
-	g_basic_locale->month_names[10]= MCSTR("November");
-	g_basic_locale->month_names[11]= MCSTR("December");
-	
-	g_basic_locale->abbrev_month_names[0] = MCSTR("Jan");
-	g_basic_locale->abbrev_month_names[1] = MCSTR("Feb");
-	g_basic_locale->abbrev_month_names[2] = MCSTR("Mar");
-	g_basic_locale->abbrev_month_names[3] = MCSTR("Apr");
-	g_basic_locale->abbrev_month_names[4] = MCSTR("May");
-	g_basic_locale->abbrev_month_names[5] = MCSTR("Jun");
-	g_basic_locale->abbrev_month_names[6] = MCSTR("Jul");
-	g_basic_locale->abbrev_month_names[7] = MCSTR("Aug");
-	g_basic_locale->abbrev_month_names[8] = MCSTR("Sep");
-	g_basic_locale->abbrev_month_names[9] = MCSTR("Oct");
-	g_basic_locale->abbrev_month_names[10]= MCSTR("Nov");
-	g_basic_locale->abbrev_month_names[11]= MCSTR("Dec");
-	
-    // SN-2014-09-17: [[ Bug 13460 ]] No hashtag for the year
-	g_basic_locale->date_formats[0] = MCSTR("^%#m/%#d/%y");
-	g_basic_locale->date_formats[1] = MCSTR("%a, %b %#d, %#Y");
-	g_basic_locale->date_formats[2] = MCSTR("%A, %B %#d, %#Y");
-	
-	g_basic_locale->time_formats[0] = MCSTR("!%#I:%M %p");
-	g_basic_locale->time_formats[1] = MCSTR("!%#I:%M:%S %p");
-	
-	g_basic_locale->time24_formats[0] = MCSTR("!%H:%M");
-	g_basic_locale->time24_formats[1] = MCSTR("!%H:%M:%S");
+	s_common_forms = new (nothrow) MCDateTimeCommonForms;
+	s_english = new (nothrow) MCDateTimeLocale;
+	if (s_common_forms == nil || s_english == nil)
+		return false;
 
-	g_basic_locale->time_morning_suffix = MCSTR("AM");
-	g_basic_locale->time_evening_suffix = MCSTR("PM");
-	
-	return true;
+	return MCStringCreateWithCString("!%a, %#d %b %Y %H:%M:%S %z", &s_common_forms -> internet_date) &&
+		MCStringCreateWithCString("!%#Y,%#m,%#d,%#H,%#M,%#S,%#w", &s_common_forms -> items) &&
+		MCStringCreateWithCString("!%Y-%m-%d %H:%M:%S", &s_common_forms -> sql_date) &&
+		MCStringCreateWithCString("!%Y-%m-%d", &s_common_forms -> sql_day) &&
+
+		set_texts(s_english -> weekday_names,
+			{ "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" }) &&
+		set_texts(s_english -> abbrev_weekday_names,
+			{ "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }) &&
+		set_texts(s_english -> month_names,
+			{ "January", "February", "March", "April", "May", "June",
+			  "July", "August", "September", "October", "November", "December" }) &&
+		set_texts(s_english -> abbrev_month_names,
+			{ "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }) &&
+
+		// SN-2014-09-17: [[ Bug 13460 ]] No hashtag for the year
+		set_texts(s_english -> date_formats, { "^%#m/%#d/%y", "%a, %b %#d, %#Y", "%A, %B %#d, %#Y" }) &&
+		set_texts(s_english -> time_formats, { "!%#I:%M %p", "!%#I:%M:%S %p" }) &&
+		set_texts(s_english -> time24_formats, { "!%H:%M", "!%H:%M:%S" }) &&
+		MCStringCreateWithCString("AM", &s_english -> time_morning_suffix) &&
+		MCStringCreateWithCString("PM", &s_english -> time_evening_suffix);
 }
 
 bool MCDateTimeFinalize()
 {
-	g_basic_locale->~MCDateTimeLocale();
-	return true;
-}
-
-// OXT-Beyond: the parser reads one character ahead, and after a number that
-// is not there (a year left out, a sign at the end of the text) its place in
-// the text is one or two past the end. A string's characters end with one
-// null, so those reads were of memory after the string. A place at or past
-// the end now reads as that null, which is what the read at the end always
-// gave; no place moves, so every text parses as it did.
-static inline unichar_t date_char_at(MCStringRef p_string, uindex_t p_index)
-{
-	if (p_index >= MCStringGetLength(p_string))
-		return '\0';
-	return MCStringGetCharAtIndex(p_string, p_index);
-}
-
-// OXT-Beyond: the C library's isspace() and isdigit() are for the characters up
-// to 0xFF. On Linux they read past the end of their table for any other, and
-// took what they found there for an answer: the second letter of the Hindi word
-// for PM was a space, and a time with it could not be read again. (Those of macOS
-// know all characters.)
-static inline bool date_is_space(unichar_t p_char)
-{
-#if !defined(__APPLE__)
-	if (p_char > 0xFF)
-		return false;
-#endif
-	return isspace(p_char) != 0;
-}
-
-static inline bool date_is_digit(unichar_t p_char)
-{
-	return p_char <= 0xFF && isdigit(p_char) != 0;
-}
-
-static bool match_string(MCStringRef p_string, MCStringRef p_input, uindex_t &x_offset)
-{
-	uindex_t t_length;
-	t_length = MCStringGetLength(p_string);
-	MCRange t_range;
-	t_range = MCRangeMake(x_offset, t_length);
-	if (MCStringSubstringContains(p_input, t_range, p_string, kMCStringOptionCompareCaseless))
-	{
-		x_offset += t_length;
-		return true;
-	}
-	
-	return false;
-}
-
-static bool match_prefix(MCStringRef const * p_table, uint4 p_table_length, MCStringRef p_input, uindex_t &x_offset, int4& r_index)
-{
-	for(uint4 t_index = 0; t_index < p_table_length; ++t_index)
-	{
-		if (match_string(p_table[t_index], p_input, x_offset))
-		{
-			r_index = t_index + 1;
-			return true;
-		}
-	}
-	
-	return false;
-}
-
-static bool match_number(MCStringRef p_input, uindex_t &x_offset, int4& r_number)
-{
-	uindex_t t_length;
-	t_length = MCStringGetLength(p_input);
-
-	unichar_t t_char;
-	t_char = date_char_at(p_input, x_offset++);
-	
-	bool t_negative;
-	t_negative = t_char == '-';
-	if (t_char == '-' || t_char == '+')
-		t_char = date_char_at(p_input, x_offset++);
-
-	if (!date_is_digit(t_char))
-		return false;
-
-	int4 t_number;
-	t_number = 0;
-	while(x_offset <= t_length && date_is_digit(t_char))
-	{
-		t_number = t_number * 10 + t_char - '0';
-		t_char = date_char_at(p_input, x_offset++);
-	}
-	
-	x_offset--;
-
-	if (t_negative)
-		t_number = -t_number;
-
-	r_number = t_number;
-
-	return true;	
-}
-
-static int4 datetime_compute_dayofweek(const MCDateTime& p_datetime)
-{
-	uint4 t_year, t_month, t_day;
-	
-	t_year = p_datetime . year;
-	t_month = p_datetime . month;
-	t_day = p_datetime . day;
-
-	if (t_month < 3)
-	{
-		t_month += 12;
-		t_year -= 1;
-	}
-
-	return 1 + (t_day + (2 * t_month) + (6 * (t_month + 1) / 10) + t_year + t_year / 4 - t_year / 100 + t_year / 400 + 1) % 7;
-}
-
-static bool datetime_parse(const MCDateTimeLocale *p_locale, int4 p_century_cutoff, bool p_loose, MCStringRef p_format, MCStringRef p_input, uindex_t &x_offset, MCDateTime& r_datetime, int& r_valid_dateitems)
-{
-	int4 t_year, t_month, t_day;
-	int4 t_hour, t_minute, t_second;
-	int4 t_bias, t_dayofweek;
-	bool t_is_afternoon;
-
-	int t_valid_dateitems;
-	t_valid_dateitems = 0;
-
-	t_year = 0;
-	t_month = 0;
-	t_day = 0;
-	t_hour = 0;
-	t_minute = 0;
-	t_second = 0;
-	t_bias = 0;
-	t_is_afternoon = false;
-
-	bool t_loose_components;
-	bool t_loose_separators;
-
-	uindex_t t_in_offset = x_offset;
-	uindex_t t_offset = 0;
-	uindex_t t_length;
-	uindex_t t_in_length;
-	t_length = MCStringGetLength(p_format);
-	t_in_length = MCStringGetLength(p_input);
-	
-	if (date_char_at(p_format, t_offset) == '!')
-	{
-		t_loose_components = false;
-		t_loose_separators = false;
-		t_offset++;
-	}
-	else if (date_char_at(p_format, t_offset) == '^' && p_loose)
-	{
-		t_loose_components = true;
-		t_loose_separators = false;
-		t_offset++;
-	}
-	else
-	{
-		t_loose_components = p_loose;
-		t_loose_separators = p_loose;
-	}
-
-	while(t_offset < t_length)
-	{
-		unichar_t t_char;
-		t_char = date_char_at(p_format, t_offset++);
-		
-		uindex_t t_old_offset;
-		t_old_offset = t_in_offset;
-		
-		// If t_skip is true, we want to skip to the next specifier
-		//
-		bool t_skip;
-		t_skip = false;
-
-		bool t_valid;
-		t_valid = false;
-
-		if (t_char == '%')
-		{
-			t_char = date_char_at(p_format, t_offset++);
-			if (t_char == '#')
-				t_char = date_char_at(p_format, t_offset++);
-
-			while(t_in_offset < t_in_length && date_char_at(p_input, t_in_offset) == ' ')
-				t_in_offset++;
-
-			// MW-2007-09-11: [[ Bug 5293 ]] Fix the problem where you can't mix abbrev/long forms
-			//   of month names and weekday names.
-			switch(t_char)
-			{
-			case 'a':
-				if (!match_prefix(p_locale -> abbrev_weekday_names, 7, p_input, t_in_offset, t_dayofweek))
-				{
-					// MW-2008-03-24: [[ Bug 6183 ]] Hmmm... Wishful thinking here - there are definitely 7 days of
-					//   the week, not 12 as was previously asserted.
-					if (t_loose_components)
-                    {
-						if (!match_prefix(p_locale -> weekday_names, 7, p_input, t_in_offset, t_dayofweek))
-							t_skip = true; // Weekday names are optional, so skip to the next specifier
-						else
-							t_valid = true;
-                    }
-				}
-				else
-					t_valid = true;
-			break;
-			case 'A':
-				if (!match_prefix(p_locale -> weekday_names, 7, p_input, t_in_offset, t_dayofweek))
-				{
-					// MW-2008-03-24: [[ Bug 6183 ]] Hmmm... Wishful thinking here - there are definitely 7 days of
-					//   the week, not 12 as was previously asserted.
-					if (t_loose_components)
-                    {
-						if (!match_prefix(p_locale -> abbrev_weekday_names, 7, p_input, t_in_offset, t_dayofweek))
-							t_skip = true; // Weekday names are optional, so skip to the next specifier
-						else
-							t_valid = true;
-                    }
-				}
-				else
-					t_valid = true;
-			break;
-			case 'b':
-				if (!match_prefix(p_locale -> abbrev_month_names, 12, p_input, t_in_offset, t_month))
-					if (!t_loose_components || !match_prefix(p_locale -> month_names, 12, p_input, t_in_offset, t_month))
-						return false;
-				t_valid_dateitems |= DATETIME_ITEM_MONTH;
-				t_valid = true;
-			break;
-			case 'B':
-				if (!match_prefix(p_locale -> month_names, 12, p_input, t_in_offset, t_month))
-					if (!t_loose_components || !match_prefix(p_locale -> abbrev_month_names, 12, p_input, t_in_offset, t_month))
-						return false;
-				t_valid_dateitems |= DATETIME_ITEM_MONTH;
-				t_valid = true;
-			break;
-			case 'w':
-				if (!match_number(p_input, t_in_offset, t_dayofweek))
-					return false;
-				t_valid = true;
-			break;
-			case 'd':
-				if (!match_number(p_input, t_in_offset, t_day))
-					return false;
-				t_valid_dateitems |= DATETIME_ITEM_DAY;
-				t_valid = true;
-			break;
-			case 'm':
-				if (!match_number(p_input, t_in_offset, t_month))
-					return false;
-				t_valid_dateitems |= DATETIME_ITEM_MONTH;
-				t_valid = true;
-			break;
-			case 'y':
-			case 'Y':
-			{
-				if (!match_number(p_input, t_in_offset, t_year))
-				{
-					if (t_loose_components)
-						t_skip = true; // Year specification is optional, so skip to the next specifier
-				}
-				else if (t_year < 100 && t_in_offset - t_old_offset <= 2)
-				{
-					// Year was in a two-digit form
-					if (t_year < p_century_cutoff)
-						t_year += 100;
-					t_year += 1900;
-
-					t_valid_dateitems |= DATETIME_ITEM_YEAR;
-					t_valid = true;
-				}
-				else
-				{
-					t_valid_dateitems |= DATETIME_ITEM_YEAR;
-					t_valid = true;
-				}
-			}
-			break;
-			case 'J':
-				if (!match_number(p_input, t_in_offset, t_hour))
-					return false;
-				t_valid_dateitems |= DATETIME_ITEM_HOUR;
-				t_valid = true;
-			break;
-			case 'I':
-				if (!match_number(p_input, t_in_offset, t_hour))
-					return false;
-				if (t_hour == 12)
-					t_hour = 0;
-				t_valid_dateitems |= DATETIME_ITEM_HOUR;
-				t_valid = true;
-			break;
-			case 'H':
-				if (!match_number(p_input, t_in_offset, t_hour))
-					return false;
-				t_valid_dateitems |= DATETIME_ITEM_HOUR;
-				t_valid = true;
-			break;
-			case 'M':
-				if (!match_number(p_input, t_in_offset, t_minute))
-					return false;
-				t_valid_dateitems |= DATETIME_ITEM_MINUTE;
-				t_valid = true;
-			break;
-			case 'S':
-				if (!match_number(p_input, t_in_offset, t_second))
-					return false;
-				t_valid_dateitems |= DATETIME_ITEM_SECOND;
-				t_valid = true;
-			break;
-			case 'p':
-				if (!MCStringIsEmpty(p_locale->time_evening_suffix) && match_string(p_locale -> time_evening_suffix, p_input, t_in_offset))
-					t_is_afternoon = true;
-				else if (!MCStringIsEmpty(p_locale->time_morning_suffix) && !match_string(p_locale -> time_morning_suffix, p_input, t_in_offset))
-					return false;
-				t_valid = true;
-			break;
-			case 'z':
-				if (!match_number(p_input, t_in_offset, t_bias)) // TOO LOOSE!
-					return false;
-				t_bias = (t_bias / 100) * 60 + (t_bias % 100);
-				t_valid = true;
-			break;
-			}
-
-		}
-		// FG-2013-10-08 [[ Bugfix 11261 ]]
-		// If there is an extra space in the format string, treat it as a match
-		else if (t_char != date_char_at(p_input, t_in_offset) && !date_is_space(t_char))
-		{
-			// Unrecognised padding is optional, so advance and skip
-			if (t_loose_separators)
-				t_skip = true;
-			else if (t_loose_components)
-			{
-				while (t_offset < t_length && date_char_at(p_format, t_offset) != '%')
-					t_offset++;
-				
-				/* ODDITY */
-				// We don't quite understand this bit...
-				index_t t_diff = t_length - t_offset;
-				if (t_diff == 0 || t_diff == 2 || t_diff == 3)
-					t_skip = true;
-			}
-		}
-		else
-		{
-			// FG-2013-09-10 [[ Bug 11162 ]]
-			// One or more spaces in the format string should accept any number of input spaces
-			// FG-2013-10-08 [[ Bug 11261 ]]
-			// Over-incrementing of format pointer caused internet dates to parse incorrectly
-			if (date_is_space(t_char))
-			{
-				while (t_in_offset < t_in_length && date_is_space(date_char_at(p_input, t_in_offset)))
-					t_in_offset++;
-				
-				// Format is incremented past the current char below so just
-				// remove additional spaces here and leave one for it.
-				while (date_char_at(p_format, t_offset + 1) != '\0' && date_is_space(date_char_at(p_format, t_offset + 1)))
-					t_offset++;
-			}
-			else
-			{
-				if (t_in_offset < t_in_length)
-					t_in_offset++;
-			}
-			t_valid = true;
-		}
-
-		if (t_skip)
-		{
-			while (t_offset < t_length && date_char_at(p_format, t_offset) != '%')
-				t_offset++;
-
-			while (t_in_offset < t_in_length && date_is_space(date_char_at(p_input, t_in_offset)))
-				t_in_offset++;
-		}
-
-		if (!t_valid && !t_skip)
-			return false;
-	}
-	
-	if (t_offset < t_length && !date_is_space(date_char_at(p_input, t_offset)))
-		return false;
-	
-	while (t_offset < t_length && date_is_space(date_char_at(p_input, t_offset)))
-		t_offset++;
-
-	// Year => Month <=> Day
-	// Second => Minute <=> Hour
-
-	if ((t_valid_dateitems & (DATETIME_ITEM_YEAR | DATETIME_ITEM_MONTH)) == DATETIME_ITEM_YEAR)
-		return false;
-	if ((t_valid_dateitems & (DATETIME_ITEM_MONTH | DATETIME_ITEM_DAY)) != 0 && (t_valid_dateitems & (DATETIME_ITEM_MONTH | DATETIME_ITEM_DAY)) != (DATETIME_ITEM_MONTH | DATETIME_ITEM_DAY))
-		return false;
-
-	if ((t_valid_dateitems & (DATETIME_ITEM_SECOND | DATETIME_ITEM_MINUTE)) == DATETIME_ITEM_SECOND)
-		return false;
-	if ((t_valid_dateitems & (DATETIME_ITEM_HOUR | DATETIME_ITEM_MINUTE)) != 0 && (t_valid_dateitems & (DATETIME_ITEM_MINUTE | DATETIME_ITEM_HOUR)) != (DATETIME_ITEM_MINUTE | DATETIME_ITEM_HOUR))
-		return false;
-
-	if (t_is_afternoon)
-		t_hour += 12;
-
-	r_datetime . bias = t_bias;
-
-	if ((t_valid_dateitems & DATETIME_ITEM_SECOND) != 0)
-		r_datetime . second = t_second;
-
-	if ((t_valid_dateitems & DATETIME_ITEM_MINUTE) != 0)
-		r_datetime . minute = t_minute;
-
-	if ((t_valid_dateitems & DATETIME_ITEM_HOUR) != 0)
-		r_datetime . hour = t_hour;
-
-	if ((t_valid_dateitems & DATETIME_ITEM_DAY) != 0)
-		r_datetime . day = t_day;
-
-	if ((t_valid_dateitems & DATETIME_ITEM_MONTH) != 0)
-		r_datetime . month = t_month;
-
-	if ((t_valid_dateitems & DATETIME_ITEM_YEAR) != 0)
-		r_datetime . year = t_year;
-
-	x_offset = t_in_offset;
-	r_valid_dateitems |= t_valid_dateitems;
-
-	return true;
-}
-
-static void datetime_format(const MCDateTimeLocale *p_locale, MCStringRef p_format, const MCDateTime& p_datetime, MCStringRef &r_buffer)
-{
-	int4 t_year, t_month, t_day;
-	int4 t_hour, t_minute, t_second;
-	int4 t_dayofweek, t_bias;
-
-	t_year = p_datetime . year;
-	t_month = p_datetime . month;
-	t_day = p_datetime . day;
-	t_hour = p_datetime . hour;
-	t_minute = p_datetime . minute;
-	t_second = p_datetime . second;
-	t_dayofweek = datetime_compute_dayofweek(p_datetime);
-	t_bias = p_datetime . bias;
-
-	uindex_t t_offset = 0;
-	unichar_t t_char;
-	t_char = date_char_at(p_format, t_offset++);
-	
-	if (t_char == '!' || t_char == '^')
-		t_char = date_char_at(p_format, t_offset++);
-	
-	MCStringRef t_buffer;
-	/* UNCHECKED */ MCStringCreateMutable(0, t_buffer);
-
-	while(t_char != '\0')
-	{
-		if (t_char == '%')
-		{
-			t_char = date_char_at(p_format, t_offset++);
-			
-			bool t_pad;
-			if (t_char == '#')
-			{
-				t_pad = false;
-				t_char = date_char_at(p_format, t_offset++);
-			}
-			else
-				t_pad = true;
-
-			switch(t_char)
-			{
-			case 'a': /* UNCHECKED */ MCStringAppend(t_buffer, p_locale -> abbrev_weekday_names[t_dayofweek - 1]); break; // Abbreviated day of week
-			case 'A': /* UNCHECKED */ MCStringAppend(t_buffer, p_locale -> weekday_names[t_dayofweek - 1]); break; // Full day of week
-			case 'b': /* UNCHECKED */ MCStringAppend(t_buffer, p_locale -> abbrev_month_names[t_month - 1]); break; // Abbreviated month
-			case 'B': /* UNCHECKED */ MCStringAppend(t_buffer, p_locale -> month_names[t_month - 1]); break; // Full month
-			case 'w': /* UNCHECKED */ MCStringAppendFormat(t_buffer, "%d", t_dayofweek); break; // Day of week
-			case 'd': /* UNCHECKED */ MCStringAppendFormat(t_buffer, t_pad ? "%02d" : "%d", t_day); break; // Day of month
-			case 'm': /* UNCHECKED */ MCStringAppendFormat(t_buffer, t_pad ? "%02d" : "%d", t_month); break; // Month of year
-			case 'y': /* UNCHECKED */ MCStringAppendFormat(t_buffer, t_pad ? "%02d" : "%d", t_year % 100); break; // 2-digit year
-			case 'Y': /* UNCHECKED */ MCStringAppendFormat(t_buffer, t_pad ? "%04d" : "%d", t_year); break; // 4-digit year
-			case 'I': /* UNCHECKED */ MCStringAppendFormat(t_buffer, t_pad ? "%02d" : "%d", (t_hour % 12) == 0 ? 12 : t_hour % 12); break; // 12-hour hour
-			case 'J': /* UNCHECKED */ MCStringAppendFormat(t_buffer, t_pad ? "%02d" : "%d", t_hour % 12); break; // 12-hour 0-based hour
-			case 'H': /* UNCHECKED */ MCStringAppendFormat(t_buffer, t_pad ? "%02d" : "%d", t_hour); break; // 24-hour hour
-			case 'M': /* UNCHECKED */ MCStringAppendFormat(t_buffer, t_pad ? "%02d" : "%d", t_minute); break; // minutes
-			case 'S': /* UNCHECKED */ MCStringAppendFormat(t_buffer, t_pad ? "%02d" : "%d", t_second); break; // seconds
-			case 'p': /* UNCHECKED */ MCStringAppend(t_buffer, t_hour < 12 ? p_locale -> time_morning_suffix : p_locale -> time_evening_suffix); break; // 12-hour identifier
-			case 'z': /* UNCHECKED */ MCStringAppendFormat(t_buffer, "%+05d", (t_bias / 60) * 100 + t_bias % 60); break; // timezone
-			case '%': /* UNCHECKED */ MCStringAppendChar(t_buffer, '%'); break;
-			}
-		}
-		else
-			/* UNCHECKED */ MCStringAppendChar(t_buffer, t_char);
-		
-		t_char = date_char_at(p_format, t_offset++);
-	}
-
-	/* UNCHECKED */ MCStringCopyAndRelease(t_buffer, r_buffer);
-}
-
-static inline void datetime_normalize_value(int4 p_minimum, int4 p_maximum, int4& x_value, int4& x_overflow)
-{
-	while(x_value < p_minimum)
-	{
-		x_value += (p_maximum - p_minimum);
-		x_overflow -= 1;
-	}
-
-	while(x_value >= p_maximum)
-	{
-		x_value -= (p_maximum - p_minimum);
-		x_overflow += 1;
-	}
-}
-
-static inline bool datetime_get_gregorian_leap_year(int4 p_year)
-{
-	return ((p_year & 0x3) == 0) && ((p_year % 100) != 0 || (p_year % 400) == 0);
-}
-
-static void datetime_normalize(MCDateTime& x_datetime)
-{
-	MCDateTime t_datetime;
-	t_datetime = x_datetime;
-
-	datetime_normalize_value(0, 60, t_datetime . second, t_datetime . minute);
-	datetime_normalize_value(0, 60, t_datetime . minute, t_datetime . hour);
-	datetime_normalize_value(0, 24, t_datetime . hour, t_datetime . day);
-	datetime_normalize_value(1, 13, t_datetime . month, t_datetime . year);
-	
-	assert(t_datetime . second >= 0 && t_datetime . second < 60);
-	assert(t_datetime . minute >= 0 && t_datetime . minute < 60);
-	assert(t_datetime . hour >= 0 && t_datetime . hour < 24);
-	assert(t_datetime . month >= 1 && t_datetime . month < 13);
-	
-	while(t_datetime . day < 1)
-	{
-		t_datetime . month -= 1;
-		if (t_datetime . month < 1)
-		{
-			t_datetime . month += 12;
-			t_datetime . year -= 1;
-		}
-
-		t_datetime . day += s_datetime_month_length[t_datetime . month - 1];
-		if (t_datetime . month == 2 && datetime_get_gregorian_leap_year(t_datetime . year))
-			t_datetime . day += 1;
-	}
-
-	while(t_datetime . day > s_datetime_month_length[t_datetime . month - 1])
-	{
-		if (t_datetime . month == 2 && datetime_get_gregorian_leap_year(t_datetime . year))
-        {
-			if (t_datetime . day == 29)
-				break;
-			else
-				t_datetime . day -= 1;
-        }
-        
-		t_datetime . day -= s_datetime_month_length[t_datetime . month - 1];
-		t_datetime . month += 1;
-		if (t_datetime . month > 12)
-		{
-			t_datetime . month -= 12;
-			t_datetime . year += 1;
-		}
-	}
-	
-	x_datetime = t_datetime;
-}
-
-static bool datetime_validate(const MCDateTime& p_datetime)
-{
-	if (p_datetime . month < 1 || p_datetime . month > 12)
-		return false;
-
-	if (p_datetime . day < 1)
-		return false;
-
-	int t_month_length;
-	if (p_datetime . month == 2 && datetime_get_gregorian_leap_year(p_datetime . year))
-		t_month_length = 29;
-	else
-		t_month_length = s_datetime_month_length[p_datetime . month - 1];
-
-	if (p_datetime . day > t_month_length)
-		return false;
-
-	if (p_datetime . hour < 0 || p_datetime . hour > 23)
-		return false;
-
-	if (p_datetime . minute < 0 || p_datetime . minute > 59)
-		return false;
-
-	if (p_datetime . second < 0 || p_datetime . second > 59)
-		return false;
-
+	delete s_common_forms;
+	s_common_forms = nil;
+	delete s_english;
+	s_english = nil;
 	return true;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
 
-void MCD_decompose_format(MCExecContext &ctxt, uint4 p_format, uint4& r_length, bool& r_system)
+// "the short date" and its like come as the number of the word (P_SHORT), with CF_SYSTEM
+// or CF_ENGLISH added when one of these words is there too
+static void decompose_length(MCExecContext &ctxt, uint4 p_format, uint4& r_length, const MCDateTimeLocale*& r_locale)
 {
+	bool t_use_system;
 	if (p_format > CF_SYSTEM)
 	{
-		r_system = true;
-		r_length = p_format - CF_SYSTEM;
+		t_use_system = true;
+		p_format -= CF_SYSTEM;
 	}
 	else if (p_format > CF_ENGLISH)
 	{
-		r_system = false;
-		r_length = p_format - CF_ENGLISH;
+		t_use_system = false;
+		p_format -= CF_ENGLISH;
 	}
 	else
-	{
-		r_system = ctxt.GetUseSystemDate() == True;
-		r_length = p_format;
-	}
+		t_use_system = ctxt.GetUseSystemDate() == True;
+
+	r_length = p_format;
+	r_locale = t_use_system ? MCS_getdatetimelocale() : s_english;
 }
 
 void MCD_date(MCExecContext &ctxt, Properties p_format, MCStringRef &r_date)
@@ -767,33 +133,21 @@ void MCD_date(MCExecContext &ctxt, Properties p_format, MCStringRef &r_date)
 	MCDateTime t_datetime;
 	MCS_getlocaldatetime(t_datetime);
 
-	bool t_use_system;
+	const MCDateTimeLocale *t_locale;
 	uint4 t_length;
-	MCD_decompose_format(ctxt, p_format, t_length, t_use_system);
+	decompose_length(ctxt, p_format, t_length, t_locale);
 
 	// OXT-Beyond: "the sql date" (HyperXTalk's), the local date and time
 	if (t_length == P_SQL)
+		/* UNCHECKED */ MCDateTimeWrite(*s_english, *s_common_forms -> sql_date, t_datetime, r_date);
+	else if (t_length == P_INTERNET)
+		/* UNCHECKED */ MCDateTimeWrite(*s_english, *s_common_forms -> internet_date, t_datetime, r_date);
+	else
 	{
-		datetime_format(g_basic_locale, MCSTR(s_sql_date_format), t_datetime, r_date);
-		return;
+		if (t_length != P_ABBREVIATE && t_length != P_LONG)
+			t_length = P_SHORT;
+		/* UNCHECKED */ MCDateTimeWrite(*t_locale, *t_locale -> date_formats[t_length - P_SHORT], t_datetime, r_date);
 	}
-
-	if (t_length != P_SHORT && t_length != P_ABBREVIATE && t_length != P_LONG && t_length != P_INTERNET)
-		t_length = P_SHORT;
-
-	const MCDateTimeLocale *t_locale;
-	if (t_use_system && t_length != P_INTERNET)
-		t_locale = MCS_getdatetimelocale();
-	else
-		t_locale = g_basic_locale;
-
-	MCStringRef t_date_format;
-	if (t_length == P_INTERNET)
-		t_date_format = MCSTR(s_internet_date_format);
-	else
-		t_date_format = t_locale -> date_formats[t_length - P_SHORT];
-
-	datetime_format(t_locale, t_date_format, t_datetime, r_date);
 }
 
 void MCD_time(MCExecContext &ctxt, Properties p_format, MCStringRef &r_time)
@@ -801,110 +155,71 @@ void MCD_time(MCExecContext &ctxt, Properties p_format, MCStringRef &r_time)
 	MCDateTime t_datetime;
 	MCS_getlocaldatetime(t_datetime);
 
-	bool t_use_system;
-	uint4 t_length;
-	MCD_decompose_format(ctxt, p_format, t_length, t_use_system);
-
-	if (t_length != P_LONG && t_length != P_INTERNET)
-		t_length = P_ABBREVIATE;
-
 	const MCDateTimeLocale *t_locale;
-	if (t_use_system && t_length != P_INTERNET)
-		t_locale = MCS_getdatetimelocale();
-	else
-		t_locale = g_basic_locale;
+	uint4 t_length;
+	decompose_length(ctxt, p_format, t_length, t_locale);
 
-	MCStringRef t_date_format;
 	if (t_length == P_INTERNET)
-		t_date_format = MCSTR(s_internet_date_format);
-	else if (MCDateTimeUsesTwelveHourTime())
-		t_date_format = t_locale -> time_formats[t_length - P_ABBREVIATE];
-	else
-		t_date_format = t_locale -> time24_formats[t_length - P_ABBREVIATE];
+	{
+		/* UNCHECKED */ MCDateTimeWrite(*s_english, *s_common_forms -> internet_date, t_datetime, r_time);
+		return;
+	}
 
-	datetime_format(t_locale, t_date_format, t_datetime, r_time);
+	const MCAutoStringRef *t_formats = MCDateTimeUsesTwelveHourTime() ? t_locale -> time_formats : t_locale -> time24_formats;
+	/* UNCHECKED */ MCDateTimeWrite(*t_locale, *t_formats[t_length == P_LONG ? 1 : 0], t_datetime, r_time);
+}
+
+// The numbers of the months or of the weekdays, or their names
+static bool list_names(uint4 p_length, const MCAutoStringRef *p_names, const MCAutoStringRef *p_abbreviated, int4 p_count, MCListRef& r_list)
+{
+	MCAutoListRef t_list;
+	if (!MCListCreateMutable('\n', &t_list))
+		return false;
+
+	for (int4 i = 0; i < p_count; i++)
+	{
+		bool t_success;
+		MCStringRef t_name = p_length == P_ABBREVIATE ? *p_abbreviated[i] : *p_names[i];
+		if (p_length == P_SHORT)
+			t_success = MCListAppendInteger(*t_list, i + 1);
+		else
+			t_success = MCListAppend(*t_list, t_name != nil ? t_name : kMCEmptyString);
+		if (!t_success)
+			return false;
+	}
+
+	return MCListCopy(*t_list, r_list);
 }
 
 bool MCD_monthnames(MCExecContext& ctxt, Properties p_format, MCListRef& r_list)
 {
-	bool t_use_system;
-	uint4 t_length;
-	MCD_decompose_format(ctxt, p_format, t_length, t_use_system);
-
-	if (t_length == P_UNDEFINED)
-		t_length = P_LONG;
-
 	const MCDateTimeLocale *t_locale;
-	if (t_use_system && t_length != P_SHORT)
-		t_locale = MCS_getdatetimelocale();
-	else
-		t_locale = g_basic_locale;
-
-	bool t_success = true;
-
-	MCAutoListRef t_list;
-	t_success = MCListCreateMutable('\n', &t_list);
-
-	for(uint4 t_month = 1; t_success && t_month <= 12; ++t_month)
-	{
-		if (t_length == P_SHORT)
-			t_success = MCListAppendInteger(*t_list, t_month);
-		else if (t_length == P_ABBREVIATE)
-			t_success = MCListAppend(*t_list, t_locale -> abbrev_month_names[t_month - 1]);
-		else
-			t_success = MCListAppend(*t_list, t_locale -> month_names[t_month - 1]);
-	}
-
-	return t_success && MCListCopy(*t_list, r_list);
+	uint4 t_length;
+	decompose_length(ctxt, p_format, t_length, t_locale);
+	return list_names(t_length, t_locale -> month_names, t_locale -> abbrev_month_names, 12, r_list);
 }
 
 bool MCD_weekdaynames(MCExecContext& ctxt, Properties p_format, MCListRef& r_list)
 {
-	bool t_use_system;
-	uint4 t_length;
-	MCD_decompose_format(ctxt, p_format, t_length, t_use_system);
-
-	if (t_length == P_UNDEFINED)
-		t_length = P_LONG;
-
 	const MCDateTimeLocale *t_locale;
-	if (t_use_system && t_length != P_SHORT)
-		t_locale = MCS_getdatetimelocale();
-	else
-		t_locale = g_basic_locale;
-
-	bool t_success = true;
-
-	MCAutoListRef t_list;
-	t_success = MCListCreateMutable('\n', &t_list);
-
-	for(uint4 t_weekday = 1; t_success && t_weekday <= 7; ++t_weekday)
-	{
-		if (t_length == P_SHORT)
-			t_success = MCListAppendInteger(*t_list, t_weekday);
-		else if (t_length == P_ABBREVIATE)
-			t_success = MCListAppend(*t_list, t_locale -> abbrev_weekday_names[t_weekday - 1]);
-		else
-			t_success = MCListAppend(*t_list, t_locale -> weekday_names[t_weekday - 1]);
-	}
-
-	return t_success && MCListCopy(*t_list, r_list);
+	uint4 t_length;
+	decompose_length(ctxt, p_format, t_length, t_locale);
+	return list_names(t_length, t_locale -> weekday_names, t_locale -> abbrev_weekday_names, 7, r_list);
 }
 
 void MCD_dateformat(MCExecContext &ctxt, Properties p_length, MCStringRef& r_dateformat)
 {
-	const MCDateTimeLocale *t_locale;
-
 	int t_length;
 	t_length = p_length;
 
 	if (t_length >= CF_SYSTEM)
 		t_length -= CF_SYSTEM;
 
+	const MCDateTimeLocale *t_locale;
 	if (t_length >= CF_ENGLISH)
 	{
 		t_length -= CF_ENGLISH;
-		t_locale = g_basic_locale;
+		t_locale = s_english;
 	}
 	else
 		t_locale = MCS_getdatetimelocale();
@@ -912,28 +227,34 @@ void MCD_dateformat(MCExecContext &ctxt, Properties p_length, MCStringRef& r_dat
 	if (t_length != P_SHORT && t_length != P_ABBREVIATE && t_length != P_LONG)
 		t_length = P_SHORT;
 
-	MCStringRef t_format;
-	t_format = MCValueRetain(t_locale -> date_formats[t_length - P_SHORT]);
-	unichar_t t_char;
-	t_char = date_char_at(t_format, 0);
-	if (t_char == '!' || t_char == '^')
+	// (without the character that says how exactly it is read)
+	MCStringRef t_format = *t_locale -> date_formats[t_length - P_SHORT];
+	uindex_t t_start = 0;
+	if (!MCStringIsEmpty(t_format))
 	{
-		MCAutoStringRef t_new;
-		/* UNCHECKED */ MCStringCopySubstring(t_format, MCRangeMakeMinMax(1, MCStringGetLength(t_format)), &t_new);
-		MCValueAssign(t_format, *t_new);
+		unichar_t t_char = MCStringGetCharAtIndex(t_format, 0);
+		if (t_char == '!' || t_char == '^')
+			t_start = 1;
 	}
-
-	// Note that as the locales are either static, or cached the format strings
-	// are essentially static.
-	r_dateformat = t_format;
+	else
+		t_format = kMCEmptyString;
+	/* UNCHECKED */ MCStringCopySubstring(t_format, MCRangeMakeMinMax(t_start, MCStringGetLength(t_format)), r_dateformat);
 }
 
-// This function returns true if the format is a time.
-//
-static bool MCD_decompose_convert_format(MCExecContext &ctxt, int p_form, const MCDateTimeLocale*& r_locale, MCStringRef &r_format)
+///////////////////////////////////////////////////////////////////////////////
+
+// A form that "convert" can have: of which language, how it is written (nil where only half
+// of the words of a form are there), and whether it is a time
+struct ConvertForm
+{
+	const MCDateTimeLocale *locale;
+	MCStringRef format;
+	bool is_time;
+};
+
+static ConvertForm decompose_form(MCExecContext &ctxt, int p_form)
 {
 	bool t_use_system;
-
 	if (p_form >= CF_SYSTEM)
 	{
 		t_use_system = true;
@@ -947,57 +268,41 @@ static bool MCD_decompose_convert_format(MCExecContext &ctxt, int p_form, const 
 	else
 		t_use_system = ctxt.GetUseSystemDate() == True;
 
-	r_locale = t_use_system ? MCS_getdatetimelocale() : g_basic_locale;
-
-	switch(p_form)
+	const MCDateTimeLocale *t_locale = t_use_system ? MCS_getdatetimelocale() : s_english;
+	const MCAutoStringRef *t_times = MCDateTimeUsesTwelveHourTime() ? t_locale -> time_formats : t_locale -> time24_formats;
+	switch (p_form)
 	{
 	case CF_INTERNET:
 	case CF_INTERNET_DATE:
-		r_format = MCSTR(s_internet_date_format);
-	break;
-	
+		return { t_locale, *s_common_forms -> internet_date, false };
+
 	case CF_DATEITEMS:
-		r_format = MCSTR(s_items_date_format);
-	break;
+		return { t_locale, *s_common_forms -> items, false };
 
 	case CF_SQL_DATE:
-		r_format = MCSTR(s_sql_date_format);
-	break;
+		return { t_locale, *s_common_forms -> sql_date, false };
 
 	case CF_TIME:
 	case CF_SHORT_TIME:
 	case CF_ABBREV_TIME:
-		r_format = MCValueRetain(MCDateTimeUsesTwelveHourTime() ? r_locale -> time_formats[0] : r_locale -> time24_formats[0]);
-		return true;
-		//r_is_date = false;
+		return { t_locale, *t_times[0], true };
 
 	case CF_LONG_TIME:
-		r_format = MCValueRetain(MCDateTimeUsesTwelveHourTime() ? r_locale -> time_formats[1] : r_locale -> time24_formats[1]);
-		return true;
-		//r_is_date = false;
+		return { t_locale, *t_times[1], true };
 
 	case CF_DATE:
 	case CF_SHORT_DATE:
-		r_format = MCValueRetain(r_locale -> date_formats[0]);
-		//r_is_date = true;
-	break;
+		return { t_locale, *t_locale -> date_formats[0], false };
 
 	case CF_ABBREV_DATE:
-		r_format = MCValueRetain(r_locale -> date_formats[1]);
-		//r_is_date = true;
-	break;
+		return { t_locale, *t_locale -> date_formats[1], false };
 
 	case CF_LONG_DATE:
-		r_format = MCValueRetain(r_locale -> date_formats[2]);
-		//r_is_date = true;
-	break;
+		return { t_locale, *t_locale -> date_formats[2], false };
 
 	default:
-		assert(false);
-	break;
+		return { t_locale, nil, false };
 	}
-
-	return false;
 }
 
 // Function:
@@ -1035,18 +340,18 @@ static bool MCD_decompose_convert_format(MCExecContext &ctxt, int p_form, const 
 //   The GMT bias is correctly taken into account for the internet date.
 //
 
-static bool convert_parse_time_of(MCExecContext &ctxt, const MCDateTimeLocale *p_locale, MCStringRef p_input, uindex_t &x_offset, MCDateTime& x_datetime, int& x_valid_dateitems)
+static bool read_form(MCExecContext &ctxt, const MCDateTimeLocale *p_locale, MCStringRef p_format, bool p_loose, MCStringRef p_text, uindex_t& x_offset, MCDateTime& x_datetime, int& x_items)
 {
-	for(uint4 t_format = 0; t_format < 4; ++t_format)
-	{
-		MCStringRef t_time_format;
-		if (t_format >= 2)
-			t_time_format = p_locale -> time24_formats[3 - t_format];
-		else
-			t_time_format = p_locale -> time_formats[1 - t_format];
-		if (datetime_parse(p_locale, ctxt.GetCutOff(), true, t_time_format, p_input, x_offset, x_datetime, x_valid_dateitems))
+	return MCDateTimeRead(*p_locale, p_format, ctxt.GetCutOff(), p_loose, p_text, x_offset, x_datetime, x_items);
+}
+
+static bool read_time_of(MCExecContext &ctxt, const MCDateTimeLocale *p_locale, MCStringRef p_text, uindex_t &x_offset, MCDateTime& x_datetime, int& x_items)
+{
+	MCStringRef t_formats[] = { *p_locale -> time_formats[1], *p_locale -> time_formats[0],
+								*p_locale -> time24_formats[1], *p_locale -> time24_formats[0] };
+	for (MCStringRef t_format : t_formats)
+		if (read_form(ctxt, p_locale, t_format, true, p_text, x_offset, x_datetime, x_items))
 			return true;
-	}
 
 	return false;
 }
@@ -1054,27 +359,27 @@ static bool convert_parse_time_of(MCExecContext &ctxt, const MCDateTimeLocale *p
 // We have to make time parsing more permissive. This is because of the introduction of system
 // times when nobody's scripts are ready for it.
 //
-static bool convert_parse_time(MCExecContext &ctxt, const MCDateTimeLocale *p_locale, MCStringRef p_input, uindex_t &x_offset, MCDateTime& x_datetime, int& x_valid_dateitems)
+static bool read_time(MCExecContext &ctxt, const MCDateTimeLocale *p_locale, MCStringRef p_text, uindex_t &x_offset, MCDateTime& x_datetime, int& x_items)
 {
 	// OXT-Beyond: the user's language gets its turn, too, when an English format
 	// took only the beginning: "02:07" of "02:07 p. m.". (It could not be read
 	// then.) The one that takes more is the right one.
 	uindex_t t_offset = x_offset;
 	MCDateTime t_datetime = x_datetime;
-	int t_valid_dateitems = x_valid_dateitems;
+	int t_items = x_items;
 
 	bool t_is_english;
-	t_is_english = convert_parse_time_of(ctxt, g_basic_locale, p_input, x_offset, x_datetime, x_valid_dateitems);
-	if (p_locale == g_basic_locale || (t_is_english && x_offset >= MCStringGetLength(p_input)))
+	t_is_english = read_time_of(ctxt, s_english, p_text, x_offset, x_datetime, x_items);
+	if (p_locale == s_english || (t_is_english && x_offset >= MCStringGetLength(p_text)))
 		return t_is_english;
 
-	if (!convert_parse_time_of(ctxt, p_locale, p_input, t_offset, t_datetime, t_valid_dateitems) ||
+	if (!read_time_of(ctxt, p_locale, p_text, t_offset, t_datetime, t_items) ||
 		(t_is_english && t_offset <= x_offset))
 		return t_is_english;
 
 	x_offset = t_offset;
 	x_datetime = t_datetime;
-	x_valid_dateitems = t_valid_dateitems;
+	x_items = t_items;
 	return true;
 }
 
@@ -1092,41 +397,6 @@ static bool convert_parse_time(MCExecContext &ctxt, const MCDateTimeLocale *p_lo
 // The days from 1 January 1904 to 1 January 1970
 #define kMCDateHyperTalkEpochDays 24107
 
-static int64_t hypertalk_floor_div(int64_t p_numerator, int64_t p_denominator)
-{
-	int64_t t_quotient = p_numerator / p_denominator;
-	if ((p_numerator % p_denominator != 0) && ((p_numerator < 0) != (p_denominator < 0)))
-		t_quotient -= 1;
-	return t_quotient;
-}
-
-// The days from 1 January 1904 to the date (Howard Hinnant's
-// days_from_civil, from 1970 there, in the proleptic Gregorian calendar);
-// the month is 1 to 12
-static int64_t hypertalk_days_from_civil(int64_t p_year, int64_t p_month, int64_t p_day)
-{
-	p_year -= p_month <= 2 ? 1 : 0;
-	int64_t t_era = hypertalk_floor_div(p_year, 400);
-	int64_t t_year_of_era = p_year - t_era * 400;
-	int64_t t_day_of_year = (153 * (p_month > 2 ? p_month - 3 : p_month + 9) + 2) / 5 + p_day - 1;
-	int64_t t_day_of_era = t_year_of_era * 365 + t_year_of_era / 4 - t_year_of_era / 100 + t_day_of_year;
-	return t_era * 146097 + t_day_of_era - 719468 + kMCDateHyperTalkEpochDays;
-}
-
-// The date of the day p_days after 1 January 1904 (civil_from_days)
-static void hypertalk_civil_from_days(int64_t p_days, MCDateTime& x_datetime)
-{
-	int64_t t_days = p_days - kMCDateHyperTalkEpochDays + 719468;
-	int64_t t_era = hypertalk_floor_div(t_days, 146097);
-	int64_t t_day_of_era = t_days - t_era * 146097;
-	int64_t t_year_of_era = (t_day_of_era - t_day_of_era / 1460 + t_day_of_era / 36524 - t_day_of_era / 146096) / 365;
-	int64_t t_day_of_year = t_day_of_era - (365 * t_year_of_era + t_year_of_era / 4 - t_year_of_era / 100);
-	int64_t t_month_index = (5 * t_day_of_year + 2) / 153;
-	x_datetime . day = (int4)(t_day_of_year - (153 * t_month_index + 2) / 5 + 1);
-	x_datetime . month = (int4)(t_month_index < 10 ? t_month_index + 3 : t_month_index - 9);
-	x_datetime . year = (int4)(t_year_of_era + t_era * 400 + (x_datetime . month <= 2 ? 1 : 0));
-}
-
 // The date and time, in universal time as the conversions keep it, of
 // HyperCard's seconds p_seconds, to the nearest second; false where the
 // system cannot convert it
@@ -1137,11 +407,17 @@ static bool hypertalk_seconds_to_datetime(double p_seconds, MCDateTime& r_dateti
 		return false;
 
 	int64_t t_seconds = (int64_t)floor(p_seconds + 0.5);
-	int64_t t_days = hypertalk_floor_div(t_seconds, 86400);
+	int64_t t_days = MCCalendar::FloorDiv(t_seconds, 86400);
 	int64_t t_time = t_seconds - t_days * 86400;
 
+	int64_t t_year;
+	int t_month, t_day;
+	MCCalendar::CivilFromDays(t_days - kMCDateHyperTalkEpochDays, t_year, t_month, t_day);
+
 	MCDateTime t_datetime;
-	hypertalk_civil_from_days(t_days, t_datetime);
+	t_datetime . year = (int4)t_year;
+	t_datetime . month = t_month;
+	t_datetime . day = t_day;
 	t_datetime . hour = (int4)(t_time / 3600);
 	t_datetime . minute = (int4)(t_time / 60 % 60);
 	t_datetime . second = (int4)(t_time % 60);
@@ -1160,8 +436,8 @@ static bool hypertalk_seconds_from_datetime(MCDateTime p_datetime, double& r_sec
 	if (!MCS_datetimetolocal(p_datetime))
 		return false;
 
-	r_seconds = (double)hypertalk_days_from_civil(p_datetime . year, p_datetime . month, p_datetime . day) * 86400.0 +
-			p_datetime . hour * 3600 + p_datetime . minute * 60 + p_datetime . second;
+	int64_t t_days = MCCalendar::DaysFromCivil(p_datetime . year, p_datetime . month, p_datetime . day) + kMCDateHyperTalkEpochDays;
+	r_seconds = (double)t_days * 86400.0 + p_datetime . hour * 3600 + p_datetime . minute * 60 + p_datetime . second;
 	return true;
 }
 
@@ -1173,373 +449,284 @@ bool MCD_hypertalk_seconds(double p_seconds, double& r_seconds)
 	return hypertalk_seconds_from_datetime(t_datetime, r_seconds);
 }
 
+static bool seconds_to_datetime(MCExecContext &ctxt, double p_seconds, MCDateTime& r_datetime)
+{
+	// OXT-Beyond: HyperCard's seconds in a HyperCard stack
+	if (ctxt.IsHyperTalkCompatible())
+		return hypertalk_seconds_to_datetime(p_seconds, r_datetime);
+	return MCS_secondstodatetime(p_seconds, r_datetime);
+}
+
+// The dateItems, whose parts may be past the end of their month, day or hour. (What comes
+// after them is not looked at.)
+static bool read_items(MCExecContext &ctxt, MCStringRef p_text, MCDateTime& x_datetime)
+{
+	uindex_t t_offset = 0;
+	int t_items = 0;
+	if (!read_form(ctxt, s_english, *s_common_forms -> items, false, p_text, t_offset, x_datetime, t_items))
+		return false;
+	MCDateTimeNormalize(x_datetime);
+	return true;
+}
+
+// From the date that an internet date says, with its zone, to universal time
+static bool internet_date_to_universal(MCDateTime& x_datetime)
+{
+	if (!MCDateTimeIsValid(x_datetime))
+		return false;
+
+	x_datetime . minute -= x_datetime . bias;
+	x_datetime . bias = 0;
+	MCDateTimeNormalize(x_datetime);
+	return true;
+}
+
+// OXT-Beyond: the sql date, which is the date and time, or the date alone (midnight), and
+// nothing after it; local time, as "the sql date" gives it
+static bool read_sql_date(MCExecContext &ctxt, MCStringRef p_text, MCDateTime& x_datetime)
+{
+	// (only the parts that are read are set, so a date alone leaves the time as this)
+	x_datetime = {};
+	for (MCStringRef t_format : { *s_common_forms -> sql_date, *s_common_forms -> sql_day })
+	{
+		uindex_t t_offset = 0;
+		int t_items = 0;
+		if (read_form(ctxt, s_english, t_format, false, p_text, t_offset, x_datetime, t_items) &&
+			t_offset == MCStringGetLength(p_text))
+			return MCDateTimeIsValid(x_datetime);
+	}
+	return false;
+}
+
+// What a text had no part for: the date is today's, or of this year, and the time midnight
+static bool complete_datetime(int p_items, MCDateTime& x_datetime)
+{
+	if ((p_items & DATETIME_ITEM_DATE) != DATETIME_ITEM_DATE)
+	{
+		MCDateTime t_today;
+		MCS_getlocaldatetime(t_today);
+		if ((p_items & DATETIME_ITEM_DAY) == 0)
+			x_datetime . day = t_today . day;
+		if ((p_items & DATETIME_ITEM_MONTH) == 0)
+			x_datetime . month = t_today . month;
+		if ((p_items & DATETIME_ITEM_YEAR) == 0)
+			x_datetime . year = t_today . year;
+	}
+
+	if ((p_items & DATETIME_ITEM_HOUR) == 0)
+	{
+		x_datetime . hour = 0;
+		x_datetime . minute = 0;
+		x_datetime . second = 0;
+		x_datetime . bias = 0;
+	}
+	else if ((p_items & DATETIME_ITEM_SECOND) == 0)
+		x_datetime . second = 0;
+
+	return MCDateTimeIsValid(x_datetime);
+}
+
+// A date, a time, or both, in the forms that the script names
+static bool read_named_forms(MCExecContext &ctxt, MCStringRef p_text, Convert_form p_first, Convert_form p_second, MCDateTime& x_datetime)
+{
+	uindex_t t_offset = 0;
+	int t_items = 0;
+
+	ConvertForm t_form = decompose_form(ctxt, p_first);
+	for (;;)
+	{
+		if (t_form . is_time ? !read_time(ctxt, t_form . locale, p_text, t_offset, x_datetime, t_items)
+							 : !read_form(ctxt, t_form . locale, t_form . format, true, p_text, t_offset, x_datetime, t_items))
+			return false;
+		if (p_second == CF_UNDEFINED)
+			break;
+
+		// (after half of the words of a form it is the first form again)
+		ConvertForm t_second = decompose_form(ctxt, p_second);
+		if (t_second . format == nil)
+			t_second . format = t_form . format;
+		t_form = t_second;
+		p_second = CF_UNDEFINED;
+	}
+
+	// AL-2014-03-04: [[ Bug 12104 ]] If we have more to parse here, then parsing failed.
+	if (MCStringGetLength(p_text) > t_offset)
+		return false;
+
+	return complete_datetime(t_items, x_datetime);
+}
+
+// A date, a time, or both, each in whichever form can read it, from p_offset on
+static bool read_any_form(MCExecContext &ctxt, MCStringRef p_text, uindex_t p_offset, int p_items, MCDateTime& x_datetime)
+{
+	const MCDateTimeLocale *t_locale = ctxt.GetUseSystemDate() ? MCS_getdatetimelocale() : s_english;
+
+	// Order for dates:
+	//   long date
+	//   abbrev date
+	//   short date
+	//
+	// Order for times:
+	//   long time
+	//   short time
+	//   long time 24
+	//   short time 24
+	bool t_has_date = false;
+	bool t_has_time = false;
+	uindex_t t_length = MCStringGetLength(p_text);
+	while (p_offset < t_length && !(t_has_date && t_has_time))
+	{
+		bool t_changed = false;
+		for (int i = 2; i >= 0 && !t_has_date; i--)
+			if (read_form(ctxt, t_locale, *t_locale -> date_formats[i], true, p_text, p_offset, x_datetime, p_items))
+				t_has_date = t_changed = true;
+
+		if (!t_has_time && read_time(ctxt, t_locale, p_text, p_offset, x_datetime, p_items))
+			t_has_time = t_changed = true;
+
+		if (!t_changed)
+			break;
+	}
+
+	return p_offset >= t_length && complete_datetime(p_items, x_datetime);
+}
+
+// A text in a form that is not named
+static bool read_datetime(MCExecContext &ctxt, MCStringRef p_text, MCDateTime& r_datetime)
+{
+	if (read_items(ctxt, p_text, r_datetime))
+		return MCS_datetimetouniversal(r_datetime);
+
+	// OXT-Beyond: an internet date is read as one, with its zone, when
+	//   the whole input is one. LiveCode 7.0 turned the old test (the
+	//   parser had moved its pointer to the end of the input) into
+	//   "the input is empty", which is never true here, so from 2014 a
+	//   date such as "Mon, 16 Nov 2026 12:00:00 +0000" fell through to
+	//   the branch below: the internet date parse had already filled
+	//   in the date and moved the offset to the end, and that branch
+	//   took its time as local time, dropping the "+0000". Only
+	//   "convert ... from internet date" applied the zone. A date in
+	//   the local zone converts as before; one in another zone now
+	//   converts to the moment it names.
+	uindex_t t_offset = 0;
+	int t_items = 0;
+	if (read_form(ctxt, s_english, *s_common_forms -> internet_date, false, p_text, t_offset, r_datetime, t_items) &&
+		t_offset == MCStringGetLength(p_text))
+		return internet_date_to_universal(r_datetime);
+
+	return read_any_form(ctxt, p_text, t_offset, t_items, r_datetime) && MCS_datetimetouniversal(r_datetime);
+}
+
 bool MCD_convert_to_datetime(MCExecContext &ctxt, MCValueRef p_input, Convert_form p_primary_from, Convert_form p_secondary_from, MCDateTime &r_datetime)
 {
-    bool t_success = true;
-    
-    MCDateTime t_datetime;
-    
 	// Make sure 'empty' is not a date
 	if (MCValueIsEmpty(p_input))
 		return false;
-	
-	uindex_t t_offset = 0;
+
+	MCDateTime t_datetime = {};
 
 	real64_t t_seconds;
-	if (p_primary_from != CF_UNDEFINED)
+	if (p_primary_from == CF_SECONDS)
 	{
-
-		if (p_primary_from == CF_SECONDS)
-		{
-			if (!ctxt.ConvertToReal(p_input, t_seconds))
-				return false;
-
-			// OXT-Beyond: HyperCard's seconds in a HyperCard stack
-			if (ctxt.IsHyperTalkCompatible())
-				t_success = hypertalk_seconds_to_datetime(t_seconds, t_datetime);
-			else
-				t_success = MCS_secondstodatetime(t_seconds, t_datetime);
-		}
-		else if (p_primary_from == CF_DATEITEMS)
-		{
-			int t_valid_dateitems;
-			t_valid_dateitems = 0;
-            
-			MCAutoStringRef t_string;
-			if (!ctxt.ConvertToString(p_input, &t_string))
-				return false;
-			
-			if (!datetime_parse(g_basic_locale, ctxt.GetCutOff(), false, MCSTR(s_items_date_format), *t_string, t_offset, t_datetime, t_valid_dateitems) || MCStringIsEmpty(*t_string))
-				return false;
-            
-			datetime_normalize(t_datetime);
-            
-			t_success = MCS_datetimetouniversal(t_datetime);
-		}
-		else if (p_primary_from == CF_SQL_DATE)
-		{
-			// OXT-Beyond: "from sql date": the date and time, or the date
-			// alone (midnight), and nothing after it; local time, as
-			// "the sql date" gives it
-			int t_valid_dateitems;
-			t_valid_dateitems = 0;
-
-			MCAutoStringRef t_string;
-			if (!ctxt.ConvertToString(p_input, &t_string))
-				return false;
-
-			// datetime_parse sets only the parts it reads, so a date alone
-			// leaves the time as this
-			t_datetime . hour = 0;
-			t_datetime . minute = 0;
-			t_datetime . second = 0;
-			t_datetime . bias = 0;
-
-			if (!datetime_parse(g_basic_locale, ctxt.GetCutOff(), false, MCSTR(s_sql_date_format), *t_string, t_offset, t_datetime, t_valid_dateitems) ||
-				t_offset != MCStringGetLength(*t_string))
-			{
-				t_offset = 0;
-				t_valid_dateitems = 0;
-				if (!datetime_parse(g_basic_locale, ctxt.GetCutOff(), false, MCSTR(s_sql_day_format), *t_string, t_offset, t_datetime, t_valid_dateitems) ||
-					t_offset != MCStringGetLength(*t_string))
-					return false;
-			}
-
-			if (!datetime_validate(t_datetime))
-				return false;
-
-			datetime_normalize(t_datetime);
-
-			t_success = MCS_datetimetouniversal(t_datetime);
-		}
-		else if (p_primary_from == CF_INTERNET_DATE)
-		{
-			int t_valid_dateitems;
-			t_valid_dateitems = 0;
-            
-			MCAutoStringRef t_string;
-			if (!ctxt.ConvertToString(p_input, &t_string))
-				return false;
-			
-			if (!datetime_parse(g_basic_locale, ctxt.GetCutOff(), false, MCSTR(s_internet_date_format), *t_string, t_offset, t_datetime, t_valid_dateitems) || MCStringIsEmpty(*t_string))
-				return false;
-            
-			if (!datetime_validate(t_datetime))
-				return false;
-            
-			t_datetime . minute -= t_datetime . bias;
-			t_datetime . bias = 0;
-            
-			datetime_normalize(t_datetime);
-		}
-		else
-		{
-			const MCDateTimeLocale *t_locale;
-			MCStringRef t_date_format;
-            
-			int t_valid_dateitems;
-			t_valid_dateitems = 0;
-            
-			MCAutoStringRef t_string;
-			if (!ctxt.ConvertToString(p_input, &t_string))
-				return false;
-			
-			bool t_is_time;
-			t_is_time = MCD_decompose_convert_format(ctxt, p_primary_from, t_locale, t_date_format);
-			if (t_is_time && !convert_parse_time(ctxt, t_locale, *t_string, t_offset, t_datetime, t_valid_dateitems))
-				return false;
-			else if (!t_is_time && !datetime_parse(t_locale, ctxt.GetCutOff(), true, t_date_format, *t_string, t_offset, t_datetime, t_valid_dateitems))
-				return false;
-            
-			if (p_secondary_from != CF_UNDEFINED)
-			{
-				t_is_time = MCD_decompose_convert_format(ctxt, p_secondary_from, t_locale, t_date_format);
-				if (t_is_time && !convert_parse_time(ctxt, t_locale, *t_string, t_offset, t_datetime, t_valid_dateitems))
-					return false;
-				else if (!t_is_time && !datetime_parse(t_locale, ctxt.GetCutOff(), true, t_date_format, *t_string, t_offset, t_datetime, t_valid_dateitems))
-					return false;
-			}
-			
-            // AL-2014-03-04: [[ Bug 12104 ]] If we have more to parse here, then parsing failed.
-			if (MCStringGetLength(*t_string) > t_offset)
-				return false;
-            
-			if ((t_valid_dateitems & DATETIME_ITEM_DATE) != DATETIME_ITEM_DATE)
-			{
-				MCDateTime t_today;
-				MCS_getlocaldatetime(t_today);
-                
-				if ((t_valid_dateitems & DATETIME_ITEM_DAY) == 0)
-					t_datetime . day = t_today . day;
-                
-				if ((t_valid_dateitems & DATETIME_ITEM_MONTH) == 0)
-					t_datetime . month = t_today . month;
-                
-				if ((t_valid_dateitems & DATETIME_ITEM_YEAR) == 0)
-					t_datetime . year = t_today . year;
-			}
-            
-			if ((t_valid_dateitems & DATETIME_ITEM_HOUR) == 0)
-			{
-				t_datetime . hour = 0;
-				t_datetime . minute = 0;
-				t_datetime . second = 0;
-				t_datetime . bias = 0;
-			}
-			else if ((t_valid_dateitems & DATETIME_ITEM_SECOND) == 0)
-				t_datetime . second = 0;
-			
-			if (!datetime_validate(t_datetime))
-				return false;
-            
-			t_success = MCS_datetimetouniversal(t_datetime);
-		}
-	}
-	else if (ctxt.ConvertToReal(p_input, t_seconds))
-	{
-		if (t_seconds < SECONDS_MIN || t_seconds > SECONDS_MAX)
+		if (!ctxt.ConvertToReal(p_input, t_seconds) || !seconds_to_datetime(ctxt, t_seconds, t_datetime))
 			return false;
-        
-		// OXT-Beyond: HyperCard's seconds in a HyperCard stack, the same
-		//   numbers being dates
-		if (ctxt.IsHyperTalkCompatible())
-			t_success = hypertalk_seconds_to_datetime(t_seconds, t_datetime);
-		else
-			t_success = MCS_secondstodatetime(t_seconds, t_datetime);
+		r_datetime = t_datetime;
+		return true;
 	}
-	else if (!MCValueIsEmpty(p_input))
+
+	if (p_primary_from == CF_UNDEFINED && ctxt.ConvertToReal(p_input, t_seconds))
 	{
-		const MCDateTimeLocale *t_locale;
-		if (ctxt.GetUseSystemDate())
-			t_locale = MCS_getdatetimelocale();
-		else
-			t_locale = g_basic_locale;
-        
-		int t_valid_dateitems;
-		t_valid_dateitems = 0;
-        
-		// Order for dates:
-		//   long date
-		//   abbrev date
-		//   short date
-		//
-		// Order for times:
-		//   long time
-		//   short time
-		//   long time 24
-		//   short time 24
-        
-		MCAutoStringRef t_string;
-		if (!ctxt.ConvertToString(p_input, &t_string))
+		if (t_seconds < SECONDS_MIN || t_seconds > SECONDS_MAX || !seconds_to_datetime(ctxt, t_seconds, t_datetime))
 			return false;
-		
-		if (datetime_parse(g_basic_locale, ctxt.GetCutOff(), false, MCSTR(s_items_date_format), *t_string, t_offset, t_datetime, t_valid_dateitems) && !MCStringIsEmpty(*t_string))
-		{
-			datetime_normalize(t_datetime);
-			t_success = MCS_datetimetouniversal(t_datetime);
-		}
-		// OXT-Beyond: an internet date is read as one, with its zone, when
-		//   the whole input is one. LiveCode 7.0 turned the old test (the
-		//   parser had moved its pointer to the end of the input) into
-		//   "the input is empty", which is never true here, so from 2014 a
-		//   date such as "Mon, 16 Nov 2026 12:00:00 +0000" fell through to
-		//   the branch below: the internet date parse had already filled
-		//   in the date and moved the offset to the end, and that branch
-		//   took its time as local time, dropping the "+0000". Only
-		//   "convert ... from internet date" applied the zone. A date in
-		//   the local zone converts as before; one in another zone now
-		//   converts to the moment it names (seth's decision, 2026-11-16).
-		else if (datetime_parse(g_basic_locale, ctxt.GetCutOff(), false, MCSTR(s_internet_date_format), *t_string, t_offset, t_datetime, t_valid_dateitems) && t_offset == MCStringGetLength(*t_string))
-		{
-			if (!datetime_validate(t_datetime))
-				return false;
-            
-			t_datetime . minute -= t_datetime . bias;
-			t_datetime . bias = 0;
-            
-			datetime_normalize(t_datetime);
-		}
-		else
-		{
-			bool t_date_valid;
-			bool t_time_valid;
-            
-			t_date_valid = false;
-			t_time_valid = false;
-			
-			uindex_t t_length;
-			t_length = MCStringGetLength(*t_string);
-			while(t_offset < t_length && !(t_date_valid && t_time_valid))
-			{
-				bool t_changed;
-				t_changed = false;
-                
-				if (!t_date_valid)
-				{
-					for(uint4 t_format = 0; t_format < 3; ++t_format)
-						if (datetime_parse(t_locale, ctxt.GetCutOff(), true, t_locale -> date_formats[2 - t_format], *t_string, t_offset, t_datetime, t_valid_dateitems))
-						{
-							t_date_valid = true;
-							t_changed = true;
-							break;
-						}
-				}
-                
-				if (!t_time_valid)
-				{
-					if (convert_parse_time(ctxt, t_locale, *t_string, t_offset, t_datetime, t_valid_dateitems))
-					{
-						t_time_valid = true;
-						t_changed = true;
-					}
-				}
-                
-				if (!t_changed)
-					break;
-			}
-            
-			if (t_offset < t_length)
-				return false;
-            
-			if ((t_valid_dateitems & DATETIME_ITEM_DATE) != DATETIME_ITEM_DATE)
-			{
-				MCDateTime t_today;
-				MCS_getlocaldatetime(t_today);
-                
-				if ((t_valid_dateitems & DATETIME_ITEM_DAY) == 0)
-					t_datetime . day = t_today . day;
-                
-				if ((t_valid_dateitems & DATETIME_ITEM_MONTH) == 0)
-					t_datetime . month = t_today . month;
-                
-				if ((t_valid_dateitems & DATETIME_ITEM_YEAR) == 0)
-					t_datetime . year = t_today . year;
-			}
-            
-			if ((t_valid_dateitems & DATETIME_ITEM_HOUR) == 0)
-			{
-				t_datetime . hour = 0;
-				t_datetime . minute = 0;
-				t_datetime . second = 0;
-				t_datetime . bias = 0;
-			}
-			else if ((t_valid_dateitems & DATETIME_ITEM_SECOND) == 0)
-				t_datetime . second = 0;
-			
-			if (!datetime_validate(t_datetime))
-				return false;
-            
-			t_success = MCS_datetimetouniversal(t_datetime);
-		}
+		r_datetime = t_datetime;
+		return true;
 	}
-    
-    if (t_success)
-        r_datetime = t_datetime;
-    
-    return t_success;
+
+	MCAutoStringRef t_string;
+	if (!ctxt.ConvertToString(p_input, &t_string) || MCStringIsEmpty(*t_string))
+		return false;
+
+	bool t_success;
+	switch (p_primary_from)
+	{
+	case CF_UNDEFINED:
+		t_success = read_datetime(ctxt, *t_string, t_datetime);
+		break;
+
+	case CF_DATEITEMS:
+		t_success = read_items(ctxt, *t_string, t_datetime) && MCS_datetimetouniversal(t_datetime);
+		break;
+
+	case CF_SQL_DATE:
+		t_success = read_sql_date(ctxt, *t_string, t_datetime) && MCS_datetimetouniversal(t_datetime);
+		break;
+
+	case CF_INTERNET_DATE:
+	{
+		// (what comes after it is not looked at)
+		uindex_t t_offset = 0;
+		int t_items = 0;
+		t_success = read_form(ctxt, s_english, *s_common_forms -> internet_date, false, *t_string, t_offset, t_datetime, t_items) &&
+			internet_date_to_universal(t_datetime);
+		break;
+	}
+
+	default:
+		t_success = read_named_forms(ctxt, *t_string, p_primary_from, p_secondary_from, t_datetime) &&
+			MCS_datetimetouniversal(t_datetime);
+		break;
+	}
+
+	if (t_success)
+		r_datetime = t_datetime;
+	return t_success;
 }
 
 bool MCD_convert_from_datetime(MCExecContext &ctxt, MCDateTime p_datetime, Convert_form p_primary_to, Convert_form p_secondary_to, MCValueRef &r_output)
 {
-    bool t_success = true;
-    
 	if (p_primary_to == CF_SECONDS)
 	{
-		double t_seconds;
-        
 		// OXT-Beyond: HyperCard's seconds in a HyperCard stack
-		if (ctxt.IsHyperTalkCompatible())
-			t_success = hypertalk_seconds_from_datetime(p_datetime, t_seconds);
-		else
-			t_success = MCS_datetimetoseconds(p_datetime, t_seconds);
-        
-		if (!t_success)
-			return False;
-        
+		double t_seconds;
+		if (ctxt.IsHyperTalkCompatible() ? !hypertalk_seconds_from_datetime(p_datetime, t_seconds)
+										 : !MCS_datetimetoseconds(p_datetime, t_seconds))
+			return false;
+
 		ctxt.SetTheResultToNumber(t_seconds);
 		MCNumberRef t_number;
-		MCNumberCreateWithReal(t_seconds, t_number);
+		if (!MCNumberCreateWithReal(t_seconds, t_number))
+			return false;
 		r_output = t_number;
+		return true;
 	}
-	else 
+
+	if (!MCS_datetimetolocal(p_datetime))
+		return false;
+
+	MCAutoStringRef t_text;
+	ConvertForm t_form = decompose_form(ctxt, p_primary_to);
+	if (t_form . format == nil || !MCDateTimeWrite(*t_form . locale, t_form . format, p_datetime, &t_text))
+		return false;
+
+	if (p_primary_to != CF_INTERNET_DATE && p_primary_to != CF_SQL_DATE &&
+		p_secondary_to != CF_UNDEFINED && p_secondary_to != CF_DATEITEMS)
 	{
-		if (p_primary_to == CF_INTERNET_DATE || p_primary_to == CF_SQL_DATE || p_secondary_to == CF_DATEITEMS)
-			p_secondary_to = CF_UNDEFINED;
-        
-		t_success = MCS_datetimetolocal(p_datetime);
-        
-		if (!t_success)
-			return False;
-        
-		const MCDateTimeLocale *t_locale;
-		MCAutoStringRef t_date_format;
-        
-		MCStringRef t_buffer;
-        
-		MCD_decompose_convert_format(ctxt, p_primary_to, t_locale, &t_date_format);
-		datetime_format(t_locale, *t_date_format, p_datetime, t_buffer);
-		
-        
-		if (p_secondary_to != CF_UNDEFINED)
+		// Of a second form there may be half of the words: "convert tDate to long long date".
+		// That is the one form then. (It ended the engine.)
+		ConvertForm t_second = decompose_form(ctxt, p_secondary_to);
+		if (t_second . format != nil)
 		{
-            MCAutoStringRef t_secondary_format;
-			MCStringRef t_buffer_secondary;
-			MCD_decompose_convert_format(ctxt, p_secondary_to, t_locale, &t_secondary_format);
-			datetime_format(t_locale, *t_secondary_format, p_datetime, t_buffer_secondary);
-			
-			MCStringRef t_new;
-			/* UNCHECKED */ MCStringFormat(t_new, "%@ %@", t_buffer, t_buffer_secondary);
-			MCValueRelease(t_buffer);
-			MCValueRelease(t_buffer_secondary);
-			t_buffer = t_new;
+			MCAutoStringRef t_second_text, t_both;
+			if (!MCDateTimeWrite(*t_second . locale, t_second . format, p_datetime, &t_second_text) ||
+				!MCStringFormat(&t_both, "%@ %@", *t_text, *t_second_text))
+				return false;
+			r_output = t_both . Take();
+			return true;
 		}
-		
-        // AL-2014-03-04: [[ Bug 12104 ]] The result should be empty if conversion is successful.
-		//ctxt.SetTheResultToValue(t_buffer);
-		r_output = t_buffer;
 	}
-    
-    return t_success;
+
+	r_output = t_text . Take();
+	return true;
 }
 
 bool MCD_convert(MCExecContext &ctxt, MCValueRef p_input, Convert_form p_primary_from, Convert_form p_secondary_from, Convert_form p_primary_to, Convert_form p_secondary_to, MCStringRef &r_converted)

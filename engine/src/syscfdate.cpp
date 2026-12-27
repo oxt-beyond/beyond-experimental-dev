@@ -38,7 +38,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 static void datetime_to_time(bool p_local, const MCDateTime& p_datetime, CFAbsoluteTime& r_time);
 static void time_to_datetime(bool p_local, CFAbsoluteTime p_time, MCDateTime& r_datetime);
-static MCDateTimeLocale *do_cache_locale(void);
+static const MCDateTimeLocale *do_cache_locale(void);
 
 void MCS_getlocaldatetime(MCDateTime& r_datetime)
 {
@@ -127,7 +127,7 @@ MCLocaleRef MCS_getsystemlocale()
 	
 ////////////////////////////////////////////////////////////////////////////////
 
-static MCDateTimeLocale *s_locale_info = NULL;
+static const MCDateTimeLocale *s_locale_info = NULL;
 static CFTimeZoneRef s_locale_timezone = NULL;
 
 // SN-2014-12-22: [[ Bug 14278 ]] Parameter added to choose a UTF-8 string.
@@ -259,144 +259,21 @@ static bool osx_cf_fetch_format(CFLocaleRef p_locale, CFDateFormatterStyle p_dat
 	if (t_success)
         t_success = MCStringCreateWithCFStringRef(CFDateFormatterGetFormat(t_formatter), &t_icu_format);
 
-	MCStringRef t_format;
-    t_format = nil;
-
-    // AL-2014-08-19: [[ Bug 13219 ]] Don't overwrite previous values of the success variable.
-    if (t_success)
-        t_success = MCStringCreateMutable(0, t_format);
-	
+	// Which of the engine's forms says the same (dateformat.cpp)
 	if (t_success)
 	{
+		const char *t_exact = "";
 		if (p_date_style == kCFDateFormatterShortStyle)
-			/* UNCHECKED */ MCStringAppendChar(t_format, '^');
+			t_exact = "^";
 		else if (p_time_style != kCFDateFormatterNoStyle)
-			/* UNCHECKED */ MCStringAppendChar(t_format, '!');
-		
-		uindex_t t_offset = 0;
-		uindex_t t_length;
-		t_length = MCStringGetLength(*t_icu_format);
-		
-		while(t_offset < t_length && t_success)
-		{
-			unichar_t t_char;
-			t_char = MCStringGetCharAtIndex(*t_icu_format, t_offset++);
-			
-			if (isalpha(t_char))
-			{
-				// Count the number of identical characters in a row
-				unsigned int t_count;
-				t_count = 1;
-				while(t_offset < t_length && MCStringGetCharAtIndex(*t_icu_format, t_offset) == t_char)
-					t_count += 1, t_offset++;
-
-				switch(t_char)
-				{
-					case 'y': // YEAR
-						if (t_count == 2)
-							/* UNCHECKED */ MCStringAppendFormat(t_format, "%%y");
-						else
-							/* UNCHECKED */ MCStringAppendFormat(t_format, "%%Y");
-						break;
-					case 'M': // MONTH IN YEAR
-						if (t_count == 1)
-							/* UNCHECKED */ MCStringAppendFormat(t_format, "%%#m");
-						else if (t_count == 2)
-							/* UNCHECKED */ MCStringAppendFormat(t_format, "%%m");
-						else if (t_count == 3)
-							/* UNCHECKED */ MCStringAppendFormat(t_format, "%%b");
-						else
-							/* UNCHECKED */ MCStringAppendFormat(t_format, "%%B");
-						break;
-					case 'd': // DAY IN MONTH
-						if (t_count == 1)
-							/* UNCHECKED */ MCStringAppendFormat(t_format, "%%#d");
-						else
-							/* UNCHECKED */ MCStringAppendFormat(t_format, "%%d");
-						break;
-					case 'E': // DAY IN WEEK
-						if (t_count < 4)
-							/* UNCHECKED */ MCStringAppendFormat(t_format, "%%a");
-						else
-							/* UNCHECKED */ MCStringAppendFormat(t_format, "%%A");
-						break;
-					case 'K': // ZERO-BASED TWELVE HOUR
-						if (t_count == 1)
-							/* UNCHECKED */ MCStringAppendFormat(t_format, "%%#J");
-						else
-							/* UNCHECKED */ MCStringAppendFormat(t_format, "%%J");
-						break;
-					case 'h': // ONE-BASED TWELVE HOUR
-						if (t_count == 1)
-							/* UNCHECKED */ MCStringAppendFormat(t_format, "%%#I");
-						else
-							/* UNCHECKED */ MCStringAppendFormat(t_format, "%%I");
-						break;
-					case 'H': // ZERO-BASED TWENTY-FOUR HOUR
-						if (t_count == 1)
-							/* UNCHECKED */ MCStringAppendFormat(t_format, "%%#H");
-						else
-							/* UNCHECKED */ MCStringAppendFormat(t_format, "%%H");
-						break;
-					case 'm': // MINUTE
-						if (t_count == 1)
-							/* UNCHECKED */ MCStringAppendFormat(t_format, "%%#M");
-						else
-							/* UNCHECKED */ MCStringAppendFormat(t_format, "%%M");
-						break;
-					case 's': // SECOND
-						if (t_count == 1)
-							/* UNCHECKED */ MCStringAppendFormat(t_format, "%%#S");
-						else
-							/* UNCHECKED */ MCStringAppendFormat(t_format, "%%S");
-						break;
-					case 'a': // PERIOD
-							/* UNCHECKED */ MCStringAppendFormat(t_format, "%%p");
-						break;
-						
-					case 'G': // ERA
-					case 'Z': // TIME ZONE
-						break;
-	
-					case 'S': // MILLISECOND
-					case 'D': // DAY IN YEAR
-					case 'F': // DAY OF WEEK IN MONTH
-					case 'w': // WEEK IN YEAR
-					case 'W': // WEEK IN MONTH
-					case 'k': // ONE-BASED TWENTY-FOUR HOUR
-					default: 
-						t_success = false;
-						break;
-				}
-
-			}
-			else if (t_char == '\'')
-			{
-				while (t_offset < t_length)
-				{
-					unichar_t t_next;
-					t_next = MCStringGetCharAtIndex(*t_icu_format, t_offset++);
-					if (t_next == '\'')
-						break;
-					/* UNCHECKED */ MCStringAppendChar(t_format, t_next);
-				}
-			}
-			else
-				/* UNCHECKED */ MCStringAppendChar(t_format, t_char);
-		}
-
+			t_exact = "!";
+		t_success = MCDateTimeFormatFromPattern(MCDateTimePattern::kUnicode, *t_icu_format, t_exact, r_string);
 	}
 
 	if (t_formatter != NULL)
 		CFRelease(t_formatter);
-	
-	if (t_success)
-        t_success = MCStringCopyAndRelease(t_format, r_string);
-    
-    if (!t_success)
-        MCValueRelease(t_format);
-    
-    return t_success;
+
+	return t_success;
 }
 
 static CFAbsoluteTime osx_cf_datetime_to_time(int p_year, int p_month, int p_day, int p_hour, int p_minute, int p_second)
@@ -415,114 +292,68 @@ static CFAbsoluteTime osx_cf_datetime_to_time(int p_year, int p_month, int p_day
 	return t_time;
 }
 
-static bool osx_cf_cache_locale(MCDateTimeLocale *p_info)
+static bool osx_cf_fetch_locale(CFLocaleRef p_locale, MCDateTimeLocale& r_locale)
 {
-	bool t_success;
-	t_success = true;
-	
-	CFLocaleRef t_locale;
-	t_locale = NULL;
-	if (t_success)
+	if (!osx_cf_fetch_format(p_locale, kCFDateFormatterNoStyle, kCFDateFormatterShortStyle, &r_locale . time_formats[0]) ||
+		!osx_cf_fetch_format(p_locale, kCFDateFormatterNoStyle, kCFDateFormatterMediumStyle, &r_locale . time_formats[1]) ||
+		!osx_cf_fetch_format(p_locale, kCFDateFormatterShortStyle, kCFDateFormatterNoStyle, &r_locale . date_formats[0]) ||
+		!osx_cf_fetch_format(p_locale, kCFDateFormatterFullStyle, kCFDateFormatterNoStyle, &r_locale . date_formats[2]))
+		return false;
+
+	for (int t_month = 1; t_month <= 12; ++t_month)
 	{
-		t_locale = CFLocaleCopyCurrent();
-		if (t_locale == NULL)
-			t_success = false;
+		CFAbsoluteTime t_time;
+		t_time = osx_cf_datetime_to_time(2001, t_month, 1, 12, 0, 0);
+		/* UNCHECKED */ osx_cf_format_time(p_locale, CFSTR("MMMM"), t_time, &r_locale . month_names[t_month - 1]);
+		/* UNCHECKED */ osx_cf_format_time(p_locale, CFSTR("MMM"), t_time, &r_locale . abbrev_month_names[t_month - 1]);
 	}
-	
-	MCAutoStringRef t_short_time_format;
-	if (t_success)
-		t_success = osx_cf_fetch_format(t_locale, kCFDateFormatterNoStyle, kCFDateFormatterShortStyle, &t_short_time_format);
-	
-	MCAutoStringRef t_long_time_format;
-	if (t_success)
-		t_success = osx_cf_fetch_format(t_locale, kCFDateFormatterNoStyle, kCFDateFormatterMediumStyle, &t_long_time_format);
 
-	MCAutoStringRef t_short_date_format;
-	if (t_success)
-		t_success = osx_cf_fetch_format(t_locale, kCFDateFormatterShortStyle, kCFDateFormatterNoStyle, &t_short_date_format);
-	
-	MCAutoStringRef t_long_date_format;
-	if (t_success)
-		t_success = osx_cf_fetch_format(t_locale, kCFDateFormatterFullStyle, kCFDateFormatterNoStyle, &t_long_date_format);
-	
-	if (t_success)
+	// (8 April 2007 was a Sunday)
+	for (int t_day = 1; t_day <= 7; ++t_day)
 	{
-		for(unsigned int t_month = 1; t_month <= 12; ++t_month)
-		{
-			CFAbsoluteTime t_time;
-			t_time = osx_cf_datetime_to_time(2001, t_month, 1, 12, 0, 0);
-			MCStringRef t_temp;
-			
-			t_success = osx_cf_format_time(t_locale, CFSTR("MMMM"), t_time, t_temp);
-			MCValueAssign(p_info->month_names[t_month - 1], t_temp);
-			MCValueRelease(t_temp);
-			
-			t_success = osx_cf_format_time(t_locale, CFSTR("MMM"), t_time, t_temp);
-			MCValueAssign(p_info->abbrev_month_names[t_month - 1], t_temp);
-			MCValueRelease(t_temp);
-		}
-		
-		for(unsigned int t_day = 1; t_day <= 7; ++t_day)
-		{
-			CFAbsoluteTime t_time;
-			t_time = osx_cf_datetime_to_time(2007, 4, 7 + t_day, 12, 0, 0);
-			MCStringRef t_temp;
-			
-			t_success = osx_cf_format_time(t_locale, CFSTR("EEEE"), t_time, t_temp);
-			MCValueAssign(p_info->weekday_names[t_day - 1], t_temp);
-			MCValueRelease(t_temp);
-			
-			t_success = osx_cf_format_time(t_locale, CFSTR("EEE"), t_time, t_temp);
-			MCValueAssign(p_info->abbrev_weekday_names[t_day - 1], t_temp);
-			MCValueRelease(t_temp);
-		}
-		
-		MCValueAssign(p_info->date_formats[0], *t_short_date_format);
-		MCValueAssign(p_info->date_formats[2], *t_long_date_format);
-		
-		MCStringRef t_abbrev;
-		t_success = MCStringMutableCopy(*t_long_date_format, t_abbrev);
-		t_success = MCStringFindAndReplace(t_abbrev, MCSTR("%A"), MCSTR("%a"), kMCStringOptionCompareExact);
-		t_success = MCStringFindAndReplace(t_abbrev, MCSTR("%B"), MCSTR("%b"), kMCStringOptionCompareExact);
-		MCValueRelease(p_info->date_formats[1]);
-		t_success = MCStringCopyAndRelease(t_abbrev, p_info->date_formats[1]);
-
-		MCValueAssign(p_info->time_formats[0], *t_short_time_format);
-		MCValueAssign(p_info->time_formats[1], *t_long_time_format);
-
-		MCValueAssign(p_info->time24_formats[0], *t_short_time_format);
-		MCValueAssign(p_info->time24_formats[1], *t_long_time_format);
-		
-		MCAutoStringRef t_am;
-		t_success = osx_cf_format_time(t_locale, CFSTR("a"), osx_cf_datetime_to_time(2001, 1, 1, 6, 0, 0), &t_am);
-		MCValueAssign(p_info->time_morning_suffix, *t_am);
-		
-		MCAutoStringRef t_pm;
-		t_success = osx_cf_format_time(t_locale, CFSTR("a"), osx_cf_datetime_to_time(2001, 1, 1, 18, 0, 0), &t_pm);
-		MCValueAssign(p_info->time_evening_suffix, *t_pm);
+		CFAbsoluteTime t_time;
+		t_time = osx_cf_datetime_to_time(2007, 4, 7 + t_day, 12, 0, 0);
+		/* UNCHECKED */ osx_cf_format_time(p_locale, CFSTR("EEEE"), t_time, &r_locale . weekday_names[t_day - 1]);
+		/* UNCHECKED */ osx_cf_format_time(p_locale, CFSTR("EEE"), t_time, &r_locale . abbrev_weekday_names[t_day - 1]);
 	}
-	
-	if (t_locale != NULL)
-		CFRelease(t_locale);
-	
-	return t_success;
+
+	// The abbreviated date is the long one with the abbreviated names
+	MCAutoStringRef t_abbreviated;
+	if (MCStringMutableCopy(*r_locale . date_formats[2], &t_abbreviated))
+	{
+		/* UNCHECKED */ MCStringFindAndReplace(*t_abbreviated, MCSTR("%A"), MCSTR("%a"), kMCStringOptionCompareExact);
+		/* UNCHECKED */ MCStringFindAndReplace(*t_abbreviated, MCSTR("%B"), MCSTR("%b"), kMCStringOptionCompareExact);
+		/* UNCHECKED */ MCStringCopy(*t_abbreviated, &r_locale . date_formats[1]);
+	}
+
+	r_locale . time24_formats[0] = *r_locale . time_formats[0];
+	r_locale . time24_formats[1] = *r_locale . time_formats[1];
+
+	/* UNCHECKED */ osx_cf_format_time(p_locale, CFSTR("a"), osx_cf_datetime_to_time(2001, 1, 1, 6, 0, 0), &r_locale . time_morning_suffix);
+	/* UNCHECKED */ osx_cf_format_time(p_locale, CFSTR("a"), osx_cf_datetime_to_time(2001, 1, 1, 18, 0, 0), &r_locale . time_evening_suffix);
+	return true;
 }
 
-static MCDateTimeLocale *do_cache_locale(void)
+static const MCDateTimeLocale *do_cache_locale(void)
 {
-	extern MCDateTimeLocale *g_basic_locale;
-	
 	if (s_locale_info != nil)
 		return s_locale_info;
-	
+
 	s_locale_timezone = CFTimeZoneCopySystem();
-	
-	s_locale_info = new (nothrow) MCDateTimeLocale;
-	
-	if (!osx_cf_cache_locale(s_locale_info))
-		*s_locale_info = *g_basic_locale;
-	
-	// MM-2011-09-14: [[ BZ 9721 ]] Make sure a value is returned
+
+	MCDateTimeLocale *t_locale = new (nothrow) MCDateTimeLocale;
+	CFLocaleRef t_cf_locale = CFLocaleCopyCurrent();
+	if (t_locale != nil && t_cf_locale != NULL && osx_cf_fetch_locale(t_cf_locale, *t_locale))
+		s_locale_info = t_locale;
+	else
+	{
+		// MM-2011-09-14: [[ BZ 9721 ]] Make sure a value is returned
+		delete t_locale;
+		s_locale_info = MCDateTimeGetEnglishLocale();
+	}
+	if (t_cf_locale != NULL)
+		CFRelease(t_cf_locale);
+
 	return s_locale_info;
 }
 

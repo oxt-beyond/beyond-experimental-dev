@@ -86,10 +86,10 @@ protected:
 		s_language = { "%x", p_time, p_morning, p_evening };
 		MCDateTimeLocale t_locale;
 		MCUnixFetchDateTimeLocale(said_of_language, t_locale);
-		EXPECT_EQ(text_of(t_locale.time24_formats[0]), "!%H:%M");
-		EXPECT_EQ(text_of(t_locale.time24_formats[1]), "!%H:%M:%S");
-		return text_of(t_locale.time_formats[0]) + "|" + text_of(t_locale.time_formats[1]) + "|" +
-				text_of(t_locale.time_morning_suffix) + "|" + text_of(t_locale.time_evening_suffix);
+		EXPECT_EQ(text_of(*t_locale.time24_formats[0]), "!%H:%M");
+		EXPECT_EQ(text_of(*t_locale.time24_formats[1]), "!%H:%M:%S");
+		return text_of(*t_locale.time_formats[0]) + "|" + text_of(*t_locale.time_formats[1]) + "|" +
+				text_of(*t_locale.time_morning_suffix) + "|" + text_of(*t_locale.time_evening_suffix);
 	}
 
 	std::string DateOf(const char *p_date)
@@ -97,7 +97,7 @@ protected:
 		s_language = { p_date, "", "", "" };
 		MCDateTimeLocale t_locale;
 		MCUnixFetchDateTimeLocale(said_of_language, t_locale);
-		return text_of(t_locale.date_formats[0]);
+		return text_of(*t_locale.date_formats[0]);
 	}
 };
 
@@ -106,14 +106,14 @@ TEST_F(unix_date_locale, names)
 	s_language = { "%d.%m.%Y", "", "", "" };
 	MCDateTimeLocale t_locale;
 	MCUnixFetchDateTimeLocale(said_of_language, t_locale);
-	EXPECT_EQ(text_of(t_locale.weekday_names[0]), "Sontag");
-	EXPECT_EQ(text_of(t_locale.weekday_names[6]), "Samstag");
-	EXPECT_EQ(text_of(t_locale.abbrev_weekday_names[0]), "So");
-	EXPECT_EQ(text_of(t_locale.month_names[0]), "Januar");
-	EXPECT_EQ(text_of(t_locale.month_names[11]), "Dezember");
-	EXPECT_EQ(text_of(t_locale.abbrev_month_names[11]), "Dez");
-	EXPECT_EQ(text_of(t_locale.date_formats[1]), "%a, %b %#d, %#Y");
-	EXPECT_EQ(text_of(t_locale.date_formats[2]), "%A, %B %#d, %#Y");
+	EXPECT_EQ(text_of(*t_locale.weekday_names[0]), "Sontag");
+	EXPECT_EQ(text_of(*t_locale.weekday_names[6]), "Samstag");
+	EXPECT_EQ(text_of(*t_locale.abbrev_weekday_names[0]), "So");
+	EXPECT_EQ(text_of(*t_locale.month_names[0]), "Januar");
+	EXPECT_EQ(text_of(*t_locale.month_names[11]), "Dezember");
+	EXPECT_EQ(text_of(*t_locale.abbrev_month_names[11]), "Dez");
+	EXPECT_EQ(text_of(*t_locale.date_formats[1]), "%a, %b %#d, %#Y");
+	EXPECT_EQ(text_of(*t_locale.date_formats[2]), "%A, %B %#d, %#Y");
 }
 
 TEST_F(unix_date_locale, times_with_am_and_pm)

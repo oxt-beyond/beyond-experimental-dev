@@ -39,6 +39,12 @@ private function _Today
    return item 1 to 3 of tToday
 end _Today
 
+private function _Converted pValue, pForms
+   do "convert pValue to" && pForms
+   if the result is not empty then return the result
+   return pValue
+end _Converted
+
 -- What each form reads, as the file has it: "1 3: 2020,10,30,0,0,0,6"
 private function _WhatIsRead pText, pToday
    local tForm, tNumber, tValue, tForms, tList
@@ -133,3 +139,30 @@ on TestWriting
    TestAssert "there are dates to write", tCount > 50
    TestAssertIs "dates that are written in another way than before", tWrong, empty
 end TestWriting
+
+on TestHalfOfASecondForm
+   -- "long long date" is a long date and half of a second form, and with "date and time
+   -- and date" the second form is one that there is none of. LiveCode 9.6.3 compiles them,
+   -- and ended when it came to them
+   constant kDate = "2026,3,5,14,7,9,5"
+   set the twelveHourTime to true
+   TestAssertIs "long long date", _Converted(kDate, "long long date"), "Thursday, March 5, 2026"
+   TestAssertIs "short long date", _Converted(kDate, "short long date"), "3/5/26"
+   TestAssertIs "abbreviated short time", _Converted(kDate, "abbreviated short time"), "2:07 PM"
+   TestAssertIs "long short dateItems", _Converted(kDate, "long short dateItems"), kDate
+   TestAssertIs "date and time and date", _Converted(kDate, "date and time and date"), "3/5/26"
+   TestAssertIs "time and date and time", _Converted(kDate, "time and date and time"), "2:07 PM"
+   TestAssertIs "english time and system date and english time", \
+         _Converted(kDate, "english time and system date and english time"), "2:07 PM"
+
+   -- Two whole forms are both there, whatever they are
+   TestAssertIs "date and time", _Converted(kDate, "date and time"), "3/5/26 2:07 PM"
+   TestAssertIs "long time and long time", _Converted(kDate, "long time and long time"), "2:07:09 PM 2:07:09 PM"
+   TestAssertIs "time and date and long date", _Converted(kDate, "time and date and long date"), "2:07 PM Thursday, March 5, 2026"
+
+   -- What is read with half of a second form is no date, as before
+   local tValue
+   put "3/5/26" into tValue
+   convert tValue from long short date to dateItems
+   TestAssertIs "from long short date", tValue && the result, "3/5/26 invalid date"
+end TestHalfOfASecondForm

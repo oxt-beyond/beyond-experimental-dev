@@ -1,0 +1,2 @@
+- `convert tDate to long long date`, and what else has half of a second form in it, as `to abbreviated short time` and `to date and time and date`, gives the first form. It ended the engine (oxt-beyond/beyond-experimental-dev#NNN)
+- `convert`, `is a date`, `the date` and `the time` take less time: `is a date` half to two thirds of the time that it took before, `convert` from the seconds a third, and `the date` two fifths (oxt-beyond/beyond-experimental-dev#NNN)
