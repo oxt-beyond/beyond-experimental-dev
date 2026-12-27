@@ -252,7 +252,11 @@ void MCScreenDC::HandleFocusIn(const GdkEventFocus& p_event)
     if (!m_application_has_focus)
     {
         m_application_has_focus = true;
-        hidebackdrop(true);
+        if (m_backdrop_away)
+        {
+            hidebackdrop(false);
+            raisestacks(p_event.window);
+        }
         if (MCdefaultstackptr)
             MCdefaultstackptr->getcard()->message(MCM_resume);
         

@@ -46,25 +46,21 @@ namespace x11
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// Another program comes to the front, or this one does again
 void MCScreenDC::hidebackdrop(bool p_hide)
 {
-	if (!MCInterfaceWindowSettings() . hide_backdrop)
+	if (!backdrop_active || p_hide == m_backdrop_away)
 		return;
 
-	if (!backdrop_active)
+	if (p_hide && !MCInterfaceWindowSettings() . hide_backdrop)
 		return;
-	
-	if ( backdrop == DNULL)
-		return ;
 
-	if ( p_hide )
-	{
-		disablebackdrop();
-	}
+	m_backdrop_away = p_hide;
+	if (p_hide)
+		gdk_window_hide(backdrop);
 	else
-	{
-		enablebackdrop();
-	}
+		showbackdrop();
+	MCstacks -> refresh();
 }
 
 
@@ -95,16 +91,68 @@ void MCScreenDC::enablebackdrop(void)
 	if (backdrop != DNULL)
 	{
 		backdrop_active = true;
-        gdk_window_set_functions(backdrop, GdkWMFunction(0));
-        gdk_window_set_decorations(backdrop, GdkWMDecoration(0));
-        gdk_window_set_skip_taskbar_hint(backdrop, TRUE);
-        gdk_window_set_skip_pager_hint(backdrop, TRUE);
-        gdk_window_move_resize(backdrop, 0, 0, device_getwidth(), device_getheight());
-        gdk_window_lower(backdrop);
-        gdk_window_show_unraised(backdrop);
+		m_backdrop_away = false;
+		showbackdrop();
 	}
     // MDW [17323] - refresh *after* the gdk calls
     MCstacks -> refresh();
+	raisestacks(DNULL);
+}
+
+// Its window has no frame, covers all screens and comes below the stacks
+void MCScreenDC::showbackdrop(void)
+{
+	gdk_window_set_functions(backdrop, GdkWMFunction(0));
+	gdk_window_set_decorations(backdrop, GdkWMDecoration(0));
+	gdk_window_set_skip_taskbar_hint(backdrop, TRUE);
+	gdk_window_set_skip_pager_hint(backdrop, TRUE);
+	placebackdrop();
+	gdk_window_lower(backdrop);
+	gdk_window_show_unraised(backdrop);
+}
+
+// OXT-Beyond: is the stack's window one the keyboard can be given to: open,
+// shown, not iconified and mapped on the screen, in a mode a window takes the
+// keys in (not a menu, a popup or a tooltip).
+static bool backdrop_focus_candidate(MCStack *p_stack, bool p_modal)
+{
+    if (p_stack == nil || !p_stack->getopened() || p_stack->isiconic() || !p_stack->isvisible(false))
+        return false;
+
+    Window_mode t_mode = p_stack->getmode();
+    if (p_modal ? (t_mode != WM_MODAL && t_mode != WM_SHEET) : (t_mode < WM_TOP_LEVEL || t_mode > WM_SHEET))
+        return false;
+
+    Window t_window = p_stack->getwindow();
+    return t_window != nil && gdk_window_is_viewable(t_window);
+}
+
+// The window manager puts a new window on top of all others, and what is transient for it above
+// it. But Openbox looks for the latter only when it raises a window, so the backdrop is in front
+// of the stacks where a panel keeps an edge of the screen free (without one it takes a window as
+// large as the screen for one that is full screen). p_active is the one that comes last, if any
+void MCScreenDC::raisestacks(Window p_active)
+{
+	if (!isbackdropshown() || !m_application_has_focus || MCstacks -> topnode() == NULL)
+		return;
+
+	MCStacknode *t_node = MCstacks -> topnode();
+	do
+	{
+		t_node = t_node -> prev();
+		if (backdrop_focus_candidate(t_node -> getstack(), false))
+			raisewindow(t_node -> getstack() -> getwindow());
+	}
+	while (t_node != MCstacks -> topnode());
+
+	if (p_active != DNULL)
+		raisewindow(p_active);
+}
+
+void MCScreenDC::placebackdrop(void)
+{
+	if (backdrop != DNULL)
+		gdk_window_move_resize(backdrop, 0, 0, device_getwidth(), device_getheight());
 }
 
 void MCScreenDC::disablebackdrop(void)
@@ -206,7 +254,7 @@ void MCScreenDC::assignbackdrop(Window_mode p_mode, Window p_window)
 {
 	if (p_mode <= WM_PALETTE && backdrop != DNULL)
     {
-        if (backdrop_active)
+        if (isbackdropshown())
             gdk_window_set_transient_for(p_window, backdrop);
         else
             gdk_property_delete(p_window, gdk_atom_intern_static_string("WM_TRANSIENT_FOR"));
@@ -227,22 +275,6 @@ void MCScreenDC::destroybackdrop()
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-
-// OXT-Beyond: is the stack's window one the keyboard can be given to: open,
-// shown, not iconified and mapped on the screen, in a mode a window takes the
-// keys in (not a menu, a popup or a tooltip).
-static bool backdrop_focus_candidate(MCStack *p_stack, bool p_modal)
-{
-    if (p_stack == nil || !p_stack->getopened() || p_stack->isiconic() || !p_stack->isvisible(false))
-        return false;
-
-    Window_mode t_mode = p_stack->getmode();
-    if (p_modal ? (t_mode != WM_MODAL && t_mode != WM_SHEET) : (t_mode < WM_TOP_LEVEL || t_mode > WM_SHEET))
-        return false;
-
-    Window t_window = p_stack->getwindow();
-    return t_window != nil && gdk_window_is_viewable(t_window);
-}
 
 // OXT-Beyond: the window of ours the keyboard belongs in when the window
 // manager has put it in the backdrop. While the backdrop is shown every

@@ -421,7 +421,7 @@ void MCStack::realize()
 		// This is necessary to be able to receive drag-and-drop events
         gdk_window_register_dnd(window);
         
-		if (screen -> get_backdrop() != DNULL)
+		if (screen -> isbackdropshown())
             gdk_window_set_transient_for(window, screen->get_backdrop());
         
 		loadwindowshape();

@@ -218,9 +218,17 @@ static void monitors_changed(GdkScreen *p_screen, gpointer p_context)
 		MCscreen -> delaymessage(MCdefaultstackptr -> getcurcard(), MCM_desktop_changed);
 }
 
+// All of the screens together are larger or smaller than before
+static void size_changed(GdkScreen *p_screen, gpointer p_context)
+{
+	MCscreen -> placebackdrop();
+}
+
 void MCScreenDC::watchdisplays(void)
 {
-	g_signal_connect(gdk_display_get_default_screen(dpy), "monitors-changed", G_CALLBACK(&monitors_changed), nil);
+	GdkScreen *t_screen = gdk_display_get_default_screen(dpy);
+	g_signal_connect(t_screen, "monitors-changed", G_CALLBACK(&monitors_changed), nil);
+	g_signal_connect(t_screen, "size-changed", G_CALLBACK(&size_changed), nil);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

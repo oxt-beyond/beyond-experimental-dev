@@ -139,9 +139,10 @@ the backdrop, and the screen becomes larger
   --
   the screens are 0,0,1280,1024
   desktopChanged of Main
+  the window of standalone-community: 1280x1024 at 0,0, skip pager, skip taskbar, no decorations, its middle is 0,0,255
   a script sees the screens 0,0,1280,1024; the main one is 0,0,1280,1024, its middle 640,512; the windowBoundingRect is 0,0,2304,1024; the scale is 1, at most 1, and 1
   --
-  a picture of 20x10, in the middle 0,0,0
+  a picture of 20x10, in the middle 0,0,255
   open are Main; the topStack is Main, the defaultStack Exchange
 
 the backdrop, and the screen becomes smaller
@@ -164,6 +165,7 @@ the backdrop, and the screen becomes smaller
   --
   the screens are 0,0,1024,768
   desktopChanged of Main
+  the window of standalone-community: 1024x768 at 0,0, skip pager, skip taskbar, no decorations, its middle is 0,0,255
   a script sees the screens 0,0,1024,768; the main one is 0,0,1024,768, its middle 512,384; the windowBoundingRect is 0,0,2304,1024; the scale is 1, at most 1, and 1
   --
   a picture of 20x10, in the middle 0,0,255
@@ -844,9 +846,10 @@ the backdrop, and one is added
   --
   the screens are 0,0,1280,1024 and 1280,0,2304,768
   desktopChanged of Main
+  the window of standalone-community: 2304x1024 at 0,0, skip pager, skip taskbar, no decorations, its middle is 0,0,255
   a script sees the screens 0,0,1280,1024 and 1280,0,2304,768; the main one is 0,0,1280,1024, its middle 640,512; the windowBoundingRect is 0,0,2304,1024; the scale is 1 and 1, at most 1, and 1
   --
-  a picture of 20x10, in the middle 0,0,0
+  a picture of 20x10, in the middle 0,0,255
   open are Main; the topStack is Main, the defaultStack Exchange
 
 the backdrop, and one is taken away
@@ -867,6 +870,7 @@ the backdrop, and one is taken away
   --
   the screens are 0,0,1280,1024
   desktopChanged of Main
+  the window of standalone-community: 1280x1024 at 0,0, skip pager, skip taskbar, no decorations, its middle is 0,0,255
   a script sees the screens 0,0,1280,1024; the main one is 0,0,1280,1024, its middle 640,512; the windowBoundingRect is 0,0,2304,1024; the scale is 1, at most 1, and 1
 
 full screen on the second, exactFit

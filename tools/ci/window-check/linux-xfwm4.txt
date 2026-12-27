@@ -1923,7 +1923,12 @@ the backdrop is hidden when another program is in front
   --
   resume of Main
   resumeStack of Main
-  the window of Main: 300x200 at 200,150, frame 5,29,5,5, normal, focused, border, handles, title, menu, minimize box, maximize box, can be sized, can be moved, can be minimized, can be maximized, can be closed, placed by the user, active, from 32x32 to 65535x65535
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Main
+  the window of Main: 300x200 at 200,150, frame 5,29,5,5, normal, focused, border, handles, title, menu, minimize box, maximize box, can be sized, can be moved, can be minimized, can be maximized, can be closed, placed by the user, active, from 32x32 to 65535x65535, belongs to standalone-community
+  the window of standalone-community: 1024x768 at 0,0, skip pager, skip taskbar, no decorations, its middle is 0,0,255
+  on the screen, from the front: Main, standalone-community
 
 the backdrop comes while another program is in front
   preOpenStack of Main

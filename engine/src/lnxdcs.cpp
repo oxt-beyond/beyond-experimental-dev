@@ -904,6 +904,11 @@ Pixmap MCScreenDC::createpixmap(uint2 width, uint2 height,
     GdkPixmap *pm = gdk_pixmap_new(getroot(), width, height, depth);
 	assert ( pm != DNULL ) ;
 	
+	// (It has the root's colormap only where that has this depth. Without one nothing can be
+	// drawn into it)
+	if (depth == gdk_visual_get_depth(vis))
+		gdk_drawable_set_colormap(pm, cmap);
+	
 	return pm;
 #endif
 }
