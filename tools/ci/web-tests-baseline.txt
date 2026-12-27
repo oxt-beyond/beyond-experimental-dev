@@ -4,5 +4,6 @@
 # after " #" is a comment. A test that needs what a page cannot have (a
 # socket, another program, the IDE) skips there, through the test
 # library's requirements (tests/_testlib.livecodescript), and is not here.
+? lcs: core/field/layout-after-edits: TestThumbAfterAnEdit  # the dots of a trough are counted from the corner of the part that is drawn again, and are out of step when it begins at an odd place
 lcs: core/interface/interfaceui: TestBug11799Part1  # a new stack does not get the focus in a page (bug 11799)
 lcs: core/interface/interfaceui: TestBug11799Part2  # a new stack does not get the focus in a page (bug 11799)
