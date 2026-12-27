@@ -118,9 +118,14 @@ static bool decode_aiff(const uint8_t *p_file, size_t p_size, MCAudioFileSound &
 		}
 		else if (is_tag(p_file + t_at, "SSND"))
 		{
-			// (The sound begins four bytes earlier than it does in the file:
-			// that is how a clip has always been kept)
-			return t_length >= 8 && set_samples(p_size, t_at + 12, t_length - 8, x_sound);
+			// (Eight bytes come before the sound: how many more do, and the
+			// size of blocks, which nothing uses)
+			if (t_length < 8 || !holds(p_size, t_at, 16))
+				return false;
+			size_t t_offset = get_be32(p_file + t_at + 8);
+			if (t_offset > t_length - 8)
+				return false;
+			return set_samples(p_size, t_at + 16 + t_offset, t_length - 8 - t_offset, x_sound);
 		}
 		t_length += t_length & 1;
 		if (!holds(p_size, t_at + 8, t_length))
@@ -130,6 +135,18 @@ static bool decode_aiff(const uint8_t *p_file, size_t p_size, MCAudioFileSound &
 	return false;
 }
 
+static bool skip_wave_chunk(const uint8_t *p_file, size_t p_size, size_t &x_at)
+{
+	size_t t_length = get_le32(p_file + x_at + 4);
+	if (!holds(p_size, x_at + 8, t_length))
+		return false;
+	x_at += 8 + t_length;
+	// (A chunk of an odd length has a NUL after it, but not every program writes one)
+	if ((t_length & 1) != 0 && x_at < p_size && p_file[x_at] == 0)
+		x_at++;
+	return true;
+}
+
 // The next chunk of that name at or after x_at
 static bool find_wave_chunk(const uint8_t *p_file, size_t p_size, const char *p_tag, size_t &x_at)
 {
@@ -137,10 +154,8 @@ static bool find_wave_chunk(const uint8_t *p_file, size_t p_size, const char *p_
 	{
 		if (is_tag(p_file + x_at, p_tag))
 			return true;
-		size_t t_length = get_le32(p_file + x_at + 4);
-		if (!holds(p_size, x_at + 8, t_length))
+		if (!skip_wave_chunk(p_file, p_size, x_at))
 			return false;
-		x_at += 8 + t_length;
 	}
 	return false;
 }
@@ -155,11 +170,8 @@ static bool decode_wave(const uint8_t *p_file, size_t p_size, MCAudioFileSound &
 	x_sound . width = get_le16(p_file + t_at + 22) >> 3;
 	x_sound . format = kMCAudioSampleUnsignedLinear;
 
-	size_t t_length = get_le32(p_file + t_at + 4);
-	if (!holds(p_size, t_at + 8, t_length))
-		return false;
-	t_at += 8 + t_length;
-	return find_wave_chunk(p_file, p_size, "data", t_at) &&
+	return skip_wave_chunk(p_file, p_size, t_at) &&
+	       find_wave_chunk(p_file, p_size, "data", t_at) &&
 	       set_samples(p_size, t_at + 8, get_le32(p_file + t_at + 4), x_sound);
 }
 

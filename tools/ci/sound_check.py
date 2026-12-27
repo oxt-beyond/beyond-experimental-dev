@@ -66,10 +66,13 @@ def samples(seconds, rate, tones):
 
 
 def packed(frames, width, form):
-    """As "signed" or "unsigned" 8 bits, or 16 bits in the byte order "<" or ">" """
+    """As "signed" or "unsigned" 8 bits, or 16 or 24 bits in the byte order "<" or ">" """
     values = [value for frame in frames for value in frame]
     if width == 1:
         return bytes((int(round(value * 127)) + (128 if form == 'unsigned' else 0)) & 0xff for value in values)
+    if width == 3:
+        return b''.join(int(round(value * 0x7fffff)).to_bytes(3, 'little' if form == '<' else 'big', signed=True)
+                        for value in values)
     return struct.pack('%s%dh' % (form, len(values)), *(int(round(value * 32767)) for value in values))
 
 
@@ -82,11 +85,13 @@ def mulaw(value):
     return ~(sign | exponent << 4 | sample >> exponent + 3 & 0x0f) & 0xff
 
 
-def wav(seconds, tones, rate=22050, width=2):
+def wav(seconds, tones, rate=22050, width=2, notes=b''):
     data = packed(samples(seconds, rate, tones), width, 'unsigned' if width == 1 else '<')
     frame = width * len(tones)
-    return (b'RIFF' + struct.pack('<I', 36 + len(data)) + b'WAVEfmt ' +
-            struct.pack('<IHHIIHH', 16, 1, len(tones), rate, rate * frame, frame, width * 8) +
+    if notes:
+        notes = b'LIST' + struct.pack('<I', len(notes)) + notes + b'\0' * (len(notes) % 2)
+    return (b'RIFF' + struct.pack('<I', 36 + len(notes) + len(data)) + b'WAVEfmt ' +
+            struct.pack('<IHHIIHH', 16, 1, len(tones), rate, rate * frame, frame, width * 8) + notes +
             b'data' + struct.pack('<I', len(data)) + data)
 
 
@@ -118,6 +123,10 @@ FILES = {
     'snd16': snd(0.6, [(A4, 50)]),
     'snd8': snd(0.6, [(A4, 50)], width=1),
     'sndlaw': snd(0.6, [(A4, 50)], law=True),
+    'wav24': wav(0.6, [(A4, 50)], width=3),
+    'snd24': snd(0.6, [(A4, 50)], width=3),
+    'aiff24': aiff(0.6, [(A4, 50)], width=3),
+    'noted': wav(0.6, [(A4, 50)], notes=b'INFOISFT\5\0\0\0Hello'),
     'high': wav(0.6, [(E5, 50)]),
     'long': wav(3, [(A4, 50)]),
     'short': wav(0.25, [(A5, 50)]),
@@ -138,6 +147,10 @@ SCENARIOS = [
     ('an AU file of 16 bits', 'play audioClip "snd16"\nwaits', SOUND),
     ('an AU file of 8 bits', 'play audioClip "snd8"\nwaits', SOUND),
     ('an AU file as telephones have it', 'play audioClip "sndlaw"\nwaits', SOUND),
+    ('a WAV file of 24 bits', 'play audioClip "wav24"\nwaits', SOUND),
+    ('an AU file of 24 bits', 'play audioClip "snd24"\nwaits', SOUND),
+    ('an AIFF file of 24 bits', 'play audioClip "aiff24"\nwaits', SOUND),
+    ('a WAV file with words before the sound', 'play audioClip "noted"\nwaits', SOUND),
     ('each of them twice', '\n'.join('play audioClip "%s"\nwaits\nwait 200 milliseconds' % name
                                      for name in ('wav16', 'wav8', 'snd16', 'snd8', 'sndlaw') for _ in range(2)),
      [(0.6, (A4, 50), (A4, 50))] * 10),
@@ -154,6 +167,27 @@ SCENARIOS = [
     ('from a URL, a long one', 'play audioClip ("binfile:" & fileOf("long"))\nwaits', [(3, (A4, 50), (A4, 50))]),
     ('from its file, again and again', 'play audioClip fileOf("short") looping\nwait 1 second with messages\n'
      'play stop\nwait 300 milliseconds', [(1.0, (A5, 50), (A5, 50))]),
+    ('with a playLoudness of its own', 'set the playLoudness of audioClip "wav16" to 50\nplay audioClip "wav16"\nwaits',
+     [(0.6, (A4, 25), (A4, 25))]),
+    ('with a playLoudness for all', 'set the playLoudness to 50\nplay audioClip "stereo8"\nwaits',
+     [(0.6, (A4, 25), (A5, 12.5))]),
+    ('with both', 'set the playLoudness to 50\nset the playLoudness of audioClip "wav24" to 50\n'
+     'play audioClip "wav24"\nwaits', [(0.6, (A4, 12.5), (A4, 12.5))]),
+    ('the playLoudness changes while it plays', 'play audioClip "long"\nwait 1 second with messages\n'
+     'set the playLoudness to 50\nwaits', [(1, (A4, 50), (A4, 50)), (2, (A4, 25), (A4, 25))]),
+    ('the playLoudness changes again and again while it plays', 'play audioClip "long"\n'
+     'repeat 60 times\nwait 20 milliseconds with messages\nset the playLoudness to 199 - the playLoudness\n'
+     'end repeat\nwaits', [(3, (A4, 50), (A4, 50))]),
+    ('it is not heard for a while', 'play audioClip "long"\nwait 1 second with messages\n'
+     'set the playLoudness to 0\nwait 1 second with messages\nset the playLoudness to 100\nwaits',
+     [(1, (A4, 50), (A4, 50)), (1, (A4, 50), (A4, 50))]),
+    ('the playLoudness changes while it goes on', 'play audioClip "short" looping\nwait 1 second with messages\n'
+     'set the playLoudness to 50\nwait 1 second with messages\nplay stop\nwait 300 milliseconds',
+     [(1, (A5, 50), (A5, 50)), (1, (A5, 25), (A5, 25))]),
+    ('with a visual effect after one that went on', 'play audioClip "short" looping\n'
+     'wait 500 milliseconds with messages\nplay stop\nwait 300 milliseconds\n'
+     'visual effect "dissolve" fast with sound "wav16"\ngo to this card\nwaits',
+     [(0.5, (A5, 50), (A5, 50)), (0.6, (A4, 50), (A4, 50))]),
 ]
 
 TESTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tests')
@@ -165,8 +199,9 @@ local sFolder
 on startup
    put %(folder)s into sFolder
    try
-      create invisible stack "Clips"
+      create %(hidden)sstack "Clips"
       set the defaultStack to "Clips"
+      go stack "Clips"
 %(imports)s
       doIt
    catch tError
@@ -320,12 +355,14 @@ def quoted(text):
 
 
 def run(engine, windows, listener, *arguments):
-    """An engine that has this server to play on, when it has quit"""
+    """An engine that has this server to play on, when it has quit. Without -ui it has a
+    screen"""
     env = dict(listener.env, WINEDEBUG='-all')
     if windows:
         # (Wine's own folder is there)
         env['HOME'] = os.environ.get('HOME', env['HOME'])
-    return subprocess.run((['wine'] if windows else []) + [engine] + list(arguments), env=env, cwd=TESTS,
+    before = ([] if '-ui' in arguments else ['xvfb-run', '-a']) + (['wine'] if windows else [])
+    return subprocess.run(before + [engine] + list(arguments), env=env, cwd=TESTS,
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=90)
 
 
@@ -335,12 +372,15 @@ def play(engine, windows, listener, folder, does):
     shown = 'Z:' + folder if windows else folder
     imports = ''.join('      import audioClip from file fileOf("%s")\n      set the name of the last audioClip to "%s"\n'
                       % (name, name) for name in names)
+    # (An effect needs a window to be seen in)
+    screen = 'visual effect' in does
     path = os.path.join(folder, 'check.livecodescript')
     with open(path, 'w', encoding='utf-8') as file:
         file.write(SCRIPT % {'folder': quoted(shown), 'imports': imports.rstrip('\n'),
+                             'hidden': '' if screen else 'invisible ',
                              'does': '\n'.join('   ' + line for line in does.splitlines())})
     listener.begin()
-    done = run(engine, windows, listener, 'Z:' + path if windows else path, '-ui')
+    done = run(engine, windows, listener, 'Z:' + path if windows else path, *([] if screen else ['-ui']))
     heard = listener.end()
     errors = [line for line in done.stderr.decode('utf-8', 'replace').splitlines() if line.startswith('ERROR')]
     if errors or b'DONE' not in done.stdout:
@@ -420,7 +460,7 @@ def main(argv=None):
     parser.add_argument('--platform', choices=('linux', 'windows'), default='linux')
     parser.add_argument('--keep', metavar='DIR', help='what was heard goes there, a WAV file each')
     args = parser.parse_args(argv)
-    for program in ('pulseaudio', 'parec') + (('wine',) if args.platform == 'windows' else ()):
+    for program in ('pulseaudio', 'parec', 'xvfb-run') + (('wine',) if args.platform == 'windows' else ()):
         if shutil.which(program) is None:
             parser.error('there is no ' + program)
     if args.keep:

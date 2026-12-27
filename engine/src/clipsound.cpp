@@ -31,6 +31,30 @@ double MCClipSamples::seconds(void) const
 	return t_each_second != 0 ? (double)size / t_each_second : 0.0;
 }
 
+void MCClipSamplesMakeQuieter(uint8_t *x_samples, size_t p_size, uint32_t p_width, uint32_t p_thousandths)
+{
+	if (p_thousandths >= 1000)
+		return;
+	int64_t t_factor = p_thousandths;
+	if (p_width == 1)
+	{
+		// (128 is silence)
+		for (size_t i = 0; i < p_size; i++)
+			x_samples[i] = (uint8_t)(128 + (x_samples[i] - 128) * t_factor / 1000);
+		return;
+	}
+	for (size_t i = 0; i + p_width <= p_size; i += p_width)
+	{
+		// (The highest byte has the sign)
+		int32_t t_value = (int8_t)x_samples[i + p_width - 1];
+		for (uint32_t j = p_width - 1; j-- > 0;)
+			t_value = t_value * 256 + x_samples[i + j];
+		t_value = (int32_t)(t_value * t_factor / 1000);
+		for (uint32_t j = 0; j < p_width; j++)
+			x_samples[i + j] = (uint8_t)((uint32_t)t_value >> (8 * j));
+	}
+}
+
 MCClipFile::MCClipFile(void)
 	: m_file(nil), m_size(0), m_samples()
 {

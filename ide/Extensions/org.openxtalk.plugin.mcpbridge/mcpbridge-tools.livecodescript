@@ -4800,9 +4800,8 @@ end mcbWaitLook
 -- beepLoudness where the engine has one) and back to what they were, for
 -- sweeps and test runs of stacks that play sounds. It is the engine's own
 -- loudness that is set, never the system's mixer by another road: on
--- Windows the playLoudness is this application's, on a Mac and on Linux it
--- is the computer's or the sound device's (the tool's description says
--- so). What it was is kept here and in a note beside the bridge's file, so
+-- Windows and Linux the playLoudness is this application's, on a Mac it is
+-- the computer's (the tool's description says so). What it was is kept here and in a note beside the bridge's file, so
 -- that an IDE that quit or crashed while quiet puts it back when its
 -- bridge next starts (mcbQuietRecover): Windows remembers an
 -- application's loudness from one launch to the next. Turning the bridge
@@ -4820,9 +4819,6 @@ private function mcbToolSetQuiet pQuiet
       switch the platform
          case "MacOS"
             put return & "On a Mac the playLoudness is the computer's own volume: everything on it is silent until then, so tell the user. A beep may still sound." after tText
-            break
-         case "Linux"
-            put return & "On Linux the playLoudness is the sound device's volume, which other programs share: tell the user." after tText
             break
          case "Win32"
             put return & "A beep, which is a sound of Windows, still sounds." after tText

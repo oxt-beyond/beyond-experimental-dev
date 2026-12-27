@@ -33,6 +33,12 @@ If no audio clip, video clip, or player is specified, the setting of the
 playLoudness property applies to all sounds OpenXTalk makes, including
 those made with the <beep> and <play> commands.
 
+On Linux and in a web page, the playLoudness is how loud the
+<audioClip|audio clips> of your application are, and not how loud the
+computer is. It is 100 when the application starts. On these an
+<audioClip|audio clip> is as loud as both, its own playLoudness and this
+one, make it.
+
 Users can manually set the playLoudness of a <player> using the slider
 on the left side of the <player|player's> controller bar, which is
 visible if the <player|player's> <showController> property is true.

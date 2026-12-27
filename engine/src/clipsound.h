@@ -40,6 +40,10 @@ struct MCClipSamples
 	double seconds(void) const;
 };
 
+// These samples, of the form that a kMCAudioFileWave has them in (below), so many thousandths
+// as loud, 1000 at the most
+void MCClipSamplesMakeQuieter(uint8_t *x_samples, size_t p_size, uint32_t p_width, uint32_t p_thousandths);
+
 // The same samples as a sound file, in the form that those who play sounds understand: 8
 // bits without a sign, or more with one and the lowest byte first (kMCAudioFileWave), or
 // 8 bits and more with a sign and the highest byte first (kMCAudioFileAu)

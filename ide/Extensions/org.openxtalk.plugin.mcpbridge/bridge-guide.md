@@ -190,8 +190,8 @@ it whenever you write xTalk Script.
   the stack is opened again or you call a handler.
 - `set_quiet` turns the engine's sounds off before a run of stacks that
   play them, and back on after: turn them back on when you are done (the
-  bridge does when it is turned off). On a Mac and on Linux the loudness
-  it sets is the computer's own, so tell the user first.
+  bridge does when it is turned off). On a Mac the loudness it sets is
+  the computer's own, so tell the user first.
 - `restart_ide` quits the IDE and starts it again, for a test that
   needs a fresh engine. Save what must be kept first: the stacks open
   are not opened again, and the user is asked about each stack with

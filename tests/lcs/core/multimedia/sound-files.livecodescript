@@ -86,12 +86,61 @@ on TestWholeFiles
    TestAssertIs "none of them", _Imported(_Samples(400)), 400
 end TestWholeFiles
 
+-- The samples of the clip that there is after this file has been imported, as WAV files
+-- have them
+private function _SamplesOf pFile
+   local tWave
+   set the defaultStack to "Sound Files"
+   put pFile into url ("binfile:" & sPath)
+   try
+      import audioClip from file sPath
+   catch tError
+      return "no clip"
+   end try
+   export audioClip 1 of stack "Sound Files" to tWave as wave
+   delete audioClip 1 of stack "Sound Files"
+   return byte 45 to -1 of tWave
+end _SamplesOf
+
+-- Each pair of bytes the other way round
+private function _Swapped pSamples
+   local tSwapped
+   repeat with i = 1 to the number of bytes in pSamples step 2
+      put byte i + 1 of pSamples & byte i of pSamples after tSwapped
+   end repeat
+   return tSwapped
+end _Swapped
+
+on TestSamplesOfAFile
+   local tSamples
+   put _Samples(400) into tSamples
+   TestAssert "WAV", _SamplesOf(_Wave(tSamples, 400)) is tSamples
+   TestAssert "AIFF", _SamplesOf(_Aiff(binaryEncode("a4NNN", "SSND", 408, 0, 0) & tSamples)) is _Swapped(tSamples)
+   TestAssert "AIFF that begins later", \
+         _SamplesOf(_Aiff(binaryEncode("a4NNN", "SSND", 408, 100, 0) & tSamples)) is _Swapped(byte 101 to 400 of tSamples)
+   TestAssert "AU", _SamplesOf(_Au(tSamples, 24)) is _Swapped(tSamples)
+end TestSamplesOfAFile
+
+-- Some programs write what made a sound, and when, before it. That can have an odd number of
+-- bytes, and then one more comes after them
+on TestWordsBeforeTheSound
+   local tWave, tWords
+   put _Wave(_Samples(400), 400) into tWave
+   repeat for each item tWord in "Four,Seven,Eleven"
+      put binaryEncode("a4I", "LIST", the number of bytes in tWord) & tWord into tWords
+      if the number of bytes in tWord mod 2 is 1 then
+         TestAssert tWord && "without one more", _SamplesOf(byte 1 to 36 of tWave & tWords & byte 37 to -1 of tWave) is _Samples(400)
+         put numToByte(0) after tWords
+      end if
+      TestAssert tWord, _SamplesOf(byte 1 to 36 of tWave & tWords & byte 37 to -1 of tWave) is _Samples(400)
+   end repeat
+end TestWordsBeforeTheSound
+
 on TestSoundThatIsSaidToBeLonger
    repeat for each item tSaid in "401,2000000,2147483647,4294967295"
       TestAssertIs "WAV of" && tSaid, _Imported(_Wave(_Samples(400), tSaid)), 400
-      -- (With the four bytes before it that a clip has of an AIFF file)
       TestAssertIs "AIFF of" && tSaid, \
-            _Imported(_Aiff(binaryEncode("a4NNN", "SSND", max(tSaid, 420), 0, 0) & _Samples(400))), 404
+            _Imported(_Aiff(binaryEncode("a4NNN", "SSND", max(tSaid, 420), 0, 0) & _Samples(400))), 400
    end repeat
 end TestSoundThatIsSaidToBeLonger
 

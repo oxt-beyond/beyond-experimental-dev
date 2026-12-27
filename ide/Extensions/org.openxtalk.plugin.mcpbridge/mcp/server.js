@@ -694,8 +694,8 @@ const TOOLS = [
     description: 'Turns the sounds OXT-Beyond\'s engine plays off (quiet true) or back on (false), for testing stacks that ' +
       'play sounds as they open or run: it sets the ' +
       'engine\'s playLoudness to 0, and puts back what it was. It is put back by itself when the bridge is turned off ' +
-      'or OXT-Beyond quits, and ide_context says while it is on. On Windows that is OXT-Beyond\'s own loudness; on a Mac ' +
-      'and on Linux the playLoudness is the computer\'s, so say so to the user first there. A beep still sounds on ' +
+      'or OXT-Beyond quits, and ide_context says while it is on. On Windows and Linux that is OXT-Beyond\'s own loudness; on ' +
+      'a Mac the playLoudness is the computer\'s, so say so to the user first there. A beep still sounds on ' +
       'Windows and a Mac. Turn it back on when you are done.',
     inputSchema: {
       type: 'object',

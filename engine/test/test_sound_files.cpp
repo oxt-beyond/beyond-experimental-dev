@@ -150,8 +150,7 @@ TEST(sound_files, au_gives_its_samples)
 	EXPECT_EQ(t_samples, samples_in(t_file, t_sound));
 }
 
-// A clip has always had the four bytes before the sound of an AIFF file, and not its last four
-TEST(sound_files, aiff_gives_its_samples_from_four_bytes_before)
+TEST(sound_files, aiff_gives_its_samples)
 {
 	static const uint32_t kRates[] = { 1, 8000, 11025, 22050, 44100, 48000, 65535 };
 	for (size_t i = 0; i < sizeof(kRates) / sizeof(kRates[0]); i++)
@@ -164,9 +163,15 @@ TEST(sound_files, aiff_gives_its_samples_from_four_bytes_before)
 		EXPECT_EQ(2, t_sound . channels);
 		EXPECT_EQ(2, t_sound . width);
 		EXPECT_EQ(kRates[i], t_sound . rate);
-		Bytes t_wanted(4, 0);
-		t_wanted . insert(t_wanted . end(), t_samples . begin(), t_samples . end() - 4);
-		EXPECT_EQ(t_wanted, samples_in(t_file, t_sound));
+		EXPECT_EQ(t_samples, samples_in(t_file, t_sound));
+
+		// (Its sound can begin later than right away)
+		size_t t_place = place_of(t_file, "SSND");
+		put_be32(t_file, t_place + 8, 12);
+		ASSERT_TRUE(decode(t_file, t_sound));
+		EXPECT_EQ(Bytes(t_samples . begin() + 12, t_samples . end()), samples_in(t_file, t_sound));
+		put_be32(t_file, t_place + 8, 41);
+		EXPECT_FALSE(decode(t_file, t_sound));
 	}
 }
 
@@ -183,6 +188,22 @@ TEST(sound_files, other_chunks_are_passed_over)
 		MCAudioFileSound t_sound;
 		ASSERT_TRUE(decode(t_file, t_sound)) << kBefore[i];
 		EXPECT_EQ(8000, t_sound . rate);
+		EXPECT_EQ(t_samples, samples_in(t_file, t_sound));
+	}
+}
+
+// A chunk of an odd length has a NUL after it that its length doesn't count, or should have
+TEST(sound_files, chunks_of_an_odd_length_are_passed_over)
+{
+	static const uint8_t kList[] = { 'L', 'I', 'S', 'T', 5, 0, 0, 0, 'I', 'N', 'F', 'O', 1, 0 };
+	Bytes t_samples = tone(32);
+	Bytes t_plain = file_of(kMCAudioFileWave, t_samples, kMCAudioSampleUnsignedLinear, 1, 2, 8000);
+	for (size_t t_length = sizeof(kList) - 1; t_length <= sizeof(kList); t_length++)
+	{
+		Bytes t_file = t_plain;
+		t_file . insert(t_file . begin() + place_of(t_file, "data"), kList, kList + t_length);
+		MCAudioFileSound t_sound;
+		ASSERT_TRUE(decode(t_file, t_sound)) << t_length;
 		EXPECT_EQ(t_samples, samples_in(t_file, t_sound));
 	}
 }

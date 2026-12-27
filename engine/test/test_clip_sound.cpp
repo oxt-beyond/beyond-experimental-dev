@@ -123,3 +123,27 @@ TEST(clip_sound, length_in_seconds)
 	EXPECT_DOUBLE_EQ(0.0, samples_of(kBytes, AF_ULINEAR, 0, 1) . seconds());
 	EXPECT_DOUBLE_EQ(0.0, samples_of(kBytes, AF_ULINEAR, 1, 0) . seconds());
 }
+
+TEST(clip_sound, samples_are_made_quieter)
+{
+	struct { uint32_t width, thousandths; Bytes before, after; } kCases[] =
+	{
+		// (8 bits: 128 is silence)
+		{ 1, 500, { 0, 64, 128, 192, 255 }, { 64, 96, 128, 160, 191 } },
+		{ 1, 0, { 0, 128, 255 }, { 128, 128, 128 } },
+		{ 1, 1000, { 0, 128, 255 }, { 0, 128, 255 } },
+		{ 1, 2000, { 0, 128, 255 }, { 0, 128, 255 } },
+		// 0x7FFE, -0x8000, -2 and 0
+		{ 2, 500, { 0xFE, 0x7F, 0x00, 0x80, 0xFE, 0xFF, 0, 0 }, { 0xFF, 0x3F, 0x00, 0xC0, 0xFF, 0xFF, 0, 0 } },
+		{ 2, 0, { 0xFE, 0x7F, 0x00, 0x80 }, { 0, 0, 0, 0 } },
+		// 0x7FFFFE, -0x800000 and -2
+		{ 3, 500, { 0xFE, 0xFF, 0x7F, 0, 0, 0x80, 0xFE, 0xFF, 0xFF }, { 0xFF, 0xFF, 0x3F, 0, 0, 0xC0, 0xFF, 0xFF, 0xFF } },
+		{ 3, 1, { 0xE8, 0x03, 0 }, { 1, 0, 0 } },
+	};
+	for (size_t i = 0; i < sizeof(kCases) / sizeof(kCases[0]); i++)
+	{
+		Bytes t_samples = kCases[i] . before;
+		MCClipSamplesMakeQuieter(t_samples . data(), t_samples . size(), kCases[i] . width, kCases[i] . thousandths);
+		EXPECT_EQ(kCases[i] . after, t_samples) << i;
+	}
+}

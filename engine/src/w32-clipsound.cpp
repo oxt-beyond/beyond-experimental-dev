@@ -88,6 +88,15 @@ void set_volume(HWAVEOUT p_out, WORD p_volume)
 	waveOutSetVolume(p_out, p_volume | (p_volume << 16));
 }
 
+// Of 100, or 0 if it can't be told
+uint2 get_volume(HWAVEOUT p_out)
+{
+	DWORD t_volume;
+	if (p_out == nil || waveOutGetVolume(p_out, &t_volume) != MMSYSERR_NOERROR)
+		return 0;
+	return (uint2)MCU_min((t_volume & 0xFFFF) * 100 / 0xFFFF + 1, 100U);
+}
+
 bool WindowsClipSound::start(const MCClipSamples& p_samples, uint2 p_loudness, bool p_looping)
 {
 	if (!m_file . make(kMCAudioFileWave, p_samples))
@@ -140,12 +149,9 @@ MCClipSound *MCClipSound::play(const MCClipSamples& p_samples, uint2 p_loudness,
 uint2 MCClipSound::getplayloudness(MCClipSound *p_playing)
 {
 	if (p_playing != nil)
-		return 0;
+		return get_volume(static_cast<WindowsClipSound *>(p_playing) -> getout());
 	PlainOut t_out;
-	DWORD t_volume;
-	if (t_out . get() == nil || waveOutGetVolume(t_out . get(), &t_volume) != MMSYSERR_NOERROR)
-		return 0;
-	return (uint2)MCU_min((t_volume & 0xFFFF) * 100 / 0xFFFF + 1, 100U);
+	return get_volume(t_out . get());
 }
 
 void MCClipSound::setplayloudness(MCClipSound *p_playing, uint2 p_loudness)

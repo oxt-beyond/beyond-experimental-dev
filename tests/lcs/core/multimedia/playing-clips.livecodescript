@@ -178,6 +178,8 @@ on TestTheClipThatPlays
    play audioClip "first"
    TestAssertIs "it plays", the sound, _Playing("first")
    TestAssertIs "it plays: nothing has stopped", _Heard(), empty
+   -- (The user of a Mac may have turned the sound off)
+   if the platform is not "MacOS" then TestAssert "it plays: it has a loudness", the playLoudness > 0
    play audioClip "second"
    TestAssertIs "another stops it", _Heard(), _Told(kOne & ": first")
    TestAssertIs "another plays", the sound, _Playing("second")
@@ -227,6 +229,27 @@ on TestALoopingClip
    TestAssertIs "another stops it", _Heard(), _Told(kOne & ": first")
    TestAssertIs "the other ends", _HeardWithin(10), _Told(kOne & ": second")
 end TestALoopingClip
+
+-- `the playLoudness` is the computer's own on a Mac and a phone, and Windows keeps one for
+-- each program
+on TestThePlayLoudness
+   TestSkipIfNot "platform", "Linux,HTML5"
+   local tWas
+   put the playLoudness into tWas
+   TestAssertIs "at the start", tWas, 100
+   repeat for each item tLoudness in "40,0,100"
+      set the playLoudness to tLoudness
+      TestAssertIs "set to" && tLoudness, the playLoudness, tLoudness
+      play audioClip "first" of stack kOne looping
+      TestAssertIs "set to" && tLoudness && "while a clip plays", the playLoudness, tLoudness
+      set the playLoudness to 70
+      TestAssertIs "changed while a clip plays", the playLoudness, 70
+      play stop
+      TestAssertIs "changed, after it", the playLoudness, 70
+   end repeat
+   set the playLoudness to tWas
+   TestAssertIs "a clip's own", the playLoudness of audioClip "first" of stack kOne, 100
+end TestThePlayLoudness
 
 on TestAStoppedClipIsDeletedByItsStack
    local tCanPlay

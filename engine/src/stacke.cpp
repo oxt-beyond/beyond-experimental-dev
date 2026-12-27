@@ -439,6 +439,8 @@ void MCStack::effectrect(const MCRectangle& p_area, Boolean& r_abort)
 			{
 				MCU_play_stop();
 				MCAudioClip::setplaying(acptr);
+				// (Once, whatever the last `play` command did)
+				acptr->setlooping(False);
 				MCU_play();
 				if (MCAudioClip::getplaying() != nil)
 					MCscreen->addtimer(MCAudioClip::getplaying(), MCM_internal, PLAY_RATE);
