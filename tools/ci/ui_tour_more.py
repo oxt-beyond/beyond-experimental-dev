@@ -881,10 +881,26 @@ class MacSystem(System):
     def front(self, process):
         self.script(MAC_MENUS, 'front', process)
 
+    # How many seconds it is asked where a menu is. The first time that
+    # System Events is asked for a program's menus it says for a while that
+    # there are none, or that it failed, or nothing: twenty seconds on macOS
+    # 15, and most of a minute on a Mac with an Intel processor, where the
+    # first three menus of a set had no picture
+    PATIENCE = 75
+
     def place(self, kind, process, menu, item=''):
         """The middle of a menu's name in the menu bar, or of an item of
         the open menu."""
-        said = self.script(MAC_MENUS, kind, process, menu, item)
+        until = time.monotonic() + (self.PATIENCE if kind == 'menu' else 5)
+        while True:
+            try:
+                said = self.script(MAC_MENUS, kind, process, menu, item)
+                break
+            except HandError as e:
+                if time.monotonic() >= until:
+                    raise
+                log('Where the %s %s is, asked again after: %s' % (kind, item or menu, str(e)[-120:]))
+                time.sleep(1)
         try:
             left, top, right, bottom = (float(x) for x in said.split(','))
         except ValueError:

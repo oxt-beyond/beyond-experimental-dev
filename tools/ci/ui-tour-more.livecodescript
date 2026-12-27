@@ -101,18 +101,18 @@ end moreHandReady
 
 -- What the hand says of the acts once they are done: until then it waits,
 -- with the events they make handled. An act has a limit of its own: the one
--- here, 45 seconds, is for a hand that says nothing any more. (A menu and
+-- here, 100 seconds, is for a hand that says nothing any more. (A menu and
 -- its submenu can take a slow Mac with a large screen longer than the 20
 -- seconds of the tour's watchdog, and it is not stuck: moreGoesOn)
 function moreHandSaid
    local tFile, tTenth
    put sOut & "/../hand/" & sMoreHand & ".done" into tFile
-   repeat with tTenth = 1 to 450
+   repeat with tTenth = 1 to 1000
       if there is a file tFile then exit repeat
       if tTenth mod 100 is 0 then moreGoesOn
       tourWait 100
    end repeat
-   if there is not a file tFile then throw "the hand was not done in 45 s"
+   if there is not a file tFile then throw "the hand was not done in 100 s"
    return textDecode(URL ("binfile:" & tFile), "UTF-8")
 end moreHandSaid
 

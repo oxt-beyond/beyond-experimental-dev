@@ -36,6 +36,7 @@ the Mac's mouse, keyboard and menus compile (macOS).
 import base64
 import contextlib
 import ctypes
+import inspect
 import io
 import json
 import os
@@ -1556,6 +1557,67 @@ class MacAsks(unittest.TestCase):
         steps = re.findall(r'^   moreSystemDialog .*"(g14-[a-z-]+)"(?:, (\d+))?$', read(more.STEPS), re.M)
         self.assertEqual({name: int(wait) for name, wait in steps if wait}, {'g14-native-printer': 4000})
         self.assertGreater(len(steps), 5)
+
+
+class MacMenus(unittest.TestCase):
+    """System Events, made up: where a menu of the menu bar is."""
+
+    NONE = more.HandError('osascript: execution error: Error: Error: Invalid index. (-1719)')
+
+    def system(self, *says):
+        """The system, which says the first of says, then the next and at
+        last always the last, an error or a place, a second each; now is
+        its clock, which only that and a sleep move on."""
+        self.now, self.asked = 0.0, 0
+
+        def script(text, *args):
+            self.assertEqual(text, more.MAC_MENUS)
+            said = says[min(self.asked, len(says) - 1)]
+            self.asked += 1
+            self.now += 1
+            if isinstance(said, Exception):
+                raise said
+            return said
+
+        def sleep(seconds):
+            self.now += seconds
+        system = more.MacSystem()
+        for patch in (mock.patch.object(system, 'script', script), mock.patch.object(more.time, 'sleep', sleep),
+                      mock.patch.object(more.time, 'monotonic', lambda: self.now), mock.patch.object(more, 'log', lambda text: None)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        return system
+
+    def test_it_is_asked_again_until_it_knows(self):
+        # the first menus of a set on an Intel Mac, 27 December 2026: three
+        # steps of 15 seconds each were told that there is no such menu
+        system = self.system(self.NONE, more.HandError('osascript: AppleEvent handler failed. (-10000)'), self.NONE, '10,0,50,22')
+        self.assertEqual(system.place('menu', 3033, 'File'), (30, 11))
+        self.assertEqual(self.asked, 4)
+        # (and once it knows, once)
+        self.assertEqual(system.place('menu', 3033, 'File'), (30, 11))
+        self.assertEqual(self.asked, 5)
+
+    def test_it_is_not_asked_for_ever(self):
+        system = self.system(self.NONE)
+        with self.assertRaisesRegex(more.HandError, r'\(-1719\)'):
+            system.place('menu', 3033, 'File')
+        self.assertGreaterEqual(self.now, system.PATIENCE)
+        self.assertLess(self.now, system.PATIENCE + 3)
+
+    def test_an_item_of_a_menu_that_is_open_is_there_soon(self):
+        system = self.system(self.NONE)
+        with self.assertRaises(more.HandError):
+            system.place('item', 3033, 'File', 'No such item')
+        self.assertLess(self.now, 8)
+
+    def test_the_script_waits_for_it(self):
+        # an ask may take the 20 seconds that osascript is given, and the
+        # session is ended when the script says nothing for as long as this
+        tenths = int(re.search(r'(?ms)^function moreHandSaid$.*?repeat with tTenth = 1 to (\d+)$', read(more.STEPS)).group(1))
+        self.assertGreater(tenths / 10, more.MacSystem.PATIENCE + 20)
+        self.assertLess(tenths / 10, inspect.signature(more.Watcher.__init__).parameters['quiet'].default)
+        self.assertIn('throw "the hand was not done in %d s"' % (tenths // 10), read(more.STEPS))
 
 
 class InCI(unittest.TestCase):
