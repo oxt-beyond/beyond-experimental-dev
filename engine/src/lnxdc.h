@@ -192,7 +192,6 @@ class MCScreenDC : public MCUIDC
 	GdkVisual *vis32 = nullptr;	// 32-bit visual
 
 	bool backdrop_active = false;
-	bool backdrop_hard = false;
 	Window backdrop = None;
 	MCColor backdropcolor {0, 0, 0};
 	// IM-2014-04-15: [[ Bug 11603 ]] Store converted backdrop pattern pixmap
@@ -300,18 +299,17 @@ public:
 
 	virtual MCImageBitmap *snapshot(MCRectangle &r, uint4 window, MCStringRef displayname, MCPoint *size);
 	
-    //virtual void createbackdrop(MCStringRef color);
 	void destroybackdrop();
 	
 	void createbackdrop_window(void);
 	Window get_backdrop(void) { return backdrop; };
 	// Is it shown? Its window is only hidden when the backdrop is taken away
-	bool isbackdropshown(void) const { return backdrop != DNULL && (backdrop_active || backdrop_hard); }
+	bool isbackdropshown(void) const { return backdrop != DNULL && backdrop_active; }
 	void hidebackdrop(bool p_hide);
 
-	virtual void enablebackdrop(bool p_hard = false);
-	virtual void disablebackdrop(bool p_hard = false);
-	virtual void configurebackdrop(const MCColor& p_colour, MCPatternRef p_pattern, MCImage *p_badge);
+	virtual void enablebackdrop(void);
+	virtual void disablebackdrop(void);
+	virtual void configurebackdrop(const MCColor& p_colour, MCPatternRef p_pattern);
 	virtual void assignbackdrop(Window_mode p_mode, Window p_window);
 
 	// IM-2014-01-29: [[ HiDPI ]] Update device_* methods to platform-specific logical coord based methods

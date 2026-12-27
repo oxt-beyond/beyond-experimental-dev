@@ -82,9 +82,9 @@ public:
 	
 	virtual void *GetNativeWindowHandle(Window p_window);
 	
-	virtual void enablebackdrop(bool p_hard);
-	virtual void disablebackdrop(bool p_hard);
-	virtual void configurebackdrop(const MCColor& p_colour, MCPatternRef p_pattern, MCImage *p_badge);
+	virtual void enablebackdrop(void);
+	virtual void disablebackdrop(void);
+	virtual void configurebackdrop(const MCColor& p_colour, MCPatternRef p_pattern);
 	virtual void assignbackdrop(Window_mode p_mode, Window p_window);
 	
 	virtual void hidemenu();

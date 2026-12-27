@@ -696,15 +696,15 @@ Boolean MCScreenDC::uinttowindow(uintptr_t, Window &w)
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void MCScreenDC::enablebackdrop(bool p_hard)
+void MCScreenDC::enablebackdrop(void)
 {
 }
 
-void MCScreenDC::disablebackdrop(bool p_hard)
+void MCScreenDC::disablebackdrop(void)
 {
 }
 
-void MCScreenDC::configurebackdrop(const MCColor& p_colour, MCPatternRef p_pattern, MCImage *p_badge)
+void MCScreenDC::configurebackdrop(const MCColor& p_colour, MCPatternRef p_pattern)
 {
 }
 

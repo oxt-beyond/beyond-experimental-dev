@@ -793,15 +793,15 @@ void MCInterfaceSetBackdrop(MCExecContext& ctxt, const MCInterfaceBackdrop& p_ba
 	{
 	case kMCInterfaceBackdropTypeNone:
 		MCscreen -> disablebackdrop();
-		MCscreen -> configurebackdrop(MCscreen -> getwhite(), NULL, nil);
+		MCscreen -> configurebackdrop(MCscreen -> getwhite(), nil);
 		return;
 	case kMCInterfaceBackdropTypeColor:
-		MCscreen -> configurebackdrop(MCbackdrop . named_color . color, nil, nil);
+		MCscreen -> configurebackdrop(MCbackdrop . named_color . color, nil);
 		MCscreen -> enablebackdrop();
 		break;
 	case kMCInterfaceBackdropTypePattern:
 		MCbackdroppattern = MCPatternAllocate(p_backdrop . pattern, ctxt . GetObject());
-		MCscreen -> configurebackdrop(MCbackdrop . named_color . color, MCbackdroppattern, nil);
+		MCscreen -> configurebackdrop(MCbackdrop . named_color . color, MCbackdroppattern);
 		MCscreen -> enablebackdrop();
 		break;
 	}

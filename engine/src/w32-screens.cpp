@@ -281,7 +281,7 @@ void MCScreenDC::processdesktopchanged(bool p_notify, bool p_update_fonts)
 
 	updatedisplayinfo(t_changed);
 
-	if (t_changed && (backdrop_active || backdrop_hard))
+	if (t_changed && backdrop_active)
 	{
 		// The workarea is in logical coordinates but SetWindowPos wants
 		// physical screen pixels, so convert it as initialisebackdrop does;

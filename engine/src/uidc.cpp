@@ -818,15 +818,15 @@ MCImageBitmap *MCUIDC::snapshot(MCRectangle &r, uint4 window,
 	return NULL;
 }
 
-void MCUIDC::enablebackdrop(bool p_hard)
+void MCUIDC::enablebackdrop(void)
 {
 }
 
-void MCUIDC::disablebackdrop(bool p_hard)
+void MCUIDC::disablebackdrop(void)
 {
 }
 
-void MCUIDC::configurebackdrop(const MCColor&, MCPatternRef p_pattern, MCImage *)
+void MCUIDC::configurebackdrop(const MCColor& p_colour, MCPatternRef p_pattern)
 {
 }
 

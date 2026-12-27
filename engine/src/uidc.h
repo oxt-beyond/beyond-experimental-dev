@@ -562,9 +562,11 @@ public:
 
 	virtual MCImageBitmap *snapshot(MCRectangle &r, uint4 window, MCStringRef displayname, MCPoint *size);
 
-	virtual void enablebackdrop(bool p_hard = false);
-	virtual void disablebackdrop(bool p_hard = false);
-	virtual void configurebackdrop(const MCColor& p_colour, MCPatternRef p_pattern, MCImage *p_badge);
+	// The backdrop, a colour or a picture behind all stacks: shown, taken away, and what it
+	// is. A stack's window is made one of its own by the last, or of nobody without it
+	virtual void enablebackdrop(void);
+	virtual void disablebackdrop(void);
+	virtual void configurebackdrop(const MCColor& p_colour, MCPatternRef p_pattern);
 	virtual void assignbackdrop(Window_mode p_mode, Window p_window);
 
 	virtual void hidemenu();

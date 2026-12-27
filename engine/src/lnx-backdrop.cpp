@@ -51,7 +51,7 @@ void MCScreenDC::hidebackdrop(bool p_hide)
 	if (!MCInterfaceWindowSettings() . hide_backdrop)
 		return;
 
-	if (!backdrop_active && !backdrop_hard)
+	if (!backdrop_active)
 		return;
 	
 	if ( backdrop == DNULL)
@@ -59,11 +59,11 @@ void MCScreenDC::hidebackdrop(bool p_hide)
 
 	if ( p_hide )
 	{
-		disablebackdrop(false);
+		disablebackdrop();
 	}
 	else
 	{
-		enablebackdrop(false);
+		enablebackdrop();
 	}
 }
 
@@ -87,26 +87,14 @@ void MCScreenDC::createbackdrop_window(void)
 }
 
 
-void MCScreenDC::enablebackdrop(bool p_hard)
+void MCScreenDC::enablebackdrop(void)
 {
-	bool t_error;
-	t_error = false;
-	
-	if (p_hard && backdrop_hard)
-		return;
-		
-	if (!p_hard && backdrop_active)
+	if (backdrop_active)
 		return;
 	
-	if (p_hard)
-		backdrop_hard = true;
-	else
-		backdrop_active = True;
-	
-	t_error = (backdrop == DNULL) ;
-	
-	if (!t_error)	
+	if (backdrop != DNULL)
 	{
+		backdrop_active = true;
         gdk_window_set_functions(backdrop, GdkWMFunction(0));
         gdk_window_set_decorations(backdrop, GdkWMDecoration(0));
         gdk_window_set_skip_taskbar_hint(backdrop, TRUE);
@@ -115,35 +103,20 @@ void MCScreenDC::enablebackdrop(bool p_hard)
         gdk_window_lower(backdrop);
         gdk_window_show_unraised(backdrop);
 	}
-	else
-	{
-		backdrop_active = False;
-		//finalisebackdrop();
-	}
     // MDW [17323] - refresh *after* the gdk calls
     MCstacks -> refresh();
 }
 
-void MCScreenDC::disablebackdrop(bool p_hard)
-{	
-	if (!backdrop_hard && p_hard)
+void MCScreenDC::disablebackdrop(void)
+{
+	if (!backdrop_active)
 		return;
 
-	if (!backdrop_active && !p_hard)
-		return;
+	backdrop_active = false;
 
-	if (p_hard)
-		backdrop_hard = false;
-	else
-		backdrop_active = False;
-
-	if (!backdrop_active && !backdrop_hard)
-	{
-		if (backdrop != DNULL)
-			gdk_window_hide(backdrop);
-		MCstacks -> refresh();
-	}
-	
+	if (backdrop != DNULL)
+		gdk_window_hide(backdrop);
+	MCstacks -> refresh();
 }
 
 #ifdef _LINUX_GTK3
@@ -170,7 +143,7 @@ static unsigned long MCLinuxGetPixel(GdkVisual *p_visual, const MCColor& p_colou
 #endif
 
 bool MCPatternToX11Pixmap(MCPatternRef p_pattern, Pixmap &r_pixmap);
-void MCScreenDC::configurebackdrop(const MCColor& p_colour, MCPatternRef p_pattern, MCImage *p_badge)
+void MCScreenDC::configurebackdrop(const MCColor& p_colour, MCPatternRef p_pattern)
 {
 	// IM-2014-04-15: [[ Bug 11603 ]] Convert pattern to Pixmap for use with XSetWindowAttributes structure
 	freepixmap(m_backdrop_pixmap);
@@ -233,7 +206,7 @@ void MCScreenDC::assignbackdrop(Window_mode p_mode, Window p_window)
 {
 	if (p_mode <= WM_PALETTE && backdrop != DNULL)
     {
-        if (backdrop_active||backdrop_hard)
+        if (backdrop_active)
             gdk_window_set_transient_for(p_window, backdrop);
         else
             gdk_property_delete(p_window, gdk_atom_intern_static_string("WM_TRANSIENT_FOR"));

@@ -162,7 +162,6 @@ class MCScreenDC : public MCUIDC
 	MCWindowsMouseState m_mouse;
 
 	bool backdrop_active;
-	bool backdrop_hard;
 	HWND backdrop_window;
 	MCColor backdrop_colour;
 
@@ -172,8 +171,6 @@ class MCScreenDC : public MCUIDC
 
 	// MM-2014-04-08: [[ Bug 12058 ]] Update back_pattern to be a MCPatternRef.
 	MCPatternRef backdrop_pattern;
-	
-	MCImage *backdrop_badge;
 
 	HDC m_printer_dc;
 	bool m_printer_dc_locked;
@@ -313,11 +310,11 @@ public:
 	virtual void activateIME(Boolean activate);
 	virtual void closeIME();
 
-	virtual void enablebackdrop(bool p_hard);
-	virtual void disablebackdrop(bool p_hard);
+	virtual void enablebackdrop(void);
+	virtual void disablebackdrop(void);
 
 	// MM-2014-04-08: [[ Bug 12058 ]] Update prototype to take a MCPatternRef.
-	virtual void configurebackdrop(const MCColor& p_color, MCPatternRef p_pattern, MCImage *p_badge);
+	virtual void configurebackdrop(const MCColor& p_color, MCPatternRef p_pattern);
 
 	virtual void assignbackdrop(enum Window_mode p_mode, Window p_window);
 
@@ -433,7 +430,7 @@ private:
 	 * WM_SETTINGCHANGE or WM_DISPALYCHANGE message. */
 	void updatemetrics(void);
 
-	bool initialisebackdrop(void);
+	void initialisebackdrop(void);
 	void finalisebackdrop(void);
 };
 

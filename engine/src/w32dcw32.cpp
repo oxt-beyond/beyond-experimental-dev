@@ -210,7 +210,7 @@ void MCScreenDC::restackwindows(HWND p_window, UINT p_message, WPARAM p_wparam, 
 		while(t_node != MCstacks -> topnode());
 	}
 
-	if (p_window != backdrop_window && (backdrop_hard || backdrop_active || MCInterfaceWindowSettings() . raise_windows))
+	if (p_window != backdrop_window && (backdrop_active || MCInterfaceWindowSettings() . raise_windows))
 	{
 		if (t_node != NULL && (t_node != MCstacks -> topnode() || t_stack == t_node -> getstack()))
 			do

@@ -78,11 +78,9 @@ MCScreenDC::MCScreenDC()
 	taskbarhidden = False;
 
 	backdrop_active = false;
-	backdrop_hard = false;
 	backdrop_window = NULL;
 	memset(&backdrop_colour, 0, sizeof(MCColor));
 	backdrop_pattern = NULL;
-	backdrop_badge = NULL;
 
 	m_printer_dc = NULL;
 	m_printer_dc_locked = false;

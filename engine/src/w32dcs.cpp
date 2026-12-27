@@ -279,8 +279,7 @@ Boolean MCScreenDC::close(Boolean force)
 	if (f_has_icon)
 		configurestatusicon(0, nil, nil);
 
-	disablebackdrop(true);
-	disablebackdrop(false);
+	disablebackdrop();
 	finalisebackdrop();
 
 	DeleteDC(f_src_dc);
@@ -742,7 +741,7 @@ void MCScreenDC::settaskbarstate(bool p_visible)
 
 void MCScreenDC::showtaskbar()
 {
-	if (!taskbarhidden && !(backdrop_active || backdrop_hard)) //if the menu bar is already showing, bail out
+	if (!taskbarhidden && !backdrop_active) //if the menu bar is already showing, bail out
 		return;
 
 	taskbarhidden = False;
@@ -751,7 +750,7 @@ void MCScreenDC::showtaskbar()
 
 void MCScreenDC::hidetaskbar()
 {
-	if (taskbarhidden && !(backdrop_active || backdrop_hard))
+	if (taskbarhidden && !backdrop_active)
 		return;
 
 	taskbarhidden = True;

@@ -628,10 +628,7 @@ int X_close(void)
 	//   get crashiness on Windows due to hiding the backdrop calling WindowProc which
 	//   attempts to access stacks that have been deleted...
 	if (MCStartupHasUI())
-	{
-		MCscreen -> disablebackdrop(false);
-		MCscreen -> disablebackdrop(true);
-	}
+		MCscreen -> disablebackdrop();
 
 	MCstacks->closeall();
     

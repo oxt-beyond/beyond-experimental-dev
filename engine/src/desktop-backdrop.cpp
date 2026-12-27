@@ -64,7 +64,7 @@ void MCScreenDC::enactraisewindows(void)
 	}
 }
 
-void MCScreenDC::enablebackdrop(bool p_hard)
+void MCScreenDC::enablebackdrop(void)
 {
 	if (backdrop_enabled)
 		return;
@@ -78,7 +78,7 @@ void MCScreenDC::enablebackdrop(bool p_hard)
 	MCPlatformShowWindow(backdrop_window);
 }
 
-void MCScreenDC::disablebackdrop(bool p_hard)
+void MCScreenDC::disablebackdrop(void)
 {
 	if (!backdrop_enabled)
 		return;
@@ -88,7 +88,7 @@ void MCScreenDC::disablebackdrop(bool p_hard)
 	enactraisewindows();
 }
 
-void MCScreenDC::configurebackdrop(const MCColor& p_colour, MCPatternRef p_pattern, MCImage *p_badge)
+void MCScreenDC::configurebackdrop(const MCColor& p_colour, MCPatternRef p_pattern)
 {
 	backdrop_pattern = p_pattern;
 	backdrop_colour = p_colour;

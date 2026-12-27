@@ -31,10 +31,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "cursors.h"
 #include "globals.h"
 #include "graphics_util.h"
-#include "graphicscontext.h"
-#include "image.h"
 #include "interface-settings.h"
-#include "mode.h"
 #include "stack.h"
 #include "stacklst.h"
 
@@ -42,80 +39,39 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void MCScreenDC::enablebackdrop(bool p_hard)
+void MCScreenDC::enablebackdrop(void)
 {
-	if (!MCModeMakeLocalWindows())
+	if (backdrop_active)
 		return;
 	
-	bool t_error;
-	t_error = false;
-	
-	if (p_hard && backdrop_hard)
-		return;
+	backdrop_active = true;
 
-	if (!p_hard && backdrop_active)
-		return;
-	
-	if (p_hard)
-		backdrop_hard = true;
-	else
-		backdrop_active = True;
-		
-	if (backdrop_window != NULL)
-	{
-		finalisebackdrop();
-		backdrop_window = NULL;
-	}
+	// (it is made anew each time: the taskbar and the screen may be others by now)
+	finalisebackdrop();
+	initialisebackdrop();
 
-	if (backdrop_window == NULL)
-		t_error = !initialisebackdrop();
-	
-	if (!t_error)
-	{
-		InvalidateRect(backdrop_window, NULL, TRUE);
-		ShowWindow(backdrop_window, SW_SHOW);
-	}
-	else
-	{
-		backdrop_active = false;
-		finalisebackdrop();
-	}
+	InvalidateRect(backdrop_window, NULL, TRUE);
+	ShowWindow(backdrop_window, SW_SHOW);
 }
 
-void MCScreenDC::disablebackdrop(bool p_hard)
+void MCScreenDC::disablebackdrop(void)
 {
-	if (!MCModeMakeLocalWindows())
-		return;
-	
-	if (!backdrop_hard && p_hard)
+	if (!backdrop_active)
 		return;
 
-	if (!backdrop_active && !p_hard)
-		return;
-
-	if (p_hard)
-		backdrop_hard = false;
-	else
-		backdrop_active = False;
-
-	if (!backdrop_active && !backdrop_hard)
-	{
-		ShowWindow(backdrop_window, SW_HIDE);
-	}
-	else
-		InvalidateRect(backdrop_window, NULL, TRUE);
+	backdrop_active = false;
+	ShowWindow(backdrop_window, SW_HIDE);
 }
 
 // MM-2014-04-08: [[ Bug 12058 ]] Update prototype to take a MCPatternRef.
-void MCScreenDC::configurebackdrop(const MCColor& p_colour, MCPatternRef p_pattern, MCImage *p_badge)
+void MCScreenDC::configurebackdrop(const MCColor& p_colour, MCPatternRef p_pattern)
 {
-	if (backdrop_badge != p_badge || backdrop_pattern != p_pattern || backdrop_colour . red != p_colour . red || backdrop_colour . green != p_colour . green || backdrop_colour . blue != p_colour . blue)
+	if (backdrop_pattern != p_pattern || backdrop_colour . red != p_colour . red || backdrop_colour . green != p_colour . green || backdrop_colour . blue != p_colour . blue)
 	{
-		backdrop_badge = p_badge;
 		backdrop_pattern = p_pattern;
 		backdrop_colour = p_colour;
 	
-		if (backdrop_active || backdrop_hard)
+		if (backdrop_active)
 			InvalidateRect(backdrop_window, NULL, TRUE);
 	}
 }
@@ -124,7 +80,7 @@ void MCScreenDC::assignbackdrop(Window_mode p_mode, Window p_window)
 {
 }
 
-bool MCScreenDC::initialisebackdrop(void)
+void MCScreenDC::initialisebackdrop(void)
 {
 	MCDisplay t_display = getdisplays() . get_main();
 
@@ -153,8 +109,6 @@ bool MCScreenDC::initialisebackdrop(void)
 	t_rect = logicaltoscreenrect(m_backdrop_rect);
 
 	backdrop_window = CreateWindowExA(0, MC_BACKDROP_WIN_CLASS_NAME, "", WS_POPUP, t_rect . x, t_rect . y, t_rect . width, t_rect . height, invisiblehwnd, NULL, MChInst, NULL);
-
-	return true;
 }
 
 void MCScreenDC::finalisebackdrop(void)
@@ -209,21 +163,6 @@ void MCScreenDC::redrawbackdrop(void)
 			MCGContextSetFillRGBAColor(t_context, backdrop_colour.red / 65535.0, backdrop_colour.green / 65535.0, backdrop_colour.blue / 65535.0, 1.0);
 		MCGContextAddRectangle(t_context, MCRectangleToMCGRectangle(m_backdrop_rect));
 		MCGContextFill(t_context);
-
-		if (backdrop_badge != NULL && backdrop_hard)
-		{
-			MCContext *t_gfxcontext = nil;
-			t_success = nil != (t_gfxcontext = new (nothrow) MCGraphicsContext(t_context));
-
-			if (t_success)
-			{
-				MCRectangle t_rect;
-				t_rect = backdrop_badge -> getrect();
-				backdrop_badge -> drawme(t_gfxcontext, 0, 0, t_rect . width, t_rect . height, 32, m_backdrop_rect.height - 32 - t_rect . height, t_rect . width, t_rect . height);
-			}
-
-			delete t_gfxcontext;
-		}
 	}
 
 	MCGContextRelease(t_context);
@@ -256,7 +195,7 @@ void MCScreenDC::hidebackdrop(Boolean p_hide)
 	if (!MCInterfaceWindowSettings() . hide_backdrop)
 		return;
 
-	if (!backdrop_active && !backdrop_hard)
+	if (!backdrop_active)
 		return;
 
 	if (p_hide && IsWindowVisible(backdrop_window))
