@@ -84,6 +84,10 @@ public:
 				  size_t p_align,
 				  void*& r_ptr)
 	{
+		// (A structure without anything in it has no alignment)
+		if (p_align == 0)
+			p_align = 1;
+		
 		// Compute any padding needed for alignment (t_align_delta will
 		// be the number of pad bytes).
 		size_t t_align_delta;
@@ -1027,7 +1031,7 @@ MCScriptExecuteContext::ConvertToResolvedType(MCValueRef p_value,
         else
         {
             // Export the foreign value
-            if (!MCForeignValueExport(p_to_type.named_type,
+            if (!MCForeignValueExport(p_to_type.GetTypeForValue(),
                                       p_value,
                                       (MCForeignValueRef&)r_new_value))
             {
@@ -1058,7 +1062,7 @@ MCScriptExecuteContext::BoxingConvert(const MCResolvedTypeInfo& p_slot_type,
 		{
 			r_new_value = MCValueRetain(kMCNull);
 		}
-		else if (!MCForeignValueCreateAndRelease(p_slot_type.named_type,
+		else if (!MCForeignValueCreateAndRelease(p_slot_type.GetTypeForValue(),
 												 p_slot_ptr,
 												 (MCForeignValueRef&)r_new_value))
 		{

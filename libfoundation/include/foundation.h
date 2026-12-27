@@ -1803,8 +1803,15 @@ MC_DLLEXPORT MCValueRef MCTypeInfoGetDefault(MCTypeInfoRef typeinfo);
 struct MCResolvedTypeInfo
 {
     bool is_optional : 1;
+    // (This is nil if the type has no name)
     MCTypeInfoRef named_type;
     MCTypeInfoRef type;
+    
+    // The type to give to a value of it: the named one, if there is one.
+    MCTypeInfoRef GetTypeForValue(void) const
+    {
+        return named_type != nil ? named_type : type;
+    }
 };
 
 // Resolves the given typeinfo to the base typeinfo (either a bound named typeinfo,

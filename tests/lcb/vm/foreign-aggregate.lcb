@@ -48,4 +48,44 @@ public handler TestForeignAggregateNullPointerRoundTrip()
 		tList[1] is kAggregateWithNullPointer[1]
 end handler
 
+-- A type that is not public has no name. A value of it that a list was put
+-- into, or that a C function gave, ended the engine.
+foreign type PrivatePair binds to "MCAggregateTypeInfo:EE"
+
+foreign handler CDivide(in pNumber as CInt, in pBy as CInt) returns PrivatePair binds to "div"
+foreign handler CFill(out rPair as PrivatePair, in pByte as CInt, in pSize as UIntSize) returns Pointer binds to "memset"
+-- (On Windows, as in foreign-invoke.lcb)
+foreign handler MsvcrtDivide(in pNumber as CInt, in pBy as CInt) returns PrivatePair binds to "msvcrt>div"
+foreign handler MsvcrtFill(out rPair as PrivatePair, in pByte as CInt, in pSize as UIntSize) returns Pointer binds to "msvcrt>memset"
+
+private handler TestPair(in pDescription as String, in pPair as PrivatePair, in pFirst as Integer, in pSecond as Integer)
+	variable tList as List
+	put pPair into tList
+	test pDescription when tList[1] is pFirst and tList[2] is pSecond
+end handler
+
+public handler TestForeignAggregate_PrivateType()
+	variable tPair as PrivatePair
+	put [7, -2] into tPair
+	TestPair("a list is put into a structure of a private type", tPair, 7, -2)
+
+	unsafe
+		if the operating system is "windows" then
+			put MsvcrtDivide(17, 5) into tPair
+		else
+			put CDivide(17, 5) into tPair
+		end if
+	end unsafe
+	TestPair("a function gives a structure of a private type", tPair, 3, 2)
+
+	unsafe
+		if the operating system is "windows" then
+			MsvcrtFill(tPair, 0, 8)
+		else
+			CFill(tPair, 0, 8)
+		end if
+	end unsafe
+	TestPair("a function fills a structure of a private type", tPair, 0, 0)
+end handler
+
 end module

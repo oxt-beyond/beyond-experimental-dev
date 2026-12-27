@@ -283,3 +283,74 @@ TEST(handler, lets_go_of_its_type)
     }
     EXPECT_EQ(t_count, MCValueGetRetainCount(*t_type));
 }
+
+/* A C function has nil where there is no value: the handler gets nothing. */
+TEST(handler, gets_nothing_for_nil)
+{
+    MCAutoHandlerRef t_handler;
+    void *t_function = create_function({kMCStringTypeInfo}, kMCAnyTypeInfo, {0, false, nil}, t_handler);
+    ASSERT_NE(t_function, nullptr);
+    
+    MCAutoValueRef t_nothing, t_string;
+    t_nothing.Give(call<MCValueRef(MCStringRef)>(t_function, nil));
+    EXPECT_EQ(*t_nothing, kMCNull);
+    t_string.Give(call<MCValueRef(MCStringRef)>(t_function, MCSTR("text")));
+    EXPECT_EQ(*t_string, MCSTR("text"));
+}
+
+/* A type of C without a name, as a structure that a module has for itself: the
+ * handler gets a value of it. */
+TEST(handler, gets_a_value_of_a_type_without_a_name)
+{
+    MCForeignTypeDescriptor t_descriptor = *MCForeignTypeInfoGetDescriptor(kMCPointerTypeInfo);
+    MCForeignPrimitiveType t_layout = kMCForeignPrimitiveTypePointer;
+    t_descriptor.layout = &t_layout;
+    t_descriptor.layout_size = 1;
+    MCAutoTypeInfoRef t_type;
+    ASSERT_TRUE(MCForeignTypeInfoCreate(&t_descriptor, &t_type));
+    
+    MCAutoHandlerRef t_handler;
+    void *t_function = create_function({*t_type}, *t_type, {0, false, nil}, t_handler);
+    ASSERT_NE(t_function, nullptr);
+    
+    int t_target;
+    EXPECT_EQ(call<void *(void *)>(t_function, &t_target), &t_target);
+    EXPECT_EQ(call<void *(void *)>(t_function, nil), nullptr);
+    EXPECT_FALSE(MCErrorIsPending());
+}
+
+/* The handler's last owner may let go of it while the function pointer runs it. */
+static MCHandlerRef s_released_handler;
+
+static bool test_handler_released_invoke(void *p_context, MCValueRef *p_arguments, uindex_t p_argument_count, MCValueRef& r_value)
+{
+    MCValueRelease(s_released_handler);
+    s_released_handler = nil;
+    return MCNumberCreateWithInteger(42, reinterpret_cast<MCNumberRef&>(r_value));
+}
+
+TEST(handler, can_be_let_go_of_while_it_runs)
+{
+    static const MCHandlerCallbacks kCallbacks =
+    {
+        sizeof(TestHandler),
+        test_handler_release,
+        test_handler_released_invoke,
+        nil,
+        nil,
+    };
+    
+    for (int i = 0; i < 100; i++)
+    {
+        TestHandler t_context = {0, false, nil};
+        void *t_function;
+        {
+            MCAutoTypeInfoRef t_type;
+            ASSERT_TRUE(MCHandlerTypeInfoCreate(nil, 0, kMCCSIntTypeInfo, &t_type));
+            ASSERT_TRUE(MCHandlerCreate(*t_type, &kCallbacks, &t_context, s_released_handler));
+        }
+        ASSERT_TRUE(MCHandlerGetFunctionPtr(s_released_handler, t_function));
+        EXPECT_EQ(call<int()>(t_function), 42);
+        EXPECT_EQ(s_released_handler, nullptr);
+    }
+}

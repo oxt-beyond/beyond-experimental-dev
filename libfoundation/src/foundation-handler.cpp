@@ -310,14 +310,17 @@ static void __exec_closure(ffi_cif *cif, void *ret, void **args, void *user_data
                 }
                 else
                 {
-                    if (!MCForeignValueCreate(t_resolved_type . named_type, args[t_arg_index], (MCForeignValueRef&)t_value_args[t_arg_index]))
+                    if (!MCForeignValueCreate(t_resolved_type . GetTypeForValue(), args[t_arg_index], (MCForeignValueRef&)t_value_args[t_arg_index]))
                         goto cleanup;
                 }
             }
         }
         else
         {
-            t_value_args[t_arg_index] = MCValueRetain(*(MCValueRef*)args[t_arg_index]);
+            // (A C function gives nil where there is no value)
+            MCValueRef t_value_arg;
+            t_value_arg = *(MCValueRef*)args[t_arg_index];
+            t_value_args[t_arg_index] = MCValueRetain(t_value_arg != nil ? t_value_arg : kMCNull);
         }
     }
     
@@ -345,9 +348,13 @@ cleanup:
  * smaller than a word has to be handed on in a whole word (ffi_arg), as the
  * caller may use all of the register that it comes in. On 32-bit ARM the rest
  * of the word was whatever the stack had: a handler's false could be true to
- * the function that called it. The result is zero if the handler fails. */
+ * the function that called it. The result is zero if the handler fails. The
+ * handler, which has what describes the call, may be let go of while it runs. */
 static void __exec_closure_in_word(ffi_cif *cif, void *ret, void **args, void *user_data)
 {
+    MCAutoValueRefBase<MCHandlerRef> t_handler;
+    t_handler = static_cast<MCHandlerRef>(user_data);
+    
     if (cif->rtype->type == FFI_TYPE_VOID ||
         cif->rtype->type == FFI_TYPE_STRUCT)
     {

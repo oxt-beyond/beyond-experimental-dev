@@ -344,6 +344,11 @@ MC_DLLEXPORT_DEF void *
 MCSLibraryLookupSymbol(MCSLibraryRef p_library,
                        MCStringRef p_symbol)
 {
+    // (The system would stop at a NUL, and find what comes before it)
+    uindex_t t_nul_offset;
+    if (MCStringFirstIndexOfChar(p_symbol, '\0', 0, kMCStringOptionCompareExact, t_nul_offset))
+        return nil;
+    
     return __MCSLibraryGetImpl(p_library).LookupSymbol(p_symbol);
 }
 
