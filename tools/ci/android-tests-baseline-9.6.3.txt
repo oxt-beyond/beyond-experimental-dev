@@ -798,6 +798,10 @@ lcs: core/strings/letters-taken-apart: TestFilterWithManyMarks  # 9.6.3 finds a 
 lcs: core/strings/letters-taken-apart: TestOffset  # 9.6.3 finds a letter that is two characters for Unicode where only its first one is; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/letters-taken-apart: TestOffsetOfAMark  # 9.6.3 finds a letter that is two characters for Unicode where only its first one is; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/letters-taken-apart: TestTheLetterWithoutItsMark  # 9.6.3 finds a letter that is two characters for Unicode where only its first one is; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/strings/many-near-matches: TestInUnicode  # 9.6.3's engine ends when a long text has some hundred thousand near matches of an item; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/strings/many-near-matches: TestIsAmongTheItems  # 9.6.3's engine ends when a long text has some hundred thousand near matches of an item; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/strings/many-near-matches: TestIsAmongTheLines  # 9.6.3's engine ends when a long text has some hundred thousand near matches of an item; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/strings/many-near-matches: TestOffsets  # 9.6.3's engine ends when a long text has some hundred thousand near matches of an item; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/matches: TestMatchesCustomProperty
 lcs: core/strings/matches: TestMatchesErrorsAsBefore
 lcs: core/strings/matches: TestMatchesHandlers
