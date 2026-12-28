@@ -6,20 +6,46 @@ on:
 permissions:
   contents: read
 jobs:
-  silent:
-    name: A server that stands still, with the runner's git
+  first:
+    name: The first fetch of a machine ${{ matrix.a }}${{ matrix.b }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        a: [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p]
+        b: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          sparse-checkout: tools/ci/stall-probe
-      - run: |
-          export HERE=$PWD/tools/ci/stall-probe STALL=$RUNNER_TEMP/stall; mkdir $STALL; cd $STALL
-          python3 -m venv v; v/bin/pip -q install h2==4.1.0; export PATH=$STALL/v/bin:$PATH
-          openssl req -x509 -newkey rsa:2048 -nodes -days 3 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout key.pem -out cert.pem 2> /dev/null
-          git init -q src; cd src; for i in $(seq 200); do head -c 20000 /dev/urandom > f$i; done; git add .; git -c user.name=t -c user.email=t@t commit -qm x; cd ..
-          git clone -q --bare src repo.git; git -C repo.git config uploadpack.allowAnySHA1InWant true; git -C repo.git rev-parse HEAD > sha
-          bash $HERE/case.sh h2 0 head
-          for p in h2 h1; do for r in 1 2; do for m in head body part; do bash $HERE/case.sh $p $r $m & done; done; done; wait
+      - name: Fetch, and look at one that stands still
+        env:
+          TOKEN: ${{ github.token }}
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 60
+          GIT_TERMINAL_PROMPT: 0
+          GIT_TRACE_CURL_NO_DATA: 1
+        run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          new() { git init -q "$1" 2> /dev/null; git -C "$1" remote add origin "https://github.com/$GITHUB_REPOSITORY"; git -C "$1" config http.https://github.com/.extraheader "AUTHORIZATION: basic $auth"; }
+          get() { git -C "$1" -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin "+$GITHUB_SHA:refs/remotes/origin/x"; }
+          look() {
+            date -u +%T; ps -eo pid,ppid,etimes,stat,wchan:30,args | grep '[g]it' | grep -v basic || true
+            sudo ss -tnpoi | grep -A1 git || true
+            du -sk "$d/.git"; ls -la "$d"/.git/objects/pack | tail -4
+          }
+          d=$RUNNER_TEMP/one; new $d; t=$(date +%s%N)
+          (GIT_TRACE_CURL=$d/trace get $d > $d/out 2>&1; echo $? > $d/rc) &
+          n=0
+          while [ ! -s $d/rc ] && [ $n -lt 2400 ]; do
+            sleep 0.1; n=$((n+1))
+            if [ $n = 300 ]; then
+              echo "== STANDS STILL"; look; sleep 5; look
+              q=$(pgrep -x git-remote-http | tail -1); [ -n "$q" ] || q=$(pgrep -f 'git-remote-https' | tail -1)
+              sudo timeout 6 strace -tt -p "$q" 2>&1 | head -40 || true
+              grep -viE 'authorization|cookie' $d/trace | tail -70 | cut -c1-200
+              echo "== another fetch beside it"; e=$RUNNER_TEMP/two; new $e; u=$(date +%s%N); timeout 60 bash -c "$(declare -f get); get $e" > /dev/null 2>&1 && echo "well" || echo "not well"; echo "$(( ($(date +%s%N)-u)/1000000 )) ms"
+              look
+            fi
+          done
+          ms=$(( ($(date +%s%N) - t) / 1000000 )); echo "FIRST rc=$(cat $d/rc 2>/dev/null) $ms ms $(du -sk $d/.git | cut -f1) kB"
+          if [ $n -ge 300 ]; then look; cat $d/out; tail -5 $d/trace | cut -c1-200; exit 1; fi
