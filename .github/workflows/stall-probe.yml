@@ -6,21 +6,41 @@ on:
 permissions:
   contents: read
 jobs:
-  env:
-    name: What the check-out step gives git
+  limit:
+    name: A download that stands still is ended and begins again
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 8
     steps:
-      - name: A git that writes down what it is given
+      - &limit-git
+        name: Limit git's downloads
         run: |
-          mkdir $RUNNER_TEMP/bin; cat > $RUNNER_TEMP/bin/git <<'X'
-          #!/bin/bash
-          { echo "== $*" | cut -c1-150; tr '\0' '\n' < /proc/$$/environ | grep -iE '^(GIT_|GCM|HTTP|CURL|NODE|SSL|no_proxy|all_proxy)' | cut -c1-120; } >> /tmp/git-calls
-          exec /usr/bin/git "$@"
-          X
-          chmod +x $RUNNER_TEMP/bin/git; echo $RUNNER_TEMP/bin >> $GITHUB_PATH
-          env | grep -iE '^(git_|gcm|http|curl)' || true; /usr/bin/git config --system -l || true; /usr/bin/git config --global -l || true; cat /etc/resolv.conf | grep -v '^#'; grep hosts /etc/nsswitch.conf; cat ~/.curlrc /etc/curlrc 2> /dev/null || true
+          # a git in front of the real one, which ends a fetch after its time
+          real=$(command -v git); dir=$RUNNER_TEMP/limit-git; mkdir -p "$dir"
+          printf '#!/bin/sh\ncase " $* " in *" fetch "*) exec timeout -k 5 25 %s "$@";; esac\nexec %s "$@"\n' "$real" "$real" > "$dir/git"
+          chmod +x "$dir/git"; echo "$dir" >> "$GITHUB_PATH"
+      - name: GitHub does not answer for the first 35 seconds
+        run: |
+          printf 'import socket\ns=socket.socket(); s.bind(("127.0.0.1",443)); s.listen(9); k=[]\nwhile 1: k.append(s.accept())\n' > $RUNNER_TEMP/mute.py
+          echo '127.0.0.1 github.com' | sudo tee -a /etc/hosts
+          sudo setsid nohup python3 $RUNNER_TEMP/mute.py > /dev/null 2>&1 < /dev/null &
+          sudo setsid nohup sh -c "sleep 35; sed '/ github.com/d' /etc/hosts > /tmp/h; cat /tmp/h > /etc/hosts" > /dev/null 2>&1 < /dev/null &
+          sleep 1; cat $RUNNER_TEMP/limit-git/git; which git
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - run: grep -A14 '== .*fetch' /tmp/git-calls
+      - run: ps -ef | grep '[g]it' | cut -c1-150 || true; git log --oneline -1; ls | head -3
+  box:
+    name: The same in a container
+    runs-on: ubuntu-24.04
+    container: ubuntu:22.04
+    timeout-minutes: 8
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: apt-get -qq update && apt-get -qq install -y git > /dev/null
+      - *limit-git
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: which git; git -c safe.directory='*' log --oneline -1
