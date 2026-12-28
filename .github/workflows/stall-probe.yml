@@ -6,46 +6,21 @@ on:
 permissions:
   contents: read
 jobs:
-  first:
-    name: The first fetch of a machine ${{ matrix.a }}${{ matrix.b }}
+  env:
+    name: What the check-out step gives git
     runs-on: ubuntu-24.04
     timeout-minutes: 6
-    strategy:
-      fail-fast: false
-      max-parallel: 10
-      matrix:
-        a: [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p]
-        b: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
-      - name: Fetch, and look at one that stands still
-        env:
-          TOKEN: ${{ github.token }}
-          GIT_HTTP_LOW_SPEED_LIMIT: 1000
-          GIT_HTTP_LOW_SPEED_TIME: 60
-          GIT_TERMINAL_PROMPT: 0
-          GIT_TRACE_CURL_NO_DATA: 1
+      - name: A git that writes down what it is given
         run: |
-          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
-          new() { git init -q "$1" 2> /dev/null; git -C "$1" remote add origin "https://github.com/$GITHUB_REPOSITORY"; git -C "$1" config http.https://github.com/.extraheader "AUTHORIZATION: basic $auth"; }
-          get() { git -C "$1" -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin "+$GITHUB_SHA:refs/remotes/origin/x"; }
-          look() {
-            date -u +%T; ps -eo pid,ppid,etimes,stat,wchan:30,args | grep '[g]it' | grep -v basic || true
-            sudo ss -tnpoi | grep -A1 git || true
-            du -sk "$d/.git"; ls -la "$d"/.git/objects/pack | tail -4
-          }
-          d=$RUNNER_TEMP/one; new $d; t=$(date +%s%N)
-          (GIT_TRACE_CURL=$d/trace get $d > $d/out 2>&1; echo $? > $d/rc) &
-          n=0
-          while [ ! -s $d/rc ] && [ $n -lt 2400 ]; do
-            sleep 0.1; n=$((n+1))
-            if [ $n = 300 ]; then
-              echo "== STANDS STILL"; look; sleep 5; look
-              q=$(pgrep -x git-remote-http | tail -1); [ -n "$q" ] || q=$(pgrep -f 'git-remote-https' | tail -1)
-              sudo timeout 6 strace -tt -p "$q" 2>&1 | head -40 || true
-              grep -viE 'authorization|cookie' $d/trace | tail -70 | cut -c1-200
-              echo "== another fetch beside it"; e=$RUNNER_TEMP/two; new $e; u=$(date +%s%N); timeout 60 bash -c "$(declare -f get); get $e" > /dev/null 2>&1 && echo "well" || echo "not well"; echo "$(( ($(date +%s%N)-u)/1000000 )) ms"
-              look
-            fi
-          done
-          ms=$(( ($(date +%s%N) - t) / 1000000 )); echo "FIRST rc=$(cat $d/rc 2>/dev/null) $ms ms $(du -sk $d/.git | cut -f1) kB"
-          if [ $n -ge 300 ]; then look; cat $d/out; tail -5 $d/trace | cut -c1-200; exit 1; fi
+          mkdir $RUNNER_TEMP/bin; cat > $RUNNER_TEMP/bin/git <<'X'
+          #!/bin/bash
+          { echo "== $*" | cut -c1-150; tr '\0' '\n' < /proc/$$/environ | grep -iE '^(GIT|GCM|HTTP|CURL|NODE|SSL|no_proxy)' | cut -c1-120; } >> /tmp/git-calls
+          exec /usr/bin/git "$@"
+          X
+          chmod +x $RUNNER_TEMP/bin/git; echo $RUNNER_TEMP/bin >> $GITHUB_PATH
+          env | grep -iE '^(git_|gcm|http|curl)' || true; /usr/bin/git config --system -l || true; /usr/bin/git config --global -l || true; cat /etc/resolv.conf | grep -v '^#'; grep hosts /etc/nsswitch.conf; cat ~/.curlrc /etc/curlrc 2> /dev/null || true
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: grep -A14 '== .*fetch' /tmp/git-calls
