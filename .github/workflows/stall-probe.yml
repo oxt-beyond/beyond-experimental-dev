@@ -15,7 +15,7 @@ jobs:
         run: |
           mkdir $RUNNER_TEMP/bin; cat > $RUNNER_TEMP/bin/git <<'X'
           #!/bin/bash
-          { echo "== $*" | cut -c1-150; tr '\0' '\n' < /proc/$$/environ | grep -iE '^(GIT|GCM|HTTP|CURL|NODE|SSL|no_proxy)' | cut -c1-120; } >> /tmp/git-calls
+          { echo "== $*" | cut -c1-150; tr '\0' '\n' < /proc/$$/environ | grep -iE '^(GIT_|GCM|HTTP|CURL|NODE|SSL|no_proxy|all_proxy)' | cut -c1-120; } >> /tmp/git-calls
           exec /usr/bin/git "$@"
           X
           chmod +x $RUNNER_TEMP/bin/git; echo $RUNNER_TEMP/bin >> $GITHUB_PATH
