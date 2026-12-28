@@ -6,59 +6,20 @@ on:
 permissions:
   contents: read
 jobs:
-  passes:
-    name: Does the check-out step hand git its environment
+  silent:
+    name: A server that stands still, with the runner's git
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-        env:
-          GIT_TRACE_CURL: 1
-          GIT_TRACE_CURL_NO_DATA: 1
-          GIT_HTTP_LOW_SPEED_LIMIT: 1000
-          GIT_HTTP_LOW_SPEED_TIME: 60
         with:
           persist-credentials: false
-          sparse-checkout: tools/ci
-  stands:
-    name: Many fetches ${{ matrix.n }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 14
-    strategy:
-      fail-fast: false
-      matrix:
-        n: [1, 2, 3, 4, 5, 6]
-    steps:
-      - name: Fetch, and look at one that stands still
-        env:
-          TOKEN: ${{ github.token }}
-          GIT_HTTP_LOW_SPEED_LIMIT: 1000
-          GIT_HTTP_LOW_SPEED_TIME: 20
-          GIT_TERMINAL_PROMPT: 0
-          GIT_TRACE_CURL_NO_DATA: 1
-        run: |
-          git --version; dpkg -l | grep -E 'libcurl|nghttp2' || true
-          ldd "$(git --exec-path)/git-remote-https" | grep curl || true
-          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
-          begin=$SECONDS
-          for i in $(seq 90); do
-            [ $((SECONDS - begin)) -gt 420 ] && break
-            d=$RUNNER_TEMP/p$i; git init -q "$d" 2> /dev/null; git -C "$d" remote add origin "https://github.com/$GITHUB_REPOSITORY"
-            git -C "$d" config http.https://github.com/.extraheader "AUTHORIZATION: basic $auth"
-            t=$(date +%s%N)
-            GIT_TRACE_CURL=$d/trace timeout 150 git -C "$d" -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 --filter=blob:none origin "+$GITHUB_SHA:refs/remotes/origin/x" > "$d/out" 2>&1 &
-            p=$!; looked=
-            while kill -0 $p 2> /dev/null; do
-              sleep 0.1
-              if [ -z "$looked" ] && [ $(( ($(date +%s%N) - t) / 1000000000 )) -ge 40 ]; then
-                looked=1; echo "== fetch $i stands still"; date -u +%T; ps -eo pid,ppid,etimes,wchan:30,args | grep '[g]it' || true
-                sudo ss -tnpoi | grep -A1 git || true
-                q=$(pgrep -f git-remote-https | tail -1); sudo timeout 5 strace -tt -p "$q" 2>&1 | head -30 || true
-                sudo cat /proc/$q/stack || true
-              fi
-            done
-            wait $p && rc=0 || rc=$?
-            ms=$(( ($(date +%s%N) - t) / 1000000 )); echo "$i rc=$rc $ms ms"
-            if [ $ms -gt 10000 ] || [ $rc -ne 0 ]; then cat "$d/out"; grep -viE 'authorization|cookie' "$d/trace" | tail -120; fi
-            rm -rf "$d"
-          done
+          sparse-checkout: tools/ci/stall-probe
+      - run: |
+          export HERE=$PWD/tools/ci/stall-probe STALL=$RUNNER_TEMP/stall; mkdir $STALL; cd $STALL
+          python3 -m venv v; v/bin/pip -q install h2==4.1.0; export PATH=$STALL/v/bin:$PATH
+          openssl req -x509 -newkey rsa:2048 -nodes -days 3 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout key.pem -out cert.pem 2> /dev/null
+          git init -q src; cd src; for i in $(seq 200); do head -c 20000 /dev/urandom > f$i; done; git add .; git -c user.name=t -c user.email=t@t commit -qm x; cd ..
+          git clone -q --bare src repo.git; git -C repo.git config uploadpack.allowAnySHA1InWant true; git -C repo.git rev-parse HEAD > sha
+          bash $HERE/case.sh h2 0 head
+          for p in h2 h1; do for r in 1 2; do for m in head body part; do bash $HERE/case.sh $p $r $m & done; done; done; wait
