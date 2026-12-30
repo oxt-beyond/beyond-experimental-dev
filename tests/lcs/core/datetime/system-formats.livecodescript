@@ -274,7 +274,8 @@ on TestMacDanish
    TestAssertIs "short date", item 1 of tSays["dates"], "05.03.2026"
    TestAssertIs "long date", item 3 of tSays["dates"], "torsdag den 5. marts 2026"
    TestAssertIs "read back", tSays["read back"], "14,7,0|14,7,9|2026,3,5|2026,3,5"
-   TestAssertIs "read without its form", tSays["read without its form"], "14,7,9|2026,3,5,14,7,0,5"
+   -- (14.07.09 is 14 July 2009 there, too, and a date comes before a time)
+   TestAssertIs "read without its form", tSays["read without its form"], "0,0,0|2026,3,5,14,7,0,5"
 end TestMacDanish
 
 -- A Mac in English in Denmark: English names, and the dates and times of Denmark
