@@ -104,3 +104,45 @@ on TestPutIntoByteOfTheWholeVariable
 	put "X" into byte 2 of tText
 	TestAssert "byte 2 of the variable", tText is "aXc"
 end TestPutIntoByteOfTheWholeVariable
+
+-- A byte of a button or of a file. The engine marked its text as data and then
+-- read the data as if it were a string, past the end of its memory: a program
+-- made at random found it ("put tText into byte 0 of line 5 of me"). What comes
+-- out is the same as before
+private function _ByteOf pWhat, pDo, pText
+	local tFile
+	if pWhat is "button" then
+		set the text of button "CoreChunksBytePut" of stack "CoreChunksBytePut Bytes" to pText
+		replace "IT" with "button " & quote & "CoreChunksBytePut" & quote & " of stack " & quote & "CoreChunksBytePut Bytes" & quote in pDo
+		do pDo
+		return the text of button "CoreChunksBytePut" of stack "CoreChunksBytePut Bytes"
+	end if
+	put the tempName into tFile
+	put pText into URL ("binfile:" & tFile)
+	replace "IT" with "URL " & quote & "binfile:" & tFile & quote in pDo
+	do pDo
+	put URL ("binfile:" & tFile) into pText
+	delete file tFile
+	return pText
+end _ByteOf
+
+on TestPutIntoByteOfAButtonOrAFile
+	local tWhat, tText
+	create invisible stack "CoreChunksBytePut Bytes"
+	set the defaultStack to "CoreChunksBytePut Bytes"
+	create button "CoreChunksBytePut"
+	put "a4cd" & return & "efgh" into tText
+	repeat for each item tWhat in "button,file"
+		TestAssertIs tWhat & ": into byte 2", _ByteOf(tWhat, "put 77 into byte 2 of IT", tText), "a77cd" & return & "efgh"
+		TestAssertIs tWhat & ": after byte 2", _ByteOf(tWhat, "put 77 after byte 2 of IT", tText), "a477cd" & return & "efgh"
+		TestAssertIs tWhat & ": before byte 2", _ByteOf(tWhat, "put 77 before byte 2 of IT", tText), "a774cd" & return & "efgh"
+		TestAssertIs tWhat & ": into byte 0", _ByteOf(tWhat, "put 77 into byte 0 of IT", tText), "77a4cd" & return & "efgh"
+		TestAssertIs tWhat & ": into byte 2 to 3", _ByteOf(tWhat, "put 77 into byte 2 to 3 of IT", tText), "a77d" & return & "efgh"
+		TestAssertIs tWhat & ": into byte 1 of line 2", _ByteOf(tWhat, "put 77 into byte 1 of line 2 of IT", tText), "a4cd" & return & "77fgh"
+		TestAssertIs tWhat & ": into byte 3 of a line that is not there", _ByteOf(tWhat, "put 77 into byte 3 of line 4 of IT", tText), tText & return & return & 77
+		TestAssertIs tWhat & ": into byte 1 of no text", _ByteOf(tWhat, "put 77 into byte 1 of IT", empty), 77
+		TestAssertIs tWhat & ": add to byte 2", _ByteOf(tWhat, "add 1 to byte 2 of IT", tText), "a5cd" & return & "efgh"
+	end repeat
+	TestAssertIs "button: delete byte 2", _ByteOf("button", "delete byte 2 of IT", tText), "acd" & return & "efgh"
+	delete stack "CoreChunksBytePut Bytes"
+end TestPutIntoByteOfAButtonOrAFile

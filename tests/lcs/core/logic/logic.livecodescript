@@ -403,3 +403,19 @@ on TestOr
       end repeat
    end repeat
 end TestOr
+
+
+-- "is a a" and "is not an among" name no type. They compile, and ended the
+-- engine when they ran: a program made at random found it
+on _IsOfNoType pWhat
+   local tResult
+   do "put (pValue is" && pWhat & ") into tResult"
+end _IsOfNoType
+
+on TestIsOfNoType
+   repeat for each item tWhat in "a a,an an,a an,not a a,not an a,a among,not an among"
+      TestAssertThrow "is" && tWhat, "_IsOfNoType", the long id of me, "EE_IS_BADRIGHT", tWhat
+   end repeat
+   TestAssert "a type is still found", (3 is a number) and (3 is an integer) and ("x" is not a number)
+   TestAssert "a text that is a word of the language", ("a" is "a") and ("among" is not "a")
+end TestIsOfNoType

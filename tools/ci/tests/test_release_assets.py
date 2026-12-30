@@ -26,6 +26,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -313,6 +314,27 @@ class TheReleaseTakesEveryBuild(unittest.TestCase):
             self.assertIn("(needs.%s.result == 'success' || (needs.%s.result == 'skipped' && "
                           "needs.prepare.outputs.%s-run != ''))" % (platform, platform, platform), publish['if'])
         self.assertEqual(publish['if'].count(' && ('), len(nightly.PLATFORMS))
+
+    @unittest.skipUnless(shutil.which('jq'), "stands in for gh's --jq")
+    def test_what_a_build_of_the_commit_says(self):
+        """The newest run counts, and one that was cancelled says nothing"""
+        filters = re.findall(r"--jq '([^']*)'", self.tag)
+        self.assertEqual(len(filters), 1)
+
+        def said(*runs):
+            page = {'workflow_runs': [dict(zip(('event', 'status', 'conclusion'), run)) for run in runs]}
+            return subprocess.run(['jq', '-r', filters[0]], input=json.dumps(page), capture_output=True, text=True,
+                                  check=True).stdout.strip()
+        passed, failed = ('push', 'completed', 'success'), ('push', 'completed', 'failure')
+        cancelled, running = ('workflow_dispatch', 'completed', 'cancelled'), ('workflow_dispatch', 'in_progress', None)
+        self.assertEqual(said(passed, failed), 'success')
+        self.assertEqual(said(failed, passed), 'failure')
+        self.assertEqual(said(running, passed), 'in_progress')
+        self.assertEqual(said(cancelled, passed), 'success')
+        self.assertEqual(said(cancelled, failed, passed), 'failure')
+        self.assertEqual(said(cancelled), 'not run')
+        self.assertEqual(said(('schedule', 'completed', 'success')), 'not run')
+        self.assertEqual(said(), 'not run')
 
     def test_each_artifact_comes_from_the_run_that_made_it(self):
         got = {s['with']['name']: s['with'] for s in self.jobs['publish']['steps']

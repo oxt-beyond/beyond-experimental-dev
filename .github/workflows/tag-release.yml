@@ -110,11 +110,12 @@ jobs:
           # merge starts none (build-linux.yml, "MAIN"): main is built
           # every night (nightly.yml), so the builds a commit has none of
           # are started here, all at once, and this workflow is run again
-          # once they passed
+          # once they passed. A run that was cancelled says nothing about the
+          # commit, so it does not hide an earlier one that passed or failed
           started=()
           for wf in build-windows.yml build-linux.yml linux-gtk3.yml build-macos.yml; do
             conclusion=$(gh api "repos/$GH_REPO/actions/workflows/$wf/runs?head_sha=$GITHUB_SHA&branch=main&per_page=30" \
-              --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")][0] | if . == null then "not run" else (.conclusion // .status) end')
+              --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch") | select(.conclusion != "cancelled")][0] | if . == null then "not run" else (.conclusion // .status) end')
             if [ "$conclusion" = "not run" ]; then
               gh workflow run "$wf" --ref main
               started+=("$wf")

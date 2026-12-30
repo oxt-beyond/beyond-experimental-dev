@@ -447,8 +447,9 @@ class Together(WithoutValgrind):
         code, printed = ended(2)
         self.assertEqual((code, self.ran()), (0, [('A B C', False)] * 3), printed)
         self.assertIn('3 test(s) under memcheck, 0 with a failure', printed)
-        code, printed = ended(3)
-        self.assertEqual((code, self.ran()[:4]), (1, [('A B C', False)] * 3 + [('A', False)]), printed)
+        most = memcheck_tests.run_engine_tests.MOST_RUNS_FOR_THE_X_LIBRARY
+        code, printed = ended(most)
+        self.assertEqual((code, self.ran()[:most + 1]), (1, [('A B C', False)] * most + [('A', False)]), printed)
         self.assertRegex(printed, r'(?m)^FAIL  \S+:TestA TestB TestC \(only together\)  \(test failed')
         code, printed = ended(1, LOG)
         self.assertEqual((code, self.ran()[:2]), (1, [('A B C', False), ('A', False)]), printed)

@@ -3062,6 +3062,29 @@ MC_NOT_DURING_CALLS void MCChunk::evalfirstnumber(MCExecContext& ctxt)
     }
 }
 
+// OXT-Beyond: makes marked bytes a native string of the same length, one
+//   character to a byte, so that every offset stays what it is, for code that
+//   reads the marked text as a string. Anything else is left as it is.
+static bool MarkedBytesAreText(MCExecContext& ctxt, MCMarkedText& x_mark)
+{
+    if (x_mark . text == nil || MCValueGetTypeCode(x_mark . text) != kMCValueTypeCodeData)
+        return true;
+
+    MCDataRef t_data = (MCDataRef)x_mark . text;
+    MCStringRef t_native;
+    if (MCDataGetLength(t_data) == 0)
+        t_native = MCValueRetain(kMCEmptyString);
+    else if (!MCStringCreateWithNativeChars((const char_t *)MCDataGetBytePtr(t_data), MCDataGetLength(t_data), t_native))
+    {
+        ctxt . Throw();
+        return false;
+    }
+
+    MCValueRelease(t_data);
+    x_mark . text = t_native;
+    return true;
+}
+
 bool MCChunk::evalvarchunk(MCExecContext& ctxt, bool p_whole_chunk, bool p_force, MCVariableChunkPtr& r_chunk)
 {
     // OXT-Beyond: a byte chunk marks the variable's value as data (its
@@ -3107,23 +3130,8 @@ bool MCChunk::evalvarchunk(MCExecContext& ctxt, bool p_whole_chunk, bool p_force
     // to a byte, so every offset is the same byte offset as before, and the
     // byte step makes it data again (MCStringsMarkBytesOfTextByRange/
     // ByOrdinal). A byte of the variable alone is left as data.
-    if (isdatachunk() && isstringchunk() &&
-        r_chunk . mark . text != nil &&
-        MCValueGetTypeCode(r_chunk . mark . text) == kMCValueTypeCodeData)
-    {
-        MCStringRef t_native;
-        uindex_t t_byte_count = MCDataGetLength((MCDataRef)r_chunk . mark . text);
-        if (t_byte_count == 0)
-            t_native = MCValueRetain(kMCEmptyString);
-        else if (!MCStringCreateWithNativeChars((const char_t *)MCDataGetBytePtr((MCDataRef)r_chunk . mark . text),
-                                                t_byte_count, t_native))
-        {
-            ctxt . Throw();
-            return false;
-        }
-        MCValueRelease(r_chunk . mark . text);
-        r_chunk . mark . text = t_native;
-    }
+    if (isdatachunk() && isstringchunk() && !MarkedBytesAreText(ctxt, r_chunk . mark))
+        return false;
 
     mark(ctxt, p_force, p_whole_chunk, r_chunk . mark);
 
@@ -3178,6 +3186,13 @@ bool MCChunk::evalurlchunk(MCExecContext &ctxt, bool p_whole_chunk, bool p_force
     {
         MCNetworkMarkUrl(ctxt, *t_url, r_chunk . mark);
         mark(ctxt, p_force, p_whole_chunk, r_chunk . mark);
+
+        // OXT-Beyond: (a byte of a URL as a byte of an object, below)
+        if (!ctxt . HasError() && !MarkedBytesAreText(ctxt, r_chunk . mark))
+        {
+            MCValueRelease(r_chunk . mark . text);
+            return false;
+        }
     }
     else
         r_chunk . mark . text = nil;
@@ -3250,6 +3265,15 @@ bool MCChunk::evalobjectchunkof(MCExecContext &ctxt, MCObjectPtr t_object, bool 
     {
         MCValueRelease(r_chunk . mark . text);
         ctxt . LegacyThrow(EE_CHUNK_CANTMARK);
+        return false;
+    }
+
+    // OXT-Beyond: a byte of a button, an image or a clip marks its text as data,
+    //   which what puts into it and deletes from it read as a string, past the
+    //   end of its memory. (It worked only where the two begin alike.)
+    if (!MarkedBytesAreText(ctxt, r_chunk . mark))
+    {
+        MCValueRelease(r_chunk . mark . text);
         return false;
     }
 

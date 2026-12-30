@@ -910,6 +910,7 @@ lcs: core/interface/usesystemwindowcolor: TestUseSystemWindowColorDefault
 lcs: core/interface/usesystemwindowcolor: TestUseSystemWindowColorNotABoolean
 lcs: core/interface/usesystemwindowcolor: TestUseSystemWindowColorSet
 ? lcs: core/interface/visual-effects: TestVisualEffectWaitsForTheNextCard  # the emulator can take as long over three effects as others over four
+lcs: core/logic/logic: TestIsOfNoType  # 9.6.3 crashes on "is a a", which names no type; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/logic/logic: TestOrderOfAMicroSign  # 9.6.3 puts a micro sign in two places in the order of letters, by what the text had in it before; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/logic/number-comparisons: TestNANByStackHyperTalkCompatible  # 9.6.3 has no hyperTalkCompatible, which OXT-Beyond added
 lcs: core/math/errors: TestBaseConvertError

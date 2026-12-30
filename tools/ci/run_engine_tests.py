@@ -434,9 +434,10 @@ def run_process(cmd, cwd, env, timeout):
 # With that moment made longer by 0.3 ms it did so in 24 of 24 runs, and in none
 # with the library's own repair added to 1.6.9, or with 1.7.5 or 1.8.7. So such
 # a run counts for nothing, and is made again: a fault of the engine's own is
-# there each time.
+# there each time. (Three runs were too few: on a slow ARM machine it ended all
+# three of them on 2026-12-30.)
 X_LIBRARY_ENDED_IT = 'Unknown sequence number while processing queue'
-MOST_RUNS_FOR_THE_X_LIBRARY = 3
+MOST_RUNS_FOR_THE_X_LIBRARY = 10
 
 
 # What a LiveCode Script test prints when it skips itself because the engine

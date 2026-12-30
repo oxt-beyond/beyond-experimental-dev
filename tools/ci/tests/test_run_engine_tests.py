@@ -110,7 +110,9 @@ class WhatTheXLibraryEnded(unittest.TestCase):
         self.assertEqual(self.result(self.ENDED, self.ENDED, self.PASSED), ('pass', False, 3))
 
     def test_not_for_ever(self):
-        self.assertEqual(self.result(self.ENDED, self.ENDED, self.ENDED), ('fail', False, 3))
+        most = run_engine_tests.MOST_RUNS_FOR_THE_X_LIBRARY
+        self.assertEqual(self.result(*[self.ENDED] * (most - 1), self.PASSED), ('pass', False, most))
+        self.assertEqual(self.result(*[self.ENDED] * most), ('fail', False, most))
 
     def test_what_the_engine_does_wrong_stays(self):
         self.assertEqual(self.result((0, 'not ok - first\n', '')), ('fail', False, 1))

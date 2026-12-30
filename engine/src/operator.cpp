@@ -922,6 +922,16 @@ void MCIs::eval_ctxt(MCExecContext &ctxt, MCExecValue &r_value)
 		return;
     }
 
+    // OXT-Beyond: a script may say "is a a" or "is not an among", which names
+    //   no type. It compiles, and has nothing to compare with: the first read a
+    //   left operand that is not there, which ended the engine.
+    if (valid == IV_AMONG ||
+        (valid == IV_UNDEFINED && left == nullptr && (form == IT_NORMAL || form == IT_NOT)))
+    {
+        ctxt . LegacyThrow(EE_IS_BADRIGHT);
+        return;
+    }
+
     // Implementation of 'is a <type>'
     if (valid != IV_UNDEFINED)
     {
