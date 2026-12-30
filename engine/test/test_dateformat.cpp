@@ -367,7 +367,8 @@ TEST_F(dateformat, forms_of_macos)
 {
 	EXPECT_EQ(Unicode("M/d/yy"), "%#m/%#d/%y");
 	EXPECT_EQ(Unicode("EEEE, MMMM d, y"), "%A, %B %#d, %Y");
-	EXPECT_EQ(Unicode("h:mm:ss\xE2\x80\xAF" "a"), "%#I:%M:%S\xE2\x80\xAF%p");
+	// (the narrow space of macOS 13 and later is a plain one here)
+	EXPECT_EQ(Unicode("h:mm:ss\xE2\x80\xAF" "a"), "%#I:%M:%S %p");
 	EXPECT_EQ(Unicode("dd.MM.yy"), "%d.%m.%y");
 	EXPECT_EQ(Unicode("EEEE, d. MMMM y"), "%A, %#d. %B %Y");
 	EXPECT_EQ(Unicode("EEEE, d 'de' MMMM 'de' y"), "%A, %#d de %B de %Y");
@@ -377,8 +378,16 @@ TEST_F(dateformat, forms_of_macos)
 	EXPECT_EQ(Unicode("K:mm"), "%#J:%M");
 	EXPECT_EQ(Unicode("d 'at"), "%#d at");
 
-	// Chinese has words for the times of the day, which there is nothing for here
-	EXPECT_EQ(Unicode("Bh:mm"), "-");
+	// Danish, Finnish, Chinese in Taiwan, Japanese, Hebrew and Thai
+	EXPECT_EQ(Unicode("EEEE 'den' d. MMMM y"), "%A den %#d. %B %Y");
+	EXPECT_EQ(Unicode("cccc d. MMMM y"), "%A %#d. %B %Y");
+	EXPECT_EQ(Unicode("ccc d.M."), "%a %#d.%#m.");
+	EXPECT_EQ(Unicode("Bh:mm"), "%p%#I:%M");
+	EXPECT_EQ(Unicode("y\xE5\xB9\xB4M\xE6\x9C\x88" "d\xE6\x97\xA5" "EEEE"), "%Y\xE5\xB9\xB4%#m\xE6\x9C\x88%#d\xE6\x97\xA5%A");
+	EXPECT_EQ(Unicode("EEEE, d \xD7\x91MMMM y"), "%A, %#d \xD7\x91%B %Y");
+	EXPECT_EQ(Unicode("HH:mm \xE0\xB8\x99."), "%H:%M \xE0\xB8\x99.");
+
+	EXPECT_EQ(Unicode("c d"), "-");
 	EXPECT_EQ(Unicode("k:mm"), "-");
 	EXPECT_EQ(Unicode("w y"), "-");
 }

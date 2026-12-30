@@ -22,10 +22,28 @@ put the weekdayNames into field "Weekdays"
 Example:
 if it is not among the lines of the system weekdayNames then beep
 
+Example:
+-- the days of a week that begins on Monday
+local tDays
+put the system weekdayNames into tDays
+put return & line 1 of tDays after tDays
+delete line 1 of tDays
+
+Example:
+-- the name of today's weekday
+local tToday
+put the date into tToday
+convert tToday to dateItems
+put line (item 7 of tToday) of the system weekdayNames
+
 Returns:
 The <weekdayNames> <function> returns a set of seven day names, one per
 line. The weekdayNames form returns the full name of each day, as used
 in the long date.
+
+The first line is always Sunday and the last one Saturday, in every
+language and region, also where the week begins on Monday. The number of
+a line is the number that the <dateItems> have for that day.
 
 The long weekdayNames form returns the same result as the weekdayNames
 form. 
@@ -48,7 +66,7 @@ preferences. If the useSystemDate is false or you specify the english
 weekdayNames, the list of names is provided in English.
 
 References: function (control structure), dateFormat (function),
-date (function), function (glossary), property (glossary), return (glossary),
+dateItems (keyword), date (function), function (glossary), property (glossary), return (glossary),
 useSystemDate (property)
 
 Tags: math

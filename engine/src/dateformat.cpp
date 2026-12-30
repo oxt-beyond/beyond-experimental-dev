@@ -35,10 +35,10 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 namespace
 {
 
-// The C library's isspace() and isalpha() are for the characters up to 0xFF. On Linux they
-// read past the end of their table for any other, and took what they found there for an
-// answer: the second letter of the Hindi word for PM was a space, and a time with it could
-// not be read again. (Those of macOS know all characters.)
+// The C library's isspace() is for the characters up to 0xFF. On Linux it read past the end
+// of its table for any other, and took what it found there for an answer: the second letter
+// of the Hindi word for PM was a space, and a time with it could not be read again. (That of
+// macOS knows all characters.)
 bool is_space(unichar_t p_char)
 {
 #if !defined(__APPLE__)
@@ -48,13 +48,11 @@ bool is_space(unichar_t p_char)
 	return isspace(p_char) != 0;
 }
 
-bool is_letter(unichar_t p_char)
+// Whether it stands for a part of a date in a pattern of macOS. Those of other alphabets
+// are words, which need no quotes there
+bool is_pattern_letter(unichar_t p_char)
 {
-#if !defined(__APPLE__)
-	if (p_char > 0xFF)
-		return false;
-#endif
-	return isalpha(p_char) != 0;
+	return (p_char >= 'a' && p_char <= 'z') || (p_char >= 'A' && p_char <= 'Z');
 }
 
 bool is_digit(unichar_t p_char)
@@ -667,8 +665,13 @@ static const char *code_for_letters(MCDateTimePattern p_kind, unichar_t p_letter
 		switch (p_letter)
 		{
 		case 'E': return p_count < 4 ? "%a" : "%A";
+		// The weekday where it stands alone, as Finnish has it. (One or two are its number)
+		case 'c': return p_count < 3 ? nil : p_count == 3 ? "%a" : "%A";
 		case 'K': return t_one ? "%#J" : "%J";
-		case 'a': return "%p";
+		// Chinese in Taiwan has words for more times of the day ("B"). Its two for before and
+		// after noon are used in their place
+		case 'a':
+		case 'B': return "%p";
 		// The era and the time zone, which no date or time has here
 		case 'G':
 		case 'Z': return "";
@@ -713,9 +716,13 @@ bool MCDateTimeFormatFromPattern(MCDateTimePattern p_kind, MCStringRef p_pattern
 			continue;
 		}
 
-		// A part that dates and times do not have here, such as the week or a word for the
-		// time of day
-		if (p_kind == MCDateTimePattern::kUnicode && is_letter(t_char))
+		// The narrow space that macOS 13 and later have before AM and PM is the plain one that
+		// scripts look for, and that was there before
+		if (p_kind == MCDateTimePattern::kUnicode && t_char == 0x202F)
+			t_char = ' ';
+
+		// A part that dates and times do not have here, such as the week
+		if (p_kind == MCDateTimePattern::kUnicode && is_pattern_letter(t_char))
 			return false;
 
 		for (; t_count > 0; t_count--)

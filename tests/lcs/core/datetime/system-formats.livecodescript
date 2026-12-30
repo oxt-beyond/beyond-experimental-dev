@@ -20,8 +20,9 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 The system's forms of dates and times: "the system date", "convert ... to short
 system time", the system monthNames. They follow the settings of whoever uses the
 computer, so what every platform is asked here is what holds with any setting. On
-Linux the language is a variable of the environment, and an engine that is started
-with another one says what it writes then (_system-formats.livecodescript).
+Linux the language is a variable of the environment, and on macOS a program can be
+started with another one: such an engine says what it writes then
+(_system-formats.livecodescript).
 */
 
 constant kDate = "2026,3,5,14,7,9,5"
@@ -135,12 +136,9 @@ end TestNamesInTheLongDate
 
 ////////////////////////////////////////////////////////////////////////////////
 
--- What an engine says that was started with a language: _system-formats.livecodescript.
--- Every Linux has the language "C". For another one this computer needs what its
--- package manager calls "locales": the result is "skip" where it has it not
-private function _InLanguage pLanguage
-   local tFolder, tStack, tOptions, tEngine, tAnswers, tLine, tCommand
-   TestSkipIfNot "platform", "Linux"
+-- What an engine says that was started with a language: _system-formats.livecodescript
+private function _Answers pCommand, pArguments
+   local tStack, tOptions, tEngine, tAnswers, tLine
    put the effective filename of me into tStack
    set the itemDelimiter to slash
    put "_system-formats.livecodescript" into item -1 of tStack
@@ -148,6 +146,19 @@ private function _InLanguage pLanguage
    set the itemDelimiter to ":"
    -- (the address is <host>:<engine path>)
    put item 2 to -1 of the address into tEngine
+   get shell(pCommand && format("exec \"%s\" %s \"%s\"", tEngine, tOptions, tStack) && pArguments)
+   repeat for each line tLine in textDecode(it, "UTF-8")
+      TestDiagnostic tLine
+      put char (offset(": ", tLine) + 2) to -1 of tLine into tAnswers[char 1 to (offset(": ", tLine) - 1) of tLine]
+   end repeat
+   return tAnswers
+end _Answers
+
+-- On Linux. Every one has the language "C". For another one this computer needs what its
+-- package manager calls "locales": the result is "skip" where it has it not
+private function _InLanguage pLanguage
+   local tFolder, tAnswers, tCommand
+   TestSkipIfNot "platform", "Linux"
    if pLanguage is not "C" then
       put TestMakeFolder() into tFolder
       get shell(format("localedef -i %s -f UTF-8 '%s/%s.UTF-8' 2>&1", pLanguage, tFolder, pLanguage))
@@ -160,14 +171,16 @@ private function _InLanguage pLanguage
    else
       put "LC_ALL=C" into tCommand
    end if
-   get shell(tCommand && format("exec \"%s\" %s \"%s\"", tEngine, tOptions, tStack))
+   put _Answers(tCommand) into tAnswers
    if tFolder is not empty then TestRemoveFolder tFolder
-   repeat for each line tLine in textDecode(it, "UTF-8")
-      TestDiagnostic tLine
-      put char (offset(": ", tLine) + 2) to -1 of tLine into tAnswers[char 1 to (offset(": ", tLine) - 1) of tLine]
-   end repeat
    return tAnswers
 end _InLanguage
+
+-- On macOS, with the language and the region that System Settings would have
+private function _OnMacIn pLanguage, pRegion
+   TestSkipIfNot "platform", "MacOS"
+   return _Answers(empty, format("-AppleLanguages '(%s)' -AppleLocale %s", pLanguage, pRegion))
+end _OnMacIn
 
 on TestEnglish
    local tSays
@@ -246,3 +259,78 @@ on TestHindi
    TestAssertIs "read back", tSays["read back"], "14,7,0|14,7,9|2026,3,5|2026,3,5"
    TestAssertIs "read without its form", tSays["read without its form"], "14,7,9|2026,3,5,14,7,0,5"
 end TestHindi
+
+-- On macOS 15 all of these were the English of the United States, in any language
+on TestMacDanish
+   local tSays
+   put _OnMacIn("da-DK", "da_DK") into tSays
+   TestAssertIs "days", _Items(tSays["days"]), \
+         "s" & numToCodepoint(0xF8) & "ndag,mandag,tirsdag,onsdag,torsdag,fredag,l" & numToCodepoint(0xF8) & "rdag"
+   TestAssertIs "months", item 1 to 3 of _Items(tSays["months"]), "januar,februar,marts"
+   TestAssertIs "times", tSays["times"], \
+         "14.07|09.05|00.30|12.00|14.07|09.05|00.30|12.00|14.07.09|09.05.00|00.30.01|12.00.59"
+   TestAssertIs "times of 24 hours", tSays["24-hour times"], "14.07|00.30|14.07.09|00.30.01"
+   set the itemDelimiter to "|"
+   TestAssertIs "short date", item 1 of tSays["dates"], "05.03.2026"
+   TestAssertIs "long date", item 3 of tSays["dates"], "torsdag den 5. marts 2026"
+   TestAssertIs "read back", tSays["read back"], "14,7,0|14,7,9|2026,3,5|2026,3,5"
+   TestAssertIs "read without its form", tSays["read without its form"], "14,7,9|2026,3,5,14,7,0,5"
+end TestMacDanish
+
+-- A Mac in English in Denmark: English names, and the dates and times of Denmark
+on TestMacEnglishInDenmark
+   local tSays
+   put _OnMacIn("en-DK", "en_DK") into tSays
+   TestAssertIs "days", _Items(tSays["days"]), "Sunday,Monday,Tuesday,Wednesday,Thursday,Friday,Saturday"
+   set the itemDelimiter to "|"
+   TestAssertIs "short date", item 1 of tSays["dates"], "05/03/2026"
+   TestAssertIs "long date", item 3 of tSays["dates"], "Thursday, 5 March 2026"
+   TestAssertIs "short time", item 1 of tSays["times"], "14.07"
+end TestMacEnglishInDenmark
+
+-- What a Mac in the United States says is what it said with the fault, too, with a plain
+-- space before AM and PM and with 24 hours where a script asks for them
+on TestMacEnglish
+   local tSays
+   put _OnMacIn("en-US", "en_US") into tSays
+   TestAssertIs "times", tSays["times"], \
+         "2:07 PM|9:05 AM|12:30 AM|12:00 PM|" & \
+         "2:07 PM|9:05 AM|12:30 AM|12:00 PM|" & \
+         "2:07:09 PM|9:05:00 AM|12:30:01 AM|12:00:59 PM"
+   TestAssertIs "times of 24 hours", tSays["24-hour times"], "14:07|00:30|14:07:09|00:30:01"
+   TestAssertIs "dates", tSays["dates"], "3/5/26|Thu, Mar 5, 2026|Thursday, March 5, 2026"
+   TestAssertIs "days", _Items(tSays["days"]), "Sunday,Monday,Tuesday,Wednesday,Thursday,Friday,Saturday"
+   TestAssertIs "read back", tSays["read back"], "14,7,0|14,7,9|2026,3,5|2026,3,5"
+end TestMacEnglish
+
+-- A language that the engine's own texts are not in, for which macOS says "English in
+-- Poland"
+on TestMacPolish
+   local tSays
+   put _OnMacIn("pl-PL", "pl_PL") into tSays
+   TestAssertIs "days", _Items(tSays["days"]), "niedziela,poniedzia" & numToCodepoint(0x142) & "ek,wtorek," & \
+         numToCodepoint(0x15B) & "roda,czwartek,pi" & numToCodepoint(0x105) & "tek,sobota"
+   set the itemDelimiter to "|"
+   TestAssertIs "long date", item 3 of tSays["dates"], "czwartek, 5 marca 2026"
+   TestAssertIs "read back", tSays["read back"], "14,7,0|14,7,9|2026,3,5|2026,3,5"
+end TestMacPolish
+
+-- Finnish has names of its own for days that stand alone, as they do in its long date
+on TestMacFinnish
+   local tSays
+   put _OnMacIn("fi-FI", "fi_FI") into tSays
+   TestAssertIs "days", _Items(tSays["days"]), "sunnuntai,maanantai,tiistai,keskiviikko,torstai,perjantai,lauantai"
+   set the itemDelimiter to "|"
+   TestAssertIs "long date", item 3 of tSays["dates"], "torstai 5. maaliskuuta 2026"
+   TestAssertIs "read back", tSays["read back"], "14,7,0|14,7,9|2026,3,5|2026,3,5"
+end TestMacFinnish
+
+-- Chinese in Taiwan writes the time of day with more words than two
+on TestMacChineseInTaiwan
+   local tSays
+   put _OnMacIn("zh-Hant-TW", "zh_TW") into tSays
+   set the itemDelimiter to "|"
+   TestAssertIs "Sunday", item 1 of tSays["days"], numToCodepoint(0x661F) & numToCodepoint(0x671F) & numToCodepoint(0x65E5)
+   TestAssertIs "short time", item 1 of tSays["times"], numToCodepoint(0x4E0B) & numToCodepoint(0x5348) & "2:07"
+   TestAssertIs "read back", tSays["read back"], "14,7,0|14,7,9|2026,3,5|2026,3,5"
+end TestMacChineseInTaiwan
