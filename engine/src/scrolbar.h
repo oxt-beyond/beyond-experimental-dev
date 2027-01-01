@@ -125,6 +125,7 @@ public:
 	void drawticks(OXTDC *dc, OXTRectangle &thumb);
 	void drawverticalticks(OXTDC *dc, OXTRectangle &thumb);
 	uint2 countmarkparts(uint2 p_length) const;
+	void updateorientation(void);
 	void compute_barsize();
 	OXTRectangle compute_bar();
 	OXTRectangle compute_thumb(real8 pos);
