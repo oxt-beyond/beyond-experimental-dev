@@ -567,7 +567,7 @@ static bool var_setonpath(OXTExecContext& ctxt, OXTContainer& p_var, OXTNameRef 
     
     return p_var.getvar()->set(ctxt,
                                p_value,
-                               {t_full_path.Ptr(), t_full_path.Size()});
+                               t_full_path.Span());
 }
 
 static bool var_evalonpath(OXTExecContext& ctxt, OXTContainer& p_var, OXTNameRef p_key, OXTValueRef& r_value)
@@ -577,7 +577,7 @@ static bool var_evalonpath(OXTExecContext& ctxt, OXTContainer& p_var, OXTNameRef
         return false;
     
     return p_var.getvar()->eval(ctxt,
-                                {t_full_path.Ptr(), t_full_path.Size()},
+                                t_full_path.Span(),
                                 r_value);
 }
 
