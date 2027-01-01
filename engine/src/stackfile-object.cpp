@@ -135,7 +135,8 @@ IO_stat OXTObject::load(IO_handle stream, uint32_t version)
 			if ((stat = IO_read_uint2(&fontstyle, stream)) != IO_NORMAL)
 				return checkloadstat(stat);
             OXTAutoStringRef t_fontname;
-            /* UNCHECKED */ OXTStringCreateWithCString(*fontname, &t_fontname);
+            if (!OXTStringCreateWithCString(*fontname, &t_fontname))
+                return checkloadstat(IO_ERROR);
 			setfontattrs(*t_fontname, fontsize, fontstyle);
 		}
 	}
@@ -166,6 +167,15 @@ IO_stat OXTObject::load(IO_handle stream, uint32_t version)
 	{
 		colors = new (nothrow) OXTColor[ncolors];
 		colornames = new (nothrow) OXTStringRef[ncolors];
+		if (colors == nil || colornames == nil)
+		{
+			delete[] colors;
+			colors = nil;
+			delete[] colornames;
+			colornames = nil;
+			ncolors = 0;
+			return checkloadstat(IO_ERROR);
+		}
 		for (i = 0 ; i < ncolors ; i++)
 		{
 			if ((stat = IO_read_mccolor(colors[i], stream)) != IO_NORMAL)
@@ -192,7 +202,7 @@ IO_stat OXTObject::load(IO_handle stream, uint32_t version)
 	npatterns &= 0x0F;
 	if (npatterns > 0)
 	{
-		/* UNCHECKED */ OXTMemoryNewArray(npatterns, patterns);
+		OXTMust(OXTMemoryNewArray(npatterns, patterns));
 		for (i = 0 ; i < npatterns ; i++)
 			if ((stat = IO_read_uint4(&patterns[i].id, stream)) != IO_NORMAL)
 				return checkloadstat(stat);
@@ -269,10 +279,10 @@ IO_stat OXTObject::load(IO_handle stream, uint32_t version)
 			// The upshot is that the inputstream is told about the full length, but
 			// we pass t_length - 1 to extendedload (after adjusting for script). We
 			// then verify we've read a nice NUL byte at the end.
-			OXTObjectInputStream *t_stream = nil;
+			OXTAutoPointer<OXTObjectInputStream> t_stream;
             // SN-2014-03-27 [[ Bug 11993 ]] 7.0 file format doesn't put the nil byte needed for decryption
             // We need to provide the information to the ObjectInputStream
-			/* UNCHECKED */ OXTStackSecurityCreateObjectInputStream(stream, t_length, version >= kOXTStackFileFormatVersion_7_0, t_stream);
+			OXTMust(OXTStackSecurityCreateObjectInputStream(stream, t_length, version >= kOXTStackFileFormatVersion_7_0, &t_stream));
 			if (version < kOXTStackFileFormatVersion_7_0)
 			{
 				t_length -= 1;
@@ -295,7 +305,7 @@ IO_stat OXTObject::load(IO_handle stream, uint32_t version)
 			}
 
 			if (stat == IO_NORMAL && t_length > 0)
-				stat = extendedload(*t_stream, version, t_length);
+				stat = extendedload(**t_stream, version, t_length);
 
 			// Read the implicit nul byte
 			if (version < kOXTStackFileFormatVersion_7_0 && stat == IO_NORMAL)
@@ -309,8 +319,6 @@ IO_stat OXTObject::load(IO_handle stream, uint32_t version)
 			// Make sure we flush the rest of the (unknown) stream
 			if (stat == IO_NORMAL)
 				stat = checkloadstat(t_stream -> Flush());
-			
-			delete t_stream;
 		}
 		
 		if (stat != IO_NORMAL)
@@ -594,17 +602,15 @@ IO_stat OXTObject::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32
 
 			if (stat == IO_NORMAL)
 			{
-				OXTObjectOutputStream *t_stream = nil;
-				/* UNCHECKED */ OXTStackSecurityCreateObjectOutputStream(stream, t_stream);
+				OXTAutoPointer<OXTObjectOutputStream> t_stream;
+				OXTMust(OXTStackSecurityCreateObjectOutputStream(stream, &t_stream));
 				getstack() -> unsecurescript(this);
 				stat = t_stream -> WriteStringRefNew(_getscript(), false);
 				getstack() -> securescript(this);
 				if (stat == IO_NORMAL)
-					stat = extendedsave(*t_stream, p_part, p_version);
+					stat = extendedsave(**t_stream, p_part, p_version);
 				if (stat == IO_NORMAL)
 					stat = t_stream -> Flush(true);
-				
-				delete t_stream;
 			}
 			if (stat == IO_NORMAL)
 				stat = IO_write_uint1(0, stream);
@@ -641,13 +647,12 @@ IO_stat OXTObject::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32
 			stat = IO_write_uint4(t_length_offset, stream);
 			if (stat == IO_NORMAL)
 			{
-				OXTObjectOutputStream *t_stream = nil;
-				/* UNCHECKED */ OXTStackSecurityCreateObjectOutputStream(stream, t_stream);
+				OXTAutoPointer<OXTObjectOutputStream> t_stream;
+				OXTMust(OXTStackSecurityCreateObjectOutputStream(stream, &t_stream));
 				if (stat == IO_NORMAL)
-					stat = extendedsave(*t_stream, p_part, p_version);
+					stat = extendedsave(**t_stream, p_part, p_version);
 				if (stat == IO_NORMAL)
 					stat = t_stream -> Flush(true);
-				delete t_stream;
 			}
 			if (stat == IO_NORMAL)
 			{
@@ -1346,7 +1351,11 @@ IO_stat OXTObject::loadpropsets(IO_handle stream, uint32_t version)
 				return checkloadstat(stat);
 			
 			OXTObjectPropertySet *v = nullptr;
-			/* UNCHECKED */ OXTObjectPropertySet::createwithname_nocopy(pname, v);
+			if (!OXTObjectPropertySet::createwithname_nocopy(pname, v))
+			{
+				OXTValueRelease(pname);
+				return checkloadstat(IO_ERROR);
+			}
 			if (p != nil)
 			{
 				p->setnext(v);
@@ -1453,7 +1462,7 @@ IO_stat OXTObject::loadpropsets_legacy(IO_handle stream)
 			if (p -> getnext() != NULL)
 			{
 				p = p -> getnext();
-				/* UNCHECKED */ p -> changename_nocopy(pname);
+				p -> changename_nocopy(pname);
 			}
 			else
 			{

@@ -157,7 +157,8 @@ public:
 	void importattrs(const OXTFieldCharacterStyle& x_style);
 	
 	// MW-2012-03-04: [[ StackFile5500 ]] Measure the size of the serialized attributes.
-	uint32_t measureattrs(uint32_t p_version);
+	// False, and the script is told, if there is no memory to find it out.
+	bool measureattrs(uint32_t p_version, uint32_t& r_size);
 
 	Boolean getshift(int2 &out);
 	void setshift(int2 in);

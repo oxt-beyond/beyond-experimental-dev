@@ -36,6 +36,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "objectstream.h"
 #include "globals.h"
 #include "stackfileformat.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -55,6 +56,23 @@ OXTStringRef *OXTImage::s_control_color_names;
 uint16_t OXTImage::s_control_pixmap_count;
 OXTPatternInfo *OXTImage::s_control_pixmapids;
 uint16_t OXTImage::s_control_color_flags;
+
+void OXTImage::forgetcontrolcolors(void)
+{
+	delete[] s_control_colors; /* Allocated with new[] */
+	s_control_colors = nil;
+	if (s_control_color_names != nil)
+		for (uint32_t i = 0; i < s_control_color_count; i++)
+			OXTValueRelease(s_control_color_names[i]);
+	delete[] s_control_color_names; /* Allocated with new[] */
+	s_control_color_names = nil;
+	s_control_color_count = 0;
+	OXTMemoryDeleteArray(s_control_pixmapids);
+	s_control_pixmapids = nil;
+	s_control_pixmap_count = 0;
+	s_control_color_flags = 0;
+	s_have_control_colors = false;
+}
 
 IO_stat OXTImage::extendedsave(OXTObjectOutputStream& p_stream, uint4 p_part, uint32_t p_version)
 {
@@ -183,7 +201,7 @@ IO_stat OXTImage::extendedload(OXTObjectInputStream& p_stream, uint32_t p_versio
             if (t_stat == IO_NORMAL)
 			{
 				s_control_colors = new (nothrow) OXTColor[s_control_color_count];
-				s_control_color_names = new (nothrow) OXTStringRef[s_control_color_count];
+				s_control_color_names = new (nothrow) OXTStringRef[s_control_color_count]();
 				if (nil == s_control_colors || nil == s_control_color_names)
 					t_stat = checkloadstat(IO_ERROR);
 			}
@@ -235,10 +253,7 @@ IO_stat OXTImage::extendedload(OXTObjectInputStream& p_stream, uint32_t p_versio
 	{
 		// OXT-Beyond: (they stayed the colours of the next image, of any stack,
 		//   whose load gave them back a second time: signal 11 or 6)
-		delete[] s_control_colors;
-		s_control_colors = nil;
-		delete[] s_control_color_names;
-		s_control_color_names = nil;
+		forgetcontrolcolors();
 	}
 
 	return t_stat;
@@ -456,17 +471,7 @@ IO_stat OXTImage::load(IO_handle stream, uint32_t version)
 	resizequality = INTERPOLATION_BOX;
 	
 	// MW-2013-09-05: [[ Bug 11127 ]] Make sure the control color statics are reset.
-	// OXT-Beyond: (with delete[], as extendedload made them with new[])
-	delete[] s_control_colors;
-	s_control_colors = nil;
-	delete[] s_control_color_names;
-	s_control_color_names = nil;
-	s_control_color_count = 0;
-	s_control_pixmap_count = 0;
-	OXTMemoryDeleteArray(s_control_pixmapids);
-	s_control_pixmapids = nil;
-	s_control_color_flags = 0;
-	s_have_control_colors = false;
+	forgetcontrolcolors();
 	
 	if ((stat = OXTObject::load(stream, version)) != IO_NORMAL)
 		return stat;
@@ -485,7 +490,9 @@ IO_stat OXTImage::load(IO_handle stream, uint32_t version)
 		if ((stat = IO_read_stringref_new(&t_filename, stream, version >= kOXTStackFileFormatVersion_7_0)) != IO_NORMAL)
 			return stat;
 
-		/* UNCHECKED */ setfilename(*t_filename);
+		// (An image whose file is not there has its name nevertheless)
+		if (!setfilename(*t_filename) && OXTNoMemoryIsWhy())
+			OXTNoMemoryTellScript();
 	}
 	else
 		if (ncolors || flags & F_COMPRESSION || flags & F_TRUE_COLOR)
@@ -526,7 +533,9 @@ IO_stat OXTImage::load(IO_handle stream, uint32_t version)
 						// OXT-Beyond: (with new[], as OXTObject::load made the colours and as
 						//   they are freed below; this was a realloc of them)
 						OXTColor *t_colors = new (nothrow) OXTColor[ncolors + 1];
-						if (t_colors != nil)
+						if (t_colors == nil)
+							stat = IO_ERROR;
+						else
 						{
 							if (ncolors != 0)
 								OXTMemoryCopy(t_colors, colors, sizeof(OXTColor) * ncolors);
