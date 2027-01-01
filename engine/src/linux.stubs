@@ -379,10 +379,14 @@ cairo libcairo.so.2
 	cairo_fill: (pointer) -> ()
 	cairo_create: (pointer) -> (pointer)
 	cairo_image_surface_create: (integer, integer, integer) -> (pointer)
+	cairo_image_surface_create_for_data: (pointer, integer, integer, integer, integer) -> (pointer)
 	cairo_image_surface_get_data: (pointer) -> (pointer)
 	cairo_image_surface_get_stride: (pointer) -> (integer)
+	cairo_set_source_surface: (pointer, pointer, double, double) -> ()
 	cairo_surface_destroy: (pointer) -> ()
+	cairo_surface_finish: (pointer) -> ()
 	cairo_surface_flush: (pointer) -> ()
+	cairo_surface_status: (pointer) -> (integer)
 
 # What draws a glyph that is painted (libgraphics/src/lnxtext.cpp)
 cairo_ft libcairo.so.2

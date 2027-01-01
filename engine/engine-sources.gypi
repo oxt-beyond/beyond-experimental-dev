@@ -1550,6 +1550,7 @@
 			'test/test_desktop_stack.cpp',
 			'test/test_linux_encodings.cpp',
 			'test/test_linux_events.cpp',
+			'test/test_linux_pictures.cpp',
 			'test/test_linux_screens.cpp',
 			'test/test_linux_theme.cpp',
 			'test/test_mac_appkit.mm',

@@ -62,6 +62,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <sys/shm.h>
 
 #include <algorithm>
+#include <memory>
 #include <string>
 
 #include <libgnomevfs/gnome-vfs.h>
@@ -967,26 +968,69 @@ void OXTScreenDC::destroyimage(OXTBitmap *image)
     g_object_unref(image);
 }
 
-#ifndef _LINUX_GTK3
-void OXTScreenDC::putimage(Drawable d, OXTBitmap *source, int2 sx, int2 sy,
-                          int2 dx, int2 dy, uint2 w, uint2 h)
-{
-	if (d == nil)
-		return;
+////////////////////////////////////////////////////////////////////////////////
 
-    // If we use gdk_draw_pixbuf, the pixbuf gets blended with the existing
-    // contents of the window - something that we definitely do not want. We
-    // need to use Cairo directly to do the drawing to the window surface.
-    cairo_t *t_cr = gdk_cairo_create(d);
-    cairo_set_operator(t_cr, CAIRO_OPERATOR_SOURCE);
-    cairo_rectangle(t_cr, dx, dy, w, h);
-    cairo_clip(t_cr);
-    gdk_cairo_set_source_pixbuf(t_cr, source, dx-sx, dy-sy);
-    cairo_paint(t_cr);
-    cairo_destroy(t_cr);
+// The pixel of a picture as cairo has it: its parts in another order, each multiplied with how
+// opaque it is. (Rounded as GDK does it)
+static inline uint32_t OXTLinuxGetCairoPixel(const guchar *p_pixel)
+{
+    const uint32_t t_alpha = p_pixel[3];
+    auto t_multiplied = [t_alpha](uint32_t p_part)
+    {
+        const uint32_t t_product = p_part * t_alpha + 128;
+        return (t_product + (t_product >> 8)) >> 8;
+    };
+    return t_alpha << 24 | t_multiplied(p_pixel[0]) << 16 | t_multiplied(p_pixel[1]) << 8 | t_multiplied(p_pixel[2]);
 }
 
-#endif
+bool OXTLinuxDrawPicture(cairo_t *p_context, GdkPixbuf *p_picture, int32_t p_x, int32_t p_y, size_t p_most_pixels)
+{
+    const int t_width = gdk_pixbuf_get_width(p_picture);
+    const int t_height = gdk_pixbuf_get_height(p_picture);
+
+    // As many rows at once as p_most_pixels are, and fewer where there is no memory for those
+    int t_rows = int(OXTClamp(p_most_pixels / t_width, size_t(1), size_t(t_height)));
+    std::unique_ptr<uint32_t[]> t_pixels;
+    for (;; t_rows /= 2)
+    {
+        t_pixels . reset(new (nothrow) uint32_t[size_t(t_width) * t_rows]);
+        if (t_pixels != nullptr)
+            break;
+        if (t_rows == 1)
+            return false;
+    }
+
+    const guchar *t_row = gdk_pixbuf_get_pixels(p_picture);
+    const int t_stride = gdk_pixbuf_get_rowstride(p_picture);
+    for (int t_top = 0; t_top < t_height; t_top += t_rows)
+    {
+        const int t_piece_height = OXTMin(t_rows, t_height - t_top);
+        uint32_t *t_to = t_pixels . get();
+        for (int y = 0; y < t_piece_height; y++, t_row += t_stride)
+            for (int x = 0; x < t_width; x++)
+                *t_to++ = OXTLinuxGetCairoPixel(t_row + size_t(x) * 4);
+
+        cairo_surface_t *t_piece = cairo_image_surface_create_for_data((unsigned char *)t_pixels . get(), CAIRO_FORMAT_ARGB32,
+                                                                       t_width, t_piece_height, t_width * 4);
+        const bool t_is_made = cairo_surface_status(t_piece) == CAIRO_STATUS_SUCCESS;
+        if (t_is_made)
+        {
+            const double t_y = p_y + double(t_top);
+            cairo_set_source_surface(p_context, t_piece, p_x, t_y);
+            cairo_rectangle(p_context, p_x, t_y, t_width, t_piece_height);
+            cairo_fill(p_context);
+
+            // (The next piece has its pixels in the same place)
+            cairo_surface_finish(t_piece);
+        }
+        cairo_surface_destroy(t_piece);
+        if (!t_is_made)
+            return false;
+    }
+    return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////
 
 void OXTScreenDC::getbeep(uint4 which, int4& r_value)
 {
