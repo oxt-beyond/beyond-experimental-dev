@@ -1706,8 +1706,8 @@ uint1 OXTParagraph::fmovefocus(Field_translations type, bool p_force_logical)
 // Whether two indexes are seen at one point, as those before and behind a char that has no width
 bool OXTParagraph::IsSeenAt(findex_t p_index, findex_t p_other, uint2 fixedheight)
 {
-	OXTRectangle t_rect = getcursorrect(p_index, fixedheight, false);
-	OXTRectangle t_other = getcursorrect(p_other, fixedheight, false);
+	OXTParagraphCursorRect t_rect = getcursorrect(p_index, fixedheight, false);
+	OXTParagraphCursorRect t_other = getcursorrect(p_other, fixedheight, false);
 	return t_rect.x == t_other.x && t_rect.y == t_other.y;
 }
 
@@ -1778,7 +1778,7 @@ int2 OXTParagraph::setfocus(int4 x, int4 y, uint2 fixedheight,
 	}
 	else
 	{
-		int2 height = getheight(fixedheight);
+		int4 height = getheight(fixedheight);
 		if (y >= height)
 		{
 			if (extend)
@@ -1840,7 +1840,7 @@ int2 OXTParagraph::setfocus(int4 x, int4 y, uint2 fixedheight,
 
 	// MW-2012-01-08: [[ ParaStyles ]] Adjust the start of processing to
 	//   after any spacing.
-	uint2 ty;
+	int4 ty;
 	ty = computetopmargin();
 
 	OXTLine *lptr = lines;

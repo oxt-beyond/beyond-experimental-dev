@@ -918,7 +918,7 @@ void LayoutParagraph(OXTParagraph* p_paragraph, OXTFieldLayoutSettings &x_layout
         //  since what comes after it moves
         OXTField *t_field;
         t_field = x_layout_settings . field;
-        uint2 t_old_height, t_new_height;
+        int32_t t_old_height, t_new_height;
         t_old_height = p_paragraph -> getheight(t_field -> fixedheight);
         bool t_lines_changed;
         t_lines_changed = p_paragraph -> layout(x_layout_settings . all, true);
