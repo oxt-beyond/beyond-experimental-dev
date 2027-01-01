@@ -70,6 +70,29 @@ inline char *IntToStr(int p_value)
 //  INSTANCE HANDLING
 //
 
+// OXT-Beyond: keeps a browser while a command or function is in it
+class BrowserInUse
+{
+public:
+	explicit BrowserInUse(CWebBrowserBase *p_browser)
+		: m_browser(p_browser)
+	{
+		m_browser->m_users++;
+	}
+
+	~BrowserInUse(void)
+	{
+		if (--m_browser->m_users == 0 && m_browser->m_is_to_be_deleted)
+			delete m_browser;
+	}
+
+	BrowserInUse(const BrowserInUse&) = delete;
+	BrowserInUse& operator=(const BrowserInUse&) = delete;
+
+private:
+	CWebBrowserBase *m_browser;
+};
+
 class BrowserInstances
 {
 public:
@@ -187,7 +210,13 @@ void BrowserInstances::Delete(CWebBrowserBase *p_browser)
 		if (t_instance -> stack_id != NULL)
 			free(t_instance -> stack_id);
 
-		delete t_instance -> browser;
+		if (p_browser -> m_users == 0)
+			delete p_browser;
+		else
+		{
+			p_browser -> m_is_to_be_deleted = true;
+			p_browser -> Close();
+		}
 		delete t_instance;
 	}
 }
@@ -1346,7 +1375,7 @@ void revBrowserAddJavaScriptHandler(CWebBrowserBase *p_instance, char *p_args[],
 	{
 		if (p_arg_count != 1)
 		{
-			/* UNCHECKED */ OXTCStringClone("incorrect number of arguments", *r_result);
+			*r_result = istrdup("incorrect number of arguments");
 			t_success = false;
 		}
 	}
@@ -1357,7 +1386,7 @@ void revBrowserAddJavaScriptHandler(CWebBrowserBase *p_instance, char *p_args[],
 	*r_error = !t_success;
 	*r_pass = False;
 	if (*r_result == nil)
-		/* UNCHECKED */ OXTCStringClone("", *r_result);
+		*r_result = istrdup("");
 }
 
 // IM-2014-03-06: [[ revBrowserCEF ]] Removes the named handler function from the global liveCode JS object
@@ -1371,7 +1400,7 @@ void revBrowserRemoveJavaScriptHandler(CWebBrowserBase *p_instance, char *p_args
 	{
 		if (p_arg_count != 1)
 		{
-			/* UNCHECKED */ OXTCStringClone("incorrect number of arguments", *r_result);
+			*r_result = istrdup("incorrect number of arguments");
 			t_success = false;
 		}
 	}
@@ -1382,7 +1411,7 @@ void revBrowserRemoveJavaScriptHandler(CWebBrowserBase *p_instance, char *p_args
 	*r_error = !t_success;
 	*r_pass = False;
 	if (*r_result == nil)
-		/* UNCHECKED */ OXTCStringClone("", *r_result);
+		*r_result = istrdup("");
 }
 
 // Function:
@@ -1439,8 +1468,9 @@ void revBrowserGetProp(CWebBrowserBase *p_instance, char *args[], int nargs, cha
 		t_rect.width = t_right - t_left;
 		t_rect.height = t_bottom - t_top;
 
+		// (when there is no such window the rect stays as it is)
 		int t_success;
-		/* UNCHECKED */ WindowToStackRect(t_browser->GetWindowId(), &t_rect, &t_success);
+		WindowToStackRect(t_browser->GetWindowId(), &t_rect, &t_success);
 
         // AL-2013-11-01 [[ Bug 11289 ]] Use libcore methods to prevent potential buffer overflows in revbrowser
         OXTCStringFormat(result,"%d,%d,%d,%d", t_rect.x, t_rect.y, t_rect.x + t_rect.width, t_rect.y + t_rect.height);
@@ -1459,8 +1489,9 @@ void revBrowserGetProp(CWebBrowserBase *p_instance, char *args[], int nargs, cha
 		t_rect.width = t_right - t_left;
 		t_rect.height = t_bottom - t_top;
 
+		// (when there is no such window the rect stays as it is)
 		int t_success;
-		/* UNCHECKED */ WindowToStackRect(t_browser->GetWindowId(), &t_rect, &t_success);
+		WindowToStackRect(t_browser->GetWindowId(), &t_rect, &t_success);
 
         // AL-2013-11-01 [[ Bug 11289 ]] Use libcore methods to prevent potential buffer overflows in revbrowser
         OXTCStringFormat(result,"%d,%d,%d,%d", t_rect.x, t_rect.y, t_rect.x + t_rect.width, t_rect.y + t_rect.height);
@@ -1603,19 +1634,30 @@ void XBrowserGetProp(char *args[], int nargs, char **retstring, Bool *pass, Bool
 			*pass = False;
 			return;
 		}
-		else if (strcasecmp(args[0], "htmlimage") == 0)
+
+		// OXT-Beyond: (with the id of a browser after the rest, or of the one that is
+		// active. There may be none, which ended the engine)
+		bool t_is_image;
+		t_is_image = strcasecmp(args[0], "htmlimage") == 0;
+		int t_id_index;
+		t_id_index = t_is_image ? 2 : 1;
+		if (t_is_image ? nargs >= 2 : nargs <= 2)
 		{
-			revBrowserSnapshot(nargs == 3 ? s_browsers . GetInstance(atoi(args[2])) : s_browsers . GetActiveInstance(), &args[1], 1, retstring, pass, error);
-			return;
-		}
-		else if (nargs == 2)
-		{
-			revBrowserGetProp(s_browsers . GetInstance(atoi(args[1])), args, nargs - 1, retstring, pass, error);
-			return;
-		}
-		else if (nargs == 1)
-		{
-			revBrowserGetProp(s_browsers . GetActiveInstance(), args, nargs, retstring, pass, error);
+			CWebBrowserBase *t_browser;
+			t_browser = nargs == t_id_index + 1 ? s_browsers . GetInstance(atoi(args[t_id_index])) : s_browsers . GetActiveInstance();
+			if (t_browser == NULL)
+			{
+				*retstring = strdup(nargs == t_id_index + 1 ? "unknown browser id" : "no active browser");
+				*error = True;
+				*pass = False;
+				return;
+			}
+
+			BrowserInUse t_in_use(t_browser);
+			if (t_is_image)
+				revBrowserSnapshot(t_browser, &args[1], 1, retstring, pass, error);
+			else
+				revBrowserGetProp(t_browser, args, 1, retstring, pass, error);
 			return;
 		}
 	}
@@ -1666,8 +1708,9 @@ void revBrowserSetProp(CWebBrowserBase *p_instance, char *args[], int nargs, cha
 				t_rect.width = ((int)(t_right + 0.00000001)) - t_rect.x;
 				t_rect.height = ((int)(t_bottom + 0.00000001)) - t_rect.y;
 
+				// (when there is no such window the rect stays as it is)
 				int t_success;
-				/* UNCHECKED */ StackToWindowRect(t_browser->GetWindowId(), &t_rect, &t_success);
+				StackToWindowRect(t_browser->GetWindowId(), &t_rect, &t_success);
 
 				t_browser -> SetRect(t_rect.x, t_rect.y, t_rect.x + t_rect.width, t_rect.y + t_rect.height);
 			}
@@ -1802,6 +1845,7 @@ void XBrowserSetProp(char *args[], int nargs, char **retstring, Bool *pass, Bool
 		}
 	}
 
+	BrowserInUse t_in_use(t_browser);
 	revBrowserSetProp(t_browser, args, nargs, retstring, pass, error);
 }
 
@@ -1875,6 +1919,7 @@ template<BrowserHandler u_handler> void XBrowserWrapper(char *p_arguments[], int
 		}
 	}
 
+	BrowserInUse t_in_use(s_browsers . GetActiveInstance());
 	u_handler(s_browsers . GetActiveInstance(), &p_arguments[0], p_argument_count, r_result, r_pass, r_err);
 }
 
@@ -1905,6 +1950,7 @@ template<BrowserHandler u_handler> void XBrowserWrapper2(char *p_arguments[], in
 		}
 	}
 
+	BrowserInUse t_in_use(s_browsers . GetActiveInstance());
 	u_handler(s_browsers . GetActiveInstance(), &p_arguments[0], p_argument_count, r_result, r_pass, r_err);
 }
 
@@ -1921,7 +1967,10 @@ template<BrowserHandler u_handler> void revBrowserWrapper(char *p_arguments[], i
 	CWebBrowserBase *t_browser;
 	t_browser = s_browsers . GetInstance(atoi(p_arguments[0]));
 	if (t_browser != NULL)
+	{
+		BrowserInUse t_in_use(t_browser);
 		u_handler(t_browser, &p_arguments[1], p_argument_count - 1, r_result, r_pass, r_err);
+	}
 	else
 	{
 		*r_result = strdup("unknown browser id");

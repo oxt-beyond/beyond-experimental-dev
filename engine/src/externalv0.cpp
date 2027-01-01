@@ -52,6 +52,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "graphics_util.h"
 
 #include "external.h"
+#include "module-engine.h"
 #include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -71,7 +72,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 //  UTF-8 <-> native string functions.
 // MW-2017-02-14: [[ SysLibrary ]] Increment revision number to V5 for
 //  copy_native_path_of_module
-#define EXTERNAL_INTERFACE_VERSION 5
+// OXT-Beyond: V6 has runloop_break_wait
+#define EXTERNAL_INTERFACE_VERSION 6
 
 typedef struct _Xternal
 {
@@ -1155,6 +1157,16 @@ static char *runloop_wait(const char *arg1, const char *arg2,
 	return NULL;
 }
 
+// OXT-Beyond: End runloop_wait, from any thread, as what the external waits for has come.
+// (It went on until something else happened, such as a move of the mouse, or for a minute)
+static char *runloop_break_wait(const char *arg1, const char *arg2,
+                                const char *arg3, int *retval)
+{
+	OXTEngineRunloopBreakWait();
+	*retval = xresSucc;
+	return NULL;
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 // SN-2014-07-08: [[ UnicodeExternalsV0 ]] Add functions allowing UTF8-encoded parameter
 
@@ -1808,6 +1820,8 @@ XCB OXTcbs[] =
     /* V4 */ convert_to_native_from_utf8,
     
     /* V5 */ copy_native_path_of_module,
+
+    /* V6 */ runloop_break_wait,
 
 	NULL
 };

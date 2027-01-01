@@ -25,6 +25,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "cefbrowser.h"
 #include "cefbrowser_msg.h"
 #include "libbrowser_cef_quiet.h"
+#include "libbrowser_cef_result.h"
 #include "libbrowser_cef_source.h"
 #if defined(__linux__)
 #include "libbrowser_cef_desktop_lnx.h"
@@ -71,6 +72,19 @@ bool OXTCefStringToUtf8String(const CefString &p_cef_string, char *&r_u8_string)
 	return OXTCStringFromUnicode(reinterpret_cast<const unichar_t *>(p_cef_string.c_str()), r_u8_string);
 }
 
+// The same for what goes to a script. The caller frees it. It is nil when there is no
+// memory for it, and the script gets an empty text then, as from a page that has none.
+static char *OXTCefCopyText(const CefString &p_cef_string)
+{
+	char *t_text;
+	t_text = nil;
+	if (!OXTCefStringToUtf8String(p_cef_string, t_text))
+		return nil;
+	return t_text;
+}
+
+// (This also says false of a text that is not right UTF-8. What it gives back has
+// all that is right of it then)
 bool OXTCefStringFromUtf8String(const char *p_u8_string, cef_string_t *r_cef_string)
 {
 	return 0 != cef_string_from_utf8(p_u8_string, OXTCStringLength(p_u8_string), r_cef_string);
@@ -230,17 +244,11 @@ static bool __OXTCefBuildPath(const char *p_library_path,
     cef_string_t* r_string)
 {
     char *t_process_path = nullptr;
-    if (!__OXTCefAppendPath(p_library_path,
-        p_suffix,
-        t_process_path) ||
-        !OXTCefStringFromUtf8String(t_process_path,
-            r_string))
-    {
-        free(t_process_path);
-        return false;
-    }
+    bool t_success = __OXTCefAppendPath(p_library_path, p_suffix, t_process_path) &&
+        OXTCefStringFromUtf8String(t_process_path, r_string);
+    free(t_process_path);
 
-    return true;
+    return t_success;
 }
 
 #if defined(__linux__)
@@ -370,12 +378,14 @@ bool OXTCefInitialise(void)
         t_success = __OXTCefBuildPath(t_library_path, "locales", &t_settings.locales_dir_path);
     if (t_success)
         t_success = __OXTCefBuildPath(t_library_path, "", &t_settings.resources_dir_path);
+    free(t_library_path);
 
 	// (where none can be made there is still CEF's)
 	if (t_success && __OXTCefMakeFolder())
 	{
 		CefString(&t_settings.root_cache_path).FromString(s_cef_folder);
-		/* UNCHECKED */ OXTCefWriteQuietPreferences(s_cef_folder);
+		// (without them there is a browser too, one that calls more often)
+		OXTCefWriteQuietPreferences(s_cef_folder);
 	}
 
 	CefRefPtr<CefApp> t_app = new OXTRevBrowserCefApp();
@@ -437,8 +447,10 @@ bool OXTCefBrowserInitialise(void)
 
 	if (t_success)
 	{
+		// (without it Chromium would never do anything)
 		int t_result;
 		AddRunloopAction(OXTCefBrowserRunloopAction, nil, &s_runloop_action, &t_result);
+		t_success = t_result == EXTERNAL_SUCCESS;
 	}
 
 	s_cefbrowser_initialised = t_success;
@@ -471,7 +483,7 @@ void OXTCefBrowserFinalise(void)
 	// OXTCefFinalise();
 	
 	int t_result;
-	/* UNCHECKED */ RemoveRunloopAction(s_runloop_action, &t_result);
+	RemoveRunloopAction(s_runloop_action, &t_result);
 	s_runloop_action = nil;
 	
 	s_cefbrowser_initialised = false;
@@ -479,8 +491,10 @@ void OXTCefBrowserFinalise(void)
 
 void OXTCefIncrementInstanceCount(void)
 {
+	// (whoever opens a browser has looked at whether this can be done:
+	// OXTCefBrowserInstantiate)
 	if (s_instance_count == 0)
-		/* UNCHECKED */ OXTCefBrowserInitialise();
+		OXTCefBrowserInitialise();
 
 	s_instance_count++;
 }
@@ -497,112 +511,24 @@ void OXTCefDecrementInstanceCount(void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Utility class to hold a response from a request to the render process
 
-class OXTCefMessageResult
+// OXT-Beyond: lets the stacks run for a moment. Chromium works then too (it is a
+// runloop action), and so the page's answers come. Whether to go on waiting
+static bool OXTCefRunloopWait(void)
 {
-private:
-	bool m_have_result;
-	bool m_success;
+	int t_success;
+	t_success = EXTERNAL_SUCCESS;
+	RunloopWait(&t_success);
+	return t_success == EXTERNAL_SUCCESS;
+}
 
-	CefValueType m_result_type;
-
-	CefString m_result_string;
-	int m_result_int;
-
-public:
-	void SetResult(bool p_success, const CefString &p_result)
-	{
-		if (HaveResult())
-			Clear();
-
-		m_success = p_success;
-		m_result_string = p_result;
-		m_result_type = VTYPE_STRING;
-
-		m_have_result = true;
-	}
-
-	void SetResult(bool p_success, int p_result)
-	{
-		if (HaveResult())
-			Clear();
-
-		m_success = p_success;
-		m_result_int = p_result;
-		m_result_type = VTYPE_INT;
-
-		m_have_result = true;
-	}
-
-	bool HaveResult() { return m_have_result; }
-
-	bool GetResult(CefString &r_result) const
-	{
-		if (!m_success)
-			return false;
-
-		if (m_result_type == VTYPE_STRING)
-		{
-			r_result = m_result_string;
-			return true;
-		}
-
-		// convert to string
-
-		bool t_converted;
-		t_converted = false;
-
-		switch (m_result_type)
-		{
-		case VTYPE_INT:
-			{
-				char *t_tmp;
-				t_tmp = nil;
-
-				t_converted = OXTCStringFormat(t_tmp, "%d", m_result_int) &&
-					OXTCefStringFromUtf8String(t_tmp, r_result);
-
-				if (t_tmp != nil)
-					OXTCStringFree(t_tmp);
-			}
-			break;
-			case VTYPE_NULL:
-			case VTYPE_BOOL:
-			case VTYPE_DOUBLE:
-			case VTYPE_BINARY:
-			case VTYPE_STRING:
-			case VTYPE_DICTIONARY:
-			case VTYPE_LIST:
-			case VTYPE_INVALID:
-			default:
-				break;
-		}
-
-		return t_converted;
-	}
-
-	bool GetResult(int &r_result) const
-	{
-		if (!m_success)
-			return false;
-
-		if (m_result_type == VTYPE_INT)
-		{
-			r_result = m_result_int;
-			return true;
-		}
-
-		// convert to int
-		return false;
-	}
-
-	void Clear()
-	{
-		m_have_result = false;
-		m_result_string.ClearAndFree();
-	}
-};
+// Ends that, as what it waits for has come. It went on until something else happened,
+// such as a move of the mouse, or for a minute
+static void OXTCefRunloopBreakWait(void)
+{
+	int t_success;
+	RunloopBreakWait(&t_success);
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 // Browser client - receives callback messages from the browser
@@ -617,14 +543,19 @@ struct OXTCefErrorInfo
 	CefString error_message;
 };
 
-class OXTCefBrowserClient : public CefClient, CefLifeSpanHandler, CefRequestHandler, CefResourceRequestHandler, CefDownloadHandler, CefLoadHandler, CefContextMenuHandler, CefKeyboardHandler
+class OXTCefBrowserClient : public CefClient, CefLifeSpanHandler, CefRequestHandler, CefResourceRequestHandler, CefDownloadHandler, CefLoadHandler, CefContextMenuHandler, CefFrameHandler, CefKeyboardHandler
 {
 private:
 	int m_browser_id;
 
 	OXTCefBrowserBase *m_owner;
 
-	OXTCefMessageResult m_message_result;
+	// OXT-Beyond: what the page was asked and has not answered yet
+	// (libbrowser_cef_result.h). There was one place for all its answers, and a
+	// page that went away before it had answered left its handler waiting for good
+	OXTCefPendingResults m_pending_results;
+	// How many handlers wait for the html of a page, or for the page that replaces it
+	int m_source_waits = 0;
 	// (frame identifiers are strings since CEF 121)
 	std::map<CefString, OXTCefErrorInfo> m_load_error_frames;
 
@@ -682,13 +613,15 @@ public:
 	{
 		if (m_shows_error_page)
 			return kOXTCefErrorPageURL;
-		return p_frame->GetURL();
+		return p_frame != nil ? p_frame->GetURL() : CefString();
 	}
 
 	// IM-2014-07-21: [[ Bug 12296 ]] Method to allow owner to notify client of its deletion
 	void OnOwnerClosed(void)
 	{
 		m_owner = nil;
+		if (m_pending_results.EndAll() || m_source_waits > 0)
+			OXTCefRunloopBreakWait();
 	}
 
 	// Tell browser which callback interfaces we implement
@@ -697,6 +630,7 @@ public:
 	virtual CefRefPtr<CefDownloadHandler> GetDownloadHandler() override { return this; }
 	virtual CefRefPtr<CefLoadHandler> GetLoadHandler() override { return this; }
 	virtual CefRefPtr<CefContextMenuHandler> GetContextMenuHandler() override { return this; }
+	virtual CefRefPtr<CefFrameHandler> GetFrameHandler() override { return this; }
 	virtual CefRefPtr<CefKeyboardHandler> GetKeyboardHandler() override { return this; }
 
 	void AddIgnoreUrl(const CefString &p_url)
@@ -718,9 +652,62 @@ public:
 		return t_iter != m_ignore_urls.end();
 	}
 
-	OXTCefMessageResult &GetMessageResult()
+	// OXT-Beyond: send the page a request it answers with OXT_CEFMSG_RESULT.
+	// The answer goes to p_result
+	void SendRequest(CefRefPtr<CefFrame> p_frame, CefProcessId p_target, CefRefPtr<CefProcessMessage> p_message, CefRefPtr<OXTCefMessageResult> p_result)
 	{
-		return m_message_result;
+		CefString t_frame_id;
+		t_frame_id = p_frame->GetIdentifier();
+
+		CefRefPtr<CefListValue> t_args;
+		t_args = p_message->GetArgumentList();
+		t_args->SetInt(t_args->GetSize(), m_pending_results.Add(t_frame_id, p_result));
+
+		p_frame->SendProcessMessage(p_target, p_message);
+
+		// The frame may have gone just before the request was added, too early
+		// for OnFrameDestroyed to end it: the message then went nowhere
+		if (!p_frame->IsValid())
+			m_pending_results.EndFrame(t_frame_id);
+	}
+
+	// Waits for the html that the page in this frame was asked for. It never comes
+	// if the page is gone. (CEF keeps one that it could not ask yet with a frame that
+	// is still the browser's: a page whose process ended as it started.) Whether
+	// there is an answer, or the page is gone
+	bool WaitForSource(CefRefPtr<OXTCefMessageResult> p_result, const CefString &p_frame_id)
+	{
+		m_source_waits++;
+
+		bool t_success;
+		t_success = true;
+		while (t_success && m_owner != nil && !p_result->HaveResult() && !m_pending_results.IsPageGone(p_frame_id))
+			t_success = OXTCefRunloopWait();
+
+		m_source_waits--;
+		return t_success;
+	}
+
+	// Waits until another page is in the main frame than the one with this identifier,
+	// which is gone. The next one is there some milliseconds later, if one is coming
+	bool WaitForNextPage(CefRefPtr<CefBrowser> p_browser, const CefString &p_frame_id)
+	{
+		m_source_waits++;
+
+		bool t_success;
+		t_success = true;
+		while (t_success && m_owner != nil)
+		{
+			CefRefPtr<CefFrame> t_frame;
+			t_frame = p_browser->GetMainFrame();
+			if (t_frame != nil && t_frame->IsValid() && t_frame->GetIdentifier() != p_frame_id)
+				break;
+			t_frame = nil;
+			t_success = p_browser->IsLoading() && OXTCefRunloopWait();
+		}
+
+		m_source_waits--;
+		return t_success && m_owner != nil;
 	}
 
 	virtual bool OnProcessMessageReceived(CefRefPtr<CefBrowser> p_browser, CefRefPtr<CefFrame> p_frame, CefProcessId p_source_process, CefRefPtr<CefProcessMessage> p_message) override
@@ -731,24 +718,31 @@ public:
 		if (t_message_name == OXT_CEFMSG_RESULT)
 		{
 			// When we get a result message, the result is stored in the message result object
+			// of the request it answers (none, if that one waits no more)
 
 			CefRefPtr<CefListValue> t_args;
 			t_args = p_message->GetArgumentList();
 
+			CefRefPtr<OXTCefMessageResult> t_result;
+			t_result = m_pending_results.Take(t_args->GetInt(2));
+			if (t_result == nil)
+				return true;
+
 			switch (t_args->GetType(1))
 			{
 			case VTYPE_STRING:
-				m_message_result.SetResult(t_args->GetBool(0), t_args->GetString(1));
+				t_result->SetResult(t_args->GetBool(0), t_args->GetString(1));
 				break;
 
 			case VTYPE_INT:
-				m_message_result.SetResult(t_args->GetBool(0), t_args->GetInt(1));
+				t_result->SetResult(t_args->GetBool(0), t_args->GetInt(1));
 				break;
 
 			default:
 				OXTAssert(false);
 			}
 
+			OXTCefRunloopBreakWait();
 			return true;
 		}
 		else if (t_message_name == OXT_CEFMSG_JS_HANDLER)
@@ -903,8 +897,7 @@ public:
 			return false;
 
 		char *t_url_str;
-		t_url_str = nil;
-		/* UNCHECKED */ OXTCefStringToUtf8String(t_url, t_url_str);
+		t_url_str = OXTCefCopyText(t_url);
 
 		if (p_frame->IsMain())
 		{
@@ -1024,8 +1017,7 @@ public:
 		t_url = p_item->GetURL();
 
 		char *t_url_str;
-		t_url_str = nil;
-		/* UNCHECKED */ OXTCefStringToUtf8String(t_url, t_url_str);
+		t_url_str = OXTCefCopyText(t_url);
 
 		CB_DownloadRequest(m_owner->GetInst(), t_url_str, &t_cancel);
 
@@ -1044,6 +1036,13 @@ public:
 	// CefLoadHandler interface
 	// Methods called on UI thread or render process main thread
 
+	virtual void OnLoadingStateChange(CefRefPtr<CefBrowser> p_browser, bool p_is_loading, bool p_can_go_back, bool p_can_go_forward) override
+	{
+		// (no page replaces the one that is gone)
+		if (!p_is_loading && m_source_waits > 0)
+			OXTCefRunloopBreakWait();
+	}
+
 	virtual void OnLoadStart(CefRefPtr<CefBrowser> p_browser, CefRefPtr<CefFrame> p_frame, cef_transition_type_t p_transition_type) override
 	{
 		// IM-2014-07-21: [[ Bug 12296 ]] If browser has been closed then exit
@@ -1061,8 +1060,7 @@ public:
 			return;
 
 		char *t_url_str;
-		t_url_str = nil;
-		/* UNCHECKED */ OXTCefStringToUtf8String(t_url, t_url_str);
+		t_url_str = OXTCefCopyText(t_url);
 
 		if (p_frame->IsMain())
 			CB_NavigateComplete(m_owner->GetInst(), t_url_str);
@@ -1093,14 +1091,12 @@ public:
 			return CefLoadHandler::OnLoadEnd(p_browser, p_frame, p_http_status_code);
 
 		char *t_url_str;
-		t_url_str = nil;
-		/* UNCHECKED */ OXTCefStringToUtf8String(t_url, t_url_str);
+		t_url_str = OXTCefCopyText(t_url);
 
 		if (t_is_error)
 		{
 			char *t_err_str;
-			t_err_str = nil;
-            /* UNCHECKED */ OXTCefStringToUtf8String(t_error, t_err_str);
+			t_err_str = OXTCefCopyText(t_error);
 			
 			if (p_frame->IsMain())
 				CB_DocumentFailed(m_owner->GetInst(), t_url_str, t_err_str);
@@ -1161,6 +1157,46 @@ public:
 			p_model->Clear();
 	}
 
+	// CefFrameHandler interface
+	// Methods called on UI thread
+
+	// OXT-Beyond: the page crashed, or its process was ended. OnFrameDetached
+	// has said so already, unless the process ended before the page's frame was
+	// attached to it. (CefRequestHandler)
+	virtual void OnRenderProcessTerminated(CefRefPtr<CefBrowser> p_browser, TerminationStatus p_status, int p_error_code, const CefString &p_error_string) override
+	{
+		CefRefPtr<CefFrame> t_frame;
+		t_frame = p_browser->GetMainFrame();
+		if ((t_frame != nil && m_pending_results.EndPage(t_frame->GetIdentifier())) || m_source_waits > 0)
+			OXTCefRunloopBreakWait();
+	}
+
+	virtual void OnFrameAttached(CefRefPtr<CefBrowser> p_browser, CefRefPtr<CefFrame> p_frame, bool p_reattached) override
+	{
+		if (p_frame->IsMain())
+			m_pending_results.StartPage(p_frame->GetIdentifier());
+	}
+
+	// The page in this frame is gone (replaced by another, crashed or closed):
+	// what it has not answered yet it never will
+	virtual void OnFrameDetached(CefRefPtr<CefBrowser> p_browser, CefRefPtr<CefFrame> p_frame) override
+	{
+		if (p_frame->IsMain() && (m_pending_results.EndPage(p_frame->GetIdentifier()) || m_source_waits > 0))
+			OXTCefRunloopBreakWait();
+	}
+
+	virtual void OnFrameDestroyed(CefRefPtr<CefBrowser> p_browser, CefRefPtr<CefFrame> p_frame) override
+	{
+		if (p_frame->IsMain() && m_pending_results.EndFrame(p_frame->GetIdentifier()))
+			OXTCefRunloopBreakWait();
+	}
+
+	virtual void OnMainFrameChanged(CefRefPtr<CefBrowser> p_browser, CefRefPtr<CefFrame> p_old_frame, CefRefPtr<CefFrame> p_new_frame) override
+	{
+		if (m_source_waits > 0)
+			OXTCefRunloopBreakWait();
+	}
+
 	// CefKeyboardHandler interface
 
 	// Called on UI thread
@@ -1178,6 +1214,8 @@ bool OXTCefBrowserBase::Initialize()
 {
 	// create client and browser
 	m_client = new (nothrow) OXTCefBrowserClient(this);
+	if (m_client == nil)
+		return false;
 
 	CefWindowInfo t_window_info;
 	CefBrowserSettings t_settings;
@@ -1213,17 +1251,28 @@ OXTCefBrowserBase::OXTCefBrowserBase()
 
 OXTCefBrowserBase::~OXTCefBrowserBase(void)
 {
+	OXTCefBrowserBase::Close();
+	
+	m_browser = nil;
+	m_client = nil;
+
+	OXTCefDecrementInstanceCount();
+}
+
+// OXT-Beyond: a handler that runs while another one waits for the page can close
+// the browser. That one goes on then, and the object is deleted after it
+void OXTCefBrowserBase::Close(void)
+{
+	if (m_is_closed)
+		return;
+	m_is_closed = true;
+
 	if (m_browser != nil)
 		m_browser->GetHost()->CloseBrowser(false);
 
 	// IM-2014-07-21: [[ Bug 12296 ]] Notify client of browser being closed
 	if (m_client)
 		m_client->OnOwnerClosed();
-	
-	m_browser = nil;
-	m_client = nil;
-
-	OXTCefDecrementInstanceCount();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1278,52 +1327,37 @@ bool OXTCefBrowserBase::GetUserAgent(CefString &r_user_agent)
 
 ////////////////////////////////////////////////////////////////////////////////
 
-// wait for result from async request
-void OXTCefBrowserBase::WaitOnResult()
-{
-	OXTCefMessageResult &t_result = m_client->GetMessageResult();
-
-	int t_success;
-	t_success = EXTERNAL_SUCCESS;
-	while ((t_success == EXTERNAL_SUCCESS )&& !t_result.HaveResult())
-		RunloopWait(&t_success);
-}
-
-bool OXTCefBrowserBase::WaitOnResultString(CefString &r_result)
-{
-	WaitOnResult();
-
-	return m_client->GetMessageResult().GetResult(r_result);
-}
-
 // send the process message and wait for the result
-bool OXTCefBrowserBase::GetMessageResult(CefProcessId p_target, CefRefPtr<CefProcessMessage> p_message, const OXTCefMessageResult *&r_result)
+bool OXTCefBrowserBase::GetMessageResult(CefProcessId p_target, CefRefPtr<CefProcessMessage> p_message, CefRefPtr<OXTCefMessageResult> &r_result)
 {
-	bool t_success;
-	t_success = true;
+	if (p_message == nil || m_is_closed)
+		return false;
 
-	OXTCefMessageResult &t_result = m_client->GetMessageResult();
+	CefRefPtr<CefFrame> t_frame;
+	t_frame = m_browser->GetMainFrame();
+	if (t_frame == nil || !t_frame->IsValid())
+		return false;
 
-	t_result.Clear();
+	CefRefPtr<OXTCefMessageResult> t_result;
+	t_result = new (nothrow) OXTCefMessageResult();
+	if (t_result == nil)
+		return false;
 
-	if (t_success)
-		t_success = OXTCefSendProcessMessage(m_browser, p_target, p_message);
+	m_client->SendRequest(t_frame, p_target, p_message, t_result);
 
-	if (t_success)
-	{
-		WaitOnResult();
-		r_result = &t_result;
-	}
+	while (!t_result->HaveResult() && OXTCefRunloopWait())
+		;
 
-	return t_success;
+	r_result = t_result;
+
+	return true;
 }
 
 bool OXTCefBrowserBase::GetMessageResultString(CefProcessId p_target, CefRefPtr<CefProcessMessage> p_message, CefString &r_result)
 {
 	bool t_success;
 
-	const OXTCefMessageResult *t_result;
-	t_result = nil;
+	CefRefPtr<OXTCefMessageResult> t_result;
 	
 	t_success = GetMessageResult(p_target, p_message, t_result);
 
@@ -1334,7 +1368,7 @@ bool OXTCefBrowserBase::GetMessageResultString(CefProcessId p_target, CefRefPtr<
 }
 
 // evaluate the javascript and return the result
-bool OXTCefBrowserBase::EvalJavaScript(const CefString &p_script, const OXTCefMessageResult *&r_result)
+bool OXTCefBrowserBase::EvalJavaScript(const CefString &p_script, CefRefPtr<OXTCefMessageResult> &r_result)
 {
 	bool t_success;
 
@@ -1361,8 +1395,7 @@ bool OXTCefBrowserBase::EvalJavaScript(const CefString &p_script, CefString &r_v
 {
 	bool t_success;
 
-	const OXTCefMessageResult *t_result;
-	t_result = nil;
+	CefRefPtr<OXTCefMessageResult> t_result;
 
 	t_success = EvalJavaScript(p_script, t_result);
 
@@ -1376,8 +1409,7 @@ bool OXTCefBrowserBase::EvalJavaScript(const CefString &p_script, int &r_value)
 {
 	bool t_success;
 
-	const OXTCefMessageResult *t_result;
-	t_result = nil;
+	CefRefPtr<OXTCefMessageResult> t_result;
 
 	t_success = EvalJavaScript(p_script, t_result);
 
@@ -1392,27 +1424,24 @@ bool OXTCefBrowserBase::EvalJavaScript(const CefString &p_script, int &r_value)
 
 bool OXTCefBrowserBase::GetVisible(void)
 {
+	// (a browser without a window is not seen)
 	bool t_visible;
-	/* UNCHECKED */ PlatformGetVisible(t_visible);
+	t_visible = false;
+	PlatformGetVisible(t_visible);
 
 	return t_visible;
 }
 
 void OXTCefBrowserBase::SetVisible(bool p_visible)
 {
-	/* UNCHECKED */ PlatformSetVisible(p_visible);
+	PlatformSetVisible(p_visible);
 }
 
 //////////
 
 char *OXTCefBrowserBase::GetBrowser(void)
 {
-	char *t_browser;
-	t_browser = nil;
-
-	/* UNCHECKED */ OXTCStringClone("Chromium", t_browser);
-
-	return t_browser;
+	return OXTCefCopyText("Chromium");
 }
 
 void OXTCefBrowserBase::SetBrowser(const char *p_type)
@@ -1445,13 +1474,7 @@ char *OXTCefBrowserBase::GetSelectedText(void)
 	CefString t_return_value;
 	t_success = GetMessageResultString(PID_RENDERER, t_message, t_return_value);
 
-	char *t_return_value_str;
-	t_return_value_str = nil;
-
-	if (t_success)
-		/* UNCHECKED */ OXTCefStringToUtf8String(t_return_value, t_return_value_str);
-
-	return t_return_value_str;
+	return t_success ? OXTCefCopyText(t_return_value) : nil;
 }
 
 void OXTCefBrowserBase::SetSelectedText(const char *p_text)
@@ -1490,20 +1513,29 @@ void OXTCefBrowserBase::SetNewWindow(bool p_new_window)
 	m_allow_new_window = p_new_window;
 }
 
+// OXT-Beyond: gives the html of a page to the one that asked for it, or nothing
+// when CEF lets go of it: the page is gone
 class OXTStringVisitor : public CefStringVisitor
 {
 private:
-	OXTCefMessageResult *m_result;
+	CefRefPtr<OXTCefMessageResult> m_result;
 
 public:
-	OXTStringVisitor(OXTCefMessageResult &p_result)
+	OXTStringVisitor(CefRefPtr<OXTCefMessageResult> p_result)
+		: m_result(p_result)
 	{
-		m_result = &p_result;
+	}
+
+	~OXTStringVisitor() override
+	{
+		if (m_result->SetResult(false, CefString()))
+			OXTCefRunloopBreakWait();
 	}
 
 	void Visit(const CefString &p_string) override
 	{
-		m_result->SetResult(true, p_string);
+		if (m_result->SetResult(true, p_string))
+			OXTCefRunloopBreakWait();
 	}
 
 	IMPLEMENT_REFCOUNTING(OXTStringVisitor);
@@ -1511,27 +1543,41 @@ public:
 
 char *OXTCefBrowserBase::GetSource(void)
 {
-	OXTCefMessageResult &t_result = m_client->GetMessageResult();
-	t_result.Clear();
+	// (the page that answers, which can be one that replaces the first)
+	CefString t_gone_id;
+	while (!m_is_closed && m_client->WaitForNextPage(m_browser, t_gone_id))
+	{
+		CefRefPtr<CefFrame> t_frame;
+		t_frame = m_browser->GetMainFrame();
+		if (t_frame == nil)
+			continue;
+		t_gone_id = t_frame->GetIdentifier();
 
-	CefRefPtr<CefStringVisitor> t_visitor;
-	t_visitor = new (nothrow) OXTStringVisitor(t_result);
+		CefRefPtr<OXTCefMessageResult> t_result;
+		t_result = new (nothrow) OXTCefMessageResult();
+		if (t_result == nil)
+			return nil;
 
-	m_browser->GetMainFrame()->GetSource(t_visitor);
+		CefRefPtr<CefStringVisitor> t_visitor;
+		t_visitor = new (nothrow) OXTStringVisitor(t_result);
+		if (t_visitor == nil)
+			return nil;
 
-	bool t_success;
+		t_frame->GetSource(t_visitor);
 
-	CefString t_src;
+		// CEF alone holds them now, and lets go of them when the page is gone
+		t_visitor = nil;
+		t_frame = nil;
 
-	t_success = WaitOnResultString(t_src);
+		if (!m_client->WaitForSource(t_result, t_gone_id))
+			return nil;
 
-	char *t_src_str;
-	t_src_str = nil;
+		CefString t_source;
+		if (t_result->GetResult(t_source))
+			return OXTCefCopyText(t_source);
+	}
 
-	if (t_success)
-		/* UNCHECKED */ OXTCefStringToUtf8String(t_src, t_src_str);
-
-	return t_src_str;
+	return nil;
 }
 
 void OXTCefBrowserBase::SetSource(const char *p_source)
@@ -1541,8 +1587,9 @@ void OXTCefBrowserBase::SetSource(const char *p_source)
 	if (p_source == nil || OXTCStringLength(p_source) == 0)
 		p_source = "<html><head></head><body></body></html>";
 	
+	// (where it is not right UTF-8 the page shows what is)
 	CefString t_source;
-	/* UNCHECKED */ OXTCefStringFromUtf8String(p_source, t_source);
+	OXTCefStringFromUtf8String(p_source, t_source);
 
 	// The page's URL, as CEF 74's LoadString gave it (the url property
 	// reports it)
@@ -1608,8 +1655,9 @@ void OXTCefBrowserBase::SetOverflowHidden(bool p_hidden)
 	
 	CefString t_return_value;
 	
+	// (there is nothing to set where there is no page)
 	if (t_success)
-		/* UNCHECKED */ EvalJavaScript(t_overflow_script, t_return_value);
+		EvalJavaScript(t_overflow_script, t_return_value);
 	
 	OXTCStringFree(t_overflow_script);
 }
@@ -1623,17 +1671,19 @@ bool OXTCefBrowserBase::GetScrollbars(void)
 void OXTCefBrowserBase::SetScrollbars(bool p_scrollbars)
 {
 	// IM-2014-08-25: [[ Bug 13272 ]] Show / hide scrollbars by setting the overflow style to empty / "hidden".
-	/* UNCHECKED */ SetOverflowHidden(!p_scrollbars);
+	SetOverflowHidden(!p_scrollbars);
 }
 
 void OXTCefBrowserBase::GetRect(int& r_left, int& r_top, int& r_right, int& r_bottom)
 {
-	/* UNCHECKED */ PlatformGetRect(r_left, r_top, r_right, r_bottom);
+	// (a browser without a window has no place)
+	r_left = r_top = r_right = r_bottom = 0;
+	PlatformGetRect(r_left, r_top, r_right, r_bottom);
 }
 
 void OXTCefBrowserBase::SetRect(int p_left, int p_top, int p_right, int p_bottom)
 {
-	/* UNCHECKED */ PlatformSetRect(p_left, p_top, p_right, p_bottom);
+	PlatformSetRect(p_left, p_top, p_right, p_bottom);
 }
 
 int OXTCefBrowserBase::GetInst(void)
@@ -1653,7 +1703,8 @@ int OXTCefBrowserBase::GetVScroll(void)
 	int t_int_value;
 	t_int_value = 0;
 
-	/* UNCHECKED */ EvalJavaScript("document.body.scrollTop", t_int_value);
+	// (0 where there is no page)
+	EvalJavaScript("document.body.scrollTop", t_int_value);
 
 	return t_int_value;
 }
@@ -1672,7 +1723,7 @@ void OXTCefBrowserBase::SetVScroll(int p_vscroll_pixels)
 	CefString t_return_value;
 
 	if (t_success)
-		/* UNCHECKED */ EvalJavaScript(t_scroll_script, t_return_value);
+		EvalJavaScript(t_scroll_script, t_return_value);
 
 	OXTCStringFree(t_scroll_script);
 }
@@ -1684,7 +1735,8 @@ int OXTCefBrowserBase::GetHScroll(void)
 	int t_int_value;
 	t_int_value = 0;
 
-	/* UNCHECKED */ EvalJavaScript("document.body.scrollLeft", t_int_value);
+	// (0 where there is no page)
+	EvalJavaScript("document.body.scrollLeft", t_int_value);
 
 	return t_int_value;
 }
@@ -1703,7 +1755,7 @@ void OXTCefBrowserBase::SetHScroll(int p_hscroll_pixels)
 	CefString t_return_value;
 
 	if (t_success)
-		/* UNCHECKED */ EvalJavaScript(t_scroll_script, t_return_value);
+		EvalJavaScript(t_scroll_script, t_return_value);
 
 	OXTCStringFree(t_scroll_script);
 }
@@ -1713,7 +1765,7 @@ uintptr_t OXTCefBrowserBase::GetWindowId(void)
 	uintptr_t t_id;
 	t_id = 0;
 
-	/* UNCHECKED */ PlatformGetWindowID(t_id);
+	PlatformGetWindowID(t_id);
 
 	return t_id;
 }
@@ -1725,16 +1777,12 @@ void OXTCefBrowserBase::SetWindowId(uintptr_t p_new_id)
 
 char *OXTCefBrowserBase::GetUserAgent(void)
 {
-	char *t_string;
-	t_string = nil;
-
-	/* UNCHECKED */ OXTCefStringToUtf8String(m_user_agent, t_string);
-	return t_string;
+	return OXTCefCopyText(m_user_agent);
 }
 
 void OXTCefBrowserBase::SetUserAgent(const char *p_user_agent)
 {
-	/* UNCHECKED */ OXTCefStringFromUtf8String(p_user_agent, m_user_agent);
+	OXTCefStringFromUtf8String(p_user_agent, m_user_agent);
 }
 
 bool OXTCefBrowserBase::GetBusy(void)
@@ -1744,15 +1792,7 @@ bool OXTCefBrowserBase::GetBusy(void)
 
 char *OXTCefBrowserBase::GetURL(void)
 {
-	CefString t_url;
-	t_url = m_client->MainFrameURL(m_browser->GetMainFrame());
-
-	char *t_url_str;
-	t_url_str = nil;
-
-	/* UNCHECKED */ OXTCefStringToUtf8String(t_url, t_url_str);
-
-	return t_url_str;
+	return OXTCefCopyText(m_client->MainFrameURL(m_browser->GetMainFrame()));
 }
 
 char *OXTCefBrowserBase::GetTitle(void)
@@ -1767,13 +1807,7 @@ char *OXTCefBrowserBase::GetTitle(void)
 	CefString t_return_value;
 	t_success = GetMessageResultString(PID_RENDERER, t_message, t_return_value);
 
-	char *t_return_value_str;
-	t_return_value_str = nil;
-
-	if (t_success)
-		/* UNCHECKED */ OXTCefStringToUtf8String(t_return_value, t_return_value_str);
-
-	return t_return_value_str;
+	return t_success ? OXTCefCopyText(t_return_value) : nil;
 }
 
 bool OXTCefBrowserBase::GetImage(void*& r_data, int& r_length)
@@ -1789,7 +1823,8 @@ int OXTCefBrowserBase::GetFormattedHeight(void)
 	int t_int_value;
 	t_int_value = 0;
 
-	/* UNCHECKED */ EvalJavaScript("document.body.scrollHeight", t_int_value);
+	// (0 where there is no page)
+	EvalJavaScript("document.body.scrollHeight", t_int_value);
 
 	return t_int_value;
 }
@@ -1801,7 +1836,8 @@ int OXTCefBrowserBase::GetFormattedWidth(void)
 	int t_int_value;
 	t_int_value = 0;
 
-	/* UNCHECKED */ EvalJavaScript("document.body.scrollWidth", t_int_value);
+	// (0 where there is no page)
+	EvalJavaScript("document.body.scrollWidth", t_int_value);
 
 	return t_int_value;
 }
@@ -1832,13 +1868,7 @@ char *OXTCefBrowserBase::ExecuteScript(const char *p_javascript_string)
 	if (t_success)
 		t_success = EvalJavaScript(t_script, t_return_value);
 
-	char *t_return_value_str;
-	t_return_value_str = nil;
-
-	if (t_success)
-		/* UNCHECKED */ OXTCefStringToUtf8String(t_return_value, t_return_value_str);
-
-	return t_return_value_str;
+	return t_success ? OXTCefCopyText(t_return_value) : nil;
 }
 
 char *OXTCefBrowserBase::CallScript(const char *p_function_name, char **p_arguments, unsigned int p_argument_count)
@@ -1882,19 +1912,13 @@ char *OXTCefBrowserBase::CallScript(const char *p_function_name, char **p_argume
 	if (t_success)
 		t_success = GetMessageResultString(PID_RENDERER, t_message, t_return_value);
 
-	char *t_return_value_str;
-	t_return_value_str = nil;
-
-	if (t_success)
-		/* UNCHECKED */ OXTCefStringToUtf8String(t_return_value, t_return_value_str);
-
-	return t_return_value_str;
+	return t_success ? OXTCefCopyText(t_return_value) : nil;
 }
 
 bool OXTCefBrowserBase::FindString(const char *p_string, bool p_search_up)
 {
 	CefString t_searchstring;
-	/* UNCHECKED */ OXTCefStringFromUtf8String(p_string, t_searchstring);
+	OXTCefStringFromUtf8String(p_string, t_searchstring);
 
 	bool t_forward;
 	t_forward = !p_search_up;
@@ -1988,34 +2012,31 @@ void OXTCefBrowserBase::MakeTextSmaller(void)
 	/* TODO - IMPLEMENT */
 }
 
-bool OXTCefBrowserBase::SetJavaScriptHandlerEnabled(const CefString &p_handler, bool p_enabled)
+void OXTCefBrowserBase::SetJavaScriptHandlerEnabled(const char *p_handler, bool p_enabled)
 {
+	CefString t_handler;
+	OXTCefStringFromUtf8String(p_handler, t_handler);
+
 	CefRefPtr<CefProcessMessage> t_message;
 	t_message = CefProcessMessage::Create(OXT_CEFMSG_ENABLE_JS_HANDLER);
+	if (t_message == nil)
+		return;
 
 	CefRefPtr<CefListValue> t_args;
 	t_args = t_message->GetArgumentList();
 
-	t_args->SetString(0, p_handler);
+	t_args->SetString(0, t_handler);
 	t_args->SetBool(1, p_enabled);
 
 	OXTCefSendProcessMessage(m_browser, PID_RENDERER, t_message);
-
-	/* UNCHECKED */ return true;
 }
 
 void OXTCefBrowserBase::AddJavaScriptHandler(const char *p_handler)
 {
-	CefString t_handler;
-	/* UNCHECKED */ OXTCefStringFromUtf8String(p_handler, t_handler);
-
-	/* UNCHECKED */ SetJavaScriptHandlerEnabled(t_handler, true);
+	SetJavaScriptHandlerEnabled(p_handler, true);
 }
 
 void OXTCefBrowserBase::RemoveJavaScriptHandler(const char *p_handler)
 {
-	CefString t_handler;
-	/* UNCHECKED */ OXTCefStringFromUtf8String(p_handler, t_handler);
-
-	/* UNCHECKED */ SetJavaScriptHandlerEnabled(t_handler, false);
+	SetJavaScriptHandlerEnabled(p_handler, false);
 }

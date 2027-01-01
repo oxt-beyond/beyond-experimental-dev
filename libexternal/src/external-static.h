@@ -82,6 +82,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #define AddRunloopAction EXTERNAL_STATIC_NAME(AddRunloopAction)
 #define RemoveRunloopAction EXTERNAL_STATIC_NAME(RemoveRunloopAction)
 #define RunloopWait EXTERNAL_STATIC_NAME(RunloopWait)
+#define RunloopBreakWait EXTERNAL_STATIC_NAME(RunloopBreakWait)
 #define StackToWindowRect EXTERNAL_STATIC_NAME(StackToWindowRect)
 #define WindowToStackRect EXTERNAL_STATIC_NAME(WindowToStackRect)
 #define SendCardMessageUTF8 EXTERNAL_STATIC_NAME(SendCardMessageUTF8)

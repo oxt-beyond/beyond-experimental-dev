@@ -284,7 +284,7 @@ void OXTCefPlatformCloseBrowserWindow(CefRefPtr<CefBrowser> p_browser)
 static int OXTCefLinuxRemoveEntry(const char *p_path, const struct stat *, int, struct FTW *)
 {
 	// (what cannot be removed does not keep the rest)
-	/* UNCHECKED */ remove(p_path);
+	remove(p_path);
 	return 0;
 }
 
@@ -361,15 +361,15 @@ void OXTCefPlatformRemoveFolder(const char *p_folder)
 	{
 		std::string t_socket(t_path, t_length);
 		std::string t_socket_folder = t_socket.substr(0, t_socket.rfind('/'));
-		/* UNCHECKED */ unlink(t_socket.c_str());
-		/* UNCHECKED */ unlink((t_socket_folder + "/SingletonCookie").c_str());
-		/* UNCHECKED */ rmdir(t_socket_folder.c_str());
+		unlink(t_socket.c_str());
+		unlink((t_socket_folder + "/SingletonCookie").c_str());
+		rmdir(t_socket_folder.c_str());
 	}
 	
 	// What is in a folder comes before it, and links are not followed. (Once
 	// more where a thread of Chromium's put something into it meanwhile.)
 	for (int i = 0; i < 10 && access(p_folder, F_OK) == 0; i++)
-		/* UNCHECKED */ nftw(p_folder, OXTCefLinuxRemoveEntry, 16, FTW_DEPTH | FTW_PHYS);
+		nftw(p_folder, OXTCefLinuxRemoveEntry, 16, FTW_DEPTH | FTW_PHYS);
 }
 
 void OXTCefPlatformRemoveOldFolders(const CefString &p_parent, const char *p_prefix)
