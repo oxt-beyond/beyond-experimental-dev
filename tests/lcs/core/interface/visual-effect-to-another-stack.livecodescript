@@ -84,11 +84,22 @@ on TestToTheStackInFront
    _Check "to the stack in front, which is not the default stack", tStart, 3
 end TestToTheStackInFront
 
+-- Waits until a card is the one that was gone to last, of which the one before is where "go back"
+-- goes. (A phone tells a stack that it has come to the front once there is time for it, also when
+-- another one has come to the front since, and its card is the newest then. So is that of the
+-- other one when it is told, which took longer than 50 milliseconds on an emulator)
+private command _WaitUntilNewest pCard
+   repeat 100 times
+      wait 50 milliseconds with messages
+      if line 1 of the recentCards is pCard then exit repeat
+   end repeat
+end _WaitUntilNewest
+
 on TestBackToAnOpenStack
    local tStart
    go card 2 of stack kTo
    go card 2 of stack kFrom
-   wait 50 milliseconds with messages
+   _WaitUntilNewest the long id of card 2 of stack kFrom
    put the long milliseconds into tStart
    visual effect wipe left
    go back

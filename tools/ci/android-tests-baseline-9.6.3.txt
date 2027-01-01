@@ -247,10 +247,14 @@ lcs: core/engine/oxt-words: TestOxtLicense  # 9.6.3 knows only the names with re
 lcs: core/engine/oxt-words: TestOxtScriptDescription  # 9.6.3 knows only the names with rev: the ones with oxt are new in OXT-Beyond's engine
 lcs: core/engine/oxt-words: TestOxtWordsBesideTheOldOnes  # 9.6.3 knows only the names with rev: the ones with oxt are new in OXT-Beyond's engine
 lcs: core/engine/phone-commands: TestANotificationComesBackAsItWasMade  # 9.6.3 makes no notification on Android 13, and has a ? for each letter that is not native; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/engine/phone-commands: TestANotificationWithoutADate  # 9.6.3 makes a notification when it is given no date for it; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/engine/phone-commands: TestATabInThePagesScript  # 9.6.3 gives a page's script with a return in the place of each tab; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/engine/phone-commands: TestATimeoutThatIsNoNumber  # 9.6.3 goes on with what it did not have when a command of the phone gets a text for a number, and ends; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/engine/phone-commands: TestAVideoWithANameInEveryAlphabet  # 9.6.3 has a ? for each letter of a video's name that is not native; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/engine/phone-commands: TestAllowedOrientationsWithoutAParameter  # 9.6.3 ends when a command of the phone is called without the parameter it needs; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/engine/phone-commands: TestFunctionsWithoutTheirParameter  # 9.6.3 ends when a function of the phone is called without the parameter it needs; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/engine/phone-commands: TestPropertiesOfNativeControls  # 9.6.3 ends when it is asked whether an input scrolls, or for the size of a video that is not there; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/engine/phone-commands: TestTheProtectionOfAFile  # 9.6.3 ends when a script sets the protection of a file; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/engine/properties-prop: TestEffectivePropertiesOfTemplateEPS  # 9.6.3 quits on these properties (issue 518)
 lcs: core/engine/properties-prop: TestPropertiesOfCreatedEPS  # 9.6.3 quits on these properties (issue 518)
 lcs: core/engine/properties-prop: TestPropertiesOfTemplateEPS  # 9.6.3 quits on these properties (issue 518)
@@ -584,14 +588,20 @@ lcs: core/field/words-too-wide: TestTheOtherLines  # 9.6.3 moves the lines of a 
 ? lcs: core/files/damaged-stacks: TestColorsAndPatternsThatAreNotThere  # 9.6.3 takes a color that is not there from past the end of the others, which can crash it; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/files/damaged-stacks: TestEPSOf4GiBIsRefused  # 9.6.3 reads the rest of the file past an empty block, which can crash it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/files/damaged-stacks: TestEffectsOnAStackAreRefused  # 9.6.3 crashes on this stack; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/files/damaged-stacks: TestFontThatIsNotThere  # 9.6.3 crashes on this stack; fixed in OXT-Beyond's engine (January 2027)
 ? lcs: core/files/damaged-stacks: TestImageAfterADamagedOne  # 9.6.3 gives the colors of a damaged image back twice, which can crash it; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/files/damaged-stacks: TestImageColorsAndPatternsThatAreNotThere  # 9.6.3 takes a color that is not there from past the end of the others, which can crash it; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/files/damaged-stacks: TestListInACustomPropertyIsSaved  # 9.6.3 crashes when it saves this stack; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/files/damaged-stacks: TestNamedSetAloneIsSaved  # 9.6.3 crashes when it saves this stack; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/files/damaged-stacks: TestNamedSetFirstOpens  # 9.6.3 crashes on this stack; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/files/damaged-stacks: TestNoCardOpens  # 9.6.3 crashes counting the controls of a stack with no card; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/files/damaged-stacks: TestPatternThatIsNotThere  # 9.6.3 crashes on this stack; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/files/damaged-stacks: TestSameGroupTwiceIsToldOnce  # 9.6.3 tells the group as often as the card has it; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/files/damaged-stacks: TestScrollbarsThatAreNotThere  # 9.6.3 crashes on this stack; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/files/damaged-stacks: TestSetIndexPastTheEndIsRefused  # 9.6.3 makes property sets until it has no memory, then crashes; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/files/damaged-stacks: TestSetThatIsNotAnArrayIsRefused  # 9.6.3 crashes on this stack; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/files/damaged-stacks: TestTextPastItsParagraphIsCut  # 9.6.3 reads the style past the field's text; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/files/damaged-stacks: TestTextThatNoStyleRunHas  # 9.6.3 is busy with this stack for ever; fixed in OXT-Beyond's engine (January 2027)
 ? lcs: core/files/damaged-stacks: TestUnreadableArrayKeyIsRefused  # 9.6.3 asks for 2 GB for the key, and crashes when it cannot have it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/files/file-io: TestWriteOfCharactersOfSeveralUnits  # 9.6.3 writes bytes of its memory behind a text with emoji, or with accents that stand alone; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/files/file-links: TestAliasToADeletedFileInLists  # 9.6.3 gives a link that points nowhere the details of the entry before it in the folder, and none at all when it is the first; fixed in OXT-Beyond's engine (December 2026)
@@ -808,6 +818,7 @@ lcs: core/interface/group: TestGroupGoesAsItsPropertiesAreSet  # 9.6.3 stops whe
 lcs: core/interface/group: TestGroupOfMissingCard  # 9.6.3's engine stops the app at a group of a card that is not there; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/group: TestGroupScrollsBack  # 9.6.3 leaves a group scrolled whose controls all fit again; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/hypercard-import: TestHyperCardImportAddColor
+lcs: core/interface/hypercard-import: TestHyperCardImportAddColorOfAnEmptyBackground  # 9.6.3 cannot compile this file's script, as for the tests above
 lcs: core/interface/hypercard-import: TestHyperCardImportAppleDouble
 lcs: core/interface/hypercard-import: TestHyperCardImportAppleSingle
 lcs: core/interface/hypercard-import: TestHyperCardImportBackgroundProperties
@@ -846,6 +857,7 @@ lcs: core/interface/hypercard-import: TestHyperCardImportStack
 lcs: core/interface/hypercard-import: TestHyperCardImportStyledText
 lcs: core/interface/hypercard-import: TestHyperCardImportVersion1
 lcs: core/interface/hypercard-import: TestHyperCardImportVeryLongScript  # 9.6.3 cannot compile this file's script, as for the tests above
+lcs: core/interface/hypercard-import: TestHyperCardImportWithoutAWholeCardOrder  # 9.6.3 cannot compile this file's script, as for the tests above
 lcs: core/interface/hypercard-import: TestHyperCardImportedButtonsAreSaved  # 9.6.3 cannot compile this file's script, as for the tests above
 lcs: core/interface/hypercard-pictures: TestHyperCardPictureBitmaps
 lcs: core/interface/hypercard-pictures: TestHyperCardPictureColours
@@ -932,6 +944,7 @@ lcs: core/interface/marked-cards: TestSortCardsWhenOneHasNoSuchField  # 9.6.3 ta
 lcs: core/interface/menu-keys: TestAButtonThatHadAKey  # 9.6.3 keeps the accelKey of a button that was deleted, and the key then does nothing; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/menu-keys: TestDeleteWhatHasTheKeyboard  # 9.6.3 has the menu of the test before still open, and its stack cannot be deleted; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/menu-keys: TestUnderlinedLetter  # 9.6.3 leaves the menu open that a key has opened, and its stack cannot be deleted; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/interface/menu-lines: TestWhatAPopupMenuPicks  # 9.6.3 ends when the first line of a popup menu begins with a tab; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/menus-and-handlers: TestAHandlerWhileACommandOpensAPopupMenu  # 9.6.3's engine stops the app when a handler closes the stack, leaves the card or deletes the menu while a menu is open; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/menus-and-handlers: TestAHandlerWhileAStackOpensAsTheMenu  # 9.6.3's engine stops the app when a handler closes the stack, leaves the card or deletes the menu while a menu is open; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/menus-and-handlers: TestAHandlerWhileAStackThatACommandOpenedIsClicked  # 9.6.3's engine stops the app when a handler closes the stack, leaves the card or deletes the menu while a menu is open; fixed in OXT-Beyond's engine (December 2026)
@@ -961,6 +974,7 @@ lcs: core/interface/mouse-messages: TestHandlersOfMouseUp  # 9.6.3 stops when th
 lcs: core/interface/number-properties: TestObjectPropertiesThatAreNoNumber  # 9.6.3's first error for a property that is a number, set to none (453), is there or not by what was in memory; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/number-properties: TestTextPropertiesThatAreNoNumber  # 9.6.3's first error for a property that is a number, set to none (453), is there or not by what was in memory; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/interface/numbers-that-do-not-fit: TestFields  # 9.6.3 stops the app with a number in a field or a line that does not fit; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/object-references: TestAStackInTheDataOfAFile  # 9.6.3 ends with "card 1 of url tData", which names no stack; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/interface/objects-by-place: TestUnicodePutIntoAField  # 9.6.3 frees the text twice, and crashes; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/paint-tools: TestPaintDrawsWithThePencil  # 9.6.3 paints no dot for a click with the pencil, and leaves out the last of its line; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/paint-tools: TestPaintErasesWithAPattern  # 9.6.3 erases with the right button only with the brush; fixed in OXT-Beyond's engine (January 2027)
@@ -1018,6 +1032,7 @@ lcs: core/interface/show-cards: TestShowZeroCards
 lcs: core/interface/snapshot: TestExportGroupWithoutSnapshot
 lcs: core/interface/snapshot: TestScreenSnapshotLeavesTheResult  # 9.6.3 leaves the result as it was; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/snapshot: TestSnapshotOfHugeGroup
+lcs: core/interface/stack-lists: TestStackFilesMoreThan65535  # 9.6.3 keeps the number of stackFiles in two bytes; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/subwindow: TestSubwindowPopupField # 9.6.3's engine stops the app: popup of a field used the field as a stack (fixed in OXT-Beyond's, #502)
 lcs: core/interface/tab-key: TestHandlerDeletesTheCard  # 9.6.3 stops when a handler deletes or ungroups what the Tab key goes to; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/tab-key: TestHandlerDeletesTheGroup  # 9.6.3 stops when a handler deletes or ungroups what the Tab key goes to; fixed in OXT-Beyond's engine (December 2026)
@@ -1040,6 +1055,7 @@ lcs: core/interface/template-objects: TestTheTemplateFieldHasNoText  # 9.6.3's e
 lcs: core/interface/template-objects: TestTheTemplateStackIsInNone  # 9.6.3's engine stops the app; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/template-objects: TestTheirPixelsAreCompared  # 9.6.3 stops when the template objects are cut or compared; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/template-stack: TestTemplateStackHasNoBackground  # 9.6.3 crashes on this background of the templateStack, which has no card; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/interface/template-stack: TestTemplateStackHasNoSubstacks  # 9.6.3 ends when a stack is looked for in the templateStack; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/template-stack: TestTemplateStackIsNotRevertedOrSorted  # 9.6.3 stops when the templateStack is reverted or sorted; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/template-stack: TestTemplateStackIsNotSaved  # 9.6.3 crashes saving the templateStack, which has no card; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/undo-controls: TestUndoControlsBesideGroupsDeleted  # 9.6.3 brings deleted controls back in another order or another group; fixed in OXT-Beyond's engine (December 2026)
@@ -1056,11 +1072,13 @@ lcs: core/interface/usedesktopappearance: TestUseDesktopAppearanceSet
 lcs: core/interface/usesystemwindowcolor: TestUseSystemWindowColorDefault
 lcs: core/interface/usesystemwindowcolor: TestUseSystemWindowColorNotABoolean
 lcs: core/interface/usesystemwindowcolor: TestUseSystemWindowColorSet
+lcs: core/interface/visual-effect-to-another-stack: TestBackToAnOpenStack  # 9.6.3 shows no visual effect on the way to another stack that is open, or that goes to another card as it opens, and keeps the screen locked; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/visual-effect-to-another-stack: TestToAStackThatOpensAtAnotherCard  # 9.6.3 shows no visual effect on the way to another stack that is open, or that goes to another card as it opens, and keeps the screen locked; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/visual-effect-to-another-stack: TestToAnOpenStack  # 9.6.3 shows no visual effect on the way to another stack that is open, or that goes to another card as it opens, and keeps the screen locked; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/visual-effect-to-another-stack: TestToTheStackInFront  # 9.6.3 shows no visual effect on the way to another stack that is open, or that goes to another card as it opens, and keeps the screen locked; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/visual-effect-to-another-stack: TestWhileTheScreenIsLocked  # 9.6.3 shows no visual effect on the way to another stack that is open, or that goes to another card as it opens, and keeps the screen locked; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/interface/visual-effects: TestVisualEffectForAnotherStackInTheWindow  # 9.6.3 keeps a stack whose window another one took ("go ... in window of") among those below the front one, and writes to it after it is deleted; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/interface/visual-effects: TestVisualEffectOfAStackThatOpens  # 9.6.3 shows this effect with the next change of the card, as on a computer; shown on a phone as the stack opens since January 2027
 ? lcs: core/interface/visual-effects: TestVisualEffectWaitsForTheNextCard  # the emulator can take as long over three effects as others over four
 - lcs: core/interface/window-of-another-stack: TestStacksThatTookAWindowAreDeleted  # 9.6.3 keeps a stack whose window another one took ("go ... in window of") among those below the front one, and writes to it after it is deleted; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/interface/window-of-another-stack: TestTheStackBelowComesBack  # 9.6.3 keeps a stack whose window another one took ("go ... in window of") among those below the front one, and writes to it after it is deleted; fixed in OXT-Beyond's engine (December 2026)

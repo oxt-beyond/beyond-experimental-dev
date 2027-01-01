@@ -85,7 +85,7 @@ end _Streams
 
 -- How the page is drawn, in one line, from after the card's white on
 private function _Drawing pPDF
-   local tStreams, tDrawing, tIndex, tFound
+   local tStreams, tDrawing, tIndex, tCard, tFound
    if pPDF is empty then put _PDF() into pPDF
    put _Streams(pPDF) into tStreams
    -- (the others are pictures, letters and the objects' places)
@@ -93,8 +93,10 @@ private function _Drawing pPDF
       if tStreams[tIndex] begins with "1 0 0 -1 0 792 cm" then put tStreams[tIndex] into tDrawing
    end repeat
    replace lf with space in tDrawing
-   put offset("72 72 200 100 re f", tDrawing) into tFound
-   if tFound > 0 then delete char 1 to tFound + 17 of tDrawing
+   -- (on a phone a card is as large as the screen)
+   put "72 72" && the width of card 1 of stack "Drawings" && the height of card 1 of stack "Drawings" && "re f" into tCard
+   put offset(tCard, tDrawing) into tFound
+   if tFound > 0 then delete char 1 to tFound + the length of tCard - 1 of tDrawing
    return word 1 to -1 of tDrawing
 end _Drawing
 
