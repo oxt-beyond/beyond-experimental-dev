@@ -1067,7 +1067,8 @@ class Prepare(unittest.TestCase):
 
     def test_a_font_file_is_not_copied(self):
         # the Android builder moves a copied font into assets/fonts/, where
-        # the runner does not look: the app stopped on it before any test
+        # the runner does not look: the app stopped on it before any test. One
+        # in tests/ goes into the package, as a font of the app
         with tempfile.TemporaryDirectory() as tmp:
             repo, ide = self.make_repo(tmp), self.make_ide(tmp)
             os.makedirs(os.path.join(repo, 'engine', 'rsrc', 'fonts'))
@@ -1078,13 +1079,21 @@ class Prepare(unittest.TestCase):
                 f.write('script "fonts"\non TestFonts\n' + ''.join(
                     '   get TestGetEngineRepositoryPath() & "/engine/rsrc/fonts/%s"\n' % n
                     for n in ('A.ttf', 'B.otf', 'C.ttc', 'D.txt')) + 'end TestFonts\n')
+            os.makedirs(os.path.join(repo, 'tests', 'lcs-input-files', 'fonts'))
+            for name in ('E.ttf', 'F.py'):
+                with open(os.path.join(repo, 'tests', 'lcs-input-files', 'fonts', name), 'w') as f:
+                    f.write('x')
             work = os.path.join(tmp, 'work')
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(at.main(['prepare', '--work', work, '--ide', ide, '--repo', repo]), 0)
             files = open(os.path.join(work, 'oxt-tests', 'files.txt')).read().splitlines()
+            copied = os.listdir(os.path.join(work, 'oxt-tests', 'tests', 'lcs-input-files', 'fonts'))
         self.assertIn('engine/rsrc/fonts/D.txt', files)
         for name in ('A.ttf', 'B.otf', 'C.ttc'):
             self.assertNotIn('engine/rsrc/fonts/' + name, files)
+        self.assertEqual(sorted(copied), ['E.ttf', 'F.py'])
+        self.assertIn('tests/lcs-input-files/fonts/F.py', files)
+        self.assertNotIn('tests/lcs-input-files/fonts/E.ttf', files)
 
     def test_the_font_test_is_the_builders(self):
         # the builder's own test, which the check follows

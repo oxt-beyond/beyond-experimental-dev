@@ -383,7 +383,11 @@ def prepare(args):
     folder = os.path.join(work, TESTS_FOLDER)
     with open(os.path.join(folder, 'android-tests.txt'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(listing(repo, tests))
-    names = sorted(d[len(TESTS_FOLDER) + 1:] for d, _ in files if d.startswith(TESTS_FOLDER + '/'))
+    # (a font is not where its path says: the builder makes it one of the
+    # app's own, in assets/fonts/, which is what tests/lcs/core/interface/
+    # font-names.livecodescript needs)
+    names = sorted(d[len(TESTS_FOLDER) + 1:] for d, _ in files
+                   if d.startswith(TESTS_FOLDER + '/') and not revsblibrary_is_font(d))
     names.append('android-tests.txt')
     with open(os.path.join(folder, 'files.txt'), 'w', encoding='utf-8', newline='\n') as f:
         f.write('\n'.join(names) + '\n')

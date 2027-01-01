@@ -118,6 +118,29 @@ bool OXTCustomFontListLookupFontByName(OXTStringRef p_name, OXTCustomFont* &r_fo
 
 bool OXTCustomFontListLookupFontByFamilyAndStyle(OXTStringRef p_family, bool p_bold, bool p_italic, OXTCustomFont* &r_font)
 {
+	/* OXT-Beyond: the font of the family that has the style, if there is one.
+	 * Plain text had the first font of the family, whatever its style: in an
+	 * Android app that is the first in the alphabet, such as Arimo-Bold.ttf. And
+	 * text that is both bold and italic had the bold font if that came before
+	 * the one that is both. */
+	OXTCustomFontStyle t_style;
+	if (p_bold)
+		t_style = p_italic ? kOXTCustomFontStyleBoldItalic : kOXTCustomFontStyleBold;
+	else
+		t_style = p_italic ? kOXTCustomFontStyleItalic : kOXTCustomFontStyleRegular;
+
+	OXTCustomFont *t_font_of_style;
+	t_font_of_style = nil;
+	for (OXTCustomFont *t_font = s_custom_font_list; t_font != nil; t_font = t_font->next)
+		if (t_font->style == t_style && OXTStringIsEqualTo(p_family, t_font->family, kOXTStringOptionCompareCaseless) &&
+			(t_font_of_style == nil || (t_style == kOXTCustomFontStyleRegular && t_font->distance_from_plain < t_font_of_style->distance_from_plain)))
+			t_font_of_style = t_font;
+	if (t_font_of_style != nil)
+	{
+		r_font = t_font_of_style;
+		return true;
+	}
+
 	OXTCustomFont *t_closest_font;
 	t_closest_font = nil;
 	for (OXTCustomFont *t_font = s_custom_font_list; t_font != nil; t_font = t_font->next)
