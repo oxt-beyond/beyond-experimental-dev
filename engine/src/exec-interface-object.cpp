@@ -1579,46 +1579,6 @@ OXTExecEnumTypeInfo *kOXTInterfaceScriptStatusTypeInfo = &_kOXTInterfaceScriptSt
 
 ////////////////////////////////////////////////////////////////////////////////
 
-struct OXTObjectChangeIdVisitor: public OXTObjectVisitor
-{
-	uint32_t old_card_id;
-	uint32_t new_card_id;
-
-	void Process(OXTCdata *p_cdata)
-	{
-		if (p_cdata == nil)
-			return;
-
-		OXTCdata *t_ptr;
-		t_ptr = p_cdata;
-		do
-		{
-			if (t_ptr -> getid() == old_card_id)
-			{
-				t_ptr -> setid(new_card_id);
-				return;
-			}
-
-			t_ptr = t_ptr -> next();
-		}
-		while(t_ptr != p_cdata);
-	}
-
-	bool OnField(OXTField *p_field)
-	{
-		Process(p_field -> getcdata());
-		return true;
-	}
-
-	bool OnButton(OXTButton *p_button)
-	{
-		Process(p_button -> getcdata());
-		return true;
-	}
-};
-
-////////////////////////////////////////////////////////////////////////////////
-
 void OXTObject::GetId(OXTExecContext& ctxt, uint32_t& r_id)
 {
 	r_id = obj_id;
@@ -1669,10 +1629,7 @@ void OXTObject::SetId(OXTExecContext& ctxt, uint32_t p_new_id)
 	// reset the card's objptr id for it.
 	if (gettype() == CT_CARD)
 	{
-		OXTObjectChangeIdVisitor t_visitor;
-		t_visitor . old_card_id = obj_id;
-		t_visitor . new_card_id = p_new_id;
-		t_stack -> visit(VISIT_STYLE_DEPTH_FIRST, 0, &t_visitor);
+		OXTCdataSetCard(t_stack, obj_id, p_new_id);
 	}
 	else if (parent -> gettype() == CT_CARD)
 		parent.GetAs<OXTCard>()->resetid(obj_id, p_new_id);
