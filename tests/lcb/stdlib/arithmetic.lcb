@@ -21,6 +21,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 module com.livecode.arithmetic.tests
 
+use com.livecode.foreign
+
 public handler TestUnarySigns()
 	variable tNum
 	put 10 into tNum
@@ -275,6 +277,33 @@ public handler TestParseStringList()
 
 	test "parse list (defined)" when element 1 to 2 of tList is [-1, 2.2]
 	test "parse list (nothing)" when element 3 of tList is nothing
+end handler
+
+foreign handler OXTValueGetRetainCount(in pValue as any) returns UInt32 binds to "<builtin>"
+
+private handler ListOfAParsedNumber() returns List
+	variable tList as List
+	push "2.5" parsed as number onto tList
+	return tList
+end handler
+
+private handler ParsedListOfANumber() returns List
+	return ["2.5"] parsed as list of number
+end handler
+
+public handler TestParsedListIsAllThatHasItsNumbers()
+	variable tList as List
+	variable tCountInList as UInt32
+	variable tCountInParsedList as UInt32
+	put ListOfAParsedNumber() into tList
+	unsafe
+		put OXTValueGetRetainCount(element 1 of tList) into tCountInList
+	end unsafe
+	put ParsedListOfANumber() into tList
+	unsafe
+		put OXTValueGetRetainCount(element 1 of tList) into tCountInParsedList
+	end unsafe
+	test "nothing else has the numbers of a parsed list" when tCountInParsedList is tCountInList
 end handler
 
 end module
