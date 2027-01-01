@@ -507,12 +507,10 @@ bool core_text_get_font_styles(OXTStringRef p_name, uint32_t p_size, OXTListRef 
     t_font_family = (CTFontRef)coretext_font_create_with_name_and_size(p_name, p_size);
     
     OXTAutoListRef t_styles;
-    /* UNCHECKED */ OXTListCreateMutable('\n', &t_styles);
-    
     bool t_success;
-    t_success = true;
+    t_success = OXTListCreateMutable('\n', &t_styles);
 	
-	if (t_font_family != NULL)
+	if (t_success && t_font_family != NULL)
 	{
 		CTFontSymbolicTraits t_traits;
 		t_traits = CTFontGetSymbolicTraits(t_font_family);

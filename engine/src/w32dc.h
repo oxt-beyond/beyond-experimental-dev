@@ -48,7 +48,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #define REFRESH_RATE			10.0
 #define SELECTION_WAIT			5000
-#define MAX_CELLS			4096
 #define COL_QUANT			12
 #define XLOOKUPSTRING_SIZE		32
 #define CONFIGURE_WAIT			0.5

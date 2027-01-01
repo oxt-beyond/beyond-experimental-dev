@@ -274,6 +274,9 @@ IO_handle OXTAndroidSystem::OpenFile(OXTStringRef p_path, intenum_t p_mode, Bool
     case kOXTOpenFileModeAppend:
         t_mode = 3;
         break;
+    // (The one that is left is for the builder of apps, which no phone has)
+    default:
+        return NULL;
     }
 
 	OXTAutoStringRef t_apk_path;
@@ -293,7 +296,8 @@ IO_handle OXTAndroidSystem::OpenFile(OXTStringRef p_path, intenum_t p_mode, Bool
 			return NULL;
         
         OXTAutoStringRefAsUTF8String t_utf8_mccmd;
-        /* UNCHECKED */ t_utf8_mccmd . Lock(OXTStartupGetEnginePath());
+        if (!t_utf8_mccmd . Lock(OXTStartupGetEnginePath()))
+            return NULL;
 		t_stream = fopen(*t_utf8_mccmd, s_modes[t_mode]);
 		if (t_stream == NULL)
 			return NULL;
@@ -310,7 +314,8 @@ IO_handle OXTAndroidSystem::OpenFile(OXTStringRef p_path, intenum_t p_mode, Bool
 	{
         FILE *t_stream;
         OXTAutoStringRefAsUTF8String t_utf8_path;
-        /* UNCHECKED */ t_utf8_path . Lock(p_path);
+        if (!t_utf8_path . Lock(p_path))
+            return NULL;
         t_stream = fopen(*t_utf8_path, s_modes[t_mode]);
         
         // SN-2015-01-28: [[ Bug 14383 ]] Removed code: we want to check that we

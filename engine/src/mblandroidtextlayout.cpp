@@ -42,35 +42,22 @@ void OXTTextLayoutFinalize(void)
 
 bool make_textlayout_glyphs(const OXTGGlyphInfo *p_glyph_infos, uindex_t p_glyph_count, OXTGPoint &x_location, OXTTextLayoutGlyph *&r_glyphs)
 {
-	bool t_success;
-	t_success = true;
-	
 	OXTTextLayoutGlyph *t_glyphs;
-	t_glyphs = nil;
-	if (t_success)
-		t_success = OXTMemoryNewArray(p_glyph_count, t_glyphs);
+	if (!OXTMemoryNewArray(p_glyph_count, t_glyphs))
+		return false;
 	
-	if (t_success)
+	for (uindex_t i = 0; i < p_glyph_count; i++)
 	{
-		for (uindex_t i = 0; i < p_glyph_count; i++)
-		{
-			t_glyphs[i].index = p_glyph_infos[i].codepoint;
-			t_glyphs[i].x = x_location.x + p_glyph_infos[i].x_offset;
-			t_glyphs[i].y = x_location.y + p_glyph_infos[i].y_offset;
-			
-			x_location.x += p_glyph_infos[i].x_advance;
-			x_location.y += p_glyph_infos[i].y_advance;
-		}
+		t_glyphs[i].index = p_glyph_infos[i].codepoint;
+		t_glyphs[i].x = x_location.x + p_glyph_infos[i].x_offset;
+		t_glyphs[i].y = x_location.y + p_glyph_infos[i].y_offset;
 		
-		r_glyphs = t_glyphs;
-	}
-	else
-	{
-		if (t_glyphs != nil)
-			OXTMemoryDeleteArray(t_glyphs);
+		x_location.x += p_glyph_infos[i].x_advance;
+		x_location.y += p_glyph_infos[i].y_advance;
 	}
 	
-	return t_success;
+	r_glyphs = t_glyphs;
+	return true;
 }
 
 bool make_textlayout_clusters(const OXTGGlyphInfo *p_glyph_infos, uindex_t p_glyph_count, uindex_t p_char_count, uint16_t *&r_clusters)
@@ -117,15 +104,13 @@ static bool _layout_callback(void *p_context, const OXTGFont &p_font, const OXTG
 	bool t_continue;
 	t_continue = true;
 
-	OXTTextLayoutGlyph *t_glyphs;
-	t_glyphs = nil;
+	OXTAutoMallocPointer<OXTTextLayoutGlyph> t_glyphs;
 	if (t_success)
-		t_success = make_textlayout_glyphs(p_glyphs, p_glyph_count, self->location, t_glyphs);
+		t_success = make_textlayout_glyphs(p_glyphs, p_glyph_count, self->location, &t_glyphs);
 	
-	uint16_t *t_clusters;
-	t_clusters = nil;
+	OXTAutoMallocPointer<uint16_t> t_clusters;
 	if (t_success)
-		t_success = make_textlayout_clusters(p_glyphs, p_glyph_count, p_char_count, t_clusters);
+		t_success = make_textlayout_clusters(p_glyphs, p_glyph_count, p_char_count, &t_clusters);
 	
 	if (t_success)
 	{
@@ -136,8 +121,8 @@ static bool _layout_callback(void *p_context, const OXTGFont &p_font, const OXTG
 		OXTTextLayoutSpan t_span;
 		t_span.chars = p_chars;
 		t_span.char_count = p_char_count;
-		t_span.clusters = t_clusters;
-		t_span.glyphs = t_glyphs;
+		t_span.clusters = *t_clusters;
+		t_span.glyphs = *t_glyphs;
 		t_span.glyph_count = p_glyph_count;
 		t_span.font = t_face;
 		
@@ -145,11 +130,6 @@ static bool _layout_callback(void *p_context, const OXTGFont &p_font, const OXTG
 
 		FT_Done_Face(t_face);
 	}
-	
-	if (t_glyphs != nil)
-		OXTMemoryDeleteArray(t_glyphs);
-	if (t_clusters != nil)
-		OXTMemoryDeleteArray(t_clusters);
 	
 	self->success = t_success;
 

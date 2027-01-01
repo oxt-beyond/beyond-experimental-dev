@@ -89,9 +89,11 @@ static bool OXTEmscriptenCustomFontLoadCallback(void *p_context, const OXTSystem
 		 * but "Arimo Bold" and a desktop name in Droid Sans). It keeps the
 		 * whole path. */
 		OXTAutoStringRef t_path;
+		OXTMust(OXTStringFormat(&t_path, "%s/%@", OXTEMSCRIPTEN_FONT_FOLDER, p_entry->name));
+
+		// (a file that is no font is passed over)
 		OXTCustomFont *t_font;
-		if (OXTStringFormat(&t_path, "%s/%@", OXTEMSCRIPTEN_FONT_FOLDER, p_entry->name) &&
-			OXTEmscriptenCreateCustomFontFromPath(*t_path, t_ft_library, t_font))
+		if (OXTEmscriptenCreateCustomFontFromPath(*t_path, t_ft_library, t_font))
 			OXTCustomFontListAddFont(t_font);
 	}
 
@@ -333,38 +335,36 @@ static bool OXTEmscriptenCustomFontsCreateTypefaceFromNameAndStyle(OXTStringRef 
 void* OXTEmscriptenFontCreate(OXTStringRef p_name, uint32_t p_size, bool p_bold, bool p_italic)
 {
 	OXTSkiaFont *t_font = nil;
-	
-	if (OXTMemoryNew(t_font))
+	OXTMust(OXTMemoryNew(t_font));
+
+	t_font -> typeface = nil;
+	// MM-2012-03-06: Check to see if we have a custom font of the given style and name available
+	if (!OXTEmscriptenCustomFontsCreateTypefaceFromNameAndStyle(p_name, p_bold, p_italic, t_font->typeface))
 	{
-		t_font -> typeface = nil;
-		// MM-2012-03-06: Check to see if we have a custom font of the given style and name available
-		if (!OXTEmscriptenCustomFontsCreateTypefaceFromNameAndStyle(p_name, p_bold, p_italic, t_font->typeface))
-		{
-			/* OXT-Beyond: a desktop name, by its stand-in's family name,
-			 * as the family's own name is found below */
-			OXTAutoStringRef t_stand_in;
-			bool t_made;
-			t_made = OXTEmscriptenFontStandIn(p_name, &t_stand_in) &&
-				OXTSkiaTypefaceCreateWithName(*t_stand_in, p_bold, p_italic, t_font->typeface);
-			// AL-2014-09-10: [[ Bug 13335 ]] If the font does not exist, fall back to the default family
-			//  but retain the styling.
-			if (!t_made && !OXTSkiaTypefaceCreateWithName(p_name, p_bold, p_italic, t_font->typeface))
-				OXTSkiaTypefaceCreateWithName(nil, p_bold, p_italic, t_font->typeface);
-		}
-		
-		OXTAssert(t_font->typeface != NULL);
-		t_font->size = p_size;
-		
-		/* OXT-Beyond: an italic asked of a family with no italic face
-		 * (Droid Sans, the default font, has none; nor may a font a stack
-		 * loads) came back upright, and every italic was drawn upright in
-		 * a web standalone and the web IDE (jacque on the forum,
-		 * 2026-12-15: Markdown Notes). The upright face is drawn slanted
-		 * then, as the desktop's font systems do: the drawing only, so
-		 * the text keeps the upright face's widths and wraps where it
-		 * did. */
-		t_font->synthetic_italic = p_italic && !OXTSkiaTypefaceIsItalic(t_font->typeface);
+		/* OXT-Beyond: a desktop name, by its stand-in's family name,
+		 * as the family's own name is found below */
+		OXTAutoStringRef t_stand_in;
+		bool t_made;
+		t_made = OXTEmscriptenFontStandIn(p_name, &t_stand_in) &&
+			OXTSkiaTypefaceCreateWithName(*t_stand_in, p_bold, p_italic, t_font->typeface);
+		// AL-2014-09-10: [[ Bug 13335 ]] If the font does not exist, fall back to the default family
+		//  but retain the styling.
+		if (!t_made && !OXTSkiaTypefaceCreateWithName(p_name, p_bold, p_italic, t_font->typeface))
+			OXTSkiaTypefaceCreateWithName(nil, p_bold, p_italic, t_font->typeface);
 	}
+	
+	OXTAssert(t_font->typeface != NULL);
+	t_font->size = p_size;
+	
+	/* OXT-Beyond: an italic asked of a family with no italic face
+	 * (Droid Sans, the default font, has none; nor may a font a stack
+	 * loads) came back upright, and every italic was drawn upright in
+	 * a web standalone and the web IDE (jacque on the forum,
+	 * 2026-12-15: Markdown Notes). The upright face is drawn slanted
+	 * then, as the desktop's font systems do: the drawing only, so
+	 * the text keeps the upright face's widths and wraps where it
+	 * did. */
+	t_font->synthetic_italic = p_italic && !OXTSkiaTypefaceIsItalic(t_font->typeface);
 	
 	return t_font;
 }
@@ -381,7 +381,8 @@ void OXTEmscriptenFontGetMetrics(void *p_font, float &r_ascent, float &r_descent
 {
 	OXTSkiaFont *t_font = (OXTSkiaFont*)p_font;
 	
-	/* UNCHECKED */ OXTSkiaTypefaceGetMetrics(t_font->typeface, t_font->size, r_ascent, r_descent, r_leading, r_xheight);
+	if (!OXTSkiaTypefaceGetMetrics(t_font->typeface, t_font->size, r_ascent, r_descent, r_leading, r_xheight))
+		r_ascent = r_descent = r_leading = r_xheight = 0;
 }
 
 /* ================================================================

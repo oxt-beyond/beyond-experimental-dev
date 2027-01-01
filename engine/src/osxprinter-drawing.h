@@ -49,7 +49,7 @@ protected:
 private:
 	// OXT-Beyond: the parts of domark
 	void domark_stroke(const OXTMarkStroke *p_stroke);
-	void domark_pattern(const OXTMarkFill *p_fill, bool p_is_stroke);
+	bool domark_pattern(const OXTMarkFill *p_fill, bool p_is_stroke);
 	void domark_colour(const OXTMarkFill *p_fill, bool p_is_stroke);
 	void domark_polygon(const OXTMarkPolygon& p_polygon, bool p_is_stroke);
 	void domark_text_background(const OXTMarkText& p_text, OXTStringRef p_string);

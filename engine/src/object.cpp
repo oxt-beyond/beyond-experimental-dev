@@ -1526,7 +1526,7 @@ static OXTObjectUnderlay OXTObjectGetUnderlays(OXTObject *p_parent, OXTObject *p
 			if (t_ptr == t_first)
 				return kOXTObjectUnderlayOther;
 		}
-		while (t_underlay == kOXTObjectUnderlayNone && t_ptr != t_first)
+		while (t_underlay == kOXTObjectUnderlayNone && t_ptr != nil && t_ptr != t_first)
 		{
 			t_ptr = t_ptr -> prev();
 			OXTControl *t_control = t_ptr -> getref();
