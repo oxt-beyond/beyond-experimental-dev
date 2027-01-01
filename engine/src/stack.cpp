@@ -614,7 +614,8 @@ void OXTStack::finishclosing(void)
 	if (isdeleted() != t_was_deleted)
 		return;
 	// One that starts or stops to edit a group opens the card that is shown then. That is
-	// closed as well, without more messages
+	// closed as well, without more messages. (A stack that is open always has a card)
+	OXTAssert(curcard != nil);
 	if (curcard->getopened())
 	{
 		OXTMessagesLocked t_locked;

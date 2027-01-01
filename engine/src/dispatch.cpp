@@ -289,6 +289,7 @@ void OXTDispatch::destroystack(OXTStack *sptr, Boolean needremove)
              * only called when it is known that no script is running from the
              * stack. */
             t_substacks -> dodel();
+            OXTAssert(sptr -> getsubstacks() != t_substacks);
             delete t_substacks;
             
             /* Refetch the substacks list - the substack we just processed will

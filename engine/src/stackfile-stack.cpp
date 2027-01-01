@@ -161,6 +161,22 @@ IO_stat OXTStack::load(IO_handle stream, uint32_t version, uint1 type)
 	return checkloadstat(stat);
 }
 
+// A color of the stack's links, and its name. In a file the name of a color without one is empty,
+// which in memory says that the color isn't set: it has none (nil) then.
+static IO_stat loadlinkcolor(IO_handle stream, uint32_t version, OXTColor& r_color, OXTStringRef& r_name)
+{
+	IO_stat t_stat = IO_read_mccolor(r_color, stream);
+	if (t_stat != IO_NORMAL)
+		return t_stat;
+
+	// MW-2013-11-20: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
+	OXTAutoStringRef t_name;
+	t_stat = IO_read_stringref_new(&t_name, stream, version >= kOXTStackFileFormatVersion_7_0);
+	if (t_stat == IO_NORMAL && !OXTStringIsEmpty(*t_name))
+		r_name = t_name . Take();
+	return t_stat;
+}
+
 IO_stat OXTStack::load_stack(IO_handle stream, uint32_t version)
 {
 	IO_stat stat;
@@ -273,45 +289,15 @@ IO_stat OXTStack::load_stack(IO_handle stream, uint32_t version)
 	{
 		linkatts . Reset(new (nothrow) OXTStackLinks);
 		
-		// MW-2013-11-20: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
-		if ((stat = IO_read_mccolor(linkatts->color, stream)) != IO_NORMAL
-		        || (stat = IO_read_stringref_new(linkatts->colorname, stream, version >= kOXTStackFileFormatVersion_7_0)) != IO_NORMAL)
-			return checkloadstat(stat);
-		
-		// MW-2013-11-20: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
-		if ((stat = IO_read_mccolor(linkatts->hilitecolor, stream)) != IO_NORMAL
-		        || (stat=IO_read_stringref_new(linkatts->hilitecolorname, stream, version >= kOXTStackFileFormatVersion_7_0))!=IO_NORMAL)
-			return checkloadstat(stat);
-		
-		// MW-2013-11-20: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
-		if ((stat = IO_read_mccolor(linkatts->visitedcolor, stream)) != IO_NORMAL
-		        || (stat=IO_read_stringref_new(linkatts->visitedcolorname, stream, version >= kOXTStackFileFormatVersion_7_0))!=IO_NORMAL)
+		if ((stat = loadlinkcolor(stream, version, linkatts->color, linkatts->colorname)) != IO_NORMAL ||
+			(stat = loadlinkcolor(stream, version, linkatts->hilitecolor, linkatts->hilitecolorname)) != IO_NORMAL ||
+			(stat = loadlinkcolor(stream, version, linkatts->visitedcolor, linkatts->visitedcolorname)) != IO_NORMAL)
 			return checkloadstat(stat);
 
         uint1 t_underline = 0;
 		if ((stat = IO_read_uint1(&t_underline, stream)) != IO_NORMAL)
 			return checkloadstat(stat);
         linkatts->underline = (t_underline != 0);
-        
-        // for interface colors, empty name means unset whereas nil name means
-        // defer to rgb values. Therefore set values to nil if they are empty.
-        if (OXTStringIsEmpty(linkatts -> colorname))
-        {
-            OXTValueRelease(linkatts -> colorname);
-            linkatts -> colorname = nil;
-        }
-        
-        if (OXTStringIsEmpty(linkatts -> hilitecolorname))
-        {
-            OXTValueRelease(linkatts -> hilitecolorname);
-            linkatts -> hilitecolorname = nil;
-        }
-        
-        if (OXTStringIsEmpty(linkatts -> visitedcolorname))
-        {
-            OXTValueRelease(linkatts -> visitedcolorname);
-            linkatts -> visitedcolorname = nil;
-        }
 	}
 
 	if ((stat = loadpropsets(stream, version)) != IO_NORMAL)

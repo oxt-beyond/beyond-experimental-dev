@@ -452,16 +452,13 @@ static bool script_only_stack_from_bytes(uint8_t *p_bytes,
     }
     
     // Create a stack.
-    OXTStack *t_stack;
-    if (!OXTStackSecurityCreateStack(t_stack))
+    OXTAutoPointer<OXTStack> t_stack;
+    if (!OXTStackSecurityCreateStack(&t_stack))
         return false;
     
     // Set it up as script only.
     if (!t_stack -> setasscriptonly(*t_lc_script_body))
-    {
-        delete t_stack;
         return false;
-    }
     
     // Set its name.
     t_stack -> setname(*t_script_name);
@@ -472,10 +469,10 @@ static bool script_only_stack_from_bytes(uint8_t *p_bytes,
     // If we parsed a behavior reference, then set it.
     if (*t_behavior_name != nullptr)
     {
-        t_stack->setparentscript_onload(0, *t_behavior_name);
+        OXTOrTellScript(t_stack->setparentscript_onload(0, *t_behavior_name));
     }
     
-    r_stack = t_stack;
+    r_stack = t_stack . Release();
     return true;
 }
 
@@ -785,7 +782,7 @@ IO_stat OXTDispatch::loadfile(OXTStringRef p_name, OXTStack *&sptr)
                     t_found = attempt_to_loadfile(stream, &t_open_path, "%@/stacks/%@", *t_trimmed_homename, *t_leaf_name);
                 
                 if (!t_found)
-                    t_found = attempt_to_loadfile(stream, &t_open_path, "%@/components/%@", *t_trimmed_homename, *t_leaf_name);
+                    attempt_to_loadfile(stream, &t_open_path, "%@/components/%@", *t_trimmed_homename, *t_leaf_name);
             }
         }
     }

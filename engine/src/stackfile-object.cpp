@@ -916,10 +916,9 @@ IO_stat OXTObject::extendedload(OXTObjectInputStream& p_stream, uint32_t version
 			t_stat = p_stream . ReadU32(t_id);
 		
 		// MW-2013-12-05: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
-		OXTNameRef t_stack;
-		t_stack = NULL;
+		OXTNewAutoNameRef t_stack;
 		if (t_stat == IO_NORMAL)
-			t_stat = p_stream . ReadNameRefNew(t_stack, version >= kOXTStackFileFormatVersion_7_0);
+			t_stat = p_stream . ReadNameRefNew(&t_stack, version >= kOXTStackFileFormatVersion_7_0);
 		
 		// MW-2013-12-05: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
 		// This is no longer used, but might remain in older stackfiles.
@@ -929,13 +928,11 @@ IO_stat OXTObject::extendedload(OXTObjectInputStream& p_stream, uint32_t version
 
 		if (t_stat == IO_NORMAL)
 		{
-            if (!setparentscript_onload(t_id, t_stack))
+            if (!setparentscript_onload(t_id, *t_stack))
             {
                 t_stat = IO_ERROR;
             }
         }
-
-		OXTValueRelease(t_stack);
 	}
 	
 	// OXT-Beyond: Only a control has bitmap effects and a layerMode, and the
@@ -1347,16 +1344,13 @@ IO_stat OXTObject::loadpropsets(IO_handle stream, uint32_t version)
 			return checkloadstat(stat);
 		if (type == OT_CUSTOM)
 		{
-			OXTNameRef pname;
-			if ((stat = IO_read_nameref_new(pname, stream, true)) != IO_NORMAL)
+			OXTNewAutoNameRef pname;
+			if ((stat = IO_read_nameref_new(&pname, stream, true)) != IO_NORMAL)
 				return checkloadstat(stat);
 			
 			OXTObjectPropertySet *v = nullptr;
-			if (!OXTObjectPropertySet::createwithname_nocopy(pname, v))
-			{
-				OXTValueRelease(pname);
+			if (!OXTObjectPropertySet::createwithname(*pname, v))
 				return checkloadstat(IO_ERROR);
-			}
 			if (p != nil)
 			{
 				p->setnext(v);
@@ -1439,8 +1433,8 @@ IO_stat OXTObject::loadpropsets_legacy(IO_handle stream)
 			return checkloadstat(stat);
 		if (type == OT_CUSTOM)
 		{
-			OXTNameRef pname;
-			if ((stat = IO_read_nameref_new(pname, stream, false)) != IO_NORMAL)
+			OXTNewAutoNameRef pname;
+			if ((stat = IO_read_nameref_new(&pname, stream, false)) != IO_NORMAL)
 				return checkloadstat(stat);
 
 			// OXT-Beyond: The engine writes named sets only after the no-name
@@ -1451,10 +1445,7 @@ IO_stat OXTObject::loadpropsets_legacy(IO_handle stream)
 			if (p == nil)
 			{
 				if (!OXTObjectPropertySet::createwithname(kOXTEmptyName, props))
-				{
-					OXTValueRelease(pname);
 					return checkloadstat(IO_ERROR);
-				}
 				p = props;
 			}
 
@@ -1463,18 +1454,15 @@ IO_stat OXTObject::loadpropsets_legacy(IO_handle stream)
 			if (p -> getnext() != NULL)
 			{
 				p = p -> getnext();
-				p -> changename_nocopy(pname);
+				p -> changename_nocopy(pname . Take());
 			}
 			else
 			{
 				// OXT-Beyond: when there was no memory for the set, this went
 				//   on with a nil one.
 				OXTObjectPropertySet *v = nullptr;
-				if (!OXTObjectPropertySet::createwithname_nocopy(pname, v))
-				{
-					OXTValueRelease(pname);
+				if (!OXTObjectPropertySet::createwithname(*pname, v))
 					return checkloadstat(IO_ERROR);
-				}
 				p->setnext(v);
 				p = p->getnext();
 			}
@@ -1536,7 +1524,7 @@ IO_stat OXTObject::loadarraypropsets_legacy(OXTObjectInputStream& p_stream)
 			// Iterate forward in the props list creating them as we go.
 			while(t_index < t_new_index)
 			{
-				if (t_prop != NULL && t_prop -> getnext() != NULL)
+				if (t_prop -> getnext() != NULL)
 				{
 					t_prop = t_prop -> getnext();
 					continue;

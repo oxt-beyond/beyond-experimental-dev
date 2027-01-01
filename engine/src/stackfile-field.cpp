@@ -343,13 +343,10 @@ IO_stat OXTField::load(IO_handle stream, uint32_t version)
 			return checkloadstat(stat);
 		if (type == OT_FDATA)
 		{
-			OXTCdata *newfdata = new (nothrow) OXTCdata;
+			OXTAutoPointer<OXTCdata> newfdata = new (nothrow) OXTCdata;
 			if ((stat = newfdata->load(stream, this, version)) != IO_NORMAL)
-			{
-				delete newfdata;
 				return checkloadstat(stat);
-			}
-			newfdata->appendto(fdata);
+			newfdata.Release()->appendto(fdata);
 		}
 		else
 			if (type == OT_SCROLLBAR)
@@ -434,17 +431,14 @@ IO_stat OXTCdata::load(IO_handle stream, OXTObject *parent, uint32_t version)
 				case OT_PARAGRAPH:
 				case OT_PARAGRAPH_EXT:
 					{
-						OXTParagraph *newpar = new (nothrow) OXTParagraph;
+						OXTAutoPointer<OXTParagraph> newpar = new (nothrow) OXTParagraph;
 						newpar->setparent((OXTField *)parent);
 						
 						// MW-2012-03-04: [[ StackFile5500 ]] If the paragraph tab was the extended
 						//   variant, then pass the correct is_ext parameter.
 						if ((stat = newpar->load(stream, version, type == OT_PARAGRAPH_EXT)) != IO_NORMAL)
-						{
-							delete newpar;
 							return checkloadstat(stat);
-						}
-						newpar->appendto(paragraphs);
+						newpar.Release()->appendto(paragraphs);
 					}
 					break;
 				default:
@@ -542,19 +536,16 @@ IO_stat OXTStyledText::load(IO_handle p_stream, uint32_t p_version)
 		case OT_PARAGRAPH:
 		case OT_PARAGRAPH_EXT:
 			{
-				OXTParagraph *newpar = new (nothrow) OXTParagraph;
+				OXTAutoPointer<OXTParagraph> newpar = new (nothrow) OXTParagraph;
                 if (parent)
                     newpar->setparent(parent.GetAs<OXTField>());
 				
 				// MW-2012-03-04: [[ StackFile5500 ]] If the record is extended then
 				//   pass in 'true' for 'is_ext'.
 				if ((stat = newpar->load(p_stream, p_version, type == OT_PARAGRAPH_EXT)) != IO_NORMAL)
-				{
-					delete newpar;
 					return checkloadstat(stat);
-				}
 
-				newpar->appendto(paragraphs);
+				newpar.Release()->appendto(paragraphs);
 			}
 			break;
 		default:
@@ -595,7 +586,7 @@ IO_stat OXTParagraph::load(IO_handle stream, uint32_t version, bool is_ext)
         // MW-2012-03-04: [[ StackFile5500 ]] If this is an extended paragraph then
         //   load in the attribute extension record.
         if (is_ext)
-            if ((stat = loadattrs(stream, version)) != IO_NORMAL)
+            if (loadattrs(stream, version) != IO_NORMAL)
                 return checkloadstat(IO_ERROR);
 		
 		// If the whole text isn't covered by the saved blocks, the index of the
@@ -618,7 +609,7 @@ IO_stat OXTParagraph::load(IO_handle stream, uint32_t version, bool is_ext)
 					
 					// MW-2012-03-04: [[ StackFile5500 ]] If the tag was actually an
 					//   extended block, then pass in 'true' for is_ext.
-					if ((stat = newblock->load(stream, version, type == OT_BLOCK_EXT)) != IO_NORMAL)
+					if (newblock->load(stream, version, type == OT_BLOCK_EXT) != IO_NORMAL)
 					{
 						return checkloadstat(IO_ERROR);
 					}
@@ -729,12 +720,7 @@ IO_stat OXTParagraph::load(IO_handle stream, uint32_t version, bool is_ext)
 					{
                         if (!OXTStringAppendNativeChars(*m_text, (const char_t*)*t_text_data, t_length))
 							return checkloadstat(IO_ERROR);
-						t_last_added = t_length;
 					}
-					
-					// Ensure that all the text was covered
-					//if (t_last_added != t_length)
-					//	return IO_ERROR;
 					
                     OXTS_seek_cur(stream, -1);
 					return IO_NORMAL;
@@ -771,16 +757,13 @@ IO_stat OXTParagraph::load(IO_handle stream, uint32_t version, bool is_ext)
 				case OT_BLOCK:
 				case OT_BLOCK_EXT:
 				{
-					OXTBlock *newblock = new (nothrow) OXTBlock;
+					OXTAutoPointer<OXTBlock> newblock = new (nothrow) OXTBlock;
 					newblock->setparent(this);
 					
 					// MW-2012-03-04: [[ StackFile5500 ]] If the tag was actually an
 					//   extended block, then pass in 'true' for is_ext.
 					if ((stat = newblock->load(stream, version, type == OT_BLOCK_EXT)) != IO_NORMAL)
-					{
-						delete newblock;
 						return checkloadstat(stat);
-					}
 					
                     // De-(plitter about with) the block indices (the saving code doubles them because
                     // the 7.0 blocks are always Unicode).
@@ -808,7 +791,7 @@ IO_stat OXTParagraph::load(IO_handle stream, uint32_t version, bool is_ext)
                         newblock->SetRange(t_offset, t_length);
                     }
                     
-					newblock->appendto(blocks);
+					newblock.Release()->appendto(blocks);
 				}
 				break;
 				default:
@@ -899,7 +882,7 @@ IO_stat OXTParagraph::save(IO_handle stream, uint4 p_part, uint32_t p_version)
 	// MW-2012-03-04: [[ StackFile5500 ]] If this is an extended paragraph then
 	//   write out the attribtues.
 	if (t_is_ext)
-		if ((stat = saveattrs(stream, p_version)) != IO_NORMAL)
+		if (saveattrs(stream, p_version) != IO_NORMAL)
 			return IO_ERROR;
  
 	// Write out the blocks
