@@ -65,6 +65,7 @@ extern "C" bool OXTEmscriptenSystemInitializeJS(void);
 extern "C" void OXTEmscriptenSystemFinalizeJS(void);
 extern "C" int32_t OXTEmscriptenSystemLaunchUrl(const unichar_t *p_url, size_t p_url_length);
 extern "C" void OXTEmscriptenSystemGetHostName(unichar_t **r_chars, uint32_t *r_length);
+extern "C" uint32_t OXTEmscriptenSystemDecodeJapanese(const void *p_bytes, uint32_t p_byte_count, unichar_t *r_units);
 
 /* ================================================================
  * System abstraction layer
@@ -1193,11 +1194,12 @@ OXTEmscriptenSystem::TextConvert(const void *p_string,
  * reader, which reads the text of each font in its charset (\ansi,
  * \ansicpg, \mac, \fcharset). As the Linux engine converts (dsklnx.cpp),
  * with iconv: the page's C library (musl) has the Windows and DOS code
- * pages, and those of Japan, China, Korea and Taiwan, but not MacRoman,
- * which comes from libfoundation's table here, nor Thai (874), which
- * em_map_from_thai has, nor Johab (1361), whose text is left out. Before,
- * nothing was converted, and setting the rtfText of a field left it
- * empty. */
+ * pages, and those of China, Korea and Taiwan, but not MacRoman, which
+ * comes from libfoundation's table here, nor Thai (874), which
+ * em_map_from_thai has, nor Johab (1361), whose text is left out. Its
+ * Japanese (932) is without the letters that Windows added, such as the
+ * numbers in circles: the browser reads that one. Before, nothing was
+ * converted, and setting the rtfText of a field left it empty. */
 
 /* A byte of Windows' code page 874 as Unicode, U+FFFD when it has no
  * letter: Thai's letters have the order in both that they have in the
@@ -1276,6 +1278,16 @@ OXTEmscriptenSystem::TextConvertToUnicode(uint32_t p_input_encoding,
 		return false;
 	}
 
+	/* Japanese: a character is of one byte or of two */
+	if (p_input_encoding == kOXTTextEncodingWindowsNative + 932)
+	{
+		r_used = p_input_length * 2;
+		if (p_output_length < p_input_length * 2)
+			return false;
+		r_used = OXTEmscriptenSystemDecodeJapanese(p_input, p_input_length, (unichar_t *)p_output) * 2;
+		return true;
+	}
+
 	/* MacRoman and Thai: a character a byte */
 	bool t_thai = p_input_encoding == kOXTTextEncodingWindowsNative + 874;
 	if (t_thai ||
@@ -1303,7 +1315,6 @@ OXTEmscriptenSystem::TextConvertToUnicode(uint32_t p_input_encoding,
 		{
 			{437, "CP437" },
 			{850, "CP850" },
-			{932, "CP932" },
 			{949, "CP949" },
 			{1361, "CP1361" },
 			{936, "CP936" },
