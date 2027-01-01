@@ -460,6 +460,8 @@ on TestWhereToLook
    __Choose "This stack"
    __AssertSame "which stack", the text of field "where" of stack kWindow, kShop
    -- (words that have no room are there again when they have)
+   -- (the window opens as wide as it was left the last time)
+   set the width of stack kWindow to the minWidth of stack kWindow
    set the name of stack kShop to "find test shop with a name that is much longer than the room beside the menu"
    __Settle
    TestAssert "cut to its room", the text of field "where" of stack kWindow ends with numToCodepoint(8230)

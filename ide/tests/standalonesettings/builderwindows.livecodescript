@@ -87,7 +87,7 @@ private command __AssertLooks pStack
 end __AssertLooks
 
 on TestTheProgress
-   local tAt, tStack, tNow
+   local tAt, tStack, tNow, tUntil
    create stack "OXTBuilderMine"
    put the short name of it into tStack
    set the defaultStack to tStack
@@ -102,7 +102,11 @@ on TestTheProgress
    TestAssert "the stack in front is as it was", the short name of tNow is tStack
    TestAssert "nothing was drawn in that", the number of controls of stack tStack is 0
    put the left of graphic "part" of stack kProgress into tAt
-   wait 300 milliseconds with messages
+   -- (a busy computer takes longer than one step)
+   put the milliseconds + 10000 into tUntil
+   repeat while the left of graphic "part" of stack kProgress is tAt and the milliseconds < tUntil
+      wait 20 milliseconds with messages
+   end repeat
    TestAssert "it moves", the left of graphic "part" of stack kProgress is not tAt
    __AssertLooks kProgress
    dispatch "oxtShowProgress" to stack kProgress with "Copying" && "/a/very/long/path/of/a/folder/that/does/not/fit/into/the/window/because/it/has/so/many/others/in/it.oxtstack"
