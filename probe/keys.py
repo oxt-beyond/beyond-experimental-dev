@@ -28,6 +28,9 @@ def show(what, opens, *actions, kind='panel'):
 R, E = m.RETURN, m.ESCAPE
 at = test.named_at
 part = sys.argv[2:] or ['keys', 'types', 'rest']
+if 'range' in part:
+    show('range', 'answer files "Which?" with ' + at('texts'), 'a', *([MORE] * 8 + [R]))
+    show('range, again', 'answer files "Which?" with ' + at('texts'), 'a', *([MORE] * 8 + [R]))
 if 'keys' in part:
     show('two: o', 'answer files "Which?" with ' + at('two'), 'o', R)
     show('two: o, shift down', 'answer files "Which?" with ' + at('two'), 'o', MORE, R)
