@@ -38,6 +38,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "objptr.h"
 #include "oxtcontrol.h"
 #include "image.h"
+#include "cdata.h"
 #include "field.h"
 #include "button.h"
 #include "group.h"
@@ -79,7 +80,8 @@ IO_stat OXTStack::load_substacks(IO_handle stream, uint32_t version)
 		case OT_ENCRYPT_STACK:
 			{
 				OXTAutoPointer<OXTStack> t_new_stack;
-				OXTMust(OXTStackSecurityCreateStack(&t_new_stack));
+				if (!OXTMemoryHasRoom() || !OXTStackSecurityCreateStack(&t_new_stack))
+					return checkloadstat(IO_ERROR);
 				t_new_stack->setparent(this);
 				if ((stat = t_new_stack->load(stream, version, type)) != IO_NORMAL)
 					return checkloadstat(stat);
@@ -455,6 +457,8 @@ IO_stat OXTStack::load_stack(IO_handle stream, uint32_t version)
                 cards->setparent(this);
             }
 
+            completetextids();
+
             return IO_NORMAL;
 		}
 	}
@@ -759,6 +763,36 @@ bool OXTStack::resolveparentscripts(void)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// (Only a script can have given a card such an id)
+void OXTStack::completetextids(void)
+{
+	struct Visitor: public OXTObjectVisitor
+	{
+		uint4 id;
+
+		bool OnField(OXTField *p_field)
+		{
+			OXTCdata *t_text = OXTCdata::find(p_field->getcdata(), id & ~COMPACT_PARAGRAPHS);
+			if (t_text != nil)
+				t_text->setid(id);
+			return true;
+		}
+	};
+
+	OXTCard *t_card = cards;
+	do
+	{
+		Visitor t_visitor;
+		t_visitor . id = t_card->getid();
+		if ((t_visitor . id & COMPACT_PARAGRAPHS) != 0 && findcardbyid(t_visitor . id & ~COMPACT_PARAGRAPHS) == nil)
+			visit(VISIT_STYLE_DEPTH_FIRST, 0, &t_visitor);
+		t_card = t_card->next();
+	}
+	while (t_card != cards);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
 struct OXTGroupPlacementCount
 {
 	uint4 id;
@@ -768,7 +802,10 @@ struct OXTGroupPlacementCount
 
 static int32_t OXTGroupPlacementCountCompare(const void *a, const void *b)
 {
-	return ((OXTGroupPlacementCount *)a) -> id - ((OXTGroupPlacementCount *)b) -> id;
+	// (The ids can be further apart than an integer with a sign goes)
+	uint4 t_a = ((const OXTGroupPlacementCount *)a) -> id;
+	uint4 t_b = ((const OXTGroupPlacementCount *)b) -> id;
+	return t_a < t_b ? -1 : t_a > t_b;
 }
 
 // MW-2011-08-09: [[ Groups ]] This method ensures that F_GROUP_SHARED is set

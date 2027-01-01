@@ -1510,13 +1510,13 @@ Parse_stat OXTSubwindow::parse(OXTScriptPoint &sp)
 	}
 	if (sp.skip_token(SP_FACTOR, TT_IN) == PS_NORMAL)
 	{
+		// (OXT-Beyond: nothing could follow "in this stack", so that "aligned to top" after it was an error)
 		if (sp.skip_token(SP_FACTOR, TT_CHUNK, CT_THIS) == PS_NORMAL)
 		{
 			sp.skip_token(SP_FACTOR, TT_CHUNK, CT_STACK);
 			thisstack = True;
-			return PS_NORMAL;
 		}
-		if (sp.skip_token(SP_FACTOR, TT_CHUNK, CT_STACK) == PS_NORMAL)
+		else if (sp.skip_token(SP_FACTOR, TT_CHUNK, CT_STACK) == PS_NORMAL)
 		{
 			sp.skip_token(SP_FACTOR, TT_OF);
 			sp.skip_token(SP_FACTOR, TT_CHUNK, CT_STACK);

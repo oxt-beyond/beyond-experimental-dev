@@ -721,6 +721,31 @@ TEST(pickle, more_than_there_is)
 	OXTErrorReset();
 }
 
+// An array that there is no memory for leaves nothing behind, its number of elements neither:
+// whoever gave the record looks at the array again when it cleans up. (A module's types)
+TEST(pickle, no_memory_for_an_array)
+{
+	OXTPickleRecordInfo t_too_large = { SIZE_MAX / 2, kPickledPartPickleInfo -> fields };
+	OXTPickleRecordFieldInfo t_fields[] =
+	{
+		kPickledPartsPickleInfo -> fields[0],
+		kPickledPartsPickleInfo -> fields[1],
+	};
+	ASSERT_EQ(t_fields[0] . kind, kOXTPickleFieldTypeArrayOfRecord);
+	ASSERT_EQ(t_fields[1] . kind, kOXTPickleFieldTypeNone);
+	t_fields[0] . extra = &t_too_large;
+	OXTPickleRecordInfo t_info = { kPickledPartsPickleInfo -> size, t_fields };
+
+	PickledParts t_parts;
+	OXTMemoryClear(t_parts);
+	EXPECT_FALSE(Read(&t_info, { 3, 0, 0, 0, 0, 0, 0 }, &t_parts));
+	EXPECT_EQ(t_parts.parts, nullptr);
+	EXPECT_EQ(t_parts.part_count, 0u);
+	EXPECT_TRUE(OXTErrorIsPending());
+	OXTErrorReset();
+	EXPECT_TRUE(OXTMemoryRecover());
+}
+
 // A number has five bytes at most
 TEST(pickle, a_number_without_end)
 {

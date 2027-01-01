@@ -77,7 +77,7 @@ static OXTControl *copyall(OXTControl *p_object)
 	OXTControlHandle t_copy_of_object;
 	for (size_t i = 0; i < t_objects . size(); i++)
 	{
-		if (!t_objects[i] . IsValid())
+		if (!t_objects[i] . IsValid() || !t_objects[i] -> hasroomforcopy())
 			continue;
 
 		OXTControl *t_copy = t_objects[i] . GetAs<OXTControl>() -> clone(True, OP_NONE, false);

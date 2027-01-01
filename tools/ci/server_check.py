@@ -71,6 +71,15 @@ goes by those of the file that OPENSSL_CONF names. And a form of which the
 web server hands on only the first bytes gives the page an error that it
 can catch, whatever it does with $_POST first.
 
+And scripts that are no pages, as a service or a cron job runs them: they
+open sockets and listen for others, with messages and without, and read
+from a program. On Linux the engine's own tests of sockets and programs
+(tests/lcs) run too. "get url" gets https addresses of servers with
+certificates of their own (not on macOS). On Linux it does so on what
+looks to it like other systems, as each keeps what it trusts somewhere
+else, and a script waits where there is no GLib, and no /proc, as in a
+container. Some of that needs root, or a sudo that asks for nothing.
+
 The results these pin are the engine's as it was when the checks were
 written, which is LiveCode Community's: a change that alters one is a
 change for every server script that relies on it (CONTRIBUTING.md,
@@ -86,6 +95,7 @@ Only the Python 3 standard library is used.
 
 import argparse
 import collections
+import concurrent.futures
 import glob
 import hashlib
 import os
@@ -1841,6 +1851,357 @@ def run_shell(engine, work, results, runs=20):
                 'status %s, %s, stderr %r' % (p.returncode, r.describe(), p.stderr[:300]))
 
 
+# What a script says to a server and hears from it, a step at a time. $0 is the server's port.
+TALK_SCRIPT = ('<?lc\nset the socketTimeoutInterval to 20000\n'
+               'put "127.0.0.1:" & $0 into tSocket\n'
+               'open socket to tSocket\n'
+               'put "opened=" & the result & ";" & return\n'
+               'write "hello" & return to socket tSocket\n'
+               'put "written=" & the result & ";" & return\n'
+               'read from socket tSocket for 1 line\n'
+               'put "read=" & line 1 of it & "," & the result & ";" & return\n'
+               'close socket tSocket\n?>')
+# The same with messages. The server connects to the script then, which listens.
+MESSAGES_SCRIPT = ('''<?lc
+local sLog, sDone, sSocket
+set the socketTimeoutInterval to 20000
+put false into sDone
+put "127.0.0.1:" & $0 into sSocket
+open socket to sSocket with message "isOpen"
+send "giveUp" to me in 20 seconds
+wait until sDone with messages
+put "log=" & sLog & ";" & return
+
+on isOpen pSocket
+  put "opened" into sLog
+  accept connections on port 0 with message "hasCome"
+  write "call" && it & return to socket pSocket with message "isWritten"
+end isOpen
+
+on isWritten pSocket
+  put ", written" after sLog
+  read from socket pSocket for 1 line with message "isRead"
+end isWritten
+
+on hasCome pSocket
+  put ", somebody came" after sLog
+  read from socket pSocket for 1 line with message "asks"
+end hasCome
+
+on asks pSocket, pData
+  put ", asked" && quote & line 1 of pData & quote after sLog
+  write "a script" & return to socket pSocket
+end asks
+
+on isRead pSocket, pData
+  put ", read" && quote & line 1 of pData & quote after sLog
+end isRead
+
+on socketClosed pSocket
+  if pSocket is sSocket then
+    put ", closed" after sLog
+    put true into sDone
+  end if
+end socketClosed
+
+on socketError pSocket, pError
+  put ", error" && quote & pError & quote after sLog
+  put true into sDone
+end socketError
+
+on giveUp
+  put ", nothing more came" after sLog
+  put true into sDone
+end giveUp
+?>''')
+MESSAGES_LOG = 'opened, written, somebody came, asked "who is there", read "I met a script", closed'
+# A line of a program that takes its time
+PROGRAM_SCRIPT = ('<?lc\nput "/bin/sh -c" && quote & "sleep 1; echo ready; sleep 1" & quote into tProgram\n'
+                  'open process tProgram for binary read\n'
+                  'read from process tProgram until return in 20 seconds\n'
+                  'put "read=" & line 1 of it & "," & the result & ";" & return\n'
+                  'close process tProgram\n?>')
+# Seconds until the server of run_sockets answers
+ANSWER_AFTER = 2.0
+
+
+def answer(connection):
+    """The other end of the scripts of run_sockets: it answers "hello" after
+    a while, and for "call PORT" it asks at that port first."""
+    try:
+        with connection, connection.makefile('rwb') as talk:
+            words = talk.readline().split()
+            if words[:1] == [b'call']:
+                with socket.create_connection(('127.0.0.1', int(words[1])), timeout=20) as s, s.makefile('rwb') as there:
+                    there.write(b'who is there\n')
+                    there.flush()
+                    talk.write(b'I met ' + there.readline())
+            elif words == [b'hello']:
+                time.sleep(ANSWER_AFTER)
+                talk.write(b'hello to you\n')
+    except (OSError, ValueError, IndexError):
+        pass  # the script says what it missed
+
+
+def processor_time():
+    """The seconds that the programs started from here have used the
+    processor for, or None on Windows."""
+    try:
+        import resource
+    except ImportError:
+        return None
+    used = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return used.ru_utime + used.ru_stime
+
+
+def run_sockets(engine, work, results, windows):
+    """Scripts that open a socket, and that listen. No socket was ever
+    connected in a server engine of LiveCode since version 8: each write
+    and read ended with "timeout", and no message came. They are run as
+    a service or a cron job is, without an input, which ended every wait
+    for a socket or a program at once on Linux: a processor was busy all
+    the time, and a read from a program "timed out" before it had said
+    anything."""
+    where = 'sockets'
+
+    def run(name, text, *arguments):
+        script = os.path.join(work, name)
+        with open(script, 'w', newline='\n') as f:
+            f.write(text)
+        try:
+            p = subprocess.run([engine, script] + list(arguments), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE, env=base_env(), cwd=work, timeout=TIMEOUT)
+        except subprocess.TimeoutExpired:
+            return Response(None, [], b'no answer in %d s' % TIMEOUT), ''
+        return Response(None, [], p.stdout), ', exit %s, stderr %r' % (p.returncode, p.stderr[:300])
+
+    with socket.socket() as listener:
+        listener.bind(('127.0.0.1', 0))
+        listener.listen(5)
+        port = str(listener.getsockname()[1])
+
+        def serve():
+            while True:
+                try:
+                    connection = listener.accept()[0]
+                except OSError:
+                    return  # closed: the scripts have ended
+                threading.Thread(target=answer, args=(connection,), daemon=True).start()
+
+        threading.Thread(target=serve, daemon=True).start()
+
+        before = processor_time()
+        r, end = run('talk.lc', TALK_SCRIPT, port)
+        results.add(where, 'a script connects, writes and reads', (r.field('opened'), r.field('written'), r.field('read'))
+                    == ('', '', 'hello to you,'), r.describe() + end)
+        if before is not None:
+            used = processor_time() - before
+            results.add(where, 'and sleeps until the answer comes', used < ANSWER_AFTER / 2,
+                        '%.2f s of the processor in the %.0f s that it waited' % (used, ANSWER_AFTER))
+        r, end = run('messages.lc', MESSAGES_SCRIPT, port)
+        results.add(where, 'the messages of a socket and of a listener come', r.field('log') == MESSAGES_LOG,
+                    r.describe() + end)
+    if not windows:
+        r, end = run('program.lc', PROGRAM_SCRIPT)
+        results.add('programs', 'a script without an input waits for the line of a program', r.field('read') == 'ready,',
+                    r.describe() + end)
+
+
+# What "get url" gives a script. $0 is what it is told to trust, $1 is the address.
+URL_SCRIPT = ('<?lc\nset the sslCertificates to $0\n'
+              'put url $1 into tPage\n'
+              'put "result=" & the result & ";" & return & "page=" & tPage & ";" & return\n?>')
+
+
+def secure_servers(repo, folder):
+    """The Python module of the tests' own secure servers, and certificates
+    of them in the folder."""
+    import importlib.util
+    path = os.path.join(repo, 'tests', 'lcs', 'core', 'network', '_secure-server.py')
+    spec = importlib.util.spec_from_file_location('secure_server', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    os.makedirs(folder)
+    return module, module.Certificates(folder)
+
+
+def apart(mount, *arguments):
+    """How a command starts that is the only one to see what the shell
+    command mount puts in the place of a folder, or None when that can't be
+    done here: for it this has to be root, or sudo must ask for nothing."""
+    start = ['unshare', '--mount', 'sh', '-c', mount + ' && exec "$@"', *(arguments or ('sh',))]
+    if os.geteuid() != 0:
+        start = ['sudo', '-n'] + start
+    try:
+        tried = subprocess.run(start + ['true'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, timeout=TIMEOUT)
+    except FileNotFoundError:
+        return None
+    return start if tried.returncode == 0 else None
+
+
+def other_system(work, name, files):
+    """How a command starts for which the folder /etc has nothing but what
+    names and libraries are found with, and files: {path in it: file to copy}.
+    That is what other systems look like to it. None as for apart()."""
+    etc = os.path.join(work, name)
+    for there in ('hosts', 'nsswitch.conf', 'ld.so.cache'):
+        files = dict(files, **{there: '/etc/' + there})
+    for there, source in files.items():
+        os.makedirs(os.path.dirname(os.path.join(etc, there)), exist_ok=True)
+        if os.path.exists(source):
+            shutil.copy(source, os.path.join(etc, there))
+    return apart('mount --bind "$0" /etc', etc)
+
+
+def run_urls(engine, work, repo, results, family, log):
+    """"get url" of an https address, of servers with certificates of their
+    own. What it trusts is what a secure socket does: what the sslCertificates
+    name, or else the system. Each Linux keeps that in a place of its own; on
+    those of Red Hat and on openSUSE every such address ended with an error."""
+    where = 'https addresses'
+    if family == 'mac':
+        return  # its curl is the system's, which trusts what the system does
+    if family == 'windows' and not shutil.which('openssl'):
+        os.environ['PATH'] += r';C:\Program Files\OpenSSL\bin;C:\Program Files\Git\usr\bin'
+    if not shutil.which('openssl'):
+        results.add(where, 'the openssl command, which makes the certificates', False, 'none found')
+        return
+    certificates_folder = os.path.join(work, 'certificates')
+    secure_server, certificates = secure_servers(repo, certificates_folder)
+    another = secure_servers(repo, os.path.join(work, 'other-certificates'))[1].path('authority.pem')
+    authority = certificates.path('authority.pem')
+    page = secure_server.start(certificates, 'DNS:localhost', 'page')
+    leads = secure_server.start(certificates, '-', 'to:%d' % page)
+    page, leads = 'https://localhost:%d/' % page, 'http://localhost:%d/' % leads
+    script = os.path.join(work, 'url.lc')
+    with open(script, 'w', newline='\n') as f:
+        f.write(URL_SCRIPT)
+
+    def check(what, trusted, url, error, start=()):
+        try:
+            # (a path in the engine has slashes, on Windows too)
+            p = subprocess.run(list(start) + [engine, script, trusted.replace(os.sep, '/'), url],
+                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               env=base_env(), cwd=work, timeout=TIMEOUT)
+        except subprocess.TimeoutExpired:
+            results.add(where, what, False, 'no answer in %d s' % TIMEOUT)
+            return
+        r = Response(None, [], p.stdout)
+        result, text = r.field('result'), r.field('page')
+        if error:
+            ok = text == '' and re.match('(?i)error .*(%s)' % error, result or '') is not None
+        else:
+            ok = (result, text) == ('', 'hello')
+        results.add(where, what, ok, r.describe() + ', exit %s, stderr %r' % (p.returncode, p.stderr[:300]))
+
+    check('a server whose authority is named', authority, page, None)
+    check('an http address that leads there', authority, leads, None)
+    check('a server whose name is not in its certificate', authority, page.replace('localhost', '127.0.0.1'), 'name')
+    check('a server whose authority nobody trusts', '', page, 'certificate')
+    check('one whose authority is not the one that is named', another, page, 'certificate')
+    check('a certificate file that is not there', os.path.join(work, 'none.pem'), page, 'none.pem|certificate')
+    if family != 'linux':
+        return
+
+    # The places of Debian and Ubuntu, Red Hat, Fedora (since 44), openSUSE, and a folder alone
+    for name, place in (('debian', 'ssl/certs/ca-certificates.crt'), ('red-hat', 'pki/tls/certs/ca-bundle.crt'),
+                        ('fedora', 'pki/ca-trust/extracted/pem/tls-ca-bundle.pem'), ('opensuse', 'ssl/ca-bundle.pem'),
+                        ('folder', 'ssl/certs/some.pem')):
+        start = other_system(work, 'etc-' + name, {place: authority})
+        if start is None:
+            # (the machines of the builds can)
+            if GHA:
+                results.add(where, 'systems with other places for certificates', False, 'sudo and unshare do not work')
+            else:
+                log('%s: only this system\'s place for certificates is tried (the others need root)' % where)
+            return
+        check('what the system trusts in /etc/' + place, '', page, None, start)
+        check('an http address that leads there, with /etc/' + place, '', leads, None, start)
+        check('another authority is named than the one in /etc/' + place, another, page, 'certificate', start)
+
+
+# A page that waits: for a time, for messages, for a program. Its name has an accent,
+# and beside it is a file whose name is no text
+WAIT_PAGE = 'wait-\xe9.lc'
+WAIT_SCRIPT = ('<?lc\nput the files into tFiles\n'
+               'put "found=" & ("wait-" & numToCodepoint(233) & ".lc" is among the lines of tFiles) & ","'
+               ' & ("odd-" & numToCodepoint(0xFFFD) is among the lines of tFiles) & ";" & return\n'
+               'wait 20 milliseconds\nwait 20 milliseconds with messages\n'
+               'open process "/bin/cat" for update\n'
+               'write "a line" & return to process "/bin/cat"\n'
+               'read from process "/bin/cat" until return in 20 seconds\n'
+               'put "read=" & line 1 of it & "," & the result & ";" & return\n'
+               'close process "/bin/cat"\n?>')
+
+
+def run_small_system(engine, work, results, log):
+    """On a server and in a container (Linux) much can be missing. Without
+    GLib every wait of a script was a crash, and so was the start of the
+    engine without a /proc. Without the files that iconv converts text with
+    it ended at the start."""
+    where = 'a small system'
+    script = os.path.join(work, WAIT_PAGE)
+    with open(script, 'w', newline='\n') as f:
+        f.write(WAIT_SCRIPT)
+    open(os.path.join(work.encode(), b'odd-\xe9'), 'w').close()
+    # (a library that can't be loaded, before the one that can)
+    nothing = os.path.join(work, 'no-glib')
+    os.makedirs(nothing)
+    open(os.path.join(nothing, 'libglib-2.0.so.0'), 'w').close()
+    no_glib = base_env()
+    no_glib['LD_LIBRARY_PATH'] = ':'.join([nothing] + no_glib.get('LD_LIBRARY_PATH', '').split(':')).rstrip(':')
+    load = subprocess.run([sys.executable, '-c', 'import ctypes; ctypes.CDLL("libglib-2.0.so.0")'], env=no_glib,
+                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=TIMEOUT)
+    results.add(where, '(GLib can not be loaded)', load.returncode != 0, 'it can')
+
+    def check(what, command, env):
+        try:
+            p = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               env=env, cwd=work, timeout=TIMEOUT)
+        except subprocess.TimeoutExpired:
+            results.add(where, what, False, 'no answer in %d s' % TIMEOUT)
+            return
+        r = Response(None, [], p.stdout)
+        results.add(where, what, (p.returncode, r.field('found'), r.field('read')) == (0, 'true,true', 'a line,'),
+                    r.describe() + ', exit %s, stderr %r' % (p.returncode, p.stderr[:300]))
+
+    check('a script waits, without GLib', [engine, script], no_glib)
+    converters = glob.glob('/usr/lib*/gconv') + glob.glob('/usr/lib/*/gconv')
+    for what, folders in (('a /proc', ['/proc']), ("iconv's converters", converters)):
+        start = apart(' && '.join('mount -t tmpfs none ' + folder for folder in folders))
+        if start or GHA:
+            check('the engine starts without ' + what, (start or ['false']) + [engine, script], base_env())
+        else:
+            log('%s: not tried without %s (that needs root)' % (where, what))
+
+
+# The script tests (tests/lcs) that a server engine has to pass as well
+SCRIPT_TESTS = ('core/files/process', 'core/network/socket', 'core/network/socket-reopen', 'core/network/socket-timeout',
+                'core/network/socket-of-deleted-object', 'core/network/datagram', 'core/network/network-settings',
+                'core/network/secure-sockets', 'core/network/secure-sockets-read-first')
+
+
+def run_script_tests(engine, repo, results):
+    """The engine's own tests of sockets and of programs, each file in an
+    engine of its own (on Linux, where the most of them run)."""
+    def run(name):
+        try:
+            p = subprocess.run([engine, 'tests/_testrunner.lc', 'run', 'tests/lcs/%s.livecodescript' % name],
+                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=repo,
+                               timeout=2 * TIMEOUT)
+        except subprocess.TimeoutExpired:
+            return False, 'it did not end in %d s' % (2 * TIMEOUT)
+        lines = p.stdout.decode('utf-8', 'replace').splitlines()
+        ran = [line for line in lines if line.startswith(('PASS', 'SKIP'))]
+        wrong = [line for line in lines if line.startswith(('FAIL', 'not ok'))] or lines[-5:]
+        return p.returncode == 0 and bool(ran), 'exit %s, %s' % (p.returncode, '; '.join(wrong)[:600])
+
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        for name, (ok, detail) in zip(SCRIPT_TESTS, pool.map(run, SCRIPT_TESTS)):
+            results.add('script tests', 'tests/lcs/' + name, ok, detail)
+
+
 def engine_version(repo):
     """"9.7.1" from the version file: the engine's version starts with it."""
     with open(os.path.join(repo, 'version'), encoding='utf-8') as f:
@@ -2052,8 +2413,12 @@ def main(argv=None):
             run_shebang(engine, www, results)
             run_shell(engine, work, results)
             run_env_bytes(engine, www, results)
+        run_sockets(engine, work, results, p.family == 'windows')
+        run_urls(engine, work, args.repo, results, p.family, log)
         if p.family == 'linux':
             run_odd_names(engine, work, results)
+            run_small_system(engine, work, results, log)
+            run_script_tests(engine, args.repo, results)
         run_without_md5(engine, work, results)
         run_no_document_root(engine, www, results, p.family == 'windows')
         run_body_in_pieces(engine, www, results)

@@ -62,6 +62,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "context.h"
 #include "exec.h"
+#include "nomemory.h"
 
 
 uint2 OXTGroup::labeloffset = 6;
@@ -987,14 +988,19 @@ Boolean OXTGroup::doubledown(uint2 which)
 	// (A handler of what this sends may delete the group)
 	OXTObjectKeeper t_keeper(this);
 	mgrabbed = True;
+	// (As in mdown: a handler that hides or deletes what was clicked resets 'mgrabbed', and the
+	// card must not get the message once more then)
+	bool t_handled = false;
 	state |= CS_MFOCUSED;
 	if (!mfocused.IsValid() || !OXTKeptControl(mfocused)->doubledown(which))
 	{
 		mgrabbed = False;
 		state &= ~CS_MFOCUSED;
 	}
+	else
+		t_handled = true;
 
-	return mgrabbed;
+	return t_handled;
 }
 
 // MW-2010-10-15: [[ Bug 9055 ]] Restructured to mimic mup behavior in pointer tool mode.
@@ -1234,6 +1240,38 @@ Boolean OXTGroup::kfocusset(OXTControl *target)
 OXTControl *OXTGroup::clone(Boolean attach, Object_pos p, bool invisible)
 {
 	return doclone(attach, p, false, invisible);
+}
+
+size_t OXTGroup::getsizeofcopy(size_t& x_largest)
+{
+	size_t t_size = OXTControl::getsizeofcopy(x_largest);
+	if (controls != NULL)
+	{
+		OXTControl *t_control = controls;
+		do
+		{
+			t_size += t_control -> getsizeofcopy(x_largest);
+			t_control = t_control -> next();
+		}
+		while (t_control != controls);
+	}
+	return t_size;
+}
+
+size_t OXTGroup::getsizeofcarddata(uint4 p_card_id, size_t& x_largest)
+{
+	size_t t_size = OXTControl::getsizeofcarddata(p_card_id, x_largest);
+	if (controls != NULL)
+	{
+		OXTControl *t_control = controls;
+		do
+		{
+			t_size += t_control -> getsizeofcarddata(p_card_id, x_largest);
+			t_control = t_control -> next();
+		}
+		while (t_control != controls);
+	}
+	return t_size;
 }
 
 OXTControl *OXTGroup::doclone(Boolean attach, Object_pos p, bool p_copy_ids, bool invisible)
@@ -1739,11 +1777,12 @@ OXTControl *OXTGroup::getchild(Chunk_term etype, OXTStringRef p_expression, Chun
 		}
 		else
 		{
+			OXTNewAutoNameRef t_name;
+			if (!OXTOrTellScript(OXTNameCreate(p_expression, &t_name)))
+				return NULL;
 			do
 			{
 				OXTControl *foundobj;
-				OXTNewAutoNameRef t_name;
-				OXTMust(OXTNameCreate(p_expression, &t_name));
 				if ((foundobj = cptr->findname(otype, *t_name)) != NULL)
 					return foundobj;
 				cptr = cptr->next();

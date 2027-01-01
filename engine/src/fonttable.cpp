@@ -58,6 +58,11 @@ static uint32_t s_logical_font_table_size = 0;
 static uint32_t s_logical_font_table_capacity = 0;
 static OXTLogicalFontTableEntry *s_logical_font_table = nil;
 
+// OXT-Beyond: whether a font is not in the table, as there was no memory for it, or as a file has no
+//   number for more than 65,535 of them. What is written with the others would come back in other
+//   fonts, so OXTLogicalFontTableSave fails then
+static bool s_logical_font_table_lacks_one = false;
+
 ////////////////////////////////////////////////////////////////////////////////
 
 static void OXTLogicalFontTableGetEntry(uint32_t p_index, OXTNameRef& r_textfont, uint2& r_textstyle, uint2& r_textsize, bool& r_unicode)
@@ -92,8 +97,13 @@ static uint32_t OXTLogicalFontTableLookupEntry(OXTNameRef p_textfont, uint2 p_te
 
 	if (p_add)
 	{
-		if (s_logical_font_table_size == s_logical_font_table_capacity)
-			OXTMust(OXTMemoryResizeArray(s_logical_font_table_capacity > 0 ? s_logical_font_table_capacity * 2 : 32, s_logical_font_table, s_logical_font_table_capacity));
+		if (s_logical_font_table_size == UINT16_MAX ||
+			(s_logical_font_table_size == s_logical_font_table_capacity &&
+			 !OXTMemoryResizeArray(s_logical_font_table_capacity > 0 ? s_logical_font_table_capacity * 2 : 32, s_logical_font_table, s_logical_font_table_capacity)))
+		{
+			s_logical_font_table_lacks_one = true;
+			return s_logical_font_table_size - 1;
+		}
 		
 		s_logical_font_table[s_logical_font_table_size++] = t_entry;
         OXTValueRetain(t_entry.textfont);
@@ -133,6 +143,7 @@ void OXTLogicalFontTableFinish(void)
 	s_logical_font_table_size = 0;
 	s_logical_font_table_capacity = 0;
 	s_logical_font_table = nil;
+	s_logical_font_table_lacks_one = false;
 }
 
 IO_stat OXTLogicalFontTableLoad(IO_handle p_stream, uint32_t p_version)
@@ -212,7 +223,7 @@ IO_stat OXTLogicalFontTableLoad(IO_handle p_stream, uint32_t p_version)
 IO_stat OXTLogicalFontTableSave(IO_handle p_stream, uint32_t p_version)
 {
 	IO_stat t_stat;
-	t_stat = IO_NORMAL;
+	t_stat = s_logical_font_table_lacks_one ? IO_ERROR : IO_NORMAL;
 
 	if (t_stat == IO_NORMAL)
 		t_stat = IO_write_uint2(s_logical_font_table_size, p_stream);

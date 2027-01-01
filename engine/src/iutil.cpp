@@ -37,6 +37,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "globals.h"
 #include "scriptresult.h"
+#include "scrollmessages.h"
 #include "clipboard.h"
 #include "variable.h"
 #include "templateobjects.h"
@@ -161,6 +162,14 @@ void OXTImage::addneed(OXTObject *p_object)
 
 void OXTImage::notifyneeds(bool p_deleting)
 {
+	if (m_needs == nil || !m_tells_needs)
+		return;
+
+	// (A field that lays its text out anew can scroll. A handler of that can delete the
+	// image, or make another object show it)
+	OXTScrollMessagesBecauseOf t_because(p_deleting ? nil : this);
+	OXTScrollMessagesWait t_wait;
+
 	OXTImageNeed *t_need = m_needs;
 	while (t_need != nil)
 	{
@@ -355,6 +364,8 @@ void OXTImage::compute_gravity(OXTRectangle &trect, int2 &xorigin, int2 &yorigin
 
 void OXTImage::crop(OXTRectangle *newrect)
 {
+	OXTScrollMessagesWait t_wait;
+
 	OXTRectangle oldrect;
 	if (newrect != NULL)
 	{

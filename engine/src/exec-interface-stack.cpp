@@ -57,6 +57,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "stackfileformat.h"
 #include "oxterror.h"
 #include "interface-settings.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -1193,7 +1194,11 @@ void OXTStack::SetMainStack(OXTExecContext& ctxt, OXTStringRef p_main_stack)
 	OXTStack *stackptr = nil;
 
 	OXTNewAutoNameRef t_name;
-	OXTMust(OXTNameCreate(p_main_stack, &t_name));
+	if (!OXTNameCreate(p_main_stack, &t_name))
+	{
+		ctxt . Throw();
+		return;
+	}
 	if ((stackptr = OXTdispatcher -> findstackname(*t_name)) == nil)
 	{
 		ctxt . LegacyThrow(EE_STACK_NOMAINSTACK);
@@ -1361,7 +1366,9 @@ void OXTStack::SetSubstacks(OXTExecContext& ctxt, OXTStringRef p_substacks)
 			if (tsub == nil)
 			{
 				OXTNewAutoNameRef t_stack_name;
-				OXTMust(OXTNameCreate(*t_name_string, &t_stack_name));
+				t_success = OXTMemoryHasRoom() && OXTNameCreate(*t_name_string, &t_stack_name);
+				if (!t_success)
+					break;
 				OXTStack *toclone = OXTdispatcher -> findstackname(*t_stack_name);
 				t_was_mainstack = OXTdispatcher -> ismainstack(toclone) == True;	
 
@@ -1413,6 +1420,13 @@ void OXTStack::SetSubstacks(OXTExecContext& ctxt, OXTStringRef p_substacks)
 		//   for now.
 		OXTRedrawDirtyScreen();
 		return;
+	}
+
+	// (The others stay when the list can't be read to its end. They were in no stack any more.)
+	while (oldsubs != nil)
+	{
+		OXTStack *t_sub = (OXTStack *)oldsubs->remove(oldsubs);
+		t_sub->appendto(substacks);
 	}
 
 	ctxt . Throw();

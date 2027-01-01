@@ -1,0 +1,88 @@
+/* Copyright (C) 2027 OXT-Beyond contributors.
+
+This file is part of OXT-Beyond.
+
+OXT-Beyond is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License v3 as published by the Free
+Software Foundation.
+
+OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License
+along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
+
+-- A widget that takes the fingers on it, and says what it was told of them
+-- (touches.livecodescript)
+widget com.livecode.lcs_tests.core.engine_lcb.widget_touches
+
+use com.livecode.engine
+use com.livecode.widget
+
+metadata version is "1.0.0"
+metadata author is "OXT-Beyond"
+metadata title is "Widget Touches"
+
+-- What it was told: of fingers, with how many there are, and of the mouse
+private variable mTouches as String
+private variable mMouse as String
+-- It does this, once, when it is told of a finger that is lifted
+private variable mScript as String
+
+property touchesSaid get mTouches set mTouches
+property mouseSaid get mMouse set mMouse
+property scriptOfFinish get mScript set mScript
+
+private handler Say(in pWhat as String) returns nothing
+	if mTouches is not "" then
+		put ", " after mTouches
+	end if
+	put pWhat && the number of touches formatted as string after mTouches
+end handler
+
+public handler OnCreate()
+	put "" into mTouches
+	put "" into mMouse
+	put "" into mScript
+end handler
+
+public handler OnPaint()
+end handler
+
+public handler OnTouchStart()
+	Say("start")
+end handler
+
+public handler OnTouchMove()
+	Say("move")
+end handler
+
+public handler OnTouchFinish()
+	Say("finish")
+	if mScript is not "" then
+		variable tScript as String
+		put mScript into tScript
+		put "" into mScript
+		execute script tScript
+	end if
+end handler
+
+public handler OnTouchCancel()
+	Say("cancel")
+end handler
+
+public handler OnMouseDown()
+	put "down " after mMouse
+end handler
+
+public handler OnMouseUp()
+	put "up " after mMouse
+end handler
+
+public handler OnMouseCancel()
+	put "cancel " after mMouse
+end handler
+
+end widget

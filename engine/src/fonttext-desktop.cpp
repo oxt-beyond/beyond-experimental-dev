@@ -63,6 +63,9 @@ bool OXTFontTextCopyPiece(OXTStringRef p_text, OXTRange p_range, bool p_rtl, boo
     t_chars = t_short;
     if (t_length > sizeof(t_short) / sizeof(t_short[0]) - 2)
     {
+        // (The longest text that there can be has no room for the two)
+        if (t_length > UINDEX_MAX - 2)
+            return OXTErrorThrowOutOfMemory();
         if (!t_long . New(t_length + 2))
             return false;
         t_chars = t_long . Ptr();

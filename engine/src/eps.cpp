@@ -76,7 +76,15 @@ OXTEPS::OXTEPS(const OXTEPS &sref) : OXTControl(sref)
 	//   first zero in it, though size still said how long the whole one is)
 	size = sref.size;
 	postscript = new (nothrow) char[size + 1];
-	memcpy(postscript, sref.postscript, size + 1);
+	if (postscript != NULL)
+		memcpy(postscript, sref.postscript, size + 1);
+	else
+	{
+		// (The copy shows nothing then)
+		size = 0;
+		postscript = OXTU_empty();
+		OXTNoMemoryTellScript();
+	}
 	prolog = strclone(sref.prolog);
 	xscale = sref.xscale;
 	yscale = sref.yscale;
@@ -212,6 +220,15 @@ OXTControl *OXTEPS::clone(Boolean attach, Object_pos p, bool invisible)
 	if (attach)
 		neweps->attach(p, invisible);
 	return neweps;
+}
+
+size_t OXTEPS::getsizeofcopy(size_t& x_largest)
+{
+	size_t t_size = OXTControl::getsizeofcopy(x_largest);
+	if (image != NULL)
+		t_size += image->getsizeofcopy(x_largest);
+	x_largest = OXTMax(x_largest, (size_t)size + 1);
+	return t_size + size + (prolog != NULL ? strlen(prolog) : 0) + pagecount * sizeof(uint4);
 }
 
 // MW-2011-09-06: [[ Redraw ]] Added 'sprite' option - if true, ink and opacity are not set.

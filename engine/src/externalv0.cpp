@@ -52,6 +52,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "graphics_util.h"
 
 #include "external.h"
+#include "module-engine.h"
 #include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -71,7 +72,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 //  UTF-8 <-> native string functions.
 // MW-2017-02-14: [[ SysLibrary ]] Increment revision number to V5 for
 //  copy_native_path_of_module
-#define EXTERNAL_INTERFACE_VERSION 5
+// OXT-Beyond: V6 has runloop_break_wait
+#define EXTERNAL_INTERFACE_VERSION 6
 
 typedef struct _Xternal
 {
@@ -379,13 +381,10 @@ Exec_stat OXTExternalV0::Handle(OXTObject *p_context, Handler_type p_type, uint3
     {
         // If we want UTF8 use a different conversion method.
         OXTAutoStringRef t_res_string;
-        bool t_has_result = true;
-        if (!t_wants_utf8)
-            ctxt . SetTheResultToCString(retval);
-        else if (string_from_utf8(retval, &t_res_string))
+        bool t_has_result = t_wants_utf8 ? string_from_utf8(retval, &t_res_string)
+                                         : OXTStringCreateWithCString(retval, &t_res_string);
+        if (t_has_result)
             ctxt . SetTheResultToValue(*t_res_string);
-        else
-            t_has_result = false;
         m_free(retval);
         if (!t_has_result)
             return ES_ERROR;
@@ -1155,6 +1154,16 @@ static char *runloop_wait(const char *arg1, const char *arg2,
 	return NULL;
 }
 
+// OXT-Beyond: End runloop_wait, from any thread, as what the external waits for has come.
+// (It went on until something else happened, such as a move of the mouse, or for a minute)
+static char *runloop_break_wait(const char *arg1, const char *arg2,
+                                const char *arg3, int *retval)
+{
+	OXTEngineRunloopBreakWait();
+	*retval = xresSucc;
+	return NULL;
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 // SN-2014-07-08: [[ UnicodeExternalsV0 ]] Add functions allowing UTF8-encoded parameter
 
@@ -1718,9 +1727,10 @@ static char *convert_to_native_from_utf8(const char *arg1, const char *arg2,
     char *t_native_string;
     
 	// Return a string owned by the engine, to avoid the release issue
+	// (It is what a handler gets that isn't declared for UTF-8: a letter and its accent are one)
     if (arg1 == NULL
             || !string_from_utf8(arg1, &t_input)
-            || !OXTStringConvertToCString(*t_input, t_native_string)
+            || !OXTStringNormalizeAndConvertToCString(*t_input, t_native_string)
             || !OXTExternalAllocPool::Take(t_native_string))
         return failed(retval);
     
@@ -1808,6 +1818,8 @@ XCB OXTcbs[] =
     /* V4 */ convert_to_native_from_utf8,
     
     /* V5 */ copy_native_path_of_module,
+
+    /* V6 */ runloop_break_wait,
 
 	NULL
 };

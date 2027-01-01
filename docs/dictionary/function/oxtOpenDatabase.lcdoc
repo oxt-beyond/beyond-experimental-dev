@@ -269,6 +269,25 @@ You can also open a database for read only access:
 
 `file:<pathtodbfile>?mode=ro`
 
+On Windows the path can also have three slashes before the letter of its
+drive, as SQLite's own documentation writes it:
+`file:///C:/folder/mydb.sqlite`. Before OXT-Beyond 0.2.10-experimental.5
+no database was found by such a name there. `file:C:/folder/mydb.sqlite`
+works in every version.
+
+The file of a SQLite database can have a name with letters of any
+alphabet, and so can its folders. Before OXT-Beyond 0.2.10-experimental.5
+each letter that the system's own character set has not became a `?`.
+Windows lets no file have such a name, so the database could not be
+opened there; on the other systems its file got that name. If there is a
+file by that older name and none by the right one, it is opened as
+before.
+
+From the same version on, the connection string or the DSN of an ODBC
+database, its user name and its password can have letters of any alphabet
+too, such as in the path of an Access file or of a file DSN. On Windows
+no such database could be opened before.
+
 The SQLite oxtOpenDatabase() call no longer requires 5 arguments and
 only requires a minimum of 2.
 

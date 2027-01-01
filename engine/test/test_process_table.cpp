@@ -45,8 +45,12 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include <string.h>
 #include <sys/time.h>
 #include <sys/wait.h>
+#include <stdio.h>
 #include <time.h>
 #include <unistd.h>
+
+#include <atomic>
+#include <thread>
 #endif
 
 namespace
@@ -158,6 +162,7 @@ TEST_F(process_table, a_new_process_has_not_been_started)
 		EXPECT_EQ(t_process.ihandle, nullptr);
 		EXPECT_EQ(t_process.ohandle, nullptr);
 		EXPECT_FALSE(t_process.read_to_end);
+		EXPECT_FALSE(t_process.has_just_ended);
 #if defined(_WINDOWS_DESKTOP) || defined(_WINDOWS_SERVER)
 		EXPECT_EQ(t_process.phandle, nullptr);
 #elif defined(_MAC_DESKTOP) || defined(_MAC_SERVER)
@@ -168,6 +173,7 @@ TEST_F(process_table, a_new_process_has_not_been_started)
 		t_process.pid = 4711;
 		t_process.retcode = 13;
 		t_process.read_to_end = true;
+		t_process.has_just_ended = true;
 		if (i % 3 == 2)
 			t_table.Remove(0);
 	}
@@ -431,6 +437,19 @@ TEST_F(process_table, a_process_that_ends_while_it_is_read)
 	OXTS_checkprocesses();
 	EXPECT_TRUE(feof(t_stream));
 	OXTUnixCloseProcess(0);
+}
+
+// ...and the handler leaves errno as it was, as what it interrupts can be about to look
+// at it
+TEST_F(process_table, the_error_of_what_a_signal_interrupts)
+{
+	pid_t t_pid = StartScript("exit 3");
+	Add(OXTprocesses, m_a, t_pid);
+	// (the system says that there is no such process once somebody has waited for it)
+	EXPECT_EQ(waitpid(t_pid, nullptr, 0), t_pid);
+	errno = EAGAIN;
+	OXTUnixNoteEndedProcesses();
+	EXPECT_EQ(errno, EAGAIN);
 }
 
 TEST_F(process_table, close)

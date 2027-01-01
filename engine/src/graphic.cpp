@@ -662,6 +662,14 @@ OXTControl *OXTGraphic::clone(Boolean attach, Object_pos p, bool invisible)
 	return newgraphic;
 }
 
+size_t OXTGraphic::getsizeofcopy(size_t& x_largest)
+{
+	// (One that is shown has its points a second time, where they are on its card)
+	size_t t_size_of_points = nrealpoints * sizeof(OXTPoint);
+	x_largest = OXTMax(x_largest, t_size_of_points);
+	return OXTControl::getsizeofcopy(x_largest) + 2 * t_size_of_points + nmarkerpoints * sizeof(OXTPoint);
+}
+
 Boolean OXTGraphic::maskrect(const OXTRectangle &srect)
 {
 	if (!(flags & F_VISIBLE || showinvisible()))
@@ -841,12 +849,17 @@ void OXTGraphic::draw_lines(OXTDC *dc, OXTPoint *pts, uint2 npts)
 
 void OXTGraphic::fill_polygons(OXTDC *dc, OXTPoint *pts, uint2 npts)
 {
+	// (One that had another style until now has no points yet)
+	if (npts == 0)
+		return;
+
 	if (getfillrule() == kOXTFillRuleNone || !getflag(F_G_ANTI_ALIASED))
 	{
-		uint2 i = 0;
+		// (It gets to one more than the number of points, which can be 65,535)
+		uindex_t i = 0;
 		while (i < npts)
 		{
-			uint2 count = 0;
+			uindex_t count = 0;
 			Boolean vx = False;
 			Boolean vy = False;
 			while (i + count < npts && pts[count + i].x != MININT2)

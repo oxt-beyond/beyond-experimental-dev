@@ -47,3 +47,11 @@ Local changes, each marked "OXT-Beyond" in the source:
   in place of blue. 64-bit builds give the same pixels as before for every
   pair of bytes. tests/lcs/core/engine-lcb/canvas-drawing.livecodescript
   has the colors, and the linux-x86 leg of build-linux.yml runs it.
+
+- src/ports/SkMemory_malloc.cpp, where Skia gets its memory from, is as it
+  was but not compiled (libskia.gyp). libgraphics/src/skia-memory.cpp is in
+  its place. Skia ends the program when there is no memory for some of its
+  blocks, small ones among them. They now come from where the engine's own
+  do, which keeps some memory back for the time when there is none left
+  (docs/development/memory-and-failures.md).
+  tools/ci/tests/test_graphics_ops.py links with the same file.

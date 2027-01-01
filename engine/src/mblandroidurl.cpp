@@ -28,11 +28,14 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// A URL that is on its way, and who is told of it
 typedef struct _mcurlinfo
 {
 	uint32_t id;
-	char *url;
     uint32_t upload_byte_count;
+	// A put is over when all of it is sent. What Java says after that, such as that the server
+	// has gone, is for nobody: whoever waited for it has gone on
+	bool is_put;
     
 	OXTSystemUrlCallback callback;
 	void *context;
@@ -42,102 +45,70 @@ typedef struct _mcurlinfo
 
 static OXTUrlInfo* s_urlinfo_list = nil;
 
-bool getURLInfo(uint32_t p_id, OXTUrlInfo *&r_info)
+// No number comes twice, also when the app is closed and opened again: what Java still says of an
+// earlier URL must not be taken for a later one
+static uint32_t s_last_id = 0;
+
+static bool getURLInfo(uint32_t p_id, OXTUrlInfo *&r_info)
 {
 	OXTUrlInfo *t_info = s_urlinfo_list;
-	while (t_info != nil && t_info->id < p_id)
+	while (t_info != nil && t_info->id != p_id)
 		t_info = t_info->next;
 
-	if (t_info != nil && t_info->id == p_id)
-	{
-		r_info = t_info;
-		return true;
-	}
-
-	return false;
+	r_info = t_info;
+	return t_info != nil;
 }
 
-bool storeURLInfo(OXTStringRef p_url, OXTSystemUrlCallback p_callback, void *p_context, OXTUrlInfo *&r_info)
+static bool storeURLInfo(OXTSystemUrlCallback p_callback, void *p_context, OXTUrlInfo *&r_info)
 {
-	bool t_success = true;
-
 	OXTUrlInfo *t_info = nil;
-
-	t_success = OXTMemoryNew(t_info);
-	if (t_success)
-		t_success = OXTStringConvertToCString(p_url, t_info->url);
-	if (t_success)
-	{
-		t_info->callback = p_callback;
-		t_info->context = p_context;
-
-		if (s_urlinfo_list == nil)
-		{
-			s_urlinfo_list = t_info;
-			t_info->id = 1;
-		}
-		else
-		{
-			uint32_t t_id = s_urlinfo_list->id + 1;
-			OXTUrlInfo *t_list = s_urlinfo_list;
-			while (t_list->next != NULL && t_list->next->id == t_id)
-			{
-				t_list = t_list->next;
-				t_id++;
-			}
-			t_info->next = t_list->next;
-			t_list->next = t_info;
-			t_info->id = t_id;
-		}
-	}
-
-	if (t_success)
-		r_info = t_info;
-	else
-	{
-		if (t_info != nil)
-			OXTCStringFree(t_info->url);
-		OXTMemoryDelete(t_info);
-	}
-
-	return t_success;
-}
-
-void deleteUrlInfo(OXTUrlInfo *p_info)
-{
-	if (p_info != nil)
-	{
-		OXTCStringFree(p_info->url);
-		OXTMemoryDelete(p_info);
-	}
-}
-
-bool removeURLInfo(OXTUrlInfo *p_info)
-{
-	if (p_info == nil)
+	if (!OXTMemoryNew(t_info))
 		return false;
 
-	if (s_urlinfo_list == p_info)
+	t_info->id = ++s_last_id;
+	t_info->callback = p_callback;
+	t_info->context = p_context;
+	t_info->next = s_urlinfo_list;
+	s_urlinfo_list = t_info;
+
+	r_info = t_info;
+	return true;
+}
+
+static void removeURLInfo(OXTUrlInfo *p_info)
+{
+	OXTUrlInfo **t_link = &s_urlinfo_list;
+	while (*t_link != nil && *t_link != p_info)
+		t_link = &(*t_link)->next;
+
+	if (*t_link == nil)
+		return;
+
+	*t_link = p_info->next;
+	OXTMemoryDelete(p_info);
+}
+
+void OXTSystemForgetUrl(void *p_context)
+{
+	OXTUrlInfo *t_info = s_urlinfo_list;
+	while (t_info != nil && t_info->context != p_context)
+		t_info = t_info->next;
+
+	removeURLInfo(t_info);
+}
+
+bool OXTSystemWaitForUrl(void)
+{
+	return OXTAndroidWaitForAnswer(true);
+}
+
+void OXTAndroidForgetUrls(void)
+{
+	while (s_urlinfo_list != nil)
 	{
-		s_urlinfo_list = p_info->next;
-		deleteUrlInfo(p_info);
-		return true;
+		s_urlinfo_list->callback(s_urlinfo_list->context, kOXTSystemUrlStatusNone, nil);
+		removeURLInfo(s_urlinfo_list);
 	}
-	else
-	{
-		OXTUrlInfo *t_prev = s_urlinfo_list;
-		while (t_prev != nil)
-		{
-			if (t_prev->next == p_info)
-			{
-				t_prev->next = p_info->next;
-				deleteUrlInfo(p_info);
-				return true;
-			}
-			t_prev = t_prev->next;
-		}
-	}
-	return false;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -147,7 +118,7 @@ bool OXTSystemLoadUrl(OXTStringRef p_url, OXTSystemUrlCallback p_callback, void 
 	bool t_success = true;
 	
 	OXTUrlInfo *t_info = nil;
-	t_success = storeURLInfo(p_url, p_callback, p_context, t_info);
+	t_success = storeURLInfo(p_callback, p_context, t_info);
 
 	if (t_success)
 	{
@@ -166,7 +137,7 @@ bool OXTSystemPostUrl(OXTStringRef p_url, OXTDataRef p_data, uint32_t p_length, 
 	bool t_success = true;
 
 	OXTUrlInfo *t_info = nil;
-	t_success = storeURLInfo(p_url, p_callback, p_context, t_info);
+	t_success = storeURLInfo(p_callback, p_context, t_info);
 
 	if (t_success)
 	{
@@ -184,11 +155,12 @@ bool OXTSystemPutUrl(OXTStringRef p_url, OXTDataRef p_data, uint32_t p_length, O
     bool t_success = true;
     
     OXTUrlInfo *t_info = nil;
-    t_success = storeURLInfo(p_url, p_callback, p_context, t_info);
+    t_success = storeURLInfo(p_callback, p_context, t_info);
     
     if (t_success)
     {
         t_info->upload_byte_count = p_length;
+        t_info->is_put = true;
         
         OXTAndroidEngineCall("setURLTimeout", "vi", nil, (int32_t)OXTNetworkConnectionSettings() . socket_timeout);
         OXTAndroidEngineCall("putURL", "bixxd", &t_success, t_info->id, p_url, OXTNetworkConnectionSettings() . http_headers, p_data);
@@ -243,7 +215,11 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doUrlDidSendData(JNIEnv *e
 	if (getURLInfo(id, t_info))
 	{
         if (t_info->upload_byte_count == (uint32_t)bytes_sent)
+        {
             t_info->callback(t_info->context, kOXTSystemUrlStatusUploaded, &bytes_sent);
+            if (t_info->is_put)
+                removeURLInfo(t_info);
+        }
         else
             t_info->callback(t_info->context, kOXTSystemUrlStatusUploading, &bytes_sent);
 	}
