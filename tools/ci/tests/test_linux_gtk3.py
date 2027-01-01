@@ -16,15 +16,18 @@
 
 """The Linux build with GTK 3 beside the GTK 2 one (BUILDING.md, "The GTK 3
 build"): what each of the two compiles and where it goes, the functions of
-GTK 3 that the engine loads as it starts (engine/src/linux-gtk3.stubs), the
-folders by which the IDE knows a checkout, the libraries that a package's
-launcher looks for, and the names of its files.
+the system's libraries that the engine loads as it starts (engine/src/
+linux.stubs, and linux-gtk3.stubs over it), the folders by which the IDE knows
+a checkout, the libraries that a package's launcher looks for, and the names of
+its files.
 
   python3 -m unittest discover -s tools/ci/tests
 
 Two tests compile against GTK 3's headers (Debian's and Ubuntu's libgtk-3-dev)
-and are skipped without them, but not where OXT_REQUIRE_GTK3 is 1, as in the job
-that builds with them (.github/workflows/linux-gtk3.yml).
+and one against GTK 2's (libgtk2.0-dev, with those of the other libraries). They
+are skipped without them, but not where OXT_REQUIRE_GTK3 or OXT_REQUIRE_GTK2 is
+1, as in the jobs that build with them (.github/workflows/linux-gtk3.yml and
+build-linux.yml).
 """
 
 import ast
@@ -78,6 +81,48 @@ def modules(text):
             raise AssertionError('%s is there twice' % name)
         current[1][name] = signature.strip()
     return found
+
+
+def headers(test, packages, required, what, *asked):
+    """(What pkg-config says of the packages, the compiler), or the test is
+    skipped where their headers are not there."""
+    config = shutil.which(os.environ.get('PKG_CONFIG', 'pkg-config'))
+    compiler = shutil.which(os.environ.get('CXX', 'g++'))
+    have = config and compiler and subprocess.run([config, '--exists'] + packages).returncode == 0
+    if not have and os.environ.get(required) != '1':
+        test.skipTest('needs a compiler and the headers of %s' % what)
+    test.assertTrue(have, '%s is 1, but there are no headers of %s' % (required, what))
+    said = subprocess.run([config] + list(asked) + packages, stdout=subprocess.PIPE, check=True,
+                          universal_newlines=True).stdout
+    return said.split(), compiler
+
+
+def as_the_headers_say(test, symbols, includes, flags, compiler, *more):
+    """Compares what the lines of a .stubs file ({symbol: signature}) say of
+    each function with what the headers of this machine say of it, and looks
+    that the library has it. Gives what the compiler wrote."""
+    wanted = {}
+    for symbol, signature in symbols.items():
+        if symbol.startswith('@ '):
+            symbol, signature = symbol[2:], None    # (takes any number of arguments)
+        elif symbol.startswith('? '):
+            symbol = symbol[2:]    # (an older library may not have it)
+        wanted[symbol] = signature
+    source = SIGNATURES % ('\n'.join('#include <%s>' % name for name in includes),
+                           '\n'.join('\tshow("%s", &%s);' % (name, name) for name in sorted(wanted)))
+    with tempfile.TemporaryDirectory() as work:
+        with open(os.path.join(work, 'signatures.cpp'), 'w') as f:
+            f.write(source)
+        made = subprocess.run([compiler, '-std=c++17'] + list(more) + ['-o', 'signatures', 'signatures.cpp'] + flags,
+                              cwd=work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+        test.assertEqual(made.returncode, 0, made.stdout[-6000:])
+        said = subprocess.run([os.path.join(work, 'signatures')], stdout=subprocess.PIPE, check=True,
+                              universal_newlines=True).stdout
+    have = dict(line.split(': ', 1) for line in said.splitlines())
+    wrong = ['%s: %s, and the header says %s' % (name, signature or 'any number of arguments', have[name])
+             for name, signature in sorted(wanted.items()) if have[name] != (signature or '...')]
+    test.assertEqual(wrong, [], '\n' + '\n'.join(wrong))
+    return made.stdout
 
 
 @unittest.skipUnless(shutil.which('perl'), 'needs perl')
@@ -184,53 +229,26 @@ class Gtk3Stubs(unittest.TestCase):
                 self.assertRegex(self.over[name][0], r'^lib(gtk|gdk)-3\.so\.0$', name)
 
     def gtk3_flags(self, *asked):
-        """(What pkg-config says of GTK 3, the compiler), or the test is
-        skipped where there are no headers."""
         packages = ['gtk+-3.0', 'gtk+-unix-print-3.0', 'gdk-x11-3.0', 'gobject-2.0', 'cairo-xlib', 'x11']
-        config = shutil.which(os.environ.get('PKG_CONFIG', 'pkg-config'))
-        compiler = shutil.which(os.environ.get('CXX', 'g++'))
-        have = config and compiler and subprocess.run([config, '--exists'] + packages).returncode == 0
-        if not have and os.environ.get('OXT_REQUIRE_GTK3') != '1':
-            self.skipTest('needs a compiler and the headers of GTK 3 (libgtk-3-dev)')
-        self.assertTrue(have, 'OXT_REQUIRE_GTK3 is 1, but there are no headers of GTK 3 (libgtk-3-dev)')
-        said = subprocess.run([config] + list(asked) + packages, stdout=subprocess.PIPE, check=True,
-                              universal_newlines=True).stdout
-        return said.split(), compiler
+        return headers(self, packages, 'OXT_REQUIRE_GTK3', 'GTK 3 (libgtk-3-dev)', *asked)
 
     def test_they_are_as_the_headers_say(self):
         """Each function is in GTK 3.20 (or older), and takes and gives what
         its line says: a compiler is asked, with the headers of this
         machine."""
         flags, compiler = self.gtk3_flags('--cflags', '--libs')
-        wanted = {}
-        for name, (_, symbols) in self.over.items():
-            for symbol, signature in symbols.items():
-                if symbol.startswith('@ '):
-                    symbol, signature = symbol[2:], None    # (takes any number of arguments)
-                wanted[symbol] = signature
-        source = SIGNATURES % '\n'.join('\tshow("%s", &%s);' % (name, name) for name in sorted(wanted))
-        with tempfile.TemporaryDirectory() as work:
-            with open(os.path.join(work, 'signatures.cpp'), 'w') as f:
-                f.write(source)
-            # (the headers warn of a function newer than the version given as
-            # the last allowed, and of the ones GTK 3 only keeps for programs
-            # like this one)
-            made = subprocess.run([compiler, '-std=c++17', '-Wdeprecated-declarations',
-                                   '-DGDK_VERSION_MIN_REQUIRED=GDK_VERSION_3_0',
-                                   '-DGDK_VERSION_MAX_ALLOWED=GDK_VERSION_3_20',
-                                   '-o', 'signatures', 'signatures.cpp'] + flags,
-                                  cwd=work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
-            self.assertEqual(made.returncode, 0, made.stdout[-6000:])
-            newer = [line for line in made.stdout.splitlines() if 'Not available before' in line]
-            self.assertEqual(newer, [], '\n'.join(newer))
-            said = subprocess.run([os.path.join(work, 'signatures')], stdout=subprocess.PIPE, check=True,
-                                  universal_newlines=True).stdout
-        have = dict(line.split(': ', 1) for line in said.splitlines())
-        for name, signature in wanted.items():
-            if signature is None:
-                self.assertEqual(have[name], '...', name)
-            else:
-                self.assertEqual(signature, have[name], name)
+        symbols = {}
+        for _, of_module in self.over.values():
+            symbols.update(of_module)
+        includes = ('gtk/gtk.h', 'gtk/gtkx.h', 'gtk/gtkunixprint.h', 'gdk/gdkx.h', 'cairo-xlib.h')
+        # (the headers warn of a function newer than the version given as the
+        # last allowed, and of the ones GTK 3 only keeps for programs like
+        # this one)
+        said = as_the_headers_say(self, symbols, includes, flags, compiler, '-Wdeprecated-declarations',
+                                  '-DGDK_VERSION_MIN_REQUIRED=GDK_VERSION_3_0',
+                                  '-DGDK_VERSION_MAX_ALLOWED=GDK_VERSION_3_20')
+        newer = [line for line in said.splitlines() if 'Not available before' in line]
+        self.assertEqual(newer, [], '\n'.join(newer))
 
     def test_a_cast_asks_for_no_function(self):
         """With the build's defines, GTK_WIDGET() and the like call nothing. A
@@ -251,6 +269,35 @@ class Gtk3Stubs(unittest.TestCase):
         self.assertEqual([x for x in asked.split() if x.startswith(('gtk_', 'g_type_'))], [], asked)
 
 
+class Gtk2Stubs(unittest.TestCase):
+    """engine/src/linux.stubs. The engine calls a function of a library as the
+    library's header declares it, and what it reaches is a stub that passes on
+    what its line says (util/weak_stub_maker.pl). Where the line says something
+    else, whole numbers in the place of fractions or half of a long one, that
+    works only as long as the compiler makes nothing but a jump of the stub."""
+
+    PACKAGES = ['gtk+-2.0', 'gtk+-unix-print-2.0', 'pangoxft', 'pangoft2', 'pangocairo', 'lcms2', 'xft', 'xinerama',
+                'xv', 'xcursor', 'x11']
+    HEADERS = ('X11/Xlib.h', 'X11/Xutil.h', 'X11/XKBlib.h', 'X11/extensions/Xinerama.h', 'X11/extensions/Xvlib.h',
+               'X11/Xcursor/Xcursor.h', 'X11/Xft/Xft.h', 'pango/pangoxft.h', 'pango/pangofc-fontmap.h',
+               'pango/pangoft2.h', 'pango/pangocairo.h', 'cairo-ft.h', 'lcms2.h', 'gtk/gtk.h', 'gtk/gtkunixprint.h',
+               'gdk/gdkx.h', 'gio/gio.h')
+    # (of GNOME 2. No system has had their headers for years, and the engine
+    # does without them where they are not there)
+    WITHOUT_HEADERS = ('gnome_vfs', 'libgnome')
+
+    def test_they_are_as_the_headers_say(self):
+        flags, compiler = headers(self, self.PACKAGES, 'OXT_REQUIRE_GTK2',
+                                  'GTK 2 and the X libraries (the packages of build-linux.yml)', '--cflags', '--libs')
+        stubs = modules(read('engine', 'src', 'linux.stubs'))
+        symbols = {}
+        for module, (_, of_module) in stubs.items():
+            if module not in self.WITHOUT_HEADERS:
+                symbols.update(of_module)
+        self.assertGreater(len(symbols), 500)
+        as_the_headers_say(self, symbols, self.HEADERS, flags, compiler, '-w')
+
+
 # Casts that the engine has
 CASTS = """
 #include <gtk/gtk.h>
@@ -264,11 +311,7 @@ void *casts(void *p)
 
 # A program that writes a line of a .stubs file for each function given to it
 SIGNATURES = r"""
-#include <gtk/gtk.h>
-#include <gtk/gtkx.h>
-#include <gtk/gtkunixprint.h>
-#include <gdk/gdkx.h>
-#include <cairo-xlib.h>
+%s
 #include <stdio.h>
 #include <type_traits>
 
@@ -276,7 +319,8 @@ template <class T, bool V = std::is_void<T>::value> struct Kind
 {
 	static const char *name()
 	{
-		return std::is_pointer<T>::value ? "pointer" : std::is_floating_point<T>::value ? "double" :
+		return std::is_pointer<T>::value ? "pointer" : std::is_same<T, float>::value ? "float" :
+			std::is_floating_point<T>::value ? "double" : !std::is_integral<T>::value && !std::is_enum<T>::value ? "struct" :
 			sizeof(T) == 8 ? "intsize" : "integer";
 	}
 };
