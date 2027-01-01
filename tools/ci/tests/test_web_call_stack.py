@@ -39,6 +39,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -231,7 +232,43 @@ int main(void)
 	return 0;
 }
 '''
+
+# The engine's own stack, which is in the page's memory, with all of callstack.cpp.
+# Reads how many bytes of it are taken, and how much of the browser's is left there.
+# Says whether handlers are too deep, whether it is nearly full, and both again for a
+# message of the debugger.
+MEMORY_HARNESS = r'''
+#include "prefix.h"
+#include "callstack.h"
+#include <stdio.h>
+extern "C" void OXTEmscriptenAsyncFillStack(uint32_t p_calls);
+static uint32_t s_left = 0;
+extern "C" void OXTEmscriptenAsyncTryStack(uint32_t p_calls)
+{
+	uint32_t t_fit = s_left / 3840;
+	if (t_fit > 0)
+		OXTEmscriptenAsyncFillStack(t_fit < p_calls ? t_fit : p_calls);
+}
+extern "C" char stack_in_memory[4 * 1024 * 1024];
+char stack_in_memory[4 * 1024 * 1024];
+int main(void)
+{
+	char *t_bottom = stack_in_memory + sizeof(stack_in_memory) - 100;
+	OXTCallStackBegin(t_bottom);
+	OXTCallStackSetRecursionLimit(UINT32_MAX, t_bottom);
+	uint32_t t_taken;
+	while (scanf("%u %u", &t_taken, &s_left) == 2)
+	{
+		char *t_here = t_bottom - t_taken;
+		printf("%d %d", OXTHandlersAreTooDeep(t_here), OXTCallStackIsNearlyFull(t_here));
+		OXTNoRecursionLimit t_no_limit;
+		printf(" %d %d\n", OXTHandlersAreTooDeep(t_here), OXTCallStackIsNearlyFull(t_here));
+	}
+	return 0;
+}
+'''
 KB = 1024
+MB = 1024 * KB
 
 
 class HowMuchIsKeptFree(unittest.TestCase):
@@ -371,6 +408,66 @@ class WhatTheEnginesFunctionsAsk(unittest.TestCase):
         self.assertEqual(full, [False] * 6)
         self.assertEqual(tries, [1, 1, 1, 1, 2, 2])
         self.assertEqual(calls, [1, 1, 1, 1, 2, 2])
+
+
+class TheStackInThePagesMemory(unittest.TestCase):
+    """Where the browser has more room than the engine's own stack, which has 4 MB
+    (STACK_SIZE in util/emscripten-javascriptify.py), and a script sets the
+    recursionLimit to more than that."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.work = None
+        cxx = shutil.which('c++') or shutil.which('g++') or shutil.which('clang++')
+        # (only GNU's linker gives the two ends the names that Emscripten's gives them)
+        if not cxx or not sys.platform.startswith('linux'):
+            return
+        cls.work = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.work.cleanup)
+        utility = ('typedef int32_t int4;\n#define nil nullptr\n'
+                   'inline int4 OXTU_abs(int4 a) { return a < 0 ? -a : a; }\n')
+        for name, text in (('prefix.h', PREFIX), ('em-async.h', ''), ('globdefs.h', ''), ('typedefs.h', ''),
+                           ('oxtutility.h', utility), ('harness.cpp', MEMORY_HARNESS)):
+            with open(os.path.join(cls.work.name, name), 'w', encoding='utf-8') as f:
+                f.write(text)
+        sources = ['harness.cpp', 'callstack.cpp', 'em-callstack.cpp']
+        for name in sources[1:] + ['callstack.h']:
+            shutil.copy(os.path.join(REPO, 'engine', 'src', name), cls.work.name)
+        cls.program = os.path.join(cls.work.name, 'harness')
+        proc = subprocess.run([cxx, '-std=c++17', '-O1', '-D__EMSCRIPTEN__', '-I', cls.work.name, '-o', cls.program,
+                               '-Wl,--defsym=__stack_low=stack_in_memory',
+                               '-Wl,--defsym=__stack_high=stack_in_memory+%d' % (4 * MB)]
+                              + [os.path.join(cls.work.name, name) for name in sources],
+                              capture_output=True, text=True, timeout=120)
+        if proc.returncode != 0:
+            raise AssertionError(proc.stdout + proc.stderr)
+
+    def setUp(self):
+        if self.work is None:
+            self.skipTest('no C++ compiler, or not on Linux')
+
+    def ask(self, *places):
+        """For each (taken, left): whether handlers are too deep, whether the stack
+        is nearly full, and both for a message of the debugger."""
+        proc = subprocess.run([self.program], input='\n'.join('%d %d' % p for p in places),
+                              capture_output=True, text=True, timeout=60)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        lines = [[word == '1' for word in line.split()] for line in proc.stdout.splitlines()]
+        self.assertEqual(len(lines), len(places))
+        return lines
+
+    def test_its_last_128_kb_are_kept_free(self):
+        # (and an eighth more where a handler calls the next; the debugger's message gets half)
+        self.assertEqual(
+            self.ask((2000, 8 * MB), (2 * MB, 6 * MB), (4 * MB - 150 * KB, 2 * MB), (4 * MB - 140 * KB, 2 * MB),
+                     (4 * MB - 120 * KB, 2 * MB), (4 * MB - 60 * KB, 2 * MB), (2000, 8 * MB)),
+            [[False] * 4, [False] * 4, [False] * 4, [True, False, False, False],
+             [True, True, False, False], [True] * 4, [False] * 4])
+
+    def test_the_browsers_is_full_before_it(self):
+        self.assertEqual(
+            self.ask((2000, 984 * KB), (300 * KB, 70 * KB), (400 * KB, 50 * KB)),
+            [[False] * 4, [False] * 4, [True, True, False, True]])
 
 
 if __name__ == '__main__':
