@@ -148,6 +148,7 @@ void OXTScrollbar::open()
 			rect.width = newwidth;
 	}
 
+	updateorientation();
 	compute_barsize();
 }
 
@@ -622,6 +623,7 @@ Boolean OXTScrollbar::doubleup(uint2 which)
 void OXTScrollbar::applyrect(const OXTRectangle &nrect)
 {
 	rect = nrect;
+	updateorientation();
 	compute_barsize();
 }
 
@@ -748,6 +750,19 @@ OXTControl *OXTScrollbar::clone(Boolean attach, Object_pos p, bool invisible)
 	if (attach)
 		newscrollbar->attach(p, invisible);
 	return newscrollbar;
+}
+
+// OXT-Beyond: it lies when it is wider than high, and stands otherwise. That was found out
+//   only when it was drawn. Until then the `orientation` of one that a script had just made
+//   or turned was the old one, and a press on it did what that place does in such a one
+//   (inherited from LiveCode)
+void OXTScrollbar::updateorientation(void)
+{
+	flags &= ~F_STYLE;
+	if (rect.width > rect.height)
+		flags |= F_HORIZONTAL;
+	else
+		flags |= F_VERTICAL;
 }
 
 void OXTScrollbar::compute_barsize()

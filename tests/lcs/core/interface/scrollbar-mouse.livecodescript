@@ -195,6 +195,43 @@ on TestArrowsWithTheShiftKey
    end repeat
 end TestArrowsWithTheShiftKey
 
+-- Whether one lies or stands was known only when it had been drawn. Before that, a press on
+-- one that a script had just made or turned did something else, and the orientation was wrong
+on TestAPressBeforeItIsDrawn
+   local tCase, tVertical, tRange, tName, tMiddle, tWay, tWhich
+   repeat for each line tCase in _Cases()
+      lock screen
+      _CreateFor tCase, "scrollbar", tVertical, tRange, tName
+      put (item 1 of tRange + item 2 of tRange) / 2 into tMiddle
+      if item 2 of tRange > item 1 of tRange then put 1 into tWay
+      else put -1 into tWay
+      put _Orientation(tVertical) into tWhich
+      TestAssertIs tName && "the orientation", the orientation of sTarget, tWhich
+      TestAssertIs tName && "before the thumb", _Press(tVertical, tRange, 60), \
+            _Told("scrollbarPageDec", tMiddle - 15 * tWay)
+      TestAssertIs tName && "the last arrow", _Press(tVertical, tRange, kLength - 3), \
+            _Told("scrollbarLineInc", tMiddle + 5 * tWay)
+
+      set the style of sTarget to "scale"
+      put not tVertical into tVertical
+      if tVertical then set the rect of sTarget to 50, 50, 70, 50 + kLength
+      else set the rect of sTarget to 50, 50, 50 + kLength, 70
+      put _Orientation(tVertical) into tWhich
+      TestAssertIs tName && "turned, the orientation", the orientation of sTarget, tWhich
+      TestAssertIs tName && "turned, before the thumb", _Press(tVertical, tRange, 60), \
+            _Told("scrollbarPageDec", tMiddle - 20 * tWay)
+      TestAssertIs tName && "turned, behind the thumb", _Press(tVertical, tRange, 240), \
+            _Told("scrollbarPageInc", tMiddle + 20 * tWay)
+      delete sTarget
+      unlock screen
+   end repeat
+end TestAPressBeforeItIsDrawn
+
+private function _Orientation pVertical
+   if pVertical then return "vertical"
+   return "horizontal"
+end _Orientation
+
 -- A press beside the thumb moves it by the pageIncrement without the lineIncrement. The
 -- dictionary says so, and that a pageIncrement of less than that makes it go the other way
 on TestAPageOfALineOrLess
