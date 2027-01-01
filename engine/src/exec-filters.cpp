@@ -252,11 +252,17 @@ static bool OXTU_decode_chars(const byte_t *p_data, uindex_t p_length, uindex_t&
 static bool OXTU_decode_bits(const byte_t *p_data, uindex_t p_length, uindex_t& x_offset, uindex_t p_count, bool p_highest_first, OXTValueRef& r_result, bool& r_done)
 {
 	uindex_t count = p_count;
+	uint64_t t_most = uint64_t(p_length - x_offset) * 8;
 	if (count == BINARY_ALL)
-		count = (p_length - x_offset) * 8;
+	{
+		// (a string has no room for more)
+		if (t_most > UINDEX_MAX)
+			return OXTErrorThrowOutOfMemory();
+		count = (uindex_t)t_most;
+	}
 	else if (count == BINARY_NOCOUNT)
 		count = 1;
-	if (count > (p_length - x_offset) * 8)
+	if (count > t_most)
 		return true;
 
 	OXTAutoNativeCharArray t_buffer;
@@ -286,11 +292,17 @@ static bool OXTU_decode_bits(const byte_t *p_data, uindex_t p_length, uindex_t& 
 static bool OXTU_decode_hex(const byte_t *p_data, uindex_t p_length, uindex_t& x_offset, uindex_t p_count, bool p_highest_first, OXTValueRef& r_result, bool& r_done)
 {
 	uindex_t count = p_count;
+	uint64_t t_most = uint64_t(p_length - x_offset) * 2;
 	if (count == BINARY_ALL)
-		count = (p_length - x_offset) * 2;
+	{
+		// (a string has no room for more)
+		if (t_most > UINDEX_MAX)
+			return OXTErrorThrowOutOfMemory();
+		count = (uindex_t)t_most;
+	}
 	else if (count == BINARY_NOCOUNT)
 		count = 1;
-	if (count > (p_length - x_offset) * 2)
+	if (count > t_most)
 		return true;
 
 	OXTAutoNativeCharArray t_buffer;
@@ -568,10 +580,20 @@ void OXTFiltersEvalBinaryDecode(OXTExecContext& ctxt, OXTStringRef p_format, OXT
 	ctxt.Throw();
 }
 
+// OXT-Beyond: room for that many bytes more. A format can ask for any number of them. If the array had
+//   more than a text can have then (which has a null after its last one), it is the same as when there
+//   is no memory for them.
+static bool extend_array(OXTAutoByteArray& p_chars, size_t p_byte_count)
+{
+	if (p_byte_count >= UINDEX_MAX - p_chars.ByteCount())
+		return OXTErrorThrowOutOfMemory();
+	return p_chars.Extend((uindex_t)(p_chars.ByteCount() + p_byte_count));
+}
+
 bool append_to_array(OXTAutoByteArray& p_chars, const void* p_bytes, size_t p_byte_count)
 {
 	size_t t_size = p_chars.ByteCount();
-	if (!p_chars.Extend((uindex_t)(t_size + p_byte_count)))
+	if (!extend_array(p_chars, p_byte_count))
 		return false;
 
 	OXTMemoryCopy(p_chars.Bytes() + t_size, p_bytes, p_byte_count);
@@ -581,7 +603,7 @@ bool append_to_array(OXTAutoByteArray& p_chars, const void* p_bytes, size_t p_by
 bool pad_array(OXTAutoByteArray& p_chars, char_t p_pad, size_t p_count)
 {
 	size_t t_size = p_chars.ByteCount();
-	if (!p_chars.Extend((uindex_t)(t_size + p_count)))
+	if (!extend_array(p_chars, p_count))
 		return false;
 
 	for (uinteger_t i = 0; i < p_count; i++)
@@ -617,8 +639,8 @@ static bool OXTU_encode_chars(OXTAutoByteArray& x_buffer, const char_t *p_chars,
 static bool OXTU_encode_bits(OXTAutoByteArray& x_buffer, const char_t *p_chars, uindex_t p_length, uindex_t p_count, bool p_bigendian, bool& r_valid)
 {
 	size_t t_char_count = x_buffer.ByteCount();
-	size_t t_output_count = (p_count + 7) / 8;
-	if (!x_buffer.Extend((uindex_t)(t_char_count + t_output_count)))
+	size_t t_output_count = p_count / 8 + (p_count % 8 != 0 ? 1 : 0);
+	if (!extend_array(x_buffer, t_output_count))
 		return false;
 
 	char_t *cursor = x_buffer.Bytes() + t_char_count;
@@ -659,8 +681,8 @@ static bool OXTU_encode_bits(OXTAutoByteArray& x_buffer, const char_t *p_chars, 
 static bool OXTU_encode_hex(OXTAutoByteArray& x_buffer, const char_t *p_chars, uindex_t p_length, uindex_t p_count, bool p_bigendian, bool& r_valid)
 {
 	size_t t_char_count = x_buffer.ByteCount();
-	size_t t_output_count = (p_count + 1) / 2;
-	if (!x_buffer.Extend((uindex_t)(t_char_count + t_output_count)))
+	size_t t_output_count = p_count / 2 + p_count % 2;
+	if (!extend_array(x_buffer, t_output_count))
 		return false;
 
 	char_t *cursor = x_buffer.Bytes() + t_char_count;
@@ -784,6 +806,10 @@ static bool OXTU_encode_text(OXTAutoByteArray& x_buffer, OXTStringRef p_text, OX
 	uindex_t t_cu_pos = 0;
 	uindex_t t_char_pos = 0;
 
+	// (It is known from the start that so many do not fit)
+	if (p_count >= UINDEX_MAX - x_buffer . ByteCount())
+		return OXTErrorThrowOutOfMemory();
+
 	// Loop until we have reached either the output byte-amount specified by the user
 	// or the length of the string given
 	while (t_byte_pos < p_count && t_cu_pos < OXTStringGetLength(p_text))
@@ -842,7 +868,7 @@ static bool OXTU_encode_text(OXTAutoByteArray& x_buffer, OXTStringRef p_text, OX
 	}
 
 	// Pad the remaining bytes needed with NULL
-	return x_buffer.Extend((uindex_t)(x_buffer . ByteCount() + p_count));
+	return extend_array(x_buffer, p_count);
 }
 
 void OXTFiltersEvalBinaryEncode(OXTExecContext& ctxt, OXTStringRef p_format, OXTValueRef *p_params, uindex_t p_param_count, OXTDataRef& r_string)
@@ -913,7 +939,7 @@ void OXTFiltersEvalBinaryEncode(OXTExecContext& ctxt, OXTStringRef p_format, OXT
 		case 'd':
 			if (count == BINARY_ALL || count == BINARY_NOCOUNT)
 				count = 1;
-			while (count--)
+			while (t_success && count--)
 			{
 				real64_t t_number;
 				if (!ctxt.ConvertToReal(t_value, t_number))
@@ -951,7 +977,7 @@ void OXTFiltersEvalBinaryEncode(OXTExecContext& ctxt, OXTStringRef p_format, OXT
                     // OXT-Beyond: not every platform has every encoding, and
                     //   the engine ended when it was not there, here and below.
                     if (OXTStringEncode(*t_param, t_encoding, false, &t_encoded_string))
-                        append_to_array(t_buffer, OXTDataGetBytePtr(*t_encoded_string), OXTDataGetLength(*t_encoded_string));
+                        t_success = append_to_array(t_buffer, OXTDataGetBytePtr(*t_encoded_string), OXTDataGetLength(*t_encoded_string));
                     else
                         t_valid = false;
                 }
