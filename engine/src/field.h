@@ -509,7 +509,7 @@ public:
 	virtual void startcomposition();
 	virtual void stopcomposition(Boolean del, Boolean force);
 	virtual void setcompositioncursoroffset(findex_t coffset);
-    bool getcompositionrange(findex_t& si, findex_t& ei);
+	virtual bool getcompositionrange(findex_t& si, findex_t& ei);
 	void deletecomposition();
 	Boolean getcompositionrect(OXTRectangle &r, findex_t offset);
 	void syncfonttokeyboard();
