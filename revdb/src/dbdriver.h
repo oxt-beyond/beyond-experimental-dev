@@ -57,7 +57,6 @@ inline void *operator new(size_t, void *p, const char *, long)
 #define RAWSIZE 64000
 #define LONG_CHUNK_SIZE 64000
 
-#define align(x) (((x) / sizeof(char*) + 1) * sizeof(char*))
 
 char *longtostring(long inValue);
 
@@ -82,6 +81,10 @@ char *parse_value(char *cmd, DBString* data, DBString *bindargs, unsigned int nu
 #define F_NAMESIZE 255 
 
 extern const char DBNullValue[];
+
+// The error for want of memory. A driver gives it as the error of its connection, and revDB then
+// gives the script an error, not a result
+extern const char DBNoMemory[];
 
 //list of database column types
 enum DBFieldType {
@@ -183,6 +186,8 @@ public:
 	virtual DBCursor *findCursor(int fid) = 0;
 	virtual DBCursor *findCursorIndex(int fid) = 0;
 	virtual int countCursors() = 0;
+	// First without a buffer, for the size that it has to have, which is negative if there is no
+	// memory for the names, and then with one
 	virtual	void getTables(char *buffer, int *bufsize) = 0;
 
 protected:

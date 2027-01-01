@@ -34,12 +34,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #define istrdup strdup
 
-void OXTU_path2std(char *p_path);
-void OXTU_path2native(char *p_path);
-void OXTU_fix_path(char *cstr);
-char *OXTS_getcurdir(void);
-char *OXTS_resolvepath(const char *p_path);
-
 #if defined(_MSC_VER) && _MSC_VER < 1900
 
 #define snprintf c99_snprintf
