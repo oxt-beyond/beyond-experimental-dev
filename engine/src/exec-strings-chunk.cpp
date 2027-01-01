@@ -69,6 +69,11 @@ void OXTStringsCountChunksInRange(OXTExecContext& ctxt, Chunk_term p_chunk_type,
 
     OXTAutoPointer<OXTTextChunkIterator> tci;
     tci = OXTStringsTextChunkIteratorCreateWithRange(ctxt, p_string, p_range, p_chunk_type);
+    if (!tci)
+    {
+        r_count = 0;
+        return;
+    }
     
     r_count = tci -> CountChunks();
 }
@@ -767,8 +772,11 @@ OXTTextChunkIterator_Tokenized::OXTTextChunkIterator_Tokenized(OXTStringRef p_te
 
 OXTTextChunkIterator_Tokenized::OXTTextChunkIterator_Tokenized(OXTStringRef p_text, OXTChunkType p_chunk_type, OXTRange p_restriction) : OXTTextChunkIterator(p_text, p_chunk_type, p_restriction)
 {
+    // (OXT-Beyond: without memory for its own text it has no script point, see HasText)
+    m_sp = nil;
     OXTAutoStringRef t_substring;
-    OXTStringCopySubstring(m_text, p_restriction, &t_substring);
+    if (!OXTStringCopySubstring(m_text, p_restriction, &t_substring))
+        return;
     OXTValueAssign(m_text, *t_substring);
     m_sp = new (nothrow) OXTScriptPoint(m_text);
 }
@@ -832,24 +840,42 @@ OXTChunkType OXTChunkTypeFromChunkTerm(Chunk_term p_chunk_term)
     }
 }
 
+// (OXT-Beyond: what made an iterator gives nil if there was no memory for it, and has told the script)
+static OXTTextChunkIterator *OXTStringsTextChunkIteratorCheck(OXTExecContext& ctxt, OXTTextChunkIterator *p_iterator)
+{
+    if (p_iterator == nil)
+        ctxt . Throw();
+    return p_iterator;
+}
+
+static OXTTextChunkIterator *OXTStringsTokenIteratorCheck(OXTExecContext& ctxt, OXTTextChunkIterator_Tokenized *p_iterator)
+{
+    if (p_iterator != nil && !p_iterator -> HasText())
+    {
+        delete p_iterator;
+        p_iterator = nil;
+    }
+    return OXTStringsTextChunkIteratorCheck(ctxt, p_iterator);
+}
+
 OXTTextChunkIterator *OXTStringsTextChunkIteratorCreate(OXTExecContext& ctxt, OXTStringRef p_text, Chunk_term p_chunk_type)
 {
     if (p_chunk_type == CT_TOKEN)
     {
-        return new (nothrow) OXTTextChunkIterator_Tokenized(p_text, OXTChunkTypeFromChunkTerm(p_chunk_type));
+        return OXTStringsTokenIteratorCheck(ctxt, new (nothrow) OXTTextChunkIterator_Tokenized(p_text, OXTChunkTypeFromChunkTerm(p_chunk_type)));
     }
     
-    return OXTChunkCreateTextChunkIterator(p_text, nil, OXTChunkTypeFromChunkTerm(p_chunk_type), ctxt . GetLineDelimiter(), ctxt . GetItemDelimiter(), ctxt . GetStringComparisonType());
+    return OXTStringsTextChunkIteratorCheck(ctxt, OXTChunkCreateTextChunkIterator(p_text, nil, OXTChunkTypeFromChunkTerm(p_chunk_type), ctxt . GetLineDelimiter(), ctxt . GetItemDelimiter(), ctxt . GetStringComparisonType()));
 }
 
 OXTTextChunkIterator *OXTStringsTextChunkIteratorCreateWithRange(OXTExecContext& ctxt, OXTStringRef p_text, OXTRange p_range, Chunk_term p_chunk_type)
 {
     if (p_chunk_type == CT_TOKEN)
     {
-        return new (nothrow) OXTTextChunkIterator_Tokenized(p_text, OXTChunkTypeFromChunkTerm(p_chunk_type), p_range);
+        return OXTStringsTokenIteratorCheck(ctxt, new (nothrow) OXTTextChunkIterator_Tokenized(p_text, OXTChunkTypeFromChunkTerm(p_chunk_type), p_range));
     }
     
-    return OXTChunkCreateTextChunkIterator(p_text, &p_range, OXTChunkTypeFromChunkTerm(p_chunk_type), ctxt . GetLineDelimiter(), ctxt . GetItemDelimiter(), ctxt . GetStringComparisonType());
+    return OXTStringsTextChunkIteratorCheck(ctxt, OXTChunkCreateTextChunkIterator(p_text, &p_range, OXTChunkTypeFromChunkTerm(p_chunk_type), ctxt . GetLineDelimiter(), ctxt . GetItemDelimiter(), ctxt . GetStringComparisonType()));
 }
 
 bool OXTStringsTextChunkIteratorNext(OXTExecContext& ctxt, OXTTextChunkIterator *tci)

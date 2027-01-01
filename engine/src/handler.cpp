@@ -38,8 +38,10 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "oxterror.h"
 #include "oxtstring.h"
 #include "newobj.h"
+#include "nomemory.h"
 #include "scriptobject.h"
 #include "util.h"
+#include "scriptcontexts.h"
 #include "scriptflow.h"
 #include "actions.h"
 #include "keywords.h"
@@ -449,6 +451,9 @@ Exec_stat OXTHandler::exec(OXTExecContext& ctxt, OXTParameter *plist)
 	}
     
 	executing++;
+	// (What nothing of a script was running for)
+	if (OXTMemoryHasFailed() && OXTScriptContexts::GetCount() == 0)
+		OXTNoMemoryForget();
 	ctxt . SetTheResultToEmpty();
 	Exec_stat stat = ES_NORMAL;
 	OXTStatement *tspr = statements;
@@ -472,7 +477,7 @@ Exec_stat OXTHandler::exec(OXTExecContext& ctxt, OXTParameter *plist)
 		ctxt.SetLineAndPos(tspr->getline(), tspr->getpos());
         
         tspr->exec_ctxt(ctxt);
-		stat = ctxt . GetExecStat();
+		stat = OXTNoMemoryAfterStatement(ctxt, ctxt . GetExecStat());
         
         OXTActionsRunAfterStatement();
         

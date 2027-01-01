@@ -237,8 +237,12 @@ bool OXTStringConvertToICUString(OXTStringRef p_string, icu::UnicodeString &r_st
 {
     // (A native string is held as Unicode from here on, but for the empty one that
     // everybody has. __OXTStringNormalizedCopy() says why that stays so.)
-    r_string.setTo(reinterpret_cast<const char16_t *>(OXTStringGetCharPtr(p_string)), OXTStringGetLength(p_string));
-    return true;
+    // (There are none if there is no memory for them, and then no text may come of it)
+    const unichar_t *t_chars = OXTStringGetCharPtr(p_string);
+    if (t_chars == nil)
+        return false;
+    r_string.setTo(reinterpret_cast<const char16_t *>(t_chars), OXTStringGetLength(p_string));
+    return !r_string.isBogus() || OXTErrorThrowOutOfMemory();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -308,9 +312,9 @@ OXTStringRef OXTLocaleGetName(OXTLocaleRef p_locale)
     // Get the data if it has not been cached
     if (OXTStringIsEmpty(p_locale->m_name))
     {
-        OXTStringRef t_name;
-        /* UNCHECKED */ OXTStringCreateWithCString(p_locale->m_icu_locale.getName(), t_name);
-        OXTValueAssign(p_locale->m_name, t_name);
+        OXTAutoStringRef t_name;
+        OXTMust(OXTStringCreateWithCString(p_locale->m_icu_locale.getName(), &t_name));
+        OXTValueAssign(p_locale->m_name, *t_name);
     }
     
     return p_locale->m_name;
@@ -323,9 +327,9 @@ OXTStringRef OXTLocaleGetLanguage(OXTLocaleRef p_locale)
     // Get the data if it has not been cached
     if (OXTStringIsEmpty(p_locale->m_language))
     {
-        OXTStringRef t_language;
-        /* UNCHECKED */ OXTStringCreateWithCString(p_locale->m_icu_locale.getLanguage(), t_language);
-        OXTValueAssign(p_locale->m_language, t_language);
+        OXTAutoStringRef t_language;
+        OXTMust(OXTStringCreateWithCString(p_locale->m_icu_locale.getLanguage(), &t_language));
+        OXTValueAssign(p_locale->m_language, *t_language);
     }
     
     return p_locale->m_language;
@@ -338,9 +342,9 @@ OXTStringRef OXTLocaleGetCountry(OXTLocaleRef p_locale)
     // Get the data if it has not been cached
     if (OXTStringIsEmpty(p_locale->m_country))
     {
-        OXTStringRef t_country;
-        /* UNCHECKED */ OXTStringCreateWithCString(p_locale->m_icu_locale.getCountry(), t_country);
-        OXTValueAssign(p_locale->m_country, t_country);
+        OXTAutoStringRef t_country;
+        OXTMust(OXTStringCreateWithCString(p_locale->m_icu_locale.getCountry(), &t_country));
+        OXTValueAssign(p_locale->m_country, *t_country);
     }
     
     return p_locale->m_country;
@@ -353,9 +357,9 @@ OXTStringRef OXTLocaleGetScript(OXTLocaleRef p_locale)
     // Get the data if it has not been cached
     if (OXTStringIsEmpty(p_locale->m_script))
     {
-        OXTStringRef t_script;
-        /* UNCHECKED */ OXTStringCreateWithCString(p_locale->m_icu_locale.getScript(), t_script);
-        OXTValueAssign(p_locale->m_script, t_script);
+        OXTAutoStringRef t_script;
+        OXTMust(OXTStringCreateWithCString(p_locale->m_icu_locale.getScript(), &t_script));
+        OXTValueAssign(p_locale->m_script, *t_script);
     }
     
     return p_locale->m_script;
@@ -964,7 +968,7 @@ bool OXTLocaleBreakIteratorCreate(OXTLocaleRef p_locale, OXTBreakIteratorType p_
     
     // Use the ICU break iterator object to create the engine object
     r_iter = new (nothrow) __OXTBreakIterator(*t_iter);
-    return true;
+    return r_iter != nil || OXTErrorThrowOutOfMemory();
 }
 
 void OXTLocaleBreakIteratorRelease(OXTBreakIteratorRef p_iter)
@@ -982,14 +986,15 @@ bool OXTLocaleBreakIteratorSetText(OXTBreakIteratorRef p_iter, OXTStringRef p_st
     OXTAssert(p_iter != nil);
     OXTAssert(p_string != nil);
     
-    icu::UnicodeString *t_string = new icu::UnicodeString;
-    if (!OXTStringConvertToICUString(p_string, *t_string))
+    // (ICU has an operator new of its own, which gives nil if there is no memory)
+    OXTAutoPointer<icu::UnicodeString> t_string = new icu::UnicodeString;
+    if (!t_string || !OXTStringConvertToICUString(p_string, **t_string))
         return false;
 
     delete p_iter->m_icu_string;
-    p_iter->m_icu_string = t_string;
+    p_iter->m_icu_string = t_string.Release();
 
-    p_iter->m_icu_iter.setText(*t_string);
+    p_iter->m_icu_iter.setText(*p_iter->m_icu_string);
     return true;
 }
 

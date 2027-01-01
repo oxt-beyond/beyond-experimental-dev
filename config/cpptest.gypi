@@ -9,6 +9,8 @@
 		'module_test_sources%': '',
 		'module_test_include_dirs%': '',
 		'module_test_defines%': '',
+		# What only the linker of the test program is told
+		'module_test_ldflags%': '',
 		# 1 for the tests of a server engine: they see its headers as it does itself
 		'module_test_server_mode%': 0,
 	},
@@ -36,6 +38,7 @@
 
 			'include_dirs': [ '<@(module_test_include_dirs)', ],
 			'defines': [ '<@(module_test_defines)', ],
+			'ldflags': [ '<@(module_test_ldflags)', ],
 
 			'msvs_settings':
 			{

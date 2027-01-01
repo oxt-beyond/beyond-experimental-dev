@@ -70,12 +70,14 @@ __OXTSFileThrowIOErrorWithErrorCode (OXTStringRef p_native_path,
 	OXTAutoStringRef t_description;
 	OXTAutoNumberRef t_error_code;
 
-	/* UNCHECKED */ __OXTSFileErrorCodeGetDescription (p_error_code,
-	                                                  &t_description);
-	/* UNCHECKED */ OXTNumberCreateWithInteger (p_error_code, &t_error_code);
+	if (!__OXTSFileErrorCodeGetDescription (p_error_code,
+	                                       &t_description))
+		t_description = OXTSTR("Unknown error");
+	OXTMust(OXTNumberCreateWithInteger (p_error_code, &t_error_code));
 
 	OXTAutoStringRef t_path;
-	/* UNCHECKED */ __OXTSFilePathFromNative (p_native_path, &t_path);
+	if (!__OXTSFilePathFromNative (p_native_path, &t_path))
+		return false;
 
 	if (p_message)
 		return OXTErrorCreateAndThrowWithMessage (kOXTSFileIOErrorTypeInfo,

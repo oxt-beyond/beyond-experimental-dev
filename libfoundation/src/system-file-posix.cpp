@@ -399,13 +399,13 @@ __OXTSFileSetContents (OXTStringRef p_native_path,
 		/* Report rename error */
 		OXTAutoStringRef t_description, t_path, t_temp_path;
 		OXTAutoNumberRef t_error_code;
-		/* UNCHECKED */ OXTStringCreateWithCString (strerror (t_save_errno),
-		                                           &t_description);
-		/* UNCHECKED */ OXTNumberCreateWithInteger (t_save_errno,
-		                                           &t_error_code);
-		/* UNCHECKED */ __OXTSFilePathFromNative (p_native_path, &t_path);
-		/* UNCHECKED */ __OXTSFilePathFromNative (*t_temp_native_path,
-		                                         &t_temp_path);
+		OXTMust(OXTStringCreateWithCString (strerror (t_save_errno),
+		                                   &t_description));
+		OXTMust(OXTNumberCreateWithInteger (t_save_errno,
+		                                   &t_error_code));
+		if (!__OXTSFilePathFromNative (p_native_path, &t_path) ||
+		    !__OXTSFilePathFromNative (*t_temp_native_path, &t_temp_path))
+			return false;
 
 		return OXTErrorCreateAndThrowWithMessage (
 		           kOXTSFileIOErrorTypeInfo,

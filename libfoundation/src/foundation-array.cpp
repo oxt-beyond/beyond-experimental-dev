@@ -1305,9 +1305,7 @@ void __OXTArrayDump(OXTArrayRef array)
 			}
 			else
 			{
-				OXTAutoStringRef t_desc;
-				OXTValueCopyDescription(t_value, &t_desc);
-                OXTLog("[%@] = %@", t_key, *t_desc);
+				OXTLog("[%@] = %@", t_key, t_value);
 			}
 		}
 	}

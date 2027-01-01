@@ -149,11 +149,32 @@ const UProperty OXTUnicodePropToICUProp[] =
 ////////////////////////////////////////////////////////////////////////////////
 
 extern unsigned char s_icudata[];
+// ICU's blocks come from where all others do, so that there is memory for its small ones as
+// long as there is the reserve (foundation-memory.cpp).
+static void *U_CALLCONV icu_allocate(const void *, size_t p_size)
+{
+    void *t_block = nil;
+    return OXTMemoryAllocate(p_size, t_block) ? t_block : nil;
+}
+
+static void *U_CALLCONV icu_reallocate(const void *, void *p_block, size_t p_size)
+{
+    void *t_block = nil;
+    return OXTMemoryReallocate(p_block, p_size, t_block) ? t_block : nil;
+}
+
+static void U_CALLCONV icu_deallocate(const void *, void *p_block)
+{
+    OXTMemoryDeallocate(p_block);
+}
+
 bool __OXTUnicodeInitialize()
 {
     bool t_success = true;
 
+    // (This has to come before anything else that ICU does)
     UErrorCode t_error = U_ZERO_ERROR;
+    u_setMemoryFunctions(nil, icu_allocate, icu_reallocate, icu_deallocate, &t_error);
     udata_setCommonData(s_icudata, &t_error);
     t_success = t_error == U_ZERO_ERROR;
 

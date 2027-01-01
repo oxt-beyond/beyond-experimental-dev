@@ -42,6 +42,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "util.h"
 #include "uidc.h"
 #include "oxterror.h"
+#include "textwriter.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -798,8 +799,7 @@ void OXTFilesExecLaunchUrl(OXTExecContext& ctxt, OXTStringRef p_url)
     {
         // MW-2008-04-02: [[ Bug 6306 ]] Make sure we escape invalid URL characters to save
         //   the user having to do so.
-        OXTAutoStringRef t_mutable_string;
-        /* UNCHECKED */ OXTStringCreateMutable(0, &t_mutable_string);
+        OXTTextWriter t_escaped;
         uindex_t t_index = 0;
         while (t_index != OXTStringGetLength((p_url)))
         {
@@ -812,15 +812,18 @@ void OXTFilesExecLaunchUrl(OXTExecContext& ctxt, OXTStringRef p_url)
             // MW-2008-06-12: [[ Bug 6446 ]] We must not escape '#' because this breaks URL
             //   anchors.
             if (t_char < 128 && (isalnum(t_char) || strchr("$-_.+!*'%(),;/?:@&=#", t_char) != NULL))
-                /* UNCHECKED */ OXTStringAppendNativeChar(*t_mutable_string, t_char);
+                t_escaped . AppendNativeChars(&t_char, 1);
             else
-                OXTStringAppendFormat(*t_mutable_string, "%%%02X", t_char);
-            //t_new_ep . appendstringf("%%%02X", t_char);
+                t_escaped . AppendFormat("%%%02X", t_char);
 
             t_index += 1;
         }
 
-        t_new_url = *t_mutable_string;
+        if (!t_escaped . Finish(&t_new_url))
+        {
+            ctxt . Throw();
+            return;
+        }
     }
     else
         t_new_url = p_url;

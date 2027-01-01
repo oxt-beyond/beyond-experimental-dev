@@ -433,6 +433,12 @@ bool OXTErrorIsPending(void)
     return s_last_error != nil;
 }
 
+OXT_DLLEXPORT_DEF
+bool OXTErrorIsOutOfMemoryPending(void)
+{
+    return s_last_error != nil && s_last_error == s_out_of_memory_error;
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 
 static bool
@@ -497,9 +503,10 @@ bool OXTErrorThrowOutOfMemory(void)
 	     * allocated, calling OXTErrorCreate() to obtain one will call
 	     * OXTMemoryNew()... which will re-enter this function,
 	     * probably recursively until the stack overflows. */
-	    abort();
+	    OXTMemoryNoneLeft();
     }
     
+    __OXTMemoryHasFailed = true;
     return OXTErrorThrow(s_out_of_memory_error);
 }
 

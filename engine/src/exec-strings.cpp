@@ -1581,11 +1581,8 @@ void OXTStringsEvalConcatenate(OXTExecContext& ctxt, OXTStringRef p_left, OXTStr
 {
 	if (OXTStringsConcatenate(p_left, p_right, r_result))
 		return;
-    
-    // SN-2015-01-13: [[ Bug 14354 ]] To reproduce the previous behaviour, we want to abort
-    // any loop if in case of a memory error.
+
     ctxt . LegacyThrow(EE_NO_MEMORY);
-    OXTEngineAbortScripts();
 }
 
 bool OXTDataConcatenate(OXTDataRef p_left, OXTDataRef p_right, OXTDataRef& r_result)
@@ -1597,33 +1594,24 @@ void OXTStringsEvalConcatenate(OXTExecContext& ctxt, OXTDataRef p_left, OXTDataR
 {
 	if (OXTDataConcatenate(p_left, p_right, r_result))
 		return;
-    
-    // SN-2015-01-13: [[ Bug 14354 ]] To reproduce the previous behaviour, we want to abort
-    // any loop if in case of a memory error.
+
     ctxt . LegacyThrow(EE_NO_MEMORY);
-    OXTEngineAbortScripts();
 }
 
 void OXTStringsEvalConcatenateWithSpace(OXTExecContext& ctxt, OXTStringRef p_left, OXTStringRef p_right, OXTStringRef& r_result)
 {
 	if (OXTStringsConcatenateWithChar(p_left, p_right, ' ', r_result))
 		return;
-    
-    // SN-2015-01-13: [[ Bug 14354 ]] To reproduce the previous behaviour, we want to abort
-    // any loop if in case of a memory error.
+
     ctxt . LegacyThrow(EE_NO_MEMORY);
-    OXTEngineAbortScripts();
 }
 
 void OXTStringsEvalConcatenateWithComma(OXTExecContext& ctxt, OXTStringRef p_left, OXTStringRef p_right, OXTStringRef& r_result)
 {
 	if (OXTStringsConcatenateWithChar(p_left, p_right, ',', r_result))
         return;
-    
-    // SN-2015-01-13: [[ Bug 14354 ]] To reproduce the previous behaviour, we want to abort
-    // any loop if in case of a memory error.
+
     ctxt . LegacyThrow(EE_NO_MEMORY);
-    OXTEngineAbortScripts();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1717,6 +1705,8 @@ bool OXTStringsEvalIsAmongTheChunksOf(OXTExecContext& ctxt, OXTStringRef p_chunk
     
     OXTAutoPointer<OXTTextChunkIterator> tci = 
             OXTStringsTextChunkIteratorCreate(ctxt, p_text, p_chunk_type);
+    if (!tci)
+        return false;
 
     bool t_result;
     t_result = tci -> IsAmong(p_chunk);
@@ -1852,6 +1842,8 @@ __OXTStringsEvalChunkOffset(OXTExecContext& ctxt,
     
     OXTAutoPointer<OXTTextChunkIterator> tci =
             OXTStringsTextChunkIteratorCreate(ctxt, p_string, p_chunk_type);
+    if (!tci)
+        return 0;
     
     uindex_t t_offset = tci -> ChunkOffset(p_chunk, p_start_offset, nil, ctxt . GetWholeMatches());
     

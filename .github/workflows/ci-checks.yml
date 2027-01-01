@@ -32,6 +32,8 @@
 #     request's lines are lost from them;
 #   - tools/ci/compiler_warnings.py shrinks: a pull request does not let more
 #     compiler warnings through than main does;
+#   - tools/ci/unchecked_calls.py check: a pull request has no more calls
+#     with the note UNCHECKED, whose failure nobody looks at, than main has;
 #   - tools/ci/doc_branding.py check: the docs (Markdown and .lcdoc) say
 #     xTalk Script, xTalk Builder and OXT-Beyond, and name LiveCode no more
 #     often than doc-branding-baseline.txt allows (history, compatibility,
@@ -177,6 +179,11 @@ jobs:
       # here the list itself may only get shorter
       - name: Check that the list of compiler warnings does not grow
         run: python3 tools/ci/compiler_warnings.py shrinks --base HEAD^1
+
+      # A call that can fail, where nobody looks: there is a better way for
+      # each (docs/development/memory-and-failures.md)
+      - name: Check that no more calls go without a look at their failure
+        run: python3 tools/ci/unchecked_calls.py check --base HEAD^1
 
       # The LiveCode name stays out of the docs (0.2.8's debranding): a
       # new mention fails with its line, a removed one asks for the

@@ -36,6 +36,7 @@
 #include "scriptdebugger.h"
 #include "exec-keywords.h"
 #include "keywords.h"
+#include "nomemory.h"
 #include "scriptcalls.h"
 #include "scriptflow.h"
 #include "scriptobject.h"
@@ -96,7 +97,7 @@ static Exec_stat OXTKeywordsExecuteStatements(OXTExecContext& ctxt, OXTStatement
         
        // stat = tspr->exec(ctxt . GetEP());
         tspr->exec_ctxt(ctxt);
-        stat = ctxt . GetExecStat();
+        stat = OXTNoMemoryAfterStatement(ctxt, ctxt . GetExecStat());
         ctxt . IgnoreLastError();
         
         OXTActionsRunAfterStatement();
@@ -450,6 +451,9 @@ void OXTKeywordsExecRepeatFor(OXTExecContext& ctxt, OXTStatement *statements, OX
                 tci = OXTStringsTextChunkIteratorCreate(ctxt, *t_string, CT_CHARACTER);
                 break;
         } 
+        
+        if (!tci)
+            return;
     }
     
     bool done;
@@ -796,7 +800,7 @@ void OXTKeywordsExecTry(OXTExecContext& ctxt, OXTStatement *trystatements, OXTSt
         
 		//stat = tspr->exec(ctxt . GetEP());
         tspr->exec_ctxt(ctxt);
-        stat = ctxt . GetExecStat();
+        stat = OXTNoMemoryAfterStatement(ctxt, ctxt . GetExecStat());
         ctxt . IgnoreLastError();
         
         OXTActionsRunAfterStatement();

@@ -106,9 +106,9 @@ See also [C++ Feature Usage Guidelines for OXT-Beyond](C++-features.md).
   `delete[]`, `free()`, `OXTValueRelease()`, `OXTMemoryDeallocate()`,
   etc.  If possible, also avoid explicit allocation
 
-* Always check the success of memory allocations.  If the calling code
-  can't handle memory allocation failure, prefix the allocating
-  statement with `/*UNCHECKED*/`.
+* Always check the success of memory allocations.  What to do when one
+  fails, and what to use where the calling code can't fail, is in
+  [Memory: who owns it, and what happens when there is none](memory-and-failures.md).
 
 * When using the [`new` operator](http://en.cppreference.com/w/cpp/memory/new/operator_new),
   always either use non-allocating placement allocation ("placement new"), or

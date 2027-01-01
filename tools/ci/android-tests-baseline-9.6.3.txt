@@ -670,6 +670,7 @@ lcs: core/interface/animated-gif: TestRestoreToPreviousOnATallCanvas
 lcs: core/interface/animated-gif: TestSetFrameDurations
 lcs: core/interface/animated-gif: TestTheCanvasStartsClear
 lcs: core/interface/animated-gif: TestTransparentPixelsKeepWhatIsUnder
+lcs: core/interface/cards-of-a-background: TestABackgroundByItsPlace  # 9.6.3 finds no first, last or any background of a stack; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/cards-of-a-background: TestAnotherBackgroundInAFunction  # 9.6.3 goes on counting only the cards of a background after card x of background y; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/cards-of-a-background: TestCountingAfterAGroupInAVariable  # 9.6.3 goes on counting only the cards of a background after card x of background y; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/cards-of-a-background: TestCountingAfterAnError  # 9.6.3 goes on counting only the cards of a background after card x of background y; fixed in OXT-Beyond's engine (December 2026)

@@ -565,22 +565,23 @@ bool OXTBidiResolveTextDirection(OXTStringRef p_string, intenum_t p_base_level, 
 		return false;
 	}
 
-    OXTUnicodeGetProperty(OXTStringGetCharPtr(p_string), t_length, kOXTUnicodePropertyBidiClass, kOXTUnicodePropertyTypeUint8, t_classes.Ptr());
+    const unichar_t *t_chars = OXTStringGetCharPtr(p_string);
+    if (t_chars == nil)
+        return false;
+    OXTUnicodeGetProperty(t_chars, t_length, kOXTUnicodePropertyBidiClass, kOXTUnicodePropertyTypeUint8, t_classes.Ptr());
     
     // Create an array to store the BiDi level of each character
-    uint8_t *t_levels;
-	if (!OXTMemoryAllocate(t_length, t_levels))
-	{
-		return false;
-	}
-    
-    // AL-2014-11-13: [[ Bug 13948 ]] Set the array of levels to zero, since there are some 'default' characters
-    //  whose levels are not set by any of the explicit direction rules of the BiDi algorithm
-    OXTMemoryClear(t_levels, t_length);
+    // AL-2014-11-13: [[ Bug 13948 ]] The levels start at zero (as New makes them), since there are some 'default'
+    //  characters whose levels are not set by any of the explicit direction rules of the BiDi algorithm
+    OXTAutoArray<uint8_t> t_level_array;
+    if (!t_level_array.New(t_length))
+        return false;
+    uint8_t *t_levels = t_level_array.Ptr();
     
     // Directional status stack
     OXTAutoArray<bidi_stack_entry> t_stack;
-    /* UNCHECKED */ t_stack.New(256);
+    if (!t_stack.New(256))
+        return false;
     uindex_t t_depth = 0;
     t_stack[t_depth].clear();
     // OXT-Beyond: the first entry of the stack holds the paragraph's level
@@ -810,7 +811,8 @@ bool OXTBidiResolveTextDirection(OXTStringRef p_string, intenum_t p_base_level, 
     // OXT-Beyond: the characters X9 removed, whose levels are set after the
     // others' (below)
     OXTAutoArray<bool> t_removed;
-    /* UNCHECKED */ t_removed.New(t_length);
+    if (!t_removed.New(t_length))
+        return false;
     for (uindex_t i = 0; i < t_length; i++)
         t_removed[i] = t_classes[i] == kOXTUnicodeDirectionBoundaryNeutral;
 
@@ -849,7 +851,8 @@ bool OXTBidiResolveTextDirection(OXTStringRef p_string, intenum_t p_base_level, 
             t_run_cursor++;
         
         uindex_t t_run_number = t_runs.Size();
-        t_runs.Extend(t_run_number + 1);
+        if (!t_runs.Extend(t_run_number + 1))
+            return false;
         t_runs[t_run_number].start = t_run_start;
         t_runs[t_run_number].length = t_run_cursor - t_run_start;
     }
@@ -862,8 +865,8 @@ bool OXTBidiResolveTextDirection(OXTStringRef p_string, intenum_t p_base_level, 
     // its own. First the matching PDI of each initiator (BD9):
     OXTAutoArray<uindex_t> t_matching_pdi;
     OXTAutoArray<uindex_t> t_open_isolates;
-    /* UNCHECKED */ t_matching_pdi.New(t_length);
-    /* UNCHECKED */ t_open_isolates.New(t_length);
+    if (!t_matching_pdi.New(t_length) || !t_open_isolates.New(t_length))
+        return false;
     uindex_t t_open_count = 0;
     for (uindex_t i = 0; i < t_length; i++)
     {
@@ -879,7 +882,8 @@ bool OXTBidiResolveTextDirection(OXTStringRef p_string, intenum_t p_base_level, 
     // ... then the level run that starts at each character that starts one
     // ...
     OXTAutoArray<uindex_t> t_run_starting_at;
-    /* UNCHECKED */ t_run_starting_at.New(t_length);
+    if (!t_run_starting_at.New(t_length))
+        return false;
     for (uindex_t i = 0; i < t_length; i++)
         t_run_starting_at[i] = UINDEX_MAX;
     for (uindex_t i = 0; i < t_runs.Size(); i++)
@@ -913,7 +917,8 @@ bool OXTBidiResolveTextDirection(OXTStringRef p_string, intenum_t p_base_level, 
             continue;
 
         uindex_t t_irs_number = t_irs.Size();
-        t_irs.Extend(t_irs_number + 1);
+        if (!t_irs.Extend(t_irs_number + 1))
+            return false;
         t_irs[t_irs_number].first_run = &t_runs[i];
         level_run *t_last_run = &t_runs[i];
         while (t_last_run->next_run != nil)
@@ -1006,8 +1011,7 @@ bool OXTBidiResolveTextDirection(OXTStringRef p_string, intenum_t p_base_level, 
         if (t_removed[i])
             t_levels[i] = i > 0 ? t_levels[i - 1] : t_base_level;
 
-    r_level_size = t_length;
-    r_levels = t_levels;
+    t_level_array.Take(r_levels, r_level_size);
 
 	return true;
 }

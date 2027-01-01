@@ -51,6 +51,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "statemnt.h"
 #include "scriptpt.h"
 #include "newobj.h"
+#include "nomemory.h"
 #include "callstack.h"
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1303,6 +1304,15 @@ void OXTExecContext::LegacyThrow(Exec_errors p_error, uint32_t p_hint)
 	m_stat = ES_ERROR;
 }
 
+Exec_stat OXTNoMemoryDoTell(OXTExecContext& ctxt, Exec_stat p_stat)
+{
+	if (!OXTNoMemoryIsToBeTold(p_stat))
+		return p_stat;
+
+	ctxt . LegacyThrow(EE_NO_MEMORY);
+	return ES_ERROR;
+}
+
 bool OXTExecContext::EnsureObjectsAreThere(const std::vector<OXTObjectHandle>& p_objects, Exec_errors p_error)
 {
 	for (const OXTObjectHandle& t_object : p_objects)
@@ -1532,7 +1542,7 @@ void OXTExecContext::doscript(OXTExecContext &ctxt, OXTStringRef p_script, uinte
     while (statements != NULL)
     {
         statements->exec_ctxt(ctxt2);
-        stat = ctxt2 . GetExecStat();
+        stat = OXTNoMemoryAfterStatement(ctxt2, ctxt2 . GetExecStat());
         if (stat == ES_ERROR)
         {
             deletestatements(statements);

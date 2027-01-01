@@ -28,6 +28,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "oxterror.h"
 
 #include "exec-context.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -115,6 +116,11 @@ void OXTError::add(uint2 id, uint2 line, uint2 pos, OXTValueRef n)
     if (thrown)
 		return;
     
+	// The first line of an error says what went wrong, and the lines after it what
+	// the engine was about. When memory is short, the first step that fails often has
+	// no line of its own (OXTExecContext::Throw).
+	bool t_is_no_memory = this == OXTeerror && isempty() && id != EE_NO_MEMORY && OXTNoMemoryIsWhy();
+
     OXTAutoStringRef t_string;
     if (n != nil)
 		OXTValueConvertToStringForSave(n, &t_string);
@@ -128,6 +134,8 @@ void OXTError::add(uint2 id, uint2 line, uint2 pos, OXTValueRef n)
 		return;
     }
     
+	if (t_is_no_memory)
+		doadd(EE_NO_MEMORY, line, pos, kOXTEmptyString);
 	doadd(id, line, pos, t_token);
 }
 
