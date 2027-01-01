@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        first: [0, 1, 1001, 2001]
+        first: [1102, 3001]
     env:
       PLATFORM: linux-x86_64
       NEW_RUN: '53114103888'

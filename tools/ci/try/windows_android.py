@@ -129,7 +129,7 @@ def main():
             print('%s is luck: the same engine does it in two ways' % seed)
     print('%d programs, %d lines in the first run: %d the same, %d luck, %d crash only the old one, %d different' % (
         len(runs['old'][0]), sum(len(x) for x in runs['old'][0].values()), same, luck, crashed, len(different)))
-    for seed in different[:12]:
+    for seed in different:
         old, new = runs['old'][0][seed], runs['new'][0][seed]
         at = next((i for i, (a, b) in enumerate(zip(old, new)) if a != b), min(len(old), len(new)))
         print('---- %s, from its line %d' % (seed, at))
