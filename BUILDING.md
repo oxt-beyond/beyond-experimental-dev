@@ -4446,11 +4446,12 @@ copied and dragged from each to the other, a dialog, a menu, where the keyboard
 is when a web page that had it goes, whether a movie is seen, and what is left on
 the clipboard when the app has quit. The sixth types Korean, Hindi and Ethiopic
 with IBus and with Fcitx into fields whose handlers take longer than the next
-key, over the bus of the session and over the display. Over the display it also
-goes to and fro between two windows, and quits the app (the workflows do this
-way once more with Ubuntu 26.04's libX11). The last compares what the two draw, print
+key, over the bus of the session and over the display, and looks where the
+letters that a syllable can be are listed. Over the display it also goes to and
+fro between two windows, and quits the app (the workflows do this way once more
+with Ubuntu 26.04's libX11). The last compares what the two draw, print
 to a PDF and measure: with `--other-theme` a picture and a PDF may differ
-where the theme draws, and nowhere else. They need Xvfb, xdotool, openbox and
+where the theme draws, and nowhere else. They need Xvfb, xdotool, xwininfo, openbox and
 ImageMagick, and `gnome_check.py` needs `gnome-shell`,
 `gnome-settings-daemon`, `ibus`, `python3-gi`, `gir1.2-gtk-3.0`,
 `gstreamer1.0-plugins-good`, `gstreamer1.0-x` and IBus's part for the engine's

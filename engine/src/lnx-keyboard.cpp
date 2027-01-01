@@ -502,6 +502,8 @@ bool OXTScreenDC::IME_FilterKey(GdkEventKey& p_event, bool p_given_back)
     // press of no key is a text itself, from an input method of X11)
     if (p_event.type == GDK_KEY_PRESS && p_event.hardware_keycode != 0 && !OXTLinuxFieldIsComposing())
         m_im_shown.Reset();
+    if (!p_given_back)
+        IME_TellPlace();
     GdkEventKey *t_outer_key = m_im_key;
     m_im_key = &p_event;
     bool t_gives_back = p_given_back || m_im_gave_key;
@@ -645,6 +647,7 @@ void OXTScreenDC::IME_SetWindow(Window p_window)
     OXTLinuxInputMethodWait t_wait(m_im_is_of_x11);
     gtk_im_context_set_client_window(m_im_context, p_window);
     m_im_window = p_window;
+    m_im_place = kOXTEmptyRectangle;
     
     // (What one of X11 gives back for a window that is gone does not come. It is told that it is
     // there with a press of no key)
@@ -717,20 +720,47 @@ void OXTScreenDC::activateIME(Boolean activate)
     }
 }
 
-void OXTScreenDC::configureIME(int32_t x, int32_t y)
+// OXT-Beyond: Whether the input method may have more to say to the last key. The engine does not
+// sleep for longer than that then
+bool OXTScreenDC::IME_IsAwaited(real8& x_sleep)
 {
-    if (!m_has_gtk)
+    double t_time = OXTLinuxSteadySeconds();
+    if (t_time < m_im_awaited_until)
+    {
+        x_sleep = OXTMin(x_sleep, m_im_awaited_until - t_time);
+        return true;
+    }
+    m_im_awaited_until = 0.0;
+    return false;
+}
+
+// OXT-Beyond: Tells the input method where one writes. What it can make of the letters is listed
+// there, and it shows there what it composes, if the field doesn't. (Both were in the corner of the
+// window, over the text.) This is done before it is given a key, and when there is nothing else to
+// do, as GTK's own fields do it: what it composes moves that place.
+void OXTScreenDC::IME_TellPlace(void)
+{
+    OXTField *t_field = IME_GetField();
+    if (!m_im_answers_later || t_field == nil)
         return;
     
-    // OXT-Beyond: [[ HiDPI ]] The caret is given in logical coords
-    OXTPoint t_loc;
-    t_loc = logicaltoscreenpoint(OXTPointMake(x, y));
+    OXTStack *t_stack = t_field->getstack();
+    OXTRectangle t_caret;
+    if (t_stack->getwindow() != m_im_window || !t_field->getcaretrect(t_caret))
+        return;
     
-    GdkRectangle t_cursor;
-    t_cursor.x = t_loc.x;
-    t_cursor.y = t_loc.y;
-    t_cursor.width = t_cursor.height = 1;
+    // (It looks where the window is when it is told this)
+    OXTPoint t_top = OXTPointMake(t_caret.x, t_caret.y);
+    OXTPoint t_bottom = OXTPointMake(t_caret.x, t_caret.y + t_caret.height);
+    OXTPoint t_on_screen = t_stack->stacktogloballoc(t_top);
+    t_top = logicaltoscreenpoint(t_stack->stacktowindowloc(t_top));
+    t_bottom = logicaltoscreenpoint(t_stack->stacktowindowloc(t_bottom));
+    OXTRectangle t_place = OXTRectangleMake(t_on_screen.x, t_on_screen.y, 1, t_bottom.y - t_top.y);
+    if (OXTU_equal_rect(t_place, m_im_place))
+        return;
+    m_im_place = t_place;
     
+    GdkRectangle t_cursor = { t_top.x, t_top.y, t_place.width, t_place.height };
     OXTLinuxInputMethodWait t_wait(m_im_is_of_x11);
     gtk_im_context_set_cursor_location(m_im_context, &t_cursor);
 }

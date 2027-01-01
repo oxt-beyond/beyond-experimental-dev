@@ -289,8 +289,9 @@ class OXTScreenDC : public OXTUIDC
     // Input context for IME integration
     GtkIMContext *m_im_context = nullptr;
 
-    // OXT-Beyond: The window that it works for
+    // OXT-Beyond: The window that it works for, and where on the screen it was told that one writes
     Window m_im_window = nullptr;
+    OXTRectangle m_im_place = {};
     // Whether the input method is given a key whose turn it is. What it says to that
     // is dealt with at once. But it can be another program, and then what it says comes later,
     // when the engine or a dialog of GTK looks for events, which is in the middle of a script
@@ -515,11 +516,12 @@ public:
     void IME_TakeBack(GdkEventKey& p_event);
     void IME_SetWindow(Window p_window);
     void IME_LeaveWindow(Window p_window);
+    void IME_TellPlace(void);
+    bool IME_IsAwaited(real8& x_sleep);
     // OXT-Beyond: Whether the input method is one of X11 itself, which GTK waits for in its calls
     bool IME_IsOfX11(void) const { return m_im_is_of_x11; }
     
     virtual void clearIME(Window w);
-    virtual void configureIME(int32_t x, int32_t y);
 	virtual void activateIME(Boolean activate);
 	//virtual void closeIME();
     

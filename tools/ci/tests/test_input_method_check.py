@@ -102,6 +102,43 @@ class Windows:
         return code
 
 
+class Lists:
+    """An app whose cursor is at 170,160, and what xwininfo says each time"""
+    IBUS = '''
+xwininfo: Window id: 0x51b (the root window) (has no name)
+
+     13 children:
+     0x60000f "ibus-ui-gtk3": ("ibus-ui-gtk3" "Ibus-ui-gtk3")  195x298+%d+%d  +%d+%d
+     0x400002 "Exchange": ("standalone2" "Exchange")  400x300+1+20  +101+120
+'''
+    FCITX = '     0x400002 "Fcitx5 Input Window": ("fcitx" "fcitx")  256x31+%d+%d  +%d+%d\n'
+
+    def __init__(self, *trees):
+        self.trees = list(trees)
+        self.keys = []
+
+    def start_input_method(self):
+        pass
+
+    def start_lists(self):
+        pass
+
+    def start_engine(self):
+        pass
+
+    def typed(self, name, keys):
+        self.keys.append(keys)
+
+    def xdotool(self, *args):
+        self.keys.append(args[-1])
+
+    def do(self, script):
+        return b'170,160'
+
+    def tool(self, *command):
+        return self.trees.pop(0) if len(self.trees) > 1 else self.trees[0]
+
+
 class TheCheck(unittest.TestCase):
     def test_what_is_typed(self):
         self.assertEqual(imc.parts('<Hangul>gks<field two>rmf '),
@@ -169,6 +206,24 @@ class TheCheck(unittest.TestCase):
         t = Windows(codes=[0] * imc.QUITS)
         imc.is_quit(t)
         self.assertEqual(t.codes, [])
+
+    def test_where_the_letters_are_listed(self):
+        none, far, here = 'no window', Lists.IBUS % ((99, 119) * 2), Lists.IBUS % ((170, 159) * 2)
+        with mock.patch.object(imc.time, 'sleep'):
+            for trees, said in (([none], 'the cursor is at 170,160, and there is no list'),
+                                ([far], 'the cursor is at 170,160, and the list at 99,119'),
+                                ([here], None), ([none, far, here], None), ([Lists.FCITX % ((160, 170) * 2)], None)):
+                with self.subTest(said=said):
+                    t = Lists(*trees)
+                    if said is None:
+                        imc.lists_at_the_cursor(t)
+                        # (each is taken away before the next one)
+                        self.assertEqual(t.keys[1::2], ['Escape'] * 3)
+                    else:
+                        with self.assertRaises(imc.Wrong) as e:
+                            imc.lists_at_the_cursor(t)
+                        self.assertEqual(str(e.exception), said)
+                        self.assertEqual(len(t.keys), 2 * imc.TRIES)
 
     def test_a_machine_without_it(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {'PATH': folder}), \

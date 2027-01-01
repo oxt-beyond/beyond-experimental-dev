@@ -36,7 +36,11 @@ app stood still then until something else happened on the screen: now and then w
 another of its windows, or quit it. (An app of GTK 2 goes over the display there, as Fcitx is
 installed: it brings its part for GTK 3 along, and not the one for GTK 2.)
 
-Needs Xvfb, openbox, xdotool, dbus-daemon and dbus-send, m17n-db, and both input methods: ibus with
+The letters that it can make of some keys are in a list, of which the user takes one: a Korean
+syllable in Chinese letters here, and all Chinese and Japanese. It opens where the engine says that
+one writes. Up to 0.2.10 the engine said nothing, and it was in a corner of the window, over the text.
+
+Needs Xvfb, openbox, xdotool, xwininfo, dbus-daemon and dbus-send, m17n-db, and both input methods: ibus with
 its part for the engine's GTK (ibus-gtk or ibus-gtk3), ibus-hangul and ibus-m17n, and fcitx5 with its
 part (fcitx5-frontend-gtk2 or fcitx5-frontend-gtk3), fcitx5-hangul and fcitx5-m17n. Exit status 0
 when every check passed, 1 otherwise.
@@ -56,7 +60,7 @@ sys.path.insert(0, HERE)
 from clipboard_exchange import WINDOW, Test, Wrong, arguments, log, report, run  # noqa: E402
 from grab_menu_check import start_xvfb  # noqa: E402
 
-NEEDED = ('Xvfb', 'openbox', 'xdotool', 'dbus-daemon', 'dbus-send', 'ibus-daemon', 'ibus', 'fcitx5', 'fcitx5-remote')
+NEEDED = ('Xvfb', 'openbox', 'xdotool', 'xwininfo', 'dbus-daemon', 'dbus-send', 'ibus-daemon', 'ibus', 'fcitx5', 'fcitx5-remote')
 # What IBus calls them
 PLAIN, KOREAN, HINDI, ETHIOPIC = 'xkb:us::eng', 'hangul', 'm17n:hi:itrans', 'm17n:am:sera'
 # How long there is from one key to the next, and how much longer the handler of a key takes, in milliseconds
@@ -67,6 +71,12 @@ TRIES = 3
 # How often the user goes from one window to the other, how long the engine may take for that (in
 # seconds), and how often an app is quit
 CHANGES, ANSWERS, QUITS = 100, 10, 8
+
+# The window with the list of letters, as xwininfo has it in its tree (IBus's and Fcitx's), and how far
+# from the cursor it may be, in pixels. What shows IBus's is a program of its own
+LIST = re.compile(r'"(?:ibus-ui-gtk3|Fcitx5 Input Window)": .* (\d+)x(\d+)\+.* \+(-?\d+)\+(-?\d+)$', re.M)
+NEAR = 24
+PANEL = '/usr/libexec/ibus-ui-gtk3'
 
 # Where the fields are clicked, from the window's corner
 CLICKS = {'field one': (100, 50), 'field two': (100, 250), 'start of field one': (13, 28)}
@@ -209,6 +219,10 @@ class InputMethodTest(Test):
             else:
                 raise Wrong('IBus does not use %s' % one)
 
+    def start_lists(self):
+        """What shows the lists of letters. (The other checks go without it)"""
+        self.start(PANEL)
+
     def xdotool(self, *args):
         self.tool('xdotool', *(str(arg) for arg in args))
 
@@ -277,6 +291,9 @@ class FcitxTest(InputMethodTest):
             'org.freedesktop.DBus.NameHasOwner', 'string:org.fcitx.Fcitx5'), 'Fcitx')
         self.has_input_method = True
 
+    def start_lists(self):
+        """(It shows them itself)"""
+
     def use(self, name):
         """(Korean is there when it is switched on)"""
         for one in (KOREAN, PLAIN) if name == KOREAN else (PLAIN, name):
@@ -340,6 +357,39 @@ def is_quit(t):
             raise Wrong('exit code %s after %d that have quit' % (code, n))
 
 
+def is_listed(t, field, keys):
+    """Whether what these keys can be is listed at the cursor of that field, and where it is if not"""
+    t.typed(KOREAN, keys)
+    # (Where Fcitx shows the syllable itself, it is not in the field)
+    left, top = (int(n) for n in t.do('say globalLoc(item 3 to 4 of the formattedRect of char -1 of field "%s")'
+                                      % field).decode().split(','))
+    for _ in range(30):
+        seen = LIST.search(t.tool('xwininfo', '-root', '-tree'))
+        if seen is not None and max(abs(int(seen[3]) - left), abs(int(seen[4]) - top)) <= NEAR:
+            return True, ''
+        time.sleep(0.1)
+    return False, 'the cursor is at %d,%d, and %s' % (
+        left, top, 'there is no list' if seen is None else 'the list at %s,%s' % seen.group(3, 4))
+
+
+def lists_at_the_cursor(t):
+    """A Korean syllable is taken in Chinese letters: in each field, and when the window has moved"""
+    t.start_input_method()
+    t.start_lists()
+    t.start_engine()
+    for place, field, keys in (('100,120', 'Words', 'abc <Hangul>gks<F9>'),
+                               ('100,120', 'More', '<field two>ab <Hangul>gks<F9>'),
+                               ('400,300', 'Words', 'abc <Hangul>gks<F9>')):
+        t.do('set the topLeft of stack "%s" to %s' % (WINDOW, place))
+        for _ in range(TRIES):
+            is_there, what = is_listed(t, field, keys)
+            t.xdotool('key', 'Escape')
+            if is_there:
+                break
+        else:
+            raise Wrong(what)
+
+
 # The input method, the way to it (GTK_IM_MODULE), and what that is called here
 WAYS = ((InputMethodTest, 'ibus', 'IBus over the bus'), (InputMethodTest, 'xim', 'IBus over the display'),
         (FcitxTest, 'fcitx', 'Fcitx over the bus'), (FcitxTest, 'xim', 'Fcitx over the display'))
@@ -356,6 +406,7 @@ def checks(kind, way, how):
     out = [('a Korean word, with one that is started after the app', comes_later)]
     out += [(what, types(name, keys, wanted)) for what, name, keys, wanted in CASES
             if (kind, way) != (FcitxTest, 'xim') or keeps(name, keys)]
+    out += [('the letters to choose from are listed at the cursor', lists_at_the_cursor)]
     if way == 'xim':
         # (where the engine waits for what the input method answers to this)
         out += [('two windows are clicked in turn', goes_to_and_fro), ('the app is quit', is_quit)]
