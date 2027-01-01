@@ -159,6 +159,13 @@ on TestStacks
          "stack (1/0): error 153 239 72" & return & \
          "stack (1/0) of stack 'References': error 153 239 72" & return & \
          "stack 'RefSub' of stack (1/0): error 153 239 72" & return & \
+         "stack 'RefSub' of this stack: stack 'RefSub'" & return & \
+         "stack id 'x' of stack 'References': error 72" & return & \
+         "this stack of stack 'RefSub': stack 'RefSub'" & return & \
+         "first stack: error 72" & return & \
+         "any stack: error 72" & return & \
+         "first stack of stack 'References': error 72" & return & \
+         "stack 'References' of first stack: error 72" & return & \
          "the topStack of stack 'References': does not compile" & return & \
          "stack 'References' of card 1: does not compile"
 end TestStacks
@@ -300,6 +307,10 @@ on TestControls
          "control 1 of control 'Outer': group 'Inner' of group 'Outer' of card 'One'" & return & \
          "button (1/0) of control 'Outer': error 153 239 69" & return & \
          "button id 'x' of control 'Outer': error 69" & return & \
+         "control 1 of control 'Top': error 94" & return & \
+         "control 'Deep' of control 'Top': error 94" & return & \
+         "control id {Deep} of control 'Top': error 94" & return & \
+         "control id {Deep} of control 'Text': error 94" & return & \
          "button 1 of field 'Text': does not compile" & return & \
          "button 'x' of field 'Text': does not compile" & return & \
          "button id 1 of field 'Text': does not compile" & return & \

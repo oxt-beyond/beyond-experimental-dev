@@ -915,6 +915,13 @@ TEST_F(property_values, a_script_sets_a_list)
 	// The points of a graphic can also have a space or nothing at all between them
 	EXPECT_EQ(set(kOXTPropertyTypeLegacyPoints, function(Property<OXTPoint>::set_list), "1,2 -3,4\n5,6"), "1,2|-3,4|5,6");
 	EXPECT_EQ(set(kOXTPropertyTypeLegacyPoints, function(Property<OXTPoint>::set_list), ""), "none");
+
+	// An array is no points
+	OXTAutoArrayRef t_array;
+	ASSERT_TRUE(OXTArrayCreateMutable(&t_array));
+	ASSERT_TRUE(OXTArrayStoreValueAtIndex(*t_array, 1, OXTSTR("1,2")));
+	for (OXTPropertyType t_type : { kOXTPropertyTypeLinesOfPoint, kOXTPropertyTypeLegacyPoints })
+		EXPECT_EQ(set(t_type, function(Property<OXTPoint>::set_list), *t_array), "none") << t_type;
 }
 
 TEST_F(property_values, a_script_sets_what_reads_itself)
