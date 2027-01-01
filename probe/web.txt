@@ -1,1 +1,2 @@
 11:01 the stack check in a page
+11:22 with externalv0, and the newest parts
