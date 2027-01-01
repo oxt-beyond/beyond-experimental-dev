@@ -544,6 +544,7 @@ lcs: core/field/undo-typed-return: TestUndoTextThenReturn
 lcs: core/field/words-too-wide: TestCentred  # 9.6.3 moves the lines of a paragraph with a word that is wider than its field twice as far as it has to; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/words-too-wide: TestDrawnWhereItIsMeasured  # 9.6.3 moves the lines of a paragraph with a word that is wider than its field twice as far as it has to; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/words-too-wide: TestIndents  # 9.6.3 moves the lines of a paragraph with a word that is wider than its field twice as far as it has to; fixed in OXT-Beyond's engine (December 2026)
+? lcs: core/field/words-too-wide: TestLastMarkThatFits  # 9.6.3 has no place in a word that is wider than its field to end the line at: a zero width space or an Ethiopic wordspace, new in OXT-Beyond (December 2026). It skips where no font joins the letter
 lcs: core/field/words-too-wide: TestMarkWithAStyleOfItsOwn  # 9.6.3 has no place in a word that is wider than its field to end the line at: a zero width space or an Ethiopic wordspace, new in OXT-Beyond (December 2026)
 lcs: core/field/words-too-wide: TestMarksInStyledText  # 9.6.3 has no place in a word that is wider than its field to end the line at: a zero width space or an Ethiopic wordspace, new in OXT-Beyond (December 2026)
 lcs: core/field/words-too-wide: TestMarksWhereALineCanEnd  # 9.6.3 has no place in a word that is wider than its field to end the line at: a zero width space or an Ethiopic wordspace, new in OXT-Beyond (December 2026)
