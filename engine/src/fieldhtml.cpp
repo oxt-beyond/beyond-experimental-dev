@@ -2161,6 +2161,7 @@ OXTParagraph *OXTField::importhtmltext(OXTValueRef p_text, bool p_is_decoded)
                             uint32_t t_style, t_start;
                             t_style = t_tag . type == kImportHtmlTagUl ? kOXTParagraphListStyleDisc : kOXTParagraphListStyleNumeric;
                             t_start = 0;
+                            // OXT-Beyond: an attribute without a value is as if it were not there
                             for(uint32_t i = 0; i < t_tag . attr_count; i++)
                                 if (t_tag . attrs[i] . value == nil)
                                     continue;
@@ -2217,7 +2218,7 @@ OXTParagraph *OXTField::importhtmltext(OXTValueRef p_text, bool p_is_decoded)
                             uint32_t t_index;
                             t_index = 0;
                             for(uint32_t i = 0; i < t_tag . attr_count; i++)
-                                if (t_tag . attrs[i] . type == kImportHtmlAttrValue)
+                                if (t_tag . attrs[i] . value != nil && t_tag . attrs[i] . type == kImportHtmlAttrValue)
                                     t_index = atoi(t_tag . attrs[i] . value);
                             
                             ctxt . list_in_li = true;
