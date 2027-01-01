@@ -442,6 +442,7 @@
 			'src/stack-surface.h',
 			'src/stack-window.h',
 			'src/stackfileformat.h',
+			'src/stackfile-objects.h',
 			'src/stacklst.h',
 			'src/styledtext.h',
 			'src/templateobjects.h',
