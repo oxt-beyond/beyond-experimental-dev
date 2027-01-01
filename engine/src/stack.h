@@ -772,6 +772,18 @@ public:
 	void remakewindow();
 	Exec_stat openrect(const OXTRectangle &rel, Window_mode wm, OXTStack *parentwindow,
 	                   Window_position wpos,  Object_pos walign);
+	// The parts of openrect
+	Window_mode getmodetoopen(Window_mode p_mode);
+	void bringtofront(void);
+	void openas(Window_mode p_mode, OXTStack *&x_parent, Window_position p_position, Object_pos p_alignment);
+	void placeforopening(const OXTRectangle& rel, OXTStack *parentptr, Window_position wpos, OXTRectangle& x_place);
+	void placedrawer(const OXTRectangle& rel, OXTStack *parentptr);
+	void placemenu(const OXTRectangle& rel, const OXTRectangle& p_place);
+	void placepopup(const OXTRectangle& rel, Window_position wpos, OXTRectangle& r_place);
+	void keepmenuonscreen(const OXTRectangle& rel, const OXTRectangle& p_place, const OXTRectangle& p_placed, const OXTRectangle& p_rect);
+	void placecascadeonleft(const OXTRectangle& rel, const OXTRectangle& p_workarea);
+	bool sendopenmessages(OXTCard *p_card, bool p_before);
+	Exec_stat waitwhilemodal(void);
 
 	bool getstackfiles(OXTStringRef& r_sf);
 	bool stringtostackfiles(OXTStringRef d, OXTStackfile **sf, uint2 &nf);

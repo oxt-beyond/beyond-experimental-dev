@@ -43,8 +43,6 @@ void OXTEventQueueFlush(OXTStack *p_stack);
 
 bool OXTEventQueueGetMouseClick(uint32_t p_button);
 
-typedef void (*OXTEventQueueNotifyCallback)(void *state, bool dispatch);
-
 // IM-2014-02-14: [[ HiDPI ]] Post backing scale changes with window reshape message
 OXT_DLLEXPORT bool OXTEventQueuePostWindowReshape(OXTStack *stack, OXTGFloat backing_scale);
 

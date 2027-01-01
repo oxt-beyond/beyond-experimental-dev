@@ -48,7 +48,7 @@ on TestTemplateStackHasNoBackground
 end TestTemplateStackHasNoBackground
 
 on TestTemplateStackIsNotSaved
-   local tFile
+   local tFile, tResult
    put the tempName into tFile
    save the templateStack as tFile
    TestAssert "the result says why", the result is "stack does not have a card"
@@ -56,7 +56,39 @@ on TestTemplateStackIsNotSaved
    if there is a file tFile then
       delete file tFile
    end if
+
+   -- (this crashed, as it looked for the stack that the templateStack is in)
+   create card "TemplateStackCard" in the templateStack
+   save the templateStack as tFile
+   put the result into tResult
+   reset the templateStack
+   TestAssertIs "with a card in it, the result says why", tResult, "can't save the templateStack"
+   TestAssert "and no file is written", there is no file tFile
+   if there is a file tFile then
+      delete file tFile
+   end if
 end TestTemplateStackIsNotSaved
+
+-- It is in no stack, and no stack is in it. To look for one, or for an object by its id,
+-- ended the engine
+on TestTemplateStackHasNoSubstacks
+   local tReference, tError, tName
+   repeat for each item tReference in "stack 'TemplateStackNone',stack id 1234567,stack 2,audioClip id 1234567,videoClip id 1234567,audioClip 'None'"
+      replace "'" with quote in tReference
+      put empty into tError
+      try
+         do "get the long id of" && tReference && "of the templateStack"
+      catch tError
+      end try
+      TestAssert tReference && "of the templateStack is an error", tError is not empty
+      try
+         put value("there is a" && tReference && "of the templateStack") into tName
+      catch tError
+         put "error" && item 1 of tError into tName
+      end try
+      TestAssertIs tReference && "of the templateStack: there is none", tName, false
+   end repeat
+end TestTemplateStackHasNoSubstacks
 
 -- It has no file and no cards: "revert" crashed, and "sort cards" never ended
 -- (in LiveCode 9.6.3 too)

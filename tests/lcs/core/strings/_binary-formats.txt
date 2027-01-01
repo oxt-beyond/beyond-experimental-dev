@@ -385,6 +385,27 @@
 ^U{UTF-8}4^,empty = 20202020
 ^U{UTF-8}*^,empty = 
 ^U{UTF-8}0^,^a^ = 
+^U{CP1252}*^,^a^ = error 49
+^U{CP1252}5^,^a^ = error 49
+^U{CP1252}5^,empty = error 49
+#
+# (8589934590 is 4294967294 in 32 bits, and that stands for no count. Other processors than Intel's take
+# the largest number there is for it)
+^a8589934590^,^xyz^ = 78
+^A8589934590^,^xyz^ = 78
+^b8589934590^,^11^ = 01
+^B8589934590^,^11^ = 80
+^h8589934590^,^55^ = 05
+^H8589934590^,^55^ = 50
+^x8589934590^,empty = 00
+^n8589934590^,5 = 0005
+#
+# (8589934589 is 4294967293 in 32 bits. With the four bytes before them that is more than a data can have)
+^a4a8589934589^,^xy^,^z^ = error 1
+^A4A8589934589^,^xy^,^z^ = error 1
+^a4x8589934589^,^xy^,^z^ = error 1
+^a4u{UTF-8}8589934589^,^xy^,^z^ = error 1
+^a4U{UTF-8}8589934589^,^xy^,^z^ = error 1
 #
 # decode: the bytes, a space, and the format = what binaryDecode returns, and what is in each of its four
 # variables then, which had a - before (\0 is a null character). (Bytes over 127 are what the system
@@ -766,3 +787,14 @@ fffefdfc ^d^ = 0|-|-|-|-
 6162 ^^ = 0|-|-|-|-
 6162 ^a a^ = error 46|-|-|-|-
 6162 ^5^ = error 46|-|-|-|-
+#
+# (no count, as above)
+6162 ^a8589934590^ = 1|a|-|-|-
+6162 ^A8589934590^ = 1|a|-|-|-
+ff ^b8589934590^ = 1|1|-|-|-
+ff ^B8589934590^ = 1|1|-|-|-
+f7 ^h8589934590^ = 1|7|-|-|-
+f7 ^H8589934590^ = 1|f|-|-|-
+00050006 ^n8589934590^ = 1|5|-|-|-
+616263 ^x8589934590a^ = 1|-|b|-|-
+6162 ^U{CP1252}*^ = 0|-|-|-|-

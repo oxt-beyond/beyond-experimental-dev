@@ -1657,120 +1657,103 @@ static void bring_to_display_of(const OXTRectangle& p_place, OXTRectangle& x_rec
 	x_rect . y = OXTU_max(t_room . y, OXTU_min(x_rect . y, t_room . y + t_room . height - x_rect . height));
 }
 
-Exec_stat OXTStack::openrect(const OXTRectangle &rel, Window_mode wm, OXTStack *parentptr, Window_position wpos,  Object_pos walign)
+// The mode that it opens in, where p_mode is asked for
+Window_mode OXTStack::getmodetoopen(Window_mode p_mode)
 {
-	if (state & (CS_IGNORE_CLOSE | CS_NO_FOCUS | CS_DELETE_STACK))
-		return ES_NORMAL;
-    
-	// A handler of the messages below may delete the stack: it closes that way,
-	// and there is nothing to open any more. That is no error
-	OXTObjectKeeper t_keeper(this);
-
-    OXTClosedStacksRemove(this);
-	if (wm == WM_LAST)
+	if (p_mode == WM_LAST)
     {
 		if (opened)
-			wm = mode;
+			p_mode = mode;
 		else
         {
 			if (getstyleint(flags) == 0)
-				wm = WM_TOP_LEVEL;
+				p_mode = WM_TOP_LEVEL;
 			else
-				wm = (Window_mode)(getstyleint(flags) + WM_TOP_LEVEL_LOCKED);
+				p_mode = (Window_mode)(getstyleint(flags) + WM_TOP_LEVEL_LOCKED);
         }
     }
-	if (wm == WM_TOP_LEVEL
+	if (p_mode == WM_TOP_LEVEL
 	        && (flags & F_CANT_MODIFY || m_is_ide_stack || !OXTdispatcher->cut(True)))
-		wm = WM_TOP_LEVEL_LOCKED;
+		return WM_TOP_LEVEL_LOCKED;
+	return p_mode;
+}
 
-	bool oldlock = OXTMessagesAreLocked();
-	bool reopening = false;
-	
-	// MW-2005-07-18: If this stack has substacks that have been opened, then it is marked as open even though
-	//   it might not be.
-	if (opened)
+// It is open already, as what is asked for: it comes to the front
+void OXTStack::bringtofront(void)
+{
+	bool t_topped;
+	t_topped = false;
+
+	// MW-2011-08-18: [[ Redraw ]] Update to use redraw.
+	if (state & CS_ICONIC)
 	{
-		if (wm == mode && parentptr == NULL)
-		{
-			bool t_topped;
-			t_topped = false;
-
-			// MW-2011-08-18: [[ Redraw ]] Update to use redraw.
-			if (state & CS_ICONIC)
-			{
-				m_window->Uniconify();
-				state &= ~CS_ICONIC;
-			}
-			else if (!(state & CS_LOCK_SCREEN) && !OXTRedrawIsScreenLocked())
-			{
-				// MW-2008-03-27: [[ Bug 3880 ]] Make sure we move the window to the top of the stack
-				//   list to before raising windows.
-				t_topped = true;
-				OXTOpenStacksTop(this);
-				m_window->Raise();
-				if (mode < WM_PULLDOWN && mode != WM_PALETTE)
-					kfocusset(NULL);
-			}
-			else
-			{
-				state |= CS_NEED_RESIZE;
-				OXTRedrawScheduleUpdateForStack(this);
-			}
-			if (!t_topped)
-				OXTOpenStacksTop(this);
-			if (flags & F_DYNAMIC_PATHS)
-				OXTMessagePathSetDynamicCard(curcard);
-			return ES_NORMAL;
-		}
-		else
-		{
-			reopening = true;
-			OXTMessagesSetLocked(true);
-			close();
-		}
+		m_window->Uniconify();
+		state &= ~CS_ICONIC;
 	}
-	
+	else if (!(state & CS_LOCK_SCREEN) && !OXTRedrawIsScreenLocked())
+	{
+		// MW-2008-03-27: [[ Bug 3880 ]] Make sure we move the window to the top of the stack
+		//   list to before raising windows.
+		t_topped = true;
+		OXTOpenStacksTop(this);
+		m_window->Raise();
+		if (mode < WM_PULLDOWN && mode != WM_PALETTE)
+			kfocusset(NULL);
+	}
+	else
+	{
+		state |= CS_NEED_RESIZE;
+		OXTRedrawScheduleUpdateForStack(this);
+	}
+	if (!t_topped)
+		OXTOpenStacksTop(this);
+	if (flags & F_DYNAMIC_PATHS)
+		OXTMessagePathSetDynamicCard(curcard);
+}
+
 #ifdef _MAC_DESKTOP
-	// MW-2008-02-28: [[ Bug 4614 ]] Ensure that sheeting inside a not yet visible window causes
-	//   it to be displayed as modal.
-	// MW-2008-03-03: [[ Bug 5985 ]] Crash when using 'sheet' command. It seems that 'go' is not
-	//   doing appropriate parent window computations, so we repeat them here for OS X.
-	// MW-2008-03-18: [[ Bug 6134 ]] Move this to here otherwise we get distinct oddness when
-	//   switching cards in sheet stacks.
-	if (wm == WM_SHEET)
+// MW-2008-02-28: [[ Bug 4614 ]] Ensure that sheeting inside a not yet visible window causes
+//   it to be displayed as modal.
+// MW-2008-03-03: [[ Bug 5985 ]] Crash when using 'sheet' command. It seems that 'go' is not
+//   doing appropriate parent window computations, so we repeat them here for OS X.
+// MW-2008-03-18: [[ Bug 6134 ]] Move this to here otherwise we get distinct oddness when
+//   switching cards in sheet stacks.
+static bool OXTStackCanOpenAsSheet(OXTStack *&x_parent)
+{
+	if (x_parent == NULL)
 	{
-		if (parentptr == NULL)
-		{
-			if (OXTDefaultStackGet() -> getwindow() != NULL)
-				parentptr = OXTDefaultStackGet();
-			else if (OXTTopStackGet() != NULL && OXTTopStackGet() -> getwindow() != NULL)
-				parentptr = OXTTopStackGet();
-		}
-
-		extern bool OXTPlatformIsWindowVisible(OXTPlatformWindowRef window);
-		if (parentptr == NULL || parentptr -> getwindow() == NULL || !OXTPlatformIsWindowVisible(parentptr -> getwindow()))
-			wm = WM_MODAL;
+		if (OXTDefaultStackGet() -> getwindow() != NULL)
+			x_parent = OXTDefaultStackGet();
+		else if (OXTTopStackGet() != NULL && OXTTopStackGet() -> getwindow() != NULL)
+			x_parent = OXTTopStackGet();
 	}
+
+	extern bool OXTPlatformIsWindowVisible(OXTPlatformWindowRef window);
+	return x_parent != NULL && x_parent -> getwindow() != NULL && OXTPlatformIsWindowVisible(x_parent -> getwindow());
+}
 #endif
 
+// It is open in that mode from now on, with a window of its own
+void OXTStack::openas(Window_mode p_mode, OXTStack *&x_parent, Window_position p_position, Object_pos p_alignment)
+{
 	// (A stack that opens in another way gets another window)
-	if (wm != mode || parentptr != NULL)
+	if (p_mode != mode || x_parent != NULL)
 		m_view_keeps_window = false;
 
-	if ((wm != mode || parentptr != NULL) && haswindow())
+	if ((p_mode != mode || x_parent != NULL) && haswindow())
 	{
 		stop_externals();
 		destroywindow();
 		OXTValueAssign(titlestring, kOXTEmptyString);
 	}
-	mode = wm;
-	wposition = wpos;
-	walignment = walign;
+	mode = p_mode;
+	wposition = p_position;
+	walignment = p_alignment;
 	// IM-2014-07-23: [[ Bug 12930 ]] We can now get & set the parent stack directly
-	if (parentptr == NULL)
-		parentptr = getparentstack();
+	if (x_parent == NULL)
+		x_parent = getparentstack();
 	else
-		setparentstack(parentptr);
+		setparentstack(x_parent);
 	
 	// IM-2014-01-16: [[ StackScale ]] Ensure view has the current stack rect
 	// If we have a window then set the viewport after opening to cover lockscreen
@@ -1792,11 +1775,94 @@ Exec_stat OXTStack::openrect(const OXTRectangle &rel, Window_mode wm, OXTStack *
     {
         view_setstackviewport(rect);
     }
-    
+}
+
+// A drawer, where the system has none of its own, stands at a side of the window that it is for
+void OXTStack::placedrawer(const OXTRectangle& rel, OXTStack *parentptr)
+{
+	if (kOXTThemeIsAqua || !parentptr)
+		return;
+
+	Object_pos wpx = OP_CENTER;
+	Object_pos wpy = OP_MIDDLE;
+	OXTRectangle trect = rel;
+	switch (wposition)
+	{
+	case WP_PARENTRIGHT:
+		rect.height = OXTU_min(parentptr->getrect().height,rect.height);
+		wpx = OP_RIGHT;
+		trect.width += 18;
+		break;
+	case WP_PARENTTOP:
+		rect.width = OXTU_min(parentptr->getrect().width,rect.width);
+		wpy = OP_TOP;
+		trect.y -= 25;
+		break;
+	case WP_PARENTBOTTOM:
+		rect.width = OXTU_min(parentptr->getrect().width,rect.width);
+		wpy = OP_BOTTOM;
+		trect.height += 25;
+		break;
+	case WP_PARENTLEFT:
+	default:
+		rect.height = OXTU_min(parentptr->getrect().height, rect.height);
+		trect.x -= 18;
+		wpx = OP_LEFT;
+		break;
+	}
+	positionrel(trect, wpx , wpy);
+}
+
+// Below what it is for, or above it when there is no room below
+void OXTStack::placemenu(const OXTRectangle& rel, const OXTRectangle& p_place)
+{
+	// MW-2010-09-28: [[ Bug 8585 ]] Make sure we use the 'workarea' of the display. This ensures
+	//   tooltips place nice with the taskbar and other furniture.
+	// OXT-Beyond: an engine without windows (-ui, the server) has no screen
+	//   to keep a menu on, and it ended here and below. There is room then.
+	OXTDisplay t_display;
+	OXTRectangle t_workarea;
+	t_workarea = OXTscreen -> getnearestdisplay(p_place, t_display) ? t_display . workarea : OXTRectangleMake(0, 0, INT16_MAX, INT16_MAX);
+	if (rel.y + rel.height + rect.height > t_workarea . y + t_workarea . height - MENU_SPACE
+	        && rel.y - rect.height > t_workarea . y + MENU_SPACE)
+		positionrel(rel, OP_ALIGN_LEFT, OP_TOP);
+	else
+		positionrel(rel, OP_ALIGN_LEFT, OP_BOTTOM);
+}
+
+// At the mouse, or where the script wants it. r_place is the point
+void OXTStack::placepopup(const OXTRectangle& rel, Window_position wpos, OXTRectangle& r_place)
+{
+    if (wpos == WP_ASRECT)
+    {
+        rect = rel;
+        OXTU_set_rect(r_place, rel.x, rel.y, 1, 1);
+    }
+    else
+    {
+        OXTRectangle trect;
+        if (OXTInputGetMouseStack() == nil)
+            OXTscreen->querymouse(trect.x, trect.y);
+        else
+        {
+            //WEBREV
+            // IM-2013-10-09: [[ FullscreenMode ]] Reimplement using OXTStack::stacktogloballoc
+            OXTPoint t_globalloc;
+            t_globalloc = OXTInputGetMouseStack()->stacktogloballoc(OXTPointMake(OXTInputGetMouseX(), OXTInputGetMouseY()));
+
+            trect.x = t_globalloc.x;
+            trect.y = t_globalloc.y;
+        }
+        trect.width = trect.height = 1;
+        positionrel(trect, OP_ALIGN_LEFT, OP_ALIGN_TOP);
+        r_place = trect;
+    }
+}
+
+// Where it opens for what is at rel. x_place is where a menu, a popup or a tooltip is asked for
+void OXTStack::placeforopening(const OXTRectangle& rel, OXTStack *parentptr, Window_position wpos, OXTRectangle& x_place)
+{
 	OXTRectangle trect;
-	// Where a menu, a popup or a tooltip is asked for
-	OXTRectangle t_place;
-	OXTU_set_rect(t_place, rel . x + rel . width / 2, rel . y + rel . height / 2, 1, 1);
 	switch (mode)
 	{
 	case WM_TOP_LEVEL:
@@ -1810,43 +1876,8 @@ Exec_stat OXTStack::openrect(const OXTRectangle &rel, Window_mode wm, OXTStack *
 		positionrel(rel, OP_CENTER, OP_MIDDLE);
 		break;
 	case WM_DRAWER:
-		{
-			Object_pos wpx = OP_CENTER;
-			Object_pos wpy = OP_MIDDLE;
-			if (!kOXTThemeIsAqua)
-			{
-				if (parentptr)
-				{
-					trect = rel;
-					switch (wposition)
-					{
-					case WP_PARENTRIGHT:
-						rect.height = OXTU_min(parentptr->getrect().height,rect.height);
-						wpx = OP_RIGHT;
-						trect.width += 18;
-						break;
-					case WP_PARENTTOP:
-						rect.width = OXTU_min(parentptr->getrect().width,rect.width);
-						wpy = OP_TOP;
-						trect.y -= 25;
-						break;
-					case WP_PARENTBOTTOM:
-						rect.width = OXTU_min(parentptr->getrect().width,rect.width);
-						wpy = OP_BOTTOM;
-						trect.height += 25;
-						break;
-					case WP_PARENTLEFT:
-					default:
-						rect.height = OXTU_min(parentptr->getrect().height, rect.height);
-						trect.x -= 18;
-						wpx = OP_LEFT;
-						break;
-					}
-					positionrel(trect, wpx , wpy);
-				}
-			}
-			break;
-		}
+		placedrawer(rel, parentptr);
+		break;
 	case WM_OPTION:
 		if (OXTThemeGetLook() != LF_WIN95)
 		{
@@ -1860,45 +1891,10 @@ Exec_stat OXTStack::openrect(const OXTRectangle &rel, Window_mode wm, OXTStack *
 	case WM_COMBO:
 	case WM_PULLDOWN:
 	case WM_TOOLTIP:
-	{
-		// MW-2010-09-28: [[ Bug 8585 ]] Make sure we use the 'workarea' of the display. This ensures
-		//   tooltips place nice with the taskbar and other furniture.
-		// OXT-Beyond: an engine without windows (-ui, the server) has no screen
-		//   to keep a menu on, and it ended here and below. There is room then.
-		OXTDisplay t_display;
-		OXTRectangle t_workarea;
-		t_workarea = OXTscreen -> getnearestdisplay(t_place, t_display) ? t_display . workarea : OXTRectangleMake(0, 0, INT16_MAX, INT16_MAX);
-		if (rel.y + rel.height + rect.height > t_workarea . y + t_workarea . height - MENU_SPACE
-		        && rel.y - rect.height > t_workarea . y + MENU_SPACE)
-			positionrel(rel, OP_ALIGN_LEFT, OP_TOP);
-		else
-			positionrel(rel, OP_ALIGN_LEFT, OP_BOTTOM);
-	}
-	break;
+		placemenu(rel, x_place);
+		break;
 	case WM_POPUP:
-        if (wpos == WP_ASRECT)
-        {
-            rect = rel;
-            OXTU_set_rect(t_place, rel.x, rel.y, 1, 1);
-        }
-        else
-        {
-            if (OXTInputGetMouseStack() == nil)
-                OXTscreen->querymouse(trect.x, trect.y);
-            else
-            {
-                //WEBREV
-                // IM-2013-10-09: [[ FullscreenMode ]] Reimplement using OXTStack::stacktogloballoc
-                OXTPoint t_globalloc;
-                t_globalloc = OXTInputGetMouseStack()->stacktogloballoc(OXTPointMake(OXTInputGetMouseX(), OXTInputGetMouseY()));
-
-                trect.x = t_globalloc.x;
-                trect.y = t_globalloc.y;
-            }
-            trect.width = trect.height = 1;
-            positionrel(trect, OP_ALIGN_LEFT, OP_ALIGN_TOP);
-            t_place = trect;
-        }
+		placepopup(rel, wpos, x_place);
 		break;
 	case WM_CASCADE:
 		trect = rel;
@@ -1912,7 +1908,235 @@ Exec_stat OXTStack::openrect(const OXTRectangle &rel, Window_mode wm, OXTStack *
 	default:
 		break;
 	}
+}
+
+// Keeps a menu on its screen: one that is too long begins at the top of it, or ends at its bottom,
+// and is then drawn back to the side of what it is for. rel is that, p_placed where the menu was
+// put, and p_rect where it was to go before the screen moved it
+void OXTStack::keepmenuonscreen(const OXTRectangle& rel, const OXTRectangle& p_place, const OXTRectangle& p_placed, const OXTRectangle& p_rect)
+{
+	// MW-2014-03-12: [[ Bug 11914 ]] Only fiddle with scrolling and such
+	//   if this is an engine menu.
+	if (m_is_menu && menuheight == 0)
+		menuheight = p_rect.height ;
+
+	// TS-2008-01-21 : [[Bug 5566 - Handler menu not standard and blocking other menus ]]
+	// Find the middle of the menu (in absolute screen co-ords)
+	bool t_fullscreen_menu ;
+	t_fullscreen_menu = false ;
+
+	// (A handler of the messages above may have taken it to another screen)
+	OXTRectangle t_nearest = p_place;
+	if (!OXTU_equal_rect(rect, p_placed))
+		OXTU_set_rect(t_nearest, rect . x + rect . width / 2, rect . y + rect . height / 2, 1, 1);
+
+	OXTDisplay t_display;
+	OXTRectangle t_workarea;
+	t_workarea = OXTscreen -> getnearestdisplay(t_nearest, t_display) ? t_display . workarea : OXTRectangleMake(0, 0, INT16_MAX, INT16_MAX);
 	
+	// Make sure that we are not starting our menu off the top of the screen.
+	if (rect . y < t_workarea . y + MENU_SPACE)
+		rect . y = t_workarea . y + MENU_SPACE;
+
+	// Make sure that the length of the menu does not make it drop of the bottom of the screen.
+	if (rect . y + rect . height > t_workarea . y + t_workarea . height - MENU_SPACE)
+	{
+		t_fullscreen_menu = true ;
+		if (rect . height > t_workarea . height - ( 2 * MENU_SPACE) )
+		{
+			rect . y = t_workarea . y + MENU_SPACE ;
+			rect . height = ( t_workarea . height - ( 2 * MENU_SPACE) ) ;
+		}
+		else
+		{
+			rect . y = t_workarea . y + t_workarea . height - MENU_SPACE - rect . height ;
+		}
+	}
+	
+	// MW-2014-03-12: [[ Bug 11914 ]] Constrain the popup menu appropriately horizontally.
+	if (rect . x < t_workarea . x + MENU_SPACE)
+		rect . x = t_workarea . x + MENU_SPACE;
+	if (rect . x + rect . width > t_workarea . x + t_workarea . width - MENU_SPACE)
+		rect . x = t_workarea . x + t_workarea . width - rect . width - MENU_SPACE;
+
+	// Get the middle point (Y) of the work area.
+	int t_screen_mid_y ;
+	t_screen_mid_y = ( t_workarea . height / 2 ) + t_workarea . y ;
+
+	bool t_menu_downwards = ( rel.y < t_screen_mid_y ) ;
+
+	// TS-2008-01-21 : [[Bug 5566 - Handler menu not standard and blocking other menus ]]
+	// If the rel.y (i.e. the "originator" object is less than the center of the screen then we are above
+	// the mid-point, so we will drop downwards, Else we will pop upwards.
+
+	if ( t_fullscreen_menu && mode != WM_POPUP)
+	{
+		// Our "bound" contol is above the workarea mid point so we will be dropping down
+		if ( t_menu_downwards )
+		{
+			int t_adjust_y ;
+			t_adjust_y = ( rel.y + rel.height ) - rect.y;
+			rect.y += t_adjust_y ;//- MENU_SPACE;
+			rect.height -= t_adjust_y ;//+ ( 2*MENU_SPACE);
+		}
+
+		// Our "bound" control is below the workarea mid point so we will be pop-ing our menu upwards.
+		else
+		{
+			int t_adjust_y ;
+			t_adjust_y = ((rect.y + rect.height) - rel.y) ;
+			rect.y -= t_adjust_y ;
+			if ( rect.y < t_workarea.y + MENU_SPACE ) 
+			{
+				rect.y = t_workarea . y + MENU_SPACE ;
+				rect.height = rel.y ;
+			}
+		}
+	}
+
+	if (m_is_menu)
+		minheight = maxheight = rect.height;
+
+	if (mode == WM_CASCADE && rect.x != p_rect.x)
+		placecascadeonleft(rel, t_workarea);
+
+	// TS-2008-01-21 : [[Bug 5566 - Handler menu not standard and blocking other menus ]]
+	// Just do a little more adjusting for Full Screen Menus that are cascaded.
+	// We need to pull the Y co-ord up again to be level (a little above in fact) of
+	// the control we are bound to.
+	if (( mode == WM_CASCADE ) && t_fullscreen_menu )
+    {
+		if ( t_menu_downwards )
+			rect.y = ( rel.y - 2) ;
+		else
+		{
+			// MW-2008-03-27: [[ Bug 6219 ]] Previously this was rect.height += ..., but I
+			//   think this is a typo - we are just moving the menu, so we should just
+			//   adjust the y-coord.
+			rect.y += rel.height + 2 ;
+		}
+    }
+}
+
+// The screen has no room for it on the right of its menu
+void OXTStack::placecascadeonleft(const OXTRectangle& rel, const OXTRectangle& p_workarea)
+{
+	// OXT-Beyond: where the screen kept it, overlapping its parent
+	int2 t_kept_x = rect.x;
+	OXTRectangle trect = rel;
+	trect.x += DEFAULT_BORDER << 1;
+	trect.y -= DEFAULT_BORDER << 1;
+	const int2 oldy = rect.y;
+	positionrel(trect, OP_LEFT, OP_ALIGN_TOP);
+	rect.y = oldy;
+
+	// OXT-Beyond: a cascade with no room on the right of its menu
+	// opens on the left of it, but on a narrow screen (a phone's
+	// browser, in portrait) there is no room there either, and it
+	// opened off the left edge, out of reach. It stays where the
+	// screen kept it instead, over its menu's right side. Where it
+	// fits on the left, it opens there as before.
+	if (rect.x < p_workarea.x + MENU_SPACE)
+		rect.x = t_kept_x;
+}
+
+// Tells its card, and what is on it, that they open (p_before), or that they are open. False when
+// that gives an error, or takes the stack to another card: the rest is not told then
+bool OXTStack::sendopenmessages(OXTCard *p_card, bool p_before)
+{
+	// MW-2008-10-31: [[ ParentScripts ]] Send preOpenControl appropriately
+	return curcard->message(p_before ? OXTM_preopen_stack : OXTM_open_stack) != ES_ERROR
+	       && curcard == p_card
+	       && curcard -> openbackgrounds(p_before, NULL) != ES_ERROR
+	       && curcard == p_card
+	       && curcard->message(p_before ? OXTM_preopen_card : OXTM_open_card) != ES_ERROR
+	       && curcard == p_card
+	       && curcard -> opencontrols(p_before) != ES_ERROR
+	       && curcard == p_card;
+}
+
+// A dialog: the script that opened it goes on once it is closed
+Exec_stat OXTStack::waitwhilemodal(void)
+{
+	Exec_stat t_stat = ES_NORMAL;
+	while (opened &&
+           (mode == WM_MODAL || mode == WM_SHEET) &&
+           !OXTEngineIsQuitting() &&
+           !OXTEngineAreScriptsAborted())
+	{
+		OXTU_resetprops(True);
+		// MW-2011-09-08: [[ Redraw ]] Make sure we flush any updates.
+		OXTRedrawUpdateScreen();
+		OXTscreen->siguser();
+		if (OXTscreen->wait(REFRESH_INTERVAL, True, True))
+        {
+            OXTeerror->add(EE_WAIT_ABORT, 0, 0);
+            t_stat = ES_ERROR;
+            break;
+        }
+	}
+	if (OXTEngineIsQuitting())
+		OXTEngineEndAbort();
+
+    // If there was no error, make sure the mode is reset to closed so
+    // it can be reopened. Otherwise, do the equivalent of 'close this
+    // stack'.
+    if (t_stat != ES_ERROR)
+    {
+        mode = WM_CLOSED;
+    }
+    else
+    {
+        close();
+        checkdestroy();
+	}
+	return t_stat;
+}
+
+Exec_stat OXTStack::openrect(const OXTRectangle &rel, Window_mode wm, OXTStack *parentptr, Window_position wpos,  Object_pos walign)
+{
+	if (state & (CS_IGNORE_CLOSE | CS_NO_FOCUS | CS_DELETE_STACK))
+		return ES_NORMAL;
+    
+	// A handler of the messages below may delete the stack: it closes that way,
+	// and there is nothing to open any more. That is no error
+	OXTObjectKeeper t_keeper(this);
+
+    OXTClosedStacksRemove(this);
+	wm = getmodetoopen(wm);
+
+	bool oldlock = OXTMessagesAreLocked();
+	bool reopening = false;
+	
+	// MW-2005-07-18: If this stack has substacks that have been opened, then it is marked as open even though
+	//   it might not be.
+	if (opened)
+	{
+		if (wm == mode && parentptr == NULL)
+		{
+			bringtofront();
+			return ES_NORMAL;
+		}
+		else
+		{
+			reopening = true;
+			OXTMessagesSetLocked(true);
+			close();
+		}
+	}
+	
+#ifdef _MAC_DESKTOP
+	if (wm == WM_SHEET && !OXTStackCanOpenAsSheet(parentptr))
+		wm = WM_MODAL;
+#endif
+
+	openas(wm, parentptr, wpos, walign);
+
+	// Where a menu, a popup or a tooltip is asked for
+	OXTRectangle t_place;
+	OXTU_set_rect(t_place, rel . x + rel . width / 2, rel . y + rel . height / 2, 1, 1);
+	placeforopening(rel, parentptr, wpos, t_place);
+
 	if (cards == NULL)
 	{
 		cards = OXTTemplatesGetCard()->clone(False, False);
@@ -1954,7 +2178,7 @@ Exec_stat OXTStack::openrect(const OXTRectangle &rel, Window_mode wm, OXTStack *
 		OXTU_resetprops(True);
 		OXTRedrawRestoreLockScreen(t_lock_screen);
 	}
-	trect = rect;
+	const OXTRectangle t_asked = rect;
 	
 	// "bind" the stack's rect... Or in other words, make sure its within the 
 	// screens (well viewports) working area.
@@ -1975,31 +2199,22 @@ Exec_stat OXTStack::openrect(const OXTRectangle &rel, Window_mode wm, OXTStack *
     OXTPlayer::DetachPlayers(curcard -> getstack());
 #endif
 		
-	// MW-2008-10-31: [[ ParentScripts ]] Send preOpenControl appropriately
-	if (curcard->message(OXTM_preopen_stack) == ES_ERROR
-	        || curcard != startcard
-			|| curcard -> openbackgrounds(true, NULL) == ES_ERROR
-	        || curcard != startcard
-	        || curcard->message(OXTM_preopen_card) == ES_ERROR
-			|| curcard != startcard
-			|| curcard -> opencontrols(true) == ES_ERROR
-	        || curcard != startcard)
-		if (curcard == startcard)
+	if (!sendopenmessages(startcard, true) && curcard == startcard)
+	{
+		if (isdeleted())
 		{
-			if (isdeleted())
-			{
-				OXTRedrawUnlockScreen();
-				return ES_ERROR;
-			}
-
-			// MW-2011-08-17: [[ Redraw ]] Now using global screen lock and tell the stack to dirty all of itself.
-			setgeom();
-			state &= ~(CS_LOCK_SCREEN | CS_KFOCUSED | CS_NO_FOCUS);
-			dirtyall();
 			OXTRedrawUnlockScreen();
-			openwindow(mode >= WM_PULLDOWN);
 			return ES_ERROR;
 		}
+
+		// MW-2011-08-17: [[ Redraw ]] Now using global screen lock and tell the stack to dirty all of itself.
+		setgeom();
+		state &= ~(CS_LOCK_SCREEN | CS_KFOCUSED | CS_NO_FOCUS);
+		dirtyall();
+		OXTRedrawUnlockScreen();
+		openwindow(mode >= WM_PULLDOWN);
+		return ES_ERROR;
+	}
 
 	// What was changed above for the scripts and the stack's messages, as it was
 	auto t_restore = [&](bool p_with_props)
@@ -2027,130 +2242,7 @@ Exec_stat OXTStack::openrect(const OXTRectangle &rel, Window_mode wm, OXTStack *
     OXTPlayer::AttachPlayers(curcard -> getstack());
 #endif
 	if (mode == WM_PULLDOWN || mode == WM_POPUP || mode == WM_CASCADE || (mode == WM_OPTION && OXTThemeGetLook() != LF_WIN95))
-	{
-		// MW-2014-03-12: [[ Bug 11914 ]] Only fiddle with scrolling and such
-		//   if this is an engine menu.
-		if (m_is_menu && menuheight == 0)
-			menuheight = trect.height ;
-		
-		// TS-2008-01-21 : [[Bug 5566 - Handler menu not standard and blocking other menus ]]
-		// Find the middle of the menu (in absolute screen co-ords)
-		bool t_fullscreen_menu ;
-		t_fullscreen_menu = false ;
-
-		// (A handler of the messages above may have taken it to another screen)
-		OXTRectangle t_nearest = t_place;
-		if (!OXTU_equal_rect(rect, t_as_placed))
-			OXTU_set_rect(t_nearest, rect . x + rect . width / 2, rect . y + rect . height / 2, 1, 1);
-
-		OXTDisplay t_display;
-		OXTRectangle t_workarea;
-		t_workarea = OXTscreen -> getnearestdisplay(t_nearest, t_display) ? t_display . workarea : OXTRectangleMake(0, 0, INT16_MAX, INT16_MAX);
-		
-		// Make sure that we are not starting our menu off the top of the screen.
-		if (rect . y < t_workarea . y + MENU_SPACE)
-			rect . y = t_workarea . y + MENU_SPACE;
-
-		// Make sure that the length of the menu does not make it drop of the bottom of the screen.
-		if (rect . y + rect . height > t_workarea . y + t_workarea . height - MENU_SPACE)
-		{
-			t_fullscreen_menu = true ;
-			if (rect . height > t_workarea . height - ( 2 * MENU_SPACE) )
-			{
-				rect . y = t_workarea . y + MENU_SPACE ;
-				rect . height = ( t_workarea . height - ( 2 * MENU_SPACE) ) ;
-			}
-			else
-			{
-				rect . y = t_workarea . y + t_workarea . height - MENU_SPACE - rect . height ;
-			}
-		}
-		
-		// MW-2014-03-12: [[ Bug 11914 ]] Constrain the popup menu appropriately horizontally.
-		if (rect . x < t_workarea . x + MENU_SPACE)
-			rect . x = t_workarea . x + MENU_SPACE;
-		if (rect . x + rect . width > t_workarea . x + t_workarea . width - MENU_SPACE)
-			rect . x = t_workarea . x + t_workarea . width - rect . width - MENU_SPACE;
-
-		// Get the middle point (Y) of the work area.
-		int t_screen_mid_y ;
-		t_screen_mid_y = ( t_workarea . height / 2 ) + t_workarea . y ;
-
-		bool t_menu_downwards = ( rel.y < t_screen_mid_y ) ;
-
-		// TS-2008-01-21 : [[Bug 5566 - Handler menu not standard and blocking other menus ]]
-		// If the rel.y (i.e. the "originator" object is less than the center of the screen then we are above
-		// the mid-point, so we will drop downwards, Else we will pop upwards.
-
-		if ( t_fullscreen_menu && mode != WM_POPUP)
-		{
-			// Our "bound" contol is above the workarea mid point so we will be dropping down
-			if ( t_menu_downwards )
-			{
-				int t_adjust_y ;
-				t_adjust_y = ( rel.y + rel.height ) - rect.y;
-				rect.y += t_adjust_y ;//- MENU_SPACE;
-				rect.height -= t_adjust_y ;//+ ( 2*MENU_SPACE);
-			}
-
-			// Our "bound" control is below the workarea mid point so we will be pop-ing our menu upwards.
-			else
-			{
-				int t_adjust_y ;
-				t_adjust_y = ((rect.y + rect.height) - rel.y) ;
-				rect.y -= t_adjust_y ;
-				if ( rect.y < t_workarea.y + MENU_SPACE ) 
-				{
-					rect.y = t_workarea . y + MENU_SPACE ;
-					rect.height = rel.y ;
-				}
-			}
-		}
-
-		if (m_is_menu)
-			minheight = maxheight = rect.height;
-		
-		if (mode == WM_CASCADE && rect.x != trect.x)
-		{
-			// OXT-Beyond: where the screen kept it, overlapping its parent
-			int2 t_kept_x = rect.x;
-			trect = rel;
-			trect.x += DEFAULT_BORDER << 1;
-			trect.y -= DEFAULT_BORDER << 1;
-			const int2 oldy = rect.y;
-			positionrel(trect, OP_LEFT, OP_ALIGN_TOP);
-			rect.y = oldy;
-
-			// OXT-Beyond: a cascade with no room on the right of its menu
-			// opens on the left of it, but on a narrow screen (a phone's
-			// browser, in portrait) there is no room there either, and it
-			// opened off the left edge, out of reach. It stays where the
-			// screen kept it instead, over its menu's right side. Where it
-			// fits on the left, it opens there as before.
-			if (rect.x < t_workarea.x + MENU_SPACE)
-				rect.x = t_kept_x;
-		}
-
-
-		// TS-2008-01-21 : [[Bug 5566 - Handler menu not standard and blocking other menus ]]
-		// Just do a little more adjusting for Full Screen Menus that are cascaded.
-		// We need to pull the Y co-ord up again to be level (a little above in fact) of
-		// the control we are bound to.
-		if (( mode == WM_CASCADE ) && t_fullscreen_menu )
-        {
-			if ( t_menu_downwards )
-				rect.y = ( rel.y - 2) ;
-			else
-			{
-				// MW-2008-03-27: [[ Bug 6219 ]] Previously this was rect.height += ..., but I
-				//   think this is a typo - we are just moving the menu, so we should just
-				//   adjust the y-coord.
-				rect.y += rel.height + 2 ;
-			}
-        }
-	
-	}
-
+		keepmenuonscreen(rel, t_place, t_as_placed, t_asked);
 
 	setgeom();
 	
@@ -2195,20 +2287,11 @@ Exec_stat OXTStack::openrect(const OXTRectangle &rel, Window_mode wm, OXTStack *
 			view_configure(haswindow() ? False : True);
 		}
 
-		// MW-2008-10-31: [[ ParentScripts ]] Send openControl appropriately
-		if (curcard->message(OXTM_open_stack) == ES_ERROR
-		        || curcard != startcard
-				|| curcard -> openbackgrounds(false, NULL) == ES_ERROR
-		        || curcard != startcard
-		        || curcard->message(OXTM_open_card) == ES_ERROR
-				|| curcard != startcard
-				|| curcard -> opencontrols(false) == ES_ERROR
-		        || curcard != startcard)
-			if (curcard == startcard)
-			{
-				state &= ~CS_NO_FOCUS;
-				return ES_ERROR;
-			}
+		if (!sendopenmessages(startcard, false) && curcard == startcard)
+		{
+			state &= ~CS_NO_FOCUS;
+			return ES_ERROR;
+		}
 
 		if (isdeleted())
 		{
@@ -2224,38 +2307,7 @@ Exec_stat OXTStack::openrect(const OXTRectangle &rel, Window_mode wm, OXTStack *
 
 		if (mode == WM_MODAL || mode == WM_SHEET)
 		{
-			while (opened &&
-                   (mode == WM_MODAL || mode == WM_SHEET) &&
-                   !OXTEngineIsQuitting() &&
-                   !OXTEngineAreScriptsAborted())
-			{
-				OXTU_resetprops(True);
-				// MW-2011-09-08: [[ Redraw ]] Make sure we flush any updates.
-				OXTRedrawUpdateScreen();
-				OXTscreen->siguser();
-				if (OXTscreen->wait(REFRESH_INTERVAL, True, True))
-                {
-                    OXTeerror->add(EE_WAIT_ABORT, 0, 0);
-                    t_stat = ES_ERROR;
-                    break;
-                }
-			}
-			if (OXTEngineIsQuitting())
-				OXTEngineEndAbort();
-
-            // If there was no error, make sure the mode is reset to closed so
-            // it can be reopened. Otherwise, do the equivalent of 'close this
-            // stack'.
-            if (t_stat != ES_ERROR)
-            {
-                mode = WM_CLOSED;
-            }
-            else
-            {
-                close();
-                checkdestroy();
-			}
-            
+			t_stat = waitwhilemodal();
 			t_restore_props = true;
 		}
 		else
@@ -2263,21 +2315,10 @@ Exec_stat OXTStack::openrect(const OXTRectangle &rel, Window_mode wm, OXTStack *
 	}
 	else
 	{
- 		// MW-2008-10-31: [[ ParentScripts ]] Send openControl appropriately
-		if (curcard->message(OXTM_open_stack) == ES_ERROR
-		        || curcard != startcard
-				|| curcard -> openbackgrounds(false, NULL) == ES_ERROR
-		        || curcard != startcard
-		        || curcard->message(OXTM_open_card) == ES_ERROR
-		        || curcard != startcard
-				|| curcard -> opencontrols(false) == ES_ERROR
-				|| curcard != startcard)
-		{
-			state &= ~CS_NO_FOCUS;
-			if (curcard == startcard)
-				return ES_ERROR;
-		}
- 		state &= ~CS_NO_FOCUS;
+		bool t_sent = sendopenmessages(startcard, false);
+		state &= ~CS_NO_FOCUS;
+		if (!t_sent && curcard == startcard)
+			return ES_ERROR;
 
 		t_restore_props = mode >= WM_MODELESS;
 	}
