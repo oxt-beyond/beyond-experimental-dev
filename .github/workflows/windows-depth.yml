@@ -1,5 +1,5 @@
-# For this branch only, not for main: how deep expressions can be in each other on
-# Windows, and where the engine ends that should give an error.
+# For this branch only, not for main: how much of the stack one thing in a thing takes
+# on Windows, when it is read and when it is worked out (2).
 name: Windows, things in things, early
 
 on:
@@ -16,20 +16,29 @@ env:
 
 jobs:
   depth:
-    name: Depth
+    name: Depth ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: x86_64, run: '53120167102'}
+          - {arch: x86, run: '53124109246'}
     runs-on: windows-2022
     timeout-minutes: 40
     defaults:
       run:
         shell: pwsh
+    env:
+      ARCH: ${{ matrix.arch }}
+      RUN: ${{ matrix.run }}
     steps:
       - uses: actions/checkout@v7
       - name: The engines
         run: |
           $seven = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
-          gh run download 53120167102 --repo $env:GITHUB_REPOSITORY --name second-win-x86_64-bin --dir dl-new
-          & $seven x -y -onew dl-new\win-x86_64-bin.zip | Select-Object -Last 3
-          gh release download v0.2.10-experimental.4 --repo $env:GITHUB_REPOSITORY --pattern '*-win-x86_64-binaries.zip' --dir dl-old
+          gh run download $env:RUN --repo $env:GITHUB_REPOSITORY --name "second-win-$env:ARCH-bin" --dir dl-new
+          & $seven x -y -onew "dl-new\win-$env:ARCH-bin.zip" | Select-Object -Last 3
+          gh release download v0.2.10-experimental.4 --repo $env:GITHUB_REPOSITORY --pattern "*-win-$env:ARCH-binaries.zip" --dir dl-old
           & $seven x -y -oold (Get-ChildItem dl-old\*.zip).FullName | Select-Object -Last 3
           $new = (Get-ChildItem new -Recurse -File -Filter standalone-community.exe | Select-Object -First 1).FullName
           $old = (Get-ChildItem old -Recurse -File -Filter standalone-community.exe | Select-Object -First 1).FullName
@@ -37,19 +46,3 @@ jobs:
           "old=$old" >> $env:GITHUB_ENV
       - name: How deep
         run: python tools/ci/hidden-desktop/depth.py "new=$env:new" "old=$env:old"
-      - name: Where it ends
-        if: ${{ !cancelled() }}
-        run: |
-          $cdb = (Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe' -ErrorAction SilentlyContinue).FullName
-          if (-not $cdb) { Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10' | Out-String | Write-Host; throw 'no cdb' }
-          @('.echo OVERFLOW', '!teb', 'r', '!address @rsp', 'kf 40', '.echo F', 'uf 14022fdbc', '.echo P', 'uf 1402176e3', '.echo G', 'uf 1401fed3e', '.echo X', 'uf 140208266', '.echo N', 'uf 1401fea62', 'q') | Set-Content -Encoding ascii over.txt
-          "sxe -c `"`$`$<over.txt`" sov`ng" | Set-Content -Encoding ascii start.txt
-          $env:OXT_OUT = "$PWD\out.txt".Replace('\', '/')
-          foreach ($kind in 'abs(', 'the abs of', 'max(') {
-            Write-Host "== $kind"
-            $env:OXT_KIND = $kind
-            $p = Start-Process -FilePath $cdb -ArgumentList '-G', '-o', '-cf', 'start.txt', $env:new, '-ui', 'tools\ci\hidden-desktop\depth.livecodescript' -NoNewWindow -PassThru -RedirectStandardOutput "cdb.txt" -RedirectStandardInput 'NUL'
-            if (-not $p.WaitForExit(240000)) { $p.Kill(); Write-Host 'stopped' }
-            Get-Content cdb.txt | Select-Object -Last 900 | Write-Host
-            if (Select-String -Path cdb.txt -Pattern 'OVERFLOW' -Quiet) { break }
-          }

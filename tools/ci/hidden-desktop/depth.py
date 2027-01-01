@@ -1,8 +1,9 @@
-# For this branch only: how deep things can be in each other, per kind: to which depth
-# there is a value, from which on an error, and where the engine ends.
+# For this branch only: how much of the stack one thing in a thing takes, when it is read
+# and when it is worked out.
 import os, subprocess, sys, tempfile
 
-KINDS = ['abs(', 'the abs of', 'max(', 'script function', 'parentheses', 'powers', 'char of', 'array', 'index']
+KINDS = ['abs(', 'the abs of', 'max(', 'script function', 'script function in a parameter', 'parentheses', 'powers',
+         'char of', 'char 1 of', 'item of', 'array', 'index', 'format(', 'merge(', 'value(', 'there is', 'offset(', 'if', 'repeat']
 here = os.path.dirname(os.path.abspath(__file__))
 
 for named in sys.argv[1:]:
@@ -15,23 +16,15 @@ for named in sys.argv[1:]:
         try:
             p = subprocess.run([engine, '-ui', os.path.join(here, 'depth.livecodescript')], env=env, cwd=folder,
                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
-            code = p.returncode & 0xFFFFFFFF
+            code = hex(p.returncode & 0xFFFFFFFF)
         except subprocess.TimeoutExpired:
             code = 'stopped after 300 s'
-        lines = open(out).read().split('\n') if os.path.exists(out) else []
-        last_value = first_error = last = ''
-        count = None
-        errors = {}
-        for line in lines:
-            if line.startswith('TRY'):
-                count = last = line[4:]
-            elif line.startswith('VALUE'):
-                last_value = count
-                last = ''
-            elif line.startswith('ERROR'):
-                if not first_error:
-                    first_error = count
-                errors.setdefault(line[6:60], count)
-                last = ''
-        print('%-16s exit %s; a value to %s; an error from %s; ended at %s; errors %s' %
-              (kind, hex(code) if isinstance(code, int) else code, last_value, first_error, last or '-', errors), flush=True)
+        line = open(out).read().strip() if os.path.exists(out) else ''
+        parts = line.split('\t')
+        if len(parts) == 4:
+            limit, worked, read = int(parts[1]), parts[2], parts[3]
+            e = '%.0f' % (limit / int(worked)) if worked.isdigit() else '-'
+            p = '%.0f' % ((8 * 1024 * 1024 - 131072) / int(read)) if read.isdigit() else '-'
+            print('%-32s worked out: %-8s %5s bytes each; read: %-8s %5s bytes each' % (kind, worked, e, read, p), flush=True)
+        else:
+            print('%-32s exit %s: %s' % (kind, code, line), flush=True)
