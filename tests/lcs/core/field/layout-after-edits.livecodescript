@@ -1249,3 +1249,74 @@ private function _BesideTheField
    end repeat
    return tBeside
 end _BesideTheField
+
+-- Where a pixel of the stack is one and a half of the screen's, as it is with the 150% of
+-- Windows, the lines of a box went on into the frame of the field
+on TestBoxStaysInTheFieldAtAScale
+   local tPlain, tStyle
+   _ShowFieldAtAScale
+   set the dontWrap of field "Text" to true
+   put _Frame(_ScreenDrawnAgain()) into tPlain
+   repeat for each item tStyle in "box,threeDBox"
+      set the textStyle of line 4 of field "Text" to tStyle
+      TestAssert tStyle & ": the frame is as it was", _Frame(_Screen()) is tPlain
+      TestAssert tStyle & ": and when all is drawn again", _Frame(_ScreenDrawnAgain()) is tPlain
+   end repeat
+end TestBoxStaysInTheFieldAtAScale
+
+-- A letter that begins in the middle of a pixel of the screen was drawn in the pixel to the
+-- left or in the one to the right, whichever it was by where the part that was drawn again
+-- began. So the letters of a word were not in line any more
+on TestLettersOfAPartAtAScale
+   if the platform is not "Linux" then
+      TestSkip "the letters of a part, at a scale", "the letters are Pango's"
+      exit TestLettersOfAPartAtAScale
+   end if
+   local tAnew, tShown, tScroll, tLeft
+   _ShowFieldAtAScale
+   set the dontWrap of field "Text" to true
+   create button "Over"
+   set the style of button "Over" to "transparent"
+   set the showName of button "Over" to false
+   set the rect of button "Over" to 0, 0, 9, 200
+   repeat with tScroll = 60 to 90 step 3
+      set the hScroll of field "Text" to tScroll
+      put _ScreenDrawnAgain() into tAnew
+      repeat with tLeft = 13 to 200 step 11
+         set the left of button "Over" to tLeft
+         wait 0 milliseconds with messages
+      end repeat
+      put _Screen() into tShown
+      TestAssert "scrolled by" && tScroll, tShown is tAnew
+      if tShown is not tAnew then TestDiagnostic _Difference(tShown, tAnew, sScreenWidth)
+   end repeat
+end TestLettersOfAPartAtAScale
+
+-- (A theme's frame is a picture, whose shades are not quite the same in a part of it)
+private command _ShowFieldAtAScale
+   _ShowField
+   set the threeD of field "Text" to false
+   set the borderWidth of field "Text" to 3
+   set the borderColor of field "Text" to "blue"
+   set the scaleFactor of this stack to 1.5
+   wait 50 milliseconds with messages
+end _ShowFieldAtAScale
+
+private function _ScreenDrawnAgain
+   lock screen
+   set the backgroundColor of this card to "255,255,254"
+   set the backgroundColor of this card to "white"
+   unlock screen
+   return _Screen()
+end _ScreenDrawnAgain
+
+-- The right side of the field's frame, without the pixel that the text and the frame share
+private function _Frame pPicture
+   local tFrame, tRow, tSide
+   -- (The window is 250 wide, give or take the part of a pixel that it can't have)
+   put round(sScreenWidth / 250 * 16) / 16 into tSide
+   repeat with tRow = round(20 * tSide) to round(200 * tSide)
+      put byte (tRow * sScreenWidth + ceil(207 * tSide)) * 4 + 1 to (tRow * sScreenWidth + floor(210 * tSide)) * 4 of pPicture after tFrame
+   end repeat
+   return tFrame
+end _Frame
