@@ -258,12 +258,19 @@ bool OXTLocaleCreateWithName(OXTStringRef p_name, OXTLocaleRef &r_locale)
         t_name = (const char *)OXTStringGetNativeCharPtr(p_name);
     
     // Create a new ICU locale
-    icu::Locale *t_icu_locale;
-    t_icu_locale = new icu::Locale(t_name, NULL, NULL, NULL);
+    // (ICU has an operator new of its own, which gives nil if there is no memory)
+    OXTAutoPointer<icu::Locale> t_icu_locale = new icu::Locale(t_name, NULL, NULL, NULL);
+    if (!t_icu_locale)
+        return OXTErrorThrowOutOfMemory();
     
     // Convert it into an engine locale
     __OXTLocale *t_locale;
-    t_locale = new (nothrow) __OXTLocale(*t_icu_locale);
+    t_locale = new (nothrow) __OXTLocale(**t_icu_locale);
+    if (t_locale == nil)
+        return OXTErrorThrowOutOfMemory();
+    
+    // (that has it now)
+    t_icu_locale.Release();
     
     // All done
     r_locale = t_locale;

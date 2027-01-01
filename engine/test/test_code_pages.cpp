@@ -15,8 +15,9 @@ You should have received a copy of the GNU General Public License
 along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 // OXT-Beyond: text in one of the older code pages, as RTF has it, on Linux: the C library reads
-// it, and it takes memory of its own for that (dsklnx.cpp). What comes out of RTF in them is
-// tested by tests/lcs/core/field/rtf.livecodescript.
+// it, and it takes memory of its own for that (dsklnx.cpp). The engine's reserve is there for it
+// too. (Which letters come out, and what happens without a reserve, is in test_linux_encodings.cpp.
+// What comes out of RTF is tested by tests/lcs/core/field/rtf.livecodescript.)
 
 #include "gtest/gtest.h"
 
@@ -131,15 +132,6 @@ int read_letters_without_memory()
 TEST_F(code_pages, one_that_there_was_no_memory_for_can_be_read_later)
 {
 	EXPECT_EXIT(_exit(read_letters_without_memory()), ::testing::ExitedWithCode(0), "");
-}
-
-TEST_F(code_pages, a_page_that_nobody_knows_is_read_as_that_of_windows)
-{
-	uint32_t t_left_out = OXTNoMemoryGetCount();
-	EXPECT_EQ(letter_of(1252, 0x80), 0x20AC);
-	EXPECT_EQ(letter_of(4711, 0x80), 0x20AC);
-	EXPECT_EQ(letter_of(4711, 'a'), 'a');
-	EXPECT_EQ(OXTNoMemoryGetCount(), t_left_out);
 }
 
 #endif

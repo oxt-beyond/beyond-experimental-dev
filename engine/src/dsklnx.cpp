@@ -56,6 +56,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 //#include "oxtssl.h"
 //#include "securemode.h"
 #include "mode.h"
+#include "nomemory.h"
 #include "player.h"
 #include "lnxgstplayer.h"
 #include "lnxmplayer.h"
@@ -64,7 +65,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #endif
 #include "text.h"
 #include "variable.h"
-#include "nomemory.h"
 
 #include <atomic>
 
@@ -112,6 +112,7 @@ static Boolean alarmpending;
 // REFACTORED FROM lnxmisc.cpp
 
 #include <iconv.h>
+#include <malloc.h>
 
 struct ConverterRecord
 {
@@ -120,22 +121,43 @@ struct ConverterRecord
     iconv_t converter;
 };
 
-// OXT-Beyond: the C library makes a converter with memory of its own. If it has none, the
-// engine's reserve is given up for it, as for any small block of the engine, and it is asked
-// once more (docs/development/memory-and-failures.md).
+// Whether there was no memory to open a converter. When there is none to load its library,
+// iconv_open only says that there is no such converter (EINVAL).
+static bool is_converter_without_memory(int p_error)
+{
+    if (p_error != EINVAL)
+        return true;
+
+    // (The largest of these libraries has about 500 KB)
+    const size_t kRoom = 1024 * 1024;
+    void *t_room;
+    t_room = mmap(NULL, kRoom, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (t_room == MAP_FAILED)
+        return true;
+    munmap(t_room, kRoom);
+    return false;
+}
+
+// Gives -1 when there is no such converter, or no memory for it, of which the script is told
 static iconv_t open_converter(const char *p_encoding)
 {
     // SN-2015-11-19: [[ Bug 16450 ]] Ask for UTF-16LE to avoid iconv to put
     // a BOM char at the start of the stream
     iconv_t t_converter;
     t_converter = iconv_open("UTF-16LE", p_encoding);
-    if (t_converter != (iconv_t)-1)
+    if (t_converter != (iconv_t)-1 || !is_converter_without_memory(errno))
         return t_converter;
 
+    // (The engine's reserve is given up for it, as for any small block of the engine. What the
+    // heap has at its end and does not use can be in the way of the library too.)
     void *t_block;
     if (OXTMemoryAllocate(kOXTMemorySmallBlock, t_block))
         OXTMemoryDeallocate(t_block);
-    return iconv_open("UTF-16LE", p_encoding);
+    malloc_trim(0);
+    t_converter = iconv_open("UTF-16LE", p_encoding);
+    if (t_converter == (iconv_t)-1)
+        OXTNoMemoryTellScript();
+    return t_converter;
 }
 
 static iconv_t fetch_converter(const char *p_encoding)
@@ -149,20 +171,17 @@ static iconv_t fetch_converter(const char *p_encoding)
 
     if (t_current == NULL)
     {
-        // OXT-Beyond: one that could not be made is not kept, as it can be made another
-        // time. (Once there had been no memory for it, all text in its code page was
-        // empty.)
+        // OXT-Beyond: one that did not open is not kept, as there can be memory for it the
+        // next time. (It was kept: then the letters of every RTF text were missing until the
+        // program ended, and nothing said so.)
         iconv_t t_converter;
         t_converter = open_converter(p_encoding);
         if (t_converter == (iconv_t)-1)
-        {
-            if (OXTMemoryHasFailed())
-                OXTNoMemoryTellScript();
             return t_converter;
-        }
 
         ConverterRecord *t_record;
         t_record = new (nothrow) ConverterRecord;
+        OXTMust(t_record != NULL);
         t_record -> next = s_records;
         t_record -> encoding = p_encoding;
         t_record -> converter = t_converter;
@@ -210,50 +229,6 @@ static void exit_after_crash(int p_status)
 {
     fflush(NULL);
     _exit(p_status);
-}
-
-// OXT-Beyond: writes "<engine> exiting on signal <n>", as the handler always
-// has, without taking memory when it can: converting the engine's path to
-// the system's text allocates, and would wait for the heap's lock as
-// exit() did (see exit_after_crash). A path in ASCII is the same in every
-// encoding a Linux system uses, so it is copied as it is (reading a
-// string's chars allocates nothing); any other is converted as before.
-static void print_crash_message(int p_signal)
-{
-    char t_ascii[1024];
-    uindex_t t_length = 0;
-    bool t_is_ascii = false;
-    // A crash after the engine has ended (X_close has released its path and
-    // cleared it): there is no path left to name, and the line says so
-    // rather than converting a string that is not there.
-    if (OXTStartupGetEnginePath() == nullptr)
-    {
-        fprintf(stderr, "(engine closed) exiting on signal %d\n", p_signal);
-        return;
-    }
-    {
-        t_length = OXTStringGetLength(OXTStartupGetEnginePath());
-        t_is_ascii = t_length < sizeof(t_ascii);
-    }
-    for (uindex_t i = 0; t_is_ascii && i < t_length; i++)
-    {
-        unichar_t t_char = OXTStringGetCharAtIndex(OXTStartupGetEnginePath(), i);
-        if (t_char == 0 || t_char >= 0x80)
-            t_is_ascii = false;
-        else
-            t_ascii[i] = char(t_char);
-    }
-
-    if (t_is_ascii)
-    {
-        t_ascii[t_length] = '\0';
-        fprintf(stderr, "%s exiting on signal %d\n", t_ascii, p_signal);
-        return;
-    }
-
-    OXTAutoStringRefAsSysString t_cmd;
-    /* UNCHECKED */ t_cmd.Lock(OXTStartupGetEnginePath());
-    fprintf(stderr, "%s exiting on signal %d\n", *t_cmd, p_signal);
 }
 
 // OXT-Beyond: the signals that tell the engine to end: TERM and, for an engine
@@ -374,7 +349,7 @@ static void end_on_signal(int p_signal)
     if (p_signal == SIGTERM)
     {
         t_status = -1;
-        print_crash_message(SIGTERM);
+        OXTUnixPrintCrashMessage(SIGTERM);
         OXTS_killall();
     }
 
@@ -572,7 +547,7 @@ static void handle_signal(int sig, siginfo_t *, void *p_context)
     case SIGILL:
     case SIGBUS:
     case SIGSEGV:
-        print_crash_message(sig);
+        OXTUnixPrintCrashMessage(sig);
         OXTUnixKillProcessesAfterCrash();
         exit_after_crash(-1);
         break;
@@ -878,9 +853,9 @@ public:
         struct utsname u;
         uname(&u);
         OXTAutoStringRef t_sysname, t_release;
-        /* UNCHECKED */ OXTStringCreateWithSysString(u.sysname, &t_sysname);
-        /* UNCHECKED */ OXTStringCreateWithSysString(u.release, &t_release);
-        return OXTStringFormat(r_string, "%@ %@", *t_sysname, *t_release);
+        return OXTStringCreateWithSysString(u.sysname, &t_sysname) &&
+            OXTStringCreateWithSysString(u.release, &t_release) &&
+            OXTStringFormat(r_string, "%@ %@", *t_sysname, *t_release);
     }
 
     virtual bool GetMachine(OXTStringRef& r_string)
@@ -895,8 +870,8 @@ public:
         struct utsname u;
         uname(&u);
         OXTAutoStringRef t_nodename;
-        /* UNCHECKED */ OXTStringCreateWithSysString(u.nodename, &t_nodename);
-        return OXTStringFormat(r_address, "%@:%@", *t_nodename, OXTStartupGetEnginePath());
+        return OXTStringCreateWithSysString(u.nodename, &t_nodename) &&
+            OXTStringFormat(r_address, "%@:%@", *t_nodename, OXTStartupGetEnginePath());
     }
 
     virtual uint32_t GetProcessId(void)
@@ -1153,7 +1128,11 @@ public:
             if (gnome_vfs_initialized())
             {
                 OXTAutoStringRefAsSysString t_document_sys;
-                /* UNCHECKED */ t_document_sys.Lock(p_document);
+                if (!t_document_sys.Lock(p_document))
+                {
+                    OXTScriptResultSet("not supported");
+                    return;
+                }
 
                 p_mime_type = gnome_vfs_get_mime_type_for_name(*t_document_sys);
                 p_gvfs = gnome_vfs_mime_get_default_application_for_uri(*t_document_sys, p_mime_type);
@@ -1184,9 +1163,13 @@ public:
         if (OXTLinuxHasLibGnome())
         {
             OXTAutoStringRefAsSysString t_document_sys;
-            /* UNCHECKED */ t_document_sys.Lock(p_document);
-            if (!gnome_url_show(*t_document_sys, &err))
+            if (!t_document_sys.Lock(p_document))
+                OXTScriptResultSet("not supported");
+            else if (!gnome_url_show(*t_document_sys, &err))
+            {
                 OXTScriptResultSet(err->message);
+                g_error_free(err);
+            }
         }
         else
         {

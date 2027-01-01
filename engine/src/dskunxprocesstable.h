@@ -43,6 +43,9 @@ void OXTUnixKillAllProcesses(void);
 // locked: it frees nothing
 void OXTUnixKillProcessesAfterCrash(void);
 
+// Writes "<engine> exiting on signal <n>" to the standard error, before that
+void OXTUnixPrintCrashMessage(int p_signal);
+
 ////////////////////////////////////////////////////////////////////////////////
 
 #endif

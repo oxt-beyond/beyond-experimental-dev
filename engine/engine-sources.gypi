@@ -1548,6 +1548,7 @@
 			'test/test_deploy_errors.cpp',
 			'test/test_desktop_application.cpp',
 			'test/test_desktop_stack.cpp',
+			'test/test_linux_encodings.cpp',
 			'test/test_linux_events.cpp',
 			'test/test_linux_screens.cpp',
 			'test/test_linux_theme.cpp',

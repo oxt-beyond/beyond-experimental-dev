@@ -95,10 +95,10 @@ int platform_main(int argc, char *argv[], char *envp[])
 	// byte that is no part of a char then, as in the files. It was no string at
 	// all, which ended the engine.)
     OXTAutoStringRefArray t_argv;
-    /* UNCHECKED */ t_argv.New(argc);
+    OXTMust(t_argv.New(argc));
 	for (int i = 0; i < argc; i++)
 	{
-        /* UNCHECKED */ OXTStringCreateWithSysStringLossy(argv[i], t_argv[i]);
+        OXTMust(OXTStringCreateWithSysStringLossy(argv[i], t_argv[i]));
 	}
 	
 	// Convert the envp array to StringRefs
@@ -108,10 +108,10 @@ int platform_main(int argc, char *argv[], char *envp[])
     while (envp[envc] != nullptr)
         ++envc;
     OXTAutoStringRefArray t_envp;
-    /* UNCHECKED */ t_envp.New(envc + 1);
+    OXTMust(t_envp.New(envc + 1));
     for (int i = 0; envp[i] != nullptr; ++i)
     {
-        /* UNCHECKED */ OXTStringCreateWithSysStringLossy(envp[i], t_envp[i]);
+        OXTMust(OXTStringCreateWithSysStringLossy(envp[i], t_envp[i]));
     }
 
 	// Terminate the envp array

@@ -259,8 +259,12 @@ on TestOpenDocumentsEvent
          "      put it & return after tText" & lf & \
          "      request appleEvent data" & lf & \
          "      put it & return after tText" & lf & \
+         "      local tReturnId" & lf & \
+         "      request appleEvent returnID" & lf & \
+         "      put it into tReturnId" & lf & \
          "      open process '" & tEngine & "'" & lf & \
          "      put 'opened:' && the result & return & (the openProcesses is '" & tEngine & "') & return after tText" & lf & \
+         "      put (tReturnId is an integer) & return after tText" & lf & \
          "      put textEncode(tText, 'UTF-8') into URL 'binfile:" & sFolder & "/event'" & lf & \
          "   end if" & lf & \
          "   pass appleEvent" & lf & \
@@ -282,6 +286,8 @@ on TestOpenDocumentsEvent
    put __TextIn(sFolder & "/event") into tEvent
    TestAssertIs "the event and its data", line 1 to 3 of tEvent, "aevt odoc" & return & tFirst & return & tSecond
    TestAssertIs "the app that it is in, opened by itself", line 4 to 5 of tEvent, "opened: " & return & "true"
+   -- (It was the letter that stands for the kind of number)
+   TestAssertIs "the number of its answer is one", line 6 of tEvent, "true"
    TestAssertIs "the first document is open", __TextIn(sFolder & "/first"), tFirst & return
    TestAssertIs "the second document is open", __TextIn(sFolder & "/second"), tSecond & return
 end TestOpenDocumentsEvent

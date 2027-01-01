@@ -42,6 +42,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "interface-settings.h"
 
 #include "w32dc.h"
+#include "nomemory.h"
 
 #define VK_LAST 0xDE   //last is 222
 
@@ -261,7 +262,7 @@ static void copy_input(const MSG& p_message, int4 p_codepage, OXTStringRef& r_in
 	if (IsWindowUnicode(p_message.hwnd))
 	{
 		// Window is Unicode; received characters are UTF-16
-		/* UNCHECKED */ OXTStringCreateWithChars((const unichar_t*)&t_char, 1, r_input);
+		OXTMust(OXTStringCreateWithChars((const unichar_t*)&t_char, 1, r_input));
 	}
 	else if (p_message.message == WM_IME_CHAR)
 	{
@@ -275,7 +276,7 @@ static void copy_input(const MSG& p_message, int4 p_codepage, OXTStringRef& r_in
 		multibytechar[2] = '\0';
 		OXTU_multibytetounicode(multibytechar, 2, (char *)&t_utf16, 4,
 			                     t_len,  OXTS_langidtocharset(LOWORD(GetKeyboardLayout(0))));
-		/* UNCHECKED */ OXTStringCreateWithChars(t_utf16, 2, r_input);
+		OXTMust(OXTStringCreateWithChars(t_utf16, 2, r_input));
 	}
 	else
 	{
@@ -283,7 +284,7 @@ static void copy_input(const MSG& p_message, int4 p_codepage, OXTStringRef& r_in
 		// Translate the characters to UTF-16
 		WCHAR t_utf16;
 		MultiByteToWideChar(p_codepage, 0, (const char *)&t_char, 1, &t_utf16, 1);
-		/* UNCHECKED */ OXTStringCreateWithChars((const unichar_t*)&t_utf16, 1, r_input);
+		OXTMust(OXTStringCreateWithChars((const unichar_t*)&t_utf16, 1, r_input));
 	}
 }
 
@@ -340,7 +341,7 @@ bool OXTScreenDC::HandleChar(MSG& x_message)
 	if (t_is_pair)
 	{
 		const unichar_t t_pair[2] = {t_first_half, t_half};
-		/* UNCHECKED */ OXTStringCreateWithChars(t_pair, 2, &t_input);
+		OXTMust(OXTStringCreateWithChars(t_pair, 2, &t_input));
 	}
 	else
 		copy_input(x_message, input_codepage, &t_input);
@@ -528,7 +529,7 @@ void OXTScreenDC::HandleKeyUp(const MSG& p_message)
 		unichar_t t_pair[2];
 		uindex_t t_char_count;
 		t_char_count = OXTStringCodepointToSurrogates(t_typed, t_pair);
-		/* UNCHECKED */ OXTStringCreateWithChars(t_pair, t_char_count, &t_string);
+		OXTMust(OXTStringCreateWithChars(t_pair, t_char_count, &t_string));
 	}
 	else
 		t_string = kOXTEmptyString;
@@ -547,14 +548,24 @@ void OXTScreenDC::HandleKeyUp(const MSG& p_message)
 ////////////////////////////////////////////////////////////////////////////////
 
 // What the input method has for the field: one of its two texts
-static void copy_composition(HIMC p_context, DWORD p_which, OXTStringRef& r_string)
+static bool copy_composition(HIMC p_context, DWORD p_which, OXTStringRef& r_string)
 {
+	// (A number below 0 says that the input method has no such text, or can't give it)
 	LONG t_length;
-	unichar_t *t_chars;
 	t_length = ImmGetCompositionStringW(p_context, p_which, NULL, 0);
-	t_chars = new (nothrow) unichar_t[t_length/sizeof(unichar_t) + 1];
-	/* UNCHECKED */ ImmGetCompositionStringW(p_context, p_which, t_chars, t_length);
-	/* UNCHECKED */ OXTStringCreateWithCharsAndRelease(t_chars, t_length/2, r_string);
+	if (t_length <= 0)
+	{
+		r_string = OXTValueRetain(kOXTEmptyString);
+		return true;
+	}
+
+	OXTAutoArray<unichar_t> t_chars;
+	if (!t_chars . New(t_length / sizeof(unichar_t)))
+		return false;
+
+	// (It says how much of it there is now)
+	t_length = ImmGetCompositionStringW(p_context, p_which, t_chars . Ptr(), t_length);
+	return OXTStringCreateWithChars(t_chars . Ptr(), t_length > 0 ? t_length / sizeof(unichar_t) : 0, r_string);
 }
 
 bool OXTScreenDC::HandleComposition(const MSG& p_message)
@@ -603,8 +614,8 @@ bool OXTScreenDC::HandleComposition(const MSG& p_message)
 		t_field->stopcomposition(True, False);
 		
 		OXTAutoStringRef t_string;
-		copy_composition(hIMC, GCS_RESULTSTR, &t_string);
-		t_field->finsertnew(FT_IMEINSERT, *t_string, 0);
+		if (OXTOrTellScript(copy_composition(hIMC, GCS_RESULTSTR, &t_string)))
+			t_field->finsertnew(FT_IMEINSERT, *t_string, 0);
 
 		// (A handler of the messages about the text may have deleted the field, or
 		// gone to another one)
@@ -617,8 +628,8 @@ bool OXTScreenDC::HandleComposition(const MSG& p_message)
 		t_field->startcomposition();
 		
 		OXTAutoStringRef t_string;
-		copy_composition(hIMC, GCS_COMPSTR, &t_string);
-		t_field->finsertnew(FT_IMEINSERT, *t_string, 0);
+		if (OXTOrTellScript(copy_composition(hIMC, GCS_COMPSTR, &t_string)))
+			t_field->finsertnew(FT_IMEINSERT, *t_string, 0);
 	}
 
 	ImmReleaseContext(p_message.hwnd, hIMC);
