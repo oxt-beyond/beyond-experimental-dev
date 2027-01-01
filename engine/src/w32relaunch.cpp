@@ -48,11 +48,12 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <shobjidl.h>
 #include <shlobj.h>
 #include <shlwapi.h>
+#include <strsafe.h>
 
 #ifdef FEATURE_RELAUNCH_SUPPORT
 
 static HANDLE s_relaunch_pid_handle = NULL;
-static OXTAutoMallocPointer<char> s_relaunch_pid_folder;
+static OXTAutoMallocPointer<WCHAR> s_relaunch_pid_folder;
 static OXTAutoMallocPointer<char> s_relaunch_pid_filename;
 
 struct instance_t
@@ -75,13 +76,14 @@ struct message_t
 
 extern void md5_compute(const char *p_data, unsigned int p_length, void *p_buffer);
 
-char *strndup(const char *p_string, size_t p_length)
+// The first p_length characters, which p_string has
+static WCHAR *copy_start(const WCHAR *p_string, size_t p_length)
 {
-	char *t_result;
-	t_result = (char *)malloc(p_length + 1);
+	WCHAR *t_result;
+	t_result = (WCHAR *)malloc((p_length + 1) * sizeof(WCHAR));
 	if (t_result == NULL)
 		return NULL;
-	strncpy(t_result, p_string, p_length);
+	memcpy(t_result, p_string, p_length * sizeof(WCHAR));
 	t_result[p_length] = '\0';
 	return t_result;
 }
@@ -93,63 +95,65 @@ public:
 	CurrentFolderKeeper(void)
 	{
 		DWORD t_length;
-		t_length = GetCurrentDirectoryA(0, NULL);
-		m_folder . Reset((char *)malloc(t_length));
+		t_length = GetCurrentDirectoryW(0, NULL);
+		m_folder . Reset((WCHAR *)malloc(t_length * sizeof(WCHAR)));
 		if (m_folder)
-			GetCurrentDirectoryA(t_length, *m_folder);
+			GetCurrentDirectoryW(t_length, *m_folder);
 	}
 
 	~CurrentFolderKeeper(void)
 	{
 		if (m_folder)
-			SetCurrentDirectoryA(*m_folder);
+			SetCurrentDirectoryW(*m_folder);
 	}
 
 	// Goes to another one. It stays here if it could not come back.
-	bool Enter(const char *p_folder)
+	bool Enter(const WCHAR *p_folder)
 	{
-		return m_folder && SetCurrentDirectoryA(p_folder) == TRUE;
+		return m_folder && SetCurrentDirectoryW(p_folder) == TRUE;
 	}
 
 private:
-	OXTAutoMallocPointer<char> m_folder;
+	OXTAutoMallocPointer<WCHAR> m_folder;
 };
 
 // (Whether it worked is seen when the folder is used)
-static void ensure_folder(const char *p_folder)
+static void ensure_folder(const WCHAR *p_folder)
 {
 	CurrentFolderKeeper t_keeper;
 
-	const char *t_separator;
+	const WCHAR *t_separator;
 	t_separator = p_folder;
 	while(t_separator != NULL)
 	{
-		const char *t_segment_end;
-		t_segment_end = strchr(t_separator, '\\');
+		const WCHAR *t_segment_end;
+		t_segment_end = wcschr(t_separator, '\\');
 
-		OXTAutoMallocPointer<char> t_segment;
+		OXTAutoMallocPointer<WCHAR> t_segment;
 		if (t_segment_end != NULL)
 		{
-			t_segment . Reset(strndup(t_separator, t_segment_end - t_separator + 1));
+			t_segment . Reset(copy_start(t_separator, t_segment_end - t_separator + 1));
 			t_separator = t_segment_end + 1;
 		}
 		else
 		{
-			t_segment . Reset(strdup(t_separator));
+			t_segment . Reset(wcsdup(t_separator));
 			t_separator = NULL;
 		}
 
 		if (!t_segment ||
 			(!t_keeper . Enter(*t_segment) &&
-			 (CreateDirectoryA(*t_segment, NULL) != TRUE || !t_keeper . Enter(*t_segment))))
+			 (CreateDirectoryW(*t_segment, NULL) != TRUE || !t_keeper . Enter(*t_segment))))
 			return;
 	}
 }
 
-// The folder of the files that say which copies run, in Windows' special one
-static bool get_relaunch_folder(DWORD t_id, OXTAutoMallocPointer<char>& r_folder)
+// The folder of the files that say which copies run, in Windows' special one. That is in the
+// user's own folder, whose name has the letters of theirs.
+static bool get_relaunch_folder(DWORD t_id, OXTAutoMallocPointer<WCHAR>& r_folder)
 {
-	char t_path[MAX_PATH];
+	static const WCHAR kFolder[] = L"\\._LiveCode_.";
+	WCHAR t_path[MAX_PATH + sizeof(kFolder) / sizeof(WCHAR)];
 	bool t_success;
 	t_success = false;
 
@@ -158,12 +162,16 @@ static bool get_relaunch_folder(DWORD t_id, OXTAutoMallocPointer<char>& r_folder
 	SHGetMalloc(&t_malloc);
 	if (SHGetSpecialFolderLocation(HWND_DESKTOP, t_id, &t_item_id_list) == 0)
 	{
-		t_success = SHGetPathFromIDListA(t_item_id_list, t_path) != FALSE;
+		t_success = SHGetPathFromIDListW(t_item_id_list, t_path) != FALSE;
 		t_malloc -> Free(t_item_id_list);
 	}
 	t_malloc -> Release();
 
-	return t_success && OXTCStringFormat(&r_folder, "%s\\._LiveCode_.", t_path);
+	if (!t_success || StringCchCatW(t_path, sizeof(t_path) / sizeof(WCHAR), kFolder) != S_OK)
+		return false;
+
+	r_folder . Reset(wcsdup(t_path));
+	return bool(r_folder);
 }
 
 bool message_send_with_data(message_t *p_message, unsigned int *r_reply)
@@ -188,16 +196,18 @@ bool message_send_with_data(message_t *p_message, unsigned int *r_reply)
 
 bool relaunch_get_current_instance(instance_t& r_instance, OXTStringRef p_id)
 {
-	char t_executable_path[4096];
+	WCHAR t_executable_path[4096];
 
-	if (GetModuleFileNameA(NULL, t_executable_path, 4096) == 4096)
+	DWORD t_executable_path_length;
+	t_executable_path_length = GetModuleFileNameW(NULL, t_executable_path, 4096);
+	if (t_executable_path_length == 4096)
 		return false;
 
 	unsigned int t_file_id[4];
 	unsigned int t_file_id_length = 0;
 
 	HANDLE t_executable_file_handle;
-	t_executable_file_handle = CreateFileA(t_executable_path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	t_executable_file_handle = CreateFileW(t_executable_path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 	if (t_executable_file_handle != INVALID_HANDLE_VALUE)
 	{
 		BY_HANDLE_FILE_INFORMATION t_file_info;
@@ -213,7 +223,7 @@ bool relaunch_get_current_instance(instance_t& r_instance, OXTStringRef p_id)
 	
 	if (t_file_id_length == 0)
 	{
-		md5_compute(t_executable_path, OXTCStringLength(t_executable_path), t_file_id);
+		md5_compute((const char *)t_executable_path, t_executable_path_length * sizeof(WCHAR), t_file_id);
 		t_file_id_length = 4;
 	}
 
@@ -221,10 +231,10 @@ bool relaunch_get_current_instance(instance_t& r_instance, OXTStringRef p_id)
 		t_file_id[t_file_id_length++] = 0;
 
 	unsigned int t_stack_id[4];
-    OXTAutoMallocPointer<char> t_id;
-    if (!OXTStringConvertToCString(p_id, &t_id))
-        return false;
-    md5_compute(*t_id, OXTStringGetLength(p_id), t_stack_id);
+	OXTAutoStringRefAsUTF8String t_id;
+	if (!t_id . Lock(p_id))
+		return false;
+	md5_compute(*t_id, t_id . Size(), t_stack_id);
 
 	unsigned int t_process_id;
 	t_process_id = GetCurrentProcessId();
@@ -256,7 +266,7 @@ void relaunch_end_instance(void)
 	}
 }
 
-bool relaunch_begin_instance(const char *p_instance_folder, const instance_t& p_current_instance)
+bool relaunch_begin_instance(const WCHAR *p_instance_folder, const instance_t& p_current_instance)
 {
 	bool t_error;
 	t_error = false;
@@ -287,7 +297,7 @@ bool relaunch_begin_instance(const char *p_instance_folder, const instance_t& p_
 
 	if (!t_error)
 	{
-		s_relaunch_pid_folder . Reset(strdup(p_instance_folder));
+		s_relaunch_pid_folder . Reset(wcsdup(p_instance_folder));
 		s_relaunch_pid_filename . Reset(strdup(t_pid_file));
 		t_error = !s_relaunch_pid_folder || !s_relaunch_pid_filename;
 	}
@@ -306,7 +316,7 @@ bool relaunch_begin_instance(const char *p_instance_folder, const instance_t& p_
 
 // Return a list of the current instances matching p_current_instance in the given instance folder.
 // Each has the handle of its process, which the caller closes, also when this returns false.
-bool relaunch_list_instances(const char *p_instance_folder, const instance_t& p_current_instance, OXTAutoArray<instance_t>& r_instances)
+bool relaunch_list_instances(const WCHAR *p_instance_folder, const instance_t& p_current_instance, OXTAutoArray<instance_t>& r_instances)
 {
 	CurrentFolderKeeper t_keeper;
 	if (!t_keeper . Enter(p_instance_folder))
@@ -375,7 +385,7 @@ bool relaunch_startup(OXTStringRef p_stack_name)
 	bool t_exit;
 	t_exit = false;
 
-	OXTAutoMallocPointer<char> t_relaunch_folder;
+	OXTAutoMallocPointer<WCHAR> t_relaunch_folder;
 	if (get_relaunch_folder(CSIDL_LOCAL_APPDATA, t_relaunch_folder) ||
 		get_relaunch_folder(CSIDL_APPDATA, t_relaunch_folder))
 		ensure_folder(*t_relaunch_folder);

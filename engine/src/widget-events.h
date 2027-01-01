@@ -72,6 +72,9 @@ public:
     // Non-OXTControl event for handling touches
     bool event_touch(OXTWidget*, uint32_t p_id, OXTEventTouchPhase, int2 p_x, int2 p_y);
     void event_cancel_touches(OXTWidgetRef widget);
+
+    // OXT-Beyond: the mouse and the fingers that a widget has are its no more
+    void event_cancel_all(void);
     
     // (Child) Widget appear / disappear notifications (used to ensure the widget
     // event manager syncs events and internal state appropriately).
@@ -126,6 +129,9 @@ private:
     // When set to true, widget-bound state (mouse focus etc.) will be recomputed
     // after the current event has finished.
     bool        m_check_mouse_focus : 1;
+
+    // OXT-Beyond: event_cancel_all() is telling the widgets
+    bool        m_cancelling : 1;
     
     // State for touch events
     struct OXTWidgetTouchEvent;

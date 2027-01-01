@@ -46,6 +46,12 @@ static iconv_t s_iconv_unicode_from_sys_fd = k_invalid_iconv_fd;
 static iconv_t s_iconv_unicode_to_sys_fd   = k_invalid_iconv_fd;
 static iconv_t s_iconv_native_to_sys_fd    = k_invalid_iconv_fd;
 
+// OXT-Beyond: glibc has most of iconv's converters in files of their own, and a small
+// system, or a folder that is all a program sees of the disk, can be without them. The
+// engine ended there as it started, and said nothing. Now the system's strings are taken
+// for UTF-8 then, which this library reads and writes itself.
+static bool s_is_without_converters = false;
+
 // OXT-Beyond: the encoding of the system's strings (file names, commands, the
 // environment). A program that is given no locale has the "C" one, whose
 // encoding is ASCII: a web server starts the server engine so. One accent in
@@ -75,14 +81,11 @@ __OXTSystemStringInitialize(void)
         __OXTSysCharset = __OXTSystemStringGetCharset();
 
     s_iconv_unicode_from_sys_fd = iconv_open(k_internal_iconv_charset, __OXTSysCharset);
-    if (!is_valid_iconv_fd(s_iconv_unicode_from_sys_fd))
-        return false;
     s_iconv_unicode_to_sys_fd = iconv_open(__OXTSysCharset, k_internal_iconv_charset);
-    if (!is_valid_iconv_fd(s_iconv_unicode_to_sys_fd))
-        return false;
     s_iconv_native_to_sys_fd = iconv_open(__OXTSysCharset, "ISO-8859-1");
-    if (!is_valid_iconv_fd(s_iconv_native_to_sys_fd))
-        return false;
+    s_is_without_converters = !is_valid_iconv_fd(s_iconv_unicode_from_sys_fd) ||
+                              !is_valid_iconv_fd(s_iconv_unicode_to_sys_fd) ||
+                              !is_valid_iconv_fd(s_iconv_native_to_sys_fd);
 
     return true;
 }
@@ -101,6 +104,7 @@ __OXTSystemStringFinalize(void)
     t_iconv_cleanup(s_iconv_unicode_from_sys_fd);
     t_iconv_cleanup(s_iconv_unicode_to_sys_fd);
     t_iconv_cleanup(s_iconv_native_to_sys_fd);
+    s_is_without_converters = false;
 }
 
 #define ALLOC_PAD 64
@@ -187,6 +191,22 @@ static bool create_with_sys_string(const char *p_system_string, OXTStringRef &r_
     if (p_system_string == nil || *p_system_string == 0)
     {
         r_string = OXTValueRetain(kOXTEmptyString);
+        return true;
+    }
+
+    if (s_is_without_converters)
+    {
+        // (Bytes that are no UTF-8 are left out here, where iconv says that it can't)
+        OXTAutoStringRef t_string;
+        OXTAutoStringRefAsUTF8String t_bytes;
+        if (!OXTStringCreateWithBytes((const byte_t *)p_system_string, strlen(p_system_string),
+                                      kOXTStringEncodingUTF8, false, &t_string) ||
+            !t_bytes.Lock(*t_string))
+            return false;
+        r_is_text = strcmp(*t_bytes, p_system_string) == 0;
+        if (!r_is_text)
+            return false;
+        r_string = OXTValueRetain(*t_string);
         return true;
     }
 
@@ -287,6 +307,15 @@ bool OXTStringConvertToSysString(OXTStringRef p_string, char *& r_system_string,
     // needed before the libfoundation initialise call is made
     if (__OXTSysCharset == nil)
         __OXTSysCharset = __OXTSystemStringGetCharset();
+
+    if (s_is_without_converters)
+    {
+        uindex_t t_byte_count;
+        if (!OXTStringConvertToUTF8(p_string, r_system_string, t_byte_count))
+            return false;
+        r_byte_count = t_byte_count;
+        return true;
+    }
 
 	if (OXTStringIsNative(p_string) && OXTStringGetNativeCharPtr(p_string) != nil)
     {

@@ -625,10 +625,10 @@ Parse_stat OXTProperty::parse_form(OXTScriptPoint& sp, Boolean the)
 	const LT *te;
 	if (which == P_SYSTEM
 			|| sp.skip_token(SP_FACTOR, TT_PROPERTY, P_SYSTEM) == PS_NORMAL)
-		which = (Properties)(which + CF_SYSTEM);
+		which = (Properties)((int)which + CF_SYSTEM);
 	else if (which == P_ENGLISH
 			|| sp.skip_token(SP_FACTOR, TT_PROPERTY, P_ENGLISH) == PS_NORMAL)
-		which = (Properties)(which + CF_ENGLISH);
+		which = (Properties)((int)which + CF_ENGLISH);
 	else if (which == P_WORKING
 			|| sp . skip_token(SP_FACTOR, TT_PROPERTY, P_WORKING) == PS_NORMAL)
 		which = (Properties)(which + 1000);

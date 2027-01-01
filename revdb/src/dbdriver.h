@@ -161,6 +161,10 @@ class DBList
 //  DBConnection abstract interface
 //
 
+// For getErrorMessage, when the last error is only looked at: the next one who asks
+// gets it too (for a driver that doesn't know it, it is True)
+enum { kDBErrorStaysUnread = 2 };
+
 class DBConnection: public DBObject
 {
 public:
@@ -199,6 +203,15 @@ class DBConnection2: public DBConnection
 {
 public:
 	virtual int getVersion(void) = 0;
+};
+
+// Version 3: what connect is given is in the native encoding, which has the letters of one alphabet
+// only. This one has the arguments in UTF-8 as well, for a file or a data source with other letters
+// in its name
+class DBConnection3: public DBConnection2
+{
+public:
+	virtual Bool connectUTF8(char **utf8_args, char **args, int numargs) = 0;
 };
 
 

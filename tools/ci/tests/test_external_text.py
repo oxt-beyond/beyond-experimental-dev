@@ -43,7 +43,7 @@ WHY_NOT = 'compiles C++ with the host compiler: Linux and macOS only'
 # Each line that comes in is a text in UTF-16 as numbers, each that goes out the same
 # one in the system's characters. The memory for a text is as long as it is, and what
 # malloc gives is not by chance empty. After a "path" the numbers are the system's
-# characters, and what goes out is UTF-8
+# characters, and what goes out is UTF-8, and then the path that comes back from it
 PROGRAM = r'''
 #include <revolution/support.h>
 #include <iostream>
@@ -66,10 +66,16 @@ int main()
 			for (unsigned int unit; in >> unit;)
 				path += (char) unit;
 			char *made = os_path_to_native_utf8(path.c_str());
+			char *native = os_path_to_native(path.c_str()), *back = os_path_from_native(native);
 			for (const char *at = made; *at != 0; at++)
+				printf("%02x", (unsigned char) *at);
+			printf(" ");
+			for (const char *at = back; *at != 0; at++)
 				printf("%02x", (unsigned char) *at);
 			printf("\n");
 			free(made);
+			free(native);
+			free(back);
 			continue;
 		}
 		std::istringstream in(line);
@@ -81,7 +87,7 @@ int main()
 		memcpy(text, units.data(), count * 2);
 		char *made = string_from_utf16(text, count, &length);
 		char *again = string_from_utf16(text, count);
-		if (length < 0 || length > count || memcmp(made, again, count) != 0)
+		if (length < 0 || length > count * 3 || memcmp(made, again, count) != 0)
 			return 1;
 		for (int i = length; i < count; i++)
 			if (made[i] != 0)
@@ -121,7 +127,7 @@ class TextOfExternals(unittest.TestCase):
     def lines_of(self, lines):
         ran = subprocess.run([self.program], input=''.join(line + '\n' for line in lines).encode(),
                              stdout=subprocess.PIPE, check=True, timeout=120)
-        return [bytes.fromhex(line) for line in ran.stdout.decode().splitlines()]
+        return [bytes.fromhex(line) for line in ran.stdout.decode().replace(' ', '\n').split('\n')[:-1]]
 
     def test_text_that_the_system_has(self):
         texts = ['', 'a', 'Gr\u00fc\u00dfe', 'x' * 5000, '\u00e9' * 999, 'a\0b', 'line\r\nline\t']
@@ -137,26 +143,38 @@ class TextOfExternals(unittest.TestCase):
             # (an accent after its letter)
             'e\u0301x': b'\x8ex',
             'xo\u0308': b'x\x9a',
+            # (one that is several there, and one that says only how its neighbours are written)
+            '\u00bd cup': b'1\xda2 cup',
+            '\u00bd' * 999: b'1\xda2' * 999,
+            'a\u200db': b'ab',
             ('abc\u4e16' * 3000 + 'e\u0301') * 2: (b'abc?' * 3000 + b'\x8e') * 2,
         }
         for got, (text, made) in zip(self.made_of(cases), cases.items()):
             self.assertEqual(got, made, repr(text[:20]))
 
     def test_every_character(self):
-        # one at a time, and all of them in one text
+        # one at a time, and with one more behind it
         every = [chr(c) for c in range(1, 0xd800)] + [chr(c) for c in range(0xe000, 0x10000)]
         alone = self.made_of(every)
-        self.assertEqual({len(c) for c in alone}, {1})
-        self.assertEqual(self.made_of([c + 'x' for c in every[:1000]]), [c + b'x' for c in alone[:1000]])
-
+        longer = {c: made for c, made in zip(every, alone) if len(made) > 1}
+        if ON_A_MAC:
+            self.assertEqual(longer, {'\u00bc': b'1\xda4', '\u00bd': b'1\xda2', '\u00be': b'3\xda4', '\u0132': b'IJ',
+                                      '\u0133': b'ij', '\ufb00': b'ff', '\ufb03': b'ffi', '\ufb04': b'ffl',
+                                      '\ufb06': b'st'})
+        else:
+            self.assertEqual({len(c) for c in alone}, {1})
+        self.assertEqual(self.made_of([c + 'x' for c in every]), [c + b'x' for c in alone])
 
     def test_paths(self):
         every = bytes(range(1, 256))
         # (each character by itself, all in one, and long ones of a single character)
         paths = [bytes([c]) for c in every] + [every, b'', b'/tmp/a b.txt'] + [bytes([c]) * 700 for c in range(128, 256)]
         made = self.lines_of('path ' + ' '.join(str(c) for c in path) for path in paths)
-        for got, path in zip(made, paths):
-            self.assertEqual(got.decode('utf-8'), path.decode('mac_roman' if ON_A_MAC else 'latin-1'))
+        self.assertEqual(len(made), 2 * len(paths))
+        for got, back, path in zip(made[::2], made[1::2], paths):
+            text = path.decode('mac_roman' if ON_A_MAC else 'latin-1')
+            self.assertEqual(got.decode('utf-8'), text)
+            self.assertEqual(back, path, repr(text[:20]))
 
 
 def units(text):

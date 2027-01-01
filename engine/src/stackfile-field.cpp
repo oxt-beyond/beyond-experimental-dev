@@ -29,6 +29,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "parsedef.h"
 #include "oxtio.h"
 
+#include "stack.h"
 #include "cdata.h"
 #include "field.h"
 #include "scrolbar.h"
@@ -338,6 +339,9 @@ IO_stat OXTField::load(IO_handle stream, uint32_t version)
 		return checkloadstat(stat);
 	while (True)
 	{
+		if (!OXTMemoryHasRoom())
+			return checkloadstat(IO_ERROR);
+
 		uint1 type;
 		if ((stat = IO_read_uint1(&type, stream)) != IO_NORMAL)
 			return checkloadstat(stat);
@@ -399,12 +403,48 @@ IO_stat OXTField::load(IO_handle stream, uint32_t version)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// Reads the paragraphs that come next in the file. Those that could be read are in x_paragraphs,
+// whatever the result is.
+static IO_stat load_paragraphs(IO_handle stream, OXTField *p_field, uint32_t version, OXTParagraph*& x_paragraphs)
+{
+	while (true)
+	{
+		// (The file says how many there are)
+		if (!OXTMemoryHasRoom())
+			return IO_ERROR;
+
+		IO_stat stat;
+		uint1 type;
+		if ((stat = IO_read_uint1(&type, stream)) != IO_NORMAL)
+			return stat;
+
+		// MW-2012-03-04: [[ StackFile5500 ]] Handle either the paragraph or extended
+		//   paragraph tag.
+		if (type != OT_PARAGRAPH && type != OT_PARAGRAPH_EXT)
+		{
+			OXTS_seek_cur(stream, -1);
+			return IO_NORMAL;
+		}
+
+		OXTAutoPointer<OXTParagraph> newpar = new (nothrow) OXTParagraph;
+		if (p_field != nullptr)
+			newpar->setparent(p_field);
+
+		// MW-2012-03-04: [[ StackFile5500 ]] If the paragraph tab was the extended
+		//   variant, then pass the correct is_ext parameter.
+		if ((stat = newpar->load(stream, version, type == OT_PARAGRAPH_EXT)) != IO_NORMAL)
+			return stat;
+		newpar.Release()->appendto(x_paragraphs);
+	}
+}
+
 IO_stat OXTCdata::load(IO_handle stream, OXTObject *parent, uint32_t version)
 {
 	IO_stat stat;
 
 	if ((stat = IO_read_uint4(&id, stream)) != IO_NORMAL)
 		return checkloadstat(stat);
+	compact = false;
 	if (parent->gettype() == CT_BUTTON)
 	{
 		uint1 set;
@@ -414,7 +454,9 @@ IO_stat OXTCdata::load(IO_handle stream, OXTObject *parent, uint32_t version)
 	}
 	else
 	{
-		if (id & COMPACT_PARAGRAPHS)
+		compact = (id & COMPACT_PARAGRAPHS) != 0;
+		id &= ~COMPACT_PARAGRAPHS;
+		if (compact)
 		{
 			// MW-2013-11-19: [[ UnicodeFileFormat ]] This flag is never set by newer engines
 			//   so is just legacy.
@@ -426,34 +468,9 @@ IO_stat OXTCdata::load(IO_handle stream, OXTObject *parent, uint32_t version)
 		else
 		{
 			OXTParagraph *paragraphs = NULL;
-			while (True)
-			{
-				uint1 type;
-				if ((stat = IO_read_uint1(&type, stream)) != IO_NORMAL)
-					return checkloadstat(stat);
-				switch (type)
-				{
-				// MW-2012-03-04: [[ StackFile5500 ]] Handle either the paragraph or extended
-				//   paragraph tag.
-				case OT_PARAGRAPH:
-				case OT_PARAGRAPH_EXT:
-					{
-						OXTAutoPointer<OXTParagraph> newpar = new (nothrow) OXTParagraph;
-						newpar->setparent((OXTField *)parent);
-						
-						// MW-2012-03-04: [[ StackFile5500 ]] If the paragraph tab was the extended
-						//   variant, then pass the correct is_ext parameter.
-						if ((stat = newpar->load(stream, version, type == OT_PARAGRAPH_EXT)) != IO_NORMAL)
-							return checkloadstat(stat);
-						newpar.Release()->appendto(paragraphs);
-					}
-					break;
-				default:
-					data = paragraphs;
-					OXTS_seek_cur(stream, -1);
-					return IO_NORMAL;
-				}
-			}
+			stat = load_paragraphs(stream, static_cast<OXTField *>(parent), version, paragraphs);
+			data = paragraphs;
+			return checkloadstat(stat);
 		}
 	}
 	return IO_NORMAL;
@@ -468,9 +485,20 @@ IO_stat OXTCdata::save(IO_handle stream, Object_type type, uint4 p_part, OXTObje
 	if (p_part != 0 && id != p_part)
 		return IO_NORMAL;
 
+	uint4 t_id = p_part != 0 ? 0 : id;
+	if (type == OT_FDATA)
+	{
+		// A field's text has only 31 bits for the id of its card. Where another card has an id that is the same in those,
+		// its text must not become that of this one: it stays away, as what such an id had ever did.
+		if ((t_id & COMPACT_PARAGRAPHS) != 0 && p_parent != nil
+			&& p_parent->getstack()->findcardbyid(t_id & ~COMPACT_PARAGRAPHS) != nil)
+			return IO_NORMAL;
+		t_id = (t_id & ~COMPACT_PARAGRAPHS) | (compact ? COMPACT_PARAGRAPHS : 0);
+	}
+
 	if ((stat = IO_write_uint1(type, stream)) != IO_NORMAL)
 		return stat;
-	if ((stat = IO_write_uint4(p_part != 0 ? 0 : id, stream)) != IO_NORMAL)
+	if ((stat = IO_write_uint4(t_id, stream)) != IO_NORMAL)
 		return stat;
 	if (type == OT_BDATA)
 	{
@@ -478,7 +506,7 @@ IO_stat OXTCdata::save(IO_handle stream, Object_type type, uint4 p_part, OXTObje
 		return IO_write_uint1(set, stream);
 	}
 	else
-		if (id & COMPACT_PARAGRAPHS)
+		if (compact)
 		{
 			// MW-2013-11-19: [[ UnicodeFileFormat ]] This flag is never set by newer engines
 			//   so is just legacy. (Indeed, this codepath should never be hit!).
@@ -529,39 +557,10 @@ IO_stat OXTStyledText::save(IO_handle p_stream, uint4 p_part, bool p_force_ext, 
 
 IO_stat OXTStyledText::load(IO_handle p_stream, uint32_t p_version)
 {
-	IO_stat stat;
 	OXTParagraph *paragraphs = NULL;
-	while (True)
-	{
-		uint1 type;
-		if ((stat = IO_read_uint1(&type, p_stream)) != IO_NORMAL)
-			return checkloadstat(stat);
-		switch (type)
-		{
-		// MW-2012-03-04: [[ StackFile5500 ]] Handle both the paragraph and extended
-		//   paragraph record.
-		case OT_PARAGRAPH:
-		case OT_PARAGRAPH_EXT:
-			{
-				OXTAutoPointer<OXTParagraph> newpar = new (nothrow) OXTParagraph;
-                if (parent)
-                    newpar->setparent(parent.GetAs<OXTField>());
-				
-				// MW-2012-03-04: [[ StackFile5500 ]] If the record is extended then
-				//   pass in 'true' for 'is_ext'.
-				if ((stat = newpar->load(p_stream, p_version, type == OT_PARAGRAPH_EXT)) != IO_NORMAL)
-					return checkloadstat(stat);
-
-				newpar.Release()->appendto(paragraphs);
-			}
-			break;
-		default:
-			m_paragraphs = paragraphs;
-			OXTS_seek_cur(p_stream, -1);
-			return IO_NORMAL;
-		}
-	}
-	return IO_NORMAL;
+	IO_stat stat = load_paragraphs(p_stream, parent ? parent.GetAs<OXTField>() : nullptr, p_version, paragraphs);
+	m_paragraphs = paragraphs;
+	return checkloadstat(stat);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -598,6 +597,8 @@ IO_stat OXTParagraph::load(IO_handle stream, uint32_t version, bool is_ext)
 		
 		while (True)
 		{
+			if (!OXTMemoryHasRoom())
+				return checkloadstat(IO_ERROR);
 			if ((stat = IO_read_uint1(&type, stream)) != IO_NORMAL)
 				return checkloadstat(stat);
 			switch (type)
@@ -758,6 +759,8 @@ IO_stat OXTParagraph::load(IO_handle stream, uint32_t version, bool is_ext)
 		findex_t t_left_out = 0;
 		while (True)
 		{
+			if (!OXTMemoryHasRoom())
+				return checkloadstat(IO_ERROR);
 			if ((stat = IO_read_uint1(&type, stream)) != IO_NORMAL)
 				return checkloadstat(stat);
 			switch (type)

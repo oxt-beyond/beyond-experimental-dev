@@ -191,17 +191,20 @@ void sys_leave_lock(sys_lock_t *p_lock)
 
 void sys_execute(const char *p_command, const char *p_argument)
 {
-	char t_command_line[1024];
-	snprintf(t_command_line, sizeof(t_command_line), "\"%s\" %s", p_command, p_argument);
+	wchar_t t_command[1024], t_argument[64], t_command_line[1024 + 64 + 4];
+	if (MultiByteToWideChar(CP_UTF8, 0, p_command, -1, t_command, 1024) == 0 ||
+		MultiByteToWideChar(CP_UTF8, 0, p_argument, -1, t_argument, 64) == 0)
+		return;
+	swprintf(t_command_line, sizeof(t_command_line) / sizeof(wchar_t), L"\"%ls\" %ls", t_command, t_argument);
 
-	STARTUPINFOA t_startup_info;
-	memset(&t_startup_info, 0, sizeof(STARTUPINFOA));
-	t_startup_info . cb = sizeof(STARTUPINFOA);
+	STARTUPINFOW t_startup_info;
+	memset(&t_startup_info, 0, sizeof(STARTUPINFOW));
+	t_startup_info . cb = sizeof(STARTUPINFOW);
 	t_startup_info . dwFlags = STARTF_USESHOWWINDOW;
 	t_startup_info . wShowWindow = SW_HIDE;
 
 	PROCESS_INFORMATION t_process_info;
-	if (CreateProcessA(p_command, t_command_line, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &t_startup_info, &t_process_info) != 0)
+	if (CreateProcessW(t_command, t_command_line, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &t_startup_info, &t_process_info) != 0)
 	{
 		CloseHandle(t_process_info . hThread);
 		WaitForSingleObject(t_process_info . hProcess, INFINITE);
@@ -293,6 +296,7 @@ void sys_hang_up(int fd)
 
 static sys_lock_t s_global_lock;
 
+// (In UTF-8)
 static char *s_adb_path = nil;
 
 static sys_thread_t s_tracking_thread = nil;
@@ -522,8 +526,9 @@ bool revAndroidSetADBPath(OXTVariableRef *argv, uint32_t argc, OXTVariableRef re
 	if (argc != 1)
 		return false;
 	
+	// (The SDK is in the user's own folder, so the path has the letters of their name)
 	const char *t_path;
-	if (OXTVariableFetch(argv[0], kOXTOptionAsCString, &t_path) != kOXTErrorNone)
+	if (OXTVariableFetch(argv[0], kOXTOptionAsUTF8CString, &t_path) != kOXTErrorNone)
 		return false;
 	
 	stop_tracking_thread();

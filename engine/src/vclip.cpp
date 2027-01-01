@@ -69,6 +69,12 @@ OXTVideoClip::OXTVideoClip(const OXTVideoClip &mref) : OXTObject(mref)
 	}
 }
 
+size_t OXTVideoClip::getsizeofcopy(size_t& x_largest)
+{
+	x_largest = OXTMax(x_largest, (size_t)size);
+	return OXTObject::getsizeofcopy(x_largest) + size;
+}
+
 OXTVideoClip::~OXTVideoClip()
 {
 }

@@ -411,6 +411,12 @@ def scenarios(kind):
             'later dispatch "windowCheckPopup" to card 1 of %s with "Dialog", "100,50"' % MAIN, 'look'] +
          (['outside 900,650', 'look'] if kind.startswith('linux') else after(['close ' + DIALOG]))),
     ]
+    if kind == 'web':
+        # (the title bar is the engine's own there. The press on it ends the popup, which closes
+        # the stack, and came then to a window that was no more on the screen: it took the keyboard)
+        out.append(('a popup that is a palette by now, and a user closes it', opened('Main') + make('Third') + [
+            'later popup %s at 250,200' % THIRD, 'do close ' + THIRD, 'do palette ' + THIRD, 'look', 'close Third', 'look',
+            'key a', 'look', 'do delete ' + THIRD, 'key b', 'look']))
 
     # What a user does with the mouse, and a taskbar
     out += [

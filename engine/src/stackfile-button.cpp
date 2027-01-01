@@ -478,6 +478,9 @@ IO_stat OXTButton::load(IO_handle stream, uint32_t version)
 			return checkloadstat(stat);
 		if (type == OT_BDATA)
 		{
+			// (There can be one for each card)
+			if (!OXTMemoryHasRoom())
+				return checkloadstat(IO_ERROR);
 			OXTAutoPointer<OXTCdata> newbdata = new (nothrow) OXTCdata;
 			if ((stat = newbdata->load(stream, this, version)) != IO_NORMAL)
 				return checkloadstat(stat);

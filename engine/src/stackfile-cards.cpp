@@ -86,6 +86,9 @@ IO_stat OXTCard::load(IO_handle stream, uint32_t version)
 			return checkloadstat(stat);
 		if (type == OT_PTR)
 		{
+			// (The file says how many there are)
+			if (!OXTMemoryHasRoom())
+				return checkloadstat(IO_ERROR);
 			OXTAutoPointer<OXTObjptr> t_new_ptr = new (nothrow) OXTObjptr;
 			if ((stat = t_new_ptr->load(stream)) != IO_NORMAL)
 				return checkloadstat(stat);
@@ -115,6 +118,8 @@ IO_stat OXTCard::loadobjects(IO_handle stream, uint32_t version)
 			uint1 t_object_type;
 			if ((stat = IO_read_uint1(&t_object_type, stream)) != IO_NORMAL)
 				return checkloadstat(stat);
+			if (!OXTMemoryHasRoom())
+				return checkloadstat(IO_ERROR);
 
 			OXTAutoPointer<OXTControl> t_control;
 			switch(t_object_type)

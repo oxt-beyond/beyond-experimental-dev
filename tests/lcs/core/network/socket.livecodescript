@@ -40,8 +40,6 @@ local sOpened, sAnswers
 on TestSetup
    -- a browser's page cannot listen on a socket
    TestSkipIf "platform", "HTML5"
-   -- the server engine does not watch its sockets
-   TestSkipIf "environment", "server"
    put the socketTimeoutInterval into sOldInterval
    put the defaultNetworkInterface into sOldInterface
    put empty into sPort
@@ -395,7 +393,10 @@ end TestOpenABadName
 on TestOpenAnUnknownHost
    open socket to "no-such-host.invalid:80" with message "skOpened"
    TestAssertIs "the result, before anybody was asked", the result, empty
-   TestAssertIs "it has no address of this computer yet", hostAddress("no-such-host.invalid:80"), "0.0.0.0"
+   -- (the server engine has asked already)
+   if the environment is not "server" then
+      TestAssertIs "it has no address of this computer yet", hostAddress("no-such-host.invalid:80"), "0.0.0.0"
+   end if
    _Expect "socketError tells it", "socketError no-such-host.invalid:80 [can't resolve hostname]"
    TestAssert "the socket is gone", _WaitUntilGone("no-such-host.invalid:80")
 end TestOpenAnUnknownHost
@@ -778,7 +779,16 @@ on skAddress pName, pAddress
    _Note "address", pName, _Quoted(pAddress)
 end skAddress
 
+on _HostNameToAddressWithMessage
+   get hostNameToAddress("127.0.0.1", "skAddress")
+end _HostNameToAddressWithMessage
+
 on TestHostNameToAddressWithMessage
+   -- the server engine takes no message here
+   if the environment is "server" then
+      TestAssertThrow "a message in a server script", "_HostNameToAddressWithMessage", the long id of me, "EE_HOSTNAME_BADMESSAGE"
+      exit TestHostNameToAddressWithMessage
+   end if
    TestAssertIs "it answers nothing at once", hostNameToAddress("127.0.0.1", "skAddress"), empty
    _Expect "the message brings it", "address 127.0.0.1 [127.0.0.1]"
    get hostNameToAddress("no-such-host.invalid", "skAddress")
@@ -978,6 +988,8 @@ end TestWriteToASlowReader
 on TestAnEngineWithoutAnInput
    local tStack
    TestSkipIfNot "platform", "MacOS,Linux"
+   -- (the server engine opens no stack with -ui)
+   TestSkipIf "environment", "server"
    put the effective filename of me into tStack
    set the itemDelimiter to slash
    put "_withoutinput.livecodescript" into item -1 of tStack

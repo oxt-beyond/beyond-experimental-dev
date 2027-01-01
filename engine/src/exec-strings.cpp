@@ -894,13 +894,9 @@ void OXTStringsEvalMatchText(OXTExecContext& ctxt, OXTStringRef p_string, OXTStr
     
 	delete t_compiled;
 	
-    if (t_success)
-        return;
-    
-    for (uindex_t i = 0; i < p_result_count; i++)
-        OXTValueRelease(r_results[i]);
-    
-    ctxt.Throw();
+    // (What is in r_results is the caller's, also when this fails)
+    if (!t_success)
+        ctxt.Throw();
 }
 
 void OXTStringsEvalMatchChunk(OXTExecContext& ctxt, OXTStringRef p_string, OXTStringRef p_pattern, OXTStringRef* r_results, uindex_t p_result_count, bool& r_match)
@@ -954,9 +950,6 @@ void OXTStringsEvalMatchChunk(OXTExecContext& ctxt, OXTStringRef p_string, OXTSt
             r_results[p_result_count - 1] = OXTValueRetain(kOXTEmptyString);
         return;
     }
-    
-    for (uindex_t i = 0; i < p_result_count; i++)
-        OXTValueRelease(r_results[i]);
     
     ctxt.Throw();
 }
@@ -2346,10 +2339,13 @@ void OXTStringsSort(OXTSortnode *p_items, uint4 nitems, Sort_type p_dir, Sort_ty
     if (nitems > 1)
     {
         // (Without memory for this, or for a key, they stay in the order that they have)
-        OXTSortnode *tmp = OXTNoMemoryIsWhy() ? nullptr : new (nothrow) OXTSortnode[nitems];
+        bool t_has_keys = true;
+        for (uint4 i = 0; t_has_keys && i < nitems; i++)
+            t_has_keys = p_items[i].svalue != nil;
+        OXTSortnode *tmp = t_has_keys ? new (nothrow) OXTSortnode[nitems] : nullptr;
         if (tmp == nullptr)
         {
-            OXTOrTellScript(OXTErrorThrowOutOfMemory());
+            OXTNoMemoryTellScript();
             return;
         }
         OXTStringsDoSort(p_items, nitems, tmp, p_form, p_dir == ST_DESCENDING, p_options);
@@ -2360,8 +2356,15 @@ void OXTStringsSort(OXTSortnode *p_items, uint4 nitems, Sort_type p_dir, Sort_ty
 // QC 24321: a field's sort (fields.cpp) wraps its calls in an
 // OXTErrorKeyCapture, so each key here is one Begin/End of it; a sort of
 // cards (stack3.cpp) has none and ignores a failing key as before.
+// The key of an item is nil if there is no memory for it.
 void OXTStringsSortAddItem(OXTExecContext &ctxt, OXTSortnode *items, uint4 &nitems, int form, OXTValueRef p_input, OXTExpression *by, OXTErrorKeyCapture *p_capture)
 {
+    if (!OXTMemoryHasRoom())
+    {
+        nitems++;
+        return;
+    }
+
     bool t_success;
     t_success = true;
     
@@ -2390,7 +2393,8 @@ void OXTStringsSortAddItem(OXTExecContext &ctxt, OXTSortnode *items, uint4 &nite
                 if (ctxt.ConvertToNumber(*t_converted, items[nitems].nvalue))
                     break;
             
-            OXTMust(OXTNumberCreateWithReal(-MAXREAL8, items[nitems].nvalue));
+            if (!OXTNoMemoryIsWhy())
+                (void)OXTNumberCreateWithReal(-MAXREAL8, items[nitems].nvalue);
             break;
 			
         case ST_NUMERIC:
@@ -2429,13 +2433,15 @@ void OXTStringsSortAddItem(OXTExecContext &ctxt, OXTSortnode *items, uint4 &nite
                 }
                 
 			}
-            OXTMust(OXTNumberCreateWithReal(-MAXREAL8, items[nitems].nvalue));
+            if (!OXTNoMemoryIsWhy())
+                (void)OXTNumberCreateWithReal(-MAXREAL8, items[nitems].nvalue);
             break;
         case ST_BINARY:
             if (t_success && ctxt.ConvertToData(*t_output, items[nitems].dvalue))
                 break;
-            items[nitems] . dvalue = OXTValueRetain(kOXTEmptyData);
-            [[fallthrough]];
+            if (!OXTNoMemoryIsWhy())
+                items[nitems] . dvalue = OXTValueRetain(kOXTEmptyData);
+            break;
         default:
             if (ctxt . GetCaseSensitive())
 			{
@@ -2455,7 +2461,8 @@ void OXTStringsSortAddItem(OXTExecContext &ctxt, OXTSortnode *items, uint4 &nite
                     break;
                 }
             }
-            items[nitems].svalue = OXTValueRetain(kOXTEmptyString);
+            if (!OXTNoMemoryIsWhy())
+                items[nitems].svalue = OXTValueRetain(kOXTEmptyString);
 			
             break;
 	}
@@ -2568,7 +2575,7 @@ static void valueref_freer(void *keys, uindex_t count)
     t_values = (OXTValueRef *)keys;
     for(uindex_t i = 0; i < count; i++)
         OXTValueRelease(t_values[i]);
-    delete[] t_values;
+    OXTMemoryDeleteArray(t_values);
 }
 
 static bool OXTStringCopyFoldedAndRelease(OXTStringRef p_string, OXTStringOptions p_options, OXTStringRef& r_folded_string)
@@ -2591,6 +2598,13 @@ static bool OXTStringCopyFoldedAndRelease(OXTStringRef p_string, OXTStringOption
     r_folded_string = p_string;
     
     return true;
+}
+
+// Whether a sort can go on. (An item whose key there was no memory for would come to the
+// wrong place.)
+static bool OXTStringsSortHasRoom(void)
+{
+    return !OXTNoMemoryIsWhy() && OXTMemoryHasRoom();
 }
 
 // OXT-Beyond: the sort, once OXTStringsExecSort has the key of each item
@@ -2622,7 +2636,7 @@ static OXT_NOT_DURING_CALLS bool OXTStringsSortByKeys(OXTExecContext& ctxt, Sort
             t_seconds = new (nothrow) double[p_count];
             if (t_seconds == nil)
                 return OXTErrorThrowOutOfMemory();
-            for(uindex_t i = 0; i < p_count; i++)
+            for(uindex_t i = 0; i < p_count && OXTStringsSortHasRoom(); i++)
             {
                 OXTDateTime t_datetime;
                 if (!OXTD_convert_to_datetime(ctxt, p_keys[i], CF_UNDEFINED, CF_UNDEFINED, t_datetime) ||
@@ -2642,7 +2656,7 @@ static OXT_NOT_DURING_CALLS bool OXTStringsSortByKeys(OXTExecContext& ctxt, Sort
             t_numbers = new (nothrow) double[p_count];
             if (t_numbers == nil)
                 return OXTErrorThrowOutOfMemory();
-            for(uindex_t i = 0; i < p_count; i++)
+            for(uindex_t i = 0; i < p_count && OXTStringsSortHasRoom(); i++)
             {
                 if (OXTValueIsEmpty(p_keys[i]))
                 {
@@ -2697,10 +2711,9 @@ static OXT_NOT_DURING_CALLS bool OXTStringsSortByKeys(OXTExecContext& ctxt, Sort
         case ST_BINARY:
         {
             OXTDataRef *t_datas;
-            t_datas = new (nothrow) OXTDataRef[p_count];
-            if (t_datas == nil)
-                return OXTErrorThrowOutOfMemory();
-            for(uindex_t i = 0; i < p_count; i++)
+            if (!OXTMemoryNewArray(p_count, t_datas))
+                return false;
+            for(uindex_t i = 0; i < p_count && OXTStringsSortHasRoom(); i++)
             {
                 if (!ctxt . ConvertToData(p_keys[i], t_datas[i]))
                     t_datas[i] = OXTValueRetain(kOXTEmptyData);
@@ -2726,10 +2739,9 @@ static OXT_NOT_DURING_CALLS bool OXTStringsSortByKeys(OXTExecContext& ctxt, Sort
             else
             {
                 OXTStringRef *t_strings;
-                t_strings = new (nothrow) OXTStringRef[p_count];
-                if (t_strings == nil)
-                    return OXTErrorThrowOutOfMemory();
-                for(uindex_t i = 0; i < p_count; i++)
+                if (!OXTMemoryNewArray(p_count, t_strings))
+                    return false;
+                for(uindex_t i = 0; i < p_count && OXTStringsSortHasRoom(); i++)
                 {
                     if (!ctxt . ConvertToString(p_keys[i], t_strings[i]) ||
                         !OXTStringCopyFoldedAndRelease(t_strings[i], t_options, t_strings[i]))
@@ -2753,13 +2765,12 @@ static OXT_NOT_DURING_CALLS bool OXTStringsSortByKeys(OXTExecContext& ctxt, Sort
                 return false;
             
             OXTDataRef *t_datas;
-            t_datas = new (nothrow) OXTDataRef[p_count];
-            if (t_datas == nil)
+            if (!OXTMemoryNewArray(p_count, t_datas))
             {
                 OXTUnicodeDestroyCollator(t_collator);
-                return OXTErrorThrowOutOfMemory();
+                return false;
             }
-            for(uindex_t i = 0; i < p_count; i++)
+            for(uindex_t i = 0; i < p_count && OXTStringsSortHasRoom(); i++)
             {
                 OXTAutoStringRef t_string;
                 if (!ctxt . ConvertToString(p_keys[i], &t_string))
@@ -2796,9 +2807,8 @@ static OXT_NOT_DURING_CALLS bool OXTStringsSortByKeys(OXTExecContext& ctxt, Sort
             OXTUnreachableReturn(false);
     }
     
-    // (A key that there was no memory for is empty, and would put its item in the wrong place)
     bool t_success;
-    t_success = !OXTNoMemoryIsWhy() &&
+    t_success = OXTStringsSortHasRoom() &&
                 OXTStringsSortIndirect(t_indicies . Ptr(), p_count, t_sort_compare, t_sort_keys);
     
     if (t_sort_freer != nil)
@@ -2824,12 +2834,14 @@ bool OXTStringsExecSort(OXTExecContext& ctxt, Sort_type p_dir, Sort_type p_form,
     t_all_strings = true;
     
     // Process the items if there is a 'by'.
+    bool t_success;
+    t_success = true;
     OXTValueRef *t_temp_items;
     OXTValueRef *t_items;
     t_temp_items = nil;
     if (p_by != nil)
     {
-        t_temp_items = new (nothrow) OXTValueRef[p_count];
+        t_temp_items = new (nothrow) OXTValueRef[p_count]();
         if (t_temp_items == nil)
             return OXTErrorThrowOutOfMemory();
         // QC 24321: the keys are evaluated with errors locked, as before;
@@ -2838,7 +2850,7 @@ bool OXTStringsExecSort(OXTExecContext& ctxt, Sort_type p_dir, Sort_type p_form,
         OXTErrorKeyCapture t_capture;
         {
             OXTErrorsLocked t_locked;
-            for(uindex_t i = 0; i < p_count; i++)
+            for(uindex_t i = 0; t_success && i < p_count; i++)
             {
                 OXTGlobalVariablesGetEach() -> set(ctxt, p_items[i]);
                 t_capture . Begin();
@@ -2849,6 +2861,7 @@ bool OXTStringsExecSort(OXTExecContext& ctxt, Sort_type p_dir, Sort_type p_form,
                     t_temp_items[i] = OXTValueRetain(p_items[i]);
                 if (OXTValueGetTypeCode(t_temp_items[i]) != kOXTValueTypeCodeString)
                     t_all_strings = false;
+                t_success = OXTStringsSortHasRoom();
             }
         }
         t_capture . Finish(ctxt);
@@ -2857,8 +2870,8 @@ bool OXTStringsExecSort(OXTExecContext& ctxt, Sort_type p_dir, Sort_type p_form,
     else
         t_items = (OXTValueRef *)p_items;
     
-    bool t_success;
-    t_success = OXTStringsSortByKeys(ctxt, p_dir, p_form, p_items, t_items, t_all_strings, p_count, r_sorted_array, r_sorted_count);
+    if (t_success)
+        t_success = OXTStringsSortByKeys(ctxt, p_dir, p_form, p_items, t_items, t_all_strings, p_count, r_sorted_array, r_sorted_count);
     
     if (t_temp_items != nil)
     {

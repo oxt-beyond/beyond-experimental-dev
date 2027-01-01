@@ -36,7 +36,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "oxtutility.h"
 #include "network-settings.h"
 
-#include "startup.h"
 #include "osspec.h"
 
 #include "socket.h"
@@ -86,7 +85,7 @@ OXTDataRef OXTS_read_socket(OXTSocket *s, OXTExecContext &ctxt, uint4 length, co
 		if (mptr != NULL)
 		{
 #if defined(_WINDOWS_DESKTOP) || defined(_WINDOWS_SERVER)
-			if (!OXTStartupHasUI())
+			if (!OXTWindowsSocketsHaveWindow())
 			{
 				s->doread = True;
 				SetEvent(OXTWindowsGetSocketEvent());
@@ -577,6 +576,7 @@ void OXTSocket::readsome()
 	if (datagram)
 	{
 		int l = 0;
+		// (Only on Windows is it all of this that is written)
 		unsigned long t_available = 0;
 		OXTS_socket_ioctl(fd, FIONREAD, t_available);
 		// (That can be all that waits. A datagram is never longer than this.)

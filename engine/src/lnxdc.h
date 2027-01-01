@@ -356,7 +356,8 @@ public:
 	virtual Pixmap createpixmap(uint2 width, uint2 height,
 	                            uint2 depth, Boolean purge);
     
-	virtual OXTBitmap *createimage(uint2 depth, uint2 width, uint2 height, bool set, uint1 value);
+	// (OXT-Beyond: a picture can have more rows or columns than a uint2 has room for)
+	virtual OXTBitmap *createimage(uint2 depth, int32_t width, int32_t height, bool set, uint1 value);
 	virtual void destroyimage(OXTBitmap *image);
 #ifndef _LINUX_GTK3
 	virtual void putimage(Drawable dest, OXTBitmap *source, int2 sx, int2 sy, int2 dx, int2 dy, uint2 w, uint2 h);
@@ -470,6 +471,9 @@ public:
     bool GetFilteredEvent(event_filter, GdkEvent* &r_event, void *, bool p_may_block = false);
     // The same, for the events that are in the queue already
     bool TakeFilteredEvent(event_filter, GdkEvent* &r_event, void *);
+    // What the events that wait say is to be drawn of this window, added to the region,
+    // which is made with the first of them. They are done with then
+    void TakeExposed(GdkWindow *p_window, OXTRegionRef& x_region);
     
     // Queues an event as a pending event
     void EnqueueEvent(GdkEvent *);

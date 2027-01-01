@@ -31,6 +31,10 @@
 /* What libgraphics takes from libfoundation, in the plainest form. */
 bool OXTMemoryNew(size_t size, void*& r) { r = calloc(1, size ? size : 1); return r != nullptr; }
 void OXTMemoryDelete(void *p) { free(p); }
+bool OXTMemoryAllocate(size_t size, void*& r) { r = malloc(size ? size : 1); return r != nullptr; }
+void OXTMemoryDeallocate(void *p) { free(p); }
+void OXTMemoryNoneLeft(void) { fputs("no memory left\n", stderr); abort(); }
+bool OXTErrorThrowOutOfMemory(void) { return false; }
 bool OXTMemoryNewArray(uindex_t count, size_t size, void*& r) { r = calloc(count ? count : 1, size ? size : 1); return r != nullptr; }
 bool OXTMemoryNewArray(uindex_t count, size_t size, void*& r, uindex_t& r_count) { if (!OXTMemoryNewArray(count, size, r)) return false; r_count = count; return true; }
 bool OXTMemoryResizeArray(uindex_t new_count, size_t size, void*& x, uindex_t& x_count)

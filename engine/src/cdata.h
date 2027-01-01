@@ -25,12 +25,18 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 class OXTParagraph;
 class OXTField;
+class OXTStack;
 
+// In a stack file the highest bit of the card's id of a field's text says that this is a C string, as versions before
+// 2.7 wrote it. (An id has 32 bits: see OXTStack::completetextids)
 #define COMPACT_PARAGRAPHS 0x80000000
 
 class OXTCdata : public OXTDLlist
 {
+	// The id of the card that this is for, or 0 when it is for all of them
 	uint4 id;
+	// Whether 'data' is such a C string, until the paragraphs are asked for
+	bool compact;
 	void *data;
 public:
 	OXTCdata();
@@ -42,12 +48,22 @@ public:
 	IO_stat save(IO_handle stream, Object_type type, uint4 p_part, OXTObject *parent, uint32_t p_version);
 	uint4 getid()
 	{
-		return (id & ~COMPACT_PARAGRAPHS);
+		return id;
 	}
 	void setid(uint4 newid)
 	{
-		id = newid | (id & COMPACT_PARAGRAPHS);
+		id = newid;
 	}
+	// Whether the text of a field is still as it was in the file
+	bool iscompact(void) const
+	{
+		return compact;
+	}
+	// The one in this list that is for that card, or nil
+	static OXTCdata *find(OXTCdata *p_list, uint4 p_id);
+	// What this list holds for the card with the first id is for the card with the second one from now on. (What is for
+	// that one already is from a card that was deleted, and goes)
+	static void setcard(OXTCdata *&x_list, uint4 p_from, uint4 p_to);
 	OXTParagraph *getparagraphs();
 	void setparagraphs(OXTParagraph *&newpar);
 	Boolean getset();
@@ -100,5 +116,12 @@ private:
 	// (set to nil for non-field card data).
 	void CloneData(const OXTCdata& fref, OXTField* p_new_owner);
 };
+
+// The same for all the fields and buttons in this stack
+void OXTCdataSetCard(OXTStack *p_stack, uint4 p_from, uint4 p_to);
+
+// What was copied has the text of its fields for the card 0. Where the text is not shared, it is for this card from now on.
+// (A copied button comes without the hilite that it has: nothing here looks for that)
+void OXTCdataSetCardOfCopy(OXTObject *p_copy, uint4 p_card);
 
 #endif

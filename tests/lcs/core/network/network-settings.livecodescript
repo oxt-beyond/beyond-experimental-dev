@@ -111,8 +111,6 @@ end _SetInterface
 on TestBroadcast
    local tBroadcast
    TestSkipIfNot "platform", "Linux"
-   -- the server engine does not watch its sockets
-   TestSkipIf "environment", "server"
    put "127.255.255.255:47631" into tBroadcast
    
    accept datagram connections on port 47631 with message "nsHeard"

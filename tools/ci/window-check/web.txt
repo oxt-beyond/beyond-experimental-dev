@@ -2339,6 +2339,46 @@ a popup of an object, with the mouse over no stack
   the window of Dialog: is gone
   on the screen, from the front: Main
 
+a popup that is a palette by now, and a user closes it
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  preOpenStack of Third
+  preOpenCard of Third
+  openStack of Third
+  openCard of Third
+  done: popup stack "Third" at 250,200
+  closeCard of Third
+  closeStack of Third
+  preOpenStack of Third
+  preOpenCard of Third
+  openStack of Third
+  openCard of Third
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  a script sees Third: 200x120 at 250,200, frame 1,23,1,1, mode 4
+  open are Third,Main; the topStack is Main, the defaultStack Exchange
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active, its middle is that of Third
+  the window of Third: 200x120 at 250,200, frame 0,22,0,0, narrow title bar with a close box, 3 edges, layer 1
+  on the screen, from the front: Third, Main
+  --
+  suspendStack of Third
+  focusOut of Third
+  closeCard of Third
+  closeStack of Third
+  focusOut of Third
+  a script sees Third: 200x120 at 250,200, closed
+  open are Main; the topStack is Main, the defaultStack Exchange
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of Third: is gone
+  on the screen, from the front: Main
+  --
+  rawKeyDown(97) of Main
+  --
+  deleteStack of Third
+  rawKeyDown(98) of Main
+  a script sees Third: 
+
 a user moves it
   preOpenStack of Main
   preOpenCard of Main

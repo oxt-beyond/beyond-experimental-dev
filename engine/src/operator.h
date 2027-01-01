@@ -843,10 +843,7 @@ class OXTPlus : public OXTMultiBinaryCommutativeOperatorCtxt<
 {};
 
 class OXTPow : public OXTBinaryOperatorCtxt<double, double, OXTMathEvalPower, EE_POW_BADLEFT, EE_POW_BADRIGHT, FR_POW>
-{
-public:
-    virtual void eval_ctxt(OXTExecContext &ctxt, OXTExecValue &r_value);
-};
+{};
 
 class OXTTimes : public OXTMultiBinaryCommutativeOperatorCtxt<
         OXTMathEvalMultiply,

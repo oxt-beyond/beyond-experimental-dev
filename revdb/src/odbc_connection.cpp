@@ -20,6 +20,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "dbodbc.h"
 
+#include <limits.h>
+
 #include <revolution/support.h>
 
 #if defined(_LINUX) || defined(_MACOSX)
@@ -60,6 +62,125 @@ int UnicodeToUTF8(uint2 *lpSrcStr, int cchSrc, char *lpDestStr, int cchDest);
 
 Bool DBConnection_ODBC::connect(char **args, int numargs)
 {
+	return connectUTF8(NULL, args, numargs);
+}
+
+// The arguments that go to ODBC: the connection string or the name of the data source, the user and
+// the password
+static const int k_text_arguments[] = {0, 2, 3};
+
+static bool HasLettersBeyondASCII(char **p_utf8_args)
+{
+	for (int t_argument : k_text_arguments)
+		for (const char *t_char = p_utf8_args[t_argument]; *t_char != '\0'; t_char++)
+			if ((unsigned char)*t_char > 127)
+				return true;
+	return false;
+}
+
+// Whether the native encoding has all the letters. There is a "?" for one that it hasn't
+static bool IsWholeInNative(char **p_utf8_args, char **p_args)
+{
+	for (int t_argument : k_text_arguments)
+	{
+		ExternalOwned<char> t_string(string_to_utf8(p_args[t_argument]));
+		if (!t_string || strcmp(t_string.get(), p_utf8_args[t_argument]) != 0)
+			return false;
+	}
+	return true;
+}
+
+#if defined(_WINDOWS)
+
+// Windows takes narrow text to be in the system's code page, so text that this has all letters of goes
+// to it in that. Only the rest goes as wide text: for a program that connects with that some drivers
+// have all text in wide columns, which scripts get in UTF-16
+bool DBConnection_ODBC::ConnectToUTF8(char **p_utf8_args)
+{
+	if (GetACP() == CP_UTF8)
+		return ConnectTo(p_utf8_args);
+
+	ExternalOwned<WCHAR> t_wide[4];
+	ExternalOwned<char> t_narrow[4];
+	char *t_narrow_args[4] = {};
+	bool t_is_wide = false;
+	for (int i : k_text_arguments)
+	{
+		int t_length = MultiByteToWideChar(CP_UTF8, 0, p_utf8_args[i], -1, NULL, 0);
+		t_wide[i].reset((WCHAR *)calloc(t_length + 1, sizeof(WCHAR)));
+		// (no code page has more than four bytes for a letter)
+		t_narrow[i].reset((char *)calloc(t_length + 1, 4));
+		if (!t_wide[i] || !t_narrow[i])
+			return false;
+		MultiByteToWideChar(CP_UTF8, 0, p_utf8_args[i], -1, t_wide[i].get(), t_length);
+
+		BOOL t_is_missing = FALSE;
+		if (WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, t_wide[i].get(), -1, t_narrow[i].get(), t_length * 4, NULL, &t_is_missing) == 0 || t_is_missing)
+			t_is_wide = true;
+		t_narrow_args[i] = t_narrow[i].get();
+	}
+	if (!t_is_wide)
+		return ConnectTo(t_narrow_args);
+
+	WCHAR *t_source = t_wide[0].get(), *t_user = t_wide[2].get(), *t_password = t_wide[3].get();
+	WCHAR t_out[2048];
+	SWORD t_out_length;
+	return SQL_SUCCEEDED(SQLDriverConnectW(hdbc, 0, t_source, SQL_NTS, t_out, 2048, &t_out_length, SQL_DRIVER_NOPROMPT)) ||
+		SQL_SUCCEEDED(SQLConnectW(hdbc, t_source, SQL_NTS, *t_user ? t_user : NULL, SQL_NTS, *t_password ? t_password : NULL, SQL_NTS));
+}
+
+#else
+
+bool DBConnection_ODBC::ConnectToUTF8(char **p_utf8_args)
+{
+	return ConnectTo(p_utf8_args);
+}
+
+// How many values of a connection string are files that are there. In
+// "Driver=/usr/lib/x.so;Database=/home/y/z.db" it can be two
+static int CountFiles(const char *p_source)
+{
+	int t_count = 0;
+	while (*p_source != '\0')
+	{
+		size_t t_end = strcspn(p_source, ";");
+		size_t t_start = strcspn(p_source, "=;");
+		if (t_start < t_end)
+			t_start++;
+
+		char t_file[PATH_MAX];
+		size_t t_length = t_end - t_start;
+		if (t_length < sizeof(t_file))
+		{
+			memcpy(t_file, p_source + t_start, t_length);
+			t_file[t_length] = '\0';
+			if (os_file_exists_utf8(t_file))
+				t_count++;
+		}
+
+		p_source += t_end;
+		if (*p_source == ';')
+			p_source++;
+	}
+	return t_count;
+}
+
+#endif
+
+bool DBConnection_ODBC::ConnectTo(char **p_args)
+{
+	const char *t_source = p_args[0], *t_user = p_args[2], *t_password = p_args[3];
+
+	// MW-2005-07-27: Because we are in no-prompt mode, this should be the same
+	//   length as the input connection string.
+	unsigned char szConnStrOut[2048];
+	SWORD cb;
+	return SQL_SUCCEEDED(SQLDriverConnectA(hdbc, 0, (SQLCHAR *)t_source, SQL_NTS, szConnStrOut, sizeof(szConnStrOut), &cb, SQL_DRIVER_NOPROMPT)) ||
+		SQL_SUCCEEDED(SQLConnectA(hdbc, (SQLCHAR *)t_source, SQL_NTS, (SQLCHAR *)(*t_user ? t_user : NULL), SQL_NTS, (SQLCHAR *)(*t_password ? t_password : NULL), SQL_NTS));
+}
+
+Bool DBConnection_ODBC::connectUTF8(char **utf8_args, char **args, int numargs)
+{
 	if (isConnected)
 		return True;
 	
@@ -68,16 +189,6 @@ Bool DBConnection_ODBC::connect(char **args, int numargs)
 	if (numargs < 4)
 		return False;
 	
-	char *t_user;
-	t_user = args[2];
-
-	char *t_password;
-	t_password = args[3]; 
-
-	char *t_host;
-	t_host = args[0];
-
-
 	// OK-2008-01-18 : Bug 5440. Used the fifth argument to allow users to specify which type
 	// of cursors should be used for ODBC. This is to solve the speed issues reported in this bug.
 	char *t_cursor_type;
@@ -118,12 +229,10 @@ Bool DBConnection_ODBC::connect(char **args, int numargs)
 
 	t_result = SQLAllocConnect(henv, &hdbc);
 	if (t_result != SQL_SUCCESS)
+	{
+		freeHandles();
 		return False;
-
-	// MW-2005-07-27: Because we are in no-prompt mode, this should be the same
-	//   length as the input connection string.
-	unsigned char szConnStrOut[2048];
-	SWORD cb;
+	}
 
 	// OK-2008-01-18 : Bug 5440. Added ability to choose cursor type on ODBC.
 	// Only allow the ODBC cursor library to be used if we are using emulated static cursors,
@@ -137,22 +246,53 @@ Bool DBConnection_ODBC::connect(char **args, int numargs)
 	if (t_result != SQL_SUCCESS)
 	{
 		SetError(SQL_NULL_HSTMT);
+		freeHandles();
 		return False;
 	}
 
-	t_result = SQLDriverConnectA(hdbc, 0, (SQLCHAR *)t_host, SQL_NTS, szConnStrOut, sizeof(szConnStrOut), &cb, SQL_DRIVER_NOPROMPT);	
-
-	if (t_result != SQL_SUCCESS && t_result != SQL_SUCCESS_WITH_INFO)
+	// Native text goes to ODBC as it always has. But it has a "?" for each letter that the native
+	// encoding hasn't, so with such a letter the right text, which is the one in UTF-8, goes first.
+	// Without one the right text is the second try: ODBC may have taken the native text to be in
+	// another encoding. (It is not the first one because a script may have encoded it by itself.)
+	bool t_has_letters, t_is_utf8_first = false;
+	t_has_letters = utf8_args != NULL && HasLettersBeyondASCII(utf8_args);
+	if (t_has_letters)
 	{
-		t_result = SQLConnectA(hdbc, (SQLCHAR *)t_host, SQL_NTS, (SQLCHAR *)(*t_user ? t_user : NULL), SQL_NTS, (SQLCHAR *)(*t_password ? t_password : NULL), SQL_NTS);
+		bool t_is_whole;
+		t_is_whole = IsWholeInNative(utf8_args, args);
+#if defined(_WINDOWS)
+		t_is_utf8_first = !t_is_whole;
+		// (The system's code page is the native encoding in the west, and ODBC understood it then)
+		if (t_is_whole && GetACP() == 1252)
+			t_has_letters = false;
+#else
+		// A driver that makes its file made one with a "?" in its name, so which one is there decides
+		int t_new_files, t_old_files;
+		t_new_files = CountFiles(utf8_args[0]);
+		t_old_files = CountFiles(args[0]);
+		t_is_utf8_first = t_new_files != t_old_files ? t_new_files > t_old_files : !t_is_whole;
+#endif
 	}
 
-	if (t_result != SQL_SUCCESS && t_result != SQL_SUCCESS_WITH_INFO)
+	bool t_is_connected;
+	t_is_connected = t_has_letters && t_is_utf8_first && ConnectToUTF8(utf8_args);
+	if (!t_is_connected)
 	{
-		SetError(SQL_NULL_HSTMT);
+		t_is_connected = ConnectTo(args);
+		if (!t_is_connected)
+			SetError(SQL_NULL_HSTMT);
+	}
+	if (!t_is_connected && t_has_letters && !t_is_utf8_first)
+		t_is_connected = ConnectToUTF8(utf8_args);
+	if (!t_is_connected)
+	{
+		freeHandles();
 		return False;
 	}
-	
+
+	// (All connections share errmsg. One that failed before may have left its error there)
+	errmsg[0] = '\0';
+
 	connectionType = CT_ODBC,
 	isConnected = True;
 	
@@ -172,10 +312,20 @@ void DBConnection_ODBC::disconnect()
 	SQLDisconnect(hdbc);
 
 	//free data associated with connection
-	SQLFreeConnect(hdbc);
-	SQLFreeEnv(henv);
+	freeHandles();
 	
 	isConnected = False;
+}
+
+// (also those of a connection that could not be made)
+void DBConnection_ODBC::freeHandles()
+{
+	if (hdbc != SQL_NULL_HDBC)
+		SQLFreeConnect(hdbc);
+	hdbc = SQL_NULL_HDBC;
+
+	SQLFreeEnv(henv);
+	henv = SQL_NULL_HENV;
 }
 
 bool queryCallback(void *p_context, int p_placeholder, DBBuffer &p_output)
@@ -248,7 +398,7 @@ Bool DBConnection_ODBC::sqlExecute(char *p_query, DBString *p_arguments, int p_a
 
 	if (t_success)
 	{
-		SQLSMALLINT t_column_count;
+		SQLSMALLINT t_column_count = 0;
 		SQLNumResultCols(t_statement, &t_column_count);
 		if (t_column_count == 0)
 		{
@@ -291,7 +441,7 @@ DBCursor *DBConnection_ODBC::sqlQuery(char *p_query, DBString *p_arguments, int 
 	t_cursor = NULL;
 	if (t_success && (t_result == SQL_SUCCESS || t_result == SQL_SUCCESS_WITH_INFO))
 	{
-		SQLSMALLINT t_column_count;
+		SQLSMALLINT t_column_count = 0;
 		SQLNumResultCols(t_statement, &t_column_count);
 		if (t_column_count != 0)
 		{
@@ -352,9 +502,13 @@ bool DBConnection_ODBC::ExecuteQuery(char *p_query, DBString *p_arguments, int p
 	bool t_success;
 	t_success = true;
 	
-	SQLHSTMT t_statement;
-	SQLAllocStmt(hdbc,&t_statement);
-	
+	SQLHSTMT t_statement = SQL_NULL_HSTMT;
+	if (!SQL_SUCCEEDED(SQLAllocStmt(hdbc, &t_statement)))
+		return false;
+
+	// (also if this fails: it has the error)
+	p_statement = t_statement;
+
 	SQLRETURN t_result;
 	if (t_success)
 	{
@@ -368,10 +522,7 @@ bool DBConnection_ODBC::ExecuteQuery(char *p_query, DBString *p_arguments, int p
 
 		t_result = SQLSetStmtAttr(t_statement, SQL_ATTR_CURSOR_TYPE, (SQLPOINTER)(SQLULEN)t_cursor_type, 0);
 		if (t_result != SQL_SUCCESS && t_result != SQL_SUCCESS_WITH_INFO)
-		{
-			SQLFreeStmt(t_statement, SQL_DROP);
 			return false;
-		}
 	}
 
 	char *t_parsed_query;
@@ -435,7 +586,6 @@ bool DBConnection_ODBC::ExecuteQuery(char *p_query, DBString *p_arguments, int p
 		}
 	}
 
-	p_statement = t_statement;
 	p_result = t_result;
 	return t_success;
 }
@@ -511,7 +661,8 @@ void DBConnection_ODBC::SetError(SQLHSTMT p_statement)
 		SQLCHAR t_state[6];
 
 		SQLRETURN err = SQLErrorA(henv, hdbc, p_statement, t_state, &t_error, (SQLCHAR *)errmsg, SQL_MAX_MESSAGE_LENGTH-1, &t_errormsgsize);
-		if (err != SQL_SUCCESS)
+		// (with info: the message is longer, and this is its beginning)
+		if (!SQL_SUCCEEDED(err))
 			errmsg[0] = '\0';
 }
 
@@ -625,7 +776,7 @@ void DBConnection_ODBC::getTables(char *buffer, int *bufsize)
     err = SQLTablesA(querycursor, NULL ,0, NULL ,0, (SQLCHAR *)"%" , SQL_NTS, (SQLCHAR *)"TABLE" ,SQL_NTS);
 	if (err == SQL_SUCCESS || err == SQL_SUCCESS_WITH_INFO)
 	{
-		SQLSMALLINT ncolumns;
+		SQLSMALLINT ncolumns = 0;
 		SQLNumResultCols(querycursor,&ncolumns);
 		char *result = buffer;
 		char *resultptr = result;
