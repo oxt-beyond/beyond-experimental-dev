@@ -229,7 +229,10 @@ Bool DBConnection_ODBC::connectUTF8(char **utf8_args, char **args, int numargs)
 
 	t_result = SQLAllocConnect(henv, &hdbc);
 	if (t_result != SQL_SUCCESS)
+	{
+		freeHandles();
 		return False;
+	}
 
 	// OK-2008-01-18 : Bug 5440. Added ability to choose cursor type on ODBC.
 	// Only allow the ODBC cursor library to be used if we are using emulated static cursors,
@@ -243,6 +246,7 @@ Bool DBConnection_ODBC::connectUTF8(char **utf8_args, char **args, int numargs)
 	if (t_result != SQL_SUCCESS)
 	{
 		SetError(SQL_NULL_HSTMT);
+		freeHandles();
 		return False;
 	}
 
@@ -281,7 +285,10 @@ Bool DBConnection_ODBC::connectUTF8(char **utf8_args, char **args, int numargs)
 	if (!t_is_connected && t_has_letters && !t_is_utf8_first)
 		t_is_connected = ConnectToUTF8(utf8_args);
 	if (!t_is_connected)
+	{
+		freeHandles();
 		return False;
+	}
 
 	// (All connections share errmsg. One that failed before may have left its error there)
 	errmsg[0] = '\0';
@@ -305,10 +312,20 @@ void DBConnection_ODBC::disconnect()
 	SQLDisconnect(hdbc);
 
 	//free data associated with connection
-	SQLFreeConnect(hdbc);
-	SQLFreeEnv(henv);
+	freeHandles();
 	
 	isConnected = False;
+}
+
+// (also those of a connection that could not be made)
+void DBConnection_ODBC::freeHandles()
+{
+	if (hdbc != SQL_NULL_HDBC)
+		SQLFreeConnect(hdbc);
+	hdbc = SQL_NULL_HDBC;
+
+	SQLFreeEnv(henv);
+	henv = SQL_NULL_HENV;
 }
 
 bool queryCallback(void *p_context, int p_placeholder, DBBuffer &p_output)
@@ -381,7 +398,7 @@ Bool DBConnection_ODBC::sqlExecute(char *p_query, DBString *p_arguments, int p_a
 
 	if (t_success)
 	{
-		SQLSMALLINT t_column_count;
+		SQLSMALLINT t_column_count = 0;
 		SQLNumResultCols(t_statement, &t_column_count);
 		if (t_column_count == 0)
 		{
@@ -424,7 +441,7 @@ DBCursor *DBConnection_ODBC::sqlQuery(char *p_query, DBString *p_arguments, int 
 	t_cursor = NULL;
 	if (t_success && (t_result == SQL_SUCCESS || t_result == SQL_SUCCESS_WITH_INFO))
 	{
-		SQLSMALLINT t_column_count;
+		SQLSMALLINT t_column_count = 0;
 		SQLNumResultCols(t_statement, &t_column_count);
 		if (t_column_count != 0)
 		{
@@ -485,9 +502,13 @@ bool DBConnection_ODBC::ExecuteQuery(char *p_query, DBString *p_arguments, int p
 	bool t_success;
 	t_success = true;
 	
-	SQLHSTMT t_statement;
-	SQLAllocStmt(hdbc,&t_statement);
-	
+	SQLHSTMT t_statement = SQL_NULL_HSTMT;
+	if (!SQL_SUCCEEDED(SQLAllocStmt(hdbc, &t_statement)))
+		return false;
+
+	// (also if this fails: it has the error)
+	p_statement = t_statement;
+
 	SQLRETURN t_result;
 	if (t_success)
 	{
@@ -501,10 +522,7 @@ bool DBConnection_ODBC::ExecuteQuery(char *p_query, DBString *p_arguments, int p
 
 		t_result = SQLSetStmtAttr(t_statement, SQL_ATTR_CURSOR_TYPE, (SQLPOINTER)(SQLULEN)t_cursor_type, 0);
 		if (t_result != SQL_SUCCESS && t_result != SQL_SUCCESS_WITH_INFO)
-		{
-			SQLFreeStmt(t_statement, SQL_DROP);
 			return false;
-		}
 	}
 
 	char *t_parsed_query;
@@ -568,7 +586,6 @@ bool DBConnection_ODBC::ExecuteQuery(char *p_query, DBString *p_arguments, int p
 		}
 	}
 
-	p_statement = t_statement;
 	p_result = t_result;
 	return t_success;
 }
@@ -644,7 +661,8 @@ void DBConnection_ODBC::SetError(SQLHSTMT p_statement)
 		SQLCHAR t_state[6];
 
 		SQLRETURN err = SQLErrorA(henv, hdbc, p_statement, t_state, &t_error, (SQLCHAR *)errmsg, SQL_MAX_MESSAGE_LENGTH-1, &t_errormsgsize);
-		if (err != SQL_SUCCESS)
+		// (with info: the message is longer, and this is its beginning)
+		if (!SQL_SUCCEEDED(err))
 			errmsg[0] = '\0';
 }
 
@@ -758,7 +776,7 @@ void DBConnection_ODBC::getTables(char *buffer, int *bufsize)
     err = SQLTablesA(querycursor, NULL ,0, NULL ,0, (SQLCHAR *)"%" , SQL_NTS, (SQLCHAR *)"TABLE" ,SQL_NTS);
 	if (err == SQL_SUCCESS || err == SQL_SUCCESS_WITH_INFO)
 	{
-		SQLSMALLINT ncolumns;
+		SQLSMALLINT ncolumns = 0;
 		SQLNumResultCols(querycursor,&ncolumns);
 		char *result = buffer;
 		char *resultptr = result;
