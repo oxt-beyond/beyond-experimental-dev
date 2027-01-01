@@ -374,11 +374,6 @@ static OXTError OXTVariableStore(OXTVariableRef var, OXTValueOptions options, vo
 	return s_interface -> variable_store(var, options, value);
 }
 
-static OXTError OXTVariableFetch(OXTVariableRef var, OXTValueOptions options, void *value)
-{
-	return s_interface -> variable_fetch(var, options, value);
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1108,10 +1103,10 @@ static LCError LCValueConvert(unsigned int p_in_options, void *p_in_value, unsig
 		t_error = (LCError)OXTVariableCreate(&t_temp_var);
 	
 	if (t_error == kLCErrorNone)
-		t_error = (LCError)OXTVariableStore(t_temp_var, p_in_options, p_in_value);
+		t_error = LCValueStore(t_temp_var, p_in_options, p_in_value);
 		
 	if (t_error == kLCErrorNone)
-		t_error = (LCError)OXTVariableFetch(t_temp_var, p_out_options, r_out_value);
+		t_error = LCValueFetch(t_temp_var, p_out_options, r_out_value);
 		
 	if (t_temp_var != nil)
 		OXTVariableRelease(t_temp_var);
@@ -1670,7 +1665,7 @@ static LCError LCContextQueryDelimiter(OXTExternalContextVar p_var, unsigned int
         {
             char t_native_delimiter_char;
             t_native_delimiter_char = (char)t_delimiter_char;
-            t_error = LCValueConvert(kLCValueOptionAsCChar, &t_delimiter_char, p_options, r_value);
+            t_error = LCValueConvert(kLCValueOptionAsCChar, &t_native_delimiter_char, p_options, r_value);
         }
     }
     else
@@ -1710,19 +1705,17 @@ static LCError LCContextQueryVariable(OXTExternalContextVar p_var, unsigned int 
 	LCError t_error;
 	t_error = kLCErrorNone;
 
-	// Request (direct) access to the variable.
+	// Request (direct) access to the variable. It is the engine's own, and not
+	// released here: there are engines that give it without retaining it for the
+	// caller, and for them that was its end.
 	OXTVariableRef t_var;
 	t_var = nil;
 	if (t_error == kLCErrorNone)
-		t_error = (LCError)s_interface -> context_query_legacy(kOXTExternalContextVarIt, &t_var);
+		t_error = (LCError)s_interface -> context_query_legacy(p_var, &t_var);
 	
 	// Fetch the value in the format requested.
 	if (t_error == kLCErrorNone)
 		t_error = LCValueFetch(t_var, p_options, r_value);
-		
-	// Release the variable.
-	if (t_var != nil)
-		OXTVariableRelease(t_var);
 		
 	return t_error;
 }
