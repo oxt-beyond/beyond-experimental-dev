@@ -58,10 +58,32 @@ private:
 	// The stack, and the object whose menu it is. A script may delete the stack
 	OXTStackHandle m_stack;
 	OXTObjectHandle m_object;
+
+	// Where the mouse was when it opened, in the object's stack
+	int2 m_start_x = 0;
+	int2 m_start_y = 0;
+
+	// Whether the stack is open, and as a menu: a script may close it, and open it as something
+	// else. The object has it as its menu then until the next key, or the mouse does something
+	bool IsOpen(void);
+	void IsOver(OXTObject *p_object);
 };
 
 // There can be one at a time
 static OXTAttachedMenuStack s_menu;
+
+// Gives the mouse's place as one in the stack. The engine has it as one in the stack that the mouse
+// is in. While the pointer is grabbed that is the object's, wherever the mouse is. Nobody can grab
+// it in a browser: there it can be the menu itself
+static void OXTAttachedMenuLocate(OXTObject *p_object, OXTStack *p_stack, int2& x_x, int2& x_y)
+{
+	OXTStack *t_from;
+	t_from = OXTInputGetMouseStack();
+	if (t_from == nil)
+		t_from = p_object->getstack();
+	if (t_from != p_stack)
+		t_from->translatecoords(p_stack, x_x, x_y);
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -77,11 +99,25 @@ void OXTAttachedMenuIsDeleted(OXTStack *p_stack)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+bool OXTAttachedMenuStack::IsOpen(void)
+{
+	return m_stack.IsValid() && m_stack->getopened() &&
+		m_stack->getmode() >= WM_PULLDOWN && m_stack->getmode() <= WM_CASCADE;
+}
+
+void OXTAttachedMenuStack::IsOver(OXTObject *p_object)
+{
+	// (When the mouse is down the object is not told that it goes up: MouseUp() sees to that)
+	if (!m_stack.IsValid() || OXTInputGetButtons() == 0)
+		p_object->closemenu(False, True);
+}
+
 Boolean OXTAttachedMenuStack::Open(OXTObject *p_object, OXTStack *p_stack)
 {
-	if (m_stack.IsValid())
+	if (IsOpen())
 		return False;
-	IsDeleted(nil);
+	if (m_object.IsValid())
+		m_object->closemenu(False, True);
 	m_stack = p_stack->GetHandle();
 	m_object = p_object->GetHandle();
 	OXTscreen->grabpointer(p_object->getw());
@@ -90,8 +126,9 @@ Boolean OXTAttachedMenuStack::Open(OXTObject *p_object, OXTStack *p_stack)
 	p_object->state |= CS_MENU_ATTACHED;
 	OXTObject::menudepth++;
 	OXTMenusSetMenuObject(p_object);
-	OXTObject::startx = OXTInputGetMouseX();
-	OXTObject::starty = OXTInputGetMouseY();
+	OXTObject::startx = m_start_x = OXTInputGetMouseX();
+	OXTObject::starty = m_start_y = OXTInputGetMouseY();
+	OXTAttachedMenuLocate(p_object, p_object->getstack(), m_start_x, m_start_y);
 	return True;
 }
 
@@ -112,8 +149,11 @@ bool OXTAttachedMenuStack::IsStack(OXTStack *p_stack)
 
 Boolean OXTAttachedMenuStack::KeyDown(OXTObject *p_object, OXTStringRef p_string, KeySym p_key)
 {
-	if (!m_stack.IsValid())
+	if (!IsOpen())
+	{
+		IsOver(p_object);
 		return False;
+	}
 
 	// (It may be deleted when it closes)
 	OXTStackHandle oldmenu = m_stack;
@@ -151,24 +191,23 @@ Boolean OXTAttachedMenuStack::KeyDown(OXTObject *p_object, OXTStringRef p_string
 
 Boolean OXTAttachedMenuStack::MouseMove(OXTObject *p_object, int2 p_x, int2 p_y)
 {
-	if (!m_stack.IsValid())
+	if (!IsOpen())
 	{
-		// (The menu was destroyed when a script closed it)
-		p_object->closemenu(False, True);
+		IsOver(p_object);
 		return False;
 	}
 
 	int2 tx = p_x;
 	int2 ty = p_y;
-	p_object->getstack()->translatecoords(m_stack, tx, ty);
+	OXTAttachedMenuLocate(p_object, m_stack, tx, ty);
 	m_stack->mfocus(tx, ty);
 	return True;
 }
 
 Boolean OXTAttachedMenuStack::MouseDown(OXTObject *p_object, uint2 p_which)
 {
-	// (A menu that its own script has deleted is closed by the next click)
-	if (!m_stack.IsValid())
+	// (A menu that its own script has closed or deleted is closed by the next click)
+	if (!IsOpen())
 	{
 		p_object->closemenu(False, True);
 		p_object->state &= ~CS_MFOCUSED;
@@ -177,7 +216,7 @@ Boolean OXTAttachedMenuStack::MouseDown(OXTObject *p_object, uint2 p_which)
 
 	int2 tx = OXTInputGetMouseX();
 	int2 ty = OXTInputGetMouseY();
-	p_object->getstack()->translatecoords(m_stack, tx, ty);
+	OXTAttachedMenuLocate(p_object, m_stack, tx, ty);
 	if (!OXTU_point_in_rect(m_stack->getcard()->getrect(),
 	                       tx - 1, ty - 1))
 	{
@@ -188,7 +227,7 @@ Boolean OXTAttachedMenuStack::MouseDown(OXTObject *p_object, uint2 p_which)
 		{
 			tx = OXTInputGetMouseX();
 			ty = OXTInputGetMouseY();
-			p_object->getstack()->translatecoords(focused->getmenu(), tx, ty);
+			OXTAttachedMenuLocate(p_object, focused->getmenu(), tx, ty);
 			if (OXTU_point_in_rect(focused->getmenu()->getcurcard()->getrect(),
 			                      tx - 1, ty - 1))
 			{
@@ -210,12 +249,15 @@ Boolean OXTAttachedMenuStack::MouseDown(OXTObject *p_object, uint2 p_which)
 Boolean OXTAttachedMenuStack::MouseUp(OXTObject *p_object, uint2 p_which, bool p_release)
 {
 	OXTControlDragLetGo(p_which, p_release);
-	if (OXTU_abs(OXTInputGetMouseX() - OXTObject::startx) < OXTInterfacePointerSettings() . double_delta
-	        && OXTU_abs(OXTInputGetMouseY() - OXTObject::starty) < OXTInterfacePointerSettings() . double_delta)
+	int2 tx = OXTInputGetMouseX();
+	int2 ty = OXTInputGetMouseY();
+	OXTAttachedMenuLocate(p_object, p_object->getstack(), tx, ty);
+	if (OXTU_abs(tx - m_start_x) < OXTInterfacePointerSettings() . double_delta
+	        && OXTU_abs(ty - m_start_y) < OXTInterfacePointerSettings() . double_delta)
 		return True;
 	p_object->state &= ~CS_MFOCUSED;
 	OXTButton *focused = NULL;
-	if (m_stack.IsValid())
+	if (IsOpen())
 		focused = (OXTButton *)m_stack->getcurcard()->getmfocused();
 	if (focused != NULL && focused->gettype() == CT_BUTTON
 	        && focused->getmenumode() == WM_CASCADE)
@@ -228,7 +270,7 @@ Boolean OXTAttachedMenuStack::MouseUp(OXTObject *p_object, uint2 p_which, bool p
 		OXTAutoStringRef t_pick;
 		uint2 menuhistory;
 		OXTMenusSetInMouseUp(true);
-		if (m_stack.IsValid())
+		if (IsOpen())
 			m_stack->menumup(p_which, &t_pick, menuhistory);
 		OXTMenusSetInMouseUp(false);
 		p_object->closemenu(True, True);
@@ -247,18 +289,18 @@ void OXTAttachedMenuStack::Close(OXTObject *p_object, Boolean p_kfocus, Boolean 
 		static_cast<OXTControl *>(p_object) -> layer_redrawall();
 
 	// (A handler of what it is sent when it closes may delete it)
-	if (p_kfocus && !(p_object->state & CS_MFOCUSED) && m_stack.IsValid())
+	if (p_kfocus && !(p_object->state & CS_MFOCUSED) && IsOpen())
 	{
 		m_stack->setstate(True, CS_KFOCUSED); // override state
 		m_stack->kunfocus();
 	}
 	OXTButton *focused = NULL;
-	if (m_stack.IsValid())
+	if (IsOpen())
 		focused = (OXTButton *)m_stack->getcurcard()->getmfocused();
 	if (focused != NULL && focused->gettype() == CT_BUTTON
 	        && focused->getmenumode() == WM_CASCADE)
 		OXTKeptControl(focused)->closemenu(p_kfocus, p_disarm);
-	if (m_stack.IsValid())
+	if (IsOpen())
 		m_stack->close();
 	m_stack = nil;
 	OXTObject::menudepth--;
