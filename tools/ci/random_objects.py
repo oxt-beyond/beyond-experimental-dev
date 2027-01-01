@@ -102,6 +102,8 @@ CARDS = (
     (3, 'cut {any object}'), (5, 'paste'), (2, 'undo'), (4, 'relayer {control} to {side} {control}'),
     (2, 'set the layer of {any object} to {layer}'), (3, 'set the backgroundBehavior of {group} to {logical}'),
     (2, 'choose pointer tool|select {control}'), (1, 'select empty|choose browse tool'), (2, 'create card'),
+    (2, 'choose pointer tool|drag from the loc of {control} to {point}'),
+    (1, 'choose pointer tool|select {control}|drag from the bottomRight of {control} to {point}'),
     (2, "create group 'new'"), (2, "create button 'in' in {group}"), (2, 'copy {any object} to {place}'),
     (2, "copy {card} to stack 'Sub'"), (1, "save stack 'S' as sFile|revert stack 'S'"),
     (1, "save stack 'S' as sFile|delete stack 'S'|go stack sFile"), (1, "close stack 'S'|go stack 'S'"),
