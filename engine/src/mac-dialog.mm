@@ -129,7 +129,7 @@ struct OXTMacPlatformDialogNest
 	OXTMacPlatformDialogNest *t_nest;
 	t_nest = (OXTMacPlatformDialogNest *)contextInfo;
 	
-	if (returnCode == NSOKButton)
+	if (returnCode == NSModalResponseOK)
 		t_nest -> result = kOXTPlatformDialogResultSuccess;
 	else
 		t_nest -> result = kOXTPlatformDialogResultCancel;
@@ -172,7 +172,7 @@ static void OXTMacPlatformBeginOpenSaveDialog(OXTPlatformWindowRef p_owner, NSSa
 		t_nest -> owner = nil;
 		
 		// MM-2012-03-16: [[ Bug ]] Use runModalForDirectory:file: rather than setting directory and file - methods only introduced in 10.6
-		if ([p_panel runModalForDirectory: t_initial_folder file: t_initial_file] == NSOKButton)
+		if ([p_panel runModalForDirectory: t_initial_folder file: t_initial_file] == NSModalResponseOK)
 			t_nest -> result = kOXTPlatformDialogResultSuccess;
 		else
 			t_nest -> result = kOXTPlatformDialogResultCancel;
@@ -380,7 +380,7 @@ static bool hfs_code_to_string(unsigned long p_code, char *r_string)
 	[ m_label setEditable: NO ];
 	[ m_label setSelectable: NO ];
 	[ m_label setBordered: NO ];
-	[ m_label setAlignment: NSRightTextAlignment ];
+	[ m_label setAlignment: NSTextAlignmentRight ];
 	[ m_label setDrawsBackground: NO ];
 	
 	m_options = [ [ NSPopUpButton alloc ] initWithFrame: NSMakeRect(63, 2, 250, 26) ];
@@ -731,13 +731,13 @@ static OXTColorPanelDelegate* s_color_dialog_delegate;
     mOkButton = [[NSButton alloc] init];
     mCancelButton = [[NSButton alloc] init];
     
-    mOkButton.bezelStyle = NSRoundedBezelStyle;
+    mOkButton.bezelStyle = NSBezelStyleRounded;
     mOkButton.imagePosition = NSNoImage;
     [mOkButton setTitle: @"OK"];
     [mOkButton setAction:@selector(pickerOkClicked)];
     [mOkButton setTarget:self];
     
-    mCancelButton.bezelStyle = NSRoundedBezelStyle;
+    mCancelButton.bezelStyle = NSBezelStyleRounded;
     mCancelButton.imagePosition = NSNoImage;
     [mCancelButton setTitle: @"Cancel"];
     [mCancelButton setAction:@selector(pickerCancelClicked)];
@@ -810,7 +810,7 @@ static OXTColorPanelDelegate* s_color_dialog_delegate;
     NSRect cancelRect = { { ButtonSideMargin,
         ButtonBottomMargin },
         { ButtonWidth, ButtonHeight } };
-    [mCancelButton setButtonType: NSMomentaryLightButton];
+    [mCancelButton setButtonType: NSButtonTypeMomentaryLight];
     [mCancelButton setFrame:cancelRect];
     [mCancelButton setNeedsDisplay:YES];
     
@@ -818,7 +818,7 @@ static OXTColorPanelDelegate* s_color_dialog_delegate;
     NSRect okRect = { { cancelRect.origin.x + ButtonWidth + ButtonSpacing,
         ButtonBottomMargin },
         { ButtonWidth, ButtonHeight } };
-    [mOkButton setButtonType: NSMomentaryLightButton];
+    [mOkButton setButtonType: NSButtonTypeMomentaryLight];
     [mOkButton setFrame:okRect];
     [mOkButton setNeedsDisplay:YES];
     
@@ -856,7 +856,7 @@ static OXTColorPanelDelegate* s_color_dialog_delegate;
         
         // If we have no colorspace, or the colorspace is not already RGB convert.
         if (t_colorspace == nil ||
-            [t_colorspace colorSpaceModel] != NSRGBColorSpaceModel)
+            [t_colorspace colorSpaceModel] != NSColorSpaceModelRGB)
             t_color = [t_color colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
     
         // Convert the value from to a colour component value.
@@ -885,7 +885,7 @@ static OXTColorPanelDelegate* s_color_dialog_delegate;
 		return result;
 	};
 	
-	eventMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSKeyDownMask handler:handler];
+	eventMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown handler:handler];
 }
 
 - (void)windowDidResize:(NSNotification *)notification
@@ -957,7 +957,7 @@ void OXTPlatformBeginColorDialog(OXTStringRef p_title, const OXTColor& p_color)
                                                                                        contentView:t_pickerView];
     
     // Set the color picker attributes
-    [t_colorPicker setStyleMask:[t_colorPicker styleMask] & ~NSClosableWindowMask];
+    [t_colorPicker setStyleMask:[t_colorPicker styleMask] & ~NSWindowStyleMaskClosable];
     [t_colorPicker setDelegate: s_color_dialog_delegate];
     
     // Make the colour picker the first window.

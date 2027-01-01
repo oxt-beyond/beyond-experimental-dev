@@ -1246,7 +1246,7 @@ bool OXTWebViewBrowser::Init(void)
     NSInteger t_result = [t_dialog runModal];
     
     // If the user didn't cancel it, get the selection
-    if (t_result == NSFileHandlingPanelOKButton)
+    if (t_result == NSModalResponseOK)
     {
         NSMutableArray *t_paths = [[[NSMutableArray alloc] init] autorelease];
         for(NSURL *t_url in [t_dialog URLs])

@@ -249,7 +249,7 @@ void OXTMacPlatformShowMessageDialog(OXTStringRef p_title,
     [t_alert addButtonWithTitle:@"OK"];
     [t_alert setMessageText: OXTStringConvertToAutoreleasedNSString(p_title)];
     [t_alert setInformativeText: OXTStringConvertToAutoreleasedNSString(p_message)];
-    [t_alert setAlertStyle:NSInformationalAlertStyle];
+    [t_alert setAlertStyle:NSAlertStyleInformational];
     [t_alert runModal];
     [t_alert release];
 
