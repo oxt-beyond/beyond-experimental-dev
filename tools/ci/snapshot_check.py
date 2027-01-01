@@ -311,6 +311,22 @@ class Pictures(Windows):
         else:
             self.desktop.tell([does])
 
+    def later(self, line):
+        """On a Mac, the user begins once the engine waits for them, which they see: it has a
+        window over the whole screen then. (The first one took more than the moment that a
+        script gets, on a Mac that had much to do. The engine missed the button that went down,
+        and waited for it until the check's time was over)"""
+        if self.platform != 'mac':
+            super().later(line)
+            return
+        before = len(self.windows())
+        super().later(line)
+        for _ in range(100):
+            if len(self.windows()) > before:
+                return
+            time.sleep(0.1)
+        raise Wrong('the engine does not wait for the user to choose an area')
+
     def is_macos_asking(self):
         """Whether macOS asks the user what the program may see. They say nothing to that: its
         question goes away"""

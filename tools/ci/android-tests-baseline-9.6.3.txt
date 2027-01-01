@@ -457,6 +457,7 @@ lcs: core/field/right-to-left-places: TestRectIsWhereItIsDrawn  # in text from r
 lcs: core/field/right-to-left-places: TestRectOfAListLine  # in text from right to left, the formattedRect of 9.6.3 has no width; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/right-to-left-places: TestRectOfAPicture  # in text from right to left, the formattedRect of 9.6.3 has no width, and that of a picture is as far off as it is wide; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/right-to-left-places: TestRectOfEachLetter  # in text from right to left, the formattedRect of 9.6.3 has no width; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/field/rtf-texts: TestRtfTexts  # 9.6.3's engine hangs on an RTF text with \bin0; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/field/rtfText: TestRtfDataOfAnyLength  # 9.6.3's engine hangs on an RTF text with \bin0; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/rtfText: TestRtfOfComplexScripts  # 9.6.3 writes no font and size for the characters of complex scripts into RTF; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/rtfText: TestRtfOfComplexScriptsWithStyles  # 9.6.3 writes no font and size for the characters of complex scripts into RTF; fixed in OXT-Beyond's engine (December 2026)
@@ -1027,6 +1028,8 @@ lcs: core/server/sessioncookie: TestSessionCookieSecureNotABoolean
 lcs: core/server/sessioncookie: TestSessionStrictMode  # 9.6.3 cannot compile the script: the sessionStrictMode, new in 0.2.9
 lcs: core/server/sessioncookie: TestSessionStrictModeNameAsBefore  # 9.6.3 cannot compile the script: the sessionStrictMode, new in 0.2.9
 lcs: core/server/sessioncookie: TestSessionStrictModeNotABoolean  # 9.6.3 cannot compile the script: the sessionStrictMode, new in 0.2.9
+- lcs: core/strings/binary-formats: TestBinaryDecode  # 9.6.3's "u" with a count takes what is in memory after the data; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/strings/binary-formats: TestBinaryEncode  # 9.6.3's engine ends at an encoding that it does not have; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/byteoffset: TestByteOffsetSkipToTheEnd  # 9.6.3 reads past the end of the data and the app stops; fixed in OXT-Beyond's engine (December 2026, #77)
 lcs: core/strings/characters-taken-out: TestAccentInTwoParts  # 9.6.3 takes a text for another one, or for no number, once a special character was taken out of it or its characters were counted; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/characters-taken-out: TestNumberTheSpaceWasTakenOutOf  # 9.6.3 takes a text for another one, or for no number, once a special character was taken out of it or its characters were counted; fixed in OXT-Beyond's engine (December 2026)

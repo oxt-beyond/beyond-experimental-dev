@@ -1,0 +1,100 @@
+# What a field makes of a text in RTF, for rtf-texts.livecodescript: the text, after the fonts and colours
+# that the test puts before each = the htmlText of the field (| is the end of a line)
+plain words = <p>plain words</p>
+one\par two\par three = <p>one</p>|<p>two</p>|<p>three</p>
+one\line two = <p>one</p>|<p>two</p>
+one\~two = <p>one</p>|<p>two</p>
+\b bold\b0  plain\i  italic\i0\ul  under\ulnone  none = <p><b>bold</b> plain<i> italic</i><u> under</u> none</p>
+\b\i both\plain  neither = <p><i><b>both</b></i> neither</p>
+\ul under\ul0  not = <p><u>under</u> not</p>
+\strike struck\strike0  not = <p><strike>struck</strike> not</p>
+\super up\nosupersub  flat = <p><sup shift="-4">up flat</sup></p>
+\super up\super0  flat = <p><sup shift="-4">up</sup> flat</p>
+\sub down\sub0  flat = <p><sub shift="4">down</sub> flat</p>
+\up6 up\up0  flat\dn6  down\dn0  flat = <p><sup shift="-4">up</sup> flat<sub shift="4"> down</sub> flat</p>
+\b1 one\b0 zero\b5 five = <p><b>one</b>zero<b>five</b></p>
+{\b in a group} after it = <p><b>in a group</b> after it</p>
+{\b{\i deep} less} none = <p><i><b>deep</b></i><b> less</b> none</p>
+\cf1 red\cf2  blue\cf0  none\cf9  no such = <p><font color="#FF0000">red</font><font color="#0080FF"> blue</font> none no such</p>
+\cf without a number = <p>without a number</p>
+\cb1 on red\cb2  on blue\cb0  none = <p><font bgcolor="#FF0000">on red</font><font bgcolor="#0080FF"> on blue</font> none</p>
+\highlight1 on red\highlight0  none = <p><font bgcolor="#FF0000">on red</font> none</p>
+\chcbpat2 on blue\chcbpat0  none = <p><font bgcolor="#0080FF">on blue</font> none</p>
+\f0 Arial\f1  Courier\f9  no such = <p><font face="Arial">Arial</font><font face="Courier"> Courier</font> no such</p>
+\f without a number = <p>without a number</p>
+\fs24 twelve\fs36  eighteen\fs0  none = <p><font size="16">twelve</font><font size="24"> eighteen</font> none</p>
+\fs without a number = <p>without a number</p>
+\f1\fs24\b\cf1 all\plain  none = <p><b><font face="Courier" size="16" color="#FF0000">all</font></b><font color="#FF0000"> none</font></p>
+a\tab b = <p>a&#9;b</p>
+a\b\tab b = <p>a<b>&#9;b</b></p>
+\bullet\lquote a\rquote\ldblquote b\rdblquote = <p>&bull;&lsquo;a&rsquo;&ldquo;b&rdquo;</p>
+\u233?\u8364 E = <p>&eacute;&euro;</p>
+\u233? = <p>&eacute;</p>
+\u-10179?\u-8704? = <p>&#128512;</p>
+\uc0\u233\u234 x = <p>&eacute;&ecirc;x</p>
+\uc2\u233 ab c = <p>&eacute; c</p>
+\uc x\u233?y = <p>x&eacute;y</p>
+\u x = <p>x</p>
+a\u8232?b\u8233?c = <p>a</p>|<p>?b</p>|<p>?c</p>
+\uc3\u8232?bcd = <p></p>|<p>?bcd</p>
+\'e9\'80\'93 = <p>&eacute;&euro;&ldquo;</p>
+\ansicpg\'e9 = <p>&eacute;</p>
+\ansicpg1251\f0\'c6\f1\'c6 = <p><font face="Arial">&AElig;</font><font face="Courier">&AElig;</font></p>
+\pc\ansi\'e9 = <p>&eacute;</p>
+\deff1 x = <p>x</p>
+\deff x = <p>x</p>
+\pard\qc middle\par\pard left = <p align="center">middle</p>|<p>left</p>
+\qr right\par\ql left = <p align="right">right</p>|<p>left</p>
+\li100\ri200\fi300 indents = <p firstindent="15" leftindent="5" rightindent="10">indents</p>
+\fi-100 hanging = <p firstindent="-5">hanging</p>
+\sb40\sa60 spaces = <p spaceabove="2" spacebelow="3">spaces</p>
+\li\ri\fi\sb\sa none = <p>none</p>
+\cbpat1 on red\par\pard none = <p bgcolor="#FF0000">on red</p>|<p>none</p>
+\cbpat2\brdrw20\brdrcf1\brdsp40 box\par\pard none = <p bgcolor="#0080FF" borderwidth="1" bordercolor="#FF0000" padding="2">box</p>|<p>none</p>
+\cbpat\brdrw\brdrcf\brdsp none = <p>none</p>
+\li-50\ri-50\sb-5\sa-5\brdrw-2\brdsp-3 less than nothing = <p leftindent="-2" rightindent="-2">less than nothing</p>
+\li40000\ri40000 a lot = <p leftindent="2000" rightindent="2000">a lot</p>
+\cbpat99 no such = <p>no such</p>
+a\cell b\cell\row c\cell d\cell\row = <p>a&#9;b</p>|<p>c&#9;d</p>
+\cell\cell\row = <p>&#9;</p>
+a\cell\b b\cell\row x = <p>a&#9;<b>b</b></p>|<p><b>x</b></p>
+a\cell\u233?\cell\row = <p>a&#9;&eacute;</p>
+a\cell\tab b\cell\row = <p>a&#9;&#9;b</p>
+\cell\par x = <p></p>|<p>&#9;x</p>
+a\row b = <p>a</p>|<p>b</p>
+{\*\unknown skipped}seen = <p>seen</p>
+{\header skipped}{\info{\title skipped}}{\stylesheet{\s0 skipped;}}seen = <p>seen</p>
+{\pict\pngblip 89504e47}seen = <p>seen</p>
+{\field{\*\fldinst{HYPERLINK "http://www.example.com"}}{\fldrslt the link}} after = <p><a href="http://www.example.com">the link</a> after</p>
+{\field{\*\fldinst HYPERLINK "http://www.example.com/a b"}{\fldrslt\ul\cf1 the link}} = <p><a href="http://www.example.com/a b"><u><font color="#FF0000">the link</font></u></a></p>
+{\field{\*\fldinst PAGE}{\fldrslt 7}} = <p>7</p>
+{\*\listtable{\list{\listlevel\levelnfc23{\leveltext\'01\'b7;}}\listid1}{\list{\listlevel\levelnfc0{\leveltext\'02\'00.;}}\listid2}{\list{\listlevel\levelnfc4{\leveltext\'02\'00.;}}{\listlevel\levelnfc2{\leveltext\'02\'01.;}}\listid3}}{\*\listoverridetable{\listoverride\listid1\ls1}{\listoverride\listid2\ls2}{\listoverride\listid3\ls3}}\ls1\ilvl0 disc\par\ls2 number\par\ls3\ilvl0 letter\par\ilvl1 roman\par\ilvl9 deep\par\ls9 no such\par\pard none = <ul type="disc">|<li>|<p>disc</p>|</li>|</ul><ol type="1">|<li>|<p>number</p>|</li>|</ol><ol type="a">|<li>|<p>letter</p>|</li>|<ol type="i">|<li>|<p>roman</p>|</li>|<li>|<p>deep</p>|</li>|</ol></ol><p>no such</p>|<p>none</p>
+{\*\listtable{\list{\listlevel\levelnfc0{\leveltext\'02\'00.;}}\listid2}}{\*\listoverridetable{\listoverride\listid2\ls1}}{\listtext 1.\tab}\ls1\ilvl0 one\par{\listtext 2.\tab}two = <ol type="1">|<li>|<p>one</p>|</li>|<li>|<p>two</p>|</li>|</ol>
+{\pntext 1.\tab}{\*\pn\pnlvlblt\pndec}one\par two = <ol type="1">|<ol type="1">|<li>|<p>one</p>|</li>|<li>|<p>two</p>|</li>|</ol></ol>
+{\*\pn\pnlvlbody\pndec{\pntxta.}}one\par two = <ol type="1">|<ol type="1">|<li>|<p>one</p>|</li>|<li>|<p>two</p>|</li>|</ol></ol>
+\bin3 {}\after = <p>{}\after</p>
+\bin0 x = <p>x</p>
+a{\b b = <p>a<b>b</b></p>
+a}b = <p></p>
+a\{b\}c\\d = <p>a{b}c\d</p>
+a\~b\_c\-d = <p>abcd</p>
+\unknown7 x = <p>x</p>
+\parx y = <p>y</p>
+one\par = <p>one</p>
+\par\par x = <p></p>|<p></p>|<p>x</p>
+a\par\b\par c = <p>a</p>|<p></p>|<p><b>c</b></p>
+\b\par = <p></p>
+\pard\par x = <p></p>|<p>x</p>
+\b a\par b\b0 c\par d = <p><b>a</b></p>|<p><b>b</b>c</p>|<p>d</p>
+#
+# Other code pages than Windows' Latin 1. (The engine for Android knows none)
+\f2\'e1\'e2\'f9 = <p><font face="Greek">&alpha;&beta;&omega;</font></p>
+\f3\'8e\'8f = <p><font face="Mac">&eacute;&egrave;</font></p>
+\f4\'c6\'e8 = <p><font face="Russian">&#1046;&#1080;</font></p>
+\f6\'82\'84 = <p><font face="Dos">&eacute;&auml;</font></p>
+\f2\'e1\f0\'e1 = <p><font face="Greek">&alpha;</font><font face="Arial">&aacute;</font></p>
+\mac\'8e = <p>&eacute;</p>
+\pc\'82 = <p>&eacute;</p>
+\pca\'9b = <p>&oslash;</p>
+\ansicpg1251\'c6 = <p>&#1046;</p>
+\ansicpg1253\'e1 = <p>&alpha;</p>

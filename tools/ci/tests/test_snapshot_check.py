@@ -268,6 +268,24 @@ class AMac(unittest.TestCase):
                 self.stand_in.clear()
         self.assertEqual(self.stand_in.happened[3:], ['no desktop'])
 
+    def later(self, platform, *windows):
+        """How often the windows are looked at, when they come as in this list"""
+        self.stand_in.platform = platform
+        with mock.patch.object(self.stand_in, 'windows', side_effect=windows) as seen, mock.patch.object(time, 'sleep'):
+            self.stand_in.later('snapshotCheckTake ""')
+        self.assertEqual(self.stand_in.happened, ['windowCheckLater "snapshotCheckTake " & quote & "" & quote & ""'])
+        return seen.call_count
+
+    def test_the_user_begins_once_the_engine_waits_for_them(self):
+        self.assertEqual(self.later('mac', ['Main'], ['Main'], ['Main'], ['', 'Main']), 4)
+
+    def test_elsewhere_there_is_no_window_to_wait_for(self):
+        self.assertEqual(self.later('linux'), 0)
+
+    def test_an_engine_that_does_not_wait_for_the_user(self):
+        with self.assertRaises(sn.Wrong):
+            self.later('mac', *[['Main']] * 101)
+
     def test_the_other_program_knows_what_it_is_told(self):
         peer = read(os.path.join(CI, 'mac_peer.mm'))
         for _, actions in sn.of_a_mac(False):

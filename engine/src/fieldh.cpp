@@ -839,6 +839,13 @@ OXTParagraph *OXTField::texttoparagraphs(OXTStringRef p_text)
 	return t_paragraphs;
 }
 
+// A colour of an OXTTextParagraph, or of an OXTTextBlock, has its red in the lowest byte on every
+// system. A paragraph's own are pixels, which have their blue there on Windows.
+static uint32_t pixel_of_text_color(uint32_t p_color)
+{
+	return OXTGPixelPack(kOXTGPixelFormatNative, p_color & 0xff, (p_color >> 8) & 0xff, (p_color >> 16) & 0xff, p_color >> 24);
+}
+
 bool OXTField::converttoparagraphs(void *p_context, const OXTTextParagraph *p_paragraph, const OXTTextBlock *p_block)
 {
 	OXTParagraph *t_paragraphs;
@@ -883,9 +890,9 @@ bool OXTField::converttoparagraphs(void *p_context, const OXTTextParagraph *p_pa
 			if (p_paragraph -> space_below != 0)
 				t_style . space_below = p_paragraph -> space_below, t_style . has_space_below = true, t_count += 1;
 			if (p_paragraph -> background_color != 0xffffffff)
-				t_style . background_color = p_paragraph -> background_color, t_style . has_background_color = true, t_count += 1;
+				t_style . background_color = pixel_of_text_color(p_paragraph -> background_color), t_style . has_background_color = true, t_count += 1;
 			if (p_paragraph -> border_color != 0xffffffff)
-				t_style . border_color = p_paragraph -> border_color, t_style . has_border_color = true, t_count += 1;
+				t_style . border_color = pixel_of_text_color(p_paragraph -> border_color), t_style . has_border_color = true, t_count += 1;
             if (p_paragraph -> metadata != nil && !OXTStringIsEmpty(p_paragraph -> metadata))
 				t_style . metadata = p_paragraph -> metadata, t_style . has_metadata = true, t_count += 1;
             else
