@@ -578,6 +578,7 @@ on TestCanvasTextBounds
          item 1 of tLayout is 0 and item 2 of tLayout < -10 and item 3 of tLayout > 20 and item 4 of tLayout > 0
    TestAssertIs "a text has the same bounds on a canvas that has its font", ItemsOf(tBounds[2]), tLayout
    put ItemsOf(tBounds[3]) into tImage
+   TestDiagnostic "the bounds are" && tLayout & ", what is drawn is" && tImage
    TestAssert "what is drawn of a text is inside its bounds", \
          item 2 of tImage >= item 2 of tLayout and item 4 of tImage <= item 4 of tLayout and item 3 of tImage > 20
    TestAssertIs "what is drawn is the same on a canvas that has the font", ItemsOf(tBounds[4]), tImage
