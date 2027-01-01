@@ -888,7 +888,7 @@ void OXTEngineExecWaitFor(OXTExecContext& ctxt, double p_delay, int p_units, boo
 	OXTU_play();
 	if (p_units == F_UNDEFINED)
 	{
-		if (OXTscreen->wait(p_delay, p_messages, p_messages) || OXTEngineAreScriptsAborted())
+		if (OXTscreen->waitforscript(p_delay, p_messages, p_messages) || OXTEngineAreScriptsAborted())
 			ctxt . LegacyThrow(EE_WAIT_ABORT);
 		return;
 	}
@@ -927,7 +927,7 @@ void OXTEngineExecWaitUntil(OXTExecContext& ctxt, OXTExpression *p_condition, bo
         if (t_stop == true)
 			return;
 
-		if (OXTscreen->wait(WAIT_INTERVAL, p_messages, True))
+		if (OXTscreen->waitforscript(WAIT_INTERVAL, p_messages, True))
 		{
 			ctxt . LegacyThrow(EE_WAIT_ABORT);
 			return;
@@ -949,7 +949,7 @@ void OXTEngineExecWaitWhile(OXTExecContext& ctxt, OXTExpression *p_condition, bo
         if (t_continue == false)
 			return;
 
-		if (OXTscreen->wait(WAIT_INTERVAL, p_messages, True))
+		if (OXTscreen->waitforscript(WAIT_INTERVAL, p_messages, True))
 		{
 			ctxt . LegacyThrow(EE_WAIT_ABORT);
 			return;
