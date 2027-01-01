@@ -75,7 +75,7 @@ if 'rest' in part:
     show('new, sheet, typed', 'ask file "Where?" with %s as sheet' % at('save/name.txt'), 'other', R, kind='sheet')
     show('new, there already', 'ask file "Where?" with ' + at('save/there.txt'), R)
     show('the last folder', 'answer file "Which?"', DOWN, R)
-test.close()
 if 'colour' in part:
     for what, keys in (('Return by System Events', (('key code 36',),)), ('Return', (R,)), ('Enter', (76,)), ('Return twice', (R, R)), ('Escape', (E,)), ('a Tab and Return', (TAB, R))):
         show('colour: ' + what, 'answer color with "10,120,230"', *keys, kind='colours')
+test.close()
