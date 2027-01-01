@@ -232,11 +232,14 @@ inline bool DBBuffer::append(const char *p_bytes, size_t p_count)
 
 ///////////////////////////////////////////////////////////////////////////////
 
-class CDBConnection: public DBConnection2
+class CDBConnection: public DBConnection3
 {
 public:
 	CDBConnection();
 	virtual ~CDBConnection();
+
+	// (For the databases that are no files, whose version is 2)
+	Bool connectToFile(const char *, char **args, int numargs) { return connect(args, numargs); }
 
 	DBList *getCursorList();
 	int getConnectionType();

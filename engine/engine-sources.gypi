@@ -939,7 +939,6 @@
 			'src/desktop-menu.cpp',
 			'src/desktop-image.cpp',
 			'src/desktop-ans.cpp',
-			'src/legacy_spec.cpp',
 			
 			# Group "Platform"
 			'src/platform.h',

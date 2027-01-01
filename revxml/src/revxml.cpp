@@ -26,6 +26,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <vector>
 
 #include <revolution/external.h>
+#include <revolution/owned.h>
 #include <revolution/support.h>
 #include <libxml/xpath.h>
 #include <libxml/parserInternals.h>
@@ -326,17 +327,48 @@ static Bool REVXMLinited = False;
 
 #define simpleparse(a,b,c) (((b > a) | (c < a))?True:False)
 
-// The path of a file for libxml2 or libxslt to open, in UTF-8, in a new
-//   buffer. The engine passes revXML's arguments in the native encoding
-//   (Windows-1252 on Windows, ISO-8859-1 on Linux), and libxml2 2.15 opens
-//   files on Windows only through UTF-8: its 2.9 build fell back to the
-//   native encoding. So convert the path, as revdb does for SQLite (bug
-//   6429). On Linux that also opens files with accented names, which the
-//   engine names in UTF-8; on macOS the path was already UTF-8.
-// A script that worked around the old build on Linux passes a path that
-//   is UTF-8 already, which the conversion encodes a second time: when the
-//   converted path opens nothing and the path as given opens a file, the
-//   path as given is used (it is UTF-8, as libxml2 needs).
+// The handlers that are given the path of a file are declared for UTF-8
+//   (see the end of this file), so that it can have any letter: the native
+//   encoding, in which the engine passes the arguments of all the others
+//   (Windows-1252 on Windows, ISO-8859-1 on Linux), has those of one
+//   alphabet only.
+
+// p_string, which is in UTF-8, as the other handlers get it, or NULL if
+//   there is no memory for it. The engine owns it, until the handler is done.
+static const char *revxml_native_from_utf8(const char *p_string)
+{
+	int t_success;
+	const char *t_native;
+	t_native = ConvertCStringToNativeFromUTF8(p_string, &t_success);
+	return t_success != EXTERNAL_FAILURE ? t_native : NULL;
+}
+
+// What such a handler gives back, out of what it gave as one of the others
+//   (which this frees): the script gets each of its bytes as a char, and can
+//   decode them, as it does with every text that revXML has from libxml2.
+static char *revxml_result_in_utf8(char *p_result)
+{
+	if (p_result == NULL)
+		return NULL;
+
+	const char *t_char;
+	for (t_char = p_result; *t_char != '\0' && (unsigned char)*t_char < 0x80; t_char++)
+		;
+	if (*t_char == '\0')
+		return p_result;
+
+	int t_success;
+	const char *t_string;
+	char *t_result;
+	t_string = ConvertCStringFromNativeToUTF8(p_result, &t_success);
+	t_result = istrdup(t_success != EXTERNAL_FAILURE ? t_string : xmlerrors[XMLERR_NOMEMORY]);
+	free(p_result);
+	return t_result;
+}
+
+// Whether there is a file for libxml2 or libxslt to open. They take its
+//   path in UTF-8: libxml2 2.15 on Windows too, where its 2.9 build fell
+//   back to the native encoding.
 static bool revxml_path_opens(const char *p_path)
 {
 	// libxml2's own open (on Windows, the path is UTF-8 there too);
@@ -407,34 +439,54 @@ static const char *revxml_file_url_path(const char *p_url)
 	return revxml_path_from_file_url(t_path);
 }
 
-// The path that p_path is in full, or p_path itself when there is none
-//   ("~name/doc.xml" where no user has that name), which then opens nothing.
-//   It is the caller's to free with free.
-static char *revxml_resolve_path(const char *p_path)
+// The path by which a file is there that older versions found, out of what
+//   the native encoding has of its path, or NULL if there is none. They had
+//   that only: a letter that the encoding hasn't was a "?" in it, and a
+//   letter with an accent of its own was the one letter that both make. And
+//   a script that got past an older version still, which took the native
+//   bytes for UTF-8, passes a path that it has encoded by itself.
+static char *revxml_older_path(const char *p_native_path)
 {
-	char *t_path;
-	t_path = os_path_resolve(p_path);
-	return t_path != NULL ? t_path : istrdup(p_path);
+	ExternalOwned<char> t_given(os_path_resolve(p_native_path));
+	if (!t_given)
+		return NULL;
+	ExternalOwned<char> t_path(os_path_to_native_utf8(t_given.get()));
+	if (t_path && revxml_path_opens(t_path.get()))
+		return t_path.release();
+	return revxml_path_opens(t_given.get()) ? t_given.release() : NULL;
 }
 
+// The path of a file, as a script gives it and in UTF-8, for libxml2 or
+//   libxslt to open, in a new buffer
 static char *revxml_path_for_libxml(const char *p_path)
 {
 	char *t_path;
-	const char *t_literal;
+	const char *t_literal, *t_native;
 	if (p_path == NULL)
 		return NULL;
-	if (revxml_network_url(p_path))
-		return revxml_url_for_libxml(p_path);
-	t_path = os_path_to_native_utf8(p_path);
-	if (t_path != NULL && strcmp(t_path, p_path) != 0 &&
-		!revxml_path_opens(t_path) && revxml_path_opens(p_path))
+	// OK-2008-01-08 : Bug 5702. Resolve ~ characters in the path. (There is
+	//   none for "~name/doc.xml" where no user has that name: p_path itself
+	//   then opens nothing)
+	t_path = os_path_resolve_utf8(p_path);
+	if (t_path == NULL)
+		return istrdup(p_path);
+	if (revxml_network_url(t_path))
 	{
-		char *t_given;
-		t_given = istrdup(p_path);
-		if (t_given != NULL)
+		char *t_url;
+		t_native = revxml_native_from_utf8(t_path);
+		t_url = t_native != NULL ? revxml_url_for_libxml(t_native) : NULL;
+		free(t_path);
+		return t_url;
+	}
+	t_native = revxml_native_from_utf8(p_path);
+	if (t_native != NULL && strcmp(t_native, p_path) != 0 && !revxml_path_opens(t_path))
+	{
+		char *t_older;
+		t_older = revxml_older_path(t_native);
+		if (t_older != NULL)
 		{
 			free(t_path);
-			t_path = t_given;
+			t_path = t_older;
 		}
 	}
 	// A file: URL with a '%' in its path that names a file as it is written
@@ -744,7 +796,7 @@ void XML_NewDocumentFromFile(char *args[], int nargs, char **retstring,
 	}
 	if (!*error)
 	{
-		if (!SecurityCanAccessFile(args[0]))
+		if (!SecurityCanAccessFileUTF8(args[0]))
 		{
 			*error = True;
 			result = istrdup(xmlerrors[XMLERR_NOFILEPERMS]);
@@ -762,14 +814,8 @@ void XML_NewDocumentFromFile(char *args[], int nargs, char **retstring,
 			sendmessages = util_strnicmp(args[3],"TRUE",4) == 0;
 		CXMLDocument::allowcallbacks = sendmessages;
 		CXMLDocument::buildtree = buildtree;
-		
-		// OK-2008-01-08 : Bug 5702. Resolve ~ characters in the path
-		char *t_resolved_path;
-		t_resolved_path = revxml_resolve_path(args[0]);
-
-		// OK-2007-12-18 : Bug 4905. New path_to_native function declared which allocates a new path buffer.
 		char *t_native_path;
-		t_native_path = revxml_path_for_libxml(t_resolved_path);
+		t_native_path = revxml_path_for_libxml(args[0]);
 
 		if (newdoc == NULL || t_native_path == NULL)
 		{
@@ -796,14 +842,9 @@ void XML_NewDocumentFromFile(char *args[], int nargs, char **retstring,
 			delete newdoc;
 		}
 		free(t_native_path);
-		// OXT-Beyond: os_path_resolve's path is freed with free on every
-		//   platform (support.h); this delete[] matched only Linux's, which
-		//   new[] made, and the two other frees of it in this file are free.
-		free(t_resolved_path);
-		
 	}
 	// A tree or an error: there is no result only when there was no memory for it.
-	*retstring = (result != NULL ? result : istrdup(xmlerrors[XMLERR_NOMEMORY]));
+	*retstring = revxml_result_in_utf8(result != NULL ? result : istrdup(xmlerrors[XMLERR_NOMEMORY]));
 }
 
 //HS-2010-10-11: [[ Bug 7586 ]] Reinstate libxml2 to create name spaces. Implement new liveCode commands to suppress name space creation.
@@ -3202,10 +3243,8 @@ void XML_xsltLoadStylesheetFromFile(char *args[], int nargs, char **retstring, B
 	{
 		// MW-2013-09-11: [[ RevXmlXslt ]] Resolve the input path using the
 		//   standard LiveCode convention.
-		char *t_resolved_path;
-		t_resolved_path = revxml_resolve_path(args[0]);
 		char *t_native_path;
-		t_native_path = revxml_path_for_libxml(t_resolved_path);
+		t_native_path = revxml_path_for_libxml(args[0]);
 		
 		cur = xsltParseStylesheetFile((const xmlChar *)t_native_path);
 		if (NULL != cur)
@@ -3219,7 +3258,6 @@ void XML_xsltLoadStylesheetFromFile(char *args[], int nargs, char **retstring, B
 		}
 		
 		free(t_native_path);
-		free(t_resolved_path);
 	}
 	// only one argument permitted
 	else
@@ -3401,10 +3439,8 @@ void XML_xsltApplyStylesheetFile(char *args[], int nargs, char **retstring, Bool
 			{
 				// MW-2013-09-11: [[ RevXmlXslt ]] Resolve the input path using the
 				//   standard LiveCode convention.
-				char *t_resolved_path;
-				t_resolved_path = revxml_resolve_path(args[1]);
 				char *t_native_path;
-				t_native_path = revxml_path_for_libxml(t_resolved_path);
+				t_native_path = revxml_path_for_libxml(args[1]);
 				
 				cur = xsltParseStylesheetFile((const xmlChar *)t_native_path);
 				if (NULL != cur)
@@ -3422,6 +3458,8 @@ void XML_xsltApplyStylesheetFile(char *args[], int nargs, char **retstring, Bool
 
 					*retstring = revxml_text_of_result(res, cur);
 
+					*retstring = revxml_result_in_utf8(*retstring);
+
 					// free the xsltStylesheetPtr we just created
 					xsltFreeStylesheet(cur);
 					// free the xml document - we're done with it
@@ -3432,7 +3470,6 @@ void XML_xsltApplyStylesheetFile(char *args[], int nargs, char **retstring, Bool
 					*retstring = istrdup(xmlerrors[XPATHERR_BADDOCPOINTER]);
 				
 				free(t_native_path);
-				free(t_resolved_path);
 			}
 			// couldn't dereference the xml document
 			else
@@ -3454,8 +3491,8 @@ EXTERNAL_BEGIN_DECLARATIONS("revXML")
 //HS-2010-10-11: [[ Bug 7586 ]] Reinstate libxml2 to create name spaces. Implement new liveCode commands to suppress name space creation.
 	EXTERNAL_DECLARE_FUNCTION("oxtCreateXMLTree", XML_NewDocumentNS)
     EXTERNAL_DECLARE_FUNCTION("oxtCreateXMLTreeWithNamespaces", XML_NewDocumentNNS)
-    EXTERNAL_DECLARE_FUNCTION("oxtCreateXMLTreeFromFile", XML_NewDocumentFromFileNS)
-    EXTERNAL_DECLARE_FUNCTION("oxtCreateXMLTreeFromFileWithNamespaces", XML_NewDocumentFromFileNNS)
+    EXTERNAL_DECLARE_FUNCTION_UTF8("oxtCreateXMLTreeFromFile", XML_NewDocumentFromFileNS)
+    EXTERNAL_DECLARE_FUNCTION_UTF8("oxtCreateXMLTreeFromFileWithNamespaces", XML_NewDocumentFromFileNNS)
 
     EXTERNAL_DECLARE_FUNCTION("oxtXMLText", revxml_read<XML_GetDocText>)
 	EXTERNAL_DECLARE_FUNCTION("oxtXMLTrees", revxml_read<XML_Documents>)
@@ -3497,8 +3534,8 @@ EXTERNAL_BEGIN_DECLARATIONS("revXML")
 	// propose deprecating the old keywords
 	EXTERNAL_DECLARE_FUNCTION("oxtXMLCreateTree", XML_NewDocumentNS)
     	EXTERNAL_DECLARE_FUNCTION("oxtXMLCreateTreeWithNamespaces", XML_NewDocumentNNS)
-    	EXTERNAL_DECLARE_FUNCTION("oxtXMLCreateTreeFromFile", XML_NewDocumentFromFileNS)
-    	EXTERNAL_DECLARE_FUNCTION("oxtXMLCreateTreeFromFileWithNamespaces", XML_NewDocumentFromFileNNS)
+    	EXTERNAL_DECLARE_FUNCTION_UTF8("oxtXMLCreateTreeFromFile", XML_NewDocumentFromFileNS)
+    	EXTERNAL_DECLARE_FUNCTION_UTF8("oxtXMLCreateTreeFromFileWithNamespaces", XML_NewDocumentFromFileNNS)
 	EXTERNAL_DECLARE_COMMAND("oxtXMLDeleteTree", XML_FreeDocument)
 	EXTERNAL_DECLARE_COMMAND("oxtXMLAppend", XML_AddXML)
 	EXTERNAL_DECLARE_COMMAND("oxtXMLDeleteAllTrees", XML_FreeAll)
@@ -3525,8 +3562,8 @@ EXTERNAL_BEGIN_DECLARATIONS("revXML")
 //HS-2010-10-11: [[ Bug 7586 ]] Reinstate libxml2 to create name spaces. Implement new liveCode commands to suppress name space creation.
 	EXTERNAL_DECLARE_FUNCTION("revCreateXMLTree", XML_NewDocumentNS)
     EXTERNAL_DECLARE_FUNCTION("revCreateXMLTreeWithNamespaces", XML_NewDocumentNNS)
-    EXTERNAL_DECLARE_FUNCTION("revCreateXMLTreeFromFile", XML_NewDocumentFromFileNS)
-    EXTERNAL_DECLARE_FUNCTION("revCreateXMLTreeFromFileWithNamespaces", XML_NewDocumentFromFileNNS)
+    EXTERNAL_DECLARE_FUNCTION_UTF8("revCreateXMLTreeFromFile", XML_NewDocumentFromFileNS)
+    EXTERNAL_DECLARE_FUNCTION_UTF8("revCreateXMLTreeFromFileWithNamespaces", XML_NewDocumentFromFileNNS)
 
     EXTERNAL_DECLARE_FUNCTION("revXMLText", revxml_read<XML_GetDocText>)
 	EXTERNAL_DECLARE_FUNCTION("revXMLTrees", revxml_read<XML_Documents>)
@@ -3568,8 +3605,8 @@ EXTERNAL_BEGIN_DECLARATIONS("revXML")
 	// propose deprecating the old keywords
 	EXTERNAL_DECLARE_FUNCTION("revXMLCreateTree", XML_NewDocumentNS)
     	EXTERNAL_DECLARE_FUNCTION("revXMLCreateTreeWithNamespaces", XML_NewDocumentNNS)
-    	EXTERNAL_DECLARE_FUNCTION("revXMLCreateTreeFromFile", XML_NewDocumentFromFileNS)
-    	EXTERNAL_DECLARE_FUNCTION("revXMLCreateTreeFromFileWithNamespaces", XML_NewDocumentFromFileNNS)
+    	EXTERNAL_DECLARE_FUNCTION_UTF8("revXMLCreateTreeFromFile", XML_NewDocumentFromFileNS)
+    	EXTERNAL_DECLARE_FUNCTION_UTF8("revXMLCreateTreeFromFileWithNamespaces", XML_NewDocumentFromFileNNS)
 	EXTERNAL_DECLARE_COMMAND("revXMLDeleteTree", XML_FreeDocument)
 	EXTERNAL_DECLARE_COMMAND("revXMLAppend", XML_AddXML)
 	EXTERNAL_DECLARE_COMMAND("revXMLDeleteAllTrees", XML_FreeAll)
@@ -3589,8 +3626,8 @@ EXTERNAL_BEGIN_DECLARATIONS("revXML")
 
 // MDW-2013-08-09: [[ RevXmlXslt ]]
 	EXTERNAL_DECLARE_FUNCTION("xsltApplyStylesheet", revxml_read<XML_xsltApplyStylesheet>)
-	EXTERNAL_DECLARE_FUNCTION("xsltApplyStylesheetFile", revxml_read<XML_xsltApplyStylesheetFile>)
+	EXTERNAL_DECLARE_FUNCTION_UTF8("xsltApplyStylesheetFile", revxml_read<XML_xsltApplyStylesheetFile>)
 	EXTERNAL_DECLARE_FUNCTION("xsltLoadStylesheet", revxml_read<XML_xsltLoadStylesheet>)
-	EXTERNAL_DECLARE_FUNCTION("xsltLoadStylesheetFromFile", revxml_read<XML_xsltLoadStylesheetFromFile>)
+	EXTERNAL_DECLARE_FUNCTION_UTF8("xsltLoadStylesheetFromFile", revxml_read<XML_xsltLoadStylesheetFromFile>)
 //	EXTERNAL_DECLARE_COMMAND("xsltFreeStylesheet", XML_xsltFreeStylesheet)
 EXTERNAL_END_DECLARATIONS

@@ -38,14 +38,16 @@ end theRunner
 private command runATestIn pFolder, pThen
    local tFile
    put pFolder & ".livecodescript" into tFile
-   put "script" && quote & "TestRunnerInner" & quote & return & \
+   -- (in UTF-8, after the mark that says so: the folder's name can have any
+   -- letter in it, as the user's name can)
+   put numToByte(0xEF) & numToByte(0xBB) & numToByte(0xBF) & textEncode("script" && quote & "TestRunnerInner" & quote & return & \
          "on TestInner" & return & \
          "   local tFolder" & return & \
          "   put" && quote & pFolder & quote && "into tFolder" & return & \
          "   create folder tFolder" & return & \
          "   set the defaultFolder to tFolder" & return & \
          "   " & pThen & return & \
-         "end TestInner" & return into url ("file:" & tFile)
+         "end TestInner" & return, "UTF-8") into url ("binfile:" & tFile)
    dispatch "TestRunnerInvokeTestCommand" to theRunner() with tFile, "TestInner"
    delete file tFile
 end runATestIn
