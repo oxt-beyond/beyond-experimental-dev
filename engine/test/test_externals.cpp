@@ -38,6 +38,11 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "../../libexternal/include/revolution/scripttext.h"
 
 #include <cstring>
+#include <map>
+
+#if defined(__HAS_CORE_FOUNDATION__)
+#include <CoreFoundation/CoreFoundation.h>
+#endif
 
 // The older table. (Its type is in externalv0.cpp, and in the source of each external)
 typedef char *(*OlderCall)(const char *arg1, const char *arg2, const char *arg3, int *retval);
@@ -201,11 +206,8 @@ public:
 	{
 		OXTExternalVariableRef t_element = nil;
 		ASSERT_EQ(kOXTExternalErrorNone, engine.variable_lookup_key(m_variable, kOXTExternalValueOptionAsCString, &p_key, true, &t_element));
-		engine.variable_release(t_element);
-		// (What the lookup gives is a copy, so the element itself is set as the engine does)
-		OXTAutoStringRef t_text;
-		ASSERT_TRUE(OXTStringCreateWithCString(p_text, &t_text));
-		ASSERT_TRUE(OXTArrayStoreValue((OXTArrayRef)m_variable->GetValueRef(), false, OXTNAME(p_key), *t_text));
+		EXPECT_EQ(kOXTExternalErrorNone, engine.variable_store(t_element, kOXTExternalValueOptionAsCString, &p_text));
+		EXPECT_EQ(kOXTExternalErrorNone, engine.variable_release(t_element));
 	}
 
 private:
@@ -506,6 +508,59 @@ TEST_F(externals, variable_gives_a_number_as_another_kind)
 	EXPECT_EQ("1234.5", t_number.text(kOXTExternalValueOptionCompactNumberFormat));
 }
 
+#if defined(__HAS_CORE_FOUNDATION__)
+// What an external that is made with lcidlc gives on a Mac: an NSNumber, an NSString and so on,
+// which the plain C of the system has as these
+template <class T> OXTExternalError store_of_mac(const Variable& p_variable, OXTExternalValueOptions p_options, T p_value)
+{
+	return engine.variable_store(p_variable, p_options, &p_value);
+}
+
+template <class T> OXTExternalError append_of_mac(const Variable& p_variable, OXTExternalValueOptions p_options, T p_value)
+{
+	return engine.variable_append(p_variable, p_options, &p_value);
+}
+
+TEST_F(externals, variable_has_what_a_mac_gives)
+{
+	Variable t_variable("before");
+	int t_whole = -7;
+	double t_half = 7.5;
+	OXTAutoCustomPointer<const void, CFRelease> t_seven(CFNumberCreate(nil, kCFNumberIntType, &t_whole));
+	OXTAutoCustomPointer<const void, CFRelease> t_real(CFNumberCreate(nil, kCFNumberDoubleType, &t_half));
+	OXTAutoCustomPointer<const void, CFRelease> t_text(CFStringCreateWithCString(nil, "text", kCFStringEncodingUTF8));
+	OXTAutoCustomPointer<const void, CFRelease> t_bytes(CFDataCreate(nil, (const UInt8 *)"bytes", 5));
+
+	EXPECT_EQ(kOXTExternalErrorNone, store_of_mac(t_variable, kOXTExternalValueOptionAsNSNumber, *t_seven));
+	EXPECT_EQ("-7", t_variable.text());
+	EXPECT_EQ(kOXTExternalErrorNone, store_of_mac(t_variable, kOXTExternalValueOptionAsNSNumber, *t_real));
+	EXPECT_EQ("7.5", t_variable.text());
+	EXPECT_EQ(kOXTExternalErrorNone, store_of_mac(t_variable, kOXTExternalValueOptionAsNSString, *t_text));
+	EXPECT_EQ("text", t_variable.text());
+	EXPECT_EQ(kOXTExternalErrorNone, store_of_mac(t_variable, kOXTExternalValueOptionAsNSData, *t_bytes));
+	EXPECT_EQ("bytes", t_variable.text());
+
+	// A yes, which is [NSNumber numberWithBool: YES], was a random number, and so was nil
+	EXPECT_EQ(kOXTExternalErrorNone, store_of_mac(t_variable, kOXTExternalValueOptionAsNSNumber, kCFBooleanTrue));
+	EXPECT_EQ("1", t_variable.text());
+	EXPECT_EQ(kOXTExternalErrorNone, store_of_mac(t_variable, kOXTExternalValueOptionAsNSNumber, kCFBooleanFalse));
+	EXPECT_EQ("0", t_variable.text());
+	for (OXTExternalValueOptions t_as : { kOXTExternalValueOptionAsNSNumber, kOXTExternalValueOptionAsNSString, kOXTExternalValueOptionAsNSData })
+	{
+		t_variable.store("before");
+		EXPECT_EQ(kOXTExternalErrorNone, store_of_mac<const void *>(t_variable, t_as, nil));
+		EXPECT_EQ("", t_variable.text());
+	}
+
+	// They are the same at the end of another text
+	t_variable.store("a");
+	EXPECT_EQ(kOXTExternalErrorNone, append_of_mac(t_variable, kOXTExternalValueOptionAsNSNumber, *t_seven));
+	EXPECT_EQ(kOXTExternalErrorNone, append_of_mac(t_variable, kOXTExternalValueOptionAsNSString, *t_text));
+	EXPECT_EQ(kOXTExternalErrorNone, append_of_mac(t_variable, kOXTExternalValueOptionAsNSNumber, kCFBooleanTrue));
+	EXPECT_EQ("a-7text1", t_variable.text());
+}
+#endif
+
 TEST_F(externals, variable_says_what_it_is)
 {
 	Variable t_variable("text");
@@ -707,12 +762,34 @@ TEST_F(externals, text_has_no_elements)
 	OXTExternalVariableIteratorRef t_iterator = &t_count;
 	EXPECT_EQ(kOXTExternalErrorNotAnArray, engine.variable_count_keys(t_variable, &t_count));
 	EXPECT_EQ(kOXTExternalErrorNotAnArray, engine.variable_lookup_key(t_variable, kOXTExternalValueOptionAsCString, &t_key, true, &t_element));
+	EXPECT_EQ(nullptr, t_element);
 	EXPECT_EQ(kOXTExternalErrorNotAnArray, engine.variable_remove_key(t_variable, kOXTExternalValueOptionAsCString, &t_key));
 	EXPECT_EQ(kOXTExternalErrorNotAnArray, engine.variable_iterate_keys(t_variable, &t_iterator, kOXTExternalValueOptionAsCString, &t_key, &t_element));
 	EXPECT_EQ(nullptr, t_iterator);
 	EXPECT_EQ(kOXTExternalErrorNone, engine.variable_iterate_keys(t_empty, &t_iterator, kOXTExternalValueOptionAsCString, &t_key, &t_element));
 	EXPECT_EQ(nullptr, t_iterator);
 	EXPECT_EQ(kOXTExternalErrorNoIterator, engine.variable_iterate_keys(t_empty, nil, kOXTExternalValueOptionAsCString, &t_key, &t_element));
+}
+
+TEST_F(externals, what_is_no_element_is_not_there_to_be_released)
+{
+	// An external made with lcidlc looks up one key after the other in the same place, which has
+	// the script's variable at first. When that fails it releases what is there
+	Variable t_variable("text");
+	const char *t_key = "pear";
+	OXTExternalVariableRef t_place = t_variable;
+	EXPECT_EQ(kOXTExternalErrorNotAnArray, engine.variable_lookup_key(t_place, kOXTExternalValueOptionAsCString, &t_key, true, &t_place));
+	EXPECT_EQ(nullptr, t_place);
+	EXPECT_EQ("text", t_variable.text());
+
+	Variable t_array;
+	t_place = t_array;
+	ASSERT_EQ(kOXTExternalErrorNone, engine.variable_lookup_key(t_place, kOXTExternalValueOptionAsCString, &t_key, true, &t_place));
+	OXTExternalVariableRef t_element = t_place;
+	ASSERT_EQ(kOXTExternalErrorNone, engine.variable_store(t_element, kOXTExternalValueOptionAsVariable, (OXTExternalVariableRef)t_variable));
+	EXPECT_EQ(kOXTExternalErrorNotAnArray, engine.variable_lookup_key(t_place, kOXTExternalValueOptionAsCString, &t_key, true, &t_place));
+	EXPECT_EQ(t_element, t_place);
+	EXPECT_EQ(kOXTExternalErrorNone, engine.variable_release(t_place));
 }
 
 TEST_F(externals, nothing_is_no_variable)
@@ -739,6 +816,443 @@ TEST_F(externals, nothing_is_no_variable)
 	EXPECT_EQ(kOXTExternalErrorNoVariable, engine.variable_iterate_keys(nil, &t_iterator, kOXTExternalValueOptionAsCString, &t_value, &t_element));
 	EXPECT_EQ(kOXTExternalErrorNoVariable, engine.variable_remove_key(nil, kOXTExternalValueOptionAsCString, &t_value));
 	EXPECT_EQ(kOXTExternalErrorNoVariable, engine.variable_lookup_key(nil, kOXTExternalValueOptionAsCString, &t_value, false, &t_element));
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// The newer table: an array, its elements, and what others have of it
+
+namespace
+{
+
+// A value as text. An array has its keys in order: {a=1 in={x=3}}
+std::string shown(OXTValueRef p_value)
+{
+	if (!OXTValueIsArray(p_value))
+	{
+		OXTAutoStringRef t_text;
+		OXTExecContext ctxt(nil, nil, nil);
+		EXPECT_TRUE(ctxt.ConvertToString(p_value, &t_text));
+		return text_of(*t_text);
+	}
+	std::map<std::string, std::string> t_elements;
+	uintptr_t t_iterator = 0;
+	OXTNameRef t_key;
+	OXTValueRef t_value;
+	while (OXTArrayIterate((OXTArrayRef)p_value, t_iterator, t_key, t_value))
+		t_elements[text_of(OXTNameGetString(t_key))] = shown(t_value);
+	std::string t_shown;
+	for (auto& t_element : t_elements)
+		t_shown += (t_shown.empty() ? "" : " ") + t_element.first + "=" + t_element.second;
+	return "{" + t_shown + "}";
+}
+
+std::string shown(OXTExternalVariableRef p_variable)
+{
+	return shown(p_variable->GetValueRef());
+}
+
+// What a key of a variable has, as an external looks it up
+class Element
+{
+public:
+	Element(OXTExternalVariableRef p_variable, const char *p_key, bool p_ensure = false)
+	{
+		EXPECT_EQ(kOXTExternalErrorNone, engine.variable_lookup_key(p_variable, kOXTExternalValueOptionAsCString, &p_key, p_ensure, &m_element));
+	}
+
+	~Element(void)
+	{
+		release();
+	}
+
+	void release(void)
+	{
+		if (m_element != nil)
+			EXPECT_EQ(kOXTExternalErrorNone, engine.variable_release(m_element));
+		m_element = nil;
+	}
+
+	operator OXTExternalVariableRef (void) const
+	{
+		return m_element;
+	}
+
+private:
+	OXTExternalVariableRef m_element = nil;
+};
+
+void store(OXTExternalVariableRef p_variable, const char *p_text)
+{
+	EXPECT_EQ(kOXTExternalErrorNone, engine.variable_store(p_variable, kOXTExternalValueOptionAsCString, &p_text));
+}
+
+void store(OXTExternalVariableRef p_variable, OXTExternalVariableRef p_other)
+{
+	EXPECT_EQ(kOXTExternalErrorNone, engine.variable_store(p_variable, kOXTExternalValueOptionAsVariable, p_other));
+}
+
+void remove_key(OXTExternalVariableRef p_variable, const char *p_key)
+{
+	EXPECT_EQ(kOXTExternalErrorNone, engine.variable_remove_key(p_variable, kOXTExternalValueOptionAsCString, &p_key));
+}
+
+// A variable of a script, and what an external gets for it
+class ScriptVariable
+{
+public:
+	ScriptVariable(void)
+		: m_container(make()), m_parameter(new OXTReferenceExternalVariable(m_container))
+	{
+	}
+
+	~ScriptVariable(void)
+	{
+		return_from_external();
+		delete m_container.getvar();
+	}
+
+	operator OXTExternalVariableRef (void) const
+	{
+		return m_parameter;
+	}
+
+	// The external is done, and has nothing for the variable any more
+	void return_from_external(void)
+	{
+		delete m_parameter;
+		m_parameter = nil;
+	}
+
+	// What a script does: "put "text" into tVariable[key][...]"
+	void put(const char *p_text, std::initializer_list<const char *> p_path)
+	{
+		OXTNameRef t_path[4];
+		size_t t_count = 0;
+		for (const char *t_key : p_path)
+			t_path[t_count++] = OXTNAME(t_key);
+		OXTAutoStringRef t_text;
+		ASSERT_TRUE(OXTStringCreateWithCString(p_text, &t_text));
+		EXPECT_TRUE(m_container.getvar()->setvalueref(OXTMakeSpan(t_path, t_count), false, *t_text));
+	}
+
+	// "put tOther into tVariable", and "delete variable tVariable[key]"
+	void put(const ScriptVariable& p_other)
+	{
+		EXPECT_TRUE(m_container.getvar()->setvalueref(p_other.m_container_value()));
+	}
+
+	void take_out(const char *p_key)
+	{
+		OXTExecContext ctxt(nil, nil, nil);
+		OXTNameRef t_key = OXTNAME(p_key);
+		EXPECT_TRUE(m_container.getvar()->remove(ctxt, OXTMakeSpan(&t_key, 1)));
+	}
+
+	std::string text(void) const
+	{
+		return shown(m_container_value());
+	}
+
+private:
+	static OXTVariable *make(void)
+	{
+		OXTVariable *t_variable = nil;
+		EXPECT_TRUE(OXTVariable::createwithname(OXTNAME("tVariable"), t_variable));
+		return t_variable;
+	}
+
+	OXTValueRef m_container_value(void) const
+	{
+		return const_cast<OXTContainer&>(m_container).getvar()->getvalueref();
+	}
+
+	OXTContainer m_container;
+	OXTReferenceExternalVariable *m_parameter;
+};
+
+}
+
+// (All of this was lost: an element was a variable of its own)
+TEST_F(externals, element_is_stored_in_its_array)
+{
+	Variable t_variable;
+	Element t_apple(t_variable, "apple", true), t_pear(t_variable, "pear", true);
+	EXPECT_EQ("{apple= pear=}", shown(t_variable));
+	store(t_apple, "red");
+	EXPECT_EQ("{apple=red pear=}", shown(t_variable));
+	int32_t t_number = -12;
+	EXPECT_EQ(kOXTExternalErrorNone, engine.variable_store(t_pear, kOXTExternalValueOptionAsInteger, &t_number));
+	EXPECT_EQ(kOXTExternalErrorNone, engine.variable_append(t_pear, kOXTExternalValueOptionAsInteger, &t_number));
+	EXPECT_EQ("{apple=red pear=-12-12}", shown(t_variable));
+	EXPECT_EQ(kOXTExternalErrorNone, engine.variable_exchange(t_apple, t_pear));
+	EXPECT_EQ("{apple=-12-12 pear=red}", shown(t_variable));
+	EXPECT_EQ("-12-12", shown(t_apple));
+	EXPECT_EQ("red", shown(t_pear));
+	EXPECT_EQ(kOXTExternalErrorNone, engine.variable_clear(t_pear));
+	EXPECT_EQ("{apple=-12-12 pear=}", shown(t_variable));
+
+	// Another one for the same key, which the array has in other letters
+	Element t_another(t_variable, "APPLE");
+	EXPECT_EQ("-12-12", shown(t_another));
+	store(t_another, "green");
+	EXPECT_EQ("{apple=green pear=}", shown(t_variable));
+	bool t_answer = false;
+	EXPECT_EQ(kOXTExternalErrorNone, engine.variable_query(t_another, kOXTExternalVariableQueryIsTemporary, &t_answer));
+	EXPECT_TRUE(t_answer);
+
+	// Those that are looked at one after the other are stored too
+	OXTExternalVariableIteratorRef t_iterator = nil;
+	for (int i = 0; i < 2; i++)
+	{
+		Variable t_key;
+		OXTExternalVariableRef t_element = nil;
+		ASSERT_EQ(kOXTExternalErrorNone, engine.variable_iterate_keys(t_variable, &t_iterator, kOXTExternalValueOptionAsVariable, (OXTExternalVariableRef)t_key, &t_element));
+		store(t_element, t_key);
+		EXPECT_EQ(kOXTExternalErrorNone, engine.variable_release(t_element));
+	}
+	EXPECT_EQ("{apple=apple pear=pear}", shown(t_variable));
+}
+
+TEST_F(externals, element_of_an_element_is_stored_in_its_array)
+{
+	Variable t_variable;
+	Element t_outer(t_variable, "fruit", true), t_inner(t_outer, "apple", true), t_last(t_inner, "color", true);
+	EXPECT_EQ("{fruit={apple={color=}}}", shown(t_variable));
+	store(t_last, "red");
+	EXPECT_EQ("{fruit={apple={color=red}}}", shown(t_variable));
+	EXPECT_EQ("{apple={color=red}}", shown(t_outer));
+
+	// The external can release them in any order
+	t_outer.release();
+	t_inner.release();
+	store(t_last, "green");
+	EXPECT_EQ("{fruit={apple={color=green}}}", shown(t_variable));
+	t_last.release();
+
+	Element t_again(t_variable, "fruit"), t_apple(t_again, "apple");
+	remove_key(t_apple, "color");
+	EXPECT_EQ("{fruit={apple={}}}", shown(t_variable));
+	store(t_again, "none");
+	EXPECT_EQ("{fruit=none}", shown(t_variable));
+
+	// What was in the array that is gone is in no other one
+	store(t_apple, "red");
+	EXPECT_EQ("red", shown(t_apple));
+	EXPECT_EQ("none", shown(t_again));
+	EXPECT_EQ("{fruit=none}", shown(t_variable));
+}
+
+// (It changed with the script's variable, and the script's variable with it)
+TEST_F(externals, array_that_is_kept_stays_as_it_is)
+{
+	ScriptVariable t_script;
+	t_script.put("1", { "a" });
+	t_script.put("3", { "in", "x" });
+	Variable t_kept, t_kept_element;
+	store(t_kept, t_script);
+	store(t_kept_element, Element(t_script, "in"));
+	t_script.put("2", { "a" });
+	t_script.put("4", { "in", "x" });
+	t_script.put("5", { "in", "y" });
+	EXPECT_EQ("{a=1 in={x=3}}", shown(t_kept));
+	EXPECT_EQ("{x=3}", shown(t_kept_element));
+
+	store(Element(t_kept, "a"), "9");
+	store(Element(Element(t_kept, "in"), "z", true), "9");
+	EXPECT_EQ("{a=9 in={x=3 z=9}}", shown(t_kept));
+	EXPECT_EQ("{a=2 in={x=4 y=5}}", t_script.text());
+	EXPECT_EQ(kOXTExternalErrorNone, engine.variable_exchange(t_kept, t_script));
+	t_script.put("0", { "in", "x" });
+	store(Element(t_kept, "a"), "8");
+	EXPECT_EQ("{a=8 in={x=4 y=5}}", shown(t_kept));
+	EXPECT_EQ("{a=9 in={x=0 z=9}}", t_script.text());
+}
+
+// (It was gone from every variable with the same array)
+TEST_F(externals, key_is_taken_out_of_one_array)
+{
+	ScriptVariable t_script, t_another;
+	t_script.put("1", { "a" });
+	t_script.put("3", { "in", "x" });
+	t_another.put(t_script);
+	remove_key(t_script, "b");
+	remove_key(t_script, "a");
+	remove_key(Element(t_script, "in"), "x");
+	EXPECT_EQ("{in={}}", t_script.text());
+	EXPECT_EQ("{a=1 in={x=3}}", t_another.text());
+
+	Variable t_own;
+	store(t_own, t_another);
+	remove_key(t_own, "in");
+	EXPECT_EQ("{a=1}", shown(t_own));
+	EXPECT_EQ("{a=1 in={x=3}}", t_another.text());
+}
+
+TEST_F(externals, element_that_is_taken_out_keeps_what_it_had)
+{
+	ScriptVariable t_script;
+	t_script.put("1", { "a" });
+	t_script.put("3", { "in", "x" });
+	Element t_text(t_script, "a"), t_array(t_script, "in"), t_same_array(t_script, "in");
+	remove_key(t_script, "a");
+	remove_key(t_script, "in");
+	EXPECT_EQ("1", shown(t_text));
+	EXPECT_EQ("{x=3}", shown(t_array));
+
+	// It doesn't come back with them
+	store(t_text, "2");
+	store(Element(t_array, "y", true), "4");
+	remove_key(t_same_array, "x");
+	EXPECT_EQ("2", shown(t_text));
+	EXPECT_EQ("{x=3 y=4}", shown(t_array));
+	EXPECT_EQ("{}", shown(t_same_array));
+	EXPECT_EQ("{}", t_script.text());
+}
+
+TEST_F(externals, element_stays_when_its_variable_goes)
+{
+	ScriptVariable t_script;
+	t_script.put("1", { "a" });
+	t_script.put("3", { "in", "x" });
+	Element t_text(t_script, "a"), t_array(t_script, "in"), t_inner(t_array, "x");
+	t_script.return_from_external();
+	t_script.put("2", { "a" });
+	t_script.put("4", { "in", "x" });
+	EXPECT_EQ("1", shown(t_text));
+	EXPECT_EQ("{x=3}", shown(t_array));
+	store(t_inner, "5");
+	EXPECT_EQ("{x=5}", shown(t_array));
+	store(t_text, "6");
+	EXPECT_EQ("6", shown(t_text));
+	EXPECT_EQ("{a=2 in={x=4}}", t_script.text());
+
+	OXTExternalVariableRef t_variable = nil;
+	ASSERT_EQ(kOXTExternalErrorNone, engine.variable_create(&t_variable));
+	Element t_first(t_variable, "first", true), t_second(t_first, "second", true);
+	store(t_second, "7");
+	EXPECT_EQ(kOXTExternalErrorNone, engine.variable_release(t_variable));
+	store(t_second, t_first);
+	EXPECT_EQ("{second={second=7}}", shown(t_first));
+}
+
+TEST_F(externals, element_of_a_variable_that_gets_another_value)
+{
+	// From the external
+	Variable t_variable;
+	Element t_first(t_variable, "a", true);
+	store(t_variable, "text");
+	store(t_first, "1");
+	EXPECT_EQ("text", shown(t_variable));
+	EXPECT_EQ("1", shown(t_first));
+
+	// From a script, which is no array any more, or one without the key, or one where it has text
+	ScriptVariable t_script, t_another;
+	t_script.put("3", { "in", "x" });
+	t_script.put("1", { "a" });
+	t_another.put(t_script);
+	{
+		Element t_array(t_script, "in"), t_text(t_script, "a");
+		t_script.put("text", {});
+		store(t_text, "2");
+		remove_key(t_array, "x");
+		EXPECT_EQ("2", shown(t_text));
+		EXPECT_EQ("{}", shown(t_array));
+		EXPECT_EQ("text", t_script.text());
+	}
+	t_script.put(t_another);
+	{
+		Element t_array(t_script, "in"), t_text(t_script, "a");
+		t_script.take_out("in");
+		t_script.take_out("a");
+		store(t_text, "2");
+		remove_key(t_array, "x");
+		EXPECT_EQ("{}", t_script.text());
+	}
+	t_script.put(t_another);
+	{
+		Element t_array(t_script, "in");
+		t_script.put("text", { "in" });
+		store(Element(t_array, "y", true), "4");
+		EXPECT_EQ("{x=3 y=4}", shown(t_array));
+		EXPECT_EQ("{a=1 in=text}", t_script.text());
+	}
+
+	// It has the key, with another array, and another variable has that one too
+	{
+		Element t_array(t_another, "in"), t_text(t_another, "a");
+		t_script.put("5", { "in", "y" });
+		t_script.put("6", { "in", "z" });
+		t_another.put("7", { "in", "y" });
+		t_script.put(t_another);
+		store(t_text, "2");
+		store(Element(t_array, "z", true), "8");
+		EXPECT_EQ("{a=2 in={x=3 y=7 z=8}}", t_another.text());
+		EXPECT_EQ("{x=3 y=7 z=8}", shown(t_array));
+		EXPECT_EQ("{a=1 in={x=3 y=7}}", t_script.text());
+	}
+}
+
+TEST_F(externals, variable_and_its_element_are_stored_in_each_other)
+{
+	Variable t_variable;
+	Element t_inner(t_variable, "in", true);
+	store(t_inner, "1");
+	store(t_inner, t_variable);
+	EXPECT_EQ("{in={in=1}}", shown(t_variable));
+	store(t_variable, t_variable);
+	EXPECT_EQ("{in={in=1}}", shown(t_variable));
+	store(t_variable, t_inner);
+	EXPECT_EQ("{in=1}", shown(t_variable));
+	EXPECT_EQ("{in=1}", shown(t_inner));
+
+	Element t_other(t_variable, "in");
+	EXPECT_EQ(kOXTExternalErrorNone, engine.variable_exchange(t_variable, t_other));
+	EXPECT_EQ("1", shown(t_variable));
+	EXPECT_EQ("{in=1}", shown(t_other));
+	EXPECT_EQ(kOXTExternalErrorNone, engine.variable_exchange(t_variable, t_other));
+	Element t_last(t_variable, "in");
+	EXPECT_EQ(kOXTExternalErrorNone, engine.variable_exchange(t_last, t_variable));
+	EXPECT_EQ("1", shown(t_variable));
+	EXPECT_EQ("{in=1}", shown(t_last));
+}
+
+// (As many as the deepest array that the engine has, and no call in a call for each)
+TEST_F(externals, elements_a_long_way_down)
+{
+	const int kDepth = 100000;
+	OXTAutoValueRef t_nested;
+	t_nested = kOXTEmptyString;
+	for (int i = 0; i < kDepth; i++)
+	{
+		OXTAutoArrayRef t_outer;
+		ASSERT_TRUE(OXTArrayCreateMutable(&t_outer));
+		ASSERT_TRUE(OXTArrayStoreValue(*t_outer, false, OXTNAME("in"), *t_nested));
+		ASSERT_TRUE(t_outer.MakeImmutable());
+		t_nested.Reset(*t_outer);
+	}
+
+	Variable t_variable;
+	ASSERT_TRUE(((OXTExternalVariableRef)t_variable)->SetValueRef(*t_nested));
+	OXTExternalVariableRef t_element = t_variable;
+	const char *t_key = "in";
+	for (int i = 0; i < kDepth; i++)
+	{
+		OXTExternalVariableRef t_next = nil;
+		ASSERT_EQ(kOXTExternalErrorNone, engine.variable_lookup_key(t_element, kOXTExternalValueOptionAsCString, &t_key, false, &t_next));
+		ASSERT_NE(nullptr, t_next);
+		if (i > 0)
+			engine.variable_release(t_element);
+		t_element = t_next;
+	}
+	store(t_element, "bottom");
+	engine.variable_release(t_element);
+
+	OXTValueRef t_value = ((OXTExternalVariableRef)t_variable)->GetValueRef();
+	int t_depth = 0;
+	for (; OXTValueIsArray(t_value); t_depth++)
+		ASSERT_TRUE(OXTArrayFetchValue((OXTArrayRef)t_value, false, OXTNAME("in"), t_value));
+	EXPECT_EQ(kDepth, t_depth);
+	EXPECT_EQ("bottom", shown(t_value));
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -980,6 +1494,18 @@ TEST_F(externals, object_is_given_properties)
 	t_mood.store("yellow");
 	EXPECT_EQ(kOXTExternalErrorNone, engine.object_get(t_object, 0, "uMood", nil, t_value));
 	EXPECT_EQ("a color between blue and green", t_value.text());
+
+	// An array too, which it keeps when the external goes on with its own
+	Variable t_colors;
+	t_colors.element("first", "blue");
+	EXPECT_EQ(kOXTExternalErrorNone, engine.object_set(t_object, 0, "uColors", nil, t_colors));
+	t_colors.element("first", "red");
+	t_colors.element("second", "yellow");
+	EXPECT_EQ(kOXTExternalErrorNone, engine.object_get(t_object, 0, "uColors", nil, t_value));
+	EXPECT_EQ("{first=blue}", shown(t_value));
+	t_value.element("first", "green");
+	EXPECT_EQ(kOXTExternalErrorNone, engine.object_get(t_object, 0, "uColors", nil, t_colors));
+	EXPECT_EQ("{first=blue}", shown(t_colors));
 
 	// One of a set of properties, and one of the engine's that has a key
 	EXPECT_EQ(kOXTExternalErrorNone, engine.object_get(t_object, 0, "uDay", "morning", t_value));

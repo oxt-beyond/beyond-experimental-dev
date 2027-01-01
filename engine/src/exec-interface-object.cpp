@@ -1583,6 +1583,21 @@ void OXTObject::GetId(OXTExecContext& ctxt, uint32_t& r_id)
 	r_id = obj_id;
 }
 
+// The cards that a group is on know it by its id. (None can change while a group is edited)
+static void reset_id_on_cards(OXTStack *p_stack, uint32_t p_old_id, uint32_t p_new_id)
+{
+	OXTCard *t_first = p_stack->getcards();
+	if (t_first == nil)
+		return;
+	OXTCard *t_card = t_first;
+	do
+	{
+		t_card->resetid(p_old_id, p_new_id);
+		t_card = t_card->next();
+	}
+	while (t_card != t_first);
+}
+
 void OXTObject::SetId(OXTExecContext& ctxt, uint32_t p_new_id)
 {
 	if (obj_id == p_new_id)
@@ -1628,7 +1643,7 @@ void OXTObject::SetId(OXTExecContext& ctxt, uint32_t p_new_id)
 	// reset the card's objptr id for it. (A group can be on other cards, too)
 	idchanges(p_new_id);
 	if (gettype() == CT_GROUP)
-		t_stack->resetidoncards(obj_id, p_new_id);
+		reset_id_on_cards(t_stack, obj_id, p_new_id);
 	else if (parent -> gettype() == CT_CARD)
 		parent.GetAs<OXTCard>()->resetid(obj_id, p_new_id);
 

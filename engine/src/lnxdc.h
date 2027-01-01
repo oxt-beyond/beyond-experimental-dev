@@ -163,6 +163,14 @@ GdkDisplay *OXTLinuxOpenDisplay(const char *p_name);
 // The visual that the screen has without a compositor: no transparency (lnxdcs.cpp)
 GdkVisual *OXTLinuxGetScreenVisual(GdkDisplay *p_display);
 
+// OXT-Beyond: Draws a picture that createimage has made, its top left corner at (p_x, p_y). False
+// where there is no memory for that. Some of it may be drawn then.
+//
+// (gdk_cairo_set_source_pixbuf copies all of the picture for cairo, and ends the program where there
+// is no memory for it. This copies no more than p_most_pixels at once)
+bool OXTLinuxDrawPicture(cairo_t *p_context, GdkPixbuf *p_picture, int32_t p_x, int32_t p_y,
+                         size_t p_most_pixels = 16 * 1024 * 1024);
+
 #ifdef _LINUX_GTK3
 // OXT-Beyond: [[ HiDPI ]] What the desktop itself says of its scale, whatever
 // GDK_SCALE is: the factor that GTK 3 programs scale their windows by, and how
@@ -289,8 +297,9 @@ class OXTScreenDC : public OXTUIDC
     // Input context for IME integration
     GtkIMContext *m_im_context = nullptr;
 
-    // OXT-Beyond: The window that it works for
+    // OXT-Beyond: The window that it works for, and where on the screen it was told that one writes
     Window m_im_window = nullptr;
+    OXTRectangle m_im_place = {};
     // Whether the input method is given a key whose turn it is. What it says to that
     // is dealt with at once. But it can be another program, and then what it says comes later,
     // when the engine or a dialog of GTK looks for events, which is in the middle of a script
@@ -359,9 +368,6 @@ public:
 	// (OXT-Beyond: a picture can have more rows or columns than a uint2 has room for)
 	virtual OXTBitmap *createimage(uint2 depth, int32_t width, int32_t height, bool set, uint1 value);
 	virtual void destroyimage(OXTBitmap *image);
-#ifndef _LINUX_GTK3
-	virtual void putimage(Drawable dest, OXTBitmap *source, int2 sx, int2 sy, int2 dx, int2 dy, uint2 w, uint2 h);
-#endif
 	
 	virtual OXTColorTransformRef createcolortransform(const OXTColorSpaceInfo& info);
 	virtual void destroycolortransform(OXTColorTransformRef transform);
@@ -515,9 +521,12 @@ public:
     void IME_TakeBack(GdkEventKey& p_event);
     void IME_SetWindow(Window p_window);
     void IME_LeaveWindow(Window p_window);
+    void IME_TellPlace(void);
+    bool IME_IsAwaited(real8& x_sleep);
+    // OXT-Beyond: Whether the input method is one of X11 itself, which GTK waits for in its calls
+    bool IME_IsOfX11(void) const { return m_im_is_of_x11; }
     
     virtual void clearIME(Window w);
-    virtual void configureIME(int32_t x, int32_t y);
 	virtual void activateIME(Boolean activate);
 	//virtual void closeIME();
     

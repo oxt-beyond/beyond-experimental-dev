@@ -63,7 +63,10 @@ are defined in the <action> listing section below.
   - "*htmlText*
 - "execute", *script*: <evaluate|Evaluates> the given JavaScript script in the
 context of the current page. Takes the following additional parameter:
-  - *script*
+  - *script*: On Android, a percent sign with two hexadecimal digits right
+after it, as in `i%10` or `"%20"`, is the character that has this number, as in
+an address. Write `%25` for such a percent sign there (`i%2510`), or put a
+space after one that is an operator (`i % 10`).
 
 **Scroller Specific Actions (iOS Only)**
 - "flashScrollIndicators": Makes the scroll indicators flash

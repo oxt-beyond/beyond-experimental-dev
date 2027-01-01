@@ -27,8 +27,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 --
 -- _menu-messages.txt has one line for each case: the menu, what is done, and what
 -- comes of it. LiveCode's own menus of macOS and of the phones are not opened here. On a
--- phone only a stack that a command opens is tried: the first item is chosen as it opens
--- there, and a click beside it goes to the menu as well.
+-- phone only a stack that a command opens is tried: the item where the last touch was is chosen
+-- as it opens there, and a click beside it goes to the menu as well.
 
 constant kStack = "Menu messages"
 constant kMenu = "Menu messages menu"
@@ -248,11 +248,6 @@ on TestMessagesOfAnOptionMenu
    _TestCases "option text"
 end TestMessagesOfAnOptionMenu
 
-on TestMessagesOfAStackThatIsTheMenu
-   TestSkipIf "platform", "android,iphone"
-   _TestCases "pulldown stack" & return & "popup stack"
-end TestMessagesOfAStackThatIsTheMenu
-
 -- Two clicks of a script: the first opens an option menu, and the second chooses an item of it. (On Windows
 -- the first one closed the menu again. Elsewhere the second one counted as a part of the first as long as
 -- the system had told of nothing new: nothing was chosen, and the menu stayed open.)
@@ -287,6 +282,23 @@ on TestTheMouseRestsWhereTheMenuOpens
    _TestCases "popup text" & return & "pulldown stack" & return & "popup stack"
 end TestTheMouseRestsWhereTheMenuOpens
 
+on TestMessagesOfAStackThatIsTheMenu
+   TestSkipIf "platform", "android,iphone"
+   _TestCases "pulldown stack" & return & "popup stack"
+end TestMessagesOfAStackThatIsTheMenu
+
+-- Puts the mouse of a phone where it is when nothing has been touched yet, at 0,0: that is in the
+-- first item. (Tests before this one may have touched something)
+private command _NothingIsTouched
+   _Make "by popup stack"
+   set the script of button "Pop" of stack kStack to "on mouseDown" & return & \
+         "popup stack" && quote & kMenu & quote && "at 0,0" & return & "end mouseDown"
+   send "mouseDown" to button "Pop" of stack kStack
+   type numToChar(27)
+   TestAssertIs "the menu that puts the mouse at 0,0 is closed again", the menuObject, empty
+end _NothingIsTouched
+
 on TestMessagesOfAStackThatACommandOpens
+   if the platform is among the items of "android,iphone" then _NothingIsTouched
    _TestCases "by popup stack" & return & "by pulldown stack" & return & "by option stack"
 end TestMessagesOfAStackThatACommandOpens

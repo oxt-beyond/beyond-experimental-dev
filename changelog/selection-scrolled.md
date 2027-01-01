@@ -1,1 +1,0 @@
-- Fields that do not wrap their lines: when such a field is scrolled to the right, the color behind a short line in the midst of a selection goes on to the right margin, and that of a hilited line to the right side of the list, as when it is not scrolled. It ended before that, or none of it was seen (oxt-beyond/beyond-experimental-dev#109)

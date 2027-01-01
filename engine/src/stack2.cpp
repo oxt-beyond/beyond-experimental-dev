@@ -756,7 +756,10 @@ void OXTStack::ungroup(OXTGroup *source)
 		appendcontrol(source);
 	}
 
-	// The controls that wait for their turn stay with the group
+	// The controls that wait for their turn stay with the group. A handler cannot edit
+	// it any more (startedit()): it is on no card, and is no group when this is done
+	OXTGroup *t_outer = ungrouping;
+	ungrouping = source;
 	OXTCardHandle t_card = curcard->GetHandle();
 	OXTControl *tptr;
 	while (!source->isdeleted() && (tptr = source->takefirstcontrol()) != NULL)
@@ -783,6 +786,7 @@ void OXTStack::ungroup(OXTGroup *source)
 		if (isdeleted())
 			return;
 	}
+	ungrouping = t_outer;
 
 	if (!source->isdeleted())
 	{
@@ -800,7 +804,7 @@ will be discarded when you stop editing this background."
 
 void OXTStack::startedit(OXTGroup *group)
 {
-	if (!opened)
+	if (!opened || group == ungrouping)
 		return;
 
 	// A handler of these messages may delete the group or the stack, close the
@@ -915,6 +919,7 @@ void OXTStack::stopedit()
 	// The group takes back what is on its card, in the order that it has there. What
 	// is not on it any more, as a group that was removed from the card, stays with the
 	// stack, as it does when it is removed from any other card.
+	OXTObject *oldcard = curcard;
 	OXTControl *t_controls = NULL;
 	OXTObjptr *t_refs = curcard->getobjptrs();
 	if (t_refs != NULL)
@@ -929,7 +934,7 @@ void OXTStack::stopedit()
 				t_control->remove(controls);
 				t_control->appendto(t_controls);
 			}
-			else if (t_control != NULL && t_control->getparent() == curcard)
+			else if (t_control != NULL && t_control->getparent() == oldcard)
 				t_control->setparent(this);
 			t_ref = t_ref->next();
 		}
@@ -951,7 +956,6 @@ void OXTStack::stopedit()
 		t_control->appendto(controls);
 	}
 	cards = savecards;
-	OXTObject *oldcard = curcard;
 	curcard = savecard;
 	OXTGroupHandle t_edited = editing->GetHandle();
 	editing = NULL;

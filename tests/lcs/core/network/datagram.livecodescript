@@ -1,6 +1,6 @@
 script "CoreNetworkDatagram"
 /*
-Copyright (C) 2026 Seth Morrow.
+Copyright (C) 2026 OXT-Beyond contributors.
 
 This file is part of OXT-Beyond.
 

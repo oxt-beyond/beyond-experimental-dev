@@ -202,6 +202,8 @@ protected:
 	OXTCard *m_own_card;
 	OXTControl *controls;
 	OXTGroup *editing;
+	// The group that ungroup() takes apart at the moment
+	OXTGroup *ungrouping = nullptr;
 	OXTCard *savecard;
 	OXTCard *savecards;
 	OXTControl *savecontrols;
@@ -866,8 +868,6 @@ public:
 	// Does so with the shared groups that are in a group, also on a card that is not one
 	// of the stack's any more
 	void removecontentsfromcards(OXTGroup *p_group, OXTCard *p_other = nullptr);
-	// The cards that a group is on know it by its id
-	void resetidoncards(uint4 p_old_id, uint4 p_new_id);
 	void appendcard(OXTCard *cptr);
 	void removecard(OXTCard *cptr);
 	OXTObject *getsubstackobjid(Chunk_term type, uint4 inid);

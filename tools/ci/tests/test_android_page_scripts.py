@@ -76,6 +76,11 @@ public class PageScripts
         t_out.println(Control.escapeJSString(t_script));
         t_out.println(Widget.escapeJSString(t_script));
         t_out.println(Control.escapeJSString("") + Widget.escapeJSString(""));
+        StringBuilder t_long = new StringBuilder();
+        for (int i = 0; i < 1000000; i++)
+            t_long.append("a\\tb");
+        t_out.println(Control.escapeJSString(t_long.toString()).length() + " " +
+                      Widget.escapeJSString(t_long.toString()).length());
     }
 }
 '''
@@ -95,15 +100,18 @@ class PageScripts(unittest.TestCase):
             done = subprocess.run(['javac', '-encoding', 'UTF-8', '-d', d, os.path.join(d, 'PageScripts.java')],
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             self.assertEqual(done.returncode, 0, done.stdout.decode('utf-8', 'replace'))
+            # (each letter of a script copied all those before it: a long one
+            # took minutes)
             done = subprocess.run(['java', '-Djava.locale.providers=CLDR', '-cp', d, 'PageScripts'] + list(LANGUAGES),
-                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
             self.assertEqual(done.returncode, 0, done.stderr.decode('utf-8', 'replace'))
         said = done.stdout.decode('utf-8').splitlines()
         # the number is the one that is given back (and this Java does write
         # other digits in Arabic)
         self.assertEqual(said[:2], ['true true false', 'true true true'])
         # a text of JavaScript's that is what the script gave
-        self.assertEqual(said[2:], ['''a\\tb\\bc\\fd\\ne\\rf\\'g\\"h\\\\i\u65e5'''] * 2 + [''])
+        self.assertEqual(said[2:5], ['''a\\tb\\bc\\fd\\ne\\rf\\'g\\"h\\\\i\u65e5'''] * 2 + [''])
+        self.assertEqual(said[5:], ['4000000 4000000'])
 
 
 if __name__ == '__main__':

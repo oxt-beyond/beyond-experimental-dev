@@ -62,6 +62,7 @@ NOT_HERE = {
         "Save the build tools' packages to the cache": CACHE,
         'Save prebuilt libraries to the cache': WRITES,
         'Diagnose a crash during the build': 'the tools of the build that could crash are the same in both',
+        'Tests of what the GTK 2 build is made of': 'the GTK 3 build runs the same tests in a step of its own (OWN)',
         'IDE stack patch check': 'it is about the stacks in the repository, not about the engine that reads them',
         'IDE stack patch tool check': 'it is about the tool that patches the stacks, not about the engine that runs it',
         'Binary stack scripts': 'it is about the stacks in the repository, not about the engine that reads them',
@@ -187,7 +188,8 @@ def text_of(step):
 
 def as_gtk2(text):
     """A text of linux-gtk3.yml as build-linux.yml has it."""
-    text = text.replace('-gtk3', '')
+    # (Fcitx has a package for each GTK, and the names of both say which)
+    text = text.replace('fcitx5-frontend-gtk3', 'fcitx5-frontend-gtk2').replace('-gtk3', '')
     return re.sub(r"matrix\.part == '(\w+)'", r"contains(matrix.checks, ' \1 ')", text)
 
 

@@ -329,7 +329,8 @@ public:
 	
 	bool visit(OXTObjectVisitorOptions p_options, uint32_t p_part, OXTObjectVisitor* p_visitor);
 
-	uint32_t getminimumstackfileversion(void);
+	// (Virtual, so that the file that asks all objects of a stack does not need those of the fields)
+	virtual uint32_t getminimumstackfileversion(void);
 	
 	// MW-2012-03-04: [[ StackFile5500 ]] If 'is_ext' is true then this paragraph
 	//   has an attribute extension.

@@ -139,12 +139,12 @@ class TheWorkflows(unittest.TestCase):
                                       input_method}, installed(steps))
 
     def test_gnome_comes_after_the_other_checks(self):
-        # (they are of a machine without it, but for the last two, which need its input method)
+        # (they are of a machine without it, but for the last ones, which need its input method)
         for workflow in BUILDS:
             steps = package_steps(workflow)
             names = [name for name, step in steps.items() if "'system'" in step.get('if', '') or "' system '" in step.get('if', '')]
             self.assertGreater(len(names), 40)
-            self.assertEqual(names[-4:], [INSTALL, STEP, 'Input method check',
+            self.assertEqual(names[-5:], [INSTALL, STEP, 'Install Fcitx for the input method check', 'Input method check',
                                           "Input method check with Ubuntu 26.04's libX11"], workflow)
 
     def test_the_gtk_3_builds_has_nothing_of_gtk_2(self):

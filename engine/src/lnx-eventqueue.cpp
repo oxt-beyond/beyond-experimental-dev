@@ -39,6 +39,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "region.h"
 
 #include "lnxdc.h"
+#include "lnx-inputwait.h"
 
 #include <gdk/gdkkeysyms.h>
 
@@ -52,10 +53,11 @@ void OXTScreenDC::EnqueueGdkEvents(bool p_block)
     OXTLinuxTermHold t_hold;
 
     // OXT-Beyond: an input method of X11 can start later than the engine, or again, which GTK
-    // hears of in here
+    // hears of in here. It waits for its answers then
     std::unique_ptr<OXTLinuxUserCharacters> t_characters;
     if (m_im_is_of_x11)
         t_characters.reset(new OXTLinuxUserCharacters);
+    OXTLinuxInputMethodWait t_wait(m_im_is_of_x11, OXTLinuxInputMethodWait::kDialog);
 
     while (true)
     {

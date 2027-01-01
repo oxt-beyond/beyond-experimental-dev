@@ -527,12 +527,11 @@ mergeInto(LibraryManager.library, {
 		_setInputFocus: function(pTarget) {
 			// OXT-Beyond: a window that is not on the screen does not take
 			// the keyboard: it stays where it is. A press comes to one that
-			// has just closed when the press itself closed it: a stack that
-			// "popup" opened is the engine's menu until the next press, also
-			// when a script has opened it as a palette since, and a press on
-			// its title bar closes it (_handlePressOutside()) before the
-			// title bar takes the press. The stacks' keys were lost then
-			// until the next click.
+			// has just closed when the press itself closed it: one on a
+			// title bar first closes the menu that is open
+			// (_handlePressOutside()), and a stack that is the menu is told
+			// so and can close others, also the one that is pressed. The
+			// stacks' keys were lost then until the next click.
 			if (pTarget != null && !LiveCodeDC.getWindowVisible(LiveCodeDC.getWindowIDForCanvas(pTarget)))
 				pTarget = LiveCodeEvents._inputtarget;
 

@@ -964,6 +964,7 @@
 			
 			# Group "Desktop - Linux"
 			'src/lnx-appearance.h',
+			'src/lnx-inputwait.h',
 			'src/lnx-portal.h',
 			'src/lnx-screens.h',
 			'src/lnx-selection.h',
@@ -985,6 +986,7 @@
 			'src/lnx-clipsound.cpp',
 			'src/lnx-eventqueue.cpp',
 			'src/lnx-events.cpp',
+			'src/lnx-inputwait.cpp',
 			'src/lnx-keyboard.cpp',
 			'src/lnx-portal.cpp',
 			'src/lnx-screens.cpp',
@@ -1554,6 +1556,7 @@
 			'test/test_desktop_stack.cpp',
 			'test/test_linux_encodings.cpp',
 			'test/test_linux_events.cpp',
+			'test/test_linux_pictures.cpp',
 			'test/test_linux_screens.cpp',
 			'test/test_linux_theme.cpp',
 			'test/test_mac_appkit.mm',

@@ -444,6 +444,7 @@ private function _Handled
          "group button 'a' and button 'b'" & return & \
          "start editing group 'G'" & return & \
          "start editing group 'G'|stop editing" & return & \
+         "set the editBackground to true" & return & \
          "choose browse tool" & return & \
          "undo"
 end _Handled
@@ -597,6 +598,8 @@ end TestHandlersWhenAGroupIsEdited
 on TestHandlersWhenTheyAreGrouped
    _CheckHandlers "they are grouped", "select button 'a' and button 'c'", "group"
    _CheckHandlers "a group is ungrouped", "select group 'G'", "ungroup"
+   -- (The message about its first control comes while the group has the other one still)
+   _CheckHandlers "a group that is not selected is ungrouped", "select empty", "ungroup group 'G'"
 end TestHandlersWhenTheyAreGrouped
 
 -- It loses the focus when it is selected
