@@ -964,6 +964,7 @@
 			
 			# Group "Desktop - Linux"
 			'src/lnx-appearance.h',
+			'src/lnx-inputwait.h',
 			'src/lnx-portal.h',
 			'src/lnx-screens.h',
 			'src/lnx-selection.h',
@@ -985,6 +986,7 @@
 			'src/lnx-clipsound.cpp',
 			'src/lnx-eventqueue.cpp',
 			'src/lnx-events.cpp',
+			'src/lnx-inputwait.cpp',
 			'src/lnx-keyboard.cpp',
 			'src/lnx-portal.cpp',
 			'src/lnx-screens.cpp',

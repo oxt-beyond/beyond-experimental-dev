@@ -49,6 +49,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "osspec.h"
 
 #include "lnx-appearance.h"
+#include "lnx-inputwait.h"
 #include "lnxdc.h"
 #include "diagnostics.h"
 #include "graphics_util.h"
@@ -766,7 +767,10 @@ Boolean OXTScreenDC::close(Boolean force)
     while (pendingevents != NULL)
         delete (OXTEventnode *)pendingevents->remove(pendingevents);
 	
-    gdk_display_close(dpy);
+    {
+        OXTLinuxInputMethodWait t_wait(m_im_is_of_x11);
+        gdk_display_close(dpy);
+    }
 	
 	opened = False;
 	

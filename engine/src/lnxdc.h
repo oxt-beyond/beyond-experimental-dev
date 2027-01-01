@@ -515,6 +515,8 @@ public:
     void IME_TakeBack(GdkEventKey& p_event);
     void IME_SetWindow(Window p_window);
     void IME_LeaveWindow(Window p_window);
+    // OXT-Beyond: Whether the input method is one of X11 itself, which GTK waits for in its calls
+    bool IME_IsOfX11(void) const { return m_im_is_of_x11; }
     
     virtual void clearIME(Window w);
     virtual void configureIME(int32_t x, int32_t y);
