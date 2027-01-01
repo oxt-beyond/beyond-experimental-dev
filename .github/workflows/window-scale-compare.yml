@@ -1,0 +1,92 @@
+# For this branch only, not for main: the released engine and the one of this
+# branch, with the same window checks at the screen scales that no runner has
+# by itself. The released engine writes down what comes, the other is compared
+# with that (window_check.py --record and --folder).
+name: Windows of stacks at other scales
+
+on:
+  push:
+    branches: [claude/project-thread-jgth05]
+    paths: ['.github/workflows/window-scale-compare.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  RELEASE: v0.2.10-experimental.4
+  # The run of Build (Windows) whose engine is compared, or nothing: then the
+  # release is compared with itself, which says what comes by chance
+  RUN: ''
+  ARTIFACT: OXT-Beyond-win-x86_64
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  compare:
+    name: ${{ matrix.scale }} percent on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: windows-2022, scale: 150}
+          - {runner: windows-2022, scale: 125}
+          - {runner: windows-2025, scale: 150}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - name: Turn on visual styles
+        continue-on-error: true
+        run: |
+          Set-Service -Name Themes -StartupType Automatic
+          Start-Service -Name Themes
+      - name: The two engines
+        run: |
+          $seven = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+          New-Item -ItemType Directory old, new, logs, record\window, record\screen, record\snapshot | Out-Null
+          gh release download $env:RELEASE --repo $env:GITHUB_REPOSITORY --pattern '*-win-x86_64-binaries.zip' --dir dl-old
+          & $seven x -y -oold (Get-ChildItem dl-old\*.zip).FullName | Select-Object -Last 3
+          if ($env:RUN) {
+            gh run download $env:RUN --repo $env:GITHUB_REPOSITORY --name $env:ARTIFACT --dir dl-new
+            & $seven x -y -onew (Get-ChildItem dl-new -Recurse -Filter '*binaries.zip').FullName | Select-Object -Last 3
+          } else { Copy-Item old\* new -Recurse }
+          foreach ($which in 'old', 'new') {
+            $engine = (Get-ChildItem $which -Recurse -Filter standalone-community.exe | Select-Object -First 1).FullName
+            if (-not $engine) { Get-ChildItem $which -Recurse -Depth 2; throw "no engine in $which" }
+            python -c "import sys; sys.path.insert(0, 'tools/ci'); import windows_screen; windows_screen.draw_in_pixels(sys.argv[1])" $engine
+            if ($LASTEXITCODE -ne 0) { throw 'the manifest was not changed' }
+            "$which=$engine" >> $env:GITHUB_ENV
+            Write-Host "$which $engine $((Get-FileHash $engine).Hash)"
+          }
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          "VSINSTALLDIR=$vs" >> $env:GITHUB_ENV
+      - name: The screen's scale
+        run: |
+          python -c "import sys; sys.path.insert(0, 'tools/ci'); import windows_screen as w; w.set_scale(int(sys.argv[1])); s = w.Screen(); print(s.size(), s.scale())" ${{ matrix.scale }}
+      - name: Windows of stacks, what the release does
+        run: python tools/ci/window_check.py --engine $env:old --record --folder "$PWD\record\window" --log logs\window-old.log
+      - name: Windows of stacks, what this branch does
+        if: ${{ !cancelled() }}
+        run: python tools/ci/window_check.py --engine $env:new --folder "$PWD\record\window" --log logs\window-new.log
+      - name: Screens, what the release does
+        if: ${{ !cancelled() }}
+        run: python tools/ci/screen_check.py --engine $env:old --record --folder "$PWD\record\screen" --log logs\screen-old.log
+      - name: Screens, what this branch does
+        if: ${{ !cancelled() }}
+        run: python tools/ci/screen_check.py --engine $env:new --folder "$PWD\record\screen" --log logs\screen-new.log
+      - name: Pictures of the screen, what the release does
+        if: ${{ !cancelled() }}
+        run: python tools/ci/snapshot_check.py --engine $env:old --record --folder "$PWD\record\snapshot" --log logs\snapshot-old.log
+      - name: Pictures of the screen, what this branch does
+        if: ${{ !cancelled() }}
+        run: python tools/ci/snapshot_check.py --engine $env:new --folder "$PWD\record\snapshot" --log logs\snapshot-new.log
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: scale-${{ matrix.scale }}-${{ matrix.runner }}
+          path: |
+            logs
+            record
