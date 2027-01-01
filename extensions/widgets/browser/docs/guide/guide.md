@@ -59,7 +59,10 @@ the displayed page. To allow LiveCode handlers to be called from
 JavaScript, there is a `javascriptHandlers` property. This can be set to
 a list of LiveCode handlers which appear as methods attached to a global 
 `liveCode` object. You can call these methods as you would any other 
-JavaScript function and pass whatever parameters you require.
+JavaScript function and pass whatever parameters you require: strings,
+numbers, true and false, and arrays and objects with these in them. An
+object that has itself in it, as an element of the page or an event has,
+is an error. Pass what you need of it, such as its `id`.
 
 In the other direction, you can use the `do in widget` command to 
 execute JavaScript statements in a browser widget. For example:

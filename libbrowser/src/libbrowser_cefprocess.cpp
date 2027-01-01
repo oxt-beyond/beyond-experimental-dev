@@ -184,10 +184,59 @@ bool OXTCefListToV8List(CefRefPtr<CefV8Context> p_context, CefRefPtr<CefListValu
 	return t_success;
 }
 
-bool OXTCefV8ArrayToList(CefRefPtr<CefV8Context> p_context, CefRefPtr<CefV8Value> p_array, CefRefPtr<CefListValue> &r_list);
-bool OXTCefV8ObjectToDictionary(CefRefPtr<CefV8Context> p_context, CefRefPtr<CefV8Value> p_obj, CefRefPtr<CefDictionaryValue> &r_dict);
+// What a page gives a handler of a script can have itself in it, and then it has no end: each
+// element of a page does, as what it is in has it. This is how many lists and objects there can
+// be one in the other. Chromium takes no more to the program, and ends the page's process for them.
+enum { kOXTCefMostLevels = 198 };
 
-bool OXTCefV8ArrayToList(CefRefPtr<CefV8Context> p_context, CefRefPtr<CefV8Value> p_array, CefRefPtr<CefListValue> &r_list)
+// (p_levels is how many there can be in this one, and x_too_deep is set when there are more)
+static bool OXTCefV8ArrayToList(CefRefPtr<CefV8Context> p_context, CefRefPtr<CefV8Value> p_array, uint32_t p_levels, bool &x_too_deep, CefRefPtr<CefListValue> &r_list);
+static bool OXTCefV8ObjectToDictionary(CefRefPtr<CefV8Context> p_context, CefRefPtr<CefV8Value> p_obj, uint32_t p_levels, bool &x_too_deep, CefRefPtr<CefDictionaryValue> &r_dict);
+
+// Puts a page's value into a list, at a number, or into a dictionary, under a key
+template <class Container, class Key>
+static bool OXTCefV8ValueToItem(CefRefPtr<CefV8Context> p_context, CefRefPtr<CefV8Value> p_value, uint32_t p_levels, bool &x_too_deep, CefRefPtr<Container> p_container, const Key &p_key)
+{
+	// (A page can have a function that gives the value, and one that gives an error gives none)
+	if (p_value == nullptr)
+		return false;
+	
+	if (p_value->IsBool())
+		return p_container->SetBool(p_key, p_value->GetBoolValue());
+	if (p_value->IsInt())
+		return p_container->SetInt(p_key, p_value->GetIntValue());
+	if (p_value->IsUInt())
+		return p_container->SetInt(p_key, p_value->GetUIntValue());
+	if (p_value->IsDouble())
+		return p_container->SetDouble(p_key, p_value->GetDoubleValue());
+	if (p_value->IsString())
+		return p_container->SetString(p_key, p_value->GetStringValue());
+	
+	bool t_is_array;
+	t_is_array = p_value->IsArray();
+	if (!t_is_array && !p_value->IsObject())
+		return OXTCefV8ValueConvertToString(p_context, p_value) &&
+			p_container->SetString(p_key, p_value->GetStringValue());
+	
+	if (p_levels == 0)
+	{
+		x_too_deep = true;
+		return false;
+	}
+	
+	if (t_is_array)
+	{
+		CefRefPtr<CefListValue> t_list;
+		return OXTCefV8ArrayToList(p_context, p_value, p_levels - 1, x_too_deep, t_list) &&
+			p_container->SetList(p_key, t_list);
+	}
+	
+	CefRefPtr<CefDictionaryValue> t_dict;
+	return OXTCefV8ObjectToDictionary(p_context, p_value, p_levels - 1, x_too_deep, t_dict) &&
+		p_container->SetDictionary(p_key, t_dict);
+}
+
+static bool OXTCefV8ArrayToList(CefRefPtr<CefV8Context> p_context, CefRefPtr<CefV8Value> p_array, uint32_t p_levels, bool &x_too_deep, CefRefPtr<CefListValue> &r_list)
 {
 	bool t_success;
 	t_success = true;
@@ -195,8 +244,7 @@ bool OXTCefV8ArrayToList(CefRefPtr<CefV8Context> p_context, CefRefPtr<CefV8Value
 	p_context->Enter();
 	
 	CefRefPtr<CefListValue> t_list;
-	if (t_success)
-		t_list = CefListValue::Create();
+	t_list = CefListValue::Create();
 	
 	uint32_t t_length;
 	t_length = p_array->GetArrayLength();
@@ -204,42 +252,8 @@ bool OXTCefV8ArrayToList(CefRefPtr<CefV8Context> p_context, CefRefPtr<CefV8Value
 	if (t_success)
 		t_success = t_list->SetSize(t_length);
 	
-	for (uint32_t i = 0; i < t_length; i++)
-	{
-		CefRefPtr<CefV8Value> t_val;
-		t_val = p_array->GetValue(i);
-		
-		if (t_val->IsBool())
-			t_success = t_list->SetBool(i, t_val->GetBoolValue());
-		else if (t_val->IsInt())
-			t_success = t_list->SetInt(i, t_val->GetIntValue());
-		else if (t_val->IsUInt())
-			t_success = t_list->SetInt(i, t_val->GetUIntValue());
-		else if (t_val->IsDouble())
-			t_success = t_list->SetDouble(i, t_val->GetDoubleValue());
-		else if (t_val->IsString())
-			t_success = t_list->SetString(i, t_val->GetStringValue());
-		else if (t_val->IsArray())
-		{
-			CefRefPtr<CefListValue> t_list_val;
-			t_success = OXTCefV8ArrayToList(p_context, t_val, t_list_val);
-			if (t_success)
-				t_success = t_list->SetList(i, t_list_val);
-		}
-		else if (t_val->IsObject())
-		{
-			CefRefPtr<CefDictionaryValue> t_dict_val;
-			t_success = OXTCefV8ObjectToDictionary(p_context, t_val, t_dict_val);
-			if (t_success)
-				t_success = t_list->SetDictionary(i, t_dict_val);
-		}
-		else
-		{
-			t_success = OXTCefV8ValueConvertToString(p_context, t_val);
-			if (t_success)
-				t_success = t_list->SetString(i, t_val->GetStringValue());
-		}
-	}
+	for (uint32_t i = 0; t_success && i < t_length; i++)
+		t_success = OXTCefV8ValueToItem(p_context, p_array->GetValue(i), p_levels, x_too_deep, t_list, i);
 	
 	p_context->Exit();
 	
@@ -249,7 +263,7 @@ bool OXTCefV8ArrayToList(CefRefPtr<CefV8Context> p_context, CefRefPtr<CefV8Value
 	return t_success;
 }
 
-bool OXTCefV8ObjectToDictionary(CefRefPtr<CefV8Context> p_context, CefRefPtr<CefV8Value> p_obj, CefRefPtr<CefDictionaryValue> &r_dict)
+static bool OXTCefV8ObjectToDictionary(CefRefPtr<CefV8Context> p_context, CefRefPtr<CefV8Value> p_obj, uint32_t p_levels, bool &x_too_deep, CefRefPtr<CefDictionaryValue> &r_dict)
 {
 	bool t_success;
 	t_success = true;
@@ -257,49 +271,14 @@ bool OXTCefV8ObjectToDictionary(CefRefPtr<CefV8Context> p_context, CefRefPtr<Cef
 	p_context->Enter();
 	
 	CefRefPtr<CefDictionaryValue> t_dict;
-	if (t_success)
-		t_dict = CefDictionaryValue::Create();
+	t_dict = CefDictionaryValue::Create();
 	
 	std::vector<CefString> t_keys;
 	if (t_success)
 		t_success = p_obj->GetKeys(t_keys);
 	
 	for (std::vector<CefString>::const_iterator i = t_keys.begin(); t_success && i != t_keys.end(); i++)
-	{
-		CefRefPtr<CefV8Value> t_val;
-		t_val = p_obj->GetValue(*i);
-
-		if (t_val->IsBool())
-			t_success = t_dict->SetBool(*i, t_val->GetBoolValue());
-		else if (t_val->IsInt())
-			t_success = t_dict->SetInt(*i, t_val->GetIntValue());
-		else if (t_val->IsUInt())
-			t_success = t_dict->SetInt(*i, t_val->GetUIntValue());
-		else if (t_val->IsDouble())
-			t_success = t_dict->SetDouble(*i, t_val->GetDoubleValue());
-		else if (t_val->IsString())
-			t_success = t_dict->SetString(*i, t_val->GetStringValue());
-		else if (t_val->IsArray())
-		{
-			CefRefPtr<CefListValue> t_list_val;
-			t_success = OXTCefV8ArrayToList(p_context, t_val, t_list_val);
-			if (t_success)
-				t_success = t_dict->SetList(*i, t_list_val);
-		}
-		else if (t_val->IsObject())
-		{
-			CefRefPtr<CefDictionaryValue> t_dict_val;
-			t_success = OXTCefV8ObjectToDictionary(p_context, t_val, t_dict_val);
-			if (t_success)
-				t_success = t_dict->SetDictionary(*i, t_dict_val);
-		}
-		else
-		{
-			t_success = OXTCefV8ValueConvertToString(p_context, t_val);
-			if (t_success)
-				t_success = t_dict->SetString(*i, t_val->GetStringValue());
-		}
-	}
+		t_success = OXTCefV8ValueToItem(p_context, p_obj->GetValue(*i), p_levels, x_too_deep, t_dict, *i);
 	
 	p_context->Exit();
 	
@@ -309,7 +288,7 @@ bool OXTCefV8ObjectToDictionary(CefRefPtr<CefV8Context> p_context, CefRefPtr<Cef
 	return t_success;
 }
 
-bool OXTCefV8ListToList(CefRefPtr<CefV8Context> p_context, const CefV8ValueList &p_list, CefRefPtr<CefListValue> &r_list)
+static bool OXTCefV8ListToList(CefRefPtr<CefV8Context> p_context, const CefV8ValueList &p_list, bool &x_too_deep, CefRefPtr<CefListValue> &r_list)
 {
 	bool t_success;
 	t_success = true;
@@ -317,51 +296,13 @@ bool OXTCefV8ListToList(CefRefPtr<CefV8Context> p_context, const CefV8ValueList 
 	p_context->Enter();
 	
 	CefRefPtr<CefListValue> t_list;
-	if (t_success)
-		t_list = CefListValue::Create();
+	t_list = CefListValue::Create();
 	
 	if (t_success)
 		t_success = t_list->SetSize(p_list.size());
 	
-	for (CefV8ValueList::const_iterator i = p_list.begin(); t_success && i != p_list.end(); i++)
-	{
-		CefRefPtr<CefV8Value> t_val;
-		t_val = *i;
-		
-		uint32_t t_index;
-		t_index = i - p_list.begin();
-		
-		if (t_val->IsBool())
-			t_success = t_list->SetBool(t_index, t_val->GetBoolValue());
-		else if (t_val->IsInt())
-			t_success = t_list->SetInt(t_index, t_val->GetIntValue());
-		else if (t_val->IsUInt())
-			t_success = t_list->SetInt(t_index, t_val->GetUIntValue());
-		else if (t_val->IsDouble())
-			t_success = t_list->SetDouble(t_index, t_val->GetDoubleValue());
-		else if (t_val->IsString())
-			t_success = t_list->SetString(t_index, t_val->GetStringValue());
-		else if (t_val->IsArray())
-		{
-			CefRefPtr<CefListValue> t_list_val;
-			t_success = OXTCefV8ArrayToList(p_context, t_val, t_list_val);
-			if (t_success)
-				t_success = t_list->SetList(t_index, t_list_val);
-		}
-		else if (t_val->IsObject())
-		{
-			CefRefPtr<CefDictionaryValue> t_dict_val;
-			t_success = OXTCefV8ObjectToDictionary(p_context, t_val, t_dict_val);
-			if (t_success)
-				t_success = t_list->SetDictionary(t_index, t_dict_val);
-		}
-		else
-		{
-			t_success = OXTCefV8ValueConvertToString(p_context, t_val);
-			if (t_success)
-				t_success = t_list->SetString(t_index, t_val->GetStringValue());
-		}
-	}
+	for (size_t i = 0; t_success && i < p_list.size(); i++)
+		t_success = OXTCefV8ValueToItem(p_context, p_list[i], kOXTCefMostLevels, x_too_deep, t_list, i);
 	
 	p_context->Exit();
 	
@@ -544,7 +485,7 @@ bool OXTCefSendIntResult(CefRefPtr<CefBrowser> p_browser, int p_request, bool p_
 	return t_success;
 }
 
-bool OXTCefSendHandlerMessage(CefRefPtr<CefBrowser> p_browser, const CefString &p_handler, const CefV8ValueList &p_args)
+bool OXTCefSendHandlerMessage(CefRefPtr<CefBrowser> p_browser, const CefString &p_handler, const CefV8ValueList &p_args, bool &x_too_deep)
 {
 	bool t_success;
 	
@@ -562,7 +503,7 @@ bool OXTCefSendHandlerMessage(CefRefPtr<CefBrowser> p_browser, const CefString &
 		
 		CefRefPtr<CefListValue> t_params;
 		if (t_success)
-			t_success = OXTCefV8ListToList(CefV8Context::GetCurrentContext(), p_args, t_params);
+			t_success = OXTCefV8ListToList(CefV8Context::GetCurrentContext(), p_args, x_too_deep, t_params);
 		
 		if (t_success)
 			t_success = t_args->SetList(1, t_params);
@@ -590,9 +531,15 @@ public:
 		if (p_name == m_name)
 		{
 			// (Nobody hears of it where the browser is closed)
-			OXTCefSendHandlerMessage(CefV8Context::GetCurrentContext()->GetBrowser(), m_name, p_args);
+			bool t_too_deep;
+			t_too_deep = false;
+			OXTCefSendHandlerMessage(CefV8Context::GetCurrentContext()->GetBrowser(), m_name, p_args, t_too_deep);
 			
 			r_retval = CefV8Value::CreateNull();
+			
+			// The page gets an error for it, as it does with WebKitGTK
+			if (t_too_deep)
+				r_exception = "A script can't have a value that has itself in it, or lists and objects more than 198 deep";
 			
 			return true;
 		}

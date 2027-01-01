@@ -4,3 +4,4 @@
 - An app whose file is damaged says "Startup error", also where its stack is missing, or comes after its startup script. It crashed (oxt-beyond/beyond-experimental-dev#109)
 - A file that is a link to itself is an error to `revXMLCreateTreeFromFile` and the other externals on Linux and macOS. The engine ended (oxt-beyond/beyond-experimental-dev#109)
 - `revBrowserSnapshot` in the older Windows browser says "snapshot failed" when Windows can't make the picture. It gave whatever was in memory, or ended the engine (oxt-beyond/beyond-experimental-dev#109)
+- A page that gives a script a value that has itself in it, such as an element or an event, gets an error for it on Windows, and on macOS the browser widget says that it can't convert it. The page was gone, or the engine ended (oxt-beyond/beyond-experimental-dev#109)

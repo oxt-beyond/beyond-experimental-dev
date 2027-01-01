@@ -15,6 +15,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2027); its Git history and CHANGELOG.md say what changed.
+
 /**
 This widget displays web content within a native web browser view.
 
@@ -472,7 +476,10 @@ The <javascriptHandlers> is a list of LiveCode handlers that are made
 available to JavaScript calls within the browser. The handlers will
 appear as methods attached to a global `liveCode` object. You can call
 these methods as you would any other JavaScript function and pass
-whatever parameters you require.
+whatever parameters you require: strings, numbers, true and false, and
+arrays and objects with these in them. An object that has itself in it,
+as an element of the page or an event has, is an error. Pass what you
+need of it, such as its `id`.
 
 >*Warning:* Setting the <javascriptHandlers> property gives JavaScript
 running within the Web browser permission to execute parts of your
