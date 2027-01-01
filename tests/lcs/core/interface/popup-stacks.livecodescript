@@ -229,7 +229,8 @@ on _Delete pStack
 end _Delete
 
 -- A script closes the menu, and nobody has clicked since. (Nothing could open as a menu until
--- then, and the click closed the stack once more, where it was open as a palette by then)
+-- then, and the click did nothing but close the stack once more, where it was open as a palette
+-- by then)
 on TestAScriptHasClosedIt
    local tOfTheCard, tWhat
    repeat for each item tOfTheCard in "false,true"
@@ -243,12 +244,25 @@ on TestAScriptHasClosedIt
 
       _Open "popup", tOfTheCard
       close stack kMenu
+      _Click kStack, "280,180"
+      _TestNoted tWhat & ", closed: a click is for the stack that it is in", "mouseDown stacks"
+      TestAssertIs tWhat & ", closed: it is nobody's any more", the menuObject, empty
+
+      _Open "popup", tOfTheCard
+      close stack kMenu
       palette stack kMenu
       _Click kStack, "280,180"
+      _TestNoted tWhat & ", a palette by now: a click is for the stack that it is in", "mouseDown stacks"
       TestAssert tWhat & ", a palette by now: it stays open", _IsOpen(kMenu)
       TestAssertIs tWhat & ", a palette by now: it is nobody's menu", the menuObject, empty
-      _Click kStack, "280,180"
-      _TestNoted tWhat & ", a palette by now: a click is for the stack that it is in", "mouseDown stacks"
+      close stack kMenu
+
+      _Open "popup", tOfTheCard
+      close stack kMenu
+      palette stack kMenu
+      _Click kMenu, "50,30"
+      _TestNoted tWhat & ", a palette by now: and a click in it is for the item", "mouseUp item2"
+      TestAssert tWhat & ", a palette by now: it stays open after that", _IsOpen(kMenu)
       close stack kMenu
    end repeat
 end TestAScriptHasClosedIt
