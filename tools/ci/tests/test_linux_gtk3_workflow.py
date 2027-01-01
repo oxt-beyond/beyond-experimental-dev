@@ -68,8 +68,6 @@ NOT_HERE = {
         'Engine tests, the newest release and this build':
             'the GTK 2 build of the same commit is compared so, and "Engine tests" holds both to the same results',
         'Memory check (valgrind)': 'its tests open no display, so no GTK is loaded: it would check the same code twice',
-        'No new compiler warnings':
-            'GTK 3 warns at each use of an old function of GDK, in files that both builds have',
         'Check what the runtimes asset takes from this build': "it takes the GTK 2 build's engine",
         'Write down what they need, for the codebase map': 'the map has the engine of the GTK 2 build',
         'Upload what they need': 'the map has the engine of the GTK 2 build',
@@ -114,11 +112,6 @@ CORE = 'echo "package=dist/$(basename "$stage")-linux-$ARCH-core.tar.xz" >> "$GI
 # another in linux-gtk3.yml, as (there, here), and why
 CHANGED = {
     'build': {
-        'Build': (
-            [('# (-Otarget: what a compiler prints stays together, for the check of\n# its warnings below)\n', ''),
-             (' -Otarget', ''), (' 2>&1 \\\n  | tee "$RUNNER_TEMP/build-output.log"', ''),
-             (' 2>&1 \\\n  | tee -a "$RUNNER_TEMP/build-output.log"', '')],
-            'nothing reads what the compilers print'),
         'Install build tools and headers': (
             [('${{ steps.apt-cache.outputs.cache-hit }}', 'false')], CACHE),
         'Upload the bin folder': KEPT,
