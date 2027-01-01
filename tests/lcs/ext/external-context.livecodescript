@@ -21,7 +21,10 @@ What an external of the newer kind (made with lcidlc) can ask about the script t
 it: "me", "it", the delimiters, the value of an expression and so on. When no script has
 called it, because the engine has sent the message ("send ... in 5 seconds") or because it
 asks later, on its own, the engine crashed at each of these, and at "it" always. LiveCode
-9.6.3 did too.
+9.6.3 did too. The result was "it" as well.
+
+And what it finds in an array and in arrays in it, and that a message it sends has each of its
+arguments. Both crashed the engine too, by what lcidlc puts into each external.
 
 A small external, _external-context.cpp, asks them all. It is compiled here, so this needs a
 C++ compiler. What it tests is the same on every platform.
@@ -93,8 +96,10 @@ on TestCalledByAScript
          "columnDelimiter: +" & return & \
          "rowDelimiter: -" & return & \
          "number: 0.67" & return & \
+         "result: a result" & return & \
          "it: before" & return & \
          "setIt changed: done" & return & \
+         "result: a result" & return & \
          "it: changed" & return & \
          "value 2 * 3: 6.00" & return & \
          "value the short name of me: ExternalContext" & return & \
@@ -141,6 +146,48 @@ end TestSentByTheEngine
 on TestSentByAHandlerThatTheEngineHasCalled
    _AssertAnswers "sendNow", _AnswersOfAnObject()
 end TestSentByAHandlerThatTheEngineHasCalled
+
+-- The first word is what it asks for, the second leads to the array that it asks, and the third
+-- is a key of that. (Error 14: that is no array, 12: an array is no text)
+on TestWhatIsInAnArray
+   _AssertAnswers "arrays", \
+         "count: 3" & return & \
+         "count a: 2" & return & \
+         "count A,B: 2" & return & \
+         "count a,e: 0" & return & \
+         "count z: 0" & return & \
+         "count a,b,c: error 14" & return & \
+         "keys: (e),a,n" & return & \
+         "keys a,b: c,d" & return & \
+         "keys a,e: " & return & \
+         "keys n: error 14" & return & \
+         "has  n: true" & return & \
+         "has a b: true" & return & \
+         "has a,b d: true" & return & \
+         "has a,b z: false" & return & \
+         "has  (e): true" & return & \
+         "get  n: 5" & return & \
+         "get a,b d: 2" & return & \
+         "get a,b z: (nothing)" & return & \
+         "get a b: error 12" & return & \
+         "get  (e): accent" & return & \
+         "getArray a b: {c=1 d=2}" & return & \
+         "getArray a z: (nothing)" & return & \
+         "getArray  n: error 14" & return & \
+         "then: {a={b={c=1 d=2} e=} n=5 (e)=accent}"
+end TestWhatIsInAnArray
+
+-- One that is sent arrives at once, one that is posted when nothing else is done
+on TestMessagesWithArguments
+   local tArrives
+   put "hello: true/5/2.5/c/native/utf8(euro)/wide(euro)/bytes/utf8(euro)/wide(euro)/" into tArrives
+   _AssertAnswers "messages", \
+         tArrives & return & \
+         "sent: done" & return & \
+         "posted: done" & return & \
+         "to nobody: error 28" & return & \
+         tArrives
+end TestMessagesWithArguments
 
 -- Nothing has called. (Error 23: there is no object, 3: no variable, 32: that has failed)
 on TestAskedLater

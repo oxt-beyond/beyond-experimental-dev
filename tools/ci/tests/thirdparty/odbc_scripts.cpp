@@ -148,7 +148,7 @@ int main(int argc, char *argv[])
 
 	int size = 0;
 	connection . getTables(NULL, &size);
-	char *tables = new char[size + 1];
+	char *tables = new char[size + 1]();
 	connection . getTables(tables, &size);
 	Show("tables", tables, strlen(tables));
 	delete[] tables;
