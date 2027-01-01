@@ -756,6 +756,13 @@ bool OXTSystemPutUrl(OXTStringRef p_url, OXTDataRef p_data, uint32_t p_length, O
 // given for: for whoever stops waiting before the URL is there, or can't be
 void OXTSystemForgetUrl(void *p_context);
 
+// Waits a while for what comes of a URL. Scripts can run in that time. False when nothing comes while
+// somebody waits here: on the web in a handler that the page itself calls, as nothing can come there
+// before the handler is over, and while the engine quits; on Android when the activity is gone, where
+// all handlers end then. Each wait is over at once there, so that whoever went on waiting would stand
+// still for good, and the page or the app with it
+bool OXTSystemWaitForUrl(void);
+
 void OXTSystemSetUrlSSLVerification(bool enabled);
 
 //////////

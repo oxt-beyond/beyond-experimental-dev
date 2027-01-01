@@ -32,10 +32,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "osspec.h"
 #include "urlresult.h"
 
-#if defined(_ANDROID_MOBILE)
-#include "mblandroidutil.h"
-#endif
-
 ////////////////////////////////////////////////////////////////////////////////
 
 #if defined(FEATURE_PLATFORM_URL)
@@ -221,11 +217,8 @@ static void url_failed(OXTStringRef p_why)
 	OXTScriptResultSetValue(p_why);
 }
 
-// Waits until p_context's URL has come to p_end, or to an error. False when that can't be waited for:
-// on the web in a handler that the page itself calls, as nothing can come there before the handler is
-// over, and while the engine quits; on Android when the activity is gone, where all handlers end then
-// (OXTAndroidWaitForAnswer). Each wait is over at once there, so that whoever went on waiting would
-// stand still for good, and the page or the app with it. Nothing is heard of the URL after that.
+// Waits until p_context's URL has come to p_end, or to an error. False when that can't be waited for
+// (OXTSystemWaitForUrl). Nothing is heard of the URL after that.
 static bool wait_for_url(const OXTSystemUrlStatus& p_status, OXTSystemUrlStatus p_end, void *p_context)
 {
 	bool t_waits = true;
@@ -237,11 +230,7 @@ static bool wait_for_url(const OXTSystemUrlStatus& p_status, OXTSystemUrlStatus 
 			url_failed(OXTSTR("can't wait for the URL here"));
 			return false;
 		}
-#if defined(_ANDROID_MOBILE)
-		t_waits = OXTAndroidWaitForAnswer(true);
-#else
-		t_waits = !OXTscreen -> wait(60.0, True, True);
-#endif
+		t_waits = OXTSystemWaitForUrl();
 	}
 	return true;
 }
