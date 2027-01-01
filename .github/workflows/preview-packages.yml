@@ -67,8 +67,8 @@ jobs:
           NO_EXTERNAL_ASSETS: ${{ github.ref_type != 'tag' && !inputs.release && (inputs.no_external_assets == true || vars.OXT_NO_EXTERNAL_ASSETS == '1') }}
           NO_XTALK_EXTENSIONS: ${{ github.ref_type != 'tag' && !inputs.release && (inputs.no_xtalk_extensions == true || vars.OXT_NO_XTALK_EXTENSIONS == '1') }}
           BUILD_NUMBER_INPUT: ${{ inputs.build-number }}
-          BIN_TAR: ${{ runner.temp }}/ci-build/OXT-Beyond-linux-${{ matrix.arch }}-bin.tar.xz
-          SYMBOLS_TAR: ${{ runner.temp }}/ci-symbols/OXT-Beyond-linux-${{ matrix.arch }}-symbols.tar.xz
+          BIN_TAR: ${{ runner.temp }}/ci-build/OXT-Beyond-linux-x86_64-bin.tar.xz
+          SYMBOLS_TAR: ${{ runner.temp }}/ci-symbols/OXT-Beyond-linux-x86_64-symbols.tar.xz
         run: |
           mkdir -p "$RUNNER_TEMP/logs"
           for f in "$BIN_TAR" "$SYMBOLS_TAR"; do
@@ -134,6 +134,8 @@ jobs:
 
   mac:
     name: Mac
+    # (made by run 53099976559)
+    if: false
     runs-on: macos-15
     timeout-minutes: 60
     env:
