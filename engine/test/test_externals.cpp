@@ -1156,7 +1156,9 @@ TEST_F(externals, older_table_has_its_places)
 	EXPECT_EQ(nullptr, OXTcbs[kEnd]);
 	for (int i = 0; i < kEnd; i++)
 		if (i != kUnused)
+		{
 			EXPECT_NE(nullptr, OXTcbs[i]) << i;
+		}
 }
 
 TEST_F(externals, older_globals)

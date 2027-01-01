@@ -393,7 +393,9 @@ protected:
 		OXTExecValue t_value;
 		OXTExecFetchProperty(ctxt, &t_info, &s_object, t_value);
 		if (s_call.count != 0)
+		{
 			EXPECT_EQ(s_call.mark, &s_object);
+		}
 		EXPECT_LE(s_call.count, 1);
 		if (ctxt.HasError())
 		{
