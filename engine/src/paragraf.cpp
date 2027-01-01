@@ -328,7 +328,9 @@ void OXTParagraph::SetBlockDirectionLevel(findex_t si, findex_t ei, uint8_t leve
         }
         else
         {
-            bptr->close();
+            // (Its image is only closed to take its size again. What is done to the
+            // picture goes on)
+            bptr->close(getopened() != 0);
         }
         
         if (t_block_index + t_block_length > ei)

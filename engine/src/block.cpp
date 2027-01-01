@@ -152,11 +152,11 @@ void OXTBlock::open(OXTFontRef p_parent_font)
 	width = 0;
 }
 
-void OXTBlock::close()
+void OXTBlock::close(bool p_opened_again)
 {
 	if (opened == 0 || --opened != 0)
 		return;
-	closeimage();
+	closeimage(p_opened_again);
 
 	// MW-2012-02-14: [[ FontRefs ]] Unmap the font for the block.
 	unmapfont();
@@ -684,11 +684,11 @@ void OXTBlock::openimage()
 	}
 }
 
-void OXTBlock::closeimage()
+void OXTBlock::closeimage(bool p_opened_again)
 {
 	if (flags & F_HAS_IMAGE && atts->image != NULL)
 	{
-		atts->image->close();
+		atts->image->closeshown(p_opened_again);
 		//atts->image->removeneed(this);
 	}
 }

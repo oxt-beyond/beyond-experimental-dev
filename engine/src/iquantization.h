@@ -95,6 +95,20 @@ private:
 
 extern bool OXTImageParseColourList(OXTStringRef p_input, uint32_t &r_ncolours, OXTColor *&r_colours);
 
+// A color, and how many points of a picture have it
+typedef struct
+{
+	union
+	{
+		uint8_t channel[4];
+		uint32_t pixel;
+	};
+	uint32_t count;
+} OXTWeightedPixel;
+
+// The p_colour_count colors that stand for all of p_pixels, which are more than that
+extern bool OXTImageMedianCutQuantization(OXTWeightedPixel *p_pixels, uint32_t p_pixel_count, uint32_t p_colour_count, OXTWeightedPixel *&r_colourmap);
+
 extern bool OXTImageGenerateOptimalPaletteWithWeightedPixels(OXTImageBitmap *p_bitmap, uint32_t p_palette_size, OXTColor *&r_colours);
 extern bool OXTImageGenerateWebsafePalette(uint32_t &r_palette_size, OXTColor *&r_colours);
 

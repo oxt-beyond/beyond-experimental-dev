@@ -591,7 +591,7 @@ void OXTImage::magredrawrect(OXTContext *dest_context, const OXTRectangle &drect
 	OXTGContextRelease(t_context);
 
 	// Only the rows that the part of the image has: a script can make Magnify higher than
-	// eight times that
+	// eight times that, and an image without a size has none
 	int4 dy = OXTU_max(drect.y, 0) / kMagnification * kMagnification;
 	int4 t_bottom = OXTU_min(drect.y + drect.height, magrect.height * kMagnification);
 	uint4 yoffset = dy / kMagnification * t_magimage->stride;

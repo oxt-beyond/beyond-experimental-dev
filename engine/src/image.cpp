@@ -47,6 +47,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "nomemory.h"
 
 #include "resolution.h"
+#include "scrollmessages.h"
 
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -124,6 +125,7 @@ OXTImage::OXTImage()
 	m_locked_bitmap = nil;
 
 	m_needs = nil;
+	m_tells_needs = true;
 
 	filename = OXTValueRetain(kOXTEmptyString);
 
@@ -159,6 +161,7 @@ OXTImage::OXTImage(const OXTImage &iref) : OXTControl(iref)
 	m_locked_image = nil;
 	m_locked_bitmap = nil;
 	m_needs = nil;
+	m_tells_needs = true;
     
 	// OXT-Beyond: (before setbitmap looks at it: it asked for whatever frame the
 	//   memory had held before)
@@ -309,6 +312,28 @@ void OXTImage::close()
 	
 	if (opened == 1 && m_image_opened)
 		closeimage();
+	OXTControl::close();
+}
+
+void OXTImage::closeshown(bool p_opened_again)
+{
+	if (opened == 1 && !p_opened_again)
+	{
+		// (Nothing else shows it, so there is nobody to tell of what becomes of its picture:
+		// the field that closes it would lay its text out in the middle of that)
+		m_tells_needs = false;
+		close();
+		m_tells_needs = true;
+		return;
+	}
+
+	// (When it is opened again it takes the size of its picture, which can be a new one)
+	if (opened == 1 && m_image_opened)
+	{
+		OXTscreen->cancelmessageobject(this, OXTM_internal);
+		m_image_opened--;
+	}
+
 	OXTControl::close();
 }
 
@@ -700,6 +725,11 @@ void OXTImage::applyrect(const OXTRectangle &nrect)
 
 void OXTImageSetMask(OXTImageBitmap *p_bitmap, uint8_t *p_mask_data, uindex_t p_mask_size, bool p_is_alpha)
 {
+	// OXT-Beyond: there are no rows to share the data out to. (The image tool makes an image
+	//   without a size when it is dragged to the left or up. The engine stood still here)
+	if (p_bitmap->height == 0)
+		return;
+
 	uint32_t t_mask_stride = OXTMin(p_mask_size / p_bitmap->height, p_bitmap->width);
 	uint32_t t_width = t_mask_stride;
 
@@ -1152,10 +1182,17 @@ bool OXTImage::convert_to_mutable()
 
 	if (t_success)
 	{
-		setrep(t_rep);
-		// MW-2010-12-14: [[ Bug 9240 ]] Make sure the angle is reset to 0 (as we've
-		//   ditched the 'original' data now).
-		angle = 0;
+		{
+			OXTScrollMessagesWait t_wait;
+			setrep(t_rep);
+			// MW-2010-12-14: [[ Bug 9240 ]] Make sure the angle is reset to 0 (as we've
+			//   ditched the 'original' data now).
+			angle = 0;
+		}
+
+		// (A field that shows the image can have scrolled, and a handler of that have
+		// given the image something else, or deleted it)
+		t_success = isediting();
 	}
 	else
 		OXTOrTellIfNoMemory(false);
@@ -1188,7 +1225,7 @@ bool OXTImage::reopenediting(const OXTImageBitmap *p_like)
 
 	setrep(t_rep);
 
-	return true;
+	return isediting();
 }
 
 void OXTImage::startediting(uint16_t p_which)
@@ -1206,6 +1243,8 @@ void OXTImage::finishediting()
 {
 	if (!isediting())
 		return;
+
+	OXTScrollMessagesWait t_wait;
 
 	if (getedited() == this)
 		editedimage = nil;
@@ -1271,6 +1310,8 @@ void OXTImage::setrep(OXTImageRep *p_rep)
 
 bool OXTImage::setfilename(OXTStringRef p_filename)
 {
+	OXTScrollMessagesWait t_wait;
+
 	bool t_success = true;
 
 	if (OXTStringIsEmpty(p_filename))
@@ -1338,6 +1379,8 @@ bool OXTImage::setdata(void *p_data, uindex_t p_size)
 
 bool OXTImage::setbitmap(OXTImageBitmap *p_bitmap, OXTGFloat p_scale, bool p_update_geometry)
 {
+	OXTScrollMessagesWait t_wait;
+
 	bool t_success = true;
 
 	// OXT-Beyond: while the paintCompression is "none" the new pixels are
@@ -1383,6 +1426,8 @@ bool OXTImage::setbitmap(OXTImageBitmap *p_bitmap, OXTGFloat p_scale, bool p_upd
 
 bool OXTImage::setcompressedbitmap(OXTImageCompressedBitmap *p_compressed)
 {
+	OXTScrollMessagesWait t_wait;
+
 	bool t_success = true;
 
 	OXTImageRep *t_rep = nil;
@@ -1430,6 +1475,8 @@ bool OXTImage::setcompressedbitmap(OXTImageCompressedBitmap *p_compressed)
 //   anything saves them or reads their data.
 bool OXTImage::setuncompressedbitmap(OXTImageBitmap *p_bitmap)
 {
+	OXTScrollMessagesWait t_wait;
+
 	OXTImageRep *t_rep = nil;
 	if (!OXTImageRepCreateUncompressed(p_bitmap, t_rep))
 		return false;

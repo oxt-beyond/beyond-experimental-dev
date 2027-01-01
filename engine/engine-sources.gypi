@@ -1453,6 +1453,7 @@
 			'test/test_bsdiff.cpp',
 			'test/test_damaged_scripts.cpp',
 			'test/test_irle.cpp',
+			'test/test_quantization.cpp',
 			'test/test_stackfile.cpp',
 			'test/test_templateobjects.cpp',
 			'test/test_time64.cpp',
