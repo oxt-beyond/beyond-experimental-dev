@@ -82,31 +82,32 @@ private function ColorsAt
    return word 1 to -1 of tColors
 end ColorsAt
 
+-- (in colours that screens with fewer of them have too)
 on TestColorsOfTheBackdrop
    set the defaultStack to "RealBackdrop"
-   set the backgroundColor of stack "RealBackdrop" to "0,200,0"
-   TestAssertIs "before", the backdrop & ":" && ColorsAt("20,20", "300,300"), "none: 0,0,0 0,200,0"
-   set the backdrop to "200,0,0"
-   TestAssertIs "a colour", the backdrop & ":" && ColorsAt("20,20", "300,300", "900,700"), "200,0,0: 200,0,0 0,200,0 200,0,0"
+   set the backgroundColor of stack "RealBackdrop" to "0,255,0"
+   TestAssertIs "before", the backdrop & ":" && ColorsAt("20,20", "300,300"), "none: 0,0,0 0,255,0"
+   set the backdrop to "255,0,0"
+   TestAssertIs "a colour", the backdrop & ":" && ColorsAt("20,20", "300,300", "900,700"), "255,0,0: 255,0,0 0,255,0 255,0,0"
    set the backdrop to "blue"
-   TestAssertIs "another", the backdrop & ":" && ColorsAt("20,20", "300,300", "900,700"), "blue: 0,0,255 0,200,0 0,0,255"
+   TestAssertIs "another", the backdrop & ":" && ColorsAt("20,20", "300,300", "900,700"), "blue: 0,0,255 0,255,0 0,0,255"
    create image "pattern"
    set the width of image "pattern" to 8
    set the height of image "pattern" to 8
-   set the imageData of image "pattern" to RowsOf(8, 8, 10, 20, 30)
+   set the imageData of image "pattern" to RowsOf(8, 8, 255, 255, 0)
    set the backdrop to the id of image "pattern"
-   TestAssertIs "a pattern", (the backdrop is the id of image "pattern") & ":" && ColorsAt("20,20", "300,300", "900,700"), "true: 10,20,30 0,200,0 10,20,30"
+   TestAssertIs "a pattern", (the backdrop is the id of image "pattern") & ":" && ColorsAt("20,20", "300,300", "900,700"), "true: 255,255,0 0,255,0 255,255,0"
    -- (stacks of every kind stay in front of it)
    create stack "BackdropPalette"
    set the rect of stack "BackdropPalette" to 750,100,850,200
-   set the backgroundColor of stack "BackdropPalette" to "0,0,100"
+   set the backgroundColor of stack "BackdropPalette" to "255,0,255"
    palette stack "BackdropPalette"
    set the defaultStack to "RealBackdrop"
-   TestAssertIs "and a palette", ColorsAt("20,20", "300,300", "800,150"), "10,20,30 0,200,0 0,0,100"
+   TestAssertIs "and a palette", ColorsAt("20,20", "300,300", "800,150"), "255,255,0 0,255,0 255,0,255"
    UseMouse "move 20 20; down 1; up 1; wait 50"
-   TestAssertIs "it is clicked", ColorsAt("20,20", "300,300", "800,150"), "10,20,30 0,200,0 0,0,100"
+   TestAssertIs "it is clicked", ColorsAt("20,20", "300,300", "800,150"), "255,255,0 0,255,0 255,0,255"
    set the backdrop to "none"
-   TestAssertIs "and none", the backdrop & ":" && ColorsAt("20,20", "300,300", "800,150"), "none: 0,0,0 0,200,0 0,0,100"
+   TestAssertIs "and none", the backdrop & ":" && ColorsAt("20,20", "300,300", "800,150"), "none: 0,0,0 0,255,0 255,0,255"
    delete stack "BackdropPalette"
 end TestColorsOfTheBackdrop
 
