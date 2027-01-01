@@ -1,6 +1,6 @@
 # For this branch only, not for main: what the engine leaves behind of its
 # windows on a Mac, with the standalone engine alone, compiled at once from the
-# state whose libraries are in the cache, with the newest repairs in it (8).
+# state whose libraries are in the cache, with the newest repairs in it (9).
 name: Mac engine, early
 
 on:
@@ -49,6 +49,13 @@ jobs:
           assert s.count(head) == 1
           s = s.replace(head, head.replace('bool OXTPlatformGetControlThemePropColor', 'static bool OXTMacThemeGetColor'))
           s += '\n' + head + '    @autoreleasepool\n    {\n        return OXTMacThemeGetColor(p_type, p_part, p_state, p_which, r_color);\n    }\n}\n'
+          open(p, 'w', encoding='utf-8').write(s)
+          p = 'engine/src/mac-system.mm'
+          s = open(p, encoding='utf-8').read()
+          for head in ('void OXTPlatformGetSystemProperty(OXTPlatformSystemProperty p_property, OXTPlatformPropertyType p_type, void *r_value)\n{\n',
+                       'static bool OXTMacPlatformAppAppearanceIsDark(void)\n{\n'):
+              assert s.count(head) == 1
+              s = s.replace(head, head + '\tOXTPlatformAutoreleasePool t_lent;\n')
           open(p, 'w', encoding='utf-8').write(s)
           END
           git diff
