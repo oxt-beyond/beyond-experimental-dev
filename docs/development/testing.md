@@ -389,6 +389,10 @@ There is no list of reports to pass over: each one is repaired. What to do with 
 
 The flags: `-fsanitize=float-cast-overflow` is not in `-fsanitize=undefined`, and finds the first of these. `-fno-sanitize=vptr` leaves out a check that needs RTTI, which the engine is built without.
 
+Clang's sanitizer finds all this and looks for more. In January 2027 all tests ran on an engine built with Clang 18 as well. It found places that were counted from a null pointer, and enums that hold what an external gives them (repaired), and some 450 kinds of calls of a function through a pointer to another type of function (`-fsanitize=function`), nearly all from the table of properties in `exec-property.cpp`. Those are left as they are: the types differ only in what a pointer points to, and no processor passes such pointers in different ways, nor does the web engine.
+
+Neither of the two sees memory that is written as one type and read as another, which C++ does not allow either. The engine does that in many places (a list whose first node is written through a pointer to the base of its class, or an enum that is filled in as a number), as the compiler that it was made with never went by it. So all of the builds tell theirs not to: `-fno-strict-aliasing` for Linux, Android and the web, and the same for the Mac. `tools/ci/tests/test_strict_aliasing.py` holds them to it.
+
 ## Random programs
 
 `tools/ci/random_programs.py` makes programs of the script language at random, and runs them in an engine. Programs of the kind `language` change the values of variables with all that the language has for it. Those of the kind `behaviors` change objects and their behaviors in the middle of their handlers. Those of the kind `files` open, read, write, rename and delete a few files and folders in every order, each in a folder of its own. Those of the kind `pictures` bring a few pictures in the formats that the engine reads, most of them damaged, put them into images, turn, crop and resize these, export them, and show them in fields, buttons and graphics. A program that ends the engine, or that does not end, is a finding.

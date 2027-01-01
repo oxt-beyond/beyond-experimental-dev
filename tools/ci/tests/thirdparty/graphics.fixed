@@ -2,6 +2,7 @@
  "a clip wider than an int can count, then a path": "valid 08efddc5",
  "a diamond gradient, to its last stop": "valid 0ccbda56",
  "a gradient of no stops, repeated four thousand million times": "invalid 76efddc5",
+ "a gradient under a transform of 1e20": "valid 947fddc5",
  "a gradient under a transform of 1e9": "valid 3f8f8dc5",
  "a gradient whose first stop is far below nought": "valid 4759c1c5",
  "a gradient with no stops": "valid 76efddc5",
@@ -9,6 +10,8 @@
  "a line of six hundred thousand dots": "valid 7e5b56c5",
  "a pattern from a picture narrower than its rows": "valid 76efddc5",
  "a picture narrower than its rows": "valid 76efddc5",
+ "a picture that ends where no int reaches": "valid 76efddc5",
+ "a picture whose middle is where no int reaches": "valid 76efddc5",
  "a smoothed gradient whose first stop is far below nought": "valid 4759c1c5",
  "a smoothed gradient with no stops": "valid 76efddc5",
  "a smoothed gradient, to its last stop": "valid 2a9f0ec5",
@@ -19,5 +22,6 @@
  "calls 027": "valid 25825344",
  "calls 052": "valid 44627590",
  "calls 080": "valid b850b887",
- "calls 204": "valid 11ff1b20"
+ "calls 204": "valid 11ff1b20",
+ "effects of a size and with offsets that no int has room for": "valid 1eefddc5"
 }
