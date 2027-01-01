@@ -32,6 +32,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "imagelist.h"
 #include "lockmessages.h"
 #include "oxttheme.h"
+#include "platform.h"
 #include "scriptpt.h"
 #include "templateobjects.h"
 #include "util.h"
@@ -372,17 +373,16 @@ protected:
 
 		RecordedDrawing t_drawing(OXTRectangleMake(0, 0, 400, 300));
 		t_drawing . every_call = p_every_call;
-		for(const auto& t_colour : k_colours)
-			t_drawing . colours . push_back({t_colour . property, colour_of(t_colour . red, t_colour . green, t_colour . blue)});
-		t_drawing . colours . push_back({"black", {0, 0, 0}});
-		t_drawing . colours . push_back({"white", {0xffff, 0xffff, 0xffff}});
-		t_drawing . colours . push_back({"gray", t_drawing . getgray()});
+		name_colours(t_drawing);
 		uint4 t_alignment = t_button -> getflags() & F_ALIGNMENT;
 		if (!p_every_call)
 			t_drawing . place = [&](const std::string& p_text, double p_x, double p_y, OXTFontRef p_font)
 			{
-				// (the keys of a menu item are at its right)
-				return place(p_text == "\"Ctrl+K\"" ? F_ALIGN_RIGHT : t_alignment, p_text, p_x, p_y, p_font);
+				// (the keys of a menu item are at its right, by their width in whole points, and the name
+				// of a button is at the left of the label)
+				if (p_text == "\"Ctrl+K\"")
+					return place(F_ALIGN_RIGHT, p_text, p_x, p_y, p_font, true);
+				return place(p_text == "\"Nr 1\"" ? F_ALIGN_LEFT : t_alignment, p_text, p_x, p_y, p_font);
 			};
 		t_button -> draw(&t_drawing, OXTRectangleMake(0, 0, 400, 300), t_isolated, t_sprite);
 		EXPECT_TRUE(t_drawing . complete()) << p_like;
@@ -398,6 +398,40 @@ protected:
 		return t_text;
 	}
 
+	static void name_colours(RecordedDrawing& x_drawing)
+	{
+		for(const auto& t_colour : k_colours)
+			x_drawing . colours . push_back({t_colour . property, colour_of(t_colour . red, t_colour . green, t_colour . blue)});
+		x_drawing . colours . push_back({"black", {0, 0, 0}});
+		x_drawing . colours . push_back({"white", {0xffff, 0xffff, 0xffff}});
+		x_drawing . colours . push_back({"gray", x_drawing . getgray()});
+	}
+
+	// The colour that the system gives the back of a control of that kind, as a drawing says it, and
+	// white where it has none. (A Mac has one for each, and not the same in every version of macOS)
+	static std::string system_colour(OXTPlatformControlType p_control)
+	{
+		OXTColor t_colour;
+		if (!OXTPlatformGetControlThemePropColor(p_control, kOXTPlatformControlPartNone, kOXTPlatformControlStateNormal, kOXTPlatformThemePropertyBackgroundColor, t_colour))
+			return "white";
+		RecordedDrawing t_drawing(OXTRectangleMake(0, 0, 1, 1));
+		name_colours(t_drawing);
+		return t_drawing . colour(t_colour);
+	}
+
+	// What a drawing should be, where it has the colours that the system gives a menu or a field
+	static std::string with_system_colours(std::string p_drawing)
+	{
+		const std::pair<std::string, OXTPlatformControlType> k_kinds[] = {{"menuColor", kOXTPlatformControlTypeOptionMenu}, {"fieldColor", kOXTPlatformControlTypeInputField}};
+		for(const auto& t_kind : k_kinds)
+		{
+			std::string t_colour = system_colour(t_kind . second);
+			for(size_t t_at; (t_at = p_drawing . find(t_kind . first)) != std::string::npos;)
+				p_drawing . replace(t_at, t_kind . first . size(), t_colour);
+		}
+		return p_drawing;
+	}
+
 	int width(const std::string& p_text)
 	{
 		OXTAutoStringRef t_string;
@@ -407,7 +441,7 @@ protected:
 
 	// Words are not as wide with one font as with another: where they are in the middle, that is
 	// where their middle is, and where they are on the right it is where they end
-	static std::string place(uint4 p_alignment, const std::string& p_text, double p_x, double p_y, OXTFontRef p_font)
+	static std::string place(uint4 p_alignment, const std::string& p_text, double p_x, double p_y, OXTFontRef p_font, bool p_whole_points = false)
 	{
 #if defined(_MACOSX)
 		// (A Mac has the label of a button two points higher, and the tabs, which have no words
@@ -418,6 +452,8 @@ protected:
 		OXTAutoStringRef t_string;
 		/* UNCHECKED */ OXTStringCreateWithBytes((const byte_t *)p_text . data() + 1, p_text . size() - 2, kOXTStringEncodingUTF8, false, &t_string);
 		double t_width = OXTFontMeasureTextFloat(p_font, *t_string, OXTGAffineTransformMakeIdentity());
+		if (p_whole_points)
+			t_width = std::floor(t_width);
 		if (p_alignment == F_ALIGN_CENTER)
 			return "around " + RecordedDrawing::numbers({std::ceil(p_x + t_width / 2 - 1.0 / 1024), p_y});
 		if (p_alignment == F_ALIGN_RIGHT)
@@ -434,7 +470,8 @@ protected:
 
 } // namespace
 
-// What each button draws, in one look or in more. The fourth text is what it draws on a Mac, where that is something else
+// What each button draws, in one look or in more. The fourth text is what it draws on a Mac, where
+// that is something else. (menuColor and fieldColor are those of system_colour above)
 static const struct { const char *look; const char *like; const char *drawing; const char *on_a_mac; } k_drawings[] =
 {
 	{"Motif", "label: OK", R"(
@@ -850,7 +887,7 @@ fill polygon 90,44 10,44 12,42 88,42 88,22 90,20: bottomColor
 text "one" around 40,36 in 10,20,63,44: foreColor
 )", nullptr},
 	{"Windows", "style: menu; menuMode: option; label: one", R"(
-fill 12,22,88,42: white
+fill 12,22,88,42: menuColor
 fill 68,22,88,42: backColor
 fill polygon 73,29 81,29 77,33 77,33 73,29: black
 lines 73,29 81,29 77,33 77,33 73,29: black
@@ -945,7 +982,7 @@ fill polygon 11,21 90,21 90,22 12,22 12,44 11,44: bottomColor
 fill polygon 12,22 89,22 89,23 13,23 13,43 12,43: black
 fill polygon 89,43 11,43 12,42 88,42 88,22 89,21: backColor
 fill polygon 90,44 10,44 11,43 89,43 89,21 90,20: topColor
-fill 12,22,68,42: white
+fill 12,22,68,42: fieldColor
 text "" around 14,36 with breaks in 12,22,68,42: foreColor
 )", nullptr},
 	{"Mac", "style: menu; menuMode: comboBox; label: ", R"(
@@ -959,7 +996,7 @@ fill polygon 74,30 81,30 78,27 77,27 74,30: black
 lines 74,30 81,30 78,27 77,27 74,30: black
 fill polygon 74,34 81,34 78,37 77,37 74,34: black
 lines 74,34 81,34 78,37 77,37 74,34: black
-fill 12,22,63,42: white
+fill 12,22,63,42: fieldColor
 text "" around 18,37 with breaks in 12,22,63,42: foreColor
 )", nullptr},
 	{"Motif", "style: menu; menuMode: cascade; label: More; showBorder: false; autoArm: true; menu item; textAlign: left", R"(
@@ -1284,7 +1321,7 @@ fill polygon 42,22 89,22 89,23 43,23 43,43 42,43: backColor
 fill polygon 89,43 41,43 42,42 88,42 88,22 89,21: bottomColor
 fill polygon 90,44 40,44 41,43 89,43 89,21 90,20: black
 text "one" around 65,36 in 10,20,90,44: foreColor
-text "Nr 1" around 27,36 in 0,0,400,300: foreColor
+text "Nr 1" at 14,36 in 0,0,400,300: foreColor
 )", nullptr},
 	{"Windows", "label: one; style: shadow; shadowOffset: -4", R"(
 fill 16,26,88,42: backColor
@@ -1513,10 +1550,10 @@ lines 12,20 87,20 89,22 89,41 87,43 12,43 10,41 10,22 12,20: black
 fill polygon 68,22 88,22 88,23 69,23 69,42 68,42: bottomColor
 fill polygon 88,42 68,42 69,41 87,41 87,23 88,22: topColor
 lines 68,42 87,42 87,41 88,41 88,22: #707070707070
-fill polygon 74,30 81,30 78,27 77,27 74,30: white
-lines 74,30 81,30 78,27 77,27 74,30: white
-fill polygon 74,34 81,34 78,37 77,37 74,34: white
-lines 74,34 81,34 78,37 77,37 74,34: white
+fill polygon 74,30 81,30 78,27 77,27 74,30: menuColor
+lines 74,30 81,30 78,27 77,27 74,30: menuColor
+fill polygon 74,34 81,34 78,37 77,37 74,34: menuColor
+lines 74,34 81,34 78,37 77,37 74,34: menuColor
 text "one" around 38,36 in 10,20,66,44: foreColor
 )", nullptr},
 	{"theme", "label: OK", R"(
@@ -1604,7 +1641,7 @@ text "File" around 50,36 in 10,20,90,44: backColor
 )", nullptr},
 #endif
 	{"theme", "style: menu; menuMode: option; label: one", R"(
-fill 12,22,88,42: white
+fill 12,22,88,42: menuColor
 theme: option button 10,20,90,44
 text "one" around 40,36 in 10,20,75,44: foreColor
 )", R"(
@@ -1614,7 +1651,7 @@ text "one" around 40,36 in 10,20,75,44: foreColor
 	{"theme", "style: menu; menuMode: comboBox; label: ", R"(
 theme: widget 16 74,20,90,44, part 8
 theme: combo box 10,20,90,44
-fill 76,22,88,42: white
+fill 76,22,88,42: fieldColor
 text "" around 78,36 with breaks in 76,22,88,42: foreColor
 )", nullptr},
 	{"theme", "style: menu; menuMode: cascade; label: More; showBorder: false; autoArm: true; menu item; textAlign: left; armed", R"(
@@ -1816,7 +1853,7 @@ TEST_F(button_drawing, what_a_button_draws)
 			t_drawing = t_case . on_a_mac;
 #endif
 		for(const auto& t_look : split(t_case . look, ','))
-			EXPECT_EQ("\n" + drawn_with(t_look, t_case . like), t_drawing) << t_look << ": " << t_case . like;
+			EXPECT_EQ("\n" + drawn_with(t_look, t_case . like), with_system_colours(t_drawing)) << t_look << ": " << t_case . like;
 	}
 }
 

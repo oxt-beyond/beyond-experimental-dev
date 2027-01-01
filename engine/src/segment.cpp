@@ -168,8 +168,8 @@ bool OXTSegment::FindBreakInWord(coord_t p_max_width, OXTBlock*& x_block, findex
 
 // A text that is written without spaces is one word, as long as its paragraph.
 // Fit measures a word as a whole, and would do so again for each line with all
-// that is left. But a word is too wide as soon as one of its marks is, and the
-// line ends at the mark before that one: what comes behind makes no difference.
+// that is left. But a word is too wide as soon as one of its marks is by far, and
+// the line ends at the last mark that fits: what comes behind makes no difference.
 bool OXTSegment::FindBreakAtMark(coord_t p_max_width, OXTBlock*& r_block, findex_t& r_index) const
 {
     OXTBlock *t_break_block;
