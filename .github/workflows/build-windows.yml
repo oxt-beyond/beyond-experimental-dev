@@ -316,7 +316,8 @@ concurrency:
   # other or wait for their caller for good. A called release build gets a
   # group of its own (the caller's run id), so that pushes to the same
   # branch neither cancel it nor wait for it.
-  group: build-windows-${{ inputs.release && format('release-{0}', github.run_id) || github.ref }}
+  # (for this branch only: two builds may run beside each other)
+  group: build-windows-${{ github.run_id }}
   # Newer pushes to a branch or pull request replace older runs. MAIN
   # (2026-11-16) is never cancelled: until this date a merge cancelled
   # main's build that was still running, and that build is where the
