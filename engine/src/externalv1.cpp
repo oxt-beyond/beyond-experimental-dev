@@ -1408,8 +1408,12 @@ static OXTExternalError OXTExternalContextQuery(OXTExternalContextQueryTag op, O
             // MW-2014-01-22: [[ CompatV1 ]] If the result shim hasn't been made, make it.
             if (s_external_v1_result == nil)
             {
-                s_external_v1_result_container = new (nothrow) OXTContainer(OXTScriptResultGetVariable());
-                s_external_v1_result = new (nothrow) OXTReferenceExternalVariable(*s_external_v1_result_container);
+                if (s_external_v1_result_container == nil)
+                    s_external_v1_result_container = new (nothrow) OXTContainer(OXTScriptResultGetVariable());
+                if (s_external_v1_result_container != nil)
+                    s_external_v1_result = new (nothrow) OXTReferenceExternalVariable(*s_external_v1_result_container);
+                if (s_external_v1_result == nil)
+                    return kOXTExternalErrorOutOfMemory;
             }
             // OXT-Beyond: who asks for it releases it, as LCContextResult and
             // LCContextIt do. Without this one that was its end, and the engine's
@@ -2197,6 +2201,11 @@ static OXTExternalError OXTExternalVariableLookupKey(OXTExternalVariableRef var,
     // SN-2014-11-24: [[ Bug 14057 ]] Implement the function
     if (var == nil)
         return kOXTExternalErrorNoVariable;
+    
+    // lcidlc's LCArrayStoreKeyOnPath gives the variable itself as the place for its element, and
+    // releases what is there in the end, with an error too. Only an element is to be released
+    if (*r_var == var && var -> AsElement() == nil)
+        *r_var = nil;
     
     OXTValueRef t_value;
     t_value = var -> GetValueRef();

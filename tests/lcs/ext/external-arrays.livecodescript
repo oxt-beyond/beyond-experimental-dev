@@ -85,7 +85,9 @@ on TestWhatAnExternalDoesToArrays
          "sent to a handler: {a=1 b=2 in={x=3}}" & return & \
          "sent to an external: {a=1 b=2 in={x=3}}" & return & \
          "stored on a path: {a=new b=2 further={down={z=made}} in={x=new y=made}} {a=1 b=2 in={x=3}}" & return & \
-         "taken out on a path: {a=new further={down={z=made}} in={y=made}} {a=1 b=2 in={x=3}}" \
+         "taken out on a path: {a=new further={down={z=made}} in={y=made}} {a=1 b=2 in={x=3}}" & return & \
+         "stored in a text: 14 text" & return & \
+         "stored under a text: 14 {a=1 b=2 in={x=3}}" \
          into tExpected
 
    TestRunStack "-ui", _Beside("_external-arrays.livecodescript"), quote & sExternal & quote

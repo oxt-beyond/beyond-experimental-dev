@@ -192,4 +192,12 @@ private command _DoOfLcidlc
    xaRemoveKey tArray, "in", "x"
    xaRemoveKey tArray, "not,there", "x"
    _Say "taken out on a path", tArray, tSame
+
+   -- (The result is the number of the error: what has a text is no array)
+   put "text" into tArray
+   xaStoreKey tArray, "", "a", "new"
+   _Say "stored in a text", the result, tArray
+   _Make tArray
+   xaStoreKey tArray, "a,down", "z", "new"
+   _Say "stored under a text", the result, tArray
 end _DoOfLcidlc
