@@ -1,4 +1,6 @@
 # menu | what is done | the messages. Written by the released engine; menu-messages.livecodescript reads it
+# (One line is not from there: a click elsewhere closes an option menu, as it does the others. It did nothing when no
+# event had come since the click that opened it.)
 # A line "on a phone" is what comes there in place of the line of that menu
 pulldown text | open | mouseDown Pop 1
 pulldown text | escape | rawKeyDown Pop 65307, escapeKey Pop, rawKeyUp Pop 65307
@@ -23,7 +25,7 @@ option text | space | rawKeyDown Pop 32, keyDown Pop space, mouseRelease Pop 1, 
 option text | type f | rawKeyDown Pop 102, keyDown Pop f, rawKeyUp Pop 102, keyUp Pop f, and it is open
 option text | type s | rawKeyDown Pop 115, keyDown Pop s, rawKeyUp Pop 115, keyUp Pop s, and it is open
 option text | type x | rawKeyDown Pop 120, keyDown Pop x, rawKeyUp Pop 120, keyUp Pop x, and it is open
-option text | click elsewhere | nothing, and it is open
+option text | click elsewhere | mouseRelease Pop 1
 pulldown stack | open | mouseDown Pop 1, preOpenStack Menu, preOpenCard Menu, openStack Menu, openCard Menu
 pulldown stack | escape | rawKeyDown Pop 65307, escapeKey Pop, closeCard Menu, closeStack Menu, rawKeyUp Pop 65307
 pulldown stack | return | rawKeyDown Pop 65293, returnKey Pop, closeCard Menu, closeStack Menu, rawKeyDown item1 65293, returnKey item1, mouseUp item1 1, mouseRelease Pop 1, rawKeyUp Pop 65293

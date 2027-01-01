@@ -56,6 +56,32 @@ void OXTInputSetClickLoc(int2 p_x, int2 p_y);
 bool OXTInputIsTripleClick(void);
 void OXTInputSetTripleClick(bool p_triple);
 
+// The number of the script's click (the command click) that presses or lets go a button just now,
+// 0 when it is the mouse itself. Each click has one of its own. It is a quick one: when the last
+// event was says nothing of it.
+uint32_t OXTInputGetScriptClick(void);
+
+// Who presses or lets go a button, while that is handled. A handler that hears of a script's click
+// can wait for somebody who uses the mouse itself, as in a dialog, and it can click as well.
+enum OXTInputPresser
+{
+	kOXTInputPresserMouse,
+	kOXTInputPresserScript
+};
+
+class OXTInputPress
+{
+public:
+	explicit OXTInputPress(OXTInputPresser p_presser);
+	~OXTInputPress(void);
+
+	OXTInputPress(const OXTInputPress&) = delete;
+	OXTInputPress& operator=(const OXTInputPress&) = delete;
+
+private:
+	uint32_t m_outer_click;
+};
+
 ////////////////////////////////////////////////////////////////////////////////
 
 // The buttons of the mouse that are down: 1 for the first, 2 for the second, 4 for the third
