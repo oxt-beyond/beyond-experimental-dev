@@ -120,7 +120,8 @@ result. The tests of the clipboard run so without --desktop-tests too.
 With --on-screen, on Windows and macOS, each of these is run again in the
 same way, but on this computer's own screen and so one after the other,
 however many files --jobs has side by side: leave the mouse and the
-keyboard alone while they run.
+keyboard alone while they run. The mouse is in the middle of the screen
+when one begins, as on a screen that has just started.
 
 A socket works in another way in a Windows engine with windows: a message to
 one of them tells of what can be done with it. --with-windows REGEX runs the
@@ -160,6 +161,7 @@ import argparse
 import atexit
 import concurrent.futures
 import contextlib
+import ctypes
 import functools
 import os
 import platform
@@ -459,6 +461,35 @@ WITH_WINDOWS = ' (with windows)'
 # This computer's own screen, with its mouse and its clipboard (--on-screen): one test at a
 # time has it
 THIS_SCREEN = threading.Lock()
+
+
+def mouse_to_the_middle():
+    """Moves the mouse of this computer to the middle of its screen (Windows and macOS)."""
+    if sys.platform == 'win32':
+        user = ctypes.windll.user32
+        user.SetCursorPos(user.GetSystemMetrics(0) // 2, user.GetSystemMetrics(1) // 2)
+    elif sys.platform == 'darwin':
+        class Point(ctypes.Structure):
+            _fields_ = [('x', ctypes.c_double), ('y', ctypes.c_double)]
+
+        graphics = ctypes.CDLL('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics')
+        graphics.CGMainDisplayID.restype = ctypes.c_uint32
+        for size in (graphics.CGDisplayPixelsWide, graphics.CGDisplayPixelsHigh):
+            size.argtypes, size.restype = [ctypes.c_uint32], ctypes.c_size_t
+        graphics.CGWarpMouseCursorPosition.argtypes = [Point]
+        display = graphics.CGMainDisplayID()
+        graphics.CGWarpMouseCursorPosition(Point(graphics.CGDisplayPixelsWide(display) // 2,
+                                                 graphics.CGDisplayPixelsHigh(display) // 2))
+
+
+@contextlib.contextmanager
+def this_screen():
+    """This computer's own screen for one test (--on-screen). The mouse begins in its middle, as
+    on a screen that Xvfb has just made: a test leaves it where it needed it, and the windows of
+    the next one can be there."""
+    with THIS_SCREEN:
+        mouse_to_the_middle()
+        yield
 
 
 # How long a program that was asked to end may take, in seconds
@@ -952,15 +983,17 @@ def run_lcs(tools, repo, family, args, symbol_dirs, known, suite='lcs'):
             on_a_screen = (args.xvfb or args.on_screen) and NEEDS_WINDOWS.search(result.output)
             if on_a_screen:
                 lines = []
-                with Screen() if args.xvfb else THIS_SCREEN as display:
+                with Screen() if args.xvfb else this_screen() as display:
                     result = run_test(suite, ident, [tools['engine']] + invoke, tests_dir,
                                       dict(env, DISPLAY=display) if args.xvfb else env, args, known, family,
                                       symbol_dirs, lines, ' (on a screen)')
                 result.on_a_screen = True
             file_results.append(result)
             if args.with_windows and not on_a_screen and re.search(args.with_windows, suite + ': ' + ident):
-                file_results.append(run_test(suite, ident + WITH_WINDOWS, [tools['engine']] + invoke, tests_dir, env,
-                                             args, known, family, symbol_dirs, lines))
+                # (its windows do not come in front of those of another)
+                with this_screen() if args.on_screen else contextlib.nullcontext():
+                    file_results.append(run_test(suite, ident + WITH_WINDOWS, [tools['engine']] + invoke, tests_dir,
+                                                 env, args, known, family, symbol_dirs, lines))
             for line in lines:
                 if out is None:
                     log(line)

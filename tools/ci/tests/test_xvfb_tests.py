@@ -288,6 +288,42 @@ class Runs(unittest.TestCase):
         self.assertEqual((status, runs), (2, []))
         self.assertIn('error: --on-screen is not for Linux', printed)
 
+    def test_the_mouse_begins_in_the_middle_of_this_computers_screen(self):
+        """A test leaves it where it needed it, which can be on a button of the next one."""
+        def move():
+            with open(os.path.join(self.programs, 'runs'), 'a', encoding='utf-8') as f:
+                f.write(json.dumps(['the mouse moves']) + '\n')
+
+        with mock.patch.object(run_engine_tests, 'host_family', lambda: 'mac'), \
+                mock.patch.object(run_engine_tests, 'mouse_to_the_middle', move):
+            for with_windows, plain in ((('--with-windows', 'Plain'), [['the mouse moves'], ['TestPlain', True]]),
+                                        ((), [])):
+                status, printed, runs = self.run_tests('--on-screen', '--filter', 'Plain|InAWindow', *with_windows)
+                self.assertEqual(status, 0, printed)
+                self.assertEqual([x[1:3] or x for x in runs], [
+                    ['TestPlain', False], *plain,
+                    ['TestInAWindow', False], ['the mouse moves'], ['TestInAWindow', True]])
+            # (the tests of --with-windows alone have their windows beside each other)
+            status, printed, runs = self.run_tests('--filter', 'Plain', '--with-windows', 'Plain')
+            self.assertEqual([x[1:3] or x for x in runs], [['TestPlain', False], ['TestPlain', True]])
+
+    def test_how_the_mouse_is_moved(self):
+        """(The systems' own functions, which are not here.)"""
+        with mock.patch.object(run_engine_tests.sys, 'platform', 'win32'), \
+                mock.patch.object(run_engine_tests.ctypes, 'windll', create=True) as windll:
+            windll.user32.GetSystemMetrics.side_effect = lambda which: (1024, 768)[which]
+            run_engine_tests.mouse_to_the_middle()
+        windll.user32.SetCursorPos.assert_called_once_with(512, 384)
+        with mock.patch.object(run_engine_tests.sys, 'platform', 'darwin'), \
+                mock.patch.object(run_engine_tests.ctypes, 'CDLL') as library:
+            graphics = library.return_value
+            graphics.CGDisplayPixelsWide.return_value, graphics.CGDisplayPixelsHigh.return_value = 1920, 1080
+            run_engine_tests.mouse_to_the_middle()
+        (where,), _ = graphics.CGWarpMouseCursorPosition.call_args
+        self.assertEqual((where.x, where.y), (960, 540))
+        with mock.patch.object(run_engine_tests.ctypes, 'CDLL', side_effect=AssertionError):
+            run_engine_tests.mouse_to_the_middle()
+
     def test_one_at_a_time_has_this_computers_screen(self):
         """Nothing else has the mouse or the clipboard then, or opens a program in front."""
         for i in range(3):
