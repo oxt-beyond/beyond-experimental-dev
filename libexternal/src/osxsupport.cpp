@@ -46,13 +46,15 @@ char *string_to_utf8(const char *p_string)
 		unsigned int t_string_length;
 		t_string_length = strlen(p_string);
 		
-		// (Three bytes are the most that a character becomes: a dash, or a quotation mark)
-		t_result = (char *)malloc(t_string_length * 3 + 1);
+		// (Three bytes are the most that a character becomes: a dash, or a quotation mark. What is
+		// odd of the room is not used, as the system counts it in UniChars, for UTF-8 as well)
+		size_t t_room = (size_t)t_string_length * 3 + 1;
+		t_result = (char *)malloc(t_room + 1);
 		if (t_result == NULL)
 			return NULL;
 		
 		ByteCount t_utf8_length = 0, t_processed = 0;
-		ConvertFromTextToUnicode(s_text_to_unicode_info, t_string_length, p_string, kUnicodeLooseMappingsMask, 0, NULL, NULL, NULL, t_string_length * 3, &t_processed, &t_utf8_length, (UniChar *)t_result);
+		ConvertFromTextToUnicode(s_text_to_unicode_info, t_string_length, p_string, kUnicodeLooseMappingsMask, 0, NULL, NULL, NULL, t_room, &t_processed, &t_utf8_length, (UniChar *)t_result);
 		t_result[t_utf8_length] = '\0';
 	}
 	else
