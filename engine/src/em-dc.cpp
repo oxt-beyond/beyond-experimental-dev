@@ -306,6 +306,7 @@ bool OXTEmscriptenHandleMousePosition(OXTStack *p_stack, uint32_t p_time, uint32
 OXTScreenDC::OXTScreenDC()
 	: m_main_window(nil), m_mouse_button_state(0),
 	  m_drag_state(kOXTEmscriptenDragStateNone),
+	  m_drag_click(false),
 	  m_beep_pitch(kOXTEmscriptenBeepPitch),
 	  m_beep_duration(kOXTEmscriptenBeepDuration),
 	  m_beep_loudness(kOXTEmscriptenBeepLoudness)
@@ -1057,6 +1058,29 @@ OXTEmscriptenDragAllowedAction(OXTDragAction p_action, OXTDragActionSet p_allowe
 	return p_action;
 }
 
+/* A web standalone starts a drag as the desktop engines do (w32-mouse.cpp,
+ * mac-mouse.mm): when the mouse has moved dragDelta points from where a
+ * button went down, while it is still down. The page then follows the drag
+ * (dodragdrop()). */
+void
+OXTScreenDC::queuedmousedown(void)
+{
+	m_drag_click = false;
+}
+
+void
+OXTScreenDC::queuedmousemove(bool p_menu_is_open)
+{
+	if (!p_menu_is_open && OXTInputGetButtons() != 0 && !m_drag_click &&
+		OXTInputGetMouseStack() != nil && OXTInputGetClickStack() == OXTInputGetMouseStack() &&
+		(OXTU_abs(OXTInputGetMouseX() - OXTInputGetClickX()) >= OXTInterfacePointerSettings() . drag_delta ||
+		 OXTU_abs(OXTInputGetMouseY() - OXTInputGetClickY()) >= OXTInterfacePointerSettings() . drag_delta))
+	{
+		m_drag_click = true;
+		OXTdispatcher -> wmdrag(OXTInputGetMouseStack() -> getwindow());
+	}
+}
+
 OXTDragAction
 OXTScreenDC::dodragdrop(Window w,
                        OXTDragActionSet p_allowed_actions,
@@ -1485,6 +1509,18 @@ OXTScreenDC::forcelightappearance(bool p_force)
 	bool t_was_forced = s_light_appearance_forced;
 	s_light_appearance_forced = p_force;
 	return t_was_forced;
+}
+
+/* OXT-Beyond: in the dark appearance an arrow was drawn black on the theme's
+ * dark face (kOXTWebThemeDarkFace, em-theme.cpp), where it could not be seen:
+ * the scroll bars' and the option menus' arrows of the web IDE in a dark
+ * browser. The light appearance draws as before. */
+bool
+OXTScreenDC::haswhitearrowsondark(void)
+{
+	OXTSystemAppearance t_appearance;
+	getsystemappearance(t_appearance);
+	return t_appearance == kOXTSystemAppearanceDark;
 }
 
 /* Every stack is drawn again in the colours of the new appearance (they are

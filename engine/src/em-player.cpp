@@ -14,7 +14,7 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
-/* The web engine's player (player-legacy.cpp calls these): a <video>
+/* The web engine's player (player-legacy.cpp has the rest of it): a <video>
  * element of the page (em-player.js), placed over the stack's canvas as
  * the player's native layer, as a widget's element is.
  *
@@ -34,6 +34,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "util.h"
 #include "stack.h"
 #include "card.h"
+#include "context.h"
 #include "param.h"
 #include "globals.h"
 #include "scriptresult.h"
@@ -186,6 +187,13 @@ OXTPlayer::web_create(void)
 	return true;
 }
 
+bool
+OXTPlayer::getversion(OXTStringRef& r_string)
+{
+	r_string = OXTValueRetain(kOXTEmptyString);
+	return true;
+}
+
 /* Removes the player's element from the page, and forgets it */
 void
 OXTPlayer::web_release(void)
@@ -206,15 +214,36 @@ OXTPlayer::web_release(void)
 	m_web = nil;
 }
 
-Boolean
-OXTPlayer::web_prepare(void)
+void
+OXTPlayer::system_close(void)
+{
+	web_release();
+}
+
+/* As the Mac and Windows players do, the page loads the movie when the
+ * player opens, so it shows its first frame (play videoClip prepares
+ * its player once it has placed it) */
+bool
+OXTPlayer::system_loadsonopen(void)
+{
+	return !disposable;
+}
+
+bool
+OXTPlayer::system_isthere(void)
+{
+	return true;
+}
+
+bool
+OXTPlayer::system_prepare(void)
 {
 	OXTAutoStringRef t_path;
 	if (!resolveplayerfilename(filename, &t_path))
 		t_path = filename;
 
 	if (!web_create())
-		return False;
+		return false;
 
 	OXTAutoStringRefAsUTF16String t_path_u16;
 	if (!t_path_u16.Lock(*t_path) ||
@@ -222,7 +251,7 @@ OXTPlayer::web_prepare(void)
 	{
 		web_release();
 		OXTScriptResultSet("could not create movie reference");
-		return False;
+		return false;
 	}
 
 	OXTEmscriptenPlayerSetLooping(m_web->id, getflag(F_LOOPING));
@@ -230,7 +259,7 @@ OXTPlayer::web_prepare(void)
 	OXTEmscriptenPlayerSetControls(m_web->id, getflag(F_SHOW_CONTROLLER) && getflag(F_VISIBLE));
 	if (rate > 0)
 		OXTEmscriptenPlayerSetRate(m_web->id, rate);
-	web_setselection();
+	setselection(false);
 	web_synccallbacks();
 
 	/* Waits until the browser knows the movie's duration and size, as
@@ -250,7 +279,7 @@ OXTPlayer::web_prepare(void)
 		{
 			web_release();
 			OXTScriptResultSet("could not create movie reference");
-			return False;
+			return false;
 		}
 	}
 
@@ -259,7 +288,7 @@ OXTPlayer::web_prepare(void)
 
 	web_fitmovie();
 	OXTScriptResultClear();
-	return True;
+	return true;
 }
 
 /* A player that play videoClip made, at a point, takes the movie's size */
@@ -270,7 +299,7 @@ OXTPlayer::web_fitmovie(void)
 		return;
 
 	OXTRectangle t_movie;
-	t_movie = web_getpreferredrect();
+	t_movie = system_getpreferredrect();
 	if (t_movie.width == 0 || t_movie.height == 0)
 		return;
 
@@ -283,22 +312,29 @@ OXTPlayer::web_fitmovie(void)
 	layer_redrawall();
 }
 
-Boolean
-OXTPlayer::web_playpause(Boolean on)
+/* As the Mac and Windows players do, playing a paused movie sends
+ * playStarted, and pausing a playing one playPaused */
+bool
+OXTPlayer::system_playpause(Boolean on)
 {
 	if (!web_haselement())
-		return False;
+		return false;
 
 	if (on)
 		OXTEmscriptenPlayerPause(m_web->id);
 	else
 		OXTEmscriptenPlayerPlay(m_web->id);
-	return True;
+
+	if (getstate(CS_PAUSED) && !on)
+		timer(OXTM_play_started, nil);
+	else if (!getstate(CS_PAUSED) && on)
+		timer(OXTM_play_paused, nil);
+	return true;
 }
 
 /* A step is about a frame */
 void
-OXTPlayer::web_playstep(int p_direction)
+OXTPlayer::system_playstep(int p_direction)
 {
 	if (!web_haselement())
 		return;
@@ -315,14 +351,33 @@ OXTPlayer::web_playstep(int p_direction)
 	OXTEmscriptenPlayerSetTime(m_web->id, t_time);
 }
 
-void
-OXTPlayer::web_playstop(void)
+/* As the Mac and Windows players do, a player sends playStopped when
+ * its movie ends, not when it is unloaded (its card closes, or its
+ * filename changes); the card still hears of the end of a videoClip */
+bool
+OXTPlayer::system_playstop(void)
 {
 	web_release();
+	return disposable != False;
+}
+
+/* A hidden player hides its video element as the Mac and Windows players
+ * hide theirs, and plays on */
+void
+OXTPlayer::washidden(void)
+{
+}
+
+/* The page's video element follows the rect (as the native layer of
+ * the player, OXTObject::setrect moves it) */
+void
+OXTPlayer::applyrect(const OXTRectangle &nrect)
+{
+	rect = nrect;
 }
 
 OXTPlayerDuration
-OXTPlayer::web_getduration(void)
+OXTPlayer::getduration()
 {
 	if (!web_haselement())
 		return 0;
@@ -330,7 +385,7 @@ OXTPlayer::web_getduration(void)
 }
 
 OXTPlayerDuration
-OXTPlayer::web_gettimescale(void)
+OXTPlayer::gettimescale()
 {
 	if (!web_haselement())
 		return 0;
@@ -338,7 +393,7 @@ OXTPlayer::web_gettimescale(void)
 }
 
 OXTPlayerDuration
-OXTPlayer::web_getmoviecurtime(void)
+OXTPlayer::getmoviecurtime()
 {
 	if (!web_haselement())
 		return lasttime;
@@ -346,7 +401,7 @@ OXTPlayer::web_getmoviecurtime(void)
 }
 
 OXTPlayerDuration
-OXTPlayer::web_getloadedtime(void)
+OXTPlayer::getmovieloadedtime(void)
 {
 	if (!web_haselement())
 		return 0;
@@ -354,15 +409,16 @@ OXTPlayer::web_getloadedtime(void)
 }
 
 void
-OXTPlayer::web_setcurtime(OXTPlayerDuration p_time)
+OXTPlayer::setcurtime(OXTPlayerDuration p_time, bool p_notify)
 {
+	lasttime = p_time;
 	if (web_haselement())
 		OXTEmscriptenPlayerSetTime(m_web->id, web_seconds(p_time));
 }
 
 /* The selection, and whether only it plays */
 void
-OXTPlayer::web_setselection(void)
+OXTPlayer::setselection(bool p_notify)
 {
 	if (!web_haselement())
 		return;
@@ -376,19 +432,24 @@ OXTPlayer::web_setselection(void)
 }
 
 void
-OXTPlayer::web_setlooping(Boolean p_loop)
+OXTPlayer::setlooping(Boolean p_loop)
 {
 	if (web_haselement())
 		OXTEmscriptenPlayerSetLooping(m_web->id, p_loop == True);
 }
 
 /* A playRate above zero plays at that rate (browsers play no rate below
- * zero), and zero pauses */
+ * zero, so such a rate pauses), and zero pauses. As the Mac and Windows
+ * players do, a playRate that plays a paused movie sends playStarted, and
+ * one that pauses it playPaused */
 void
-OXTPlayer::web_setplayrate(void)
+OXTPlayer::setplayrate()
 {
 	if (!web_haselement())
+	{
+		setstate(rate == 0, CS_PAUSED);
 		return;
+	}
 
 	if (rate > 0)
 	{
@@ -398,10 +459,16 @@ OXTPlayer::web_setplayrate(void)
 	}
 	else
 		OXTEmscriptenPlayerPause(m_web->id);
+
+	if (rate > 0 && getstate(CS_PAUSED))
+		timer(OXTM_play_started, nil);
+	else if (rate <= 0 && !getstate(CS_PAUSED))
+		timer(OXTM_play_paused, nil);
+	setstate(rate <= 0, CS_PAUSED);
 }
 
 Boolean
-OXTPlayer::web_ispaused(void)
+OXTPlayer::ispaused()
 {
 	if (!web_haselement())
 		return True;
@@ -409,22 +476,22 @@ OXTPlayer::web_ispaused(void)
 }
 
 void
-OXTPlayer::web_showcontroller(Boolean p_show)
+OXTPlayer::showcontroller(Boolean p_show)
 {
 	if (web_haselement())
 		OXTEmscriptenPlayerSetControls(m_web->id, p_show == True);
 }
 
 void
-OXTPlayer::web_setloudness(uint2 p_loudness)
+OXTPlayer::system_setloudness(void)
 {
 	if (web_haselement())
-		OXTEmscriptenPlayerSetVolume(m_web->id, p_loudness);
+		OXTEmscriptenPlayerSetVolume(m_web->id, loudness);
 }
 
 /* The volume, as the user may have set it with the browser's controls */
 uint2
-OXTPlayer::web_getloudness(void)
+OXTPlayer::system_getloudness(void)
 {
 	if (!web_haselement())
 		return loudness;
@@ -432,12 +499,19 @@ OXTPlayer::web_getloudness(void)
 }
 
 OXTRectangle
-OXTPlayer::web_getpreferredrect(void)
+OXTPlayer::system_getpreferredrect(void)
 {
 	int32_t t_width = 0, t_height = 0;
 	if (web_haselement())
 		OXTEmscriptenPlayerGetVideoSize(m_web->id, &t_width, &t_height);
 	return OXTRectangleMake(0, 0, OXTMax(t_width, 0), OXTMax(t_height, 0));
+}
+
+void
+OXTPlayer::setcallbacks(OXTStringRef p_callbacks)
+{
+	OXTValueAssign(userCallbackStr, p_callbacks);
+	web_synccallbacks();
 }
 
 /* The callbacks property: lines of a time and a message, with an optional
@@ -531,6 +605,73 @@ OXTPlayer::GetNativeViewRect(const OXTRectangle &p_object_rect)
 	return OXTU_reduce_rect(p_object_rect, getflag(F_SHOW_BORDER) ? borderwidth : 0);
 }
 
+/* The page plays the movie as the Mac and Windows players do, and so
+ * sends playStarted and currentTimeChanged as they do */
+bool
+OXTPlayer::system_timer(OXTNameRef p_message, OXTParameter *p_params)
+{
+	if (OXTNameIsEqualToCaseless(p_message, OXTM_play_started))
+		state &= ~CS_PAUSED;
+	else if (OXTNameIsEqualToCaseless(p_message, OXTM_current_time_changed))
+	{
+		/* The time when the message is sent, and another may follow */
+		if (p_params != nil)
+		{
+			state &= ~CS_CTC_PENDING;
+			p_params->setn_argument(getmoviecurtime());
+		}
+	}
+	return false;
+}
+
+/* The video element is hidden while the stack is edited: a play button
+ * shows then, rather than an empty rectangle */
+void
+OXTPlayer::system_draw(OXTDC *p_dc)
+{
+	if (getstack()->gettool(this) == T_BROWSE)
+		return;
+
+	OXTColor t_color;
+	t_color.red = t_color.green = t_color.blue = 0x6666;
+	p_dc->setforeground(t_color);
+	p_dc->fillrect(rect);
+	if (rect.width >= 24 && rect.height >= 24)
+	{
+		int2 t_x = rect.x + rect.width / 2;
+		int2 t_y = rect.y + rect.height / 2;
+		OXTPoint t_play[3] = {{(int2)(t_x - 6), (int2)(t_y - 9)},
+		                      {(int2)(t_x - 6), (int2)(t_y + 9)},
+		                      {(int2)(t_x + 9), t_y}};
+		p_dc->setforeground(OXTscreen->getwhite());
+		p_dc->fillpolygon(t_play, 3);
+	}
+}
+
+/* The browser draws the controls of a movie, and the mouse is theirs */
+bool
+OXTPlayer::system_holdsmouse(void)
+{
+	return false;
+}
+
+void
+OXTPlayer::system_mousemove(int2 x, int2 y)
+{
+}
+
+bool
+OXTPlayer::system_mousedown(void)
+{
+	return false;
+}
+
+bool
+OXTPlayer::system_mouseup(void)
+{
+	return false;
+}
+
 /* An event of the player's element: the movie loaded or failed, it
  * ended, the user played, paused or moved it with the browser's controls,
  * or it passed the time of a callback */
@@ -580,7 +721,7 @@ OXTPlayer::web_handleevent(uint32_t p_event)
 				if (t_param != nil)
 				{
 					state |= CS_CTC_PENDING;
-					t_param->setn_argument(web_getmoviecurtime());
+					t_param->setn_argument(getmoviecurtime());
 					OXTscreen->addmessage(this, OXTM_current_time_changed, 0, t_param);
 				}
 			}

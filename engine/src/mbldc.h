@@ -58,6 +58,7 @@ public:
 	Boolean close(Boolean force);
 
 	bool hasfeature(OXTPlatformFeature feature);
+	bool canrotateimages(void) { return false; }
 	OXTNameRef getdisplayname(void);
 	OXTNameRef getvendorname(void);
 	uint2 getwidth();

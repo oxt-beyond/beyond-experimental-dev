@@ -24,8 +24,24 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 // What the installer's engine asks of the system (mode_installer_lnx.cpp, mode_installer_osx.mm
 // and mode_installer_w32.cpp)
 
-// The section of this name in the program that runs, or nil when it has none
-void *OXTExecutableFindSection(const char *p_name);
+#include "deploy.h"
+#include "capsule.h"
+
+// Something that is not entirely obvious, but follows directly from the static nature of
+// executables is that (at least on Windows) the compiler assumes it can fix the address of
+// sections at the point of compilation. This means that we cannot use the variable addresses
+// directly, and must search for the section's address dynamically at runtime.
+
+// The section with the installer's stacks, or nil when the program has none
+OXTCapsuleInfo *OXTInstallerFindProject(void);
+
+// The section with what it installs, or nil when the program has none (on Linux and Windows:
+// a Mac's installer has a file beside the program, mode_installer-nomac.cpp the two others)
+OXTCapsuleInfo *OXTInstallerFindPayloadSection(void);
+
+// What the installer that runs installs, until OXTInstallerUnmapPayload. When it has nothing,
+// this is false and the result says so.
+bool OXTInstallerFindPayload(const void *&r_payload_data, uint32_t &r_payload_size);
 
 // The bytes of a file with a payload, which are there until OXTInstallerUnmapPayload. False
 // when they cannot be had, as on Linux, where the payload is always in the program.

@@ -654,6 +654,12 @@ public:
 	// that no drop occurred.
 	//
 	virtual OXTDragAction dodragdrop(Window w, OXTDragActionSet p_allowed_actions, OXTImage *p_image, const OXTPoint *p_image_offset);
+
+	// The engine's queue of events has told a stack that a button of the mouse went down, or
+	// that the mouse moved (maybe over an open menu). A screen whose system does not say when
+	// a drag starts finds that out here. The others do nothing
+	virtual void queuedmousedown(void);
+	virtual void queuedmousemove(bool p_menu_is_open);
 	
 	//
 
@@ -704,6 +710,13 @@ public:
 	// elsewhere it does nothing (on Linux a dark desktop's colours are its
 	// GTK theme's, which has no light ones to give).
 	virtual bool forcelightappearance(bool p_force);
+
+	// Whether an arrow that a control draws on a dark background is white now: only on a web
+	// page in the dark appearance
+	virtual bool haswhitearrowsondark(void);
+
+	// Whether "rotate" turns an image. It does nothing with Android, where it never has
+	virtual bool canrotateimages(void);
     
     //
 

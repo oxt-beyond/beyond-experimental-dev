@@ -386,7 +386,7 @@ bool OXTModeHandleRelaunch(OXTStringRef &r_id)
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void *OXTExecutableFindSection(const char *p_name)
+static void *OXTExecutableFindSection(const char *p_name)
 {
 	// The 'module handle' is nothing more than the base address of the PE image
 	void *t_base;
@@ -414,6 +414,38 @@ void *OXTExecutableFindSection(const char *p_name)
 
 	// We didn't find the section - oh dear.
 	return NULL;
+}
+
+// (Each section is referred to, so that an extra-clever optimising linker does not
+// discard it)
+
+#pragma section(".payload", read, discard)
+__declspec(allocate(".payload")) volatile OXTCapsuleInfo OXTpayload = {};
+#pragma section(".project", read, discard)
+__declspec(allocate(".project")) volatile OXTCapsuleInfo OXTcapsule = {};
+
+OXTCapsuleInfo *OXTInstallerFindProject(void)
+{
+#ifdef _DEBUG
+	// The installer has started, and asks for its stacks first: an easy way to
+	// attach VS to one, to debug startup.
+	if (getenv("TEST_BREAK") != nil)
+	{
+		while(!IsDebuggerPresent())
+			Sleep(50);
+		Sleep(250);
+		DebugBreak();
+	}
+#endif
+
+	(void)OXTcapsule.size;
+	return (OXTCapsuleInfo *)OXTExecutableFindSection(".project");
+}
+
+OXTCapsuleInfo *OXTInstallerFindPayloadSection(void)
+{
+	(void)OXTpayload.size;
+	return (OXTCapsuleInfo *)OXTExecutableFindSection(".payload");
 }
 
 ////////////////////////////////////////////////////////////////////////////////

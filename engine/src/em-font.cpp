@@ -31,6 +31,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <freetype/ftsnames.h>
 
 #include "customfont.h"
+#include "fonttext.h"
 #include "freetype-font.h"
 #include "skiatypeface.h"
 
@@ -38,6 +39,11 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "textlayout.h"
 
 #define OXTEMSCRIPTEN_FONT_FOLDER "/boot/standalone"
+
+void *OXTFontTextGetHandle(OXTFontRef p_font, OXTFontStruct *p_struct)
+{
+	return p_struct->fid;
+}
 
 static bool OXTEmscriptenCreateCustomFontFromPath(OXTStringRef p_path, FT_Library p_library, OXTCustomFont *&r_custom_font)
 {

@@ -70,6 +70,11 @@ bool revxml_parse_char_ref(void *p_context, const xmlChar **x_text, int *x_lengt
 void revxml_parse_note_error(void *p_context);
 bool revxml_network_url(const char *p_filename);
 
+//revxml_w32.cpp, revxml_posix.cpp: how the engine writes paths and URLs
+void revxml_url_from_resolved(char *x_url);
+const char *revxml_path_from_file_url(const char *p_path);
+bool revxml_begins_resolved_host(const char *p_url);
+
 extern void CB_startDocument();
 extern void CB_endDocument();
 extern void CB_startElement(const char *name, const char **atts);

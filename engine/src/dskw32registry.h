@@ -26,6 +26,7 @@ struct OXTWindowsRegistry: public OXTWindowsSystemServiceInterface
 	virtual bool SetRegistry(OXTStringRef p_key, OXTValueRef p_value, OXTSRegistryValueType p_type, OXTStringRef& r_error);
 	virtual bool DeleteRegistry(OXTStringRef p_key, OXTStringRef& r_error);
 	virtual bool ListRegistry(OXTStringRef p_path, OXTListRef& r_list, OXTStringRef& r_error);
+	virtual OXTSRegistryValueType RegistryTypeFromString(OXTStringRef p_type);
 };
 
 ////////////////////////////////////////////////////////////////////////////////

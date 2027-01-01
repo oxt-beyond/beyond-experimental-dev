@@ -117,63 +117,19 @@ static bool initialise_weak_link_jvm()
     
     bool t_loaded = false;
     
-#if defined(TARGET_PLATFORM_LINUX)
-    // On linux we require the path to libjvm.so to be in LD_LIBRARY_PATH
-    // so we can just weak link directly.
-    // OXT-Beyond: that is still tried first, so a setup that found Java
-    // before finds the same one. Only when it fails, JAVA_HOME's JDK is
-    // tried too: lib/server since Java 9, jre/lib/<arch>/server in Java 8.
-    t_loaded = try_weak_link_jvm(OXTSTR("libjvm.so"), true, *t_tried);
-    if (!t_loaded && t_javahome != nullptr)
+    // Each system says which library it is, and where (foundation-java-jvm-linux.cpp,
+    // foundation-java-jvm-mac.cpp)
+    if (kOXTJavaMachineLibraryName != nullptr)
     {
-        static const char * const s_libjvm_paths[] =
-        {
-            "/lib/server/libjvm.so",
-#if defined(__x86_64__)
-            "/jre/lib/amd64/server/libjvm.so",
-#elif defined(__aarch64__)
-            "/jre/lib/aarch64/server/libjvm.so",
-#elif defined(__i386__)
-            "/jre/lib/i386/server/libjvm.so",
-#elif defined(__arm__)
-            "/jre/lib/arm/server/libjvm.so",
-#endif
-        };
-        for (const char *t_libjvm_path : s_libjvm_paths)
-        {
-            if (try_weak_link_jvm_in(t_javahome, t_libjvm_path, *t_tried))
-            {
-                t_loaded = true;
-                break;
-            }
-        }
+        OXTAutoStringRef t_name;
+        t_loaded = OXTStringCreateWithCString(kOXTJavaMachineLibraryName, &t_name) &&
+                        try_weak_link_jvm(*t_name, true, *t_tried);
     }
-#else
-    // Where a JDK keeps libjli: lib since Java 11, lib/jli in Java 9 and
-    // 10, jre/lib/jli in Java 8. Only the last was tried, so no current
-    // Java could be found.
-    // OXT-Beyond: and when none of them loads, libjvm itself (lib/server),
-    // which has the two functions the engine needs as well.
     if (t_javahome != nullptr)
     {
-        static const char * const s_libjli_paths[] =
-        {
-            "/lib/libjli.dylib",
-            "/lib/jli/libjli.dylib",
-            "/jre/lib/jli/libjli.dylib",
-            "/lib/server/libjvm.dylib",
-        };
-        
-        for (const char *t_libjli_path : s_libjli_paths)
-        {
-            if (try_weak_link_jvm_in(t_javahome, t_libjli_path, *t_tried))
-            {
-                t_loaded = true;
-                break;
-            }
-        }
+        for (const char * const *t_path = kOXTJavaMachineLibraryPaths; !t_loaded && *t_path != nullptr; t_path++)
+            t_loaded = try_weak_link_jvm_in(t_javahome, *t_path, *t_tried);
     }
-#endif
     
     if (!t_loaded)
     {

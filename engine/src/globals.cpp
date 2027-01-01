@@ -122,6 +122,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #ifdef _ANDROID_MOBILE
 #include "mblad.h"
 #include "mblcontrol.h"
+#include "mblnames.h"
 #endif
 
 #ifdef _MOBILE
@@ -705,6 +706,7 @@ int X_close(void)
     OXTAndroidFinalizeBuildInfo();
     OXTAndroidCustomFontsFinalize();
 	OXTSystemSoundFinalize();
+	OXTMobileNamesFinalize();
 #endif
 	
 	

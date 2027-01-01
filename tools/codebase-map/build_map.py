@@ -263,10 +263,13 @@ def engine_analysis(root, links=None, links_commit=''):
                        subsystems=sorted(set(engine_subsys(u) for u in users))))
     gl.sort(key=lambda x: (-x['files'], x['name']))
     # engine messages (OXTM_*) and which sources send each
-    msgs = re.findall(r'\{\s*"([^"]+)"\s*,\s*&(OXTM_\w+)\s*\}', texts.get('oxtstring.cpp', ''))
+    # (mblnames.cpp names those of a phone)
+    named_in = ('oxtstring.cpp', 'mblnames.cpp')
+    msgs = [m for f in named_in
+            for m in re.findall(r'\{\s*"([^"]+)"\s*,\s*&(OXTM_\w+)\s*\}', texts.get(f, ''))]
     messages = []
     for text, sym in msgs:
-        users = [f for f in sources if f != 'oxtstring.cpp' and sym in tokens[f]]
+        users = [f for f in sources if f not in named_in and sym in tokens[f]]
         messages.append(dict(name=text, symbol=sym, senders=len(users),
                              sender_files=users[:12]))
     # development-mode-only properties (the IDE relies on them)

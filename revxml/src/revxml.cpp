@@ -18,6 +18,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
    (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
    Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
 
+#include <algorithm>
 #include <cstdlib> 
 #include <cstdio> 
 #include <cmath> 
@@ -38,73 +39,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #define istrdup strdup
 
 #define INTSTRSIZE 16
-
-#ifdef _MACOSX
-
-char *_strrev(char *str)
-{
-	int SmallIndex = 0;
-	int BigIndex = strlen(str) - 1;
-	
-	while (SmallIndex < BigIndex) {
-		char Temp = str[SmallIndex];
-		
-		str[SmallIndex] = str[BigIndex];
-		str[BigIndex] = Temp;
-		
-		SmallIndex++;
-		BigIndex--;
-	}
-	
-	return str;
-}
-
-char *strlwr(char *str)
-{
-    while (*str)
-    {
-        *str = tolower(*str);
-        str++;
-    }
-    return str;
-}
-
-#endif
-
-#if defined _LINUX || defined(TARGET_SUBPLATFORM_ANDROID)
-#define stricmp strcasecmp
-
-
-char *_strrev(char * str)
-{
-	int SmallIndex = 0;
-	int BigIndex = strlen(str) - 1;
-	
-	while (SmallIndex < BigIndex) {
-		char Temp = str[SmallIndex];
-		
-		str[SmallIndex] = str[BigIndex];
-		str[BigIndex] = Temp;
-		
-		SmallIndex++;
-		BigIndex--;
-	}
-	
-	return str;
-	}
-
-char *strlwr(char *str)
-{
-    while (*str)
-    {
-        *str = tolower(*str);
-        str++;
-    }
-    return str;
-}
-
-#endif
-
 
 using namespace std;
 
@@ -232,7 +166,7 @@ SendCardMessage(mcmessage, &retvalue);
 
 bool stringToBool(const char *p_string)
 {
-	if (stricmp(p_string, "true") == 0)
+	if (xmlStrcasecmp((const xmlChar *)p_string, (const xmlChar *)"true") == 0)
 		return true;
 	else
 		return false;
@@ -339,15 +273,7 @@ static char *revxml_url_for_libxml(const char *p_url)
 	t_url = istrdup(p_url);
 	if (t_url == NULL)
 		return NULL;
-#ifdef _WIN32
-	// On Windows the URL comes in the path form that os_path_resolve made of
-	//   it ("http:\\host\doc.xml"), which would be escaped as "http:%5C%5C...":
-	//   its '\' are made '/' again first, as libxml2 does with a URL that is
-	//   still in that form (xmlNewInputFromUrl).
-	for (char *t_char = t_url; *t_char != '\0'; t_char++)
-		if (*t_char == '\\')
-			*t_char = '/';
-#endif
+	revxml_url_from_resolved(t_url);
 	t_uri = xmlParseURI(t_url);
 	if (t_uri != NULL)
 	{
@@ -388,11 +314,7 @@ static const char *revxml_file_url_path(const char *p_url)
 		t_path = p_url + 5;
 	else
 		return NULL;
-#ifdef _WIN32
-	// "file:///C:/dir/doc.xml"
-	t_path += 1;
-#endif
-	return t_path;
+	return revxml_path_from_file_url(t_path);
 }
 
 static char *revxml_path_for_libxml(const char *p_path)
@@ -433,7 +355,6 @@ static char *revxml_path_for_libxml(const char *p_path)
 }
 
 
-#ifndef REVDB
 static int computehash(char *keystr)
 {
 	unsigned int value = 0;
@@ -445,12 +366,6 @@ static int computehash(char *keystr)
 	}
 	return value & (96000 - 1);
 }
-#else
-extern int computehash(char *keystr);
-extern char * _strrev(char * str);
-extern char *strlwr(char *str);
-#endif
-
 
 // MDW-2013-06-22: [[ RevXmlXPath ]]
 #define REVXML_VERSIONSTRING "6.5.0"
@@ -537,10 +452,10 @@ void XML_Init(char *args[], int nargs, char **retstring,
     *pass = False;
 	if (nargs == 2){*error = False;
 	buffer = istrdup(args[0]);
-	strlwr(buffer);
-	
-	_strrev(buffer);
 	int keylen = (int)strlen(buffer);
+	for (count = 0; count < keylen; count++)
+		buffer[count] = tolower((unsigned char)buffer[count]);
+	reverse(buffer, buffer + keylen);
 	if (simpleparse(keylen,5,40) == True || littlecheat == True)
 	{*retstring = istrdup("FALSE"); free(buffer);return;}
 	for (count=0;count<keylen;count++) 
@@ -3570,24 +3485,3 @@ EXTERNAL_BEGIN_DECLARATIONS("revXML")
 	EXTERNAL_DECLARE_FUNCTION("xsltLoadStylesheetFromFile", XML_xsltLoadStylesheetFromFile)
 //	EXTERNAL_DECLARE_COMMAND("xsltFreeStylesheet", XML_xsltFreeStylesheet)
 EXTERNAL_END_DECLARATIONS
-
-
-#ifdef _WINDOWS
-#include <windows.h>
-
-extern void REVXML_INIT();
-extern void REVXML_QUIT();
-
-extern "C" BOOL XMLCALL xmlDllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved);
-
-BOOL WINAPI DllMain(HINSTANCE tInstance, DWORD dwReason, LPVOID lpReserved)
-{
-	if (dwReason == DLL_PROCESS_ATTACH)
-		REVXML_INIT();
-	else if (dwReason == DLL_PROCESS_DETACH)
-		REVXML_QUIT();
-
-	return xmlDllMain(tInstance, dwReason, lpReserved);
-}
-#endif
-

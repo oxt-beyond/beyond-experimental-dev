@@ -717,11 +717,24 @@ an engine, for certificates and for the players of Linux ([#39](https://github.c
 | The start of an engine on Windows | `mode_development_w32.cpp`, `mode_standalone_w32.cpp`, `mode_installer_w32.cpp` | Moved out of `mode_development.cpp`, `mode_standalone.cpp` and `mode_installer.cpp`. What was in all three is there once: `dskw32main.cpp` takes the console that a program was started from, and `w32-window.cpp` finds the window of a stack. |
 | The program comes to the front | `OXTUIDC::bringprogramtofront` | Asked of the class of the screen, by the IDE when it starts and when it starts again after an update. |
 | The certificates that a system trusts | `w32-certificates.cpp`, `mac-certificates.cpp`, `mblandroidcertificates.cpp` | Moved out of `oxtssl.cpp`. |
-| Movies on Linux | `lnx-player.cpp` | Moved out of `player-legacy.cpp`: the player that has mplayer or GStreamer play, and the controller that the engine draws. |
+| Movies on Linux | `lnx-player.cpp` | Moved out of `player-legacy.cpp`: the player that has mplayer or GStreamer play, and the controller that the engine draws. (Since January 2027 `player-legacy.cpp` asks no system any more, and the server compiles it too.) |
 | What nothing used | | Three hooks of the modes, and conversions of text for macOS and Windows. |
 
 Of the 32 places where a shared file includes a platform's header, 20 are left. Those of the
 fonts are gone since (below), and those of the sockets go with their own section; `prefix.h` holds what every file of a platform needs. Nothing changed for scripts.
+
+In January 2027 the rest of the larger pieces followed:
+
+| Part | Where | What was done |
+| --- | --- | --- |
+| The names of a phone's messages, and its touches and shakes | `mblnames.cpp`, `mbltouch.cpp` | Moved out of `oxtstring.cpp` and `eventdispatch.cpp`. |
+| A drag that starts in a web page, and its white arrows | `em-dc.cpp` | The class of the screen is asked (`queuedmousemove`, `haswhitearrowsondark`). |
+| Players | `player-legacy.cpp`; `lnx-player.cpp`, `em-player.cpp`, `player-none.cpp` | The first has what all do, and the others what one of them plays with. The server had a copy of it all, `player-srv-stubs.cpp`, and has `player-none.cpp` now, as Android. |
+| Where an external is | `externalfile.cpp`, `externalfile-android.cpp` | Moved out of `dispatch.cpp`. |
+| What an installer installs | `mode_installer_lnx.cpp`, `mode_installer_osx.mm`, `mode_installer_w32.cpp`, `mode_installer-nomac.cpp` | Moved out of `mode_installer.cpp`. |
+| Files, folders and the shell | `OXTSystemInterface` in `system.h` | The class of the system is asked. What a shell command wrote is made text in one place, `OXTS_shelltext`. |
+| The text of a font | `fonttext.h`; `fonttext-desktop.cpp`, `fonttext-win32.cpp`, `fonttext-freetype.cpp` | Moved out of `font.cpp`. |
+| revXML, the command line, and where Java is | `revxml_w32.cpp`, `revxml_posix.cpp`; `system-commandline-*.cpp` and `foundation-java-jvm-*.cpp` in libFoundation | Moved out of the files without the system's name. |
 
 **The list of fonts** is done ([#39](https://github.com/oxt-beyond/beyond-experimental-dev/pull/39) of the development repository). Each of the five systems had a class `OXTFontlist` of its own, which kept the
 fonts that were asked for and made them too, and four had the same chain of nodes for it.

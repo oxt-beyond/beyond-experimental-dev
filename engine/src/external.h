@@ -74,6 +74,13 @@ protected:
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// The file to load for an external that the engine comes with or a standalone lists: false if
+// there is none, and nil if it is no external but a database driver, which is only asked for on
+// Android and has been loaded (externalfile.cpp, externalfile-android.cpp)
+bool OXTExternalFindFile(OXTStringRef p_external, OXTStringRef& r_filename);
+
+////////////////////////////////////////////////////////////////////////////////
+
 // An external handler maps a handler name to external and handler index. The
 // external index is the position in the OXTExternalHandlerList's extenals
 // array, while the handler index is private to the external and uniquely

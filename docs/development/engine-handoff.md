@@ -62,7 +62,7 @@ names, because it has those commits in it or changes the same lines.
 | A | [102](https://github.com/oxt-beyond/beyond-experimental-dev/pull/102) | Tests of wrong and failing statements, visual effects, numbers in files, ports and secure sockets | Its checks |
 | A | [101](https://github.com/oxt-beyond/beyond-experimental-dev/pull/101) | Crashes and memory faults that the tests found: externals, widgets, apps for the Mac and Windows | 96, whose commits it has |
 | A | [98](https://github.com/oxt-beyond/beyond-experimental-dev/pull/98), [99](https://github.com/oxt-beyond/beyond-experimental-dev/pull/99) | Other faults that the tests found: RTF, HTML and server pages (98); the canvas, the paint tools, images and HyperCard pictures (99) | Their checks |
-| A | Not open yet | The same for menus, scrollbars and the keyboard | Its checks, and 96 where its tests stand on it |
+| A | [104](https://github.com/oxt-beyond/beyond-experimental-dev/pull/104) | The same for menus, scrollbars and the arrow keys | Its checks |
 | A | [97](https://github.com/oxt-beyond/beyond-experimental-dev/pull/97) | What a script gets when Windows has no VBScript: tests and words, no code | Its checks |
 | A | [100](https://github.com/oxt-beyond/beyond-experimental-dev/pull/100) | GTK 3: a window that a user made smaller follows at once | Its checks |
 | A | Not open yet | How fast the engine is beside Experimental 4 | Its checks |
@@ -121,7 +121,9 @@ average, from opened to merged.
   the other systems', there is one. Where they differ in a few lines, those lines stay apart
   and the rest is there once.
 * **Code for one system** that stood in shared files is in that system's files. The guide has
-  [a table of them](engine-guide.md).
+  [a table of them](engine-guide.md), and the plan what was moved. Of the pieces of 20 lines or more there were 74 after the
+  first half of this, and 53 are left. Most are in `buttondraw.cpp`, `object.cpp`, the sockets
+  and `async.cpp`; those of `sysdefs.h` stay, as it is the place for them.
 * **What nothing uses** is gone: 210 functions and the files that had nothing else in them.
 
 ### 3. Memory and failures (about 8, one part of the engine at a time)

@@ -232,20 +232,23 @@ class Workflow(unittest.TestCase):
 
     def test_the_externals_the_tests_load_are_built_with_asan_and_copied(self):
         externals = self.job['env']['ASAN_EXTERNALS'].split()
-        self.assertEqual(sorted(externals), ['dbsqlite', 'external-revdb', 'external-revpdfprinter',
+        self.assertEqual(sorted(externals), ['dbsqlite', 'external-mergjson', 'external-revdb', 'external-revpdfprinter',
                                              'external-revxml', 'external-revzip'])
         build = self.steps[BUILD]['run']
         self.assertIn('standalone server $ASAN_EXTERNALS ', build)
         # each target's file is the one the copy step looks for
         products = {}
-        for gyp in ('revdb/revdb.gyp', 'revpdfprinter/revpdfprinter.gyp', 'revxml/revxml.gyp', 'revzip/revzip.gyp'):
+        for gyp in ('mergjson/mergjson.gyp', 'revdb/revdb.gyp', 'revpdfprinter/revpdfprinter.gyp', 'revxml/revxml.gyp',
+                    'revzip/revzip.gyp'):
             with open(os.path.join(ROOT, gyp), encoding='utf-8') as f:
                 for target in ast.literal_eval(f.read())['targets']:
                     products[target['target_name']] = target.get('product_name', target['target_name'])
         copy = self.steps[COPY]['run']
         self.assertIn('file="${external#external-}.so"', copy)
+        self.assertIn('[ "$external" != external-mergjson ] || file=mergJSON.so', copy)
         for external in externals:
-            self.assertEqual(products[external], external.replace('external-', '', 1), external)
+            name = 'mergJSON' if external == 'external-mergjson' else external.replace('external-', '', 1)
+            self.assertEqual(products[external], name, external)
         # a missing file, or one without ASan, fails the step
         self.assertIn('the build made no $file', copy)
         self.assertIn('nm -D "$out/$file" | grep -c __asan_init', copy)

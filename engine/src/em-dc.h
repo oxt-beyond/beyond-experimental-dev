@@ -245,6 +245,7 @@ public:
 
     /* OXT-Beyond: light while a page is printed (OXTPrinter::DoPrint) */
     virtual bool forcelightappearance(bool p_force);
+    virtual bool haswhitearrowsondark(void);
 
     /* OXT-Beyond: "start using font file" and "stop using font file"
      * (em-font.cpp) */
@@ -293,6 +294,8 @@ public:
      * drag's meanwhile, not the stacks': drag_mouse_position() and
      * drag_mouse_press() return true for those that the drag takes. */
     virtual OXTDragAction dodragdrop(Window w, OXTDragActionSet p_allowed_actions, OXTImage *p_image, const OXTPoint *p_image_offset);
+    virtual void queuedmousedown(void);
+    virtual void queuedmousemove(bool p_menu_is_open);
     bool drag_mouse_position(void);
     bool drag_mouse_press(OXTMousePressState p_state);
 
@@ -322,6 +325,9 @@ private:
 		kOXTEmscriptenDragStateCancelled,
 	};
 	OXTEmscriptenDragState m_drag_state;
+	/* True once the press that a button made has started a drag (or would
+	 * have), so that it starts one at most */
+	bool m_drag_click;
 
 	int4 m_beep_pitch;
 	int4 m_beep_duration;

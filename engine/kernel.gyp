@@ -82,6 +82,27 @@
 					},
 				],
 				[
+					# A player plays with the system's player there (the
+					# server's players play nothing)
+					'OS == "mac" or OS == "win"',
+					{
+						'sources!':
+						[
+							'src/player-legacy.cpp',
+						],
+					},
+				],
+				[
+					# The players of Android play nothing, as the server's
+					'OS != "android"',
+					{
+						'sources!':
+						[
+							'src/player-none.cpp',
+						],
+					},
+				],
+				[
 					'OS == "android"',
 					{
 						'sources!':

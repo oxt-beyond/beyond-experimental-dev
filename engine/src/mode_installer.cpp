@@ -71,55 +71,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 //
-//  Globals specific to INSTALLER mode
-//
-
-// The OXTCapsule info structure records a block of data that has been inserted
-// into the executable by the deploy command. The blocks of data are inserted
-// as distinct 'sections', and thus preserve the integrity of the executable.
-
-// Something that is not entirely obvious, but follows directly from the static
-// nature of executables is that (at least on Windows) the compiler assumes it
-// can fix the address of sections at the point of compilation. This means that
-// we cannot use the variable addresses directly, and must seach for the
-// section's address dynamically at runtime.
-
-struct OXTCapsuleInfo
-{
-	uint32_t size;
-	uint32_t data[3];
-};
-
-// Define the needed sections on a platform-by-platform basis.
-#if defined(_WINDOWS)
-
-#define PAYLOAD_SECTION_NAME ".payload"
-#define PROJECT_SECTION_NAME ".project"
-
-#pragma section(".payload", read, discard)
-__declspec(allocate(".payload")) volatile OXTCapsuleInfo OXTpayload = {};
-#pragma section(".project", read, discard)
-__declspec(allocate(".project")) volatile OXTCapsuleInfo OXTcapsule = {};
-
-#elif defined(_LINUX)
-
-#define PAYLOAD_SECTION_NAME ".payload"
-#define PROJECT_SECTION_NAME ".project"
-
-__attribute__((section(".payload"))) volatile OXTCapsuleInfo OXTpayload = {};
-__attribute__((section(".project"))) volatile OXTCapsuleInfo OXTcapsule = {};
-
-#elif defined(_MACOSX)
-
-#define PAYLOAD_SECTION_NAME "__PAYLOAD"
-#define PROJECT_SECTION_NAME "__PROJECT"
-
-__attribute__((section("__PROJECT,__project"),__used__)) volatile OXTCapsuleInfo OXTcapsule = {};
-
-#endif
-
-////////////////////////////////////////////////////////////////////////////////
-//
 //  Property tables specific to INSTALLER mode
 //
 
@@ -135,10 +86,6 @@ OXTPropertyTable OXTProperty::kModePropertyTable =
 //
 
 static OXTMiniZipRef s_payload_minizip = nil;
-
-#if defined(_DEBUG) && !defined(_MACOSX)
-static void *s_payload_data = nil;
-#endif
 
 class OXTInternalPayloadOpen: public OXTStatement
 {
@@ -191,78 +138,8 @@ public:
 		}
 
 		// MM-2011-03-23: If no payload file specified, then extract payload as before, from installer.
-		if (t_payload_data == nil)
-		{
-#ifdef _MACOSX		
-            // Force a reference to the project section to prevent extra-clever
-            // optimising linkers from discarding the section.
-            (void)OXTcapsule.size;
-            
-            // On Mac OS X, the payload is in a separate file.
-			// MM-2011-03-23: Refactored code to use method call.
-			OXTAutoStringRef t_payload_file;
-            uindex_t t_last_slash;
-            if (!OXTStringLastIndexOfChar(OXTStartupGetEnginePath(), '/', UINDEX_MAX, kOXTCompareExact, t_last_slash))
-                t_last_slash = UINDEX_MAX;
-            OXTRange t_range = OXTRangeMake(0, t_last_slash);
-            /* FRAGILE */ if (OXTStringFormat(&t_payload_file, "%*@/payload", &t_range, OXTStartupGetEnginePath()))
-			{
-                OXTAutoStringRefAsUTF8String t_utf8_payload_file;
-                /* UNCHECKED */ t_utf8_payload_file . Lock(*t_payload_file);
-                OXTInstallerMapPayload(*t_utf8_payload_file, t_payload_data, t_payload_size);
-				if(t_payload_data == nil)
-				{
-					ctxt . SetTheResultToCString("could not find payload");
-					return;
-				}			
-			}			
-#else
-            // Force references to the payload and project sections to prevent
-            // extra-clever optimising linkers from discarding the sections.
-            (void)OXTpayload.size;
-            (void)OXTcapsule.size;
-            
-			// Search for the payload section - first see if there is a payload
-			// section of suitable size; then if in debug mode, try to load a stack
-			// via env var.
-			OXTCapsuleInfo *t_info;
-			t_info = (OXTCapsuleInfo *)OXTExecutableFindSection(PAYLOAD_SECTION_NAME);
-			if (t_info != nil && t_info -> size > sizeof(OXTCapsuleInfo))
-			{
-				t_payload_data = t_info -> data;
-				t_payload_size = t_info -> size;
-			}
-			else
-			{
-#ifdef _DEBUG
-				OXTAutoStringRef t_payload_file;
-				OXTAutoDataRef t_payload_dataref;
-				/* UNCHECKED */ OXTStringCreateWithCString(getenv("TEST_PAYLOAD"), &t_payload_file);
-				/* UNCHECKED */ OXTS_loadbinaryfile(*t_payload_file, &t_payload_dataref);
-				if (OXTDataGetLength(*t_payload_dataref) == 0)
-				{
-					OXTScriptResultSet("could not load payload");
-					return;
-				}
-
-				if (!OXTMemoryAllocate(OXTDataGetLength(*t_payload_dataref), s_payload_data))
-				{
-					OXTScriptResultSet("out of memory while loading payload");
-					return;
-				}
-
-				OXTMemoryCopy(s_payload_data, (void*)OXTDataGetBytePtr(*t_payload_dataref), OXTDataGetLength(*t_payload_dataref));
-
-				t_payload_data = s_payload_data;
-				t_payload_size = OXTDataGetLength(*t_payload_dataref);
-#else
-				OXTScriptResultSet("could not find payload");
-				return;
-#endif
-			}
-#endif
-
-		}
+		if (t_payload_data == nil && !OXTInstallerFindPayload(t_payload_data, t_payload_size))
+			return;
 
 		// Open the payload as a minizip
 		if (!OXTMiniZipOpen(t_payload_data, t_payload_size, s_payload_minizip))
@@ -298,10 +175,6 @@ public:
 		s_payload_minizip = nil;
 
 		OXTInstallerUnmapPayload();
-
-#if defined(_DEBUG) && !defined(_MACOSX)
-		OXTMemoryDeallocate(s_payload_data);
-#endif
 
 		return;
 	}
@@ -1154,24 +1027,10 @@ IO_stat OXTDispatch::startup(void)
 	// set up image cache before the first stack is opened
 	OXTCachedImageRep::init();
 	
-	// This little snippet of code allows an easy way to attach VS to a standalone
-	// instance to debug startup.
-#ifdef _DEBUG
-#ifdef _WINDOWS
-	if (getenv("TEST_BREAK") != nil)
-	{
-		while(!IsDebuggerPresent())
-			Sleep(50);
-		Sleep(250);
-		DebugBreak();
-	}
-#endif
-#endif
-
 	// Lookup the name of the project section - if this can't be found there's
 	// something up with the exe.
 	OXTCapsuleInfo *t_project_info;
-	t_project_info = (OXTCapsuleInfo *)OXTExecutableFindSection(PROJECT_SECTION_NAME);
+	t_project_info = OXTInstallerFindProject();
 	if (t_project_info == nil || t_project_info -> size <= sizeof(OXTCapsuleInfo))
 	{
 #if DEBUG_INSTALLER_STARTUP

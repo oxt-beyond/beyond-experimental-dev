@@ -267,7 +267,7 @@ typedef Elf32_Shdr Elf_Shdr;
 typedef Elf32_Phdr Elf_Phdr;
 #endif
 
-void *OXTExecutableFindSection(const char *p_name)
+static void *OXTExecutableFindSection(const char *p_name)
 {
 	bool t_success;
 	t_success = true;
@@ -331,6 +331,24 @@ void *OXTExecutableFindSection(const char *p_name)
 		fclose(t_exe);
 
 	return t_address;
+}
+
+// (Each section is referred to, so that an extra-clever optimising linker does not
+// discard it)
+
+__attribute__((section(".payload"))) volatile OXTCapsuleInfo OXTpayload = {};
+__attribute__((section(".project"))) volatile OXTCapsuleInfo OXTcapsule = {};
+
+OXTCapsuleInfo *OXTInstallerFindProject(void)
+{
+	(void)OXTcapsule.size;
+	return (OXTCapsuleInfo *)OXTExecutableFindSection(".project");
+}
+
+OXTCapsuleInfo *OXTInstallerFindPayloadSection(void)
+{
+	(void)OXTpayload.size;
+	return (OXTCapsuleInfo *)OXTExecutableFindSection(".payload");
 }
 
 ////////////////////////////////////////////////////////////////////////////////

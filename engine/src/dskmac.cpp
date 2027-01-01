@@ -3354,6 +3354,23 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
         return t_success;
     }
     
+    virtual bool DescribeFolderEntry(OXTStringRef p_name, const OXTSystemFolderEntry& p_entry, OXTStringRef& r_details)
+    {
+        return OXTStringFormat(r_details,
+                              "%@,%lld,%lld,%llu,%llu,%llu,%llu,%d,%d,%03o,%.8s",
+                              p_name,
+                              p_entry . data_size,
+                              p_entry . resource_size,
+                              (unsigned long long)p_entry . creation_time,
+                              (unsigned long long)p_entry . modification_time,
+                              (unsigned long long)p_entry . access_time,
+                              (unsigned long long)p_entry . backup_time,
+                              p_entry . user_id,
+                              p_entry . group_id,
+                              p_entry . permissions,
+                              p_entry . file_type);
+    }
+    
     virtual real8 GetFreeDiskSpace()
     {
         return OXTMacGetFreeSpace();
