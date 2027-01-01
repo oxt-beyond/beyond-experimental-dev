@@ -209,6 +209,18 @@ void OXTCustomMetaContext::dotextmark(OXTMark *p_mark)
     else
         /* UNCHECKED */ OXTStringCreateWithNativeChars((const char_t*)p_mark -> text . data, p_mark -> text . length, &t_text_str);
 
+	// OXT-Beyond: the colour behind the text, if it has one, as the screen draws it
+	// (OXTGraphicsContext::drawtext_substring)
+	if (p_mark -> text . background != nil)
+	{
+		int32_t t_width, t_ascent;
+		t_width = (int32_t)ceilf(OXTFontMeasureText(p_mark -> text . font, *t_text_str, OXTGAffineTransformMakeIdentity()));
+		t_ascent = OXTFontGetAscent(p_mark -> text . font);
+
+		dofillbehind(p_mark, OXTU_make_rect(p_mark -> text . position . x, p_mark -> text . position . y - t_ascent,
+				t_width, t_ascent + OXTFontGetDescent(p_mark -> text . font)), p_mark -> text . background);
+	}
+
 	unichar_t *t_chars = nil;
 	uindex_t t_char_count = 0;
 	/* UNCHECKED */ OXTStringConvertToUnicode(*t_text_str, t_chars, t_char_count);
