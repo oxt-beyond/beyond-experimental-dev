@@ -75,6 +75,10 @@ void OXTStack::appendcard(OXTCard *cptr)
 		curcard->append(cptr);
 		OXTCardGetHost()->GoTo(this, cptr);
 	}
+	// What is in the groups of a card gets its id when the card opens, which it does not in a
+	// stack that is not open
+	if (!cptr->isdeleted())
+		cptr->ensureids();
 	cptr->message(OXTM_new_card);
 }
 

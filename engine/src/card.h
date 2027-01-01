@@ -224,6 +224,8 @@ public:
 	// (Without looking all of its controls up)
 	OXTObjptr *getfirstref(void) const { return objptrs; }
 	void clean();
+	// Gives what is in its groups an id, if it has none
+	void ensureids();
 	void clear();
 	void setmark(Boolean newstate);
 	Boolean getmark()
