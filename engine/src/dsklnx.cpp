@@ -64,6 +64,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #endif
 #include "text.h"
 #include "variable.h"
+#include "nomemory.h"
 
 #include <atomic>
 
@@ -119,6 +120,24 @@ struct ConverterRecord
     iconv_t converter;
 };
 
+// OXT-Beyond: the C library makes a converter with memory of its own. If it has none, the
+// engine's reserve is given up for it, as for any small block of the engine, and it is asked
+// once more (docs/development/memory-and-failures.md).
+static iconv_t open_converter(const char *p_encoding)
+{
+    // SN-2015-11-19: [[ Bug 16450 ]] Ask for UTF-16LE to avoid iconv to put
+    // a BOM char at the start of the stream
+    iconv_t t_converter;
+    t_converter = iconv_open("UTF-16LE", p_encoding);
+    if (t_converter != (iconv_t)-1)
+        return t_converter;
+
+    void *t_block;
+    if (OXTMemoryAllocate(kOXTMemorySmallBlock, t_block))
+        OXTMemoryDeallocate(t_block);
+    return iconv_open("UTF-16LE", p_encoding);
+}
+
 static iconv_t fetch_converter(const char *p_encoding)
 {
     static ConverterRecord *s_records = NULL;
@@ -130,10 +149,17 @@ static iconv_t fetch_converter(const char *p_encoding)
 
     if (t_current == NULL)
     {
-        // SN-2015-11-19: [[ Bug 16450 ]] Ask for UTF-16LE to avoid iconv to put
-        // a BOM char at the start of the stream
+        // OXT-Beyond: one that could not be made is not kept, as it can be made another
+        // time. (Once there had been no memory for it, all text in its code page was
+        // empty.)
         iconv_t t_converter;
-        t_converter = iconv_open("UTF-16LE", p_encoding);
+        t_converter = open_converter(p_encoding);
+        if (t_converter == (iconv_t)-1)
+        {
+            if (OXTMemoryHasFailed())
+                OXTNoMemoryTellScript();
+            return t_converter;
+        }
 
         ConverterRecord *t_record;
         t_record = new (nothrow) ConverterRecord;
@@ -1018,7 +1044,7 @@ public:
         if (t_encoding != NULL)
         {
             t_converter = fetch_converter(t_encoding);
-            if (t_converter == (iconv_t)-1)
+            if (t_converter == (iconv_t)-1 && !OXTMemoryHasFailed())
                 t_converter = fetch_converter("WINDOWS-1252");
         }
 

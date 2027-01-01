@@ -1305,7 +1305,9 @@ static bool import_html_parse_attr(const char*& x_ptr, const char *p_limit, impo
 		
 		// MW-2012-03-16: [[ Bug ]] Make sure we un-entity encode the attribute value as
 		//   its a CDATA section.
-		if (!import_html_parse_attr_value(t_value_start_ptr, t_value_end_ptr, &t_value))
+		// OXT-Beyond: (there is no memory for it if this fails. The text came in without the
+		// link or the metadata, and the script was not told.)
+		if (!OXTOrTellScript(import_html_parse_attr_value(t_value_start_ptr, t_value_end_ptr, &t_value)))
 			return false;
 	}
 		
@@ -2442,6 +2444,9 @@ OXTParagraph *OXTField::importhtmltext(OXTValueRef p_text, bool p_is_decoded)
         t_limit = t_ptr;
     }
     
+	uint32_t t_left_out;
+	t_left_out = OXTNoMemoryGetCount();
+    
 	import_html_t ctxt;
 	memset(&ctxt, 0, sizeof(import_html_t));
 	ctxt . field = this;
@@ -2539,7 +2544,8 @@ OXTParagraph *OXTField::importhtmltext(OXTValueRef p_text, bool p_is_decoded)
 	OXTMemoryDeleteArray(ctxt . bytes);
 	OXTMemoryDeleteArray(ctxt . styles);
     
-	if (ctxt . has_failed)
+	// OXT-Beyond: text with something left out of it, for want of memory, is not set either
+	if (ctxt . has_failed || OXTNoMemoryGetCount() != t_left_out)
 	{
 		OXTFieldFreeParagraphs(ctxt . paragraphs);
 		return nil;

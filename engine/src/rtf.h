@@ -886,17 +886,14 @@ private:
 	{
 		// OXT-Beyond: more than the capacity can count is as no memory
 		if (p_amount > UINT32_MAX - 4095 - m_frontier)
-			return false;
+			return OXTErrorThrowOutOfMemory();
 
 		uint4 t_new_capacity;
 		t_new_capacity = (m_frontier + p_amount + 4095) & ~4095;
 		
-		void *t_new_base;
-		t_new_base = realloc(m_base, t_new_capacity);
-		if (t_new_base == NULL)
+		if (!OXTMemoryReallocate(m_base, t_new_capacity, m_base))
 			return false;
 
-		m_base = t_new_base;
 		m_capacity = t_new_capacity;
 
 		return true;

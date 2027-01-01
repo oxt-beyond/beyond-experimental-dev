@@ -118,8 +118,7 @@ static char *CStringAppend(char *p_string, uint1 p_char)
 	t_new_length = p_string == NULL ? 1 : OXTCStringLength(p_string) + 1;
 	
 	char *t_new_string;
-	t_new_string = (char *)realloc(p_string, t_new_length + 1);
-	if (t_new_string == NULL)
+	if (!OXTMemoryReallocate(p_string, t_new_length + 1, t_new_string))
 	{
 		// (Nobody else has the one before any more)
 		free(p_string);
@@ -1995,7 +1994,11 @@ RTFStatus RTFReader::LookupNibble(int4 p_char, int4& r_nibble)
 // False only if there is no memory: RTF that is wrong somewhere is read up to there.
 bool RTFRead(const char *p_rtf, uint4 p_rtf_length, OXTTextConvertCallback p_writer, void *p_writer_context)
 {
+	// (What had to be left out has said so itself: a letter's code page, or the metadata of a line)
+	uint32_t t_left_out;
+	t_left_out = OXTNoMemoryGetCount();
+
 	RTFReader t_reader;
 	t_reader . SetConverter(p_writer, p_writer_context);
-	return t_reader . Process(p_rtf, p_rtf_length) != kRTFStatusNoMemory;
+	return t_reader . Process(p_rtf, p_rtf_length) != kRTFStatusNoMemory && OXTNoMemoryGetCount() == t_left_out;
 }
