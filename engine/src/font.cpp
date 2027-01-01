@@ -271,13 +271,6 @@ coord_t OXTFontGetXHeight(OXTFontRef self)
     return self -> fontstruct -> m_xheight;
 }
 
-bool OXTFontTextIsJoined(OXTStringRef p_text, OXTRange p_range)
-{
-    codepoint_t t_letter;
-    return !OXTStringIsNative(p_text) &&
-            OXTUnicodeFindJoiningLetter(OXTStringGetCharPtr(p_text) + p_range.offset, p_range.length, t_letter);
-}
-
 void OXTFontBreakText(OXTFontRef p_font, OXTStringRef p_text, OXTRange p_range, OXTFontBreakTextCallback p_callback, void *p_callback_data, bool p_rtl, bool p_measure)
 {
 	// MW-2013-12-19: [[ Bug 11559 ]] If the font has a nil font, do nothing.

@@ -22,6 +22,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #define __OXT_FONTTEXT__
 
 #include "font.h"
+#include "foundation-unicode.h"
 
 // What font.cpp asks of the library that measures and draws a system's text:
 //
@@ -46,7 +47,12 @@ bool OXTFontTextGoesItsOwnWay(void);
 // right to left in another
 bool OXTFontTextPutsPiecesInOrder(void);
 
-// Whether letters in this part of a text are joined (font.cpp)
-bool OXTFontTextIsJoined(OXTStringRef p_text, OXTRange p_range);
+// Whether letters in this part of a text are joined
+inline bool OXTFontTextIsJoined(OXTStringRef p_text, OXTRange p_range)
+{
+    codepoint_t t_letter;
+    return !OXTStringIsNative(p_text) &&
+            OXTUnicodeFindJoiningLetter(OXTStringGetCharPtr(p_text) + p_range.offset, p_range.length, t_letter);
+}
 
 #endif
