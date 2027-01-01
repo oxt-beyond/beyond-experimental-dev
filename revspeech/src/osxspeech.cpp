@@ -31,7 +31,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 // The speech manager's rates and pitches are numbers with 16 bits before the point and 16
 // after it. This is the one for a whole number, or the last there is for one that is past it,
-// and the whole number that is nearest to one of them
+// and the whole number that is nearest to one of them (the upper one from halfway)
 static Fixed fixed_from_int(int p_number)
 {
 	if (p_number > INT16_MAX)
@@ -43,7 +43,7 @@ static Fixed fixed_from_int(int p_number)
 
 static int int_from_fixed(Fixed p_number)
 {
-	return (int)lround(p_number / 65536.0);
+	return (int)floor(p_number / 65536.0 + 0.5);
 }
 
 INarrator *InstantiateNarrator(NarratorProvider p_provider)

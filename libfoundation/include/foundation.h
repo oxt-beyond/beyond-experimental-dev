@@ -1253,6 +1253,15 @@ bool OXTMemoryIsWatched(void);
 //    That hardly ever happens: a small block that there is no memory for gets it from a
 //    reserve, and a script is told of the shortage after its statement (the engine's
 //    nomemory.h).
+//
+//  * It is one of many small things, and a script or a file decides how many: the lines of
+//    a text. All of them together can be more than the reserve. So the loop that makes them
+//    asks before each, and stops when there is no more room:
+//
+//        if (!OXTMemoryHasRoom())
+//            return false;
+//
+//    And what can't stop halfway asks before it begins, with OXTMemoryHasRoomFor.
 
 // A block of up to this many bytes is a small one, and gets memory from the reserve
 static const size_t kOXTMemorySmallBlock = 65536;
@@ -1278,6 +1287,19 @@ inline bool OXTMemoryHasFailed(void)
 // Puts a reserve back in the place of one that is used up. False if there is still no
 // memory for that
 bool OXTMemoryRecover(void);
+
+// Whether a loop can go on that makes small things. Once the reserve is in use, there has to be a
+// quarter of it at least: for the next of them, and for all that is to do after the loop. If not,
+// this has failed as any other step that there is no memory for
+OXT_DLLEXPORT bool __OXTMemoryHasRoom(void);
+inline bool OXTMemoryHasRoom(void)
+{
+	return !OXTMemoryHasFailed() || __OXTMemoryHasRoom();
+}
+
+// Whether there is memory now for many small things that take so many bytes together. If one of
+// them is large, p_largest is its size
+OXT_DLLEXPORT bool OXTMemoryHasRoomFor(size_t p_size, size_t p_largest = 0);
 
 extern "C" {
 

@@ -152,6 +152,9 @@ public:
 
 	virtual Boolean kfocusset(OXTControl *target);
 	virtual OXTControl *clone(Boolean attach, Object_pos p, bool invisible);
+	// What a copy of a card takes for a control on it that the copy shares: the text of its own that
+	// it has of it, and so on (getsizeofcopy)
+	virtual size_t getsizeofcarddata(uint4 p_card_id, size_t& x_largest);
 	virtual OXTControl *findnum(Chunk_term type, uint2 &num);
 	virtual OXTControl *findname(Chunk_term type, OXTNameRef);
 	virtual OXTControl *findid(Chunk_term type, uint4 inid, Boolean alt);

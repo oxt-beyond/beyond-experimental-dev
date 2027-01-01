@@ -1592,11 +1592,12 @@ void OXTPlayer::SynchronizeUserCallbacks(void)
         
         // Converts the first part to a number.
         // SN-2014-07-28: [[ Bug 12984 ]] Mimic the strtol behaviour in case of a parsing failure
-        OXTAutoNumberRef t_time;
-        if (OXTNumberParse(*t_callback_substring, &t_time))
-            t_entry . time = OXTNumberFetchAsReal(*t_time);
-        else
-            t_entry . time = 0;
+        // OXT-Beyond: one below zero comes at the beginning, as it always did on Apple's
+        //   processors. (On the others it became a time that no film has, and none of the
+        //   callbacks after it came.)
+        OXTAutoNumberRef t_number;
+        real64_t t_time = OXTNumberParse(*t_callback_substring, &t_number) ? OXTNumberFetchAsReal(*t_number) : 0;
+        t_entry . time = !(t_time > 0) ? 0 : t_time < 18446744073709551616.0 ? (OXTPlayerDuration)t_time : UINT64_MAX;
         
         t_callback_index = t_comma_index + 1;
         while (isspace(OXTStringGetCharAtIndex(*t_callback, t_callback_index))) //strip off preceding and trailing blanks

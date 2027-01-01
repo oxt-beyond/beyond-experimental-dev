@@ -82,6 +82,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #define AddRunloopAction EXTERNAL_STATIC_NAME(AddRunloopAction)
 #define RemoveRunloopAction EXTERNAL_STATIC_NAME(RemoveRunloopAction)
 #define RunloopWait EXTERNAL_STATIC_NAME(RunloopWait)
+#define RunloopBreakWait EXTERNAL_STATIC_NAME(RunloopBreakWait)
 #define StackToWindowRect EXTERNAL_STATIC_NAME(StackToWindowRect)
 #define WindowToStackRect EXTERNAL_STATIC_NAME(WindowToStackRect)
 #define SendCardMessageUTF8 EXTERNAL_STATIC_NAME(SendCardMessageUTF8)
@@ -126,8 +127,13 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #define string_to_utf8 EXTERNAL_STATIC_NAME(string_to_utf8)
 #define os_path_to_native EXTERNAL_STATIC_NAME(os_path_to_native)
 #define os_path_to_native_utf8 EXTERNAL_STATIC_NAME(os_path_to_native_utf8)
+#define os_path_utf8_to_native_utf8 EXTERNAL_STATIC_NAME(os_path_utf8_to_native_utf8)
 #define os_path_from_native EXTERNAL_STATIC_NAME(os_path_from_native)
 #define os_path_resolve EXTERNAL_STATIC_NAME(os_path_resolve)
+#define os_path_resolve_utf8 EXTERNAL_STATIC_NAME(os_path_resolve_utf8)
+#define os_file_open_utf8 EXTERNAL_STATIC_NAME(os_file_open_utf8)
+#define os_file_delete_utf8 EXTERNAL_STATIC_NAME(os_file_delete_utf8)
+#define os_file_exists_utf8 EXTERNAL_STATIC_NAME(os_file_exists_utf8)
 #define get_current_directory EXTERNAL_STATIC_NAME(get_current_directory)
 
 #endif

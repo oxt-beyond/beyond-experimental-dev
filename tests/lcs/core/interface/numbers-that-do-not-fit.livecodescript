@@ -211,3 +211,80 @@ on TestALineThatIsVeryWide
    TestAssert "the place of a char after the tab", the number of items of it is 4
    delete field "wide"
 end TestALineThatIsVeryWide
+
+-- (A curve of it was worked out with a number of more than 2147483647. The oval showed a
+-- line across, inside of its border)
+on TestAnOvalThatIsVeryWide
+   local tPixels, tRow, tColumn, tInside, tWrong
+   set the defaultStack to kStack
+   create graphic "oval"
+   set the style of graphic "oval" to "oval"
+   set the filled of graphic "oval" to true
+   set the backgroundColor of graphic "oval" to "255,0,0"
+   set the foregroundColor of graphic "oval" to "0,0,0"
+   set the rect of graphic "oval" to "-30000,100,30400,300"
+   TestAssertIs "it is as wide as it can be", the width of graphic "oval", 60400
+   create image "picture"
+   export snapshot from rect "0,0,400,400" of card 1 of stack kStack to image "picture" as PNG
+   put the imageData of image "picture" into tPixels
+   put 0 into tWrong
+   put byte (200 * 400 + 200) * 4 + 2 to (200 * 400 + 200) * 4 + 4 of tPixels into tInside
+   repeat with tRow = 104 to 295
+      repeat for each item tColumn in "10,200,390"
+         if byte (tRow * 400 + tColumn) * 4 + 2 to (tRow * 400 + tColumn) * 4 + 4 of tPixels is not tInside then add 1 to tWrong
+      end repeat
+   end repeat
+   TestAssertIs "its inside is red", tInside, numToByte(255) & numToByte(0) & numToByte(0)
+   TestAssertIs "and nothing else is inside of it", tWrong, 0
+   delete image "picture"
+   delete graphic "oval"
+end TestAnOvalThatIsVeryWide
+
+-- (Data of another size than the image's. Its rows begin where no integer may)
+on TestImageDataThatIsTooShort
+   local tData, tNumber
+   set the defaultStack to kStack
+   create image "short"
+   set the rect of image "short" to 10,10,12,12
+   repeat with tNumber = 1 to 10
+      put numToByte(tNumber) after tData
+   end repeat
+   set the imageData of image "short" to tData
+   put the imageData of image "short" into tData
+   TestAssertIs "the first pixel of each row", \
+         binaryEncode("H*H*", "020304", "070809"), \
+         byte 2 to 4 of tData & byte 10 to 12 of tData
+   TestAssertIs "and the second", binaryEncode("H*", "000000000000"), byte 6 to 8 of tData & byte 14 to 16 of tData
+   delete image "short"
+end TestImageDataThatIsTooShort
+
+-- Each style of a graphic that is partly to the left of the page and above it, and those
+-- with a curve as wide as they can be
+on TestPrintedBesideThePage
+   local tFolder, tFile, tStyle, tRect
+   TestSkipIfNot "external", "revpdfprinter"
+   TestSkipIfNot "write"
+   set the defaultStack to kStack
+   put TestMakeFolder() into tFolder
+   put tFolder & "/beside.pdf" into tFile
+   create graphic "beside"
+   set the filled of graphic "beside" to true
+   open printing to pdf tFile
+   set the itemDelimiter to ";"
+   repeat for each item tRect in "-90,-80,50,60;-30000,-20,30400,60"
+      repeat for each word tStyle in "rectangle roundrect oval regular"
+         set the style of graphic "beside" to tStyle
+         set the rect of graphic "beside" to tRect
+         print card 1 of stack kStack
+      end repeat
+   end repeat
+   repeat for each word tStyle in "line polygon curve"
+      set the style of graphic "beside" to tStyle
+      set the points of graphic "beside" to "-90,-80" & return & "50,-10" & return & "20,60"
+      print card 1 of stack kStack
+   end repeat
+   close printing
+   TestAssert "it is printed", url ("binfile:" & tFile) begins with "%PDF"
+   delete graphic "beside"
+   TestRemoveFolder tFolder
+end TestPrintedBesideThePage

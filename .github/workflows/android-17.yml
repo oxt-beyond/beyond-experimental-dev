@@ -111,6 +111,7 @@ jobs:
           TAG: ${{ inputs.tag }}
           ASSET: linux-x86_64.tar.xz
         run: |
+          . tools/ci/gh-tries.sh
           if [ -z "$TAG" ]; then
             TAG=$(gh release list --repo "$REPO" --limit 30 --json tagName --jq '.[].tagName' | grep -E '^v[0-9]' | head -n 1)
           fi

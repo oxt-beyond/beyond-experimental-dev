@@ -117,11 +117,15 @@ class EngineTest(unittest.TestCase):
                          ['OXTActionsSchedule', 'X_is_closing', 'clock_seconds', 'note_end_signal', 'set_timer'])
 
     def test_both_event_loops_answer_it(self):
-        for name, start in (('lnxdce.cpp', 'Boolean OXTScreenDC::wait('), ('uidc.cpp', 'Boolean OXTUIDC::wait(')):
+        for name, start in (('lnxdce.cpp', 'Boolean OXTScreenDC::wait('),
+                            ('uidc.cpp', 'Boolean OXTUIDC::waitwithinput(')):
             loop = function(self.source(name), start)
             self.assertIn('bool t_signalled = siguser();', loop, start)
             # (its script can have sent a message that is due now)
             self.assertRegex(loop, r'm_clock->Wait\(donepending \|\| t_dispatched \|\| t_signalled \? 0 : ', start)
+        # (every wait of an engine without windows comes to that one)
+        for start in ('Boolean OXTUIDC::wait(', 'Boolean OXTUIDC::waitforscript('):
+            self.assertRegex(function(self.source('uidc.cpp'), start), r'return wait(withinput)?\(duration, dispatch, anyevent', start)
 
     def test_so_does_every_loop_of_its_own(self):
         for name in sorted(os.listdir(os.path.join(ROOT, 'engine', 'src'))):

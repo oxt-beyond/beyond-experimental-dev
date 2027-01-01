@@ -1944,6 +1944,12 @@ void OXTInterfaceProcessToContainer(OXTExecContext& ctxt, OXTObjectPtr *p_object
 			continue;
 		}
 
+		if (!p_cut && !t_object -> hasroomforcopy())
+		{
+			ctxt . Throw();
+			return;
+		}
+
 		// OXT-Beyond: a copy of a template clip goes. (It went itself, and stayed the
 		// template: so it was deleted twice when the engine ended)
 		bool t_moves;
@@ -2957,6 +2963,12 @@ void OXTInterfaceExecCreateStack(OXTExecContext& ctxt, OXTObject *p_object, OXTS
 		}
 	}
 
+	if (p_with_group && !p_object->hasroomforcopy())
+	{
+		ctxt.Throw();
+		return;
+	}
+
 	if (p_force_invisible)
 		OXTTemplatesGetStack()->setflag(!p_force_invisible, F_VISIBLE);
 
@@ -3210,6 +3222,12 @@ void OXTInterfaceExecClone(OXTExecContext& ctxt, OXTObject *p_target, OXTStringR
 	// group is edited goes when that ends, and is copied all the same
 	OXTObjectKeeper t_keeper(p_target);
 
+	if (!p_target->hasroomforcopy())
+	{
+		ctxt . Throw();
+		return;
+	}
+
     OXTDefaultStackBefore t_default_before;
     
 	OXTObject *t_object = nil;
@@ -3343,15 +3361,17 @@ void OXTInterfaceExecPutIntoField(OXTExecContext& ctxt, OXTStringRef p_string, i
         // SN-2015-05-05: [[ Bug 15315 ]] Changing the whole text of a field
         //  will delete all the settings of the field, so we only append the
         //  chars which were added (similar to OXTExecResolveCharsOfObject).
-        if (!OXTStringCopySubstring((OXTStringRef)p_chunk . mark . text,
-                                   OXTRangeMake(t_added_start, p_chunk.mark.changed),
-                                   &t_string))
-            return;
-        
         // The insertion position of the added chunk delimiters is at
         // the position prior to the added chunk adjustment
-        t_field -> settextindex(p_chunk .part_id, t_added_start,
-                                t_added_start, *t_string, False);
+        if (!OXTStringCopySubstring((OXTStringRef)p_chunk . mark . text,
+                                   OXTRangeMake(t_added_start, p_chunk.mark.changed),
+                                   &t_string) ||
+            t_field -> settextindex(p_chunk .part_id, t_added_start,
+                                    t_added_start, *t_string, False) != ES_NORMAL)
+        {
+            ctxt . Throw();
+            return;
+        }
     }
      
     integer_t t_start, t_finish;
@@ -4295,12 +4315,16 @@ void OXTInterfaceExecReplaceInField(OXTExecContext& ctxt,
 			break;
 		
 		// The range in the field we must replace is t_found_range + start.
-		t_field -> settextindex(p_container . part_id,
+		if (t_field -> settextindex(p_container . part_id,
 								(findex_t)t_found_range . offset + t_delta,
 								(findex_t)(t_found_range . offset + t_found_range . length) + t_delta,
 								p_replacement,
 								False,
-								p_preserve_styles ? kOXTFieldStylingFromAfter : kOXTFieldStylingNone);
+								p_preserve_styles ? kOXTFieldStylingFromAfter : kOXTFieldStylingNone) != ES_NORMAL)
+		{
+			ctxt . Throw();
+			return;
+		}
 		
 		// Update the field index delta.
 		t_delta += OXTStringGetLength(p_replacement) - t_found_range . length;

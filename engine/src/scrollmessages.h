@@ -46,6 +46,23 @@ private:
 	OXTScrollMessagesWait& operator=(const OXTScrollMessagesWait&);
 };
 
+// While there is one of these, it is because of this object that others scroll: the picture of
+// an image has changed, which a field shows in its text. A handler of the messages can delete
+// the object. It stays in memory then, for what has changed it. (The control that scrolls
+// does so anyway, as what any message is sent to)
+class OXTScrollMessagesBecauseOf
+{
+public:
+	explicit OXTScrollMessagesBecauseOf(OXTObject *p_object);
+	~OXTScrollMessagesBecauseOf(void);
+
+private:
+	OXTScrollMessagesBecauseOf(const OXTScrollMessagesBecauseOf&);
+	OXTScrollMessagesBecauseOf& operator=(const OXTScrollMessagesBecauseOf&);
+
+	OXTObjectHandle m_was;
+};
+
 // Whether there are some, and send them
 bool OXTScrollMessagesAreWaiting(void);
 void OXTScrollMessagesSend(void);

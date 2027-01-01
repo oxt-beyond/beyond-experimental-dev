@@ -35,11 +35,13 @@ struct OXTScrolled
 {
 	OXTControlHandle control;
 	int4 where;
+	OXTObjectHandle because_of;
 };
 
 // How many are at work that the messages wait for
 static uindex_t s_waits;
 static std::vector<OXTScrolled> s_scrolled;
+static OXTObjectHandle s_because_of;
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -51,7 +53,7 @@ Exec_stat OXTScrollMessagesScrolled(OXTControl *p_control, int4 p_where)
 	// (One that would not be sent now is not sent later)
 	if (!OXTMessagesAreLocked() && !p_control -> getstate(CS_NO_MESSAGES))
 	{
-		OXTScrolled t_scrolled = { p_control -> GetHandle(), p_where };
+		OXTScrolled t_scrolled = { p_control -> GetHandle(), p_where, s_because_of };
 		s_scrolled . push_back(t_scrolled);
 	}
 	return ES_NORMAL;
@@ -67,6 +69,10 @@ void OXTScrollMessagesSend(void)
 	// (What a handler scrolls comes before the next of these, as it always has)
 	std::vector<OXTScrolled> t_scrolled;
 	t_scrolled . swap(s_scrolled);
+	OXTObjectKeeper t_keeper(nullptr);
+	for (size_t i = 0; i < t_scrolled . size(); i++)
+		if (t_scrolled[i] . because_of . IsValid())
+			t_keeper . keep(t_scrolled[i] . because_of);
 	for (size_t i = 0; i < t_scrolled . size(); i++)
 		if (t_scrolled[i] . control . IsValid())
 			t_scrolled[i] . control -> message_with_args(OXTM_scrollbar_drag, t_scrolled[i] . where);
@@ -83,6 +89,17 @@ OXTScrollMessagesWait::~OXTScrollMessagesWait(void)
 {
 	if (--s_waits == 0 && OXTScrollMessagesAreWaiting())
 		OXTScrollMessagesSend();
+}
+
+OXTScrollMessagesBecauseOf::OXTScrollMessagesBecauseOf(OXTObject *p_object)
+	: m_was(s_because_of)
+{
+	s_because_of = p_object;
+}
+
+OXTScrollMessagesBecauseOf::~OXTScrollMessagesBecauseOf(void)
+{
+	s_because_of = m_was;
 }
 
 OXTScrollMessagesDoNotWait::OXTScrollMessagesDoNotWait(void)

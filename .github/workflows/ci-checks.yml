@@ -123,6 +123,7 @@ jobs:
           ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
           GH_TOKEN: ${{ github.token }}
         run: |
+          . tools/ci/gh-tries.sh
           archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
           # (curl's --retry-all-errors: --retry alone does not try again
           # after a reset connection; tools/ci/tests/test_curl_retries.py)

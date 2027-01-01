@@ -23,6 +23,10 @@ template<class T>
 IO_stat OXTStackFileLoadObject(T *p_object, OXTObject *p_parent, IO_handle p_stream, uint32_t p_version, T*& r_object)
 {
 	OXTAutoPointer<T> t_object(p_object);
+
+	// (The file says how many there are)
+	if (!OXTMemoryHasRoom())
+		return IO_ERROR;
 	t_object -> setparent(p_parent);
 
 	IO_stat t_stat = t_object -> load(p_stream, p_version);

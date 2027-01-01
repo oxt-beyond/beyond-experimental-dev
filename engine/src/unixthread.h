@@ -43,6 +43,23 @@ static inline void OXTUnixGetSignalsForMainThread(sigset_t& r_signals)
 	sigdelset(&r_signals, SIGSYS);
 }
 
+// Most systems keep 8 MB free for the stack of a new thread. There can be no such piece while
+// there is memory, in a process with many blocks, or with a limit. What runs on these threads
+// needs far less: macOS gives them 512 KB.
+static inline bool OXTUnixCreateThread(pthread_t& r_thread, void *(*p_run)(void *), void *p_context)
+{
+	if (pthread_create(&r_thread, nullptr, p_run, p_context) == 0)
+		return true;
+
+	pthread_attr_t t_attributes;
+	if (pthread_attr_init(&t_attributes) != 0)
+		return false;
+	bool t_started = pthread_attr_setstacksize(&t_attributes, 512 * 1024) == 0
+		&& pthread_create(&r_thread, &t_attributes, p_run, p_context) == 0;
+	pthread_attr_destroy(&t_attributes);
+	return t_started;
+}
+
 #if defined(__APPLE__)
 
 struct OXTUnixThreadStart
@@ -75,7 +92,7 @@ static inline bool OXTUnixStartThread(void *(*p_run)(void *), void *p_context, p
 		return false;
 	t_start->run = p_run;
 	t_start->context = p_context;
-	if (pthread_create(&r_thread, nullptr, OXTUnixThreadMain, t_start) != 0)
+	if (!OXTUnixCreateThread(r_thread, OXTUnixThreadMain, t_start))
 	{
 		delete t_start;
 		return false;
@@ -92,7 +109,7 @@ static inline bool OXTUnixStartThread(void *(*p_run)(void *), void *p_context, p
 	sigset_t t_signals, t_before;
 	OXTUnixGetSignalsForMainThread(t_signals);
 	pthread_sigmask(SIG_BLOCK, &t_signals, &t_before);
-	bool t_started = pthread_create(&r_thread, nullptr, p_run, p_context) == 0;
+	bool t_started = OXTUnixCreateThread(r_thread, p_run, p_context);
 	pthread_sigmask(SIG_SETMASK, &t_before, nullptr);
 	return t_started;
 }

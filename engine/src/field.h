@@ -39,6 +39,17 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 // Type used to index into fields, paragraphs, blocks, etc
 typedef int32_t findex_t;
 
+// OXT-Beyond: how far the places in the text of a field go, in pixels. A paragraph can be
+// higher, and a line wider, than the 16 bits go that a place on the card is kept in. What is
+// farther away than this counts as this far: so a few such numbers can be added up, and the
+// sum has room in 32 bits.
+enum { kOXTFieldFarthestPlace = 1 << 28 };
+
+inline int32_t OXTFieldPlaceFromReal(double p_pixels)
+{
+	return OXTRealToInteger<int32_t>(OXTClamp(p_pixels, -(double)kOXTFieldFarthestPlace, (double)kOXTFieldFarthestPlace));
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 
 // MW-2012-02-20: [[ FieldExport ]] Structure representing a (flattened) para-
@@ -230,7 +241,7 @@ private:
 	int4 texty;
 	uint4 textheight;
 	// (Ask gettextwidth(): this is as wide or wider)
-	uint2 textwidth;
+	int32_t textwidth;
 	int2 indent;
 	// (With a fixedLineHeight, how far the text of each line goes up and down
 	// from its baseline. When the deepest goes further down than a line is high,
@@ -410,6 +421,8 @@ public:
 	virtual IO_stat extendedsave(OXTObjectOutputStream& p_stream, uint4 p_part, uint32_t p_version);
 
 	virtual OXTControl *clone(Boolean attach, Object_pos p, bool invisible);
+	virtual size_t getsizeofcopy(size_t& x_largest);
+	virtual size_t getsizeofcarddata(uint4 p_card_id, size_t& x_largest);
 
 	virtual void dragentered(void);
 	virtual void dragleft(OXTStack *p_stack);
@@ -467,7 +480,7 @@ public:
 	int32_t getcontentx(void) const;
 	int32_t getcontenty(void) const;
 	int32_t gettexty(void) const;
-	int32_t getfirstindent(void) const;
+	int32_t getfirstindent(void) const {return indent;}
 	int32_t getfixedheight(void) const { return fixedheight; }
     
     OXTTextDirection gettextdirection() const { return text_direction; }
@@ -536,7 +549,14 @@ public:
 	
 	// Put text in where the caret is, for what is selected. Returns where in the field that
 	// is, or -1 when the field was closed.
+	// (It is a copy of the text that goes in: see hasroomforcopyof.)
 	findex_t insertparagraph(OXTParagraph *newtext);
+	// Whether there is memory to put a copy of these paragraphs in the field that is open. If not, the
+	// script is told
+	bool hasroomforcopyof(OXTParagraph *p_paragraphs);
+	// Whether there is memory for a text in which each line becomes a paragraph, with the lines that it is
+	// shown in if p_is_shown. (Nobody is told if not)
+	bool hasroomfortext(OXTStringRef p_text, bool p_is_shown);
 	// Whether the field is still open after a message, so that its text can be edited
 	bool stillopen(void) const { return opened && focusedparagraph != NULL; }
 	// Put the caret there with nothing selected, whether the field has the focus or not
@@ -560,13 +580,19 @@ public:
 	//   the specified 'parid'.
 	OXTParagraph *resolveparagraphs(uint4 parid);
 
-    void setparagraphs(OXTParagraph *newpgptr, uint4 parid, bool p_preserv_zero_length_styles = false);
-    void setparagraphs(OXTParagraph *newpgptr, uint4 parid, findex_t p_start, findex_t p_end, bool p_preserv_zero_length_styles = false);
+	// Whether the text of this card is the one that is shown
+	bool isshown(uint4 parid);
+
+	// Both take the new paragraphs. If there is no memory to show them, they are freed, the text stays
+	// as it is, and the result is false
+    bool setparagraphs(OXTParagraph *newpgptr, uint4 parid, bool p_preserv_zero_length_styles = false);
+    bool setparagraphs(OXTParagraph *newpgptr, uint4 parid, findex_t p_start, findex_t p_end, bool p_preserv_zero_length_styles = false);
     // SN-2014-01-17: [[ Unicodification ]] Suppressed old string version of settext and settextindex
     Exec_stat settext(uint4 parid, OXTStringRef p_text, Boolean p_formatted);
 	
 	// If 'preserve_first_style' is true, then the style of s will be the same as the style
 	// immediately following si.
+	// (Without the memory for s the text stays as it is, and the result is ES_ERROR.)
 	Exec_stat settextindex(uint4 parid, findex_t si, findex_t ei, OXTStringRef s, Boolean undoing, OXTFieldStylingMode styling_mode = kOXTFieldStylingFromBefore);
 	
 	void getlinkdata(OXTRectangle &r, OXTBlock *&sb, OXTBlock *&eb);
@@ -1080,7 +1106,7 @@ public:
 	bool textleavesroom(void) const;
 
 	// OXT-Beyond: how wide the text is, which is as wide as its widest paragraph
-	uint2 gettextwidth(void);
+	int32_t gettextwidth(void);
 
 	// OXT-Beyond: finds out again how far down the cursor's paragraph and the first selected one are,
 	// after a paragraph above them has changed its height

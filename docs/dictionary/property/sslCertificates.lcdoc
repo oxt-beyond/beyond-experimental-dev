@@ -40,6 +40,10 @@ folder, each file in that folder whose name ends with ".pem" will be
 searched for SSL certificates. If a line is a file, that file will be
 searched for SSL certificates.
 
+What they name is trusted in place of what the system trusts. In the
+server engine that also goes for a <URL> that begins with "https", except
+on macOS, where such a <URL> always trusts what the system does.
+
 >*Important:* If you specify relative paths in the <sslCertificates>
 > property they will be interpreted relative to the defaultFolder at the
 > time a certificate is searched for.
@@ -83,7 +87,8 @@ certificates installed (and kept up to date) as part of the OS.
 In LiveCode, and in OXT-Beyond up to version 0.2.9, no certificate in a
 folder was found.
 
-References: encrypt (command), Standalone Application Settings (glossary),
+References: encrypt (command), URL (keyword),
+Standalone Application Settings (glossary),
 standalone application (glossary), property (glossary), 
 OpenXTalk custom library (glossary), SSL & Encryption library (library)
 

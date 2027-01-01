@@ -174,6 +174,24 @@ on TestRtfSpaceInsideOfABorder
    TestAssertIs "as the engine wrote it before", the padding of line 1 of field "To", 3
 end TestRtfSpaceInsideOfABorder
 
+-- Word's lines are half a point thick unless they are asked to be thicker. That is less than a
+-- pixel, so the paragraph has no border, and it has no space for one either
+on TestRtfSpaceOfABorderThatIsNone
+   MakeFields
+   ShowDocument "\pard\brdrb\brdrs\brdrw10\brsp80 a\par\pard b"
+   TestAssertIs "the border of a thin line", the borderWidth of line 1 of field "To", empty
+   TestAssertIs "the padding of a thin line", the padding of line 1 of field "To", empty
+   ShowDocument "\pard\brsp80 a\par\pard b"
+   TestAssertIs "the padding without a line", the padding of line 1 of field "To", empty
+   ShowDocument "\pard\brsp80\brdrs\brdrw20 a\par\pard b"
+   TestAssertIs "the padding said before the line", the padding of line 1 of field "To", 4
+   ShowDocument "{\pard\box\brdrs\brdrw20\brsp80 a\par}b\par c"
+   TestAssertIs "the padding of a group", the padding of line 1 of field "To" & slash & the padding of line 2 of field "To", "4/"
+   -- (The engine's own word for it has always counted by itself)
+   ShowDocument "\pard\brdsp80 a\par\pard b"
+   TestAssertIs "the padding as the engine wrote it before", the padding of line 1 of field "To", 4
+end TestRtfSpaceOfABorderThatIsNone
+
 -- A character by its number has others beside it, for programs that do not know it. They are
 -- no text
 on TestRtfLineAndParagraphSeparators

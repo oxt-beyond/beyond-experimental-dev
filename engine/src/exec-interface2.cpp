@@ -1223,7 +1223,11 @@ void OXTInterfaceGetDefaultStack(OXTExecContext& ctxt, OXTStringRef& r_value)
 void OXTInterfaceSetDefaultStack(OXTExecContext& ctxt, OXTStringRef p_value)
 {
     OXTNewAutoNameRef t_name;
-    OXTMust(OXTNameCreate(p_value, &t_name));
+    if (!OXTNameCreate(p_value, &t_name))
+    {
+        ctxt . Throw();
+        return;
+    }
 	OXTStack *sptr;
 	sptr = OXTDefaultStackGet()->findstackname(*t_name);
 	

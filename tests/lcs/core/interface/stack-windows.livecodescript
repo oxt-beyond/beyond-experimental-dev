@@ -326,6 +326,32 @@ on TestManySmallSteps
    end repeat
 end TestManySmallSteps
 
+-- The last rows of a window that is higher than 32767 pixels are further down than an
+-- integer of 16 bits goes. When they had to be drawn together with others, as when a
+-- handler of the resizeStack changes something, the engine ended.
+on TestAWindowThatIsVeryHigh
+   if the platform is not "Linux" then
+      TestSkip "drawing a window that is very high", "only a window on Linux is drawn so"
+      exit TestAWindowThatIsVeryHigh
+   end if
+   create stack "StackWindow"
+   set the rect of stack "StackWindow" to kRect
+   create button "Mover" in card 1 of stack "StackWindow"
+   set the script of stack "StackWindow" to "on resizeStack" & return & \
+         "set the topLeft of button 1 of me to 10,10 + random(200)" & return & "end resizeStack" & return & \
+         "on moveStack" & return & "set the topLeft of button 1 of me to 20,10 + random(200)" & return & \
+         "end moveStack" & return
+   wait kMoment milliseconds with messages
+   -- (Its last three rows are on the screen)
+   set the rect of stack "StackWindow" to 3,-32768,103,3
+   wait kMoment milliseconds with messages
+   set the rect of stack "StackWindow" to kRect
+   wait kMoment milliseconds with messages
+   set the rect of stack "StackWindow" to 3,-32768,103,3
+   wait kMoment milliseconds with messages
+   TestAssertIs "it is as high as it was made", the height of stack "StackWindow", 32771
+end TestAWindowThatIsVeryHigh
+
 -- (it came where the mouse was, though the script gave it a place. In an engine of its
 -- own, as the menu stays attached to the object that opens it until the mouse is clicked)
 on TestPopupStackAtAPlace

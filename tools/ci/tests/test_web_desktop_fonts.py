@@ -92,17 +92,25 @@ class TheFonts(unittest.TestCase):
             self.assertEqual(names.get(2, '').replace(' ', ''), style, name)
             # the licence goes with them: the SIL Open Font License
             self.assertIn('SIL Open Font License', names.get(13, ''), name)
-            # the engine skips a file without a Macintosh full name
-            # (OXTFreeTypeGetFontInfoFromData, engine/src/freetype-font.cpp)
+            # the engine takes the full name as a Mac had it before OS X, if
+            # there is one (OXTFreeTypeRateName, engine/src/freetype-font.cpp);
+            # an older engine skips a file without it
             mac = font_names(os.path.join(FONTS, name), 1)
             self.assertEqual(mac.get(4), names.get(4), name)
             self.assertEqual(mac.get(4), '%s %s' % (family, names.get(2)), name)
 
-    def test_the_engine_reads_the_mac_full_name(self):
+    def test_the_engine_takes_the_mac_full_name_first(self):
         # what test_each_file_is_its_family holds the files to
         source = read('engine', 'src', 'freetype-font.cpp')
-        self.assertIn('t_sft_name.name_id == 4 && t_sft_name.platform_id == 1 && '
-                      't_sft_name.encoding_id == 0 && t_sft_name.language_id == 0', source)
+        self.assertIn('OXTFreeTypeGetName(t_font_face, TT_NAME_ID_FULL_NAME, &t_name)', source)
+        rate = source.split('static int OXTFreeTypeRateName(', 1)[1].split('\n}\n', 1)[0]
+        mac, others = rate.split('case TT_PLATFORM_MICROSOFT:')
+        self.assertIn('p_name.encoding_id != TT_MAC_ID_ROMAN || p_name.language_id != TT_MAC_LANGID_ENGLISH', mac)
+
+        def best(text):
+            return max(int(n) for returned in re.findall(r'return ([^;]+);', text)
+                       for n in re.findall(r'(?:^|[?:] )(\d+)(?= :|$)', returned))
+        self.assertGreater(best(mac), best(others))
 
     def test_the_fonts_keep_their_whole_path(self):
         # a font is read again from its path whenever a font is made from

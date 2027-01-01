@@ -55,6 +55,7 @@ protected:
 
 	void SetUp() override
 	{
+		ASSERT_TRUE(OXTInitialize());
 		m_pool = [[NSAutoreleasePool alloc] init];
 		[NSApplication sharedApplication];
 		char t_folder[] = "/private/tmp/oxt-mac-dialog.XXXXXX";
@@ -66,6 +67,7 @@ protected:
 	{
 		system(("rm -rf '" + m_folder + "'").c_str());
 		[m_pool release];
+		OXTFinalize();
 	}
 
 	void Write(const std::string& p_name, const std::string& p_text, OSType p_type = 0, OSType p_creator = 0)

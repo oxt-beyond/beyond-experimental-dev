@@ -78,6 +78,10 @@ void OXTCdata::CloneData(const OXTCdata& cref, OXTField* p_new_owner)
 			OXTParagraph *tptr = (OXTParagraph *)cref.data;
 			do
 			{
+				// (As much of the text as there is memory for)
+				if (!OXTOrTellScript(OXTMemoryHasRoom()))
+					break;
+
 				// Clone the paragraph
 				// (Or one without text if there is no memory for that)
 				OXTParagraph *newparagraph = new (nothrow) OXTParagraph(*tptr);

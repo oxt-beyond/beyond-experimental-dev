@@ -17,12 +17,13 @@ You should have received a copy of the GNU General Public License
 along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 /*
-The engine that asks for other stacks, for stack-limits.livecodescript. Three
-handlers run, one after the other, and the first two ask for a smaller stack.
-Each line that they write to the standard output has: which handler it is, the
-stackLimit, the recursionLimit, the most that the recursionLimit can be (it is
-left at that), and how often a handler could call itself with a recursionLimit
-of 300000.
+The engine that asks for other stacks, for stack-limits.livecodescript. Four
+handlers run, one after the other, and each but the last asks for a smaller
+stack. Each line that they write to the standard output has: which handler it
+is, the stackLimit, the recursionLimit, the most that the recursionLimit can be
+(it is left at that), and how often a handler could call itself with a
+recursionLimit of 300000. The last one has the smallest stack that a handler
+can run on, and writes what it could work out instead.
 */
 
 local sDepth
@@ -42,8 +43,20 @@ end second
 
 on third
    _Report "third"
-   quit 0
+   set the stackLimit to 128 * 1024
+   send "fourth" to me in 0 milliseconds
 end third
+
+on fourth
+   local tSum
+   try
+      do "put value(" & quote & "1 + (2 * 3)" & quote & ") into tSum"
+   catch tSum
+      put "error" && item 1 of line 1 of tSum into tSum
+   end try
+   write "fourth" && the stackLimit && the recursionLimit && "0" && tSum & return to stdout
+   quit 0
+end fourth
 
 private command _Report pWhen
    local tLine

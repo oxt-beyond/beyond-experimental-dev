@@ -303,7 +303,7 @@ static int run_out_of_memory(OXTExecContext& ctxt)
 	if (setrlimit(RLIMIT_AS, &t_limit) != 0)
 		return 1;
 
-	for (int i = 0; i < 2; i++)
+	for (int i = 0; i < 4; i++)
 	{
 		// (As long as there is a reserve nobody has to be told of anything)
 		if (OXTMemoryHasFailed() || OXTNoMemoryAfterStatement(ctxt, ES_NORMAL) != ES_NORMAL)
@@ -316,6 +316,30 @@ static int run_out_of_memory(OXTExecContext& ctxt)
 				return 3;
 			t_block->next = t_blocks;
 			t_blocks = t_block;
+		}
+
+		// A statement that there was no memory for has told the script, which goes on after its
+		// "catch". One that failed for another reason has not.
+		if (i >= 2)
+		{
+			ctxt.LegacyThrow(i == 2 ? EE_NO_MEMORY : EE_DO_ABORT);
+			if (OXTNoMemoryAfterStatement(ctxt, ES_ERROR) != ES_ERROR)
+				return 9;
+			OXTeerror->clear();
+			ctxt.IgnoreLastError();
+			if (OXTNoMemoryAfterStatement(ctxt, ES_NORMAL) != (i == 2 ? ES_NORMAL : ES_ERROR))
+				return 10;
+			OXTeerror->clear();
+			ctxt.IgnoreLastError();
+			while (t_blocks != nullptr)
+			{
+				t_block = t_blocks;
+				t_blocks = t_block->next;
+				OXTMemoryDeallocate(t_block);
+			}
+			if (OXTNoMemoryAfterStatement(ctxt, ES_NORMAL) != ES_NORMAL)
+				return 11;
+			continue;
 		}
 
 		// Not when the handler ends with it, as it may let go of what it has

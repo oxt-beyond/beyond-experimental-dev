@@ -62,3 +62,7 @@ screen/*-win95-fields-list-away       the dots of a trough that is drawn again i
 # cairo 1.18.6 writes the letters' places more exactly than 1.15.2. (A letter of which 0.07
 # points stood on the page begins past its edge)
 *-native-fields                       a letter that begins at the edge of the page is not on it
+
+# engine/src/customprinter-context.cpp (OXTCustomPrinterShape); tests/lcs/core/printing/shapes-in-a-pdf.livecodescript.
+# It is what controls-buttons is in drawing-changed-linux.txt
+*-native-buttons                      the line around a round button lies where the screen has it, and its corners are as large

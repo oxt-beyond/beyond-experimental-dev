@@ -919,7 +919,7 @@ void LayoutParagraph(OXTParagraph* p_paragraph, OXTFieldLayoutSettings &x_layout
         OXTField *t_field;
         t_field = x_layout_settings . field;
         int32_t t_old_height, t_new_height;
-        uint2 t_old_width;
+        int32_t t_old_width;
         t_old_height = p_paragraph -> getheight(t_field -> fixedheight);
         t_old_width = p_paragraph -> getwidth();
         bool t_lines_changed;
@@ -933,7 +933,7 @@ void LayoutParagraph(OXTParagraph* p_paragraph, OXTFieldLayoutSettings &x_layout
         //  when all of the field is laid out, FinishLayout() has it counted anew)
         if (!x_layout_settings . all && x_layout_settings . need_layout)
         {
-            uint2 t_new_width;
+            int32_t t_new_width;
             t_new_width = p_paragraph -> getwidth();
             bool t_was_widest;
             t_was_widest = t_new_width < t_old_width && t_old_width == t_field -> textwidth;
@@ -990,6 +990,16 @@ void FinishLayout(OXTFieldLayoutSettings &x_layout_settings)
     }
 }
 
+// Whether there is memory to change one more paragraph or block. If not, the script is told: the ones
+// before it have what was set
+static bool has_room_for_another(OXTExecContext& ctxt)
+{
+    if (OXTMemoryHasRoom())
+        return true;
+    ctxt . Throw();
+    return false;
+}
+
 template<typename T> void SetParagraphPropOfCharChunk(OXTExecContext& ctxt, OXTField *p_field, bool all, uint32_t p_part_id, findex_t si, findex_t ei, void (OXTParagraph::*p_setter)(OXTExecContext&, typename T::arg_type), typename T::arg_type p_value)
 {
     // AL-2014-09-01: [[ Bug 13316 ]] Setting of line chunk props should cycle through paragraphs
@@ -1026,7 +1036,7 @@ template<typename T> void SetParagraphPropOfCharChunk(OXTExecContext& ctxt, OXTF
         ei -= sptr->gettextlengthcr();
         sptr = sptr->next();
     }
-    while(ei >= 0);
+    while(ei >= 0 && has_room_for_another(ctxt));
 
     // SN-2014-11-04: [[ Bug 13934 ]] Laying out a field refactored.
     FinishLayout(t_layout_settings);
@@ -1094,7 +1104,7 @@ template<typename T> void SetCharPropOfCharChunkOfParagraph(OXTExecContext& ctxt
 
         bptr = bptr->next();
     }
-    while (t_block_index + t_block_length < ei);
+    while (t_block_index + t_block_length < ei && has_room_for_another(ctxt));
 
     if (t_blocks_changed)
         p_paragraph -> setDirty();
@@ -1176,7 +1186,8 @@ template<typename T> void SetCharPropOfCharChunk(OXTExecContext& ctxt, OXTField 
                     bptr = bptr->next();
                 }
                 while (t_block_index + t_block_length < (t_pg_length-1) // Length of paragraph without CR
-                       && t_block_index + t_block_length < t_ei);
+                       && t_block_index + t_block_length < t_ei
+                       && has_room_for_another(ctxt));
 
                 // avoid relayout for certain block attributes
                 t_need_layout = T::need_layout();
@@ -1206,7 +1217,7 @@ template<typename T> void SetCharPropOfCharChunk(OXTExecContext& ctxt, OXTField 
             ei = 0;
 
         // Stop in case of an error
-        if (ctxt . HasError())
+        if (ctxt . HasError() || (ei > 0 && !has_room_for_another(ctxt)))
             ei = 0;
     }
     while(ei > 0);
@@ -1288,7 +1299,8 @@ template<typename T> void SetArrayCharPropOfCharChunk(OXTExecContext& ctxt, OXTF
                     bptr = bptr->next();
                 }
                 while (t_block_index + t_block_length < (t_pg_length-1) // Length of paragraph without CR
-                       && t_block_index + t_block_length < t_ei);
+                       && t_block_index + t_block_length < t_ei
+                       && has_room_for_another(ctxt));
                 
                 // avoid relayout for certain block attributes
                 t_need_layout = T::need_layout();
@@ -1318,7 +1330,7 @@ template<typename T> void SetArrayCharPropOfCharChunk(OXTExecContext& ctxt, OXTF
             ei = 0;
         
         // Stop in case of an error
-        if (ctxt . HasError())
+        if (ctxt . HasError() || (ei > 0 && !has_room_for_another(ctxt)))
             ei = 0;
     }
     while(ei > 0);
@@ -1478,7 +1490,8 @@ void OXTField::GetTextOfCharChunk(OXTExecContext& ctxt, uint32_t p_part_id, int3
 
 void OXTField::SetTextOfCharChunk(OXTExecContext& ctxt, uint32_t p_part_id, int32_t p_start, int32_t p_finish, OXTStringRef value)
 {
-    settextindex(p_part_id, p_start, p_finish, value, false);
+    if (settextindex(p_part_id, p_start, p_finish, value, false) != ES_NORMAL)
+        ctxt . Throw();
 }
 
 void OXTField::GetUnicodeTextOfCharChunk(OXTExecContext& ctxt, uint32_t p_part_id, int32_t p_start, int32_t p_finish, OXTDataRef& r_value)
@@ -1549,9 +1562,7 @@ void OXTField::GetRtfTextOfCharChunk(OXTExecContext& ctxt, uint32_t p_part_id, i
 // As setimportedparagraphs (fieldh.cpp), for a part of the text
 void OXTField::setimportedparagraphsofchunk(OXTExecContext& ctxt, OXTParagraph *p_paragraphs, uint32_t p_part_id, int32_t p_start, int32_t p_finish)
 {
-    if (p_paragraphs != nil)
-        setparagraphs(p_paragraphs, p_part_id, p_start, p_finish);
-    else
+    if (p_paragraphs == nil || !setparagraphs(p_paragraphs, p_part_id, p_start, p_finish))
         ctxt . Throw();
     state &= ~CS_NO_FILE;
 }
@@ -2019,7 +2030,7 @@ void OXTField::SetFlaggedRangesOfCharChunk(OXTExecContext& ctxt, uint32_t p_part
     t_offset = countchars(p_part_id, 0, si);
 
     // All of them will have flagged set to true, as far as they are in the chunk.
-    for (uindex_t i = 0; i < value . count; i++)
+    for (uindex_t i = 0; i < value . count && has_room_for_another(ctxt); i++)
     {
         findex_t t_range_start, t_range_end;
         t_range_start = 0;
@@ -3238,7 +3249,7 @@ void OXTParagraph::SetForeColorAndTextStyleOfCharChunk(OXTExecContext &ctxt, fin
 
         bptr = bptr->next();
     }
-    while (t_block_index + t_block_length < ei);
+    while (t_block_index + t_block_length < ei && has_room_for_another(ctxt));
 
     if (t_blocks_changed)
         setDirty();
@@ -3425,11 +3436,18 @@ void OXTBlock::SetTextFont(OXTExecContext& ctxt, OXTStringRef p_fontname)
     }
     else
     {
+        OXTNewAutoNameRef t_fontname;
+        if (!OXTNameCreate(p_fontname, &t_fontname))
+        {
+            ctxt . Throw();
+            return;
+        }
         if (atts == nil)
             atts = new (nothrow) Blockatts;
         
         flags |= F_HAS_FNAME;
-        OXTMust(OXTNameCreate(p_fontname, atts -> fontname));
+        OXTValueRelease(atts -> fontname);
+        atts -> fontname = t_fontname . Take();
     }
 }
 
@@ -3739,7 +3757,8 @@ void OXTExecResolveCharsOfObject(OXTExecContext& ctxt, OXTObject *p_object, uint
                 return;
             }
 
-            static_cast<OXTField *>(p_object) -> settextindex(p_part, p_mark . added, p_mark . added, *t_forced_delimiters, false);
+            if (static_cast<OXTField *>(p_object) -> settextindex(p_part, p_mark . added, p_mark . added, *t_forced_delimiters, false) != ES_NORMAL)
+                ctxt . Throw();
         }
     }
 

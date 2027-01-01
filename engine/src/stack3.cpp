@@ -888,6 +888,8 @@ void OXTStack::find(OXTExecContext &ctxt, Find_mode fmode,
 	// MW-2011-08-17: [[ Redraw ]] Tell the stack to dirty all of itself.
 	if (!isdeleted())
 		dirtyall();
+	// (Or there was no memory to look through a field)
+	OXTOrTellIfNoMemory(false);
 	OXTScriptResultSet(OXTnotfoundstring);
 }
 

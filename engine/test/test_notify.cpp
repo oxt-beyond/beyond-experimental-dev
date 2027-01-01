@@ -350,11 +350,15 @@ TEST_F(wake_up, an_engine_sleeps_when_its_standard_input_is_at_its_end)
 
 	EXPECT_LT(sleeps_in_a_wait(0.3), 30);
 #if defined(MODE_SERVER)
-	// "wait for messages" is over then, though, as it was in LiveCode. (Nothing
-	// is dispatched here, which needs all of a running engine)
+	// A script's "wait for messages" is over then, though, as it was in LiveCode, and
+	// no other wait. (Nothing is dispatched here, which needs all of a running engine)
 	Clock::time_point t_start = Clock::now();
-	EXPECT_FALSE(OXTscreen->wait(kLongWait, False, True));
+	EXPECT_FALSE(OXTscreen->waitforscript(kLongWait, False, True));
 	EXPECT_LT(seconds_since(t_start), kLongWait / 2);
+
+	t_start = Clock::now();
+	EXPECT_FALSE(OXTscreen->wait(0.3, False, True));
+	EXPECT_GT(seconds_since(t_start), 0.25);
 #endif
 
 	if (t_input != -1)

@@ -705,11 +705,23 @@ static bool OXTLinuxOpenWithDesktop(const char *p_document)
 }
 #endif
 
+extern "C" int initialise_weak_link_glib(void);
+
 // Sleeps for p_seconds at most, for what the engine waits for (OXTUnixWait) and
 // what comes from p_descriptor, and for all that GLib, and so GTK, waits for: the
 // display, a timer, something to read. Whether anything came.
 static bool wait_with_glib(double p_seconds, int p_descriptor)
 {
+    // A server often has no GLib, and a container hardly ever has. Then nothing waits
+    // for it. (The engine called it all the same: every "wait" in a page ended it with
+    // a crash there, and so did every read from a socket or a process.)
+    static const bool s_has_glib = initialise_weak_link_glib() != 0;
+    if (!s_has_glib)
+    {
+        struct pollfd t_descriptor = {p_descriptor, POLLIN, 0};
+        return OXTUnixWait(p_seconds, &t_descriptor, 1);
+    }
+
     GMainContext *t_context = g_main_context_default();
     gint t_priority;
     bool t_ready = g_main_context_prepare(t_context, &t_priority);

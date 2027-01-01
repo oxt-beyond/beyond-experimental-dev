@@ -1357,7 +1357,7 @@ IO_stat OXTObject::loadpropsets(IO_handle stream, uint32_t version)
 				return checkloadstat(stat);
 			
 			OXTObjectPropertySet *v = nullptr;
-			if (!OXTObjectPropertySet::createwithname(*pname, v))
+			if (!OXTMemoryHasRoom() || !OXTObjectPropertySet::createwithname(*pname, v))
 				return checkloadstat(IO_ERROR);
 			if (p != nil)
 			{
@@ -1469,7 +1469,7 @@ IO_stat OXTObject::loadpropsets_legacy(IO_handle stream)
 				// OXT-Beyond: when there was no memory for the set, this went
 				//   on with a nil one.
 				OXTObjectPropertySet *v = nullptr;
-				if (!OXTObjectPropertySet::createwithname(*pname, v))
+				if (!OXTMemoryHasRoom() || !OXTObjectPropertySet::createwithname(*pname, v))
 					return checkloadstat(IO_ERROR);
 				p->setnext(v);
 				p = p->getnext();

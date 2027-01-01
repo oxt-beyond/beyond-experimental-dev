@@ -130,6 +130,8 @@ public:
 
 	virtual Boolean kfocusset(OXTControl *target);
 	virtual OXTControl *clone(Boolean attach, Object_pos p, bool invisible);
+	virtual size_t getsizeofcopy(size_t& x_largest);
+	virtual size_t getsizeofcarddata(uint4 p_card_id, size_t& x_largest);
 
 	// MW-2011-09-06: [[ Redraw ]] Added 'sprite' option - if true, ink and opacity are not set.
 	virtual void draw(OXTDC *dc, const OXTRectangle &dirty, bool p_isolated, bool p_sprite);

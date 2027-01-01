@@ -156,11 +156,15 @@ static PangoFontDescription *lnx_pango_copy_scaled_font(const OXTGFont &p_font, 
 	if (t_scaled_font == nil)
 		return nil;
 
+	// (Pango has the size in an int. Letters that it has no room for are larger than any that
+	// FreeType draws)
 	r_scale = t_scale;
+	double t_size;
+	t_size = pango_font_description_get_size(t_scaled_font) * r_scale;
 	if (pango_font_description_get_size_is_absolute(t_scaled_font))
-		pango_font_description_set_absolute_size(t_scaled_font, pango_font_description_get_size(t_scaled_font) * r_scale);
+		pango_font_description_set_absolute_size(t_scaled_font, SkTMin(t_size, double(G_MAXINT)));
 	else
-		pango_font_description_set_size(t_scaled_font, gint(pango_font_description_get_size(t_scaled_font) * r_scale + 0.5));
+		pango_font_description_set_size(t_scaled_font, gint(SkTMin(t_size + 0.5, double(G_MAXINT))));
 
 	return t_scaled_font;
 }
@@ -336,6 +340,15 @@ static uintptr_t lnx_face_number(FT_Face p_face)
 // few words used up all of the memory (inherited from LiveCode).
 static const int kLnxLargeLetter = 2048;
 
+// The pixels of a picture that is p_bounds large. An int has no room for the edges of one that
+// is billions of pixels wide: such a picture ends long after anything of it shows.
+static SkIRect lnx_get_pixels(SkRect p_bounds)
+{
+	if (!p_bounds . intersect(-1000000000, -1000000000, 1000000000, 1000000000))
+		return SkIRect::MakeEmpty();
+	return p_bounds . roundOut();
+}
+
 // What is made of a picture that would be p_bounds large, if p_visible shows.
 static SkIRect lnx_get_visible_part(const SkIRect& p_bounds, const SkIRect& p_visible, bool& r_is_whole)
 {
@@ -392,8 +405,7 @@ static bool lnx_transform_glyph_picture(const lnx_glyph_picture& p_picture, cons
 	SkRect t_bounds;
 	t_matrix . mapRect(&t_bounds, SkRect::MakeXYWH(p_picture . left, p_picture . top, p_picture . pixels . width(), p_picture . pixels . height()));
 	SkIRect t_pixels;
-	t_bounds . roundOut(&t_pixels);
-	t_pixels = lnx_get_visible_part(t_pixels, p_visible, r_picture . is_whole);
+	t_pixels = lnx_get_visible_part(lnx_get_pixels(t_bounds), p_visible, r_picture . is_whole);
 
 	if (!r_picture . pixels . tryAllocN32Pixels(t_pixels . width(), t_pixels . height()))
 		return false;
@@ -458,7 +470,7 @@ static bool lnx_paint_glyph_picture(PangoFcFont *p_font, FT_Face p_face, FT_UInt
 		{
 			cairo_text_extents_t t_extents;
 			cairo_glyph_extents(t_cairo, &t_glyph, 1, &t_extents);
-			SkRect::MakeXYWH(t_extents . x_bearing, t_extents . y_bearing, t_extents . width, t_extents . height) . roundOut(&t_bounds);
+			t_bounds = lnx_get_pixels(SkRect::MakeXYWH(t_extents . x_bearing, t_extents . y_bearing, t_extents . width, t_extents . height));
 			t_success = cairo_status(t_cairo) == CAIRO_STATUS_SUCCESS && !t_bounds . isEmpty();
 			t_bounds = lnx_get_visible_part(t_bounds, p_visible, r_picture . is_whole);
 		}
@@ -641,7 +653,8 @@ public:
 		bool t_is_large;
 		t_is_large = p_size * SkTMax(hypotf(p_transform . a, p_transform . b), hypotf(p_transform . c, p_transform . d)) > kLnxLargeLetter;
 
-		int t_x;
+		// (An int has no room for the width of a long line of huge letters)
+		int64_t t_x;
 		t_x = 0;
 		int t_index;
 		t_index = -1;
@@ -926,12 +939,24 @@ void OXTGContextDrawPlatformText(OXTGContextRef self, const unichar_t *p_text, u
 	t_scaled_font = nil;
 	OXTGFloat t_scale;
 	t_scale = 1;
+	// OXT-Beyond: when only a part of a window is drawn, this is how far to the
+	// left and up all of it goes for that. At a scale of 1.5 many letters begin in
+	// the middle of a pixel, give or take the last digits of a float, and those are
+	// others that far away: such letters were a pixel beside the rest of their
+	// word. So the text is laid out where it is in all of the window, and goes to
+	// where the part has it when it is drawn.
+	OXTGPoint t_part;
+	t_part = OXTGPointMake(0, 0);
 	if (t_success)
 		t_scaled_font = lnx_pango_copy_scaled_font(p_font, t_transform, t_scale);
 	if (t_scaled_font != nil)
 	{
+		// (A float has every whole number up to this one, and nothing is drawn beyond)
+		if (fabsf(t_transform . tx) <= 16777216 && t_transform . tx == floorf(t_transform . tx) &&
+			fabsf(t_transform . ty) <= 16777216 && t_transform . ty == floorf(t_transform . ty))
+			t_part = OXTGPointMake(t_transform . tx, t_transform . ty);
 		t_transform = OXTGAffineTransformMake(t_transform . a / t_scale, t_transform . b / t_scale,
-				t_transform . c / t_scale, t_transform . d / t_scale, t_transform . tx, t_transform . ty);
+				t_transform . c / t_scale, t_transform . d / t_scale, t_transform . tx - t_part . x, t_transform . ty - t_part . y);
 		t_location = OXTGPointMake(p_location . x * t_scale, p_location . y * t_scale);
 	}
 
@@ -993,6 +1018,8 @@ void OXTGContextDrawPlatformText(OXTGContextRef self, const unichar_t *p_text, u
 		
 		OXTGRectangle t_device_clip;
 		t_device_clip = OXTGContextGetDeviceClipBounds(self);
+		t_device_clip . origin . x -= t_part . x;
+		t_device_clip . origin . y -= t_part . y;
 
 		t_bitmap_bounds = OXTGRectangleGetBounds(OXTGRectangleIntersection(t_device_text_bounds, t_device_clip));
 		t_text_origin = OXTGRectangleGetBounds(t_device_text_bounds).origin;
@@ -1033,10 +1060,11 @@ void OXTGContextDrawPlatformText(OXTGContextRef self, const unichar_t *p_text, u
 		t_ftbitmap . palette = nil;
 
 		// Apply translation to offset drawing into the bitmap
-		t_transform = OXTGAffineTransformPreTranslate(t_transform, -t_bitmap_bounds.origin.x, -t_bitmap_bounds.origin.y);
-		
+		// OXT-Beyond: in the numbers of Pango, which have all the digits for it
 		PangoMatrix t_ptransform;
 		t_ptransform = OXTGAffineTransformToPangoMatrix(t_transform);
+		t_ptransform . x0 -= t_bitmap_bounds.origin.x;
+		t_ptransform . y0 -= t_bitmap_bounds.origin.y;
 		pango_context_set_matrix(s_pango, &t_ptransform);
 		
 		pango_ft2_render_layout_line(&t_ftbitmap, t_line, 0, 0);
@@ -1055,8 +1083,8 @@ void OXTGContextDrawPlatformText(OXTGContextRef self, const unichar_t *p_text, u
                 (t_text_origin.x != t_bitmap_bounds.origin.x || t_text_origin.y != t_bitmap_bounds.origin.y))
             {
                 t_paint.setShader(t_paint.getShader()->makeWithLocalMatrix(
-                                SkMatrix::MakeTrans(t_text_origin.x - t_bitmap_bounds.origin.x,
-                                                    t_text_origin.y - t_bitmap_bounds.origin.y)));
+                                SkMatrix::MakeTrans(SkScalar(t_text_origin.x) - t_bitmap_bounds.origin.x,
+                                                    SkScalar(t_text_origin.y) - t_bitmap_bounds.origin.y)));
             }
 
             SkImageInfo t_info = SkImageInfo::MakeA8(t_bitmap_bounds.size.width, t_bitmap_bounds.size.height);
@@ -1067,6 +1095,7 @@ void OXTGContextDrawPlatformText(OXTGContextRef self, const unichar_t *p_text, u
 
             SkAutoCanvasRestore t_restore(self->layer->canvas, true);
             self->layer->canvas->resetMatrix();
+            self->layer->canvas->translate(t_part.x, t_part.y);
 
             self->layer->canvas->drawBitmap(t_bitmap,
                             t_bitmap_bounds.origin.x,

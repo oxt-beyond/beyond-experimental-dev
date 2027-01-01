@@ -15,7 +15,8 @@
 # You should have received a copy of the GNU General Public License
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
-"""A server with encrypted connections for secure-sockets.livecodescript.
+"""A server with encrypted connections for secure-sockets.livecodescript, and for
+tools/ci/server_check.py, which uses its parts.
 
   python3 _secure-server.py FOLDER
 
@@ -30,6 +31,9 @@ signs), writes "ready", and then starts a server for each line of its input:
                   plain    it never encrypts
                   ends     it ends the connection when somebody comes
                   asks     encrypted, and the client has to have a certificate
+                  page     encrypted, for a browser: its one page is "hello"
+                  to:PORT  for a browser too, but not encrypted: it sends every one to
+                           https://localhost:PORT/
 
 and answers with its port. A server says "hello", and then each line that it gets in
 capitals. FOLDER/authority.pem is what the client has to trust.
@@ -89,6 +93,14 @@ def talk(connection):
         connection.sendall(line.upper())
 
 
+def browse(connection, how):
+    lines = connection.makefile('rb')
+    while lines.readline().strip():
+        pass
+    answer = ('200 OK', '') if how == 'page' else ('302 Found', 'Location: https://localhost:%s/\r\n' % how[3:])
+    connection.sendall(('HTTP/1.0 %s\r\n%sContent-Length: 5\r\n\r\nhello' % answer).encode())
+
+
 def serve(listening, context, how):
     while True:
         connection, _ = listening.accept()
@@ -104,32 +116,39 @@ def answer(connection, context, how):
             while not first.endswith(b'\n'):
                 first += connection.recv(1)
             connection.sendall(b'yes\n')
-        if how != 'plain':
+        if context is not None:
             connection = context.wrap_socket(connection, server_side=True)
-        talk(connection)
+        if how == 'page' or how.startswith('to:'):
+            browse(connection, how)
+        else:
+            talk(connection)
     except (OSError, ssl.SSLError):
         pass
     finally:
         connection.close()
 
 
+def start(certificates, names, how):
+    """The port of a new server"""
+    context = None
+    if how in ('tls', 'later', 'asks', 'page'):
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(*certificates.make(names))
+        if how == 'asks':
+            context.load_verify_locations(certificates.path('authority.pem'))
+            context.verify_mode = ssl.CERT_REQUIRED
+    listening = socket.socket()
+    listening.bind(('127.0.0.1', 0))
+    listening.listen(5)
+    threading.Thread(target=serve, args=(listening, context, how), daemon=True).start()
+    return listening.getsockname()[1]
+
+
 def main():
     certificates = Certificates(sys.argv[1])
     print('ready', flush=True)
     for line in sys.stdin:
-        names, how = line.split()
-        context = None
-        if how in ('tls', 'later', 'asks'):
-            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-            context.load_cert_chain(*certificates.make(names))
-            if how == 'asks':
-                context.load_verify_locations(certificates.path('authority.pem'))
-                context.verify_mode = ssl.CERT_REQUIRED
-        listening = socket.socket()
-        listening.bind(('127.0.0.1', 0))
-        listening.listen(5)
-        threading.Thread(target=serve, args=(listening, context, how), daemon=True).start()
-        print(listening.getsockname()[1], flush=True)
+        print(start(certificates, *line.split()), flush=True)
 
 
 if __name__ == '__main__':

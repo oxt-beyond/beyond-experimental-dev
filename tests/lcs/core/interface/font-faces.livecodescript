@@ -80,15 +80,12 @@ on TestFontNamesFacesForm
    -- the special names lead, as in the plain list
    TestAssert "the special names first", line 1 to 7 of tFaces is line 1 to 7 of tPlain
 
-   -- every family of the plain list is among the faces (ASCII names: on
-   -- Linux the plain list's names are not decoded from UTF-8)
+   -- every family of the plain list is among the faces
    if the platform is not "MacOS" then
       local tMissing
       put empty into tMissing
       repeat for each line tName in tPlain
-         if tName is not among the lines of tFaces and textEncode(tName, "UTF-8") is textEncode(tName, "native") then
-            put tName & return after tMissing
-         end if
+         if tName is not among the lines of tFaces then put tName & return after tMissing
       end repeat
       TestAssert "every family is among the faces:" && tMissing, tMissing is empty
    end if

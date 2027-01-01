@@ -54,6 +54,11 @@ public:
 	{
 		id = newid;
 	}
+	// Whether the text of a field is still as it was in the file
+	bool iscompact(void) const
+	{
+		return compact;
+	}
 	// The one in this list that is for that card, or nil
 	static OXTCdata *find(OXTCdata *p_list, uint4 p_id);
 	// What this list holds for the card with the first id is for the card with the second one from now on. (What is for

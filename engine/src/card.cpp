@@ -1623,6 +1623,50 @@ OXTCard *OXTCard::clone(Boolean attach, Boolean controls, OXTStack *p_parent)
 	return newcptr;
 }
 
+size_t OXTCard::getsizeofcopy(size_t& x_largest)
+{
+	size_t t_size = OXTObject::getsizeofcopy(x_largest);
+	if (objptrs != NULL)
+	{
+		// (A shared group is on the copy too, if that is in the same stack)
+		bool t_is_for_another_stack = getstack() != OXTDefaultStackGet();
+		OXTObjptr *t_place = objptrs;
+		do
+		{
+			OXTControl *t_control = t_place->getref();
+			if (t_control == NULL)
+				t_size += sizeof(OXTObjptr) + 16;
+			else if (t_control->gettype() == CT_GROUP && static_cast<OXTGroup *>(t_control)->isshared() && !t_is_for_another_stack)
+				t_size += sizeof(OXTObjptr) + 16 + t_control->getsizeofcarddata(obj_id, x_largest);
+			else
+				t_size += t_control->getsizeofcopy(x_largest);
+			t_place = t_place->next();
+		}
+		while (t_place != objptrs);
+	}
+	return t_size;
+}
+
+size_t OXTCard::getsizeofdata(size_t& r_places, size_t& x_largest)
+{
+	size_t t_size = 0;
+	r_places = 0;
+	if (objptrs != NULL)
+	{
+		OXTObjptr *t_place = objptrs;
+		do
+		{
+			OXTControl *t_control = t_place->getref();
+			if (t_control != NULL)
+				t_size += t_control->getsizeofcarddata(obj_id, x_largest);
+			r_places += 1;
+			t_place = t_place->next();
+		}
+		while (t_place != objptrs);
+	}
+	return t_size;
+}
+
 void OXTCard::clonedata(OXTCard *source)
 {
 	if (source->savedata != NULL)
