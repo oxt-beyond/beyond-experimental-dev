@@ -120,8 +120,12 @@ static char *CStringAppend(char *p_string, uint1 p_char)
 	char *t_new_string;
 	t_new_string = (char *)realloc(p_string, t_new_length + 1);
 	if (t_new_string == NULL)
+	{
+		// (Nobody else has the one before any more)
+		free(p_string);
 		return NULL;
-		
+	}
+
 	t_new_string[t_new_length - 1] = p_char;
 	t_new_string[t_new_length] = '\0';
 	
@@ -322,9 +326,10 @@ RTFStatus RTFReader::Parse(void)
 			//   before the first text is emitted - however due to the way LiveCode and Word Processors
 			//   generate RTF, this at least makes things roundtrip ].
 			if (m_state . HasParagraphChanged())
-				Flush(true);
+				t_status = Flush(true);
 
-			t_status = m_state . Restore();
+			if (t_status == kRTFStatusSuccess)
+				t_status = m_state . Restore();
 
 			if (t_was_list)
 			{
@@ -765,7 +770,7 @@ RTFStatus RTFReader::ParseDocument(RTFToken p_token, int4 p_value)
 		if (t_status == kRTFStatusSuccess)
 		{
 			if (m_needs_paragraph)
-				Paragraph();
+				t_status = Paragraph();
 			m_needs_paragraph = true;
 		}
 	break;
@@ -796,7 +801,7 @@ RTFStatus RTFReader::ParseDocument(RTFToken p_token, int4 p_value)
 		if (t_status == kRTFStatusSuccess)
 		{
 			if (m_needs_paragraph)
-				Paragraph();
+				t_status = Paragraph();
 			m_needs_paragraph = true;
 		}
 	break;
@@ -954,7 +959,7 @@ RTFStatus RTFReader::ParseDocument(RTFToken p_token, int4 p_value)
 			m_table_cell = false;
 			t_status = m_text . Output(9, kOXTTextEncodingUTF16);
 		}
-		if (m_attributes_changed)
+		if (t_status == kRTFStatusSuccess && m_attributes_changed)
 			t_status = Flush();
 		if (t_status == kRTFStatusSuccess)
 			t_status = m_text . Output(9, kOXTTextEncodingUTF16);
@@ -981,13 +986,13 @@ RTFStatus RTFReader::ParseDocument(RTFToken p_token, int4 p_value)
 				if (t_status == kRTFStatusSuccess)
 				{
 					if (m_needs_paragraph)
-						Paragraph();
+						t_status = Paragraph();
 					m_needs_paragraph = true;
 				}
 			}
 			else
 			{
-				if (m_attributes_changed)
+				if (t_status == kRTFStatusSuccess && m_attributes_changed)
 					t_status = Flush();
 				if (t_status == kRTFStatusSuccess)
 					t_status = m_text . Output(p_value & 0xFFFF, kOXTTextEncodingUTF16);
@@ -1012,7 +1017,7 @@ RTFStatus RTFReader::ParseDocument(RTFToken p_token, int4 p_value)
 			m_table_cell = false;
 			t_status = m_text . Output(9, kOXTTextEncodingUTF16);
 		}
-		if (m_attributes_changed)
+		if (t_status == kRTFStatusSuccess && m_attributes_changed)
 			t_status = Flush();
 		if (t_status == kRTFStatusSuccess)
 			t_status = m_text . Output(p_value, t_encoding);
@@ -1213,19 +1218,19 @@ void RTFReader::ProcessField(void)
 
 	if (t_type != nil && t_data != nil)
 	{
-		OXTNameRef t_name;
-		/* UNCHECKED */ OXTNameCreateWithNativeChars((const char_t *)t_data, OXTCStringLength(t_data), t_name);
+		OXTNewAutoNameRef t_name;
+		OXTMust(OXTNameCreateWithNativeChars((const char_t *)t_data, OXTCStringLength(t_data), &t_name));
         
         OXTAutoStringRef t_string;
-        /* UNCHECKED */ OXTStringCreateWithCString(t_data, &t_string);
+        OXTMust(OXTStringCreateWithCString(t_data, &t_string));
 		if (OXTU_strcasecmp(t_type, "HYPERLINK") == 0)
 		{
-            m_state . SetHyperlink(t_name);
+            m_state . SetHyperlink(*t_name);
 			m_state . SetFontStyle(m_state . GetFontStyle() | kRTFFontStyleLink);
 		}
 		else if (OXTU_strcasecmp(t_type, "LCANCHOR") == 0)
 		{
-			m_state . SetHyperlink(t_name);
+			m_state . SetHyperlink(*t_name);
 		}
 		else if (OXTU_strcasecmp(t_type, "LCMETADATA") == 0)
         {
@@ -1235,7 +1240,6 @@ void RTFReader::ProcessField(void)
         {
             m_state . SetParagraphMetadata(*t_string);
 		}
-		OXTValueRelease(t_name);
 	}
 
 	free(m_field_inst);
@@ -1571,7 +1575,9 @@ RTFStatus RTFReader::Flush(bool p_force)
 	OXTTextBlock t_block;
 	bool t_changed;
 	t_changed = false;
-	if (m_attributes_changed)
+	// (Whether t_block is filled in)
+	const bool t_has_block = m_attributes_changed;
+	if (t_has_block)
 	{
 		t_block . foreground_color = m_state . GetForegroundColor();
 		t_block . background_color = m_state . GetBackgroundColor();
@@ -1605,10 +1611,7 @@ RTFStatus RTFReader::Flush(bool p_force)
 		else
 			t_block . text_link = nil;
 
-        if (m_state . GetMetadata() != kOXTEmptyString)
-            /* UNCHECKED */ OXTStringCopy(m_state . GetMetadata(), t_block . text_metadata);
-		else
-			t_block . text_metadata = OXTValueRetain(kOXTEmptyString);
+		t_block . text_metadata = OXTValueRetain(m_state . GetMetadata());
 
 		t_block . string_native = false;
 		t_block . string_buffer = NULL;
@@ -1638,13 +1641,14 @@ RTFStatus RTFReader::Flush(bool p_force)
 
 			// MW-2012-03-14: [[ RtfParaStyles ]] Use the 'Paragraph()' method to ensure
 			//   paragraph styles get applied.
-			Paragraph();
+			t_status = Paragraph();
 		}
 
 		m_attributes . string_native = false;
 		m_attributes . string_buffer = t_string_buffer;
 		m_attributes . string_length = t_string_length / 2;
-		m_converter(m_converter_context, NULL, &m_attributes);
+		if (!m_converter(m_converter_context, NULL, &m_attributes))
+			t_status = kRTFStatusNoMemory;
 		m_text . Clear();
 	}
 
@@ -1654,6 +1658,12 @@ RTFStatus RTFReader::Flush(bool p_force)
         OXTValueRelease(m_attributes . text_link);
 		memcpy(&m_attributes, &t_block, sizeof(OXTTextBlock));
 		m_attributes_changed = false;
+	}
+	else if (t_has_block)
+	{
+		// (They are what they were.)
+		OXTValueRelease(t_block . text_metadata);
+		OXTValueRelease(t_block . text_link);
 	}
 
 	return t_status;
@@ -1699,7 +1709,8 @@ RTFStatus RTFReader::Paragraph(void)
 		}
 	}
 
-	m_converter(m_converter_context, &t_para, NULL);
+	if (!m_converter(m_converter_context, &t_para, NULL))
+		return kRTFStatusNoMemory;
 	
 	return kRTFStatusSuccess;
 }
@@ -1850,9 +1861,10 @@ RTFStatus RTFReader::LookupNibble(int4 p_char, int4& r_nibble)
 	return kRTFStatusSuccess;
 }
 
+// False only if there is no memory: RTF that is wrong somewhere is read up to there.
 bool RTFRead(const char *p_rtf, uint4 p_rtf_length, OXTTextConvertCallback p_writer, void *p_writer_context)
 {
 	RTFReader t_reader;
 	t_reader . SetConverter(p_writer, p_writer_context);
-	return t_reader . Process(p_rtf, p_rtf_length) == kRTFStatusSuccess;
+	return t_reader . Process(p_rtf, p_rtf_length) != kRTFStatusNoMemory;
 }

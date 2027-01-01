@@ -486,7 +486,7 @@ void OXTSegment::ResolveDisplayOrder()
     
     // Create an array to store the blocks in visual order
     OXTAutoArray<OXTBlock *> t_visual_order;
-    /* UNCHECKED */ t_visual_order.New(t_block_count);
+    OXTMust(t_visual_order.New(t_block_count));
     
     // Initialise the visual order to be the logical order. Also take this
     // opportunity to find the highest and lowest direction level in the line.

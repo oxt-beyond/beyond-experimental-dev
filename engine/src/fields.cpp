@@ -51,9 +51,9 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "inputstate.h"
 #include "clipboard.h"
 #include "dragdrop.h"
+#include "nomemory.h"
 
 #include <algorithm>
-#include <vector>
 
 const char * const OXTliststylestrings[] =
 {
@@ -93,13 +93,12 @@ Exec_stat OXTField::sort(OXTExecContext &ctxt, uint4 parid, Chunk_term type,
 	{
 		// MW-2012-02-21: [[ FieldExport ]] Use the new text export method.
         OXTAutoStringRef t_text_string, t_sorted;
-		exportastext(parid, 0, INT32_MAX, &t_text_string);
-        if (!OXTStringsExecSortContainer(ctxt, *t_text_string, type, dir, form, by, &t_sorted) ||
+		if (!exportastext(parid, 0, INT32_MAX, &t_text_string) ||
+			!OXTStringsExecSortContainer(ctxt, *t_text_string, type, dir, form, by, &t_sorted) ||
             !t_there.IsValid())
             return ES_ERROR;
         
-        settext(parid, *t_sorted, False);
-        return ES_NORMAL;
+        return settext(parid, *t_sorted, False);
 	}
 
     OXTAutoArrayZeroedNonPod<OXTSortnode> items;
@@ -109,8 +108,20 @@ Exec_stat OXTField::sort(OXTExecContext &ctxt, uint4 parid, Chunk_term type,
             return paragraphs;
         return getcarddata(fdata, parid, True)->getparagraphs();
     };
+    // (A field can have more lines than there is memory to list)
+    auto t_list_lines = [](OXTParagraph *p_first, OXTAutoArray<OXTParagraph *>& x_lines) -> bool {
+        OXTParagraph *tpgptr = p_first;
+        do
+        {
+            if (!x_lines.Push(tpgptr))
+                return false;
+            tpgptr = tpgptr->next();
+        }
+        while (tpgptr != p_first);
+        return true;
+    };
 	OXTParagraph *pgptr = t_get_lines();
-	std::vector<OXTParagraph *> t_lines;
+	OXTAutoArray<OXTParagraph *> t_lines;
     
     // MW-2008-02-29: [[ Bug 5763 ]] The crash report seems to suggest a problem with
     //   a NULL-pointer access on a paragraph - this is the only place I can see this
@@ -119,19 +130,15 @@ Exec_stat OXTField::sort(OXTExecContext &ctxt, uint4 parid, Chunk_term type,
     {
         // OXT-Beyond: all of the lines before the first is asked about, as a
         //   function that says what to sort by can change the text of the field
-        OXTParagraph *tpgptr = pgptr;
-        do
-        {
-            t_lines.push_back(tpgptr);
-            tpgptr = tpgptr->next();
-        }
-        while (tpgptr != pgptr);
-        uindex_t t_line_count = (uindex_t)t_lines.size();
+        if (!t_list_lines(pgptr, t_lines))
+            return ES_ERROR;
+        uindex_t t_line_count = t_lines.Size();
         OXTAutoStringRefArray t_strings;
-        /* UNCHECKED */ t_strings.New(t_line_count);
+        if (!t_strings.New(t_line_count) || !items.Extend(t_line_count))
+            return ES_ERROR;
         for (uindex_t i = 0; i < t_line_count; i++)
-            /* UNCHECKED */ OXTStringCopy(t_lines[i]->GetInternalStringRef(), t_strings[i]);
-        items.Extend(t_line_count);
+            if (!OXTStringCopy(t_lines[i]->GetInternalStringRef(), t_strings[i]))
+                return ES_ERROR;
         
         extern void OXTStringsSortAddItem(OXTExecContext &ctxt, OXTSortnode *items, uint4 &nitems, int form, OXTValueRef p_input, OXTExpression *by, OXTErrorKeyCapture *p_capture);
         
@@ -155,21 +162,17 @@ Exec_stat OXTField::sort(OXTExecContext &ctxt, uint4 parid, Chunk_term type,
         return ES_ERROR;
     if (by != NULL && pgptr != NULL)
     {
-        std::vector<OXTParagraph *> t_lines_now;
+        OXTAutoArray<OXTParagraph *> t_lines_now;
         pgptr = t_get_lines();
-        OXTParagraph *tpgptr = pgptr;
-        if (tpgptr != NULL)
-            do
-            {
-                t_lines_now.push_back(tpgptr);
-                tpgptr = tpgptr->next();
-            }
-            while (tpgptr != pgptr);
-        if (t_lines_now != t_lines)
+        if (pgptr != NULL && !t_list_lines(pgptr, t_lines_now))
+            return ES_ERROR;
+        OXTParagraph **t_now = t_lines_now.Ptr();
+        OXTParagraph **t_now_end = t_now + t_lines_now.Size();
+        if (!std::equal(t_now, t_now_end, t_lines.Ptr(), t_lines.Ptr() + t_lines.Size()))
         {
-            std::sort(t_lines_now.begin(), t_lines_now.end());
+            std::sort(t_now, t_now_end);
             for (uint4 i = 0; i < nitems; i++)
-                if (!std::binary_search(t_lines_now.begin(), t_lines_now.end(), (OXTParagraph *)items[i].data))
+                if (!std::binary_search(t_now, t_now_end, (OXTParagraph *)items[i].data))
                     items[i].data = NULL;
         }
     }
@@ -625,17 +628,14 @@ Exec_stat OXTField::settext(uint4 parid, OXTStringRef p_text, Boolean formatted)
             if (t_pos > PARAGRAPH_MAX_LEN - 2)
                 t_pos = PARAGRAPH_MAX_LEN - 2;
 
-            OXTStringRef t_paragraph_text;
-            if (t_pos != t_start)
-                OXTStringCopySubstring(p_text, OXTRangeMakeMinMax(t_start, t_pos), t_paragraph_text);
+            // (A range with nothing in it gives the empty string)
+            OXTAutoStringRef t_paragraph_text;
+            bool t_has_text;
+            if (!formatted)
+                t_has_text = OXTStringCopySubstring(p_text, OXTRangeMakeMinMax(t_start, t_pos), &t_paragraph_text);
             else
-                t_paragraph_text = OXTValueRetain(kOXTEmptyString);
-
-            if (formatted)
-            {
-                /* UNCHECKED */ OXTStringMutableCopyAndRelease(t_paragraph_text, t_paragraph_text);
-                OXTStringFindAndReplaceChar(t_paragraph_text, '\n', ' ', kOXTStringOptionCompareExact);
-			}
+                t_has_text = OXTStringMutableCopySubstring(p_text, OXTRangeMakeMinMax(t_start, t_pos), &t_paragraph_text) &&
+                             OXTStringFindAndReplaceChar(*t_paragraph_text, '\n', ' ', kOXTStringOptionCompareExact);
 
 			OXTParagraph *tpgptr = new (nothrow) OXTParagraph;
 			tpgptr->setparent(this);
@@ -644,9 +644,11 @@ Exec_stat OXTField::settext(uint4 parid, OXTStringRef p_text, Boolean formatted)
 			// MW-2012-02-16: [[ IntrinsicUnicode ]] Make sure we pass the correct setting for
 			//   'unicode'.
             // SN-2014-01-17: [[ Unicodification ]] Now input is directly handled as a unicode input
-            tpgptr->settext(t_paragraph_text);
-
-            OXTValueRelease(t_paragraph_text);
+            if (!t_has_text || !tpgptr->settext(*t_paragraph_text))
+            {
+                OXTFieldFreeParagraphs(pgptr);
+                return ES_ERROR;
+            }
 
             if (t_pos < t_text_length)
 			{
@@ -1177,7 +1179,7 @@ void OXTField::hilitedlines(OXTAutoArray<uint32_t>& r_lines)
 		line++;
 		if (pgptr->gethilite())
 		{
-            /* UNCHECKED */ r_lines . Push(line);
+            OXTOrTellScript(r_lines . Push(line));
 		}
 		pgptr = pgptr->next();
 	}
@@ -1548,7 +1550,7 @@ Boolean OXTField::selectedmark(Boolean whole, int4 &si, int4 &ei, Boolean force,
                 {
                     t_cu_range . offset = 0;
                     t_cu_range . length = s;
-                    OXTStringUnmapIndices(focusedparagraph -> GetInternalStringRef(), kOXTCharChunkTypeGrapheme, t_cu_range, t_char_range);
+                    OXTOrTellScript(OXTStringUnmapIndices(focusedparagraph -> GetInternalStringRef(), kOXTCharChunkTypeGrapheme, t_cu_range, t_char_range));
                     ei = si += t_char_range . length;
                 }
                 else
@@ -1570,7 +1572,7 @@ Boolean OXTField::selectedmark(Boolean whole, int4 &si, int4 &ei, Boolean force,
                 {
                     t_cu_range . offset = 0;
                     t_cu_range . length = s;
-                    OXTStringUnmapIndices(pgptr -> GetInternalStringRef(), kOXTCharChunkTypeGrapheme, t_cu_range, t_char_range);
+                    OXTOrTellScript(OXTStringUnmapIndices(pgptr -> GetInternalStringRef(), kOXTCharChunkTypeGrapheme, t_cu_range, t_char_range));
                     si += t_char_range . length;
                 }
                 else
@@ -1595,7 +1597,7 @@ Boolean OXTField::selectedmark(Boolean whole, int4 &si, int4 &ei, Boolean force,
                 {
                     t_cu_range . offset = 0;
                     t_cu_range . length = e;
-                    OXTStringUnmapIndices(pgptr -> GetInternalStringRef(), kOXTCharChunkTypeGrapheme, t_cu_range, t_char_range);
+                    OXTOrTellScript(OXTStringUnmapIndices(pgptr -> GetInternalStringRef(), kOXTCharChunkTypeGrapheme, t_cu_range, t_char_range));
                     ei += t_char_range . length;
                 }
                 else
@@ -1775,6 +1777,13 @@ void OXTField::linestoparagraphs(findex_t si, findex_t ei, OXTParagraph*& rsp, O
 
 OXTParagraph *OXTField::cloneselection()
 {
+	OXTParagraph *t_paragraphs;
+	return cloneselection(t_paragraphs) ? t_paragraphs : NULL;
+}
+
+bool OXTField::cloneselection(OXTParagraph *&r_paragraphs)
+{
+	r_paragraphs = NULL;
 	OXTParagraph *cutptr = NULL;
 	if (flags & F_LIST_BEHAVIOR)
 	{
@@ -1783,7 +1792,12 @@ OXTParagraph *OXTField::cloneselection()
 		{
 			if (pgptr->gethilite())
 			{
-				OXTParagraph *tpgptr = new (nothrow) OXTParagraph(*pgptr);
+				OXTParagraph *tpgptr = OXTParagraph::Copy(*pgptr);
+				if (tpgptr == NULL)
+				{
+					OXTFieldFreeParagraphs(cutptr);
+					return false;
+				}
 				tpgptr->appendto(cutptr);
 			}
 			pgptr = pgptr->next();
@@ -1794,26 +1808,30 @@ OXTParagraph *OXTField::cloneselection()
 	{
 		if ((focusedparagraph == NULL || !focusedparagraph->isselection())
 						&& firstparagraph == lastparagraph)
-			return NULL;
+			return true;
 		OXTParagraph *pgptr = firstparagraph;
 		if (pgptr == NULL)
-			return NULL;
-		cutptr = pgptr->copyselection();
-		if (firstparagraph != lastparagraph)
+			return true;
+		for (;;)
 		{
-			do
+			OXTParagraph *t_copy = pgptr->copyselection();
+			if (t_copy == NULL)
 			{
-				pgptr = pgptr->next();
-				pgptr->copyselection()->appendto(cutptr);
+				OXTFieldFreeParagraphs(cutptr);
+				return false;
 			}
-			while (pgptr != lastparagraph);
+			t_copy->appendto(cutptr);
+			if (pgptr == lastparagraph)
+				break;
+			pgptr = pgptr->next();
 		}
 		// MW-2007-10-11: [[ Bug 1531 ]] - No check necessary here:
 		//   if the user wishes to copy the line-ending at the end of a paragraph
 		//   they can do so by selecting up until the beginning of the next
 		//   paragraph
 	}
-	return cutptr;
+	r_paragraphs = cutptr;
+	return true;
 }
 
 
@@ -1821,11 +1839,19 @@ bool OXTField::pickleselection(OXTDataRef& r_string)
 {
 	// MW-2012-02-17: [[ SplitTextAttrs ]] When pickling in the field, make the
 	//   styledtext's parent the field so that font attr inheritence works.
+	OXTParagraph *t_paragraphs;
+	if (!cloneselection(t_paragraphs))
+		return false;
 	OXTStyledText t_styled_text;
 	t_styled_text . setparent(this);
-	t_styled_text . setparagraphs(cloneselection());
+	t_styled_text . setparagraphs(t_paragraphs);
 	
-	/* UNCHECKED */ OXTObject::pickle(&t_styled_text, 0, r_string);
+	OXTDataRef t_data = nil;
+	OXTObject::pickle(&t_styled_text, 0, t_data);
+	if (t_data == nil)
+		return false;
+
+	r_string = t_data;
 	return true;
 }
 
@@ -1884,12 +1910,11 @@ bool OXTField::copytext()
             return true;
     }
 
-    // Serialise the text. Failures are ignored here as there isn't really a
-    // good way to alert the user that a copy-to-clipboard operation failed.
+    // Serialise the text. What the clipboard has stays there if that fails, and
+    // what was to be cut stays in the field.
 	OXTAutoDataRef t_data;
-	pickleselection(&t_data);
-	if (*t_data == nil)
-		return true;
+	if (!pickleselection(&t_data))
+		return false;
 	
     // Clear the clipboard and copy the selection to it, as one change: other
     // programs can put something else on a clipboard that is empty.
@@ -2038,6 +2063,11 @@ OXTParagraph *OXTField::clonetext(findex_t si, findex_t ei)
 		
 		OXTParagraph *t_new_paragraph;
 		t_new_paragraph = t_paragraph -> copystring(si, OXTU_min(l - 1, ei));
+		if (t_new_paragraph == NULL)
+		{
+			OXTFieldFreeParagraphs(t_new_paragraphs);
+			return NULL;
+		}
 		if (t_new_paragraphs == NULL)
 			t_new_paragraphs = t_new_paragraph;
 		else

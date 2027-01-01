@@ -53,6 +53,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "exec.h"
 #include "exec-interface.h"
+#include "nomemory.h"
 
 
 int2 OXTField::clickx;
@@ -607,7 +608,7 @@ Boolean OXTField::kdown(OXTStringRef p_string, KeySym key)
 	if (key == XK_Return || key == XK_KP_Enter || key == XK_Tab)
 	{
 		OXTAutoStringRef t_string;
-		/* UNCHECKED */ OXTStringFormat(&t_string, "%d", key);
+		OXTMust(OXTStringFormat(&t_string, "%d", key));
 		if (message_with_valueref_args(OXTM_raw_key_down, *t_string) == ES_NORMAL)
 			return True;
 	}
@@ -891,8 +892,7 @@ void OXTField::mdrag(void)
 
     // Serialise the current selection and place it on the drag board.
 	OXTAutoDataRef t_data;
-	pickleselection(&t_data);
-	if (*t_data != nil)
+	if (pickleselection(&t_data))
 	{
 		OXTDragDropSetAllowedActions(DRAG_ACTION_MOVE | DRAG_ACTION_COPY);
 		if (!OXTClipboard::GetSystemDragboard()->AddLiveCodeStyledText(*t_data))
@@ -1336,7 +1336,8 @@ bool OXTField::parsetabstops(Properties which, OXTStringRef data, uint16_t*& r_t
 
 	uint4 l = OXTStringGetLength(data);
     OXTAutoMallocPointer<char> t_data;
-    /* UNCHECKED */ OXTStringConvertToCString(data, &t_data);
+    if (!OXTStringConvertToCString(data, &t_data))
+        return false;
 	const char *sptr = *t_data;
 	while (l)
 	{
@@ -1376,28 +1377,22 @@ bool OXTField::parsetabstops(Properties which, OXTStringRef data, uint16_t*& r_t
 
 // MW-2012-02-11: [[ TabWidths ]] This method formats the tabStops in either stops or
 //   widths style depending on the value of which.
-void OXTField::formattabstops(Properties which, uint16_t *tabs, uint16_t tab_count, OXTStringRef &r_result)
+bool OXTField::formattabstops(Properties which, uint16_t *tabs, uint16_t tab_count, OXTStringRef &r_result)
 {
-	if (r_result != nil)
-        OXTValueRelease(r_result);
-    OXTAutoListRef t_list;
-    /* UNCHECKED */ OXTListCreateMutable(',', &t_list);
-	if (which == P_TAB_STOPS)
+	OXTAutoListRef t_list;
+	if (!OXTListCreateMutable(',', &t_list))
+		return false;
+
+	int32_t t_previous_tab = 0;
+	for(uint32_t i = 0; i < tab_count; i++)
 	{
-		for(uint32_t i = 0 ; i < tab_count ; i++)
-            OXTListAppendInteger(*t_list, tabs[i]);
-	}
-	else
-	{
-		int32_t t_previous_tab;
-		t_previous_tab = 0;
-		for(uint32_t i = 0; i < tab_count; i++)
-		{
-            OXTListAppendInteger(*t_list, tabs[i]- t_previous_tab);
+		if (!OXTListAppendInteger(*t_list, tabs[i] - t_previous_tab))
+			return false;
+		if (which != P_TAB_STOPS)
 			t_previous_tab = tabs[i];
-		}
 	}
-    /* UNCHECKED */ OXTListCopyAsString(*t_list, r_result);
+
+	return OXTListCopyAsString(*t_list, r_result);
 }
 
 bool OXTField::parsetabalignments(OXTStringRef p_data, intenum_t *&r_alignments, uindex_t &r_alignment_count)
@@ -2065,6 +2060,9 @@ void OXTField::setsbrects()
 
 	OXTScrollMessagesWait t_wait;
 
+	OXTAssert((flags & F_HSCROLLBAR) == 0 || hscrollbar != NULL);
+	OXTAssert((flags & F_VSCROLLBAR) == 0 || vscrollbar != NULL);
+
 	// OXT-Beyond: with GTK's own look both scrollbars have GTK's width, and it is
 	//   found before one of them gets its place. A field that got its second one
 	//   kept the first at the width that other looks have, until it was resized.
@@ -2172,6 +2170,26 @@ bool OXTField::recomputefonts(OXTFontRef p_parent_font, bool p_force)
 }
 
 
+// The chars that some code units of a paragraph are, and the code units that some
+// chars are. Without the memory to find out each unit counts as one.
+static OXTRange chars_of_units(OXTParagraph *p_paragraph, OXTRange p_units)
+{
+	OXTRange t_chars;
+	if (OXTStringUnmapIndices(p_paragraph->GetInternalStringRef(), kOXTCharChunkTypeGrapheme, p_units, t_chars))
+		return t_chars;
+	OXTNoMemoryTellScript();
+	return p_units;
+}
+
+static OXTRange units_of_chars(OXTParagraph *p_paragraph, OXTRange p_chars)
+{
+	OXTRange t_units;
+	if (OXTStringMapIndices(p_paragraph->GetInternalStringRef(), kOXTCharChunkTypeGrapheme, p_chars, t_units))
+		return t_units;
+	OXTNoMemoryTellScript();
+	return p_chars;
+}
+
 // MW-2012-02-23: [[ FieldChars ]] Count the number of characters between si and
 //   ei in the paragraphs corresponding to part_id.
 findex_t OXTField::countchars(uint32_t p_part_id, findex_t si, findex_t ei)
@@ -2205,7 +2223,7 @@ findex_t OXTField::countchars(uint32_t p_part_id, findex_t si, findex_t ei)
         // SN-2014-09-11: [[ Bug 13361 ]] We need to remove the codeunits we skipped in the paragraph before counting.
         ei -= si;
         si = 0;
-        /* UNCHECKED */ OXTStringUnmapIndices(t_pg->GetInternalStringRef(), kOXTCharChunkTypeGrapheme, t_cu_range, t_char_range);
+        t_char_range = chars_of_units(t_pg, t_cu_range);
         ++t_cu_range.length; // implicit paragraph break
         // SN-2014-05-20 [[ Bug 12432 ]] Add the paragraph break to the number of chars
         ++t_char_range.length; // implicit paragraph break
@@ -2223,7 +2241,7 @@ findex_t OXTField::countchars(uint32_t p_part_id, findex_t si, findex_t ei)
     {
         OXTRange t_char_range, t_cu_range;
         t_cu_range = OXTRangeMakeMinMax(si, ei);
-        /* UNCHECKED */ OXTStringUnmapIndices(t_pg->GetInternalStringRef(), kOXTCharChunkTypeGrapheme, t_cu_range, t_char_range);
+        t_char_range = chars_of_units(t_pg, t_cu_range);
         t_count += t_char_range.length;
     }
     
@@ -2252,7 +2270,7 @@ void OXTField::resolvechars(uint32_t p_part_id, findex_t& x_si, findex_t& x_ei, 
     // We now need to calculate how many chars into the paragraph we are
     OXTRange t_char_range, t_cu_range;
     t_cu_range = OXTRangeMake(0, x_si - t_index);
-    /* UNCHECKED */ OXTStringMapIndices(t_pg->GetInternalStringRef(), kOXTCharChunkTypeGrapheme, t_cu_range, t_char_range);
+    t_char_range = units_of_chars(t_pg, t_cu_range);
 
     // Because we measure chars from the beginning of the paragraph,
     // increase the number of chars we want to skip to account for this.
@@ -2285,7 +2303,7 @@ void OXTField::resolvechars(uint32_t p_part_id, findex_t& x_si, findex_t& x_ei, 
     // We know the char offset into the paragraph and need to convert
     // this back into a code unit offset.
     t_char_range = OXTRangeMake(0, p_start);
-    /* UNCHECKED */ OXTStringMapIndices(t_pg->GetInternalStringRef(), kOXTCharChunkTypeGrapheme, t_char_range, t_cu_range);
+    t_cu_range = units_of_chars(t_pg, t_char_range);
     x_si  += t_cu_range . length;
     x_ei = x_si - t_cu_range.length;
     
@@ -2319,7 +2337,7 @@ void OXTField::resolvechars(uint32_t p_part_id, findex_t& x_si, findex_t& x_ei, 
     // We know the char offset into the paragraph and need to convert this
     // back into a code unit offset.
     t_char_range = OXTRangeMake(0, p_count);
-    /* UNCHECKED */ OXTStringMapIndices(t_pg->GetInternalStringRef(), kOXTCharChunkTypeGrapheme, t_char_range, t_cu_range);
+    t_cu_range = units_of_chars(t_pg, t_char_range);
     x_ei += t_cu_range.length;
 }
 

@@ -500,3 +500,26 @@ on TestRtfBytesThatAreNoCharacter
       end if
    end if
 end TestRtfBytesThatAreNoCharacter
+
+-- OXT-Beyond: the label of a list's line that is skipped is in the field's own
+-- style. Where no line had a list style of another kind, what happened to be in
+-- memory was taken for its font, size and colors.
+on TestRtfOfASkippedListLine
+   local tRtf, tStyle, tExpected
+   createField
+   set the textSize of field "input" to 20
+   set the listStyle of line 1 of field "input" to "skip"
+   put the rtfText of field "input" into tRtf
+   TestAssert "no background color, where none is set", not (tRtf contains "\cb" or tRtf contains "\chcbpat")
+   TestAssert "the label has a style", matchText(tRtf, "\\listtext\\tab([^}]*)\}", tStyle)
+   -- (RTF counts in half points. A Mac has 72 pixels to the inch and everything else 96)
+   put "\f0 \fs" & 20 * 2 * 72 / _PixelsPerInch() & " \cf1 " into tExpected
+   TestAssert "the style of the label is the field's:" && tStyle, tStyle contains tExpected
+   set the rtfText of field "input" to tRtf
+   TestAssertIs "the text comes back", the text of field "input", "Some text in a field"
+end TestRtfOfASkippedListLine
+
+private function _PixelsPerInch
+   if the platform is "MacOS" then return 72
+   return 96
+end _PixelsPerInch

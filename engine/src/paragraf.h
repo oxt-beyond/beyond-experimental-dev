@@ -30,6 +30,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #ifndef __OXT_FONT__
 #include "font.h"
 #endif
+#include "nomemory.h"
 
 #define MIXED_NONE   0x00
 #define MIXED_NAMES  (1L << 0)
@@ -194,7 +195,10 @@ class OXTParagraph : public OXTDLlist
 
 public:
 	OXTParagraph();
+	// Where there is no memory for the text, the copy has none: see Copy
 	OXTParagraph(const OXTParagraph &pref); 
+	// A copy of a paragraph, or nil if there is no memory for its text
+	static OXTParagraph *Copy(const OXTParagraph& p_paragraph);
 	~OXTParagraph();
 
 	//////////
@@ -275,6 +279,7 @@ public:
 	static bool TextFindNextParagraph(OXTStringRef p_string, findex_t p_after, findex_t &r_next_para);
 	
 	// Creates a new block at the end of this paragraph
+	// (nil if there is no memory for the text)
 	OXTBlock* AppendText(OXTStringRef p_text);
 	
 	// Returns true if the paragraph is empty
@@ -402,8 +407,10 @@ public:
 	// MW-2014-05-28: [[ Bug 12303 ]] If 'preserve' is true, then the paragraph styles
     //   of 'this' paragraph are never changed (used when setting 'text' of a chunk).
 	void join(bool p_preserve_styles_if_zero_length = false);
-    void split();
-    void split(findex_t p_position);
+	// (False if there is no memory for it: the text stays in this paragraph, and the next
+	// one is empty. Without the memory for a join the paragraphs stay two. The script is told.)
+    bool split();
+    bool split(findex_t p_position);
 
 	// Delete the text from si to ei in the paragraph.
 	// The 'styling_mode' determines what block is left at si.
@@ -422,7 +429,7 @@ public:
 	void deleteselection();
 
 	// Return a copy of the current selected portion of the paragraph as a new
-	// paragraph.
+	// paragraph, or nil if there is no memory for it.
 	// Called by
 	//   OXTField::cloneselection
 	OXTParagraph *copyselection();
@@ -488,7 +495,11 @@ public:
         {
             OXTRange t_cu_range = {0,OXTStringGetLength(*m_text)};
             OXTRange t_char_range;
-            OXTStringUnmapIndices(*m_text, kOXTCharChunkTypeGrapheme, t_cu_range, t_char_range);
+            if (!OXTStringUnmapIndices(*m_text, kOXTCharChunkTypeGrapheme, t_cu_range, t_char_range))
+            {
+                OXTNoMemoryTellScript();
+                return t_cu_range . length;
+            }
             return t_char_range . length;
         }
         else
@@ -520,7 +531,8 @@ public:
 	// Called by:
 	//   OXTField::settext
 	//   OXTHctext::settext
-	void settext(OXTStringRef p_string);
+	// (False if there is no memory for it: the paragraph is as it was.)
+	bool settext(OXTStringRef p_string);
 
 	// Calculate the maximum of the width, ascender and descender of all
 	// lines that make up the paragraph.
@@ -900,6 +912,7 @@ public:
 		return (OXTParagraph *)OXTDLlist::remove((OXTDLlist *&)list);
 	}
 
+	// (Or nil if there is no memory for it)
 	OXTParagraph *copystring(findex_t si, findex_t ei);
 
 	// TODO: this should probably return a StringRef or a codepoint...

@@ -55,6 +55,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <stddef.h> // offsetof
 
 #include "exec-interface.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -335,6 +336,8 @@ struct PodFieldPropType<OXTInterfaceFieldTabAlignments>
     
     static bool equal(const stack_type& a, const stack_type& b)
     {
+        OXTAssert(a.alignments.m_count == 0 || a.alignments.m_alignments != nil);
+        OXTAssert(b.alignments.m_count == 0 || b.alignments.m_alignments != nil);
         return (a.alignments.m_count == b.alignments.m_count
                 && OXTMemoryCompare(a.alignments.m_alignments, b.alignments.m_alignments, a.alignments.m_count * sizeof(intenum_t)) == 0);
     }
@@ -1532,13 +1535,21 @@ void OXTField::GetRtfTextOfCharChunk(OXTExecContext& ctxt, uint32_t p_part_id, i
     ctxt . Throw();
 }
 
+// As setimportedparagraphs (fieldh.cpp), for a part of the text
+void OXTField::setimportedparagraphsofchunk(OXTExecContext& ctxt, OXTParagraph *p_paragraphs, uint32_t p_part_id, int32_t p_start, int32_t p_finish)
+{
+    if (p_paragraphs != nil)
+        setparagraphs(p_paragraphs, p_part_id, p_start, p_finish);
+    else
+        ctxt . Throw();
+    state &= ~CS_NO_FILE;
+}
+
 void OXTField::SetRtfTextOfCharChunk(OXTExecContext& ctxt, uint32_t p_part_id, int32_t p_start, int32_t p_finish, OXTStringRef value)
 {
     state |= CS_NO_FILE; // prevent interactions while downloading images
 
-    setparagraphs(rtftoparagraphs(value), p_part_id, p_start, p_finish);
-
-    state &= ~CS_NO_FILE;
+    setimportedparagraphsofchunk(ctxt, rtftoparagraphs(value), p_part_id, p_start, p_finish);
 }
 
 // OXT-Beyond: the markdownText of a chunk, from HyperXTalk (Emily-Elizabeth
@@ -1554,8 +1565,7 @@ void OXTField::GetMarkdownTextOfCharChunk(OXTExecContext& ctxt, uint32_t p_part_
 void OXTField::SetMarkdownTextOfCharChunk(OXTExecContext& ctxt, uint32_t p_part_id, int32_t p_start, int32_t p_finish, OXTStringRef p_value)
 {
     state |= CS_NO_FILE;
-    setparagraphs(importmarkdowntext(p_value), p_part_id, p_start, p_finish);
-    state &= ~CS_NO_FILE;
+    setimportedparagraphsofchunk(ctxt, importmarkdowntext(p_value), p_part_id, p_start, p_finish);
 }
 
 void OXTField::GetHtmlTextOfCharChunk(OXTExecContext& ctxt, uint32_t p_part_id, int32_t p_start, int32_t p_finish, OXTValueRef& r_value)
@@ -1583,9 +1593,7 @@ void OXTField::SetHtmlTextOfCharChunk(OXTExecContext& ctxt, uint32_t p_part_id, 
     }
     state |= CS_NO_FILE; // prevent interactions while downloading images
     // MW-2012-03-08: [[ FieldImport ]] Use the new htmlText importer.
-    setparagraphs(importhtmltext(value), p_part_id, p_start, p_finish);
-
-    state &= ~CS_NO_FILE;
+    setimportedparagraphsofchunk(ctxt, importhtmltext(value), p_part_id, p_start, p_finish);
 }
 
 void OXTField::GetStyledTextOfCharChunk(OXTExecContext& ctxt, uint32_t p_part_id, int32_t p_start, int32_t p_finish, OXTArrayRef& r_value)
@@ -1607,14 +1615,11 @@ void OXTField::GetEffectiveStyledTextOfCharChunk(OXTExecContext& ctxt, uint32_t 
 void OXTField::SetStyledTextOfCharChunk(OXTExecContext& ctxt, uint32_t p_part_id, int32_t p_start, int32_t p_finish, OXTArrayRef value)
 {
     state |= CS_NO_FILE; // prevent interactions while downloading images
-    OXTParagraph *stpgptr = styledtexttoparagraphs(value);
+    OXTParagraph *t_paragraphs;
+    if (styledtexttoparagraphs(value, t_paragraphs) && t_paragraphs == nil)
+        t_paragraphs = texttoparagraphs(kOXTEmptyString);
 
-    if (stpgptr == nil)
-        stpgptr = texttoparagraphs(kOXTEmptyString);
-        
-    setparagraphs(stpgptr, p_part_id, p_start, p_finish);
-    
-    state &= ~CS_NO_FILE;
+    setimportedparagraphsofchunk(ctxt, t_paragraphs, p_part_id, p_start, p_finish);
 }
 
 void OXTField::GetFormattedStyledTextOfCharChunk(OXTExecContext& ctxt, uint32_t p_part_id, int32_t p_start, int32_t p_finish, OXTArrayRef& r_value)
@@ -1727,7 +1732,7 @@ void OXTField::GetFormattedLeftOfCharChunk(OXTExecContext& ctxt, uint32_t p_part
         // MW-2008-07-08: [[ Bug 6331 ]] the formattedWidth can return gibberish for empty lines.
         //   If minx > maxx then just assume both are 0.
         if (minx > maxx)
-            minx = maxx = 0;
+            minx = 0;
         
         // AL-2014-10-28: [[ Bug 13829 ]] The formattedLeft should be floorf'd to give the correct integer value.
         r_value = OXTRealToInteger<integer_t>(floorf(getcontentx() + minx));
@@ -1966,7 +1971,7 @@ void OXTField::GetFlaggedRangesOfCharChunk(OXTExecContext& ctxt, uint32_t p_part
             {
                 t_paragraphRanges . ranges[i] . start -= t_char_offset;
                 t_paragraphRanges . ranges[i] . end -= t_char_offset;
-                t_ranges . Push(t_paragraphRanges . ranges[i]);
+                OXTOrTellScript(t_ranges . Push(t_paragraphRanges . ranges[i]));
             }
             OXTMemoryDeleteArray(t_paragraphRanges . ranges);
         }
@@ -2840,14 +2845,14 @@ void OXTParagraph::DoGetTabStops(OXTExecContext &ctxt, bool p_is_relative, vecto
 
         for (uint16_t i = 0; i < t_count; i++)
         {
-            t_tabs_formatted . Push((uinteger_t)t_tabs[i] - t_previous_tab);
+            OXTOrTellScript(t_tabs_formatted . Push((uinteger_t)t_tabs[i] - t_previous_tab));
             t_previous_tab = (uinteger_t)t_tabs[i];
         }
     }
     else
     {
         for (uint16_t i = 0; i < t_count; i++)
-            t_tabs_formatted . Push((uinteger_t)t_tabs[i]);
+            OXTOrTellScript(t_tabs_formatted . Push((uinteger_t)t_tabs[i]));
     }
 
     t_tabs_formatted . Take(r_tabs . elements, r_tabs . count);
@@ -2912,7 +2917,13 @@ void OXTParagraph::GetEffectiveTabAlignments(OXTExecContext& ctxt, OXTInterfaceF
 {
     if (attrs != nil && (attrs -> flags & PA_HAS_TAB_ALIGNMENTS))
     {
-        OXTMemoryAllocateCopy(attrs -> alignments, attrs -> alignments_count * sizeof(intenum_t), r_alignments . m_alignments);
+        r_alignments . m_count = 0;
+        r_alignments . m_alignments = nil;
+        if (!OXTMemoryAllocateCopy(attrs -> alignments, attrs -> alignments_count * sizeof(intenum_t), r_alignments . m_alignments))
+        {
+            ctxt . Throw();
+            return;
+        }
         r_alignments . m_count = attrs -> alignments_count;
     }
     else
@@ -2923,6 +2934,13 @@ void OXTParagraph::GetEffectiveTabAlignments(OXTExecContext& ctxt, OXTInterfaceF
 
 void OXTParagraph::SetTabAlignments(OXTExecContext& ctxt, const OXTInterfaceFieldTabAlignments& p_alignments)
 {
+    intenum_t *t_new_alignments = nil;
+    if (!OXTMemoryAllocateCopy(p_alignments . m_alignments, p_alignments . m_count * sizeof(intenum_t), t_new_alignments))
+    {
+        ctxt . Throw();
+        return;
+    }
+
     // OXT-Beyond: the alignments are C heap memory (OXTMemoryAllocateCopy made
     //   them), so they are freed with OXTMemoryDeallocate, not delete.
     if (attrs == nil)
@@ -2930,7 +2948,7 @@ void OXTParagraph::SetTabAlignments(OXTExecContext& ctxt, const OXTInterfaceFiel
     else
         OXTMemoryDeallocate(attrs -> alignments);
     
-    OXTMemoryAllocateCopy(p_alignments . m_alignments, p_alignments . m_count * sizeof(intenum_t), attrs -> alignments);
+    attrs -> alignments = t_new_alignments;
     attrs -> alignments_count = p_alignments . m_count;
     
     if (attrs -> alignments != nil)
@@ -3247,14 +3265,22 @@ void OXTBlock::SetLinktext(OXTExecContext& ctxt, OXTStringRef p_linktext)
         atts -> linktext = nil;
     }
 
+    OXTAutoStringRef t_linktext;
     if (OXTStringIsEmpty(p_linktext))
         flags &= ~F_HAS_LINK;
     else
     {
+        if (!OXTValueInter(p_linktext, &t_linktext))
+        {
+            flags &= ~F_HAS_LINK;
+            ctxt . Throw();
+            return;
+        }
+
         if (atts == nil)
             atts = new (nothrow) Blockatts;
 
-        /* UNCHECKED */ OXTValueInter(p_linktext, atts -> linktext);
+        atts -> linktext = t_linktext.Take();
 
         flags |= F_HAS_LINK;
     }
@@ -3275,14 +3301,22 @@ void OXTBlock::SetMetadata(OXTExecContext& ctxt, OXTStringRef p_metadata)
         atts -> metadata = nil;
     }
 
+    OXTAutoStringRef t_metadata;
     if (OXTStringIsEmpty(p_metadata))
         flags &= ~F_HAS_METADATA;
     else
     {
+        if (!OXTValueInter(p_metadata, &t_metadata))
+        {
+            flags &= ~F_HAS_METADATA;
+            ctxt . Throw();
+            return;
+        }
+
         if (atts == nil)
             atts = new (nothrow) Blockatts;
 
-        /* UNCHECKED */ OXTValueInter((OXTStringRef)p_metadata, atts -> metadata);
+        atts -> metadata = t_metadata.Take();
 
         flags |= F_HAS_METADATA;
     }
@@ -3307,15 +3341,22 @@ void OXTBlock::SetImageSource(OXTExecContext& ctxt, OXTStringRef p_image_source)
         atts -> imagesource = nil;
     }
 
+    OXTAutoStringRef t_image_source;
     if (OXTStringIsEmpty(p_image_source))
         flags &= ~F_HAS_IMAGE;
     else
     {
+        if (!OXTValueInter(p_image_source, &t_image_source))
+        {
+            flags &= ~F_HAS_IMAGE;
+            ctxt . Throw();
+            return;
+        }
+
         if (atts == NULL)
             atts = new (nothrow) Blockatts;
 
-        /* UNCHECKED */ OXTValueInter(p_image_source, atts -> imagesource);
-
+        atts -> imagesource = t_image_source.Take();
         atts->image = NULL;
         flags |= F_HAS_IMAGE;
     }
@@ -3377,7 +3418,7 @@ void OXTBlock::SetTextFont(OXTExecContext& ctxt, OXTStringRef p_fontname)
             atts = new (nothrow) Blockatts;
         
         flags |= F_HAS_FNAME;
-        /* UNCHECKED */ OXTNameCreate(p_fontname, atts -> fontname);
+        OXTMust(OXTNameCreate(p_fontname, atts -> fontname));
     }
 }
 
