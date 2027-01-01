@@ -69,6 +69,20 @@ private command __AssertError pDescription, pSQL, pMessage
    TestAssert pDescription, tActual begins with "revdberr," and tActual contains pMessage
 end __AssertError
 
+-- lpad() is revDB's own: a text with so many of another's first character in front of it that it
+-- is as long as it should be. Of one that is longer the last characters are left, as they always
+-- were, but the engine ended over it, as it did where there is nothing to put in front.
+on TestPaddingInFront
+   __AssertQuery "a text that is too short, and one that is long enough", \
+         "SELECT lpad('7', 3, '0'), lpad('abc', 7, 'xy'), lpad('abc', 3, 'x')", \
+         "007" & tab & "xxxxabc" & tab & "abc"
+   __AssertQuery "the end of a longer one", "SELECT lpad('abcdef', 3, 'x'), lpad('abcdef', 1, 'x')", "def" & tab & "f"
+   __AssertQuery "nothing of it", "SELECT '[' || lpad('abcdef', 0, 'x') || ']', '[' || lpad('abcdef', -2, 'x') || ']'", \
+         "[]" & tab & "[]"
+   __AssertQuery "nothing to put in front", "SELECT lpad('7', 3, NULL) IS NULL", "1"
+   __AssertQuery "nothing to put it in front of", "SELECT lpad(NULL, 3, '0') IS NULL", "1"
+end TestPaddingInFront
+
 on TestMathFunctions
    __AssertQuery "square roots, powers, exp and pi", \
          "SELECT sqrt(16), pi(), exp(0), pow(2, 10), power(2, 0.5)", \
