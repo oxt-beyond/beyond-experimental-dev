@@ -97,9 +97,7 @@ private function _SamePlaces pOne, pOther
    if pOne is pOther then return true
    split pOne by comma
    split pOther by comma
-   -- (the width of the whole text may be that of a longer one it had before, but not less)
-   if pOne[1] < pOther[1] - 1 then return false
-   repeat with tItem = 2 to the number of elements of pOne
+   repeat with tItem = 1 to the number of elements of pOne
       if pOne[tItem] is empty and pOther[tItem] is empty then next repeat
       if not (abs(pOne[tItem] - pOther[tItem]) <= 1) then return false
    end repeat
@@ -607,6 +605,89 @@ on TestSizeOfTheTextAfterAStyle
    TestAssertIs "it scrolls to the end of the text", tHeight, the hScroll of field "Text"
 end TestSizeOfTheTextAfterAStyle
 
+-- Whether the field is as wide as a new one, and scrolls as far: as its widest line is
+private function _ScrollsAsFresh
+   local tCopy, tFarthest, tFresh
+   if not _IsAsFresh() then return false
+   set the hScroll of field "Text" to 60000
+   put the hScroll of field "Text" into tFarthest
+   set the hScroll of field "Text" to 0
+   clone field "Text"
+   put it into tCopy
+   set the hScroll of tCopy to 60000
+   put the hScroll of tCopy into tFresh
+   delete tCopy
+   if tFarthest is tFresh then return true
+   TestDiagnostic "it scrolls to" && tFarthest & ", a new field to" && tFresh
+   return false
+end _ScrollsAsFresh
+
+-- When the widest line gets less wide, or goes, another one may be the widest. The field stayed
+-- as wide as it had been after a style, a typed character or return, and text that was
+-- selected in several lines and deleted, until all of it was laid out again.
+on TestWidthWhenTheWidestLineChanges
+   local tWide, tLine
+   _MakeField
+   set the textFont of field "Text" to "Arial"
+   set the dontWrap of field "Text" to true
+   set the hScrollbar of field "Text" to true
+   put "This is the widest line of them all, and it takes more room than the field has" into tWide
+   set the text of field "Text" to "One" & return & tWide & return & "The second widest is not much wider than the field is" & return & "Four"
+   TestAssert "at first", _ScrollsAsFresh()
+
+   set the textStyle of line 2 of field "Text" to "bold"
+   TestAssert "a style that is wider", _ScrollsAsFresh()
+   set the textStyle of word 2 to 9 of line 2 of field "Text" to "plain"
+   TestAssert "a style that is less wide", _ScrollsAsFresh()
+
+   select after word 12 of line 2 of field "Text"
+   type return
+   TestAssert "a typed return", _ScrollsAsFresh()
+   type numToChar(8)
+   TestAssert "and without it again", _ScrollsAsFresh()
+   type numToChar(8)
+   TestAssert "a deleted character", _ScrollsAsFresh()
+
+   select word 3 to 9 of line 2 of field "Text"
+   type "x"
+   TestAssert "one that is typed over several words", _ScrollsAsFresh()
+   undo
+   TestAssert "undone", _ScrollsAsFresh()
+
+   set the text of field "Text" to "One" & return & tWide & return & "The second widest is not much wider than the field is" & return & "Four"
+   select char 2 to (the number of chars of line 1 to 2 of field "Text" + 5) of field "Text"
+   type "y"
+   TestAssert "one that is typed over several lines", _ScrollsAsFresh()
+   undo
+   TestAssert "undone, too", _ScrollsAsFresh()
+
+   put 0 into tLine
+   repeat while the number of chars of line 2 of field "Text" > 30 and tLine < 60
+      add 1 to tLine
+      select after line 2 of field "Text"
+      type numToChar(8)
+      if not _ScrollsAsFresh() then exit repeat
+   end repeat
+   TestAssertIs "every character of the widest line deleted by a key", the number of chars of line 2 of field "Text", 30
+end TestWidthWhenTheWidestLineChanges
+
+-- A line that is wider than 32,767 pixels: an edit that made it less wide did not change the
+-- width of the field
+on TestWidthOfAVeryWideLine
+   local tLine, tCopy
+   _MakeField
+   set the dontWrap of field "Text" to true
+   repeat 4000 times
+      put "W" after tLine
+   end repeat
+   set the text of field "Text" to "One" & return & tLine
+   TestAssert "it is that wide", the formattedWidth of field "Text" > 33000
+   delete char 1 to 50 of line 2 of field "Text"
+   clone field "Text"
+   put it into tCopy
+   TestAssertIs "the width after an edit", the formattedWidth of field "Text", the formattedWidth of tCopy
+end TestWidthOfAVeryWideLine
+
 -- Letters that go from right to left are placed from the right edge of their run. After a
 -- setting that needs no layout, such as a colour, its width was not known any more.
 on TestRightToLeftTextAfterAColor
@@ -675,6 +756,87 @@ on TestLinesBesideAnEdit
    TestAssert "a high line, after an edit below it", _IsDrawn()
 end TestLinesBesideAnEdit
 
+-- With a fixed height, the baseline of all lines is right for the deepest of them, which
+-- text with a textShift can be by far. When its lower end went exactly as far down as a
+-- line is high, the lines were drawn with their own heights, and some of them in the
+-- place of others. One pixel further down, no line was drawn any more, or nearly none.
+on TestTextLoweredBelowItsLine
+   local tBaseline, tLowest, tApart
+   TestSkipIfNot "ui"
+   _ShowField
+   set the text of field "Text" to "HHHH" & return & "HHHH and lowered" & return & "HHHH" & return & "HHHH"
+   set the fixedLineHeight of field "Text" to true
+   set the textHeight of field "Text" to 14
+   put the formattedBaseline of line 4 of field "Text" into tBaseline
+   put _LowestRow(4) - tBaseline into tApart
+   TestDiagnostic "the letters end" && tApart && "from the baseline"
+   repeat with tShift = 1 to 20
+      set the textShift of word 3 of line 2 of field "Text" to tShift
+      if the formattedBaseline of line 4 of field "Text" is not tBaseline - tShift then
+         TestAssertIs "the baseline with a textShift of" && tShift, \
+               the formattedBaseline of line 4 of field "Text", tBaseline - tShift
+      end if
+      if _LowestRow(4) is not tBaseline - tShift + tApart then
+         TestAssertIs "where the letters end with a textShift of" && tShift, _LowestRow(4), \
+               tBaseline - tShift + tApart
+      end if
+   end repeat
+   TestAssert "at the end", _IsDrawn()
+   select after char 2 of line 3 of field "Text"
+   type "x"
+   TestAssert "a key", _IsDrawn()
+end TestTextLoweredBelowItsLine
+
+-- The lowest row in which the first four letters of a line are seen in the picture of the
+-- field, as a place in the window. (Their line is the last one)
+private function _LowestRow pLine
+   local tPicture, tLeft, tRight, tRow
+   put item 1 of the formattedRect of char 1 of line pLine of field "Text" - the left of field "Text" into tLeft
+   put item 3 of the formattedRect of char 4 of line pLine of field "Text" - the left of field "Text" into tRight
+   put _Picture(the long id of field "Text") into tPicture
+   -- (within the border)
+   repeat with tY = 190 down to 5
+      put byte (tY * 200 + tLeft) * 4 + 1 to (tY * 200 + tRight) * 4 of tPicture into tRow
+      if tRow is not byte (190 * 200 + tLeft) * 4 + 1 to (190 * 200 + tRight) * 4 of tPicture then exit repeat
+   end repeat
+   return tY + the top of field "Text"
+end _LowestRow
+
+-- Text that is higher than a fixed height of the lines, and then no longer. What it had
+-- shown in the line above it stayed on the screen, when the text that came in its place
+-- took another number of lines.
+on TestTextThatIsHighNoMore
+   TestSkipIfNot "ui"
+   _ShowField
+   set the fixedLineHeight of field "Text" to true
+   set the textHeight of field "Text" to 14
+   set the textShift of word 1 to 3 of line 4 of field "Text" to -8
+   TestAssert "raised words", _IsDrawn()
+   put "Other" into line 4 of field "Text"
+   TestAssert "without them", _IsDrawn()
+end TestTextThatIsHighNoMore
+
+-- The label of a list is in the font of the field, and can be far larger than the text
+-- beside it. After an edit the field knew only how large those of the lines are that the
+-- edit had changed, and cut off the others when the lines beside them were drawn again.
+on TestLargeLabelsOfAList
+   local tEdit
+   TestSkipIfNot "ui"
+   repeat for each line tEdit in "put `more ` before line 1" & return & "delete char 3 of line 1" & return & \
+         "put `more ` before line 2" & return & "put `other` into word 1 of line 4"
+      _ShowField
+      set the dontWrap of field "Text" to true
+      set the listStyle of line 1 to 4 of field "Text" to "disc"
+      set the textSize of field "Text" to 40
+      set the textSize of char 1 to -1 of field "Text" to 10
+      TestAssert "at first", _IsDrawn()
+      do replaceText(tEdit, "`", quote) && "of field" && _Quoted("Text")
+      TestAssert replaceText(tEdit, "`", "'"), _IsDrawn()
+      put "more " before line 1 of field "Text"
+      TestAssert "and an edit in the first line", _IsDrawn()
+   end repeat
+end TestLargeLabelsOfAList
+
 -- The first indent and the margins of a field, set for all of it: its text was not
 -- wrapped again, unlike after every other setting.
 on TestIndentAndMarginsOfTheField
@@ -729,6 +891,66 @@ on TestThumbAfterAnEdit
    put return & return & return & return & return & return & return & return & return & return after field "Text"
    TestAssert "more lines", _IsDrawn()
 end TestThumbAfterAnEdit
+
+-- A colour can make a line wider, as letters that stand closer together (A and V) do not
+-- when they have two colours. With another end of a line, all that is below moves, also
+-- the selection and the cursor. The field went on to look for them where they had been:
+-- an old selection stayed on the screen, and a key did not scroll to the cursor.
+on TestSelectionBelowAColour
+   TestSkipIfNot "ui"
+   _ShowField
+   _SetCloseLetters 11
+   select word 2 of line 3 of field "Text"
+   _ColourThem
+   TestAssert "a selection that has moved", _IsDrawn()
+   select word 1 to 2 of field "Text"
+   TestAssert "another one in its place", _IsDrawn()
+
+   _ShowField
+   _SetCloseLetters 11
+   select after word 2 of line 3 of field "Text"
+   _ColourThem
+   TestAssert "a cursor that has moved", _IsDrawn()
+   type "q"
+   TestAssert "a key", _IsDrawn()
+   TestAssert "where all of it is", _IsAsFresh()
+
+   _ShowField
+   _SetCloseLetters 80
+   select after word 2 of line 3 of field "Text"
+   TestAssert "the cursor's line is in the field", _IsInView("word 2 of line 3")
+   _ColourThem
+   type "q"
+   TestAssert "and is again after a key", _IsInView("word 2 of line 3")
+   TestAssert "a key in a field that scrolls", _IsDrawn()
+end TestSelectionBelowAColour
+
+private command _SetCloseLetters pWords
+   local tText
+   repeat pWords times
+      put "AVAVAV " after tText
+   end repeat
+   set the text of field "Text" to tText & return & "Second" & return & "Third is selected"
+end _SetCloseLetters
+
+private command _ColourThem
+   local tHeight
+   put the formattedHeight of field "Text" into tHeight
+   lock screen
+   repeat with tChar = 1 to the length of line 1 of field "Text" step 2
+      set the foregroundColor of char tChar of field "Text" to "red"
+   end repeat
+   unlock screen
+   TestDiagnostic "the text was" && tHeight && "high, and is" && the formattedHeight of field "Text"
+end _ColourThem
+
+-- Whether all of the height of some text is in the field
+private function _IsInView pWhat
+   local tRect
+   do "put the formattedRect of" && pWhat && "of field" && _Quoted("Text") && "into tRect"
+   TestDiagnostic pWhat && "is at" && tRect
+   return item 2 of tRect >= the top of field "Text" and item 4 of tRect <= the bottom of field "Text"
+end _IsInView
 
 -- A list field's hilite goes away with an edit of the text, and with a setting of its
 -- listBehavior, also to what it was. It could still be seen, in part or as a whole.

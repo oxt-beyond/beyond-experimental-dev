@@ -919,7 +919,9 @@ void LayoutParagraph(OXTParagraph* p_paragraph, OXTFieldLayoutSettings &x_layout
         OXTField *t_field;
         t_field = x_layout_settings . field;
         int32_t t_old_height, t_new_height;
+        uint2 t_old_width;
         t_old_height = p_paragraph -> getheight(t_field -> fixedheight);
+        t_old_width = p_paragraph -> getwidth();
         bool t_lines_changed;
         t_lines_changed = p_paragraph -> layout(x_layout_settings . all, true);
         t_new_height = p_paragraph -> getheight(t_field -> fixedheight);
@@ -927,16 +929,20 @@ void LayoutParagraph(OXTParagraph* p_paragraph, OXTFieldLayoutSettings &x_layout
             x_layout_settings . redraw_field = true;
 
         // OXT-Beyond: and the text of the field is as much higher or lower, and it can
-        //  be wider, which its scrollbars show (inherited from LiveCode; when all of
-        //  the field is laid out, FinishLayout() has it counted anew)
+        //  be wider or less wide, which its scrollbars show (inherited from LiveCode;
+        //  when all of the field is laid out, FinishLayout() has it counted anew)
         if (!x_layout_settings . all && x_layout_settings . need_layout)
         {
             uint2 t_new_width;
             t_new_width = p_paragraph -> getwidth();
-            if (t_new_height != t_old_height || t_new_width > t_field -> textwidth)
+            bool t_was_widest;
+            t_was_widest = t_new_width < t_old_width && t_old_width == t_field -> textwidth;
+            if (t_new_height != t_old_height || t_new_width > t_field -> textwidth || t_was_widest)
             {
                 t_field -> textheight = t_field -> textheight + t_new_height - t_old_height;
                 t_field -> textwidth = OXTU_max(t_field -> textwidth, t_new_width);
+                if (t_was_widest)
+                    t_field -> m_widest_gone = true;
                 x_layout_settings . text_size_changed = true;
             }
         }
@@ -964,7 +970,12 @@ void FinishLayout(OXTFieldLayoutSettings &x_layout_settings)
         {
             x_layout_settings . field -> removecursor();
             if (x_layout_settings . text_size_changed)
+            {
+                // OXT-Beyond: the cursor and the selection are lower or higher now, if this
+                //  was above them (inherited from LiveCode)
+                x_layout_settings . field -> findfocusedy();
                 x_layout_settings . field -> resetscrollbars(False);
+            }
         }
 
         // MW-2011-08-18: [[ Layers ]] Invalidate the dirty rect.
