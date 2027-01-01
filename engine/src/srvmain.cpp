@@ -586,10 +586,14 @@ void X_main_loop(void)
 
 int platform_main(int argc, char *argv[], char *envp[])
 {
+	// (It ended without a word)
 	if (!OXTInitialize() ||
         !OXTSInitialize() ||
 	    !OXTScriptInitialize())
+	{
+		fprintf(stderr, "Fatal: initialization failed\n");
 		exit(-1);
+	}
     
 // THIS IS MAC SPECIFIC AT THE MOMENT BUT SHOULD WORK ON LINUX
 

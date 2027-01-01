@@ -15,7 +15,9 @@ You should have received a copy of the GNU General Public License
 along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 // How the engine hears of its sockets on Linux, macOS and Android: a thread waits for them
-// (sysunxsocketwatch.h). The server engines never ask, as in LiveCode.
+// (sysunxsocketwatch.h). The server engines have it too. (Those of LiveCode never heard of a
+// socket since version 8: none was ever connected for a server script, so that whatever it
+// read or wrote ended with "timeout".)
 
 #include "prefix.h"
 
@@ -32,11 +34,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "socket.h"
 #include "socket_events.h"
 #include "socket_list.h"
-
-#if defined(_MAC_DESKTOP) || defined(_LINUX_DESKTOP) || defined(TARGET_SUBPLATFORM_ANDROID)
-#define USE_SOCKET_WATCHER
 #include "sysunxsocketwatch.h"
-#endif
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -46,8 +44,6 @@ void OXTSocket::setselect(uint2 sflags)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-
-#if defined(USE_SOCKET_WATCHER)
 
 static void tell_of_found_sockets(void);
 
@@ -96,16 +92,3 @@ void OXTSocketsStopWatch(void)
 {
 	s_watcher.Stop();
 }
-
-#else
-
-bool OXTSocketsUpdateWatch(void)
-{
-	return true;
-}
-
-void OXTSocketsStopWatch(void)
-{
-}
-
-#endif
