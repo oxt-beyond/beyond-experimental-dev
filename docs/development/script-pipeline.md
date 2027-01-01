@@ -44,8 +44,8 @@ end mouseUp
 4. `OXTHandler::exec` (`handler.cpp`) makes the handler's variables and runs its
    statement: `OXTPut::exec_ctxt` (`cmds.cpp`).
 5. That works out the expression, `OXTChunk::eval_ctxt` (`chunk.cpp`), which has
-   `OXTStringsMarkItemsOfTextByRange` (`exec-strings-chunk.cpp`) find the item in the
-   text, by the item delimiter of this handler, and puts it into the variable.
+   `OXTChunk::mark_for_eval` (`chunk.cpp`) find the item in the text, by the item
+   delimiter of this handler, and puts it into the variable.
 6. The handler ends. `the result` is empty, and the click is over.
 
 ## 1. Send
