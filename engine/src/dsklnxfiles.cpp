@@ -1375,10 +1375,11 @@ bool OXTLinuxFiles::ResolvePath(OXTStringRef p_path, OXTStringRef& r_resolved_pa
     // If the does not exist, then realpath will fail: we want to
     // return something though, so we keep the input path (as it
     // is done for desktop).
-    if (t_resolved_path != NULL)
-        t_success = OXTStringCreateWithSysString(t_resolved_path, r_resolved_path);
-    else
-        t_success = OXTStringCopy(*t_tilde_path, r_resolved_path);
+    // OXT-Beyond: so too where a link leads to a name that is no text in
+    // the system's encoding. A server page that includes one ended the engine
+    // with a crash.
+    t_success = (t_resolved_path != NULL && OXTStringCreateWithSysString(t_resolved_path, r_resolved_path)) ||
+        OXTStringCopy(*t_tilde_path, r_resolved_path);
 
     OXTMemoryDelete(t_resolved_path);
 

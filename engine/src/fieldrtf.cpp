@@ -144,9 +144,6 @@ struct export_rtf_t
 
 	// The encoded list style in effect at this point.
 	uint32_t list_style;
-
-	// The current paragraph had metadata attached.
-	bool has_metadata;
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -158,9 +155,11 @@ static int32_t pixels_to_twips(int32_t p_pixels)
 }
 
 // Convert pixels to half points.
+// OXT-Beyond: rounded up. A size of 13 pixels is 9.75 points. It was written as 9.5, which is
+// 12 pixels when it is read again, so that text of an odd size got smaller each time.
 static int32_t pixels_to_half_points(int32_t p_pixels)
 {
-	return (p_pixels * 144) / EXPORT_RTF_PLATFORM_DPI;
+	return (p_pixels * 144 + EXPORT_RTF_PLATFORM_DPI - 1) / EXPORT_RTF_PLATFORM_DPI;
 }
 
 // Fetch the depth of an encoded list style.
@@ -313,6 +312,32 @@ static void export_rtf_emit_native_text(OXTTextWriter& x_buffer, const uint8_t *
 			x_buffer.Append("\\line ");
 		p_chars += 1;
 		p_char_count -= 1;
+	}
+}
+
+// OXT-Beyond: emit a text that is not one of the field's, such as a link or the metadata. It was
+// written as it is, and a brace in it ended the group that it stands in. Where it is in quotes, in
+// the instruction of a field, a quote and a backslash have a backslash before them.
+static void export_rtf_emit_escaped_text(OXTTextWriter& x_buffer, OXTStringRef p_text, bool p_quoted)
+{
+	for(uindex_t i = 0; i < OXTStringGetLength(p_text); i++)
+	{
+		unichar_t t_char;
+		t_char = OXTStringGetCharAtIndex(p_text, i);
+
+		char_t t_native;
+		if (t_char == '\\')
+			x_buffer.Append(p_quoted ? "\\\\\\\\" : "\\\\");
+		else if (t_char == '"' && p_quoted)
+			x_buffer.Append("\\\\\"");
+		else if (t_char == '{' || t_char == '}')
+			x_buffer.AppendFormat("\\%c", t_char);
+		else if (t_char >= 0x20 && t_char < 0x7f)
+			x_buffer.AppendChar(t_char);
+		else if ((t_char < 0x20 || t_char >= 0xa0) && OXTUnicodeMapToNative(&t_char, 1, t_native))
+			x_buffer.AppendFormat("\\'%02X", t_native);
+		else
+			x_buffer.AppendFormat("\\u%d?", (int16_t)t_char);
 	}
 }
 
@@ -606,18 +631,16 @@ static bool export_rtf_emit_paragraphs(void *p_context, OXTFieldExportEventType 
 		// Clear all the paragraph properties.
 		ctxt.text.Append("\\pard ");
 		
-		// If we have paragraph metadata set, then emit that field.
+		// OXT-Beyond: the metadata of a line was left out. It is no field, as that of
+		// characters is: a word processor that brings its fields up to date would put
+		// an error in place of the line's text. A program that does not know the word
+		// passes over the group.
 		if (p_event_data . paragraph_style . has_metadata)
 		{
-			// TODO: paragraph metadata roundtrip - this clause breaks things at the moment :(
-			//ctxt . buffer . appendtextf("{{\\field{\\*\\fldinst LCLINEMETADATA \"%s\"}}", OXTNameGetCString(p_event_data . paragraph_style . metadata));
-			//ctxt . has_metadata = true;
-			// MW-2014-03-12: [[ Bug 11769 ]] We haven't emitted any metadata (as it doesn't work right yet) so
-			//   best not to emit an end brace!
-			ctxt . has_metadata = false;
+			ctxt.text.Append("{\\*\\oxtlinemetadata ");
+			export_rtf_emit_escaped_text(ctxt.text, p_event_data . paragraph_style . metadata, false);
+			ctxt.text.Append("}");
 		}
-		else
-			ctxt . has_metadata = false;
 
 		// If we have a background color set, then emit a 'cbpat' control. Note that
 		// putting this control later on breaks in openoffice :(
@@ -753,9 +776,6 @@ static bool export_rtf_emit_paragraphs(void *p_context, OXTFieldExportEventType 
 	{
         close_open_styles(ctxt);
 		
-		if (ctxt . has_metadata)
-			ctxt.text.Append("}");
-
 		// For neatness, emit a newline after each paragraph.
 		if (!p_event_data . is_last_paragraph)
 			ctxt.text.Append("\n");
@@ -773,7 +793,9 @@ static bool export_rtf_emit_paragraphs(void *p_context, OXTFieldExportEventType 
         // with all of them synchronised.
         // That may not be the most efficient way, but that allows styles to
         // overlap without any friction.
+        // OXT-Beyond: (a link and a name with the same text, side by side, are two)
         if (t_new_style . link_text != ctxt . styles[ctxt . style_index] . link_text
+                || (t_new_style . link_text != nil && t_new_style . link_on != ctxt . styles[ctxt . style_index] . link_on)
                 || t_new_style . metadata != ctxt . styles[ctxt . style_index] . metadata
                 || t_new_style . background_color_index != ctxt . styles[ctxt . style_index] . background_color_index)
             close_open_styles(ctxt);
@@ -783,9 +805,9 @@ static bool export_rtf_emit_paragraphs(void *p_context, OXTFieldExportEventType 
         {
 			if (t_new_style . link_text != nil)
 			{
-				ctxt.text.AppendFormat("{\\field{\\*\\fldinst %s \"%@\"}{\\fldrslt ",
-													 t_new_style . link_on ? "HYPERLINK" : "LCANCHOR",
-													 t_new_style . link_text);
+				ctxt.text.AppendFormat("{\\field{\\*\\fldinst %s \"", t_new_style . link_on ? "HYPERLINK" : "LCANCHOR");
+				export_rtf_emit_escaped_text(ctxt.text, t_new_style . link_text, true);
+				ctxt.text.Append("\"}{\\fldrslt ");
 				ctxt . styles[ctxt . style_index + 1] = ctxt . styles[ctxt . style_index];
                 ctxt . styles[ctxt . style_index + 1] . link_text = t_new_style . link_text;
 				ctxt . style_index += 1;
@@ -797,8 +819,9 @@ static bool export_rtf_emit_paragraphs(void *p_context, OXTFieldExportEventType 
 		{
 			if (t_new_style . metadata != nil)
 			{
-				ctxt.text.AppendFormat("{\\field{\\*\\fldinst LCMETADATA \"%@\"}{\\fldrslt ", 
-													 t_new_style . metadata);
+				ctxt.text.Append("{\\field{\\*\\fldinst LCMETADATA \"");
+				export_rtf_emit_escaped_text(ctxt.text, t_new_style . metadata, true);
+				ctxt.text.Append("\"}{\\fldrslt ");
 				ctxt . styles[ctxt . style_index + 1] = ctxt . styles[ctxt . style_index];
                 ctxt . styles[ctxt . style_index + 1] . metadata = t_new_style . metadata;
 				ctxt . style_index += 1;

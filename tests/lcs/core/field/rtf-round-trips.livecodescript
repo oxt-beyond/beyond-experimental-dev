@@ -194,3 +194,48 @@ on TestRtfListsFromBeforeWord97
    ShowDocument "{\pntext x\tab}{\*\pn\pnlvlblt{\pntxtb\'b7}}one\par two\par\pard three"
    TestAssertIs "with bullets", Lists("To"), "disc:1/disc:1/:/"
 end TestRtfListsFromBeforeWord97
+
+-- RTF has half points, and a size of an odd number of pixels is between two of them
+on TestRtfSizesOfText
+   local tSize, tDifferent
+   MakeFields
+   set the text of field "From" to "one"
+   repeat with tSize = 1 to 99
+      set the textSize of char 1 of field "From" to tSize
+      set the rtfText of field "To" to the rtfText of field "From"
+      if the effective textSize of char 1 of field "To" is not tSize then
+         put tSize & "=" & the effective textSize of char 1 of field "To" & space after tDifferent
+      end if
+   end repeat
+   TestAssertIs "sizes that are others", tDifferent, empty
+end TestRtfSizesOfText
+
+-- A line of a list that has no number has a label without one, in the colours and the font of the text
+on TestRtfLabelOfALineWithoutANumber
+   local tText, tLabel
+   MakeFields
+   set the text of field "From" to "one" & return & "two"
+   set the listStyle of line 1 of field "From" to "skip"
+   put the rtfText of field "From" into tText
+   put char offset("{\listtext", tText) to -1 of tText into tText
+   put char 1 to offset("}", tText) of tText into tLabel
+   delete char 1 to the number of chars of tLabel of tText
+   repeat for each item tText in "\cb,\chcbpat,\b,\i"
+      TestAssert "nothing that the text has not:" && tText, tText is not in tLabel
+   end repeat
+   set the rtfText of field "To" to the rtfText of field "From"
+   TestAssertIs "the line again", the listStyle of line 1 of field "To", "skip"
+end TestRtfLabelOfALineWithoutANumber
+
+-- A link and a name that have the same text are two things, also side by side
+on TestRtfALinkBesideAName
+   MakeFields
+   set the text of field "From" to "abcd"
+   set the textStyle of char 2 of field "From" to "link"
+   set the linkText of char 2 to 3 of field "From" to "there"
+   set the textStyle of char 3 of field "From" to "bold"
+   set the rtfText of field "To" to the rtfText of field "From"
+   TestAssertIs "the link", the textStyle of char 2 of field "To" & slash & the linkText of char 2 of field "To", "link/there"
+   TestAssertIs "the name", the textStyle of char 3 of field "To" & slash & the linkText of char 3 of field "To", "bold/there"
+   TestAssertIs "the text", the text of field "To", "abcd"
+end TestRtfALinkBesideAName
