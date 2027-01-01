@@ -52,6 +52,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "parentscript.h"
 #include "scriptresult.h"
 #include "stackfileformat.h"
+#include "templateobjects.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -1153,6 +1154,13 @@ IO_stat OXTStack::saveas(const OXTStringRef p_fname, uint32_t p_version)
 	if (curcard == nil)
 	{
 		OXTScriptResultSet("stack does not have a card");
+		return IO_ERROR;
+	}
+
+	// OXT-Beyond: nor is a templateStack that a script made a card in
+	if (this == OXTTemplatesGetStack())
+	{
+		OXTScriptResultSet("can't save the templateStack");
 		return IO_ERROR;
 	}
 

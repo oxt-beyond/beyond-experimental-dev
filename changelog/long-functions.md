@@ -2,5 +2,6 @@
 - The `rtfText` of a field in which "skip" is the only `listStyle` names the field's own font, size and colors for those lines. It named ones that were never set (oxt-beyond/beyond-experimental-dev#0)
 - A button whose label has more than 65,535 lines no longer hangs the engine when it is drawn (oxt-beyond/beyond-experimental-dev#0)
 - `card 1 of url x` and other objects of a URL that name no stack in it give an error, which `try` can catch, and `there is a` says false. They ended the engine (oxt-beyond/beyond-experimental-dev#0)
+- `stack "a" of the templateStack`, and a stack or a clip that is looked for in the templateStack by its id, give an error, which `try` can catch, and `there is a` says false. `save the templateStack as x`, once a script made a card in it, puts the reason into `the result`. They ended the engine (oxt-beyond/beyond-experimental-dev#0)
 - `binaryEncode` with a count that is larger than any data can be gives error 1. It ended the engine (oxt-beyond/beyond-experimental-dev#0)
 - Tests: what odd scripts, references to objects, damaged HyperCard stacks, RTF, HTML and events from the window give is held by more tests (oxt-beyond/beyond-experimental-dev#0)
