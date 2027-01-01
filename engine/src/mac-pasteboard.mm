@@ -53,6 +53,8 @@ void OXTPlatformDoDragDrop(OXTPlatformWindowRef p_window, OXTPlatformAllowedDrag
 		t_bitmap . height = 1;
 		t_bitmap . stride = 4;
 		t_bitmap . data = &t_pixel;
+		// OXT-Beyond: The dot is clear. (Nothing said so, and then it could be a black one)
+		t_bitmap . has_transparency = t_bitmap . has_alpha = true;
 		
 		if (!OXTImageBitmapToCGImage(&t_bitmap, true, false, t_cg_image))
 		{

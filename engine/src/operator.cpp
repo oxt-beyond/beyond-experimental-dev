@@ -538,15 +538,6 @@ void OXTMinus::eval_ctxt(OXTExecContext &ctxt, OXTExecValue &r_value)
     OXTExecTypeRelease(t_right);
 }
 
-void OXTPow::eval_ctxt(OXTExecContext &ctxt, OXTExecValue &r_value)
-{
-    // OXT-Beyond: 2^2^2^... is 2^(2^(2^...
-    if (OXTExecIsTooDeep(ctxt))
-        return;
-    
-    OXTBinaryOperatorCtxt::eval_ctxt(ctxt, r_value);
-}
-
 ///////////////////////////////////////////////////////////////////////////////
 //
 //  Miscellaneous operators
@@ -554,10 +545,6 @@ void OXTPow::eval_ctxt(OXTExecContext &ctxt, OXTExecValue &r_value)
 
 void OXTGrouping::eval_ctxt(OXTExecContext &ctxt, OXTExecValue &r_value)
 {
-    // OXT-Beyond: 1+(1+(1+...
-    if (OXTExecIsTooDeep(ctxt))
-        return;
-    
     if (right != NULL)
     {
         if (!ctxt . EvaluateExpression(right, EE_GROUPING_BADRIGHT, r_value))
