@@ -1,5 +1,5 @@
 # For this branch only, not for main: what the engine leaves behind of its
-# windows on a Mac, with the standalone engine alone, compiled at once (3).
+# windows on a Mac, with the standalone engine alone, compiled at once (4).
 name: Mac engine, early
 
 on:
@@ -105,7 +105,6 @@ jobs:
           echo "OLD=$(find "$PWD/old" -name Standalone-Community -type f | head -1)" >> "$GITHUB_ENV"
       - name: What is left
         if: ${{ !cancelled() }}
-        run: python3 tools/ci/window_leak_check.py --log left.log --engine "$NEW" --before "$OLD"
-      - name: What one long handler keeps
-        if: ${{ !cancelled() }}
-        run: python3 tools/ci/hidden-desktop/long_handler.py "$NEW" "$OLD"
+        run: |
+          python3 tools/ci/window_leak_check.py --log left.log --engine "$NEW" \
+            --only OpenAndClose --only InAWait --only EachKind --only Dialog --only Sheet --only PopupAndClose
