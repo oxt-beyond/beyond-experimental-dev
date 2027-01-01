@@ -723,6 +723,48 @@ on TestCanvasLettersOfHugeSize
    TestAssert "no memory for what does not show:" && tBefore && tAfter, tAfter - tBefore < 100000
 end TestCanvasLettersOfHugeSize
 
+-- And letters that are pictures, as emoji are: the edges of a very wide one are where no integer
+-- reaches
+on TestCanvasPicturesOfHugeSize
+   TestSkipIfNot "ui"
+   TestSkipIfNot "platform", "Linux"
+   local tFile, tScale
+   put TestGetEngineRepositoryPath() & "/tools/ci/tests/thirdparty/fonts/oxt-tiny-colour.ttf.fixture" into tFile
+   start using font file tFile
+   repeat for each item tScale in "1,1000,1e6"
+      -- (a square that is red where the line begins that letters stand on)
+      DrawLarge ListOf("transform", ListOf(tScale, 0, 0, 1, 50, 40)), ColorStep(0,0,0), ListOf("font", "Oxt Tiny Colour", 24), ListOf("text", numToCodepoint(57344), ListOf(0,0))
+      TestAssertIs "a picture" && tScale && "times as wide is where it begins", PixelAt(52, 41), kRed
+      TestAssertIs "and not before that", PixelAt(48, 41), kNone
+   end repeat
+   repeat for each item tScale in "1000,1e6,1e9,1e12,1e20"
+      DrawLarge ListOf("transform", ListOf(tScale, 0, 0, 1, 50, 40)), ColorStep(0,0,0), ListOf("font", "Oxt Tiny Colour", 24), ListOf("text", numToCodepoint(57344), ListOf(0,0))
+      TestAssertIs "a picture" && tScale && "times as wide", the number of bytes of sPixels, 100 * 80 * 4
+      DrawLarge ListOf("transform", ListOf(tScale, 0, 0, tScale, 50, 40)), ColorStep(0,0,0), ListOf("font", "Oxt Tiny Colour", 24), ListOf("text", numToCodepoint(57344), ListOf(0,0))
+      TestAssertIs "a picture" && tScale && "times as large", the number of bytes of sPixels, 100 * 80 * 4
+   end repeat
+   stop using font file tFile
+end TestCanvasPicturesOfHugeSize
+
+-- And long lines of them, and lines that begin far away: the numbers for where a letter is, and
+-- where a gradient begins, have room for that
+on TestCanvasLongLinesOfHugeLetters
+   TestSkipIfNot "ui"
+   TestSkipIfNot "platform", "Linux"
+   local tCount, tText
+   repeat for each item tCount in "80,130,190"
+      put empty into tText
+      repeat tCount times
+         put "L" after tText
+      end repeat
+      DrawLarge ListOf("translate", ListOf(50,40)), ColorStep(0,0,0), ListOf("font", "Helvetica", 60000), ListOf("text", tText, ListOf(0,0))
+      TestAssertIs "a line of" && tCount && "letters", the number of bytes of sPixels, 100 * 80 * 4
+   end repeat
+   DrawLarge ListOf("clip", ListOf(10,0,90,80)), ListOf("transform", ListOf(1e8, 0, 0, 1, -3e9, 40)), ListOf("gradient", "linear", ListOf(0,0), ListOf(20,0), ListOf(0,20), RedToBlue()), \
+         ListOf("font", "Helvetica", 24), ListOf("text", "LLLL", ListOf(0,0))
+   TestAssertIs "a line that begins far away", the number of bytes of sPixels, 100 * 80 * 4
+end TestCanvasLongLinesOfHugeLetters
+
 -- The most memory that the engine has had, in KB
 private function MostMemory
    return word 2 of shell("grep VmHWM /proc/" & the processId & "/status")
