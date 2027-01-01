@@ -2,7 +2,8 @@
 # What players do with a film on a Mac: the newest release and the engine with the changes
 cd "$(dirname "$0")/.."; sw_vers -productVersion; W=/tmp/w; mkdir -p $W/films $W/release; df -h / | tail -1
 clang++ -std=c++17 -fobjc-arc -Wall -Wno-deprecated-declarations tools/ci/mac-film.mm -o $W/film -framework AVFoundation -framework CoreMedia -framework CoreVideo -framework Foundation || exit 1
-time $W/film $W/films/film.mov 3 sound pictures; $W/film $W/films/sound.mov 3 sound; $W/film $W/films/silent.mov 3 pictures; ls -la $W/films
+lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+for f in 'film sound pictures' 'sound sound' 'silent pictures'; do set -- $f; n=$1; shift; lim 130 $W/film $W/films/$n.mov 3 "$@"; echo "$n: $?"; done; ls -la $W/films
 echo "no film" > $W/films/text.mov
 python3 - <<'PY'
 import math, struct, wave
@@ -13,8 +14,7 @@ for f in film sound silent; do mdls -name kMDItemDurationSeconds -name kMDItemCo
 for t in $(gh release list --repo SethMorrowSoftware/beyond-experimental --exclude-drafts --limit 30 --json tagName --jq '.[].tagName' | grep -E '^v[0-9]'); do gh release download "$t" --repo SethMorrowSoftware/beyond-experimental --pattern '*-mac-universal-binaries.tar.xz' --dir $W/release && { echo "release $t"; break; }; done
 tar -xJf $W/release/*-mac-universal-binaries.tar.xz -C $W/release; R=$W/release/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
 N=_build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community; ls -la $R $N
-lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-for e in "$R" "$N"; do [ -x "$e" ] || continue; echo "=== $e"; lim 400 python3 probe/players.py "$e" $W/films; done
+for e in "$R" "$N"; do [ -x "$e" ] || continue; echo "=== $e"; lim 400 python3 probe/players.py "$e" $W/films; echo "ended with $?"; pkill -f Standalone-Community; done
 ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -5; for f in $(ls -t ~/Library/Logs/DiagnosticReports/Standalone* 2>/dev/null | head -3); do python3 - "$f" <<'PY'
 import json, sys
 head, _, body = open(sys.argv[1]).read().partition('\n'); d = json.loads(body); print('---', sys.argv[1], d.get('exception'), d.get('termination', {}).get('indicator'), d.get('asi'))
