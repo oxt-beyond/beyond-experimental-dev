@@ -334,6 +334,20 @@ void OXTStack::removefromcards(OXTGroup *p_group, OXTCard *p_except)
 		removefromcardsof(savecards, p_group, p_except);
 }
 
+// (Not while a group is edited)
+void OXTStack::resetidoncards(uint4 p_old_id, uint4 p_new_id)
+{
+	if (cards == NULL)
+		return;
+	OXTCard *t_card = cards;
+	do
+	{
+		t_card->resetid(p_old_id, p_new_id);
+		t_card = t_card->next();
+	}
+	while (t_card != cards);
+}
+
 void OXTStack::removecontentsfromcards(OXTGroup *p_group, OXTCard *p_other)
 {
 	OXTControl *t_controls = p_group->getfirstcontrol();
