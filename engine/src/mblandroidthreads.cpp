@@ -25,6 +25,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "objdefs.h"
 #include "parsedef.h"
 
+#include "scriptflow.h"
+#include "uidc.h"
 #include "wakeup.h"
 
 #include "mblandroidutil.h"
@@ -443,6 +445,17 @@ void OXTAndroidEngineThreadEnd(void)
 bool OXTAndroidEngineIsRunning(void)
 {
 	return s_engine_running;
+}
+
+// (mblandroidutil.h)
+bool OXTAndroidWaitForAnswer(bool p_dispatch, double p_seconds)
+{
+	OXTscreen -> wait(p_seconds, p_dispatch, True);
+	if (OXTAndroidEngineIsRunning())
+		return true;
+
+	OXTExitToTop::SetAsked(true);
+	return false;
 }
 
 void OXTAndroidEngineSetOpen(bool p_open)

@@ -32,7 +32,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "notify.h"
 #include "eventqueue.h"
 #include "redraw.h"
-#include "scriptflow.h"
 #include "exec-interface.h"
 
 #include "mbldc.h"
@@ -329,16 +328,6 @@ Boolean OXTScreenDC::wait(real8 duration, Boolean dispatch, Boolean anyevent)
     OXTDeletedObjectsLeaveWait(dispatch);
     
 	return abort;
-}
-
-bool OXTAndroidWaitForAnswer(bool p_dispatch, double p_seconds)
-{
-	OXTscreen -> wait(p_seconds, p_dispatch, True);
-	if (OXTAndroidEngineIsRunning())
-		return true;
-
-	OXTExitToTop::SetAsked(true);
-	return false;
 }
 
 // MW-2011-08-16: [[ Wait ]] This is a no-op on Android at the moment.
