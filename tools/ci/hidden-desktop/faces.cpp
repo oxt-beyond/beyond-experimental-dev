@@ -1,6 +1,7 @@
 // Branch only, a try: whether DirectWrite gives the same font face for each text layout
 #include <windows.h>
 #include <dwrite.h>
+#pragma comment(lib, "dwrite")
 #include <cmath>
 #include <cstdio>
 #include <set>
@@ -42,7 +43,10 @@ static void draw(IDWriteFactory *p_factory, const wchar_t *p_name, int p_weight,
 int main()
 {
 	IDWriteFactory *t_factory = nullptr;
-	if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), (IUnknown **)&t_factory)))
+	setvbuf(stdout, nullptr, _IONBF, 0);
+	HRESULT t_result = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), (IUnknown **)&t_factory);
+	printf("factory: %08lx\n", (unsigned long)t_result);
+	if (FAILED(t_result))
 		return 1;
 	struct { const wchar_t *name; int weight, style; } t_fonts[] = {
 		{L"Segoe UI", 400, 0}, {L"Segoe UI", 700, 0}, {L"Segoe UI", 400, 2}, {L"Tahoma", 400, 0}, {L"Tahoma", 400, 2},

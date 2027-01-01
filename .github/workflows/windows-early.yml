@@ -1,5 +1,5 @@
 # For this branch only, not for main: whether DirectWrite gives the same font
-# face for each layout of a text on Windows (7).
+# face for each layout of a text on Windows (8).
 name: Windows engine, early
 
 on:
@@ -25,7 +25,9 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@v7
-      - run: |
-          g++ -std=c++17 -static tools/ci/hidden-desktop/faces.cpp -o faces.exe -ldwrite
-          if ($LASTEXITCODE -ne 0) { throw 'not built' }
-          ./faces.exe
+      - shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          cl /nologo /std:c++17 /EHsc tools\ci\hidden-desktop\faces.cpp /Fe:faces.exe
+          if errorlevel 1 exit /b 1
+          faces.exe
