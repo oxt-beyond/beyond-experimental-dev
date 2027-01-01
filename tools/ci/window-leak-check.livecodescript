@@ -356,16 +356,17 @@ end caseControls
 
 on caseEffectsBefore
    openOne "One", "100,100,400,300"
+   set the effectRate to 20
 end caseEffectsBefore
 
 on caseEffects
    set the defaultStack to "One"
    lock screen for visual effect
    set the backgroundColor of card 1 of stack "One" to "255,0,0"
-   unlock screen with visual effect dissolve very fast
+   unlock screen with visual effect dissolve
    lock screen for visual effect
    set the backgroundColor of card 1 of stack "One" to "0,255,0"
-   unlock screen with visual effect wipe left very fast
+   unlock screen with visual effect wipe left
    set the defaultStack to the short name of me
 end caseEffects
 
