@@ -305,7 +305,8 @@ class CheckTarget(unittest.TestCase):
         # C++ does not have; nothing had compiled it there. So they are for
         # Linux only, for the Mac only (test_mac_files.cpp), or for all but
         # Windows (test_system-file.cpp)
-        guard = re.compile(r'.*__linux__|\s*#\s*if(def\s+|\s+defined\s*\(?\s*)(TARGET_PLATFORM_MACOS_X|_MACOSX)\b'
+        guard = re.compile(r'.*__linux__|\s*#\s*if\s+defined\s*\(\s*_LINUX_(DESKTOP|SERVER)\b'
+                           r'|\s*#\s*if(def\s+|\s+defined\s*\(?\s*)(TARGET_PLATFORM_MACOS_X|_MACOSX)\b'
                            r'|\s*#\s*if\s+!\s*defined\s*\(?\s*__WINDOWS__\b')
         for folder in ('engine/test', 'libfoundation/test'):
             for name in sorted(os.listdir(os.path.join(REPO, folder))):
