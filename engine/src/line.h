@@ -24,6 +24,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #ifndef	LINE_H
 #define	LINE_H
 
+#include <math.h>
+
 #include "dllst.h"
 #include "field.h"
 
@@ -73,14 +75,25 @@ public:
 	void makedirty();
 	void clean();
 	void getindex(uint2 &i, uint2 &l);
-	int32_t getwidth();
-    coord_t GetAscent() const;
-    coord_t GetDescent() const;
-    coord_t GetLeading() const;
-    coord_t GetHeight() const;
+
+	// (The size of each line is asked for when any text of the field changes: these are
+	// here for the compiler to put them where they are asked for.)
+	int32_t getwidth()
+	{
+		// AL-2014-10-21: [[ Bug 13403 ]] Returned line width as integer needs to be rounded up
+		return OXTFieldPlaceFromReal(ceil(width));
+	}
+    coord_t GetAscent() const {return m_ascent;}
+    coord_t GetDescent() const {return m_descent;}
+    coord_t GetLeading() const {return m_leading;}
+    coord_t GetHeight() const {return GetAscent() + GetDescent() + GetLeading();}
     // OXT-Beyond: how much lower the next line of the paragraph is, in whole pixels: the fixed
     // height of the field's lines, if it has one (it is 0 else)
-    int32_t GetHeightInParagraph(uint2 p_fixed_height) const;
+    int32_t GetHeightInParagraph(uint2 p_fixed_height) const
+    {
+        return p_fixed_height != 0 ? p_fixed_height : OXTFieldPlaceFromReal(ceilf(GetHeight()));
+    }
+
 	void clearzeros(OXTBlock*& p_list);
 	// MW-2012-02-10: [[ FixedTable ]] Set the width of the line explicitly.
 	void setwidth(int32_t new_width);

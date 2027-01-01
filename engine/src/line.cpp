@@ -353,37 +353,6 @@ void OXTLine::GetRange(findex_t &i, findex_t &l)
 	l = j + l - i;
 }
 
-int32_t OXTLine::getwidth()
-{
-    // AL-2014-10-21: [[ Bug 13403 ]] Returned line width as integer needs to be rounded up
-	return OXTFieldPlaceFromReal(ceil(width));
-}
-
-coord_t OXTLine::GetAscent() const
-{
-    return m_ascent;
-}
-
-coord_t OXTLine::GetDescent() const
-{
-    return m_descent;
-}
-
-coord_t OXTLine::GetLeading() const
-{
-    return m_leading;
-}
-
-coord_t OXTLine::GetHeight() const
-{
-    return GetAscent() + GetDescent() + GetLeading();
-}
-
-int32_t OXTLine::GetHeightInParagraph(uint2 p_fixed_height) const
-{
-    return p_fixed_height != 0 ? p_fixed_height : OXTFieldPlaceFromReal(ceilf(GetHeight()));
-}
-
 // MW-2012-02-10: [[ FixedTable ]] In fixed-width table mode the paragraph needs to
 //   explicitly set the width of the table.
 void OXTLine::setwidth(int32_t p_new_width)

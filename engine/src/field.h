@@ -471,7 +471,7 @@ public:
 	int32_t getcontentx(void) const;
 	int32_t getcontenty(void) const;
 	int32_t gettexty(void) const;
-	int32_t getfirstindent(void) const;
+	int32_t getfirstindent(void) const {return indent;}
 	int32_t getfixedheight(void) const { return fixedheight; }
     
     OXTTextDirection gettextdirection() const { return text_direction; }

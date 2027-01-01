@@ -328,12 +328,6 @@ int32_t OXTField::getlayoutwidth(void) const
 	return OXTU_max(getfwidth() - (leftmargin + rightmargin), 1);
 }
 
-// MW-2012-01-25: [[ ParaStyles ]] Return the indent set at the field level.
-int32_t OXTField::getfirstindent(void) const
-{
-	return indent;
-}
-
 int32_t OXTField::gettexty(void) const
 {
 	return texty;
