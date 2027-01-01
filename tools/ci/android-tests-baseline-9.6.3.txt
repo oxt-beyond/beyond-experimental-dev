@@ -480,6 +480,7 @@ lcs: core/field/rtf-round-trips: TestRtfSpaceInsideOfABorder  # 9.6.3 does not k
 lcs: core/field/rtfText: TestRtfBytesThatAreNoCharacter  # 9.6.3 reads RTF in any code page as Windows 1252 on Android; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/field/rtfText: TestRtfDataOfAnyLength  # 9.6.3's engine hangs on an RTF text with \bin0; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/rtfText: TestRtfInCodePages  # 9.6.3 reads RTF in any code page as Windows 1252 on Android; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/field/rtfText: TestRtfOfLongTexts  # 9.6.3 reads RTF in any code page as Windows 1252 on Android, and the app can stop; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/rtfText: TestRtfOfComplexScripts  # 9.6.3 writes no font and size for the characters of complex scripts into RTF; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/rtfText: TestRtfOfComplexScriptsWithStyles  # 9.6.3 writes no font and size for the characters of complex scripts into RTF; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/scrollbar-drag: TestScrollbarDragChangesTheText  # 9.6.3 stops when a scrollbarDrag handler deletes, closes or leaves what scrolls; fixed in OXT-Beyond's engine (December 2026)
@@ -1157,6 +1158,7 @@ lcs: core/strings/nativize: TestNativeTextOfComposedCharacters  # 9.6.3 corrupts
 lcs: core/strings/nativize: TestNativeTextWithUnmappableCharacter  # 9.6.3 corrupts text that composes to native characters, fixed in #694
 lcs: core/strings/natural-text: TestOffsetsAfterParagraphsLeftOut  # 9.6.3 counts from the wrong place in a text that is not native; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/old-encodings: TestAccentsInANSI  # 9.6.3 gives nothing for uniDecode with "ANSI" on Android; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/strings/old-encodings: TestUniDecodeOfLettersThatAreNotThere  # 9.6.3 can stop the app in this test on Android; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/strings/old-encodings: TestUniDecodeWithAnEncoding  # 9.6.3 gives nothing for uniDecode with "ANSI" on Android; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/regex-patterns: TestRegexMistakes  # 9.6.3 takes a mistake far into a pattern for "no match"; an error again in OXT-Beyond's engine (December 2026)
 lcs: core/strings/regex-patterns: TestRegexNoLongerMistakes  # 9.6.3's older PCRE cannot read these patterns; OXT-Beyond's engine has PCRE2 (December 2026)
