@@ -252,6 +252,8 @@ bool OXTLoadableImageRep::EnsureFrames()
 		if (t_premultiplied)
 		{
 			t_success = ConvertToOXTGFrames(t_frames, t_frame_count, t_premultiplied);
+			if (!t_success)
+				OXTImageFreeFrames(t_frames, t_frame_count);
 		}
 		else
 		{
@@ -282,19 +284,15 @@ bool OXTLoadableImageRep::EnsureImageFrames()
 	if (m_frames != nil)
 		return true;
 	
-	bool t_success;
-	t_success = true;
+	if (ConvertToOXTGFrames(m_bitmap_frames, m_frame_count, m_frames_premultiplied))
+		return true;
 	
-	if (t_success)
-		t_success = ConvertToOXTGFrames(m_bitmap_frames, m_frame_count, m_frames_premultiplied);
+	// (The frames before the one that failed have given their pixels away. All
+	// of them are read again when they are asked for the next time)
+	OXTImageFreeFrames(m_bitmap_frames, m_frame_count);
+	m_bitmap_frames = nil;
 	
-	if (t_success)
-	{
-		OXTImageFreeFrames(m_bitmap_frames, m_frame_count);
-		m_bitmap_frames = nil;
-	}
-	
-	return t_success;
+	return false;
 }
 
 bool OXTImageBitmapCreateWithPixels(void *p_pixels, uint32_t p_stride, uint32_t p_width, uint32_t p_height, OXTImageBitmap *&r_bitmap)
@@ -379,7 +377,14 @@ bool OXTLoadableImageRep::EnsureBitmapFrames()
 		OXTBitmapFrame *t_frames = nil;
 		uindex_t t_frame_count = 0;
 		bool t_premultiplied;
-		if (!LoadImageFrames(t_frames, t_frame_count, t_premultiplied))
+
+		// (Frames that are made from those of another picture bring these into
+		// the cache, which may let go of the image frames here to make room)
+		m_lock_count++;
+		bool t_loaded = LoadImageFrames(t_frames, t_frame_count, t_premultiplied);
+		m_lock_count--;
+
+		if (!t_loaded)
 			return false;
 
 		if (IsLikeImageFrames(t_frames, t_frame_count))

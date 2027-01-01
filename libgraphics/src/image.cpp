@@ -74,26 +74,27 @@ bool OXTGImageCreateWithSkBitmap(const SkBitmap &p_bitmap, OXTGImageRef &r_image
 
 bool OXTGImageCreateWithRaster(const OXTGRaster &p_raster, OXTGPixelOwnershipType p_ownership, OXTGImageRef &r_image)
 {
-	bool t_success;
-	t_success = true;
-	
-	__OXTGImage *t_image;
-	t_image = nil;
-	
-	SkBitmap t_bitmap;
-	
-	if (t_success)
-		t_success = OXTGRasterToSkBitmap(p_raster, p_ownership, t_bitmap);
-	
-	if (t_success)
-		t_success = OXTGImageCreateWithSkBitmap(t_bitmap, t_image);
-	
-	if (t_success)
-		r_image = t_image;
-	else
+	// What the image needs for itself comes first. If that failed once the
+	// pixels are its own they would go with it, and the caller, who has them
+	// after a failure, would free them again.
+	__OXTGImage *t_image = nil;
+	if (!OXTMemoryNew(t_image))
+		return false;
+
+	t_image->bitmap = new (nothrow) SkBitmap;
+	if (t_image->bitmap == nil || !OXTGRasterToSkBitmap(p_raster, p_ownership, *t_image->bitmap))
+	{
+		delete t_image->bitmap;
 		OXTMemoryDelete(t_image);
-	
-	return t_success;	
+		return false;
+	}
+
+	t_image->bitmap->lockPixels();
+	t_image->is_valid = true;
+	t_image->references = 1;
+	r_image = t_image;
+
+	return true;
 }
 
 bool OXTGImageCreateWithRasterAndRelease(const OXTGRaster &p_raster, OXTGImageRef &r_image)
