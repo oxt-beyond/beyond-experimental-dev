@@ -283,6 +283,13 @@ OXTObject::OXTObject(const OXTObject &oref)
     OXTDeletedObjectsOnObjectCreated(this);
 }
 
+bool OXTObject::hasroomforcopy(void)
+{
+	size_t t_largest = 0;
+	size_t t_size = getsizeofcopy(t_largest);
+	return OXTMemoryHasRoomFor(t_size, t_largest);
+}
+
 OXTObject::~OXTObject()
 {
     OXTAssert(!m_in_id_cache);
@@ -312,7 +319,7 @@ OXTObject::~OXTObject()
 	}
 
 	OXTMemoryDeleteArray(patterns);
-	deletepropsets();
+	deletepropsets(props);
 	OXTValueRelease(tooltip);
     
     // If this object is a parent-script make sure we flush it from the table.
@@ -3281,6 +3288,9 @@ static bool compute_objectshape_mask(OXTObject *p_object, const OXTObjectShape& 
 
 	delete t_gfxcontext;
 	OXTGContextRelease(t_context);
+
+	// (Without all of what there is to see, this can be wrong about what touches what)
+	OXTOrTellIfNoMemory(false);
 
 	// IM-2013-08-15: [[ ResIndependence ]] Use bitmap as soft mask instead of extracting sharp mask
 	r_mask . temp_bitmap = t_snapshot;

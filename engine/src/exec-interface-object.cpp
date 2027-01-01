@@ -3861,66 +3861,84 @@ void OXTObject::GetCustomPropertySets(OXTExecContext& ctxt, uindex_t& r_count, O
 
 void OXTObject::SetCustomPropertySets(OXTExecContext& ctxt, uindex_t p_count, OXTStringRef* p_propsets)
 {
-	OXTObjectPropertySet *newprops = nil;
-	OXTObjectPropertySet *newp = nil;
+	// What needs memory comes first: a new set for each name, and the one without a name. So
+	// either the list becomes what the script says, or it stays as it is. (When there was no
+	// memory for a name halfway, the sets of the names after it were gone with what they held.)
+	OXTObjectPropertySet *newprops = nil, *newp = nil, *t_default = nil;
 	bool t_success;
 	t_success = true;
-
 	for (uindex_t i = 0; i < p_count && t_success; i++)
-	{		
+	{
 		OXTNewAutoNameRef t_name;
-		t_success = OXTNameCreate(p_propsets[i], &t_name);
-		
-		if (t_success)
-		{
-			OXTObjectPropertySet *lp = nil;
-			OXTObjectPropertySet *p = props;
-			while (p != nil && !p->hasname(*t_name))
-			{
-				lp = p;
-				p = p->getnext();
-			}
-			if (p == nil)
-				OXTMust(OXTObjectPropertySet::createwithname(*t_name, p));
-			else
-			{
-				if (p == props)
-					props = props->getnext();
-				else
-					lp->setnext(p->getnext());
-				p->setnext(NULL);
-			}
-			if (newprops == NULL)
-				newprops = p;
-			else
-				newp->setnext(p);
-			newp = p;
-		}
+		OXTObjectPropertySet *t_set = nil;
+		t_success = OXTMemoryHasRoom() &&
+				OXTNameCreate(p_propsets[i], &t_name) &&
+				OXTObjectPropertySet::createwithname(*t_name, t_set);
+		if (!t_success)
+			break;
+		if (newprops == nil)
+			newprops = t_set;
+		else
+			newp->setnext(t_set);
+		newp = t_set;
+	}
+	if (t_success && newprops != nil)
+		t_success = OXTObjectPropertySet::createwithname(kOXTEmptyName, t_default);
+	if (!t_success)
+	{
+		deletepropsets(newprops);
+		ctxt . Throw();
+		return;
 	}
 
-	bool gotdefault = false;
+	// The sets that are there already take the places of the new ones of their names
+	OXTObjectPropertySet *t_before = nil;
+	for (OXTObjectPropertySet *t_new = newprops; t_new != nil; t_new = t_before->getnext())
+	{
+		OXTObjectPropertySet *lp = nil;
+		OXTObjectPropertySet *p = props;
+		while (p != nil && !p->hasname(t_new->getname()))
+		{
+			lp = p;
+			p = p->getnext();
+		}
+		if (p != nil)
+		{
+			if (p == props)
+				props = props->getnext();
+			else
+				lp->setnext(p->getnext());
+			p->setnext(t_new->getnext());
+			if (t_before == nil)
+				newprops = p;
+			else
+				t_before->setnext(p);
+			delete t_new;
+			t_new = p;
+		}
+		t_before = t_new;
+	}
+
 	while (props != nil)
 	{
-		// (What was taken out of this list for the new one is not in it any more)
-		OXTAssert(props != newprops);
 		OXTObjectPropertySet *sp = props->getnext();
 		if (props->hasname(kOXTEmptyName))
 		{
+			delete t_default;
+			t_default = nil;
 			props->setnext(newprops);
 			newprops = props;
-			gotdefault = true;
 		}
 		else
 			delete props;
 		props = sp;
 	}
-	if (!gotdefault && newprops != NULL)
+	if (t_default != nil)
 	{
-		OXTMust(OXTObjectPropertySet::createwithname(kOXTEmptyName, props));
-		props->setnext(newprops);
+		t_default->setnext(newprops);
+		newprops = t_default;
 	}
-	else
-		props = newprops;
+	props = newprops;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -4505,12 +4523,8 @@ void OXTObject::SetCustomKeysElement(OXTExecContext& ctxt, OXTNameRef p_index, O
         return;
     }
 
-    OXTMust(ensurepropset(p_index, true, t_propset));
-    if (!t_propset -> restrict(p_string))
-    {
+    if (!ensurepropset(p_index, true, t_propset) || !t_propset -> restrict(p_string))
         ctxt . Throw();
-        return;
-    }
 }
 
 void OXTObject::SetCustomProperties(OXTExecContext& ctxt, OXTValueRef p_array)
@@ -4528,8 +4542,7 @@ void OXTObject::SetCustomPropertiesElement(OXTExecContext& ctxt, OXTNameRef p_in
         return;
     }
     
-    OXTMust(ensurepropset(p_index, true, t_propset));
-    if (!t_propset -> store((OXTArrayRef)p_array))
+    if (!ensurepropset(p_index, true, t_propset) || !t_propset -> store((OXTArrayRef)p_array))
         ctxt . Throw();
 }
 
@@ -4968,7 +4981,11 @@ void OXTObject::GetRevAvailableVariables(OXTExecContext& ctxt, OXTNameRef p_key,
     
     Exec_stat t_status;
     OXTNewAutoNameRef t_name;
-    OXTMust(OXTNameCreate(*t_handler_name, &t_name));
+    if (!OXTNameCreate(*t_handler_name, &t_name))
+    {
+        ctxt . Throw();
+        return;
+    }
     // The handler list class allows us to locate the handler, just return empty if it can't be found.
     OXTHandler *t_handler;
     t_status = gethandlers() -> findhandler(t_handler_type, *t_name, t_handler);

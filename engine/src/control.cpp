@@ -654,6 +654,12 @@ OXTControl *OXTControl::clone(Boolean attach, Object_pos p, bool invisible)
 	return NULL;
 }
 
+size_t OXTControl::getsizeofcarddata(uint4 p_card_id, size_t& x_largest)
+{
+	// (Whether it is hilited there)
+	return 64;
+}
+
 OXTControl *OXTControl::findnum(Chunk_term type, uint2 &num)
 {
 	if ((type == gettype() || type == CT_LAYER) && num-- == 0)
