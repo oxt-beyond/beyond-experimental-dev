@@ -53,31 +53,67 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "context.h"
 
+#include <algorithm>
+
+// The one of a list that is for a card, if there is one
+static OXTCdata *OXTFieldFindCardData(OXTCdata *p_list, uint4 p_card)
+{
+	OXTCdata *t_data = p_list;
+	if (t_data != NULL)
+		do
+		{
+			if (t_data->getid() == p_card)
+				return t_data;
+			t_data = t_data->next();
+		}
+		while (t_data != p_list);
+	return NULL;
+}
+
 OXTCdata *OXTField::getcarddata(OXTCdata *&list, uint4 parid, Boolean create)
 {
 	if (flags & F_SHARED_TEXT)
 		parid = 0;
-	OXTCdata *foundptr = NULL;
-	if (list != NULL)
-	{
-		OXTCdata *tptr = list;
-		do
-		{
-			if (tptr->getid() == parid)
-			{
-				foundptr = tptr;
-				break;
-			}
-			tptr = tptr->next();
-		}
-		while (tptr != list);
-	}
+	OXTCdata *foundptr = OXTFieldFindCardData(list, parid);
 	if (foundptr == NULL && create)
 	{
 		foundptr = new (nothrow) OXTCdata(parid);
 		foundptr->appendto(list);
 	}
 	return foundptr;
+}
+
+// Closes the text of a card when it is open besides the one that is shown
+void OXTField::closetextof(uint4 p_card)
+{
+	std::vector<uint4>::iterator t_other = std::find(m_other_texts.begin(), m_other_texts.end(), p_card);
+	if (t_other == m_other_texts.end())
+		return;
+	m_other_texts.erase(t_other);
+	// (It can be gone. And when a handler has gone back to the card, it is also the one that
+	// is shown: that one is open twice)
+	OXTCdata *t_data = OXTFieldFindCardData(fdata, p_card);
+	if (t_data != NULL)
+		closeparagraphs(t_data == fdata ? paragraphs : t_data->getparagraphs());
+}
+
+// Closes the text of a card that has closed, while the field is still open for another one
+void OXTField::closeothertext(void)
+{
+	if (m_other_texts.empty())
+		return;
+	uint4 t_closed = m_other_texts.back();
+	if (m_other_texts.size() > 1)
+		for (uint4 t_id : m_other_texts)
+		{
+			OXTCard *t_card = getstack()->findcardbyid(t_id);
+			if (t_card == NULL || !t_card->getopened())
+			{
+				t_closed = t_id;
+				break;
+			}
+		}
+	closetextof(t_closed);
 }
 
 void OXTField::openparagraphs()

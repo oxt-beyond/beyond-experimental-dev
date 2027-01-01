@@ -143,8 +143,8 @@ void OXTField::givebackfound(OXTField *p_field)
 OXTField::OXTField()
 {
 	flags |= F_FIXED_HEIGHT | F_TRAVERSAL_ON;
-	fdata = oldfdata = scrolls = NULL;
-	oldparagraphs = paragraphs = NULL;
+	fdata = scrolls = NULL;
+	paragraphs = NULL;
 	curparagraph = focusedparagraph = NULL;
 	textx = texty = 0;
 	textheight = textwidth = 0;
@@ -175,8 +175,8 @@ OXTField::OXTField()
 
 OXTField::OXTField(const OXTField &fref) : OXTControl(fref)
 {
-	fdata = oldfdata = scrolls = NULL;
-	oldparagraphs = paragraphs = NULL;
+	fdata = scrolls = NULL;
+	paragraphs = NULL;
 	curparagraph = focusedparagraph = NULL;
 	textx = texty = 0;
 	textheight = textwidth = 0;
@@ -375,10 +375,15 @@ void OXTField::open()
 		hscrollbar->open();
 	if (vscrollbar != NULL && !getstate(CS_FOREIGN_VSCROLLBAR))
 		vscrollbar->open();
+	// The text of the card that the stack leaves, which stays open until that closes
+	OXTParagraph *t_left_text = NULL;
+	uint4 t_left_card = 0;
 	if (opened > 1)
 	{
-		oldparagraphs = paragraphs;
-		oldfdata = fdata;
+		t_left_text = paragraphs;
+		t_left_card = fdata->getid();
+		if (paragraphs != NULL)
+			fdata->setparagraphs(paragraphs);
 		if (vscrollbar != NULL)
 		{
 			OXTCdata *scrollptr = getcarddata(scrolls, fdata->getid(), False);
@@ -396,10 +401,7 @@ void OXTField::open()
 		}
 	}
 	else
-	{
-		oldparagraphs = NULL;
 		setsbrects();
-	}
 	paragraphs = NULL;
 
 	uint4 parentid;
@@ -410,9 +412,10 @@ void OXTField::open()
 	OXTCdata *foundptr = getcarddata(fdata, parentid, True);
 	paragraphs = foundptr->getparagraphs();
 	foundptr->totop(fdata);
-	if (paragraphs == oldparagraphs)
-		oldparagraphs = NULL;
-	else
+	m_has_left_text = t_left_text != NULL && t_left_text != paragraphs;
+	if (m_has_left_text)
+		m_other_texts.push_back(t_left_card);
+	if (paragraphs != t_left_text)
 	{
 		openparagraphs();
 		do_recompute(false);
@@ -432,16 +435,10 @@ void OXTField::open()
 void OXTField::close()
 {
 	OXTControl::close();
-	if (oldparagraphs != NULL)
+	if (m_has_left_text)
 		OXTUndoForgetObject(this);
 	if (opened)
-	{
-		if (oldparagraphs != NULL)
-		{
-			closeparagraphs(oldparagraphs);
-			oldfdata->setparagraphs(oldparagraphs);
-		}
-	}
+		closeothertext();
 	else
 	{
 		// MW-2007-12-18: [[ Bug 5497 ]] If a field is not truly closed, then we
@@ -1732,7 +1729,11 @@ void OXTField::replacedata(OXTCdata *&data, uint4 newid)
 		}
 		newid = 0;
 	}
-	if (opened)
+	closetextof(newid);
+	// (A handler of the card's may have gone to another one, whose text it shows then)
+	OXTCdata *t_shown = fdata;
+	bool t_is_shown = opened && (fdata == NULL || fdata->getid() == newid);
+	if (t_is_shown)
 	{
 		closeparagraphs(paragraphs);
 		curparagraph = focusedparagraph = NULL;
@@ -1745,7 +1746,9 @@ void OXTField::replacedata(OXTCdata *&data, uint4 newid)
 	                (data);
 	fptr->setid(newid);
 	fptr->insertto(fdata);
-	if (opened)
+	if (opened && !t_is_shown)
+		t_shown->totop(fdata);
+	if (t_is_shown)
 	{
 		paragraphs = fdata->getparagraphs();
 		openparagraphs();
