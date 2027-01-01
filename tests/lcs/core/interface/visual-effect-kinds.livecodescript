@@ -94,7 +94,7 @@ end _Show
 
 -- How long an effect takes: "very slow" three times as long as "normal", "very fast" a part of it
 private function _Time pEffect
-   if pEffect begins with "plain" then return 0
+   if pEffect begins with "plain" or the last word of pEffect is "very" then return 0
    if "very" is among the words of pEffect then
       if "slow" is among the words of pEffect then return kTime * 3
       return kTime * 0.6
@@ -168,6 +168,15 @@ on TestSpeeds
    end repeat
    TestAssertIs "every speed", tWrong, empty
 end TestSpeeds
+
+-- "very" without "fast" or "slow" after it is no speed: such an effect takes no time.
+-- (With an Intel processor the engine stood still for ever: it divided by zero)
+on TestVeryWithoutASpeed
+   TestAssertIs "what is wrong", _Show("wipe left very") & _Show("dissolve very") & _Show("plain very"), empty
+   go card 2 of stack kStack
+   hide button "Shown" of card 2 with visual effect dissolve very
+   TestAssert "a button is hidden with it", not the visible of button "Shown" of card 2
+end TestVeryWithoutASpeed
 
 -- "to black" and the others show that in place of the card: without a second effect
 -- the card is there at once then

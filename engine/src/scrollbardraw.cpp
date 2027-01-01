@@ -484,7 +484,8 @@ void OXTScrollbar::DrawMacProgressBar(OXTDC *dc, OXTRectangle &trect, int2 endpo
 		int2 i, t;
 		for (i = 0; trect.width && trect.height ; i++)
 		{
-			t = (i * MAC_THUMBCOLORS) / (rectCount - 1);
+			// (A low bar has room for a single one)
+			t = rectCount > 1 ? (i * MAC_THUMBCOLORS) / (rectCount - 1) : 0;
 			//in order to draw more lighter blue rect, we increase rectCount + 1
 			//each time. To make sure (MAC_THUMBCOLORS - t) does not go less
 			//than 1, use OXTU_max() function set the color to draw. from outside
