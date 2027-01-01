@@ -591,8 +591,8 @@ CASES = [
         ('contents', lambda r: r.field_bytes('data'), b'uploaded\x00bytes')]),
     # Forms that say less of a part than a browser does, as a program can send
     # them (srvcgi.cpp, srvmultipart.cpp). The type of a file is optional
-    # (RFC 7578, 4.4) and is then empty; a file that says no name is as
-    # wrong as a field that says none, and the page runs without the form
+    # (RFC 7578, 4.4) and is then empty; a part that says no name, a file or
+    # a field, is passed over, and the page has the others
     ('$_FILES without a type', form_request('upload.lc', NOTE, (
         'Content-Disposition: form-data; name="doc"; filename="report.txt"', b'bytes')), [
             ('the page ran', lambda r: r.status, 200),
@@ -602,10 +602,15 @@ CASES = [
             ('size', lambda r: r.field('size'), '5'),
             ('contents', lambda r: r.field_bytes('data'), b'bytes')]),
     ('$_FILES: a file without a name of its field', form_request('upload.lc', (
-        'Content-Disposition: form-data; filename="report.txt"\r\nContent-Type: text/plain', b'bytes')), [
+        'Content-Disposition: form-data; filename="report.txt"\r\nContent-Type: text/plain', b'bytes'), NOTE), [
             ('the page ran', lambda r: r.status, 200),
             ('no file', lambda r: r.field('name'), ''),
+            ('the field after it', lambda r: r.field('field'), 'a note'),
             ('to its end', lambda r: r.field('data'), '')]),
+    ('a field without a name', form_request(
+        'upload.lc', ('Content-Disposition: form-data', b'bytes'), NOTE), [
+            ('the page ran', lambda r: r.status, 200),
+            ('the field after it', lambda r: r.field('field'), 'a note')]),
     ('a form whose quotation mark does not end', form_request(
         'upload.lc', ('Content-Disposition: form-data; name="note', b'a note')), [
             ('the page ran', lambda r: r.status, 200),
@@ -1770,6 +1775,38 @@ def run_unescaped(engine, www, results):
                     'exit %s, %s, stderr %r' % (r.returncode, r.describe(), r.stderr[:200]))
 
 
+def run_odd_names(engine, work, results):
+    """Linux takes any bytes in the name of a file. A page that included
+    one through a link ended its engine with a crash where the name was no
+    text in the system's encoding, and so did every page that was run in a
+    folder with such a name (up to 0.2.10, and LiveCode Community's)."""
+    where = 'odd names'
+    folder = os.path.join(work, 'names')
+    odd = os.path.join(folder.encode(), b'caf\xe9')
+    os.makedirs(odd, exist_ok=True)
+    with open(os.path.join(odd, b'd\xe9but.lc'), 'wb') as f:
+        f.write(b'part=<?lc put 1 + 1 ?>;\n')
+    link = os.path.join(folder, 'link.lc')
+    if not os.path.lexists(link):
+        os.symlink(b'caf\xe9/d\xe9but.lc', link.encode())
+    page = os.path.join(folder, 'page.lc')
+    with open(page, 'w', newline='\n') as f:
+        f.write('<?lc\nput "begin=yes;" & return\ninclude "link.lc"\nput "end=yes;" & return\n?>')
+    env = dict(base_env(), LANG='C.UTF-8')
+    request_env = dict(env, GATEWAY_INTERFACE='CGI/1.1', REQUEST_METHOD='GET', PATH_TRANSLATED=page)
+    for what, argv, its_env, cwd in (
+            ('a page that includes a link to a file whose name is no text', [engine], request_env, folder),
+            ('a page that is run in a folder whose name is no text', [engine, page], env, odd)):
+        try:
+            r = run_cgi(argv, its_env, b'', cwd)
+        except (OSError, subprocess.SubprocessError) as e:
+            results.add(where, what, False, repr(e))
+            continue
+        results.add(where, what,
+                    r.returncode == 0 and r.body_text().split() == ['begin=yes;', 'part=2;', 'end=yes;'],
+                    'exit %s, %s, stderr %r' % (r.returncode, r.describe(), r.stderr[:200]))
+
+
 # A command whose background children end while it is still writing, so
 # SIGCHLD comes in the middle of shell()'s wait for more output.
 SHELL_COMMAND = ('for i in 1 2 3 4 5; do (sleep 0.0$i; exit 0) & done; '
@@ -2015,6 +2052,8 @@ def main(argv=None):
             run_shebang(engine, www, results)
             run_shell(engine, work, results)
             run_env_bytes(engine, www, results)
+        if p.family == 'linux':
+            run_odd_names(engine, work, results)
         run_without_md5(engine, work, results)
         run_no_document_root(engine, www, results, p.family == 'windows')
         run_body_in_pieces(engine, www, results)

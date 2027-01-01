@@ -148,7 +148,11 @@ static iconv_t open_converter(const char *p_encoding)
     if (t_converter != (iconv_t)-1 || !is_converter_without_memory(errno))
         return t_converter;
 
-    // (What the heap has at its end and does not use can be in the way of the library)
+    // (The engine's reserve is given up for it, as for any small block of the engine. What the
+    // heap has at its end and does not use can be in the way of the library too.)
+    void *t_block;
+    if (OXTMemoryAllocate(kOXTMemorySmallBlock, t_block))
+        OXTMemoryDeallocate(t_block);
     malloc_trim(0);
     t_converter = iconv_open("UTF-16LE", p_encoding);
     if (t_converter == (iconv_t)-1)
@@ -569,7 +573,7 @@ static void handle_signal(int sig, siginfo_t *, void *p_context)
     case SIGCHLD:
         {
             // OXT-Beyond, from HyperXTalk (Stam Kapetanakis, 2026-11-06):
-            // OXTS_checkprocesses calls waitpid(), which can change errno,
+            // OXTUnixNoteEndedProcesses calls waitpid(), which can change errno,
             // and a signal handler must leave errno as it found it. Code
             // the signal interrupted between a system call and its errno
             // check (shell()'s read loop, whose "try again" must not turn
@@ -589,7 +593,7 @@ static void handle_signal(int sig, siginfo_t *, void *p_context)
             // own child, which a check from here could reap first.)
             s_child_exited = 1;
             if (OXTPlayer::getplayers() == nil && MPlayer::getlastwindow() == DNULL)
-                OXTS_checkprocesses();
+                OXTUnixNoteEndedProcesses();
 #endif /* LINUX_DESKTOP */
             errno = t_saved_errno;
         }
@@ -1015,7 +1019,7 @@ public:
         if (t_encoding != NULL)
         {
             t_converter = fetch_converter(t_encoding);
-            if (t_converter == (iconv_t)-1)
+            if (t_converter == (iconv_t)-1 && !OXTMemoryHasFailed())
                 t_converter = fetch_converter("WINDOWS-1252");
         }
 

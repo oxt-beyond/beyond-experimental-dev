@@ -212,12 +212,9 @@ static bool __OXTMemoryOutputStreamWrite(OXTStreamRef p_stream, const void *p_bu
         size_t t_new_capacity;
         t_new_capacity = (self -> length + p_amount + 65536) & ~65535;
         
-        void *t_new_buffer;
-        t_new_buffer = realloc(self -> buffer, t_new_capacity);
-        if (t_new_buffer == nil)
+        if (!OXTMemoryReallocate(self -> buffer, t_new_capacity, self -> buffer))
             return false;
         
-        self -> buffer = t_new_buffer;
         self -> capacity = t_new_capacity;
     }
 	OXTMemoryCopy((byte_t *)self -> buffer + self -> length, p_buffer, p_amount);

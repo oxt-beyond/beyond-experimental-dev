@@ -15,11 +15,13 @@ You should have received a copy of the GNU General Public License
 along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 // What a function of libfoundation does when one of the large blocks of memory it asks for is
-// not to be had: it returns false, it gives back what it has, and what it was given is as it was.
-// (A small block comes from the reserve, see docs/development/memory-and-failures.md.)
+// not to be had: it returns false, it says that this is why, it gives back what it has, and what
+// it was given is as it was. A small block comes from the reserve, and the function does what it
+// is for. (docs/development/memory-and-failures.md)
 //
-// Each step below is carried out once for every large block that it asks for, without that one.
-// The linker sends the calls of malloc in this program here, see libfoundation.gyp.
+// Each step below is carried out once for every large block that it asks for, without that one,
+// and the same with the small ones. The linker sends the calls of malloc in this program here,
+// see libfoundation.gyp.
 
 #include "gtest/gtest.h"
 
@@ -43,8 +45,10 @@ void *__real_realloc(void *block, size_t size);
 void __real_free(void *block);
 }
 
-// The large block that is not to be had: the first, the second, ... None is missing if this is 0
+// The block that is not to be had: the first, the second, ... None is missing if this is 0
 static unsigned s_missing = 0;
+// Whether that is a small one. Only the large ones are counted otherwise
+static bool s_missing_is_small = false;
 // How many were asked for since then
 static unsigned s_asked = 0;
 // How many blocks there are now
@@ -52,7 +56,7 @@ static long s_blocks = 0;
 
 static bool is_missing(size_t p_size)
 {
-	return s_missing != 0 && p_size > kOXTMemorySmallBlock && ++s_asked == s_missing;
+	return s_missing != 0 && (p_size <= kOXTMemorySmallBlock) == s_missing_is_small && ++s_asked == s_missing;
 }
 
 static void *count_block(void *p_block)
@@ -162,6 +166,19 @@ static bool remove_on_path(OXTArrayRef x_array, OXTNameRef p_first, OXTNameRef p
 {
 	OXTNameRef t_path[] = { p_first, p_second };
 	return OXTArrayRemoveValueOnPath(x_array, false, t_path, 2);
+}
+
+static bool store_mutable_arrays(OXTArrayRef x_array)
+{
+	for (index_t i = 1; i <= 3; i++)
+	{
+		OXTAutoArrayRef t_array;
+		if (!OXTArrayCreateMutable(&t_array) ||
+			!OXTArrayStoreValueAtIndex(*t_array, 1, s_given.text) ||
+			!OXTArrayStoreValueAtIndex(x_array, i, *t_array))
+			return false;
+	}
+	return true;
 }
 
 static bool map_element(void *, OXTValueRef p_element, OXTValueRef& r_new_element)
@@ -311,6 +328,7 @@ static const Step kSteps[] =
 	TEXT("OXTStringDecode, UTF-16", OXTStringDecode(s_given.data, kOXTStringEncodingUTF16BE, false, &r)),
 	TEXT("OXTStringDecode, UTF-32", OXTStringDecode(s_given.data, kOXTStringEncodingUTF32LE, false, &r)),
 	TEXT("OXTStringCreateWithSysString", OXTStringCreateWithSysString("/home/somebody/a file", &r)),
+	TEXT("OXTStringCreateWithSysStringLossy", OXTStringCreateWithSysStringLossy("caf\xC3\xA9 and a name that is no text \xE9\xFF", &r)),
 	TEXT("OXTValueCopyDescription", OXTValueCopyDescription(s_given.array, &r)),
 	DATA("OXTStringEncode, UTF-8", OXTStringEncode(s_given.text, kOXTStringEncodingUTF8, false, &r)),
 	DATA("OXTStringEncode, UTF-16", OXTStringEncode(s_given.text, kOXTStringEncodingUTF16BE, true, &r)),
@@ -421,6 +439,7 @@ static const Step kSteps[] =
 	CHANGE_ARRAY("OXTArrayRemoveValueOnPath", remove_on_path(x, OXTNAME("more"), OXTNAME("more"))),
 	ARRAY("OXTArrayCopyWithKindMark", OXTArrayCopyWithKindMark(s_given.array, kOXTArrayKindMarkDictionary, &r)),
 	ARRAY("OXTArrayCopy of a mutable one", OXTArrayMutableCopy(s_given.array, &r) && OXTArrayStoreValueAtIndex(*r, 99, s_given.text) && r.MakeImmutable()),
+	ARRAY("OXTArrayCopy of one with mutable ones in it", OXTArrayCreateMutable(&r) && store_mutable_arrays(*r) && r.MakeImmutable()),
 	LIST("OXTArrayConvertToProperList", OXTArrayConvertToProperList(s_given.array, &r) || true),
 
 	// Lists
@@ -472,7 +491,7 @@ static const unsigned kMaxMissing = 60;
 // So many that the array and the list are large blocks
 static const index_t kElements = 10000;
 
-static void run_steps(const char *p_name, OXTStringRef p_text, OXTStringRef p_other)
+static void run_steps(const char *p_name, OXTStringRef p_text, OXTStringRef p_other, index_t p_elements = kElements)
 {
 	OXTAutoDataRef t_data;
 	OXTAutoArrayRef t_array, t_inner;
@@ -484,13 +503,13 @@ static void run_steps(const char *p_name, OXTStringRef p_text, OXTStringRef p_ot
 	ASSERT_TRUE(OXTArrayStoreValue(*t_inner, false, OXTNAME("more"), kOXTEmptyArray));
 	ASSERT_TRUE(t_inner.MakeImmutable());
 	ASSERT_TRUE(OXTArrayCreateMutable(&t_array));
-	for (index_t i = 1; i <= kElements; i++)
+	for (index_t i = 1; i <= p_elements; i++)
 		ASSERT_TRUE(OXTArrayStoreValueAtIndex(*t_array, i, i % 1000 == 0 ? (OXTValueRef)p_text : *t_number));
 	ASSERT_TRUE(OXTArrayStoreValue(*t_array, false, OXTNAME("more"), *t_inner));
 	ASSERT_TRUE(t_array.MakeImmutable());
 	OXTAutoArray<OXTValueRef> t_values;
-	ASSERT_TRUE(t_values.New(kElements));
-	for (index_t i = 0; i < kElements; i++)
+	ASSERT_TRUE(t_values.New(p_elements));
+	for (index_t i = 0; i < p_elements; i++)
 		t_values[i] = i % 1000 == 0 ? (OXTValueRef)p_text : i % 3 == 0 ? (OXTValueRef)p_other : *t_number;
 	ASSERT_TRUE(OXTProperListCreate(t_values.Ptr(), t_values.Size(), &t_list));
 	s_given = { p_name, p_text, p_other, *t_data, *t_array, *t_list };
@@ -518,7 +537,10 @@ static void run_steps(const char *p_name, OXTStringRef p_text, OXTStringRef p_ot
 			bool t_was_missing = s_asked >= i;
 			s_missing = 0;
 			EXPECT_TRUE(t_is_done || t_was_missing) << "nothing was missing";
+			EXPECT_TRUE(t_is_done || OXTErrorIsOutOfMemoryPending()) << "it does not say why, without block " << i;
 			OXTErrorReset();
+			// (and there is a reserve again for the next)
+			EXPECT_TRUE(!s_missing_is_small || OXTMemoryRecover());
 
 			EXPECT_TRUE(t_step.run()) << "after the one without block " << i;
 			EXPECT_LE(s_blocks, t_blocks) << "a leak without block " << i;
@@ -562,6 +584,20 @@ TEST(without_memory, unicode_texts)
 	make_text("abx and much more of this e\n", 0x0301, 3000, &t_text);
 	make_text("x Cd and much more of that", 0x05D0, 3000, &t_other);
 	run_steps("Unicode", *t_text, *t_other);
+	EXPECT_TRUE(OXTMemoryRecover());
+}
+
+TEST(without_memory, small_blocks)
+{
+	OXTAutoStringRef t_text, t_other, t_unicode_text, t_unicode_other;
+	make_text("abx and more of this =41\n", 0, 20, &t_text);
+	make_text("x Cd and more of that", 0, 20, &t_other);
+	make_text("abx and more of this e\n", 0x0301, 20, &t_unicode_text);
+	make_text("x Cd and more of that", 0x05D0, 20, &t_unicode_other);
+	s_missing_is_small = true;
+	run_steps("native, short", *t_text, *t_other, 100);
+	run_steps("Unicode, short", *t_unicode_text, *t_unicode_other, 100);
+	s_missing_is_small = false;
 	EXPECT_TRUE(OXTMemoryRecover());
 }
 
