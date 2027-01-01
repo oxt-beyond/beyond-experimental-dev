@@ -152,12 +152,13 @@ enum OXTParagraphCursorType
 };
 
 /* The place and the size of a cursor in its paragraph. This is an OXTRectangle
- * with a place of 32 bits: a paragraph can be higher than 32767 pixels, and a
- * line of it can be wider. */
+ * with 32 bits for each number: a paragraph can be higher than 32767 pixels, a
+ * line of it can be wider, and the height is less than nothing in between when
+ * the lines are one pixel high. */
 struct OXTParagraphCursorRect
 {
 	int32_t x, y;
-	uint2 width, height;
+	int32_t width, height;
 };
 
 // Don't change this until everything dealing with fields, paragraphs, etc
@@ -551,7 +552,7 @@ public:
 	// lines that make up the paragraph.
 	// Called by:
 	//   OXTField::recompute
-	void getmaxline(uint2 &width, uint2 &aheight, uint2 &dheight);
+	void getmaxline(int32_t &width, uint2 &aheight, uint2 &dheight);
 
 	// OXT-Beyond: as high as its label is too, if it has one, and how much higher
 	// that is than the line it stands in
@@ -568,7 +569,7 @@ public:
 	// Called by:
 	//   OXTField::updateparagraph
 	//   OXTField::fdel
-	uint2 getwidth() const;
+	int32_t getwidth() const;
 
 	// Returns true if any part of the line is selected.
 	// Called by:
@@ -807,7 +808,7 @@ public:
 	// Computes the offset of the given line's text (taking into account lists) when fit into the given width.
 	int32_t computelineinneroffset(int32_t p_layout_width, OXTLine *p_line) const;
 	// Computes the inner (inside border) and outer (outside border) rects for the paragraph.
-	void computerects(int32_t x, int32_t y, int32_t layout_width, uint2 pg_width, int32_t pg_height, OXTRectangle32& r_outer, OXTRectangle32& r_inner) const;
+	void computerects(int32_t x, int32_t y, int32_t layout_width, int32_t pg_width, int32_t pg_height, OXTRectangle32& r_outer, OXTRectangle32& r_inner) const;
 	// Adjust paragraph rects to take into account fixed width table setting
 	void adjustrectsfortable(OXTRectangle32& x_inner_rect, OXTRectangle32& x_outer_rect);
 
@@ -821,7 +822,7 @@ public:
 	          int32_t fixeda, int32_t fixedd,
 			  findex_t fstart, findex_t fend,
 	          findex_t compstart, findex_t compend, findex_t compconvstart, findex_t compconvend,
-			  uint2 textwidth, int32_t pgheight, uint2 sx, uint2 swidth,
+			  int32_t textwidth, int32_t pgheight, int32_t sx, int32_t swidth,
 	          uint2 pstyle);
 
 	// Set the focus in the paragraph subject to various options...
@@ -890,7 +891,7 @@ public:
 	//   OXTField::settextatts
 	//   OXTHcfield::buildf
 	void restricttoline(findex_t& si, findex_t& ei);
-	uint2 heightoflinewithindex(findex_t si, uint2 fixedheight);
+	int32_t heightoflinewithindex(findex_t si, uint2 fixedheight);
 	
 	uint2 getopened()
 	{
@@ -1074,9 +1075,9 @@ private:
 	void deleteblocks();
 
 	// Only called internally
-	void fillselect(OXTDC *dc, OXTLine *lptr, int2 x, int2 y, uint2 height, int2 sx, uint2 swidth);
-	void drawcomposition(OXTDC *dc, OXTLine *lptr, int2 x, int2 y, uint2 height, findex_t compstart, findex_t compend, findex_t compconvstart, findex_t compconvend);
-	void drawfound(OXTDC *dc, OXTLine *lptr, int2 x, int2 y, uint2 height, findex_t fstart, findex_t fend);
+	void fillselect(OXTDC *dc, OXTLine *lptr, int32_t x, int32_t y, int32_t height, int32_t sx, int32_t swidth);
+	void drawcomposition(OXTDC *dc, OXTLine *lptr, int32_t x, int32_t y, int32_t height, findex_t compstart, findex_t compend, findex_t compconvstart, findex_t compconvend);
+	void drawfound(OXTDC *dc, OXTLine *lptr, int32_t x, int32_t y, int32_t height, findex_t fstart, findex_t fend);
 
 	OXTLine *indextoline(findex_t tindex);
 
