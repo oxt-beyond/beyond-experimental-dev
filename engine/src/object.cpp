@@ -3610,6 +3610,10 @@ bool OXTObject::dropcontrol(OXTControl *p_control)
 	OXTUnreachableReturn(false);
 }
 
+void OXTObject::idchanges(uint4 p_new_id)
+{
+}
+
 void OXTObject::drawsnapshot(OXTDC *dc, const OXTRectangle& p_rect)
 {
 }

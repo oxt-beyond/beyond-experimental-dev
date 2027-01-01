@@ -2244,6 +2244,13 @@ bool OXTCard::dropcontrol(OXTControl *p_control)
 	return true;
 }
 
+// The texts that fields have for each card, and the hilites that buttons have for it, are kept
+// by the card's id.
+void OXTCard::idchanges(uint4 p_new_id)
+{
+	OXTCdataSetCard(getstack(), obj_id, p_new_id);
+}
+
 void OXTCard::erasefocus(OXTObject *p_object)
 {
 	OXTObjptr *optr = objptrs;
