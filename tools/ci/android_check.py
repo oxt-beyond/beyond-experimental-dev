@@ -257,7 +257,12 @@ TAP_TRIES = 2
 # the app was still there 20 s later, with no activity finished, and opened
 # again it showed 58% of its green. So the log is read after the key too:
 # the app's own "InsetsController: hide(ime()" since then says that the
-# keyboard had the key (keyboard_closings)
+# keyboard had the key (keyboard_closings). Android writes that line since
+# its version 15 (CLOSING_API); before, it writes only the one of a keyboard
+# that comes, "show(ime()" (keyboard_showings): one that came since then and
+# is not up any more had the key too. In runs 53103556473 and 53105606364
+# the API 33 image was asked for the first line, which it does not have
+CLOSING_API = 35
 BACK_TRIES = 2
 HELD_LIMIT = 5
 SCREEN_TRIES = 3
@@ -3377,6 +3382,7 @@ def takes_every_size(args, adb, a, pid, names):
         else:
             time.sleep(KEYBOARD_STILL)
             given = said()
+            closings, showings = keyboard_closings(a, pid), keyboard_showings(a, pid)
             log('The keyboard shows: the stack was given %s' % (
                 'no size' if not given else ', '.join('%d by %d' % x for x in given)))
             if given:
@@ -3385,12 +3391,15 @@ def takes_every_size(args, adb, a, pid, names):
             window, density = resize(across, down, share)
             look(what + ' while the keyboard shows', window, sizes[window], covered=True, density=density)
             up = keyboard_shown(a) is not False
-            closings = keyboard_closings(a, pid)
             if up and not keyboard(window, False):
                 problems.append('the keyboard did not go in %d s' % KEYBOARD_WAIT)
             else:
-                if up and not keyboard_closings(a, pid) - closings:
-                    # back_lost goes by this line, and would be blind without it
+                # back_lost goes by these lines, and would be blind without them
+                if api.isdigit() and int(api) < CLOSING_API:
+                    if not showings:
+                        problems.append('the keyboard came, and the log has no "InsetsController: show(ime()" of the '
+                                        'probe\'s, by which a back key that the keyboard had is known')
+                elif up and not keyboard_closes(a, pid, closings):
                     problems.append('the keyboard went, and the log has no "InsetsController: hide(ime()" of the '
                                     'probe\'s, by which a back key that the keyboard had is known')
                 look(what + ' once the keyboard has gone', window, sizes[window], density=density)
@@ -3558,18 +3567,47 @@ def keyboard_shown(a):
     return None if not m else m.group(1) == 'true'
 
 
-# The line with which an app's InsetsController says that its window's soft
-# keyboard goes away, as `logcat -v epoch` gives it: the time in seconds,
-# the process and thread, the level, the tag and the words
-KEYBOARD_CLOSES = re.compile(r'\s*(\d+(?:\.\d+)?)\s+(\d+)\s+\d+\s+[VDIWEFS]\s+InsetsController\s*:\s*hide\(ime\(\)')
+# The lines with which an app's InsetsController says that its window's soft
+# keyboard goes away (since CLOSING_API) or comes, as `logcat -v epoch` gives
+# them: the time in seconds, the process and thread, the level, the tag and
+# the words
+KEYBOARD_LINE = r'\s*(\d+(?:\.\d+)?)\s+(\d+)\s+\d+\s+[VDIWEFS]\s+InsetsController\s*:\s*%s\(ime\(\)'
+KEYBOARD_CLOSES = re.compile(KEYBOARD_LINE % 'hide')
+KEYBOARD_COMES = re.compile(KEYBOARD_LINE % 'show')
 
 
-def keyboard_closings(a, pid):
+def keyboard_closings(a, pid, line=KEYBOARD_CLOSES):
     """The times at which the log has the probe's process `pid` say that its
     soft keyboard goes away (KEYBOARD_CLOSES)."""
     _, said = a('logcat', '-d', '-v', 'epoch', '-s', 'InsetsController')
-    found = (KEYBOARD_CLOSES.match(line) for line in (said or '').splitlines())
+    found = (line.match(x) for x in (said or '').splitlines())
     return {m.group(1) for m in found if m and m.group(2) in pid.split()}
+
+
+def keyboard_showings(a, pid):
+    """The times at which it says that its soft keyboard comes."""
+    return keyboard_closings(a, pid, KEYBOARD_COMES)
+
+
+def keyboard_closes(a, pid, closings):
+    """Whether the log has the probe's process say that its soft keyboard
+    goes away, at another time than `closings` (keyboard_closings). Android
+    says that the keyboard is not shown (keyboard_shown) from the moment it
+    is told to go, and the app hears of it later, through the keyboard's own
+    process, so the line is waited for, at most KEYBOARD_WAIT s: in run
+    53103556473 it was not there yet, on a screen that was still turning.
+    What the log has of the keyboard is said when it does not come."""
+    asked = time.time()
+    while not keyboard_closings(a, pid) - closings:
+        if time.time() - asked > KEYBOARD_WAIT:
+            _, said = a('logcat', '-d', '-v', 'epoch', '-s', 'InsetsController', 'InputMethodManager', 'ImeTracker')
+            lines = (said or '').splitlines()
+            log('What the log has of the keyboard (the probe\'s process is %s):%s' % (pid, '' if lines else ' nothing'))
+            for line in lines[-20:]:
+                log('  ' + line.strip())
+            return False
+        time.sleep(1)
+    return True
 
 
 def probe_finishes(a):
@@ -3589,8 +3627,9 @@ def press_back(a, pid):
     that then does nothing (back_lost): whether the probe's window had the
     focus (None when dumpsys window does not say) and that line, whether
     the soft keyboard was up (None when dumpsys input_method does not say),
-    when it had gone away so far (keyboard_closings), and how many of the
-    probe's activities had finished (probe_finishes)."""
+    when it had come and gone away so far (keyboard_showings and
+    keyboard_closings), and how many of the probe's activities had finished
+    (probe_finishes)."""
     answer_other_anr(a)
     focused, focus = probe_focus(a)
     asked = time.time()
@@ -3598,10 +3637,10 @@ def press_back(a, pid):
         time.sleep(1)
         focused, focus = probe_focus(a)
     finished = probe_finishes(a)
-    closings = keyboard_closings(a, pid)
+    moves = keyboard_closings(a, pid) | keyboard_showings(a, pid)
     keyboard = keyboard_shown(a)
     a('shell', 'input', 'keyevent', 'KEYCODE_BACK')
-    return focused, focus, keyboard, closings, finished
+    return focused, focus, keyboard, moves, finished
 
 
 def back_lost(a, before, pid):
@@ -3610,7 +3649,7 @@ def back_lost(a, before, pid):
     `before` is what press_back returned for it, and another app's "isn't
     responding" dialog in front of the probe now is answered and named. A
     key after which the probe's activity finished did reach it."""
-    focused, focus, keyboard, closings, finished = before
+    focused, focus, keyboard, moves, finished = before
     other = answer_other_anr(a)
     if probe_finishes(a) > finished:
         return []
@@ -3619,7 +3658,7 @@ def back_lost(a, before, pid):
         why.append('the probe\'s window did not have the focus (%s)' % focus)
     if keyboard:
         why.append('the soft keyboard was up, and Android gives it a back key first')
-    elif keyboard_closings(a, pid) - closings:
+    elif keyboard_closings(a, pid) - moves or (keyboard_showings(a, pid) - moves and keyboard_shown(a) is False):
         why.append('the soft keyboard came up just then and closed, and Android gives it a back key first')
     if other:
         why.append('%s was not responding, its dialog in front of the probe' % other)

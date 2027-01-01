@@ -43,6 +43,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "srvdebug.h"
 #include "srvoutput.h"
 #include "urlresult.h"
+#include "nomemory.h"
 
 #include "oxtssl.h"
 
@@ -115,9 +116,11 @@ static bool url_build_header_list(const char *p_list, curl_slist*& r_headers)
 
 static size_t url_write_callback(void *p_buffer, size_t p_size, size_t p_count, void *p_context)
 {
+	// (curl ends the transfer when less is taken than there was)
 	OXTAutoStringRef t_string;
-	/* UNCHECKED */ OXTStringCreateWithNativeChars((const char_t *)p_buffer, (uindex_t)(p_size * p_count), &t_string);
-	OXTUrlResultAppend(*t_string);
+	if (!OXTStringCreateWithNativeChars((const char_t *)p_buffer, (uindex_t)(p_size * p_count), &t_string) ||
+		!OXTUrlResultAppend(*t_string))
+		return 0;
 	return p_count;
 }
 
@@ -125,7 +128,8 @@ static size_t url_write_callback(void *p_buffer, size_t p_size, size_t p_count, 
 // IM-2014-07-28: [[ Bug 12822 ]] Setup CURL ssl certificates using shared loading function.
 static CURLcode _set_ssl_certificates_callback(CURL *p_curl, void *p_ssl_ctx, void *p_context)
 {
-	/* UNCHECKED */ OXTSSLContextLoadCertificates((SSL_CTX*)p_ssl_ctx, nil);
+	// (without certificates no server is trusted, and the transfer says so)
+	OXTSSLContextLoadCertificates((SSL_CTX*)p_ssl_ctx, nil);
 	
 	return CURLE_OK;
 }
@@ -220,11 +224,19 @@ static void url_execute(OXTStringRef p_url, OXTUrlExecuteCallback p_callback, vo
 	if (t_error == NULL)
 	{
 		char t_error_buffer[CURL_ERROR_SIZE];
+		t_error_buffer[0] = '\0';
 		curl_easy_setopt(t_url_handle, CURLOPT_ERRORBUFFER, t_error_buffer);
 
 		OXTUrlResultClear();
 		OXTScriptResultClear();
-		if (curl_easy_perform(t_url_handle) == CURLE_OK)
+
+		CURLcode t_result = curl_easy_perform(t_url_handle);
+		if (t_result == CURLE_OUT_OF_MEMORY || (t_result == CURLE_WRITE_ERROR && OXTNoMemoryIsWhy()))
+		{
+			OXTNoMemoryForget();
+			t_error = "Out of memory";
+		}
+		else if (t_result == CURLE_OK)
 		{
 			if (t_is_http)
 			{
@@ -260,8 +272,7 @@ static void url_execute(OXTStringRef p_url, OXTUrlExecuteCallback p_callback, vo
 	if (t_headers != NULL)
 		curl_slist_free_all(t_headers);
 	
-	/* UNCHECKED */ OXTStringCreateWithCString(t_error, r_error);
-	
+	OXTMust(OXTStringCreateWithCString(t_error, r_error));
 }
 
 void OXTS_geturl(OXTObject *p_target, OXTStringRef p_url)
@@ -272,7 +283,7 @@ void OXTS_geturl(OXTObject *p_target, OXTStringRef p_url)
 	if (OXTStringIsEmpty(*t_error))
 	{
 		if (!OXTStringBeginsWithCString(p_url, (const char_t*)"https:", kOXTCompareExact) && !OXTStringBeginsWithCString(p_url, (const char_t*)"http:", kOXTCompareExact) && !OXTStringBeginsWithCString(p_url, (const char_t*)"ftp:", kOXTCompareExact))
-			/* UNCHECKED */ OXTStringCreateWithCString("unsupported protocol", &t_error);
+			t_error = OXTSTR("unsupported protocol");
 	}
 	
 	if (OXTStringIsEmpty(*t_error))
@@ -323,7 +334,7 @@ void OXTS_posttourl(OXTObject *p_target, OXTDataRef p_data, OXTStringRef p_url)
 	if (OXTStringIsEmpty(*t_error))
 	{
 		if (!OXTStringBeginsWithCString(p_url, (const char_t*)"https:", kOXTCompareExact) && !OXTStringBeginsWithCString(p_url, (const char_t*)"http:", kOXTCompareExact))
-			/* UNCHECKED */ OXTStringCreateWithCString("unsupported protocol", &t_error);
+			t_error = OXTSTR("unsupported protocol");
 	}
 	
 	if (OXTStringIsEmpty(*t_error))
@@ -375,7 +386,7 @@ void OXTS_putintourl(OXTObject *p_target, OXTDataRef p_data, OXTStringRef p_url)
 	if (OXTStringIsEmpty(*t_error))
 	{
 		if (!OXTStringBeginsWithCString(p_url, (const char_t*)"https:", kOXTCompareExact) && !OXTStringBeginsWithCString(p_url, (const char_t*)"http:", kOXTCompareExact) && !OXTStringBeginsWithCString(p_url, (const char_t*)"ftp:", kOXTCompareExact))
-			/* UNCHECKED */ OXTStringCreateWithCString("unsupported protocol", &t_error);
+			t_error = OXTSTR("unsupported protocol");
 	}
 	
 	if (OXTStringIsEmpty(*t_error))
@@ -444,7 +455,7 @@ void OXTS_deleteurl(OXTObject *p_target, OXTStringRef p_url)
 	else if (OXTStringBeginsWithCString(p_url, (const char_t*)"ftp://", kOXTCompareExact))
 		url_execute(p_url, url_execute_ftp_delete, (void *) OXTStringGetCString(p_url), &t_error);
 	else
-		/* UNCHECKED */ OXTStringCreateWithCString("unsupported protocol", &t_error);
+		t_error = OXTSTR("unsupported protocol");
 
 	if (!OXTStringIsEmpty(*t_error))
 	{

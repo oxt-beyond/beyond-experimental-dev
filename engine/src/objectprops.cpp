@@ -245,7 +245,7 @@ bool OXTObject::setcustomprop(OXTExecContext& ctxt, OXTNameRef p_set_name, OXTNa
 	if (t_stat == ES_PASS || t_stat == ES_NOT_HANDLED)
 	{
 		OXTObjectPropertySet *p;
-		/* UNCHECKED */ ensurepropset(p_set_name, false, p);
+		OXTMust(ensurepropset(p_set_name, false, p));
 		if (!p -> storeelement(ctxt, p_prop_name, *t_value))
 			return false;
 		return true;

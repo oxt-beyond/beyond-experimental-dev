@@ -39,6 +39,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "stack.h"
 #include "uidc.h"
 #include "uncaughterror.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -117,7 +118,7 @@ bool OXTObjectScript::Compile(bool p_tell)
 	if (m_handlers != nullptr || Parse())
 		return true;
 
-	if (p_tell)
+	if (p_tell && m_has_mistake)
 		TellMistake();
 
 	// Nobody asks what is wrong with it any more, and it is no part of the next error, which
@@ -149,11 +150,27 @@ bool OXTObjectScript::Parse(void)
 	OXTscreen -> cancelmessageobject(m_object, OXTM_idle);
 	m_heard = 0;
 
+	uint32_t t_left_out;
+	t_left_out = OXTNoMemoryGetCount();
+
 	OXTDataRef t_text;
-	m_object -> getstack() -> startparsingscript(m_object, t_text);
+	if (!OXTOrTellScript(m_object -> getstack() -> startparsingscript(m_object, t_text)))
+	{
+		m_has_mistake = false;
+		return false;
+	}
 	Parse_stat t_stat;
 	t_stat = EnsureHandlers() -> parse(m_object, t_text);
 	m_object -> getstack() -> stopparsingscript(m_object, t_text);
+
+	// (Without memory for a part of it the script has no mistake. It is compiled the next time that
+	// somebody asks for its handlers)
+	if (OXTNoMemoryGetCount() != t_left_out)
+	{
+		OXTperror -> clear();
+		m_has_mistake = false;
+		return false;
+	}
 
 	m_has_mistake = t_stat != PS_NORMAL;
 	if (m_has_mistake)
@@ -173,7 +190,7 @@ void OXTObjectScript::TellMistake(void)
 	OXTperror -> add(PE_OBJECT_NAME, 0, 0, *t_id);
 
 	OXTAutoStringRef t_mistake;
-	/* UNCHECKED */ OXTperror -> copyasstringref(&t_mistake);
+	OXTMust(OXTperror -> copyasstringref(&t_mistake));
 	uint2 t_line, t_column;
 	OXTperror -> geterrorloc(t_line, t_column);
 

@@ -1099,7 +1099,7 @@ void OXTGroup::applyrect(const OXTRectangle &nrect)
 		 * sanely be done with it.  Attempting to handle an error (for
 		 * example) causes an engine hang. */
 		setstate(True, CS_SENDING_RESIZE);
-		/* UNCHECKED */ conditionalmessage(HH_RESIZE_CONTROL, OXTM_resize_control);
+		conditionalmessage(HH_RESIZE_CONTROL, OXTM_resize_control);
 		setstate(False, CS_SENDING_RESIZE);
 	}
 }
@@ -1743,7 +1743,7 @@ OXTControl *OXTGroup::getchild(Chunk_term etype, OXTStringRef p_expression, Chun
 			{
 				OXTControl *foundobj;
 				OXTNewAutoNameRef t_name;
-				/* UNCHECKED */ OXTNameCreate(p_expression, &t_name);
+				OXTMust(OXTNameCreate(p_expression, &t_name));
 				if ((foundobj = cptr->findname(otype, *t_name)) != NULL)
 					return foundobj;
 				cptr = cptr->next();
@@ -2164,8 +2164,7 @@ void OXTGroup::drawselection(OXTDC *p_context, const OXTRectangle& p_dirty)
     
     do
     {
-        if (t_control != nullptr &&
-             t_control->getopened() != 0 &&
+        if (t_control->getopened() != 0 &&
              (t_control->getflag(F_VISIBLE) || showinvisible()))
         {
             t_control->drawselection(p_context, p_dirty);

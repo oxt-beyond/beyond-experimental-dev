@@ -409,6 +409,9 @@ bool OXTEventQueuePostWindowReshape(OXTStack *p_stack, OXTGFloat p_backing_scale
 
 static bool OXTEventQueuePostMouse(OXTEventType p_type, OXTStack *p_stack, uint32_t p_time, OXTEvent*& r_event)
 {
+	if (p_stack == nil)
+		return false;
+
 	if (!OXTEventQueuePost(p_type, r_event))
 		return false;
 

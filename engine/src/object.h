@@ -1391,7 +1391,7 @@ protected:
 	void setscript_cstring(const char *script)
 	{
 		OXTAutoStringRef t_script;
-		/* UNCHECKED */ OXTStringCreateWithCString(script, &t_script);
+		OXTMust(OXTStringCreateWithCString(script, &t_script));
 		setscript(*t_script);
 	}
 

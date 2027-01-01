@@ -1181,6 +1181,11 @@ void OXTSort::exec_ctxt(OXTExecContext& ctxt)
         
         OXTInterfaceExecSortCardsOfStack(ctxt, (OXTStack *)t_object . object, direction == ST_ASCENDING, format, by, chunktype == CT_MARKED);
     }
+	else if (of == NULL)
+	{
+		// (Without a container it is the stack, which has cards and no text)
+		ctxt . LegacyThrow(EE_SORT_CANTSORT);
+	}
 	else if (t_object . object == nil || t_object . object->gettype() == CT_BUTTON)
 	{
         OXTStringRef t_sorted_target;

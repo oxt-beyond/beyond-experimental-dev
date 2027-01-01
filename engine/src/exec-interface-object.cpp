@@ -59,6 +59,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "sellst.h"
 #include "redraw.h"
 #include "objectpropsets.h"
+#include "nomemory.h"
 #include "font.h"
 
 #include "exec-interface.h"
@@ -1310,7 +1311,7 @@ static void OXTInterfaceShadowFormat(OXTExecContext& ctxt, const OXTInterfaceSha
             r_output = OXTValueRetain(kOXTFalseString);
     }
     else
-        ctxt . FormatInteger(p_input . shadow, r_output);
+        OXTMust(ctxt . FormatInteger(p_input . shadow, r_output));
 }
 
 static void OXTInterfaceShadowFree(OXTExecContext& ctxt, OXTInterfaceShadow& p_input)
@@ -1837,7 +1838,12 @@ void OXTObject::SetScript(OXTExecContext& ctxt, OXTStringRef new_script)
 			if (t_success)
 				t_success = OXTStringAppendChar(*t_script, '\n');
 			if (t_success)
-				/* UNCHECKED */ OXTStringCopy(*t_script, &t_new_script);
+				t_success = OXTStringCopy(*t_script, &t_new_script);
+			if (!t_success)
+			{
+				ctxt . Throw();
+				return;
+			}
 		}
 		else
 			t_new_script = new_script;
@@ -3643,7 +3649,7 @@ void OXTObject::DoGetProperties(OXTExecContext& ctxt, uint32_t part, bool p_effe
                 // array back. Every object whose properties were answered
                 // before gets exactly the array it got before.
                 if (!ctxt . HasError() && *t_value != nil)
-                    OXTArrayStoreValue(*t_array, false, OXTNAME(t_token), *t_value);
+                    OXTOrTellScript(OXTArrayStoreValue(*t_array, false, OXTNAME(t_token), *t_value));
 			}
 		}
 		t_success = OXTArrayCopy(*t_array, r_props);
@@ -3875,7 +3881,7 @@ void OXTObject::SetCustomPropertySets(OXTExecContext& ctxt, uindex_t p_count, OX
 				p = p->getnext();
 			}
 			if (p == nil)
-				/* UNCHECKED */ OXTObjectPropertySet::createwithname(*t_name, p);
+				OXTMust(OXTObjectPropertySet::createwithname(*t_name, p));
 			else
 			{
 				if (p == props)
@@ -3895,6 +3901,8 @@ void OXTObject::SetCustomPropertySets(OXTExecContext& ctxt, uindex_t p_count, OX
 	bool gotdefault = false;
 	while (props != nil)
 	{
+		// (What was taken out of this list for the new one is not in it any more)
+		OXTAssert(props != newprops);
 		OXTObjectPropertySet *sp = props->getnext();
 		if (props->hasname(kOXTEmptyName))
 		{
@@ -3908,7 +3916,7 @@ void OXTObject::SetCustomPropertySets(OXTExecContext& ctxt, uindex_t p_count, OX
 	}
 	if (!gotdefault && newprops != NULL)
 	{
-		/* UNCHECKED */ OXTObjectPropertySet::createwithname(kOXTEmptyName, props);
+		OXTMust(OXTObjectPropertySet::createwithname(kOXTEmptyName, props));
 		props->setnext(newprops);
 	}
 	else
@@ -4497,8 +4505,12 @@ void OXTObject::SetCustomKeysElement(OXTExecContext& ctxt, OXTNameRef p_index, O
         return;
     }
 
-    /* UNCHECKED */ ensurepropset(p_index, true, t_propset);
-    /* UNCHECKED */ t_propset -> restrict(p_string);
+    OXTMust(ensurepropset(p_index, true, t_propset));
+    if (!t_propset -> restrict(p_string))
+    {
+        ctxt . Throw();
+        return;
+    }
 }
 
 void OXTObject::SetCustomProperties(OXTExecContext& ctxt, OXTValueRef p_array)
@@ -4516,8 +4528,9 @@ void OXTObject::SetCustomPropertiesElement(OXTExecContext& ctxt, OXTNameRef p_in
         return;
     }
     
-    /* UNCHECKED */ ensurepropset(p_index, true, t_propset);
-    t_propset -> store((OXTArrayRef)p_array);
+    OXTMust(ensurepropset(p_index, true, t_propset));
+    if (!t_propset -> store((OXTArrayRef)p_array))
+        ctxt . Throw();
 }
 
 void OXTObject::GetCustomKeys(OXTExecContext& ctxt, OXTStringRef& r_string)
@@ -4739,13 +4752,11 @@ static bool OXTObjectListAppendObjectList(OXTObjectList *&x_list, OXTObjectList 
 
 static void OXTObjectListFree(OXTObjectList *p_list)
 {
-	if (p_list == nil)
-		return;
-	
-	while (p_list->next() != p_list)
-		delete p_list->next();
-	
-	delete p_list;
+	while (p_list != nil)
+	{
+		OXTObjectList *t_item = p_list->remove(p_list);
+		delete t_item;
+	}
 }
 
 void OXTObject::GetRevAvailableHandlers(OXTExecContext& ctxt, uindex_t& r_count, OXTStringRef*& r_handlers)
@@ -4839,7 +4850,7 @@ void OXTObject::GetEffectiveRevAvailableHandlers(OXTExecContext& ctxt, uindex_t&
                 t_handler_list -> enumerate(ctxt, t_object_ref->getobject() == this, true, t_count, t_handler_array);
             
                 for (uindex_t i = 0; i < t_count; i++)
-                    t_handlers . Push(t_handler_array[i]);
+                    OXTOrTellScript(t_handlers . Push(t_handler_array[i]));
                 
                 OXTMemoryDeleteArray(t_handler_array);
             }
@@ -4899,7 +4910,8 @@ void OXTObject::GetRevAvailableVariables(OXTExecContext& ctxt, OXTNameRef p_key,
             return;
         }
         
-        OXTListCopyAsString(*t_list, r_variables);
+        if (!OXTListCopyAsString(*t_list, r_variables))
+            ctxt . Throw();
         return;
     }
 
@@ -4956,7 +4968,7 @@ void OXTObject::GetRevAvailableVariables(OXTExecContext& ctxt, OXTNameRef p_key,
     
     Exec_stat t_status;
     OXTNewAutoNameRef t_name;
-    OXTNameCreate(*t_handler_name, &t_name);
+    OXTMust(OXTNameCreate(*t_handler_name, &t_name));
     // The handler list class allows us to locate the handler, just return empty if it can't be found.
     OXTHandler *t_handler;
     t_status = gethandlers() -> findhandler(t_handler_type, *t_name, t_handler);
@@ -4964,8 +4976,9 @@ void OXTObject::GetRevAvailableVariables(OXTExecContext& ctxt, OXTNameRef p_key,
     if (t_status == ES_NORMAL)
     {
         OXTAutoListRef t_list;
-        t_handler -> getvarnames(true, &t_list);
-        OXTListCopyAsString(*t_list, r_variables);
+        if (!t_handler -> getvarnames(true, &t_list) ||
+            !OXTListCopyAsString(*t_list, r_variables))
+            ctxt . Throw();
     }
     else
         r_variables = nil;

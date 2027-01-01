@@ -82,8 +82,8 @@ RTFStatus RTFState::Save(void)
 			t_new_entry -> paragraph_background_color = m_entries -> paragraph_background_color;
 			t_new_entry -> border_color = m_entries -> border_color;
 
-            /* UNCHECKED */ OXTStringCopy(m_entries -> metadata, t_new_entry -> metadata);
-            /* UNCHECKED */ OXTStringCopy(m_entries -> paragraph_metadata, t_new_entry -> paragraph_metadata);
+            t_new_entry -> metadata = OXTValueRetain(m_entries -> metadata);
+            t_new_entry -> paragraph_metadata = OXTValueRetain(m_entries -> paragraph_metadata);
             t_new_entry->hyperlink = OXTValueRetain(m_entries -> hyperlink);
 		}
 		else

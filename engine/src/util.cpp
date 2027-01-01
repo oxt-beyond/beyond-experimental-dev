@@ -44,6 +44,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <cfloat>
 #include <cmath>
 
+#include "nomemory.h"
+
 // MDW-2014-07-06: [[ oval_points ]]
 #define QA_NPOINTS 90
 
@@ -120,9 +122,13 @@ bool OXTU_getnumberformat(uint2 fw, uint2 trail, uint2 force, OXTStringRef& r_st
 void OXTU_setnumberformat(OXTStringRef d, uint2 &fw,
                          uint2 &trailing, uint2 &force)
 {
-	fw = OXTStringGetLength(d);
     OXTAutoMallocPointer<char> temp_d;
-    /* UNCHECKED */ OXTStringConvertToCString(d, &temp_d);
+    if (!OXTStringConvertToCString(d, &temp_d))
+    {
+        OXTNoMemoryTellScript();
+        return;
+    }
+	fw = OXTStringGetLength(d);
 	const char *sptr = *temp_d;
 	const char *eptr = sptr;
 	while (eptr - sptr < fw && *eptr != '.')
@@ -320,7 +326,8 @@ real8 OXTU_fwrap(real8 p_x, real8 p_y)
 bool OXTU_stor8(OXTStringRef p_string, real8 &r_d, bool p_convert_octals)
 {
     OXTAutoStringRefAsCString t_cstring;
-    t_cstring . Lock(p_string);
+    if (!OXTOrTellScript(t_cstring . Lock(p_string)))
+        return false;
 	return True == OXTU_stor8(OXTString(*t_cstring, OXTCStringLength(*t_cstring)), r_d, p_convert_octals);
 }
 
@@ -410,7 +417,8 @@ real8 OXTU_strtor8(const char *&r_str, uint4 &r_len, int1 p_delim, Boolean &r_do
 /* WRAPPER */ bool OXTU_stoi2(OXTStringRef p_string, int2 &r_d)
 {
     OXTAutoStringRefAsCString t_cstring;
-    t_cstring . Lock(p_string);
+    if (!OXTOrTellScript(t_cstring . Lock(p_string)))
+        return false;
 	return True == OXTU_stoi2(OXTString(*t_cstring, OXTCStringLength(*t_cstring)), r_d);
 }
 
@@ -428,7 +436,8 @@ Boolean OXTU_stoi2(const OXTString &s, int2 &d)
 /* WRAPPER */ bool OXTU_stoui2(OXTStringRef p_string, uint2 &r_d)
 {
     OXTAutoStringRefAsCString t_cstring;
-    t_cstring . Lock(p_string);
+    if (!OXTOrTellScript(t_cstring . Lock(p_string)))
+        return false;
 	return True == OXTU_stoui2(OXTString(*t_cstring, OXTCStringLength(*t_cstring)), r_d);
 }
 
@@ -460,7 +469,8 @@ Boolean OXTU_stoi2x2(const OXTString &s, int2 &d1, int2 &d2)
 /* WRAPPER */ bool OXTU_stoi2x2(OXTStringRef p_string, int16_t& r_d1, int16_t& r_d2)
 {
     OXTAutoStringRefAsCString t_cstring;
-    t_cstring . Lock(p_string);
+    if (!OXTOrTellScript(t_cstring . Lock(p_string)))
+        return false;
 	return True == OXTU_stoi2x2(OXTString(*t_cstring, OXTCStringLength(*t_cstring)), r_d1, r_d2);
 }
 
@@ -481,14 +491,16 @@ Boolean OXTU_stoi2x4(const OXTString &s, int2 &d1, int2 &d2, int2 &d3, int2 &d4)
 /* WRAPPER */ bool OXTU_stoi2x4(OXTStringRef p_string, int16_t& r_d1, int16_t& r_d2, int16_t& r_d3, int16_t& r_d4)
 {
     OXTAutoStringRefAsCString t_cstring;
-    t_cstring . Lock(p_string);
+    if (!OXTOrTellScript(t_cstring . Lock(p_string)))
+        return false;
 	return True == OXTU_stoi2x4(OXTString(*t_cstring, OXTCStringLength(*t_cstring)), r_d1, r_d2, r_d3, r_d4);
 }
 
 /* WRAPPER */ bool OXTU_stoi4x4(OXTStringRef p_string, int32_t& r_d1, int32_t& r_d2, int32_t& r_d3, int32_t& r_d4)
 {
     OXTAutoStringRefAsCString t_cstring;
-    t_cstring . Lock(p_string);
+    if (!OXTOrTellScript(t_cstring . Lock(p_string)))
+        return false;
 	return True == OXTU_stoi4x4(OXTString(*t_cstring, OXTCStringLength(*t_cstring)), r_d1, r_d2, r_d3, r_d4);
 }
 
@@ -515,7 +527,8 @@ Boolean OXTU_stoi4x4(const OXTString &s, int32_t &d1, int32_t &d2, int32_t &d3, 
 /* WRAPPER */ bool OXTU_stoi4(OXTStringRef p_string, int4& r_d)
 {
     OXTAutoStringRefAsCString t_cstring;
-    t_cstring . Lock(p_string);
+    if (!OXTOrTellScript(t_cstring . Lock(p_string)))
+        return false;
 	return True == OXTU_stoi4(OXTString(*t_cstring, OXTCStringLength(*t_cstring)), r_d);
 }
 
@@ -532,7 +545,8 @@ Boolean OXTU_stoi4(const OXTString &s, int4 &d)
 /* WRAPPER */ bool OXTU_stoui4(OXTStringRef p_string, uint4 &r_d)
 {
     OXTAutoStringRefAsCString t_cstring;
-    t_cstring . Lock(p_string);
+    if (!OXTOrTellScript(t_cstring . Lock(p_string)))
+        return false;
 	return True == OXTU_stoui4(OXTString(*t_cstring, OXTCStringLength(*t_cstring)), r_d);
 }
 
@@ -570,7 +584,8 @@ bool OXTU_stoui4x2(OXTStringRef p_string, uint4 &r_d1, uint4 &r_d2)
 	bool t_success;
     
     OXTAutoStringRefAsCString t_cstring;
-    t_cstring . Lock(p_string);
+    if (!OXTOrTellScript(t_cstring . Lock(p_string)))
+        return false;
 	t_success = True == OXTU_stob(OXTString(*t_cstring, OXTCStringLength(*t_cstring)), t_condition);
     
 	if (t_success)
@@ -857,7 +872,12 @@ Boolean OXTU_parsepoints(OXTPoint *&points, uindex_t &noldpoints, OXTStringRef d
 	uindex_t npoints = 0;
 	uint4 l = OXTStringGetLength(data);
     OXTAutoMallocPointer<char> t_data;
-    /* UNCHECKED */ OXTStringConvertToCString(data, &t_data);
+    if (!OXTStringConvertToCString(data, &t_data))
+    {
+        OXTNoMemoryTellScript();
+        noldpoints = 0;
+        return False;
+    }
 	const char *sptr = *t_data;
 	while (l)
 	{
@@ -880,7 +900,10 @@ Boolean OXTU_parsepoints(OXTPoint *&points, uindex_t &noldpoints, OXTStringRef d
 		//   OXTMemoryExtendArray, not by OXTU_realloc (new[]). (A point that
 		//   cannot be added ends the list there.)
 		if (!OXTMemoryExtendArray(npoints + 1, points, npoints, noldpoints))
+		{
+			OXTNoMemoryTellScript();
 			break;
+		}
 		points[npoints - 1].x = i1;
 		points[npoints - 1].y = i2;
         // At this point we have skipped any CRs, so if the previous two chars
@@ -890,7 +913,10 @@ Boolean OXTU_parsepoints(OXTPoint *&points, uindex_t &noldpoints, OXTStringRef d
 		if (sptr - *t_data >= 2 && *(sptr - 1) == '\n' && *(sptr - 2) == '\n')
 		{
 			if (!OXTMemoryExtendArray(npoints + 1, points, npoints, noldpoints))
+			{
+				OXTNoMemoryTellScript();
 				break;
+			}
 			points[npoints - 1].x = MININT2;
 			points[npoints - 1].y = MININT2;
 			allvalid = False;
@@ -1394,14 +1420,16 @@ bool OXTFiltersBase64Encode(OXTDataRef p_src, OXTStringRef& r_dst);
 
 void OXTU_base64encode(OXTDataRef in, OXTStringRef &out)
 {
-	/* UNCHECKED */ OXTFiltersBase64Encode(in, out);
+	if (!OXTFiltersBase64Encode(in, out))
+		OXTNoMemoryTellScript();
 }
 
 bool OXTFiltersBase64Decode(OXTStringRef p_src, OXTDataRef& r_dst);
 
 void OXTU_base64decode(OXTStringRef in, OXTDataRef &out)
 {
-	/* UNCHECKED */ OXTFiltersBase64Decode(in, out);
+	if (!OXTFiltersBase64Decode(in, out))
+		OXTOrTellIfNoMemory(false);
 }
 
 // SN-2014-12-02": [[ Bug 14015 ]] The fix should only affect the URLs explicitely encoded as UTF-8
@@ -1501,7 +1529,7 @@ uint1 OXTU_languagetocharset(OXTNameRef p_language)
 /* LEGACY */ uint1 OXTU_languagetocharset(OXTStringRef langname)
 {
 	OXTNewAutoNameRef t_langname;
-	/* UNCHECKED */  OXTNameCreate(langname, &t_langname);
+	OXTMust(OXTNameCreate(langname, &t_langname));
 	return OXTU_languagetocharset(*t_langname);
 }
 
@@ -1572,7 +1600,8 @@ bool OXTU_multibytetounicode(OXTDataRef p_input, uinteger_t p_charset, OXTDataRe
 	
 	// How much storage is required for this conversion?
 	OXTU_multibytetounicode(t_mb, t_mb_length, NULL, 0, t_uc_length, p_charset);
-	t_buffer.Resize(t_uc_length);
+	if (!t_buffer.Resize(t_uc_length))
+		return false;
 	
 	// Convert the data
 	OXTU_multibytetounicode(t_mb, t_mb_length, (char*)t_buffer.Ptr(), t_uc_length, t_uc_length, p_charset);
@@ -1589,7 +1618,8 @@ bool OXTU_unicodetomultibyte(OXTDataRef p_input, uinteger_t p_charset, OXTDataRe
 	
 	// How much storage is required for this conversion?
 	OXTU_unicodetomultibyte(t_uc, t_uc_length, NULL, 0, t_mb_length, p_charset);
-	t_buffer.Resize(t_mb_length);
+	if (!t_buffer.Resize(t_mb_length))
+		return false;
 	
 	// Convert the data
 	OXTU_unicodetomultibyte(t_uc, t_uc_length, (char*)t_buffer.Ptr(), t_mb_length, t_mb_length, p_charset);
@@ -1729,6 +1759,7 @@ void OXTDictionary::Set(uint4 p_id, OXTString p_value)
 
 	t_node -> buffer = memdup(p_value . getstring(), p_value . getlength());
 	t_node -> length = p_value . getlength();
+	OXTMust(t_node -> buffer != nullptr || t_node -> length == 0);
 }
 
 bool OXTDictionary::Get(uint4 p_id, OXTString& r_value)
@@ -1754,6 +1785,7 @@ void OXTDictionary::Pickle(void*& r_buffer, uint4& r_length)
 	//   up are the same each time.
 	char *t_buffer;
 	t_buffer = (char *)calloc(1, t_size);
+	OXTMust(t_buffer != nullptr);
 	
 	char *t_buffer_ptr;
 	t_buffer_ptr = t_buffer;

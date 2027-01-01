@@ -34,6 +34,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "exec-strings.h"
 
 #include "foundation-filters.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -181,7 +182,8 @@ static bool OXTU_gettemplate(OXTStringRef format, uindex_t &x_offset, unichar_t 
             // No ending curly brace: error
             return false;
         
-        /* UNCHECKED */ OXTStringCopySubstring(format, OXTRangeMakeMinMax(x_offset, t_brace_end), &t_encoding_string);
+        if (!OXTStringCopySubstring(format, OXTRangeMakeMinMax(x_offset, t_brace_end), &t_encoding_string))
+            return false;
         
         x_offset = t_brace_end + 1;
         
@@ -521,9 +523,15 @@ void OXTFiltersEvalBinaryDecode(OXTExecContext& ctxt, OXTStringRef p_format, OXT
 			if (count == BINARY_ALL || count > length - offset)
 				count = length - offset;
 
-			OXTStringCreateWithBytes(t_data_ptr + offset,
-				cmd == 'U' ? OXTU_decode_size_without_spaces(t_data_ptr + offset, count, t_encoding) : count,
-				t_encoding, false, (OXTStringRef&)r_results[t_index]);
+			// (An encoding that the system doesn't have leaves the variable as it is)
+			if (!OXTStringCreateWithBytes(t_data_ptr + offset,
+					cmd == 'U' ? OXTU_decode_size_without_spaces(t_data_ptr + offset, count, t_encoding) : count,
+					t_encoding, false, (OXTStringRef&)r_results[t_index]) &&
+				OXTNoMemoryIsWhy())
+			{
+				ctxt . Throw();
+				return;
+			}
 
 			t_done = true;
 			offset += count;
@@ -741,11 +749,11 @@ static bool OXTU_encode_number(OXTAutoByteArray& x_buffer, unichar_t p_cmd, real
 	switch (p_cmd)
 	{
 	case 'c':
-		return OXTU_encode_number_as(x_buffer, OXTRealToInteger<int1>(p_number));
+		return OXTU_encode_number_as(x_buffer, (int1)OXTRealToInteger<int4>(p_number));
 	case 'C':
-		return OXTU_encode_number_as(x_buffer, OXTRealToInteger<uint1>(p_number));
+		return OXTU_encode_number_as(x_buffer, (uint1)OXTRealToInteger<int4>(p_number));
 	case 's':
-		return OXTU_encode_number_as(x_buffer, OXTRealToInteger<int2>(p_number));
+		return OXTU_encode_number_as(x_buffer, (int2)OXTRealToInteger<int4>(p_number));
 	case 'S':
 		return OXTU_encode_number_as(x_buffer, OXTRealToInteger<uint2>(p_number));
 	case 'i':
@@ -757,7 +765,7 @@ static bool OXTU_encode_number(OXTAutoByteArray& x_buffer, unichar_t p_cmd, real
 	case 'M':
 		return OXTU_encode_number_as(x_buffer, (uint4)OXTSwapInt32HostToNetwork(OXTRealToInteger<uint4>(p_number)));
 	case 'n':
-		return OXTU_encode_number_as(x_buffer, (int2)OXTSwapInt16HostToNetwork(OXTRealToInteger<int2>(p_number)));
+		return OXTU_encode_number_as(x_buffer, (int2)OXTSwapInt16HostToNetwork((int2)OXTRealToInteger<int4>(p_number)));
 	case 'N':
 		return OXTU_encode_number_as(x_buffer, (int4)OXTSwapInt32HostToNetwork(OXTRealToInteger<int4>(p_number)));
 	case 'f':
@@ -770,7 +778,7 @@ static bool OXTU_encode_number(OXTAutoByteArray& x_buffer, unichar_t p_cmd, real
 
 // "u" and "U" with a count: as many whole characters as fit into that many bytes, and after them
 // nulls or spaces
-static void OXTU_encode_text(OXTAutoByteArray& x_buffer, OXTStringRef p_text, OXTStringEncoding p_encoding, uindex_t p_count, bool p_with_spaces, bool& r_valid)
+static bool OXTU_encode_text(OXTAutoByteArray& x_buffer, OXTStringRef p_text, OXTStringEncoding p_encoding, uindex_t p_count, bool p_with_spaces, bool& r_valid)
 {
 	uindex_t t_byte_pos = 0;
 	uindex_t t_cu_pos = 0;
@@ -783,21 +791,22 @@ static void OXTU_encode_text(OXTAutoByteArray& x_buffer, OXTStringRef p_text, OX
 		OXTAutoStringRef t_char_substring;
 		OXTAutoDataRef t_encoded_char;
 		OXTRange t_cu_range;
-		OXTStringMapIndices(p_text, kOXTCharChunkTypeGrapheme, OXTRangeMake(t_char_pos, 1), t_cu_range);
-
-		OXTStringCopySubstring(p_text, t_cu_range, &t_char_substring);
+		if (!OXTStringMapIndices(p_text, kOXTCharChunkTypeGrapheme, OXTRangeMake(t_char_pos, 1), t_cu_range) ||
+			!OXTStringCopySubstring(p_text, t_cu_range, &t_char_substring))
+			return false;
 
 		if (!OXTStringEncode(*t_char_substring, p_encoding, false, &t_encoded_char))
 		{
 			r_valid = false;
-			return;
+			return true;
 		}
 
 		// Tests whether the encoded char fits in the amount given
 		if (t_byte_pos + OXTDataGetLength(*t_encoded_char) > p_count)
 			break;
 
-		append_to_array(x_buffer, OXTDataGetBytePtr(*t_encoded_char), OXTDataGetLength(*t_encoded_char));
+		if (!append_to_array(x_buffer, OXTDataGetBytePtr(*t_encoded_char), OXTDataGetLength(*t_encoded_char)))
+			return false;
 		t_byte_pos += OXTDataGetLength(*t_encoded_char);
 		t_cu_pos += t_cu_range . length;
 		++t_char_pos;
@@ -805,7 +814,7 @@ static void OXTU_encode_text(OXTAutoByteArray& x_buffer, OXTStringRef p_text, OX
 
 	// Check whether padding is needed
 	if (t_byte_pos == p_count)
-		return;
+		return true;
 
 	if (p_with_spaces)
 	{
@@ -814,7 +823,7 @@ static void OXTU_encode_text(OXTAutoByteArray& x_buffer, OXTStringRef p_text, OX
 		if (!OXTStringEncode(OXTSTR(" "), p_encoding, false, &t_encoded_space))
 		{
 			r_valid = false;
-			return;
+			return true;
 		}
 
 		const byte_t *t_space_bytes = OXTDataGetBytePtr(*t_encoded_space);
@@ -822,17 +831,18 @@ static void OXTU_encode_text(OXTAutoByteArray& x_buffer, OXTStringRef p_text, OX
 
 		while (t_byte_pos + t_space_length <= p_count)
 		{
-			append_to_array(x_buffer, t_space_bytes, t_space_length);
+			if (!append_to_array(x_buffer, t_space_bytes, t_space_length))
+				return false;
 			t_byte_pos += t_space_length;
 		}
 
 		// In case the last space would have overfitted the byte amount
 		if (t_byte_pos == p_count)
-			return;
+			return true;
 	}
 
 	// Pad the remaining bytes needed with NULL
-	x_buffer.Extend((uindex_t)(x_buffer . ByteCount() + p_count));
+	return x_buffer.Extend((uindex_t)(x_buffer . ByteCount() + p_count));
 }
 
 void OXTFiltersEvalBinaryEncode(OXTExecContext& ctxt, OXTStringRef p_format, OXTValueRef *p_params, uindex_t p_param_count, OXTDataRef& r_string)
@@ -928,7 +938,11 @@ void OXTFiltersEvalBinaryEncode(OXTExecContext& ctxt, OXTStringRef p_format, OXT
             {
                 OXTAutoStringRef t_param;
                 
-                ctxt . ForceToString(t_value, &t_param);
+                if (!ctxt . ForceToString(t_value, &t_param))
+                {
+                    ctxt . Throw();
+                    return;
+                }
                 
                 if (count == BINARY_ALL)
                 {
@@ -942,7 +956,7 @@ void OXTFiltersEvalBinaryEncode(OXTExecContext& ctxt, OXTStringRef p_format, OXT
                         t_valid = false;
                 }
                 else
-                    OXTU_encode_text(t_buffer, *t_param, t_encoding, count, cmd == 'U', t_valid);
+                    t_success = OXTU_encode_text(t_buffer, *t_param, t_encoding, count, cmd == 'U', t_valid);
                 break;
             }
 		default:

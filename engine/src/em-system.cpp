@@ -65,6 +65,7 @@ extern "C" bool OXTEmscriptenSystemInitializeJS(void);
 extern "C" void OXTEmscriptenSystemFinalizeJS(void);
 extern "C" int32_t OXTEmscriptenSystemLaunchUrl(const unichar_t *p_url, size_t p_url_length);
 extern "C" void OXTEmscriptenSystemGetHostName(unichar_t **r_chars, uint32_t *r_length);
+extern "C" uint32_t OXTEmscriptenSystemDecodeJapanese(const void *p_bytes, uint32_t p_byte_count, unichar_t *r_units);
 
 /* ================================================================
  * System abstraction layer
@@ -1193,10 +1194,38 @@ OXTEmscriptenSystem::TextConvert(const void *p_string,
  * reader, which reads the text of each font in its charset (\ansi,
  * \ansicpg, \mac, \fcharset). As the Linux engine converts (dsklnx.cpp),
  * with iconv: the page's C library (musl) has the Windows and DOS code
- * pages, and those of Japan, China, Korea and Taiwan, but not MacRoman,
- * which comes from libfoundation's table here, nor Johab (1361), whose
- * text is left out. Before, nothing was converted, and setting the
- * rtfText of a field left it empty. */
+ * pages, and those of China, Korea and Taiwan, but not MacRoman, which
+ * comes from libfoundation's table here, nor Thai (874), which
+ * em_map_from_thai has, nor Johab (1361), whose text is left out. Its
+ * Japanese (932) is without the letters that Windows added, such as the
+ * numbers in circles: the browser reads that one. Before, nothing was
+ * converted, and setting the rtfText of a field left it empty. */
+
+/* A byte of Windows' code page 874 as Unicode, U+FFFD when it has no
+ * letter: Thai's letters have the order in both that they have in the
+ * Thai standard, TIS 620. (It was left out, the text with it) */
+static unichar_t
+em_map_from_thai(uint8_t p_byte)
+{
+	if (p_byte <= 0x7F || p_byte == 0xA0)
+		return p_byte;
+	if ((p_byte >= 0xA1 && p_byte <= 0xDA) || (p_byte >= 0xDF && p_byte <= 0xFB))
+		return 0x0E00 + (p_byte - 0xA0);
+	switch (p_byte)
+	{
+		case 0x80: return 0x20AC;
+		case 0x85: return 0x2026;
+		case 0x91: return 0x2018;
+		case 0x92: return 0x2019;
+		case 0x93: return 0x201C;
+		case 0x94: return 0x201D;
+		case 0x95: return 0x2022;
+		case 0x96: return 0x2013;
+		case 0x97: return 0x2014;
+		default: return 0xFFFD;
+	}
+}
+
 static iconv_t
 em_fetch_converter(const char *p_encoding)
 {
@@ -1249,9 +1278,21 @@ OXTEmscriptenSystem::TextConvertToUnicode(uint32_t p_input_encoding,
 		return false;
 	}
 
-	/* MacRoman: a character a byte */
-	if (p_input_encoding >= kOXTTextEncodingMacNative &&
-	    p_input_encoding < kOXTTextEncodingWindowsNative)
+	/* Japanese: a character is of one byte or of two */
+	if (p_input_encoding == kOXTTextEncodingWindowsNative + 932)
+	{
+		r_used = p_input_length * 2;
+		if (p_output_length < p_input_length * 2)
+			return false;
+		r_used = OXTEmscriptenSystemDecodeJapanese(p_input, p_input_length, (unichar_t *)p_output) * 2;
+		return true;
+	}
+
+	/* MacRoman and Thai: a character a byte */
+	bool t_thai = p_input_encoding == kOXTTextEncodingWindowsNative + 874;
+	if (t_thai ||
+	    (p_input_encoding >= kOXTTextEncodingMacNative &&
+	     p_input_encoding < kOXTTextEncodingWindowsNative))
 	{
 		if (p_output_length < p_input_length * 2)
 		{
@@ -1261,7 +1302,8 @@ OXTEmscriptenSystem::TextConvertToUnicode(uint32_t p_input_encoding,
 		const char_t *t_input = (const char_t *)p_input;
 		unichar_t *t_output = (unichar_t *)p_output;
 		for (uint32_t i = 0; i < p_input_length; ++i)
-			t_output[i] = unichar_t(OXTUnicodeMapFromNative_MacRoman(t_input[i]));
+			t_output[i] = t_thai ? em_map_from_thai(t_input[i]) :
+			                       unichar_t(OXTUnicodeMapFromNative_MacRoman(t_input[i]));
 		r_used = p_input_length * 2;
 		return true;
 	}
@@ -1273,7 +1315,6 @@ OXTEmscriptenSystem::TextConvertToUnicode(uint32_t p_input_encoding,
 		{
 			{437, "CP437" },
 			{850, "CP850" },
-			{932, "CP932" },
 			{949, "CP949" },
 			{1361, "CP1361" },
 			{936, "CP936" },
@@ -1285,7 +1326,6 @@ OXTEmscriptenSystem::TextConvertToUnicode(uint32_t p_input_encoding,
 			{1256, "WINDOWS-1256" },
 			{1257, "WINDOWS-1257" },
 			{1251, "WINDOWS-1251" },
-			{874, "CP874" },
 			{1250, "WINDOWS-1250" },
 			{1252, "WINDOWS-1252" },
 		};
@@ -1632,9 +1672,19 @@ OXTNumberRef OXTEmscriptenUtilCreateNumberWithReal(real64_t p_value)
 extern "C" OXT_DLLEXPORT_DEF
 OXTStringRef OXTEmscriptenUtilCreateStringWithCharsAndRelease(unichar_t *p_utf16_string, uint32_t p_length)
 {
+	// (The page had no memory for it)
+	if (p_utf16_string == nil)
+	{
+		OXTErrorThrowOutOfMemory();
+		return nil;
+	}
+
 	OXTStringRef t_string = nil;
 	if (!OXTStringCreateWithCharsAndRelease(p_utf16_string, p_length, t_string))
+	{
+		OXTMemoryDeleteArray(p_utf16_string);
 		return nil;
+	}
 	
 	return t_string;
 }
@@ -1661,9 +1711,19 @@ OXTProperListRef OXTEmscriptenUtilCreateMutableProperList()
 extern "C" OXT_DLLEXPORT_DEF
 OXTDataRef OXTEmscriptenUtilCreateDataWithBytesAndRelease(byte_t *p_bytes, uindex_t p_byte_count)
 {
+	// (The page had no memory for it)
+	if (p_bytes == nil)
+	{
+		OXTErrorThrowOutOfMemory();
+		return nil;
+	}
+
 	OXTDataRef t_data = nil;
 	if (!OXTDataCreateWithBytesAndRelease(p_bytes, p_byte_count, t_data))
+	{
+		OXTMemoryDeleteArray(p_bytes);
 		return nil;
+	}
 	
 	return t_data;
 }

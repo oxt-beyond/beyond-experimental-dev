@@ -66,6 +66,19 @@ public:
 		return m_count;
 	}
 
+	// OXT-Beyond: the number of other names there are, and one of them
+	// with its handler
+	uint32_t othercount(void)
+	{
+		return m_other_count;
+	}
+
+	OXTNameRef getother(uint32_t p_index, OXTHandler*& r_handler)
+	{
+		r_handler = m_others[p_index] . handler;
+		return m_others[p_index] . name;
+	}
+
 	// Add a handler to the list.
 	void append(OXTHandler *p_handler);
 
@@ -97,6 +110,7 @@ private:
 typedef bool (*OXTHandlerlistListConstantsCallback)(void *p_context, OXTHandlerConstantInfo *info);
 typedef bool (*OXTHandlerlistListVariablesCallback)(void *p_context, OXTVariable *p_variable);
 typedef bool (*OXTHandlerlistListHandlersCallback)(void *p_context, Handler_type p_type, OXTHandler* p_handler, bool p_include_all);
+typedef bool (*OXTHandlerlistListOtherNamesCallback)(void *p_context, OXTNameRef p_other, OXTHandler* p_handler);
 
 class OXTHandlerlist
 {
@@ -174,6 +188,7 @@ public:
 	
 	bool listconstants(OXTHandlerlistListConstantsCallback p_callback, void *p_context);
 	bool listhandlers(OXTHandlerlistListHandlersCallback p_callback, void *p_context, bool p_include_all);
+	bool listothernames(OXTHandlerlistListOtherNamesCallback p_callback, void *p_context);
     bool listvariables(OXTHandlerlistListVariablesCallback p_callback, void *p_context);
     bool listglobals(OXTHandlerlistListVariablesCallback p_callback, void *p_context);
     

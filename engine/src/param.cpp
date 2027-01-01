@@ -159,8 +159,7 @@ bool OXTParameter::eval_argument_ctxt(OXTExecContext &ctxt, OXTExecValue &r_valu
     if (container != nil)
         return container -> eval_ctxt(ctxt, r_value);
     
-    OXTExecTypeCopy(value, r_value);
-    return true;
+    return OXTExecTypeCopy(value, r_value);
 }
 
 OXTContainer *OXTParameter::eval_argument_container(void)

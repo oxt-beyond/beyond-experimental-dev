@@ -134,7 +134,7 @@ OXTDispatch::OXTDispatch()
     // AL-2015-02-10: [[ Standalone Inclusions ]] Add resource mapping array to OXTDispatch. This stores
     //  any universal name / relative path pairs included in a standalone executable for locating included
     //  resources.
-    /* UNCHECKED */ OXTArrayCreateMutable(m_library_mapping);
+    OXTMust(OXTArrayCreateMutable(m_library_mapping));
 }
 
 OXTDispatch::~OXTDispatch()

@@ -29,6 +29,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 
 #include "stack.h"
+#include "nomemory.h"
 #include "stack-window.h"
 #ifdef _MOBILE
 #include "mblstack.h"
@@ -2457,7 +2458,11 @@ void OXTStack::getstackfile(OXTStringRef p_name, OXTStringRef &r_name)
 void OXTStack::setfilename(OXTStringRef f)
 {
 	OXTAutoStringRef out_filename_string;
-	OXTU_fix_path(f, &out_filename_string);
+	if (!OXTU_fix_path(f, &out_filename_string))
+	{
+		OXTNoMemoryTellScript();
+		return;
+	}
 	OXTValueAssign(filename, *out_filename_string);
 }
 

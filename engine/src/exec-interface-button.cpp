@@ -50,6 +50,20 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "graphics_util.h"
 
 #include "exec-interface.h"
+#include "nomemory.h"
+
+// The names of the tabs of a tab menu: the lines of its text
+static void menutabs(OXTArrayRef& x_tabs, OXTStringRef p_text)
+{
+	OXTArrayRef t_tabs = nil;
+	if (OXTStringSplit(p_text, kOXTLineEndString, nil, kOXTStringOptionCompareExact, t_tabs))
+		OXTValueAssignAndRelease(x_tabs, t_tabs);
+	else
+	{
+		OXTValueAssign(x_tabs, kOXTEmptyArray);
+		OXTNoMemoryTellScript();
+	}
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -378,8 +392,7 @@ void OXTButton::SetStyle(OXTExecContext& ctxt, intenum_t p_style)
 			createentry();
 		if (menumode == WM_TOP_LEVEL)
 		{
-			OXTValueRelease(tabs);
-			/* UNCHECKED */ OXTStringSplit(menustring, OXTSTR("\n"), nil, kOXTStringOptionCompareExact, tabs);
+			menutabs(tabs, menustring);
 		}
 		break;
 	case kOXTButtonStyleCheck:
@@ -863,8 +876,7 @@ void OXTButton::SetMenuMode(OXTExecContext& ctxt, intenum_t p_mode)
 	{
 		if (getstyleint(flags) == F_MENU)
 		{
-			OXTValueRelease(tabs);
-			/* UNCHECKED */ OXTStringSplit(menustring, OXTSTR("\n"), nil, kOXTStringOptionCompareExact, tabs);
+			menutabs(tabs, menustring);
 		}
 	}
 	
@@ -1017,14 +1029,20 @@ void OXTButton::GetFormattedWidth(OXTExecContext& ctxt, integer_t& r_width)
 			else
             {
                 OXTAutoArrayRef lines;
-                OXTStringSplit(t_label, OXTSTR("\n"), nil, kOXTCompareExact, &lines);
-                uindex_t line_count = OXTArrayGetCount(*lines);
+                uindex_t line_count = 0;
+                if (OXTStringSplit(t_label, OXTSTR("\n"), nil, kOXTCompareExact, &lines))
+                    line_count = OXTArrayGetCount(*lines);
+                else
+                {
+                    ctxt . Throw();
+                    return;
+                }
                 int32_t max_length = 0;
                 
                 for (uindex_t i = 0; i < line_count; ++i)
                 {
                     OXTValueRef line = nil;
-                    OXTArrayFetchValueAtIndex(*lines, i + 1, line);
+                    (void)OXTArrayFetchValueAtIndex(*lines, i + 1, line);
                     OXTStringRef const string_line = static_cast<OXTStringRef>(line);
                     
                     int32_t string_line_length = OXTFontMeasureText(m_font, string_line, getstack() -> getdevicetransform());
@@ -1342,10 +1360,17 @@ void OXTButton::SetHiliteOfCharChunk(OXTExecContext& ctxt, uint32_t p_part, int3
 
 static void OXTInterfaceExecChangeChunkOfButton(OXTExecContext& ctxt, OXTObjectChunkPtr p_target, Properties p_prop, bool p_value)
 {
-	OXTStringRef t_value;
+	OXTStringRef t_value = nil;
 	p_target . object -> getstringprop(ctxt, p_target . part_id, P_TEXT, False, t_value);
 
-	/* UNCHECKED */ OXTStringMutableCopyAndRelease(t_value, t_value);
+	if (ctxt . HasError())
+		return;
+	if (!OXTStringMutableCopyAndRelease(t_value, t_value))
+	{
+		OXTValueRelease(t_value);
+		ctxt . Throw();
+		return;
+	}
 
 	int4 start;
 	start = p_target . mark . start;
@@ -1358,18 +1383,19 @@ static void OXTInterfaceExecChangeChunkOfButton(OXTExecContext& ctxt, OXTObjectC
 			&& OXTStringGetNativeCharAtIndex(t_value, p_index) == char_t(p_char);
 	};
 
-	bool t_changed;
+	bool t_changed, t_success;
 	t_changed = false;
+	t_success = true;
 	if (p_prop == P_DISABLED)
 		if (p_value)
 		{
 			if (!t_is(start, '('))
-		        /* UNCHECKED */ OXTStringInsert(t_value, start, OXTSTR("(")), t_changed = true;
+		        t_success = OXTStringInsert(t_value, start, OXTSTR("(")), t_changed = true;
 		}
 		else
 		{
 			 if (t_is(start, '('))
-		        /* UNCHECKED */ OXTStringRemove(t_value, OXTRangeMake(start, 1)), t_changed = true;
+		        t_success = OXTStringRemove(t_value, OXTRangeMake(start, 1)), t_changed = true;
 		}
 	else
 	{
@@ -1378,22 +1404,24 @@ static void OXTInterfaceExecChangeChunkOfButton(OXTExecContext& ctxt, OXTObjectC
 		if (p_value)
 		{
 			if (t_is(start + 1, 'n'))
-		        /* UNCHECKED */ OXTStringReplace(t_value, OXTRangeMake(start + 1, 1), OXTSTR("c")), t_changed = true;
+		        t_success = OXTStringReplace(t_value, OXTRangeMake(start + 1, 1), OXTSTR("c")), t_changed = true;
 			else
 				if (t_is(start + 1, 'u'))
-					/* UNCHECKED */ OXTStringReplace(t_value, OXTRangeMake(start + 1, 1), OXTSTR("r")), t_changed = true;
+					t_success = OXTStringReplace(t_value, OXTRangeMake(start + 1, 1), OXTSTR("r")), t_changed = true;
 		}
 		else
 		{
 			if (t_is(start + 1, 'c'))
-		        /* UNCHECKED */ OXTStringReplace(t_value, OXTRangeMake(start + 1, 1), OXTSTR("n")), t_changed = true;
+		        t_success = OXTStringReplace(t_value, OXTRangeMake(start + 1, 1), OXTSTR("n")), t_changed = true;
 			else
 				if (t_is(start + 1, 'r'))
-					/* UNCHECKED */ OXTStringReplace(t_value, OXTRangeMake(start + 1, 1), OXTSTR("u")), t_changed = true;
+					t_success = OXTStringReplace(t_value, OXTRangeMake(start + 1, 1), OXTSTR("u")), t_changed = true;
 		}
 	}
 
-	if (t_changed)
+	if (!t_success)
+		ctxt . Throw();
+	else if (t_changed)
 	{
 		p_target . object->setstringprop(ctxt, p_target . part_id, P_TEXT, False, t_value);    
 	}

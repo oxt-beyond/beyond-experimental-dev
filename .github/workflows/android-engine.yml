@@ -120,6 +120,13 @@ on:
         type: boolean
         required: false
         default: false
+      jni_check:
+        description: >-
+          Have Android check the app's calls into Java in the script tests: a
+          wrong one stops the app at once
+        type: boolean
+        required: false
+        default: false
 
 # (actions: to take an earlier run's engine, when this run builds none)
 permissions:
@@ -927,9 +934,11 @@ jobs:
         timeout-minutes: 100
         env:
           MEMORY_CHECK: ${{ inputs.memory_check }}
+          JNI_CHECK: ${{ inputs.jni_check }}
         run: |
           flag=(--timeout 60)
           [ "$MEMORY_CHECK" = true ] && flag=(--timeout 240 --memory-check)
+          [ "$JNI_CHECK" = true ] && flag+=(--check-jni)
           [ "$ENGINE" = beyond ] && flag+=(--check-engine "$WORK/engine")
           python3 tools/ci/android_tests.py run --work "$WORK/tests-$ENGINE" --serial emulator-5554 --sdk "$SDK" \
             --engine "$ENGINE" --again-check "${flag[@]}"

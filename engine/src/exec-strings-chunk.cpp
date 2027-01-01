@@ -32,6 +32,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "util.h"
 
 #include "exec-strings.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -69,6 +70,11 @@ void OXTStringsCountChunksInRange(OXTExecContext& ctxt, Chunk_term p_chunk_type,
 
     OXTAutoPointer<OXTTextChunkIterator> tci;
     tci = OXTStringsTextChunkIteratorCreateWithRange(ctxt, p_string, p_range, p_chunk_type);
+    if (!tci)
+    {
+        r_count = 0;
+        return;
+    }
     
     r_count = tci -> CountChunks();
 }
@@ -157,20 +163,31 @@ void OXTStringsGetExtentsByOrdinalInRange(OXTExecContext& ctxt, Chunk_term p_chu
 void OXTStringsGetExtentsByRangeInRange(OXTExecContext& ctxt, Chunk_term p_chunk_type, integer_t p_first, integer_t p_last, OXTValueRef p_string, OXTRange *p_range, uinteger_t& r_first, uinteger_t& r_chunk_count)
 {
     if (OXTValueGetTypeCode(p_string) == kOXTValueTypeCodeData)
-        OXTChunkGetExtentsOfByteChunkByRangeInRange((OXTDataRef)p_string, p_range, p_first, p_last, false, false, false, r_first, r_chunk_count);
+        (void)OXTChunkGetExtentsOfByteChunkByRangeInRange((OXTDataRef)p_string, p_range, p_first, p_last, false, false, false, r_first, r_chunk_count);
     else if (p_chunk_type == CT_CODEUNIT)
-        OXTChunkGetExtentsOfCodeunitChunkByRangeInRange((OXTStringRef)p_string, p_range, p_first, p_last, false, false, false, r_first, r_chunk_count);
+        (void)OXTChunkGetExtentsOfCodeunitChunkByRangeInRange((OXTStringRef)p_string, p_range, p_first, p_last, false, false, false, r_first, r_chunk_count);
     else
     {
         OXTChunkCountState t_state;
         t_state . string = (OXTStringRef)p_string;
         t_state . chunk = p_chunk_type;
         t_state . ctxt = &ctxt;
-        OXTChunkGetExtentsByRangeInRange(false, false, false, p_first, p_last, OXTStringsCountChunkCallback, &t_state, p_range, r_first, r_chunk_count);
+        (void)OXTChunkGetExtentsByRangeInRange(false, false, false, p_first, p_last, OXTStringsCountChunkCallback, &t_state, p_range, r_first, r_chunk_count);
     }
 }
 
 // AL-2015-02-10: [[ Bug 14532 ]] Allow chunk extents to be counted in a given range, to prevent substring copying in text chunk resolution.
+
+// The chars of p_string that a chunk of it is looked for in: p_range, which ends at p_end
+static bool copy_chunk_range(OXTStringRef p_string, OXTRange p_range, uindex_t p_end, OXTStringRef& r_string)
+{
+    if (p_range . offset == 0 && p_end >= OXTStringGetLength(p_string))
+    {
+        r_string = OXTValueRetain(p_string);
+        return true;
+    }
+    return OXTStringCopySubstring(p_string, p_range, r_string);
+}
 
 // AL-2015-02-10: [[ Bug 14532 ]] Allow chunk marking in a given range, to prevent substring copying in text chunk resolution.
 void OXTStringsMarkTextChunkInRange(OXTExecContext& ctxt, OXTStringRef p_string, OXTRange p_range, Chunk_term p_chunk_type, integer_t p_first, integer_t p_count, integer_t& r_start, integer_t& r_end, bool p_whole_chunk, bool p_further_chunks, bool p_include_chars, integer_t& r_add)
@@ -332,18 +349,27 @@ void OXTStringsMarkTextChunkInRange(OXTExecContext& ctxt, OXTStringRef p_string,
         case CT_TRUEWORD:
         {
             OXTAutoStringRef t_string;
-            if (t_offset > 0 || t_length < OXTStringGetLength(p_string))
-                /* UNCHECKED */ OXTStringCopySubstring(p_string, p_range, &t_string);
-            else
-                t_string = p_string;
+            if (!copy_chunk_range(p_string, p_range, t_length, &t_string))
+            {
+                // (Nothing is found, and the script is told)
+                r_start = r_end = t_offset;
+                ctxt . Throw();
+                return;
+            }
             
             // Resolve the indices
             OXTRange t_range, t_cu_range;
+            bool t_success;
             t_range = OXTRangeMake(p_first, p_count);
             if (p_chunk_type == CT_SENTENCE)
-                /* UNCHECKED */ OXTStringMapSentenceIndices(*t_string, kOXTLocaleBasic, t_range, t_cu_range);
+                t_success = OXTStringMapSentenceIndices(*t_string, kOXTLocaleBasic, t_range, t_cu_range);
             else
-                /* UNCHECKED */ OXTStringMapTrueWordIndices(*t_string, kOXTLocaleBasic, t_range, t_cu_range);
+                t_success = OXTStringMapTrueWordIndices(*t_string, kOXTLocaleBasic, t_range, t_cu_range);
+            if (!t_success)
+            {
+                t_cu_range = OXTRangeMake(0, 0);
+                OXTOrTellIfNoMemory(false);
+            }
                 
             r_start = t_offset + t_cu_range.offset;
             r_end = t_offset + t_cu_range.offset + t_cu_range.length;
@@ -397,10 +423,13 @@ void OXTStringsMarkTextChunkInRange(OXTExecContext& ctxt, OXTStringRef p_string,
         case CT_TOKEN:
         {
             OXTAutoStringRef t_string;
-            if (t_offset > 0 || t_length < OXTStringGetLength(p_string))
-            /* UNCHECKED */ OXTStringCopySubstring(p_string, p_range, &t_string);
-            else
-                t_string = p_string;
+            if (!copy_chunk_range(p_string, p_range, t_length, &t_string))
+            {
+                // (Nothing is found, and the script is told)
+                r_start = r_end = t_offset;
+                ctxt . Throw();
+                return;
+            }
             
             OXTScriptPoint sp(*t_string);
             OXTErrorsLocked t_locked;
@@ -425,15 +454,23 @@ void OXTStringsMarkTextChunkInRange(OXTExecContext& ctxt, OXTStringRef p_string,
             if (p_include_chars)
             {
                 OXTAutoStringRef t_string;
-                if (t_offset > 0 || t_length < OXTStringGetLength(p_string))
-                /* UNCHECKED */ OXTStringCopySubstring(p_string, p_range, &t_string);
-                else
-                    t_string = p_string;
+                if (!copy_chunk_range(p_string, p_range, t_length, &t_string))
+                {
+                    // (Nothing is found, and the script is told)
+                    r_start = r_end = t_offset;
+                    ctxt . Throw();
+                    return;
+                }
                 
                 // Resolve the indices
                 OXTRange t_cp_range, t_cu_range;
                 t_cp_range = OXTRangeMake(p_first, p_count);
-                OXTStringMapIndices(*t_string, p_chunk_type == CT_CHARACTER ? kOXTCharChunkTypeGrapheme : kOXTCharChunkTypeCodepoint, t_cp_range, t_cu_range);
+                if (!OXTStringMapIndices(*t_string, p_chunk_type == CT_CHARACTER ? kOXTCharChunkTypeGrapheme : kOXTCharChunkTypeCodepoint, t_cp_range, t_cu_range))
+                {
+                    r_start = r_end = t_offset;
+                    ctxt . Throw();
+                    return;
+                }
         
                 r_start = t_offset + t_cu_range.offset;
                 r_end = t_offset + t_cu_range.offset + t_cu_range.length;
@@ -720,7 +757,13 @@ void OXTStringsMarkBytesOfTextByRange(OXTExecContext& ctxt, integer_t p_first, i
     {
         // Convert to data if it is not already data
         OXTAutoDataRef t_data;
-        ctxt . ConvertToData((OXTStringRef)x_mark . text, &t_data);
+        if (!ctxt . ConvertToData((OXTStringRef)x_mark . text, &t_data))
+        {
+            // (Nothing is marked, and the script is told)
+            x_mark . finish = x_mark . start;
+            ctxt . Throw();
+            return;
+        }
         
         OXTValueRelease(x_mark . text);
         x_mark . text = OXTValueRetain(*t_data);
@@ -744,7 +787,13 @@ void OXTStringsMarkBytesOfTextByOrdinal(OXTExecContext& ctxt, Chunk_term p_ordin
     if (OXTValueGetTypeCode(x_mark . text) != kOXTValueTypeCodeData)
     {
         OXTAutoDataRef t_data;
-        ctxt . ConvertToData((OXTStringRef)x_mark . text, &t_data);
+        if (!ctxt . ConvertToData((OXTStringRef)x_mark . text, &t_data))
+        {
+            // (Nothing is marked, and the script is told)
+            x_mark . finish = x_mark . start;
+            ctxt . Throw();
+            return;
+        }
         
         OXTValueRelease(x_mark . text);
         x_mark . text = OXTValueRetain(*t_data);
@@ -767,8 +816,11 @@ OXTTextChunkIterator_Tokenized::OXTTextChunkIterator_Tokenized(OXTStringRef p_te
 
 OXTTextChunkIterator_Tokenized::OXTTextChunkIterator_Tokenized(OXTStringRef p_text, OXTChunkType p_chunk_type, OXTRange p_restriction) : OXTTextChunkIterator(p_text, p_chunk_type, p_restriction)
 {
+    // (OXT-Beyond: without memory for its own text it has no script point, see HasText)
+    m_sp = nil;
     OXTAutoStringRef t_substring;
-    OXTStringCopySubstring(m_text, p_restriction, &t_substring);
+    if (!OXTStringCopySubstring(m_text, p_restriction, &t_substring))
+        return;
     OXTValueAssign(m_text, *t_substring);
     m_sp = new (nothrow) OXTScriptPoint(m_text);
 }
@@ -832,24 +884,42 @@ OXTChunkType OXTChunkTypeFromChunkTerm(Chunk_term p_chunk_term)
     }
 }
 
+// (OXT-Beyond: what made an iterator gives nil if there was no memory for it, and has told the script)
+static OXTTextChunkIterator *OXTStringsTextChunkIteratorCheck(OXTExecContext& ctxt, OXTTextChunkIterator *p_iterator)
+{
+    if (p_iterator == nil)
+        ctxt . Throw();
+    return p_iterator;
+}
+
+static OXTTextChunkIterator *OXTStringsTokenIteratorCheck(OXTExecContext& ctxt, OXTTextChunkIterator_Tokenized *p_iterator)
+{
+    if (p_iterator != nil && !p_iterator -> HasText())
+    {
+        delete p_iterator;
+        p_iterator = nil;
+    }
+    return OXTStringsTextChunkIteratorCheck(ctxt, p_iterator);
+}
+
 OXTTextChunkIterator *OXTStringsTextChunkIteratorCreate(OXTExecContext& ctxt, OXTStringRef p_text, Chunk_term p_chunk_type)
 {
     if (p_chunk_type == CT_TOKEN)
     {
-        return new (nothrow) OXTTextChunkIterator_Tokenized(p_text, OXTChunkTypeFromChunkTerm(p_chunk_type));
+        return OXTStringsTokenIteratorCheck(ctxt, new (nothrow) OXTTextChunkIterator_Tokenized(p_text, OXTChunkTypeFromChunkTerm(p_chunk_type)));
     }
     
-    return OXTChunkCreateTextChunkIterator(p_text, nil, OXTChunkTypeFromChunkTerm(p_chunk_type), ctxt . GetLineDelimiter(), ctxt . GetItemDelimiter(), ctxt . GetStringComparisonType());
+    return OXTStringsTextChunkIteratorCheck(ctxt, OXTChunkCreateTextChunkIterator(p_text, nil, OXTChunkTypeFromChunkTerm(p_chunk_type), ctxt . GetLineDelimiter(), ctxt . GetItemDelimiter(), ctxt . GetStringComparisonType()));
 }
 
 OXTTextChunkIterator *OXTStringsTextChunkIteratorCreateWithRange(OXTExecContext& ctxt, OXTStringRef p_text, OXTRange p_range, Chunk_term p_chunk_type)
 {
     if (p_chunk_type == CT_TOKEN)
     {
-        return new (nothrow) OXTTextChunkIterator_Tokenized(p_text, OXTChunkTypeFromChunkTerm(p_chunk_type), p_range);
+        return OXTStringsTokenIteratorCheck(ctxt, new (nothrow) OXTTextChunkIterator_Tokenized(p_text, OXTChunkTypeFromChunkTerm(p_chunk_type), p_range));
     }
     
-    return OXTChunkCreateTextChunkIterator(p_text, &p_range, OXTChunkTypeFromChunkTerm(p_chunk_type), ctxt . GetLineDelimiter(), ctxt . GetItemDelimiter(), ctxt . GetStringComparisonType());
+    return OXTStringsTextChunkIteratorCheck(ctxt, OXTChunkCreateTextChunkIterator(p_text, &p_range, OXTChunkTypeFromChunkTerm(p_chunk_type), ctxt . GetLineDelimiter(), ctxt . GetItemDelimiter(), ctxt . GetStringComparisonType()));
 }
 
 bool OXTStringsTextChunkIteratorNext(OXTExecContext& ctxt, OXTTextChunkIterator *tci)

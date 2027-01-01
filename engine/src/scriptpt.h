@@ -162,6 +162,7 @@ class OXTScriptPoint
 	Parse_stat readtext(const unichar_t *p_startptr);
 	void inittext(void);
 	void copytext(const OXTScriptPoint &sp);
+	void takescript(OXTStringRef p_script);
 
 public:
 	OXTScriptPoint(OXTScriptPoint &sp);

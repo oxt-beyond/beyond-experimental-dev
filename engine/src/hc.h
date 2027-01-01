@@ -297,6 +297,7 @@ public:
 	OXTHcbmap();
 	~OXTHcbmap();
 	void setvisible(Boolean newvis);
+	void toobig(void);
 	void icon(uint4 inid, OXTNameRef inname, char *sptr, uint4 p_length);
 	void cursor(uint4 inid, OXTNameRef inname, char *sptr, uint4 p_length);
 	IO_stat parse(char *sptr, uint4 p_size);

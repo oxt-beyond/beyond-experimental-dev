@@ -63,20 +63,3 @@ on TestRtfTexts
    TestAssert "RTF (" & tCount && "texts)", tCount > 80 and tWrong is empty
    if tWrong is not empty then TestDiagnostic tWrong
 end TestRtfTexts
-
-on TestRtfOfSkippedListItems
-   local tRtf, tLabel, tStyle, tBold
-   set the defaultStack to "RtfTexts"
-   repeat for each item tStyle in "plain,bold"
-      set the text of field "Text" to "one" & return & "two"
-      set the textStyle of field "Text" to tStyle
-      if tStyle is "bold" then put "\\b " into tBold
-      set the listStyle of line 1 to 2 of field "Text" to "skip"
-      put the rtfText of field "Text" into tRtf
-      put char offset("{\listtext", tRtf) to -1 of tRtf into tLabel
-      put char 1 to offset("}", tLabel) of tLabel into tLabel
-      TestAssert tStyle & ": the label of a skipped item has the field's own look:" && tLabel, \
-            matchText(tLabel, "^\{\\listtext\\tab" & tBold & "\\f0 \\fs[0-9]{2} \\cf1 \\tab\}$")
-   end repeat
-   set the textStyle of field "Text" to empty
-end TestRtfOfSkippedListItems

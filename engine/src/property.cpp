@@ -1209,7 +1209,7 @@ Parse_stat OXTProperty::parse_target(OXTScriptPoint& sp, Boolean the)
 	else
 		sp.backup();
 
-	/* UNCHECKED */ target.Reset(new (nothrow) OXTChunk(False));
+	target.Reset(new (nothrow) OXTChunk(False));
 	if (t_of_what && target->parse(sp, doingthe) != PS_NORMAL)
 	{
 		sp.adderror(PE_PROPERTY_BADCHUNK);

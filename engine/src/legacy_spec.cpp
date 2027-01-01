@@ -65,7 +65,7 @@ const char *OXTS_tmpnam()
 
 	OXTAutoStringRef t_tmpname;
 	OXTS_tmpnam(&t_tmpname);
-    /* UNCHECKED */ OXTStringConvertToCString(*t_tmpname, fname);
+    OXTMust(OXTStringConvertToCString(*t_tmpname, fname));
 
 	return fname;
 }
@@ -73,7 +73,7 @@ const char *OXTS_tmpnam()
 Boolean OXTS_exists(const char *path, Boolean file)
 {
 	OXTAutoStringRef t_string;
-	/* UNCHECKED */ OXTStringCreateWithCString(path, &t_string);
+	OXTMust(OXTStringCreateWithCString(path, &t_string));
 
 	return OXTS_exists(*t_string, file == True);
 }

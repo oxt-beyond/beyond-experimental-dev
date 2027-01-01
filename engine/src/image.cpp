@@ -44,6 +44,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "globals.h"
 #include "inputstate.h"
 #include "interface-settings.h"
+#include "nomemory.h"
 
 #include "resolution.h"
 
@@ -168,9 +169,10 @@ OXTImage::OXTImage(const OXTImage &iref) : OXTControl(iref)
     if (iref.isediting())
 	{
 		OXTImageBitmap *t_bitmap = nil;
-		/* UNCHECKED */static_cast<OXTMutableImageRep*>(iref.m_rep)->copy_selection(t_bitmap);
-		setbitmap(t_bitmap, 1.0);
-		if (static_cast<OXTMutableImageRep*>(iref.m_rep)->has_selection())
+		// (Without memory for it the copy has no picture)
+		bool t_is_copied = static_cast<OXTMutableImageRep*>(iref.m_rep)->copy_selection(t_bitmap) && setbitmap(t_bitmap, 1.0);
+		OXTOrTellIfNoMemory(t_is_copied);
+		if (t_bitmap != nil && static_cast<OXTMutableImageRep*>(iref.m_rep)->has_selection())
 		{
 			xhot = t_bitmap->width >> 1;
 			yhot = t_bitmap->height >> 1;
@@ -302,6 +304,7 @@ void OXTImage::close()
 	recompress();
 	// OXT-Beyond: and pixels held uncompressed are compressed, as the paint
 	//   tools' are, so an image off screen keeps only its compressed data.
+	//   (Or those pixels, until there is memory to compress them)
 	ensurecompressed();
 	
 	if (opened == 1 && m_image_opened)
@@ -819,7 +822,7 @@ Boolean OXTImage::maskrect(const OXTRectangle &srect)
 
 		uint32_t t_pixel = 0;
 		if (t_x >= 0 && t_y >= 0 && (uint32_t)t_x < t_width && (uint32_t)t_y < t_height)
-			OXTGImageGetPixel(t_frame.image, t_x, t_y, t_pixel);
+			(void)OXTGImageGetPixel(t_frame.image, t_x, t_y, t_pixel);
 
 		m_rep->UnlockImageFrame(currentframe, t_frame);
 		return OXTGPixelGetNativeAlpha(t_pixel) != 0;
@@ -1047,7 +1050,7 @@ void OXTImage::apply_transform()
 {
 	uindex_t t_width = rect.width;
 	uindex_t t_height = rect.height;
-	/* UNCHECKED */ getsourcegeometry(t_width, t_height);
+	getsourcegeometry(t_width, t_height);
 
 	// MW-2013-10-25: [[ Bug 11300 ]] Make sure we apply a flip transform if
 	//   required and there are no other transforms to apply.
@@ -1133,7 +1136,7 @@ bool OXTImage::convert_to_mutable()
 	{
 		t_success = lockbitmap(t_bitmap, true);
 		if (t_success)
-			t_success = nil != (t_rep = new (nothrow) OXTMutableImageRep(this, t_bitmap));
+			t_success = OXTMutableImageRep::Create(this, t_bitmap, t_rep);
 		unlockbitmap(t_bitmap);
 	}
 	else
@@ -1142,7 +1145,7 @@ bool OXTImage::convert_to_mutable()
 		if (t_success)
 		{
 			OXTImageBitmapClear(t_bitmap);
-			t_success = nil != (t_rep = new (nothrow) OXTMutableImageRep(this, t_bitmap));
+			t_success = OXTMutableImageRep::Create(this, t_bitmap, t_rep);
 		}
 		OXTImageFreeBitmap(t_bitmap);
 	}
@@ -1154,6 +1157,8 @@ bool OXTImage::convert_to_mutable()
 		//   ditched the 'original' data now).
 		angle = 0;
 	}
+	else
+		OXTOrTellIfNoMemory(false);
 
 	return t_success;
 }
@@ -1172,12 +1177,13 @@ bool OXTImage::reopenediting(const OXTImageBitmap *p_like)
 	OXTMutableImageRep *t_rep = nil;
 	OXTImageBitmap *t_bitmap = nil;
 	OXTImageRep *t_old_rep = m_rep;
+	bool t_success = false;
 	if (t_old_rep->LockBitmap(0, 1.0, t_bitmap))
 	{
-		t_rep = new (nothrow) OXTMutableImageRep(this, t_bitmap);
+		t_success = OXTMutableImageRep::Create(this, t_bitmap, t_rep);
 		t_old_rep->UnlockBitmap(0, t_bitmap);
 	}
-	if (t_rep == nil)
+	if (!t_success)
 		return false;
 
 	setrep(t_rep);
@@ -1194,8 +1200,6 @@ void OXTImage::startediting(uint16_t p_which)
 		static_cast<OXTMutableImageRep*>(m_rep)->image_mfocus(mx, my);
 		static_cast<OXTMutableImageRep*>(m_rep)->image_mdown(p_which);
 	}
-
-	/* UNCHECKED */ OXTAssert(t_success);
 }
 
 void OXTImage::finishediting()
@@ -1215,25 +1219,23 @@ void OXTImage::finishediting()
 		layer_redrawall();
 	static_cast<OXTMutableImageRep *>(m_rep)->putdownsel();
 
-	bool t_success = true;
-
 	OXTImageRep *t_rep = m_rep;
 	OXTImageBitmap *t_bitmap = nil;
 
 	// (An angle that was set since the editing began turns this picture, so it stays)
 	uint2 t_angle = angle;
 
-	t_success = t_rep->LockBitmap(0, 1.0, t_bitmap);
-	if (t_success)
-		// OXT-Beyond: a picture that a PNG or JPEG cannot hold (wider than
-		//   they may be, or with no pixels) was left as it was here, and the
-		//   image was saved without it.
-		t_success = setbitmap(t_bitmap, 1.0) || setrlebitmap(t_bitmap);
+	// OXT-Beyond: a picture that a PNG or JPEG cannot hold (wider than they may
+	//   be, or with no pixels) was left as it was here, and the image was saved
+	//   without it.
+	if (t_rep->LockBitmap(0, 1.0, t_bitmap) && !setbitmap(t_bitmap, 1.0))
+		setrlebitmap(t_bitmap);
 	t_rep->UnlockBitmap(0, t_bitmap);
 
 	angle = t_angle;
 
-	/* UNCHECKED */ OXTAssert(t_success);
+	// (Without memory for that the picture stays as it was painted. It is there, and is compressed
+	// another time: when the image is closed, or saved.)
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -1367,9 +1369,11 @@ bool OXTImage::setbitmap(OXTImageBitmap *p_bitmap, OXTGFloat p_scale, bool p_upd
 			if (!(flags & F_LOCK_LOCATION))
 			{
 				uint32_t t_width, t_height;
-				/* UNCHECKED */ getsourcegeometry(t_width, t_height);
-				rect . width = t_width;
-				rect . height = t_height;
+				if (getsourcegeometry(t_width, t_height))
+				{
+					rect . width = t_width;
+					rect . height = t_height;
+				}
 			}
 		}
 	}
@@ -1740,13 +1744,18 @@ void OXTImage::getrawdata(OXTDataRef& r_data)
  	if (m_rep == nil || m_rep->GetType() != kOXTImageRepResident)
     {
         r_data = OXTValueRetain(kOXTEmptyData);
+        return;
     }
 	
 	void *t_data;
 	uindex_t t_size;
 	static_cast<OXTResidentImageRep*>(m_rep)->GetData(t_data, t_size);
 	
-	/* UNCHECKED */ OXTDataCreateWithBytes((const byte_t*)t_data, t_size, r_data);
+	if (!OXTDataCreateWithBytes((const byte_t*)t_data, t_size, r_data))
+	{
+		OXTNoMemoryTellScript();
+		r_data = OXTValueRetain(kOXTEmptyData);
+	}
 }
 
 bool OXTImage::getsourcegeometry(uint32_t &r_pixwidth, uint32_t &r_pixheight)

@@ -349,8 +349,8 @@ void OXTDebugger::SetWatchedVariables(OXTExecContext& ctxt, OXTStringRef p_input
 				if (t_resolved_object)
 					t_watched.object = t_object.object;
 				if (!OXTStringIsEmpty(*t_hname))
-					/* UNCHECKED */ OXTNameCreate(*t_hname, &t_watched.handlername);
-				/* UNCHECKED */ OXTNameCreate(*t_vname, &t_watched.varname);
+					OXTMust(OXTNameCreate(*t_hname, &t_watched.handlername));
+				OXTMust(OXTNameCreate(*t_vname, &t_watched.varname));
 				t_watched.expression.Reset(*t_express);
 				OXTDebuggerGetState().watched_variables.push_back(t_watched);
 				s_watch_count = (uindex_t)OXTDebuggerGetState().watched_variables.size();

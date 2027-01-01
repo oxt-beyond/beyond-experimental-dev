@@ -53,11 +53,13 @@ IO_stat IO_read_to_eof(IO_handle stream, OXTDataRef& r_data)
     // With some of them - like mouse pointer - no error is triggered, but writing on it moves the file pointer
     // without increasing the size; that results in nread being 0 - OXTS_tell, so a really large unsigned number
 	nread = OXTMin((uint4)OXTS_fsize(stream), (uint4)OXTS_fsize(stream) - (uint4)OXTS_tell(stream));
-	void *t_stream;
-	/* UNCHECKED */ OXTMemoryAllocate(nread, t_stream);
-	/* UNCHECKED */ OXTS_readall(t_stream, nread, stream, nread);
-	/* UNCHECKED */ OXTDataCreateWithBytesAndRelease((byte_t*)t_stream, nread, r_data);
-	return IO_NORMAL;
+	OXTAutoByteArray t_bytes;
+	if (!t_bytes.New(nread))
+		return IO_ERROR;
+	// (When reading stops early, this is what came before)
+	OXTS_readall(t_bytes.Bytes(), nread, stream, nread);
+	t_bytes.Shrink(nread);
+	return t_bytes.CreateDataAndRelease(r_data) ? IO_NORMAL : IO_ERROR;
 }
 
 IO_stat IO_fgets(char *ptr, uint4 length, IO_handle stream)

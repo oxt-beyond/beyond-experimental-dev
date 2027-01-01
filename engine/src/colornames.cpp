@@ -104,7 +104,9 @@ Boolean OXTColorLookup(OXTStringRef s, OXTColor *color)
 		return false;
 
     uint4 slength = OXTCStringLength(*t_cstring);
-    /* UNCHECKED */ OXTAutoPointer<char[]> startptr = new (nothrow) char[slength + 1];
+    OXTAutoPointer<char[]> startptr = new (nothrow) char[slength + 1];
+    if (*startptr == nullptr)
+        return false;
 
     OXTU_lower(*startptr, *t_cstring);
 

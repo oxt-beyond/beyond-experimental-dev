@@ -41,6 +41,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "gradient.h"
 #include "packed.h"
+#include "nomemory.h"
 
 typedef struct _GradientPropList
 {
@@ -624,7 +625,13 @@ Boolean OXTGradientFillRampParse(OXTGradientFillStop* &r_stops, uint1 &r_stop_co
     uint4 l = OXTStringGetLength(p_data);
 
 	OXTAutoMallocPointer<char>t_data;
-    /* UNCHECKED */ OXTStringConvertToCString(p_data, &t_data);
+    if (!OXTStringConvertToCString(p_data, &t_data))
+    {
+        OXTNoMemoryTellScript();
+        r_stops = nullptr;
+        r_stop_count = 0;
+        return False;
+    }
     const char *sptr = *t_data;
     // avoid overflow in the case of extremely long ramps
 	while(t_nstops < 255 && (l != 0))
@@ -681,7 +688,8 @@ bool OXTGradientFillRampUnparse(OXTGradientFillStop* p_stops, uint1 p_stop_count
 	uint4 i;
 
     OXTAutoListRef t_ramp;
-    OXTListCreateMutable('\n', &t_ramp);
+    if (!OXTListCreateMutable('\n', &t_ramp))
+        return false;
     
 	for (i=0; i<p_stop_count; i++)
 	{

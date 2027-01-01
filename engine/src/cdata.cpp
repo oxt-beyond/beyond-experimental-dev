@@ -30,6 +30,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "cdata.h"
 #include "field.h"
 #include "paragraf.h"
+#include "nomemory.h"
 
 OXTCdata::OXTCdata() :
   id(0),
@@ -62,8 +63,9 @@ void OXTCdata::CloneData(const OXTCdata& cref, OXTField* p_new_owner)
 			// OXT-Beyond: the compact text is a C string from the C heap
 			//   (IO_read_cstring_legacy), as is this copy of it; it was a
 			//   strclone (new[]) and freed with delete
+			// (Without the memory for it this field is empty)
 			char *t_copy = nil;
-			/* UNCHECKED */ OXTCStringClone((const char *)cref.data, t_copy);
+			OXTOrTellScript(OXTCStringClone((const char *)cref.data, t_copy));
 			data = t_copy;
 		}
 		else
@@ -73,6 +75,7 @@ void OXTCdata::CloneData(const OXTCdata& cref, OXTField* p_new_owner)
 			do
 			{
 				// Clone the paragraph
+				// (Or one without text if there is no memory for that)
 				OXTParagraph *newparagraph = new (nothrow) OXTParagraph(*tptr);
 				newparagraph->setparent(p_new_owner);
 				
@@ -130,14 +133,11 @@ OXTParagraph *OXTCdata::getparagraphs()
 			t_next += strcspn(t_next, "\n");
 			if (*t_next != '\0')
 				*t_next++ = '\0';
+			// (With the NUL after it, as ever)
 			uindex_t l = OXTCStringLength(eptr) + 1;
-			/* UNCHECKED */ OXTAutoPointer<char_t[]> sptr =
-				new (nothrow) char_t[l];
-			memcpy(sptr.Get(), eptr, l);
 			OXTAutoStringRef t_string;
-			/* UNCHECKED */ OXTStringCreateWithNativeChars(sptr.Get(), l,
-			                                              &t_string);
-			tpgptr->settext(*t_string);
+			OXTOrTellScript(OXTStringCreateWithNativeChars((const char_t *)eptr, l, &t_string) &&
+							tpgptr->settext(*t_string));
 		}
 		OXTMemoryDeallocate(data);
 		data = paragraphs;

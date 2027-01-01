@@ -32,8 +32,9 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 struct OXTFontStruct;
 
-// The font as the system's own libraries know it
-void *OXTFontTextGetHandle(OXTFontRef p_font, OXTFontStruct *p_struct);
+// The font of this name and style as the system's own libraries know it, which is either in
+// its structure or found by the two
+void *OXTFontTextGetHandle(OXTNameRef p_name, OXTFontStyle p_style, OXTFontStruct *p_struct);
 
 // A piece of a text, as the library has to be given it to draw it in this direction, or to
 // measure it

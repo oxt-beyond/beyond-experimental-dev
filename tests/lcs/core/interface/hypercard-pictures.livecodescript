@@ -705,6 +705,17 @@ on TestHyperCardPictureVersion1
    CloseStack
 end TestHyperCardPictureVersion1
 
+-- A pixel map 64 pixels wide whose row has two bytes, in hexadecimal
+private function ShortRow pPacking, pBits
+   local tOrder
+   put Hex("0090") & PixelMap(2, "0,0,1,64", pPacking, pBits, 1) & ColourTable(false) into tOrder
+   if pBits > 8 then
+      put Hex("009A 0000 00FF") & PixelMap(2, "0,0,1,64", pPacking, pBits, 3) into tOrder
+   end if
+   get binaryDecode("H*", tOrder & Numbers("0,0,1,64,0,1,1,4,0") & Hex("0102 0304"), tOrder)
+   return tOrder
+end ShortRow
+
 on TestHyperCardPictureDamaged
    -- what was drawn before the damage is kept
    local tDot, tId, tOrders, tPicture, tGood, tBad
@@ -715,7 +726,8 @@ on TestHyperCardPictureDamaged
          & "0090 0002 0000 0000 0000 0010 0000 0000 0001 0004 0000 0000 0001 0004 0000," \
          & "0090 0001 0000 0000 0001 0010 0000 0000 0001 0004 0000 0001 0001 0004 0000," \
          & "0098 0008 0000 0000 0001 0040 0000 0000 0001 0004 0000 0001 0001 0004 0000 7F," \
-         & "009A 000000FF 8002 0000 0000 0001 0001 0000 0000 00000000 00480000 00480000 0000 0007 0001 0007 00000000 00000000 00000000"
+         & "009A 000000FF 8002 0000 0000 0001 0001 0000 0000 00000000 00480000 00480000 0000 0007 0001 0007 00000000 00000000 00000000," \
+         & ShortRow(0, 8) & comma & ShortRow(1, 8) & comma & ShortRow(2, 8) & comma & ShortRow(2, 16) & comma & ShortRow(1, 32)
       AddPicture tId, Numbers("0,0,0,2,4") & Hex("0011 02FF") & tDot & Hex(tOrders)
       put tId & comma after tGood
       add 1 to tId

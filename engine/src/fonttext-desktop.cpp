@@ -31,7 +31,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void *OXTFontTextGetHandle(OXTFontRef p_font, OXTFontStruct *p_struct)
+void *OXTFontTextGetHandle(OXTNameRef p_name, OXTFontStyle p_style, OXTFontStruct *p_struct)
 {
     return p_struct -> fid;
 }

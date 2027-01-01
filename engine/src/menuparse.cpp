@@ -37,6 +37,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "image.h"
 #include "field.h"
 #include "oxterror.h"
+#include "nomemory.h"
 
 #include "menuparse.h"
 
@@ -236,8 +237,10 @@ void OXTParseMenuString(OXTStringRef p_string, IParseMenuCallback *p_callback, u
 {
 	OXTAutoArrayRef t_lines;
 	uindex_t t_nlines = 0;
-	/* UNCHECKED */ OXTStringSplit(p_string, kOXTLineEndString, nil, kOXTStringOptionCompareExact, &t_lines);
-	t_nlines = OXTArrayGetCount(*t_lines);
+	if (OXTStringSplit(p_string, kOXTLineEndString, nil, kOXTStringOptionCompareExact, &t_lines))
+		t_nlines = OXTArrayGetCount(*t_lines);
+	else
+		OXTNoMemoryTellScript();
 	bool t_hastags = false;
 	
 	p_callback->Start();
@@ -248,12 +251,12 @@ void OXTParseMenuString(OXTStringRef p_string, IParseMenuCallback *p_callback, u
 		t_menuitem.menumode = p_menumode;
 
 		OXTValueRef t_lineval = nil;
-		/* UNCHECKED */ OXTArrayFetchValueAtIndex(*t_lines, i + 1, t_lineval);
+		(void)OXTArrayFetchValueAtIndex(*t_lines, i + 1, t_lineval);
 		OXTStringRef t_line;
 		t_line = (OXTStringRef)t_lineval;
 		
 		OXTStringRef t_new_line = nil;
-		/* UNCHECKED */ OXTStringCreateMutable(0, t_new_line);
+		OXTMust(OXTStringCreateMutable(0, t_new_line));
 		ParseMenuItemString(t_line, t_new_line, &t_menuitem);
 		OXTValueRelease(t_new_line);
 		
@@ -305,7 +308,7 @@ void ParseMenuItemSwitches(OXTStringRef p_string, uindex_t &x_offset, OXTStringR
 				{
 					// Emit a literal '('
 					x_offset++;
-					/* UNCHECKED */ OXTStringAppendFormat(p_mutable, "(");
+					OXTOrTellScript(OXTStringAppendFormat(p_mutable, "("));
 				}
 				else 
 					p_menuitem->is_disabled = true;
@@ -324,7 +327,7 @@ void ParseMenuItemSwitches(OXTStringRef p_string, uindex_t &x_offset, OXTStringR
 					{
 						// Emit a literal '!'
 						x_offset += 2;
-						/* UNCHECKED */ OXTStringAppendFormat(p_mutable, "!");
+						OXTOrTellScript(OXTStringAppendFormat(p_mutable, "!"));
 					}
 					else
 					{
@@ -349,7 +352,7 @@ void ParseMenuItemSwitches(OXTStringRef p_string, uindex_t &x_offset, OXTStringR
 				}
 				else
 				{
-					/* UNCHECKED */ OXTStringAppendFormat(p_mutable, "\t");
+					OXTOrTellScript(OXTStringAppendFormat(p_mutable, "\t"));
 					x_offset++;
 				}
 				break;
@@ -358,6 +361,16 @@ void ParseMenuItemSwitches(OXTStringRef p_string, uindex_t &x_offset, OXTStringR
 				break;
 		}
 	}
+}
+
+// The label is the text that has been put together so far
+static void SetMenuItemLabel(OXTStringRef p_mutable, OXTMenuItem *p_menuitem)
+{
+	OXTStringRef t_label = nil;
+	if (OXTStringCopy(p_mutable, t_label))
+		OXTValueAssignAndRelease(p_menuitem->label, t_label);
+	else
+		OXTNoMemoryTellScript();
 }
 
 void ParseMenuItemLabel(OXTStringRef p_string, uindex_t &x_offset, OXTStringRef p_mutable, OXTMenuItem *p_menuitem)
@@ -372,7 +385,7 @@ void ParseMenuItemLabel(OXTStringRef p_string, uindex_t &x_offset, OXTStringRef 
 		if (IsEscapeChar(p_string, x_offset, p_menuitem->menumode))
 		{
 			// Don't treat the next character as special; copy it to the output
-			/* UNCHECKED */ OXTStringAppendSubstring(p_mutable, p_string, OXTRangeMake(x_offset + 1, 1));
+			OXTOrTellScript(OXTStringAppendSubstring(p_mutable, p_string, OXTRangeMake(x_offset + 1, 1)));
             // And move the offset past the escape char and the copied char.
 			x_offset += 2;
 		}
@@ -388,10 +401,7 @@ void ParseMenuItemLabel(OXTStringRef p_string, uindex_t &x_offset, OXTStringRef 
 		else if (p_menuitem->menumode != WM_OPTION && t_char == '/')
 		{
 			// The text copied up to this point should become the label
-			OXTStringRef t_label = nil;
-			/* UNCHECKED */ OXTStringCopy(p_mutable, t_label);
-			OXTValueAssign(p_menuitem->label, t_label);
-			OXTValueRelease(t_label);
+			SetMenuItemLabel(p_mutable, p_menuitem);
 			
 			ParseMenuItemAccelerator(p_string, ++x_offset, p_menuitem);
 			return;
@@ -399,15 +409,12 @@ void ParseMenuItemLabel(OXTStringRef p_string, uindex_t &x_offset, OXTStringRef 
 		else
 		{
 			// Copy this character to the output
-			/* UNCHECKED */ OXTStringAppendSubstring(p_mutable, p_string, OXTRangeMake(x_offset, 1));
+			OXTOrTellScript(OXTStringAppendSubstring(p_mutable, p_string, OXTRangeMake(x_offset, 1)));
 			x_offset++;
 		}
 	}
 	
-	OXTStringRef t_label = nil;
-	/* UNCHECKED */ OXTStringCopy(p_mutable, t_label);
-	OXTValueAssign(p_menuitem->label, t_label);
-	OXTValueRelease(t_label);
+	SetMenuItemLabel(p_mutable, p_menuitem);
 }
 
 bool IsEscapeChar(OXTStringRef p_string, uindex_t p_offset, uint1 p_menumode)
@@ -451,8 +458,10 @@ void ParseMenuItemAccelerator(OXTStringRef p_string, uindex_t &x_offset, OXTMenu
 		&& (t_length - t_tag) > 1)
 	{
 		OXTStringRef t_tag_str = nil;
-		/* UNCHECKED */ OXTStringCopySubstring(p_string, OXTRangeMakeMinMax(t_tag + 1, t_length), t_tag_str);
-		OXTValueAssignAndRelease(p_menuitem->tag, t_tag_str);
+		if (OXTStringCopySubstring(p_string, OXTRangeMakeMinMax(t_tag + 1, t_length), t_tag_str))
+			OXTValueAssignAndRelease(p_menuitem->tag, t_tag_str);
+		else
+			OXTNoMemoryTellScript();
 		
 		// Don't do any further processing of the string after the '|'
 		t_length = t_tag;
@@ -479,7 +488,7 @@ void ParseMenuItemAccelerator(OXTStringRef p_string, uindex_t &x_offset, OXTMenu
 					OXTAutoStringRef t_tok_str;
 					OXTRange t_range;
 					t_range = OXTRangeMake(x_offset, modifier_tokens[i].token_length);
-					/* UNCHECKED */ OXTStringCreateWithCString(modifier_tokens[i].token, &t_tok_str);
+					OXTMust(OXTStringCreateWithCString(modifier_tokens[i].token, &t_tok_str));
 					if (OXTStringSubstringIsEqualTo(p_string, t_range, *t_tok_str, kOXTStringOptionCompareCaseless))
 					{
 						t_mods |= modifier_tokens[i].modifier;
@@ -501,8 +510,10 @@ void ParseMenuItemAccelerator(OXTStringRef p_string, uindex_t &x_offset, OXTMenu
 		else if ((t_length - x_offset) > 1)
 		{
 			OXTAutoStringRef t_key_string;
-			OXTStringCopySubstring(p_string, OXTRangeMakeMinMax(x_offset, t_length), &t_key_string);
-			t_key = OXTLookupAcceleratorKeysym(*t_key_string);
+			if (OXTStringCopySubstring(p_string, OXTRangeMakeMinMax(x_offset, t_length), &t_key_string))
+				t_key = OXTLookupAcceleratorKeysym(*t_key_string);
+			else
+				OXTNoMemoryTellScript();
 			if (t_key != 0)
                 t_keyname.Reset(*t_key_string);
             else

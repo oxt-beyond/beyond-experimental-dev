@@ -56,7 +56,7 @@ void OXTToolsChoose(OXTExecContext& ctxt, OXTStringRef p_name, Tool p_tool)
 	if (p_tool != T_UNDEFINED)
 	{
 		t_new_tool = p_tool;
-		OXTStringCreateWithCString(OXTtoolnames[t_new_tool], &t_tool_name);
+		OXTMust(OXTStringCreateWithCString(OXTtoolnames[t_new_tool], &t_tool_name));
 	}
 	else
 	{

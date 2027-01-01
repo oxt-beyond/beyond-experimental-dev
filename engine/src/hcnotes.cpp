@@ -94,7 +94,7 @@ int16_t *to_samples(const double *p_values, uint32_t p_count, double p_peak)
 void synth_harpsichord(double *p_out, uint32_t p_count)
 {
 	const uint32_t t_period = (uint32_t)lrint(kSynthRate / kMiddleC);
-	double t_line[128];
+	double t_line[128] = {};
 	Noise t_noise(0x48435044);
 	for (uint32_t i = 0; i < t_period; i++)
 		t_line[i] = t_noise.next();

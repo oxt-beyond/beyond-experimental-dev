@@ -31,6 +31,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "osspec.h"
 
 #include "oxtstring.h"
+#include "textwriter.h"
+#include "nomemory.h"
 #include "uidc.h"
 #include "globals.h"
 #include "util.h"
@@ -94,16 +96,22 @@ typedef export_html_tag_t export_html_tag_list_t[kExportHtmlTag_Upper];
 
 struct export_html_t
 {
-	OXTStringRef m_text;
+	OXTTextWriter text;
 	
-	bool effective;
+	bool effective = false;
 	
-	uint32_t list_depth;
-	uint8_t list_styles[16];
+	uint32_t list_depth = 0;
+	uint8_t list_styles[16] = {};
 	
 	export_html_tag_list_t tags;
-	export_html_tag_type_t tag_stack[10];
-	uint32_t tag_depth;
+	export_html_tag_type_t tag_stack[10] = {};
+	uint32_t tag_depth = 0;
+
+	export_html_t(void)
+	{
+		// (Two tags are equal when all their bytes are.)
+		memset(&tags, 0, sizeof(tags));
+	}
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -202,10 +210,11 @@ static const struct { const char *entity; uint32_t codepoint; } s_export_html_un
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// (0 for an attribute that has no value, which is nil)
 static int atoi(OXTStringRef p_string)
 {
 	OXTAutoNumberRef t_number;
-	if (!OXTNumberParse(p_string, &t_number))
+	if (p_string == nil || !OXTNumberParse(p_string, &t_number))
 	{
 		return 0;
 	}
@@ -283,7 +292,7 @@ static void export_html_emit_char(char *p_output, uint32_t p_char, export_html_e
 		sprintf(p_output, "&#%d;", p_char);
 }
 
-static void export_html_emit_unicode_text(OXTStringRef p_buffer, OXTStringRef p_input, OXTRange p_range, export_html_escape_type_t p_escape)
+static void export_html_emit_unicode_text(OXTTextWriter& p_buffer, OXTStringRef p_input, OXTRange p_range, export_html_escape_type_t p_escape)
 {
 	uint32_t t_index = p_range.offset;
 	while(t_index < p_range.offset + p_range.length)
@@ -315,18 +324,18 @@ static void export_html_emit_unicode_text(OXTStringRef p_buffer, OXTStringRef p_
 		
 		char t_output[16];
 		export_html_emit_char(t_output, t_codepoint, p_escape);
-		/* UNCHECKED */ OXTStringAppendFormat(p_buffer, "%s", t_output);
+		p_buffer.Append(t_output);
 		
 		t_index += 1;
 	}
 }
 
-static void export_html_emit_text(OXTStringRef p_buffer, OXTStringRef p_input, OXTRange p_range, export_html_escape_type_t p_escape)
+static void export_html_emit_text(OXTTextWriter& p_buffer, OXTStringRef p_input, OXTRange p_range, export_html_escape_type_t p_escape)
 {
 	export_html_emit_unicode_text(p_buffer, p_input, p_range, p_escape);
 }
 
-static void export_html_emit_cstring(OXTStringRef buffer, OXTStringRef p_cstring, export_html_escape_type_t p_escape)
+static void export_html_emit_cstring(OXTTextWriter& buffer, OXTStringRef p_cstring, export_html_escape_type_t p_escape)
 {
 	export_html_emit_text(buffer, p_cstring, OXTRangeMake(0, OXTStringGetLength(p_cstring)), p_escape);
 }
@@ -431,19 +440,19 @@ static void export_html_add_tag(export_html_t& ctxt, export_html_tag_type_t p_ta
 	{
 	case kExportHtmlTagSuperscript:
 	case kExportHtmlTagSubscript:
-		/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "<%s shift=\"%d\">", s_export_html_tag_strings[p_tag], p_value.shift);
+		ctxt.text.AppendFormat("<%s shift=\"%d\">", s_export_html_tag_strings[p_tag], p_value.shift);
 		break;
 	case kExportHtmlTagFont:
-		/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "<font");
+		ctxt.text.Append("<font");
 		if (p_value . font . name != nil)
-			/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, " face=\"%@\"", p_value.font.name);
+			ctxt.text.AppendFormat(" face=\"%@\"", p_value.font.name);
 		if (p_value . font . size != 0)
-			/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, " size=\"%d\"", p_value.font.size);
+			ctxt.text.AppendFormat(" size=\"%d\"", p_value.font.size);
 		if (p_value . font . has_color)
-			/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, " color=\"%s\"", export_html_hexcolor(p_value . font . color));
+			ctxt.text.AppendFormat(" color=\"%s\"", export_html_hexcolor(p_value . font . color));
 		if (p_value . font . has_bg_color)
-			/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, " bgcolor=\"%s\"", export_html_hexcolor(p_value . font . bg_color));
-		/* UNCHECKED */ OXTStringAppendChar(ctxt.m_text, '>');
+			ctxt.text.AppendFormat(" bgcolor=\"%s\"", export_html_hexcolor(p_value . font . bg_color));
+		ctxt.text.AppendChar('>');
 		break;
 	case kExportHtmlTagItalic:
 	case kExportHtmlTagBold:
@@ -453,28 +462,28 @@ static void export_html_add_tag(export_html_t& ctxt, export_html_tag_type_t p_ta
 	case kExportHtmlTagExpanded:
 	case kExportHtmlTagThreeDBox:
 	case kExportHtmlTagBox:
-		/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "<%s>", s_export_html_tag_strings[p_tag]);
+		ctxt.text.AppendFormat("<%s>", s_export_html_tag_strings[p_tag]);
 		break;
 	case kExportHtmlTagLink:
 		{
 			// MW-2012-03-16: [[ Bug ]] If the linkText is nil, then just output a <a> tag.
 			if (p_value . link . target != nil)
 			{
-				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "<a %s=\"", p_value.link.is_href ? "href" : "name");
+				ctxt.text.AppendFormat("<a %s=\"", p_value.link.is_href ? "href" : "name");
 
 				// MW-2012-09-19: [[ Bug 10228 ]] Make sure we generate the string in quote context.
-				export_html_emit_cstring(ctxt.m_text, p_value.link.target, kExportHtmlEscapeTypeAttribute);
-				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "\">");
+				export_html_emit_cstring(ctxt.text, p_value.link.target, kExportHtmlEscapeTypeAttribute);
+				ctxt.text.Append("\">");
 			}
 			else
-				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "<a>");
+				ctxt.text.Append("<a>");
 		}
 		break;
 	case kExportHtmlTagSpan:
-		/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "<span metadata=\"");
+		ctxt.text.Append("<span metadata=\"");
 		// MW-2012-09-19: [[ Bug 10228 ]] Make sure we generate the string in quote context.
-		export_html_emit_cstring(ctxt.m_text, p_value.metadata, kExportHtmlEscapeTypeAttribute);
-		OXTStringAppendFormat(ctxt.m_text, "\">");
+		export_html_emit_cstring(ctxt.text, p_value.metadata, kExportHtmlEscapeTypeAttribute);
+		ctxt.text.Append("\">");
 		break;
 	default:
 		break;
@@ -490,7 +499,7 @@ static void export_html_remove_tag(export_html_t& ctxt, export_html_tag_type_t p
 	{
 		ctxt . tag_depth -= 1;
 		memset(&ctxt . tags[ctxt . tag_stack[ctxt . tag_depth]], 0, sizeof(export_html_tag_t));
-		/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "</%s>", s_export_html_tag_strings[ctxt.tag_stack[ctxt.tag_depth]]);
+		ctxt.text.AppendFormat("</%s>", s_export_html_tag_strings[ctxt.tag_stack[ctxt.tag_depth]]);
 		
 		if (ctxt . tag_stack[ctxt . tag_depth] == p_tag &&
 			(!p_all_above || ctxt . tag_stack[ctxt . tag_depth] > p_tag))
@@ -504,7 +513,7 @@ static void export_html_remove_all_tags(export_html_t& ctxt, bool p_keep_link)
 	{
 		ctxt .  tag_depth -= 1;
 		memset(&ctxt . tags[ctxt . tag_stack[ctxt . tag_depth]], 0, sizeof(export_html_tag_t));
-		/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "</%s>", s_export_html_tag_strings[ctxt.tag_stack[ctxt.tag_depth]]);
+		ctxt.text.AppendFormat("</%s>", s_export_html_tag_strings[ctxt.tag_stack[ctxt.tag_depth]]);
 		
 		if (ctxt . tag_stack[ctxt . tag_depth] == kExportHtmlTagLink && p_keep_link)
 			break;
@@ -514,12 +523,12 @@ static void export_html_remove_all_tags(export_html_t& ctxt, bool p_keep_link)
 static void export_html_end_lists(export_html_t& ctxt, uint32_t p_new_style, uint32_t p_new_depth)
 {
 	if (ctxt . list_depth > 0 && !(p_new_depth == ctxt . list_depth && p_new_style == kOXTParagraphListStyleSkip))
-		/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "</li>\n");
+		ctxt.text.Append("</li>\n");
 	
 	while(p_new_depth < ctxt . list_depth)
 	{
 		ctxt . list_depth -= 1;
-		OXTStringAppendFormat(ctxt.m_text, ctxt.list_styles[ctxt.list_depth] < kOXTParagraphListStyleNumeric ? "</ul>" : "</ol>");
+		ctxt.text.Append(ctxt.list_styles[ctxt.list_depth] < kOXTParagraphListStyleNumeric ? "</ul>" : "</ol>");
 	}
 }
 
@@ -531,22 +540,22 @@ static void export_html_begin_lists(export_html_t& ctxt, uint32_t p_new_style, u
 	if (ctxt . list_depth == p_new_depth && p_new_style != kOXTParagraphListStyleSkip && ctxt . list_styles[ctxt . list_depth - 1] != p_new_style)
 	{
 		ctxt . list_depth -= 1;
-		/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, ctxt.list_styles[ctxt.list_depth] < kOXTParagraphListStyleNumeric ? "</ul>" : "</ol>");
+		ctxt.text.Append(ctxt.list_styles[ctxt.list_depth] < kOXTParagraphListStyleNumeric ? "</ul>" : "</ol>");
 	}
 	
 	while(p_new_depth > ctxt . list_depth)
 	{
 		ctxt . list_styles[ctxt . list_depth] = p_new_style;
-		/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, ctxt.list_styles[ctxt.list_depth] < kOXTParagraphListStyleNumeric ? "<ul type=\"%s\">\n" : "<ol type=\"%s\">\n", s_export_html_list_types[p_new_style]);
+		ctxt.text.AppendFormat(ctxt.list_styles[ctxt.list_depth] < kOXTParagraphListStyleNumeric ? "<ul type=\"%s\">\n" : "<ol type=\"%s\">\n", s_export_html_list_types[p_new_style]);
 		ctxt . list_depth += 1;
 	}
 	
 	if (ctxt . list_depth != p_new_depth || p_new_style != kOXTParagraphListStyleSkip)
 	{
 		if (p_index == 0)
-			/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "<li>\n");
+			ctxt.text.Append("<li>\n");
 		else
-			/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "<li value=\"%d\">", p_index);
+			ctxt.text.AppendFormat("<li value=\"%d\">", p_index);
 	}
 }
 
@@ -573,62 +582,63 @@ static bool export_html_emit_paragraphs(void *p_context, OXTFieldExportEventType
 		{
 			const OXTFieldParagraphStyle& t_style = p_event_data . paragraph_style;
 			
-			/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "<p");
+			ctxt.text.Append("<p");
 			if (t_style . has_metadata)
 			{
                 // SN-2014-11-24: [[ Bug 14064 ]] Remove the additionnal '`'
-				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, " metadata=\"");
-                export_html_emit_cstring(ctxt.m_text, t_style.metadata, kExportHtmlEscapeTypeAttribute);
-				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "\"");
+				ctxt.text.Append(" metadata=\"");
+                export_html_emit_cstring(ctxt.text, t_style.metadata, kExportHtmlEscapeTypeAttribute);
+				ctxt.text.Append("\"");
 			}
 			if (ctxt . effective || t_style . has_text_align)
-				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, " align=\"%s\"", OXTtextalignstrings[t_style.text_align]);
+				ctxt.text.AppendFormat(" align=\"%s\"", OXTtextalignstrings[t_style.text_align]);
 			if (!t_style . has_list_indent && (t_style . has_first_indent || ctxt . effective))
                 // AL-2014-09-09: [[ Bug 13353 ]] firstindent parameter is integer not string
-				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, " firstindent=\"%d\"", t_style.first_indent);
+				ctxt.text.AppendFormat(" firstindent=\"%d\"", t_style.first_indent);
 			else if (t_style . has_list_indent)
-				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, " listindent=\"%d\"", t_style.list_indent);
+				ctxt.text.AppendFormat(" listindent=\"%d\"", t_style.list_indent);
 			if (ctxt . effective || t_style . has_left_indent)
-				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, " leftindent=\"%d\"", t_style.left_indent);
+				ctxt.text.AppendFormat(" leftindent=\"%d\"", t_style.left_indent);
 			if (ctxt . effective || t_style . has_right_indent)
-				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, " rightindent=\"%d\"", t_style.right_indent);
+				ctxt.text.AppendFormat(" rightindent=\"%d\"", t_style.right_indent);
 			if (ctxt . effective || t_style . has_space_above)
-				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, " spaceabove=\"%d\"", t_style.space_above);
+				ctxt.text.AppendFormat(" spaceabove=\"%d\"", t_style.space_above);
 			if (ctxt . effective || t_style . has_space_below)
-				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, " spacebelow=\"%d\"", t_style.space_below);
+				ctxt.text.AppendFormat(" spacebelow=\"%d\"", t_style.space_below);
 			if (ctxt . effective || t_style . has_tabs)
 			{
-				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, " tabstops=\"");
+				ctxt.text.Append(" tabstops=\"");
 				for(uint32_t i = 0; i < t_style . tab_count; i++)
-					/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, i == 0 ? "%d" : ",%d", t_style.tabs[i]);
-				/* UNCHECKED */ OXTStringAppendChar(ctxt.m_text, '"');
+					ctxt.text.AppendFormat(i == 0 ? "%d" : ",%d", t_style.tabs[i]);
+				ctxt.text.AppendChar('"');
 			}
 			if (ctxt . effective || t_style . has_tab_alignments)
 			{
 				OXTAutoStringRef t_formatted_tabalign;
-				/* UNCHECKED */ OXTField::formattabalignments(t_style.tab_alignments, t_style.tab_alignment_count, &t_formatted_tabalign);
-				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, " tabalign=\"%@\"", *t_formatted_tabalign);
+				if (!OXTField::formattabalignments(t_style.tab_alignments, t_style.tab_alignment_count, &t_formatted_tabalign))
+					return false;
+				ctxt.text.AppendFormat(" tabalign=\"%@\"", *t_formatted_tabalign);
 			}
 			if (t_style . has_background_color)
-				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, " bgcolor=\"%s\"", export_html_hexcolor(t_style . background_color));
+				ctxt.text.AppendFormat(" bgcolor=\"%s\"", export_html_hexcolor(t_style . background_color));
 			if (t_style . has_border_width || ctxt . effective)
-				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, " borderwidth=\"%d\"", t_style.border_width);
+				ctxt.text.AppendFormat(" borderwidth=\"%d\"", t_style.border_width);
 			if (t_style . has_border_color || ctxt . effective)
-				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, " bordercolor=\"%s\"", export_html_hexcolor(t_style . border_color));
+				ctxt.text.AppendFormat(" bordercolor=\"%s\"", export_html_hexcolor(t_style . border_color));
 			if (t_style . has_padding || ctxt . effective)
-				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, " padding=\"%d\"", t_style.padding);
+				ctxt.text.AppendFormat(" padding=\"%d\"", t_style.padding);
 			if (t_style . has_hgrid || ctxt . effective)
-				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, t_style.hgrid ? " hgrid" : " nohgrid");
+				ctxt.text.Append(t_style.hgrid ? " hgrid" : " nohgrid");
 			if (t_style . has_vgrid || ctxt . effective)
-				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, t_style.vgrid ? " vgrid" : " novgrid");
+				ctxt.text.Append(t_style.vgrid ? " vgrid" : " novgrid");
 			if (t_style . has_dont_wrap || ctxt . effective)
-				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, t_style.dont_wrap ? " nowrap" : " wrap");
+				ctxt.text.Append(t_style.dont_wrap ? " nowrap" : " wrap");
 			if (t_style . hidden)
-				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, " hidden");
-			/* UNCHECKED */ OXTStringAppendChar(ctxt.m_text, '>');
+				ctxt.text.Append(" hidden");
+			ctxt.text.AppendChar('>');
 		}
 		else
-			/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "<p>");
+			ctxt.text.Append("<p>");
 	}
 	else if (p_event_type == kOXTFieldExportEventEndParagraph)
 	{
@@ -636,7 +646,7 @@ static bool export_html_emit_paragraphs(void *p_context, OXTFieldExportEventType
 		
 		// MW-2012-09-18: [[ Bug 10216 ]] If we are the last paragraph, but have non-zero listDepth then
 		//   still emit a newline.
-		/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, p_event_data.is_last_paragraph && ctxt.list_depth == 0 ? "</p>" : "</p>\n");
+		ctxt.text.Append(p_event_data.is_last_paragraph && ctxt.list_depth == 0 ? "</p>" : "</p>\n");
 		
 		if (p_event_data . is_last_paragraph)
 			export_html_end_lists(ctxt, kOXTParagraphListStyleNone, 0);
@@ -658,22 +668,22 @@ static bool export_html_emit_paragraphs(void *p_context, OXTFieldExportEventType
 
 		if (p_event_data . character_style . has_image_source)
 		{
-			/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "<img src=\"");
+			ctxt.text.Append("<img src=\"");
 			// MW-2012-09-19: [[ Bug 10228 ]] Make sure we generate the string in quote context.
-			export_html_emit_cstring(ctxt.m_text, p_event_data.character_style.image_source, kExportHtmlEscapeTypeAttribute);
-			/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "\" char=\"");
+			export_html_emit_cstring(ctxt.text, p_event_data.character_style.image_source, kExportHtmlEscapeTypeAttribute);
+			ctxt.text.Append("\" char=\"");
 			// MW-2012-09-19: [[ Bug 10228 ]] Make sure we generate the string in quote context.
-			export_html_emit_text(ctxt.m_text, p_event_data.m_text, p_event_data.m_range, kExportHtmlEscapeTypeAttribute);
-			/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "\">");
+			export_html_emit_text(ctxt.text, p_event_data.m_text, p_event_data.m_range, kExportHtmlEscapeTypeAttribute);
+			ctxt.text.Append("\">");
 		}
 		else
 		{
 			// MW-2012-09-19: [[ Bug 10228 ]] Make sure we generate the string in tag context.
-			export_html_emit_text(ctxt.m_text, p_event_data.m_text, p_event_data.m_range, kExportHtmlEscapeTypeTag);
+			export_html_emit_text(ctxt.text, p_event_data.m_text, p_event_data.m_range, kExportHtmlEscapeTypeTag);
 		}
 	}
 	
-	return true;
+	return ctxt . text . IsWhole();
 }
 
 bool OXTField::exportashtmltext(uint32_t p_part_id, int32_t p_start_index, int32_t p_finish_index, bool p_effective, OXTDataRef& r_text)
@@ -684,11 +694,7 @@ bool OXTField::exportashtmltext(uint32_t p_part_id, int32_t p_start_index, int32
 bool OXTField::exportashtmltext(OXTParagraph *p_paragraphs, int32_t p_start_index, int32_t p_finish_index, bool p_effective, OXTDataRef& r_text)
 {
 	export_html_t ctxt;
-	memset(&ctxt, 0, sizeof(export_html_t));
-	/* UNCHECKED */ OXTStringCreateMutable(0, ctxt.m_text);
-	
 	ctxt . effective = p_effective;
-	ctxt . list_depth = 0;
 	
 	// Compute the flags to pass to export.
 	uint32_t t_flags;
@@ -697,11 +703,10 @@ bool OXTField::exportashtmltext(OXTParagraph *p_paragraphs, int32_t p_start_inde
 		t_flags |= kOXTFieldExportFlattenStyles;
 	
 	// Now execute the second pass which generates all the paragraph content.
-	doexport(t_flags, p_paragraphs, p_start_index, p_finish_index, export_html_emit_paragraphs, &ctxt);
-
-	// Return the buffer.
-	/* UNCHECKED */ OXTStringEncodeAndRelease(ctxt . m_text, kOXTStringEncodingNative, false, r_text);
-	return true;
+	OXTAutoStringRef t_text;
+	return doexport(t_flags, p_paragraphs, p_start_index, p_finish_index, export_html_emit_paragraphs, &ctxt) &&
+			ctxt . text . Finish(&t_text) &&
+			OXTStringEncode(*t_text, kOXTStringEncodingNative, false, r_text);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1027,6 +1032,10 @@ struct import_html_t
 	uint8_t *bytes;
 	uint32_t byte_count;
 	uint32_t byte_capacity;
+
+	// Whether there was no memory for a part of it. Nothing that comes after that matters: the
+	// whole of it has failed.
+	bool has_failed;
 };
 
 static void import_html_copy_style(const OXTFieldCharacterStyle& p_src, OXTFieldCharacterStyle& r_dst)
@@ -1347,7 +1356,11 @@ static bool import_html_parse_tag(const char *& x_ptr, const char *p_limit, impo
 			if (OXTMemoryResizeArray(t_tag . attr_count + 1, t_tag . attrs, t_tag . attr_count))
 				t_tag . attrs[t_tag . attr_count - 1] = t_attr;
 			else
+			{
+				OXTValueRelease(t_attr . value);
+				OXTNoMemoryTellScript();
 				t_keep = false;
+			}
 		}
 			
 		if (x_ptr >= p_limit)
@@ -1415,7 +1428,8 @@ static void import_html_flush_chars(import_html_t& ctxt)
 			import_html_begin(ctxt, nil);
 
 		// Add a block to the last paragraph in the list.
-		ctxt . field -> importblock(ctxt . paragraphs -> prev(), ctxt . last_used_style, ctxt . bytes, ctxt . byte_count, ctxt . is_unicode);
+		if (!ctxt . field -> importblock(ctxt . paragraphs -> prev(), ctxt . last_used_style, ctxt . bytes, ctxt . byte_count, ctxt . is_unicode))
+			ctxt . has_failed = true;
 	}
 	
 	import_html_free_style(ctxt . last_used_style);
@@ -1435,7 +1449,10 @@ static bool import_html_ensure_bytes(import_html_t& ctxt, uint32_t p_amount)
 		uint32_t t_new_capacity;
 		t_new_capacity = (ctxt . byte_count + p_amount + 4096) & ~4095;
 		if (!OXTMemoryResizeArray(t_new_capacity, ctxt . bytes, ctxt . byte_capacity))
+		{
+			ctxt . has_failed = true;
 			return false;
+		}
 	}
 	
 	return true;
@@ -1555,12 +1572,21 @@ static void import_html_append_utf8_chars(import_html_t& ctxt, const char *p_cha
 		{
             // Convert UTF8 to UTF16.
             OXTAutoStringRef t_string;
-            /* UNCHECKED */ OXTStringCreateWithBytes((const byte_t*)p_chars, t_next_ptr - p_chars, kOXTStringEncodingUTF8, false, &t_string);
+			if (!OXTStringCreateWithBytes((const byte_t*)p_chars, t_next_ptr - p_chars, kOXTStringEncodingUTF8, false, &t_string))
+			{
+				ctxt . has_failed = true;
+				return;
+			}
 			
 			// Append the chars one by one.
 			const unichar_t *t_unicode_chars;
 			uindex_t t_unicode_char_count;
 			t_unicode_chars = OXTStringGetCharPtr(*t_string);
+			if (t_unicode_chars == nil)
+			{
+				ctxt . has_failed = true;
+				return;
+			}
 			t_unicode_char_count = OXTStringGetLength(*t_string);
 			for(uindex_t i = 0; i < t_unicode_char_count; i++)
 				import_html_append_unicode_char(ctxt, t_unicode_chars[i]);
@@ -1577,7 +1603,10 @@ static void import_html_push_tag(import_html_t& ctxt, import_html_tag_type_t p_t
 	// Ensure there is room in the stack for a new entry.
 	if (ctxt . style_index + 2 > ctxt . style_capacity)
 		if (!OXTMemoryResizeArray(ctxt . style_capacity * 2, ctxt . styles, ctxt . style_capacity))
+		{
+			ctxt . has_failed = true;
 			return;
+		}
 			
 	// Push the tag at the top of the stack.
 	ctxt . style_index++;
@@ -1739,7 +1768,7 @@ static void import_html_change_style(import_html_t& ctxt, const import_html_tag_
 							t_style . has_text_font = true;
 							if (t_style . text_font != nil)
 								OXTValueRelease(t_style . text_font);
-							OXTNameCreate(p_tag . attrs[i] . value, t_style . text_font);
+							OXTMust(OXTNameCreate(p_tag . attrs[i] . value, t_style . text_font));
 						}
 						break;
 					case kImportHtmlAttrSize:
@@ -1893,8 +1922,8 @@ static void import_html_parse_paragraph_attrs(import_html_tag_t& p_tag, OXTField
 
 				if (!OXTStringIsEmpty(t_value))
 				{
-                    /* UNCHECKED */ OXTValueInter(t_value, r_style . metadata);
-					r_style . has_metadata = true;
+					r_style . has_metadata = OXTValueInter(t_value, r_style . metadata);
+					OXTOrTellScript(r_style . has_metadata);
 				}
 				break;
 			case kImportHtmlAttrAlign:
@@ -2038,14 +2067,16 @@ OXTParagraph *OXTField::importhtmltext(OXTValueRef p_text, bool p_is_decoded)
         {
             t_is_unicode_string = true;
             uindex_t t_length;
-            /* UNCHECKED */ OXTStringConvertToUTF8((OXTStringRef)p_text, &t_data, t_length);
+            if (!OXTStringConvertToUTF8((OXTStringRef)p_text, &t_data, t_length))
+                return nil;
             t_ptr = *t_data;
             t_limit = t_ptr + t_length;
             
         }
         else
         {
-            t_native_string . Lock((OXTStringRef)p_text);
+            if (!t_native_string . Lock((OXTStringRef)p_text))
+                return nil;
             t_ptr = *t_native_string;
             t_limit = t_ptr + OXTStringGetLength((OXTStringRef)p_text);
         }
@@ -2065,7 +2096,7 @@ OXTParagraph *OXTField::importhtmltext(OXTValueRef p_text, bool p_is_decoded)
 	memset(&ctxt, 0, sizeof(import_html_t));
 	ctxt . field = this;
 	ctxt . need_paragraph = true;
-	OXTMemoryResizeArray(16, ctxt . styles, ctxt . style_capacity);
+	OXTMust(OXTMemoryResizeArray(16, ctxt . styles, ctxt . style_capacity));
 	
 	OXTFieldCharacterStyle t_char_style;
 	memset(&t_char_style, 0, sizeof(OXTFieldCharacterStyle));
@@ -2077,7 +2108,7 @@ OXTParagraph *OXTField::importhtmltext(OXTValueRef p_text, bool p_is_decoded)
 	// We implicitly start with a start tag (notionally).
 	bool t_saw_start_tag;
 	t_saw_start_tag = true;
-	for(;;)
+	while(!ctxt . has_failed)
 	{
 		const char *t_start_ptr;
 		t_start_ptr = t_ptr;
@@ -2131,14 +2162,16 @@ OXTParagraph *OXTField::importhtmltext(OXTValueRef p_text, bool p_is_decoded)
                             t_style = t_tag . type == kImportHtmlTagUl ? kOXTParagraphListStyleDisc : kOXTParagraphListStyleNumeric;
                             t_start = 0;
                             for(uint32_t i = 0; i < t_tag . attr_count; i++)
-                                if (t_tag . attrs[i] . type == kImportHtmlAttrType)
+                                if (t_tag . attrs[i] . value == nil)
+                                    continue;
+                                else if (t_tag . attrs[i] . type == kImportHtmlAttrType)
                                 {
                                     // OXT-Beyond: "a" and "A", "i" and "I" are lists of two kinds,
                                     // but the names (disc, circle, square) have no case.
                                     for(uint32_t j = 0; s_export_html_list_types[j] != nil; j++)
                                         if (OXTStringIsEqualToCString(t_tag . attrs[i] . value,
 																	 s_export_html_list_types[j],
-																	 s_export_html_list_types[j][1] == '\0' ? kOXTStringOptionCompareExact : kOXTStringOptionCompareCaseless))
+																	 strlen(s_export_html_list_types[j]) == 1 ? kOXTStringOptionCompareExact : kOXTStringOptionCompareCaseless))
                                         {
                                             t_style = j;
                                             break;
@@ -2160,7 +2193,8 @@ OXTParagraph *OXTField::importhtmltext(OXTValueRef p_text, bool p_is_decoded)
                             bool t_is_utf8;
                             t_is_utf8 = false;
                             for(uint32_t i = 0; i < t_tag . attr_count; i++)
-                                if (t_tag . attrs[i] . type == kImportHtmlAttrContent || t_tag . attrs[i] . type == kImportHtmlAttrCharset)
+                                if (t_tag . attrs[i] . value != nil &&
+									(t_tag . attrs[i] . type == kImportHtmlAttrContent || t_tag . attrs[i] . type == kImportHtmlAttrCharset))
                                     if (OXTStringContainsCString(t_tag . attrs[i] . value,
 																"utf-8",
 																kOXTStringOptionCompareCaseless))
@@ -2451,6 +2485,12 @@ OXTParagraph *OXTField::importhtmltext(OXTValueRef p_text, bool p_is_decoded)
 	OXTMemoryDeleteArray(ctxt . bytes);
 	OXTMemoryDeleteArray(ctxt . styles);
     
+	if (ctxt . has_failed)
+	{
+		OXTFieldFreeParagraphs(ctxt . paragraphs);
+		return nil;
+	}
+
 	// MW-2012-03-09: [[ Bug ]] Make sure we always return at least an empty
 	//   paragraph - in particular if the input string was empty.
 	if (ctxt . paragraphs == nil)

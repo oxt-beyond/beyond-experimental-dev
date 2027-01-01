@@ -145,6 +145,9 @@ code that says how the last statement ended (`Exec_stat`, `parsedef.h`):
   through: `OXTScriptDebugger::IsFollowing`, `OXTB_trace` (`scriptdebugger.h`)
 - what could not be done in the middle of a statement is done:
   `OXTActionsRunAfterStatement` (`actions.h`), which deletes objects, for one
+- the script gets an error if there was no memory for what the statement did:
+  `OXTNoMemoryAfterStatement` (`nomemory.h`), which
+  [the page about memory](memory-and-failures.md) describes
 - a statement that failed can run again, when the debugger has stopped at it and the
   user goes on: `OXTB_retrystatement` (`scriptdebugger.h`)
 

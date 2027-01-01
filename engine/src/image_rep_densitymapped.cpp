@@ -362,7 +362,8 @@ bool OXTImageSplitScaledFilename(OXTStringRef p_filename, OXTStringRef &r_base, 
 	else
 	{
 		OXTAutoStringRef t_label;
-        /* UNCHECKED */ OXTStringCopySubstring(p_filename, OXTRangeMakeMinMax(t_label_start, t_ext_start), &t_label);
+        if (!OXTStringCopySubstring(p_filename, OXTRangeMakeMinMax(t_label_start, t_ext_start), &t_label))
+			return false;
         
         t_has_scale = OXTImageGetScaleForLabel(*t_label, t_scale);
 		

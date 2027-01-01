@@ -212,6 +212,20 @@ on TestUntrusted
    TestAssertIs "without verification it is taken", _Connect(tServer, "without verification"), "hello" & lf & "GOOD MORNING" & lf
 end TestUntrusted
 
+-- A list with more lines than 16 bits can count. The second of them has no file
+on TestVeryManyCertificates
+   local tLines, tSaid
+   put "no-such-file" & return into tLines
+   repeat 17 times
+      put tLines after tLines
+   end repeat
+   set the sslCertificates to sFolder & "/authority.pem" & return & tLines
+   put _Connect(_Server("IP:127.0.0.1", "tls"), "with verification") into tSaid
+   TestAssert "the script is told which has no file:" && _Line(tSaid), tSaid begins with "error: " and "no-such-file" is in tSaid
+   _Trust
+   TestAssertIs "a short list is read again", _Connect(_Server("IP:127.0.0.1", "tls"), "with verification"), "hello" & lf & "GOOD MORNING" & lf
+end TestVeryManyCertificates
+
 private command _CheckName pNames, pHost, pTaken
    local tSaid, tServer
    put _Server(pNames, "tls") into tServer

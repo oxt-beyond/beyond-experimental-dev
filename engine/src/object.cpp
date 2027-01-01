@@ -46,6 +46,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "param.h"
 #include "font.h"
 #include "util.h"
+#include "nomemory.h"
 #include "debug.h"
 #include "aclip.h"
 #include "attachedmenu.h"
@@ -228,7 +229,7 @@ OXTObject::OXTObject(const OXTObject &oref)
 	npatterns = oref.npatterns;
 	if (npatterns > 0)
 	{
-		/* UNCHECKED */ OXTMemoryNewArray(npatterns, patterns);
+		OXTMust(OXTMemoryNewArray(npatterns, patterns));
 		uint2 i;
 		for (i = 0 ; i < npatterns ; i++)
 			patterns[i].id = oref.patterns[i].id;
@@ -241,7 +242,7 @@ OXTObject::OXTObject(const OXTObject &oref)
 	state = oref.state & ~CS_SELECTED;
 	borderwidth = oref.borderwidth;
 	shadowoffset = oref.shadowoffset;
-	/* UNCHECKED */ oref . clonepropsets(props);
+	OXTOrTellScript(oref . clonepropsets(props));
 	tooltip = OXTValueRetain(oref.tooltip);
 	altid = oref.altid;
 	ink = oref.ink;
@@ -409,13 +410,13 @@ void OXTObject::kunfocus()
 Boolean OXTObject::kdown(OXTStringRef p_string, KeySym key)
 {
 	OXTAutoStringRef t_string;
-	/* UNCHECKED */ OXTStringFormat(&t_string, "%d", key);
+	OXTMust(OXTStringFormat(&t_string, "%d", key));
 	if (message_with_valueref_args(OXTM_raw_key_down, *t_string) == ES_NORMAL)
 		return True;
 	if (key >= XK_F1 && key <= XK_F35)
 	{
 		OXTAutoStringRef t_cstring;
-		/* UNCHECKED */ OXTStringFormat(&t_cstring, "%d", key - XK_F1 + 1);
+		OXTMust(OXTStringFormat(&t_cstring, "%d", key - XK_F1 + 1));
 		if (message_with_valueref_args(OXTM_function_key, *t_cstring) == ES_NORMAL)
 			return True;
 		if (key == XK_F1 && message_with_valueref_args(OXTM_help, p_string) == ES_NORMAL)
@@ -523,9 +524,9 @@ Boolean OXTObject::kdown(OXTStringRef p_string, KeySym key)
         // SN-2015-05-05: [[ Bug 15305 ]] Ensure that the keys are not printing
         //  their numeric value, if not wanted.
         if (key > 0xFF && (key & XK_Class_mask) == XK_Class_compat && (key < XK_KP_Space || key > XK_KP_Equal))
-            /* UNCHECKED */ OXTStringFormat(&t_key_string, "%ld", key);
+            OXTMust(OXTStringFormat(&t_key_string, "%ld", key));
         else if (OXTInputGetModifiers() & MS_CONTROL)
-            /* UNCHECKED */ OXTStringFormat(&t_key_string, "%c", (char)key);
+            OXTMust(OXTStringFormat(&t_key_string, "%c", (char)key));
 		else
 			t_key_string = p_string;
 			
@@ -591,7 +592,7 @@ Boolean OXTObject::kdown(OXTStringRef p_string, KeySym key)
 Boolean OXTObject::kup(OXTStringRef p_string, KeySym key)
 {
 	OXTAutoStringRef t_string;
-	/* UNCHECKED */ OXTStringFormat(&t_string, "%d", key);
+	OXTMust(OXTStringFormat(&t_string, "%d", key));
 	if (message_with_valueref_args(OXTM_raw_key_up, *t_string) == ES_NORMAL)
 		return True;
 
@@ -685,10 +686,11 @@ void OXTObject::timer(OXTNameRef mptr, OXTParameter *params)
             {
                 OXTExecContext ctxt(this, nil, nil);
                 OXTAutoValueRef t_value_valueref;
-				/* UNCHECKED */ params->eval_argument(ctxt, &t_value_valueref);
                 OXTAutoStringRef t_value;
-                /* UNCHECKED */ ctxt . ConvertToString(*t_value_valueref, &t_value);
-                OXTStringFormat(&t_mptr_string, "%@ %@", mptr, *t_value);
+                if (!params->eval_argument(ctxt, &t_value_valueref) ||
+                    !ctxt . ConvertToString(*t_value_valueref, &t_value) ||
+                    !OXTStringFormat(&t_mptr_string, "%@ %@", mptr, *t_value))
+                    return;
 			}
 			else
 				t_mptr_string = OXTNameGetString(mptr);
@@ -780,7 +782,7 @@ static OXT_NOT_DURING_CALLS void OXTObjectAddOwnerToError(OXTObject *p_object, O
 static OXT_NOT_DURING_CALLS void OXTObjectAddFileToError(OXTHandler *p_handler)
 {
     OXTAutoStringRef t_error;
-    OXTStringFormat(&t_error, "%u", p_handler -> getfileindex());
+    OXTMust(OXTStringFormat(&t_error, "%u", p_handler -> getfileindex()));
     OXTeerror -> add(EE_SCRIPT_FILEINDEX, 0, 0, *t_error);
 }
 
@@ -1513,10 +1515,12 @@ static OXTObjectUnderlay OXTObjectGetUnderlays(OXTObject *p_parent, OXTObject *p
 	else
 	{
 		OXTObjptr *t_first = static_cast<OXTCard *>(p_parent) -> getobjptrs();
+		if (t_first == nil)
+			return kOXTObjectUnderlayNone;
 		OXTObjptr *t_ptr = t_first;
 		// (by its id: a card can have thousands, and this is asked of each
 		// as it is drawn)
-		while (t_ptr != nil && t_ptr -> getid() != p_above -> getid())
+		while (t_ptr -> getid() != p_above -> getid())
 		{
 			t_ptr = t_ptr -> next();
 			if (t_ptr == t_first)
@@ -2464,7 +2468,7 @@ uint2 OXTObject::createpindex(uint2 di)
 {
 	OXTPatternInfo *oldpatterns = patterns;
 	npatterns++;
-	/* UNCHECKED */ OXTMemoryNewArray(npatterns, patterns);
+	OXTMust(OXTMemoryNewArray(npatterns, patterns));
 	uint2 ri = 0;
 	uint2 i = 0;
 	uint2 p = 0;
@@ -2811,7 +2815,7 @@ void OXTObject::drawdirectionaltext(OXTDC *dc, int2 sx, int2 sy, OXTStringRef p_
     //  field has them: a number that a Hebrew label starts with was at its left end, and in an English label the
     //  Hebrew words around a number had changed places.
     OXTAutoArray<OXTBidiRun> t_runs;
-    /* UNCHECKED */ OXTBidiGetVisualRuns(p_string, OXTBidiFirstStrongIsolate(p_string, 0), t_runs . PtrRef(), t_runs . SizeRef());
+    OXTOrTellScript(OXTBidiGetVisualRuns(p_string, OXTBidiFirstStrongIsolate(p_string, 0), t_runs . PtrRef(), t_runs . SizeRef()));
     
     for (uindex_t i = 0; i < t_runs . Size(); i++)
     {
@@ -3005,6 +3009,15 @@ OXTImageBitmap *OXTObject::snapshot(const OXTRectangle *p_clip, const OXTPoint *
 	}
 	delete t_context;
 	OXTGContextRelease(t_gcontext);
+	
+	// (A picture that has less than there is to see is none)
+	if (OXTNoMemoryIsWhy())
+	{
+		OXTImageFreeBitmap(t_bitmap);
+		if (r_failed != nullptr)
+			*r_failed = true;
+		return NULL;
+	}
 	return t_bitmap;
 }
 
@@ -3083,7 +3096,11 @@ OXTImage *OXTObject::resolveimage(OXTStringRef p_name, uint4 p_image_id)
 			else
 			{
 				OXTNewAutoNameRef t_name;
-				/* UNCHECKED */ OXTNameCreate(p_name, &t_name);
+				if (!OXTNameCreate(p_name, &t_name))
+				{
+					OXTNoMemoryTellScript();
+					return nil;
+				}
 				t_control = t_behavior_stack -> getcontrolname(CT_IMAGE, *t_name);
 			}
 			if (t_control != NULL)
@@ -3115,7 +3132,11 @@ OXTImage *OXTObject::resolveimage(OXTStringRef p_name, uint4 p_image_id)
 		else
 		{
 			OXTNewAutoNameRef t_name;
-			/* UNCHECKED */ OXTNameCreate(p_name, &t_name);
+			if (!OXTNameCreate(p_name, &t_name))
+			{
+				OXTNoMemoryTellScript();
+				return nil;
+			}
 			t_control = static_cast<OXTControl *>(OXTObjectGetHost() -> FindImage(getstack(), *t_name));
 		}
 	}
@@ -3213,16 +3234,25 @@ static bool compute_objectshape_mask(OXTObject *p_object, const OXTObjectShape& 
 	
 	OXTImageBitmap *t_snapshot = nil;
 	if (!OXTImageBitmapCreate(p_rect.width, p_rect.height, t_snapshot))
+	{
+		OXTNoMemoryTellScript();
 		return false;
+	}
 	OXTImageBitmapClear(t_snapshot);
 
 	OXTGContextRef t_context = nil;
-	/* UNCHECKED */ OXTGContextCreateWithPixels(t_snapshot->width, t_snapshot->height, t_snapshot->stride, t_snapshot->data, true, t_context);
+	if (!OXTGContextCreateWithPixels(t_snapshot->width, t_snapshot->height, t_snapshot->stride, t_snapshot->data, true, t_context))
+	{
+		OXTNoMemoryTellScript();
+		OXTImageFreeBitmap(t_snapshot);
+		return false;
+	}
 	OXTGContextTranslateCTM(t_context, -(OXTGFloat)p_rect.x, -(OXTGFloat)p_rect.y);
 	OXTGContextClipToRect(t_context, OXTRectangleToOXTGRectangle(t_rect));
 
 	OXTContext *t_gfxcontext = nil;
-	/* UNCHECKED */ t_gfxcontext = new (nothrow) OXTGraphicsContext(t_context);
+	t_gfxcontext = new (nothrow) OXTGraphicsContext(t_context);
+	OXTMust(t_gfxcontext != nil);
 	
 	// OXT-Beyond: a template, such as the templateGroup, is on no card, and what is
 	// drawn asks its owner for what it has not got itself. (The engine crashed.)
@@ -3403,8 +3433,18 @@ bool OXTObject::intersects(OXTObject *p_other, uint32_t p_threshold)
 	// Next compute the shape of the object. This will give us a rect, mask or
 	// complex shape.
 	OXTObjectShape t_this_shape, t_other_shape;
-	/* UNCHECKED */ lockshape(t_this_shape);
-	/* UNCHECKED */ p_other -> lockshape(t_other_shape);
+	// (An image whose picture can't be had has no shape, and is nowhere.)
+	if (!lockshape(t_this_shape))
+	{
+		OXTOrTellIfNoMemory(false);
+		return false;
+	}
+	if (!p_other -> lockshape(t_other_shape))
+	{
+		OXTOrTellIfNoMemory(false);
+		unlockshape(t_this_shape);
+		return false;
+	}
 	
 	// Compute the intersection in screen co-ords.
 	// IM-2013-10-17: [[ FullscreenMode ]] Perform transformations & comparisons using OXTGRectangles

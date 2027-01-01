@@ -169,7 +169,7 @@ static OXTGCacheTableRef s_hb_face_cache = nil;
 void OXTGPlatformInitialize(void)
 {
     s_hb_face_cache = nil;
-    /* UNCHECKED */ OXTGCacheTableCreate(kOXTHarfbuzzFaceCacheTableSize, kOXTHarfbuzzFaceCacheMaxOccupancy, kOXTHarfbuzzFaceCacheByteSize, s_hb_face_cache);
+    OXTMust(OXTGCacheTableCreate(kOXTHarfbuzzFaceCacheTableSize, kOXTHarfbuzzFaceCacheMaxOccupancy, kOXTHarfbuzzFaceCacheByteSize, s_hb_face_cache));
 }
 
 void OXTGPlatformFinalize(void)
@@ -246,7 +246,8 @@ OXTHarfbuzzSkiaFace *OXTHarfbuzzGetFaceForSkiaTypeface(SkTypeface *p_typeface)
 	if (t_success)
 	{
 		t_success = OXTMemoryNew(sizeof(t_id), t_key);
-		OXTMemoryCopy(t_key, &t_id, sizeof(t_id));
+		if (t_success)
+			OXTMemoryCopy(t_key, &t_id, sizeof(t_id));
 	}
 	
 	if (t_success)
@@ -268,12 +269,17 @@ OXTHarfbuzzSkiaFace *OXTHarfbuzzGetFaceForSkiaTypeface(SkTypeface *p_typeface)
 		t_ft_face = SkTypeface_GetFTFace(p_typeface);
 
 		FT_Size t_ft_size;
-		/* UNCHECKED */ FT_New_Size(t_ft_face, &t_ft_size);
+		if (FT_New_Size(t_ft_face, &t_ft_size) != FT_Err_Ok)
+		{
+			OXTMemoryDelete(t_key);
+			return nil;
+		}
 
 		hb_font_t *t_hb_ft_font;
 		t_hb_ft_font = OXTHarfbuzzCompatFontCreate(t_ft_face);
 
 		t_hb_sk_face = new (nothrow) OXTHarfbuzzSkiaFace;
+		OXTMust(t_hb_sk_face != nil);
 		t_hb_sk_face->hb_font = t_hb_ft_font;
 		t_hb_sk_face->ft_face = t_ft_face;
 		t_hb_sk_face->ft_size = t_ft_size;
@@ -333,7 +339,8 @@ void OXTHarfbuzzUnlockFont(OXTHarfbuzzSkiaFace *p_face)
 	if (!p_face->locked)
 		return;
 
-	/* UNCHECKED */ FT_Activate_Size(p_face->ft_old_size);
+	// (It was the face's own size before)
+	FT_Activate_Size(p_face->ft_old_size);
 	FT_Done_Face(p_face->ft_face);
 	p_face->locked = false;
 }
@@ -629,6 +636,10 @@ void OXTGContextDrawPlatformText(OXTGContextRef self, const unichar_t *p_text, u
 {
 	if (!OXTGContextIsValid(self))
 		return;	
+
+	// (What is painted with nothing isn't seen)
+	if (self -> state -> fill_paint == nullptr)
+		return;
 	
 	SkPaint t_paint;
 	if (!OXTGContextSetupFill(self, t_paint))
@@ -654,7 +665,8 @@ void OXTGContextDrawPlatformText(OXTGContextRef self, const unichar_t *p_text, u
 	t_context.paint = t_paint;
 	t_context.location = p_location;
 
-	/* UNCHECKED */ OXTHarfbuzzShape(p_text, p_length / 2, p_rtl, p_font, false, _draw_text_callback, &t_context);
+	// (A text that there is no memory for is missing until it is drawn again)
+	OXTHarfbuzzShape(p_text, p_length / 2, p_rtl, p_font, false, _draw_text_callback, &t_context);
 
 	self -> is_valid = true;
 }
@@ -709,7 +721,8 @@ OXTGFloat __OXTGContextMeasurePlatformText(OXTGContextRef self, const unichar_t 
 	OXTGFloat t_width;
 	t_width = 0.0;
 	
-	/* UNCHECKED */ OXTHarfbuzzMeasure(p_text, p_length / 2, p_font, _measure_text_callback, &t_width);
+	// (A text that there is no memory for has the width of what was measured of it)
+	OXTHarfbuzzMeasure(p_text, p_length / 2, p_font, _measure_text_callback, &t_width);
 
 	return t_width;
 }
@@ -736,7 +749,11 @@ static bool _measure_image_bounds_callback(void *context, const hb_glyph_info_t 
 	OXTMemoryClear(t_run);
 	if (OXTGlyphRunMake(p_infos, p_positions, p_glyph_count, self->location, t_run))
 	{
-		/* UNCHECKED */ t_glyph_bounds.New(t_run.count);
+		if (!t_glyph_bounds.New(t_run.count))
+		{
+			OXTGlyphRunDestroy(t_run);
+			return false;
+		}
 		self->paint.setTypeface(t_typeface);
 		self->paint.getTextWidths(t_run.glyphs, p_glyph_count * 2, nil, t_glyph_bounds.Ptr());
 
@@ -768,7 +785,8 @@ bool OXTGContextMeasurePlatformTextImageBounds(OXTGContextRef self, const unicha
 	t_context.location = OXTGPointMake(0,0);
 	t_context.bounds = SkRect::MakeEmpty();
 
-	/* UNCHECKED */ OXTHarfbuzzMeasure(p_text, p_length / 2, p_font, _measure_image_bounds_callback, &t_context);
+	// (A text that there is no memory for has the width of what was measured of it)
+	OXTHarfbuzzMeasure(p_text, p_length / 2, p_font, _measure_image_bounds_callback, &t_context);
 
 	r_bounds = OXTGRectangleFromSkRect(t_context.bounds);
 

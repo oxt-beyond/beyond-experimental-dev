@@ -2759,6 +2759,12 @@ used after it was deleted had stopped the app once in some 25 runs, in the
 test after the one that did it; with the check it stopped in each run. The
 check needs an emulator whose adb can be root (an image without Google Play).
 
+`jni_check` (`run --check-jni`) has Android look at each call that the
+engine makes into Java, and stops the app at a wrong one, as the sound
+probe's `--check-jni` does ("JNI DETECTED ERROR IN APPLICATION" in the log):
+a call with the Java environment of another thread, or with an object that
+is gone, otherwise works most of the time. Both can be ticked at once.
+
 An emulator is about fifteen times slower than a computer in the tests that
 make many stacks, and a test is stopped after 60 seconds. A test that goes
 through hundreds of cases therefore asks `TestTakesCase`
@@ -3298,6 +3304,9 @@ nothing built:
 - the docs' branding (`tools/ci/doc_branding.py check`);
 - the modification notices (`tools/ci/modification_notices.py check`,
   see [NOTICE-OF-MODIFICATIONS.md](NOTICE-OF-MODIFICATIONS.md));
+- that no more calls of the engine than before are noted as `UNCHECKED`
+  (`tools/ci/unchecked_calls.py check`, see
+  [Memory](docs/development/memory-and-failures.md));
 - and, as a warning only, how far the runtimes asset is behind
   (`tools/ci/runtimes_provenance.py`).
 
