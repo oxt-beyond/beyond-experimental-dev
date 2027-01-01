@@ -75,7 +75,8 @@ class RealGyp(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         variables = foundation_tests.linux_variables('x86_64')
-        cls.sources, cls.defines, cls.generated, cls.left_out = foundation_tests.foundation_build(variables)
+        (cls.sources, cls.defines, cls.generated, cls.left_out,
+         cls.files_left_out) = foundation_tests.foundation_build(variables)
 
     def test_the_linux_files_are_in_and_the_others_out(self):
         for source in ('src/foundation-string.cpp', 'src/foundation-name.cpp',
@@ -106,6 +107,33 @@ class RealGyp(unittest.TestCase):
         self.assertEqual(sorted(self.generated), sorted(foundation_tests.GENERATED))
         self.assertEqual(self.left_out, ['TARGET_SUPPORTS_JAVA'])
         self.assertNotIn('TARGET_SUPPORTS_JAVA', self.defines)
+
+    def test_the_files_of_the_java_bridge_go_with_its_define(self):
+        # They include jni.h, which a runner without a JDK does not have:
+        # the files that start Java stopped the lane when they were new
+        self.assertEqual(sorted(self.files_left_out),
+                         ['src/foundation-java-jvm-linux.cpp', 'src/foundation-java-jvm.cpp'])
+        for source in self.files_left_out:
+            self.assertNotIn(source, self.sources)
+        # The files that say "no Java here" without the define stay
+        for source in ('src/foundation-java.cpp', 'src/foundation-java-private.cpp'):
+            self.assertIn(source, self.sources)
+
+    def test_no_file_that_is_compiled_needs_a_jdk(self):
+        # What a file includes outside of every #if is there in this build too
+        for source in self.sources:
+            with open(os.path.join(REPO, 'libfoundation', source), encoding='utf-8') as f:
+                text = f.read()
+            depth = 0
+            for line in text.splitlines():
+                word = line.replace(' ', '')
+                if word.startswith('#if'):
+                    depth += 1
+                elif word.startswith('#endif'):
+                    depth -= 1
+                elif depth == 0:
+                    self.assertFalse(word.startswith(('#include<jni.h>', '#include"foundation-java-machine.h"')),
+                                     source)
 
     def test_the_build_flags_are_the_linux_debug_builds(self):
         cflags, cflags_cc, cflags_c, defines = foundation_tests.linux_flags(foundation_tests.linux_variables('x86_64'))
@@ -195,6 +223,24 @@ class Conditions(unittest.TestCase):
         sources, defines = foundation_tests.target_lists(target, variables, defaults)
         self.assertEqual(sources, ['a.cpp'])
         self.assertEqual(defines, ['ONE', 'TWO'])
+
+    def test_the_files_that_come_with_a_define(self):
+        target = {
+            'sources': ['a.cpp'],
+            'defines': ['ONE'],
+            'conditions': [
+                ['OS == "linux"', {'defines': ['TWO', 'THREE'], 'sources': ['b.cpp', 'c.h']}],
+                ['OS == "linux"', {'defines': ['FOUR'], 'sources': ['d.cpp']}],
+                ['OS == "linux"', {'sources': ['e.cpp']}],
+                ['OS == "win"', {'defines': ['TWO'], 'sources': ['f.cpp']}],
+            ],
+        }
+        self.assertEqual(foundation_tests.given_with(target, ['TWO'], self.VARIABLES), ['b.cpp', 'c.h'])
+        self.assertEqual(foundation_tests.given_with(target, ['TWO', 'FOUR'], self.VARIABLES),
+                         ['b.cpp', 'c.h', 'd.cpp'])
+        # The target's own list does not belong to its own define alone
+        self.assertEqual(foundation_tests.given_with(target, ['ONE'], self.VARIABLES), [])
+        self.assertEqual(foundation_tests.given_with(target, [], self.VARIABLES), [])
 
     def test_a_variable_it_does_not_know_is_refused(self):
         target = {'sources': ['a.cpp'], 'conditions': [['use_frobnicator == 1', {'sources': ['b.cpp']}]]}
