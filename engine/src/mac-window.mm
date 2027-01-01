@@ -1372,6 +1372,11 @@ void OXTMacPlatformWindow::DoRealize(void)
 	[m_window_handle setAlphaValue: m_opacity];
 	[m_window_handle setDocumentEdited: m_has_modified_mark];
 	[m_window_handle setReleasedWhenClosed: NO];
+
+	// OXT-Beyond: the system need not note what this window is like, to open it again the
+	// next time the program starts. No stack was ever opened that way, and the note of each
+	// window stayed until the program ended.
+	[m_window_handle setRestorable: NO];
 	
 	[m_window_handle setCanBecomeKeyWindow: m_style != kOXTPlatformWindowStylePopUp && m_style != kOXTPlatformWindowStyleToolTip];
 
