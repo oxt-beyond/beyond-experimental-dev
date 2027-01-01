@@ -977,6 +977,7 @@ lcs: core/multimedia/clip-layer: TestSetLayerOfAClip  # 9.6.3 stops when the lay
 lcs: core/multimedia/clip-text: TestAudioClipHasNoText  # 9.6.3's engine stops the app; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/multimedia/clip-text: TestClipsHoldNoControls  # 9.6.3's engine stops the app; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/multimedia/export-to-album: TestErrorsAfterNoImage  # 9.6.3 keeps the errors locked, so that no error has a text after it, in later tests too; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/multimedia/multimedia: TestTheMciSendString  # 9.6.3 stops at "the mciSendString" without a command; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/multimedia/quicktime: TestQuickTimeConstraints  # 9.6.3 gives what was in memory for the constraints of a player; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/multimedia/recordconfig: TestRecordCodes  # 9.6.3 adds what is in memory behind a code of fewer than four characters; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/multimedia/sound-file-kinds: TestAClipThatNothingCanPlay  # 9.6.3 cannot compile the script

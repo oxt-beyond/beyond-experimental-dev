@@ -1414,16 +1414,13 @@ OXTMCISendString::~OXTMCISendString()
 
 Parse_stat OXTMCISendString::parse(OXTScriptPoint &sp, Boolean the)
 {
-	if (!the)
+	// OXT-Beyond: "the mciSendString" was taken without a command, and ended the engine.
+	// It is "the mciSendString of" a command now, as with other functions of one parameter.
+	if (get1param(sp, &string, the) != PS_NORMAL)
 	{
-		if (get1param(sp, &string, the) != PS_NORMAL)
-		{
-			sp.adderror(PE_MCISENDSTRING_BADPARAM);
-			return PS_ERROR;
-		}
+		sp.adderror(PE_MCISENDSTRING_BADPARAM);
+		return PS_ERROR;
 	}
-	else
-		initpoint(sp);
 	return PS_NORMAL;
 }
 
