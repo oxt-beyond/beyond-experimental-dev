@@ -56,6 +56,8 @@ int util_strnicmp(const char *s1, const char *s2, int n);
 int util_strncmp(const char *s1, const char *s2, int n);
 void util_concatstring(const char *s, int slen, char *&d, int &dlen, int &dalloc);
 const char *util_strchr(const char *sptr, char target, int l);
+// strdup, but that there was no memory is noted (revxml.cpp)
+char *revxml_strdup(const char *p_text);
 
 //xmlnative.cpp: native text and encodings, as libxml2 2.9 read them
 xmlDocPtr revxml_parse(xmlParserCtxtPtr p_ctxt, const char *p_data, unsigned long p_length, const char *p_filename,

@@ -183,3 +183,35 @@ private function _WithoutDeclaration pText
    replace quote with "`" in pText
    return replaceText(pText, "<\?[^>]*\?>|\n", empty)
 end _WithoutDeclaration
+
+-- A text that there is no memory for was an empty one, or had a part less, and a
+-- script could write that over a file. It is an error. With memory the same works.
+on TestTextsWithoutMemory
+   TestSkipIfNot "platform", "Linux"
+   TestSkipIfNot "shell"
+   if the environment is "server" then
+      throw "SKIP test runs a stack with -ui, which the server engine does not"
+   end if
+   local tEngine, tExternal, tStack, tLog, tText, tStep, tLine
+   put the externals of stack "revxml External" into tExternal
+   set the itemDelimiter to slash
+   put the effective filename of me into tStack
+   put "_no-memory-xml.livecodescript" into item -1 of tStack
+   set the itemDelimiter to ":"
+   -- The address is <host>:<engine path>
+   put item 2 to -1 of the address into tEngine
+   put the tempName into tLog
+   get shell(format("ulimit -v 700000; OXT_NO_MEMORY_LOG=\"%s\" \"%s\" -ui \"%s\" \"%s\" 2>&1", \
+         tLog, tEngine, tStack, tExternal))
+   put url ("file:" & tLog) into tText
+   if tText is empty then
+      TestSkip "XML without memory", "the engine does not start with 700 MB of address space"
+      exit TestTextsWithoutMemory
+   end if
+   delete file tLog
+   repeat for each word tStep in "document node contents attribute attributes values query stylesheet"
+      filter lines of tText with (tStep & ":*") into tLine
+      TestAssertIs tStep, tLine, tStep & ": told works"
+   end repeat
+   TestAssertIs "the end", the last line of tText, "done"
+end TestTextsWithoutMemory

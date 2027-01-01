@@ -36,7 +36,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "cxml.h"
 
-#define istrdup strdup
+#define istrdup revxml_strdup
 
 #define INTSTRSIZE 16
 
@@ -79,10 +79,56 @@ const char *xmlerrors[] = {
 	"xmlerr, out of memory",
 };
 
+// Whether there was no memory for something that libxml2, libxslt or a function here
+//   asked for. The libraries can leave out what they have no memory for and go on,
+//   and don't always say so.
+static bool s_no_memory = false;
+
+static void *revxml_malloc(size_t p_size)
+{
+	void *t_block = malloc(p_size);
+	if (t_block == NULL && p_size != 0)
+		s_no_memory = true;
+	return t_block;
+}
+
+static void *revxml_realloc(void *p_block, size_t p_size)
+{
+	void *t_block = realloc(p_block, p_size);
+	if (t_block == NULL && p_size != 0)
+		s_no_memory = true;
+	return t_block;
+}
+
+char *revxml_strdup(const char *p_text)
+{
+	char *t_text = strdup(p_text);
+	if (t_text == NULL)
+		s_no_memory = true;
+	return t_text;
+}
+
+// The libraries have to have them from the start, so before any handler runs.
+static bool s_has_memory_functions = xmlMemSetup(free, revxml_malloc, revxml_realloc, revxml_strdup) == 0;
+
+// A handler that reads a document or a stylesheet: it gives its whole answer or an
+//   error, and never what there was memory for, which a script could write over a file.
+template<void (*t_handler)(char *args[], int nargs, char **retstring, Bool *pass, Bool *error)>
+static void revxml_read(char *args[], int nargs, char **retstring, Bool *pass, Bool *error)
+{
+	s_no_memory = false;
+	t_handler(args, nargs, retstring, pass, error);
+	if (s_no_memory && !*error)
+	{
+		free(*retstring);
+		*retstring = istrdup(xmlerrors[XMLERR_NOMEMORY]);
+	}
+}
+
 // A number as a new result, or NULL when there is no memory for it.
 static char *revxml_number_result(int p_number)
 {
-	char *t_result = (char *)malloc(INTSTRSIZE);
+	char *t_result = (char *)revxml_malloc(INTSTRSIZE);
 	if (t_result != NULL)
 		snprintf(t_result, INTSTRSIZE, "%d", p_number);
 	return t_result;
@@ -100,7 +146,7 @@ static char *revxml_path_result(CXMLElement& p_element)
 static char *revxml_error_result(XMLErrs p_error, const char *p_message)
 {
 	size_t t_size = strlen(xmlerrors[p_error]) + strlen(p_message) + 2;
-	char *t_result = (char *)malloc(t_size);
+	char *t_result = (char *)revxml_malloc(t_size);
 	if (t_result != NULL)
 		snprintf(t_result, t_size, "%s\n%s", xmlerrors[p_error], p_message);
 	return t_result;
@@ -595,7 +641,8 @@ void XML_NewDocument(char *args[], int nargs, char **retstring,
 	}
 
 
-	*retstring = (result != NULL ? result : (char *)calloc(1,1));
+	// A tree or an error: there is no result only when there was no memory for it.
+	*retstring = (result != NULL ? result : istrdup(xmlerrors[XMLERR_NOMEMORY]));
 }
 
 //HS-2010-10-11: [[ Bug 7586 ]] Reinstate libxml2 to create name spaces. Implement new liveCode commands to suppress name space creation.
@@ -755,7 +802,8 @@ void XML_NewDocumentFromFile(char *args[], int nargs, char **retstring,
 		free(t_resolved_path);
 		
 	}
-	*retstring = (result != NULL ? result : (char *)calloc(1,1));
+	// A tree or an error: there is no result only when there was no memory for it.
+	*retstring = (result != NULL ? result : istrdup(xmlerrors[XMLERR_NOMEMORY]));
 }
 
 //HS-2010-10-11: [[ Bug 7586 ]] Reinstate libxml2 to create name spaces. Implement new liveCode commands to suppress name space creation.
@@ -898,7 +946,7 @@ void XML_Documents(char *args[], int nargs, char **retstring,
 	VXMLDocList *vdoclist = doclist.getList();
 	VXMLDocList::iterator theIterator;
 	if (!vdoclist->empty()){
-		result = (char *)malloc(vdoclist->size() * INTSTRSIZE);
+		result = (char *)revxml_malloc(vdoclist->size() * INTSTRSIZE);
 		if (result == NULL)
 		{
 			*retstring = istrdup(xmlerrors[XMLERR_NOMEMORY]);
@@ -2751,7 +2799,7 @@ static bool xpathResultAppend(char *&xBuffer, size_t &xLength, size_t &xSize, co
 		size_t tNewSize = xSize > 0 ? xSize : tNeeded;
 		while (tNewSize < tNeeded)
 			tNewSize = tNewSize <= tMax / 2 ? tNewSize * 2 : tNeeded;
-		char *tNewBuffer = (char *)realloc(xBuffer, tNewSize);
+		char *tNewBuffer = (char *)revxml_realloc(xBuffer, tNewSize);
 		if (NULL == tNewBuffer)
 			return false;
 		xBuffer = tNewBuffer;
@@ -2783,7 +2831,7 @@ static char *XML_ObjectPtr_to_Xpaths(xmlXPathObjectPtr pObject, char *pLineDelim
 			xmlNodePtr cur;
 		    	int size = (nodes) ? nodes->nodeNr : 0;
 			size_t iLength = 0;
-			char *buffer = (char*)malloc(iBufferSize);
+			char *buffer = (char*)revxml_malloc(iBufferSize);
 			if (NULL == buffer)
 				return(NULL);
 			*buffer = (char)0; // null-terminate to start things off
@@ -2840,7 +2888,7 @@ static char *XML_ObjectPtr_to_Data(xmlXPathObjectPtr pObject, char *pElementDeli
 			xmlNodePtr cur;
 		    	int size = (nodes) ? nodes->nodeNr : 0;
 			size_t iLength = 0;
-			char *buffer = (char*)malloc(iBufferSize);
+			char *buffer = (char*)revxml_malloc(iBufferSize);
 			if (NULL == buffer)
 				return(NULL);
 			*buffer = (char)0; // null-terminate to start things off
@@ -2952,8 +3000,7 @@ void XML_EvalXPath(char *args[], int nargs, char **retstring, Bool *pass, Bool *
 					char *xpaths = XML_ObjectPtr_to_Xpaths(result, cDelimiter);
 					if (NULL != xpaths)
 					{
-						*retstring = istrdup(xpaths);
-						free(xpaths);
+						*retstring = xpaths;
 					}
 					else
 					{
@@ -3033,8 +3080,7 @@ void XML_XPathDataFromQuery(char *args[], int nargs, char **retstring, Bool *pas
 					char *xpaths = XML_ObjectPtr_to_Data(result, charDelimiter, lineDelimiter);
 					if (NULL != xpaths)
 					{
-						*retstring = istrdup(xpaths);
-						free(xpaths);
+						*retstring = xpaths;
 					}
 					else
 					{
@@ -3063,10 +3109,11 @@ void XML_XPathDataFromQuery(char *args[], int nargs, char **retstring, Bool *pas
 // XML stylesheet transformation functions
 
 // Keeps the stylesheet cur (whose document it frees with itself) in the list
-//   of documents, and returns its id as a new result.
+//   of documents, and returns its id as a new result. One that libxslt had no
+//   memory for all of can lack a template, so it is not kept.
 static char *revxml_add_stylesheet(xsltStylesheetPtr cur)
 {
-	CXMLDocument *newdoc = new (nothrow) CXMLDocument(cur);
+	CXMLDocument *newdoc = s_no_memory ? NULL : new (nothrow) CXMLDocument(cur);
 	if (newdoc == NULL)
 	{
 		xsltFreeStylesheet(cur);
@@ -3251,11 +3298,7 @@ static char *revxml_text_of_result(xmlDocPtr p_result, xsltStylesheetPtr p_style
 		p_stylesheet->encoding = t_encoding;
 	}
 
-	char *t_copy;
-	t_copy = istrdup(t_text != NULL ? (char *)t_text : "");
-	if (t_text != NULL)
-		xmlFree(t_text);
-	return t_copy;
+	return t_text != NULL ? (char *)t_text : istrdup("");
 }
 
 /**
@@ -3414,11 +3457,11 @@ EXTERNAL_BEGIN_DECLARATIONS("revXML")
     EXTERNAL_DECLARE_FUNCTION("oxtCreateXMLTreeFromFile", XML_NewDocumentFromFileNS)
     EXTERNAL_DECLARE_FUNCTION("oxtCreateXMLTreeFromFileWithNamespaces", XML_NewDocumentFromFileNNS)
 
-    EXTERNAL_DECLARE_FUNCTION("oxtXMLText", XML_GetDocText)
-	EXTERNAL_DECLARE_FUNCTION("oxtXMLTrees", XML_Documents)
+    EXTERNAL_DECLARE_FUNCTION("oxtXMLText", revxml_read<XML_GetDocText>)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLTrees", revxml_read<XML_Documents>)
 	EXTERNAL_DECLARE_COMMAND("oxtDeleteXMLTree", XML_FreeDocument)
 	EXTERNAL_DECLARE_COMMAND("oxtXMLAddDTD", XML_AddDTD)
-	EXTERNAL_DECLARE_FUNCTION("oxtXMLValidateDTD", XML_ValidateDTD)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLValidateDTD", revxml_read<XML_ValidateDTD>)
 	EXTERNAL_DECLARE_COMMAND("oxtXMLSetMaxEntityAmplification", XML_SetMaxEntityAmplification)
 	EXTERNAL_DECLARE_FUNCTION("oxtXMLMaxEntityAmplification", XML_MaxEntityAmplification)
 	EXTERNAL_DECLARE_COMMAND("oxtAppendXML", XML_AddXML)
@@ -3431,24 +3474,24 @@ EXTERNAL_BEGIN_DECLARATIONS("revXML")
 	EXTERNAL_DECLARE_COMMAND("oxtCopyXMLNode", XML_CopyElement)
 	EXTERNAL_DECLARE_COMMAND("oxtCopyRemoteXMLNode", XML_CopyRemoteElement)
 	EXTERNAL_DECLARE_COMMAND("oxtMoveRemoteXMLNode", XML_MoveRemoteElement)
-	EXTERNAL_DECLARE_FUNCTION("oxtXMLNodeContents", XML_GetElementContents)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLNodeContents", revxml_read<XML_GetElementContents>)
 	EXTERNAL_DECLARE_COMMAND("oxtPutIntoXMLNode", XML_SetElementContents)
-	EXTERNAL_DECLARE_FUNCTION("oxtXMLRootNode", XML_RootName)
-	EXTERNAL_DECLARE_FUNCTION("oxtXMLFirstChild", XML_GetChildPath)
-	EXTERNAL_DECLARE_FUNCTION("oxtXMLNextSibling", XML_GetNextSiblingPath)
-	EXTERNAL_DECLARE_FUNCTION("oxtXMLPreviousSibling", XML_GetPrevSiblingPath)
-	EXTERNAL_DECLARE_FUNCTION("oxtXMLParent", XML_GetParentPath)
-	EXTERNAL_DECLARE_FUNCTION("oxtXMLNumberOfChildren", XML_ChildCount)
-	EXTERNAL_DECLARE_FUNCTION("oxtXMLChildNames", XML_Children)
-	EXTERNAL_DECLARE_FUNCTION("oxtXMLTree", XML_Tree)
-	EXTERNAL_DECLARE_FUNCTION("oxtXMLChildContents", XML_ListOfChildText)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLRootNode", revxml_read<XML_RootName>)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLFirstChild", revxml_read<XML_GetChildPath>)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLNextSibling", revxml_read<XML_GetNextSiblingPath>)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLPreviousSibling", revxml_read<XML_GetPrevSiblingPath>)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLParent", revxml_read<XML_GetParentPath>)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLNumberOfChildren", revxml_read<XML_ChildCount>)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLChildNames", revxml_read<XML_Children>)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLTree", revxml_read<XML_Tree>)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLChildContents", revxml_read<XML_ListOfChildText>)
 
 	EXTERNAL_DECLARE_COMMAND("oxtSetXMLAttribute", XML_SetAttributeValue)
-	EXTERNAL_DECLARE_FUNCTION("oxtXMLAttribute", XML_GetAttributeValue)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLAttribute", revxml_read<XML_GetAttributeValue>)
 	EXTERNAL_DECLARE_COMMAND("oxtXMLRemoveAttribute", XML_RemoveAttribute)
-	EXTERNAL_DECLARE_FUNCTION("oxtXMLAttributes", XML_ListOfAttributes)
-	EXTERNAL_DECLARE_FUNCTION("oxtXMLMatchingNode", XML_FindElementByAttributeValue)
-	EXTERNAL_DECLARE_FUNCTION("oxtXMLAttributeValues", XML_ListByAttributeValue)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLAttributes", revxml_read<XML_ListOfAttributes>)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLMatchingNode", revxml_read<XML_FindElementByAttributeValue>)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLAttributeValues", revxml_read<XML_ListByAttributeValue>)
 // MDW-2013-06-22: [[ RevXmlXPath ]]
 	// declared preferred synonyms for consistency and sanity
 	// propose deprecating the old keywords
@@ -3470,8 +3513,8 @@ EXTERNAL_BEGIN_DECLARATIONS("revXML")
 	EXTERNAL_DECLARE_COMMAND("oxtXMLSetAttribute", XML_SetAttributeValue)
 
 // MDW-2013-06-22: [[ RevXmlXPath ]]
-	EXTERNAL_DECLARE_FUNCTION("oxtXMLEvaluateXPath", XML_EvalXPath)
-	EXTERNAL_DECLARE_FUNCTION("oxtXMLDataFromXPathQuery", XML_XPathDataFromQuery)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLEvaluateXPath", revxml_read<XML_EvalXPath>)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLDataFromXPathQuery", revxml_read<XML_XPathDataFromQuery>)
 
 // MDW-2013-08-09: [[ RevXmlXslt ]]
 
@@ -3485,11 +3528,11 @@ EXTERNAL_BEGIN_DECLARATIONS("revXML")
     EXTERNAL_DECLARE_FUNCTION("revCreateXMLTreeFromFile", XML_NewDocumentFromFileNS)
     EXTERNAL_DECLARE_FUNCTION("revCreateXMLTreeFromFileWithNamespaces", XML_NewDocumentFromFileNNS)
 
-    EXTERNAL_DECLARE_FUNCTION("revXMLText", XML_GetDocText)
-	EXTERNAL_DECLARE_FUNCTION("revXMLTrees", XML_Documents)
+    EXTERNAL_DECLARE_FUNCTION("revXMLText", revxml_read<XML_GetDocText>)
+	EXTERNAL_DECLARE_FUNCTION("revXMLTrees", revxml_read<XML_Documents>)
 	EXTERNAL_DECLARE_COMMAND("revDeleteXMLTree", XML_FreeDocument)
 	EXTERNAL_DECLARE_COMMAND("revXMLAddDTD", XML_AddDTD)
-	EXTERNAL_DECLARE_FUNCTION("revXMLValidateDTD", XML_ValidateDTD)
+	EXTERNAL_DECLARE_FUNCTION("revXMLValidateDTD", revxml_read<XML_ValidateDTD>)
 	EXTERNAL_DECLARE_COMMAND("revXMLSetMaxEntityAmplification", XML_SetMaxEntityAmplification)
 	EXTERNAL_DECLARE_FUNCTION("revXMLMaxEntityAmplification", XML_MaxEntityAmplification)
 	EXTERNAL_DECLARE_COMMAND("revAppendXML", XML_AddXML)
@@ -3502,24 +3545,24 @@ EXTERNAL_BEGIN_DECLARATIONS("revXML")
 	EXTERNAL_DECLARE_COMMAND("revCopyXMLNode", XML_CopyElement)
 	EXTERNAL_DECLARE_COMMAND("revCopyRemoteXMLNode", XML_CopyRemoteElement)
 	EXTERNAL_DECLARE_COMMAND("revMoveRemoteXMLNode", XML_MoveRemoteElement)
-	EXTERNAL_DECLARE_FUNCTION("revXMLNodeContents", XML_GetElementContents)
+	EXTERNAL_DECLARE_FUNCTION("revXMLNodeContents", revxml_read<XML_GetElementContents>)
 	EXTERNAL_DECLARE_COMMAND("revPutIntoXMLNode", XML_SetElementContents)
-	EXTERNAL_DECLARE_FUNCTION("revXMLRootNode", XML_RootName)
-	EXTERNAL_DECLARE_FUNCTION("revXMLFirstChild", XML_GetChildPath)
-	EXTERNAL_DECLARE_FUNCTION("revXMLNextSibling", XML_GetNextSiblingPath)
-	EXTERNAL_DECLARE_FUNCTION("revXMLPreviousSibling", XML_GetPrevSiblingPath)
-	EXTERNAL_DECLARE_FUNCTION("revXMLParent", XML_GetParentPath)
-	EXTERNAL_DECLARE_FUNCTION("revXMLNumberOfChildren", XML_ChildCount)
-	EXTERNAL_DECLARE_FUNCTION("revXMLChildNames", XML_Children)
-	EXTERNAL_DECLARE_FUNCTION("revXMLTree", XML_Tree)
-	EXTERNAL_DECLARE_FUNCTION("revXMLChildContents", XML_ListOfChildText)
+	EXTERNAL_DECLARE_FUNCTION("revXMLRootNode", revxml_read<XML_RootName>)
+	EXTERNAL_DECLARE_FUNCTION("revXMLFirstChild", revxml_read<XML_GetChildPath>)
+	EXTERNAL_DECLARE_FUNCTION("revXMLNextSibling", revxml_read<XML_GetNextSiblingPath>)
+	EXTERNAL_DECLARE_FUNCTION("revXMLPreviousSibling", revxml_read<XML_GetPrevSiblingPath>)
+	EXTERNAL_DECLARE_FUNCTION("revXMLParent", revxml_read<XML_GetParentPath>)
+	EXTERNAL_DECLARE_FUNCTION("revXMLNumberOfChildren", revxml_read<XML_ChildCount>)
+	EXTERNAL_DECLARE_FUNCTION("revXMLChildNames", revxml_read<XML_Children>)
+	EXTERNAL_DECLARE_FUNCTION("revXMLTree", revxml_read<XML_Tree>)
+	EXTERNAL_DECLARE_FUNCTION("revXMLChildContents", revxml_read<XML_ListOfChildText>)
 
 	EXTERNAL_DECLARE_COMMAND("revSetXMLAttribute", XML_SetAttributeValue)
-	EXTERNAL_DECLARE_FUNCTION("revXMLAttribute", XML_GetAttributeValue)
+	EXTERNAL_DECLARE_FUNCTION("revXMLAttribute", revxml_read<XML_GetAttributeValue>)
 	EXTERNAL_DECLARE_COMMAND("revXMLRemoveAttribute", XML_RemoveAttribute)
-	EXTERNAL_DECLARE_FUNCTION("revXMLAttributes", XML_ListOfAttributes)
-	EXTERNAL_DECLARE_FUNCTION("revXMLMatchingNode", XML_FindElementByAttributeValue)
-	EXTERNAL_DECLARE_FUNCTION("revXMLAttributeValues", XML_ListByAttributeValue)
+	EXTERNAL_DECLARE_FUNCTION("revXMLAttributes", revxml_read<XML_ListOfAttributes>)
+	EXTERNAL_DECLARE_FUNCTION("revXMLMatchingNode", revxml_read<XML_FindElementByAttributeValue>)
+	EXTERNAL_DECLARE_FUNCTION("revXMLAttributeValues", revxml_read<XML_ListByAttributeValue>)
 // MDW-2013-06-22: [[ RevXmlXPath ]]
 	// declared preferred synonyms for consistency and sanity
 	// propose deprecating the old keywords
@@ -3541,13 +3584,13 @@ EXTERNAL_BEGIN_DECLARATIONS("revXML")
 	EXTERNAL_DECLARE_COMMAND("revXMLSetAttribute", XML_SetAttributeValue)
 
 // MDW-2013-06-22: [[ RevXmlXPath ]]
-	EXTERNAL_DECLARE_FUNCTION("revXMLEvaluateXPath", XML_EvalXPath)
-	EXTERNAL_DECLARE_FUNCTION("revXMLDataFromXPathQuery", XML_XPathDataFromQuery)
+	EXTERNAL_DECLARE_FUNCTION("revXMLEvaluateXPath", revxml_read<XML_EvalXPath>)
+	EXTERNAL_DECLARE_FUNCTION("revXMLDataFromXPathQuery", revxml_read<XML_XPathDataFromQuery>)
 
 // MDW-2013-08-09: [[ RevXmlXslt ]]
-	EXTERNAL_DECLARE_FUNCTION("xsltApplyStylesheet", XML_xsltApplyStylesheet)
-	EXTERNAL_DECLARE_FUNCTION("xsltApplyStylesheetFile", XML_xsltApplyStylesheetFile)
-	EXTERNAL_DECLARE_FUNCTION("xsltLoadStylesheet", XML_xsltLoadStylesheet)
-	EXTERNAL_DECLARE_FUNCTION("xsltLoadStylesheetFromFile", XML_xsltLoadStylesheetFromFile)
+	EXTERNAL_DECLARE_FUNCTION("xsltApplyStylesheet", revxml_read<XML_xsltApplyStylesheet>)
+	EXTERNAL_DECLARE_FUNCTION("xsltApplyStylesheetFile", revxml_read<XML_xsltApplyStylesheetFile>)
+	EXTERNAL_DECLARE_FUNCTION("xsltLoadStylesheet", revxml_read<XML_xsltLoadStylesheet>)
+	EXTERNAL_DECLARE_FUNCTION("xsltLoadStylesheetFromFile", revxml_read<XML_xsltLoadStylesheetFromFile>)
 //	EXTERNAL_DECLARE_COMMAND("xsltFreeStylesheet", XML_xsltFreeStylesheet)
 EXTERNAL_END_DECLARATIONS
