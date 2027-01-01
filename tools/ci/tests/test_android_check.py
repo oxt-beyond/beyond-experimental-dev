@@ -5949,7 +5949,9 @@ class OneSystem(unittest.TestCase):
         # when it plays each time: the last start is the one that --sound hears
         self.assertEqual(re.search(r'constant kSoundStarts = (\d+)\n', script).group(1), '2')
         order = [calls.index(x) for x in ('"   repeat with tStart = 1 to" && kSoundStarts & return',
-                                          '"      if tStart > 1 then androidStopAudioPlayingInBackground" & return',
+                                          '"      if tStart > 1 then" & return',
+                                          '"         androidStopAudioPlayingInBackground" & return',
+                                          '"         wait" && kSoundPause && "seconds with messages" & return',
                                           '"      androidStartAudioPlayingInBackground tFile" & return',
                                           '"      wait until androidIsAudioPlayingInBackground() or',
                                           '"OXT-Beyond probe: sound started"',
@@ -5959,7 +5961,7 @@ class OneSystem(unittest.TestCase):
         self.assertEqual(calls.count('AudioPlayingInBackground tFile'), 1)
         self.assertTrue(calls.endswith('"      end if" & return & \\\n         "   end repeat" & return'), calls)
         seconds = int(re.search(r'constant kSoundSeconds = (\d+)\n', script).group(1))
-        waits = int(re.search(r'constant kSoundWait = (\d+)\n', script).group(1))
+        waits = sum(int(re.search(r'constant kSound%s = (\d+)\n' % x, script).group(1)) for x in ('Wait', 'Pause'))
         self.assertGreater(seconds, 4 * ac.SOUND_AWAY)
         # (a probe that never plays says so before the check gives up on its green)
         given = re.findall(r"(?m)^    d\.add_argument\('--timeout', type=int, default=(\d+)\)$",

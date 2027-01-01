@@ -220,9 +220,12 @@ constant kSoundSeconds = 180
 -- thread. The second time the engine knows that constructor already, and only
 -- looks for its class: if it does so with the JNIEnv of Android's thread,
 -- Android ends an app whose calls of Java it checks (android_check.py device
--- --check-jni)
+-- --check-jni). Between the stop and the next start it waits kSoundPause
+-- seconds, in which Android ends the service: one that starts again before that
+-- never says so (Engine.java, handleFinishService, forgets who waits for it)
 constant kSoundStarts = 2
 constant kSoundWait = 20
+constant kSoundPause = 2
 constant kSoundLibrary = "com.livecode.library.androidbgaudio"
 constant kIdentifier = "org.openxtalk.check.androidprobe"
 -- kTestsScript: the script tests (OXT_ANDROID_PROBE "tests") are the
@@ -1516,7 +1519,10 @@ private function soundCalls
          quote & "binfile:" & quote && "& tFile)" & return & \
          "   put" && quote & "OXT-Beyond probe: sound" & quote && "&& the length of tSamples && the result" & return & \
          "   repeat with tStart = 1 to" && kSoundStarts & return & \
-         "      if tStart > 1 then androidStopAudioPlayingInBackground" & return & \
+         "      if tStart > 1 then" & return & \
+         "         androidStopAudioPlayingInBackground" & return & \
+         "         wait" && kSoundPause && "seconds with messages" & return & \
+         "      end if" & return & \
          "      androidStartAudioPlayingInBackground tFile" & return & \
          "      put the milliseconds +" && kSoundWait * 1000 && "into tEnd" & return & \
          "      wait until androidIsAudioPlayingInBackground() or the milliseconds > tEnd with messages" & return & \
