@@ -204,7 +204,7 @@ struct OXTCdataCardVisitor: public OXTObjectVisitor
 
 	bool OnField(OXTField *p_field)
 	{
-		OXTCdata::setcard(p_field->getcdata(), from, to);
+		p_field->resetcardid(from, to);
 		return true;
 	}
 

@@ -113,6 +113,23 @@ on TestAHandlerChangesTheTexts
          "two of one:1,two:2!,three:3", "three of one:1,two:2!,three:3!"
 end TestAHandlerChangesTheTexts
 
+-- A card gets another id in the middle. (A text that stays open then keeps the font that it had)
+on TestAHandlerChangesTheIdOfACard
+   local tCard, tShown, tWidth
+   repeat for each item tCard in "one,two,three"
+      _Test "set the id of card '" & tCard & "' to the short id of stack 'Texts' + 10", "two of one:1,two:2!,three:3", \
+            "three of one:1,two:2!,three:3!"
+      set the textSize of field "text" of this card of stack "Texts" to 40
+      repeat for each item tShown in "one,two,three"
+         go card tShown of stack "Texts"
+         put the formattedWidth of field "text" of this card of stack "Texts" into tWidth
+         put field "text" of this card of stack "Texts" into field "text" of this card of stack "Texts"
+         TestAssertIs "card" && tCard && "got another id: the text of card" && tShown && "is as large as a new one", \
+               tWidth, the formattedWidth of field "text" of this card of stack "Texts"
+      end repeat
+   end repeat
+end TestAHandlerChangesTheIdOfACard
+
 -- A new card that a handler leaves at once: its text went into the field that the other card
 -- shows, and what was typed there into the new card's
 on TestANewCardIsLeftAtOnce

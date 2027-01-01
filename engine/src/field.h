@@ -445,6 +445,7 @@ public:
 	OXTCdata *getcarddata(OXTCdata *&list, uint4 parid, Boolean create);
 	void closetextof(uint4 p_card);
 	void closeothertext(void);
+	void resetcardid(uint4 p_from, uint4 p_to);
 	OXTCdata* getcarddata(uint4 parid) {return getcarddata(fdata, parid, False);}
 	
 	void openparagraphs();

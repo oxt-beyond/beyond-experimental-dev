@@ -113,6 +113,30 @@ on TestACardKeepsWhatItsFieldsHold
    _TestTheCardsHoldTheirOwn "saved"
 end TestACardKeepsWhatItsFieldsHold
 
+-- Where its fields are scrolled to is the card's own, too
+on TestACardKeepsWhereItsFieldIsScrolledTo
+   local tLine, tLines, tCard, tShown
+   set the defaultStack to kStack
+   repeat with tLine = 1 to 60
+      put "Line" && tLine & return after tLines
+   end repeat
+   set the rect of field "Own" to "10,10,200,110"
+   set the vScrollbar of field "Own" to true
+   repeat with tCard = 1 to 3
+      go card tCard of stack kStack
+      set the text of field "Own" to tLines
+      set the vScroll of field "Own" to 20 * tCard
+   end repeat
+   repeat for each item tShown in "1,2"
+      go card tShown of stack kStack
+      set the id of card 2 of stack kStack to the short id of stack kStack + 10
+      repeat with tCard = 1 to 3
+         go card tCard of stack kStack
+         TestAssertIs "card" && tShown && "is shown: the scroll on card" && tCard, the vScroll of field "Own", 20 * tCard
+      end repeat
+   end repeat
+end TestACardKeepsWhereItsFieldIsScrolledTo
+
 on TestAControlIsFoundByItsNewId
    local tButton, tOld, tNew, tLayers
    set the defaultStack to kStack

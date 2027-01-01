@@ -56,26 +56,11 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include <algorithm>
 
-// The one of a list that is for a card, if there is one
-static OXTCdata *OXTFieldFindCardData(OXTCdata *p_list, uint4 p_card)
-{
-	OXTCdata *t_data = p_list;
-	if (t_data != NULL)
-		do
-		{
-			if (t_data->getid() == p_card)
-				return t_data;
-			t_data = t_data->next();
-		}
-		while (t_data != p_list);
-	return NULL;
-}
-
 OXTCdata *OXTField::getcarddata(OXTCdata *&list, uint4 parid, Boolean create)
 {
 	if (flags & F_SHARED_TEXT)
 		parid = 0;
-	OXTCdata *foundptr = OXTFieldFindCardData(list, parid);
+	OXTCdata *foundptr = OXTCdata::find(list, parid);
 	if (foundptr == NULL && create)
 	{
 		foundptr = new (nothrow) OXTCdata(parid);
@@ -93,7 +78,7 @@ void OXTField::closetextof(uint4 p_card)
 	m_other_texts.erase(t_other);
 	// (It can be gone. And when a handler has gone back to the card, it is also the one that
 	// is shown: that one is open twice)
-	OXTCdata *t_data = OXTFieldFindCardData(fdata, p_card);
+	OXTCdata *t_data = OXTCdata::find(fdata, p_card);
 	if (t_data != NULL)
 		closeparagraphs(t_data == fdata ? paragraphs : t_data->getparagraphs());
 }
@@ -115,6 +100,16 @@ void OXTField::closeothertext(void)
 			}
 		}
 	closetextof(t_closed);
+}
+
+// A card has another id: what this has for it is for that one. (What there was for the new id is
+// from a card that was deleted, and goes)
+void OXTField::resetcardid(uint4 p_from, uint4 p_to)
+{
+	OXTCdata::setcard(fdata, p_from, p_to);
+	OXTCdata::setcard(scrolls, p_from, p_to);
+	m_other_texts.erase(std::remove(m_other_texts.begin(), m_other_texts.end(), p_to), m_other_texts.end());
+	std::replace(m_other_texts.begin(), m_other_texts.end(), p_from, p_to);
 }
 
 void OXTField::openparagraphs()
