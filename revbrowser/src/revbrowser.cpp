@@ -1341,6 +1341,9 @@ void revBrowserAddJavaScriptHandler(CWebBrowserBase *p_instance, char *p_args[],
     bool t_success;
 	t_success = true;
 
+	// The caller's variable holds nothing yet.
+	*r_result = nil;
+
 	// We must be given 1 argument. The argument is the handler name to add.
 	if (t_success)
 	{
@@ -1365,6 +1368,9 @@ void revBrowserRemoveJavaScriptHandler(CWebBrowserBase *p_instance, char *p_args
 {
     bool t_success;
 	t_success = true;
+
+	// The caller's variable holds nothing yet.
+	*r_result = nil;
 
 	// We must be given 1 argument. The argument is the handler name to add.
 	if (t_success)
