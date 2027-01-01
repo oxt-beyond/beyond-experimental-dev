@@ -38,10 +38,17 @@ void OXTCallStackInitialize(void);
 // run on another, which is a new one when the stackLimit changes.)
 void OXTCallStackBegin(void *p_here);
 
+// It begins here now, and is most often the one that it was: the main loop says this at
+// each message. The system is asked where it ends only when it is another one. (That takes
+// longer than all the rest of a message: on Linux the system reads a file of a few
+// hundred lines for it.)
+void OXTCallStackBeginAgain(void *p_here);
+
 // How many bytes of it are taken
 uint32_t OXTCallStackGetTaken(void *p_here);
 
-// Whether handlers call each other as deep as they may already
+// Whether handlers call each other as deep as they may already: to the recursionLimit, or,
+// when that is more than there is, until the stack is nearly full
 bool OXTHandlersAreTooDeep(void *p_here);
 
 #if defined(__EMSCRIPTEN__)
@@ -58,8 +65,8 @@ extern uint32_t g_call_stack_can_grow;
 uint32_t OXTCallStackGetRecursionLimit(void);
 void OXTCallStackSetRecursionLimit(uint32_t p_limit, void *p_here);
 
-// While there is one of these, handlers can call each other as deep as they like: for
-// a message of the debugger, or of an external
+// While there is one of these, handlers can call each other as deep as there is room for:
+// for a message of the debugger, or of an external
 class OXTNoRecursionLimit
 {
 public:
@@ -106,7 +113,8 @@ OXT_ASKS_FOR_ITS_CALLER bool OXTCallStackIsNearlyFullHere(void)
 #else
 #define OXT_ASKS_FOR_ITS_CALLER inline
 
-// (Where the last 128 KB of the stack begin, or nil when it is not known where it ends)
+// (Where the last 128 KB of the stack begin, or less of a small one, or nil when it is not
+// known where it ends)
 #if defined(__GNUC__)
 __attribute__((visibility("hidden")))
 #endif
