@@ -884,12 +884,14 @@ bool OXTStandaloneCapsuleCallback(void *p_self, const uint8_t *p_digest, OXTCaps
 			
     case kOXTCapsuleSectionTypeAuxiliaryStack:
     {
-        OXTStack *t_aux_stack;
-        const char *t_result;
+        // (What is no stack at all is no error there, and gives none)
+        OXTStack *t_aux_stack = nullptr;
+        const char *t_result = nullptr;
         if (OXTdispatcher -> trytoreadbinarystack(kOXTEmptyString,
                                                  kOXTEmptyString,
                                                  p_stream, nullptr,
-                                                 t_aux_stack, t_result) != IO_NORMAL)
+                                                 t_aux_stack, t_result) != IO_NORMAL
+            || t_aux_stack == nullptr)
         {
             OXTScriptResultSet("failed to read auxillary stack");
             return false;
@@ -900,15 +902,15 @@ bool OXTStandaloneCapsuleCallback(void *p_self, const uint8_t *p_digest, OXTCaps
             
     case kOXTCapsuleSectionTypeScriptOnlyAuxiliaryStack:
     {
-        OXTStack *t_aux_stack;
-        const char *t_result;
+        OXTStack *t_aux_stack = nullptr;
+        const char *t_result = nullptr;
         if (OXTdispatcher -> trytoreadscriptonlystackofsize(kOXTEmptyString,
                                                            p_stream,
                                                            p_length,
                                                            nullptr,
                                                            t_aux_stack,
                                                            t_result)
-            != IO_NORMAL)
+            != IO_NORMAL || t_aux_stack == nullptr)
         {
             OXTScriptResultSet("failed to read auxillary stack");
             return false;

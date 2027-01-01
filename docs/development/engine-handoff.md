@@ -218,13 +218,18 @@ ramp whose stops are out of order is let through. Stacks and widgets may rely on
 ### Beside the stages: older faults that the tests found
 
 The new tests met about 60 faults that the engine has had for years. They are repaired part
-by part, each with a test that fails on the engine before it. Crashes and memory faults go
-first: externals, widgets inside widgets, error texts that name a canvas value, and apps made
-for the Mac and Windows, and what the tests of files, sockets and the clipboard met.
+by part, each with a test that fails on the engine before it. Crashes and memory faults went
+first: externals, widgets inside widgets, error texts that name a canvas value, apps made
+for the Mac and Windows, files, sockets and the clipboard. Then came statements that worked
+out a place twice, borders in a PDF, and visual effects and sound on phones.
 The canvas, painting and HyperCard pictures, then menus, scrollbars
 and keys, and then RTF, HTML and server pages each have a pull request of their own. A repair
 that would change what scripts rely on is not made; it goes on the list that the next section
 speaks of.
+
+A statement that reads a part of a text and then writes to it, as `add` does, begins with an
+`OXTSamePlace` (`chunk.h`): the functions in the place run once then, and `any` chooses once.
+A new statement of that kind needs one too.
 
 ### Beside the stages: old faults with the keys, menus and scrollbars
 
@@ -256,26 +261,14 @@ one before (`IsInWord`). A key out of a selection goes to the end that is seen o
 
 ## Older faults that are known, and not repaired yet
 
-The tests of what was not tested before found these. Each gets a repair of its own, with a
-test. `_internal` is a command for the IDE.
+The tests of what was not tested before found about 60. These are left:
 
-* Externals of the first kind (`externalv1.cpp`): setting a property of an object, and
-  numbers that are written in hexadecimal or octal.
-* The canvas: `the instructions of` and `subpath` of a path that has arcs, the order of the
-  stops of a gradient, SVG paths with S or T, and the error text of some wrong values.
-* Server pages: a form with text before its first part, a name such as `list[]` after one
-  without a value, and `throw` inside a page.
-* RTF: lists of the older kind, the space beside a border, and the metadata of a line.
-* Pictures of HyperCard stacks: erasing over a pattern, inverted modes in colour, and a
-  picture that is cut off in its first shape.
-* `_internal filter controls ... where name begins with` never finds anything.
-* The script editor colours the letter after a minus, and the first one after a comment
-  between `/*` and `*/`, as an operator.
-* A 64-bit Mac engine with a stack in it gets a section that is said to be too long.
-* A keyword style without bold shows as `the textStyle` "undefined,italic".
-* A text that was put together and has a fraction (`put "2" & ".7" into tN`) counts as the
+* The metadata of a line is not in a field's `rtfText`.
+* A text with a fraction that was put together (`put "2" & ".7" into tN`) counts as the
   rounded number once it was used as a place: after `get char 1 to tN of tText`, `tN + 1` is
-  4, and not 3.7 (`OXTExecTypeConvertStringToNumber` in `exec.cpp` keeps the integer).
+  4, and not 3.7 (`OXTExecTypeConvertStringToNumber` in `exec.cpp` keeps the integer). When
+  it was compared or added to before, 2.7 is kept, and then that place is char 2 and no longer
+  char 3. Every repair changes one of these answers, and scripts may rely on it.
 
 ## How a step is done
 

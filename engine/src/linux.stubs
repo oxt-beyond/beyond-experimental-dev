@@ -171,6 +171,7 @@ gdk libgdk-x11-2.0.so.0
 	gdk_flush: () -> ()
 	gdk_window_object_get_type: () -> (integer)
 	gdk_event_get: () -> (pointer)
+	gdk_event_peek: () -> (pointer)
 	gdk_colormap_new: (pointer, integer) -> (pointer)
 	gdk_visual_get_best_with_depth: (integer) -> (pointer)
 	gdk_visual_get_best_with_both: (integer, integer) -> (pointer)
@@ -437,6 +438,7 @@ gtk libgtk-x11-2.0.so.0
 	#gtk_combo_box_entry_new: () -> (pointer)
 	gtk_toggle_button_new: () -> (pointer)
 	gtk_entry_new: () -> (pointer)
+	gtk_entry_get_text: (pointer) -> (pointer)
 	gtk_fixed_new: () -> (pointer)
 	gtk_frame_new: (pointer) -> (pointer)
 	gtk_handle_box_new: () -> (pointer)
@@ -491,7 +493,7 @@ gtk libgtk-x11-2.0.so.0
 	gtk_tooltips_force_window: (pointer) -> ()
 
 	gtk_container_add: (pointer, pointer) -> ()
-	#gtk_container_forall: (pointer, pointer, pointer) -> ()
+	gtk_container_forall: (pointer, pointer, pointer) -> ()
 	
 	gtk_widget_destroy: (pointer) -> ()
 	gtk_widget_realize: (pointer) -> ()
@@ -728,6 +730,7 @@ glib libglib-2.0.so.0
 	g_main_context_find_source_by_id: (pointer, integer) -> (pointer)
 	g_source_destroy: (pointer) -> ()
 	g_slist_free: (pointer) -> ()
+	g_get_system_data_dirs: () -> (pointer)
 	g_get_user_special_dir: (integer) -> (pointer)
 	g_filename_from_uri: (pointer, pointer, pointer) -> (pointer)
 	g_variant_get_child_value: (pointer, intsize) -> (pointer)
@@ -742,6 +745,7 @@ glib libglib-2.0.so.0
 # useDesktopAppearance (lnx-appearance.cpp), and what the desktop's
 # portal is asked for (lnx-portal.cpp)
 gio libgio-2.0.so.0
+	g_content_type_guess: (pointer, pointer, intsize, pointer) -> (pointer)
 	g_dbus_address_get_for_bus_sync: (integer, pointer, pointer) -> (pointer)
 	g_dbus_connection_call: (pointer, pointer, pointer, pointer, pointer, pointer, pointer, integer, integer, pointer, pointer, pointer) -> ()
 	g_dbus_connection_call_finish: (pointer, pointer, pointer) -> (pointer)

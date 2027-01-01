@@ -65,6 +65,11 @@ static void dnd_finished(GdkDragContext *p_context, gpointer p_dc)
 }
 #endif
 
+static bool any_event_filter_fn(GdkEvent *p_event, void*)
+{
+    return p_event->type != GDK_NOTHING;
+}
+
 // SN-2014-07-11: [[ Bug 12769 ]] Update the signature - the non-implemented UIDC dodragdrop was called otherwise
 OXTDragAction OXTScreenDC::dodragdrop(Window w, OXTDragActionSet p_allowed_actions, OXTImage *p_image, const OXTPoint* p_image_offset)
 {
@@ -163,15 +168,10 @@ OXTDragAction OXTScreenDC::dodragdrop(Window w, OXTDragActionSet p_allowed_actio
         // Run the GLib event loop to exhaustion
         EnqueueGdkEvents();
         
+        // Get the next event from the queue. (OXT-Beyond: what an input method said, to
+        // keys that came before the drag, stays there until the drag is over)
         GdkEvent *t_event;
-        if (pendingevents != NULL)
-        {
-            // Get the next event from the queue
-            t_event = gdk_event_copy(pendingevents->event);
-            OXTEventnode *tptr = (OXTEventnode *)pendingevents->remove(pendingevents);
-            delete tptr;
-        }
-        else
+        if (!TakeFilteredEvent(any_event_filter_fn, t_event, NULL))
         {
             // In theory, all events should have already been queued as pending
             // through the GLib main loop. However, that only applies to those

@@ -41,7 +41,8 @@ import tls_errors_check  # noqa: E402
 REPO = os.path.dirname(os.path.dirname(CI))
 
 # What the standalone engine of 0.2.9 (linux-x86_64) logged, which kept one
-# processor busy while it waited for the server that says nothing
+# processor busy while it waited for the server that says nothing. (The line of
+# the last list stands for what it did there. It had no QUIT then)
 OLD_ENGINE = '''\
 ANOTHER-IS-REFUSED/OTHER GOT ERROR -Error with certificate at depth: 0;   issuer   = /CN=localhost;   subject  = /CN=localhost;   err 18:self-signed certificate; ENDED error
 ANOTHER-IS-REFUSED/FIRST GOT ONE. ERROR error:0A000086:SSL routines::certificate verify failed ENDED error
@@ -59,6 +60,8 @@ A-READ-AT-ONCE/FIRST GOT ONE. ERROR ENDED
 CERTIFICATES-NO-SUCH-FILE/FIRST GOT ERROR Error loading CA file and/or directory /tmp/oxt/trusted/none.pem ENDED error
 CERTIFICATES-FOLDER/FIRST GOT ERROR -Error with certificate at depth: 0;   issuer   = /CN=OXT test CA;   subject  = ;   err 20:unable to get local issuer certificate; ENDED error
 CERTIFICATES-FOLDER-WITHOUT-THE-ONE/FIRST GOT ERROR -Error with certificate at depth: 0;   issuer   = /CN=OXT test CA;   subject  = ;   err 20:unable to get local issuer certificate; ENDED error
+CERTIFICATES-LIST/FIRST GOT ONE. ERROR ENDED
+CERTIFICATES-LONG-LIST/FIRST the engine ended
 QUIT'''.split('\n')
 # What was logged since
 NEW_LINES = '''\
@@ -68,7 +71,8 @@ ANOTHER-HANGS-UP/FIRST GOT ONE.TWO. ERROR ENDED
 A-KEY-AFTER-ONE-THAT-HANGS-UP/KEY GOT ERROR error: invalid key (SSL error: DECODER routines::unsupported) ENDED
 A-KEY-AFTER-ONE-THAT-HANGS-UP/OTHER GOT ONE. ERROR ENDED closed
 TAKEN-WITHOUT-VERIFICATION/OTHER GOT ONE. ERROR error:0A00010B:SSL routines::wrong version number ENDED error
-CERTIFICATES-FOLDER/FIRST GOT ONE. ERROR ENDED'''.split('\n')
+CERTIFICATES-FOLDER/FIRST GOT ONE. ERROR ENDED
+CERTIFICATES-LONG-LIST/FIRST GOT ONE. ERROR ENDED'''.split('\n')
 
 
 def name_of(line):
@@ -233,10 +237,11 @@ class ServersTest(unittest.TestCase):
 
     def test_the_folders(self):
         folder = tls_errors_check.make_folders(self.work, self.certificates)
-        self.assertEqual(sorted(os.listdir(folder)), ['ca.pem', 'certificates', 'others'])
+        self.assertEqual(sorted(os.listdir(folder)), ['ca.pem', 'certificates', 'nothing', 'others'])
         self.assertFalse(os.path.exists(os.path.join(folder, 'none.pem')))
         self.assertIn('The One.PEM', os.listdir(os.path.join(folder, 'certificates')))
         self.assertEqual(os.listdir(os.path.join(folder, 'others')), ['stranger.pem'])
+        self.assertEqual(os.listdir(os.path.join(folder, 'nothing')), [])
 
 
 class AgreementTest(unittest.TestCase):

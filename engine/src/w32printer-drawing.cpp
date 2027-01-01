@@ -239,7 +239,7 @@ static void OXTGDIAddShape(HDC p_dc, const OXTMark *p_mark, bool p_on_dots)
 	if (p_mark -> type == MARK_TYPE_RECTANGLE)
 		t_path = OXTPath::create_rectangle(t_bounds, t_adjust);
 	else if (p_mark -> type == MARK_TYPE_ROUND_RECTANGLE)
-		t_path = OXTPath::create_rounded_rectangle(t_bounds, p_mark -> round_rectangle . radius / 2, t_adjust);
+		t_path = OXTPath::create_rounded_rectangle(t_bounds, p_mark -> round_rectangle . radius / 2 * 2, t_adjust);
 	else if (p_mark -> arc . complete || (p_mark -> stroke == NULL && p_mark -> arc . angle < 360))
 		t_path = OXTPath::create_segment(t_bounds, p_mark -> arc . start, p_mark -> arc . angle, t_adjust);
 	else

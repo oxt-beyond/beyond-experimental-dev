@@ -1278,6 +1278,49 @@ a character by its number, and the focus goes
   keyUp(9) card
   text:
 
+typed in a second window, and text is selected in the first
+  rawKeyDown(97) one
+  keyDown(a) one
+  textChanged() one
+  rawKeyUp(97) one
+  keyUp(a) one
+  rawKeyDown(65507) one [control command]
+  commandKeyDown(65507) one [control command]
+  rawKeyDown(97) one [control command]
+  commandKeyDown(a) one [control command]
+  rawKeyUp(97) one [control command]
+  keyUp(a) one [control command]
+  rawKeyUp(65507) one
+  suspendStack() card
+  closeField() one
+  mouseLeave() card at 300,250
+  mouseEnter() card id 1002 at -120,250, clicked at 300,250
+  mouseMove(196,196) card id 1002 at -120,250, clicked at 300,250
+  mouseLeave() card id 1002 at -120,250, clicked at 300,250
+  mouseEnter() card at 300,250
+  mouseMove(300,250) card at 300,250
+  mouseLeave() card at 480,50, clicked at 300,250
+  mouseEnter() card id 1002 at 60,50, clicked at 300,250
+  mouseMove(60,50) card id 1002 at 60,50, clicked at 300,250
+  mouseMove(60,50) card id 1002 at 60,50, clicked at 300,250
+  mouseMove(60,50) card id 1002 at 60,50, down
+  focusOut() card id 1002
+  mouseDown(1) card id 1002 at 60,50, down
+  mouseUp(1) card id 1002 at 60,50
+  mouseMove(60,50) card id 1002 at 60,50
+  rawKeyDown(98) card id 1002
+  keyDown(b) card id 1002
+  rawKeyUp(98) card id 1002
+  keyUp(b) card id 1002
+  mouseLeave() card id 1002 at -120,250, clicked at 60,50
+  mouseEnter() card at 300,250, clicked at 60,50
+  mouseMove(300,250) card at 300,250, clicked at 60,50
+  mouseMove(300,250) card at 300,250, clicked at 60,50
+  focusOut() card id 1002
+  text:a
+  resumeStack() card
+  openField() one
+
 the keysDown, with a key that means nothing
   rawKeyDown(0) card
   rawKeyDown(97) card
