@@ -1459,6 +1459,7 @@
 			'test/test_property_lookup.cpp',
 			'test/test_property_values.cpp',
 			'test/test_button_drawing.cpp',
+			'test/test_opening_stacks.cpp',
 			'test/test_script_parsing.cpp',
 			'test/test_pending_messages.cpp',
 			'test/test_notification_queue.cpp',
