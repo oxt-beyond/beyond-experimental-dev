@@ -27,9 +27,6 @@ mergeInto(LibraryManager.library, {
 		// true if _ensureInit() has ever been run
 		_initialised: false,
 
-		// The requests that the engine is told of (_request())
-		_requests: [],
-
 		_ensureInit: function() {
 			// Make sure this only ever gets run once.
 			if (LiveCodeUrl._initialised) {
@@ -163,43 +160,7 @@ mergeInto(LibraryManager.library, {
 		// The engine stops following a put once its body is uploaded
 		// (sysspec-url.cpp), so a put reports only that, when the
 		// response arrives, or an error; nothing comes after either.
-		//
-		// False when the browser does not take the request, such as one
-		// for an address that is none ("http://a b/"): nothing is
-		// reported then. What the browser throws for it must not leave
-		// this function: it would go through the engine, and the engine
-		// would not run again.
 		_request: function(method,
-		                   urlPtr, urlLength,
-		                   headersPtr, headersLength,
-		                   dataPtr, dataLength,
-		                   timeout,
-		                   callbackPtr, contextPtr) {
-			try {
-				return LiveCodeUrl._send(method,
-				                         urlPtr, urlLength,
-				                         headersPtr, headersLength,
-				                         dataPtr, dataLength,
-				                         timeout,
-				                         callbackPtr, contextPtr);
-			} catch (error) {
-				console.log("Can't load a URL: " + error);
-				return false;
-			}
-		},
-
-		// Report nothing more of the request with this context, and
-		// stop it
-		forget: function(contextPtr) {
-			LiveCodeUrl._requests.slice().forEach(function(request) {
-				if (request.contextPtr === contextPtr) {
-					request.forgotten = true;
-					request.xhr.abort();
-				}
-			});
-		},
-
-		_send: function(method,
 		                   urlPtr, urlLength,
 		                   headersPtr, headersLength,
 		                   dataPtr, dataLength,
@@ -224,33 +185,12 @@ mergeInto(LibraryManager.library, {
 
 			// ---------- 2. Install callbacks
 
-			// What the engine is told, until it forgets the request: its
-			// context is somebody else's memory from then on
-			var request = {
-				xhr: xhr,
-				contextPtr: contextPtr,
-				forgotten: false
-			};
-			var tell = function(report) {
-				LiveCodeAsync.resume(function() {
-					if (!request.forgotten) {
-						report();
-					}
-				});
-			};
-			xhr.addEventListener("loadend", function(e) {
-				LiveCodeUrl._requests =
-					LiveCodeUrl._requests.filter(function(r) {
-						return r !== request;
-					});
-			}, false);
-
 			// There are some browsers and conditions in which neither
 			// the "error", "abort" nor "load" handlers will be
 			// dispatched.  Use the loadend handler as a fallback to
 			// detect this case.
 			var loadendHandler = function(e) {
-				tell(function() {
+				LiveCodeAsync.resume(function() {
 					LiveCodeUrl._postStatusError("Request failed",
 					                             callbackPtr,
 					                             contextPtr);
@@ -263,7 +203,7 @@ mergeInto(LibraryManager.library, {
 
 			xhr.addEventListener("abort", function(e) {
 				clearLoadendHandler();
-				tell(function() {
+				LiveCodeAsync.resume(function() {
 					LiveCodeUrl._postStatusError("Request aborted",
 					                             callbackPtr,
 					                             contextPtr);
@@ -272,7 +212,7 @@ mergeInto(LibraryManager.library, {
 
 			xhr.addEventListener("error", function(e) {
 				clearLoadendHandler();
-				tell(function() {
+				LiveCodeAsync.resume(function() {
 					LiveCodeUrl._postStatusError("Request failed",
 					                             callbackPtr,
 					                             contextPtr);
@@ -281,7 +221,7 @@ mergeInto(LibraryManager.library, {
 
 			xhr.addEventListener("load", function(e) {
 				clearLoadendHandler();
-				tell(function() {
+				LiveCodeAsync.resume(function() {
 					// As on iOS and Android, a response with an error
 					// status is an error, "<status> <reason>", that
 					// comes after the page the server sent (which a put
@@ -314,7 +254,7 @@ mergeInto(LibraryManager.library, {
 			}, false);
 
 			xhr.addEventListener("loadstart", function(e) {
-				tell(function() {
+				LiveCodeAsync.resume(function() {
 					LiveCodeUrl._postStatusStarted(callbackPtr,
 					                               contextPtr);
 				});
@@ -325,7 +265,7 @@ mergeInto(LibraryManager.library, {
 					if (xhr.readyState != XMLHttpRequest.HEADERS_RECEIVED) {
 						return;
 					}
-					tell(function() {
+					LiveCodeAsync.resume(function() {
 						LiveCodeUrl._postStatusUploaded(dataLength,
 						                                callbackPtr,
 						                                contextPtr);
@@ -339,7 +279,7 @@ mergeInto(LibraryManager.library, {
 					if (e.lengthComputable) {
 						totalLength = e.total;
 					}
-					tell(function() {
+					LiveCodeAsync.resume(function() {
 						LiveCodeUrl._postStatusProgress(e.loaded,
 						                                totalLength,
 						                                callbackPtr,
@@ -411,7 +351,6 @@ mergeInto(LibraryManager.library, {
 			xhr.responseType = "arraybuffer";
 
 			// ---------- 4. Execute request
-			LiveCodeUrl._requests.push(request);
 			xhr.send(body);
 
 			return true;
@@ -471,13 +410,6 @@ mergeInto(LibraryManager.library, {
 		                            dataPtr, dataLength,
 		                            timeout,
 		                            callbackPtr, contextPtr);
-	},
-
-	// The engine has stopped waiting for the request with this context
-	// (OXTSystemForgetUrl())
-	OXTEmscriptenUrlForget__deps: ['$LiveCodeUrl'],
-	OXTEmscriptenUrlForget: function(contextPtr) {
-		LiveCodeUrl.forget(contextPtr);
 	},
 });
 

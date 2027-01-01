@@ -294,10 +294,20 @@ public class ExtVideoView extends SurfaceView implements MediaPlayerControl {
             // target state that was there before.
             mCurrentState = STATE_PREPARING;
             attachMediaController();
-        // IM-2014-02-26: [[ Bug 11753 ]] Catch & handle IllegalState exceptions
-        // OXT-Beyond: and every other, as that of a video that the app may not open: Android calls
-        // this too, when the view comes into sight, and ends the app for it
-        } catch (IOException | RuntimeException ex) {
+        } catch (IOException ex) {
+            Log.w(TAG, "Unable to open content: " + mUri, ex);
+            mCurrentState = STATE_ERROR;
+            mTargetState = STATE_ERROR;
+            mErrorListener.onError(mMediaPlayer, MediaPlayer.MEDIA_ERROR_UNKNOWN, 0);
+            return;
+        } catch (IllegalArgumentException ex) {
+            Log.w(TAG, "Unable to open content: " + mUri, ex);
+            mCurrentState = STATE_ERROR;
+            mTargetState = STATE_ERROR;
+            mErrorListener.onError(mMediaPlayer, MediaPlayer.MEDIA_ERROR_UNKNOWN, 0);
+            return;
+        } catch (IllegalStateException ex) {
+        	// IM-2014-02-26: [[ Bug 11753 ]] Catch & handle IllegalState exceptions
             Log.w(TAG, "Unable to open content: " + mUri, ex);
             mCurrentState = STATE_ERROR;
             mTargetState = STATE_ERROR;

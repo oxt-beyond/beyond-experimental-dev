@@ -251,8 +251,9 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doAccelerationChanged(JNIE
 {
     // MM-2012-03-13: Create first reading value only when we get a callback.  
     //     This means we can properly handle the case where the user requests a reading before one has been taken.
-    if (!OXTAndroidEngineIsOpen() || (s_acceleration_reading == nil && !OXTMemoryNew(s_acceleration_reading)))
-        return;
+    if (s_acceleration_reading == nil)
+        if (!OXTMemoryNew(s_acceleration_reading))
+            return;
     
     s_acceleration_reading->x = x;
     s_acceleration_reading->y = y;
@@ -268,8 +269,9 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doLocationChanged(JNIEnv *
 {
     // MM-2012-03-13: Create first reading value only when we get a callback.  
     //     This means we can properly handle the case where the user requests a reading before one has been taken.
-    if (!OXTAndroidEngineIsOpen() || (s_location_reading == nil && !OXTMemoryNew(s_location_reading)))
-        return;
+    if (s_location_reading == nil)
+        if (!OXTMemoryNew(s_location_reading))
+            return;
     
     s_location_reading->latitude = latitude;
     s_location_reading->longitude = longitude;
@@ -292,8 +294,9 @@ JNIEXPORT void JNICALL JNICALL Java_com_runrev_android_Engine_doHeadingChanged(J
 {
     // MM-2012-03-13: Create first reading value only when we get a callback.  
     //     This means we can properly handle the case where the user requests a reading before one has been taken.
-    if (!OXTAndroidEngineIsOpen() || (s_heading_reading == nil && !OXTMemoryNew(s_heading_reading)))
-        return;
+    if (s_heading_reading == nil)
+        if (!OXTMemoryNew(s_heading_reading))
+            return;
 
     s_heading_reading->heading = heading;
     s_heading_reading->magnetic_heading = magnetic_heading;
@@ -313,8 +316,9 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doRotationRateChanged(JNIE
 {
     // MM-2012-03-13: Create first reading value only when we get a callback.  
     //     This means we can properly handle the case where the user requests a reading before one has been taken.
-    if (!OXTAndroidEngineIsOpen() || (s_rotation_rate_reading == nil && !OXTMemoryNew(s_rotation_rate_reading)))
-        return;
+    if (s_rotation_rate_reading == nil)
+        if (!OXTMemoryNew(s_rotation_rate_reading))
+            return;
     
     s_rotation_rate_reading->x = x;
     s_rotation_rate_reading->y = y;

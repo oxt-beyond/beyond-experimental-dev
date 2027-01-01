@@ -164,8 +164,6 @@ static Boolean OXTRespringReload(void)
     //   5. send_startup_message(false) on the home stack
     //   6. Open the home stack
 
-    OXTdispatcher->setstartfolders();
-
     OXTStack *sptr = nil;
 
     // Step 1: Decompress and read the embedded startup stack

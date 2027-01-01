@@ -590,12 +590,10 @@ void OXTImage::magredrawrect(OXTContext *dest_context, const OXTRectangle &drect
 	delete t_gfxcontext;
 	OXTGContextRelease(t_context);
 
-	// Only the rows that the part of the image has: a script can make Magnify higher than
-	// eight times that
-	int4 dy = OXTU_max(drect.y, 0) / kMagnification * kMagnification;
-	int4 t_bottom = OXTU_min(drect.y + drect.height, magrect.height * kMagnification);
-	uint4 yoffset = dy / kMagnification * t_magimage->stride;
-	while (dy < t_bottom)
+	uint2 dy = drect.y / kMagnification * kMagnification;
+	uint2 sbytes = t_magimage->stride;
+	uint4 yoffset = dy / kMagnification * sbytes;
+	while (dy < drect.y + drect.height)
 	{
 		// IM-2014-04-22: [[ Bug 12239 ]] Add brackets to ensure pointer arithmetic is
 		// performed on the uint8_t pointer rather than the uint32_t pointer

@@ -558,8 +558,7 @@ public class GoogleBillingProvider implements BillingProvider
         Log.d(TAG, "onActivityResult(" + requestCode + "," + resultCode + "," + data);
 
         // Pass on the activity result to the helper for handling
-        // OXT-Beyond: (there is none when Android has made the activity anew since)
-        if (mHelper == null || !mHelper.handleActivityResult(requestCode, resultCode, data))
+        if (!mHelper.handleActivityResult(requestCode, resultCode, data))
         {
             // not handled
             Log.d(TAG, "onActivityResult NOT handled by IABUtil.");

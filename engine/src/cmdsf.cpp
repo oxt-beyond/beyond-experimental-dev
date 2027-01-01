@@ -2139,12 +2139,6 @@ void OXTRead::exec_ctxt(OXTExecContext& ctxt)
 	{
         case RF_FOR:
         {
-            // ("for not" is a form without a number)
-            if (stop == NULL)
-            {
-                ctxt . LegacyThrow(EE_READ_NONUMBER);
-                return;
-            }
             uint4 size;
             if (!ctxt . EvalExprAsUInt(stop, EE_READ_NONUMBER, size))
                 return;

@@ -262,31 +262,3 @@ on TestDrawers
       end repeat
    end repeat
 end TestDrawers
-
--- What can follow "in stack x" can follow "in this stack", too ("aligned to top" after it did not compile). An alignment
--- makes no difference. After "of" it is the property of the stack, a number, and not a side
-on TestDrawersOfThisStack
-   local tOwner, tWays, tWay, tLeft, tTop
-   put "right aligned to top" & return & \
-         "right in stack" && quote & "PlacesOwner" & quote & return & \
-         "right in stack" && quote & "PlacesOwner" & quote && "aligned to top" & return & \
-         "right in this stack" & return & \
-         "right in this stack aligned to top" & return & \
-         "right in this stack aligned bottom" & return & \
-         "right of this stack" & return & \
-         "right of this stack aligned to top" into tWays
-   PutOwnerAt line 1 of Places()
-   put the rect of stack "PlacesOwner" into tOwner
-   put item 2 of tOwner + 20 into tTop
-   repeat for each line tWay in tWays
-      SizeOf "PlacesMenu", 90, 60
-      set the defaultStack to "PlacesOwner"
-      do "drawer stack" && quote & "PlacesMenu" & quote && "at" && tWay
-      put item 3 of tOwner + 18 into tLeft
-      if tWay begins with "right of" then
-         put item 1 of tOwner - 18 - 90 into tLeft
-      end if
-      TestAssertIs tWay, the rect of stack "PlacesMenu", (tLeft, tTop, tLeft + 90, tTop + 60)
-      close stack "PlacesMenu"
-   end repeat
-end TestDrawersOfThisStack

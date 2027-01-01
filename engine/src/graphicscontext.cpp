@@ -804,21 +804,14 @@ static void add_legacy_cubic_to(OXTGContextRef p_gcontext, int4 ax, int4 ay, int
 	OXTGContextCubicTo(p_gcontext, OXTGPointMake(ax / 2.0f, ay / 2.0f), OXTGPointMake(bx / 2.0f, by / 2.0f), OXTGPointMake(x / 2.0f, y / 2.0f));
 }
 
-// How far the points beside the ends of a quarter of a circle are from them. (OXT-Beyond: as in
-// path.cpp, with room for a radius of more than 59331)
-static int4 get_legacy_arc_handle(int4 p_radius)
-{
-	return int4(int64_t(p_radius) * 36195 / 65536);
-}
-
 static void add_legacy_arc_to(OXTGContextRef p_gcontext, int4 cx, int4 cy, int4 hr, int4 vr, int4 s, int4 e, bool first)
 {
 	int4 hk, vk;
 	
 	if (e - s == 90)
 	{
-		hk = get_legacy_arc_handle(hr);
-		vk = get_legacy_arc_handle(vr);
+		hk = hr * 36195 / 65536;
+		vk = vr * 36195 / 65536;
 	}
 	else
 	{
@@ -867,8 +860,8 @@ static void add_legacy_rounded_rectangle(OXTGContextRef p_gcontext, const OXTGRe
 	b = y + vr + v;	
 	
 	int4 hk, vk;
-	hk = get_legacy_arc_handle(hr);
-	vk = get_legacy_arc_handle(vr);
+	hk = signed(hr * 36195 / 65536);
+	vk = signed(vr * 36195 / 65536);
 	
 	add_legacy_move_to(p_gcontext, r, t - vr);
 	add_legacy_cubic_to(p_gcontext, r + hk, t - vr, r + hr, t - vk, r + hr, t);

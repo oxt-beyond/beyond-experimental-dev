@@ -31,9 +31,6 @@
 	# standalone-community-<version>.js and .wasm.
 	'cflags':
 	[
-		# Memory can be read as another type than it was written as, as on
-		# every other system (config/linux-settings.gypi says why)
-		'-fno-strict-aliasing',
 	],
 
 	'cflags_c':

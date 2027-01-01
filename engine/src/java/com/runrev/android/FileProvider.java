@@ -14,10 +14,6 @@
  You should have received a copy of the GNU General Public License
  along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
-/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
-   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
-   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
-
 package com.runrev.android;
 
 import java.io.*;
@@ -49,13 +45,13 @@ public class FileProvider
 	// list of fields available via query - public fields only
 	private static final String[] COLS = {NAME, MIME_TYPE, SIZE, TEMPORARY, FILE};
 
-	// OXT-Beyond: (the apps that read the files ask on threads of their own)
-	private final Map<String, HashMap<String, String> > m_infos = new java.util.concurrent.ConcurrentHashMap<String, HashMap<String, String> >();
+	private HashMap<String, HashMap<String, String> > m_infos = null;
 	private android.content.Context m_context;
 	private String m_content_uri_base;
 
 	private FileProvider(android.content.Context p_context)
 	{
+		m_infos = new HashMap<String, HashMap<String, String> >();
 		m_context = p_context;
 		m_content_uri_base = "content://" + p_context.getPackageName() + ".fileprovider/share";
 	}
@@ -144,15 +140,14 @@ public class FileProvider
 		ParcelFileDescriptor pfd;
 		try
 		{
-			HashMap<String, String> t_infos = m_infos.get(t_uri_string);
-			if (t_infos == null)
+			if (!m_infos.containsKey(t_uri_string))
 				throw new IOException();
 
 			String t_file_path;
-			t_file_path = t_infos.get(this.FILE);
+			t_file_path = m_infos.get(t_uri_string).get(this.FILE);
 
 			int t_mode;
-			t_mode = Integer.valueOf(t_infos.get(this.PRIVATE_FILEMODE));
+			t_mode = Integer.valueOf(m_infos.get(t_uri_string).get(this.PRIVATE_FILEMODE));
 
 			File t_file = new File(t_file_path);
 			pfd = ParcelFileDescriptor.open(t_file, t_mode);
@@ -182,9 +177,6 @@ public class FileProvider
 
 		String t_uri_string = uri.toString();
 		HashMap<String, String> t_infos = m_infos.get(t_uri_string);
-		// OXT-Beyond: (a file that is not shared, or not any more)
-		if (t_infos == null)
-			return null;
 
 		String t_values[];
 		MatrixCursor t_cursor;
@@ -282,9 +274,11 @@ public class FileProvider
 	public void removePath(String p_path)
 	{
 		String t_uri_string = getUriStringForFilePath(p_path);
-		HashMap<String, String> t_info = m_infos.remove(t_uri_string);
-		if (t_info == null)
+		if (!m_infos.containsKey(t_uri_string))
 			return;
+
+		HashMap<String, String> t_info = m_infos.get(t_uri_string);
+		m_infos.remove(t_uri_string);
 
 		boolean t_temporary = Boolean.valueOf(t_info.get(this.TEMPORARY));
 
@@ -318,7 +312,9 @@ public class FileProvider
 	{
 		String t_uri_string = uri.toString();
 
-		HashMap<String, String> t_infos = m_infos.get(t_uri_string);
-		return t_infos == null ? null : t_infos.get(this.MIME_TYPE);
+		if (m_infos.containsKey(t_uri_string))
+			return m_infos.get(t_uri_string).get(this.MIME_TYPE);
+		else
+			return null;
 	}
 }

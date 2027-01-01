@@ -95,12 +95,6 @@ class OXTChunk : public OXTExpression
     OXTChunkPlace *m_place;
 
     OXTChunkPlace *getplace(OXTExecContext& ctxt);
-
-    // How a part is marked: see OXTStringsMarkTextChunkByRange
-    enum { kMarkForce = 1 << 0, kMarkWholeChunk = 1 << 1 };
-    bool hassmallerpart(int p_part) const;
-    void markbyordinal(OXTExecContext& ctxt, int p_part, int p_how, OXTMarkedText& x_mark);
-    void markbyrange(OXTExecContext& ctxt, int p_part, int p_how, int64_t p_first, int64_t p_last, OXTMarkedText& x_mark);
     OXTExpression *getvariable(OXTExecContext& ctxt);
     bool getelement(OXTExecContext& ctxt, OXTContainer*& r_element);
     bool evalurl(OXTExecContext& ctxt, Exec_errors p_error, OXTStringRef& r_url);

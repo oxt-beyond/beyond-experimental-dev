@@ -283,15 +283,10 @@ bool OXTAndroidCheckRuntimePermission(OXTStringRef p_permission)
 {
     bool t_result;
     s_in_permission_dialog = true;
-    bool t_asked = OXTAndroidEngineRemoteCall("askPermission", "bx", &t_result, p_permission);
+    OXTAndroidEngineRemoteCall("askPermission", "bx", &t_result, p_permission);
     
-    // (If nobody could be asked, or the app goes before the user has answered, it has none)
     while (s_in_permission_dialog)
-        if (!t_asked || !OXTAndroidWaitForAnswer(false))
-        {
-            s_in_permission_dialog = false;
-            s_permission_granted = false;
-        }
+        OXTscreen -> wait(60.0, False, True);
 
     return s_permission_granted;
 }

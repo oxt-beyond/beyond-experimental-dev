@@ -44,9 +44,9 @@ bool OXTCanSendMail()
 	return t_can_send;
 }
 
-bool OXTAndroidSendEmail(OXTStringRef p_address, OXTStringRef p_cc_address, OXTStringRef p_subject, OXTStringRef p_message_body)
+void OXTAndroidSendEmail(OXTStringRef p_address, OXTStringRef p_cc_address, OXTStringRef p_subject, OXTStringRef p_message_body)
 {
-	return OXTAndroidEngineCall("sendEmail", "vxxxx", nil, p_address, p_cc_address, p_subject, p_message_body);
+	OXTAndroidEngineCall("sendEmail", "vxxxx", nil, p_address, p_cc_address, p_subject, p_message_body);
 }
 
 typedef enum
@@ -75,13 +75,10 @@ void OXTAndroidMailCanceled()
 
 ////////////////////////////////////////////////////////////////////////////////
 
-// p_asked: whether Java has asked a mail app for it
-void OXTAndroidMailResult(bool p_asked, OXTStringRef& r_result)
+void OXTAndroidMailResult(OXTStringRef& r_result)
 {
-	// (If the app goes first, nobody knows what has become of the mail)
 	while (s_mail_status == kOXTAndroidMailWaiting)
-		if (!p_asked || !OXTAndroidWaitForAnswer(false))
-			s_mail_status = kOXTAndroidMailUnknown;
+		OXTscreen->wait(60.0, False, True);
 
 	switch (s_mail_status)
 	{
@@ -103,8 +100,8 @@ void OXTAndroidMailResult(bool p_asked, OXTStringRef& r_result)
 void OXTSystemSendMail(OXTStringRef p_address, OXTStringRef p_cc_address, OXTStringRef p_subject, OXTStringRef p_message_body, OXTStringRef& r_result)
 {
 	s_mail_status = kOXTAndroidMailWaiting;
-	bool t_asked = OXTAndroidSendEmail(p_address, p_cc_address, p_subject, p_message_body);
-	OXTAndroidMailResult(t_asked, r_result);
+	OXTAndroidSendEmail(p_address, p_cc_address, p_subject, p_message_body);
+	OXTAndroidMailResult(r_result);
 }
 
 void OXTSystemSendMailWithAttachments(OXTStringRef p_to, OXTStringRef p_cc, OXTStringRef p_bcc, OXTStringRef p_subject, OXTStringRef p_body, OXTMailType p_type, OXTAttachmentData *p_attachments, uindex_t p_attachment_count, OXTStringRef& r_result)
@@ -126,9 +123,9 @@ void OXTSystemSendMailWithAttachments(OXTStringRef p_to, OXTStringRef p_cc, OXTS
     //   so we don't fall through the wait loop.
     s_mail_status = kOXTAndroidMailWaiting;
     
-	bool t_asked = OXTAndroidEngineCall("sendEmail", "v", nil);
+	OXTAndroidEngineCall("sendEmail", "v", nil);
 	
-	OXTAndroidMailResult(t_asked, r_result);
+	OXTAndroidMailResult(r_result);
 }
 
 void OXTSystemGetCanSendMail(bool& r_result)

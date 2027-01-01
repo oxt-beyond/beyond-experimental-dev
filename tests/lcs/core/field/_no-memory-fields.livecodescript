@@ -144,14 +144,10 @@ private command _trySort
          (the number of lines of field "To" is the number of lines of tBefore)
 end _trySort
 
--- All the memory there is, but for less than 256 KB in one piece. There is room for what is small: a long text
--- with many styles takes many small pieces, and without one of those the engine can't go on
+-- All the memory there is, but for less than 256 KB in one piece
 private command _takeMemory
    local tSize, tCount, tError
    put empty into sFill
-   repeat with tCount = 1 to 1200
-      put char 1 to 60000 of sPiece into sFill["small"][tCount]
-   end repeat
    repeat for each item tSize in "16777216,4194304,1048576,262144"
       try
          repeat forever
@@ -160,9 +156,6 @@ private command _takeMemory
          end repeat
       catch tError
       end try
-   end repeat
-   repeat with tCount = 1 to 1200 step 2
-      delete variable sFill["small"][tCount]
    end repeat
 end _takeMemory
 

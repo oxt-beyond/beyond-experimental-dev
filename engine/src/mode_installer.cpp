@@ -943,7 +943,13 @@ bool OXTStandaloneCapsuleCallback(void *p_self, const uint8_t *p_digest, OXTCaps
 
 IO_stat OXTDispatch::startup(void)
 {
-	setstartfolders();
+	OXTMust(OXTStringConvertToCString(OXTStartupGetEnginePath(), enginedir));
+	startdir = OXTS_getcurdir();
+	char *eptr = strrchr(enginedir, PATH_SEPARATOR);
+	if (eptr != NULL)
+		*eptr = '\0';
+	else
+		*enginedir = '\0';
 	
 	// set up image cache before the first stack is opened
 	OXTCachedImageRep::init();
@@ -955,6 +961,7 @@ IO_stat OXTDispatch::startup(void)
 	if (t_project_info == nil || t_project_info -> size <= sizeof(OXTCapsuleInfo))
 	{
 #if DEBUG_INSTALLER_STARTUP
+        char *openpath = enginedir; //point to the path of the engine
         OXTStack *t_stack;
 		IO_handle t_stream;
 		t_stream = OXTS_open(getenv("TEST_STACK"), IO_READ_MODE, False, False, 0);
@@ -965,7 +972,9 @@ IO_stat OXTDispatch::startup(void)
 		}
 		OXTS_close(t_stream);
 		
-		OXTStartupSetEnginePath(*enginedir);
+		OXTAutoStringRef t_path;
+		OXTMust(OXTStringCreateWithCString(openpath, &t_path));
+		OXTStartupSetEnginePath(*t_path);
 		OXTDefaultStackSetForGood(t_stack);
 		
 		t_stack -> extraopen(false);

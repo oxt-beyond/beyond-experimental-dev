@@ -106,25 +106,25 @@ void OXTSystemGetPlayingSound(OXTStringRef &r_sound)
 
 bool OXTSystemPlaySoundOnChannel(OXTStringRef p_channel, OXTStringRef p_file, OXTSoundChannelPlayType p_type, OXTObjectHandle p_object)
 {
+    bool t_success;
+    t_success = true;
+
     // IM-2013-11-13: [[ Bug 11428 ]] Resolve path to make sure asset paths are valid
     OXTAutoStringRef t_resolved;
-    if (!OXTS_resolvepath(p_file, &t_resolved))
-        return false;
+    if (t_success)
+        t_success = OXTS_resolvepath(p_file, &t_resolved);
+    
+    // Retain a reference to the object on behalf of the Java code
+    OXTObjectProxy<>* t_proxy = p_object.ExternalRetain();
     
     OXTAutoStringRef t_apk_file;
-    bool t_is_asset = path_to_apk_path(*t_resolved, &t_apk_file);
-    
-    // Retain a reference to the object on behalf of the Java code, which gives it back when it is done
-    // with the sound (doSoundReleaseCallbackHandle). It is a number of 64 bits there, also where an
-    // address has 32
-    jlong t_proxy = reinterpret_cast<intptr_t>(p_object.ExternalRetain());
-    
-    bool t_success = false;
-    OXTAndroidEngineRemoteCall("playSoundOnChannel", "bxxxibj", &t_success, p_channel, t_is_asset ? *t_apk_file : *t_resolved, p_file, (int32_t) p_type, t_is_asset, t_proxy);
-    
-    // (Java keeps nothing of a sound that it can't play)
-    if (!t_success)
-        p_object.ExternalRelease();
+    if (t_success)
+    {
+        if (path_to_apk_path(*t_resolved, &t_apk_file))
+            OXTAndroidEngineRemoteCall("playSoundOnChannel", "bxxxibj", &t_success, p_channel, *t_apk_file, p_file, (int32_t) p_type, true, long(t_proxy));
+        else
+            OXTAndroidEngineRemoteCall("playSoundOnChannel", "bxxxibj", &t_success, p_channel, *t_resolved, p_file, (int32_t) p_type, false, long(t_proxy));
+    }
     
     return t_success;
 }
@@ -239,8 +239,7 @@ JNIEXPORT void JNICALL Java_com_runrev_android_SoundModule_doSoundFinishedOnChan
 {
 	OXTAutoStringRef t_channel;
 	OXTAutoStringRef t_sound;
-	if (!OXTAndroidEngineIsOpen() ||
-		!OXTJavaStringToStringRef(env, channel, &t_channel) ||
+	if (!OXTJavaStringToStringRef(env, channel, &t_channel) ||
 		!OXTJavaStringToStringRef(env, sound, &t_sound))
 		return;
 	
@@ -269,8 +268,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_SoundModule_doSoundSto
 JNIEXPORT void JNICALL Java_com_runrev_android_SoundModule_doSoundStopped(JNIEnv *env, jobject object)
 {
 	//OXTLog("doSoundStopped", nil);
-	if (OXTAndroidEngineIsOpen())
-		OXTValueAssign(s_sound_file, kOXTEmptyString);
+	OXTValueAssign(s_sound_file, kOXTEmptyString);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

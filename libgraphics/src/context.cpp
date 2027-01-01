@@ -90,17 +90,13 @@ static inline int32_t OXTGIWrapSub(int32_t a, int32_t b)
 	return (int32_t)((uint32_t)a - (uint32_t)b);
 }
 
-// (The distances are those of an effect, which can be given any size and offset, also one
-// that no integer has room for)
-OXTGIRectangle OXTGIRectangleOffset(const OXTGIRectangle& self, OXTGFloat p_dx, OXTGFloat p_dy)
+OXTGIRectangle OXTGIRectangleOffset(const OXTGIRectangle& self, int32_t dx, int32_t dy)
 {
-	int32_t dx = OXTRealToInteger<int32_t>(p_dx), dy = OXTRealToInteger<int32_t>(p_dy);
 	return OXTGIRectangleMake(OXTGIWrapAdd(self . left, dx), OXTGIWrapAdd(self . top, dy), OXTGIWrapAdd(self . right, dx), OXTGIWrapAdd(self . bottom, dy));
 }
 
-OXTGIRectangle OXTGIRectangleExpand(const OXTGIRectangle& self, OXTGFloat p_dx, OXTGFloat p_dy)
+OXTGIRectangle OXTGIRectangleExpand(const OXTGIRectangle& self, int32_t dx, int32_t dy)
 {
-	int32_t dx = OXTRealToInteger<int32_t>(p_dx), dy = OXTRealToInteger<int32_t>(p_dy);
 	return OXTGIRectangleMake(OXTGIWrapSub(self . left, dx), OXTGIWrapSub(self . top, dy), OXTGIWrapAdd(self . right, dx), OXTGIWrapAdd(self . bottom, dy));
 }
 
@@ -2381,7 +2377,8 @@ static bool OXTGContextDrawSkBitmap(OXTGContextRef self, const SkBitmap &p_bitma
 				SkTCast<const SkPoint*>(&src),
 				2);
 
-			SkIRect idst = OXTGSkRectRound(dst);
+			SkIRect idst;
+			dst.round(&idst);
 			t_no_filter = OXTGIWrapSub(idst.fRight, idst.fLeft) == t_tmp_src.size.width && OXTGIWrapSub(idst.fBottom, idst.fTop) == t_tmp_src.size.height;
 		}
 
@@ -2433,10 +2430,10 @@ static bool OXTGContextDrawSkBitmap(OXTGContextRef self, const SkBitmap &p_bitma
         else
         {
             SkIRect t_center;
-            t_center . fLeft = OXTRealToInteger<int32_t>(ceilf(p_center -> origin . x));
-            t_center . fTop = OXTRealToInteger<int32_t>(ceilf(p_center -> origin . y));
-            t_center . fRight = OXTRealToInteger<int32_t>(floorf(p_center -> origin . x + p_center -> size . width));
-            t_center . fBottom = OXTRealToInteger<int32_t>(floorf(p_center -> origin . y + p_center -> size . height));
+            t_center . fLeft = ceilf(p_center -> origin . x);
+            t_center . fTop = ceilf(p_center -> origin . y);
+            t_center . fRight = floorf(p_center -> origin . x + p_center -> size . width);
+            t_center . fBottom = floorf(p_center -> origin . y + p_center -> size . height);
             self -> layer -> canvas -> drawBitmapNine(p_bitmap, t_center, OXTGRectangleToSkRect(p_dst), &t_paint);
         }
 	}

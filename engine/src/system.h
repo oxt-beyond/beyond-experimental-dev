@@ -751,11 +751,6 @@ bool OXTSystemProcessUrl(OXTStringRef p_url, OXTSystemUrlOperation p_operations,
 bool OXTSystemLoadUrl(OXTStringRef p_url, OXTSystemUrlCallback p_callback, void *p_context);
 bool OXTSystemPostUrl(OXTStringRef p_url, OXTDataRef p_data, uint32_t p_length, OXTSystemUrlCallback p_callback, void *p_context);
 bool OXTSystemPutUrl(OXTStringRef p_url, OXTDataRef p_data, uint32_t p_length, OXTSystemUrlCallback p_callback, void *p_context);
-
-// The callback with this context is not called again, whatever still comes of the URL that it was
-// given for: for whoever stops waiting before the URL is there, or can't be
-void OXTSystemForgetUrl(void *p_context);
-
 void OXTSystemSetUrlSSLVerification(bool enabled);
 
 //////////

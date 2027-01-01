@@ -89,8 +89,10 @@ bool OXTSystemShowEvent(OXTStringRef p_calendar_event_id, OXTStringRef& r_result
 {
 	// TODO - IMPLEMENT SUPPORT FOR API LEVEL 14
     OXTLog("OXTSystemShowCalendarEvent");
-    // (Java shows nothing yet, and so it tells nothing that could be waited for)
     OXTAndroidEngineRemoteCall("showCalendarEvent", "vx", nil, p_calendar_event_id);
+    s_calendar_event_status = kOXTAndroidCalendarEventWaiting;
+    while (s_calendar_event_status == kOXTAndroidCalendarEventWaiting)
+        OXTscreen->wait(60.0, False, True);
 	r_result = copy_selected_event();
     OXTLog("OXTSystemShowCalendarEvent - finished");
     return true;
@@ -112,19 +114,14 @@ void OXTAndroidShowCalendarEventCanceled(OXTStringRef p_calendar_event_id)
 	s_calendar_event_status = kOXTAndroidCalendarEventCanceled;
 }
 
-void OXTAndroidCreateCalendarEventCanceled(OXTStringRef p_calendar_event_id);
-
 bool OXTSystemCreateEvent(OXTStringRef& r_result)
 {
 	// TODO - IMPLEMENT SUPPORT FOR API LEVEL 14
     OXTLog("OXTSystemCreateCalendarEvent");
+    OXTAndroidEngineRemoteCall("createCalendarEvent", "v", nil);
     s_calendar_event_status = kOXTAndroidCalendarEventWaiting;
-    // (If nobody could be asked, or the app goes first, it is as if the user had canceled it)
-    if (!OXTAndroidEngineRemoteCall("createCalendarEvent", "v", nil))
-        OXTAndroidCreateCalendarEventCanceled(kOXTEmptyString);
     while (s_calendar_event_status == kOXTAndroidCalendarEventWaiting)
-        if (!OXTAndroidWaitForAnswer(false))
-            OXTAndroidCreateCalendarEventCanceled(kOXTEmptyString);
+        OXTscreen->wait(60.0, False, True);
     r_result = copy_selected_event();
     OXTLog("OXTSystemCreateCalendarEvent - finished");
     return true;
@@ -150,9 +147,11 @@ bool OXTSystemUpdateEvent(OXTStringRef p_new_calendar_event_data, OXTStringRef& 
 {
 	// TODO - IMPLEMENT SUPPORT FOR API LEVEL 14
     OXTLog("OXTSystemUpdateCalendarEvent");
-    // (Java updates nothing yet, and so it tells nothing that could be waited for)
     OXTAndroidEngineRemoteCall("updateCalendarEvent", "vx", nil, p_new_calendar_event_data);
-
+    s_calendar_event_status = kOXTAndroidCalendarEventWaiting;
+    while (s_calendar_event_status == kOXTAndroidCalendarEventWaiting)
+        OXTscreen->wait(60.0, False, True);
+    
 	r_result = copy_selected_event();
     OXTLog("OXTSystemUpdateCalendarEvent - finished");
 

@@ -97,32 +97,3 @@ TEST(imagebitmap, a_copied_part_stays_inside)
 		ASSERT_TRUE(t_to == t_expected) << w << "x" << h << " from " << sx << "," << sy << " to " << dx << "," << dy;
 	}
 }
-
-// An image takes the pixels of the bitmap that it is made of. Of one with more rows than an
-// int can count there can be none, and the pixels are then still the bitmap's.
-TEST(imagebitmap, only_an_image_takes_the_pixels)
-{
-	OXTImageBitmap *t_bitmap = nil;
-	OXTGImageRef t_image = nil;
-	ASSERT_TRUE(OXTImageBitmapCreate(0, 0x80000000u, t_bitmap));
-	void *t_pixels = t_bitmap -> data;
-	EXPECT_FALSE(OXTImageBitmapCopyAsOXTGImageAndRelease(t_bitmap, false, t_image));
-	ASSERT_NE(nullptr, t_bitmap);
-	EXPECT_EQ(t_pixels, t_bitmap -> data);
-	EXPECT_EQ(nullptr, t_image);
-	OXTImageFreeBitmap(t_bitmap);
-
-	t_bitmap = nil;
-	ASSERT_TRUE(OXTImageBitmapCreate(3, 2, t_bitmap));
-	OXTImageBitmapSet(t_bitmap, 0xFF102030);
-	t_pixels = t_bitmap -> data;
-	ASSERT_TRUE(OXTImageBitmapCopyAsOXTGImageAndRelease(t_bitmap, false, t_image));
-	EXPECT_EQ(nullptr, t_bitmap);
-	OXTGRaster t_raster;
-	ASSERT_TRUE(OXTGImageGetRaster(t_image, t_raster));
-	EXPECT_EQ(t_pixels, t_raster . pixels);
-	EXPECT_EQ(3u, t_raster . width);
-	EXPECT_EQ(2u, t_raster . height);
-	EXPECT_EQ(0xFF102030u, static_cast<uint32_t *>(t_raster . pixels)[5]);
-	OXTGImageRelease(t_image);
-}

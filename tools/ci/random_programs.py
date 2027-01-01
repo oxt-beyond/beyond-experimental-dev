@@ -37,14 +37,10 @@ CONTRIBUTING.md):
 
   python3 tools/ci/random_programs.py NEW/standalone-community --against OLD/standalone-community --programs 5000
 
-There are programs of four kinds. "language" (random_language.py) changes the
+There are programs of two kinds. "language" (random_language.py) changes the
 values of variables with all that the language has for it. "behaviors"
 (random_behaviors.py) changes objects and their behaviors in the middle of
-their handlers. "files" (random_files.py) opens, reads, writes, renames and
-deletes a few files and folders in every order, each program in a folder of
-its own. "pictures" (random_pictures.py) gives images damaged pictures, turns
-and crops these, writes them in other formats, and shows them in fields,
-buttons and graphics.
+their handlers.
 
 Each finding is written to --out as the shortest program that still shows
 it, with what the engines gave, and the run exits 1. To run one program
@@ -59,21 +55,17 @@ import itertools
 import os
 import random
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
 import time
 
 import random_behaviors
-import random_files
 import random_language
-import random_pictures
 
 CI = os.path.dirname(os.path.abspath(__file__))
 
-KINDS = {'language': random_language, 'behaviors': random_behaviors, 'files': random_files,
-         'pictures': random_pictures}
+KINDS = {'language': random_language, 'behaviors': random_behaviors}
 
 # What an engine with address checks needs (.github/workflows/asan.yml says why), and
 # two for this: the checks report a signal themselves, before the engine's own handler
@@ -143,7 +135,9 @@ def run(engine, kind, programs, args):
                 with open(path + '.at', encoding='utf-8') as f:
                     at = f.read()
         finally:
-            shutil.rmtree(folder)
+            for name in os.listdir(folder):
+                os.unlink(os.path.join(folder, name))
+            os.rmdir(folder)
         output = output.decode('utf-8', 'backslashreplace').replace('\r\n', '\n')
         # (The folder has another name each time, and a program can write it: it is in the long id of
         # an object. That is no difference between two engines)

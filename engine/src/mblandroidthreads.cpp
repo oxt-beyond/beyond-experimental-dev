@@ -90,9 +90,6 @@ static bool s_engine_running = false;
 // which doDestroy waits for
 static bool s_engine_left = false;
 
-// Whether it has started and not closed yet (OXTAndroidEngineIsOpen)
-static bool s_engine_open = false;
-
 ////////////////////////////////////////////////////////////////////////////////
 
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) __attribute__((visibility("default")));
@@ -180,11 +177,6 @@ static void invalidate_region(OXTGRegionRef p_region)
 
 void co_yield_to_engine(void)
 {
-	// (Nobody gives this thread its turn back when the engine's thread has finished. The surface of an
-	// OpenGL view can go later than that)
-	if (s_engine_left)
-		return;
-
 	co_yield(s_android_engine_thread);
 
 	// Service callbacks while we have them.
@@ -273,7 +265,6 @@ bool OXTAndroidThreadsBegin(JNIEnv *env, jobject activity, jobject container, jo
 	// Make sure the engine isn't running
 	s_engine_running = false;
 	s_engine_left = false;
-	s_engine_open = false;
 
 	// The android ui thread is this one
 	OXTMemoryReinit(s_android_ui_thread);
@@ -445,16 +436,6 @@ bool OXTAndroidEngineIsRunning(void)
 	return s_engine_running;
 }
 
-void OXTAndroidEngineSetOpen(bool p_open)
-{
-	s_engine_open = p_open;
-}
-
-bool OXTAndroidEngineIsOpen(void)
-{
-	return s_engine_open;
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 
 void OXTAndroidViewChangesBegin(void)
@@ -478,11 +459,6 @@ void OXTAndroidViewRegionChanged(OXTGRegionRef p_region)
 
 void OXTAndroidBreakWait(void)
 {
-    // (When the activity is gone, nobody waits any more. Something of it can still
-    // come, such as the end of the dialog that was open)
-    if (s_android_view == nullptr)
-        return;
-
     // MM-2015-06-08: [[ MobileSockets ]] Make sure we execute on the UI thread.
     //   Calling scheduleWakeUp indirectly has this effect.
     s_schedule_wakeup_was_broken = true;
@@ -531,9 +507,6 @@ struct OXTAndroidEngineCallThreadContext
     jobject object;
     bool is_static;
     OXTJavaMethodParams *params;
-
-    // Whether Java did it
-    bool done;
 };
 
 static void OXTAndroidEngineCallThreadCallback(void *p_context)
@@ -542,6 +515,9 @@ static void OXTAndroidEngineCallThreadCallback(void *p_context)
 	context = (OXTAndroidEngineCallThreadContext *)p_context;
 
 	bool t_success = true;
+	bool t_exception_thrown = false;
+
+	bool t_cleanup_java_refs = true;
 
     JNIEnv *t_env;
     t_env = OXTJavaGetThreadEnv();
@@ -583,48 +559,66 @@ static void OXTAndroidEngineCallThreadCallback(void *p_context)
 				t_env->CallStaticVoidMethodA(t_class, t_method_id, t_params->params);
 			else
 				t_env -> CallVoidMethodA(context->object, t_method_id, t_params->params);
-			if (t_env -> ExceptionCheck())
+			if (t_cleanup_java_refs && t_env -> ExceptionCheck())
+			{
+				t_exception_thrown = true;
 				t_success = false;
+			}
 			break;
 		case kOXTJavaTypeInt:
 			if (context->is_static)
 				*((int32_t *)(context->return_value)) = t_env->CallStaticIntMethodA(t_class, t_method_id, t_params->params);
 			else
 				*((int32_t *)(context -> return_value)) = t_env -> CallIntMethodA(context->object, t_method_id, t_params->params);
-			if (t_env -> ExceptionCheck())
+			if (t_cleanup_java_refs && t_env -> ExceptionCheck())
+			{
+				t_exception_thrown = true;
 				t_success = false;
+			}
 			break;
         case kOXTJavaTypeLong:
 			if (context->is_static)
 				*((int64_t *)(context -> return_value)) = t_env -> CallStaticLongMethodA(t_class, t_method_id, t_params->params);
 			else
 				*((int64_t *)(context -> return_value)) = t_env -> CallLongMethodA(context->object, t_method_id, t_params->params);
-            if (t_env -> ExceptionCheck())
+            if (t_cleanup_java_refs && t_env -> ExceptionCheck())
+            {
+                t_exception_thrown = true;
                 t_success = false;
+            }
             break;
         case kOXTJavaTypeFloat:
 			if (context->is_static)
 				*((float*)(context -> return_value)) = t_env -> CallStaticFloatMethodA(t_class, t_method_id, t_params->params);
 			else
 				*((float*)(context -> return_value)) = t_env -> CallFloatMethodA(context->object, t_method_id, t_params->params);
-            if (t_env -> ExceptionCheck())
+            if (t_cleanup_java_refs && t_env -> ExceptionCheck())
+            {
+                t_exception_thrown = true;
                 t_success = false;
+            }
             break;
         case kOXTJavaTypeDouble:
 			if (context->is_static)
 				*((double *)(context -> return_value)) = t_env -> CallStaticDoubleMethodA(t_class, t_method_id, t_params->params);
 			else
 				*((double *)(context -> return_value)) = t_env -> CallDoubleMethodA(context->object, t_method_id, t_params->params);
-            if (t_env -> ExceptionCheck())
+            if (t_cleanup_java_refs && t_env -> ExceptionCheck())
+            {
+                t_exception_thrown = true;
                 t_success = false;
+            }
             break;
 		case kOXTJavaTypeBoolean:
 			if (context->is_static)
 				*((bool *)(context -> return_value)) = JNI_TRUE == t_env -> CallStaticBooleanMethodA(t_class, t_method_id, t_params->params);
 			else
 				*((bool *)(context -> return_value)) = JNI_TRUE == t_env -> CallBooleanMethodA(context->object, t_method_id, t_params->params);
-			if (t_env -> ExceptionCheck())
+			if (t_cleanup_java_refs && t_env -> ExceptionCheck())
+			{
+				t_exception_thrown = true;
 				t_success = false;
+			}
 			break;
 		case kOXTJavaTypeCString:
 		{
@@ -633,8 +627,11 @@ static void OXTAndroidEngineCallThreadCallback(void *p_context)
 				t_java_string = (jstring)t_env -> CallStaticObjectMethodA(t_class, t_method_id, t_params->params);
 			else
 				t_java_string = (jstring)t_env -> CallObjectMethodA(context->object, t_method_id, t_params->params);
-			if (t_env -> ExceptionCheck())
+			if (t_cleanup_java_refs && t_env -> ExceptionCheck())
+			{
+				t_exception_thrown = true;
 				t_success = false;
+			}
 
             char *t_cstring = nil;
 			if (t_success)
@@ -652,8 +649,11 @@ static void OXTAndroidEngineCallThreadCallback(void *p_context)
 				t_java_string = (jstring)t_env -> CallStaticObjectMethodA(t_class, t_method_id, t_params->params);
 			else
 				t_java_string = (jstring)t_env -> CallObjectMethodA(context->object, t_method_id, t_params->params);
-			if (t_env -> ExceptionCheck())
+			if (t_cleanup_java_refs && t_env -> ExceptionCheck())
+			{
+				t_exception_thrown = true;
 				t_success = false;
+			}
 
             char *t_utf8_string = nil;
 			if (t_success)
@@ -671,8 +671,11 @@ static void OXTAndroidEngineCallThreadCallback(void *p_context)
 					t_java_string = (jstring)t_env -> CallStaticObjectMethodA(t_class, t_method_id, t_params->params);
 				else
 					t_java_string = (jstring)t_env -> CallObjectMethodA(context->object, t_method_id, t_params->params);
-				if (t_env -> ExceptionCheck())
+				if (t_cleanup_java_refs && t_env -> ExceptionCheck())
+				{
+					t_exception_thrown = true;
 					t_success = false;
+				}
 
                 char *t_cstring;
 				if (t_success)
@@ -690,8 +693,11 @@ static void OXTAndroidEngineCallThreadCallback(void *p_context)
 					t_java_string = (jstring)t_env -> CallStaticObjectMethodA(t_class, t_method_id, t_params->params);
 				else
 					t_java_string = (jstring)t_env -> CallObjectMethodA(context->object, t_method_id, t_params->params);
-				if (t_env -> ExceptionCheck())
+				if (t_cleanup_java_refs && t_env -> ExceptionCheck())
+				{
+					t_exception_thrown = true;
 					t_success = false;
+				}
 
                 unichar_t *t_unicode_string = nil;
                 uint32_t t_unicode_length = 0;
@@ -710,8 +716,11 @@ static void OXTAndroidEngineCallThreadCallback(void *p_context)
 					t_java_string = (jstring)t_env -> CallStaticObjectMethodA(t_class, t_method_id, t_params->params);
 				else
 					t_java_string = (jstring)t_env -> CallObjectMethodA(context->object, t_method_id, t_params->params);
-				if (t_env -> ExceptionCheck())
+				if (t_cleanup_java_refs && t_env -> ExceptionCheck())
+				{
+					t_exception_thrown = true;
 					t_success = false;
+				}
             
                 OXTStringRef t_string;
                 if (t_success)
@@ -730,8 +739,11 @@ static void OXTAndroidEngineCallThreadCallback(void *p_context)
 					t_byte_array = (jbyteArray)t_env -> CallStaticObjectMethodA(t_class, t_method_id, t_params->params);
 				else
 					t_byte_array = (jbyteArray)t_env -> CallObjectMethodA(context->object, t_method_id, t_params->params);
-				if (t_env -> ExceptionCheck())
+				if (t_cleanup_java_refs && t_env -> ExceptionCheck())
+				{
+					t_exception_thrown = true;
 					t_success = false;
+				}
 
                 OXTDataRef t_data;
 				if (t_success)
@@ -749,8 +761,11 @@ static void OXTAndroidEngineCallThreadCallback(void *p_context)
 					t_object = t_env -> CallStaticObjectMethodA(t_class, t_method_id, t_params->params);
 				else
 					t_object = t_env -> CallObjectMethodA(context->object, t_method_id, t_params->params);
-                if (t_env -> ExceptionCheck())
+                if (t_cleanup_java_refs && t_env -> ExceptionCheck())
+                {
+                    t_exception_thrown = true;
                     t_success = false;
+                }
                 
                 OXTValueRef t_value;
                 if (t_success)
@@ -769,8 +784,11 @@ static void OXTAndroidEngineCallThreadCallback(void *p_context)
 					t_object = t_env -> CallStaticObjectMethodA(t_class, t_method_id, t_params->params);
 				else
 					t_object = t_env -> CallObjectMethodA(context->object, t_method_id, t_params->params);
-                if (t_env -> ExceptionCheck())
+                if (t_cleanup_java_refs && t_env->ExceptionCheck())
+                {
+                    t_exception_thrown = true;
                     t_success = false;
+                }
 
                 // All object return values need to be passed through as global refs as we may be
                 // switching threads on return
@@ -789,9 +807,7 @@ static void OXTAndroidEngineCallThreadCallback(void *p_context)
 	if (t_class != nil)
 		t_env->DeleteLocalRef(t_class);
 
-	// (Also for a method that isn't there, and for what there was no memory for. Java can do nothing
-	// else before what was thrown is forgotten)
-	if (t_env -> ExceptionCheck())
+	if (t_exception_thrown)
 	{
 		OXTLog("unhandled exception in %s", context -> method);
 #ifdef _DEBUG
@@ -799,12 +815,10 @@ static void OXTAndroidEngineCallThreadCallback(void *p_context)
 #endif
 		t_env -> ExceptionClear();
 	}
-
-	context -> done = t_success;
 }
 
-// If object is nil then call class static method. Whether Java did it
-static bool OXTAndroidJavaMethodCall(const char *p_class, jobject p_object, const char *p_method, void *p_return_value, OXTJavaMethodParams *p_params, bool p_on_engine_thread)
+// If object is nil then call class static method
+void OXTAndroidJavaMethodCall(const char *p_class, jobject p_object, const char *p_method, void *p_return_value, OXTJavaMethodParams *p_params, bool p_on_engine_thread)
 {
 	OXTAndroidEngineCallThreadContext t_context;
 	t_context . java_class = p_class;
@@ -813,7 +827,6 @@ static bool OXTAndroidJavaMethodCall(const char *p_class, jobject p_object, cons
 	t_context . method = p_method;
 	t_context . return_value = p_return_value;
     t_context . params = p_params;
-    t_context . done = false;
 
     if (p_on_engine_thread)
     {
@@ -823,84 +836,39 @@ static bool OXTAndroidJavaMethodCall(const char *p_class, jobject p_object, cons
     {
         co_yield_to_android_and_call(OXTAndroidEngineCallThreadCallback, &t_context);
     }
-
-    return t_context . done;
 }
 
-// What a method of this type gives that returns null or 0. Nobody looks at anything else after a call
-// that failed
-static void OXTAndroidJavaReturnNothing(char p_type, void *r_value)
+void OXTAndroidObjectCallWithArgs(jobject p_object, const char *p_method, const char *p_signature, void *p_return_value, bool p_on_engine_thread, va_list p_args)
 {
-	if (r_value == nil)
-		return;
+    bool t_success = true;
 
-	switch (p_type)
-	{
-	case 'b':
-		*static_cast<bool *>(r_value) = false;
-		break;
-	case 'i':
-		*static_cast<int32_t *>(r_value) = 0;
-		break;
-	case 'j':
-		*static_cast<int64_t *>(r_value) = 0;
-		break;
-	case 'f':
-		*static_cast<float *>(r_value) = 0;
-		break;
-	case 'r':
-		*static_cast<double *>(r_value) = 0;
-		break;
-	case 's':
-	case 't':
-		*static_cast<char **>(r_value) = nil;
-		break;
-	case 'S':
-	case 'U':
-		static_cast<OXTString *>(r_value) -> set(nil, 0);
-		break;
-	case 'x':
-		*static_cast<OXTStringRef *>(r_value) = OXTValueRetain(kOXTEmptyString);
-		break;
-	case 'd':
-		*static_cast<OXTDataRef *>(r_value) = OXTValueRetain(kOXTEmptyData);
-		break;
-	case '@':
-		*static_cast<OXTValueRef *>(r_value) = nil;
-		break;
-	case 'l':
-	case 'm':
-	case 'o':
-		*static_cast<jobject *>(r_value) = nil;
-		break;
-	default:
-		break;
-	}
-}
-
-// Of the object, or of the class if there is one
-static bool OXTAndroidCallWithArgs(const char *p_class, jobject p_object, const char *p_method, const char *p_signature, void *p_return_value, bool p_on_engine_thread, va_list p_args)
-{
 	JNIEnv *t_env = OXTJavaGetThreadEnv();
-
+	
     OXTJavaMethodParams *t_params = nil;
 
-    // (There is no view before the activity has started, and none when it is gone)
-    bool t_success = (p_class != nil || p_object != nil) &&
-        OXTJavaConvertParameters(t_env, p_signature, p_args, t_params, !p_on_engine_thread) &&
-        OXTAndroidJavaMethodCall(p_class, p_object, p_method, p_return_value, t_params, p_on_engine_thread);
+    t_success = OXTJavaConvertParameters(t_env, p_signature, p_args, t_params, !p_on_engine_thread);
 
-    if (!t_success)
-    {
-        // (What the parameters had no memory for)
-        if (t_env -> ExceptionCheck())
-            t_env -> ExceptionClear();
-        OXTAndroidJavaReturnNothing(*p_signature, p_return_value);
-    }
+    if (t_success)
+        OXTAndroidJavaMethodCall(nil, p_object, p_method, p_return_value, t_params, p_on_engine_thread);
 
     OXTJavaMethodParamsFree(t_env, t_params, !p_on_engine_thread);
+}
 
-    return t_success;
+void OXTAndroidStaticCallWithArgs(const char *p_class, const char *p_method, const char *p_signature, void *p_return_value, bool p_on_engine_thread, va_list p_args)
+{
+    bool t_success = true;
+
+	JNIEnv *t_env = OXTJavaGetThreadEnv();
+	
+    OXTJavaMethodParams *t_params = nil;
+
+	if (t_success)
+		t_success = OXTJavaConvertParameters(t_env, p_signature, p_args, t_params, !p_on_engine_thread);
+
+    if (t_success)
+        OXTAndroidJavaMethodCall(p_class, nil, p_method, p_return_value, t_params, p_on_engine_thread);
+
+    OXTJavaMethodParamsFree(t_env, t_params, !p_on_engine_thread);
 }
 
 void OXTAndroidObjectRemoteCall(jobject p_object, const char *p_method, const char *p_signature, void *p_return_value, ...)
@@ -908,37 +876,33 @@ void OXTAndroidObjectRemoteCall(jobject p_object, const char *p_method, const ch
 	va_list args;
 
 	va_start(args, p_return_value);
-    OXTAndroidCallWithArgs(nil, p_object, p_method, p_signature, p_return_value, false, args);
+    OXTAndroidObjectCallWithArgs(p_object, p_method, p_signature, p_return_value, false, args);
 	va_end(args);
 }
 
-bool OXTAndroidEngineCall(const char *p_method, const char *p_signature, void *p_return_value, ...)
+void OXTAndroidEngineCall(const char *p_method, const char *p_signature, void *p_return_value, ...)
 {
 	va_list args;
 
 	va_start(args, p_return_value);
-    bool t_success = OXTAndroidCallWithArgs(nil, s_android_view, p_method, p_signature, p_return_value, true, args);
+    OXTAndroidObjectCallWithArgs(s_android_view, p_method, p_signature, p_return_value, true, args);
 	va_end(args);
-
-	return t_success;
 }
 
-bool OXTAndroidEngineRemoteCall(const char *p_method, const char *p_signature, void *p_return_value, ...)
+void OXTAndroidEngineRemoteCall(const char *p_method, const char *p_signature, void *p_return_value, ...)
 {
 	va_list args;
 
 	va_start(args, p_return_value);
-    bool t_success = OXTAndroidCallWithArgs(nil, s_android_view, p_method, p_signature, p_return_value, false, args);
+    OXTAndroidObjectCallWithArgs(s_android_view, p_method, p_signature, p_return_value, false, args);
 	va_end(args);
-
-	return t_success;
 }
 
 void OXTAndroidStaticRemoteCall(const char *p_class_name, const char *p_method, const char *p_signature, void *p_return_value, ...)
 {
 	va_list args;
 	va_start(args, p_return_value);
-	OXTAndroidCallWithArgs(p_class_name, nil, p_method, p_signature, p_return_value, false, args);
+	OXTAndroidStaticCallWithArgs(p_class_name, p_method, p_signature, p_return_value, false, args);
 	va_end(args);
 }
 

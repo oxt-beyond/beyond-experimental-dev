@@ -74,7 +74,7 @@ SUBJECTS = [
      r'^(dispatch|eventqueue|eventdispatch|messagepath|pendingmessages|mainloop|runloopactions|notif|clock|alarm|async|hooks|lockmessages|usersignals'
      r'|inputstate|focused|clickcounter|menu(keys|state|parse)|toolstate|choosetool|currentdispatcher|combiners)'),
     ('lcb-bridge', 'Widgets, xTalk Builder and externals',
-     r'^(module-|widget|currentwidget|foundation-legacy|jsobject|external|library-load|dummy\.)'),
+     r'^(module-|widget|currentwidget|legacy_spec|foundation-legacy|jsobject|external|library-load|dummy\.)'),
     ('clipboard', 'Clipboard, drag and drop', r'^(clipboard|raw-clipboard|systemclipboards|dragdrop)'),
     ('text-fields', 'Fields, text and fonts',
      r'^(field|paragra|block|text|styledtext|rtf|segment|line\.|font|customfont|freetype|skiatypeface|unicode|loadedfonts|flst|cdata)'),

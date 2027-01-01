@@ -946,7 +946,7 @@ Pixmap OXTScreenDC::createpixmap(uint2 width, uint2 height,
 #endif
 }
 
-OXTBitmap *OXTScreenDC::createimage(uint16_t depth, int32_t width, int32_t height, bool set, uint8_t value)
+OXTBitmap *OXTScreenDC::createimage(uint16_t depth, uint16_t width, uint16_t height, bool set, uint8_t value)
 {
     // NOTE:
     //  The specified depth is completely ignored and a 32-bit RGBA image is

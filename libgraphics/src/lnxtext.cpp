@@ -156,15 +156,11 @@ static PangoFontDescription *lnx_pango_copy_scaled_font(const OXTGFont &p_font, 
 	if (t_scaled_font == nil)
 		return nil;
 
-	// (Pango has the size in an int. Letters that it has no room for are larger than any that
-	// FreeType draws)
 	r_scale = t_scale;
-	double t_size;
-	t_size = pango_font_description_get_size(t_scaled_font) * r_scale;
 	if (pango_font_description_get_size_is_absolute(t_scaled_font))
-		pango_font_description_set_absolute_size(t_scaled_font, SkTMin(t_size, double(G_MAXINT)));
+		pango_font_description_set_absolute_size(t_scaled_font, pango_font_description_get_size(t_scaled_font) * r_scale);
 	else
-		pango_font_description_set_size(t_scaled_font, gint(SkTMin(t_size + 0.5, double(G_MAXINT))));
+		pango_font_description_set_size(t_scaled_font, gint(pango_font_description_get_size(t_scaled_font) * r_scale + 0.5));
 
 	return t_scaled_font;
 }
@@ -340,15 +336,6 @@ static uintptr_t lnx_face_number(FT_Face p_face)
 // few words used up all of the memory (inherited from LiveCode).
 static const int kLnxLargeLetter = 2048;
 
-// The pixels of a picture that is p_bounds large. An int has no room for the edges of one that
-// is billions of pixels wide: such a picture ends long after anything of it shows.
-static SkIRect lnx_get_pixels(SkRect p_bounds)
-{
-	if (!p_bounds . intersect(-1000000000, -1000000000, 1000000000, 1000000000))
-		return SkIRect::MakeEmpty();
-	return p_bounds . roundOut();
-}
-
 // What is made of a picture that would be p_bounds large, if p_visible shows.
 static SkIRect lnx_get_visible_part(const SkIRect& p_bounds, const SkIRect& p_visible, bool& r_is_whole)
 {
@@ -405,7 +392,8 @@ static bool lnx_transform_glyph_picture(const lnx_glyph_picture& p_picture, cons
 	SkRect t_bounds;
 	t_matrix . mapRect(&t_bounds, SkRect::MakeXYWH(p_picture . left, p_picture . top, p_picture . pixels . width(), p_picture . pixels . height()));
 	SkIRect t_pixels;
-	t_pixels = lnx_get_visible_part(lnx_get_pixels(t_bounds), p_visible, r_picture . is_whole);
+	t_bounds . roundOut(&t_pixels);
+	t_pixels = lnx_get_visible_part(t_pixels, p_visible, r_picture . is_whole);
 
 	if (!r_picture . pixels . tryAllocN32Pixels(t_pixels . width(), t_pixels . height()))
 		return false;
@@ -470,7 +458,7 @@ static bool lnx_paint_glyph_picture(PangoFcFont *p_font, FT_Face p_face, FT_UInt
 		{
 			cairo_text_extents_t t_extents;
 			cairo_glyph_extents(t_cairo, &t_glyph, 1, &t_extents);
-			t_bounds = lnx_get_pixels(SkRect::MakeXYWH(t_extents . x_bearing, t_extents . y_bearing, t_extents . width, t_extents . height));
+			SkRect::MakeXYWH(t_extents . x_bearing, t_extents . y_bearing, t_extents . width, t_extents . height) . roundOut(&t_bounds);
 			t_success = cairo_status(t_cairo) == CAIRO_STATUS_SUCCESS && !t_bounds . isEmpty();
 			t_bounds = lnx_get_visible_part(t_bounds, p_visible, r_picture . is_whole);
 		}
@@ -653,8 +641,7 @@ public:
 		bool t_is_large;
 		t_is_large = p_size * SkTMax(hypotf(p_transform . a, p_transform . b), hypotf(p_transform . c, p_transform . d)) > kLnxLargeLetter;
 
-		// (An int has no room for the width of a long line of huge letters)
-		int64_t t_x;
+		int t_x;
 		t_x = 0;
 		int t_index;
 		t_index = -1;
@@ -1068,8 +1055,8 @@ void OXTGContextDrawPlatformText(OXTGContextRef self, const unichar_t *p_text, u
                 (t_text_origin.x != t_bitmap_bounds.origin.x || t_text_origin.y != t_bitmap_bounds.origin.y))
             {
                 t_paint.setShader(t_paint.getShader()->makeWithLocalMatrix(
-                                SkMatrix::MakeTrans(SkScalar(t_text_origin.x) - t_bitmap_bounds.origin.x,
-                                                    SkScalar(t_text_origin.y) - t_bitmap_bounds.origin.y)));
+                                SkMatrix::MakeTrans(t_text_origin.x - t_bitmap_bounds.origin.x,
+                                                    t_text_origin.y - t_bitmap_bounds.origin.y)));
             }
 
             SkImageInfo t_info = SkImageInfo::MakeA8(t_bitmap_bounds.size.width, t_bitmap_bounds.size.height);

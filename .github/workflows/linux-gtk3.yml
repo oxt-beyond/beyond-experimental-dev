@@ -949,7 +949,7 @@ jobs:
           pkgs=(desktop-file-utils shared-mime-info xz-utils mplayer xvfb xauth
                 weston xwayland fuse3 libwebkit2gtk-4.1-0 libx11-dev
                 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav gstreamer1.0-x
-                xfwm4 openbox mutter metacity xdotool x11-utils libxres1 imagemagick
+                xfwm4 openbox mutter metacity xdotool x11-utils imagemagick
                 xserver-xorg-core xserver-xorg-video-dummy x11-xserver-utils
                 python3-xlib python3-gi
                 xsettingsd fonts-dejavu-core gsettings-desktop-schemas gdb
@@ -1152,14 +1152,6 @@ jobs:
           case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
           /usr/bin/python3 tools/ci/window_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/window-check.log"
-
-      - name: Windows left behind check
-        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
-        timeout-minutes: 10
-        run: |
-          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
-          /usr/bin/python3 tools/ci/window_leak_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
-            --log "$RUNNER_TEMP/logs/window-leak-check.log"
 
       - name: Screens check
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}

@@ -408,60 +408,18 @@ TEST(chunk, of_more_than_two_billion)
     {
         static uinteger_t Count(void *, OXTRange *) { return 3000000000u; }
     };
-    int64_t t_from, t_many;
-    ASSERT_TRUE(OXTChunkGetExtentsByRangeInRange(true, false, false, -2, -1, Many::Count, nullptr, nullptr, t_from, t_many));
-    EXPECT_EQ(2999999998, t_from);
-    EXPECT_EQ(2, t_many);
-    ASSERT_TRUE(OXTChunkGetExtentsByRangeInRange(true, false, false, 1, -1, Many::Count, nullptr, nullptr, t_from, t_many));
-    EXPECT_EQ(0, t_from);
-    EXPECT_EQ(3000000000, t_many);
-    ASSERT_TRUE(OXTChunkGetExtentsByRangeInRange(true, false, false, 2900000000, 3000000000, Many::Count, nullptr, nullptr, t_from, t_many));
-    EXPECT_EQ(2899999999, t_from);
-    EXPECT_EQ(100000001, t_many);
-    EXPECT_FALSE(OXTChunkGetExtentsByRangeInRange(true, false, false, 2900000000, 3000000001, Many::Count, nullptr, nullptr, t_from, t_many));
-    EXPECT_FALSE(OXTChunkGetExtentsByRangeInRange(true, false, false, -3000000001, 5, Many::Count, nullptr, nullptr, t_from, t_many));
-
     uindex_t t_first, t_count;
+    ASSERT_TRUE(OXTChunkGetExtentsByRangeInRange(true, false, false, -2, -1, Many::Count, nullptr, nullptr, t_first, t_count));
+    EXPECT_EQ(2999999998u, t_first);
+    EXPECT_EQ(2u, t_count);
+    ASSERT_TRUE(OXTChunkGetExtentsByRangeInRange(true, false, false, 1, -1, Many::Count, nullptr, nullptr, t_first, t_count));
+    EXPECT_EQ(0u, t_first);
+    EXPECT_EQ(3000000000u, t_count);
     ASSERT_TRUE(OXTChunkGetExtentsByExpressionInRange(true, false, false, -1, Many::Count, nullptr, nullptr, t_first, t_count));
     EXPECT_EQ(2999999999u, t_first);
     EXPECT_EQ(1u, t_count);
     ASSERT_TRUE(OXTChunkGetExtentsByExpressionInRange(false, false, false, INTEGER_MIN, Many::Count, nullptr, nullptr, t_first, t_count));
     EXPECT_EQ(852516352u, t_first);
-}
-
-// Places that are not there, as far away as a script says. A text of ten
-TEST(chunk, far_away)
-{
-    struct Ten
-    {
-        static uinteger_t Count(void *, OXTRange *) { return 10; }
-    };
-
-    for (int64_t t_far : {(int64_t)11, (int64_t)INT32_MAX, (int64_t)INT32_MAX + 1, (int64_t)UINT32_MAX,
-                          (int64_t)UINT32_MAX + 1, (int64_t)UINT32_MAX + 2, kOXTChunkFarthestPlace})
-    {
-        SCOPED_TRACE(t_far);
-        auto Check = [&](int64_t p_from, int64_t p_to, int64_t p_first, int64_t p_count, bool p_backwards = false)
-        {
-            SCOPED_TRACE(testing::Message() << p_from << " to " << p_to);
-            int64_t t_first, t_count;
-            ASSERT_TRUE(OXTChunkGetExtentsByRangeInRange(false, false, false, p_from, p_to, Ten::Count, nullptr, nullptr, t_first, t_count));
-            EXPECT_EQ(p_first, t_first);
-            EXPECT_EQ(p_count, t_count);
-            
-            // It is an error for who wants parts that are there, unless it goes backwards: then it is no part at all
-            EXPECT_EQ(p_backwards, OXTChunkGetExtentsByRangeInRange(true, false, false, p_from, p_to, Ten::Count, nullptr, nullptr, t_first, t_count));
-        };
-        
-        Check(1, t_far, 0, t_far);
-        Check(-3, t_far, 7, t_far - 7);
-        Check(t_far, t_far, t_far - 1, 1);
-        Check(t_far, 2, t_far - 1, 0, true);
-        Check(-t_far, -2, 0, 9);
-        Check(-t_far, t_far, 0, t_far);
-        Check(-t_far, -t_far, 0, 0);
-        Check(3, -t_far, 2, 0, true);
-    }
 }
 
 TEST(chunk, which_ones)

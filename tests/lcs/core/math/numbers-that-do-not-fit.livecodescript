@@ -18,7 +18,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 /*
 What a number gives where the engine keeps an integer that it does not fit
-in: a count, the bytes of binaryEncode or of a file. The
+in: a place in a text, a count, the bytes of binaryEncode or of a file. The
 cast that made it was left open by C++, and the processor's answer came of
 it. An Intel processor gives the smallest integer, the others the nearest
 one, and scripts got either, so both stay (OXTRealToInteger in
@@ -44,21 +44,19 @@ private function _Hex pBytes
    return tHex
 end _Hex
 
--- (These do fit, since 2027: "the first 3000000000 chars" are all that there are on every
--- system. See tests/lcs/core/chunks/places-past-two-billion.livecodescript)
 on TestPlacesInAText
    local tText
    put "hello there" into tText
-   TestAssertIs "chars up to a far one", char 1 to 3000000000 of tText, tText
-   TestAssertIs "words up to a far one", word 1 to 3000000000 of tText, tText
-   TestAssertIs "bytes up to a far one", byte 1 to 3000000000 of tText, tText
-   TestAssertIs "items up to one further still", item 1 to 1e300 of tText, tText
+   _TestIt "chars up to a far one", char 1 to 3000000000 of tText, empty, tText
+   _TestIt "words up to a far one", word 1 to 3000000000 of tText, empty, tText
+   _TestIt "bytes up to a far one", byte 1 to 3000000000 of tText, empty, tText
+   _TestIt "items up to one further still", item 1 to 1e300 of tText, empty, tText
    TestAssertIs "chars from a far one before the first", char -3000000000 to -1 of tText, tText
    TestAssertIs "chars from one further still", char -1e300 to 3 of tText, "hel"
    TestAssertIs "a far char", char 3000000000 of tText, empty
 
    delete char 2 to 3000000000 of tText
-   TestAssertIs "chars deleted up to a far one", tText, "h"
+   _TestIt "chars deleted up to a far one", tText, "hello there", "h"
 end TestPlacesInAText
 
 on TestCounts

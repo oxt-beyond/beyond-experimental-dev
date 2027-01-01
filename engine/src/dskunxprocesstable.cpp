@@ -28,7 +28,6 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "dskunxprocesstable.h"
 
-#include <errno.h>
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
@@ -41,8 +40,6 @@ void OXTUnixNoteEndedProcesses(void)
 	if (OXTprocesses.PutOffCheck())
 		return;
 
-	// What the signal interrupts can be about to look at it
-	int t_errno = errno;
 	for (uindex_t i = 0; i < OXTprocesses.GetCount(); i++)
 	{
 		Streamnode& t_process = OXTprocesses[i];
@@ -58,7 +55,6 @@ void OXTUnixNoteEndedProcesses(void)
 		t_process.retcode = WEXITSTATUS(t_status);
 		t_process.has_just_ended = true;
 	}
-	errno = t_errno;
 }
 
 void OXTUnixCheckProcesses(void)

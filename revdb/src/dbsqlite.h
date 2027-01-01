@@ -82,7 +82,6 @@ class DBConnection_SQLITE : public CDBConnection
 		bool IsBinaryEnabled(void);
 	
 		Bool connect(char **args, int numargs);
-		Bool connectToFile(const char *p_utf8_file, char **args, int numargs);
 
 		void disconnect();
 
@@ -102,7 +101,7 @@ class DBConnection_SQLITE : public CDBConnection
 		const char *getconnectionstring();
 
 		int getConnectionType(void) { return -1; }
-		int getVersion(void) { return 3; }
+		int getVersion(void) { return 2; }
 
 	protected:
 		// Gives NULL, and sets the error, without memory

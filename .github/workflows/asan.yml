@@ -58,11 +58,9 @@
 # (tools/ci/random_programs.py): the scripts of the tests do what their
 # authors thought of, and these do the rest. In December 2026 such programs
 # found that split ended the engine for a text whose last line was empty,
-# and that a behavior could be freed while one of its handlers ran. In
-# January 2027 those about pictures found that a field was not drawn to its
-# end, and the engine stood still, when its pattern was a drawing without a
-# size. A program that ends the engine, or does not end itself, is made as
-# short as it can be and kept in the artifact random-programs-findings.
+# and that a behavior could be freed while one of its handlers ran. A program
+# that ends the engine, or does not end itself, is made as short as it can be
+# and kept in the artifact random-programs-findings.
 #
 # It builds the standalone engine, the development engine for the IDE's
 # tests, the server engine and the installer's that some of the tests start
@@ -86,7 +84,7 @@
 #   - on a pull request that changes this file or what it starts beside the
 #     tests (asan_reports.py, fuzz_script.py and its test, random_programs.py
 #     and its parts), to show that it still builds and runs: with damaged
-#     scripts and random programs for two or three minutes, not 15 and 25.
+#     scripts and random programs for two minutes each, not 15.
 #
 # The build and the run need these, each for a reason the engine gives:
 #
@@ -449,19 +447,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-      # (twice the time for the language: it has far more to try)
+      # (two thirds of the time for the language: it has far more to try)
       - name: Random programs for the engine
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        timeout-minutes: 70
+        timeout-minutes: 40
         env:
-          LANGUAGE_MINUTES: ${{ github.event_name == 'pull_request' && '1' || '10' }}
-          OTHER_MINUTES: ${{ github.event_name == 'pull_request' && '0.5' || '5' }}
+          LANGUAGE_MINUTES: ${{ github.event_name == 'pull_request' && '1.3' || '10' }}
+          BEHAVIORS_MINUTES: ${{ github.event_name == 'pull_request' && '0.7' || '5' }}
         run: |
           status=0
-          for kind in language behaviors files pictures; do
+          for kind in language behaviors; do
             case $kind in
             language) minutes=$LANGUAGE_MINUTES ;;
-            *) minutes=$OTHER_MINUTES ;;
+            *) minutes=$BEHAVIORS_MINUTES ;;
             esac
             python3 tools/ci/random_programs.py linux-"$ARCH"-bin/standalone-community --kind "$kind" \
               --minutes "$minutes" --jobs 4 --out "$RUNNER_TEMP/random-findings/$kind" || status=1

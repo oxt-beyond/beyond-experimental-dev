@@ -160,40 +160,20 @@ void OXTStringsGetExtentsByOrdinalInRange(OXTExecContext& ctxt, Chunk_term p_chu
 }
 
 // AL-2015-02-10: [[ Bug 14532 ]] Allow chunk extents to be counted in a given range, to prevent substring copying in text chunk resolution.
-void OXTStringsGetExtentsByRangeInRange(OXTExecContext& ctxt, Chunk_term p_chunk_type, int64_t p_first, int64_t p_last, OXTValueRef p_string, OXTRange *p_range, int64_t& r_first, int64_t& r_chunk_count)
+void OXTStringsGetExtentsByRangeInRange(OXTExecContext& ctxt, Chunk_term p_chunk_type, integer_t p_first, integer_t p_last, OXTValueRef p_string, OXTRange *p_range, uinteger_t& r_first, uinteger_t& r_chunk_count)
 {
-    OXTChunkCountCallback *t_callback;
-    void *t_context;
-    OXTChunkCountState t_state;
     if (OXTValueGetTypeCode(p_string) == kOXTValueTypeCodeData)
-    {
-        t_callback = OXTChunkCountByteChunkCallback;
-        t_context = &p_string;
-    }
+        (void)OXTChunkGetExtentsOfByteChunkByRangeInRange((OXTDataRef)p_string, p_range, p_first, p_last, false, false, false, r_first, r_chunk_count);
     else if (p_chunk_type == CT_CODEUNIT)
-    {
-        t_callback = OXTChunkCountCodeunitChunkCallback;
-        t_context = &p_string;
-    }
+        (void)OXTChunkGetExtentsOfCodeunitChunkByRangeInRange((OXTStringRef)p_string, p_range, p_first, p_last, false, false, false, r_first, r_chunk_count);
     else
     {
+        OXTChunkCountState t_state;
         t_state . string = (OXTStringRef)p_string;
         t_state . chunk = p_chunk_type;
         t_state . ctxt = &ctxt;
-        t_callback = OXTStringsCountChunkCallback;
-        t_context = &t_state;
+        (void)OXTChunkGetExtentsByRangeInRange(false, false, false, p_first, p_last, OXTStringsCountChunkCallback, &t_state, p_range, r_first, r_chunk_count);
     }
-    
-    // (It always gives some where they need not be there)
-    (void)OXTChunkGetExtentsByRangeInRange(false, false, false, p_first, p_last, t_callback, t_context, p_range, r_first, r_chunk_count);
-}
-
-// The range of the parts of a text that has p_count of them from the one after p_first on. (A text
-// has no room for more than fit in it)
-static OXTRange chunk_range(int64_t p_first, int64_t p_count)
-{
-    uindex_t t_first = (uindex_t)OXTMin(p_first, (int64_t)UINDEX_MAX);
-    return OXTRangeMake(t_first, (uindex_t)OXTMin(p_count, (int64_t)(UINDEX_MAX - t_first)));
 }
 
 // AL-2015-02-10: [[ Bug 14532 ]] Allow chunk extents to be counted in a given range, to prevent substring copying in text chunk resolution.
@@ -210,7 +190,7 @@ static bool copy_chunk_range(OXTStringRef p_string, OXTRange p_range, uindex_t p
 }
 
 // AL-2015-02-10: [[ Bug 14532 ]] Allow chunk marking in a given range, to prevent substring copying in text chunk resolution.
-void OXTStringsMarkTextChunkInRange(OXTExecContext& ctxt, OXTStringRef p_string, OXTRange p_range, Chunk_term p_chunk_type, int64_t p_first, int64_t p_count, int64_t& r_start, int64_t& r_end, bool p_whole_chunk, bool p_further_chunks, bool p_include_chars, int64_t& r_add)
+void OXTStringsMarkTextChunkInRange(OXTExecContext& ctxt, OXTStringRef p_string, OXTRange p_range, Chunk_term p_chunk_type, integer_t p_first, integer_t p_count, integer_t& r_start, integer_t& r_end, bool p_whole_chunk, bool p_further_chunks, bool p_include_chars, integer_t& r_add)
 {
     r_add = 0;
     if (p_count == 0 && p_chunk_type != CT_CHARACTER && p_chunk_type != CT_WORD)
@@ -380,7 +360,7 @@ void OXTStringsMarkTextChunkInRange(OXTExecContext& ctxt, OXTStringRef p_string,
             // Resolve the indices
             OXTRange t_range, t_cu_range;
             bool t_success;
-            t_range = chunk_range(p_first, p_count);
+            t_range = OXTRangeMake(p_first, p_count);
             if (p_chunk_type == CT_SENTENCE)
                 t_success = OXTStringMapSentenceIndices(*t_string, kOXTLocaleBasic, t_range, t_cu_range);
             else
@@ -391,8 +371,8 @@ void OXTStringsMarkTextChunkInRange(OXTExecContext& ctxt, OXTStringRef p_string,
                 OXTOrTellIfNoMemory(false);
             }
                 
-            r_start = (int64_t)t_offset + t_cu_range.offset;
-            r_end = r_start + t_cu_range.length;
+            r_start = t_offset + t_cu_range.offset;
+            r_end = t_offset + t_cu_range.offset + t_cu_range.length;
         }
             break;
             
@@ -484,7 +464,7 @@ void OXTStringsMarkTextChunkInRange(OXTExecContext& ctxt, OXTStringRef p_string,
                 
                 // Resolve the indices
                 OXTRange t_cp_range, t_cu_range;
-                t_cp_range = chunk_range(p_first, p_count);
+                t_cp_range = OXTRangeMake(p_first, p_count);
                 if (!OXTStringMapIndices(*t_string, p_chunk_type == CT_CHARACTER ? kOXTCharChunkTypeGrapheme : kOXTCharChunkTypeCodepoint, t_cp_range, t_cu_range))
                 {
                     r_start = r_end = t_offset;
@@ -492,8 +472,8 @@ void OXTStringsMarkTextChunkInRange(OXTExecContext& ctxt, OXTStringRef p_string,
                     return;
                 }
         
-                r_start = (int64_t)t_offset + t_cu_range.offset;
-                r_end = r_start + t_cu_range.length;
+                r_start = t_offset + t_cu_range.offset;
+                r_end = t_offset + t_cu_range.offset + t_cu_range.length;
             }
             break;
         case CT_CODEUNIT:
@@ -501,7 +481,7 @@ void OXTStringsMarkTextChunkInRange(OXTExecContext& ctxt, OXTStringRef p_string,
             if (p_include_chars)
             {
                 r_start = p_first + t_offset;
-                r_end = r_start + p_count;
+                r_end = p_first + t_offset + p_count;
             }
             break;
         default:
@@ -510,19 +490,16 @@ void OXTStringsMarkTextChunkInRange(OXTExecContext& ctxt, OXTStringRef p_string,
     
     // Ensure the indices are in range
     OXTAssert(r_start >= 0 && r_end >= 0);
-    r_start = OXTMin(r_start, (int64_t)t_length);
-    r_end = OXTMin(r_end, (int64_t)t_length);
+    r_start = OXTU_min(r_start, integer_t(t_length));
+    r_end = OXTU_min(r_end, integer_t(t_length));
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void OXTStringsAddChunks(OXTExecContext& ctxt, Chunk_term p_chunk_type, int64_t p_to_add, OXTMarkedText& x_text)
+void OXTStringsAddChunks(OXTExecContext& ctxt, Chunk_term p_chunk_type, uindex_t p_to_add, OXTMarkedText& x_text)
 {
-    if ((p_chunk_type != CT_ITEM && p_chunk_type != CT_LINE) || p_to_add == 0)
+    if ((p_chunk_type != CT_ITEM && p_chunk_type != CT_LINE) || !p_to_add)
         return;
-
-    // (A text has no room for more, which is an error below)
-    uindex_t t_to_add = (uindex_t)OXTMin(p_to_add, (int64_t)UINDEX_MAX);
 
     OXTStringRef t_delimiter;
     t_delimiter = p_chunk_type == CT_LINE ? ctxt . GetLineDelimiter() : ctxt . GetItemDelimiter();
@@ -532,7 +509,7 @@ void OXTStringsAddChunks(OXTExecContext& ctxt, Chunk_term p_chunk_type, int64_t 
     // seconds.
     OXTAutoStringRef t_string;
     if (!OXTStringMutableCopy((OXTStringRef)x_text . text, &t_string) ||
-        !OXTStringPad(*t_string, x_text . finish, t_to_add, t_delimiter) ||
+        !OXTStringPad(*t_string, x_text . finish, p_to_add, t_delimiter) ||
         !t_string . MakeImmutable())
     {
         ctxt . Throw();
@@ -542,15 +519,15 @@ void OXTStringsAddChunks(OXTExecContext& ctxt, Chunk_term p_chunk_type, int64_t 
     OXTValueAssign(x_text . text, (OXTValueRef)*t_string);
     
     // SN-2014-09-03: [[ Bug 13314 ]] The line delimiter might be more than 1 character-long
-    x_text . start += OXTStringGetLength(t_delimiter) * t_to_add;
-    x_text . finish += OXTStringGetLength(t_delimiter) * t_to_add;
+    x_text . start += OXTStringGetLength(t_delimiter) * p_to_add;
+    x_text . finish += OXTStringGetLength(t_delimiter) * p_to_add;
     
     // the text has changed
     // SN-2014-09-03: [[ Bug 13314 ]] OXTMarkedText::changed updated to store the number of chars appended
     // SN-2015-05-05: [[ Bug 15315 ]] put "hello" into item 2 of line 4 of ...
     //  will add twice chunk delimiters, and we want to keep the count
     //  (see note for bug 15315 in OXTInterfaceExecPutIntoField).
-    x_text . changed += t_to_add * OXTStringGetLength(t_delimiter);
+    x_text . changed += p_to_add * OXTStringGetLength(t_delimiter);
 }
 
 void OXTStringsEvalTextChunk(OXTExecContext& ctxt, OXTMarkedText p_source, OXTStringRef& r_string)
@@ -602,21 +579,21 @@ static bool OXTStringsMakeMarkData(OXTExecContext& ctxt, OXTMarkedText& x_mark)
     return true;
 }
 
-void OXTStringsMarkTextChunkByRange(OXTExecContext& ctxt, Chunk_term p_chunk_type, int64_t p_first, int64_t p_last, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark)
+void OXTStringsMarkTextChunkByRange(OXTExecContext& ctxt, Chunk_term p_chunk_type, integer_t p_first, integer_t p_last, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark)
 {
     // The incoming indices are for codeunits
     OXTRange t_cu_range;
     t_cu_range = OXTRangeMakeMinMax(x_mark . start, x_mark . finish);
 
-    int64_t t_first = 0, t_chunk_count = 0;
+    uinteger_t t_first = 0, t_chunk_count = 0;
     OXTStringsGetExtentsByRangeInRange(ctxt, p_chunk_type, p_first, p_last, x_mark . text, &t_cu_range, t_first, t_chunk_count);
 
-    int64_t t_add;
-    int64_t t_start, t_end;
+    int4 t_add;
+    int4 t_start, t_end;
     OXTStringsMarkTextChunkInRange(ctxt, (OXTStringRef)x_mark . text, t_cu_range, p_chunk_type, t_first, t_chunk_count, t_start, t_end, p_whole_chunk, p_further_chunks, true, t_add);
     
-    x_mark . start = (uint32_t)t_start;
-    x_mark . finish = (uint32_t)t_end;
+    x_mark . start = t_start;
+    x_mark . finish = t_end;
 
     if (p_force)
         OXTStringsAddChunks(ctxt, p_chunk_type, t_add, x_mark);
@@ -636,15 +613,15 @@ void OXTStringsMarkTextChunkByOrdinal(OXTExecContext& ctxt, Chunk_term p_chunk_t
     if (ctxt . HasError())
         return;
     
-    int64_t t_add;
-    int64_t t_start, t_end;
+    int4 t_add;
+    int4 t_start, t_end;
     OXTStringsMarkTextChunkInRange(ctxt, (OXTStringRef)x_mark . text, t_cu_range, p_chunk_type, t_first, t_chunk_count, t_start, t_end, p_whole_chunk, p_further_chunks, true, t_add);
     
 
     // AL-2015-02-25: [[ Bug 14532 ]] Set the mark to the correct indices -
     //  those returned from MarkTextChunkInRange are absolute.
-    x_mark . start = (uint32_t)t_start;
-    x_mark . finish = (uint32_t)t_end;
+    x_mark . start = t_start;
+    x_mark . finish = t_end;
 
     if (p_force)
         OXTStringsAddChunks(ctxt, p_chunk_type, t_add, x_mark);
@@ -703,7 +680,7 @@ void OXTStringsMarkTextOfChunkForBytes(OXTExecContext& ctxt, OXTMarkedText& x_ma
     x_mark . finish = OXTStringGetLength(*t_chunk);
 }
 
-void OXTStringsMarkBytesOfTextByRange(OXTExecContext& ctxt, int64_t p_first, int64_t p_last, OXTMarkedText& x_mark)
+void OXTStringsMarkBytesOfTextByRange(OXTExecContext& ctxt, integer_t p_first, integer_t p_last, OXTMarkedText& x_mark)
 {
     // The incoming indices are for codeunits
     OXTRange t_cu_range;
@@ -712,13 +689,12 @@ void OXTStringsMarkBytesOfTextByRange(OXTExecContext& ctxt, int64_t p_first, int
     if (!OXTStringsMakeMarkData(ctxt, x_mark))
         return;
     
-    int64_t t_first = 0, t_chunk_count = 0;
+    uinteger_t t_first = 0, t_chunk_count = 0;
     OXTStringsGetExtentsByRangeInRange(ctxt, CT_BYTE, p_first, p_last, x_mark . text, &t_cu_range, t_first, t_chunk_count);
     
-    // adjust the byte indices. (They may be behind the data, where there are no others)
-    OXTRange t_bytes = chunk_range(t_cu_range . offset + t_first, t_chunk_count);
-    x_mark . start = t_bytes . offset;
-    x_mark . finish = t_bytes . offset + t_bytes . length;
+    // adjust the byte indices
+    x_mark . start = t_cu_range . offset + t_first;
+    x_mark . finish = x_mark . start + t_chunk_count;
 }
 
 void OXTStringsMarkBytesOfTextByOrdinal(OXTExecContext& ctxt, Chunk_term p_ordinal_type, OXTMarkedText& x_mark)

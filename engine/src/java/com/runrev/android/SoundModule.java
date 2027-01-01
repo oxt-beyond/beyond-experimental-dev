@@ -14,10 +14,6 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
-/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
-   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
-   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
-
 package com.runrev.android;
 
 import java.util.*;
@@ -120,7 +116,17 @@ public class SoundModule
 		{
 			try
 			{
-				setSource(m_audio_player, p_path, p_is_asset);
+				if (p_is_asset)
+				{
+					AssetFileDescriptor t_descriptor;
+					t_descriptor = m_engine . getContext() . getAssets() . openFd(p_path);
+					m_audio_player.setDataSource(t_descriptor.getFileDescriptor(), t_descriptor.getStartOffset(), t_descriptor.getLength());
+				}
+				else
+				{
+					FileInputStream t_filestream = new FileInputStream(p_path);
+					m_audio_player.setDataSource(t_filestream.getFD());
+				}
 				setPlayLoudness(m_audio_volume);
 				m_audio_player.setLooping(p_loop);
 				m_audio_player.setOnCompletionListener(new MediaPlayer.OnCompletionListener()
@@ -292,26 +298,6 @@ public class SoundModule
     // Internals
     ////////////////////////////////////////////////////////////////////////////////
     
-    // OXT-Beyond: the file need not stay open once the player has it, and one more did with each sound,
-    // until Android looked for what nobody holds
-    void setSource(MediaPlayer p_player, String p_path, boolean p_is_asset) throws IOException
-    {
-        if (p_is_asset)
-        {
-            try (AssetFileDescriptor t_asset = m_engine.getContext().getAssets().openFd(p_path))
-            {
-                p_player.setDataSource(t_asset.getFileDescriptor(), t_asset.getStartOffset(), t_asset.getLength());
-            }
-        }
-        else
-        {
-            try (FileInputStream t_file = new FileInputStream(p_path))
-            {
-                p_player.setDataSource(t_file.getFD());
-            }
-        }
-    }
-
     private SoundChannel getSoundChannel(String p_channel, boolean p_create)
     {
         SoundChannel t_channel = m_channel_map.get(p_channel);
@@ -590,19 +576,29 @@ public class SoundModule
                 m_pending = p_play;
                 m_prepared = false;
                 m_sound = p_sound_path;
+                m_callback_handle = p_callback_handle;
                 m_player.setLooping(p_looping);
                 m_player.setVolume(m_volume / 100.0f, m_volume / 100.0f);
                 try {
-                    setSource(m_player, p_sound, p_is_asset);
+                    if (p_is_asset)
+                    {
+                        AssetFileDescriptor t_descriptor;
+                        t_descriptor = m_engine.getContext().getAssets().openFd(p_sound);
+                        m_player.setDataSource(t_descriptor.getFileDescriptor(), t_descriptor.getStartOffset(), t_descriptor.getLength());
+                    }
+                    else
+                    {
+                        FileInputStream t_filestream = new FileInputStream(p_sound);
+                        m_player.setDataSource(t_filestream.getFD());
+                    }                    
                     m_player.prepareAsync();
                 } catch (Exception e) {
                     Log.i("revandroid", e.toString());
+					// IM-2013-11-13: [[ Bug 11428 ]] Unset callback handle to prevent early release of callback object when resetting
+					m_callback_handle = -1;
                     reset();
                     return false;
                 }
-                // OXT-Beyond: the handle is the player's from here on. The engine gives back that
-                // of a sound that can't be played
-                m_callback_handle = p_callback_handle;
                 return true;
             }
             
@@ -620,7 +616,9 @@ public class SoundModule
                 m_pending = false;
                 m_prepared = false;
                 m_player.reset();
-                releaseCallbackHandle();
+                if (m_callback_handle >= 0)
+                    doSoundReleaseCallbackHandle(m_callback_handle);
+                m_callback_handle = -1;
             }
             
             // release all resources associated with this player
@@ -630,16 +628,8 @@ public class SoundModule
                     m_player.release();
                 m_player = null;
                 m_sound = null;
-                releaseCallbackHandle();
-            }
-            
-            // OXT-Beyond: (the handle is an address in memory, which is less than 0 where Android has
-            // tagged it. It was never given back there)
-            private void releaseCallbackHandle()
-            {
-                if (m_callback_handle != -1)
+                if (m_callback_handle >= 0)
                     doSoundReleaseCallbackHandle(m_callback_handle);
-                m_callback_handle = -1;
             }
             
             public boolean play()

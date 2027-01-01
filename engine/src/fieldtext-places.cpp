@@ -304,10 +304,13 @@ OXTRectangle OXTField::firstRectForCharacterRange(int32_t& si, int32_t& ei)
 	minx = maxx = x;
 	sptr -> getxextents(t_si, t_ei, minx, maxx);
 	
-	return OXTRectangle32CropToOXTRectangle(OXTRectangle32Make(OXTFieldPlaceFromReal(minx + getcontentx()),
-	                                                         OXTFieldPlaceFromReal(y + yoffset),
-	                                                         OXTFieldPlaceFromReal(maxx - minx),
-	                                                         sptr -> heightoflinewithindex(t_si, fixedheight)));
+	OXTRectangle32 t_rect;
+	t_rect . x = OXTRealToInteger<int32_t>(minx + getcontentx());
+	t_rect . y = OXTRealToInteger<int32_t>(y + yoffset);
+	t_rect . width = OXTRealToInteger<int32_t>(maxx - minx);
+	t_rect . height = sptr -> heightoflinewithindex(t_si, fixedheight);
+	
+	return OXTRectangle32ToOXTRectangle(t_rect);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -356,20 +359,26 @@ OXTParagraphCursorRect OXTParagraph::getcursorrect(findex_t fi, uint2 fixedheigh
 	t_first_line = true;
 	while (fi >= i + l && lptr->next() != lines)
 	{
-		drect.y = OXTMin(drect.y + lptr->GetHeightInParagraph(fixedheight), (int32_t)kOXTFieldFarthestPlace);
+		if (fixedheight == 0)
+			drect.y += OXTRealToInteger<int32_t>(ceilf(lptr->GetHeight()));
+		else
+			drect.y += fixedheight;
 		lptr = lptr->next();
 		lptr->GetRange(i, l);
 		t_first_line = false;
 	};
-	drect.height = lptr->GetHeightInParagraph(fixedheight) - 2;
+	if (fixedheight == 0)
+		drect.height = OXTRealToInteger<uint2>(ceilf(lptr->GetHeight()) - 2);
+	else
+		drect.height = fixedheight - 2;
     if (p_type == kOXTParagraphCursorTypeFull ||
         p_type == kOXTParagraphCursorTypePrimary)
     {
-        drect.x = OXTFieldPlaceFromReal(lptr->GetCursorXPrimary(fi, moving_forward));
+        drect.x = OXTRealToInteger<int32_t>(lptr->GetCursorXPrimary(fi, moving_forward));
 	}
     else
     {
-        drect.x = OXTFieldPlaceFromReal(lptr->GetCursorXSecondary(fi, moving_forward));
+        drect.x = OXTRealToInteger<int32_t>(lptr->GetCursorXSecondary(fi, moving_forward));
     }
     
 	// MW-2012-01-08: [[ ParaStyles ]] If we want the 'full height' of the
@@ -421,7 +430,10 @@ void OXTParagraph::indextoloc(findex_t tindex, uint2 fixedheight, coord_t &x, co
 			x = getx(tindex, lptr);
 			break;
 		}
-		y += lptr->GetHeightInParagraph(fixedheight);
+		if (fixedheight == 0)
+            y += ceilf(lptr->GetHeight());
+		else
+			y += fixedheight;
 		lptr = lptr->next();
 	}
 }
@@ -444,7 +456,10 @@ coord_t OXTParagraph::indextobaseline(findex_t tindex, uint2 fixedheight, int32_
 		lptr->GetRange(i, l);
 		if (i + l > tindex || lptr->next() == lines)
 			break;
-		y += lptr->GetHeightInParagraph(fixedheight);
+		if (fixedheight == 0)
+			y += ceilf(lptr->GetHeight());
+		else
+			y += fixedheight;
 		lptr = lptr->next();
 	}
 
@@ -467,7 +482,10 @@ int32_t OXTParagraph::getyextent(findex_t tindex, uint2 fixedheight)
 	y = computetopmargin();
 	do
 	{
-		y = OXTMin(y + lptr->GetHeightInParagraph(fixedheight), (int32_t)kOXTFieldFarthestPlace);
+		if (fixedheight == 0)
+			y += OXTRealToInteger<int32_t>(ceilf(lptr->GetHeight()));
+		else
+			y += fixedheight;
 		lptr->GetRange(i, l);
 		lptr = lptr->next();
 	}
@@ -589,7 +607,11 @@ void OXTParagraph::getclickindex(int4 x, int4 y,
                                    uint2 fixedheight, findex_t &si, findex_t &ei,
                                    Boolean wholeword, Boolean chunk)
 {
-	int32_t theight = lines->GetHeightInParagraph(fixedheight);
+	uint2 theight;
+	if (fixedheight == 0)
+        theight = OXTRealToInteger<uint2>(ceilf(lines->GetHeight()));
+	else
+		theight = fixedheight;
 
 	// MW-2012-01-08: [[ ParaStyles ]] Text starts after spacing above.
 	int4 ty = computetopmargin();
@@ -599,7 +621,8 @@ void OXTParagraph::getclickindex(int4 x, int4 y,
 	{
 		ty += theight;
 		lptr = lptr->next();
-		theight = lptr->GetHeightInParagraph(fixedheight);
+		if (fixedheight == 0)
+            theight = OXTRealToInteger<uint2>(ceilf(lptr->GetHeight()));
 	};
 
 	// MW-2012-01-08: [[ Paragraph Align ]] Adjust the x start taking into account

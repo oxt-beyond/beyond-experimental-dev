@@ -57,19 +57,12 @@ static inline void __path_append_command(uint1*& pr_commands, int4*& pr_data, ui
 	*pr_commands++ = p_command;
 }
 
-// How far the points beside the ends of a quarter of a circle are from them (h below).
-// (OXT-Beyond: times 36195, a radius of more than 59331 has no room in an int4)
-static inline int4 __path_arc_handle(int4 p_radius)
-{
-	return int4(int64_t(p_radius) * 36195 / 65536);
-}
-
 static inline void __path_append_point(int4*& pr_data, int4 x, int4 y, bool adjust = false)
 {
 	if (adjust)
 		x += 1, y += 1;
-	*pr_data++ = x * 128;
-	*pr_data++ = y * 128;
+	*pr_data++ = x << 7;
+	*pr_data++ = y << 7;
 }
 
 // (Rcb, Rsb
@@ -79,8 +72,8 @@ static inline void __path_append_arc(uint1*& pr_commands, int4*& pr_data, int4 c
 
 	if (e - s == 90)
 	{
-		hk = __path_arc_handle(hr);
-		vk = __path_arc_handle(vr);
+		hk = hr * 36195 / 65536;
+		vk = vr * 36195 / 65536;
 	}
 	else
 	{
@@ -124,10 +117,10 @@ static inline void __path_append_arc(uint1*& pr_commands, int4*& pr_data, int4 c
 		__path_append_point(__data_ptr, x, y), __path_append_command(__command_ptr, __data_ptr, PATH_COMMAND_LINE_TO)
 
 #define PATH_MOVE_TO_I(x, y, a) \
-		__path_append_point(__data_ptr, (x) * 2, (y) * 2, a), __path_append_command(__command_ptr, __data_ptr, PATH_COMMAND_MOVE_TO)
+		__path_append_point(__data_ptr, (x) << 1, (y) << 1, a), __path_append_command(__command_ptr, __data_ptr, PATH_COMMAND_MOVE_TO)
 
 #define PATH_LINE_TO_I(x, y, a) \
-		__path_append_point(__data_ptr, (x) * 2, (y) * 2, a), __path_append_command(__command_ptr, __data_ptr, PATH_COMMAND_LINE_TO)
+		__path_append_point(__data_ptr, (x) << 1, (y) << 1, a), __path_append_command(__command_ptr, __data_ptr, PATH_COMMAND_LINE_TO)
 
 #define PATH_CUBIC_TO(ax, ay, bx, by, x, y) \
 		__path_append_point(__data_ptr, ax, ay), __path_append_point(__data_ptr, bx, by), __path_append_point(__data_ptr, x, y), __path_append_command(__command_ptr, __data_ptr, PATH_COMMAND_CUBIC_TO)
@@ -358,8 +351,8 @@ OXTPath *OXTPath::create_rounded_rectangle(const OXTRectangle& rect, uint2 p_cor
 	b = y + vr + v;	
 
 	int4 hk, vk;
-	hk = __path_arc_handle(hr);
-	vk = __path_arc_handle(vr);
+	hk = signed(hr * 36195 / 65536);
+	vk = signed(vr * 36195 / 65536);
 
 	if (hk == 0 && vk == 0)
 		return create_rectangle(rect, adjust);

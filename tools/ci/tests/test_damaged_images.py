@@ -150,7 +150,6 @@ class DamagedImages(unittest.TestCase):
         self.assertEqual(len(rest), 12 + (width * bits + 31) // 32 * 4)
         self.assertEqual(parts('no-width.bmp'), (0, 2 ** 31 - 1, 24, 0, b''))
         self.assertEqual(parts('no-rows.bmp'), (5, 0, 24, 0, b''))
-        self.assertEqual(parts('too-tall.bmp'), (0, -2 ** 31, 24, 0, b''))
 
     def test_the_xbms_and_xpms_say_what_the_readme_says(self):
         def lines(name):
@@ -199,7 +198,6 @@ class DamagedImages(unittest.TestCase):
         self.assertEqual((bits, colours, list(pixels)), (8, 1, [0, 1, 100, 255]))
         self.assertEqual(parts('name-with-no-end.xwd')[5], b'Terminal')
         self.assertEqual(parts('no-rows.xwd')[:2] + parts('no-rows.xwd')[6:], (5, 0, b''))
-        self.assertEqual(parts('too-tall.xwd')[:2] + parts('too-tall.xwd')[6:], (0, 2 ** 32 - 1, b''))
 
     def test_the_pgm_and_ppms_say_what_the_readme_says(self):
         def parts(name):

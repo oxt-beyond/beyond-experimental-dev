@@ -14,10 +14,6 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
-/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
-   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
-   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
-
 package com.runrev.android;
 
 import android.util.Log;
@@ -101,20 +97,10 @@ public class Alert
             {
                 if (m_prepared == false)
                 {
-                    try
-                    {
-                        m_beep_manager.setAudioStreamType (AudioManager.STREAM_ALARM);
-                        m_beep_manager.setDataSource (m_engine.getContext(), m_alert_sound);
-                        m_beep_manager.setLooping(false);
-                        m_beep_manager.prepare();
-                    }
-                    catch (IOException | RuntimeException e)
-                    {
-                        // OXT-Beyond: as it was at first, or no later beep is heard either
-                        m_beep_manager.reset();
-                        m_beep_count = 0;
-                        throw e;
-                    }
+                    m_beep_manager.setAudioStreamType (AudioManager.STREAM_ALARM);
+                    m_beep_manager.setDataSource (m_engine.getContext(), m_alert_sound);
+                    m_beep_manager.setLooping(false);
+                    m_beep_manager.prepare();
                 }
                 else
                 {

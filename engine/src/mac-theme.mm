@@ -268,7 +268,7 @@ static NSColor *control_highlight_color(void) { return [NSColor controlHighlight
 static NSColor *control_light_highlight_color(void) { return [NSColor controlLightHighlightColor]; }
 #pragma clang diagnostic pop
 
-static bool OXTMacThemeGetColor(OXTPlatformControlType p_type, OXTPlatformControlPart p_part, OXTPlatformControlState p_state, OXTPlatformThemeProperty p_which, OXTColor& r_color)
+bool OXTPlatformGetControlThemePropColor(OXTPlatformControlType p_type, OXTPlatformControlPart p_part, OXTPlatformControlState p_state, OXTPlatformThemeProperty p_which, OXTColor& r_color)
 {
     // OXT-Beyond: every colour on a page that is printed is the light
     // appearance's (OXTPlatformForceLightAppearance, mac-core.mm). Only a
@@ -515,16 +515,6 @@ static bool OXTMacThemeGetColor(OXTPlatformControlType p_type, OXTPlatformContro
     }
     
     return t_found;
-}
-
-// OXT-Beyond: with a pool of its own. Each control that is drawn asks for some colours, and
-// each of them stayed with the handler that had it drawn, until that ended
-bool OXTPlatformGetControlThemePropColor(OXTPlatformControlType p_type, OXTPlatformControlPart p_part, OXTPlatformControlState p_state, OXTPlatformThemeProperty p_which, OXTColor& r_color)
-{
-    @autoreleasepool
-    {
-        return OXTMacThemeGetColor(p_type, p_part, p_state, p_which, r_color);
-    }
 }
 
 bool OXTPlatformGetControlThemePropFont(OXTPlatformControlType p_type, OXTPlatformControlPart p_part, OXTPlatformControlState p_state, OXTPlatformThemeProperty p_which, OXTFontRef& r_font)

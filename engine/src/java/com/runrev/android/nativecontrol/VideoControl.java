@@ -130,25 +130,6 @@ public class VideoControl extends NativeControl
     // not to come in place of one that was given after it
     private Object m_last_video;
     
-    // OXT-Beyond: the file that the view plays. The view opens it again each time that the video is
-    // stopped or comes back into sight, so it stays open until there is another video. (Nothing held
-    // it, and Android closes what nobody holds)
-    private Closeable m_file;
-    
-    private void keepFile(Closeable p_file)
-    {
-        Closeable t_last = m_file;
-        m_file = p_file;
-        try
-        {
-            if (t_last != null)
-                t_last.close();
-        }
-        catch (IOException e)
-        {
-        }
-    }
-    
     public boolean setUrl(final String url)
     {
         final Object t_video = new Object();
@@ -161,10 +142,7 @@ public class VideoControl extends NativeControl
             public void run()
             {
                 if (m_last_video == t_video)
-                {
                     m_video_view.setVideoPath(url);
-                    keepFile(null);
-                }
             }
         });
         return true;
@@ -175,17 +153,23 @@ public class VideoControl extends NativeControl
         m_last_video = null;
         try
         {
+            FileDescriptor t_descriptor = null;
+            long t_fd_start = 0, t_fd_length = 0;
             if (isAsset)
             {
-                AssetFileDescriptor t_asset = m_video_view.getContext().getAssets().openFd(path);
-                m_video_view.setVideoFileDescriptor(t_asset.getFileDescriptor(), t_asset.getStartOffset(), t_asset.getLength());
-                keepFile(t_asset);
+                AssetFileDescriptor t_asset_descriptor = m_video_view.getContext().getAssets().openFd(path);
+                t_descriptor = t_asset_descriptor.getFileDescriptor();
+                t_fd_start = t_asset_descriptor.getStartOffset();
+                t_fd_length = t_asset_descriptor.getLength();
+                
+                m_video_view.setVideoFileDescriptor(t_descriptor, t_fd_start, t_fd_length);
             }
             else
             {
-                FileInputStream t_file = new FileInputStream(path);
-                m_video_view.setVideoFileDescriptor(t_file.getFD());
-                keepFile(t_file);
+                FileInputStream t_filestream = new FileInputStream(path);
+                t_descriptor = t_filestream.getFD();
+                
+                m_video_view.setVideoFileDescriptor(t_descriptor);
             }
         }
         catch (Exception e)

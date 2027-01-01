@@ -483,9 +483,7 @@ class OXTHcstak
 {
 public:
 	OXTRectangle rect;
-	// what the stack is named after: its file, by the path as given, or the
-	// Mac file that a MacBinary, AppleSingle or BinHex file holds
-	OXTStringRef name;
+	char *name;
 	char *script;
 	char *fullbuffer;
 	char *buffer;
@@ -519,17 +517,15 @@ public:
 	OXTHcpict *pictures;
 	OXTHcplte *palettes;
 	OXTHcaddcolor *addcolors;
-	// the path as given of the file being imported, to look for its resource
-	// fork beside it
+	// the path of the file being imported, or nil
 	OXTStringRef path;
 	// the resource fork's inventory and where it came from, for the stack's
 	// custom property set "uHyperCard"
 	OXTListRef resourcelist;
 	OXTListRef externallist;
 	OXTStringRef forksource;
-	OXTHcstak(OXTStringRef p_path);
+	OXTHcstak(char *inname);
 	~OXTHcstak();
-	void setmacname(const char *p_name, uindex_t p_length);
 	uint4 geticon(uint2 iid);
 	OXTHcbmap *getbmap(uint4 bid);
 	OXTHcbmap *removebmap(uint4 bid);

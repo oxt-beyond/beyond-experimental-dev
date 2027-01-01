@@ -74,7 +74,6 @@ RTFStatus RTFState::Save(void)
 			t_new_entry -> text_align = m_entries -> text_align;
 			t_new_entry -> border_width = m_entries -> border_width;
 			t_new_entry -> padding = m_entries -> padding;
-			t_new_entry -> border_space = m_entries -> border_space;
 			t_new_entry -> first_indent = m_entries -> first_indent;
 			t_new_entry -> left_indent = m_entries -> left_indent;
 			t_new_entry -> right_indent = m_entries -> right_indent;
@@ -105,7 +104,6 @@ RTFStatus RTFState::Save(void)
 			t_new_entry -> text_align = kOXTTextTextAlignLeft;
 			t_new_entry -> border_width = 0;
 			t_new_entry -> padding = 0;
-			t_new_entry -> border_space = 0;
 			t_new_entry -> first_indent = 0;
 			t_new_entry -> left_indent = 0;
 			t_new_entry -> right_indent = 0;
@@ -164,7 +162,6 @@ bool RTFState::HasParagraphChanged(void) const
 		return
 			m_entries -> list_style != kOXTTextListStyleNone || m_entries -> list_level != 0 || m_entries -> list_index != 0 ||
 			m_entries -> text_align != kOXTTextTextAlignLeft || m_entries -> border_width != 0 || m_entries -> padding != 0 ||
-			m_entries -> border_space != 0 ||
 			m_entries -> first_indent != 0 || m_entries -> left_indent != 0 || m_entries -> right_indent != 0 ||
 			m_entries -> space_above != 0 || m_entries -> space_below != 0 ||
 			m_entries -> paragraph_background_color != 0xffffffff ||
@@ -177,7 +174,6 @@ bool RTFState::HasParagraphChanged(void) const
 			m_entries -> text_align != m_entries -> previous -> text_align ||
 			m_entries -> border_width != m_entries -> previous -> border_width ||
 			m_entries -> padding != m_entries -> previous -> padding ||
-			m_entries -> border_space != m_entries -> previous -> border_space ||
 			m_entries -> first_indent != m_entries -> previous -> first_indent ||
 			m_entries -> left_indent != m_entries -> previous -> left_indent ||
 			m_entries -> right_indent != m_entries -> previous -> right_indent ||

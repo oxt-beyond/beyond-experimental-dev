@@ -427,7 +427,7 @@ public:
 	codepoint_t GetCodepointAtIndex(findex_t p_index) const;
 	
 	// Finds the first linebreak character in the block
-	bool GetFirstLineBreak(findex_t p_limit, findex_t &r_index);
+	bool GetFirstLineBreak(findex_t &r_index);
 	
 	// Returns true if the block's text was stored in Unicode format (required
 	// when reading the existing (non-Unicode) stack file format)

@@ -177,11 +177,7 @@ public class NotificationModule
             Cursor t_cursor = t_db.query(DB_TABLE, new String[] {NOTIFY_BODY, NOTIFY_ACTION, NOTIFY_INFO, NOTIFY_TIME, NOTIFY_PLAY_SOUND, NOTIFY_BADGE}, NOTIFY_ID + " = " + p_id, null, null, null, null);
             // check that id exists
             if (t_cursor.getCount() == 0)
-            {
-                t_cursor.close();
-                t_db.close();
                 return false;
-            }
             
             t_cursor.moveToFirst();
             
@@ -434,18 +430,15 @@ public class NotificationModule
 
     public static boolean onReceive(Context context, Intent intent)
     {
-        // OXT-Beyond: (an intent need not say what it is for)
-        if (ACTION_DISPATCH_NOTIFICATIONS.equals(intent.getAction()))
+        if (intent.getAction().equals(ACTION_DISPATCH_NOTIFICATIONS))
         {
             if (Engine.isRunning())
             {
                 // send message to engine service
-                // OXT-Beyond: (the engine of now, as there may be none when this runs)
-                final Engine t_engine = Engine.getEngine();
-                t_engine.post(new Runnable() {
+                Engine.getEngine().post(new Runnable() {
                     public void run()
                     {
-                        t_engine.dispatchNotifications();
+                        Engine.getEngine().dispatchNotifications();
                     }
                 });
             }
@@ -456,7 +449,7 @@ public class NotificationModule
             
             return true;
         }
-        else if (ACTION_CANCEL_NOTIFICATION.equals(intent.getAction()))
+        else if (intent.getAction().equals(ACTION_CANCEL_NOTIFICATION))
         {
             if (!Engine.isRunning())
             {
@@ -635,12 +628,11 @@ public class NotificationModule
         if (Engine.isRunning())
         {
             final String t_error = errorMessage;
-            final Engine t_engine = Engine.getEngine();
-            t_engine.post(new Runnable() {
+            Engine.getEngine().post(new Runnable() {
                 public void run()
                 {
                     doRemoteRegistrationError(t_error);
-                    t_engine.wakeEngineThread();
+                    Engine.getEngine().wakeEngineThread();
                 }
             });
         }
@@ -652,12 +644,11 @@ public class NotificationModule
         s_registration_id = registration_id;
         if (Engine.isRunning())
         {
-            final Engine t_engine = Engine.getEngine();
-            t_engine.post(new Runnable() {
+            Engine.getEngine().post(new Runnable() {
                 public void run()
                 {
                     doRemoteRegistration(s_registration_id);
-                    t_engine.wakeEngineThread();
+                    Engine.getEngine().wakeEngineThread();
                 }
             });
         }

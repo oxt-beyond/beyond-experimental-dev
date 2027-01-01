@@ -117,6 +117,8 @@ OXTDispatch::OXTDispatch()
 	setname_cstring("dispatch");
 	handling = False;
 	panels = NULL;
+	startdir = NULL;
+	enginedir = NULL;
 	flags = 0;
 
 	m_drag_end_sent = false;
@@ -157,8 +159,10 @@ void OXTDispatch::deletecontents(void)
 	delete fonts;
 	fonts = nil;
 	
-	startdir . Reset();
-	enginedir . Reset();
+	OXTMemoryDeleteArray(startdir); /* Allocated by OXTStringConvertToCString() */
+	startdir = nil;
+	OXTMemoryDeleteArray(enginedir); /* Allocated by OXTStringConvertToCString() */
+	enginedir = nil;
 	
 	delete m_externals;
 	m_externals = nil;
@@ -313,8 +317,10 @@ void OXTDispatch::clearstacks(void)
 	}
 
 	// Reset startdir/enginedir as startup() will re-set them
-	startdir . Reset();
-	enginedir . Reset();
+	OXTMemoryDeleteArray(startdir);
+	startdir = nil;
+	OXTMemoryDeleteArray(enginedir);
+	enginedir = nil;
 }
 
 #ifdef FEATURE_RELAUNCH_SUPPORT

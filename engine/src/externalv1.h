@@ -210,10 +210,7 @@ enum OXTExternalError
 	kOXTExternalErrorUnlicensed = 42,
 };
 
-// (An external can hand the engine any number for some of these, such as a query that only a
-// later engine knows, and gets an error for it. So each of them has its type, which makes
-// every number a value that it can have.)
-enum OXTExternalContextQueryTag : unsigned int
+enum OXTExternalContextQueryTag
 {
     kOXTExternalContextQueryMe = 1,
     kOXTExternalContextQueryTarget,
@@ -247,7 +244,7 @@ enum OXTExternalContextQueryTag : unsigned int
 	kOXTExternalContextQueryHasLicenseCheck,
 };
 
-enum OXTExternalVariableQueryTag : unsigned int
+enum OXTExternalVariableQueryTag
 {
     kOXTExternalVariableQueryIsTemporary = 1,
     kOXTExternalVariableQueryIsTransient,
@@ -264,7 +261,7 @@ enum OXTExternalVariableQueryTag : unsigned int
     kOXTExternalVariableQueryIsEmpty, // V5
 };
 
-enum OXTExternalInterfaceQueryTag : unsigned int
+enum OXTExternalInterfaceQueryTag
 {
     kOXTExternalInterfaceQueryView = 1,
     kOXTExternalInterfaceQueryViewScale = 2,
@@ -289,7 +286,7 @@ enum
     kOXTExternalObjectUpdateOptionRect = 1 << 0,
 };
 
-enum OXTExternalDispatchType : unsigned int
+enum OXTExternalDispatchType
 {
     kOXTExternalDispatchCommand,
     kOXTExternalDispatchFunction
@@ -314,7 +311,7 @@ enum OXTExternalLicenseType
 	kOXTExternalLicenseTypeBusiness = 3000,
 };
 
-enum OXTExternalHandlerType : unsigned int
+enum OXTExternalHandlerType
 {
     kOXTExternalHandlerTypeNone,
     kOXTExternalHandlerTypeCommand,

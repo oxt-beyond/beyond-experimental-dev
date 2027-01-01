@@ -203,17 +203,4 @@ void OXTParameter::set_argument_container(OXTContainer* p_container)
 	container = p_container;
 }
 
-/////////
-
-void OXTEngineFreeScriptParameters(OXTParameter *p_params)
-{
-	while (p_params != nil)
-	{
-		OXTParameter *t_param;
-		t_param = p_params;
-		p_params = p_params -> getnext();
-		delete t_param;
-	}
-}
-
 ////////////////////////////////////////////////////////////////////////////////

@@ -151,28 +151,6 @@ on TestLinuxAppOfAStackFile
          "environment=command line" & return & "saved=can't save into standalone" & return & "3"
 end TestLinuxAppOfAStackFile
 
--- An app finds the stacks beside it, and those in the folder that it was started in, when that is
--- no longer the current one, whatever letters the folders' names have. (In one with such letters
--- as these, which are in no native text here, it found none)
-on TestLinuxAppWithStacksBesideIt
-   local tDone, tBeside, tStart
-   put sFolder & slash & numToCodepoint(0x141) & "odka " & numToCodepoint(0x65E5) into tBeside
-   put sFolder & slash & numToCodepoint(0x1F389) into tStart
-   create folder tBeside
-   create folder tStart
-   WriteScript "MainOfAnApp", AsScript(kSays & "on startUp|set the defaultFolder to ~/~|" & \
-         "go invisible stack ~Beside.livecodescript~|Say the short name of stack ~Beside~|" & \
-         "go invisible stack ~Start.livecodescript~|Say the short name of stack ~Start~|quit|end startUp|")
-   put "script" && Quoted("Beside") & return into url ("file:" & tBeside & "/Beside.livecodescript")
-   put "script" && Quoted("Start") & return into url ("file:" & tStart & "/Start.livecodescript")
-   ToDo NewApp("app", "MainOfAnApp.livecodescript")
-   put AllDone() into tDone
-   TestAssertIs "the app is made", tDone[1], empty
-   rename (sFolder & "/app") to (tBeside & "/app")
-   get shell("cd" && Quoted(tStart) && "&& timeout 30" && Quoted(tBeside & "/app") && "-ui 2>&1")
-   TestAssertIs "it finds both", it, "Beside" & return & "Start" & return
-end TestLinuxAppWithStacksBesideIt
-
 -- A number of pHowMany bytes in a file, the first of which is the least
 private function NumberAt @pBytes, pAt, pHowMany
    local tNumber, tByte

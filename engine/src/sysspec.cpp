@@ -299,6 +299,16 @@ Boolean OXTS_rename(OXTStringRef p_old_name, OXTStringRef p_new_name)
 	return OXTsystem -> RenameFileOrFolder(*t_old_native_path, *t_new_native_path);
 }
 
+/* LEGACY */
+bool OXTS_unlink(const char *p_path)
+{
+	OXTAutoStringRef t_resolved_path;
+	if (!OXTStringCreateWithCString(p_path, &t_resolved_path))
+        return false;
+	
+	return OXTS_unlink(*t_resolved_path) == True;
+}
+
 Boolean OXTS_unlink(OXTStringRef p_path)
 {
 	OXTAutoStringRef t_resolved_path;

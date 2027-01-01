@@ -166,10 +166,6 @@ def files():
         # no rows
         'no-width.bmp': deep_bmp(0, 2147483647, 24, b''),
         'no-rows.bmp': deep_bmp(5, 0, 24, b''),
-        # no width and 2,147,483,648 rows (a BMP says with a sign that its
-        # first row is the top one), which is one more than a number of 32
-        # bits with a sign can be
-        'too-tall.bmp': deep_bmp(0, -2147483648, 24, b''),
         # a whole XBM, 168 wide and 2 high: its first line of pixels is 128
         # characters, the last one a comma, so the 127 of it that the reader
         # takes at once end in a number
@@ -206,8 +202,6 @@ def files():
         'name-with-no-end.xwd': xwd(4, 1, 8, 4, bytes((0, 1, 2, 3)), colours=EIGHT, name=b'Terminal'),
         # 5 wide, with no rows
         'no-rows.xwd': xwd(5, 0, 8, 8, b'', colours=EIGHT),
-        # no width, and as many rows as 32 bits can count
-        'too-tall.xwd': xwd(0, 4294967295, 8, 0, b'', colours=EIGHT),
     }
 
 

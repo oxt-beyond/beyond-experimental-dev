@@ -34,20 +34,24 @@ public class BusyIndicator
 {
     protected Engine m_engine;
     // PM-2014-12-10: [[ Bug 13253 ]] Allow multiple instances of mobileBusyIndicator instead of a single one
-    // OXT-Beyond: those that show, the newest at the end. (One that was hidden stayed in it)
     protected ArrayList<ProgressDialog> m_dialog;
+    protected int m_progress_dialog_array_pos;
     
 	public BusyIndicator(Engine p_engine)
 	{
         m_engine = p_engine;
+        m_progress_dialog_array_pos = -1;
         m_dialog = new ArrayList<ProgressDialog>();
 	}
 
     public void showBusyIndicator(String p_label)
     {
         // PM-2014-12-10: [[ Bug 13253 ]] Dynamically populate the mobileBusyIndicator array
+        m_progress_dialog_array_pos++;
+        m_dialog.add(new ProgressDialog(m_engine.getContext()));
+        
         ProgressDialog t_dialog = ProgressDialog.show(m_engine.getContext(), "", p_label, true);
-        m_dialog.add(t_dialog);
+        m_dialog.set(m_progress_dialog_array_pos, t_dialog);
         
         t_dialog.setOnKeyListener(new DialogInterface.OnKeyListener()
         {
@@ -74,7 +78,6 @@ public class BusyIndicator
     {
         for (ProgressDialog t_dialog : m_dialog)
             t_dialog.dismiss();
-        m_dialog.clear();
         
         m_engine.doBackPressed();
     }
@@ -103,8 +106,11 @@ public class BusyIndicator
 
     public void hideBusyIndicator()
     {
-        // PM-2014-12-10: [[ Bug 13253 ]] Dismiss the most recent mobileBusyIndicator
-        if (!m_dialog.isEmpty())
-            m_dialog.remove(m_dialog.size() - 1).dismiss();
+        if (m_dialog.get(m_progress_dialog_array_pos) != null)
+        {
+            // PM-2014-12-10: [[ Bug 13253 ]] Dismiss the most recent mobileBusyIndicator
+            m_dialog.get(m_progress_dialog_array_pos).dismiss();
+            m_progress_dialog_array_pos--;
+        }
  	}
 }

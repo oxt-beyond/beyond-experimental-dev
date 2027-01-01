@@ -79,13 +79,21 @@ bool OXTSystemGetNotificationDetails(int32_t p_id, OXTNotification &r_notificati
 extern "C" JNIEXPORT jboolean JNICALL Java_com_runrev_android_NotificationModule_doReturnNotificationDetails(JNIEnv *env, jobject object, jstring body, jstring action, jstring user_info, jlong time, jboolean play_sound, jint badge_value) __attribute__((visibility("default")));
 JNIEXPORT jboolean JNICALL Java_com_runrev_android_NotificationModule_doReturnNotificationDetails(JNIEnv *env, jobject object, jstring body, jstring action, jstring user_info, jlong time, jboolean play_sound, jint badge_value)
 {
-    // (What the notification was made without is empty)
-    bool t_success = OXTJavaStringToStringRef(env, body, s_notification->body) &&
-        OXTJavaStringToStringRef(env, action, s_notification->action) &&
-        OXTJavaStringToStringRef(env, user_info, s_notification->user_info);
+    bool t_success = true;
+    
+    OXTAutoMallocPointer<char> t_body;
+    OXTAutoMallocPointer<char> t_action;
+    OXTAutoMallocPointer<char> t_user_info;
+    
+    t_success = OXTJavaStringToNative(env, body, &t_body) && OXTJavaStringToNative(env, action, &t_action) && OXTJavaStringToNative(env, user_info, &t_user_info);
     
     if (t_success)
     {
+//        OXTLog("doReturnNotificationDetails(%s, %s, %s, %lld, %d, %d", t_body, t_action, t_user_info, time, play_sound, badge_value);
+        // (What the notification was made without is empty)
+        t_success = OXTStringCreateWithCString(t_body ? *t_body : "", s_notification->body) &&
+            OXTStringCreateWithCString(t_action ? *t_action : "", s_notification->action) &&
+            OXTStringCreateWithCString(t_user_info ? *t_user_info : "", s_notification->user_info);
         s_notification->time = (uint32_t)(time / 1000);
         s_notification->play_sound = play_sound;
         s_notification->badge_value = badge_value;
@@ -138,15 +146,10 @@ bool OXTSystemGetDeviceToken (OXTStringRef& r_device_token)
 
 bool OXTSystemGetLaunchUrl (OXTStringRef& r_launch_url)
 {
-    OXTAutoStringRef t_launch_url;
+    OXTAutoMallocPointer<char> t_launch_url;
     
-    // (There is none when the app was started in another way)
-    OXTAndroidEngineRemoteCall("getLaunchUri", "x", &(&t_launch_url));
-    if (!t_launch_url.IsSet() || OXTStringIsEmpty(*t_launch_url))
-        return false;
-    
-    r_launch_url = t_launch_url.Take();
-    return true;
+    OXTAndroidEngineRemoteCall("getLaunchUri", "s", &(&t_launch_url));
+    return t_launch_url && OXTStringCreateWithCString(*t_launch_url, r_launch_url);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -155,7 +158,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_runrev_android_NotificationModule
 JNIEXPORT jboolean JNICALL Java_com_runrev_android_NotificationModule_doLocalNotification(JNIEnv *env, jobject object, jstring user_info)
 {
     OXTAutoStringRef t_user_info;
-    if (!OXTAndroidEngineIsOpen() || !OXTJavaStringToStringRef(env, user_info, &t_user_info))
+    if (!OXTJavaStringToStringRef(env, user_info, &t_user_info))
         return false;
 
     OXTNotificationPostLocalNotificationEvent(*t_user_info);
@@ -168,7 +171,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_runrev_android_NotificationModule
 JNIEXPORT jboolean JNICALL Java_com_runrev_android_NotificationModule_doRemoteNotification(JNIEnv *env, jobject object, jstring user_info)
 {
     OXTAutoStringRef t_user_info;
-    if (!OXTAndroidEngineIsOpen() || !OXTJavaStringToStringRef(env, user_info, &t_user_info))
+    if (!OXTJavaStringToStringRef(env, user_info, &t_user_info))
         return false;
 
     OXTNotificationPostPushNotificationEvent(*t_user_info);
@@ -179,7 +182,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_runrev_android_NotificationModule
 JNIEXPORT jboolean JNICALL Java_com_runrev_android_NotificationModule_doRemoteRegistrationError(JNIEnv *env, jobject object, jstring error)
 {
 	OXTAutoStringRef t_error_str;
-    if (!OXTAndroidEngineIsOpen() || !OXTJavaStringToStringRef(env, error, &t_error_str))
+    if (!OXTJavaStringToStringRef(env, error, &t_error_str))
         return false;
 
     OXTNotificationPostPushRegistrationError(*t_error_str);
@@ -190,7 +193,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_runrev_android_NotificationModule
 JNIEXPORT jboolean JNICALL Java_com_runrev_android_NotificationModule_doRemoteRegistration(JNIEnv *env, jobject object, jstring registration_id)
 {
 	OXTAutoStringRef t_id_str;
-    if (!OXTAndroidEngineIsOpen() || !OXTJavaStringToStringRef(env, registration_id, &t_id_str))
+    if (!OXTJavaStringToStringRef(env, registration_id, &t_id_str))
         return false;
 
     OXTNotificationPostPushRegistered(*t_id_str);

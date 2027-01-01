@@ -70,8 +70,6 @@ extern "C" bool OXTEmscriptenUrlPut(const unichar_t *p_url,
                                    OXTSystemUrlCallback p_callback,
                                    void *p_context);
 
-extern "C" void OXTEmscriptenUrlForget(void *p_context);
-
 /* ----------------------------------------------------------------
  * Wrappers (with C++ linkage)
  * ---------------------------------------------------------------- */
@@ -146,12 +144,6 @@ OXTSystemPutUrl(OXTStringRef p_url,
 {
 	return OXTEmscriptenUrlSend(OXTEmscriptenUrlPut, p_url, p_data,
 	                           p_callback, p_context);
-}
-
-void
-OXTSystemForgetUrl(void *p_context)
-{
-	OXTEmscriptenUrlForget(p_context);
 }
 
 /* ---------------------------------------------------------------- */

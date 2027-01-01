@@ -245,12 +245,12 @@ bool queryCallback(void *p_context, int p_placeholder, DBBuffer &p_output)
 		}
 
 		// PQescapeBytea appends an extra null char to the end of the escaped string, disregard this.
-		p_output . append((const char *)t_escaped_string . get(), t_escaped_string_length - 1);
+		p_output . append((const char *)t_escaped_string . get(), (int)t_escaped_string_length - 1);
 	}
 	else if (t_parameter_value . length != 0)
 	{
 		// (PQescapeString ends it with a null char)
-		if (!p_output . ensure((size_t)t_parameter_value . length * 2 + 1))
+		if (!p_output . ensure((t_parameter_value . length * 2) + 1))
 			return false;
 		p_output . advance((int)PQescapeString(p_output . getFrontier(), t_parameter_value . sptr, t_parameter_value . length));
 	}

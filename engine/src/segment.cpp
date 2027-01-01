@@ -377,13 +377,16 @@ OXTLine *OXTSegment::Fit(coord_t p_max_width)
 	do
 	{
 		findex_t t_line_break_index;
-		if (t_block -> GetFirstLineBreak(t_break_index, t_line_break_index))
+		if (t_block -> GetFirstLineBreak(t_line_break_index))
 		{
 			// If the explicit line break is the same as the break, then make sure we
 			// mark it as explicit so that line breaks at ends of lines work.
-			t_is_explicit_line_break = true;
-			t_break_index = t_line_break_index;
-			t_break_block = t_block;
+			if (t_line_break_index <= t_break_index)
+			{
+				t_is_explicit_line_break = true;
+				t_break_index = t_line_break_index;
+				t_break_block = t_block;
+			}
 			break;
 		}
 		t_block = t_block -> next();

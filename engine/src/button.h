@@ -412,7 +412,7 @@ public:
 	void macfreemenu(void);
 #endif
 
-	OXTCdata *&getcdata(void) {return bdata;}
+	OXTCdata *getcdata(void) {return bdata;}
 
 	OXTButton *next()
 	{

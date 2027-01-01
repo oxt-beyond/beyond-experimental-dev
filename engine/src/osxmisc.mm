@@ -171,10 +171,13 @@ IO_stat OXTHcstak::macreadresources(void)
 {		//on MAC, read resources in MAC stack directly, by opening stack's resource fork
 	ResFileRefNum resFileRefNum;
 	
+    OXTAutoStringRef t_path;
     OXTAutoStringRef t_error;
+    if (!OXTStringCreateWithCString(name, &t_path))
+        return IO_ERROR;
 	// This returns true even when it fails, with the reason in t_error: a
 	// stack with no resource fork has no icons, cursors or sounds to read.
-	if (!OXTS_mac_openresourcefile_with_path(path, fsRdPerm, false, resFileRefNum, &t_error)
+	if (!OXTS_mac_openresourcefile_with_path(*t_path, fsRdPerm, false, resFileRefNum, &t_error)
 	    || *t_error != nil)
 		return IO_NORMAL;
 	

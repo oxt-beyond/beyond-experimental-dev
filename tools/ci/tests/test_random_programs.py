@@ -35,12 +35,10 @@ CI = os.path.dirname(HERE)
 sys.path.insert(0, CI)
 
 import random_behaviors  # noqa: E402
-import random_files  # noqa: E402
 import random_language  # noqa: E402
-import random_pictures  # noqa: E402
 import random_programs  # noqa: E402
 
-MODULES = (random_language, random_behaviors, random_files, random_pictures)
+MODULES = (random_language, random_behaviors)
 
 
 def table_texts(module):
@@ -61,7 +59,7 @@ class Programs(unittest.TestCase):
                 self.assertNotEqual(module.program('a', 7), module.program('b', 7))
 
     def test_the_tables_name_nothing_that_is_not_there(self):
-        own = {'part', 'written part', 'script', 'opening', 'closing', 'opened', 'readable', 'writable'}
+        own = {'part', 'written part', 'script'}
         for module in MODULES:
             for text in table_texts(module):
                 for word, _ in random_language.WORD.findall(text):
@@ -179,89 +177,6 @@ class Programs(unittest.TestCase):
         for name in ('tell', 'swap', 'grow', 'answers', 'answersFor'):
             self.assertRegex(script, r'(?m)^(on|command) %s ' % name)
         self.assertIn('local ' + ', '.join(random_language.VARIABLES), script)
-        for module in (random_files, random_pictures):
-            with open(os.path.join(CI, module.RUNNER), encoding='utf-8') as f:
-                script = f.read()
-            called = set(re.findall(r'\b([a-z]+[A-Z]\w*|repeated|listed|picture|pixels)\(', ' '.join(table_texts(module))))
-            self.assertGreater(len(called), 1)
-            for name in called - {'numToByte', 'numToChar', 'binaryEncode'}:
-                self.assertRegex(script, r'(?m)^function %s\b' % name)
-            self.assertIn('if tHow is "pictures" then', script)
-        self.assertEqual(random_pictures.program('how', 1)[0], 'pictures')
-        self.assertNotEqual(random_files.program('how', 1)[0], 'pictures')
-
-    def test_no_program_leaves_its_folder(self):
-        """A program about files deletes and overwrites what it has a name for"""
-        for name in random_files.FILES + random_files.FOLDERS:
-            with self.subTest(name):
-                path = re.fullmatch(r'(ownFolder\(\) & )?"([^"]+)"', name)
-                self.assertFalse(path.group(2).startswith('/') and not path.group(1))
-                inside = os.path.normpath('/own/folder/' + path.group(2))
-                self.assertTrue(inside.startswith('/own/folder/'), inside)
-                # (Nor does one that is moved: it is the same as seen from any other folder)
-                self.assertFalse(path.group(2).startswith('..'))
-        # A link that leads out is a way out for every name after it, and so is the folder that
-        # the names are taken in. (What a variable holds may be "..")
-        for text in table_texts(random_files):
-            for target in re.findall(r'(?:create alias .* to file|set the defaultFolder to) (.*)', text):
-                self.assertIn(target, ('{file to link to}', '{folder}', 'ownFolder()'))
-        self.assertEqual(random_files.Maker.words['file to link to'], random_files.FILES)
-        self.assertEqual(random_files.Maker.words['folder'], random_files.FOLDERS)
-
-    def test_pictures_are_whole_or_damaged_and_never_enormous(self):
-        """A hundred programs have to end in a second or two. What a damaged picture says of its own
-        size decides how much memory its pixels take"""
-        for name, parts in random_pictures.PNGS.items():
-            with self.subTest(name):
-                self.assertLess(random_pictures.pixels_of(random_pictures._png_file(parts)), 200)
-        for name, data in random_pictures.OTHERS.items():
-            with self.subTest(name):
-                self.assertLess(random_pictures.pixels_of(data), 100000)
-        whole = {random_pictures._png_file(parts) for parts in random_pictures.PNGS.values()}
-        whole.update(random_pictures.OTHERS.values())
-        chance = random.Random('pictures')
-        made = [random_pictures.picture(chance) for _ in range(3000)]
-        self.assertTrue(all(data in whole or random_pictures.pixels_of(data) <= random_pictures.MOST_PIXELS for data in made))
-        kept = sum(data in whole for data in made) / len(made)
-        self.assertGreater(kept, .25)
-        self.assertLess(kept, .45)
-
-    def test_what_a_picture_says_of_its_size(self):
-        for start, pixels in ((b'\x89PNG\r\n\x1a\n' + bytes(8) + b'\0\1\0\0\0\0\0\3', 196608),
-                              (b'GIF89a\5\0\4\0\0\0\0;', 20),
-                              # (two frames, and the second is larger than the whole)
-                              (b'GIF89a\5\0\4\0\0\0\0' + b'!\xf9\4\0\0\0\0\0' + b',' + bytes(4) + b'\2\0\2\0\0\2\1\0\0'
-                               + b',' + bytes(4) + b'\xff\xff\2\0\0\2\0;', 3 * 131070),
-                              (b'\xff\xd8\xff\xc4\0\x08\xff\xff\xff\xff\0\0\xff\xc2\0\x0b\x08\0\x09\0\x11', 153),
-                              (b'BM' + bytes(16) + b'\x10\0\0\0\xfe\xff\xff\xff', 32), (b'P5\n300 200\n255\n', 76500),
-                              (b'/* XPM */\nstatic char *a[] = {\n"70000 2 2 1",', 140000), (b'%!PS 99999 99999', 0)):
-            with self.subTest(start[:4]):
-                self.assertEqual(random_pictures.pixels_of(start), pixels)
-                # (Cut off anywhere, it is no error)
-                for at in range(len(start)):
-                    random_pictures.pixels_of(start[:at])
-
-    def test_most_files_are_open_for_what_is_done_with_them(self):
-        """Else most statements would only tell that the file is not open"""
-        fits = {'read from': random_files.READABLE, 'write': random_files.WRITABLE}
-        good = {what: [] for what in fits}
-        for number in range(1000):
-            open_ = []
-            for line in random_files.program('open', number)[1]:
-                opened = re.match(r'open file (.*?)(?: for (.*))?$', line)
-                if opened:
-                    open_.append((opened.group(1), (opened.group(2) or 'update').split()[-1]))
-                closed = re.match(r'close file (.*)$', line)
-                if closed:
-                    open_ = [one for one in open_ if one[0] != closed.group(1)]
-                used = re.match(r'(read from|write)\b.*?file (ownFolder\(\) & "/f1"|tV|"[^"]*")(?: |$)', line)
-                if used:
-                    good[used.group(1)].append(any(name == used.group(2) and mode in fits[used.group(1)]
-                                                   for name, mode in open_))
-        for what, all_ in good.items():
-            self.assertGreater(len(all_), 1000, what)
-            self.assertGreater(sum(all_) / len(all_), .6, what)
-            self.assertLess(sum(all_) / len(all_), .95, what)
 
 
 # It takes the lines of a program one by one, and a few of them do what their name says

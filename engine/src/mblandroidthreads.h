@@ -61,9 +61,6 @@ bool OXTAndroidEngineThreadBegin(void);
 void OXTAndroidEngineThreadEnd(void);
 void co_leave_engine(void);
 
-// The engine has started (X_init), or has closed (X_close)
-void OXTAndroidEngineSetOpen(bool p_open);
-
 void co_yield_to_android(void);
 bool co_yield_to_android_and_wait(double sleep, bool wake_on_event);
 void co_yield_to_android_and_call(co_yield_callback_t callback, void *context);

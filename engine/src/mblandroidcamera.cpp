@@ -92,9 +92,10 @@ bool OXTAndroidPickPhoto(const char *p_source, int32_t p_max_width, int32_t p_ma
     if (!OXTAndroidCheckRuntimePermission(OXTSTR("android.permission.CAMERA")))
         return false;
     
+    OXTAndroidEngineCall("showPhotoPicker", "vsiii", nil, p_source, p_max_width, p_max_height, OXTInterfaceFormatSettings() . jpeg_quality);
     // SN-2014-09-03: [[ Bug 13329 ]] OXTAndroidPickPhoto's return value is ignored in 6.x,
     // but not in 7.0 - whence the failure in mobilePickPhoto
-    return OXTAndroidEngineCall("showPhotoPicker", "vsiii", nil, p_source, p_max_width, p_max_height, OXTInterfaceFormatSettings() . jpeg_quality);
+    return true;
 }
 
 static char *s_pick_photo_data = nil;
@@ -130,10 +131,8 @@ bool OXTSystemAcquirePhoto(OXTPhotoSourceType p_source, int32_t p_max_width, int
 	if (!OXTAndroidPickPhoto(OXTPhotoSourceTypeToCString(p_source), p_max_width, p_max_height))
         return false;
     
-	// (If the app goes first, it is as if the user had taken none)
 	while (!s_pick_photo_returned)
-		if (!OXTAndroidWaitForAnswer(false))
-			return OXTStringCreateWithCString("cancel", r_result);
+		OXTscreen->wait(60.0, False, True);
 
 	if (s_pick_photo_data != nil)
 	{

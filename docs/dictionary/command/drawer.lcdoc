@@ -2,7 +2,7 @@ Name: drawer
 
 Type: command
 
-Syntax: drawer <stack> [at {left | right | top | bottom}] [in <parentStack>] [aligned [to] {left | right | top | bottom | center}]
+Syntax: drawer <stack> {[at] left | bottom | right} [{of | in} <parentStack>] [aligned [to] {left | right | top | bottom | center}]
 
 Summary:
 Displays a <stack> as a <drawer> of another <stack>.
@@ -17,13 +17,13 @@ Example:
 drawer stack "Recent Transactions" at right
 
 Example:
-drawer stack "Tips" at left in stack "Main" aligned to top
+drawer stack "Tips" at left of stack "Main" aligned to top
 
 Example:
 drawer me at bottom aligned to left
 
 Example:
-drawer stack "Help List" at right in this stack
+drawer stack "Help List" at right of this stack
 
 Example:
 drawer stack "Connections" at right aligned to center
@@ -36,34 +36,36 @@ parentStack:
 Any reference to a stack in an open window.
 
 Description:
-Use the <drawer> <command> to open a <stack> beside one edge of another
+Use the <drawer> <command> to slide a <stack> out of one edge of another
 <stack>. 
 
 The <drawer> <command> opens the <stack> as a <drawer(command)> of the
-specified <parentStack>. If you don't specify one, it is the
-<defaultStack>.
+specified <parentStack>. (The stack's <rectangle> and <location>
+<properties> are ignored.)
 
-You can open a drawer at the left, right, top, or bottom edge of the
+You can open a drawer at the left, bottom, or right edge of the
 <parentStack>. If you don't specify an edge, the <drawer(command)> opens
-at the left.
+at the left if there is room for it to fully open. Otherwise, it opens
+at the right.
 
-Use the word `in` before the <parentStack>. With `of`, "right of this
-stack" is the right <property> of that stack, which is a number and not
-an edge, and the <drawer(command)> opens at the left:
+You can align a drawer to the top, bottom, or center (of the
+parentStack's left or right edge) or to the left, right, or center (of
+the bottom edge). If you don't specify an alignment, the
+<drawer(command)> is aligned to the center of the specified edge. To let
+the user access multiple drawers on one side of a window, align them to
+different locations on that side:
 
-    drawer stack "Colors" at right in this stack -- at the right
-    drawer stack "Colors" at right of this stack -- at the left
+    drawer "Basic Tools" at left of this stack aligned to top
+    drawer "Colors" at left of this stack aligned to bottom
 
 
->*Cross-platform note:*  <drawer(glossary)|Drawers> were windows of
-> <Mac OS>, which has none any more, so the <drawer> <command> opens the
-> <stack> as a <palette> on every system. On <Unix> and
-> <Windows|Windows systems> the <palette> is moved to the middle of that
-> edge, and is no longer than the edge is. On <Mac OS> it uses the current
-> <rectangle> of the <stack>, and is not resized or moved. An alignment
-> after `aligned` is accepted, and makes no difference.
+>*Cross-platform note:*  On <Mac OS>, <Unix>, and 
+> <Windows|Windows systems>, <drawer(glossary)|drawers> are not supported, 
+> so the <drawer> <command> opens the <stack> as a <palette> instead. The
+> <palette> uses the current <rectangle> of the <stack> and does not
+> resize or move it.
 
-To close the drawer, either close the stack or hide it:
+To slide the drawer back in, either close the stack or hide it:
 
     close stack "Colors"
     hide stack "Colors"
@@ -86,7 +88,7 @@ message (glossary), Mac OS (glossary), drawer (glossary), Unix (glossary),
 command (glossary), rectangle (keyword), openCard (message),
 closeStack (message), closeCard (message), closeBackground (message),
 openStack (message), openBackground (message), stack (object),
-mode (property), defaultStack (property), lockMessages (property),
+mode (property), properties (property), lockMessages (property),
 location (property)
 
 Tags: windowing

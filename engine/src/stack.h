@@ -684,9 +684,6 @@ public:
 	void checksharedgroups(void);
 	void checksharedgroups_slow(void);
 
-	// Gives the text of fields the whole id of its card: a stack file has 31 bits of it
-	void completetextids(void);
-
 	Window getwindow();
 	Window getparentwindow();
 	Window getwindowalways();

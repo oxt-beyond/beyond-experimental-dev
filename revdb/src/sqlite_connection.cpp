@@ -57,42 +57,6 @@ bool DBConnection_SQLITE::IsBinaryEnabled(void)
 	return m_enable_binary;
 }
 
-static int CountQuestionMarks(const char *p_string)
-{
-	int t_count = 0;
-	for (; *p_string != '\0'; p_string++)
-		if (*p_string == '?')
-			t_count++;
-	return t_count;
-}
-
-// Which of two names the database's file has: p_file, or p_old_file, which is what the native
-// encoding leaves of it, and was all that older versions had. A letter that the encoding hasn't is a
-// "?" there, and one that is written as a letter and an accent is the one letter of both. They made
-// databases under such names, which go on working: when only that file is there, it is the one.
-static bool IsInOldFile(const char *p_file, const char *p_old_file, bool p_is_uri)
-{
-	if (strcmp(p_file, p_old_file) == 0)
-		return true;
-
-	// (What comes after a "?" is no part of a URI's path, so there is no such file then)
-	if (p_is_uri)
-		return CountQuestionMarks(p_file) == CountQuestionMarks(p_old_file);
-
-	return !os_file_exists_utf8(p_file) && os_file_exists_utf8(p_old_file);
-}
-
-// The database's file as SQLite takes it, in UTF-8. The '/' of a URI are its own, on Windows too
-static char *CopyFileFromNative(const char *p_file, bool p_is_uri)
-{
-	return p_is_uri ? string_to_utf8(p_file) : os_path_to_native_utf8(p_file);
-}
-
-static char *CopyFileFromUTF8(const char *p_file, bool p_is_uri)
-{
-	return p_is_uri ? strdup(p_file) : os_path_utf8_to_native_utf8(p_file);
-}
-
 // Only 1 arguments are expected.
 //  args[0]: --unused--
 //  args[1]: filename of database
@@ -101,16 +65,24 @@ static char *CopyFileFromUTF8(const char *p_file, bool p_is_uri)
 
 Bool DBConnection_SQLITE::connect(char **args, int numargs)
 {
-	return connectToFile(NULL, args, numargs);
-}
-
-Bool DBConnection_SQLITE::connectToFile(const char *p_utf8_file, char **args, int numargs)
-{
 	Bool ret = False;
 
 
 	// MW-2014-01-29: [[ Sqlite382 ]] We only need a minimum of one argument.
 	if(!isConnected && numargs >= 1) {
+		ExternalOwned<char> fname;
+
+		// MW-2008-07-29: [[ Bug 6429 ]] Can't connect to databases with accents in the path.
+		//   This occurs because the SQLite functions expect UTF-8 and we are currently passing
+		//   then native encoded strings. The os_path_to_native_utf8 function returns a native
+		//   path encoded as UTF-8.
+		fname.reset(os_path_to_native_utf8(args[0]));
+		if (!fname)
+		{
+			setNoMemory();
+			return False;
+		}
+		
         bool t_use_uri = false;
         
 		// MW-2014-01-29: [[ Sqlite382 ]] If there's a second argument, then interpret
@@ -144,21 +116,6 @@ Bool DBConnection_SQLITE::connectToFile(const char *p_utf8_file, char **args, in
 				t_start = t_end + 1;
 			}
 		}
-
-		// MW-2008-07-29: [[ Bug 6429 ]] Can't connect to databases with accents in the path.
-		//   This occurs because the SQLite functions expect UTF-8 and we are currently passing
-		//   then native encoded strings.
-		bool t_is_uri = t_use_uri && strncmp(args[0], "file:", 5) == 0;
-		ExternalOwned<char> fname(CopyFileFromNative(args[0], t_is_uri)), t_utf8_file;
-		if (fname && p_utf8_file != NULL) // (A revDB of an older version has none)
-			t_utf8_file.reset(CopyFileFromUTF8(p_utf8_file, t_is_uri));
-		if (!fname || (p_utf8_file != NULL && !t_utf8_file))
-		{
-			setNoMemory();
-			return False;
-		}
-		if (t_utf8_file && !IsInOldFile(t_utf8_file.get(), fname.get(), t_is_uri))
-			fname = std::move(t_utf8_file);
 
 		try
 		{
@@ -346,8 +303,7 @@ char *DBConnection_SQLITE::getErrorMessage(Bool p_last)
     {
         if (m_error != 0)
         {
-            if (p_last != kDBErrorStaysUnread)
-                mIsError = false;
+            mIsError = false;
             return m_error;
         }
     }
@@ -387,7 +343,7 @@ bool queryCallback(void *p_context, int p_placeholder, DBBuffer& p_output)
 
 	if (t_is_blob)
 	{
-		if (!p_output . ensure(2 * (size_t)t_parameter_value . length))
+		if (!p_output . ensure(2 * t_parameter_value . length))
 			return false;
 
 		char *t_buffer;
@@ -402,7 +358,7 @@ bool queryCallback(void *p_context, int p_placeholder, DBBuffer& p_output)
 	else if (t_parameter_value . isbinary)
 	{
 		// According to documentation in sqlitedecode.cpp, this is the required size of output buffer
-		if (!p_output . ensure((size_t)(2 + (257 * (int64_t)t_parameter_value . length) / 254)))
+		if (!p_output . ensure((int)(2 + (257 * (int64_t)t_parameter_value . length) / 254)))
 			return false;
 		p_output . advance(sqlite_encode_binary((const unsigned char *)t_parameter_value . sptr, t_parameter_value . length, (unsigned char *)p_output . getFrontier()));
 	}
@@ -416,12 +372,12 @@ bool queryCallback(void *p_context, int p_placeholder, DBBuffer& p_output)
 			t_end = t_start + t_parameter_value . length;
 		while ((t_quote = (const char *)memchr(t_start, '\'', t_end - t_start)) != NULL)
 		{
-			if (!p_output . append(t_start, t_quote + 1 - t_start) ||
+			if (!p_output . append(t_start, (int)(t_quote + 1 - t_start)) ||
 				!p_output . append("'", 1))
 				return false;
 			t_start = t_quote + 1;
 		}
-		if (!p_output . append(t_start, t_end - t_start))
+		if (!p_output . append(t_start, (int)(t_end - t_start)))
 			return false;
 	}
 

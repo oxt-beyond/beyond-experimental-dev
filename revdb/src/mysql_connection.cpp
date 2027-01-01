@@ -458,6 +458,37 @@ char *DBConnection_MYSQL::getErrorMessage(Bool p_last)
 }
 
 
+bool DBConnection_MYSQL::BindVariables(MYSQL_STMT *p_statement, DBString *p_arguments, int p_argument_count, int *p_placeholders, int p_placeholders_count, MYSQL_BIND **p_bind)
+{
+	if (p_placeholders_count == 0)
+		return true;
+
+	MYSQL_BIND *t_bind;
+	t_bind = *p_bind;
+
+	for (int i = 0; i < p_placeholders_count; i++)
+	{
+		if (p_placeholders[i] < 1 || p_placeholders[i] > p_argument_count)
+			return false;
+
+		DBString *t_parameter_value;
+		t_parameter_value = &(p_arguments[p_placeholders[i] - 1]);
+		
+		t_bind[i] . buffer = (void *)t_parameter_value -> sptr;
+		t_bind[i] . buffer_length = t_parameter_value -> length;
+		t_bind[i] . length = (unsigned long *)&t_parameter_value -> length;
+
+		if (t_parameter_value -> isbinary)
+			t_bind[i] . buffer_type = MYSQL_TYPE_BLOB;
+		else
+			t_bind[i] . buffer_type = MYSQL_TYPE_STRING;
+	}
+
+	bool t_result;
+	t_result = (mysql_stmt_bind_param(p_statement, t_bind) == 0);
+	return t_result;
+}
+
 void DBConnection_MYSQL::getTables(char *buffer, int *bufsize)
 {
 	char tsql[] = "SHOW tables";

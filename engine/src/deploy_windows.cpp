@@ -35,8 +35,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "deploy.h"
 
-#include <stddef.h>
-
 constexpr uint32_t kAddressToPEAddress = 60;
 constexpr uint32_t kPEAddressSize = 4;
 constexpr uint32_t kMagicOffset = 0x18;
@@ -52,7 +50,7 @@ constexpr uint16_t kHeaderMagic64 = 0x20b;
 //
 
 #ifndef FIELD_OFFSET
-#define FIELD_OFFSET(type, field)    ((LONG)offsetof(type, field))
+#define FIELD_OFFSET(type, field)    ((LONG)(intptr_t)&(((type *)0)->field))
 #endif
 
 // Defining common types for 32 and 64 bit

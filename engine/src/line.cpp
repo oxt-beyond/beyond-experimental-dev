@@ -329,9 +329,9 @@ void OXTLine::setscents(OXTBlock *bptr)
         m_leading = t_leading;
 }
 
-int32_t OXTLine::getdirtywidth()
+uint2 OXTLine::getdirtywidth()
 {
-	return OXTFieldPlaceFromReal(dirtywidth);
+	return OXTRealToInteger<uint2>(dirtywidth);
 }
 
 void OXTLine::clean()
@@ -352,10 +352,10 @@ void OXTLine::GetRange(findex_t &i, findex_t &l)
 	l = j + l - i;
 }
 
-int32_t OXTLine::getwidth()
+uint2 OXTLine::getwidth()
 {
     // AL-2014-10-21: [[ Bug 13403 ]] Returned line width as integer needs to be rounded up
-	return OXTFieldPlaceFromReal(ceil(width));
+	return OXTRealToInteger<uint2>(ceil(width));
 }
 
 coord_t OXTLine::GetAscent() const
@@ -378,14 +378,9 @@ coord_t OXTLine::GetHeight() const
     return GetAscent() + GetDescent() + GetLeading();
 }
 
-int32_t OXTLine::GetHeightInParagraph(uint2 p_fixed_height) const
-{
-    return p_fixed_height != 0 ? p_fixed_height : OXTFieldPlaceFromReal(ceilf(GetHeight()));
-}
-
 // MW-2012-02-10: [[ FixedTable ]] In fixed-width table mode the paragraph needs to
 //   explicitly set the width of the table.
-void OXTLine::setwidth(int32_t p_new_width)
+void OXTLine::setwidth(uint2 p_new_width)
 {
 	width = p_new_width;
 }
@@ -482,7 +477,7 @@ void OXTLine::SegmentLine()
     }
 }
 
-int32_t OXTLine::CalculateTabPosition(uindex_t p_which_tab, int32_t p_from_position)
+int16_t OXTLine::CalculateTabPosition(uindex_t p_which_tab, int16_t p_from_position)
 {
     // No tabs means the beginning of the line
     if (p_which_tab == 0)
@@ -497,7 +492,7 @@ int32_t OXTLine::CalculateTabPosition(uindex_t p_which_tab, int32_t p_from_posit
     parent->gettabs(t_tabs, t_numtabs, t_fixed_tabs);
     
     // What is the line offset for the beginning of this segment?
-    int64_t t_segment_pos = 0;
+    uint16_t t_segment_pos = 0;
     if (t_fixed_tabs)
     {
         if (p_which_tab < t_numtabs)
@@ -519,7 +514,7 @@ int32_t OXTLine::CalculateTabPosition(uindex_t p_which_tab, int32_t p_from_posit
             
             // There have been (t_segments - t_numtabs) tabs beyond the last
             // fixed tabstop
-            t_segment_pos = t_tabs[t_numtabs - 1] + ((int64_t)p_which_tab + 1 - t_numtabs) * t_diff;
+            t_segment_pos = t_tabs[t_numtabs - 1] + ((p_which_tab+1) - t_numtabs) * t_diff;
         }
         
         // If the position of the current tab co-incides with the last x position then
@@ -563,7 +558,7 @@ int32_t OXTLine::CalculateTabPosition(uindex_t p_which_tab, int32_t p_from_posit
 			t_segment_pos += 1;
     }
     
-    return (int32_t)OXTMin(t_segment_pos, (int64_t)kOXTFieldFarthestPlace);
+    return t_segment_pos;
 }
 
 intenum_t OXTLine::CalculateTabAlignment(uindex_t p_which_tab)
@@ -587,12 +582,12 @@ void OXTLine::NoFlowLayout()
     OXTAssert(test == NULL);
 }
 
-OXTLine *OXTLine::Fit(int32_t p_linewidth)
+OXTLine *OXTLine::Fit(int16_t p_linewidth)
 {
     return DoLayout(true, p_linewidth);
 }
 
-OXTLine *OXTLine::DoLayout(bool p_flow, int32_t p_linewidth)
+OXTLine *OXTLine::DoLayout(bool p_flow, int16_t p_linewidth)
 {
     m_word_too_wide = false;
 
@@ -617,8 +612,8 @@ OXTLine *OXTLine::DoLayout(bool p_flow, int32_t p_linewidth)
     do
     {
         // Get the starting position for this segment
-        int32_t t_segment_pos;
-        t_segment_pos = CalculateTabPosition(t_segments, OXTFieldPlaceFromReal(ceilf(t_last_segment_end)));
+        int16_t t_segment_pos;
+        t_segment_pos = CalculateTabPosition(t_segments, OXTRealToInteger<int16_t>(ceilf(t_last_segment_end)));
         
         // Set the alignment of the segment.
         // This is done early to ensure all segments have an alignment set.
@@ -642,7 +637,7 @@ OXTLine *OXTLine::DoLayout(bool p_flow, int32_t p_linewidth)
 
         // Position at which the next segment will be placed
         coord_t t_next_segment_pos;
-        t_next_segment_pos = CalculateTabPosition(t_segments + 1, OXTFieldPlaceFromReal(t_segment_pos + ceilf(t_segment_width)));
+        t_next_segment_pos = CalculateTabPosition(t_segments + 1, OXTRealToInteger<int16_t>(t_segment_pos + ceilf(t_segment_width)));
         
         // The last segment of the line should be no larger than its contents
         // (because it doesn't contain the whitespace of another tab) unless it
@@ -661,9 +656,10 @@ OXTLine *OXTLine::DoLayout(bool p_flow, int32_t p_linewidth)
         
         // Tell the segment its boundaries. If the line is right-to-left, some
         // post-processing will be required to fix up the boundaries.
-        int32_t t_left, t_right, t_top, t_bottom;
+        int16_t t_left, t_right, t_top, t_bottom;
+        // (A line can be wider than an int16_t goes, and its last bits are taken then)
         t_left = t_segment_pos;
-        t_right = OXTFieldPlaceFromReal(ceilf(t_next_segment_pos));
+        t_right = OXTRealToInteger<int16_t>(ceilf(t_next_segment_pos));
         t_top = 0;
         t_bottom = 0;
         sgptr->SetBoundaries(t_left, t_right, t_top, t_bottom);
@@ -685,9 +681,9 @@ OXTLine *OXTLine::DoLayout(bool p_flow, int32_t p_linewidth)
         sgptr = firstsegment;
         do
         {
-            int32_t t_left, t_right, t_top, t_bottom;
-            t_left = OXTFieldPlaceFromReal(width - sgptr->GetRight());
-            t_right = OXTFieldPlaceFromReal(width - sgptr->GetLeft());
+            int16_t t_left, t_right, t_top, t_bottom;
+            t_left = OXTRealToInteger<int16_t>(width - sgptr->GetRight());
+            t_right = OXTRealToInteger<int16_t>(width - sgptr->GetLeft());
             t_top = 0;
             t_bottom = 0;
             sgptr->SetBoundaries(t_left, t_right, t_top, t_bottom);
@@ -709,11 +705,11 @@ OXTLine *OXTLine::DoLayout(bool p_flow, int32_t p_linewidth)
                 break;
                 
             case kOXTParagraphTextAlignCenter:
-                m_offset = OXTFieldPlaceFromReal((p_linewidth - width) / 2);
+                m_offset = OXTRealToInteger<int16_t>((p_linewidth - width) / 2);
                 break;
                 
             case kOXTParagraphTextAlignRight:
-                m_offset = OXTFieldPlaceFromReal(p_linewidth - width);
+                m_offset = OXTRealToInteger<int16_t>(p_linewidth - width);
                 break;
         }
     }

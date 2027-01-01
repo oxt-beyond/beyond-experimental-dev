@@ -20,7 +20,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 // Common exports for drivers, containing default implementations of abstract classes exported by revDB
 #include "dbdriver.h"
-#include <limits.h>
 #include <stdlib.h>
 
 #include <revolution/owned.h>
@@ -110,8 +109,7 @@ public:
 
 	// Ensure that there is at least p_amount bytes beyond the frontier. Once this has failed for
 	// want of memory it always does, so only the last call has to be looked at.
-	// (The length of a query goes on in an int, so for more than that there is no memory either)
-	bool ensure(size_t p_amount);
+	bool ensure(int p_amount);
 
 	// What was to be added could not be made, for want of memory. As if 'ensure' had failed.
 	void setFailed(void);
@@ -126,7 +124,7 @@ public:
 	void advance(int p_count);
 
 	// Append the given bytes to the buffer
-	bool append(const char *p_bytes, size_t p_length);
+	bool append(const char *p_bytes, int p_length);
 
 	// Get a pointer to next position
 	char *getFrontier(void);
@@ -154,20 +152,15 @@ inline DBBuffer::~DBBuffer(void)
 	free(m_base);
 }
 
-inline bool DBBuffer::ensure(size_t p_amount)
+inline bool DBBuffer::ensure(int p_amount)
 {
 	if (m_failed)
 		return false;
 
-	if ((size_t)(m_limit - m_frontier) < p_amount)
+	if (m_limit - m_frontier < p_amount)
 	{
 		size_t t_used, t_capacity;
 		t_used = m_frontier - m_base;
-		if (p_amount > INT_MAX - 255 - t_used)
-		{
-			m_failed = true;
-			return false;
-		}
 		t_capacity = (t_used + p_amount + 255) & ~(size_t)255;
 
 		char *t_new_base;
@@ -221,25 +214,22 @@ inline void DBBuffer::advance(int p_count)
 	m_frontier += p_count;
 }
 
-inline bool DBBuffer::append(const char *p_bytes, size_t p_count)
+inline bool DBBuffer::append(const char *p_bytes, int p_count)
 {
 	if (!ensure(p_count))
 		return false;
 	memcpy(m_frontier, p_bytes, p_count);
-	advance((int)p_count);
+	advance(p_count);
 	return true;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
 
-class CDBConnection: public DBConnection3
+class CDBConnection: public DBConnection2
 {
 public:
 	CDBConnection();
 	virtual ~CDBConnection();
-
-	// (For the databases that are no files, whose version is 2)
-	Bool connectToFile(const char *, char **args, int numargs) { return connect(args, numargs); }
 
 	DBList *getCursorList();
 	int getConnectionType();

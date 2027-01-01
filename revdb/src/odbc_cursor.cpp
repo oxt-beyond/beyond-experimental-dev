@@ -64,17 +64,19 @@ Bool DBCursor_ODBC::open(DBConnection *p_connection, SQLHSTMT p_statement, int p
 	connection = p_connection;
 	ODBC_res = p_statement;
 
-	SQLSMALLINT t_column_count = 0;
+	SQLSMALLINT t_column_count;
 	SQLNumResultCols(ODBC_res, &t_column_count);
 
 	// OK-2007-08-17 : Query the driver first to determine whether the row count
 	// is available, if not the row count should be set to -1.
-	SQLUINTEGER t_cursor_attributes = 0;
+	SQLUINTEGER t_cursor_attributes;
 	SQLGetInfoA(((DBConnection_ODBC *)p_connection)->getHDBC(), SQL_STATIC_CURSOR_ATTRIBUTES2, &t_cursor_attributes, 0, NULL);
 
-	SQLLEN t_row_count = -1;
+	SQLLEN t_row_count;
 	if (t_cursor_attributes & SQL_CA2_CRC_EXACT)
 		SQLRowCount(ODBC_res, &t_row_count);
+	else
+		t_row_count = -1;	
 
 	fieldCount = t_column_count;
 	recordCount = t_row_count;
@@ -657,7 +659,7 @@ char *DBCursor_ODBC::getErrorMessage()
     DBConnection_ODBC * odbcconn = (DBConnection_ODBC *)connection;
     SQLRETURN err = SQLErrorA(odbcconn->getHENV(), odbcconn->getHDBC(), ODBC_res, NULL, &error, (SQLCHAR *)errmsg, SQL_MAX_MESSAGE_LENGTH-1, &errormsgsize);
     
-    if (SQL_SUCCEEDED(err))
+    if (err == SQL_SUCCESS)
 		return errmsg;
     else
         return (char *)DBNullValue;

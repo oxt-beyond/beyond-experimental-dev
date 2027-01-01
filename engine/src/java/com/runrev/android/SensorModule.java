@@ -14,10 +14,6 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
-/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
-   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
-   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
-
 package com.runrev.android;
 
 import android.content.*;
@@ -302,11 +298,8 @@ class SensorModule
                 m_location_manager.requestLocationUpdates(0, 0, t_criteria, m_location_listener, null);
                 m_registered = true;
             }
-            // OXT-Beyond: (it may not, or nothing on this device knows the place. Android also gets
-            // here by itself, when the app comes back, and ended it for the latter)
-            catch (RuntimeException e)
+            catch (SecurityException e)
             {
-                Log.w("revandroid", "can't track the location", e);
             }
             
             return m_registered;
@@ -379,9 +372,7 @@ class SensorModule
 			if (t_result && m_last_location != null)
 				m_engine.post(new Runnable() {
 					public void run() {
-						// (Nobody may track any more by now)
-						if (m_last_location != null)
-							onLocationChanged(m_last_location);
+						onLocationChanged(m_last_location);
 					}
 				});
 			return t_result;

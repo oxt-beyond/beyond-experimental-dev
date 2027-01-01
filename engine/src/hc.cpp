@@ -1948,7 +1948,9 @@ OXTStack *OXTHcplte::build(OXTHcstak *hcsptr, OXTStack *p_main)
 	}
 	if (t_pict == NULL || t_pict->pixels == NULL)
 	{
-		hcstat_append("Not converting PLTE id %5d \"%@\": no PICT %d", id, m_name, t_pict_id);
+		OXTAutoStringRefAsCString t_name_str;
+		OXTMust(t_name_str.Lock(OXTNameGetString(m_name)));
+		hcstat_append("Not converting PLTE id %5d \"%s\": no PICT %d", id, *t_name_str, t_pict_id);
 		return NULL;
 	}
 
@@ -2668,9 +2670,9 @@ OXTGroup *OXTHcbkgd::build(OXTHcstak *hcsptr, OXTStack *sptr)
 	return gptr;
 }
 
-OXTHcstak::OXTHcstak(OXTStringRef p_path)
+OXTHcstak::OXTHcstak(char *inname)
 	: rect(kOXTEmptyRectangle),
-	  name(OXTValueRetain(p_path)),
+	  name(inname),
 	  script(nullptr),
 	  fullbuffer(nullptr),
 	  buffer(nullptr),
@@ -2701,7 +2703,7 @@ OXTHcstak::OXTHcstak(OXTStringRef p_path)
 	  pictures(nullptr),
 	  palettes(nullptr),
 	  addcolors(nullptr),
-	  path(OXTValueRetain(p_path)),
+	  path(nullptr),
 	  resourcelist(nullptr),
 	  externallist(nullptr),
 	  forksource(nullptr)
@@ -2710,11 +2712,11 @@ OXTHcstak::OXTHcstak(OXTStringRef p_path)
 
 OXTHcstak::~OXTHcstak()
 {
-	OXTValueRelease(name);
 	OXTValueRelease(path);
 	OXTValueRelease(resourcelist);
 	OXTValueRelease(externallist);
 	OXTValueRelease(forksource);
+	delete[] name;
 	delete[] script;
 	delete[] fullbuffer;
 	delete[] pages;
@@ -2786,14 +2788,6 @@ OXTHcstak::~OXTHcstak()
 		OXTHcaddcolor *aptr = addcolors->remove(addcolors);
 		delete aptr;
 	}
-}
-
-// The stack is named after the Mac file that the file holds, whose name is in MacRoman
-void OXTHcstak::setmacname(const char *p_name, uindex_t p_length)
-{
-	OXTAutoStringRef t_name;
-	if (OXTOrTellScript(hc_string(p_name, p_length, &t_name)))
-		OXTValueAssign(name, *t_name);
 }
 
 uint4 OXTHcstak::geticon(uint2 iid)
@@ -3159,8 +3153,12 @@ void OXTHcstak::readresources(const uint1 *p_fork, uint4 p_size)
 						// only the sounds this importer could not read
 						// before are named: a damaged one stays quiet
 						if (newsnd->refusal != NULL)
-							hcstat_append("Not converting snd  id %5d \"%@\": %s",
-							              id, *t_name, newsnd->refusal);
+						{
+							OXTAutoStringRefAsCString t_name_str;
+							OXTMust(t_name_str.Lock(OXTNameGetString(*t_name)));
+							hcstat_append("Not converting snd  id %5d \"%s\": %s",
+							              id, *t_name_str, newsnd->refusal);
+						}
 						delete newsnd;
 					}
 				}
@@ -3177,10 +3175,14 @@ void OXTHcstak::readresources(const uint1 *p_fork, uint4 p_size)
 						OXTValueAssign(t_pict->m_name, *t_name);
 						t_pict->appendto(pictures);
 						if (t_skipped != 0)
-							hcstat_append("PICT id %5d \"%@\": not drawn:%s%s%s", id, *t_name,
+						{
+							OXTAutoStringRefAsCString t_name_str;
+							OXTMust(t_name_str.Lock(OXTNameGetString(*t_name)));
+							hcstat_append("PICT id %5d \"%s\": not drawn:%s%s%s", id, *t_name_str,
 							              (t_skipped & kHCPictSkippedText) ? " text" : "",
 							              (t_skipped & kHCPictSkippedQuickTime) ? " QuickTime image" : "",
 							              (t_skipped & (kHCPictSkippedUnknown | kHCPictSkippedPattern)) ? " other operations" : "");
+						}
 						break;
 					}
 					delete t_pict;
@@ -3230,8 +3232,12 @@ void OXTHcstak::readresources(const uint1 *p_fork, uint4 p_size)
 				goto not_converted;
 			not_converted:
 			default:
-				hcstat_append("Not converting %4.4s id %5d \"%@\"",
-				              (char *)&t_map[t_entry], id, *t_name);
+                {
+                    OXTAutoStringRefAsCString t_name_str;
+                    OXTMust(t_name_str.Lock(OXTNameGetString(*t_name)));
+                    hcstat_append("Not converting %4.4s id %5d \"%s\"",
+                                  (char *)&t_map[t_entry], id, *t_name_str);
+                }
 				break;
 			}
 		}
@@ -3388,7 +3394,9 @@ bool OXTHcstak::readresourcefile(OXTStringRef p_path, bool p_log)
 		OXTAutoStringRef t_source;
 		if (p_log)
 		{
-			hcstat_append("Reading the resource fork from %@ (%s)", p_path, t_kind);
+			OXTAutoStringRefAsCString t_path_str;
+			OXTMust(t_path_str.Lock(p_path));
+			hcstat_append("Reading the resource fork from %s (%s)", *t_path_str, t_kind);
 			if (OXTStringFormat(&t_source, "%@ (%s)", p_path, t_kind))
 				OXTValueAssign(forksource, *t_source);
 		}
@@ -3541,7 +3549,11 @@ IO_stat OXTHcstak::read(IO_handle stream)
 		break;
 	case HC_MACBIN:
 		{
-			setmacname(&header[2], strnlen(&header[2], OXTU_min((uint1)header[1], 63)));
+			delete[] name;
+			uint1 t_name_length = (uint1)header[1] > 63 ? 63 : (uint1)header[1];
+			name = new (nothrow) char[t_name_length + 1];
+			memcpy(name, &header[2], t_name_length);
+			name[t_name_length] = '\0';
 			t_data_size = hc_get_uint4(&header[83]);
 			t_rsrc_size = hc_get_uint4(&header[87]);
 			uint4 roffset = (128 + t_data_size + 127) & ~127U;
@@ -3572,8 +3584,12 @@ IO_stat OXTHcstak::read(IO_handle stream)
 			    && t_real_name_size != 0)
 			{
 				// named after the Mac file inside it, as a MacBinary file is
-				const char *t_mac_name = (const char *)t_real_name;
-				setmacname(t_mac_name, strnlen(t_mac_name, OXTU_min(t_real_name_size, 63U)));
+				if (t_real_name_size > 63)
+					t_real_name_size = 63;
+				delete[] name;
+				name = new (nothrow) char[t_real_name_size + 1];
+				memcpy(name, t_real_name, t_real_name_size);
+				name[t_real_name_size] = '\0';
 			}
 		}
 		break;
@@ -3594,8 +3610,8 @@ IO_stat OXTHcstak::read(IO_handle stream)
 				delete[] t_file;
 				return IO_ERROR;
 			}
-			setmacname(t_name, strlen(t_name));
-			delete[] t_name;
+			delete[] name;
+			name = t_name;
 			t_data = t_decoded_data;
 			t_rsrc = t_decoded_rsrc;
 		}
@@ -3884,21 +3900,28 @@ static void hc_collect_ids(OXTControl *p_controls, OXTAutoArray<HCIdUse> &x_ids)
 	while (t_control != p_controls);
 }
 
-static const char *hc_kind_of(OXTObject *p_object, OXTGroup *p_icons, OXTGroup *p_cursors)
+static void hc_describe(OXTObject *p_object, OXTGroup *p_icons, OXTGroup *p_cursors, char *r_buffer, size_t p_size)
 {
+	OXTAutoStringRefAsCString t_name;
+	OXTMust(t_name.Lock(OXTNameGetString(p_object->getname())));
+	const char *t_kind;
 	if (p_object->getparent() == p_icons && p_icons != NULL)
-		return "ICON";
-	if (p_object->getparent() == p_cursors && p_cursors != NULL)
-		return "CURS";
-	switch (p_object->gettype())
+		t_kind = "ICON";
+	else if (p_object->getparent() == p_cursors && p_cursors != NULL)
+		t_kind = "CURS";
+	else
 	{
-	case CT_CARD: return "card";
-	case CT_GROUP: return "group";
-	case CT_BUTTON: return "button";
-	case CT_FIELD: return "field";
-	case CT_IMAGE: return "image";
-	default: return "object";
+		switch (p_object->gettype())
+		{
+		case CT_CARD: t_kind = "card"; break;
+		case CT_GROUP: t_kind = "group"; break;
+		case CT_BUTTON: t_kind = "button"; break;
+		case CT_FIELD: t_kind = "field"; break;
+		case CT_IMAGE: t_kind = "image"; break;
+		default: t_kind = "object"; break;
+		}
 	}
+	snprintf(r_buffer, p_size, "%s \"%s\"", t_kind, *t_name);
 }
 
 static void hc_report_id_clashes(OXTStack *p_stack, OXTGroup *p_icons, OXTGroup *p_cursors)
@@ -3931,9 +3954,10 @@ static void hc_report_id_clashes(OXTStack *p_stack, OXTGroup *p_icons, OXTGroup 
 			bool t_other_is_bitmap = t_other_parent != NULL && (t_other_parent == p_icons || t_other_parent == p_cursors);
 			if (t_other_is_bitmap && j < i)
 				continue;
-			hcstat_append("Warning: %s \"%@\" and %s \"%@\" have the same id, %u",
-			              hc_kind_of(t_ids[i].object, p_icons, p_cursors), t_ids[i].object->getname(),
-			              hc_kind_of(t_ids[j].object, p_icons, p_cursors), t_ids[j].object->getname(), t_ids[i].id);
+			char t_this[300], t_that[300];
+			hc_describe(t_ids[i].object, p_icons, p_cursors, t_this, sizeof(t_this));
+			hc_describe(t_ids[j].object, p_icons, p_cursors, t_that, sizeof(t_that));
+			hcstat_append("Warning: %s and %s have the same id, %u", t_this, t_that, t_ids[i].id);
 		}
 	}
 }
@@ -4281,14 +4305,13 @@ OXTStack *OXTHcstak::build()
 	sptr->cards = NULL;
 	sptr->curcard = NULL;
 	sptr->flags |= F_HC_STACK | F_HC_ADDRESSING | F_DYNAMIC_PATHS;
-	uindex_t t_start = 0;
-	if (OXTStringLastIndexOfChar(name, PATH_SEPARATOR, UINDEX_MAX, kOXTStringOptionCompareExact, t_start))
-		t_start += 1;
-	OXTAutoStringRef t_leaf;
-	OXTNewAutoNameRef t_name;
-	if (OXTOrTellScript(OXTStringCopySubstring(name, OXTRangeMakeMinMax(t_start, OXTStringGetLength(name)), &t_leaf) &&
-	                    OXTNameCreate(*t_leaf, &t_name)))
-		sptr->setname(*t_name);
+	const char *tname = strrchr(name, PATH_SEPARATOR);
+	if (tname != NULL)
+		tname += 1;
+	else
+		tname = name;
+	sptr->setname_cstring(tname);
+	delete[] name;
 	if (script != NULL)
 	{
 		OXTAutoStringRef t_script;
@@ -4297,7 +4320,7 @@ OXTStack *OXTHcstak::build()
 		delete[] script;
 		sptr->m_script.DeleteHandlers();
 	}
-	script = NULL;
+	name = script = NULL;
 	sptr->rect = rect;
 	// MW-2012-02-17: [[ LogFonts ]] Set the font attributes of the object.
 	sptr -> setfontattrs(OXTSTR(HC_DEFAULT_TEXT_FONT), HC_DEFAULT_TEXT_SIZE, FA_DEFAULT_STYLE);
@@ -4381,8 +4404,23 @@ IO_stat hc_import(OXTStringRef name, IO_handle stream, OXTStack *&sptr)
 	s_hc_instruments = 0;
 	OXTHyperCardSetImportStatus(kOXTEmptyString);
 
-    OXTHcstak *hcstak = new (nothrow) OXTHcstak(name);
-	hcstat_append("Loading stack %@...", name);
+    char* t_cname;
+    if(!OXTStringConvertToCString(name, t_cname))
+		return IO_ERROR;
+	// The importer frees its names with delete[], so hand it one from new[].
+	char *t_name = hc_make<char>(strlen(t_cname) + 1);
+	if (t_name == NULL)
+	{
+		OXTMemoryDeleteArray(t_cname);
+		return IO_ERROR;
+	}
+	strcpy(t_name, t_cname);
+	OXTMemoryDeleteArray(t_cname);
+	
+    OXTHcstak *hcstak = new (nothrow) OXTHcstak(t_name);
+	// the file's path as given, to look for its resource fork beside it
+	hcstak->path = OXTValueRetain(name);
+	hcstat_append("Loading stack %s...", t_name);
 	uindex_t startlen = OXTStringGetLength(s_import_status);
 	IO_stat stat;
 	if ((stat = hcstak->read(stream)) == IO_NORMAL)

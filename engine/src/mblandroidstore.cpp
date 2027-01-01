@@ -485,8 +485,7 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doPurchaseStateChanged(JNI
     OXTAutoStringRef t_signed_data;
     OXTAutoStringRef t_signature;
     
-    t_success = OXTAndroidEngineIsOpen() && \
-    OXTJavaStringToStringRef(env, notificationId, &t_notification_id) && \
+    t_success = OXTJavaStringToStringRef(env, notificationId, &t_notification_id) && \
     OXTJavaStringToStringRef(env, productId, &t_product_id) && \
     OXTJavaStringToStringRef(env, orderId, &t_order_id) && \
     OXTJavaStringToStringRef(env, developerPayload, &t_developer_payload) && \
@@ -548,7 +547,7 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doConfirmNotificationRespo
     OXTLog("doConfirmNotificationResponse(purchaseId=%d, responseCode=%d", purchaseId, responseCode);
     OXTPurchase *t_purchase = NULL;
     
-    if (OXTAndroidEngineIsOpen() && OXTPurchaseFindById(purchaseId, t_purchase))
+    if (OXTPurchaseFindById(purchaseId, t_purchase))
     {
         if (responseCode == RESULT_OK)
         {
@@ -583,7 +582,7 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doRequestPurchaseResponse(
     
     OXTPurchase *t_purchase = NULL;
     
-    if (OXTAndroidEngineIsOpen() && OXTPurchaseFindById(purchaseId, t_purchase))
+    if (OXTPurchaseFindById(purchaseId, t_purchase))
     {
         OXTAndroidPurchase *t_android_data = (OXTAndroidPurchase*)t_purchase->platform_data;
         if (responseCode == RESULT_OK)
@@ -631,7 +630,7 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doProductDetailsResponse(J
 
     OXTAutoStringRef t_product_id;
     
-    t_success = OXTAndroidEngineIsOpen() && OXTJavaStringToStringRef(env, productId, &t_product_id);
+    t_success = OXTJavaStringToStringRef(env, productId, &t_product_id);
     if (t_success)
         t_success = OXTStorePostProductRequestResponse(*t_product_id);
 }
@@ -644,7 +643,7 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doProductDetailsError(JNIE
     OXTAutoStringRef t_product_id;
     OXTAutoStringRef t_error;
     
-    t_success = OXTAndroidEngineIsOpen() && OXTJavaStringToStringRef(env, productId, &t_product_id) && OXTJavaStringToStringRef(env, error, &t_error);
+    t_success = OXTJavaStringToStringRef(env, productId, &t_product_id) && OXTJavaStringToStringRef(env, error, &t_error);
     if (t_success)
         t_success = OXTStorePostProductRequestError(*t_product_id, *t_error);
 }

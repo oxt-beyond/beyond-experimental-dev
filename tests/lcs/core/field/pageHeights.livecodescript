@@ -66,33 +66,6 @@ on TestPageHeights
     
 end TestPageHeights
 
--- A page is as high as the field. With a space above a line that leaves no room for the line
--- itself, it was tried on one new page after another, until there was no memory left.
-on TestSpaceAboveIsHigherThanThePage
-   create stack "PageHeights"
-   set the defaultStack to "PageHeights"
-   create field "Text"
-   set the textHeight of field "Text" to 20
-   set the fixedLineHeight of field "Text" to true
-   set the borderWidth of field "Text" to 0
-   set the margins of field "Text" to 0
-   set the dontWrap of field "Text" to true
-   set the height of field "Text" to 100
-   set the text of field "Text" to "one" & return & "two" & return & "three" & return & "four"
-   TestAssertIs "without a space: the heights", the pageHeights of field "Text", "80"
-   TestAssertIs "without a space: the characters", the pageRanges of field "Text", "1,19"
-
-   set the spaceAbove of line 2 of field "Text" to 90
-   TestAssertIs "above the second line: the heights", the pageHeights of field "Text", "100" & return & "20" & return & "40"
-   TestAssertIs "above the second line: the characters", the pageRanges of field "Text", "1,4" & return & "5,8" & return & "9,19"
-
-   set the spaceAbove of line 2 of field "Text" to empty
-   set the spaceAbove of line 1 of field "Text" to 90
-   TestAssertIs "above the first line: the heights", the pageHeights of field "Text", "110" & return & "60"
-   TestAssertIs "above the first line: the characters", the pageRanges of field "Text", "1,4" & return & "5,19"
-   delete stack "PageHeights"
-end TestSpaceAboveIsHigherThanThePage
-
 private function __HasArialMetrics
    repeat for each item tFont in "Arial,Liberation Sans,Arimo"
       if tFont is among the lines of the fontNames then

@@ -21,6 +21,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #ifndef __OXT_FREETYPE_FONT_H__
 #define __OXT_FREETYPE_FONT_H__
 
-bool OXTFreeTypeGetFontInfoFromData(FT_Library p_library, OXTDataRef p_data, OXTStringRef &r_name, OXTStringRef &r_family, OXTCustomFontStyle &r_style, uint32_t &r_distance_from_plain);
+bool OXTFreeTypeGetFontInfoFromData(FT_Library p_library, OXTDataRef p_data, OXTStringRef &r_name, OXTStringRef &r_family, OXTCustomFontStyle &r_style);
 
 #endif //__OXT_FREETYPE_FONT_H__

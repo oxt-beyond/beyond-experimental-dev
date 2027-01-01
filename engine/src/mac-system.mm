@@ -42,9 +42,6 @@ bool OXTMacPlatformSystemStyleIsDark(void);
 
 void OXTPlatformGetSystemProperty(OXTPlatformSystemProperty p_property, OXTPlatformPropertyType p_type, void *r_value)
 {
-	// (a colour is asked for with each object that is drawn)
-	OXTPlatformAutoreleasePool t_lent;
-	
 	switch(p_property)
 	{
 		case kOXTPlatformSystemPropertyDoubleClickInterval:
@@ -169,10 +166,6 @@ static bool s_light_appearance_forced = false;
 // NSUserDefaults is cached and doesn't update when appearance changes at runtime
 static bool OXTMacPlatformAppAppearanceIsDark(void)
 {
-	// (each object that is drawn asks this, and the list of names would stay with the handler
-	// that has it drawn)
-	OXTPlatformAutoreleasePool t_lent;
-	
 	if (@available(macOS 10.14, *))
 	{
 		NSAppearance *t_appearance = [NSApp effectiveAppearance];

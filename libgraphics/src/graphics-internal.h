@@ -401,15 +401,6 @@ inline OXTGIntRectangle OXTGRectangleIntegerBounds(const OXTGRectangle &p_rect)
 	return t_bounds;
 }
 
-// The pixels that are nearest to a rectangle. (As SkRect's round, which leaves it to the
-// compiler what a number becomes that no integer has room for. A script can put a picture
-// that far away.)
-inline SkIRect OXTGSkRectRound(const SkRect& p_rect)
-{
-	return SkIRect::MakeLTRB(OXTRealToInteger<int32_t>(floorf(p_rect . fLeft + 0.5f)), OXTRealToInteger<int32_t>(floorf(p_rect . fTop + 0.5f)),
-			OXTRealToInteger<int32_t>(floorf(p_rect . fRight + 0.5f)), OXTRealToInteger<int32_t>(floorf(p_rect . fBottom + 0.5f)));
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 
 enum OXTGPixelOwnershipType

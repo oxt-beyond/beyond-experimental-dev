@@ -1273,6 +1273,42 @@ Boolean OXTCard::del(bool p_check_flag)
     return OXTObject::del(p_check_flag);
 }
 
+struct UpdateDataIdsVisitor: public OXTObjectVisitor
+{
+	unsigned int card_id;
+
+	UpdateDataIdsVisitor(unsigned int p_card_id)
+		: card_id(p_card_id)
+	{
+	}
+
+	bool OnField(OXTField *p_field)
+	{
+		if (!p_field -> getflag(F_SHARED_TEXT))
+		{
+			OXTCdata *t_data;
+			t_data = p_field -> getcarddata(0);
+			if (t_data != NULL)
+				t_data -> setid(card_id);
+		}
+
+		return true;
+	}
+
+	bool OnButton(OXTButton *p_button)
+	{
+		if (!p_button -> getflag(F_SHARED_HILITE))
+		{
+			OXTCdata *t_data;
+			t_data = p_button -> getdata(0, False);
+			if (t_data != NULL)
+				t_data -> setid(card_id);
+		}
+
+		return true;
+	}
+};
+
 void OXTCard::paste(void)
 {
 	OXTStackHandle t_stack = OXTDefaultStackGet() -> GetHandle();
@@ -1289,7 +1325,8 @@ void OXTCard::paste(void)
 
 	// Now we have a new id, make sure we update the ids of all attached non-shared
 	// data.
-	OXTCdataSetCardOfCopy(this, obj_id);
+	UpdateDataIdsVisitor t_visitor(obj_id);
+	visit(VISIT_STYLE_DEPTH_LAST, 0, &t_visitor);	
 
 	setparent(t_stack);
 	if (objptrs != NULL)

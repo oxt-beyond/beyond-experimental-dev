@@ -1186,9 +1186,7 @@ Exec_stat OXTHandleHeadingCalibrationTimeout(void *p_context, OXTParameter *p_pa
     OXTExecContext ctxt(nil, nil, nil);
 	ctxt . SetTheResultToEmpty();
     
-    // (Android has none)
     int t_timeout;
-    t_timeout = 0;
     OXTSensorGetLocationCalibrationTimeout(ctxt, t_timeout);
     OXTScriptResultSetNumber(t_timeout);
 

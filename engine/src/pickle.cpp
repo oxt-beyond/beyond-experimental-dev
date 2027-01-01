@@ -322,6 +322,45 @@ void OXTObject::pickle(OXTObject *p_object, uint4 p_part, OXTDataRef& r_data)
 	stoppickling(t_context, r_data);
 }
 
+// This visitor iterates over all objects and does the follows:
+//   - ensures that non-shared data has the right id
+//
+struct UnpickleVisitor: public OXTObjectVisitor
+{
+	unsigned int card;
+
+	UnpickleVisitor(unsigned int p_card)
+		: card(p_card)
+	{
+	}
+
+	bool OnField(OXTField *p_field)
+	{
+		if (!p_field -> getflag(F_SHARED_TEXT))
+		{
+			OXTCdata *t_data;
+			t_data = p_field -> getcarddata(0);
+			if (t_data != NULL)
+				t_data -> setid(card);
+		}
+
+		return true;
+	}
+
+	bool OnButton(OXTButton *p_button)
+	{
+		if (!p_button -> getflag(F_SHARED_HILITE))
+		{
+			OXTCdata *t_data;
+			t_data = p_button -> getdata(0, False);
+			if (t_data != NULL)
+				t_data -> setid(card);
+		}
+
+		return true;
+	}
+};
+
 // MW-2012-03-04: [[ StackFile5500 ]] Read in an object from the given stream - it
 //   will be prepared to be attached to the given stack.
 static bool unpickle_object_from_stream(IO_handle p_stream, uint32_t p_version, OXTStack *p_stack, OXTObject*& r_object)
@@ -397,7 +436,9 @@ static bool unpickle_object_from_stream(IO_handle p_stream, uint32_t p_version, 
 		else
 			t_id = p_stack -> getcard() -> getid();
 
-		OXTCdataSetCardOfCopy(t_object, t_id);
+		UnpickleVisitor t_visitor(t_id);
+		if (!t_object -> visit(VISIT_STYLE_DEPTH_LAST, 0, &t_visitor))
+			t_success = false;
 	}
 	
 	if (t_success)

@@ -391,7 +391,7 @@ struct OXTMarkText
 		coord_t y;
 	} position;
 	void *data;
-	uindex_t length;
+	uint2 length;
 	bool unicode_override;
 	// OXT-Beyond: how drawtext was asked to draw it, which was dropped
 	bool right_to_left;

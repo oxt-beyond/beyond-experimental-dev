@@ -48,9 +48,8 @@ class OXTDispatch : public OXTObject
 	real8 starttime;
 	OXTObjectHandle menu;
 	OXTStack *panels;
-	// The current folder as the engine starts, and the engine's own (openstartup)
-	OXTAutoStringRef startdir;
-	OXTAutoStringRef enginedir;
+	char *startdir;
+	char *enginedir;
 
 	bool m_drag_end_sent;
     bool m_showing_mnemonic_underline;
@@ -97,7 +96,6 @@ public:
 	void clearmainstackschanged(void) { m_mainstacks_changed = false; }
 	void destroystack(OXTStack *sptr, Boolean needremove);
 	void clearstacks(void);
-	void setstartfolders(void);
 	Boolean openstartup(OXTStringRef name, OXTStringRef& r_outpath, IO_handle &r_stream);
 	Boolean openenv(OXTStringRef name, OXTStringRef env, OXTStringRef& r_outpath, IO_handle& r_stream, uint4 offset);
 

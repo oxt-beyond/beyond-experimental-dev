@@ -77,22 +77,6 @@ OXTSystemFonts *OXTSystemFonts::open(void)
 	return t_fonts;
 }
 
-// OXT-Beyond: Pango has the names of fonts and of their faces as UTF-8,
-//   whatever the system's encoding is, and in the user's own language where a
-//   font has one in it: many Japanese, Chinese and Korean fonts do, and the
-//   fontNames had nothing that one could read for them, nor was such a font
-//   found by what it had.
-static bool lnx_font_name(const char *p_name, OXTStringRef& r_name)
-{
-	return OXTStringCreateWithBytes((const byte_t *)p_name, p_name == nil ? 0 : strlen(p_name), kOXTStringEncodingUTF8, false, r_name);
-}
-
-static bool lnx_append_font_name(OXTListRef p_list, const char *p_name)
-{
-	OXTAutoStringRef t_name;
-	return lnx_font_name(p_name, &t_name) && OXTListAppend(p_list, *t_name);
-}
-
 OXTLinuxFonts::~OXTLinuxFonts(void)
 {
     // The font map object is owned by Pango so we don't release it
@@ -173,8 +157,9 @@ void OXTLinuxFonts::make(OXTNameRef p_family, uint2 p_size, uint2 p_style, bool 
     if (*t_family_name == nil || OXTStringIsEmpty(*t_family_name))
         t_family_name.Reset(OXTSTR(DEFAULT_TEXT_FONT));
 
-    OXTAutoStringRefAsUTF8String t_font_family;
-    // (Pango takes its own font for none)
+    OXTAutoStringRefAsSysString t_font_family;
+    // (No family has a name that the encoding of the system does not have. Pango takes its
+    // own font for none)
     const char *t_font_family_name;
     t_font_family_name = t_font_family.Lock(*t_family_name) ? *t_font_family : nil;
 
@@ -367,7 +352,7 @@ static bool lnx_get_face_names(PangoContext *p_pango, OXTListRef& r_names)
 	{
 		const char *t_family = pango_font_family_get_name(t_families[i]);
 		OXTAutoStringRef t_family_string;
-		t_success = lnx_font_name(t_family, &t_family_string) &&
+		t_success = OXTStringCreateWithSysString(t_family, &t_family_string) &&
 			OXTProperListPushElementOntoBack(*t_names, *t_family_string);
 
 		PangoFontFace **t_faces;
@@ -379,7 +364,7 @@ static bool lnx_get_face_names(PangoContext *p_pango, OXTListRef& r_names)
 			if (t_face == nil || pango_font_face_is_synthesized(t_faces[j]) || lnx_face_is_regular(t_face))
 				continue;
 			OXTAutoStringRef t_face_string, t_name;
-			t_success = lnx_font_name(t_face, &t_face_string) &&
+			t_success = OXTStringCreateWithSysString(t_face, &t_face_string) &&
 				OXTStringFormat(&t_name, "%@ %@", *t_family_string, *t_face_string) &&
 				OXTProperListPushElementOntoBack(*t_names, *t_name);
 		}
@@ -416,7 +401,7 @@ bool OXTLinuxFonts::listfaces(OXTStringRef p_name, OXTListRef& r_faces)
 	if (!OXTListCreateMutable('\n', &t_list))
 		return false;
 
-	OXTAutoStringRefAsUTF8String t_name;
+	OXTAutoStringRefAsSysString t_name;
 	if (!t_name.Lock(p_name))
 		return false;
 
@@ -445,7 +430,11 @@ bool OXTLinuxFonts::listfaces(OXTStringRef p_name, OXTListRef& r_faces)
 		pango_font_family_list_faces(t_family, &t_faces, &t_face_count);
 		for (int j = 0; t_success && j < t_face_count; j++)
 			if (!pango_font_face_is_synthesized(t_faces[j]))
-				t_success = lnx_append_font_name(*t_list, pango_font_face_get_face_name(t_faces[j]));
+			{
+				OXTAutoStringRef t_face;
+				t_success = OXTStringCreateWithSysString(pango_font_face_get_face_name(t_faces[j]), &t_face) &&
+					OXTListAppend(*t_list, *t_face);
+			}
 		g_free(t_faces);
 	}
 	g_free(t_families);
@@ -471,7 +460,7 @@ bool OXTLinuxFonts::listnames(OXTStringRef p_type, OXTListRef& r_names)
 	int t_family_count;
 	pango_context_list_families(m_pango, &t_families, &t_family_count);
 	for(int i = 0; t_success && i < t_family_count; i++)
-		t_success = lnx_append_font_name(*t_list, pango_font_family_get_name(t_families[i]));
+		t_success = OXTListAppendCString(*t_list, pango_font_family_get_name(t_families[i]));
 
 	g_free(t_families);
 
@@ -486,17 +475,13 @@ bool OXTLinuxFonts::listsizes(OXTStringRef p_name, OXTListRef& r_sizes)
 	if (!OXTListCreateMutable('\n', &t_list))
 		return false;
 
-	OXTAutoStringRefAsUTF8String t_name;
-	if (!t_name.Lock(p_name))
-		return false;
-
 	bool t_success = true;
 
 	PangoFontFamily **t_families;
 	int t_family_count;
 	pango_context_list_families(m_pango, &t_families, &t_family_count);
 	for(int i = 0; t_success && i < t_family_count; i++)
-		if (lnx_names_equal_caseless(*t_name, pango_font_family_get_name(t_families[i])))
+		if (OXTStringIsEqualToCString(p_name, pango_font_family_get_name(t_families[i]), kOXTCompareCaseless))
 		{
 			PangoFontFace **t_faces;
 			int t_face_count;
@@ -530,23 +515,18 @@ bool OXTLinuxFonts::liststyles(OXTStringRef p_name, uint2 p_size, OXTListRef& r_
 	OXTAutoListRef t_list;
 	if (!OXTListCreateMutable('\n', &t_list))
 		return false;
-
-	OXTAutoStringRefAsUTF8String t_name;
-	if (!t_name.Lock(p_name))
-		return false;
-
 	bool t_success = true;
 	PangoFontFamily **t_families;
 	int t_family_count;
 	pango_context_list_families(m_pango, &t_families, &t_family_count);
 	for(int i = 0; t_success && i < t_family_count; i++)
-		if (lnx_names_equal_caseless(*t_name, pango_font_family_get_name(t_families[i])))
+		if (OXTStringIsEqualToCString(p_name, pango_font_family_get_name(t_families[i]), kOXTCompareCaseless))
 		{
 			PangoFontFace **t_faces;
 			int t_face_count;
 			pango_font_family_list_faces(t_families[i], &t_faces, &t_face_count);
 			for(int i = 0; t_success && i < t_face_count; i++)
-				t_success = lnx_append_font_name(*t_list, pango_font_face_get_face_name(t_faces[i]));
+				t_success = OXTListAppendCString(*t_list, pango_font_face_get_face_name(t_faces[i]));
 			g_free(t_faces);
 		}
 

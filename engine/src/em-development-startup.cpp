@@ -57,7 +57,13 @@ IO_stat OXTDispatch::startup(void)
 	// set up image cache before the first stack is opened
 	OXTCachedImageRep::init();
 
-	setstartfolders();
+	startdir = OXTS_getcurdir();
+	OXTMust(OXTStringConvertToCString(OXTStartupGetEnginePath(), enginedir));
+	char *eptr = strrchr(enginedir, PATH_SEPARATOR);
+	if (eptr != NULL)
+		*eptr = '\0';
+	else
+		*enginedir = '\0';
 
 	// The licence the desktop's environment stack sets (licenseUnlock in
 	// environment/stackbehavior.livecodescript): community, which

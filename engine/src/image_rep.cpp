@@ -93,11 +93,6 @@ OXTLoadableImageRep::OXTLoadableImageRep()
 OXTLoadableImageRep::~OXTLoadableImageRep()
 {
 	ReleaseFrames();
-
-	// (ReleaseFrames leaves these where there are no others: when only the
-	// durations of the frames were asked for)
-	OXTImageFreeFrames(m_bitmap_frames, m_frame_count);
-
 	OXTMemoryDeleteArray(m_frame_durations);
 }
 
@@ -238,22 +233,11 @@ bool OXTLoadableImageRep::EnsureFrames()
 	
 	t_success = LoadImageFrames(t_frames, t_frame_count, t_premultiplied);
 	
-	// (A file can have got another picture since its header was read. Then the
-	// durations are those of other frames)
-	if (t_success && t_frame_count != m_frame_count)
-	{
-		OXTMemoryDeleteArray(m_frame_durations);
-		m_frame_durations = nil;
-		m_have_frame_durations = false;
-	}
-
 	if (t_success)
 	{
 		if (t_premultiplied)
 		{
 			t_success = ConvertToOXTGFrames(t_frames, t_frame_count, t_premultiplied);
-			if (!t_success)
-				OXTImageFreeFrames(t_frames, t_frame_count);
 		}
 		else
 		{
@@ -284,15 +268,19 @@ bool OXTLoadableImageRep::EnsureImageFrames()
 	if (m_frames != nil)
 		return true;
 	
-	if (ConvertToOXTGFrames(m_bitmap_frames, m_frame_count, m_frames_premultiplied))
-		return true;
+	bool t_success;
+	t_success = true;
 	
-	// (The frames before the one that failed have given their pixels away. All
-	// of them are read again when they are asked for the next time)
-	OXTImageFreeFrames(m_bitmap_frames, m_frame_count);
-	m_bitmap_frames = nil;
+	if (t_success)
+		t_success = ConvertToOXTGFrames(m_bitmap_frames, m_frame_count, m_frames_premultiplied);
 	
-	return false;
+	if (t_success)
+	{
+		OXTImageFreeFrames(m_bitmap_frames, m_frame_count);
+		m_bitmap_frames = nil;
+	}
+	
+	return t_success;
 }
 
 bool OXTImageBitmapCreateWithPixels(void *p_pixels, uint32_t p_stride, uint32_t p_width, uint32_t p_height, OXTImageBitmap *&r_bitmap)
@@ -372,62 +360,24 @@ bool OXTLoadableImageRep::EnsureBitmapFrames()
 	if (m_bitmap_frames != nil)
 		return true;
 	
-	if (!m_frames_premultiplied)
-	{
-		OXTBitmapFrame *t_frames = nil;
-		uindex_t t_frame_count = 0;
-		bool t_premultiplied;
-
-		// (Frames that are made from those of another picture bring these into
-		// the cache, which may let go of the image frames here to make room)
-		m_lock_count++;
-		bool t_loaded = LoadImageFrames(t_frames, t_frame_count, t_premultiplied);
-		m_lock_count--;
-
-		if (!t_loaded)
-			return false;
-
-		if (IsLikeImageFrames(t_frames, t_frame_count))
-		{
-			m_bitmap_frames = t_frames;
-			return true;
-		}
-
-		// The file has got another picture since the image frames were made
-		// from it. Those are what is shown, and what the size and the number
-		// of frames belong to: the bitmaps are made from them.
-		OXTImageFreeFrames(t_frames, t_frame_count);
-	}
-
-	return convert_to_mcbitmapframes(m_frames, m_frame_durations, m_frame_count, m_bitmap_frames);
-}
-
-// Whether the bitmaps are as many as the image frames, and of their sizes
-bool OXTLoadableImageRep::IsLikeImageFrames(const OXTBitmapFrame *p_frames, uindex_t p_frame_count) const
-{
-	if (p_frame_count != m_frame_count)
-		return false;
-
-	for (uindex_t i = 0; i < p_frame_count; i++)
-	{
-		if (p_frames[i].image->width != uindex_t(OXTGImageGetWidth(m_frames[i].image))
-		    || p_frames[i].image->height != uindex_t(OXTGImageGetHeight(m_frames[i].image)))
-			return false;
-	}
-
-	return true;
+	if (m_frames_premultiplied)
+		return convert_to_mcbitmapframes(m_frames, m_frame_durations, m_frame_count, m_bitmap_frames);
+	else
+		return LoadImageFrames(m_bitmap_frames, m_frame_count, m_frames_premultiplied);
 }
 
 bool OXTLoadableImageRep::LockImageFrame(uindex_t p_frame, OXTGFloat p_density, OXTGImageFrame& r_frame)
 {
-	if (!EnsureImageFrames())
+	if (!EnsureHeader())
 		return false;
 	
-	// frame index check (after the frames are there: a file can have got
-	// another picture, of fewer frames, since its header was read)
+	// frame index check
 	if (p_frame >= m_frame_count)
 		return false;
     
+	if (!EnsureImageFrames())
+		return false;
+	
 	r_frame = m_frames[p_frame];
     OXTGImageRetain(r_frame . image);
     
@@ -443,11 +393,14 @@ void OXTLoadableImageRep::UnlockImageFrame(uindex_t p_index, OXTGImageFrame& p_f
 
 bool OXTLoadableImageRep::LockBitmap(uindex_t p_frame, OXTGFloat p_density, OXTImageBitmap *&r_bitmap)
 {
-	if (!EnsureBitmapFrames())
+	if (!EnsureHeader())
 		return false;
 	
-	// frame index check (as in LockImageFrame)
+	// frame index check
 	if (p_frame >= m_frame_count)
+		return false;
+	
+	if (!EnsureBitmapFrames())
 		return false;
 	
 	Retain();

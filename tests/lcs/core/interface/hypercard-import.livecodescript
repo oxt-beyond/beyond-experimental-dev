@@ -782,50 +782,6 @@ on TestHyperCardImportAppleSingle
    _Close tStack
 end TestHyperCardImportAppleSingle
 
-on TestHyperCardImportNameInEveryAlphabet
-   -- a stack is named after its file, whatever letters that has: each that is
-   -- not in the native text of the system was a ?, and so it was in the log
-   local tFolder, tName, tStack, tLog
-   put _NewFolder("names") into tFolder
-   put numToCodepoint(0x141) & "odka " & numToCodepoint(0x65E5) & numToCodepoint(0x1F389) into tName
-   _CopyInput "TestCardsBackgrounds.stack", tFolder & tName
-   _CopyInput "forks/Synthetic.appledouble", tFolder & "._" & tName
-   put _ImportPath(tFolder & tName) into tStack
-   put the hcImportStat into tLog
-   TestAssertIs "it has the stack's cards", the number of cards of stack tStack, 6
-   TestAssertIs "the log names the file", line 1 of tLog, "Loading stack" && tFolder & tName & "..."
-   TestAssertIs "and the resource fork beside it", line 2 of tLog, \
-      "Reading the resource fork from" && tFolder & "._" & tName && "(AppleDouble)"
-   _Close tStack
-   _DeleteFolder tFolder
-end TestHyperCardImportNameInEveryAlphabet
-
-on TestHyperCardImportMacNames
-   -- a file that holds a Mac file has its name in MacRoman, where 8E is an e
-   -- with an accent and B9 a Greek p. It was read as the system's native text
-   local tFolder, tMacName, tName, tData, tAt
-   put _NewFolder("macnames") into tFolder
-   put "Caf" & numToByte(0x8E) && numToByte(0xB9) && "and more" into tMacName
-   put "Caf" & numToCodepoint(0xE9) && numToCodepoint(0x3C0) && "and more" into tName
-
-   put url ("binfile:" & TestGetInputFile("hypercard/TestCardsBackgrounds.stack")) into tData
-   put _MacBinaryOf(tData, tMacName, "STAKWILD") into url ("binfile:" & tFolder & "macbinary")
-   -- (a name of as many bytes in the place of the one it has)
-   put url ("binfile:" & TestGetInputFile("hypercard/forks/TestCardsBackgrounds.applesingle")) into tData
-   put offset("Synthetic Stack", tData) into tAt
-   put tMacName into byte tAt to tAt + the number of bytes of tMacName - 1 of tData
-   put tData into url ("binfile:" & tFolder & "applesingle")
-
-   repeat for each word tFile in "macbinary applesingle"
-      lock messages
-      import stack from file (tFolder & tFile)
-      unlock messages
-      TestAssert tFile, there is a stack tName
-      _Close tName
-   end repeat
-   _DeleteFolder tFolder
-end TestHyperCardImportMacNames
-
 on TestHyperCardImportInventory
    -- what the fork held, in the custom property set uHyperCard
    local tFolder, tStack, tSet

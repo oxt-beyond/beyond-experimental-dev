@@ -142,9 +142,7 @@ bool OXTImageLoader::EnsureHeader()
 	
     // AL-2014-09-29: [[ Bug 13353 ]] We initialize m_name to the empty string, so use OXTValueAssign here.
     OXTAutoStringRef t_name;
-	m_valid = m_header_loaded = LoadHeader(m_width, m_height, m_xhot, m_yhot, &t_name, m_frame_count, m_metadata)
-		// (The sizes of an image are signed. A picture with no pixels can say that it is larger)
-		&& m_width <= INT32_MAX && m_height <= INT32_MAX;
+	m_valid = m_header_loaded = LoadHeader(m_width, m_height, m_xhot, m_yhot, &t_name, m_frame_count, m_metadata);
     
     if (m_valid)
         OXTValueAssign(m_name, *t_name);

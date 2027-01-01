@@ -813,8 +813,12 @@ on TestCloseStack
    TestDiagnostic TestText(tReply)
    TestAssert "the stack Claude made is closed without a question", not TestIsError(tReply) and there is not a stack "mcbMadeStack" \
          and mcbTestAsked() is tAsked
-   -- (its path can have spaces in it, as the user's name can)
-   get matchText(TestText(tReply), "A copy is in (.+\.oxtstack), in case", tCopy)
+   put word -1 of TestText(tReply) into tCopy
+   if char -1 of tCopy is "," then
+      delete char -1 of tCopy
+   end if
+   put char 1 to offset(".oxtstack", TestText(tReply)) + 8 of TestText(tReply) into tCopy
+   put word -1 of tCopy into tCopy
    TestAssert "and a copy is kept", there is a file tCopy
    if there is a file tCopy then
       delete file tCopy

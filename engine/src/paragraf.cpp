@@ -1845,8 +1845,11 @@ int2 OXTParagraph::setfocus(int4 x, int4 y, uint2 fixedheight,
 	ty = computetopmargin();
 
 	OXTLine *lptr = lines;
-	int32_t theight;
-	theight = lptr->GetHeightInParagraph(fixedheight);
+	uint16_t theight;
+	if (fixedheight == 0)
+		theight = OXTRealToInteger<uint16_t>(ceilf(lptr->GetHeight()));
+	else
+		theight = fixedheight;
 	
 	// MW-2012-02-27: [[ Bug ]] We count the pixel 'ty + theight' to be part of
 	//   the next line, so loop until >= rather than >.
@@ -1854,7 +1857,8 @@ int2 OXTParagraph::setfocus(int4 x, int4 y, uint2 fixedheight,
 	{
 		ty += theight;
 		lptr = lptr->next();
-		theight = lptr->GetHeightInParagraph(fixedheight);
+		if (fixedheight == 0)
+            theight = OXTRealToInteger<uint16_t>(ceilf(lptr->GetHeight()));
 	};
 
 	// MW-2012-01-08: [[ ParaStyles ]] Adjust the x start taking into account

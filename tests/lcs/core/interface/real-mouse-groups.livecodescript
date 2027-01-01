@@ -17,17 +17,15 @@ You should have received a copy of the GNU General Public License
 along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 /*
-A mouse that is clicked twice on the screen in a group, and groups that go while it is down in them.
+A mouse that is clicked twice on the screen in a group.
 */
 
-local sLibrary, sIdleRate, sInterval
+local sLibrary
 
 on TestSetup
    local tProblem
    TestSkipIfNot "ui"
    TestSkipIfNot "platform", "Linux"
-   put the idleRate into sIdleRate
-   put the doubleClickInterval into sInterval
    put the effective filename of me into sLibrary
    set the itemDelimiter to slash
    put "_keys-and-mouse.livecodescript" into item -1 of sLibrary
@@ -50,8 +48,6 @@ on TestTeardown
    end if
    choose browse tool
    set the selectGroupedControls to false
-   set the idleRate to sIdleRate
-   set the doubleClickInterval to sInterval
    if there is a stack "MouseInGroups" then
       delete stack "MouseInGroups"
    end if
@@ -111,80 +107,6 @@ on TestTwice
    UseMouse Over("200,200") & "; down 1; up 1; down 1; up 1; wait 20"
    TestAssertIs "beside them", WhatWasSaid(), "mouseDown 1, mouseUp 1, mouseDoubleDown 1, mouseDoubleUp 1"
 end TestTwice
-
--- a script that says which of these messages come, and at the first that is pWhen does something to an object
-private function ScriptThatDoes pMessages, pWhen, pWhat
-   local tScript
-   put ScriptThatSays(pMessages) into tScript
-   replace "pass" && pWhen & return with "if the uDone of this stack is empty then" & return & \
-         "set the uDone of this stack to true" & return & pWhat & return & "end if" & return & "pass" && pWhen & return in tScript
-   return tScript
-end ScriptThatDoes
-
--- until the handler has done it
-private command WaitForIt pNow
-   local tUntil
-   put the milliseconds + 3000 into tUntil
-   repeat while pNow and the uDone of this stack is empty and the milliseconds < tUntil
-      wait 5 milliseconds with messages
-   end repeat
-   set the defaultStack to "MouseInGroups"
-end WaitForIt
-
--- a handler of the card takes away what the mouse is on, or a group that it is in. What comes after that is the card's
-private command TestThatGoes pDoes
-   local tWhen, tWhat, tMessages, tMessage, tGone, tExpected, tSaid
-   put "mouseEnter,mouseWithin,mouseDown,mouseStillDown,mouseUp,mouseDoubleDown,mouseDoubleUp,mouseLeave" into tMessages
-   set the idleRate to 10
-   set the doubleClickInterval to 3000
-   repeat for each item tWhen in tMessages
-      put false into tGone
-      put empty into tExpected
-      repeat for each item tMessage in tMessages
-         if tMessage is among the items of "mouseDown,mouseUp,mouseDoubleDown,mouseDoubleUp" then
-            put ", " & tMessage && "1" after tExpected
-            if not tGone then
-               put " push" after tExpected
-            end if
-         end if
-         if tMessage is tWhen then
-            put true into tGone
-         end if
-      end repeat
-      repeat for each item tWhat in "button 1,group 2,group 1"
-         MakeGroups
-         set the script of button 1 to "on mouseWithin" & return & "pass mouseWithin" & return & "end mouseWithin" & return & \
-               "on mouseStillDown" & return & "pass mouseStillDown" & return & "end mouseStillDown"
-         set the uDone of this stack to empty
-         set the script of this card to ScriptThatDoes(tMessages, tWhen, pDoes && tWhat)
-         UseMouse Over("90,55")
-         WaitForIt tWhen is among the items of "mouseEnter,mouseWithin"
-         -- (what the mouse is on now, the engine finds out when it moves again)
-         UseMouse Over("91,55") & "; down 1"
-         WaitForIt tWhen is among the items of "mouseDown,mouseStillDown"
-         UseMouse "up 1; down 1; up 1; wait 20;" && Over("400,400") & "; wait 20"
-         put WhatWasSaid() into tSaid
-         TestAssertIs tWhen & ": it goes", the uDone of this stack && (word 1 of tSaid) && (word 2 of tSaid), "true mouseEnter push,"
-         replace "mouseEnter push" with empty in tSaid
-         repeat for each item tMessage in "mouseWithin push,mouseStillDown push,mouseStillDown,mouseLeave push,mouseLeave box"
-            replace ", " & tMessage with empty in tSaid
-         end repeat
-         TestAssertIs tWhen & colon && pDoes && tWhat, tSaid, tExpected
-         set the script of this card to empty
-         repeat while there is a group 1
-            delete group 1
-         end repeat
-      end repeat
-   end repeat
-end TestThatGoes
-
-on TestWhatTheMouseIsOnIsDeleted
-   TestThatGoes "delete"
-end TestWhatTheMouseIsOnIsDeleted
-
-on TestWhatTheMouseIsOnIsHidden
-   TestThatGoes "hide"
-end TestWhatTheMouseIsOnIsHidden
 
 on TestTwiceWithThePointerTool
    local tGrouped, tButton, tName

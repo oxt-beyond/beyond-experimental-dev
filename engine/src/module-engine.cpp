@@ -232,6 +232,20 @@ extern "C" OXT_DLLEXPORT_DEF void OXTEngineEvalChildrenOfScriptObject(OXTScriptO
 	(void)OXTProperListCopy(*t_list, r_controls);
 }
 
+/* TODO[C++11] This should be "static" but MSVC2010 doesn't support
+ * using objects with internal linkage as non-type template
+ * arguments. */
+void OXTEngineFreeScriptParameters(OXTParameter* p_params)
+{
+	while(p_params != nil)
+	{
+		OXTParameter *t_param;
+		t_param = p_params;
+		p_params = p_params -> getnext();
+		delete t_param;
+	}
+}
+
 bool OXTEngineConvertToScriptParameters(OXTExecContext& ctxt, OXTProperListRef p_arguments, OXTParameter*& r_script_params)
 {
     OXTAutoCustomPointer<OXTParameter, OXTEngineFreeScriptParameters> t_params;

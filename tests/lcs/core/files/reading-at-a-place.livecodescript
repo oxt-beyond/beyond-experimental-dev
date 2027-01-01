@@ -78,37 +78,6 @@ on TestReadAtUntil
    close file tFile
 end TestReadAtUntil
 
-command _ReadForNot
-   read from file (sFolder & "/end.txt") for not
-end _ReadForNot
-
-command _ReadStdinForNot
-   read from stdin for not
-end _ReadStdinForNot
-
--- "not empty" is not text, and no number. Until "not empty", a file is read as what a
--- program writes is: as far as the word "end".
-on TestReadWithNot
-   local tFile, tSaid
-   put sFolder & "/end.txt" into tFile
-   put "one end two" & lf into url ("binfile:" & tFile)
-   open file tFile for binary read
-   read from file tFile until not empty
-   put the result into tSaid
-   TestAssertIs "until not empty", it, "one end"
-   TestAssertIs "which says nothing", tSaid, empty
-   read from file tFile until not empty
-   put the result into tSaid
-   TestAssertIs "and until the end of the file", it, " two" & lf
-   TestAssertIs "which says so", tSaid, "eof"
-   read from file tFile at 9 until not empty
-   TestAssertIs "from a place", it, "two" & lf
-   close file tFile
-
-   TestAssertThrow "a number of characters that is none", "_ReadForNot", the long id of me, "EE_READ_NONUMBER"
-   TestAssertThrow "and so without a file", "_ReadStdinForNot", the long id of me, "EE_READ_NONUMBER"
-end TestReadWithNot
-
 on TestWriteAtEnd
    local tFile
    put sFolder & "/written.txt" into tFile

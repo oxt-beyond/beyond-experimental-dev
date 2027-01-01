@@ -37,17 +37,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 // Type used to index into fields, paragraphs, blocks, etc
 typedef int32_t findex_t;
 
-// OXT-Beyond: how far the places in the text of a field go, in pixels. A paragraph can be
-// higher, and a line wider, than the 16 bits go that a place on the card is kept in. What is
-// farther away than this counts as this far: so a few such numbers can be added up, and the
-// sum has room in 32 bits.
-enum { kOXTFieldFarthestPlace = 1 << 28 };
-
-inline int32_t OXTFieldPlaceFromReal(double p_pixels)
-{
-	return OXTRealToInteger<int32_t>(OXTClamp(p_pixels, -(double)kOXTFieldFarthestPlace, (double)kOXTFieldFarthestPlace));
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 
 // MW-2012-02-20: [[ FieldExport ]] Structure representing a (flattened) para-
@@ -235,7 +224,7 @@ private:
 	int4 texty;
 	uint4 textheight;
 	// (Ask gettextwidth(): this is as wide or wider)
-	int32_t textwidth;
+	uint2 textwidth;
 	int2 indent;
 	// (With a fixedLineHeight, how far the text of each line goes up and down
 	// from its baseline. When the deepest goes further down than a line is high,
@@ -672,7 +661,7 @@ public:
 	bool parsestyledtextblock(OXTArrayRef p_block_value, OXTParagraph*& x_paragraphs);
 	bool parsestyledtextarray(OXTArrayRef p_styled_text, bool p_paragraph_break, OXTParagraph*& x_paragraphs);
 	
-	OXTCdata *&getcdata(void) {return fdata;}
+	OXTCdata *getcdata(void) {return fdata;}
 	
 	// MW-2012-01-27: [[ UnicodeChunks ]] Return the contents of the field in a native
 	//   compatible way.
@@ -1082,7 +1071,7 @@ public:
 	bool textleavesroom(void) const;
 
 	// OXT-Beyond: how wide the text is, which is as wide as its widest paragraph
-	int32_t gettextwidth(void);
+	uint2 gettextwidth(void);
 
 	// OXT-Beyond: finds out again how far down the cursor's paragraph and the first selected one are,
 	// after a paragraph above them has changed its height

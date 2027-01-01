@@ -27,7 +27,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "exec.h"
 #include "scriptcontexts.h"
-#include "engine-stop.h"
 #include "globals.h"
 #include "templateobjects.h"
 #include "stack.h"
@@ -90,7 +89,7 @@ bool OXTSystemPlayVideo(OXTStringRef p_video)
 		s_video_playing = false;
 
 	while (s_video_playing)
-		if (!OXTAndroidWaitForAnswer(true) || OXTEngineIsQuitting())
+		if (OXTscreen->wait(60.0, True, True))
 			break;
 
 	s_video_playing = false;

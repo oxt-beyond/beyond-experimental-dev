@@ -14,10 +14,6 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
-/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
-   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
-   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
-
 package com.runrev.android;
 
 import java.io.*;
@@ -65,8 +61,15 @@ public class NetworkModule
 			
 			new Thread(t_loader).start();
 		}
-		// OXT-Beyond: also what a header or a timeout that Android doesn't take gives
-		catch (Exception e)
+		catch (MalformedURLException e)
+		{
+			return false;
+		}
+		catch (URISyntaxException e)
+		{
+			return false;
+		}
+		catch (IOException e)
 		{
 			return false;
 		}
@@ -89,8 +92,15 @@ public class NetworkModule
 			
 			new Thread(t_loader).start();
 		}
-		// OXT-Beyond: also what a header or a timeout that Android doesn't take gives
-		catch (Exception e)
+		catch (MalformedURLException e)
+		{
+			return false;
+		}
+		catch (URISyntaxException e)
+		{
+			return false;
+		}
+		catch (IOException e)
 		{
 			return false;
 		}
@@ -112,7 +122,15 @@ public class NetworkModule
             
             new Thread(t_loader).start();
         }
-        catch (Exception e)
+        catch (MalformedURLException e)
+        {
+            return false;
+        }
+        catch (URISyntaxException e)
+        {
+            return false;
+        }
+        catch (IOException e)
         {
             return false;
         }

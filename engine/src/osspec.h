@@ -86,14 +86,18 @@ extern bool OXTS_pathtonative(OXTStringRef p_livecode_path, OXTStringRef& r_nati
 extern Boolean OXTS_rename(OXTStringRef oname, OXTStringRef nname);
 extern Boolean OXTS_backup(OXTStringRef oname, OXTStringRef nname);
 extern Boolean OXTS_unbackup(OXTStringRef oname, OXTStringRef nname);
+/* LEGACY */ extern bool OXTS_unlink(const char *path);
 extern Boolean OXTS_unlink(OXTStringRef path);
 // OXT-Beyond: move to the trash, and reveal in the file manager (sysspec.cpp)
 extern bool OXTS_movetotrash(OXTStringRef p_path);
 extern bool OXTS_revealfile(OXTStringRef p_path);
 extern bool OXTS_tmpnam(OXTStringRef& r_path);
+/* LEGACY */ extern const char *OXTS_tmpnam();
 extern bool OXTS_resolvepath(OXTStringRef p_path, OXTStringRef& r_resolved_path);
+/* LEGACY */ extern char *OXTS_resolvepath(const char *path);
 //extern bool OXTS_get_canonical_path(OXTStringRef path, OXTStringRef& r_path);
 extern void OXTS_getcurdir(OXTStringRef& r_path);
+/* LEGACY */ extern char *OXTS_getcurdir();
 extern Boolean OXTS_setcurdir(OXTStringRef p_path);
 extern bool OXTS_getentries(OXTStringRef p_folder, bool p_files, bool p_detailed, bool p_utf8, OXTListRef& r_list);
 
@@ -102,6 +106,7 @@ extern Boolean OXTS_getdevices(OXTStringRef& r_list);
 extern Boolean OXTS_getdrives(OXTStringRef& r_list);
 extern Boolean OXTS_noperm(OXTStringRef path);
 extern Boolean OXTS_exists(OXTStringRef p_path, bool p_is_file);
+/* LEGACY */ extern Boolean OXTS_exists(const char *path, Boolean file);
 
 // Runs a command, and gives what it wrote and its exit code. OXTS_runcmd leaves the code in the result.
 extern bool OXTS_shell(OXTStringRef p_command, OXTStringRef& r_output, int& r_exit_code);

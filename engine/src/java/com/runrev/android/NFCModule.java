@@ -28,7 +28,6 @@ import android.nfc.NdefRecord;
 import android.nfc.NfcAdapter;
 import android.nfc.Tag;
 import android.nfc.tech.Ndef;
-import android.util.Log;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -163,21 +162,11 @@ public class NFCModule
 			NfcAdapter.ACTION_TECH_DISCOVERED.equals(t_action) ||
 			NfcAdapter.ACTION_TAG_DISCOVERED.equals(t_action))
 		{
-			// Todo - expand this to include more information from the tag
-			Tag t_tag = null;
-			try
-			{
-				t_tag = p_intent.getParcelableExtra(NfcAdapter.EXTRA_TAG);
-			}
-			catch (RuntimeException e)
-			{
-				Log.w(TAG, "can't read the tag", e);
-			}
-			// OXT-Beyond: (an intent that says so need not have one in it)
-			if (t_tag == null)
-				return;
-			
 			Map<String, Object> t_tag_map = new HashMap<String, Object>();
+			
+			// Todo - expand this to include more information from the tag
+			Tag t_tag = p_intent.getParcelableExtra(NfcAdapter.EXTRA_TAG);
+			
 			t_tag_map.put("id", t_tag.getId());
 			
 			Ndef t_ndef = Ndef.get(t_tag);

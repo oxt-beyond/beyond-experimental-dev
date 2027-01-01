@@ -17,11 +17,7 @@
 
 	'cflags':
 	[
-		# OXT-Beyond: memory can be read as another type than it was written
-		# as, as on every other system (config/linux-settings.gypi says why).
-		# A current NDK's Clang goes by the types of pointers too (from Clang
-		# 20 on), which the one that LiveCode's builds had did not
-		'-fno-strict-aliasing',
+		'-fstrict-aliasing',
 		'-fvisibility=hidden',
 		# OXT-Beyond: position-independent code, as everything here ends up
 		# in a shared library (the engine, the externals) and as a Linux

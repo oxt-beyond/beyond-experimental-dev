@@ -864,7 +864,6 @@ void RTFReader::ResetParagraphStyle(void)
 	m_state . SetListIndex(0);
 	m_state . SetBorderWidth(0);
 	m_state . SetPadding(0);
-	m_state . SetBorderSpace(0);
 	m_state . SetFirstIndent(0);
 	m_state . SetLeftIndent(0);
 	m_state . SetRightIndent(0);
@@ -892,9 +891,6 @@ void RTFReader::SetParagraphStyle(RTFToken p_token, int4 p_value)
 		break;
 	case kRTFTokenParagraphPadding:
 		m_state . SetPadding(p_value);
-		break;
-	case kRTFTokenParagraphBorderSpace:
-		m_state . SetBorderSpace(p_value);
 		break;
 	case kRTFTokenLeftIndent:
 		m_state . SetLeftIndent(p_value);
@@ -1126,7 +1122,6 @@ RTFStatus RTFReader::ParseDocument(RTFToken p_token, int4 p_value)
 	case kRTFTokenParagraphBorderWidth:
 	case kRTFTokenParagraphBorderColor:
 	case kRTFTokenParagraphPadding:
-	case kRTFTokenParagraphBorderSpace:
 	case kRTFTokenLeftIndent:
 	case kRTFTokenRightIndent:
 	case kRTFTokenFirstIndent:
@@ -1810,11 +1805,6 @@ RTFStatus RTFReader::Paragraph(void)
 	t_para . text_align = m_state . GetTextAlign();
 	t_para . border_width = twips_to_pixels(m_state . GetBorderWidth());
 	t_para . padding = twips_to_pixels(m_state . GetPadding());
-	// OXT-Beyond: the space that "brsp" gives is the one between a border and the
-	// text. Where the border is less than a pixel wide, as Word's thin lines are,
-	// the paragraph has none, and then it has no such space either.
-	if (t_para . border_width != 0 && m_state . GetBorderSpace() != 0)
-		t_para . padding = twips_to_pixels(m_state . GetBorderSpace());
 	t_para . first_indent = twips_to_pixels(m_state . GetFirstIndent());
 	t_para . left_indent = twips_to_pixels(m_state . GetLeftIndent());
 	t_para . right_indent = twips_to_pixels(m_state . GetRightIndent());
@@ -1955,7 +1945,7 @@ RTFStatus RTFReader::LookupKeyword(const char *p_keyword, int4 p_keyword_length,
 		{ "brdrcf", kRTFTokenParagraphBorderColor },
 		// OXT-Beyond: the word of RTF is "brsp". Engines before this one wrote,
 		// and knew, only "brdsp".
-		{ "brsp", kRTFTokenParagraphBorderSpace },
+		{ "brsp", kRTFTokenParagraphPadding },
 		{ "brdsp", kRTFTokenParagraphPadding },
 		{ "fi", kRTFTokenFirstIndent },
 		{ "li", kRTFTokenLeftIndent },

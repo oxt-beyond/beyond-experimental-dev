@@ -433,11 +433,11 @@ class Workflow(unittest.TestCase):
         # Whatever the tests before it did, as long as there is an engine
         build = self.steps[BUILD]
         self.assertEqual(step['if'], "${{ !cancelled() && steps.%s.outcome == 'success' }}" % build['id'])
-        # Every kind of program that there is, and the language for longer than the others
+        # Each kind of program, for a time of its own
         import random_programs
-        kinds = re.search(r'for kind in (.+); do', step['run']).group(1).split()
-        self.assertEqual(sorted(kinds), sorted(random_programs.KINDS))
-        self.assertEqual(sorted(step['env']), ['LANGUAGE_MINUTES', 'OTHER_MINUTES'])
+        self.assertIn('for kind in language behaviors; do', step['run'])
+        self.assertEqual(sorted(random_programs.KINDS), ['behaviors', 'language'])
+        self.assertEqual(sorted(step['env']), ['BEHAVIORS_MINUTES', 'LANGUAGE_MINUTES'])
         upload = self.steps['Upload the random programs that were found']
         self.assertEqual(upload['if'], '${{ !cancelled() }}')
         self.assertEqual(upload['with']['path'], '${{ runner.temp }}/random-findings')
@@ -448,8 +448,7 @@ class Workflow(unittest.TestCase):
                 self.assertIn(option, random_programs.ASAN_OPTIONS.split(':'))
 
     @POSIX
-    def test_a_kind_with_findings_does_not_stop_the_others(self):
-        import random_programs
+    def test_a_kind_with_findings_does_not_stop_the_other_one(self):
         step = self.steps['Random programs for the engine']
         with tempfile.TemporaryDirectory() as tmp:
             python = os.path.join(tmp, 'python3')
@@ -457,15 +456,14 @@ class Workflow(unittest.TestCase):
                 f.write('#!/bin/sh\necho "$@" >> "%s/log"\ncase "$*" in *language*) exit 1;; esac\n' % tmp)
             os.chmod(python, 0o755)
             env = dict(os.environ, PATH=tmp + os.pathsep + os.environ['PATH'], ARCH='x86_64', RUNNER_TEMP=tmp,
-                       LANGUAGE_MINUTES='3', OTHER_MINUTES='2')
+                       LANGUAGE_MINUTES='3', BEHAVIORS_MINUTES='2')
             r = subprocess.run(['bash', '-e', '-o', 'pipefail', '-c', step['run']], env=env, cwd=tmp)
             self.assertEqual(r.returncode, 1)
             with open(os.path.join(tmp, 'log')) as f:
                 calls = f.read().splitlines()
-        kinds = [re.search(r'--kind (\S+)', call).group(1) for call in calls]
-        self.assertEqual(sorted(kinds), sorted(random_programs.KINDS))
-        for kind, call in zip(kinds, calls):
-            self.assertIn(' --minutes %s ' % ('3' if kind == 'language' else '2'), call)
+        self.assertEqual(len(calls), 2)
+        self.assertIn('--kind language --minutes 3 ', calls[0])
+        self.assertIn('--kind behaviors --minutes 2 ', calls[1])
 
     def test_every_option_says_why_at_the_top(self):
         for word in ('asan-instrument-allocas=0', 'detect_stack_use_after_return=0',
