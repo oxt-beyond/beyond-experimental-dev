@@ -29,6 +29,7 @@
 #include "platform-internal.h"
 
 #include "mac-internal.h"
+#include "nomemory.h"
 
 #include <Carbon/Carbon.h>
 
@@ -1431,7 +1432,7 @@ uint8_t *s_quitting_states;
 
 void OXTMacPlatformSaveQuittingState()
 {
-    OXTMemoryReallocate(s_quitting_states, s_quitting_state_count + 1, s_quitting_states);
+    OXTMust(OXTMemoryReallocate(s_quitting_states, s_quitting_state_count + 1, s_quitting_states));
     s_quitting_states[s_quitting_state_count] = s_quit_selected;
     
     ++s_quitting_state_count;
@@ -1443,7 +1444,8 @@ void OXTMacPlatformPopQuittingState()
     s_quit_selected = s_quitting_states[s_quitting_state_count - 1];
     
     --s_quitting_state_count;
-    OXTMemoryReallocate(s_quitting_states, s_quitting_state_count, s_quitting_states);
+    // (If it can't be made smaller, it stays as it is)
+    (void)OXTMemoryReallocate(s_quitting_states, s_quitting_state_count, s_quitting_states);
 }
 
 // SN-2014-11-06: [[ Bug 13836 ]] Returns whether the last item clicked was a shadowed item.
@@ -1582,9 +1584,9 @@ static void OXTPlatformAddSubmenuToMenu(OXTPlatformMenuRef p_menu, OXTPlatformMe
     
     if (t_first_free == p_menu->submenu_count)
     {
-        /* UNCHECKED */ OXTMemoryResizeArray(p_menu->submenu_count + 1,
-                                            p_menu->submenus,
-                                            p_menu->submenu_count);
+        OXTMust(OXTMemoryResizeArray(p_menu->submenu_count + 1,
+                                     p_menu->submenus,
+                                     p_menu->submenu_count));
     }
     
     p_menu->submenus[t_first_free] = p_submenu;
@@ -1652,7 +1654,7 @@ static void OXTPlatformClampMenuItemIndex(OXTPlatformMenuRef p_menu, uindex_t& x
 void OXTPlatformCreateMenu(OXTPlatformMenuRef& r_menu)
 {
 	OXTPlatformMenuRef t_menu;
-	/* UNCHECKED */ OXTMemoryNew(t_menu);
+	OXTMust(OXTMemoryNew(t_menu));
 	
 	t_menu -> references = 1;
 	
@@ -1715,8 +1717,10 @@ void OXTPlatformReleaseMenu(OXTPlatformMenuRef p_menu)
 void OXTPlatformSetMenuTitle(OXTPlatformMenuRef p_menu, OXTStringRef p_title)
 {
     OXTAutoStringRefAsCFString t_cf_string;
-    /* UNCHECKED */ t_cf_string . Lock(p_title);
-    [p_menu -> menu setTitle: (NSString*)*t_cf_string];
+    if (t_cf_string . Lock(p_title))
+        [p_menu -> menu setTitle: (NSString*)*t_cf_string];
+    else
+        OXTNoMemoryTellScript();
 }
 
 void OXTPlatformCountMenuItems(OXTPlatformMenuRef p_menu, uindex_t& r_count)
@@ -1780,6 +1784,18 @@ void OXTPlatformGetMenuParent(OXTPlatformMenuRef p_menu, OXTPlatformMenuRef& r_p
 		r_index -= 1;
 }
 
+// A text of an item, which is empty if it has none, or if there is no memory for it
+static void OXTPlatformGetMenuItemText(NSString *p_text, OXTStringRef& r_text)
+{
+	if (p_text != nil)
+	{
+		if (OXTStringCreateWithCFStringRef((CFStringRef)p_text, r_text))
+			return;
+		OXTNoMemoryTellScript();
+	}
+	r_text = OXTValueRetain(kOXTEmptyString);
+}
+
 void OXTPlatformGetMenuItemProperty(OXTPlatformMenuRef p_menu, uindex_t p_index, OXTPlatformMenuItemProperty p_property, OXTPlatformPropertyType p_type, void *r_value)
 {
 	OXTPlatformMapMenuItemIndex(p_menu, p_index);
@@ -1790,10 +1806,10 @@ void OXTPlatformGetMenuItemProperty(OXTPlatformMenuRef p_menu, uindex_t p_index,
 	switch(p_property)
 	{
 		case kOXTPlatformMenuItemPropertyTitle:
-			/* UNCHECKED */ OXTStringCreateWithCFStringRef((CFStringRef)[t_item title], *(OXTStringRef*)r_value);
+			OXTPlatformGetMenuItemText([t_item title], *(OXTStringRef*)r_value);
 			break;
 		case kOXTPlatformMenuItemPropertyTag:
-			/* UNCHECKED */ OXTStringCreateWithCFStringRef((CFStringRef)[t_item representedObject], *(OXTStringRef*)r_value);
+			OXTPlatformGetMenuItemText([t_item representedObject], *(OXTStringRef*)r_value);
 			break;
         case kOXTPlatformMenuItemPropertySubmenu:
         {
@@ -1826,11 +1842,14 @@ void OXTPlatformSetMenuItemProperty(OXTPlatformMenuRef p_menu, uindex_t p_index,
 	switch(p_property)
 	{
 		case kOXTPlatformMenuItemPropertyTitle:
-            /* UNCHECKED */ t_cf_string . Lock(*(OXTStringRef*)p_value);
-			[t_item setTitle: (NSString*)*t_cf_string];
+			if (t_cf_string . Lock(*(OXTStringRef*)p_value))
+				[t_item setTitle: (NSString*)*t_cf_string];
+			else
+				OXTNoMemoryTellScript();
 			break;	
 		case kOXTPlatformMenuItemPropertyTag:
-            /* UNCHECKED */ t_cf_string . Lock(*(OXTStringRef*)p_value);
+			// (without memory for it the item has none, and not the one of before)
+			OXTOrTellScript(t_cf_string . Lock(*(OXTStringRef*)p_value));
 			[t_item setRepresentedObject: (NSString*)*t_cf_string];
 			break;
 		case kOXTPlatformMenuItemPropertyAction:
@@ -1904,15 +1923,15 @@ void OXTPlatformSetMenuItemProperty(OXTPlatformMenuRef p_menu, uindex_t p_index,
 				NSUInteger t_modifiers;
 				t_modifiers = 0;
 				if ((t_accelerator & kOXTPlatformAcceleratorWithShift) != 0)
-					t_modifiers |= NSShiftKeyMask;
+					t_modifiers |= NSEventModifierFlagShift;
 				if ((t_accelerator & kOXTPlatformAcceleratorWithAlt) != 0)
-					t_modifiers |= NSAlternateKeyMask;
+					t_modifiers |= NSEventModifierFlagOption;
 				
 				// COCOA-TODO: Abstract Command/Control switching.
 				if ((t_accelerator & kOXTPlatformAcceleratorWithCommand) != 0)
-					t_modifiers |= NSControlKeyMask;
+					t_modifiers |= NSEventModifierFlagControl;
 				if ((t_accelerator & kOXTPlatformAcceleratorWithControl) != 0)
-					t_modifiers |= NSCommandKeyMask;
+					t_modifiers |= NSEventModifierFlagCommand;
 				
 				NSString *t_char;
 				if (OXTMacMapCodepointToNSString(t_accelerator & kOXTPlatformAcceleratorKeyMask, t_char))
@@ -1969,17 +1988,17 @@ void OXTPlatformSetMenuItemProperty(OXTPlatformMenuRef p_menu, uindex_t p_index,
 			switch(t_highlight)
 			{
 			case kOXTPlatformMenuItemHighlightNone:
-				[t_item setState: NSOffState];
+				[t_item setState: NSControlStateValueOff];
 				break;
 			case kOXTPlatformMenuItemHighlightTick:
-				[t_item setState: NSOnState];
+				[t_item setState: NSControlStateValueOn];
 				break;
 			case kOXTPlatformMenuItemHighlightDiamond:
                 [t_item setOnStateImage: s_diamond_image];
-				[t_item setState: NSOnState];
+				[t_item setState: NSControlStateValueOn];
 				break;
 			case kOXTPlatformMenuItemHighlightBar:
-				[t_item setState: NSMixedState];
+				[t_item setState: NSControlStateValueMixed];
 				break;
 			}
 		}
@@ -2134,7 +2153,7 @@ static void OXTPlatformStartUsingMenuAsMenubar(OXTPlatformMenuRef p_menu)
     [t_app_menu addItemWithTitle: NSLocalizedStringFromTable(@"appMenu.hideOthers", @"Localisation", @"Hide Others")
 						  action: @selector(hideOtherApplications:)
 				   keyEquivalent: @"h"];
-	[[t_app_menu itemAtIndex: 7] setKeyEquivalentModifierMask: (NSAlternateKeyMask | NSCommandKeyMask)];
+	[[t_app_menu itemAtIndex: 7] setKeyEquivalentModifierMask: (NSEventModifierFlagOption | NSEventModifierFlagCommand)];
 	[t_app_menu addItemWithTitle: NSLocalizedStringFromTable(@"appMenu.showAll", @"Localisation", @"Show All")
 						  action: @selector(unhideAllApplications:)
 				   keyEquivalent: @""];

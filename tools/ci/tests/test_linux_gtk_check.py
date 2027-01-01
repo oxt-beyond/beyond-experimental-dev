@@ -110,6 +110,26 @@ class JudgeTest(unittest.TestCase):
             self.assertNotIn(system, [folder.rstrip('/') for folder in folders])
 
 
+class PathsTest(unittest.TestCase):
+    def test_what_came_of_what_was_typed(self):
+        wanted = ['/tmp/one.txt', '/home/me/two.txt', '/tmp/three']
+        lines = ['READY', 'PATH /tmp/one.txt|', 'CLOSED path', 'PATH /home/me/two.txt|', 'CLOSED paths',
+                 'PATH /tmp/three|', 'CLOSED place']
+        self.assertTrue(lgc.paths_check(wanted, lines)[0])
+        for at, came in ((1, 'PATH |'), (1, 'PATH |Cancel'), (3, 'PATH /home/me|'), (5, 'PATH /tmp/three/|'), (5, '')):
+            ok, _, detail = lgc.paths_check(wanted, lines[:at] + [came] + lines[at + 1:])
+            self.assertFalse(ok)
+            self.assertIn('/home/me/two.txt', detail)
+        self.assertFalse(lgc.paths_check(wanted, [])[0])
+
+    def test_both_gtks_are_told_to_show_their_field_for_names(self):
+        with tempfile.TemporaryDirectory() as home:
+            lgc.write_with_names(home)
+            for name in ('gtk-2.0/gtkfilechooser.ini', 'glib-2.0/settings/keyfile'):
+                with open(os.path.join(home, '.config', name), encoding='utf-8') as f:
+                    self.assertIn('filename-entry', f.read())
+
+
 RECTS = {
     'Field': (10, 10, 70, 40), 'Coloured': (80, 10, 140, 40), 'List': (150, 10, 210, 40), 'Combo': (220, 10, 280, 40),
     'Clear': (10, 50, 70, 80), 'Slider true': (80, 50, 160, 76), 'Slider false': (80, 80, 160, 106),
@@ -130,6 +150,27 @@ class TypingTest(unittest.TestCase):
 
     def test_another_name(self):
         self.assertEqual(lgc.letters_lost('thequickbrown', 'start'), 13)
+
+
+class FilesTest(unittest.TestCase):
+    """What is made of the lines about the files that were chosen"""
+    ALL = ['CHOSEN ' + name for _, name in lgc.FILES] + ['RESULT']
+    ONE = ['CHOSEN ' + lgc.FILES[0][1], 'RESULT']
+
+    def passed(self, lines, exit_code=0):
+        return [ok for ok, _, _ in lgc.files_checks(['READY'] + lines, exit_code)]
+
+    def test_as_it_should_be(self):
+        self.assertEqual(self.passed(self.ALL + ['CLOSED files'] + self.ONE), [True, True, True])
+
+    def test_a_program_that_ended(self):
+        self.assertEqual(self.passed([], 255), [False, False, False])
+
+    def test_a_file_that_is_not_there(self):
+        self.assertEqual(self.passed(self.ALL[1:] + self.ONE), [False, True, True])
+
+    def test_a_choice_that_counts_as_none(self):
+        self.assertEqual(self.passed(self.ALL + ['RESULT cancel']), [True, False, True])
 
 
 class Painter:
@@ -431,7 +472,7 @@ class ScriptTest(unittest.TestCase):
             script = f.read()
         start = script[script.index('on startup'):script.index('end startup')]
         self.assertEqual(len(re.findall(r'^   (?:aButton|aScrollbar|create field) ', start, re.M)), lgc.CONTROLS)
-        for line in ('CONTROLS', 'WINDOW', 'ENV', 'READY', 'TIMES', 'LOOKS', 'INSIDE', 'SIZE'):
+        for line in ('CONTROLS', 'WINDOW', 'ENV', 'READY', 'TIMES', 'LOOKS', 'INSIDE', 'SIZE', 'CHOSEN', 'RESULT'):
             self.assertIn('logLine "%s"' % line, script)
 
 

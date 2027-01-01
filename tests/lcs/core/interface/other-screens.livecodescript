@@ -232,37 +232,60 @@ private command Manages pName, pOwned, pAway, pBack
    if pAway is empty then
       put "|" into pAway
    end if
-   TestAssertIs "opened", OnIt(StacksThatSay()), "One suspendStack"
-   TestAssertIs "in order", Order(), "One() Two() Tool" & tWithTwo
+   get OnIt(StacksThatSay())
+   Says "opened", empty, "One suspendStack"
+   InOrder "in order", "One() Two() Tool" & tWithTwo
    Desktop "activate" && IdOf("One")
-   TestAssertIs "another one is in use", Happens(), "Two suspendStack, One resumeStack"
-   TestAssertIs "and in front", Order(), "Two() One() Tool" & pOwned
+   Says "another one is in use", empty, "Two suspendStack, One resumeStack"
+   InOrder "and in front", "Two() One() Tool" & pOwned
    Desktop "minimize" && IdOf("One")
-   TestAssertIs "minimized", Happens(), "One iconifyStack, One suspendStack, " & replaceText(pAway, "\|", "Two resumeStack")
-   TestAssertIs "the windows then", Order(), word 1 to -1 of ("Two()" && Either(pName is "wlroots wm", "", "Tool" & tWithTwo))
+   Says "minimized", empty, "One iconifyStack, One suspendStack, " & replaceText(pAway, "\|", "Two resumeStack")
+   InOrder "the windows then", word 1 to -1 of ("Two()" && Either(pName is "wlroots wm", "", "Tool" & tWithTwo))
    Desktop "activate" && IdOf("One")
-   TestAssertIs "and back", Happens(), "One unIconifyStack, " & pBack & "Two suspendStack, One resumeStack"
-   TestAssertIs "in front again", Order(), "Two() One() Tool" & pOwned
+   Says "and back", empty, "One unIconifyStack, " & pBack & "Two suspendStack, One resumeStack"
+   InOrder "in front again", "Two() One() Tool" & pOwned
    Desktop "place" && IdOf("Two") && "50 60 400 300"
-   TestAssertIs "moved", Happens(), "Two resizeStack, Two moveStack"
+   Says "moved", empty, "Two resizeStack, Two moveStack"
    TestAssertIs "to there", OnIt(Written("return the rect of stack 'Two'")), "50,60,450,360"
 
    put KeysAndMouseAsked("frame" && IdOf("One")) into tFrame
    TestAssertIs "a frame", tFrame is not 0, pName is "GNOME Shell"
-   get OnIt(Written("hide stack 'One'/show stack 'One'/close stack 'Two'/go stack 'Two' in a new window/hide stack 'Two'/show stack 'Two'/get WhatHappens()"))
-   TestAssertIs "closed and opened again at once", Order(), "One() Two() Tool(Two)"
+   get OnIt(Written("hide stack 'One'/show stack 'One'/close stack 'Two'/go stack 'Two' in a new window/hide stack 'Two'/show stack 'Two'"))
+   InOrder "closed and opened again at once", "One() Two() Tool(Two)"
    TestAssertIs "it got a new frame", KeysAndMouseAsked("frame" && IdOf("One")) is not tFrame, pName is "GNOME Shell"
+   -- (what they said then is not asked)
+   get OnIt("return WhatHappens()")
 
-   TestAssertIs "minimized by a script", OnIt(Written("set the iconic of stack 'Two' to true/return WhatHappens()")), \
+   Says "minimized by a script", "set the iconic of stack 'Two' to true", \
          "Two suspendStack, Tool iconifyStack, One resumeStack" & Either(pName is "KWin", ", Tool unIconifyStack", "")
-   TestAssertIs "what is left", Order(), "One()" & Either(pName is "KWin", " Tool(One)", "")
-   TestAssertIs "and back by a script", OnIt(Written("set the iconic of stack 'Two' to false/return WhatHappens()")), \
+   InOrder "what is left", "One()" & Either(pName is "KWin", " Tool(One)", "")
+   Says "and back by a script", "set the iconic of stack 'Two' to false", \
          Either(pName is "KWin", "", "Tool unIconifyStack, ") & "One suspendStack, Two resumeStack"
-   TestAssertIs "all three", Order(), "One() Two() Tool(Two)"
-   TestAssertIs "with a backdrop", OnIt(Written("set the backdrop to 'blue'/get WhatHappens()/set the backdrop to empty/get it & WhatHappens()/return it")), "Two suspendStack, Two resumeStack"
+   InOrder "all three", "One() Two() Tool(Two)"
+   Says "with a backdrop", "set the backdrop to 'blue'", "Two suspendStack, Two resumeStack"
+   Says "and then without it", "set the backdrop to empty", empty
    -- (KDE's leaves the palette with its stack)
-   TestAssertIs "without it", Order(), Either(pName is "wlroots wm", "One() Tool() Two()", "One() Two() Tool" & Either(pName is "KWin", "(Two)", "()"))
+   InOrder "the order then", Either(pName is "wlroots wm", "One() Tool() Two()", "One() Two() Tool" & Either(pName is "KWin", "(Two)", "()"))
 end Manages
+
+-- after this is done in the other program, this is what its stacks say
+private command Says pLabel, pScript, pExpected
+   TestAssertIs pLabel, OnIt(Written(pScript & "/return WhatHappens('" & pExpected & "')")), pExpected
+end Says
+
+-- the windows come to be in this order
+private command InOrder pLabel, pExpected
+   local tOrder, tEnd
+   put the milliseconds + 10000 into tEnd
+   repeat
+      put Order() into tOrder
+      if tOrder is pExpected or the milliseconds > tEnd then
+         exit repeat
+      end if
+      wait 50 milliseconds with messages
+   end repeat
+   TestAssertIs pLabel, tOrder, pExpected
+end InOrder
 
 -- a script in one line: with a slash between its lines, and ' in place of "
 private function Written pScript
@@ -283,7 +306,7 @@ private function StacksThatSay
          "/repeat for each word tStack in 'One Two Tool'" & \
          "/create invisible stack tStack/set the rect of stack tStack to 100,100,300,200/set the script of stack tStack to tScript" & \
          "/if tStack is 'Tool' then/palette stack tStack/else/topLevel stack tStack/end if/show stack tStack/wait 150 milliseconds with messages" & \
-         "/end repeat/close stack 'OtherProgram'/return WhatHappens()")
+         "/end repeat/close stack 'OtherProgram'")
 end StacksThatSay
 
 private function Either pIs, pThis, pThat
@@ -296,11 +319,6 @@ end Either
 private function IdOf pName
    return OnIt("return the windowID of stack " & Quoted(pName))
 end IdOf
-
--- what the stacks said
-private function Happens
-   return OnIt("return WhatHappens()")
-end Happens
 
 -- the names of the windows, as in "One() Tool(One)": the one in front last, each with that of the one it belongs to
 private function Order

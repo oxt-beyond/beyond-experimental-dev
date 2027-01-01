@@ -42,11 +42,17 @@ script "oxt_linux_gtk_check"
 --   BAR width                    of the scrollbar that a new field gets
 --   LOOKS font|size|colour|...   the theme's (both now and each time they change)
 
--- With $OXT_GTK_CHECK_DIALOGS, a list of "file", "folder", "color" and "save", it
--- opens these dialogs of the desktop's one after another, and writes
+-- With $OXT_GTK_CHECK_DIALOGS, a list of "file", "folder", "color", "save", "path",
+-- "paths", "place", "files" and "one", it opens these dialogs of the desktop's one after
+-- another, and writes
 --
 --   READY               before the first
 --   SAVE path           what came of the one to save a file
+--   PATH it|the result  what came of one for a file, for files or for a folder that
+--                       is given none to begin with ("path", "paths" and "place")
+--   CHOSEN name         each file that came of "files" and "one", which are for the
+--                       files in $OXT_GTK_CHECK_FILES and for one of them
+--   RESULT text         and the result of these
 --   CLOSED name         for each of them, once it was closed
 --
 -- and quits.
@@ -364,6 +370,27 @@ on openDialogs
             ask file "Save" with "/tmp/start"
             logLine "SAVE" && it
             break
+         case "path"
+            answer file "Choose"
+            logLine "PATH" && it & "|" & the result
+            break
+         case "paths"
+            answer files "Choose"
+            logLine "PATH" && it & "|" & the result
+            break
+         case "place"
+            answer folder "Choose"
+            logLine "PATH" && it & "|" & the result
+            break
+         case "files"
+            -- (a type can come from a list that has an empty one)
+            answer files "Choose" with $OXT_GTK_CHECK_FILES & "/all/" with type "All files|*|" or type "" or type "Text|txt|" or type "No more"
+            logChosen it, the result
+            break
+         case "one"
+            answer file "Choose" with $OXT_GTK_CHECK_FILES & "/one/"
+            logChosen it, the result
+            break
       end switch
       -- (what was to be drawn in it comes now)
       wait 200 milliseconds with messages
@@ -371,6 +398,15 @@ on openDialogs
    end repeat
    quit 0
 end openDialogs
+
+private command logChosen pFiles, pResult
+   local tFile
+   set the itemDelimiter to slash
+   repeat for each line tFile in pFiles
+      logLine "CHOSEN" && item -1 of tFile
+   end repeat
+   logLine "RESULT" && pResult
+end logChosen
 
 on quitWhenAsked
    if there is a file ($OXT_GTK_CHECK_LOG & ".quit") then

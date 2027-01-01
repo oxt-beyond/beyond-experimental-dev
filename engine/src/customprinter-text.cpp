@@ -215,9 +215,27 @@ void OXTCustomMetaContext::dotextmark(OXTMark *p_mark)
 	else
 		t_success = OXTStringCreateWithNativeChars((const char_t*)p_mark -> text . data, p_mark -> text . length, &t_text_str);
 
+	if (!t_success)
+	{
+		m_execute_error = true;
+		return;
+	}
+
+	// OXT-Beyond: the colour behind the text, if it has one, as the screen draws it
+	// (OXTGraphicsContext::drawtext_substring)
+	if (p_mark -> text . background != nil)
+	{
+		int32_t t_width, t_ascent;
+		t_width = (int32_t)ceilf(OXTFontMeasureText(p_mark -> text . font, *t_text_str, OXTGAffineTransformMakeIdentity()));
+		t_ascent = OXTFontGetAscent(p_mark -> text . font);
+
+		dofillbehind(p_mark, OXTU_make_rect(p_mark -> text . position . x, p_mark -> text . position . y - t_ascent,
+				t_width, t_ascent + OXTFontGetDescent(p_mark -> text . font)), p_mark -> text . background);
+	}
+
 	OXTAutoMallocPointer<unichar_t> t_chars;
 	uindex_t t_char_count = 0;
-	if (!t_success || !OXTStringConvertToUnicode(*t_text_str, &t_chars, t_char_count))
+	if (!OXTStringConvertToUnicode(*t_text_str, &t_chars, t_char_count))
 	{
 		m_execute_error = true;
 		return;

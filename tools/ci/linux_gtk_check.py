@@ -74,6 +74,14 @@ And once more for a name that is typed into the dialog to save a file, fast:
     its windows ten times a second while a dialog is open. It took key presses
     that were the dialog's too, one in some 400, and dropped them.
 
+And once more for a path that is typed into the dialogs for a file, for files and
+for a folder as soon as they are open, where a user has had them show their field
+for names before:
+
+  * they give that path. GTK 2 shows the files used last then, without that field,
+    takes what is typed and closes the dialog, but has no path to give, and the
+    script got an empty one.
+
 And once more with a window manager (openbox), for a window that a user makes
 smaller with the mouse, by its corner:
 
@@ -83,6 +91,14 @@ smaller with the mouse, by its corner:
     asks for no drawing where a window gets smaller. So the window stood still:
     here until the button was let go, with GNOME's and Xfce's window managers for
     up to a second, and with KDE's for good.
+
+And once more for files whose names are no text in the encoding of the system, as from
+an old disk or a .zip made elsewhere:
+
+  * a script gets each file that is chosen, with a mark in place of what is no letter, as
+    "the files" has it. The program ended when one was among those of "answer files", and
+    "answer file" said that the user had cancelled;
+  * an empty type among the types of files is left out. The program could end.
 
 The GTK 3 build puts a field, a slider and an option menu together from the
 parts of GTK 3's themes, which are not cut as GTK 2's were. So its engine is
@@ -155,6 +171,13 @@ GIVEN = {'GDK_BACKEND': 'wayland', 'GDK_SCALE': '1', 'XDG_DATA_DIRS': ':/opt/oxt
 FREED = {'MALLOC_PERTURB_': '165', 'G_SLICE': 'always-malloc'}
 # The dialogs that are opened then, one after another
 DIALOGS = ('file', 'folder', 'color')
+# With this GLib keeps a program's settings in a file of the home folder
+WITH_NAMES = {'GSETTINGS_BACKEND': 'keyfile'}
+# The files for "files", the first of which is in the folder for "one" too: in the system's
+# bytes, and as a script gets their names
+FILES = ((b'caf\xe9.txt', 'caf\ufffd.txt'), (b'plain.txt', 'plain.txt'), (b'\xc3\xa9t\xc3\xa9.txt', '\xe9t\xe9.txt'))
+# The keys that take all files in a dialog, and close it
+CHOOSE_ALL = ['key', 'ctrl+a', 'key', 'Return']
 # How many windows of the display's are inside one: GTK's own, which the keyboard
 # goes to
 WINDOWS_INSIDE = 1
@@ -712,6 +735,80 @@ def run_dialogs(engine):
     return [(ok, "the desktop's dialogs: %s" % what, detail) for ok, what, detail in results]
 
 
+def write_with_names(home):
+    """Has GTK's dialogs for files show their field for names, as they do once a user
+    has asked for it, and the files used last, as they do in any case. GTK 2 keeps
+    this in a file of its own, and GTK 3 in GSettings (WITH_NAMES)."""
+    for name, text in (('gtk-2.0/gtkfilechooser.ini', '[Filechooser Settings]\nLocationMode=filename-entry\n'
+                                                      'StartupMode=recent\n'),
+                       ('glib-2.0/settings/keyfile', "[org/gtk/settings/file-chooser]\n"
+                                                     "location-mode='filename-entry'\nstartup-mode='recent'\n")):
+        path = os.path.join(home, '.config', name)
+        os.makedirs(os.path.dirname(path))
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write(text)
+
+
+def paths_check(wanted, lines):
+    """The check of the dialogs that a path is typed into: wanted are those paths,
+    lines is the script's log."""
+    came = [line[len('PATH '):] for line in lines if line.startswith('PATH ')]
+    return (came == ['%s|' % path for path in wanted], 'they give the path that is typed',
+            'these were typed: %s, and these came, as it|the result: %s' % (wanted, came))
+
+
+def run_paths(engine):
+    """The check of the dialogs for a file, for files and for a folder, with a user who
+    types a path as soon as they open."""
+    work = tempfile.mkdtemp(prefix='oxt-linux-gtk-paths-')
+    home = os.path.join(work, 'home')
+    procs = []
+    results = []
+    screen = None
+    dialogs = (('path', os.path.join(work, 'one.txt'), os.path.join(work, 'one.txt')),
+               ('paths', '~/two.txt', os.path.join(home, 'two.txt')),
+               ('place', os.path.join(work, 'three'), os.path.join(work, 'three')))
+
+    def prepare(display):
+        write_with_names(home)
+        os.makedirs(os.path.join(home, '.local', 'share'))
+        os.makedirs(os.path.join(work, 'three'))
+        for path in (os.path.join(work, 'one.txt'), os.path.join(home, 'two.txt')):
+            open(path, 'w').close()
+    try:
+        env, lines_file = start_engine(engine, work, procs,
+                                       dict(WITH_NAMES, OXT_GTK_CHECK_DIALOGS=','.join(d[0] for d in dialogs)), prepare)
+        proc = procs[0]
+        if wait_for(lines_file, 'READY', proc):
+            screen = Dialogs(env['DISPLAY'])
+            closed = set()
+            for n, (_, typed, _) in enumerate(dialogs):
+                def new():
+                    return [w for w in screen.windows() if w not in closed and screen.owner(w)]
+
+                def came():
+                    return proc.poll() is not None or sum(l.startswith('CLOSED ') for l in read_lines(lines_file)) > n
+                wait_until(lambda: new() or proc.poll() is not None)
+                time.sleep(0.5)
+                windows = new()
+                closed.update(windows)
+                # (the last key closes the one that the others did not)
+                for keys in (['type', '--delay', '40', typed], ['key', 'Return'], ['key', 'Escape']):
+                    for window in windows:
+                        x(['xdotool', 'windowfocus', str(window)] + keys, env)
+                    if wait_until(came, 0.3 if keys[0] == 'type' else 5):
+                        break
+        wait_until(lambda: proc.poll() is not None, 15)
+        results.append(paths_check([d[2] for d in dialogs], read_lines(lines_file)))
+    except RuntimeError as e:
+        results.append((False, 'the run', str(e)))
+    finally:
+        if screen is not None:
+            screen.close()
+        end(procs, work)
+    return [(ok, 'the dialogs for files: %s' % what, detail) for ok, what, detail in results]
+
+
 def letters_lost(wanted, got):
     """How many of the letters are not there. (A letter that is lost moves the
     others to the left, so the names are not compared letter by letter.)"""
@@ -845,6 +942,67 @@ def run_composited(engine):
     return [(ok, 'a window that is composited: %s' % what, detail) for ok, what, detail in results]
 
 
+def make_files(work):
+    """The folder for the dialogs that choose files"""
+    folder = os.path.join(work, 'files')
+    for kind, names in (('all', FILES), ('one', FILES[:1])):
+        os.makedirs(os.path.join(folder, kind))
+        for name, _ in names:
+            with open(os.path.join(os.fsencode(folder), os.fsencode(kind), name), 'wb'):
+                pass
+    return folder
+
+
+def files_checks(lines, exit_code):
+    """What came of "files" and "one", from the lines of the stack"""
+    got, results = [[]], []
+    for line in lines:
+        if line.startswith('CHOSEN '):
+            got[-1].append(line[len('CHOSEN '):])
+        elif line.startswith('RESULT'):
+            results.append(line[len('RESULT '):])
+            got.append([])
+    got = got[:-1]
+    return [(len(got) > 0 and sorted(got[0]) == sorted(name for _, name in FILES),
+             'each of the files that are chosen comes', 'of "answer files" came %s' % (got[:1],)),
+            (got[1:] == [[FILES[0][1]]] and results[1:] != ['cancel'],
+             'one alone comes, whatever its name is', 'of "answer file" came %s, and the result was %s' % (got[1:], results[1:])),
+            (exit_code == 0, 'the program goes on after them', 'its exit code is %s' % exit_code)]
+
+
+def run_files(engine):
+    """The checks of the dialogs that choose files, whose names can be no text."""
+    work = tempfile.mkdtemp(prefix='oxt-linux-gtk-files-')
+    procs = []
+    results = []
+    screen = None
+    try:
+        env, lines_file = start_engine(engine, work, procs,
+                                       dict(FREED, OXT_GTK_CHECK_DIALOGS='files,one', OXT_GTK_CHECK_FILES=make_files(work)),
+                                       lambda display: os.makedirs(os.path.join(work, 'home', '.local', 'share')))
+        proc = procs[0]
+        if wait_for(lines_file, 'READY', proc):
+            screen = Dialogs(env['DISPLAY'])
+            closed = set()
+            for _ in range(2):
+                def new():
+                    return [w for w in screen.windows() if w not in closed and screen.owner(w)]
+                wait_until(lambda: new() or proc.poll() is not None)
+                time.sleep(0.5)
+                for window in new():
+                    closed.add(window)
+                    x(['xdotool', 'windowfocus', str(window)] + CHOOSE_ALL, env)
+        wait_until(lambda: proc.poll() is not None, 15)
+        results = files_checks(read_lines(lines_file), proc.poll())
+    except RuntimeError as e:
+        results.append((False, 'the run', str(e)))
+    finally:
+        if screen is not None:
+            screen.close()
+        end(procs, work)
+    return [(ok, 'the dialogs that choose files: %s' % what, detail) for ok, what, detail in results]
+
+
 def run(engine, gtk):
     work = tempfile.mkdtemp(prefix='oxt-linux-gtk-')
     procs = []
@@ -902,7 +1060,7 @@ def main(argv=None):
     gtk = args.gtk or package.linux_engine_gtk(engine)
     if args.log:
         os.makedirs(os.path.dirname(os.path.abspath(args.log)), exist_ok=True)
-    results = run(engine, gtk) + run_dialogs(engine) + run_typing(engine)
+    results = run(engine, gtk) + run_dialogs(engine) + run_typing(engine) + run_paths(engine) + run_files(engine)
     for theme in THEMES + (OTHERS,) if gtk == 3 else ():
         keep = '%s-%s.png' % (os.path.splitext(args.log)[0], theme.replace(':', '-')) if args.log else None
         results += run_look(engine, theme, keep)

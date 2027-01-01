@@ -664,7 +664,7 @@ bool OXTServerScript::Include(OXTExecContext& ctxt, OXTStringRef p_filename, boo
 	if (t_stat == PS_ERROR && !OXTperror -> isempty())
 	{
 		char t_buffer[U4L];
-		sprintf(t_buffer, "%u", t_file -> index);
+		snprintf(t_buffer, sizeof(t_buffer), "%u", t_file -> index);
 		OXTeerror -> add(EE_SCRIPT_SYNTAXERROR, 0, 0, t_buffer);
 		OXTeerror -> append(*OXTperror);
 		OXTeerror -> add(EE_SCRIPT_SYNTAXERROR, 0, 0);
@@ -677,7 +677,7 @@ bool OXTServerScript::Include(OXTExecContext& ctxt, OXTStringRef p_filename, boo
 	else
 	{
 		char t_buffer[U4L];
-		sprintf(t_buffer, "%u", t_file -> index);
+		snprintf(t_buffer, sizeof(t_buffer), "%u", t_file -> index);
 		OXTeerror -> add(EE_SCRIPT_FILEINDEX, 0, 0, t_buffer);
 	}
 

@@ -228,7 +228,7 @@ static char *NumberToString(unsigned int p_number)
 	char *t_string;
 	t_string = (char *)malloc(INTSTRSIZE);
 	if (t_string != NULL)
-		sprintf(t_string, "%d", p_number);
+		snprintf(t_string, INTSTRSIZE, "%d", p_number);
 	return t_string;
 }
 
@@ -242,7 +242,7 @@ static void AppendItem(large_buffer_t& x_list, const char *p_item, bool p_is_las
 static void AppendNumber(large_buffer_t& x_list, unsigned int p_number, bool p_is_last)
 {
 	char t_number[INTSTRSIZE];
-	sprintf(t_number, "%d", p_number);
+	snprintf(t_number, sizeof(t_number), "%d", p_number);
 	AppendItem(x_list, t_number, p_is_last);
 }
 
@@ -1279,9 +1279,10 @@ void REVDB_QueryList(char *p_arguments[], int p_argument_count, char **p_return_
 					t_result . append(t_column_data, t_column_size);
 				else if (t_column_size / 2 != 0)
 				{
-					ExternalOwned<char> t_converted_string(string_from_utf16((unsigned short *)t_column_data, t_column_size / 2));
+					int t_length = 0;
+					ExternalOwned<char> t_converted_string(string_from_utf16((unsigned short *)t_column_data, t_column_size / 2, &t_length));
 					if (t_converted_string)
-						t_result . append(t_converted_string . get(), t_column_size / 2);
+						t_result . append(t_converted_string . get(), t_length);
 					else
 						t_result . fail();
 				}
@@ -1848,13 +1849,14 @@ void REVDB_ColumnNames(char *p_arguments[], int p_argument_count, char **p_retur
 		char *t_table_name;
 		t_table_name = p_arguments[1];
 
-		ExternalOwned<char> t_query((char *)malloc(15 + strlen(t_table_name)));
+		size_t t_size = 15 + strlen(t_table_name);
+		ExternalOwned<char> t_query((char *)malloc(t_size));
 		if (!t_query)
 		{
 			GiveResult(NULL, p_return_string, p_error);
 			return;
 		}
-		sprintf(t_query . get(), "SELECT * FROM %s", t_table_name);
+		snprintf(t_query . get(), t_size, "SELECT * FROM %s", t_table_name);
 
 		t_cursor = t_connection -> sqlQuery(t_query . get(), NULL, 0, 0);
 

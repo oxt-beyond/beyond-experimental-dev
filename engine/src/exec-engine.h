@@ -179,7 +179,7 @@ void OXTEngineSetRecursionLimit(OXTExecContext& ctxt, uinteger_t p_value);
 void OXTEngineGetAddress(OXTExecContext& ctxt, OXTStringRef &r_value);
 void OXTEngineGetStacksInUse(OXTExecContext& ctxt, OXTStringRef &r_value);
 
-void OXTEngineMarkVariable(OXTExecContext& ctxt, OXTVarref *p_variable, bool p_data, OXTMarkedText& r_mark);
+void OXTEngineMarkVariable(OXTExecContext& ctxt, OXTExpression *p_variable, bool p_data, OXTMarkedText& r_mark);
 
 void OXTEngineEvalRandomUuid(OXTExecContext& ctxt, OXTStringRef& r_uuid);
 void OXTEngineEvalMD5Uuid(OXTExecContext& ctxt, OXTStringRef p_namespace_id, OXTStringRef p_name, OXTStringRef& r_uuid);

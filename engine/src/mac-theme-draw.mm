@@ -364,19 +364,19 @@ static NSControl *OXTMacThemeCreateButton(const OXTThemeDrawInfo& p_info, NSRect
 	switch (p_info . type)
 	{
 	case WTHEME_TYPE_CHECKBOX:
-		[t_button setButtonType: NSSwitchButton];
-		[t_button setState: t_hilited ? NSOnState : NSOffState];
+		[t_button setButtonType: NSButtonTypeSwitch];
+		[t_button setState: t_hilited ? NSControlStateValueOn : NSControlStateValueOff];
 		break;
 	case WTHEME_TYPE_RADIOBUTTON:
 		// (The mouse being down on it is not its being the chosen one)
-		[t_button setButtonType: NSRadioButton];
-		[t_button setState: t_hilited ? NSOnState : NSOffState];
+		[t_button setButtonType: NSButtonTypeRadio];
+		[t_button setState: t_hilited ? NSControlStateValueOn : NSControlStateValueOff];
 		if (OXTMacThemeIsPressed(p_info))
 			[t_button setHighlighted: YES];
 		break;
 	case WTHEME_TYPE_PUSHBUTTON:
-		[t_button setButtonType: NSMomentaryPushInButton];
-		[t_button setBezelStyle: p_info . dest . height > kOXTMacFlexiblePushHeight ? NSBezelStyleRegularSquare : NSRoundedBezelStyle];
+		[t_button setButtonType: NSButtonTypeMomentaryPushIn];
+		[t_button setBezelStyle: p_info . dest . height > kOXTMacFlexiblePushHeight ? NSBezelStyleRegularSquare : NSBezelStyleRounded];
 		// (Return makes it the default button)
 		if (OXTMacThemeHasState(p_info, WTHEME_STATE_HASDEFAULT) && !OXTMacThemeHasState(p_info, WTHEME_STATE_PRESSED | WTHEME_STATE_SUPPRESSDEFAULT))
 			[t_button setKeyEquivalent: @"\r"];
@@ -384,7 +384,7 @@ static NSControl *OXTMacThemeCreateButton(const OXTThemeDrawInfo& p_info, NSRect
 			[t_button setHighlighted: YES];
 		break;
 	default:
-		[t_button setButtonType: NSMomentaryPushInButton];
+		[t_button setButtonType: NSButtonTypeMomentaryPushIn];
 		[t_button setBezelStyle: NSBezelStyleTexturedSquare];
 		break;
 	}
@@ -841,18 +841,17 @@ bool OXTMacThemeGetBackgroundPattern(Window_mode p_mode, bool p_active, OXTPatte
 		return true;
 	}
     
-    
-	if (s_patterns[t_index] != nil)
-	{
-		r_pattern = s_patterns[t_index];
-		return true;
-	}
-    
     CGColorSpaceRef t_colorspace;
-	/* UNCHECKED */ OXTMacPlatformGetImageColorSpace(t_colorspace);
+    if (!OXTMacPlatformGetImageColorSpace(t_colorspace))
+        return false;
     
     CGContextRef t_context;
     t_context = CGBitmapContextCreate(NULL, 64, 64, 8, 64 * 4, t_colorspace, OXTGPixelFormatToCGBitmapInfo(kOXTGPixelFormatNative, true));
+    if (t_context == NULL)
+    {
+        CGColorSpaceRelease(t_colorspace);
+        return false;
+    }
     
     HIThemeSetFill(t_themebrush, NULL, t_context, kHIThemeOrientationInverted);
 	

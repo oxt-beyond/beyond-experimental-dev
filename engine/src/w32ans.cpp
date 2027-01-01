@@ -44,8 +44,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "w32text.h"
 
 #include "malloc.h"
-
-#include <strsafe.h>
+#include "nomemory.h"
 
 // We need the Vista versions of the shell headers
 #undef NTDDI_VERSION
@@ -57,7 +56,9 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 extern bool OXTStringsSplit(OXTStringRef p_string, codepoint_t p_separator, OXTStringRef*&r_strings, uindex_t& r_count);
 
-static void getfilter(OXTStringRef p_filter, OXTStringRef &r_filter)
+// The kinds of file as the dialog wants them: a name and its extensions for each, and a null
+// after every one of these
+static bool getfilter(OXTStringRef p_filter, OXTStringRef &r_filter)
 {
 	if (p_filter != nil && !OXTStringIsEmpty(p_filter))
 	{
@@ -65,25 +66,26 @@ static void getfilter(OXTStringRef p_filter, OXTStringRef &r_filter)
 		//  and triggered OXTAssert(false).
 		OXTAutoStringRef t_filterstring;
 
-		/* UNCHECKED */ OXTStringMutableCopy(p_filter, &t_filterstring);
+		if (!OXTStringMutableCopy(p_filter, &t_filterstring))
+			return false;
 		
 		uindex_t t_offset;
 
 		if (!OXTStringFirstIndexOfChar(*t_filterstring, '\n', 0, kOXTStringOptionCompareExact, t_offset) &&
 				!OXTStringFirstIndexOfChar(*t_filterstring, ',', 0, kOXTStringOptionCompareExact, t_offset))
 		{
-			OXTStringAppendChar(*t_filterstring, '\0');
-			OXTStringAppend(*t_filterstring, p_filter);
+			if (!OXTStringAppendChar(*t_filterstring, '\0') ||
+				!OXTStringAppend(*t_filterstring, p_filter))
+				return false;
 		}
 
-		/* UNCHECKED */ OXTStringAppendChar(*t_filterstring, '\0');
-		/* UNCHECKED */ OXTStringFindAndReplaceChar(*t_filterstring, '\n', '\0', kOXTStringOptionCompareExact);
-		/* UNCHECKED */ OXTStringFindAndReplaceChar(*t_filterstring, ',', '\0', kOXTStringOptionCompareExact);
-
-		OXTStringCopy(*t_filterstring, r_filter);
+		return OXTStringAppendChar(*t_filterstring, '\0') &&
+			OXTStringFindAndReplaceChar(*t_filterstring, '\n', '\0', kOXTStringOptionCompareExact) &&
+			OXTStringFindAndReplaceChar(*t_filterstring, ',', '\0', kOXTStringOptionCompareExact) &&
+			OXTStringCopy(*t_filterstring, r_filter);
 	}
-	else
-		/* UNCHECKED */ OXTStringCreateWithNativeChars((const char_t *)"All Files (*.*)\0*.*\0", 20, r_filter);
+
+	return OXTStringCreateWithNativeChars((const char_t *)"All Files (*.*)\0*.*\0", 20, r_filter);
 }
 
 static void waitonbutton()
@@ -105,6 +107,20 @@ static void waitonbutton()
 static OXTAutoArray<unichar_t> s_chosen_folder;
 static OXTAutoArray<unichar_t> s_chosen_files;
 
+// What the dialog says of the choice, with the null at its end. Where there is no memory for it
+// nothing is left of it, and build_paths fails
+static void remember_choice(HWND p_dialog, UINT p_message, OXTAutoArray<unichar_t>& x_choice)
+{
+	LRESULT t_length;
+	t_length = SendMessageW(p_dialog, p_message, (WPARAM)0, (LPARAM)NULL);
+	if (t_length < 0)
+		return;
+
+	x_choice.Delete();
+	if (x_choice.New((uindex_t)t_length))
+		SendMessageW(p_dialog, p_message, (WPARAM)t_length, (LPARAM)x_choice.Ptr());
+}
+
 static UINT_PTR CALLBACK open_dialog_hook(HWND p_dialog, UINT p_message, WPARAM p_wparam, LPARAM p_lparam)
 {	
 	if (p_message != WM_NOTIFY)
@@ -114,23 +130,8 @@ static UINT_PTR CALLBACK open_dialog_hook(HWND p_dialog, UINT p_message, WPARAM 
 	{
 		case CDN_FILEOK:
 		case CDN_SELCHANGE:
-		{
-			int t_length;
-			t_length = SendMessageW(GetParent(p_dialog), CDM_GETSPEC, (WPARAM)0, (LPARAM)NULL);
-			if (t_length >= 0)
-			{
-				s_chosen_files.Delete();
-                /* UNCHECKED */ s_chosen_files.New(t_length);
-				SendMessageW(GetParent(p_dialog), CDM_GETSPEC, (WPARAM)t_length, (LPARAM)s_chosen_files.Ptr());
-			}
-			t_length = SendMessageW(GetParent(p_dialog), CDM_GETFOLDERPATH, (WPARAM)0, (LPARAM)NULL);
-			if (t_length >= 0)
-			{
-				s_chosen_folder.Delete();
-                /* UNCHECKED */ s_chosen_folder.New(t_length);
-				SendMessageW(GetParent(p_dialog), CDM_GETFOLDERPATH, (WPARAM)t_length, (LPARAM)s_chosen_folder.Ptr());
-			}
-		}
+			remember_choice(GetParent(p_dialog), CDM_GETSPEC, s_chosen_files);
+			remember_choice(GetParent(p_dialog), CDM_GETFOLDERPATH, s_chosen_folder);
 		break;
 
 		default:
@@ -144,12 +145,11 @@ static UINT_PTR CALLBACK open_dialog_hook(HWND p_dialog, UINT p_message, WPARAM 
 //   the selected folder.
 // MW-2008-03-18: [[ Bug 6116 ]] Make sure that we don't add an extra slash if there's already
 //   one at the end of the folder path.
-static void build_path(OXTStringRef p_folder, OXTStringRef p_file, OXTStringRef x_path)
+static bool build_path(OXTStringRef p_folder, OXTStringRef p_file, OXTStringRef x_path)
 {
-	OXTAutoStringRef t_path, t_engine_path;
-	OXTStringCreateMutable(0, &t_path);
-
-	OXTS_pathfromnative(p_file, &t_engine_path);
+	OXTAutoStringRef t_engine_path;
+	if (!OXTS_pathfromnative(p_file, &t_engine_path))
+		return false;
 
 	// Check for absolute paths
 	bool t_use_folder;
@@ -167,55 +167,39 @@ static void build_path(OXTStringRef p_folder, OXTStringRef p_file, OXTStringRef 
 	if (t_use_folder)
 	{
 		// Add the folder and a separator, if required
-		OXTStringAppend(*t_path, p_folder);
-		if (OXTStringGetCharAtIndex(p_folder, OXTStringGetLength(p_folder) - 1) != '/')
-			OXTStringAppendChar(*t_path, '/');
+		if (!OXTStringAppend(x_path, p_folder))
+			return false;
+		if (OXTStringGetCharAtIndex(p_folder, OXTStringGetLength(p_folder) - 1) != '/' &&
+			!OXTStringAppendChar(x_path, '/'))
+			return false;
 	}
 
-	OXTStringAppend(*t_path, *t_engine_path);
-
-	if (*t_path != nil)
-		OXTStringAppend(x_path, *t_path);
+	return OXTStringAppend(x_path, *t_engine_path);
 }
 
-static void build_paths(OXTStringRef &r_path)
+static bool build_paths(OXTStringRef &r_path)
 {
-	OXTAutoStringRef t_path;
-	/* UNCHECKED */ OXTStringCreateMutable(0, &t_path);
-	OXTAutoStringRef t_std_path;
-	OXTAutoStringRef t_native_path;
-	/* UNCHECKED */ OXTStringCreateWithChars(s_chosen_folder.Ptr(), s_chosen_folder.Size()-1, &t_native_path);
-	/* UNCHECKED */ OXTS_pathfromnative(*t_native_path, &t_std_path);
+	OXTAutoStringRef t_native_path, t_std_path, t_files, t_path;
 
-	if (OXTStringGetCharAtIndex(*t_std_path, 0) == '"')
-	{
-		// Does this ever actually receive a quoted path?
-		/*Meta::itemised_string t_items(sg_chosen_files, ' ', true);
-		for(unsigned int t_index = 0; t_index < t_items . count(); ++t_index)
-		{
-			if (t_index != 0)
-				/* UNCHECKED * / OXTStringAppendChar(*t_path, '\n');
-
-			build_path(*t_std_path, t_items[t_index], *t_path);
-		}*/
-		OXTAutoStringRef t_item;
-		/* UNCHECKED */ OXTStringCreateWithChars(s_chosen_files.Ptr(), s_chosen_files.Size()-1, &t_item);
-		build_path(*t_std_path, *t_item, *t_path);
-	}
-	else
-	{
-		OXTAutoStringRef t_files;
-		/* UNCHECKED */ OXTStringCreateWithChars(s_chosen_files.Ptr(), s_chosen_files.Size()-1, &t_files);
-		build_path(*t_std_path, *t_files, *t_path);
-	}
+	// (Does this ever actually receive a quoted path, or several of them? They are taken as
+	// one)
+	bool t_success;
+	t_success = s_chosen_folder.Size() > 0 && s_chosen_files.Size() > 0 &&
+		OXTStringCreateWithChars(s_chosen_folder.Ptr(), s_chosen_folder.Size()-1, &t_native_path) &&
+		OXTS_pathfromnative(*t_native_path, &t_std_path) &&
+		OXTStringCreateWithChars(s_chosen_files.Ptr(), s_chosen_files.Size()-1, &t_files) &&
+		OXTStringCreateMutable(0, &t_path) &&
+		build_path(*t_std_path, *t_files, *t_path) &&
+		OXTStringCopy(*t_path, r_path);
 
 	s_chosen_files.Delete();
 	s_chosen_folder.Delete();
 
-	OXTStringCopy(*t_path, r_path);
+	return t_success;
 }
 
-static HRESULT append_shellitem_path_and_release(IShellItem *p_item, bool p_first, OXTStringRef &x_string)
+// Each path has a line of its own
+static HRESULT append_shellitem_path_and_release(IShellItem *p_item, bool p_first, OXTStringRef x_string)
 {
 	HRESULT t_hresult;
 	t_hresult = S_OK;
@@ -233,21 +217,13 @@ static HRESULT append_shellitem_path_and_release(IShellItem *p_item, bool p_firs
 	
 	if (t_succeeded)
 	{
-		if (x_string == nil)
-			OXTStringCreateMutable(0, x_string);
-		else if (!OXTStringIsMutable(x_string))
-		{
-			OXTStringRef t_clone;
-			OXTStringMutableCopy(x_string, t_clone);
-			OXTValueAssign(x_string, t_clone);
-		}
-
 		OXTAutoStringRef t_rev_filename;
 		OXTAutoStringRef t_native_filename;
 		
-		/* UNCHECKED */ OXTStringCreateWithChars(t_filename, lstrlenW(t_filename), &t_native_filename);
-		/* UNCHECKED */ OXTS_pathfromnative(*t_native_filename, &t_rev_filename);
-		/* UNCHECKED */ OXTStringAppendFormat(x_string, p_first ? "%@" : "\n%@", *t_rev_filename);
+		if (!OXTStringCreateWithChars(t_filename, lstrlenW(t_filename), &t_native_filename) ||
+			!OXTS_pathfromnative(*t_native_filename, &t_rev_filename) ||
+			!OXTStringAppendFormat(x_string, p_first ? "%@" : "\n%@", *t_rev_filename))
+			t_hresult = E_OUTOFMEMORY;
 	}
 
 	if (t_filename != NULL)
@@ -285,10 +261,10 @@ static void measure_filter(OXTStringRef p_filter, uint4& r_length, uint4& r_coun
 	r_count = (t_count + 1) / 2;
 }
 
-static void filter_to_spec(const wchar_t *p_filter, uint4 p_filter_count, COMDLG_FILTERSPEC*& r_types)
+static bool filter_to_spec(const wchar_t *p_filter, uint4 p_filter_count, OXTAutoArray<COMDLG_FILTERSPEC>& r_types)
 {
-	r_types = new (nothrow) COMDLG_FILTERSPEC[p_filter_count];
-	memset(r_types, 0, sizeof(COMDLG_FILTERSPEC) * p_filter_count);
+	if (!r_types . New(p_filter_count))
+		return false;
 
 	uint4 t_count;
 	t_count = 0;
@@ -310,9 +286,9 @@ static void filter_to_spec(const wchar_t *p_filter, uint4 p_filter_count, COMDLG
 		t_count += 1;
 	}
 	while(*t_filter != L'\0');
-}
 
-typedef HRESULT (WINAPI *SHCreateItemFromParsingNamePtr)(PCWSTR pszPath, IBindCtx *pbc, REFIID riid, void **ppv);
+	return true;
+}
 
 // In the case of a save dialog <p_initial> is one of:
 //     <folder>/<file>
@@ -336,6 +312,14 @@ bool OXTU_w32path2std(OXTStringRef p_path, OXTStringRef &r_std_path)
 	return OXTStringCopy(*t_std_path, r_std_path);
 }
 
+// Where there is no memory for something that a dialog needs, or for what was chosen, the script
+// gets an error
+static int no_memory_for_dialog(void)
+{
+	OXTNoMemoryTellScript();
+	return ERROR_OUTOFMEMORY;
+}
+
 static int OXTA_do_file_dialog(OXTStringRef p_title, OXTStringRef p_prompt, OXTStringRef p_filter, OXTStringRef p_initial, unsigned int p_options, OXTStringRef &r_value, OXTStringRef &r_result)
 {
 	int t_result = 0;
@@ -352,10 +336,10 @@ static int OXTA_do_file_dialog(OXTStringRef p_title, OXTStringRef p_prompt, OXTS
 		// SN-2015-03-13: [[ Bug 14611 ]] Reinstate former behaviour, that is to 
 		//  fix backslash-delimited paths
 		if (!OXTU_w32path2std(p_initial, &t_std_path))
-			return ERROR_OUTOFMEMORY;
+			return no_memory_for_dialog();
 
 		if (!OXTU_fix_path(*t_std_path, &t_fixed_path))
-			return ERROR_OUTOFMEMORY;
+			return no_memory_for_dialog();
 
 		if (OXTS_exists(*t_fixed_path, False))
 			t_initial_folder = *t_fixed_path;
@@ -369,12 +353,14 @@ static int OXTA_do_file_dialog(OXTStringRef p_title, OXTStringRef p_prompt, OXTS
 			}
 			else
 			{
-				if (t_last_slash < OXTStringGetLength(*t_fixed_path) - 1)
-					/* UNCHECKED */ OXTStringCopySubstring(*t_fixed_path, OXTRangeMakeMinMax(t_last_slash + 1, OXTStringGetLength(*t_fixed_path)), &t_initial_file);
+				if (t_last_slash < OXTStringGetLength(*t_fixed_path) - 1 &&
+					!OXTStringCopySubstring(*t_fixed_path, OXTRangeMakeMinMax(t_last_slash + 1, OXTStringGetLength(*t_fixed_path)), &t_initial_file))
+					return no_memory_for_dialog();
 
 				OXTAutoStringRef t_folder_split;
 				// SN-2014-10-29: [[ Bug 13850 ]] The length is t_last_slash, not t_last_slash - 1
-				/* UNCHECKED */ OXTStringCopySubstring(*t_fixed_path, OXTRangeMake(0, t_last_slash), &t_folder_split);
+				if (!OXTStringCopySubstring(*t_fixed_path, OXTRangeMake(0, t_last_slash), &t_folder_split))
+					return no_memory_for_dialog();
 				if (OXTS_exists(*t_folder_split, False))
 					t_initial_folder = *t_folder_split;
 			}
@@ -387,18 +373,31 @@ static int OXTA_do_file_dialog(OXTStringRef p_title, OXTStringRef p_prompt, OXTS
 			{
 				OXTAutoStringRef t_folder_split;
 				// SN-2014-10-29: [[ Bug 13850 ]] The length is t_last_slash, not t_last_slash - 1
-				/* UNCHECKED */ OXTStringCopySubstring(*t_fixed_path, OXTRangeMake(0, t_last_slash), &t_folder_split);
+				if (!OXTStringCopySubstring(*t_fixed_path, OXTRangeMake(0, t_last_slash), &t_folder_split))
+					return no_memory_for_dialog();
 				
 				if (OXTS_exists(*t_folder_split, False))
 					t_initial_folder = *t_folder_split;
 			}
 		}
         
+        // (Without a folder, as when the current one has gone, the system has the dialog start
+        // where it wants)
         OXTAutoStringRef t_resolved_folder;
-        /* UNCHECKED */ OXTS_resolvepath(*t_initial_folder != nil ? *t_initial_folder : kOXTEmptyString, &t_resolved_folder);
-        /* UNCHECKED */ OXTS_pathtonative(*t_resolved_folder, &t_initial_native_folder);
+        OXTOrTellIfNoMemory(OXTS_resolvepath(*t_initial_folder != nil ? *t_initial_folder : kOXTEmptyString, &t_resolved_folder) &&
+                            OXTS_pathtonative(*t_resolved_folder, &t_initial_native_folder));
 	}
-    
+
+	OXTAutoStringRefAsWString t_initial_folder_wstr;
+	OXTAutoStringRefAsWString t_initial_file_wstr;
+	OXTAutoStringRefAsWString t_filter_wstr;
+	OXTAutoStringRefAsWString t_prompt_wstr;
+	if ((*t_initial_native_folder != nil && !t_initial_folder_wstr.Lock(*t_initial_native_folder)) ||
+		(*t_initial_file != nil && !t_initial_file_wstr.Lock(*t_initial_file)) ||
+		!t_filter_wstr.Lock(p_filter) ||
+		!t_prompt_wstr.Lock(p_prompt))
+		return no_memory_for_dialog();
+
 	Window t_window;
 	t_window = OXTModeGetParentWindow();
 
@@ -408,14 +407,6 @@ static int OXTA_do_file_dialog(OXTStringRef p_title, OXTStringRef p_prompt, OXTS
 
 	if (OXTOSVersionGetCurrent() >= OXTOSVersionMake(6,0,0))
 	{
-		static SHCreateItemFromParsingNamePtr  s_shcreateitemfromparsingname = NULL;
-		if (s_shcreateitemfromparsingname == NULL)
-		{
-			static HMODULE s_shell32_module = NULL;
-			s_shell32_module = LoadLibraryW(L"shell32.dll");
-			s_shcreateitemfromparsingname = (SHCreateItemFromParsingNamePtr)GetProcAddress(s_shell32_module, "SHCreateItemFromParsingName");
-		}
-
 		IFileSaveDialog *t_file_save_dialog;
 		IFileOpenDialog *t_file_open_dialog;
 		IFileDialog *t_file_dialog;
@@ -462,10 +453,7 @@ static int OXTA_do_file_dialog(OXTStringRef p_title, OXTStringRef p_prompt, OXTS
 			IShellItem *t_initial_folder_shellitem;
 			t_initial_folder_shellitem = NULL;
 
-			OXTAutoStringRefAsWString t_initial_folder_wstr;
-			/* UNCHECKED */ t_initial_folder_wstr.Lock(*t_initial_native_folder);
-
-			t_hresult = s_shcreateitemfromparsingname(*t_initial_folder_wstr, NULL, __uuidof(IShellItem), (LPVOID *)&t_initial_folder_shellitem);
+			t_hresult = SHCreateItemFromParsingName(*t_initial_folder_wstr, NULL, __uuidof(IShellItem), (LPVOID *)&t_initial_folder_shellitem);
 			if (SUCCEEDED(t_hresult))
 				t_file_dialog -> SetFolder(t_initial_folder_shellitem);
 			if (t_initial_folder_shellitem != NULL)
@@ -478,48 +466,42 @@ static int OXTA_do_file_dialog(OXTStringRef p_title, OXTStringRef p_prompt, OXTS
 
 		if (t_succeeded && *t_initial_file != NULL)
 		{
-			OXTAutoStringRefAsWString t_initial_file_wstr;
-			/* UNCHECKED */ t_initial_file_wstr.Lock(*t_initial_file);
-			
 			t_hresult = t_file_dialog -> SetFileName(*t_initial_file_wstr);
 			t_succeeded = SUCCEEDED(t_hresult);
 		}
 
-		if (t_succeeded && p_filter != NULL && (p_options & OXTA_OPTION_FOLDER_DIALOG) == 0)
+		if (t_succeeded && (p_options & OXTA_OPTION_FOLDER_DIALOG) == 0)
 		{
 			uint4 t_filter_length, t_filter_count;
 			measure_filter(p_filter, t_filter_length, t_filter_count);
 
-			OXTAutoStringRefAsWString t_filter_wstr;
-			/* UNCHECKED */ t_filter_wstr.Lock(p_filter);
-
-			COMDLG_FILTERSPEC *t_filter_spec;
-
-			filter_to_spec(*t_filter_wstr, t_filter_count, t_filter_spec);
-
-			t_hresult = t_file_dialog -> SetFileTypes(t_filter_count, t_filter_spec);
+			OXTAutoArray<COMDLG_FILTERSPEC> t_filter_spec;
+			if (filter_to_spec(*t_filter_wstr, t_filter_count, t_filter_spec))
+				t_hresult = t_file_dialog -> SetFileTypes(t_filter_count, t_filter_spec . Ptr());
+			else
+				t_hresult = E_OUTOFMEMORY;
 			t_succeeded = SUCCEEDED(t_hresult);
-
-			delete t_filter_spec;
 		}
 
-		if (t_succeeded && p_filter != NULL && (p_options & OXTA_OPTION_FOLDER_DIALOG) == 0)
+		if (t_succeeded && (p_options & OXTA_OPTION_FOLDER_DIALOG) == 0)
 		{
 			t_hresult = t_file_dialog -> SetFileTypeIndex(1);
 			t_succeeded = SUCCEEDED(t_hresult);
 		}
 
 		if (t_succeeded)
-		{
-			OXTAutoStringRefAsWString t_prompt_wstr;
-			/* UNCHECKED */ t_prompt_wstr.Lock(p_prompt);
 			t_hresult = t_file_dialog -> SetTitle(*t_prompt_wstr);
-		}
 
 		if (t_succeeded)
 		{
 			t_hresult = t_file_dialog -> Show(t_window != NULL ? (HWND)t_window -> handle . window : NULL);
 			t_succeeded = SUCCEEDED(t_hresult);
+		}
+
+		if (t_succeeded && !OXTStringCreateMutable(0, &t_value))
+		{
+			t_hresult = E_OUTOFMEMORY;
+			t_succeeded = false;
 		}
 
 		if ((p_options & OXTA_OPTION_SAVE_DIALOG) == 0)
@@ -553,7 +535,7 @@ static int OXTA_do_file_dialog(OXTStringRef p_title, OXTStringRef p_prompt, OXTS
 
 					if (t_succeeded)
 					{
-						t_hresult = append_shellitem_path_and_release(t_file_item, t_index == 0, &t_value);
+						t_hresult = append_shellitem_path_and_release(t_file_item, t_index == 0, *t_value);
 						t_succeeded = SUCCEEDED(t_hresult);
 					}
 				}
@@ -574,7 +556,7 @@ static int OXTA_do_file_dialog(OXTStringRef p_title, OXTStringRef p_prompt, OXTS
 
 			if (t_succeeded)
 			{
-				t_hresult = append_shellitem_path_and_release(t_file_item, true, &t_value);
+				t_hresult = append_shellitem_path_and_release(t_file_item, true, *t_value);
 				t_succeeded = SUCCEEDED(t_hresult);
 			}
 		}
@@ -593,7 +575,11 @@ static int OXTA_do_file_dialog(OXTStringRef p_title, OXTStringRef p_prompt, OXTS
 			t_file_dialog -> Release();
 
 		if (!t_succeeded)
+		{
 			t_result = t_hresult;
+			if (t_hresult == E_OUTOFMEMORY)
+				OXTNoMemoryTellScript();
+		}
 		else
 			t_result = 0;
 	}
@@ -603,25 +589,16 @@ static int OXTA_do_file_dialog(OXTStringRef p_title, OXTStringRef p_prompt, OXTS
 		memset(&t_open_dialog, 0, sizeof(OPENFILENAMEW));
 		t_open_dialog . lStructSize = sizeof(OPENFILENAMEW);
 
-		OXTAutoStringRefAsWString t_initial_folder_wstr;
-		OXTAutoStringRefAsWString t_prompt_wstr;
-		OXTAutoStringRefAsWString t_filter_wstr;
-		/* UNCHECKED */ t_filter_wstr.Lock(p_filter);
-		/* UNCHECKED */ t_initial_folder_wstr.Lock(*t_initial_native_folder);
-		/* UNCHECKED */ t_prompt_wstr.Lock(p_prompt);
-
-		OXTAutoArray<unichar_t> t_buffer;
-		/* UNCHECKED */ t_buffer.New(MAX_PATH);
-
+		// (The rest of it is null, and so is its end)
+		unichar_t t_buffer[MAX_PATH];
+		memset(t_buffer, 0, sizeof(t_buffer));
 		if (!OXTStringIsEmpty(*t_initial_file))
-			/* UNCHECKED */ OXTStringGetChars(*t_initial_file, OXTRangeMake(0, t_buffer.Size()), t_buffer.Ptr());
-		else
-			t_buffer[0] = '\0';
+			OXTStringGetChars(*t_initial_file, OXTRangeMake(0, MAX_PATH - 1), t_buffer);
 
 		t_open_dialog . lpstrFilter = *t_filter_wstr;
 		t_open_dialog . nFilterIndex = 1;
-		t_open_dialog . lpstrFile = t_buffer.Ptr();
-		t_open_dialog . nMaxFile = t_buffer.Size();
+		t_open_dialog . lpstrFile = t_buffer;
+		t_open_dialog . nMaxFile = MAX_PATH;
 		t_open_dialog . lpstrInitialDir = *t_initial_folder_wstr;
 		t_open_dialog . lpstrTitle = *t_prompt_wstr;
 		t_open_dialog . Flags = OFN_FILEMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR |
@@ -667,8 +644,12 @@ static int OXTA_do_file_dialog(OXTStringRef p_title, OXTStringRef p_prompt, OXTS
 
 		if (t_succeeded)
 		{
-			build_paths(&t_value);
 			t_filter_index = t_open_dialog . nFilterIndex;
+			if (!build_paths(&t_value))
+			{
+				t_result = no_memory_for_dialog();
+				t_succeeded = false;
+			}
 		}
 	}
 
@@ -679,19 +660,16 @@ static int OXTA_do_file_dialog(OXTStringRef p_title, OXTStringRef p_prompt, OXTS
 			// The filter string has the following format:
 			// "<description0>\0<extensions0>\0<description1>\0...\0<extensionsN>\0"
 			// so the n'th filter comes after the 2(n - 1)'th null character
-			uindex_t t_index = 2 * (t_filter_index - 1);
 			uindex_t t_offset = 0;
-			while (t_index--)
-			{
-				/* UNCHECKED */ OXTStringFirstIndexOfChar(p_filter, '\0', t_offset, kOXTStringOptionCompareExact, t_offset);
-				t_offset++;
-			}
-			
 			uindex_t t_end;
-			t_end = UINDEX_MAX;
-			/* UNCHECKED */ OXTStringFirstIndexOfChar(p_filter, '\0', t_offset, kOXTStringOptionCompareExact, t_end);
+			for (int i = 2 * (t_filter_index - 1); i > 0; i--)
+				if (OXTStringFirstIndexOfChar(p_filter, '\0', t_offset, kOXTStringOptionCompareExact, t_end))
+					t_offset = t_end + 1;
+			
+			if (!OXTStringFirstIndexOfChar(p_filter, '\0', t_offset, kOXTStringOptionCompareExact, t_end))
+				t_end = OXTStringGetLength(p_filter);
             
-			/* UNCHECKED */ OXTStringCopySubstring(p_filter, OXTRangeMakeMinMax(t_offset, t_end), r_result);
+			OXTOrTellScript(OXTStringCopySubstring(p_filter, OXTRangeMakeMinMax(t_offset, t_end), r_result));
 		}
 
 		t_result = 0;
@@ -705,65 +683,72 @@ static int OXTA_do_file_dialog(OXTStringRef p_title, OXTStringRef p_prompt, OXTS
 	return t_result;
 }
 
-static void get_new_filter(OXTStringRef *p_types, uint4 p_type_count, OXTStringRef &r_filters)
+// The same from the newer form, in which each kind is "<name>|<extension>,<extension>..."
+static bool get_new_filter(OXTStringRef *p_types, uint4 p_type_count, OXTStringRef &r_filters)
 {
 	OXTAutoStringRef t_filters;
-	/* UNCHECKED */ OXTStringCreateMutable(0, &t_filters);
+	if (!OXTStringCreateMutable(0, &t_filters))
+		return false;
 
 	for(uint4 t_type_index = 0; t_type_index < p_type_count; ++t_type_index)
 	{
 		OXTAutoStringRefArray t_split;
-		/* UNCHECKED */ OXTStringsSplit(p_types[t_type_index], '|', t_split.PtrRef(), t_split.CountRef());
+		if (!OXTStringsSplit(p_types[t_type_index], '|', t_split.PtrRef(), t_split.CountRef()))
+			return false;
 
 		if (t_split.Count() < 1 || 
 			(t_split.Count() == 1 && OXTStringIsEmpty(t_split[0])))
 			continue;
 
-		if (t_type_index != 0)
-			/* UNCHECKED */ OXTStringAppendChar(*t_filters, '\0');
+		if (t_type_index != 0 && !OXTStringAppendChar(*t_filters, '\0'))
+			return false;
 
-		/* UNCHECKED */ OXTStringAppend(*t_filters, t_split[0]);
+		if (!OXTStringAppend(*t_filters, t_split[0]))
+			return false;
 
 		if (t_split.Count() < 2)
-			/* UNCHECKED */ OXTStringAppendChars(*t_filters, L"\0*.*", 4);
+		{
+			if (!OXTStringAppendChars(*t_filters, L"\0*.*", 4))
+				return false;
+		}
 		else
 		{
 			OXTAutoStringRefArray t_extensions;
-			/* UNCHECKED */ OXTStringsSplit(t_split[1], ',', t_extensions.PtrRef(), t_extensions.CountRef());
+			if (!OXTStringsSplit(t_split[1], ',', t_extensions.PtrRef(), t_extensions.CountRef()))
+				return false;
 			// SN-2014-07-28: [[ Bug 12972 ]] Filters "Tag|" should be understood as "Tag"
 			//  and allow all the file types
 			if (t_extensions.Count() == 0 || 
 					(t_extensions.Count() == 1 && OXTStringIsEmpty(t_extensions[0])))
-				/* UNCHECKED */ OXTStringAppendChars(*t_filters, L"\0*.*", 4);
+			{
+				if (!OXTStringAppendChars(*t_filters, L"\0*.*", 4))
+					return false;
+			}
 			else
 			{
 				for (unsigned int i = 0; i < t_extensions.Count(); ++i)
 				{
-					if (i != 0)
-						/* UNCHECKED*/ OXTStringAppendChar(*t_filters, ';');
-					else
-						/* UNCHECKED*/ OXTStringAppendChar(*t_filters, '\0');
-
-					/* UNCHECKED */ OXTStringAppendFormat(*t_filters, "*.%@", t_extensions[i]);
+					if (!OXTStringAppendChar(*t_filters, i != 0 ? ';' : '\0') ||
+						!OXTStringAppendFormat(*t_filters, "*.%@", t_extensions[i]))
+						return false;
 				}
 			}
 		}
 	}
 
 	if (OXTStringIsEmpty(*t_filters))
-		/* UNCHECKED */ OXTStringCreateWithNativeChars((char_t*)"All Files\0*.*\0\0", 15, r_filters);
-	else
-	{
-		/* UNCHECKED */ OXTStringAppendChar(*t_filters, '\0');
+		return OXTStringCreateWithNativeChars((char_t*)"All Files\0*.*\0\0", 15, r_filters);
+
+	return OXTStringAppendChar(*t_filters, '\0') &&
 		OXTStringCopy(*t_filters, r_filters);
-	}
 }
 
 // MW-2005-05-15: New answer file with types call
 int OXTA_file_with_types(OXTStringRef p_title, OXTStringRef p_prompt, OXTStringRef *p_types, uint4 p_type_count, OXTStringRef p_initial, unsigned int p_options, OXTStringRef &r_value, OXTStringRef &r_result)
 {
 	OXTAutoStringRef t_filters;
-	get_new_filter(p_types, p_type_count, &t_filters);
+	if (!get_new_filter(p_types, p_type_count, &t_filters))
+		return no_memory_for_dialog();
 
 	return OXTA_do_file_dialog(p_title == NULL ? kOXTEmptyString : p_title, p_prompt == NULL ? kOXTEmptyString : p_prompt, *t_filters, p_initial, p_options | OXTA_OPTION_RETURN_FILTER, r_value, r_result);
 }
@@ -772,7 +757,8 @@ int OXTA_file_with_types(OXTStringRef p_title, OXTStringRef p_prompt, OXTStringR
 int OXTA_file(OXTStringRef p_title, OXTStringRef p_prompt, OXTStringRef p_filter, OXTStringRef p_initial, unsigned int p_options, OXTStringRef &r_value, OXTStringRef &r_result)
 {
 	OXTAutoStringRef t_filter;
-	getfilter(p_filter, &t_filter);
+	if (!getfilter(p_filter, &t_filter))
+		return no_memory_for_dialog();
 	return OXTA_do_file_dialog(p_title == NULL ? kOXTEmptyString : p_title, p_prompt == NULL ? kOXTEmptyString : p_prompt, *t_filter, p_initial, p_options, r_value, r_result);
 }
 
@@ -834,15 +820,10 @@ int OXTA_folder(OXTStringRef p_title, OXTStringRef p_prompt, OXTStringRef p_init
 
 	OXTAutoStringRef t_native_filename;
 
-	if (p_initial != NULL)
-	{
-		OXTAutoStringRef t_std_path;
-
-		/* UNCHECKED */ OXTS_pathfromnative(p_initial, &t_std_path);
-		t_native_filename = *t_std_path;
-	}
-	else
-		t_native_filename = OXTValueRetain(s_last_folder);
+	if (p_initial == NULL)
+		t_native_filename = s_last_folder;
+	else if (!OXTS_pathfromnative(p_initial, &t_native_filename))
+		return no_memory_for_dialog();
 
 	if (s_shell_version == -1)
 		s_shell_version = get_dll_version(L"shell32.dll");
@@ -860,17 +841,17 @@ int OXTA_folder(OXTStringRef p_title, OXTStringRef p_prompt, OXTStringRef p_init
 
 	OXTAutoStringRefAsWString t_prompt_wstr;
 	OXTAutoStringRefAsWString t_native_filename_wstr;
-	/* UNCHECKED */ t_prompt_wstr.Lock(p_prompt);
+	if (!t_prompt_wstr.Lock(p_prompt == NULL ? kOXTEmptyString : p_prompt) ||
+		!t_native_filename_wstr.Lock(*t_native_filename))
+		return no_memory_for_dialog();
 
 	bi.pidlRoot = NULL;
 	bi.lpszTitle = *t_prompt_wstr;
 	bi.ulFlags = BIF_RETURNONLYFSDIRS;
 	if (s_shell_version >= 500)
 		bi.ulFlags |= BIF_NEWDIALOGSTYLE;
-	if (*t_native_filename != nil && !OXTStringIsEmpty(*t_native_filename))
+	if (!OXTStringIsEmpty(*t_native_filename))
 	{
-		t_native_filename_wstr.Lock(*t_native_filename);
-		
 		bi . lpfn = BrowseCallbackProc;
 		bi . lParam = (LPARAM)*t_native_filename_wstr;
 	}
@@ -890,25 +871,19 @@ int OXTA_folder(OXTStringRef p_title, OXTStringRef p_prompt, OXTStringRef p_init
 		t_error = GetLastError();
 	}
 	
-	OXTAutoArray<unichar_t> t_buffer;
-	/* UNCHECKED */ t_buffer.New(MAX_PATH);
-
-	if (lpiil != NULL && SHGetPathFromIDListW(lpiil, t_buffer.Ptr()))
+	// (A path of the shell is never longer)
+	unichar_t t_buffer[MAX_PATH];
+	if (lpiil != NULL && SHGetPathFromIDListW(lpiil, t_buffer))
 	{
-		if (s_last_folder != NULL)
-			OXTValueRelease(s_last_folder);
-
-		size_t t_length;
-		/* UNCHECKED */ StringCchLengthW(t_buffer.Ptr(), t_buffer.Size(), &t_length);
-		/* UNCHECKED */ OXTStringCreateWithChars(t_buffer.Ptr(), (uindex_t)t_length, s_last_folder);
-
-		OXTAutoStringRef t_std_path;
-		/* UNCHECKED */ OXTS_pathfromnative(s_last_folder, &t_std_path);
-
-		r_value = OXTValueRetain(*t_std_path);
+		OXTAutoStringRef t_folder;
+		if (OXTStringCreateWithWString(t_buffer, &t_folder) &&
+			OXTS_pathfromnative(*t_folder, r_value))
+			OXTValueAssign(s_last_folder, *t_folder);
+		else
+			OXTNoMemoryTellScript();
 	}
 	else
-		r_result = OXTSTR(OXTcancelstring);
+		r_result = OXTValueRetain(OXTNameGetString(OXTN_cancel));
 
 	//  SMR 1880 clear shift and button state
 	waitonbutton();
@@ -998,15 +973,15 @@ void OXTA_setcolordialogcolors(OXTColor* p_colors, uindex_t p_count)
 
 void OXTA_getcolordialogcolors(OXTColor*& r_colors, uindex_t& r_count)
 {
+    // (With no memory for them there are none)
     OXTAutoArray<OXTColor> t_list;
+    OXTOrTellScript(t_list . New(16));
     
-	for(int i = 0; i < 16; i++)
+	for(uindex_t i = 0; i < t_list . Size(); i++)
 	{
-		OXTColor t_color;
-		t_color . red = GetRValue(s_colordialogcolors[i]);
-		t_color . green = GetGValue(s_colordialogcolors[i]);
-		t_color . blue = GetBValue(s_colordialogcolors[i]);
-		t_list . Push(t_color);
+		t_list[i] . red = GetRValue(s_colordialogcolors[i]);
+		t_list[i] . green = GetGValue(s_colordialogcolors[i]);
+		t_list[i] . blue = GetBValue(s_colordialogcolors[i]);
 	}
     
     t_list . Take(r_colors, r_count);
@@ -1015,7 +990,8 @@ void OXTA_getcolordialogcolors(OXTColor*& r_colors, uindex_t& r_count)
 int OXTA_ask_file_with_types(OXTStringRef p_title, OXTStringRef p_prompt, OXTStringRef *p_types, uint4 p_type_count, OXTStringRef p_initial, unsigned int p_options, OXTStringRef &r_value, OXTStringRef &r_result)
 {
 	OXTAutoStringRef t_filters;
-	get_new_filter(p_types, p_type_count, &t_filters);
+	if (!get_new_filter(p_types, p_type_count, &t_filters))
+		return no_memory_for_dialog();
 
 	return OXTA_do_file_dialog(p_title == NULL ? kOXTEmptyString : p_title, p_prompt == NULL ? kOXTEmptyString : p_prompt, *t_filters, p_initial, p_options | OXTA_OPTION_RETURN_FILTER | OXTA_OPTION_SAVE_DIALOG, r_value, r_result);
 }
@@ -1024,7 +1000,8 @@ int OXTA_ask_file_with_types(OXTStringRef p_title, OXTStringRef p_prompt, OXTStr
 int OXTA_ask_file(OXTStringRef p_title, OXTStringRef p_prompt, OXTStringRef p_filter, OXTStringRef p_initial, unsigned int p_options, OXTStringRef &r_value, OXTStringRef &r_result)
 {
 	OXTAutoStringRef t_filters;
-	getfilter(p_filter, &t_filters);
+	if (!getfilter(p_filter, &t_filters))
+		return no_memory_for_dialog();
 
 	return OXTA_do_file_dialog(p_title == NULL ? kOXTEmptyString: p_title, p_prompt == NULL ? kOXTEmptyString : p_prompt, *t_filters, p_initial, p_options | OXTA_OPTION_SAVE_DIALOG, r_value, r_result);
 }

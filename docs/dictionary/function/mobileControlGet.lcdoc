@@ -264,9 +264,9 @@ of the movie.
   - "seeking backward": the player is currently seeking towards the
 beginning of the movie.
 
-- "naturalSize" (iOS Only): The raw size of a video frame in pixels.
+- "naturalSize": The raw size of a video frame in pixels.
 This is a comma-separated list of two integers, the first is the width,
-the second is the height.
+the second is the height. On Android it is 0,0 until the movie is loaded.
 
 
 **Text Input Specific Properties**

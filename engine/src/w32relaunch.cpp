@@ -52,8 +52,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #ifdef FEATURE_RELAUNCH_SUPPORT
 
 static HANDLE s_relaunch_pid_handle = NULL;
-static char *s_relaunch_pid_folder = NULL;
-static char *s_relaunch_pid_filename = NULL;
+static OXTAutoMallocPointer<char> s_relaunch_pid_folder;
+static OXTAutoMallocPointer<char> s_relaunch_pid_filename;
 
 struct instance_t
 {
@@ -75,124 +75,95 @@ struct message_t
 
 extern void md5_compute(const char *p_data, unsigned int p_length, void *p_buffer);
 
-static char *s_previous_folder = NULL;
-
 char *strndup(const char *p_string, size_t p_length)
 {
 	char *t_result;
 	t_result = (char *)malloc(p_length + 1);
+	if (t_result == NULL)
+		return NULL;
 	strncpy(t_result, p_string, p_length);
 	t_result[p_length] = '\0';
 	return t_result;
 }
 
-static bool push_folder(const char *p_folder)
+// The folder that the process is in, which is the one that it had before when this goes
+class CurrentFolderKeeper
 {
-	if (s_previous_folder != NULL)
-		assert(FALSE);
+public:
+	CurrentFolderKeeper(void)
+	{
+		DWORD t_length;
+		t_length = GetCurrentDirectoryA(0, NULL);
+		m_folder . Reset((char *)malloc(t_length));
+		if (m_folder)
+			GetCurrentDirectoryA(t_length, *m_folder);
+	}
 
-	DWORD t_length;
-	t_length = GetCurrentDirectoryA(0, NULL);
-	s_previous_folder = (char *)malloc(t_length);
-	GetCurrentDirectoryA(t_length, s_previous_folder);
+	~CurrentFolderKeeper(void)
+	{
+		if (m_folder)
+			SetCurrentDirectoryA(*m_folder);
+	}
 
-	return SetCurrentDirectoryA(p_folder) == TRUE;
-}
+	// Goes to another one. It stays here if it could not come back.
+	bool Enter(const char *p_folder)
+	{
+		return m_folder && SetCurrentDirectoryA(p_folder) == TRUE;
+	}
 
-static void pop_folder(void)
+private:
+	OXTAutoMallocPointer<char> m_folder;
+};
+
+// (Whether it worked is seen when the folder is used)
+static void ensure_folder(const char *p_folder)
 {
-	if (s_previous_folder == NULL)
-		assert(FALSE);
-
-	SetCurrentDirectoryA(s_previous_folder);
-	free(s_previous_folder);
-	s_previous_folder = NULL;
-}
-
-static bool ensure_folder(const char *p_folder)
-{
-	bool t_error;
-	t_error = false;
-
-	char *t_previous_folder;
-
-	DWORD t_length;
-	t_length = GetCurrentDirectoryA(0, NULL);
-	t_previous_folder = (char *)malloc(t_length);
-	GetCurrentDirectoryA(t_length, t_previous_folder);
+	CurrentFolderKeeper t_keeper;
 
 	const char *t_separator;
-  t_separator = p_folder;
-	while(t_separator != NULL && !t_error)
+	t_separator = p_folder;
+	while(t_separator != NULL)
 	{
 		const char *t_segment_end;
 		t_segment_end = strchr(t_separator, '\\');
 
-		char *t_segment;
+		OXTAutoMallocPointer<char> t_segment;
 		if (t_segment_end != NULL)
 		{
-			t_segment = strndup(t_separator, t_segment_end - t_separator + 1);
+			t_segment . Reset(strndup(t_separator, t_segment_end - t_separator + 1));
 			t_separator = t_segment_end + 1;
 		}
 		else
 		{
-			t_segment = strdup(t_separator);
+			t_segment . Reset(strdup(t_separator));
 			t_separator = NULL;
 		}
 
-		if (!SetCurrentDirectoryA(t_segment))
-		{
-			t_error = CreateDirectoryA(t_segment, NULL) != TRUE;
-			if (!t_error)
-				t_error = SetCurrentDirectoryA(t_segment) != TRUE;
-		}
-
-		free(t_segment);
+		if (!t_segment ||
+			(!t_keeper . Enter(*t_segment) &&
+			 (CreateDirectoryA(*t_segment, NULL) != TRUE || !t_keeper . Enter(*t_segment))))
+			return;
 	}
-
-	SetCurrentDirectoryA(t_previous_folder);
-	free(t_previous_folder);
-
-	return t_error;
 }
 
-static char *get_special_folder(DWORD t_id, bool p_ensure)
+// The folder of the files that say which copies run, in Windows' special one
+static bool get_relaunch_folder(DWORD t_id, OXTAutoMallocPointer<char>& r_folder)
 {
 	char t_path[MAX_PATH];
-	char *t_result;
-	t_result = NULL;
+	bool t_success;
+	t_success = false;
 
 	LPITEMIDLIST t_item_id_list;
 	LPMALLOC t_malloc;
 	SHGetMalloc(&t_malloc);
 	if (SHGetSpecialFolderLocation(HWND_DESKTOP, t_id, &t_item_id_list) == 0)
 	{
-		if (SHGetPathFromIDListA(t_item_id_list, t_path))
-			t_result = strdup(t_path);
+		t_success = SHGetPathFromIDListA(t_item_id_list, t_path) != FALSE;
 		t_malloc -> Free(t_item_id_list);
 	}
 	t_malloc -> Release();
-		
-	return t_result;
-}
 
-static char *concatenate(char *p_first, bool p_free_first, char *p_last, bool p_free_last)
-{
-	char *t_result;
-	t_result = (char *)malloc(strlen(p_first) + strlen(p_last) + 1);
-	if (t_result != NULL)
-	{
-		strcpy(t_result, p_first);
-		strcat(t_result, p_last);
-	}
-
-	if (p_free_first)
-		free(p_first);
-
-	if (p_free_last)
-		free(p_last);
-
-	return t_result;
+	return t_success && OXTCStringFormat(&r_folder, "%s\\._LiveCode_.", t_path);
 }
 
 bool message_send_with_data(message_t *p_message, unsigned int *r_reply)
@@ -251,8 +222,9 @@ bool relaunch_get_current_instance(instance_t& r_instance, OXTStringRef p_id)
 
 	unsigned int t_stack_id[4];
     OXTAutoMallocPointer<char> t_id;
-    /* UNCHECKED */ OXTStringConvertToCString(p_id, &t_id);
-	md5_compute(*t_id, OXTStringGetLength(p_id), t_stack_id);
+    if (!OXTStringConvertToCString(p_id, &t_id))
+        return false;
+    md5_compute(*t_id, OXTStringGetLength(p_id), t_stack_id);
 
 	unsigned int t_process_id;
 	t_process_id = GetCurrentProcessId();
@@ -275,14 +247,12 @@ void relaunch_end_instance(void)
 		CloseHandle(s_relaunch_pid_handle);
 		s_relaunch_pid_handle = NULL;
 
-		push_folder(s_relaunch_pid_folder);
-		DeleteFileA(s_relaunch_pid_filename);
-		pop_folder();
+		CurrentFolderKeeper t_keeper;
+		if (t_keeper . Enter(*s_relaunch_pid_folder))
+			DeleteFileA(*s_relaunch_pid_filename);
 
-		delete s_relaunch_pid_folder;
-		s_relaunch_pid_folder = NULL;
-		delete s_relaunch_pid_filename;
-		s_relaunch_pid_filename = NULL;
+		s_relaunch_pid_folder . Reset();
+		s_relaunch_pid_filename . Reset();
 	}
 }
 
@@ -291,12 +261,13 @@ bool relaunch_begin_instance(const char *p_instance_folder, const instance_t& p_
 	bool t_error;
 	t_error = false;
 
-	t_error = !push_folder(p_instance_folder);
+	CurrentFolderKeeper t_keeper;
+	t_error = !t_keeper . Enter(p_instance_folder);
 
 	char t_pid_file[128];
 	if (!t_error)
 	{
-		sprintf(t_pid_file, "._%08x%08x%08x%08x%08x%08x%08x%08x_%08x.pid",
+		snprintf(t_pid_file, sizeof(t_pid_file), "._%08x%08x%08x%08x%08x%08x%08x%08x_%08x.pid",
 		  									p_current_instance . id[0], p_current_instance . id[1], p_current_instance . id[2], p_current_instance . id[3],
 			  								p_current_instance . id[4], p_current_instance . id[5], p_current_instance . id[6], p_current_instance . id[7],
 				  							p_current_instance . process_id);
@@ -316,32 +287,33 @@ bool relaunch_begin_instance(const char *p_instance_folder, const instance_t& p_
 
 	if (!t_error)
 	{
-		s_relaunch_pid_folder = strdup(p_instance_folder);
-		s_relaunch_pid_filename = strdup(t_pid_file);
-		atexit(relaunch_end_instance);
-	}
-	else
-	{
-		if (s_relaunch_pid_handle != NULL)
-		{
-			CloseHandle(s_relaunch_pid_handle);
-			s_relaunch_pid_handle = NULL;
-		}
+		s_relaunch_pid_folder . Reset(strdup(p_instance_folder));
+		s_relaunch_pid_filename . Reset(strdup(t_pid_file));
+		t_error = !s_relaunch_pid_folder || !s_relaunch_pid_filename;
 	}
 
-	pop_folder();
+	if (!t_error)
+		atexit(relaunch_end_instance);
+	else if (s_relaunch_pid_handle != NULL)
+	{
+		if (s_relaunch_pid_handle != INVALID_HANDLE_VALUE)
+			CloseHandle(s_relaunch_pid_handle);
+		s_relaunch_pid_handle = NULL;
+	}
 
 	return !t_error;
 }
 
 // Return a list of the current instances matching p_current_instance in the given instance folder.
-bool relaunch_list_instances(const char *p_instance_folder, const instance_t& p_current_instance, instance_t*& r_instances, unsigned int& r_instance_count)
+// Each has the handle of its process, which the caller closes, also when this returns false.
+bool relaunch_list_instances(const char *p_instance_folder, const instance_t& p_current_instance, OXTAutoArray<instance_t>& r_instances)
 {
-	if (!push_folder(p_instance_folder))
+	CurrentFolderKeeper t_keeper;
+	if (!t_keeper . Enter(p_instance_folder))
 		return false;
 
 	char t_find_pattern[128];
-	sprintf(t_find_pattern, "._%08x%08x%08x%08x%08x%08x%08x%08x_????????.pid",
+	snprintf(t_find_pattern, sizeof(t_find_pattern), "._%08x%08x%08x%08x%08x%08x%08x%08x_????????.pid",
 													p_current_instance . id[0], p_current_instance . id[1], p_current_instance . id[2], p_current_instance . id[3],
 													p_current_instance . id[4], p_current_instance . id[5], p_current_instance . id[6], p_current_instance . id[7]);
 
@@ -350,12 +322,6 @@ bool relaunch_list_instances(const char *p_instance_folder, const instance_t& p_
 	t_find_handle = FindFirstFileA(t_find_pattern, &t_find_data);
 	if (t_find_handle != INVALID_HANDLE_VALUE)
 	{
-		instance_t *t_instances;
-		unsigned int t_instance_count;
-
-		t_instances = NULL;
-		t_instance_count = 0;
-
 		do
 		{
 			HANDLE t_file_handle;
@@ -388,17 +354,15 @@ bool relaunch_list_instances(const char *p_instance_folder, const instance_t& p_
 
 			t_instance . process_handle = t_process_handle;
 
-			t_instances = (instance_t *)realloc(t_instances, (t_instance_count + 1) * sizeof(instance_t));
-			t_instances[t_instance_count++] = t_instance;
+			if (!r_instances . Push(t_instance))
+			{
+				CloseHandle(t_process_handle);
+				break;
+			}
 		}
 		while(FindNextFileA(t_find_handle, &t_find_data));
 		FindClose(t_find_handle);
-
-		r_instances = t_instances;
-		r_instance_count = t_instance_count;
 	}
-
-	pop_folder();
 
 	return true;
 }
@@ -411,37 +375,29 @@ bool relaunch_startup(OXTStringRef p_stack_name)
 	bool t_exit;
 	t_exit = false;
 
-	char *t_relaunch_folder;
-	t_relaunch_folder = NULL;
-
-	t_relaunch_folder = get_special_folder(CSIDL_LOCAL_APPDATA, true);
-	if (t_relaunch_folder == NULL)
-		t_relaunch_folder = get_special_folder(CSIDL_APPDATA, true);
-	if (t_relaunch_folder != NULL)
-		t_relaunch_folder = concatenate(t_relaunch_folder, true, "\\._LiveCode_.", false);
-	if (t_relaunch_folder != NULL)
-		ensure_folder(t_relaunch_folder);
-
-	t_error = t_relaunch_folder == NULL;
+	OXTAutoMallocPointer<char> t_relaunch_folder;
+	if (get_relaunch_folder(CSIDL_LOCAL_APPDATA, t_relaunch_folder) ||
+		get_relaunch_folder(CSIDL_APPDATA, t_relaunch_folder))
+		ensure_folder(*t_relaunch_folder);
+	else
+		t_error = true;
 
 	instance_t t_current_instance;
 	if (!t_error)
 		t_error = !relaunch_get_current_instance(t_current_instance, p_stack_name);
 
-	instance_t *t_existing_instances;
-	unsigned int t_existing_instance_count;
-	t_existing_instances = NULL;
-	t_existing_instance_count = 0;
+	OXTAutoArray<instance_t> t_existing_instances;
 	if (!t_error)
-		t_error = !relaunch_list_instances(t_relaunch_folder, t_current_instance, t_existing_instances, t_existing_instance_count);
+		t_error = !relaunch_list_instances(*t_relaunch_folder, t_current_instance, t_existing_instances);
+
+	OXTAutoStringRefAsLPWSTR t_cmdline_wstr;
+	if (!t_error)
+		t_error = !t_cmdline_wstr.Lock(OXTWindowsGetCommandLine());
 
 	if (!t_error)
 	{
-		for(unsigned int t_instance = 0; t_instance < t_existing_instance_count; ++t_instance)
+		for(uindex_t t_instance = 0; t_instance < t_existing_instances . Size(); ++t_instance)
 		{
-			OXTAutoStringRefAsLPWSTR t_cmdline_wstr;
-			/* UNCHECKED */ t_cmdline_wstr.Lock(OXTWindowsGetCommandLine());
-			
 			message_t t_message;
 			t_message . window = t_existing_instances[t_instance] . message_window;
 			t_message . id = CWM_RELAUNCH;
@@ -463,19 +419,11 @@ bool relaunch_startup(OXTStringRef p_stack_name)
 		}
 
 		if (!t_exit)
-			t_error = relaunch_begin_instance(t_relaunch_folder, t_current_instance);
+			t_error = relaunch_begin_instance(*t_relaunch_folder, t_current_instance);
 	}
 
-	if (t_existing_instances != NULL)
-	{
-		for(unsigned int t_index = 0; t_index < t_existing_instance_count; t_index++)
-			CloseHandle(t_existing_instances[t_index] . process_handle);
-
-		free(t_existing_instances);
-	}
-
-	if (t_relaunch_folder != NULL)
-		free(t_relaunch_folder);
+	for(uindex_t t_index = 0; t_index < t_existing_instances . Size(); t_index++)
+		CloseHandle(t_existing_instances[t_index] . process_handle);
 
 	return t_exit && !t_error;
 }
@@ -491,14 +439,15 @@ LRESULT relaunch_receive(const COPYDATASTRUCT *p_data)
 	{
 		OXTScriptResultClear();
 
-		OXTParameter *t_first_parameter = NULL;
+		OXTAutoCustomPointer<OXTParameter, OXTEngineFreeScriptParameters> t_parameters;
 		OXTParameter *t_current_parameter = NULL;
 
-		OXTStringRef t_tempstr;
+		// (It is as large as the other program says, and need not be a text)
 		OXTAutoStringRef t_cmdline;
-		/* UNCHECKED */ OXTStringCreateWithBytes((const byte_t*)p_data -> lpData, p_data -> cbData, kOXTStringEncodingUTF16, false, t_tempstr);
-		/* UNCHECKED */ OXTStringMutableCopyAndRelease(t_tempstr, &t_cmdline);
-		/* UNCHECKED */ OXTStringFindAndReplaceChar(*t_cmdline, '\\', '/', kOXTStringOptionCompareExact);
+		if (!OXTStringCreateWithBytes((const byte_t*)p_data -> lpData, p_data -> cbData, kOXTStringEncodingUTF16, false, &t_cmdline) ||
+			!t_cmdline . MakeMutable() ||
+			!OXTStringFindAndReplaceChar(*t_cmdline, '\\', '/', kOXTStringOptionCompareExact))
+			return 0;
 
 		uindex_t sptr = 0;
 		unichar_t t_char;
@@ -536,11 +485,14 @@ LRESULT relaunch_receive(const COPYDATASTRUCT *p_data)
 			{
 				OXTParameter *t_parameter;
 				OXTAutoStringRef t_param;
-				/* UNCHECKED */ OXTStringCopySubstring(*t_cmdline, OXTRangeMake(t_argument, t_argument_length), &t_param);
+				if (!OXTStringCopySubstring(*t_cmdline, OXTRangeMake(t_argument, t_argument_length), &t_param))
+					return 0;
 				t_parameter = new (nothrow) OXTParameter;
+				if (t_parameter == NULL)
+					return 0;
 				t_parameter -> setvalueref_argument(*t_param);
-				if (t_first_parameter == NULL)
-					t_first_parameter = t_parameter;
+				if (t_current_parameter == NULL)
+					&t_parameters = t_parameter;
 				else
 					t_current_parameter -> setnext(t_parameter);
 				t_current_parameter = t_parameter;
@@ -550,28 +502,20 @@ LRESULT relaunch_receive(const COPYDATASTRUCT *p_data)
 				t_char = OXTStringGetCharAtIndex(*t_cmdline, ++sptr);
 		}
 
-		if (OXTdispatcher -> gethome() -> message(OXTM_relaunch, t_first_parameter, False, True) != ES_NORMAL)
+		if (OXTdispatcher -> gethome() -> message(OXTM_relaunch, *t_parameters, False, True) != ES_NORMAL)
 			t_result = 0;
 		else
 		{
 			OXTExecContext ctxt(nil, nil, nil);
+			// (A result that is no text, such as an array, is another one than "background")
 			OXTAutoValueRef t_value;
-			/* UNCHECKED */ OXTScriptResultCopy(&t_value);
 			OXTAutoStringRef t_string;
-			/* UNCHECKED */ ctxt . ConvertToString(*t_value, &t_string);
-
-			if (OXTStringIsEqualToCString(*t_string, "background", kOXTCompareCaseless))
+			if (OXTScriptResultCopy(&t_value) &&
+				ctxt . ConvertToString(*t_value, &t_string) &&
+				OXTStringIsEqualToCString(*t_string, "background", kOXTCompareCaseless))
 				t_result = (LRESULT)HWND_BOTTOM;
 			else
 				t_result = OXTDefaultStackGet() -> getwindow() == NULL ? (LRESULT)HWND_BOTTOM : (LRESULT)(OXTDefaultStackGet() -> getwindow() -> handle . window);
-		}
-
-		while(t_first_parameter != NULL)
-		{
-			OXTParameter *t_next;
-			t_next = t_first_parameter -> getnext();
-			delete t_first_parameter;
-			t_first_parameter = t_next;
 		}
 
 		OXTScriptResultClear();

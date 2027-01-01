@@ -71,7 +71,7 @@ static NSWindow *s_pseudo_modal_for = nil;
 
 bool OXTMacPlatformApplicationSendEvent(NSEvent *p_event)
 {
-    if ([p_event type] == NSApplicationDefined &&
+    if ([p_event type] == NSEventTypeApplicationDefined &&
         [p_event subtype] == kOXTMacPlatformMouseSyncEvent)
 	{
         OXTMacPlatformHandleMouseSync();
@@ -79,14 +79,14 @@ bool OXTMacPlatformApplicationSendEvent(NSEvent *p_event)
 	}
 
     // [[ Bug 525 ]] Non-destructive re-entry check posted after native modals.
-    if ([p_event type] == NSApplicationDefined &&
+    if ([p_event type] == NSEventTypeApplicationDefined &&
         [p_event subtype] == kOXTMacPlatformMouseResyncEvent)
 	{
         OXTMacPlatformHandleMouseResync();
 		return true;
 	}
 
-    if ([p_event type] == NSApplicationDefined &&
+    if ([p_event type] == NSEventTypeApplicationDefined &&
         [p_event subtype] == kOXTMacPlatformDrawSyncEvent)
 	{
 		OXTMacPlatformHandleDrawSync([p_event window]);
@@ -100,15 +100,15 @@ bool OXTMacPlatformApplicationSendEvent(NSEvent *p_event)
 	if (s_moving_window != nil &&
 		t_window == ((OXTMacPlatformWindow *)s_moving_window) -> GetHandle())
 	{
-		if ([p_event type] == NSLeftMouseDragged)
+		if ([p_event type] == NSEventTypeLeftMouseDragged)
 			OXTMacPlatformWindowWindowMoved(t_window, s_moving_window);
-		else if ([p_event type] == NSLeftMouseUp)
+		else if ([p_event type] == NSEventTypeLeftMouseUp)
 			OXTMacPlatformApplicationWindowStoppedMoving(s_moving_window);
 	}
 	
 	// No window hears from AppKit that a key has been let go while Command is down: a
 	// view of ours does from here.
-	if ([p_event type] == NSKeyUp && ([p_event modifierFlags] & NSCommandKeyMask) != 0)
+	if ([p_event type] == NSEventTypeKeyUp && ([p_event modifierFlags] & NSEventModifierFlagCommand) != 0)
 	{
 		NSResponder *t_view;
 		t_view = [[NSApp keyWindow] firstResponder];
@@ -331,7 +331,7 @@ static OSErr preDispatchAppleEvent(const AppleEvent *p_event, AppleEvent *p_repl
     //   always sit at the bottom of our window list so that palettes have something
     //   to float above.
     NSWindow *t_dummy_window;
-    t_dummy_window = [[NSWindow alloc] initWithContentRect: NSZeroRect styleMask: NSBorderlessWindowMask backing:NSBackingStoreBuffered defer:YES];
+    t_dummy_window = [[NSWindow alloc] initWithContentRect: NSZeroRect styleMask: NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:YES];
     [t_dummy_window orderFront: nil];
     
 	// Dispatch the startup callback.
@@ -348,8 +348,8 @@ static OSErr preDispatchAppleEvent(const AppleEvent *p_event, AppleEvent *p_repl
 		if (*t_error_message != nil)
         {
             OXTAutoStringRefAsUTF8String t_utf8_message;
-            t_utf8_message . Lock(*t_error_message);
-			fprintf(stderr, "Startup error - %s\n", *t_utf8_message);
+            if (t_utf8_message . Lock(*t_error_message))
+				fprintf(stderr, "Startup error - %s\n", *t_utf8_message);
         }
 		
 		// Finalize everything
@@ -662,9 +662,27 @@ static OXTAutoArray<NSModalSession> s_running_modal_sessions;
 
 void OXTPlatformBringProgramToFront(void)
 {
-	ProcessSerialNumber t_psn = { 0, kCurrentProcess };
-	SetFrontProcess(&t_psn);
+	// OXT-Beyond: (-activate, which macOS 14 has for this, leaves another program
+	// in front that the user is at. This one does not)
+	[NSApp activateIgnoringOtherApps: YES];
 }
+
+// OXT-Beyond: these two stay. What Apple names in their place (NSAnimationContext)
+// is for changes that are made in one go, and between these the run loop may run.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
+void OXTMacDisableScreenUpdates(void)
+{
+	NSDisableScreenUpdates();
+}
+
+void OXTMacEnableScreenUpdates(void)
+{
+	NSEnableScreenUpdates();
+}
+
+#pragma clang diagnostic pop
 
 void OXTMacPlatformWaitEventObserverCallback(CFRunLoopObserverRef observer, CFRunLoopActivity activity, void *info)
 {
@@ -738,7 +756,7 @@ bool OXTPlatformWaitForEvent(double p_duration, bool p_blocking)
 	if (t_run_modal)
 	{
 		// Wait for an event, but leave on the queue
-		t_event = [NSApp nextEventMatchingMask: p_blocking ? NSApplicationDefinedMask : NSAnyEventMask
+		t_event = [NSApp nextEventMatchingMask: p_blocking ? NSEventMaskApplicationDefined : NSEventMaskAny
 									 untilDate: [NSDate dateWithTimeIntervalSinceNow: p_duration]
 										inMode: p_blocking ? NSEventTrackingRunLoopMode : NSDefaultRunLoopMode
 									   dequeue: NO];
@@ -754,9 +772,10 @@ bool OXTPlatformWaitForEvent(double p_duration, bool p_blocking)
 		
 		if (t_ns_session != nil)
 		{
-			s_running_modal_sessions.Push(t_ns_session);
+			OXTMust(s_running_modal_sessions.Push(t_ns_session));
 			[NSApp runModalSession: t_ns_session];
-			/* UNCHECKED */ s_running_modal_sessions.Pop(t_ns_session);
+			// (never empty here: what runs in between takes back what it has put there)
+			(void)s_running_modal_sessions.Pop(t_ns_session);
 			
 			// Check if the session is still in the list of active sessions
 			bool t_modal_session_open = false;
@@ -777,7 +796,7 @@ bool OXTPlatformWaitForEvent(double p_duration, bool p_blocking)
 	{
 		// MW-2014-04-09: [[ Bug 10767 ]] Don't run in the modal panel runloop mode as this stops
 		//   WebViews from working.    
-		t_event = [NSApp nextEventMatchingMask: p_blocking ? NSApplicationDefinedMask : NSAnyEventMask
+		t_event = [NSApp nextEventMatchingMask: p_blocking ? NSEventMaskApplicationDefined : NSEventMaskAny
 									 untilDate: [NSDate dateWithTimeIntervalSinceNow: p_duration]
 										inMode: p_blocking ? NSEventTrackingRunLoopMode : NSDefaultRunLoopMode
 									   dequeue: YES];
@@ -815,7 +834,7 @@ void OXTMacPlatformBeginModalSession(OXTMacPlatformWindow *p_window)
 	p_window->SetFrameLocked(true);
 
 	t_session.session = [NSApp beginModalSessionForWindow: (NSWindow *)(p_window -> GetHandle())];
-	/* UNCHECKED */ s_modal_sessions.Push(t_session);
+	OXTMust(s_modal_sessions.Push(t_session));
 
 	p_window->SetFrameLocked(false);
 }
@@ -840,7 +859,8 @@ void OXTMacPlatformEndModalSession(OXTMacPlatformWindow *p_window)
 			return;
 		
 		OXTModalSession t_session;
-		/* UNCHECKED */ s_modal_sessions.Pop(t_session);
+		if (!s_modal_sessions.Pop(t_session))
+			return;
 		
 		[NSApp endModalSession: t_session.session];
 	}
@@ -931,13 +951,13 @@ void OXTPlatformFlushEvents(OXTPlatformEventMask p_mask)
 	NSUInteger t_ns_mask;
 	t_ns_mask = 0;
 	if ((p_mask & kOXTPlatformEventMouseDown) != 0)
-		t_ns_mask |= NSLeftMouseDownMask | NSRightMouseDownMask | NSOtherMouseDownMask;
+		t_ns_mask |= NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown | NSEventMaskOtherMouseDown;
 	if ((p_mask & kOXTPlatformEventMouseUp) != 0)
-		t_ns_mask |= NSLeftMouseUpMask | NSRightMouseUpMask | NSOtherMouseUpMask;
+		t_ns_mask |= NSEventMaskLeftMouseUp | NSEventMaskRightMouseUp | NSEventMaskOtherMouseUp;
 	if ((p_mask & kOXTPlatformEventKeyDown) != 0)
-		t_ns_mask |= NSKeyDownMask;
+		t_ns_mask |= NSEventMaskKeyDown;
 	if ((p_mask & kOXTPlatformEventKeyUp) != 0)
-		t_ns_mask |= NSKeyUpMask;
+		t_ns_mask |= NSEventMaskKeyUp;
 	
 	NSDate *t_distant_past = [NSDate distantPast];
 	for(;;)
@@ -965,7 +985,7 @@ void OXTPlatformBeep(void)
 void OXTMacPlatformSyncUpdateAfterDraw(NSInteger windowNumber)
 {
 	NSEvent *t_event;
-	t_event = [NSEvent otherEventWithType:NSApplicationDefined
+	t_event = [NSEvent otherEventWithType:NSEventTypeApplicationDefined
 								 location:NSMakePoint(0,0)
 							modifierFlags:0
 								timestamp:0
@@ -979,7 +999,7 @@ void OXTMacPlatformSyncUpdateAfterDraw(NSInteger windowNumber)
 
 bool OXTMacPlatformIsDrawSyncEvent(NSEvent *event)
 {
-	return [event type] == NSApplicationDefined && [event subtype] == kOXTMacPlatformDrawSyncEvent;
+	return [event type] == NSEventTypeApplicationDefined && [event subtype] == kOXTMacPlatformDrawSyncEvent;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

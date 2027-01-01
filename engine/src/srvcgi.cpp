@@ -1952,16 +1952,16 @@ static bool cgi_send_headers(void)
 		switch(OXTS_get_outputtextencoding())
 		{
 			case kOXTSOutputTextEncodingWindows1252:
-				sprintf(t_content_header, "Content-Type: text/html; charset=windows-1252\n");
+				snprintf(t_content_header, sizeof(t_content_header), "Content-Type: text/html; charset=windows-1252\n");
 				break;
 			case kOXTSOutputTextEncodingMacRoman:
-				sprintf(t_content_header, "Content-Type: text/html; charset=macintosh\n");
+				snprintf(t_content_header, sizeof(t_content_header), "Content-Type: text/html; charset=macintosh\n");
 				break;
 			case kOXTSOutputTextEncodingISO8859_1:
-				sprintf(t_content_header, "Content-Type: text/html; charset=iso-8859-1\n");
+				snprintf(t_content_header, sizeof(t_content_header), "Content-Type: text/html; charset=iso-8859-1\n");
 				break;
 			case kOXTSOutputTextEncodingUTF8:
-				sprintf(t_content_header, "Content-Type: text/html; charset=utf-8\n");
+				snprintf(t_content_header, sizeof(t_content_header), "Content-Type: text/html; charset=utf-8\n");
 				break;
 		}
 		

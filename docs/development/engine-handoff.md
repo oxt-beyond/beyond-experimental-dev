@@ -135,13 +135,15 @@ average, from opened to merged.
   memory that the engine keeps back. `nomemory.h` has what the engine's code needs for it.
 * The core of the engine is done: libfoundation, fields, files and the network, pictures and
   the canvas, and all the rest that is not one system's or a window's. So are stacks, their
-  windows and files, and buttons. Some 2,050 calls were noted as `UNCHECKED`, about 520 are
-  left. `python3 tools/ci/unchecked_calls.py count` says how many, and CI fails if a pull
-  request adds one.
+  windows and files, and buttons. Some 2,050 calls were noted as `UNCHECKED`, about 80 are
+  left, most of them in `revbrowser`. `python3 tools/ci/unchecked_calls.py count` says how
+  many, and CI fails if a pull request adds one.
 * Printing, clips, sensors, dates, the players, externals, databases (`revdb`), the browser
   (`libbrowser`), the installer's mode and the builders (`deploy*.cpp`) are done. A build that
   fails has one reason, and no memory stays the reason (`OXTDeployThrow` in `deploy_file.cpp`).
-* What is left is the files that talk to the system.
+* The system's own files (Windows, macOS, Linux, Android, iOS and the web) are done. Besides the
+  calls with a note, the compiler was asked for those without one: every function of a header
+  that gives back a `bool` got `warn_unused_result`, and what it then named was answered too.
 * `new (nothrow) T[n]` has no note where nobody looks at the result. Wherever a script, a file
   or the network sets the size, it needs a look too.
 
@@ -154,18 +156,30 @@ average, from opened to merged.
   `OPENSSL_NO_DEPRECATED` in the kernel `.gyp` files), so a new one is an error on every
   system. Only the code of MariaDB and PostgreSQL still has them.
 * **The Mac's old calls and Android's: done.** Where a new call gives the same answer, it
-  has the old one's place. The Mac's are in `dskmacfiles.cpp` and `dskmacprograms.mm`, and
-  `test_mac_files.cpp` and `test_mac_programs.cpp` ask both on every build. What has no
-  such replacement stays, with the reason beside it: `dskmac.cpp` and `dskmacprocess.cpp`
-  get a compiler warning for any other old call, and `tools/ci/android_java.py` has the
-  list for Android's Java. On the Mac, these stay:
+  has the old one's place. `test_mac_files.cpp`, `test_mac_programs.cpp`, `test_mac_appkit.mm`,
+  `test_mac_date.cpp` and `test_mac_dialog.mm` ask both on every build, and
+  `mac_panels_check.py` answers the panels for files as a user does. What has no such
+  replacement stays, with the reason beside it. Any other old call stops a build: the Mac's
+  compiler warns of it, and `tools/ci/android_java.py` has the list for Android's Java. On the
+  Mac, these stay:
   * the Resource Manager (`getResource` and the other words for single resources);
   * Carbon's lists of folders on disks that are neither APFS nor HFS+ (FAT, network);
+  * `exchangedata`, which swaps what is in two files on HFS+, where each stays the file it is;
   * the Folder Manager, for the folder codes that `dskmacfiles.cpp` doesn't know;
   * the Process Manager's names of programs (`send ... to program`), which nothing else
     gives, and its call that brings the engine to the front after it was a background
     program;
-  * `AuthorizationExecuteWithPrivileges` (`open elevated process`).
+  * `AuthorizationExecuteWithPrivileges` (`open elevated process`);
+  * `dragImage`, as the newer call doesn't wait for the end of a drag;
+  * `NSDisableScreenUpdates`, which keeps all windows still while the run loop runs;
+  * the save panel's older call, the only one that shows a name without its suffix where the
+    Finder does;
+  * four colors that scripts read as the effective colors of an object, as the newer ones
+    look different;
+  * CUPS's functions for the file that macOS keeps of a printer: the newer ones ask the
+    printer, which may be off;
+  * WebView, in the browser widget and revBrowser. WKWebView, which Apple has in its place,
+    answers a script later and not at once, so changing to it is a project of its own.
 * GTK 3 becomes Linux's default right after the release whose update check knows the names
   of both downloads. The change is one constant (section 2.4 of the plan). The GTK 2
   download stays.
@@ -206,13 +220,18 @@ ramp whose stops are out of order is let through. Stacks and widgets may rely on
 ### Beside the stages: older faults that the tests found
 
 The new tests met about 60 faults that the engine has had for years. They are repaired part
-by part, each with a test that fails on the engine before it. Crashes and memory faults go
-first: externals, widgets inside widgets, error texts that name a canvas value, and apps made
-for the Mac and Windows, and what the tests of files, sockets and the clipboard met.
+by part, each with a test that fails on the engine before it. Crashes and memory faults went
+first: externals, widgets inside widgets, error texts that name a canvas value, apps made
+for the Mac and Windows, files, sockets and the clipboard. Then came statements that worked
+out a place twice, borders in a PDF, and visual effects and sound on phones.
 The canvas, painting and HyperCard pictures, then menus, scrollbars
 and keys, and then RTF, HTML and server pages each have a pull request of their own. A repair
 that would change what scripts rely on is not made; it goes on the list that the next section
 speaks of.
+
+A statement that reads a part of a text and then writes to it, as `add` does, begins with an
+`OXTSamePlace` (`chunk.h`): the functions in the place run once then, and `any` chooses once.
+A new statement of that kind needs one too.
 
 ### Beside the stages: old faults with the keys, menus and scrollbars
 
@@ -244,26 +263,14 @@ one before (`IsInWord`). A key out of a selection goes to the end that is seen o
 
 ## Older faults that are known, and not repaired yet
 
-The tests of what was not tested before found these. Each gets a repair of its own, with a
-test. `_internal` is a command for the IDE.
+The tests of what was not tested before found about 60. These are left:
 
-* Externals of the first kind (`externalv1.cpp`): setting a property of an object, and
-  numbers that are written in hexadecimal or octal.
-* The canvas: `the instructions of` and `subpath` of a path that has arcs, the order of the
-  stops of a gradient, SVG paths with S or T, and the error text of some wrong values.
-* Server pages: a form with text before its first part, a name such as `list[]` after one
-  without a value, and `throw` inside a page.
-* RTF: lists of the older kind, the space beside a border, and the metadata of a line.
-* Pictures of HyperCard stacks: erasing over a pattern, inverted modes in colour, and a
-  picture that is cut off in its first shape.
-* `_internal filter controls ... where name begins with` never finds anything.
-* The script editor colours the letter after a minus, and the first one after a comment
-  between `/*` and `*/`, as an operator.
-* A 64-bit Mac engine with a stack in it gets a section that is said to be too long.
-* A keyword style without bold shows as `the textStyle` "undefined,italic".
-* A text that was put together and has a fraction (`put "2" & ".7" into tN`) counts as the
+* The metadata of a line is not in a field's `rtfText`.
+* A text with a fraction that was put together (`put "2" & ".7" into tN`) counts as the
   rounded number once it was used as a place: after `get char 1 to tN of tText`, `tN + 1` is
-  4, and not 3.7 (`OXTExecTypeConvertStringToNumber` in `exec.cpp` keeps the integer).
+  4, and not 3.7 (`OXTExecTypeConvertStringToNumber` in `exec.cpp` keeps the integer). When
+  it was compared or added to before, 2.7 is kept, and then that place is char 2 and no longer
+  char 3. Every repair changes one of these answers, and scripts may rely on it.
 
 ## How a step is done
 

@@ -437,7 +437,6 @@ public:
 
     virtual OXTDragAction dodragdrop(Window w, OXTDragActionSet p_allowed_actions, OXTImage *p_image, const OXTPoint* p_image_offset);
 
-	void setupcolors();
 	GdkScreen* getscreen();
 #ifndef _LINUX_GTK3
 	GdkColormap* getcmap();

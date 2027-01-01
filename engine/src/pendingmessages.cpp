@@ -357,7 +357,7 @@ bool OXTUIDC::addusermessage(OXTObject* optr, OXTNameRef name, real8 time, OXTPa
     
     // MW-2014-05-28: [[ Bug 12463 ]] Set the result to the pending message id.
 	char buffer[U4L];
-	sprintf(buffer, "%u", messageid);
+	snprintf(buffer, sizeof(buffer), "%u", messageid);
 	OXTScriptResultSet(buffer);
     
     return true;
