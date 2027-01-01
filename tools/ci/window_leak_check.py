@@ -170,24 +170,27 @@ class Linux(object):
         return counts
 
 
-def rounds_of(engine, names, times, rounds):
-    """What the engine has after each round of each case: {case: [counts, ...]}, and what
-    went wrong"""
+def rounds_of(engine, name, times, rounds):
+    """What the engine has after each round of a case, and what went wrong"""
     counter = {'windows': Windows, 'mac': Mac, 'linux': Linux}[PLATFORM]()
     folder = tempfile.mkdtemp(prefix='window-leak-')
-    env = dict(os.environ, OXT_FOLDER=folder.replace('\\', '/'), OXT_CASES=','.join(names), OXT_TIMES=str(times),
-               OXT_ROUNDS=str(rounds))
-    found = collections.OrderedDict()
+    env = dict(os.environ, OXT_FOLDER=folder.replace('\\', '/'), OXT_CASE=name, OXT_TIMES=str(times), OXT_ROUNDS=str(rounds))
+    found = []
     said = 'nothing'
     process = subprocess.Popen([os.path.abspath(engine), SCRIPT], env=env, cwd=folder, stdin=subprocess.DEVNULL)
     try:
         counter.start(process)
         number, last = 1, time.time()
         while True:
-            path = os.path.join(folder, 'said%d' % number)
-            if os.path.exists(path):
-                with open(path, encoding='utf-8', errors='replace') as f:
-                    said = f.read()
+            text = None
+            try:
+                with open(os.path.join(folder, 'said%d' % number), encoding='utf-8', errors='replace') as f:
+                    text = f.read()
+            except OSError:
+                # (not there yet, or a virus scanner has it first)
+                pass
+            if text is not None:
+                said = text
                 if said == 'over':
                     with open(os.path.join(folder, 'seen%d' % number), 'w'):
                         pass
@@ -195,7 +198,7 @@ def rounds_of(engine, names, times, rounds):
                     return found, None
                 if said.startswith('ERROR'):
                     return found, said
-                found.setdefault(said.split()[0], []).append(counter.count())
+                found.append(counter.count())
                 with open(os.path.join(folder, 'seen%d' % number), 'w'):
                     pass
                 number, last = number + 1, time.time()
@@ -213,25 +216,30 @@ def rounds_of(engine, names, times, rounds):
 
 def growth(counts, times):
     """How much more there is of each after every time, once the first round is over: the
-    least of the rounds, as something that is kept for the next time comes only once"""
+    least of the rounds, as what is kept for the next time comes only once"""
     names = collections.OrderedDict((n, None) for c in counts for n in c)
     return collections.OrderedDict(
         (n, min(b.get(n, 0) - a.get(n, 0) for a, b in zip(counts, counts[1:])) / float(times)) for n in names)
 
 
+def lost(grows, before=None):
+    """What there is more of each time, and was not with the engine before"""
+    return [n for n, g in grows.items() if n != 'KB' and g >= LOST + max((before or {}).get(n, 0), 0)]
+
+
+def told(grows):
+    """What there is more of each time, and the memory"""
+    more = sorted((n for n in lost(grows)), key=lambda n: -grows[n])
+    return 'memory %+.2f KB' % grows['KB'] + ''.join(', %s %+.2f' % (n, grows[n]) for n in more[:12])
+
+
 def judge(name, new, old, times, log):
-    """Says what grows in a case. Whether nothing is lost in the new engine"""
+    """Says what there is more of each time. Whether nothing is lost that was not before"""
     grows = growth(new, times)
-    before = growth(old, times) if old else {}
-    lost = [n for n, g in grows.items() if n != 'KB' and g >= LOST and g >= before.get(n, 0) + LOST]
-    said = ['%s %+.2f' % (n, g) for n, g in grows.items() if g >= LOST and n != 'KB'][:12]
-    was = ['%s %+.2f' % (n, g) for n, g in before.items() if g >= LOST and n != 'KB'][:12]
-    log('%-5s %-18s memory %+7.2f KB each time%s%s%s' % (
-        'LOST' if lost else 'ok', name, grows['KB'],
-        ' (before %+.2f)' % before['KB'] if before else '',
-        '; more each time: ' + ', '.join(said) if said else '',
-        '; before: ' + ', '.join(was) if was else ''))
-    return not lost
+    before = growth(old, times) if old else None
+    wrong = lost(grows, before)
+    log('%-5s %-16s %s%s' % ('LOST' if wrong else 'ok', name, told(grows), '; before: ' + told(before) if before else ''))
+    return not wrong
 
 
 def main(argv=None):
@@ -250,28 +258,26 @@ def main(argv=None):
         lines.append(text)
 
     names = args.only or [n for n in cases() if n not in NOT_FOR.get(PLATFORM, {})]
-    results = []
-    wrong = 0
-    left, problem = rounds_of(args.engine, [LEFT], args.times, args.rounds)
-    if problem or judge(LEFT, left[LEFT], [], args.times, lambda text: log('      ' + text[6:])):
+    left, problem = rounds_of(args.engine, LEFT, args.times, args.rounds)
+    if problem or not lost(growth(left, args.times)):
         log('FAIL  a stack that is left open each time was not counted: %s' % (problem or left))
         return 1
-    for engine in [args.engine] + ([args.before] if args.before else []):
-        found, problem = {}, None
-        for name in names:
-            # (each in an engine of its own: one that fails takes no other with it)
-            one, problem = rounds_of(engine, [name], args.times, args.rounds)
-            found.update(one)
-            if problem:
-                log('FAIL  %-18s %s: %s' % (name, os.path.basename(engine), problem))
-                wrong += engine == args.engine
-        results.append(found)
+    log('      a stack that is left open each time: %s' % told(growth(left, args.times)))
+    wrong = 0
     for name in names:
-        new = results[0].get(name, [])
-        if len(new) < args.rounds:
+        # (each in an engine of its own: one that fails takes no other with it)
+        new, problem = rounds_of(args.engine, name, args.times, args.rounds)
+        if problem:
+            log('FAIL  %-16s %s' % (name, problem))
+            wrong += 1
             continue
-        old = results[1].get(name, []) if args.before else []
-        wrong += not judge(name, new, old if len(old) == args.rounds else [], args.times, log)
+        old = []
+        if args.before:
+            old, problem = rounds_of(args.before, name, args.times, args.rounds)
+            if problem:
+                log('      %-16s does not run with the engine before: %s' % (name, problem))
+                old = []
+        wrong += not judge(name, new, old, args.times, log)
     log('%d cases, %d wrong' % (len(names), wrong))
     if args.log:
         with open(args.log, 'w', encoding='utf-8') as f:

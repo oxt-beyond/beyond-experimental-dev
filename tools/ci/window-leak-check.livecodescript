@@ -20,19 +20,17 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 -- that a script does with windows, and takes back at once: after it all is as before. It
 -- is done $OXT_TIMES times, and that $OXT_ROUNDS times over; after each round that program
 -- counts what the engine has.
--- A case is a handler "case<name>". "case<name>Before" makes what it needs, and what is
--- there then is removed when it is over.
+-- A case is a handler "case<name>", and "case<name>Before" makes what it needs. Each has an
+-- engine of its own.
 
 local sCount
 
 on startup
-   local tError, tCase
+   local tError
    try
-      repeat for each item tCase in $OXT_CASES
-         doCase tCase
-      end repeat
+      doCase $OXT_CASE
    catch tError
-      tell "ERROR" && tCase && replaceText(tError, return, " | ")
+      tell "ERROR" && replaceText(tError, return, " | ")
       quit 1
    end try
    tell "over"
@@ -51,9 +49,8 @@ private command doCase pCase
       end repeat
       -- what a system does later: a window that goes, or what belongs to an event
       wait 300 milliseconds with messages
-      tell pCase && tRound
+      tell tRound
    end repeat
-   removeAll
 end doCase
 
 -- Says something to the other program, and waits until it has counted
@@ -68,18 +65,6 @@ private command tell pText
       if the milliseconds - tStart > 60000 then quit 2
    end repeat
 end tell
-
-private command removeAll
-   local tName
-   set the defaultStack to the short name of me
-   repeat for each line tName in the openStacks & return & "One" & return & "Two" & return & "Menu"
-      if tName is not the short name of me and there is a stack tName then
-         close stack tName
-         delete stack tName
-      end if
-   end repeat
-   wait 100 milliseconds with messages
-end removeAll
 
 -- A stack that is open
 private command openOne pName, pRect
