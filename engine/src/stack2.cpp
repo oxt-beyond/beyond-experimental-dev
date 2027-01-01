@@ -386,6 +386,17 @@ void OXTStack::extraclose(bool p_force)
 
 void OXTStack::setparentstack(OXTStack *p_parent)
 {
+	// A stack is not in itself, nor in one that is in it. (A script can open a sheet in
+	// itself. And a stack keeps its parent when it is opened in another way, so two could
+	// be each other's. What goes from a stack to its parent, and on to that one's, did
+	// not come to an end then, in LiveCode too: the engine stood still when a sheet
+	// opened.)
+	if (p_parent == this)
+		p_parent = nil;
+	for (OXTStack *t_stack = p_parent; t_stack != nil; t_stack = t_stack->getparentstack())
+		if (t_stack->getparentstack() == this)
+			t_stack->m_parent_stack = nil;
+
 	OXTStack *t_parent = getparentstack();
 	
 	if (t_parent == p_parent)
