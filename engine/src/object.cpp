@@ -3012,6 +3012,9 @@ OXTImageBitmap *OXTObject::snapshot(const OXTRectangle *p_clip, const OXTPoint *
 	// MW-2013-03-25: [[ Bug ]] Make sure use appropriate methods to open/close the objects.
 	if (t_opened_control != nil)
 	{
+        // (the owners opened above are closed below, a template's card among them)
+		OXTObject *t_owner;
+		t_owner = getparent();
         // SN-2014-01-30: [[ Bug 11721 ]] Remove the temporary added parent for the parentless object (template)
         if (t_parent_added)
             setparent(nil);
@@ -3020,7 +3023,8 @@ OXTImageBitmap *OXTObject::snapshot(const OXTRectangle *p_clip, const OXTPoint *
 		t_closing_control -> close();
 		while(t_closing_control != t_opened_control)
 		{
-			t_closing_control = t_closing_control -> getparent();
+			t_closing_control = t_owner;
+			t_owner = t_closing_control -> getparent();
 			t_closing_control -> OXTObject::close();
 		}
 	}

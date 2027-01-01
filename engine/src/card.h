@@ -228,6 +228,8 @@ public:
 	// (Without looking all of its controls up)
 	OXTObjptr *getfirstref(void) const { return objptrs; }
 	void clean();
+	// Gives what is in its groups an id, if it has none
+	void ensureids();
 	void clear();
 	void setmark(Boolean newstate);
 	Boolean getmark()
@@ -287,6 +289,7 @@ public:
     
 	Exec_stat openbackgrounds(bool p_is_preopen, OXTCard *p_other);
 	Exec_stat closebackgrounds(OXTCard *p_other);
+	Exec_stat handleinbackgrounds(Handler_type p_type, OXTNameRef p_message, OXTParameter *p_params, OXTObject *p_without, OXTCard *p_other, Exec_stat p_stat);
 	
 	Exec_stat opencontrols(bool p_is_preopen);
 	Exec_stat closecontrols(void);

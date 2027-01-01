@@ -37,10 +37,12 @@ sys.path.insert(0, CI)
 import random_behaviors  # noqa: E402
 import random_files  # noqa: E402
 import random_language  # noqa: E402
+import random_objects  # noqa: E402
 import random_pictures  # noqa: E402
 import random_programs  # noqa: E402
 
-MODULES = (random_language, random_behaviors, random_files, random_pictures)
+MODULES = (random_language, random_behaviors, random_files, random_pictures, random_objects)
+ENGINE_SOURCE = os.path.join(CI, '..', '..', 'engine', 'src')
 
 
 def table_texts(module):
@@ -48,8 +50,10 @@ def table_texts(module):
     maker = module.Maker
     yield from (text for texts in maker.words.values() for text in texts)
     yield from (text for tables in maker.expressions.values() for table in tables for _, text in table)
-    for name in ('STATEMENTS', 'BLOCKS', 'LOOPS'):
+    for name in ('STATEMENTS', 'BLOCKS', 'LOOPS', 'ALL', 'ITSELF'):
         yield from (text for _, text in getattr(module, name, ()))
+    for table in getattr(module, 'KINDS', {}).values():
+        yield from (text for _, text in table)
 
 
 class Programs(unittest.TestCase):
@@ -61,7 +65,7 @@ class Programs(unittest.TestCase):
                 self.assertNotEqual(module.program('a', 7), module.program('b', 7))
 
     def test_the_tables_name_nothing_that_is_not_there(self):
-        own = {'part', 'written part', 'script', 'opening', 'closing', 'opened', 'readable', 'writable'}
+        own = {'part', 'written part', 'script', 'own', 'opening', 'closing', 'opened', 'readable', 'writable'}
         for module in MODULES:
             for text in table_texts(module):
                 for word, _ in random_language.WORD.findall(text):
@@ -263,12 +267,67 @@ class Programs(unittest.TestCase):
             self.assertGreater(sum(all_) / len(all_), .6, what)
             self.assertLess(sum(all_) / len(all_), .95, what)
 
+    def test_the_objects_that_the_statements_name(self):
+        """The script makes them, or another statement does"""
+        with open(os.path.join(CI, random_objects.RUNNER), encoding='utf-8') as f:
+            script = f.read()
+        made = {('button', name) for name in
+                re.search(r'repeat for each item tName in "(Popup,[^"]*)"', script).group(1).split(',')}
+        made |= set(re.findall(r'(?m)^ *create (\w+) "([^"]+)"', script))
+        named = set()
+        for text in table_texts(random_objects):
+            made |= set(re.findall(r"create (\w+) '([^']+)'", text))
+            named |= set(re.findall(r"(\w+) '([^']+)'(?= of| as|\||$)", text))
+        kinds = {'background': 'group', 'bg': 'group'}
+        for kind, name in sorted(named):
+            if kind in ('button', 'field', 'image', 'graphic', 'scrollbar', 'group', 'background', 'stack'):
+                with self.subTest(kind=kind, name=name):
+                    self.assertIn((kinds.get(kind, kind), name), made)
+        self.assertGreater(len(named), 20)
+
+    def test_each_kind_of_program_about_objects(self):
+        """All are made, and each statement of their tables is in one of them"""
+        seen = {how: set() for how in random_objects.KINDS}
+        for number in range(6000):
+            how, lines = random_objects.program('kinds', number)
+            seen[how].update(line.split("'")[0].split(' ')[0] for line in lines)
+        for how, table in random_objects.KINDS.items():
+            for _, text in table:
+                first = text.split("'")[0].split(' ')[0]
+                if not first.startswith('{'):
+                    self.assertIn(first, seen[how], text)
+
+    def test_what_objects_do_in_the_middle(self):
+        """A handler is for a message that the engine sends, and only handlers name their object. What
+        is done during a statement, or later, is there"""
+        with open(os.path.join(ENGINE_SOURCE, 'oxtstring.cpp'), encoding='utf-8') as f:
+            messages = set(re.findall(r'\{ "(\w+)", &OXTM_\w+ \}', f.read()))
+        # (The engine puts these together, in OXTControl::newmessage)
+        messages |= {'new' + kind for kind in ('Button', 'Field', 'Graphic', 'Group', 'Image')}
+        handlers = during = 0
+        for number in range(3000):
+            lines = random_objects.program('middle', number)[1]
+            there = {line.split(':')[0] for line in lines if line.startswith('during ')}
+            self.assertEqual(there, {'during %d' % (i + 1) for i in range(len(there))})
+            for line in lines:
+                handler = re.match(r"(?:when|passing) (\w+) in [^:]+: (?=.)", line)
+                if handler:
+                    handlers += 1
+                    self.assertIn(handler.group(1), messages)
+                else:
+                    self.assertNotIn('itself', line)
+                for one in re.findall(r'\bduring\((\d+), |\blater (\d+)', line):
+                    during += 1
+                    self.assertIn('during ' + ''.join(one), there, line)
+        self.assertGreater(handlers, 5000)
+        self.assertGreater(during, 1000)
+
 
 # It takes the lines of a program one by one, and a few of them do what their name says
 ENGINE = '''#!%s
 import os, signal, sys, time
 name = os.path.basename(sys.argv[0])
-assert sys.argv[1] == '-ui'
+assert ('DISPLAY' in os.environ) == (sys.argv[1] != '-ui')
 path = os.environ['RANDOM_PROGRAMS']
 if name == 'broken':
     sys.exit('no such font')
@@ -304,7 +363,7 @@ for one in open(path, encoding='utf-8').read().split('\\n@@@ ')[1:]:
         if line == 'folder':
             print('folder: ' + os.getcwd())
         if line == 'where':
-            print('where: %%s %%s' %% (os.path.basename(sys.argv[2]), 'DISPLAY' in os.environ))
+            print('where: %%s %%s' %% (os.path.basename(sys.argv[-1]), os.environ.get('DISPLAY')))
     print('lines: %%d' %% len(lines))
 ''' % sys.executable
 
@@ -464,10 +523,28 @@ class Findings(unittest.TestCase):
         self.assertEqual(status, 0, printed)
         self.assertEqual(printed,
                          'Nothing is wrong\n\nProgram s:5, of the kind "language" (how):\n\nfails\nwhere\nforms\n\n'
-                         'What it gave:\n\nerror: s 1,2\nwhere: random-language.livecodescript False\nforms: no\n'
+                         'What it gave:\n\nerror: s 1,2\nwhere: random-language.livecodescript None\nforms: no\n'
                          'lines: 3\n\n')
         self.assertIn('forms: 1\n', self.run_with({5: 'forms'}, '--only', 's:5', '--forms')[1])
         self.assertEqual(self.run_with({5: 'crash'}, '--only', 's:5')[0], 1)
+
+    def test_with_windows(self):
+        """Each start of the engine has a screen of its own"""
+        screens = []
+
+        class Screen:
+            def __enter__(self):
+                screens.append('open')
+                return ':%d' % (70 + len(screens))
+
+            def __exit__(self, *_):
+                screens.append('closed')
+
+        with mock.patch.object(random_programs.run_engine_tests, 'Screen', Screen):
+            status, printed = self.run_with({5: 'where'}, '--only', 's:5', '--xvfb')
+        self.assertEqual(status, 0, printed)
+        self.assertIn('\nwhere: random-language.livecodescript :71\n', printed)
+        self.assertEqual(screens, ['open', 'closed'])
 
     def test_until_the_time_is_up(self):
         status, printed = self.run_with({}, '--minutes', '0.03')
