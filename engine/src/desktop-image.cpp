@@ -39,10 +39,10 @@ OXTWindowShape *OXTImage::makewindowshape(const OXTGIntegerSize &p_size)
 {
 	bool t_success = true;
 	
-	OXTWindowShape *t_mask = nil;
+	OXTAutoMallocPointer<OXTWindowShape> t_mask;
 	OXTPlatformWindowMaskRef t_mask_image = nil;
 	OXTImageBitmap *t_bitmap = nil;
-	uint8_t *t_alpha = nil;
+	OXTAutoMallocPointer<uint8_t> t_alpha;
 	uindex_t t_alpha_stride = 0;
 	uindex_t t_width, t_height;
 	
@@ -54,24 +54,24 @@ OXTWindowShape *OXTImage::makewindowshape(const OXTGIntegerSize &p_size)
 		t_height = t_bitmap->height;
 		
 		t_alpha_stride = (t_width + 3) & ~3;
-		t_success = OXTMemoryAllocate(t_alpha_stride * t_height, t_alpha);
+		t_success = OXTMemoryAllocate(t_alpha_stride * t_height, &t_alpha);
 	}
 	
 	if (t_success)
 	{
-		surface_extract_alpha(t_bitmap->data, t_bitmap->stride, t_alpha, t_alpha_stride, t_width, t_height);
+		surface_extract_alpha(t_bitmap->data, t_bitmap->stride, *t_alpha, t_alpha_stride, t_width, t_height);
 		// IM-2014-10-03: [[ Bug 13432 ]] Pass ownership of alpha buffer to the new mask
-		OXTPlatformWindowMaskCreateWithAlphaAndRelease(t_width, t_height, t_alpha_stride, t_alpha, t_mask_image);
+		OXTPlatformWindowMaskCreateWithAlphaAndRelease(t_width, t_height, t_alpha_stride, t_alpha . Release(), t_mask_image);
+		t_success = t_mask_image != nil;
 	}
 	
 	if (t_success)
-		t_success = OXTMemoryNew(t_mask);
+		t_success = OXTMemoryNew(&t_mask);
 	
 	unlockbitmap(t_bitmap);
 	
 	if (!t_success)
 	{
-		OXTMemoryDeallocate(t_mask);
 		if (t_mask_image != nil)
 			OXTPlatformWindowMaskRelease(t_mask_image);
 		return nil;
@@ -86,7 +86,7 @@ OXTWindowShape *OXTImage::makewindowshape(const OXTGIntegerSize &p_size)
 	
 	t_mask->handle = t_mask_image;
 	
-	return t_mask;	
+	return t_mask . Release();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
