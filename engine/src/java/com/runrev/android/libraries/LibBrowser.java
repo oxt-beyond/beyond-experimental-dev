@@ -573,7 +573,7 @@ class LibBrowserWebView extends WebView
 			t_tag = t_random.nextLong();
 		
 		//        Log.i(TAG, "generated tag: " + t_tag);
-		String t_js = String.format("javascript:{var t_result = ''; try {t_result = eval('%s');} catch(e){t_result = String(e);} window.liveCode.__storeExecuteJavaScriptResult('%d', t_result); }", escapeJSString(p_javascript), t_tag);
+		String t_js = String.format("javascript:{var t_result = ''; try {t_result = eval('%s');} catch(e){t_result = String(e);} window.liveCode.__storeExecuteJavaScriptResult('%s', t_result); }", escapeJSString(p_javascript), Long.toString(t_tag));
 		//        Log.i(TAG, t_js);
 		loadUrl(t_js);
 		
