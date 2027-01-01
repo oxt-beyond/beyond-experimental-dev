@@ -14,6 +14,10 @@
  You should have received a copy of the GNU General Public License
  along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #ifndef __OUTPUTFILE__
 #define __OUTPUTFILE__
 
@@ -49,7 +53,7 @@ void GetOutputFile(const char **r_filename);
 FILE *OpenOutputBytecodeFile(const char **r_filename);
 FILE *OpenOutputGrammarFile(const char **r_filename);
 FILE *OpenOutputCodeFile(const char **r_filename);
-FILE *OpenManifestOutputFile(void);
+FILE *OpenManifestOutputFile(const char **r_filename);
 FILE *OpenTemplateFile(void);
 FILE *OpenImportedModuleFile(const char *module, char **r_filename);
     void FindImportedModuleFile(const char *p_name, char** r_module_file);

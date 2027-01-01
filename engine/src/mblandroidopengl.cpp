@@ -64,7 +64,7 @@ void OXTPlatformEnableOpenGLMode(void)
 	OXTRedrawDisableScreenUpdates();
 
 	// Create new OpenGL context to manage shader setup, etc.
-	/* UNCHECKED */ OXTGLContextCreate(s_android_opengl_context);
+	OXTMust(OXTGLContextCreate(s_android_opengl_context));
 
 	OXTAndroidEngineRemoteCall("enableOpenGLView", "v", nil);
 
@@ -166,7 +166,9 @@ void OXTAndroidOpenGLSurfaceReady(bool p_is_new)
 	{
 		// Reset & re-initialize the OpenGL context
 		OXTGLContextReset(s_android_opengl_context);
-		/* UNCHECKED */ OXTGLContextInit(s_android_opengl_context);
+		// Without its programs nothing can be drawn with it. There is nobody here to tell.
+		if (!OXTGLContextInit(s_android_opengl_context))
+			OXTLog("the OpenGL context can't be used");
 	}
 }
 

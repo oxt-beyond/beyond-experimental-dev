@@ -291,6 +291,30 @@ on TestMarkInAJoinedLetter
    TestAssertIs "the word fits in a line", the number of lines of the formattedText of field "Text", 1
 end TestMarkInAJoinedLetter
 
+-- A line goes on up to the last mark that fits, also when what stands up to one before it
+-- is wider than that, and the word ends soon behind it
+on TestLastMarkThatFits
+   local tText, tPart, tFits, tWidth, tPartWidth, tLines
+   put "abcdef" & numToCodepoint(kZeroWidthSpace) & numToCodepoint(kBeh) & numToCodepoint(kZeroWidthSpace) into tPart
+   put tPart & numToCodepoint(kZeroWidthJoiner) & numToCodepoint(kZeroWidthSpace) into tFits
+   put tFits & "gh" into tText
+   _Make "left", tPart
+   set the dontWrap of field "Text" to true
+   put the formattedWidth of field "Text" into tPartWidth
+   set the text of field "Text" to tFits
+   put the formattedWidth of field "Text" into tWidth
+   if tPartWidth <= tWidth + 1 then
+      TestSkip "a part of a word that is narrower than its first part", "no font here joins the letter"
+      exit TestLastMarkThatFits
+   end if
+   set the dontWrap of field "Text" to false
+   set the width of field "Text" to tWidth + 1
+   set the text of field "Text" to tText
+   put the formattedText of field "Text" into tLines
+   TestAssertIs "the line ends behind the last mark that fits", the number of codepoints of line 1 of tLines, the number of codepoints of tFits
+   TestAssertIs "and the rest of the word is in the next one", line 2 of tLines, "gh"
+end TestLastMarkThatFits
+
 -- The milliseconds that the field takes for a paragraph of pLength characters, the
 -- quickest of three
 private function _LayoutTime pWord, pLength

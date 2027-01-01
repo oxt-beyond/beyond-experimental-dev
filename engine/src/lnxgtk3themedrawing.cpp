@@ -182,11 +182,12 @@ static void append_node(GtkWidgetPath *x_path, const OXTGtk3Node& p_node)
 	gtk_widget_path_append_type(x_path, G_TYPE_NONE);
 	gtk_widget_path_iter_set_object_name(x_path, -1, p_node.name);
 
-	char *t_classes = strdup(p_node.classes);
+	OXTAutoMallocPointer<char> t_classes;
+	t_classes = strdup(p_node.classes);
+	OXTMust(t_classes);
 	char *t_state = NULL;
-	for (char *t_class = strtok_r(t_classes, " ", &t_state); t_class != NULL; t_class = strtok_r(NULL, " ", &t_state))
+	for (char *t_class = strtok_r(*t_classes, " ", &t_state); t_class != NULL; t_class = strtok_r(NULL, " ", &t_state))
 		gtk_widget_path_iter_add_class(x_path, -1, t_class);
-	free(t_classes);
 }
 
 // (A context made so must not be given to gtk_style_context_save, which

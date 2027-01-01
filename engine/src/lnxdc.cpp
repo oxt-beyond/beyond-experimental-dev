@@ -72,18 +72,6 @@ OXTScreenDC::~OXTScreenDC()
 {
 	if (opened)
 		close(True);
-	if (ncolors != 0)
-	{
-		int2 i;
-		for (i = 0 ; i < ncolors ; i++)
-		{
-            if (colornames[i] != NULL)
-                OXTValueRelease(colornames[i]);
-		}
-		delete[] colors;
-		delete[] colornames;
-		delete[] allocs;
-	}
 }
 
 

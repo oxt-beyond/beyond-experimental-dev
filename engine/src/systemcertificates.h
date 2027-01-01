@@ -29,4 +29,10 @@ bool export_system_crl_stack(STACK_OF(X509_CRL) *&r_crl_stack);
 void free_x509_stack(STACK_OF(X509) *p_stack);
 void free_x509_crl_stack(STACK_OF(X509_CRL) *p_stack);
 
+// One more of them, as the system has it. One that OpenSSL can't read is left out, as nothing
+// can be checked with it. (In LiveCode such a one was the end of every secure connection:
+// "Error loading default CAs".) False when there is no memory for it.
+bool add_system_certificate(STACK_OF(X509) *p_stack, const void *p_data, size_t p_length);
+bool add_system_crl(STACK_OF(X509_CRL) *p_stack, const void *p_data, size_t p_length);
+
 #endif

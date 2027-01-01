@@ -214,11 +214,6 @@ private:
 	uint32_t m_has_numbers = 0;
 };
 
-OXTSamePlace::~OXTSamePlace(void)
-{
-	End(nil);
-}
-
 bool OXTSamePlace::Begin(OXTExecContext& ctxt, OXTChunk *p_chunks)
 {
 	m_chunks = p_chunks;
@@ -1888,24 +1883,29 @@ void OXTChunk::mark(OXTExecContext &ctxt, bool force, bool wholechunk, OXTMarked
         return;
     }
     
+    // The smallest part that is there
+    int t_last = kTextPartCount - 1;
+    while (t_last >= 0 && this ->* kTextParts[t_last] == nil)
+        t_last--;
+    
+    // The one that counts as looked for in the larger parts. (A token has never counted, and what
+    // can be in one goes by the part before it)
+    int t_smallest = t_last;
+    while (t_smallest >= 0 && (this ->* kTextParts[t_smallest] == nil || CT_LINE + t_smallest == CT_TOKEN))
+        t_smallest--;
+    
     // From the largest part to the smallest: "char 3 of word 2 of line 1"
     bool t_further_chunks = false;
-    for (int i = 0; i < kTextPartCount; i++)
+    for (int i = 0; i <= t_last; i++)
     {
         OXTCRef *t_part = this ->* kTextParts[i];
         if (t_part == nil)
             continue;
         
-        // Whether a smaller part is looked for in this one. (A token has never counted
-        // here, and what can be in one goes by the part before it)
+        // Whether a smaller part is looked for in this one
         Chunk_term t_chunk_type = Chunk_term(CT_LINE + i);
         if (t_chunk_type < CT_TOKEN)
-        {
-            t_further_chunks = false;
-            for (int j = i + 1; j < kTextPartCount; j++)
-                if (this ->* kTextParts[j] != nil && CT_LINE + j != CT_TOKEN)
-                    t_further_chunks = true;
-        }
+            t_further_chunks = t_smallest > i;
         
         if (!OXTChunkMarkPart(ctxt, getplace(ctxt), t_chunk_type, t_part, force, wholechunk, t_further_chunks, x_mark))
             return;
@@ -2150,8 +2150,9 @@ bool OXTChunk::set(OXTExecContext &ctxt, Preposition_type p_type, OXTValueRef p_
                       p_type == PT_AFTER ? kOXTVariableSetAfter :
                       kOXTVariableSetBefore;
             
+            // (Without a place to go on with, the variable itself says where)
             OXTContainer *t_element = nil;
-            if (!getelement(ctxt, t_element))
+            if (m_place != nil && !getelement(ctxt, t_element))
                 return false;
             if (t_element != nil)
                 t_element -> set(ctxt, p_value, t_style);
@@ -2280,8 +2281,9 @@ bool OXTChunk::set(OXTExecContext &ctxt, Preposition_type p_type, OXTExecValue p
                       p_type == PT_AFTER ? kOXTVariableSetAfter :
                       kOXTVariableSetBefore;
             
+            // (Without a place to go on with, the variable itself says where)
             OXTContainer *t_element = nil;
-            if (!getelement(ctxt, t_element))
+            if (m_place != nil && !getelement(ctxt, t_element))
                 return false;
             if (t_element != nil)
                 t_element -> give_value(ctxt, p_value, t_style);
@@ -3070,6 +3072,34 @@ static bool MarkedBytesAreText(OXTExecContext& ctxt, OXTMarkedText& x_mark)
 
     OXTValueRelease(t_data);
     x_mark . text = t_native;
+    return true;
+}
+
+// Whether a number is a constant or a variable, which nothing has to run for. (An element of an
+// array is not: its key can be a function)
+static bool OXTChunkNumberIsPlain(OXTExpression *p_number)
+{
+    if (p_number == nil || p_number -> findnonstatic() == nil)
+        return true;
+    
+    OXTVarref *t_variable = p_number -> getrootvarref();
+    return t_variable != nil && t_variable == p_number && !t_variable -> haskeys();
+}
+
+// Whether it is a part of a variable, as "item tI of line 2 of tList", that is the same one each
+// time as long as no script runs meanwhile (OXTSamePlace)
+bool OXTChunk::isplainplace(void) const
+{
+    if (!issubstringchunk() || destvar -> haskeys())
+        return false;
+    
+    for (OXTCRef *OXTChunk::* t_member : kTextParts)
+    {
+        const OXTCRef *t_part = this ->* t_member;
+        if (t_part != nil && (t_part -> etype == CT_ANY ||
+                !OXTChunkNumberIsPlain(t_part -> startpos) || !OXTChunkNumberIsPlain(t_part -> endpos)))
+            return false;
+    }
     return true;
 }
 

@@ -118,7 +118,7 @@ OXTErrorRef OXTHandlerTryToInvokeWithList(OXTHandlerRef self, OXTProperListRef& 
     if (!t_args . TakeAsProperList(Out(t_out_args)))
         goto error_exit;
     
-    OXTValueAssign(x_arguments, t_out_args . Take());
+    OXTValueAssign(x_arguments, *t_out_args);
     
     return nil;
     
@@ -152,7 +152,7 @@ OXTErrorRef OXTHandlerTryToExternalInvokeWithList(OXTHandlerRef self, OXTProperL
     if (!t_args . TakeAsProperList(Out(t_out_args)))
         goto error_exit;
     
-    OXTValueAssign(x_arguments, t_out_args . Take());
+    OXTValueAssign(x_arguments, *t_out_args);
     
     return nil;
     

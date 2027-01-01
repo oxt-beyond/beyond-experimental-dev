@@ -77,11 +77,12 @@ bool OXTSystemSoundFinalize()
 bool OXTSystemPlaySound(OXTStringRef p_file, bool p_looping)
 {
 	//OXTLog("OXTSystemPlaySound(%s, %s)", p_file, p_looping?"true":"false");
-	bool t_success;
+	bool t_success = false;
 	
-	OXTValueRelease(s_sound_file);
-	
-	/* UNCHECKED */ OXTS_resolvepath(p_file, s_sound_file);
+	OXTAutoStringRef t_file;
+	if (!OXTS_resolvepath(p_file, &t_file))
+		return false;
+	OXTValueAssign(s_sound_file, *t_file);
     
 	OXTAutoStringRef t_apk_file;
 	if (path_to_apk_path(s_sound_file, &t_apk_file))
@@ -238,8 +239,9 @@ JNIEXPORT void JNICALL Java_com_runrev_android_SoundModule_doSoundFinishedOnChan
 {
 	OXTAutoStringRef t_channel;
 	OXTAutoStringRef t_sound;
-	/* UNCHECKED */ OXTJavaStringToStringRef(env, channel, &t_channel);
-	/* UNCHECKED */ OXTJavaStringToStringRef(env, sound, &t_sound);
+	if (!OXTJavaStringToStringRef(env, channel, &t_channel) ||
+		!OXTJavaStringToStringRef(env, sound, &t_sound))
+		return;
 	
 	// Notify the callback object that the sound has finished playing.
 	// Don't release the handle here, as it is released via

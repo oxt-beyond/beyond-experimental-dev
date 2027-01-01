@@ -20,6 +20,9 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 // read (a message's type) are those of GStreamer 1.0's stable ABI, written
 // out here so that no development package is needed to build.
 
+#include "foundation.h"
+#include "foundation-auto.h"
+
 #include "lnxgstplayer.h"
 
 #include <dlfcn.h>
@@ -197,7 +200,7 @@ OXTGstPlayer *OXTGstPlayer::Create(const char *p_location, unsigned long p_xid, 
 
 	// A URL GStreamer reads (http, https, file...) as it is, a path as a
 	// file: URI
-	char *t_uri = nullptr;
+	OXTAutoMallocPointer<char> t_uri;
 	if (strstr(p_location, "://") != nullptr && s_gst.gst_uri_is_valid(p_location))
 		t_uri = strdup(p_location);
 	else
@@ -209,7 +212,7 @@ OXTGstPlayer *OXTGstPlayer::Create(const char *p_location, unsigned long p_xid, 
 			s_gst.g_free(t_gst_uri);
 		}
 	}
-	if (t_uri == nullptr)
+	if (!t_uri)
 		return nullptr;
 
 	OXTGstPlayer *t_player = new (std::nothrow) OXTGstPlayer;
@@ -226,13 +229,12 @@ OXTGstPlayer *OXTGstPlayer::Create(const char *p_location, unsigned long p_xid, 
 		for (int t_xv = p_xvideo ? 1 : 0; !t_ok && t_xv >= 0; t_xv--)
 			for (int t_silent = 0; !t_ok && t_silent < 2; t_silent++)
 			{
-				t_ok = t_player->Open(t_uri, p_xid, t_xv == 1, kSilent[t_silent]);
+				t_ok = t_player->Open(*t_uri, p_xid, t_xv == 1, kSilent[t_silent]);
 				if (!t_ok)
 					t_player->Close();
 			}
 	}
 
-	free(t_uri);
 	if (!t_ok)
 	{
 		delete t_player;

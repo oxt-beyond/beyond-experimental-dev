@@ -39,13 +39,12 @@ void WindowsGetDefaultPrinter(OXTStringRef &r_printer)
 	GetDefaultPrinterW(NULL, &t_size);
 
 	OXTAutoArray<unichar_t> t_buffer;
-	/* UNCHECKED */ t_buffer.New(t_size);
-
-	if (GetDefaultPrinterW(t_buffer.Ptr(), &t_size) == 0)
+	if (!t_buffer.New(t_size) ||
+	    GetDefaultPrinterW(t_buffer.Ptr(), &t_size) == 0)
 		r_printer = OXTValueRetain(kOXTEmptyString);
 	else
 		// (the size counts the null character at its end)
-		/* UNCHECKED */ OXTStringCreateWithChars(t_buffer.Ptr(), t_size - 1, r_printer);
+		OXTMust(OXTStringCreateWithChars(t_buffer.Ptr(), t_size - 1, r_printer));
 }
 
 static HANDLE Win32OpenPrinter(OXTStringRef p_name)
@@ -57,9 +56,8 @@ static HANDLE Win32OpenPrinter(OXTStringRef p_name)
 	t_defaults . DesiredAccess = PRINTER_ACCESS_USE;
 
 	OXTAutoStringRefAsLPWSTR t_name_wstr;
-	/* UNCHECKED */ t_name_wstr.Lock(p_name);
-
-	if (OpenPrinterW(*t_name_wstr, &t_printer, &t_defaults) == 0)
+	if (!t_name_wstr.Lock(p_name) ||
+	    OpenPrinterW(*t_name_wstr, &t_printer, &t_defaults) == 0)
 		return NULL;
 
 	return t_printer;
@@ -91,19 +89,15 @@ DEVMODEW *WindowsGetPrinterInfo(OXTStringRef p_printer_name, DEVMODEW *p_indevmo
 	//  has been initialised (otherwise, we are at the risk a non-nil
 	//  value is returned, and OXTWindowsPrinter::DoInitialise will not
 	//  return false.
-	DEVMODEW *t_devmode;
-	t_devmode = NULL;
+	OXTAutoMallocPointer<DEVMODEW> t_devmode;
 	if (t_success)
 	{
 		// NOTE: the memory required for the DEVMODE buffer can be bigger than
 		// the DEVMODE structure as the printer driver may append extra data
 		t_devmode = (DEVMODEW*)malloc(t_devmode_size);
-		if (t_devmode == NULL || DocumentPropertiesW(NULL, t_printer, NULL, t_devmode, p_indevmode, (p_indevmode != NULL ? DM_IN_BUFFER : 0) | DM_OUT_BUFFER) < 0)
-		{
+		if (!t_devmode || DocumentPropertiesW(NULL, t_printer, NULL, t_devmode . Get(), p_indevmode, (p_indevmode != NULL ? DM_IN_BUFFER : 0) | DM_OUT_BUFFER) < 0)
 			// OXT-Beyond: nothing was written into it
-			free(t_devmode);
-			t_devmode = NULL;
-		}
+			t_devmode = nullptr;
 		else
 		{
 			if ((t_devmode -> dmFields & DM_PAPERSIZE) == 0)
@@ -117,7 +111,7 @@ DEVMODEW *WindowsGetPrinterInfo(OXTStringRef p_printer_name, DEVMODEW *p_indevmo
 	if (t_printer != NULL)
 		ClosePrinter(t_printer);
 
-	return t_devmode;
+	return t_devmode . Release();
 }
 
 // OXT-Beyond: DeviceCapabilities answers -1 for what a driver doesn't know. That was
@@ -125,7 +119,8 @@ DEVMODEW *WindowsGetPrinterInfo(OXTStringRef p_printer_name, DEVMODEW *p_indevmo
 bool WindowsGetPrinterPaperSize(OXTStringRef p_name, DEVMODEW *p_devmode, POINT& r_point)
 {
 	OXTAutoStringRefAsWString t_name_wstr;
-	/* UNCHECKED */ t_name_wstr.Lock(p_name);
+	if (!t_name_wstr.Lock(p_name))
+		return false;
 	
 	int t_papers_size;
 	t_papers_size = DeviceCapabilitiesW(*t_name_wstr, L"", DC_PAPERS, NULL, p_devmode);
@@ -136,17 +131,16 @@ bool WindowsGetPrinterPaperSize(OXTStringRef p_name, DEVMODEW *p_devmode, POINT&
 	if (t_papers_size <= 0 || t_papersizes_size <= 0)
 		return false;
 
-	WORD *t_papers;
-	t_papers = new (nothrow) WORD[t_papers_size];
-
-	POINT *t_papersizes;
-	t_papersizes = new (nothrow) POINT[t_papersizes_size];
+	OXTAutoArray<WORD> t_papers;
+	OXTAutoArray<POINT> t_papersizes;
+	if (!t_papers . New(t_papers_size) || !t_papersizes . New(t_papersizes_size))
+		return false;
 
 	int t_papers_count;
-	t_papers_count = DeviceCapabilitiesW(*t_name_wstr, NULL, DC_PAPERS, (LPWSTR)t_papers, p_devmode);
+	t_papers_count = DeviceCapabilitiesW(*t_name_wstr, NULL, DC_PAPERS, (LPWSTR)t_papers . Ptr(), p_devmode);
 
 	int t_papersizes_count;
-	t_papersizes_count = DeviceCapabilitiesW(*t_name_wstr, NULL, DC_PAPERSIZE, (LPWSTR)t_papersizes, p_devmode);
+	t_papersizes_count = DeviceCapabilitiesW(*t_name_wstr, NULL, DC_PAPERSIZE, (LPWSTR)t_papersizes . Ptr(), p_devmode);
 
 	bool t_success;
 	t_success = false;
@@ -161,16 +155,14 @@ bool WindowsGetPrinterPaperSize(OXTStringRef p_name, DEVMODEW *p_devmode, POINT&
 			}
 	}
 
-	delete[] t_papers;
-	delete[] t_papersizes;
-
 	return t_success;
 }
 
 bool WindowsGetPrinterPaperIndex(OXTStringRef p_name, DEVMODEW *p_devmode, uint32_t p_width_pts, uint32_t p_height_pts, uint32_t& r_index)
 {
 	OXTAutoStringRefAsWString t_name_wstr;
-	/* UNCHECKED */ t_name_wstr.Lock(p_name);
+	if (!t_name_wstr.Lock(p_name))
+		return false;
 	
 	int t_papers_size;
 	t_papers_size = DeviceCapabilitiesW(*t_name_wstr, NULL, DC_PAPERS, NULL, p_devmode);
@@ -181,17 +173,16 @@ bool WindowsGetPrinterPaperIndex(OXTStringRef p_name, DEVMODEW *p_devmode, uint3
 	if (t_papers_size <= 0 || t_papersizes_size <= 0)
 		return false;
 
-	WORD *t_papers;
-	t_papers = new (nothrow) WORD[t_papers_size];
-
-	POINT *t_papersizes;
-	t_papersizes = new (nothrow) POINT[t_papersizes_size];
+	OXTAutoArray<WORD> t_papers;
+	OXTAutoArray<POINT> t_papersizes;
+	if (!t_papers . New(t_papers_size) || !t_papersizes . New(t_papersizes_size))
+		return false;
 
 	int t_papers_count;
-	t_papers_count = DeviceCapabilitiesW(*t_name_wstr, NULL, DC_PAPERS, (LPWSTR)t_papers, p_devmode);
+	t_papers_count = DeviceCapabilitiesW(*t_name_wstr, NULL, DC_PAPERS, (LPWSTR)t_papers . Ptr(), p_devmode);
 
 	int t_papersizes_count;
-	t_papersizes_count = DeviceCapabilitiesW(*t_name_wstr, NULL, DC_PAPERSIZE, (LPWSTR)t_papersizes, p_devmode);
+	t_papersizes_count = DeviceCapabilitiesW(*t_name_wstr, NULL, DC_PAPERSIZE, (LPWSTR)t_papersizes . Ptr(), p_devmode);
 
 	bool t_success;
 	t_success = false;
@@ -206,16 +197,14 @@ bool WindowsGetPrinterPaperIndex(OXTStringRef p_name, DEVMODEW *p_devmode, uint3
 			}
 	}
 
-	delete[] t_papers;
-	delete[] t_papersizes;
-
 	return t_success;
 }
 
 OXTPrinterFeatureSet WindowsGetPrinterFeatures(OXTStringRef p_name, DEVMODEW *p_devmode)
 {
 	OXTAutoStringRefAsWString t_name_wstr;
-	/* UNCHECKED */ t_name_wstr.Lock(p_name);
+	if (!t_name_wstr.Lock(p_name))
+		return 0;
 	
 	OXTPrinterFeatureSet t_features;
 	t_features = 0;
@@ -245,10 +234,12 @@ OXTPrinterFeatureSet WindowsGetPrinterFeatures(OXTStringRef p_name, DEVMODEW *p_
 
 OXTRectangle WindowsGetPrinterRectangle(OXTStringRef p_name, DEVMODEW *p_devmode)
 {
-	OXTAutoStringRefAsWString t_name_wstr;
-	/* UNCHECKED */ t_name_wstr.Lock(p_name);
-	
 	OXTRectangle t_rect;
+	OXTU_set_rect(t_rect, 0, 0, 0, 0);
+
+	OXTAutoStringRefAsWString t_name_wstr;
+	if (!t_name_wstr.Lock(p_name))
+		return t_rect;
 
 	// MW-2008-03-26: [[ Bug 5936 ]] Make sure the IC is actually created and
 	//   that we don't attempt to divide by 0 if the resolution is returned as
@@ -286,11 +277,7 @@ OXTRectangle WindowsGetPrinterRectangle(OXTStringRef p_name, DEVMODEW *p_devmode
 
 		if (t_dpi_x != 0 && t_dpi_y != 0)
 			OXTU_set_rect(t_rect, t_offset_x * 72 * 100 / t_dpi_x, t_offset_y * 72 * 100 / t_dpi_y, t_width * 72 * 100 / t_dpi_x, t_height * 72 * 100 / t_dpi_y);
-		else
-			OXTU_set_rect(t_rect, 0, 0, 0, 0);
 	}
-	else
-		OXTU_set_rect(t_rect, 0, 0, 0, 0);
 
 	return t_rect;
 }

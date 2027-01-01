@@ -76,6 +76,14 @@ bool OXTSocketList::Find(OXTNameRef p_name, uindex_t& r_index) const
 	return false;
 }
 
+bool OXTSocketList::IsTaken(OXTNameRef p_name) const
+{
+	for (uindex_t i = 0; i < m_count; i++)
+		if (!m_sockets[i]->isover() && OXTNameIsEqualToCaseless(p_name, m_sockets[i]->name))
+			return true;
+	return false;
+}
+
 bool OXTSocketList::FindNumber(uint64_t p_number, uindex_t& r_index) const
 {
 	// (each socket has a higher number than those before it)
@@ -96,13 +104,17 @@ bool OXTSocketList::FindNumber(uint64_t p_number, uindex_t& r_index) const
 
 ////////////////////////////////////////////////////////////////////////////////
 
+bool OXTSocket::isover() const
+{
+	return !waiting && fd == 0 && nread == 0 && resolve_state != kOXTSocketStateResolving;
+}
+
 real8 IO_cleansockets(real8 ctime)
 {
 	real8 etime = ctime + kOXTMaxWait;
 	uindex_t i = 0;
 	while (i < OXTsockets.GetCount())
-		if (!OXTsockets[i]->waiting && OXTsockets[i]->fd == 0
-			&& OXTsockets[i]->nread == 0 && OXTsockets[i]->resolve_state != kOXTSocketStateResolving)
+		if (OXTsockets[i]->isover())
             OXTSocketsRemoveFromSocketList(i);
 		else
 		{

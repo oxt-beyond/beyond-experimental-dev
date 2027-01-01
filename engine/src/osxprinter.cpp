@@ -42,6 +42,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "osspec.h"
 
 #include "debug.h"
+#include "nomemory.h"
 
 #include "platform.h"
 
@@ -266,6 +267,8 @@ OXTPrinterResult OXTMacOSXPrinter::DoBeginPrint(OXTStringRef p_document_name, OX
 
 	OXTMacOSXPrinterDevice *t_device;
 	t_device = new (nothrow) OXTMacOSXPrinterDevice;
+	if (t_device == NULL)
+		return PRINTER_RESULT_ERROR;
 
 	OXTPrinterResult t_result;
 	t_result = t_device -> Start(m_session, m_settings, m_page_format, GetJobColor());
@@ -492,6 +495,7 @@ void OXTMacOSXPrinter::SetProperties(bool p_include_output, bool p_include_job)
 	bool t_job_collate;
 
 	OXTPrinterOrientation t_page_orientation;
+	t_page_orientation = PRINTER_DEFAULT_PAGE_ORIENTATION;
 	PMOrientation t_pm_orientation;
 	PDEBUG(stderr, "SetProperties: PMGetOrientation\n");
 	if (PMGetOrientation(m_page_format, &t_pm_orientation) == noErr)
@@ -512,8 +516,6 @@ void OXTMacOSXPrinter::SetProperties(bool p_include_output, bool p_include_job)
 		break;
 		}
 	}
-	else
-		t_page_orientation = PRINTER_DEFAULT_PAGE_ORIENTATION;
 
 	PDEBUG(stderr, "SetProperties: PMGetScale\n");
 	if (PMGetScale(m_page_format, &t_page_scale) != noErr)
@@ -626,44 +628,39 @@ void OXTMacOSXPrinter::SetProperties(bool p_include_output, bool p_include_job)
 		t_output_format = NULL;
 		
 		OXTPrinterOutputType t_output_type;
-		char *t_output_location;
+		OXTAutoStringRef t_output_location;
 		if (PMSessionGetDestinationType(m_session, m_settings, &t_type) != noErr ||
 			PMSessionCopyDestinationLocation(m_session, m_settings, &t_output_location_url) != noErr ||
 			PMSessionCopyDestinationFormat(m_session, m_settings, &t_output_format) != noErr)
 		{
 			PDEBUG(stderr, "SetProperties: Output location unknown\n");
 			t_output_type = PRINTER_OUTPUT_DEVICE;
-			t_output_location = NULL;
 		}
 		else if (t_type == kPMDestinationFile && (t_output_format == NULL || CFStringCompare(t_output_format, kPMDocumentFormatPDF, 0) == 0))
 		{
 			PDEBUG(stderr, "SetProperties: Output location is file\n");
 			t_output_type = PRINTER_OUTPUT_FILE;
-            // SN-2014-12-22: [[ Bug 14278 ]] Get a UTF-8-encoded filename
-			t_output_location = osx_cfstring_to_cstring(CFURLCopyFileSystemPath(t_output_location_url, kCFURLPOSIXPathStyle), true, true);
+			CFStringRef t_path;
+			t_path = CFURLCopyFileSystemPath(t_output_location_url, kCFURLPOSIXPathStyle);
+			if (t_path != NULL)
+			{
+				// (A file without a name can't be written, so there is an error when the job begins)
+				OXTOrTellScript(OXTStringCreateWithCFStringRef(t_path, &t_output_location));
+				CFRelease(t_path);
+			}
 		}
 		else if (t_type == kPMDestinationPrinter)
 		{
 			PDEBUG(stderr, "SetProperties: Output location is device\n");
 			t_output_type = PRINTER_OUTPUT_DEVICE;
-			t_output_location = NULL;
 		}
 		else
 		{
 			PDEBUG(stderr, "SetProperties: Output location is system\n");
 			t_output_type = PRINTER_OUTPUT_SYSTEM;
-			t_output_location = NULL;
 		}
 
-        OXTAutoStringRef t_output_location_str;
-        // SN-2014-12-22: [[ Bug 14278 ]] We get the output location as a UTF-8 string.
-        if (t_output_location != NULL)
-            /* UNCHECKED */ OXTStringCreateWithBytes((byte_t*)t_output_location, strlen(t_output_location), kOXTStringEncodingUTF8, false, &t_output_location_str);
-        else
-            t_output_location_str = kOXTEmptyString;
-		SetDeviceOutput(t_output_type, *t_output_location_str);
-
-		free(t_output_location);
+		SetDeviceOutput(t_output_type, t_output_location . IsSet() ? *t_output_location : kOXTEmptyString);
 
 		if (t_output_location_url != NULL)
 			CFRelease(t_output_location_url);
@@ -728,16 +725,16 @@ void OXTMacOSXPrinter::SetDerivedProperties(void)
 	if (m_printer != nullptr &&
         PMPrinterCopyDescriptionURL(m_printer, kPMPPDDescriptionType, &t_ppd_url) == noErr)
 	{
-		char *t_ppd_file;
+		OXTAutoMallocPointer<char> t_ppd_file;
 		t_ppd_file = osx_cfstring_to_cstring(CFURLCopyFileSystemPath(t_ppd_url, kCFURLPOSIXPathStyle), true);
-		if (t_ppd_file != NULL)
+		if (t_ppd_file)
 		{
 			// (CUPS has called these functions old since 2012. What it has now asks the
 			// printer, which may be off, and not the file that macOS keeps of it.)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 			ppd_file_t *t_ppd;
-			t_ppd = ppdOpenFile(t_ppd_file);
+			t_ppd = ppdOpenFile(*t_ppd_file);
 			if (t_ppd != NULL)
 			{
 				if (t_ppd -> color_device != 0)
@@ -764,7 +761,6 @@ void OXTMacOSXPrinter::SetDerivedProperties(void)
 				ppdClose(t_ppd);
 			}
 #pragma clang diagnostic pop
-			free(t_ppd_file);
 		}
 		CFRelease(t_ppd_url);
 	}
@@ -1048,19 +1044,17 @@ OXTMacOSXPrinterDevice::OXTMacOSXPrinterDevice(void)
 	m_settings = NULL;
 	m_page_format = NULL;
 
-	m_error = NULL;
 	m_page_started = false;
 	m_has_pages = false;
 }
 
 OXTMacOSXPrinterDevice::~OXTMacOSXPrinterDevice(void)
 {
-	free(m_error);
 }
 
 const char *OXTMacOSXPrinterDevice::Error(void) const
 {
-	return m_error;
+	return *m_error;
 }
 
 static OSStatus OSX_PMSessionBeginCGDocument(PMPrintSession p_session, PMPrintSettings p_settings, PMPageFormat p_format)
@@ -1218,6 +1212,8 @@ OXTPrinterResult OXTMacOSXPrinterDevice::Begin(const OXTPrinterRectangle& p_src_
 	
 	OXTQuartzMetaContext *t_context;
 	t_context = new (nothrow) OXTQuartzMetaContext(t_src_rect_hull, t_page_width, t_page_height);
+	if (t_context == NULL)
+		return PRINTER_RESULT_ERROR;
 	r_context = t_context;
 
 	m_src_rect = p_src_rect;
@@ -1289,10 +1285,7 @@ OXTPrinterResult OXTMacOSXPrinterDevice::HandleError(OSStatus p_error, const cha
 	}
 
 	if (p_message != NULL)
-	{
-		free(m_error);
 		m_error = strdup(p_message);
-	}
 
 	return p_error == kPMCancel ? PRINTER_RESULT_CANCEL : PRINTER_RESULT_ERROR;
 }

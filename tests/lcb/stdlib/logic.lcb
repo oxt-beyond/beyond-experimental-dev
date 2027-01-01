@@ -1,3 +1,7 @@
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
 module com.livecode.logic.tests
 
 public handler TestFormatString()
@@ -19,6 +23,17 @@ public handler TestParseString()
 
 	parse "sdfthtoeu" as boolean into tBool
 	test "parse as boolean (invalid)" when tBool is nothing
+end handler
+
+public handler TestIs()
+	variable tTrue as Boolean
+	variable tFalse as Boolean
+	put 1 < 2 into tTrue
+	put 2 < 1 into tFalse
+	test "is" when tTrue is true
+	test "is (other)" when not (tTrue is tFalse)
+	test "is not" when tTrue is not tFalse
+	test "is not (same)" when not (tFalse is not false)
 end handler
 
 end module

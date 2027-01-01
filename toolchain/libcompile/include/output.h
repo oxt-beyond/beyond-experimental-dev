@@ -14,6 +14,10 @@
  You should have received a copy of the GNU General Public License
  along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #ifndef __OUTPUT__
 #define __OUTPUT__
 
@@ -25,7 +29,8 @@
 extern "C" {
 #endif
 	
-void OutputFileBegin(FILE *p_file);
+// p_path is for the message when p_file can't be written in full
+void OutputFileBegin(FILE *p_file, const char *p_path);
 void OutputEnd(void);
 void OutputWrite(const char *msg);
 void OutputWriteI(const char *left, NameRef name, const char *right);

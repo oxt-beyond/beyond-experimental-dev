@@ -249,35 +249,36 @@ bool OXTSystemSetAudioCategory(intenum_t p_category);
 ///////////////////////////////////////////////////////////////////////////////
 // from Calendar
 
-typedef struct
+// (A text that isn't set is empty)
+struct OXTCalendar
 {
-    OXTStringRef   mceventid;           //
-    OXTStringRef   mctitle;             //                                     RW
-    OXTStringRef   mcnote;              //                                     RW
-    OXTStringRef   mclocation;          //                                     RW
-    bool          mcalldayset;         //
-    bool          mcallday;            //                                     RW
-    bool          mcstartdateset;      //
-    OXTDateTime    mcstartdate;         //                                     RW
-    bool          mcenddateset;        //
-    OXTDateTime    mcenddate;           //                                     RW
-    int           mcalert1;            //                                     RW
-    int           mcalert2;            //                                     RW
-    OXTStringRef   mcfrequency;         // EKReocurrenceFrequency              RW
-    int           mcfrequencycount;    //                                     RW
-    int           mcfrequencyinterval; //                                     RW
-    OXTStringRef   mccalendar;          //
-} OXTCalendar;
+    OXTAutoStringRef mceventid;        //
+    OXTAutoStringRef mctitle;          //                                     RW
+    OXTAutoStringRef mcnote;           //                                     RW
+    OXTAutoStringRef mclocation;       //                                     RW
+    bool          mcalldayset = false; //
+    bool          mcallday = false;    //                                     RW
+    bool          mcstartdateset = false; //
+    OXTDateTime    mcstartdate = {};    //                                     RW
+    bool          mcenddateset = false; //
+    OXTDateTime    mcenddate = {};      //                                     RW
+    int           mcalert1 = 0;        //                                     RW
+    int           mcalert2 = 0;        //                                     RW
+    OXTAutoStringRef mcfrequency;      // EKReocurrenceFrequency              RW
+    int           mcfrequencycount = 0; //                                     RW
+    int           mcfrequencyinterval = 0; //                                  RW
+    OXTAutoStringRef mccalendar;       //
+};
 
 //bool OXTParseParameters(OXTParameter*& p_parameters, const char *p_format, ...);
-bool OXTCalendarToArrayData (OXTExecContext &r_ctxt, OXTCalendar p_contact, OXTArrayRef &r_result);
+bool OXTCalendarToArrayData (OXTExecContext &r_ctxt, const OXTCalendar& p_contact, OXTArrayRef &r_result);
 bool OXTArrayDataToCalendar (OXTArrayRef p_array, OXTCalendar& r_calendar);
 bool OXTSystemShowEvent(OXTStringRef p_event_id, OXTStringRef& r_result);
 bool OXTSystemCreateEvent(OXTStringRef& r_result);
 bool OXTSystemUpdateEvent(OXTStringRef p_event_id, OXTStringRef& r_result);
 bool OXTSystemGetEventData(OXTExecContext &r_ctxt, OXTStringRef p_event_id, OXTArrayRef& r_event_data);
 bool OXTSystemRemoveEvent(OXTStringRef p_event_id, bool p_reocurring, OXTStringRef& r_event_id_deleted);
-bool OXTSystemAddEvent(OXTCalendar p_new_calendar_data, OXTStringRef& r_result);
+bool OXTSystemAddEvent(const OXTCalendar& p_new_calendar_data, OXTStringRef& r_result);
 bool OXTSystemGetCalendarsEvent(OXTStringRef& r_result);
 
 ///////////////////////////////////////////////////////////////////////////////

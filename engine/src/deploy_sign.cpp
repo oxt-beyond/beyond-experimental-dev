@@ -1438,6 +1438,13 @@ bool OXTDeploySignLoadPVK(OXTStringRef p_filename, OXTStringRef p_passphrase, EV
 	if (t_success && t_header . magic != 0xb0b5f11e)
 		t_success = OXTDeployThrow(kOXTDeployErrorBadPrivateKey);
 
+	// OXT-Beyond: and the lengths, which no key has that are larger than OpenSSL's own
+	// limits for such a file. (A damaged file could ask for 4 GB of memory here, to be
+	// found too short for it afterwards.)
+	if (t_success &&
+		(t_header . salt_length > 10240 || t_header . key_length < 8 || t_header . key_length > 102400))
+		t_success = OXTDeployThrow(kOXTDeployErrorBadPrivateKey);
+
 	// Next we read the salt (if any)
 	uint8_t *t_salt;
 	t_salt = nil;

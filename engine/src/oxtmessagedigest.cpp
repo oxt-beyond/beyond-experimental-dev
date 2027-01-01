@@ -80,7 +80,7 @@ static OXTAutoDataRef do_digest(OXTDataRef p_data)
 
 static OXTAutoDataRef md5_digest(OXTDataRef p_data)
 {
-    return do_digest<md5_state_t, 16, byte_t, int,
+    return do_digest<md5_state_t, 16, byte_t, size_t,
                      md5_init, md5_append, md5_finish>(p_data);
 }
 

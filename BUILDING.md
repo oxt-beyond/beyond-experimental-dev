@@ -4446,7 +4446,8 @@ copied and dragged from each to the other, a dialog, a menu, where the keyboard
 is when a web page that had it goes, whether a movie is seen, and what is left on
 the clipboard when the app has quit. The sixth types Korean, Hindi and Ethiopic
 with IBus into fields whose handlers take longer than the next key, over the bus
-of the session and over the display. The last compares what the two draw, print
+of the session and over the display (the workflows do the second once more with
+Ubuntu 26.04's libX11). The last compares what the two draw, print
 to a PDF and measure: with `--other-theme` a picture and a PDF may differ
 where the theme draws, and nowhere else. They need Xvfb, xdotool, openbox and
 ImageMagick, and `gnome_check.py` needs `gnome-shell`,

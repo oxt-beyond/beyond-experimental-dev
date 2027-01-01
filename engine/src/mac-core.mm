@@ -348,8 +348,8 @@ static OSErr preDispatchAppleEvent(const AppleEvent *p_event, AppleEvent *p_repl
 		if (*t_error_message != nil)
         {
             OXTAutoStringRefAsUTF8String t_utf8_message;
-            t_utf8_message . Lock(*t_error_message);
-			fprintf(stderr, "Startup error - %s\n", *t_utf8_message);
+            if (t_utf8_message . Lock(*t_error_message))
+				fprintf(stderr, "Startup error - %s\n", *t_utf8_message);
         }
 		
 		// Finalize everything
@@ -778,9 +778,10 @@ bool OXTPlatformWaitForEvent(double p_duration, bool p_blocking)
 		
 		if (t_ns_session != nil)
 		{
-			s_running_modal_sessions.Push(t_ns_session);
+			OXTMust(s_running_modal_sessions.Push(t_ns_session));
 			[NSApp runModalSession: t_ns_session];
-			/* UNCHECKED */ s_running_modal_sessions.Pop(t_ns_session);
+			// (never empty here: what runs in between takes back what it has put there)
+			(void)s_running_modal_sessions.Pop(t_ns_session);
 			
 			// Check if the session is still in the list of active sessions
 			bool t_modal_session_open = false;
@@ -839,7 +840,7 @@ void OXTMacPlatformBeginModalSession(OXTMacPlatformWindow *p_window)
 	p_window->SetFrameLocked(true);
 
 	t_session.session = [NSApp beginModalSessionForWindow: (NSWindow *)(p_window -> GetHandle())];
-	/* UNCHECKED */ s_modal_sessions.Push(t_session);
+	OXTMust(s_modal_sessions.Push(t_session));
 
 	p_window->SetFrameLocked(false);
 }
@@ -864,7 +865,8 @@ void OXTMacPlatformEndModalSession(OXTMacPlatformWindow *p_window)
 			return;
 		
 		OXTModalSession t_session;
-		/* UNCHECKED */ s_modal_sessions.Pop(t_session);
+		if (!s_modal_sessions.Pop(t_session))
+			return;
 		
 		[NSApp endModalSession: t_session.session];
 	}

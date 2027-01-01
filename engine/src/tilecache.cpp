@@ -1110,6 +1110,7 @@ static void OXTTileCacheFlushCellsContainingLayers(OXTTileCacheRef self, uint32_
 			// Update the tile count, and resize.
 			if (t_new_tile_count != t_cell -> tile_count)
 			{
+				// (If it can't be made shorter it stays as long as it is)
 				if (t_new_tile_count != 0)
 					OXTMemoryResizeArray(t_new_tile_count, t_cell -> tiles, t_cell -> tile_count);
 				else
@@ -1808,18 +1809,17 @@ static void OXTTileCacheRenderSceneryTiles(OXTTileCacheRef self)
 
 	// Take a copy of the render list which we use to first determine when
 	// layers leave.
-	uint16_t *t_sorted_render_list;
-	t_sorted_render_list = nil;
+	OXTAutoArray<uint16_t> t_sorted_render_list;
 	if (self -> valid)
-		if (!OXTMemoryNewArray(t_render_list_length, t_sorted_render_list))
+		if (!t_sorted_render_list . New(t_render_list_length))
 			OXTTileCacheInvalidate(self);
 
 	// Copy the original render list and sort by decreasing from layer. Then
 	// sort the original render list by increasing to layer.
 	if (self -> valid)
 	{
-		OXTMemoryCopy(t_sorted_render_list, t_render_list, sizeof(uint16_t) * t_render_list_length);
-		stdc_qsort(t_sorted_render_list, t_render_list_length, sizeof(uint16_t), OXTTileCacheSortRenderListByDecreasingFrom, self);
+		OXTMemoryCopy(t_sorted_render_list . Ptr(), t_render_list, sizeof(uint16_t) * t_render_list_length);
+		stdc_qsort(t_sorted_render_list . Ptr(), t_render_list_length, sizeof(uint16_t), OXTTileCacheSortRenderListByDecreasingFrom, self);
 		stdc_qsort(t_render_list, t_render_list_length, sizeof(uint16_t), OXTTileCacheSortRenderListByIncreasingTo, self);
 	}
 
@@ -1868,10 +1868,9 @@ static void OXTTileCacheRenderSceneryTiles(OXTTileCacheRef self)
 
 	// While rendering, we need to keep track of the 'active' tiles so we know
 	// when to erase.
-	uint8_t *t_active_tiles;
-	t_active_tiles = nil;
+	OXTAutoArray<uint8_t> t_active_tiles;
 	if (self -> valid)
-		if (!OXTMemoryNewArray(t_required_width * t_required_height, t_active_tiles))
+		if (!t_active_tiles . New(t_required_width * t_required_height))
 			OXTTileCacheInvalidate(self);
 
 	// Create a memory context of the appropriate size.
@@ -1979,9 +1978,6 @@ static void OXTTileCacheRenderSceneryTiles(OXTTileCacheRef self)
 	OXTGContextRelease(t_context);
 	OXTImageFreeBitmap(t_bitmap);
 
-	// Get rid of the active tiles array
-	OXTMemoryDeleteArray(t_active_tiles);
-
 	// Get rid of the tile region
 	OXTGRegionDestroy(t_tile_region);
 
@@ -1989,7 +1985,7 @@ static void OXTTileCacheRenderSceneryTiles(OXTTileCacheRef self)
 	if (self -> valid)
 	{
 		// First sort the render list by y then x.
-		stdc_qsort(t_sorted_render_list, t_render_list_length, sizeof(uint16_t), OXTTileCacheSortRenderListByIncreasingYThenX, self);
+		stdc_qsort(t_sorted_render_list . Ptr(), t_render_list_length, sizeof(uint16_t), OXTTileCacheSortRenderListByIncreasingYThenX, self);
 
 		// The current index in the render list.
 		uint32_t t_index;
@@ -2043,9 +2039,6 @@ static void OXTTileCacheRenderSceneryTiles(OXTTileCacheRef self)
 				}
 			}
 	}
-
-	// Get rid of the sorted render list.
-	OXTMemoryDeleteArray(t_sorted_render_list);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -2784,6 +2777,7 @@ bool OXTTileCacheSnapshot(OXTTileCacheRef self, OXTRectangle p_area, OXTGImageRe
 	bool t_success;
 	t_success = true;
     
+	OXTAutoMallocPointer<void> t_pixels;
 	OXTGRaster t_raster;
 	t_raster.width = p_area.width;
 	t_raster.height = p_area.height;
@@ -2793,7 +2787,10 @@ bool OXTTileCacheSnapshot(OXTTileCacheRef self, OXTRectangle p_area, OXTGImageRe
 	t_raster.format = kOXTGRasterFormat_xRGB;
 	
 	if (t_success)
-		t_success = OXTMemoryAllocate(t_raster.stride * t_raster.height, t_raster.pixels);
+		t_success = OXTMemoryAllocate(t_raster.stride * t_raster.height, &t_pixels);
+	
+	if (t_success)
+		t_raster.pixels = *t_pixels;
 	
 	if (t_success)
 		t_success = self -> compositor . begin_snapshot(self -> compositor . context, p_area, t_raster);
@@ -2806,12 +2803,11 @@ bool OXTTileCacheSnapshot(OXTTileCacheRef self, OXTRectangle p_area, OXTGImageRe
 	
 	if (t_success)
 	{
+		// The image has the pixels from here on
 		t_success = OXTGImageCreateWithRasterAndRelease(t_raster, r_image);
 		if (t_success)
-			t_raster.pixels = nil;
+			(void)t_pixels . Release();
 	}
-
-	OXTMemoryDeallocate(t_raster.pixels);
 	
 	return t_success;
 }
