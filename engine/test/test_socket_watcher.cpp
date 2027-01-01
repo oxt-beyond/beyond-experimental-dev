@@ -208,6 +208,19 @@ protected:
 		return t_time.tv_sec * 1000.0 + t_time.tv_usec / 1000.0;
 	}
 
+	// How much of a processor this program uses, from the time when this is made: all of one for a
+	// thread that looks again and again. (A number of milliseconds is soon reached on a busy computer,
+	// where each of the many short waits of Taken takes longer.)
+	class Use
+	{
+	public:
+		Use(void) : m_time(Time()), m_processor_time(ProcessorTime()) {}
+		double Get(void) { return (ProcessorTime() - m_processor_time) / (Time() - m_time); }
+
+	private:
+		double m_time, m_processor_time;
+	};
+
 	OXTSocketWatcher m_watcher;
 	std::vector<int> m_open;
 };
@@ -464,9 +477,9 @@ TEST_F(socket_watcher, closed_descriptor)
 	Close(t_a[0]);
 	m_watcher.LookAgain();
 	EXPECT_EQ(Found(50), "nothing");
-	double t_before = ProcessorTime();
+	Use t_use;
 	EXPECT_EQ(Found(300), "nothing");
-	EXPECT_LT(ProcessorTime() - t_before, 100);
+	EXPECT_LT(t_use.Get(), 0.5);
 	Write(t_b[1], "hello");
 	EXPECT_EQ(Found(), "2:read");
 }
@@ -585,9 +598,9 @@ TEST_F(socket_watcher, waits_without_a_processor)
 	Connect(t_ends);
 	Watch({{1, t_ends[0], kRead | kException}});
 	EXPECT_EQ(Found(50), "nothing");
-	double t_before = ProcessorTime();
+	Use t_use;
 	EXPECT_EQ(Found(300), "nothing");
-	EXPECT_LT(ProcessorTime() - t_before, 100);
+	EXPECT_LT(t_use.Get(), 0.5);
 }
 
 namespace
