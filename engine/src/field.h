@@ -184,6 +184,7 @@ struct OXTInterfaceFieldRanges;
 struct OXTInterfaceFieldRange;
 // SN-2014-11-04: [[ Bug 13934 ]] Add forward declaration for the friends function of OXTField
 struct OXTFieldLayoutSettings;
+struct OXTParagraphCursorRect;
 
 // Specifies how styling should be applied to replaced text.
 enum OXTFieldStylingMode
@@ -265,7 +266,7 @@ private:
 	
 	static int2 clickx;
 	static int2 clicky;
-	static int2 goalx;
+	static int4 goalx;
 
 	static OXTRectangle cursorrectp;
     static OXTRectangle cursorrects;
@@ -456,14 +457,16 @@ public:
 
 	void removecursor();
 	void drawcursor(OXTContext *context, const OXTRectangle &drect);
-	void positioncursor(Boolean force, Boolean goal, OXTRectangle &drect, int4 y, bool primary);
+	void positioncursor(Boolean force, Boolean goal, OXTParagraphCursorRect &drect, int4 y, bool primary);
 	void replacecursor(Boolean force, Boolean goal);
 	void autotabcursorrects(OXTRectangle &x_primary, OXTRectangle &x_secondary);
 	void dragtext();
 	void computedrag();
 	void drawrect(OXTDC *dc, const OXTRectangle &dirty);
 	void draw3dhilite(OXTDC *dc, const OXTRectangle &trect);
-	void setfocus(int2 x, int2 y);
+	// (These three take a place in card coords that a key goes to, too, and that can be far
+	// out of the field: where the caret is when the text was scrolled away from it)
+	void setfocus(int4 x, int4 y);
 	uint4 clearhilites();
 	void reverse();
 	enum LineExtend
@@ -473,8 +476,8 @@ public:
 		kLineExtendWithin,
 	};
 	void readylineextend(LineExtend p_how);
-	void startselection(int2 x, int2 y, Boolean words);
-	void extendselection(int2 x, int2 y);
+	void startselection(int4 x, int4 y, Boolean words);
+	void extendselection(int4 x, int4 y);
 	void endselection();
 	// (virtual: what selects an object needs the class of the field only)
 	virtual void unselect(Boolean clear, Boolean internal);

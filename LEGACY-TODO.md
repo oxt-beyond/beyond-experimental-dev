@@ -148,7 +148,7 @@ Workarounds their authors were not happy with. 30 notes, by part of the reposito
 - [engine/src/line.h:53](engine/src/line.h#L53) `Dirty hack`
 - [engine/src/mac-dialog.mm:428](engine/src/mac-dialog.mm#L428) `MW-2014-07-25: [[ Bug 12250 ]] Hack to find tableview inside the savepanel so we can force`
 - [engine/src/mac-dialog.mm:449](engine/src/mac-dialog.mm#L449) `MW-2014-07-25: [[ Bug 12250 ]] Use the hack from:`
-- [engine/src/paragraf.h:192](engine/src/paragraf.h#L192) `Dirty hack until we have a proper styled text object...`
+- [engine/src/paragraf.h:201](engine/src/paragraf.h#L201) `Dirty hack until we have a proper styled text object...`
 
 <a id="hack-ide"></a>
 
@@ -273,10 +273,10 @@ Work left for later. 398 notes, by part of the repository:
 - [engine/src/fieldh.cpp:456](engine/src/fieldh.cpp#L456) `TODO: TextIsExplicitLineBreak`
 - [engine/src/fieldh.cpp:520](engine/src/fieldh.cpp#L520) `TODO: the kOXTFieldExportEvent{Unicode,Native}Run constants should be merged`
 - [engine/src/fieldrtf.cpp:612](engine/src/fieldrtf.cpp#L612) `TODO: paragraph metadata roundtrip - this clause breaks things at the moment :(`
-- [engine/src/fields.cpp:335](engine/src/fields.cpp#L335) `TODO: this will become useful again for surrogate pairs`
-- [engine/src/fieldtext-painting.cpp:1437](engine/src/fieldtext-painting.cpp#L1437) `TODO: vertical alignment`
-- [engine/src/fieldtext-painting.cpp:2223](engine/src/fieldtext-painting.cpp#L2223) `else if (!IsMacLF()) // TODO: if platform reverses selected text`
-- [engine/src/fieldtext-places.cpp:890](engine/src/fieldtext-places.cpp#L890) `into its middle (inherited from LiveCode, whose TODO this was).`
+- [engine/src/fields.cpp:336](engine/src/fields.cpp#L336) `TODO: this will become useful again for surrogate pairs`
+- [engine/src/fieldtext-painting.cpp:1449](engine/src/fieldtext-painting.cpp#L1449) `TODO: vertical alignment`
+- [engine/src/fieldtext-painting.cpp:2235](engine/src/fieldtext-painting.cpp#L2235) `else if (!IsMacLF()) // TODO: if platform reverses selected text`
+- [engine/src/fieldtext-places.cpp:891](engine/src/fieldtext-places.cpp#L891) `into its middle (inherited from LiveCode, whose TODO this was).`
 - [engine/src/graphicscontext.cpp:543](engine/src/graphicscontext.cpp#L543) `TODO`
 - [engine/src/ibmp.cpp:2256](engine/src/ibmp.cpp#L2256) `TODO - color parsing code is incomplete - ignores the key type`
 - [engine/src/ibmp.cpp:2902](engine/src/ibmp.cpp#L2902) `TODO`
@@ -380,7 +380,7 @@ Work left for later. 398 notes, by part of the repository:
 - [engine/src/paragraf.cpp:1115](engine/src/paragraf.cpp#L1115) `TODO: truncation if the paragraph would be too long`
 - [engine/src/paragraf.cpp:1361](engine/src/paragraf.cpp#L1361) `TODO: is this necessary with the ICU break iterator?`
 - [engine/src/paragraf.cpp:1372](engine/src/paragraf.cpp#L1372) `TODO: is this necessary with the ICU break iterator?`
-- [engine/src/paragraf.h:923](engine/src/paragraf.h#L923) `TODO: this should probably return a StringRef or a codepoint...`
+- [engine/src/paragraf.h:933](engine/src/paragraf.h#L933) `TODO: this should probably return a StringRef or a codepoint...`
 - [engine/src/pattern.cpp:134](engine/src/pattern.cpp#L134) `TODO - determine if source rep is opaque`
 - [engine/src/platform.h:35](engine/src/platform.h#L35) `COCOA-TODO: Remove external declaration.`
 - [engine/src/platform.h:461](engine/src/platform.h#L461) `COCOA-TODO: Do these key codes need to be mapped?`
@@ -601,7 +601,7 @@ Work left for later. 398 notes, by part of the repository:
 - [libbrowser/src/libbrowser_cef_lnx.cpp:199](libbrowser/src/libbrowser_cef_lnx.cpp#L199) `TODO - implement`
 - [libbrowser/src/libbrowser_cef_lnx.cpp:206](libbrowser/src/libbrowser_cef_lnx.cpp#L206) `TODO - implement`
 - [libbrowser/src/libbrowser_cefprocess.cpp:169](libbrowser/src/libbrowser_cefprocess.cpp#L169) `TODO - IMPLEMENT`
-- [libbrowser/src/libbrowser_osx_webview.mm:466](libbrowser/src/libbrowser_osx_webview.mm#L466) `TODO - obtain directly from mainFrame dataSource data`
+- [libbrowser/src/libbrowser_osx_webview.mm:465](libbrowser/src/libbrowser_osx_webview.mm#L465) `TODO - obtain directly from mainFrame dataSource data`
 
 <a id="todo-libgraphics"></a>
 

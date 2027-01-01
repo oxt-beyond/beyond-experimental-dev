@@ -196,6 +196,11 @@ inline bool OXTU_equal_rect(const OXTRectangle& a, const OXTRectangle& b)
 	return a . x == b . x && a . y == b . y &&  a . width == b . width && a . height == b . height;
 }
 
+inline bool OXTU_equal_rect(const OXTRectangle32& a, const OXTRectangle32& b)
+{
+	return a . x == b . x && a . y == b . y &&  a . width == b . width && a . height == b . height;
+}
+
 inline OXTRectangle OXTU_make_rect(int2 x, int2 y, uint2 w, uint2 h)
 {
 	OXTRectangle r;

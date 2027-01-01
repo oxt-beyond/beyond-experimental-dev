@@ -363,14 +363,14 @@ void OXTField::updateparagraph(Boolean flow, Boolean all, Boolean dodraw)
 		// MW-2012-02-27: [[ Bug ]] If the paragraph has no lines, then don't
 		//   take into account its current height (otherwise spacing gets
 		//   accounted for multiple times).
-		uint2 oldheight;
+		int32_t oldheight;
 		oldheight = 0;
 		if (focusedparagraph -> getlines() != nil)
 			oldheight = focusedparagraph->getheight(fixedheight);
 		
 		// MW-2012-01-25: [[ ParaStyles ]] Get the paragraph to flow itself.
 		focusedparagraph -> layout(all);
-		uint2 newheight = focusedparagraph->getheight(fixedheight);
+		int32_t newheight = focusedparagraph->getheight(fixedheight);
 		if (newheight != oldheight)
 		{
 			textheight += newheight;
@@ -736,9 +736,9 @@ uint2 OXTParagraph::getwidth() const
 	return t_width;
 }
 
-uint2 OXTParagraph::getheight(uint2 fixedheight) const
+int32_t OXTParagraph::getheight(uint2 fixedheight) const
 {
-	coord_t height = 0;
+	int32_t height = 0;
 
 	// MW-2012-03-05: [[ HiddenText ]] If the paragraph is currently hidden, then it
 	//   is of height 0.
@@ -755,7 +755,7 @@ uint2 OXTParagraph::getheight(uint2 fixedheight) const
 		do
 		{
 			if (fixedheight == 0)
-				height += ceilf(lptr->GetHeight());
+				height += OXTRealToInteger<int32_t>(ceilf(lptr->GetHeight()));
 			else
 				height += fixedheight;
 			lptr = lptr->next();
@@ -767,7 +767,8 @@ uint2 OXTParagraph::getheight(uint2 fixedheight) const
 	//   after.
 	height += computebottommargin();
 
-	return OXTRealToInteger<uint2>(height);
+	// (A paragraph that overlaps the one beside it by more than its own height)
+	return OXTMax(height, 0);
 }
 
 Boolean OXTParagraph::pageheight(uint2 fixedheight, uint2 &theight,
@@ -1013,7 +1014,7 @@ int32_t OXTParagraph::computebottomborder(void) const
 	return t_border;
 }
 
-void OXTParagraph::computerects(int32_t x, int32_t y, int32_t p_layout_width, uint2 p_pg_width, uint2 p_pg_height, OXTRectangle& r_outer, OXTRectangle& r_inner) const
+void OXTParagraph::computerects(int32_t x, int32_t y, int32_t p_layout_width, uint2 p_pg_width, int32_t p_pg_height, OXTRectangle32& r_outer, OXTRectangle32& r_inner) const
 {
 	int32_t t_left_margin, t_right_margin, t_top_margin, t_bottom_margin;
 	t_left_margin = computeleftmargin();
@@ -1022,7 +1023,7 @@ void OXTParagraph::computerects(int32_t x, int32_t y, int32_t p_layout_width, ui
 	t_bottom_margin = computebottommargin();
 
 	r_inner . x = x + t_left_margin;
-	r_inner . width = OXTMax(p_layout_width, p_pg_width) - t_left_margin - t_right_margin;
+	r_inner . width = uint2(OXTMax(p_layout_width, p_pg_width) - t_left_margin - t_right_margin);
 	r_inner . y = y + t_top_margin;
 	r_inner . height = p_pg_height - t_top_margin - t_bottom_margin;
 
@@ -1073,7 +1074,7 @@ void OXTParagraph::computerects(int32_t x, int32_t y, int32_t p_layout_width, ui
 	}
 }
 
-void OXTParagraph::adjustrectsfortable(OXTRectangle& x_inner_rect, OXTRectangle& x_outer_rect)
+void OXTParagraph::adjustrectsfortable(OXTRectangle32& x_inner_rect, OXTRectangle32& x_outer_rect)
 {
 	// MW-2012-02-10: [[ FixedTable ]] Check to see if this paragraph is a fixed
 	//   width table.
@@ -1129,8 +1130,7 @@ void OXTParagraph::computeparaoffsetandwidth(int32_t& r_offset, int32_t& r_width
 // left of the inner paragraph box. It also returns the width of the paragraph box.
 void OXTParagraph::computeboxoffsetandwidth(int32_t& r_offset, int32_t& r_width) const
 {
-	OXTRectangle t_outer(kOXTEmptyRectangle);
-	OXTRectangle t_inner(kOXTEmptyRectangle);
+	OXTRectangle32 t_outer, t_inner;
 	computerects(0, 0, parent -> getlayoutwidth(), getwidth(), 0, t_outer, t_inner);
 	r_offset = t_inner . x;
 	r_width = t_inner . width;
