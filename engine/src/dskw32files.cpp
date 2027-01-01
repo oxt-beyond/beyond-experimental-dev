@@ -642,7 +642,10 @@ Boolean OXTWindowsFiles::CreateAlias(OXTStringRef p_target, OXTStringRef p_alias
 		// The shell link itself is an abstract object and needs to be stored to a file
 		err = ISHLNKvar1->QueryInterface(IID_IPersistFile, (void **)&IPFILEvar1);
 		if (SUCCEEDED(err))
+		{
 			err = IPFILEvar1->Save(*t_alias_wstr, TRUE);
+			IPFILEvar1->Release();
+		}
 
         ISHLNKvar1->Release();
     }
