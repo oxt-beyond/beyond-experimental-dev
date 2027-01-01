@@ -31,6 +31,18 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 //
 void OXTAndroidBreakWait();
 
+// Waits until something comes, with p_dispatch also for messages, and not longer than p_seconds.
+// Whoever has asked the user or another app for something calls it until the answer is there.
+//
+// False when Android has destroyed the activity, which can come while another app is in front: there
+// will be no answer then. Each wait is over at once from then on, and Android's thread stands still
+// until the engine has finished (doDestroy), so that whoever went on asking would hang the app for
+// good. All handlers end where they are then, as for "exit to top".
+//
+// ONLY CALL THIS FROM THE ENGINE THREAD
+//
+bool OXTAndroidWaitForAnswer(bool p_dispatch, double p_seconds = 60.0);
+
 // This method executes a (non-static) Java method of the Engine instance
 // to be invoked. The Remote form does a context switch to the UI thread.
 // The non-Remote form may or may not do a context-switch :o)
@@ -61,8 +73,14 @@ void OXTAndroidBreakWait();
 // If the return-type is a char *, it must be freed by the caller using
 // OXTCStringFree.
 //
-void OXTAndroidEngineCall(const char *method, const char *signature, void *return_value, ...);
-void OXTAndroidEngineRemoteCall(const char *method, const char *signature, void *return_value, ...);
+// False if Java did not do it: what it threw is forgotten (the log names the method), or there was no
+// memory for the parameters. The return value is then what a method gives that returns null or 0: an
+// empty string, no data, 0, false or nil. Whoever waits for an answer that Java gives later looks
+// at it, as none will come.
+//
+bool OXTAndroidEngineCall(const char *method, const char *signature, void *return_value, ...);
+bool OXTAndroidEngineRemoteCall(const char *method, const char *signature, void *return_value, ...);
+// (The same, for a method of another object, without saying so. Nothing is done if there is no object)
 void OXTAndroidObjectRemoteCall(jobject p_object, const char *p_method, const char *p_signature, void *p_return_value, ...);
 
 bool OXTAndroidGetBuildInfo(OXTStringRef t_key, OXTStringRef &r_value);

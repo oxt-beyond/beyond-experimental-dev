@@ -2408,7 +2408,10 @@ class OneSystem(unittest.TestCase):
         self.assertIn('s_break_wait_method = env -> GetMethodID(env -> GetObjectClass(view), "breakWait", "(Z)V");\n'
                       '\tif (s_break_wait_method == 0)\n\t\tenv -> ExceptionClear();\n', native)
         wait = re.search(r'(?s)void OXTAndroidBreakWait\(void\)\n{\n(.*?)\n}\n', native).group(1)
+        # (and nobody is asked once the activity is gone: what was open in it
+        # can still say that it is over)
         self.assertEqual(code(wait), (
+            'if (s_android_view == nullptr) return; '
             's_schedule_wakeup_was_broken = true; JNIEnv *t_env; t_env = OXTJavaGetThreadEnv(); '
             'if (t_env == nil) t_env = s_android_ui_env; '
             'if (s_break_wait_method != 0) '
