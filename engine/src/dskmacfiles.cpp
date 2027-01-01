@@ -509,7 +509,7 @@ bool OXTMacResolveAlias(const char *p_alias, char r_path[PATH_MAX], bool p_silen
 			t_data = CFURLCreateBookmarkDataFromFile(kCFAllocatorDefault, t_alias, NULL);
 			if (t_data != NULL)
 			{
-				t_target = CFURLCreateByResolvingBookmarkData(kCFAllocatorDefault, t_data, p_silently ? kCFURLBookmarkResolutionWithoutUIMask : 0, NULL, NULL, NULL, NULL);
+				t_target = CFURLCreateByResolvingBookmarkData(kCFAllocatorDefault, t_data, p_silently ? kCFURLBookmarkResolutionWithoutUIMask | kCFURLBookmarkResolutionWithoutMountingMask : 0, NULL, NULL, NULL, NULL);
 				CFRelease(t_data);
 			}
 			CFRelease(t_alias);
