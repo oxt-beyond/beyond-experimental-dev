@@ -94,6 +94,17 @@ inline OXTRectangle OXTRectangle32ToOXTRectangle(const OXTRectangle32 &p_rect)
                            uint16_t(OXTClamp(p_rect.height, 0, UINT16_MAX)));
 }
 
+// The part of a rect that there is room for in an OXTRectangle: all of it, if it can be. The rest
+// is far outside of every window. (OXTRectangle32ToOXTRectangle moves a rect that begins out there.)
+inline OXTRectangle OXTRectangle32CropToOXTRectangle(const OXTRectangle32 &p_rect)
+{
+	if (p_rect.x == int16_t(p_rect.x) && p_rect.y == int16_t(p_rect.y) &&
+	    p_rect.width == uint16_t(p_rect.width) && p_rect.height == uint16_t(p_rect.height))
+		return OXTRectangleMake(p_rect.x, p_rect.y, p_rect.width, p_rect.height);
+
+	return OXTRectangle32ToOXTRectangle(OXTRectangle32Intersect(p_rect, OXTRectangle32Make(INT16_MIN, INT16_MIN, UINT16_MAX, UINT16_MAX)));
+}
+
 inline OXTGRectangle OXTRectangleToOXTGRectangle(const OXTRectangle &p_rect)
 {
 	return OXTGRectangleMake(p_rect.x, p_rect.y, p_rect.width, p_rect.height);
