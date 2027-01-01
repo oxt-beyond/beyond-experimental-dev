@@ -1572,7 +1572,7 @@ is `true`) and are skipped elsewhere unless you pass `--desktop-tests`.
 On Windows the tests run with `the hideConsoleWindows` set, so the
 commands they run open no console windows.
 
-About 70 tests need windows, a mouse, a keyboard or (on Linux) the
+About 600 tests need windows, a mouse, a keyboard or (on Linux) the
 clipboard, which an engine with `-ui` does not have, and skip themselves
 (`TestSkipIfNot "ui"`). On Linux, `--xvfb` then runs each of them once
 more without `-ui`, on a screen of its own: an X server (`Xvfb`) that
@@ -1580,6 +1580,11 @@ starts for that one test, so that it shares no mouse and no clipboard
 with other tests or with you. It needs `Xvfb` and the libraries that the
 engine draws with, GTK 2 or GTK 3. The Linux x86-64 and arm64 builds pass
 it; the lines of these tests end with `(on a screen)`.
+
+On Windows and macOS, `--on-screen` does the same on your own screen, one
+test after the other, however many files `--jobs` has side by side. Leave
+the mouse and the keyboard alone while they run. The Windows builds pass
+it.
 
 A Windows engine with windows hears of its sockets in another way than one
 with `-ui`: a message to one of them says what can be done with a socket.
