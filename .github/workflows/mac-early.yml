@@ -1,5 +1,5 @@
 # For this branch only, not for main: what the engine leaves behind of its
-# windows on a Mac, with the standalone engine alone, compiled at once (4).
+# windows on a Mac, with the standalone engine alone, compiled before (5).
 name: Mac engine, early
 
 on:
@@ -14,78 +14,12 @@ permissions:
 env:
   GH_TOKEN: ${{ github.token }}
   RELEASE: v0.2.10-experimental.4
+  # The run that compiled the engine of this state
+  COMPILED: 53117275488
 
 jobs:
-  engine:
-    name: Compile the standalone engine
-    runs-on: macos-15
-    timeout-minutes: 90
-    env:
-      ARCH: arm64
-      TARGET_ARCH: arm64
-      XCODE_TARGET_SDK: macosx
-      XCODE_HOST_SDK: macosx
-      PREBUILT_MAC_ARCHS: arm64
-      MODE: release
-      BUILDTYPE: Release
-      XCODE_VERSION: '16.4'
-    steps:
-      - uses: actions/checkout@v7
-      - name: Select Xcode
-        run: sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
-      - name: Choose the JDK
-        run: |
-          for v in JAVA_HOME_17_arm64 JAVA_HOME_11_arm64 JAVA_HOME_21_arm64; do
-            if [ -n "${!v}" ] && [ -d "${!v}/include" ]; then
-              echo "JAVA_SDK=${!v}" >> "$GITHUB_ENV"; exit 0
-            fi
-          done
-          exit 1
-      - name: Compute the prebuilt libraries cache key
-        id: prebuilt-key
-        run: |
-          scripts=$(cat prebuilt/versions/* prebuilt/scripts/*.sh prebuilt/scripts/*.inc \
-                        prebuilt/build-libraries.sh prebuilt/package-libs.sh \
-                        prebuilt/thirdparty.gyp config/*.gypi | shasum -a 256 | cut -c1-16)
-          thirdparty=$(git rev-parse HEAD:thirdparty | cut -c1-12)
-          gyp=$(git rev-parse HEAD:gyp | cut -c1-8)
-          echo "key=prebuilt-mac-${ARCH}-xcode${XCODE_VERSION}-${scripts}-${thirdparty}-gyp${gyp}" >> "$GITHUB_OUTPUT"
-      - name: Restore prebuilt libraries
-        uses: actions/cache/restore@v6
-        with:
-          path: prebuilt/packaged
-          key: ${{ steps.prebuilt-key.outputs.key }}
-          fail-on-cache-miss: true
-      - name: Fetch prebuilt libraries
-        run: |
-          echo "PREBUILT_LOCAL_DIR=$PWD/prebuilt/packaged" >> "$GITHUB_ENV"
-          echo "PREBUILT_SKIP_VERIFY=1" >> "$GITHUB_ENV"
-          cd prebuilt
-          PREBUILT_LOCAL_DIR="$PWD/packaged" PREBUILT_SKIP_VERIFY=1 ./fetch-libraries.sh mac
-      - name: Configure
-        run: ./config.sh --platform mac
-      - name: Build
-        run: |
-          set -o pipefail
-          find build-mac -name '*.xcodeproj' -maxdepth 4 | head -40
-          xcodebuild -project build-mac/livecode/engine/engine.xcodeproj \
-            -configuration Release -target standalone \
-            -jobs "$(sysctl -n hw.ncpu)" 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" \
-            | grep -E '(error|\*\* BUILD|Undefined symbols|duplicate symbol|^ld: )' || true
-          tail -5 "$RUNNER_TEMP/xcodebuild.log"
-          grep -q '\*\* BUILD SUCCEEDED \*\*' "$RUNNER_TEMP/xcodebuild.log"
-      - name: Pack
-        run: |
-          ls _build/mac/Release
-          tar -C _build/mac/Release -cJf engine.tar.xz Standalone-Community.app
-      - uses: actions/upload-artifact@v7
-        with:
-          name: early-mac-engine
-          path: engine.tar.xz
-
   left:
     name: What is left on ${{ matrix.runs-on }}
-    needs: engine
     strategy:
       fail-fast: false
       matrix:
@@ -96,15 +30,50 @@ jobs:
       - uses: actions/checkout@v7
       - name: The engines
         run: |
-          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name early-mac-engine --dir dl
+          gh run download "$COMPILED" --repo "$GITHUB_REPOSITORY" --name early-mac-engine --dir dl
           mkdir new old
           tar -C new -xJf dl/engine.tar.xz
           gh release download "$RELEASE" --repo "$GITHUB_REPOSITORY" --pattern '*-mac-universal-binaries.tar.xz' --dir dl-old
           tar -C old -xJf dl-old/*.tar.xz
           echo "NEW=$(find "$PWD/new" -name Standalone-Community -type f | head -1)" >> "$GITHUB_ENV"
           echo "OLD=$(find "$PWD/old" -name Standalone-Community -type f | head -1)" >> "$GITHUB_ENV"
-      - name: What is left
+      - name: What the system keeps when it is asked whether the screen may be seen
         if: ${{ !cancelled() }}
         run: |
-          python3 tools/ci/window_leak_check.py --log left.log --engine "$NEW" \
-            --only OpenAndClose --only InAWait --only EachKind --only Dialog --only Sheet --only PopupAndClose
+          mkdir asks && cat > asks/asks.mm <<'END'
+          #import <Cocoa/Cocoa.h>
+          #include <unistd.h>
+          int main(int argc, char **argv)
+          {
+            int times = atoi(argv[1]);
+            for (int i = 0; i < times; i++)
+              @autoreleasepool { CGPreflightScreenCaptureAccess(); }
+            printf("asked %d times\n", times);
+            fflush(stdout);
+            sleep(20);
+            return 0;
+          }
+          END
+          clang++ -mmacosx-version-min=11.0 -framework Cocoa -o asks/asks asks/asks.mm
+          for times in 1 101 1101; do
+            asks/asks $times & sleep 3
+            sudo heap $! | grep -E 'All zones|NSMutableDictionary|NSData|CFString' | head -8
+            kill $!; wait $! || true
+          done
+      - name: The check as the builds run it
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/window_leak_check.py --times 20 --rounds 3 --log left.log --engine "$NEW"
+      - name: The tracking areas, round for round
+        if: ${{ !cancelled() }}
+        run: |
+          cat > rounds.py <<'END'
+          import sys
+          sys.path.insert(0, 'tools/ci')
+          import window_leak_check as wlc
+          for engine in sys.argv[1:]:
+              found, problem = wlc.rounds_of(engine, 'MoveAndSize', 50, 12)
+              print(engine, problem)
+              for name in ('NSTrackingArea', 'NSMutableDictionary', 'NSMutableSet', 'KB'):
+                  print('  %-22s' % name, ' '.join('%.0f' % c.get(name, 0) for c in found), flush=True)
+          END
+          python3 rounds.py "$NEW" "$OLD"
