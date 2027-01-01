@@ -161,7 +161,7 @@ public:
 	void VariableChanged(OXTExecContext& ctxt, OXTNameRef p_name, bool p_is_global, const OXTExecValue& p_value) override
 	{
 		OXTExecValue t_copy;
-		OXTExecTypeCopy(p_value, t_copy);
+		ASSERT_TRUE(OXTExecTypeCopy(p_value, t_copy));
 		OXTAutoValueRef t_value;
 		OXTAutoStringRef t_text;
 		OXTExecTypeConvertToValueRefAndReleaseAlways(ctxt, t_copy.type, &t_copy.valueref_value, &t_value);
