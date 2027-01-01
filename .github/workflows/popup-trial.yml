@@ -1,6 +1,6 @@
 # For this branch only, not for main: stacks that are open as menus, with a real
 # mouse on a Mac and on Windows, in the engine of the last test version and in
-# this branch's (1)
+# this branch's (2)
 name: Popup trial
 
 on:
@@ -39,7 +39,7 @@ jobs:
           sleep 5
       - name: Popups
         timeout-minutes: 20
-        run: python3 tools/ci/popup_trial.py --engine old/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community --record --folder rec
+        run: mkdir rec && python3 tools/ci/popup_trial.py --engine old/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community --record --folder "$PWD/rec"
       - name: What came
         if: ${{ !cancelled() }}
         run: cat rec/*.txt
@@ -140,7 +140,7 @@ jobs:
           sleep 5
       - name: Popups
         timeout-minutes: 20
-        run: python3 tools/ci/popup_trial.py --engine "$E" --record --folder rec
+        run: mkdir rec && python3 tools/ci/popup_trial.py --engine "$E" --record --folder "$PWD/rec"
       - name: What came
         if: ${{ !cancelled() }}
         run: cat rec/*.txt
@@ -173,7 +173,10 @@ jobs:
           "old=$old" >> $env:GITHUB_ENV
       - name: Popups
         timeout-minutes: 20
-        run: python tools/ci/popup_trial.py --engine "$env:old" --record --folder rec
+        run: |
+          New-Item -ItemType Directory rec | Out-Null
+          python tools/ci/popup_trial.py --engine "$env:old" --record --folder "$PWD\rec"
+          exit $LASTEXITCODE
       - name: What came
         if: ${{ !cancelled() }}
         run: Get-Content rec\*.txt
@@ -278,7 +281,10 @@ jobs:
         run: ./tools/ci/build-windows.ps1 -Stage build
       - name: Popups
         timeout-minutes: 20
-        run: python tools/ci/popup_trial.py --engine win-x86_64-bin\standalone-community.exe --record --folder rec
+        run: |
+          New-Item -ItemType Directory rec | Out-Null
+          python tools/ci/popup_trial.py --engine win-x86_64-bin\standalone-community.exe --record --folder "$PWD\rec"
+          exit $LASTEXITCODE
       - name: What came
         if: ${{ !cancelled() }}
         run: Get-Content rec\*.txt
