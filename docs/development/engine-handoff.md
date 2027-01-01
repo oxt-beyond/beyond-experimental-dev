@@ -136,8 +136,8 @@ the least, so it is the stage to drop if something more useful comes up.
 
 The tests for more of the engine showed faults that are older than this work. Those of RTF, of
 HTML lists, of server pages and of the script editor's colours are repaired, each with a test
-that fails on the released engine. One is open: the metadata of a line is not in a field's
-`rtfText`. It follows the work on the memory of fields (stage 3), which changes the same code.
+that fails on the released engine. The metadata of a line is in a field's `rtfText` too, in a
+group of its own (`{\*\oxtlinemetadata ...}`) that other programs and older engines pass over.
 
 ## What stays as it is, on purpose
 
