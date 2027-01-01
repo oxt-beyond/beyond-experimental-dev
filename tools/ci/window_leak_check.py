@@ -109,14 +109,21 @@ class Mac(object):
     def count(self):
         out = subprocess.run(['sudo', '-n', 'heap', str(self.pid)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                              timeout=120).stdout.decode('utf-8', 'replace')
-        counts = collections.OrderedDict()
-        bytes_ = 0
-        for m in re.finditer(r'^\s*(\d+)\s+(\d+)\s+[\d.]+\s+(\S.*?)(?:\s{2,}.*)?$', out, re.M):
-            counts[m.group(3)] = counts.get(m.group(3), 0) + int(m.group(1))
-            bytes_ += int(m.group(2))
-        if not counts:
+        counts = self.classes(out)
+        if len(counts) < 2:
             raise RuntimeError('"heap" says nothing of the engine: %s' % out[:500])
-        counts['KB'] = bytes_ / 1024.0
+        return counts
+
+    @staticmethod
+    def classes(out):
+        """How many there are of each class in what "heap" says. What has no class is
+        left to the memory: it is counted by the size of its piece"""
+        counts, size = collections.OrderedDict(), 0
+        for m in re.finditer(r'^ *(\d+) +(\d+) +[\d.]+ +(\S.*?)(?: {2,}.*)?$', out, re.M):
+            size += int(m.group(2))
+            if not m.group(3).startswith(('non-object', 'malloc')):
+                counts[m.group(3)] = counts.get(m.group(3), 0) + int(m.group(1))
+        counts['KB'] = size / 1024.0
         return counts
 
 
@@ -170,9 +177,9 @@ class Linux(object):
         return counts
 
 
-def rounds_of(engine, name, times, rounds):
+def rounds_of(engine, name, times, rounds, counter=None):
     """What the engine has after each round of a case, and what went wrong"""
-    counter = {'windows': Windows, 'mac': Mac, 'linux': Linux}[PLATFORM]()
+    counter = counter or {'windows': Windows, 'mac': Mac, 'linux': Linux}[PLATFORM]()
     folder = tempfile.mkdtemp(prefix='window-leak-')
     env = dict(os.environ, OXT_FOLDER=folder.replace('\\', '/'), OXT_CASE=name, OXT_TIMES=str(times), OXT_ROUNDS=str(rounds))
     found = []
