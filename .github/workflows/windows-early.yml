@@ -1,0 +1,100 @@
+# For this branch only, not for main: what the window steps of Build (Windows)
+# do, at once and side by side, with an engine that a run has uploaded already,
+# and at the screen scales that no runner has by itself.
+name: Windows engine, early
+
+on:
+  push:
+    branches: [claude/project-thread-jgth05]
+    paths: ['.github/workflows/windows-early.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  RUN: '53087401640'
+  # What Experimental 4 does at other scales, from window-scale-compare.yml
+  RECORDS: '53087797084'
+  RELEASE: v0.2.10-experimental.4
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  check:
+    name: ${{ matrix.what }} on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: windows-2022, what: Windows of stacks, check: window}
+          - {runner: windows-2022, what: Screens, check: screen}
+          - {runner: windows-2022, what: Pictures of the screen, check: snapshot}
+          - {runner: windows-2022, what: Keys and mouse, check: input}
+          - {runner: windows-2022, what: Unseen, check: hidden}
+          - {runner: windows-2025, what: Unseen, check: hidden}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - name: Turn on visual styles
+        if: ${{ matrix.check == 'scale' || matrix.check == 'hidden' }}
+        continue-on-error: true
+        run: |
+          Set-Service -Name Themes -StartupType Automatic
+          Start-Service -Name Themes
+      - name: The engine
+        run: |
+          $seven = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+          New-Item -ItemType Directory new, old, logs, said | Out-Null
+          gh run download $env:RUN --repo $env:GITHUB_REPOSITORY --name OXT-Beyond-win-x86-bin --dir dl-new
+          & $seven x -y -onew (Get-ChildItem dl-new -Recurse -Filter '*.zip').FullName | Select-Object -Last 3
+          $engine = (Get-ChildItem new -Recurse -Filter standalone-community.exe | Select-Object -First 1).FullName
+          "new=$engine" >> $env:GITHUB_ENV
+          Write-Host "new $engine $((Get-FileHash $engine).Hash)"
+          g++ -std=c++17 -static tools/ci/windows_peer.cpp -o peer.exe -lole32 -luuid -lgdi32
+          if ($LASTEXITCODE -ne 0) { throw 'the other program was not built' }
+      - name: ${{ matrix.what }}
+        if: ${{ matrix.check != 'hidden' && matrix.check != 'scale' }}
+        run: python tools/ci/${{ matrix.check }}_check.py --peer "$PWD\peer.exe" --engine $env:new --log logs\${{ matrix.check }}.log
+      - name: Unseen, and Experimental 4 beside it
+        if: ${{ matrix.check == 'hidden' }}
+        run: |
+          $seven = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+          gh release download $env:RELEASE --repo $env:GITHUB_REPOSITORY --pattern '*-runtime-windows-x86-32.zip' --dir dl-old
+          & $seven x -y -oold (Get-ChildItem dl-old\*.zip).FullName | Select-Object -Last 3
+          $old = (Get-ChildItem old -Recurse -Filter '*tandalone*.exe' | Select-Object -First 1).FullName
+          Write-Host "old $old"
+          if (-not $old) { Get-ChildItem old -Recurse -Depth 4 | Select-Object -First 60 FullName; throw 'no engine in the release' }
+          $failed = 0
+          foreach ($scale in 100, 150, 175) {
+            python -c "import sys; sys.path.insert(0, 'tools/ci'); import windows_screen as w; w.set_scale(int(sys.argv[1])); s = w.Screen(); print(s.size(), s.scale())" $scale
+            python tools\ci\hidden-desktop\hidden.py $old said\old-$scale.txt --manifest
+            if ($LASTEXITCODE -ne 0) { $failed = 1 }
+            python tools\ci\hidden-desktop\hidden.py $env:new said\new-$scale.txt --manifest
+            if ($LASTEXITCODE -ne 0) { $failed = 1 }
+            git --no-pager diff --no-index -U4 said\old-$scale.txt said\new-$scale.txt
+            if ($LASTEXITCODE -ne 0) { $failed = 1 } else { Write-Host "the same at $scale percent" }
+          }
+          exit $failed
+      - name: Window, screen and snapshot check at another scale
+        if: ${{ matrix.check == 'scale' }}
+        run: |
+          gh run download $env:RECORDS --repo $env:GITHUB_REPOSITORY --name scale-${{ matrix.scale }}-${{ matrix.runner }} --dir records
+          python -c "import sys; sys.path.insert(0, 'tools/ci'); import windows_screen as w; w.draw_in_pixels(sys.argv[2]); w.set_scale(int(sys.argv[1])); s = w.Screen(); print(s.size(), s.scale())" ${{ matrix.scale }} $env:new
+          $failed = 0
+          foreach ($what in 'window', 'screen', 'snapshot') {
+            python "tools/ci/$($what)_check.py" --peer "$PWD\peer.exe" --engine $env:new --folder "$PWD\records\record\$what" --log "logs\$what.log"
+            if ($LASTEXITCODE -ne 0) { $failed = 1 }
+          }
+          exit $failed
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: early-${{ matrix.check }}-${{ matrix.scale }}-${{ matrix.runner }}
+          path: |
+            logs
+            said
+          if-no-files-found: ignore
