@@ -47,6 +47,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "module-canvas.h"
 #include "interface-settings.h"
 #include "nomemory.h"
+#include "scrollmessages.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -182,6 +183,8 @@ void OXTImage::GetFileName(OXTExecContext& ctxt, OXTStringRef& r_name)
 
 void OXTImage::SetFileName(OXTExecContext& ctxt, OXTStringRef p_name)
 {
+	OXTScrollMessagesWait t_wait;
+
     if (m_rep && m_rep->IsLocked())
     {
         ctxt . LegacyThrow(EE_IMAGE_MUTABLELOCK);
@@ -586,6 +589,8 @@ void OXTImage::GetText(OXTExecContext& ctxt, OXTDataRef& r_text)
 
 void OXTImage::SetText(OXTExecContext& ctxt, OXTDataRef p_text)
 {
+	OXTScrollMessagesWait t_wait;
+
     if (m_rep && m_rep->IsLocked())
     {
         ctxt . LegacyThrow(EE_IMAGE_MUTABLELOCK);
@@ -733,6 +738,8 @@ void OXTImage::GetImageData(OXTExecContext& ctxt, OXTDataRef& r_data)
 
 void OXTImage::SetImageData(OXTExecContext& ctxt, OXTDataRef p_data)
 {
+	OXTScrollMessagesWait t_wait;
+
     if (m_rep && m_rep->IsLocked())
     {
         ctxt . LegacyThrow(EE_IMAGE_MUTABLELOCK);
@@ -757,7 +764,9 @@ void OXTImage::SetImageData(OXTExecContext& ctxt, OXTDataRef p_data)
                 OXTImageBitmapSet(t_copy, OXTGPixelPackNative(0, 0, 0, 255)); // set to opaque black
 		}
 		
-		if (t_success)
+		// OXT-Beyond: an image without a size has no rows to share the data out to (see
+		//   OXTImageSetMask)
+		if (t_success && t_copy->height != 0)
 		{
 			uint32_t t_stride = OXTMin(t_length / t_copy->height, t_copy->width * 4);
 			uint32_t t_width = t_stride / 4;
@@ -893,6 +902,8 @@ void OXTImage::GetTransparencyData(OXTExecContext &ctxt, bool p_flatten, OXTData
 extern void OXTImageSetMask(OXTImageBitmap *p_bitmap, uint8_t *p_mask_data, uindex_t p_mask_size, bool p_is_alpha);
 void OXTImage::SetTransparencyData(OXTExecContext &ctxt, bool p_flatten, OXTDataRef p_data)
 {
+	OXTScrollMessagesWait t_wait;
+
     if (m_rep && m_rep->IsLocked())
     {
         ctxt . LegacyThrow(EE_IMAGE_MUTABLELOCK);
