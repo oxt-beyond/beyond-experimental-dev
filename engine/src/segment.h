@@ -177,7 +177,7 @@ public:
 
     // The same break, where it can be told without the rest of the word. False if
     // it can't: then there may be one nonetheless.
-    bool FindBreakAtMark(coord_t p_available_width, OXTBlock*& r_block, findex_t& r_index);
+    bool FindBreakAtMark(coord_t p_available_width, OXTBlock*& r_block, findex_t& r_index) const;
     
     // Horizontal and vertical alignment
     void SetHorizontalAlignment(uint8_t p_halign)

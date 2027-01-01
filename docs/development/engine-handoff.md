@@ -31,7 +31,7 @@ numbers are those of 1 January 2027.
 | Language and compilers | C++17 everywhere, Visual Studio 2022 | Done |
 | Layers: a file needs only what is below it | 414 of the 462 files on Linux, and about nine of ten on every other system; the rest stands above on purpose | Done, `engine_links.py` holds it in the build of every system |
 | Compiler warnings in our own code | None (there were 304 on the Mac and up to 697 on Android) | Done, `compiler_warnings.py` stops a new one |
-| A tool that searches the code for faults | One runs on every change; 235 findings are left | One runs on every change, with no open finding |
+| A tool that searches the code for faults | One runs on every change; 133 findings are left, where there were 235 | One runs on every change, with no open finding |
 | What C++ leaves undefined, as far as the tests get to it | None on Linux (there were about 80 places) | Done, `asan.yml` runs them all every night |
 | A stack's window, written into the stack itself | None (there were 161 functions, 62 of them empty) | Done: `OXTStackWindow`, with a class for each system |
 | Shared files with code for one system in between | 144 files, about 550 places | Only where a written reason says so |

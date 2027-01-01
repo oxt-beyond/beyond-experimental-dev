@@ -46,8 +46,8 @@ script "OXTTestLearnStacks"
 
 -- The failures of the stack being tested
 local sFails
--- Whether the stack is to be in its dark look (oxtIDEAppearanceIsDark, as
--- the stacks ask the IDE, answers it while this script is in the back)
+-- Whether the stack is to be in its dark look (the IDE's function that the
+-- stacks ask answers it while this script is in the back)
 local sTestDark
 
 on startup
@@ -174,7 +174,12 @@ private command testStack pPath, pInstall
    go card 1 of stack tStack
 end testStack
 
--- The desktop's look as the stacks see it: see sTestDark
+-- The desktop's look as the stacks see it: see sTestDark. They ask by the
+-- name from before, which earlier versions know too
+function revIDEAppearanceIsDark
+   return sTestDark is true
+end revIDEAppearanceIsDark
+
 function oxtIDEAppearanceIsDark
    return sTestDark is true
 end oxtIDEAppearanceIsDark
