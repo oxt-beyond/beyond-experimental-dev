@@ -379,6 +379,7 @@ lcs: core/field/found-in-unopened-stack: TestFoundLineInAFieldThatIsNotOpen  # 9
 lcs: core/field/found-in-unopened-stack: TestFoundLineOfTheFirstAndLastLines  # 9.6.3 crashes: the foundLine of a field whose stack was never opened; fixed in OXT-Beyond's engine (#771)
 lcs: core/field/html-list-types: TestHtmlNumbersOfCharacters  # 9.6.3 reads "&#;" as a character of number 0; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/html-list-types: TestHtmlTypesOfLists  # 9.6.3 reads the list types "A" and "I" as "a" and "i"; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/field/htmlText: TestAttributesWithoutAValue  # 9.6.3 crashes: an attribute without a value in a field's htmlText; fixed in OXT-Beyond's engine (#873)
 lcs: core/field/htmlText: TestEmojiInAStyledRun  # 9.6.3 writes an emoji as two halves in the htmlText when its style does not begin at the paragraph's start; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/htmlText: TestEmojiInTwoHalves  # 9.6.3 writes an emoji as two halves in the htmlText when its style does not begin at the paragraph's start; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/field/interactive-mutation: TestReplaceStyledTextWithFocus  # 9.6.3 reads the text of a field from memory that it has given back, which can crash it; fixed in OXT-Beyond's engine (December 2026)
@@ -482,6 +483,7 @@ lcs: core/field/rtfText: TestRtfBytesThatAreNoCharacter  # 9.6.3 reads RTF in an
 lcs: core/field/rtfText: TestRtfInCodePages  # 9.6.3 reads RTF in any code page as Windows 1252 on Android; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/rtfText: TestRtfOfComplexScripts  # 9.6.3 writes no font and size for the characters of complex scripts into RTF; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/rtfText: TestRtfOfComplexScriptsWithStyles  # 9.6.3 writes no font and size for the characters of complex scripts into RTF; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/field/rtfText: TestRtfOfLongTexts  # 9.6.3 reads RTF in any code page as Windows 1252 on Android, and the app can stop; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/scrollbar-drag: TestScrollbarDragChangesTheText  # 9.6.3 stops when a scrollbarDrag handler deletes, closes or leaves what scrolls; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/scrollbar-drag: TestScrollbarDragClosesTheStack  # 9.6.3 stops when a scrollbarDrag handler deletes, closes or leaves what scrolls; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/scrollbar-drag: TestScrollbarDragDeletesTheCard  # 9.6.3 stops when a scrollbarDrag handler deletes, closes or leaves what scrolls; fixed in OXT-Beyond's engine (December 2026)
@@ -701,6 +703,13 @@ lcs: core/graphics/text-behind-emoji: TestTextBehindAnEmojiIsDrawn  # 9.6.3 draw
 lcs: core/graphics/text-behind-emoji: TestTextBehindAnEmojiIsMeasured  # 9.6.3 draws nothing for an emoji, and nothing of what comes behind it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/xpm-header: TestXPMNegativeColoursAreNotTaken  # 9.6.3 crashes on this picture (the app stopped): a negative number of colours taken as a huge one; fixed in #766
 lcs: core/graphics/xpm-header: TestXPMNegativeHeightIsNotTaken  # 9.6.3 crashes on this picture (the app stopped): a negative height taken as a huge one; fixed in #766
+- lcs: core/interface/accelerated-below: TestAStackThatIsNotOpen  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/accelerated-below: TestBothAreAccelerated  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/accelerated-below: TestGoIntoTheWindowOfAnother  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/accelerated-below: TestGoToTheStackBelow  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/accelerated-below: TestTheStackAboveCloses  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/accelerated-below: TestTheStackAboveIsDeleted  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/accelerated-below: TestTheStackBelowLosesIt  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/animated-gif: TestBadFrameDurations
 lcs: core/interface/animated-gif: TestBadPlayRate
 lcs: core/interface/animated-gif: TestCopyKeepsThePace
@@ -1150,6 +1159,7 @@ lcs: core/strings/nativize: TestNativeTextOfComposedCharacters  # 9.6.3 corrupts
 lcs: core/strings/nativize: TestNativeTextWithUnmappableCharacter  # 9.6.3 corrupts text that composes to native characters, fixed in #694
 lcs: core/strings/natural-text: TestOffsetsAfterParagraphsLeftOut  # 9.6.3 counts from the wrong place in a text that is not native; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/old-encodings: TestAccentsInANSI  # 9.6.3 gives nothing for uniDecode with "ANSI" on Android; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/strings/old-encodings: TestUniDecodeOfLettersThatAreNotThere  # 9.6.3 can stop the app in this test on Android; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/strings/old-encodings: TestUniDecodeWithAnEncoding  # 9.6.3 gives nothing for uniDecode with "ANSI" on Android; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/regex-patterns: TestRegexMistakes  # 9.6.3 takes a mistake far into a pattern for "no match"; an error again in OXT-Beyond's engine (December 2026)
 lcs: core/strings/regex-patterns: TestRegexNoLongerMistakes  # 9.6.3's older PCRE cannot read these patterns; OXT-Beyond's engine has PCRE2 (December 2026)

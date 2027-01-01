@@ -534,6 +534,13 @@ void OXTTileCacheSetCompositor(OXTTileCacheRef self, OXTTileCacheCompositorType 
 	OXTTileCacheConfigureCompositor(self, self -> compositor_type);
 }
 
+void OXTTileCacheSetCompositorForLater(OXTTileCacheRef self, OXTTileCacheCompositorType p_type)
+{
+	OXTTileCacheDeactivate(self);
+	
+	self -> compositor_type = p_type;
+}
+
 OXTTileCacheCompositorType OXTTileCacheGetCompositor(OXTTileCacheRef self)
 {
 	return self -> compositor_type;

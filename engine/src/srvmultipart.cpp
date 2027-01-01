@@ -299,7 +299,10 @@ bool read_quoted_string(const char *p_header, const char *&r_string_end, char *&
 		return false;
 	
 	p_header++;
-	while (t_success && p_header[0] != '"')
+
+	// OXT-Beyond: a text whose closing quotation mark is missing ends where
+	// the header does.
+	while (t_success && p_header[0] != '"' && p_header[0] != '\0')
 	{
 		char t_char;
 		if (is_folded_lwsp(p_header))
@@ -309,6 +312,12 @@ bool read_quoted_string(const char *p_header, const char *&r_string_end, char *&
 		}
 		else if (p_header[0] == '\\')
 		{
+			if (p_header[1] == '\0')
+			{
+				p_header++;
+				break;
+			}
+
 			t_char = p_header[1];
 			p_header += 2;
 		}
@@ -332,7 +341,7 @@ bool read_quoted_string(const char *p_header, const char *&r_string_end, char *&
 		if (t_string != NULL)
 			t_string[t_strlen] = '\0';
 		r_string = t_string;
-		r_string_end = p_header + 1;
+		r_string_end = p_header[0] == '"' ? p_header + 1 : p_header;
 	}
 	else
 		OXTCStringFree(t_string);
@@ -367,7 +376,10 @@ bool OXTMultiPartParseHeaderParams(const char *p_params, char **&r_names, char *
 		{
 			consume_whitespace(p_params);
 			t_has_value = p_params[0] == '=';
-			p_params++;
+
+			// OXT-Beyond: the last one can be a name alone
+			if (p_params[0] != '\0')
+				p_params++;
 		}
 		if (t_success && t_has_value)
 		{
