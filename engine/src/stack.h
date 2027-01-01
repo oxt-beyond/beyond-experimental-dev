@@ -816,6 +816,8 @@ public:
 	OXTCard *findcardbyid(uint4 p_id);
 
 	OXTControl *getcontrolid(Chunk_term type, uint4 inid, bool p_recurse = false);
+	// The control that a card has a place for
+	OXTControl *getcontrolofcard(OXTObject *p_card, uint4 p_id);
 	OXTControl *getcontrolname(Chunk_term type, OXTNameRef);
 	OXTObject *getAVid(Chunk_term type, uint4 inid);
     bool getAVname(Chunk_term type, OXTNameRef p_name, OXTObject*& r_object);
@@ -828,6 +830,14 @@ public:
 	OXTStack *findsubstackid(uint4 fid);
 	void translatecoords(OXTStack *dest, int2 &x, int2 &y);
 	uint4 newid();
+	// An id that is in use, whoever gave it: the new ones are higher
+	void skipids(uint4 p_id)
+	{
+		if (p_id > obj_id)
+			obj_id = p_id;
+	}
+	// The same for the ids of all that is in the stack
+	void skipusedids();
 	void appendaclip(OXTAudioClip *aptr);
 	void removeaclip(OXTAudioClip *aptr);
 	void appendvclip(OXTVideoClip *vptr);

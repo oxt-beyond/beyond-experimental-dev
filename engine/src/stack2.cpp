@@ -851,7 +851,7 @@ void OXTStack::stopedit()
 		{
 			OXTControl *t_control = t_ref->getref();
 			// (A shared group can be on it, and in a group or with the other cards)
-			if (t_control != NULL && (t_control->gettype() != CT_GROUP || !static_cast<OXTGroup *>(t_control)->isshared() || isinlist(t_control, controls)))
+			if (isinlist(t_control, controls))
 			{
 				t_control->remove(controls);
 				t_control->appendto(t_controls);

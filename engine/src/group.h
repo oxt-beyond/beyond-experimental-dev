@@ -261,6 +261,7 @@ public:
 
 	// MW-2011-08-09: Ensure that all children of the group have non-zero id.
 	virtual void ensureids(void);
+	virtual uint4 highestid();
 	
 	// MW-2011-09-07: Return the group's minrect (contained control bounds).
 	const OXTRectangle& getminrect(void) { return minrect; }

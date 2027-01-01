@@ -191,6 +191,8 @@ public:
 
 	// Gives what is in it an id, where that has none
 	virtual void ensureids(void) {}
+	// The highest id of what is in it
+	virtual uint4 highestid() { return 0; }
 
 	// Whether a handler has taken it apart. What was in it is on the card now
 	virtual bool isungrouped(void) { return false; }

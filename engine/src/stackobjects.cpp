@@ -27,6 +27,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "parsedef.h"
 
 #include "aclip.h"
+#include "card.h"
 #include "dispatch.h"
 #include "oxtcontrol.h"
 #include "stack.h"
@@ -41,6 +42,39 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 uint4 OXTStack::newid()
 {
 	return ++obj_id;
+}
+
+template<class T>
+static uint4 highestidof(T *p_list)
+{
+	uint4 t_highest = 0;
+	if (p_list == NULL)
+		return t_highest;
+	T *t_object = p_list;
+	do
+	{
+		t_highest = OXTMax(t_highest, t_object->getid());
+		t_object = t_object->next();
+	}
+	while (t_object != p_list);
+	return t_highest;
+}
+
+void OXTStack::skipusedids()
+{
+	skipids(highestidof(cards));
+	skipids(highestidof(aclips));
+	skipids(highestidof(vclips));
+	if (controls == NULL)
+		return;
+	skipids(highestidof(controls));
+	OXTControl *t_control = controls;
+	do
+	{
+		skipids(t_control->highestid());
+		t_control = t_control->next();
+	}
+	while (t_control != controls);
 }
 
 OXTControl *OXTStack::getcontrolname(Chunk_term type, OXTNameRef p_name)

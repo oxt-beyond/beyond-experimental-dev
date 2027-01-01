@@ -1281,6 +1281,21 @@ void OXTGroup::ensureids(void)
 	while(t_control != controls);
 }
 
+uint4 OXTGroup::highestid()
+{
+	uint4 t_highest = 0;
+	if (controls == NULL)
+		return t_highest;
+	OXTControl *t_control = controls;
+	do
+	{
+		t_highest = OXTMax(t_highest, OXTMax(t_control->getid(), t_control->highestid()));
+		t_control = t_control->next();
+	}
+	while (t_control != controls);
+	return t_highest;
+}
+
 OXTControl *OXTGroup::findnum(Chunk_term type, uint2 &num)
 {
 	if (type == CT_GROUP || type == CT_LAYER)
