@@ -620,17 +620,25 @@ uint32_t OXTParagraph::getlistdepth(void) const
 	return 0;
 }
 
+// A space above or below a paragraph, of which 16 bits are kept. Scripts can set up to 65535
+// pixels. And a text with styles, such as html, can have a few pixels less than none, with
+// which a paragraph overlaps the one beside it: what is far below nothing is a large space.
+static int32_t OXTParagraphGetSpace(int16_t p_space)
+{
+	return p_space < -1000 ? p_space + 65536 : p_space;
+}
+
 int32_t OXTParagraph::getspaceabove(void) const
 {
 	if (attrs != nil && (attrs -> flags & PA_HAS_SPACE_ABOVE) != 0)
-		return attrs -> space_above;
+		return OXTParagraphGetSpace(attrs -> space_above);
 	return 0;
 }
 
 int32_t OXTParagraph::getspacebelow(void) const
 {
 	if (attrs != nil && (attrs -> flags & PA_HAS_SPACE_BELOW) != 0)
-		return attrs -> space_below;
+		return OXTParagraphGetSpace(attrs -> space_below);
 	return 0;
 }
 

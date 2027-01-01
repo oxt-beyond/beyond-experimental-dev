@@ -43,6 +43,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "oxttheme.h"
 #include "context.h"
 #include "interface-settings.h"
+#include "graphics_util.h"
 #include "globals.h"
 
 #include "foundation-bidi.h"
@@ -321,7 +322,7 @@ void OXTField::replacecursor(Boolean force, Boolean goal)
 	if (!opened)
 		return;
 
-	OXTRectangle drectp, drects;
+	OXTParagraphCursorRect drectp, drects;
     // AL-2014-03-21: [[ Bug 11963 ]] If the field has list behavior, don't split
     //  the cursor rect.
     if (flags & F_LIST_BEHAVIOR)
@@ -435,9 +436,11 @@ void OXTField::drawrect(OXTDC *dc, const OXTRectangle &dirty)
 			dc->setlineatts(1, LineOnOffDash, CapButt, JoinBevel);
 			dc->setdashes(0, dotlist, 2);
 			
-			int2 x, y;
+			int2 x;
+			int32_t y;
 			x = textrect . x - 2 - textx;
-			y = cury + frect.y + fixeda - TEXT_Y_OFFSET;
+			// (fixeda is less than nothing when a line is lower than the deepest letter)
+			y = cury + frect.y + (int2)fixeda - TEXT_Y_OFFSET;
 			while(y <= trect.y + trect.height)
 			{
 				if (y >= trect.y)
@@ -1046,10 +1049,16 @@ bool OXTParagraph::getownbackcolor(OXTColor &r_color) const
 	return true;
 }
 
-void OXTParagraph::draw(OXTDC *dc, int2 x, int2 y, uint2 fixeda,
+// Fill a part of a paragraph, as far as it can be drawn: a tall one can begin and end beyond that
+static void OXTParagraphFillRect(OXTDC *dc, int32_t x, int32_t y, int32_t width, int32_t height)
+{
+	dc -> fillrect(OXTRectangle32CropToOXTRectangle(OXTRectangle32Make(x, y, width, height)));
+}
+
+void OXTParagraph::draw(OXTDC *dc, int32_t x, int32_t y, uint2 fixeda,
                        uint2 fixedd, findex_t fstart, findex_t fend, findex_t compstart,
                        findex_t compend, findex_t compconvstart, findex_t compconvend,
-                       uint2 textwidth, uint2 pgheight, uint2 sx, uint2 swidth, uint2 pstyle)
+                       uint2 textwidth, int32_t pgheight, uint2 sx, uint2 swidth, uint2 pstyle)
 {
 	if (lines == NULL)
 		return;
@@ -1089,15 +1098,14 @@ void OXTParagraph::draw(OXTDC *dc, int2 x, int2 y, uint2 fixeda,
 
 	// MW-2012-01-25: [[ ParaStyles ]] Compute the inner and outer rects of the
 	//   paragraph.
-	OXTRectangle t_outer_rect(kOXTEmptyRectangle);
-	OXTRectangle t_inner_rect(kOXTEmptyRectangle);
+	OXTRectangle32 t_outer_rect, t_inner_rect;
 	computerects(x, y, textwidth, t_paragraph_width, pgheight, t_outer_rect, t_inner_rect); 
 
 	// MW-2012-02-09: [[ ParaStyles ]] Compute the inner rect excluding padding (for
 	//   border and background rendering).
 	// MW-2012-03-19: [[ Bug 10069 ]] Make sure the appropriate h/v padding is used to
 	//   adjust the rect.
-	OXTRectangle t_inner_border_rect;
+	OXTRectangle32 t_inner_border_rect;
 	t_inner_border_rect . x = t_inner_rect . x - gethpadding();
 	t_inner_border_rect . width = t_inner_rect . width + 2 * gethpadding();
 	t_inner_border_rect . y = t_inner_rect . y - getvpadding();
@@ -1119,7 +1127,7 @@ void OXTParagraph::draw(OXTDC *dc, int2 x, int2 y, uint2 fixeda,
 		OXTColor t_color;
 		OXTColorSetPixel(t_color, attrs -> background_color);
 		dc -> setforeground(t_color);
-		dc -> fillrect(t_inner_border_rect);
+		OXTParagraphFillRect(dc, t_inner_border_rect . x, t_inner_border_rect . y, t_inner_border_rect . width, t_inner_border_rect . height);
 		t_words_back = t_color;
 		t_old_words_back = parent -> setwordsback(&t_words_back);
 		t_has_words_back = true;
@@ -1290,11 +1298,10 @@ void OXTParagraph::draw(OXTDC *dc, int2 x, int2 y, uint2 fixeda,
 		if (!t_compat_hgrid)
 		{
 			if (!gethgrid() || !elidetopborder() || this == parent -> getparagraphs())
-				dc -> fillrect(OXTU_make_rect(t_outer_rect . x, t_outer_rect . y, t_outer_rect . width, OXTMax(gethgrid() ? 1 : 0, t_inner_border_rect . y - t_outer_rect . y)));
+				OXTParagraphFillRect(dc, t_outer_rect . x, t_outer_rect . y, t_outer_rect . width, OXTMax(gethgrid() ? 1 : 0, t_inner_border_rect . y - t_outer_rect . y));
 			else
 			{
-				OXTRectangle t_prev_inner(kOXTEmptyRectangle);
-				OXTRectangle t_prev_outer(kOXTEmptyRectangle);
+				OXTRectangle32 t_prev_inner, t_prev_outer;
 				prev() -> computerects(x, y, textwidth, prev() -> getwidth(), pgheight, t_prev_outer, t_prev_inner);
 				
 				// MW-2012-02-10: [[ FixedTable ]] The adjustrects method uses both rects so make
@@ -1315,15 +1322,15 @@ void OXTParagraph::draw(OXTDC *dc, int2 x, int2 y, uint2 fixeda,
 				int32_t t_left, t_right;
 				t_left = OXTMin(t_outer_rect . x, t_prev_outer . x);
 				t_right = OXTMax(t_outer_rect . x + t_outer_rect . width, t_prev_outer . x + t_prev_outer . width);
-				dc -> fillrect(OXTU_make_rect(t_left, t_outer_rect . y, t_right - t_left, OXTMax(1, t_inner_border_rect . y - t_outer_rect . y)));
+				OXTParagraphFillRect(dc, t_left, t_outer_rect . y, t_right - t_left, OXTMax(1, t_inner_border_rect . y - t_outer_rect . y));
 			}
 		}
 
 		// Fill the left border.
-		dc -> fillrect(OXTU_make_rect(t_outer_rect . x, t_inner_border_rect . y, t_inner_border_rect . x - t_outer_rect . x, t_inner_border_rect . height));
+		OXTParagraphFillRect(dc, t_outer_rect . x, t_inner_border_rect . y, t_inner_border_rect . x - t_outer_rect . x, t_inner_border_rect . height);
 
 		// Fill the right border.
-		dc -> fillrect(OXTU_make_rect(t_inner_border_rect . x + t_inner_border_rect . width, t_inner_border_rect . y, t_outer_rect . x + t_outer_rect . width - (t_inner_border_rect . x + t_inner_border_rect . width), t_inner_border_rect . height));
+		OXTParagraphFillRect(dc, t_inner_border_rect . x + t_inner_border_rect . width, t_inner_border_rect . y, t_outer_rect . x + t_outer_rect . width - (t_inner_border_rect . x + t_inner_border_rect . width), t_inner_border_rect . height);
 		
 		// Fill the bottom border - slightly complicated by the need to handle the
 		// implicit 'grid' case.
@@ -1334,10 +1341,10 @@ void OXTParagraph::draw(OXTDC *dc, int2 x, int2 y, uint2 fixeda,
 			t_bottom_border = t_outer_rect . y + t_outer_rect . height - (t_inner_border_rect . y + t_inner_border_rect . height);
 			if (gethgrid() && t_bottom_border == 0 && !elidebottomborder())
 				t_bottom_border = 1;
-			dc -> fillrect(OXTU_make_rect(t_outer_rect . x, t_inner_border_rect . y + t_inner_border_rect . height, t_outer_rect . width, t_bottom_border));
+			OXTParagraphFillRect(dc, t_outer_rect . x, t_inner_border_rect . y + t_inner_border_rect . height, t_outer_rect . width, t_bottom_border);
 		}
 		else
-			dc -> fillrect(OXTU_make_rect(parent -> getrect() . x, t_inner_border_rect . y + t_inner_border_rect . height, parent -> getrect() . width, 1));
+			OXTParagraphFillRect(dc, parent -> getrect() . x, t_inner_border_rect . y + t_inner_border_rect . height, parent -> getrect() . width, 1);
 		
 		// Render the cell boundaries (if vGrid set).
 		if (getvgrid())
@@ -1355,11 +1362,16 @@ void OXTParagraph::draw(OXTDC *dc, int2 x, int2 y, uint2 fixeda,
 			int32_t t_limit;
 			t_limit = parent -> getrect() . x + parent -> getrect() . width;
 
+			// (As OXTParagraphFillRect)
+			int32_t t_line_top, t_line_bottom;
+			t_line_top = OXTClamp(t_inner_border_rect . y, INT16_MIN, INT16_MAX);
+			t_line_bottom = OXTClamp(t_inner_border_rect . y + t_inner_border_rect . height, INT16_MIN, INT16_MAX);
+
 			uint2 ct = 0; 
 			int4 t_x = t[0] + t_delta;
 			while (t_x <= t_limit)
 			{
-				dc->drawline(t_x, t_inner_border_rect . y, t_x, t_inner_border_rect . y + t_inner_border_rect . height);
+				dc->drawline(t_x, t_line_top, t_x, t_line_bottom);
 				
 				if (ct < nt - 1)
 					t_x = t_delta + t[++ct];

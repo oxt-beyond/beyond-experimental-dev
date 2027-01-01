@@ -46,6 +46,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "redraw.h"
 #include "scrollmessages.h"
 
+#include "graphics_util.h"
 #include "globals.h"
 #include "scriptresult.h"
 #include "inputstate.h"
@@ -925,7 +926,6 @@ void OXTField::getlinkdata(OXTRectangle &lrect, OXTBlock *&sb, OXTBlock *&eb)
 	findex_t si, ei;
 	si = linksi;
 	ei = linkei;
-	int2 maxx;
 	OXTParagraph *sptr = indextoparagraph(paragraphs, si, ei);
 	linksi -= si;
 	linkei -= si;
@@ -955,20 +955,19 @@ void OXTField::getlinkdata(OXTRectangle &lrect, OXTBlock *&sb, OXTBlock *&eb)
 
     coord_t t_x, t_y;
 	sptr->indextoloc(si, fixedheight, t_x, t_y);
-    lrect.y = OXTRealToInteger<int2>(t_y);
 
-	// MW-2012-01-25: [[ FieldMetrics ]] Compute the y-offset in card coords.
-	uint4 yoffset = getcontenty() + paragraphtoy(sptr);
-	lrect.height = sptr->getyextent(ei, fixedheight);
+	OXTRectangle32 t_rect;
+	t_rect.y = OXTRealToInteger<int32_t>(t_y);
+	t_rect.height = sptr->getyextent(ei, fixedheight) - t_rect.y;
     coord_t minxf, maxxf;
 	sptr->getxextents(si, ei, minxf, maxxf);
-    lrect.x = OXTRealToInteger<int2>(minxf);
-    maxx = OXTRealToInteger<int2>(maxxf);
+	t_rect.x = OXTRealToInteger<int32_t>(minxf);
+	t_rect.width = OXTRealToInteger<int32_t>(maxxf) - t_rect.x;
+
 	// MW-2012-01-25: [[ FieldMetrics ]] Make sure the linkrect is in card coords.
-	lrect.height -= lrect.y;
-	lrect.y += yoffset;
-	lrect.width = maxx - lrect.x;
-	lrect.x += getcontentx();
+	t_rect.y += getcontenty() + paragraphtoy(sptr);
+	t_rect.x += getcontentx();
+	lrect = OXTRectangle32CropToOXTRectangle(t_rect);
 }
 
 void OXTField::marklink(bool p_marked)
@@ -1224,7 +1223,7 @@ Exec_stat OXTField::sethilitedlines(const uint32_t *p_lines, uint32_t p_line_cou
 		//   'goalx'.
 		if (done)
 		{
-			int2 t_old_goalx;
+			int4 t_old_goalx;
 			t_old_goalx = goalx;
 			replacecursor(forcescroll, True); // force scroll
 			if (cursorfield != this)
@@ -2123,11 +2122,9 @@ findex_t OXTField::insertparagraph(OXTParagraph *newtext)
 	while (pgptr != newtext);
 	focusedparagraph->join();
 	updateparagraph(True, False, False);
-	uint2 newheight;
 	while (focusedparagraph->next() != oldend)
 	{
-		newheight = focusedparagraph->getheight(fixedheight);
-		focusedy += newheight;
+		focusedy += focusedparagraph->getheight(fixedheight);
 		focusedparagraph = focusedparagraph->next();
 		updateparagraph(True, False, False);
 	}
@@ -2145,7 +2142,7 @@ findex_t OXTField::insertparagraph(OXTParagraph *newtext)
 	x += getcontentx();
 	y += getcontenty() + focusedy;
 	firstparagraph = lastparagraph = NULL;
-	setfocus(OXTRealToInteger<int2>(x), OXTRealToInteger<int2>(y));
+	setfocus(OXTRealToInteger<int4>(x), OXTRealToInteger<int4>(y));
 	state |= CS_CHANGED;
 	return t_index;
 }
