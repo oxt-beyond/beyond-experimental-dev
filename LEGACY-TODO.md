@@ -336,11 +336,11 @@ Work left for later. 383 notes, by part of the repository:
 - [engine/src/mblandroidcalendar.cpp:176](engine/src/mblandroidcalendar.cpp#L176) `TODO - IMPLEMENT SUPPORT FOR API LEVEL 14`
 - [engine/src/mblandroidcalendar.cpp:195](engine/src/mblandroidcalendar.cpp#L195) `TODO - IMPLEMENT SUPPORT FOR API LEVEL 14`
 - [engine/src/mblandroiddialog.cpp:148](engine/src/mblandroiddialog.cpp#L148) `TODO - java -> stringref conversion`
-- [engine/src/mblandroidjava.cpp:802](engine/src/mblandroidjava.cpp#L802) `TODO: check for exceptions`
-- [engine/src/mblandroidjava.cpp:849](engine/src/mblandroidjava.cpp#L849) `TODO: check for exceptions`
-- [engine/src/mblandroidjava.cpp:1326](engine/src/mblandroidjava.cpp#L1326) `TODO`
-- [engine/src/mblandroidjava.cpp:1331](engine/src/mblandroidjava.cpp#L1331) `TODO`
-- [engine/src/mblandroidjava.cpp:1336](engine/src/mblandroidjava.cpp#L1336) `TODO`
+- [engine/src/mblandroidjava.cpp:805](engine/src/mblandroidjava.cpp#L805) `TODO: check for exceptions`
+- [engine/src/mblandroidjava.cpp:852](engine/src/mblandroidjava.cpp#L852) `TODO: check for exceptions`
+- [engine/src/mblandroidjava.cpp:1329](engine/src/mblandroidjava.cpp#L1329) `TODO`
+- [engine/src/mblandroidjava.cpp:1334](engine/src/mblandroidjava.cpp#L1334) `TODO`
+- [engine/src/mblandroidjava.cpp:1339](engine/src/mblandroidjava.cpp#L1339) `TODO`
 - [engine/src/mblandroidstore.cpp:466](engine/src/mblandroidstore.cpp#L466) `TODO - handle errors`
 - [engine/src/mblandroidstore.cpp:580](engine/src/mblandroidstore.cpp#L580) `TODO - handle errors`
 - [engine/src/mixin-refcounted.h:58](engine/src/mixin-refcounted.h#L58) `TODO: atomic ops`
@@ -600,7 +600,7 @@ Work left for later. 383 notes, by part of the repository:
 - [libgraphics/src/context.cpp:928](libgraphics/src/context.cpp#L928) `TODO: Handle sub-pixel case!`
 - [libgraphics/src/graphics-internal.h:454](libgraphics/src/graphics-internal.h#L454) `TODO: Shift coordinate appropriately`
 - [libgraphics/src/graphics-internal.h:460](libgraphics/src/graphics-internal.h#L460) `TODO: Shift coordinate appropriately`
-- [libgraphics/src/lnxtext.cpp:769](libgraphics/src/lnxtext.cpp#L769) `TODO: RTL`
+- [libgraphics/src/lnxtext.cpp:890](libgraphics/src/lnxtext.cpp#L890) `TODO: RTL`
 - [libgraphics/src/w32text.cpp:484](libgraphics/src/w32text.cpp#L484) `TODO: RTL`
 
 <a id="todo-stack-scripts"></a>
