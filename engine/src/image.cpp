@@ -46,6 +46,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "interface-settings.h"
 
 #include "resolution.h"
+#include "scrollmessages.h"
 
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1154,10 +1155,17 @@ bool OXTImage::convert_to_mutable()
 
 	if (t_success)
 	{
-		setrep(t_rep);
-		// MW-2010-12-14: [[ Bug 9240 ]] Make sure the angle is reset to 0 (as we've
-		//   ditched the 'original' data now).
-		angle = 0;
+		{
+			OXTScrollMessagesWait t_wait;
+			setrep(t_rep);
+			// MW-2010-12-14: [[ Bug 9240 ]] Make sure the angle is reset to 0 (as we've
+			//   ditched the 'original' data now).
+			angle = 0;
+		}
+
+		// (A field that shows the image can have scrolled, and a handler of that have
+		// given the image something else, or deleted it)
+		t_success = isediting();
 	}
 
 	return t_success;
@@ -1187,7 +1195,7 @@ bool OXTImage::reopenediting(const OXTImageBitmap *p_like)
 
 	setrep(t_rep);
 
-	return true;
+	return isediting();
 }
 
 void OXTImage::startediting(uint16_t p_which)
@@ -1207,6 +1215,8 @@ void OXTImage::finishediting()
 {
 	if (!isediting())
 		return;
+
+	OXTScrollMessagesWait t_wait;
 
 	if (getedited() == this)
 		editedimage = nil;
@@ -1274,6 +1284,8 @@ void OXTImage::setrep(OXTImageRep *p_rep)
 
 bool OXTImage::setfilename(OXTStringRef p_filename)
 {
+	OXTScrollMessagesWait t_wait;
+
 	bool t_success = true;
 
 	if (OXTStringIsEmpty(p_filename))
@@ -1341,6 +1353,8 @@ bool OXTImage::setdata(void *p_data, uindex_t p_size)
 
 bool OXTImage::setbitmap(OXTImageBitmap *p_bitmap, OXTGFloat p_scale, bool p_update_geometry)
 {
+	OXTScrollMessagesWait t_wait;
+
 	bool t_success = true;
 
 	// OXT-Beyond: while the paintCompression is "none" the new pixels are
@@ -1384,6 +1398,8 @@ bool OXTImage::setbitmap(OXTImageBitmap *p_bitmap, OXTGFloat p_scale, bool p_upd
 
 bool OXTImage::setcompressedbitmap(OXTImageCompressedBitmap *p_compressed)
 {
+	OXTScrollMessagesWait t_wait;
+
 	bool t_success = true;
 
 	OXTImageRep *t_rep = nil;
@@ -1431,6 +1447,8 @@ bool OXTImage::setcompressedbitmap(OXTImageCompressedBitmap *p_compressed)
 //   anything saves them or reads their data.
 bool OXTImage::setuncompressedbitmap(OXTImageBitmap *p_bitmap)
 {
+	OXTScrollMessagesWait t_wait;
+
 	OXTImageRep *t_rep = nil;
 	if (!OXTImageRepCreateUncompressed(p_bitmap, t_rep))
 		return false;
