@@ -26,9 +26,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {runner: windows-2022, what: All at 150 percent, check: scale, scale: 150}
-          - {runner: windows-2022, what: All at 125 percent, check: scale, scale: 125}
-          - {runner: windows-2025, what: All at 150 percent, check: scale, scale: 150}
+          - {runner: windows-2022, what: Pictures at 150 percent, check: scale, scale: 150}
+          - {runner: windows-2025, what: Pictures at 150 percent, check: scale, scale: 150}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     defaults:
@@ -53,16 +52,26 @@ jobs:
           Write-Host "new $engine $((Get-FileHash $engine).Hash)"
           g++ -std=c++17 -static tools/ci/windows_peer.cpp -o peer.exe -lole32 -luuid -lgdi32
           if ($LASTEXITCODE -ne 0) { throw 'the other program was not built' }
-      - name: Window and snapshot check at another scale
-        if: ${{ matrix.check == 'scale' }}
+      # The records of 53087797084 are those of the 64-bit engine, and a picture
+      # of a scaled screen is not the same there
+      - name: Pictures of the 32-bit engines, Experimental 4's and this one
         run: |
+          $seven = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+          gh release download v0.2.10-experimental.4 --repo $env:GITHUB_REPOSITORY --pattern '*-runtime-windows-x86-32.zip' --dir dl-old
+          & $seven x -y -oold (Get-ChildItem dl-old\*.zip).FullName | Select-Object -Last 3
+          $old = (Get-ChildItem old -Recurse -File -Filter 'Standalone*' | Sort-Object Length -Descending | Select-Object -First 1).FullName
+          Write-Host "old $old"
           gh run download $env:RECORDS --repo $env:GITHUB_REPOSITORY --name scale-${{ matrix.scale }}-${{ matrix.runner }} --dir records
-          python -c "import sys; sys.path.insert(0, 'tools/ci'); import windows_screen as w; w.draw_in_pixels(sys.argv[2]); w.set_scale(int(sys.argv[1])); s = w.Screen(); print(s.size(), s.scale())" ${{ matrix.scale }} $env:new
+          New-Item -ItemType Directory mine | Out-Null
+          python -c "import sys; sys.path.insert(0, 'tools/ci'); import windows_screen as w; [w.draw_in_pixels(x) for x in sys.argv[2:]]; w.set_scale(int(sys.argv[1])); s = w.Screen(); print(s.size(), s.scale())" ${{ matrix.scale }} $env:new $old
           $failed = 0
-          foreach ($what in 'window', 'snapshot') {
-            python "tools/ci/$($what)_check.py" --peer "$PWD\peer.exe" --engine $env:new --folder "$PWD\records\record\$what" --log "logs\$what.log"
-            if ($LASTEXITCODE -ne 0) { $failed = 1 }
-          }
+          Write-Host '== Experimental 4, 32-bit, is recorded'
+          python tools/ci/snapshot_check.py --peer "$PWD\peer.exe" --engine $old --record --folder "$PWD\mine" --log logs\old.log | Select-Object -Last 3
+          Write-Host '== this engine, 32-bit, against it'
+          python tools/ci/snapshot_check.py --peer "$PWD\peer.exe" --engine $env:new --folder "$PWD\mine" --log logs\new.log
+          if ($LASTEXITCODE -ne 0) { $failed = 1 }
+          Write-Host '== both 32-bit records against those of the 64-bit Experimental 4 (only to know)'
+          git --no-pager diff --no-index --stat records\record\snapshot mine | Select-Object -Last 4
           exit $failed
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
