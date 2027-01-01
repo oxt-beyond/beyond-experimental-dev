@@ -91,10 +91,11 @@ private command _Make pFullscreenMode
 
    create stack kStack
    set the defaultStack to kStack
-   set the rect of stack kStack to 0,0,160,160
+   -- (The mode is first: a stack without one is as big as the screen, whatever it is given)
    set the fullscreenMode of stack kStack to pFullscreenMode
+   set the rect of stack kStack to 0,0,160,160
    create button "Pop"
-   set the rect of button "Pop" to 0,0,160,160
+   set the rect of button "Pop" to 0,0,the width of stack kStack,the height of stack kStack
    set the script of button "Pop" to "on mouseDown" & return & \
          "popup stack" && quote & kMenu & quote & return & "end mouseDown"
    unlock messages
@@ -158,7 +159,7 @@ private command _TestTheMenu pFullscreenMode
 end _TestTheMenu
 
 on TestAStackThatFillsTheScreen
-   _TestTheMenu "resize"
+   _TestTheMenu empty
 end TestAStackThatFillsTheScreen
 
 on TestAStackInAnotherSize
