@@ -61,28 +61,28 @@ jobs:
             "$which=$engine" >> $env:GITHUB_ENV
             Write-Host "$which $engine $((Get-FileHash $engine).Hash)"
           }
-          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
-          "VSINSTALLDIR=$vs" >> $env:GITHUB_ENV
+          g++ -std=c++17 -static tools/ci/windows_peer.cpp -o peer.exe -lole32 -luuid -lgdi32
+          if ($LASTEXITCODE -ne 0) { throw 'the other program was not built' }
       - name: The screen's scale
         run: |
           python -c "import sys; sys.path.insert(0, 'tools/ci'); import windows_screen as w; w.set_scale(int(sys.argv[1])); s = w.Screen(); print(s.size(), s.scale())" ${{ matrix.scale }}
       - name: Windows of stacks, what the release does
-        run: python tools/ci/window_check.py --engine $env:old --record --folder "$PWD\record\window" --log logs\window-old.log
+        run: python tools/ci/window_check.py --peer "$PWD\peer.exe" --engine $env:old --record --folder "$PWD\record\window" --log logs\window-old.log
       - name: Windows of stacks, what this branch does
         if: ${{ !cancelled() }}
-        run: python tools/ci/window_check.py --engine $env:new --folder "$PWD\record\window" --log logs\window-new.log
+        run: python tools/ci/window_check.py --peer "$PWD\peer.exe" --engine $env:new --folder "$PWD\record\window" --log logs\window-new.log
       - name: Screens, what the release does
         if: ${{ !cancelled() }}
-        run: python tools/ci/screen_check.py --engine $env:old --record --folder "$PWD\record\screen" --log logs\screen-old.log
+        run: python tools/ci/screen_check.py --peer "$PWD\peer.exe" --engine $env:old --record --folder "$PWD\record\screen" --log logs\screen-old.log
       - name: Screens, what this branch does
         if: ${{ !cancelled() }}
-        run: python tools/ci/screen_check.py --engine $env:new --folder "$PWD\record\screen" --log logs\screen-new.log
+        run: python tools/ci/screen_check.py --peer "$PWD\peer.exe" --engine $env:new --folder "$PWD\record\screen" --log logs\screen-new.log
       - name: Pictures of the screen, what the release does
         if: ${{ !cancelled() }}
-        run: python tools/ci/snapshot_check.py --engine $env:old --record --folder "$PWD\record\snapshot" --log logs\snapshot-old.log
+        run: python tools/ci/snapshot_check.py --peer "$PWD\peer.exe" --engine $env:old --record --folder "$PWD\record\snapshot" --log logs\snapshot-old.log
       - name: Pictures of the screen, what this branch does
         if: ${{ !cancelled() }}
-        run: python tools/ci/snapshot_check.py --engine $env:new --folder "$PWD\record\snapshot" --log logs\snapshot-new.log
+        run: python tools/ci/snapshot_check.py --peer "$PWD\peer.exe" --engine $env:new --folder "$PWD\record\snapshot" --log logs\snapshot-new.log
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
