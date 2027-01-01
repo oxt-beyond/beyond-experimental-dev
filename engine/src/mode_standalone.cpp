@@ -112,27 +112,12 @@ OXTPropertyTable OXTProperty::kModePropertyTable =
 
 extern IO_stat readheader(IO_handle& stream, char *version);
 
-bool OXTStandaloneCapsuleReadString(IO_handle p_stream, uint32_t p_length, OXTStringRef &r_string)
+// A section that says nothing to this engine is read all the same: the digest is over all of them
+static bool read_past(IO_handle p_stream, uint32_t p_length)
 {
-	bool t_success;
-	t_success = true;
-	
-	char *t_cstring;
-	t_cstring = nil;
-	
-	if (t_success)
-		t_success = OXTMemoryAllocate(p_length, t_cstring);
-	
-	if (t_success)
-		t_success = IO_read(t_cstring, p_length, p_stream) == IO_NORMAL;
-	
-	if (t_success)
-		t_success = OXTStringCreateWithCString(t_cstring, r_string);
-	
-	if (t_cstring != nil)
-		OXTMemoryDeallocate(t_cstring);
-	
-	return t_success;
+	OXTAutoMallocPointer<uint8_t> t_data;
+	return OXTMemoryAllocate(p_length, &t_data) &&
+		IO_read(*t_data, p_length, p_stream) == IO_NORMAL;
 }
 
 bool OXTStandaloneCapsuleCallback(void *p_self, const uint8_t *p_digest, OXTCapsuleSectionType p_type, uint32_t p_length, IO_handle p_stream)
@@ -168,33 +153,19 @@ bool OXTStandaloneCapsuleCallback(void *p_self, const uint8_t *p_digest, OXTCaps
 	break;
 
 	case kOXTCapsuleSectionTypeRedirect:
-	{
-		char *t_redirect;
-		t_redirect = new (nothrow) char[p_length];
-		if (IO_read(t_redirect, p_length, p_stream) != IO_NORMAL)
+		if (!read_past(p_stream, p_length))
 		{
 			OXTScriptResultSet("failed to read redirect ref");
 			return false;
 		}
-		
-
-		delete[] t_redirect;
-	}
 	break;
             
     case kOXTCapsuleSectionTypeFontmap:
-    {
-        char *t_fontmap;
-        t_fontmap = new (nothrow) char[p_length];
-        if (IO_read(t_fontmap, p_length, p_stream) != IO_NORMAL)
+        if (!read_past(p_stream, p_length))
         {
             OXTScriptResultSet("failed to read fontmap");
             return false;
         }
-        
-        
-        delete[] t_fontmap;
-    }
     break;
         
 	case kOXTCapsuleSectionTypeMainStack:
@@ -225,7 +196,7 @@ bool OXTStandaloneCapsuleCallback(void *p_self, const uint8_t *p_digest, OXTCaps
 	{
 		OXTAutoStringRef t_external_str;
         OXTAutoStringRef t_resolved_external_str;
-		if (!OXTStandaloneCapsuleReadString(p_stream, p_length, &t_external_str) ||
+		if (!OXTCapsuleReadString(p_stream, p_length, &t_external_str) ||
             !OXTStringFormat(&t_resolved_external_str,
                             "./%@",
                             *t_external_str))
@@ -250,7 +221,7 @@ bool OXTStandaloneCapsuleCallback(void *p_self, const uint8_t *p_digest, OXTCaps
     case kOXTCapsuleSectionTypeLibrary:
     {
 		OXTAutoStringRef t_mapping_str;
-		if (!OXTStandaloneCapsuleReadString(p_stream, p_length, &t_mapping_str))
+		if (!OXTCapsuleReadString(p_stream, p_length, &t_mapping_str))
         {
             OXTScriptResultSet("failed to read library mapping");
             return false;
@@ -262,8 +233,9 @@ bool OXTStandaloneCapsuleCallback(void *p_self, const uint8_t *p_digest, OXTCaps
             
 	case kOXTCapsuleSectionTypeStartupScript:
 	{
+		// (The stack that it is for comes before it)
 		OXTAutoStringRef t_script_str;
-		if (!OXTStandaloneCapsuleReadString(p_stream, p_length, &t_script_str))
+		if (self -> stack == nullptr || !OXTCapsuleReadString(p_stream, p_length, &t_script_str))
 		{
 			OXTScriptResultSet("failed to read startup script");
 			return false;
@@ -487,26 +459,13 @@ bool OXTStandaloneCapsuleCallback(void *p_self, const uint8_t *p_digest, OXTCaps
     break;
 			
 	case kOXTCapsuleSectionTypeBanner:
-	{
 		// OXT-Beyond: a trial build's banner stack. OXT-Beyond writes none;
 		// one in a standalone is read past and not shown
-		void *t_data;
-		if (OXTMemoryAllocate(p_length, t_data))
+		if (!read_past(p_stream, p_length))
 		{
-			bool t_read = IO_read(t_data, p_length, p_stream) == IO_NORMAL;
-			OXTMemoryDeallocate(t_data);
-			if (!t_read)
-			{
-				OXTScriptResultSet("failed to read banner stack");
-				return false;
-			}
-		}
-		else
-		{
-			OXTScriptResultSet("out of memory");
+			OXTScriptResultSet("failed to read banner stack");
 			return false;
 		}
-	}
 	break;
 	
 	default:
