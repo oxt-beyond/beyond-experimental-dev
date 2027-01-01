@@ -592,6 +592,35 @@ OUTDATED = (
                                     'setAllowUniversalAccessFromFileURLs(boolean) in WebSettings')}),
 )
 
+# The name in a certificate beside that of the host, for a secure socket
+CERTIFICATE_NAMES = {
+    'code com/runrev/android/Engine.hostNameMatchesCertificateDNSName:(Ljava/lang/String;Ljava/lang/String;)Z':
+        'a name for all hosts of a domain ("*.example.com") is for the domain, too, when the host\'s name is the '
+        'domain\'s as a whole; and a capital "I" is an "i" in every language of the phone, in Turkish too',
+}
+
+# What the engine, a database, a page or a server reads is the same text in
+# every language of the phone. String.format and SimpleDateFormat write the
+# digits of Arabic, Persian, Bengali and some others there. A difference from
+# every released jar (test_android_phone_language.py)
+NOTIFICATION_NUMBERS = 'the number in what it asks of the notifications\' database has the digits that SQL knows'
+PHONE_LANGUAGE = {
+    'code com/runrev/android/Engine.rectToString:(IIII)Ljava/lang/String;':
+        'the rects of the screen have the digits that the engine reads (OXTScreenDC::platform_getdisplays)',
+    'code com/runrev/android/NotificationModule.getNotificationDetails:(J)Z': NOTIFICATION_NUMBERS,
+    'code com/runrev/android/NotificationModule.dispatchNotifications:()V': NOTIFICATION_NUMBERS,
+    'code com/runrev/android/NotificationModule.removeNotification:(Landroid/content/Context;J)V':
+        NOTIFICATION_NUMBERS,
+    'code com/runrev/android/NotificationModule.setupStatusBarNotification:(Landroid/content/Context;)V':
+        NOTIFICATION_NUMBERS,
+    'code com/runrev/android/libraries/LibBrowserWebView.executeJavaScript:(Ljava/lang/String;)Ljava/lang/String;':
+        'the page gives its answer the number that the engine waits for, in the same digits',
+    'code com/runrev/android/nativecontrol/BrowserControl.executeJavaScript:(Ljava/lang/String;)Ljava/lang/String;':
+        'the page gives its answer the number that the engine waits for, in the same digits',
+    'code com/runrev/android/billing/samsung/SamsungBillingProvider$2.onSucceedGetItemList:'
+    '(Ljava/util/ArrayList;)V': 'the date that Samsung\'s server is given has the digits that it reads',
+}
+
 # compare: what a build from this repository's sources does differently
 # from a released runtime's Classes, by the released jar's SHA-256, each
 # with the reason. A key is "class X", "member X.name:descriptor" (gone or
@@ -600,6 +629,8 @@ EXPECTED = {
     # oxt-runtimes-1.15's Runtime/Android/Classes (LiveCode Community
     # 9.6.3's, built 2021-07-26), carried in every runtimes asset since
     'c10841215d429fdc084025805c1abfcaef2e2f8086da4af9cf5935f36159dbc0': {
+        **CERTIFICATE_NAMES,
+        **PHONE_LANGUAGE,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **KEPT_SHAPE,
@@ -707,6 +738,8 @@ EXPECTED = {
     # (android_java.py build) from commit b970cad06, the first asset with
     # a Java layer of this repository's: what has changed since
     'e28f35a674222e798ed824ab2a22b0c6370dc37e86573a34565af0dbd6050360': {
+        **CERTIFICATE_NAMES,
+        **PHONE_LANGUAGE,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **KEPT_SHAPE,
@@ -735,6 +768,8 @@ EXPECTED = {
     # oxt-runtimes-0.2.7-rc.6.19's Runtime/Android/Classes, built here
     # from commit 7f5d3e6c5 (its PROVENANCE.md gives this SHA-256)
     '328a531ae3d1f5845fbaa4174760187f2e7435855a5481541f9f8927880e414d': {
+        **CERTIFICATE_NAMES,
+        **PHONE_LANGUAGE,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **KEPT_SHAPE,
@@ -766,6 +801,8 @@ EXPECTED = {
     # not have (the function threw there), and LiveCodeActivity's
     # laysOutByInsets
     '21d7e424af1d19470144f84382ba0ec0a2792e49ee513997dfd3f1c1cb306abe': {
+        **CERTIFICATE_NAMES,
+        **PHONE_LANGUAGE,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **KEPT_SHAPE,
@@ -790,6 +827,8 @@ EXPECTED = {
     # 24c8e5bae (the runtimes asset pinned now): dp.1's code with
     # getDNSServers added, so the same changes since; laysOutByInsets added
     '763a89804b090c24e4916f3fb753e36c2b49e2fa1971d47f01a9e233f0f81e54': {
+        **CERTIFICATE_NAMES,
+        **PHONE_LANGUAGE,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **KEPT_SHAPE,
@@ -815,6 +854,8 @@ EXPECTED = {
     # file chooser and downloads, the wait that another thread ends, and the
     # sizes of the window, so only those differ
     '056eb6c6847ff6116fed65eaeff974fa4fc4f19ad33d717a8b400d6f2e7a6406': {
+        **CERTIFICATE_NAMES,
+        **PHONE_LANGUAGE,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **KEPT_SHAPE,
@@ -834,6 +875,8 @@ EXPECTED = {
     # oxt-runtimes-0.2.10-experimental.1's Runtime/Android/Classes: this
     # tree's Java layer before the sizes of the window, so only those differ
     'c421ea2e7a5db5c730b5132d78a799841820c20c9fab669736689da6369ed908': {
+        **CERTIFICATE_NAMES,
+        **PHONE_LANGUAGE,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **NEWER_CALLS_SINCE_FILES_FROM_PAGES,
@@ -853,6 +896,8 @@ EXPECTED = {
     # tree's Java layer before the newer calls and the service that is started
     # again, so only those differ
     '6a176d843e1014a023ccb2f44dde7d11b574be4589c713b0a2711c6b97678144': {
+        **CERTIFICATE_NAMES,
+        **PHONE_LANGUAGE,
         **NEWER_CALLS,
         **NEWER_CALLS_SINCE_FILES_FROM_PAGES,
         'code com/runrev/android/Engine.<init>:(Landroid/content/Context;)V': 'it has a FrameLayout, as m_view_layout',

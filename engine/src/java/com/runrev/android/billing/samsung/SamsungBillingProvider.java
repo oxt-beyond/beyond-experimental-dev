@@ -67,7 +67,7 @@ public class SamsungBillingProvider implements BillingProvider
             for (ItemVO knownItem : itemList)
                 loadItemToLocalInventory(knownItem);
 
-            SimpleDateFormat sdf = new SimpleDateFormat("yyyyMMdd", Locale.getDefault());
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyyMMdd", Locale.ROOT);
             String today = sdf.format(new Date());
 
             SamsungIapHelper helper = SamsungIapHelper.getInstance(getActivity(), iapMode);
