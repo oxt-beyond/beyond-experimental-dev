@@ -300,6 +300,8 @@ void OXTClipboardCmd::exec_ctxt(OXTExecContext& ctxt)
             
             while (chunkptr != NULL)
             {
+                // OXT-Beyond: (what a variable said the last time is no part of this one)
+                chunkptr -> give_back_components();
                 if (chunkptr -> istextchunk())
                 {
                     ctxt . LegacyThrow(EE_CLIPBOARD_BADMIX);
@@ -1013,10 +1015,26 @@ void OXTChangeProp::exec_ctxt(OXTExecContext &ctxt)
 {
 	if (targets != NULL)
 	{
-		if (targets -> istextchunk())
+		// OXT-Beyond: the object first, as for "delete": a variable can have the text
+		//   "line 2 of button 1". (That was the whole button the first time, and what a
+		//   later text said was taken for that line.)
+		targets -> give_back_components();
+		bool t_is_text_chunk = targets -> istextchunk();
+		OXTObjectPtr t_obj;
+		if (!targets -> getobj(ctxt, t_obj, True))
+		{
+			if (t_is_text_chunk)
+				ctxt . LegacyThrow(EE_CHUNK_CANTFINDOBJECT);
+			ctxt . LegacyThrow(EE_DISABLE_NOOBJ);
+			return;
+		}
+		
+		// (only a button has parts that can be disabled or hilited)
+		if (t_is_text_chunk ||
+			(targets -> istextchunk() && t_obj . object -> gettype() == CT_BUTTON))
 		{
 			OXTObjectChunkPtr t_obj_chunk;
-            if (!targets -> evalobjectchunk(ctxt, false, true, t_obj_chunk))
+            if (!targets -> evalobjectchunkof(ctxt, t_obj, false, true, t_obj_chunk))
 			{
                 ctxt . LegacyThrow(EE_DISABLE_NOOBJ);
                 return;
@@ -1049,13 +1067,6 @@ void OXTChangeProp::exec_ctxt(OXTExecContext &ctxt)
 		}
 		else
 		{
-			OXTObjectPtr t_obj;
-            if (!targets -> getobj(ctxt, t_obj, True))
-			{
-                ctxt . LegacyThrow(EE_DISABLE_NOOBJ);
-                return;
-			}
-			
 			switch (prop) {
 			case P_DISABLED:
 				if (value)

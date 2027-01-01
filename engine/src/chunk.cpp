@@ -729,7 +729,7 @@ void OXTChunk::give_back_components(void)
 
 // The numbers of parts are worked out by functions, which can run the same statement
 // with another text. So parts that were taken are in a chunk of their own meanwhile.
-OXT_NOT_DURING_CALLS void OXTChunk::marktakencomponents(OXTExecContext& ctxt, bool p_force, bool p_whole_chunk, OXTMarkedText& x_mark)
+OXT_NOT_DURING_CALLS void OXTChunk::marktakencomponents(OXTExecContext& ctxt, bool p_for_eval, bool p_force, bool p_whole_chunk, OXTMarkedText& x_mark)
 {
     OXTChunk *t_taken = new (nothrow) OXTChunk(False);
     if (t_taken == nil)
@@ -744,7 +744,10 @@ OXT_NOT_DURING_CALLS void OXTChunk::marktakencomponents(OXTExecContext& ctxt, bo
         this ->* kTextParts[i] = m_own_parts[i];
     }
 
-    t_taken -> mark(ctxt, p_force, p_whole_chunk, x_mark);
+    if (p_for_eval)
+        t_taken -> mark_for_eval(ctxt, x_mark);
+    else
+        t_taken -> mark(ctxt, p_force, p_whole_chunk, x_mark);
 
     give_back_components();
     for (OXTCRef *OXTChunk::* t_part : kTextParts)
@@ -1580,6 +1583,12 @@ inline void __OXTCRefMarkItemRangeForEval(OXTExecContext& ctxt, int4 p_first, in
 
 void OXTChunk::mark_for_eval(OXTExecContext& ctxt, OXTMarkedText& x_mark)
 {
+    if (m_own_parts != nil)
+    {
+        marktakencomponents(ctxt, true, false, false, x_mark);
+        return;
+    }
+    
     if (cline != nil &&
         !__OXTCRefMarkForEval<CT_LINE, __OXTCRefMarkLineRangeForEval>(ctxt, cline, x_mark))
         return;
@@ -1634,7 +1643,7 @@ void OXTChunk::mark(OXTExecContext &ctxt, bool force, bool wholechunk, OXTMarked
     
     if (m_own_parts != nil)
     {
-        marktakencomponents(ctxt, force, wholechunk, x_mark);
+        marktakencomponents(ctxt, false, force, wholechunk, x_mark);
         return;
     }
     

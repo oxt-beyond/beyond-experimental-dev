@@ -115,7 +115,7 @@ public:
     
 	bool take_components(OXTChunk *tchunk);
 	void give_back_components(void);
-	void marktakencomponents(OXTExecContext& ctxt, bool p_force, bool p_whole_chunk, OXTMarkedText& x_mark);
+	void marktakencomponents(OXTExecContext& ctxt, bool p_for_eval, bool p_force, bool p_whole_chunk, OXTMarkedText& x_mark);
 
     // getobj calls getoptionalobj and throws in case nothing is returned.
     bool getobj(OXTExecContext &ctxt, OXTObject *& objptr, uint4 &parid, Boolean recurse);
