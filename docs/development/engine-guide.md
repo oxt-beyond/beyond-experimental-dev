@@ -189,8 +189,13 @@ Search for `OXTStack::` and not for a file that is named after your function:
   `stackfile-object.cpp` (saving).
 * `OXTStack` (`stack.h`): `stack.cpp`, `stack2.cpp` and `stack3.cpp`, which are named for no
   reason that is left, `stackcards.cpp`, `stackcontents.cpp`, `stackview.cpp` (scaling, full
-  screen), `stackredraw.cpp`, `stacke.cpp` (visual effects), `stackmenus.cpp`, and a file for the
-  window on each system, such as `lnxstack.cpp` and `w32stack.cpp`.
+  screen), `stackredraw.cpp`, `stacke.cpp` (visual effects) and `stackmenus.cpp`.
+* `OXTStackWindow` (`stack-window.h`), the window of a stack: each stack has one and asks it to
+  open, close, move, take a shape or an opacity. Each system has a class made from it, in
+  `w32stack.cpp`, `desktop-stack.cpp` (macOS), `lnxstack.cpp`, `em-stack.cpp` (the web page)
+  and `mblstack.cpp`, and its own `OXTStackWindow::Create`, which makes it. The class itself is
+  what a server has: it answers everything and does nothing (`stack-window.cpp`). A test can
+  give a stack a window that only notes what it is asked for (`test_stack_window.cpp`).
 * `OXTField` (`field.h`): `field.cpp`, `fieldf.cpp` (keys, scrolling, the selection), `fields.cpp` (finds,
   gets and sets a part of the text), `fieldh.cpp` (text in other formats, in and out), and those above
   for each format and for the layout.
@@ -633,7 +638,7 @@ to ask first. CI does most of it, and you can run the same on your machine:
 | Do programs that nobody would write give the same on both engines? | `tools/ci/random_programs.py` |
 | Do old externals still load? | `tools/ci/old_externals_check.py` |
 | Is memory used after it was freed? | `tools/ci/memcheck_tests.py` |
-| Do clicks, keys and windows behave? | `tools/ci/input_check.py`, `tools/ci/window_check.py` |
+| Do clicks, keys and windows behave? | `tools/ci/input_check.py`, `tools/ci/window_check.py`, and `tools/ci/web_window_check.py` in a web page |
 | Which functions does no test run? | `tools/ci/engine_coverage.py` |
 | Do the layers hold? | `tools/ci/engine_links.py`, `tools/ci/tests/engine_map.py` |
 

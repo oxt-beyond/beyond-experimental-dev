@@ -35,7 +35,9 @@ void OXTJavaMachineStop(void);
 void OXTJavaMachineAttachThread(JNIEnv*& r_env);
 
 // The class of this name among those that only the app's own class loader knows: nil if there is
-// none, or if the system has no such loader. (False if the name could not be looked for)
-bool OXTJavaMachineFindOwnClass(JNIEnv *p_env, OXTNameRef p_class_name, jclass& r_class);
+// none, or if the system has no such loader. (False if the name could not be looked for.) Where
+// there is such a loader, the environment is that of this thread afterwards: it can be the one
+// of the thread that Java last called from.
+bool OXTJavaMachineFindOwnClass(JNIEnv*& x_env, OXTNameRef p_class_name, jclass& r_class);
 
 #endif

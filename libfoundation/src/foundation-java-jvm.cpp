@@ -266,7 +266,7 @@ void OXTJavaMachineAttachThread(JNIEnv*& r_env)
     s_jvm -> AttachCurrentThread((void **)&r_env, nullptr);
 }
 
-bool OXTJavaMachineFindOwnClass(JNIEnv *p_env, OXTNameRef p_class_name, jclass& r_class)
+bool OXTJavaMachineFindOwnClass(JNIEnv*& x_env, OXTNameRef p_class_name, jclass& r_class)
 {
     r_class = nullptr;
     return true;

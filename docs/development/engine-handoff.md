@@ -31,7 +31,7 @@ numbers are those of 1 January 2027.
 | Language and compilers | C++17 everywhere, Visual Studio 2022 | Done |
 | Layers: a file needs only what is below it | 407 of the 453 files on Linux, and about nine of ten on every other system; the rest stands above on purpose | Done, `engine_links.py` holds it in the build of every system |
 | Compiler warnings in our own code | None (there were 304 on the Mac and up to 697 on Android) | Done, `compiler_warnings.py` stops a new one |
-| A tool that searches the code for faults | One runs on every change; 236 findings are left | One runs on every change, with no open finding |
+| A tool that searches the code for faults | One runs on every change; 235 findings are left | One runs on every change, with no open finding |
 | A stack's window, written into the stack itself | None (there were 161 functions, 62 of them empty) | Done: `OXTStackWindow`, with a class for each system |
 | Shared files with code for one system in between | 144 files, about 550 places | Only where a written reason says so |
 | Calls whose failure is not looked at (`UNCHECKED`) | 1,852 | 0 |
@@ -61,7 +61,9 @@ names, because it has those commits in it or changes the same lines.
 | A | [93](https://github.com/oxt-beyond/beyond-experimental-dev/pull/93), [96](https://github.com/oxt-beyond/beyond-experimental-dev/pull/96) | More of the engine's lines are tested | Their checks |
 | A | Not open yet | Tests of files, commands and picture formats | Its checks |
 | A | Not open yet, one or more each | Faults that the new tests found: older ones, the canvas and painting, menus and the keyboard, RTF and server pages | Their checks, and 96 or 91 where they stand on it |
-| A | Not open yet | What a script gets when Windows has no VBScript; how fast the engine is beside Experimental 4 | Their checks |
+| A | [97](https://github.com/oxt-beyond/beyond-experimental-dev/pull/97) | What a script gets when Windows has no VBScript: tests and words, no code | Its checks |
+| A | [100](https://github.com/oxt-beyond/beyond-experimental-dev/pull/100) | GTK 3: a window that a user made smaller follows at once | Its checks |
+| A | Not open yet | How fast the engine is beside Experimental 4 | Its checks |
 | B | [91](https://github.com/oxt-beyond/beyond-experimental-dev/pull/91) | Stage 1: no compiler warnings, the fault finder, and the faults that both showed. It has 85 and 95 in it | Its checks |
 | B | [94](https://github.com/oxt-beyond/beyond-experimental-dev/pull/94) | Stage 4: encryption and signing use the calls of OpenSSL 3 | 91 |
 | B | Not open yet | Stage 3: memory and failures. One for the engine, one for the files that talk to the system, one for printing, players, externals and the builders | 91 |
@@ -69,6 +71,7 @@ names, because it has those commits in it or changes the same lines.
 | C | [90](https://github.com/oxt-beyond/beyond-experimental-dev/pull/90) | The commands and functions of the libraries get OXT names | 91 |
 | C | Written, not open yet | Stage 2: the window of a stack, what was there twice, code for one system in shared files, and what nothing uses | 91, and 90 if that is green in time |
 | D | Not open yet | Stage 5: the longest functions | Stage 2 |
+| D | Not open yet | Stage 3: memory and failures in stacks, windows and buttons | Stage 2, and the first of stage 3 |
 | D | Nobody has begun | The fault finder's results in `engine/` | Stage 2 |
 | Not decided | Prepared, not to be merged without a decision | GTK 3 as Linux's default | The decision, and releases |
 
