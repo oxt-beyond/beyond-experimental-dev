@@ -200,10 +200,10 @@ public:
             OXTGAffineTransform t_transform =
                     OXTGAffineTransformConcat(t_rec_transform, p_shader.m_gradient->m_transform);
             
-            int32_t vx = (int32_t) t_transform . a;
-            int32_t vy = (int32_t) t_transform . b;
-            int32_t wx = (int32_t) t_transform . c;
-            int32_t wy = (int32_t) t_transform . d;
+            int32_t vx = OXTRealToInteger<int32_t>(t_transform . a);
+            int32_t vy = OXTRealToInteger<int32_t>(t_transform . b);
+            int32_t wx = OXTRealToInteger<int32_t>(t_transform . c);
+            int32_t wy = OXTRealToInteger<int32_t>(t_transform . d);
             
             int32_t d = OXTGGradientWrapSub(OXTGGradientWrapMul(vy, wx), OXTGGradientWrapMul(vx, wy));
             
@@ -227,7 +227,7 @@ public:
             uint32_t i;
             for (i = 0; i < t_stop_count; i++)
             {
-                m_ramp[i].offset = (uint32_t) (t_ramp->GetStops()[i] * STOP_INT_MAX);
+                m_ramp[i].offset = OXTRealToInteger<uint32_t>(t_ramp->GetStops()[i] * STOP_INT_MAX);
                 m_ramp[i].color = t_ramp->GetColors()[i];
                 
                 if (i != 0)
