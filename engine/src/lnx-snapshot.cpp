@@ -52,7 +52,7 @@ static bool OXTX11HasPictureOfScreen(x11::Display *p_display, x11::Window p_root
     gdk_error_trap_push();
     x11::XImage *t_pixel;
     t_pixel = x11::XGetImage(p_display, p_root, 0, 0, 1, 1, AllPlanes, ZPixmap);
-    gdk_error_trap_pop();
+    OXTLinuxForgetTrappedErrors();
     if (t_pixel == NULL)
         return false;
 
@@ -606,7 +606,7 @@ static x11::Window OXTX11FindWindowAt(GdkDisplay *p_display, x11::Window p_root,
     OXTAutoArray<OXTX11WindowOnScreen> t_windows;
     gdk_error_trap_push();
     OXTX11GetWindowsOnScreen(p_display, p_root, t_windows);
-    gdk_error_trap_pop();
+    OXTLinuxForgetTrappedErrors();
 
     for (uindex_t i = t_windows.Size(); i > 0; i--)
     {
@@ -648,7 +648,7 @@ static OXTImageBitmap *OXTX11GetImageOfWindows(GdkDisplay *p_display, x11::Windo
     for (uindex_t i = 0; i < t_windows.Size(); i++)
         OXTX11DrawWindow(x11::gdk_x11_display_get_xdisplay(p_display), t_windows[i], p_area, t_image);
 
-    gdk_error_trap_pop();
+    OXTLinuxForgetTrappedErrors();
 
     // (the alpha has done what it was for)
     r_is_ours = true;

@@ -37,6 +37,15 @@ namespace x11
 // in an engine without windows
 GdkDisplay *OXTLinuxGetDisplay(void);
 
+// Ends what gdk_error_trap_push began, where it does not matter what went wrong
+// meanwhile (a window of another program is gone, say). GTK 3 has the compiler
+// ask for a look at the number of the error.
+static inline void OXTLinuxForgetTrappedErrors(void)
+{
+	gint t_error = gdk_error_trap_pop();
+	(void)t_error;
+}
+
 typedef struct
 {
 	long	flags;

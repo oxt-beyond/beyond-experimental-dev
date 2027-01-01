@@ -400,5 +400,5 @@ void OXTLinuxTakeKeyboardFrom(GdkWindow *p_layer, GdkWindow *p_window)
     if (t_window == t_layer)
         x11::XSetInputFocus(t_display, x11::gdk_x11_drawable_get_xid(p_window), RevertToParent, CurrentTime);
     gdk_flush();
-    gdk_error_trap_pop();
+    OXTLinuxForgetTrappedErrors();
 }

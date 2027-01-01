@@ -93,7 +93,7 @@ static bool focus_window_is_ours(GdkDisplay *p_display, x11::Window p_window)
         t_window = t_parent;
     }
     gdk_flush();
-    gdk_error_trap_pop();
+    OXTLinuxForgetTrappedErrors();
     
     return t_ours;
 }
@@ -625,7 +625,7 @@ void OXTScreenDC::HandleButtonPress(const GdkEventButton& p_event)
             gdk_error_trap_push();
             x11::XSetInputFocus(t_xdisplay, x11::gdk_x11_drawable_get_xid(t_mousestack->getwindow()), RevertToParent, p_event.time);
             gdk_flush();
-            gdk_error_trap_pop();
+            OXTLinuxForgetTrappedErrors();
         }
     }
     

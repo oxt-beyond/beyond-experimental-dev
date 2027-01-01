@@ -397,8 +397,12 @@ jobs:
       - name: Build
         id: build
         run: |
-          make -C build-linux-"$ARCH"-gtk3/livecode LiveCode-all debug-symbols BUILDTYPE=Release -j"$(nproc)"
-          make -C build-linux-"$ARCH"-gtk3/livecode default BUILDTYPE=Release -j"$(nproc)"
+          # (-Otarget: what a compiler prints stays together, for the check of
+          # its warnings below)
+          make -C build-linux-"$ARCH"-gtk3/livecode LiveCode-all debug-symbols BUILDTYPE=Release -Otarget -j"$(nproc)" 2>&1 \
+            | tee "$RUNNER_TEMP/build-output.log"
+          make -C build-linux-"$ARCH"-gtk3/livecode default BUILDTYPE=Release -Otarget -j"$(nproc)" 2>&1 \
+            | tee -a "$RUNNER_TEMP/build-output.log"
 
       - name: Verify build output
         run: |
@@ -521,6 +525,12 @@ jobs:
       - name: What the engine's files need of each other
         if: matrix.arch == 'x86_64'
         run: python3 tools/ci/engine_links.py check --build build-linux-"$ARCH"-gtk3/livecode
+
+      # The list is the one of the GTK 2 build: what only this build compiles
+      # has no warnings. What to do about a new one is at the top of the script.
+      - name: No new compiler warnings
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.arch == 'x86_64' }}
+        run: python3 tools/ci/compiler_warnings.py check --system linux --log "$RUNNER_TEMP/build-output.log"
 
       - name: IDE compile check (repository)
         timeout-minutes: 20
