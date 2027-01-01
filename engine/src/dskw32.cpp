@@ -128,7 +128,8 @@ OXTStringRef OXTWindowsGetCommandLine(void)
 
 void OXTWindowsSetCommandLine(LPCWSTR p_command_line)
 {
-	/* UNCHECKED */ OXTStringCreateWithWString(p_command_line, s_command_line);
+	// (Windows makes none of more than 32,767 characters)
+	OXTMust(OXTStringCreateWithWString(p_command_line, s_command_line));
 }
 
 void OXTWindowsForgetCommandLine(void)
@@ -316,7 +317,11 @@ bool dns_servers_from_registry(OXTListRef& r_list)
 static void OXTS_do_launch(OXTStringRef p_document)
 {
 	OXTAutoStringRefAsWString t_document_wstr;
-	/* UNCHECKED */ t_document_wstr.Lock(p_document);
+	if (!t_document_wstr.Lock(p_document))
+	{
+		OXTScriptResultSet("no memory");
+		return;
+	}
 	
 	// MW-2011-02-01: [[ Bug 9332 ]] Adjust the 'show' hint to normal to see if that makes
 	//   things always appear on top...
@@ -363,7 +368,8 @@ struct OXTWindowsSystemService: public OXTWindowsRegistry
     virtual bool OXTISendString(OXTStringRef p_command, OXTStringRef& r_result, bool& r_error)
     {
         OXTAutoStringRefAsWString t_command_wstr;
-		/* UNCHECKED */ t_command_wstr.Lock(p_command);
+		if (!t_command_wstr.Lock(p_command))
+			return false;
 		
 		DWORD t_error_code;
         WCHAR t_buffer[256];
@@ -425,6 +431,7 @@ struct OXTWindowsDesktop: public OXTWindowsProcesses, public OXTWindowsSystemSer
 		t_key = OXTSTR("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings\\ProxyEnable");
         OXTAutoStringRef t_type, t_error;
         OXTAutoValueRef t_value;
+        // (A value that isn't there is no proxy)
         OXTS_query_registry(t_key, &t_value, &t_type, &t_error);
         
         OXTAutoNumberRef t_enabled;
@@ -440,8 +447,8 @@ struct OXTWindowsDesktop: public OXTWindowsProcesses, public OXTWindowsSystemSer
 			if (*t_value2 != nil && !OXTValueIsEmpty(*t_value2))
 			{
 				OXTAutoStringRef t_http_proxy;
-				/* UNCHECKED */ ctxt . ConvertToString(*t_value2, &t_http_proxy);
-				OXTNetworkSetHttpProxy(ctxt, *t_http_proxy);
+				if (ctxt . ConvertToString(*t_value2, &t_http_proxy))
+					OXTNetworkSetHttpProxy(ctxt, *t_http_proxy);
 			}
 		}
 
@@ -524,7 +531,7 @@ struct OXTWindowsDesktop: public OXTWindowsProcesses, public OXTWindowsSystemSer
 			return true;
 		}
         
-        char *buffer = new (nothrow) char[MAXHOSTNAMELEN + 1];
+        char buffer[MAXHOSTNAMELEN + 1] = "";
         gethostname(buffer, MAXHOSTNAMELEN);
 		buffer[MAXHOSTNAMELEN] = '\0';
         return OXTStringFormat(r_address, "%s:%@", buffer, OXTStartupGetEnginePath());

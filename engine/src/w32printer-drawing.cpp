@@ -37,6 +37,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "w32dc.h"
 #include "w32printer-drawing.h"
+#include "nomemory.h"
 
 ///////////////////////////////////////////////////////////////////////////////
 
@@ -414,23 +415,26 @@ static void OXTGDIDrawText(HDC p_dc, OXTMark *p_mark)
 	f = OXTFontGetFontStruct(p_mark -> text . font);
 
 	OXTAutoStringRef t_text;
+	bool t_has_text;
 	if (p_mark -> text . unicode_override)
-		/* UNCHECKED */ OXTStringCreateWithChars((const unichar_t *)p_mark -> text . data, p_mark -> text . length, &t_text);
+		t_has_text = OXTStringCreateWithChars((const unichar_t *)p_mark -> text . data, p_mark -> text . length, &t_text);
 	else
-		/* UNCHECKED */ OXTStringCreateWithNativeChars((const char_t *)p_mark -> text . data, p_mark -> text . length, &t_text);
+		t_has_text = OXTStringCreateWithNativeChars((const char_t *)p_mark -> text . data, p_mark -> text . length, &t_text);
+
+	OXTAutoStringRefAsWString t_chars;
+	if (!t_has_text || !t_chars . Lock(*t_text))
+	{
+		OXTNoMemoryTellScript();
+		return;
+	}
 
 	int t_scale;
 	t_scale = f -> printer ? 1 : TEXT_SCALE;
 
-	OXTAutoStringRefAsWString t_chars;
 	HFONT t_font;
 	t_font = OXTGDICreateTextFont(f, t_scale);
-	if (t_font == nil || *t_text == nil || !t_chars . Lock(*t_text))
-	{
-		if (t_font != nil)
-			DeleteObject(t_font);
+	if (t_font == nil)
 		return;
-	}
 
 	POINT t_origin;
 	SIZE t_extent;
@@ -609,10 +613,12 @@ void OXTGDIMetaContext::domark(OXTMark *p_mark)
 
 		case MARK_TYPE_POLYGON:
 		{
-			POINT *t_points;
-			t_points = new (nothrow) POINT[p_mark -> polygon . count];
-			if (t_points == NULL)
+			OXTAutoArray<POINT> t_points;
+			if (!t_points . New(p_mark -> polygon . count))
+			{
+				OXTNoMemoryTellScript();
 				break;
+			}
 
 			for(uint4 t_vertex = 0; t_vertex < p_mark -> polygon . count; ++t_vertex)
 			{
@@ -622,11 +628,9 @@ void OXTGDIMetaContext::domark(OXTMark *p_mark)
 					
 			// OXT-Beyond: the line around a closed polygon is closed as well
 			if (p_mark -> stroke != NULL && !p_mark -> polygon . closed)
-				Polyline(t_dc, t_points, p_mark -> polygon . count);
+				Polyline(t_dc, t_points . Ptr(), p_mark -> polygon . count);
 			else
-				Polygon(t_dc, t_points, p_mark -> polygon . count);
-
-			delete[] t_points;
+				Polygon(t_dc, t_points . Ptr(), p_mark -> polygon . count);
 		}
 		break;
 
@@ -681,14 +685,16 @@ void OXTGDIMetaContext::domark(OXTMark *p_mark)
 			// Work out source/dst sizes and decompressed bitmap
 			HBITMAP t_src_bitmap = nil;
 			HBITMAP t_src_mask = nil;
-			uint32_t t_src_width, t_src_height, t_dst_width, t_dst_height;
+			uint32_t t_src_width = 0, t_src_height = 0, t_dst_width, t_dst_height;
 
 			int32_t t_src_x = p_mark->image.dx - p_mark->image.sx;
 			int32_t t_src_y = p_mark->image.dy - p_mark->image.sy;
 
 			if (p_mark->image.descriptor.image != nil)
 			{
-				/* UNCHECKED */ OXTGImageSplitHBITMAPWithMask(t_src_dc, p_mark->image.descriptor.image, t_src_bitmap, t_src_mask);
+				// (A printer that takes the JPEG data itself can do without the bitmap)
+				if (!OXTGImageSplitHBITMAPWithMask(t_src_dc, p_mark->image.descriptor.image, t_src_bitmap, t_src_mask))
+					t_src_bitmap = nil;
 				t_src_width = OXTGImageGetWidth(p_mark->image.descriptor.image);
 				t_src_height = OXTGImageGetHeight(p_mark->image.descriptor.image);
 			}
@@ -739,7 +745,12 @@ void OXTGDIMetaContext::domark(OXTMark *p_mark)
 				}
 			}
 			
-			if (!t_handled)
+			if (!t_handled && t_src_bitmap == nil)
+			{
+				if (OXTNoMemoryIsWhy())
+					OXTNoMemoryTellScript();
+			}
+			else if (!t_handled)
 			{
 				HGDIOBJ t_old_bitmap;
 				t_old_bitmap = SelectObject(t_src_dc, t_src_bitmap);
@@ -803,15 +814,21 @@ void OXTGDIMetaContext::domark(OXTMark *p_mark)
 			// draw the pattern image into a bitmap
 			HBITMAP t_pattern = nil;
 			void *t_bits = nil;
-			/* UNCHECKED */ create_temporary_dib(t_src_dc, t_width, t_height, t_pattern, t_bits);
 			OXTGContextRef t_context = nil;
-			/* UNCHECKED */ OXTGContextCreateWithPixels(t_width, t_height, t_width * sizeof(uint32_t), t_bits, true, t_context);
+			bool t_has_tile;
+			t_has_tile = create_temporary_dib(t_src_dc, t_width, t_height, t_pattern, t_bits) &&
+				OXTGContextCreateWithPixels(t_width, t_height, t_width * sizeof(uint32_t), t_bits, true, t_context);
 
-			// IM-2013-08-14: [[ ResIndependence ]] Apply pattern scale factor
-			// MM-2014-01-27: [[ UpdateImageFilters ]] Updated to use new libgraphics image filter types (was nearest).
-			OXTGContextSetFillPattern(t_context, t_image, t_transform, kOXTGImageFilterNone);
-			OXTGContextAddRectangle(t_context, OXTGRectangleMake(0, 0, t_width, t_height));
-			OXTGContextFill(t_context);
+			if (t_has_tile)
+			{
+				// IM-2013-08-14: [[ ResIndependence ]] Apply pattern scale factor
+				// MM-2014-01-27: [[ UpdateImageFilters ]] Updated to use new libgraphics image filter types (was nearest).
+				OXTGContextSetFillPattern(t_context, t_image, t_transform, kOXTGImageFilterNone);
+				OXTGContextAddRectangle(t_context, OXTGRectangleMake(0, 0, t_width, t_height));
+				OXTGContextFill(t_context);
+			}
+			else
+				OXTNoMemoryTellScript();
 
 			OXTGContextRelease(t_context);
 
@@ -832,7 +849,7 @@ void OXTGDIMetaContext::domark(OXTMark *p_mark)
 				y += t_height;
 
 			SelectObject(t_src_dc, t_pattern);
-			for(; y < t_clip . bottom; y += t_height)
+			for(; t_has_tile && y < t_clip . bottom; y += t_height)
 				for(int32_t tx = x; tx < t_clip . right; tx += t_width)
 					BitBlt(m_dc, tx, y, t_width, t_height, t_src_dc, 0, 0, SRCCOPY);
 

@@ -98,18 +98,6 @@ OXTScreenDC::~OXTScreenDC()
 	showtaskbar();
 	while (opened)
 		close(True);
-	if (ncolors != 0)
-	{
-		uint2 i;
-		for (i = 0 ; i < ncolors ; i++)
-		{
-			if (colornames[i] != NULL)
-				OXTValueRelease(colornames[i]);
-		}
-		delete colors;
-		delete colornames;
-		delete allocs;
-	}
 	while (pendingevents != NULL)
 	{
 		OXTEventnode *tptr =(OXTEventnode *)pendingevents->remove(pendingevents);
@@ -308,18 +296,15 @@ int32_t OXTScreenDC::getcursorextentbelowhotspot(void)
 		HDC t_dc;
 		t_dc = GetDC(NULL);
 
-		bool *t_rows;
-		t_rows = nil;
-		uint8_t *t_mask_bits;
-		t_mask_bits = nil;
-		uint32_t *t_colour_bits;
-		t_colour_bits = nil;
+		OXTAutoArray<bool> t_rows;
+		OXTAutoArray<uint8_t> t_mask_bits;
+		OXTAutoArray<uint32_t> t_colour_bits;
 		int32_t t_stride;
 		t_stride = ((t_width + 31) / 32) * 4;
 
 		if (t_dc != NULL && t_height > 0 &&
-			OXTMemoryNewArray(t_height, t_rows) &&
-			OXTMemoryNewArray(t_stride * t_mask_rows, t_mask_bits))
+			t_rows . New(t_height) &&
+			t_mask_bits . New(t_stride * t_mask_rows))
 		{
 			struct
 			{
@@ -335,13 +320,13 @@ int32_t OXTScreenDC::getcursorextentbelowhotspot(void)
 			t_mask_info . header . biCompression = BI_RGB;
 
 			bool t_have_mask;
-			t_have_mask = GetDIBits(t_dc, t_icon . hbmMask, 0, t_mask_rows, t_mask_bits, (BITMAPINFO *)&t_mask_info, DIB_RGB_COLORS) == t_mask_rows;
+			t_have_mask = GetDIBits(t_dc, t_icon . hbmMask, 0, t_mask_rows, t_mask_bits . Ptr(), (BITMAPINFO *)&t_mask_info, DIB_RGB_COLORS) == t_mask_rows;
 
 			// An alpha cursor's own alpha says best what shows; its AND mask
 			// may leave the whole square drawn.
 			bool t_have_alpha;
 			t_have_alpha = false;
-			if (!t_monochrome && OXTMemoryNewArray(t_width * t_height, t_colour_bits))
+			if (!t_monochrome && t_colour_bits . New(t_width * t_height))
 			{
 				BITMAPINFO t_colour_info;
 				memset(&t_colour_info, 0, sizeof(t_colour_info));
@@ -351,7 +336,7 @@ int32_t OXTScreenDC::getcursorextentbelowhotspot(void)
 				t_colour_info . bmiHeader . biPlanes = 1;
 				t_colour_info . bmiHeader . biBitCount = 32;
 				t_colour_info . bmiHeader . biCompression = BI_RGB;
-				if (GetDIBits(t_dc, t_icon . hbmColor, 0, t_height, t_colour_bits, &t_colour_info, DIB_RGB_COLORS) == t_height)
+				if (GetDIBits(t_dc, t_icon . hbmColor, 0, t_height, t_colour_bits . Ptr(), &t_colour_info, DIB_RGB_COLORS) == t_height)
 					for (int32_t i = 0; i < t_width * t_height && !t_have_alpha; i++)
 						t_have_alpha = (t_colour_bits[i] >> 24) != 0;
 			}
@@ -378,7 +363,7 @@ int32_t OXTScreenDC::getcursorextentbelowhotspot(void)
 				}
 
 				int32_t t_screen_extent;
-				t_screen_extent = OXTTooltipCursorExtentFromRows(t_rows, t_height, (int32_t)t_icon . yHotspot);
+				t_screen_extent = OXTTooltipCursorExtentFromRows(t_rows . Ptr(), t_height, (int32_t)t_icon . yHotspot);
 				if (t_screen_extent > 0)
 				{
 					OXTRectangle t_rect;
@@ -388,9 +373,6 @@ int32_t OXTScreenDC::getcursorextentbelowhotspot(void)
 			}
 		}
 
-		OXTMemoryDeleteArray(t_colour_bits);
-		OXTMemoryDeleteArray(t_mask_bits);
-		OXTMemoryDeleteArray(t_rows);
 		if (t_dc != NULL)
 			ReleaseDC(NULL, t_dc);
 	}

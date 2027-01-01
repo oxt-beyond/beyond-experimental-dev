@@ -137,11 +137,7 @@ bool OXTWin32QueryActCtxSettings(const unichar_t *p_settings_name, unichar_t *&r
 	BOOL t_result;
 	SIZE_T t_size;
 
-	unichar_t *t_buffer;
-	t_buffer = NULL;
-
-	uint32_t t_buffer_size;
-	t_buffer_size = 0;
+	OXTAutoArray<unichar_t> t_buffer;
 
 	t_success = OXTWin32QueryActCtxSettingsW(t_result, 0, NULL, NULL, p_settings_name, NULL, 0, &t_size);
 
@@ -154,21 +150,17 @@ bool OXTWin32QueryActCtxSettings(const unichar_t *p_settings_name, unichar_t *&r
 	}
 
 	if (t_success)
-	{
-		t_buffer_size = t_size;
-		t_success = OXTMemoryNewArray(t_buffer_size, t_buffer);
-	}
+		t_success = t_buffer . New(t_size);
 
 	if (t_success)
-		t_success = OXTWin32QueryActCtxSettingsW(t_result, 0, NULL, NULL, p_settings_name, t_buffer, t_buffer_size, &t_size);
+		t_success = OXTWin32QueryActCtxSettingsW(t_result, 0, NULL, NULL, p_settings_name, t_buffer . Ptr(), t_buffer . Size(), &t_size);
 
 	if (t_success)
 		t_success = t_result != FALSE;
 
+	uindex_t t_count;
 	if (t_success)
-		r_value = t_buffer;
-	else
-		OXTMemoryDeleteArray(t_buffer);
+		t_buffer . Take(r_value, t_count);
 
 	return t_success;
 }
