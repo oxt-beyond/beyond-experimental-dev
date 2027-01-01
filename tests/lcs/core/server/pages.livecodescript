@@ -492,6 +492,80 @@ on TestServerPageOfSession
    TestAssertIs "an id that is no name of a file is not taken", length(Said(tAnswer, "id")), 32
 end TestServerPageOfSession
 
+-- What the page counts for the visitor pName, whose session has that id
+private function CountFor pName
+   local tRequest
+   put "LCSESSION=" & pName into tRequest["HTTP_COOKIE"]
+   return Said(AnswerOf("count.lc", tRequest), "count")
+end CountFor
+
+-- A number of a file of sessions, and a text with its length before it
+private function SessionNumber pNumber
+   return binaryEncode("I", pNumber)
+end SessionNumber
+
+private function SessionText pText
+   return SessionNumber(length(pText)) & pText
+end SessionText
+
+-- The visitor "one" has asked twice, and then the list of the sessions, which was pList, is damaged
+private command CheckDamagedList pKind, pList, pDamaged, pCount
+   local tFolder
+   put sFolder & "/sessions/" into tFolder
+   put pList into url ("binfile:" & tFolder & "lcsessions.idx")
+   delete file tFolder & "127.0.0.1_one"
+   get CountFor("one")
+   get CountFor("one")
+   put pDamaged into url ("binfile:" & tFolder & "lcsessions.idx")
+   TestAssertIs "a list" && pKind, CountFor("one"), pCount
+   TestAssertIs "and the page after that," && pKind, CountFor("one"), pCount + 1
+end CheckDamagedList
+
+on TestServerPageOfDamagedSessions
+   -- a disk that is full while a session is written leaves files that are cut off
+   local tFolder, tIndex, tFile
+   put sFolder & "/sessions/" into tFolder
+   WritePage "count.lc", "<?lc|" & \
+         "set the sessionSavePath to ~" & sFolder & "/sessions~|" & \
+         "start session|" & \
+         "add 1 to $_SESSION[~count~]|" & \
+         "put ~count=~ & $_SESSION[~count~] & ~;~ & return|" & \
+         "stop session|" & \
+         "?>"
+   TestAssertIs "a visitor", CountFor("one"), "1"
+   TestAssertIs "and another one", CountFor("two"), "1"
+   put url ("binfile:" & tFolder & "lcsessions.idx") into tIndex
+
+   put byte 1 to -2 of tIndex into url ("binfile:" & tFolder & "lcsessions.idx")
+   TestAssertIs "a list that is cut off keeps what is before that", CountFor("one"), "2"
+   TestAssertIs "and the rest begins anew", CountFor("two"), "1"
+   TestAssertIs "once", CountFor("two"), "2"
+
+   CheckDamagedList "cut off in its first number", tIndex, byte 1 to 3 of tIndex, 1
+   CheckDamagedList "with an address that is cut off", tIndex, \
+         SessionNumber(1) & SessionText("one") & SessionNumber(1000000) & "127", 1
+   CheckDamagedList "with a name of 4 billion letters", tIndex, \
+         SessionNumber(1) & SessionNumber(4294967295) & byte 9 to -1 of tIndex, 1
+   CheckDamagedList "that says it has more sessions than there are", tIndex, \
+         SessionNumber(100000000) & byte 5 to -1 of tIndex, 3
+
+   put url ("binfile:" & tFolder & "127.0.0.1_one") into tFile
+   put byte 1 to -2 of tFile into url ("binfile:" & tFolder & "127.0.0.1_one")
+   TestAssertIs "a session whose own file is cut off begins anew", CountFor("one"), "1"
+   TestAssertIs "and goes on", CountFor("one"), "2"
+   -- (after its length there is what kind of a value it is)
+   put numToByte(99) into byte 5 of tFile
+   put tFile into url ("binfile:" & tFolder & "127.0.0.1_one")
+   TestAssertIs "so does one whose file has something else in it", CountFor("one"), "1"
+   TestAssertIs "which goes on too", CountFor("one"), "2"
+
+   -- a list that no engine wrote
+   put SessionNumber(1) & SessionText("eve") & SessionText("127.0.0.1") & SessionText("../outside") & \
+         binaryEncode("d", the seconds + 1000) into url ("binfile:" & tFolder & "lcsessions.idx")
+   TestAssertIs "a session that has a file of another name begins anew", CountFor("eve"), "1"
+   TestAssert "and is not in that file", there is not a file (sFolder & "/outside")
+end TestServerPageOfDamagedSessions
+
 on TestServerPageOfSessionSettings
    local tAnswer, tRequest, tFiles, tDefault
    WritePage "settings.lc", "<?lc|" & \
