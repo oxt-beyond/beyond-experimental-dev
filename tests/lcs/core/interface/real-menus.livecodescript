@@ -140,6 +140,22 @@ on TestPulldownMenus
    TestAssertIs "into the menus in it and out again", WhatWasSaid(), "mouseDown 1 File, mouseDown 1 Edit, mouseDown 1 View, mouseDown 1 Edit, mouseDown 1 File"
 end TestPulldownMenus
 
+-- keys that have a name, alone and with others
+on TestKeysWithANameInAMenu
+   set the defaultStack to "RealMenus"
+   MakeMenu "Go", "pulldown", "20,20,80,45", "Again/F5" & return & "Back/Control Left" & return & "No key/F99" & return & "Last/Shift Control Delete"
+   group button "Go"
+   set the name of the last group to "bar"
+   UseMouse Opened("50,32") & "wait 300;" && Over("60,58") & "; wait 20; down 1; up 1; wait 50"
+   TestAssertIs "picked with the mouse", WhatWasSaid(), "mouseDown 1 Go, menuPick Again Go Go, mouseUp 1 Go"
+   UseMouse "key F5; wait 50"
+   TestAssertIs "with its key", WhatWasSaid(), "menuPick Again Go"
+   UseMouse "press Control_L; key Left; release Control_L; wait 50"
+   TestAssertIs "with two", WhatWasSaid(), "menuPick Back Go"
+   UseMouse "key Left; wait 50"
+   TestAssertIs "one of them is not enough", WhatWasSaid(), empty
+end TestKeysWithANameInAMenu
+
 on TestPopupMenus
    set the defaultStack to "RealMenus"
    MakeMenu "p", "popup", "20,20,80,45", "New" & return & "Open/O" & return & "-" & return & "Recent" & return & tab & "a" & return & tab & "b"
@@ -190,6 +206,24 @@ on TestTabs
    UseMouse Over("45,32") & "; down 2; up 2; down 3; up 3; wait 20"
    TestAssertIs "other buttons", WhatWasSaid() && the menuHistory of button "t", "mouseDown 2 t, mouseUp 2 t, mouseDown 3 t, mouseUp 3 t 2"
 end TestTabs
+
+-- in this look a tab is chosen when the mouse is let go over it
+on TestTabsThatAreChosenWhenTheMouseIsLetGo
+   local tLook
+   set the defaultStack to "RealMenus"
+   put the lookAndFeel into tLook
+   set the lookAndFeel to "Macintosh"
+   MakeMenu "t", "tabbed", "20,20,340,145", "one" & return & "two" & return & "(three" & return & "four"
+   UseMouse Over("85,30") & "; down 1; wait 50"
+   TestAssertIs "pressed", WhatWasSaid() && the menuHistory of button "t", "mouseDown 1 t 1"
+   UseMouse "up 1; wait 50"
+   TestAssertIs "and let go", WhatWasSaid() && the menuHistory of button "t", "menuPick two one t, mouseUp 1 t 2"
+   UseMouse Over("40,30") & "; down 1; wait 50;" && Over("85,30") & "; wait 20; up 1; wait 50"
+   TestAssertIs "let go over another", WhatWasSaid() && the menuHistory of button "t", "mouseDown 1 t, mouseUp 1 t 2"
+   UseMouse Over("130,30") & "; down 1; up 1; wait 50"
+   TestAssertIs "one that is disabled", WhatWasSaid() && the menuHistory of button "t", "mouseDown 1 t, mouseUp 1 t 2"
+   set the lookAndFeel to tLook
+end TestTabsThatAreChosenWhenTheMouseIsLetGo
 
 on TestLongMenus
    local tText, i, tFirst

@@ -329,11 +329,14 @@ bool OXTField::visit_children(OXTObjectVisitorOptions p_options, uint32_t p_part
 			//   1) it is shared and its id is 0
 			//   2) the requested part is non-zero and the fdata's id matches it
 			//   3) the requested part is zero.
+			// OXT-Beyond: (it was asked of the first one of them each time. So the
+			//   text of a card that wasn't shown, or one that was made shared later,
+			//   was copied or saved without its fonts, sizes and styles)
 			bool t_include;
 			if (getflag(F_SHARED_TEXT))
-				t_include = fdata -> getid() == 0;
+				t_include = t_fdata -> getid() == 0;
 			else if (p_part != 0)
-				t_include = fdata -> getid() == p_part;
+				t_include = t_fdata -> getid() == p_part;
 			else
 				t_include = true;
 
@@ -355,7 +358,7 @@ bool OXTField::visit_children(OXTObjectVisitorOptions p_options, uint32_t p_part
 
 			t_fdata = t_fdata -> next();
 		}
-		while(t_fdata != fdata);
+		while(t_continue && t_fdata != fdata);
 	}
 
 	return t_continue;
@@ -1816,6 +1819,16 @@ void OXTField::resetfontindex(OXTStack *oldstack)
 
 	if (fdata != NULL)
 	{
+		// OXT-Beyond: (the first one is for the card that was shown last. When the
+		//   text was made shared later, and the field not shown since, that is not
+		//   the shared one, and the copy was empty)
+		if (flags & F_SHARED_TEXT)
+		{
+			OXTCdata *t_shared = getcarddata(fdata, 0, False);
+			if (t_shared != NULL)
+				t_shared->totop(fdata);
+		}
+
 		OXTCdata *fptr = fdata;
 		OXTCdata *tptr = fptr->remove(fptr);
 		
