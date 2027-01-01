@@ -51,19 +51,18 @@ private:
 	bool m_allow_new_window;
 	bool m_send_advanced_messages;
 	int m_instance_id;
+	bool m_is_closed = false;
 
-	bool SetJavaScriptHandlerEnabled(const CefString &p_handler, bool p_enabled);
+	void SetJavaScriptHandlerEnabled(const char *p_handler, bool p_enabled);
 
-	void WaitOnResult(void);
-	bool GetMessageResult(CefProcessId p_target, CefRefPtr<CefProcessMessage> p_message, const OXTCefMessageResult *&r_result);
-	bool EvalJavaScript(const CefString &p_script, const OXTCefMessageResult *&r_result);
-
-	bool EvalJavaScript(const CefString &p_script, CefString &r_value);
-	bool EvalJavaScript(const CefString &p_script, int &r_value);
-
-	bool WaitOnResultString(CefString &r_result);
+	// OXT-Beyond: these wait for the page, and other handlers run meanwhile. They
+	// end without an answer when the page goes away or the browser is closed
+	bool GetMessageResult(CefProcessId p_target, CefRefPtr<CefProcessMessage> p_message, CefRefPtr<OXTCefMessageResult> &r_result);
 	bool GetMessageResultString(CefProcessId p_target, CefRefPtr<CefProcessMessage> p_message, CefString &r_result);
 
+	bool EvalJavaScript(const CefString &p_script, CefRefPtr<OXTCefMessageResult> &r_result);
+	bool EvalJavaScript(const CefString &p_script, CefString &r_value);
+	bool EvalJavaScript(const CefString &p_script, int &r_value);
 
 
 public:
@@ -73,6 +72,8 @@ public:
 public:
 	OXTCefBrowserBase();
 	virtual ~OXTCefBrowserBase(void);
+
+	void Close(void) override;
 
 	bool Initialize();
 

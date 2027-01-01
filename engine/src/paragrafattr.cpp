@@ -594,13 +594,6 @@ uint32_t OXTParagraph::gettextalign(void) const
 	return kOXTParagraphTextAlignLeft;
 }
 
-uint32_t OXTParagraph::getliststyle(void) const
-{
-	if (attrs != nil && (attrs -> flags & PA_HAS_LIST_STYLE) != 0)
-		return attrs -> list_style;
-	return kOXTParagraphListStyleNone;
-}
-
 bool OXTParagraph::haslistindex(void) const
 {
 	return attrs != nil && (attrs -> flags & PA_HAS_LIST_INDEX) != 0;
@@ -610,92 +603,6 @@ uint32_t OXTParagraph::getlistindex(void) const
 {
 	if (attrs != nil && (attrs -> flags & PA_HAS_LIST_INDEX) != 0)
 		return attrs -> list_index;
-	return 0;
-}
-
-uint32_t OXTParagraph::getlistdepth(void) const
-{
-	if (attrs != nil && (attrs -> flags & PA_HAS_LIST_STYLE) != 0)
-		return attrs -> list_depth;
-	return 0;
-}
-
-// A space above or below a paragraph, of which 16 bits are kept. Scripts can set up to 65535
-// pixels. And a text with styles, such as html, can have a few pixels less than none, with
-// which a paragraph overlaps the one beside it: what is far below nothing is a large space.
-static int32_t OXTParagraphGetSpace(int16_t p_space)
-{
-	return p_space < -1000 ? p_space + 65536 : p_space;
-}
-
-int32_t OXTParagraph::getspaceabove(void) const
-{
-	if (attrs != nil && (attrs -> flags & PA_HAS_SPACE_ABOVE) != 0)
-		return OXTParagraphGetSpace(attrs -> space_above);
-	return 0;
-}
-
-int32_t OXTParagraph::getspacebelow(void) const
-{
-	if (attrs != nil && (attrs -> flags & PA_HAS_SPACE_BELOW) != 0)
-		return OXTParagraphGetSpace(attrs -> space_below);
-	return 0;
-}
-
-int32_t OXTParagraph::getborderwidth(void) const
-{
-	if (attrs != nil && (attrs -> flags & PA_HAS_BORDER_WIDTH) != 0)
-		return attrs -> border_width;
-	return 0;
-}
-
-int32_t OXTParagraph::getpadding(void) const
-{
-	if (attrs != nil && (attrs -> flags & PA_HAS_PADDING) != 0)
-		return attrs -> padding;
-	return 0;
-}
-
-// MW-2012-03-19: [[ Bug 10069 ]] The horizontal padding is a function of the leftMargin
-//   of the field if the padding and vgrid props are not set on the paragraph but vgrid
-//   is set on the field.
-int32_t OXTParagraph::gethpadding(void) const
-{
-	if (attrs != nil && (attrs -> flags & PA_HAS_PADDING) != 0)
-		return attrs -> padding;
-	if ((attrs == nil || (attrs -> flags & PA_HAS_VGRID) == 0) && parent -> getflag(F_VGRID))
-		return OXTU_max(0, parent -> getleftmargin() - 3);
-	return 0;
-}
-
-// MW-2012-03-19: [[ Bug 10069 ]] The vertical padding always defaults to zero.
-int32_t OXTParagraph::getvpadding(void) const
-{
-	if (attrs != nil && (attrs -> flags & PA_HAS_PADDING) != 0)
-		return attrs -> padding;
-	return 0;
-}
-
-int32_t OXTParagraph::getfirstindent(void) const
-{
-	if (getvgrid())
-		return 0;
-	if (attrs != nil && (attrs -> flags & PA_HAS_FIRST_INDENT) != 0)
-		return attrs -> first_indent;
-	return parent -> getfirstindent();
-}
-
-int32_t OXTParagraph::getleftindent(void) const
-{
-	if (attrs != nil && (attrs -> flags & PA_HAS_LEFT_INDENT) != 0)
-		return attrs -> left_indent;
-	return 0;
-}
-
-int32_t OXTParagraph::getrightindent(void) const
-{
-	if (attrs != nil && (attrs -> flags & PA_HAS_RIGHT_INDENT) != 0)
-		return attrs -> right_indent;
 	return 0;
 }
 
@@ -728,43 +635,6 @@ void OXTParagraph::gettabaligns(intenum_t*& r_tab_aligns, uint16_t& r_tab_count)
     }
     else
         parent -> gettabaligns(r_tab_aligns, r_tab_count);
-}
-
-bool OXTParagraph::getvgrid(void) const
-{
-	if (attrs != nil && (attrs -> flags & PA_HAS_LIST_STYLE) != 0)
-		return false;
-	if (attrs != nil && (attrs -> flags & PA_HAS_VGRID) != 0)
-		return attrs -> vgrid;
-	return (parent -> getflags() & F_VGRID) != 0;
-}
-
-bool OXTParagraph::gethgrid(void) const
-{
-	if (attrs != nil && (attrs -> flags & PA_HAS_HGRID) != 0)
-		return attrs -> hgrid;
-	return (parent -> getflags() & F_HGRID) != 0;
-}
-
-bool OXTParagraph::getdontwrap(void) const
-{
-	if (getvgrid())
-		return true;
-
-	if (attrs != nil && (attrs -> flags & PA_HAS_DONT_WRAP) != 0)
-		return attrs -> dont_wrap;
-
-	return (parent -> getflags() & F_DONT_WRAP) != 0;
-}
-
-// MW-2012-03-05: [[ HiddenText ]] Compute whether the paragraph is hidden or not.
-//   If there are no attributes, its not hidden; otherwise take the value in the
-//   attrs struct.
-bool OXTParagraph::gethidden(void) const
-{
-	if (attrs == nil)
-		return false;
-	return attrs -> hidden;
 }
 
 // MW-2012-02-10: [[ FixedTable ]] Compute the fixed table width (if there is one).

@@ -32,7 +32,6 @@ local sPort, sTimeouts, sReads, sOldInterval, sTickling
 on TestSetup
    -- a browser's page cannot listen on a socket
    TestSkipIf "platform", "HTML5"
-   TestSkipIf "environment", "server"
    put the socketTimeoutInterval into sOldInterval
    put 0 into sTimeouts
    put 0 into sReads

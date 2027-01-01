@@ -123,8 +123,8 @@ typedef struct _Streamnode
 	// come to the end of its output (the result "eof"). With the
 	// closeEndedProcesses set, IO_cleanprocesses then drops it.
 	bool read_to_end;
-	// OXT-Beyond: the process has ended, and its output is still to be told so
-	// (dskunxprocesstable.h)
+	// OXT-Beyond: on Linux and macOS, true from when its end was noticed until
+	// the end that a read came to before that is forgotten (dskunxprocesstable.h)
 	bool has_just_ended;
 }
 Streamnode;

@@ -252,7 +252,7 @@ protected:
 	virtual void TearDown()
 	{
 		for(const std::string& t_volume : m_volumes)
-			Shell("hdiutil detach -force '" + t_volume + "'");
+			Detach(t_volume);
 		Shell("chmod -R u+rwx '" + m_folder + "'; rm -rf '" + m_folder + "'");
 	}
 
@@ -273,6 +273,21 @@ protected:
 			sleep(2);
 		}
 		return "";
+	}
+
+	// Takes the volume away. (One that has just come can be busy for a while, as the system
+	// looks at what is on it: half a minute is enough on a computer that has much to do. And
+	// one that has gone is gone, whatever hdiutil says.)
+	bool Detach(const std::string& p_volume)
+	{
+		struct stat t_info;
+		for(int t_try = 0; t_try < 15; t_try++)
+		{
+			if (Shell("hdiutil detach -force '" + p_volume + "'") || stat(p_volume.c_str(), &t_info) != 0)
+				return true;
+			sleep(2);
+		}
+		return false;
 	}
 
 	// Files and folders of each kind. (Not one from after 2038: Carbon has a
@@ -915,10 +930,10 @@ TEST_F(MacFiles, AliasesToADiskThatIsNotThereAreLikeCarbons)
 		struct stat t_info;
 		bool t_there = stat((t_volume + "/folder").c_str(), &t_info) == 0;
 		if (t_there)
-			EXPECT_TRUE(Shell("for i in 1 2 3 4 5; do hdiutil detach -force '" + t_volume + "' && exit 0; sleep 1; done; exit 1"));
+			EXPECT_TRUE(Detach(t_volume));
 		return t_path + (t_there ? ", and the disk is there" : ", and no disk");
 	};
-	ASSERT_TRUE(Shell("for i in 1 2 3 4 5; do hdiutil detach -force '" + t_volume + "' && exit 0; sleep 1; done; exit 1"));
+	ASSERT_TRUE(Detach(t_volume));
 	for(const char *t_alias : { "/old0", "/new0", "/old1", "/new1", "/old2", "/new2" })
 	{
 		EXPECT_EQ("(none), and no disk", t_resolve(CarbonResolveAliasSilently, t_alias)) << t_alias;

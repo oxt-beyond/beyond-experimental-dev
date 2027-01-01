@@ -1779,10 +1779,6 @@ Parse_stat OXTFuncref::parse(OXTScriptPoint &sp, Boolean the)
 
 void OXTFuncref::eval_ctxt(OXTExecContext& ctxt, OXTExecValue& r_value)
 {
-    // OXT-Beyond: f(f(f(...
-    if (OXTExecIsTooDeepInAPage(ctxt))
-        return;
-    
     /* Execute the function */
     
     // OXT-Beyond: a part of this function (OXTComref::exec_ctxt)

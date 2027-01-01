@@ -86,6 +86,12 @@ OXTAudioClip::OXTAudioClip(const OXTAudioClip &aref) : OXTObject(aref)
 	loudness = aref.loudness;
 }
 
+size_t OXTAudioClip::getsizeofcopy(size_t& x_largest)
+{
+	x_largest = OXTMax(x_largest, (size_t)size);
+	return OXTObject::getsizeofcopy(x_largest) + size;
+}
+
 OXTAudioClip::~OXTAudioClip()
 {
 	if (getplaying() == this)

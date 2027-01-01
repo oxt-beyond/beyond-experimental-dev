@@ -47,6 +47,11 @@ bool OXTCrypt_rsa_op(bool p_encrypt, bool p_is_public, OXTStringRef p_message_in
 // IM-2014-07-28: [[ Bug 12822 ]] Shared certificate loading function for SSL contexts.
 bool OXTSSLContextLoadCertificates(SSL_CTX *p_context, OXTStringRef *r_error);
 
+#if defined(_LINUX_SERVER)
+// The file with all the certificates that the system trusts, or NULL when it has none
+const char *OXTSSLGetSystemCertificateFile(void);
+#endif
+
 #if defined(TARGET_SUBPLATFORM_ANDROID)
 // MM-2015-06-04: [[ MobileSockets ]] Return true if we should trust the certificates in the given SSL connection.
 bool OXTSSLVerifyCertificate(SSL *ssl, OXTStringRef p_host_name, OXTStringRef &r_error);

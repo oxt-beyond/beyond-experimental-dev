@@ -749,7 +749,11 @@ bool OXTThemeDraw(OXTGContextRef p_context, OXTThemeDrawType p_type, OXTThemeDra
 	CGContextTranslateCTM(t_cgcontext, 0, t_bitmap -> height);
 	CGContextScaleCTM(t_cgcontext, t_scale, -t_scale);
 	CGContextTranslateCTM(t_cgcontext, -t_dest . x, -t_dest . y);
-	OXTMacThemeDraw(t_cgcontext, p_type, *p_info);
+	// (what AppKit lends for it goes back now, and not only when the handler that has it drawn ends)
+	@autoreleasepool
+	{
+		OXTMacThemeDraw(t_cgcontext, p_type, *p_info);
+	}
 	CGContextRelease(t_cgcontext);
 
 	OXTGRaster t_raster;

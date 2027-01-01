@@ -460,7 +460,7 @@ void OXTButton::close()
 	{
 		if (icons != NULL && icons->curicon != NULL)
 		{
-			icons->curicon->close();
+			icons->curicon->closeshown(false);
 			icons->curicon = NULL;
 		}
 		
@@ -1902,6 +1902,23 @@ OXTControl *OXTButton::clone(Boolean attach, Object_pos p, bool invisible)
 	return newbutton;
 }
 
+size_t OXTButton::getsizeofcopy(size_t& x_largest)
+{
+	size_t t_size = OXTControl::getsizeofcopy(x_largest);
+	if (bdata != NULL)
+	{
+		// (For each card whether it is hilited)
+		OXTCdata *t_data = bdata;
+		do
+		{
+			t_size += 64;
+			t_data = t_data->next();
+		}
+		while (t_data != bdata);
+	}
+	return t_size;
+}
+
 
 OXTControl *OXTButton::findnum(Chunk_term type, uint2 &num)
 {
@@ -3318,7 +3335,7 @@ void OXTButton::reseticon()
 	{
 		if (icons->curicon != NULL)
 		{
-			icons->curicon->close();
+			icons->curicon->closeshown(false);
 			icons->curicon = NULL;
 		}
 		// MW-2009-02-02: [[ Improved image search ]]

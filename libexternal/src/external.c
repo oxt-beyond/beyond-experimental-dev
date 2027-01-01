@@ -107,6 +107,8 @@ enum
     /* V4 */ OPERATION_CONVERT_TO_NATIVE_FROM_UTF8,
 
     /* V5 */ OPERATION_COPY_NATIVE_PATH_OF_MODULE,
+    
+    /* V6 */ OPERATION_RUNLOOP_BREAK_WAIT,
 };
 
 enum
@@ -436,6 +438,22 @@ void RunloopWait(int *r_success)
 	}
 
 	t_result = (s_operations[OPERATION_RUNLOOP_WAIT])(NULL, NULL, NULL, r_success);
+	if (t_result != NULL)
+		s_delete(t_result);
+}
+
+// OXT-Beyond: (an engine from before this function says that it has none)
+void RunloopBreakWait(int *r_success)
+{
+	char *t_result;
+
+	if (s_external_interface_version < 6)
+	{
+		*r_success = EXTERNAL_FAILURE;
+		return;
+	}
+
+	t_result = (s_operations[OPERATION_RUNLOOP_BREAK_WAIT])(NULL, NULL, NULL, r_success);
 	if (t_result != NULL)
 		s_delete(t_result);
 }

@@ -144,9 +144,8 @@ on TestAnXPathThatIsNone
    TestAssertIs "one that is", revXMLEvaluateXPath(tTree, "//b"), "/a/b" & return
 end TestAnXPathThatIsNone
 
--- The text of a document in UTF-16, which can only come from a file, ended at its
--- first zero byte: three bytes of it were left. So did what a stylesheet makes
--- when it asks for UTF-16.
+-- The text of a document in UTF-16 ended at its first zero byte: three bytes of
+-- it were left. So did what a stylesheet makes when it asks for UTF-16.
 on TestTextsInUTF16
    local tXML, tEncoding, tPath, tTree, tStylesheet
    put the tempName into tPath
@@ -161,6 +160,10 @@ on TestTextsInUTF16
             replaceText("<a b=`1`>text<c/></a>", "`", quote)
    end repeat
    delete file tPath
+
+   -- a text that was read from such a file still says so
+   put revXMLCreateTree("<?xml version='1.0' encoding='UTF-16'?><a b='1'>text<c/></a>", false, true, false) into tTree
+   TestAssertIs "a text that says that it is in UTF-16", _WithoutDeclaration(revXMLText(tTree, , false)), "<a b=`1`>text<c/></a>"
 
    repeat for each item tEncoding in "UTF-16,UTF-8"
       put "<xsl:stylesheet version='1.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform'>" & \

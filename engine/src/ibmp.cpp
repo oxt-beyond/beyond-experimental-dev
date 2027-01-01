@@ -1098,7 +1098,7 @@ bool OXTBitmapStructImageLoader::LoadHeader(uint32_t &r_width, uint32_t &r_heigh
         // the top down, rather than the bottom up.
         if (!m_is_os2 && ((int32_t)m_header.height) < 0)
         {
-			m_header.height = -((int32_t)m_header.height);
+			m_header.height = 0 - m_header.height;
 			m_is_topdown = true;
         }
 	}

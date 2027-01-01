@@ -81,7 +81,8 @@ function page(platform, touchPoints) {
   var navigator = {platform: platform, maxTouchPoints: touchPoints};
   var Module = {ccall: function(name) { told.push(name); return 1; }};
   var LiveCodeDC = {getWindowIDForCanvas: function() { return 1; }, setActiveWindow: function() {},
-                    getWindowCanvas: function() { return null; }, raiseWindow: function() {}};
+                    getWindowCanvas: function() { return null; }, raiseWindow: function() {},
+                    getWindowVisible: function() { return true; }};
   var LiveCodeAsync = {delay: function(f) { f(); }, resume: function() {}};
   var setTimeout = function(f) { timers.push(f); return timers.length; };
   var clearTimeout = function(id) { if (id) timers[id - 1] = null; };

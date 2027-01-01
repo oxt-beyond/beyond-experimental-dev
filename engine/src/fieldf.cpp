@@ -50,6 +50,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "redraw.h"
 #include "scrollmessages.h"
 #include "line.h"
+#include "nomemory.h"
 #include "graphics_util.h"
 
 #include "context.h"
@@ -1626,6 +1627,10 @@ void OXTField::typetext(OXTStringRef newtext)
 
 	if (OXTStringIsEmpty(newtext))
 		return;
+	
+	// (It is what somebody has selected in another program, and can be long)
+	if (!OXTOrTellScript(hasroomfortext(newtext, true)))
+		return;
     
 	// (A handler of the messages may delete the field)
 	OXTObjectKeeper t_keeper(this);
@@ -1783,6 +1788,6 @@ Boolean OXTField::getcompositionrect(OXTRectangle &r, findex_t offset)
 	// MW-2012-01-25: [[ FieldMetrics ]] Conver the rect to card coords.
 	t_rect.x += getcontentx();
 	t_rect.y += getcontenty() + paragraphtoy(pgptr);
-	r = OXTRectangle32ToOXTRectangle(OXTRectangle32Make(t_rect.x, t_rect.y, t_rect.width, t_rect.height));
+	r = OXTRectangle32CropToOXTRectangle(OXTRectangle32Make(t_rect.x, t_rect.y, t_rect.width, t_rect.height));
 	return True;
 }

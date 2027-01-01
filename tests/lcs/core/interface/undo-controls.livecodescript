@@ -172,6 +172,39 @@ on TestUndoControlsDeletedWhileOneIsUndone
    TestAssertIs "   and they go with it", the number of controls, 0
 end TestUndoControlsDeletedWhileOneIsUndone
 
+-- A handler of the stack can delete the control whose message it answers, or the
+-- group that it is in, and then do what makes an undo of that no use any more. The
+-- control was freed at once then, with its message still on the way. (0.2.9 for
+-- Linux)
+on TestUndoControlsDeletedByTheirOwnMessage
+   local tDelete
+   TestSkipIfNot "wait"
+   put "delete" & return & "choose browse tool" & return & \
+         "set the uDone of this stack to true" & return into tDelete
+
+   _Make
+   set the script of stack "Undo Controls" to "on selectedObjectChanged" & return & \
+         "if the selectedObject is empty then exit selectedObjectChanged" & return & \
+         tDelete & "end selectedObjectChanged"
+   choose pointer tool
+   select button "b"
+   TestAssertIs "one that is told that it is selected", _Controls(), "a c f h G g1* g2* z"
+   TestAssert "   the handler goes on to its end", the uDone of stack "Undo Controls"
+   undo
+   TestAssertIs "   and it does not come back", _Controls(), "a c f h G g1* g2* z"
+   delete stack "Undo Controls"
+
+   _Make
+   set the script of stack "Undo Controls" to "on mouseUp" & return & \
+         "select group" && quote & "G" & quote & return & tDelete & "end mouseUp"
+   choose pointer tool
+   send "mouseUp" to button "g1"
+   TestAssertIs "one in a group that is deleted", _Controls(), "a b c f h z"
+   TestAssert "   the handler goes on to its end", the uDone of stack "Undo Controls"
+   undo
+   TestAssertIs "   and they do not come back", _Controls(), "a b c f h z"
+end TestUndoControlsDeletedByTheirOwnMessage
+
 -- The card or the stack that they were on may be gone
 on TestUndoControlsDeletedFromWhatIsGone
    TestSkipIfNot "wait"

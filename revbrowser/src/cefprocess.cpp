@@ -304,7 +304,12 @@ bool OXTCefHandleGetTitle(CefRefPtr<CefBrowser> p_browser, CefString &r_return_v
 
 ////////////////////////////////////////////////////////////////////////////////
 
-bool OXTCefSendStringResult(CefRefPtr<CefBrowser> p_browser, bool p_success, const CefString &p_return_value)
+// OXT-Beyond: p_request is the number that the request came with. The engine can
+// have sent others since (libbrowser_cef_result.h).
+//
+// (None of these can do more than that when a message does not go: the browser
+// is closed then, and has ended what it asked its page.)
+void OXTCefSendStringResult(CefRefPtr<CefBrowser> p_browser, int p_request, bool p_success, const CefString &p_return_value)
 {
 	bool t_success;
 
@@ -319,16 +324,15 @@ bool OXTCefSendStringResult(CefRefPtr<CefBrowser> p_browser, bool p_success, con
 		t_args = t_message->GetArgumentList();
 
 		t_success = t_args->SetBool(0, p_success) &&
-			t_args->SetString(1, p_return_value);
+			t_args->SetString(1, p_return_value) &&
+			t_args->SetInt(2, p_request);
 	}
 
 	if (t_success)
-		t_success = OXTCefSendProcessMessage(p_browser, PID_BROWSER, t_message);
-	
-	return t_success;
+		OXTCefSendProcessMessage(p_browser, PID_BROWSER, t_message);
 }
 
-bool OXTCefSendIntResult(CefRefPtr<CefBrowser> p_browser, bool p_success, int p_return_value)
+void OXTCefSendIntResult(CefRefPtr<CefBrowser> p_browser, int p_request, bool p_success, int p_return_value)
 {
 	bool t_success;
 
@@ -343,16 +347,15 @@ bool OXTCefSendIntResult(CefRefPtr<CefBrowser> p_browser, bool p_success, int p_
 		t_args = t_message->GetArgumentList();
 
 		t_success = t_args->SetBool(0, p_success) &&
-			t_args->SetInt(1, p_return_value);
+			t_args->SetInt(1, p_return_value) &&
+			t_args->SetInt(2, p_request);
 	}
 
 	if (t_success)
-		t_success = OXTCefSendProcessMessage(p_browser, PID_BROWSER, t_message);
-	
-	return t_success;
+		OXTCefSendProcessMessage(p_browser, PID_BROWSER, t_message);
 }
 
-bool OXTCefSendHandlerMessage(CefRefPtr<CefBrowser> p_browser, const CefString &p_handler, const CefV8ValueList &p_args)
+void OXTCefSendHandlerMessage(const CefString &p_handler, const CefV8ValueList &p_args)
 {
 	bool t_success;
 
@@ -380,9 +383,7 @@ bool OXTCefSendHandlerMessage(CefRefPtr<CefBrowser> p_browser, const CefString &
 	}
 
 	if (t_success)
-		t_success = OXTCefSendProcessMessageFromScript(CefV8Context::GetCurrentContext(), PID_BROWSER, t_message);
-	
-	return t_success;
+		OXTCefSendProcessMessageFromScript(CefV8Context::GetCurrentContext(), PID_BROWSER, t_message);
 }
 
 class OXTCefLCFuncHandler : public CefV8Handler
@@ -400,7 +401,7 @@ public:
 	{
 		if (p_name == m_name)
 		{
-			/* UNCHECKED */ OXTCefSendHandlerMessage(CefV8Context::GetCurrentContext()->GetBrowser(), m_name, p_args);
+			OXTCefSendHandlerMessage(m_name, p_args);
 
 			r_retval = CefV8Value::CreateNull();
 
@@ -416,6 +417,14 @@ public:
 class OXTCefRenderApp : public CefApp, CefRenderProcessHandler
 {
 private:
+	// The number the answer to a request brings back: its last argument
+	static int GetRequestNumber(CefRefPtr<CefProcessMessage> p_message)
+	{
+		CefRefPtr<CefListValue> t_args;
+		t_args = p_message->GetArgumentList();
+		return t_args->GetInt(t_args->GetSize() - 1);
+	}
+	
 	bool GetV8Context(CefRefPtr<CefBrowser> p_browser, CefRefPtr<CefV8Context> &r_context)
 	{
 		CefRefPtr<CefFrame> t_frame;
@@ -571,7 +580,7 @@ public:
 
 			if (t_success && t_return_value->IsInt())
 			{
-				/* UNCHECKED */ OXTCefSendIntResult(p_browser, t_success, t_return_value->GetIntValue());
+				OXTCefSendIntResult(p_browser, GetRequestNumber(p_message), t_success, t_return_value->GetIntValue());
 				return true;
 			}
 
@@ -581,7 +590,7 @@ public:
 
 			if (t_success)
 				t_return_string = t_return_value->GetStringValue();
-			/* UNCHECKED */ OXTCefSendStringResult(p_browser, t_success, t_return_string);
+			OXTCefSendStringResult(p_browser, GetRequestNumber(p_message), t_success, t_return_string);
 
 			return true;
 		}
@@ -594,7 +603,7 @@ public:
 			t_args_list = p_message->GetArgumentList();
 			t_success = OXTCefHandleCallScript(p_browser, t_args_list->GetString(0), t_args_list->GetList(1), t_return_value);
 
-			/* UNCHECKED */ OXTCefSendStringResult(p_browser, t_success, t_return_value);
+			OXTCefSendStringResult(p_browser, GetRequestNumber(p_message), t_success, t_return_value);
 
 			return true;
 		}
@@ -605,7 +614,7 @@ public:
 
 			t_success = OXTCefHandleGetSelectedText(p_browser, t_return_value);
 
-			/* UNCHECKED */ OXTCefSendStringResult(p_browser, t_success, t_return_value);
+			OXTCefSendStringResult(p_browser, GetRequestNumber(p_message), t_success, t_return_value);
 
 			return true;
 		}
@@ -616,7 +625,7 @@ public:
 
 			t_success = OXTCefHandleGetTitle(p_browser, t_return_value);
 
-			/* UNCHECKED */ OXTCefSendStringResult(p_browser, t_success, t_return_value);
+			OXTCefSendStringResult(p_browser, GetRequestNumber(p_message), t_success, t_return_value);
 
 			return true;
 		}
@@ -628,10 +637,11 @@ public:
 			bool t_enable;
 			t_enable = p_message->GetArgumentList()->GetBool(1);
 
+			// (where the page has no JavaScript there is nothing to do)
 			if (t_enable)
-				/* UNCHECKED */ AddLiveCodeHandler(p_browser, t_handler);
+				AddLiveCodeHandler(p_browser, t_handler);
 			else
-				/* UNCHECKED */ RemoveLiveCodeHandler(p_browser, t_handler);
+				RemoveLiveCodeHandler(p_browser, t_handler);
 
 			return true;
 		}

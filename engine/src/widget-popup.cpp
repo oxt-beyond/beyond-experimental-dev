@@ -436,7 +436,8 @@ extern "C" OXT_DLLEXPORT_DEF OXTValueRef OXTWidgetExecPopupAtLocationWithPropert
 	t_at = t_host->getstack()->stacktogloballoc(OXTGPointToOXTPoint(OXTWidgetMapPointToGlobal(OXTWidgetGetCurrent(), t_point)));
     
 	OXTNewAutoNameRef t_kind;
-	OXTMust(OXTNameCreate(p_kind, &t_kind));
+	if (!OXTNameCreate(p_kind, &t_kind))
+		return nil;
 	
 	OXTValueRef t_result;
 	if (OXTWidgetPopupAtLocationWithProperties(*t_kind, t_at, p_properties, t_result))

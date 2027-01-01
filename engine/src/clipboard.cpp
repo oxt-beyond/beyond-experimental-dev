@@ -1201,7 +1201,10 @@ OXTParagraph* OXTClipboard::CopyAsParagraphs(OXTField* p_via_field) const
         // Turn the pickled text into a StyledText object
 	    OXTAutoPointer<OXTObject> t_object = OXTObject::unpickle(*t_pickled_text, p_via_field -> getstack());
         if (!t_object)
+        {
+            OXTOrTellIfNoMemory(false);
             return NULL;
+        }
         
         // And from that, get the paragraph structures that the field can deal with
         OXTParagraph *t_paragraphs;
@@ -1214,7 +1217,9 @@ OXTParagraph* OXTClipboard::CopyAsParagraphs(OXTField* p_via_field) const
     OXTAutoStringRef t_text;
     if (CopyAsText(&t_text))
     {
-        return p_via_field->texttoparagraphs(*t_text);
+        OXTParagraph *t_paragraphs = p_via_field->texttoparagraphs(*t_text);
+        OXTOrTellScript(t_paragraphs != nil);
+        return t_paragraphs;
     }
     
     // There was nothing that could convert to paragraphs
